@@ -1,4 +1,5 @@
 mod paired;
+mod paragraph_break;
 mod prefix;
 mod target;
 mod target_range;

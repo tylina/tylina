@@ -88,17 +88,7 @@ export function createDocumentInlineStyleShortcut(
 export function isDocumentInsertLineBelowShortcut(
   event: KeyboardShortcutEvent
 ): boolean {
-  return (
-    isPrimaryModifier(event) &&
-    !event.shiftKey &&
-    event.key === 'Enter'
-  )
-}
-
-export function isDocumentInsertPageBreakShortcut(
-  event: KeyboardShortcutEvent
-): boolean {
-  return isPrimaryModifier(event) && event.shiftKey && event.key === 'Enter'
+  return isPrimaryModifier(event) && event.key === 'Enter'
 }
 
 export function isDocumentArrowKey(key: string): key is DocumentArrowKey {

@@ -161,7 +161,7 @@ describe('document keyboard controller', () => {
     expect(controls.targetResolution.resolveDocumentDeletion).not.toHaveBeenCalled()
   })
 
-  test('restores Cmd+Enter line insertion and moves page breaks to Shift+Cmd+Enter', () => {
+  test('uses the preferred break below for Cmd+Enter and a line break for Shift+Cmd+Enter', () => {
     const controls = createControls()
 
     routeDocumentKeyboardEvent(keyboardEvent('Tab'), controls)
@@ -178,11 +178,69 @@ describe('document keyboard controller', () => {
     expect(controls.sourceCommands.execute).toHaveBeenNthCalledWith(2, 'outdentList')
     expect(controls.sourceCommands.execute).toHaveBeenNthCalledWith(3, 'indentLines')
     expect(controls.sourceCommands.execute).toHaveBeenNthCalledWith(4, 'outdentLines')
-    expect(controls.sourceCommands.insertLineBelow).toHaveBeenCalledOnce()
-    expect(controls.sourceCommands.execute).toHaveBeenNthCalledWith(
-      5,
-      'insertPageBreak'
+    expect(controls.sourceCommands.insertLineBelow).toHaveBeenNthCalledWith(
+      1,
+      '\n\n'
     )
+    expect(controls.sourceCommands.insertLineBelow).toHaveBeenNthCalledWith(
+      2,
+      '\n'
+    )
+    expect(controls.sourceCommands.execute).toHaveBeenCalledTimes(4)
+  })
+
+  test('applies the one-newline preference to Cmd+Enter without changing Shift+Cmd+Enter', () => {
+    const controls = createControls()
+    controls.documentEnterBehavior = 'line-break'
+
+    routeDocumentKeyboardEvent(keyboardEvent('Enter', { metaKey: true }), controls)
+    routeDocumentKeyboardEvent(keyboardEvent('Enter', {
+      metaKey: true,
+      shiftKey: true
+    }), controls)
+
+    expect(controls.sourceCommands.insertLineBelow).toHaveBeenNthCalledWith(1, '\n')
+    expect(controls.sourceCommands.insertLineBelow).toHaveBeenNthCalledWith(2, '\n')
+  })
+
+  test('starts a new paragraph with Enter and keeps Shift+Enter to one newline', () => {
+    const controls = createControls()
+
+    routeDocumentKeyboardEvent(keyboardEvent('Enter'), controls)
+    routeDocumentKeyboardEvent(
+      keyboardEvent('Enter', { shiftKey: true }),
+      controls
+    )
+
+    expect(controls.sourceCommands.insertText).toHaveBeenCalledOnce()
+    expect(controls.sourceCommands.insertText).toHaveBeenCalledWith('\n\n')
+    expect(controls.sourceCommands.insertSoftLineBreak).toHaveBeenCalledOnce()
+  })
+
+  test('can restore one-newline Enter without changing Shift+Enter', () => {
+    const controls = createControls()
+    controls.documentEnterBehavior = 'line-break'
+
+    routeDocumentKeyboardEvent(keyboardEvent('Enter'), controls)
+    routeDocumentKeyboardEvent(
+      keyboardEvent('Enter', { shiftKey: true }),
+      controls
+    )
+
+    expect(controls.sourceCommands.insertText).toHaveBeenCalledWith('\n')
+    expect(controls.sourceCommands.insertSoftLineBreak).toHaveBeenCalledOnce()
+  })
+
+  test('keeps structure Enter routed to Lens instead of the newline preference', () => {
+    const controls = createControls()
+    controls.hasExpandedSourceSelection = true
+    controls.shouldOpenSelectionLensOnEnter = true
+
+    routeDocumentKeyboardEvent(keyboardEvent('Enter'), controls)
+
+    expect(controls.sourceLens.openDocumentTarget).toHaveBeenCalledOnce()
+    expect(controls.sourceLens.openSelection).toHaveBeenCalledOnce()
+    expect(controls.sourceCommands.insertText).not.toHaveBeenCalled()
   })
 
   test('keeps Shift+Enter text replacement separate from structure editing', () => {
@@ -251,6 +309,7 @@ function createControls(): DocumentKeyboardControls {
     hasSourceSelection: true,
     hasExpandedSourceSelection: false,
     hasDocumentTextSelection: false,
+    documentEnterBehavior: 'paragraph-break',
     hasSourceLens: false,
     canOpenSourceLens: true,
     shouldOpenSelectionLensOnEnter: false,

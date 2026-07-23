@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState, type JSX } from 'react'
-import type { SourceCommandKind } from '@tylina/document-intelligence'
 import type { InsertImageCommand } from '../../shared/editor-commands'
 import {
   TYLINA_RENDERED_EVENT,
@@ -16,7 +15,6 @@ import {
   emitRenderedEvent,
   setEditorMode,
   shouldOpenDocumentSelectionLensOnEnter,
-  switchEditorWorkspaceMainFile,
   type DocumentArrowDirection,
   type EditorState
 } from './editor/state'
@@ -52,10 +50,14 @@ import { AppTitlebar, createWindowDocumentTitle, useAppTitlebarChrome } from './
 import { EditorAvailabilityNotices } from './app/editor-availability-notices'
 import { useWhitespaceHintDisplay } from './app/whitespace-hints'
 import { useDocumentBlockControlMode } from './app/document-block-controls'
+import { useDocumentEnterBehavior } from './app/document-enter-behavior'
+import {
+  useAppEditorRuntime,
+  useAppSourceCommandActions,
+  useQuickInsertRequest
+} from './app/use-app-editor-runtime'
 import { useMathConversionPreference } from './app/math-conversion'
 import { EditorSourceRuntime } from './editor/source-repository/editor-source-runtime'
-import { DocumentSourceCommands } from './editor/source-repository/document-source-commands'
-import { projectWorkspaceSourceChange, projectWorkspaceSourceSnapshot } from './editor/source-repository/editor-state-projection'
 import { useColorTheme } from './app/color-theme'
 import { useI18n } from './app/locale'
 import { useWorkspaceSidebarToolNavigation } from './workspace/use-sidebar-tool-navigation'
@@ -84,14 +86,17 @@ import { PresenterSpeakerView } from './presenter/speaker-view'
 import { firstPresenterPage, isLandscapePresenterPage } from './presenter/model'
 import { useAppEditorRouting } from './app/use-app-editor-routing'
 import { useInsertMarkupAction } from './app/insert-markup'
-import { executeSourceCommand } from './editor/source-command'
 import { isSameSourceRange } from './editor/source-range'
 import { createEditorClipboardController } from './clipboard/controller'
 import { ConnectedContentImportTool, useContentPasteSession } from './content-import/runtime'
 import { QuickInsertRuntime } from './quick-insert/runtime'
 import type { QuickInsertInvocation } from './quick-insert/model'
 import { useDocumentFind } from './document/find/use-document-find'
-export function App({ initialEditorState, editorSourceRuntime }: {
+
+export function App({
+  initialEditorState,
+  editorSourceRuntime
+}: {
   initialEditorState: EditorState
   editorSourceRuntime: EditorSourceRuntime
 }): JSX.Element {
@@ -112,78 +117,23 @@ export function App({ initialEditorState, editorSourceRuntime }: {
   const { preference: colorThemePreference, resolvedTheme } =
     useColorTheme(editorSettings)
   const { preference: localePreference, locale, t } = useI18n()
-  const [editorState, setEditorState] = useState<EditorState>(initialEditorState)
-  const [quickInsertOpenRequest, setQuickInsertOpenRequest] = useState<{
-    id: number
-    invocation: QuickInsertInvocation
-  }>({ id: 0, invocation: 'general' })
-  const requestQuickInsert = useCallback((
-    invocation: QuickInsertInvocation = 'general'
-  ): void => {
-    setQuickInsertOpenRequest((current) => ({
-      id: current.id + 1,
-      invocation
-    }))
-  }, [])
-  const editorStateRef = useRef(editorState)
-  editorStateRef.current = editorState
-  const editorSourceRuntimeRef = useRef(editorSourceRuntime)
-  useEffect(() => {
-    editorSourceRuntime.setChangeHandler((change) => {
-      setEditorState((currentState) => projectWorkspaceSourceChange(currentState, change))
+  const {
+    editorState,
+    setEditorState,
+    editorStateRef,
+    editorSourceRuntimeRef,
+    documentSourceCommandsRef,
+    replaceEditorState,
+    switchEditorMainFile
+  } = useAppEditorRuntime({ initialEditorState, editorSourceRuntime })
+  const { quickInsertOpenRequest, requestQuickInsert } = useQuickInsertRequest()
+  const { executeCurrentSourceCommand, executeCurrentTextColor } =
+    useAppSourceCommandActions({
+      documentIntelligence,
+      editorStateRef,
+      editorSourceRuntimeRef,
+      documentSourceCommandsRef
     })
-    return () => editorSourceRuntime.setChangeHandler(null)
-  }, [editorSourceRuntime])
-  const documentSourceCommandsRef = useRef<DocumentSourceCommands | null>(null)
-  if (!documentSourceCommandsRef.current) {
-    documentSourceCommandsRef.current = new DocumentSourceCommands({
-      repository: () => editorSourceRuntimeRef.current!.repository,
-      getState: () => editorStateRef.current,
-      setState(update) {
-        const nextState = update(editorStateRef.current)
-        editorStateRef.current = nextState
-        setEditorState(nextState)
-      }
-    })
-  }
-  const executeCurrentSourceCommand = useCallback((command: SourceCommandKind): void => {
-    void executeSourceCommand({
-      api: documentIntelligence,
-      command,
-      state: editorStateRef.current,
-      repository: editorSourceRuntimeRef.current!.repository,
-      documentCommands: documentSourceCommandsRef.current!
-    })
-  }, [documentIntelligence])
-  const executeCurrentTextColor = useCallback((color: string): void => {
-    void executeSourceCommand({
-      api: documentIntelligence,
-      command: 'setTextColor',
-      value: color,
-      state: editorStateRef.current,
-      repository: editorSourceRuntimeRef.current!.repository,
-      documentCommands: documentSourceCommandsRef.current!
-    })
-  }, [documentIntelligence])
-  const replaceEditorState = useCallback((nextState: EditorState) => {
-    const repository = editorSourceRuntimeRef.current?.syncWorkspace(nextState.workspace)
-    documentSourceCommandsRef.current?.reset()
-    setEditorState(
-      repository
-        ? projectWorkspaceSourceSnapshot(nextState, repository.getSnapshot())
-        : nextState
-    )
-  }, [])
-  const switchEditorMainFile = useCallback((filePath: string) => {
-    const currentState = editorStateRef.current
-    const switchedState = switchEditorWorkspaceMainFile(currentState, filePath)
-    if (switchedState === currentState) {
-      return
-    }
-    const snapshot = editorSourceRuntimeRef.current!.repository.setMainFilePath(filePath)
-    documentSourceCommandsRef.current?.reset()
-    setEditorState(projectWorkspaceSourceSnapshot(switchedState, snapshot))
-  }, [])
   const resolveDocumentTargetMoveFromStateRef =
     useRef<SourceLensExitTargetResolver | null>(null)
   const toggleDocumentPrefixAreaRef = useRef<() => void>(() => undefined)
@@ -198,6 +148,7 @@ export function App({ initialEditorState, editorSourceRuntime }: {
   } = workspaceView
   const whitespaceHintDisplay = useWhitespaceHintDisplay(editorSettings)
   const documentBlockControlMode = useDocumentBlockControlMode(editorSettings)
+  const documentEnterBehavior = useDocumentEnterBehavior(editorSettings)
   const { mode: mathConversionMode, setMode: setMathConversionMode } =
     useMathConversionPreference(editorSettings)
   const { isTitlebarChromeRevealed, handleAppPointerMove, handleAppPointerLeave } =
@@ -723,6 +674,7 @@ export function App({ initialEditorState, editorSourceRuntime }: {
     commands: window.tylina?.editorCommands,
     documentIntelligence, editorState, editorStateRef, setEditorState,
     sourceSelection, canOpenSourceLens,
+    documentEnterBehavior,
     shouldOpenSelectionLensOnEnter: shouldOpenDocumentSelectionLensOnEnter(editorState),
     sourceLens: {
       active: () => Boolean(sourceLensDraftRef.current), cancel: handleCancelSourceLens,

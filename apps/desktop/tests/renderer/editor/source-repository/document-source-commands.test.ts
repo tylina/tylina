@@ -81,6 +81,20 @@ function createHarnessFromState(initialState: EditorState) {
 }
 
 describe('DocumentSourceCommands', () => {
+  test('keeps a two-newline paragraph insertion separate from adjacent typing', async () => {
+    const harness = createHarness('Alpha')
+
+    expect(harness.commands.insertText('x')?.status).toBe('applied')
+    harness.flush()
+    expect(harness.commands.insertText('\n\n')?.status).toBe('applied')
+    expect(readWorkspaceMainSource(harness.flush().workspace)).toBe('Alphax\n\n')
+
+    await harness.runtime.repository.undo('/untitled/main.typ')
+    expect(readWorkspaceMainSource(harness.flush().workspace)).toBe('Alphax')
+    await harness.runtime.repository.undo('/untitled/main.typ')
+    expect(readWorkspaceMainSource(harness.flush().workspace)).toBe('Alpha')
+  })
+
   test('pastes at a captured Source range after modal focus clears Document selection', () => {
     const source = 'Before'
     const initial = createInitialEditorState(source)
@@ -135,7 +149,7 @@ describe('DocumentSourceCommands', () => {
     expect(readWorkspaceMainSource(harness.flush().workspace)).toBe('Before ')
   })
 
-  test('inserts a line below the current source line and moves the caret there', () => {
+  test('inserts an exact paragraph break below the current source line as one edit', () => {
     const source = 'Alpha beta\nOmega'
     const initial = applySelectedSourceRange(
       createInitialEditorState(source),
@@ -147,12 +161,12 @@ describe('DocumentSourceCommands', () => {
     )
     const harness = createHarnessFromState(initial)
 
-    expect(harness.commands.insertLineBelow()?.status).toBe('applied')
+    expect(harness.commands.insertLineBelow('\n\n')?.status).toBe('applied')
 
     const state = harness.flush()
-    expect(readWorkspaceMainSource(state.workspace)).toBe('Alpha beta\n\nOmega')
-    expect(state.selectedSourceRange?.start.offset).toBe('Alpha beta\n'.length)
-    expect(state.selectedSourceRange?.end.offset).toBe('Alpha beta\n'.length)
+    expect(readWorkspaceMainSource(state.workspace)).toBe('Alpha beta\n\n\nOmega')
+    expect(state.selectedSourceRange?.start.offset).toBe('Alpha beta\n\n'.length)
+    expect(state.selectedSourceRange?.end.offset).toBe('Alpha beta\n\n'.length)
   })
 
   test('commits rich paste source and image resources in one workspace edit', () => {

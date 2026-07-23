@@ -1,6 +1,7 @@
 import type { KeyboardEvent } from 'react'
 import type { SourceCommandKind } from '@tylina/document-intelligence'
 
+import type { DocumentEnterBehavior } from '../../../shared/editor-settings'
 import type { DocumentTargetResolutionController } from './use-document-target-resolution'
 import {
   createDocumentArrowDirection,
@@ -8,7 +9,6 @@ import {
   createDocumentPrimaryArrowGranularity,
   isDocumentArrowKey,
   isDocumentInsertLineBelowShortcut,
-  isDocumentInsertPageBreakShortcut,
   isDocumentPrimaryArrowShortcut,
   isDocumentWordBackspaceShortcut,
   isExpandSelectionShortcut,
@@ -25,13 +25,14 @@ export interface DocumentKeyboardControls {
   hasSourceSelection: boolean
   hasExpandedSourceSelection: boolean
   hasDocumentTextSelection: boolean
+  documentEnterBehavior: DocumentEnterBehavior
   hasSourceLens: boolean
   canOpenSourceLens: boolean
   shouldOpenSelectionLensOnEnter: boolean
   history(direction: 'undo' | 'redo'): void
   sourceCommands: {
     execute(command: SourceCommandKind): unknown
-    insertLineBelow(): unknown
+    insertLineBelow(text: '\n' | '\n\n'): unknown
     insertSoftLineBreak(): unknown
     insertText(text: string): unknown
     isProgressiveInputActive(): boolean
@@ -97,12 +98,11 @@ export function routeDocumentKeyboardEvent(
   }
   if (isDocumentInsertLineBelowShortcut(event) && controls.hasSourceSelection) {
     event.preventDefault()
-    controls.sourceCommands.insertLineBelow()
-    return
-  }
-  if (isDocumentInsertPageBreakShortcut(event) && controls.hasSourceSelection) {
-    event.preventDefault()
-    controls.sourceCommands.execute('insertPageBreak')
+    controls.sourceCommands.insertLineBelow(
+      event.shiftKey || controls.documentEnterBehavior === 'line-break'
+        ? '\n'
+        : '\n\n'
+    )
     return
   }
   if (
@@ -219,7 +219,9 @@ export function routeDocumentKeyboardEvent(
       }
       return
     }
-    controls.sourceCommands.insertText('\n')
+    controls.sourceCommands.insertText(
+      controls.documentEnterBehavior === 'paragraph-break' ? '\n\n' : '\n'
+    )
     return
   }
   if (isDocumentArrowKey(event.key)) {

@@ -7,6 +7,7 @@ describe('application menu', () => {
   test('wires template and whitespace actions into the top-level menu', () => {
     const onSetWhitespaceHintDisplay = vi.fn()
     const onSetDocumentBlockControlMode = vi.fn()
+    const onSetDocumentEnterBehavior = vi.fn()
     const onSetColorTheme = vi.fn()
     const onSetMathConversion = vi.fn()
     const onSetLocale = vi.fn()
@@ -81,6 +82,7 @@ describe('application menu', () => {
       },
       whitespaceHintDisplay: 'symbol',
       documentBlockControlMode: 'caret',
+      documentEnterBehavior: 'paragraph-break',
       colorTheme: 'system',
       mathConversion: 'mitex',
       locale: 'en',
@@ -94,6 +96,7 @@ describe('application menu', () => {
       fileState: { canSave: true, canShowHistory: true, recentEntries: [] },
       onSetWhitespaceHintDisplay,
       onSetDocumentBlockControlMode,
+      onSetDocumentEnterBehavior,
       onSetColorTheme,
       onSetMathConversion,
       onSetLocale,
@@ -195,6 +198,7 @@ describe('application menu', () => {
       'separator',
       'Paragraph Break',
       'Line Break',
+      'Page Break',
       'Math',
       'Formula Conversion',
       'separator',
@@ -226,6 +230,8 @@ describe('application menu', () => {
     mathItems[3].click?.({} as never, undefined as never, {} as never)
     insertItems.find((item) => item.label === 'Paragraph Break')
       ?.click?.({} as never, undefined as never, {} as never)
+    insertItems.find((item) => item.label === 'Page Break')
+      ?.click?.({} as never, undefined as never, {} as never)
     const tableItems = expectSubmenuItems(insertItems.find((item) => item.label === 'Table'))
     tableItems[0].click?.({} as never, undefined as never, {} as never)
     tableItems[1].click?.({} as never, undefined as never, {} as never)
@@ -249,6 +255,7 @@ describe('application menu', () => {
       ['heading-1'],
       ['inline-math'],
       ['paragraph-break'],
+      ['page-break'],
       ['table']
     ])
     expect(onOpenSymbolPalette).toHaveBeenCalledOnce()
@@ -366,6 +373,12 @@ describe('application menu', () => {
     expect(onFind).toHaveBeenCalledOnce()
     expect(onFindNext).toHaveBeenCalledOnce()
     expect(onFindPrevious).toHaveBeenCalledOnce()
+    const documentEnterItems = expectSubmenuItems(
+      editItems.find((item) => item.label === 'Enter Key in Document')
+    )
+    expect(documentEnterItems.map((item) => item.checked)).toEqual([true, false])
+    documentEnterItems[1].click?.({} as never, undefined as never, {} as never)
+    expect(onSetDocumentEnterBehavior).toHaveBeenCalledWith('line-break')
     expect(editItems.find((item) => item.label === 'Version History…')).toBeUndefined()
     const pasteAsPlainText = editItems.find((item) => item.label === 'Paste as Plain Text')
     expect(pasteAsPlainText).toMatchObject({

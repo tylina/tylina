@@ -3,6 +3,7 @@ import { describe, expect, test, vi } from 'vitest'
 import {
   createColorThemeSubmenu,
   createDocumentBlockControlModeSubmenu,
+  createDocumentEnterBehaviorSubmenu,
   createLocaleSubmenu,
   createMathConversionSubmenu,
   createWhitespaceHintDisplaySubmenu
@@ -98,5 +99,22 @@ describe('editor settings menu', () => {
       '鼠标经过时显示',
       '鼠标悬停 0.5 秒后显示'
     ])
+  })
+
+  test('offers paragraph and single-newline Document Enter behaviors', () => {
+    const onSetBehavior = vi.fn()
+    const submenu = createDocumentEnterBehaviorSubmenu({
+      selectedBehavior: 'paragraph-break',
+      onSetBehavior
+    })
+
+    expect(submenu.map((item) => item.label)).toEqual([
+      'New Paragraph (two newlines)',
+      'One Newline'
+    ])
+    expect(submenu.map((item) => item.checked)).toEqual([true, false])
+
+    submenu[1].click?.({} as never, undefined as never, {} as never)
+    expect(onSetBehavior).toHaveBeenCalledWith('line-break')
   })
 })

@@ -5,17 +5,20 @@ import { beforeEach, describe, expect, test } from 'vitest'
 import {
   createInitialWhitespaceHintDisplayState,
   createInitialDocumentBlockControlMode,
+  createInitialDocumentEnterBehavior,
   createInitialColorThemePreference,
   createInitialLocalePreference,
   createInitialMathConversionPreference,
   createInitialWorkspaceSidebarCollapsedState,
   persistWhitespaceHintDisplayState,
   persistDocumentBlockControlMode,
+  persistDocumentEnterBehavior,
   persistColorThemePreference,
   persistLocalePreference,
   persistMathConversionPreference,
   COLOR_THEME_STORAGE_KEY,
   DOCUMENT_BLOCK_CONTROL_MODE_STORAGE_KEY,
+  DOCUMENT_ENTER_BEHAVIOR_STORAGE_KEY,
   LOCALE_STORAGE_KEY,
   MATH_CONVERSION_STORAGE_KEY,
   persistWorkspaceSidebarCollapsedState,
@@ -71,6 +74,17 @@ describe('app preferences', () => {
     persistDocumentBlockControlMode('off')
     expect(window.localStorage.getItem(DOCUMENT_BLOCK_CONTROL_MODE_STORAGE_KEY)).toBe('off')
     expect(createInitialDocumentBlockControlMode()).toBe('off')
+  })
+
+  test('defaults Document Enter to paragraph breaks and persists one newline', () => {
+    expect(createInitialDocumentEnterBehavior()).toBe('paragraph-break')
+    window.localStorage.setItem(DOCUMENT_ENTER_BEHAVIOR_STORAGE_KEY, 'invalid')
+    expect(createInitialDocumentEnterBehavior()).toBe('paragraph-break')
+
+    persistDocumentEnterBehavior('line-break')
+    expect(window.localStorage.getItem(DOCUMENT_ENTER_BEHAVIOR_STORAGE_KEY))
+      .toBe('line-break')
+    expect(createInitialDocumentEnterBehavior()).toBe('line-break')
   })
 
   test('defaults and persists the color theme preference', () => {

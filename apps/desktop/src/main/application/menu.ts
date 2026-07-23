@@ -3,6 +3,7 @@ import type { MenuItemConstructorOptions } from 'electron'
 import {
   createColorThemeSubmenu,
   createDocumentBlockControlModeSubmenu,
+  createDocumentEnterBehaviorSubmenu,
   createLocaleSubmenu,
   createMathConversionSubmenu,
   createWhitespaceHintDisplaySubmenu
@@ -11,6 +12,7 @@ import { createTemplateGallerySubmenu } from '../template-gallery/menu'
 import type {
   ColorThemePreference,
   DocumentBlockControlMode,
+  DocumentEnterBehavior,
   MathConversionPreference,
   WhitespaceHintDisplay
 } from '../../shared/editor-settings'
@@ -39,6 +41,7 @@ export function createApplicationMenuTemplate({
   templateState,
   whitespaceHintDisplay,
   documentBlockControlMode,
+  documentEnterBehavior,
   colorTheme,
   mathConversion,
   locale,
@@ -47,6 +50,7 @@ export function createApplicationMenuTemplate({
   fileState,
   onSetWhitespaceHintDisplay,
   onSetDocumentBlockControlMode,
+  onSetDocumentEnterBehavior,
   onSetColorTheme,
   onSetMathConversion,
   onSetLocale,
@@ -105,6 +109,7 @@ export function createApplicationMenuTemplate({
   templateState: TemplateGalleryState | null
   whitespaceHintDisplay: WhitespaceHintDisplay
   documentBlockControlMode: DocumentBlockControlMode
+  documentEnterBehavior: DocumentEnterBehavior
   colorTheme: ColorThemePreference
   mathConversion: MathConversionPreference
   locale: AppLocale
@@ -113,6 +118,7 @@ export function createApplicationMenuTemplate({
   fileState: ApplicationMenuFileState
   onSetWhitespaceHintDisplay: (display: WhitespaceHintDisplay) => void
   onSetDocumentBlockControlMode: (mode: DocumentBlockControlMode) => void
+  onSetDocumentEnterBehavior: (behavior: DocumentEnterBehavior) => void
   onSetColorTheme: (theme: ColorThemePreference) => void
   onSetMathConversion: (mode: MathConversionPreference) => void
   onSetLocale: (locale: LocalePreference) => void
@@ -334,6 +340,15 @@ export function createApplicationMenuTemplate({
           label: translate(locale, 'menu.selectAll'),
           accelerator: 'CmdOrCtrl+A',
           click: onSelectAll
+        },
+        { type: 'separator' },
+        {
+          label: translate(locale, 'menu.documentEnterBehavior'),
+          submenu: createDocumentEnterBehaviorSubmenu({
+            selectedBehavior: documentEnterBehavior,
+            onSetBehavior: onSetDocumentEnterBehavior,
+            locale
+          })
         }
       ]
     },
@@ -576,6 +591,7 @@ function createInsertSubmenu({
     { type: 'separator' },
     insert('menu.paragraphBreak', 'paragraph-break'),
     insert('menu.lineBreak', 'line-break'),
+    insert('menu.pageBreak', 'page-break'),
     {
       label: translate(locale, 'menu.math'),
       submenu: [

@@ -3,6 +3,7 @@ import type { MenuItemConstructorOptions } from 'electron'
 import type {
   ColorThemePreference,
   DocumentBlockControlMode,
+  DocumentEnterBehavior,
   MathConversionPreference,
   WhitespaceHintDisplay
 } from '../../shared/editor-settings'
@@ -163,6 +164,31 @@ export function createDocumentBlockControlModeSubmenu({
       type: 'radio',
       checked: selectedMode === 'hover-delayed',
       click: () => onSetMode('hover-delayed')
+    }
+  ]
+}
+
+export function createDocumentEnterBehaviorSubmenu({
+  selectedBehavior,
+  onSetBehavior,
+  locale = 'en'
+}: {
+  selectedBehavior: DocumentEnterBehavior
+  onSetBehavior: (behavior: DocumentEnterBehavior) => void
+  locale?: AppLocale
+}): MenuItemConstructorOptions[] {
+  return [
+    {
+      label: translate(locale, 'menu.documentEnterParagraph'),
+      type: 'radio',
+      checked: selectedBehavior === 'paragraph-break',
+      click: () => onSetBehavior('paragraph-break')
+    },
+    {
+      label: translate(locale, 'menu.documentEnterLine'),
+      type: 'radio',
+      checked: selectedBehavior === 'line-break',
+      click: () => onSetBehavior('line-break')
     }
   ]
 }

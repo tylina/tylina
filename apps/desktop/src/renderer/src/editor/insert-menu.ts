@@ -70,6 +70,10 @@ function createRelativeReplacement(
       const text = `${selected}\\\n`
       return collapsedAt(text.length, text)
     }
+    case 'page-break': {
+      const text = `${selected}#pagebreak()\n`
+      return collapsedAt(text.length, text)
+    }
     case 'strong-emphasis':
       return createPairedReplacement(selected, 'strong', '*', '*')
     case 'emphasis':
@@ -205,6 +209,7 @@ function isBlockCommand(command: InsertMarkupCommand): boolean {
     command === 'bullet-list' ||
     command === 'numbered-list' ||
     command === 'term-list' ||
+    command === 'page-break' ||
     command === 'block-math' ||
     command === 'table' ||
     command === 'quote' ||

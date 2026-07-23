@@ -18,7 +18,8 @@ describe('Insert menu source edits', () => {
     ['table', '#table(\n  columns: 2,\n  [Cell], [Cell],\n)', 'Cell'],
     ['quote', '#quote(block: true)[\nQuote\n]', 'Quote'],
     ['footnote', '#footnote[Note]', 'Note'],
-    ['outline', '#outline()', '']
+    ['outline', '#outline()', ''],
+    ['page-break', '#pagebreak()\n', '']
   ] as const)('creates an empty-document %s insertion template', (command, expected, selected) => {
     const edit = createInsertMenuEdit({ command, source: '', start: 0, end: 0 })
     const result = applyEdit('', edit)
@@ -70,6 +71,23 @@ describe('Insert menu source edits', () => {
 
     expect(result.source).toBe('#link("https://")[label]')
     expect(result.selected).toBe('https://')
+  })
+
+  test('preserves a selected range when inserting a page break', () => {
+    const source = 'BeforeSelectedAfter'
+    const start = 'Before'.length
+    const end = 'BeforeSelected'.length
+    const result = applyEdit(source, createInsertMenuEdit({
+      command: 'page-break',
+      source,
+      start,
+      end
+    }))
+
+    expect(result).toEqual({
+      source: 'Before\nSelected#pagebreak()\n\nAfter',
+      selected: ''
+    })
   })
 
   test.each([

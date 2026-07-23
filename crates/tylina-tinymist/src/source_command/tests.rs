@@ -223,31 +223,6 @@ fn preserves_plain_source_indentation_after_enter() {
 }
 
 #[test]
-fn shifted_command_enter_inserts_a_page_break_in_text_or_lists() {
-    let nested = "  - item";
-    let list_plan = prepare_source_command(
-        nested,
-        nested.len(),
-        nested.len(),
-        SourceCommandKind::InsertPageBreak,
-    )
-    .unwrap()
-    .unwrap();
-    assert_eq!(apply(nested, &list_plan), "  - item#pagebreak()\n");
-
-    let text = "paragraph";
-    let page_plan = prepare_source_command(
-        text,
-        text.len(),
-        text.len(),
-        SourceCommandKind::InsertPageBreak,
-    )
-    .unwrap()
-    .unwrap();
-    assert_eq!(apply(text, &page_plan), "paragraph#pagebreak()\n");
-}
-
-#[test]
 fn a_second_enter_removes_an_empty_list_item() {
     for (source, expected) in [("- item\n- \n", "- item\n\n"), ("- \n", "\n")] {
         let plan = prepare_source_command(

@@ -9,22 +9,10 @@ import {
 } from '../../../../src/renderer/src/source-editor/monaco/typst-editing-commands'
 
 describe('Typst Monaco editing commands', () => {
-  test('leaves Cmd+Enter native and binds page break to Shift+Cmd+Enter', async () => {
+  test('leaves Cmd+Enter and Shift+Cmd+Enter to the editing surface', () => {
     const model = monaco.editor.createModel('Paragraph')
     let selection = monaco.Selection.fromPositions(model.getPositionAt(model.getValueLength()))
-    const prepareSourceCommand = vi.fn(async (request: { command: string }) =>
-      request.command === 'insertPageBreak'
-        ? {
-            edits: [{
-              startOffset: 'Paragraph'.length,
-              endOffset: 'Paragraph'.length,
-              replacement: '#pagebreak()\n'
-            }],
-            selectionStartOffset: 'Paragraph#pagebreak()\n'.length,
-            selectionEndOffset: 'Paragraph#pagebreak()\n'.length
-          }
-        : null
-    )
+    const prepareSourceCommand = vi.fn(async () => null)
     const listeners = createEditorListeners()
     const editor = createEditor({
       model,
@@ -32,24 +20,17 @@ describe('Typst Monaco editing commands', () => {
       setSelection: (next) => { selection = next },
       listeners
     })
-    const [registration] = registerTypstEditingCommands({
+    const registrations = registerTypstEditingCommands({
       editor,
       model,
       prepareSourceCommand: prepareSourceCommand as never
     })
 
-    expect(listeners.actionKeybindings.get('tylina.typst.insert-page-break')).toEqual([
-      monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.Enter
-    ])
+    expect(listeners.actions.has('tylina.typst.insert-page-break')).toBe(false)
     expect(listeners.actionKeybindings.has('tylina.typst.insert-line-after-or-page-break'))
       .toBe(false)
-
-    await listeners.actions.get('tylina.typst.insert-page-break')?.()
-    expect(model.getValue()).toBe('Paragraph#pagebreak()\n')
-    expect(prepareSourceCommand).toHaveBeenCalledWith(expect.objectContaining({
-      command: 'insertPageBreak'
-    }))
-    registration.dispose()
+    expect(prepareSourceCommand).not.toHaveBeenCalled()
+    registrations.forEach((registration) => registration.dispose())
     model.dispose()
   })
 

@@ -19,8 +19,18 @@ Document 编辑维护以下边界:
 - history: stable Monaco model/undo service 同步记录已接受的 source/resource action。
 
 普通 Document 输入、paste 与 Enter 一旦接受就同步写 canonical source/history，编译失败不能回滚。
+普通 text caret 默认把 Enter 作为一次原子 `\n\n` edit，Shift+Enter 作为一次 `\n` edit；
+持久化偏好可以把 Enter 改为 `\n`。
+Source、Lens、Prefix 与 provider-owned progressive input 保留各自的 Enter 语义。
+caret 位于真实 Typst AST 确认的 `Parbreak` 内部或末端时，
+Backspace 把该节点起点到 caret 的 exact text range 作为一次删除；
+节点在 caret 后的剩余范围继续保留。
+不从 source 字符形状猜测段落结构，普通单换行仍是单字符删除。
 Document 删除先对 exact candidate workspace 做一次不更新 preview 的 draft compile；
-只有成功才接受为 canonical source/history，失败则保留原 source 并进入 Lens。Transient draft 可以实时编译和更新 preview，但不能自动进入 history。
+只有成功才接受为 canonical source/history，失败则保留原 source 并进入 Lens。
+删除 target 的有效性绑定 compile input key、source revision 与 exact selection；
+相同 source revision 的成功 preview render 可以推进 render generation，不能因此丢弃 pending 删除。
+Transient draft 可以实时编译和更新 preview，但不能自动进入 history。
 Lens 只有确认才写 source；IME 只有最终 commit 才写一次 source；placeholder 永远不写 source。
 
 Preview 编译调度是 single-flight 的“一个 active request + 一个 latest pending request”，不是基于时间的 debounce。
@@ -509,13 +519,13 @@ Strong/emph/inline raw 只剩一个内容字符时，在内容末尾 Backspace �
 
 ## Enter 语义
 
-| 当前 target | Enter | Shift+Enter | Cmd+Enter |
-| --- | --- | --- | --- |
-| text caret | 新行、段落或列表续写 | 输入换行 | 在下方插入新行并跳转 |
-| text selection | 打开 selection lens | 用换行替换选区 | 在下方插入新行并跳转 |
-| structure selection | 打开 selection lens | 不猜测结构替换 | 结构后插入新行并跳转 |
-| lens | 确认当前 draft | lens 内换行 | lens 内插入新行并跳转 |
-| Prefix Area | 按该 editing surface 的 source 规则 | source 换行 | source 新行 |
+| 当前 target | Enter | Shift+Enter | Cmd/Ctrl+Enter | Shift+Cmd/Ctrl+Enter |
+| --- | --- | --- | --- | --- |
+| text caret | 新行、段落或列表续写 | 输入换行 | 按偏好在行末插入 | 在行末插入单换行 |
+| text selection | 打开 selection lens | 用换行替换选区 | 按偏好在行末插入 | 在行末插入单换行 |
+| structure selection | 打开 selection lens | 不猜测结构替换 | 按偏好在结构所在行末插入 | 在结构所在行末插入单换行 |
+| lens | 确认当前 draft | lens 内换行 | source line below | source line above |
+| Prefix Area | 按 source 规则 | source 换行 | source line below | source line above |
 
 连续 Enter 必须产生连续可达编辑位。Typst 折叠空白时，UI 可以用 placeholder 与空白提示表达，但不能把未确认语法偷偷写进 source。
 
@@ -529,9 +539,14 @@ Source、Lens 与 Prefix 的 Tab/Shift+Tab 只在实际按键时固定 exact sou
 provider 明确判定不是 list 时执行等价的 Monaco Tab/line indent。四个编辑 surface 都支持 `Cmd/Ctrl+[`、`Cmd/Ctrl+]` 这一通用 source-line 操作：
 它缩进或反缩进当前 source 行/选中行，不要求当前位置属于 list；provider 仅在 AST 证明受影响范围属于显式有序列表时追加当前列表树的编号归一化。
 Tab 的 list 层级语义与通用行缩进是两个独立命令，不能因为共享快捷键实现而把普通代码行误判成 list。结构缩进、反缩进和 Alt/Option 行重排只重排受影响的显式有序列表树，不能漏改同一列表的后续编号，也不能改动其它列表块。
-`Cmd/Ctrl+Enter` 在 Document、Source、Lens 与 Prefix 中使用各 surface 的 line-below 操作：在当前源码行末插入新行并把 caret 移到该行；
-它不请求 provider，也不续写 list marker。`Shift+Cmd/Ctrl+Enter` 才请求 exact tracked source range 的 `insertPageBreak` 计划，在当前行末插入
-`#pagebreak()` 与后续可达新行；即使位于 list 中也明确分页，不改成列表续写。异步 pagebreak 命令跟随 tracked range 重放，不能覆盖期间已经接受的输入；renderer 不扫描行前缀判断列表。
+Document 的 `Cmd/Ctrl+Enter` 在当前源码行末按持久化 Enter 偏好插入 `\n\n` 或 `\n`，
+`Shift+Cmd/Ctrl+Enter` 固定插入 `\n`；
+两者都作为一次 source/history edit 把 caret 移到插入范围末端，
+不请求 provider，也不续写 list marker。
+Source、Lens 与 Prefix 保留 Monaco editing surface 的原生 line-below 和 line-above 命令。
+`Shift+Cmd/Ctrl+Enter` 不再插入分页符。
+Page Break 从新行的 Quick Insert 明确选择，
+写入 `#pagebreak()` 与后续可达新行。
 
 ## Typst Marker 策略
 

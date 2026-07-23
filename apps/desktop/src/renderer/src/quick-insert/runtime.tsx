@@ -339,6 +339,7 @@ function structureGlyph(id: string): string | null {
   if (id === 'footnote') return '¹'
   if (id === 'paragraph-break') return '¶'
   if (id === 'line-break') return '↵'
+  if (id === 'page-break') return '↧'
   if (id === 'inline-math') return '∑'
   if (id === 'block-math') return '∫'
   return null

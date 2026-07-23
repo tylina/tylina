@@ -92,7 +92,6 @@ pub fn prepare_source_command_with_value(
         SourceCommandKind::OutdentList => change_list_indent(source, selection, false),
         SourceCommandKind::IndentLines => change_line_indent(source, selection, true),
         SourceCommandKind::OutdentLines => change_line_indent(source, selection, false),
-        SourceCommandKind::InsertPageBreak => insert_page_break(source, selection.end),
         SourceCommandKind::NormalizeOrderedLists => normalize_ordered_lists(source, selection),
     };
     Ok(plan)
@@ -640,20 +639,6 @@ fn next_line_start(source: &str, line_start: usize) -> Option<usize> {
     source[line_start..]
         .find('\n')
         .map(|offset| line_start + offset + 1)
-}
-
-fn insert_page_break(source: &str, offset: usize) -> Option<SourceCommandPlan> {
-    let line_end = source[offset..]
-        .find('\n')
-        .map_or(source.len(), |position| offset + position);
-    let replacement = "#pagebreak()\n".to_owned();
-    let caret = line_end + replacement.len();
-    Some(single_edit_plan(
-        line_end..line_end,
-        replacement,
-        caret,
-        caret,
-    ))
 }
 
 fn normalize_ordered_lists(source: &str, selection: Range<usize>) -> Option<SourceCommandPlan> {

@@ -14,6 +14,10 @@ describe('quick insert model', () => {
       kind: 'markup',
       command: 'heading-1'
     })
+    expect(items.find((item) => item.id === 'page-break')?.action).toEqual({
+      kind: 'markup',
+      command: 'page-break'
+    })
     expect(items.find((item) => item.id === 'visual-table')?.action).toEqual({
       kind: 'tool',
       tool: 'table'
@@ -54,6 +58,7 @@ describe('quick insert model', () => {
       'footnote',
       'paragraph-break',
       'line-break',
+      'page-break',
       'inline-math',
       'block-math',
       'outline'

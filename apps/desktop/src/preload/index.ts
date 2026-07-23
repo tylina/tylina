@@ -8,6 +8,7 @@ import {
   EDITOR_SETTINGS_CHANNELS,
   normalizeColorThemePreference,
   normalizeDocumentBlockControlMode,
+  normalizeDocumentEnterBehavior,
   normalizeMathConversionPreference,
   normalizeWhitespaceHintDisplay
 } from '../shared/editor-settings'
@@ -508,6 +509,23 @@ const api: TylinaApi = {
       ipcRenderer.on(EDITOR_SETTINGS_CHANNELS.setDocumentBlockControlMode, listener)
       return () => ipcRenderer.removeListener(
         EDITOR_SETTINGS_CHANNELS.setDocumentBlockControlMode,
+        listener
+      )
+    },
+    updateDocumentEnterBehavior(behavior) {
+      return ipcRenderer.invoke(
+        EDITOR_SETTINGS_CHANNELS.updateDocumentEnterBehavior,
+        behavior
+      )
+    },
+    onDocumentEnterBehaviorChange(handler) {
+      const listener = (_event: IpcRendererEvent, value: unknown): void => {
+        const behavior = normalizeDocumentEnterBehavior(value)
+        if (behavior) handler(behavior)
+      }
+      ipcRenderer.on(EDITOR_SETTINGS_CHANNELS.setDocumentEnterBehavior, listener)
+      return () => ipcRenderer.removeListener(
+        EDITOR_SETTINGS_CHANNELS.setDocumentEnterBehavior,
         listener
       )
     }

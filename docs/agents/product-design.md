@@ -63,10 +63,26 @@ Prefix Area 面向中文用户称为“前置源码区”；显式入口位于�
 
 不能可靠完成时，应保留反馈并明确限制，不用假 caret、假 selection、常驻按钮或自动切模式伪装成可用。
 
-应用菜单中的写作结构使用 Typst 官方概念与名称，例如 Heading、Bullet List、Numbered List、Term List、Paragraph Break、Line Break、Strong Emphasis、
-Emphasis、Raw Text、Math、Label 与 Reference；不使用 Markdown 或其它编辑器的近似术语替代。
-Insert 命令只描述确定的 source insertion/包裹操作，并在 Document、Source、Lens 与 Prefix 上复用同一份 exact range/replacement 计划；
+应用菜单和 Quick Insert 中的写作结构使用 Typst 官方概念与名称，
+例如 Heading、Bullet List、Numbered List、Term List、Paragraph Break、Line Break、Page Break、
+Strong Emphasis、Emphasis、Raw Text、Math、Label 与 Reference；
+不使用 Markdown 或其它编辑器的近似术语替代。
+Insert 命令只描述确定的 source insertion/包裹操作，并在 Document、Source、Lens 与 Prefix 上
+复用同一份 exact range/replacement 计划；
 它不承担需要 Typst 语义判断的 toggle、结构修复或自动改写。
+「编辑 → 文档中的回车键」持久化普通 Document text caret 的 Enter 行为；
+默认 Enter 原子写入两个换行以开始新段落，Shift+Enter 写入一个换行。
+用户可以把 Enter 改为一个换行；
+Source、Lens、Prefix 和 provider-owned progressive input 不受该偏好影响。
+Document 的 `Cmd/Ctrl+Enter` 在当前行末使用同一偏好，
+`Shift+Cmd/Ctrl+Enter` 在行末固定插入一个换行；
+两者都作为一次 edit，并且不再承担 Page Break。
+Page Break 位于新行“+”打开的 Quick Insert，
+写入 `#pagebreak()` 和后续可达新行。
+当普通 Document caret 位于 provider 确认的 Paragraph Break 内部或末端时，
+Backspace 原子删除该分隔起点到 caret 的范围，并由一次 Undo 恢复；
+caret 后已有的文件尾换行等剩余范围继续保留。
+普通单换行和其它字符仍按原删除语义处理。
 
 「编辑 → 查找」在 Document surface 打开紧凑的页内查找条，支持大小写开关、Enter/Shift+Enter、`Cmd/Ctrl+G` 与循环的上一个/下一个。
 候选从当前 Document interaction policy 允许的 canonical text 得到，只有经当前 Tinymist artifact 批量映射出 rendered boxes 的候选才计数和高亮；

@@ -1,6 +1,7 @@
 import type { Dispatch, KeyboardEvent, MutableRefObject, SetStateAction } from 'react'
 import type { SourceCommandKind } from '@tylina/document-intelligence'
 
+import type { DocumentEnterBehavior } from '../../../shared/editor-settings'
 import type {
   EditorCommandsApi,
   InsertImageCommand,
@@ -53,6 +54,7 @@ interface UseAppEditorRoutingOptions {
   editorStateRef: MutableRefObject<EditorState>
   setEditorState: Dispatch<SetStateAction<EditorState>>
   sourceSelection: SourceSelection | null
+  documentEnterBehavior: DocumentEnterBehavior
   canOpenSourceLens: boolean
   shouldOpenSelectionLensOnEnter: boolean
   sourceLens: SourceLensKeyboardControls
@@ -116,13 +118,14 @@ export function useAppEditorRouting(options: UseAppEditorRoutingOptions) {
       hasDocumentTextSelection:
         options.editorState.documentSelectionAnchorOffset !== null &&
         options.editorState.documentSelectionFocusOffset !== null,
+      documentEnterBehavior: options.documentEnterBehavior,
       hasSourceLens: options.sourceLens.active(),
       canOpenSourceLens: options.canOpenSourceLens,
       shouldOpenSelectionLensOnEnter: options.shouldOpenSelectionLensOnEnter,
       history: options.onHistory,
       sourceCommands: {
         execute: options.onExecuteSourceCommand,
-        insertLineBelow: () => options.sourceCommands.insertLineBelow(),
+        insertLineBelow: (text) => options.sourceCommands.insertLineBelow(text),
         insertSoftLineBreak: () => options.sourceCommands.insertText('\n'),
         insertText: options.documentPlannedInput.insertText,
         isProgressiveInputActive: options.documentPlannedInput.isProgressiveInputActive,

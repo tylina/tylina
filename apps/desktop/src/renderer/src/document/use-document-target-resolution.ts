@@ -500,6 +500,23 @@ export function useDocumentTargetResolution({
           cancelPendingDocumentCommands()
           return
         }
+        if (
+          target?.kind === 'text' &&
+          direction === 'backspace' &&
+          previousRange.start.offset === previousRange.end.offset &&
+          previousRange.filePath === target.range.filePath &&
+          target.range.start.offset < target.range.end.offset &&
+          target.range.end.offset === previousRange.start.offset
+        ) {
+          const atomicTextEdit = createDeletionEditForRange(currentState, target.range)
+          return atomicTextEdit
+            ? validateAndApplyDocumentDeletion({
+                sourceState: currentState,
+                edit: atomicTextEdit,
+                apply: () => sourceCommands.deleteRange(target.range)
+              })
+            : undefined
+        }
         if (!target || target.kind === 'text') {
           return validateAndApplyDocumentDeletion({
             sourceState: currentState,

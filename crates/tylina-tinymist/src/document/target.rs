@@ -7,6 +7,7 @@ use super::paired::{
     document_paired_deletion_boundary_target, document_paired_selection_target,
     document_paired_target_for_node,
 };
+use super::paragraph_break::document_paragraph_break_deletion_target;
 use super::target_range::{document_target_core_source_range, is_open_ended_document_target_node};
 use super::term::document_empty_term_item_at_deletion_boundary;
 use super::text_slot::is_visible_text_slot_without_rendered_caret;
@@ -62,6 +63,12 @@ pub(crate) fn document_deletion_target_for_context(
             }
         },
     );
+
+    if let Some(target) =
+        document_paragraph_break_deletion_target(source, file_path, root, caret_offset, context)?
+    {
+        return Ok(Some(target));
+    }
 
     if let Some(target) = document_paired_deletion_boundary_target(
         source,

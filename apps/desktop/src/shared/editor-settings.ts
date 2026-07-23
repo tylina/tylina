@@ -6,8 +6,10 @@ export type WhitespaceHintDisplay = 'off' | 'symbol' | 'color'
 export type ColorThemePreference = 'system' | 'light' | 'dark'
 export type MathConversionPreference = MathConversionMode
 export type DocumentBlockControlMode = 'caret' | 'hover' | 'hover-delayed' | 'off'
+export type DocumentEnterBehavior = 'paragraph-break' | 'line-break'
 
 export const DEFAULT_DOCUMENT_BLOCK_CONTROL_MODE: DocumentBlockControlMode = 'off'
+export const DEFAULT_DOCUMENT_ENTER_BEHAVIOR: DocumentEnterBehavior = 'paragraph-break'
 
 export const EDITOR_SETTINGS_CHANNELS = {
   setWhitespaceHintDisplay: 'tylina:editor-settings:set-whitespace-hint-display',
@@ -19,7 +21,9 @@ export const EDITOR_SETTINGS_CHANNELS = {
   setMathConversion: 'tylina:editor-settings:set-math-conversion',
   updateMathConversion: 'tylina:editor-settings:update-math-conversion',
   setDocumentBlockControlMode: 'tylina:editor-settings:set-document-block-control-mode',
-  updateDocumentBlockControlMode: 'tylina:editor-settings:update-document-block-control-mode'
+  updateDocumentBlockControlMode: 'tylina:editor-settings:update-document-block-control-mode',
+  setDocumentEnterBehavior: 'tylina:editor-settings:set-document-enter-behavior',
+  updateDocumentEnterBehavior: 'tylina:editor-settings:update-document-enter-behavior'
 } as const
 
 export interface EditorSettingsApi {
@@ -36,6 +40,10 @@ export interface EditorSettingsApi {
   updateDocumentBlockControlMode(mode: DocumentBlockControlMode): Promise<void>
   onDocumentBlockControlModeChange(
     handler: (mode: DocumentBlockControlMode) => void
+  ): () => void
+  updateDocumentEnterBehavior(behavior: DocumentEnterBehavior): Promise<void>
+  onDocumentEnterBehaviorChange(
+    handler: (behavior: DocumentEnterBehavior) => void
   ): () => void
 }
 
@@ -63,4 +71,10 @@ export function normalizeDocumentBlockControlMode(
   return value === 'caret' || value === 'hover' || value === 'hover-delayed' || value === 'off'
     ? value
     : null
+}
+
+export function normalizeDocumentEnterBehavior(
+  value: unknown
+): DocumentEnterBehavior | null {
+  return value === 'paragraph-break' || value === 'line-break' ? value : null
 }

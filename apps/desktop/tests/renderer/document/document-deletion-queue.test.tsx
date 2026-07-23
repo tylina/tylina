@@ -32,6 +32,153 @@ afterEach(() => {
 })
 
 describe('Document deletion command queue', () => {
+  test('deletes a provider-confirmed paragraph break as one Backspace history step', async () => {
+    const source = 'Alpha.\n\nBeta.'
+    const paragraphBreakStart = source.indexOf('\n')
+    const caret = source.indexOf('Beta')
+    const initialState = applySelectedSourceRange(
+      applyRenderedSvgPages(createInitialEditorState(source), [
+        {
+          pageIndex: 0,
+          pageSize: { width: 100, height: 100 },
+          svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" />'
+        }
+      ]),
+      sourceRange(caret)
+    )
+    const stateRef = { current: initialState }
+    runtime = new EditorSourceRuntime({ workspace: initialState.workspace })
+    const sourceCommands = new DocumentSourceCommands({
+      repository: () => runtime!.repository,
+      getState: () => stateRef.current,
+      setState(update) {
+        stateRef.current = update(stateRef.current)
+      }
+    })
+    const validateWorkspace = vi.fn().mockResolvedValue({ valid: true })
+    let controller: DocumentTargetResolutionController | null = null
+    const container = document.createElement('div')
+    root = createRoot(container)
+
+    await act(async () => {
+      root?.render(
+        <DeletionControllerHarness
+          stateRef={stateRef}
+          sourceCommands={sourceCommands}
+          documentIntelligence={{
+            documentTargetForSourceOffset: vi.fn().mockResolvedValue({
+              kind: 'text',
+              range: sourceRangeBetween(paragraphBreakStart, caret)
+            }),
+            labelAttachTargetForSourceOffset: vi.fn(),
+            validateWorkspace,
+            renderedSelectionBoxesForSourceRange: vi.fn().mockResolvedValue([])
+          } as unknown as TylinaApi['documentIntelligence']}
+          onController={(nextController) => {
+            controller = nextController
+          }}
+        />
+      )
+    })
+
+    const activeController = controller as DocumentTargetResolutionController | null
+    if (!activeController) throw new Error('deletion controller did not render')
+    activeController.resolveDocumentDeletion('backspace')
+
+    await vi.waitFor(() => {
+      expect(runtime!.repository.getModel('/untitled/main.typ').getValue()).toBe('Alpha.Beta.')
+    })
+    expect(validateWorkspace).toHaveBeenCalledOnce()
+
+    await runtime.repository.undo('/untitled/main.typ')
+    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe(source)
+  })
+
+  test('keeps immediate Backspace when the inserted paragraph finishes rendering', async () => {
+    const source = 'Alpha.Beta.'
+    const insertionOffset = source.indexOf('Beta')
+    const initialState = applySelectedSourceRange(
+      applyRenderedSvgPages(createInitialEditorState(source), [
+        {
+          pageIndex: 0,
+          pageSize: { width: 100, height: 100 },
+          svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" />'
+        }
+      ]),
+      sourceRange(insertionOffset)
+    )
+    const stateRef = { current: initialState }
+    runtime = new EditorSourceRuntime({ workspace: initialState.workspace })
+    const sourceCommands = new DocumentSourceCommands({
+      repository: () => runtime!.repository,
+      getState: () => stateRef.current,
+      setState(update) {
+        stateRef.current = update(stateRef.current)
+      }
+    })
+    let resolveTarget: (() => void) | null = null
+    const documentTargetForSourceOffset = vi.fn(async (request) => {
+      await new Promise<void>((resolve) => {
+        resolveTarget = resolve
+      })
+      return {
+        kind: 'text' as const,
+        range: sourceRangeBetween(
+          request.context.selectedStartOffset - 2,
+          request.context.selectedStartOffset
+        )
+      }
+    })
+    let controller: DocumentTargetResolutionController | null = null
+    const container = document.createElement('div')
+    root = createRoot(container)
+
+    await act(async () => {
+      root?.render(
+        <DeletionControllerHarness
+          stateRef={stateRef}
+          sourceCommands={sourceCommands}
+          documentIntelligence={{
+            documentTargetForSourceOffset,
+            labelAttachTargetForSourceOffset: vi.fn(),
+            validateWorkspace: vi.fn().mockResolvedValue({ valid: true }),
+            renderedSelectionBoxesForSourceRange: vi.fn().mockResolvedValue([])
+          } as unknown as TylinaApi['documentIntelligence']}
+          onController={(nextController) => {
+            controller = nextController
+          }}
+        />
+      )
+    })
+
+    sourceCommands.insertText('\n\n')
+    const activeController = controller as DocumentTargetResolutionController | null
+    if (!activeController) throw new Error('deletion controller did not render')
+    activeController.resolveDocumentDeletion('backspace')
+
+    await vi.waitFor(() => expect(documentTargetForSourceOffset).toHaveBeenCalledOnce())
+    stateRef.current = applyRenderedSvgPages(stateRef.current, [
+      {
+        pageIndex: 0,
+        pageSize: { width: 100, height: 100 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><g /></svg>'
+      }
+    ])
+    await act(async () => {
+      resolveTarget?.()
+      await vi.waitFor(() => {
+        expect(runtime!.repository.getModel('/untitled/main.typ').getValue()).toBe(source)
+      })
+    })
+    expect(documentTargetForSourceOffset).toHaveBeenCalledWith(expect.objectContaining({
+      offset: insertionOffset + 1,
+      context: expect.objectContaining({
+        selectedStartOffset: insertionOffset + 2,
+        selectedEndOffset: insertionOffset + 2
+      })
+    }))
+  })
+
   test('rebases every queued Backspace on the latest accepted source state', async () => {
     const source = 'test'
     const initialState = applySelectedSourceRange(
@@ -301,9 +448,13 @@ function DeletionControllerHarness({
 }
 
 function sourceRange(offset: number) {
+  return sourceRangeBetween(offset, offset)
+}
+
+function sourceRangeBetween(start: number, end: number) {
   return {
     filePath: '/untitled/main.typ',
-    start: { path: '/untitled/main.typ', offset, line: 0, column: offset },
-    end: { path: '/untitled/main.typ', offset, line: 0, column: offset }
+    start: { path: '/untitled/main.typ', offset: start, line: 0, column: start },
+    end: { path: '/untitled/main.typ', offset: end, line: 0, column: end }
   }
 }

@@ -15,15 +15,13 @@ export function registerTypstEditingCommands({
   model,
   prepareSourceCommand,
   continueListOnEnter = true,
-  continueListOnShiftEnter = false,
-  pageBreakShortcut = true
+  continueListOnShiftEnter = false
 }: {
   editor: monaco.editor.IStandaloneCodeEditor
   model: monaco.editor.ITextModel
   prepareSourceCommand: PrepareSourceCommand | undefined
   continueListOnEnter?: boolean
   continueListOnShiftEnter?: boolean
-  pageBreakShortcut?: boolean
 }): monaco.IDisposable[] {
   if (!prepareSourceCommand) return []
 
@@ -167,14 +165,6 @@ export function registerTypstEditingCommands({
   }
 
   const disposables: monaco.IDisposable[] = [
-    ...(pageBreakShortcut ? [editor.addAction({
-      id: 'tylina.typst.insert-page-break',
-      label: 'Insert page break',
-      keybindings: [
-        monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.Enter
-      ],
-      run: () => runTrackedCommand('insertPageBreak')
-    })] : []),
     editor.addAction({
       id: 'tylina.typst.indent-lines',
       label: 'Indent lines',

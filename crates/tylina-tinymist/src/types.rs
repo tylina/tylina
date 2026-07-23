@@ -246,7 +246,6 @@ pub enum SourceCommandKind {
     OutdentList,
     IndentLines,
     OutdentLines,
-    InsertPageBreak,
     NormalizeOrderedLists,
 }
 

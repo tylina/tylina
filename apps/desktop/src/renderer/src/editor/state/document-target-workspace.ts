@@ -56,9 +56,10 @@ export function canApplyDocumentEditTargetResolution(
 ): boolean {
   const currentWorkspace = createDocumentTargetMoveWorkspace(currentState)
 
+  // Exact edit targets are source-backed; the same source can finish rendering
+  // while its provider request is still pending.
   return (
     createEditorCompileRequestKey(currentState) === requestKey &&
-    currentWorkspace.renderGeneration === workspace.renderGeneration &&
     currentWorkspace.sourceRevision === workspace.sourceRevision &&
     currentState.preview.kind === 'typst' &&
     isSameSourceRange(currentState.selectedSourceRange, previousRange)

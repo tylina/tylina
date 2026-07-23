@@ -78,7 +78,7 @@ export class DocumentSourceCommands {
       start: context.selection.start,
       end: context.selection.end,
       insert: text,
-      operation: text === '\n' ? { kind: 'standalone' } : { kind: 'typing', text }
+      operation: text.includes('\n') ? { kind: 'standalone' } : { kind: 'typing', text }
     })
   }
 
@@ -380,7 +380,7 @@ export class DocumentSourceCommands {
     })
   }
 
-  insertLineBelow(): WorkspaceSourceEditResult | null {
+  insertLineBelow(text: '\n' | '\n\n' = '\n'): WorkspaceSourceEditResult | null {
     const context = this.#createContext()
     if (!context) {
       return null
@@ -389,7 +389,7 @@ export class DocumentSourceCommands {
     return this.#apply(context, {
       start: offset,
       end: offset,
-      insert: '\n',
+      insert: text,
       operation: { kind: 'standalone' }
     })
   }

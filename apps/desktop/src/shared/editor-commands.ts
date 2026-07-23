@@ -27,6 +27,7 @@ export const INSERT_MARKUP_COMMANDS = [
   'term-list',
   'paragraph-break',
   'line-break',
+  'page-break',
   'strong-emphasis',
   'emphasis',
   'raw-text',

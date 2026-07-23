@@ -566,6 +566,31 @@ After figure.
     ).toBe(true)
   })
 
+  test('keeps an exact edit target valid when only the current-source render advances', () => {
+    const rendered = renderSource('Alpha.\n\nBeta.')
+    const selected = applySelectedSourceRange(rendered, sourceRange(rendered, 8))
+    const workspace = createDocumentTargetMoveWorkspace(selected)
+    const requestKey = createEditorCompileRequestKey(selected)
+    const rerendered = applyRenderedSvgPages(selected, [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><g /></svg>'
+      }
+    ])
+
+    expect(rerendered.workspace.sourceRevision).toBe(workspace.sourceRevision)
+    expect(rerendered.workspace.renderGeneration).toBeGreaterThan(
+      workspace.renderGeneration
+    )
+    expect(
+      canApplyDocumentEditTargetResolution(rerendered, {
+        requestKey,
+        workspace,
+        previousRange: selected.selectedSourceRange!
+      })
+    ).toBe(true)
+  })
 
   test('keeps feedback through heading Down Down into a visible structure boundary', () => {
     const source = '== 结构对象\n\n#rect(fill: blue)[test]\n'

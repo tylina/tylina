@@ -55,13 +55,16 @@ import {
 } from './application/image-insertion'
 import {
   DEFAULT_DOCUMENT_BLOCK_CONTROL_MODE,
+  DEFAULT_DOCUMENT_ENTER_BEHAVIOR,
   EDITOR_SETTINGS_CHANNELS,
   normalizeColorThemePreference,
   normalizeDocumentBlockControlMode,
+  normalizeDocumentEnterBehavior,
   normalizeMathConversionPreference,
   normalizeWhitespaceHintDisplay,
   type ColorThemePreference,
   type DocumentBlockControlMode,
+  type DocumentEnterBehavior,
   type MathConversionPreference,
   type WhitespaceHintDisplay
 } from '../shared/editor-settings'
@@ -143,6 +146,7 @@ const presenterService = createPresenterService({
 let editorWindow: BrowserWindow | null = null
 let whitespaceHintDisplay: WhitespaceHintDisplay = 'symbol'
 let documentBlockControlMode: DocumentBlockControlMode = DEFAULT_DOCUMENT_BLOCK_CONTROL_MODE
+let documentEnterBehavior: DocumentEnterBehavior = DEFAULT_DOCUMENT_ENTER_BEHAVIOR
 let colorTheme: ColorThemePreference = 'system'
 let mathConversion: MathConversionPreference = 'native-typst'
 let localePreference: LocalePreference = 'system'
@@ -286,6 +290,16 @@ ipcMain.handle(
     }
   }
 )
+ipcMain.handle(
+  EDITOR_SETTINGS_CHANNELS.updateDocumentEnterBehavior,
+  (_event, value: unknown) => {
+    const behavior = normalizeDocumentEnterBehavior(value)
+    if (behavior && behavior !== documentEnterBehavior) {
+      documentEnterBehavior = behavior
+      void refreshApplicationMenu()
+    }
+  }
+)
 ipcMain.handle(CONTENT_IMPORT_CHANNELS.readClipboard, () => readEditorClipboardPayload(clipboard))
 ipcMain.handle(
   EDITOR_COMMAND_CHANNELS.showDocumentContextMenu,
@@ -413,6 +427,7 @@ async function refreshApplicationMenu(): Promise<void> {
         templateState: state ?? null,
         whitespaceHintDisplay,
         documentBlockControlMode,
+        documentEnterBehavior,
         colorTheme,
         mathConversion,
         locale,
@@ -421,6 +436,7 @@ async function refreshApplicationMenu(): Promise<void> {
         fileState: applicationMenuFileState,
         onSetWhitespaceHintDisplay: setWhitespaceHintDisplay,
         onSetDocumentBlockControlMode: setDocumentBlockControlMode,
+        onSetDocumentEnterBehavior: setDocumentEnterBehavior,
         onSetColorTheme: setColorTheme,
         onSetMathConversion: setMathConversion,
         onSetLocale: setLocalePreference,
@@ -639,6 +655,16 @@ function setDocumentBlockControlMode(mode: DocumentBlockControlMode): void {
   targetWindow?.webContents.send(
     EDITOR_SETTINGS_CHANNELS.setDocumentBlockControlMode,
     mode
+  )
+  void refreshApplicationMenu()
+}
+
+function setDocumentEnterBehavior(behavior: DocumentEnterBehavior): void {
+  documentEnterBehavior = behavior
+  const targetWindow = getEditorWindow()
+  targetWindow?.webContents.send(
+    EDITOR_SETTINGS_CHANNELS.setDocumentEnterBehavior,
+    behavior
   )
   void refreshApplicationMenu()
 }

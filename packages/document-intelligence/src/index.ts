@@ -263,7 +263,6 @@ export type SourceCommandKind =
   | 'outdentList'
   | 'indentLines'
   | 'outdentLines'
-  | 'insertPageBreak'
   | 'normalizeOrderedLists'
 
 export interface SourceCommandEdit {

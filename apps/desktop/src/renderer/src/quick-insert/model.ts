@@ -74,6 +74,7 @@ const SPECS: readonly QuickInsertSpec[] = [
   markup('footnote', 'menu.footnote', 'footnote note 脚注', 'structure', 'text', 'footnote'),
   markup('paragraph-break', 'menu.paragraphBreak', 'paragraph break 段落 分隔', 'structure', 'text', 'paragraph-break'),
   markup('line-break', 'menu.lineBreak', 'line break newline 换行', 'structure', 'text', 'line-break'),
+  markup('page-break', 'menu.pageBreak', 'page break pagebreak 分页 分页符', 'structure', 'text', 'page-break'),
   markup('inline-math', 'menu.inlineMath', 'inline math formula 行内 公式', 'structure', 'math', 'inline-math'),
   markup('block-math', 'menu.blockMath', 'display block math formula 块级 独立 公式', 'structure', 'math', 'block-math'),
   markup('outline', 'menu.outline', 'outline contents toc 目录 大纲', 'structure', 'list', 'outline'),
