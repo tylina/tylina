@@ -2,12 +2,104 @@ use typst::syntax::{LinkedNode, Side, Source, SyntaxKind};
 
 use crate::{
     SourceMappingError,
-    source::position_for_offset,
+    source::{nearest_char_boundary, position_for_offset, source_line_bounds},
     types::{
         DocumentTarget, DocumentTargetContext, DocumentTargetDirection, DocumentTargetKind,
         SourceRange,
     },
 };
+
+pub(crate) fn document_paragraph_break_navigation_offset(
+    source: &Source,
+    root: &LinkedNode,
+    candidate_offset: usize,
+    context: DocumentTargetContext,
+) -> Option<usize> {
+    if context.intent.is_some()
+        || context.selected_start_offset != context.selected_end_offset
+        || !matches!(
+            context.direction,
+            DocumentTargetDirection::Up | DocumentTargetDirection::Down
+        )
+    {
+        return None;
+    }
+
+    let paragraph_break = [Side::Before, Side::After]
+        .into_iter()
+        .filter_map(|side| root.leaf_at(candidate_offset, side))
+        .find(|leaf| {
+            let range = leaf.range();
+            leaf.kind() == SyntaxKind::Parbreak
+                && range.start < candidate_offset
+                && candidate_offset < range.end
+        })?;
+    let range = paragraph_break.range();
+    if paragraph_break_is_inside_content_block(&paragraph_break)
+        || (context.direction == DocumentTargetDirection::Up && range.start == 0)
+    {
+        return None;
+    }
+
+    let origin_offset = nearest_char_boundary(source.text(), context.selected_start_offset);
+    let crosses_break = match context.direction {
+        DocumentTargetDirection::Up => origin_offset >= range.end,
+        DocumentTargetDirection::Down => origin_offset <= range.start,
+        DocumentTargetDirection::Left | DocumentTargetDirection::Right => false,
+    };
+    if !crosses_break {
+        return None;
+    }
+
+    let (origin_line_start, _) = source_line_bounds(source.text(), origin_offset);
+    let origin_column = source.text()[origin_line_start..origin_offset]
+        .encode_utf16()
+        .count();
+    let destination_boundary = match context.direction {
+        DocumentTargetDirection::Up => range.start,
+        DocumentTargetDirection::Down => range.end,
+        DocumentTargetDirection::Left | DocumentTargetDirection::Right => return None,
+    };
+    let (destination_line_start, destination_line_end) =
+        source_line_bounds(source.text(), destination_boundary);
+    let destination_offset = source_offset_at_utf16_column(
+        source.text(),
+        destination_line_start,
+        destination_line_end,
+        origin_column,
+    );
+
+    (destination_offset != candidate_offset).then_some(destination_offset)
+}
+
+fn paragraph_break_is_inside_content_block(paragraph_break: &LinkedNode) -> bool {
+    let mut current = paragraph_break.parent().cloned();
+    while let Some(node) = current {
+        if node.kind() == SyntaxKind::ContentBlock {
+            return true;
+        }
+        current = node.parent().cloned();
+    }
+    false
+}
+
+fn source_offset_at_utf16_column(
+    source: &str,
+    line_start: usize,
+    line_end: usize,
+    column: usize,
+) -> usize {
+    let mut offset = line_start;
+    let mut current_column = 0;
+    while offset < line_end && current_column < column {
+        let Some(character) = source[offset..line_end].chars().next() else {
+            break;
+        };
+        current_column += character.len_utf16();
+        offset += character.len_utf8();
+    }
+    offset
+}
 
 pub(crate) fn document_paragraph_break_deletion_target(
     source: &Source,

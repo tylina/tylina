@@ -332,6 +332,11 @@ Document 的选区工具条、普通块类型入口与空段落快速插入按�
 
 - Left/Right 移动到相邻可编辑字符边界；
 - Up/Down 以 rendered visual position 为目标，provider 决定最近文本或结构 target；
+- collapsed caret 的 Up/Down 若相邻 source 行位于真实 Typst AST `Parbreak` 内，
+  且该 break 不属于 `ContentBlock` editable text slot 或 leading Prefix blank line，
+  一次移动跨过完整 paragraph break，按 UTF-16 caret 列进入另一侧真实行；
+  trailing paragraph 则进入 break 末端的 placeholder anchor。
+  renderer 不能扫描换行或空行推断该跨越；
 - Primary+Left/Right 按 word granularity 移动，中文与标点必须用 Unicode/source-local word boundary；
 - Primary+Up/Down 与普通 Up/Down 保持相同 Document target 语义，不跳到不可见 source；
 - Shift 版本先产生方向/word probe，再由 provider 返回 exact text/structure target；

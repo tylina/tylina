@@ -66,11 +66,12 @@ use document::{
     document_deletion_target_for_context,
     document_open_ended_navigation_boundary_target_for_context,
     document_paired_navigation_boundary_target, document_paired_target_for_context,
-    document_paired_text_entry_target_at_offset, document_point_target_for_source_offset,
-    document_prefix_range, document_selection_target_for_context,
-    document_structure_entry_target_for_context, document_target_for_semantic_node,
-    document_target_leaf_at, document_target_semantic_node_for_node,
-    label_attach_target_node_before_offset, non_text_document_target_range_for_node,
+    document_paired_text_entry_target_at_offset, document_paragraph_break_navigation_offset,
+    document_point_target_for_source_offset, document_prefix_range,
+    document_selection_target_for_context, document_structure_entry_target_for_context,
+    document_target_for_semantic_node, document_target_leaf_at,
+    document_target_semantic_node_for_node, label_attach_target_node_before_offset,
+    non_text_document_target_range_for_node,
 };
 use document_context::inspect_document_context;
 use rendered::{
@@ -268,6 +269,29 @@ impl CompiledMappingSnapshot {
         let source_offset = nearest_char_boundary(source.text(), source_offset);
         let root = LinkedNode::new(source.root());
         if let Some(context) = context {
+            if let Some(paragraph_offset) =
+                document_paragraph_break_navigation_offset(&source, &root, source_offset, context)
+            {
+                let target = self.document_target_for_source_offset_with_context(
+                    &file_path,
+                    paragraph_offset,
+                    Some(context),
+                )?;
+                if target.is_some() {
+                    return Ok(target);
+                }
+                return (paragraph_offset == source.text().len())
+                    .then(|| {
+                        Ok(DocumentTarget {
+                            kind: DocumentTargetKind::Text,
+                            range: collapsed_source_range(&source, &file_path, paragraph_offset)?,
+                            paired: None,
+                            open_ended: false,
+                        })
+                    })
+                    .transpose();
+            }
+
             if context.intent == Some(DocumentTargetIntent::InspectPair) {
                 return document_paired_target_for_context(
                     &source, &file_path, &doc, &root, context,

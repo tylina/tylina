@@ -1,0 +1,189 @@
+use super::*;
+
+#[test]
+fn vertical_navigation_skips_the_empty_source_line_inside_a_paragraph_break() {
+    let source = "Alpha\n\nBeta\n";
+    let alpha_column = source.find("Alpha").expect("fixture has first paragraph") + 2;
+    let blank_line = source.find("\n\n").expect("fixture has paragraph break") + 1;
+    let beta_column = source.find("Beta").expect("fixture has second paragraph") + 2;
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    for (selected_offset, direction, expected_offset) in [
+        (alpha_column, DocumentTargetDirection::Down, beta_column),
+        (beta_column, DocumentTargetDirection::Up, alpha_column),
+    ] {
+        let target = snapshot
+            .document_target_for_source_offset_with_context(
+                MAIN_FILE,
+                blank_line,
+                Some(DocumentTargetContext {
+                    selected_start_offset: selected_offset,
+                    selected_end_offset: selected_offset,
+                    origin_start_offset: Some(selected_offset),
+                    origin_end_offset: Some(selected_offset),
+                    direction,
+                    intent: None,
+                }),
+            )
+            .expect("paragraph navigation target query should run")
+            .expect("vertical navigation should resolve beyond the paragraph break");
+
+        assert_eq!(target.kind, DocumentTargetKind::Text);
+        assert_eq!(target.range.start.offset, expected_offset);
+        assert_eq!(target.range.end.offset, expected_offset);
+    }
+}
+
+#[test]
+fn vertical_navigation_reaches_a_trailing_empty_paragraph_in_one_step() {
+    let source = "Alpha\n\n";
+    let alpha_start = source.find("Alpha").expect("fixture has paragraph");
+    let blank_line = source.find("\n\n").expect("fixture has paragraph break") + 1;
+    let trailing_paragraph = source.len();
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let down = snapshot
+        .document_target_for_source_offset_with_context(
+            MAIN_FILE,
+            blank_line,
+            Some(DocumentTargetContext {
+                selected_start_offset: alpha_start,
+                selected_end_offset: alpha_start,
+                origin_start_offset: Some(alpha_start),
+                origin_end_offset: Some(alpha_start),
+                direction: DocumentTargetDirection::Down,
+                intent: None,
+            }),
+        )
+        .expect("trailing paragraph navigation query should run")
+        .expect("Down should reach the trailing paragraph");
+    assert_eq!(down.kind, DocumentTargetKind::Text);
+    assert_eq!(down.range.start.offset, trailing_paragraph);
+    assert_eq!(down.range.end.offset, trailing_paragraph);
+
+    let up = snapshot
+        .document_target_for_source_offset_with_context(
+            MAIN_FILE,
+            blank_line,
+            Some(DocumentTargetContext {
+                selected_start_offset: trailing_paragraph,
+                selected_end_offset: trailing_paragraph,
+                origin_start_offset: Some(trailing_paragraph),
+                origin_end_offset: Some(trailing_paragraph),
+                direction: DocumentTargetDirection::Up,
+                intent: None,
+            }),
+        )
+        .expect("leading paragraph navigation query should run")
+        .expect("Up should cross the paragraph break");
+    assert_eq!(up.kind, DocumentTargetKind::Text);
+    assert_eq!(up.range.start.offset, alpha_start);
+    assert_eq!(up.range.end.offset, alpha_start);
+}
+
+#[test]
+fn vertical_navigation_keeps_leading_blank_lines_as_placeholder_anchors() {
+    let source = "\n\nAlpha\n";
+    let alpha_start = source.find("Alpha").expect("fixture has paragraph");
+    let blank_line = source
+        .find("\n\n")
+        .expect("fixture has leading blank lines")
+        + 1;
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let target = snapshot
+        .document_target_for_source_offset_with_context(
+            MAIN_FILE,
+            blank_line,
+            Some(DocumentTargetContext {
+                selected_start_offset: alpha_start,
+                selected_end_offset: alpha_start,
+                origin_start_offset: Some(alpha_start),
+                origin_end_offset: Some(alpha_start),
+                direction: DocumentTargetDirection::Up,
+                intent: None,
+            }),
+        )
+        .expect("leading blank line navigation query should run");
+
+    assert!(
+        target.is_none(),
+        "leading blank lines belong to the Prefix/placeholder path: {target:?}"
+    );
+}
+
+#[test]
+fn vertical_paragraph_navigation_preserves_the_frontend_utf16_column() {
+    let source = "A😀B\n\n中文档\n";
+    let origin = source.find('😀').expect("fixture has emoji") + '😀'.len_utf8();
+    let blank_line = source.find("\n\n").expect("fixture has paragraph break") + 1;
+    let destination = source.find("中文档").expect("fixture has CJK line") + "中文档".len();
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let target = snapshot
+        .document_target_for_source_offset_with_context(
+            MAIN_FILE,
+            blank_line,
+            Some(DocumentTargetContext {
+                selected_start_offset: origin,
+                selected_end_offset: origin,
+                origin_start_offset: Some(origin),
+                origin_end_offset: Some(origin),
+                direction: DocumentTargetDirection::Down,
+                intent: None,
+            }),
+        )
+        .expect("mixed text paragraph navigation query should run")
+        .expect("mixed text paragraph navigation should resolve");
+
+    assert_eq!(target.kind, DocumentTargetKind::Text);
+    assert_eq!(target.range.start.offset, destination);
+    assert_eq!(target.range.end.offset, destination);
+}
+
+#[test]
+fn vertical_paragraph_navigation_keeps_the_destination_semantic_target() {
+    for (source, expected_kind, target_marker) in [
+        (
+            "Alpha\n\n= Heading\n",
+            DocumentTargetKind::VisibleStructure,
+            "= Heading",
+        ),
+        (
+            "Alpha\n\n#set text(red)\nBeta\n",
+            DocumentTargetKind::InvisibleSource,
+            "#set text(red)",
+        ),
+    ] {
+        let origin = source.find("Alpha").expect("fixture has first paragraph");
+        let blank_line = source.find("\n\n").expect("fixture has paragraph break") + 1;
+        let expected_start = source
+            .find(target_marker)
+            .expect("fixture has semantic target");
+        let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+        let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+        let target = snapshot
+            .document_target_for_source_offset_with_context(
+                MAIN_FILE,
+                blank_line,
+                Some(DocumentTargetContext {
+                    selected_start_offset: origin,
+                    selected_end_offset: origin,
+                    origin_start_offset: Some(origin),
+                    origin_end_offset: Some(origin),
+                    direction: DocumentTargetDirection::Down,
+                    intent: None,
+                }),
+            )
+            .expect("semantic paragraph navigation query should run")
+            .expect("semantic destination should resolve");
+
+        assert_eq!(target.kind, expected_kind);
+        assert_eq!(target.range.start.offset, expected_start);
+    }
+}
