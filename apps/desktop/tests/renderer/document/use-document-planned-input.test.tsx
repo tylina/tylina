@@ -502,6 +502,300 @@ describe('Document provider-planned input', () => {
     expect(continueRequests).toBeGreaterThanOrEqual(2)
   })
 
+  test('continues a list when paragraph Enter synchronously inserts two newlines', async () => {
+    const source = '- item'
+    const initial = applySelectedSourceRange(
+      createInitialEditorState(source),
+      sourceRange(source.length)
+    )
+    const stateRef = { current: initial }
+    runtime = new EditorSourceRuntime({ workspace: initial.workspace })
+    const sourceCommands = createSourceCommands(stateRef)
+    const prepareSourceCommand = vi.fn(async (request: {
+      command: string
+      source: string
+      startOffset: number
+      endOffset: number
+    }) => {
+      if (request.command !== 'continueList') return null
+      return {
+        edits: [{
+          startOffset: request.startOffset,
+          endOffset: request.endOffset,
+          replacement: '\n- '
+        }],
+        selectionStartOffset: request.startOffset + 3,
+        selectionEndOffset: request.startOffset + 3
+      }
+    })
+    const input = await renderPlannedInputWithCommands({
+      stateRef,
+      sourceCommands,
+      prepareSourceCommand
+    })
+
+    input.insertText('\n\n')
+    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe('- item\n\n')
+    for (const character of 'hello') input.insertText(character)
+    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe(
+      '- item\n\nhello'
+    )
+
+    await act(async () => {
+      for (let index = 0; index < 6; index += 1) await Promise.resolve()
+    })
+
+    expect(prepareSourceCommand).toHaveBeenCalledWith({
+      source: '- item\n\n',
+      startOffset: source.length,
+      endOffset: source.length + 2,
+      command: 'continueList'
+    })
+    expect(prepareSourceCommand).toHaveBeenLastCalledWith({
+      source: '- item\n\nhello',
+      startOffset: source.length,
+      endOffset: source.length + 2,
+      command: 'continueList'
+    })
+    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe(
+      '- item\n- hello'
+    )
+    expect(stateRef.current.selectedSourceRange?.start.offset).toBe('- item\n- hello'.length)
+
+    await runtime.repository.undo('/untitled/main.typ')
+    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe(source)
+  })
+
+  test('keeps the caret before existing text when paragraph Enter splits a list item', async () => {
+    const source = '- item'
+    const caretOffset = 2
+    const initial = applySelectedSourceRange(
+      createInitialEditorState(source),
+      sourceRange(caretOffset)
+    )
+    const stateRef = { current: initial }
+    runtime = new EditorSourceRuntime({ workspace: initial.workspace })
+    const sourceCommands = createSourceCommands(stateRef)
+    const prepareSourceCommand = vi.fn(async () => ({
+      edits: [{
+        startOffset: caretOffset,
+        endOffset: caretOffset + 2,
+        replacement: '\n- '
+      }],
+      selectionStartOffset: caretOffset + 3,
+      selectionEndOffset: caretOffset + 3
+    }))
+    const input = await renderPlannedInputWithCommands({
+      stateRef,
+      sourceCommands,
+      prepareSourceCommand
+    })
+
+    input.insertText('\n\n')
+    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe('- \n\nitem')
+    await act(async () => {
+      for (let index = 0; index < 4; index += 1) await Promise.resolve()
+    })
+
+    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe('- \n- item')
+    expect(stateRef.current.selectedSourceRange?.start.offset).toBe(caretOffset + 3)
+
+    await runtime.repository.undo('/untitled/main.typ')
+    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe(source)
+  })
+
+  test('rebases rapid Unicode typing into a continued term item', async () => {
+    const source = '/ term: description'
+    const initial = applySelectedSourceRange(
+      createInitialEditorState(source),
+      sourceRange(source.length)
+    )
+    const stateRef = { current: initial }
+    runtime = new EditorSourceRuntime({ workspace: initial.workspace })
+    const sourceCommands = createSourceCommands(stateRef)
+    const prepareSourceCommand = vi.fn(async (request: {
+      source: string
+      startOffset: number
+      endOffset: number
+    }) => {
+      const tail = request.source.slice(request.endOffset)
+      return {
+        edits: [{
+          startOffset: request.startOffset,
+          endOffset: request.source.length,
+          replacement: `\n/ ${tail}:`
+        }],
+        selectionStartOffset: request.startOffset + 3,
+        selectionEndOffset: request.startOffset + 3
+      }
+    })
+    const input = await renderPlannedInputWithCommands({
+      stateRef,
+      sourceCommands,
+      prepareSourceCommand
+    })
+
+    input.insertText('\n\n')
+    input.insertText('中文')
+    await act(async () => {
+      for (let index = 0; index < 6; index += 1) await Promise.resolve()
+    })
+
+    const expected = '/ term: description\n/ 中文:'
+    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe(expected)
+    expect(stateRef.current.selectedSourceRange?.start.offset).toBe(expected.length - 1)
+  })
+
+  test('continues a list after an IME commit finishes while the first plan is pending', async () => {
+    const source = '- item'
+    const initial = applySelectedSourceRange(
+      createInitialEditorState(source),
+      sourceRange(source.length)
+    )
+    const stateRef = { current: initial }
+    runtime = new EditorSourceRuntime({ workspace: initial.workspace })
+    const sourceCommands = createSourceCommands(stateRef)
+    let resolveFirstPlan: ((plan: {
+      edits: Array<{ startOffset: number; endOffset: number; replacement: string }>
+      selectionStartOffset: number
+      selectionEndOffset: number
+    }) => void) | null = null
+    const prepareSourceCommand = vi.fn((request: {
+      startOffset: number
+      endOffset: number
+    }) => {
+      const plan = {
+        edits: [{
+          startOffset: request.startOffset,
+          endOffset: request.endOffset,
+          replacement: '\n- '
+        }],
+        selectionStartOffset: request.startOffset + 3,
+        selectionEndOffset: request.startOffset + 3
+      }
+      if (prepareSourceCommand.mock.calls.length === 1) {
+        return new Promise<typeof plan>((resolve) => {
+          resolveFirstPlan = resolve
+        })
+      }
+      return Promise.resolve(plan)
+    })
+    const input = await renderPlannedInputWithCommands({
+      stateRef,
+      sourceCommands,
+      prepareSourceCommand
+    })
+
+    input.insertText('\n\n')
+    expect(sourceCommands.beginComposition()).toBe(true)
+    sourceCommands.updateComposition('中文')
+    await act(async () => {
+      resolveFirstPlan?.({
+        edits: [{
+          startOffset: source.length,
+          endOffset: source.length + 2,
+          replacement: '\n- '
+        }],
+        selectionStartOffset: source.length + 3,
+        selectionEndOffset: source.length + 3
+      })
+      for (let index = 0; index < 4; index += 1) await Promise.resolve()
+    })
+    expect(stateRef.current.documentComposition).not.toBeNull()
+    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe('- item\n\n')
+
+    await act(async () => {
+      input.commitComposition('中文')
+      for (let index = 0; index < 6; index += 1) await Promise.resolve()
+    })
+
+    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe(
+      '- item\n- 中文'
+    )
+    expect(stateRef.current.selectedSourceRange?.start.offset).toBe('- item\n- 中文'.length)
+    await runtime.repository.undo('/untitled/main.typ')
+    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe(source)
+  })
+
+  test('closes a plain paragraph Enter history group when the provider declines it', async () => {
+    const source = 'paragraph'
+    const initial = applySelectedSourceRange(
+      createInitialEditorState(source),
+      sourceRange(source.length)
+    )
+    const stateRef = { current: initial }
+    runtime = new EditorSourceRuntime({ workspace: initial.workspace })
+    const sourceCommands = createSourceCommands(stateRef)
+    const input = await renderPlannedInputWithCommands({
+      stateRef,
+      sourceCommands,
+      prepareSourceCommand: vi.fn(async () => null)
+    })
+
+    input.insertText('\n\n')
+    await act(async () => {
+      for (let index = 0; index < 4; index += 1) await Promise.resolve()
+    })
+    input.insertText('next')
+    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe(
+      'paragraph\n\nnext'
+    )
+
+    await runtime.repository.undo('/untitled/main.typ')
+    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe(
+      'paragraph\n\n'
+    )
+    await runtime.repository.undo('/untitled/main.typ')
+    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe(source)
+  })
+
+  test('feeds Enter through an active backslash progressive input session', async () => {
+    const initial = applySelectedSourceRange(createInitialEditorState(''), sourceRange(0))
+    const stateRef = { current: initial }
+    runtime = new EditorSourceRuntime({ workspace: initial.workspace })
+    const sourceCommands = createSourceCommands(stateRef)
+    const prepareSourceEdit = vi.fn(async (request: {
+      documentInput?: { typedText: string }
+    }): Promise<SourceEditPlan> => {
+      const typedText = request.documentInput?.typedText ?? ''
+      return typedText === '\\'
+        ? {
+            replacement: '\\\\',
+            selectionOffset: 2,
+            documentInputState: 'continue'
+          }
+        : {
+            replacement: typedText,
+            selectionOffset: typedText.length,
+            documentInputState: 'complete'
+          }
+    })
+    const input = await renderPlannedInput({
+      stateRef,
+      sourceCommands,
+      prepareSourceEdit
+    })
+
+    input.insertText('\\')
+    await act(async () => {
+      for (let index = 0; index < 4; index += 1) await Promise.resolve()
+    })
+    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe('\\\\')
+
+    input.insertText('\n')
+    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe('\\\\\n')
+    await act(async () => {
+      for (let index = 0; index < 4; index += 1) await Promise.resolve()
+    })
+
+    expect(prepareSourceEdit).toHaveBeenLastCalledWith(expect.objectContaining({
+      replacement: '\\\n',
+      documentInput: { kind: 'escape', typedText: '\\\n' }
+    }))
+    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe('\\\n')
+    expect(stateRef.current.selectedSourceRange?.start.offset).toBe(2)
+  })
+
   test.each([
     {
       name: 'splits before existing list text',
@@ -609,6 +903,36 @@ async function renderPlannedInput({
         documentIntelligence={
           { prepareSourceEdit } as unknown as TylinaApi['documentIntelligence']
         }
+        onController={(value) => {
+          controller = value
+        }}
+      />
+    )
+  })
+  if (!controller) throw new Error('planned input controller did not render')
+  return controller
+}
+
+async function renderPlannedInputWithCommands({
+  stateRef,
+  sourceCommands,
+  prepareSourceCommand
+}: {
+  stateRef: { current: EditorState }
+  sourceCommands: DocumentSourceCommands
+  prepareSourceCommand: ReturnType<typeof vi.fn>
+}): Promise<DocumentPlannedInputController> {
+  let controller: DocumentPlannedInputController | null = null
+  root = createRoot(document.createElement('div'))
+  await act(async () => {
+    root?.render(
+      <Harness
+        stateRef={stateRef}
+        sourceCommands={sourceCommands}
+        documentIntelligence={{
+          prepareSourceEdit: vi.fn(),
+          prepareSourceCommand
+        } as unknown as TylinaApi['documentIntelligence']}
         onController={(value) => {
           controller = value
         }}

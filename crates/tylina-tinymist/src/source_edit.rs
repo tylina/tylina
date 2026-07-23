@@ -30,6 +30,9 @@ pub fn prepare_source_edit(
     if let Some(plan) = heading_marker_plan(&candidate, start_offset, replacement_end) {
         return Ok(plan);
     }
+    if let Some(plan) = empty_list_marker_plan(&candidate, start_offset, replacement_end) {
+        return Ok(plan);
+    }
     if let Some(plan) =
         incomplete_term_marker_plan(&candidate, start_offset, replacement_end, replacement)
     {
@@ -49,6 +52,46 @@ pub fn prepare_source_edit(
         selection_offset: None,
         replace_start_offset: None,
         replace_end_offset: None,
+        document_input_state: None,
+    })
+}
+
+fn empty_list_marker_plan(
+    candidate: &str,
+    replacement_start: usize,
+    replacement_end: usize,
+) -> Option<SourceEditPlan> {
+    let source = Source::detached(candidate);
+    let root = LinkedNode::new(source.root());
+    let marker = root.leaf_at(replacement_end, Side::Before)?;
+    let item_kind = match marker.kind() {
+        SyntaxKind::ListMarker => SyntaxKind::ListItem,
+        SyntaxKind::EnumMarker => SyntaxKind::EnumItem,
+        _ => return None,
+    };
+    let marker_range = marker.range();
+    if marker_range != (replacement_start..replacement_end)
+        || ancestor_of_kind(&marker, item_kind).is_none()
+    {
+        return None;
+    }
+
+    let following = root.leaf_at(marker_range.end, Side::After);
+    if following.is_some_and(|node| {
+        node.kind() == SyntaxKind::Space
+            && node.range().start == marker_range.end
+            && source_slice_is_inline_space(candidate, node.range())
+    }) {
+        return None;
+    }
+
+    let marker_source = &candidate[marker_range.clone()];
+    Some(SourceEditPlan {
+        replacement: format!("{marker_source} "),
+        trailing_separator: None,
+        selection_offset: Some(marker_source.encode_utf16().count() + 1),
+        replace_start_offset: Some(marker_range.start),
+        replace_end_offset: Some(replacement_end),
         document_input_state: None,
     })
 }

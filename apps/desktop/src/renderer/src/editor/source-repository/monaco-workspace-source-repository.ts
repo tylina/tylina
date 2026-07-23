@@ -471,6 +471,10 @@ export class MonacoWorkspaceSourceRepository {
     return result
   }
 
+  finishDocumentTextHistory(filePath: string): void {
+    this.#documentHistory.finish(this.getModel(filePath))
+  }
+
   applyTemporaryDocumentTextEdit(
     command: MonacoDocumentTextEditCommand
   ): MonacoTemporaryDocumentTextEditResult {

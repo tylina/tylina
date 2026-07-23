@@ -5,8 +5,10 @@ export interface DocumentHistorySelection {
   head: number
 }
 
+export type DocumentHistoryGroup = 'start' | 'continue' | 'finish'
+
 export type DocumentHistoryOperation =
-  | { kind: 'typing'; text: string }
+  | { kind: 'typing'; text: string; group?: DocumentHistoryGroup }
   | { kind: 'delete-left'; crossesLineBoundary?: boolean }
   | { kind: 'delete-right'; crossesLineBoundary?: boolean }
   | { kind: 'temporary' }
@@ -19,6 +21,7 @@ type OperationClass =
   | 'typing-consecutive-space'
   | 'delete-left'
   | 'delete-right'
+  | 'transaction'
   | 'temporary'
 
 interface ModelHistoryContinuity {
@@ -48,8 +51,11 @@ export class MonacoDocumentHistoryController {
     const previousOperation = isContinuous ? previous.operation : 'other'
     const nextOperation = classifyOperation(operation, previousOperation)
     const standalone = nextOperation === 'other'
+    const startsGroup = operation.kind === 'typing' && operation.group === 'start'
+    const finishesGroup = operation.kind === 'typing' && operation.group === 'finish'
 
     if (
+      startsGroup ||
       standalone ||
       !isContinuous ||
       shouldPushStackElementBetween(previousOperation, nextOperation)
@@ -65,7 +71,7 @@ export class MonacoDocumentHistoryController {
         }
         finished = true
 
-        if (standalone) {
+        if (standalone || finishesGroup) {
           model.pushStackElement()
           this.#continuity.delete(resource)
           return
@@ -94,6 +100,11 @@ export class MonacoDocumentHistoryController {
       this.#continuity.clear()
     }
   }
+
+  finish(model: monaco.editor.ITextModel): void {
+    model.pushStackElement()
+    this.#continuity.delete(model.uri.toString())
+  }
 }
 
 function classifyOperation(
@@ -111,6 +122,9 @@ function classifyOperation(
   }
   if (operation.kind === 'delete-right') {
     return operation.crossesLineBoundary ? 'other' : 'delete-right'
+  }
+  if (operation.group) {
+    return 'transaction'
   }
   if (operation.text !== ' ') {
     return 'typing-other'

@@ -349,6 +349,26 @@ describe('Tinymist sidecar editing tools', () => {
         selectionOffset: 2
       })
 
+      for (const marker of ['-', '+']) {
+        const markerWorkspace = createWorkspaceState({
+          rootPath: '/workspace',
+          mainFilePath,
+          files: { [mainFilePath]: `${marker}\n` }
+        })
+        await expect(client.prepareSourceEdit({
+          workspace: markerWorkspace,
+          filePath: mainFilePath,
+          startOffset: 0,
+          endOffset: 1,
+          replacement: marker
+        })).resolves.toEqual({
+          replacement: `${marker} `,
+          selectionOffset: 2,
+          replaceStartOffset: 0,
+          replaceEndOffset: 1
+        })
+      }
+
       const headingSource = '😀\n==\n'
       const headingStart = '😀\n'.length
       const headingWorkspace = createWorkspaceState({
@@ -479,6 +499,49 @@ describe('Tinymist sidecar editing tools', () => {
         selectionStartOffset: 2,
         selectionEndOffset: 2
       })
+      const paragraphListSource = '- item\n\n'
+      const paragraphListStart = '- item'.length
+      await expect(client.prepareSourceCommand({
+        workspace,
+        source: paragraphListSource,
+        startOffset: paragraphListStart,
+        endOffset: paragraphListStart + 2,
+        command: 'continueList'
+      })).resolves.toEqual({
+        edits: [{
+          startOffset: paragraphListStart,
+          endOffset: paragraphListStart + 2,
+          replacement: '\n- '
+        }],
+        selectionStartOffset: '- item\n- '.length,
+        selectionEndOffset: '- item\n- '.length
+      })
+      const paragraphTermSource = '/ term: description\n\n'
+      const paragraphTermStart = '/ term: description'.length
+      await expect(client.prepareSourceCommand({
+        workspace,
+        source: paragraphTermSource,
+        startOffset: paragraphTermStart,
+        endOffset: paragraphTermStart + 2,
+        command: 'continueList'
+      })).resolves.toEqual({
+        edits: [{
+          startOffset: paragraphTermStart,
+          endOffset: paragraphTermStart + 2,
+          replacement: '\n/ :'
+        }],
+        selectionStartOffset: '/ term: description\n/ '.length,
+        selectionEndOffset: '/ term: description\n/ '.length
+      })
+      const blankParagraphSource = '- item\n\n\n\n'
+      const blankParagraphStart = '- item\n\n'.length
+      await expect(client.prepareSourceCommand({
+        workspace,
+        source: blankParagraphSource,
+        startOffset: blankParagraphStart,
+        endOffset: blankParagraphStart + 2,
+        command: 'continueList'
+      })).resolves.toBeNull()
       const ordered = '1. first\n2. second\n3. third'
       const second = ordered.indexOf('second')
       const indent = await client.prepareSourceCommand({

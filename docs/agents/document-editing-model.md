@@ -534,11 +534,24 @@ Strong/emph/inline raw 只剩一个内容字符时，在内容末尾 Backspace �
 
 连续 Enter 必须产生连续可达编辑位。Typst 折叠空白时，UI 可以用 placeholder 与空白提示表达，但不能把未确认语法偷偷写进 source。
 
-Enter 的字符输入始终先同步进入 canonical source/Monaco。Source 与 Prefix 先执行 Monaco 原生换行和缩进；Document 先提交换行；
-随后 provider 用真实 Typst AST 确认 list/enum 上下文并补齐缩进和下一项 marker。
-provider pending 时以 tracked source boundary 重放最新 source 计划，后续普通输入不得等待、丢失或被 marker 覆盖。正文前、正文中与正文末尾的 Enter 都保留原文本并生成同层下一项；
-显式有序 marker 同时重排当前列表块的后续编号。列表正文以独立的 `[ ]` 或 `[x]` 文本节点开头时，下一项固定写入未勾选的 `- [ ] `；正文中间、没有后续分隔空格或其它方括号文本仍按普通列表续写。
-空 list item 再 Enter 由同一 provider 退化：有缩进时先退一级且 caret 保留在退级后的空项，根级时才删除 marker 并退出列表；不能在 renderer 检查行首 marker。
+Enter 的字符输入始终先同步进入 canonical source/Monaco。
+Source 与 Prefix 先执行 Monaco 原生换行和缩进；
+Document 先按偏好提交换行。默认段落 Enter 提交的 exact `\n\n` range 由 provider 用真实 Typst AST
+确认 list/enum/term 上下文，再收口为单换行、缩进和下一项 marker。
+provider pending 时以 tracked source boundary 重放最新 source 计划，
+后续普通输入不得等待、丢失或被 marker 覆盖。
+同步换行与随后成功的 provider 收口必须属于同一个 Enter history boundary；
+Undo 不能暴露只撤掉 marker、却保留临时 `\n\n` 的中间态。
+正文前、正文中与正文末尾的 Enter 都保留原文本并生成同层下一项；
+只有新提交的换行 range 直接接触 provider-confirmed item boundary 时才续写；
+caret 已在列表后的独立空段落时继续产生普通段落；
+不能跨过已有 `Parbreak` 回连上一列表项。
+显式有序 marker 同时重排当前列表块的后续编号。
+列表正文以独立的 `[ ]` 或 `[x]` 文本节点开头时，下一项固定写入未勾选的 `- [ ] `；
+正文中间、没有后续分隔空格或其它方括号文本仍按普通列表续写。
+空 list/enum/term item 再 Enter 由同一 provider 退化：
+有缩进时先退一级且 caret 保留在退级后的空项，根级时才删除 marker 并退出列表；
+不能在 renderer 检查行首 marker、换行数量或反斜杠形状。
 
 Source、Lens 与 Prefix 的 Tab/Shift+Tab 只在实际按键时固定 exact source range 并请求 AST-confirmed list plan，不为每次输入预解析整篇 source；
 provider 明确判定不是 list 时执行等价的 Monaco Tab/line indent。四个编辑 surface 都支持 `Cmd/Ctrl+[`、`Cmd/Ctrl+]` 这一通用 source-line 操作：

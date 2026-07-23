@@ -49,6 +49,36 @@ fn equals_inside_ordinary_text_or_heading_content_remains_literal_input() {
 }
 
 #[test]
+fn empty_list_markers_get_an_editable_text_slot() {
+    for (source, start, marker) in [
+        ("-\n", 0, "-"),
+        ("+\n", 0, "+"),
+        ("  -\n", 2, "-"),
+        ("  +\n", 2, "+"),
+    ] {
+        let plan = prepare_source_edit(source, start, start + 1, marker).expect("source edit plan");
+
+        assert_eq!(plan.replacement, format!("{marker} "));
+        assert_eq!(plan.selection_offset, Some(2));
+        assert_eq!(plan.replace_start_offset, Some(start));
+        assert_eq!(plan.replace_end_offset, Some(start + 1));
+    }
+}
+
+#[test]
+fn list_marker_characters_inside_ordinary_text_remain_literal_input() {
+    for marker in ["-", "+"] {
+        let source = format!("text{marker}");
+        let start = "text".len();
+        let plan =
+            prepare_source_edit(&source, start, start + 1, marker).expect("source edit plan");
+
+        assert_eq!(plan.replacement, marker, "source: {source:?}");
+        assert_eq!(plan.selection_offset, None, "source: {source:?}");
+    }
+}
+
+#[test]
 fn incomplete_term_marker_gets_an_editable_term_slot() {
     let plan = prepare_source_edit("/\n", 0, 1, "/").expect("source edit plan");
 

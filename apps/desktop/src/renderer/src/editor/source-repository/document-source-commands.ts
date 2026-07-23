@@ -16,6 +16,7 @@ import type {
 import { projectWorkspaceSourceSnapshot } from './editor-state-projection'
 import type { MonacoWorkspaceSourceRepository } from './monaco-workspace-source-repository'
 import type { WorkspaceSourceEditResult, WorkspaceSourceResource } from './types'
+import type { DocumentHistoryGroup } from './monaco-document-history'
 import { applyDocumentPlaceholderAnchorRange } from '../state/document-targets'
 import type { InsertMarkupCommand } from '../../../../shared/editor-commands'
 import type { SourceCommandPlan } from '@tylina/document-intelligence'
@@ -66,7 +67,10 @@ export class DocumentSourceCommands {
     this.#setState = setState
   }
 
-  insertText(text: string): WorkspaceSourceEditResult | null {
+  insertText(
+    text: string,
+    { historyGroup }: { historyGroup?: DocumentHistoryGroup } = {}
+  ): WorkspaceSourceEditResult | null {
     if (!text) {
       return null
     }
@@ -78,7 +82,11 @@ export class DocumentSourceCommands {
       start: context.selection.start,
       end: context.selection.end,
       insert: text,
-      operation: text.includes('\n') ? { kind: 'standalone' } : { kind: 'typing', text }
+      operation: historyGroup
+        ? { kind: 'typing', text, group: historyGroup }
+        : text.includes('\n')
+          ? { kind: 'standalone' }
+          : { kind: 'typing', text }
     })
   }
 
@@ -121,11 +129,13 @@ export class DocumentSourceCommands {
   applySourceCommandPlan({
     expectedSource,
     expectedSelection,
-    plan
+    plan,
+    historyGroup
   }: {
     expectedSource: string
     expectedSelection: SourceSelection
     plan: SourceCommandPlan
+    historyGroup?: DocumentHistoryGroup
   }): WorkspaceSourceEditResult | null {
     const context = this.#createContext({ allowSemanticTarget: true })
     if (
@@ -143,7 +153,13 @@ export class DocumentSourceCommands {
         end: edit.endOffset,
         insert: edit.replacement
       })),
-      operation: { kind: 'standalone' },
+      operation: historyGroup
+        ? {
+            kind: 'typing',
+            text: plan.edits.map((edit) => edit.replacement).join(''),
+            group: historyGroup
+          }
+        : { kind: 'standalone' },
       afterSelection: {
         start: plan.selectionStartOffset,
         end: plan.selectionEndOffset
@@ -154,10 +170,12 @@ export class DocumentSourceCommands {
 
   applySourceCommandPlanPreservingSelection({
     expectedSource,
-    plan
+    plan,
+    historyGroup
   }: {
     expectedSource: string
     plan: SourceCommandPlan
+    historyGroup?: DocumentHistoryGroup
   }): WorkspaceSourceEditResult | null {
     const context = this.#createContext({ allowSemanticTarget: true })
     if (!context || context.source !== expectedSource) {
@@ -173,7 +191,8 @@ export class DocumentSourceCommands {
       })),
       operation: {
         kind: 'typing',
-        text: plan.edits.map((edit) => edit.replacement).join('')
+        text: plan.edits.map((edit) => edit.replacement).join(''),
+        group: historyGroup
       },
       afterSelection: transformSelectionForSourceCommand(context.selection, plan),
       nextSource
@@ -568,7 +587,10 @@ export class DocumentSourceCommands {
     })
   }
 
-  commitComposition(text: string): WorkspaceSourceEditResult | null {
+  commitComposition(
+    text: string,
+    { historyGroup }: { historyGroup?: DocumentHistoryGroup } = {}
+  ): WorkspaceSourceEditResult | null {
     const context = this.#compositionContext
     this.#compositionContext = null
     if (!text || !context) {
@@ -587,8 +609,14 @@ export class DocumentSourceCommands {
       start: context.selection.start,
       end: context.selection.end,
       insert: text,
-      operation: { kind: 'standalone' }
+      operation: historyGroup
+        ? { kind: 'typing', text, group: historyGroup }
+        : { kind: 'standalone' }
     })
+  }
+
+  finishInputHistory(filePath: string): void {
+    this.#repository().finishDocumentTextHistory(filePath)
   }
 
   beginComposition(): boolean {
@@ -772,7 +800,7 @@ export class DocumentSourceCommands {
       end: number
       insert: string
       operation:
-        | { kind: 'typing'; text: string }
+        | { kind: 'typing'; text: string; group?: DocumentHistoryGroup }
         | { kind: 'delete-left'; crossesLineBoundary?: boolean }
         | { kind: 'delete-right'; crossesLineBoundary?: boolean }
         | { kind: 'standalone' }
@@ -802,7 +830,7 @@ export class DocumentSourceCommands {
     edit: {
       edits: Array<{ start: number; end: number; insert: string }>
       operation:
-        | { kind: 'typing'; text: string }
+        | { kind: 'typing'; text: string; group?: DocumentHistoryGroup }
         | { kind: 'delete-left'; crossesLineBoundary?: boolean }
         | { kind: 'delete-right'; crossesLineBoundary?: boolean }
         | { kind: 'standalone' }

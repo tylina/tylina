@@ -44,7 +44,7 @@ function applyDocumentEdit({
   text: string
   beforeSelection?: { anchor: number; head: number }
   operation:
-    | { kind: 'typing'; text: string }
+    | { kind: 'typing'; text: string; group?: 'start' | 'continue' | 'finish' }
     | { kind: 'delete-left' }
     | { kind: 'delete-right' }
     | { kind: 'standalone' }
@@ -169,5 +169,48 @@ describe('MonacoDocumentHistoryController', () => {
     expect(model.getValue()).toBe('a\nblock')
     await adapter.undo(model)
     expect(model.getValue()).toBe('a')
+  })
+
+  test('keeps an asynchronous input refinement in one explicit history group', async () => {
+    const controller = new MonacoDocumentHistoryController()
+    const adapter = new MonacoUndoAdapter()
+    const model = createModel('item')
+
+    let offset = applyDocumentEdit({
+      controller,
+      model,
+      start: model.getValueLength(),
+      text: '\n\n',
+      operation: { kind: 'typing', text: '\n\n', group: 'start' }
+    })
+    offset = applyDocumentEdit({
+      controller,
+      model,
+      start: offset,
+      text: '新项',
+      operation: { kind: 'typing', text: '新项', group: 'continue' }
+    })
+    applyDocumentEdit({
+      controller,
+      model,
+      start: 'item\n'.length,
+      end: 'item\n\n'.length,
+      text: '- ',
+      operation: { kind: 'typing', text: '- ', group: 'finish' },
+      beforeSelection: { anchor: offset, head: offset }
+    })
+    applyDocumentEdit({
+      controller,
+      model,
+      start: model.getValueLength(),
+      text: '!',
+      operation: { kind: 'typing', text: '!' }
+    })
+
+    expect(model.getValue()).toBe('item\n- 新项!')
+    await adapter.undo(model)
+    expect(model.getValue()).toBe('item\n- 新项')
+    await adapter.undo(model)
+    expect(model.getValue()).toBe('item')
   })
 })

@@ -6,8 +6,11 @@ use crate::{SourceCommandEdit, SourceCommandKind, SourceCommandPlan, SourceMappi
 
 use self::paired_style::{PairedStyle, toggle_paired_style};
 
+mod list;
 mod paired_style;
 mod text_color;
+
+use list::{continue_list, list_item_at_enter_boundary};
 
 pub fn prepare_source_command(
     source: &str,
@@ -87,7 +90,7 @@ pub fn prepare_source_command_with_value(
         SourceCommandKind::SetTermList => set_block_kind(source, selection, BlockKind::TermList),
         SourceCommandKind::DeleteBlock => delete_block(source, selection),
         SourceCommandKind::InsertParagraphBelow => insert_paragraph_below(source, selection),
-        SourceCommandKind::ContinueList => continue_list(source, selection.end),
+        SourceCommandKind::ContinueList => continue_list(source, selection),
         SourceCommandKind::IndentList => change_list_indent(source, selection, true),
         SourceCommandKind::OutdentList => change_list_indent(source, selection, false),
         SourceCommandKind::IndentLines => change_line_indent(source, selection, true),
@@ -337,161 +340,6 @@ fn change_heading(
     let edit = line_start..line_start;
     let (start, end) = transform_selection(&selection, &edit, 2);
     Some(single_edit_plan(edit, "= ".into(), start, end))
-}
-
-fn continue_list(source: &str, offset: usize) -> Option<SourceCommandPlan> {
-    if offset == 0 {
-        return None;
-    }
-    let line_start = source[..offset]
-        .rfind('\n')
-        .map_or(0, |position| position + 1);
-    if !source[line_start..offset]
-        .bytes()
-        .all(|byte| matches!(byte, b' ' | b'\t'))
-    {
-        return None;
-    }
-    let parsed = Source::detached(source);
-    let root = LinkedNode::new(parsed.root());
-    let leaf = root.leaf_at(line_start.saturating_sub(1), Side::Before)?;
-    if let Some(item) = list_item_at_enter_boundary(&leaf) {
-        let marker = item.children().find(|child| {
-            matches!(
-                child.kind(),
-                SyntaxKind::ListMarker | SyntaxKind::EnumMarker
-            )
-        })?;
-        let body = item
-            .children()
-            .find(|child| child.kind() == SyntaxKind::Markup)?;
-        let marker_text = match marker.kind() {
-            SyntaxKind::ListMarker if has_task_list_marker(&body) => "- [ ]".into(),
-            SyntaxKind::ListMarker => "-".into(),
-            SyntaxKind::EnumMarker => {
-                let text = marker.get().leaf_text();
-                if text == "+" {
-                    "+".into()
-                } else {
-                    let number = text.trim_end_matches('.').parse::<u64>().ok()?;
-                    format!("{}.", number + 1)
-                }
-            }
-            _ => return None,
-        };
-        let explicit_ordered = marker.kind() == SyntaxKind::EnumMarker && marker_text != "+";
-        let item_line_start = source[..marker.range().start]
-            .rfind('\n')
-            .map_or(0, |position| position + 1);
-        let indentation = &source[item_line_start..marker.range().start];
-        let current_line_end = source[offset..]
-            .find('\n')
-            .map_or(source.len(), |position| offset + position);
-        let current_line_has_content = source[offset..current_line_end]
-            .chars()
-            .any(|character| !character.is_whitespace());
-        if source[body.range()].trim().is_empty() && !current_line_has_content {
-            if !indentation.is_empty() {
-                let remove = indentation.len().min(2);
-                let replacement = format!(
-                    "{}{marker_text} ",
-                    &indentation[..indentation.len() - remove]
-                );
-                let next = item_line_start + replacement.len();
-                let plan = single_edit_plan(item_line_start..offset, replacement, next, next);
-                return Some(normalize_explicit_ordered_plan(
-                    source,
-                    plan,
-                    explicit_ordered,
-                ));
-            }
-            let next = item_line_start + 1;
-            return Some(single_edit_plan(
-                item_line_start..offset,
-                "\n".into(),
-                next,
-                next,
-            ));
-        }
-
-        let replacement = format!("{}{marker_text} ", indentation);
-        let next = line_start + replacement.len();
-        let plan = single_edit_plan(line_start..offset, replacement, next, next);
-        return Some(normalize_explicit_ordered_plan(
-            source,
-            plan,
-            explicit_ordered,
-        ));
-    }
-
-    let previous_line_start = source[..line_start.saturating_sub(1)]
-        .rfind('\n')
-        .map_or(0, |position| position + 1);
-    let indentation_len = source[previous_line_start..line_start.saturating_sub(1)]
-        .bytes()
-        .take_while(|byte| matches!(byte, b' ' | b'\t'))
-        .count();
-    let indentation = &source[previous_line_start..previous_line_start + indentation_len];
-    if indentation == &source[line_start..offset] {
-        return None;
-    }
-    let next = line_start + indentation.len();
-    Some(single_edit_plan(
-        line_start..offset,
-        indentation.into(),
-        next,
-        next,
-    ))
-}
-
-fn has_task_list_marker(body: &LinkedNode<'_>) -> bool {
-    let children = body.children().take(4).collect::<Vec<_>>();
-    if children.len() < 3
-        || children[0].kind() != SyntaxKind::Text
-        || children[0].get().leaf_text() != "["
-        || children[2].kind() != SyntaxKind::Text
-        || children[2].get().leaf_text() != "]"
-    {
-        return false;
-    }
-    let state = &children[1];
-    let is_task_state = (state.kind() == SyntaxKind::Space && state.get().leaf_text() == " ")
-        || (state.kind() == SyntaxKind::Text && state.get().leaf_text() == "x");
-    let marker_is_delimited = children
-        .get(3)
-        .is_none_or(|next| next.kind() == SyntaxKind::Space);
-    is_task_state && marker_is_delimited
-}
-
-fn list_item_at_enter_boundary<'a>(leaf: &LinkedNode<'a>) -> Option<LinkedNode<'a>> {
-    if let Some(item) = ancestor_of_any_kind(leaf, &[SyntaxKind::ListItem, SyntaxKind::EnumItem]) {
-        return Some(item);
-    }
-    let mut current = Some(leaf.clone());
-    while let Some(node) = current {
-        if matches!(node.kind(), SyntaxKind::Space | SyntaxKind::Parbreak)
-            && let Some(previous) = node.prev_sibling()
-            && let Some(item) = deepest_trailing_list_item(&previous, previous.range().end)
-        {
-            return Some(item);
-        }
-        current = node.parent().cloned();
-    }
-    None
-}
-
-fn deepest_trailing_list_item<'a>(
-    node: &LinkedNode<'a>,
-    boundary: usize,
-) -> Option<LinkedNode<'a>> {
-    for child in node.children().collect::<Vec<_>>().into_iter().rev() {
-        if child.range().end == boundary
-            && let Some(item) = deepest_trailing_list_item(&child, boundary)
-        {
-            return Some(item);
-        }
-    }
-    matches!(node.kind(), SyntaxKind::ListItem | SyntaxKind::EnumItem).then(|| node.clone())
 }
 
 fn change_list_indent(

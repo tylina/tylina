@@ -203,8 +203,99 @@ fn continues_typst_list_and_enum_markers_after_native_enter() {
     ] {
         let plan = prepare_source_command(source, offset, offset, SourceCommandKind::ContinueList)
             .unwrap()
-            .unwrap();
+            .unwrap_or_else(|| panic!("missing continuation plan for {source:?}"));
         assert_eq!(apply(source, &plan), expected);
+    }
+}
+
+#[test]
+fn continues_structured_items_after_document_paragraph_enter() {
+    for (source, start, expected, expected_caret) in [
+        (
+            "- item\n\n",
+            "- item".len(),
+            "- item\n- ",
+            "- item\n- ".len(),
+        ),
+        (
+            "+ item\n\n",
+            "+ item".len(),
+            "+ item\n+ ",
+            "+ item\n+ ".len(),
+        ),
+        (
+            "3. item\n\n",
+            "3. item".len(),
+            "3. item\n4. ",
+            "3. item\n4. ".len(),
+        ),
+        (
+            "/ term: description\n\n",
+            "/ term: description".len(),
+            "/ term: description\n/ :",
+            "/ term: description\n/ ".len(),
+        ),
+    ] {
+        let plan =
+            prepare_source_command(source, start, start + 2, SourceCommandKind::ContinueList)
+                .unwrap()
+                .unwrap();
+        assert_eq!(apply(source, &plan), expected);
+        assert_eq!(plan.selection_start_offset, expected_caret);
+        assert_eq!(plan.selection_end_offset, expected_caret);
+    }
+}
+
+#[test]
+fn paragraph_enter_on_an_empty_list_item_does_not_leave_an_extra_blank_line() {
+    for (source, start, expected) in [
+        ("- \n\n", "- ".len(), "\n"),
+        ("  - \n\n", "  - ".len(), "- "),
+    ] {
+        let plan =
+            prepare_source_command(source, start, start + 2, SourceCommandKind::ContinueList)
+                .unwrap()
+                .unwrap();
+        assert_eq!(apply(source, &plan), expected);
+    }
+}
+
+#[test]
+fn paragraph_enter_in_a_blank_paragraph_after_a_list_does_not_continue_the_list() {
+    for prefix in ["- item\n\n", "+ item\n\n", "/ term: description\n\n"] {
+        let source = format!("{prefix}\n\n");
+        let start = prefix.len();
+        let plan =
+            prepare_source_command(&source, start, start + 2, SourceCommandKind::ContinueList)
+                .unwrap();
+
+        assert!(plan.is_none(), "source: {source:?}");
+    }
+}
+
+#[test]
+fn keeps_text_typed_after_document_paragraph_enter_in_the_continued_item() {
+    for (source, start, expected, expected_caret) in [
+        (
+            "- item\n\nhello",
+            "- item".len(),
+            "- item\n- hello",
+            "- item\n- ".len(),
+        ),
+        (
+            "/ term: description\n\nnext",
+            "/ term: description".len(),
+            "/ term: description\n/ next:",
+            "/ term: description\n/ ".len(),
+        ),
+    ] {
+        let plan =
+            prepare_source_command(source, start, start + 2, SourceCommandKind::ContinueList)
+                .unwrap()
+                .unwrap();
+        assert_eq!(apply(source, &plan), expected);
+        assert_eq!(plan.selection_start_offset, expected_caret);
+        assert_eq!(plan.selection_end_offset, expected_caret);
     }
 }
 

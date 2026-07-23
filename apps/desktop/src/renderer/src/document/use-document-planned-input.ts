@@ -1,5 +1,6 @@
 import type {
   DocumentProgressiveInputKind,
+  SourceCommandPlan,
   SourceEditPlan
 } from '@tylina/document-intelligence'
 import { useRef, type MutableRefObject } from 'react'
@@ -26,7 +27,18 @@ interface PlannedInputSession {
 interface ListContinuationSession {
   id: number
   filePath: string
-  offset: number
+  insertedText: '\n' | '\n\n'
+  insertionStartOffset: number
+  insertionEndOffset: number
+  requestStartOffset: number
+  requestEndOffset: number
+}
+
+interface ListContinuationState {
+  source: string
+  startOffset: number
+  endOffset: number
+  selection: { start: number; end: number }
 }
 
 interface ProgressiveInputSession {
@@ -89,7 +101,7 @@ export function useDocumentPlannedInput({
       : createProgressiveInputStart(beforeState, text)
     if (progressiveSession || progressiveStart) {
       sessionRef.current = null
-      listContinuationRef.current = null
+      finishListContinuation(listContinuationRef.current)
       const synchronousText = progressiveSession
         ? synchronousProgressiveText(progressiveSession.kind, text)
         : progressiveStart!.synchronousText
@@ -123,9 +135,24 @@ export function useDocumentPlannedInput({
       return result
     }
 
-    const listContinuationStart = text === '\n'
+    const enterText = text === '\n' || text === '\n\n' ? text : null
+    const listContinuationStart = enterText
       ? createListContinuationStart(beforeState)
       : null
+    const startsListContinuation = Boolean(
+      listContinuationStart && enterText && documentIntelligence
+    )
+    let activeListContinuation = listContinuationRef.current
+    if (text.includes('\n')) {
+      finishListContinuation(activeListContinuation)
+      activeListContinuation = null
+    } else if (
+      activeListContinuation &&
+      !readListContinuationState(activeListContinuation, beforeState)
+    ) {
+      finishListContinuation(activeListContinuation)
+      activeListContinuation = null
+    }
     const activeSession = sessionRef.current
     if (
       activeSession &&
@@ -133,38 +160,58 @@ export function useDocumentPlannedInput({
     ) {
       sessionRef.current = null
     }
-    if (text.includes('\n')) {
-      listContinuationRef.current = null
-    }
-
     const continuingSession = sessionRef.current
     const canContinue = continuingSession
       ? sessionMatchesCurrentState(continuingSession, editorStateRef.current)
       : false
     const start = createPlannedInputStart(editorStateRef.current, text)
-    const result = sourceCommands.insertText(text)
+    const result = sourceCommands.insertText(text, {
+      historyGroup: startsListContinuation
+        ? 'start'
+        : activeListContinuation
+          ? 'continue'
+          : undefined
+    })
     if (!isAppliedSourceEdit(result)) {
+      finishListContinuation(activeListContinuation)
       if (continuingSession) {
         sessionRef.current = null
       }
       return result
     }
 
-    if (listContinuationStart && documentIntelligence) {
+    if (
+      startsListContinuation &&
+      listContinuationStart &&
+      enterText &&
+      documentIntelligence
+    ) {
+      const insertionEndOffset = listContinuationStart.offset + enterText.length
+      const expandedRequest = enterText === '\n\n'
       const session: ListContinuationSession = {
         id: ++nextSessionIdRef.current,
         filePath: listContinuationStart.filePath,
-        offset: listContinuationStart.offset + 1
+        insertedText: enterText,
+        insertionStartOffset: listContinuationStart.offset,
+        insertionEndOffset,
+        requestStartOffset: expandedRequest
+          ? listContinuationStart.offset
+          : insertionEndOffset,
+        requestEndOffset: insertionEndOffset
       }
       listContinuationRef.current = session
       const source =
         listContinuationStart.source.slice(0, listContinuationStart.offset) +
-        '\n' +
+        enterText +
         listContinuationStart.source.slice(listContinuationStart.offset)
       void continueList(session, {
         source,
-        startOffset: session.offset,
-        endOffset: session.offset
+        startOffset: session.requestStartOffset,
+        endOffset: session.requestEndOffset,
+        selection: {
+          start: insertionEndOffset,
+          end: insertionEndOffset
+        }
       })
     }
 
@@ -228,6 +275,7 @@ export function useDocumentPlannedInput({
       (progressiveSessionMatchesCurrentState(progressiveSession, editorStateRef.current) ||
         progressiveSessionMatchesComposition(progressiveSession, editorStateRef.current))
     ) {
+      finishListContinuation(listContinuationRef.current)
       const synchronousText = synchronousProgressiveText(progressiveSession.kind, text)
       const result = sourceCommands.commitComposition(synchronousText)
       if (!isAppliedSourceEdit(result)) {
@@ -243,8 +291,21 @@ export function useDocumentPlannedInput({
       progressiveInputRef.current = null
     }
 
+    const listContinuation = listContinuationRef.current
     const session = sessionRef.current
-    const result = sourceCommands.commitComposition(text)
+    const result = sourceCommands.commitComposition(text, {
+      historyGroup: listContinuation ? 'continue' : undefined
+    })
+    if (listContinuation) {
+      const latest = isAppliedSourceEdit(result)
+        ? readListContinuationState(listContinuation, editorStateRef.current)
+        : null
+      if (latest) {
+        void continueList(listContinuation, latest)
+      } else {
+        finishListContinuation(listContinuation)
+      }
+    }
     if (!session || !isAppliedSourceEdit(result)) {
       return result
     }
@@ -387,48 +448,74 @@ export function useDocumentPlannedInput({
 
   async function continueList(
     session: ListContinuationSession,
-    current: { source: string; startOffset: number; endOffset: number }
+    current: ListContinuationState
   ): Promise<void> {
-    if (!documentIntelligence) return
+    if (!documentIntelligence) {
+      finishListContinuation(session)
+      return
+    }
     let request = current
     while (listContinuationRef.current?.id === session.id) {
       const plan = await documentIntelligence.prepareSourceCommand({
-        ...request,
+        source: request.source,
+        startOffset: request.startOffset,
+        endOffset: request.endOffset,
         command: 'continueList'
       }).catch(() => null)
       if (listContinuationRef.current?.id !== session.id) return
+      if (editorStateRef.current.documentComposition) return
       const latest = readListContinuationState(session, editorStateRef.current)
       if (!latest) {
-        listContinuationRef.current = null
+        finishListContinuation(session)
         return
       }
       if (
         latest.source !== request.source ||
         latest.startOffset !== request.startOffset ||
-        latest.endOffset !== request.endOffset
+        latest.endOffset !== request.endOffset ||
+        latest.selection.start !== request.selection.start ||
+        latest.selection.end !== request.selection.end
       ) {
         request = latest
         continue
       }
       if (!plan) {
-        listContinuationRef.current = null
+        finishListContinuation(session)
         return
       }
-      const result = sourceCommands.applySourceCommandPlanPreservingSelection({
-        expectedSource: request.source,
-        plan
-      })
+      const result = session.insertedText === '\n\n'
+        ? sourceCommands.applySourceCommandPlan({
+            expectedSource: request.source,
+            expectedSelection: request.selection,
+            plan: rebaseListContinuationPlanSelection({
+              plan,
+              acceptedTailLength:
+                request.selection.start - session.insertionEndOffset
+            }),
+            historyGroup: 'finish'
+          })
+        : sourceCommands.applySourceCommandPlanPreservingSelection({
+            expectedSource: request.source,
+            plan,
+            historyGroup: 'finish'
+          })
       if (isAppliedSourceEdit(result)) {
         listContinuationRef.current = null
         return
       }
       const rebased = readListContinuationState(session, editorStateRef.current)
       if (!rebased || rebased.source === request.source) {
-        listContinuationRef.current = null
+        finishListContinuation(session)
         return
       }
       request = rebased
     }
+  }
+
+  function finishListContinuation(session: ListContinuationSession | null): void {
+    if (!session || listContinuationRef.current?.id !== session.id) return
+    listContinuationRef.current = null
+    sourceCommands.finishInputHistory(session.filePath)
   }
 
   return {
@@ -480,7 +567,7 @@ export function useDocumentPlannedInput({
     cancel() {
       sessionRef.current = null
       progressiveInputRef.current = null
-      listContinuationRef.current = null
+      finishListContinuation(listContinuationRef.current)
     }
   }
 }
@@ -623,7 +710,7 @@ function createListContinuationStart(
 function readListContinuationState(
   session: ListContinuationSession,
   state: EditorState
-): { source: string; startOffset: number; endOffset: number } | null {
+): ListContinuationState | null {
   const range = state.selectedSourceRange
   const source = state.workspace.files[session.filePath]?.contents
   if (
@@ -631,14 +718,33 @@ function readListContinuationState(
     source === undefined ||
     range.filePath !== session.filePath ||
     range.start.offset !== range.end.offset ||
-    range.end.offset < session.offset ||
-    source.slice(session.offset, range.end.offset).includes('\n') ||
-    source.at(session.offset - 1) !== '\n'
+    range.end.offset < session.insertionEndOffset ||
+    source.slice(session.insertionStartOffset, session.insertionEndOffset) !==
+      session.insertedText ||
+    source.slice(session.insertionEndOffset, range.end.offset).includes('\n')
   ) return null
   return {
     source,
-    startOffset: session.offset,
-    endOffset: session.offset
+    startOffset: session.requestStartOffset,
+    endOffset: session.requestEndOffset,
+    selection: {
+      start: range.start.offset,
+      end: range.end.offset
+    }
+  }
+}
+
+function rebaseListContinuationPlanSelection({
+  plan,
+  acceptedTailLength
+}: {
+  plan: SourceCommandPlan
+  acceptedTailLength: number
+}): SourceCommandPlan {
+  return {
+    ...plan,
+    selectionStartOffset: plan.selectionStartOffset + acceptedTailLength,
+    selectionEndOffset: plan.selectionEndOffset + acceptedTailLength
   }
 }
 
