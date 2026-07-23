@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import type { Dispatch, RefObject, SetStateAction } from 'react'
 import type { TableEditorInspection, TableEditorModel, TablePreset } from '@tylina/document-intelligence'
 
@@ -11,10 +11,18 @@ import { useSourceToolTransaction } from '../editor-tools/use-source-tool-transa
 import {
   insertTableColumn,
   insertTableRow,
+  mergeTableCells,
   pasteTableCells,
   removeTableColumn,
-  removeTableRow
+  removeTableRow,
+  setTableHeaderRows,
+  splitTableCell,
+  type TableCellRange
 } from './model'
+import {
+  createTableEditorHistory,
+  reduceTableEditorHistory
+} from './history'
 import { useSelectedTableInspection } from './use-selected-table-inspection'
 
 const PREVIEW_DELAY_MS = 180
@@ -32,6 +40,7 @@ export function createDefaultTableModel(): TableEditorModel {
       ['', '', ''],
       ['', '', '']
     ],
+    spans: [],
     headerRows: 1,
     preset: 'header',
     figure: false,
@@ -70,7 +79,13 @@ export function useTableEditorController({
     editorStateRef,
     sourceRepository
   })
-  const [model, setModel] = useState<TableEditorModel>(createDefaultTableModel)
+  const [history, dispatchHistory] = useReducer(
+    reduceTableEditorHistory,
+    undefined,
+    () => createTableEditorHistory(createDefaultTableModel())
+  )
+  const model = history.present
+  const compositionActiveRef = useRef(false)
   const [inspectionState, setInspectionState] = useState<TableInspectionState>({ stage: 'idle' })
   const [openGeneration, setOpenGeneration] = useState(0)
   const transaction = useSourceToolTransaction({
@@ -86,7 +101,8 @@ export function useTableEditorController({
   })
 
   const open = useCallback((): void => {
-    setModel(createDefaultTableModel())
+    compositionActiveRef.current = false
+    dispatchHistory({ type: 'reset', model: createDefaultTableModel() })
     setInspectionState({ stage: 'loading' })
     setOpenGeneration((generation) => generation + 1)
     transaction.open()
@@ -99,7 +115,8 @@ export function useTableEditorController({
       return
     }
     setEditorState((current) => applySelectedSourceRange(current, range))
-    setModel(createDefaultTableModel())
+    compositionActiveRef.current = false
+    dispatchHistory({ type: 'reset', model: createDefaultTableModel() })
     setInspectionState({ stage: 'loading' })
     setOpenGeneration((generation) => generation + 1)
     transaction.open({ documentRange: range })
@@ -120,7 +137,7 @@ export function useTableEditorController({
       })
     }).then((inspection) => {
       if (disposed) return
-      setModel(inspection.model)
+      dispatchHistory({ type: 'reset', model: inspection.model })
       setInspectionState({ stage: 'ready', inspection })
     }).catch((error) => {
       if (disposed) return
@@ -168,64 +185,134 @@ export function useTableEditorController({
   ])
 
   const updateCell = useCallback((row: number, column: number, value: string): void => {
-    setModel((current) => ({
-      ...current,
-      rows: current.rows.map((cells, rowIndex) =>
-        rowIndex === row
-          ? cells.map((cell, columnIndex) => columnIndex === column ? value : cell)
-          : cells
-      )
-    }))
+    dispatchHistory({
+      type: 'edit',
+      groupKey: `cell:${row}:${column}`,
+      timestamp: Date.now(),
+      update: (current) => ({
+        ...current,
+        rows: current.rows.map((cells, rowIndex) =>
+          rowIndex === row
+            ? cells.map((cell, columnIndex) => columnIndex === column ? value : cell)
+            : cells
+        )
+      })
+    })
   }, [])
 
   const addRow = useCallback((index?: number): void => {
-    setModel((current) => insertTableRow(current, index ?? current.rows.length))
+    dispatchHistory({
+      type: 'edit',
+      timestamp: Date.now(),
+      update: (current) => insertTableRow(current, index ?? current.rows.length)
+    })
   }, [])
 
   const removeRow = useCallback((index?: number): void => {
-    setModel((current) => removeTableRow(current, index ?? current.rows.length - 1))
+    dispatchHistory({
+      type: 'edit',
+      timestamp: Date.now(),
+      update: (current) => removeTableRow(current, index ?? current.rows.length - 1)
+    })
   }, [])
 
   const addColumn = useCallback((index?: number): void => {
-    setModel((current) => insertTableColumn(current, index ?? current.columns))
+    dispatchHistory({
+      type: 'edit',
+      timestamp: Date.now(),
+      update: (current) => insertTableColumn(current, index ?? current.columns)
+    })
   }, [])
 
   const removeColumn = useCallback((index?: number): void => {
-    setModel((current) => removeTableColumn(current, index ?? current.columns - 1))
+    dispatchHistory({
+      type: 'edit',
+      timestamp: Date.now(),
+      update: (current) => removeTableColumn(current, index ?? current.columns - 1)
+    })
   }, [])
 
   const pasteCells = useCallback((row: number, column: number, value: string): void => {
-    setModel((current) => pasteTableCells(current, row, column, value))
+    dispatchHistory({
+      type: 'edit',
+      timestamp: Date.now(),
+      update: (current) => pasteTableCells(current, row, column, value)
+    })
+  }, [])
+
+  const mergeCells = useCallback((range: TableCellRange): void => {
+    dispatchHistory({
+      type: 'edit',
+      timestamp: Date.now(),
+      update: (current) => mergeTableCells(current, range)
+    })
+  }, [])
+
+  const splitCell = useCallback((row: number, column: number): void => {
+    dispatchHistory({
+      type: 'edit',
+      timestamp: Date.now(),
+      update: (current) => splitTableCell(current, row, column)
+    })
   }, [])
 
   const setHeader = useCallback((enabled: boolean): void => {
-    setModel((current) => ({
-      ...current,
-      headerRows: enabled ? 1 : 0,
-      preset: !enabled && current.preset === 'header' ? 'plain' : current.preset
-    }))
+    dispatchHistory({
+      type: 'edit',
+      timestamp: Date.now(),
+      update: (current) => setTableHeaderRows({
+        ...current,
+        preset: !enabled && current.preset === 'header' ? 'plain' : current.preset
+      }, enabled ? 1 : 0)
+    })
   }, [])
 
   const setPreset = useCallback((preset: TablePreset): void => {
-    setModel((current) => ({
-      ...current,
-      preset,
-      headerRows: preset === 'header' || preset === 'threeLine'
-        ? Math.max(1, current.headerRows)
-        : current.headerRows
-    }))
+    dispatchHistory({
+      type: 'edit',
+      timestamp: Date.now(),
+      update: (current) => setTableHeaderRows(
+        { ...current, preset },
+        preset === 'header' || preset === 'threeLine'
+          ? Math.max(1, current.headerRows)
+          : current.headerRows
+      )
+    })
   }, [])
 
   const setFigure = useCallback((figure: boolean): void => {
-    setModel((current) => ({
-      ...current,
-      figure,
-      caption: figure && !current.caption ? 'Table caption' : current.caption
-    }))
+    dispatchHistory({
+      type: 'edit',
+      timestamp: Date.now(),
+      update: (current) => ({
+        ...current,
+        figure,
+        caption: figure && !current.caption ? 'Table caption' : current.caption
+      })
+    })
   }, [])
 
   const setCaption = useCallback((caption: string): void => {
-    setModel((current) => ({ ...current, caption }))
+    dispatchHistory({
+      type: 'edit',
+      groupKey: 'caption',
+      timestamp: Date.now(),
+      update: (current) => ({ ...current, caption })
+    })
+  }, [])
+
+  const undo = useCallback((): void => {
+    if (compositionActiveRef.current) return
+    dispatchHistory({ type: 'undo' })
+  }, [])
+
+  const redo = useCallback((): void => {
+    if (compositionActiveRef.current) return
+    dispatchHistory({ type: 'redo' })
+  }, [])
+
+  const setCompositionActive = useCallback((active: boolean): void => {
+    compositionActiveRef.current = active
   }, [])
 
   return {
@@ -241,9 +328,16 @@ export function useTableEditorController({
     addColumn,
     removeColumn,
     pasteCells,
+    mergeCells,
+    splitCell,
     setHeader,
     setPreset,
     setFigure,
-    setCaption
+    setCaption,
+    canUndo: history.past.length > 0,
+    canRedo: history.future.length > 0,
+    undo,
+    redo,
+    setCompositionActive
   }
 }

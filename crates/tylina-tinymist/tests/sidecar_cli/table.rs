@@ -92,6 +92,56 @@ fn table_editor_reopens_and_replaces_a_compiled_native_table() {
 }
 
 #[test]
+fn table_editor_round_trips_merged_cells() {
+    let response = run_sidecar(serve_request(
+        1,
+        "",
+        json!({
+            "kind": "prepareTableEdit",
+            "filePath": MAIN_FILE,
+            "startOffset": 0,
+            "endOffset": 0,
+            "model": {
+                "columns": 3,
+                "rows": [["Wide", "", "Right"], ["A", "B", "C"]],
+                "spans": [{
+                    "row": 0,
+                    "column": 0,
+                    "rowspan": 1,
+                    "colspan": 2
+                }],
+                "headerRows": 0,
+                "preset": "plain"
+            }
+        }),
+    ));
+    let replacement = response["sourceEditPlan"]["replacement"]
+        .as_str()
+        .expect("merged table edit should return source");
+    assert!(replacement.contains("table.cell(colspan: 2)[Wide]"));
+
+    let inspection = run_sidecar(serve_request(
+        2,
+        replacement,
+        json!({
+            "kind": "inspectTable",
+            "filePath": MAIN_FILE,
+            "startOffset": 2,
+            "endOffset": 2
+        }),
+    ));
+    assert_eq!(inspection["tableEditorInspection"]["editable"], true);
+    assert_eq!(
+        inspection["tableEditorInspection"]["model"]["spans"],
+        json!([{"row": 0, "column": 0, "rowspan": 1, "colspan": 2}])
+    );
+    assert_eq!(
+        inspection["tableEditorInspection"]["model"]["rows"],
+        json!([["Wide", "", "Right"], ["A", "B", "C"]])
+    );
+}
+
+#[test]
 fn table_editor_refuses_to_rewrite_generated_cells() {
     let source = "#table(columns: 2, ..range(4).map(value => [#value]))";
     let response = run_sidecar(serve_request(

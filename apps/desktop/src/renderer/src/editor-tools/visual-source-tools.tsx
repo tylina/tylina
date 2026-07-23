@@ -116,6 +116,8 @@ export function VisualSourceToolModals({
         inspectionState={table.inspectionState}
         state={table.toolState}
         previewOnBlankDocument={table.previewOnBlankDocument}
+        canUndo={table.canUndo}
+        canRedo={table.canRedo}
         onCellChange={table.updateCell}
         onAddRow={table.addRow}
         onRemoveRow={table.removeRow}
@@ -126,6 +128,11 @@ export function VisualSourceToolModals({
         onFigureChange={table.setFigure}
         onCaptionChange={table.setCaption}
         onPasteCells={table.pasteCells}
+        onMergeCells={table.mergeCells}
+        onSplitCell={table.splitCell}
+        onUndo={table.undo}
+        onRedo={table.redo}
+        onCompositionChange={table.setCompositionActive}
         onPreviewOnBlankDocumentChange={table.setPreviewOnBlankDocument}
         onClose={table.close}
         onInsert={table.insert}

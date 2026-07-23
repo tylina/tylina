@@ -369,22 +369,6 @@ export function App({ initialEditorState, editorSourceRuntime }: {
   })
   const editorHistoryCommandRef = useRef<(direction: 'undo' | 'redo') => void>(() => {})
   const insertImageCommandRef = useRef<(command: InsertImageCommand) => void>(() => {})
-  editorHistoryCommandRef.current = (direction) => {
-    if (sourceLensDraftRef.current) {
-      requestSourceLensHistory(direction)
-      return
-    }
-
-    const repository = editorSourceRuntimeRef.current!.repository
-    if (editorStateRef.current.documentComposition || repository.hasActiveComposition()) {
-      return
-    }
-    const state = editorStateRef.current
-    const filePath = state.activeEditingSurface === 'source'
-      ? createSourcePaneState(state).filePath
-      : state.selectedSourceRange?.filePath
-    void repository[direction](filePath ?? state.workspace.mainFilePath)
-  }
   const documentPlannedInput = useDocumentPlannedInput({
     documentIntelligence,
     editorStateRef,
@@ -498,6 +482,26 @@ export function App({ initialEditorState, editorSourceRuntime }: {
     mermaid: mermaidEditorController,
     documentSetup: documentSetupController
   } = visualSourceTools
+  editorHistoryCommandRef.current = (direction) => {
+    if (tableEditorController.isOpen) {
+      tableEditorController[direction]()
+      return
+    }
+    if (sourceLensDraftRef.current) {
+      requestSourceLensHistory(direction)
+      return
+    }
+
+    const repository = editorSourceRuntimeRef.current!.repository
+    if (editorStateRef.current.documentComposition || repository.hasActiveComposition()) {
+      return
+    }
+    const state = editorStateRef.current
+    const filePath = state.activeEditingSurface === 'source'
+      ? createSourcePaneState(state).filePath
+      : state.selectedSourceRange?.filePath
+    void repository[direction](filePath ?? state.workspace.mainFilePath)
+  }
   const bibliographyController = useBibliographyController({
     api: documentIntelligence,
     hasActiveSourceLens: Boolean(sourceLensDraft),

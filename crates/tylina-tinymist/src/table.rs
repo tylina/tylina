@@ -5,7 +5,7 @@ use typst::{
     foundations::{Content, NativeElement, Packed, Smart, StyleChain},
     introspection::Introspector,
     layout::Abs,
-    model::{FigureElem, TableElem},
+    model::{FigureElem, TableCell, TableElem},
     syntax::{Source, SyntaxKind},
     visualize::{Color, Luma, Paint, ProcessColor, Stroke},
 };
@@ -31,9 +31,20 @@ pub enum TablePreset {
 
 #[derive(Debug, Clone, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct TableEditorSpan {
+    pub row: usize,
+    pub column: usize,
+    pub rowspan: usize,
+    pub colspan: usize,
+}
+
+#[derive(Debug, Clone, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct TableEditorModel {
     pub columns: usize,
     pub rows: Vec<Vec<String>>,
+    #[serde(default)]
+    pub spans: Vec<TableEditorSpan>,
     pub header_rows: usize,
     pub preset: TablePreset,
     #[serde(default)]
@@ -48,7 +59,7 @@ pub enum TableEditorIssueCode {
     Unsynthesized,
     Footer,
     SizeLimit,
-    MergedCells,
+    Gutters,
     GeneratedCell,
     RepeatedCells,
     PerCellFills,
@@ -63,7 +74,7 @@ impl TableEditorIssueCode {
             Self::Unsynthesized => "the selected table has not been synthesized",
             Self::Footer => "tables with footers remain editable in Lens or Split view",
             Self::SizeLimit => "the selected table is outside the visual editor's size limits",
-            Self::MergedCells => "tables with merged cells remain editable in Lens or Split view",
+            Self::Gutters => "tables with custom gutters remain editable in Lens or Split view",
             Self::GeneratedCell => "a table cell was generated dynamically",
             Self::RepeatedCells => {
                 "repeated or generated cells remain editable in Lens or Split view"
@@ -95,6 +106,7 @@ impl Default for TableEditorModel {
                         .collect()
                 })
                 .collect(),
+            spans: vec![],
             header_rows: 1,
             preset: TablePreset::Header,
             figure: false,
@@ -429,17 +441,13 @@ fn create_table_expression(model: &TableEditorModel) -> Result<String, SourceMap
 
     if model.header_rows > 0 {
         source.push_str("  table.header(\n");
-        for row in &model.rows[..model.header_rows] {
-            append_cells(&mut source, row, 4);
-        }
+        append_table_rows(&mut source, model, 0..model.header_rows, 4);
         source.push_str("  ),\n");
         if model.preset == TablePreset::ThreeLine {
             source.push_str("  table.hline(stroke: 0.5pt),\n");
         }
     }
-    for row in &model.rows[model.header_rows..] {
-        append_cells(&mut source, row, 2);
-    }
+    append_table_rows(&mut source, model, model.header_rows..model.rows.len(), 2);
     if model.preset == TablePreset::ThreeLine {
         source.push_str("  table.hline(stroke: 0.8pt),\n");
     }
@@ -468,25 +476,53 @@ fn indent_source(source: &str, spaces: usize) -> String {
         .join("\n")
 }
 
-fn append_cells(source: &mut String, row: &[String], indent: usize) {
-    let indentation = " ".repeat(indent);
-    for cell in row {
-        source.push_str(&indentation);
-        source.push('[');
-        if cell.contains('\n') {
-            source.push('\n');
-            for line in cell.lines() {
-                source.push_str(&indentation);
-                source.push_str("  ");
-                source.push_str(line);
-                source.push('\n');
+fn append_table_rows(
+    source: &mut String,
+    model: &TableEditorModel,
+    row_range: std::ops::Range<usize>,
+    indent: usize,
+) {
+    for row in row_range {
+        for column in 0..model.columns {
+            let span = model
+                .spans
+                .iter()
+                .find(|span| span_covers(span, row, column));
+            if span.is_some_and(|span| span.row != row || span.column != column) {
+                continue;
             }
-            source.push_str(&indentation);
-        } else {
-            source.push_str(cell);
+            append_cell(source, &model.rows[row][column], span, indent);
         }
-        source.push_str("],\n");
     }
+}
+
+fn append_cell(source: &mut String, cell: &str, span: Option<&TableEditorSpan>, indent: usize) {
+    let indentation = " ".repeat(indent);
+    source.push_str(&indentation);
+    if let Some(span) = span {
+        let mut arguments = vec![];
+        if span.colspan > 1 {
+            arguments.push(format!("colspan: {}", span.colspan));
+        }
+        if span.rowspan > 1 {
+            arguments.push(format!("rowspan: {}", span.rowspan));
+        }
+        source.push_str(&format!("table.cell({})", arguments.join(", ")));
+    }
+    source.push('[');
+    if cell.contains('\n') {
+        source.push('\n');
+        for line in cell.lines() {
+            source.push_str(&indentation);
+            source.push_str("  ");
+            source.push_str(line);
+            source.push('\n');
+        }
+        source.push_str(&indentation);
+    } else {
+        source.push_str(cell);
+    }
+    source.push_str("],\n");
 }
 
 fn table_model_from_compiled(
@@ -500,6 +536,9 @@ fn table_model_from_compiled(
     if grid.footer.is_some() {
         return Err(TableEditorIssueCode::Footer);
     }
+    if grid.has_gutter {
+        return Err(TableEditorIssueCode::Gutters);
+    }
     let columns = grid.non_gutter_column_count();
     let row_count = grid.non_gutter_row_count();
     if columns == 0 || row_count == 0 || columns > MAX_COLUMNS || row_count > MAX_ROWS {
@@ -508,17 +547,27 @@ fn table_model_from_compiled(
 
     let mut seen_ranges = BTreeSet::new();
     let mut rows = Vec::with_capacity(row_count);
+    let mut spans = vec![];
     for y in 0..row_count {
         let mut row = Vec::with_capacity(columns);
         for x in 0..columns {
-            let Some(cell) = grid.cell(x, y) else {
-                return Err(TableEditorIssueCode::MergedCells);
-            };
-            if cell.colspan.get() != 1 || cell.rowspan.get() != 1 {
-                return Err(TableEditorIssueCode::MergedCells);
+            let (grid_x, grid_y) = logical_grid_position(grid, x, y);
+            let parent = grid
+                .parent_cell_position(grid_x, grid_y)
+                .ok_or(TableEditorIssueCode::Unsynthesized)?;
+            if parent.x != grid_x || parent.y != grid_y {
+                row.push(String::new());
+                continue;
             }
+            let cell = grid
+                .cell(grid_x, grid_y)
+                .ok_or(TableEditorIssueCode::Unsynthesized)?;
+            let source_cell = cell
+                .body
+                .to_packed::<TableCell>()
+                .ok_or(TableEditorIssueCode::Unsynthesized)?;
             let node = source
-                .find(cell.body.span())
+                .find(source_cell.body.span())
                 .ok_or(TableEditorIssueCode::GeneratedCell)?;
             let range = source_range_with_leading_code_marker(source.text(), node.range());
             if !seen_ranges.insert((range.start, range.end)) {
@@ -534,6 +583,16 @@ fn table_model_from_compiled(
             } else {
                 source.text()[range].trim().to_owned()
             };
+            let colspan = cell.colspan.get();
+            let rowspan = cell.rowspan.get();
+            if colspan > 1 || rowspan > 1 {
+                spans.push(TableEditorSpan {
+                    row: y,
+                    column: x,
+                    rowspan,
+                    colspan,
+                });
+            }
             row.push(cell_source);
         }
         rows.push(row);
@@ -542,7 +601,7 @@ fn table_model_from_compiled(
     let header_rows = grid
         .headers
         .iter()
-        .map(|header| header.range.end)
+        .map(|header| logical_row_boundary(grid, header.range.end))
         .max()
         .unwrap_or(0)
         .min(row_count);
@@ -550,6 +609,7 @@ fn table_model_from_compiled(
     Ok(TableEditorModel {
         columns,
         rows,
+        spans,
         header_rows,
         preset,
         figure: false,
@@ -599,7 +659,7 @@ fn classify_preset(
     let fills = (0..grid.non_gutter_row_count())
         .map(|y| {
             (0..grid.non_gutter_column_count())
-                .map(|x| grid.cell(x, y).and_then(|cell| cell.fill.clone()))
+                .map(|x| logical_cell(grid, x, y).and_then(|cell| cell.fill.clone()))
                 .collect::<Vec<_>>()
         })
         .collect::<Vec<_>>();
@@ -677,13 +737,40 @@ fn cell_strokes_match(
 ) -> bool {
     (0..grid.non_gutter_row_count()).all(|y| {
         (0..grid.non_gutter_column_count()).all(|x| {
-            grid.cell(x, y).is_some_and(|cell| {
+            logical_cell(grid, x, y).is_some_and(|cell| {
                 cell.stroke
                     .iter()
                     .all(|stroke| stroke.as_deref() == expected)
             })
         })
     })
+}
+
+fn logical_grid_position(
+    grid: &typst::layout::grid::resolve::CellGrid,
+    x: usize,
+    y: usize,
+) -> (usize, usize) {
+    let factor = if grid.has_gutter { 2 } else { 1 };
+    (x * factor, y * factor)
+}
+
+fn logical_row_boundary(grid: &typst::layout::grid::resolve::CellGrid, boundary: usize) -> usize {
+    if grid.has_gutter {
+        boundary.div_ceil(2)
+    } else {
+        boundary
+    }
+}
+
+fn logical_cell(
+    grid: &typst::layout::grid::resolve::CellGrid,
+    x: usize,
+    y: usize,
+) -> Option<&typst::layout::grid::resolve::Cell> {
+    let (grid_x, grid_y) = logical_grid_position(grid, x, y);
+    let parent = grid.parent_cell_position(grid_x, grid_y)?;
+    grid.cell(parent.x, parent.y)
 }
 
 fn validate_model(model: &TableEditorModel) -> Result<(), SourceMappingError> {
@@ -707,7 +794,49 @@ fn validate_model(model: &TableEditorModel) -> Result<(), SourceMappingError> {
             "every table row must match the table column count",
         ));
     }
+    let mut occupied = BTreeSet::new();
+    for span in &model.spans {
+        let row_end = span.row.checked_add(span.rowspan);
+        let column_end = span.column.checked_add(span.colspan);
+        if span.rowspan == 0
+            || span.colspan == 0
+            || (span.rowspan == 1 && span.colspan == 1)
+            || row_end.is_none_or(|end| end > model.rows.len())
+            || column_end.is_none_or(|end| end > model.columns)
+        {
+            return Err(SourceMappingError::new(
+                "a merged table cell must have a valid in-bounds span",
+            ));
+        }
+        let row_end = row_end.expect("validated merged cell row end");
+        let column_end = column_end.expect("validated merged cell column end");
+        if span.row < model.header_rows && row_end > model.header_rows {
+            return Err(SourceMappingError::new(
+                "a merged table cell cannot cross the table header boundary",
+            ));
+        }
+        for row in span.row..row_end {
+            for column in span.column..column_end {
+                if !occupied.insert((row, column)) {
+                    return Err(SourceMappingError::new("merged table cells cannot overlap"));
+                }
+                if (row != span.row || column != span.column) && !model.rows[row][column].is_empty()
+                {
+                    return Err(SourceMappingError::new(
+                        "covered table cells must not contain hidden source",
+                    ));
+                }
+            }
+        }
+    }
     Ok(())
+}
+
+fn span_covers(span: &TableEditorSpan, row: usize, column: usize) -> bool {
+    row >= span.row
+        && row < span.row + span.rowspan
+        && column >= span.column
+        && column < span.column + span.colspan
 }
 
 fn validate_range(source: &str, start: usize, end: usize) -> Result<(), SourceMappingError> {
@@ -736,160 +865,5 @@ fn range_matches_selection(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::{MemoryWorkspace, TinymistSourceMapper};
-
-    const MAIN_FILE: &str = "/workspace/main.typ";
-
-    fn model(preset: TablePreset) -> TableEditorModel {
-        TableEditorModel {
-            columns: 2,
-            rows: vec![
-                vec!["Name".into(), "Value".into()],
-                vec!["Alpha".into(), "*One*".into()],
-                vec!["Beta".into(), "$2$".into()],
-            ],
-            header_rows: 1,
-            preset,
-            figure: false,
-            caption: "Table caption".into(),
-        }
-    }
-
-    #[test]
-    fn generates_valid_source_for_each_table_preset() {
-        for preset in [
-            TablePreset::Plain,
-            TablePreset::Header,
-            TablePreset::ThreeLine,
-            TablePreset::Striped,
-        ] {
-            let source = create_table_source(&model(preset)).expect("table source should generate");
-            let workspace =
-                MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, &source);
-            TinymistSourceMapper::compile(workspace).unwrap_or_else(|error| {
-                panic!("{preset:?} table should compile: {error}\n{source}")
-            });
-        }
-    }
-
-    #[test]
-    fn reopens_generated_tables_from_compiled_semantics() {
-        for preset in [
-            TablePreset::Plain,
-            TablePreset::Header,
-            TablePreset::ThreeLine,
-            TablePreset::Striped,
-        ] {
-            let expected = model(preset);
-            let source = create_table_source(&expected).expect("table source should generate");
-            let workspace =
-                MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, &source);
-            let snapshot = TinymistSourceMapper::compile(workspace)
-                .unwrap_or_else(|error| panic!("{preset:?} table should compile: {error}"));
-            let inspection = snapshot
-                .inspect_table_for_source_range(
-                    MAIN_FILE,
-                    source.find("table").unwrap(),
-                    source.len(),
-                )
-                .expect("table inspection should run");
-            assert!(inspection.existing);
-            assert!(inspection.editable, "{preset:?}: {:?}", inspection.issue);
-            assert_eq!(inspection.model, expected);
-            assert_eq!(inspection.range.unwrap().start.offset, 0);
-        }
-    }
-
-    #[test]
-    fn generates_and_reopens_a_source_backed_table_figure_with_caption() {
-        let mut expected = model(TablePreset::ThreeLine);
-        expected.figure = true;
-        expected.caption = "Results for *Tylina*".into();
-        let source = create_table_source(&expected).expect("table figure source should generate");
-        let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, &source);
-        let snapshot = TinymistSourceMapper::compile(workspace)
-            .unwrap_or_else(|error| panic!("table figure should compile: {error}\n{source}"));
-        let caption_offset = source.find("Results").unwrap();
-        let inspection = snapshot
-            .inspect_table_for_source_range(MAIN_FILE, caption_offset, caption_offset)
-            .expect("table figure inspection should run");
-
-        assert!(inspection.existing);
-        assert!(inspection.editable, "{:?}", inspection.issue);
-        assert!(inspection.caption_editable);
-        assert_eq!(inspection.model, expected);
-        let range = inspection.range.unwrap();
-        assert_eq!(range.start.offset, 0);
-        assert_eq!(range.end.offset, source.len());
-    }
-
-    #[test]
-    fn edits_table_and_caption_without_normalizing_the_surrounding_figure() {
-        let source = "#figure(\n  table(columns: 2, [A], [B]),\n  placement: top,\n  caption: [Original caption],\n) <results>";
-        let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
-        let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
-        let caption_offset = source.find("Original caption").unwrap();
-        let inspection = snapshot
-            .inspect_table_for_source_range(MAIN_FILE, caption_offset, caption_offset)
-            .expect("table figure inspection should run");
-        assert!(inspection.editable, "{:?}", inspection.issue);
-        let mut edited = inspection.model;
-        edited.rows[0][0] = "Changed".into();
-        edited.caption = "Updated caption".into();
-
-        let plan = snapshot
-            .prepare_table_edit(MAIN_FILE, caption_offset, caption_offset, &edited)
-            .expect("table figure edit should be planned");
-        let start = plan.replace_start_offset.unwrap();
-        let end = plan.replace_end_offset.unwrap();
-        let next = format!("{}{}{}", &source[..start], plan.replacement, &source[end..]);
-
-        assert!(next.contains("placement: top"));
-        assert!(next.contains("caption: [Updated caption]"));
-        assert!(next.contains("[Changed]"));
-        assert!(next.ends_with(" <results>"));
-        let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, &next);
-        TinymistSourceMapper::compile(workspace)
-            .unwrap_or_else(|error| panic!("edited table figure should compile: {error}\n{next}"));
-    }
-
-    #[test]
-    fn refuses_dynamically_generated_cells_instead_of_rewriting_them() {
-        let source = "#table(columns: 2, ..range(4).map(value => [#value]))";
-        let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
-        let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
-        let inspection = snapshot
-            .inspect_table_for_source_range(MAIN_FILE, 1, source.len())
-            .expect("table inspection should run");
-        assert!(inspection.existing);
-        assert!(!inspection.editable);
-        assert_eq!(inspection.issue, Some(TableEditorIssueCode::RepeatedCells));
-    }
-
-    #[test]
-    fn refuses_custom_styles_instead_of_normalizing_them_to_a_preset() {
-        for (source, expected) in [
-            (
-                "#table(columns: 2, fill: red, [A], [B])",
-                TableEditorIssueCode::CustomFills,
-            ),
-            (
-                "#table(columns: 2, stroke: 2pt + blue, [A], [B])",
-                TableEditorIssueCode::CustomStrokes,
-            ),
-        ] {
-            let workspace =
-                MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
-            let snapshot =
-                TinymistSourceMapper::compile(workspace).expect("fixture should compile");
-            let inspection = snapshot
-                .inspect_table_for_source_range(MAIN_FILE, 1, source.len())
-                .expect("table inspection should run");
-            assert!(inspection.existing);
-            assert!(!inspection.editable, "unexpectedly editable: {source}");
-            assert_eq!(inspection.issue, Some(expected), "wrong issue: {source}");
-        }
-    }
-}
+#[path = "table_tests.rs"]
+mod tests;

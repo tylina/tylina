@@ -1,59 +1,235 @@
-import type { TableEditorModel } from '@tylina/document-intelligence'
+import type { TableEditorModel, TableEditorSpan } from '@tylina/document-intelligence'
 
 export const TABLE_EDITOR_MAX_COLUMNS = 24
 export const TABLE_EDITOR_MAX_ROWS = 200
 
+export interface TableCellPosition {
+  row: number
+  column: number
+}
+
+export interface TableCellRange {
+  startRow: number
+  endRow: number
+  startColumn: number
+  endColumn: number
+}
+
+export function tableSpans(model: TableEditorModel): readonly TableEditorSpan[] {
+  return model.spans ?? []
+}
+
+export function findTableCellSpan(
+  model: TableEditorModel,
+  row: number,
+  column: number
+): TableEditorSpan | undefined {
+  return tableSpans(model).find((span) => spanCovers(span, row, column))
+}
+
+export function createTableCellRange(
+  model: TableEditorModel,
+  anchor: TableCellPosition,
+  focus: TableCellPosition
+): TableCellRange {
+  let range = normalizeRange(model, {
+    startRow: anchor.row,
+    endRow: focus.row,
+    startColumn: anchor.column,
+    endColumn: focus.column
+  })
+  let changed = true
+  while (changed) {
+    changed = false
+    for (const span of tableSpans(model)) {
+      if (!spanIntersectsRange(span, range) || spanWithinRange(span, range)) continue
+      range = normalizeRange(model, {
+        startRow: Math.min(range.startRow, span.row),
+        endRow: Math.max(range.endRow, span.row + span.rowspan - 1),
+        startColumn: Math.min(range.startColumn, span.column),
+        endColumn: Math.max(range.endColumn, span.column + span.colspan - 1)
+      })
+      changed = true
+    }
+  }
+  return range
+}
+
+export function isTableCellInRange(
+  range: TableCellRange,
+  row: number,
+  column: number
+): boolean {
+  return row >= range.startRow && row <= range.endRow &&
+    column >= range.startColumn && column <= range.endColumn
+}
+
+export function canMergeTableCells(model: TableEditorModel, range: TableCellRange): boolean {
+  const selected = normalizeRange(model, range)
+  if (selected.startRow === selected.endRow && selected.startColumn === selected.endColumn) {
+    return false
+  }
+  if (selected.startRow < model.headerRows && selected.endRow >= model.headerRows) return false
+
+  let sourceCellCount = 0
+  for (let row = selected.startRow; row <= selected.endRow; row += 1) {
+    for (let column = selected.startColumn; column <= selected.endColumn; column += 1) {
+      const span = findTableCellSpan(model, row, column)
+      if (!span || (span.row === row && span.column === column)) sourceCellCount += 1
+    }
+  }
+  return sourceCellCount > 1 && tableSpans(model).every((span) =>
+    !spanIntersectsRange(span, selected) || spanWithinRange(span, selected)
+  )
+}
+
+export function mergeTableCells(model: TableEditorModel, range: TableCellRange): TableEditorModel {
+  const selected = normalizeRange(model, range)
+  if (!canMergeTableCells(model, selected)) return model
+
+  const rows = model.rows.map((row) => [...row])
+  const contents: string[] = []
+  for (let row = selected.startRow; row <= selected.endRow; row += 1) {
+    for (let column = selected.startColumn; column <= selected.endColumn; column += 1) {
+      const span = findTableCellSpan(model, row, column)
+      if (span && (span.row !== row || span.column !== column)) continue
+      if (rows[row][column].length > 0) contents.push(rows[row][column])
+      rows[row][column] = ''
+    }
+  }
+  rows[selected.startRow][selected.startColumn] = contents.join('\n')
+  const mergedSpan: TableEditorSpan = {
+    row: selected.startRow,
+    column: selected.startColumn,
+    rowspan: selected.endRow - selected.startRow + 1,
+    colspan: selected.endColumn - selected.startColumn + 1
+  }
+  return normalizeCoveredCells({
+    ...model,
+    rows,
+    spans: [
+      ...tableSpans(model).filter((span) => !spanIntersectsRange(span, selected)),
+      mergedSpan
+    ]
+  })
+}
+
+export function splitTableCell(
+  model: TableEditorModel,
+  row: number,
+  column: number
+): TableEditorModel {
+  const target = findTableCellSpan(model, row, column)
+  if (!target) return model
+  return {
+    ...model,
+    spans: tableSpans(model).filter((span) => span !== target)
+  }
+}
+
+export function setTableHeaderRows(model: TableEditorModel, headerRows: number): TableEditorModel {
+  const nextHeaderRows = Math.max(0, Math.min(model.rows.length, Math.trunc(headerRows)))
+  return {
+    ...model,
+    headerRows: nextHeaderRows,
+    spans: tableSpans(model).filter((span) =>
+      span.row >= nextHeaderRows || span.row + span.rowspan <= nextHeaderRows
+    )
+  }
+}
+
 export function insertTableRow(model: TableEditorModel, index: number): TableEditorModel {
   if (model.rows.length >= TABLE_EDITOR_MAX_ROWS) return model
   const insertionIndex = clampIndex(index, model.rows.length)
-  const rows = [...model.rows]
+  const rows = model.rows.map((row) => [...row])
   rows.splice(insertionIndex, 0, Array.from({ length: model.columns }, () => ''))
-  return {
+  const spans = tableSpans(model).map((span): TableEditorSpan => {
+    if (insertionIndex <= span.row) return { ...span, row: span.row + 1 }
+    if (insertionIndex < span.row + span.rowspan) {
+      return { ...span, rowspan: span.rowspan + 1 }
+    }
+    return { ...span }
+  })
+  return normalizeCoveredCells({
     ...model,
     rows,
+    spans,
     headerRows: insertionIndex < model.headerRows ? model.headerRows + 1 : model.headerRows
-  }
+  })
 }
 
 export function removeTableRow(model: TableEditorModel, index: number): TableEditorModel {
   if (model.rows.length <= 1) return model
   const removalIndex = clampItemIndex(index, model.rows.length)
-  const rows = model.rows.filter((_, rowIndex) => rowIndex !== removalIndex)
-  return {
+  const rows = model.rows.map((row) => [...row])
+  for (const span of tableSpans(model)) {
+    if (span.row === removalIndex && span.rowspan > 1) {
+      rows[removalIndex + 1][span.column] = rows[removalIndex][span.column]
+    }
+  }
+  rows.splice(removalIndex, 1)
+  const spans = tableSpans(model).flatMap((span): TableEditorSpan[] => {
+    if (removalIndex < span.row) return [{ ...span, row: span.row - 1 }]
+    if (removalIndex >= span.row + span.rowspan) return [{ ...span }]
+    if (span.rowspan === 1) return []
+    const resized = { ...span, rowspan: span.rowspan - 1 }
+    return resized.rowspan === 1 && resized.colspan === 1 ? [] : [resized]
+  })
+  return normalizeCoveredCells({
     ...model,
     rows,
+    spans,
     headerRows: removalIndex < model.headerRows
       ? Math.max(0, model.headerRows - 1)
       : Math.min(model.headerRows, rows.length)
-  }
+  })
 }
 
 export function insertTableColumn(model: TableEditorModel, index: number): TableEditorModel {
   if (model.columns >= TABLE_EDITOR_MAX_COLUMNS) return model
   const insertionIndex = clampIndex(index, model.columns)
-  return {
-    ...model,
-    columns: model.columns + 1,
-    rows: model.rows.map((row, rowIndex) => {
-      const cells = [...row]
-      cells.splice(
-        insertionIndex,
-        0,
-        rowIndex < model.headerRows ? `Column ${insertionIndex + 1}` : ''
-      )
-      return cells
-    })
-  }
+  const rows = model.rows.map((row, rowIndex) => {
+    const cells = [...row]
+    cells.splice(
+      insertionIndex,
+      0,
+      rowIndex < model.headerRows ? `Column ${insertionIndex + 1}` : ''
+    )
+    return cells
+  })
+  const spans = tableSpans(model).map((span): TableEditorSpan => {
+    if (insertionIndex <= span.column) return { ...span, column: span.column + 1 }
+    if (insertionIndex < span.column + span.colspan) {
+      return { ...span, colspan: span.colspan + 1 }
+    }
+    return { ...span }
+  })
+  return normalizeCoveredCells({ ...model, columns: model.columns + 1, rows, spans })
 }
 
 export function removeTableColumn(model: TableEditorModel, index: number): TableEditorModel {
   if (model.columns <= 1) return model
   const removalIndex = clampItemIndex(index, model.columns)
-  return {
+  const rows = model.rows.map((row) => [...row])
+  for (const span of tableSpans(model)) {
+    if (span.column === removalIndex && span.colspan > 1) {
+      rows[span.row][removalIndex + 1] = rows[span.row][removalIndex]
+    }
+  }
+  for (const row of rows) row.splice(removalIndex, 1)
+  const spans = tableSpans(model).flatMap((span): TableEditorSpan[] => {
+    if (removalIndex < span.column) return [{ ...span, column: span.column - 1 }]
+    if (removalIndex >= span.column + span.colspan) return [{ ...span }]
+    if (span.colspan === 1) return []
+    const resized = { ...span, colspan: span.colspan - 1 }
+    return resized.rowspan === 1 && resized.colspan === 1 ? [] : [resized]
+  })
+  return normalizeCoveredCells({
     ...model,
     columns: model.columns - 1,
-    rows: model.rows.map((row) => row.filter((_, columnIndex) => columnIndex !== removalIndex))
-  }
+    rows,
+    spans
+  })
 }
 
 export function pasteTableCells(
@@ -74,6 +250,12 @@ export function pasteTableCells(
       model.rows[rowIndex]?.[columnIndex] ?? ''
     )
   )
+  const pastedRange: TableCellRange = {
+    startRow: row,
+    endRow: requiredRows - 1,
+    startColumn: column,
+    endColumn: requiredColumns - 1
+  }
 
   for (let pastedRow = 0; pastedRow < pastedRows.length; pastedRow += 1) {
     const targetRow = row + pastedRow
@@ -85,11 +267,12 @@ export function pasteTableCells(
     }
   }
 
-  return {
+  return normalizeCoveredCells({
     ...model,
     columns: rows[0]?.length ?? model.columns,
-    rows
-  }
+    rows,
+    spans: tableSpans(model).filter((span) => !spanIntersectsRange(span, pastedRange))
+  })
 }
 
 export function parseTabularClipboardText(value: string): string[][] {
@@ -132,6 +315,52 @@ export function parseTabularClipboardText(value: string): string[][] {
   rows.at(-1)!.push(cell)
   if (rows.length > 1 && rows.at(-1)!.length === 1 && rows.at(-1)![0] === '') rows.pop()
   return rows
+}
+
+function normalizeCoveredCells(model: TableEditorModel): TableEditorModel {
+  const rows = model.rows.map((row) => [...row])
+  for (const span of tableSpans(model)) {
+    for (let row = span.row; row < span.row + span.rowspan; row += 1) {
+      for (let column = span.column; column < span.column + span.colspan; column += 1) {
+        if (row !== span.row || column !== span.column) rows[row][column] = ''
+      }
+    }
+  }
+  return { ...model, rows }
+}
+
+function normalizeRange(model: TableEditorModel, range: TableCellRange): TableCellRange {
+  const firstRow = clampItemIndex(Math.min(range.startRow, range.endRow), model.rows.length)
+  const lastRow = clampItemIndex(Math.max(range.startRow, range.endRow), model.rows.length)
+  const firstColumn = clampItemIndex(
+    Math.min(range.startColumn, range.endColumn),
+    model.columns
+  )
+  const lastColumn = clampItemIndex(
+    Math.max(range.startColumn, range.endColumn),
+    model.columns
+  )
+  return {
+    startRow: firstRow,
+    endRow: lastRow,
+    startColumn: firstColumn,
+    endColumn: lastColumn
+  }
+}
+
+function spanCovers(span: TableEditorSpan, row: number, column: number): boolean {
+  return row >= span.row && row < span.row + span.rowspan &&
+    column >= span.column && column < span.column + span.colspan
+}
+
+function spanIntersectsRange(span: TableEditorSpan, range: TableCellRange): boolean {
+  return span.row <= range.endRow && span.row + span.rowspan - 1 >= range.startRow &&
+    span.column <= range.endColumn && span.column + span.colspan - 1 >= range.startColumn
+}
+
+function spanWithinRange(span: TableEditorSpan, range: TableCellRange): boolean {
+  return span.row >= range.startRow && span.row + span.rowspan - 1 <= range.endRow &&
+    span.column >= range.startColumn && span.column + span.colspan - 1 <= range.endColumn
 }
 
 function clampIndex(index: number, length: number): number {

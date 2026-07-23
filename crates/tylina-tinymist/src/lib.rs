@@ -54,7 +54,8 @@ pub use session::{CompiledMappingSnapshot, TinymistSourceMapper, TinymistSourceS
 pub use source_command::{prepare_source_command, prepare_source_command_with_value};
 pub use source_edit::prepare_source_edit;
 pub use table::{
-    TableEditorInspection, TableEditorIssueCode, TableEditorModel, TablePreset, create_table_source,
+    TableEditorInspection, TableEditorIssueCode, TableEditorModel, TableEditorSpan, TablePreset,
+    create_table_source,
 };
 pub use types::*;
 pub use workspace::MemoryWorkspace;

@@ -165,13 +165,16 @@ export function expectTableEditorInspection(
   const model = inspection.model
   if (
     !isRecord(model) ||
-    typeof model.columns !== 'number' ||
-    typeof model.headerRows !== 'number' ||
+    !Number.isInteger(model.columns) ||
+    !Number.isInteger(model.headerRows) ||
     typeof model.figure !== 'boolean' ||
     typeof model.caption !== 'string' ||
     !TABLE_PRESETS.includes(model.preset as (typeof TABLE_PRESETS)[number]) ||
     !Array.isArray(model.rows) ||
-    !model.rows.every((row) => Array.isArray(row) && row.every((cell) => typeof cell === 'string')) ||
+    !model.rows.every((row) => Array.isArray(row) &&
+      row.length === model.columns &&
+      row.every((cell) => typeof cell === 'string')) ||
+    !hasValidTableEditorSpans(model) ||
     typeof inspection.existing !== 'boolean' ||
     typeof inspection.editable !== 'boolean' ||
     typeof inspection.captionEditable !== 'boolean' ||
@@ -523,6 +526,38 @@ function validateMathImport(plan: Record<string, unknown>): void {
   ) {
     throw new Error('Tinymist sidecar returned invalid math import metadata')
   }
+}
+
+function hasValidTableEditorSpans(model: Record<string, unknown>): boolean {
+  if (model.spans === undefined) return true
+  if (!Array.isArray(model.spans) ||
+    typeof model.columns !== 'number' ||
+    !Array.isArray(model.rows) ||
+    typeof model.headerRows !== 'number') return false
+  const occupied = new Set<string>()
+  for (const value of model.spans) {
+    if (!isRecord(value) ||
+      !Number.isInteger(value.row) ||
+      !Number.isInteger(value.column) ||
+      !Number.isInteger(value.rowspan) ||
+      !Number.isInteger(value.colspan)) return false
+    const { row, column, rowspan, colspan } = value as Record<
+      'row' | 'column' | 'rowspan' | 'colspan', number
+    >
+    if (row < 0 || column < 0 || rowspan < 1 || colspan < 1 ||
+      (rowspan === 1 && colspan === 1) ||
+      row + rowspan > model.rows.length ||
+      column + colspan > model.columns ||
+      (row < model.headerRows && row + rowspan > model.headerRows)) return false
+    for (let cellRow = row; cellRow < row + rowspan; cellRow += 1) {
+      for (let cellColumn = column; cellColumn < column + colspan; cellColumn += 1) {
+        const key = `${cellRow}:${cellColumn}`
+        if (occupied.has(key)) return false
+        occupied.add(key)
+      }
+    }
+  }
+  return true
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

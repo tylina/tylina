@@ -2,12 +2,17 @@ import { describe, expect, test } from 'vitest'
 import type { TableEditorModel } from '@tylina/document-intelligence'
 
 import {
+  canMergeTableCells,
+  createTableCellRange,
   insertTableColumn,
   insertTableRow,
+  mergeTableCells,
   parseTabularClipboardText,
   pasteTableCells,
   removeTableColumn,
-  removeTableRow
+  removeTableRow,
+  setTableHeaderRows,
+  splitTableCell
 } from '../../../src/renderer/src/table-editor/model'
 
 describe('Table editor model', () => {
@@ -61,12 +66,92 @@ describe('Table editor model', () => {
       ['', '20', 'Done']
     ])
   })
+
+  test('merges and splits a rectangular selection without hiding cell content', () => {
+    const initial = table([['A', 'B'], ['C', 'D']])
+    initial.headerRows = 0
+    const range = createTableCellRange(
+      initial,
+      { row: 0, column: 0 },
+      { row: 1, column: 1 }
+    )
+
+    expect(canMergeTableCells(initial, range)).toBe(true)
+    const merged = mergeTableCells(initial, range)
+    expect(merged.spans).toEqual([{
+      row: 0,
+      column: 0,
+      rowspan: 2,
+      colspan: 2
+    }])
+    expect(merged.rows).toEqual([['A\nB\nC\nD', ''], ['', '']])
+    expect(splitTableCell(merged, 1, 1)).toEqual({ ...merged, spans: [] })
+  })
+
+  test('rebases merged cells across structure edits and unmerges before rectangle paste', () => {
+    const initial = {
+      ...table([['A', ''], ['B', 'C']]),
+      headerRows: 0,
+      spans: [{ row: 0, column: 0, rowspan: 1, colspan: 2 }]
+    }
+
+    const inserted = insertTableRow(insertTableColumn(initial, 1), 0)
+    expect(inserted.spans).toEqual([{
+      row: 1,
+      column: 0,
+      rowspan: 1,
+      colspan: 3
+    }])
+    expect(removeTableRow(removeTableColumn(inserted, 1), 0).spans).toEqual(initial.spans)
+
+    const pasted = pasteTableCells(initial, 0, 1, 'X\tY')
+    expect(pasted.spans).toEqual([])
+    expect(pasted.rows[0]).toEqual(['A', 'X', 'Y'])
+  })
+
+  test('preserves anchor content when deleting the first row or column of a span', () => {
+    const rowSpan = {
+      ...table([['A', 'B'], ['', 'C'], ['D', 'E']]),
+      headerRows: 0,
+      spans: [{ row: 0, column: 0, rowspan: 2, colspan: 1 }]
+    }
+    const columnSpan = {
+      ...table([['A', '', 'B'], ['C', 'D', 'E']]),
+      headerRows: 0,
+      spans: [{ row: 0, column: 0, rowspan: 1, colspan: 2 }]
+    }
+
+    expect(removeTableRow(rowSpan, 0)).toMatchObject({
+      rows: [['A', 'C'], ['D', 'E']],
+      spans: []
+    })
+    expect(removeTableColumn(columnSpan, 0)).toMatchObject({
+      rows: [['A', 'B'], ['D', 'E']],
+      spans: []
+    })
+  })
+
+  test('does not create or retain a merged cell across the header boundary', () => {
+    const initial = {
+      ...table([['A', 'B'], ['C', 'D']]),
+      spans: [{ row: 0, column: 0, rowspan: 2, colspan: 1 }]
+    }
+    const range = createTableCellRange(
+      { ...initial, spans: [] },
+      { row: 0, column: 0 },
+      { row: 1, column: 1 }
+    )
+
+    expect(canMergeTableCells(initial, range)).toBe(false)
+    expect(setTableHeaderRows({ ...initial, headerRows: 0 }, 1).spans).toEqual([])
+  })
 })
 
 function table(rows: string[][]): TableEditorModel {
   return {
     columns: rows[0].length,
     rows,
+    spans: [],
     headerRows: 1,
     preset: 'header',
     figure: false,

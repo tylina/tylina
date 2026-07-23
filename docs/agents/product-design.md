@@ -135,13 +135,28 @@ history 或 clipboard。provider 确认局部文字选区位于可编辑 table �
 Tylax 模式生成原生 Typst math。只有最新公式对应的 provider plan 编译成功且 target snapshot 未变化时才允许插入，确认形成一次 canonical source transaction；
 modal、MathLive state 和 preview 都不是文档状态。
 
-「插入 → 可视化表格」用 typed rows/columns/header/preset draft 生成普通原生 `table`，也可以明确生成带编号与 caption 的
-`figure(table(...), caption: ...)`。
-网格以当前单元格为目标插入或删除任意行列，并把带 tab/newline 的 spreadsheet clipboard 区域作为矩形粘贴、在确定的 24 列/200 行上限内扩展 typed draft；
-单个普通文本 paste 仍留在当前 cell。既有目标只在 compiled `TableElem` 或 compiled `FigureElem` 的直接 body 是同一个 `TableElem` 时识别；
-figure caption 必须有 provider 证明的稳定 source range。
-编辑既有 table figure 时，provider 只替换真实 table 与 caption 子范围，保留 placement、label 及其它 surrounding figure source；
-不能安全映射的动态 cell、style 或 caption 继续进入 Lens/Split。renderer 不按 `table`/`figure` 函数名、参数名、括号、SVG 或可见文字识别。
+「插入 → 可视化表格」用 typed rows/columns/header/preset draft 生成普通原生 `table`，
+也可以明确生成带编号与 caption 的 `figure(table(...), caption: ...)`。
+网格以当前单元格为目标插入或删除任意行列，并把带 tab/newline 的 spreadsheet clipboard
+区域作为矩形粘贴；
+它在确定的 24 列/200 行上限内扩展 typed draft，单个普通文本 paste 仍留在当前 cell。
+普通点击选择当前 cell，直接拖过多个 cell 或 Shift+点击扩展为矩形 selection；合并生成原生
+`table.cell(colspan: ..., rowspan: ...)[...]`，拆分保留 anchor cell 内容。
+行列增删必须同步移动或缩放 typed span；
+矩形 paste 与新 header boundary 相交时先拆分相关 span，
+不能留下隐藏 cell source 或跨 header 的非法合并。
+跨 header boundary 的矩形仍显示完整选区，但合并按钮必须解释不能跨越表头；
+用户可以只选同一区域，或明确关闭 header row 后再合并。
+modal draft 自己持有撤销/重做历史；连续单元格或 caption 输入合并为合理的一步，
+结构和样式动作各自成步。`Cmd/Ctrl+Z`、`Shift+Cmd/Ctrl+Z` 与「编辑」菜单只操作 draft；
+确认插入或更新时仍只形成一次 canonical source transaction。
+既有目标只在 compiled `TableElem` 或 compiled `FigureElem` 的直接 body 是同一个 `TableElem` 时识别；
+provider 从 compiled `TableCell` 及其真实 body span 恢复 cells 和 spans，
+figure caption 必须有稳定 source range。
+编辑既有 table figure 时，provider 只替换真实 table 与 caption 子范围，
+保留 placement、label 及其它 surrounding figure source。
+不能安全映射的动态 cell、gutter、style 或 caption 继续进入 Lens/Split；
+renderer 不按 `table`/`figure` 函数名、参数名、括号、SVG 或可见文字识别。
 
 「插入 → Mermaid 图表」打开源码驱动的 Mermaid 工具，提供常用图表模板、Mermaid source、生成的 Typst source 与真实编译预览。新建流程图还提供结构化节点画布：
 节点可拖拽、缩放/平移/框选，从 handle 拖线连接，选中节点或连线后编辑 label、shape 与端点，并可按显式方向自动排列。画布位置只属于当前临时工具会话，不写入文档或隐藏 metadata；

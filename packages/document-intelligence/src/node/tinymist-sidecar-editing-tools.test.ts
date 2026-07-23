@@ -107,6 +107,39 @@ describe('Tinymist sidecar editing tools', () => {
       expect(plan.replaceEndOffset).toBe(source.indexOf('\n', tableOffset))
       expect(plan.replacement).toContain('[Changed]')
 
+      const mergedSource = '#table(columns: 3, table.cell(colspan: 2)[Wide], [Right], [A], [B], [C])'
+      const mergedWorkspace = createWorkspaceState({
+        rootPath: '/workspace',
+        mainFilePath,
+        files: { [mainFilePath]: mergedSource }
+      })
+      const mergedInspection = await client.inspectTable({
+        workspace: mergedWorkspace,
+        filePath: mainFilePath,
+        startOffset: 2,
+        endOffset: 2
+      })
+      expect(mergedInspection).toMatchObject({
+        existing: true,
+        editable: true,
+        model: {
+          columns: 3,
+          rows: [['Wide', '', 'Right'], ['A', 'B', 'C']],
+          spans: [{ row: 0, column: 0, rowspan: 1, colspan: 2 }]
+        }
+      })
+      const mergedPlan = await client.prepareTableEdit({
+        workspace: mergedWorkspace,
+        filePath: mainFilePath,
+        startOffset: 2,
+        endOffset: 2,
+        model: {
+          ...mergedInspection.model,
+          rows: [['Updated', '', 'Right'], ['A', 'B', 'C']]
+        }
+      })
+      expect(mergedPlan.replacement).toContain('table.cell(colspan: 2)[Updated]')
+
       const figureSource = '#figure(\n  table(columns: 2, [A], [B]),\n  placement: top,\n  caption: [Original],\n) <results>'
       const figureWorkspace = createWorkspaceState({
         rootPath: '/workspace',

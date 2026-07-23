@@ -226,6 +226,39 @@ describe('Table editor controller', () => {
       .toEqual([['A', 'B'], ['C', 'D']])
   })
 
+  test('keeps undo and redo local to the table draft and groups continuous typing', async () => {
+    vi.useFakeTimers()
+    const initial = createCaretState('Before\n', 7)
+    await renderHarness(initial, createApi())
+
+    act(() => harness?.controller.open())
+    await act(async () => { await Promise.resolve() })
+    act(() => harness?.controller.updateCell(1, 0, 'A'))
+    act(() => harness?.controller.updateCell(1, 0, 'Alpha'))
+
+    expect(harness?.controller.canUndo).toBe(true)
+    expect(harness?.controller.canRedo).toBe(false)
+    act(() => harness?.controller.undo())
+    expect(harness?.controller.model.rows[1][0]).toBe('')
+    expect(harness?.controller.canRedo).toBe(true)
+    expect(readSource()).toBe('Before\n')
+
+    act(() => harness?.controller.redo())
+    expect(harness?.controller.model.rows[1][0]).toBe('Alpha')
+    expect(readSource()).toBe('Before\n')
+
+    act(() => {
+      harness?.controller.setCompositionActive(true)
+      harness?.controller.undo()
+    })
+    expect(harness?.controller.model.rows[1][0]).toBe('Alpha')
+    act(() => {
+      harness?.controller.setCompositionActive(false)
+      harness?.controller.undo()
+    })
+    expect(harness?.controller.model.rows[1][0]).toBe('')
+  })
+
   test('loads a provider-confirmed existing table and replaces its semantic range', async () => {
     vi.useFakeTimers()
     const source = 'Before #table(columns: 1, [Old]) After'

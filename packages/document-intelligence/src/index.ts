@@ -122,7 +122,7 @@ export const TABLE_EDITOR_ISSUE_CODES = [
   'unsynthesized',
   'footer',
   'sizeLimit',
-  'mergedCells',
+  'gutters',
   'generatedCell',
   'repeatedCells',
   'perCellFills',
@@ -133,9 +133,17 @@ export const TABLE_EDITOR_ISSUE_CODES = [
 
 export type TableEditorIssueCode = (typeof TABLE_EDITOR_ISSUE_CODES)[number]
 
+export interface TableEditorSpan {
+  row: number
+  column: number
+  rowspan: number
+  colspan: number
+}
+
 export interface TableEditorModel {
   columns: number
   rows: string[][]
+  spans?: TableEditorSpan[]
   headerRows: number
   preset: TablePreset
   figure: boolean
