@@ -15,6 +15,8 @@ export interface TableCellRange {
   endColumn: number
 }
 
+export type TableFillDirection = 'down' | 'right'
+
 export function tableSpans(model: TableEditorModel): readonly TableEditorSpan[] {
   return model.spans ?? []
 }
@@ -232,16 +234,136 @@ export function removeTableColumn(model: TableEditorModel, index: number): Table
   })
 }
 
+export function serializeTableCells(
+  model: TableEditorModel,
+  range: TableCellRange
+): string {
+  const selected = createTableCellRange(
+    model,
+    { row: range.startRow, column: range.startColumn },
+    { row: range.endRow, column: range.endColumn }
+  )
+  return Array.from(
+    { length: selected.endRow - selected.startRow + 1 },
+    (_, rowOffset) => {
+      const row = selected.startRow + rowOffset
+      return Array.from(
+        { length: selected.endColumn - selected.startColumn + 1 },
+        (_, columnOffset) => {
+          const column = selected.startColumn + columnOffset
+          const span = findTableCellSpan(model, row, column)
+          const value = span && (span.row !== row || span.column !== column)
+            ? ''
+            : model.rows[row][column]
+          return serializeClipboardCell(value)
+        }
+      ).join('\t')
+    }
+  ).join('\n')
+}
+
+export function clearTableCells(
+  model: TableEditorModel,
+  range: TableCellRange
+): TableEditorModel {
+  const selected = createTableCellRange(
+    model,
+    { row: range.startRow, column: range.startColumn },
+    { row: range.endRow, column: range.endColumn }
+  )
+  const rows = model.rows.map((cells, row) => cells.map((cell, column) =>
+    isTableCellInRange(selected, row, column) ? '' : cell
+  ))
+  return normalizeCoveredCells({ ...model, rows })
+}
+
+export function canFillTableCells(
+  model: TableEditorModel,
+  range: TableCellRange,
+  direction: TableFillDirection
+): boolean {
+  const selected = normalizeRange(model, range)
+  const hasDestination = direction === 'down'
+    ? selected.endRow > selected.startRow
+    : selected.endColumn > selected.startColumn
+  return hasDestination && tableSpans(model).every(
+    (span) => !spanIntersectsRange(span, selected)
+  )
+}
+
+export function fillTableCells(
+  model: TableEditorModel,
+  range: TableCellRange,
+  direction: TableFillDirection
+): TableEditorModel {
+  const selected = normalizeRange(model, range)
+  if (!canFillTableCells(model, selected, direction)) return model
+  const rows = model.rows.map((cells) => [...cells])
+  if (direction === 'down') {
+    for (let row = selected.startRow + 1; row <= selected.endRow; row += 1) {
+      for (
+        let column = selected.startColumn;
+        column <= selected.endColumn;
+        column += 1
+      ) {
+        rows[row][column] = model.rows[selected.startRow][column]
+      }
+    }
+  } else {
+    for (let row = selected.startRow; row <= selected.endRow; row += 1) {
+      for (
+        let column = selected.startColumn + 1;
+        column <= selected.endColumn;
+        column += 1
+      ) {
+        rows[row][column] = model.rows[row][selected.startColumn]
+      }
+    }
+  }
+  return { ...model, rows }
+}
+
 export function pasteTableCells(
   model: TableEditorModel,
   startRow: number,
   startColumn: number,
-  clipboardText: string
+  clipboardText: string,
+  selectionRange?: TableCellRange
 ): TableEditorModel {
   const pastedRows = parseTabularClipboardText(clipboardText)
   if (pastedRows.length === 0) return model
   const row = clampItemIndex(startRow, model.rows.length)
   const column = clampItemIndex(startColumn, model.columns)
+  if (
+    selectionRange &&
+    pastedRows.length === 1 &&
+    pastedRows[0].length === 1
+  ) {
+    const selected = createTableCellRange(
+      model,
+      { row: selectionRange.startRow, column: selectionRange.startColumn },
+      { row: selectionRange.endRow, column: selectionRange.endColumn }
+    )
+    if (
+      selected.startRow !== selected.endRow ||
+      selected.startColumn !== selected.endColumn
+    ) {
+      const value = pastedRows[0][0]
+      const rows = model.rows.map((cells) => [...cells])
+      for (let targetRow = selected.startRow; targetRow <= selected.endRow; targetRow += 1) {
+        for (
+          let targetColumn = selected.startColumn;
+          targetColumn <= selected.endColumn;
+          targetColumn += 1
+        ) {
+          const span = findTableCellSpan(model, targetRow, targetColumn)
+          if (span && (span.row !== targetRow || span.column !== targetColumn)) continue
+          rows[targetRow][targetColumn] = value
+        }
+      }
+      return normalizeCoveredCells({ ...model, rows })
+    }
+  }
   const pastedColumnCount = Math.max(...pastedRows.map((cells) => cells.length))
   const requiredRows = Math.min(TABLE_EDITOR_MAX_ROWS, row + pastedRows.length)
   const requiredColumns = Math.min(TABLE_EDITOR_MAX_COLUMNS, column + pastedColumnCount)
@@ -315,6 +437,11 @@ export function parseTabularClipboardText(value: string): string[][] {
   rows.at(-1)!.push(cell)
   if (rows.length > 1 && rows.at(-1)!.length === 1 && rows.at(-1)![0] === '') rows.pop()
   return rows
+}
+
+function serializeClipboardCell(value: string): string {
+  if (!/[\t\r\n"]/.test(value)) return value
+  return `"${value.replaceAll('"', '""')}"`
 }
 
 function normalizeCoveredCells(model: TableEditorModel): TableEditorModel {

@@ -30,6 +30,7 @@ describe('Table editor UI', () => {
     const onAddColumn = vi.fn()
     const onRemoveColumn = vi.fn()
     const onPasteCells = vi.fn()
+    const onClearCells = vi.fn()
     const onMergeCells = vi.fn()
     const onSplitCell = vi.fn()
     const onUndo = vi.fn()
@@ -67,6 +68,8 @@ describe('Table editor UI', () => {
       onFigureChange={vi.fn()}
       onCaptionChange={onCaptionChange}
       onPasteCells={onPasteCells}
+      onClearCells={onClearCells}
+      onFillCells={vi.fn()}
       onMergeCells={onMergeCells}
       onSplitCell={onSplitCell}
       onUndo={onUndo}
@@ -125,7 +128,12 @@ describe('Table editor UI', () => {
     })
     act(() => selectedCell.dispatchEvent(paste))
     expect(paste.defaultPrevented).toBe(true)
-    expect(onPasteCells).toHaveBeenCalledWith(1, 1, '10\tReady\n20\tDone')
+    expect(onPasteCells).toHaveBeenCalledWith(1, 1, '10\tReady\n20\tDone', {
+      startRow: 1,
+      endRow: 1,
+      startColumn: 1,
+      endColumn: 1
+    })
 
     const headerCell = container.querySelector<HTMLTextAreaElement>(
       '[aria-label="Row 1, column 1"]'
@@ -209,6 +217,8 @@ describe('Table editor UI', () => {
       onFigureChange: vi.fn(),
       onCaptionChange: vi.fn(),
       onPasteCells: vi.fn(),
+      onClearCells: vi.fn(),
+      onFillCells: vi.fn(),
       onMergeCells,
       onSplitCell,
       onUndo: vi.fn(),
@@ -286,7 +296,7 @@ describe('Table editor UI', () => {
     />))
     expect(container.querySelectorAll('.tableEditorGrid textarea')).toHaveLength(3)
     const merged = container.querySelector<HTMLTextAreaElement>('[data-merged="true"]')!
-    expect(merged.style.gridColumn).toBe('1 / span 2')
+    expect(merged.style.gridColumn).toBe('2 / span 2')
     act(() => merged.dispatchEvent(new PointerEvent(
       'pointerdown',
       { bubbles: true, button: 0, buttons: 1, pointerId: 8 }
@@ -295,6 +305,192 @@ describe('Table editor UI', () => {
     expect(split.disabled).toBe(false)
     act(() => split.click())
     expect(onSplitCell).toHaveBeenCalledWith(0, 0)
+  })
+
+  test('supports spreadsheet headers, keyboard navigation, clipboard, and context actions', () => {
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    mountedRoots.push(() => root.unmount())
+    const onPasteCells = vi.fn()
+    const onClearCells = vi.fn()
+    const onFillCells = vi.fn()
+    const model = {
+      columns: 3,
+      rows: [['A', 'B', 'C'], ['D', 'E', 'F'], ['G', 'H', 'I']],
+      spans: [],
+      headerRows: 0,
+      preset: 'plain' as const,
+      figure: false,
+      caption: ''
+    }
+    act(() => root.render(<TableEditorModal
+      isOpen
+      model={model}
+      inspectionState={{
+        stage: 'ready',
+        inspection: {
+          model,
+          existing: false,
+          editable: true,
+          captionEditable: true
+        }
+      }}
+      state={readyState()}
+      previewOnBlankDocument={false}
+      canUndo={false}
+      canRedo={false}
+      onCellChange={vi.fn()}
+      onAddRow={vi.fn()}
+      onRemoveRow={vi.fn()}
+      onAddColumn={vi.fn()}
+      onRemoveColumn={vi.fn()}
+      onHeaderChange={vi.fn()}
+      onPresetChange={vi.fn()}
+      onFigureChange={vi.fn()}
+      onCaptionChange={vi.fn()}
+      onPasteCells={onPasteCells}
+      onClearCells={onClearCells}
+      onFillCells={onFillCells}
+      onMergeCells={vi.fn()}
+      onSplitCell={vi.fn()}
+      onUndo={vi.fn()}
+      onRedo={vi.fn()}
+      onCompositionChange={vi.fn()}
+      onPreviewOnBlankDocumentChange={vi.fn()}
+      onClose={vi.fn()}
+      onInsert={vi.fn()}
+    />))
+
+    const columnHeaders = container.querySelectorAll<HTMLButtonElement>(
+      '.tableEditorColumnHeader'
+    )
+    const rowHeaders = container.querySelectorAll<HTMLButtonElement>(
+      '.tableEditorRowHeader'
+    )
+    expect(Array.from(columnHeaders, (header) => header.textContent)).toEqual(['A', 'B', 'C'])
+    expect(Array.from(rowHeaders, (header) => header.textContent)).toEqual(['1', '2', '3'])
+
+    act(() => columnHeaders[1].click())
+    expect(container.querySelector('.tableEditorSelectionRange')?.textContent)
+      .toBe('B1:B3')
+    expect(container.querySelectorAll(
+      '.tableEditorGrid textarea[data-selected="true"]'
+    )).toHaveLength(3)
+
+    act(() => rowHeaders[1].click())
+    expect(container.querySelector('.tableEditorSelectionRange')?.textContent)
+      .toBe('A2:C2')
+    expect(container.querySelectorAll(
+      '.tableEditorGrid textarea[data-selected="true"]'
+    )).toHaveLength(3)
+
+    const first = container.querySelector<HTMLTextAreaElement>(
+      '[aria-label="Row 1, column 1"]'
+    )!
+    act(() => first.focus())
+    const moveRight = new KeyboardEvent('keydown', {
+      key: 'ArrowRight',
+      bubbles: true,
+      cancelable: true
+    })
+    act(() => first.dispatchEvent(moveRight))
+    expect(moveRight.defaultPrevented).toBe(true)
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Row 1, column 2')
+
+    const second = document.activeElement as HTMLTextAreaElement
+    const extendDown = new KeyboardEvent('keydown', {
+      key: 'ArrowDown',
+      shiftKey: true,
+      bubbles: true,
+      cancelable: true
+    })
+    act(() => second.dispatchEvent(extendDown))
+    expect(container.querySelector('.tableEditorSelectionRange')?.textContent)
+      .toBe('B1:B2')
+    expect(container.querySelector('.tableEditorSelectionCoordinate')?.textContent)
+      .toBe('B2')
+
+    const fillDown = new KeyboardEvent('keydown', {
+      key: 'd',
+      metaKey: true,
+      bubbles: true,
+      cancelable: true
+    })
+    act(() => (document.activeElement as HTMLTextAreaElement).dispatchEvent(fillDown))
+    expect(fillDown.defaultPrevented).toBe(true)
+    expect(onFillCells).toHaveBeenCalledWith({
+      startRow: 0,
+      endRow: 1,
+      startColumn: 1,
+      endColumn: 1
+    }, 'down')
+
+    const selectionEnd = container.querySelector<HTMLTextAreaElement>(
+      '[aria-label="Row 2, column 2"]'
+    )!
+    const setData = vi.fn()
+    const copy = new Event('copy', { bubbles: true, cancelable: true })
+    Object.defineProperty(copy, 'clipboardData', {
+      value: { setData }
+    })
+    act(() => selectionEnd.dispatchEvent(copy))
+    expect(copy.defaultPrevented).toBe(true)
+    expect(setData).toHaveBeenCalledWith('text/plain', 'B\nE')
+
+    const cut = new Event('cut', { bubbles: true, cancelable: true })
+    Object.defineProperty(cut, 'clipboardData', {
+      value: { setData: vi.fn() }
+    })
+    act(() => selectionEnd.dispatchEvent(cut))
+    expect(onClearCells).toHaveBeenCalledWith({
+      startRow: 0,
+      endRow: 1,
+      startColumn: 1,
+      endColumn: 1
+    })
+
+    const paste = new Event('paste', { bubbles: true, cancelable: true })
+    Object.defineProperty(paste, 'clipboardData', {
+      value: { getData: () => 'Ready' }
+    })
+    act(() => selectionEnd.dispatchEvent(paste))
+    expect(onPasteCells).toHaveBeenCalledWith(0, 1, 'Ready', {
+      startRow: 0,
+      endRow: 1,
+      startColumn: 1,
+      endColumn: 1
+    })
+
+    const contextMenu = new MouseEvent('contextmenu', {
+      bubbles: true,
+      cancelable: true,
+      clientX: 80,
+      clientY: 90
+    })
+    act(() => selectionEnd.dispatchEvent(contextMenu))
+    expect(contextMenu.defaultPrevented).toBe(true)
+    const menu = container.querySelector<HTMLDivElement>('.tableEditorContextMenu')!
+    act(() => menu.dispatchEvent(new KeyboardEvent('keydown', {
+      key: 'Escape',
+      bubbles: true,
+      cancelable: true
+    })))
+    expect(container.querySelector('.tableEditorContextMenu')).toBeNull()
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Row 2, column 2')
+
+    act(() => selectionEnd.dispatchEvent(new MouseEvent('contextmenu', {
+      bubbles: true,
+      cancelable: true,
+      clientX: 80,
+      clientY: 90
+    })))
+    const clear = container.querySelector<HTMLButtonElement>(
+      '[data-table-grid-action="clear"]'
+    )!
+    expect(clear).not.toBeNull()
+    act(() => clear.click())
+    expect(onClearCells).toHaveBeenCalledTimes(2)
   })
 })
 

@@ -224,6 +224,18 @@ describe('Table editor controller', () => {
     expect(harness?.controller.model.rows).toHaveLength(4)
     expect(harness?.controller.model.rows.slice(1, 3).map((row) => row.slice(1, 3)))
       .toEqual([['A', 'B'], ['C', 'D']])
+
+    act(() => harness?.controller.clearCells({
+      startRow: 1,
+      endRow: 2,
+      startColumn: 1,
+      endColumn: 2
+    }))
+    expect(harness?.controller.model.rows.slice(1, 3).map((row) => row.slice(1, 3)))
+      .toEqual([['', ''], ['', '']])
+    act(() => harness?.controller.undo())
+    expect(harness?.controller.model.rows.slice(1, 3).map((row) => row.slice(1, 3)))
+      .toEqual([['A', 'B'], ['C', 'D']])
   })
 
   test('keeps undo and redo local to the table draft and groups continuous typing', async () => {

@@ -9,6 +9,8 @@ import { applySelectedSourceRange } from '../editor/state'
 import type { MonacoWorkspaceSourceRepository } from '../editor/source-repository/monaco-workspace-source-repository'
 import { useSourceToolTransaction } from '../editor-tools/use-source-tool-transaction'
 import {
+  clearTableCells,
+  fillTableCells,
   insertTableColumn,
   insertTableRow,
   mergeTableCells,
@@ -17,7 +19,8 @@ import {
   removeTableRow,
   setTableHeaderRows,
   splitTableCell,
-  type TableCellRange
+  type TableCellRange,
+  type TableFillDirection
 } from './model'
 import {
   createTableEditorHistory,
@@ -232,11 +235,35 @@ export function useTableEditorController({
     })
   }, [])
 
-  const pasteCells = useCallback((row: number, column: number, value: string): void => {
+  const pasteCells = useCallback((
+    row: number,
+    column: number,
+    value: string,
+    range?: TableCellRange
+  ): void => {
     dispatchHistory({
       type: 'edit',
       timestamp: Date.now(),
-      update: (current) => pasteTableCells(current, row, column, value)
+      update: (current) => pasteTableCells(current, row, column, value, range)
+    })
+  }, [])
+
+  const clearCells = useCallback((range: TableCellRange): void => {
+    dispatchHistory({
+      type: 'edit',
+      timestamp: Date.now(),
+      update: (current) => clearTableCells(current, range)
+    })
+  }, [])
+
+  const fillCells = useCallback((
+    range: TableCellRange,
+    direction: TableFillDirection
+  ): void => {
+    dispatchHistory({
+      type: 'edit',
+      timestamp: Date.now(),
+      update: (current) => fillTableCells(current, range, direction)
     })
   }, [])
 
@@ -328,6 +355,8 @@ export function useTableEditorController({
     addColumn,
     removeColumn,
     pasteCells,
+    clearCells,
+    fillCells,
     mergeCells,
     splitCell,
     setHeader,

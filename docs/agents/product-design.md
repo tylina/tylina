@@ -142,6 +142,14 @@ modal、MathLive state 和 preview 都不是文档状态。
 它在确定的 24 列/200 行上限内扩展 typed draft，单个普通文本 paste 仍留在当前 cell。
 普通点击选择当前 cell，直接拖过多个 cell 或 Shift+点击扩展为矩形 selection；合并生成原生
 `table.cell(colspan: ..., rowspan: ...)[...]`，拆分保留 anchor cell 内容。
+网格提供 spreadsheet 式行号、列标、左上角全选、A1 range 状态和独立 active-cell 编辑栏；
+点击行号或列标选择整行或整列，Shift 继续扩展当前矩形。
+cell 未进入文字编辑时，方向键、Tab、Enter、Home 和 End 在单元格间移动；
+Shift+方向键扩展矩形，F2 或双击进入文字编辑；
+编辑时 Enter 提交并移动，Alt+Enter 插入换行，中文 IME 与普通输入仍同步写入 draft。
+矩形 copy/cut/clear 保留 spreadsheet TSV 语义，单值 paste 可填满当前矩形；
+`Cmd/Ctrl+D` 与 `Cmd/Ctrl+R` 分别从首行向下、从首列向右填充。
+右键菜单提供 copy、cut、clear、fill、merge/split 和当前 cell 对应的行列结构操作。
 行列增删必须同步移动或缩放 typed span；
 矩形 paste 与新 header boundary 相交时先拆分相关 span，
 不能留下隐藏 cell source 或跨 header 的非法合并。

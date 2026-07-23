@@ -3,7 +3,9 @@ import type { TableEditorModel } from '@tylina/document-intelligence'
 
 import {
   canMergeTableCells,
+  clearTableCells,
   createTableCellRange,
+  fillTableCells,
   insertTableColumn,
   insertTableRow,
   mergeTableCells,
@@ -11,6 +13,7 @@ import {
   pasteTableCells,
   removeTableColumn,
   removeTableRow,
+  serializeTableCells,
   setTableHeaderRows,
   splitTableCell
 } from '../../../src/renderer/src/table-editor/model'
@@ -65,6 +68,85 @@ describe('Table editor model', () => {
       ['Alpha', '10', 'Ready'],
       ['', '20', 'Done']
     ])
+  })
+
+  test('serializes and clears rectangular spreadsheet selections without dropping spans', () => {
+    const initial = {
+      ...table([
+        ['Name', 'Notes', 'Value'],
+        ['Alpha', 'line 1\nline 2', '1'],
+        ['Beta', 'He said "yes"', '2']
+      ]),
+      headerRows: 0,
+      spans: [{ row: 0, column: 0, rowspan: 1, colspan: 2 }]
+    }
+    const range = createTableCellRange(
+      initial,
+      { row: 0, column: 0 },
+      { row: 2, column: 1 }
+    )
+
+    expect(serializeTableCells(initial, range)).toBe(
+      'Name\t\nAlpha\t"line 1\nline 2"\nBeta\t"He said ""yes"""'
+    )
+    expect(clearTableCells(initial, range)).toEqual({
+      ...initial,
+      rows: [
+        ['', '', 'Value'],
+        ['', '', '1'],
+        ['', '', '2']
+      ]
+    })
+  })
+
+  test('fills a multi-cell selection from one pasted spreadsheet cell', () => {
+    const initial = {
+      ...table([['A', 'B'], ['C', 'D']]),
+      headerRows: 0
+    }
+    const range = createTableCellRange(
+      initial,
+      { row: 0, column: 0 },
+      { row: 1, column: 1 }
+    )
+
+    expect(pasteTableCells(initial, 0, 0, 'Ready', range).rows).toEqual([
+      ['Ready', 'Ready'],
+      ['Ready', 'Ready']
+    ])
+  })
+
+  test('fills selected cells down or right as one spreadsheet operation', () => {
+    const initial = {
+      ...table([
+        ['Name', 'Value', 'Status'],
+        ['', '', ''],
+        ['', '', '']
+      ]),
+      headerRows: 0
+    }
+    const range = createTableCellRange(
+      initial,
+      { row: 0, column: 0 },
+      { row: 2, column: 2 }
+    )
+
+    expect(fillTableCells(initial, range, 'down').rows).toEqual([
+      ['Name', 'Value', 'Status'],
+      ['Name', 'Value', 'Status'],
+      ['Name', 'Value', 'Status']
+    ])
+    expect(fillTableCells(initial, range, 'right').rows).toEqual([
+      ['Name', 'Name', 'Name'],
+      ['', '', ''],
+      ['', '', '']
+    ])
+
+    const merged = {
+      ...initial,
+      spans: [{ row: 0, column: 0, rowspan: 1, colspan: 2 }]
+    }
+    expect(fillTableCells(merged, range, 'down')).toBe(merged)
   })
 
   test('merges and splits a rectangular selection without hiding cell content', () => {

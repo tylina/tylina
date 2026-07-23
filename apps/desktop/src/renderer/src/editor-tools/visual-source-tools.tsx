@@ -128,6 +128,8 @@ export function VisualSourceToolModals({
         onFigureChange={table.setFigure}
         onCaptionChange={table.setCaption}
         onPasteCells={table.pasteCells}
+        onClearCells={table.clearCells}
+        onFillCells={table.fillCells}
         onMergeCells={table.mergeCells}
         onSplitCell={table.splitCell}
         onUndo={table.undo}

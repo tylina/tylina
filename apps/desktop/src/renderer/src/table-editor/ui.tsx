@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type JSX } from 'react'
+import { useEffect, useState, type JSX } from 'react'
 import {
   TABLE_EDITOR_ISSUE_CODES,
   type TableEditorIssueCode,
@@ -6,17 +6,8 @@ import {
   type TablePreset
 } from '@tylina/document-intelligence'
 import {
-  IconArrowDown,
-  IconArrowLeft,
-  IconArrowMerge,
-  IconArrowRight,
-  IconArrowUp,
-  IconArrowsSplit,
   IconCheck,
-  IconColumns3,
-  IconLayoutRows,
   IconTable,
-  IconTrash,
   IconX
 } from '@tabler/icons-react'
 
@@ -27,13 +18,8 @@ import {
   EditorToolResultTabs
 } from '../editor-tools/preview-controls'
 import type { TableInspectionState } from './use-table-editor-controller'
-import {
-  canMergeTableCells,
-  createTableCellRange,
-  findTableCellSpan,
-  isTableCellInRange,
-  type TableCellRange
-} from './model'
+import type { TableCellRange, TableFillDirection } from './model'
+import { TableSpreadsheetGrid } from './spreadsheet-grid'
 
 const PRESETS: TablePreset[] = ['plain', 'header', 'threeLine', 'striped']
 
@@ -55,6 +41,8 @@ export function TableEditorModal({
   onFigureChange,
   onCaptionChange,
   onPasteCells,
+  onClearCells,
+  onFillCells,
   onMergeCells,
   onSplitCell,
   onUndo,
@@ -80,7 +68,14 @@ export function TableEditorModal({
   onPresetChange(preset: TablePreset): void
   onFigureChange(enabled: boolean): void
   onCaptionChange(caption: string): void
-  onPasteCells(row: number, column: number, value: string): void
+  onPasteCells(
+    row: number,
+    column: number,
+    value: string,
+    range?: TableCellRange
+  ): void
+  onClearCells(range: TableCellRange): void
+  onFillCells(range: TableCellRange, direction: TableFillDirection): void
   onMergeCells(range: TableCellRange): void
   onSplitCell(row: number, column: number): void
   onUndo(): void
@@ -92,23 +87,8 @@ export function TableEditorModal({
 }): JSX.Element | null {
   const { t } = useI18n()
   const [resultView, setResultView] = useState<'preview' | 'source'>('preview')
-  const [activeCell, setActiveCell] = useState({ row: 0, column: 0 })
-  const [selectionAnchor, setSelectionAnchor] = useState({ row: 0, column: 0 })
-  const preserveSelectionAnchorOnFocus = useRef(false)
-  const pendingShiftSelectionAnchor = useRef<{
-    row: number
-    column: number
-  } | null>(null)
-  const dragSelection = useRef<{
-    pointerId: number
-    anchor: { row: number; column: number }
-  } | null>(null)
   useEffect(() => {
-    if (isOpen) {
-      setResultView('preview')
-      setActiveCell({ row: 0, column: 0 })
-      setSelectionAnchor({ row: 0, column: 0 })
-    }
+    if (isOpen) setResultView('preview')
   }, [isOpen])
   useEffect(() => {
     if (!isOpen) return
@@ -128,18 +108,18 @@ export function TableEditorModal({
         if (redoRequested && canRedo) onRedo()
         return
       }
-      if (event.key === 'Escape' && state.stage !== 'inserting') onClose()
+      if (
+        event.key === 'Escape' &&
+        state.stage !== 'inserting' &&
+        !(event.target instanceof Element &&
+          event.target.closest('.tableEditorGridSurface'))
+      ) {
+        onClose()
+      }
     }
     window.addEventListener('keydown', handleKeyDown, true)
-    const finishDragSelection = (): void => {
-      dragSelection.current = null
-    }
-    window.addEventListener('pointerup', finishDragSelection, true)
-    window.addEventListener('pointercancel', finishDragSelection, true)
     return () => {
       window.removeEventListener('keydown', handleKeyDown, true)
-      window.removeEventListener('pointerup', finishDragSelection, true)
-      window.removeEventListener('pointercancel', finishDragSelection, true)
     }
   }, [canRedo, canUndo, isOpen, onClose, onRedo, onUndo, state.stage])
 
@@ -153,19 +133,6 @@ export function TableEditorModal({
     inspectionState.inspection.captionEditable
   const existingFigure = existing && inspectionState.stage === 'ready' &&
     inspectionState.inspection.model.figure
-  const activeRow = Math.min(activeCell.row, model.rows.length - 1)
-  const activeColumn = Math.min(activeCell.column, model.columns - 1)
-  const selectionRange = createTableCellRange(
-    model,
-    selectionAnchor,
-    { row: activeRow, column: activeColumn }
-  )
-  const activeSpan = findTableCellSpan(model, activeRow, activeColumn)
-  const mergeEnabled = canMergeTableCells(model, selectionRange)
-  const selectionCrossesHeader =
-    selectionRange.startRow < model.headerRows &&
-    selectionRange.endRow >= model.headerRows
-
   return (
     <div className="editorToolOverlay tableEditorOverlay" role="presentation">
       <section
@@ -225,175 +192,23 @@ export function TableEditorModal({
               ) : null}
             </div>
 
-            <div className="tableEditorGridToolbar">
-              <label>
-                <input type="checkbox" checked={model.headerRows > 0} disabled={!editable} onChange={(event) => onHeaderChange(event.currentTarget.checked)} />
-                {t('tableEditor.headerRow')}
-              </label>
-              <span className="tableEditorGridActions">
-                <span role="group" aria-label={t('tableEditor.rowActions')}>
-                  <button type="button" title={t('tableEditor.insertRowAbove')} disabled={!editable || model.rows.length >= 200} onClick={() => onAddRow(activeRow)}><IconLayoutRows size={15} /><IconArrowUp size={11} /></button>
-                  <button type="button" title={t('tableEditor.insertRowBelow')} disabled={!editable || model.rows.length >= 200} onClick={() => onAddRow(activeRow + 1)}><IconLayoutRows size={15} /><IconArrowDown size={11} /></button>
-                  <button type="button" title={t('tableEditor.removeRow')} disabled={!editable || model.rows.length <= 1} onClick={() => onRemoveRow(activeRow)}><IconLayoutRows size={15} /><IconTrash size={11} /></button>
-                </span>
-                <span role="group" aria-label={t('tableEditor.columnActions')}>
-                  <button type="button" title={t('tableEditor.insertColumnLeft')} disabled={!editable || model.columns >= 24} onClick={() => onAddColumn(activeColumn)}><IconColumns3 size={15} /><IconArrowLeft size={11} /></button>
-                  <button type="button" title={t('tableEditor.insertColumnRight')} disabled={!editable || model.columns >= 24} onClick={() => onAddColumn(activeColumn + 1)}><IconColumns3 size={15} /><IconArrowRight size={11} /></button>
-                  <button type="button" title={t('tableEditor.removeColumn')} disabled={!editable || model.columns <= 1} onClick={() => onRemoveColumn(activeColumn)}><IconColumns3 size={15} /><IconTrash size={11} /></button>
-                </span>
-                <span
-                  className="tableEditorCellActions"
-                  role="group"
-                  aria-label={t('tableEditor.cellActions')}
-                >
-                  <button
-                    type="button"
-                    title={selectionCrossesHeader
-                      ? t('tableEditor.mergeHeaderBoundary')
-                      : t('tableEditor.mergeCells')}
-                    aria-label={selectionCrossesHeader
-                      ? t('tableEditor.mergeHeaderBoundary')
-                      : t('tableEditor.mergeCells')}
-                    disabled={!editable || !mergeEnabled}
-                    onClick={() => {
-                      onMergeCells(selectionRange)
-                      const position = {
-                        row: selectionRange.startRow,
-                        column: selectionRange.startColumn
-                      }
-                      setSelectionAnchor(position)
-                      setActiveCell(position)
-                    }}
-                  >
-                    <IconArrowMerge size={16} />
-                    <span>{t('tableEditor.merge')}</span>
-                  </button>
-                  <button
-                    type="button"
-                    title={t('tableEditor.splitCell')}
-                    aria-label={t('tableEditor.splitCell')}
-                    disabled={!editable || !activeSpan}
-                    onClick={() => {
-                      onSplitCell(activeRow, activeColumn)
-                      setSelectionAnchor({ row: activeRow, column: activeColumn })
-                    }}
-                  >
-                    <IconArrowsSplit size={16} />
-                    <span>{t('tableEditor.split')}</span>
-                  </button>
-                </span>
-              </span>
-            </div>
-            <p
-              className="tableEditorSelectionHint"
-              data-issue={selectionCrossesHeader ? 'true' : undefined}
-              role="status"
-            >
-              {selectionCrossesHeader
-                ? t('tableEditor.mergeHeaderBoundary')
-                : t('tableEditor.selectRangeHint')}
-            </p>
-
-            <div className="tableEditorGrid" style={{ gridTemplateColumns: `repeat(${model.columns}, minmax(7.5rem, 1fr))` }}>
-              {model.rows.flatMap((row, rowIndex) => row.flatMap((cell, columnIndex) => {
-                const span = findTableCellSpan(model, rowIndex, columnIndex)
-                if (span && (span.row !== rowIndex || span.column !== columnIndex)) return []
-                const rowspan = span?.rowspan ?? 1
-                const colspan = span?.colspan ?? 1
-                const position = { row: rowIndex, column: columnIndex }
-                return [(
-                  <textarea
-                    key={`${rowIndex}:${columnIndex}`}
-                    aria-label={t('tableEditor.cell', {
-                      row: rowIndex + 1,
-                      column: columnIndex + 1
-                    })}
-                    data-header={rowIndex < model.headerRows ? 'true' : undefined}
-                    data-merged={span ? 'true' : undefined}
-                    data-selected={isTableCellInRange(
-                      selectionRange,
-                      rowIndex,
-                      columnIndex
-                    ) ? 'true' : undefined}
-                    value={cell}
-                    rows={2}
-                    spellCheck={false}
-                    disabled={!editable}
-                    style={{
-                      gridColumn: `${columnIndex + 1} / span ${colspan}`,
-                      gridRow: `${rowIndex + 1} / span ${rowspan}`
-                    }}
-                    data-active={rowIndex === activeRow && columnIndex === activeColumn
-                      ? 'true'
-                      : undefined}
-                    onPointerDown={(event) => {
-                      if (event.button !== 0) return
-                      dragSelection.current = {
-                        pointerId: event.pointerId,
-                        anchor: event.shiftKey ? selectionAnchor : position
-                      }
-                      if (event.shiftKey) {
-                        pendingShiftSelectionAnchor.current = selectionAnchor
-                        event.preventDefault()
-                        preserveSelectionAnchorOnFocus.current = true
-                        setActiveCell(position)
-                        event.currentTarget.focus()
-                        queueMicrotask(() => {
-                          preserveSelectionAnchorOnFocus.current = false
-                        })
-                        return
-                      }
-                      pendingShiftSelectionAnchor.current = null
-                      preserveSelectionAnchorOnFocus.current = false
-                      setSelectionAnchor(position)
-                      setActiveCell(position)
-                    }}
-                    onPointerEnter={(event) => {
-                      const drag = dragSelection.current
-                      if (
-                        !drag ||
-                        drag.pointerId !== event.pointerId ||
-                        (event.buttons & 1) === 0
-                      ) {
-                        return
-                      }
-                      event.preventDefault()
-                      setSelectionAnchor(drag.anchor)
-                      setActiveCell(position)
-                    }}
-                    onClick={(event) => {
-                      if (!event.shiftKey) return
-                      const anchor = pendingShiftSelectionAnchor.current
-                      if (anchor) setSelectionAnchor(anchor)
-                      setActiveCell(position)
-                      pendingShiftSelectionAnchor.current = null
-                    }}
-                    onFocus={() => {
-                      if (!preserveSelectionAnchorOnFocus.current) {
-                        setSelectionAnchor(position)
-                      }
-                      preserveSelectionAnchorOnFocus.current = false
-                      setActiveCell(position)
-                    }}
-                    onChange={(event) => onCellChange(
-                      rowIndex,
-                      columnIndex,
-                      event.currentTarget.value
-                    )}
-                    onPaste={(event) => {
-                      const value = event.clipboardData.getData('text/plain')
-                      if (!value.includes('\t') &&
-                        !value.includes('\n') &&
-                        !value.includes('\r')) {
-                        return
-                      }
-                      event.preventDefault()
-                      onPasteCells(rowIndex, columnIndex, value)
-                    }}
-                  />
-                )]
-              }))}
-            </div>
+            <TableSpreadsheetGrid
+              model={model}
+              editable={editable}
+              closeDisabled={state.stage === 'inserting'}
+              onCellChange={onCellChange}
+              onAddRow={onAddRow}
+              onRemoveRow={onRemoveRow}
+              onAddColumn={onAddColumn}
+              onRemoveColumn={onRemoveColumn}
+              onHeaderChange={onHeaderChange}
+              onPasteCells={onPasteCells}
+              onClearCells={onClearCells}
+              onFillCells={onFillCells}
+              onMergeCells={onMergeCells}
+              onSplitCell={onSplitCell}
+              onRequestClose={onClose}
+            />
           </section>
 
           <aside className="tableEditorPreviewPane editorToolResultPane">
