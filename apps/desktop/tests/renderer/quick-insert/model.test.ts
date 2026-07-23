@@ -31,7 +31,7 @@ describe('quick insert model', () => {
     expect(filterQuickInsertItems(items, 'no-such-item')).toEqual([])
   })
 
-  test('promotes content-producing actions when opened from a blank line', () => {
+  test('keeps the compact category hierarchy when opened from a blank line', () => {
     const items = createQuickInsertItems('en')
     const groups = createQuickInsertGroups({
       items,
@@ -39,22 +39,26 @@ describe('quick insert model', () => {
       invocation: 'blank-line'
     })
 
-    expect(groups.map((group) => group.category)).toEqual([
-      'suggested',
-      'structure',
-      'visual',
-      'text'
-    ])
+    expect(groups.map((group) => group.category)).toEqual(['structure', 'text', 'visual'])
     expect(groups[0].items.map((item) => item.id)).toEqual([
       'heading-1',
+      'heading-2',
+      'heading-3',
+      'heading-4',
+      'heading-5',
+      'heading-6',
       'bullet-list',
       'numbered-list',
+      'term-list',
       'quote',
+      'footnote',
+      'paragraph-break',
+      'line-break',
+      'inline-math',
       'block-math',
-      'visual-formula',
-      'visual-table',
-      'mermaid'
+      'outline'
     ])
+    expect(groups.flatMap((group) => group.items)).toHaveLength(items.length)
   })
 
   test('searches every action from a blank line instead of hiding less common choices', () => {

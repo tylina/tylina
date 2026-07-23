@@ -2,7 +2,6 @@ import type { InsertMarkupCommand } from '../../../shared/editor-commands'
 import { translate, type AppLocale, type TranslationKey } from '../../../shared/locale'
 
 export type QuickInsertCategory = 'text' | 'structure' | 'visual'
-export type QuickInsertGroupCategory = QuickInsertCategory | 'suggested'
 export type QuickInsertInvocation = 'general' | 'blank-line'
 export type QuickInsertIcon =
   | 'text'
@@ -27,14 +26,13 @@ export interface QuickInsertItem {
   label: string
   category: QuickInsertCategory
   categoryLabel: string
-  suggestedCategoryLabel: string
   icon: QuickInsertIcon
   searchText: string
   action: QuickInsertAction
 }
 
 export interface QuickInsertGroup {
-  category: QuickInsertGroupCategory
+  category: QuickInsertCategory
   label: string
   items: QuickInsertItem[]
 }
@@ -53,17 +51,6 @@ const CATEGORY_KEYS: Record<QuickInsertCategory, TranslationKey> = {
   structure: 'quickInsert.categoryStructure',
   visual: 'quickInsert.categoryVisual'
 }
-
-const BLANK_LINE_SUGGESTED_IDS = [
-  'heading-1',
-  'bullet-list',
-  'numbered-list',
-  'quote',
-  'block-math',
-  'visual-formula',
-  'visual-table',
-  'mermaid'
-] as const
 
 const SPECS: readonly QuickInsertSpec[] = [
   markup('strong', 'menu.strongEmphasis', 'strong bold 粗体 加粗', 'text', 'text', 'strong-emphasis'),
@@ -114,7 +101,6 @@ export function createQuickInsertItems(locale: AppLocale): QuickInsertItem[] {
       label,
       category: spec.category,
       categoryLabel: translate(locale, CATEGORY_KEYS[spec.category]),
-      suggestedCategoryLabel: translate(locale, 'quickInsert.categorySuggested'),
       icon: spec.icon,
       searchText: `${label} ${translate(alternateLocale, spec.labelKey)} ${spec.keywords}`.toLocaleLowerCase(),
       action: spec.action
@@ -131,25 +117,11 @@ export function createQuickInsertGroups({
   query: string
   invocation: QuickInsertInvocation
 }): QuickInsertGroup[] {
-  const filteredItems = filterQuickInsertItems(items, query)
-  const hasQuery = query.trim().length > 0
-  if (invocation !== 'blank-line' || hasQuery) {
-    return groupItemsByCategories(filteredItems, ['structure', 'text', 'visual'])
-  }
-
-  const suggestedIds = new Set<string>(BLANK_LINE_SUGGESTED_IDS)
-  const suggestedItems = BLANK_LINE_SUGGESTED_IDS.flatMap((id) => {
-    const item = filteredItems.find((candidate) => candidate.id === id)
-    return item ? [item] : []
-  })
-  const remainingItems = filteredItems.filter((item) => !suggestedIds.has(item.id))
-  const groups = groupItemsByCategories(remainingItems, ['structure', 'visual', 'text'])
-  if (suggestedItems.length === 0) return groups
-  return [{
-    category: 'suggested',
-    label: suggestedItems[0].suggestedCategoryLabel,
-    items: suggestedItems
-  }, ...groups]
+  void invocation
+  return groupItemsByCategories(
+    filterQuickInsertItems(items, query),
+    ['structure', 'text', 'visual']
+  )
 }
 
 export function filterQuickInsertItems(

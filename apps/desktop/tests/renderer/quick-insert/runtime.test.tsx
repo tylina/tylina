@@ -142,7 +142,7 @@ describe('quick insert runtime', () => {
     expect(container.querySelector<HTMLInputElement>('.quickInsertSearch input')?.placeholder)
       .toBe('Add to this blank line')
     expect(container.querySelector('.quickInsertGroup')?.getAttribute('data-category'))
-      .toBe('suggested')
+      .toBe('structure')
     const options = container.querySelectorAll<HTMLElement>('[role="option"]')
     expect(options.item(0).id).toBe('quick-insert-heading-1')
     expect(options.item(0).getAttribute('aria-selected')).toBe('true')
