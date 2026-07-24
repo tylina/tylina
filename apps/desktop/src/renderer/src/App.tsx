@@ -83,7 +83,7 @@ import { useImagePasteController } from './images/use-image-paste-controller'
 import { ImagePasteNotice } from './images/notice'
 import { usePresenterController } from './presenter/use-presenter-controller'
 import { PresenterSpeakerView } from './presenter/speaker-view'
-import { firstPresenterPage, isLandscapePresenterPage } from './presenter/model'
+import { hasPresenterPages } from './presenter/model'
 import { useAppEditorRouting } from './app/use-app-editor-routing'
 import { useInsertMarkupAction } from './app/insert-markup'
 import { isSameSourceRange } from './editor/source-range'
@@ -494,11 +494,10 @@ export function App({
     hasTransientEditor: hasTransientPresenterEditor,
     locale
   })
-  const firstRenderedPage = editorState.preview.kind === 'typst'
-    ? firstPresenterPage(editorState.preview.svgPages)
-    : undefined
   const isPresenterAvailable = Boolean(
-    presenterApi && isLandscapePresenterPage(firstRenderedPage)
+    presenterApi &&
+    editorState.preview.kind === 'typst' &&
+    hasPresenterPages(editorState.preview.svgPages)
   )
   const workspaceSidebarModel = createWorkspaceSidebarModel({
     workspaces: hasLoadedWorkspaceSession ? [editorState.workspace] : [],

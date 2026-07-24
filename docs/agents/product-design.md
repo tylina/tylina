@@ -405,6 +405,9 @@ Tinymist 当前不能把 Bundle 导出到内存，因此 Tylina 不伪造 Bundle
 “显示 → 演示者模式”或 `F5` 启动。独立 audience window 优先进入另一块显示器并默认全屏，原编辑器窗口保持挂载并由全屏 speaker overlay 显示当前页、下一页、演讲者备注、计时器和页码。
 Audience 获得焦点时，普通应用菜单命令仍发给 editor owner，不能误发到只暴露 presenter IPC 的窄 preload。
 
+任意产生至少一个真实 physical page 的 paged document 都可以进入演示者模式；
+不按页面横竖比筛选，audience 与 speaker preview 按每页真实宽高比完整适配。
+
 放映页严格对应编译得到的 physical page index。
 `←/↑/PageUp` 返回，`→/↓/PageDown/Space/Enter` 前进，`Home/End` 到首尾，`G` 输入一基页码跳转，`F` 切换 audience 全屏，`Esc` 从任一窗口结束整场演示。
 关闭 editor 或 audience 也结束同一个 session；页面导航不修改 source、selection、history 或 compile queue。

@@ -346,6 +346,7 @@ Slides 不应取代 Document/Split。建议把它定义为当前 workspace 的�
 - 当前页、总页数和编译状态只在交互时出现；
 - 编辑仍回到 Document 或 Split，并保持当前 slide/source context；
 - mode 由用户明确切换并按 workspace 记忆，不通过 source regex 自动判断 Touying；
+- 任何产生真实 physical page 的 paged document 都可手动开启，不按页面横竖比筛选；
 - 普通 Typst presentation 与 Touying 都能使用，Touying subslide/pause/only 另行验证。
 
 初步建议: 先复用 Tinymist slide preview 做纵向实验，再决定是否成为稳定产品视图。
@@ -354,7 +355,6 @@ Slides 不应取代 Document/Split。建议把它定义为当前 workspace 的�
 
 - Slides 是 titlebar 的第三种 view，还是 Document 内临时 presentation toggle；
 - filmstrip 默认隐藏还是在 Slides 中默认显示；
-- 是否只允许横向页面进入 Slides，还是任何 paged document 都可手动开启。
 
 ### D13: Presenter Mode
 
@@ -368,6 +368,9 @@ Presenter Mode 是当前 canonical workspace 的放映层，不是编辑模式�
 
 基础版由“显示 → 演示者模式”或 `F5` 显式启动；audience 默认全屏，editor window 原地成为 speaker view。方向键、PageUp/PageDown、Space、Enter、Home/End、`G`、
 `F` 和 `Esc` 共享一套有界导航模型。任何窗口关闭都结束同一个 session，不把放映状态写回 source 或 workspace history。
+
+任何产生至少一个真实 physical page 的 paged document 都可进入 Presenter；
+入口不检查横竖比，audience 与 speaker preview 按真实页面宽高比完整适配。
 
 后续待决定: laser pointer、黑屏/白屏、显示器手动选择、窗口位置恢复，以及是否需要独立于 editor 的第三个 control window。
 

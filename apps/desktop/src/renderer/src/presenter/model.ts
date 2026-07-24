@@ -15,25 +15,8 @@ export interface PresenterKeyboardShortcut {
   isComposing?: boolean
 }
 
-export function firstPresenterPage<T extends { pageIndex: number }>(
-  pages: readonly T[]
-): T | undefined {
-  let firstPage: T | undefined
-  for (const page of pages) {
-    if (!firstPage || page.pageIndex < firstPage.pageIndex) firstPage = page
-  }
-  return firstPage
-}
-
-export function isLandscapePresenterPage(
-  page: { pageSize: { width: number; height: number } } | null | undefined
-): boolean {
-  return Boolean(
-    page &&
-    Number.isFinite(page.pageSize.width) &&
-    Number.isFinite(page.pageSize.height) &&
-    page.pageSize.width > page.pageSize.height
-  )
+export function hasPresenterPages(pages: readonly unknown[]): boolean {
+  return pages.length > 0
 }
 
 export function clampPresenterPageOrdinal(

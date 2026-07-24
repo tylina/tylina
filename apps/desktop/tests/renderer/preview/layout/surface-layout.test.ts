@@ -86,6 +86,29 @@ describe('Typst preview layout CSS: surface layout', () => {
     expect(previewPaneSource).toContain('createTypstSlidesPageOverlayStyle()')
   })
 
+  test('contains portrait Presenter pages inside audience and speaker viewports', () => {
+    const styles = readRendererStyles(paths)
+    const audienceRule =
+      styles.match(/(?:^|\n)\.presenterAudience,[\s\S]+?\n\}/)?.[0] ?? ''
+    const audiencePageRule =
+      styles.match(/(?:^|\n)\.presenterAudiencePage \{[^}]+\}/)?.[0] ?? ''
+    const currentSlideRule =
+      styles.match(/(?:^|\n)\.presenterCurrentSlide \{[^}]+\}/)?.[0] ?? ''
+    const currentPageRule =
+      styles.match(/(?:^|\n)\.presenterCurrentSlide img \{[^}]+\}/)?.[0] ?? ''
+
+    expect(audienceRule).toContain('grid-template-columns: minmax(0, 1fr);')
+    expect(audienceRule).toContain('grid-template-rows: minmax(0, 1fr);')
+    expect(audiencePageRule).toContain('min-width: 0;')
+    expect(audiencePageRule).toContain('min-height: 0;')
+    expect(audiencePageRule).toContain('object-fit: contain;')
+    expect(currentSlideRule).toContain('grid-template-columns: minmax(0, 1fr);')
+    expect(currentSlideRule).toContain('grid-template-rows: minmax(0, 1fr);')
+    expect(currentPageRule).toContain('min-width: 0;')
+    expect(currentPageRule).toContain('min-height: 0;')
+    expect(currentPageRule).toContain('object-fit: contain;')
+  })
+
   test('keeps Electron remote debugging behind a dev-only environment switch', () => {
     const mainSource = readFileSync(paths.mainIndexPath, 'utf8')
 

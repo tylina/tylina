@@ -3,22 +3,22 @@ import { describe, expect, test } from 'vitest'
 import {
   applyPresenterPageAction,
   clampPresenterPageOrdinal,
-  firstPresenterPage,
-  isLandscapePresenterPage,
+  hasPresenterPages,
   mapPresenterKeyboardShortcut,
   presenterPageNumberToOrdinal
 } from '../../../src/renderer/src/presenter/model'
 
 describe('presenter navigation model', () => {
-  test('offers presentation chrome only for a landscape rendered page', () => {
-    expect(firstPresenterPage([
-      { pageIndex: 3, pageSize: { width: 900, height: 1600 } },
-      { pageIndex: 0, pageSize: { width: 1600, height: 900 } }
-    ])?.pageIndex).toBe(0)
-    expect(isLandscapePresenterPage({ pageSize: { width: 1600, height: 900 } })).toBe(true)
-    expect(isLandscapePresenterPage({ pageSize: { width: 900, height: 1600 } })).toBe(false)
-    expect(isLandscapePresenterPage({ pageSize: { width: 1000, height: 1000 } })).toBe(false)
-    expect(isLandscapePresenterPage(undefined)).toBe(false)
+  test.each([
+    ['landscape', { width: 1600, height: 900 }],
+    ['portrait', { width: 900, height: 1600 }],
+    ['square', { width: 1000, height: 1000 }]
+  ])('offers presentation chrome for a rendered %s page', (_name, pageSize) => {
+    expect(hasPresenterPages([{ pageIndex: 0, pageSize }])).toBe(true)
+  })
+
+  test('hides presentation chrome until at least one page is rendered', () => {
+    expect(hasPresenterPages([])).toBe(false)
   })
 
   test('clamps zero-based physical page ordinals to the deck', () => {
