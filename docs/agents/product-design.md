@@ -478,7 +478,8 @@ Tinymist、Typesetter 和 Hilbert 证明 Typst 写作还需要一组高价值工
 Document、Source、Lens、侧栏、列表和弹层等所有纵向滚动面使用同一套窄而中性的滚动条视觉；Monaco 通过原生 scrollbar 配置复用同一组颜色变量。
 
 Outline、Labels、Bib 与 Nodes 按此顺序使用侧边栏底部的低干扰入口。
-入口以低对比度常驻，避免功能完全不可发现；鼠标进入、键盘 focus-visible 或工具 active 时才提高对比度。
+未激活时入口完全隐藏，但侧栏底缘保留可命中的 pointer 热区；
+鼠标进入热区、键盘 focus-visible 或工具 active 时，入口使用不透明背景完整显示。
 激活后工具面使用不透出 Workspaces/Files 的全高覆盖层，底部入口继续浮在覆盖层之上；
 再次点击当前入口或关闭按钮才收起。
 「显示 → 节点」与 `Cmd/Ctrl+Shift+N` 展开工作区侧栏并直接激活 Nodes；它们与底部入口共享同一工具状态。

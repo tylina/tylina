@@ -84,8 +84,8 @@
   min-height: 38px;
   padding: 4px 7px;
   border-top: 1px solid var(--tylina-border-subtle);
-  background: color-mix(in srgb, var(--tylina-surface-subtle) 96%, transparent);
-  opacity: 0.76;
+  background: var(--tylina-surface-subtle);
+  opacity: 0;
   pointer-events: auto;
   transition: opacity 140ms ease;
 }

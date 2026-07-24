@@ -215,8 +215,12 @@ describe('Typst preview layout CSS: workspace split', () => {
     expect(styles).not.toContain('.workspaceSidebarFooterButton')
     expect(styles).not.toContain('.workspaceSidebarFooterLabel')
     expect(styles).not.toContain('.workspaceOutlineEmpty')
-    expect(styles.match(/\.workspaceSidebarToolDock \{[\s\S]+?\n\}/)?.[0] ?? '')
-      .toContain('opacity: 0.76;')
+    const toolDockStyles =
+      styles.match(/\.workspaceSidebarToolDock \{[\s\S]+?\n\}/)?.[0] ?? ''
+    expect(toolDockStyles).toContain('background: var(--tylina-surface-subtle);')
+    expect(toolDockStyles).toContain('opacity: 0;')
+    expect(toolDockStyles).toContain('pointer-events: auto;')
+    expect(styles).toContain('.workspaceSidebarToolDock:hover')
     expect(styles).toContain(".workspaceSidebarTools[data-active='true'] .workspaceSidebarToolDock")
     expect(styles).toContain('.workspaceSidebarToolDock:has(button:focus-visible)')
     expect(styles.match(/\.workspaceSidebarToolPanel \{[\s\S]+?\n\}/)?.[0] ?? '')
