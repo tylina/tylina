@@ -112,7 +112,11 @@ pub(crate) enum QueryInput {
         mutation: DocumentFunctionArgumentMutation,
     },
     #[serde(rename = "compileToIncrementalSvgFrame")]
-    CompileToIncrementalSvgFrame { full: bool },
+    CompileToIncrementalSvgFrame {
+        full: bool,
+        #[serde(rename = "documentTargetProbe", default)]
+        document_target_probe: Option<DocumentTargetProbeInput>,
+    },
     #[serde(rename = "prepareSourceEdit")]
     PrepareSourceEdit {
         #[serde(rename = "filePath")]
@@ -461,6 +465,15 @@ pub(crate) struct IncrementalSvgFrame {
     pub(crate) frame_kind: IncrementalSvgFrameKind,
     pub(crate) byte_length: usize,
     pub(crate) frame_base64: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) probed_document_target: Option<Option<DocumentTarget>>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct DocumentTargetProbeInput {
+    pub(crate) file_path: String,
+    pub(crate) offset: usize,
 }
 
 #[derive(Debug, Serialize)]

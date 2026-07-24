@@ -26,6 +26,7 @@ import { useDocumentFunctionArgumentEditor } from './document/use-document-funct
 import { useDocumentBlockActions } from './document/use-document-block-actions'
 import { useDocumentLinkEditor } from './document/use-document-link-editor'
 import { useDocumentTargetResolution } from './document/use-document-target-resolution'
+import { useDocumentCompileQueue } from './document/use-document-compile-queue'
 import { createSourceLensDraftSessionKey } from './source-lens/model'
 import { useSourceLensController, type SourceLensExitTargetResolver } from './source-lens/use-source-lens-controller'
 import type { SourceEditSurfaceResolver } from './editor/source-edit-surface'
@@ -46,7 +47,6 @@ import { useHelpDocumentOpen, useWorkspaceSession } from './workspace/session-ho
 import { resolveWorkspaceSessionSurfaceKind, WorkspaceSessionRestoringSurface } from './workspace/session-surface'
 import { WorkspaceNoMainDocumentSurface, type ActiveWhitespaceHintDisplay } from './document/preview-pane'
 import { DocumentPane } from './document/document-pane'
-import { useEditorCompileQueue } from './compile/use-compile-queue'
 import { AppTitlebar, createWindowDocumentTitle, useAppTitlebarChrome } from './app/chrome'
 import { EditorAvailabilityNotices } from './app/editor-availability-notices'
 import { useWhitespaceHintDisplay } from './app/whitespace-hints'
@@ -574,7 +574,7 @@ export function App({
     handleIncrementalSvgRenderResult,
     handleIncrementalSvgRenderError,
     handleIncrementalSvgRendererReset
-  } = useEditorCompileQueue({
+  } = useDocumentCompileQueue({
     documentIntelligence,
     editorState,
     editorStateRef,

@@ -510,6 +510,7 @@ export interface IncrementalSvgFrame {
   frameKind: 'new' | 'diff-v1'
   byteLength: number
   frameBase64: string
+  probedDocumentTarget?: DocumentTarget | null
 }
 
 export interface WorkspaceValidation {

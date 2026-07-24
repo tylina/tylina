@@ -194,7 +194,8 @@ export function createDocumentIntelligenceService(
     async compileToIncrementalSvgFrame(request) {
       return client.compileToIncrementalSvgFrame({
         workspace: request.workspace,
-        full: request.full
+        full: request.full,
+        documentTargetProbe: request.documentTargetProbe
       })
     },
 

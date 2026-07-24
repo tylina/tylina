@@ -108,7 +108,11 @@ export type SidecarQuery =
   | ({
       kind: 'prepareFunctionArgumentMutation'
     } & PrepareFunctionArgumentMutationRequest)
-  | { kind: 'compileToIncrementalSvgFrame'; full: boolean }
+  | {
+      kind: 'compileToIncrementalSvgFrame'
+      full: boolean
+      documentTargetProbe?: SourceOffsetRequest
+    }
   | ({ kind: 'prepareSourceEdit' } & PrepareSourceEditRequest)
   | ({ kind: 'prepareSourceCommand' } & PrepareSourceCommandRequest)
   | ({ kind: 'prepareMarkdownPaste' } & PrepareMarkdownPasteRequest)
@@ -235,6 +239,18 @@ export function createSidecarRequest(
 
 function createRustSidecarQuery(workspace: WorkspaceState, query: SidecarQuery): SidecarQuery {
   switch (query.kind) {
+    case 'compileToIncrementalSvgFrame': {
+      const probe = query.documentTargetProbe
+      if (!probe) return query
+      const source = sourceContentsForPath(workspace, probe.filePath)
+      return {
+        ...query,
+        documentTargetProbe: {
+          ...probe,
+          offset: utf16OffsetToUtf8Offset(source, probe.offset)
+        }
+      }
+    }
     case 'prepareSourceCommand':
       return {
         ...query,

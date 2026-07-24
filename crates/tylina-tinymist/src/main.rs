@@ -12,18 +12,16 @@ use tylina_tinymist::{
     TinymistSourceSession,
 };
 
+mod incremental_svg_frame;
 mod query_responses;
 mod sidecar_protocol;
 
+use incremental_svg_frame::{create_full_current_frame_from_delta, create_incremental_svg_frame};
 use query_responses::*;
 use sidecar_protocol::{
-    IncrementalSvgFrame, IncrementalSvgFrameKind, QueryInput, RenderedHitResolutionMode,
-    ServeRequest, ServeResponse, SidecarRequest, SidecarResponse, WorkspaceInput,
-    WorkspaceValidation,
+    IncrementalSvgFrame, QueryInput, RenderedHitResolutionMode, ServeRequest, ServeResponse,
+    SidecarRequest, SidecarResponse, WorkspaceInput, WorkspaceValidation,
 };
-
-const DIFF_V1_PREFIX: &[u8] = b"diff-v1,";
-const NEW_PREFIX: &[u8] = b"new,";
 
 fn main() {
     if let Err(err) = run_main() {
@@ -301,12 +299,23 @@ fn run_query(
                 bibliography_entries,
             })
         }
-        QueryInput::CompileToIncrementalSvgFrame { .. } => {
+        QueryInput::CompileToIncrementalSvgFrame {
+            document_target_probe,
+            ..
+        } => {
             let mut renderer = IncrSvgDocServer::default();
             let document = snapshot.success_document()?;
             let frame = create_full_current_frame_from_delta(renderer.pack_delta(&document));
+            let probed_document_target = match document_target_probe {
+                Some(probe) => Some(
+                    snapshot.document_target_for_source_offset(&probe.file_path, probe.offset)?,
+                ),
+                None => None,
+            };
+            let mut incremental_svg_frame = create_incremental_svg_frame(source_revision, frame);
+            incremental_svg_frame.probed_document_target = probed_document_target;
             Ok(SidecarResponse::IncrementalSvgFrame {
-                incremental_svg_frame: create_incremental_svg_frame(source_revision, frame),
+                incremental_svg_frame,
             })
         }
         QueryInput::PrepareSourceEdit { .. } => {
@@ -555,29 +564,6 @@ fn decode_resource_bytes(contents_base64: &str) -> Result<Vec<u8>, Box<dyn Error
         .map_err(|err| format!("failed to decode workspace resource as base64: {err}").into())
 }
 
-fn create_full_current_frame_from_delta(delta_frame: Vec<u8>) -> Vec<u8> {
-    delta_frame
-        .strip_prefix(DIFF_V1_PREFIX)
-        .map(|payload| [NEW_PREFIX, payload].concat())
-        .unwrap_or(delta_frame)
-}
-
-fn create_incremental_svg_frame(source_revision: usize, frame: Vec<u8>) -> IncrementalSvgFrame {
-    let frame_kind = if frame.starts_with(NEW_PREFIX) {
-        IncrementalSvgFrameKind::New
-    } else {
-        IncrementalSvgFrameKind::DiffV1
-    };
-    let byte_length = frame.len();
-
-    IncrementalSvgFrame {
-        source_revision,
-        frame_kind,
-        byte_length,
-        frame_base64: STANDARD.encode(frame),
-    }
-}
-
 #[derive(Default)]
 struct ServeSession {
     root_path: Option<String>,
@@ -805,8 +791,19 @@ impl ServeSession {
                 let pages = self.render_current_svg_pages()?;
                 Ok(SidecarResponse::RenderedPages { pages })
             }
-            QueryInput::CompileToIncrementalSvgFrame { full } => {
-                let incremental_svg_frame = self.render_current_incremental_svg_frame(full)?;
+            QueryInput::CompileToIncrementalSvgFrame {
+                full,
+                document_target_probe,
+            } => {
+                let probed_document_target = match document_target_probe {
+                    Some(probe) => Some(
+                        self.current_snapshot()?
+                            .document_target_for_source_offset(&probe.file_path, probe.offset)?,
+                    ),
+                    None => None,
+                };
+                let mut incremental_svg_frame = self.render_current_incremental_svg_frame(full)?;
+                incremental_svg_frame.probed_document_target = probed_document_target;
                 Ok(SidecarResponse::IncrementalSvgFrame {
                     incremental_svg_frame,
                 })

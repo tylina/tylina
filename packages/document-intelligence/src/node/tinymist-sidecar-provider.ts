@@ -256,6 +256,7 @@ export interface TinymistSidecarClient {
   compileToIncrementalSvgFrame(request: {
     workspace: WorkspaceState
     full: boolean
+    documentTargetProbe?: SourceOffsetRequest
   }): Promise<IncrementalSvgFrame>
   resolveSourceRangeForHit(request: {
     workspace: WorkspaceState
@@ -731,13 +732,14 @@ export function createTinymistSidecarClient(
       return convertSourceEditPlanResponse(workspace, request.filePath, response)
     },
 
-    async compileToIncrementalSvgFrame({ workspace, full }) {
+    async compileToIncrementalSvgFrame({ workspace, full, documentTargetProbe }) {
       const response = await runQuery(workspace, {
         kind: 'compileToIncrementalSvgFrame',
-        full
+        full,
+        ...(documentTargetProbe ? { documentTargetProbe } : {})
       })
 
-      return expectIncrementalSvgFrame(response)
+      return expectIncrementalSvgFrame(workspace, response)
     },
 
     async resolveSourceRangeForHit({ workspace, hit, mode, allowedFilePaths }) {

@@ -167,6 +167,10 @@ export interface PrepareFunctionArgumentMutationRequest extends DocumentNodesReq
 export interface CompileToIncrementalSvgFrameRequest {
   workspace: WorkspaceState
   full: boolean
+  documentTargetProbe?: {
+    filePath: string
+    offset: number
+  }
 }
 
 export interface PrepareSourceEditRequest {

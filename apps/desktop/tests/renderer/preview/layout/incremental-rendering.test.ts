@@ -10,9 +10,18 @@ describe('Typst preview layout CSS: incremental rendering', () => {
   test('queues compile requests latest-only instead of starting concurrent sidecar renders', () => {
     const appSource = readFileSync(paths.appPath, 'utf8')
     const compileUseQueueSource = readFileSync(paths.compileUseQueuePath, 'utf8')
-    const compileQueueSource = `${appSource}\n${compileUseQueueSource}`
+    const documentCompileQueueSource = readFileSync(
+      paths.documentCompileQueuePath,
+      'utf8'
+    )
+    const compileQueueSource = [
+      appSource,
+      documentCompileQueueSource,
+      compileUseQueueSource
+    ].join('\n')
 
-    expect(appSource).toContain('useEditorCompileQueue')
+    expect(appSource).toContain('useDocumentCompileQueue')
+    expect(documentCompileQueueSource).toContain('useEditorCompileQueue')
     expect(compileUseQueueSource).toContain('createLatestOnlyAsyncQueue')
     expect(compileUseQueueSource).toContain('compileQueueRef')
     expect(compileUseQueueSource).toContain('compileQueueRef.current?.enqueue')

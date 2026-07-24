@@ -1,8 +1,10 @@
 import type { WorkspaceState } from '@tylina/document-intelligence'
 
 import {
+  createDocumentAnchorFrameProbe,
   createEditorCompileRequestKey,
   createEditorCompileWorkspace,
+  type DocumentAnchorFrameInput,
   type EditorState
 } from '../editor/state'
 
@@ -12,6 +14,7 @@ export interface EditorCompileQueueRequest {
   sourceRevision: number
   workspace: WorkspaceState
   baseSourceRevision: number | null
+  documentAnchorFrameProbe?: DocumentAnchorFrameInput
 }
 
 export interface EditorCompileQueueRequestOptions {
@@ -28,13 +31,18 @@ export function createEditorCompileQueueRequest(
     options.forceFullRender || state.preview.kind !== 'typst'
       ? null
       : state.preview.snapshot.sourceRevision
+  const documentAnchorFrameProbe = createDocumentAnchorFrameProbe(state, {
+    requestKey,
+    sourceRevision: workspace.sourceRevision
+  })
 
   return {
     requestKey,
     queueKey: `${requestKey}:base:${baseSourceRevision ?? 'full'}`,
     sourceRevision: workspace.sourceRevision,
     workspace,
-    baseSourceRevision
+    baseSourceRevision,
+    ...(documentAnchorFrameProbe ? { documentAnchorFrameProbe } : {})
   }
 }
 

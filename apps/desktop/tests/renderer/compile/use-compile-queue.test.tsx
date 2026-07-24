@@ -10,9 +10,13 @@ import {
   type EditorCompileQueueController
 } from '../../../src/renderer/src/compile/use-compile-queue'
 import {
+  applySelectedSourceRange,
+  createInitialEditorState,
   createInitialLoadingEditorState,
   type EditorState
 } from '../../../src/renderer/src/editor/state'
+import { useDocumentAnchorFrameStability } from
+  '../../../src/renderer/src/document/use-document-anchor-frame-stability'
 import { IncrementalSvgRenderInterruptedError } from
   '../../../src/renderer/src/document/preview-pane-types'
 
@@ -32,6 +36,10 @@ interface CompileHarness {
 interface CompileRequest {
   workspace: EditorState['workspace']
   full: boolean
+  documentTargetProbe?: {
+    filePath: string
+    offset: number
+  }
   deferred: DeferredFrame
 }
 
@@ -46,6 +54,85 @@ afterEach(() => {
 })
 
 describe('editor compile queue', () => {
+  test('does not present a canonical frame replaced by a stable anchor frame', async () => {
+    const source = 'Paragraph\n\n'
+    const mounted = await mountCompileHarness(createPendingCaretState(source), {
+      anchorFrameStability: true
+    })
+    expect(mounted.compileRequests[0]?.documentTargetProbe).toEqual({
+      filePath: mounted.compileRequests[0]?.workspace.mainFilePath,
+      offset: source.length
+    })
+
+    await act(async () => {
+      mounted.compileRequests[0]?.deferred.resolve({
+        ...createFrame(0, 'diff-v1', 'canonical'),
+        probedDocumentTarget: null
+      })
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    expect(requireHarness(mounted.harness).controller.incrementalSvgRenderJob).toBeNull()
+    expect(requireHarness(mounted.harness).editorState.documentAnchor).not.toBeNull()
+    expect(
+      requireHarness(mounted.harness).editorState.workspace.files[
+        mounted.compileRequests[0]!.workspace.mainFilePath
+      ]?.contents
+    ).toBe(source)
+    expect(mounted.compileRequests).toHaveLength(2)
+    expect(mounted.compileRequests[1]?.full).toBe(true)
+    expect(mounted.compileRequests[1]?.documentTargetProbe).toBeUndefined()
+    expect(
+      mounted.compileRequests[1]?.workspace.files[
+        mounted.compileRequests[0]!.workspace.mainFilePath
+      ]?.contents
+    ).toBe(`${source}\u00A0`)
+
+    await act(async () => {
+      mounted.compileRequests[1]?.deferred.resolve(createFrame(1, 'new', 'anchor'))
+      await Promise.resolve()
+    })
+
+    expect(
+      requireHarness(mounted.harness).controller.incrementalSvgRenderJob?.frame.frameKind
+    ).toBe('new')
+  })
+
+  test('presents a target-bearing canonical frame without a second compile', async () => {
+    const source = 'Paragraph'
+    const mounted = await mountCompileHarness(createPendingCaretState(source), {
+      anchorFrameStability: true
+    })
+    const filePath = mounted.compileRequests[0]!.workspace.mainFilePath
+
+    await act(async () => {
+      mounted.compileRequests[0]?.deferred.resolve({
+        ...createFrame(0, 'diff-v1', 'canonical'),
+        probedDocumentTarget: {
+          kind: 'text',
+          range: {
+            filePath,
+            start: { path: filePath, offset: 0, line: 0, column: 0 },
+            end: {
+              path: filePath,
+              offset: source.length,
+              line: 0,
+              column: source.length
+            }
+          }
+        }
+      })
+      await Promise.resolve()
+    })
+
+    expect(mounted.compileRequests).toHaveLength(1)
+    expect(
+      requireHarness(mounted.harness).controller.incrementalSvgRenderJob?.frame.frameKind
+    ).toBe('diff-v1')
+    expect(requireHarness(mounted.harness).editorState.documentAnchor).toBeNull()
+  })
+
   test('keeps a produced incremental frame until the DOM renderer acknowledges it', async () => {
     const mounted = await mountCompileHarness(createInitialLoadingEditorState('First'))
     const { compileRequests } = mounted
@@ -260,7 +347,12 @@ describe('editor compile queue', () => {
   })
 })
 
-async function mountCompileHarness(initialState: EditorState): Promise<{
+async function mountCompileHarness(
+  initialState: EditorState,
+  options: {
+    anchorFrameStability?: boolean
+  } = {}
+): Promise<{
   compileRequests: CompileRequest[]
   harness: { current: CompileHarness | null }
 }> {
@@ -271,13 +363,23 @@ async function mountCompileHarness(initialState: EditorState): Promise<{
   const documentIntelligence = {
     compileToIncrementalSvgFrame({
       workspace,
-      full
+      full,
+      documentTargetProbe
     }: {
       workspace: EditorState['workspace']
       full: boolean
+      documentTargetProbe?: {
+        filePath: string
+        offset: number
+      }
     }) {
       return new Promise<IncrementalSvgFrame>((resolve) => {
-        compileRequests.push({ workspace, full, deferred: { resolve } })
+        compileRequests.push({
+          workspace,
+          full,
+          documentTargetProbe,
+          deferred: { resolve }
+        })
       })
     }
   }
@@ -287,13 +389,20 @@ async function mountCompileHarness(initialState: EditorState): Promise<{
     const [editorState, setEditorState] = useState(initialState)
     const editorStateRef = useRef(editorState)
     editorStateRef.current = editorState
+    const resolveAnchorFramePresentation = useDocumentAnchorFrameStability({
+      editorStateRef,
+      setEditorState
+    })
     const controller = useEditorCompileQueue({
       documentIntelligence,
       editorState,
       editorStateRef,
       setEditorState,
       hasLoadedWorkspaceSession: true,
-      isBrowsingWorkspaceWithoutMain: false
+      isBrowsingWorkspaceWithoutMain: false,
+      resolveFramePresentation: options.anchorFrameStability
+        ? resolveAnchorFramePresentation
+        : undefined
     })
 
     harness.current = {
@@ -314,6 +423,20 @@ async function mountCompileHarness(initialState: EditorState): Promise<{
     root.render(<Harness />)
   })
   return { compileRequests, harness }
+}
+
+function createPendingCaretState(source: string): EditorState {
+  const initial = createInitialEditorState(source)
+  const filePath = initial.workspace.mainFilePath
+  const offset = source.length
+  return {
+    ...applySelectedSourceRange(initial, {
+      filePath,
+      start: { path: filePath, offset, line: 2, column: 0 },
+      end: { path: filePath, offset, line: 2, column: 0 }
+    }),
+    compileStatus: 'compiling'
+  }
 }
 
 function createFrame(

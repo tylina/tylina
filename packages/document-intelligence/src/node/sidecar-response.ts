@@ -590,7 +590,10 @@ export function expectRenderedSvgPages(response: unknown): RenderedSvgPageRespon
   return response.pages as RenderedSvgPageResponseItem[]
 }
 
-export function expectIncrementalSvgFrame(response: unknown): IncrementalSvgFrame {
+export function expectIncrementalSvgFrame(
+  workspace: WorkspaceState,
+  response: unknown
+): IncrementalSvgFrame {
   if (!isRecord(response) || !isRecord(response.incrementalSvgFrame)) {
     throw new Error('Tinymist sidecar response did not include an incremental SVG frame')
   }
@@ -599,11 +602,26 @@ export function expectIncrementalSvgFrame(response: unknown): IncrementalSvgFram
     typeof frame.sourceRevision !== 'number' ||
     (frame.frameKind !== 'new' && frame.frameKind !== 'diff-v1') ||
     typeof frame.byteLength !== 'number' ||
-    typeof frame.frameBase64 !== 'string'
+    typeof frame.frameBase64 !== 'string' ||
+    ('probedDocumentTarget' in frame &&
+      frame.probedDocumentTarget !== null &&
+      !isRecord(frame.probedDocumentTarget))
   ) {
     throw new Error('Tinymist sidecar response included an invalid incremental SVG frame')
   }
-  return frame as unknown as IncrementalSvgFrame
+  return {
+    sourceRevision: frame.sourceRevision,
+    frameKind: frame.frameKind,
+    byteLength: frame.byteLength,
+    frameBase64: frame.frameBase64,
+    ...('probedDocumentTarget' in frame
+      ? {
+          probedDocumentTarget: convertDocumentTargetResponse(workspace, {
+            target: frame.probedDocumentTarget
+          })
+        }
+      : {})
+  }
 }
 
 function convertSourceRangeFromUtf8Offsets(

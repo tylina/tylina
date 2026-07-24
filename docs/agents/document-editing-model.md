@@ -671,23 +671,29 @@ Placeholder 只为“合法但无 rendered text”的位置提供真实布局 an
 
 流程:
 
-1. provider 对 canonical source 无 exact target；
-2. 已排除 visible structure、invisible source 与 coarse target；
-3. 在 compile-only source 中插入可布局字符或结构；
-4. 用真实 Typst 编译并查询 anchor geometry；
-5. UI 把 caret 映射回原 canonical offset；
-6. 用户输入后丢弃 anchor，重新解析真实内容。
+1. compile request 捕获 exact canonical revision 与 collapsed caret；
+2. provider 从同一个 compiled mapping snapshot 返回 canonical frame 与该 caret 的 target；
+3. target 存在时直接显示 canonical frame；
+4. target 为空且已排除 visible structure、invisible source 与 coarse target 时，保留旧的成功 DOM；
+5. 在 compile-only source 中插入可布局字符或结构，并用真实 Typst 编译 anchor geometry；
+6. 稳定 anchor frame 到达后一次替换 DOM，UI 把 caret 映射回原 canonical offset；
+7. 用户输入后丢弃 anchor，重新解析真实内容。
 
 约束:
 
 - anchor 不进入 source、workspace file、history、Monaco、clipboard 或 persistence；
 - anchor source range 与 canonical range 必须有显式映射；
 - anchor 不能改变 lens replacement range；
-- anchor projection 与 composition/edit session 使用独立 identity；真实 preedit/draft text 能提供 glyph 时暂停 anchor overlay；
+- anchor projection 与 composition/edit session 使用独立 identity；
+  真实 preedit/draft text 能提供 glyph 时暂停 anchor overlay；
+- canonical target 与 frame 必须来自同一 snapshot；不得在 frame 返回后另发查询来决定是否显示；
+- provider 已确认无 target 的 canonical frame 不能先写入 DOM，再由 anchor frame 修正布局；
 - compile 失败必须暴露为 target/anchor bug。
 
-当前真实 Typst 验证表明 NBSP 能为 heading/list/term slot 产生 span，而字面 ZWS 在这些 marker slot 不稳定。除非新的真实测试推翻该结论，统一 anchor 继续使用 NBSP；
-ZWS 不作为默认替代。普通空行与复杂 slot 可以使用不同 compile-only 表达，但不能靠前端特判函数名。
+当前真实 Typst 验证表明 NBSP 能为 heading/list/term slot 产生 span，
+而字面 ZWS 在这些 marker slot 不稳定。
+除非新的真实测试推翻该结论，统一 anchor 继续使用 NBSP；ZWS 不作为默认替代。
+普通空行与复杂 slot 可以使用不同 compile-only 表达，但不能靠前端特判函数名。
 
 多个空行或连续空格的 source 状态由轻量 whitespace hint 表达，不把 anchor 本身显示给用户。
 

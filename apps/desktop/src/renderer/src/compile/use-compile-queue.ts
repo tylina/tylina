@@ -46,13 +46,18 @@ export interface EditorCompileQueueController {
   handleIncrementalSvgRendererReset(): void
 }
 
+export type EditorCompileFramePresentation =
+  | 'present'
+  | 'replace-with-full-render'
+
 export function useEditorCompileQueue({
   documentIntelligence,
   editorState,
   editorStateRef,
   setEditorState,
   hasLoadedWorkspaceSession,
-  isBrowsingWorkspaceWithoutMain
+  isBrowsingWorkspaceWithoutMain,
+  resolveFramePresentation
 }: {
   documentIntelligence: IncrementalSvgCompileProvider | undefined
   editorState: EditorState
@@ -60,6 +65,10 @@ export function useEditorCompileQueue({
   setEditorState: Dispatch<SetStateAction<EditorState>>
   hasLoadedWorkspaceSession: boolean
   isBrowsingWorkspaceWithoutMain: boolean
+  resolveFramePresentation?: (
+    request: EditorCompileQueueRequest,
+    frame: IncrementalSvgFrame
+  ) => EditorCompileFramePresentation
 }): EditorCompileQueueController {
   const compileQueueRef = useRef<LatestOnlyAsyncQueue<EditorCompileQueueRequest> | null>(null)
   const renderAcknowledgementRef = useRef<{
@@ -98,9 +107,33 @@ export function useEditorCompileQueue({
       run: (request) =>
         documentIntelligence.compileToIncrementalSvgFrame({
           workspace: request.workspace,
-          full: request.baseSourceRevision === null
+          full: request.baseSourceRevision === null,
+          ...(request.documentAnchorFrameProbe
+            ? {
+                documentTargetProbe: {
+                  filePath:
+                    request.documentAnchorFrameProbe.selectedSourceRange.filePath,
+                  offset:
+                    request.documentAnchorFrameProbe.selectedSourceRange.start.offset
+                }
+              }
+            : {})
         }),
       onResolve: (request, frame) => {
+        if (!canMergeEditorIncrementalFrame(editorStateRef.current, request)) {
+          return
+        }
+
+        const presentation =
+          resolveFramePresentation?.(request, frame) ?? 'present'
+        if (presentation === 'replace-with-full-render') {
+          compileQueue.enqueueAfterActive(
+            createEditorCompileQueueRequest(editorStateRef.current, {
+              forceFullRender: true
+            })
+          )
+          return
+        }
         if (!canMergeEditorIncrementalFrame(editorStateRef.current, request)) {
           return
         }
@@ -134,7 +167,12 @@ export function useEditorCompileQueue({
         compileQueueRef.current = null
       }
     }
-  }, [documentIntelligence, editorStateRef, setEditorState])
+  }, [
+    documentIntelligence,
+    editorStateRef,
+    resolveFramePresentation,
+    setEditorState
+  ])
 
   useEffect(() => {
     if (!documentIntelligence || !hasLoadedWorkspaceSession || isBrowsingWorkspaceWithoutMain) {

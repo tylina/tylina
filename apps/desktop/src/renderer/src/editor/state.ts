@@ -141,6 +141,15 @@ export {
   shouldRetainDocumentInputBridgePlacement
 } from './state/document-editing'
 export {
+  canResolveDocumentAnchorFramePresentation,
+  createDocumentAnchorFrameProbe,
+  resolveDocumentAnchorFramePresentation
+} from './state/document-anchor-frame-stability'
+export type {
+  DocumentAnchorFrameInput,
+  DocumentAnchorFramePresentationDecision
+} from './state/document-anchor-frame-stability'
+export {
   applySelectedSourceRange,
   applySourceEditorSelection
 } from './state/source-selection'
