@@ -450,6 +450,10 @@ export function convertDocumentContextResponse(
     workspace,
     context.semanticSelection
   )
+  const structuralActions = convertDocumentContextStructuralActions(
+    workspace,
+    context.structuralActions
+  )
   return {
     kind: context.kind as DocumentContext['kind'],
     range: convertSourceRangeFromUtf8Offsets(
@@ -460,7 +464,33 @@ export function convertDocumentContextResponse(
       ? { headingLevel: context.headingLevel }
       : {}),
     styles: context.styles as DocumentContext['styles'],
-    ...(semanticSelection ? { semanticSelection } : {})
+    ...(semanticSelection ? { semanticSelection } : {}),
+    ...(structuralActions ? { structuralActions } : {})
+  }
+}
+
+function convertDocumentContextStructuralActions(
+  workspace: WorkspaceState,
+  value: unknown
+): DocumentContext['structuralActions'] {
+  if (value === undefined) return undefined
+  if (
+    !isRecord(value) ||
+    !isRecord(value.range) ||
+    typeof value.duplicateBelow !== 'boolean' ||
+    typeof value.insertBelow !== 'boolean' ||
+    typeof value.delete !== 'boolean'
+  ) {
+    throw new Error('Tinymist sidecar returned invalid Document structural actions')
+  }
+  return {
+    range: convertSourceRangeFromUtf8Offsets(
+      workspace,
+      value.range as unknown as SourceRange
+    ),
+    duplicateBelow: value.duplicateBelow,
+    insertBelow: value.insertBelow,
+    delete: value.delete
   }
 }
 

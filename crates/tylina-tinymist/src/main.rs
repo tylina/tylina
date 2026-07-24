@@ -456,11 +456,13 @@ fn run_query(
             file_path,
             start_offset,
             end_offset,
+            include_structural_actions,
         } => Ok(SidecarResponse::DocumentContext {
-            document_context: snapshot.inspect_document_context(
+            document_context: snapshot.inspect_document_context_with_structural_actions(
                 file_path,
                 start_offset,
                 end_offset,
+                include_structural_actions,
             )?,
         }),
         QueryInput::DocumentPrefixRange { file_path } => {

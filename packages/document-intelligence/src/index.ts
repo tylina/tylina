@@ -444,12 +444,20 @@ export interface DocumentFunctionCallSelection {
 
 export type DocumentSemanticSelection = DocumentFunctionCallSelection
 
+export interface DocumentContextStructuralActions {
+  range: SourceRange
+  duplicateBelow: boolean
+  insertBelow: boolean
+  delete: boolean
+}
+
 export interface DocumentContext {
   kind: DocumentContextKind
   range: SourceRange
   headingLevel?: number
   styles: DocumentContextStyle[]
   semanticSelection?: DocumentSemanticSelection
+  structuralActions?: DocumentContextStructuralActions
 }
 
 export interface DocumentIntelligenceProvider {

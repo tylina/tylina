@@ -215,6 +215,15 @@ pub enum DocumentSemanticSelection {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct DocumentContextStructuralActions {
+    pub range: SourceRange,
+    pub duplicate_below: bool,
+    pub insert_below: bool,
+    pub delete: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct DocumentContext {
     pub kind: DocumentContextKind,
     pub range: SourceRange,
@@ -223,6 +232,8 @@ pub struct DocumentContext {
     pub styles: Vec<DocumentContextStyle>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub semantic_selection: Option<DocumentSemanticSelection>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub structural_actions: Option<DocumentContextStructuralActions>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

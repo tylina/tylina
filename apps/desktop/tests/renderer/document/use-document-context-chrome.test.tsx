@@ -67,6 +67,12 @@ describe('useDocumentContextChrome', () => {
     expect(container!.querySelector('[data-testid="target-activation"]')?.textContent)
       .toBe('caret')
     expect(inspectDocumentContext).toHaveBeenCalledTimes(1)
+    expect(inspectDocumentContext).toHaveBeenCalledWith({
+      workspace: state.workspace,
+      filePath,
+      startOffset: 2,
+      endOffset: 2
+    })
     expect(renderedSelectionBoxesForSourceRange).toHaveBeenCalledTimes(1)
     expect(resolveSourceRangeForHit).not.toHaveBeenCalled()
 
@@ -159,6 +165,12 @@ describe('useDocumentContextChrome', () => {
     await clickWithoutDwell('[data-testid="probe-two"]')
     expect(resolveSourceRangeForHit).toHaveBeenCalledTimes(2)
     expect(inspectDocumentContext).toHaveBeenCalledTimes(1)
+    expect(inspectDocumentContext).toHaveBeenCalledWith({
+      workspace: state.workspace,
+      filePath,
+      startOffset: 1,
+      endOffset: 2
+    })
     expect(renderedSelectionBoxesForSourceRange).toHaveBeenCalledTimes(1)
   })
 
@@ -186,7 +198,8 @@ describe('useDocumentContextChrome', () => {
       workspace: state.workspace,
       filePath,
       startOffset: 1,
-      endOffset: 7
+      endOffset: 7,
+      includeStructuralActions: true
     })
   })
 
@@ -260,7 +273,8 @@ describe('useDocumentContextChrome', () => {
       workspace: finalState.workspace,
       filePath,
       startOffset: 0,
-      endOffset: 10
+      endOffset: 10,
+      includeStructuralActions: true
     })
   })
 

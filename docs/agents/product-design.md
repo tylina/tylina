@@ -161,9 +161,10 @@ Highlight、Strikethrough、Text Color、扩大/缩小选区与打开 Lens；
 选区的更多菜单始终只复制或剪切 canonical source；
 也可展开侧栏，把同一 source-backed selection 显示在 Nodes；
 列表项按 provider context 追加缩进与提升。
-只有当前 exact selection 等于 provider 返回的完整块 range 时，
-才追加“复制到下方”“在下方添加”和“删除”整块；
-局部文字不能获得这些结构操作。
+当前 exact selection 等于 provider 投影的 syntax node range 时，
+按该节点逐项返回的能力追加“复制到下方”“在下方添加”或“删除”。
+外层 block context 与内层节点 range 可以不同；
+positional argument 可以只支持复制，局部文字不能获得结构操作。
 块类型入口提供 Paragraph、Heading 1–6、Bullet List、Numbered List 与 Term List 的 exact provider source command。
 块入口还提供列表缩进/反缩进、编辑源码、复制、剪切、删除和在下方添加；
 这些动作只使用入口捕获的 exact source revision、render generation、block range 与 canonical source，过期后静默拒绝。

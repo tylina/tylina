@@ -174,7 +174,9 @@ export interface TinymistSidecarProvider extends DocumentIntelligenceProvider {
   prepareLinkEdit(request: PrepareLinkEditRequest): Promise<SourceEditPlan>
   documentLinkTargetForHit(hit: RenderedHit): Promise<DocumentLinkTarget | null>
   documentTargetForSourceOffset(request: SourceOffsetRequest): Promise<DocumentTarget | null>
-  inspectDocumentContext(request: SourceRangeRequest): Promise<DocumentContext | null>
+  inspectDocumentContext(
+    request: SourceRangeRequest & { includeStructuralActions?: boolean }
+  ): Promise<DocumentContext | null>
   documentPrefixRange(request: { filePath: string }): Promise<SourceRange>
   labelAttachTargetForSourceOffset(request: SourceOffsetRequest): Promise<DocumentTarget | null>
   renderedPositionsForSourceOffset(request: SourceOffsetRequest): Promise<RenderedPosition[]>
@@ -278,7 +280,9 @@ export interface TinymistSidecarClient {
   }): Promise<DocumentTarget | null>
   inspectDocumentContext(request: {
     workspace: WorkspaceState
-  } & SourceRangeRequest): Promise<DocumentContext | null>
+  } & SourceRangeRequest & {
+    includeStructuralActions?: boolean
+  }): Promise<DocumentContext | null>
   documentPrefixRange(request: {
     workspace: WorkspaceState
     filePath: string
@@ -773,12 +777,19 @@ export function createTinymistSidecarClient(
       return convertDocumentTargetResponse(workspace, response)
     },
 
-    async inspectDocumentContext({ workspace, filePath, startOffset, endOffset }) {
+    async inspectDocumentContext({
+      workspace,
+      filePath,
+      startOffset,
+      endOffset,
+      includeStructuralActions
+    }) {
       const response = await runQuery(workspace, {
         kind: 'inspectDocumentContext',
         filePath,
         startOffset,
-        endOffset
+        endOffset,
+        includeStructuralActions
       })
       return convertDocumentContextResponse(workspace, response)
     },

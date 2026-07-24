@@ -339,8 +339,13 @@ pointer movement 只做本地 boxes proximity 判断，不能触发 provider。
 - 选区更多菜单的复制、剪切只读取当前 canonical range；
   “在节点中显示”展开侧栏，再按同 file/revision 的 exact 或最深 containing provider range 反向同步；
   列表层级操作来自 provider context。
-  只有 selection 与 provider block range exact 相等且仍有当前 rendered boxes 时，
-  才显示复制到下方、整块删除与下方新增；局部 selection 不获得结构操作；
+  selection 与 provider 投影的 exact syntax node range 相等且仍有当前 rendered boxes 时，
+  按 provider 对该节点逐项返回的能力显示复制到下方、整块删除或下方新增。
+  外层 block context 与内层 exact node range 分开保留；
+  positional argument 可以只支持复制，局部文字不获得结构操作。
+  执行时仍按当前 file、revision 与 exact range 重新验证节点；
+- syntax node 结构能力只在非折叠 selection 稳定后按需投影；
+  caret 与 hover context 不构建 Nodes tree，pointer drag 期间也不发起该查询；
 - caret 模式由当前 caret 的 exact source range 请求 Typst AST/provider block range/type，并缓存对应 rendered boxes；
   立即或延迟 hover 模式才先用当前 artifact 的 rendered hit 解析 source range。命令只对捕获的 source revision 和范围生效；
 - 折叠 caret 位于 provider 通过当前 compiled `LinkElem` 与 source AST 共同确认的可直接编辑链接时，缓存链接模型、完整 source range 与 rendered boxes；

@@ -309,6 +309,7 @@ export interface InspectDocumentContextRequest {
   filePath: string
   startOffset: number
   endOffset: number
+  includeStructuralActions?: boolean
 }
 
 export interface DocumentPrefixRangeRequest {

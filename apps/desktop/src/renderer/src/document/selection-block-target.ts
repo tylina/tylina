@@ -16,16 +16,20 @@ export function createSelectionBlockTarget({
   sourceRevision: number
   renderGeneration: number
 }): DocumentContextChromeTarget | null {
+  const structuralActions = context?.structuralActions
   if (
     !context ||
+    !structuralActions ||
     !selectedRange ||
     boxes.length === 0 ||
-    !isSameSourceRange(selectedRange, context.range)
+    !isSameSourceRange(selectedRange, structuralActions.range)
   ) return null
 
   return {
     activation: 'selection',
-    context,
+    context: isSameSourceRange(context.range, structuralActions.range)
+      ? context
+      : { ...context, range: structuralActions.range },
     triggerRange: selectedRange,
     boxes,
     sourceRevision,

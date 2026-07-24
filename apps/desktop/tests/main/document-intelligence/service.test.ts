@@ -333,7 +333,8 @@ describe('desktop document intelligence service', () => {
       workspace,
       filePath: mainFilePath,
       startOffset: 0,
-      endOffset: 5
+      endOffset: 5,
+      includeStructuralActions: true
     }
     await expect(
       handlers.get(DOCUMENT_INTELLIGENCE_CHANNELS.inspectDocumentContext)?.(
@@ -558,7 +559,13 @@ describe('desktop document intelligence service', () => {
   })
 
   test('calls the real Tinymist sidecar provider from the desktop main boundary', async () => {
-    const source = '#set page(margin: 20pt)\nAlpha repeat repeat omega.\n'
+    const source = [
+      '#set page(margin: 20pt)',
+      'Alpha repeat repeat omega.',
+      '#let card(body) = body',
+      '#stack(card([One]), card([Two]))',
+      ''
+    ].join('\n')
     const firstRepeatOffset = source.indexOf('repeat')
     const secondRepeatOffset = source.lastIndexOf('repeat')
     const workspace = createWorkspaceState({
@@ -597,6 +604,21 @@ describe('desktop document intelligence service', () => {
       expect(range?.filePath).toBe(mainFilePath)
       expect(range?.start.offset).toBeGreaterThanOrEqual(firstRepeatOffset)
       expect(range?.end.offset).toBeLessThan(secondRepeatOffset)
+
+      const cardStart = source.indexOf('card([One])')
+      const cardEnd = cardStart + 'card([One])'.length
+      const context = await service.inspectDocumentContext({
+        workspace,
+        filePath: mainFilePath,
+        startOffset: cardStart,
+        endOffset: cardEnd,
+        includeStructuralActions: true
+      })
+      expect(context?.structuralActions).toMatchObject({
+        duplicateBelow: true,
+        insertBelow: false,
+        delete: false
+      })
 
       const colorPlan = await service.prepareSourceCommand({
         source: 'Color',

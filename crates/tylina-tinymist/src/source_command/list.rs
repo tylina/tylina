@@ -110,13 +110,30 @@ fn continue_item(
         .any(|character| !character.is_whitespace());
 
     if item_is_empty(source, &item) && !current_line_has_content {
+        let parent_level = parent_list_item(&item).and_then(|parent| {
+            let marker = parent.children().find(|child| {
+                matches!(
+                    child.kind(),
+                    SyntaxKind::ListMarker | SyntaxKind::EnumMarker | SyntaxKind::TermMarker
+                )
+            })?;
+            let continuation = continuation_marker(&parent, &marker)?;
+            let line_start = source[..marker.range().start]
+                .rfind('\n')
+                .map_or(0, |position| position + 1);
+            Some((
+                &source[line_start..marker.range().start],
+                continuation,
+                marker.kind() == SyntaxKind::EnumMarker
+                    && marker.get().leaf_text() != "+",
+            ))
+        });
         return exit_or_outdent_empty_item(
             source,
             &enter,
             item_line_start,
             indentation,
-            &continuation,
-            explicit_ordered,
+            parent_level,
         );
     }
 
@@ -211,20 +228,17 @@ fn exit_or_outdent_empty_item(
     source: &str,
     enter: &EnterRange,
     item_line_start: usize,
-    indentation: &str,
-    continuation: &ContinuationMarker,
-    explicit_ordered: bool,
+    base_indentation: &str,
+    parent_level: Option<(&str, ContinuationMarker, bool)>,
 ) -> Option<SourceCommandPlan> {
-    if !indentation.is_empty() {
-        let remove = indentation.len().min(2);
-        let reduced_indentation = &indentation[..indentation.len() - remove];
+    if let Some((indentation, continuation, explicit_ordered)) = parent_level {
         let suffix = if continuation.source == "/ :" {
             ""
         } else {
             " "
         };
-        let replacement = format!("{reduced_indentation}{}{suffix}", continuation.source,);
-        let next = item_line_start + reduced_indentation.len() + continuation.empty_caret;
+        let replacement = format!("{indentation}{}{suffix}", continuation.source,);
+        let next = item_line_start + indentation.len() + continuation.empty_caret;
         let plan = single_edit_plan(
             item_line_start..enter.command_end(),
             replacement,
@@ -237,10 +251,11 @@ fn exit_or_outdent_empty_item(
             explicit_ordered,
         ));
     }
-    let next = item_line_start + 1;
+    let replacement = format!("\n{base_indentation}");
+    let next = item_line_start + replacement.len();
     Some(single_edit_plan(
         item_line_start..enter.command_end(),
-        "\n".into(),
+        replacement,
         next,
         next,
     ))
@@ -256,6 +271,20 @@ fn item_is_empty(source: &str, item: &LinkedNode<'_>) -> bool {
     item.children()
         .find(|child| child.kind() == SyntaxKind::Markup)
         .is_some_and(|body| source[body.range()].trim().is_empty())
+}
+
+fn parent_list_item<'a>(item: &LinkedNode<'a>) -> Option<LinkedNode<'a>> {
+    let mut current = item.parent().cloned();
+    while let Some(node) = current {
+        if matches!(
+            node.kind(),
+            SyntaxKind::ListItem | SyntaxKind::EnumItem | SyntaxKind::TermItem
+        ) {
+            return Some(node);
+        }
+        current = node.parent().cloned();
+    }
+    None
 }
 
 fn continue_plain_indentation(source: &str, enter: EnterRange) -> Option<SourceCommandPlan> {

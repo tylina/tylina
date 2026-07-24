@@ -250,7 +250,7 @@ fn continues_structured_items_after_document_paragraph_enter() {
 fn paragraph_enter_on_an_empty_list_item_does_not_leave_an_extra_blank_line() {
     for (source, start, expected) in [
         ("- \n\n", "- ".len(), "\n"),
-        ("  - \n\n", "  - ".len(), "- "),
+        ("  - \n\n", "  - ".len(), "\n  "),
     ] {
         let plan =
             prepare_source_command(source, start, start + 2, SourceCommandKind::ContinueList)
@@ -329,12 +329,30 @@ fn a_second_enter_removes_an_empty_list_item() {
 }
 
 #[test]
+fn exits_a_list_at_a_content_blocks_base_indentation() {
+    let source = "#box([\n    - item\n    - \n\n\n    next\n])";
+    let start = source.find("    - \n\n").unwrap() + "    - ".len();
+    let plan = prepare_source_command(
+        source,
+        start,
+        start + 2,
+        SourceCommandKind::ContinueList,
+    )
+    .unwrap()
+    .unwrap();
+
+    assert_eq!(
+        apply(source, &plan),
+        "#box([\n    - item\n\n    \n    next\n])"
+    );
+}
+
+#[test]
 fn enter_on_an_empty_nested_item_outdents_one_level_before_exiting() {
     for (source, expected) in [
         ("- parent\n  - \n", "- parent\n- "),
-        ("- parent\n    - \n    ", "- parent\n  - "),
+        ("- parent\n    - \n    ", "- parent\n- "),
         ("+ parent\n  + \n  ", "+ parent\n+ "),
-        ("  - item\n  - \n  ", "  - item\n- "),
     ] {
         let plan = prepare_source_command(
             source,

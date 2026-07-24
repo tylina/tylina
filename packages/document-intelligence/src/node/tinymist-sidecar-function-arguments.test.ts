@@ -17,7 +17,9 @@ describe('Tinymist sidecar function argument mutations', () => {
       '  columns: children.pos().len(),',
       '  ..children.pos(),',
       ')',
+      '#let card(body) = body',
       '#stack(dir: ltr, spacing: 0.5em)[One]',
+      '#stack(card([One]), card([Two]))',
       '#cols[Column one][Column two]',
       ''
     ].join('\n')
@@ -29,6 +31,8 @@ describe('Tinymist sidecar function argument mutations', () => {
     const stackStart = source.indexOf('#stack')
     const stackEnd = source.indexOf('\n', stackStart)
     const dirStart = source.indexOf('dir: ltr')
+    const nestedCardStart = source.indexOf('card([One])')
+    const nestedCardEnd = nestedCardStart + 'card([One])'.length
     const colsStart = source.indexOf('#cols')
     const colsEnd = source.indexOf('\n', colsStart)
     const client = createTinymistSidecarClient({
@@ -42,7 +46,8 @@ describe('Tinymist sidecar function argument mutations', () => {
         workspace,
         filePath: mainFilePath,
         startOffset: stackStart,
-        endOffset: stackEnd
+        endOffset: stackEnd,
+        includeStructuralActions: true
       })
       expect(context?.semanticSelection).toMatchObject({
         kind: 'functionCall',
@@ -64,6 +69,25 @@ describe('Tinymist sidecar function argument mutations', () => {
           }
         ]
       )
+
+      const nestedContext = await client.inspectDocumentContext({
+        workspace,
+        filePath: mainFilePath,
+        startOffset: nestedCardStart,
+        endOffset: nestedCardEnd,
+        includeStructuralActions: true
+      })
+      expect(nestedContext?.semanticSelection).toMatchObject({
+        kind: 'functionCall',
+        callee: 'card'
+      })
+      expect(nestedContext?.structuralActions).toMatchObject({
+        duplicateBelow: true,
+        insertBelow: false,
+        delete: false
+      })
+      expect(nestedContext?.structuralActions?.range.start.offset).toBe(nestedCardStart)
+      expect(nestedContext?.structuralActions?.range.end.offset).toBe(nestedCardEnd)
 
       const removePlan = await client.prepareFunctionArgumentMutation({
         workspace,

@@ -3,19 +3,38 @@ use std::ops::Range;
 use typst::syntax::{LinkedNode, Side, Source, SyntaxKind, ast, ast::AstNode};
 
 use crate::{
-    DocumentContext, DocumentContextKind, DocumentContextStyle, DocumentFunctionArgument,
-    DocumentFunctionArgumentKind, DocumentSemanticSelection, SourceMappingError, SourceRange,
+    DocumentContext, DocumentContextKind, DocumentContextStructuralActions, DocumentContextStyle,
+    DocumentFunctionArgument, DocumentFunctionArgumentKind, DocumentSemanticSelection,
+    SourceMappingError, SourceRange,
     document::document_target_source_range,
+    document_nodes::document_node_action_capabilities,
     source::{nearest_char_boundary, position_for_offset, previous_char_boundary},
 };
 
 const FUNCTION_ARGUMENT_PREVIEW_CHARS: usize = 72;
 
+#[cfg(test)]
 pub(crate) fn inspect_document_context(
     source: &Source,
     file_path: &str,
     start_offset: usize,
     end_offset: usize,
+) -> Result<Option<DocumentContext>, SourceMappingError> {
+    inspect_document_context_with_structural_actions(
+        source,
+        file_path,
+        start_offset,
+        end_offset,
+        false,
+    )
+}
+
+pub(crate) fn inspect_document_context_with_structural_actions(
+    source: &Source,
+    file_path: &str,
+    start_offset: usize,
+    end_offset: usize,
+    include_structural_actions: bool,
 ) -> Result<Option<DocumentContext>, SourceMappingError> {
     if start_offset > end_offset || end_offset > source.text().len() {
         return Err(SourceMappingError::new(
@@ -61,6 +80,20 @@ pub(crate) fn inspect_document_context(
     .collect();
     let semantic_selection =
         semantic_selection_for_range(source, file_path, &root, &(start_offset..end_offset))?;
+    let selected_range = start_offset..end_offset;
+    let structural_actions = if include_structural_actions
+        && let Some(capabilities) =
+            document_node_action_capabilities(source, file_path, &selected_range)?
+    {
+        Some(DocumentContextStructuralActions {
+            range: source_range(source, file_path, selected_range.clone())?,
+            duplicate_below: capabilities.duplicable,
+            insert_below: capabilities.insertable_below,
+            delete: capabilities.insertable_below,
+        })
+    } else {
+        None
+    };
 
     Ok(Some(DocumentContext {
         kind,
@@ -68,6 +101,7 @@ pub(crate) fn inspect_document_context(
         heading_level,
         styles,
         semantic_selection,
+        structural_actions,
     }))
 }
 
@@ -278,7 +312,7 @@ fn source_range(
 mod tests {
     use typst::syntax::Source;
 
-    use super::inspect_document_context;
+    use super::{inspect_document_context, inspect_document_context_with_structural_actions};
     use crate::{DocumentContextKind, DocumentContextStyle};
 
     const FILE: &str = "/workspace/main.typ";
@@ -358,9 +392,18 @@ mod tests {
     fn summarizes_an_exact_function_call_from_the_typst_ast() {
         let text = "#stack(dir: ltr, spacing: 0.5em, [One], [Two])";
         let source = Source::detached(text);
-        let context = inspect_document_context(&source, FILE, 0, text.len())
-            .unwrap()
-            .unwrap();
+        let context =
+            inspect_document_context_with_structural_actions(&source, FILE, 0, text.len(), true)
+                .unwrap()
+                .unwrap();
+        assert_eq!(
+            context.structural_actions.as_ref().map(|actions| (
+                actions.duplicate_below,
+                actions.insert_below,
+                actions.delete
+            )),
+            Some((true, true, true))
+        );
         let crate::DocumentSemanticSelection::FunctionCall { callee, arguments } =
             context.semantic_selection.unwrap();
 
@@ -383,9 +426,15 @@ mod tests {
 
         let adjacent_text = "#cols[Column one][Column two]";
         let adjacent_source = Source::detached(adjacent_text);
-        let adjacent = inspect_document_context(&adjacent_source, FILE, 0, adjacent_text.len())
-            .unwrap()
-            .unwrap();
+        let adjacent = inspect_document_context_with_structural_actions(
+            &adjacent_source,
+            FILE,
+            0,
+            adjacent_text.len(),
+            true,
+        )
+        .unwrap()
+        .unwrap();
         let crate::DocumentSemanticSelection::FunctionCall { callee, arguments } =
             adjacent.semantic_selection.unwrap();
         assert_eq!(callee, "cols");
@@ -395,5 +444,78 @@ mod tests {
                 .iter()
                 .all(|argument| argument.kind == crate::DocumentFunctionArgumentKind::Content)
         );
+
+        let trailing_text = "#stack(dir: ltr, spacing: 0.5em)[One]";
+        let trailing_source = Source::detached(trailing_text);
+        let trailing = inspect_document_context_with_structural_actions(
+            &trailing_source,
+            FILE,
+            0,
+            trailing_text.len(),
+            true,
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(
+            trailing.structural_actions.as_ref().map(|actions| (
+                actions.duplicate_below,
+                actions.insert_below,
+                actions.delete
+            )),
+            Some((true, true, true))
+        );
+    }
+
+    #[test]
+    fn exposes_nested_function_node_actions_without_reclassifying_the_outer_block() {
+        let positional_call = "chalk-card([Properties], [
+    - Connected
+    - A spanning tree
+  ], accent: palette.accent)";
+        let positional_text =
+            format!("#cols(columns: (1fr, 1fr), gutter: 1em,\n  {positional_call},\n)");
+        assert_nested_function_actions(&positional_text, positional_call, false);
+
+        let content_call = "#chalk-card([Properties], [
+    - Connected
+    - A spanning tree
+  ], accent: palette.accent)";
+        let content_text = format!("#cols[\n  {content_call}\n]");
+        assert_nested_function_actions(&content_text, content_call, true);
+    }
+
+    #[test]
+    fn skips_structural_node_projection_for_default_context_inspection() {
+        let text = "#stack(dir: ltr, spacing: 0.5em)[One]";
+        let source = Source::detached(text);
+        let context = inspect_document_context(&source, FILE, 0, text.len())
+            .unwrap()
+            .unwrap();
+
+        assert!(context.semantic_selection.is_some());
+        assert!(context.structural_actions.is_none());
+    }
+
+    fn assert_nested_function_actions(text: &str, call: &str, insert_below: bool) {
+        let source = Source::detached(text);
+        let start = text.find(call).unwrap();
+        let end = start + call.len();
+        let context =
+            inspect_document_context_with_structural_actions(&source, FILE, start, end, true)
+                .unwrap()
+                .unwrap();
+
+        assert!(matches!(
+            context.semantic_selection,
+            Some(crate::DocumentSemanticSelection::FunctionCall { .. })
+        ));
+        let actions = context.structural_actions.unwrap();
+        assert_eq!(
+            &text[actions.range.start.offset..actions.range.end.offset],
+            call
+        );
+        assert!(actions.duplicate_below);
+        assert_eq!(actions.insert_below, insert_below);
+        assert_eq!(actions.delete, insert_below);
     }
 }

@@ -291,6 +291,8 @@ pub(crate) enum QueryInput {
         start_offset: usize,
         #[serde(rename = "endOffset")]
         end_offset: usize,
+        #[serde(rename = "includeStructuralActions", default)]
+        include_structural_actions: bool,
     },
     #[serde(rename = "documentPrefixRange")]
     DocumentPrefixRange {

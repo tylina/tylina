@@ -134,6 +134,7 @@ export type SidecarQuery =
       filePath: string
       startOffset: number
       endOffset: number
+      includeStructuralActions?: boolean
     }
   | { kind: 'documentPrefixRange'; filePath: string }
   | { kind: 'labelAttachTargetForSourceOffset'; filePath: string; offset: number }

@@ -6,12 +6,14 @@ use crate::{DocumentNode, DocumentNodeKind, SourceMappingError, source::position
 
 mod actions;
 mod arguments;
+mod capabilities;
 mod edits;
 
 pub use actions::{
     prepare_document_node_duplicate, prepare_document_node_hierarchy_change,
     prepare_document_node_move,
 };
+pub(crate) use capabilities::document_node_action_capabilities;
 
 const PREVIEW_CHARACTER_LIMIT: usize = 72;
 
@@ -73,9 +75,20 @@ pub(crate) fn document_nodes_with_semantics(
     semantic_ranges: &[SemanticDocumentNodeRange],
 ) -> Result<Vec<DocumentNode>, SourceMappingError> {
     let parsed = Source::detached(source_text);
-    let root = LinkedNode::new(parsed.root());
+    let (builder, nodes) =
+        build_document_nodes(&parsed, file_path, source_revision, semantic_ranges)?;
+    nodes.iter().map(|node| builder.public_node(node)).collect()
+}
+
+fn build_document_nodes<'a>(
+    source: &'a Source,
+    file_path: &'a str,
+    source_revision: usize,
+    semantic_ranges: &[SemanticDocumentNodeRange],
+) -> Result<(NodeTreeBuilder<'a>, Vec<BuiltNode>), SourceMappingError> {
+    let root = LinkedNode::new(source.root());
     let builder = NodeTreeBuilder {
-        source: &parsed,
+        source,
         file_path,
         source_revision,
         root_identity: document_tree_identity(file_path, source_revision),
@@ -88,7 +101,21 @@ pub(crate) fn document_nodes_with_semantics(
         NodeContainerKind::Root,
     )?;
     apply_semantic_ranges(&mut nodes, semantic_ranges);
-    nodes.iter().map(|node| builder.public_node(node)).collect()
+    Ok((builder, nodes))
+}
+
+fn find_exact_node<'a>(nodes: &'a [BuiltNode], range: &Range<usize>) -> Option<&'a BuiltNode> {
+    for node in nodes {
+        if node.range == *range {
+            return Some(node);
+        }
+        if range_contains(&node.range, range) {
+            if let Some(found) = find_exact_node(&node.children, range) {
+                return Some(found);
+            }
+        }
+    }
+    None
 }
 
 impl<'a> NodeTreeBuilder<'a> {

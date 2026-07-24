@@ -231,13 +231,19 @@ export function DocumentContextChromeLayer({
           onCopy={onCopySelection}
           onCut={onCutSelection}
           onShowInNodes={onShowSelectionInNodes}
-          onDuplicateBelow={selectionBlockTarget && onBlockAction
+          onDuplicateBelow={
+            selectionBlockTarget?.context.structuralActions?.duplicateBelow &&
+            onBlockAction
             ? () => onBlockAction('duplicateBelow', selectionBlockTarget)
             : undefined}
-          onInsertBelow={selectionBlockTarget && onBlockAction
+          onInsertBelow={
+            selectionBlockTarget?.context.structuralActions?.insertBelow &&
+            onBlockAction
             ? () => onBlockAction('insertBelow', selectionBlockTarget)
             : undefined}
-          onDeleteBlock={selectionBlockTarget && onBlockAction
+          onDeleteBlock={
+            selectionBlockTarget?.context.structuralActions?.delete &&
+            onBlockAction
             ? () => onBlockAction('delete', selectionBlockTarget)
             : undefined}
         />

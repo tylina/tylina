@@ -8,7 +8,13 @@ const blockRange = createRange(0, 9)
 const context: DocumentContext = {
   kind: 'paragraph',
   range: blockRange,
-  styles: []
+  styles: [],
+  structuralActions: {
+    range: blockRange,
+    duplicateBelow: true,
+    insertBelow: true,
+    delete: true
+  }
 }
 const boxes = [{ pageIndex: 0, x: 12, y: 24, width: 80, height: 14 }]
 
@@ -46,6 +52,34 @@ describe('selection block target', () => {
       sourceRevision: 7,
       renderGeneration: 11
     })).toBeNull()
+  })
+
+  test('targets provider-confirmed nested node actions without replacing block context', () => {
+    const nestedRange = createRange(2, 7)
+    const nestedContext: DocumentContext = {
+      ...context,
+      structuralActions: {
+        range: nestedRange,
+        duplicateBelow: true,
+        insertBelow: false,
+        delete: false
+      }
+    }
+
+    expect(createSelectionBlockTarget({
+      context: nestedContext,
+      selectedRange: nestedRange,
+      boxes,
+      sourceRevision: 7,
+      renderGeneration: 11
+    })).toEqual({
+      activation: 'selection',
+      context: { ...nestedContext, range: nestedRange },
+      triggerRange: nestedRange,
+      boxes,
+      sourceRevision: 7,
+      renderGeneration: 11
+    })
   })
 })
 

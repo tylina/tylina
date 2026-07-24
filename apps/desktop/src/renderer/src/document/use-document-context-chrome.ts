@@ -214,7 +214,8 @@ export function useDocumentContextChrome({
       workspace,
       filePath: range.filePath,
       startOffset: range.start.offset,
-      endOffset: range.end.offset
+      endOffset: range.end.offset,
+      includeStructuralActions: true
     }).then((context) => {
       if (
         disposed ||

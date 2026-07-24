@@ -334,7 +334,8 @@ export function createDocumentIntelligenceService(
         workspace: request.workspace,
         filePath: request.filePath,
         startOffset: request.startOffset,
-        endOffset: request.endOffset
+        endOffset: request.endOffset,
+        includeStructuralActions: request.includeStructuralActions
       })
     },
 
