@@ -16,6 +16,13 @@ export const TYLINA_TYPST_MONACO_DARK_THEME = 'tylina-typst-dark'
 export const TYLINA_TYPST_LANGUAGE_ID = 'typst'
 export const TYLINA_SOURCE_LENS_TYPST_LANGUAGE_ID = 'tylina-source-lens-typst'
 export const TYLINA_MONACO_SCROLLBAR_SIZE_PX = 6
+export const TYLINA_MONACO_CARET_ANIMATION_OPTIONS = {
+  cursorBlinking: 'smooth',
+  cursorSmoothCaretAnimation: 'on'
+} satisfies Pick<
+  monaco.editor.IStandaloneEditorConstructionOptions,
+  'cursorBlinking' | 'cursorSmoothCaretAnimation'
+>
 export const TINYMIST_COMPLETION_TRIGGER_CHARACTERS = [
   '#',
   '(',

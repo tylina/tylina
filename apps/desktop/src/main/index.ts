@@ -56,11 +56,13 @@ import {
 import {
   DEFAULT_DOCUMENT_BLOCK_CONTROL_MODE,
   DEFAULT_DOCUMENT_ENTER_BEHAVIOR,
+  DEFAULT_SMOOTH_CARET_ANIMATION_ENABLED,
   EDITOR_SETTINGS_CHANNELS,
   normalizeColorThemePreference,
   normalizeDocumentBlockControlMode,
   normalizeDocumentEnterBehavior,
   normalizeMathConversionPreference,
+  normalizeSmoothCaretAnimation,
   normalizeWhitespaceHintDisplay,
   type ColorThemePreference,
   type DocumentBlockControlMode,
@@ -147,6 +149,7 @@ let editorWindow: BrowserWindow | null = null
 let whitespaceHintDisplay: WhitespaceHintDisplay = 'symbol'
 let documentBlockControlMode: DocumentBlockControlMode = DEFAULT_DOCUMENT_BLOCK_CONTROL_MODE
 let documentEnterBehavior: DocumentEnterBehavior = DEFAULT_DOCUMENT_ENTER_BEHAVIOR
+let smoothCaretAnimationEnabled = DEFAULT_SMOOTH_CARET_ANIMATION_ENABLED
 let colorTheme: ColorThemePreference = 'system'
 let mathConversion: MathConversionPreference = 'native-typst'
 let localePreference: LocalePreference = 'system'
@@ -300,6 +303,16 @@ ipcMain.handle(
     }
   }
 )
+ipcMain.handle(
+  EDITOR_SETTINGS_CHANNELS.updateSmoothCaretAnimation,
+  (_event, value: unknown) => {
+    const enabled = normalizeSmoothCaretAnimation(value)
+    if (enabled !== null && enabled !== smoothCaretAnimationEnabled) {
+      smoothCaretAnimationEnabled = enabled
+      void refreshApplicationMenu()
+    }
+  }
+)
 ipcMain.handle(CONTENT_IMPORT_CHANNELS.readClipboard, () => readEditorClipboardPayload(clipboard))
 ipcMain.handle(
   EDITOR_COMMAND_CHANNELS.showDocumentContextMenu,
@@ -428,6 +441,7 @@ async function refreshApplicationMenu(): Promise<void> {
         whitespaceHintDisplay,
         documentBlockControlMode,
         documentEnterBehavior,
+        smoothCaretAnimationEnabled,
         colorTheme,
         mathConversion,
         locale,
@@ -437,6 +451,7 @@ async function refreshApplicationMenu(): Promise<void> {
         onSetWhitespaceHintDisplay: setWhitespaceHintDisplay,
         onSetDocumentBlockControlMode: setDocumentBlockControlMode,
         onSetDocumentEnterBehavior: setDocumentEnterBehavior,
+        onSetSmoothCaretAnimation: setSmoothCaretAnimation,
         onSetColorTheme: setColorTheme,
         onSetMathConversion: setMathConversion,
         onSetLocale: setLocalePreference,
@@ -669,6 +684,16 @@ function setDocumentEnterBehavior(behavior: DocumentEnterBehavior): void {
   targetWindow?.webContents.send(
     EDITOR_SETTINGS_CHANNELS.setDocumentEnterBehavior,
     behavior
+  )
+  void refreshApplicationMenu()
+}
+
+function setSmoothCaretAnimation(enabled: boolean): void {
+  smoothCaretAnimationEnabled = enabled
+  const targetWindow = getEditorWindow()
+  targetWindow?.webContents.send(
+    EDITOR_SETTINGS_CHANNELS.setSmoothCaretAnimation,
+    enabled
   )
   void refreshApplicationMenu()
 }

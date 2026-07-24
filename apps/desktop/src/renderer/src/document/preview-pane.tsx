@@ -11,7 +11,6 @@ import {
 import { isDocumentDragPastClickTolerance } from './pointer-interaction'
 import { ContentImportPicker } from '../clipboard/content-import-picker'
 import {
-  createPageOverlayCaretBox,
   createPageOverlaySelectionBox
 } from '../editor/state'
 import {
@@ -40,6 +39,10 @@ import { SlidesModeControls, useSlidesModeController } from './slides-mode'
 import { useDocumentInputFocus } from './use-document-input-focus'
 import { useDocumentLinkNavigation } from './use-document-link-navigation'
 import { useDocumentScrollReveal } from './use-document-scroll-reveal'
+import {
+  createDocumentCaretTrackKey,
+  DocumentCaretOverlay
+} from './caret-overlay'
 import {
   IncrementalSvgRenderInterruptedError,
   type PreviewPaneProps
@@ -74,9 +77,12 @@ export function PreviewPane({
   documentFindPanel,
   documentFindOverlayBoxes = [],
   selectedRenderedPositions,
+  presentedRenderedPositions = selectedRenderedPositions,
   selectedRenderedSelectionBoxes,
   presentedRenderedSelectionBoxes = selectedRenderedSelectionBoxes,
   documentNodePreviewBoxes = [],
+  caretMappingPending = false,
+  caretPresentationKey = null,
   selectionMappingPending = false,
   renderedFeedbackScrollAlignment = 'nearest',
   renderedFeedbackRevealKey,
@@ -423,6 +429,7 @@ export function PreviewPane({
     slidesModeEnabled: slidesModeController.enabled,
     alignment: renderedFeedbackScrollAlignment,
     feedbackRevealKey: renderedFeedbackRevealKey,
+    caretMappingPending,
     selectionMappingPending,
     sourceLensDraft,
     selectedRenderedPositions,
@@ -906,26 +913,23 @@ export function PreviewPane({
                     pageSize={page.pageSize}
                   />
                 ) : null}
-                {(sourceLensDraft ? [] : selectedRenderedPositions)
+                {(sourceLensDraft ? [] : presentedRenderedPositions)
                   .filter((position) => position.pageIndex === page.pageIndex)
                   .map((position, index) => {
-                    const overlayBox = createPageOverlayCaretBox({
-                      position,
-                      pageSize: page.pageSize
-                    })
+                    const primary = presentedRenderedPositions[0] === position
 
                     return (
-                      <span
-                        aria-hidden="true"
-                        className="sourceCaret"
-                        data-primary={selectedRenderedPositions[0] === position ? 'true' : 'false'}
-                        data-testid="source-caret"
-                        key={`${position.pageIndex}-${position.x}-${position.y}-${index}`}
-                        style={{
-                          height: `${overlayBox.heightPercent}%`,
-                          left: `${overlayBox.leftPercent}%`,
-                          top: `${overlayBox.topPercent}%`
-                        }}
+                      <DocumentCaretOverlay
+                        key={createDocumentCaretTrackKey({
+                          position,
+                          index,
+                          primary
+                        })}
+                        mappingPending={caretMappingPending}
+                        pageSize={page.pageSize}
+                        position={position}
+                        presentationKey={caretPresentationKey}
+                        primary={primary}
                       />
                     )
                   })}

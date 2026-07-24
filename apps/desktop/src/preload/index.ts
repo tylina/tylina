@@ -10,6 +10,7 @@ import {
   normalizeDocumentBlockControlMode,
   normalizeDocumentEnterBehavior,
   normalizeMathConversionPreference,
+  normalizeSmoothCaretAnimation,
   normalizeWhitespaceHintDisplay
 } from '../shared/editor-settings'
 import { SOURCE_EDITOR_LANGUAGE_SERVICE_CHANNELS } from '../shared/source-editor-language-service'
@@ -548,6 +549,23 @@ const api: TylinaApi = {
       ipcRenderer.on(EDITOR_SETTINGS_CHANNELS.setDocumentEnterBehavior, listener)
       return () => ipcRenderer.removeListener(
         EDITOR_SETTINGS_CHANNELS.setDocumentEnterBehavior,
+        listener
+      )
+    },
+    updateSmoothCaretAnimation(enabled) {
+      return ipcRenderer.invoke(
+        EDITOR_SETTINGS_CHANNELS.updateSmoothCaretAnimation,
+        enabled
+      )
+    },
+    onSmoothCaretAnimationChange(handler) {
+      const listener = (_event: IpcRendererEvent, value: unknown): void => {
+        const enabled = normalizeSmoothCaretAnimation(value)
+        if (enabled !== null) handler(enabled)
+      }
+      ipcRenderer.on(EDITOR_SETTINGS_CHANNELS.setSmoothCaretAnimation, listener)
+      return () => ipcRenderer.removeListener(
+        EDITOR_SETTINGS_CHANNELS.setSmoothCaretAnimation,
         listener
       )
     }

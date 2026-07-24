@@ -114,6 +114,39 @@ describe('Document scroll reveal ownership', () => {
 
     expect(scrollTo).not.toHaveBeenCalled()
   })
+
+  test('does not reveal a retained caret while its new mapping is pending', async () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(320)
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(200)
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement
+    ) {
+      if (this.getAttribute('data-testid') === 'source-caret') {
+        return DOMRect.fromRect({ x: 80, y: 450, width: 2, height: 14 })
+      }
+      return DOMRect.fromRect({ x: 0, y: 0, width: 320, height: 200 })
+    })
+    const scrollTo = vi
+      .spyOn(HTMLElement.prototype, 'scrollTo')
+      .mockImplementation(() => undefined)
+    const { root } = mountPreviewPane()
+
+    await act(async () => {
+      root.render(createPreviewPane({
+        hasCaret: false,
+        revealKey: 'document:/workspace:/main.typ:13:13',
+        caretMappingPending: true,
+        presentedCaretPositions: [
+          { pageIndex: 0, x: 24, y: 32, height: 14, kind: 'text' }
+        ]
+      }))
+    })
+
+    expect(
+      mountedContainer?.querySelector('[data-testid="source-caret"]')
+    ).not.toBeNull()
+    expect(scrollTo).not.toHaveBeenCalled()
+  })
 })
 
 function mountPreviewPane(): { root: Root } {
@@ -128,11 +161,15 @@ function mountPreviewPane(): { root: Root } {
 function createPreviewPane({
   hasCaret = true,
   revealKey,
+  caretMappingPending = false,
+  presentedCaretPositions,
   selectionMappingPending = false,
   presentedSelectionBoxes = []
 }: {
   hasCaret?: boolean
   revealKey?: string
+  caretMappingPending?: boolean
+  presentedCaretPositions?: EditorState['selectedRenderedPositions']
   selectionMappingPending?: boolean
   presentedSelectionBoxes?: EditorState['selectedRenderedSelectionBoxes']
 } = {}): ReactElement {
@@ -151,8 +188,10 @@ function createPreviewPane({
       selectedRenderedPositions={hasCaret
         ? [{ pageIndex: 0, x: 24, y: 32, height: 14, kind: 'text' }]
         : []}
+      presentedRenderedPositions={presentedCaretPositions}
       selectedRenderedSelectionBoxes={[]}
       presentedRenderedSelectionBoxes={presentedSelectionBoxes}
+      caretMappingPending={caretMappingPending}
       selectionMappingPending={selectionMappingPending}
       renderedFeedbackRevealKey={revealKey}
       sourceLensDraft={null}

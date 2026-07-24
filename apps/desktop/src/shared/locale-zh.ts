@@ -55,6 +55,7 @@ export const zh: Record<TranslationKey, string> = {
   'menu.exportTool': '导出工具…', 'menu.importTool': '导入内容…', 'menu.display': '显示', 'menu.splitView': '双栏模式',
   'menu.sidebar': '侧边栏', 'menu.nodes': '节点',
   'menu.slidesMode': '幻灯片模式', 'menu.presenterMode': '演示者模式',
+  'menu.smoothCaretAnimation': '平滑光标动画',
   'slides.enterPresenter': '从当前页开始演示', 'slides.exit': '退出幻灯片模式',
   'menu.prefixArea': '显示/隐藏前置源码区',
   'menu.appearance': '外观',

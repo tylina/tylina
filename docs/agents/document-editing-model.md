@@ -57,8 +57,13 @@ Lens 一旦取得输入所有权，尚未落地的 Document navigation、selecti
 每种反馈都先拥有当前 `SourceSelection`；rendered geometry 是带 artifact identity 的 projection。
 Source edit 或 selection move 已接受但新 compile/mapping pending 时，反馈进入 `pending-mapping` 子状态并继续接收输入，
 允许暂时显示 last-known caret hint 或 selection boxes；
-旧 geometry 只用于连续绘制，不能用于 hit test、navigation、placeholder 分类、toolbar/Lens anchor 或新的 edit target。新 geometry 成功返回后原子替换旧反馈；
-映射已完成但没有 geometry 时才移除旧反馈。不能因为 geometry pending 清空 source selection，也不能把旧 geometry 冒充新 revision 的 exact caret/selection。
+旧 geometry 只用于连续绘制，不能用于 hit test、navigation、placeholder 分类、toolbar/Lens anchor 或新的 edit target。
+每次接受新的 source-backed caret identity 时，旧位置上的视觉 caret 立即恢复实色；
+新 geometry 成功返回后再原子替换或移动。
+同页位移可以按持久化的平滑光标偏好做短过渡，但过渡状态不改变 source selection 或 mapping identity；
+系统请求减少动态效果时直接移动并保持实色。
+映射已完成但没有 geometry 时才移除旧反馈。
+不能因为 geometry pending 清空 source selection，也不能把旧 geometry 冒充新 revision 的 exact caret/selection。
 Document 的 scroll reveal 绑定 source-backed feedback 身份，不绑定 geometry 数组或异步结果对象；
 用户已经主动滚离时，同一 feedback 的迟到 remap 只更新 overlay，不改变 viewport。
 
@@ -509,7 +514,9 @@ Provider/sidecar 最终不可用时同样不能删除，并显示错误。
 ### Text selection
 
 先编译移除当前 source range 的 workspace draft。成功后把 source selection 折叠到 replacement 边界；
-新的 rendered caret/anchor 等 exact compile/mapping result，不复用旧 geometry。失败时保持 source，并用 exact selection 打开 Lens。
+新的 exact rendered caret/anchor 等 compile/mapping result；
+pending 期间只可保留 last-known geometry 作为视觉反馈，不能把它复用为新 revision 的 exact geometry。
+失败时保持 source，并用 exact selection 打开 Lens。
 
 ### 邻接结构
 

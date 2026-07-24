@@ -31,7 +31,7 @@
   border-left: 2px solid var(--tylina-text);
   vertical-align: -0.25em;
   pointer-events: none;
-  animation: sourceCaretBlink 1.05s ease-in-out infinite;
+  animation: sourceCaretBlink 1.05s linear infinite;
 }
 
 .splitSurface {
@@ -72,6 +72,31 @@
   content: '';
   opacity: 0;
   transform: translate(-50%, -50%);
+}
+
+.app[data-smooth-caret-animation='false']
+  .monaco-editor
+  .cursors-layer
+  > .cursor {
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .monacoSourceEditor .tylinaInactiveSourceCaret {
+    opacity: 1;
+    animation: none;
+  }
+
+  .monaco-editor .cursors-layer {
+    opacity: 1 !important;
+    animation: none !important;
+  }
+
+  .monaco-editor .cursors-layer > .cursor {
+    opacity: 1 !important;
+    animation: none !important;
+    transition: none !important;
+  }
 }
 
 .splitResizeHandle:hover::before,

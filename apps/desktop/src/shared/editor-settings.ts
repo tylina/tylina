@@ -10,6 +10,7 @@ export type DocumentEnterBehavior = 'paragraph-break' | 'line-break'
 
 export const DEFAULT_DOCUMENT_BLOCK_CONTROL_MODE: DocumentBlockControlMode = 'off'
 export const DEFAULT_DOCUMENT_ENTER_BEHAVIOR: DocumentEnterBehavior = 'paragraph-break'
+export const DEFAULT_SMOOTH_CARET_ANIMATION_ENABLED = true
 
 export const EDITOR_SETTINGS_CHANNELS = {
   setWhitespaceHintDisplay: 'tylina:editor-settings:set-whitespace-hint-display',
@@ -23,7 +24,9 @@ export const EDITOR_SETTINGS_CHANNELS = {
   setDocumentBlockControlMode: 'tylina:editor-settings:set-document-block-control-mode',
   updateDocumentBlockControlMode: 'tylina:editor-settings:update-document-block-control-mode',
   setDocumentEnterBehavior: 'tylina:editor-settings:set-document-enter-behavior',
-  updateDocumentEnterBehavior: 'tylina:editor-settings:update-document-enter-behavior'
+  updateDocumentEnterBehavior: 'tylina:editor-settings:update-document-enter-behavior',
+  setSmoothCaretAnimation: 'tylina:editor-settings:set-smooth-caret-animation',
+  updateSmoothCaretAnimation: 'tylina:editor-settings:update-smooth-caret-animation'
 } as const
 
 export interface EditorSettingsApi {
@@ -45,6 +48,8 @@ export interface EditorSettingsApi {
   onDocumentEnterBehaviorChange(
     handler: (behavior: DocumentEnterBehavior) => void
   ): () => void
+  updateSmoothCaretAnimation(enabled: boolean): Promise<void>
+  onSmoothCaretAnimationChange(handler: (enabled: boolean) => void): () => void
 }
 
 export function normalizeColorThemePreference(
@@ -77,4 +82,8 @@ export function normalizeDocumentEnterBehavior(
   value: unknown
 ): DocumentEnterBehavior | null {
   return value === 'paragraph-break' || value === 'line-break' ? value : null
+}
+
+export function normalizeSmoothCaretAnimation(value: unknown): boolean | null {
+  return typeof value === 'boolean' ? value : null
 }

@@ -170,6 +170,55 @@ describe('Typst preview layout CSS: surface layout', () => {
     expect(monacoSourceEditorUiSource).toContain('model.getPositionAt')
   })
 
+  test('moves one stable Document caret track and fades it from solid to clear', () => {
+    const styles = readRendererStyles(paths)
+    const documentPrefixAreaSource = readFileSync(paths.documentPrefixAreaPath, 'utf8')
+    const appSource = readFileSync(paths.appPath, 'utf8')
+    const monacoSourceEditorUiSource = readFileSync(paths.monacoSourceEditorUiPath, 'utf8')
+    const sourceLensEditorSource = readFileSync(paths.sourceLensMonacoEditorUiPath, 'utf8')
+    const caretTrackRule =
+      styles.match(/(?:^|\n)\.sourceCaret \{[^}]+\}/)?.[0] ?? ''
+    const smoothCaretTrackRule =
+      styles.match(
+        /(?:^|\n)\.app\[data-smooth-caret-animation='true'\] \.sourceCaret \{[^}]+\}/
+      )?.[0] ?? ''
+    const caretPulseRule =
+      styles.match(/(?:^|\n)\.sourceCaretPulse \{[^}]+\}/)?.[0] ?? ''
+    const caretBlinkKeyframes =
+      styles.match(/@keyframes sourceCaretBlink \{[\s\S]+?\n\}/)?.[0] ?? ''
+
+    expect(caretTrackRule).not.toContain('animation:')
+    expect(caretTrackRule).not.toContain('transition:')
+    expect(caretTrackRule).not.toContain('background:')
+    expect(caretTrackRule).not.toContain('mix-blend-mode:')
+    expect(caretTrackRule).not.toContain('transform:')
+    expect(smoothCaretTrackRule).toContain('transition:')
+    expect(smoothCaretTrackRule).toContain('left 90ms')
+    expect(smoothCaretTrackRule).toContain('top 90ms')
+    expect(caretPulseRule).toContain('background: #ffffff;')
+    expect(caretPulseRule).toContain('mix-blend-mode: difference;')
+    expect(caretPulseRule).toContain(
+      'transform: translateX(-50%) scaleY(1.12);'
+    )
+    expect(caretPulseRule).toContain(
+      'animation: sourceCaretBlink 1.05s linear infinite;'
+    )
+    expect(caretBlinkKeyframes).toMatch(/0%,[\s\S]*35%[\s\S]*opacity: 1;/)
+    expect(caretBlinkKeyframes).toMatch(/85%,[\s\S]*100%[\s\S]*opacity: 0;/)
+    expect(styles).toContain('@media (prefers-reduced-motion: reduce)')
+    expect(styles).toMatch(
+      /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*\.monaco-editor \.cursors-layer > \.cursor[\s\S]*animation: none !important;[\s\S]*transition: none !important;/
+    )
+    expect(appSource).toContain('data-smooth-caret-animation=')
+    for (const editorSource of [
+      monacoSourceEditorUiSource,
+      sourceLensEditorSource,
+      documentPrefixAreaSource
+    ]) {
+      expect(editorSource).toContain('...TYLINA_MONACO_CARET_ANIMATION_OPTIONS')
+    }
+  })
+
   test('uses one global scrollbar treatment and lets Source widgets overflow Split', () => {
     const styles = readRendererStyles(paths)
     const monacoSourceEditorUiSource = readFileSync(paths.monacoSourceEditorUiPath, 'utf8')
@@ -204,6 +253,10 @@ describe('Typst preview layout CSS: surface layout', () => {
     const styles = readRendererStyles(paths)
     const previewPaneSource = readFileSync(paths.previewPanePath, 'utf8')
     const sourceLensEditorSource = readFileSync(paths.sourceLensMonacoEditorUiPath, 'utf8')
+    const ownedToolCaretRule =
+      styles.match(
+        /\.sourceLens\[data-source-lens-owned-tool-active='true'\][\s\S]+?\n\}/
+      )?.[0] ?? ''
 
     expect(styles).toMatch(/\.sourceLens \{[\s\S]*border: 0\.5px solid var\(--tylina-border\);/)
     expect(styles).toMatch(/\.sourceLens \{[\s\S]*padding: 4px 6px;/)
@@ -212,11 +265,11 @@ describe('Typst preview layout CSS: surface layout', () => {
     expect(styles).toMatch(
       /\.sourceLens\[data-source-lens-owned-tool-active='true'\][\s\S]*\.cursors-layer[\s\S]*visibility: visible !important;/
     )
-    expect(styles).toContain('@keyframes tylina-source-lens-owned-tool-caret-blink')
     expect(styles).toContain(
-      'animation: tylina-source-lens-owned-tool-caret-blink 1s steps(1, end) infinite;'
+      'animation: sourceCaretBlink 1.05s linear infinite;'
     )
-    expect(styles).not.toContain('animation: none !important;')
+    expect(styles).not.toContain('@keyframes tylina-source-lens-owned-tool-caret-blink')
+    expect(ownedToolCaretRule).not.toContain('animation: none !important;')
     expect(previewPaneSource).toContain('hasOwnedToolFocus={sourceLensOwnedToolActive}')
     expect(previewPaneSource).toContain(
       'sourceLensDraft.range.start.offset === sourceLensDraft.range.end.offset'

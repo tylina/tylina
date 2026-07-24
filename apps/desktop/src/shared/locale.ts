@@ -93,6 +93,7 @@ const en = {
   'menu.nodes': 'Nodes',
   'menu.slidesMode': 'Slides Mode',
   'menu.presenterMode': 'Presenter Mode',
+  'menu.smoothCaretAnimation': 'Smooth Caret Animation',
   'slides.enterPresenter': 'Present from this slide',
   'slides.exit': 'Exit Slides Mode',
   'menu.prefixArea': 'Toggle Prefix Area',

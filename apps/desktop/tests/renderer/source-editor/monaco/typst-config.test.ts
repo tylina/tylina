@@ -29,6 +29,7 @@ import { initializeTylinaMonacoServices } from '../../../../src/renderer/src/edi
 import {
   configureMonaco,
   TINYMIST_TYPST_LANGUAGE_CONFIGURATION,
+  TYLINA_MONACO_CARET_ANIMATION_OPTIONS,
   TYLINA_SOURCE_LENS_TYPST_LANGUAGE_ID,
   TYLINA_TYPST_LANGUAGE_ID
 } from '../../../../src/renderer/src/source-editor/monaco/typst-config'
@@ -79,6 +80,13 @@ describe('Typst Monaco bootstrap', () => {
       expect.objectContaining({ id: 'json' }),
       expect.objectContaining({ id: 'yaml' })
     ]))
+  })
+
+  test('uses a fading blink and smooth movement for Monaco carets', () => {
+    expect(TYLINA_MONACO_CARET_ANIMATION_OPTIONS).toEqual({
+      cursorBlinking: 'smooth',
+      cursorSmoothCaretAnimation: 'on'
+    })
   })
 
 })

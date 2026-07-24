@@ -7,6 +7,7 @@ import { createMonacoDiagnosticMarkerData } from '../../source-editor/monaco/dia
 import {
   configureMonaco,
   getTylinaMonacoTheme,
+  TYLINA_MONACO_CARET_ANIMATION_OPTIONS,
   TYLINA_MONACO_SCROLLBAR_SIZE_PX,
   TYLINA_SOURCE_LENS_TYPST_LANGUAGE_ID,
 } from '../../source-editor/monaco/typst-config'
@@ -199,6 +200,7 @@ export function SourceLensMonacoEditor({
     try {
       editor = monaco.editor.create(container, {
         'semanticHighlighting.enabled': true,
+        ...TYLINA_MONACO_CARET_ANIMATION_OPTIONS,
         automaticLayout: true,
         contextmenu: false,
         editContext: false,

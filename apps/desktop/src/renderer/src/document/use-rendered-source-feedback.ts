@@ -35,6 +35,9 @@ interface DocumentRenderedFeedbackMappingOptions {
 }
 
 export interface DocumentRenderedFeedbackPresentation {
+  positions: RenderedPosition[]
+  caretMappingPending: boolean
+  caretPresentationKey: string | null
   selectionBoxes: RenderedSelectionBox[]
   selectionMappingPending: boolean
 }
@@ -48,11 +51,12 @@ export function useDocumentRenderedFeedbackMapping({
   onDocumentFeedbackTarget
 }: DocumentRenderedFeedbackMappingOptions): DocumentRenderedFeedbackPresentation {
   const onDocumentFeedbackTargetRef = useRef(onDocumentFeedbackTarget)
-  const resolvedCaretMappingIdentityRef = useRef<string | null>(
-    editorState.selectedRenderedPositions.length > 0
-      ? createDocumentCaretMappingIdentity(editorState)
-      : null
-  )
+  const [resolvedCaretMappingIdentity, setResolvedCaretMappingIdentity] =
+    useState<string | null>(
+      editorState.selectedRenderedPositions.length > 0
+        ? createPresentedDocumentCaretMappingIdentity(editorState)
+        : null
+    )
   const resolvedPositionPreferenceRef =
     useRef<DocumentRenderedPositionPreference | null>(null)
   const [resolvedSelectionMappingIdentity, setResolvedSelectionMappingIdentity] =
@@ -64,6 +68,26 @@ export function useDocumentRenderedFeedbackMapping({
   const retainedSelectionBoxesRef = useRef<RenderedSelectionBox[]>(
     editorState.selectedRenderedSelectionBoxes
   )
+  const retainedCaretPositionsRef = useRef<RenderedPosition[]>(
+    editorState.selectedRenderedPositions
+  )
+  const presentedCaretMappingIdentity =
+    createPresentedDocumentCaretMappingIdentity(editorState)
+  const caretMappingPending = Boolean(
+    presentedCaretMappingIdentity &&
+    editorState.selectedRenderedPositions.length === 0 &&
+    presentedCaretMappingIdentity !== resolvedCaretMappingIdentity
+  )
+  if (editorState.selectedRenderedPositions.length > 0) {
+    retainedCaretPositionsRef.current = editorState.selectedRenderedPositions
+  } else if (!caretMappingPending) {
+    retainedCaretPositionsRef.current = []
+  }
+  const presentedCaretPositions = editorState.selectedRenderedPositions.length > 0
+    ? editorState.selectedRenderedPositions
+    : caretMappingPending
+      ? retainedCaretPositionsRef.current
+      : []
   const selectionMappingIdentity = canResolveSelectedRenderedSelection(editorState)
     ? createDocumentSelectionMappingIdentity(editorState)
     : null
@@ -121,7 +145,7 @@ export function useDocumentRenderedFeedbackMapping({
     if (
       shouldResolveCaret &&
       editorState.selectedRenderedPositions.length > 0 &&
-      resolvedCaretMappingIdentityRef.current === caretMappingIdentity &&
+      resolvedCaretMappingIdentity === caretMappingIdentity &&
       !hasUnresolvedPositionPreference
     ) return
 
@@ -192,8 +216,14 @@ export function useDocumentRenderedFeedbackMapping({
           currentStateBeforeMapping.preview.kind === 'typst' &&
           isSameSourceRange(currentStateBeforeMapping.selectedSourceRange, selectedRange)
 
+        if (
+          canApplyMappingToCurrentState &&
+          preferredResult.kind !== 'selection'
+        ) {
+          setResolvedCaretMappingIdentity(caretMappingIdentity)
+        }
+
         if (canApplyMappingToCurrentState && preferredResult.kind === 'positions') {
-          resolvedCaretMappingIdentityRef.current = caretMappingIdentity
           if (renderedPositionPreferenceRef.current === renderedPositionPreference) {
             const nextPreference = updateDocumentRenderedPositionPreference({
               preference: renderedPositionPreference,
@@ -248,7 +278,11 @@ export function useDocumentRenderedFeedbackMapping({
         })
       })
       .catch(() => {
-        if (!cancelled && selectionMappingIdentity) {
+        if (cancelled) return
+        if (caretMappingIdentity) {
+          setResolvedCaretMappingIdentity(caretMappingIdentity)
+        }
+        if (selectionMappingIdentity) {
           setResolvedSelectionMappingIdentity(selectionMappingIdentity)
         }
       })
@@ -280,9 +314,30 @@ export function useDocumentRenderedFeedbackMapping({
   ])
 
   return {
+    positions: presentedCaretPositions,
+    caretMappingPending,
+    caretPresentationKey: presentedCaretMappingIdentity,
     selectionBoxes: presentedSelectionBoxes,
     selectionMappingPending
   }
+}
+
+function createPresentedDocumentCaretMappingIdentity(
+  state: EditorState
+): string | null {
+  if (
+    (state.mode !== 'document' && state.mode !== 'split') ||
+    state.activeEditingSurface !== 'document' ||
+    state.sourceLensPreview ||
+    state.documentNodeDragPreview ||
+    state.documentInvisibleSourceTarget ||
+    state.documentProviderCoarseTarget ||
+    state.documentStructureSelectionReturnTarget
+  ) {
+    return null
+  }
+
+  return createDocumentCaretMappingIdentity(state)
 }
 
 function createDocumentCaretMappingIdentity(state: EditorState): string | null {

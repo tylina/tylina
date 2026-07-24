@@ -68,9 +68,12 @@ export interface PreviewPaneProps {
   documentFindPanel?: ReactNode
   documentFindOverlayBoxes?: DocumentFindOverlayBox[]
   selectedRenderedPositions: EditorState['selectedRenderedPositions']
+  presentedRenderedPositions?: EditorState['selectedRenderedPositions']
   selectedRenderedSelectionBoxes: EditorState['selectedRenderedSelectionBoxes']
   presentedRenderedSelectionBoxes?: EditorState['selectedRenderedSelectionBoxes']
   documentNodePreviewBoxes?: EditorState['selectedRenderedSelectionBoxes']
+  caretMappingPending?: boolean
+  caretPresentationKey?: string | null
   selectionMappingPending?: boolean
   renderedFeedbackScrollAlignment?: DocumentScrollAlignment
   renderedFeedbackRevealKey?: string | null

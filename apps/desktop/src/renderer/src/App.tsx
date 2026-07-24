@@ -51,6 +51,7 @@ import { EditorAvailabilityNotices } from './app/editor-availability-notices'
 import { useWhitespaceHintDisplay } from './app/whitespace-hints'
 import { useDocumentBlockControlMode } from './app/document-block-controls'
 import { useDocumentEnterBehavior } from './app/document-enter-behavior'
+import { useSmoothCaretAnimation } from './app/smooth-caret-animation'
 import {
   useAppEditorRuntime,
   useAppSourceCommandActions,
@@ -149,6 +150,7 @@ export function App({
   const whitespaceHintDisplay = useWhitespaceHintDisplay(editorSettings)
   const documentBlockControlMode = useDocumentBlockControlMode(editorSettings)
   const documentEnterBehavior = useDocumentEnterBehavior(editorSettings)
+  const smoothCaretAnimationEnabled = useSmoothCaretAnimation(editorSettings)
   const { mode: mathConversionMode, setMode: setMathConversionMode } =
     useMathConversionPreference(editorSettings)
   const { isTitlebarChromeRevealed, handleAppPointerMove, handleAppPointerLeave } =
@@ -705,8 +707,11 @@ export function App({
       slidesModeEnabled={isSlidesModeEnabled} slidesModePresenterAvailable={isPresenterAvailable}
       onEnterSlidesPresenter={(page) => void presenterController.start(page)} onExitSlidesMode={() => setSlidesModeEnabled(false)}
       sourceMirrorFeedback={sourceDocumentMirror.feedback} sourceMirrorRevealKey={sourceDocumentMirror.revealKey}
+      presentedDocumentCaretPositions={documentRenderedFeedback.positions}
       presentedDocumentSelectionBoxes={documentRenderedFeedback.selectionBoxes}
       documentNodePreviewBoxes={sidebarToolNavigation.documentNodes.previewBoxes}
+      documentCaretMappingPending={documentRenderedFeedback.caretMappingPending}
+      documentCaretPresentationKey={documentRenderedFeedback.caretPresentationKey}
       documentSelectionMappingPending={documentRenderedFeedback.selectionMappingPending}
       documentWhitespaceHint={documentWhitespaceHint} whitespaceHintDisplay={activeWhitespaceHintDisplay}
       documentBlankLineInsertionActive={documentBlankLineInsertionActive}
@@ -800,6 +805,7 @@ export function App({
       data-color-theme-preference={colorThemePreference}
       data-locale={locale}
       data-locale-preference={localePreference}
+      data-smooth-caret-animation={smoothCaretAnimationEnabled ? 'true' : 'false'}
       onPointerMove={handleAppPointerMove}
       onPointerLeave={handleAppPointerLeave}
     >

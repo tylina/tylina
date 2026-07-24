@@ -8,6 +8,7 @@ describe('application menu', () => {
     const onSetWhitespaceHintDisplay = vi.fn()
     const onSetDocumentBlockControlMode = vi.fn()
     const onSetDocumentEnterBehavior = vi.fn()
+    const onSetSmoothCaretAnimation = vi.fn()
     const onSetColorTheme = vi.fn()
     const onSetMathConversion = vi.fn()
     const onSetLocale = vi.fn()
@@ -85,6 +86,7 @@ describe('application menu', () => {
       whitespaceHintDisplay: 'symbol',
       documentBlockControlMode: 'caret',
       documentEnterBehavior: 'paragraph-break',
+      smoothCaretAnimationEnabled: true,
       colorTheme: 'system',
       mathConversion: 'mitex',
       locale: 'en',
@@ -99,6 +101,7 @@ describe('application menu', () => {
       onSetWhitespaceHintDisplay,
       onSetDocumentBlockControlMode,
       onSetDocumentEnterBehavior,
+      onSetSmoothCaretAnimation,
       onSetColorTheme,
       onSetMathConversion,
       onSetLocale,
@@ -343,22 +346,34 @@ describe('application menu', () => {
     displayItems[7].click?.({} as never, undefined as never, {} as never)
     expect(onOpenPresenter).toHaveBeenCalledOnce()
 
-    const appearanceSubmenu = expectSubmenuItems(displayItems[9])
+    expect(displayItems[8]).toMatchObject({
+      label: 'Smooth Caret Animation',
+      type: 'checkbox',
+      checked: true
+    })
+    displayItems[8].click?.(
+      { checked: false } as never,
+      undefined as never,
+      {} as never
+    )
+    expect(onSetSmoothCaretAnimation).toHaveBeenCalledWith(false)
+
+    const appearanceSubmenu = expectSubmenuItems(displayItems[10])
     appearanceSubmenu[2].click?.({} as never, undefined as never, {} as never)
     expect(onSetColorTheme).toHaveBeenCalledWith('dark')
 
-    const languageSubmenu = expectSubmenuItems(displayItems[10])
+    const languageSubmenu = expectSubmenuItems(displayItems[11])
     languageSubmenu[2].click?.({} as never, undefined as never, {} as never)
     expect(onSetLocale).toHaveBeenCalledWith('zh-CN')
 
-    const blockControlsItem = displayItems[12]
+    const blockControlsItem = displayItems[13]
     const blockControlsSubmenu = expectSubmenuItems(blockControlsItem)
     blockControlsSubmenu[2].click?.({} as never, undefined as never, {} as never)
     expect(onSetDocumentBlockControlMode).toHaveBeenCalledWith('hover')
     blockControlsSubmenu[0].click?.({} as never, undefined as never, {} as never)
     expect(onSetDocumentBlockControlMode).toHaveBeenCalledWith('off')
 
-    const whitespaceItem = displayItems[13]
+    const whitespaceItem = displayItems[14]
     const whitespaceSubmenu = expectSubmenuItems(whitespaceItem)
     whitespaceSubmenu[2].click?.({} as never, undefined as never, {} as never)
     expect(onSetWhitespaceHintDisplay).toHaveBeenCalledWith('color')

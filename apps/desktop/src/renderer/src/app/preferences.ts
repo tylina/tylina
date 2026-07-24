@@ -1,10 +1,12 @@
 import {
   DEFAULT_DOCUMENT_BLOCK_CONTROL_MODE,
   DEFAULT_DOCUMENT_ENTER_BEHAVIOR,
+  DEFAULT_SMOOTH_CARET_ANIMATION_ENABLED,
   normalizeColorThemePreference,
   normalizeDocumentBlockControlMode,
   normalizeDocumentEnterBehavior,
   normalizeMathConversionPreference,
+  normalizeSmoothCaretAnimation,
   normalizeWhitespaceHintDisplay,
   type ColorThemePreference,
   type DocumentBlockControlMode,
@@ -25,6 +27,7 @@ export const LOCALE_STORAGE_KEY = 'tylina.locale'
 export const MATH_CONVERSION_STORAGE_KEY = 'tylina.mathConversion'
 export const DOCUMENT_BLOCK_CONTROL_MODE_STORAGE_KEY = 'tylina.documentBlockControlMode'
 export const DOCUMENT_ENTER_BEHAVIOR_STORAGE_KEY = 'tylina.documentEnterBehavior'
+export const SMOOTH_CARET_ANIMATION_STORAGE_KEY = 'tylina.smoothCaretAnimation'
 
 export function createInitialLocalePreference(): LocalePreference {
   try {
@@ -154,6 +157,24 @@ export function persistDocumentEnterBehavior(
   }
 }
 
+export function createInitialSmoothCaretAnimationEnabled(): boolean {
+  try {
+    return normalizeSmoothCaretAnimation(
+      parseStoredBoolean(window.localStorage.getItem(SMOOTH_CARET_ANIMATION_STORAGE_KEY))
+    ) ?? DEFAULT_SMOOTH_CARET_ANIMATION_ENABLED
+  } catch {
+    return DEFAULT_SMOOTH_CARET_ANIMATION_ENABLED
+  }
+}
+
+export function persistSmoothCaretAnimationEnabled(enabled: boolean): void {
+  try {
+    window.localStorage.setItem(SMOOTH_CARET_ANIMATION_STORAGE_KEY, String(enabled))
+  } catch {
+    // localStorage can be unavailable in constrained renderer environments.
+  }
+}
+
 export function createInitialMathConversionPreference(): MathConversionPreference {
   try {
     return (
@@ -174,4 +195,10 @@ export function persistMathConversionPreference(
   } catch {
     // localStorage can be unavailable in constrained renderer environments.
   }
+}
+
+function parseStoredBoolean(value: string | null): boolean | null {
+  if (value === 'true') return true
+  if (value === 'false') return false
+  return null
 }

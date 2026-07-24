@@ -32,6 +32,87 @@ afterEach(() => {
 })
 
 describe('Document rendered position mapping', () => {
+  test('retains the last successful caret until the next revision mapping resolves', async () => {
+    const source = 'Alpha'
+    const editedSource = 'Alpha!'
+    const rendered = renderState(createInitialEditorState(source))
+    const initialRange = createSourceRangeForSelection({
+      source,
+      mainFilePath: rendered.workspace.mainFilePath,
+      selection: { start: source.length, end: source.length }
+    })!
+    const editedRange = createSourceRangeForSelection({
+      source: editedSource,
+      mainFilePath: rendered.workspace.mainFilePath,
+      selection: { start: editedSource.length, end: editedSource.length }
+    })!
+    const initialPosition = {
+      pageIndex: 0,
+      x: 50,
+      y: 40,
+      height: 14,
+      kind: 'text' as const
+    }
+    const editedPosition = {
+      ...initialPosition,
+      x: 56
+    }
+    const initialState = applySelectedRenderedPositions(
+      applySelectedSourceRange(rendered, initialRange),
+      [initialPosition]
+    )
+    let resolveEditedPositions:
+      ((positions: typeof editedPosition[]) => void) | null = null
+    const documentIntelligence = {
+      documentTargetForSourceOffset: vi.fn().mockResolvedValue({
+        kind: 'text',
+        range: editedRange
+      }),
+      renderedPositionsForSourceOffset: vi.fn(() =>
+        new Promise<typeof editedPosition[]>((resolve) => {
+          resolveEditedPositions = resolve
+        })
+      ),
+      renderedSelectionBoxesForSourceRange: vi.fn()
+    } as unknown as TylinaApi['documentIntelligence']
+    const controlRef: { current: MappingHarnessControl | null } = { current: null }
+    const container = document.createElement('div')
+    root = createRoot(container)
+
+    await act(async () => {
+      root?.render(
+        <MappingHarness
+          controlRef={controlRef}
+          documentIntelligence={documentIntelligence}
+          initialState={initialState}
+          range={initialRange}
+        />
+      )
+      await Promise.resolve()
+    })
+    expect(controlRef.current?.presentedCaretPositions).toEqual([initialPosition])
+    expect(controlRef.current?.caretMappingPending).toBe(false)
+    const initialPresentationKey = controlRef.current?.caretPresentationKey
+    expect(initialPresentationKey).toBeTruthy()
+
+    await act(async () => {
+      controlRef.current?.applyCompiledEdit(editedSource, editedRange)
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(controlRef.current?.state.selectedRenderedPositions).toEqual([])
+    expect(controlRef.current?.caretMappingPending).toBe(true)
+    expect(controlRef.current?.presentedCaretPositions).toEqual([initialPosition])
+    expect(controlRef.current?.caretPresentationKey).not.toBe(initialPresentationKey)
+
+    await act(async () => {
+      resolveEditedPositions?.([editedPosition])
+      await Promise.resolve()
+    })
+    expect(controlRef.current?.caretMappingPending).toBe(false)
+    expect(controlRef.current?.presentedCaretPositions).toEqual([editedPosition])
+  })
+
   test('retains the last successful selection boxes until the expanded range is mapped', async () => {
     const source = 'Alpha beta'
     const rendered = renderState(createInitialEditorState(source))
@@ -390,6 +471,9 @@ describe('Document rendered position mapping', () => {
 
 interface MappingHarnessControl {
   state: EditorState
+  presentedCaretPositions: EditorState['selectedRenderedPositions']
+  caretMappingPending: boolean
+  caretPresentationKey: string | null
   presentedSelectionBoxes: EditorState['selectedRenderedSelectionBoxes']
   selectionMappingPending: boolean
   clickOccurrence(preference: DocumentRenderedPositionPreference): void
@@ -428,6 +512,9 @@ function MappingHarness({
   })
   controlRef.current = {
     state,
+    presentedCaretPositions: presentation.positions,
+    caretMappingPending: presentation.caretMappingPending,
+    caretPresentationKey: presentation.caretPresentationKey,
     presentedSelectionBoxes: presentation.selectionBoxes,
     selectionMappingPending: presentation.selectionMappingPending,
     clickOccurrence(preference) {

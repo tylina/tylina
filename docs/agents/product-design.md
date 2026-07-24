@@ -261,7 +261,14 @@ Prefix Area 最多占 Document 可用高度的一半，内容更长时在 Prefix
 正文持有焦点时继续执行完整 Document caret、selection、输入、IME、Lens 和 pointer 编辑语义。Document 或 Source 的真实反馈移动到另一物理页时，当前页随之切换；
 用户只通过控制条翻页时，未变化的旧反馈不能立即把页面拉回。
 
-Caret 必须清晰但不突兀。默认从实色开始闪烁；颜色应根据背景保持对比，深色内容上可变亮，浅色内容上保持深色。Selection 高度应与当前位置文本和 caret 一致，不只覆盖字形上半部。
+Caret 必须清晰但不突兀。默认从实色开始，短暂停留后连续淡出到透明；
+新的 source-backed feedback 立即从实色重新开始，不能用实色与透明的离散交替模拟闪烁。
+等待新 compile/mapping 时保留 last-known caret 的连续视觉反馈，新位置返回后才替换或移动；
+旧位置不能参与 hit test、navigation、target classification 或工具锚定。
+「显示 → 平滑光标动画」默认开启并持久化，控制 Document、Source、Lens 与 Prefix 的 caret 位移过渡；
+关闭时直接移动，系统请求减少动态效果时同时停用位移与闪烁动画。
+颜色应根据背景保持对比，深色内容上可变亮，浅色内容上保持深色。
+Selection 高度应与当前位置文本和 caret 一致，不只覆盖字形上半部。
 
 当键盘导航把当前反馈移出视口时，Document 只滚动到足以看见新 caret、selection 或 lens 的位置，不把所在页面强制吸到顶部。
 用户主动滚离当前反馈后，未变化的 source-backed caret/selection 不能因迟到的编译、remap 或相同 geometry 刷新再次抢回视口；

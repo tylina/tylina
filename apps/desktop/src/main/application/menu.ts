@@ -42,6 +42,7 @@ export function createApplicationMenuTemplate({
   whitespaceHintDisplay,
   documentBlockControlMode,
   documentEnterBehavior,
+  smoothCaretAnimationEnabled,
   colorTheme,
   mathConversion,
   locale,
@@ -51,6 +52,7 @@ export function createApplicationMenuTemplate({
   onSetWhitespaceHintDisplay,
   onSetDocumentBlockControlMode,
   onSetDocumentEnterBehavior,
+  onSetSmoothCaretAnimation,
   onSetColorTheme,
   onSetMathConversion,
   onSetLocale,
@@ -112,6 +114,7 @@ export function createApplicationMenuTemplate({
   whitespaceHintDisplay: WhitespaceHintDisplay
   documentBlockControlMode: DocumentBlockControlMode
   documentEnterBehavior: DocumentEnterBehavior
+  smoothCaretAnimationEnabled: boolean
   colorTheme: ColorThemePreference
   mathConversion: MathConversionPreference
   locale: AppLocale
@@ -121,6 +124,7 @@ export function createApplicationMenuTemplate({
   onSetWhitespaceHintDisplay: (display: WhitespaceHintDisplay) => void
   onSetDocumentBlockControlMode: (mode: DocumentBlockControlMode) => void
   onSetDocumentEnterBehavior: (behavior: DocumentEnterBehavior) => void
+  onSetSmoothCaretAnimation: (enabled: boolean) => void
   onSetColorTheme: (theme: ColorThemePreference) => void
   onSetMathConversion: (mode: MathConversionPreference) => void
   onSetLocale: (locale: LocalePreference) => void
@@ -450,6 +454,12 @@ export function createApplicationMenuTemplate({
           label: translate(locale, 'menu.presenterMode'),
           accelerator: 'F5',
           click: onOpenPresenter
+        },
+        {
+          label: translate(locale, 'menu.smoothCaretAnimation'),
+          type: 'checkbox',
+          checked: smoothCaretAnimationEnabled,
+          click: (item) => onSetSmoothCaretAnimation(item.checked)
         },
         { type: 'separator' },
         {

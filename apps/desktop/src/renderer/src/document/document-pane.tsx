@@ -57,8 +57,11 @@ export interface DocumentPaneProps {
   onExitSlidesMode: () => void
   sourceMirrorFeedback: SourceDocumentMirrorFeedback
   sourceMirrorRevealKey: string | null
+  presentedDocumentCaretPositions: EditorState['selectedRenderedPositions']
   presentedDocumentSelectionBoxes: EditorState['selectedRenderedSelectionBoxes']
   documentNodePreviewBoxes: EditorState['selectedRenderedSelectionBoxes']
+  documentCaretMappingPending: boolean
+  documentCaretPresentationKey: string | null
   documentSelectionMappingPending: boolean
   documentWhitespaceHint: DocumentWhitespaceHint | null
   documentBlankLineInsertionActive: boolean
@@ -151,8 +154,11 @@ export function DocumentPane({
   onExitSlidesMode,
   sourceMirrorFeedback,
   sourceMirrorRevealKey,
+  presentedDocumentCaretPositions,
   presentedDocumentSelectionBoxes,
   documentNodePreviewBoxes,
+  documentCaretMappingPending,
+  documentCaretPresentationKey,
   documentSelectionMappingPending,
   documentWhitespaceHint,
   documentBlankLineInsertionActive,
@@ -259,6 +265,11 @@ export function DocumentPane({
       selectedRenderedPositions={
         isSourceMirrorActive ? sourceMirrorFeedback.positions : state.selectedRenderedPositions
       }
+      presentedRenderedPositions={
+        isSourceMirrorActive
+          ? sourceMirrorFeedback.positions
+          : presentedDocumentCaretPositions
+      }
       selectedRenderedSelectionBoxes={
         isSourceMirrorActive
           ? sourceMirrorFeedback.selectionBoxes
@@ -270,6 +281,12 @@ export function DocumentPane({
           : presentedDocumentSelectionBoxes
       }
       documentNodePreviewBoxes={documentNodePreviewBoxes}
+      caretMappingPending={
+        !isSourceMirrorActive && documentCaretMappingPending
+      }
+      caretPresentationKey={
+        isSourceMirrorActive ? null : documentCaretPresentationKey
+      }
       selectionMappingPending={
         !isSourceMirrorActive && documentSelectionMappingPending
       }

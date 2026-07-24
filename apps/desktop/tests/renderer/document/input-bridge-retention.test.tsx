@@ -111,6 +111,75 @@ describe('Document input bridge retention', () => {
     expect(container.querySelector('[data-testid="document-input-bridge"]')).toBeNull()
   })
 
+  test('moves one stable caret track and restarts its fade at the new position', async () => {
+    const { root, container } = mountPreviewPane()
+
+    await act(async () => {
+      root.render(createPreviewPane({
+        hasCaret: true,
+        caretX: 24,
+        preserveInputBridgePlacement: false
+      }))
+    })
+    const firstCaret = container.querySelector<HTMLElement>(
+      '[data-testid="source-caret"]'
+    )
+    const firstPulse = firstCaret?.querySelector('.sourceCaretPulse')
+
+    await act(async () => {
+      root.render(createPreviewPane({
+        hasCaret: true,
+        caretX: 36,
+        preserveInputBridgePlacement: false
+      }))
+    })
+    const nextCaret = container.querySelector<HTMLElement>(
+      '[data-testid="source-caret"]'
+    )
+    const nextPulse = nextCaret?.querySelector('.sourceCaretPulse')
+
+    expect(nextCaret).toBe(firstCaret)
+    expect(nextCaret?.style.left).toBe('36%')
+    expect(firstPulse).not.toBeNull()
+    expect(nextPulse).not.toBe(firstPulse)
+  })
+
+  test('restarts the solid caret pulse as soon as a new mapping becomes pending', async () => {
+    const { root, container } = mountPreviewPane()
+
+    await act(async () => {
+      root.render(createPreviewPane({
+        hasCaret: true,
+        caretX: 24,
+        caretPresentationKey: 'revision:1',
+        preserveInputBridgePlacement: false
+      }))
+    })
+    const firstCaret = container.querySelector<HTMLElement>(
+      '[data-testid="source-caret"]'
+    )
+    const firstPulse = firstCaret?.querySelector('.sourceCaretPulse')
+
+    await act(async () => {
+      root.render(createPreviewPane({
+        hasCaret: false,
+        presentedCaretX: 24,
+        caretMappingPending: true,
+        caretPresentationKey: 'revision:2',
+        preserveInputBridgePlacement: true
+      }))
+    })
+    const pendingCaret = container.querySelector<HTMLElement>(
+      '[data-testid="source-caret"]'
+    )
+    const pendingPulse = pendingCaret?.querySelector('.sourceCaretPulse')
+
+    expect(pendingCaret).toBe(firstCaret)
+    expect(pendingCaret?.dataset.mappingPending).toBe('true')
+    expect(firstPulse).not.toBeNull()
+    expect(pendingPulse).not.toBe(firstPulse)
+  })
+
   test('consumes each explicit document focus request only once', async () => {
     const { root, container } = mountPreviewPane()
     const externalInput = document.createElement('textarea')
@@ -189,6 +258,9 @@ function mountPreviewPane(): { root: Root; container: HTMLDivElement } {
 function createPreviewPane({
   hasCaret,
   caretX = 24,
+  presentedCaretX,
+  caretMappingPending = false,
+  caretPresentationKey = null,
   preserveInputBridgePlacement,
   enableInputBridge = true,
   renderedFeedbackScrollAlignment = 'nearest',
@@ -198,6 +270,9 @@ function createPreviewPane({
 }: {
   hasCaret: boolean
   caretX?: number
+  presentedCaretX?: number
+  caretMappingPending?: boolean
+  caretPresentationKey?: string | null
   preserveInputBridgePlacement: boolean
   enableInputBridge?: boolean
   renderedFeedbackScrollAlignment?: 'nearest' | 'center'
@@ -215,6 +290,10 @@ function createPreviewPane({
   const selectedRenderedPositions: EditorState['selectedRenderedPositions'] = hasCaret
     ? [{ pageIndex: 0, x: caretX, y: 32, height: 14, kind: 'text' }]
     : []
+  const presentedRenderedPositions: EditorState['selectedRenderedPositions'] =
+    presentedCaretX === undefined
+      ? selectedRenderedPositions
+      : [{ pageIndex: 0, x: presentedCaretX, y: 32, height: 14, kind: 'text' }]
 
   return (
     <PreviewPane
@@ -223,7 +302,10 @@ function createPreviewPane({
       documentWhitespaceHint={null}
       whitespaceHintDisplay={null}
       selectedRenderedPositions={selectedRenderedPositions}
+      presentedRenderedPositions={presentedRenderedPositions}
       selectedRenderedSelectionBoxes={[]}
+      caretMappingPending={caretMappingPending}
+      caretPresentationKey={caretPresentationKey}
       renderedFeedbackScrollAlignment={renderedFeedbackScrollAlignment}
       sourceLensDraft={sourceLensDraft}
       preserveInputBridgePlacement={preserveInputBridgePlacement}

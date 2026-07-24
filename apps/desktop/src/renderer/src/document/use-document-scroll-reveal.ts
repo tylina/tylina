@@ -19,6 +19,7 @@ export function useDocumentScrollReveal({
   slidesModeEnabled,
   alignment,
   feedbackRevealKey,
+  caretMappingPending,
   selectionMappingPending,
   sourceLensDraft,
   selectedRenderedPositions,
@@ -30,6 +31,7 @@ export function useDocumentScrollReveal({
   slidesModeEnabled: boolean
   alignment: DocumentScrollAlignment
   feedbackRevealKey?: string | null
+  caretMappingPending: boolean
   selectionMappingPending: boolean
   sourceLensDraft: SourceLensDraft | null
   selectedRenderedPositions: EditorState['selectedRenderedPositions']
@@ -50,7 +52,11 @@ export function useDocumentScrollReveal({
 
   useLayoutEffect(() => {
     if (previewKind !== 'typst' || slidesModeEnabled) return
-    if (selectionMappingPending && !sourceLensDraft && !hasActiveFindMatch) return
+    if (
+      (caretMappingPending || selectionMappingPending) &&
+      !sourceLensDraft &&
+      !hasActiveFindMatch
+    ) return
 
     const documentSurface = documentSurfaceRef.current
     if (
@@ -99,6 +105,7 @@ export function useDocumentScrollReveal({
     })
   }, [
     alignment,
+    caretMappingPending,
     documentFindOverlayBoxes,
     feedbackRevealKey,
     hasActiveFindMatch,

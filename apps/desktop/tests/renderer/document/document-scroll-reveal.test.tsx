@@ -61,6 +61,7 @@ function ScrollRevealHarness({
     slidesModeEnabled: false,
     alignment: 'nearest',
     feedbackRevealKey: revealKey,
+    caretMappingPending: false,
     selectionMappingPending: false,
     sourceLensDraft: null,
     selectedRenderedPositions: [],

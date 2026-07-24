@@ -29,6 +29,7 @@ import {
 import {
   configureMonaco,
   getTylinaMonacoTheme,
+  TYLINA_MONACO_CARET_ANIMATION_OPTIONS,
   TYLINA_MONACO_SCROLLBAR_SIZE_PX
 } from '../../source-editor/monaco/typst-config'
 import { clearDocumentPrefixAreaDecorations } from './monaco-lifecycle'
@@ -134,6 +135,7 @@ export function DocumentPrefixArea({
     try {
       editor = monaco.editor.create(container, {
         'semanticHighlighting.enabled': true,
+        ...TYLINA_MONACO_CARET_ANIMATION_OPTIONS,
         automaticLayout: true,
         contextmenu: true,
         fixedOverflowWidgets: true,

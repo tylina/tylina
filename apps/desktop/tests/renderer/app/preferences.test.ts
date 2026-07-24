@@ -9,6 +9,7 @@ import {
   createInitialColorThemePreference,
   createInitialLocalePreference,
   createInitialMathConversionPreference,
+  createInitialSmoothCaretAnimationEnabled,
   createInitialWorkspaceSidebarCollapsedState,
   persistWhitespaceHintDisplayState,
   persistDocumentBlockControlMode,
@@ -16,11 +17,13 @@ import {
   persistColorThemePreference,
   persistLocalePreference,
   persistMathConversionPreference,
+  persistSmoothCaretAnimationEnabled,
   COLOR_THEME_STORAGE_KEY,
   DOCUMENT_BLOCK_CONTROL_MODE_STORAGE_KEY,
   DOCUMENT_ENTER_BEHAVIOR_STORAGE_KEY,
   LOCALE_STORAGE_KEY,
   MATH_CONVERSION_STORAGE_KEY,
+  SMOOTH_CARET_ANIMATION_STORAGE_KEY,
   persistWorkspaceSidebarCollapsedState,
   WHITESPACE_HINT_DISPLAY_STORAGE_KEY,
   WORKSPACE_SIDEBAR_COLLAPSED_STORAGE_KEY
@@ -110,5 +113,15 @@ describe('app preferences', () => {
     expect(createInitialMathConversionPreference()).toBe('native-typst')
     persistMathConversionPreference('mitex')
     expect(createInitialMathConversionPreference()).toBe('mitex')
+  })
+
+  test('defaults smooth caret animation on and persists the menu choice', () => {
+    expect(createInitialSmoothCaretAnimationEnabled()).toBe(true)
+    window.localStorage.setItem(SMOOTH_CARET_ANIMATION_STORAGE_KEY, 'invalid')
+    expect(createInitialSmoothCaretAnimationEnabled()).toBe(true)
+
+    persistSmoothCaretAnimationEnabled(false)
+    expect(window.localStorage.getItem(SMOOTH_CARET_ANIMATION_STORAGE_KEY)).toBe('false')
+    expect(createInitialSmoothCaretAnimationEnabled()).toBe(false)
   })
 })

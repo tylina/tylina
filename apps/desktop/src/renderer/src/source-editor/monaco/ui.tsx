@@ -24,6 +24,7 @@ import {
 import {
   configureMonaco,
   getTylinaMonacoTheme,
+  TYLINA_MONACO_CARET_ANIMATION_OPTIONS,
   TYLINA_MONACO_SCROLLBAR_SIZE_PX,
 } from './typst-config'
 import { registerSourceEditorHistoryCommands } from './history-commands'
@@ -124,6 +125,7 @@ export function MonacoSourceEditor({
     try {
       editor = monaco.editor.create(container, {
         'semanticHighlighting.enabled': true,
+        ...TYLINA_MONACO_CARET_ANIMATION_OPTIONS,
         automaticLayout: true,
         fixedOverflowWidgets: true,
         fontFamily: '"SFMono-Regular", "Cascadia Code", "Fira Code", Menlo, monospace',
