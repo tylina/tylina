@@ -38,9 +38,13 @@ export interface SourceEditorInsertionRequest {
     | 'table-editor'
     | 'mermaid-editor'
     | 'document-setup'
+    | 'package-prefix'
+    | 'theorem-insertion'
   id: number
   documentUri: string
   text: string
+  /** UTF-16 caret offset inside `text`; omitted callers place it at the end. */
+  selectionOffset?: number
   selection: SourceEditorSelection
 }
 

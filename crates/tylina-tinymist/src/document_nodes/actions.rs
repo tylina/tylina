@@ -85,7 +85,7 @@ pub fn prepare_document_node_duplicate(
     let Some(node_index) = siblings.iter().position(|node| node.id == node_id) else {
         return Ok(None);
     };
-    if !siblings[node_index].movable {
+    if !siblings[node_index].duplicable {
         return Ok(None);
     }
 

@@ -54,6 +54,7 @@ export function useSourceToolTransaction({
   owner,
   commandCode,
   historyLabel,
+  targetMode = 'selection',
   documentIntelligence,
   hasActiveSourceLens,
   editorStateRef,
@@ -64,6 +65,7 @@ export function useSourceToolTransaction({
   owner: SourceEditorInsertionRequest['owner']
   commandCode: string
   historyLabel: string
+  targetMode?: 'selection' | 'file'
   documentIntelligence: Pick<
     TylinaApi['documentIntelligence'],
     'compileToSvgPages' | 'renderedSelectionBoxesForSourceRange'
@@ -127,7 +129,7 @@ export function useSourceToolTransaction({
             end: activeMonacoSelection.end
           }
         : null
-    const target = createSourceInsertionTarget({
+    const selectionTarget = createSourceInsertionTarget({
       activeSurface: state.activeEditingSurface,
       hasActiveSourceLens,
       sourceFilePath: pane.filePath,
@@ -137,6 +139,15 @@ export function useSourceToolTransaction({
           : pane.sourceSelection),
       documentRange: options?.documentRange ?? state.selectedSourceRange
     })
+    const target = selectionTarget ?? (
+      targetMode === 'file' && !hasActiveSourceLens
+        ? {
+            filePath: pane.filePath,
+            startOffset: pane.sourceSelection?.start ?? 0,
+            endOffset: pane.sourceSelection?.end ?? 0
+          }
+        : null
+    )
     const file = target ? snapshot.files.get(target.filePath) : null
     const hasTarget = Boolean(target && file && target.filePath.endsWith('.typ'))
     sessionRef.current = target && file && target.filePath.endsWith('.typ')
@@ -160,7 +171,7 @@ export function useSourceToolTransaction({
       pages: []
     })
     setIsOpen(true)
-  }, [editorStateRef, hasActiveSourceLens])
+  }, [editorStateRef, hasActiveSourceLens, targetMode])
 
   const close = useCallback((): void => {
     if (toolState.stage === 'inserting') return
@@ -335,6 +346,7 @@ export function useSourceToolTransaction({
         id,
         documentUri: createSourceEditorDocument({ workspace, filePath: edit.filePath }).uri,
         text: edit.replacement,
+        selectionOffset: edit.selectionOffset,
         selection: { start: edit.startOffset, end: edit.endOffset }
       })
       return
@@ -348,6 +360,14 @@ export function useSourceToolTransaction({
       files: [{
         filePath: edit.filePath,
         fileVersion: file.version,
+        beforeSelections: [{
+          anchor: edit.startOffset,
+          head: edit.endOffset
+        }],
+        afterSelections: [{
+          anchor: edit.startOffset + edit.selectionOffset,
+          head: edit.startOffset + edit.selectionOffset
+        }],
         edits: [{ start: edit.startOffset, end: edit.endOffset, insert: edit.replacement }]
       }]
     })
@@ -367,7 +387,7 @@ export function useSourceToolTransaction({
     const selectedSourceRange = createCollapsedSourceRange({
       source: nextSource,
       mainFilePath: edit.filePath,
-      offset: edit.startOffset + edit.replacement.length
+      offset: edit.startOffset + edit.selectionOffset
     })
     setEditorState((current) => ({
       ...projectWorkspaceSourceSnapshot(current, result.snapshot),

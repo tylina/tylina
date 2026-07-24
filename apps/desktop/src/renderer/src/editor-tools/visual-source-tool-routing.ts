@@ -8,6 +8,8 @@ export function getVisualSourceToolInsertionRequest(
   tools: VisualSourceTools
 ): SourceEditorInsertionRequest | null {
   return tools.documentSetup.sourceInsertionRequest ??
+    tools.packagePrefix.sourceInsertionRequest ??
+    tools.theorem.sourceInsertionRequest ??
     tools.mermaid.sourceInsertionRequest ??
     tools.table.sourceInsertionRequest ??
     tools.math.sourceInsertionRequest ??
@@ -34,6 +36,12 @@ export function acknowledgeVisualSourceToolInsertion(
     case 'document-setup':
       tools.documentSetup.acknowledgeSourceInsertion(request.id)
       return true
+    case 'package-prefix':
+      tools.packagePrefix.acknowledgeSourceInsertion(request.id)
+      return true
+    case 'theorem-insertion':
+      tools.theorem.acknowledgeSourceInsertion(request.id)
+      return true
     default:
       return false
   }
@@ -49,4 +57,6 @@ export function recordVisualSourceToolSelection(
   tools.table.recordSourceSelection(filePath, selection)
   tools.mermaid.recordSourceSelection(filePath, selection)
   tools.documentSetup.recordSourceSelection(filePath, selection)
+  tools.packagePrefix.recordSourceSelection(filePath, selection)
+  tools.theorem.recordSourceSelection(filePath, selection)
 }

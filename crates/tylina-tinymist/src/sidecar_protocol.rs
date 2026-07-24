@@ -5,8 +5,9 @@ use tylina_tinymist::{
     DocumentNodeHierarchyDirection, DocumentNodeMovePosition, DocumentProgressiveInput,
     DocumentSetupModel, DocumentTarget, DocumentTargetContext, LinkEditorInspection,
     LinkEditorModel, MarkdownPastePlan, MathConversionMode, MathPlacement, MermaidEditorInspection,
-    MermaidEditorModel, PagePoint, RenderedSelectionBox, RenderedSvgPage, SourceCommandKind,
-    SourceCommandPlan, SourceEditPlan, SourceRange, TableEditorInspection, TableEditorModel,
+    MermaidEditorModel, PackagePrefixModel, PagePoint, RenderedSelectionBox, RenderedSvgPage,
+    SourceCommandKind, SourceCommandPlan, SourceEditPlan, SourceRange, TableEditorInspection,
+    TableEditorModel, TheorionBlockKind, TheorionVariant,
 };
 
 #[derive(Debug, Deserialize)]
@@ -206,6 +207,38 @@ pub(crate) enum QueryInput {
         file_path: String,
         model: DocumentSetupModel,
     },
+    #[serde(rename = "preparePackagePrefix")]
+    PreparePackagePrefix {
+        #[serde(rename = "filePath")]
+        file_path: String,
+        model: PackagePrefixModel,
+    },
+    #[serde(rename = "inspectTheoremInsertion")]
+    InspectTheoremInsertion {
+        #[serde(rename = "filePath")]
+        file_path: String,
+        #[serde(rename = "startOffset")]
+        start_offset: usize,
+        #[serde(rename = "endOffset")]
+        end_offset: usize,
+        #[serde(rename = "blockKind")]
+        block_kind: TheorionBlockKind,
+        numbered: bool,
+    },
+    #[serde(rename = "prepareTheoremInsertion")]
+    PrepareTheoremInsertion {
+        #[serde(rename = "filePath")]
+        file_path: String,
+        #[serde(rename = "startOffset")]
+        start_offset: usize,
+        #[serde(rename = "endOffset")]
+        end_offset: usize,
+        #[serde(rename = "blockKind")]
+        block_kind: TheorionBlockKind,
+        numbered: bool,
+        #[serde(default)]
+        variant: Option<TheorionVariant>,
+    },
     #[serde(rename = "sourceOffsetToRenderedPositions")]
     SourceOffsetToRenderedPositions {
         #[serde(rename = "filePath")]
@@ -358,6 +391,10 @@ pub(crate) enum SidecarResponse {
         #[serde(rename = "mermaidEditorInspection")]
         mermaid_editor_inspection: MermaidEditorInspection,
     },
+    TheoremInsertionInspection {
+        #[serde(rename = "theoremInsertionInspection")]
+        theorem_insertion_inspection: TheoremInsertionInspection,
+    },
     RenderedPositions {
         positions: Vec<PagePoint>,
     },
@@ -397,6 +434,12 @@ pub(crate) struct WorkspaceValidation {
     pub(crate) valid: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) error: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct TheoremInsertionInspection {
+    pub(crate) binding_available: bool,
 }
 
 #[derive(Debug, Serialize)]

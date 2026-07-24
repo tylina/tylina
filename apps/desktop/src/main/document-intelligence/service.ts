@@ -15,6 +15,7 @@ import type {
   SourceEditPlan,
   SourceRange,
   TableEditorInspection,
+  TheoremInsertionInspection,
   WorkspaceState,
   WorkspaceValidation
 } from '@tylina/document-intelligence'
@@ -41,6 +42,9 @@ import {
   type InspectLinkRequest,
   type PrepareLinkEditRequest,
   type PrepareDocumentSetupRequest,
+  type PreparePackagePrefixRequest,
+  type InspectTheoremInsertionRequest,
+  type PrepareTheoremInsertionRequest,
   type PrepareSourceEditRequest,
   type PrepareSourceCommandRequest,
   type PrepareDocumentNodeDuplicateRequest,
@@ -104,6 +108,11 @@ export interface DocumentIntelligenceService {
   inspectLink(request: InspectLinkRequest): Promise<LinkEditorInspection | null>
   prepareLinkEdit(request: PrepareLinkEditRequest): Promise<SourceEditPlan>
   prepareDocumentSetup(request: PrepareDocumentSetupRequest): Promise<SourceEditPlan>
+  preparePackagePrefix(request: PreparePackagePrefixRequest): Promise<SourceEditPlan>
+  inspectTheoremInsertion(
+    request: InspectTheoremInsertionRequest
+  ): Promise<TheoremInsertionInspection>
+  prepareTheoremInsertion(request: PrepareTheoremInsertionRequest): Promise<SourceEditPlan>
   resolveSourceRangeForHit(
     request: ResolveSourceRangeForHitRequest
   ): Promise<SourceRange | null>
@@ -241,6 +250,18 @@ export function createDocumentIntelligenceService(
 
     async prepareDocumentSetup(request) {
       return client.prepareDocumentSetup(request)
+    },
+
+    async preparePackagePrefix(request) {
+      return client.preparePackagePrefix(request)
+    },
+
+    async inspectTheoremInsertion(request) {
+      return client.inspectTheoremInsertion(request)
+    },
+
+    async prepareTheoremInsertion(request) {
+      return client.prepareTheoremInsertion(request)
     },
 
     async resolveSourceRangeForHit(request) {
@@ -400,6 +421,15 @@ export function registerDocumentIntelligenceIpc(
   )
   ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.prepareDocumentSetup, (_event, request) =>
     service.prepareDocumentSetup(request as PrepareDocumentSetupRequest)
+  )
+  ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.preparePackagePrefix, (_event, request) =>
+    service.preparePackagePrefix(request as PreparePackagePrefixRequest)
+  )
+  ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.inspectTheoremInsertion, (_event, request) =>
+    service.inspectTheoremInsertion(request as InspectTheoremInsertionRequest)
+  )
+  ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.prepareTheoremInsertion, (_event, request) =>
+    service.prepareTheoremInsertion(request as PrepareTheoremInsertionRequest)
   )
   ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.resolveSourceRangeForHit, (_event, request) =>
     service.resolveSourceRangeForHit(request as ResolveSourceRangeForHitRequest)

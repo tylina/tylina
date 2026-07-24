@@ -20,27 +20,34 @@ import type {
   SourceEditPlan,
   SourceRange,
   TableEditorInspection,
+  TheoremInsertionInspection,
   WorkspaceState,
   WorkspaceValidation
 } from '../index'
 import type {
   MermaidEditorRangeRequest,
+  InspectTheoremInsertionRequest,
   LinkEditorRangeRequest,
   PrepareLinkEditRequest,
   PrepareDocumentSetupRequest,
+  PreparePackagePrefixRequest,
   PrepareMathInsertionRequest,
   PrepareMermaidEditRequest,
   PrepareTableEditRequest,
+  PrepareTheoremInsertionRequest,
   TableEditorRangeRequest
 } from './visual-source-tool-requests'
 export type {
   MermaidEditorRangeRequest,
+  InspectTheoremInsertionRequest,
   LinkEditorRangeRequest,
   PrepareLinkEditRequest,
   PrepareDocumentSetupRequest,
+  PreparePackagePrefixRequest,
   PrepareMathInsertionRequest,
   PrepareMermaidEditRequest,
   PrepareTableEditRequest,
+  PrepareTheoremInsertionRequest,
   TableEditorRangeRequest
 } from './visual-source-tool-requests'
 import {
@@ -62,6 +69,7 @@ import {
   expectRenderedSelectionBoxGroups,
   expectRenderedSvgPages,
   expectTableEditorInspection,
+  expectTheoremInsertionInspection,
   expectWorkspaceValidation,
   requireSourceRange
 } from './sidecar-response'
@@ -152,6 +160,11 @@ export interface TinymistSidecarProvider extends DocumentIntelligenceProvider {
   inspectMermaid(request: MermaidEditorRangeRequest): Promise<MermaidEditorInspection>
   prepareMermaidEdit(request: PrepareMermaidEditRequest): Promise<SourceEditPlan>
   prepareDocumentSetup(request: PrepareDocumentSetupRequest): Promise<SourceEditPlan>
+  preparePackagePrefix(request: PreparePackagePrefixRequest): Promise<SourceEditPlan>
+  inspectTheoremInsertion(
+    request: InspectTheoremInsertionRequest
+  ): Promise<TheoremInsertionInspection>
+  prepareTheoremInsertion(request: PrepareTheoremInsertionRequest): Promise<SourceEditPlan>
   inspectLink(request: LinkEditorRangeRequest): Promise<LinkEditorInspection | null>
   prepareLinkEdit(request: PrepareLinkEditRequest): Promise<SourceEditPlan>
   documentLinkTargetForHit(hit: RenderedHit): Promise<DocumentLinkTarget | null>
@@ -215,6 +228,15 @@ export interface TinymistSidecarClient {
   prepareDocumentSetup(request: {
     workspace: WorkspaceState
   } & PrepareDocumentSetupRequest): Promise<SourceEditPlan>
+  preparePackagePrefix(request: {
+    workspace: WorkspaceState
+  } & PreparePackagePrefixRequest): Promise<SourceEditPlan>
+  inspectTheoremInsertion(request: {
+    workspace: WorkspaceState
+  } & InspectTheoremInsertionRequest): Promise<TheoremInsertionInspection>
+  prepareTheoremInsertion(request: {
+    workspace: WorkspaceState
+  } & PrepareTheoremInsertionRequest): Promise<SourceEditPlan>
   inspectLink(request: {
     workspace: WorkspaceState
   } & LinkEditorRangeRequest): Promise<LinkEditorInspection | null>
@@ -398,6 +420,21 @@ export function createTinymistSidecarProvider(
 
     async prepareDocumentSetup(request) {
       const response = await runQuery({ kind: 'prepareDocumentSetup', ...request })
+      return convertSourceEditPlanResponse(options.workspace, request.filePath, response)
+    },
+
+    async preparePackagePrefix(request) {
+      const response = await runQuery({ kind: 'preparePackagePrefix', ...request })
+      return convertSourceEditPlanResponse(options.workspace, request.filePath, response)
+    },
+
+    async inspectTheoremInsertion(request) {
+      const response = await runQuery({ kind: 'inspectTheoremInsertion', ...request })
+      return expectTheoremInsertionInspection(response)
+    },
+
+    async prepareTheoremInsertion(request) {
+      const response = await runQuery({ kind: 'prepareTheoremInsertion', ...request })
       return convertSourceEditPlanResponse(options.workspace, request.filePath, response)
     },
 
@@ -634,6 +671,21 @@ export function createTinymistSidecarClient(
 
     async prepareDocumentSetup({ workspace, ...request }) {
       const response = await runQuery(workspace, { kind: 'prepareDocumentSetup', ...request })
+      return convertSourceEditPlanResponse(workspace, request.filePath, response)
+    },
+
+    async preparePackagePrefix({ workspace, ...request }) {
+      const response = await runQuery(workspace, { kind: 'preparePackagePrefix', ...request })
+      return convertSourceEditPlanResponse(workspace, request.filePath, response)
+    },
+
+    async inspectTheoremInsertion({ workspace, ...request }) {
+      const response = await runQuery(workspace, { kind: 'inspectTheoremInsertion', ...request })
+      return expectTheoremInsertionInspection(response)
+    },
+
+    async prepareTheoremInsertion({ workspace, ...request }) {
+      const response = await runQuery(workspace, { kind: 'prepareTheoremInsertion', ...request })
       return convertSourceEditPlanResponse(workspace, request.filePath, response)
     },
 

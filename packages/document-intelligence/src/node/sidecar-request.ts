@@ -15,9 +15,12 @@ import {
 } from './source-offset'
 import type {
   MermaidEditorRangeRequest,
+  InspectTheoremInsertionRequest,
   PrepareDocumentSetupRequest,
+  PreparePackagePrefixRequest,
   PrepareMathInsertionRequest,
   PrepareMermaidEditRequest,
+  PrepareTheoremInsertionRequest,
   PrepareTableEditRequest,
   TableEditorRangeRequest
 } from './visual-source-tool-requests'
@@ -106,6 +109,9 @@ export type SidecarQuery =
   | ({ kind: 'inspectMermaid' } & MermaidEditorRangeRequest)
   | ({ kind: 'prepareMermaidEdit' } & PrepareMermaidEditRequest)
   | ({ kind: 'prepareDocumentSetup' } & PrepareDocumentSetupRequest)
+  | ({ kind: 'preparePackagePrefix' } & PreparePackagePrefixRequest)
+  | ({ kind: 'inspectTheoremInsertion' } & InspectTheoremInsertionRequest)
+  | ({ kind: 'prepareTheoremInsertion' } & PrepareTheoremInsertionRequest)
   | { kind: 'sourceOffsetToRenderedPositions'; filePath: string; offset: number }
   | {
       kind: 'documentTargetForSourceOffset'
@@ -240,7 +246,9 @@ function createRustSidecarQuery(workspace: WorkspaceState, query: SidecarQuery):
     case 'inspectMermaid':
     case 'prepareMermaidEdit':
     case 'inspectLink':
-    case 'prepareLinkEdit': {
+    case 'prepareLinkEdit':
+    case 'inspectTheoremInsertion':
+    case 'prepareTheoremInsertion': {
       const source = sourceContentsForPath(workspace, query.filePath)
       return {
         ...query,

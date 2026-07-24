@@ -447,6 +447,10 @@ async function refreshApplicationMenu(): Promise<void> {
         onOpenTableEditor: () => showRendererAction(EDITOR_TOOLS_CHANNELS.showTableEditor),
         onOpenMermaidEditor: () => showRendererAction(EDITOR_TOOLS_CHANNELS.showMermaidEditor),
         onOpenQuickInsert: () => showRendererAction(EDITOR_TOOLS_CHANNELS.showQuickInsert),
+        onOpenPackagePrefix: () => showRendererAction(EDITOR_TOOLS_CHANNELS.showPackagePrefix),
+        onOpenTheoremInsertion: () => showRendererAction(
+          EDITOR_TOOLS_CHANNELS.showTheoremInsertion
+        ),
         onOpenDocumentSetup: () => showRendererAction(EDITOR_TOOLS_CHANNELS.showDocumentSetup),
         onInsertContent: (command) => showRendererAction(
           EDITOR_COMMAND_CHANNELS.insertMarkup,

@@ -49,6 +49,7 @@ export const DOCUMENT_NODE_KINDS = [
   'import',
   'include',
   'code',
+  'argument',
   'content',
   'comment',
   'error'
@@ -65,6 +66,8 @@ export interface DocumentNode {
   preview: string
   range: SourceRange
   movable: boolean
+  duplicable: boolean
+  insertableBelow: boolean
   children: DocumentNode[]
 }
 
@@ -208,6 +211,87 @@ export interface DocumentSetupModel {
   leadingEm: number
   paragraphSpacingEm: number
   firstLineIndentEm: number
+}
+
+export const PACKAGE_PREFIX_PRESETS = [
+  'cheq',
+  'codly',
+  'zebraw',
+  'theorion',
+  'cetz',
+  'fletcher',
+  'merman',
+  'lovelace'
+] as const
+
+export type PackagePrefixPreset = (typeof PACKAGE_PREFIX_PRESETS)[number]
+
+export const THEORION_VARIANTS = ['simple', 'fancy', 'rainbow', 'clouds'] as const
+export type TheorionVariant = (typeof THEORION_VARIANTS)[number]
+
+export const THEORION_FRAME_KINDS = [
+  'theorem',
+  'lemma',
+  'corollary',
+  'proposition',
+  'conjecture',
+  'definition',
+  'axiom',
+  'postulate',
+  'assumption',
+  'property',
+  'remark',
+  'note',
+  'example',
+  'exercise',
+  'problem'
+] as const
+
+export const THEORION_REASONING_KINDS = [
+  'proof',
+  'solution',
+  'conclusion'
+] as const
+
+export const THEORION_CALLOUT_KINDS = [
+  'emphasisBlock',
+  'quoteBlock',
+  'noteBlock',
+  'tipBlock',
+  'importantBlock',
+  'warningBlock',
+  'cautionBlock',
+  'remarkBlock'
+] as const
+
+export const THEORION_BLOCK_KINDS = [
+  ...THEORION_FRAME_KINDS,
+  ...THEORION_REASONING_KINDS,
+  ...THEORION_CALLOUT_KINDS
+] as const
+
+export type TheorionFrameKind = (typeof THEORION_FRAME_KINDS)[number]
+export type TheorionReasoningKind = (typeof THEORION_REASONING_KINDS)[number]
+export type TheorionCalloutKind = (typeof THEORION_CALLOUT_KINDS)[number]
+export type TheorionBlockKind = (typeof THEORION_BLOCK_KINDS)[number]
+
+export const ZEBRAW_THEMES = ['default', 'zebra', 'zebraReverse'] as const
+export type ZebrawTheme = (typeof ZEBRAW_THEMES)[number]
+
+export const MERMAN_MODES = ['function', 'rawBlocks'] as const
+export type MermanMode = (typeof MERMAN_MODES)[number]
+
+export interface PackagePrefixModel {
+  preset: PackagePrefixPreset
+  theorionVariant: TheorionVariant
+  cheqExtras: boolean
+  codlyLanguages: boolean
+  zebrawTheme: ZebrawTheme
+  mermanMode: MermanMode
+}
+
+export interface TheoremInsertionInspection {
+  bindingAvailable: boolean
 }
 
 export interface MarkdownPastePlan {

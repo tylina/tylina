@@ -14,6 +14,7 @@ import type {
   SourceCommandPlan,
   SourceRange,
   TableEditorInspection,
+  TheoremInsertionInspection,
   WorkspaceState
 } from '../index'
 import { DOCUMENT_NODE_KINDS, TABLE_EDITOR_ISSUE_CODES, TABLE_PRESETS } from '../index'
@@ -64,6 +65,21 @@ export function expectWorkspaceValidation(response: unknown): {
     ...(response.workspaceValidation.error
       ? { error: response.workspaceValidation.error }
       : {})
+  }
+}
+
+export function expectTheoremInsertionInspection(
+  response: unknown
+): TheoremInsertionInspection {
+  if (
+    !isRecord(response) ||
+    !isRecord(response.theoremInsertionInspection) ||
+    typeof response.theoremInsertionInspection.bindingAvailable !== 'boolean'
+  ) {
+    throw new Error('Tinymist sidecar response did not include a theorem inspection')
+  }
+  return {
+    bindingAvailable: response.theoremInsertionInspection.bindingAvailable
   }
 }
 
@@ -260,6 +276,8 @@ function convertDocumentNode(workspace: WorkspaceState, value: unknown): Documen
     !DOCUMENT_NODE_KINDS.includes(value.kind as DocumentNode['kind']) ||
     typeof value.preview !== 'string' ||
     typeof value.movable !== 'boolean' ||
+    typeof value.duplicable !== 'boolean' ||
+    typeof value.insertableBelow !== 'boolean' ||
     !isRecord(value.range) ||
     !Array.isArray(value.children)
   ) {
@@ -277,6 +295,8 @@ function convertDocumentNode(workspace: WorkspaceState, value: unknown): Documen
       value.range as unknown as SourceRange
     ),
     movable: value.movable,
+    duplicable: value.duplicable,
+    insertableBelow: value.insertableBelow,
     children: value.children.map((child) => convertDocumentNode(workspace, child))
   }
 }

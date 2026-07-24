@@ -22,6 +22,14 @@ describe('quick insert model', () => {
       kind: 'tool',
       tool: 'table'
     })
+    expect(items.find((item) => item.id === 'theorem')?.action).toEqual({
+      kind: 'tool',
+      tool: 'theorem'
+    })
+    expect(items.find((item) => item.id === 'package-prefix')?.action).toEqual({
+      kind: 'tool',
+      tool: 'package-prefix'
+    })
     expect(items.find((item) => item.id === 'symbols')?.action).toEqual({ kind: 'symbols' })
   })
 
@@ -63,7 +71,55 @@ describe('quick insert model', () => {
       'block-math',
       'outline'
     ])
+    expect(groups[2].items.map((item) => item.id)).toContain('theorem')
     expect(groups.flatMap((group) => group.items)).toHaveLength(items.length)
+  })
+
+  test('places theorem with visual tools and localizes the package preamble', () => {
+    const items = createQuickInsertItems('zh-CN')
+
+    expect(items.find((item) => item.id === 'theorem')).toMatchObject({
+      label: '定理环境…',
+      category: 'visual'
+    })
+    expect(items.find((item) => item.id === 'package-prefix')?.label)
+      .toBe('包前置配置…')
+  })
+
+  test('orders visual actions by task and gives ambiguous actions distinct icons', () => {
+    const visualItems = createQuickInsertItems('en')
+      .filter((item) => item.category === 'visual')
+
+    expect(visualItems.map((item) => item.id)).toEqual([
+      'visual-formula',
+      'symbols',
+      'visual-table',
+      'theorem',
+      'mermaid',
+      'quiver',
+      'document-setup',
+      'package-prefix'
+    ])
+    expect(Object.fromEntries(visualItems.map((item) => [item.id, item.icon]))).toEqual({
+      'visual-formula': 'formula',
+      symbols: 'symbols',
+      'visual-table': 'table',
+      theorem: 'theorem',
+      mermaid: 'mermaid',
+      quiver: 'quiver',
+      'document-setup': 'document-settings',
+      'package-prefix': 'package'
+    })
+
+    const textItems = createQuickInsertItems('en')
+      .filter((item) => item.category === 'text')
+    expect(Object.fromEntries(textItems.map((item) => [item.id, item.icon]))).toMatchObject({
+      strong: 'bold',
+      emphasis: 'italic',
+      link: 'link',
+      label: 'label',
+      reference: 'reference'
+    })
   })
 
   test('searches every action from a blank line instead of hiding less common choices', () => {

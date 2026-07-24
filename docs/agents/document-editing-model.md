@@ -127,6 +127,14 @@ Nodes 的顺序严格表示同一个 syntax container 内的 source order。
 和 before/after intent。
 Identity 与 move scope 必须绑定 exact file 和 source revision，
 跨文件或过期 identity 在 provider 层即返回 no-op。
+真实 Typst AST argument 可以进入 Nodes，但不形成通用参数编辑模型。
+同一个 parenthesized `Args` 中连续 positional arguments 共用一个逗号分隔的 sibling scope；
+同一个调用尾部连续 bracketed content arguments 共用另一个零分隔符 scope。
+Named 与 spread arguments 固定；parenthesized content 与 trailing content 分属不同 delimiter group，
+不能彼此移动。Provider 从 `ast::Arg` 与 delimiter token 验证这些组，
+renderer 不能按逗号、括号、函数名或 source preview 重建 scope。
+可移动 argument 支持同 scope 的 before/after、键盘移动与 duplicate-below；
+调用节点初始保持收起，用户展开后才显示这些投影。
 Provider 必须重新在捕获的 exact source snapshot 中验证两者是可移动 sibling，
 并生成一个 source edit plan；renderer 在 canonical revision、IME、Lens 与 placeholder gate 通过后，
 把该 plan 作为一次 undoable source action 应用。
@@ -141,6 +149,9 @@ Provider 以同 revision opaque identity 重新验证当前节点、前一个同
 Provider 必须重新验证 source node、Content inner range、两者不重叠和可保留的 sibling separator，
 再返回一次 move plan。ListBody 中的节点、列表项和包含 target 的 ancestor 必须拒绝；
 renderer 不能把任意嵌套节点或函数参数冒充 content drop target。
+若一个 bracketed content argument 同时允许 sibling reorder 与 Content `inside`，
+renderer 把节点行顶部和底部映射为 before/after，中部才映射为 inside。
+Sibling-only target 使用上下半区；inside-only target 使用整行。
 拖动进入新的有效 sibling 候选时，renderer 只保留一个 active provider plan
 与最后一个 pending 候选；
 中间 drag-over intent 必须合并，不能并发轰炸 sidecar。plan 先应用到 preview-only source snapshot，

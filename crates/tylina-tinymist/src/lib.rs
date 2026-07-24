@@ -17,6 +17,7 @@ mod markdown_math;
 mod math;
 mod mermaid;
 mod package_registry;
+mod package_tools;
 mod rendered;
 mod session;
 mod source;
@@ -50,6 +51,10 @@ pub use math::{MathPlacement, create_math_insertion_source};
 pub use mermaid::{MermaidEditorInspection, MermaidEditorModel, create_mermaid_source};
 #[doc(hidden)]
 pub use package_registry::TylinaPackageRegistry;
+pub use package_tools::{
+    MermanMode, PackagePrefixModel, PackagePrefixPreset, TheorionBlockKind, TheorionVariant,
+    ZebrawTheme, create_package_prefix_source, create_theorem_source, create_theorion_block_source,
+};
 pub use session::{CompiledMappingSnapshot, TinymistSourceMapper, TinymistSourceSession};
 pub use source_command::{prepare_source_command, prepare_source_command_with_value};
 pub use source_edit::prepare_source_edit;

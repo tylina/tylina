@@ -174,16 +174,22 @@ pub(super) fn create_duplicate_plan(
     let node_source = source
         .get(node.range.clone())
         .ok_or_else(|| SourceMappingError::new("document node range is invalid"))?;
-    let separator = if let Some(next) = siblings.get(node_index + 1) {
+    let sibling_separator = if let Some(next) = siblings.get(node_index + 1) {
         source.get(node.range.end..next.range.start)
     } else if node_index > 0 {
         source.get(siblings[node_index - 1].range.end..node.range.start)
     } else {
         None
-    }
-    .filter(|separator| !separator.is_empty())
-    .map(str::to_owned)
-    .or_else(|| default_duplicate_separator(source, node));
+    };
+    let separator = match node.container_kind {
+        NodeContainerKind::ContentArguments => sibling_separator
+            .map(str::to_owned)
+            .or_else(|| Some(String::new())),
+        _ => sibling_separator
+            .filter(|separator| !separator.is_empty())
+            .map(str::to_owned)
+            .or_else(|| default_duplicate_separator(source, node)),
+    };
     let Some(separator) = separator else {
         return Ok(None);
     };
@@ -204,6 +210,12 @@ pub(super) fn create_duplicate_plan(
 fn default_duplicate_separator(source: &str, node: &BuiltNode) -> Option<String> {
     if node.container_kind == NodeContainerKind::ListBody {
         return None;
+    }
+    if node.container_kind == NodeContainerKind::ContentArguments {
+        return Some(String::new());
+    }
+    if node.container_kind == NodeContainerKind::ParenthesizedArguments {
+        return Some(", ".into());
     }
     let line_break = if source.as_bytes().windows(2).any(|pair| pair == b"\r\n") {
         "\r\n"

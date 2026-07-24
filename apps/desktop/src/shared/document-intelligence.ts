@@ -8,6 +8,7 @@ import type {
   DocumentLinkTarget,
   DocumentProgressiveInput,
   DocumentSetupModel,
+  PackagePrefixModel,
   DocumentTarget,
   DocumentTargetContext,
   IncrementalSvgFrame,
@@ -26,6 +27,9 @@ import type {
   SourceRange,
   TableEditorInspection,
   TableEditorModel,
+  TheoremInsertionInspection,
+  TheorionBlockKind,
+  TheorionVariant,
   WorkspaceState,
   WorkspaceValidation
 } from '@tylina/document-intelligence'
@@ -70,6 +74,9 @@ export const DOCUMENT_INTELLIGENCE_CHANNELS = {
   inspectLink: 'tylina:document-intelligence:inspect-link',
   prepareLinkEdit: 'tylina:document-intelligence:prepare-link-edit',
   prepareDocumentSetup: 'tylina:document-intelligence:prepare-document-setup',
+  preparePackagePrefix: 'tylina:document-intelligence:prepare-package-prefix',
+  inspectTheoremInsertion: 'tylina:document-intelligence:inspect-theorem-insertion',
+  prepareTheoremInsertion: 'tylina:document-intelligence:prepare-theorem-insertion',
   resolveSourceRangeForHit: 'tylina:document-intelligence:resolve-source-range-for-hit',
   documentLinkTargetForHit:
     'tylina:document-intelligence:document-link-target-for-hit',
@@ -227,6 +234,26 @@ export interface PrepareDocumentSetupRequest {
   model: DocumentSetupModel
 }
 
+export interface PreparePackagePrefixRequest {
+  workspace: WorkspaceState
+  filePath: string
+  model: PackagePrefixModel
+}
+
+export interface InspectTheoremInsertionRequest {
+  workspace: WorkspaceState
+  filePath: string
+  startOffset: number
+  endOffset: number
+  blockKind: TheorionBlockKind
+  numbered: boolean
+}
+
+export interface PrepareTheoremInsertionRequest
+  extends InspectTheoremInsertionRequest {
+  variant?: TheorionVariant
+}
+
 export type { IncrementalSvgFrame }
 
 export interface ResolveSourceRangeForHitRequest {
@@ -331,6 +358,11 @@ export interface TylinaApi {
     inspectLink(request: InspectLinkRequest): Promise<LinkEditorInspection | null>
     prepareLinkEdit(request: PrepareLinkEditRequest): Promise<SourceEditPlan>
     prepareDocumentSetup(request: PrepareDocumentSetupRequest): Promise<SourceEditPlan>
+    preparePackagePrefix(request: PreparePackagePrefixRequest): Promise<SourceEditPlan>
+    inspectTheoremInsertion(
+      request: InspectTheoremInsertionRequest
+    ): Promise<TheoremInsertionInspection>
+    prepareTheoremInsertion(request: PrepareTheoremInsertionRequest): Promise<SourceEditPlan>
     resolveSourceRangeForHit(
       request: ResolveSourceRangeForHitRequest
     ): Promise<SourceRange | null>

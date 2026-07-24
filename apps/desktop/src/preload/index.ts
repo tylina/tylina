@@ -277,6 +277,19 @@ const api: TylinaApi = {
       ipcRenderer.on(EDITOR_TOOLS_CHANNELS.showDocumentSetup, listener)
       return () => ipcRenderer.removeListener(EDITOR_TOOLS_CHANNELS.showDocumentSetup, listener)
     },
+    onShowPackagePrefix(handler) {
+      const listener = (): void => handler()
+      ipcRenderer.on(EDITOR_TOOLS_CHANNELS.showPackagePrefix, listener)
+      return () => ipcRenderer.removeListener(EDITOR_TOOLS_CHANNELS.showPackagePrefix, listener)
+    },
+    onShowTheoremInsertion(handler) {
+      const listener = (): void => handler()
+      ipcRenderer.on(EDITOR_TOOLS_CHANNELS.showTheoremInsertion, listener)
+      return () => ipcRenderer.removeListener(
+        EDITOR_TOOLS_CHANNELS.showTheoremInsertion,
+        listener
+      )
+    },
     onShowQuickInsert(handler) {
       const listener = (): void => handler()
       ipcRenderer.on(EDITOR_TOOLS_CHANNELS.showQuickInsert, listener)
@@ -363,6 +376,15 @@ const api: TylinaApi = {
     },
     prepareDocumentSetup(request) {
       return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.prepareDocumentSetup, request)
+    },
+    preparePackagePrefix(request) {
+      return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.preparePackagePrefix, request)
+    },
+    inspectTheoremInsertion(request) {
+      return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.inspectTheoremInsertion, request)
+    },
+    prepareTheoremInsertion(request) {
+      return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.prepareTheoremInsertion, request)
     },
     resolveSourceRangeForHit(request) {
       return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.resolveSourceRangeForHit, request)

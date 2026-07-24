@@ -10,11 +10,22 @@ export function convertSourceEditPlanResponse(
   value: unknown
 ): SourceEditPlan {
   const sourceEditPlan = expectSourceEditPlan(value)
+  const convertedPlan: SourceEditPlan = {
+    ...sourceEditPlan,
+    ...(sourceEditPlan.selectionOffset === undefined
+      ? {}
+      : {
+          selectionOffset: utf8OffsetToUtf16Offset(
+            sourceEditPlan.replacement,
+            sourceEditPlan.selectionOffset
+          )
+        })
+  }
   if (
     sourceEditPlan.replaceStartOffset === undefined ||
     sourceEditPlan.replaceEndOffset === undefined
   ) {
-    return sourceEditPlan
+    return convertedPlan
   }
 
   const source = sourceContentsForPath(workspace, filePath)
@@ -31,7 +42,7 @@ export function convertSourceEditPlanResponse(
   }
 
   return {
-    ...sourceEditPlan,
+    ...convertedPlan,
     replaceStartOffset,
     replaceEndOffset
   }
@@ -48,8 +59,7 @@ function expectSourceEditPlan(value: unknown): SourceEditPlan {
     (plan.selectionOffset !== undefined &&
       (typeof plan.selectionOffset !== 'number' ||
         !Number.isInteger(plan.selectionOffset) ||
-        plan.selectionOffset < 0 ||
-        plan.selectionOffset > plan.replacement.length)) ||
+        plan.selectionOffset < 0)) ||
     (plan.documentInputState !== undefined &&
       plan.documentInputState !== 'continue' &&
       plan.documentInputState !== 'complete' &&

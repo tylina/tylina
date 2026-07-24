@@ -1,10 +1,13 @@
 import type {
   DocumentSetupModel,
+  PackagePrefixModel,
   MathConversionMode,
   MathPlacement,
   LinkEditorModel,
   MermaidEditorModel,
-  TableEditorModel
+  TableEditorModel,
+  TheorionBlockKind,
+  TheorionVariant
 } from '../index'
 
 export interface VisualSourceRangeRequest {
@@ -40,4 +43,18 @@ export interface PrepareLinkEditRequest extends VisualSourceRangeRequest {
 export interface PrepareDocumentSetupRequest {
   filePath: string
   model: DocumentSetupModel
+}
+
+export interface PreparePackagePrefixRequest {
+  filePath: string
+  model: PackagePrefixModel
+}
+
+export interface InspectTheoremInsertionRequest extends VisualSourceRangeRequest {
+  blockKind: TheorionBlockKind
+  numbered: boolean
+}
+
+export interface PrepareTheoremInsertionRequest extends InspectTheoremInsertionRequest {
+  variant?: TheorionVariant
 }

@@ -192,7 +192,7 @@ fn number(value: f64) -> String {
     value
 }
 
-fn surround_for_prefix_insertion(source: &str, offset: usize, setup: &str) -> String {
+pub(crate) fn surround_for_prefix_insertion(source: &str, offset: usize, setup: &str) -> String {
     let before = &source[..offset];
     let after = &source[offset..];
     let leading = if before.is_empty() || before.ends_with('\n') {

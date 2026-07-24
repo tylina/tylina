@@ -7,6 +7,8 @@ export const EDITOR_TOOLS_CHANNELS = {
   showTableEditor: 'tylina:editor-tools:show-table-editor',
   showMermaidEditor: 'tylina:editor-tools:show-mermaid-editor',
   showDocumentSetup: 'tylina:editor-tools:show-document-setup',
+  showPackagePrefix: 'tylina:editor-tools:show-package-prefix',
+  showTheoremInsertion: 'tylina:editor-tools:show-theorem-insertion',
   showQuickInsert: 'tylina:editor-tools:show-quick-insert',
   showAbout: 'tylina:editor-tools:show-about',
   loadProfilingTrace: 'tylina:editor-tools:load-profiling-trace'
@@ -29,6 +31,8 @@ export interface EditorToolsApi {
   onShowTableEditor(handler: () => void): () => void
   onShowMermaidEditor(handler: () => void): () => void
   onShowDocumentSetup(handler: () => void): () => void
+  onShowPackagePrefix(handler: () => void): () => void
+  onShowTheoremInsertion(handler: () => void): () => void
   onShowQuickInsert(handler: () => void): () => void
   onShowAbout(handler: (payload: ShowAboutPayload) => void): () => void
   loadProfilingTrace(request: LoadProfilingTraceRequest): Promise<ArrayBuffer>

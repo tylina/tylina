@@ -28,6 +28,7 @@ import {
   collectInitiallyExpandedNodeIds,
   collectNodeIds,
   collectVisibleNodeIds,
+  documentNodeDropPosition,
   documentNodeIcon,
   documentNodeKindLabel,
   fileBasename,
@@ -267,7 +268,7 @@ export function DocumentNodesTree({
   }
 
   const requestInsertBelow = async (node: DocumentNode): Promise<void> => {
-    if (movingNodeId || !node.movable) return
+    if (movingNodeId || !node.insertableBelow) return
     const requestId = ++nodeActionRequestIdRef.current
     setMovingNodeId(node.id)
     setNotice(null)
@@ -307,7 +308,7 @@ export function DocumentNodesTree({
   }
 
   const requestDuplicateBelow = async (node: DocumentNode): Promise<void> => {
-    if (movingNodeId || !node.movable) return
+    if (movingNodeId || !node.duplicable) return
     const requestId = ++nodeActionRequestIdRef.current
     setMovingNodeId(node.id)
     setNotice(null)
@@ -487,12 +488,14 @@ export function DocumentNodesTree({
             event.preventDefault()
             if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
             const bounds = event.currentTarget.getBoundingClientRect()
-            const position: DocumentNodeMoveRequest['position'] =
-              canMoveInside
-                ? 'inside'
-                : event.clientY < bounds.top + bounds.height / 2
-                  ? 'before'
-                  : 'after'
+            const position = documentNodeDropPosition({
+              canMoveAsSibling,
+              canMoveInside,
+              clientY: event.clientY,
+              top: bounds.top,
+              height: bounds.height
+            })
+            if (!position) return
             const nextHint = { targetId: target.id, position }
             if (
               dropHintRef.current?.targetId === nextHint.targetId &&
@@ -905,7 +908,7 @@ function handleNodeKeyDown({
   if (event.key === 'Enter') {
     event.preventDefault()
     event.stopPropagation()
-    if (node.movable) onInsertBelow(node)
+    if (node.insertableBelow) onInsertBelow(node)
     return
   }
   if (event.key === 'ArrowLeft') {

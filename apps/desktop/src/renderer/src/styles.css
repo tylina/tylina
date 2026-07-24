@@ -22,6 +22,7 @@
 @import './styles/table-editor.css';
 @import './styles/mermaid-editor.css';
 @import './styles/document-setup.css';
+@import './styles/package-tools.css';
 @import './styles/quick-insert.css';
 @import './styles/workspace-terminal.css';
 @import './presenter/styles.css';

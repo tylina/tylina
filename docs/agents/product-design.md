@@ -192,10 +192,33 @@ typed graph 单向确定性生成普通 Mermaid source。任意手写或既有 M
 
 「插入 → 快速插入」或 `Cmd/Ctrl+Shift+I` 打开锚定当前 Document、Source、Prefix 或 Lens caret/selection 的紧凑可搜索 popover，空段落 `+` 复用同一个面板。
 它像 Lens 一样先放在当前输入行正下方，空间不足时翻到正上方，水平限制在 viewport 内，不能覆盖触发它的输入行；打开时按自然内容和可用空间一次确定并锁定本次会话的宽高，空间不足时让列表内部滚动，搜索过滤不能让外框反复缩小或漂移。
+如果当前 focus 不是可用的输入 target，popover 使用稳定的 viewport fallback；
+`body`、document root 或覆盖整个 viewport 的容器不能冒充 caret anchor，把面板推到视野外。
 它没有全屏 backdrop、大标题、说明文案、固定侧栏位置或 modal card；基础结构用紧凑 icon grid，常用和可视化工具用轻量列表。点击面板外或 Escape 关闭。
 面板只负责检索和调度，不生成、解析或持有 Typst source；选择条目后由原命令或工具重新使用其 provider、target capture、preview 与 canonical transaction。
 搜索支持中英文名称和常用别名，Up/Down、Home/End、Enter 与 Escape 可完整键盘操作；打开自 Lens 时属于 Lens-owned focus，不能因搜索框获焦提前提交或取消 Lens。
 第一版不拦截普通 `/` 输入；只有 provider 将来能证明一个 source context 是命令触发位置时，才评估 slash command。
+
+「插入 → Package Preamble / 包前置配置」是主动维护的小型常用包 catalog，
+当前只包含 Cheq、Codly、Zebraw、Theorion、CeTZ、Fletcher、Merman 与 Lovelace。
+它以 active `.typ` 文件为 target，因此即使 Document 没有 caret 也可以打开；
+provider 负责在真实 semantic prefix 生成 import/setup plan，modal 展示生成源码与真实 Typst 编译预览。
+包选项只选择已定义的公开配置，不扫描或改写已有调用；确认后作为一次 canonical source transaction 提交。
+它不是通用 package 安装器、版本浏览器或 cache manager。
+
+「插入 → 定理环境」展示 Theorion 0.6.0 的完整维护 catalog：
+15 种可编号或不编号的 theorem frame、proof/solution/conclusion，
+以及 default cosmos 提供的 emph、quote、note、tip、important、warning、caution 和 remark block。
+选择环境后，provider 在 exact workspace 中真实编译探测该环境对应的 binding；
+不能用 `theorem` 的可用性代替其它环境，也不能由 renderer 拼接函数名或源码。
+binding 已存在时，为当前捕获的 Document、Source、Prefix 或 Lens target 规划所选环境；
+binding 不存在时，额外展示 Theorion 的 simple、fancy、rainbow 与 clouds 四种配置及真实编译预览。
+确认后把固定版本 import、所选配置、`show-theorion` 与所选环境调用放在同一个 source plan 中，
+一次 Undo 同时撤销 bootstrap 与环境。
+Quick Insert 把定理环境与 Package Preamble 放在「可视化工具」组中，
+避免入口因结构网格滚出视野而难以发现。
+该组按公式与符号、表格与定理、图表、文档配置排列；
+不同语义的相邻动作使用可区分的图标，不能让公式与定理、标签与引用或两种图表共用泛化图标。
 
 全部 source-backed 可视化工具的 Typst preview 使用 last-successful 语义：新计划或新编译 pending 时保留上一份成功页面，不用 spinner 替换已有内容；
 首次还没有页面时才显示编译状态。每个工具都提供简短的「Blank document / 空白文档」选项，只改变临时 preview workspace，不改变最终 source edit、target 或 history。
@@ -488,11 +511,18 @@ Document 选区按同 file/revision 的 exact range 或最深 containing range �
 拖拽与 Alt/Option+上、下只允许重排 provider 证明属于同一 syntax container 的 sibling；
 provider 基于捕获的 canonical snapshot 生成一个 source plan，
 renderer 校验未过期后作为一次 undo action 提交。
+真实 AST argument 也可以成为紧凑的子节点：
+同一圆括号 `Args` 中连续 positional arguments 共用一个逗号分隔的 move scope，
+同一调用尾部连续 `[]` content arguments 共用另一个无分隔符的 move scope。
+named 与 spread argument 固定；圆括号 content 与尾部 `[]`、或其它 delimiter group 之间不能互相移动。
+这类 argument 支持组内上移、下移、拖动和复制到下方，调用节点首次展示时默认收起这些投影。
 列表项额外支持 Alt/Option+右缩进到前一个同级项之下，Alt/Option+左提升一级；
 它们提交独立的 provider hierarchy intent，必须连同当前列表子树一起变换。
 普通方向键只负责树内 focus 与展开/收起，不改变文档源码。
 普通 movable block 可以拖到 provider 返回的 Content wrapper，表示追加到该 content container；
 该跨级 drop 继续使用真实 draft compile 和同一个 provider move plan。
+当一个 content argument 同时是 sibling 与真实 Content container 时，行顶部和底部选择 before/after，
+中部才选择 inside；renderer 不能因为 target kind 是 content 就吞掉同级 reorder。
 列表项、ListBody child、ancestor-to-descendant 或其它参数结构不显示为有效 inside target。
 拖动经过新的有效候选位置时，把 provider plan 应用到临时 source snapshot，
 并实时重新编译 Document；这是真实排版 draft preview，不是 drag ghost。

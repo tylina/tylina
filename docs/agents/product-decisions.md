@@ -138,10 +138,15 @@ Hover 和当前块边界只显示 provider 证明有真实几何的 target；Doc
 点击按 Document target 路由到 Document、Prefix、Lens 或 Split，不能按 node kind 猜 editing surface。
 同一 syntax container 内的 sibling 可以拖拽或键盘重排，
 并作为一次 provider-planned source undo action 提交。
+真实 AST argument 采用窄投影：
+同一 parenthesized `Args` 中连续 positional arguments 可以按逗号组内移动和复制，
+同一调用尾部连续 bracketed content arguments 可以按零分隔符组内移动和复制。
+Named、spread 与跨 delimiter group 操作固定拒绝，调用的 argument children 初始收起。
 列表项可以通过独立的 provider hierarchy plan 缩进到前一个同级项下，或提升到外层列表；
 层级变化包含完整子树，不能扩展成普通 content 或参数节点的任意换父级。
 普通 movable block 可以通过 provider 的 `inside` move plan 追加到真实 AST Content container；
-列表、祖先包含关系和其它参数结构仍拒绝，页面坐标也不参与判断。
+content argument 同时有 sibling 与 inside 能力时，行上下区域表示 sibling，中央表示 inside。
+列表、祖先包含关系和其它参数结构仍拒绝，页面坐标也不参与 provider 判断。
 节点可以通过 provider 按同 revision opaque identity 复制到下方，并选中新副本；
 复制源码是独立 clipboard 操作。
 节点行可以通过 provider plan 在下方新增真实空段落，再进入 Document Quick Insert。
@@ -217,6 +222,14 @@ Typesetter package manager、local package/template/font directories；Hilbert p
 - 允许用户选择资源目录规则，但不把任意脚本执行默认暴露给普通用户。
 
 初步建议: 先采纳 package 浏览/文档和安全的 resource paste/drop；创建 local package 与 script hooks 后置。
+
+已采纳独立于 package manager 的 Package Preamble / 包前置配置工具：
+它维护 Cheq、Codly、Zebraw、Theorion、CeTZ、Fletcher、Merman 与 Lovelace 的窄 catalog，
+在 active `.typ` 文件的 semantic prefix 生成可预览、可编译和一次撤销的 import/setup source。
+Theorion 环境工具维护上游 0.6.0 的 frame、proof/result 与 callout catalog，
+并对用户当前选择的环境 binding 做真实 compile probe。
+缺失时让用户选择 simple、fancy、rainbow 或 clouds，并把 bootstrap 与所选环境原子插入。
+这一便利入口不浏览、安装、更新或删除 package，也不能变成按包解析用户文档的前端特判。
 
 待决定: Tylina 是只消费 Typst package cache，还是也承担安装、删除与 local package 开发。
 

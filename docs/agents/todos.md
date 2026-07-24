@@ -99,6 +99,8 @@
 
 ## P2: Package 与真实项目
 
+- [x] 提供固定 catalog 的 Package Preamble 与完整 Theorion 环境 bootstrap；
+      使用 semantic prefix、selected-binding probe、真实编译预览和一次 source transaction。
 - [ ] 为 native、CeTZ、Fletcher、Lilaq、Theorion/showybox、Touying 建立统一 Level 0-4 验收表，不按包写前端特判。
 - [ ] 每个优先 package 至少覆盖 compile、hit/target、selection、text/lens edit、commit/cancel、undo、error 与多页/跨文件。
 - [ ] 用 `local/github/compiled` 选择真实 fixture，并记录必要资源/字体/package；不复制整批语料。

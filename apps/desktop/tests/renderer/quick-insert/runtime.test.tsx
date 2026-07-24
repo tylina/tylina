@@ -235,6 +235,43 @@ describe('quick insert runtime', () => {
     act(() => root.unmount())
     documentSurface.remove()
   })
+
+  test('falls back inside the viewport when the page root owns focus', async () => {
+    let show = (): void => undefined
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    document.body.getBoundingClientRect = () => ({
+      x: 0, y: 0, left: 0, top: 0, right: 1280, bottom: 792,
+      width: 1280, height: 792, toJSON: () => undefined
+    })
+
+    await act(async () => root.render(
+      <QuickInsertRuntime
+        api={{ onShowQuickInsert: (handler) => {
+          show = handler
+          return () => undefined
+        } }}
+        visualTools={{
+          math: { open: vi.fn() }, table: { open: vi.fn() },
+          mermaid: { open: vi.fn() }, quiver: { open: vi.fn() }, documentSetup: { open: vi.fn() }
+        } as never}
+        symbolPalette={{ open: vi.fn() }}
+        sourceLensOwned={false}
+        activeSurface="document"
+        onInsertMarkup={vi.fn()}
+      />
+    ))
+
+    await act(async () => show())
+    const dialog = container.querySelector<HTMLElement>('[role="dialog"]')!
+    expect(Number.parseFloat(dialog.style.top)).toBeGreaterThanOrEqual(12)
+    expect(Number.parseFloat(dialog.style.top) + Number.parseFloat(dialog.style.height))
+      .toBeLessThanOrEqual(window.innerHeight - 12)
+    expect(Number.parseFloat(dialog.style.height)).toBeGreaterThan(1)
+
+    act(() => root.unmount())
+  })
 })
 
 async function enterSearch(input: HTMLInputElement, value: string): Promise<void> {

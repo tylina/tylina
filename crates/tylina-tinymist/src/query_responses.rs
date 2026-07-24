@@ -1,0 +1,345 @@
+use std::error::Error;
+
+use tylina_tinymist::{
+    CompiledMappingSnapshot, DocumentProgressiveInput, MarkdownMathBindings, MathConversionMode,
+    MathPlacement, SourceCommandKind, TheorionBlockKind, TinymistSourceMapper,
+    convert_markdown_to_typst_with_mode, document_nodes, plan_markdown_paste,
+    prepare_content_paste_with_mode, prepare_document_node_duplicate,
+    prepare_document_node_hierarchy_change, prepare_document_node_move,
+    prepare_source_command_with_value, prepare_source_edit,
+};
+
+use super::{
+    create_memory_workspace,
+    sidecar_protocol::{
+        SidecarResponse, TheoremInsertionInspection, WorkspaceInput, WorkspaceValidation,
+    },
+};
+
+pub(super) fn workspace_validation_response<E: std::fmt::Display>(
+    result: Result<(), E>,
+) -> SidecarResponse {
+    match result {
+        Ok(()) => SidecarResponse::WorkspaceValidation {
+            workspace_validation: WorkspaceValidation {
+                valid: true,
+                error: None,
+            },
+        },
+        Err(err) => SidecarResponse::WorkspaceValidation {
+            workspace_validation: WorkspaceValidation {
+                valid: false,
+                error: Some(err.to_string()),
+            },
+        },
+    }
+}
+
+pub(super) fn workspace_source<'a>(
+    workspace: &'a WorkspaceInput,
+    file_path: &str,
+) -> Result<&'a str, Box<dyn Error>> {
+    workspace
+        .files
+        .iter()
+        .find(|file| file.path == file_path)
+        .map(|file| file.contents.as_str())
+        .ok_or_else(|| format!("source file is not in workspace: {file_path}").into())
+}
+
+pub(super) fn prepare_source_edit_response(
+    source: &str,
+    start_offset: usize,
+    end_offset: usize,
+    replacement: &str,
+    document_input: Option<&DocumentProgressiveInput>,
+) -> Result<SidecarResponse, Box<dyn Error>> {
+    Ok(SidecarResponse::SourceEditPlan {
+        source_edit_plan: match document_input {
+            Some(input) => tylina_tinymist::prepare_document_progressive_input(
+                source,
+                start_offset,
+                end_offset,
+                input,
+            )?,
+            None => prepare_source_edit(source, start_offset, end_offset, replacement)?,
+        },
+    })
+}
+
+pub(super) fn prepare_source_command_response(
+    source: &str,
+    start_offset: usize,
+    end_offset: usize,
+    command: SourceCommandKind,
+    value: Option<&str>,
+) -> Result<SidecarResponse, Box<dyn Error>> {
+    Ok(SidecarResponse::SourceCommandPlan {
+        source_command_plan: prepare_source_command_with_value(
+            source,
+            start_offset,
+            end_offset,
+            command,
+            value,
+        )?,
+    })
+}
+
+pub(super) fn document_nodes_response(
+    source: &str,
+    file_path: &str,
+    source_revision: usize,
+    snapshot: Option<&CompiledMappingSnapshot>,
+) -> Result<SidecarResponse, Box<dyn Error>> {
+    Ok(SidecarResponse::DocumentNodes {
+        document_nodes: match snapshot {
+            Some(snapshot) => snapshot.document_nodes_for_file(file_path, source_revision)?,
+            None => document_nodes(source, file_path, source_revision)?,
+        },
+    })
+}
+
+pub(super) fn prepare_document_node_move_response(
+    source: &str,
+    file_path: &str,
+    source_revision: usize,
+    node_id: &str,
+    target_id: &str,
+    position: tylina_tinymist::DocumentNodeMovePosition,
+) -> Result<SidecarResponse, Box<dyn Error>> {
+    Ok(SidecarResponse::SourceCommandPlan {
+        source_command_plan: prepare_document_node_move(
+            source,
+            file_path,
+            source_revision,
+            node_id,
+            target_id,
+            position,
+        )?,
+    })
+}
+
+pub(super) fn prepare_document_node_hierarchy_change_response(
+    source: &str,
+    file_path: &str,
+    source_revision: usize,
+    node_id: &str,
+    direction: tylina_tinymist::DocumentNodeHierarchyDirection,
+) -> Result<SidecarResponse, Box<dyn Error>> {
+    Ok(SidecarResponse::SourceCommandPlan {
+        source_command_plan: prepare_document_node_hierarchy_change(
+            source,
+            file_path,
+            source_revision,
+            node_id,
+            direction,
+        )?,
+    })
+}
+
+pub(super) fn prepare_document_node_duplicate_response(
+    source: &str,
+    file_path: &str,
+    source_revision: usize,
+    node_id: &str,
+) -> Result<SidecarResponse, Box<dyn Error>> {
+    Ok(SidecarResponse::SourceCommandPlan {
+        source_command_plan: prepare_document_node_duplicate(
+            source,
+            file_path,
+            source_revision,
+            node_id,
+        )?,
+    })
+}
+
+pub(super) fn prepare_markdown_paste_response(
+    workspace: &WorkspaceInput,
+    file_path: &str,
+    start_offset: usize,
+    end_offset: usize,
+    markdown: &str,
+    math_conversion_mode: MathConversionMode,
+) -> Result<SidecarResponse, Box<dyn Error>> {
+    let source = workspace_source(workspace, file_path)?;
+    validate_paste_range(source, start_offset, end_offset)?;
+
+    let conversion = convert_markdown_to_typst_with_mode(markdown, math_conversion_mode)?;
+    let inline = !conversion.math.inline
+        || source_binding_is_available(workspace, file_path, start_offset, end_offset, "mi");
+    let display = !conversion.math.display
+        || source_binding_is_available(workspace, file_path, start_offset, end_offset, "mitex");
+    let markdown_paste_plan =
+        plan_markdown_paste(conversion, MarkdownMathBindings { inline, display });
+
+    Ok(SidecarResponse::MarkdownPastePlan {
+        markdown_paste_plan,
+    })
+}
+
+pub(super) fn prepare_content_paste_response(
+    workspace: &WorkspaceInput,
+    file_path: &str,
+    start_offset: usize,
+    end_offset: usize,
+    text: &str,
+    math_conversion_mode: MathConversionMode,
+) -> Result<SidecarResponse, Box<dyn Error>> {
+    let source = workspace_source(workspace, file_path)?;
+    validate_paste_range(source, start_offset, end_offset)?;
+    let bindings = markdown_math_bindings(
+        workspace,
+        file_path,
+        start_offset,
+        end_offset,
+        text,
+        math_conversion_mode,
+    )?;
+    Ok(SidecarResponse::ContentPastePlan {
+        content_paste_plan: prepare_content_paste_with_mode(text, bindings, math_conversion_mode)?,
+    })
+}
+
+pub(super) fn prepare_math_insertion_response(
+    workspace: &WorkspaceInput,
+    file_path: &str,
+    start_offset: usize,
+    end_offset: usize,
+    latex: &str,
+    placement: MathPlacement,
+    math_conversion_mode: MathConversionMode,
+) -> Result<SidecarResponse, Box<dyn Error>> {
+    let source = workspace_source(workspace, file_path)?;
+    validate_paste_range(source, start_offset, end_offset)?;
+    let binding = match placement {
+        MathPlacement::Inline => "mi",
+        MathPlacement::Display => "mitex",
+    };
+    let binding_available = math_conversion_mode == MathConversionMode::Mitex
+        && source_binding_is_available(workspace, file_path, start_offset, end_offset, binding);
+    let replacement = tylina_tinymist::create_math_insertion_source(
+        latex,
+        placement,
+        math_conversion_mode,
+        binding_available,
+    )?;
+    prepare_source_edit_response(source, start_offset, end_offset, &replacement, None)
+}
+
+pub(super) fn inspect_theorem_insertion_response(
+    workspace: &WorkspaceInput,
+    file_path: &str,
+    start_offset: usize,
+    end_offset: usize,
+    block_kind: TheorionBlockKind,
+    numbered: bool,
+) -> Result<SidecarResponse, Box<dyn Error>> {
+    validate_paste_range(
+        workspace_source(workspace, file_path)?,
+        start_offset,
+        end_offset,
+    )?;
+    Ok(SidecarResponse::TheoremInsertionInspection {
+        theorem_insertion_inspection: TheoremInsertionInspection {
+            binding_available: source_binding_is_available(
+                workspace,
+                file_path,
+                start_offset,
+                end_offset,
+                block_kind.binding(numbered),
+            ),
+        },
+    })
+}
+
+pub(super) fn prepare_theorem_insertion_response(
+    workspace: &WorkspaceInput,
+    file_path: &str,
+    start_offset: usize,
+    end_offset: usize,
+    block_kind: TheorionBlockKind,
+    numbered: bool,
+    variant: Option<tylina_tinymist::TheorionVariant>,
+) -> Result<SidecarResponse, Box<dyn Error>> {
+    validate_paste_range(
+        workspace_source(workspace, file_path)?,
+        start_offset,
+        end_offset,
+    )?;
+    let binding_available = source_binding_is_available(
+        workspace,
+        file_path,
+        start_offset,
+        end_offset,
+        block_kind.binding(numbered),
+    );
+    let snapshot = TinymistSourceMapper::compile(create_memory_workspace(workspace.clone())?)?;
+    Ok(SidecarResponse::SourceEditPlan {
+        source_edit_plan: snapshot.prepare_theorem_insertion(
+            file_path,
+            start_offset,
+            end_offset,
+            block_kind,
+            numbered,
+            binding_available,
+            variant,
+        )?,
+    })
+}
+
+fn validate_paste_range(
+    source: &str,
+    start_offset: usize,
+    end_offset: usize,
+) -> Result<(), Box<dyn Error>> {
+    if start_offset > end_offset
+        || end_offset > source.len()
+        || !source.is_char_boundary(start_offset)
+        || !source.is_char_boundary(end_offset)
+    {
+        return Err("paste range is not a valid UTF-8 source range".into());
+    }
+    Ok(())
+}
+
+fn markdown_math_bindings(
+    workspace: &WorkspaceInput,
+    file_path: &str,
+    start_offset: usize,
+    end_offset: usize,
+    markdown: &str,
+    math_conversion_mode: MathConversionMode,
+) -> Result<MarkdownMathBindings, Box<dyn Error>> {
+    let conversion = convert_markdown_to_typst_with_mode(markdown, math_conversion_mode)?;
+    Ok(MarkdownMathBindings {
+        inline: !conversion.math.inline
+            || source_binding_is_available(workspace, file_path, start_offset, end_offset, "mi"),
+        display: !conversion.math.display
+            || source_binding_is_available(workspace, file_path, start_offset, end_offset, "mitex"),
+    })
+}
+
+fn source_binding_is_available(
+    workspace: &WorkspaceInput,
+    file_path: &str,
+    start_offset: usize,
+    end_offset: usize,
+    binding: &str,
+) -> bool {
+    let mut probe_workspace = workspace.clone();
+    let Some(file) = probe_workspace
+        .files
+        .iter_mut()
+        .find(|file| file.path == file_path)
+    else {
+        return false;
+    };
+    let probe = format!("#{{ let _ = {binding} }}");
+    file.contents
+        .replace_range(start_offset..end_offset, &probe);
+
+    create_memory_workspace(probe_workspace)
+        .and_then(|workspace| TinymistSourceMapper::compile(workspace).map_err(Into::into))
+        .and_then(|snapshot| snapshot.success_document().map_err(Into::into))
+        .is_ok()
+}

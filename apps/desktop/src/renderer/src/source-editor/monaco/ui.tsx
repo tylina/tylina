@@ -320,6 +320,15 @@ export function MonacoSourceEditor({
       text: insertionRequest.text,
       forceMoveMarkers: true
     }])
+    const selectionOffset = insertionRequest.selectionOffset ?? insertionRequest.text.length
+    if (
+      Number.isInteger(selectionOffset) &&
+      selectionOffset >= 0 &&
+      selectionOffset <= insertionRequest.text.length
+    ) {
+      const caret = model.getPositionAt(insertionRequest.selection.start + selectionOffset)
+      editor.setPosition(caret)
+    }
     editor.pushUndoStop()
     if (isActive) {
       editor.focus()

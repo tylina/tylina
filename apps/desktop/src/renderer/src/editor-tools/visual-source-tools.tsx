@@ -15,6 +15,9 @@ import { useMermaidEditorController } from '../mermaid-editor/use-mermaid-editor
 import { MermaidEditorModal } from '../mermaid-editor/ui'
 import { useDocumentSetupController } from '../document-setup/use-document-setup-controller'
 import { DocumentSetupModal } from '../document-setup/ui'
+import { usePackagePrefixController } from '../package-tools/use-package-prefix-controller'
+import { useTheoremInsertionController } from '../package-tools/use-theorem-insertion-controller'
+import { PackagePrefixModal, TheoremSetupModal } from '../package-tools/ui'
 
 export function useVisualSourceTools({
   showApi,
@@ -54,6 +57,8 @@ export function useVisualSourceTools({
   const table = useTableEditorController(shared)
   const mermaid = useMermaidEditorController(shared)
   const documentSetup = useDocumentSetupController(shared)
+  const packagePrefix = usePackagePrefixController(shared)
+  const theorem = useTheoremInsertionController(shared)
 
   return {
     quiver,
@@ -61,13 +66,17 @@ export function useVisualSourceTools({
     table,
     mermaid,
     documentSetup,
+    packagePrefix,
+    theorem,
     onMathConversionModeChange,
     documentFocusRequest:
       quiver.documentFocusRequest +
       math.documentFocusRequest +
       table.documentFocusRequest +
       mermaid.documentFocusRequest +
-      documentSetup.documentFocusRequest
+      documentSetup.documentFocusRequest +
+      packagePrefix.documentFocusRequest +
+      theorem.documentFocusRequest
   }
 }
 
@@ -82,6 +91,8 @@ export function VisualSourceToolModals({
     table,
     mermaid,
     documentSetup,
+    packagePrefix,
+    theorem,
     onMathConversionModeChange
   } = tools
   return (
@@ -160,6 +171,28 @@ export function VisualSourceToolModals({
         onPreviewOnBlankDocumentChange={documentSetup.setPreviewOnBlankDocument}
         onClose={documentSetup.close}
         onApply={documentSetup.insert}
+      />
+      <PackagePrefixModal
+        isOpen={packagePrefix.isOpen}
+        model={packagePrefix.model}
+        state={packagePrefix.toolState}
+        onChange={packagePrefix.update}
+        onClose={packagePrefix.close}
+        onApply={packagePrefix.insert}
+      />
+      <TheoremSetupModal
+        isOpen={theorem.isConfigurationOpen}
+        mode={theorem.configurationMode}
+        blockKind={theorem.blockKind}
+        numbered={theorem.numbered}
+        variant={theorem.variant}
+        state={theorem.toolState}
+        inspectionError={theorem.inspectionError}
+        onBlockKindChange={theorem.updateBlockKind}
+        onNumberedChange={theorem.updateNumbered}
+        onVariantChange={theorem.updateVariant}
+        onClose={theorem.close}
+        onApply={theorem.insert}
       />
     </>
   )

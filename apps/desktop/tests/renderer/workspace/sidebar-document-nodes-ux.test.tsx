@@ -8,6 +8,10 @@ import type { DocumentNode, SourceRange } from '@tylina/document-intelligence'
 
 import { DocumentNodesTree } from '../../../src/renderer/src/workspace/document-nodes'
 import {
+  collectInitiallyExpandedNodeIds,
+  documentNodeDropPosition
+} from '../../../src/renderer/src/workspace/document-node-tree-model'
+import {
   documentNodeDragScrollDelta
 } from '../../../src/renderer/src/workspace/use-document-node-drag-auto-scroll'
 
@@ -33,6 +37,59 @@ afterEach(() => {
 })
 
 describe('workspace Nodes interaction resilience', () => {
+  test('starts call arguments collapsed while keeping structural roots expanded', () => {
+    const filePath = '/workspace/main.typ'
+    const range = createRange(filePath, 0, 1, 0)
+    const call = createNode({
+      id: 'call',
+      kind: 'code',
+      preview: '#stack(..)',
+      range,
+      children: [createNode({
+        id: 'call.arg',
+        kind: 'argument',
+        preview: '[A]',
+        range
+      })]
+    })
+    const list = createNode({
+      id: 'list',
+      kind: 'bulletItem',
+      preview: '- Parent',
+      range,
+      children: [createNode({
+        id: 'list.child',
+        kind: 'bulletItem',
+        preview: '- Child',
+        range
+      })]
+    })
+
+    expect(collectInitiallyExpandedNodeIds([call, list])).toEqual(new Set(['list']))
+  })
+
+  test('reserves content row edges for sibling drops and its center for nesting', () => {
+    const input = {
+      canMoveAsSibling: true,
+      canMoveInside: true,
+      top: 100,
+      height: 40
+    }
+    expect(documentNodeDropPosition({ ...input, clientY: 101 })).toBe('before')
+    expect(documentNodeDropPosition({ ...input, clientY: 120 })).toBe('inside')
+    expect(documentNodeDropPosition({ ...input, clientY: 139 })).toBe('after')
+    expect(documentNodeDropPosition({
+      ...input,
+      canMoveInside: false,
+      clientY: 139
+    })).toBe('after')
+    expect(documentNodeDropPosition({
+      ...input,
+      canMoveAsSibling: false,
+      clientY: 139
+    })).toBe('inside')
+  })
+
   test('computes immediate proportional edge scrolling without a hover delay', () => {
     expect(documentNodeDragScrollDelta({ clientY: 100, top: 100, bottom: 300 })).toBe(-16)
     expect(documentNodeDragScrollDelta({ clientY: 140, top: 100, bottom: 300 })).toBe(-3)
@@ -274,6 +331,7 @@ function createNestedNodes(
 
 function createNode({
   id,
+  kind = 'paragraph',
   preview,
   range,
   children = [],
@@ -281,6 +339,7 @@ function createNode({
   moveScope = 'root'
 }: {
   id: string
+  kind?: DocumentNode['kind']
   preview: string
   range: SourceRange
   children?: DocumentNode[]
@@ -290,11 +349,13 @@ function createNode({
   return {
     id,
     sourceRevision,
-    kind: 'paragraph',
+    kind,
     preview,
     range,
     children,
     movable: true,
+    duplicable: true,
+    insertableBelow: true,
     moveScope
   }
 }

@@ -500,6 +500,7 @@ function readyState(): SourceToolState {
     issue: null,
     draft: {
       filePath: '/workspace/main.typ', startOffset: 0, endOffset: 0, before: '',
+      selectionOffset: 0,
       replacement: '#table(columns: 2, [A], [B])'
     },
     pages: [{

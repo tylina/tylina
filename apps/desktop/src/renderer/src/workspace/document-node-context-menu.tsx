@@ -115,7 +115,7 @@ export function DocumentNodeContextMenu({
       </div>
       <DocumentNodeMenuButton
         action="duplicate-below"
-        disabled={busy || !node.movable}
+        disabled={busy || !node.duplicable}
         icon={<IconCopyPlus size={15} stroke={1.8} />}
         label={t('nodes.duplicateBelow')}
         onClick={() => run(() => onDuplicateBelow(node))}
@@ -151,7 +151,7 @@ export function DocumentNodeContextMenu({
       <div className="workspaceContextMenuSeparator" role="separator" />
       <DocumentNodeMenuButton
         action="insert-below"
-        disabled={busy || !node.movable}
+        disabled={busy || !node.insertableBelow}
         icon={<IconPlus size={15} stroke={1.8} />}
         label={t('nodes.addBelowShort')}
         shortcut="⌥↵"

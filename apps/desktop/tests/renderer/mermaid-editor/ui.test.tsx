@@ -122,6 +122,7 @@ function readyState(): SourceToolState {
       startOffset: 0,
       endOffset: 0,
       before: '',
+      selectionOffset: 0,
       replacement: '#{\n  import "@preview/merman:0.1.0": mermaid\n}'
     },
     pages: [{

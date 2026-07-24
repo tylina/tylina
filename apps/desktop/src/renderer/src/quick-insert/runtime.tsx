@@ -10,14 +10,22 @@ import {
   type KeyboardEvent
 } from 'react'
 import {
+  IconArrowsExchange2,
+  IconAt,
+  IconBold,
+  IconBook2,
   IconCode,
+  IconFileSettings,
+  IconHierarchy2,
+  IconItalic,
   IconLink,
   IconList,
-  IconMath,
+  IconOmega,
+  IconPackage,
   IconSearch,
-  IconSettings,
-  IconSitemap,
+  IconSquareRoot2,
   IconTable,
+  IconTag,
   IconTypography,
   type Icon
 } from '@tabler/icons-react'
@@ -47,19 +55,33 @@ import {
 
 type VisualTools = Pick<
   ReturnType<typeof useVisualSourceTools>,
-  'math' | 'table' | 'mermaid' | 'quiver' | 'documentSetup'
+  | 'math'
+  | 'table'
+  | 'mermaid'
+  | 'quiver'
+  | 'documentSetup'
+  | 'packagePrefix'
+  | 'theorem'
 >
 type QuickInsertActiveSurface = 'document' | 'source' | 'prefix'
 
 const ICONS: Record<QuickInsertIcon, Icon> = {
   text: IconTypography,
+  bold: IconBold,
+  italic: IconItalic,
   list: IconList,
-  math: IconMath,
+  formula: IconSquareRoot2,
   table: IconTable,
-  diagram: IconSitemap,
+  theorem: IconBook2,
+  mermaid: IconHierarchy2,
+  quiver: IconArrowsExchange2,
   code: IconCode,
   link: IconLink,
-  settings: IconSettings
+  label: IconTag,
+  reference: IconAt,
+  package: IconPackage,
+  'document-settings': IconFileSettings,
+  symbols: IconOmega
 }
 
 export function QuickInsertRuntime({
@@ -373,7 +395,9 @@ function resolveQuickInsertAnchorRect({
 
 function elementAnchorRect(element: Element | null): QuickInsertAnchorRect | null {
   if (!(element instanceof HTMLElement)) return null
+  if (element === document.body || element === document.documentElement) return null
   const rect = element.getBoundingClientRect()
+  if (rect.width >= window.innerWidth && rect.height >= window.innerHeight) return null
   return rect.width > 0 || rect.height > 0 ? rect : null
 }
 
@@ -422,7 +446,9 @@ function executeQuickInsertAction(
     table: visualTools.table,
     mermaid: visualTools.mermaid,
     quiver: visualTools.quiver,
-    'document-setup': visualTools.documentSetup
+    'document-setup': visualTools.documentSetup,
+    'package-prefix': visualTools.packagePrefix,
+    theorem: visualTools.theorem
   }
   tools[action.tool].open()
 }

@@ -5,6 +5,7 @@ use typst::syntax::{LinkedNode, Source, SyntaxKind, ast};
 use crate::{DocumentNode, DocumentNodeKind, SourceMappingError, source::position_for_offset};
 
 mod actions;
+mod arguments;
 mod edits;
 
 pub use actions::{
@@ -22,6 +23,8 @@ struct BuiltNode {
     kind: DocumentNodeKind,
     range: Range<usize>,
     movable: bool,
+    duplicable: bool,
+    insertable_below: bool,
     container_kind: NodeContainerKind,
     content_range: Option<Range<usize>>,
     children: Vec<BuiltNode>,
@@ -32,6 +35,8 @@ enum NodeContainerKind {
     Root,
     Content,
     ListBody,
+    ParenthesizedArguments,
+    ContentArguments,
 }
 
 struct NodeCandidate<'a> {
@@ -110,6 +115,8 @@ impl<'a> NodeTreeBuilder<'a> {
                 kind: candidate.kind,
                 range: candidate.range,
                 movable: true,
+                duplicable: true,
+                insertable_below: true,
                 container_kind,
                 content_range: None,
                 children,
@@ -152,46 +159,12 @@ impl<'a> NodeTreeBuilder<'a> {
             return Ok(children);
         }
 
-        let mut content_blocks = Vec::new();
-        for root in &candidate.roots {
-            collect_outer_content_blocks(root, &mut content_blocks);
-        }
-        for (index, block) in content_blocks.into_iter().enumerate() {
-            let id = format!(
-                "{tree_path}.content{index}:{}-{}",
-                block.range().start,
-                block.range().end
-            );
-            let mut content_children = Vec::new();
-            let mut content_range: Option<Range<usize>> = None;
-            for markup in block
-                .children()
-                .filter(|child| child.kind() == SyntaxKind::Markup)
-            {
-                content_range = Some(match content_range {
-                    Some(range) => range.start..markup.range().end,
-                    None => markup.range(),
-                });
-                content_children.extend(self.build_markup_nodes(
-                    &markup,
-                    Some(&id),
-                    &id,
-                    &format!("{tree_path}.content{index}"),
-                    NodeContainerKind::Content,
-                )?);
-            }
-            children.push(BuiltNode {
-                id,
-                parent_id: Some(parent_id.to_owned()),
-                move_scope: parent_id.to_owned(),
-                kind: DocumentNodeKind::Content,
-                range: block.range(),
-                movable: false,
-                container_kind: NodeContainerKind::Content,
-                content_range,
-                children: content_children,
-            });
-        }
+        children.extend(arguments::build_structural_children(
+            self,
+            &candidate.roots,
+            parent_id,
+            tree_path,
+        )?);
         Ok(children)
     }
 
@@ -211,6 +184,8 @@ impl<'a> NodeTreeBuilder<'a> {
                 end,
             },
             movable: node.movable,
+            duplicable: node.duplicable,
+            insertable_below: node.insertable_below,
             children: node
                 .children
                 .iter()
@@ -304,6 +279,8 @@ fn insert_nested_semantic_node(
             kind: semantic.kind,
             range: semantic.range.clone(),
             movable: false,
+            duplicable: false,
+            insertable_below: false,
             container_kind: node.container_kind,
             content_range: None,
             children: semantic_children,
@@ -447,16 +424,6 @@ fn pending_kind(roots: &[LinkedNode]) -> DocumentNodeKind {
 
 fn contains_error(node: &LinkedNode) -> bool {
     node.kind() == SyntaxKind::Error || node.children().any(|child| contains_error(&child))
-}
-
-fn collect_outer_content_blocks<'a>(node: &LinkedNode<'a>, blocks: &mut Vec<LinkedNode<'a>>) {
-    for child in node.children() {
-        if child.kind() == SyntaxKind::ContentBlock {
-            blocks.push(child);
-        } else {
-            collect_outer_content_blocks(&child, blocks);
-        }
-    }
 }
 
 fn source_preview(source: &str, range: &Range<usize>) -> String {

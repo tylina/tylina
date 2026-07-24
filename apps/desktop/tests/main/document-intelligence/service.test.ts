@@ -102,6 +102,8 @@ describe('desktop document intelligence service', () => {
       preview: '= Hello',
       range,
       movable: true,
+      duplicable: true,
+      insertableBelow: true,
       children: []
     }
     const documentNodeMovePlan = {
@@ -168,6 +170,9 @@ describe('desktop document intelligence service', () => {
       })),
       prepareLinkEdit: vi.fn(async () => ({ replacement: '#link("url")[title]' })),
       prepareDocumentSetup: vi.fn(async () => ({ replacement: '#set page(paper: "a4")' })),
+      preparePackagePrefix: vi.fn(async () => ({ replacement: '#import "@preview/cetz:0.5.2"' })),
+      inspectTheoremInsertion: vi.fn(async () => ({ bindingAvailable: false })),
+      prepareTheoremInsertion: vi.fn(async () => ({ replacement: '#theorem[Title][Body]' })),
       documentTargetForSourceOffset: vi.fn(async () => ({ kind: 'text' as const, range })),
       inspectDocumentContext: vi.fn(async () => ({
         kind: 'paragraph' as const,

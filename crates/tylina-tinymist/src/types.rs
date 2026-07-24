@@ -107,6 +107,7 @@ pub enum DocumentNodeKind {
     Import,
     Include,
     Code,
+    Argument,
     Content,
     Comment,
     Error,
@@ -124,6 +125,8 @@ pub struct DocumentNode {
     pub preview: String,
     pub range: SourceRange,
     pub movable: bool,
+    pub duplicable: bool,
+    pub insertable_below: bool,
     pub children: Vec<DocumentNode>,
 }
 

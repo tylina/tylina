@@ -73,6 +73,7 @@ function readyState(): SourceToolState {
       startOffset: 0,
       endOffset: 0,
       before: '',
+      selectionOffset: 0,
       replacement: '#set page(paper: "a4")'
     },
     pages: [{

@@ -61,6 +61,8 @@ export function createApplicationMenuTemplate({
   onOpenTableEditor,
   onOpenMermaidEditor,
   onOpenQuickInsert,
+  onOpenPackagePrefix,
+  onOpenTheoremInsertion,
   onOpenDocumentSetup,
   onInsertContent,
   onPasteClipboardImage,
@@ -129,6 +131,8 @@ export function createApplicationMenuTemplate({
   onOpenTableEditor: () => void
   onOpenMermaidEditor: () => void
   onOpenQuickInsert: () => void
+  onOpenPackagePrefix: () => void
+  onOpenTheoremInsertion: () => void
   onOpenDocumentSetup: () => void
   onInsertContent: (command: InsertMarkupCommand) => void
   onPasteClipboardImage: () => void
@@ -366,6 +370,8 @@ export function createApplicationMenuTemplate({
       submenu: createInsertSubmenu({
         locale,
         onOpenQuickInsert,
+        onOpenPackagePrefix,
+        onOpenTheoremInsertion,
         onInsertContent,
         onPasteClipboardImage,
         onInsertLocalImage,
@@ -539,6 +545,8 @@ function createOpenRecentSubmenu({
 function createInsertSubmenu({
   locale,
   onOpenQuickInsert,
+  onOpenPackagePrefix,
+  onOpenTheoremInsertion,
   onInsertContent,
   onPasteClipboardImage,
   onInsertLocalImage,
@@ -552,6 +560,8 @@ function createInsertSubmenu({
 }: {
   locale: AppLocale
   onOpenQuickInsert: () => void
+  onOpenPackagePrefix: () => void
+  onOpenTheoremInsertion: () => void
   onInsertContent: (command: InsertMarkupCommand) => void
   onPasteClipboardImage: () => void
   onInsertLocalImage: () => void
@@ -576,6 +586,10 @@ function createInsertSubmenu({
       label: translate(locale, 'menu.quickInsert'),
       accelerator: 'CmdOrCtrl+Shift+I',
       click: onOpenQuickInsert
+    },
+    {
+      label: translate(locale, 'menu.packagePrefix'),
+      click: onOpenPackagePrefix
     },
     { type: 'separator' },
     {
@@ -642,6 +656,10 @@ function createInsertSubmenu({
     },
     insert('menu.quote', 'quote'),
     insert('menu.footnote', 'footnote'),
+    {
+      label: translate(locale, 'menu.theoremBlock'),
+      click: onOpenTheoremInsertion
+    },
     insert('menu.outline', 'outline'),
     { type: 'separator' },
     {

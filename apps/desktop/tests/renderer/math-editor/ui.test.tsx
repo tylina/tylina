@@ -133,6 +133,7 @@ function readyState(): SourceToolState {
       startOffset: 0,
       endOffset: 0,
       before: '',
+      selectionOffset: 0,
       replacement: '#mi(`x^2`)'
     },
     pages: [{

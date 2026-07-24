@@ -113,6 +113,111 @@ describe('Tinymist sidecar document nodes', () => {
     }
   }, 60_000)
 
+  test('moves compiled positional and adjacent content arguments within their AST scopes', async () => {
+    const source = [
+      '#let lesson-tag(body, color: black) = body',
+      '#let cols(..children) = children.pos().join()',
+      '',
+      '#stack(',
+      '  dir: ltr,',
+      '  spacing: 0.5em,',
+      '  lesson-tag([Planar]),',
+      '  lesson-tag([NP-hard]),',
+      '  lesson-tag([Scheduling]),',
+      ')',
+      '',
+      '#cols[col 1][col 2]',
+      '',
+      '#cols[only]'
+    ].join('\n')
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: { [mainFilePath]: source }
+    })
+    const client = createTinymistSidecarClient({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const nodes = await client.documentNodes({ workspace, filePath: mainFilePath })
+      const movableArguments = flattenNodes(nodes).filter(
+        (node) => node.kind === 'argument' && node.movable
+      )
+      expect(movableArguments.map((node) => node.preview)).toEqual([
+        'lesson-tag([Planar])',
+        'lesson-tag([NP-hard])',
+        'lesson-tag([Scheduling])'
+      ])
+      expect(movableArguments.every(
+        (node) => node.duplicable && !node.insertableBelow
+      )).toBe(true)
+
+      const movePlan = await client.prepareDocumentNodeMove({
+        workspace,
+        filePath: mainFilePath,
+        nodeId: movableArguments[0].id,
+        targetId: movableArguments[2].id,
+        position: 'after'
+      })
+      expect(movePlan).not.toBeNull()
+      const moved = applyPlan(source, movePlan!)
+      expect(moved.indexOf('NP-hard')).toBeLessThan(moved.indexOf('Scheduling'))
+      expect(moved.indexOf('Scheduling')).toBeLessThan(moved.indexOf('Planar'))
+
+      const cols = nodes.find((node) => node.preview.startsWith('#cols'))!
+      const contentArguments = cols.children.filter(
+        (node) => node.kind === 'content' && node.movable
+      )
+      expect(contentArguments.map((node) => node.preview)).toEqual(['[col 1]', '[col 2]'])
+      expect(contentArguments[0].moveScope).toBe(contentArguments[1].moveScope)
+      expect(contentArguments.every(
+        (node) => node.duplicable && !node.insertableBelow
+      )).toBe(true)
+
+      const insidePlan = await client.prepareDocumentNodeMove({
+        workspace,
+        filePath: mainFilePath,
+        nodeId: contentArguments[0].id,
+        targetId: contentArguments[1].id,
+        position: 'inside'
+      })
+      expect(insidePlan).not.toBeNull()
+      expect(applyPlan(source, insidePlan!)).toContain(
+        '#cols[col 2\n\n[col 1]]'
+      )
+
+      const duplicatePlan = await client.prepareDocumentNodeDuplicate({
+        workspace,
+        filePath: mainFilePath,
+        nodeId: contentArguments[1].id
+      })
+      expect(duplicatePlan).not.toBeNull()
+      expect(applyPlan(source, duplicatePlan!)).toContain(
+        '#cols[col 1][col 2][col 2]'
+      )
+
+      const single = nodes.find((node) => node.preview === '#cols[only]')!.children[0]
+      expect(single).toMatchObject({
+        kind: 'content',
+        movable: false,
+        duplicable: true,
+        insertableBelow: false
+      })
+      const singleDuplicatePlan = await client.prepareDocumentNodeDuplicate({
+        workspace,
+        filePath: mainFilePath,
+        nodeId: single.id
+      })
+      expect(singleDuplicatePlan).not.toBeNull()
+      expect(applyPlan(source, singleDuplicatePlan!)).toContain('#cols[only][only]')
+    } finally {
+      client.dispose()
+    }
+  }, 60_000)
+
   test('changes list hierarchy only for provider-confirmed node identities', async () => {
     const source = '- 😀 Parent\n- Child\n  - Grandchild\n- Tail'
     const workspace = createWorkspaceState({

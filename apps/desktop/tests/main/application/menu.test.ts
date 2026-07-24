@@ -18,6 +18,8 @@ describe('application menu', () => {
     const onOpenTableEditor = vi.fn()
     const onOpenMermaidEditor = vi.fn()
     const onOpenQuickInsert = vi.fn()
+    const onOpenPackagePrefix = vi.fn()
+    const onOpenTheoremInsertion = vi.fn()
     const onOpenDocumentSetup = vi.fn()
     const onInsertContent = vi.fn()
     const onPasteClipboardImage = vi.fn()
@@ -107,6 +109,8 @@ describe('application menu', () => {
       onOpenTableEditor,
       onOpenMermaidEditor,
       onOpenQuickInsert,
+      onOpenPackagePrefix,
+      onOpenTheoremInsertion,
       onOpenDocumentSetup,
       onInsertContent,
       onPasteClipboardImage,
@@ -190,6 +194,7 @@ describe('application menu', () => {
     const insertItems = expectSubmenuItems(menu.find((item) => item.label === 'Insert'))
     expect(insertItems.map((item) => item.label ?? item.type)).toEqual([
       'Quick Insert…',
+      'Package Preamble…',
       'separator',
       'Heading',
       'Bullet List',
@@ -210,6 +215,7 @@ describe('application menu', () => {
       'Table',
       'Quote',
       'Footnote',
+      'Theorem Environments…',
       'Outline',
       'separator',
       'Symbol Picker…',
@@ -219,6 +225,8 @@ describe('application menu', () => {
     const quickInsertItem = insertItems[0]
     expect(quickInsertItem.accelerator).toBe('CmdOrCtrl+Shift+I')
     quickInsertItem.click?.({} as never, undefined as never, {} as never)
+    insertItems.find((item) => item.label === 'Package Preamble…')
+      ?.click?.({} as never, undefined as never, {} as never)
     const headingItems = expectSubmenuItems(
       insertItems.find((item) => item.label === 'Heading')
     )
@@ -251,6 +259,8 @@ describe('application menu', () => {
       ?.click?.({} as never, undefined as never, {} as never)
     insertItems.find((item) => item.label === 'Mermaid Diagram…')
       ?.click?.({} as never, undefined as never, {} as never)
+    insertItems.find((item) => item.label === 'Theorem Environments…')
+      ?.click?.({} as never, undefined as never, {} as never)
     expect(onInsertContent.mock.calls).toEqual([
       ['heading-1'],
       ['inline-math'],
@@ -264,6 +274,8 @@ describe('application menu', () => {
     expect(onOpenMathEditor).toHaveBeenCalledOnce()
     expect(onOpenTableEditor).toHaveBeenCalledOnce()
     expect(onOpenQuickInsert).toHaveBeenCalledOnce()
+    expect(onOpenPackagePrefix).toHaveBeenCalledOnce()
+    expect(onOpenTheoremInsertion).toHaveBeenCalledOnce()
     expect(onPasteClipboardImage).toHaveBeenCalledOnce()
     expect(onInsertLocalImage).toHaveBeenCalledOnce()
 

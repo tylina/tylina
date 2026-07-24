@@ -15,6 +15,7 @@ export interface SourceToolPlannedEdit {
   startOffset: number
   endOffset: number
   replacement: string
+  selectionOffset: number
   before: string
 }
 
@@ -37,12 +38,16 @@ export function createSourceToolPlannedEdit({
   }
   const startOffset = plan.replaceStartOffset ?? session.target.startOffset
   const endOffset = plan.replaceEndOffset ?? session.target.endOffset
+  const selectionOffset = plan.selectionOffset ?? plan.replacement.length
   if (
     !Number.isInteger(startOffset) ||
     !Number.isInteger(endOffset) ||
     startOffset < 0 ||
     endOffset < startOffset ||
-    endOffset > source.length
+    endOffset > source.length ||
+    !Number.isInteger(selectionOffset) ||
+    selectionOffset < 0 ||
+    selectionOffset > plan.replacement.length
   ) {
     throw new Error('provider returned an invalid visual tool source edit')
   }
@@ -52,6 +57,7 @@ export function createSourceToolPlannedEdit({
     startOffset,
     endOffset,
     replacement: plan.replacement,
+    selectionOffset,
     before: source.slice(startOffset, endOffset)
   }
 }

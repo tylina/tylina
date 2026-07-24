@@ -42,6 +42,7 @@ export function documentNodeIcon(kind: DocumentNode['kind']): typeof IconPilcrow
   if (kind === 'import') return IconFileImport
   if (kind === 'include') return IconFileArrowRight
   if (kind === 'code') return IconBraces
+  if (kind === 'argument') return IconBraces
   if (kind === 'content') return IconBox
   if (kind === 'comment') return IconMessageCode
   if (kind === 'error') return IconAlertTriangle
@@ -61,7 +62,11 @@ export function collectInitiallyExpandedNodeIds(
 ): Set<string> {
   const expanded = new Set<string>()
   for (const node of nodes) {
-    if (node.children.length > 0 && depth === 0) expanded.add(node.id)
+    const isArgumentProjection = node.children.length > 0 &&
+      node.children.every((child) => child.kind === 'argument' || child.kind === 'content')
+    if (node.children.length > 0 && depth === 0 && !isArgumentProjection) {
+      expanded.add(node.id)
+    }
     for (const childId of collectInitiallyExpandedNodeIds(node.children, depth + 1)) {
       expanded.add(childId)
     }
@@ -177,6 +182,28 @@ export function sourceRangesOverlap(left: SourceRange, right: SourceRange): bool
   return left.filePath === right.filePath &&
     left.start.offset < right.end.offset &&
     right.start.offset < left.end.offset
+}
+
+export function documentNodeDropPosition({
+  canMoveAsSibling,
+  canMoveInside,
+  clientY,
+  top,
+  height
+}: {
+  canMoveAsSibling: boolean
+  canMoveInside: boolean
+  clientY: number
+  top: number
+  height: number
+}): 'before' | 'after' | 'inside' | null {
+  if (!canMoveAsSibling) return canMoveInside ? 'inside' : null
+  const normalizedHeight = Math.max(1, height)
+  const relativeY = (clientY - top) / normalizedHeight
+  if (!canMoveInside) return relativeY < 0.5 ? 'before' : 'after'
+  if (relativeY < 0.25) return 'before'
+  if (relativeY > 0.75) return 'after'
+  return 'inside'
 }
 
 export function fileBasename(filePath: string): string {

@@ -28,6 +28,9 @@ Typst/Tinymist syntax、semantic query 与标准 source/workspace edit 是唯一
   identity 与 move scope 同时绑定 file 和 source revision，renderer 不能缓存后拿它匹配新 source，
   也不能用 source preview 重建节点。匹配同 revision 的编译产物只能通过 native element span 细化 semantic kind，
   parser tree、exact source range 与 canonical ownership 不变。
+- Argument projection 直接读取真实 `ast::Arg` 与 delimiter token。
+  连续 positional arguments 和连续 trailing content arguments 只能在各自的 AST sibling group 中移动或复制；
+  named、spread 与跨 delimiter group 操作必须拒绝。Renderer 不能扫描逗号、括号或函数名建立参数 scope。
 - Lens、Document marker 与插入工具提交 candidate replacement 前统一请求 Typst-aware source edit plan；
   词法/语法边界、必要 separator、最终 replacement 与可选 AST-confirmed expanded edit range 由 provider 生成，边界层把 UTF-8 range 转为 UTF-16，
   renderer 只校验当前 snapshot 并执行 plan。Draft preview 与 canonical commit 必须使用同一 plan，不能分别维护空格或 delimiter 规则。
@@ -130,7 +133,9 @@ main 映射 Draft 的真实存储路径、显示原生 dialog、写入导出数�
 - rendered hit、source range、target、caret 和 selection box 映射；
 - 当前成功编译文档中的 bibliography keys/titles，以及 Typst-valid citation source 表达；
 - 不依赖成功编译的 Typst syntax node projection，
-  以及同一 syntax container 内的 sibling move/duplicate plan。
+  以及 provider 证明的 syntax container 或 argument group 内 sibling move/duplicate plan；
+- active-file-scoped package prefix plan、exact-target Theorion environment insertion plan，
+  以及通过真实 Typst compile probe 得到的 selected-binding availability。
 
 Mock provider 只验证消费边界。生产完成标准必须使用真实 sidecar 或真实 Tinymist/Typst。
 
@@ -148,6 +153,12 @@ duplicate planning 也必须按 opaque identity 找回节点，
 并从同 scope 的 AST ranges 取得 sibling separator；
 两者都返回可审计的 source plan。
 Sidecar 不能按名字、源码摘要或字符形状执行 move/duplicate。
+Package prefix planning 只从固定 catalog 生成 import/setup source，
+并通过 semantic prefix position 插入 active file；
+Theorion environment kind 与编号模式来自显式 enum，
+其 binding 由 exact workspace 中的真实 compile probe 判断。
+缺失 binding 时，Theorion bootstrap 与所选环境 body 必须属于同一个 source plan。
+这些工具不能按 source substring 或正则判断 import、binding 或 insertion range。
 
 同一进程中的 universe 共享 HTTP package registry；同一 package spec 的首次解析串行完成，缓存目录完全就绪后才允许其它 compile 使用。不同 package 的解析不互相阻塞。
 

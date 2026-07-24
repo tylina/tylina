@@ -22,6 +22,65 @@ afterEach(() => {
 })
 
 describe('workspace document nodes tool', () => {
+  test('uses provider capabilities instead of treating every node action as movement', async () => {
+    const source = '#cols[only]'
+    const state = createInitialEditorState(source)
+    const filePath = state.workspace.mainFilePath
+    const argument = createNode({
+      id: 'root.0.arg0',
+      kind: 'content',
+      preview: '[only]',
+      range: createRange(filePath, 5, source.length, 0),
+      movable: false,
+      duplicable: true,
+      insertableBelow: false
+    })
+    const onDuplicateBelow = vi.fn(async () => ({ status: 'applied' as const }))
+    const onInsertBelow = vi.fn(async () => ({ status: 'applied' as const }))
+    const container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+
+    await act(async () => root?.render(
+      <DocumentNodesTree
+        nodes={[argument]}
+        filePath={filePath}
+        source={source}
+        sourceRevision={state.workspace.sourceRevision}
+        selectedSourceRange={null}
+        onNavigate={vi.fn()}
+        onPreview={vi.fn()}
+        onCopy={vi.fn()}
+        onOpenInLens={vi.fn(async () => ({ status: 'unavailable' as const }))}
+        onPreviewMove={vi.fn(async () => undefined)}
+        onCancelMovePreview={vi.fn()}
+        onMove={vi.fn(async () => ({ status: 'noop' as const }))}
+        onChangeHierarchy={vi.fn(async () => ({ status: 'noop' as const }))}
+        onDuplicateBelow={onDuplicateBelow}
+        onInsertBelow={onInsertBelow}
+      />
+    ))
+
+    act(() => container.querySelector<HTMLElement>('[data-document-node-id]')
+      ?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true })))
+    const duplicate = container.querySelector<HTMLButtonElement>(
+      '[data-node-action="duplicate-below"]'
+    )!
+    const insert = container.querySelector<HTMLButtonElement>(
+      '[data-node-action="insert-below"]'
+    )!
+    expect(duplicate.disabled).toBe(false)
+    expect(insert.disabled).toBe(true)
+    expect(container.querySelector('.documentNodeGrip')?.getAttribute('draggable')).toBe('false')
+
+    await act(async () => {
+      duplicate.click()
+      await Promise.resolve()
+    })
+    expect(onDuplicateBelow).toHaveBeenCalledOnce()
+    expect(onInsertBelow).not.toHaveBeenCalled()
+  })
+
   test('dismisses the node action toast instead of leaving it in the sidebar', async () => {
     vi.useFakeTimers()
     try {
@@ -305,6 +364,7 @@ describe('workspace document nodes tool', () => {
       range: createRange(filePath, 22, source.length, 4),
       children: [createNode({
         id: 'root.2.content', kind: 'content', preview: '[Caption]', movable: false,
+        duplicable: false, insertableBelow: false,
         moveScope: 'root.2', range: createRange(filePath, 30, source.length, 4),
         children: [createNode({
           id: 'root.2.caption', kind: 'paragraph', preview: 'Caption',
@@ -666,6 +726,8 @@ function createNode({
   range,
   children = [],
   movable = true,
+  duplicable = true,
+  insertableBelow = true,
   moveScope = 'root',
   sourceRevision = 0
 }: {
@@ -675,10 +737,23 @@ function createNode({
   range: SourceRange
   children?: DocumentNode[]
   movable?: boolean
+  duplicable?: boolean
+  insertableBelow?: boolean
   moveScope?: string
   sourceRevision?: number
 }): DocumentNode {
-  return { id, sourceRevision, kind, preview, range, children, movable, moveScope }
+  return {
+    id,
+    sourceRevision,
+    kind,
+    preview,
+    range,
+    children,
+    movable,
+    duplicable,
+    insertableBelow,
+    moveScope
+  }
 }
 
 function createRange(
