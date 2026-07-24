@@ -292,22 +292,55 @@ render generation 在 pointer down/up 之间变化不能吞掉仍在 click toler
 
 ### Pointer 上下文 chrome
 
-Document 的选区工具条、普通块类型入口与空段落快速插入按钮是同一套 pointer-owned transient state，不进入 canonical selection、history 或 compile queue。
-它们只在鼠标移动、单击或拖选建立 pointer modality 后显示；纯键盘建立的 caret/selection 不主动弹出。普通块入口默认关闭；关闭模式不能发起普通块 target probe，也不影响选区工具条与空段落快速插入。
-设置菜单把关闭放在第一项，并可开启 caret、立即 hover 或停驻 500ms hover 模式。caret 模式缓存当前折叠 caret 的 provider context 与 rendered boxes；
-缓存只随 caret、source revision 或 render generation 变化，pointer movement 只做本地 boxes proximity 判断，不能触发 provider。
+Document 的选区操作行、普通块类型入口与空段落快速插入按钮，
+是同一套 pointer-owned transient state，
+不进入 canonical selection、history 或 compile queue。
+键盘方向导航建立的 visible structure selection 另保留一行被动语义摘要；
+普通 Shift 文本扩选和 caret 不主动弹出。
+鼠标靠近选区或摘要时，同一浮层才挂载选区操作行，
+离开后收回操作行并保留仍有效的键盘 structure 摘要。
+selection action 已经出现后，pointer 从选区跨越布局间隙移向浮层时不能立即卸载。
+pointer 持续移动会刷新本地 idle 保留期；
+pointer 或 focus 在浮层内时保持挂载，离开并停止后才收回 action row。
+这条路径不能增加 selection/provider 检查频率，也不能延迟 Document input。
+鼠标建立的其它 selection 只在 pointer 靠近时显示展开浮层。
+普通块入口默认关闭；
+关闭模式不能发起普通块 target probe，也不影响选区浮层与空段落快速插入。
+设置菜单把关闭放在第一项，并可开启 caret、立即 hover 或停驻 500ms hover 模式。
+caret 模式缓存当前折叠 caret 的 provider context 与 rendered boxes；
+缓存只随 caret、source revision 或 render generation 变化；
+pointer movement 只做本地 boxes proximity 判断，不能触发 provider。
 两种 hover 模式才通过 rendered hit 选择 block，延迟模式的新 movement 取消 timer 并失效旧 async chain。
-新的 hover probe 只有解析出另一个有效 source-backed target 时才替换最后一个有效 target；无映射、无结构、空 boxes、pending 或失败的 probe 都保留旧 target。
+新的 hover probe 只有解析出另一个有效 source-backed target 时才替换最后一个有效 target；
+无映射、无结构、空 boxes、pending 或失败的 probe 都保留旧 target。
 未展开块入口仍由 KeyDown、Input、Paste、CompositionStart 或离开 Document surface 清除；
-已展开块菜单锁定 captured target，pointer move/leave 不清除，只有 outside pointerdown、Escape、window blur 或执行 action 才解除。
-普通块入口与正文的水平间距按 Typst 页面坐标定义，并在 renderer 中转换为当前页面宽度百分比；页面缩放时等比变化，不使用固定 CSS 像素。
+已展开块菜单锁定 captured target，pointer move/leave 不清除；
+只有 outside pointerdown、Escape、window blur 或执行 action 才解除。
+普通块入口与正文的水平间距按 Typst 页面坐标定义，
+并在 renderer 中转换为当前页面宽度百分比；
+页面缩放时等比变化，不使用固定 CSS 像素。
 
 - 非折叠 selection 使用当前 exact source range，并显示 provider 返回的 block/style 状态；
+  exact range 若对应 Typst AST 确认的函数调用，
+  provider 额外返回 callee、typed argument kind、紧凑预览、
+  argument range 与 value range。摘要最多直接展示两个未截断的非 content 参数，
+  content argument 和其余参数只显示数量；renderer 不从 source 字符串恢复这些结构；
+  短 named value 只有点击后才进入自适应宽度的 inline Source Lens input。
+  draft preview 保留原 selection boxes；
+  Enter 确认并 blur，Escape 取消，外部 blur 对有效 draft 确认、对无效 draft 恢复。
+  新增或删除 named argument 必须由 exact function-call AST provider 计划，
+  请求与返回在 UTF-16 editor offset 和 UTF-8 Rust offset 之间按 source 转换；
+  provider pending 期间 selection 或 revision 改变时丢弃结果。
+  新增 plan 先成为覆盖完整 function call 的 inline Source Lens draft，
+  canonical source 在该 exact draft 真实编译成功前保持不变；
+  编译失败时恢复原调用、原 selection 与 rendered boxes。
+  完整 table selection 的列数与行数来自 table inspection；
+  外层 figure 的 function arguments 不能冒充 table arguments；
 - 选区更多菜单的复制、剪切只读取当前 canonical range；
   “在节点中显示”展开侧栏，再按同 file/revision 的 exact 或最深 containing provider range 反向同步；
   列表层级操作来自 provider context。
   只有 selection 与 provider block range exact 相等且仍有当前 rendered boxes 时，
-  才显示整块删除与下方新增；局部 selection 不获得结构操作；
+  才显示复制到下方、整块删除与下方新增；局部 selection 不获得结构操作；
 - caret 模式由当前 caret 的 exact source range 请求 Typst AST/provider block range/type，并缓存对应 rendered boxes；
   立即或延迟 hover 模式才先用当前 artifact 的 rendered hit 解析 source range。命令只对捕获的 source revision 和范围生效；
 - 折叠 caret 位于 provider 通过当前 compiled `LinkElem` 与 source AST 共同确认的可直接编辑链接时，缓存链接模型、完整 source range 与 rendered boxes；

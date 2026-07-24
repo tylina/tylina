@@ -12,11 +12,13 @@ export function applySourceLensPreviewDraft(
   {
     sessionId,
     range,
-    replacement
+    replacement,
+    retainedSelectionRange
   }: {
     sessionId: number
     range: SourceRange
     replacement: string
+    retainedSelectionRange?: SourceRange
   }
 ): EditorState {
   const activePatch =
@@ -93,7 +95,7 @@ export function applySourceLensPreviewDraft(
     documentAnchor: null,
     compileStatus: 'compiling',
     compileError: null,
-    selectedSourceRange: range,
+    selectedSourceRange: retainedSelectionRange ?? range,
     selectionLadderStack: [],
     selectedRenderedPositions: state.selectedRenderedPositions.map((position) => ({
       ...position

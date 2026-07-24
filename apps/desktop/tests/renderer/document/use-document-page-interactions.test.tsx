@@ -369,6 +369,53 @@ describe('Document page interactions', () => {
     expect(stateRef.current.documentSelectionFocusOffset).toBe(5)
   })
 
+  test('exposes only the active drag window for deferring semantic inspection', async () => {
+    const state = renderState(createInitialEditorState('Alpha Omega'))
+    const stateRef = { current: state }
+    const pendingRange = new Promise<never>(() => undefined)
+    const controllerRef: { current: DocumentPageInteractions | null } = { current: null }
+    const container = document.createElement('div')
+    root = createRoot(container)
+
+    await act(async () => {
+      root?.render(
+        <PageInteractionHarness
+          stateRef={stateRef}
+          documentIntelligence={{
+            resolveSourceRangeForHit: vi.fn(() => pendingRange),
+            documentTargetForSourceOffset: vi.fn()
+          } as unknown as TylinaApi['documentIntelligence']}
+          onController={(nextController) => {
+            controllerRef.current = nextController
+          }}
+        />
+      )
+    })
+
+    await act(async () => {
+      controllerRef.current?.handlePreviewPageDragStart({
+        pageIndex: 0,
+        pagePoint: { x: 10, y: 20 },
+        clientPoint: { x: 10, y: 20 },
+        shiftKey: false
+      })
+      controllerRef.current?.handlePreviewPageDragMove({
+        pageIndex: 0,
+        pagePoint: { x: 80, y: 20 },
+        clientPoint: { x: 80, y: 20 },
+        shiftKey: false
+      })
+    })
+
+    expect(controllerRef.current?.isDocumentDragSelectionActive).toBe(true)
+
+    await act(async () => {
+      controllerRef.current?.handlePreviewPageDragCancel()
+    })
+
+    expect(controllerRef.current?.isDocumentDragSelectionActive).toBe(false)
+  })
+
   test('uses the provider point target to select a complete visual structure', async () => {
     const state = renderState(createInitialEditorState('#sym.AA '))
     const pointRange = sourceRange(state, 4, 4)

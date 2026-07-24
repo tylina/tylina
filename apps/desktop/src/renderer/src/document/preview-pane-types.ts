@@ -34,6 +34,9 @@ import type { DocumentPointerPagePoint } from './use-document-context-pointer'
 import type { DocumentLinkEditorTarget } from './use-document-link-editor'
 import type { DocumentFindOverlayBox } from './find/use-document-find'
 import type { QuickInsertInvocation } from '../quick-insert/model'
+import type {
+  DocumentFunctionArgumentEditor
+} from './use-document-function-argument-editor'
 
 export interface PreviewPagePoint extends DocumentPointerPagePoint {}
 
@@ -75,6 +78,7 @@ export interface PreviewPaneProps {
   caretMappingPending?: boolean
   caretPresentationKey?: string | null
   selectionMappingPending?: boolean
+  showSelectionSummary?: boolean
   renderedFeedbackScrollAlignment?: DocumentScrollAlignment
   renderedFeedbackRevealKey?: string | null
   sourceLensDraft: SourceLensDraft | null
@@ -109,6 +113,7 @@ export interface PreviewPaneProps {
   onPageDragStart?: (hit: PreviewPagePointerPoint) => void
   onPageDragMove?: (hit: PreviewPagePointerPoint) => void
   onPageDragEnd?: (hit: PreviewPagePointerPoint) => Promise<void>
+  onPageDragCancel?: () => void
   onPageDoubleClick?: (hit: PreviewPagePoint) => void
   onKeyDown?: (event: KeyboardEvent<HTMLElement>) => void
   onCopy?: (event: ReactClipboardEvent<HTMLElement>) => void
@@ -123,6 +128,7 @@ export interface PreviewPaneProps {
   onOpenSourceLens?: () => void
   contextChromeEnabled?: boolean
   selectionContext?: DocumentContext | null
+  functionArgumentEditor?: DocumentFunctionArgumentEditor
   selectionBlockTarget?: DocumentContextChromeTarget | null
   hoverContextTarget?: DocumentContextChromeTarget | null
   linkEditorTarget?: DocumentLinkEditorTarget | null

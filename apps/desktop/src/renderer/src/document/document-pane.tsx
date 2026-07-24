@@ -48,6 +48,9 @@ import type {
   DocumentLinkTarget,
   SourceCommandKind
 } from '@tylina/document-intelligence'
+import type {
+  DocumentFunctionArgumentEditor
+} from './use-document-function-argument-editor'
 
 export interface DocumentPaneProps {
   state: EditorState
@@ -101,6 +104,7 @@ export interface DocumentPaneProps {
   onPageDragStart: (hit: PreviewPagePointerPoint) => void
   onPageDragMove: (hit: PreviewPagePointerPoint) => void
   onPageDragEnd: (hit: PreviewPagePointerPoint) => Promise<void>
+  onPageDragCancel: () => void
   onPageDoubleClick: (hit: PreviewPagePoint) => void
   onKeyDown: (event: KeyboardEvent<HTMLElement>) => void
   onCopy: (event: ReactClipboardEvent<HTMLElement>) => void
@@ -114,6 +118,7 @@ export interface DocumentPaneProps {
   onActivateDocumentSurface: () => void
   onOpenSourceLens: () => void
   selectionContext: DocumentContext | null
+  functionArgumentEditor: DocumentFunctionArgumentEditor
   hoverContextTarget: DocumentContextChromeTarget | null
   documentLinkEditor: ReturnType<typeof useDocumentLinkEditor>
   onPageHover: (hit: PreviewPagePoint) => void
@@ -192,6 +197,7 @@ export function DocumentPane({
   onPageDragStart,
   onPageDragMove,
   onPageDragEnd,
+  onPageDragCancel,
   onPageDoubleClick,
   onKeyDown,
   onCopy,
@@ -205,6 +211,7 @@ export function DocumentPane({
   onActivateDocumentSurface,
   onOpenSourceLens,
   selectionContext,
+  functionArgumentEditor,
   hoverContextTarget,
   documentLinkEditor,
   onPageHover,
@@ -290,6 +297,10 @@ export function DocumentPane({
       selectionMappingPending={
         !isSourceMirrorActive && documentSelectionMappingPending
       }
+      showSelectionSummary={
+        !isSourceMirrorActive &&
+        state.documentStructureSelectionReturnTarget !== null
+      }
       renderedFeedbackScrollAlignment={
         isSourceMirrorActive && sourceMirrorFeedback.positions.length > 0
           ? 'center'
@@ -324,6 +335,7 @@ export function DocumentPane({
       onPageDragStart={canUseDocumentIntelligence ? onPageDragStart : undefined}
       onPageDragMove={canUseDocumentIntelligence ? onPageDragMove : undefined}
       onPageDragEnd={canUseDocumentIntelligence ? onPageDragEnd : undefined}
+      onPageDragCancel={canUseDocumentIntelligence ? onPageDragCancel : undefined}
       onPageDoubleClick={canUseDocumentIntelligence ? onPageDoubleClick : undefined}
       onKeyDown={canHandleDocumentKeys ? onKeyDown : undefined}
       onCopy={canCopyDocument ? onCopy : undefined}
@@ -338,6 +350,7 @@ export function DocumentPane({
       onOpenSourceLens={onOpenSourceLens}
       contextChromeEnabled={!isSourceMirrorActive && canUseDocumentIntelligence}
       selectionContext={selectionContext}
+      functionArgumentEditor={functionArgumentEditor}
       selectionBlockTarget={selectionBlockTarget}
       hoverContextTarget={hoverContextTarget}
       linkEditorTarget={documentLinkEditor.target}

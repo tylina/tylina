@@ -17,10 +17,12 @@ export interface DocumentPointerPagePoint {
 }
 
 const CONTEXT_CHROME_EXIT_MS = 120
+const SELECTION_CHROME_IDLE_EXIT_MS = 420
 
 export function useDocumentContextPointer({
   enabled,
   hasSelectionFeedback,
+  selectionBoxes,
   hasSourceLensDraft,
   hasContentPasteSession,
   blankLinePosition,
@@ -31,6 +33,7 @@ export function useDocumentContextPointer({
 }: {
   enabled: boolean
   hasSelectionFeedback: boolean
+  selectionBoxes: EditorState['selectedRenderedSelectionBoxes']
   hasSourceLensDraft: boolean
   hasContentPasteSession: boolean
   blankLinePosition: EditorState['selectedRenderedPositions'][number] | null
@@ -41,26 +44,118 @@ export function useDocumentContextPointer({
 }) {
   const [visible, setVisible] = useState(false)
   const [lastPoint, setLastPoint] = useState<DocumentPointerPagePoint | null>(null)
+  const [selectionInteractionRetained, setSelectionInteractionRetained] = useState(false)
+  const selectionInteractionRetainedRef = useRef(false)
+  const selectionInteractionActiveRef = useRef(false)
+  const selectionExitTimerRef = useRef<number | null>(null)
+  const selectionKey = selectionBoxes
+    .map((box) => `${box.pageIndex}:${box.x}:${box.y}:${box.width}:${box.height}`)
+    .join('|')
+  const isObscured = hasSourceLensDraft || hasContentPasteSession
+  const clearSelectionExitTimer = useCallback((): void => {
+    if (selectionExitTimerRef.current === null) return
+    window.clearTimeout(selectionExitTimerRef.current)
+    selectionExitTimerRef.current = null
+  }, [])
+  const updateSelectionInteractionRetained = useCallback((retained: boolean): void => {
+    selectionInteractionRetainedRef.current = retained
+    setSelectionInteractionRetained(retained)
+  }, [])
+  const releaseSelectionInteractionAfterIdle = useCallback((): void => {
+    clearSelectionExitTimer()
+    if (
+      !selectionInteractionRetainedRef.current ||
+      selectionInteractionActiveRef.current
+    ) return
+    selectionExitTimerRef.current = window.setTimeout(() => {
+      selectionExitTimerRef.current = null
+      if (!selectionInteractionActiveRef.current) {
+        updateSelectionInteractionRetained(false)
+      }
+    }, SELECTION_CHROME_IDLE_EXIT_MS)
+  }, [clearSelectionExitTimer, updateSelectionInteractionRetained])
   const showAt = useCallback((hit: DocumentPointerPagePoint): void => {
     setVisible(enabled)
     setLastPoint(enabled ? hit : null)
-  }, [enabled])
+    if (
+      !enabled ||
+      !hasSelectionFeedback ||
+      isObscured
+    ) {
+      clearSelectionExitTimer()
+      updateSelectionInteractionRetained(false)
+      return
+    }
+    if (isDocumentPointNearSelectionBoxes(hit, selectionBoxes)) {
+      clearSelectionExitTimer()
+      updateSelectionInteractionRetained(true)
+      return
+    }
+    releaseSelectionInteractionAfterIdle()
+  }, [
+    clearSelectionExitTimer,
+    enabled,
+    hasSelectionFeedback,
+    isObscured,
+    releaseSelectionInteractionAfterIdle,
+    selectionBoxes,
+    updateSelectionInteractionRetained
+  ])
   const show = useCallback((): void => setVisible(enabled), [enabled])
   const hide = useCallback((): void => {
+    clearSelectionExitTimer()
+    selectionInteractionActiveRef.current = false
+    updateSelectionInteractionRetained(false)
     setVisible(false)
     setLastPoint(null)
     onClearHoverTarget?.()
-  }, [onClearHoverTarget])
+  }, [
+    clearSelectionExitTimer,
+    onClearHoverTarget,
+    updateSelectionInteractionRetained
+  ])
+  const setSelectionInteractionActive = useCallback((active: boolean): void => {
+    selectionInteractionActiveRef.current = active
+    clearSelectionExitTimer()
+    if (active) {
+      updateSelectionInteractionRetained(true)
+      return
+    }
+    releaseSelectionInteractionAfterIdle()
+  }, [
+    clearSelectionExitTimer,
+    releaseSelectionInteractionAfterIdle,
+    updateSelectionInteractionRetained
+  ])
+  useEffect(() => {
+    selectionInteractionActiveRef.current = false
+    clearSelectionExitTimer()
+    updateSelectionInteractionRetained(false)
+  }, [
+    clearSelectionExitTimer,
+    enabled,
+    hasSelectionFeedback,
+    isObscured,
+    selectionKey,
+    updateSelectionInteractionRetained
+  ])
+  useEffect(() => () => clearSelectionExitTimer(), [clearSelectionExitTimer])
   const isNearBlankLine = Boolean(
     visible && blankLinePosition && isDocumentPointNearPosition(lastPoint, blankLinePosition)
   )
-  const isObscured = hasSourceLensDraft || hasContentPasteSession
   const isNearCaretBlock = Boolean(
     blockTarget?.activation !== 'caret' ||
     isDocumentPointNearBoxes(lastPoint, blockTarget.boxes)
   )
   const canShowSelection =
-    enabled && visible && hasSelectionFeedback && !isObscured
+    enabled &&
+    visible &&
+    hasSelectionFeedback &&
+    (
+      selectionInteractionRetained ||
+      isDocumentPointNearSelectionBoxes(lastPoint, selectionBoxes)
+    ) &&
+    !isObscured
   const canShowBlock =
     enabled && visible && !hasSelectionFeedback && !isNearBlankLine &&
     Boolean(blockTarget) && isNearCaretBlock && !isObscured
@@ -98,6 +193,7 @@ export function useDocumentContextPointer({
     canShowBlock,
     canShowBlankLine,
     canShowLink,
+    setSelectionInteractionActive,
     hasVisibleChrome: hasActiveChrome || hasExitingChrome
   }
 }
@@ -111,6 +207,22 @@ export function isDocumentPointNearLinkBoxes(
     if (box.pageIndex !== hit.pageIndex) return false
     const horizontalMargin = Math.max(12, box.height * 1.25)
     const verticalMargin = Math.max(12, box.height * 1.5)
+    return hit.pagePoint.x >= box.x - horizontalMargin &&
+      hit.pagePoint.x <= box.x + box.width + horizontalMargin &&
+      hit.pagePoint.y >= box.y - verticalMargin &&
+      hit.pagePoint.y <= box.y + box.height + verticalMargin
+  })
+}
+
+export function isDocumentPointNearSelectionBoxes(
+  hit: DocumentPointerPagePoint | null,
+  boxes: EditorState['selectedRenderedSelectionBoxes']
+): boolean {
+  if (!hit) return false
+  return boxes.some((box) => {
+    if (box.pageIndex !== hit.pageIndex) return false
+    const horizontalMargin = Math.max(20, box.height * 1.75)
+    const verticalMargin = Math.max(16, box.height * 1.5)
     return hit.pagePoint.x >= box.x - horizontalMargin &&
       hit.pagePoint.x <= box.x + box.width + horizontalMargin &&
       hit.pagePoint.y >= box.y - verticalMargin &&

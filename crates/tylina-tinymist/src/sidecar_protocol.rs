@@ -1,13 +1,13 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tylina_tinymist::{
-    BibliographyEntry, ContentPastePlan, DocumentContext, DocumentLinkTarget, DocumentNode,
-    DocumentNodeHierarchyDirection, DocumentNodeMovePosition, DocumentProgressiveInput,
-    DocumentSetupModel, DocumentTarget, DocumentTargetContext, LinkEditorInspection,
-    LinkEditorModel, MarkdownPastePlan, MathConversionMode, MathPlacement, MermaidEditorInspection,
-    MermaidEditorModel, PackagePrefixModel, PagePoint, RenderedSelectionBox, RenderedSvgPage,
-    SourceCommandKind, SourceCommandPlan, SourceEditPlan, SourceRange, TableEditorInspection,
-    TableEditorModel, TheorionBlockKind, TheorionVariant,
+    BibliographyEntry, ContentPastePlan, DocumentContext, DocumentFunctionArgumentMutation,
+    DocumentLinkTarget, DocumentNode, DocumentNodeHierarchyDirection, DocumentNodeMovePosition,
+    DocumentProgressiveInput, DocumentSetupModel, DocumentTarget, DocumentTargetContext,
+    LinkEditorInspection, LinkEditorModel, MarkdownPastePlan, MathConversionMode, MathPlacement,
+    MermaidEditorInspection, MermaidEditorModel, PackagePrefixModel, PagePoint,
+    RenderedSelectionBox, RenderedSvgPage, SourceCommandKind, SourceCommandPlan, SourceEditPlan,
+    SourceRange, TableEditorInspection, TableEditorModel, TheorionBlockKind, TheorionVariant,
 };
 
 #[derive(Debug, Deserialize)]
@@ -100,6 +100,16 @@ pub(crate) enum QueryInput {
         file_path: String,
         #[serde(rename = "nodeId")]
         node_id: String,
+    },
+    #[serde(rename = "prepareFunctionArgumentMutation")]
+    PrepareFunctionArgumentMutation {
+        #[serde(rename = "filePath")]
+        file_path: String,
+        #[serde(rename = "callStartOffset")]
+        call_start_offset: usize,
+        #[serde(rename = "callEndOffset")]
+        call_end_offset: usize,
+        mutation: DocumentFunctionArgumentMutation,
     },
     #[serde(rename = "compileToIncrementalSvgFrame")]
     CompileToIncrementalSvgFrame { full: bool },

@@ -2,6 +2,7 @@ import type {
   BibliographyEntry,
   ContentPastePlan,
   DocumentContext,
+  DocumentFunctionArgumentKind,
   DocumentNode,
   DocumentLinkTarget,
   LinkEditorInspection,
@@ -445,6 +446,10 @@ export function convertDocumentContextResponse(
   ) {
     throw new Error('Tinymist sidecar returned an invalid document context')
   }
+  const semanticSelection = convertDocumentSemanticSelection(
+    workspace,
+    context.semanticSelection
+  )
   return {
     kind: context.kind as DocumentContext['kind'],
     range: convertSourceRangeFromUtf8Offsets(
@@ -454,7 +459,61 @@ export function convertDocumentContextResponse(
     ...(typeof context.headingLevel === 'number'
       ? { headingLevel: context.headingLevel }
       : {}),
-    styles: context.styles as DocumentContext['styles']
+    styles: context.styles as DocumentContext['styles'],
+    ...(semanticSelection ? { semanticSelection } : {})
+  }
+}
+
+function convertDocumentSemanticSelection(
+  workspace: WorkspaceState,
+  value: unknown
+): DocumentContext['semanticSelection'] {
+  if (value === undefined) return undefined
+  if (
+    !isRecord(value) ||
+    value.kind !== 'functionCall' ||
+    typeof value.callee !== 'string' ||
+    !Array.isArray(value.arguments)
+  ) {
+    throw new Error('Tinymist sidecar returned an invalid semantic selection')
+  }
+  const arguments_ = value.arguments.map((argument) => {
+    if (
+      !isRecord(argument) ||
+      !DOCUMENT_FUNCTION_ARGUMENT_KINDS.has(
+        argument.kind as DocumentFunctionArgumentKind
+      ) ||
+      (argument.name !== undefined && typeof argument.name !== 'string') ||
+      typeof argument.preview !== 'string' ||
+      typeof argument.truncated !== 'boolean' ||
+      typeof argument.valuePreview !== 'string' ||
+      typeof argument.valueTruncated !== 'boolean' ||
+      !isRecord(argument.range) ||
+      !isRecord(argument.valueRange)
+    ) {
+      throw new Error('Tinymist sidecar returned an invalid function argument')
+    }
+    return {
+      kind: argument.kind as DocumentFunctionArgumentKind,
+      ...(typeof argument.name === 'string' ? { name: argument.name } : {}),
+      preview: argument.preview,
+      truncated: argument.truncated,
+      valuePreview: argument.valuePreview,
+      valueTruncated: argument.valueTruncated,
+      range: convertSourceRangeFromUtf8Offsets(
+        workspace,
+        argument.range as unknown as SourceRange
+      ),
+      valueRange: convertSourceRangeFromUtf8Offsets(
+        workspace,
+        argument.valueRange as unknown as SourceRange
+      )
+    }
+  })
+  return {
+    kind: 'functionCall',
+    callee: value.callee,
+    arguments: arguments_
   }
 }
 
@@ -473,6 +532,13 @@ const DOCUMENT_CONTEXT_STYLES = new Set<DocumentContext['styles'][number]>([
   'strong',
   'emphasis',
   'raw'
+])
+
+const DOCUMENT_FUNCTION_ARGUMENT_KINDS = new Set<DocumentFunctionArgumentKind>([
+  'positional',
+  'named',
+  'spread',
+  'content'
 ])
 
 export function convertSourceRangesResponse(

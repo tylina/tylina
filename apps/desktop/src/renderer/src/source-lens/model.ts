@@ -11,6 +11,7 @@ import { isSameSourceRange } from '../editor/source-range'
 export interface SourceLensDraft {
   sessionId?: number
   range: SourceRange
+  ownerRange?: SourceRange
   value: string
   originalValue: string
   replacementPrefix?: string
@@ -19,6 +20,7 @@ export interface SourceLensDraft {
   anchorBoxes: RenderedSelectionBox[]
   sourceRevision: number
   languageVersion?: number
+  presentation?: 'inline-function-argument'
   initialSelection?: SourceLensTextSelection
   triggerKind?:
     | 'inline-math'
@@ -283,7 +285,10 @@ export function createSourceLensDraftSessionKey(draft: SourceLensDraft): string 
     draft.range.filePath,
     draft.range.start.offset,
     draft.range.end.offset,
+    draft.ownerRange?.start.offset ?? '',
+    draft.ownerRange?.end.offset ?? '',
     draft.sourceRevision,
+    draft.presentation ?? 'lens',
     draft.triggerKind ?? 'manual',
     draft.originalValue,
     draft.replacementPrefix ?? '',

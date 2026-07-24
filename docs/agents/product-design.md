@@ -104,39 +104,87 @@ Tylina 本身是专有软件，鸣谢不得提供其源码仓库或暗示源码�
 Document、Source、Lens 与 Prefix 复用同一 source command 计划并形成一次可撤销 edit。Raw Text 使用 `Cmd/Ctrl+R`，不得抢占已用于终端的 `Control+\``；
 面向用户的「显示」菜单不暴露 Reload 或 Developer Tools。
 
-Document 的上下文 chrome 只属于 pointer modality，不是常驻 toolbar。鼠标建立或经过 source-backed selection 时，在选区附近显示紧凑工具条。普通块入口默认关闭；
-关闭模式不解析或显示普通块入口，也不影响选区工具条与空段落快速插入 `+`。「显示 → 块控件」把“关闭”放在第一项，并可开启“鼠标靠近光标所在段落时显示”、立即 hover 或鼠标静止 500ms 后 hover。
+Document 的上下文 chrome 以 pointer modality 为主，不是常驻 toolbar。
+唯一的静态例外是键盘方向导航建立的 visible structure selection：
+选区附近保留一行无阴影、低对比但文字清晰的语义摘要；
+普通 Shift 文本扩选不主动显示。
+鼠标靠近选区或摘要时，同一浮层原地增加第二行紧凑操作；
+离开后只收回操作行，不清空 selection 或语义摘要。
+鼠标从选区移向浮层的途中，只要 pointer 仍在移动，展开态不能因跨越间隙而卸载；
+pointer 或 focus 已进入浮层时不计时收回。pointer 离开浮层并在远处停止后才恢复简洁态。
+这个保留状态只做本地命中与短时 idle 判断，不延迟显示、输入、selection 或 provider 检查。
+鼠标建立或经过其它 source-backed selection 时，直接显示同一浮层的展开态。
+普通块入口默认关闭；
+关闭模式不解析或显示普通块入口，也不影响选区工具条与空段落快速插入 `+`。
+「显示 → 块控件」把“关闭”放在第一项，并可开启“鼠标靠近光标所在段落时显示”、
+立即 hover 或鼠标静止 500ms 后 hover。
 caret 模式绑定当前折叠 caret 所在的 provider-confirmed block：
 caret、source revision 或 render generation 变化时解析一次 AST/context 与 rendered boxes；
-之后鼠标移动只在 renderer 中比较已缓存的 boxes，靠近该块时显示、离开时隐藏，不能再次发起 hit mapping 或结构查询。
-只有两种 hover 模式才根据 rendered hit 解析新的 source-backed block，延迟模式中的新 movement 取消 timer 并失效旧 async chain。
-hover probe 只有解析出另一个有效 target 时才替换最后一个有效控件；无映射、无结构、pending、失败或没有 rendered boxes 的 probe 保留旧 target。
-块入口与正文的水平间距使用 Typst 页面坐标定义，再转换为当前页面宽度的百分比，随页面缩放而变化，不使用固定屏幕像素。鼠标经过 canonical source 中由两个换行形成的空段落时，在 caret 左侧显示快速插入 `+`。
+之后鼠标移动只在 renderer 中比较已缓存的 boxes，靠近该块时显示、离开时隐藏，
+不能再次发起 hit mapping 或结构查询。
+只有两种 hover 模式才根据 rendered hit 解析新的 source-backed block；
+延迟模式中的新 movement 取消 timer 并失效旧 async chain。
+hover probe 只有解析出另一个有效 target 时才替换最后一个有效控件；
+无映射、无结构、pending、失败或没有 rendered boxes 的 probe 保留旧 target。
+块入口与正文的水平间距使用 Typst 页面坐标定义，再转换为当前页面宽度的百分比，
+随页面缩放而变化，不使用固定屏幕像素。
+鼠标经过 canonical source 中由两个换行形成的空段落时，在 caret 左侧显示快速插入 `+`。
 未展开的块入口继续遵循普通 transient chrome 规则；
-块菜单一旦展开，就锁定当前 captured target，后续 pointer move 与离开 Document surface 都不能替换或隐藏它，直到用户点击菜单外、按 Escape 或窗口失焦。
-任意键盘导航、输入或 IME 开始都会立即隐藏未锁定的 chrome，之后只有新的 pointer movement 才重新显示。
+块菜单一旦展开，就锁定当前 captured target；
+后续 pointer move 与离开 Document surface 都不能替换或隐藏它，
+直到用户点击菜单外、按 Escape 或窗口失焦。
+任意键盘导航、输入或 IME 开始都会立即隐藏未锁定的 pointer action、块入口和空段落入口，
+之后只有新的 pointer movement 才重新显示；
+新的键盘 structure selection 仍可建立自己的被动语义摘要。
 上下文 chrome 显示期间 Whitespace Hints 必须隐藏，不能叠在同一 caret/anchor 上。
-选区工具条复用 Lens 的 viewport-aware 布局，完整避开 selection，优先放在下方，空间不足时放到上方，不能覆盖被选内容。
-普通选区显示 provider-confirmed block/style 状态，提供 Strong Emphasis、Emphasis、Underline、Raw Text、Highlight、Strikethrough、
-Text Color、扩大/缩小选区与打开 Lens；扩大选区只使用 provider selection ladder 返回的下一层范围，缩小选区回到本次 ladder 的上一层，没有上一层时按钮禁用。
+选区浮层复用 Lens 的 viewport-aware 布局，完整避开 selection；
+优先放在下方，空间不足时放到上方，不能覆盖被选内容。
+exact selection 若是 provider 通过 Typst AST 确认的函数调用，
+摘要显示 callee、至多两个未截断的显式参数，
+并把 content argument 与其余参数显示为数量；renderer 不扫描源码识别函数名、参数或括号。
+短 named argument 在展示态是普通文字，点击该值后才变为按初始内容自适应宽度的输入框。
+编辑复用 inline Source Lens draft preview，canonical source 只在成功确认后改变；
+Enter 确认并让输入框失焦，Escape 取消，点击浮层外时有效 draft 确认、无效 draft 恢复。
+展开态可新增 named argument，或删除当前显示的 named argument；
+增删只能应用 provider 对 exact AST function call 返回的 source command plan，
+并拒绝 stale selection/revision。
+新增参数把该 plan 收敛为完整 function call 的 inline Source Lens draft；
+Enter 立即请求 exact draft 真实编译，成功才写 canonical source，
+失败则恢复原调用与 selection。
+完整表格 selection 的摘要显示 table inspection 返回的列数与行数；
+其余复杂表格参数继续通过可视化表格工具编辑，不能把外层 figure 参数误当作 table 参数。
+普通选区显示 provider-confirmed block/style 状态，提供 Strong Emphasis、Emphasis、Underline、Raw Text、
+Highlight、Strikethrough、Text Color、扩大/缩小选区与打开 Lens；
+扩大选区只使用 provider selection ladder 返回的下一层范围，
+缩小选区回到本次 ladder 的上一层，没有上一层时按钮禁用。
 文字颜色按钮只提交六位十六进制颜色，provider 负责生成或更新真实 `text(fill: …)` source command。
 选区的更多菜单始终只复制或剪切 canonical source；
 也可展开侧栏，把同一 source-backed selection 显示在 Nodes；
 列表项按 provider context 追加缩进与提升。
-只有当前 exact selection 等于 provider 返回的完整块 range 时，才追加“在下方添加”和“删除”整块；
+只有当前 exact selection 等于 provider 返回的完整块 range 时，
+才追加“复制到下方”“在下方添加”和“删除”整块；
 局部文字不能获得这些结构操作。
 块类型入口提供 Paragraph、Heading 1–6、Bullet List、Numbered List 与 Term List 的 exact provider source command。
 块入口还提供列表缩进/反缩进、编辑源码、复制、剪切、删除和在下方添加；
 这些动作只使用入口捕获的 exact source revision、render generation、block range 与 canonical source，过期后静默拒绝。
 删除范围及相邻 Paragraph Break 由 Typst AST/provider 规划；
-“在下方添加”先写入真实 canonical 空段落，待新 revision 得到 rendered mapping 后再把 Quick Insert 锚定到该段落，preview placeholder 不进入 source、
-history 或 clipboard。provider 确认局部文字选区位于可编辑 table 时，保留普通行内格式按钮并追加表格工具入口；
+“在下方添加”先写入真实 canonical 空段落，
+待新 revision 得到 rendered mapping 后再把 Quick Insert 锚定到该段落；
+preview placeholder 不进入 source、history 或 clipboard。
+provider 确认局部文字选区位于可编辑 table 时，
+保留普通行内格式按钮并追加表格工具入口；
 新 caret 必须位于前后两个真实 paragraph break 之间；随后输入的内容不能并回相邻块。
 点击该入口先把当前 selection 提升为 inspection 返回的完整 table/figure range，再用同一范围打开可视化表格。
-只有 selection 已经等于完整 table range 时，行内格式按钮才改为表格工具入口与 Lens。AST 确认的 Mermaid raw block 仍以对应可视化编辑器入口与 Lens 替代行内格式。
-段落、标题、列表、raw、math、mixed 与 style 状态必须来自当前成功 artifact 的 Typst AST/provider；renderer 不按 SVG/DOM/可见文字或 source regex 猜测。
-所有异步结构检查与 rendered boxes 必须绑定 exact workspace revision、generation 和 source range，hover hit 也绑定同一 artifact；迟到结果不能迁移到新位置。
-同一 provider-confirmed block 内可以复用已验证上下文。工具条自己持有 pointer sequence，鼠标操作不得清空选区、触发页面 hit test 或把键盘焦点留在按钮上。
+只有 selection 已经等于完整 table range 时，行内格式按钮才改为表格工具入口与 Lens。
+AST 确认的 Mermaid raw block 仍以对应可视化编辑器入口与 Lens 替代行内格式。
+段落、标题、列表、raw、math、mixed 与 style 状态必须来自当前成功 artifact 的
+Typst AST/provider；
+renderer 不按 SVG/DOM/可见文字或 source regex 猜测。
+所有异步结构检查与 rendered boxes 必须绑定 exact workspace revision、generation 和 source range；
+hover hit 也绑定同一 artifact，迟到结果不能迁移到新位置。
+同一 provider-confirmed block 内可以复用已验证上下文。
+工具条自己持有 pointer sequence；
+鼠标操作不得清空选区、触发页面 hit test 或把键盘焦点留在按钮上。
 键盘打开选区“更多”菜单时，焦点进入首个操作；
 方向键在操作间循环，Escape 关闭并回到“更多”按钮。
 不可见或正在退场的块入口、空段落 `+` 与链接编辑入口，

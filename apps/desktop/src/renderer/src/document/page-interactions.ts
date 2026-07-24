@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
 import {
   resolveSourceRangeForHit as resolveHitWithProvider,
@@ -41,9 +41,11 @@ interface DocumentDragAnchor extends PreviewPagePointerPoint {
 
 export interface DocumentPageInteractions {
   renderedPositionPreferenceRef: MutableRefObject<DocumentRenderedPositionPreference | null>
+  isDocumentDragSelectionActive: boolean
   handlePreviewPageDragStart(point: PreviewPagePointerPoint): void
   handlePreviewPageDragMove(point: PreviewPagePointerPoint): void
   handlePreviewPageDragEnd(point: PreviewPagePointerPoint): Promise<void>
+  handlePreviewPageDragCancel(): void
   handlePreviewPageDoubleClick(point: PreviewPagePoint): void
   handlePreviewPagePoint(point: PreviewPagePoint): void
   handlePreviewPageFollowLink(
@@ -67,6 +69,8 @@ export function useDocumentPageInteractions({
     useRef<DocumentRenderedPositionPreference | null>(null)
   const documentDragRequestIdRef = useRef(0)
   const documentDragLastAppliedRequestIdRef = useRef(0)
+  const [isDocumentDragSelectionActive, setIsDocumentDragSelectionActive] =
+    useState(false)
 
   function handlePreviewPageDragStart({
     pageIndex,
@@ -80,6 +84,7 @@ export function useDocumentPageInteractions({
 
     documentDragRequestIdRef.current += 1
     documentDragLastAppliedRequestIdRef.current = 0
+    setIsDocumentDragSelectionActive(false)
     documentDragAnchorRef.current = {
       pageIndex,
       pagePoint,
@@ -112,6 +117,7 @@ export function useDocumentPageInteractions({
       return
     }
 
+    setIsDocumentDragSelectionActive(true)
     const requestId = ++documentDragRequestIdRef.current
     void applyResolvedDocumentDragSelection({
       sourceState,
@@ -125,6 +131,7 @@ export function useDocumentPageInteractions({
   function handlePreviewPageDragEnd(point: PreviewPagePointerPoint): Promise<void> {
     if (sourceLensDraftRef.current || !documentIntelligence) {
       documentDragAnchorRef.current = null
+      setIsDocumentDragSelectionActive(false)
       return Promise.resolve()
     }
 
@@ -141,16 +148,19 @@ export function useDocumentPageInteractions({
     })
 
     if (pointerEndAction === 'click') {
+      setIsDocumentDragSelectionActive(false)
       handlePreviewPagePoint(point)
       return Promise.resolve()
     }
 
     if (pointerEndAction === 'shift-click') {
+      setIsDocumentDragSelectionActive(false)
       handlePreviewPageShiftClick(point)
       return Promise.resolve()
     }
 
     if (!anchor || pointerEndAction === 'ignore') {
+      setIsDocumentDragSelectionActive(false)
       return Promise.resolve()
     }
 
@@ -160,7 +170,13 @@ export function useDocumentPageInteractions({
       point,
       requestId,
       requireActiveDrag: false
-    })
+    }).finally(() => setIsDocumentDragSelectionActive(false))
+  }
+
+  function handlePreviewPageDragCancel(): void {
+    documentDragRequestIdRef.current += 1
+    documentDragAnchorRef.current = null
+    setIsDocumentDragSelectionActive(false)
   }
 
   function applyResolvedDocumentDragSelection({
@@ -459,9 +475,11 @@ export function useDocumentPageInteractions({
 
   return {
     renderedPositionPreferenceRef,
+    isDocumentDragSelectionActive,
     handlePreviewPageDragStart,
     handlePreviewPageDragMove,
     handlePreviewPageDragEnd,
+    handlePreviewPageDragCancel,
     handlePreviewPageDoubleClick,
     handlePreviewPagePoint,
     handlePreviewPageFollowLink

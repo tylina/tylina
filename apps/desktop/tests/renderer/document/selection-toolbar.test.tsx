@@ -271,9 +271,6 @@ describe('Document selection toolbar', () => {
       expect(container!.querySelector('.documentBlockTypeButton')).toBeNull()
       expect(container!.querySelector('[data-selection-action="toggleStrong"]')).toBeNull()
       expect(container!.querySelector('[data-selection-action="setTextColor"]')).toBeNull()
-      expect(container!.querySelector('.documentSelectionContextBadge')?.getAttribute(
-        'data-context-kind'
-      )).toBe(kind)
       expect(container!.querySelector('[data-selection-action="expandSelection"]')).not.toBeNull()
       expect(container!.querySelector('[data-selection-action="editSource"]')).not.toBeNull()
     }
@@ -375,13 +372,20 @@ describe('Document selection toolbar', () => {
   })
 
   test('adds structure actions only when the exact block target is available', async () => {
+    const onDuplicateBelow = vi.fn()
     const onInsertBelow = vi.fn()
     const onDeleteBlock = vi.fn()
-    await renderToolbar({ onInsertBelow, onDeleteBlock })
+    await renderToolbar({ onDuplicateBelow, onInsertBelow, onDeleteBlock })
 
     const more = container!.querySelector<HTMLButtonElement>(
       '[data-selection-action="more"]'
     )!
+    await click(more)
+    await click(container!.querySelector<HTMLButtonElement>(
+      '[data-selection-overflow-action="duplicate-below"]'
+    )!)
+    expect(onDuplicateBelow).toHaveBeenCalledOnce()
+
     await click(more)
     await click(container!.querySelector<HTMLButtonElement>(
       '[data-selection-overflow-action="insert-below"]'
@@ -412,6 +416,7 @@ function createToolbar({
   onCopy = vi.fn(),
   onCut = vi.fn(),
   onShowInNodes = vi.fn(),
+  onDuplicateBelow,
   onInsertBelow,
   onDeleteBlock,
   onBlockCommand = vi.fn(),
@@ -435,6 +440,7 @@ function createToolbar({
   onCopy?: () => void
   onCut?: () => void
   onShowInNodes?: () => void
+  onDuplicateBelow?: () => void
   onInsertBelow?: () => void
   onDeleteBlock?: () => void
   selectedVisualStructure?: Parameters<typeof DocumentSelectionToolbar>[0]['selectedVisualStructure']
@@ -443,9 +449,7 @@ function createToolbar({
   return (
     <div onPointerDown={parentPointerDown}>
       <DocumentSelectionToolbar
-        anchorBox={{ pageIndex: 0, x: 20, y: 30, width: 40, height: 12 }}
-        selectionBoxes={[{ pageIndex: 0, x: 20, y: 30, width: 40, height: 12 }]}
-        pageSize={{ width: 100, height: 100 }}
+        selectionKey="0:20:30:40:12"
         selectedVisualStructure={selectedVisualStructure}
         context={context}
         onFormat={onFormat}
@@ -460,6 +464,7 @@ function createToolbar({
         onCopy={onCopy}
         onCut={onCut}
         onShowInNodes={onShowInNodes}
+        onDuplicateBelow={onDuplicateBelow}
         onInsertBelow={onInsertBelow}
         onDeleteBlock={onDeleteBlock}
       />

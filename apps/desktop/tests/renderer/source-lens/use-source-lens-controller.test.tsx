@@ -75,6 +75,135 @@ afterEach(() => {
 })
 
 describe('source lens controller finish lifecycle', () => {
+  test('previews and commits an inline function argument while preserving its owner selection', async () => {
+    const source = '#stack(dir: ltr, spacing: 0.5em)[One]'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), pages)
+    const ownerRange = createSourceRangeForOffsets(rendered, 0, source.length)
+    const valueStart = source.indexOf('ltr')
+    const initialState = applySelectedRenderedSelectionBoxes(
+      applySelectedSourceRange(rendered, ownerRange),
+      [{ pageIndex: 0, x: 72, y: 100, width: 180, height: 16 }]
+    )
+    const draft: SourceLensDraft = {
+      range: createSourceRangeForOffsets(rendered, valueStart, valueStart + 3),
+      ownerRange,
+      value: 'ltr',
+      originalValue: 'ltr',
+      anchorBoxes: initialState.selectedRenderedSelectionBoxes,
+      sourceRevision: initialState.workspace.sourceRevision,
+      presentation: 'inline-function-argument'
+    }
+    await renderHarness(initialState)
+
+    await act(async () => {
+      harness?.controller.openSourceLensDraft(draft)
+      harness?.controller.handleChangeSourceLensDraft('rtl')
+      await Promise.resolve()
+    })
+
+    expect(harness?.editorState.sourceLensPreview?.draftSource).toBe(
+      '#stack(dir: rtl, spacing: 0.5em)[One]'
+    )
+    expect(harness?.editorState.selectedSourceRange).toEqual(ownerRange)
+    expect(harness?.editorState.selectedRenderedSelectionBoxes).toEqual(
+      initialState.selectedRenderedSelectionBoxes
+    )
+
+    await act(async () => {
+      harness?.setEditorState((state) => applyRenderedSvgPages(state, pages))
+    })
+    await act(async () => {
+      harness?.controller.requestSourceLensFinish()
+    })
+
+    expect(readRepositorySource()).toBe('#stack(dir: rtl, spacing: 0.5em)[One]')
+    expect(harness?.editorState.selectedSourceRange).toEqual(ownerRange)
+    expect(harness?.editorState.selectedRenderedSelectionBoxes).toEqual(
+      initialState.selectedRenderedSelectionBoxes
+    )
+    expect(harness?.controller.sourceLensDraft).toBeNull()
+  })
+
+  test('commits a whole-call argument insertion only after its exact draft compiles', async () => {
+    const source = '#stack(dir: ltr)[One]'
+    const nextSource = '#stack(dir: ltr, spacing: 1em)[One]'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), pages)
+    const ownerRange = createSourceRangeForOffsets(rendered, 0, source.length)
+    const initialState = applySelectedRenderedSelectionBoxes(
+      applySelectedSourceRange(rendered, ownerRange),
+      [{ pageIndex: 0, x: 72, y: 100, width: 180, height: 16 }]
+    )
+    const draft = createWholeCallArgumentInsertionDraft(
+      initialState,
+      source,
+      nextSource
+    )
+    await renderHarness(initialState)
+
+    await act(async () => {
+      harness?.controller.openSourceLensDraft(draft)
+      harness?.controller.requestSourceLensFinish()
+    })
+
+    expect(readRepositorySource()).toBe(source)
+    expect(harness?.editorState.sourceLensPreview?.draftSource).toBe(nextSource)
+    expect(harness?.controller.sourceLensPendingFinish).toBe(true)
+    expect(harness?.editorState.selectedRenderedSelectionBoxes).toEqual(
+      initialState.selectedRenderedSelectionBoxes
+    )
+
+    await act(async () => {
+      harness?.setEditorState((state) => applyRenderedSvgPages(state, pages))
+    })
+
+    expect(readRepositorySource()).toBe(nextSource)
+    expect(harness?.controller.sourceLensDraft).toBeNull()
+    expect(harness?.editorState.sourceLensPreview).toBeNull()
+    expect(harness?.editorState.selectedSourceRange?.start.offset).toBe(0)
+    expect(harness?.editorState.selectedSourceRange?.end.offset).toBe(nextSource.length)
+    expect(harness?.editorState.selectedRenderedSelectionBoxes).toEqual(
+      initialState.selectedRenderedSelectionBoxes
+    )
+  })
+
+  test('restores a whole-call argument insertion when its exact draft fails', async () => {
+    const source = '#stack(dir: ltr)[One]'
+    const nextSource = '#stack(dir: ltr, spacing: invalid +)[One]'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), pages)
+    const ownerRange = createSourceRangeForOffsets(rendered, 0, source.length)
+    const initialState = applySelectedRenderedSelectionBoxes(
+      applySelectedSourceRange(rendered, ownerRange),
+      [{ pageIndex: 0, x: 72, y: 100, width: 180, height: 16 }]
+    )
+    const draft = createWholeCallArgumentInsertionDraft(
+      initialState,
+      source,
+      nextSource
+    )
+    await renderHarness(initialState)
+
+    await act(async () => {
+      harness?.controller.openSourceLensDraft(draft)
+      harness?.controller.requestSourceLensFinish()
+    })
+    expect(readRepositorySource()).toBe(source)
+    expect(harness?.editorState.sourceLensPreview?.draftSource).toBe(nextSource)
+
+    await act(async () => {
+      harness?.setEditorState((state) =>
+        markEditorCompileFailed(state, 'failed to compile inserted argument')
+      )
+    })
+
+    expect(readRepositorySource()).toBe(source)
+    expect(harness?.controller.sourceLensDraft).toBeNull()
+    expect(harness?.editorState.sourceLensPreview).toBeNull()
+    expect(harness?.editorState.selectedSourceRange).toEqual(ownerRange)
+    expect(harness?.editorState.selectedRenderedSelectionBoxes).toEqual(
+      initialState.selectedRenderedSelectionBoxes
+    )
+  })
+
   test('uses one provider edit plan for an adjacent-markup preview and commit', async () => {
     const source = 'A中文\n'
     const initialState = createCodeCaretState(source, 1)
@@ -550,6 +679,24 @@ function createMathDraft(state: EditorState, source: string): SourceLensDraft {
     anchorBoxes: [],
     sourceRevision: state.workspace.sourceRevision,
     triggerKind: 'inline-math'
+  }
+}
+
+function createWholeCallArgumentInsertionDraft(
+  state: EditorState,
+  source: string,
+  nextSource: string
+): SourceLensDraft {
+  const ownerRange = createSourceRangeForOffsets(state, 0, source.length)
+  return {
+    range: ownerRange,
+    ownerRange,
+    value: nextSource,
+    originalValue: source,
+    sourceEditPlan: { replacement: nextSource },
+    anchorBoxes: state.selectedRenderedSelectionBoxes,
+    sourceRevision: state.workspace.sourceRevision,
+    presentation: 'inline-function-argument'
   }
 }
 

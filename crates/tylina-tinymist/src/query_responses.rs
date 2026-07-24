@@ -1,12 +1,12 @@
 use std::error::Error;
 
 use tylina_tinymist::{
-    CompiledMappingSnapshot, DocumentProgressiveInput, MarkdownMathBindings, MathConversionMode,
-    MathPlacement, SourceCommandKind, TheorionBlockKind, TinymistSourceMapper,
-    convert_markdown_to_typst_with_mode, document_nodes, plan_markdown_paste,
+    CompiledMappingSnapshot, DocumentFunctionArgumentMutation, DocumentProgressiveInput,
+    MarkdownMathBindings, MathConversionMode, MathPlacement, SourceCommandKind, TheorionBlockKind,
+    TinymistSourceMapper, convert_markdown_to_typst_with_mode, document_nodes, plan_markdown_paste,
     prepare_content_paste_with_mode, prepare_document_node_duplicate,
     prepare_document_node_hierarchy_change, prepare_document_node_move,
-    prepare_source_command_with_value, prepare_source_edit,
+    prepare_function_argument_mutation, prepare_source_command_with_value, prepare_source_edit,
 };
 
 use super::{
@@ -149,6 +149,22 @@ pub(super) fn prepare_document_node_duplicate_response(
             file_path,
             source_revision,
             node_id,
+        )?,
+    })
+}
+
+pub(super) fn prepare_function_argument_mutation_response(
+    source: &str,
+    call_start_offset: usize,
+    call_end_offset: usize,
+    mutation: &DocumentFunctionArgumentMutation,
+) -> Result<SidecarResponse, Box<dyn Error>> {
+    Ok(SidecarResponse::SourceCommandPlan {
+        source_command_plan: prepare_function_argument_mutation(
+            source,
+            call_start_offset,
+            call_end_offset,
+            mutation,
         )?,
     })
 }

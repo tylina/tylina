@@ -156,6 +156,20 @@ fn run_request(request: SidecarRequest) -> Result<SidecarResponse, Box<dyn Error
             node_id,
         );
     }
+    if let QueryInput::PrepareFunctionArgumentMutation {
+        file_path,
+        call_start_offset,
+        call_end_offset,
+        mutation,
+    } = &request.query
+    {
+        return prepare_function_argument_mutation_response(
+            workspace_source(&request.workspace, file_path)?,
+            *call_start_offset,
+            *call_end_offset,
+            mutation,
+        );
+    }
     if let QueryInput::PrepareMarkdownPaste {
         file_path,
         start_offset,
@@ -313,6 +327,10 @@ fn run_query(
         ),
         QueryInput::PrepareDocumentNodeDuplicate { .. } => Err(
             "prepareDocumentNodeDuplicate must be resolved before compiling the workspace".into(),
+        ),
+        QueryInput::PrepareFunctionArgumentMutation { .. } => Err(
+            "prepareFunctionArgumentMutation must be resolved before compiling the workspace"
+                .into(),
         ),
         QueryInput::PrepareMarkdownPaste { .. } => {
             Err("prepareMarkdownPaste must be resolved before compiling the workspace".into())
@@ -664,6 +682,20 @@ impl ServeSession {
                 node_id,
             );
         }
+        if let QueryInput::PrepareFunctionArgumentMutation {
+            file_path,
+            call_start_offset,
+            call_end_offset,
+            mutation,
+        } = &query
+        {
+            return prepare_function_argument_mutation_response(
+                workspace_source(&workspace, file_path)?,
+                *call_start_offset,
+                *call_end_offset,
+                mutation,
+            );
+        }
         if let QueryInput::PrepareMarkdownPaste {
             file_path,
             start_offset,
@@ -791,6 +823,11 @@ impl ServeSession {
             }
             QueryInput::PrepareDocumentNodeDuplicate { .. } => {
                 unreachable!("document node duplicate is resolved before workspace synchronization")
+            }
+            QueryInput::PrepareFunctionArgumentMutation { .. } => {
+                unreachable!(
+                    "function argument mutation is resolved before workspace synchronization"
+                )
             }
             QueryInput::PrepareMarkdownPaste { .. } => {
                 unreachable!("markdown paste is resolved before workspace synchronization")

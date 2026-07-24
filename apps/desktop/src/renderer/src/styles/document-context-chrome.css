@@ -1,29 +1,196 @@
-.documentSelectionToolbar,
+.documentSelectionBubble,
 .documentBlockContextHandle {
   position: absolute;
   z-index: 4;
-  display: flex;
-  align-items: center;
   color: var(--tylina-text);
-  background: color-mix(in srgb, var(--tylina-surface-raised) 96%, transparent);
-  border: 0.5px solid var(--tylina-border);
-  box-shadow: var(--tylina-shadow-raised);
   font-family: var(--tylina-font-ui);
 }
 
+.documentSelectionBubble {
+  display: grid;
+  width: max-content;
+  max-width: min(430px, calc(100% - 16px));
+  background: color-mix(in srgb, var(--tylina-surface-raised) 88%, transparent);
+  border: 0.5px solid var(--tylina-border-subtle);
+  border-radius: 8px;
+  box-shadow: none;
+  transition:
+    background 90ms ease,
+    border-color 90ms ease,
+    box-shadow 90ms ease;
+}
+
+.documentSelectionBubble[data-expanded='true'] {
+  background: var(--tylina-surface-raised);
+  border-color: var(--tylina-border);
+  box-shadow: var(--tylina-shadow-raised);
+}
+
+.documentSelectionSummary {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  min-width: 0;
+  min-height: 27px;
+  padding: 2px 8px;
+  color: var(--tylina-text-muted);
+  font-size: 11px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.documentSelectionBubble[data-expanded='true'] .documentSelectionSummary {
+  border-bottom: 0.5px solid var(--tylina-border-subtle);
+}
+
+.documentSelectionSummaryIcon {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  min-width: 15px;
+  color: var(--tylina-text-faint);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.documentSelectionSummary > strong {
+  flex: 0 0 auto;
+  max-width: 132px;
+  overflow: hidden;
+  color: var(--tylina-text);
+  font-size: 11.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+
+.documentSelectionSummaryDetail {
+  display: flex;
+  min-width: 0;
+  gap: 5px;
+  align-items: center;
+  color: var(--tylina-text-faint);
+}
+
+.documentSelectionSummaryDetail > span:not(.documentSelectionArgumentControl):last-child {
+  max-width: 116px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.documentSelectionArgumentControl {
+  display: inline-flex;
+  gap: 1px;
+  align-items: center;
+  min-width: 0;
+}
+
+.documentSelectionArgumentButton {
+  max-width: 104px;
+  padding: 1px 2px;
+  overflow: hidden;
+  color: inherit;
+  font: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+}
+
+.documentSelectionArgumentRemove,
+.documentSelectionArgumentAdd {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  padding: 0;
+  color: var(--tylina-text-faint);
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+}
+
+.documentSelectionArgumentRemove:hover,
+.documentSelectionArgumentRemove:focus-visible,
+.documentSelectionArgumentAdd:hover,
+.documentSelectionArgumentAdd:focus-visible {
+  color: var(--tylina-text);
+  background: var(--tylina-surface-hover);
+  outline: none;
+}
+
+.documentSelectionArgumentRemove:disabled {
+  opacity: 0.45;
+}
+
+.documentSelectionArgumentControl[data-invalid='true'] {
+  color: var(--tylina-danger);
+}
+
+.documentSelectionArgumentButton:hover,
+.documentSelectionArgumentButton:focus-visible {
+  color: var(--tylina-text);
+  background: var(--tylina-surface-hover);
+  outline: none;
+}
+
+.documentSelectionArgumentEditor,
+.documentSelectionArgumentAddForm {
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+  color: var(--tylina-text-muted);
+}
+
+.documentSelectionArgumentEditor input,
+.documentSelectionArgumentAddForm input {
+  box-sizing: border-box;
+  min-width: calc(3ch + 10px);
+  max-width: calc(32ch + 10px);
+  height: 19px;
+  padding: 0 3px;
+  color: var(--tylina-text-muted);
+  font: inherit;
+  background: color-mix(in srgb, var(--tylina-surface-hover) 68%, transparent);
+  border: 0.5px solid var(--tylina-border-subtle);
+  border-radius: 4px;
+  outline: none;
+}
+
+.documentSelectionArgumentEditor input:hover,
+.documentSelectionArgumentAddForm input:hover {
+  color: var(--tylina-text);
+  border-color: var(--tylina-border);
+}
+
+.documentSelectionArgumentEditor input:focus,
+.documentSelectionArgumentAddForm input:focus {
+  color: var(--tylina-text);
+  background: var(--tylina-surface);
+  border-color: var(--tylina-border-focus);
+  box-shadow: 0 0 0 1px var(--tylina-border-focus);
+}
+
+.documentSelectionArgumentEditor[data-invalid='true'] input,
+.documentSelectionArgumentAddForm[data-invalid='true'] input {
+  border-color: var(--tylina-danger);
+  box-shadow: 0 0 0 1px var(--tylina-danger);
+}
+
 .documentSelectionToolbar {
+  display: flex;
   gap: 2px;
+  align-items: center;
   min-height: 30px;
   padding: 3px;
-  background: var(--tylina-surface-raised);
-  border-radius: 8px;
+  background: transparent;
 }
 
 .documentSelectionToolbar > button,
 .documentTextColorControl > button,
 .documentSelectionOverflowButton,
-.documentBlockTypeButton,
-.documentSelectionContextBadge {
+.documentBlockTypeButton {
   display: grid;
   place-items: center;
   height: 24px;
@@ -38,14 +205,6 @@
 .documentTextColorControl > button,
 .documentSelectionOverflowButton {
   width: 26px;
-}
-
-.documentSelectionContextBadge {
-  min-width: 24px;
-  padding: 0 4px;
-  color: var(--tylina-text-muted);
-  font-size: 11px;
-  font-weight: 600;
 }
 
 .documentSelectionToolbar > button:hover,
@@ -521,9 +680,14 @@
 }
 
 .documentBlockContextHandle {
+  display: flex;
   flex-direction: row-reverse;
   gap: 1px;
+  align-items: center;
   padding: 2px;
+  background: color-mix(in srgb, var(--tylina-surface-raised) 96%, transparent);
+  border: 0.5px solid var(--tylina-border);
+  box-shadow: var(--tylina-shadow-raised);
   opacity: 1;
   border-radius: 7px;
   transform: translate(-100%, -50%);
@@ -550,6 +714,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .documentSelectionBubble,
   .documentBlockContextHandle,
   .documentBlankLineInsertButton {
     animation: none;

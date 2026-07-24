@@ -407,11 +407,49 @@ export type DocumentContextKind =
 
 export type DocumentContextStyle = 'strong' | 'emphasis' | 'raw'
 
+export type DocumentFunctionArgumentKind =
+  | 'positional'
+  | 'named'
+  | 'spread'
+  | 'content'
+
+export interface DocumentFunctionArgument {
+  kind: DocumentFunctionArgumentKind
+  name?: string
+  preview: string
+  truncated: boolean
+  valuePreview: string
+  valueTruncated: boolean
+  range: SourceRange
+  valueRange: SourceRange
+}
+
+export type DocumentFunctionArgumentMutation =
+  | {
+      kind: 'remove'
+      argumentStartOffset: number
+      argumentEndOffset: number
+    }
+  | {
+      kind: 'insertNamed'
+      name: string
+      value: string
+    }
+
+export interface DocumentFunctionCallSelection {
+  kind: 'functionCall'
+  callee: string
+  arguments: DocumentFunctionArgument[]
+}
+
+export type DocumentSemanticSelection = DocumentFunctionCallSelection
+
 export interface DocumentContext {
   kind: DocumentContextKind
   range: SourceRange
   headingLevel?: number
   styles: DocumentContextStyle[]
+  semanticSelection?: DocumentSemanticSelection
 }
 
 export interface DocumentIntelligenceProvider {

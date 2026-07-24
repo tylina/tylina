@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, type RefObject } from 'react'
-import type { SourceCommandKind } from '@tylina/document-intelligence'
+import type {
+  DocumentNode,
+  SourceCommandKind
+} from '@tylina/document-intelligence'
 
 import type { TylinaApi } from '../../../shared/document-intelligence'
 import type { DocumentBlockContextAction } from './context-chrome'
@@ -11,6 +14,10 @@ import type { MonacoWorkspaceSourceRepository } from '../editor/source-repositor
 import { executeSourceCommandAtRange } from '../editor/source-command'
 import type { QuickInsertInvocation } from '../quick-insert/model'
 import type { SourceLensDraft } from '../source-lens/model'
+import type {
+  DocumentNodeDuplicateRequest,
+  DocumentNodeMoveOutcome
+} from '../workspace/use-document-nodes-controller'
 
 interface PendingQuickInsert {
   sourceRevision: number
@@ -29,9 +36,13 @@ export function useDocumentBlockActions({
   selectBlockTarget,
   openSourceLensDraft,
   copyText,
+  duplicateNodeBelow,
   requestQuickInsert
 }: {
-  api: Pick<TylinaApi['documentIntelligence'], 'prepareSourceCommand'> | undefined
+  api: Pick<
+    TylinaApi['documentIntelligence'],
+    'documentNodes' | 'prepareSourceCommand'
+  > | undefined
   state: EditorState
   stateRef: RefObject<EditorState>
   sourceRepository(): MonacoWorkspaceSourceRepository
@@ -41,6 +52,7 @@ export function useDocumentBlockActions({
   selectBlockTarget(target: DocumentContextChromeTarget): void
   openSourceLensDraft(draft: SourceLensDraft): void
   copyText(text: string): void
+  duplicateNodeBelow(request: DocumentNodeDuplicateRequest): Promise<DocumentNodeMoveOutcome>
   requestQuickInsert(invocation: QuickInsertInvocation): void
 }) {
   const pendingQuickInsertRef = useRef<PendingQuickInsert | null>(null)
@@ -100,6 +112,16 @@ export function useDocumentBlockActions({
       copyText(captured.text)
       return
     }
+    if (action === 'duplicateBelow') {
+      clearHover()
+      void duplicateBlockTarget({
+        api,
+        target,
+        stateRef,
+        duplicateNodeBelow
+      })
+      return
+    }
     if (action === 'cut') copyText(captured.text)
 
     clearHover()
@@ -126,6 +148,7 @@ export function useDocumentBlockActions({
     clearHover,
     copyText,
     documentCommands,
+    duplicateNodeBelow,
     openSourceLensDraft,
     selectBlockTarget,
     sourceRepository,
@@ -164,6 +187,55 @@ export function useDocumentBlockActions({
   ])
 
   return { onCommand, onAction }
+}
+
+async function duplicateBlockTarget({
+  api,
+  target,
+  stateRef,
+  duplicateNodeBelow
+}: {
+  api: Pick<TylinaApi['documentIntelligence'], 'documentNodes'> | undefined
+  target: DocumentContextChromeTarget
+  stateRef: RefObject<EditorState>
+  duplicateNodeBelow(request: DocumentNodeDuplicateRequest): Promise<DocumentNodeMoveOutcome>
+}): Promise<void> {
+  if (!api) return
+  const workspace = stateRef.current.workspace
+  const nodes = await api.documentNodes({
+    workspace,
+    filePath: target.context.range.filePath
+  })
+  const current = stateRef.current
+  if (
+    current.workspace.sourceRevision !== target.sourceRevision ||
+    current.workspace.rootPath !== workspace.rootPath
+  ) return
+  const node = findExactDuplicableNode(nodes, target.context.range)
+  if (!node) return
+  await duplicateNodeBelow({
+    filePath: node.range.filePath,
+    sourceRevision: target.sourceRevision,
+    range: node.range,
+    nodeId: node.id
+  })
+}
+
+function findExactDuplicableNode(
+  nodes: DocumentNode[],
+  range: DocumentContextChromeTarget['context']['range']
+): DocumentNode | null {
+  for (const node of nodes) {
+    if (
+      node.duplicable &&
+      node.range.filePath === range.filePath &&
+      node.range.start.offset === range.start.offset &&
+      node.range.end.offset === range.end.offset
+    ) return node
+    const descendant = findExactDuplicableNode(node.children, range)
+    if (descendant) return descendant
+  }
+  return null
 }
 
 function captureBlockTarget({

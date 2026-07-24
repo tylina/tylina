@@ -81,6 +81,7 @@ import {
   type PrepareSourceCommandRequest,
   type PrepareSourceEditRequest,
   type PrepareDocumentNodeDuplicateRequest,
+  type PrepareFunctionArgumentMutationRequest,
   type PrepareDocumentNodeHierarchyChangeRequest,
   type PrepareDocumentNodeMoveRequest,
   type SidecarQuery,
@@ -95,6 +96,7 @@ export type {
   PrepareSourceCommandRequest,
   PrepareSourceEditRequest,
   PrepareDocumentNodeDuplicateRequest,
+  PrepareFunctionArgumentMutationRequest,
   PrepareDocumentNodeMoveRequest,
   SourceOffsetRequest,
   SourceRangeRequest
@@ -150,6 +152,9 @@ export interface TinymistSidecarProvider extends DocumentIntelligenceProvider {
   prepareDocumentNodeDuplicate(
     request: PrepareDocumentNodeDuplicateRequest
   ): Promise<SourceCommandPlan | null>
+  prepareFunctionArgumentMutation(
+    request: PrepareFunctionArgumentMutationRequest
+  ): Promise<SourceCommandPlan | null>
   prepareSourceEdit(request: PrepareSourceEditRequest): Promise<SourceEditPlan>
   prepareSourceCommand(request: PrepareSourceCommandRequest): Promise<SourceCommandPlan | null>
   prepareMarkdownPaste(request: PrepareMarkdownPasteRequest): Promise<MarkdownPastePlan>
@@ -198,6 +203,9 @@ export interface TinymistSidecarClient {
   prepareDocumentNodeDuplicate(request: {
     workspace: WorkspaceState
   } & PrepareDocumentNodeDuplicateRequest): Promise<SourceCommandPlan | null>
+  prepareFunctionArgumentMutation(request: {
+    workspace: WorkspaceState
+  } & PrepareFunctionArgumentMutationRequest): Promise<SourceCommandPlan | null>
   prepareSourceEdit(request: {
     workspace: WorkspaceState
   } & PrepareSourceEditRequest): Promise<SourceEditPlan>
@@ -350,6 +358,16 @@ export function createTinymistSidecarProvider(
       const response = await runQuery({ kind: 'prepareDocumentNodeDuplicate', ...request })
       const source = options.workspace.files[request.filePath]?.contents
       if (source === undefined) throw new Error('Document node source file is unavailable')
+      return convertSourceCommandPlanResponse(source, response)
+    },
+
+    async prepareFunctionArgumentMutation(request) {
+      const response = await runQuery({
+        kind: 'prepareFunctionArgumentMutation',
+        ...request
+      })
+      const source = options.workspace.files[request.filePath]?.contents
+      if (source === undefined) throw new Error('Function call source file is unavailable')
       return convertSourceCommandPlanResponse(source, response)
     },
 
@@ -601,6 +619,16 @@ export function createTinymistSidecarClient(
       })
       const source = workspace.files[request.filePath]?.contents
       if (source === undefined) throw new Error('Document node source file is unavailable')
+      return convertSourceCommandPlanResponse(source, response)
+    },
+
+    async prepareFunctionArgumentMutation({ workspace, ...request }) {
+      const response = await runQuery(workspace, {
+        kind: 'prepareFunctionArgumentMutation',
+        ...request
+      })
+      const source = workspace.files[request.filePath]?.contents
+      if (source === undefined) throw new Error('Function call source file is unavailable')
       return convertSourceCommandPlanResponse(source, response)
     },
 

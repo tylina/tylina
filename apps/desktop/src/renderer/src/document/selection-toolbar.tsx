@@ -14,7 +14,6 @@ import {
   IconUnderline
 } from '@tabler/icons-react'
 import {
-  useLayoutEffect,
   useEffect,
   useRef,
   useState,
@@ -28,16 +27,9 @@ import {
 import type { FormatCommand } from '../../../shared/editor-commands'
 import type {
   DocumentContext,
-  DocumentContextKind,
   SourceCommandKind
 } from '@tylina/document-intelligence'
-import { createSourceLensOverlayAnchor, type EditorState } from '../editor/state'
 import { useI18n } from '../app/locale'
-import {
-  createSourceLensEditorLayout,
-  SOURCE_LENS_DOCUMENT_GAP_PX,
-  SOURCE_LENS_DOCUMENT_MARGIN_PX
-} from '../source-lens/layout'
 import { createDocumentSelectionActionModel } from './selection-action-model'
 import { DocumentSelectionOverflowMenu } from './selection-overflow-menu'
 
@@ -54,34 +46,14 @@ export type SelectionFormatCommand = Extract<
 export interface SelectedVisualStructure {
   kind: 'table' | 'mermaid'
   wholeSelection: boolean
+  tableColumns?: number
+  tableRows?: number
 }
 
-export function DocumentSelectionToolbar({
-  anchorBox,
-  selectionBoxes,
-  pageSize,
-  selectedVisualStructure,
-  context,
-  onFormat,
-  onTextColor,
-  onBlockCommand,
-  canShrinkSelection,
-  onExpandSelection,
-  onShrinkSelection,
-  onOpenSourceLens,
-  onOpenTableEditor,
-  onOpenMermaidEditor,
-  onCopy,
-  onCut,
-  onShowInNodes,
-  onInsertBelow,
-  onDeleteBlock
-}: {
-  anchorBox: EditorState['selectedRenderedSelectionBoxes'][number]
-  selectionBoxes: EditorState['selectedRenderedSelectionBoxes']
-  pageSize: { width: number; height: number }
+export interface DocumentSelectionToolbarProps {
   selectedVisualStructure: SelectedVisualStructure | null
   context: DocumentContext | null
+  selectionKey: string
   onFormat: (command: SelectionFormatCommand) => void
   onTextColor?: (color: string) => void
   onBlockCommand: (command: SourceCommandKind) => void
@@ -94,16 +66,32 @@ export function DocumentSelectionToolbar({
   onCopy?: () => void
   onCut?: () => void
   onShowInNodes?: () => void
+  onDuplicateBelow?: () => void
   onInsertBelow?: () => void
   onDeleteBlock?: () => void
-}): JSX.Element {
+}
+
+export function DocumentSelectionToolbar({
+  selectedVisualStructure,
+  context,
+  selectionKey,
+  onFormat,
+  onTextColor,
+  onBlockCommand,
+  canShrinkSelection,
+  onExpandSelection,
+  onShrinkSelection,
+  onOpenSourceLens,
+  onOpenTableEditor,
+  onOpenMermaidEditor,
+  onCopy,
+  onCut,
+  onShowInNodes,
+  onDuplicateBelow,
+  onInsertBelow,
+  onDeleteBlock
+}: DocumentSelectionToolbarProps): JSX.Element {
   const { t } = useI18n()
-  const toolbarRef = useRef<HTMLDivElement>(null)
-  const anchor = createSourceLensOverlayAnchor({ box: anchorBox, pageSize })
-  const [position, setPosition] = useState<{ left: number; top: number } | null>(null)
-  const selectionBoxesKey = selectionBoxes
-    .map((box) => `${box.pageIndex}:${box.x}:${box.y}:${box.width}:${box.height}`)
-    .join('|')
   const retainSelection = (event: PointerEvent<HTMLButtonElement>): void => {
     event.preventDefault()
     event.stopPropagation()
@@ -113,84 +101,15 @@ export function DocumentSelectionToolbar({
     selectedVisualStructure,
     hasTextColorAction: Boolean(onTextColor)
   })
-  const showContextBadge = Boolean(
-    context &&
-    !actionModel.showBlockType &&
-    !actionModel.visualTool
-  )
   const showFormatting = actionModel.formatCommands.length > 0
   const isListContext = context?.kind === 'bulletList' || context?.kind === 'numberedList'
-
-  useLayoutEffect(() => {
-    const toolbar = toolbarRef.current
-    const pageElement = toolbar?.parentElement
-    if (!toolbar || !pageElement) return
-
-    const measure = (): void => {
-      const pageRect = pageElement.getBoundingClientRect()
-      const toolbarRect = toolbar.getBoundingClientRect()
-      const documentSurfaceRect =
-        pageElement.closest('.documentSurface')?.getBoundingClientRect() ?? pageRect
-      const layout = createSourceLensEditorLayout({
-        pageRect: { width: pageRect.width, height: pageRect.height },
-        documentViewportRect: {
-          x: documentSurfaceRect.left - pageRect.left,
-          y: documentSurfaceRect.top - pageRect.top,
-          width: documentSurfaceRect.width,
-          height: documentSurfaceRect.height
-        },
-        pageSize,
-        anchorBox,
-        avoidanceBoxes: selectionBoxes,
-        lensSize: { width: toolbarRect.width, height: toolbarRect.height },
-        marginPx: SOURCE_LENS_DOCUMENT_MARGIN_PX,
-        gapPx: SOURCE_LENS_DOCUMENT_GAP_PX
-      })
-      setPosition((current) =>
-        current?.left === layout.leftPx && current.top === layout.topPx
-          ? current
-          : { left: layout.leftPx, top: layout.topPx }
-      )
-    }
-
-    measure()
-    const observer = typeof ResizeObserver === 'undefined'
-      ? null
-      : new ResizeObserver(measure)
-    observer?.observe(toolbar)
-    observer?.observe(pageElement)
-    const documentSurface = pageElement.closest('.documentSurface')
-    if (documentSurface instanceof Element) observer?.observe(documentSurface)
-    window.addEventListener('resize', measure)
-    return () => {
-      observer?.disconnect()
-      window.removeEventListener('resize', measure)
-    }
-  }, [
-    anchorBox.height,
-    anchorBox.width,
-    anchorBox.x,
-    anchorBox.y,
-    pageSize.height,
-    pageSize.width,
-    selectionBoxesKey,
-    selectedVisualStructure
-  ])
-
-  const style: CSSProperties = position
-    ? { left: `${position.left}px`, top: `${position.top}px` }
-    : { left: 0, top: 0, opacity: 0, pointerEvents: 'none' }
 
   return (
     <div
       className="documentSelectionToolbar"
       data-testid="document-selection-toolbar"
-      data-source-lens-horizontal={anchor.horizontalPlacement}
-      data-source-lens-vertical={anchor.verticalPlacement}
-      ref={toolbarRef}
       role="toolbar"
       aria-label={t('selection.toolbar')}
-      style={style}
       onPointerDown={(event) => {
         if (!(event.target instanceof HTMLInputElement)) event.preventDefault()
         event.stopPropagation()
@@ -203,10 +122,8 @@ export function DocumentSelectionToolbar({
           onCommand={onBlockCommand}
           onPointerDown={retainSelection}
         />
-      ) : showContextBadge && context ? (
-        <DocumentSelectionContextBadge context={context} />
       ) : null}
-      {actionModel.showBlockType || showContextBadge ? <ToolbarDivider /> : null}
+      {actionModel.showBlockType ? <ToolbarDivider /> : null}
       {actionModel.visualTool === 'table' && selectedVisualStructure?.wholeSelection ? (
         <ToolbarButton action="editTable" label={t('menu.visualTable')} onPointerDown={retainSelection} onClick={onOpenTableEditor}>
           <IconTable size={15} stroke={1.7} />
@@ -228,7 +145,7 @@ export function DocumentSelectionToolbar({
           ))}
           {actionModel.showTextColor ? (
             <DocumentTextColorControl
-              contextKey={selectionBoxesKey}
+              contextKey={selectionKey}
               onTextColor={(color) => onTextColor?.(color)}
               onPointerDown={retainSelection}
             />
@@ -255,12 +172,13 @@ export function DocumentSelectionToolbar({
         <IconBraces size={15} stroke={1.7} />
       </ToolbarButton>
       <DocumentSelectionOverflowMenu
-        selectionKey={selectionBoxesKey}
+        selectionKey={selectionKey}
         onCopy={onCopy}
         onCut={onCut}
         onIndent={isListContext ? () => onBlockCommand('indentList') : undefined}
         onOutdent={isListContext ? () => onBlockCommand('outdentList') : undefined}
         onShowInNodes={onShowInNodes}
+        onDuplicateBelow={onDuplicateBelow}
         onInsertBelow={onInsertBelow}
         onDeleteBlock={onDeleteBlock}
         onPointerDown={retainSelection}
@@ -328,29 +246,6 @@ function isSelectionFormatActive(
   if (command === 'toggleEmphasis') return Boolean(context?.styles.includes('emphasis'))
   if (command === 'toggleRaw') return Boolean(context?.styles.includes('raw'))
   return false
-}
-
-function DocumentSelectionContextBadge({
-  context
-}: {
-  context: DocumentContext
-}): JSX.Element {
-  const { t } = useI18n()
-  const label = context.kind === 'raw'
-    ? t('menu.rawText')
-    : context.kind === 'math'
-      ? t('menu.math')
-      : t('selection.mixedContent')
-  return (
-    <span
-      className="documentSelectionContextBadge"
-      data-context-kind={context.kind}
-      title={label}
-      aria-label={label}
-    >
-      {blockStatus(context.kind, context.headingLevel)}
-    </span>
-  )
 }
 
 function ToolbarDivider(): JSX.Element {
@@ -919,7 +814,7 @@ function isBlockCommandActive(
 }
 
 function blockStatus(
-  kind: DocumentContextKind | null,
+  kind: DocumentContext['kind'] | null,
   headingLevel: number | undefined
 ): string {
   if (kind === 'heading') return `H${headingLevel ?? 1}`

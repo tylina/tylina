@@ -3,7 +3,11 @@
 import { act, useRef, type RefObject } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import type { SourceCommandKind, SourceCommandPlan } from '@tylina/document-intelligence'
+import type {
+  DocumentNode,
+  SourceCommandKind,
+  SourceCommandPlan
+} from '@tylina/document-intelligence'
 
 import { useDocumentBlockActions } from '../../../src/renderer/src/document/use-document-block-actions'
 import type { DocumentContextChromeTarget } from '../../../src/renderer/src/document/use-document-context-chrome'
@@ -128,6 +132,36 @@ describe('useDocumentBlockActions', () => {
     }))
     expect(harness.requestQuickInsert).toHaveBeenCalledWith('blank-line')
   })
+
+  test('duplicates the exact provider node below without deriving source separators', async () => {
+    const harness = await renderActions()
+    const node = createNode(harness.target.context.range)
+    harness.documentNodes.mockResolvedValue([{
+      ...createNode({
+        ...node.range,
+        start: { ...node.range.start, offset: 20 },
+        end: { ...node.range.end, offset: 30 }
+      }),
+      children: [node]
+    }])
+
+    await act(async () => {
+      harness.actions.current!.onAction('duplicateBelow', harness.target)
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    expect(harness.documentNodes).toHaveBeenCalledWith({
+      workspace: expect.objectContaining({ sourceRevision: 1 }),
+      filePath: '/workspace/main.typ'
+    })
+    expect(harness.duplicateNodeBelow).toHaveBeenCalledWith({
+      filePath: '/workspace/main.typ',
+      sourceRevision: 1,
+      range: harness.target.context.range,
+      nodeId: node.id
+    })
+  })
 })
 
 async function renderActions({ sourceRevision = 1 } = {}) {
@@ -147,6 +181,8 @@ async function renderActions({ sourceRevision = 1 } = {}) {
   const prepareSourceCommand = vi.fn<(
     request: PrepareSourceCommandRequest
   ) => Promise<SourceCommandPlan | null>>()
+  const documentNodes = vi.fn<() => Promise<DocumentNode[]>>(async () => [])
+  const duplicateNodeBelow = vi.fn(async () => ({ status: 'applied' as const }))
   const copyText = vi.fn<(text: string) => void>()
   const openSourceLensDraft = vi.fn<(draft: SourceLensDraft) => void>()
   const selectBlockTarget = vi.fn<(target: DocumentContextChromeTarget) => void>()
@@ -168,6 +204,8 @@ async function renderActions({ sourceRevision = 1 } = {}) {
           repository={repository}
           documentCommands={documentCommands}
           prepareSourceCommand={prepareSourceCommand}
+          documentNodes={documentNodes}
+          duplicateNodeBelow={duplicateNodeBelow}
           copyText={copyText}
           openSourceLensDraft={openSourceLensDraft}
           selectBlockTarget={selectBlockTarget}
@@ -185,6 +223,8 @@ async function renderActions({ sourceRevision = 1 } = {}) {
     snapshot,
     applyCaptured,
     prepareSourceCommand,
+    documentNodes,
+    duplicateNodeBelow,
     copyText,
     openSourceLensDraft,
     selectBlockTarget,
@@ -199,6 +239,8 @@ function Harness({
   repository,
   documentCommands,
   prepareSourceCommand,
+  documentNodes,
+  duplicateNodeBelow,
   copyText,
   openSourceLensDraft,
   selectBlockTarget,
@@ -211,6 +253,8 @@ function Harness({
   repository: MonacoWorkspaceSourceRepository
   documentCommands: DocumentSourceCommands
   prepareSourceCommand(request: PrepareSourceCommandRequest): Promise<SourceCommandPlan | null>
+  documentNodes(): Promise<DocumentNode[]>
+  duplicateNodeBelow: Parameters<typeof useDocumentBlockActions>[0]['duplicateNodeBelow']
   copyText(text: string): void
   openSourceLensDraft(draft: SourceLensDraft): void
   selectBlockTarget(target: DocumentContextChromeTarget): void
@@ -221,7 +265,7 @@ function Harness({
   const stateRef = useRef(state)
   stateRef.current = state
   actions.current = useDocumentBlockActions({
-    api: { prepareSourceCommand },
+    api: { prepareSourceCommand, documentNodes },
     state,
     stateRef,
     sourceRepository: () => repository,
@@ -231,9 +275,25 @@ function Harness({
     openSourceLensDraft,
     selectBlockTarget,
     copyText,
+    duplicateNodeBelow,
     requestQuickInsert
   })
   return null
+}
+
+function createNode(range: DocumentContextChromeTarget['context']['range']): DocumentNode {
+  return {
+    id: `paragraph:${range.start.offset}:${range.end.offset}`,
+    sourceRevision: 1,
+    moveScope: 'markup',
+    kind: 'paragraph',
+    preview: 'Paragraph',
+    range,
+    movable: true,
+    duplicable: true,
+    insertableBelow: true,
+    children: []
+  }
 }
 
 function createState({

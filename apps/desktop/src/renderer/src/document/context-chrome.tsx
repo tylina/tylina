@@ -1,6 +1,7 @@
 import {
   IconBraces,
   IconCopy,
+  IconCopyPlus,
   IconCut,
   IconGripVertical,
   IconIndentDecrease,
@@ -25,6 +26,7 @@ import type { QuickInsertInvocation } from '../quick-insert/model'
 export type DocumentBlockContextAction =
   | 'editSource'
   | 'copy'
+  | 'duplicateBelow'
   | 'cut'
   | 'delete'
   | 'insertBelow'
@@ -153,6 +155,7 @@ function DocumentBlockContextMenu({
       <span className="documentBlockContextMenuSection">
         <BlockActionButton action="editSource" label={t('documentContext.editSource')} icon={<IconBraces size={15} stroke={1.8} />} onPointerDown={onPointerDown} onClick={() => onAction('editSource')} />
         <BlockActionButton action="copy" label={t('menu.copy')} icon={<IconCopy size={15} stroke={1.8} />} onPointerDown={onPointerDown} onClick={() => onAction('copy')} />
+        <BlockActionButton action="duplicateBelow" label={t('nodes.duplicateBelow')} icon={<IconCopyPlus size={15} stroke={1.8} />} onPointerDown={onPointerDown} onClick={() => onAction('duplicateBelow')} />
         <BlockActionButton action="cut" label={t('menu.cut')} icon={<IconCut size={15} stroke={1.8} />} onPointerDown={onPointerDown} onClick={() => onAction('cut')} />
         <BlockActionButton action="delete" label={t('documentContext.delete')} icon={<IconTrash size={15} stroke={1.8} />} onPointerDown={onPointerDown} onClick={() => onAction('delete')} />
       </span>

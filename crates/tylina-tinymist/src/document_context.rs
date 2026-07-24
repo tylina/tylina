@@ -1,11 +1,15 @@
 use std::ops::Range;
 
-use typst::syntax::{LinkedNode, Side, Source, SyntaxKind};
+use typst::syntax::{LinkedNode, Side, Source, SyntaxKind, ast, ast::AstNode};
 
 use crate::{
-    DocumentContext, DocumentContextKind, DocumentContextStyle, SourceMappingError, SourceRange,
+    DocumentContext, DocumentContextKind, DocumentContextStyle, DocumentFunctionArgument,
+    DocumentFunctionArgumentKind, DocumentSemanticSelection, SourceMappingError, SourceRange,
+    document::document_target_source_range,
     source::{nearest_char_boundary, position_for_offset, previous_char_boundary},
 };
+
+const FUNCTION_ARGUMENT_PREVIEW_CHARS: usize = 72;
 
 pub(crate) fn inspect_document_context(
     source: &Source,
@@ -55,13 +59,104 @@ pub(crate) fn inspect_document_context(
         range_has_enclosing_node(&root, &style_range, syntax_kind).then_some(style)
     })
     .collect();
+    let semantic_selection =
+        semantic_selection_for_range(source, file_path, &root, &(start_offset..end_offset))?;
 
     Ok(Some(DocumentContext {
         kind,
         range: source_range(source, file_path, range)?,
         heading_level,
         styles,
+        semantic_selection,
     }))
+}
+
+fn semantic_selection_for_range(
+    source: &Source,
+    file_path: &str,
+    root: &LinkedNode,
+    selected_range: &Range<usize>,
+) -> Result<Option<DocumentSemanticSelection>, SourceMappingError> {
+    let Some(node) = exact_function_call_for_range(root, selected_range) else {
+        return Ok(None);
+    };
+    let Some(call) = node.get().cast::<ast::FuncCall>() else {
+        return Ok(None);
+    };
+    let Some(callee_node) = node.find(call.callee().span()) else {
+        return Ok(None);
+    };
+    let Some(callee) = source.text().get(callee_node.range()) else {
+        return Ok(None);
+    };
+    let mut arguments = Vec::new();
+    for argument in call.args().items() {
+        let (kind, name, value_span) = match argument {
+            ast::Arg::Pos(ast::Expr::ContentBlock(value)) => {
+                (DocumentFunctionArgumentKind::Content, None, value.span())
+            }
+            ast::Arg::Pos(value) => (DocumentFunctionArgumentKind::Positional, None, value.span()),
+            ast::Arg::Named(named) => (
+                DocumentFunctionArgumentKind::Named,
+                Some(named.name().as_str().to_owned()),
+                named.expr().span(),
+            ),
+            ast::Arg::Spread(spread) => (
+                DocumentFunctionArgumentKind::Spread,
+                None,
+                spread.expr().span(),
+            ),
+        };
+        let Some(argument_node) = node.find(argument.span()) else {
+            continue;
+        };
+        let Some(value_node) = node.find(value_span) else {
+            continue;
+        };
+        let Some(argument_source) = source.text().get(argument_node.range()) else {
+            continue;
+        };
+        let Some(value_source) = source.text().get(value_node.range()) else {
+            continue;
+        };
+        let (preview, truncated) = compact_source_preview(argument_source);
+        let (value_preview, value_truncated) = compact_source_preview(value_source);
+        arguments.push(DocumentFunctionArgument {
+            kind,
+            name,
+            preview,
+            truncated,
+            value_preview,
+            value_truncated,
+            range: source_range(source, file_path, argument_node.range())?,
+            value_range: source_range(source, file_path, value_node.range())?,
+        });
+    }
+
+    Ok(Some(DocumentSemanticSelection::FunctionCall {
+        callee: callee.to_owned(),
+        arguments,
+    }))
+}
+
+fn exact_function_call_for_range<'a>(
+    node: &LinkedNode<'a>,
+    selected_range: &Range<usize>,
+) -> Option<LinkedNode<'a>> {
+    if node.kind() == SyntaxKind::FuncCall && document_target_source_range(node) == *selected_range
+    {
+        return Some(node.clone());
+    }
+    node.children()
+        .find_map(|child| exact_function_call_for_range(&child, selected_range))
+}
+
+fn compact_source_preview(source: &str) -> (String, bool) {
+    let source = source.trim();
+    let Some((byte_offset, _)) = source.char_indices().nth(FUNCTION_ARGUMENT_PREVIEW_CHARS) else {
+        return (source.to_owned(), false);
+    };
+    (source[..byte_offset].trim_end().to_owned(), true)
 }
 
 #[derive(Debug)]
@@ -256,6 +351,49 @@ mod tests {
             inspect_document_context(&source, FILE, blank, blank)
                 .unwrap()
                 .is_none()
+        );
+    }
+
+    #[test]
+    fn summarizes_an_exact_function_call_from_the_typst_ast() {
+        let text = "#stack(dir: ltr, spacing: 0.5em, [One], [Two])";
+        let source = Source::detached(text);
+        let context = inspect_document_context(&source, FILE, 0, text.len())
+            .unwrap()
+            .unwrap();
+        let crate::DocumentSemanticSelection::FunctionCall { callee, arguments } =
+            context.semantic_selection.unwrap();
+
+        assert_eq!(callee, "stack");
+        assert_eq!(arguments.len(), 4);
+        assert_eq!(
+            arguments[0].kind,
+            crate::DocumentFunctionArgumentKind::Named
+        );
+        assert_eq!(arguments[0].name.as_deref(), Some("dir"));
+        assert_eq!(arguments[0].preview, "dir: ltr");
+        assert_eq!(arguments[0].value_preview, "ltr");
+        assert!(!arguments[0].value_truncated);
+        assert_eq!(
+            arguments[2].kind,
+            crate::DocumentFunctionArgumentKind::Content
+        );
+        assert_eq!(arguments[2].preview, "[One]");
+        assert_eq!(arguments[2].value_preview, "[One]");
+
+        let adjacent_text = "#cols[Column one][Column two]";
+        let adjacent_source = Source::detached(adjacent_text);
+        let adjacent = inspect_document_context(&adjacent_source, FILE, 0, adjacent_text.len())
+            .unwrap()
+            .unwrap();
+        let crate::DocumentSemanticSelection::FunctionCall { callee, arguments } =
+            adjacent.semantic_selection.unwrap();
+        assert_eq!(callee, "cols");
+        assert_eq!(arguments.len(), 2);
+        assert!(
+            arguments
+                .iter()
+                .all(|argument| argument.kind == crate::DocumentFunctionArgumentKind::Content)
         );
     }
 }

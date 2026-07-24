@@ -18,6 +18,6 @@ pub(crate) use target::{
     document_open_ended_navigation_boundary_target_for_context,
     document_point_target_for_source_offset, document_selection_target_for_context,
     document_structure_entry_target_for_context, document_target_for_semantic_node,
-    document_target_leaf_at, document_target_semantic_node_for_node,
+    document_target_leaf_at, document_target_semantic_node_for_node, document_target_source_range,
     label_attach_target_node_before_offset, non_text_document_target_range_for_node,
 };

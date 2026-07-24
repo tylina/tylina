@@ -84,6 +84,7 @@ export function PreviewPane({
   caretMappingPending = false,
   caretPresentationKey = null,
   selectionMappingPending = false,
+  showSelectionSummary = false,
   renderedFeedbackScrollAlignment = 'nearest',
   renderedFeedbackRevealKey,
   sourceLensDraft,
@@ -112,6 +113,7 @@ export function PreviewPane({
   onPageDragStart,
   onPageDragMove,
   onPageDragEnd,
+  onPageDragCancel,
   onPageDoubleClick,
   onKeyDown,
   onCopy,
@@ -126,6 +128,7 @@ export function PreviewPane({
   onOpenSourceLens,
   contextChromeEnabled = false,
   selectionContext,
+  functionArgumentEditor,
   selectionBlockTarget,
   hoverContextTarget,
   linkEditorTarget,
@@ -212,6 +215,7 @@ export function PreviewPane({
   const pointerContext = useDocumentContextPointer({
     enabled: contextChromeEnabled,
     hasSelectionFeedback: hasDocumentSelectionFeedback,
+    selectionBoxes: selectedRenderedSelectionBoxes,
     hasSourceLensDraft,
     hasContentPasteSession: Boolean(contentPasteSession),
     blankLinePosition,
@@ -235,7 +239,10 @@ export function PreviewPane({
     if (!expanded) onClearHoverContext?.()
   }
   const whitespaceHintPosition =
-    sourceLensDraft || !documentWhitespaceHint || pointerContext.hasVisibleChrome
+    sourceLensDraft ||
+    showSelectionSummary ||
+    !documentWhitespaceHint ||
+    pointerContext.hasVisibleChrome
       ? null
       : (selectedRenderedPositions[0] ?? null)
   const typstPreviewDocumentSize = createTypstPreviewDocumentSize(svgPages)
@@ -681,6 +688,7 @@ export function PreviewPane({
                 onPointerCancel={(event) => {
                   documentLinkNavigation.cancel(event.pointerId)
                   finishPageDragGesture()
+                  onPageDragCancel?.()
                   pointerContext.hide()
                 }}
                 onDoubleClick={(event: ReactMouseEvent<HTMLElement>) => {
@@ -825,15 +833,25 @@ export function PreviewPane({
                   canShowSelection={
                     !isPageDragGestureActive && pointerContext.canShowSelection
                   }
+                  canShowSelectionSummary={
+                    !isPageDragGestureActive && showSelectionSummary
+                  }
                   canShowBlock={isBlockMenuExpanded || pointerContext.canShowBlock}
                   canShowBlankLine={pointerContext.canShowBlankLine}
                   canShowLink={pointerContext.canShowLink}
                   canOpenSourceLens={canOpenSourceLens}
-                  hasSourceLensDraft={Boolean(sourceLensDraft)}
+                  sourceLensDraft={sourceLensDraft}
                   hasContentPasteSession={Boolean(contentPasteSession)}
                   selectionAnchorBox={sourceLensAnchorBox}
                   selectionAvoidanceBoxes={sourceLensAvoidanceBoxes}
                   selectionContext={selectionContext ?? null}
+                  functionArgumentEditor={functionArgumentEditor}
+                  onSelectionInteractionChange={
+                    pointerContext.setSelectionInteractionActive
+                  }
+                  onChangeSourceLensDraft={onChangeSourceLensDraft}
+                  onRequestSourceLensFinish={onRequestSourceLensFinish}
+                  onCancelSourceLens={onCancelSourceLens}
                   selectionBlockTarget={selectionBlockTarget ?? null}
                   hoverTarget={hoverContextTarget ?? null}
                   linkEditorTarget={linkEditorTarget ?? null}
@@ -872,6 +890,7 @@ export function PreviewPane({
                   />
                 ) : null}
                 {sourceLensDraft &&
+                sourceLensDraft.presentation !== 'inline-function-argument' &&
                 sourceLensAnchorBox &&
                 onChangeSourceLensDraft &&
                 onCommitSourceLens &&

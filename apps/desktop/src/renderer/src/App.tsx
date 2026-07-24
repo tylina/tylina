@@ -22,6 +22,7 @@ import { useDocumentInputHandlers } from './document/use-document-input-handlers
 import { useDocumentPlannedInput } from './document/use-document-planned-input'
 import { useDocumentPageInteractions } from './document/page-interactions'
 import { useDocumentContextChrome } from './document/use-document-context-chrome'
+import { useDocumentFunctionArgumentEditor } from './document/use-document-function-argument-editor'
 import { useDocumentBlockActions } from './document/use-document-block-actions'
 import { useDocumentLinkEditor } from './document/use-document-link-editor'
 import { useDocumentTargetResolution } from './document/use-document-target-resolution'
@@ -444,7 +445,6 @@ export function App({
       requestSourceLensHistory(direction)
       return
     }
-
     const repository = editorSourceRuntimeRef.current!.repository
     if (editorStateRef.current.documentComposition || repository.hasActiveComposition()) {
       return
@@ -583,25 +583,22 @@ export function App({
     isBrowsingWorkspaceWithoutMain
   })
   const {
-    renderedPositionPreferenceRef,
-    handlePreviewPageDragStart, handlePreviewPageDragMove,
-    handlePreviewPageDragEnd, handlePreviewPageDoubleClick,
-    handlePreviewPagePoint, handlePreviewPageFollowLink
+    renderedPositionPreferenceRef, handlePreviewPageDragStart, handlePreviewPageDragMove,
+    handlePreviewPageDragEnd, handlePreviewPageDragCancel, handlePreviewPageDoubleClick,
+    isDocumentDragSelectionActive, handlePreviewPagePoint, handlePreviewPageFollowLink
   } = useDocumentPageInteractions({
-    documentIntelligence,
-    editorStateRef,
-    setEditorState,
-    sourceLensDraftRef
+    documentIntelligence, editorStateRef, setEditorState, sourceLensDraftRef
   })
   const documentContextChrome = useDocumentContextChrome({
-    api: documentIntelligence,
-    state: editorState,
-    stateRef: editorStateRef,
-    mode: documentBlockControlMode
+    api: documentIntelligence, state: editorState, stateRef: editorStateRef, mode: documentBlockControlMode,
+    selectionInspectionSuspension: isDocumentDragSelectionActive ? 'drag' :
+      sourceLensDraft?.presentation === 'inline-function-argument' ? 'inline-edit' : null
+  })
+  const functionArgumentEditor = useDocumentFunctionArgumentEditor({
+    api: documentIntelligence, editorStateRef, documentCommandsRef: documentSourceCommandsRef, openSourceLensDraft, requestSourceLensFinish
   })
   const documentLinkEditor = useDocumentLinkEditor({
-    api: documentIntelligence, state: editorState, stateRef: editorStateRef,
-    repository: editorSourceRuntimeRef.current!.repository, documentCommands: documentSourceCommandsRef.current!
+    api: documentIntelligence, state: editorState, stateRef: editorStateRef, repository: editorSourceRuntimeRef.current!.repository, documentCommands: documentSourceCommandsRef.current!
   })
   const documentBlockActions = useDocumentBlockActions({
     api: documentIntelligence,
@@ -615,6 +612,7 @@ export function App({
       applySelectedRenderedSelectionBoxes(applySelectedSourceRange(current, target.context.range), target.boxes)),
     openSourceLensDraft,
     copyText: handleCopyWorkspaceText,
+    duplicateNodeBelow: sidebarToolNavigation.documentNodes.duplicateNodeBelow,
     requestQuickInsert
   })
   const documentTargetResolution = useDocumentTargetResolution({
@@ -656,7 +654,6 @@ export function App({
   useEffect(() => {
     emitRenderedEvent(window, createRenderedEventDetail(editorState))
   }, [editorState])
-
   const documentRenderedFeedback = useDocumentRenderedFeedbackMapping({
     documentIntelligence,
     editorState,
@@ -736,7 +733,8 @@ export function App({
       onIncrementalSvgRendererReset={handleIncrementalSvgRendererReset}
       onPagePoint={handlePreviewPagePoint} onPageFollowLink={handlePreviewPageFollowLink}
       onPageDragStart={handlePreviewPageDragStart} onPageDragMove={handlePreviewPageDragMove}
-      onPageDragEnd={handlePreviewPageDragEnd} onPageDoubleClick={handlePreviewPageDoubleClick}
+      onPageDragEnd={handlePreviewPageDragEnd} onPageDragCancel={handlePreviewPageDragCancel}
+      onPageDoubleClick={handlePreviewPageDoubleClick}
       onKeyDown={handleDocumentKeyDown}
       onCopy={clipboardController.handleCopyCapture} onCut={clipboardController.handleCutCapture}
       onPaste={clipboardController.handlePasteCapture}
@@ -747,15 +745,17 @@ export function App({
       onContextMenu={handleDocumentContextMenu}
       onActivateDocumentSurface={documentPrefixArea.activateDocument}
       onOpenSourceLens={handleOpenSourceLens}
-      selectionContext={documentContextChrome.selectionContext} hoverContextTarget={documentContextChrome.hoverTarget}
+      selectionContext={documentContextChrome.selectionContext}
+      functionArgumentEditor={functionArgumentEditor}
+      hoverContextTarget={documentContextChrome.hoverTarget}
       onPageHover={documentContextChrome.inspectHover} onClearHoverContext={documentContextChrome.clearHover}
       onBlockCommand={documentBlockActions.onCommand} onBlockAction={documentBlockActions.onAction}
       onOpenQuickInsert={requestQuickInsert}
       selectedVisualStructure={
         tableEditorController.selectedTableInspection
           ? {
-              kind: 'table',
-              wholeSelection: isSameSourceRange(
+              kind: 'table', tableColumns: tableEditorController.selectedTableInspection.model.columns,
+              tableRows: tableEditorController.selectedTableInspection.model.rows.length, wholeSelection: isSameSourceRange(
                 editorState.selectedSourceRange,
                 tableEditorController.selectedTableInspection.range ?? null
               )

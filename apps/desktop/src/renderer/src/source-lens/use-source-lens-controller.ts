@@ -54,6 +54,11 @@ import type {
   SourceEditSurfaceRequest,
   SourceEditSurfaceResolver
 } from '../editor/source-edit-surface'
+import {
+  isInlineFunctionArgumentDraft,
+  transformInlineFunctionArgumentOwner,
+  transformInlineFunctionArgumentReturnTarget
+} from './inline-function-argument'
 
 export type SourceLensExitTargetResolver = (
   sourceState: EditorState,
@@ -167,7 +172,10 @@ export function useSourceLensController({
     if (
       !isDocumentEditingSurfaceActive ||
       editorState.workspace.sourceRevision !== sourceLensDraft.sourceRevision ||
-      !isSameSourceRange(editorState.selectedSourceRange, sourceLensDraft.range)
+      !isSameSourceRange(
+        editorState.selectedSourceRange,
+        sourceLensDraft.ownerRange ?? sourceLensDraft.range
+      )
     ) {
       setEditorState((currentState) => cancelSourceLensPreviewDraft(currentState))
       sourceLensExitMoveDirectionRef.current = null
@@ -516,7 +524,7 @@ export function useSourceLensController({
       pendingSourceEditPlanDraftRef.current = null
       sourceLensDraftRef.current = null
       setSourceLensDraft(null)
-      requestSourceLensFocusReturn()
+      if (!isInlineFunctionArgumentDraft(draft)) requestSourceLensFocusReturn()
       return
     }
 
@@ -566,33 +574,51 @@ export function useSourceLensController({
     if (committedSource === undefined) {
       return
     }
-    const selectedSourceRange = createCollapsedSourceRange({
-      source: committedSource,
-      mainFilePath: draft.range.filePath,
-      offset: selection.start + replacement.length
-    })
-    closedSourceLensCommitTargetRef.current = createClosedSourceLensCommitTarget({
-      draft,
-      replacement,
-      sourceRevision: result.snapshot.revision
-    })
+    const inlineDraft = isInlineFunctionArgumentDraft(draft) ? draft : null
+    const selectedSourceRange = inlineDraft
+      ? transformInlineFunctionArgumentOwner({
+          draft: inlineDraft,
+          nextSource: committedSource,
+          replacement
+        })
+      : createCollapsedSourceRange({
+          source: committedSource,
+          mainFilePath: draft.range.filePath,
+          offset: selection.start + replacement.length
+        })
+    closedSourceLensCommitTargetRef.current = inlineDraft
+      ? null
+      : createClosedSourceLensCommitTarget({
+          draft,
+          replacement,
+          sourceRevision: result.snapshot.revision
+        })
     setEditorState((state) => ({
       ...projectWorkspaceSourceSnapshot(state, result.snapshot),
       sourceLensPreview: null,
       compileError: null,
       selectedSourceRange,
       selectionLadderStack: [],
-      documentStructureSelectionReturnTarget: null,
+      documentStructureSelectionReturnTarget: inlineDraft
+        ? transformInlineFunctionArgumentReturnTarget({
+            target: state.documentStructureSelectionReturnTarget,
+            draft: inlineDraft,
+            nextSource: committedSource,
+            replacement
+          })
+        : null,
       documentInvisibleSourceTarget: null,
       documentProviderCoarseTarget: null,
       selectedRenderedPositions: [],
-      selectedRenderedSelectionBoxes: []
+      selectedRenderedSelectionBoxes: inlineDraft
+        ? inlineDraft.anchorBoxes.map((box) => ({ ...box }))
+        : []
     }))
     pendingSourceEditPlanDraftRef.current = null
     sourceLensDraftRef.current = null
     setSourceLensDraft(null)
     setSourceLensPendingFinish(false)
-    requestSourceLensFocusReturn()
+    if (!inlineDraft) requestSourceLensFocusReturn()
   }
 
   function handleCancelSourceLens(): void {
@@ -625,7 +651,7 @@ export function useSourceLensController({
     sourceLensDraftRef.current = null
     setSourceLensDraft(null)
     setSourceLensPendingFinish(false)
-    requestSourceLensFocusReturn()
+    if (!isInlineFunctionArgumentDraft(draft)) requestSourceLensFocusReturn()
   }
 
   function requestSourceLensFinish(direction?: DocumentArrowDirection): void {
@@ -664,7 +690,8 @@ export function useSourceLensController({
           applySourceLensPreviewDraft(nextState, {
             sessionId: requireSourceLensSessionId(draft),
             range: draft.range,
-            replacement: createSourceLensDraftReplacement(draft)
+            replacement: createSourceLensDraftReplacement(draft),
+            retainedSelectionRange: draft.ownerRange
           })
         )
         break
@@ -769,7 +796,8 @@ export function useSourceLensController({
           applySourceLensPreviewDraft(currentState, {
             sessionId: requireSourceLensSessionId(plannedDraft),
             range: plannedDraft.range,
-            replacement: createSourceLensDraftReplacement(plannedDraft)
+            replacement: createSourceLensDraftReplacement(plannedDraft),
+            retainedSelectionRange: plannedDraft.ownerRange
           })
         )
       }
@@ -803,11 +831,14 @@ export function useSourceLensController({
     draft: SourceLensDraft | null
   ): EditorState {
     const cancelledState = cancelSourceLensPreviewDraft(currentState)
-    if (!draft || draft.triggerKind) {
+    const restoreRange = draft?.ownerRange ?? (
+      draft && !draft.triggerKind ? draft.range : null
+    )
+    if (!draft || !restoreRange) {
       return cancelledState
     }
 
-    const restoredRangeState = applySelectedSourceRange(cancelledState, draft.range)
+    const restoredRangeState = applySelectedSourceRange(cancelledState, restoreRange)
     return applySelectedRenderedSelectionBoxes(restoredRangeState, draft.anchorBoxes)
   }
 

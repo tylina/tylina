@@ -1,4 +1,5 @@
 import type {
+  DocumentFunctionArgumentMutation,
   DocumentNodeHierarchyDirection,
   DocumentNodeMovePosition,
   DocumentProgressiveInput,
@@ -72,6 +73,12 @@ export interface PrepareDocumentNodeDuplicateRequest extends DocumentNodesReques
   nodeId: string
 }
 
+export interface PrepareFunctionArgumentMutationRequest extends DocumentNodesRequest {
+  callStartOffset: number
+  callEndOffset: number
+  mutation: DocumentFunctionArgumentMutation
+}
+
 export interface PrepareMarkdownPasteRequest {
   filePath: string
   startOffset: number
@@ -98,6 +105,9 @@ export type SidecarQuery =
       kind: 'prepareDocumentNodeHierarchyChange'
     } & PrepareDocumentNodeHierarchyChangeRequest)
   | ({ kind: 'prepareDocumentNodeDuplicate' } & PrepareDocumentNodeDuplicateRequest)
+  | ({
+      kind: 'prepareFunctionArgumentMutation'
+    } & PrepareFunctionArgumentMutationRequest)
   | { kind: 'compileToIncrementalSvgFrame'; full: boolean }
   | ({ kind: 'prepareSourceEdit' } & PrepareSourceEditRequest)
   | ({ kind: 'prepareSourceCommand' } & PrepareSourceCommandRequest)
@@ -236,6 +246,27 @@ function createRustSidecarQuery(workspace: WorkspaceState, query: SidecarQuery):
         ...query,
         startOffset: utf16OffsetToUtf8Offset(source, query.startOffset),
         endOffset: utf16OffsetToUtf8Offset(source, query.endOffset)
+      }
+    }
+    case 'prepareFunctionArgumentMutation': {
+      const source = sourceContentsForPath(workspace, query.filePath)
+      return {
+        ...query,
+        callStartOffset: utf16OffsetToUtf8Offset(source, query.callStartOffset),
+        callEndOffset: utf16OffsetToUtf8Offset(source, query.callEndOffset),
+        mutation: query.mutation.kind === 'remove'
+          ? {
+              ...query.mutation,
+              argumentStartOffset: utf16OffsetToUtf8Offset(
+                source,
+                query.mutation.argumentStartOffset
+              ),
+              argumentEndOffset: utf16OffsetToUtf8Offset(
+                source,
+                query.mutation.argumentEndOffset
+              )
+            }
+          : query.mutation
       }
     }
     case 'prepareMarkdownPaste':

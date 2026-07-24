@@ -336,6 +336,12 @@ const api: TylinaApi = {
         request
       )
     },
+    prepareFunctionArgumentMutation(request) {
+      return ipcRenderer.invoke(
+        DOCUMENT_INTELLIGENCE_CHANNELS.prepareFunctionArgumentMutation,
+        request
+      )
+    },
     compileToIncrementalSvgFrame(request) {
       return ipcRenderer.invoke(
         DOCUMENT_INTELLIGENCE_CHANNELS.compileToIncrementalSvgFrame,

@@ -1,5 +1,6 @@
 import {
   IconCopy,
+  IconCopyPlus,
   IconCut,
   IconDots,
   IconIndentDecrease,
@@ -26,6 +27,7 @@ export function DocumentSelectionOverflowMenu({
   onIndent,
   onOutdent,
   onShowInNodes,
+  onDuplicateBelow,
   onInsertBelow,
   onDeleteBlock,
   onPointerDown
@@ -36,6 +38,7 @@ export function DocumentSelectionOverflowMenu({
   onIndent?: () => void
   onOutdent?: () => void
   onShowInNodes?: () => void
+  onDuplicateBelow?: () => void
   onInsertBelow?: () => void
   onDeleteBlock?: () => void
   onPointerDown: (event: PointerEvent<HTMLButtonElement>) => void
@@ -89,6 +92,7 @@ export function DocumentSelectionOverflowMenu({
     !onIndent &&
     !onOutdent &&
     !onShowInNodes &&
+    !onDuplicateBelow &&
     !onInsertBelow &&
     !onDeleteBlock
   ) return null
@@ -191,8 +195,17 @@ export function DocumentSelectionOverflowMenu({
               onClick={() => run(onIndent)}
             />
           ) : null}
-          {onInsertBelow || onDeleteBlock ? (
+          {onDuplicateBelow || onInsertBelow || onDeleteBlock ? (
             <span className="documentSelectionOverflowDivider" role="separator" />
+          ) : null}
+          {onDuplicateBelow ? (
+            <SelectionOverflowAction
+              action="duplicate-below"
+              icon={<IconCopyPlus size={15} stroke={1.8} />}
+              label={t('nodes.duplicateBelow')}
+              onPointerDown={onPointerDown}
+              onClick={() => run(onDuplicateBelow)}
+            />
           ) : null}
           {onInsertBelow ? (
             <SelectionOverflowAction
@@ -254,6 +267,7 @@ function SelectionOverflowAction({
     | 'show-in-nodes'
     | 'indent'
     | 'outdent'
+    | 'duplicate-below'
     | 'insert-below'
     | 'delete-block'
   icon: JSX.Element

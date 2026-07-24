@@ -2,6 +2,7 @@ import type {
   BibliographyEntry,
   ContentPastePlan,
   DocumentContext,
+  DocumentFunctionArgumentMutation,
   DocumentNodeHierarchyDirection,
   DocumentNode,
   DocumentNodeMovePosition,
@@ -60,6 +61,8 @@ export const DOCUMENT_INTELLIGENCE_CHANNELS = {
     'tylina:document-intelligence:prepare-document-node-hierarchy-change',
   prepareDocumentNodeDuplicate:
     'tylina:document-intelligence:prepare-document-node-duplicate',
+  prepareFunctionArgumentMutation:
+    'tylina:document-intelligence:prepare-function-argument-mutation',
   compileToIncrementalSvgFrame:
     'tylina:document-intelligence:compile-to-incremental-svg-frame',
   prepareSourceEdit: 'tylina:document-intelligence:prepare-source-edit',
@@ -153,6 +156,12 @@ export interface PrepareDocumentNodeHierarchyChangeRequest extends DocumentNodes
 
 export interface PrepareDocumentNodeDuplicateRequest extends DocumentNodesRequest {
   nodeId: string
+}
+
+export interface PrepareFunctionArgumentMutationRequest extends DocumentNodesRequest {
+  callStartOffset: number
+  callEndOffset: number
+  mutation: DocumentFunctionArgumentMutation
 }
 
 export interface CompileToIncrementalSvgFrameRequest {
@@ -340,6 +349,9 @@ export interface TylinaApi {
     ): Promise<SourceCommandPlan | null>
     prepareDocumentNodeDuplicate(
       request: PrepareDocumentNodeDuplicateRequest
+    ): Promise<SourceCommandPlan | null>
+    prepareFunctionArgumentMutation(
+      request: PrepareFunctionArgumentMutationRequest
     ): Promise<SourceCommandPlan | null>
     compileToIncrementalSvgFrame(
       request: CompileToIncrementalSvgFrameRequest

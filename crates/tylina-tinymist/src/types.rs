@@ -166,6 +166,53 @@ pub enum DocumentContextStyle {
     Raw,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum DocumentFunctionArgumentKind {
+    Positional,
+    Named,
+    Spread,
+    Content,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DocumentFunctionArgument {
+    pub kind: DocumentFunctionArgumentKind,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    pub preview: String,
+    pub truncated: bool,
+    pub value_preview: String,
+    pub value_truncated: bool,
+    pub range: SourceRange,
+    pub value_range: SourceRange,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum DocumentFunctionArgumentMutation {
+    Remove {
+        #[serde(rename = "argumentStartOffset")]
+        argument_start_offset: usize,
+        #[serde(rename = "argumentEndOffset")]
+        argument_end_offset: usize,
+    },
+    InsertNamed {
+        name: String,
+        value: String,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum DocumentSemanticSelection {
+    FunctionCall {
+        callee: String,
+        arguments: Vec<DocumentFunctionArgument>,
+    },
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DocumentContext {
@@ -174,6 +221,8 @@ pub struct DocumentContext {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub heading_level: Option<usize>,
     pub styles: Vec<DocumentContextStyle>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub semantic_selection: Option<DocumentSemanticSelection>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

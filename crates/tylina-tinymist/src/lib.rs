@@ -11,6 +11,7 @@ mod document_node_semantics;
 mod document_nodes;
 mod document_setup;
 mod error;
+mod function_arguments;
 mod link_editor;
 mod markdown;
 mod markdown_math;
@@ -41,6 +42,7 @@ pub use document_nodes::{
 };
 pub use document_setup::{DocumentSetupModel, PagePaper, create_document_setup_source};
 pub use error::SourceMappingError;
+pub use function_arguments::prepare_function_argument_mutation;
 pub use link_editor::{LinkEditorDestinationKind, LinkEditorInspection, LinkEditorModel};
 pub use markdown::{
     MarkdownConversion, MarkdownMathBindings, MarkdownMathRequirements, MarkdownPastePlan,

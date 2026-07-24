@@ -22,6 +22,8 @@ export interface DocumentContextChromeTarget {
   boxes: RenderedSelectionBox[]
 }
 
+export type DocumentSelectionInspectionSuspension = 'drag' | 'inline-edit'
+
 type ContextApi = Pick<
   TylinaApi['documentIntelligence'],
   | 'resolveSourceRangeForHit'
@@ -33,12 +35,14 @@ export function useDocumentContextChrome({
   api,
   state,
   stateRef,
-  mode = 'caret'
+  mode = 'caret',
+  selectionInspectionSuspension = null
 }: {
   api: ContextApi | undefined
   state: EditorState
   stateRef: RefObject<EditorState>
   mode?: DocumentBlockControlMode
+  selectionInspectionSuspension?: DocumentSelectionInspectionSuspension | null
 }) {
   const [hoverTarget, setHoverTarget] = useState<DocumentContextChromeTarget | null>(null)
   const [caretTarget, setCaretTarget] = useState<DocumentContextChromeTarget | null>(null)
@@ -46,6 +50,7 @@ export function useDocumentContextChrome({
   const hoverTargetRef = useRef<DocumentContextChromeTarget | null>(null)
   const hoverRequestIdRef = useRef(0)
   const hoverDwellTimerRef = useRef<number | null>(null)
+  const preserveSelectionContextRef = useRef(false)
 
   const cancelHoverDwell = useCallback((): void => {
     if (hoverDwellTimerRef.current === null) return
@@ -182,12 +187,28 @@ export function useDocumentContextChrome({
     return () => { disposed = true }
   }, [api, caretKey, stateRef])
 
-  const selectionKey = createSelectionInspectionKey(state)
+  const selectionKey = selectionInspectionSuspension
+    ? null
+    : createSelectionInspectionKey(state)
   useEffect(() => {
-    setSelectionContext(null)
-    if (!api || !selectionKey || !state.selectedSourceRange) return
-    const range = state.selectedSourceRange
-    const workspace = state.workspace
+    if (selectionInspectionSuspension === 'inline-edit') {
+      preserveSelectionContextRef.current = true
+      return
+    }
+    if (selectionInspectionSuspension === 'drag') {
+      preserveSelectionContextRef.current = false
+      setSelectionContext(null)
+      return
+    }
+    if (!api || !selectionKey) {
+      if (!preserveSelectionContextRef.current) setSelectionContext(null)
+      return
+    }
+    if (!preserveSelectionContextRef.current) setSelectionContext(null)
+    const snapshot = stateRef.current
+    const range = snapshot.selectedSourceRange
+    if (!range) return
+    const workspace = snapshot.workspace
     let disposed = false
     void api.inspectDocumentContext({
       workspace,
@@ -199,10 +220,15 @@ export function useDocumentContextChrome({
         disposed ||
         createSelectionInspectionKey(stateRef.current) !== selectionKey
       ) return
+      preserveSelectionContextRef.current = false
       setSelectionContext(context)
-    }).catch(() => undefined)
+    }).catch(() => {
+      if (disposed) return
+      preserveSelectionContextRef.current = false
+      setSelectionContext(null)
+    })
     return () => { disposed = true }
-  }, [api, selectionKey, state.selectedSourceRange, state.workspace, stateRef])
+  }, [api, selectionInspectionSuspension, selectionKey, stateRef])
 
   useEffect(clearHover, [clearHover, mode, state.workspace.renderGeneration, state.workspace.sourceRevision])
   useEffect(() => cancelHoverDwell, [cancelHoverDwell])

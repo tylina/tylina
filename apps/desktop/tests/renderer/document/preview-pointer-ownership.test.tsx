@@ -30,6 +30,7 @@ afterEach(() => {
   container?.remove()
   root = null
   container = null
+  vi.useRealTimers()
 })
 
 describe('Document preview pointer ownership', () => {
@@ -108,7 +109,8 @@ describe('Document preview pointer ownership', () => {
     })
 
     expect(container.querySelector('[data-testid="source-selection-box"]')).not.toBeNull()
-    const page = container.querySelector('.typstPage')
+    const page = container.querySelector<HTMLElement>('.typstPage')
+    setPageRect(page)
     await act(async () => {
       page?.dispatchEvent(new PointerEvent('pointermove', {
         bubbles: true,
@@ -116,6 +118,137 @@ describe('Document preview pointer ownership', () => {
         clientX: 30,
         clientY: 35
       }))
+    })
+    expect(container.querySelector('[data-testid="document-selection-toolbar"]')).toBeNull()
+  })
+
+  test('keeps keyboard structure context visible and expands actions only near selection', async () => {
+    vi.useFakeTimers()
+    const state = createSelectionState()
+    container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+
+    await act(async () => {
+      root?.render(
+        <PreviewPane
+          lines={state.preview.lines}
+          svgPages={state.preview.svgPages}
+          documentWhitespaceHint={null}
+          whitespaceHintDisplay={null}
+          selectedRenderedPositions={[]}
+          selectedRenderedSelectionBoxes={state.selectedRenderedSelectionBoxes}
+          showSelectionSummary
+          sourceLensDraft={null}
+          canCommitSourceLensDraft={false}
+          canOpenSourceLens
+          sourceLensLanguageContext={null}
+          isSourceLensLanguageServiceDocumentSynced={false}
+          sourceEditorLanguageServiceSession={null}
+          sourceEditorDiagnosticMarkers={[]}
+          previewKind="typst"
+          compileStatus="success"
+          compileError={null}
+          contextChromeEnabled
+          selectionContext={{
+            kind: 'heading',
+            headingLevel: 1,
+            styles: [],
+            range: state.selectedSourceRange!
+          }}
+          onOpenSourceLens={() => undefined}
+          onBlockCommand={() => undefined}
+          onFormatSelection={() => undefined}
+          onOpenTableEditor={() => undefined}
+        />
+      )
+    })
+
+    const page = container.querySelector<HTMLElement>('.typstPage')!
+    setPageRect(page)
+    page.getBoundingClientRect = () => ({
+      x: 0,
+      y: 0,
+      left: 0,
+      top: 0,
+      right: 100,
+      bottom: 100,
+      width: 100,
+      height: 100,
+      toJSON: () => undefined
+    })
+    expect(container.querySelector('[data-testid="document-selection-summary"]')
+      ?.getAttribute('data-context-kind')).toBe('heading')
+    expect(container.querySelector('[data-testid="document-selection-toolbar"]')).toBeNull()
+
+    await act(async () => {
+      page.dispatchEvent(new PointerEvent('pointermove', {
+        bubbles: true,
+        buttons: 0,
+        clientX: 30,
+        clientY: 35
+      }))
+    })
+    expect(container.querySelector('[data-testid="document-selection-toolbar"]')).not.toBeNull()
+
+    await act(async () => {
+      page.dispatchEvent(new PointerEvent('pointermove', {
+        bubbles: true,
+        buttons: 0,
+        clientX: 95,
+        clientY: 95
+      }))
+    })
+    expect(container.querySelector('[data-testid="document-selection-summary"]')).not.toBeNull()
+    expect(container.querySelector('[data-testid="document-selection-toolbar"]')).not.toBeNull()
+    await act(async () => vi.advanceTimersByTime(500))
+    expect(container.querySelector('[data-testid="document-selection-toolbar"]')).toBeNull()
+  })
+
+  test('keeps selection actions reachable while the pointer crosses the page-to-bubble gap', async () => {
+    vi.useFakeTimers()
+    container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+
+    await act(async () => {
+      root?.render(
+        <SelectionLensButtonHarness
+          documentIntelligence={{
+            resolveSourceRangeForHit: vi.fn(),
+            documentTargetForSourceOffset: vi.fn()
+          } as unknown as TylinaApi['documentIntelligence']}
+          onOpenSourceLens={() => undefined}
+        />
+      )
+    })
+
+    const page = container.querySelector<HTMLElement>('.typstPage')!
+    setPageRect(page)
+    await movePointer(page, 30, 35)
+    expect(container.querySelector('[data-testid="document-selection-toolbar"]')).not.toBeNull()
+
+    await movePointer(page, 95, 95)
+    await act(async () => vi.advanceTimersByTime(300))
+    await movePointer(page, 94, 94)
+    await act(async () => vi.advanceTimersByTime(300))
+    expect(container.querySelector('[data-testid="document-selection-toolbar"]')).not.toBeNull()
+
+    const bubble = container.querySelector<HTMLElement>(
+      '[data-testid="document-selection-bubble"]'
+    )!
+    await act(async () => {
+      bubble.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }))
+      vi.advanceTimersByTime(1_000)
+    })
+    expect(container.querySelector('[data-testid="document-selection-toolbar"]')).not.toBeNull()
+
+    await act(async () => {
+      bubble.dispatchEvent(new PointerEvent('pointerout', {
+        bubbles: true,
+        relatedTarget: page
+      }))
+      vi.advanceTimersByTime(500)
     })
     expect(container.querySelector('[data-testid="document-selection-toolbar"]')).toBeNull()
   })
@@ -193,7 +326,8 @@ describe('Document preview pointer ownership', () => {
     })
 
     expect(container.querySelector('[data-testid="document-selection-toolbar"]')).toBeNull()
-    const page = container.querySelector('.typstPage')
+    const page = container.querySelector<HTMLElement>('.typstPage')
+    setPageRect(page)
     await act(async () => {
       page?.dispatchEvent(new PointerEvent('pointermove', {
         bubbles: true,
@@ -243,6 +377,7 @@ describe('Document preview pointer ownership', () => {
     })
 
     const page = container.querySelector<HTMLElement>('.typstPage')!
+    setPageRect(page)
     page.setPointerCapture = vi.fn()
     page.hasPointerCapture = vi.fn().mockReturnValue(true)
     page.releasePointerCapture = vi.fn()
@@ -366,4 +501,34 @@ function createSelectionState(): EditorState {
     applySelectedSourceRange(state, range),
     [{ pageIndex: 0, x: 24, y: 32, width: 32, height: 14 }]
   )
+}
+
+function setPageRect(page: HTMLElement | null): void {
+  if (!page) return
+  page.getBoundingClientRect = () => ({
+    x: 0,
+    y: 0,
+    left: 0,
+    top: 0,
+    right: 100,
+    bottom: 100,
+    width: 100,
+    height: 100,
+    toJSON: () => undefined
+  })
+}
+
+async function movePointer(
+  page: HTMLElement,
+  clientX: number,
+  clientY: number
+): Promise<void> {
+  await act(async () => {
+    page.dispatchEvent(new PointerEvent('pointermove', {
+      bubbles: true,
+      buttons: 0,
+      clientX,
+      clientY
+    }))
+  })
 }

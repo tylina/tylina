@@ -48,6 +48,7 @@ import {
   type PrepareSourceEditRequest,
   type PrepareSourceCommandRequest,
   type PrepareDocumentNodeDuplicateRequest,
+  type PrepareFunctionArgumentMutationRequest,
   type PrepareDocumentNodeHierarchyChangeRequest,
   type PrepareDocumentNodeMoveRequest,
   type RenderedSelectionBox,
@@ -92,6 +93,9 @@ export interface DocumentIntelligenceService {
   ): Promise<SourceCommandPlan | null>
   prepareDocumentNodeDuplicate(
     request: PrepareDocumentNodeDuplicateRequest
+  ): Promise<SourceCommandPlan | null>
+  prepareFunctionArgumentMutation(
+    request: PrepareFunctionArgumentMutationRequest
   ): Promise<SourceCommandPlan | null>
   compileToIncrementalSvgFrame(
     request: CompileToIncrementalSvgFrameRequest
@@ -181,6 +185,10 @@ export function createDocumentIntelligenceService(
 
     async prepareDocumentNodeDuplicate(request) {
       return client.prepareDocumentNodeDuplicate(request)
+    },
+
+    async prepareFunctionArgumentMutation(request) {
+      return client.prepareFunctionArgumentMutation(request)
     },
 
     async compileToIncrementalSvgFrame(request) {
@@ -380,6 +388,13 @@ export function registerDocumentIntelligenceIpc(
     DOCUMENT_INTELLIGENCE_CHANNELS.prepareDocumentNodeDuplicate,
     (_event, request) =>
       service.prepareDocumentNodeDuplicate(request as PrepareDocumentNodeDuplicateRequest)
+  )
+  ipcMain.handle(
+    DOCUMENT_INTELLIGENCE_CHANNELS.prepareFunctionArgumentMutation,
+    (_event, request) =>
+      service.prepareFunctionArgumentMutation(
+        request as PrepareFunctionArgumentMutationRequest
+      )
   )
   ipcMain.handle(
     DOCUMENT_INTELLIGENCE_CHANNELS.compileToIncrementalSvgFrame,

@@ -190,6 +190,140 @@ describe('useDocumentContextChrome', () => {
     })
   })
 
+  test('defers semantic selection inspection until pointer drag selection settles', async () => {
+    const base = createCompiledState('alpha beta gamma')
+    const filePath = base.workspace.mainFilePath
+    const firstRange = sourceRange(filePath, 0, 5)
+    const finalRange = sourceRange(filePath, 0, 10)
+    const firstState = applySelectedRenderedSelectionBoxes(
+      applySelectedSourceRange(base, firstRange),
+      [{ pageIndex: 0, x: 12, y: 18, width: 42, height: 10 }]
+    )
+    const finalState = applySelectedRenderedSelectionBoxes(
+      applySelectedSourceRange(base, finalRange),
+      [{ pageIndex: 0, x: 12, y: 18, width: 70, height: 10 }]
+    )
+    const inspectDocumentContext = vi.fn().mockResolvedValue({
+      kind: 'paragraph',
+      range: finalRange,
+      styles: []
+    })
+    const api = {
+      resolveSourceRangeForHit: vi.fn(),
+      inspectDocumentContext,
+      renderedSelectionBoxesForSourceRange: vi.fn()
+    }
+    container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+
+    await act(async () => {
+      root?.render(
+        <Harness
+          state={firstState}
+          api={api}
+          mode="caret"
+          selectionInspectionSuspension="drag"
+        />
+      )
+      await Promise.resolve()
+    })
+    await act(async () => {
+      root?.render(
+        <Harness
+          state={finalState}
+          api={api}
+          mode="caret"
+          selectionInspectionSuspension="drag"
+        />
+      )
+      await Promise.resolve()
+    })
+
+    expect(inspectDocumentContext).not.toHaveBeenCalled()
+
+    await act(async () => {
+      root?.render(
+        <Harness
+          state={finalState}
+          api={api}
+          mode="caret"
+          selectionInspectionSuspension={null}
+        />
+      )
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    expect(inspectDocumentContext).toHaveBeenCalledTimes(1)
+    expect(inspectDocumentContext).toHaveBeenCalledWith({
+      workspace: finalState.workspace,
+      filePath,
+      startOffset: 0,
+      endOffset: 10
+    })
+  })
+
+  test('retains the function context through inline editing and its refresh', async () => {
+    const source = '#stack(dir: ltr)[One]'
+    const base = createCompiledState(source)
+    const filePath = base.workspace.mainFilePath
+    const range = sourceRange(filePath, 0, source.length)
+    const state = applySelectedRenderedSelectionBoxes(
+      applySelectedSourceRange(base, range),
+      [{ pageIndex: 0, x: 12, y: 18, width: 70, height: 10 }]
+    )
+    let resolveRefresh: ((context: {
+      kind: 'paragraph'
+      range: typeof range
+      styles: ['emphasis']
+    }) => void) | null = null
+    const refresh = new Promise<{
+      kind: 'paragraph'
+      range: typeof range
+      styles: ['emphasis']
+    }>((resolve) => { resolveRefresh = resolve })
+    const inspectDocumentContext = vi.fn()
+      .mockResolvedValueOnce({ kind: 'paragraph', range, styles: ['strong'] })
+      .mockReturnValueOnce(refresh)
+    const api = {
+      resolveSourceRangeForHit: vi.fn(),
+      inspectDocumentContext,
+      renderedSelectionBoxesForSourceRange: vi.fn()
+    }
+    await renderHarness(state, api)
+    expect(container!.querySelector('[data-testid="selection-styles"]')?.textContent)
+      .toBe('strong')
+
+    await act(async () => {
+      root?.render(
+        <Harness
+          state={state}
+          api={api}
+          mode="caret"
+          selectionInspectionSuspension="inline-edit"
+        />
+      )
+    })
+    expect(inspectDocumentContext).toHaveBeenCalledTimes(1)
+    expect(container!.querySelector('[data-testid="selection-styles"]')?.textContent)
+      .toBe('strong')
+
+    await act(async () => {
+      root?.render(<Harness state={state} api={api} mode="caret" />)
+    })
+    expect(inspectDocumentContext).toHaveBeenCalledTimes(2)
+    expect(container!.querySelector('[data-testid="selection-styles"]')?.textContent)
+      .toBe('strong')
+
+    await act(async () => {
+      resolveRefresh?.({ kind: 'paragraph', range, styles: ['emphasis'] })
+      await refresh
+    })
+    expect(container!.querySelector('[data-testid="selection-styles"]')?.textContent)
+      .toBe('emphasis')
+  })
+
   test('clears existing selection chrome when its file becomes Invisible', async () => {
     const base = createCompiledState('*strong*')
     const filePath = base.workspace.mainFilePath
@@ -309,7 +443,8 @@ async function renderHarness(
 function Harness({
   state,
   api,
-  mode
+  mode,
+  selectionInspectionSuspension = null
 }: {
   state: EditorState
   api: Pick<
@@ -317,10 +452,17 @@ function Harness({
     'resolveSourceRangeForHit' | 'inspectDocumentContext' | 'renderedSelectionBoxesForSourceRange'
   >
   mode: DocumentBlockControlMode
+  selectionInspectionSuspension?: 'drag' | 'inline-edit' | null
 }) {
   const stateRef = useRef(state)
   stateRef.current = state
-  const chrome = useDocumentContextChrome({ api, state, stateRef, mode })
+  const chrome = useDocumentContextChrome({
+    api,
+    state,
+    stateRef,
+    mode,
+    selectionInspectionSuspension
+  })
   return (
     <div>
       <button

@@ -123,6 +123,7 @@ describe('desktop document intelligence service', () => {
       prepareDocumentNodeMove: vi.fn(async () => documentNodeMovePlan),
       prepareDocumentNodeHierarchyChange: vi.fn(async () => documentNodeMovePlan),
       prepareDocumentNodeDuplicate: vi.fn(async () => documentNodeMovePlan),
+      prepareFunctionArgumentMutation: vi.fn(async () => documentNodeMovePlan),
       compileToIncrementalSvgFrame: vi.fn(async () => ({
         sourceRevision: workspace.sourceRevision,
         frameKind: 'new' as const,
@@ -265,6 +266,26 @@ describe('desktop document intelligence service', () => {
     ).resolves.toEqual(documentNodeMovePlan)
     expect(service.prepareDocumentNodeDuplicate).toHaveBeenCalledWith(
       documentNodeDuplicateRequest
+    )
+
+    const functionArgumentMutationRequest = {
+      ...documentNodesRequest,
+      callStartOffset: 0,
+      callEndOffset: 24,
+      mutation: {
+        kind: 'insertNamed' as const,
+        name: 'gutter',
+        value: '1em'
+      }
+    }
+    await expect(
+      handlers.get(DOCUMENT_INTELLIGENCE_CHANNELS.prepareFunctionArgumentMutation)?.(
+        {},
+        functionArgumentMutationRequest
+      )
+    ).resolves.toEqual(documentNodeMovePlan)
+    expect(service.prepareFunctionArgumentMutation).toHaveBeenCalledWith(
+      functionArgumentMutationRequest
     )
 
     const linkHitRequest = {

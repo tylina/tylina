@@ -20,7 +20,11 @@ export function createSourceLensLanguageContextForDraft({
   state: EditorState
   draft: SourceLensDraft | null
 }): SourceLensLanguageContext | null {
-  if (!draft || !state.workspace.files[draft.range.filePath]) {
+  if (
+    !draft ||
+    draft.presentation === 'inline-function-argument' ||
+    !state.workspace.files[draft.range.filePath]
+  ) {
     return null
   }
 

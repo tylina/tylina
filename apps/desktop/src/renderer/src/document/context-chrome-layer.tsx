@@ -12,14 +12,22 @@ import {
   type DocumentBlockContextAction
 } from './context-chrome'
 import {
-  DocumentSelectionToolbar,
   type SelectedVisualStructure,
   type SelectionFormatCommand
 } from './selection-toolbar'
+import {
+  DocumentSelectionBubble,
+  shouldShowPassiveDocumentSelectionSummary
+} from './selection-bubble'
 import type { DocumentContextChromeTarget } from './use-document-context-chrome'
 import { DocumentLinkEditorControl } from './link-editor'
 import type { DocumentLinkEditorTarget } from './use-document-link-editor'
 import type { QuickInsertInvocation } from '../quick-insert/model'
+import type { SourceLensDraft } from '../source-lens/model'
+import { isInlineFunctionArgumentDraft } from '../source-lens/inline-function-argument'
+import type {
+  DocumentFunctionArgumentEditor
+} from './use-document-function-argument-editor'
 
 const CONTEXT_CHROME_EXIT_MS = 120
 const NOOP_SELECTION_LADDER_ACTION = (): void => undefined
@@ -28,15 +36,21 @@ export function DocumentContextChromeLayer({
   pageIndex,
   pageSize,
   canShowSelection,
+  canShowSelectionSummary,
   canShowBlock,
   canShowBlankLine,
   canShowLink,
   canOpenSourceLens,
-  hasSourceLensDraft,
+  sourceLensDraft,
   hasContentPasteSession,
   selectionAnchorBox,
   selectionAvoidanceBoxes,
   selectionContext,
+  functionArgumentEditor,
+  onSelectionInteractionChange,
+  onChangeSourceLensDraft,
+  onRequestSourceLensFinish,
+  onCancelSourceLens,
   selectionBlockTarget,
   hoverTarget,
   linkEditorTarget,
@@ -63,15 +77,21 @@ export function DocumentContextChromeLayer({
   pageIndex: number
   pageSize: { width: number; height: number }
   canShowSelection: boolean
+  canShowSelectionSummary: boolean
   canShowBlock: boolean
   canShowBlankLine: boolean
   canShowLink: boolean
   canOpenSourceLens: boolean
-  hasSourceLensDraft: boolean
+  sourceLensDraft: SourceLensDraft | null
   hasContentPasteSession: boolean
   selectionAnchorBox: EditorState['selectedRenderedSelectionBoxes'][number] | null
   selectionAvoidanceBoxes: EditorState['selectedRenderedSelectionBoxes']
   selectionContext: DocumentContext | null
+  functionArgumentEditor?: DocumentFunctionArgumentEditor
+  onSelectionInteractionChange?: (active: boolean) => void
+  onChangeSourceLensDraft?: (value: string) => void
+  onRequestSourceLensFinish?: () => void
+  onCancelSourceLens?: () => void
   selectionBlockTarget: DocumentContextChromeTarget | null
   hoverTarget: DocumentContextChromeTarget | null
   linkEditorTarget: DocumentLinkEditorTarget | null
@@ -110,6 +130,13 @@ export function DocumentContextChromeLayer({
   const [presentedLinkTarget, setPresentedLinkTarget] =
     useState<DocumentLinkEditorTarget | null>(null)
   const [isLinkVisible, setIsLinkVisible] = useState(false)
+  const showSelectionSummary = shouldShowPassiveDocumentSelectionSummary(
+    selectionContext,
+    selectedVisualStructure
+  )
+  const inlineArgumentDraft = isInlineFunctionArgumentDraft(sourceLensDraft)
+    ? sourceLensDraft
+    : null
 
   useEffect(() => {
     if (canShowBlock && hoverTarget) {
@@ -168,20 +195,30 @@ export function DocumentContextChromeLayer({
 
   return (
     <>
-      {canShowSelection &&
+      {(inlineArgumentDraft ||
+      canShowSelection ||
+      (canShowSelectionSummary && showSelectionSummary)) &&
       canOpenSourceLens &&
-      !hasSourceLensDraft &&
+      (!sourceLensDraft || inlineArgumentDraft) &&
       !hasContentPasteSession &&
       selectionAnchorBox &&
       onOpenSourceLens &&
       onFormatSelection &&
       onOpenTableEditor ? (
-        <DocumentSelectionToolbar
+        <DocumentSelectionBubble
           anchorBox={selectionAnchorBox}
           selectionBoxes={selectionAvoidanceBoxes}
           pageSize={pageSize}
+          actionsAvailable={canShowSelection}
+          showSummary={showSelectionSummary}
+          inlineArgumentDraft={inlineArgumentDraft}
           selectedVisualStructure={selectedVisualStructure}
           context={selectionContext}
+          functionArgumentEditor={functionArgumentEditor}
+          onInteractionChange={onSelectionInteractionChange}
+          onChangeSourceLensDraft={onChangeSourceLensDraft}
+          onRequestSourceLensFinish={onRequestSourceLensFinish}
+          onCancelSourceLens={onCancelSourceLens}
           onFormat={onFormatSelection}
           onTextColor={onTextColorSelection}
           onBlockCommand={(command) => onBlockCommand?.(command)}
@@ -194,6 +231,9 @@ export function DocumentContextChromeLayer({
           onCopy={onCopySelection}
           onCut={onCutSelection}
           onShowInNodes={onShowSelectionInNodes}
+          onDuplicateBelow={selectionBlockTarget && onBlockAction
+            ? () => onBlockAction('duplicateBelow', selectionBlockTarget)
+            : undefined}
           onInsertBelow={selectionBlockTarget && onBlockAction
             ? () => onBlockAction('insertBelow', selectionBlockTarget)
             : undefined}
