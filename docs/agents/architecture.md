@@ -467,6 +467,9 @@ File/Workspace session 只保存 root、main、active file、recent 与 view sta
 Draft 内容单独写入 `drafts/`，不塞进 settings/recent JSON。显式 workspace 的文件树记录路径和轻量磁盘 revision；
 `.typ` 与已打开文本进入内存，其余文本在打开 Source 时读取，binary resource 由编译器在选定 root 内按需读取。单文件入口不递归扫描父目录。
 任何 session、compile 或 recent IPC 都不能携带未 materialize 的文件内容或 Base64 目录副本。
+若 settings 指向的当前 File、Workspace 或 Draft 已不存在，
+恢复必须按 recent 顺序选择第一个仍可打开的条目，再回退到仍存在的 Draft；
+不能因当前引用失效而丢弃或覆盖独立保存的 recent 列表。
 
 桌面应用持有单实例锁。系统首次启动参数、macOS `open-file` 和后续实例参数中的 `.typ` path 先排队到 renderer 完成 session 恢复，
 再通过正常 workspace switch durability gate 打开；它们不能绕过当前文档保存、直接替换 repository，或把同一文件开成第二个应用实例。

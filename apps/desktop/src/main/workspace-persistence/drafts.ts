@@ -82,10 +82,15 @@ export async function createPersistedWorkspaceSessionFromSplitFiles({
 }): Promise<PersistedWorkspaceSession | null> {
   const draftWorkspaces = await readPersistedUntitledDraftWorkspace(draftsDirPath)
   if (settings.version === 2 && settings.currentWorkspace) {
-    const currentWorkspace = await restoreWorkspaceFromReference({
+    const requestedWorkspace = await restoreWorkspaceFromReference({
       reference: settings.currentWorkspace,
       draftWorkspaces
     })
+    const currentWorkspace = requestedWorkspace ??
+      await restoreFirstAvailableRecentWorkspace({
+        recentEntries: recent.recentEntries,
+        draftWorkspaces
+      })
     if (!currentWorkspace) {
       return null
     }
@@ -120,6 +125,30 @@ export async function createPersistedWorkspaceSessionFromSplitFiles({
     workspaces,
     recentEntries: recent.recentEntries
   })
+}
+
+async function restoreFirstAvailableRecentWorkspace({
+  recentEntries,
+  draftWorkspaces
+}: {
+  recentEntries: PersistedRecentEntry[]
+  draftWorkspaces: PersistedWorkspaceRecord[]
+}): Promise<PersistedWorkspaceRecord | null> {
+  for (const entry of recentEntries) {
+    const workspace = await restoreWorkspaceFromReference({
+      reference: {
+        workspaceRootPath: entry.rootPath,
+        activeSourceFilePath:
+          entry.documentFileNavigationPolicy?.focusFilePath ?? entry.mainFilePath,
+        entry
+      },
+      draftWorkspaces
+    })
+    if (workspace) {
+      return workspace
+    }
+  }
+  return draftWorkspaces[0] ?? null
 }
 
 async function restoreWorkspaceFromReference({
