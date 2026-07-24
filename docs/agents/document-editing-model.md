@@ -349,8 +349,10 @@ Document 的选区工具条、普通块类型入口与空段落快速插入按�
 - Left/Right 移动到相邻可编辑字符边界；
 - Up/Down 以 rendered visual position 为目标，provider 决定最近文本或结构 target；
 - collapsed caret 的 Up/Down 若相邻 source 行位于真实 Typst AST `Parbreak` 内，
-  且该 break 不属于 `ContentBlock` editable text slot 或 leading Prefix blank line，
+  且该 break 不属于 leading Prefix blank line 或 `ContentBlock` 的 leading/trailing 空位，
   一次移动跨过完整 paragraph break，按 UTF-16 caret 列进入另一侧真实行；
+  同一 `ContentBlock` body 严格包含的内部 `Parbreak` 使用相同语义，
+  但直接查询空行仍进入 placeholder，不能升级为外层结构；
   跨段落的列以两侧 AST-confirmed leading `Space` 或 `Parbreak` 后的内容起点为基准，
   缩进字符本身不能让目标退回前一个 semantic node；
   trailing paragraph 则进入 break 末端的 placeholder anchor。

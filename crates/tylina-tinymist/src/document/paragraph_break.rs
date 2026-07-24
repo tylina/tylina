@@ -35,7 +35,7 @@ pub(crate) fn document_paragraph_break_navigation_offset(
                 && candidate_offset < range.end
         })?;
     let range = paragraph_break.range();
-    if paragraph_break_is_inside_content_block(&paragraph_break)
+    if paragraph_break_is_at_content_block_boundary(&paragraph_break)
         || (context.direction == DocumentTargetDirection::Up && range.start == 0)
     {
         return None;
@@ -85,8 +85,9 @@ fn source_line_content_start(root: &LinkedNode, line_start: usize, line_end: usi
         let range = leading_leaf.range();
         // Typst owns leading indentation either as Space or as the tail of
         // the Parbreak immediately before this source line.
-        let is_leading_space =
-            leading_leaf.kind() == SyntaxKind::Space && range.start == content_start;
+        let is_leading_space = leading_leaf.kind() == SyntaxKind::Space
+            && range.start <= content_start
+            && content_start < range.end;
         let is_indentation_owned_by_paragraph_break = leading_leaf.kind() == SyntaxKind::Parbreak
             && range.start <= content_start
             && content_start < range.end;
@@ -97,11 +98,15 @@ fn source_line_content_start(root: &LinkedNode, line_start: usize, line_end: usi
     }
 }
 
-fn paragraph_break_is_inside_content_block(paragraph_break: &LinkedNode) -> bool {
+fn paragraph_break_is_at_content_block_boundary(paragraph_break: &LinkedNode) -> bool {
+    let paragraph_range = paragraph_break.range();
     let mut current = paragraph_break.parent().cloned();
     while let Some(node) = current {
-        if node.kind() == SyntaxKind::ContentBlock {
-            return true;
+        if node.kind() == SyntaxKind::Markup && node.parent_kind() == Some(SyntaxKind::ContentBlock)
+        {
+            let body_range = node.range();
+            return paragraph_range.start <= body_range.start
+                || paragraph_range.end >= body_range.end;
         }
         current = node.parent().cloned();
     }

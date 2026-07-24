@@ -265,3 +265,106 @@ fn vertical_paragraph_navigation_preserves_column_after_each_lines_indentation()
         assert_eq!(target.range.end.offset, expected_offset);
     }
 }
+
+#[test]
+fn vertical_navigation_crosses_an_internal_content_block_paragraph_break() {
+    let source = "\
+#let chalk-card(title, body, accent: none) = body
+
+#chalk-card([Simple Graphs], [
+    No loops or multiple edges. The most common type studied in introductory courses.
+
+    Example: friendship networks, road maps.
+], accent: red)
+";
+    let first_paragraph = source
+        .find("No loops")
+        .expect("fixture has first body paragraph");
+    let second_paragraph = source
+        .find("Example")
+        .expect("fixture has second body paragraph");
+    let text_column = "Example".len();
+    let blank_line = source
+        .find("courses.\n\n")
+        .expect("fixture has internal body paragraph break")
+        + "courses.\n".len();
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    for (origin, direction, expected_offset) in [
+        (
+            second_paragraph + text_column,
+            DocumentTargetDirection::Up,
+            first_paragraph + text_column,
+        ),
+        (
+            first_paragraph + text_column,
+            DocumentTargetDirection::Down,
+            second_paragraph + text_column,
+        ),
+    ] {
+        let target = snapshot
+            .document_target_for_source_offset_with_context(
+                MAIN_FILE,
+                blank_line,
+                Some(DocumentTargetContext {
+                    selected_start_offset: origin,
+                    selected_end_offset: origin,
+                    origin_start_offset: Some(origin),
+                    origin_end_offset: Some(origin),
+                    direction,
+                    intent: None,
+                }),
+            )
+            .expect("content block paragraph navigation query should run")
+            .expect("vertical move should cross the internal content block paragraph break");
+
+        assert_eq!(target.kind, DocumentTargetKind::Text);
+        assert_eq!(target.range.start.offset, expected_offset);
+        assert_eq!(target.range.end.offset, expected_offset);
+    }
+}
+
+#[test]
+fn vertical_navigation_keeps_content_block_boundary_paragraphs_as_anchors() {
+    for (source, origin_marker, direction) in [
+        (
+            "#rect[\n\n    Body text.\n]\n",
+            "Body text.",
+            DocumentTargetDirection::Up,
+        ),
+        (
+            "#rect[\n    Body text.\n\n]\n",
+            "Body text.",
+            DocumentTargetDirection::Down,
+        ),
+    ] {
+        let origin = source.find(origin_marker).expect("fixture has body text");
+        let blank_line = source
+            .find("\n\n")
+            .expect("fixture has boundary paragraph break")
+            + 1;
+        let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+        let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+        let target = snapshot
+            .document_target_for_source_offset_with_context(
+                MAIN_FILE,
+                blank_line,
+                Some(DocumentTargetContext {
+                    selected_start_offset: origin,
+                    selected_end_offset: origin,
+                    origin_start_offset: Some(origin),
+                    origin_end_offset: Some(origin),
+                    direction,
+                    intent: None,
+                }),
+            )
+            .expect("content block boundary navigation query should run");
+
+        assert!(
+            target.is_none(),
+            "leading and trailing content slots stay on the placeholder path: {target:?}"
+        );
+    }
+}
