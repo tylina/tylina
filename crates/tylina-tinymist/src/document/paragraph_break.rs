@@ -51,8 +51,10 @@ pub(crate) fn document_paragraph_break_navigation_offset(
         return None;
     }
 
-    let (origin_line_start, _) = source_line_bounds(source.text(), origin_offset);
-    let origin_column = source.text()[origin_line_start..origin_offset]
+    let (origin_line_start, origin_line_end) = source_line_bounds(source.text(), origin_offset);
+    let origin_content_start =
+        source_line_content_start(root, origin_line_start, origin_line_end).min(origin_offset);
+    let origin_column = source.text()[origin_content_start..origin_offset]
         .encode_utf16()
         .count();
     let destination_boundary = match context.direction {
@@ -62,14 +64,37 @@ pub(crate) fn document_paragraph_break_navigation_offset(
     };
     let (destination_line_start, destination_line_end) =
         source_line_bounds(source.text(), destination_boundary);
+    let destination_content_start =
+        source_line_content_start(root, destination_line_start, destination_line_end);
     let destination_offset = source_offset_at_utf16_column(
         source.text(),
-        destination_line_start,
+        destination_content_start,
         destination_line_end,
         origin_column,
     );
 
     (destination_offset != candidate_offset).then_some(destination_offset)
+}
+
+fn source_line_content_start(root: &LinkedNode, line_start: usize, line_end: usize) -> usize {
+    let mut content_start = line_start;
+    loop {
+        let Some(leading_leaf) = root.leaf_at(content_start, Side::After) else {
+            return content_start;
+        };
+        let range = leading_leaf.range();
+        // Typst owns leading indentation either as Space or as the tail of
+        // the Parbreak immediately before this source line.
+        let is_leading_space =
+            leading_leaf.kind() == SyntaxKind::Space && range.start == content_start;
+        let is_indentation_owned_by_paragraph_break = leading_leaf.kind() == SyntaxKind::Parbreak
+            && range.start <= content_start
+            && content_start < range.end;
+        if (!is_leading_space && !is_indentation_owned_by_paragraph_break) || range.end > line_end {
+            return content_start;
+        }
+        content_start = range.end;
+    }
 }
 
 fn paragraph_break_is_inside_content_block(paragraph_break: &LinkedNode) -> bool {

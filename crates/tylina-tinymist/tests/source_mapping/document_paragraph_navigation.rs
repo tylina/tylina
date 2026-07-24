@@ -187,3 +187,81 @@ fn vertical_paragraph_navigation_keeps_the_destination_semantic_target() {
         assert_eq!(target.range.start.offset, expected_start);
     }
 }
+
+#[test]
+fn vertical_navigation_enters_indented_paragraph_text_from_trailing_paragraph() {
+    let source = "\
+#set page(width: 520pt, height: 680pt, margin: 38pt)
+
+= Nodes argument review
+
+
+    The tags below are positional arguments of one `stack` call.
+
+
+    The following cards are adjacent content arguments.
+
+";
+    let trailing_paragraph = source.len();
+    let blank_line = trailing_paragraph - 1;
+    let expected_offset = source
+        .find("The following cards")
+        .expect("fixture has indented paragraph");
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let target = snapshot
+        .document_target_for_source_offset_with_context(
+            MAIN_FILE,
+            blank_line,
+            Some(DocumentTargetContext {
+                selected_start_offset: trailing_paragraph,
+                selected_end_offset: trailing_paragraph,
+                origin_start_offset: Some(trailing_paragraph),
+                origin_end_offset: Some(trailing_paragraph),
+                direction: DocumentTargetDirection::Up,
+                intent: None,
+            }),
+        )
+        .expect("indented paragraph navigation query should run")
+        .expect("Up should enter the adjacent indented paragraph");
+
+    assert_eq!(target.kind, DocumentTargetKind::Text);
+    assert_eq!(target.range.start.offset, expected_offset);
+    assert_eq!(target.range.end.offset, expected_offset);
+}
+
+#[test]
+fn vertical_paragraph_navigation_preserves_column_after_each_lines_indentation() {
+    let source = "    Alpha text\n\n  Beta text\n";
+    let alpha_offset = source.find("Alpha").expect("fixture has first paragraph") + 3;
+    let blank_line = source.find("\n\n").expect("fixture has paragraph break") + 1;
+    let beta_offset = source.find("Beta").expect("fixture has second paragraph") + 3;
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    for (origin, direction, expected_offset) in [
+        (alpha_offset, DocumentTargetDirection::Down, beta_offset),
+        (beta_offset, DocumentTargetDirection::Up, alpha_offset),
+    ] {
+        let target = snapshot
+            .document_target_for_source_offset_with_context(
+                MAIN_FILE,
+                blank_line,
+                Some(DocumentTargetContext {
+                    selected_start_offset: origin,
+                    selected_end_offset: origin,
+                    origin_start_offset: Some(origin),
+                    origin_end_offset: Some(origin),
+                    direction,
+                    intent: None,
+                }),
+            )
+            .expect("indented column navigation query should run")
+            .expect("vertical move should enter the adjacent indented paragraph");
+
+        assert_eq!(target.kind, DocumentTargetKind::Text);
+        assert_eq!(target.range.start.offset, expected_offset);
+        assert_eq!(target.range.end.offset, expected_offset);
+    }
+}
