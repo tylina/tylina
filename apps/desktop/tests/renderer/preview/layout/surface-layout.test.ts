@@ -25,6 +25,8 @@ describe('Typst preview layout CSS: surface layout', () => {
     const styles = readRendererStyles(paths)
     const previewPaneSource = readFileSync(paths.previewPanePath, 'utf8')
     const previewGeometrySource = readFileSync(paths.previewGeometryPath, 'utf8')
+    const previewStackRule =
+      styles.match(/(?:^|\n)\.typstPreviewStack \{[^}]+\}/)?.[0] ?? ''
 
     expect(styles).toMatch(
       /\.documentSurface\[data-preview-kind='typst'\] \{[\s\S]*padding: 0;/
@@ -32,6 +34,7 @@ describe('Typst preview layout CSS: surface layout', () => {
     expect(styles).toMatch(/\.documentSurface \{[\s\S]*overflow-x: hidden;/)
     expect(styles).toMatch(/\.documentSurface \{[\s\S]*overflow-y: auto;/)
     expect(styles).toMatch(/\.typstPreviewStack \{[\s\S]*position: relative;[\s\S]*width: 100%;/)
+    expect(previewStackRule).not.toContain('min-height:')
     expect(styles).toMatch(/\.typstPage \{[\s\S]*position: absolute;/)
     expect(styles.match(/\.typstPage \{[^}]+\}/)?.[0] ?? '').not.toContain('z-index:')
     expect(styles).toMatch(/\.typstIncrementalSvgRoot \{[\s\S]*width: 100%;/)
