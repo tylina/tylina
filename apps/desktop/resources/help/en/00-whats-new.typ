@@ -8,7 +8,7 @@
 
 = What's New
 
-_Tylina 0.1.0 development preview_
+_Tylina 0.2.0 development preview_
 
 This is the first preview of Tylina. It includes the main writing, project, and presentation features planned for the desktop editor.
 
