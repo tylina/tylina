@@ -7,6 +7,7 @@ import type {
   DocumentContext,
   DocumentLinkTarget,
   DocumentNode,
+  DocumentReuseItem,
   DocumentTarget,
   LinkEditorInspection,
   MarkdownPastePlan,
@@ -28,6 +29,7 @@ import {
   type CompileToSvgPagesRequest,
   type DocumentLinkTargetForHitRequest,
   type DocumentNodesRequest,
+  type DocumentReuseItemsRequest,
   type DocumentTargetForSourceOffsetRequest,
   type DocumentPrefixRangeRequest,
   type LabelAttachTargetForSourceOffsetRequest,
@@ -48,6 +50,7 @@ import {
   type PrepareSourceEditRequest,
   type PrepareSourceCommandRequest,
   type PrepareDocumentNodeDuplicateRequest,
+  type PrepareDocumentReuseInsertionRequest,
   type PrepareFunctionArgumentMutationRequest,
   type PrepareDocumentNodeHierarchyChangeRequest,
   type PrepareDocumentNodeMoveRequest,
@@ -86,6 +89,10 @@ export interface DocumentIntelligenceService {
   compileToSvgPages(request: CompileToSvgPagesRequest): Promise<RenderedSvgPage[]>
   bibliographyEntries(request: BibliographyEntriesRequest): Promise<BibliographyEntry[]>
   documentNodes(request: DocumentNodesRequest): Promise<DocumentNode[]>
+  documentReuseItems(request: DocumentReuseItemsRequest): Promise<DocumentReuseItem[]>
+  prepareDocumentReuseInsertion(
+    request: PrepareDocumentReuseInsertionRequest
+  ): Promise<SourceCommandPlan | null>
   prepareDocumentNodeMove(
     request: PrepareDocumentNodeMoveRequest
   ): Promise<SourceCommandPlan | null>
@@ -183,6 +190,14 @@ export function createDocumentIntelligenceService(
 
     async documentNodes(request) {
       return client.documentNodes(request)
+    },
+
+    async documentReuseItems(request) {
+      return client.documentReuseItems(request)
+    },
+
+    async prepareDocumentReuseInsertion(request) {
+      return client.prepareDocumentReuseInsertion(request)
     },
 
     async prepareDocumentNodeMove(request) {
@@ -386,6 +401,16 @@ export function registerDocumentIntelligenceIpc(
   )
   ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.documentNodes, (_event, request) =>
     service.documentNodes(request as DocumentNodesRequest)
+  )
+  ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.documentReuseItems, (_event, request) =>
+    service.documentReuseItems(request as DocumentReuseItemsRequest)
+  )
+  ipcMain.handle(
+    DOCUMENT_INTELLIGENCE_CHANNELS.prepareDocumentReuseInsertion,
+    (_event, request) =>
+      service.prepareDocumentReuseInsertion(
+        request as PrepareDocumentReuseInsertionRequest
+      )
   )
   ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.prepareDocumentNodeMove, (_event, request) =>
     service.prepareDocumentNodeMove(request as PrepareDocumentNodeMoveRequest)

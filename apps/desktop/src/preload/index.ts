@@ -296,6 +296,14 @@ const api: TylinaApi = {
       ipcRenderer.on(EDITOR_TOOLS_CHANNELS.showQuickInsert, listener)
       return () => ipcRenderer.removeListener(EDITOR_TOOLS_CHANNELS.showQuickInsert, listener)
     },
+    onShowDocumentReuse(handler) {
+      const listener = (): void => handler()
+      ipcRenderer.on(EDITOR_TOOLS_CHANNELS.showDocumentReuse, listener)
+      return () => ipcRenderer.removeListener(
+        EDITOR_TOOLS_CHANNELS.showDocumentReuse,
+        listener
+      )
+    },
     onShowAbout(handler) {
       const listener = (_event: IpcRendererEvent, value: unknown): void => {
         const payload = normalizeShowAboutPayload(value)
@@ -320,6 +328,18 @@ const api: TylinaApi = {
     },
     documentNodes(request) {
       return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.documentNodes, request)
+    },
+    documentReuseItems(request) {
+      return ipcRenderer.invoke(
+        DOCUMENT_INTELLIGENCE_CHANNELS.documentReuseItems,
+        request
+      )
+    },
+    prepareDocumentReuseInsertion(request) {
+      return ipcRenderer.invoke(
+        DOCUMENT_INTELLIGENCE_CHANNELS.prepareDocumentReuseInsertion,
+        request
+      )
     },
     prepareDocumentNodeMove(request) {
       return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.prepareDocumentNodeMove, request)

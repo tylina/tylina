@@ -10,6 +10,7 @@ export const EDITOR_TOOLS_CHANNELS = {
   showPackagePrefix: 'tylina:editor-tools:show-package-prefix',
   showTheoremInsertion: 'tylina:editor-tools:show-theorem-insertion',
   showQuickInsert: 'tylina:editor-tools:show-quick-insert',
+  showDocumentReuse: 'tylina:editor-tools:show-document-reuse',
   showAbout: 'tylina:editor-tools:show-about',
   loadProfilingTrace: 'tylina:editor-tools:load-profiling-trace'
 } as const
@@ -34,6 +35,7 @@ export interface EditorToolsApi {
   onShowPackagePrefix(handler: () => void): () => void
   onShowTheoremInsertion(handler: () => void): () => void
   onShowQuickInsert(handler: () => void): () => void
+  onShowDocumentReuse(handler: () => void): () => void
   onShowAbout(handler: (payload: ShowAboutPayload) => void): () => void
   loadProfilingTrace(request: LoadProfilingTraceRequest): Promise<ArrayBuffer>
 }

@@ -71,6 +71,15 @@ export interface DocumentNode {
   children: DocumentNode[]
 }
 
+export interface DocumentReuseItem {
+  id: string
+  sourceRevision: number
+  callee: string
+  summary: string
+  range: SourceRange
+  occurrenceCount: number
+}
+
 export type DocumentNodeMovePosition = 'before' | 'after' | 'inside'
 export type DocumentNodeHierarchyDirection = 'indent' | 'outdent'
 

@@ -6,6 +6,7 @@ import type {
   DocumentContext,
   DocumentLinkTarget,
   DocumentNode,
+  DocumentReuseItem,
   DocumentTarget,
   DocumentTargetContext,
   DocumentIntelligenceProvider,
@@ -60,6 +61,7 @@ import {
   expectContentPastePlan,
   expectDocumentLinkTarget,
   expectDocumentNodes,
+  expectDocumentReuseItems,
   expectIncrementalSvgFrame,
   expectLinkEditorInspection,
   expectMarkdownPastePlan,
@@ -76,11 +78,13 @@ import {
 import {
   createSidecarRequest,
   type DocumentNodesRequest,
+  type DocumentReuseItemsRequest,
   type PrepareContentPasteRequest,
   type PrepareMarkdownPasteRequest,
   type PrepareSourceCommandRequest,
   type PrepareSourceEditRequest,
   type PrepareDocumentNodeDuplicateRequest,
+  type PrepareDocumentReuseInsertionRequest,
   type PrepareFunctionArgumentMutationRequest,
   type PrepareDocumentNodeHierarchyChangeRequest,
   type PrepareDocumentNodeMoveRequest,
@@ -92,10 +96,12 @@ import {
 export type {
   PrepareContentPasteRequest,
   DocumentNodesRequest,
+  DocumentReuseItemsRequest,
   PrepareMarkdownPasteRequest,
   PrepareSourceCommandRequest,
   PrepareSourceEditRequest,
   PrepareDocumentNodeDuplicateRequest,
+  PrepareDocumentReuseInsertionRequest,
   PrepareFunctionArgumentMutationRequest,
   PrepareDocumentNodeMoveRequest,
   SourceOffsetRequest,
@@ -147,6 +153,10 @@ export interface TinymistSidecarProvider extends DocumentIntelligenceProvider {
   compileToSvgPages(): Promise<RenderedSvgPage[]>
   bibliographyEntries(): Promise<BibliographyEntry[]>
   documentNodes(request: DocumentNodesRequest): Promise<DocumentNode[]>
+  documentReuseItems(request: DocumentReuseItemsRequest): Promise<DocumentReuseItem[]>
+  prepareDocumentReuseInsertion(
+    request: PrepareDocumentReuseInsertionRequest
+  ): Promise<SourceCommandPlan | null>
   prepareDocumentNodeMove(
     request: PrepareDocumentNodeMoveRequest
   ): Promise<SourceCommandPlan | null>
@@ -200,6 +210,12 @@ export interface TinymistSidecarClient {
   documentNodes(request: {
     workspace: WorkspaceState
   } & DocumentNodesRequest): Promise<DocumentNode[]>
+  documentReuseItems(request: {
+    workspace: WorkspaceState
+  } & DocumentReuseItemsRequest): Promise<DocumentReuseItem[]>
+  prepareDocumentReuseInsertion(request: {
+    workspace: WorkspaceState
+  } & PrepareDocumentReuseInsertionRequest): Promise<SourceCommandPlan | null>
   prepareDocumentNodeMove(request: {
     workspace: WorkspaceState
   } & PrepareDocumentNodeMoveRequest): Promise<SourceCommandPlan | null>
@@ -347,6 +363,19 @@ export function createTinymistSidecarProvider(
     async documentNodes(request) {
       const response = await runQuery({ kind: 'documentNodes', ...request })
       return expectDocumentNodes(options.workspace, response)
+    },
+
+    async documentReuseItems(request) {
+      const response = await runQuery({ kind: 'documentReuseItems', ...request })
+      return expectDocumentReuseItems(options.workspace, response)
+    },
+
+    async prepareDocumentReuseInsertion(request) {
+      const response = await runQuery({
+        kind: 'prepareDocumentReuseInsertion',
+        ...request
+      })
+      return convertSourceCommandPlanResponse(request.targetSource, response)
     },
 
     async prepareDocumentNodeMove(request) {
@@ -599,6 +628,22 @@ export function createTinymistSidecarClient(
     async documentNodes({ workspace, ...request }) {
       const response = await runQuery(workspace, { kind: 'documentNodes', ...request })
       return expectDocumentNodes(workspace, response)
+    },
+
+    async documentReuseItems({ workspace, ...request }) {
+      const response = await runQuery(workspace, {
+        kind: 'documentReuseItems',
+        ...request
+      })
+      return expectDocumentReuseItems(workspace, response)
+    },
+
+    async prepareDocumentReuseInsertion({ workspace, ...request }) {
+      const response = await runQuery(workspace, {
+        kind: 'prepareDocumentReuseInsertion',
+        ...request
+      })
+      return convertSourceCommandPlanResponse(request.targetSource, response)
     },
 
     async prepareDocumentNodeMove({ workspace, ...request }) {

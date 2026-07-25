@@ -79,6 +79,20 @@ Document 的 `Cmd/Ctrl+Enter` 在当前行末使用同一偏好，
 两者都作为一次 edit，并且不再承担 Page Break。
 Page Break 位于新行“+”打开的 Quick Insert，
 写入 `#pagebreak()` 和后续可达新行。
+「插入 → 复用本文内容…」直接打开当前 active Typst 文件的复用选择器；
+普通 Quick Insert 只显示一个「复用本文内容…」入口，
+未进入该入口时不查询候选，也不改变原有默认选中项。
+选择器在搜索框接管焦点前捕获 Document、Source、Lens 或 Prefix 的 exact insertion target。
+候选由 provider 从同 revision 的真实 Typst AST 得到，
+包括可见的独立函数调用，以及包含多个 positional content arguments 的可复用容器调用；
+定义、规则、导入、注释和普通行内样式不作为复用候选。
+选择器使用稳定的组件浏览器布局：
+按 callee 归类，示例保持文档顺序，并支持搜索、键盘导航和响应式窄窗口布局。
+每个示例只显示 provider 提供的参数内容摘要、原文行号和可选重复次数；
+不请求渲染缩略图，也不为缺失预览保留空白区域。
+相同 exact source 只显示一次并标注出现次数。
+插入前 provider 重新验证 opaque item identity，并生成一次可撤销的 source command plan；
+附着 label 不随示例复制，当前文档复用也不推断或新增 preamble。
 当普通 Document caret 位于 provider 确认的 Paragraph Break 内部或末端时，
 Backspace 原子删除该分隔起点到 caret 的范围，并由一次 Undo 恢复；
 caret 后已有的文件尾换行等剩余范围继续保留。

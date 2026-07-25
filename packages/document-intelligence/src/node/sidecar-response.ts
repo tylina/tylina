@@ -4,6 +4,7 @@ import type {
   DocumentContext,
   DocumentFunctionArgumentKind,
   DocumentNode,
+  DocumentReuseItem,
   DocumentLinkTarget,
   LinkEditorInspection,
   DocumentTarget,
@@ -265,6 +266,40 @@ export function expectDocumentNodes(
     throw new Error('Tinymist sidecar response did not include document nodes')
   }
   return response.documentNodes.map((node) => convertDocumentNode(workspace, node))
+}
+
+export function expectDocumentReuseItems(
+  workspace: WorkspaceState,
+  response: unknown
+): DocumentReuseItem[] {
+  if (!isRecord(response) || !Array.isArray(response.documentReuseItems)) {
+    throw new Error('Tinymist sidecar response did not include document reuse items')
+  }
+  return response.documentReuseItems.map((value) => {
+    if (
+      !isRecord(value) ||
+      typeof value.id !== 'string' ||
+      value.sourceRevision !== workspace.sourceRevision ||
+      typeof value.callee !== 'string' ||
+      typeof value.summary !== 'string' ||
+      !isRecord(value.range) ||
+      !Number.isInteger(value.occurrenceCount) ||
+      (value.occurrenceCount as number) < 1
+    ) {
+      throw new Error('Tinymist sidecar returned an invalid document reuse item')
+    }
+    return {
+      id: value.id,
+      sourceRevision: value.sourceRevision as number,
+      callee: value.callee,
+      summary: value.summary,
+      range: convertSourceRangeFromUtf8Offsets(
+        workspace,
+        value.range as unknown as SourceRange
+      ),
+      occurrenceCount: value.occurrenceCount as number
+    }
+  })
 }
 
 function convertDocumentNode(workspace: WorkspaceState, value: unknown): DocumentNode {

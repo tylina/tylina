@@ -130,6 +130,17 @@ pub struct DocumentNode {
     pub children: Vec<DocumentNode>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DocumentReuseItem {
+    pub id: String,
+    pub source_revision: usize,
+    pub callee: String,
+    pub summary: String,
+    pub range: SourceRange,
+    pub occurrence_count: usize,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum DocumentNodeMovePosition {

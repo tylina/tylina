@@ -58,6 +58,15 @@ export interface DocumentNodesRequest {
   filePath: string
 }
 
+export type DocumentReuseItemsRequest = DocumentNodesRequest
+
+export interface PrepareDocumentReuseInsertionRequest extends DocumentNodesRequest {
+  itemId: string
+  targetSource: string
+  startOffset: number
+  endOffset: number
+}
+
 export interface PrepareDocumentNodeMoveRequest extends DocumentNodesRequest {
   nodeId: string
   targetId: string
@@ -100,6 +109,10 @@ export type SidecarQuery =
   | { kind: 'compileToSvgPages' }
   | { kind: 'bibliographyEntries' }
   | ({ kind: 'documentNodes' } & DocumentNodesRequest)
+  | ({ kind: 'documentReuseItems' } & DocumentReuseItemsRequest)
+  | ({
+      kind: 'prepareDocumentReuseInsertion'
+    } & PrepareDocumentReuseInsertionRequest)
   | ({ kind: 'prepareDocumentNodeMove' } & PrepareDocumentNodeMoveRequest)
   | ({
       kind: 'prepareDocumentNodeHierarchyChange'
@@ -256,6 +269,12 @@ function createRustSidecarQuery(workspace: WorkspaceState, query: SidecarQuery):
         ...query,
         startOffset: utf16OffsetToUtf8Offset(query.source, query.startOffset),
         endOffset: utf16OffsetToUtf8Offset(query.source, query.endOffset)
+      }
+    case 'prepareDocumentReuseInsertion':
+      return {
+        ...query,
+        startOffset: utf16OffsetToUtf8Offset(query.targetSource, query.startOffset),
+        endOffset: utf16OffsetToUtf8Offset(query.targetSource, query.endOffset)
       }
     case 'prepareSourceEdit': {
       const source = sourceContentsForPath(workspace, query.filePath)

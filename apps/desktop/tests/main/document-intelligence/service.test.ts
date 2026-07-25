@@ -111,6 +111,14 @@ describe('desktop document intelligence service', () => {
       selectionStartOffset: 0,
       selectionEndOffset: 6
     }
+    const documentReuseItem = {
+      id: 'reuse:1:19:/workspace/main.typ:0-6',
+      sourceRevision: workspace.sourceRevision,
+      callee: 'choices',
+      summary: '1 · 2',
+      range,
+      occurrenceCount: 1
+    }
     const service = {
       validateWorkspace: vi.fn(async () => ({ valid: true })),
       compileToSvgPages: vi.fn(),
@@ -120,6 +128,8 @@ describe('desktop document intelligence service', () => {
         citationSource: '@knuth1984'
       }]),
       documentNodes: vi.fn(async () => [documentNode]),
+      documentReuseItems: vi.fn(async () => [documentReuseItem]),
+      prepareDocumentReuseInsertion: vi.fn(async () => documentNodeMovePlan),
       prepareDocumentNodeMove: vi.fn(async () => documentNodeMovePlan),
       prepareDocumentNodeHierarchyChange: vi.fn(async () => documentNodeMovePlan),
       prepareDocumentNodeDuplicate: vi.fn(async () => documentNodeMovePlan),
@@ -224,6 +234,31 @@ describe('desktop document intelligence service', () => {
       )
     ).resolves.toEqual([documentNode])
     expect(service.documentNodes).toHaveBeenCalledWith(documentNodesRequest)
+
+    await expect(
+      handlers.get(DOCUMENT_INTELLIGENCE_CHANNELS.documentReuseItems)?.(
+        {},
+        documentNodesRequest
+      )
+    ).resolves.toEqual([documentReuseItem])
+    expect(service.documentReuseItems).toHaveBeenCalledWith(documentNodesRequest)
+
+    const documentReuseInsertionRequest = {
+      ...documentNodesRequest,
+      itemId: documentReuseItem.id,
+      targetSource: 'Target',
+      startOffset: 0,
+      endOffset: 0
+    }
+    await expect(
+      handlers.get(DOCUMENT_INTELLIGENCE_CHANNELS.prepareDocumentReuseInsertion)?.(
+        {},
+        documentReuseInsertionRequest
+      )
+    ).resolves.toEqual(documentNodeMovePlan)
+    expect(service.prepareDocumentReuseInsertion).toHaveBeenCalledWith(
+      documentReuseInsertionRequest
+    )
 
     const documentNodeMoveRequest = {
       ...documentNodesRequest,

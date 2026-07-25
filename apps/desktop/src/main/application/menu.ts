@@ -63,6 +63,7 @@ export function createApplicationMenuTemplate({
   onOpenTableEditor,
   onOpenMermaidEditor,
   onOpenQuickInsert,
+  onOpenDocumentReuse,
   onOpenPackagePrefix,
   onOpenTheoremInsertion,
   onOpenDocumentSetup,
@@ -135,6 +136,7 @@ export function createApplicationMenuTemplate({
   onOpenTableEditor: () => void
   onOpenMermaidEditor: () => void
   onOpenQuickInsert: () => void
+  onOpenDocumentReuse: () => void
   onOpenPackagePrefix: () => void
   onOpenTheoremInsertion: () => void
   onOpenDocumentSetup: () => void
@@ -374,6 +376,7 @@ export function createApplicationMenuTemplate({
       submenu: createInsertSubmenu({
         locale,
         onOpenQuickInsert,
+        onOpenDocumentReuse,
         onOpenPackagePrefix,
         onOpenTheoremInsertion,
         onInsertContent,
@@ -555,6 +558,7 @@ function createOpenRecentSubmenu({
 function createInsertSubmenu({
   locale,
   onOpenQuickInsert,
+  onOpenDocumentReuse,
   onOpenPackagePrefix,
   onOpenTheoremInsertion,
   onInsertContent,
@@ -570,6 +574,7 @@ function createInsertSubmenu({
 }: {
   locale: AppLocale
   onOpenQuickInsert: () => void
+  onOpenDocumentReuse: () => void
   onOpenPackagePrefix: () => void
   onOpenTheoremInsertion: () => void
   onInsertContent: (command: InsertMarkupCommand) => void
@@ -596,6 +601,10 @@ function createInsertSubmenu({
       label: translate(locale, 'menu.quickInsert'),
       accelerator: 'CmdOrCtrl+Shift+I',
       click: onOpenQuickInsert
+    },
+    {
+      label: translate(locale, 'menu.documentReuse'),
+      click: onOpenDocumentReuse
     },
     {
       label: translate(locale, 'menu.packagePrefix'),

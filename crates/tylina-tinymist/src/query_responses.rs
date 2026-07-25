@@ -3,17 +3,20 @@ use std::error::Error;
 use tylina_tinymist::{
     CompiledMappingSnapshot, DocumentFunctionArgumentMutation, DocumentProgressiveInput,
     MarkdownMathBindings, MathConversionMode, MathPlacement, SourceCommandKind, TheorionBlockKind,
-    TinymistSourceMapper, convert_markdown_to_typst_with_mode, document_nodes, plan_markdown_paste,
-    prepare_content_paste_with_mode, prepare_document_node_duplicate,
-    prepare_document_node_hierarchy_change, prepare_document_node_move,
+    TinymistSourceMapper, convert_markdown_to_typst_with_mode, document_nodes,
+    document_reuse_items, plan_markdown_paste, prepare_content_paste_with_mode,
+    prepare_document_node_duplicate, prepare_document_node_hierarchy_change,
+    prepare_document_node_move, prepare_document_reuse_insertion,
     prepare_function_argument_mutation, prepare_source_command_with_value, prepare_source_edit,
 };
 
 use super::{
     create_memory_workspace,
     sidecar_protocol::{
-        SidecarResponse, TheoremInsertionInspection, WorkspaceInput, WorkspaceValidation,
+        QueryInput, SidecarResponse, TheoremInsertionInspection, WorkspaceInput,
+        WorkspaceValidation,
     },
+    workspace_input::workspace_source,
 };
 
 pub(super) fn workspace_validation_response<E: std::fmt::Display>(
@@ -33,18 +36,6 @@ pub(super) fn workspace_validation_response<E: std::fmt::Display>(
             },
         },
     }
-}
-
-pub(super) fn workspace_source<'a>(
-    workspace: &'a WorkspaceInput,
-    file_path: &str,
-) -> Result<&'a str, Box<dyn Error>> {
-    workspace
-        .files
-        .iter()
-        .find(|file| file.path == file_path)
-        .map(|file| file.contents.as_str())
-        .ok_or_else(|| format!("source file is not in workspace: {file_path}").into())
 }
 
 pub(super) fn prepare_source_edit_response(
@@ -96,6 +87,68 @@ pub(super) fn document_nodes_response(
             Some(snapshot) => snapshot.document_nodes_for_file(file_path, source_revision)?,
             None => document_nodes(source, file_path, source_revision)?,
         },
+    })
+}
+
+pub(super) fn document_reuse_items_response(
+    source: &str,
+    file_path: &str,
+    source_revision: usize,
+) -> Result<SidecarResponse, Box<dyn Error>> {
+    Ok(SidecarResponse::DocumentReuseItems {
+        document_reuse_items: document_reuse_items(source, file_path, source_revision)?,
+    })
+}
+
+pub(super) fn document_reuse_query_response(
+    workspace: &WorkspaceInput,
+    query: &QueryInput,
+) -> Option<Result<SidecarResponse, Box<dyn Error>>> {
+    Some(match query {
+        QueryInput::DocumentReuseItems { file_path } => workspace_source(workspace, file_path)
+            .and_then(|source| {
+                document_reuse_items_response(source, file_path, workspace.source_revision)
+            }),
+        QueryInput::PrepareDocumentReuseInsertion {
+            file_path,
+            item_id,
+            target_source,
+            start_offset,
+            end_offset,
+        } => workspace_source(workspace, file_path).and_then(|source| {
+            prepare_document_reuse_insertion_response(
+                source,
+                file_path,
+                workspace.source_revision,
+                item_id,
+                target_source,
+                *start_offset,
+                *end_offset,
+            )
+        }),
+        _ => return None,
+    })
+}
+
+pub(super) fn prepare_document_reuse_insertion_response(
+    source: &str,
+    file_path: &str,
+    source_revision: usize,
+    item_id: &str,
+    target_source: &str,
+    start_offset: usize,
+    end_offset: usize,
+) -> Result<SidecarResponse, Box<dyn Error>> {
+    Ok(SidecarResponse::SourceCommandPlan {
+        source_command_plan: prepare_document_reuse_insertion(
+            source,
+            file_path,
+            source_revision,
+            item_id,
+            target_source,
+            start_offset,
+            end_offset,
+        )?,
     })
 }
 

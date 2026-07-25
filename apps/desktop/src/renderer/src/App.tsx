@@ -91,8 +91,7 @@ import { useInsertMarkupAction } from './app/insert-markup'
 import { isSameSourceRange } from './editor/source-range'
 import { createEditorClipboardController } from './clipboard/controller'
 import { ConnectedContentImportTool, useContentPasteSession } from './content-import/runtime'
-import { QuickInsertRuntime } from './quick-insert/runtime'
-import type { QuickInsertInvocation } from './quick-insert/model'
+import { ConnectedQuickInsertRuntime } from './quick-insert/connected-runtime'
 import { useDocumentFind } from './document/find/use-document-find'
 export function App({
   initialEditorState,
@@ -338,7 +337,7 @@ export function App({
     whitespaceHintDisplay === 'off' ? null : whitespaceHintDisplay
   const documentWhitespaceHint = createDocumentWhitespaceHint(editorState)
   const documentBlankLineInsertionActive = isDocumentBlankLineInsertionPoint(editorState)
-  const quickInsertDefaultInvocation: QuickInsertInvocation =
+  const quickInsertDefaultInvocation =
     documentBlankLineInsertionActive ? 'blank-line' : 'general'
   const projectedSourcePaneState = createSourcePaneState(editorState)
   const sourceRepository = editorSourceRuntimeRef.current.repository
@@ -954,15 +953,16 @@ export function App({
         onCopy={handleCopyWorkspaceText}
       />
       <VisualSourceToolModals tools={visualSourceTools} />
-      <QuickInsertRuntime
+      <ConnectedQuickInsertRuntime
         api={editorTools}
-        openRequestId={quickInsertOpenRequest.id}
-        openRequestInvocation={quickInsertOpenRequest.invocation}
-        defaultInvocation={quickInsertDefaultInvocation}
+        documentIntelligence={documentIntelligence}
+        editorStateRef={editorStateRef}
+        sourceRepository={() => editorSourceRuntimeRef.current.repository}
+        documentSourceCommands={documentSourceCommandsRef}
+        request={{ ...quickInsertOpenRequest, defaultInvocation: quickInsertDefaultInvocation }}
         visualTools={visualSourceTools}
         symbolPalette={symbolPaletteController}
         sourceLensOwned={Boolean(sourceLensDraft)}
-        activeSurface={editorState.activeEditingSurface}
         onInsertMarkup={insertMarkup}
       />
       <ConnectedWorkspaceHistoryRuntime

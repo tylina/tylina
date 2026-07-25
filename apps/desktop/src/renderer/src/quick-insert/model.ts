@@ -2,7 +2,7 @@ import type { InsertMarkupCommand } from '../../../shared/editor-commands'
 import { translate, type AppLocale, type TranslationKey } from '../../../shared/locale'
 
 export type QuickInsertCategory = 'text' | 'structure' | 'visual'
-export type QuickInsertInvocation = 'general' | 'blank-line'
+export type QuickInsertInvocation = 'general' | 'blank-line' | 'reuse'
 export type QuickInsertIcon =
   | 'text'
   | 'bold'
@@ -20,6 +20,7 @@ export type QuickInsertIcon =
   | 'package'
   | 'document-settings'
   | 'symbols'
+  | 'reuse'
 
 export type QuickInsertAction =
   | { kind: 'markup'; command: InsertMarkupCommand }
@@ -35,6 +36,7 @@ export type QuickInsertAction =
         | 'theorem'
     }
   | { kind: 'symbols' }
+  | { kind: 'open-reuse' }
 
 export interface QuickInsertItem {
   id: string
@@ -93,6 +95,14 @@ const SPECS: readonly QuickInsertSpec[] = [
   markup('inline-math', 'menu.inlineMath', 'inline math formula 行内 公式', 'structure', 'formula', 'inline-math'),
   markup('block-math', 'menu.blockMath', 'display block math formula 块级 独立 公式', 'structure', 'formula', 'block-math'),
   markup('outline', 'menu.outline', 'outline contents toc 目录 大纲', 'structure', 'list', 'outline'),
+  {
+    id: 'document-reuse',
+    labelKey: 'menu.documentReuse',
+    category: 'visual',
+    icon: 'reuse',
+    keywords: 'reuse repeat duplicate current document 本文 复用 再用 已有内容',
+    action: { kind: 'open-reuse' }
+  },
   tool('visual-formula', 'menu.visualFormula', 'mathlive visual formula 公式 可视化', 'formula', 'math'),
   {
     id: 'symbols',
@@ -153,7 +163,7 @@ export function createQuickInsertGroups({
   query: string
   invocation: QuickInsertInvocation
 }): QuickInsertGroup[] {
-  void invocation
+  if (invocation === 'reuse') return []
   return groupItemsByCategories(
     filterQuickInsertItems(items, query),
     ['structure', 'text', 'visual']

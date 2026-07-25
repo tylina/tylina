@@ -4,7 +4,6 @@ use std::{
     io::{self, BufRead, Read, Write},
 };
 
-use base64::{Engine as _, engine::general_purpose::STANDARD};
 use reflexo_vec2svg::IncrSvgDocServer;
 use serde_json::Value;
 use tylina_tinymist::{
@@ -15,6 +14,7 @@ use tylina_tinymist::{
 mod incremental_svg_frame;
 mod query_responses;
 mod sidecar_protocol;
+mod workspace_input;
 
 use incremental_svg_frame::{create_full_current_frame_from_delta, create_incremental_svg_frame};
 use query_responses::*;
@@ -22,6 +22,7 @@ use sidecar_protocol::{
     IncrementalSvgFrame, QueryInput, RenderedHitResolutionMode, ServeRequest, ServeResponse,
     SidecarRequest, SidecarResponse, WorkspaceInput, WorkspaceValidation,
 };
+use workspace_input::{decode_resource_bytes, workspace_source};
 
 fn main() {
     if let Err(err) = run_main() {
@@ -115,6 +116,9 @@ fn run_request(request: SidecarRequest) -> Result<SidecarResponse, Box<dyn Error
             request.workspace.source_revision,
             snapshot.as_ref(),
         );
+    }
+    if let Some(response) = document_reuse_query_response(&request.workspace, &request.query) {
+        return response;
     }
     if let QueryInput::PrepareDocumentNodeMove {
         file_path,
@@ -326,6 +330,10 @@ fn run_query(
         }
         QueryInput::DocumentNodes { .. } => {
             Err("documentNodes must be resolved before compiling the workspace".into())
+        }
+        QueryInput::DocumentReuseItems { .. }
+        | QueryInput::PrepareDocumentReuseInsertion { .. } => {
+            Err("document reuse queries are resolved before workspace compilation".into())
         }
         QueryInput::PrepareDocumentNodeMove { .. } => {
             Err("prepareDocumentNodeMove must be resolved before compiling the workspace".into())
@@ -558,12 +566,6 @@ fn create_memory_workspace(workspace: WorkspaceInput) -> Result<MemoryWorkspace,
     Ok(memory_workspace)
 }
 
-fn decode_resource_bytes(contents_base64: &str) -> Result<Vec<u8>, Box<dyn Error>> {
-    STANDARD
-        .decode(contents_base64)
-        .map_err(|err| format!("failed to decode workspace resource as base64: {err}").into())
-}
-
 #[derive(Default)]
 struct ServeSession {
     root_path: Option<String>,
@@ -631,6 +633,9 @@ impl ServeSession {
                 }
             }
             return document_nodes_response(&source, file_path, source_revision, None);
+        }
+        if let Some(response) = document_reuse_query_response(&workspace, &query) {
+            return response;
         }
         if let QueryInput::PrepareDocumentNodeMove {
             file_path,
@@ -816,6 +821,10 @@ impl ServeSession {
             }
             QueryInput::DocumentNodes { .. } => {
                 unreachable!("document nodes are resolved before workspace synchronization")
+            }
+            QueryInput::DocumentReuseItems { .. }
+            | QueryInput::PrepareDocumentReuseInsertion { .. } => {
+                unreachable!("document reuse queries are resolved before workspace synchronization")
             }
             QueryInput::PrepareDocumentNodeMove { .. } => {
                 unreachable!("document node move is resolved before workspace synchronization")

@@ -19,6 +19,7 @@ describe('application menu', () => {
     const onOpenTableEditor = vi.fn()
     const onOpenMermaidEditor = vi.fn()
     const onOpenQuickInsert = vi.fn()
+    const onOpenDocumentReuse = vi.fn()
     const onOpenPackagePrefix = vi.fn()
     const onOpenTheoremInsertion = vi.fn()
     const onOpenDocumentSetup = vi.fn()
@@ -112,6 +113,7 @@ describe('application menu', () => {
       onOpenTableEditor,
       onOpenMermaidEditor,
       onOpenQuickInsert,
+      onOpenDocumentReuse,
       onOpenPackagePrefix,
       onOpenTheoremInsertion,
       onOpenDocumentSetup,
@@ -197,6 +199,7 @@ describe('application menu', () => {
     const insertItems = expectSubmenuItems(menu.find((item) => item.label === 'Insert'))
     expect(insertItems.map((item) => item.label ?? item.type)).toEqual([
       'Quick Insert…',
+      'Reuse from This Document…',
       'Package Preamble…',
       'separator',
       'Heading',
@@ -228,6 +231,8 @@ describe('application menu', () => {
     const quickInsertItem = insertItems[0]
     expect(quickInsertItem.accelerator).toBe('CmdOrCtrl+Shift+I')
     quickInsertItem.click?.({} as never, undefined as never, {} as never)
+    insertItems.find((item) => item.label === 'Reuse from This Document…')
+      ?.click?.({} as never, undefined as never, {} as never)
     insertItems.find((item) => item.label === 'Package Preamble…')
       ?.click?.({} as never, undefined as never, {} as never)
     const headingItems = expectSubmenuItems(
@@ -277,6 +282,7 @@ describe('application menu', () => {
     expect(onOpenMathEditor).toHaveBeenCalledOnce()
     expect(onOpenTableEditor).toHaveBeenCalledOnce()
     expect(onOpenQuickInsert).toHaveBeenCalledOnce()
+    expect(onOpenDocumentReuse).toHaveBeenCalledOnce()
     expect(onOpenPackagePrefix).toHaveBeenCalledOnce()
     expect(onOpenTheoremInsertion).toHaveBeenCalledOnce()
     expect(onPasteClipboardImage).toHaveBeenCalledOnce()

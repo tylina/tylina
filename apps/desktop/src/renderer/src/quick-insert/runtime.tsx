@@ -22,6 +22,7 @@ import {
   IconList,
   IconOmega,
   IconPackage,
+  IconCopy,
   IconSearch,
   IconSquareRoot2,
   IconTable,
@@ -38,6 +39,7 @@ import type { useSymbolPaletteController } from '../symbols/use-symbol-palette-c
 import { markSourceLensOwnedPointerInteraction } from '../source-lens/owned-focus'
 import { queryDocumentScrollTargetRects } from '../document/scroll'
 import { readActiveMonacoCaretViewportRect } from '../source-editor/monaco/active-editor-command'
+import { DocumentReuseBrowser } from './document-reuse-browser'
 import {
   createQuickInsertGroups,
   createQuickInsertItems,
@@ -46,6 +48,7 @@ import {
   type QuickInsertInvocation,
   type QuickInsertItem
 } from './model'
+import type { useDocumentReuseController } from './use-document-reuse-controller'
 import {
   createQuickInsertAnchorRect,
   createQuickInsertPlacement,
@@ -81,7 +84,27 @@ const ICONS: Record<QuickInsertIcon, Icon> = {
   reference: IconAt,
   package: IconPackage,
   'document-settings': IconFileSettings,
-  symbols: IconOmega
+  symbols: IconOmega,
+  reuse: IconCopy
+}
+
+export interface QuickInsertRuntimeProps {
+  api: Pick<
+    EditorToolsApi,
+    'onShowQuickInsert' | 'onShowDocumentReuse'
+  > | undefined
+  openRequestId?: number
+  openRequestInvocation?: QuickInsertInvocation
+  defaultInvocation?: QuickInsertInvocation
+  visualTools: VisualTools
+  symbolPalette: Pick<ReturnType<typeof useSymbolPaletteController>, 'open'>
+  documentReuse: Pick<
+    ReturnType<typeof useDocumentReuseController>,
+    'state' | 'open' | 'cancel' | 'insert'
+  >
+  sourceLensOwned: boolean
+  activeSurface?: QuickInsertActiveSurface
+  onInsertMarkup(command: InsertMarkupCommand): void
 }
 
 export function QuickInsertRuntime({
@@ -91,20 +114,11 @@ export function QuickInsertRuntime({
   defaultInvocation = 'general',
   visualTools,
   symbolPalette,
+  documentReuse,
   sourceLensOwned,
   activeSurface = 'document',
   onInsertMarkup
-}: {
-  api: Pick<EditorToolsApi, 'onShowQuickInsert'> | undefined
-  openRequestId?: number
-  openRequestInvocation?: QuickInsertInvocation
-  defaultInvocation?: QuickInsertInvocation
-  visualTools: VisualTools
-  symbolPalette: Pick<ReturnType<typeof useSymbolPaletteController>, 'open'>
-  sourceLensOwned: boolean
-  activeSurface?: QuickInsertActiveSurface
-  onInsertMarkup(command: InsertMarkupCommand): void
-}): JSX.Element | null {
+}: QuickInsertRuntimeProps): JSX.Element | null {
   const { locale, t } = useI18n()
   const [isOpen, setIsOpen] = useState(false)
   const [invocation, setInvocation] = useState<QuickInsertInvocation>(defaultInvocation)
@@ -118,10 +132,16 @@ export function QuickInsertRuntime({
   const previousFocusRef = useRef<HTMLElement | null>(null)
   const handledOpenRequestIdRef = useRef(openRequestId)
   const itemRefs = useRef(new Map<string, HTMLButtonElement>())
-  const items = useMemo(() => createQuickInsertItems(locale), [locale])
+  const {
+    state: reuseState,
+    open: openDocumentReuse,
+    cancel: cancelDocumentReuse,
+    insert: insertDocumentReuse
+  } = documentReuse
+  const staticItems = useMemo(() => createQuickInsertItems(locale), [locale])
   const groups = useMemo(
-    () => createQuickInsertGroups({ items, query, invocation }),
-    [invocation, items, query]
+    () => createQuickInsertGroups({ items: staticItems, query, invocation }),
+    [invocation, query, staticItems]
   )
   const presentedItems = useMemo(
     () => groups.flatMap((group) => group.items),
@@ -138,18 +158,28 @@ export function QuickInsertRuntime({
     setAnchorRect(resolveQuickInsertAnchorRect({ activeSurface, sourceLensOwned }))
     naturalSizeRef.current = null
     setPlacement(null)
+    if (nextInvocation === 'reuse') openDocumentReuse()
     setIsOpen(true)
-  }, [activeSurface, defaultInvocation, sourceLensOwned])
+  }, [activeSurface, defaultInvocation, openDocumentReuse, sourceLensOwned])
   const close = useCallback((restoreFocus = true): void => {
     setIsOpen(false)
     setQuery('')
+    cancelDocumentReuse()
     if (restoreFocus) previousFocusRef.current?.focus({ preventScroll: true })
-  }, [])
+  }, [cancelDocumentReuse])
 
-  useEffect(
-    () => api?.onShowQuickInsert(() => openPalette(defaultInvocation)),
-    [api, defaultInvocation, openPalette]
-  )
+  useEffect(() => {
+    const stopQuickInsert = api?.onShowQuickInsert(
+      () => openPalette(defaultInvocation)
+    )
+    const stopDocumentReuse = api?.onShowDocumentReuse(
+      () => openPalette('reuse')
+    )
+    return () => {
+      stopQuickInsert?.()
+      stopDocumentReuse?.()
+    }
+  }, [api, defaultInvocation, openPalette])
 
   useEffect(() => {
     if (handledOpenRequestIdRef.current === openRequestId) return
@@ -207,11 +237,20 @@ export function QuickInsertRuntime({
     return () => {
       window.removeEventListener('resize', placeFromNaturalSize)
     }
-  }, [anchorRect, isOpen, locale])
+  }, [anchorRect, invocation, isOpen, locale])
 
   if (!isOpen) return null
 
   const run = (item: QuickInsertItem): void => {
+    if (item.action.kind === 'open-reuse') {
+      setInvocation('reuse')
+      setQuery('')
+      setActiveIndex(0)
+      naturalSizeRef.current = null
+      setPlacement(null)
+      openDocumentReuse()
+      return
+    }
     close()
     executeQuickInsertAction(item.action, { visualTools, symbolPalette, onInsertMarkup })
   }
@@ -247,8 +286,12 @@ export function QuickInsertRuntime({
     : {
         left: '12px',
         top: '12px',
-        width: 'max-content',
-        height: 'auto',
+        width: invocation === 'reuse'
+          ? 'min(680px, calc(100vw - 24px))'
+          : 'max-content',
+        height: invocation === 'reuse'
+          ? 'min(460px, calc(100vh - 24px))'
+          : 'auto',
         maxHeight: 'none',
         visibility: 'hidden'
       }
@@ -267,40 +310,54 @@ export function QuickInsertRuntime({
         className="quickInsertPalette"
         data-placement={placement?.placement}
         data-invocation={invocation}
+        data-reuse-stage={reuseState.stage}
         role="dialog"
         aria-modal="false"
         aria-labelledby="quick-insert-title"
         style={paletteStyle}
       >
-        <h2 id="quick-insert-title" className="quickInsertVisuallyHidden">
-          {invocation === 'blank-line'
-            ? t('documentContext.insert')
-            : t('quickInsert.title')}
-        </h2>
-        <label className="quickInsertSearch">
-          <IconSearch size={16} stroke={1.8} aria-hidden="true" />
-          <input
-            ref={inputRef}
-            value={query}
-            placeholder={invocation === 'blank-line'
-              ? t('quickInsert.searchBlankLine')
-              : t('quickInsert.search')}
-            role="combobox"
-            aria-autocomplete="list"
-            aria-expanded="true"
-            aria-controls="quick-insert-results"
-            aria-activedescendant={presentedItems[activeIndex]
-              ? `quick-insert-${presentedItems[activeIndex].id}`
-              : undefined}
-            onChange={(event) => {
-              setQuery(event.currentTarget.value)
-              setActiveIndex(0)
+        {invocation === 'reuse' ? (
+          <DocumentReuseBrowser
+            state={reuseState}
+            inputRef={inputRef}
+            onClose={() => close()}
+            onInsert={(itemId) => {
+              void insertDocumentReuse(itemId).then((inserted) => {
+                if (inserted) close()
+              })
             }}
-            onKeyDown={handleKeyDown}
           />
-          <kbd>Esc</kbd>
-        </label>
-        <div id="quick-insert-results" className="quickInsertResults" role="listbox">
+        ) : (
+          <>
+            <h2 id="quick-insert-title" className="quickInsertVisuallyHidden">
+              {invocation === 'blank-line'
+                ? t('documentContext.insert')
+                : t('quickInsert.title')}
+            </h2>
+            <label className="quickInsertSearch">
+              <IconSearch size={16} stroke={1.8} aria-hidden="true" />
+              <input
+                ref={inputRef}
+                value={query}
+                placeholder={invocation === 'blank-line'
+                  ? t('quickInsert.searchBlankLine')
+                  : t('quickInsert.search')}
+                role="combobox"
+                aria-autocomplete="list"
+                aria-expanded="true"
+                aria-controls="quick-insert-results"
+                aria-activedescendant={presentedItems[activeIndex]
+                  ? `quick-insert-${presentedItems[activeIndex].id}`
+                  : undefined}
+                onChange={(event) => {
+                  setQuery(event.currentTarget.value)
+                  setActiveIndex(0)
+                }}
+                onKeyDown={handleKeyDown}
+              />
+              <kbd>Esc</kbd>
+            </label>
+            <div id="quick-insert-results" className="quickInsertResults" role="listbox">
           {groups.map((group) => (
             <div
               className="quickInsertGroup"
@@ -346,7 +403,9 @@ export function QuickInsertRuntime({
           {presentedItems.length === 0 ? (
             <p className="quickInsertEmpty">{t('quickInsert.noMatches')}</p>
           ) : null}
-        </div>
+            </div>
+          </>
+        )}
       </section>
     </div>
   )
@@ -441,6 +500,7 @@ function executeQuickInsertAction(
     symbolPalette.open()
     return
   }
+  if (action.kind === 'open-reuse') return
   const tools = {
     math: visualTools.math,
     table: visualTools.table,

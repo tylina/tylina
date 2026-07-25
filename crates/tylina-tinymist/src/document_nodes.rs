@@ -118,6 +118,26 @@ fn find_exact_node<'a>(nodes: &'a [BuiltNode], range: &Range<usize>) -> Option<&
     None
 }
 
+pub(crate) fn projected_document_node_ranges(
+    source: &Source,
+    file_path: &str,
+) -> Result<Vec<(Range<usize>, DocumentNodeKind)>, SourceMappingError> {
+    let (_, nodes) = build_document_nodes(source, file_path, 0, &[])?;
+    let mut ranges = Vec::new();
+    collect_projected_node_ranges(&nodes, &mut ranges);
+    Ok(ranges)
+}
+
+fn collect_projected_node_ranges(
+    nodes: &[BuiltNode],
+    ranges: &mut Vec<(Range<usize>, DocumentNodeKind)>,
+) {
+    for node in nodes {
+        ranges.push((node.range.clone(), node.kind));
+        collect_projected_node_ranges(&node.children, ranges);
+    }
+}
+
 impl<'a> NodeTreeBuilder<'a> {
     fn build_markup_nodes(
         &self,

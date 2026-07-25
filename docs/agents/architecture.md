@@ -134,6 +134,8 @@ main 映射 Draft 的真实存储路径、显示原生 dialog、写入导出数�
 - 当前成功编译文档中的 bibliography keys/titles，以及 Typst-valid citation source 表达；
 - 不依赖成功编译的 Typst syntax node projection，
   以及 provider 证明的 syntax container 或 argument group 内 sibling move/duplicate plan；
+- active-file-scoped current-document reusable call projection，
+  以及对 captured Document 或 Monaco target 的 exact insertion plan；
 - active-file-scoped package prefix plan、exact-target Theorion environment insertion plan，
   以及通过真实 Typst compile probe 得到的 selected-binding availability。
 
@@ -152,6 +154,14 @@ move planning 必须重新解析 exact snapshot、验证 opaque identities 属�
 duplicate planning 也必须按 opaque identity 找回节点，
 并从同 scope 的 AST ranges 取得 sibling separator；
 两者都返回可审计的 source plan。
+Current-document reuse 也直接读取真实 Typst AST；
+候选 identity 绑定 active file、source revision 与 exact range，
+插入时必须重新解析同一 snapshot，并通过通用 source edit planner 生成 replacement。
+Provider 同时返回 callee、AST argument source 生成的紧凑摘要、range 和 occurrence count。
+Renderer 只能按这些 provider 字段归类、排序、搜索和展示；
+不能按函数名、括号、源码摘要或 SVG/DOM 内容发现、重建或插入候选。
+复用浏览器不请求 rendered mapping 或缩略图；
+exact source 只在 provider 内按 opaque identity 重新定位并插入。
 Sidecar 不能按名字、源码摘要或字符形状执行 move/duplicate。
 Package prefix planning 只从固定 catalog 生成 import/setup source，
 并通过 semantic prefix position 插入 active file；

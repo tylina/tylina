@@ -22,3 +22,4 @@ pub(crate) use target::{
     document_target_leaf_at, document_target_semantic_node_for_node, document_target_source_range,
     label_attach_target_node_before_offset, non_text_document_target_range_for_node,
 };
+pub(crate) use target_range::document_reusable_call_source_range;

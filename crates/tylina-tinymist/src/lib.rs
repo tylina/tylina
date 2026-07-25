@@ -9,6 +9,7 @@ mod document_context;
 mod document_input;
 mod document_node_semantics;
 mod document_nodes;
+mod document_reuse;
 mod document_setup;
 mod error;
 mod function_arguments;
@@ -40,6 +41,7 @@ pub use document_nodes::{
     document_nodes, prepare_document_node_duplicate, prepare_document_node_hierarchy_change,
     prepare_document_node_move,
 };
+pub use document_reuse::{document_reuse_items, prepare_document_reuse_insertion};
 pub use document_setup::{DocumentSetupModel, PagePaper, create_document_setup_source};
 pub use error::SourceMappingError;
 pub use function_arguments::prepare_function_argument_mutation;

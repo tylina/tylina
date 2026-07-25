@@ -10,13 +10,29 @@ import { QuickInsertRuntime } from '../../../src/renderer/src/quick-insert/runti
 
 afterEach(() => document.body.replaceChildren())
 
+function createDocumentReuseController() {
+  return {
+    state: {
+      stage: 'ready' as const,
+      items: [],
+      issue: null,
+      activeItemId: null
+    },
+    open: vi.fn(),
+    cancel: vi.fn(),
+    insert: vi.fn(async () => true)
+  }
+}
+
 describe('quick insert runtime', () => {
   test('opens from the desktop command and dispatches filtered choices to existing owners', async () => {
     let show = (): void => undefined
     const stop = vi.fn()
+    const stopDocumentReuse = vi.fn()
     const onInsertMarkup = vi.fn()
     const openMath = vi.fn()
     const openSymbols = vi.fn()
+    const documentReuse = createDocumentReuseController()
     const container = document.createElement('div')
     document.body.append(container)
     const root = createRoot(container)
@@ -27,6 +43,9 @@ describe('quick insert runtime', () => {
           onShowQuickInsert(handler) {
             show = handler
             return stop
+          },
+          onShowDocumentReuse() {
+            return stopDocumentReuse
           }
         }}
         visualTools={{
@@ -37,6 +56,7 @@ describe('quick insert runtime', () => {
           documentSetup: { open: vi.fn() }
         } as never}
         symbolPalette={{ open: openSymbols }}
+        documentReuse={documentReuse}
         sourceLensOwned
         onInsertMarkup={onInsertMarkup}
       />
@@ -49,6 +69,7 @@ describe('quick insert runtime', () => {
     expect(container.querySelector('.quickInsertHeader')).toBeNull()
     expect(container.querySelector('#quick-insert-heading-1')?.getAttribute('data-tooltip'))
       .toBe('Heading 1')
+    expect(documentReuse.open).not.toHaveBeenCalled()
     let input = container.querySelector<HTMLInputElement>('.quickInsertSearch input')!
     await enterSearch(input, 'visual formula')
     expect(container.querySelectorAll('[role="option"]')).toHaveLength(1)
@@ -68,8 +89,145 @@ describe('quick insert runtime', () => {
     act(() => input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })))
     expect(openSymbols).toHaveBeenCalledOnce()
 
+    act(() => show())
+    input = container.querySelector<HTMLInputElement>('.quickInsertSearch input')!
+    await enterSearch(input, 'reuse this document')
+    act(() => input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })))
+    expect(container.querySelector<HTMLElement>('[role="dialog"]')?.dataset.invocation)
+      .toBe('reuse')
+    expect(documentReuse.open).toHaveBeenCalledOnce()
+
     act(() => root.unmount())
     expect(stop).toHaveBeenCalledOnce()
+    expect(stopDocumentReuse).toHaveBeenCalledOnce()
+  })
+
+  test('opens a reuse-only palette with source-backed examples and inserts the chosen item', async () => {
+    let showReuse = (): void => undefined
+    const documentReuse = {
+      ...createDocumentReuseController(),
+      state: {
+        stage: 'ready' as const,
+        items: [{
+          id: 'question-one',
+          sourceRevision: 1,
+          callee: 'question',
+          summary: 'What is the first prime number?',
+          range: {
+            filePath: '/workspace/main.typ',
+            start: {
+              path: '/workspace/main.typ',
+              line: 4,
+              column: 0,
+              offset: 20
+            },
+            end: {
+              path: '/workspace/main.typ',
+              line: 4,
+              column: 24,
+              offset: 44
+            }
+          },
+          occurrenceCount: 2
+        }, {
+          id: 'question-two',
+          sourceRevision: 1,
+          callee: 'question',
+          summary: 'Which set contains zero?',
+          range: {
+            filePath: '/workspace/main.typ',
+            start: {
+              path: '/workspace/main.typ',
+              line: 12,
+              column: 0,
+              offset: 90
+            },
+            end: {
+              path: '/workspace/main.typ',
+              line: 12,
+              column: 20,
+              offset: 110
+            }
+          },
+          occurrenceCount: 1
+        }, {
+          id: 'choices-one',
+          sourceRevision: 1,
+          callee: 'choices',
+          summary: '-1 · 0 · 1 · 6',
+          range: {
+            filePath: '/workspace/main.typ',
+            start: {
+              path: '/workspace/main.typ',
+              line: 15,
+              column: 0,
+              offset: 120
+            },
+            end: {
+              path: '/workspace/main.typ',
+              line: 15,
+              column: 22,
+              offset: 142
+            }
+          },
+          occurrenceCount: 1
+        }],
+        issue: null,
+        activeItemId: null
+      }
+    }
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+
+    await act(async () => root.render(
+      <QuickInsertRuntime
+        api={{
+          onShowQuickInsert: () => () => undefined,
+          onShowDocumentReuse: (handler) => {
+            showReuse = handler
+            return () => undefined
+          }
+        }}
+        visualTools={{
+          math: { open: vi.fn() }, table: { open: vi.fn() },
+          mermaid: { open: vi.fn() }, quiver: { open: vi.fn() },
+          documentSetup: { open: vi.fn() }
+        } as never}
+        symbolPalette={{ open: vi.fn() }}
+        documentReuse={documentReuse}
+        sourceLensOwned={false}
+        onInsertMarkup={vi.fn()}
+      />
+    ))
+
+    act(() => showReuse())
+    const dialog = container.querySelector<HTMLElement>('[role="dialog"]')!
+    expect(dialog.dataset.invocation).toBe('reuse')
+    expect(container.querySelector('.documentReuseHeader')?.textContent)
+      .toContain('Reuse from this document')
+    expect(container.querySelector<HTMLInputElement>('.documentReuseSearch input')?.placeholder)
+      .toBe('Search components or example content')
+    expect(documentReuse.open).toHaveBeenCalledOnce()
+    expect(
+      [...container.querySelectorAll('.documentReuseFamilyList button')]
+        .map((button) => button.textContent)
+    ).toEqual(expect.arrayContaining([
+      expect.stringContaining('question'),
+      expect.stringContaining('choices')
+    ]))
+    const examples = container.querySelectorAll<HTMLButtonElement>(
+      '.documentReuseExamples button'
+    )
+    expect(examples).toHaveLength(2)
+    expect(examples[0].textContent).toContain('What is the first prime number?')
+    expect(examples[0].textContent).toContain('Line 5')
+
+    await act(async () => examples[1].click())
+    expect(documentReuse.insert).toHaveBeenCalledWith('question-two')
+    expect(container.querySelector('[role="dialog"]')).toBeNull()
+    expect(documentReuse.cancel).toHaveBeenCalledOnce()
+    act(() => root.unmount())
   })
 
   test('wraps keyboard navigation and closes on Escape', async () => {
@@ -83,15 +241,19 @@ describe('quick insert runtime', () => {
 
     await act(async () => root.render(
       <QuickInsertRuntime
-        api={{ onShowQuickInsert: (handler) => {
-          show = handler
-          return () => undefined
-        } }}
+        api={{
+          onShowQuickInsert: (handler) => {
+            show = handler
+            return () => undefined
+          },
+          onShowDocumentReuse: () => () => undefined
+        }}
         visualTools={{
           math: { open: vi.fn() }, table: { open: vi.fn() },
           mermaid: { open: vi.fn() }, quiver: { open: vi.fn() }, documentSetup: { open: vi.fn() }
         } as never}
         symbolPalette={{ open: vi.fn() }}
+        documentReuse={createDocumentReuseController()}
         sourceLensOwned={false}
         onInsertMarkup={vi.fn()}
       />
@@ -120,6 +282,7 @@ describe('quick insert runtime', () => {
         mermaid: { open: vi.fn() }, quiver: { open: vi.fn() }, documentSetup: { open: vi.fn() }
       } as never,
       symbolPalette: { open: vi.fn() },
+      documentReuse: createDocumentReuseController(),
       sourceLensOwned: false,
       onInsertMarkup
     }
@@ -163,15 +326,19 @@ describe('quick insert runtime', () => {
 
     await act(async () => root.render(
       <QuickInsertRuntime
-        api={{ onShowQuickInsert: (handler) => {
-          show = handler
-          return () => undefined
-        } }}
+        api={{
+          onShowQuickInsert: (handler) => {
+            show = handler
+            return () => undefined
+          },
+          onShowDocumentReuse: () => () => undefined
+        }}
         visualTools={{
           math: { open: vi.fn() }, table: { open: vi.fn() },
           mermaid: { open: vi.fn() }, quiver: { open: vi.fn() }, documentSetup: { open: vi.fn() }
         } as never}
         symbolPalette={{ open: vi.fn() }}
+        documentReuse={createDocumentReuseController()}
         sourceLensOwned={false}
         onInsertMarkup={vi.fn()}
       />
@@ -205,15 +372,19 @@ describe('quick insert runtime', () => {
 
     await act(async () => root.render(
       <QuickInsertRuntime
-        api={{ onShowQuickInsert: (handler) => {
-          show = handler
-          return () => undefined
-        } }}
+        api={{
+          onShowQuickInsert: (handler) => {
+            show = handler
+            return () => undefined
+          },
+          onShowDocumentReuse: () => () => undefined
+        }}
         visualTools={{
           math: { open: vi.fn() }, table: { open: vi.fn() },
           mermaid: { open: vi.fn() }, quiver: { open: vi.fn() }, documentSetup: { open: vi.fn() }
         } as never}
         symbolPalette={{ open: vi.fn() }}
+        documentReuse={createDocumentReuseController()}
         sourceLensOwned={false}
         activeSurface="document"
         onInsertMarkup={vi.fn()}
@@ -248,15 +419,19 @@ describe('quick insert runtime', () => {
 
     await act(async () => root.render(
       <QuickInsertRuntime
-        api={{ onShowQuickInsert: (handler) => {
-          show = handler
-          return () => undefined
-        } }}
+        api={{
+          onShowQuickInsert: (handler) => {
+            show = handler
+            return () => undefined
+          },
+          onShowDocumentReuse: () => () => undefined
+        }}
         visualTools={{
           math: { open: vi.fn() }, table: { open: vi.fn() },
           mermaid: { open: vi.fn() }, quiver: { open: vi.fn() }, documentSetup: { open: vi.fn() }
         } as never}
         symbolPalette={{ open: vi.fn() }}
+        documentReuse={createDocumentReuseController()}
         sourceLensOwned={false}
         activeSurface="document"
         onInsertMarkup={vi.fn()}

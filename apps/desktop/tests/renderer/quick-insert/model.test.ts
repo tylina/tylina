@@ -91,6 +91,7 @@ describe('quick insert model', () => {
       .filter((item) => item.category === 'visual')
 
     expect(visualItems.map((item) => item.id)).toEqual([
+      'document-reuse',
       'visual-formula',
       'symbols',
       'visual-table',
@@ -101,6 +102,7 @@ describe('quick insert model', () => {
       'package-prefix'
     ])
     expect(Object.fromEntries(visualItems.map((item) => [item.id, item.icon]))).toEqual({
+      'document-reuse': 'reuse',
       'visual-formula': 'formula',
       symbols: 'symbols',
       'visual-table': 'table',
@@ -131,5 +133,21 @@ describe('quick insert model', () => {
 
     expect(groups.map((group) => group.category)).toEqual(['text'])
     expect(groups.flatMap((group) => group.items).map((item) => item.id)).toEqual(['link'])
+  })
+
+  test('keeps the current-document browser as one dedicated visual action', () => {
+    const items = createQuickInsertItems('zh-CN')
+    expect(items.filter((item) => item.action.kind === 'open-reuse')).toEqual([
+      expect.objectContaining({
+        id: 'document-reuse',
+        label: '复用本文内容…',
+        category: 'visual'
+      })
+    ])
+    expect(createQuickInsertGroups({
+      items,
+      query: '',
+      invocation: 'reuse'
+    })).toEqual([])
   })
 })

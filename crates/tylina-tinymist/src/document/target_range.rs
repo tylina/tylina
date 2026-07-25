@@ -25,6 +25,12 @@ pub(crate) fn document_target_source_range(node: &LinkedNode) -> Range<usize> {
     range
 }
 
+pub(crate) fn document_reusable_call_source_range(node: &LinkedNode) -> Range<usize> {
+    let mut range = source_range_with_preceding_hash_leaf(node);
+    extend_attached_content_blocks(node, &mut range);
+    range
+}
+
 pub(super) fn document_target_core_source_range(node: &LinkedNode) -> Range<usize> {
     let mut range = source_range_with_preceding_hash_leaf(node);
     extend_document_target_suffix_range(node, &mut range);
@@ -59,16 +65,11 @@ fn extend_open_ended_document_target_semicolon(node: &LinkedNode, range: &mut Ra
 }
 
 fn extend_document_target_suffix_range(node: &LinkedNode, range: &mut Range<usize>) {
-    let mut current = node.clone();
+    let current = extend_attached_content_blocks(node, range);
 
+    let mut current = current;
     while let Some(next) = current.next_sibling() {
         if next.kind().is_trivia() {
-            current = next;
-            continue;
-        }
-
-        if next.kind() == SyntaxKind::ContentBlock {
-            range.end = next.range().end;
             current = next;
             continue;
         }
@@ -79,4 +80,23 @@ fn extend_document_target_suffix_range(node: &LinkedNode, range: &mut Range<usiz
 
         break;
     }
+}
+
+fn extend_attached_content_blocks<'a>(
+    node: &LinkedNode<'a>,
+    range: &mut Range<usize>,
+) -> LinkedNode<'a> {
+    let mut current = node.clone();
+    while let Some(next) = current.next_sibling() {
+        if next.kind().is_trivia() {
+            current = next;
+            continue;
+        }
+        if next.kind() != SyntaxKind::ContentBlock {
+            break;
+        }
+        range.end = next.range().end;
+        current = next;
+    }
+    current
 }

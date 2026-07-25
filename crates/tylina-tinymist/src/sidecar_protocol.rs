@@ -3,11 +3,12 @@ use serde_json::Value;
 use tylina_tinymist::{
     BibliographyEntry, ContentPastePlan, DocumentContext, DocumentFunctionArgumentMutation,
     DocumentLinkTarget, DocumentNode, DocumentNodeHierarchyDirection, DocumentNodeMovePosition,
-    DocumentProgressiveInput, DocumentSetupModel, DocumentTarget, DocumentTargetContext,
-    LinkEditorInspection, LinkEditorModel, MarkdownPastePlan, MathConversionMode, MathPlacement,
-    MermaidEditorInspection, MermaidEditorModel, PackagePrefixModel, PagePoint,
-    RenderedSelectionBox, RenderedSvgPage, SourceCommandKind, SourceCommandPlan, SourceEditPlan,
-    SourceRange, TableEditorInspection, TableEditorModel, TheorionBlockKind, TheorionVariant,
+    DocumentProgressiveInput, DocumentReuseItem, DocumentSetupModel, DocumentTarget,
+    DocumentTargetContext, LinkEditorInspection, LinkEditorModel, MarkdownPastePlan,
+    MathConversionMode, MathPlacement, MermaidEditorInspection, MermaidEditorModel,
+    PackagePrefixModel, PagePoint, RenderedSelectionBox, RenderedSvgPage, SourceCommandKind,
+    SourceCommandPlan, SourceEditPlan, SourceRange, TableEditorInspection, TableEditorModel,
+    TheorionBlockKind, TheorionVariant,
 };
 
 #[derive(Debug, Deserialize)]
@@ -75,6 +76,24 @@ pub(crate) enum QueryInput {
     DocumentNodes {
         #[serde(rename = "filePath")]
         file_path: String,
+    },
+    #[serde(rename = "documentReuseItems")]
+    DocumentReuseItems {
+        #[serde(rename = "filePath")]
+        file_path: String,
+    },
+    #[serde(rename = "prepareDocumentReuseInsertion")]
+    PrepareDocumentReuseInsertion {
+        #[serde(rename = "filePath")]
+        file_path: String,
+        #[serde(rename = "itemId")]
+        item_id: String,
+        #[serde(rename = "targetSource")]
+        target_source: String,
+        #[serde(rename = "startOffset")]
+        start_offset: usize,
+        #[serde(rename = "endOffset")]
+        end_offset: usize,
     },
     #[serde(rename = "prepareDocumentNodeMove")]
     PrepareDocumentNodeMove {
@@ -378,6 +397,10 @@ pub(crate) enum SidecarResponse {
     DocumentNodes {
         #[serde(rename = "documentNodes")]
         document_nodes: Vec<DocumentNode>,
+    },
+    DocumentReuseItems {
+        #[serde(rename = "documentReuseItems")]
+        document_reuse_items: Vec<DocumentReuseItem>,
     },
     IncrementalSvgFrame {
         #[serde(rename = "incrementalSvgFrame")]

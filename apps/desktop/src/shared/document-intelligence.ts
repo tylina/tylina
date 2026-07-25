@@ -8,6 +8,7 @@ import type {
   DocumentNodeMovePosition,
   DocumentLinkTarget,
   DocumentProgressiveInput,
+  DocumentReuseItem,
   DocumentSetupModel,
   PackagePrefixModel,
   DocumentTarget,
@@ -56,6 +57,9 @@ export const DOCUMENT_INTELLIGENCE_CHANNELS = {
   compileToSvgPages: 'tylina:document-intelligence:compile-to-svg-pages',
   bibliographyEntries: 'tylina:document-intelligence:bibliography-entries',
   documentNodes: 'tylina:document-intelligence:document-nodes',
+  documentReuseItems: 'tylina:document-intelligence:document-reuse-items',
+  prepareDocumentReuseInsertion:
+    'tylina:document-intelligence:prepare-document-reuse-insertion',
   prepareDocumentNodeMove: 'tylina:document-intelligence:prepare-document-node-move',
   prepareDocumentNodeHierarchyChange:
     'tylina:document-intelligence:prepare-document-node-hierarchy-change',
@@ -141,6 +145,16 @@ export interface BibliographyEntriesRequest {
 
 export interface DocumentNodesRequest extends BibliographyEntriesRequest {
   filePath: string
+}
+
+export type DocumentReuseItemsRequest = DocumentNodesRequest
+
+export interface PrepareDocumentReuseInsertionRequest
+  extends DocumentReuseItemsRequest {
+  itemId: string
+  targetSource: string
+  startOffset: number
+  endOffset: number
 }
 
 export interface PrepareDocumentNodeMoveRequest extends DocumentNodesRequest {
@@ -346,6 +360,10 @@ export interface TylinaApi {
     compileToSvgPages(request: CompileToSvgPagesRequest): Promise<RenderedSvgPage[]>
     bibliographyEntries(request: BibliographyEntriesRequest): Promise<BibliographyEntry[]>
     documentNodes(request: DocumentNodesRequest): Promise<DocumentNode[]>
+    documentReuseItems(request: DocumentReuseItemsRequest): Promise<DocumentReuseItem[]>
+    prepareDocumentReuseInsertion(
+      request: PrepareDocumentReuseInsertionRequest
+    ): Promise<SourceCommandPlan | null>
     prepareDocumentNodeMove(
       request: PrepareDocumentNodeMoveRequest
     ): Promise<SourceCommandPlan | null>
