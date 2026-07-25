@@ -6,6 +6,7 @@ import {
 } from '@tabler/icons-react'
 
 import { useI18n } from '../app/locale'
+import { EditorToolPreviewPages } from '../editor-tools/preview-pages'
 import type { SourceToolIssue, SourceToolState } from '../editor-tools/use-source-tool-transaction'
 import {
   BlankDocumentOption,
@@ -218,11 +219,11 @@ function MermaidPreview({ state, loading }: { state: SourceToolState; loading: b
   const { t } = useI18n()
   if (state.pages.length > 0) {
     return (
-      <div className="mermaidEditorPreviewPages editorToolPreviewPages">
-        {state.pages.map((page) => (
-          <img key={page.pageIndex} alt={`${t('mermaidEditor.preview')} ${page.pageIndex + 1}`} src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(page.svg)}`} />
-        ))}
-      </div>
+      <EditorToolPreviewPages
+        className="mermaidEditorPreviewPages"
+        label={t('mermaidEditor.preview')}
+        pages={state.pages}
+      />
     )
   }
   if (loading || state.stage === 'planning' || state.stage === 'compiling') {

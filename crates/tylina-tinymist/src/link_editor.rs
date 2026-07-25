@@ -115,6 +115,7 @@ impl CompiledMappingSnapshot {
         Ok(SourceEditPlan {
             selection_offset: Some(replacement[..title_end_byte].encode_utf16().count()),
             replacement,
+            blank_preview_source: None,
             trailing_separator: None,
             replace_start_offset: Some(target.wrapper_range.start),
             replace_end_offset: Some(target.wrapper_range.end),

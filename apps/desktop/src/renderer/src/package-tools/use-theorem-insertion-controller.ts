@@ -50,8 +50,11 @@ export function useTheoremInsertionController({
   const [bindingAvailable, setBindingAvailable] = useState<boolean | null>(null)
   const [configurationMode, setConfigurationMode] =
     useState<TheoremConfigurationMode>(null)
+  const [isInspecting, setIsInspecting] = useState(false)
   const [inspectionError, setInspectionError] = useState<string | null>(null)
   const requestIdRef = useRef(0)
+  const pendingInsertRequestRef = useRef<number | null>(null)
+  const variantRef = useRef<TheorionVariant>('fancy')
   const transaction = useSourceToolTransaction({
     owner: 'theorem-insertion',
     commandCode: 'tylina.theorem.insert',
@@ -86,6 +89,8 @@ export function useTheoremInsertionController({
       })
     })
   }, [documentIntelligence, transaction.preview])
+  const previewRef = useRef(preview)
+  previewRef.current = preview
 
   const inspectAndPreview = useCallback(({
     nextBlockKind,
@@ -97,8 +102,10 @@ export function useTheoremInsertionController({
     nextVariant: TheorionVariant
   }): void => {
     const requestId = ++requestIdRef.current
-    setConfigurationMode('checking')
-    setBindingAvailable(null)
+    variantRef.current = nextVariant
+    pendingInsertRequestRef.current = null
+    transaction.clearPreview()
+    setIsInspecting(true)
     setInspectionError(null)
     void transaction.inspect(async ({ workspace, session }) => {
       if (!documentIntelligence) throw new Error('Tinymist is not ready')
@@ -114,17 +121,24 @@ export function useTheoremInsertionController({
       if (requestIdRef.current !== requestId) return
       setBindingAvailable(inspection.bindingAvailable)
       setConfigurationMode(inspection.bindingAvailable ? 'existing' : 'setup')
-      preview({
+      setIsInspecting(false)
+      previewRef.current({
         nextBlockKind,
         nextNumbered,
-        ...(inspection.bindingAvailable ? {} : { nextVariant })
+        ...(inspection.bindingAvailable ? {} : { nextVariant: variantRef.current })
       })
     }).catch((error) => {
       if (requestIdRef.current !== requestId) return
+      pendingInsertRequestRef.current = null
       setInspectionError(error instanceof Error ? error.message : String(error))
       setConfigurationMode('error')
+      setIsInspecting(false)
     })
-  }, [documentIntelligence, preview, transaction.inspect])
+  }, [
+    documentIntelligence,
+    transaction.clearPreview,
+    transaction.inspect
+  ])
 
   const open = useCallback((): void => {
     const nextBlockKind: TheorionBlockKind = 'theorem'
@@ -133,8 +147,11 @@ export function useTheoremInsertionController({
     setBlockKind(nextBlockKind)
     setNumbered(nextNumbered)
     setVariant(nextVariant)
+    variantRef.current = nextVariant
+    pendingInsertRequestRef.current = null
     setBindingAvailable(null)
     setInspectionError(null)
+    setConfigurationMode('checking')
     transaction.open()
     inspectAndPreview({ nextBlockKind, nextNumbered, nextVariant })
   }, [inspectAndPreview, transaction.open])
@@ -156,17 +173,102 @@ export function useTheoremInsertionController({
 
   const updateVariant = useCallback((nextVariant: TheorionVariant): void => {
     setVariant(nextVariant)
+    variantRef.current = nextVariant
+    pendingInsertRequestRef.current = null
+    transaction.clearPreview()
+    if (isInspecting) return
     if (configurationMode !== 'setup') return
     preview({
       nextBlockKind: blockKind,
       nextNumbered: numbered,
       nextVariant
     })
-  }, [blockKind, configurationMode, numbered, preview])
+  }, [
+    blockKind,
+    configurationMode,
+    isInspecting,
+    numbered,
+    preview,
+    transaction.clearPreview
+  ])
+
+  const insert = useCallback((): void => {
+    if (isInspecting) {
+      pendingInsertRequestRef.current = requestIdRef.current
+      return
+    }
+    transaction.insert()
+  }, [isInspecting, transaction.insert])
+
+  const updatePreviewOnBlankDocument = useCallback((value: boolean): void => {
+    pendingInsertRequestRef.current = null
+    transaction.setPreviewOnBlankDocument(value)
+  }, [transaction.setPreviewOnBlankDocument])
+  const previousPreviewOnBlankDocumentRef = useRef(
+    transaction.previewOnBlankDocument
+  )
+  useEffect(() => {
+    if (
+      previousPreviewOnBlankDocumentRef.current ===
+      transaction.previewOnBlankDocument
+    ) {
+      return
+    }
+    previousPreviewOnBlankDocumentRef.current =
+      transaction.previewOnBlankDocument
+    if (
+      !transaction.isOpen ||
+      configurationMode === null ||
+      configurationMode === 'checking' ||
+      configurationMode === 'error' ||
+      isInspecting
+    ) {
+      return
+    }
+    transaction.clearPreview()
+    preview({
+      nextBlockKind: blockKind,
+      nextNumbered: numbered,
+      ...(configurationMode === 'setup' ? { nextVariant: variant } : {})
+    })
+  }, [
+    blockKind,
+    configurationMode,
+    isInspecting,
+    numbered,
+    preview,
+    transaction.clearPreview,
+    transaction.isOpen,
+    transaction.previewOnBlankDocument,
+    variant
+  ])
+
+  useEffect(() => {
+    const pendingRequest = pendingInsertRequestRef.current
+    if (pendingRequest === null) return
+    if (
+      pendingRequest !== requestIdRef.current ||
+      configurationMode === 'error' ||
+      transaction.toolState.stage === 'error'
+    ) {
+      pendingInsertRequestRef.current = null
+      return
+    }
+    if (isInspecting || transaction.toolState.stage !== 'ready') return
+    pendingInsertRequestRef.current = null
+    transaction.insert()
+  }, [
+    configurationMode,
+    isInspecting,
+    transaction.insert,
+    transaction.toolState.stage
+  ])
 
   const close = useCallback((): void => {
     requestIdRef.current += 1
+    pendingInsertRequestRef.current = null
     setConfigurationMode(null)
+    setIsInspecting(false)
     setBindingAvailable(null)
     setInspectionError(null)
     transaction.close()
@@ -176,6 +278,7 @@ export function useTheoremInsertionController({
     ...transaction,
     isConfigurationOpen: transaction.isOpen && configurationMode !== null,
     configurationMode,
+    isInspecting,
     inspectionError,
     bindingAvailable,
     blockKind,
@@ -183,6 +286,8 @@ export function useTheoremInsertionController({
     variant,
     open,
     close,
+    insert,
+    setPreviewOnBlankDocument: updatePreviewOnBlankDocument,
     updateBlockKind,
     updateNumbered,
     updateVariant

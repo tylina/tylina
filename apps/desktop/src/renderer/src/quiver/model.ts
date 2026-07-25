@@ -32,6 +32,7 @@ export interface QuiverPlannedEdit {
   startOffset: number
   endOffset: number
   replacement: string
+  blankPreviewSource?: string
   before: string
 }
 
@@ -120,6 +121,9 @@ export function createQuiverPlannedEdit({
     startOffset,
     endOffset,
     replacement: plan.replacement,
+    ...(plan.blankPreviewSource === undefined
+      ? {}
+      : { blankPreviewSource: plan.blankPreviewSource }),
     before: source.slice(startOffset, endOffset)
   }
 }
@@ -138,7 +142,7 @@ export function createQuiverPreviewWorkspace(
       [edit.filePath]: {
         ...file,
         contents: blankDocument
-          ? edit.replacement
+          ? edit.blankPreviewSource ?? edit.replacement
           : file.contents.slice(0, edit.startOffset) +
             edit.replacement +
             file.contents.slice(edit.endOffset)

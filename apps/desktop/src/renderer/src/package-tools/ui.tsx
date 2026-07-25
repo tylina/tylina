@@ -12,16 +12,33 @@ import {
   type TheorionVariant
 } from '@tylina/document-intelligence'
 import {
+  IconArrowsExchange2,
+  IconBinaryTree,
   IconBook2,
   IconCheck,
+  IconChecklist,
+  IconCloud,
+  IconCode,
+  IconHierarchy2,
   IconInfoCircle,
   IconPackage,
   IconPencil,
+  IconRainbow,
   IconSearch,
+  IconSparkles,
+  IconSquare,
+  IconTableRow,
+  IconVectorBezier2,
   IconX
 } from '@tabler/icons-react'
 
 import { useI18n } from '../app/locale'
+import {
+  BlankDocumentOption,
+  EditorToolResultTabs,
+  type EditorToolResultView
+} from '../editor-tools/preview-controls'
+import { EditorToolPreviewPages } from '../editor-tools/preview-pages'
 import type {
   SourceToolIssue,
   SourceToolState
@@ -38,22 +55,30 @@ export function PackagePrefixModal({
   isOpen,
   model,
   state,
+  previewOnBlankDocument,
   onChange,
+  onPreviewOnBlankDocumentChange,
   onClose,
   onApply
 }: {
   isOpen: boolean
   model: PackagePrefixModel
   state: SourceToolState
+  previewOnBlankDocument: boolean
   onChange<K extends keyof PackagePrefixModel>(
     key: K,
     value: PackagePrefixModel[K]
   ): void
+  onPreviewOnBlankDocumentChange(value: boolean): void
   onClose(): void
   onApply(): void
 }): JSX.Element | null {
   const { t } = useI18n()
+  const [resultView, setResultView] = useState<EditorToolResultView>('preview')
   useModalEscape(isOpen, state.stage, onClose)
+  useEffect(() => {
+    if (isOpen) setResultView('preview')
+  }, [isOpen])
   if (!isOpen) return null
   const canApply = state.stage !== 'error' && state.stage !== 'inserting'
 
@@ -83,22 +108,30 @@ export function PackagePrefixModal({
 
         <div className="packagePrefixBody">
           <nav className="packagePrefixCatalog" aria-label={t('packagePrefix.catalog')}>
-            {PACKAGE_PREFIX_CATALOG.map((entry) => (
-              <button
-                key={entry.id}
-                type="button"
-                data-active={model.preset === entry.id ? 'true' : undefined}
-                aria-pressed={model.preset === entry.id}
-                onClick={() => onChange('preset', entry.id)}
-              >
-                <IconPackage size={16} stroke={1.65} aria-hidden="true" />
-                <span>
-                  <strong>{entry.label}</strong>
-                  <small>{t(`packagePrefix.package.${entry.id}`)}</small>
-                </span>
-                <i>v{entry.version}</i>
-              </button>
-            ))}
+            {PACKAGE_PREFIX_CATALOG.map((entry) => {
+              const CatalogIcon = packageCatalogIcon(entry.id)
+              return (
+                <button
+                  key={entry.id}
+                  type="button"
+                  data-active={model.preset === entry.id ? 'true' : undefined}
+                  aria-pressed={model.preset === entry.id}
+                  onClick={() => onChange('preset', entry.id)}
+                >
+                  <CatalogIcon
+                    data-package-prefix-icon={entry.id}
+                    size={16}
+                    stroke={1.65}
+                    aria-hidden="true"
+                  />
+                  <span>
+                    <strong>{entry.label}</strong>
+                    <small>{t(`packagePrefix.package.${entry.id}`)}</small>
+                  </span>
+                  <i>v{entry.version}</i>
+                </button>
+              )
+            })}
           </nav>
 
           <main className="packagePrefixConfiguration">
@@ -109,12 +142,27 @@ export function PackagePrefixModal({
               <small>{t('packagePrefix.semanticHint')}</small>
             </div>
             <PackageOptions model={model} onChange={onChange} />
-            <section className="packagePrefixSource">
-              <header>
-                <span>{t('packagePrefix.generatedSource')}</span>
-                <CompileBadge state={state} />
-              </header>
-              <pre>{state.draft?.replacement.trim() ?? t('packagePrefix.preparing')}</pre>
+            <section className="packagePrefixResult editorToolResultPane">
+              <EditorToolResultTabs
+                value={resultView}
+                onChange={setResultView}
+                actions={(
+                  <>
+                    <CompileBadge state={state} />
+                    <BlankDocumentOption
+                      checked={previewOnBlankDocument}
+                      onChange={onPreviewOnBlankDocumentChange}
+                    />
+                  </>
+                )}
+              />
+              {resultView === 'preview' ? (
+                <PackagePrefixPreview state={state} />
+              ) : (
+                <pre className="packagePrefixSource editorToolGeneratedSource" role="tabpanel">
+                  {state.draft?.replacement.trim() ?? t('packagePrefix.preparing')}
+                </pre>
+              )}
             </section>
           </main>
         </div>
@@ -144,11 +192,14 @@ export function TheoremSetupModal({
   blockKind,
   numbered,
   variant,
+  isInspecting,
   state,
   inspectionError,
+  previewOnBlankDocument,
   onBlockKindChange,
   onNumberedChange,
   onVariantChange,
+  onPreviewOnBlankDocumentChange,
   onClose,
   onApply
 }: {
@@ -157,19 +208,26 @@ export function TheoremSetupModal({
   blockKind: TheorionBlockKind
   numbered: boolean
   variant: TheorionVariant
+  isInspecting: boolean
   state: SourceToolState
   inspectionError: string | null
+  previewOnBlankDocument: boolean
   onBlockKindChange(value: TheorionBlockKind): void
   onNumberedChange(value: boolean): void
   onVariantChange(value: TheorionVariant): void
+  onPreviewOnBlankDocumentChange(value: boolean): void
   onClose(): void
   onApply(): void
 }): JSX.Element | null {
   const { t } = useI18n()
   const [query, setQuery] = useState('')
+  const [resultView, setResultView] = useState<EditorToolResultView>('preview')
   useModalEscape(isOpen, state.stage, onClose)
   useEffect(() => {
-    if (isOpen) setQuery('')
+    if (isOpen) {
+      setQuery('')
+      setResultView('preview')
+    }
   }, [isOpen])
   const visibleGroups = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase()
@@ -273,7 +331,7 @@ export function TheoremSetupModal({
                     <strong>{t(`theoremSetup.kind.${blockKind}`)}</strong>
                     <small>{theoremModeLabel(mode, t)}</small>
                   </div>
-                  {mode === 'checking' ? <span className="mathEditorSpinner" /> : null}
+                  {isInspecting ? <span className="mathEditorSpinner" /> : null}
                 </header>
 
                 {supportsNumbering ? (
@@ -308,14 +366,12 @@ export function TheoremSetupModal({
                           type="button"
                           data-active={variant === item ? 'true' : undefined}
                           aria-pressed={variant === item}
+                          style={{
+                            '--theorem-variant-color': THEORION_VARIANT_COLORS[item]
+                          } as CSSProperties}
                           onClick={() => onVariantChange(item)}
                         >
-                          <span
-                            style={{
-                              '--theorem-variant-color': THEORION_VARIANT_COLORS[item]
-                            } as CSSProperties}
-                            aria-hidden="true"
-                          />
+                          <TheorionVariantIcon variant={item} />
                           {t(`theoremSetup.variant.${item}`)}
                         </button>
                       ))}
@@ -323,25 +379,27 @@ export function TheoremSetupModal({
                   </section>
                 ) : null}
 
-                <aside className="theoremPreview">
-                  <header>{t('theoremSetup.preview')}</header>
-                  {state.pages.length > 0 ? (
-                    <div className="editorToolPreviewPages">
-                      {state.pages.map((page) => (
-                        <img
-                          key={page.pageIndex}
-                          alt={`${t('theoremSetup.preview')} ${page.pageIndex + 1}`}
-                          src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(page.svg)}`}
-                        />
-                      ))}
-                    </div>
+                <aside className="theoremPreview editorToolResultPane">
+                  <EditorToolResultTabs
+                    value={resultView}
+                    onChange={setResultView}
+                    actions={(
+                      <BlankDocumentOption
+                        checked={previewOnBlankDocument}
+                        onChange={onPreviewOnBlankDocumentChange}
+                      />
+                    )}
+                  />
+                  {resultView === 'preview' ? (
+                    <TheoremPreview
+                      issue={issue}
+                      mode={mode}
+                      state={state}
+                    />
                   ) : (
-                    <div className="packageToolState">
-                      {state.stage === 'planning' || state.stage === 'compiling' ||
-                        mode === 'checking'
-                        ? <><span className="mathEditorSpinner" />{t('theoremSetup.compiling')}</>
-                        : issue ?? t('theoremSetup.previewEmpty')}
-                    </div>
+                    <pre className="theoremSource editorToolGeneratedSource" role="tabpanel">
+                      {state.draft?.replacement ?? ''}
+                    </pre>
                   )}
                 </aside>
               </main>
@@ -382,6 +440,107 @@ export function TheoremSetupModal({
   )
 }
 
+function PackagePrefixPreview({ state }: { state: SourceToolState }): JSX.Element {
+  const { t } = useI18n()
+  if (state.pages.length > 0) {
+    return (
+      <EditorToolPreviewPages
+        className="packagePrefixPreviewPages"
+        label={t('editorTool.preview')}
+        pages={state.pages}
+      />
+    )
+  }
+  if (state.issue) {
+    return (
+      <div className="packageToolState" data-error="true">
+        {toolIssueLabel(state.issue, t)}
+      </div>
+    )
+  }
+  return (
+    <div className="packageToolState">
+      <span className="mathEditorSpinner" />
+      {t('packagePrefix.preparing')}
+    </div>
+  )
+}
+
+function TheoremPreview({
+  state,
+  mode,
+  issue
+}: {
+  state: SourceToolState
+  mode: TheoremConfigurationMode
+  issue: string | null
+}): JSX.Element {
+  const { t } = useI18n()
+  if (state.pages.length > 0) {
+    return (
+      <EditorToolPreviewPages
+        className="theoremPreviewPages"
+        label={t('theoremSetup.preview')}
+        pages={state.pages}
+      />
+    )
+  }
+  if (
+    state.stage === 'planning' ||
+    state.stage === 'compiling' ||
+    mode === 'checking'
+  ) {
+    return (
+      <div className="packageToolState">
+        <span className="mathEditorSpinner" />
+        {t('theoremSetup.compiling')}
+      </div>
+    )
+  }
+  return (
+    <div className="packageToolState" data-error={issue ? 'true' : undefined}>
+      {issue ?? t('theoremSetup.previewEmpty')}
+    </div>
+  )
+}
+
+function TheorionVariantIcon({
+  variant
+}: {
+  variant: TheorionVariant
+}): JSX.Element {
+  const VariantIcon = theorionVariantIcon(variant)
+  return (
+    <VariantIcon
+      data-theorion-variant-icon={variant}
+      size={17}
+      stroke={1.75}
+      aria-hidden="true"
+    />
+  )
+}
+
+function theorionVariantIcon(variant: TheorionVariant): typeof IconSquare {
+  if (variant === 'fancy') return IconSparkles
+  if (variant === 'rainbow') return IconRainbow
+  if (variant === 'clouds') return IconCloud
+  return IconSquare
+}
+
+function packageCatalogIcon(
+  preset: PackagePrefixModel['preset']
+): typeof IconPackage {
+  if (preset === 'cheq') return IconChecklist
+  if (preset === 'codly') return IconCode
+  if (preset === 'zebraw') return IconTableRow
+  if (preset === 'theorion') return IconBook2
+  if (preset === 'cetz') return IconVectorBezier2
+  if (preset === 'fletcher') return IconArrowsExchange2
+  if (preset === 'merman') return IconHierarchy2
+  if (preset === 'lovelace') return IconBinaryTree
+  return IconPackage
+}
+
 function theoremGroupIcon(
   family: (typeof THEORION_BLOCK_GROUPS)[number]['id']
 ): typeof IconBook2 {
@@ -417,10 +576,15 @@ function PackageOptions({
           {THEORION_VARIANTS.map((variant) => (
             <button
               key={variant}
+              className="packageTheorionVariant"
               type="button"
               data-active={model.theorionVariant === variant ? 'true' : undefined}
+              style={{
+                '--theorem-variant-color': THEORION_VARIANT_COLORS[variant]
+              } as CSSProperties}
               onClick={() => onChange('theorionVariant', variant)}
             >
+              <TheorionVariantIcon variant={variant} />
               {t(`theoremSetup.variant.${variant}`)}
             </button>
           ))}
@@ -536,7 +700,11 @@ function CompileBadge({ state }: { state: SourceToolState }): JSX.Element {
     : state.stage === 'error'
       ? 'packagePrefix.compileFailed'
       : 'packagePrefix.compiling'
-  return <small data-stage={state.stage}>{t(key)}</small>
+  return (
+    <small className="packageToolCompileStatus" data-stage={state.stage}>
+      {t(key)}
+    </small>
+  )
 }
 
 function useModalEscape(

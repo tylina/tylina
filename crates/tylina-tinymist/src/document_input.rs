@@ -106,6 +106,7 @@ fn prepare_raw_input(source: &str, range: Range<usize>, typed_text: &str) -> Sou
             return SourceEditPlan {
                 selection_offset: Some(selection_offset),
                 replacement,
+                blank_preview_source: None,
                 trailing_separator: None,
                 replace_start_offset: None,
                 replace_end_offset: None,
@@ -336,6 +337,7 @@ fn input_plan(replacement: String, state: DocumentProgressiveInputState) -> Sour
     SourceEditPlan {
         selection_offset: Some(replacement.encode_utf16().count()),
         replacement,
+        blank_preview_source: None,
         trailing_separator: None,
         replace_start_offset: None,
         replace_end_offset: None,

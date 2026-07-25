@@ -173,6 +173,10 @@ describe('package source tools', () => {
   test('configures Theorion only when theorem is absent and applies the chosen variant once', async () => {
     const source = '= Notes\n'
     const initial = createCaretState(source, source.length)
+    const blankPreviewSource =
+      '#import "@preview/theorion:0.6.0": *\n' +
+      '#import cosmos.fancy: *\n\n' +
+      '#theorem[Content]'
     const prepareTheoremInsertion = vi.fn(async ({
       variant,
       blockKind,
@@ -187,14 +191,23 @@ describe('package source tools', () => {
         `\n#${binding}[Content]`
       return {
         replacement,
+        blankPreviewSource,
         selectionOffset: replacement.length,
         replaceStartOffset: 0,
         replaceEndOffset: source.length
       }
     })
+    const compileToSvgPages = vi.fn(async (_request: {
+      workspace: EditorState['workspace']
+    }) => [{
+      pageIndex: 0,
+      pageSize: { width: 100, height: 100 },
+      svg: '<svg xmlns="http://www.w3.org/2000/svg" />'
+    }])
     const api = createBaseApi({
       inspectTheoremInsertion: vi.fn(async () => ({ bindingAvailable: false })),
-      prepareTheoremInsertion
+      prepareTheoremInsertion,
+      compileToSvgPages
     })
     await renderHarness(initial, api.value)
 
@@ -207,6 +220,18 @@ describe('package source tools', () => {
       numbered: true,
       variant: 'fancy'
     }))
+
+    const preparationCount = prepareTheoremInsertion.mock.calls.length
+    act(() => harness?.theorem.setPreviewOnBlankDocument(true))
+    await settleUntil(() =>
+      harness?.theorem.previewOnBlankDocument === true &&
+      prepareTheoremInsertion.mock.calls.length > preparationCount &&
+      harness.theorem.toolState.stage === 'ready')
+    expect(
+      compileToSvgPages.mock.calls.at(-1)?.[0].workspace.files[
+        initial.workspace.mainFilePath
+      ]?.contents
+    ).toBe(blankPreviewSource)
 
     act(() => harness?.theorem.updateBlockKind('definition'))
     await settleUntil(() =>
@@ -229,6 +254,54 @@ describe('package source tools', () => {
       await runtime?.repository.undo(initial.workspace.mainFilePath)
     })
     expect(readSource()).toBe(source)
+  })
+
+  test('keeps the resolved Theorion setup visible and confirms the pending environment', async () => {
+    const source = '= Notes\n'
+    const initial = createCaretState(source, source.length)
+    let resolveNextInspection:
+      ((result: { bindingAvailable: boolean }) => void) | null = null
+    const inspectTheoremInsertion = vi.fn()
+      .mockResolvedValueOnce({ bindingAvailable: false })
+      .mockImplementationOnce(() => new Promise((resolve) => {
+        resolveNextInspection = resolve
+      }))
+    const prepareTheoremInsertion = vi.fn(async ({ blockKind }) => ({
+      replacement: `#${blockKind}[Title][Body]`,
+      selectionOffset: 0,
+      replaceStartOffset: source.length,
+      replaceEndOffset: source.length
+    }))
+    const api = createBaseApi({
+      inspectTheoremInsertion,
+      prepareTheoremInsertion
+    })
+    await renderHarness(initial, api.value)
+
+    act(() => harness?.theorem.open())
+    await settleUntil(() =>
+      harness?.theorem.configurationMode === 'setup' &&
+      harness.theorem.toolState.stage === 'ready')
+    const successfulPages = harness!.theorem.toolState.pages
+
+    act(() => harness?.theorem.updateBlockKind('lemma'))
+    await settleUntil(() =>
+      inspectTheoremInsertion.mock.calls.length === 2 &&
+      harness?.theorem.isInspecting === true)
+
+    expect(harness?.theorem.configurationMode).toBe('setup')
+    expect(harness?.theorem.toolState.pages).toBe(successfulPages)
+
+    act(() => harness?.theorem.insert())
+    expect(readSource()).toBe(source)
+
+    await act(async () => {
+      resolveNextInspection?.({ bindingAvailable: false })
+      await Promise.resolve()
+    })
+    await settleUntil(() => readSource() === `${source}#lemma[Title][Body]`)
+    expect(prepareTheoremInsertion.mock.calls.at(-1)?.[0].blockKind).toBe('lemma')
+    expect(harness?.theorem.isOpen).toBe(false)
   })
 })
 

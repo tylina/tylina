@@ -12,6 +12,7 @@ import {
 } from '@tabler/icons-react'
 
 import { useI18n } from '../app/locale'
+import { EditorToolPreviewPages } from '../editor-tools/preview-pages'
 import type { SourceToolIssue, SourceToolState } from '../editor-tools/use-source-tool-transaction'
 import {
   BlankDocumentOption,
@@ -259,9 +260,11 @@ function TablePreview({ state, loading }: { state: SourceToolState; loading: boo
   const { t } = useI18n()
   if (state.pages.length > 0) {
     return (
-      <div className="tableEditorPreviewPages editorToolPreviewPages">
-        {state.pages.map((page) => <img key={page.pageIndex} alt={`${t('tableEditor.preview')} ${page.pageIndex + 1}`} src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(page.svg)}`} />)}
-      </div>
+      <EditorToolPreviewPages
+        className="tableEditorPreviewPages"
+        label={t('tableEditor.preview')}
+        pages={state.pages}
+      />
     )
   }
   if (loading || state.stage === 'planning' || state.stage === 'compiling') {

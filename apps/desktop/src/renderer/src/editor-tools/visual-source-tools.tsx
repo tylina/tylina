@@ -179,7 +179,9 @@ export function VisualSourceToolModals({
         isOpen={packagePrefix.isOpen}
         model={packagePrefix.model}
         state={packagePrefix.toolState}
+        previewOnBlankDocument={packagePrefix.previewOnBlankDocument}
         onChange={packagePrefix.update}
+        onPreviewOnBlankDocumentChange={packagePrefix.setPreviewOnBlankDocument}
         onClose={packagePrefix.close}
         onApply={packagePrefix.insert}
       />
@@ -189,11 +191,14 @@ export function VisualSourceToolModals({
         blockKind={theorem.blockKind}
         numbered={theorem.numbered}
         variant={theorem.variant}
+        isInspecting={theorem.isInspecting}
         state={theorem.toolState}
         inspectionError={theorem.inspectionError}
+        previewOnBlankDocument={theorem.previewOnBlankDocument}
         onBlockKindChange={theorem.updateBlockKind}
         onNumberedChange={theorem.updateNumbered}
         onVariantChange={theorem.updateVariant}
+        onPreviewOnBlankDocumentChange={theorem.setPreviewOnBlankDocument}
         onClose={theorem.close}
         onApply={theorem.insert}
       />

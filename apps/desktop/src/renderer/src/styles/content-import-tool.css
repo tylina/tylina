@@ -315,18 +315,10 @@
   scrollbar-color: color-mix(in srgb, var(--tylina-text) 22%, transparent) transparent;
 }
 
-.contentImportPreviewPage {
-  width: 100%;
-  margin: 0 auto;
-  margin-block-end: 12px;
-  overflow: hidden;
-  background: #fff;
-}
-
-.contentImportPreviewPage svg {
-  display: block;
-  width: 100%;
+.contentImportPreviewPages {
   height: auto;
+  overflow: visible;
+  padding: 0;
 }
 
 .contentImportStatus {

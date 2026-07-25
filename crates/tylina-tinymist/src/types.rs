@@ -240,6 +240,9 @@ pub struct DocumentContext {
 #[serde(rename_all = "camelCase")]
 pub struct SourceEditPlan {
     pub replacement: String,
+    /// Provider-owned target file contents for a preview on an otherwise blank document.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub blank_preview_source: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub trailing_separator: Option<String>,
     /// UTF-16 offset inside `replacement` for a provider-created editable slot.

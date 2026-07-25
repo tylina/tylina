@@ -76,6 +76,8 @@ export type DocumentNodeHierarchyDirection = 'indent' | 'outdent'
 
 export interface SourceEditPlan {
   replacement: string
+  /** Provider-owned target file contents for a preview on an otherwise blank document. */
+  blankPreviewSource?: string
   trailingSeparator?: string
   /** UTF-16 offset inside replacement for a provider-created editable slot. */
   selectionOffset?: number

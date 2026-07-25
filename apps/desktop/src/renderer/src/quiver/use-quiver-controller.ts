@@ -215,11 +215,14 @@ export function useQuiverController({
         draft
       }))
       const pages = await documentIntelligence.compileToSvgPages({ workspace: previewWorkspace })
+      const previewFileSource = previewWorkspace.files[edit.filePath]?.contents
       const boxes = await documentIntelligence.renderedSelectionBoxesForSourceRange({
         workspace: previewWorkspace,
         filePath: edit.filePath,
         startOffset: previewOnBlankDocument ? 0 : edit.startOffset,
-        endOffset: (previewOnBlankDocument ? 0 : edit.startOffset) + edit.replacement.length
+        endOffset: previewOnBlankDocument
+          ? previewFileSource?.length ?? 0
+          : edit.startOffset + edit.replacement.length
       }).catch(() => [])
       assertCurrentSession(repository, session)
       if (previewRequestRef.current !== requestId) return

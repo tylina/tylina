@@ -15,6 +15,7 @@ export interface SourceToolPlannedEdit {
   startOffset: number
   endOffset: number
   replacement: string
+  blankPreviewSource?: string
   selectionOffset: number
   before: string
 }
@@ -57,6 +58,9 @@ export function createSourceToolPlannedEdit({
     startOffset,
     endOffset,
     replacement: plan.replacement,
+    ...(plan.blankPreviewSource === undefined
+      ? {}
+      : { blankPreviewSource: plan.blankPreviewSource }),
     selectionOffset,
     before: source.slice(startOffset, endOffset)
   }
@@ -76,7 +80,7 @@ export function createSourceToolPreviewWorkspace(
       [edit.filePath]: {
         ...file,
         contents: blankDocument
-          ? edit.replacement
+          ? edit.blankPreviewSource ?? edit.replacement
           : file.contents.slice(0, edit.startOffset) +
             edit.replacement +
             file.contents.slice(edit.endOffset)

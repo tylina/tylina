@@ -55,6 +55,8 @@ function expectSourceEditPlan(value: unknown): SourceEditPlan {
   const plan = value.sourceEditPlan
   if (
     typeof plan.replacement !== 'string' ||
+    (plan.blankPreviewSource !== undefined &&
+      typeof plan.blankPreviewSource !== 'string') ||
     (plan.trailingSeparator !== undefined && typeof plan.trailingSeparator !== 'string') ||
     (plan.selectionOffset !== undefined &&
       (typeof plan.selectionOffset !== 'number' ||

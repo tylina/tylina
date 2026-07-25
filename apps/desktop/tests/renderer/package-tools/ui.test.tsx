@@ -7,7 +7,13 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import type {
   SourceToolState
 } from '../../../src/renderer/src/editor-tools/use-source-tool-transaction'
-import { TheoremSetupModal } from '../../../src/renderer/src/package-tools/ui'
+import {
+  createDefaultPackagePrefixModel
+} from '../../../src/renderer/src/package-tools/model'
+import {
+  PackagePrefixModal,
+  TheoremSetupModal
+} from '../../../src/renderer/src/package-tools/ui'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true
@@ -29,6 +35,7 @@ describe('Theorion environment UI', () => {
     const onBlockKindChange = vi.fn()
     const onNumberedChange = vi.fn()
     const onVariantChange = vi.fn()
+    const onPreviewOnBlankDocumentChange = vi.fn()
 
     act(() => root.render(
       <TheoremSetupModal
@@ -37,11 +44,14 @@ describe('Theorion environment UI', () => {
         blockKind="theorem"
         numbered
         variant="fancy"
+        isInspecting
         state={readyState()}
         inspectionError={null}
+        previewOnBlankDocument={false}
         onBlockKindChange={onBlockKindChange}
         onNumberedChange={onNumberedChange}
         onVariantChange={onVariantChange}
+        onPreviewOnBlankDocumentChange={onPreviewOnBlankDocumentChange}
         onClose={vi.fn()}
         onApply={vi.fn()}
       />
@@ -71,8 +81,94 @@ describe('Theorion environment UI', () => {
       '.theoremStyleOption button'
     )
     expect(styleButtons).toHaveLength(4)
+    expect(Array.from(styleButtons).map((button) =>
+      button.querySelector('svg')?.getAttribute('data-theorion-variant-icon')
+    )).toEqual(['simple', 'fancy', 'rainbow', 'clouds'])
+    expect(container.querySelector('.theoremSelectionSummary .mathEditorSpinner'))
+      .not.toBeNull()
+    expect(
+      container.querySelector<HTMLButtonElement>('.packageToolFooter .isPrimary')?.disabled
+    ).toBe(false)
     act(() => styleButtons[2].click())
     expect(onVariantChange).toHaveBeenCalledWith('rainbow')
+
+    const resultTabs = container.querySelectorAll<HTMLButtonElement>(
+      '.editorToolResultTabs [role="tab"]'
+    )
+    expect(Array.from(resultTabs).map((tab) => tab.textContent)).toEqual([
+      'Preview',
+      'Source'
+    ])
+    act(() => resultTabs[1].click())
+    expect(container.querySelector('.theoremSource')?.textContent).toContain(
+      '#theorem[Theorem][Content]'
+    )
+
+    const blankDocument = container.querySelector<HTMLInputElement>(
+      '.editorToolBlankDocumentOption input'
+    )
+    act(() => blankDocument?.click())
+    expect(onPreviewOnBlankDocumentChange).toHaveBeenCalledWith(true)
+  })
+})
+
+describe('Package Preamble UI', () => {
+  test('uses package-specific catalog icons and the shared preview controls', () => {
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    unmount = () => root.unmount()
+    const onChange = vi.fn()
+    const onPreviewOnBlankDocumentChange = vi.fn()
+
+    act(() => root.render(
+      <PackagePrefixModal
+        isOpen
+        model={createDefaultPackagePrefixModel()}
+        state={readyState()}
+        previewOnBlankDocument={false}
+        onChange={onChange}
+        onPreviewOnBlankDocumentChange={onPreviewOnBlankDocumentChange}
+        onClose={vi.fn()}
+        onApply={vi.fn()}
+      />
+    ))
+
+    expect(Array.from(
+      container.querySelectorAll('.packagePrefixCatalog [data-package-prefix-icon]')
+    ).map((icon) => icon.getAttribute('data-package-prefix-icon'))).toEqual([
+      'cheq',
+      'codly',
+      'zebraw',
+      'theorion',
+      'cetz',
+      'fletcher',
+      'merman',
+      'lovelace'
+    ])
+
+    const cheq = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('.packagePrefixCatalog button')
+    ).find((button) => button.textContent?.includes('Cheq'))!
+    act(() => cheq.click())
+    expect(onChange).toHaveBeenCalledWith('preset', 'cheq')
+
+    const resultTabs = container.querySelectorAll<HTMLButtonElement>(
+      '.packagePrefixResult [role="tab"]'
+    )
+    expect(Array.from(resultTabs).map((tab) => tab.textContent)).toEqual([
+      'Preview',
+      'Source'
+    ])
+    act(() => resultTabs[1].click())
+    expect(container.querySelector('.packagePrefixSource')?.textContent)
+      .toContain('#theorem[Theorem][Content]')
+
+    const blankDocument = container.querySelector<HTMLInputElement>(
+      '.editorToolBlankDocumentOption input'
+    )
+    act(() => blankDocument?.click())
+    expect(onPreviewOnBlankDocumentChange).toHaveBeenCalledWith(true)
   })
 })
 

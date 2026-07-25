@@ -93,6 +93,7 @@ impl CompiledMappingSnapshot {
         let replacement = surround_for_prefix_insertion(source.text(), insertion_offset, &setup);
         Ok(SourceEditPlan {
             replacement,
+            blank_preview_source: None,
             trailing_separator: None,
             selection_offset: None,
             replace_start_offset: Some(insertion_offset),

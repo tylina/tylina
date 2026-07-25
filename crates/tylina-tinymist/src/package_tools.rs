@@ -233,6 +233,7 @@ impl CompiledMappingSnapshot {
                 insertion_offset,
                 &package_source,
             ),
+            blank_preview_source: None,
             trailing_separator: None,
             selection_offset: None,
             replace_start_offset: Some(insertion_offset),
@@ -260,16 +261,14 @@ impl CompiledMappingSnapshot {
                 SourceMappingError::new(format!("failed to resolve source: {error}"))
             })?;
         validate_source_range(source.text(), start_offset, end_offset)?;
-        let theorem = surround_for_block_insertion(
-            source.text(),
-            start_offset,
-            end_offset,
-            &create_theorion_block_source(block_kind, numbered),
-        );
+        let theorem_source = create_theorion_block_source(block_kind, numbered);
+        let theorem =
+            surround_for_block_insertion(source.text(), start_offset, end_offset, &theorem_source);
         if binding_available {
             return Ok(SourceEditPlan {
                 selection_offset: Some(theorem.len()),
                 replacement: theorem,
+                blank_preview_source: None,
                 trailing_separator: None,
                 replace_start_offset: Some(start_offset),
                 replace_end_offset: Some(end_offset),
@@ -288,6 +287,7 @@ impl CompiledMappingSnapshot {
             theorion_variant: variant,
             ..PackagePrefixModel::default()
         });
+        let blank_preview_source = format!("{prefix}\n\n{theorem_source}");
         let prefix_insertion = surround_for_prefix_insertion(source.text(), prefix_offset, &prefix);
         let (replace_start, replace_end, replacement, theorem_end) =
             if prefix_offset <= start_offset {
@@ -303,21 +303,18 @@ impl CompiledMappingSnapshot {
                 let theorem_end = replacement.len();
                 (prefix_offset, end_offset, replacement, theorem_end)
             } else {
-                let bootstrap_and_theorem = format!(
-                    "{prefix}\n\n{}",
-                    create_theorion_block_source(block_kind, numbered)
-                );
                 let replacement = surround_for_block_insertion(
                     source.text(),
                     start_offset,
                     end_offset,
-                    &bootstrap_and_theorem,
+                    &blank_preview_source,
                 );
                 let theorem_end = replacement.len();
                 (start_offset, end_offset, replacement, theorem_end)
             };
         Ok(SourceEditPlan {
             replacement,
+            blank_preview_source: Some(blank_preview_source),
             trailing_separator: None,
             selection_offset: Some(theorem_end),
             replace_start_offset: Some(replace_start),

@@ -48,6 +48,7 @@ pub fn prepare_source_edit(
             Some(separator) => format!("{replacement}{separator}"),
             None => replacement.to_owned(),
         },
+        blank_preview_source: None,
         trailing_separator,
         selection_offset: None,
         replace_start_offset: None,
@@ -88,6 +89,7 @@ fn empty_list_marker_plan(
     let marker_source = &candidate[marker_range.clone()];
     Some(SourceEditPlan {
         replacement: format!("{marker_source} "),
+        blank_preview_source: None,
         trailing_separator: None,
         selection_offset: Some(marker_source.encode_utf16().count() + 1),
         replace_start_offset: Some(marker_range.start),
@@ -150,6 +152,7 @@ fn heading_marker_plan(
     let separator = if gap.is_empty() { " " } else { &candidate[gap] };
     Some(SourceEditPlan {
         replacement: format!("{merged_marker}{separator}"),
+        blank_preview_source: None,
         trailing_separator: None,
         selection_offset: Some(
             merged_marker.encode_utf16().count() + separator.encode_utf16().count(),
@@ -180,6 +183,7 @@ fn create_heading_marker_plan(
     Some(SourceEditPlan {
         selection_offset: Some(replacement.encode_utf16().count()),
         replacement,
+        blank_preview_source: None,
         trailing_separator: None,
         replace_start_offset: Some(marker_range.start),
         replace_end_offset: Some(requested_range.end),
@@ -249,6 +253,7 @@ fn incomplete_term_marker_plan(
     Some(SourceEditPlan {
         selection_offset: Some(replacement.encode_utf16().count() - 1),
         replacement,
+        blank_preview_source: None,
         trailing_separator: None,
         replace_start_offset: None,
         replace_end_offset: None,

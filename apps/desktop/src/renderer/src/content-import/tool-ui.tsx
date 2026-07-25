@@ -43,6 +43,7 @@ import {
   type EditorToolResultView,
   FormulaConversionSelect
 } from '../editor-tools/preview-controls'
+import { EditorToolPreviewPages } from '../editor-tools/preview-pages'
 import {
   clipboardPayloadForContentImportSource,
   captureDocumentContentImportTarget,
@@ -595,17 +596,14 @@ export function ContentImportTool({
                 {activeCandidateSource ?? ''}
               </pre>
             ) : (
-              <div className="contentImportPreviewViewport" role="tabpanel">
+              <div className="contentImportPreviewViewport">
                 {previewPages.length > 0 ? (
                   <>
-                    {previewPages.map((page) => (
-                      <div
-                        className="contentImportPreviewPage"
-                        key={page.pageIndex}
-                        style={{ aspectRatio: `${page.pageSize.width} / ${page.pageSize.height}` }}
-                        dangerouslySetInnerHTML={{ __html: page.svg }}
-                      />
-                    ))}
+                    <EditorToolPreviewPages
+                      className="contentImportPreviewPages"
+                      label={copy.typstResult}
+                      pages={previewPages}
+                    />
                     {status.kind === 'error' ? (
                       <div className="contentImportStatus contentImportStatus-error">
                         {status.message}

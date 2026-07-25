@@ -420,6 +420,8 @@ tab 自己持有 raw text、MIME 与 format intent，active tab identity 必须�
 Document 使用 provider-backed range，Source/Prefix 使用当前 stable Monaco file/value/selection；
 modal focus、tab 切换和异步 preview 都不能改投之后的 caret，提交时 repository 必须用捕获的 revision/source 拒绝 stale target。
 Preview 默认把候选投影到捕获时的 canonical workspace snapshot；用户也可选择只把 target file 临时替换为候选的空白文档预览。
+若 canonical plan 的 replacement 跨过必须保留的原文，provider 必须在同一 plan 返回 exact `blankPreviewSource`；
+renderer 只能使用该值，不能从 replacement 裁剪、匹配或猜测候选。
 两者都调用真实 Typst compile、保留同一 workspace resources 且不写 canonical source，空白预览不能改变最终 insertion target 或 transaction。
 只有当前 generation 编译成功才允许插入；取消、stale 或失败时清理工具下载但尚未提交的资源。Source/Prefix/Lens 的普通 paste 只取 Typst MIME 或 `text/plain`。
 Document paste/cut 走 `DocumentSourceCommands`，Source/Prefix 走 active stable Monaco model，Lens 走 transient model；

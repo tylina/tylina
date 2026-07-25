@@ -20,18 +20,19 @@
 .packageSegmented button { min-height: 34px; padding: 5px 8px; color: var(--tylina-text-muted); background: var(--tylina-surface); border: 1px solid var(--tylina-border-subtle); border-radius: 7px; font-size: 12px; }
 .packageSegmented button:hover, .packageSegmented button[data-active='true'] { color: var(--tylina-text); border-color: color-mix(in srgb, var(--tylina-accent) 55%, var(--tylina-border)); }
 .packageSegmented button[data-active='true'] { background: color-mix(in srgb, var(--tylina-accent) 12%, var(--tylina-surface)); }
+.packageSegmented .packageTheorionVariant { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.packageTheorionVariant svg { flex: 0 0 auto; color: var(--theorem-variant-color); }
 .packagePrefixToggle { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .packagePrefixToggle span, .packagePrefixToggle strong, .packagePrefixToggle small { display: block; }
 .packagePrefixToggle strong { font-size: 12px; }
 .packagePrefixToggle small { margin-top: 3px; color: var(--tylina-text-faint); font-size: 11px; }
 .packagePrefixToggle input { accent-color: var(--tylina-accent); }
 .packagePrefixNoOptions { margin: 0; color: var(--tylina-text-muted); font-size: 12px; }
-.packagePrefixSource { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: hidden; background: var(--tylina-surface-subtle); border: 1px solid var(--tylina-border-subtle); border-radius: 10px; }
-.packagePrefixSource > header { display: flex; align-items: center; justify-content: space-between; padding: 9px 11px; border-bottom: 1px solid var(--tylina-border-subtle); font-size: 12px; font-weight: 620; }
-.packagePrefixSource > header small { color: var(--tylina-text-faint); font-size: 10px; font-weight: 500; }
-.packagePrefixSource > header small[data-stage='ready'] { color: var(--tylina-success); }
-.packagePrefixSource > header small[data-stage='error'] { color: var(--tylina-danger); }
-.packagePrefixSource pre { flex: 1; min-height: 0; margin: 0; padding: 13px; overflow: auto; color: var(--tylina-text); font: 12px/1.65 var(--tylina-mono-font, ui-monospace, monospace); white-space: pre-wrap; }
+.packagePrefixResult { flex: 1; min-height: 0; overflow: hidden; border: 1px solid var(--tylina-border-subtle); border-radius: 10px; }
+.packagePrefixSource { border: 0; font-size: 12px; }
+.packageToolCompileStatus { color: var(--tylina-text-faint); font-size: 10px; font-weight: 500; white-space: nowrap; }
+.packageToolCompileStatus[data-stage='ready'] { color: var(--tylina-success); }
+.packageToolCompileStatus[data-stage='error'] { color: var(--tylina-danger); }
 .packageToolFooter { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 10px 14px; border-top: 1px solid var(--tylina-border-subtle); }
 .packageToolFooter p { flex: 1; margin: 0; color: var(--tylina-text-muted); font-size: 12px; }
 .packageToolFooter p[data-error='true'] { color: var(--tylina-danger); }
@@ -67,11 +68,11 @@
 .theoremStyleOption button { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 5px 7px; color: var(--tylina-text-muted); background: var(--tylina-surface-subtle); border: 1px solid var(--tylina-border-subtle); border-radius: 7px; font-size: 11px; }
 .theoremStyleOption button:hover, .theoremStyleOption button[data-active='true'] { color: var(--tylina-text); border-color: color-mix(in srgb, var(--tylina-accent) 55%, var(--tylina-border)); }
 .theoremStyleOption button[data-active='true'] { background: color-mix(in srgb, var(--tylina-accent) 9%, var(--tylina-surface)); }
-.theoremStyleOption button span { width: 8px; height: 18px; background: var(--theorem-variant-color); border-radius: 4px; }
-.theoremPreview { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; padding: 10px; overflow: hidden; background: var(--tylina-surface); border: 1px solid var(--tylina-border-subtle); border-radius: 9px; }
-.theoremPreview > header { padding: 2px 3px 10px; color: var(--tylina-text-muted); font-size: 11px; font-weight: 650; text-transform: uppercase; letter-spacing: 0.04em; }
-.theoremPreview .editorToolPreviewPages { flex: 1; min-height: 0; }
+.theoremStyleOption button svg { flex: 0 0 auto; color: var(--theorem-variant-color); }
+.theoremPreview { display: grid; flex: 1; grid-template-rows: 40px minmax(0, 1fr); min-width: 0; min-height: 0; padding: 0; overflow: hidden; background: var(--tylina-surface); border: 1px solid var(--tylina-border-subtle); border-radius: 9px; }
+.theoremPreview .editorToolPreviewPages { min-height: 0; }
 .packageToolState { display: flex; flex: 1; align-items: center; justify-content: center; gap: 8px; padding: 20px; color: var(--tylina-text-muted); font-size: 12px; text-align: center; }
+.packageToolState[data-error='true'] { color: var(--tylina-danger); }
 .theoremInsertionError { grid-column: 1 / -1; color: var(--tylina-danger); }
 @media (max-width: 780px) {
   .packagePrefixBody, .theoremSetupBody { grid-template-columns: 1fr; }

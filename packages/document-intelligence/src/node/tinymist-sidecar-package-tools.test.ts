@@ -218,6 +218,17 @@ describe('Tinymist sidecar package tools', () => {
       expect(installing.replacement).toContain('@preview/theorion:0.6.0')
       expect(installing.replacement).toContain('#import cosmos.clouds: *')
       expect(installing.replacement).toContain('#theorem[Euclid\'s Theorem]')
+      expect(installing.blankPreviewSource).toContain('@preview/theorion:0.6.0')
+      expect(installing.blankPreviewSource).toContain('#import cosmos.clouds: *')
+      expect(installing.blankPreviewSource).toContain('#theorem[Euclid\'s Theorem]')
+      expect(installing.blankPreviewSource).not.toContain('= Notes')
+      await expect(client.compileToSvgPages({
+        workspace: createWorkspaceState({
+          rootPath: '/workspace',
+          mainFilePath,
+          files: { [mainFilePath]: installing.blankPreviewSource! }
+        })
+      })).resolves.not.toHaveLength(0)
 
       const prefixedSource = '// Existing prefix\n#let helper = 1\n\n= Notes\n'
       const prefixedWorkspace = createWorkspaceState({

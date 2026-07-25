@@ -18,6 +18,7 @@ import {
   BlankDocumentOption,
   EditorToolResultTabs
 } from '../editor-tools/preview-controls'
+import { EditorToolPreviewPages } from '../editor-tools/preview-pages'
 
 export function QuiverToolModal({
   isOpen,
@@ -207,15 +208,11 @@ function QuiverPreview({
   const { t } = useI18n()
   if (state.pages.length > 0) {
     return (
-      <div className="quiverPreviewPages editorToolPreviewPages">
-        {state.pages.map((page) => (
-          <img
-            key={page.pageIndex}
-            alt={`${t('quiver.typstPreview')} ${page.pageIndex + 1}`}
-            src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(page.svg)}`}
-          />
-        ))}
-      </div>
+      <EditorToolPreviewPages
+        className="quiverPreviewPages"
+        label={t('quiver.typstPreview')}
+        pages={state.pages}
+      />
     )
   }
   if (isExporting) return <ToolState text={t('quiver.exporting')} busy />

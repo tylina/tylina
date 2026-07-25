@@ -13,6 +13,7 @@ import {
 } from '@tabler/icons-react'
 
 import { useI18n } from '../app/locale'
+import { EditorToolPreviewPages } from '../editor-tools/preview-pages'
 import type { SourceToolIssue, SourceToolState } from '../editor-tools/use-source-tool-transaction'
 import {
   BlankDocumentOption,
@@ -208,7 +209,15 @@ function NumberField({ label, value, min, max, step, suffix, disabled, onChange 
 
 function DocumentSetupPreview({ state }: { state: SourceToolState }): JSX.Element {
   const { t } = useI18n()
-  if (state.pages.length > 0) return <div className="documentSetupPreviewPages editorToolPreviewPages">{state.pages.map((page) => <img key={page.pageIndex} alt={`${t('documentSetup.preview')} ${page.pageIndex + 1}`} src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(page.svg)}`} />)}</div>
+  if (state.pages.length > 0) {
+    return (
+      <EditorToolPreviewPages
+        className="documentSetupPreviewPages"
+        label={t('documentSetup.preview')}
+        pages={state.pages}
+      />
+    )
+  }
   if (state.issue) return <div className="documentSetupToolState" data-error="true">{toolIssueLabel(state.issue, t)}</div>
   if (state.stage === 'planning' || state.stage === 'compiling') return <div className="documentSetupToolState"><span className="mathEditorSpinner" />{t('documentSetup.compiling')}</div>
   return <div className="documentSetupToolState">{t('documentSetup.empty')}</div>

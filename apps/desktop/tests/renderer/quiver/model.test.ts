@@ -80,6 +80,7 @@ describe('Quiver insertion model', () => {
       session,
       plan: {
         replacement: '#{ [diagram] }',
+        blankPreviewSource: '#{ [blank diagram] }',
         replaceStartOffset: 0,
         replaceEndOffset: 1
       }
@@ -91,9 +92,12 @@ describe('Quiver insertion model', () => {
       startOffset: 0,
       endOffset: 1,
       replacement: '#{ [diagram] }',
+      blankPreviewSource: '#{ [blank diagram] }',
       before: '中'
     })
     expect(preview.files[filePath]?.contents).toBe('#{ [diagram] }正文')
+    expect(createQuiverPreviewWorkspace(workspace, edit, true).files[filePath]?.contents)
+      .toBe('#{ [blank diagram] }')
     expect(preview.sourceRevision).toBe(workspace.sourceRevision + 1)
     expect(workspace.files[filePath]?.contents).toBe('中正文')
   })
