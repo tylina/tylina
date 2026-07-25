@@ -14,6 +14,8 @@ export interface TestModeSnapshot {
   previewKind: PreviewKind
   renderGeneration: number
   sourceRevision: number
+  previewRenderGeneration: number
+  previewSourceRevision: number
   selectedSourceRange: SourceRange | null
   selectedRenderedPositions: RenderedPosition[]
   selectedRenderedSelectionBoxes: RenderedSelectionBox[]
@@ -30,6 +32,8 @@ export function createTestModeSnapshot(state: EditorState): TestModeSnapshot {
     previewKind: state.preview.kind,
     renderGeneration: state.workspace.renderGeneration,
     sourceRevision: state.workspace.sourceRevision,
+    previewRenderGeneration: state.preview.snapshot.renderGeneration,
+    previewSourceRevision: state.preview.snapshot.sourceRevision,
     selectedSourceRange: state.selectedSourceRange,
     selectedRenderedPositions: state.selectedRenderedPositions.map((position) => ({
       ...position

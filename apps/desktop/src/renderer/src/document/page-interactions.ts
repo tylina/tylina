@@ -26,6 +26,10 @@ import {
   createDocumentPointerEndAction,
   isDocumentDragPastClickTolerance
 } from './pointer-interaction'
+import {
+  measureDocumentInteraction,
+  measureDocumentInteractionPromise
+} from './document-interaction-performance'
 import type { PreviewPagePoint, PreviewPagePointerPoint } from './preview-pane'
 import type { DocumentRenderedPositionPreference } from './use-rendered-source-feedback'
 
@@ -37,6 +41,47 @@ type DocumentPageHitProvider = Pick<
 interface DocumentDragAnchor extends PreviewPagePointerPoint {
   renderGeneration: number
   sourceRevision: number
+}
+
+interface DocumentDragResolutionJob {
+  sourceState: EditorState
+  point: PreviewPagePointerPoint
+  requestId: number
+  requireActiveDrag: boolean
+  resolve(): void
+}
+
+interface DocumentDragResolutionQueue {
+  anchor: DocumentDragAnchor
+  anchorRangePromise: Promise<SourceRange | null> | null
+  lastFocusPoint: PreviewPagePoint | null
+  lastFocusRangePromise: Promise<SourceRange | null> | null
+  pendingJob: DocumentDragResolutionJob | null
+  running: boolean
+  stopped: boolean
+}
+
+function createDocumentDragResolutionQueue(
+  anchor: DocumentDragAnchor
+): DocumentDragResolutionQueue {
+  return {
+    anchor,
+    anchorRangePromise: null,
+    lastFocusPoint: null,
+    lastFocusRangePromise: null,
+    pendingJob: null,
+    running: false,
+    stopped: false
+  }
+}
+
+function stopDocumentDragResolutionQueue(
+  queue: DocumentDragResolutionQueue | null
+): void {
+  if (!queue || queue.stopped) return
+  queue.stopped = true
+  queue.pendingJob?.resolve()
+  queue.pendingJob = null
 }
 
 export interface DocumentPageInteractions {
@@ -69,6 +114,8 @@ export function useDocumentPageInteractions({
     useRef<DocumentRenderedPositionPreference | null>(null)
   const documentDragRequestIdRef = useRef(0)
   const documentDragLastAppliedRequestIdRef = useRef(0)
+  const documentDragResolutionQueueRef =
+    useRef<DocumentDragResolutionQueue | null>(null)
   const [isDocumentDragSelectionActive, setIsDocumentDragSelectionActive] =
     useState(false)
 
@@ -82,10 +129,11 @@ export function useDocumentPageInteractions({
       return
     }
 
+    stopDocumentDragResolutionQueue(documentDragResolutionQueueRef.current)
     documentDragRequestIdRef.current += 1
     documentDragLastAppliedRequestIdRef.current = 0
     setIsDocumentDragSelectionActive(false)
-    documentDragAnchorRef.current = {
+    const anchor = {
       pageIndex,
       pagePoint,
       clientPoint,
@@ -93,6 +141,8 @@ export function useDocumentPageInteractions({
       renderGeneration: editorStateRef.current.workspace.renderGeneration,
       sourceRevision: editorStateRef.current.workspace.sourceRevision
     }
+    documentDragAnchorRef.current = anchor
+    documentDragResolutionQueueRef.current = createDocumentDragResolutionQueue(anchor)
   }
 
   function handlePreviewPageDragMove(point: PreviewPagePointerPoint): void {
@@ -119,9 +169,10 @@ export function useDocumentPageInteractions({
 
     setIsDocumentDragSelectionActive(true)
     const requestId = ++documentDragRequestIdRef.current
-    void applyResolvedDocumentDragSelection({
+    const queue = documentDragResolutionQueueRef.current
+    if (!queue || queue.anchor !== anchor) return
+    void enqueueResolvedDocumentDragSelection(queue, {
       sourceState,
-      anchor,
       point,
       requestId,
       requireActiveDrag: true
@@ -136,6 +187,7 @@ export function useDocumentPageInteractions({
     }
 
     const anchor = documentDragAnchorRef.current
+    const queue = documentDragResolutionQueueRef.current
     const requestId = ++documentDragRequestIdRef.current
     documentDragAnchorRef.current = null
     const sourceState = editorStateRef.current
@@ -148,53 +200,126 @@ export function useDocumentPageInteractions({
     })
 
     if (pointerEndAction === 'click') {
+      stopDocumentDragResolutionQueue(queue)
       setIsDocumentDragSelectionActive(false)
       handlePreviewPagePoint(point)
       return Promise.resolve()
     }
 
     if (pointerEndAction === 'shift-click') {
+      stopDocumentDragResolutionQueue(queue)
       setIsDocumentDragSelectionActive(false)
       handlePreviewPageShiftClick(point)
       return Promise.resolve()
     }
 
     if (!anchor || pointerEndAction === 'ignore') {
+      stopDocumentDragResolutionQueue(queue)
       setIsDocumentDragSelectionActive(false)
       return Promise.resolve()
     }
 
-    return applyResolvedDocumentDragSelection({
+    const finalQueue = queue?.anchor === anchor
+      ? queue
+      : createDocumentDragResolutionQueue(anchor)
+    documentDragResolutionQueueRef.current = finalQueue
+    return enqueueResolvedDocumentDragSelection(finalQueue, {
       sourceState,
-      anchor,
       point,
       requestId,
       requireActiveDrag: false
-    }).finally(() => setIsDocumentDragSelectionActive(false))
+    }).finally(() => {
+      stopDocumentDragResolutionQueue(finalQueue)
+      setIsDocumentDragSelectionActive(false)
+    })
   }
 
   function handlePreviewPageDragCancel(): void {
     documentDragRequestIdRef.current += 1
     documentDragAnchorRef.current = null
+    stopDocumentDragResolutionQueue(documentDragResolutionQueueRef.current)
     setIsDocumentDragSelectionActive(false)
   }
 
+  function enqueueResolvedDocumentDragSelection(
+    queue: DocumentDragResolutionQueue,
+    {
+      sourceState,
+      point,
+      requestId,
+      requireActiveDrag
+    }: Omit<DocumentDragResolutionJob, 'resolve'>
+  ): Promise<void> {
+    if (queue.stopped) return Promise.resolve()
+
+    return new Promise((resolve) => {
+      queue.pendingJob?.resolve()
+      queue.pendingJob = {
+        sourceState,
+        point,
+        requestId,
+        requireActiveDrag,
+        resolve
+      }
+      void drainDocumentDragResolutionQueue(queue)
+    })
+  }
+
+  async function drainDocumentDragResolutionQueue(
+    queue: DocumentDragResolutionQueue
+  ): Promise<void> {
+    if (queue.running || queue.stopped) return
+    queue.running = true
+    try {
+      while (!queue.stopped && queue.pendingJob) {
+        const job = queue.pendingJob
+        queue.pendingJob = null
+        try {
+          await applyResolvedDocumentDragSelection({
+            queue,
+            ...job
+          })
+        } finally {
+          job.resolve()
+        }
+      }
+    } finally {
+      queue.running = false
+    }
+  }
+
   function applyResolvedDocumentDragSelection({
+    queue,
     sourceState,
-    anchor,
     point,
     requestId,
     requireActiveDrag
   }: {
+    queue: DocumentDragResolutionQueue
     sourceState: EditorState
-    anchor: DocumentDragAnchor
     point: PreviewPagePointerPoint
     requestId: number
     requireActiveDrag: boolean
   }): Promise<void> {
+    queue.anchorRangePromise ??= measureDocumentInteractionPromise(
+      window.__tylinaDocumentInteractionPerformanceObserver,
+      'drag-anchor-query',
+      () => resolveSourceRangeForPagePoint(sourceState, queue.anchor, 'nearest')
+    )
+    if (
+      !queue.lastFocusPoint ||
+      !isSamePreviewPagePoint(queue.lastFocusPoint, point)
+    ) {
+      queue.lastFocusPoint = point
+      queue.lastFocusRangePromise = measureDocumentInteractionPromise(
+        window.__tylinaDocumentInteractionPerformanceObserver,
+        'drag-focus-query',
+        () => resolveSourceRangeForPagePoint(sourceState, point, 'nearest')
+      )
+    }
     return Promise.all([
-      resolveSourceRangeForPagePoint(sourceState, anchor, 'nearest'),
-      resolveSourceRangeForPagePoint(sourceState, point, 'nearest')
+      queue.anchorRangePromise,
+      queue.lastFocusRangePromise
     ])
       .then(([anchorRange, focusRange]) => {
         if (!anchorRange || !focusRange) {
@@ -215,33 +340,37 @@ export function useDocumentPageInteractions({
 
         documentDragLastAppliedRequestIdRef.current = requestId
         recordRenderedOccurrencePreference(sourceState, focusRange, point)
-        setEditorState((currentState) => {
-          if (
-            currentState.workspace.renderGeneration !== sourceState.workspace.renderGeneration ||
-            currentState.workspace.sourceRevision !== sourceState.workspace.sourceRevision
-          ) {
-            return currentState
-          }
+        measureDocumentInteraction(
+          window.__tylinaDocumentInteractionPerformanceObserver,
+          'drag-selection-dispatch',
+          () => setEditorState((currentState) => {
+            if (
+              currentState.workspace.renderGeneration !== sourceState.workspace.renderGeneration ||
+              currentState.workspace.sourceRevision !== sourceState.workspace.sourceRevision
+            ) {
+              return currentState
+            }
 
-          const source = currentState.workspace.files[anchorRange.filePath]?.contents
-          if (source === undefined) {
-            return currentState
-          }
+            const source = currentState.workspace.files[anchorRange.filePath]?.contents
+            if (source === undefined) {
+              return currentState
+            }
 
-          const selectedRange = createSourceRangeBetweenSourceRanges({
-            source,
-            anchorRange,
-            focusRange
+            const selectedRange = createSourceRangeBetweenSourceRanges({
+              source,
+              anchorRange,
+              focusRange
+            })
+
+            return selectedRange
+              ? applyDocumentDragSelection(currentState, {
+                  selectedSourceRange: selectedRange,
+                  anchorRange,
+                  focusRange
+                })
+              : currentState
           })
-
-          return selectedRange
-            ? applyDocumentDragSelection(currentState, {
-                selectedSourceRange: selectedRange,
-                anchorRange,
-                focusRange
-              })
-            : currentState
-        })
+        )
       })
       .then(() => undefined)
       .catch(() => undefined)
@@ -484,4 +613,15 @@ export function useDocumentPageInteractions({
     handlePreviewPagePoint,
     handlePreviewPageFollowLink
   }
+}
+
+function isSamePreviewPagePoint(
+  left: PreviewPagePoint,
+  right: PreviewPagePoint
+): boolean {
+  return (
+    left.pageIndex === right.pageIndex &&
+    left.pagePoint.x === right.pagePoint.x &&
+    left.pagePoint.y === right.pagePoint.y
+  )
 }

@@ -495,9 +495,9 @@ describe('Tinymist sidecar editing tools', () => {
         endOffset: '  - \n'.length,
         command: 'continueList'
       })).resolves.toEqual({
-        edits: [{ startOffset: 0, endOffset: '  - \n'.length, replacement: '- ' }],
-        selectionStartOffset: 2,
-        selectionEndOffset: 2
+        edits: [{ startOffset: 0, endOffset: '  - \n'.length, replacement: '\n  ' }],
+        selectionStartOffset: '\n  '.length,
+        selectionEndOffset: '\n  '.length
       })
       const paragraphListSource = '- item\n\n'
       const paragraphListStart = '- item'.length

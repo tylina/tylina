@@ -66,11 +66,13 @@ describe('Document Prefix Area controller', () => {
       state.workspace.sourceRevision + 1
     )
 
-    const controller = await renderController({ state, prefix })
+    const documentPrefixRange = vi.fn().mockResolvedValue(prefix)
+    const controller = await renderController({ state, prefix, documentPrefixRange })
     await act(async () => {
       await Promise.resolve()
     })
 
+    expect(documentPrefixRange).toHaveBeenCalledTimes(1)
     expect(controller.getController().range).toEqual(prefix)
     expect(controller.getController().openForDocumentBoundaryMove(blankLineCaret, 'up'))
       .toBe(true)
@@ -81,6 +83,37 @@ describe('Document Prefix Area controller', () => {
     expect(controller.getState().activeEditingSurface).toBe('prefix')
     expect(controller.getController().visible).toBe(true)
     expect(runtime.repository.getModel(state.workspace.mainFilePath).getValue()).toBe(source)
+  })
+
+  test('waits for the successful preview revision before querying Prefix', async () => {
+    const source = '= Introduction\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [{
+      pageIndex: 0,
+      pageSize: { width: 595, height: 842 },
+      svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>'
+    }])
+    const state = {
+      ...rendered,
+      workspace: {
+        ...rendered.workspace,
+        sourceRevision: rendered.workspace.sourceRevision + 1
+      }
+    }
+    const prefix = createSourceRangeForSelection({
+      source,
+      mainFilePath: state.workspace.mainFilePath,
+      selection: { start: 0, end: 0 }
+    })!
+    const documentPrefixRange = vi.fn().mockResolvedValue(prefix)
+    runtime = new EditorSourceRuntime({ workspace: state.workspace })
+
+    await renderController({ state, prefix, documentPrefixRange })
+    await act(async () => {
+      await Promise.resolve()
+    })
+
+    expect(state.preview.snapshot.sourceRevision).not.toBe(state.workspace.sourceRevision)
+    expect(documentPrefixRange).not.toHaveBeenCalled()
   })
 
   test('reopens a real first-line blank after leaving it for Document', async () => {
@@ -129,10 +162,12 @@ describe('Document Prefix Area controller', () => {
 
 async function renderController({
   state,
-  prefix
+  prefix,
+  documentPrefixRange = vi.fn().mockResolvedValue(prefix)
 }: {
   state: EditorState
   prefix: NonNullable<EditorState['selectedSourceRange']>
+  documentPrefixRange?: ReturnType<typeof vi.fn>
 }): Promise<{
   controller: DocumentPrefixAreaController
   getController(): DocumentPrefixAreaController
@@ -149,7 +184,7 @@ async function renderController({
       <ControllerHarness
         initialState={state}
         api={{
-          documentPrefixRange: vi.fn().mockResolvedValue(prefix)
+          documentPrefixRange
         } as unknown as TylinaApi['documentIntelligence']}
         onController={(next) => {
           controller = next

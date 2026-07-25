@@ -8,10 +8,16 @@ import { patchRoot } from '@myriaddreamin/typst.ts/render/svg/patch'
 import type { IncrementalSvgFrame } from '../../../shared/document-intelligence'
 import { typstSvgPageGapPt } from './geometry'
 import {
+  captureTypstSvgDefinitionSnapshot,
   parseTypstSvg,
-  readMissingLocalSvgReferenceIds,
-  restoreMissingLocalSvgReferences
+  synchronizeTypstSvgDefinitions
 } from './typst-svg-dom'
+import {
+  createIncrementalSvgFramePerformanceRecorder,
+  measureIncrementalSvgPhase,
+  type IncrementalSvgDomPerformanceObserver,
+  type IncrementalSvgFramePerformanceRecorder
+} from './incremental-svg-performance'
 
 const frameSeparator = ','.charCodeAt(0)
 const fullRenderWindow = {
@@ -100,13 +106,15 @@ export interface IncrementalSvgDomRendererOptions {
   wasmModule?: InitInput | null | undefined
   renderer?: TypstRenderer
   renderWindow?: IncrementalSvgRenderWindow
+  performanceObserver?: IncrementalSvgDomPerformanceObserver
 }
 
 export async function createIncrementalSvgDomRenderer({
   rootElement,
   wasmModule,
   renderer,
-  renderWindow
+  renderWindow,
+  performanceObserver
 }: IncrementalSvgDomRendererOptions): Promise<IncrementalSvgDomRenderer> {
   const typstRenderer = renderer ?? (await createBrowserTypstRenderer(wasmModule))
   let session: RenderSession | null = typstRenderer.create_session()
@@ -129,10 +137,12 @@ export async function createIncrementalSvgDomRenderer({
     layout: IncrementalSvgDocumentLayout,
     {
       replaceExistingSvg = false,
-      rebuildFromSession = false
+      rebuildFromSession = false,
+      performanceRecorder = null
     }: {
       replaceExistingSvg?: boolean
       rebuildFromSession?: boolean
+      performanceRecorder?: IncrementalSvgFramePerformanceRecorder | null
     } = {}
   ): IncrementalSvgDomRenderResult {
     if (layout.pageCount === 0) {
@@ -149,60 +159,73 @@ export async function createIncrementalSvgDomRenderer({
 
     const replacesExistingSvg = replaceExistingSvg || rebuildFromSession
     let recoveredFromSession = rebuildFromSession
-    let verifyLocalReferences = false
     if (rebuildFromSession) {
-      applySvgPatch(rootElement, typstRenderer.svg_data(currentSession), {
-        replaceExisting: true
+      measureIncrementalSvgPhase(performanceRecorder, 'recover-svg', () => {
+        applySvgPatch(rootElement, typstRenderer.svg_data(currentSession), {
+          replaceExisting: true,
+          performanceRecorder
+        })
       })
     } else {
       try {
-        const renderedSvg = typstRenderer.render_svg_diff(
-          currentSession,
-          currentRenderWindow.loX,
-          currentRenderWindow.loY,
-          currentRenderWindow.hiX,
-          currentRenderWindow.hiY
+        const renderedSvg = measureIncrementalSvgPhase(
+          performanceRecorder,
+          'render-svg',
+          () => typstRenderer.render_svg_diff(
+            currentSession,
+            currentRenderWindow.loX,
+            currentRenderWindow.loY,
+            currentRenderWindow.hiX,
+            currentRenderWindow.hiY
+          )
         )
-        verifyLocalReferences = applySvgPatch(rootElement, renderedSvg, {
-          replaceExisting: replacesExistingSvg
-        }).verifyLocalReferences
+        applySvgPatch(rootElement, renderedSvg, {
+          replaceExisting: replacesExistingSvg,
+          performanceRecorder
+        })
       } catch {
-        applySvgPatch(rootElement, typstRenderer.svg_data(currentSession), {
-          replaceExisting: true
+        measureIncrementalSvgPhase(performanceRecorder, 'recover-svg', () => {
+          applySvgPatch(rootElement, typstRenderer.svg_data(currentSession), {
+            replaceExisting: true,
+            performanceRecorder
+          })
         })
         recoveredFromSession = true
       }
     }
-    let renderedLayout = readDecoratedSvgDocumentLayout(rootElement)
-    const emptyPageIdentities = readEmptyRenderedPageIdentities(rootElement)
+    let renderedLayout = measureIncrementalSvgPhase(
+      performanceRecorder,
+      'read-rendered-layout',
+      () => readDecoratedSvgDocumentLayout(rootElement)
+    )
+    const emptyPageIdentities = measureIncrementalSvgPhase(
+      performanceRecorder,
+      'verify-page-content',
+      () => readEmptyRenderedPageIdentities(rootElement)
+    )
     let fullSessionSvg: string | null = null
-    let recoverableLocalReferences = new Set<string>()
-    let missingLocalReferences = verifyLocalReferences
-      ? readMissingLocalSvgReferenceIds(rootElement)
-      : []
-    if (missingLocalReferences.length > 0) {
-      fullSessionSvg = typstRenderer.svg_data(currentSession)
-      recoverableLocalReferences = restoreMissingLocalSvgReferences(
-        rootElement,
-        fullSessionSvg,
-        missingLocalReferences
-      )
-      missingLocalReferences = readMissingLocalSvgReferenceIds(rootElement)
-    }
     const lostPageContent = !recoveredFromSession && [...emptyPageIdentities].some(
       (identity) => !knownEmptyPageIdentities.has(identity)
     )
     const lostPageStructure =
       !recoveredFromSession &&
       !doesRenderedPageLayoutMatchSession(renderedLayout, layout)
+    let finalEmptyPageIdentities = emptyPageIdentities
     if (lostPageContent || lostPageStructure) {
-      fullSessionSvg ??= typstRenderer.svg_data(currentSession)
-      applySvgPatch(rootElement, fullSessionSvg, {
-        replaceExisting: true
+      measureIncrementalSvgPhase(performanceRecorder, 'recover-svg', () => {
+        fullSessionSvg ??= typstRenderer.svg_data(currentSession)
+        applySvgPatch(rootElement, fullSessionSvg, {
+          replaceExisting: true,
+          performanceRecorder
+        })
+        renderedLayout = readDecoratedSvgDocumentLayout(rootElement)
       })
+      finalEmptyPageIdentities = measureIncrementalSvgPhase(
+        performanceRecorder,
+        'verify-page-content',
+        () => readEmptyRenderedPageIdentities(rootElement)
+      )
       recoveredFromSession = true
-      renderedLayout = readDecoratedSvgDocumentLayout(rootElement)
-      missingLocalReferences = []
     }
     if (
       recoveredFromSession &&
@@ -210,15 +233,7 @@ export async function createIncrementalSvgDomRenderer({
     ) {
       throw new Error(createFullSvgLayoutMismatchMessage(renderedLayout, layout))
     }
-    const failedLocalReferences = missingLocalReferences.filter((reference) =>
-      recoverableLocalReferences.has(reference)
-    )
-    if (failedLocalReferences.length > 0) {
-      throw new Error(
-        `Typst SVG reference recovery failed: ${failedLocalReferences.join(', ')}`
-      )
-    }
-    knownEmptyPageIdentities = readEmptyRenderedPageIdentities(rootElement)
+    knownEmptyPageIdentities = finalEmptyPageIdentities
     renderedLayout ??= layout
 
     return {
@@ -233,61 +248,80 @@ export async function createIncrementalSvgDomRenderer({
   return {
     applyFrame(frame, frameRenderWindow = defaultRenderWindow) {
       return enqueueRendererOperation(() => {
-        if (disposed) {
-          throw new Error('Cannot apply an incremental SVG frame after disposal')
-        }
-
-        if (!session) {
-          session = typstRenderer.create_session()
-          initialized = false
-          lastSourceRevision = null
-          lastFrameKind = null
-          lastPageCount = null
-          lastDocumentWidth = null
-          lastDocumentHeight = null
-          knownEmptyPageIdentities = new Set()
-        }
-
-        const payload = decodeIncrementalSvgFramePayload(frame)
-        if (frame.frameKind === 'new') {
-          initialized = false
-          lastSourceRevision = null
-          lastFrameKind = null
-          lastPageCount = null
-          lastDocumentWidth = null
-          lastDocumentHeight = null
-          knownEmptyPageIdentities = new Set()
-        } else if (!session || !initialized) {
-          throw new Error('Cannot apply diff-v1 SVG frame before a new frame')
-        }
-
-        const currentSession = session
-        typstRenderer.manipulate_data(
-          currentSession,
-          frame.frameKind === 'new' ? 'reset' : 'merge',
-          payload
+        const performanceRecorder = createIncrementalSvgFramePerformanceRecorder(
+          performanceObserver,
+          frame
         )
-        const layout = readIncrementalSvgDocumentLayout(currentSession)
-        const documentLayoutChanged = hasDocumentLayoutChanged(layout)
-        const frameRenderWindowForCurrentDocument = documentLayoutChanged
-          ? fullRenderWindow
-          : frameRenderWindow
-        initialized = true
-        lastSourceRevision = frame.sourceRevision
-        lastFrameKind = frame.frameKind
-        const result = renderCurrentWindow(
-          currentSession,
-          frameRenderWindowForCurrentDocument,
-          frame.sourceRevision,
-          frame.frameKind,
-          layout,
-          {
-            replaceExistingSvg: frame.frameKind === 'new',
-            rebuildFromSession: frame.frameKind !== 'new' && documentLayoutChanged
+        try {
+          if (disposed) {
+            throw new Error('Cannot apply an incremental SVG frame after disposal')
           }
-        )
-        rememberDocumentLayout(layout)
-        return result
+
+          if (!session) {
+            session = typstRenderer.create_session()
+            initialized = false
+            lastSourceRevision = null
+            lastFrameKind = null
+            lastPageCount = null
+            lastDocumentWidth = null
+            lastDocumentHeight = null
+            knownEmptyPageIdentities = new Set()
+          }
+
+          const payload = measureIncrementalSvgPhase(
+            performanceRecorder,
+            'decode-frame',
+            () => decodeIncrementalSvgFramePayload(frame)
+          )
+          if (frame.frameKind === 'new') {
+            initialized = false
+            lastSourceRevision = null
+            lastFrameKind = null
+            lastPageCount = null
+            lastDocumentWidth = null
+            lastDocumentHeight = null
+            knownEmptyPageIdentities = new Set()
+          } else if (!session || !initialized) {
+            throw new Error('Cannot apply diff-v1 SVG frame before a new frame')
+          }
+
+          const currentSession = session
+          measureIncrementalSvgPhase(performanceRecorder, 'merge-frame', () => {
+            typstRenderer.manipulate_data(
+              currentSession,
+              frame.frameKind === 'new' ? 'reset' : 'merge',
+              payload
+            )
+          })
+          const layout = measureIncrementalSvgPhase(
+            performanceRecorder,
+            'read-session-layout',
+            () => readIncrementalSvgDocumentLayout(currentSession)
+          )
+          const documentLayoutChanged = hasDocumentLayoutChanged(layout)
+          const frameRenderWindowForCurrentDocument = documentLayoutChanged
+            ? fullRenderWindow
+            : frameRenderWindow
+          initialized = true
+          lastSourceRevision = frame.sourceRevision
+          lastFrameKind = frame.frameKind
+          const result = renderCurrentWindow(
+            currentSession,
+            frameRenderWindowForCurrentDocument,
+            frame.sourceRevision,
+            frame.frameKind,
+            layout,
+            {
+              replaceExistingSvg: frame.frameKind === 'new',
+              rebuildFromSession: frame.frameKind !== 'new' && documentLayoutChanged,
+              performanceRecorder
+            }
+          )
+          rememberDocumentLayout(layout)
+          return result
+        } finally {
+          performanceRecorder?.finish()
+        }
       })
     },
 
@@ -519,38 +553,61 @@ function clampRenderWindowCoordinate(value: number, min: number, max: number): n
 function applySvgPatch(
   rootElement: HTMLElement,
   patchSvg: string,
-  { replaceExisting = false }: { replaceExisting?: boolean } = {}
-): { verifyLocalReferences: boolean } {
-  const nextSvg = parseTypstSvg(patchSvg)
+  {
+    replaceExisting = false,
+    performanceRecorder = null
+  }: {
+    replaceExisting?: boolean
+    performanceRecorder?: IncrementalSvgFramePerformanceRecorder | null
+  } = {}
+): void {
+  const nextSvg = measureIncrementalSvgPhase(
+    performanceRecorder,
+    'parse-svg',
+    () => parseTypstSvg(patchSvg)
+  )
+  const definitionSnapshot = captureTypstSvgDefinitionSnapshot(nextSvg)
 
   const previousSvg = rootElement.firstElementChild
   if (previousSvg instanceof SVGElement && !replaceExisting) {
-    const verifyLocalReferences = [...nextSvg.children].some(
-      (element) => element.localName === 'defs' && element.childElementCount > 0
-    )
     const targetPageOrder = readTypstSvgPageIdentityOrder(nextSvg)
-    removePreviousTypstSvgPageDecoration(previousSvg)
-    patchRoot(previousSvg, nextSvg)
-    if (!restorePatchedTypstSvgPageOrder(previousSvg, targetPageOrder)) {
-      throw new Error('Typst incremental SVG patch lost a rendered page')
+    measureIncrementalSvgPhase(performanceRecorder, 'patch-svg-dom', () => {
+      removePreviousTypstSvgPageDecoration(previousSvg)
+      patchRoot(previousSvg, nextSvg)
+      if (!restorePatchedTypstSvgPageOrder(previousSvg, targetPageOrder)) {
+        throw new Error('Typst incremental SVG patch lost a rendered page')
+      }
+    })
+    measureIncrementalSvgPhase(
+      performanceRecorder,
+      'decorate-pages',
+      () => decorateTypstSvgPages(previousSvg)
+    )
+    if (definitionSnapshot.some((group) => group.childElementCount > 0)) {
+      measureIncrementalSvgPhase(
+        performanceRecorder,
+        'synchronize-local-definitions',
+        () => synchronizeTypstSvgDefinitions(previousSvg, definitionSnapshot)
+      )
     }
-    decorateTypstSvgPages(previousSvg)
-    return { verifyLocalReferences }
+    return
   }
 
-  decorateTypstSvgPages(nextSvg)
-  rootElement.replaceChildren(nextSvg)
-  return { verifyLocalReferences: false }
+  measureIncrementalSvgPhase(performanceRecorder, 'decorate-pages', () => {
+    decorateTypstSvgPages(nextSvg)
+  })
+  measureIncrementalSvgPhase(performanceRecorder, 'patch-svg-dom', () => {
+    rootElement.replaceChildren(nextSvg)
+  })
 }
 
 function readTypstSvgPageIdentityOrder(svg: SVGElement): string[] {
-  return [...svg.children]
-    .filter((element) => element.classList.contains('typst-page'))
+  return readDirectTypstSvgPages(svg)
     .map((element) => element.getAttribute('data-tid'))
     .filter((identity): identity is string => Boolean(identity))
 }
 
-const renderedSvgElementSelector = [
+const renderedSvgElementNames = new Set([
   'circle',
   'ellipse',
   'foreignobject',
@@ -562,7 +619,7 @@ const renderedSvgElementSelector = [
   'rect',
   'text',
   'use'
-].join(',')
+])
 
 function readEmptyRenderedPageIdentities(rootElement: HTMLElement): Set<string> {
   const svg = rootElement.firstElementChild
@@ -571,17 +628,37 @@ function readEmptyRenderedPageIdentities(rootElement: HTMLElement): Set<string> 
   }
 
   const emptyPageIdentities = new Set<string>()
-  const pages = [...svg.children].filter(
-    (element): element is SVGElement =>
-      element instanceof SVGElement && element.classList.contains('typst-page')
-  )
+  const pages = readDirectTypstSvgPages(svg)
   for (const [pageIndex, page] of pages.entries()) {
-    const hasRenderedContent = page.querySelector(renderedSvgElementSelector) !== null
+    const hasRenderedContent = hasRenderedSvgContent(page)
     if (!hasRenderedContent) {
       emptyPageIdentities.add(page.getAttribute('data-tid') ?? `page:${pageIndex}`)
     }
   }
   return emptyPageIdentities
+}
+
+function hasRenderedSvgContent(root: SVGElement): boolean {
+  const pendingElements: Element[] = []
+  for (let child = root.lastElementChild; child; child = child.previousElementSibling) {
+    pendingElements.push(child)
+  }
+
+  while (pendingElements.length > 0) {
+    const element = pendingElements.pop()
+    if (!element) continue
+    if (renderedSvgElementNames.has(element.localName.toLowerCase())) {
+      return true
+    }
+    for (
+      let child = element.lastElementChild;
+      child;
+      child = child.previousElementSibling
+    ) {
+      pendingElements.push(child)
+    }
+  }
+  return false
 }
 
 export function restorePatchedTypstSvgPageOrder(
@@ -615,10 +692,13 @@ export function restorePatchedTypstSvgPageOrder(
     orderedPages.push(page)
   }
 
-  if (orderedPages.length !== [...svg.children].filter(
-    (element) => element.classList.contains('typst-page')
-  ).length) {
+  if (orderedPages.length !== readDirectTypstSvgPages(svg).length) {
     return false
+  }
+
+  const trailingChildren = [...svg.children].slice(-orderedPages.length)
+  if (orderedPages.every((page, index) => page === trailingChildren[index])) {
+    return true
   }
 
   svg.append(...orderedPages)
@@ -628,9 +708,7 @@ export function restorePatchedTypstSvgPageOrder(
 function decorateTypstSvgPages(svg: SVGElement): void {
   removePreviousTypstSvgPageDecoration(svg)
 
-  const pages = [...svg.children]
-    .filter((element): element is SVGElement => element instanceof SVGElement)
-    .filter((element) => element.classList.contains('typst-page'))
+  const pages = readDirectTypstSvgPages(svg)
     .map((element, index) => {
       const width = parseFiniteSvgNumber(element.getAttribute('data-page-width'))
       const height = parseFiniteSvgNumber(element.getAttribute('data-page-height'))
@@ -713,12 +791,14 @@ function decorateTypstSvgPages(svg: SVGElement): void {
 }
 
 function removePreviousTypstSvgPageDecoration(svg: SVGElement): void {
-  for (const element of [
-    ...svg.querySelectorAll(
-      '.typst-page-inner, .typst-page-outer, clipPath[data-tylina-svg-page-decoration="clip"]'
-    )
-  ]) {
-    element.remove()
+  for (const element of [...svg.children]) {
+    const isPageRect =
+      element.classList.contains('typst-page-inner') ||
+      element.classList.contains('typst-page-outer')
+    const isPageClip =
+      element.localName === 'clipPath' &&
+      element.getAttribute('data-tylina-svg-page-decoration') === 'clip'
+    if (isPageRect || isPageClip) element.remove()
   }
 }
 
@@ -730,7 +810,7 @@ function readDecoratedSvgDocumentLayout(
     return null
   }
 
-  const pages = [...svg.querySelectorAll('.typst-page')]
+  const pages = readDirectTypstSvgPages(svg)
     .map((element, pageOrderIndex): IncrementalSvgPageInfo | null => {
       if (!(element instanceof SVGElement)) {
         return null
@@ -782,6 +862,13 @@ function readDecoratedSvgDocumentLayout(
       height: documentHeight
     }
   }
+}
+
+function readDirectTypstSvgPages(svg: SVGElement): SVGElement[] {
+  return [...svg.children].filter(
+    (element): element is SVGElement =>
+      element instanceof SVGElement && element.classList.contains('typst-page')
+  )
 }
 
 function parseFiniteSvgNumber(value: string | null): number | null {

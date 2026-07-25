@@ -1,0 +1,70 @@
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { test } from 'node:test'
+
+import {
+  formatBenchmarkHelp,
+  parseBenchmarkArguments
+} from './cli.mjs'
+
+test('parses a focused Electron trace configuration', () => {
+  assert.deepEqual(
+    parseBenchmarkArguments([
+      '--',
+      '--suites=electron',
+      '--fixtures=paper,touying',
+      '--samples=8',
+      '--electron-mode=dev',
+      '--trace-dir=.benchmarks/custom-traces'
+    ]),
+    {
+      help: false,
+      suites: ['electron'],
+      fixtureIds: ['paper', 'touying'],
+      samples: '8',
+      profile: 'release',
+      outputPath: undefined,
+      update: false,
+      trace: true,
+      traceDirectory: '.benchmarks/custom-traces',
+      electronMode: 'dev',
+      workspaceModes: undefined
+    }
+  )
+})
+
+test('rejects unknown, missing-value, duplicate, and unsupported options', () => {
+  assert.throws(
+    () => parseBenchmarkArguments(['--wat']),
+    /Unknown benchmark option/u
+  )
+  assert.throws(
+    () => parseBenchmarkArguments(['--samples']),
+    /requires a value/u
+  )
+  assert.throws(
+    () => parseBenchmarkArguments(['--fixtures=paper,paper']),
+    /must not contain duplicates/u
+  )
+  assert.throws(
+    () => parseBenchmarkArguments(['--workspace-modes=memory,remote']),
+    /unsupported values: remote/u
+  )
+})
+
+test('formats discoverable help without starting a benchmark suite', () => {
+  const formatted = formatBenchmarkHelp({ fixtureIds: ['small', 'paper'] })
+  assert.match(formatted, /--suites=LIST/u)
+  assert.match(formatted, /available: small, paper/u)
+
+  const output = execFileSync(
+    process.execPath,
+    ['benchmarks/run.mjs', '--help'],
+    {
+      cwd: new URL('../..', import.meta.url),
+      encoding: 'utf8'
+    }
+  )
+  assert.match(output, /Tylina performance benchmark runner/u)
+  assert.doesNotMatch(output, /\[sidecar\]/u)
+})

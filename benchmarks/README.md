@@ -1,0 +1,174 @@
+# Tylina performance benchmarks
+
+The benchmark system separates compiler/provider work, SVG DOM work, and real-window
+interaction. A fast mock or isolated function is not evidence that Document editing is
+responsive, so changes that affect visible interaction should use all relevant layers.
+
+## Suites
+
+| Suite | Environment | What it measures |
+| --- | --- | --- |
+| `sidecar` | Real long-lived Rust sidecar | Cold/warm compile + IPC, mapping, target, prefix, context, and selection queries |
+| `renderer` | Real sidecar + production renderer in Happy DOM | Incremental frame compile, apply, definition synchronization, and renderer phases |
+| `electron` | Real Electron window driven through CDP | Canonical input acceptance, visible preview, selection, viewport behavior, renderer phases, and sidecar phases |
+
+Happy DOM does not model Chromium layout, style, paint, or compositing cost. Use it to
+isolate renderer algorithms, then use the Electron suite for user-visible conclusions.
+
+## Electron interaction contracts
+
+The Electron suite measures both timing and bounded work in a real production window.
+Each action starts from an observed canonical revision and checks the resulting editor
+state, rather than treating a DOM mutation as proof that an edit succeeded.
+
+- ordinary input, Backspace, and keyboard selection measure one user action at a time;
+- the input burst sends four key pairs without waiting between pairs, then requires
+  exactly four new source revisions and the exact four-code-unit caret movement;
+- compilation may coalesce intermediate burst revisions, but canonical input may not be
+  dropped, merged, or reordered;
+- paste dispatches the real Document clipboard path, requires one canonical revision,
+  and verifies that the exact inserted UTF-16 range remains selected;
+- Chromium IME composition measures preedit preview and commit separately: preedit must
+  keep the canonical revision unchanged, while commit advances it exactly once and keeps
+  the rendered preedit caret;
+- every source action records retained previous-preview states while compilation is
+  pending, but fails if an older artifact is published after the final matching preview;
+- pointer drag has burst, single-move, and paced variants; every variant requires bounded
+  hit and selection-box requests, with settled semantic inspection at most once;
+- pointer cleanup happens after the measured action and its sidecar samples are discarded.
+
+The CDP IME scenario exercises Chromium's real composition event boundary and Tylina's
+real input bridge. It does not replace the separate macOS system-IME matrix for candidate
+window placement, selection, cancellation, or post-commit platform behavior.
+
+Paced pointer events are sent through awaited CDP calls. Their dispatch wall time includes
+CDP round trips and is not a literal model of hardware pointer latency. Use that scenario
+to validate work bounds and application response after each move; use Chromium trace
+segments to investigate handler, style, layout, paint, and compositing cost.
+
+Phase metrics use `Total:<phase>` for the cumulative time spent in a phase during one
+measured action and `Samples:<phase>` for the number of phase observations in that action.
+The count matters: a small individual query can still be expensive when stale work repeats.
+Paste also records per-action sidecar totals so a cold package, font, or glyph compile is
+distinguishable from renderer, feedback, and repeated-request cost.
+
+## Running
+
+Build the release sidecar and run the default sidecar and renderer suites:
+
+```sh
+pnpm bench
+```
+
+Run a focused comparison:
+
+```sh
+pnpm bench -- --fixtures=paper,paper-generated --samples=10
+```
+
+Build the desktop app and run a real Electron window:
+
+```sh
+pnpm bench:electron -- --fixtures=paper,touying --samples=8
+```
+
+List every option and fixture id without starting a suite:
+
+```sh
+pnpm bench -- --help
+```
+
+The generic Node entry point assumes its required sidecar and desktop artifacts already
+exist. Prefer the package scripts above when starting from a clean checkout.
+
+The top-level runner prints a compact metric summary and writes the complete protocol
+payload to the JSON report. Child-suite protocol records are not copied into terminal
+output. When a child process fails, the runner preserves a bounded diagnostic tail instead
+of flooding the terminal with an entire trace or report.
+
+## Reports and baselines
+
+An ordinary run writes `.benchmarks/current.json`. This directory is ignored because
+traces, screenshots, and exploratory reports are machine-local diagnostics.
+
+`pnpm bench:update` writes
+`benchmarks/results/<platform>-<architecture>-<profile>.json`. Updating a tracked
+baseline is always explicit. A report records:
+
+- commit, branch, and dirty-worktree state;
+- OS, CPU, memory, Node, V8, profile, suite, and environment;
+- fixture source hash and dimensions;
+- sample count, p50, p95, minimum, maximum, and metric unit.
+
+Comparisons require the same suite variant, profile, and fixture source hash. This avoids
+presenting a changed fixture or a debug/release mismatch as a performance delta. Reports
+are diagnostic and do not create noisy fixed-threshold CI failures.
+
+Correctness and bounded-work invariants are different: the benchmark command fails when
+an edit loses or reorders canonical revisions, moves the caret incorrectly, cannot produce
+the required rendered state, or exceeds the documented pointer request bounds.
+
+Before updating a baseline:
+
+1. use a release sidecar and a plugged-in, thermally stable machine;
+2. close other CPU-heavy applications;
+3. run the focused command at least twice and inspect p50 and p95 stability;
+4. verify correctness tests and the visible interaction before accepting a faster result;
+5. use at least ten samples for a baseline unless the fixture is prohibitively expensive.
+
+## Fixtures
+
+Fixtures live in `apps/desktop/tests/fixtures/performance` and are catalogued in
+`benchmarks/fixtures.json`. They cover:
+
+- a small document and a compact multi-page document;
+- a linear paper with a large rendered-selection stress target;
+- repeated generated content;
+- a Touying deck with reusable SVG definitions;
+- Lilaq charts and Fletcher diagrams.
+
+Every fixture has one explicit edit marker. A stress-selection marker is optional.
+Markers only choose repeatable benchmark positions; production behavior must still use
+real Typst/Tinymist mapping and never inspect fixture text.
+
+The Electron suite resolves a marker's explicit source offset through the real document
+intelligence provider and rendered source mapping before clicking the page. A fixed visual
+grid is only a benchmark-driver fallback when no rendered position is available; it is
+never a production semantic path.
+
+The renderer suite measures ordinary ASCII edits and a separate sequence of unique CJK
+characters. The latter forces new glyph definitions through incremental frames instead
+of repeatedly exercising an already-cached glyph.
+
+When adding a fixture, keep it deterministic, commit all required resources, and state
+its minimum page count and mapping shape. Do not depend on `local/` checkouts.
+
+## Profiling
+
+Capture a Chromium trace from the Electron suite:
+
+```sh
+pnpm bench:electron -- --fixtures=touying --samples=5 --trace
+```
+
+The trace is written under `.benchmarks/traces` by default and can be loaded in Perfetto.
+Trace capture changes timing, so trace reports are intentionally not compared with
+ordinary baselines.
+
+Use suite phases to narrow the owner before changing code:
+
+- high sidecar compile/query time: inspect Tinymist/Typst session and provider indexes;
+- low sidecar time but high `applyFrame`: inspect frame merge, SVG parse/patch, incoming
+  definition synchronization, and page decoration;
+- low renderer phases but high Electron preview latency: inspect scheduling, browser
+  layout/paint, detached roots, and stale-result handling;
+- rapid pointer interactions: verify latest-only UI request queues so the sequential
+  sidecar cannot accumulate obsolete hover or drag queries.
+
+`fullReferenceAudit` deliberately scans the whole rendered SVG and is only a diagnostic
+measurement. Production input must preserve existing definition nodes and synchronize
+definitions carried by the incoming frame; it must not run a document-wide reference
+audit or export a full-session SVG for every new glyph.
+
+Do not optimize a single maximum in isolation. Confirm a repeatable p50/p95 change and
+retain a state or correctness regression test for every behavioral fix.

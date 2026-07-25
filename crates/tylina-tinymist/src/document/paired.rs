@@ -1,6 +1,5 @@
 use std::ops::Range;
 
-use tinymist_std::typst::TypstDocument;
 use typst::syntax::{LinkedNode, Source, SyntaxKind, ast};
 
 use super::target::{
@@ -8,6 +7,7 @@ use super::target::{
 };
 use crate::{
     SourceMappingError,
+    rendered::RenderedSourceCoverage,
     source::{
         nearest_char_boundary, next_char_boundary, position_for_offset, previous_char_boundary,
     },
@@ -39,7 +39,7 @@ pub(crate) fn document_paired_target_for_node(
 pub(crate) fn document_paired_deletion_boundary_target(
     source: &Source,
     file_path: &str,
-    doc: &TypstDocument,
+    rendered_coverage: &RenderedSourceCoverage,
     root: &LinkedNode,
     caret_offset: usize,
     direction: crate::types::DocumentTargetDirection,
@@ -56,7 +56,7 @@ pub(crate) fn document_paired_deletion_boundary_target(
     document_target_for_semantic_node(
         source,
         file_path,
-        doc,
+        rendered_coverage,
         &target_node,
         caret_offset,
         true,
@@ -108,7 +108,7 @@ fn document_paired_target_node_at_deletion_boundary<'a>(
 pub(crate) fn document_paired_navigation_boundary_target(
     source: &Source,
     file_path: &str,
-    doc: &TypstDocument,
+    rendered_coverage: &RenderedSourceCoverage,
     root: &LinkedNode,
     candidate_offset: usize,
     context: DocumentTargetContext,
@@ -138,7 +138,7 @@ pub(crate) fn document_paired_navigation_boundary_target(
     document_target_for_semantic_node(
         source,
         file_path,
-        doc,
+        rendered_coverage,
         &target_node,
         candidate_offset,
         true,
@@ -149,7 +149,7 @@ pub(crate) fn document_paired_navigation_boundary_target(
 pub(crate) fn document_paired_target_for_context(
     source: &Source,
     file_path: &str,
-    doc: &TypstDocument,
+    rendered_coverage: &RenderedSourceCoverage,
     root: &LinkedNode,
     context: DocumentTargetContext,
 ) -> Result<Option<DocumentTarget>, SourceMappingError> {
@@ -162,7 +162,7 @@ pub(crate) fn document_paired_target_for_context(
     document_target_for_semantic_node(
         source,
         file_path,
-        doc,
+        rendered_coverage,
         &target_node,
         selected_range.start,
         true,
@@ -173,7 +173,7 @@ pub(crate) fn document_paired_target_for_context(
 pub(crate) fn document_paired_selection_target(
     source: &Source,
     file_path: &str,
-    doc: &TypstDocument,
+    rendered_coverage: &RenderedSourceCoverage,
     root: &LinkedNode,
     current_range: &Range<usize>,
     proposed_range: &Range<usize>,
@@ -186,7 +186,7 @@ pub(crate) fn document_paired_selection_target(
         return document_target_for_semantic_node(
             source,
             file_path,
-            doc,
+            rendered_coverage,
             &target_node,
             candidate_offset,
             true,

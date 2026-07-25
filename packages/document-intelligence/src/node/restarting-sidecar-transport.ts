@@ -2,6 +2,7 @@ import {
   spawn,
   type ChildProcessWithoutNullStreams
 } from 'node:child_process'
+import { performance } from 'node:perf_hooks'
 import { createInterface, type Interface } from 'node:readline'
 
 import type {
@@ -17,6 +18,20 @@ export interface RestartingSidecarTransport {
   request(request: SidecarRequest): Promise<unknown>
   dispose(): void
 }
+
+export interface SidecarTransportPerformanceSample {
+  sequence: number
+  queryKind: SidecarRequest['query']['kind']
+  sourceRevision: number
+  startedAtMs: number
+  completedAtMs: number
+  durationMs: number
+  succeeded: boolean
+}
+
+export type SidecarTransportPerformanceObserver = (
+  sample: SidecarTransportPerformanceSample
+) => void
 
 interface SidecarProcess {
   child: ChildProcessWithoutNullStreams
@@ -37,14 +52,17 @@ export function createRestartingSidecarTransport({
   command,
   args = [],
   cwd,
-  restartAttempts = DEFAULT_RESTART_ATTEMPTS
+  restartAttempts = DEFAULT_RESTART_ATTEMPTS,
+  performanceObserver
 }: {
   command: string
   args?: string[]
   cwd?: string
   restartAttempts?: number
+  performanceObserver?: SidecarTransportPerformanceObserver
 }): RestartingSidecarTransport {
   let nextRequestId = 1
+  let nextPerformanceSequence = 1
   let currentProcess: SidecarProcess | null = null
   let disposed = false
   const maxRestartAttempts = Number.isFinite(restartAttempts)
@@ -192,8 +210,36 @@ export function createRestartingSidecarTransport({
     throw new Error('Tinymist sidecar request failed')
   }
 
+  async function requestWithPerformance(request: SidecarRequest): Promise<unknown> {
+    const sequence = nextPerformanceSequence++
+    const startedAt = performance.now()
+    let succeeded = false
+    try {
+      const response = await requestWithRestart(request)
+      succeeded = true
+      return response
+    } finally {
+      const completedAt = performance.now()
+      try {
+        performanceObserver?.({
+          sequence,
+          queryKind: request.query.kind,
+          sourceRevision: request.workspace.sourceRevision,
+          startedAtMs: startedAt,
+          completedAtMs: completedAt,
+          durationMs: completedAt - startedAt,
+          succeeded
+        })
+      } catch {
+        // Profiling must never change provider behavior.
+      }
+    }
+  }
+
   return {
-    request: requestWithRestart,
+    request: performanceObserver
+      ? requestWithPerformance
+      : requestWithRestart,
     dispose() {
       if (disposed) return
       disposed = true

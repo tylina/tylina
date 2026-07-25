@@ -32,6 +32,7 @@ afterEach(() => {
     for (const root of mountedRoots.splice(0)) root.unmount()
   })
   rendererModule.create.mockReset()
+  delete window.__tylinaIncrementalSvgPerformanceObserver
 })
 
 describe('PreviewPane incremental renderer lifecycle', () => {
@@ -95,6 +96,26 @@ describe('PreviewPane incremental renderer lifecycle', () => {
       clearRoot: false
     })
     expect(onResult).not.toHaveBeenCalled()
+  })
+
+  test('forwards the opt-in benchmark observer only when the window installs it', async () => {
+    const performanceObserver = vi.fn()
+    window.__tylinaIncrementalSvgPerformanceObserver = performanceObserver
+    const renderer = createRenderer()
+    rendererModule.create.mockResolvedValue(renderer)
+    const container = document.createElement('div')
+    const root = createRoot(container)
+    mountedRoots.push(root)
+
+    await act(async () => {
+      root.render(createPreviewPane(vi.fn(), vi.fn()))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    expect(rendererModule.create).toHaveBeenCalledWith(expect.objectContaining({
+      performanceObserver
+    }))
   })
 })
 

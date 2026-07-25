@@ -103,6 +103,42 @@ describe('incremental SVG DOM renderer lifecycle', () => {
     expect(rendererApi.svg_data).toHaveBeenCalledOnce()
   })
 
+  test('preserves incoming definition updates without full-session recovery', async () => {
+    const session = createSinglePageSession()
+    let renderCount = 0
+    const rendererApi = {
+      create_session: () => session,
+      reset: () => undefined,
+      manipulate_data: () => undefined,
+      render_svg_diff: vi.fn(() => {
+        renderCount += 1
+        return renderCount === 1
+          ? createReferencedPageSvg(['present'], ['present'])
+          : createReferencedPageSvg(['missing'], ['present', 'missing'])
+      }),
+      svg_data: vi.fn(() => {
+        throw new Error('Definition updates must not require a full-session SVG')
+      })
+    }
+    const rootElement = document.createElement('div')
+    const phases: string[] = []
+    const renderer = await createIncrementalSvgDomRenderer({
+      rootElement,
+      renderer: rendererApi as never,
+      performanceObserver: (sample) => phases.push(sample.phase)
+    })
+    renderers.push(renderer)
+
+    await renderer.applyFrame(frame(1, 'new', 'initial-definitions'))
+    await renderer.applyFrame(frame(2, 'diff-v1', 'new-definition'))
+
+    expect(rootElement.querySelector('#present')).not.toBeNull()
+    expect(rootElement.querySelector('#missing')).not.toBeNull()
+    expect(rendererApi.svg_data).not.toHaveBeenCalled()
+    expect(phases).toContain('synchronize-local-definitions')
+    expect(phases).not.toContain('recover-svg')
+  })
+
   test('recovers an incomplete new-frame diff from the full render session', async () => {
     const session = {
       doc_width: 200,
@@ -407,6 +443,23 @@ function createSinglePageSession() {
     },
     free() {}
   }
+}
+
+function createReferencedPageSvg(
+  definitionIds: string[],
+  referenceIds: string[]
+): string {
+  const definitions = definitionIds
+    .map((id) => `<path id="${id}" d="M 0 0 L 1 1"/>`)
+    .join('')
+  const references = referenceIds
+    .map((id) => `<use href="#${id}"/>`)
+    .join('')
+  return '<svg xmlns="http://www.w3.org/2000/svg">' +
+    `<defs class="glyph">${definitions}</defs>` +
+    '<defs class="clip-path"></defs><style data-reuse="1"></style>' +
+    '<g class="typst-page" data-tid="page-0" ' +
+    `data-page-width="200" data-page-height="100">${references}</g></svg>`
 }
 
 function createSizedPageSvg(widths: number[], height = 100): string {

@@ -1,15 +1,12 @@
-use std::ops::Range;
-
-use tinymist_std::typst::TypstDocument;
 use typst::syntax::{LinkedNode, Source, SyntaxKind};
 
-use super::target::{
-    document_target_kind_for_node_range, document_target_semantic_node_for_node,
-    document_target_source_range,
+use super::{
+    target::{document_target_semantic_node_for_node, document_target_source_range},
+    target_visibility::document_target_kind_for_node_range,
 };
 use crate::{
     SourceMappingError,
-    rendered::rendered_exact_selection_boxes_for_source_range,
+    rendered::RenderedSourceCoverage,
     source::position_for_offset,
     types::{DocumentTargetKind, SourceRange},
 };
@@ -17,10 +14,11 @@ use crate::{
 pub(crate) fn document_prefix_range(
     source: &Source,
     file_path: &str,
-    doc: &TypstDocument,
+    rendered_coverage: &RenderedSourceCoverage,
 ) -> Result<SourceRange, SourceMappingError> {
     let root = LinkedNode::new(source.root());
-    let end = first_visual_or_coarse_start(doc, source, &root).unwrap_or(source.text().len());
+    let end = first_visual_or_coarse_start(source, &root, rendered_coverage)
+        .unwrap_or(source.text().len());
 
     Ok(SourceRange {
         file_path: file_path.to_owned(),
@@ -30,14 +28,14 @@ pub(crate) fn document_prefix_range(
 }
 
 fn first_visual_or_coarse_start(
-    doc: &TypstDocument,
     source: &Source,
     node: &LinkedNode,
+    rendered_coverage: &RenderedSourceCoverage,
 ) -> Option<usize> {
     for child in node.children() {
         if let Some(semantic_node) = document_target_semantic_node_for_node(&child) {
             let range = document_target_source_range(&semantic_node);
-            match document_target_kind_for_node_range(doc, source, &semantic_node, &range) {
+            match document_target_kind_for_node_range(&semantic_node, &range, rendered_coverage) {
                 DocumentTargetKind::InvisibleSource => continue,
                 DocumentTargetKind::VisibleStructure | DocumentTargetKind::ProviderCoarse => {
                     return Some(range.start);
@@ -51,22 +49,14 @@ fn first_visual_or_coarse_start(
         }
 
         let range = child.range();
-        if source_range_has_exact_rendered_output(doc, source, &range) {
+        if rendered_coverage.has_exact_output(&range) {
             return Some(range.start);
         }
 
-        if let Some(start) = first_visual_or_coarse_start(doc, source, &child) {
+        if let Some(start) = first_visual_or_coarse_start(source, &child, rendered_coverage) {
             return Some(start);
         }
     }
 
     None
-}
-
-fn source_range_has_exact_rendered_output(
-    doc: &TypstDocument,
-    source: &Source,
-    range: &Range<usize>,
-) -> bool {
-    !rendered_exact_selection_boxes_for_source_range(doc, source, range.start, range.end).is_empty()
 }

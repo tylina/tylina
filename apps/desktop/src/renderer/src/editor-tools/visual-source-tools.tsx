@@ -29,7 +29,8 @@ export function useVisualSourceTools({
   editorStateRef,
   setEditorState,
   sourceRepository,
-  restorePrefixFocus
+  restorePrefixFocus,
+  selectionInspectionSuspended
 }: {
   showApi: EditorToolsApi | undefined
   documentIntelligence: TylinaApi['documentIntelligence'] | undefined
@@ -41,6 +42,7 @@ export function useVisualSourceTools({
   setEditorState: Dispatch<SetStateAction<EditorState>>
   sourceRepository(): MonacoWorkspaceSourceRepository
   restorePrefixFocus(): void
+  selectionInspectionSuspended: boolean
 }) {
   const shared = {
     showApi,
@@ -50,7 +52,8 @@ export function useVisualSourceTools({
     editorStateRef,
     setEditorState,
     sourceRepository,
-    restorePrefixFocus
+    restorePrefixFocus,
+    selectionInspectionSuspended
   }
   const quiver = useQuiverController(shared)
   const math = useMathEditorController({ ...shared, mathConversionMode })

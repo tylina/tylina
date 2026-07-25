@@ -1,7 +1,13 @@
-use std::path::Path;
+use std::{
+    collections::HashMap,
+    path::Path,
+    sync::{Arc, Mutex, OnceLock},
+};
 
 use crate::{
-    MemoryWorkspace, SourceMappingError, world,
+    MemoryWorkspace, SourceMappingError,
+    rendered::RenderedSourceCoverage,
+    world,
     world::{TylinaCompilerFeat, TylinaUniverse},
 };
 use tinymist_project::CompiledArtifact;
@@ -10,7 +16,10 @@ use tinymist_world::{
     CompileSignal, CompileSnapshot, ProjectInsId, WorldComputeGraph, mock::MockWorldChangeExt,
     vfs::mock::MockWorkspace,
 };
-use typst::foundations::Bytes;
+use typst::{
+    foundations::Bytes,
+    syntax::{FileId, Source},
+};
 
 pub struct TinymistSourceMapper;
 
@@ -22,6 +31,7 @@ pub struct TinymistSourceSession {
 
 pub struct CompiledMappingSnapshot {
     pub(crate) artifact: CompiledArtifact<TylinaCompilerFeat>,
+    rendered_source_coverage: Mutex<HashMap<FileId, Arc<OnceLock<Arc<RenderedSourceCoverage>>>>>,
 }
 
 impl TinymistSourceMapper {
@@ -110,6 +120,98 @@ impl TinymistSourceSession {
 
         self.latest_success_doc = artifact.doc.clone();
 
-        Ok(CompiledMappingSnapshot { artifact })
+        Ok(CompiledMappingSnapshot {
+            artifact,
+            rendered_source_coverage: Mutex::new(HashMap::new()),
+        })
+    }
+}
+
+impl CompiledMappingSnapshot {
+    pub(crate) fn rendered_source_coverage(
+        &self,
+        document: &TypstDocument,
+        source: &Source,
+    ) -> Arc<RenderedSourceCoverage> {
+        let source_id = source.id();
+        let coverage = self
+            .rendered_source_coverage
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .entry(source_id)
+            .or_insert_with(|| Arc::new(OnceLock::new()))
+            .clone();
+        coverage
+            .get_or_init(|| Arc::new(RenderedSourceCoverage::new(document, source)))
+            .clone()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use super::*;
+
+    const MAIN_FILE: &str = "/workspace/main.typ";
+
+    #[test]
+    fn reuses_rendered_source_coverage_within_one_compiled_snapshot() {
+        let snapshot = TinymistSourceMapper::compile(
+            MemoryWorkspace::new("/workspace", MAIN_FILE)
+                .with_file(MAIN_FILE, "= Heading\n\nBody.\n"),
+        )
+        .expect("fixture should compile");
+        let document = snapshot
+            .artifact
+            .success_doc()
+            .expect("fixture should have a document");
+        let source = snapshot
+            .artifact
+            .world()
+            .source_by_path(Path::new(MAIN_FILE))
+            .expect("fixture source should resolve");
+
+        let first = snapshot.rendered_source_coverage(&document, &source);
+        let second = snapshot.rendered_source_coverage(&document, &source);
+
+        assert!(Arc::ptr_eq(&first, &second));
+    }
+
+    #[test]
+    fn starts_a_fresh_rendered_source_coverage_cache_after_compile() {
+        let mut session = TinymistSourceSession::new(
+            MemoryWorkspace::new("/workspace", MAIN_FILE)
+                .with_file(MAIN_FILE, "= First\n\nBody.\n"),
+        )
+        .expect("fixture session should initialize");
+        let first_snapshot = session.compile().expect("first fixture should compile");
+        let first_document = first_snapshot
+            .artifact
+            .success_doc()
+            .expect("first fixture should have a document");
+        let first_source = first_snapshot
+            .artifact
+            .world()
+            .source_by_path(Path::new(MAIN_FILE))
+            .expect("first fixture source should resolve");
+        let first = first_snapshot.rendered_source_coverage(&first_document, &first_source);
+
+        session
+            .update_file(MAIN_FILE, "= Second\n\nChanged body.\n")
+            .expect("fixture should update");
+        let second_snapshot = session.compile().expect("second fixture should compile");
+        let second_document = second_snapshot
+            .artifact
+            .success_doc()
+            .expect("second fixture should have a document");
+        let second_source = second_snapshot
+            .artifact
+            .world()
+            .source_by_path(Path::new(MAIN_FILE))
+            .expect("second fixture source should resolve");
+        let second = second_snapshot.rendered_source_coverage(&second_document, &second_source);
+
+        assert!(!Arc::ptr_eq(&first, &second));
     }
 }

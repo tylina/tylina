@@ -102,7 +102,10 @@ export type {
   SourceRangeRequest
 } from './sidecar-request'
 import { convertSourceEditPlanResponse } from './source-edit-plan-response'
-import { createRestartingSidecarTransport } from './restarting-sidecar-transport'
+import {
+  createRestartingSidecarTransport,
+  type SidecarTransportPerformanceObserver
+} from './restarting-sidecar-transport'
 
 export interface RenderedPosition extends PagePoint {
   pageIndex: number
@@ -137,6 +140,7 @@ export interface TinymistSidecarClientOptions {
   args?: string[]
   cwd?: string
   restartAttempts?: number
+  performanceObserver?: SidecarTransportPerformanceObserver
 }
 
 export interface TinymistSidecarProvider extends DocumentIntelligenceProvider {

@@ -8,7 +8,7 @@ use typst::{
 };
 
 use crate::{
-    rendered::{rendered_caret_positions_for_source_offset, text_caret_bottom_y},
+    rendered::{RenderedSourceCoverage, text_caret_bottom_y},
     source::{
         normalize_source_range, range_contains_range, range_intersects, selection_probe_offset,
         source_range_with_leading_code_marker,
@@ -201,6 +201,7 @@ fn should_include_selection_ladder_range(range: &Range<usize>, selection: &Range
 pub(crate) fn rendered_selection_boxes_for_source_range(
     document: &TypstDocument,
     source: &Source,
+    rendered_coverage: &RenderedSourceCoverage,
     start_offset: usize,
     end_offset: usize,
 ) -> Vec<RenderedSelectionBox> {
@@ -217,162 +218,111 @@ pub(crate) fn rendered_selection_boxes_for_source_range(
         return Vec::new();
     }
     let fallback_ranges = selection_ladder_ranges_for_source_range(source, range.start, range.end);
-    let page_filter = source_range_page_filter(document, source, &range);
+    let page_filter = rendered_coverage.page_filter(&range);
+    let pages = paged_doc.pages();
 
     let mut boxes = Vec::new();
-    for (page_index, page) in paged_doc.pages().iter().enumerate() {
-        let mut item_bounds = source_range_bounds_in_frame(
-            &page.frame,
-            source.id(),
-            source,
-            &range,
-            SourceRangeBoundsMode::Exact,
-        );
-        if item_bounds.is_empty() {
-            item_bounds = source_range_bounds_in_frame(
-                &page.frame,
-                source.id(),
+    if let Some((start_page, end_page)) = page_filter {
+        let end_page = end_page.min(pages.len().saturating_sub(1));
+        for page_index in start_page..=end_page {
+            boxes.extend(selection_boxes_for_page(
+                page_index,
+                &pages[page_index].frame,
                 source,
                 &range,
-                SourceRangeBoundsMode::ContainingSpanFallback,
-            );
+                &fallback_ranges,
+            ));
         }
-        if item_bounds.is_empty() {
-            for fallback_range in &fallback_ranges {
+        if !boxes.is_empty() {
+            sort_selection_boxes(&mut boxes);
+            return boxes;
+        }
+
+        for (page_index, page) in pages.iter().enumerate() {
+            if page_index >= start_page && page_index <= end_page {
+                continue;
+            }
+            boxes.extend(selection_boxes_for_page(
+                page_index,
+                &page.frame,
+                source,
+                &range,
+                &fallback_ranges,
+            ));
+        }
+    } else {
+        for (page_index, page) in pages.iter().enumerate() {
+            boxes.extend(selection_boxes_for_page(
+                page_index,
+                &page.frame,
+                source,
+                &range,
+                &fallback_ranges,
+            ));
+        }
+    }
+
+    sort_selection_boxes(&mut boxes);
+    boxes
+}
+
+fn selection_boxes_for_page(
+    page_index: usize,
+    frame: &Frame,
+    source: &Source,
+    range: &Range<usize>,
+    fallback_ranges: &[Range<usize>],
+) -> Vec<RenderedSelectionBox> {
+    let mut item_bounds = source_range_bounds_in_frame(
+        frame,
+        source.id(),
+        source,
+        range,
+        SourceRangeBoundsMode::Exact,
+    );
+    if item_bounds.is_empty() {
+        item_bounds = source_range_bounds_in_frame(
+            frame,
+            source.id(),
+            source,
+            range,
+            SourceRangeBoundsMode::ContainingSpanFallback,
+        );
+    }
+    if item_bounds.is_empty() {
+        for fallback_range in fallback_ranges {
+            item_bounds = source_range_bounds_in_frame(
+                frame,
+                source.id(),
+                source,
+                fallback_range,
+                SourceRangeBoundsMode::Exact,
+            );
+            if item_bounds.is_empty() {
                 item_bounds = source_range_bounds_in_frame(
-                    &page.frame,
+                    frame,
                     source.id(),
                     source,
                     fallback_range,
-                    SourceRangeBoundsMode::Exact,
+                    SourceRangeBoundsMode::ContainingSpanFallback,
                 );
-                if item_bounds.is_empty() {
-                    item_bounds = source_range_bounds_in_frame(
-                        &page.frame,
-                        source.id(),
-                        source,
-                        fallback_range,
-                        SourceRangeBoundsMode::ContainingSpanFallback,
-                    );
-                }
-                if !item_bounds.is_empty() {
-                    break;
-                }
+            }
+            if !item_bounds.is_empty() {
+                break;
             }
         }
-
-        boxes.extend(group_bounds_into_selection_boxes(page_index, item_bounds).into_iter());
     }
 
-    if let Some((start_page, end_page)) = page_filter {
-        let filtered_boxes = boxes
-            .iter()
-            .copied()
-            .filter(|box_| box_.page_index >= start_page && box_.page_index <= end_page)
-            .collect::<Vec<_>>();
-        if !filtered_boxes.is_empty() {
-            boxes = filtered_boxes;
-        }
-    }
+    group_bounds_into_selection_boxes(page_index, item_bounds)
+}
 
+fn sort_selection_boxes(boxes: &mut [RenderedSelectionBox]) {
     boxes.sort_by(|left, right| {
         left.page_index
             .cmp(&right.page_index)
             .then_with(|| left.y.total_cmp(&right.y))
             .then_with(|| left.x.total_cmp(&right.x))
     });
-    boxes
-}
-
-pub(crate) fn rendered_exact_selection_boxes_for_source_range(
-    document: &TypstDocument,
-    source: &Source,
-    start_offset: usize,
-    end_offset: usize,
-) -> Vec<RenderedSelectionBox> {
-    let TypstDocument::Paged(paged_doc) = document else {
-        return Vec::new();
-    };
-
-    let range = if start_offset <= end_offset {
-        start_offset..end_offset
-    } else {
-        end_offset..start_offset
-    };
-    if range.start == range.end {
-        return Vec::new();
-    }
-
-    let mut boxes = Vec::new();
-    for (page_index, page) in paged_doc.pages().iter().enumerate() {
-        let item_bounds = source_range_bounds_in_frame(
-            &page.frame,
-            source.id(),
-            source,
-            &range,
-            SourceRangeBoundsMode::Exact,
-        );
-        boxes.extend(group_bounds_into_selection_boxes(page_index, item_bounds).into_iter());
-    }
-
-    boxes
-}
-
-pub(crate) fn rendered_containing_selection_boxes_for_source_range(
-    document: &TypstDocument,
-    source: &Source,
-    start_offset: usize,
-    end_offset: usize,
-) -> Vec<RenderedSelectionBox> {
-    let TypstDocument::Paged(paged_doc) = document else {
-        return Vec::new();
-    };
-
-    let range = if start_offset <= end_offset {
-        start_offset..end_offset
-    } else {
-        end_offset..start_offset
-    };
-    if range.start == range.end {
-        return Vec::new();
-    }
-
-    let mut boxes = Vec::new();
-    for (page_index, page) in paged_doc.pages().iter().enumerate() {
-        let item_bounds = source_range_bounds_in_frame(
-            &page.frame,
-            source.id(),
-            source,
-            &range,
-            SourceRangeBoundsMode::ContainingSpanFallback,
-        );
-        boxes.extend(group_bounds_into_selection_boxes(page_index, item_bounds).into_iter());
-    }
-
-    boxes
-}
-
-fn source_range_page_filter(
-    document: &TypstDocument,
-    source: &Source,
-    source_range: &Range<usize>,
-) -> Option<(usize, usize)> {
-    let mut page_indexes =
-        rendered_caret_positions_for_source_offset(document, source, source_range.start)
-            .into_iter()
-            .map(|point| point.page_index)
-            .collect::<Vec<_>>();
-
-    let end_offset = source_range.end.saturating_sub(1);
-    page_indexes.extend(
-        rendered_caret_positions_for_source_offset(document, source, end_offset)
-            .into_iter()
-            .map(|point| point.page_index),
-    );
-
-    let start_page = page_indexes.iter().min().copied()?;
-    let end_page = page_indexes.iter().max().copied()?;
-    Some((start_page, end_page))
 }
 
 fn source_range_bounds_in_frame(

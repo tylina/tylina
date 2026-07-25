@@ -117,6 +117,8 @@ import {
 } from '../shared/help-documents'
 
 const isDev = !app.isPackaged
+const userDataOverride = process.env.TYLINA_USER_DATA_DIR?.trim()
+if (userDataOverride) app.setPath('userData', userDataOverride)
 const hasSingleInstanceLock = app.requestSingleInstanceLock()
 if (!hasSingleInstanceLock) app.quit()
 const remoteDebuggingPort = process.env.TYLINA_ELECTRON_REMOTE_DEBUGGING_PORT?.trim()

@@ -1,17 +1,42 @@
 // @vitest-environment happy-dom
 
-import { afterEach, describe, expect, test } from 'vitest'
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
+import { afterEach, describe, expect, test } from 'vitest'
 
-import { createWorkspaceState } from '@tylina/document-intelligence'
-import { createTinymistSidecarClient } from '@tylina/document-intelligence/node'
+import {
+  createWorkspaceState
+} from '@tylina/document-intelligence'
+import {
+  createTinymistSidecarClient
+} from '@tylina/document-intelligence/node'
+import {
+  createDurationSummary,
+  parseSampleCount,
+  type ValueSummary
+} from '../../../benchmarks/lib/statistics.mjs'
 
-import { createIncrementalSvgDomRenderer } from
-  '../src/renderer/src/preview/incremental-svg-dom-renderer'
-import { readMissingLocalSvgReferenceIds } from
-  '../src/renderer/src/preview/typst-svg-dom'
+import {
+  createIncrementalSvgDomRenderer
+} from '../src/renderer/src/preview/incremental-svg-dom-renderer'
+import type {
+  IncrementalSvgDomPerformanceSample,
+  IncrementalSvgDomRenderPhase
+} from '../src/renderer/src/preview/incremental-svg-performance'
+import {
+  readMissingLocalSvgReferenceIds
+} from '../src/renderer/src/preview/typst-svg-dom'
+
+interface BenchmarkFixture {
+  id: string
+  name: string
+  path: string
+  editMarker: string
+  minimumPages: number
+  mappingKind: string
+}
 
 const benchmarkEnabled = process.env.TYLINA_RENDER_BENCHMARK === '1'
 const repoRootPath = decodeURIComponent(new URL('../../../', import.meta.url).pathname)
@@ -24,28 +49,16 @@ const requireFromBenchmark = createRequire(import.meta.url)
 const rendererWasm = readFileSync(
   requireFromBenchmark.resolve('@myriaddreamin/typst-ts-renderer/wasm')
 )
-const sampleCount = readSampleCount(process.env.TYLINA_RENDER_BENCHMARK_SAMPLES)
+const sampleCount = parseSampleCount(process.env.TYLINA_BENCH_SAMPLES)
+const selectedFixtureIds = readSelectedFixtureIds(process.env.TYLINA_BENCH_FIXTURES)
 const mainFilePath = '/workspace/main.typ'
-const fixtures = [
-  {
-    name: 'multipage',
-    path: '../tests/fixtures/performance/multipage.typ',
-    editMarker: 'Multipage edit target',
-    minimumPages: 12
-  },
-  {
-    name: 'paper',
-    path: '../tests/fixtures/performance/paper.typ',
-    editMarker: 'Performance paper edit target',
-    minimumPages: 15
-  },
-  {
-    name: 'touying',
-    path: '../tests/fixtures/performance/touying.typ',
-    editMarker: 'Touying deck edit target',
-    minimumPages: 12
-  }
-] as const
+const fixtures = readFixtures().filter(
+  (fixture) => selectedFixtureIds.length === 0 || selectedFixtureIds.includes(fixture.id)
+)
+const resultPrefix = 'TYLINA_BENCHMARK_RESULT '
+const incrementalGlyphSamples =
+  '天地玄黄宇宙洪荒日月盈昃辰宿列张寒来暑往秋收冬藏闰余成岁律吕调阳' +
+  '云腾致雨露结为霜金生丽水玉出昆冈剑号巨阙珠称夜光果珍李柰菜重芥姜'
 
 const renderers: Array<{ dispose(): void }> = []
 const sidecars: Array<{ dispose(): void }> = []
@@ -58,10 +71,10 @@ afterEach(() => {
 
 describe.skipIf(!benchmarkEnabled)('incremental SVG DOM renderer performance', () => {
   test.each(fixtures)(
-    'reports production renderer p50/p95 for $name',
+    'reports production renderer phases for $id',
     async (fixture) => {
-      const source = readFileSync(new URL(fixture.path, import.meta.url), 'utf8')
-      const editedSource = insertBeforeMarker(source, fixture.editMarker, 'Warm ')
+      const source = readFileSync(resolve(repoRootPath, fixture.path), 'utf8')
+      const editedSource = insertBeforeUniqueMarker(source, fixture.editMarker, 'x')
       const workspace = createWorkspaceState({
         rootPath: '/workspace',
         mainFilePath,
@@ -75,9 +88,20 @@ describe.skipIf(!benchmarkEnabled)('incremental SVG DOM renderer performance', (
       sidecars.push(sidecar)
       const rootElement = document.createElement('div')
       document.body.append(rootElement)
+      const phaseDurations = new Map<IncrementalSvgDomRenderPhase, number[]>()
+      const newGlyphPhaseDurations =
+        new Map<IncrementalSvgDomRenderPhase, number[]>()
+      let activePhaseDurations: Map<IncrementalSvgDomRenderPhase, number[]> | null = null
+      const performanceObserver = (sample: IncrementalSvgDomPerformanceSample): void => {
+        if (!activePhaseDurations) return
+        const durations = activePhaseDurations.get(sample.phase) ?? []
+        durations.push(sample.durationMs)
+        activePhaseDurations.set(sample.phase, durations)
+      }
       const renderer = await createIncrementalSvgDomRenderer({
         rootElement,
-        wasmModule: rendererWasm
+        wasmModule: rendererWasm,
+        performanceObserver
       })
       renderers.push(renderer)
 
@@ -96,9 +120,12 @@ describe.skipIf(!benchmarkEnabled)('incremental SVG DOM renderer performance', (
 
       const compileDurations: number[] = []
       const renderDurations: number[] = []
-      const referenceScanDurations: number[] = []
+      const newGlyphCompileDurations: number[] = []
+      const newGlyphRenderDurations: number[] = []
+      const fullReferenceAuditDurations: number[] = []
       let result = initialResult
 
+      activePhaseDurations = phaseDurations
       for (let index = 0; index < sampleCount; index += 1) {
         const contents = index % 2 === 0 ? editedSource : source
         const revisionWorkspace = {
@@ -119,68 +146,96 @@ describe.skipIf(!benchmarkEnabled)('incremental SVG DOM renderer performance', (
         result = await renderer.applyFrame(frame)
         renderDurations.push(performance.now() - renderStartedAt)
       }
+      activePhaseDurations = newGlyphPhaseDurations
+
       for (let index = 0; index < sampleCount; index += 1) {
-        const scanStartedAt = performance.now()
+        const glyph = incrementalGlyphSamples.at(
+          index % incrementalGlyphSamples.length
+        )!
+        const contents = insertBeforeUniqueMarker(source, fixture.editMarker, glyph)
+        const revisionWorkspace = {
+          ...workspace,
+          sourceRevision: sampleCount + index + 1,
+          files: {
+            [mainFilePath]: { path: mainFilePath, contents }
+          }
+        }
+        const compileStartedAt = performance.now()
+        const frame = await sidecar.compileToIncrementalSvgFrame({
+          workspace: revisionWorkspace,
+          full: false
+        })
+        newGlyphCompileDurations.push(performance.now() - compileStartedAt)
+
+        const renderStartedAt = performance.now()
+        result = await renderer.applyFrame(frame)
+        newGlyphRenderDurations.push(performance.now() - renderStartedAt)
+      }
+      activePhaseDurations = null
+
+      for (let index = 0; index < sampleCount; index += 1) {
+        const auditStartedAt = performance.now()
         readMissingLocalSvgReferenceIds(rootElement)
-        referenceScanDurations.push(performance.now() - scanStartedAt)
+        fullReferenceAuditDurations.push(performance.now() - auditStartedAt)
       }
 
       expect(result.pageCount).toBeGreaterThanOrEqual(fixture.minimumPages)
       expect(rootElement.querySelectorAll('.typst-page')).toHaveLength(result.pageCount)
       expect(rootElement.querySelectorAll('svg *').length).toBeGreaterThan(100)
 
-      const report = {
-        fixture: fixture.name,
-        profile: 'release',
+      const metrics: Record<string, ValueSummary> = {
+        compileAndIpc: createDurationSummary(compileDurations),
+        applyFrame: createDurationSummary(renderDurations),
+        newGlyphCompileAndIpc: createDurationSummary(newGlyphCompileDurations),
+        newGlyphApplyFrame: createDurationSummary(newGlyphRenderDurations),
+        fullReferenceAudit: createDurationSummary(fullReferenceAuditDurations)
+      }
+      for (const [phase, durations] of phaseDurations) {
+        metrics[`phase:${phase}`] = createDurationSummary(durations)
+      }
+      for (const [phase, durations] of newGlyphPhaseDurations) {
+        metrics[`newGlyphPhase:${phase}`] = createDurationSummary(durations)
+      }
+
+      const resultPayload = {
+        schemaVersion: 1,
+        suite: 'renderer',
+        variant: 'happy-dom',
+        profile: process.env.TYLINA_BENCH_PROFILE ?? 'release',
+        environment: 'happy-dom',
+        fixture: fixture.id,
+        fixtureName: fixture.name,
+        mappingKind: fixture.mappingKind,
         samples: sampleCount,
         sourceBytes: Buffer.byteLength(source, 'utf8'),
+        sourceSha256: createHash('sha256').update(source).digest('hex'),
         pages: result.pageCount,
         domElements: rootElement.querySelectorAll('svg *').length,
-        compileAndIpcMs: summarize(compileDurations),
-        rendererApplyFrameMs: summarize(renderDurations),
-        referenceScanMs: summarize(referenceScanDurations)
+        metrics
       }
-      console.log(`TYLINA_RENDER_BENCHMARK ${JSON.stringify(report)}`)
+      console.log(`${resultPrefix}${JSON.stringify(resultPayload)}`)
     },
     180_000
   )
 })
 
-function insertBeforeMarker(source: string, marker: string, insert: string): string {
+function readFixtures(): BenchmarkFixture[] {
+  const catalogPath = resolve(repoRootPath, 'benchmarks/fixtures.json')
+  return JSON.parse(readFileSync(catalogPath, 'utf8')) as BenchmarkFixture[]
+}
+
+function insertBeforeUniqueMarker(source: string, marker: string, insert: string): string {
   const offset = source.indexOf(marker)
   if (offset < 0) throw new Error(`Benchmark fixture is missing edit marker: ${marker}`)
+  if (source.indexOf(marker, offset + 1) >= 0) {
+    throw new Error(`Benchmark fixture contains edit marker more than once: ${marker}`)
+  }
   return source.slice(0, offset) + insert + source.slice(offset)
 }
 
-function readSampleCount(rawValue: string | undefined): number {
-  const parsed = Number.parseInt(rawValue ?? '12', 10)
-  if (!Number.isInteger(parsed) || parsed < 5) {
-    throw new Error('TYLINA_RENDER_BENCHMARK_SAMPLES must be an integer of at least 5')
-  }
-  return parsed
-}
-
-function summarize(values: readonly number[]): {
-  p50: number
-  p95: number
-  min: number
-  max: number
-} {
-  const sorted = [...values].sort((left, right) => left - right)
-  return {
-    p50: percentile(sorted, 0.5),
-    p95: percentile(sorted, 0.95),
-    min: sorted[0] ?? 0,
-    max: sorted.at(-1) ?? 0
-  }
-}
-
-function percentile(sortedValues: readonly number[], ratio: number): number {
-  if (sortedValues.length === 0) throw new Error('Cannot summarize empty samples')
-  const rank = ratio * (sortedValues.length - 1)
-  const lower = Math.floor(rank)
-  const upper = Math.ceil(rank)
-  const lowerValue = sortedValues[lower] ?? 0
-  const upperValue = sortedValues[upper] ?? lowerValue
-  return lowerValue + (upperValue - lowerValue) * (rank - lower)
+function readSelectedFixtureIds(rawValue: string | undefined): string[] {
+  return rawValue
+    ?.split(',')
+    .map((value) => value.trim())
+    .filter(Boolean) ?? []
 }

@@ -120,6 +120,8 @@ describe('desktop editor compile and rendered event state', () => {
       previewKind: 'scaffold',
       renderGeneration: 1,
       sourceRevision: 0,
+      previewRenderGeneration: 1,
+      previewSourceRevision: 0,
       selectedSourceRange: null,
       selectedRenderedPositions: [],
       selectedRenderedSelectionBoxes: [],

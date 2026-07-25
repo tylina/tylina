@@ -133,6 +133,49 @@ describe('useDocumentContextChrome', () => {
     expect(resolveSourceRangeForHit.mock.calls[0][0].hit.pagePoint).toEqual({ x: 20, y: 1 })
   })
 
+  test('coalesces rapid immediate hover probes to the latest pointer position', async () => {
+    const state = createCompiledState('Paragraph')
+    const firstProbe = createDeferredSourceRange()
+    const latestProbe = createDeferredSourceRange()
+    const resolveSourceRangeForHit = vi.fn()
+      .mockReturnValueOnce(firstProbe.promise)
+      .mockReturnValueOnce(latestProbe.promise)
+    await renderHarness(state, {
+      resolveSourceRangeForHit,
+      inspectDocumentContext: vi.fn(),
+      renderedSelectionBoxesForSourceRange: vi.fn()
+    }, 'hover')
+
+    await act(async () => {
+      container!.querySelector<HTMLButtonElement>('[data-testid="probe-one"]')?.click()
+      container!.querySelector<HTMLButtonElement>('[data-testid="probe-two"]')?.click()
+      container!.querySelector<HTMLButtonElement>('[data-testid="probe-three"]')?.click()
+      await Promise.resolve()
+    })
+
+    expect(resolveSourceRangeForHit).toHaveBeenCalledTimes(1)
+
+    await act(async () => {
+      firstProbe.resolve(null)
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    expect(resolveSourceRangeForHit).toHaveBeenCalledTimes(2)
+    expect(resolveSourceRangeForHit).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        hit: expect.objectContaining({
+          pagePoint: { x: 40, y: 1 }
+        })
+      })
+    )
+
+    await act(async () => {
+      latestProbe.resolve(null)
+      await Promise.resolve()
+    })
+  })
+
   test('immediate hover uses a revision-bound hit and reuses context inside the same AST block', async () => {
     const state = createCompiledState('Paragraph')
     const filePath = state.workspace.mainFilePath
@@ -487,6 +530,10 @@ function Harness({
         data-testid="probe-two"
         onClick={() => chrome.inspectHover({ pageIndex: 0, pagePoint: { x: 20, y: 1 } })}
       />
+      <button
+        data-testid="probe-three"
+        onClick={() => chrome.inspectHover({ pageIndex: 0, pagePoint: { x: 40, y: 1 } })}
+      />
       <span data-testid="hover-kind">{chrome.hoverTarget?.context.kind}</span>
       <span data-testid="target-activation">{chrome.hoverTarget?.activation}</span>
       <span data-testid="selection-styles">{chrome.selectionContext?.styles.join(',')}</span>
@@ -517,6 +564,14 @@ function createCompiledState(source: string): EditorState {
     pageSize: { width: 100, height: 100 },
     svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" />'
   }])
+}
+
+function createDeferredSourceRange() {
+  let resolve!: (range: ReturnType<typeof sourceRange> | null) => void
+  const promise = new Promise<ReturnType<typeof sourceRange> | null>((resolvePromise) => {
+    resolve = resolvePromise
+  })
+  return { promise, resolve }
 }
 
 function sourceRange(filePath: string, start: number, end: number) {

@@ -1,6 +1,10 @@
 import type { DocumentTarget, WorkspaceState } from '@tylina/document-intelligence'
 
 import type { RenderedPosition, TylinaApi } from '../../../shared/document-intelligence'
+import {
+  measureDocumentFeedbackQuery,
+  type DocumentFeedbackPerformanceObserver
+} from './document-feedback-performance'
 
 export type DocumentCollapsedSourceFeedbackProvider = Pick<
   TylinaApi['documentIntelligence'],
@@ -21,18 +25,24 @@ export async function resolveDocumentCollapsedSourceFeedback({
   documentIntelligence,
   workspace,
   filePath,
-  offset
+  offset,
+  performanceObserver
 }: {
   documentIntelligence: DocumentCollapsedSourceFeedbackProvider
   workspace: WorkspaceState
   filePath: string
   offset: number
+  performanceObserver?: DocumentFeedbackPerformanceObserver
 }): Promise<DocumentCollapsedSourceFeedback> {
-  const target = await documentIntelligence.documentTargetForSourceOffset({
-    workspace,
-    filePath,
-    offset
-  })
+  const target = await measureDocumentFeedbackQuery(
+    performanceObserver,
+    'target-query',
+    () => documentIntelligence.documentTargetForSourceOffset({
+      workspace,
+      filePath,
+      offset
+    })
+  )
   if (!target || target.kind !== 'text') {
     return {
       kind: 'target',
@@ -40,11 +50,15 @@ export async function resolveDocumentCollapsedSourceFeedback({
     }
   }
 
-  const positions = await documentIntelligence.renderedPositionsForSourceOffset({
-    workspace,
-    filePath,
-    offset
-  })
+  const positions = await measureDocumentFeedbackQuery(
+    performanceObserver,
+    'positions-query',
+    () => documentIntelligence.renderedPositionsForSourceOffset({
+      workspace,
+      filePath,
+      offset
+    })
+  )
   const textPositions = positions.filter((position) => position.kind === 'text')
   if (textPositions.length > 0) {
     return {

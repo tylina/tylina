@@ -5,7 +5,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
 
 import { createWorkspaceState } from '../index'
 import { createTinymistSidecarClient } from './tinymist-sidecar-provider'
@@ -70,6 +70,33 @@ describe('Tinymist sidecar lifecycle', () => {
       fixture.dispose()
     }
   })
+
+  test('reports opt-in request timing without changing the response', async () => {
+    const fixture = createLaunchCounter()
+    const performanceObserver = vi.fn()
+    const client = createTinymistSidecarClient({
+      command: process.execPath,
+      args: ['-e', launchCountingSidecarScript, fixture.counterPath, '0', 'success'],
+      performanceObserver
+    })
+
+    try {
+      await expect(client.compileToSvgPages({ workspace })).resolves.toHaveLength(1)
+      expect(performanceObserver).toHaveBeenCalledWith({
+        sequence: 1,
+        queryKind: 'compileToSvgPages',
+        sourceRevision: workspace.sourceRevision,
+        startedAtMs: expect.any(Number),
+        completedAtMs: expect.any(Number),
+        durationMs: expect.any(Number),
+        succeeded: true
+      })
+    } finally {
+      client.dispose()
+      fixture.dispose()
+    }
+  })
+
 })
 
 function createLaunchCounter(): {

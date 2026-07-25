@@ -38,6 +38,9 @@ describe('Typst preview layout CSS: surface layout', () => {
     expect(styles).toMatch(/\.typstPage \{[\s\S]*position: absolute;/)
     expect(styles.match(/\.typstPage \{[^}]+\}/)?.[0] ?? '').not.toContain('z-index:')
     expect(styles).toMatch(/\.typstIncrementalSvgRoot \{[\s\S]*width: 100%;/)
+    expect(styles).toMatch(
+      /\.typstIncrementalSvgRoot \.typst-page \{[\s\S]*contain: strict;[\s\S]*content-visibility: auto;/
+    )
     expect(previewPaneSource).toContain('createTypstPreviewDocumentSize(svgPages)')
     expect(previewPaneSource).toContain('createTypstPageOverlayStyle({')
     expect(previewGeometrySource).toContain('pageOffset.y + page.pageSize.height')

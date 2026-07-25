@@ -9,18 +9,17 @@ use super::paired::{
 };
 use super::paragraph_break::document_paragraph_break_deletion_target;
 use super::target_range::{document_target_core_source_range, is_open_ended_document_target_node};
+use super::target_visibility::document_target_kind_for_node_range;
 use super::term::document_empty_term_item_at_deletion_boundary;
-use super::text_slot::is_visible_text_slot_without_rendered_caret;
+use super::text_slot::{
+    is_document_selection_within_text_leaf, is_visible_text_slot_without_rendered_caret,
+};
 
 pub(crate) use super::target_range::document_target_source_range;
 
 use crate::{
     SourceMappingError,
-    rendered::{
-        has_exact_rendered_text_caret_for_source_offset,
-        rendered_containing_selection_boxes_for_source_range,
-        rendered_exact_selection_boxes_for_source_range,
-    },
+    rendered::{RenderedSourceCoverage, has_exact_rendered_text_caret_for_source_offset},
     source::{
         has_blank_line_between, nearest_char_boundary, next_char_boundary, position_for_offset,
         previous_char_boundary, source_line_bounds, source_range_contains_cursor,
@@ -48,7 +47,7 @@ pub(crate) fn collapsed_source_range(
 pub(crate) fn document_deletion_target_for_context(
     source: &Source,
     file_path: &str,
-    doc: &TypstDocument,
+    rendered_coverage: &RenderedSourceCoverage,
     root: &LinkedNode,
     context: DocumentTargetContext,
 ) -> Result<Option<DocumentTarget>, SourceMappingError> {
@@ -73,7 +72,7 @@ pub(crate) fn document_deletion_target_for_context(
     if let Some(target) = document_paired_deletion_boundary_target(
         source,
         file_path,
-        doc,
+        rendered_coverage,
         root,
         caret_offset,
         context.direction,
@@ -87,7 +86,7 @@ pub(crate) fn document_deletion_target_for_context(
         return document_target_for_semantic_node(
             source,
             file_path,
-            doc,
+            rendered_coverage,
             &target_node,
             caret_offset,
             true,
@@ -101,7 +100,7 @@ pub(crate) fn document_deletion_target_for_context(
         return document_target_for_semantic_node(
             source,
             file_path,
-            doc,
+            rendered_coverage,
             &target_node,
             caret_offset,
             true,
@@ -141,7 +140,7 @@ pub(crate) fn document_deletion_target_for_context(
     document_target_for_semantic_node(
         source,
         file_path,
-        doc,
+        rendered_coverage,
         &target_node,
         probe_offset,
         false,
@@ -152,7 +151,7 @@ pub(crate) fn document_deletion_target_for_context(
 pub(crate) fn document_open_ended_navigation_boundary_target_for_context(
     source: &Source,
     file_path: &str,
-    doc: &TypstDocument,
+    rendered_coverage: &RenderedSourceCoverage,
     root: &LinkedNode,
     candidate_offset: usize,
     context: DocumentTargetContext,
@@ -178,7 +177,7 @@ pub(crate) fn document_open_ended_navigation_boundary_target_for_context(
     document_target_for_semantic_node(
         source,
         file_path,
-        doc,
+        rendered_coverage,
         &target_node,
         candidate_offset,
         true,
@@ -189,7 +188,7 @@ pub(crate) fn document_open_ended_navigation_boundary_target_for_context(
 pub(crate) fn document_selection_target_for_context(
     source: &Source,
     file_path: &str,
-    doc: &TypstDocument,
+    rendered_coverage: &RenderedSourceCoverage,
     root: &LinkedNode,
     candidate_offset: usize,
     context: DocumentTargetContext,
@@ -220,7 +219,7 @@ pub(crate) fn document_selection_target_for_context(
     if let Some(target) = document_paired_selection_target(
         source,
         file_path,
-        doc,
+        rendered_coverage,
         root,
         &current_range,
         &proposed_range,
@@ -228,6 +227,14 @@ pub(crate) fn document_selection_target_for_context(
         context.direction,
     )? {
         return Ok(Some(target));
+    }
+    if is_document_selection_within_text_leaf(root, candidate_offset, &proposed_range) {
+        return Ok(Some(DocumentTarget {
+            kind: DocumentTargetKind::Text,
+            range: collapsed_source_range(source, file_path, candidate_offset)?,
+            paired: None,
+            open_ended: false,
+        }));
     }
     let boundary_side = match context.direction {
         DocumentTargetDirection::Left | DocumentTargetDirection::Up => Side::After,
@@ -251,7 +258,7 @@ pub(crate) fn document_selection_target_for_context(
             return document_target_for_semantic_node(
                 source,
                 file_path,
-                doc,
+                rendered_coverage,
                 &target_node,
                 candidate_offset,
                 true,
@@ -267,7 +274,7 @@ pub(crate) fn document_selection_target_for_context(
             continue;
         };
         let range = document_target_source_range(&target_node);
-        if document_target_kind_for_node_range(doc, source, &target_node, &range)
+        if document_target_kind_for_node_range(&target_node, &range, rendered_coverage)
             == DocumentTargetKind::VisibleStructure
             && is_visible_text_slot_without_rendered_caret(
                 source.text(),
@@ -313,12 +320,13 @@ pub(crate) fn document_selection_target_for_context(
         if !current.kind().is_trivia() && current.kind() != SyntaxKind::Hash {
             if let Some(target_node) = document_target_semantic_node_for_node(&current) {
                 let range = document_target_source_range(&target_node);
-                let kind = document_target_kind_for_node_range(doc, source, &target_node, &range);
+                let kind =
+                    document_target_kind_for_node_range(&target_node, &range, rendered_coverage);
                 if kind == DocumentTargetKind::InvisibleSource {
                     return document_target_for_semantic_node(
                         source,
                         file_path,
-                        doc,
+                        rendered_coverage,
                         &target_node,
                         candidate_offset,
                         true,
@@ -329,7 +337,7 @@ pub(crate) fn document_selection_target_for_context(
                 return document_target_for_semantic_node(
                     source,
                     file_path,
-                    doc,
+                    rendered_coverage,
                     &target_node,
                     candidate_offset,
                     true,
@@ -360,6 +368,7 @@ pub(crate) fn document_point_target_for_source_offset(
     source: &Source,
     file_path: &str,
     doc: &TypstDocument,
+    rendered_coverage: &RenderedSourceCoverage,
     root: &LinkedNode,
     source_offset: usize,
 ) -> Result<Option<DocumentTarget>, SourceMappingError> {
@@ -386,7 +395,7 @@ pub(crate) fn document_point_target_for_source_offset(
     document_target_for_semantic_node(
         source,
         file_path,
-        doc,
+        rendered_coverage,
         &target_node,
         source_offset,
         true,
@@ -404,7 +413,7 @@ fn opposite_side(side: Side) -> Side {
 pub(crate) fn document_target_for_semantic_node(
     source: &Source,
     file_path: &str,
-    doc: &TypstDocument,
+    rendered_coverage: &RenderedSourceCoverage,
     target_node: &LinkedNode,
     source_offset: usize,
     allow_visible_boundary: bool,
@@ -415,7 +424,7 @@ pub(crate) fn document_target_for_semantic_node(
         return Ok(None);
     }
 
-    let kind = document_target_kind_for_node_range(doc, source, target_node, &range);
+    let kind = document_target_kind_for_node_range(target_node, &range, rendered_coverage);
     if !allow_visible_boundary
         && kind == DocumentTargetKind::VisibleStructure
         && (source_offset == range.start || source_offset == range.end)
@@ -432,7 +441,12 @@ pub(crate) fn document_target_for_semantic_node(
     }
 
     if kind == DocumentTargetKind::InvisibleSource {
-        range = expand_contiguous_invisible_document_target_range(doc, source, target_node, range);
+        range = expand_contiguous_invisible_document_target_range(
+            source,
+            rendered_coverage,
+            target_node,
+            range,
+        );
     }
 
     Ok(Some(DocumentTarget {
@@ -445,78 +459,6 @@ pub(crate) fn document_target_for_semantic_node(
         paired: document_paired_target_for_node(source, file_path, target_node)?,
         open_ended: is_open_ended_document_target_node(target_node),
     }))
-}
-
-pub(crate) fn document_target_kind_for_node_range(
-    doc: &TypstDocument,
-    source: &Source,
-    target_node: &LinkedNode,
-    range: &Range<usize>,
-) -> DocumentTargetKind {
-    if is_intrinsically_invisible_document_target_node(target_node) {
-        return DocumentTargetKind::InvisibleSource;
-    }
-
-    let render_range = if is_open_ended_document_target_node(target_node) {
-        document_target_core_source_range(target_node)
-    } else {
-        range.clone()
-    };
-    let rendered_boxes = rendered_exact_selection_boxes_for_source_range(
-        doc,
-        source,
-        render_range.start,
-        render_range.end,
-    );
-    if !rendered_boxes.is_empty() {
-        return DocumentTargetKind::VisibleStructure;
-    }
-
-    if has_attached_document_content_block(target_node) {
-        return DocumentTargetKind::VisibleStructure;
-    }
-
-    if target_node.kind() == SyntaxKind::Raw {
-        return DocumentTargetKind::ProviderCoarse;
-    }
-
-    if rendered_containing_selection_boxes_for_source_range(
-        doc,
-        source,
-        render_range.start,
-        render_range.end,
-    )
-    .is_empty()
-    {
-        DocumentTargetKind::InvisibleSource
-    } else {
-        DocumentTargetKind::ProviderCoarse
-    }
-}
-
-fn has_attached_document_content_block(target_node: &LinkedNode) -> bool {
-    if contains_document_content_block(target_node) {
-        return true;
-    }
-
-    let mut current = target_node.clone();
-    while let Some(next) = current.next_sibling() {
-        if next.kind().is_trivia() {
-            current = next;
-            continue;
-        }
-
-        return next.kind() == SyntaxKind::ContentBlock;
-    }
-
-    false
-}
-
-fn contains_document_content_block(node: &LinkedNode) -> bool {
-    node.kind() == SyntaxKind::ContentBlock
-        || node
-            .children()
-            .any(|child| contains_document_content_block(&child))
 }
 
 fn is_line_start_document_target_boundary(
@@ -540,15 +482,15 @@ fn is_line_start_document_target_boundary(
 }
 
 fn expand_contiguous_invisible_document_target_range(
-    doc: &TypstDocument,
     source: &Source,
+    rendered_coverage: &RenderedSourceCoverage,
     target_node: &LinkedNode,
     range: Range<usize>,
 ) -> Range<usize> {
     let mut expanded_range = range;
     let mut left_node = target_node.clone();
     while let Some(previous_node) =
-        adjacent_invisible_document_target_node(doc, source, &left_node, Side::Before)
+        adjacent_invisible_document_target_node(rendered_coverage, &left_node, Side::Before)
     {
         let previous_range = document_target_source_range(&previous_node);
         if has_blank_line_between(source.text(), previous_range.end, expanded_range.start) {
@@ -561,7 +503,7 @@ fn expand_contiguous_invisible_document_target_range(
 
     let mut right_node = target_node.clone();
     while let Some(next_node) =
-        adjacent_invisible_document_target_node(doc, source, &right_node, Side::After)
+        adjacent_invisible_document_target_node(rendered_coverage, &right_node, Side::After)
     {
         let next_range = document_target_source_range(&next_node);
         if has_blank_line_between(source.text(), expanded_range.end, next_range.start) {
@@ -576,8 +518,7 @@ fn expand_contiguous_invisible_document_target_range(
 }
 
 fn adjacent_invisible_document_target_node<'a>(
-    doc: &TypstDocument,
-    source: &Source,
+    rendered_coverage: &RenderedSourceCoverage,
     anchor_node: &LinkedNode<'a>,
     side: Side,
 ) -> Option<LinkedNode<'a>> {
@@ -625,7 +566,7 @@ fn adjacent_invisible_document_target_node<'a>(
             return None;
         }
 
-        if document_target_kind_for_node_range(doc, source, &semantic_node, &range)
+        if document_target_kind_for_node_range(&semantic_node, &range, rendered_coverage)
             == DocumentTargetKind::InvisibleSource
         {
             return Some(semantic_node);
@@ -947,19 +888,6 @@ fn should_use_document_target_node(kind: SyntaxKind) -> bool {
             | SyntaxKind::CodeBlock
             | SyntaxKind::ContentBlock
             | SyntaxKind::LetBinding
-            | SyntaxKind::SetRule
-            | SyntaxKind::ShowRule
-            | SyntaxKind::ModuleImport
-            | SyntaxKind::ModuleInclude
-            | SyntaxKind::LineComment
-            | SyntaxKind::BlockComment
-    )
-}
-
-fn is_intrinsically_invisible_document_target_node(node: &LinkedNode) -> bool {
-    matches!(
-        node.kind(),
-        SyntaxKind::LetBinding
             | SyntaxKind::SetRule
             | SyntaxKind::ShowRule
             | SyntaxKind::ModuleImport

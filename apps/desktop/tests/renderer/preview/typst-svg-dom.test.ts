@@ -2,7 +2,12 @@
 
 import { describe, expect, test } from 'vitest'
 
-import { readMissingLocalSvgReferenceIds } from
+import {
+  captureTypstSvgDefinitionSnapshot,
+  parseTypstSvg,
+  readMissingLocalSvgReferenceIds,
+  synchronizeTypstSvgDefinitions
+} from
   '../../../src/renderer/src/preview/typst-svg-dom'
 
 describe('Typst SVG DOM references', () => {
@@ -43,5 +48,48 @@ describe('Typst SVG DOM references', () => {
     `
 
     expect(readMissingLocalSvgReferenceIds(rootElement)).toEqual([])
+  })
+
+  test('synchronizes a nested definition chain without replacing existing definitions', () => {
+    const rootElement = document.createElement('div')
+    rootElement.innerHTML = `
+      <svg xmlns="http://www.w3.org/2000/svg">
+        <defs class="glyph"><path id="existing" d="M 0 0" /></defs>
+        <g class="typst-page">
+          <use href="#existing" />
+          <use href="#outer" />
+        </g>
+      </svg>
+    `
+    const fullSessionSvg = `
+      <svg xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <g id="outer"><use href="#middle" /></g>
+          <g id="middle"><use href="#leaf" /></g>
+          <path id="leaf" d="M 0 0 L 1 1" />
+        </defs>
+      </svg>
+    `
+    const existingDefinition = rootElement.querySelector('#existing')
+
+    const targetSvg = rootElement.querySelector('svg')!
+    const sourceSvg = parseTypstSvg(
+      fullSessionSvg.replace(
+        '<defs>',
+        '<defs class="glyph"><path id="existing" d="M 0 0" />'
+      )
+    )
+    const synchronizedIds = synchronizeTypstSvgDefinitions(
+      targetSvg,
+      captureTypstSvgDefinitionSnapshot(sourceSvg)
+    )
+
+    expect(synchronizedIds).toEqual(new Set(['outer', 'middle', 'leaf']))
+    expect(rootElement.querySelector('#existing')).toBe(existingDefinition)
+    expect(readMissingLocalSvgReferenceIds(rootElement)).toEqual([])
+    expect(synchronizeTypstSvgDefinitions(
+      targetSvg,
+      captureTypstSvgDefinitionSnapshot(parseTypstSvg(fullSessionSvg))
+    )).toEqual(new Set())
   })
 })

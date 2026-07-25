@@ -332,14 +332,9 @@ fn a_second_enter_removes_an_empty_list_item() {
 fn exits_a_list_at_a_content_blocks_base_indentation() {
     let source = "#box([\n    - item\n    - \n\n\n    next\n])";
     let start = source.find("    - \n\n").unwrap() + "    - ".len();
-    let plan = prepare_source_command(
-        source,
-        start,
-        start + 2,
-        SourceCommandKind::ContinueList,
-    )
-    .unwrap()
-    .unwrap();
+    let plan = prepare_source_command(source, start, start + 2, SourceCommandKind::ContinueList)
+        .unwrap()
+        .unwrap();
 
     assert_eq!(
         apply(source, &plan),
@@ -369,6 +364,23 @@ fn enter_on_an_empty_nested_item_outdents_one_level_before_exiting() {
             "caret should follow the outdented marker for {source:?}",
         );
     }
+}
+
+#[test]
+fn enter_on_an_indented_empty_item_without_a_parent_exits_at_its_base_indentation() {
+    let source = "  - \n";
+    let plan = prepare_source_command(
+        source,
+        source.len(),
+        source.len(),
+        SourceCommandKind::ContinueList,
+    )
+    .unwrap()
+    .unwrap();
+
+    assert_eq!(apply(source, &plan), "\n  ");
+    assert_eq!(plan.selection_start_offset, "\n  ".len());
+    assert_eq!(plan.selection_end_offset, "\n  ".len());
 }
 
 #[test]

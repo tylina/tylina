@@ -312,6 +312,11 @@
   pointer-events: none;
 }
 
+.typstIncrementalSvgRoot .typst-page {
+  contain: strict;
+  content-visibility: auto;
+}
+
 .typstIncrementalSvgRoot svg {
   display: block;
   width: 100%;

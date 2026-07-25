@@ -3,6 +3,7 @@ mod paragraph_break;
 mod prefix;
 mod target;
 mod target_range;
+mod target_visibility;
 mod term;
 mod text_slot;
 

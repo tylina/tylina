@@ -189,9 +189,15 @@ impl CompiledMappingSnapshot {
         let Some(doc) = self.artifact.success_doc() else {
             return Err(SourceMappingError::new("compiled artifact has no document"));
         };
+        let rendered_coverage = self.rendered_source_coverage(&doc, &source);
 
-        let boxes =
-            rendered_selection_boxes_for_source_range(&doc, &source, start_offset, end_offset);
+        let boxes = rendered_selection_boxes_for_source_range(
+            &doc,
+            &source,
+            &rendered_coverage,
+            start_offset,
+            end_offset,
+        );
 
         Ok(boxes)
     }
@@ -275,8 +281,9 @@ impl CompiledMappingSnapshot {
             return Err(SourceMappingError::new("compiled artifact has no document"));
         };
         let file_path = path_for_id(world, source.id())?;
+        let rendered_coverage = self.rendered_source_coverage(&doc, &source);
 
-        document_prefix_range(&source, &file_path, &doc)
+        document_prefix_range(&source, &file_path, &rendered_coverage)
     }
 
     pub fn document_target_for_source_offset_with_context(
@@ -319,9 +326,14 @@ impl CompiledMappingSnapshot {
                     .transpose();
             }
 
+            let rendered_coverage = self.rendered_source_coverage(&doc, &source);
             if context.intent == Some(DocumentTargetIntent::InspectPair) {
                 return document_paired_target_for_context(
-                    &source, &file_path, &doc, &root, context,
+                    &source,
+                    &file_path,
+                    &rendered_coverage,
+                    &root,
+                    context,
                 );
             }
 
@@ -330,15 +342,20 @@ impl CompiledMappingSnapshot {
                     &source,
                     &file_path,
                     &doc,
+                    &rendered_coverage,
                     &root,
                     source_offset,
                 );
             }
 
             if context.intent == Some(DocumentTargetIntent::Delete) {
-                if let Some(target) =
-                    document_deletion_target_for_context(&source, &file_path, &doc, &root, context)?
-                {
+                if let Some(target) = document_deletion_target_for_context(
+                    &source,
+                    &file_path,
+                    &rendered_coverage,
+                    &root,
+                    context,
+                )? {
                     return Ok(Some(target));
                 }
             }
@@ -347,7 +364,7 @@ impl CompiledMappingSnapshot {
                 return document_selection_target_for_context(
                     &source,
                     &file_path,
-                    &doc,
+                    &rendered_coverage,
                     &root,
                     source_offset,
                     context,
@@ -358,7 +375,7 @@ impl CompiledMappingSnapshot {
                 if let Some(target) = document_paired_navigation_boundary_target(
                     &source,
                     &file_path,
-                    &doc,
+                    &rendered_coverage,
                     &root,
                     source_offset,
                     context,
@@ -369,7 +386,7 @@ impl CompiledMappingSnapshot {
                 if let Some(target) = document_open_ended_navigation_boundary_target_for_context(
                     &source,
                     &file_path,
-                    &doc,
+                    &rendered_coverage,
                     &root,
                     source_offset,
                     context,
@@ -414,10 +431,11 @@ impl CompiledMappingSnapshot {
         let Some(target_node) = document_target_semantic_node_for_node(&leaf) else {
             return Ok(None);
         };
+        let rendered_coverage = self.rendered_source_coverage(&doc, &source);
         document_target_for_semantic_node(
             &source,
             &file_path,
-            &doc,
+            &rendered_coverage,
             &target_node,
             source_offset,
             false,
@@ -438,6 +456,7 @@ impl CompiledMappingSnapshot {
             return Err(SourceMappingError::new("compiled artifact has no document"));
         };
         let file_path = path_for_id(world, source.id())?;
+        let rendered_coverage = self.rendered_source_coverage(&doc, &source);
         let source_offset = nearest_char_boundary(source.text(), source_offset);
         let root = LinkedNode::new(source.root());
         let Some(target_node) =
@@ -448,7 +467,7 @@ impl CompiledMappingSnapshot {
         let Some(target) = document_target_for_semantic_node(
             &source,
             &file_path,
-            &doc,
+            &rendered_coverage,
             &target_node,
             source_offset,
             true,

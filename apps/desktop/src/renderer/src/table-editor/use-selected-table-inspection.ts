@@ -10,18 +10,21 @@ export function useSelectedTableInspection({
   documentIntelligence,
   editorState,
   editorStateRef,
-  sourceRepository
+  sourceRepository,
+  selectionInspectionSuspended
 }: {
   documentIntelligence: Pick<TylinaApi['documentIntelligence'], 'inspectTable'> | undefined
   editorState: EditorState
   editorStateRef: RefObject<EditorState>
   sourceRepository(): MonacoWorkspaceSourceRepository
+  selectionInspectionSuspended: boolean
 }): TableEditorInspection | null {
   return useSelectedSourceStructureInspection({
     kind: 'table',
     documentIntelligence,
     editorState,
     editorStateRef,
-    sourceRepository
+    sourceRepository,
+    selectionInspectionSuspended
   }) as TableEditorInspection | null
 }

@@ -20,6 +20,7 @@ import {
   type SourceSelection
 } from '../editor/state'
 import { isSameSourceRange } from '../editor/source-range'
+import { measureDocumentFeedbackQuery } from './document-feedback-performance'
 import { resolveDocumentCollapsedSourceFeedback } from './feedback-resolution'
 
 interface DocumentRenderedFeedbackMappingOptions {
@@ -159,20 +160,23 @@ export function useDocumentRenderedFeedbackMapping({
 
     const renderedMappingPromise = shouldResolveSelection
       ? shouldRenderDocumentSourceSelectionRange(selectedRange, selectedSource)
-        ? documentIntelligence
-            .renderedSelectionBoxesForSourceRange({
+        ? measureDocumentFeedbackQuery(
+            window.__tylinaDocumentFeedbackPerformanceObserver,
+            'selection-query',
+            () => documentIntelligence.renderedSelectionBoxesForSourceRange({
               workspace,
               filePath: selectedRange.filePath,
               startOffset: selectedRange.start.offset,
               endOffset: selectedRange.end.offset
             })
-            .then((boxes) => ({ kind: 'selection' as const, boxes }))
+          ).then((boxes) => ({ kind: 'selection' as const, boxes }))
         : Promise.resolve({ kind: 'selection' as const, boxes: [] })
       : resolveDocumentCollapsedSourceFeedback({
           documentIntelligence,
           workspace,
           filePath: selectedRange.filePath,
-          offset: selectedRange.start.offset
+          offset: selectedRange.start.offset,
+          performanceObserver: window.__tylinaDocumentFeedbackPerformanceObserver
         })
 
     void renderedMappingPromise

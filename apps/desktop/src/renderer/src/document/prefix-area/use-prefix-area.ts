@@ -10,6 +10,7 @@ import {
   activatePrefixEditingSurface,
   applySelectedSourceRange,
   createEditorCompileRequestKey,
+  createEditorCompileWorkspace,
   createSourceRangeForSelection,
   type DocumentArrowDirection,
   type EditorState,
@@ -228,7 +229,9 @@ export function useDocumentPrefixArea({
     if (
       !api ||
       state.compileStatus !== 'success' ||
-      state.preview.kind !== 'typst'
+      state.preview.kind !== 'typst' ||
+      state.preview.snapshot.sourceRevision !==
+        createEditorCompileWorkspace(state).sourceRevision
     ) {
       return
     }

@@ -14,8 +14,18 @@
     "test": "pnpm -r --if-present test",
     "pretest:document-stress": "cargo build --locked -p tylina-tinymist",
     "test:document-stress": "pnpm --filter @tylina/desktop test:document-stress",
+    "test:benchmarks": "node --test benchmarks/lib/*.test.mjs benchmarks/electron/*.test.mjs",
+    "prebench": "cargo build --locked --release -p tylina-tinymist",
+    "bench": "node benchmarks/run.mjs",
+    "prebench:update": "cargo build --locked --release -p tylina-tinymist",
+    "bench:update": "node benchmarks/run.mjs --update",
     "prebench:document-renderer": "cargo build --locked --release -p tylina-tinymist",
-    "bench:document-renderer": "pnpm --filter @tylina/desktop bench:document-renderer",
+    "bench:document-renderer": "node benchmarks/run.mjs --suites=renderer",
+    "prebench:electron": "cargo build --locked --release -p tylina-tinymist && pnpm --filter @tylina/desktop build",
+    "bench:electron": "node benchmarks/run.mjs --suites=electron",
+    "bench:electron:dev": "node benchmarks/run.mjs --suites=electron --electron-mode=dev",
+    "prebench:sidecar-incremental": "cargo build --locked --release -p tylina-tinymist",
+    "bench:sidecar-incremental": "node benchmarks/run.mjs --suites=sidecar",
     "test:lsp-smoke": "pnpm --filter @tylina/desktop test:lsp-smoke",
     "prepare:tinymist": "node scripts/prepare-tinymist-lsp.mjs",
     "prepare:desktop-runtime": "node scripts/prepare-desktop-runtime.mjs",
@@ -25,7 +35,6 @@
     "package:win": "pnpm --filter @tylina/desktop package:win",
     "package:linux": "pnpm --filter @tylina/desktop package:linux",
     "install:mac": "pnpm package:dir && node scripts/install-macos-app.mjs",
-    "bench:sidecar-incremental": "node scripts/bench-sidecar-incremental.mjs",
     "preview": "pnpm --filter @tylina/desktop preview"
   }
 }

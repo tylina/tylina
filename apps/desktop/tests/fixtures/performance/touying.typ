@@ -7,9 +7,7 @@
 )
 #set text(size: 12pt)
 
-= Incremental Renderer Deck Fixture
-
-Touying deck edit target for repeatable warm input measurement.
+= Touying deck edit target
 
 == Slide 1
 

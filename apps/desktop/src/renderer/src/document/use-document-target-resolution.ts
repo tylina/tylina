@@ -49,6 +49,10 @@ import {
   createDocumentDeletionValidationWorkspace,
   sourceRangeForDocumentDeletionFailure
 } from './document-deletion-preflight'
+import {
+  measureDocumentInteraction,
+  measureDocumentInteractionPromise
+} from './document-interaction-performance'
 
 type DocumentTargetResolutionProvider = Pick<
   TylinaApi['documentIntelligence'],
@@ -482,13 +486,16 @@ export function useDocumentTargetResolution({
     const requestKey = createEditorCompileRequestKey(sourceState)
     const previousRange = sourceState.selectedSourceRange
 
-    void documentIntelligence
-      .documentTargetForSourceOffset({
+    void measureDocumentInteractionPromise(
+      window.__tylinaDocumentInteractionPerformanceObserver,
+      'deletion-target-query',
+      () => documentIntelligence.documentTargetForSourceOffset({
         workspace,
-        filePath: sourceState.selectedSourceRange.filePath,
+        filePath: sourceState.selectedSourceRange!.filePath,
         offset: probeRange.start.offset,
         context
       })
+    )
       .then((target) => {
         if (cancelDocumentCommandForSourceLens()) return
         const currentState = editorStateRef.current
@@ -649,7 +656,11 @@ export function useDocumentTargetResolution({
 
     const requestKey = createEditorCompileRequestKey(sourceState)
     const previousRange = sourceState.selectedSourceRange
-    return documentIntelligence.validateWorkspace({ workspace: validationWorkspace }).then(
+    return measureDocumentInteractionPromise(
+      window.__tylinaDocumentInteractionPerformanceObserver,
+      'deletion-validation-query',
+      () => documentIntelligence.validateWorkspace({ workspace: validationWorkspace })
+    ).then(
       (validation) => {
         if (cancelDocumentCommandForSourceLens()) return
         if (!canApplyDocumentEditTargetResolution(editorStateRef.current, {
@@ -661,7 +672,11 @@ export function useDocumentTargetResolution({
           return
         }
         if (validation.valid) {
-          apply()
+          measureDocumentInteraction(
+            window.__tylinaDocumentInteractionPerformanceObserver,
+            'deletion-apply',
+            apply
+          )
           return
         }
         cancelPendingDocumentCommands()

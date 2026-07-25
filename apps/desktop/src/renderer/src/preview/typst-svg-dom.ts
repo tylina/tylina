@@ -10,57 +10,161 @@ export function parseTypstSvg(svg: string): SVGElement {
   return parsedSvg
 }
 
-export function restoreMissingLocalSvgReferences(
-  rootElement: HTMLElement,
-  fullSessionSvg: string,
-  missingReferences: readonly string[]
-): Set<string> {
-  const recoverableReferences = new Set<string>()
-  const targetSvg = rootElement.firstElementChild
-  if (!(targetSvg instanceof SVGElement)) return recoverableReferences
+export type TypstSvgDefinitionSnapshot = SVGDefsElement[]
 
-  const sourceSvg = parseTypstSvg(fullSessionSvg)
-  const sourceElementsById = new Map(
-    [...sourceSvg.querySelectorAll('[id]')]
+export function captureTypstSvgDefinitionSnapshot(
+  sourceSvg: SVGElement
+): TypstSvgDefinitionSnapshot {
+  return readDirectSvgDefinitionGroups(sourceSvg)
+    .map((group) => group.cloneNode(true) as SVGDefsElement)
+}
+
+export function synchronizeTypstSvgDefinitions(
+  targetSvg: SVGElement,
+  sourceGroups: TypstSvgDefinitionSnapshot
+): Set<string> {
+  const synchronizedIds = new Set<string>()
+  const targetGroups = readDirectSvgDefinitionGroups(targetSvg)
+  const targetElementsById = collectSvgDefinitionElementsById(targetGroups)
+
+  for (const [groupIndex, sourceGroup] of sourceGroups.entries()) {
+    const targetGroup = resolveTargetSvgDefinitionGroup({
+      targetSvg,
+      targetGroups,
+      sourceGroup,
+      groupIndex
+    })
+    for (const sourceDefinition of [...sourceGroup.children]) {
+      const sourceIds = readSvgElementIds(sourceDefinition)
+      if (
+        sourceIds.length === 0 ||
+        sourceIds.every((id) => targetElementsById.has(id))
+      ) {
+        continue
+      }
+
+      const existingDefinition = sourceIds
+        .map((id) => targetElementsById.get(id))
+        .find((element): element is Element => Boolean(element))
+      const existingRoot = existingDefinition
+        ? findDirectSvgDefinitionChild(targetGroup, existingDefinition)
+        : null
+      if (existingRoot) {
+        for (const id of readSvgElementIds(existingRoot)) {
+          targetElementsById.delete(id)
+        }
+      }
+
+      const synchronizedDefinition = sourceDefinition.cloneNode(true) as Element
+      if (existingRoot) {
+        existingRoot.replaceWith(synchronizedDefinition)
+      } else {
+        targetGroup.append(synchronizedDefinition)
+      }
+      for (const element of [
+        synchronizedDefinition,
+        ...synchronizedDefinition.querySelectorAll('[id]')
+      ]) {
+        if (!element.id) continue
+        targetElementsById.set(element.id, element)
+        synchronizedIds.add(element.id)
+      }
+    }
+  }
+
+  return synchronizedIds
+}
+
+function readDirectSvgDefinitionGroups(svg: SVGElement): SVGDefsElement[] {
+  return [...svg.children].filter(
+    (element): element is SVGDefsElement =>
+      element instanceof SVGElement && element.localName === 'defs'
+  )
+}
+
+function collectSvgDefinitionElementsById(
+  groups: readonly SVGDefsElement[]
+): Map<string, Element> {
+  return new Map(
+    groups
+      .flatMap((group) => [...group.querySelectorAll('[id]')])
       .filter((element) => element.id)
       .map((element) => [element.id, element])
   )
-  let targetDefinitions = targetSvg.querySelector('defs')
-  if (!targetDefinitions) {
-    targetDefinitions = targetSvg.ownerDocument.createElementNS(
-      'http://www.w3.org/2000/svg',
-      'defs'
-    )
-    targetSvg.prepend(targetDefinitions)
-  }
-
-  let pendingReferences = [...missingReferences]
-  while (pendingReferences.length > 0) {
-    let restored = false
-    for (const reference of pendingReferences) {
-      const sourceElement = sourceElementsById.get(reference)
-      if (!sourceElement || findSvgElementById(targetSvg, reference)) continue
-      recoverableReferences.add(reference)
-      targetDefinitions.append(sourceElement.cloneNode(true))
-      restored = true
-    }
-    if (!restored) return recoverableReferences
-    pendingReferences = readMissingLocalSvgReferenceIds(rootElement)
-  }
-  return recoverableReferences
 }
 
-export function readMissingLocalSvgReferenceIds(rootElement: HTMLElement): string[] {
-  const svg = rootElement.firstElementChild
-  if (!(svg instanceof SVGElement)) {
-    return []
-  }
-
-  const elementsById = new Map(
+function collectSvgElementsById(svg: SVGElement): Map<string, Element> {
+  return new Map(
     [svg, ...svg.querySelectorAll('[id]')]
       .filter((element) => element.id)
       .map((element) => [element.id, element])
   )
+}
+
+function resolveTargetSvgDefinitionGroup({
+  targetSvg,
+  targetGroups,
+  sourceGroup,
+  groupIndex
+}: {
+  targetSvg: SVGElement
+  targetGroups: SVGDefsElement[]
+  sourceGroup: SVGDefsElement
+  groupIndex: number
+}): SVGDefsElement {
+  const className = sourceGroup.getAttribute('class')
+  const existingGroup = (
+    className
+      ? targetGroups.find((group) => group.getAttribute('class') === className)
+      : targetGroups[groupIndex]
+  )
+  if (existingGroup) return existingGroup
+
+  const targetGroup = sourceGroup.cloneNode(false) as SVGDefsElement
+  const firstNonDefinition = [...targetSvg.children]
+    .find((element) => element.localName !== 'defs')
+  targetSvg.insertBefore(targetGroup, firstNonDefinition ?? null)
+  targetGroups.push(targetGroup)
+  return targetGroup
+}
+
+function readSvgElementIds(element: Element): string[] {
+  return [element, ...element.querySelectorAll('[id]')]
+    .map((candidate) => candidate.id)
+    .filter(Boolean)
+}
+
+function findDirectSvgDefinitionChild(
+  group: SVGDefsElement,
+  element: Element
+): Element | null {
+  let current: Element | null = element
+  while (current) {
+    if (current.parentNode === group) return current
+    current = current.parentNode instanceof Element
+      ? current.parentNode
+      : null
+  }
+  return null
+}
+
+export function readMissingLocalSvgReferenceIds(rootElement: HTMLElement): string[] {
+  return inspectLocalSvgReferences(rootElement).missingReferences
+}
+
+export function inspectLocalSvgReferences(rootElement: HTMLElement): {
+  missingReferences: string[]
+  definedIds: Set<string>
+} {
+  const svg = rootElement.firstElementChild
+  if (!(svg instanceof SVGElement)) {
+    return {
+      missingReferences: [],
+      definedIds: new Set()
+    }
+  }
+
+  const elementsById = collectSvgElementsById(svg)
   const missingIds = new Set<string>()
   const pendingSubtrees = [...svg.querySelectorAll('.typst-page')]
   const visitedSubtrees = new Set<Element>()
@@ -83,7 +187,10 @@ export function readMissingLocalSvgReferenceIds(rootElement: HTMLElement): strin
       }
     }
   }
-  return [...missingIds]
+  return {
+    missingReferences: [...missingIds],
+    definedIds: new Set(elementsById.keys())
+  }
 }
 
 const localSvgReferenceSelector = [
@@ -105,10 +212,6 @@ function readElementsWithLocalSvgReferences(subtree: Element): Element[] {
   const elements = subtree.matches(localSvgReferenceSelector) ? [subtree] : []
   elements.push(...subtree.querySelectorAll(localSvgReferenceSelector))
   return elements
-}
-
-function findSvgElementById(svg: SVGElement, id: string): Element | null {
-  return [...svg.querySelectorAll('[id]')].find((element) => element.id === id) ?? null
 }
 
 function readLocalSvgReferenceIds(attributeName: string, value: string): string[] {

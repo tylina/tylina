@@ -2,29 +2,185 @@
 #set text(size: 10pt)
 #set par(justify: true, leading: 0.72em)
 
-= Incremental Renderer Paper Fixture
+= Linear paper performance fixture
 
-Performance paper edit target for repeatable warm input measurement.
+Linear paper edit target for repeatable warm input measurement.
 
-#let section-body(index) = [
-  #heading(level: 2)[Section #index]
+== Section 1
+#lorem(91)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#pagebreak()
 
-  #for paragraph in range(7) [
-    #lorem(90)
+== Section 2
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#pagebreak()
 
-  ]
+== Section 3
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#pagebreak()
 
-  #figure(
-    table(
-      columns: (1fr, 1fr, 2fr),
-      [Metric], [Value], [Notes],
-      [Section], [#index], [Incremental rendering fixture],
-      [Rows], [7], [Repeated mixed document content],
-    ),
-    caption: [Synthetic benchmark table for section #index],
-  )
-]
+== Section 4
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#pagebreak()
 
-#for section in range(18) {
-  section-body(section)
-}
+== Section 5
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#pagebreak()
+
+== Section 6
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#pagebreak()
+
+== Section 7
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#pagebreak()
+
+== Section 8
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#pagebreak()
+
+== Section 9
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#pagebreak()
+
+== Section 10
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#pagebreak()
+
+== Section 11
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#pagebreak()
+
+== Section 12
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#pagebreak()
+
+== Section 13
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#pagebreak()
+
+== Section 14
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#pagebreak()
+
+== Section 15
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#pagebreak()
+
+== Section 16
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#pagebreak()
+
+== Section 17
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#pagebreak()
+
+== Section 18
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)
+#lorem(90)

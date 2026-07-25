@@ -512,9 +512,14 @@ function prepareHtmlFormatCandidate(
   command: EditorPasteCommand
 ): PreparedRichClipboardCandidate | null {
   const representation = automaticRichClipboardHtmlCandidates(command.payload)[0]
-  const html = representation?.html ?? command.payload.plainText ??
-    command.payload.typstSource ?? command.payload.markdownText ??
-    command.payload.texSource
+  const plainFallback =
+    command.payload.typstSource === undefined &&
+    command.payload.markdownText === undefined &&
+    command.payload.texSource === undefined &&
+    !command.payload.codeEditor
+      ? command.payload.plainText
+      : undefined
+  const html = representation?.html ?? plainFallback
   if (!html) return null
   try {
     return {

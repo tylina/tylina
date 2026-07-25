@@ -79,6 +79,7 @@ const SOURCE_COMMAND_WORKSPACE: WorkspaceState = {
   files: {},
   resources: {}
 }
+const SIDECAR_PERFORMANCE_PREFIX = 'TYLINA_SIDECAR_PERFORMANCE '
 
 export interface DocumentIntelligenceService {
   validateWorkspace(request: ValidateWorkspaceRequest): Promise<WorkspaceValidation>
@@ -156,7 +157,16 @@ export interface IpcMainLike {
 export function createDocumentIntelligenceService(
   sidecar: SidecarProcessOptions
 ): DocumentIntelligenceService {
-  const client = createTinymistSidecarClient(sidecar)
+  const client = createTinymistSidecarClient({
+    ...sidecar,
+    ...(process.env.TYLINA_BENCHMARK_SIDECAR_TRACE === '1'
+      ? {
+          performanceObserver: (sample) => {
+            console.log(`${SIDECAR_PERFORMANCE_PREFIX}${JSON.stringify(sample)}`)
+          }
+        }
+      : {})
+  })
 
   return {
     async validateWorkspace(request) {

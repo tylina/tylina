@@ -1,0 +1,59 @@
+[
+  {
+    "id": "small",
+    "name": "Small document",
+    "path": "apps/desktop/tests/fixtures/performance/small.typ",
+    "editMarker": "Small document edit target",
+    "minimumPages": 1,
+    "mappingKind": "unique"
+  },
+  {
+    "id": "multipage",
+    "name": "Compact multipage document",
+    "path": "apps/desktop/tests/fixtures/performance/multipage.typ",
+    "editMarker": "Multipage edit target",
+    "minimumPages": 12,
+    "mappingKind": "unique"
+  },
+  {
+    "id": "paper",
+    "name": "Linear paper document",
+    "path": "apps/desktop/tests/fixtures/performance/paper.typ",
+    "editMarker": "per performance fixture",
+    "selectionStressMarker": "#lorem(91)",
+    "minimumPages": 15,
+    "mappingKind": "unique"
+  },
+  {
+    "id": "paper-generated",
+    "name": "Generated source-mapping stress document",
+    "path": "apps/desktop/tests/fixtures/performance/paper-generated.typ",
+    "editMarker": "Performance paper edit target",
+    "minimumPages": 15,
+    "mappingKind": "repeated-generated-content"
+  },
+  {
+    "id": "touying",
+    "name": "Touying deck",
+    "path": "apps/desktop/tests/fixtures/performance/touying.typ",
+    "editMarker": "Touying deck edit target",
+    "minimumPages": 12,
+    "mappingKind": "repeated-generated-content"
+  },
+  {
+    "id": "lilaq",
+    "name": "Lilaq chart document",
+    "path": "apps/desktop/tests/fixtures/performance/lilaq.typ",
+    "editMarker": "Lilaq edit target",
+    "minimumPages": 4,
+    "mappingKind": "unique"
+  },
+  {
+    "id": "fletcher",
+    "name": "Fletcher diagram document",
+    "path": "apps/desktop/tests/fixtures/performance/fletcher.typ",
+    "editMarker": "Fletcher edit target",
+    "minimumPages": 4,
+    "mappingKind": "unique"
+  }
+]

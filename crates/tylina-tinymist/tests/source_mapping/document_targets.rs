@@ -899,6 +899,35 @@ fn continues_selection_past_already_selected_visible_and_invisible_structures() 
 }
 
 #[test]
+fn keeps_character_selection_collapsed_at_an_ordinary_text_leaf_boundary() {
+    let source = "= Fixture\n\nFletcher edit target for repeatable selection.\n";
+    let text_start = source.find("Fletcher").expect("fixture has ordinary text");
+    let caret = text_start + 1;
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let target = snapshot
+        .document_target_for_source_offset_with_context(
+            MAIN_FILE,
+            text_start,
+            Some(DocumentTargetContext {
+                selected_start_offset: caret,
+                selected_end_offset: caret,
+                origin_start_offset: Some(caret),
+                origin_end_offset: Some(caret),
+                direction: DocumentTargetDirection::Left,
+                intent: Some(DocumentTargetIntent::Select),
+            }),
+        )
+        .expect("ordinary text selection query should run")
+        .expect("ordinary text selection should resolve");
+
+    assert_eq!(target.kind, DocumentTargetKind::Text);
+    assert_eq!(target.range.start.offset, text_start);
+    assert_eq!(target.range.end.offset, text_start);
+}
+
+#[test]
 fn expands_selection_from_attached_content_to_the_complete_outer_structure() {
     let source = "#rect[text sel]\nAfter.\n";
     let selection_start = source.find("sel").expect("fixture has selected text");

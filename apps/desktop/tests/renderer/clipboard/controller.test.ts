@@ -113,6 +113,36 @@ describe('editor clipboard controller', () => {
     })
   })
 
+  test('does not synthesize an HTML conversion for explicit Typst clipboard source', async () => {
+    const state = createCaretState('Before ', 7)
+    const paste = vi.fn(() => ({ status: 'applied' }))
+    const prepareMarkdownPaste = vi.fn()
+    const prepareContentPaste = vi.fn().mockResolvedValue(contentPastePlan({
+      text: '#strong[Typst]',
+      detectedFormat: 'typst'
+    }))
+    const controller = createEditorClipboardController({
+      editorState: () => state,
+      sourceCommands: { paste } as unknown as DocumentSourceCommands,
+      hasActiveSourceLens: () => false,
+      documentIntelligence: {
+        prepareMarkdownPaste,
+        prepareContentPaste
+      } as unknown as Parameters<typeof createEditorClipboardController>[0]['documentIntelligence']
+    })
+    const event = createClipboardEvent('documentSurface', new Map([
+      ['text/plain', '#strong[Typst]'],
+      [TYLINA_TYPST_SOURCE_MIME, '#strong[Typst]']
+    ]))
+
+    expect(controller.handlePasteCapture(event)).toBe(true)
+    await vi.waitFor(() => expect(paste).toHaveBeenCalledOnce())
+
+    expect(prepareContentPaste).toHaveBeenCalledOnce()
+    expect(prepareMarkdownPaste).not.toHaveBeenCalled()
+    expect(paste).toHaveBeenCalledWith('#strong[Typst]')
+  })
+
   test('falls back to the complete plain payload when rich HTML lacks formula semantics', async () => {
     const state = createCaretState('Before ', 7)
     const paste = vi.fn(() => ({ status: 'applied' }))

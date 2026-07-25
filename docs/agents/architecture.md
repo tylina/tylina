@@ -240,9 +240,26 @@ Compile request identity 只使用 workspace identity、canonical revision、tra
 Document 删除是唯一的提交前 compile gate：renderer 先把 exact removal 投影到 transient workspace，sidecar 只返回 valid/error，不生成 SVG；
 valid 后再把同一 range 同步提交给 repository。其它普通输入仍先写 canonical source，不能套用这条 gate。
 
-必须覆盖普通输入、连续 Backspace/Delete、paste、IME preedit/commit、Source 编辑和 lens draft。慢编译时 input bridge 与当前 editing surface 不能被卸载。
+必须覆盖普通输入、连续 Backspace/Delete、paste、IME preedit/commit、Source 编辑和 lens draft。
+慢编译时 input bridge 与当前 editing surface 不能被卸载。
 
-开发模式默认使用 release sidecar，以免 Rust debug 性能掩盖真实交互；需要调试 Rust 时使用显式 debug 命令。性能报告必须注明 profile。
+开发模式默认使用 release sidecar，以免 Rust debug 性能掩盖真实交互；
+需要调试 Rust 时使用显式 debug 命令。性能报告必须注明 profile。
+
+仓库根目录的 `benchmarks/` 是性能测量边界：
+sidecar suite 测真实长期编译与 provider query；
+renderer suite 用真实 sidecar 隔离增量 SVG DOM phases；
+Electron suite 用真实窗口验收输入、paste、Chromium IME composition、反馈和 viewport。
+Paste 必须校验一次 canonical revision 与 exact selected range；
+IME preedit 不得推进 canonical revision，commit 必须只推进一次。
+renderer suite 还必须用未缓存的新 CJK 字形覆盖增量 definition 更新；
+系统候选窗、取消和确认后平台行为仍由 macOS/Windows/Linux 的真实 IME 矩阵验收。
+默认 fixture 必须随仓库提交，
+并以 source hash、suite variant、profile、机器环境和 p50/p95 共同标识结果。
+`.benchmarks/` 只保存本机诊断与 trace；
+`benchmarks/results/` 的平台基线只能通过显式 update 命令更新。
+Trace 与普通 timing 不互相比较，性能报告不是固定阈值 CI gate；
+任何优化仍须保留状态回归与真实窗口正确性验收。
 
 ## 增量渲染
 
@@ -268,9 +285,12 @@ typst.ts 完整 SVG 中的 `style` / `script` raw text 在 XML 解析前只做�
 增量 patch 后若原本非空的复用页丢失可渲染内容，
 renderer 必须立即从同一 session 导出完整 SVG 原子替换；
 不能保留损坏 DOM，也不能要求用户切换模式来恢复。
-增量 patch 后若页面中的本地 SVG 引用丢失同一 session 完整 SVG 中已有的定义，
-renderer 必须从该 session 补回定义；
-完整 session 本身也没有定义的不可见引用不视为渲染损坏。
+增量 frame 中携带的 definition group 必须在 patch 移动节点前保存，
+并在 patch 后按 definition id 同步到稳定 root；
+已有 definition 节点必须保留 identity，不能因普通内容更新整组替换。
+输入热路径不能扫描完整 rendered SVG 的本地引用，
+也不能为每个新字形导出完整 session SVG；
+完整引用审计只用于诊断和状态回归。
 首个 `new` frame 也必须核对 session 中的页数和逐页尺寸；
 渲染失败后释放失效 session，但保留最近成功 DOM。
 

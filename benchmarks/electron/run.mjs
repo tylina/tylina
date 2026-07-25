@@ -1,0 +1,637 @@
+#!/usr/bin/env node
+import { spawn } from 'node:child_process'
+import {
+  copyFileSync,
+  existsSync,
+  mkdtempSync,
+  mkdirSync,
+  rmSync
+} from 'node:fs'
+import { createServer } from 'node:net'
+import { tmpdir } from 'node:os'
+import { basename, join, resolve } from 'node:path'
+
+import {
+  getBenchmarkRepoRootPath,
+  loadBenchmarkFixture,
+  readBenchmarkCatalog
+} from '../lib/catalog.mjs'
+import { BENCHMARK_RESULT_PREFIX } from '../lib/report.mjs'
+import { parseSampleCount } from '../lib/statistics.mjs'
+import {
+  connectCdp,
+  delay,
+  evaluateCdp,
+  waitForCdpValue
+} from './cdp-client.mjs'
+import {
+  measurePointerDragSelection,
+  restorePointerDragSelection
+} from './editor-interactions.mjs'
+import { formatElectronResultSummary } from './human-output.mjs'
+import {
+  dispatchKey,
+  dispatchKeyBurst,
+  dispatchPrintableKey,
+  dispatchPrintableTextBurst,
+  measureKeyboardSelection,
+  measureSourceEdit
+} from './source-interactions.mjs'
+import { focusFixtureEditTarget } from './edit-target.mjs'
+import {
+  createElectronTracePath,
+  startElectronTrace,
+  stopElectronTrace
+} from './trace.mjs'
+import { formatElectronFailureOutput } from './failure-output.mjs'
+import { readElectronTraceMetrics } from './trace-analysis.mjs'
+import { measureMultiPageViewport } from './viewport.mjs'
+import {
+  assertPointerDragWorkIsBounded,
+  assertTextInputWorkIsBounded,
+  drainSidecarPerformanceSamples,
+  summarizeSidecarRequestCounts,
+  summarizePointerDragSidecarSamples
+} from './metrics.mjs'
+import { createFixtureResult } from './fixture-result.mjs'
+import {
+  measureDocumentImeComposition,
+  measureDocumentPaste,
+  restoreDocumentAfterIme,
+  restoreDocumentAfterPaste
+} from './text-input-scenarios.mjs'
+
+const repoRootPath = getBenchmarkRepoRootPath()
+const sampleCount = parseSampleCount(process.env.TYLINA_BENCH_SAMPLES, {
+  defaultValue: 6,
+  minimum: 5
+})
+const profile = process.env.TYLINA_BENCH_PROFILE ?? 'release'
+const electronMode = process.env.TYLINA_BENCH_ELECTRON_MODE ?? 'preview'
+if (electronMode !== 'dev' && electronMode !== 'preview') {
+  throw new Error('The real Electron benchmark mode must be dev or preview')
+}
+const traceDirectory = process.env.TYLINA_BENCH_TRACE_DIR?.trim()
+  ? resolve(process.env.TYLINA_BENCH_TRACE_DIR)
+  : null
+const screenshotDirectory = process.env.TYLINA_BENCH_SCREENSHOT_DIR?.trim()
+  ? resolve(process.env.TYLINA_BENCH_SCREENSHOT_DIR)
+  : null
+if (profile !== 'release') {
+  throw new Error('The real Electron benchmark currently requires a release sidecar')
+}
+const sidecarPath = process.env.TYLINA_TINYMIST_SIDECAR?.trim() || resolve(
+  repoRootPath,
+  'target/release',
+  process.platform === 'win32' ? 'tylina-tinymist.exe' : 'tylina-tinymist'
+)
+if (!existsSync(sidecarPath)) {
+  throw new Error(`Missing release sidecar at ${sidecarPath}`)
+}
+const fixtures = readBenchmarkCatalog({
+  fixtureIds: parseCommaSeparated(process.env.TYLINA_BENCH_FIXTURES)
+}).map(loadBenchmarkFixture)
+
+for (const fixture of fixtures) {
+  console.log(`[electron:${fixture.id}] launch isolated workspace`)
+  const result = await measureFixture(fixture)
+  printHumanResult(result)
+  console.log(`${BENCHMARK_RESULT_PREFIX}${JSON.stringify(result)}`)
+}
+
+async function measureFixture(fixture) {
+  const temporaryRootPath = mkdtempSync(join(tmpdir(), 'tylina-electron-bench-'))
+  const workspacePath = join(temporaryRootPath, 'workspace')
+  const userDataPath = join(temporaryRootPath, 'user-data')
+  mkdirSync(workspacePath)
+  mkdirSync(userDataPath)
+  const mainFilePath = join(workspacePath, basename(fixture.path))
+  copyFileSync(fixture.path, mainFilePath)
+  const remoteDebuggingPort = await reserveLoopbackPort()
+  const child = launchElectron({
+    mainFilePath,
+    userDataPath,
+    remoteDebuggingPort
+  })
+  let client
+  let traceActive = false
+  const tracePath = traceDirectory
+    ? createElectronTracePath(traceDirectory, fixture.id)
+    : null
+
+  try {
+    const target = await waitForDevtoolsTarget(remoteDebuggingPort, child)
+    client = await connectCdp(target.webSocketDebuggerUrl)
+    await client.send('Runtime.enable')
+    await client.send('Page.enable')
+    await client.send('Page.addScriptToEvaluateOnNewDocument', {
+      source: `(() => {
+        window.__tylinaIncrementalSvgPerformanceSamples = []
+        window.__tylinaIncrementalSvgPerformanceObserver = (sample) => {
+          window.__tylinaIncrementalSvgPerformanceSamples.push({
+            ...sample,
+            observedAt: performance.now()
+          })
+        }
+        window.__tylinaDocumentFeedbackPerformanceSamples = []
+        window.__tylinaDocumentFeedbackPerformanceObserver = (sample) => {
+          window.__tylinaDocumentFeedbackPerformanceSamples.push({
+            ...sample,
+            observedAt: performance.now()
+          })
+        }
+        window.__tylinaDocumentInteractionPerformanceSamples = []
+        window.__tylinaDocumentInteractionPerformanceObserver = (sample) => {
+          window.__tylinaDocumentInteractionPerformanceSamples.push({
+            ...sample,
+            observedAt: performance.now()
+          })
+        }
+      })()`
+    })
+    await client.send('Page.reload', { ignoreCache: true })
+    const browserVersion = await client.send('Browser.getVersion')
+    await waitForEditorReady(client)
+    console.log(`[electron:${fixture.id}] editor ready`)
+    await installInstrumentation(client)
+    await focusFixtureEditTarget(client, {
+      markerOffset: fixture.editOffset,
+      markerLength: fixture.editMarker.length,
+      workspaceRootPath: workspacePath,
+      mainFilePath,
+      source: fixture.source
+    })
+    console.log(`[electron:${fixture.id}] edit target focused`)
+    child.clearLog()
+    if (tracePath) {
+      await startElectronTrace(client)
+      traceActive = true
+      console.log(`[electron:${fixture.id}] trace started`)
+    }
+
+    const insertSamples = []
+    const removeSamples = []
+    const burstInsertSamples = []
+    const burstRemoveSamples = []
+    const pasteSamples = []
+    const imeSamples = []
+    const selectionSamples = []
+    const pointerDragSamples = []
+    const pointerDragSingleMoveSamples = []
+    const pointerDragPacedSamples = []
+    const mainSidecarSamples = []
+    for (let index = 0; index < sampleCount; index += 1) {
+      console.log(`[electron:${fixture.id}] sample ${index + 1}/${sampleCount}`)
+      insertSamples.push(await measureSourceEdit(
+        client,
+        () => dispatchPrintableKey(client, 'x'),
+        { expectedCaretDelta: 1, traceLabel: 'input' }
+      ))
+      removeSamples.push(await measureSourceEdit(client, () => dispatchKey(client, {
+        key: 'Backspace',
+        code: 'Backspace',
+        windowsVirtualKeyCode: 8
+      }), { expectedCaretDelta: -1, traceLabel: 'backspace' }))
+      selectionSamples.push(await measureKeyboardSelection(client))
+    }
+    mainSidecarSamples.push(...drainSidecarPerformanceSamples(child))
+    for (let index = 0; index < sampleCount; index += 1) {
+      console.log(
+        `[electron:${fixture.id}] input burst ${index + 1}/${sampleCount}`
+      )
+      const insert = await captureSourceEditSample(
+        client,
+        child,
+        () => dispatchPrintableTextBurst(client, 'perf'),
+        {
+          expectedCaretDelta: 4,
+          expectedRevisionDelta: 4,
+          traceLabel: 'burst-input'
+        }
+      )
+      burstInsertSamples.push(insert.edit)
+      mainSidecarSamples.push(...insert.sidecarSamples)
+      const remove = await captureSourceEditSample(
+        client,
+        child,
+        () => dispatchKeyBurst(client, {
+          key: 'Backspace',
+          code: 'Backspace',
+          windowsVirtualKeyCode: 8
+        }, 4),
+        {
+          expectedCaretDelta: -4,
+          expectedRevisionDelta: 4,
+          traceLabel: 'burst-backspace'
+        }
+      )
+      burstRemoveSamples.push(remove.edit)
+      mainSidecarSamples.push(...remove.sidecarSamples)
+    }
+    for (let index = 0; index < sampleCount; index += 1) {
+      console.log(
+        `[electron:${fixture.id}] paste and IME ${index + 1}/${sampleCount}`
+      )
+      const textInput = await captureTextInputSamples(client, child)
+      pasteSamples.push(textInput.paste)
+      imeSamples.push(textInput.ime)
+      mainSidecarSamples.push(...textInput.sidecarSamples)
+    }
+    assertTextInputWorkIsBounded({ pasteSamples, imeSamples })
+    for (let index = 0; index < sampleCount; index += 1) {
+      console.log(
+        `[electron:${fixture.id}] pointer drag ${index + 1}/${sampleCount}`
+      )
+      const { pointerDrag, actionSidecarSamples } =
+        await capturePointerDragSample(client, child)
+      mainSidecarSamples.push(...actionSidecarSamples)
+      pointerDragSamples.push({
+        ...pointerDrag,
+        ...summarizePointerDragSidecarSamples(actionSidecarSamples)
+      })
+    }
+    for (let index = 0; index < sampleCount; index += 1) {
+      console.log(
+        `[electron:${fixture.id}] single-move drag ${index + 1}/${sampleCount}`
+      )
+      const { pointerDrag, actionSidecarSamples } =
+        await capturePointerDragSample(client, child, { moveCount: 1 })
+      mainSidecarSamples.push(...actionSidecarSamples)
+      pointerDragSingleMoveSamples.push({
+        ...pointerDrag,
+        ...summarizePointerDragSidecarSamples(actionSidecarSamples)
+      })
+    }
+    for (let index = 0; index < sampleCount; index += 1) {
+      console.log(
+        `[electron:${fixture.id}] paced pointer drag ${index + 1}/${sampleCount}`
+      )
+      const { pointerDrag, actionSidecarSamples } =
+        await capturePointerDragSample(client, child, {
+          moveCount: 6,
+          moveIntervalMs: 12,
+          releaseDelayMs: 12
+        })
+      mainSidecarSamples.push(...actionSidecarSamples)
+      pointerDragPacedSamples.push({
+        ...pointerDrag,
+        ...summarizePointerDragSidecarSamples(actionSidecarSamples)
+      })
+    }
+    assertPointerDragWorkIsBounded([
+      ...pointerDragSamples,
+      ...pointerDragSingleMoveSamples,
+      ...pointerDragPacedSamples
+    ])
+    const viewportSamples = await measureMultiPageViewport(client, sampleCount, {
+      fixtureId: fixture.id,
+      screenshotDirectory
+    })
+    mainSidecarSamples.push(...drainSidecarPerformanceSamples(child))
+
+    const dimensions = await evaluateCdp(client, `(() => ({
+      pages: document.querySelectorAll('.typst-page').length,
+      domElements: document.querySelectorAll('.typstIncrementalSvgRoot svg *').length,
+      chromiumUserAgent: navigator.userAgent
+    }))()`)
+    let traceMetrics = {}
+    if (tracePath) {
+      console.log(`[electron:${fixture.id}] exporting trace`)
+      await stopElectronTrace(client, tracePath)
+      traceActive = false
+      traceMetrics = readElectronTraceMetrics(tracePath)
+      console.log(`[electron:${fixture.id}] trace saved: ${tracePath}`)
+    }
+    return createFixtureResult({
+      fixture,
+      browserVersion,
+      dimensions,
+      samples: {
+        insert: insertSamples,
+        remove: removeSamples,
+        burstInsert: burstInsertSamples,
+        burstRemove: burstRemoveSamples,
+        paste: pasteSamples,
+        ime: imeSamples,
+        selection: selectionSamples,
+        pointerDrag: pointerDragSamples,
+        pointerDragSingleMove: pointerDragSingleMoveSamples,
+        pointerDragPaced: pointerDragPacedSamples
+      },
+      viewportSamples,
+      mainSidecarSamples,
+      tracePath,
+      traceMetrics,
+      environment: {
+        repoRootPath,
+        electronMode,
+        profile,
+        sampleCount
+      }
+    })
+  } catch (error) {
+    if (client && traceActive && tracePath) {
+      await stopElectronTrace(client, tracePath).catch(() => undefined)
+      traceActive = false
+    }
+    const log = formatElectronFailureOutput(child.readLog())
+    throw new Error(
+      `${error instanceof Error ? error.message : String(error)}\n` +
+      `Electron output:\n${log}`
+    )
+  } finally {
+    if (client) {
+      await client.send('Browser.close').catch(() => undefined)
+      client.close()
+    }
+    await child.dispose()
+    removeTemporaryRoot(temporaryRootPath)
+  }
+}
+
+async function captureSourceEditSample(
+  client,
+  child,
+  dispatchInput,
+  expectations
+) {
+  const edit = await measureSourceEdit(client, dispatchInput, expectations)
+  const sidecarSamples = drainSidecarPerformanceSamples(child)
+  return {
+    edit: {
+      ...edit,
+      requestCounts: summarizeSidecarRequestCounts(sidecarSamples)
+    },
+    sidecarSamples
+  }
+}
+
+async function captureTextInputSamples(client, child) {
+  drainSidecarPerformanceSamples(child)
+  const measuredPaste = await measureDocumentPaste(client)
+  const pasteSidecarSamples = drainSidecarPerformanceSamples(child)
+  const paste = {
+    ...measuredPaste.edit,
+    requestCounts: summarizeSidecarRequestCounts(pasteSidecarSamples),
+    sidecarSamples: pasteSidecarSamples
+  }
+  await restoreDocumentAfterPaste(client)
+  drainSidecarPerformanceSamples(child)
+
+  const measuredIme = await measureDocumentImeComposition(client)
+  const imeSidecarSamples = drainSidecarPerformanceSamples(child)
+  const ime = {
+    draft: measuredIme.draft,
+    commit: measuredIme.commit,
+    requestCounts: summarizeSidecarRequestCounts(imeSidecarSamples)
+  }
+  await restoreDocumentAfterIme(client, measuredIme.text)
+  drainSidecarPerformanceSamples(child)
+  return {
+    paste,
+    ime,
+    sidecarSamples: [...pasteSidecarSamples, ...imeSidecarSamples]
+  }
+}
+
+async function capturePointerDragSample(client, child, options) {
+  const pointerDrag = await measurePointerDragSelection(client, options)
+  await delay(25)
+  const actionSidecarSamples = drainSidecarPerformanceSamples(child)
+  await restorePointerDragSelection(client, pointerDrag)
+  await delay(25)
+  drainSidecarPerformanceSamples(child)
+  return { pointerDrag, actionSidecarSamples }
+}
+
+async function waitForEditorReady(client) {
+  await waitForCdpValue(
+    client,
+    `(() => {
+      const root = document.querySelector('[data-testid="tylina-root"]')
+      return Boolean(
+        root?.dataset.compileStatus === 'success' &&
+        document.querySelector('.typstIncrementalSvgRoot svg') &&
+        document.querySelector('.typst-page-inner[data-page-number="0"]')
+      )
+    })()`,
+    { timeoutMs: 60_000, description: 'the real Electron document preview' }
+  )
+}
+
+async function installInstrumentation(client) {
+  await evaluateCdp(client, `(() => {
+    const state = {
+      events: [],
+      mutations: [],
+      pointerEvents: [],
+      collectPointerEvents: false,
+      pointerActionId: 0,
+      pointerActionLabel: 'unassigned',
+      pointerEventSequence: 0,
+      activePointerEventIds: {},
+      sourceActionId: 0,
+      activeSourceAction: null,
+      actionStartedAt: 0,
+      baseRevision: 0,
+      baseGeneration: 0
+    }
+    window.__tylinaBenchmark = state
+    window.addEventListener('tylina:rendered', (event) => {
+      state.events.push({ t: performance.now(), detail: event.detail })
+      const action = state.activeSourceAction
+      if (!action) return
+      const { detail } = event
+      const markStage = (stage) => {
+        if (action.markedStages[stage]) return
+        action.markedStages[stage] = true
+        performance.mark(
+          \`tylina:source:\${action.label}:\${action.id}:stage:\${stage}\`
+        )
+      }
+      if (
+        action.trackCanonicalStages &&
+        detail.sourceRevision > state.baseRevision
+      ) {
+        markStage('first-canonical')
+      }
+      if (
+        action.trackCanonicalStages &&
+        detail.sourceRevision >= action.targetRevision
+      ) {
+        markStage('final-canonical')
+      }
+      if (
+        detail.sourceRevision >= action.targetRevision &&
+        detail.previewSourceRevision >= action.targetPreviewRevision &&
+        detail.previewRenderGeneration > state.baseGeneration &&
+        detail.compileStatus === 'success'
+      ) {
+        markStage('preview')
+        if (detail.selectedRenderedPositions.length > 0) {
+          markStage('feedback')
+        }
+      }
+    })
+    for (const type of ['pointerdown', 'pointermove', 'pointerup']) {
+      const recordPointerEvent = (phase) => {
+        if (!state.collectPointerEvents) return
+        const eventId = phase === 'start'
+          ? ++state.pointerEventSequence
+          : state.activePointerEventIds[type]
+        if (!eventId) return
+        if (phase === 'start') {
+          state.activePointerEventIds[type] = eventId
+        } else {
+          delete state.activePointerEventIds[type]
+        }
+        const t = performance.now()
+        state.pointerEvents.push({ type, phase, t })
+        performance.mark(
+          \`tylina:pointer:\${state.pointerActionLabel}:\${state.pointerActionId}:\` +
+          \`\${eventId}:\${type}:\${phase}\`
+        )
+      }
+      document.addEventListener(type, () => recordPointerEvent('start'), true)
+      document.addEventListener(type, () => recordPointerEvent('end'))
+    }
+    const root = document.querySelector('.typstIncrementalSvgRoot')
+    state.observer = new MutationObserver((records) => {
+      const touchesSvg = records.some((record) => {
+        if (record.target instanceof SVGElement) return true
+        return [...record.addedNodes, ...record.removedNodes].some(
+          (node) => node instanceof SVGElement || node?.querySelector?.('svg')
+        )
+      })
+      state.mutations.push({
+        t: performance.now(),
+        records: records.length,
+        touchesSvg
+      })
+    })
+    state.observer.observe(root, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      characterData: true
+    })
+    return true
+  })()`)
+}
+
+function launchElectron({ mainFilePath, userDataPath, remoteDebuggingPort }) {
+  const electronViteCommand = electronMode === 'preview' ? 'preview' : 'dev'
+  const child = spawn(
+    'pnpm',
+    [
+      '--filter',
+      '@tylina/desktop',
+      'exec',
+      'electron-vite',
+      electronViteCommand,
+      '--',
+      mainFilePath
+    ],
+    {
+      cwd: repoRootPath,
+      env: {
+        ...process.env,
+        TYLINA_ELECTRON_REMOTE_DEBUGGING_PORT: String(remoteDebuggingPort),
+        TYLINA_BENCHMARK_SIDECAR_TRACE: '1',
+        TYLINA_TINYMIST_SIDECAR: sidecarPath,
+        TYLINA_USER_DATA_DIR: userDataPath
+      },
+      stdio: ['ignore', 'pipe', 'pipe']
+    }
+  )
+  let log = ''
+  let disposed = false
+  for (const stream of [child.stdout, child.stderr]) {
+    stream.setEncoding('utf8')
+    stream.on('data', (chunk) => {
+      log = `${log}${chunk}`.slice(-40_000)
+    })
+  }
+
+  async function dispose() {
+    if (disposed) return
+    disposed = true
+    if (child.exitCode === null && child.signalCode === null) child.kill('SIGINT')
+    await Promise.race([
+      new Promise((resolveDispose) => child.once('close', resolveDispose)),
+      delay(3_000)
+    ])
+    if (child.exitCode === null && child.signalCode === null) child.kill('SIGTERM')
+  }
+
+  return {
+    process: child,
+    readLog: () => log.trim(),
+    clearLog: () => {
+      log = ''
+    },
+    dispose
+  }
+}
+
+async function waitForDevtoolsTarget(port, child) {
+  const deadline = Date.now() + 60_000
+  while (Date.now() < deadline) {
+    if (child.process.exitCode !== null || child.process.signalCode !== null) {
+      throw new Error('Electron exited before exposing a DevTools target')
+    }
+    try {
+      const response = await fetch(`http://127.0.0.1:${port}/json/list`)
+      if (response.ok) {
+        const targets = await response.json()
+        const target = targets.find(
+          (candidate) =>
+            candidate.type === 'page' &&
+            candidate.webSocketDebuggerUrl &&
+            !candidate.url.startsWith('devtools://')
+        )
+        if (target) return target
+      }
+    } catch {
+      // The debugging endpoint is not listening yet.
+    }
+    await delay(100)
+  }
+  throw new Error('Timed out waiting for the Electron DevTools target')
+}
+
+function reserveLoopbackPort() {
+  return new Promise((resolvePort, reject) => {
+    const server = createServer()
+    server.unref()
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', () => {
+      const address = server.address()
+      const port = typeof address === 'object' && address ? address.port : null
+      server.close((error) => {
+        if (error) reject(error)
+        else if (!port) reject(new Error('Cannot reserve a loopback port'))
+        else resolvePort(port)
+      })
+    })
+  })
+}
+
+function removeTemporaryRoot(path) {
+  const expectedPrefix = join(tmpdir(), 'tylina-electron-bench-')
+  if (!path.startsWith(expectedPrefix)) {
+    throw new Error(`Refusing to remove unexpected benchmark path: ${path}`)
+  }
+  rmSync(path, { recursive: true, force: true })
+}
+
+function parseCommaSeparated(value) {
+  return value
+    ?.split(',')
+    .map((entry) => entry.trim())
+    .filter(Boolean)
+}
+
+function printHumanResult(result) {
+  for (const line of formatElectronResultSummary(result)) console.log(line)
+}

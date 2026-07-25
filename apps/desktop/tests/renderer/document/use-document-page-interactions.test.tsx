@@ -369,6 +369,128 @@ describe('Document page interactions', () => {
     expect(stateRef.current.documentSelectionFocusOffset).toBe(5)
   })
 
+  test('coalesces rapid drag moves and reuses the resolved anchor', async () => {
+    const state = renderState(createInitialEditorState('Alpha Omega Delta'))
+    const pendingRanges = new Map<number, ReturnType<typeof createDeferredSourceRange>>()
+    const resolveSourceRangeForHit = vi.fn().mockImplementation((request) => {
+      const x = request.hit.pagePoint.x
+      const deferred = createDeferredSourceRange()
+      pendingRanges.set(x, deferred)
+      return deferred.promise
+    })
+    const stateRef = { current: state }
+    const controllerRef: { current: DocumentPageInteractions | null } = { current: null }
+    const container = document.createElement('div')
+    root = createRoot(container)
+
+    await act(async () => {
+      root?.render(
+        <PageInteractionHarness
+          stateRef={stateRef}
+          documentIntelligence={{
+            resolveSourceRangeForHit,
+            documentTargetForSourceOffset: vi.fn()
+          } as unknown as TylinaApi['documentIntelligence']}
+          onController={(nextController) => {
+            controllerRef.current = nextController
+          }}
+        />
+      )
+    })
+
+    await act(async () => {
+      controllerRef.current?.handlePreviewPageDragStart(dragPoint(10))
+      controllerRef.current?.handlePreviewPageDragMove(dragPoint(30))
+      controllerRef.current?.handlePreviewPageDragMove(dragPoint(50))
+      controllerRef.current?.handlePreviewPageDragMove(dragPoint(70))
+    })
+
+    expect(resolveSourceRangeForHit).toHaveBeenCalledTimes(2)
+
+    await act(async () => {
+      pendingRanges.get(10)?.resolve(sourceRange(state, 0, 0))
+      pendingRanges.get(30)?.resolve(sourceRange(state, 3, 3))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    expect(resolveSourceRangeForHit).toHaveBeenCalledTimes(3)
+    expect(resolveSourceRangeForHit).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        hit: expect.objectContaining({
+          pagePoint: { x: 70, y: 20 }
+        })
+      })
+    )
+
+    await act(async () => {
+      pendingRanges.get(70)?.resolve(sourceRange(state, 7, 7))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    expect(stateRef.current.selectedSourceRange).toEqual(sourceRange(state, 0, 7))
+    expect(stateRef.current.documentSelectionAnchorOffset).toBe(0)
+    expect(stateRef.current.documentSelectionFocusOffset).toBe(7)
+
+    let finalResolution: Promise<void> | undefined
+    await act(async () => {
+      finalResolution = controllerRef.current?.handlePreviewPageDragEnd(dragPoint(90))
+      await Promise.resolve()
+    })
+
+    expect(resolveSourceRangeForHit).toHaveBeenCalledTimes(4)
+
+    await act(async () => {
+      pendingRanges.get(90)?.resolve(sourceRange(state, 9, 9))
+      await finalResolution
+    })
+
+    expect(stateRef.current.selectedSourceRange).toEqual(sourceRange(state, 0, 9))
+    expect(controllerRef.current?.isDocumentDragSelectionActive).toBe(false)
+  })
+
+  test('reuses the last resolved drag hit when pointerup keeps the same point', async () => {
+    const state = renderState(createInitialEditorState('Alpha Omega'))
+    const resolveSourceRangeForHit = vi.fn()
+      .mockResolvedValueOnce(sourceRange(state, 0, 0))
+      .mockResolvedValueOnce(sourceRange(state, 5, 5))
+    const stateRef = { current: state }
+    const controllerRef: { current: DocumentPageInteractions | null } = { current: null }
+    const container = document.createElement('div')
+    root = createRoot(container)
+
+    await act(async () => {
+      root?.render(
+        <PageInteractionHarness
+          stateRef={stateRef}
+          documentIntelligence={{
+            resolveSourceRangeForHit,
+            documentTargetForSourceOffset: vi.fn()
+          } as unknown as TylinaApi['documentIntelligence']}
+          onController={(nextController) => {
+            controllerRef.current = nextController
+          }}
+        />
+      )
+    })
+
+    await act(async () => {
+      controllerRef.current?.handlePreviewPageDragStart(dragPoint(10))
+      controllerRef.current?.handlePreviewPageDragMove(dragPoint(30))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(resolveSourceRangeForHit).toHaveBeenCalledTimes(2)
+
+    await act(async () => {
+      await controllerRef.current?.handlePreviewPageDragEnd(dragPoint(30))
+    })
+
+    expect(resolveSourceRangeForHit).toHaveBeenCalledTimes(2)
+    expect(stateRef.current.selectedSourceRange).toEqual(sourceRange(state, 0, 5))
+  })
+
   test('exposes only the active drag window for deferring semantic inspection', async () => {
     const state = renderState(createInitialEditorState('Alpha Omega'))
     const stateRef = { current: state }
@@ -814,4 +936,21 @@ function fileRange(filePath: string, start: number, end: number) {
     start: { path: filePath, offset: start, line: 0, column: start },
     end: { path: filePath, offset: end, line: 0, column: end }
   }
+}
+
+function dragPoint(x: number) {
+  return {
+    pageIndex: 0,
+    pagePoint: { x, y: 20 },
+    clientPoint: { x, y: 20 },
+    shiftKey: false
+  }
+}
+
+function createDeferredSourceRange() {
+  let resolve!: (range: ReturnType<typeof sourceRange> | null) => void
+  const promise = new Promise<ReturnType<typeof sourceRange> | null>((resolvePromise) => {
+    resolve = resolvePromise
+  })
+  return { promise, resolve }
 }

@@ -26,7 +26,8 @@ export function useSelectedSourceStructureInspection({
   documentIntelligence,
   editorState,
   editorStateRef,
-  sourceRepository
+  sourceRepository,
+  selectionInspectionSuspended = false
 }: {
   kind: SourceStructureKind
   documentIntelligence: Partial<Pick<
@@ -36,8 +37,11 @@ export function useSelectedSourceStructureInspection({
   editorState: EditorState
   editorStateRef: RefObject<EditorState>
   sourceRepository(): MonacoWorkspaceSourceRepository
+  selectionInspectionSuspended?: boolean
 }): SourceStructureInspection | null {
-  const selectionKey = createInspectableSelectionKey(editorState)
+  const selectionKey = selectionInspectionSuspended
+    ? null
+    : createInspectableSelectionKey(editorState)
   const [result, setResult] = useState<InspectionResult | null>(null)
 
   useEffect(() => {

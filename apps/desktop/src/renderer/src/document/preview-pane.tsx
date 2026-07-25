@@ -351,7 +351,10 @@ export function PreviewPane({
     const applyFrame = async (): Promise<void> => {
       const existingRenderer = incrementalSvgRendererRef.current
       const renderer = existingRenderer ??
-        (await createIncrementalSvgDomRenderer({ rootElement }))
+        (await createIncrementalSvgDomRenderer({
+          rootElement,
+          performanceObserver: window.__tylinaIncrementalSvgPerformanceObserver
+        }))
       if (cancelled) {
         if (!existingRenderer) renderer.dispose()
         return

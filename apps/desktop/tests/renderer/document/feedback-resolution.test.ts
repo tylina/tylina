@@ -152,4 +152,5 @@ describe('document collapsed source feedback resolution', () => {
       provider.renderedPositionsForSourceOffset
     )
   })
+
 })

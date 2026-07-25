@@ -70,8 +70,7 @@
 
 ## P1: 增量性能
 
-- [ ] 用小文档、论文、Touying、Lilaq 和 Fletcher 建立可重复 cold/warm benchmark，输出 compile/render/IPC/DOM/mapping 的 p50/p95。
-- [ ] 把真实 Electron 输入、Backspace、paste、IME、lens、scroll 与 stale-result 统计纳入 benchmark。
+- [ ] 把真实 Electron lens 生命周期纳入 benchmark。
 - [ ] 对照 Tinymist/typst.ts 实现 SVG page cache、worker render queue、generation guard、idle prefetch 与 cleanup。
 - [ ] 验证 viewport rendering 不让 offscreen pages 空白，项目/模式切换不把 frame patch 到 detached root。
 - [ ] 量化大文档瓶颈后再决定 artifact、IPC 与 page update 优化，不把所有延迟归因于 compile。

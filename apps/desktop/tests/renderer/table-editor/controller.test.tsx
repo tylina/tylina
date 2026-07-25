@@ -30,6 +30,7 @@ let harness: {
   controller: ReturnType<typeof useTableEditorController>
   state: EditorState
   setState: Dispatch<SetStateAction<EditorState>>
+  setSelectionInspectionSuspended: Dispatch<SetStateAction<boolean>>
 } | null = null
 
 beforeAll(() => initializeTylinaMonacoServices())
@@ -69,6 +70,32 @@ describe('Table editor controller', () => {
     expect(harness?.controller.selectedTableInspection).toEqual(
       expect.objectContaining({ existing: true, editable: true })
     )
+  })
+
+  test('waits until drag selection settles before inspecting a selected table', async () => {
+    const source = '#table(columns: 1, [Cell])'
+    const initial = createRenderedSelectionState(source, 0, source.length)
+    const inspectTable = vi.fn(async () => ({
+      model: {
+        columns: 1, rows: [['Cell']], headerRows: 0, preset: 'plain' as const,
+        figure: false, caption: 'Table caption'
+      },
+      existing: true,
+      editable: true,
+      captionEditable: true
+    }))
+    await renderHarness(initial, createApi({ inspectTable }), true)
+    await act(async () => { await Promise.resolve() })
+
+    expect(inspectTable).not.toHaveBeenCalled()
+
+    await act(async () => {
+      harness?.setSelectionInspectionSuspended(false)
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    expect(inspectTable).toHaveBeenCalledTimes(1)
   })
 
   test('promotes a cell text selection to the provider-confirmed table before opening', async () => {
@@ -313,7 +340,8 @@ describe('Table editor controller', () => {
 
 async function renderHarness(
   initialState: EditorState,
-  api: TylinaApi['documentIntelligence']
+  api: TylinaApi['documentIntelligence'],
+  initiallySuspendSelectionInspection = false
 ): Promise<void> {
   runtime = new EditorSourceRuntime({ workspace: initialState.workspace })
   container = document.createElement('div')
@@ -322,6 +350,10 @@ async function renderHarness(
 
   function Harness(): null {
     const [state, setState] = useState(initialState)
+    const [
+      selectionInspectionSuspended,
+      setSelectionInspectionSuspended
+    ] = useState(initiallySuspendSelectionInspection)
     const stateRef = useRef(state)
     stateRef.current = state
     const controller = useTableEditorController({
@@ -332,9 +364,10 @@ async function renderHarness(
       editorStateRef: stateRef,
       setEditorState: setState,
       sourceRepository: () => runtime!.repository,
-      restorePrefixFocus: () => undefined
+      restorePrefixFocus: () => undefined,
+      selectionInspectionSuspended
     })
-    harness = { controller, state, setState }
+    harness = { controller, state, setState, setSelectionInspectionSuspended }
     return null
   }
   await act(async () => root?.render(<Harness />))

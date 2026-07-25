@@ -5,6 +5,21 @@ use typst::syntax::{LinkedNode, Side, SyntaxKind};
 use super::target::document_target_source_range;
 use crate::source::source_range_contains_cursor_or_end;
 
+pub(crate) fn is_document_selection_within_text_leaf(
+    root: &LinkedNode,
+    candidate_offset: usize,
+    proposed_range: &Range<usize>,
+) -> bool {
+    [Side::Before, Side::After]
+        .into_iter()
+        .filter_map(|side| root.leaf_at(candidate_offset, side))
+        .any(|leaf| {
+            matches!(leaf.kind(), SyntaxKind::Text | SyntaxKind::MathText)
+                && leaf.range().start <= proposed_range.start
+                && proposed_range.end <= leaf.range().end
+        })
+}
+
 pub(crate) fn is_visible_text_slot_without_rendered_caret(
     source_text: &str,
     target_node: &LinkedNode,

@@ -94,7 +94,6 @@ import { ConnectedContentImportTool, useContentPasteSession } from './content-im
 import { QuickInsertRuntime } from './quick-insert/runtime'
 import type { QuickInsertInvocation } from './quick-insert/model'
 import { useDocumentFind } from './document/find/use-document-find'
-
 export function App({
   initialEditorState,
   editorSourceRuntime
@@ -417,6 +416,13 @@ export function App({
     sourceRepository: () => editorSourceRuntimeRef.current!.repository,
     documentIntelligence
   })
+  const {
+    renderedPositionPreferenceRef, handlePreviewPageDragStart, handlePreviewPageDragMove,
+    handlePreviewPageDragEnd, handlePreviewPageDragCancel, handlePreviewPageDoubleClick,
+    isDocumentDragSelectionActive, handlePreviewPagePoint, handlePreviewPageFollowLink
+  } = useDocumentPageInteractions({
+    documentIntelligence, editorStateRef, setEditorState, sourceLensDraftRef
+  })
   const visualSourceTools = useVisualSourceTools({
     showApi: editorTools,
     documentIntelligence,
@@ -424,6 +430,7 @@ export function App({
     onMathConversionModeChange: setMathConversionMode,
     editorState,
     hasActiveSourceLens: Boolean(sourceLensDraft),
+    selectionInspectionSuspended: isDocumentDragSelectionActive,
     editorStateRef,
     setEditorState,
     sourceRepository: () => editorSourceRuntimeRef.current!.repository,
@@ -581,13 +588,6 @@ export function App({
     setEditorState,
     hasLoadedWorkspaceSession,
     isBrowsingWorkspaceWithoutMain
-  })
-  const {
-    renderedPositionPreferenceRef, handlePreviewPageDragStart, handlePreviewPageDragMove,
-    handlePreviewPageDragEnd, handlePreviewPageDragCancel, handlePreviewPageDoubleClick,
-    isDocumentDragSelectionActive, handlePreviewPagePoint, handlePreviewPageFollowLink
-  } = useDocumentPageInteractions({
-    documentIntelligence, editorStateRef, setEditorState, sourceLensDraftRef
   })
   const documentContextChrome = useDocumentContextChrome({
     api: documentIntelligence, state: editorState, stateRef: editorStateRef, mode: documentBlockControlMode,

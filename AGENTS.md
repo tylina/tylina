@@ -7,6 +7,8 @@ Project-specific rules only. General coding hygiene is intentionally omitted.
 - Product and UI work: `docs/agents/product-design.md`.
 - Document interaction work: `docs/agents/document-editing-model.md`.
 - Compiler, renderer, provider, LSP, workspace, or persistence work: `docs/agents/architecture.md`.
+- Performance, benchmark, or profiling work: `benchmarks/README.md` and the performance sections in
+  `docs/agents/architecture.md` and `docs/agents/roadmap.md`.
 - Priorities and acceptance: `docs/agents/roadmap.md` and `docs/agents/todos.md`.
 - Unresolved feature and product choices: `docs/agents/product-decisions.md`.
 - External implementation research: `docs/agents/reference-projects.md`.
@@ -47,6 +49,8 @@ Project-specific rules only. General coding hygiene is intentionally omitted.
   mocks only prove boundaries.
 - UX-sensitive changes also require real-window checks for layout, caret, selection, lens, IME, scrolling, workspace,
   or templates.
+- Performance claims require the matching benchmark suite with a release sidecar and repeatable p50/p95 evidence.
+  User-visible interaction performance also requires the real Electron suite.
 
 ## Code Shape
 

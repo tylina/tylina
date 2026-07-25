@@ -1,0 +1,98 @@
+export async function connectCdp(webSocketUrl) {
+  const socket = new WebSocket(webSocketUrl)
+  await new Promise((resolve, reject) => {
+    socket.addEventListener('open', resolve, { once: true })
+    socket.addEventListener('error', reject, { once: true })
+  })
+
+  let nextRequestId = 1
+  const pendingRequests = new Map()
+  const eventListeners = new Map()
+
+  socket.addEventListener('message', (event) => {
+    const message = JSON.parse(String(event.data))
+    if (message.id !== undefined) {
+      const pending = pendingRequests.get(message.id)
+      if (!pending) return
+      pendingRequests.delete(message.id)
+      if (message.error) {
+        pending.reject(new Error(
+          `CDP ${pending.method} failed: ${message.error.message ?? 'unknown error'}`
+        ))
+      } else {
+        pending.resolve(message.result)
+      }
+      return
+    }
+
+    for (const listener of eventListeners.get(message.method) ?? []) {
+      listener(message.params)
+    }
+  })
+  socket.addEventListener('close', () => {
+    const error = new Error('Chrome DevTools Protocol connection closed')
+    for (const pending of pendingRequests.values()) pending.reject(error)
+    pendingRequests.clear()
+  })
+
+  function send(method, params = {}) {
+    const id = nextRequestId
+    nextRequestId += 1
+    return new Promise((resolve, reject) => {
+      pendingRequests.set(id, { method, resolve, reject })
+      socket.send(JSON.stringify({ id, method, params }))
+    })
+  }
+
+  function on(method, listener) {
+    const listeners = eventListeners.get(method) ?? new Set()
+    listeners.add(listener)
+    eventListeners.set(method, listeners)
+    return () => listeners.delete(listener)
+  }
+
+  function close() {
+    socket.close()
+  }
+
+  return { send, on, close }
+}
+
+export async function evaluateCdp(client, expression) {
+  const response = await client.send('Runtime.evaluate', {
+    expression,
+    awaitPromise: true,
+    returnByValue: true,
+    userGesture: true
+  })
+  if (response.exceptionDetails) {
+    throw new Error(
+      response.exceptionDetails.exception?.description ??
+      response.exceptionDetails.text ??
+      'Runtime.evaluate failed'
+    )
+  }
+  return response.result?.value
+}
+
+export async function waitForCdpValue(
+  client,
+  expression,
+  {
+    timeoutMs = 15_000,
+    pollIntervalMs = 25,
+    description = expression
+  } = {}
+) {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    const value = await evaluateCdp(client, expression)
+    if (value) return value
+    await delay(pollIntervalMs)
+  }
+  throw new Error(`Timed out waiting for ${description}`)
+}
+
+export function delay(durationMs) {
+  return new Promise((resolve) => setTimeout(resolve, durationMs))
+}

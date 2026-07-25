@@ -50,6 +50,11 @@ export function useDocumentContextChrome({
   const hoverTargetRef = useRef<DocumentContextChromeTarget | null>(null)
   const hoverRequestIdRef = useRef(0)
   const hoverDwellTimerRef = useRef<number | null>(null)
+  const pendingHoverInspectionRef = useRef<{
+    hit: PreviewPagePoint
+    requestId: number
+  } | null>(null)
+  const hoverInspectionRunningRef = useRef(false)
   const preserveSelectionContextRef = useRef(false)
 
   const cancelHoverDwell = useCallback((): void => {
@@ -61,6 +66,7 @@ export function useDocumentContextChrome({
   const clearHover = useCallback((): void => {
     cancelHoverDwell()
     hoverRequestIdRef.current += 1
+    pendingHoverInspectionRef.current = null
     hoverTargetRef.current = null
     setHoverTarget(null)
   }, [cancelHoverDwell])
@@ -129,19 +135,40 @@ export function useDocumentContextChrome({
     }
   }, [api, stateRef])
 
+  const enqueueHoverInspection = useCallback((
+    hit: PreviewPagePoint,
+    requestId: number
+  ): void => {
+    pendingHoverInspectionRef.current = { hit, requestId }
+    if (hoverInspectionRunningRef.current) return
+
+    hoverInspectionRunningRef.current = true
+    void (async () => {
+      try {
+        while (pendingHoverInspectionRef.current) {
+          const pending = pendingHoverInspectionRef.current
+          pendingHoverInspectionRef.current = null
+          await inspectHoverTarget(pending.hit, pending.requestId)
+        }
+      } finally {
+        hoverInspectionRunningRef.current = false
+      }
+    })()
+  }, [inspectHoverTarget])
+
   const inspectHover = useCallback((hit: PreviewPagePoint): void => {
     if (!api || mode === 'caret' || mode === 'off') return
     cancelHoverDwell()
     const requestId = ++hoverRequestIdRef.current
     if (mode === 'hover') {
-      void inspectHoverTarget(hit, requestId)
+      enqueueHoverInspection(hit, requestId)
       return
     }
     hoverDwellTimerRef.current = window.setTimeout(() => {
       hoverDwellTimerRef.current = null
-      void inspectHoverTarget(hit, requestId)
+      enqueueHoverInspection(hit, requestId)
     }, HOVER_DWELL_MS)
-  }, [api, cancelHoverDwell, inspectHoverTarget, mode])
+  }, [api, cancelHoverDwell, enqueueHoverInspection, mode])
 
   const caretKey = mode === 'caret' ? createCaretInspectionKey(state) : null
   useEffect(() => {
