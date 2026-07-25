@@ -125,6 +125,7 @@ describe('Document input bridge retention', () => {
       '[data-testid="source-caret"]'
     )
     const firstPulse = firstCaret?.querySelector('.sourceCaretPulse')
+    const firstContinuity = firstCaret?.querySelector('.sourceCaretContinuity')
 
     await act(async () => {
       root.render(createPreviewPane({
@@ -137,11 +138,14 @@ describe('Document input bridge retention', () => {
       '[data-testid="source-caret"]'
     )
     const nextPulse = nextCaret?.querySelector('.sourceCaretPulse')
+    const nextContinuity = nextCaret?.querySelector('.sourceCaretContinuity')
 
     expect(nextCaret).toBe(firstCaret)
     expect(nextCaret?.style.left).toBe('36%')
     expect(firstPulse).not.toBeNull()
     expect(nextPulse).not.toBe(firstPulse)
+    expect(firstContinuity).not.toBeNull()
+    expect(nextContinuity).not.toBe(firstContinuity)
   })
 
   test('restarts the solid caret pulse as soon as a new mapping becomes pending', async () => {
@@ -159,6 +163,7 @@ describe('Document input bridge retention', () => {
       '[data-testid="source-caret"]'
     )
     const firstPulse = firstCaret?.querySelector('.sourceCaretPulse')
+    const firstContinuity = firstCaret?.querySelector('.sourceCaretContinuity')
 
     await act(async () => {
       root.render(createPreviewPane({
@@ -173,11 +178,16 @@ describe('Document input bridge retention', () => {
       '[data-testid="source-caret"]'
     )
     const pendingPulse = pendingCaret?.querySelector('.sourceCaretPulse')
+    const pendingContinuity = pendingCaret?.querySelector(
+      '.sourceCaretContinuity'
+    )
 
     expect(pendingCaret).toBe(firstCaret)
     expect(pendingCaret?.dataset.mappingPending).toBe('true')
     expect(firstPulse).not.toBeNull()
     expect(pendingPulse).not.toBe(firstPulse)
+    expect(firstContinuity).not.toBeNull()
+    expect(pendingContinuity).not.toBe(firstContinuity)
   })
 
   test('consumes each explicit document focus request only once', async () => {

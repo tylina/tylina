@@ -38,7 +38,11 @@ export function DocumentCaretOverlay({
         top: `${overlayBox.topPercent}%`
       }}
     >
-      <span className="sourceCaretPulse" key={pulseKey} />
+      <span className="sourceCaretPulse" key={`${pulseKey}:difference`} />
+      <span
+        className="sourceCaretContinuity"
+        key={`${pulseKey}:continuity`}
+      />
     </span>
   )
 }

@@ -187,6 +187,14 @@ describe('Typst preview layout CSS: surface layout', () => {
       )?.[0] ?? ''
     const caretPulseRule =
       styles.match(/(?:^|\n)\.sourceCaretPulse \{[^}]+\}/)?.[0] ?? ''
+    const caretLayerRule =
+      styles.match(
+        /(?:^|\n)\.sourceCaretPulse,\n\.sourceCaretContinuity \{[^}]+\}/
+      )?.[0] ?? ''
+    const caretContinuityRules = [
+      ...styles.matchAll(/(?:^|\n)\.sourceCaretContinuity \{[^}]+\}/g)
+    ]
+    const caretContinuityRule = caretContinuityRules.at(-1)?.[0] ?? ''
     const caretBlinkKeyframes =
       styles.match(/@keyframes sourceCaretBlink \{[\s\S]+?\n\}/)?.[0] ?? ''
 
@@ -198,12 +206,18 @@ describe('Typst preview layout CSS: surface layout', () => {
     expect(smoothCaretTrackRule).toContain('transition:')
     expect(smoothCaretTrackRule).toContain('left 90ms')
     expect(smoothCaretTrackRule).toContain('top 90ms')
+    expect(caretPulseRule).toContain('width: 2px;')
     expect(caretPulseRule).toContain('background: #ffffff;')
     expect(caretPulseRule).toContain('mix-blend-mode: difference;')
-    expect(caretPulseRule).toContain(
+    expect(caretContinuityRule).toContain('width: 0.5px;')
+    expect(caretContinuityRule).toContain(
+      'background: rgba(127, 127, 127, 0.78);'
+    )
+    expect(caretContinuityRule).not.toContain('mix-blend-mode:')
+    expect(caretLayerRule).toContain(
       'transform: translateX(-50%) scaleY(1.12);'
     )
-    expect(caretPulseRule).toContain(
+    expect(caretLayerRule).toContain(
       'animation: sourceCaretBlink 1.05s linear infinite;'
     )
     expect(caretBlinkKeyframes).toMatch(/0%,[\s\S]*35%[\s\S]*opacity: 1;/)
