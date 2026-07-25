@@ -1,3 +1,4 @@
+# Move this file back to .github/workflows/ci.yml to restore automatic CI.
 name: CI
 
 on:

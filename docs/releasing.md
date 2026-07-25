@@ -17,7 +17,10 @@ Before Electron Builder runs, `prepare:desktop-runtime` builds the release sidec
 
 ## CI and tagged releases
 
-`.github/workflows/ci.yml` runs TypeScript tests/typechecking, the complete Rust sidecar suite, and real Tinymist LSP smoke tests on pushes and pull requests.
+Automated CI is currently disabled to reserve hosted-runner usage for releases. Its workflow definition is retained
+at `.github/disabled-workflows/ci.yml` and can be moved back to `.github/workflows/ci.yml` when automatic verification
+is restored. Run the TypeScript checks, complete Rust sidecar suite, and real Tinymist LSP smoke tests locally before
+releasing.
 
 `.github/workflows/release.yml` runs native builds for every 64-bit desktop architecture supported by Tylina:
 
