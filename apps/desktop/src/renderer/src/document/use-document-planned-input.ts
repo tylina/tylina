@@ -6,7 +6,10 @@ import type {
 import { useRef, type MutableRefObject } from 'react'
 
 import type { TylinaApi } from '../../../shared/document-intelligence'
-import type { EditorState } from '../editor/state'
+import {
+  createWorkspaceProviderInput,
+  type EditorState
+} from '../editor/state'
 import type { DocumentSourceCommands } from '../editor/source-repository/document-source-commands'
 
 type PlannedInputProvider = Pick<
@@ -243,7 +246,7 @@ export function useDocumentPlannedInput({
     const state = editorStateRef.current
     void documentIntelligence
       .prepareSourceEdit({
-        workspace: state.workspace,
+        workspace: createWorkspaceProviderInput(state.workspace),
         filePath: session.filePath,
         startOffset: session.startOffset,
         endOffset: session.startOffset + session.initialSource.length,
@@ -376,7 +379,7 @@ export function useDocumentPlannedInput({
     const requestId = ++session.requestId
     const state = editorStateRef.current
     void documentIntelligence.prepareSourceEdit({
-      workspace: state.workspace,
+      workspace: createWorkspaceProviderInput(state.workspace),
       filePath: session.filePath,
       startOffset: session.startOffset,
       endOffset: session.startOffset + session.expectedSource.length,

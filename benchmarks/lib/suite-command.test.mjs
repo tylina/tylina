@@ -11,6 +11,10 @@ test('uses a shell-independent pnpm command for the renderer suite', () => {
 
   assert.equal(command.command, 'pnpm')
   assert.equal('shell' in command, false)
+  assert.equal(
+    command.args.includes('benchmarks/workspace-model-performance.test.ts'),
+    true
+  )
 })
 
 test('preserves pnpm arguments for the cross-platform launcher', () => {

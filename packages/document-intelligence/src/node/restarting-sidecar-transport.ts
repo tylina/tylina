@@ -23,6 +23,8 @@ export interface SidecarTransportPerformanceSample {
   sequence: number
   queryKind: SidecarRequest['query']['kind']
   sourceRevision: number
+  full?: boolean
+  hasDocumentTargetProbe?: boolean
   startedAtMs: number
   completedAtMs: number
   durationMs: number
@@ -225,6 +227,12 @@ export function createRestartingSidecarTransport({
           sequence,
           queryKind: request.query.kind,
           sourceRevision: request.workspace.sourceRevision,
+          ...(request.query.kind === 'compileToIncrementalSvgFrame'
+            ? {
+                full: request.query.full,
+                hasDocumentTargetProbe: Boolean(request.query.documentTargetProbe)
+              }
+            : {}),
           startedAtMs: startedAt,
           completedAtMs: completedAt,
           durationMs: completedAt - startedAt,

@@ -15,6 +15,7 @@ import {
   createEditorCompileRequestKey,
   createEditorCompileWorkspace,
   createSourceRangeForSelection,
+  createWorkspaceProviderInput,
   shouldRenderDocumentSourceSelectionRange,
   type EditorState,
   type SourceSelection
@@ -641,7 +642,7 @@ export async function resolveSourceDocumentMirrorFeedback(
 ): Promise<SourceDocumentMirrorFeedback> {
   if (request.range.start.offset === request.range.end.offset) {
     const positions = await provider.renderedPositionsForSourceOffset({
-      workspace: state.workspace,
+      workspace: createWorkspaceProviderInput(state.workspace),
       filePath: request.filePath,
       offset: request.range.start.offset
     })
@@ -652,7 +653,7 @@ export async function resolveSourceDocumentMirrorFeedback(
   }
 
   const selectionBoxes = await provider.renderedSelectionBoxesForSourceRange({
-    workspace: state.workspace,
+    workspace: createWorkspaceProviderInput(state.workspace),
     filePath: request.filePath,
     startOffset: request.range.start.offset,
     endOffset: request.range.end.offset

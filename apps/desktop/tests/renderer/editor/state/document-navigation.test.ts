@@ -21,6 +21,7 @@ import {
   applySourceLensPreviewDraft,
   cancelSourceLensPreviewDraft,
   canApplyResolvedDocumentDragSelection,
+  canApplyDocumentTargetMoveResolution,
   canResolveSelectedRenderedCaret,
   canResolveSelectedRenderedSelection,
   createCompileErrorSummary,
@@ -29,6 +30,7 @@ import {
   createDocumentCaretMoveTargetRange,
   createDocumentTargetMoveContext,
   createDocumentTargetMoveIntent,
+  createDocumentTargetMoveWorkspace,
   createSourceSelectionForRange,
   createSourceRangeForSelection,
   createPagePointFromClientPoint,
@@ -397,6 +399,61 @@ describe('desktop editor document navigation state', () => {
     )
   })
 
+  test('moves vertically across CRLF lines without entering the line-break sequence', () => {
+    const source = 'Heading\r\n\r\n#lorem(5)\r\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [{
+      pageIndex: 0,
+      pageSize: { width: 595, height: 842 },
+      svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Heading</text></svg>'
+    }])
+    const headingEnd = source.indexOf('\r\n')
+    const blankLineStart = headingEnd + 2
+    const nextLineStart = source.indexOf('#lorem')
+    const selected = applySelectedSourceRange(
+      rendered,
+      createSourceRangeForOffsets(rendered, headingEnd)
+    )
 
+    const firstDown = applyDocumentCaretMove(selected, 'down')
+    const secondDown = applyDocumentCaretMove(firstDown, 'down')
+
+    expect(firstDown.selectedSourceRange).toEqual(
+      createSourceRangeForOffsets(firstDown, blankLineStart)
+    )
+    expect(secondDown.selectedSourceRange).toEqual(
+      createSourceRangeForOffsets(secondDown, nextLineStart)
+    )
+  })
+
+  test('keeps a pending target move valid when the same compile input finishes rendering', () => {
+    const source = 'Heading\n\n#lorem(5)\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [{
+      pageIndex: 0,
+      pageSize: { width: 595, height: 842 },
+      svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Heading</text></svg>'
+    }])
+    const selected = applySelectedSourceRange(
+      rendered,
+      createSourceRangeForOffsets(rendered, source.indexOf('#lorem') - 1)
+    )
+    const anchored = applyDocumentTargetMoveIntent(selected, {
+      kind: 'placeholder-anchor',
+      range: selected.selectedSourceRange!
+    })!
+    const workspace = createDocumentTargetMoveWorkspace(anchored)
+    const renderedCurrentState = {
+      ...anchored,
+      workspace: {
+        ...anchored.workspace,
+        renderGeneration: anchored.workspace.renderGeneration + 1
+      }
+    }
+
+    expect(canApplyDocumentTargetMoveResolution(renderedCurrentState, {
+      requestKey: createEditorCompileRequestKey(anchored),
+      workspace,
+      previousRange: anchored.selectedSourceRange
+    })).toBe(true)
+  })
 
 })

@@ -33,8 +33,8 @@ describe('recent workspace summaries', () => {
           rootPath: dir,
           mainFilePath: slidesFilePath,
           activeSourceFilePath: slidesFilePath,
+          filePaths: [mainFilePath, slidesFilePath],
           files: {
-            [mainFilePath]: { path: mainFilePath, contents: '= Main\n' },
             [slidesFilePath]: { path: slidesFilePath, contents: '= Slides\n' }
           },
           resources: {}

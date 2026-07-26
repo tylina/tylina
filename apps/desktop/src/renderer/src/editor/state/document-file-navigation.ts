@@ -143,7 +143,10 @@ export function toggleDocumentFileFocusPolicy(
 }
 
 function isWorkspaceTypstFile(state: EditorState, filePath: string): boolean {
-  return filePath.endsWith('.typ') && Boolean(state.workspace.files[filePath])
+  return filePath.endsWith('.typ') && (
+    Boolean(state.workspace.files[filePath]) ||
+    Boolean(state.workspace.filePaths?.includes(filePath))
+  )
 }
 
 function createPathBasename(path: string): string {

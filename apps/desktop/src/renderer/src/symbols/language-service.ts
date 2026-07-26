@@ -6,7 +6,8 @@ import {
   type SourceEditorDocument
 } from '../source-editor/model'
 import {
-  resolveTinymistSyntaxModeAtDocument
+  resolveTinymistSyntaxModeAtDocument,
+  type TypstSyntaxMode
 } from '../source-editor/language-service/code-context'
 import {
   createSymbolInsertionText,
@@ -41,7 +42,8 @@ export async function resolveTinymistSymbolInsertion({
   startOffset,
   endOffset,
   symbol,
-  prepareSourceEdit
+  prepareSourceEdit,
+  syntaxMode
 }: {
   session: SourceEditorLanguageServiceSession
   workspace: WorkspaceState
@@ -49,6 +51,7 @@ export async function resolveTinymistSymbolInsertion({
   startOffset: number
   endOffset: number
   symbol: TypstSymbol
+  syntaxMode?: Promise<TypstSyntaxMode | null>
   prepareSourceEdit(request: {
     workspace: WorkspaceState
     filePath: string
@@ -64,7 +67,8 @@ export async function resolveTinymistSymbolInsertion({
     document,
     startOffset,
     endOffset,
-    symbol
+    symbol,
+    syntaxMode
   })
   const plan = await prepareSourceEdit({
     workspace,
@@ -82,7 +86,8 @@ export async function resolveTinymistSymbolInsertionText({
   document,
   startOffset,
   endOffset,
-  symbol
+  symbol,
+  syntaxMode
 }: {
   session: SourceEditorLanguageServiceSession
   workspace: WorkspaceState
@@ -90,8 +95,10 @@ export async function resolveTinymistSymbolInsertionText({
   startOffset: number
   endOffset: number
   symbol: TypstSymbol
+  syntaxMode?: Promise<TypstSyntaxMode | null>
 }): Promise<string> {
-  const mode = await resolveTinymistSyntaxModeAtDocument({
+  const prefetchedMode = syntaxMode ? await syntaxMode : null
+  const mode = prefetchedMode ?? await resolveTinymistSymbolInsertionMode({
     session,
     workspace,
     document,
@@ -103,5 +110,24 @@ export async function resolveTinymistSymbolInsertionText({
     source: document.text,
     startOffset,
     endOffset
+  })
+}
+
+export function resolveTinymistSymbolInsertionMode({
+  session,
+  workspace,
+  document,
+  offset
+}: {
+  session: SourceEditorLanguageServiceSession
+  workspace: WorkspaceState
+  document: SourceEditorDocument
+  offset: number
+}): Promise<TypstSyntaxMode> {
+  return resolveTinymistSyntaxModeAtDocument({
+    session,
+    workspace,
+    document,
+    offset
   })
 }

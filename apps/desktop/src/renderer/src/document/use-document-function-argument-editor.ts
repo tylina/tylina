@@ -7,7 +7,10 @@ import type {
 } from '@tylina/document-intelligence'
 
 import type { TylinaApi } from '../../../shared/document-intelligence'
-import type { EditorState } from '../editor/state'
+import {
+  createWorkspaceProviderInput,
+  type EditorState
+} from '../editor/state'
 import type { DocumentSourceCommands } from '../editor/source-repository/document-source-commands'
 import type { SourceLensDraft } from '../source-lens/model'
 
@@ -55,7 +58,7 @@ export function useDocumentFunctionArgumentEditor({
     if (source === undefined) return null
     const sourceRevision = state.workspace.sourceRevision
     const plan = await api.prepareFunctionArgumentMutation({
-      workspace: state.workspace,
+      workspace: createWorkspaceProviderInput(state.workspace),
       filePath: ownerRange.filePath,
       callStartOffset: ownerRange.start.offset,
       callEndOffset: ownerRange.end.offset,

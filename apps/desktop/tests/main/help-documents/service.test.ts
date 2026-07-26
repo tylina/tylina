@@ -53,7 +53,8 @@ describe('help document service', () => {
           updatedAt: 77
         }
       })
-      expect(Object.keys(result?.workspace.files ?? {})).toHaveLength(HELP_DOCUMENTS.length)
+      expect(result?.workspace.filePaths).toHaveLength(HELP_DOCUMENTS.length)
+      expect(Object.keys(result?.workspace.files ?? {})).toEqual([mainFilePath])
       expect(result?.workspace.files[mainFilePath]?.contents).toContain('typst-reference')
     } finally {
       await rm(dir, { recursive: true, force: true })

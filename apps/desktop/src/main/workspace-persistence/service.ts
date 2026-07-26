@@ -94,7 +94,7 @@ export interface WorkspacePersistenceServiceOptions {
   moveAppWorkspaceData?: (fromRootPath: string, toRootPath: string) => Promise<void>
   createWorkspaceFolderWatcher?: (options: {
     rootPath: string
-    onInvalidate: () => void
+    onInvalidate: (changedPaths: string[] | null) => void
   }) => WorkspaceFolderWatcher
   fetchRichPasteImage?: RichPasteImageFetcher
 }
@@ -552,7 +552,10 @@ export function createWorkspacePersistenceService({
       const normalizedRootPath = resolve(rootPath)
       workspaceFolderWatcher = createFolderWatcher({
         rootPath: normalizedRootPath,
-        onInvalidate: () => onChanged({ rootPath: normalizedRootPath })
+        onInvalidate: (changedPaths) => onChanged({
+          rootPath: normalizedRootPath,
+          ...(changedPaths ? { changedPaths } : {})
+        })
       })
     },
     dispose() {

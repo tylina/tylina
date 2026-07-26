@@ -11,6 +11,7 @@ import type { RenderedSelectionBox, TylinaApi } from '../../../shared/document-i
 import {
   canDocumentInteractWithSourceRange,
   canResolveSelectedRenderedCaret,
+  createWorkspaceProviderInput,
   type EditorState
 } from '../editor/state'
 import type { DocumentSourceCommands } from '../editor/source-repository/document-source-commands'
@@ -58,7 +59,7 @@ export function useDocumentLinkEditor({
       !file
     ) return
     const expectedSource = file.text.getText()
-    const workspace = state.workspace
+    const workspace = createWorkspaceProviderInput(state.workspace)
     let disposed = false
 
     void api.inspectLink({

@@ -169,6 +169,32 @@ describe('DocumentSourceCommands', () => {
     expect(state.selectedSourceRange?.end.offset).toBe('Alpha beta\n\n'.length)
   })
 
+  test('preserves CRLF while inserting an exact paragraph break', () => {
+    const source = 'Alpha beta\r\nOmega'
+    const initial = applySelectedSourceRange(
+      createInitialEditorState(source),
+      createCollapsedSourceRange({
+        source,
+        mainFilePath: '/untitled/main.typ',
+        offset: 2
+      })
+    )
+    const harness = createHarnessFromState(initial)
+
+    expect(harness.commands.insertLineBelow('\n\n')?.status).toBe('applied')
+
+    const state = harness.flush()
+    expect(readWorkspaceMainSource(state.workspace)).toBe(
+      'Alpha beta\r\n\r\n\r\nOmega'
+    )
+    expect(state.selectedSourceRange?.start.offset).toBe(
+      'Alpha beta\r\n\r\n'.length
+    )
+    expect(state.selectedSourceRange?.end.offset).toBe(
+      'Alpha beta\r\n\r\n'.length
+    )
+  })
+
   test('commits rich paste source and image resources in one workspace edit', () => {
     const harness = createHarness('Before ')
     const resource = {

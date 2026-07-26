@@ -72,6 +72,43 @@ describe('Table editor controller', () => {
     )
   })
 
+  test('keeps the filesystem tree out of automatic structure inspection', async () => {
+    const source = '#table(columns: 1, [Cell])'
+    const base = createRenderedSelectionState(source, 0, source.length)
+    const filePath = base.workspace.mainFilePath
+    const initial = {
+      ...base,
+      workspace: {
+        ...base.workspace,
+        rootAccess: 'filesystem' as const,
+        filePaths: [filePath, '/project/assets/disk-only.png'],
+        resources: {
+          '/project/assets/disk-only.png': {
+            path: '/project/assets/disk-only.png',
+            kind: 'image' as const
+          }
+        }
+      }
+    }
+    const inspectTable = vi.fn(async (
+      _request: Parameters<TylinaApi['documentIntelligence']['inspectTable']>[0]
+    ) => ({
+      model: {
+        columns: 1, rows: [['Cell']], headerRows: 0, preset: 'plain' as const,
+        figure: false, caption: 'Table caption'
+      },
+      existing: true,
+      editable: true,
+      captionEditable: true
+    }))
+    await renderHarness(initial, createApi({ inspectTable }))
+    await act(async () => { await Promise.resolve() })
+
+    const request = inspectTable.mock.calls[0]?.[0]
+    expect(request?.workspace.resources).toEqual({})
+    expect(request?.workspace).not.toHaveProperty('filePaths')
+  })
+
   test('waits until drag selection settles before inspecting a selected table', async () => {
     const source = '#table(columns: 1, [Cell])'
     const initial = createRenderedSelectionState(source, 0, source.length)

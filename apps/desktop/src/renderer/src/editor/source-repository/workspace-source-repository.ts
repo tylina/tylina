@@ -96,6 +96,7 @@ export class WorkspaceSourceRepository {
   readonly #files = new Map<string, SourceFile>()
   readonly #detachedFiles = new Set<MaterializedSourceFile>()
   readonly #resources = new Map<string, WorkspaceSourceResource>()
+  #resourceSnapshot: ReadonlyMap<string, WorkspaceSourceResource> = new Map()
   readonly #subscribers = new Set<WorkspaceSourceSubscriber>()
   readonly #compositionPreviewSubscribers =
     new Set<WorkspaceSourceCompositionPreviewSubscriber>()
@@ -130,6 +131,7 @@ export class WorkspaceSourceRepository {
     for (const [path, resource] of Object.entries(options.resources ?? {})) {
       this.#resources.set(path, Object.freeze({ ...resource, path }))
     }
+    this.#resourceSnapshot = new Map(this.#resources)
     this.#snapshot = this.#createSnapshot()
   }
 
@@ -322,6 +324,9 @@ export class WorkspaceSourceRepository {
       pending.file.text = createReaderSourceTextSnapshot(pending.file.model.createSnapshot())
     }
     this.#revision += 1
+    if (resourcesChanged) {
+      this.#resourceSnapshot = new Map(this.#resources)
+    }
     this.#snapshot = this.#createSnapshot()
     this.#notificationQueue.push({
       workspaceId: this.#id,
@@ -337,6 +342,7 @@ export class WorkspaceSourceRepository {
       })),
       origin: 'workspace',
       fileSetChanged: changedPaths.size > 0,
+      resourcesChanged,
       snapshot: this.#snapshot
     })
     this.#flushNotifications()
@@ -364,6 +370,7 @@ export class WorkspaceSourceRepository {
       files: [],
       origin: 'workspace',
       fileSetChanged: false,
+      resourcesChanged: false,
       snapshot: this.#snapshot
     })
     this.#flushNotifications()
@@ -775,6 +782,9 @@ export class WorkspaceSourceRepository {
       pending.file.text = createReaderSourceTextSnapshot(pending.file.model.createSnapshot())
     }
     this.#revision += 1
+    if (resourcesChanged) {
+      this.#resourceSnapshot = new Map(this.#resources)
+    }
     this.#snapshot = this.#createSnapshot()
 
     this.#notificationQueue.push({
@@ -791,6 +801,7 @@ export class WorkspaceSourceRepository {
       })),
       origin,
       fileSetChanged,
+      resourcesChanged,
       snapshot: this.#snapshot
     })
     this.#flushNotifications()
@@ -866,7 +877,7 @@ export class WorkspaceSourceRepository {
       files: new Map(
         [...this.#files].map(([path, file]) => [path, this.#createFileSnapshot(file)])
       ),
-      resources: new Map(this.#resources),
+      resources: this.#resourceSnapshot,
       revision: this.#revision
     })
   }

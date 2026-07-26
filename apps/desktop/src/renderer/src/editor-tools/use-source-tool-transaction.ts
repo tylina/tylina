@@ -5,6 +5,7 @@ import type { SourceEditPlan, SourceRange, WorkspaceState } from '@tylina/docume
 import type { RenderedSvgPage, TylinaApi } from '../../../shared/document-intelligence'
 import {
   createSourcePaneState,
+  createWorkspaceProviderInput,
   type EditorState,
   type SourceSelection
 } from '../editor/state'
@@ -244,10 +245,9 @@ export function useSourceToolTransaction({
       const repository = sourceRepositoryRef.current()
       const initialSnapshot = repository.getSnapshot()
       assertCurrentSession(repository, session)
-      const workspace = projectWorkspaceSourceSnapshot(
-        editorStateRef.current,
-        initialSnapshot
-      ).workspace
+      const workspace = createWorkspaceProviderInput(
+        projectWorkspaceSourceSnapshot(editorStateRef.current, initialSnapshot).workspace
+      )
       const plan = await prepare({ workspace, session })
       assertCurrentSession(repository, session)
       const edit = createSourceToolPlannedEdit({ workspace, session, plan })

@@ -8,6 +8,7 @@ import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 import { createInitialEditorState, type EditorState } from '../../../src/renderer/src/editor/state'
 import { EditorSourceRuntime } from '../../../src/renderer/src/editor/source-repository/editor-source-runtime'
 import { initializeTylinaMonacoServices } from '../../../src/renderer/src/editor/source-repository/monaco-workspace-edit-bridge'
+import { createCollapsedSourceRange } from '../../../src/renderer/src/editor/source-text'
 import { createSourceLensLanguageContext } from '../../../src/renderer/src/source-lens/language-context'
 import type { SourceLensLanguageContext } from '../../../src/renderer/src/source-lens/language-context'
 import type { SourceEditorLanguageServiceSession } from '../../../src/renderer/src/source-editor/language-service/session'
@@ -63,12 +64,14 @@ describe('Symbol Palette controller', () => {
       sessionId: 17
     })
     const lens = createLensEditor('  ', { start: 1, end: 1 })
+    const languageServiceSession = createLanguageSession()
     commandTarget = registerMonacoCommandTarget(lens.editor, { surface: 'lens' })
     commandTarget.activate()
-    await renderHarness(initialState, languageContext, createLanguageSession())
+    await renderHarness(initialState, languageContext, languageServiceSession)
 
     act(() => harness?.controller.open())
     expect(harness?.controller.sourceLensOwned).toBe(true)
+    expect(languageServiceSession.executeSyncedCommand).toHaveBeenCalledOnce()
 
     await act(async () => {
       await harness?.controller.insertSymbol({
@@ -81,6 +84,7 @@ describe('Symbol Palette controller', () => {
     expect(lens.readValue()).toBe(' alpha ')
     expect(readCanonicalSource()).toBe('$  $')
     expect(harness?.controller.isOpen).toBe(true)
+    expect(languageServiceSession.executeSyncedCommand).toHaveBeenCalledOnce()
 
     act(() => harness?.controller.close())
     await act(async () => new Promise((resolve) => window.setTimeout(resolve, 0)))
@@ -118,6 +122,52 @@ describe('Symbol Palette controller', () => {
     expect(lens.readValue()).toBe('#sym.alpha;')
     expect(readCanonicalSource()).toBe('中\n')
   })
+
+  test('prefetches exact syntax modes without changing the insertion callback', async () => {
+    const source = '$  $'
+    const baseState = createInitialEditorState(source)
+    const initialState = {
+      ...baseState,
+      selectedSourceRange: createCollapsedSourceRange({
+        source,
+        mainFilePath: baseState.workspace.mainFilePath,
+        offset: 2
+      })
+    }
+    const languageServiceSession = createLanguageSession()
+    const prepareSourceEdit = vi.fn(async (request: { replacement: string }) => ({
+      replacement: request.replacement
+    }))
+    await renderDocumentHarness(
+      initialState,
+      languageServiceSession,
+      prepareSourceEdit
+    )
+
+    const insertSymbol = harness?.controller.insertSymbol
+    act(() => harness?.controller.open())
+    expect(languageServiceSession.executeSyncedCommand).toHaveBeenCalledTimes(1)
+
+    await act(async () => {
+      await harness?.controller.insertSymbol({
+        id: 'sym.alpha',
+        category: 'greek',
+        value: 'α'
+      })
+    })
+    expect(harness?.controller.insertSymbol).toBe(insertSymbol)
+    expect(languageServiceSession.executeSyncedCommand).toHaveBeenCalledTimes(2)
+
+    await act(async () => {
+      await harness?.controller.insertSymbol({
+        id: 'sym.beta',
+        category: 'greek',
+        value: 'β'
+      })
+    })
+    expect(languageServiceSession.executeSyncedCommand).toHaveBeenCalledTimes(3)
+    expect(prepareSourceEdit).toHaveBeenCalledTimes(2)
+  })
 })
 
 async function renderHarness(
@@ -143,6 +193,39 @@ async function renderHarness(
       setEditorState: setState,
       sourceRepository: () => runtime!.repository,
       documentIntelligence: undefined
+    })
+    harness = { controller, state }
+    return null
+  }
+
+  await act(async () => root?.render(<Harness />))
+}
+
+async function renderDocumentHarness(
+  initialState: EditorState,
+  languageServiceSession: SourceEditorLanguageServiceSession,
+  prepareSourceEdit: (request: { replacement: string }) => Promise<{
+    replacement: string
+  }>
+): Promise<void> {
+  runtime = new EditorSourceRuntime({ workspace: initialState.workspace })
+  container = document.createElement('div')
+  document.body.append(container)
+  root = createRoot(container)
+
+  function Harness(): null {
+    const [state, setState] = useState(initialState)
+    const stateRef = useRef(state)
+    stateRef.current = state
+    const controller = useSymbolPaletteController({
+      api: undefined,
+      hasActiveSourceLens: false,
+      sourceLensLanguageContext: null,
+      languageServiceSession,
+      editorStateRef: stateRef,
+      setEditorState: setState,
+      sourceRepository: () => runtime!.repository,
+      documentIntelligence: { prepareSourceEdit }
     })
     harness = { controller, state }
     return null

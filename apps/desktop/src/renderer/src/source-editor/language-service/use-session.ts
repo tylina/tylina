@@ -2,7 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 
 import type { SourceEditorLanguageServiceApi } from '../../../../shared/source-editor-language-service'
 import type { SourceLensLanguageContext } from '../../source-lens/language-context'
-import type { EditorState, SourcePaneState } from '../../editor/state'
+import {
+  createWorkspaceProviderInput,
+  type EditorState,
+  type SourcePaneState
+} from '../../editor/state'
 import {
   createSourceEditorLanguageServiceSession,
   type SourceEditorLanguageServiceSession
@@ -108,7 +112,7 @@ export function useSourceEditorLanguageServiceSession({
     const syncSourceEditorDocument = async (): Promise<void> => {
       try {
         await currentSession.syncDocument({
-          workspace: editorState.workspace,
+          workspace: createWorkspaceProviderInput(editorState.workspace),
           document
         })
         if (!cancelled) {

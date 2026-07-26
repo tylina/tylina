@@ -164,16 +164,19 @@ export interface IpcMainLike {
 export function createDocumentIntelligenceService(
   sidecar: SidecarProcessOptions
 ): DocumentIntelligenceService {
-  const client = createTinymistSidecarClient({
-    ...sidecar,
-    ...(process.env.TYLINA_BENCHMARK_SIDECAR_TRACE === '1'
-      ? {
-          performanceObserver: (sample) => {
-            console.log(`${SIDECAR_PERFORMANCE_PREFIX}${JSON.stringify(sample)}`)
+  const createClient = () =>
+    createTinymistSidecarClient({
+      ...sidecar,
+      ...(process.env.TYLINA_BENCHMARK_SIDECAR_TRACE === '1'
+        ? {
+            performanceObserver: (sample) => {
+              console.log(`${SIDECAR_PERFORMANCE_PREFIX}${JSON.stringify(sample)}`)
+            }
           }
-        }
-      : {})
-  })
+        : {})
+    })
+  const client = createClient()
+  const sourceEditClient = createClient()
 
   return {
     async validateWorkspace(request) {
@@ -225,7 +228,7 @@ export function createDocumentIntelligenceService(
     },
 
     async prepareSourceEdit(request) {
-      return client.prepareSourceEdit({
+      return sourceEditClient.prepareSourceEdit({
         workspace: request.workspace,
         filePath: request.filePath,
         startOffset: request.startOffset,
@@ -236,7 +239,7 @@ export function createDocumentIntelligenceService(
     },
 
     async prepareSourceCommand(request) {
-      return client.prepareSourceCommand({
+      return sourceEditClient.prepareSourceCommand({
         workspace: SOURCE_COMMAND_WORKSPACE,
         source: request.source,
         startOffset: request.startOffset,
@@ -382,6 +385,7 @@ export function createDocumentIntelligenceService(
 
     dispose() {
       client.dispose()
+      sourceEditClient.dispose()
     }
   }
 }

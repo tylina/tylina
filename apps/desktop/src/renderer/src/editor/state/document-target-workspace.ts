@@ -6,7 +6,8 @@ import { isSameSourceRange } from '../source-range'
 import type { EditorState } from '../types'
 import {
   createEditorCompileRequestKey,
-  createEditorCompileWorkspace
+  createEditorCompileWorkspace,
+  createWorkspaceProviderInput
 } from './compile'
 
 export function createDocumentTargetMoveWorkspace(state: EditorState): WorkspaceState {
@@ -32,9 +33,10 @@ export function canApplyDocumentTargetMoveResolution(
     currentState.compileStatus === 'success' ||
     currentState.documentAnchor !== null
 
+  // The same compile input may finish a render while its target request is pending.
+  // Source revision and request key, not render generation, own semantic validity.
   return (
     createEditorCompileRequestKey(currentState) === requestKey &&
-    currentWorkspace.renderGeneration === workspace.renderGeneration &&
     currentWorkspace.sourceRevision === workspace.sourceRevision &&
     hasResolvableDocumentSurface &&
     currentState.preview.kind === 'typst' &&
@@ -67,5 +69,5 @@ export function canApplyDocumentEditTargetResolution(
 }
 
 function createCanonicalDocumentTargetWorkspace(state: EditorState): WorkspaceState {
-  return state.workspace
+  return createWorkspaceProviderInput(state.workspace)
 }

@@ -6,7 +6,12 @@ import {
 } from '@tylina/document-intelligence'
 import type { EditorState } from '../types'
 
+const memoryResourceOverlaysByIndex =
+  new WeakMap<WorkspaceState['resources'], WorkspaceState['resources']>()
+const providerWorkspaceByCanonical = new WeakMap<WorkspaceState, WorkspaceState>()
+
 export function createEditorCompileWorkspace(state: EditorState): WorkspaceState {
+  const canonicalWorkspace = createWorkspaceProviderInput(state.workspace)
   if (
     !state.sourceLensPreview &&
     !state.sourceComposition &&
@@ -14,10 +19,10 @@ export function createEditorCompileWorkspace(state: EditorState): WorkspaceState
     !state.documentComposition &&
     !state.documentAnchor
   ) {
-    return state.workspace
+    return canonicalWorkspace
   }
 
-  const files = { ...state.workspace.files }
+  const files = { ...canonicalWorkspace.files }
   if (state.sourceLensPreview) {
     files[state.sourceLensPreview.filePath] = {
       path: state.sourceLensPreview.filePath,
@@ -47,10 +52,45 @@ export function createEditorCompileWorkspace(state: EditorState): WorkspaceState
   }
 
   return {
-    ...state.workspace,
+    ...canonicalWorkspace,
     files,
-    sourceRevision: state.workspace.sourceRevision + 1
+    sourceRevision: canonicalWorkspace.sourceRevision + 1
   }
+}
+
+export function createWorkspaceProviderInput(workspace: WorkspaceState): WorkspaceState {
+  if (workspace.rootAccess !== 'filesystem') {
+    return workspace
+  }
+  const cached = providerWorkspaceByCanonical.get(workspace)
+  if (cached) return cached
+
+  const providerWorkspace: WorkspaceState = {
+    rootPath: workspace.rootPath,
+    mainFilePath: workspace.mainFilePath,
+    rootAccess: workspace.rootAccess,
+    ...(workspace.diskRevision ? { diskRevision: workspace.diskRevision } : {}),
+    files: workspace.files,
+    resources: readMemoryResourceOverlays(workspace.resources),
+    sourceRevision: workspace.sourceRevision,
+    renderGeneration: workspace.renderGeneration
+  }
+  providerWorkspaceByCanonical.set(workspace, providerWorkspace)
+  return providerWorkspace
+}
+
+function readMemoryResourceOverlays(
+  resources: WorkspaceState['resources']
+): WorkspaceState['resources'] {
+  const cached = memoryResourceOverlaysByIndex.get(resources)
+  if (cached) return cached
+  const overlays = Object.fromEntries(
+    Object.entries(resources).filter(
+      ([, resource]) => resource.contentsBase64 !== undefined
+    )
+  )
+  memoryResourceOverlaysByIndex.set(resources, overlays)
+  return overlays
 }
 
 export function createEditorCompileRequestKey(state: EditorState): string {
@@ -58,7 +98,6 @@ export function createEditorCompileRequestKey(state: EditorState): string {
     'compile-input',
     state.workspace.rootPath,
     state.workspace.rootAccess ?? null,
-    state.workspace.diskRevision ?? null,
     state.workspace.sourceRevision,
     state.workspace.mainFilePath,
     state.sourceLensPreview?.sessionId ?? null,

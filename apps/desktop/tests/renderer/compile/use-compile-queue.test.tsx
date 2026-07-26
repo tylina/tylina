@@ -31,6 +31,7 @@ interface CompileHarness {
   controller: EditorCompileQueueController
   editorState: EditorState
   setEditorState(updater: (state: EditorState) => EditorState): void
+  replaceCompileProvider(): void
 }
 
 interface CompileRequest {
@@ -131,6 +132,40 @@ describe('editor compile queue', () => {
       requireHarness(mounted.harness).controller.incrementalSvgRenderJob?.frame.frameKind
     ).toBe('diff-v1')
     expect(requireHarness(mounted.harness).editorState.documentAnchor).toBeNull()
+  })
+
+  test('does not recompile unchanged input when the provider adapter identity changes', async () => {
+    const mounted = await mountCompileHarness(createInitialLoadingEditorState('Text'))
+    const request = mounted.compileRequests[0]
+    expect(request).toBeDefined()
+
+    await act(async () => {
+      request?.deferred.resolve(createFrame(0, 'new', 'initial'))
+      await Promise.resolve()
+    })
+    const job = requireHarness(mounted.harness).controller.incrementalSvgRenderJob
+    expect(job).not.toBeNull()
+    if (!job) return
+
+    await act(async () => {
+      requireHarness(mounted.harness).controller.handleIncrementalSvgRenderResult(
+        job.request,
+        {
+          sourceRevision: 0,
+          pages: [{
+            pageIndex: 0,
+            pageSize: { width: 160, height: 90 },
+            pageOffset: { x: 0, y: 0 }
+          }]
+        }
+      )
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(mounted.compileRequests).toHaveLength(1)
+
+    act(() => requireHarness(mounted.harness).replaceCompileProvider())
+    expect(mounted.compileRequests).toHaveLength(1)
   })
 
   test('keeps a produced incremental frame until the DOM renderer acknowledges it', async () => {
@@ -360,7 +395,7 @@ async function mountCompileHarness(
   const harness: { current: CompileHarness | null } = { current: null }
   const container = document.createElement('div')
   const root = createRoot(container)
-  const documentIntelligence = {
+  const createCompileProvider = () => ({
     compileToIncrementalSvgFrame({
       workspace,
       full,
@@ -382,11 +417,13 @@ async function mountCompileHarness(
         })
       })
     }
-  }
+  })
   mountedRoots.push(root)
 
   function Harness(): null {
     const [editorState, setEditorState] = useState(initialState)
+    const [documentIntelligence, setDocumentIntelligence] =
+      useState(createCompileProvider)
     const editorStateRef = useRef(editorState)
     editorStateRef.current = editorState
     const resolveAnchorFramePresentation = useDocumentAnchorFrameStability({
@@ -414,6 +451,9 @@ async function mountCompileHarness(
           editorStateRef.current = nextState
           return nextState
         })
+      },
+      replaceCompileProvider() {
+        setDocumentIntelligence(createCompileProvider())
       }
     }
     return null

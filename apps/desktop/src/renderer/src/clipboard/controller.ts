@@ -10,6 +10,7 @@ import type {
 } from '../../../shared/workspace-persistence'
 import {
   createSelectedWorkspaceSourceText,
+  createWorkspaceProviderInput,
   type EditorState
 } from '../editor/state'
 import type { DocumentSourceCommands } from '../editor/source-repository/document-source-commands'
@@ -291,7 +292,7 @@ function captureMarkdownPasteTarget(
     if (!range || !file) return null
     return {
       surface,
-      workspace: state.workspace,
+      workspace: createWorkspaceProviderInput(state.workspace),
       filePath: range.filePath,
       start: range.start.offset,
       end: range.end.offset,
@@ -347,10 +348,11 @@ function workspaceWithSource(
   filePath: string,
   source: string
 ): WorkspaceState {
+  const providerWorkspace = createWorkspaceProviderInput(workspace)
   return {
-    ...workspace,
+    ...providerWorkspace,
     files: {
-      ...workspace.files,
+      ...providerWorkspace.files,
       [filePath]: { path: filePath, contents: source }
     }
   }

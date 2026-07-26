@@ -10,6 +10,7 @@ import { createPersistedWorkspaceRecord } from './persistence-model'
 
 export interface WorkspaceFolderDiskChange {
   rootPath: string
+  changedPaths: readonly string[] | null
   current: PersistedWorkspaceRecord
   previousDisk: PersistedWorkspaceRecord
   nextDisk: PersistedWorkspaceRecord
@@ -32,7 +33,7 @@ export function useWorkspaceFolderChanges({
 }): void {
   useEffect(() => {
     if (!api) return
-    return api.onWorkspaceFolderChanged(({ rootPath }) => {
+    return api.onWorkspaceFolderChanged(({ rootPath, changedPaths }) => {
       const browsingWorkspace = browsingWorkspaceRef.current
       const state = editorStateRef.current
       const current = browsingWorkspace?.rootPath === rootPath
@@ -76,6 +77,7 @@ export function useWorkspaceFolderChanges({
         if (latestCurrent && latestPreviousDisk) {
           onChange({
             rootPath,
+            changedPaths: changedPaths ?? null,
             current: latestCurrent,
             previousDisk: latestPreviousDisk,
             nextDisk

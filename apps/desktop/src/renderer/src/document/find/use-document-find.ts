@@ -6,6 +6,7 @@ import type {
 import type { ApplicationMenuApi } from '../../../../shared/application-menu'
 import {
   createDocumentInteractableFilePaths,
+  createWorkspaceProviderInput,
   type EditorState
 } from '../../editor/state'
 import {
@@ -195,7 +196,7 @@ async function resolveDocumentFindMatches({
   matches: DocumentFindMatch[]
 }): Promise<ResolvedDocumentFindMatch[]> {
   const boxGroups = await provider.renderedSelectionBoxesForSourceRanges({
-    workspace,
+    workspace: createWorkspaceProviderInput(workspace),
     ranges: matches
   })
   const resolved = matches.map((match, index) => ({

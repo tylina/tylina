@@ -183,6 +183,12 @@ describe('application menu', () => {
     ])
 
     const fileItems = expectSubmenuItems(menu.find((item) => item.label === '&File'))
+    fileItems.find((item) => item.label === 'Open Typst File…')
+      ?.click?.({} as never, undefined as never, {} as never)
+    fileItems.find((item) => item.label === 'Open Folder…')
+      ?.click?.({} as never, undefined as never, {} as never)
+    expect(onOpenWorkspaceItem).toHaveBeenNthCalledWith(1, 'file')
+    expect(onOpenWorkspaceItem).toHaveBeenNthCalledWith(2, 'workspace')
     expect(fileItems.at(-1)?.role).toBe('quit')
     const historyItem = fileItems.find((item) => item.label === 'Version History…')
     historyItem?.click?.({} as never, undefined as never, {} as never)

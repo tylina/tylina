@@ -81,6 +81,7 @@ export {
   createCompileErrorSummary,
   createEditorCompileRequestKey,
   createEditorCompileWorkspace,
+  createWorkspaceProviderInput,
   createRenderedHitForPagePoint
 } from './state/compile'
 export {

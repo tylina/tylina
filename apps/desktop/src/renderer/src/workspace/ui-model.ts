@@ -6,9 +6,9 @@ import type {
 } from '../../../shared/workspace-persistence'
 import { isVirtualWorkspaceRootPath } from '../../../shared/virtual-workspace-path'
 import {
-  compareWorkspacePaths as compareSharedWorkspacePaths,
   createWorkspacePathBasename,
   createWorkspacePathChild,
+  createWorkspacePathKey,
   createWorkspacePathRelative as createSharedWorkspacePathRelative,
   createWorkspacePathSegments
 } from '../../../shared/workspace-path'
@@ -59,7 +59,6 @@ export interface WorkspaceSidebarWorkspace {
   mainFilePath: string | null
   files: WorkspaceSidebarFile[]
   treeItems: WorkspaceSidebarTreeItem[]
-  resources: WorkspaceSidebarResource[]
 }
 
 export interface WorkspaceSidebarFile {
@@ -92,13 +91,6 @@ export interface WorkspaceSidebarTreeFolder {
 
 export interface WorkspaceSidebarTreeFile extends WorkspaceSidebarFile {
   kind: 'file'
-}
-
-export interface WorkspaceSidebarResource {
-  path: string
-  name: string
-  relativePath: string
-  kind: WorkspaceResource['kind']
 }
 
 export function createWorkspaceSidebarModel({
@@ -208,9 +200,7 @@ function createWorkspaceSidebarWorkspaceFromRecord({
     ? 'untitled'
     : 'project'
   const files = listWorkspaceTextFilePaths(workspace)
-  const resources = Object.values(workspace.resources).sort((a, b) =>
-    compareWorkspacePaths(a.path, b.path)
-  )
+  const resourceCount = Object.keys(workspace.resources).length
   const activePath =
     activeFilePath && workspace.files[activeFilePath]
       ? activeFilePath
@@ -233,8 +223,8 @@ function createWorkspaceSidebarWorkspaceFromRecord({
     isVirtual: kind === 'untitled',
     hasUnsavedChanges: hasUnsavedChanges ?? (kind === 'untitled'),
     sourceFileCount: files.filter((path) => path.endsWith('.typ')).length,
-    resourceCount: resources.length,
-    entryCount: files.length + resources.length,
+    resourceCount,
+    entryCount: files.length + resourceCount,
     mainFilePath: workspace.mainFilePath,
     files: files.map((path) => createWorkspaceSidebarFile({
       workspace,
@@ -246,8 +236,7 @@ function createWorkspaceSidebarWorkspaceFromRecord({
       workspace: { ...workspace, folders: folderPaths ?? workspace.folders },
       activePath,
       documentFileNavigationPolicy
-    }),
-    resources: resources.map((resource) => createWorkspaceSidebarResource({ workspace, resource }))
+    })
   }
 }
 
@@ -273,9 +262,7 @@ function createWorkspaceSidebarWorkspace({
     ? 'untitled'
     : 'project'
   const files = listWorkspaceTextFilePaths(workspace)
-  const resources = Object.values(workspace.resources).sort((a, b) =>
-    compareWorkspacePaths(a.path, b.path)
-  )
+  const resourceCount = Object.keys(workspace.resources).length
 
   return {
     id: workspace.rootPath,
@@ -289,8 +276,8 @@ function createWorkspaceSidebarWorkspace({
     hasUnsavedChanges:
       hasUnsavedChanges ?? (kind === 'untitled' || workspace.sourceRevision > 0),
     sourceFileCount: files.filter((path) => path.endsWith('.typ')).length,
-    resourceCount: resources.length,
-    entryCount: files.length + resources.length,
+    resourceCount,
+    entryCount: files.length + resourceCount,
     mainFilePath: workspace.mainFilePath,
     files: files.map((path) => createWorkspaceSidebarFile({
       workspace,
@@ -302,8 +289,7 @@ function createWorkspaceSidebarWorkspace({
       workspace: { ...workspace, folders: folderPaths },
       activePath,
       documentFileNavigationPolicy
-    }),
-    resources: resources.map((resource) => createWorkspaceSidebarResource({ workspace, resource }))
+    })
   }
 }
 
@@ -372,8 +358,7 @@ function createWorkspaceSidebarTreeItems({
   const emittedFolders = new Set<string>()
 
   for (const entry of createWorkspaceSidebarTreeEntries(workspace)) {
-    const relativePath = createWorkspaceRelativePath(workspace.rootPath, entry.path)
-    const segments = createWorkspacePathSegments(relativePath)
+    const { relativePath, segments } = entry
     let folderRelativePath = ''
 
     for (const segment of entry.kind === 'folder' ? segments : segments.slice(0, -1)) {
@@ -406,7 +391,7 @@ function createWorkspaceSidebarTreeItems({
 
 function createWorkspaceSidebarTreeEntries(
   workspace: WorkspaceSidebarFileSource
-): Array<{ path: string; kind: 'file' | 'folder' }> {
+): WorkspaceSidebarTreeEntry[] {
   const entries = new Map<string, { path: string; kind: 'file' | 'folder' }>()
   for (const path of listWorkspaceTextFilePaths(workspace)) {
     entries.set(path, { path, kind: 'file' })
@@ -420,20 +405,20 @@ function createWorkspaceSidebarTreeEntries(
     }
   }
 
-  return Array.from(entries.values()).sort((left, right) =>
-    compareWorkspaceTreeEntryPaths(
-      createWorkspaceTreeSortPath(workspace.rootPath, left),
-      createWorkspaceTreeSortPath(workspace.rootPath, right)
+  return Array.from(entries.values())
+    .map((entry): WorkspaceSidebarTreeEntry => {
+      const relativePath = createWorkspaceRelativePath(workspace.rootPath, entry.path)
+      const segments = createWorkspacePathSegments(relativePath)
+      return {
+        ...entry,
+        relativePath,
+        segments,
+        sortSegments: entry.kind === 'folder' ? [...segments, '\0'] : segments
+      }
+    })
+    .sort((left, right) =>
+      compareWorkspaceTreeEntrySegments(left.sortSegments, right.sortSegments)
     )
-  )
-}
-
-function createWorkspaceTreeSortPath(
-  rootPath: string,
-  entry: { path: string; kind: 'file' | 'folder' }
-): string {
-  const relativePath = createWorkspaceRelativePath(rootPath, entry.path)
-  return entry.kind === 'folder' ? `${relativePath}/\0` : relativePath
 }
 
 function createWorkspaceSidebarFileKind({
@@ -459,7 +444,7 @@ function createWorkspaceSidebarFileKind({
 }
 
 function listWorkspaceTextFilePaths(workspace: WorkspaceSidebarFileSource): string[] {
-  return [...(workspace.filePaths ?? Object.keys(workspace.files))].sort(compareWorkspacePaths)
+  return sortWorkspacePaths(workspace.filePaths ?? Object.keys(workspace.files))
 }
 
 function createWorkspaceSidebarTreeFolder({
@@ -476,23 +461,6 @@ function createWorkspaceSidebarTreeFolder({
     relativePath,
     depth: pathDepth(relativePath),
     isExpanded: true
-  }
-}
-
-function createWorkspaceSidebarResource({
-  workspace,
-  resource
-}: {
-  workspace: WorkspaceSidebarFileSource
-  resource: WorkspaceResource
-}): WorkspaceSidebarResource {
-  const relativePath = createWorkspaceRelativePath(workspace.rootPath, resource.path)
-
-  return {
-    path: resource.path,
-    name: createWorkspacePathBasename(resource.path),
-    relativePath,
-    kind: resource.kind
   }
 }
 
@@ -648,13 +616,18 @@ function createWorkspaceAbsolutePath(rootPath: string, relativePath: string): st
   return createWorkspacePathChild({ rootPath, relativePath })
 }
 
-function compareWorkspacePaths(left: string, right: string): number {
-  return compareSharedWorkspacePaths(left, right)
+interface WorkspaceSidebarTreeEntry {
+  path: string
+  kind: 'file' | 'folder'
+  relativePath: string
+  segments: string[]
+  sortSegments: string[]
 }
 
-function compareWorkspaceTreeEntryPaths(left: string, right: string): number {
-  const leftSegments = createWorkspacePathSegments(left)
-  const rightSegments = createWorkspacePathSegments(right)
+function compareWorkspaceTreeEntrySegments(
+  leftSegments: string[],
+  rightSegments: string[]
+): number {
   const segmentCount = Math.max(leftSegments.length, rightSegments.length)
 
   for (let index = 0; index < segmentCount; index += 1) {
@@ -680,6 +653,13 @@ function compareWorkspaceTreeEntryPaths(left: string, right: string): number {
   }
 
   return 0
+}
+
+function sortWorkspacePaths(paths: readonly string[]): string[] {
+  return paths
+    .map((path) => ({ path, key: createWorkspacePathKey(path) }))
+    .sort((left, right) => left.key.localeCompare(right.key, 'en'))
+    .map(({ path }) => path)
 }
 
 function pathDepth(relativePath: string): number {

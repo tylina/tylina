@@ -3,10 +3,12 @@ import {
   type EditorState
 } from '../editor/state'
 import type { PersistedWorkspaceRecord } from '../../../shared/workspace-persistence'
+import { createWorkspacePathKey } from '../../../shared/workspace-path'
 
 export function applyWorkspaceFolderRefreshToEditorState(
   state: EditorState,
-  record: PersistedWorkspaceRecord
+  record: PersistedWorkspaceRecord,
+  { changedPaths = null }: { changedPaths?: readonly string[] | null } = {}
 ): EditorState {
   if (
     state.workspace.rootPath !== record.rootPath ||
@@ -38,11 +40,18 @@ export function applyWorkspaceFolderRefreshToEditorState(
       : files[state.activeSourceFilePath]
         ? state.activeSourceFilePath
         : mainFilePath
+  const confirmsCurrentLoadedText = watcherConfirmsCurrentLoadedText({
+    currentFiles: state.workspace.files,
+    nextFiles: files,
+    rootPath: record.rootPath,
+    folderPaths: record.folders ?? [],
+    changedPaths
+  })
   if (
     !hasFilesChanged &&
     !hasResourcesChanged &&
     !hasFilePathsChanged &&
-    !hasDiskRevisionChanged &&
+    (!hasDiskRevisionChanged || confirmsCurrentLoadedText) &&
     !hasRootAccessChanged &&
     state.workspace.mainFilePath === mainFilePath &&
     state.activeSourceFilePath === activeSourceFilePath
@@ -68,6 +77,45 @@ export function applyWorkspaceFolderRefreshToEditorState(
       sourceRevision: state.workspace.sourceRevision + 1
     }
   }
+}
+
+function watcherConfirmsCurrentLoadedText({
+  currentFiles,
+  nextFiles,
+  rootPath,
+  folderPaths,
+  changedPaths
+}: {
+  currentFiles: EditorState['workspace']['files']
+  nextFiles: EditorState['workspace']['files']
+  rootPath: string
+  folderPaths: readonly string[]
+  changedPaths: readonly string[] | null
+}): boolean {
+  if (!changedPaths || changedPaths.length === 0) return false
+
+  const currentFilesByKey = new Map(
+    Object.entries(currentFiles).map(([path, file]) => [createWorkspacePathKey(path), file])
+  )
+  const nextFilesByKey = new Map(
+    Object.entries(nextFiles).map(([path, file]) => [createWorkspacePathKey(path), file])
+  )
+  const folderKeys = new Set(
+    [rootPath, ...folderPaths].map((path) => createWorkspacePathKey(path))
+  )
+  let confirmedTextPath = false
+
+  for (const path of changedPaths) {
+    const pathKey = createWorkspacePathKey(path)
+    const currentFile = currentFilesByKey.get(pathKey)
+    const nextFile = nextFilesByKey.get(pathKey)
+    if (currentFile && nextFile?.contents === currentFile.contents) {
+      confirmedTextPath = true
+      continue
+    }
+    if (!folderKeys.has(pathKey)) return false
+  }
+  return confirmedTextPath
 }
 
 function areWorkspacePathListsEqual(left: readonly string[], right: readonly string[]): boolean {

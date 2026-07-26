@@ -1,4 +1,12 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState
+} from 'react'
 import type { CSSProperties, JSX } from 'react'
 import {
   IconPencil,
@@ -44,13 +52,14 @@ export function SymbolPalettePopover({
   const searchInputRef = useRef<HTMLInputElement>(null)
   const paletteRef = useRef<HTMLElement>(null)
   const symbolLoadRequestRef = useRef<Promise<TypstSymbol[]> | null>(null)
+  const insertionPendingRef = useRef(false)
   const [symbols, setSymbols] = useState<TypstSymbol[]>([])
   const [tab, setTab] = useState<SymbolPaletteTab>('browse')
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState<string | null>(null)
   const [strokes, setStrokes] = useState<SymbolStroke[]>([])
   const [candidateNames, setCandidateNames] = useState<string[] | null>(null)
-  const [status, setStatus] = useState<'idle' | 'loading' | 'recognizing' | 'inserting'>('idle')
+  const [status, setStatus] = useState<'idle' | 'loading' | 'recognizing'>('idle')
   const [error, setError] = useState<string | null>(null)
   const [placement, setPlacement] = useState<SymbolPalettePlacement | null>(null)
 
@@ -171,23 +180,23 @@ export function SymbolPalettePopover({
     [candidateNames, category, query, symbols, tab]
   )
 
-  if (!isOpen) {
-    return null
-  }
-
-  const insertSymbol = async (symbol: TypstSymbol): Promise<void> => {
-    if (status === 'inserting') {
+  const insertSymbol = useCallback(async (symbol: TypstSymbol): Promise<void> => {
+    if (insertionPendingRef.current) {
       return
     }
-    setStatus('inserting')
+    insertionPendingRef.current = true
     setError(null)
     try {
       await onInsert(symbol)
-      setStatus('idle')
     } catch (insertError: unknown) {
       setError(formatSymbolPaletteError(insertError))
-      setStatus('idle')
+    } finally {
+      insertionPendingRef.current = false
     }
+  }, [onInsert])
+
+  if (!isOpen) {
+    return null
   }
 
   const paletteStyle: CSSProperties = {
@@ -213,7 +222,13 @@ export function SymbolPalettePopover({
         }
       }}
       onPointerDown={(event) => event.stopPropagation()}
-      onKeyDown={(event) => event.stopPropagation()}
+      onKeyDown={(event) => {
+        event.stopPropagation()
+        if (event.key === 'Escape') {
+          event.preventDefault()
+          onClose()
+        }
+      }}
     >
       <div className="symbolPaletteToolbar">
         <div className="symbolPaletteTabs" aria-label={t('symbol.pickerTitle')}>
@@ -304,22 +319,7 @@ export function SymbolPalettePopover({
             ) : status === 'loading' ? (
               <div className="symbolPaletteMessage" role="status">{t('symbol.loading')}</div>
             ) : filteredSymbols.length > 0 ? (
-              <div className="symbolGrid" role="list">
-                {filteredSymbols.map((symbol) => (
-                  <button
-                    type="button"
-                    role="listitem"
-                    className="symbolCell"
-                    key={symbol.id}
-                    title={`Insert ${symbol.id}`}
-                    disabled={status === 'inserting'}
-                    onClick={() => void insertSymbol(symbol)}
-                  >
-                    <SymbolGlyph symbol={symbol} />
-                    <span className="symbolCellName">{stripSymbolPrefix(symbol.id)}</span>
-                  </button>
-                ))}
-              </div>
+              <SymbolGrid symbols={filteredSymbols} onSelect={insertSymbol} />
             ) : (
               <div className="symbolPaletteMessage" role="status">
                 {tab === 'draw' && strokes.length === 0
@@ -332,6 +332,32 @@ export function SymbolPalettePopover({
     </section>
   )
 }
+
+const SymbolGrid = memo(function SymbolGrid({
+  symbols,
+  onSelect
+}: {
+  symbols: TypstSymbol[]
+  onSelect: (symbol: TypstSymbol) => void
+}): JSX.Element {
+  return (
+    <div className="symbolGrid" role="list">
+      {symbols.map((symbol) => (
+        <button
+          type="button"
+          role="listitem"
+          className="symbolCell"
+          key={symbol.id}
+          title={`Insert ${symbol.id}`}
+          onClick={() => onSelect(symbol)}
+        >
+          <SymbolGlyph symbol={symbol} />
+          <span className="symbolCellName">{stripSymbolPrefix(symbol.id)}</span>
+        </button>
+      ))}
+    </div>
+  )
+})
 
 function SymbolGlyph({ symbol }: { symbol: TypstSymbol }): JSX.Element {
   if (symbol.glyph && symbol.value.trim()) {

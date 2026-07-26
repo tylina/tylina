@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, DragEvent, JSX, MouseEvent } from 'react'
 import {
   IconBook,
@@ -70,6 +70,7 @@ export function WorkspaceFileTree({
   onMoveWorkspaceEntry,
   onImportWorkspaceEntries,
   resolveDroppedFilePath,
+  resolveFileSearchContent,
   isSourceVisible,
   onOpenSourceFile,
   onSwitchMainFile,
@@ -88,6 +89,10 @@ export function WorkspaceFileTree({
   onMoveWorkspaceEntry: (request: WorkspaceMoveEntryRequest) => void
   onImportWorkspaceEntries: (request: WorkspaceImportEntriesRequest) => void
   resolveDroppedFilePath?: (file: File) => string
+  resolveFileSearchContent?: (
+    workspaceRootPath: string,
+    filePath: string
+  ) => string | undefined
   isSourceVisible: boolean
   onOpenSourceFile: (filePath: string) => void
   onSwitchMainFile: (filePath: string) => void
@@ -112,20 +117,41 @@ export function WorkspaceFileTree({
       window.clearTimeout(sourceOpenHintDismissTimerRef.current)
     }
   }, [])
-  const visibleTreeItems = createVisibleWorkspaceTreeItems({
-    treeItems: workspace.treeItems,
-    expandedFolderPaths,
-    fileNameSearchQuery,
-    fileContentSearchQuery
-  })
-  const activeTreeItemPath = createWorkspaceTreeActiveRepresentativePath(
-    workspace,
-    new Set(visibleTreeItems.map((item) => item.path))
+  const visibleTreeItems = useMemo(
+    () =>
+      createVisibleWorkspaceTreeItems({
+        treeItems: workspace.treeItems,
+        expandedFolderPaths,
+        fileNameSearchQuery,
+        fileContentSearchQuery,
+        workspaceRootPath: workspace.rootPath,
+        resolveFileSearchContent
+      }),
+    [
+      expandedFolderPaths,
+      fileContentSearchQuery,
+      fileNameSearchQuery,
+      resolveFileSearchContent,
+      workspace.rootPath,
+      workspace.treeItems
+    ]
   )
-  const createEditorIndex = resolveWorkspaceTreeCreateEditorIndex({
-    request: editRequest,
-    entries: visibleTreeItems
-  })
+  const activeTreeItemPath = useMemo(
+    () =>
+      createWorkspaceTreeActiveRepresentativePath(
+        workspace,
+        new Set(visibleTreeItems.map((item) => item.path))
+      ),
+    [visibleTreeItems, workspace]
+  )
+  const createEditorIndex = useMemo(
+    () =>
+      resolveWorkspaceTreeCreateEditorIndex({
+        request: editRequest,
+        entries: visibleTreeItems
+      }),
+    [editRequest, visibleTreeItems]
+  )
   const mutationBase = {
     rootPath: workspace.rootPath,
     currentMainFilePath: workspace.mainFilePath

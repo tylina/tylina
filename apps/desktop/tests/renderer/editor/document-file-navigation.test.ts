@@ -48,6 +48,27 @@ describe('Document file navigation policy', () => {
     expect(focusedMain.documentFileNavigationPolicy.focusFilePath).toBe(mainFilePath)
   })
 
+  test('toggles ignore and focus for a structural Typst file before its text is loaded', () => {
+    const state = createInitialEditorStateFromWorkspace(
+      createWorkspaceState({
+        rootPath,
+        mainFilePath,
+        filePaths: [mainFilePath, chapterFilePath],
+        files: { [mainFilePath]: 'Main' }
+      }),
+      'workspace'
+    )
+
+    const invisible = toggleDocumentFileInvisible(state, chapterFilePath)
+    const focused = toggleDocumentFileFocus(invisible, chapterFilePath)
+
+    expect(invisible.documentFileNavigationPolicy.visibilityOverrides[chapterFilePath])
+      .toBe('invisible')
+    expect(focused.documentFileNavigationPolicy.focusFilePath).toBe(chapterFilePath)
+    expect(isDocumentFileInvisible(focused.documentFileNavigationPolicy, chapterFilePath))
+      .toBe(false)
+  })
+
   test('keeps the visible state created by Focus after normalization and Focus removal', () => {
     const focusedTemplate = toggleDocumentFileFocus(createState(), templateFilePath)
     const normalizedPolicy = normalizeDocumentFileNavigationPolicy({

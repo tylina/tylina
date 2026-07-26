@@ -89,6 +89,31 @@ describe('symbol palette Tinymist bridge', () => {
     }))
   })
 
+  test('uses syntax mode work started while the palette is opening', async () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/project',
+      mainFilePath: '/project/main.typ',
+      files: { '/project/main.typ': '$  $' }
+    })
+    const document = createSourceEditorDocument({
+      workspace,
+      filePath: workspace.mainFilePath
+    })
+    const session = createSession([{ mode: 'markup' }])
+
+    await expect(resolveTinymistSymbolInsertionText({
+      session,
+      workspace,
+      document,
+      startOffset: 2,
+      endOffset: 2,
+      symbol: { id: 'sym.alpha', category: 'greek', value: 'α' },
+      syntaxMode: Promise.resolve('math')
+    })).resolves.toBe('alpha')
+
+    expect(session.executeSyncedCommand).not.toHaveBeenCalled()
+  })
+
   test('terminates a markup symbol without inserting visible whitespace', async () => {
     const source = '中文\n'
     const workspace = createWorkspaceState({

@@ -13,7 +13,8 @@ export function createBenchmarkSuiteCommand(suite) {
       'vitest',
       'run',
       '--disableConsoleIntercept',
-      'benchmarks/incremental-svg-dom-renderer.test.ts'
+      'benchmarks/incremental-svg-dom-renderer.test.ts',
+      'benchmarks/workspace-model-performance.test.ts'
     ])
   }
   if (suite === 'electron') {

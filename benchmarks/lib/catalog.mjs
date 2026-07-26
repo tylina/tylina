@@ -10,7 +10,8 @@ export function readBenchmarkCatalog({
   externalFixturePath,
   externalFixtureName,
   externalEditMarker,
-  externalWorkspaceRoot
+  externalWorkspaceRoot,
+  externalProjectRoot
 } = {}) {
   if (externalFixturePath) {
     if (!externalEditMarker) {
@@ -24,7 +25,8 @@ export function readBenchmarkCatalog({
       editMarker: externalEditMarker,
       minimumPages: 1,
       mappingKind: 'unspecified',
-      workspaceRoot: externalWorkspaceRoot ? resolve(externalWorkspaceRoot) : undefined
+      workspaceRoot: externalWorkspaceRoot ? resolve(externalWorkspaceRoot) : undefined,
+      workspaceProjectRoot: externalProjectRoot ? resolve(externalProjectRoot) : undefined
     }]
   }
 

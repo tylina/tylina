@@ -97,6 +97,7 @@ export interface WorkspaceSourceChange {
   readonly files: readonly WorkspaceSourceFileChange[]
   readonly origin: 'native' | 'command' | 'undo' | 'redo' | 'composition' | 'workspace'
   readonly fileSetChanged: boolean
+  readonly resourcesChanged: boolean
   readonly snapshot: WorkspaceSourceSnapshot
 }
 

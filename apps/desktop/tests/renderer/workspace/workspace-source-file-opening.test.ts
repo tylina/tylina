@@ -1,0 +1,109 @@
+import { describe, expect, test, vi } from 'vitest'
+
+import type {
+  PersistedWorkspaceRecord,
+  WorkspacePersistenceApi
+} from '../../../src/shared/workspace-persistence'
+import { createWorkspaceState } from '@tylina/document-intelligence'
+import {
+  createInitialEditorState,
+  createInitialEditorStateFromWorkspace
+} from '../../../src/renderer/src/editor/state'
+import { openWorkspaceSourceFile } from '../../../src/renderer/src/workspace/workspace-source-file-opening'
+
+describe('workspace source file opening', () => {
+  test('materializes an unloaded browsing file before handing it to main-file selection', async () => {
+    const rootPath = '/workspace'
+    const filePath = `${rootPath}/slides.typ`
+    const browsingWorkspace: PersistedWorkspaceRecord = {
+      rootPath,
+      mainFilePath: null,
+      rootAccess: 'filesystem',
+      activeSourceFilePath: null,
+      filePaths: [filePath],
+      files: {},
+      resources: {}
+    }
+    const baseline: PersistedWorkspaceRecord = {
+      ...browsingWorkspace,
+      files: {}
+    }
+    const readWorkspaceTextFile = vi.fn().mockResolvedValue({
+      path: filePath,
+      contents: '= Slides\n'
+    })
+    const onBrowsingWorkspaceFileOpened = vi.fn()
+    const setBrowsingWorkspace = vi.fn()
+    const editorState = createInitialEditorState()
+
+    openWorkspaceSourceFile({
+      filePath,
+      workspacePersistence: {
+        readWorkspaceTextFile
+      } as unknown as WorkspacePersistenceApi,
+      browsingWorkspaceRef: { current: browsingWorkspace },
+      setBrowsingWorkspace,
+      editorStateRef: { current: editorState },
+      setEditorState: vi.fn(),
+      replaceEditorState: vi.fn(),
+      diskWorkspaceRef: { current: baseline },
+      requestGenerationRef: { current: 0 },
+      onBrowsingWorkspaceFileOpened
+    })
+
+    await vi.waitFor(() => expect(onBrowsingWorkspaceFileOpened).toHaveBeenCalledOnce())
+    expect(readWorkspaceTextFile).toHaveBeenCalledWith({ rootPath, path: filePath })
+    expect(onBrowsingWorkspaceFileOpened).toHaveBeenCalledWith(
+      expect.objectContaining({
+        activeSourceFilePath: filePath,
+        files: {
+          [filePath]: { path: filePath, contents: '= Slides\n' }
+        }
+      })
+    )
+    expect(setBrowsingWorkspace).not.toHaveBeenCalled()
+  })
+
+  test('materializes an unloaded editor file before switching the workspace main file', async () => {
+    const rootPath = '/workspace'
+    const mainFilePath = `${rootPath}/main.typ`
+    const filePath = `${rootPath}/slides.typ`
+    const editorState = createInitialEditorStateFromWorkspace(createWorkspaceState({
+      rootPath,
+      mainFilePath,
+      filePaths: [mainFilePath, filePath],
+      files: { [mainFilePath]: '= Main\n' }
+    }))
+    const readWorkspaceTextFile = vi.fn().mockResolvedValue({
+      path: filePath,
+      contents: '= Slides\n'
+    })
+    const replaceEditorState = vi.fn()
+
+    openWorkspaceSourceFile({
+      filePath,
+      editorFileTarget: 'main',
+      workspacePersistence: {
+        readWorkspaceTextFile
+      } as unknown as WorkspacePersistenceApi,
+      browsingWorkspaceRef: { current: null },
+      setBrowsingWorkspace: vi.fn(),
+      editorStateRef: { current: editorState },
+      setEditorState: vi.fn(),
+      replaceEditorState,
+      diskWorkspaceRef: { current: null },
+      requestGenerationRef: { current: 0 }
+    })
+
+    await vi.waitFor(() => expect(replaceEditorState).toHaveBeenCalledOnce())
+    expect(replaceEditorState).toHaveBeenCalledWith(expect.objectContaining({
+      activeSourceFilePath: filePath,
+      workspace: expect.objectContaining({
+        mainFilePath: filePath,
+        files: expect.objectContaining({
+          [filePath]: { path: filePath, contents: '= Slides\n' }
+        })
+      })
+    }))
+  })
+})

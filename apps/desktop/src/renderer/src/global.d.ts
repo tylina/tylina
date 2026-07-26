@@ -8,6 +8,9 @@ import type {
 import type {
   DocumentInteractionPerformanceObserver
 } from './document/document-interaction-performance'
+import type {
+  EditorCompileRequestObserver
+} from './compile/use-compile-queue'
 
 declare global {
   interface Window {
@@ -15,5 +18,6 @@ declare global {
     __tylinaIncrementalSvgPerformanceObserver?: IncrementalSvgDomPerformanceObserver
     __tylinaDocumentFeedbackPerformanceObserver?: DocumentFeedbackPerformanceObserver
     __tylinaDocumentInteractionPerformanceObserver?: DocumentInteractionPerformanceObserver
+    __tylinaEditorCompileRequestObserver?: EditorCompileRequestObserver
   }
 }

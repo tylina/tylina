@@ -229,14 +229,6 @@ describe('WorkspaceSidebar', () => {
                     canOpenAsMain: false,
                     fileKind: 'other'
                   }
-                ],
-                resources: [
-                  {
-                    path: '/Users/example/workspace/paper/images/logo.svg',
-                    name: 'logo.svg',
-                    relativePath: 'images/logo.svg',
-                    kind: 'image'
-                  }
                 ]
               }
             ]
@@ -467,10 +459,10 @@ describe('WorkspaceSidebar', () => {
     expect(screenText(container)).toContain('Workspaces')
   })
 
-  test('opens the unified file-or-folder picker from the recent tail slot', async () => {
-    const onRequestOpenItem = vi.fn<() => Promise<'file' | 'workspace' | null>>()
-      .mockResolvedValueOnce('file')
-      .mockResolvedValueOnce('workspace')
+  test('opens a compact file-or-folder menu from the recent tail slot', async () => {
+    const onRequestOpenItem = vi.fn<
+      (kind: 'file' | 'workspace') => Promise<'file' | 'workspace' | null>
+    >().mockImplementation(async (kind) => kind)
     const container = document.createElement('div')
     document.body.append(container)
 
@@ -499,11 +491,17 @@ describe('WorkspaceSidebar', () => {
     expect(screenText(container)).toContain('Workspaces')
 
     await clickAsync(container, '.workspaceRecentCreateSlot [data-workspace-action="open-item"]')
-    expect(onRequestOpenItem).toHaveBeenCalledTimes(1)
+    expect(onRequestOpenItem).not.toHaveBeenCalled()
+    expect(container.querySelector('[data-workspace-open-menu]')).toBeTruthy()
+    expect(screenText(container)).toContain('Workspaces')
+
+    await clickAsync(container, '[data-workspace-open-menu] button:first-child')
+    expect(onRequestOpenItem).toHaveBeenLastCalledWith('file')
     expect(screenText(container)).toContain('Workspaces')
 
     await clickAsync(container, '.workspaceRecentCreateSlot [data-workspace-action="open-item"]')
-    expect(onRequestOpenItem).toHaveBeenCalledTimes(2)
+    await clickAsync(container, '[data-workspace-open-menu] button:last-child')
+    expect(onRequestOpenItem).toHaveBeenLastCalledWith('workspace')
     expect(screenText(container)).toContain('Files')
   })
 
@@ -623,7 +621,7 @@ describe('WorkspaceSidebar', () => {
   })
 
   test('expands ancestor folders for the active source file but still lets users close them', () => {
-    const model = createFileTreeSidebarModel()
+    let model = createFileTreeSidebarModel()
     const workspace = model.workspaces[0]
     expect(workspace).toBeTruthy()
     if (!workspace) {
@@ -721,11 +719,19 @@ describe('WorkspaceSidebar', () => {
     expect(screenText(container)).not.toContain('overview.typ')
     expect(container.querySelector('[title="chapters"]')?.getAttribute('data-active')).toBe('true')
 
-    workspace.treeItems = workspace.treeItems.map((item) =>
-      item.kind === 'file'
-        ? { ...item, isActive: item.path === nextActiveFilePath }
-        : item
-    )
+    model = {
+      ...model,
+      workspaces: [
+        {
+          ...workspace,
+          treeItems: workspace.treeItems.map((item) =>
+            item.kind === 'file'
+              ? { ...item, isActive: item.path === nextActiveFilePath }
+              : item
+          )
+        }
+      ]
+    }
     act(renderSidebar)
 
     expect(screenText(container)).toContain('notes.typ')
@@ -807,14 +813,6 @@ function createFileTreeSidebarModel(): WorkspaceSidebarModel {
         entryCount: 3,
         mainFilePath: '/Users/example/workspace/paper/main.typ',
         files: [],
-        resources: [
-          {
-            path: '/Users/example/workspace/paper/images/logo.svg',
-            name: 'logo.svg',
-            relativePath: 'images/logo.svg',
-            kind: 'image'
-          }
-        ],
         treeItems: [
           {
             kind: 'folder',

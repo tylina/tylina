@@ -19,7 +19,7 @@ export function useWorkspaceFileMenu({
   canShowHistory: boolean
   recentEntries: PersistedRecentEntry[]
   onNewDraft(): void
-  onOpenWorkspaceItem(): void
+  onOpenWorkspaceItem(kind: 'file' | 'workspace'): void
   onOpenRecentEntry(entry: PersistedRecentEntry): void
   onSave(): void
   onSaveAs(): void

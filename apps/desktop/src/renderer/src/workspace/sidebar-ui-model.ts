@@ -5,32 +5,42 @@ export function createVisibleWorkspaceTreeItems({
   treeItems,
   expandedFolderPaths,
   fileNameSearchQuery,
-  fileContentSearchQuery
+  fileContentSearchQuery,
+  workspaceRootPath,
+  resolveFileSearchContent
 }: {
   treeItems: WorkspaceSidebarTreeItem[]
   expandedFolderPaths: ReadonlySet<string>
   fileNameSearchQuery: string
   fileContentSearchQuery: string
+  workspaceRootPath?: string
+  resolveFileSearchContent?: (
+    workspaceRootPath: string,
+    filePath: string
+  ) => string | undefined
 }): WorkspaceSidebarTreeItem[] {
   const normalizedFileNameQuery = normalizeWorkspaceSearchQuery(fileNameSearchQuery)
   const normalizedFileContentQuery = normalizeWorkspaceSearchQuery(fileContentSearchQuery)
+  const folderPathsByRelativePath = createWorkspaceFolderPathsByRelativePath(treeItems)
   if (normalizedFileNameQuery || normalizedFileContentQuery) {
     const visibleFolderPaths = new Set<string>()
     const matchingItemPaths = new Set<string>()
     for (const item of treeItems) {
       if (!doesWorkspaceTreeItemMatchSearch(item, {
         normalizedFileNameQuery,
-        normalizedFileContentQuery
+        normalizedFileContentQuery,
+        searchContent:
+          item.kind === 'file' && workspaceRootPath && resolveFileSearchContent
+            ? resolveFileSearchContent(workspaceRootPath, item.path)
+            : undefined
       })) {
         continue
       }
 
       matchingItemPaths.add(item.path)
       for (const ancestor of createWorkspaceTreeAncestorRelativePaths(item.relativePath)) {
-        const folder = treeItems.find(
-          (candidate) => candidate.kind === 'folder' && candidate.relativePath === ancestor
-        )
-        if (folder) visibleFolderPaths.add(folder.path)
+        const folderPath = folderPathsByRelativePath.get(ancestor)
+        if (folderPath) visibleFolderPaths.add(folderPath)
       }
     }
 
@@ -42,7 +52,11 @@ export function createVisibleWorkspaceTreeItems({
   }
 
   return treeItems.filter((item) =>
-    isWorkspaceTreeItemVisibleByExpandedFolders(item, treeItems, expandedFolderPaths)
+    isWorkspaceTreeItemVisibleByExpandedFolders(
+      item,
+      folderPathsByRelativePath,
+      expandedFolderPaths
+    )
   )
 }
 
@@ -54,10 +68,12 @@ function doesWorkspaceTreeItemMatchSearch(
   item: WorkspaceSidebarTreeItem,
   {
     normalizedFileNameQuery,
-    normalizedFileContentQuery
+    normalizedFileContentQuery,
+    searchContent
   }: {
     normalizedFileNameQuery: string
     normalizedFileContentQuery: string
+    searchContent?: string
   }
 ): boolean {
   const matchesName =
@@ -67,22 +83,31 @@ function doesWorkspaceTreeItemMatchSearch(
   const matchesContent =
     !normalizedFileContentQuery ||
     (item.kind === 'file' &&
-      normalizeWorkspaceSearchQuery(item.searchContent ?? '').includes(normalizedFileContentQuery))
+      normalizeWorkspaceSearchQuery(searchContent ?? item.searchContent ?? '')
+        .includes(normalizedFileContentQuery))
   return matchesName && matchesContent
 }
 
 function isWorkspaceTreeItemVisibleByExpandedFolders(
   item: WorkspaceSidebarTreeItem,
-  treeItems: WorkspaceSidebarTreeItem[],
+  folderPathsByRelativePath: ReadonlyMap<string, string>,
   expandedFolderPaths: ReadonlySet<string>
 ): boolean {
   for (const ancestor of createWorkspaceTreeAncestorRelativePaths(item.relativePath)) {
-    const folder = treeItems.find(
-      (candidate) => candidate.kind === 'folder' && candidate.relativePath === ancestor
-    )
-    if (folder && !expandedFolderPaths.has(folder.path)) return false
+    const folderPath = folderPathsByRelativePath.get(ancestor)
+    if (folderPath && !expandedFolderPaths.has(folderPath)) return false
   }
   return true
+}
+
+function createWorkspaceFolderPathsByRelativePath(
+  treeItems: WorkspaceSidebarTreeItem[]
+): ReadonlyMap<string, string> {
+  return new Map(
+    treeItems.flatMap((item) =>
+      item.kind === 'folder' ? [[item.relativePath, item.path] as const] : []
+    )
+  )
 }
 
 function normalizeWorkspaceSearchQuery(value: string): string {

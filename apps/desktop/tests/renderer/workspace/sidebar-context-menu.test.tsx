@@ -571,14 +571,6 @@ function createFileTreeSidebarModel(): WorkspaceSidebarModel {
         entryCount: 3,
         mainFilePath: '/Users/example/workspace/paper/main.typ',
         files: [],
-        resources: [
-          {
-            path: '/Users/example/workspace/paper/images/logo.svg',
-            name: 'logo.svg',
-            relativePath: 'images/logo.svg',
-            kind: 'image'
-          }
-        ],
         treeItems: [
           {
             kind: 'folder',

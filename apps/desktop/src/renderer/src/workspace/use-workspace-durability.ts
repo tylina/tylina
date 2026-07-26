@@ -8,6 +8,7 @@ import type {
   WorkspacePersistenceApi
 } from '../../../shared/workspace-persistence'
 import {
+  createWorkspaceSaveRecord,
   findConcurrentWorkspaceChanges,
   isWorkspaceContentDirty,
   listWorkspaceContentDifferences
@@ -119,8 +120,8 @@ export function useWorkspaceDurability({
         }
         try {
           const result = await api.saveWorkspace({
-            workspace: snapshot,
-            baseline,
+            workspace: createWorkspaceSaveRecord(snapshot),
+            baseline: createWorkspaceSaveRecord(baseline),
             scope: recentEntryRef.current?.kind === 'file' ? 'file' : 'workspace'
           })
           if (result.status === 'conflict') {

@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { JSX, MouseEvent } from 'react'
 import {
+  IconFileText,
   IconFolder,
   IconHistory,
   IconListTree,
@@ -15,6 +16,7 @@ import type {
 } from './ui-model'
 import {
   WorkspaceDeleteDialog,
+  WorkspaceContextMenuButton,
   WorkspaceNameDialog,
   WorkspaceRecentContextMenu,
   WorkspaceTreeContextMenu
@@ -46,6 +48,10 @@ import type { WorkspaceTreeEditRequest } from './file-tree-model'
 import { WorkspaceSidebarResizeHandle } from './sidebar-resize-handle'
 
 type WorkspaceSidebarView = 'workspaces' | 'files'
+interface WorkspaceOpenMenuState {
+  x: number
+  y: number
+}
 
 export function WorkspaceSidebar({
   model,
@@ -66,6 +72,7 @@ export function WorkspaceSidebar({
   onImportWorkspaceEntries = () => undefined,
   onDeleteWorkspaceEntry = () => undefined,
   resolveDroppedFilePath,
+  resolveFileSearchContent,
   onRevealWorkspacePath = () => undefined,
   onShowWorkspacePathInfo = () => undefined,
   onOpenWorkspacePath = () => undefined,
@@ -74,7 +81,7 @@ export function WorkspaceSidebar({
   tooling
 }: {
   model: WorkspaceSidebarModel
-  onRequestOpenItem: () => Promise<'file' | 'workspace' | null>
+  onRequestOpenItem: (kind: 'file' | 'workspace') => Promise<'file' | 'workspace' | null>
   onCreateDraft: () => void
   onOpenRecentEntry: (entry: WorkspaceSidebarRecentEntry) => void
   onDeleteRecentEntry: (entry: WorkspaceSidebarRecentEntry) => void
@@ -91,6 +98,10 @@ export function WorkspaceSidebar({
   onImportWorkspaceEntries?: (request: WorkspaceImportEntriesRequest) => void
   onDeleteWorkspaceEntry?: (request: WorkspaceDeleteEntryRequest) => void
   resolveDroppedFilePath?: (file: File) => string
+  resolveFileSearchContent?: (
+    workspaceRootPath: string,
+    filePath: string
+  ) => string | undefined
   onRevealWorkspacePath?: (path: string) => void
   onShowWorkspacePathInfo?: (path: string) => void
   onOpenWorkspacePath?: (path: string) => void
@@ -99,8 +110,14 @@ export function WorkspaceSidebar({
   tooling?: WorkspaceSidebarTooling
 }): JSX.Element {
   const { t } = useI18n()
-  const activeWorkspaces = model.workspaces.filter((workspace) => workspace.isActive)
-  const activeRecentEntry = model.recentEntries.find((entry) => entry.isActive)
+  const activeWorkspaces = useMemo(
+    () => model.workspaces.filter((workspace) => workspace.isActive),
+    [model.workspaces]
+  )
+  const activeRecentEntry = useMemo(
+    () => model.recentEntries.find((entry) => entry.isActive),
+    [model.recentEntries]
+  )
   const canShowFiles = activeRecentEntry?.kind === 'workspace'
   const [workspaceSidebarView, setWorkspaceSidebarView] =
     useState<WorkspaceSidebarView>(() => (canShowFiles ? 'files' : 'workspaces'))
@@ -121,6 +138,8 @@ export function WorkspaceSidebar({
   const [recentContextMenu, setRecentContextMenu] =
     useState<WorkspaceRecentContextMenuState | null>(null)
   const recentContextMenuRef = useRef<HTMLDivElement | null>(null)
+  const [openMenu, setOpenMenu] = useState<WorkspaceOpenMenuState | null>(null)
+  const openMenuRef = useRef<HTMLDivElement | null>(null)
   const [workspaceNameDialogRequest, setWorkspaceNameDialogRequest] =
     useState<WorkspaceNameDialogRequest | null>(null)
   const [workspaceTreeEditRequest, setWorkspaceTreeEditRequest] =
@@ -129,11 +148,14 @@ export function WorkspaceSidebar({
     useState<WorkspaceDeleteDialogRequest | null>(null)
   const forwardedNodesOpenRequestId = model.isCollapsed ? 0 : nodesOpenRequestId
   const ViewIcon = createWorkspaceSidebarViewIcon(workspaceSidebarView)
-  const filteredRecentEntries = filterWorkspaceRecentEntries(
-    model.recentEntries,
-    workspaceSearchQuery
+  const filteredRecentEntries = useMemo(
+    () => filterWorkspaceRecentEntries(model.recentEntries, workspaceSearchQuery),
+    [model.recentEntries, workspaceSearchQuery]
   )
-  const activeFileExpansionKey = createActiveWorkspaceFileExpansionKey(activeWorkspaces)
+  const activeFileExpansionKey = useMemo(
+    () => createActiveWorkspaceFileExpansionKey(activeWorkspaces),
+    [activeWorkspaces]
+  )
 
   useEffect(() => {
     if (activeRecentEntry?.kind === 'workspace') {
@@ -147,6 +169,7 @@ export function WorkspaceSidebar({
   useEffect(() => {
     setContextMenu(null)
     setRecentContextMenu(null)
+    setOpenMenu(null)
     setWorkspaceNameDialogRequest(null)
     setWorkspaceTreeEditRequest(null)
     setWorkspaceDeleteDialogRequest(null)
@@ -160,7 +183,7 @@ export function WorkspaceSidebar({
   }, [activeFileExpansionKey])
 
   useEffect(() => {
-    if (!contextMenu && !recentContextMenu) {
+    if (!contextMenu && !recentContextMenu && !openMenu) {
       return
     }
 
@@ -168,16 +191,22 @@ export function WorkspaceSidebar({
       const target = event.target
       if (
         target instanceof Node &&
-        (contextMenuRef.current?.contains(target) || recentContextMenuRef.current?.contains(target))
+        (
+          contextMenuRef.current?.contains(target) ||
+          recentContextMenuRef.current?.contains(target) ||
+          openMenuRef.current?.contains(target)
+        )
       ) {
         return
       }
       setContextMenu(null)
       setRecentContextMenu(null)
+      setOpenMenu(null)
     }
     const closeOnWindowBlur = (): void => {
       setContextMenu(null)
       setRecentContextMenu(null)
+      setOpenMenu(null)
     }
     window.addEventListener('pointerdown', closeOnOutsidePointerDown, true)
     window.addEventListener('blur', closeOnWindowBlur)
@@ -185,7 +214,7 @@ export function WorkspaceSidebar({
       window.removeEventListener('pointerdown', closeOnOutsidePointerDown, true)
       window.removeEventListener('blur', closeOnWindowBlur)
     }
-  }, [contextMenu, recentContextMenu])
+  }, [contextMenu, openMenu, recentContextMenu])
 
   return (
     <aside
@@ -325,12 +354,16 @@ export function WorkspaceSidebar({
                     type="button"
                     title={t('workspace.openItem')}
                     aria-label={t('workspace.openItem')}
-                    onClick={() => {
-                      void onRequestOpenItem().then((kind) => {
-                        if (kind === 'workspace') {
-                          setWorkspaceSidebarView('files')
-                        }
-                      })
+                    onClick={(event) => {
+                      const rect = event.currentTarget.getBoundingClientRect()
+                      setContextMenu(null)
+                      setRecentContextMenu(null)
+                      setOpenMenu((current) => current
+                        ? null
+                        : {
+                            x: Math.max(8, rect.left),
+                            y: Math.max(8, rect.top - 76)
+                          })
                     }}
                   >
                     <IconFolder size={16} stroke={1.8} aria-hidden="true" />
@@ -368,6 +401,7 @@ export function WorkspaceSidebar({
                     onMoveWorkspaceEntry={onMoveWorkspaceEntry}
                     onImportWorkspaceEntries={onImportWorkspaceEntries}
                     resolveDroppedFilePath={resolveDroppedFilePath}
+                    resolveFileSearchContent={resolveFileSearchContent}
                     onContextMenu={(event, item) => {
                       event.preventDefault()
                       setRecentContextMenu(null)
@@ -410,6 +444,38 @@ export function WorkspaceSidebar({
               onToggleDocumentFileInvisible={onToggleDocumentFileInvisible}
               onToggleDocumentFileFocus={onToggleDocumentFileFocus}
             />
+          ) : null}
+          {openMenu ? (
+            <div
+              ref={openMenuRef}
+              className="workspaceContextMenu"
+              data-workspace-open-menu
+              role="menu"
+              style={{ left: openMenu.x, top: openMenu.y }}
+              onClick={(event) => event.stopPropagation()}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape') setOpenMenu(null)
+              }}
+            >
+              <WorkspaceContextMenuButton
+                icon={<IconFileText size={15} stroke={1.8} />}
+                label={t('workspace.openFile')}
+                onClick={() => {
+                  setOpenMenu(null)
+                  void onRequestOpenItem('file')
+                }}
+              />
+              <WorkspaceContextMenuButton
+                icon={<IconFolder size={15} stroke={1.8} />}
+                label={t('workspace.openFolder')}
+                onClick={() => {
+                  setOpenMenu(null)
+                  void onRequestOpenItem('workspace').then((kind) => {
+                    if (kind === 'workspace') setWorkspaceSidebarView('files')
+                  })
+                }}
+              />
+            </div>
           ) : null}
           {recentContextMenu ? (
             <WorkspaceRecentContextMenu

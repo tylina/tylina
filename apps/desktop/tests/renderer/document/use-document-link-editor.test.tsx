@@ -145,6 +145,41 @@ describe('useDocumentLinkEditor', () => {
 
     expect(harness.current.target).toBeNull()
   })
+
+  test('does not send disk-only workspace entries through link inspection IPC', async () => {
+    const source = '#link("https://example.com")[Example]'
+    const base = createLinkState(source, source.indexOf('Example'))
+    const filePath = base.workspace.mainFilePath
+    const state = {
+      ...base,
+      workspace: {
+        ...base.workspace,
+        rootAccess: 'filesystem' as const,
+        filePaths: [filePath, '/project/assets/disk-only.png'],
+        resources: {
+          '/project/assets/disk-only.png': {
+            path: '/project/assets/disk-only.png',
+            kind: 'image' as const
+          }
+        }
+      }
+    }
+    const inspectLink = vi.fn().mockResolvedValue(null)
+    await renderHarness({
+      state,
+      source,
+      api: {
+        inspectLink,
+        renderedSelectionBoxesForSourceRange: vi.fn(),
+        prepareLinkEdit: vi.fn()
+      },
+      applyCaptured: vi.fn()
+    })
+
+    const request = inspectLink.mock.calls[0]?.[0]
+    expect(request?.workspace.resources).toEqual({})
+    expect(request?.workspace).not.toHaveProperty('filePaths')
+  })
 })
 
 async function renderHarness({

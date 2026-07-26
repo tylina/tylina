@@ -175,6 +175,35 @@ describe('WorkspaceSourceRepository', () => {
     })
   })
 
+  test('reuses the immutable resource index across text-only revisions', () => {
+    const factory = new TestTextModelFactory()
+    const resources = Object.fromEntries(
+      Array.from({ length: 6_000 }, (_, index) => {
+        const path = `/workspace/assets/image-${index}.png`
+        return [path, { path, kind: 'image' as const }]
+      })
+    )
+    const repository = new WorkspaceSourceRepository({
+      id: 'workspace-1',
+      rootPath: '/workspace',
+      mainFilePath: '/workspace/main.typ',
+      files: { '/workspace/main.typ': 'Main' },
+      resources,
+      modelFactory: factory
+    })
+    const resourceSnapshot = repository.getSnapshot().resources
+    const subscriber = vi.fn()
+    repository.subscribe(subscriber)
+
+    const model = repository.getModel('/workspace/main.typ') as TestTextModel
+    model.type(model.getValue().length, '!')
+
+    expect(repository.getSnapshot().resources).toBe(resourceSnapshot)
+    expect(subscriber).toHaveBeenCalledWith(
+      expect.objectContaining({ resourcesChanged: false })
+    )
+  })
+
   test('keeps old source snapshots stable and reads each model snapshot lazily once', () => {
     const { repository } = createRepository()
     const model = repository.getModel('/workspace/main.typ') as TestTextModel

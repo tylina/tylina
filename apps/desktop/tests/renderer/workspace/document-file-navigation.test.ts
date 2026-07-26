@@ -7,6 +7,7 @@ import {
 } from '../../../src/renderer/src/editor/state'
 import {
   createNoMainBrowsingWorkspaceRecord,
+  togglePersistedDocumentFileNavigationPolicy,
   updateRecentDocumentFileNavigationPolicy
 } from '../../../src/renderer/src/workspace/document-file-navigation'
 
@@ -62,5 +63,33 @@ describe('workspace Document file navigation persistence', () => {
       '/project/chapter.typ'
     )
     expect(cleared[0]?.documentFileNavigationPolicy).toBeUndefined()
+  })
+
+  test('toggles ignore and focus for an unloaded structural file while browsing', () => {
+    const mainFilePath = '/project/main.typ'
+    const chapterFilePath = '/project/chapter.typ'
+    const workspace = {
+      rootPath: '/project',
+      mainFilePath: null,
+      activeSourceFilePath: null,
+      filePaths: [mainFilePath, chapterFilePath],
+      files: {},
+      resources: {}
+    }
+
+    const invisible = togglePersistedDocumentFileNavigationPolicy({
+      workspace,
+      filePath: chapterFilePath,
+      kind: 'invisible'
+    })
+    const focused = togglePersistedDocumentFileNavigationPolicy({
+      workspace: { ...workspace, documentFileNavigationPolicy: invisible! },
+      filePath: chapterFilePath,
+      kind: 'focus'
+    })
+
+    expect(invisible?.visibilityOverrides[chapterFilePath]).toBe('invisible')
+    expect(focused?.focusFilePath).toBe(chapterFilePath)
+    expect(focused?.visibilityOverrides[chapterFilePath]).toBe('visible')
   })
 })

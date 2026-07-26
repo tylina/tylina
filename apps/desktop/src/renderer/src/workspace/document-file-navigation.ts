@@ -3,7 +3,12 @@ import type {
   PersistedRecentEntry,
   PersistedWorkspaceRecord
 } from '../../../shared/workspace-persistence'
-import type { EditorState } from '../editor/state'
+import {
+  normalizeDocumentFileNavigationPolicy,
+  toggleDocumentFileFocusPolicy,
+  toggleDocumentFileInvisiblePolicy,
+  type EditorState
+} from '../editor/state'
 import {
   createPersistedWorkspaceRecord,
   replacePersistedRecentEntry
@@ -26,6 +31,27 @@ export function createNoMainBrowsingWorkspaceRecord({
     mainFilePath: null,
     activeSourceFilePath: null
   }
+}
+
+export function togglePersistedDocumentFileNavigationPolicy({
+  workspace,
+  filePath,
+  kind
+}: {
+  workspace: PersistedWorkspaceRecord
+  filePath: string
+  kind: 'invisible' | 'focus'
+}): DocumentFileNavigationPolicy | null {
+  const filePaths = workspace.filePaths ?? Object.keys(workspace.files)
+  if (!filePath.endsWith('.typ') || !filePaths.includes(filePath)) return null
+
+  const policy = normalizeDocumentFileNavigationPolicy({
+    policy: workspace.documentFileNavigationPolicy,
+    filePaths
+  })
+  return kind === 'invisible'
+    ? toggleDocumentFileInvisiblePolicy(policy, filePath)
+    : toggleDocumentFileFocusPolicy(policy, filePath)
 }
 
 export function updateRecentDocumentFileNavigationPolicy({

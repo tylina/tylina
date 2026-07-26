@@ -210,22 +210,30 @@ describe('workspace history renderer model', () => {
   })
 
   test('serializes only canonical text files into a record request', () => {
+    const diskOnlyPaths = Array.from(
+      { length: 6_000 },
+      (_, index) => `/workspace/assets/image-${index}.png`
+    )
     const workspace = createWorkspaceState({
       rootPath: '/workspace',
       mainFilePath: '/workspace/main.typ',
+      rootAccess: 'filesystem',
+      filePaths: [
+        '/workspace/main.typ',
+        '/workspace/data.csv',
+        ...diskOnlyPaths
+      ],
       files: {
         '/workspace/main.typ': '= Main\n',
         '/workspace/data.csv': 'x,y\n'
       },
-      resources: {
-        '/workspace/large-image.bin': {
-          path: '/workspace/large-image.bin',
-          kind: 'other',
-          contentsBase64: Buffer.alloc(1024, 7).toString('base64')
-        }
-      }
+      resources: Object.fromEntries(diskOnlyPaths.map((path) => [
+        path,
+        { path, kind: 'image' as const }
+      ]))
     })
-    expect(createWorkspaceHistoryRecordRequest(workspace)).toEqual({
+    const request = createWorkspaceHistoryRecordRequest(workspace)
+    expect(request).toEqual({
       rootPath: '/workspace',
       mainFilePath: '/workspace/main.typ',
       sourceRevision: 0,
@@ -234,6 +242,7 @@ describe('workspace history renderer model', () => {
         '/workspace/data.csv': 'x,y\n'
       }
     })
+    expect(JSON.stringify(request)).not.toContain('/workspace/assets/')
   })
 
   test('clears stale Document feedback after a version restore', () => {

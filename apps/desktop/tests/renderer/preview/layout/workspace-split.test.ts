@@ -46,9 +46,10 @@ describe('Typst preview layout CSS: workspace split', () => {
       ''
 
     expect(appSource).toContain("from './workspace/sidebar-ui'")
-    expect(appSource).toContain("from './workspace/ui-model'")
-    expect(appSource).toContain('createWorkspaceSidebarModel')
-    expect(workspaceUseSessionSource).toContain('switchEditorWorkspaceMainFile')
+    expect(appSource).toContain("from './workspace/use-sidebar-model'")
+    expect(appSource).toContain('useWorkspaceSidebarModel')
+    expect(workspaceUseSessionSource).toContain('openWorkspaceSourceFile')
+    expect(workspaceUseSessionSource).toContain("editorFileTarget: 'main'")
     expect(appSource).toContain('workspaceSidebarModel')
     expect(appSource).toContain('useWorkspaceViewCommands')
     expect(workspaceViewCommandsSource).toContain('createInitialWorkspaceSidebarCollapsedState')
@@ -64,7 +65,7 @@ describe('Typst preview layout CSS: workspace split', () => {
     expect(appSource).toContain('<WorkspaceSidebar')
     expect(appSource).toContain('<AppTitlebar')
     expect(appSource).toContain('onRequestOpenItem')
-    expect(workspaceUseSessionSource).toContain('openWorkspaceItem')
+    expect(workspaceUseSessionSource).toContain('handleRequestOpenItem')
     expect(appSource).not.toContain('onRequestOpenFile')
     expect(appSource).not.toContain('onRequestOpenFolder')
     expect(appSource).toContain('onCreateDraft')

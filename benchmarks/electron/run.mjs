@@ -3,7 +3,8 @@ import {
   existsSync,
   mkdtempSync,
   mkdirSync,
-  rmSync
+  rmSync,
+  writeFileSync
 } from 'node:fs'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -18,7 +19,10 @@ import {
 } from '../lib/catalog.mjs'
 import { BENCHMARK_RESULT_PREFIX } from '../lib/report.mjs'
 import { createPnpmCommand } from '../lib/suite-command.mjs'
-import { parseSampleCount } from '../lib/statistics.mjs'
+import {
+  createDurationSummary,
+  parseSampleCount
+} from '../lib/statistics.mjs'
 import {
   connectCdp,
   delay,
@@ -61,6 +65,7 @@ import {
   restoreDocumentAfterIme,
   restoreDocumentAfterPaste
 } from './text-input-scenarios.mjs'
+import { measureSymbolPaletteInsertions } from './tool-interactions.mjs'
 import { materializeElectronFixtureWorkspace } from './workspace-fixture.mjs'
 
 const repoRootPath = getBenchmarkRepoRootPath()
@@ -95,7 +100,8 @@ const fixtures = readBenchmarkCatalog({
   externalFixturePath: process.env.TYLINA_BENCH_FIXTURE,
   externalFixtureName: process.env.TYLINA_BENCH_FIXTURE_NAME,
   externalEditMarker: process.env.TYLINA_BENCH_EDIT_MARKER,
-  externalWorkspaceRoot: process.env.TYLINA_BENCH_WORKSPACE_ROOT
+  externalWorkspaceRoot: process.env.TYLINA_BENCH_WORKSPACE_ROOT,
+  externalProjectRoot: process.env.TYLINA_BENCH_PROJECT_ROOT
 }).map(loadBenchmarkFixture)
 
 for (const fixture of fixtures) {
@@ -115,9 +121,17 @@ async function measureFixture(fixture) {
     fixture,
     workspacePath
   })
+  if (fixture.workspaceRoot) {
+    seedElectronWorkspaceSession({
+      fixture,
+      mainFilePath,
+      userDataPath,
+      workspacePath
+    })
+  }
   const remoteDebuggingPort = await reserveLoopbackPort()
   const child = launchElectron({
-    mainFilePath,
+    mainFilePath: fixture.workspaceRoot ? null : mainFilePath,
     userDataPath,
     remoteDebuggingPort
   })
@@ -132,6 +146,7 @@ async function measureFixture(fixture) {
     client = await connectCdp(target.webSocketDebuggerUrl)
     await client.send('Runtime.enable')
     await client.send('Page.enable')
+    await client.send('Page.bringToFront')
     await client.send('Page.addScriptToEvaluateOnNewDocument', {
       source: `(() => {
         window.__tylinaIncrementalSvgPerformanceSamples = []
@@ -151,6 +166,13 @@ async function measureFixture(fixture) {
         window.__tylinaDocumentInteractionPerformanceSamples = []
         window.__tylinaDocumentInteractionPerformanceObserver = (sample) => {
           window.__tylinaDocumentInteractionPerformanceSamples.push({
+            ...sample,
+            observedAt: performance.now()
+          })
+        }
+        window.__tylinaEditorCompileRequestSamples = []
+        window.__tylinaEditorCompileRequestObserver = (sample) => {
+          window.__tylinaEditorCompileRequestSamples.push({
             ...sample,
             observedAt: performance.now()
           })
@@ -236,6 +258,26 @@ async function measureFixture(fixture) {
       burstRemoveSamples.push(remove.edit)
       mainSidecarSamples.push(...remove.sidecarSamples)
     }
+    console.log(
+      `[electron:${fixture.id}] source phase ` +
+      JSON.stringify({
+        inputCanonicalAccept: createDurationSummary(
+          insertSamples.map((sample) => sample.canonicalAcceptMs)
+        ),
+        inputPreview: createDurationSummary(
+          insertSamples.map((sample) => sample.previewMs)
+        ),
+        inputFeedback: createDurationSummary(
+          insertSamples.map((sample) => sample.feedbackMs)
+        ),
+        burstInputFinalCanonicalAccept: createDurationSummary(
+          burstInsertSamples.map((sample) => sample.finalCanonicalAcceptMs)
+        ),
+        burstInputPreview: createDurationSummary(
+          burstInsertSamples.map((sample) => sample.previewMs)
+        )
+      })
+    )
     for (let index = 0; index < sampleCount; index += 1) {
       console.log(
         `[electron:${fixture.id}] paste and IME ${index + 1}/${sampleCount}`
@@ -291,10 +333,44 @@ async function measureFixture(fixture) {
       ...pointerDragSingleMoveSamples,
       ...pointerDragPacedSamples
     ])
+    await focusFixtureEditTarget(client, {
+      markerOffset: fixture.editOffset,
+      markerLength: fixture.editMarker.length,
+      workspaceRootPath: workspacePath,
+      mainFilePath,
+      source: fixture.source
+    })
     const viewportSamples = await measureMultiPageViewport(client, sampleCount, {
       fixtureId: fixture.id,
       screenshotDirectory
     })
+    mainSidecarSamples.push(...drainSidecarPerformanceSamples(child))
+    console.log(`[electron:${fixture.id}] Symbol Picker insertions`)
+    await evaluateCdp(client, `(() => {
+      const surface = document.querySelector('.documentSurface')
+      if (!surface) throw new Error('Missing Document viewport before Symbol Picker')
+      surface.scrollTop = 0
+    })()`)
+    await waitForCdpValue(
+      client,
+      `document.querySelector(
+        '.typst-page:first-of-type'
+      )?.checkVisibility({ contentVisibilityAuto: true }) === true`,
+      {
+        timeoutMs: 3_000,
+        description: 'first fixture page before Symbol Picker measurement'
+      }
+    )
+    await focusFixtureEditTarget(client, {
+      markerOffset: fixture.editOffset,
+      markerLength: fixture.editMarker.length,
+      workspaceRootPath: workspacePath,
+      mainFilePath,
+      source: fixture.source
+    })
+    const toolSamples = {
+      symbolPicker: await measureSymbolPaletteInsertions(client, sampleCount)
+    }
     mainSidecarSamples.push(...drainSidecarPerformanceSamples(child))
 
     const dimensions = await evaluateCdp(client, `(() => ({
@@ -327,6 +403,7 @@ async function measureFixture(fixture) {
         pointerDragPaced: pointerDragPacedSamples
       },
       viewportSamples,
+      toolSamples,
       mainSidecarSamples,
       tracePath,
       traceMetrics,
@@ -413,18 +490,42 @@ async function capturePointerDragSample(client, child, options) {
 }
 
 async function waitForEditorReady(client) {
-  await waitForCdpValue(
-    client,
-    `(() => {
+  try {
+    await waitForCdpValue(
+      client,
+      `(() => {
+        const root = document.querySelector('[data-testid="tylina-root"]')
+        return Boolean(
+          root?.dataset.compileStatus === 'success' &&
+          document.querySelector('.typstIncrementalSvgRoot svg') &&
+          document.querySelector('.typst-page-inner[data-page-number="0"]')
+        )
+      })()`,
+      { timeoutMs: 60_000, description: 'the real Electron document preview' }
+    )
+  } catch (error) {
+    const rendererState = await evaluateCdp(client, `(() => {
       const root = document.querySelector('[data-testid="tylina-root"]')
-      return Boolean(
-        root?.dataset.compileStatus === 'success' &&
-        document.querySelector('.typstIncrementalSvgRoot svg') &&
-        document.querySelector('.typst-page-inner[data-page-number="0"]')
-      )
-    })()`,
-    { timeoutMs: 60_000, description: 'the real Electron document preview' }
-  )
+      return {
+        rootPresent: Boolean(root),
+        compileStatus: root?.dataset.compileStatus ?? null,
+        previewKind: root?.dataset.previewKind ?? null,
+        recoveryText:
+          document.querySelector('.rootErrorRecovery')?.textContent?.trim() ?? null,
+        compileError:
+          document.querySelector('[data-testid="preview-first-render-error"]')
+            ?.textContent?.trim() ??
+          document.querySelector('[data-testid="compile-notice"]')
+            ?.textContent?.trim() ??
+          null,
+        bodyText: document.body?.innerText?.slice(0, 800) ?? null
+      }
+    })()`).catch(() => null)
+    throw new Error(
+      `${error instanceof Error ? error.message : String(error)}; ` +
+      `renderer state: ${JSON.stringify(rendererState)}`
+    )
+  }
 }
 
 async function installInstrumentation(client) {
@@ -535,8 +636,7 @@ function launchElectron({ mainFilePath, userDataPath, remoteDebuggingPort }) {
     'exec',
     'electron-vite',
     electronViteCommand,
-    '--',
-    mainFilePath
+    ...(mainFilePath ? ['--', mainFilePath] : [])
   ])
   const child = crossSpawn(
     command.command,
@@ -581,6 +681,45 @@ function launchElectron({ mainFilePath, userDataPath, remoteDebuggingPort }) {
     },
     dispose
   }
+}
+
+function seedElectronWorkspaceSession({
+  fixture,
+  mainFilePath,
+  userDataPath,
+  workspacePath
+}) {
+  const versionPath = join(userDataPath, 'v1')
+  mkdirSync(versionPath)
+  const updatedAt = Date.now()
+  const entry = {
+    kind: 'workspace',
+    rootPath: workspacePath,
+    mainFilePath,
+    label: fixture.name,
+    contentSummary: fixture.source.slice(0, 160),
+    updatedAt
+  }
+  const currentWorkspace = {
+    workspaceRootPath: workspacePath,
+    activeSourceFilePath: mainFilePath,
+    entry
+  }
+  writeFileSync(join(versionPath, 'settings.json'), JSON.stringify({
+    version: 2,
+    updatedAt,
+    sidebarCollapsed: false,
+    currentWorkspaceRootPath: workspacePath,
+    activeSourceFilePath: mainFilePath,
+    mode: 'document',
+    currentWorkspace
+  }))
+  writeFileSync(join(versionPath, 'recent.json'), JSON.stringify({
+    version: 2,
+    updatedAt,
+    recentEntries: [entry],
+    workspaces: []
+  }))
 }
 
 async function waitForDevtoolsTarget(port, child) {

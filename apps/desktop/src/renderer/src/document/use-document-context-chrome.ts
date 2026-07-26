@@ -7,6 +7,7 @@ import type { DocumentBlockControlMode } from '../../../shared/editor-settings'
 import {
   canDocumentInteractWithSourceRange,
   createRenderedHitForPagePoint,
+  createWorkspaceProviderInput,
   type EditorState
 } from '../editor/state'
 import type { PreviewPagePoint } from './preview-pane'
@@ -81,7 +82,7 @@ export function useDocumentContextChrome({
       setHoverTarget(null)
       return
     }
-    const workspace = snapshot.workspace
+    const workspace = createWorkspaceProviderInput(snapshot.workspace)
     try {
       const triggerRange = await api.resolveSourceRangeForHit({
         workspace,
@@ -177,7 +178,7 @@ export function useDocumentContextChrome({
     const snapshot = stateRef.current
     const range = snapshot.selectedSourceRange
     if (!range) return
-    const workspace = snapshot.workspace
+    const workspace = createWorkspaceProviderInput(snapshot.workspace)
     let disposed = false
     void api.inspectDocumentContext({
       workspace,
@@ -235,7 +236,7 @@ export function useDocumentContextChrome({
     const snapshot = stateRef.current
     const range = snapshot.selectedSourceRange
     if (!range) return
-    const workspace = snapshot.workspace
+    const workspace = createWorkspaceProviderInput(snapshot.workspace)
     let disposed = false
     void api.inspectDocumentContext({
       workspace,

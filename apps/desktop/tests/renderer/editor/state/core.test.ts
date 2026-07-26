@@ -83,6 +83,83 @@ describe('desktop editor core state', () => {
     expect(createEditorCompileWorkspace(state).files[mainFilePath]?.contents).toBe('\u00A0')
   })
 
+  test('keeps filesystem tree indexes outside provider IPC workspaces', () => {
+    const initial = createInitialEditorState('Main')
+    const mainFilePath = '/workspace/main.typ'
+    const diskResourcePath = '/workspace/assets/cover.png'
+    const memoryResourcePath = '/workspace/assets/pasted.png'
+    const state: EditorState = {
+      ...initial,
+      workspace: {
+        ...initial.workspace,
+        rootPath: '/workspace',
+        mainFilePath,
+        rootAccess: 'filesystem',
+        filePaths: [mainFilePath, diskResourcePath, memoryResourcePath],
+        files: {
+          [mainFilePath]: { path: mainFilePath, contents: 'Main' }
+        },
+        resources: {
+          [diskResourcePath]: {
+            path: diskResourcePath,
+            kind: 'image'
+          },
+          [memoryResourcePath]: {
+            path: memoryResourcePath,
+            kind: 'image',
+            contentsBase64: 'aW1hZ2U='
+          }
+        }
+      }
+    }
+
+    const providerWorkspace = createEditorCompileWorkspace(state)
+    expect(providerWorkspace).toBe(createEditorCompileWorkspace(state))
+    expect(providerWorkspace.filePaths).toBeUndefined()
+    expect(providerWorkspace.files).toBe(state.workspace.files)
+    expect(providerWorkspace.resources).toEqual({
+      [memoryResourcePath]: {
+        path: memoryResourcePath,
+        kind: 'image',
+        contentsBase64: 'aW1hZ2U='
+      }
+    })
+  })
+
+  test('does not recompile when only the persisted disk revision changes', () => {
+    const initial = createInitialEditorState('Main')
+    const filesystemState: EditorState = {
+      ...initial,
+      workspace: {
+        ...initial.workspace,
+        rootAccess: 'filesystem',
+        diskRevision: 'before-save'
+      }
+    }
+    const persistedState: EditorState = {
+      ...filesystemState,
+      workspace: {
+        ...filesystemState.workspace,
+        diskRevision: 'after-save'
+      }
+    }
+    const externallyRefreshedState: EditorState = {
+      ...persistedState,
+      workspace: {
+        ...persistedState.workspace,
+        sourceRevision: persistedState.workspace.sourceRevision + 1
+      }
+    }
+
+    expect(createEditorCompileWorkspace(persistedState).diskRevision).toBe('after-save')
+    expect(createEditorCompileRequestKey(persistedState)).toBe(
+      createEditorCompileRequestKey(filesystemState)
+    )
+    expect(createEditorCompileRequestKey(externallyRefreshedState)).not.toBe(
+      createEditorCompileRequestKey(persistedState)
+    )
+  })
+
   test('moves the document caret up and down by source line while preserving the column', () => {
     const source = 'Alpha\n中文Beta\nGamma\n'
     const rendered = applyRenderedSvgPages(createInitialEditorState(source), [

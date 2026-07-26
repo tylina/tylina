@@ -190,6 +190,7 @@ describe('MonacoWorkspaceSourceRepository', () => {
       contentsBase64: 'aW1hZ2U='
     })
     expect(changes).toHaveLength(1)
+    expect(changes[0].resourcesChanged).toBe(true)
     expect(changes[0].snapshot.resources.has(resourcePath)).toBe(true)
 
     await expect(repository.undo(filePath)).resolves.toMatchObject({ status: 'applied' })

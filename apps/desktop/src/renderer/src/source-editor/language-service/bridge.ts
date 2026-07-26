@@ -130,12 +130,18 @@ export function createSourceEditorLanguageServiceWorkspace(
         text: file.contents
       })),
     resources: [
-      ...Object.values(workspace.resources).map((resource) => ({
-        path: resource.path,
-        uri: createSourceEditorUri({ workspace, filePath: resource.path }),
-        kind: resource.kind,
-        contentsBase64: resource.contentsBase64
-      })),
+      ...Object.values(workspace.resources)
+        .filter(
+          (resource) =>
+            workspace.rootAccess !== 'filesystem' ||
+            resource.contentsBase64 !== undefined
+        )
+        .map((resource) => ({
+          path: resource.path,
+          uri: createSourceEditorUri({ workspace, filePath: resource.path }),
+          kind: resource.kind,
+          contentsBase64: resource.contentsBase64
+        })),
       ...Object.values(workspace.files)
         .filter((file) => !file.path.endsWith('.typ'))
         .map((file) => ({

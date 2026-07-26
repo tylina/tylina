@@ -27,7 +27,10 @@ import type {
 } from '../../../shared/workspace-persistence'
 import type { AppLocale } from '../../../shared/locale'
 import type { EditorClipboardPayload } from '../../../shared/clipboard'
-import type { EditorState } from '../editor/state'
+import {
+  createWorkspaceProviderInput,
+  type EditorState
+} from '../editor/state'
 import {
   createContentImportCandidates,
   resolveDetectedContentFormat,
@@ -316,18 +319,19 @@ export function ContentImportTool({
       : insertionTarget.expectedSource.slice(0, insertionTarget.startOffset) +
         source +
         insertionTarget.expectedSource.slice(insertionTarget.endOffset)
+    const providerWorkspace = createWorkspaceProviderInput(state.workspace)
     const previewWorkspace = {
-      ...state.workspace,
+      ...providerWorkspace,
       sourceRevision: insertionTarget.expectedRevision + 1,
       files: {
-        ...state.workspace.files,
+        ...providerWorkspace.files,
         [insertionTarget.filePath]: {
           path: insertionTarget.filePath,
           contents: previewSource
         }
       },
       resources: {
-        ...state.workspace.resources,
+        ...providerWorkspace.resources,
         ...Object.fromEntries(ownedImagesRef.current.map(({ resource }) => [resource.path, resource]))
       }
     }

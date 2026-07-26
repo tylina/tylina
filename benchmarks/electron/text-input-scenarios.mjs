@@ -46,6 +46,7 @@ export async function measureDocumentImeComposition(
   client,
   text = ELECTRON_IME_TEXT
 ) {
+  await resetImeEventTrace(client)
   const draft = await measureSourceDraft(
     client,
     () => client.send('Input.imeSetComposition', {
@@ -67,15 +68,23 @@ export async function measureDocumentImeComposition(
     }
   )
   assertImeTransition(draft, commit)
-  await waitForCdpValue(
-    client,
-    `document.querySelector('[data-testid="document-input-bridge"]')
-      ?.dataset.composing !== 'true'`,
-    {
-      timeoutMs: 1_000,
-      description: 'the Document input bridge to leave composition'
-    }
-  )
+  try {
+    await waitForCdpValue(
+      client,
+      `document.querySelector('[data-testid="document-input-bridge"]')
+        ?.dataset.composing !== 'true'`,
+      {
+        timeoutMs: 1_000,
+        description: 'the Document input bridge to leave composition'
+      }
+    )
+  } catch (error) {
+    const trace = await readImeEventTrace(client)
+    throw new Error(
+      `${error instanceof Error ? error.message : String(error)}; ` +
+      `IME event trace=${JSON.stringify(trace)}`
+    )
+  }
   return { draft, commit, text }
 }
 
@@ -134,4 +143,43 @@ async function dispatchDocumentPaste(client, text) {
   if (!result.defaultPrevented || result.dispatchReturned) {
     throw new Error('The Document paste event was not accepted by the editor')
   }
+}
+
+async function resetImeEventTrace(client) {
+  await evaluateCdp(client, `(() => {
+    const state = window.__tylinaBenchmarkImeTrace ??= {
+      events: [],
+      installed: false
+    }
+    state.events.length = 0
+    if (state.installed) return
+    state.installed = true
+    for (const type of ['compositionstart', 'compositionupdate', 'compositionend', 'beforeinput', 'input']) {
+      document.addEventListener(type, (event) => {
+        const target = event.target
+        if (!(target instanceof HTMLTextAreaElement) ||
+          target.dataset.testid !== 'document-input-bridge') return
+        state.events.push({
+          type,
+          data: typeof event.data === 'string' ? event.data : null,
+          inputType: typeof event.inputType === 'string' ? event.inputType : null,
+          isComposing: event.isComposing === true,
+          bridgeComposing: target.dataset.composing ?? null,
+          value: target.value
+        })
+      }, true)
+    }
+  })()`)
+}
+
+async function readImeEventTrace(client) {
+  return evaluateCdp(client, `(() => {
+    const bridge = document.querySelector('[data-testid="document-input-bridge"]')
+    return {
+      events: window.__tylinaBenchmarkImeTrace?.events ?? [],
+      bridgeComposing: bridge?.dataset.composing ?? null,
+      bridgeValue: bridge instanceof HTMLTextAreaElement ? bridge.value : null,
+      bridgeFocused: document.activeElement === bridge
+    }
+  })()`)
 }

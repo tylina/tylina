@@ -12,6 +12,7 @@ import {
   createEditorCompileRequestKey,
   createEditorCompileWorkspace,
   createSourceRangeForSelection,
+  createWorkspaceProviderInput,
   type DocumentArrowDirection,
   type EditorState,
   type SourceSelection
@@ -236,7 +237,7 @@ export function useDocumentPrefixArea({
       return
     }
 
-    const workspace = state.workspace
+    const workspace = createWorkspaceProviderInput(state.workspace)
     const filePath = workspace.mainFilePath
     const requestKey = createEditorCompileRequestKey(state)
     let cancelled = false

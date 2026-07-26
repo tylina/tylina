@@ -247,6 +247,7 @@ export interface WorkspaceTextFileReadRequest {
 
 export interface WorkspaceFolderChangedEvent {
   rootPath: string
+  changedPaths?: string[]
 }
 
 export interface WorkspacePersistenceApi {

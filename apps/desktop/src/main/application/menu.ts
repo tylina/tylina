@@ -151,7 +151,7 @@ export function createApplicationMenuTemplate({
   onOpenExportTool: () => void
   onOpenImportTool: () => void
   onNewDraft: () => void
-  onOpenWorkspaceItem: () => void
+  onOpenWorkspaceItem: (kind: 'file' | 'workspace') => void
   onOpenRecentEntry: (entry: PersistedRecentEntry) => void
   onSaveWorkspace: () => void
   onSaveWorkspaceAs: () => void
@@ -246,9 +246,13 @@ export function createApplicationMenuTemplate({
         },
         { type: 'separator' },
         {
-          label: translate(locale, 'menu.open'),
+          label: translate(locale, 'menu.openFile'),
           accelerator: 'CmdOrCtrl+O',
-          click: onOpenWorkspaceItem
+          click: () => onOpenWorkspaceItem('file')
+        },
+        {
+          label: translate(locale, 'menu.openFolder'),
+          click: () => onOpenWorkspaceItem('workspace')
         },
         {
           label: translate(locale, 'menu.openRecent'),

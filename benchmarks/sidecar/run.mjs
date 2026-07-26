@@ -433,11 +433,9 @@ function createWorkspace(fixture, activeSource, sourceRevision, workspaceMode) {
   const mainFilePath = workspaceMode === 'filesystem'
     ? fixture.path
     : `${virtualRootPath}/${mainRelativePath}`
-  const files = fixture.workspaceRoot
+  const files = fixture.workspaceRoot && workspaceMode === 'memory'
     ? listTypstFiles(diskRootPath).map((path) => ({
-        path: workspaceMode === 'filesystem'
-          ? path
-          : `${virtualRootPath}/${relative(diskRootPath, path).split(sep).join(posix.sep)}`,
+        path: `${virtualRootPath}/${relative(diskRootPath, path).split(sep).join(posix.sep)}`,
         contents: path === fixture.path ? activeSource : readFileSync(path, 'utf8')
       }))
     : [{ path: mainFilePath, contents: activeSource }]

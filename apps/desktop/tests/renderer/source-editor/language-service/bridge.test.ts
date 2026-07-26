@@ -173,6 +173,44 @@ describe('source editor language service bridge', () => {
     ])
   })
 
+  test('leaves filesystem resources to Tinymist disk access', () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath: '/workspace/main.typ',
+      rootAccess: 'filesystem',
+      files: {
+        '/workspace/main.typ': '= Main\n',
+        '/workspace/generated/data.json': '{"value":1}\n'
+      },
+      resources: {
+        '/workspace/images/from-disk.png': {
+          path: '/workspace/images/from-disk.png',
+          kind: 'image'
+        },
+        '/workspace/images/in-memory.svg': {
+          path: '/workspace/images/in-memory.svg',
+          kind: 'image',
+          contentsBase64: 'PHN2ZyAvPg=='
+        }
+      }
+    })
+
+    expect(createSourceEditorLanguageServiceWorkspace(workspace).resources).toEqual([
+      {
+        path: '/workspace/generated/data.json',
+        uri: 'file:///workspace/generated/data.json',
+        kind: 'other',
+        contentsBase64: 'eyJ2YWx1ZSI6MX0K'
+      },
+      {
+        path: '/workspace/images/in-memory.svg',
+        uri: 'file:///workspace/images/in-memory.svg',
+        kind: 'image',
+        contentsBase64: 'PHN2ZyAvPg=='
+      }
+    ])
+  })
+
   test('emits open, change and close notifications for a SourceEditorDocument lifecycle', () => {
     const workspace = createWorkspaceState({
       rootPath: '/untitled',

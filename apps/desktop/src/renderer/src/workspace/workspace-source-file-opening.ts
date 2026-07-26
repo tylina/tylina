@@ -1,6 +1,10 @@
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
 
-import { openEditorSourceFile, type EditorState } from '../editor/state'
+import {
+  openEditorSourceFile,
+  switchEditorWorkspaceMainFile,
+  type EditorState
+} from '../editor/state'
 import type {
   PersistedWorkspaceRecord,
   WorkspacePersistenceApi
@@ -8,6 +12,7 @@ import type {
 
 interface OpenWorkspaceSourceFileOptions {
   filePath: string
+  editorFileTarget?: 'source' | 'main'
   workspacePersistence: WorkspacePersistenceApi | undefined
   browsingWorkspaceRef: MutableRefObject<PersistedWorkspaceRecord | null>
   setBrowsingWorkspace: Dispatch<SetStateAction<PersistedWorkspaceRecord | null>>
@@ -16,10 +21,12 @@ interface OpenWorkspaceSourceFileOptions {
   replaceEditorState(state: EditorState): void
   diskWorkspaceRef: MutableRefObject<PersistedWorkspaceRecord | null>
   requestGenerationRef: MutableRefObject<number>
+  onBrowsingWorkspaceFileOpened?(workspace: PersistedWorkspaceRecord): void
 }
 
 export function openWorkspaceSourceFile({
   filePath,
+  editorFileTarget = 'source',
   workspacePersistence,
   browsingWorkspaceRef,
   setBrowsingWorkspace,
@@ -27,13 +34,19 @@ export function openWorkspaceSourceFile({
   setEditorState,
   replaceEditorState,
   diskWorkspaceRef,
-  requestGenerationRef
+  requestGenerationRef,
+  onBrowsingWorkspaceFileOpened
 }: OpenWorkspaceSourceFileOptions): void {
   const requestGeneration = ++requestGenerationRef.current
   const browsingWorkspace = browsingWorkspaceRef.current
   if (browsingWorkspace) {
     if (browsingWorkspace.files[filePath]) {
-      setBrowsingWorkspace({ ...browsingWorkspace, activeSourceFilePath: filePath })
+      const nextWorkspace = { ...browsingWorkspace, activeSourceFilePath: filePath }
+      if (onBrowsingWorkspaceFileOpened) {
+        onBrowsingWorkspaceFileOpened(nextWorkspace)
+      } else {
+        setBrowsingWorkspace(nextWorkspace)
+      }
       return
     }
     void readAndOpenBrowsingWorkspaceFile({
@@ -44,13 +57,19 @@ export function openWorkspaceSourceFile({
       setBrowsingWorkspace,
       diskWorkspaceRef,
       requestGeneration,
-      requestGenerationRef
+      requestGenerationRef,
+      onBrowsingWorkspaceFileOpened
     })
     return
   }
 
   const currentState = editorStateRef.current
   if (currentState.workspace.files[filePath]) {
+    if (editorFileTarget === 'main') {
+      const nextState = switchEditorWorkspaceMainFile(currentState, filePath)
+      if (nextState !== currentState) replaceEditorState(nextState)
+      return
+    }
     setEditorState((state) => openEditorSourceFile(state, filePath))
     return
   }
@@ -61,6 +80,7 @@ export function openWorkspaceSourceFile({
     editorStateRef,
     replaceEditorState,
     diskWorkspaceRef,
+    editorFileTarget,
     requestGeneration,
     requestGenerationRef
   })
@@ -74,10 +94,15 @@ async function readAndOpenBrowsingWorkspaceFile({
   setBrowsingWorkspace,
   diskWorkspaceRef,
   requestGeneration,
-  requestGenerationRef
+  requestGenerationRef,
+  onBrowsingWorkspaceFileOpened
 }: Pick<
   OpenWorkspaceSourceFileOptions,
-  'filePath' | 'workspacePersistence' | 'diskWorkspaceRef' | 'requestGenerationRef'
+  | 'filePath'
+  | 'workspacePersistence'
+  | 'diskWorkspaceRef'
+  | 'requestGenerationRef'
+  | 'onBrowsingWorkspaceFileOpened'
 > & {
   rootPath: string
   browsingWorkspaceRef: MutableRefObject<PersistedWorkspaceRecord | null>
@@ -99,7 +124,11 @@ async function readAndOpenBrowsingWorkspaceFile({
       files: { ...current.files, [filePath]: file }
     }
     addMaterializedFileToDiskBaseline(diskWorkspaceRef, nextRecord.rootPath, file)
-    setBrowsingWorkspace(nextRecord)
+    if (onBrowsingWorkspaceFileOpened) {
+      onBrowsingWorkspaceFileOpened(nextRecord)
+    } else {
+      setBrowsingWorkspace(nextRecord)
+    }
   } catch (error) {
     console.error('Open workspace text file failed', error)
   }
@@ -112,6 +141,7 @@ async function readAndOpenEditorWorkspaceFile({
   editorStateRef,
   replaceEditorState,
   diskWorkspaceRef,
+  editorFileTarget,
   requestGeneration,
   requestGenerationRef
 }: Pick<
@@ -121,6 +151,7 @@ async function readAndOpenEditorWorkspaceFile({
   | 'editorStateRef'
   | 'replaceEditorState'
   | 'diskWorkspaceRef'
+  | 'editorFileTarget'
   | 'requestGenerationRef'
 > & { rootPath: string; requestGeneration: number }): Promise<void> {
   try {
@@ -131,14 +162,17 @@ async function readAndOpenEditorWorkspaceFile({
       requestGenerationRef.current !== requestGeneration ||
       latestState.workspace.rootPath !== rootPath
     ) return
-    const nextState = openEditorSourceFile({
+    const materializedState = {
       ...latestState,
       workspace: {
         ...latestState.workspace,
         files: { ...latestState.workspace.files, [filePath]: file },
         sourceRevision: latestState.workspace.sourceRevision + 1
       }
-    }, filePath)
+    }
+    const nextState = editorFileTarget === 'main'
+      ? switchEditorWorkspaceMainFile(materializedState, filePath)
+      : openEditorSourceFile(materializedState, filePath)
     addMaterializedFileToDiskBaseline(diskWorkspaceRef, rootPath, file)
     replaceEditorState(nextState)
   } catch (error) {

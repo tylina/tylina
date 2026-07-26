@@ -354,9 +354,11 @@ describe('workspace persistence service', () => {
   test('does not copy sibling files or unloaded folder contents into workspace IPC results', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'tylina-bounded-workspace-open-'))
     const mainFilePath = join(dir, 'main.typ')
+    const unloadedTypstPath = join(dir, 'appendix.typ')
     const notesPath = join(dir, 'notes.md')
     const imagePath = join(dir, 'poster.png')
     const notes = `# Notes\n${'bounded-text-marker '.repeat(100_000)}`
+    const unloadedTypst = `= Appendix\n${'unloaded-typst-marker '.repeat(100_000)}`
     const service = createWorkspacePersistenceService({
       settingsFilePath: join(dir, 'v1', 'settings.json'),
       recentFilePath: join(dir, 'v1', 'recent.json'),
@@ -367,6 +369,7 @@ describe('workspace persistence service', () => {
 
     try {
       await writeFile(mainFilePath, '= Main\n', 'utf8')
+      await writeFile(unloadedTypstPath, unloadedTypst, 'utf8')
       await writeFile(notesPath, notes, 'utf8')
       await writeFile(imagePath, Buffer.alloc(2 * 1024 * 1024, 17))
 
@@ -376,10 +379,14 @@ describe('workspace persistence service', () => {
       expect(JSON.stringify(singleFile)).not.toContain('bounded-text-marker')
 
       const folder = await service.openWorkspaceFolder()
-      expect(folder?.workspace.filePaths).toEqual(expect.arrayContaining([mainFilePath, notesPath]))
+      expect(folder?.workspace.filePaths).toEqual(
+        expect.arrayContaining([mainFilePath, unloadedTypstPath, notesPath])
+      )
+      expect(folder?.workspace.files).toEqual({})
       expect(folder?.workspace.files[notesPath]).toBeUndefined()
       expect(folder?.workspace.resources[imagePath]?.contentsBase64).toBeUndefined()
       expect(JSON.stringify(folder)).not.toContain('bounded-text-marker')
+      expect(JSON.stringify(folder)).not.toContain('unloaded-typst-marker')
       expect(JSON.stringify(folder).length).toBeLessThan(20_000)
     } finally {
       await rm(dir, { recursive: true, force: true })
@@ -559,10 +566,7 @@ describe('workspace persistence service', () => {
           activeSourceFilePath: null,
           filePaths: [chapterFilePath, imagePath, mainFilePath],
           folders: [join(dir, 'chapters'), join(dir, 'images')],
-          files: {
-            [chapterFilePath]: { path: chapterFilePath, contents: '= Chapter\n' },
-            [mainFilePath]: { path: mainFilePath, contents: '= Main\n' }
-          },
+          files: {},
           resources: {}
         },
         recentEntry: {
@@ -675,10 +679,8 @@ describe('workspace persistence service', () => {
         name: 'intro.typ',
         kind: 'file'
       })
-      expect(createdFile?.files[createdFilePath]).toEqual({
-        path: createdFilePath,
-        contents: ''
-      })
+      expect(createdFile?.filePaths).toContain(createdFilePath)
+      expect(createdFile?.files[createdFilePath]).toBeUndefined()
 
       const renamedFilePath = join(sectionsDir, 'opening.typ')
       const renamedFile = await service.renameWorkspaceEntry({
@@ -689,10 +691,8 @@ describe('workspace persistence service', () => {
       })
       expect(renamedFile?.pathMove).toEqual({ fromPath: createdFilePath, toPath: renamedFilePath })
       expect(renamedFile?.workspace.files[createdFilePath]).toBeUndefined()
-      expect(renamedFile?.workspace.files[renamedFilePath]).toEqual({
-        path: renamedFilePath,
-        contents: ''
-      })
+      expect(renamedFile?.workspace.filePaths).toContain(renamedFilePath)
+      expect(renamedFile?.workspace.files[renamedFilePath]).toBeUndefined()
 
       const renamedFolderPath = join(dir, 'chapters')
       const movedMainFilePath = join(renamedFolderPath, 'opening.typ')

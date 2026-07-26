@@ -12,6 +12,7 @@ import {
 } from '../../../src/renderer/src/editor/state'
 import {
   createEditorStateFromPersistedWorkspaceSession,
+  createPersistedWorkspaceRecord,
   createPersistedWorkspaceSessionFromEditorState,
   createWorkspaceSessionSaveRequest,
   createPersistedWorkspaceSessionFromBrowsingWorkspaceRecord,
@@ -81,6 +82,77 @@ describe('workspace persistence model', () => {
       activeSourceFilePath: mainFilePath,
       entry: { kind: 'workspace', mainFilePath }
     })
+  })
+
+  test('projects immutable workspace indexes without copying them on every source revision', () => {
+    const mainFilePath = '/project/main.typ'
+    const workspace = createWorkspaceState({
+      rootPath: '/project',
+      mainFilePath,
+      rootAccess: 'filesystem',
+      filePaths: [mainFilePath, '/project/assets/cover.png'],
+      files: { [mainFilePath]: '= Main\n' },
+      resources: {
+        '/project/assets/cover.png': {
+          path: '/project/assets/cover.png',
+          kind: 'image'
+        }
+      }
+    })
+    const folders = ['/project/assets']
+    const record = createPersistedWorkspaceRecord({
+      workspace,
+      activeSourceFilePath: mainFilePath,
+      folders
+    })
+
+    expect(record.filePaths).toBe(workspace.filePaths)
+    expect(record.files).toBe(workspace.files)
+    expect(record.resources).toBe(workspace.resources)
+    expect(record.folders).toBe(folders)
+  })
+
+  test('does not traverse the immutable workspace path index during text-only persistence', () => {
+    const mainFilePath = '/project/main.typ'
+    let pathIndexIterations = 0
+    const filePaths = new Proxy(
+      [
+        mainFilePath,
+        ...Array.from(
+          { length: 6_000 },
+          (_, index) => `/project/assets/image-${index}.png`
+        )
+      ],
+      {
+        get(target, property, receiver) {
+          if (property === Symbol.iterator) pathIndexIterations += 1
+          return Reflect.get(target, property, receiver)
+        }
+      }
+    )
+    const workspace = {
+      ...createWorkspaceState({
+        rootPath: '/project',
+        mainFilePath,
+        rootAccess: 'filesystem',
+        files: { [mainFilePath]: '= Main\n' }
+      }),
+      filePaths
+    }
+    const policy = {
+      focusFilePath: mainFilePath,
+      visibilityOverrides: {}
+    }
+
+    const record = createPersistedWorkspaceRecord({
+      workspace,
+      activeSourceFilePath: mainFilePath,
+      documentFileNavigationPolicy: policy
+    })
+
+    expect(pathIndexIterations).toBe(0)
+    expect(record.filePaths).toBe(filePaths)
+    expect(record.documentFileNavigationPolicy).toBe(policy)
   })
 
   test('merges disk tree changes without overwriting locally edited Typst source', () => {

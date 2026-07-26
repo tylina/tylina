@@ -10,7 +10,10 @@ import type {
 } from '../../../shared/presenter'
 import type { ExportApi } from '../../../shared/export'
 import { createWorkspacePathBasename } from '../../../shared/workspace-path'
-import type { EditorState } from '../editor/state'
+import {
+  createWorkspaceProviderInput,
+  type EditorState
+} from '../editor/state'
 import { projectWorkspaceSourceSnapshot } from '../editor/source-repository/editor-state-projection'
 import type { MonacoWorkspaceSourceRepository } from '../editor/source-repository/monaco-workspace-source-repository'
 import type { SourceEditorLanguageServiceSession } from '../source-editor/language-service/session'
@@ -79,7 +82,9 @@ export function usePresenterController({
       return
     }
     const snapshot = sourceRepository().getSnapshot()
-    const workspace = projectWorkspaceSourceSnapshot(editorStateRef.current, snapshot).workspace
+    const workspace = createWorkspaceProviderInput(
+      projectWorkspaceSourceSnapshot(editorStateRef.current, snapshot).workspace
+    )
     if (!workspace.mainFilePath.endsWith('.typ')) {
       setControllerState({
         stage: 'error', deck: null, presenterState: null,

@@ -12,6 +12,7 @@ export function useDocumentInputFocus({
   hasDocumentSelectionFeedback,
   hasSourceLensDraft,
   inputBridgePageIndex,
+  visibleDocumentPageIndex,
   activeInputBridgePlacement
 }: {
   documentSurfaceRef: RefObject<HTMLElement | null>
@@ -22,6 +23,7 @@ export function useDocumentInputFocus({
   hasDocumentSelectionFeedback: boolean
   hasSourceLensDraft: boolean
   inputBridgePageIndex: number | undefined
+  visibleDocumentPageIndex: number | undefined
   activeInputBridgePlacement: DocumentInputBridgePlacement | null
 }): void {
   useEffect(() => {
@@ -81,6 +83,7 @@ export function useDocumentInputFocus({
     hasDocumentSelectionFeedback,
     hasSourceLensDraft,
     inputBridgePageIndex,
-    inputBridgeRef
+    inputBridgeRef,
+    visibleDocumentPageIndex
   ])
 }

@@ -3,11 +3,13 @@ import type { Dispatch, RefObject, SetStateAction } from 'react'
 
 import {
   createSourcePaneState,
+  createWorkspaceProviderInput,
   type EditorState,
   type SourceSelection
 } from '../editor/state'
 import type { MonacoWorkspaceSourceRepository } from '../editor/source-repository/monaco-workspace-source-repository'
 import { projectWorkspaceSourceSnapshot } from '../editor/source-repository/editor-state-projection'
+import type { WorkspaceSourceSnapshot } from '../editor/source-repository/types'
 import { createCollapsedSourceRange } from '../editor/source-text'
 import { queryDocumentScrollTargetRects } from '../document/scroll'
 import type { SourceEditorLanguageServiceSession } from '../source-editor/language-service/session'
@@ -21,6 +23,8 @@ import type {
   SourceEditorCaretViewportRect,
   SourceEditorInsertionRequest
 } from '../source-editor/model'
+import { createSourceEditorDocument } from '../source-editor/model'
+import type { TypstSyntaxMode } from '../source-editor/language-service/code-context'
 import type { TylinaApi } from '../../../shared/document-intelligence'
 import { createSymbolInsertionTarget } from './insertion-target'
 import {
@@ -32,6 +36,7 @@ import {
 import {
   loadTinymistSymbols,
   resolveTinymistSymbolInsertion,
+  resolveTinymistSymbolInsertionMode,
   resolveTinymistSymbolInsertionText
 } from './language-service'
 import type { TypstSymbol } from './model'
@@ -51,6 +56,12 @@ interface PendingSourceSymbolInsertion {
   expectedSource: string
   resolve(): void
   reject(error: Error): void
+}
+
+interface PrefetchedSymbolSyntaxMode {
+  session: SymbolInsertionSession
+  offset: number
+  request: Promise<TypstSyntaxMode | null>
 }
 
 export function useSymbolPaletteController({
@@ -84,9 +95,14 @@ export function useSymbolPaletteController({
   } | null>(null)
   const sourceCaretViewportRectRef = useRef<SourceEditorCaretViewportRect | null>(null)
   const insertionSessionRef = useRef<SymbolInsertionSession | null>(null)
+  const prefetchedSyntaxModeRef = useRef<PrefetchedSymbolSyntaxMode | null>(null)
   const pendingSourceInsertionRef = useRef<PendingSourceSymbolInsertion | null>(null)
   const sourceLensLanguageContextRef = useRef(sourceLensLanguageContext)
+  const sourceRepositoryRef = useRef(sourceRepository)
+  const documentIntelligenceRef = useRef(documentIntelligence)
   sourceLensLanguageContextRef.current = sourceLensLanguageContext
+  sourceRepositoryRef.current = sourceRepository
+  documentIntelligenceRef.current = documentIntelligence
 
   const loadSymbols = useCallback(() => {
     if (!languageServiceSession) {
@@ -94,14 +110,68 @@ export function useSymbolPaletteController({
     }
     return loadTinymistSymbols({
       session: languageServiceSession,
-      workspace: editorStateRef.current.workspace
+      workspace: createWorkspaceProviderInput(editorStateRef.current.workspace)
     })
   }, [editorStateRef, languageServiceSession])
+
+  const prefetchSyntaxMode = useCallback(({
+    session,
+    workspace,
+    document,
+    offset
+  }: {
+    session: SymbolInsertionSession
+    workspace: EditorState['workspace']
+    document: ReturnType<typeof createSourceEditorDocument>
+    offset: number
+  }): void => {
+    if (!languageServiceSession) {
+      prefetchedSyntaxModeRef.current = null
+      return
+    }
+    prefetchedSyntaxModeRef.current = {
+      session,
+      offset,
+      request: resolveTinymistSymbolInsertionMode({
+        session: languageServiceSession,
+        workspace,
+        document,
+        offset
+      }).catch(() => null)
+    }
+  }, [languageServiceSession])
+  const prefetchCanonicalSyntaxMode = useCallback(({
+    session,
+    state,
+    snapshot
+  }: {
+    session: CanonicalSymbolInsertionSession
+    state: EditorState
+    snapshot: WorkspaceSourceSnapshot
+  }): void => {
+    const target = session.target
+    if (!target) return
+    const workspace = createSymbolInsertionWorkspace({
+      state,
+      snapshot,
+      filePath: target.filePath
+    })
+    if (!workspace) return
+    prefetchSyntaxMode({
+      session,
+      workspace,
+      document: createSourceEditorDocument({
+        workspace,
+        filePath: target.filePath
+      }),
+      offset: target.startOffset
+    })
+  }, [prefetchSyntaxMode])
 
   const insertSymbol = useCallback(async (symbol: TypstSymbol) => {
     const state = editorStateRef.current
     const insertionSession = insertionSessionRef.current
-    const repository = sourceRepository()
+    const repository = sourceRepositoryRef.current()
     const snapshot = repository.getSnapshot()
     if (!languageServiceSession) {
       throw new Error('Tinymist is not ready')
@@ -122,13 +192,19 @@ export function useSymbolPaletteController({
       }
       const lensSelection = { start: activeLens.start, end: activeLens.end }
       const sourceSelection = context.toSourceSelection(lensSelection)
+      const syntaxMode = readPrefetchedSyntaxMode({
+        prefetched: prefetchedSyntaxModeRef.current,
+        session: insertionSession,
+        offset: sourceSelection.start
+      })
       const insertionText = await resolveTinymistSymbolInsertionText({
         session: languageServiceSession,
-        workspace: state.workspace,
+        workspace: createWorkspaceProviderInput(state.workspace),
         document: context.document,
         startOffset: sourceSelection.start,
         endOffset: sourceSelection.end,
-        symbol
+        symbol,
+        syntaxMode
       })
       const currentContext = sourceLensLanguageContextRef.current
       const currentActiveLens = readActiveMonacoCommandSelection()
@@ -157,7 +233,8 @@ export function useSymbolPaletteController({
       return
     }
 
-    if (!documentIntelligence) {
+    const sourceEditPlanner = documentIntelligenceRef.current
+    if (!sourceEditPlanner) {
       throw new Error('Tinymist is not ready')
     }
     const target = insertionSession.target
@@ -176,12 +253,17 @@ export function useSymbolPaletteController({
 
     const insertionText = await resolveTinymistSymbolInsertion({
       session: languageServiceSession,
-      workspace: insertionState.workspace,
+      workspace: createWorkspaceProviderInput(insertionState.workspace),
       filePath: target.filePath,
       startOffset: target.startOffset,
       endOffset: target.endOffset,
       symbol,
-      prepareSourceEdit: (request) => documentIntelligence.prepareSourceEdit(request)
+      syntaxMode: readPrefetchedSyntaxMode({
+        prefetched: prefetchedSyntaxModeRef.current,
+        session: insertionSession,
+        offset: target.startOffset
+      }),
+      prepareSourceEdit: (request) => sourceEditPlanner.prepareSourceEdit(request)
     })
     const currentState = editorStateRef.current
     const currentSnapshot = repository.getSnapshot()
@@ -256,15 +338,21 @@ export function useSymbolPaletteController({
     if (result.status !== 'applied') {
       throw new Error('The source is not ready for an atomic symbol edit')
     }
-    insertionSessionRef.current = advanceSymbolInsertionSession({
+    const nextInsertionSession = advanceSymbolInsertionSession({
       session: insertionSession,
       sourceRevision: result.snapshot.revision,
       insertionText
     })
+    insertionSessionRef.current = nextInsertionSession
     const nextSource = result.snapshot.files.get(target.filePath)?.text.getText()
     if (nextSource === undefined) {
       throw new Error('The inserted symbol source disappeared')
     }
+    prefetchCanonicalSyntaxMode({
+      session: nextInsertionSession,
+      state: currentState,
+      snapshot: result.snapshot
+    })
     const selectedSourceRange = createCollapsedSourceRange({
       source: nextSource,
       mainFilePath: target.filePath,
@@ -282,20 +370,19 @@ export function useSymbolPaletteController({
       selectedRenderedSelectionBoxes: []
     }))
   }, [
-    documentIntelligence,
     editorStateRef,
     languageServiceSession,
-    setEditorState,
-    sourceRepository
+    prefetchCanonicalSyntaxMode,
+    setEditorState
   ])
 
   const open = useCallback(() => {
     const state = editorStateRef.current
-    const snapshot = sourceRepository().getSnapshot()
+    const snapshot = sourceRepositoryRef.current().getSnapshot()
     const paneState = createSourcePaneState(state)
     const sourceSelectionState = sourceSelectionRef.current
     const lensContext = sourceLensLanguageContextRef.current
-    insertionSessionRef.current =
+    const insertionSession: SymbolInsertionSession =
       hasActiveSourceLens &&
       lensContext
         ? {
@@ -323,6 +410,44 @@ export function useSymbolPaletteController({
                     documentRange: state.selectedSourceRange
                   })
           }
+    insertionSessionRef.current = insertionSession
+    prefetchedSyntaxModeRef.current = null
+    if (insertionSession.activeSurface === 'lens' && lensContext) {
+      const activeLens = readActiveMonacoCommandSelection()
+      if (
+        activeLens?.surface === 'lens' &&
+        activeLens.value === lensContext.localText
+      ) {
+        const sourceSelection = lensContext.toSourceSelection({
+          start: activeLens.start,
+          end: activeLens.end
+        })
+        prefetchSyntaxMode({
+          session: insertionSession,
+          workspace: createWorkspaceProviderInput(state.workspace),
+          document: lensContext.document,
+          offset: sourceSelection.start
+        })
+      }
+    } else if (
+      insertionSession.activeSurface !== 'lens' &&
+      insertionSession.target
+    ) {
+      const insertionState =
+        state.workspace.rootPath === snapshot.rootPath &&
+        state.workspace.sourceRevision === snapshot.revision
+          ? state
+          : projectWorkspaceSourceSnapshot(state, snapshot)
+      prefetchSyntaxMode({
+        session: insertionSession,
+        workspace: createWorkspaceProviderInput(insertionState.workspace),
+        document: createSourceEditorDocument({
+          workspace: insertionState.workspace,
+          filePath: insertionSession.target.filePath
+        }),
+        offset: insertionSession.target.startOffset
+      })
+    }
     setAnchorRect(
       state.activeEditingSurface === 'source'
         ? sourceCaretViewportRectRef.current
@@ -333,7 +458,11 @@ export function useSymbolPaletteController({
           )
     )
     setIsOpen(true)
-  }, [editorStateRef, hasActiveSourceLens, sourceRepository])
+  }, [
+    editorStateRef,
+    hasActiveSourceLens,
+    prefetchSyntaxMode
+  ])
 
   useEffect(() => {
     if (!api) return
@@ -344,6 +473,7 @@ export function useSymbolPaletteController({
     const session = insertionSessionRef.current
     setIsOpen(false)
     insertionSessionRef.current = null
+    prefetchedSyntaxModeRef.current = null
     if (session?.activeSurface === 'lens') {
       window.setTimeout(() => focusActiveMonacoEditor(), 0)
     } else if (editorStateRef.current.activeEditingSurface === 'document') {
@@ -366,7 +496,7 @@ export function useSymbolPaletteController({
     const pending = pendingSourceInsertionRef.current
     if (pending?.id === requestId) {
       pendingSourceInsertionRef.current = null
-      const snapshot = sourceRepository().getSnapshot()
+      const snapshot = sourceRepositoryRef.current().getSnapshot()
       const fileSource = pending.session.target
         ? snapshot.files.get(pending.session.target.filePath)?.text.getText()
         : undefined
@@ -375,10 +505,16 @@ export function useSymbolPaletteController({
         snapshot.revision === pending.session.sourceRevision + 1 &&
         fileSource === pending.expectedSource
       if (wasApplied && insertionSessionRef.current === pending.session) {
-        insertionSessionRef.current = advanceSymbolInsertionSession({
+        const nextInsertionSession = advanceSymbolInsertionSession({
           session: pending.session,
           sourceRevision: snapshot.revision,
           insertionText: pending.insertionText
+        })
+        insertionSessionRef.current = nextInsertionSession
+        prefetchCanonicalSyntaxMode({
+          session: nextInsertionSession,
+          state: editorStateRef.current,
+          snapshot
         })
       } else if (!wasApplied && insertionSessionRef.current === pending.session) {
         insertionSessionRef.current = null
@@ -390,7 +526,7 @@ export function useSymbolPaletteController({
       }
     }
     setSourceInsertionRequest((request) => request?.id === requestId ? null : request)
-  }, [sourceRepository])
+  }, [editorStateRef, prefetchCanonicalSyntaxMode])
 
   return {
     isOpen,
@@ -405,5 +541,51 @@ export function useSymbolPaletteController({
     recordSourceSelection,
     recordSourceCaretViewportRect,
     acknowledgeSourceInsertion
+  }
+}
+
+function readPrefetchedSyntaxMode({
+  prefetched,
+  session,
+  offset
+}: {
+  prefetched: PrefetchedSymbolSyntaxMode | null
+  session: SymbolInsertionSession
+  offset: number
+}): Promise<TypstSyntaxMode | null> | undefined {
+  return prefetched?.session === session && prefetched.offset === offset
+    ? prefetched.request
+    : undefined
+}
+
+function createSymbolInsertionWorkspace({
+  state,
+  snapshot,
+  filePath
+}: {
+  state: EditorState
+  snapshot: WorkspaceSourceSnapshot
+  filePath: string
+}): EditorState['workspace'] | null {
+  const source = snapshot.files.get(filePath)?.text.getText()
+  if (source === undefined) return null
+  if (
+    state.workspace.rootPath === snapshot.rootPath &&
+    state.workspace.mainFilePath === snapshot.mainFilePath &&
+    state.workspace.sourceRevision === snapshot.revision &&
+    state.workspace.files[filePath]?.contents === source
+  ) {
+    return createWorkspaceProviderInput(state.workspace)
+  }
+  const providerWorkspace = createWorkspaceProviderInput(state.workspace)
+  return {
+    ...providerWorkspace,
+    rootPath: snapshot.rootPath,
+    mainFilePath: snapshot.mainFilePath,
+    files: {
+      ...providerWorkspace.files,
+      [filePath]: { path: filePath, contents: source }
+    },
+    sourceRevision: snapshot.revision
   }
 }

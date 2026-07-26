@@ -9,7 +9,7 @@ responsive, so changes that affect visible interaction should use all relevant l
 | Suite | Environment | What it measures |
 | --- | --- | --- |
 | `sidecar` | Real long-lived Rust sidecar | Cold/warm compile + IPC, mapping, target, prefix, context, and selection queries |
-| `renderer` | Real sidecar + production renderer in Happy DOM | Incremental frame compile, apply, definition synchronization, and renderer phases |
+| `renderer` | Real sidecar + production renderer/Node models | Incremental frame/DOM phases and large workspace/LSP/sidebar models |
 | `electron` | Real Electron window driven through CDP | Canonical input acceptance, visible preview, selection, viewport behavior, renderer phases, and sidecar phases |
 
 Happy DOM does not model Chromium layout, style, paint, or compositing cost. Use it to
@@ -35,6 +35,11 @@ state, rather than treating a DOM mutation as proof that an edit succeeded.
   pending, but fails if an older artifact is published after the final matching preview;
 - pointer drag has burst, single-move, and paced variants; every variant requires bounded
   hit and selection-box requests, with settled semantic inspection at most once;
+- Slides Mode sends repeated arrows across physical pages, then requires every move to
+  change the canonical range while a visible Document, Prefix, or Lens input owner keeps
+  keyboard focus;
+- the real Symbol Picker loads Tinymist resources and measures five consecutive clicks
+  through canonical acceptance and the matching successful preview;
 - pointer cleanup happens after the measured action and its sidecar samples are discarded.
 
 The CDP IME scenario exercises Chromium's real composition event boundary and Tylina's
@@ -94,12 +99,21 @@ to the tracked fixture catalog. Invoke the suite runner directly and set:
 - `TYLINA_BENCH_FIXTURE` to the absolute main `.typ` path;
 - `TYLINA_BENCH_EDIT_MARKER` to text that occurs exactly once at an editable rendered target;
 - `TYLINA_BENCH_WORKSPACE_ROOT` to the absolute project root;
+- optional `TYLINA_BENCH_PROJECT_ROOT` to copy only the active project subtree while recreating
+  the rest of a large workspace as empty structural placeholders;
 - optional `TYLINA_BENCH_FIXTURE_NAME` and `TYLINA_BENCH_SAMPLES`.
 
-The Electron runner copies the workspace into its isolated temporary directory, including
-resources, while excluding `.git`, `node_modules`, and `target`. It rejects symlinks and
-entries outside the declared root. External runs are local diagnostics and never update
-the default fixture catalog or a tracked baseline.
+The Electron runner opens the copied root as a real folder workspace and pins the copied main
+file. It excludes `.git`, `node_modules`, and `target`, and never edits the original. It rejects
+symlinks inside the active project. With `TYLINA_BENCH_PROJECT_ROOT`, it copies the active project
+contents, skips unrelated symlinks, and materializes only names and directory shape elsewhere.
+External runs are local diagnostics and never update the default fixture catalog or a tracked
+baseline.
+
+The renderer workspace-model benchmark also accepts `TYLINA_BENCH_WORKSPACE_ROOT`.
+It reports scan and sidebar-model p50/p95 under the neutral `external-workspace` id,
+records only the directory basename and a hash of relative entry paths, and never writes
+the absolute local path into source, fixtures, or reports.
 
 ## Reports and baselines
 

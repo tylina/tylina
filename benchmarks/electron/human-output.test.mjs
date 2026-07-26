@@ -15,6 +15,7 @@ test('prints a focused Electron summary and explicit correctness maxima', () => 
       diagnosticOnly: durationSummary(999),
       inputLateStalePreviewStateEvents: countSummary(0),
       pasteLateStalePreviewStateEvents: countSummary(1),
+      slidesModeArrowFocusRetained: countSummary(1),
       'pasteRendererSamples:recover-incremental-session': countSummary(2)
     }
   })
@@ -26,7 +27,8 @@ test('prints a focused Electron summary and explicit correctness maxima', () => 
   ))
   assert.ok(lines.every((line) => !line.startsWith('diagnosticOnly:')))
   assert.ok(lines.includes(
-    'correctness: lateStalePreviewMax=1, incrementalRecoveryMax=2'
+    'correctness: lateStalePreviewMax=1, incrementalRecoveryMax=2, ' +
+    'slidesArrowFocus=1'
   ))
 })
 

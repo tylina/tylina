@@ -5,8 +5,14 @@ import { createSourceRangeForSelection } from '../source-pane'
 import type {
   WorkspaceSourceCompositionPreview,
   WorkspaceSourceEvent,
+  WorkspaceSourceResource,
   WorkspaceSourceSnapshot
 } from './types'
+
+const projectedWorkspaceResources = new WeakMap<
+  ReadonlyMap<string, WorkspaceSourceResource>,
+  WorkspaceState['resources']
+>()
 
 export function createWorkspaceSourceFiles(
   workspace: WorkspaceState
@@ -36,9 +42,7 @@ export function projectWorkspaceSourceSnapshot(
       { path, contents: file.text.getText() }
     ])
   )
-  const resources: WorkspaceState['resources'] = Object.fromEntries(
-    [...snapshot.resources].map(([path, resource]) => [path, { ...resource }])
-  )
+  const resources = projectWorkspaceSourceResources(snapshot.resources)
   const mainSource = files[snapshot.mainFilePath]?.contents
   if (mainSource === undefined) {
     throw new Error(`Workspace source snapshot has no main file: ${snapshot.mainFilePath}`)
@@ -73,6 +77,18 @@ export function projectWorkspaceSourceSnapshot(
       ? null
       : state.compileError
   }
+}
+
+function projectWorkspaceSourceResources(
+  resources: WorkspaceSourceSnapshot['resources']
+): WorkspaceState['resources'] {
+  const cached = projectedWorkspaceResources.get(resources)
+  if (cached) return cached
+  const projected = Object.fromEntries(
+    [...resources].map(([path, resource]) => [path, { ...resource }])
+  )
+  projectedWorkspaceResources.set(resources, projected)
+  return projected
 }
 
 export function projectWorkspaceSourceChange(
@@ -146,9 +162,14 @@ export function projectWorkspaceSourceChange(
     workspace: {
       ...state.workspace,
       files,
-      resources: Object.fromEntries(
-        [...change.snapshot.resources].map(([path, resource]) => [path, { ...resource }])
-      ),
+      resources: change.resourcesChanged
+        ? Object.fromEntries(
+            [...change.snapshot.resources].map(([path, resource]) => [
+              path,
+              { ...resource }
+            ])
+          )
+        : state.workspace.resources,
       sourceRevision: change.workspaceRevision
     },
     sourceLensPreview: invalidatesTransientEditing ? null : state.sourceLensPreview,

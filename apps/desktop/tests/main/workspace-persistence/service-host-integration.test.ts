@@ -4,7 +4,9 @@ import { tmpdir } from 'node:os'
 
 import { describe, expect, test, vi } from 'vitest'
 
+import { writeAtomicTextFile } from '../../../src/main/workspace-persistence/atomic-file'
 import { createWorkspacePersistenceService } from '../../../src/main/workspace-persistence/service'
+import type { WorkspaceFolderChangedEvent } from '../../../src/shared/workspace-persistence'
 
 const draftId = '20260706-154530'
 const draftRootPath = `/drafts/${draftId}`
@@ -70,31 +72,38 @@ describe('workspace persistence host integration', () => {
     }
   })
 
-  test('notifies the renderer when a watched workspace folder changes on disk', async () => {
+  test('reports the canonical file path after an atomic save in a watched workspace', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'tylina-watch-workspace-'))
+    const workspacePath = join(dir, 'workspace')
+    const mainFilePath = join(workspacePath, 'main.typ')
     const service = createWorkspacePersistenceService({
       settingsFilePath: join(dir, 'v1', 'settings.json'),
       recentFilePath: join(dir, 'v1', 'recent.json'),
       draftsDirPath: join(dir, 'v1', 'drafts')
     })
-    let resolveChange: ((rootPath: string) => void) | null = null
-    const changed = new Promise<string>((resolve) => {
+    let resolveChange: ((event: WorkspaceFolderChangedEvent) => void) | null = null
+    const changed = new Promise<WorkspaceFolderChangedEvent>((resolve) => {
       resolveChange = resolve
     })
 
     try {
-      await service.watchWorkspaceFolder(dir, (event) => resolveChange?.(event.rootPath))
+      await mkdir(workspacePath)
+      await writeFile(mainFilePath, '= Before\n', 'utf8')
+      await service.watchWorkspaceFolder(workspacePath, (event) => resolveChange?.(event))
       await new Promise((resolve) => setTimeout(resolve, 50))
-      await writeFile(join(dir, 'main.pdf'), '%PDF fixture', 'utf8')
+      await writeAtomicTextFile(mainFilePath, '= After\n')
 
       await expect(
         Promise.race([
           changed,
-          new Promise<string>((_resolve, reject) => {
+          new Promise<WorkspaceFolderChangedEvent>((_resolve, reject) => {
             setTimeout(() => reject(new Error('workspace watcher timed out')), 5_000)
           })
         ])
-      ).resolves.toBe(dir)
+      ).resolves.toEqual({
+        rootPath: workspacePath,
+        changedPaths: [mainFilePath]
+      })
     } finally {
       service.dispose()
       await rm(dir, { recursive: true, force: true })

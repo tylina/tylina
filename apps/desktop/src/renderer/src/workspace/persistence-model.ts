@@ -517,23 +517,12 @@ export function createPersistedWorkspaceRecord({
     ...(workspace.diskRevision ? { diskRevision: workspace.diskRevision } : {}),
     activeSourceFilePath,
     ...createPersistedDocumentFileNavigationPolicy({
-      policy: documentFileNavigationPolicy,
-      filePaths: workspace.filePaths ?? Object.keys(workspace.files)
+      policy: documentFileNavigationPolicy
     }),
-    ...(workspace.filePaths ? { filePaths: [...workspace.filePaths] } : {}),
-    ...(folders ? { folders: [...folders] } : {}),
-    files: Object.fromEntries(
-      Object.entries(workspace.files).map(([path, file]) => [
-        path,
-        { path: file.path, contents: file.contents }
-      ])
-    ),
-    resources: Object.fromEntries(
-      Object.entries(workspace.resources).map(([path, resource]) => [
-        path,
-        { ...resource }
-      ])
-    )
+    ...(workspace.filePaths ? { filePaths: workspace.filePaths } : {}),
+    ...(folders ? { folders } : {}),
+    files: workspace.files,
+    resources: workspace.resources
   }
 }
 
@@ -542,11 +531,14 @@ function createPersistedDocumentFileNavigationPolicy({
   filePaths
 }: {
   policy: EditorState['documentFileNavigationPolicy'] | null | undefined
-  filePaths: Iterable<string>
+  filePaths?: Iterable<string>
 }): Pick<PersistedWorkspaceRecord, 'documentFileNavigationPolicy'> | object {
-  const normalized = normalizeDocumentFileNavigationPolicy({ policy, filePaths })
-  return normalized.focusFilePath || Object.keys(normalized.visibilityOverrides).length > 0
-    ? { documentFileNavigationPolicy: normalized }
+  const persistedPolicy = filePaths
+    ? normalizeDocumentFileNavigationPolicy({ policy, filePaths })
+    : policy
+  return persistedPolicy?.focusFilePath ||
+    Object.keys(persistedPolicy?.visibilityOverrides ?? {}).length > 0
+    ? { documentFileNavigationPolicy: persistedPolicy }
     : {}
 }
 

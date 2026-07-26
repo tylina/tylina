@@ -129,7 +129,14 @@ const api: TylinaApi = {
       return onCommand(APPLICATION_MENU_CHANNELS.newDraft, handler)
     },
     onOpenWorkspaceItem(handler) {
-      return onCommand(APPLICATION_MENU_CHANNELS.openWorkspaceItem, handler)
+      const listener = (_event: IpcRendererEvent, kind: unknown): void => {
+        handler(kind === 'workspace' ? 'workspace' : 'file')
+      }
+      ipcRenderer.on(APPLICATION_MENU_CHANNELS.openWorkspaceItem, listener)
+      return () => ipcRenderer.removeListener(
+        APPLICATION_MENU_CHANNELS.openWorkspaceItem,
+        listener
+      )
     },
     onOpenRecentEntry(handler) {
       const listener = (_event: IpcRendererEvent, entry: unknown): void => {

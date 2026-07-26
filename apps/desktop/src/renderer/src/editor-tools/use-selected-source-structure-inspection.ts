@@ -8,9 +8,9 @@ import type {
 import type { TylinaApi } from '../../../shared/document-intelligence'
 import {
   canResolveSelectedRenderedSelection,
+  createWorkspaceProviderInput,
   type EditorState
 } from '../editor/state'
-import { projectWorkspaceSourceSnapshot } from '../editor/source-repository/editor-state-projection'
 import type { MonacoWorkspaceSourceRepository } from '../editor/source-repository/monaco-workspace-source-repository'
 
 type SourceStructureKind = 'table' | 'mermaid'
@@ -57,7 +57,7 @@ export function useSelectedSourceStructureInspection({
       !snapshot.files.has(range.filePath) ||
       !range.filePath.endsWith('.typ')
     ) return
-    const workspace = projectWorkspaceSourceSnapshot(editorState, snapshot).workspace
+    const workspace = createWorkspaceProviderInput(editorState.workspace)
     const request = {
       workspace,
       filePath: range.filePath,

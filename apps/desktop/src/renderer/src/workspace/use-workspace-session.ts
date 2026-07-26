@@ -3,12 +3,8 @@ import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
 
 import type { EditorState } from '../editor/state'
 import {
-  normalizeDocumentFileNavigationPolicy,
-  switchEditorWorkspaceMainFile,
   toggleDocumentFileFocus,
-  toggleDocumentFileFocusPolicy,
-  toggleDocumentFileInvisible,
-  toggleDocumentFileInvisiblePolicy
+  toggleDocumentFileInvisible
 } from '../editor/state'
 import type {
   PersistedRecentEntry,
@@ -48,6 +44,7 @@ import {
 } from './open-result'
 import {
   createNoMainBrowsingWorkspaceRecord,
+  togglePersistedDocumentFileNavigationPolicy,
   updateRecentDocumentFileNavigationPolicy as createUpdatedRecentDocumentFileNavigationPolicy
 } from './document-file-navigation'
 import { isPersistedRecentEntryActive } from './current-entry'
@@ -76,7 +73,7 @@ export interface WorkspaceSessionController {
   applyPersistedWorkspaceOpenResult(result: PersistedWorkspaceOpenResult): void
   prepareApplicationClose(): Promise<boolean>
   handleOpenTypstPath(path: string): void
-  handleRequestOpenItem(): Promise<'file' | 'workspace' | null>
+  handleRequestOpenItem(kind?: 'file' | 'workspace'): Promise<'file' | 'workspace' | null>
   handleSaveWorkspace(): Promise<boolean>
   handleSaveWorkspaceAs(): Promise<boolean>
   handleCreateDraftWorkspace(): void
@@ -105,7 +102,6 @@ export function useWorkspaceSession({
   editorStateRef,
   setEditorState,
   replaceEditorState,
-  switchEditorMainFile,
   isWorkspaceSidebarCollapsed,
   onLoadSidebarCollapsed,
   hasDocumentIntelligence
@@ -115,7 +111,6 @@ export function useWorkspaceSession({
   editorStateRef: MutableRefObject<EditorState>
   setEditorState: Dispatch<SetStateAction<EditorState>>
   replaceEditorState(state: EditorState): void
-  switchEditorMainFile(filePath: string): void
   isWorkspaceSidebarCollapsed: boolean
   onLoadSidebarCollapsed(sidebarCollapsed: boolean): void
   hasDocumentIntelligence: boolean
@@ -212,6 +207,7 @@ export function useWorkspaceSession({
   })
   const applyWorkspaceFolderDiskChange = useCallback(({
     rootPath,
+    changedPaths,
     current,
     previousDisk,
     nextDisk
@@ -230,7 +226,8 @@ export function useWorkspaceSession({
     const currentState = editorStateRef.current
     const refreshedState = applyWorkspaceFolderRefreshToEditorState(
       currentState,
-      refreshedRecord
+      refreshedRecord,
+      { changedPaths }
     )
     if (refreshedState !== currentState) replaceEditorState(refreshedState)
   }, [
@@ -330,13 +327,20 @@ export function useWorkspaceSession({
     workspaceRecentEntries
   ])
 
-  function handleRequestOpenItem(): Promise<'file' | 'workspace' | null> {
+  function handleRequestOpenItem(
+    kind: 'file' | 'workspace' = 'file'
+  ): Promise<'file' | 'workspace' | null> {
     if (!workspacePersistence) {
       return Promise.resolve(null)
     }
 
     return workspaceDurability.prepareWorkspaceSwitch(persistWorkspaceSessionNow)
-      .then((ready) => ready ? workspacePersistence.openWorkspaceItem() : null)
+      .then((ready) => {
+        if (!ready) return null
+        return kind === 'workspace'
+          ? workspacePersistence.openWorkspaceFolder()
+          : workspacePersistence.openTypstFile()
+      })
       .then((result) => {
         if (result) {
           applyPersistedWorkspaceOpenResult(result)
@@ -345,7 +349,12 @@ export function useWorkspaceSession({
         return null
       })
       .catch((error) => {
-        console.error('Open workspace item failed', error)
+        console.error(
+          kind === 'workspace'
+            ? 'Open workspace folder failed'
+            : 'Open Typst file failed',
+          error
+        )
         return null
       })
   }
@@ -552,19 +561,23 @@ export function useWorkspaceSession({
   }
 
   function handleSwitchWorkspaceMainFile(filePath: string): void {
-    const currentBrowsingWorkspace = browsingWorkspaceRecordRef.current
-    if (currentBrowsingWorkspace?.files[filePath]) {
-      applyPersistedWorkspaceOpenResult(
-        createWorkspaceMainFileOpenResult({
-          workspace: currentBrowsingWorkspace,
-          filePath,
-          now: Date.now()
-        })
-      )
-      return
-    }
-
-    switchEditorMainFile(filePath)
+    openWorkspaceSourceFile({
+      filePath,
+      editorFileTarget: 'main',
+      workspacePersistence,
+      browsingWorkspaceRef: browsingWorkspaceRecordRef,
+      setBrowsingWorkspace: setBrowsingWorkspaceRecord,
+      editorStateRef,
+      setEditorState,
+      replaceEditorState,
+      diskWorkspaceRef: diskWorkspaceRecordRef,
+      requestGenerationRef: workspaceSourceFileOpenGenerationRef,
+      onBrowsingWorkspaceFileOpened: (workspace) => {
+        applyPersistedWorkspaceOpenResult(
+          createWorkspaceMainFileOpenResult({ workspace, filePath, now: Date.now() })
+        )
+      }
+    })
   }
 
   function handleToggleWorkspaceMainFile(filePath: string): void {
@@ -617,16 +630,15 @@ export function useWorkspaceSession({
 
   function handleToggleDocumentFileInvisible(filePath: string): void {
     const browsingWorkspace = browsingWorkspaceRecordRef.current
-    if (browsingWorkspace?.files[filePath] && filePath.endsWith('.typ')) {
-      updateBrowsingDocumentFileNavigationPolicy(
-        toggleDocumentFileInvisiblePolicy(
-          normalizeDocumentFileNavigationPolicy({
-            policy: browsingWorkspace.documentFileNavigationPolicy,
-            filePaths: Object.keys(browsingWorkspace.files)
-          }),
-          filePath
-        )
-      )
+    const browsingPolicy = browsingWorkspace
+      ? togglePersistedDocumentFileNavigationPolicy({
+          workspace: browsingWorkspace,
+          filePath,
+          kind: 'invisible'
+        })
+      : null
+    if (browsingPolicy) {
+      updateBrowsingDocumentFileNavigationPolicy(browsingPolicy)
       return
     }
 
@@ -643,16 +655,15 @@ export function useWorkspaceSession({
 
   function handleToggleDocumentFileFocus(filePath: string): void {
     const browsingWorkspace = browsingWorkspaceRecordRef.current
-    if (browsingWorkspace?.files[filePath] && filePath.endsWith('.typ')) {
-      updateBrowsingDocumentFileNavigationPolicy(
-        toggleDocumentFileFocusPolicy(
-          normalizeDocumentFileNavigationPolicy({
-            policy: browsingWorkspace.documentFileNavigationPolicy,
-            filePaths: Object.keys(browsingWorkspace.files)
-          }),
-          filePath
-        )
-      )
+    const browsingPolicy = browsingWorkspace
+      ? togglePersistedDocumentFileNavigationPolicy({
+          workspace: browsingWorkspace,
+          filePath,
+          kind: 'focus'
+        })
+      : null
+    if (browsingPolicy) {
+      updateBrowsingDocumentFileNavigationPolicy(browsingPolicy)
       return
     }
 

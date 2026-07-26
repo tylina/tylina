@@ -324,7 +324,6 @@ export function sourceOffsetOnAdjacentLine(
   direction: 'up' | 'down'
 ): number {
   const currentStart = lineStartOffset(source, offset)
-  const currentEnd = lineEndOffset(source, offset)
   const column = offset - currentStart
 
   if (direction === 'up') {
@@ -332,16 +331,21 @@ export function sourceOffsetOnAdjacentLine(
       return offset
     }
 
-    const previousEnd = currentStart - 1
+    const previousLineBreak = currentStart - 1
+    const previousEnd =
+      previousLineBreak > 0 && source[previousLineBreak - 1] === '\r'
+        ? previousLineBreak - 1
+        : previousLineBreak
     const previousStart = lineStartOffset(source, previousEnd)
     return sourceOffsetAtColumn(source, previousStart, previousEnd, column)
   }
 
-  if (currentEnd >= source.length) {
+  const currentLineBreak = source.indexOf('\n', offset)
+  if (currentLineBreak === -1) {
     return offset
   }
 
-  const nextStart = currentEnd + 1
+  const nextStart = currentLineBreak + 1
   const nextEnd = lineEndOffset(source, nextStart)
   return sourceOffsetAtColumn(source, nextStart, nextEnd, column)
 }
@@ -356,7 +360,10 @@ export function lineStartOffset(source: string, offset: number): number {
 
 export function lineEndOffset(source: string, offset: number): number {
   const end = source.indexOf('\n', offset)
-  return end === -1 ? source.length : end
+  if (end === -1) {
+    return source.length
+  }
+  return end > 0 && source[end - 1] === '\r' ? end - 1 : end
 }
 
 function sourceOffsetAtColumn(

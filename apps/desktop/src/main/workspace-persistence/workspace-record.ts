@@ -1,5 +1,5 @@
-import { createHash } from 'node:crypto'
-import { open, readFile, readdir, stat } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
+import { readFile, readdir } from 'node:fs/promises'
 import { dirname, extname, join } from 'node:path'
 
 import type { PersistedWorkspaceRecord } from '../../shared/workspace-persistence'
@@ -73,45 +73,18 @@ export async function createWorkspaceRecordFromFolder(
   const folders = entries
     .filter((entry) => entry.kind === 'folder')
     .map((entry) => entry.path)
-  const diskRevision = await createWorkspaceDiskRevision(entries)
 
   return {
     rootPath,
     mainFilePath,
     rootAccess: 'filesystem',
-    diskRevision,
+    diskRevision: randomUUID(),
     activeSourceFilePath: mainFilePath,
     filePaths,
     ...(folders.length > 0 ? { folders } : {}),
     files,
     resources
   }
-}
-
-async function createWorkspaceDiskRevision(entries: ScannedWorkspaceEntry[]): Promise<string> {
-  const hash = createHash('sha256')
-  const fileEntries = entries.filter((entry) => entry.kind !== 'folder')
-  const metadataByPath = new Map<string, Awaited<ReturnType<typeof stat>>>()
-  for (let index = 0; index < fileEntries.length; index += 64) {
-    const batch = fileEntries.slice(index, index + 64)
-    const metadata = await Promise.all(batch.map((entry) => stat(entry.path)))
-    batch.forEach((entry, batchIndex) => metadataByPath.set(entry.path, metadata[batchIndex]))
-  }
-  for (const entry of entries) {
-    hash.update(entry.kind)
-    hash.update('\0')
-    hash.update(entry.path)
-    hash.update('\0')
-    if (entry.kind === 'resource' || entry.kind === 'text') {
-      const metadata = metadataByPath.get(entry.path)
-      if (!metadata) continue
-      hash.update(String(metadata.size))
-      hash.update('\0')
-      hash.update(String(metadata.mtimeMs))
-      hash.update('\0')
-    }
-  }
-  return hash.digest('hex')
 }
 
 type ScannedWorkspaceEntry =
@@ -149,10 +122,7 @@ async function scanWorkspaceFolderInto(
     }
     if (!entry.isFile()) continue
 
-    const text = await readWorkspaceText(
-      path,
-      path.endsWith('.typ') || loadedFilePaths.has(path)
-    )
+    const text = await readWorkspaceText(path, loadedFilePaths.has(path))
     scannedEntries.push(
       text === null
         ? { path, kind: 'resource' }
@@ -160,9 +130,6 @@ async function scanWorkspaceFolderInto(
     )
   }
 }
-
-const TEXT_PROBE_BYTES = 64 * 1024
-const LARGE_UNKNOWN_FILE_BYTES = 8 * 1024 * 1024
 
 async function readWorkspaceText(
   path: string,
@@ -173,23 +140,6 @@ async function readWorkspaceText(
     return null
   }
 
-  const file = await open(path, 'r')
-  try {
-    const { size } = await file.stat()
-    if (size > LARGE_UNKNOWN_FILE_BYTES && !KNOWN_TEXT_EXTENSIONS.has(extension)) {
-      return null
-    }
-    const probe = Buffer.alloc(Math.min(size, TEXT_PROBE_BYTES))
-    if (probe.length > 0) {
-      await file.read(probe, 0, probe.length, 0)
-    }
-    if (decodeEditableUtf8Text(probe, path) === null) {
-      return null
-    }
-  } finally {
-    await file.close()
-  }
-
   if (!loadContents) {
     return {}
   }
@@ -198,47 +148,46 @@ async function readWorkspaceText(
 }
 
 const KNOWN_BINARY_EXTENSIONS = new Set([
+  '.7z',
   '.avif',
+  '.avi',
+  '.bin',
   '.bmp',
+  '.class',
+  '.dll',
+  '.dmg',
+  '.doc',
+  '.docx',
+  '.eot',
+  '.exe',
   '.gif',
+  '.gz',
+  '.ico',
+  '.jar',
   '.jpeg',
   '.jpg',
+  '.mov',
+  '.mp3',
+  '.mp4',
+  '.o',
+  '.obj',
   '.otf',
   '.pdf',
   '.png',
+  '.ppt',
+  '.pptx',
+  '.rar',
+  '.so',
+  '.tar',
+  '.tgz',
   '.ttf',
+  '.wav',
   '.webp',
   '.woff',
-  '.woff2'
-])
-
-const KNOWN_TEXT_EXTENSIONS = new Set([
-  '.bib',
-  '.c',
-  '.cc',
-  '.cpp',
-  '.css',
-  '.csv',
-  '.h',
-  '.hpp',
-  '.html',
-  '.js',
-  '.json',
-  '.jsx',
-  '.md',
-  '.mjs',
-  '.mts',
-  '.py',
-  '.rs',
-  '.svg',
-  '.tex',
-  '.toml',
-  '.ts',
-  '.tsx',
-  '.txt',
-  '.typ',
-  '.yaml',
-  '.yml'
+  '.woff2',
+  '.xls',
+  '.xlsx',
+  '.zip'
 ])
 
 function shouldSkipWorkspaceDirectory(name: string): boolean {

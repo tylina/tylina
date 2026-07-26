@@ -221,6 +221,11 @@ Tinymist LSP 是 Source、lens 和 Document Prefix Area 的共同语言服务。
 - 按需启用的 `tinymist/compileStatus` 与真实 compiled-document `wordsCount`；
   renderer 可以另行展示 canonical source 行数或 UI session 时长，但不能把 source token 扫描伪装成 Tinymist 文档词数。
 
+真实 filesystem workspace 的 resource 由 Tinymist 在已授权 root 内按需读取，
+不能把目录中的 binary resource index 逐项发送为 LSP memory `fsChange`。
+刚插入且尚未落盘的 `contentsBase64` overlay 仍须同步；
+Draft 等 memory workspace 也同步其真实内存 resource。
+
 Tylina 不为这些能力写正则替代物。服务未声明某个 capability 时，前端不伪造支持，例如当前不能用 full semantic tokens 冒充 range semantic tokens。
 
 ## 导出链路
@@ -266,6 +271,14 @@ Compile request identity 只使用 workspace identity、canonical revision、tra
 Document 删除是唯一的提交前 compile gate：renderer 先把 exact removal 投影到 transient workspace，sidecar 只返回 valid/error，不生成 SVG；
 valid 后再把同一 range 同步提交给 repository。其它普通输入仍先写 canonical source，不能套用这条 gate。
 
+`prepareSourceEdit` 与 `prepareSourceCommand` 属于 input planning lane，
+使用独立的长期 sidecar transport，不能排在 compile/provider query 后面。
+它们仍调用真实 Typst syntax provider，不能用 renderer 字符串判断替代。
+
+输入中的换行必须先按当前 canonical Monaco model 的 EOL 归一化，
+再计算 edit、resulting selection 与 source range。
+不能按操作系统分支猜测 LF/CRLF，也不能让 Monaco 隐式归一化后留下旧 offset。
+
 必须覆盖普通输入、连续 Backspace/Delete、paste、IME preedit/commit、Source 编辑和 lens draft。
 慢编译时 input bridge 与当前 editing surface 不能被卸载。
 
@@ -274,10 +287,12 @@ valid 后再把同一 range 同步提交给 repository。其它普通输入仍�
 
 仓库根目录的 `benchmarks/` 是性能测量边界：
 sidecar suite 测真实长期编译与 provider query；
-renderer suite 用真实 sidecar 隔离增量 SVG DOM phases；
+renderer suite 用真实 sidecar 隔离增量 SVG DOM phases，并用合成大目录测 workspace/LSP/sidebar model；
 Electron suite 用真实窗口验收输入、paste、Chromium IME composition、反馈和 viewport。
 Paste 必须校验一次 canonical revision 与 exact selected range；
 IME preedit 不得推进 canonical revision，commit 必须只推进一次。
+Slides 必须连续跨页发送方向键并验证 range 变化与输入焦点；
+Symbol Palette 必须测真实资源加载、连续 canonical insertion 与 matching preview。
 renderer suite 还必须用未缓存的新 CJK 字形覆盖增量 definition 更新；
 系统候选窗、取消和确认后平台行为仍由 macOS/Windows/Linux 的真实 IME 矩阵验收。
 默认 fixture 必须随仓库提交，
@@ -348,6 +363,8 @@ Rendered hit 至少绑定:
 
 Provider 返回 file path、source range、target kind 和 rendered geometry。
 Target kind 至少区分 text、visible structure、invisible source、provider coarse 与 no exact target。
+Target move request 的语义有效性由 request key、source revision 与 selection 决定。
+同一 compile input 在请求期间完成新 render generation，不能单独使结果失效。
 
 禁止从以下内容反向生成 source range:
 
@@ -470,6 +487,9 @@ Prefix 显隐、active surface 和同步导航 ref 必须在同一转换中更�
 文件中段、页间与 suffix 的 invisible source 仍由 Lens 持有。
 
 Symbol Palette 读取 Tinymist `/symbols` 的真实 symbol/glyph 资源，并用 `interactCodeContext(modeAt)` 决定插入形式。
+打开 Palette 时预取当前 exact offset 的 mode；
+每次 canonical insertion 后立即预取新 resulting offset，不能让下一次点击排队等待普通 provider/compile。
+结果网格在 source revision 更新时保持组件与 callback identity，不能重渲染全部 symbol cell。
 工具捕获当前 source snapshot/file/selection；
 Lens target 修改 session-local source，Source target 修改当前 Monaco selection，
 Document target 才使用 provider-backed canonical source edit。
@@ -515,6 +535,8 @@ File/Workspace session 只保存 root、main、active file、recent 与 view sta
 Draft 内容单独写入 `drafts/`，不塞进 settings/recent JSON。显式 workspace 的文件树记录路径和轻量磁盘 revision；
 `.typ` 与已打开文本进入内存，其余文本在打开 Source 时读取，binary resource 由编译器在选定 root 内按需读取。单文件入口不递归扫描父目录。
 任何 session、compile 或 recent IPC 都不能携带未 materialize 的文件内容或 Base64 目录副本。
+Sidebar tree 由 root、entry set、resource index、folder set、main/active file 与 navigation policy 决定；
+普通 source revision 只能读取最新 search content，不能重建、重排或复制整棵结构树。
 若 settings 指向的当前 File、Workspace 或 Draft 已不存在，
 恢复必须按 recent 顺序选择第一个仍可打开的条目，再回退到仍存在的 Draft；
 不能因当前引用失效而丢弃或覆盖独立保存的 recent 列表。

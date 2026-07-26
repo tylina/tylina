@@ -456,6 +456,7 @@ export function PreviewPane({
     hasDocumentSelectionFeedback,
     hasSourceLensDraft,
     inputBridgePageIndex,
+    visibleDocumentPageIndex: slidesModePage?.pageIndex,
     activeInputBridgePlacement
   })
 

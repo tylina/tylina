@@ -1,4 +1,7 @@
 import { watch, type FSWatcher } from 'node:fs'
+import { isAbsolute, relative, resolve, sep } from 'node:path'
+
+import { normalizeAtomicFileWatchPath } from './atomic-file'
 
 export interface WorkspaceFolderWatcher {
   close(): void
@@ -17,30 +20,44 @@ export function createWorkspaceFolderWatcher({
   watchPath = watch
 }: {
   rootPath: string
-  onInvalidate: () => void
+  onInvalidate: (changedPaths: string[] | null) => void
   debounceMs?: number
   watchPath?: WatchPath
 }): WorkspaceFolderWatcher {
   let closed = false
   let timeoutId: ReturnType<typeof setTimeout> | null = null
-  const scheduleInvalidate = (): void => {
+  let hasUnknownChangedPath = false
+  const changedPaths = new Set<string>()
+  const normalizedRootPath = resolve(rootPath)
+  const scheduleInvalidate = (filename: string | Buffer | null): void => {
+    const changedPath = resolveWorkspaceWatchPath(normalizedRootPath, filename)
+    if (changedPath) {
+      changedPaths.add(normalizeAtomicFileWatchPath(changedPath))
+    } else {
+      hasUnknownChangedPath = true
+    }
     if (closed || timeoutId !== null) {
       return
     }
     timeoutId = setTimeout(() => {
       timeoutId = null
       if (!closed) {
-        onInvalidate()
+        const paths = hasUnknownChangedPath ? null : [...changedPaths].sort()
+        changedPaths.clear()
+        hasUnknownChangedPath = false
+        onInvalidate(paths)
       }
     }, debounceMs)
   }
 
   let watcher: Pick<FSWatcher, 'close' | 'on'> | null = null
   try {
-    watcher = watchPath(rootPath, { recursive: true }, scheduleInvalidate)
-    watcher.on('error', scheduleInvalidate)
+    watcher = watchPath(rootPath, { recursive: true }, (_eventType, filename) => {
+      scheduleInvalidate(filename)
+    })
+    watcher.on('error', () => scheduleInvalidate(null))
   } catch {
-    scheduleInvalidate()
+    scheduleInvalidate(null)
   }
 
   return {
@@ -56,4 +73,23 @@ export function createWorkspaceFolderWatcher({
       watcher?.close()
     }
   }
+}
+
+function resolveWorkspaceWatchPath(
+  rootPath: string,
+  filename: string | Buffer | null
+): string | null {
+  if (filename === null) return null
+  const value = filename.toString()
+  if (!value) return null
+  const path = resolve(rootPath, value)
+  const relativePath = relative(rootPath, path)
+  if (
+    relativePath === '..' ||
+    relativePath.startsWith(`..${sep}`) ||
+    isAbsolute(relativePath)
+  ) {
+    return null
+  }
+  return path
 }

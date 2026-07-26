@@ -76,6 +76,60 @@ describe('desktop document intelligence service', () => {
     })
   })
 
+  test('does not queue source edit planning behind a provider query', async () => {
+    const fixtureRoot = mkdtempSync(join(tmpdir(), 'tylina-sidecar-priority-'))
+    const sidecarPath = join(fixtureRoot, 'serial-sidecar.mjs')
+    writeFileSync(
+      sidecarPath,
+      [
+        "import { createInterface } from 'node:readline'",
+        "const lines = createInterface({ input: process.stdin })",
+        'for await (const line of lines) {',
+        '  const request = JSON.parse(line)',
+        "  if (request.query.kind === 'validateWorkspace') {",
+        '    await new Promise((resolve) => setTimeout(resolve, 900))',
+        '  }',
+        "  const result = request.query.kind === 'prepareSourceEdit'",
+        "    ? { sourceEditPlan: { replacement: request.query.replacement } }",
+        '    : { workspaceValidation: { valid: true } }',
+        '  process.stdout.write(JSON.stringify({ id: request.id, result }) + "\\n")',
+        '}'
+      ].join('\n')
+    )
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: { [mainFilePath]: 'A' }
+    })
+    const service = createDocumentIntelligenceService({
+      command: process.execPath,
+      args: [sidecarPath]
+    })
+
+    try {
+      const providerQuery = service.validateWorkspace({ workspace })
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      const sourceEdit = service.prepareSourceEdit({
+        workspace,
+        filePath: mainFilePath,
+        startOffset: 1,
+        endOffset: 1,
+        replacement: '#sym.alpha'
+      })
+
+      await expect(
+        Promise.race([
+          providerQuery.then(() => 'provider'),
+          sourceEdit.then(() => 'source-edit')
+        ])
+      ).resolves.toBe('source-edit')
+      await expect(sourceEdit).resolves.toEqual({ replacement: '#sym.alpha' })
+      await expect(providerQuery).resolves.toEqual({ valid: true })
+    } finally {
+      service.dispose?.()
+    }
+  })
+
   test('registers IPC handlers without exposing the sidecar to renderer code', async () => {
     const range = {
       filePath: mainFilePath,

@@ -5,6 +5,7 @@ import type { RenderedSvgPage, TylinaApi } from '../../../shared/document-intell
 import type { EditorToolsApi } from '../../../shared/editor-tools'
 import {
   createSourcePaneState,
+  createWorkspaceProviderInput,
   type EditorState,
   type SourceSelection
 } from '../editor/state'
@@ -187,10 +188,9 @@ export function useQuiverController({
       const repository = sourceRepositoryRef.current()
       const initialSnapshot = repository.getSnapshot()
       assertCurrentSession(repository, session)
-      const workspace = projectWorkspaceSourceSnapshot(
-        editorStateRef.current,
-        initialSnapshot
-      ).workspace
+      const workspace = createWorkspaceProviderInput(
+        projectWorkspaceSourceSnapshot(editorStateRef.current, initialSnapshot).workspace
+      )
       const insertionSource = createQuiverInsertionSource(result.source)
       const plan = await documentIntelligence.prepareSourceEdit({
         workspace,

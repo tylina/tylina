@@ -14,6 +14,9 @@ const SUMMARY_DURATION_METRICS = [
   'selectionRange',
   'selectionBoxes',
   'pointerDragSettledRangeAfterLastMove',
+  'symbolPaletteReady',
+  'symbolInsertionCanonicalAccept',
+  'symbolInsertionPreview',
   'inputRendererTotal:total',
   'pasteRendererTotal:total',
   'pasteSidecarTotal:compileToIncrementalSvgFrame',
@@ -45,7 +48,8 @@ export function formatElectronResultSummary(result) {
   lines.push(
     'correctness: ' +
     `lateStalePreviewMax=${lateStalePreviewMaximum}, ` +
-    `incrementalRecoveryMax=${incrementalRecoveryMaximum}`
+    `incrementalRecoveryMax=${incrementalRecoveryMaximum}, ` +
+    `slidesArrowFocus=${result.metrics.slidesModeArrowFocusRetained?.max ?? 0}`
   )
   return lines
 }

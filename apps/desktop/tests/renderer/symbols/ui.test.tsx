@@ -97,5 +97,64 @@ describe('SymbolPalettePopover', () => {
     })
     expect(onInsert).toHaveBeenCalledTimes(2)
     expect(onClose).not.toHaveBeenCalled()
+
+    await act(async () => {
+      container.querySelector('input')?.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          bubbles: true,
+          cancelable: true,
+          key: 'Escape'
+        })
+      )
+    })
+    expect(onClose).toHaveBeenCalledOnce()
+  })
+
+  test('guards a pending insertion without disabling and rerendering every symbol cell', async () => {
+    const symbols: TypstSymbol[] = [
+      { id: 'sym.alpha', category: 'greek', value: 'α' },
+      { id: 'sym.beta', category: 'greek', value: 'β' }
+    ]
+    let resolveInsertion = (): void => undefined
+    const onInsert = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveInsertion = resolve
+        })
+    )
+    const container = document.createElement('div')
+    document.body.append(container)
+
+    await act(async () => {
+      const root = createRoot(container)
+      mountedRoots.push(() => {
+        root.unmount()
+        container.remove()
+      })
+      root.render(
+        <SymbolPalettePopover
+          isOpen
+          loadSymbols={async () => symbols}
+          onClose={() => undefined}
+          onInsert={onInsert}
+        />
+      )
+    })
+
+    const alpha = container.querySelector<HTMLButtonElement>('[title="Insert sym.alpha"]')
+    const beta = container.querySelector<HTMLButtonElement>('[title="Insert sym.beta"]')
+    act(() => {
+      alpha?.click()
+      beta?.click()
+    })
+
+    expect(onInsert).toHaveBeenCalledOnce()
+    expect(alpha?.disabled).toBe(false)
+    expect(beta?.disabled).toBe(false)
+
+    await act(async () => resolveInsertion())
+    act(() => beta?.click())
+    expect(onInsert).toHaveBeenCalledTimes(2)
+    await act(async () => resolveInsertion())
   })
 })

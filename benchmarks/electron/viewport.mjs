@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { evaluateCdp, waitForCdpValue } from './cdp-client.mjs'
+import { dispatchKey } from './source-interactions.mjs'
 
 export async function measureMultiPageViewport(
   client,
@@ -15,6 +16,7 @@ export async function measureMultiPageViewport(
   if (pageCount < 2) {
     const slidesMode = await measureSlidesMode(client, {
       fixtureId,
+      pageCount,
       screenshotDirectory
     })
     return {
@@ -76,6 +78,7 @@ export async function measureMultiPageViewport(
   }
   const slidesMode = await measureSlidesMode(client, {
     fixtureId,
+    pageCount,
     screenshotDirectory
   })
 
@@ -131,7 +134,10 @@ async function captureViewportScreenshot(client, directory, filename) {
   writeFileSync(join(directory, filename), Buffer.from(screenshot.data, 'base64'))
 }
 
-async function measureSlidesMode(client, { fixtureId, screenshotDirectory }) {
+async function measureSlidesMode(
+  client,
+  { fixtureId, pageCount, screenshotDirectory }
+) {
   const startedAt = await evaluateCdp(client, 'performance.now()')
   await toggleSlidesMode(client)
   await waitForCdpValue(
@@ -147,6 +153,7 @@ async function measureSlidesMode(client, { fixtureId, screenshotDirectory }) {
     )
     return page?.checkVisibility({ contentVisibilityAuto: true }) === true
   })()`)
+  const arrowNavigation = await exerciseSlidesArrowNavigation(client, pageCount)
   const openedAt = await evaluateCdp(client, 'performance.now()')
   if (screenshotDirectory) {
     await captureViewportScreenshot(
@@ -163,7 +170,8 @@ async function measureSlidesMode(client, { fixtureId, screenshotDirectory }) {
   )
   return {
     slidesModeOpenMs: openedAt - startedAt,
-    slidesModePageVisible: currentPageVisible
+    slidesModePageVisible: currentPageVisible,
+    ...arrowNavigation
   }
 }
 
@@ -175,4 +183,200 @@ async function toggleSlidesMode(client) {
     }
     button.click()
   })()`)
+}
+
+async function exerciseSlidesArrowNavigation(client, pageCount) {
+  const initialState = await evaluateCdp(client, `(() => {
+    const input = document.querySelector(
+      'textarea[data-testid="document-input-bridge"]'
+    )
+    const latest = window.__tylinaBenchmark.events.at(-1)?.detail
+    if (!(input instanceof HTMLTextAreaElement) || !latest?.selectedSourceRange) {
+      throw new Error('Missing Document caret before Slides arrow navigation')
+    }
+    input.focus({ preventScroll: true })
+    window.__tylinaSlidesKeyEvents = []
+    window.addEventListener('keydown', (event) => {
+      if (!event.key.startsWith('Arrow')) return
+      window.__tylinaSlidesKeyEvents.push({
+        key: event.key,
+        targetTag: event.target?.tagName ?? null,
+        targetTestId: event.target?.getAttribute?.('data-testid') ?? null,
+        defaultPrevented: event.defaultPrevented
+      })
+    }, true)
+    return {
+      pageIndex: document.querySelector('.documentSurface')?.dataset.slidesPageIndex,
+      start: latest.selectedSourceRange.start.offset,
+      end: latest.selectedSourceRange.end.offset
+    }
+  })()`)
+  const visitedPages = new Set([initialState.pageIndex])
+  let currentSelection = {
+    start: initialState.start,
+    end: initialState.end
+  }
+
+  for (const direction of [
+    'ArrowUp', 'ArrowDown',
+    'ArrowUp', 'ArrowDown',
+    'ArrowUp', 'ArrowDown',
+    'ArrowUp', 'ArrowDown'
+  ]) {
+    currentSelection = await moveSlidesCaret(
+      client,
+      direction,
+      currentSelection
+    )
+    visitedPages.add(await readSlidesPageIndexWithFocusedDocument(client))
+  }
+
+  if (pageCount < 2) {
+    return {
+      slidesModeArrowFocusRetained: true,
+      slidesModeArrowVisitedPages: visitedPages.size
+    }
+  }
+
+  for (let index = 0; index < 24; index += 1) {
+    currentSelection = await moveSlidesCaret(
+      client,
+      'ArrowDown',
+      currentSelection
+    )
+    const pageIndex = await readSlidesPageIndexWithFocusedDocument(client)
+    visitedPages.add(pageIndex)
+    if (visitedPages.size > 1 && index >= 5) break
+  }
+  if (visitedPages.size < 2) {
+    throw new Error('Slides arrow navigation did not cross a rendered page')
+  }
+
+  return {
+    slidesModeArrowFocusRetained: true,
+    slidesModeArrowVisitedPages: visitedPages.size
+  }
+}
+
+async function moveSlidesCaret(client, key, selection) {
+  await dispatchKey(client, {
+    key,
+    code: key,
+    windowsVirtualKeyCode: key === 'ArrowUp' ? 38 : 40
+  })
+  try {
+    return await waitForCdpValue(
+      client,
+      `(() => {
+        const range =
+          window.__tylinaBenchmark.events.at(-1)?.detail?.selectedSourceRange
+        if (
+          !range ||
+          (
+            range.start.offset === ${selection.start} &&
+            range.end.offset === ${selection.end}
+          )
+        ) {
+          return null
+        }
+        return { start: range.start.offset, end: range.end.offset }
+      })()`,
+      {
+        timeoutMs: 3_000,
+        description: `${key} to move the real Slides caret`
+      }
+    )
+  } catch (error) {
+    const diagnostic = await evaluateCdp(client, `(() => ({
+      activeTag: document.activeElement?.tagName ?? null,
+      activeTestId:
+        document.activeElement?.getAttribute?.('data-testid') ?? null,
+      slidesPageIndex:
+        document.querySelector('.documentSurface')?.dataset.slidesPageIndex ?? null,
+      inputCount: document.querySelectorAll(
+        'textarea[data-testid="document-input-bridge"]'
+      ).length,
+      keyEvents: window.__tylinaSlidesKeyEvents?.slice(-8) ?? [],
+      stateEvents: window.__tylinaBenchmark.events.slice(-8).map(({ detail }) => ({
+        sourceRevision: detail.sourceRevision,
+        previewSourceRevision: detail.previewSourceRevision,
+        compileStatus: detail.compileStatus,
+        activeEditingSurface: detail.activeEditingSurface,
+        selectedRange: detail.selectedSourceRange
+          ? [
+              detail.selectedSourceRange.start.offset,
+              detail.selectedSourceRange.end.offset
+            ]
+          : null,
+        renderedPositions: detail.selectedRenderedPositions.length,
+        renderedSelectionBoxes: detail.selectedRenderedSelectionBoxes.length
+      }))
+    }))()`)
+    throw new Error(
+      `${error instanceof Error ? error.message : String(error)}: ` +
+      JSON.stringify(diagnostic)
+    )
+  }
+}
+
+async function readSlidesPageIndexWithFocusedDocument(client) {
+  try {
+    return await waitForCdpValue(
+      client,
+      `(() => {
+        const input = document.querySelector(
+          'textarea[data-testid="document-input-bridge"]'
+        )
+        const surface = document.querySelector(
+          '[data-testid="document-preview"]'
+        )
+        const active = document.activeElement
+        const sourceSurface = active instanceof Element
+          ? active.closest('.documentPrefixArea, .sourceLens')
+          : null
+        const sourceSurfaceVisible =
+          sourceSurface?.checkVisibility({ contentVisibilityAuto: true }) === true
+        if (
+          active !== surface &&
+          (!(input instanceof HTMLTextAreaElement) || active !== input) &&
+          !sourceSurfaceVisible
+        ) {
+          return null
+        }
+        return surface?.dataset.slidesPageIndex
+      })()`,
+      {
+        timeoutMs: 1_000,
+        description: 'Slides arrow navigation to retain Document-owned focus'
+      }
+    )
+  } catch (error) {
+    const diagnostic = await evaluateCdp(client, `(() => {
+      const active = document.activeElement
+      const inputs = [...document.querySelectorAll(
+        'textarea[data-testid="document-input-bridge"]'
+      )]
+      const sourceSurface = active instanceof Element
+        ? active.closest('.documentPrefixArea, .sourceLens')
+        : null
+      return {
+        activeTag: active?.tagName ?? null,
+        activeTestId: active?.getAttribute?.('data-testid') ?? null,
+        activeClass: active?.getAttribute?.('class') ?? null,
+        sourceSurfaceClass: sourceSurface?.getAttribute('class') ?? null,
+        sourceSurfaceVisible:
+          sourceSurface?.checkVisibility({ contentVisibilityAuto: true }) ?? null,
+        inputCount: inputs.length,
+        inputPages: inputs.map((input) =>
+          input.closest('.typst-page')?.getAttribute('data-page-number') ?? null
+        ),
+        slidesPageIndex:
+          document.querySelector('.documentSurface')?.dataset.slidesPageIndex ?? null
+      }
+    })()`)
+    throw new Error(
+      `${error instanceof Error ? error.message : String(error)}: ` +
+      JSON.stringify(diagnostic)
+    )
+  }
 }

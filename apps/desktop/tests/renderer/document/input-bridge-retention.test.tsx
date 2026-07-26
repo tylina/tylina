@@ -254,6 +254,32 @@ describe('Document input bridge retention', () => {
     externalInput.remove()
   })
 
+  test('refocuses the input bridge after Slides follows the caret onto a new page', async () => {
+    const { root, container } = mountPreviewPane()
+
+    await act(async () => {
+      root.render(createSlidesPreviewPane(0))
+    })
+    const firstInputBridge = container.querySelector<HTMLTextAreaElement>(
+      '[data-testid="document-input-bridge"]'
+    )
+    firstInputBridge?.focus()
+    expect(document.activeElement).toBe(firstInputBridge)
+
+    await act(async () => {
+      root.render(createSlidesPreviewPane(1))
+    })
+
+    const nextInputBridge = container.querySelector<HTMLTextAreaElement>(
+      '[data-testid="document-input-bridge"]'
+    )
+    expect(container.querySelector('[data-testid="document-preview"]')?.getAttribute(
+      'data-slides-page-index'
+    )).toBe('1')
+    expect(nextInputBridge).not.toBe(firstInputBridge)
+    expect(document.activeElement).toBe(nextInputBridge)
+  })
+
   test('keeps Document focused while a Prefix boundary waits for target mapping', async () => {
     const { root, container } = mountPreviewPane()
 
@@ -371,6 +397,40 @@ function createPreviewPane({
       onCompositionEnd={enableInputBridge ? vi.fn() : undefined}
       onInput={enableInputBridge ? vi.fn() : undefined}
       onActivateDocumentSurface={vi.fn()}
+    />
+  )
+}
+
+function createSlidesPreviewPane(pageIndex: number): ReactElement {
+  const svgPages: EditorState['preview']['svgPages'] = [0, 1].map((index) => ({
+    pageIndex: index,
+    pageSize: { width: 160, height: 90 },
+    pageOffset: { x: 0, y: index * 95 },
+    svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 90" />'
+  }))
+
+  return (
+    <PreviewPane
+      lines={[]}
+      svgPages={svgPages}
+      slidesModeEnabled
+      documentWhitespaceHint={null}
+      whitespaceHintDisplay={null}
+      selectedRenderedPositions={[
+        { pageIndex, x: 24, y: 32, height: 14, kind: 'text' }
+      ]}
+      selectedRenderedSelectionBoxes={[]}
+      sourceLensDraft={null}
+      canCommitSourceLensDraft={false}
+      canOpenSourceLens={false}
+      sourceLensLanguageContext={null}
+      isSourceLensLanguageServiceDocumentSynced={false}
+      sourceEditorLanguageServiceSession={null}
+      sourceEditorDiagnosticMarkers={[]}
+      previewKind="typst"
+      compileStatus="success"
+      compileError={null}
+      onKeyDown={() => undefined}
     />
   )
 }

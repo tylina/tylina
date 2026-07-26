@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto'
 import { chmod, mkdir, open, rename, rm, stat } from 'node:fs/promises'
 import { dirname } from 'node:path'
 
+const ATOMIC_TEMPORARY_FILE_MARKER = `.tylina-${process.pid}-`
+
 export async function writeAtomicTextFile(path: string, contents: string): Promise<void> {
   await writeAtomicFile(path, contents, 'utf8')
 }
@@ -20,7 +22,7 @@ async function writeAtomicFile(
 ): Promise<void> {
   await mkdir(dirname(path), { recursive: true })
   const existingMode = await stat(path).then((value) => value.mode).catch(() => undefined)
-  const temporaryPath = `${path}.tylina-${process.pid}-${randomUUID()}.tmp`
+  const temporaryPath = `${path}${ATOMIC_TEMPORARY_FILE_MARKER}${randomUUID()}.tmp`
   const handle = await open(temporaryPath, 'wx', existingMode)
   let prepared = false
 
@@ -44,4 +46,11 @@ async function writeAtomicFile(
     await rm(temporaryPath, { force: true }).catch(() => undefined)
     throw error
   }
+}
+
+export function normalizeAtomicFileWatchPath(path: string): string {
+  const markerIndex = path.lastIndexOf(ATOMIC_TEMPORARY_FILE_MARKER)
+  return markerIndex > 0 && path.endsWith('.tmp')
+    ? path.slice(0, markerIndex)
+    : path
 }

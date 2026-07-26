@@ -484,7 +484,7 @@ export function WorkspaceDeleteDialog({
   )
 }
 
-function WorkspaceContextMenuButton({
+export function WorkspaceContextMenuButton({
   icon,
   label,
   checked,

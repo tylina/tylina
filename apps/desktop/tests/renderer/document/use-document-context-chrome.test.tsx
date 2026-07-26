@@ -85,6 +85,38 @@ describe('useDocumentContextChrome', () => {
     expect(resolveSourceRangeForHit).not.toHaveBeenCalled()
   })
 
+  test('keeps disk-only workspace metadata out of automatic caret inspection requests', async () => {
+    const base = createCompiledState('Paragraph')
+    const filePath = base.workspace.mainFilePath
+    const state = {
+      ...applySelectedRenderedPositions(
+        applySelectedSourceRange(base, sourceRange(filePath, 2, 2)),
+        [{ pageIndex: 0, x: 20, y: 24, height: 12, kind: 'text' as const }]
+      ),
+      workspace: {
+        ...base.workspace,
+        rootAccess: 'filesystem' as const,
+        filePaths: [filePath, '/project/assets/disk-only.png'],
+        resources: {
+          '/project/assets/disk-only.png': {
+            path: '/project/assets/disk-only.png',
+            kind: 'image' as const
+          }
+        }
+      }
+    }
+    const inspectDocumentContext = vi.fn().mockResolvedValue(null)
+    await renderHarness(state, {
+      resolveSourceRangeForHit: vi.fn(),
+      inspectDocumentContext,
+      renderedSelectionBoxesForSourceRange: vi.fn()
+    })
+
+    const request = inspectDocumentContext.mock.calls[0]?.[0]
+    expect(request?.workspace.resources).toEqual({})
+    expect(request?.workspace).not.toHaveProperty('filePaths')
+  })
+
   test('disables ordinary block target work while preserving the independent selection path', async () => {
     const base = createCompiledState('Paragraph')
     const filePath = base.workspace.mainFilePath

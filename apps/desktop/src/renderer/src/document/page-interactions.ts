@@ -19,6 +19,7 @@ import {
   createDocumentInteractableFilePaths,
   createRenderedHitForPagePoint,
   createSourceRangeBetweenSourceRanges,
+  createWorkspaceProviderInput,
   type EditorState
 } from '../editor/state'
 import { nextSourceOffset } from '../editor/source-text'
@@ -510,7 +511,7 @@ export function useDocumentPageInteractions({
     }
     const sourceState = editorStateRef.current
     const target = await documentIntelligence.documentLinkTargetForHit({
-      workspace: sourceState.workspace,
+      workspace: createWorkspaceProviderInput(sourceState.workspace),
       hit: createRenderedHitForPagePoint(sourceState, point)
     })
     const currentState = editorStateRef.current
@@ -544,7 +545,7 @@ export function useDocumentPageInteractions({
       provider: {
         resolveSourceRangeForHit(providerHit, resolutionMode, providerAllowedFilePaths) {
           return documentIntelligence.resolveSourceRangeForHit({
-            workspace: sourceState.workspace,
+            workspace: createWorkspaceProviderInput(sourceState.workspace),
             hit: providerHit,
             mode: resolutionMode,
             ...(providerAllowedFilePaths
@@ -586,7 +587,7 @@ export function useDocumentPageInteractions({
       ? nextSourceOffset(source, range.start.offset)
       : range.start.offset
     const target = await documentIntelligence.documentTargetForSourceOffset({
-      workspace: sourceState.workspace,
+      workspace: createWorkspaceProviderInput(sourceState.workspace),
       filePath: range.filePath,
       offset,
       context: {

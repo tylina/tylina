@@ -2,6 +2,7 @@ import {
   createCollapsedSourceRange,
   lineEndOffset
 } from '../source-text'
+import { normalizeSourceInsertionLineEndings } from '../source-line-endings'
 import {
   createSourceRangeForSelection,
   createSourceSelectionForRange,
@@ -808,18 +809,26 @@ export class DocumentSourceCommands {
       usePlaceholderAnchor?: boolean
     }
   ): WorkspaceSourceEditResult {
-    const nextSource =
-      context.source.slice(0, edit.start) +
-      edit.insert +
-      context.source.slice(edit.end)
-    const afterSelection = edit.afterSelection ?? {
+    const requestedAfterSelection = edit.afterSelection ?? {
       start: edit.start + edit.insert.length,
       end: edit.start + edit.insert.length
     }
+    const normalized = normalizeSourceInsertionLineEndings({
+      insert: edit.insert,
+      lineEnding: context.repository.getModel(context.filePath).getEOL(),
+      startOffset: edit.start,
+      afterSelection: requestedAfterSelection
+    })
+    const nextSource =
+      context.source.slice(0, edit.start) +
+      normalized.insert +
+      context.source.slice(edit.end)
     return this.#applyEdits(context, {
-      edits: [{ start: edit.start, end: edit.end, insert: edit.insert }],
-      operation: edit.operation,
-      afterSelection,
+      edits: [{ start: edit.start, end: edit.end, insert: normalized.insert }],
+      operation: edit.operation.kind === 'typing'
+        ? { ...edit.operation, text: normalized.insert }
+        : edit.operation,
+      afterSelection: normalized.afterSelection,
       nextSource,
       usePlaceholderAnchor: edit.usePlaceholderAnchor
     })

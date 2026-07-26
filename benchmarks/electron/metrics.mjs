@@ -344,9 +344,29 @@ function assertRequestCountExactly(
 ) {
   const count = sample.requestCounts[queryKind] ?? 0
   if (count === expected) return
+  const matchingSamples = (sample.sidecarSamples ?? [])
+    .filter((entry) => entry.queryKind === queryKind)
+    .map(({
+      sequence,
+      sourceRevision,
+      full,
+      hasDocumentTargetProbe,
+      startedAtMs,
+      completedAtMs,
+      durationMs
+    }) => ({
+      sequence,
+      sourceRevision,
+      full,
+      hasDocumentTargetProbe,
+      startedAtMs,
+      completedAtMs,
+      durationMs
+    }))
   throw new Error(
     `${actionName} sample ${index + 1} issued ${count} ${queryKind} requests; ` +
-    `expected exactly ${expected}`
+    `expected exactly ${expected}; samples=${JSON.stringify(matchingSamples)}; ` +
+    `compileRequests=${JSON.stringify(sample.compileRequestSamples ?? [])}`
   )
 }
 

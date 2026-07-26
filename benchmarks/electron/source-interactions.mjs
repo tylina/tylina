@@ -343,6 +343,8 @@ async function collectSourceActionResult(
       feedbackPhaseCounts,
       interactionPhases,
       interactionPhaseCounts,
+      compileRequestSamples:
+        window.__tylinaEditorCompileRequestSamples ?? [],
       feedbackQueryStartMs: feedbackQueryStartedAt - state.actionStartedAt,
       feedbackQueryEndMs: feedbackQueryEndedAt - state.actionStartedAt
     }
@@ -602,6 +604,9 @@ async function beginAction(
     }
     if (window.__tylinaDocumentInteractionPerformanceSamples) {
       window.__tylinaDocumentInteractionPerformanceSamples.length = 0
+    }
+    if (window.__tylinaEditorCompileRequestSamples) {
+      window.__tylinaEditorCompileRequestSamples.length = 0
     }
     return true
   })()`)

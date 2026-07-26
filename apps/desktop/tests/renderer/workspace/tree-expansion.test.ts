@@ -104,8 +104,7 @@ function createWorkspace(treeItems: WorkspaceSidebarTreeItem[]): WorkspaceSideba
     entryCount: treeItems.length,
     mainFilePath: mainFilePath ?? null,
     files: [],
-    treeItems,
-    resources: []
+    treeItems
   }
 }
 

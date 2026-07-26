@@ -116,6 +116,44 @@ describe('Document Prefix Area controller', () => {
     expect(documentPrefixRange).not.toHaveBeenCalled()
   })
 
+  test('does not serialize the filesystem tree when refreshing the Prefix range', async () => {
+    const source = '= Introduction\n'
+    const base = applyRenderedSvgPages(createInitialEditorState(source), [{
+      pageIndex: 0,
+      pageSize: { width: 595, height: 842 },
+      svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>'
+    }])
+    const filePath = base.workspace.mainFilePath
+    const state = {
+      ...base,
+      workspace: {
+        ...base.workspace,
+        rootAccess: 'filesystem' as const,
+        filePaths: [filePath, '/project/assets/disk-only.png'],
+        resources: {
+          '/project/assets/disk-only.png': {
+            path: '/project/assets/disk-only.png',
+            kind: 'image' as const
+          }
+        }
+      }
+    }
+    const prefix = createSourceRangeForSelection({
+      source,
+      mainFilePath: filePath,
+      selection: { start: 0, end: 0 }
+    })!
+    const documentPrefixRange = vi.fn().mockResolvedValue(prefix)
+    runtime = new EditorSourceRuntime({ workspace: state.workspace })
+
+    await renderController({ state, prefix, documentPrefixRange })
+    await act(async () => { await Promise.resolve() })
+
+    const request = documentPrefixRange.mock.calls[0]?.[0]
+    expect(request?.workspace.resources).toEqual({})
+    expect(request?.workspace).not.toHaveProperty('filePaths')
+  })
+
   test('reopens a real first-line blank after leaving it for Document', async () => {
     const source = '\n= Introduction\n'
     const initial = applyRenderedSvgPages(createInitialEditorState(source), [{

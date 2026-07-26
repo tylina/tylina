@@ -83,6 +83,7 @@ describe('editor state source projection', () => {
       workspaceRevision: 2,
       origin: 'command',
       fileSetChanged: false,
+      resourcesChanged: false,
       snapshot,
       files: [
         {
@@ -103,6 +104,89 @@ describe('editor state source projection', () => {
     )
   })
 
+  test('retains the resource index for a text-only repository transaction', () => {
+    const state = {
+      ...projectWorkspaceSourceSnapshot(createState(), createSnapshot(1)),
+      workspace: {
+        ...projectWorkspaceSourceSnapshot(createState(), createSnapshot(1)).workspace,
+        resources: {
+          '/workspace/images/cover.png': {
+            path: '/workspace/images/cover.png',
+            kind: 'image' as const
+          }
+        }
+      }
+    }
+    const snapshot = {
+      ...createSnapshot(2, 'Main!', 'Chapter'),
+      resources: new Map([
+        [
+          '/workspace/images/cover.png',
+          {
+            path: '/workspace/images/cover.png',
+            kind: 'image' as const
+          }
+        ]
+      ])
+    }
+
+    const projected = projectWorkspaceSourceChange(state, {
+      workspaceId: snapshot.id,
+      workspaceRevision: 2,
+      origin: 'command',
+      fileSetChanged: false,
+      resourcesChanged: false,
+      snapshot,
+      files: [{
+        filePath: '/workspace/main.typ',
+        fileVersion: 2,
+        modelVersion: 3,
+        changes: [{ rangeOffset: 4, rangeLength: 0, text: '!' }],
+        isUndoing: false,
+        isRedoing: false,
+        resultingSelections: null
+      }]
+    })
+
+    expect(projected.workspace.resources).toBe(state.workspace.resources)
+  })
+
+  test('projects a resource creation without replacing the text file set', () => {
+    const state = projectWorkspaceSourceSnapshot(createState(), createSnapshot(1))
+    const snapshot = {
+      ...createSnapshot(2),
+      resources: new Map([
+        [
+          '/workspace/images/cover.png',
+          {
+            path: '/workspace/images/cover.png',
+            kind: 'image' as const,
+            contentsBase64: 'aW1hZ2U='
+          }
+        ]
+      ])
+    }
+
+    const projected = projectWorkspaceSourceChange(state, {
+      workspaceId: snapshot.id,
+      workspaceRevision: 2,
+      origin: 'command',
+      fileSetChanged: false,
+      resourcesChanged: true,
+      snapshot,
+      files: []
+    })
+
+    expect(projected.workspace.resources).not.toBe(state.workspace.resources)
+    expect(projected.workspace.resources).toEqual({
+      '/workspace/images/cover.png': {
+        path: '/workspace/images/cover.png',
+        kind: 'image',
+        contentsBase64: 'aW1hZ2U='
+      }
+    })
+  })
+
   test('invalidates transient editing surfaces on every canonical source revision', () => {
     const initial = projectWorkspaceSourceSnapshot(createState(), createSnapshot(1))
     const range = {
@@ -121,6 +205,7 @@ describe('editor state source projection', () => {
       workspaceRevision: 2,
       origin: 'undo',
       fileSetChanged: false,
+      resourcesChanged: false,
       snapshot,
       files: [{
         filePath: '/workspace/main.typ',

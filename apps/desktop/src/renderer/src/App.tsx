@@ -42,7 +42,7 @@ import { QuickExportNotice } from './export/quick-notice'
 import { SymbolPalettePopover } from './symbols/ui'
 import { useSymbolPaletteController } from './symbols/use-symbol-palette-controller'
 import { WorkspaceSidebar } from './workspace/sidebar-ui'
-import { createWorkspaceSidebarModel } from './workspace/ui-model'
+import { useWorkspaceSidebarModel } from './workspace/use-sidebar-model'
 import { createActiveWorkspaceTitle } from './workspace/current-entry'
 import { useHelpDocumentOpen, useWorkspaceSession } from './workspace/session-hooks'
 import { resolveWorkspaceSessionSurfaceKind, WorkspaceSessionRestoringSurface } from './workspace/session-surface'
@@ -94,6 +94,7 @@ import { createEditorClipboardController } from './clipboard/controller'
 import { ConnectedContentImportTool, useContentPasteSession } from './content-import/runtime'
 import { ConnectedQuickInsertRuntime } from './quick-insert/connected-runtime'
 import { useDocumentFind } from './document/find/use-document-find'
+import { createDocumentIntelligenceProviderApi } from './document-intelligence/provider-api'
 export function App({
   initialEditorState,
   editorSourceRuntime
@@ -101,7 +102,7 @@ export function App({
   initialEditorState: EditorState
   editorSourceRuntime: EditorSourceRuntime
 }): JSX.Element {
-  const documentIntelligence = window.tylina?.documentIntelligence
+  const documentIntelligence = createDocumentIntelligenceProviderApi(window.tylina?.documentIntelligence)
   const sourceEditorLanguageService = window.tylina?.sourceEditorLanguageService
   const editorSettings = window.tylina?.editorSettings
   const workspacePersistence = window.tylina?.workspacePersistence
@@ -115,8 +116,7 @@ export function App({
   const applicationLifecycle = window.tylina?.applicationLifecycle
   const presenterApi = window.tylina?.presenter
   const contentImportApi = window.tylina?.contentImport
-  const { preference: colorThemePreference, resolvedTheme } =
-    useColorTheme(editorSettings)
+  const { preference: colorThemePreference, resolvedTheme } = useColorTheme(editorSettings)
   const { preference: localePreference, locale, t } = useI18n()
   const {
     editorState,
@@ -124,8 +124,7 @@ export function App({
     editorStateRef,
     editorSourceRuntimeRef,
     documentSourceCommandsRef,
-    replaceEditorState,
-    switchEditorMainFile
+    replaceEditorState
   } = useAppEditorRuntime({ initialEditorState, editorSourceRuntime })
   const { quickInsertOpenRequest, requestQuickInsert } = useQuickInsertRequest()
   const { executeCurrentSourceCommand, executeCurrentTextColor } =
@@ -197,7 +196,6 @@ export function App({
     editorStateRef,
     setEditorState,
     replaceEditorState,
-    switchEditorMainFile,
     isWorkspaceSidebarCollapsed,
     onLoadSidebarCollapsed: setWorkspaceSidebarCollapsed,
     hasDocumentIntelligence: Boolean(documentIntelligence)
@@ -501,17 +499,16 @@ export function App({
     editorState.preview.kind === 'typst' &&
     hasPresenterPages(editorState.preview.svgPages)
   )
-  const workspaceSidebarModel = createWorkspaceSidebarModel({
-    workspaces: hasLoadedWorkspaceSession ? [editorState.workspace] : [],
-    browsingWorkspace: hasLoadedWorkspaceSession ? browsingWorkspaceRecord : null,
-    activeWorkspaceRootPath: hasLoadedWorkspaceSession
-      ? browsingWorkspaceRecord?.rootPath ?? editorState.workspace.rootPath
-      : undefined,
-    activeFilePath: hasLoadedWorkspaceSession
-      ? browsingWorkspaceRecord
-        ? browsingWorkspaceRecord.activeSourceFilePath ?? undefined
-        : sourcePaneState.filePath
-      : undefined,
+  const {
+    model: workspaceSidebarModel,
+    resolveFileSearchContent
+  } = useWorkspaceSidebarModel({
+    hasLoadedWorkspaceSession,
+    workspace: editorState.workspace,
+    browsingWorkspace: browsingWorkspaceRecord,
+    activeFilePath: browsingWorkspaceRecord
+      ? browsingWorkspaceRecord.activeSourceFilePath ?? undefined
+      : sourcePaneState.filePath,
     recentEntries: workspaceRecentEntries,
     workspaceFolderPaths,
     isCollapsed: isWorkspaceSidebarCollapsed,
@@ -828,6 +825,7 @@ export function App({
         onMoveWorkspaceEntry={handleMoveWorkspaceEntry}
         onImportWorkspaceEntries={handleImportWorkspaceEntries}
         resolveDroppedFilePath={workspacePersistence?.resolveDroppedFilePath}
+        resolveFileSearchContent={resolveFileSearchContent}
         onDeleteWorkspaceEntry={handleDeleteWorkspaceEntry}
         onRevealWorkspacePath={handleRevealWorkspacePath}
         onShowWorkspacePathInfo={handleShowWorkspacePathInfo}

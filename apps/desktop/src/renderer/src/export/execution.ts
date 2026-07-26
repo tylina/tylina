@@ -6,6 +6,7 @@ import type {
   TinymistExportResponse,
   WriteExportResultResponse
 } from '../../../shared/export'
+import { createWorkspaceProviderInput } from '../editor/state'
 import type { SourceEditorLanguageServiceSession } from '../source-editor/language-service/session'
 import {
   createTinymistExportCommand,
@@ -45,7 +46,9 @@ export async function executeExport({
   }
 
   const request = createTinymistExportCommand(settings)
-  const exportWorkspace = await api.resolveWorkspace({ workspace })
+  const exportWorkspace = await api.resolveWorkspace({
+    workspace: createWorkspaceProviderInput(workspace)
+  })
   const response = normalizeTinymistExportResponse(
     await session.exportDocument({
       workspace: exportWorkspace,
@@ -105,7 +108,9 @@ export async function executeExportPreview({
   }
 
   const request = createTinymistPreviewCommand(settings)
-  const exportWorkspace = await api.resolveWorkspace({ workspace })
+  const exportWorkspace = await api.resolveWorkspace({
+    workspace: createWorkspaceProviderInput(workspace)
+  })
   const response = normalizeTinymistExportResponse(
     await session.exportDocument({
       workspace: exportWorkspace,

@@ -46,6 +46,19 @@ export interface EditorCompileQueueController {
   handleIncrementalSvgRendererReset(): void
 }
 
+export interface EditorCompileRequestObservation {
+  requestId: string
+  previousRequestId: string | null
+  sourceRevision: number
+  baseSourceRevision: number | null
+  variant: string
+  disposition: 'enqueue' | 'skip-same'
+}
+
+export type EditorCompileRequestObserver = (
+  sample: EditorCompileRequestObservation
+) => void
+
 export type EditorCompileFramePresentation =
   | 'present'
   | 'replace-with-full-render'
@@ -76,6 +89,7 @@ export function useEditorCompileQueue({
     resolve: () => void
   } | null>(null)
   const fullRenderRetryRequestKeyRef = useRef<string | null>(null)
+  const lastAutomaticCompileRequestKeyRef = useRef<string | null>(null)
   const [incrementalSvgRenderJob, setIncrementalSvgRenderJob] =
     useState<IncrementalSvgRenderJob | null>(null)
   const compileRequestKey = createEditorCompileRequestKey(editorState)
@@ -176,10 +190,23 @@ export function useEditorCompileQueue({
 
   useEffect(() => {
     if (!documentIntelligence || !hasLoadedWorkspaceSession || isBrowsingWorkspaceWithoutMain) {
+      lastAutomaticCompileRequestKeyRef.current = null
       return
     }
 
     const request = createEditorCompileQueueRequest(editorState)
+    const isSameRequest =
+      lastAutomaticCompileRequestKeyRef.current === request.requestKey
+    observeEditorCompileRequest({
+      request,
+      previousRequestKey: lastAutomaticCompileRequestKeyRef.current,
+      state: editorState,
+      disposition: isSameRequest ? 'skip-same' : 'enqueue'
+    })
+    if (isSameRequest) {
+      return
+    }
+    lastAutomaticCompileRequestKeyRef.current = request.requestKey
     setEditorState((currentState) =>
       canApplyEditorCompileResult(currentState, request)
         ? markEditorCompiling(currentState)
@@ -279,6 +306,50 @@ export function useEditorCompileQueue({
     handleIncrementalSvgRenderError,
     handleIncrementalSvgRendererReset
   }
+}
+
+function observeEditorCompileRequest({
+  request,
+  previousRequestKey,
+  state,
+  disposition
+}: {
+  request: EditorCompileQueueRequest
+  previousRequestKey: string | null
+  state: EditorState
+  disposition: EditorCompileRequestObservation['disposition']
+}): void {
+  const observer = window.__tylinaEditorCompileRequestObserver
+  if (!observer) return
+  try {
+    observer({
+      requestId: createCompileRequestDiagnosticId(request.requestKey),
+      previousRequestId: previousRequestKey
+        ? createCompileRequestDiagnosticId(previousRequestKey)
+        : null,
+      sourceRevision: request.sourceRevision,
+      baseSourceRevision: request.baseSourceRevision,
+      variant:
+        state.sourceLensPreview ? 'source-lens' :
+        state.sourceComposition ? 'source-composition' :
+        state.documentNodeDragPreview ? 'node-drag' :
+        state.documentComposition ? 'document-composition' :
+        state.documentAnchor ? 'document-anchor' :
+        'canonical',
+      disposition
+    })
+  } catch {
+    // Profiling must never change editor behavior.
+  }
+}
+
+function createCompileRequestDiagnosticId(requestKey: string): string {
+  let hash = 2166136261
+  for (let index = 0; index < requestKey.length; index += 1) {
+    hash ^= requestKey.charCodeAt(index)
+    hash = Math.imul(hash, 16777619)
+  }
+  return (hash >>> 0).toString(16).padStart(8, '0')
 }
 
 function createPreviewRenderErrorSummary(error: unknown): string {

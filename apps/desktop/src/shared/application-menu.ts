@@ -52,7 +52,7 @@ export const DEFAULT_APPLICATION_MENU_DISPLAY_STATE: ApplicationMenuDisplayState
 
 export interface ApplicationMenuApi {
   onNewDraft(handler: () => void): () => void
-  onOpenWorkspaceItem(handler: () => void): () => void
+  onOpenWorkspaceItem(handler: (kind: 'file' | 'workspace') => void): () => void
   onOpenRecentEntry(handler: (entry: PersistedRecentEntry) => void): () => void
   onSaveWorkspace(handler: () => void): () => void
   onSaveWorkspaceAs(handler: () => void): () => void

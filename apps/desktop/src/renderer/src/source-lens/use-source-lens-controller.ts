@@ -14,6 +14,7 @@ import {
   applySelectedSourceRange,
   applySourceLensPreviewDraft,
   cancelSourceLensPreviewDraft,
+  createWorkspaceProviderInput,
   type DocumentArrowDirection,
   type DocumentMoveGranularity,
   type EditorState
@@ -773,7 +774,7 @@ export function useSourceLensController({
           throw new Error('Document intelligence is not ready')
         }
         sourceEditPlan = await documentIntelligence.prepareSourceEdit({
-          workspace: editorStateRef.current.workspace,
+          workspace: createWorkspaceProviderInput(editorStateRef.current.workspace),
           filePath: planningDraft.range.filePath,
           startOffset: planningDraft.range.start.offset,
           endOffset: planningDraft.range.end.offset,

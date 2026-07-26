@@ -490,8 +490,9 @@ async function refreshApplicationMenu(): Promise<void> {
         onOpenExportTool: () => showExportAction(EXPORT_CHANNELS.showTool),
         onOpenImportTool: () => showRendererAction(CONTENT_IMPORT_CHANNELS.showTool),
         onNewDraft: () => showRendererAction(APPLICATION_MENU_CHANNELS.newDraft),
-        onOpenWorkspaceItem: () => showRendererAction(
-          APPLICATION_MENU_CHANNELS.openWorkspaceItem
+        onOpenWorkspaceItem: (kind) => showRendererAction(
+          APPLICATION_MENU_CHANNELS.openWorkspaceItem,
+          kind
         ),
         onOpenRecentEntry: (entry) => showRendererAction(
           APPLICATION_MENU_CHANNELS.openRecentEntry,

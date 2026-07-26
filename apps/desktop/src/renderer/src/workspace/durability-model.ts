@@ -1,5 +1,29 @@
 import type { PersistedWorkspaceRecord } from '../../../shared/workspace-persistence'
 
+const memoryResourcePathsByIndex = new WeakMap<object, readonly string[]>()
+
+export function createWorkspaceSaveRecord(
+  workspace: PersistedWorkspaceRecord
+): PersistedWorkspaceRecord {
+  return {
+    rootPath: workspace.rootPath,
+    mainFilePath: workspace.mainFilePath,
+    ...(workspace.rootAccess ? { rootAccess: workspace.rootAccess } : {}),
+    ...(workspace.diskRevision ? { diskRevision: workspace.diskRevision } : {}),
+    activeSourceFilePath: workspace.activeSourceFilePath,
+    ...(workspace.documentFileNavigationPolicy
+      ? { documentFileNavigationPolicy: workspace.documentFileNavigationPolicy }
+      : {}),
+    files: workspace.files,
+    resources: Object.fromEntries(
+      listMemoryResourcePaths(workspace.resources).map((path) => [
+        path,
+        workspace.resources[path]
+      ])
+    )
+  }
+}
+
 export function isWorkspaceContentDirty({
   current,
   baseline
@@ -54,7 +78,22 @@ export function listWorkspaceContentDifferences(
 }
 
 function listWorkspaceContentPaths(workspace: PersistedWorkspaceRecord): string[] {
-  return [...Object.keys(workspace.files), ...Object.keys(workspace.resources)]
+  return [
+    ...Object.keys(workspace.files),
+    ...listMemoryResourcePaths(workspace.resources)
+  ]
+}
+
+function listMemoryResourcePaths(
+  resources: PersistedWorkspaceRecord['resources']
+): readonly string[] {
+  const cached = memoryResourcePathsByIndex.get(resources)
+  if (cached) return cached
+  const paths = Object.entries(resources).flatMap(([path, resource]) =>
+    resource.contentsBase64 === undefined ? [] : [path]
+  )
+  memoryResourcePathsByIndex.set(resources, paths)
+  return paths
 }
 
 function readWorkspaceContent(
