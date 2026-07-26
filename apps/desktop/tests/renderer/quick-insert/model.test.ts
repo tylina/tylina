@@ -30,6 +30,10 @@ describe('quick insert model', () => {
       kind: 'tool',
       tool: 'package-prefix'
     })
+    expect(items.find((item) => item.id === 'font-settings')?.action).toEqual({
+      kind: 'tool',
+      tool: 'font-browser'
+    })
     expect(items.find((item) => item.id === 'symbols')?.action).toEqual({ kind: 'symbols' })
   })
 
@@ -98,6 +102,7 @@ describe('quick insert model', () => {
       'theorem',
       'mermaid',
       'quiver',
+      'font-settings',
       'document-setup',
       'package-prefix'
     ])
@@ -109,6 +114,7 @@ describe('quick insert model', () => {
       theorem: 'theorem',
       mermaid: 'mermaid',
       quiver: 'quiver',
+      'font-settings': 'font',
       'document-setup': 'document-settings',
       'package-prefix': 'package'
     })

@@ -47,6 +47,7 @@ export interface SourceEditorInsertionRequest {
     | 'table-editor'
     | 'mermaid-editor'
     | 'document-setup'
+    | 'font-preamble'
     | 'package-prefix'
     | 'theorem-insertion'
   id: number

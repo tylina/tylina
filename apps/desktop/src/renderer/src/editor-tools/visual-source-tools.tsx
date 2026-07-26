@@ -15,6 +15,7 @@ import { useMermaidEditorController } from '../mermaid-editor/use-mermaid-editor
 import { MermaidEditorModal } from '../mermaid-editor/ui'
 import { useDocumentSetupController } from '../document-setup/use-document-setup-controller'
 import { DocumentSetupModal } from '../document-setup/ui'
+import { useFontPreambleController } from '../fonts/use-font-preamble-controller'
 import { usePackagePrefixController } from '../package-tools/use-package-prefix-controller'
 import { useTheoremInsertionController } from '../package-tools/use-theorem-insertion-controller'
 import { PackagePrefixModal, TheoremSetupModal } from '../package-tools/ui'
@@ -60,6 +61,7 @@ export function useVisualSourceTools({
   const table = useTableEditorController(shared)
   const mermaid = useMermaidEditorController(shared)
   const documentSetup = useDocumentSetupController(shared)
+  const fontPreamble = useFontPreambleController(shared)
   const packagePrefix = usePackagePrefixController(shared)
   const theorem = useTheoremInsertionController(shared)
 
@@ -69,6 +71,7 @@ export function useVisualSourceTools({
     table,
     mermaid,
     documentSetup,
+    fontPreamble,
     packagePrefix,
     theorem,
     onMathConversionModeChange,
@@ -78,6 +81,7 @@ export function useVisualSourceTools({
       table.documentFocusRequest +
       mermaid.documentFocusRequest +
       documentSetup.documentFocusRequest +
+      fontPreamble.documentFocusRequest +
       packagePrefix.documentFocusRequest +
       theorem.documentFocusRequest
   }

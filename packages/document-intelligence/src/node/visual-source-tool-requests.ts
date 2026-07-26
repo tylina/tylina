@@ -45,6 +45,11 @@ export interface PrepareDocumentSetupRequest {
   model: DocumentSetupModel
 }
 
+export interface PreparePreambleInsertionRequest {
+  filePath: string
+  preamble: string
+}
+
 export interface PreparePackagePrefixRequest {
   filePath: string
   model: PackagePrefixModel

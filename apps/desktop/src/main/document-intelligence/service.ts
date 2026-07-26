@@ -44,6 +44,7 @@ import {
   type InspectLinkRequest,
   type PrepareLinkEditRequest,
   type PrepareDocumentSetupRequest,
+  type PreparePreambleInsertionRequest,
   type PreparePackagePrefixRequest,
   type InspectTheoremInsertionRequest,
   type PrepareTheoremInsertionRequest,
@@ -120,6 +121,7 @@ export interface DocumentIntelligenceService {
   inspectLink(request: InspectLinkRequest): Promise<LinkEditorInspection | null>
   prepareLinkEdit(request: PrepareLinkEditRequest): Promise<SourceEditPlan>
   prepareDocumentSetup(request: PrepareDocumentSetupRequest): Promise<SourceEditPlan>
+  preparePreambleInsertion(request: PreparePreambleInsertionRequest): Promise<SourceEditPlan>
   preparePackagePrefix(request: PreparePackagePrefixRequest): Promise<SourceEditPlan>
   inspectTheoremInsertion(
     request: InspectTheoremInsertionRequest
@@ -287,6 +289,10 @@ export function createDocumentIntelligenceService(
 
     async prepareDocumentSetup(request) {
       return client.prepareDocumentSetup(request)
+    },
+
+    async preparePreambleInsertion(request) {
+      return client.preparePreambleInsertion(request)
     },
 
     async preparePackagePrefix(request) {
@@ -477,6 +483,11 @@ export function registerDocumentIntelligenceIpc(
   )
   ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.prepareDocumentSetup, (_event, request) =>
     service.prepareDocumentSetup(request as PrepareDocumentSetupRequest)
+  )
+  ipcMain.handle(
+    DOCUMENT_INTELLIGENCE_CHANNELS.preparePreambleInsertion,
+    (_event, request) =>
+      service.preparePreambleInsertion(request as PreparePreambleInsertionRequest)
   )
   ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.preparePackagePrefix, (_event, request) =>
     service.preparePackagePrefix(request as PreparePackagePrefixRequest)

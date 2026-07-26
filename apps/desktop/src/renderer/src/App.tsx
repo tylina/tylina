@@ -48,7 +48,7 @@ import { useHelpDocumentOpen, useWorkspaceSession } from './workspace/session-ho
 import { resolveWorkspaceSessionSurfaceKind, WorkspaceSessionRestoringSurface } from './workspace/session-surface'
 import { WorkspaceNoMainDocumentSurface, type ActiveWhitespaceHintDisplay } from './document/preview-pane'
 import { DocumentPane } from './document/document-pane'
-import { AppTitlebar, createWindowDocumentTitle, useAppTitlebarChrome } from './app/chrome'
+import { createWindowDocumentTitle, DocumentChromeSurface } from './app/chrome'
 import { EditorAvailabilityNotices } from './app/editor-availability-notices'
 import { useWhitespaceHintDisplay } from './app/whitespace-hints'
 import { useDocumentBlockControlMode } from './app/document-block-controls'
@@ -152,8 +152,6 @@ export function App({
   const smoothCaretAnimationEnabled = useSmoothCaretAnimation(editorSettings)
   const { mode: mathConversionMode, setMode: setMathConversionMode } =
     useMathConversionPreference(editorSettings)
-  const { isTitlebarChromeRevealed, handleAppPointerMove, handleAppPointerLeave } =
-    useAppTitlebarChrome()
   const [isTemplateGalleryOpen, setIsTemplateGalleryOpen] = useState(false)
   const [isWorkspaceTerminalMaximized, setIsWorkspaceTerminalMaximized] = useState(false)
   const [isWorkspaceTerminalOpen, setIsWorkspaceTerminalOpen] = useState(false)
@@ -689,6 +687,21 @@ export function App({
     commitComposition: documentPlannedInput.commitComposition,
     pendingAnchoredSourceLensTriggerRef
   })
+  const renderDocumentChromeSurface = (surface: JSX.Element): JSX.Element => (
+    <DocumentChromeSurface
+      chromeEnabled={!isWorkspaceTerminalMaximized}
+      editorMode={editorState.mode}
+      isWorkspaceSidebarCollapsed={isWorkspaceSidebarCollapsed}
+      isWorkspaceHistoryAvailable={isWorkspaceHistoryAvailable}
+      isSlidesModeEnabled={isSlidesModeEnabled}
+      onToggleSlidesMode={() => setSlidesModeEnabled(!isSlidesModeEnabled)}
+      onShowWorkspaceHistory={() => setWorkspaceHistoryOpenRequestId((id) => id + 1)}
+      onToggleWorkspaceSidebar={toggleWorkspaceSidebar}
+      onSwitchMode={(mode) => setEditorState((state) => setEditorMode(state, mode))}
+    >
+      {surface}
+    </DocumentChromeSurface>
+  )
   const documentPrefixAreaNode = (
     <ConnectedDocumentPrefixArea
       state={editorState} repository={sourceRepository} controller={documentPrefixArea}
@@ -696,7 +709,7 @@ export function App({
       onUndo={() => editorHistoryCommandRef.current('undo')} onRedo={() => editorHistoryCommandRef.current('redo')}
     />
   )
-  const documentPane = (
+  const documentPane = renderDocumentChromeSurface(
     <DocumentPane
       state={editorState}
       slidesModeEnabled={isSlidesModeEnabled} slidesModePresenterAvailable={isPresenterAvailable}
@@ -797,14 +810,11 @@ export function App({
       data-provider-status={isProviderUnavailable ? 'unavailable' : 'available'}
       data-rendered-event={TYLINA_RENDERED_EVENT}
       data-workspace-sidebar-collapsed={isWorkspaceSidebarCollapsed ? 'true' : 'false'}
-      data-titlebar-revealed={isTitlebarChromeRevealed ? 'true' : 'false'}
       data-color-theme={resolvedTheme}
       data-color-theme-preference={colorThemePreference}
       data-locale={locale}
       data-locale-preference={localePreference}
       data-smooth-caret-animation={smoothCaretAnimationEnabled ? 'true' : 'false'}
-      onPointerMove={handleAppPointerMove}
-      onPointerLeave={handleAppPointerLeave}
     >
       <WorkspaceSidebar
         model={workspaceSidebarModel}
@@ -855,18 +865,6 @@ export function App({
           onInsertDocumentNodeBelow: sidebarToolNavigation.documentNodes.insertNodeBelow
         }}
       />
-      {!isWorkspaceTerminalMaximized ? (
-        <AppTitlebar
-          editorMode={editorState.mode}
-          isWorkspaceSidebarCollapsed={isWorkspaceSidebarCollapsed}
-          isWorkspaceHistoryAvailable={isWorkspaceHistoryAvailable}
-          isSlidesModeEnabled={isSlidesModeEnabled}
-          onToggleSlidesMode={() => setSlidesModeEnabled(!isSlidesModeEnabled)}
-          onShowWorkspaceHistory={() => setWorkspaceHistoryOpenRequestId((id) => id + 1)}
-          onToggleWorkspaceSidebar={toggleWorkspaceSidebar}
-          onSwitchMode={(mode) => setEditorState((state) => setEditorMode(state, mode))}
-        />
-      ) : null}
       <div className="editorShell"
         onCopyCapture={clipboardController.handleCopyCapture}
         onCutCapture={clipboardController.handleCutCapture}
@@ -885,9 +883,11 @@ export function App({
           providerUnavailable={isProviderUnavailable}
         />
         {workspaceSessionSurfaceKind === 'restoring' ? (
-          <WorkspaceSessionRestoringSurface />
+          renderDocumentChromeSurface(<WorkspaceSessionRestoringSurface />)
         ) : workspaceSessionSurfaceKind === 'workspace-empty' ? (
-          <WorkspaceNoMainDocumentSurface workspace={browsingWorkspaceRecord} />
+          renderDocumentChromeSurface(
+            <WorkspaceNoMainDocumentSurface workspace={browsingWorkspaceRecord} />
+          )
         ) : shouldShowSplitSurface ? (
           <SplitSurface
             sourcePane={
@@ -948,6 +948,7 @@ export function App({
         workspace={editorState.workspace}
         document={sourcePaneState.document}
         compileStatus={tinymistCompileStatus}
+        fontPreamble={visualSourceTools.fontPreamble}
         onCopy={handleCopyWorkspaceText}
       />
       <VisualSourceToolModals tools={visualSourceTools} />

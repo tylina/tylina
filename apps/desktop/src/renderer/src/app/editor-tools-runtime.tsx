@@ -1,9 +1,10 @@
-import { useEffect, useState, type JSX } from 'react'
+import { useEffect, useRef, useState, type JSX } from 'react'
 import type { WorkspaceState } from '@tylina/document-intelligence'
 
 import type { EditorToolsApi } from '../../../shared/editor-tools'
 import { AboutModal } from '../about/ui'
 import { FontBrowserModal } from '../fonts/ui'
+import type { useFontPreambleController } from '../fonts/use-font-preamble-controller'
 import { ProfilingModal } from '../profiling/ui'
 import type { TinymistCompileStatus } from '../source-editor/language-service/compile-status'
 import type { SourceEditorLanguageServiceSession } from '../source-editor/language-service/session'
@@ -17,6 +18,7 @@ export function ConnectedEditorToolsRuntime({
   workspace,
   document,
   compileStatus,
+  fontPreamble,
   onCopy
 }: {
   api: EditorToolsApi | undefined
@@ -24,12 +26,19 @@ export function ConnectedEditorToolsRuntime({
   workspace: WorkspaceState
   document: SourceEditorDocument
   compileStatus: TinymistCompileStatus | null
+  fontPreamble: Pick<
+    ReturnType<typeof useFontPreambleController>,
+    'browserOpenRequestId' | 'insert' | 'successfulInsertionCount' | 'toolState'
+  >
   onCopy(text: string): void
 }): JSX.Element {
   const [isFontBrowserOpen, setIsFontBrowserOpen] = useState(false)
   const [isProfilingOpen, setIsProfilingOpen] = useState(false)
   const [isStatisticsOpen, setIsStatisticsOpen] = useState(false)
   const [aboutVersion, setAboutVersion] = useState<string | null>(null)
+  const handledFontBrowserOpenRequestIdRef = useRef(
+    fontPreamble.browserOpenRequestId
+  )
   const statisticsSessionStartedAt = useDocumentStatisticsSessionStartedAt(
     workspace.rootPath,
     workspace.mainFilePath
@@ -49,6 +58,18 @@ export function ConnectedEditorToolsRuntime({
     }
   }, [api])
 
+  useEffect(() => {
+    if (
+      handledFontBrowserOpenRequestIdRef.current ===
+      fontPreamble.browserOpenRequestId
+    ) {
+      return
+    }
+    handledFontBrowserOpenRequestIdRef.current =
+      fontPreamble.browserOpenRequestId
+    setIsFontBrowserOpen(true)
+  }, [fontPreamble.browserOpenRequestId])
+
   return (
     <>
       <FontBrowserModal
@@ -56,8 +77,11 @@ export function ConnectedEditorToolsRuntime({
         session={session}
         workspace={workspace}
         document={document}
+        preambleInsertionState={fontPreamble.toolState}
+        successfulPreambleInsertionCount={fontPreamble.successfulInsertionCount}
         onClose={() => setIsFontBrowserOpen(false)}
         onCopy={onCopy}
+        onInsertPreamble={fontPreamble.insert}
       />
       <ProfilingModal
         isOpen={isProfilingOpen}

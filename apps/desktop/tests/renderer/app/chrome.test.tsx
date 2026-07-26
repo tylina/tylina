@@ -4,7 +4,11 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
-import { AppTitlebar } from '../../../src/renderer/src/app/chrome'
+import {
+  AppTitlebar,
+  resolveAppTitlebarDock,
+  useAppTitlebarChrome
+} from '../../../src/renderer/src/app/chrome'
 import { LocaleProvider } from '../../../src/renderer/src/app/locale'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean })
@@ -29,6 +33,7 @@ describe('App titlebar chrome', () => {
       root?.render(
         <LocaleProvider>
           <AppTitlebar
+            dock="right"
             editorMode="document"
             isWorkspaceSidebarCollapsed={false}
             isWorkspaceHistoryAvailable
@@ -58,6 +63,7 @@ describe('App titlebar chrome', () => {
       root?.render(
         <LocaleProvider>
           <AppTitlebar
+            dock="right"
             editorMode="document"
             isWorkspaceSidebarCollapsed
             isWorkspaceHistoryAvailable
@@ -77,6 +83,10 @@ describe('App titlebar chrome', () => {
     expect(buttons[0]?.getAttribute('aria-label')).toBe('Exit Slides Mode')
     expect(buttons[0]?.getAttribute('aria-pressed')).toBe('true')
     expect(buttons[1]?.getAttribute('aria-label')).toBe('Version History')
+    expect(buttons[2]?.getAttribute('aria-label')).toBe(
+      'Switch editor mode. Current mode: document.'
+    )
+    expect(buttons[3]?.getAttribute('aria-label')).toBe('Open workspaces')
     act(() => buttons[0]?.click())
     expect(onToggleSlidesMode).toHaveBeenCalledOnce()
   })
@@ -90,6 +100,7 @@ describe('App titlebar chrome', () => {
       root?.render(
         <LocaleProvider>
           <AppTitlebar
+            dock="right"
             editorMode="document"
             isWorkspaceSidebarCollapsed={false}
             isWorkspaceHistoryAvailable={false}
@@ -108,5 +119,98 @@ describe('App titlebar chrome', () => {
     )
     expect(buttons[1]?.getAttribute('aria-label')).toBe('Version History')
     expect(buttons[1]?.disabled).toBe(true)
+  })
+
+  test('mirrors the controls so the sidebar toggle stays nearest either corner', () => {
+    const container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+
+    act(() => {
+      root?.render(
+        <LocaleProvider>
+          <AppTitlebar
+            dock="left"
+            editorMode="document"
+            isWorkspaceSidebarCollapsed
+            isWorkspaceHistoryAvailable
+            isSlidesModeEnabled={false}
+            onToggleSlidesMode={vi.fn()}
+            onShowWorkspaceHistory={vi.fn()}
+            onToggleWorkspaceSidebar={vi.fn()}
+            onSwitchMode={vi.fn()}
+          />
+        </LocaleProvider>
+      )
+    })
+
+    const buttons = Array.from(container.querySelectorAll<HTMLButtonElement>(
+      '.appTitlebarControls button'
+    ))
+    expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual([
+      'Open workspaces',
+      'Switch editor mode. Current mode: document.',
+      'Version History',
+      'Slides Mode'
+    ])
+    expect(container.querySelector('.appTitlebar')?.getAttribute('data-dock')).toBe('left')
+  })
+
+  test('resolves either top corner and keeps the lower hot zone corner-local', () => {
+    expect(resolveAppTitlebarDock(80, 40, 1200)).toBe('left')
+    expect(resolveAppTitlebarDock(1120, 40, 1200)).toBe('right')
+    expect(resolveAppTitlebarDock(80, 70, 1200)).toBe('left')
+    expect(resolveAppTitlebarDock(1120, 70, 1200)).toBe('right')
+    expect(resolveAppTitlebarDock(600, 70, 1200)).toBeNull()
+    expect(resolveAppTitlebarDock(80, 100, 1200)).toBeNull()
+  })
+
+  test('moves the revealed chrome to the corner nearest the pointer', () => {
+    const container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+
+    function Harness() {
+      const chrome = useAppTitlebarChrome()
+      return (
+        <div
+          data-dock={chrome.titlebarChromeDock}
+          data-revealed={chrome.isTitlebarChromeRevealed}
+          onPointerMove={chrome.handleAppPointerMove}
+        />
+      )
+    }
+
+    act(() => root?.render(<Harness />))
+    const surface = container.firstElementChild as HTMLDivElement
+    surface.getBoundingClientRect = () => ({
+      x: 200,
+      y: 100,
+      left: 200,
+      top: 100,
+      right: 1000,
+      bottom: 700,
+      width: 800,
+      height: 600,
+      toJSON: () => ({})
+    })
+    act(() => {
+      surface.dispatchEvent(new MouseEvent('pointermove', {
+        bubbles: true,
+        clientX: 240,
+        clientY: 130
+      }))
+    })
+    expect(surface.dataset.dock).toBe('left')
+    expect(surface.dataset.revealed).toBe('true')
+
+    act(() => {
+      surface.dispatchEvent(new MouseEvent('pointermove', {
+        bubbles: true,
+        clientX: 960,
+        clientY: 130
+      }))
+    })
+    expect(surface.dataset.dock).toBe('right')
   })
 })

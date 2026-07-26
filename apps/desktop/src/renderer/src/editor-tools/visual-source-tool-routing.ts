@@ -7,7 +7,8 @@ type VisualSourceTools = ReturnType<typeof useVisualSourceTools>
 export function getVisualSourceToolInsertionRequest(
   tools: VisualSourceTools
 ): SourceEditorInsertionRequest | null {
-  return tools.documentSetup.sourceInsertionRequest ??
+  return tools.fontPreamble.sourceInsertionRequest ??
+    tools.documentSetup.sourceInsertionRequest ??
     tools.packagePrefix.sourceInsertionRequest ??
     tools.theorem.sourceInsertionRequest ??
     tools.mermaid.sourceInsertionRequest ??
@@ -36,6 +37,9 @@ export function acknowledgeVisualSourceToolInsertion(
     case 'document-setup':
       tools.documentSetup.acknowledgeSourceInsertion(request.id)
       return true
+    case 'font-preamble':
+      tools.fontPreamble.acknowledgeSourceInsertion(request.id)
+      return true
     case 'package-prefix':
       tools.packagePrefix.acknowledgeSourceInsertion(request.id)
       return true
@@ -56,6 +60,7 @@ export function recordVisualSourceToolSelection(
   tools.math.recordSourceSelection(filePath, selection)
   tools.table.recordSourceSelection(filePath, selection)
   tools.mermaid.recordSourceSelection(filePath, selection)
+  tools.fontPreamble.recordSourceSelection(filePath, selection)
   tools.documentSetup.recordSourceSelection(filePath, selection)
   tools.packagePrefix.recordSourceSelection(filePath, selection)
   tools.theorem.recordSourceSelection(filePath, selection)

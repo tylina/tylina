@@ -29,6 +29,7 @@ import {
   evaluateCdp,
   waitForCdpValue
 } from './cdp-client.mjs'
+import { verifyDocumentChromeLayout } from './chrome-layout.mjs'
 import {
   measurePointerDragSelection,
   restorePointerDragSelection
@@ -65,7 +66,10 @@ import {
   restoreDocumentAfterIme,
   restoreDocumentAfterPaste
 } from './text-input-scenarios.mjs'
-import { measureSymbolPaletteInsertions } from './tool-interactions.mjs'
+import {
+  measureSymbolPaletteInsertions,
+  verifyFontBrowserQuickInsert
+} from './tool-interactions.mjs'
 import { materializeElectronFixtureWorkspace } from './workspace-fixture.mjs'
 
 const repoRootPath = getBenchmarkRepoRootPath()
@@ -183,6 +187,11 @@ async function measureFixture(fixture) {
     const browserVersion = await client.send('Browser.getVersion')
     await waitForEditorReady(client)
     console.log(`[electron:${fixture.id}] editor ready`)
+    const chromeLayout = await verifyDocumentChromeLayout(client)
+    console.log(
+      `[electron:${fixture.id}] Document chrome layout ` +
+      JSON.stringify(chromeLayout)
+    )
     await installInstrumentation(client)
     await focusFixtureEditTarget(client, {
       markerOffset: fixture.editOffset,
@@ -192,6 +201,15 @@ async function measureFixture(fixture) {
       source: fixture.source
     })
     console.log(`[electron:${fixture.id}] edit target focused`)
+    await verifyFontBrowserQuickInsert(client)
+    console.log(`[electron:${fixture.id}] Fonts Quick Insert verified`)
+    await focusFixtureEditTarget(client, {
+      markerOffset: fixture.editOffset,
+      markerLength: fixture.editMarker.length,
+      workspaceRootPath: workspacePath,
+      mainFilePath,
+      source: fixture.source
+    })
     child.clearLog()
     if (tracePath) {
       await startElectronTrace(client)

@@ -281,7 +281,7 @@ binding 已存在时，为当前捕获的 Document、Source、Prefix 或 Lens ta
 binding 不存在时，额外展示 Theorion 的 simple、fancy、rainbow 与 clouds 四种配置及真实编译预览。
 确认后把固定版本 import、所选配置、`show-theorion` 与所选环境调用放在同一个 source plan 中，
 一次 Undo 同时撤销 bootstrap 与环境。
-Quick Insert 把定理环境与 Package Preamble 放在「可视化工具」组中，
+Quick Insert 把定理环境、字体设置与 Package Preamble 放在「可视化工具」组中，
 避免入口因结构网格滚出视野而难以发现。
 该组按公式与符号、表格与定理、图表、文档配置排列；
 不同语义的相邻动作使用可区分的图标，不能让公式与定理、标签与引用或两种图表共用泛化图标。
@@ -299,7 +299,10 @@ Quick Insert 把定理环境与 Package Preamble 放在「可视化工具」组�
 默认窗口接近 Zen mode:
 
 - 文档标题属于原生 titlebar 或等价 window chrome，不在 Document 内容顶部重复显示。
-- 右上角只保留高价值入口，例如侧栏和 Document/Split 切换。
+- 顶部两角只保留高价值入口，例如侧栏和 Document/Split 切换。pointer 靠近哪一侧，
+  按钮组就停靠在哪一侧；两侧顺序互为镜像，侧栏按钮始终最靠近可用编辑区域边缘。
+  浮动按钮只属于 Document 视口；左侧停靠以 Document 左缘为准，
+  展开的 workspace 侧栏和 Split 的 Source 面板都不被浮动按钮覆盖。
 - 控件在鼠标静默时完全隐藏；鼠标移动到 titlebar 或相关热区附近、键盘 focus-visible、或控件正在交互时才淡入。触发范围是“靠近”，不是必须精准 hover 到不可见按钮。
 - 隐藏控件不应占据可点击热区，避免拦截文档交互。
 - 不显示常驻 toolbar、状态栏、字数面板、错误面板或 inspector。
@@ -647,7 +650,8 @@ markup 插入使用无可见间距的 `#sym.name;`。Sidebar 的 Outline 导航�
 对应的完整定义/结构范围；`selectionRange` 只标识名称 token，供 Source/Lens 的 Tinymist rename 使用，
 不能作为 Document selection 映射后把所有引用输出一起高亮。
 
-Fonts 使用 Tinymist `/fonts` 资源并提供搜索、真实字体预览、family name 与可粘贴 `#set text` 复制。
+Fonts 使用 Tinymist `/fonts` 资源并提供搜索、真实字体预览、family name、可粘贴 `#set text` 复制，
+以及通过 provider 语义前置区边界执行的可撤销 `#set text` 插入。
 Document Statistics 只在用户主动打开时确保 LSP 文档同步；
 页数、词数、字符数与 CJK 字符数来自 Tinymist `compileStatus.wordsCount` 的成功编译文档，源码行数只按 canonical source 的换行统计，
 本次打开时长是明确标注的 UI session 数据。Profiling 只在用户主动打开时运行 `tinymist.getDocumentTrace`，并与 Tinymist 一样把原始 trace 交给 Perfetto；

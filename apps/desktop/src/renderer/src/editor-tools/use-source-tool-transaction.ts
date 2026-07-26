@@ -61,7 +61,8 @@ export function useSourceToolTransaction({
   editorStateRef,
   setEditorState,
   sourceRepository,
-  restorePrefixFocus
+  restorePrefixFocus,
+  onInserted
 }: {
   owner: SourceEditorInsertionRequest['owner']
   commandCode: string
@@ -76,6 +77,7 @@ export function useSourceToolTransaction({
   setEditorState: Dispatch<SetStateAction<EditorState>>
   sourceRepository(): MonacoWorkspaceSourceRepository
   restorePrefixFocus(): void
+  onInserted?(): void
 }) {
   const [isOpen, setIsOpen] = useState(false)
   const [documentFocusRequest, setDocumentFocusRequest] = useState(0)
@@ -96,8 +98,10 @@ export function useSourceToolTransaction({
   const insertRequestedRef = useRef(false)
   const sourceRepositoryRef = useRef(sourceRepository)
   const restorePrefixFocusRef = useRef(restorePrefixFocus)
+  const onInsertedRef = useRef(onInserted)
   sourceRepositoryRef.current = sourceRepository
   restorePrefixFocusRef.current = restorePrefixFocus
+  onInsertedRef.current = onInserted
 
   const restoreFocus = useCallback((surface: SourceToolInsertionSession['activeSurface']): void => {
     if (surface === 'document') {
@@ -109,7 +113,7 @@ export function useSourceToolTransaction({
     }
   }, [])
 
-  const open = useCallback((options?: { documentRange?: SourceRange }): void => {
+  const open = useCallback((options?: { documentRange?: SourceRange }): boolean => {
     const state = editorStateRef.current
     const snapshot = sourceRepositoryRef.current().getSnapshot()
     const projectedState =
@@ -172,6 +176,7 @@ export function useSourceToolTransaction({
       pages: []
     })
     setIsOpen(true)
+    return hasTarget
   }, [editorStateRef, hasActiveSourceLens, targetMode])
 
   const close = useCallback((): void => {
@@ -299,21 +304,10 @@ export function useSourceToolTransaction({
     }
   }, [documentIntelligence, editorStateRef, previewOnBlankDocument])
 
-  const insert = useCallback((): void => {
-    const session = sessionRef.current
-    const edit = toolState.draft
-    if (!session) return
-    if (!edit || toolState.stage !== 'ready') {
-      if (
-        toolState.stage === 'idle' ||
-        toolState.stage === 'planning' ||
-        toolState.stage === 'compiling'
-      ) {
-        insertRequestedRef.current = true
-      }
-      return
-    }
-    insertRequestedRef.current = false
+  const commitPreparedEdit = useCallback((
+    session: SourceToolInsertionSession,
+    edit: SourceToolPlannedEdit
+  ): void => {
     const repository = sourceRepositoryRef.current()
     const snapshot = repository.getSnapshot()
     const file = snapshot.files.get(session.target.filePath)
@@ -406,6 +400,7 @@ export function useSourceToolTransaction({
     sessionRef.current = null
     setIsOpen(false)
     setToolState({ stage: 'idle', issue: null, draft: null, pages: [] })
+    onInsertedRef.current?.()
     restoreFocus(session.activeSurface)
   }, [
     commandCode,
@@ -413,9 +408,66 @@ export function useSourceToolTransaction({
     historyLabel,
     owner,
     restoreFocus,
-    setEditorState,
-    toolState
+    setEditorState
   ])
+
+  const prepareAndInsert = useCallback(async (
+    prepare: (context: SourceToolPlanContext) => Promise<SourceEditPlan>
+  ): Promise<void> => {
+    const requestId = ++previewRequestRef.current
+    const session = sessionRef.current
+    if (!session) return
+    insertRequestedRef.current = false
+    setToolState({
+      stage: 'planning',
+      issue: null,
+      draft: null,
+      pages: []
+    })
+
+    try {
+      const repository = sourceRepositoryRef.current()
+      const snapshot = repository.getSnapshot()
+      assertCurrentSession(repository, session)
+      const workspace = createWorkspaceProviderInput(
+        projectWorkspaceSourceSnapshot(editorStateRef.current, snapshot).workspace
+      )
+      const plan = await prepare({ workspace, session })
+      assertCurrentSession(repository, session)
+      if (previewRequestRef.current !== requestId) return
+      const edit = createSourceToolPlannedEdit({ workspace, session, plan })
+      commitPreparedEdit(session, edit)
+    } catch (error) {
+      if (previewRequestRef.current !== requestId) return
+      const detail = error instanceof Error ? error.message : String(error)
+      setToolState({
+        stage: 'error',
+        issue: detail === 'stale'
+          ? { code: 'stale' }
+          : { code: 'compile', detail },
+        draft: null,
+        pages: []
+      })
+    }
+  }, [commitPreparedEdit, editorStateRef])
+
+  const insert = useCallback((): void => {
+    const session = sessionRef.current
+    const edit = toolState.draft
+    if (!session) return
+    if (!edit || toolState.stage !== 'ready') {
+      if (
+        toolState.stage === 'idle' ||
+        toolState.stage === 'planning' ||
+        toolState.stage === 'compiling'
+      ) {
+        insertRequestedRef.current = true
+      }
+      return
+    }
+    insertRequestedRef.current = false
+    commitPreparedEdit(session, edit)
+  }, [commitPreparedEdit, toolState])
 
   useEffect(() => {
     if (!insertRequestedRef.current || toolState.stage !== 'ready') return
@@ -442,6 +494,7 @@ export function useSourceToolTransaction({
     sessionRef.current = null
     setIsOpen(false)
     setToolState({ stage: 'idle', issue: null, draft: null, pages: [] })
+    onInsertedRef.current?.()
   }, [])
 
   const recordSourceSelection = useCallback((filePath: string, selection: SourceSelection) => {
@@ -460,6 +513,7 @@ export function useSourceToolTransaction({
     setPreviewOnBlankDocument,
     inspect,
     preview,
+    prepareAndInsert,
     insert,
     recordSourceSelection,
     acknowledgeSourceInsertion

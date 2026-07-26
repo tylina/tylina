@@ -63,7 +63,7 @@ describe('Typst preview layout CSS: workspace split', () => {
     expect(appChromeSource).not.toContain('workspaceSidebarTopToggleIcon')
     expect(appChromeSource).toContain("'workspace.open' : 'workspace.close'")
     expect(appSource).toContain('<WorkspaceSidebar')
-    expect(appSource).toContain('<AppTitlebar')
+    expect(appChromeSource).toContain('<AppTitlebar')
     expect(appSource).toContain('onRequestOpenItem')
     expect(workspaceUseSessionSource).toContain('handleRequestOpenItem')
     expect(appSource).not.toContain('onRequestOpenFile')
@@ -72,14 +72,14 @@ describe('Typst preview layout CSS: workspace split', () => {
     expect(appChromeSource).toContain('appTitlebar')
     expect(appSource).toContain('createWindowDocumentTitle')
     expect(appSource).toContain('document.title = createWindowDocumentTitle(activeWorkspaceTitle)')
-    expect(appSource).toContain('data-titlebar-revealed')
-    expect(appSource).toContain('useAppTitlebarChrome')
-    expect(appSource).toContain('handleAppPointerMove')
+    expect(appChromeSource).toContain('data-titlebar-revealed')
+    expect(appChromeSource).toContain('useAppTitlebarChrome')
+    expect(appChromeSource).toContain('handleAppPointerMove')
     expect(appChromeSource).toContain('isPointerNearAppTitlebar')
     expect(appChromeSource).toContain('titlebarRevealTimeoutRef')
-    expect(appSource.indexOf('<AppTitlebar')).toBeLessThan(
-      appSource.indexOf('{shouldShowCompileNotice')
-    )
+    expect(appSource).not.toContain('<AppTitlebar')
+    expect(appSource).toContain('const renderDocumentChromeSurface =')
+    expect(appChromeSource).toContain('<AppTitlebar dock={chrome.titlebarChromeDock}')
     expect(appSource).toContain('onSwitchMainFile')
     expect(workspaceSidebarUiSource).toContain('data-testid="workspace-sidebar"')
     expect(workspaceSidebarUiSource).toContain('data-collapsed={model.isCollapsed ?')
@@ -253,17 +253,31 @@ describe('Typst preview layout CSS: workspace split', () => {
     expect(styles).not.toContain('.appTitlebarTitle')
     expect(appChromeSource).not.toContain('className="appTitlebarTitle"')
     expect(styles).toContain('.appTitlebarControls')
+    expect(styles.match(/\.documentChromeSurface \{[\s\S]+?\n\}/)?.[0] ?? '')
+      .toContain('position: relative;')
+    expect(styles.match(/\.appTitlebar \{[\s\S]+?\n\}/)?.[0] ?? '')
+      .toContain('position: absolute;')
+    expect(appSource).toContain('renderDocumentChromeSurface(')
+    expect(appSource).toContain('documentPane={documentPane}')
     expect(titlebarButtonStyles).toContain('opacity: 0;')
     expect(titlebarButtonStyles).toContain('border: 0.5px solid transparent;')
     expect(titlebarButtonStyles).toContain('border-radius: 5px;')
-    expect(styles).toContain(".app[data-titlebar-revealed='true'] .workspaceSidebarTopToggle")
-    expect(styles).toContain('.workspaceSidebarTopToggle:focus-visible')
-    expect(styles).toContain(".app[data-titlebar-revealed='true'] .historyButton")
-    expect(styles).not.toContain(
-      ".app[data-titlebar-revealed='true'] .historyButton:not(:disabled)"
+    expect(styles).toContain(
+      ".documentChromeSurface[data-titlebar-revealed='true'] .workspaceSidebarTopToggle"
     )
-    expect(styles).toContain(".app[data-titlebar-revealed='true'] .slidesModeButton")
-    expect(styles).toContain(".app[data-titlebar-revealed='true'] .modeButton")
+    expect(styles).toContain('.workspaceSidebarTopToggle:focus-visible')
+    expect(styles).toContain(
+      ".documentChromeSurface[data-titlebar-revealed='true'] .historyButton"
+    )
+    expect(styles).not.toContain(
+      ".documentChromeSurface[data-titlebar-revealed='true'] .historyButton:not(:disabled)"
+    )
+    expect(styles).toContain(
+      ".documentChromeSurface[data-titlebar-revealed='true'] .slidesModeButton"
+    )
+    expect(styles).toContain(
+      ".documentChromeSurface[data-titlebar-revealed='true'] .modeButton"
+    )
     expect(styles).toContain('.modeButton:focus-visible')
     expect(styles).not.toContain('.workspaceSidebarTopToggleIcon')
     expect(styles).toContain('.workspaceUnsavedDot')

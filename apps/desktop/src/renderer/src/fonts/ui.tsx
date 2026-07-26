@@ -1,10 +1,18 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { JSX } from 'react'
-import { IconCode, IconCopy, IconSearch, IconTypography, IconX } from '@tabler/icons-react'
+import {
+  IconCode,
+  IconCopy,
+  IconPlus,
+  IconSearch,
+  IconTypography,
+  IconX
+} from '@tabler/icons-react'
 import type { WorkspaceState } from '@tylina/document-intelligence'
 
 import type { SourceEditorLanguageServiceSession } from '../source-editor/language-service/session'
 import type { SourceEditorDocument } from '../source-editor/model'
+import type { SourceToolState } from '../editor-tools/use-source-tool-transaction'
 import {
   createTypstFontStyleSetting,
   filterFontFamilies,
@@ -18,15 +26,21 @@ export function FontBrowserModal({
   session,
   workspace,
   document,
+  preambleInsertionState,
+  successfulPreambleInsertionCount,
   onClose,
-  onCopy
+  onCopy,
+  onInsertPreamble
 }: {
   isOpen: boolean
   session: SourceEditorLanguageServiceSession | null
   workspace: WorkspaceState
   document: SourceEditorDocument
+  preambleInsertionState: SourceToolState
+  successfulPreambleInsertionCount: number
   onClose: () => void
   onCopy: (text: string) => void
+  onInsertPreamble: (fontName: string) => void
 }): JSX.Element | null {
   const { t } = useI18n()
   const [families, setFamilies] = useState<FontFamily[]>([])
@@ -36,6 +50,20 @@ export function FontBrowserModal({
   const [error, setError] = useState('')
   const [copyNotice, setCopyNotice] = useState<string | null>(null)
   const copyNoticeTimeoutRef = useRef<number | null>(null)
+  const successfulPreambleInsertionCountRef = useRef(
+    successfulPreambleInsertionCount
+  )
+
+  const showNotice = useCallback((notice: string): void => {
+    if (copyNoticeTimeoutRef.current !== null) {
+      window.clearTimeout(copyNoticeTimeoutRef.current)
+    }
+    setCopyNotice(notice)
+    copyNoticeTimeoutRef.current = window.setTimeout(() => {
+      copyNoticeTimeoutRef.current = null
+      setCopyNotice(null)
+    }, 1800)
+  }, [])
 
   useEffect(() => () => {
     if (copyNoticeTimeoutRef.current !== null) {
@@ -46,8 +74,19 @@ export function FontBrowserModal({
   useEffect(() => {
     if (!isOpen) {
       setCopyNotice(null)
+      successfulPreambleInsertionCountRef.current =
+        successfulPreambleInsertionCount
+      return
     }
-  }, [isOpen])
+    if (
+      successfulPreambleInsertionCountRef.current !==
+      successfulPreambleInsertionCount
+    ) {
+      successfulPreambleInsertionCountRef.current =
+        successfulPreambleInsertionCount
+      showNotice(t('font.insertedPreamble'))
+    }
+  }, [isOpen, showNotice, successfulPreambleInsertionCount, t])
 
   useEffect(() => {
     if (!isOpen) {
@@ -94,14 +133,7 @@ export function FontBrowserModal({
 
   const copyFontValue = (value: string, notice: string): void => {
     onCopy(value)
-    if (copyNoticeTimeoutRef.current !== null) {
-      window.clearTimeout(copyNoticeTimeoutRef.current)
-    }
-    setCopyNotice(notice)
-    copyNoticeTimeoutRef.current = window.setTimeout(() => {
-      copyNoticeTimeoutRef.current = null
-      setCopyNotice(null)
-    }, 1800)
+    showNotice(notice)
   }
 
   if (!isOpen) return null
@@ -169,6 +201,23 @@ export function FontBrowserModal({
                     >
                       <IconCode size={13} stroke={1.8} /> {t('font.copyStyle')}
                     </button>
+                    <button
+                      className="isPrimary"
+                      type="button"
+                      disabled={
+                        preambleInsertionState.stage === 'planning' ||
+                        preambleInsertionState.stage === 'inserting'
+                      }
+                      onClick={() => onInsertPreamble(selectedFamily.name)}
+                    >
+                      <IconPlus size={13} stroke={1.8} />
+                      {t(
+                        preambleInsertionState.stage === 'planning' ||
+                        preambleInsertionState.stage === 'inserting'
+                          ? 'font.insertingPreamble'
+                          : 'font.insertPreamble'
+                      )}
+                    </button>
                   </div>
                 </div>
                 <p className="fontBrowserSample" style={{ fontFamily: JSON.stringify(selectedFamily.name) }}>
@@ -182,7 +231,14 @@ export function FontBrowserModal({
                     </div>
                   ))}
                 </div>
-                {copyNotice ? (
+                {preambleInsertionState.issue ? (
+                  <div
+                    className="fontBrowserCopyNotice isError"
+                    role="alert"
+                  >
+                    {fontPreambleIssueLabel(preambleInsertionState, t)}
+                  </div>
+                ) : copyNotice ? (
                   <div className="fontBrowserCopyNotice" role="status" aria-live="polite">
                     {copyNotice}
                   </div>
@@ -194,4 +250,19 @@ export function FontBrowserModal({
       </section>
     </div>
   )
+}
+
+function fontPreambleIssueLabel(
+  state: SourceToolState,
+  t: ReturnType<typeof useI18n>['t']
+): string {
+  const issue = state.issue
+  if (!issue) return ''
+  if (issue.code === 'no-target') return t('font.noPreambleTarget')
+  if (issue.code === 'finish-lens') return t('font.finishLens')
+  if (issue.code === 'stale') return t('font.stalePreamble')
+  if (issue.code === 'compile') {
+    return t('font.insertPreambleFailed', { error: issue.detail })
+  }
+  return t('font.insertPreambleFailed', { error: t('common.notReady') })
 }

@@ -1,6 +1,11 @@
 import type { SourceEditPlan, WorkspaceState } from '@tylina/document-intelligence'
 
 import type { SourceInsertionTarget } from '../editor/source-insertion-target'
+import {
+  detectSourceLineEnding,
+  normalizeSourceInsertionLineEndings,
+  normalizeSourceLineEndings
+} from '../editor/source-line-endings'
 
 export interface SourceToolInsertionSession {
   activeSurface: 'document' | 'source' | 'prefix'
@@ -53,15 +58,31 @@ export function createSourceToolPlannedEdit({
     throw new Error('provider returned an invalid visual tool source edit')
   }
 
+  const lineEnding = detectSourceLineEnding(source)
+  const normalizedInsertion = normalizeSourceInsertionLineEndings({
+    insert: plan.replacement,
+    lineEnding,
+    startOffset: 0,
+    afterSelection: {
+      start: selectionOffset,
+      end: selectionOffset
+    }
+  })
+
   return {
     filePath: session.target.filePath,
     startOffset,
     endOffset,
-    replacement: plan.replacement,
+    replacement: normalizedInsertion.insert,
     ...(plan.blankPreviewSource === undefined
       ? {}
-      : { blankPreviewSource: plan.blankPreviewSource }),
-    selectionOffset,
+      : {
+          blankPreviewSource: normalizeSourceLineEndings(
+            plan.blankPreviewSource,
+            lineEnding
+          )
+        }),
+    selectionOffset: normalizedInsertion.afterSelection.start,
     before: source.slice(startOffset, endOffset)
   }
 }

@@ -351,9 +351,23 @@
   line-height: 1.2;
 }
 
+.fontBrowserActions button.isPrimary {
+  border-color: var(--tylina-accent);
+  color: var(--tylina-accent-contrast, white);
+  background: var(--tylina-accent);
+}
+
+.fontBrowserActions button:disabled {
+  opacity: 0.55;
+}
+
 .fontBrowserTitle button:hover,
 .editorToolPrimaryButton:hover:not(:disabled) {
   background: var(--tylina-surface-hover);
+}
+
+.fontBrowserActions button.isPrimary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--tylina-accent) 88%, black);
 }
 
 .fontBrowserSample {
@@ -393,6 +407,11 @@
   box-shadow: var(--tylina-shadow-raised);
   font-size: 11px;
   pointer-events: none;
+}
+
+.fontBrowserCopyNotice.isError {
+  border-color: color-mix(in srgb, var(--tylina-danger) 50%, var(--tylina-border));
+  color: var(--tylina-danger);
 }
 
 .editorToolState {

@@ -269,7 +269,6 @@ fn run_request(request: SidecarRequest) -> Result<SidecarResponse, Box<dyn Error
     let snapshot = snapshot?;
     run_query(&snapshot, request.query, source_revision)
 }
-
 fn run_serve_request(session: &mut ServeSession, request: ServeRequest) -> ServeResponse {
     let id = request.id;
     match session.run(request.workspace, request.query) {
@@ -280,7 +279,6 @@ fn run_serve_request(session: &mut ServeSession, request: ServeRequest) -> Serve
         },
     }
 }
-
 fn run_query(
     snapshot: &CompiledMappingSnapshot,
     query: QueryInput,
@@ -417,6 +415,12 @@ fn run_query(
                 source_edit_plan: snapshot.prepare_document_setup(file_path, &model)?,
             })
         }
+        QueryInput::PreparePreambleInsertion {
+            file_path,
+            preamble,
+        } => Ok(SidecarResponse::SourceEditPlan {
+            source_edit_plan: snapshot.prepare_preamble_insertion(file_path, &preamble)?,
+        }),
         QueryInput::PreparePackagePrefix { file_path, model } => {
             Ok(SidecarResponse::SourceEditPlan {
                 source_edit_plan: snapshot.prepare_package_prefix(file_path, &model)?,

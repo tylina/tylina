@@ -16,6 +16,7 @@ import { EditorSourceRuntime } from '../../../src/renderer/src/editor/source-rep
 import { initializeTylinaMonacoServices } from '../../../src/renderer/src/editor/source-repository/monaco-workspace-edit-bridge'
 import { usePackagePrefixController } from '../../../src/renderer/src/package-tools/use-package-prefix-controller'
 import { useTheoremInsertionController } from '../../../src/renderer/src/package-tools/use-theorem-insertion-controller'
+import { useFontPreambleController } from '../../../src/renderer/src/fonts/use-font-preamble-controller'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true
@@ -25,6 +26,7 @@ let root: ReturnType<typeof createRoot> | null = null
 let runtime: EditorSourceRuntime | null = null
 let harness: {
   packagePrefix: ReturnType<typeof usePackagePrefixController>
+  fontPreamble: ReturnType<typeof useFontPreambleController>
   theorem: ReturnType<typeof useTheoremInsertionController>
   state: EditorState
 } | null = null
@@ -46,6 +48,58 @@ afterEach(() => {
 })
 
 describe('package source tools', () => {
+  test('inserts a font setting through the provider preamble plan without compiling a preview', async () => {
+    const source = '= Notes\n'
+    const fontSetting = '#set text(font: "A \\"Quoted\\" Font")\n\n'
+    const initial = createCaretState(source, source.length)
+    const api = createBaseApi({
+      preparePreambleInsertion: vi.fn(async () => ({
+        replacement: fontSetting,
+        replaceStartOffset: 0,
+        replaceEndOffset: 0
+      }))
+    })
+    await renderHarness(initial, api.value)
+
+    expect(harness?.fontPreamble.browserOpenRequestId).toBe(0)
+    act(() => harness?.fontPreamble.openBrowser())
+    expect(harness?.fontPreamble.browserOpenRequestId).toBe(1)
+    act(() => harness?.fontPreamble.insert('A "Quoted" Font'))
+    await settleUntil(() => readSource() === fontSetting + source)
+
+    expect(api.preparePreambleInsertion).toHaveBeenCalledWith(
+      expect.objectContaining({
+        filePath: initial.workspace.mainFilePath,
+        preamble: '#set text(font: "A \\"Quoted\\" Font")'
+      })
+    )
+    expect(api.compileToSvgPages).not.toHaveBeenCalled()
+    expect(harness?.fontPreamble.successfulInsertionCount).toBe(1)
+
+    await act(async () => {
+      await runtime?.repository.undo(initial.workspace.mainFilePath)
+    })
+    expect(readSource()).toBe(source)
+  })
+
+  test('preserves CRLF when the provider returns an LF font preamble plan', async () => {
+    const source = '= Notes\r\n\r\nBody\r\n'
+    const initial = createCaretState(source, source.length)
+    const api = createBaseApi({
+      preparePreambleInsertion: vi.fn(async () => ({
+        replacement: '#set text(font: "Arial")\n\n',
+        replaceStartOffset: 0,
+        replaceEndOffset: 0
+      }))
+    })
+    await renderHarness(initial, api.value)
+
+    act(() => harness?.fontPreamble.insert('Arial'))
+    await settleUntil(() => harness?.fontPreamble.successfulInsertionCount === 1)
+
+    expect(readSource()).toBe('#set text(font: "Arial")\r\n\r\n' + source)
+  })
+
   test('previews and inserts a package prefix as one undoable provider edit', async () => {
     vi.useFakeTimers()
     const source = '= Notes\n'
@@ -328,8 +382,9 @@ async function renderHarness(
       restorePrefixFocus: () => undefined
     }
     const packagePrefix = usePackagePrefixController(shared)
+    const fontPreamble = useFontPreambleController(shared)
     const theorem = useTheoremInsertionController(shared)
-    harness = { packagePrefix, theorem, state }
+    harness = { packagePrefix, fontPreamble, theorem, state }
     return null
   }
   await act(async () => root?.render(<Harness />))
@@ -346,26 +401,32 @@ function createCaretState(source: string, offset: number): EditorState {
 
 function createBaseApi(overrides: {
   preparePackagePrefix?: ReturnType<typeof vi.fn>
+  preparePreambleInsertion?: ReturnType<typeof vi.fn>
   inspectTheoremInsertion?: ReturnType<typeof vi.fn>
   prepareTheoremInsertion?: ReturnType<typeof vi.fn>
   compileToSvgPages?: ReturnType<typeof vi.fn>
 }) {
   const preparePackagePrefix = overrides.preparePackagePrefix ?? vi.fn()
+  const preparePreambleInsertion = overrides.preparePreambleInsertion ?? vi.fn()
   const inspectTheoremInsertion = overrides.inspectTheoremInsertion ?? vi.fn()
   const prepareTheoremInsertion = overrides.prepareTheoremInsertion ?? vi.fn()
+  const compileToSvgPages = overrides.compileToSvgPages ?? vi.fn(async () => [{
+    pageIndex: 0,
+    pageSize: { width: 100, height: 100 },
+    svg: '<svg xmlns="http://www.w3.org/2000/svg" />'
+  }])
   return {
     preparePackagePrefix,
+    preparePreambleInsertion,
     inspectTheoremInsertion,
     prepareTheoremInsertion,
+    compileToSvgPages,
     value: {
       preparePackagePrefix,
+      preparePreambleInsertion,
       inspectTheoremInsertion,
       prepareTheoremInsertion,
-      compileToSvgPages: overrides.compileToSvgPages ?? vi.fn(async () => [{
-        pageIndex: 0,
-        pageSize: { width: 100, height: 100 },
-        svg: '<svg xmlns="http://www.w3.org/2000/svg" />'
-      }]),
+      compileToSvgPages,
       renderedSelectionBoxesForSourceRange: vi.fn(async () => [{
         pageIndex: 0,
         x: 0,

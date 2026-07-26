@@ -31,6 +31,7 @@ import type {
   LinkEditorRangeRequest,
   PrepareLinkEditRequest,
   PrepareDocumentSetupRequest,
+  PreparePreambleInsertionRequest,
   PreparePackagePrefixRequest,
   PrepareMathInsertionRequest,
   PrepareMermaidEditRequest,
@@ -44,6 +45,7 @@ export type {
   LinkEditorRangeRequest,
   PrepareLinkEditRequest,
   PrepareDocumentSetupRequest,
+  PreparePreambleInsertionRequest,
   PreparePackagePrefixRequest,
   PrepareMathInsertionRequest,
   PrepareMermaidEditRequest,
@@ -179,6 +181,7 @@ export interface TinymistSidecarProvider extends DocumentIntelligenceProvider {
   inspectMermaid(request: MermaidEditorRangeRequest): Promise<MermaidEditorInspection>
   prepareMermaidEdit(request: PrepareMermaidEditRequest): Promise<SourceEditPlan>
   prepareDocumentSetup(request: PrepareDocumentSetupRequest): Promise<SourceEditPlan>
+  preparePreambleInsertion(request: PreparePreambleInsertionRequest): Promise<SourceEditPlan>
   preparePackagePrefix(request: PreparePackagePrefixRequest): Promise<SourceEditPlan>
   inspectTheoremInsertion(
     request: InspectTheoremInsertionRequest
@@ -258,6 +261,9 @@ export interface TinymistSidecarClient {
   prepareDocumentSetup(request: {
     workspace: WorkspaceState
   } & PrepareDocumentSetupRequest): Promise<SourceEditPlan>
+  preparePreambleInsertion(
+    request: { workspace: WorkspaceState } & PreparePreambleInsertionRequest
+  ): Promise<SourceEditPlan>
   preparePackagePrefix(request: {
     workspace: WorkspaceState
   } & PreparePackagePrefixRequest): Promise<SourceEditPlan>
@@ -476,6 +482,11 @@ export function createTinymistSidecarProvider(
 
     async prepareDocumentSetup(request) {
       const response = await runQuery({ kind: 'prepareDocumentSetup', ...request })
+      return convertSourceEditPlanResponse(options.workspace, request.filePath, response)
+    },
+
+    async preparePreambleInsertion(request) {
+      const response = await runQuery({ kind: 'preparePreambleInsertion', ...request })
       return convertSourceEditPlanResponse(options.workspace, request.filePath, response)
     },
 
@@ -753,6 +764,11 @@ export function createTinymistSidecarClient(
 
     async prepareDocumentSetup({ workspace, ...request }) {
       const response = await runQuery(workspace, { kind: 'prepareDocumentSetup', ...request })
+      return convertSourceEditPlanResponse(workspace, request.filePath, response)
+    },
+
+    async preparePreambleInsertion({ workspace, ...request }) {
+      const response = await runQuery(workspace, { kind: 'preparePreambleInsertion', ...request })
       return convertSourceEditPlanResponse(workspace, request.filePath, response)
     },
 

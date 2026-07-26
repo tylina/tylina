@@ -1,21 +1,36 @@
+.documentChromeSurface {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
 .appTitlebar {
-  position: fixed;
+  position: absolute;
   top: 0;
   right: 0;
   left: 0;
   z-index: 10;
   display: flex;
   align-items: flex-start;
-  justify-content: flex-end;
   height: 46px;
   padding: 8px 8px 0;
   pointer-events: none;
 }
 
+.appTitlebar[data-dock='left'] {
+  justify-content: flex-start;
+}
+
+.appTitlebar[data-dock='right'] {
+  justify-content: flex-end;
+}
+
 .appTitlebarControls {
   display: flex;
   gap: 4px;
-  margin-left: auto;
   pointer-events: none;
 }
 
@@ -42,16 +57,16 @@
     border-color 120ms ease;
 }
 
-.app[data-titlebar-revealed='true'] .workspaceSidebarTopToggle,
+.documentChromeSurface[data-titlebar-revealed='true'] .workspaceSidebarTopToggle,
 .workspaceSidebarTopToggle:hover,
 .workspaceSidebarTopToggle:focus-visible,
-.app[data-titlebar-revealed='true'] .historyButton,
+.documentChromeSurface[data-titlebar-revealed='true'] .historyButton,
 .historyButton:hover,
 .historyButton:focus-visible,
-.app[data-titlebar-revealed='true'] .slidesModeButton,
+.documentChromeSurface[data-titlebar-revealed='true'] .slidesModeButton,
 .slidesModeButton:hover,
 .slidesModeButton:focus-visible,
-.app[data-titlebar-revealed='true'] .modeButton,
+.documentChromeSurface[data-titlebar-revealed='true'] .modeButton,
 .modeButton:hover,
 .modeButton:focus-visible {
   border-color: var(--tylina-border);

@@ -81,6 +81,8 @@ export const DOCUMENT_INTELLIGENCE_CHANNELS = {
   inspectLink: 'tylina:document-intelligence:inspect-link',
   prepareLinkEdit: 'tylina:document-intelligence:prepare-link-edit',
   prepareDocumentSetup: 'tylina:document-intelligence:prepare-document-setup',
+  preparePreambleInsertion:
+    'tylina:document-intelligence:prepare-preamble-insertion',
   preparePackagePrefix: 'tylina:document-intelligence:prepare-package-prefix',
   inspectTheoremInsertion: 'tylina:document-intelligence:inspect-theorem-insertion',
   prepareTheoremInsertion: 'tylina:document-intelligence:prepare-theorem-insertion',
@@ -261,6 +263,12 @@ export interface PrepareDocumentSetupRequest {
   model: DocumentSetupModel
 }
 
+export interface PreparePreambleInsertionRequest {
+  workspace: WorkspaceState
+  filePath: string
+  preamble: string
+}
+
 export interface PreparePackagePrefixRequest {
   workspace: WorkspaceState
   filePath: string
@@ -393,6 +401,9 @@ export interface TylinaApi {
     inspectLink(request: InspectLinkRequest): Promise<LinkEditorInspection | null>
     prepareLinkEdit(request: PrepareLinkEditRequest): Promise<SourceEditPlan>
     prepareDocumentSetup(request: PrepareDocumentSetupRequest): Promise<SourceEditPlan>
+    preparePreambleInsertion(
+      request: PreparePreambleInsertionRequest
+    ): Promise<SourceEditPlan>
     preparePackagePrefix(request: PreparePackagePrefixRequest): Promise<SourceEditPlan>
     inspectTheoremInsertion(
       request: InspectTheoremInsertionRequest

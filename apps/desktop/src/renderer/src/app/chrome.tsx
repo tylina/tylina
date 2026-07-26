@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { JSX, PointerEvent as ReactPointerEvent } from 'react'
+import type { JSX, PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import {
   IconColumns2,
   IconHistory,
@@ -17,9 +17,26 @@ const nextProductMode: Record<Mode, Mode> = {
   split: 'document'
 }
 
+export type AppTitlebarDock = 'left' | 'right'
+
 export function createWindowDocumentTitle(activeWorkspaceTitle: string): string {
   const title = activeWorkspaceTitle.trim()
   return title || 'Untitled'
+}
+
+export function resolveAppTitlebarDock(
+  clientX: number,
+  clientY: number,
+  viewportWidth: number
+): AppTitlebarDock | null {
+  if (clientY < 0) return null
+  if (clientY <= 58) {
+    return clientX <= viewportWidth / 2 ? 'left' : 'right'
+  }
+  if (clientY > 82) return null
+  if (clientX <= 168) return 'left'
+  if (clientX >= Math.max(0, viewportWidth - 168)) return 'right'
+  return null
 }
 
 export function isPointerNearAppTitlebar(
@@ -27,25 +44,20 @@ export function isPointerNearAppTitlebar(
   clientY: number,
   viewportWidth: number
 ): boolean {
-  if (clientY < 0) {
-    return false
-  }
-
-  if (clientY <= 58) {
-    return true
-  }
-
-  return clientY <= 82 && clientX >= Math.max(0, viewportWidth - 168)
+  return resolveAppTitlebarDock(clientX, clientY, viewportWidth) !== null
 }
 
 export interface AppTitlebarChromeState {
   isTitlebarChromeRevealed: boolean
+  titlebarChromeDock: AppTitlebarDock
   handleAppPointerMove: (event: ReactPointerEvent<HTMLElement>) => void
   handleAppPointerLeave: () => void
 }
 
 export function useAppTitlebarChrome(): AppTitlebarChromeState {
   const [isTitlebarChromeRevealed, setIsTitlebarChromeRevealed] = useState(false)
+  const [titlebarChromeDock, setTitlebarChromeDock] =
+    useState<AppTitlebarDock>('right')
   const titlebarRevealTimeoutRef = useRef<number | null>(null)
 
   const scheduleTitlebarHide = (delayMs: number): void => {
@@ -74,8 +86,16 @@ export function useAppTitlebarChrome(): AppTitlebarChromeState {
 
   return {
     isTitlebarChromeRevealed,
+    titlebarChromeDock,
     handleAppPointerMove(event) {
-      if (isPointerNearAppTitlebar(event.clientX, event.clientY, window.innerWidth)) {
+      const bounds = event.currentTarget.getBoundingClientRect()
+      const dock = resolveAppTitlebarDock(
+        event.clientX - bounds.left,
+        event.clientY - bounds.top,
+        bounds.width
+      )
+      if (dock) {
+        setTitlebarChromeDock(dock)
         revealTitlebarChrome()
         return
       }
@@ -91,6 +111,7 @@ export function useAppTitlebarChrome(): AppTitlebarChromeState {
 }
 
 export interface AppTitlebarProps {
+  dock: AppTitlebarDock
   editorMode: Mode
   isWorkspaceSidebarCollapsed: boolean
   isWorkspaceHistoryAvailable: boolean
@@ -101,7 +122,32 @@ export interface AppTitlebarProps {
   onSwitchMode: (mode: Mode) => void
 }
 
+export function DocumentChromeSurface({
+  children,
+  chromeEnabled,
+  ...titlebarProps
+}: Omit<AppTitlebarProps, 'dock'> & {
+  children: ReactNode
+  chromeEnabled: boolean
+}): JSX.Element {
+  const chrome = useAppTitlebarChrome()
+  return (
+    <div
+      className="documentChromeSurface"
+      data-titlebar-revealed={chrome.isTitlebarChromeRevealed ? 'true' : 'false'}
+      onPointerMove={chrome.handleAppPointerMove}
+      onPointerLeave={chrome.handleAppPointerLeave}
+    >
+      {chromeEnabled ? (
+        <AppTitlebar dock={chrome.titlebarChromeDock} {...titlebarProps} />
+      ) : null}
+      {children}
+    </div>
+  )
+}
+
 export function AppTitlebar({
+  dock,
   editorMode,
   isWorkspaceSidebarCollapsed,
   isWorkspaceHistoryAvailable,
@@ -112,51 +158,58 @@ export function AppTitlebar({
   onSwitchMode
 }: AppTitlebarProps): JSX.Element {
   const { t } = useI18n()
+  const controls = [
+    <button
+      className="slidesModeButton"
+      type="button"
+      title={t(isSlidesModeEnabled ? 'slides.exit' : 'menu.slidesMode')}
+      aria-label={t(isSlidesModeEnabled ? 'slides.exit' : 'menu.slidesMode')}
+      aria-pressed={isSlidesModeEnabled}
+      onClick={onToggleSlidesMode}
+      key="slides"
+    >
+      <IconPresentation size={17} stroke={1.8} aria-hidden="true" />
+    </button>,
+    <button
+      className="historyButton"
+      type="button"
+      title={t('history.title')}
+      aria-label={t('history.title')}
+      disabled={!isWorkspaceHistoryAvailable}
+      onClick={onShowWorkspaceHistory}
+      key="history"
+    >
+      <IconHistory size={17} stroke={1.8} aria-hidden="true" />
+    </button>,
+    <button
+      className="modeButton"
+      type="button"
+      title={t('chrome.modeTitle', { mode: editorMode })}
+      aria-label={t('chrome.modeLabel', { mode: editorMode })}
+      onClick={() => onSwitchMode(nextProductMode[editorMode])}
+      key="mode"
+    >
+      <IconColumns2 size={17} stroke={1.8} aria-hidden="true" />
+    </button>,
+    <button
+      className="workspaceSidebarTopToggle"
+      type="button"
+      title={t(isWorkspaceSidebarCollapsed ? 'workspace.open' : 'workspace.close')}
+      aria-label={t(isWorkspaceSidebarCollapsed ? 'workspace.open' : 'workspace.close')}
+      onClick={onToggleWorkspaceSidebar}
+      key="sidebar"
+    >
+      {isWorkspaceSidebarCollapsed ? (
+        <IconLayoutSidebarLeftExpand size={17} stroke={1.8} aria-hidden="true" />
+      ) : (
+        <IconLayoutSidebarLeftCollapse size={17} stroke={1.8} aria-hidden="true" />
+      )}
+    </button>
+  ]
   return (
-    <div className="appTitlebar" aria-label={t('chrome.controls')}>
+    <div className="appTitlebar" data-dock={dock} aria-label={t('chrome.controls')}>
       <div className="appTitlebarControls">
-        <button
-          className="slidesModeButton"
-          type="button"
-          title={t(isSlidesModeEnabled ? 'slides.exit' : 'menu.slidesMode')}
-          aria-label={t(isSlidesModeEnabled ? 'slides.exit' : 'menu.slidesMode')}
-          aria-pressed={isSlidesModeEnabled}
-          onClick={onToggleSlidesMode}
-        >
-          <IconPresentation size={17} stroke={1.8} aria-hidden="true" />
-        </button>
-        <button
-          className="historyButton"
-          type="button"
-          title={t('history.title')}
-          aria-label={t('history.title')}
-          disabled={!isWorkspaceHistoryAvailable}
-          onClick={onShowWorkspaceHistory}
-        >
-          <IconHistory size={17} stroke={1.8} aria-hidden="true" />
-        </button>
-        <button
-          className="workspaceSidebarTopToggle"
-          type="button"
-          title={t(isWorkspaceSidebarCollapsed ? 'workspace.open' : 'workspace.close')}
-          aria-label={t(isWorkspaceSidebarCollapsed ? 'workspace.open' : 'workspace.close')}
-          onClick={onToggleWorkspaceSidebar}
-        >
-          {isWorkspaceSidebarCollapsed ? (
-            <IconLayoutSidebarLeftExpand size={17} stroke={1.8} aria-hidden="true" />
-          ) : (
-            <IconLayoutSidebarLeftCollapse size={17} stroke={1.8} aria-hidden="true" />
-          )}
-        </button>
-        <button
-          className="modeButton"
-          type="button"
-          title={t('chrome.modeTitle', { mode: editorMode })}
-          aria-label={t('chrome.modeLabel', { mode: editorMode })}
-          onClick={() => onSwitchMode(nextProductMode[editorMode])}
-        >
-          <IconColumns2 size={17} stroke={1.8} aria-hidden="true" />
-        </button>
+        {dock === 'left' ? [...controls].reverse() : controls}
       </div>
     </div>
   )

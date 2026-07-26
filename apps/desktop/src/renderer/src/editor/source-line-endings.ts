@@ -1,5 +1,9 @@
 import type { SourceSelection } from './source-pane'
 
+export function detectSourceLineEnding(text: string): '\n' | '\r\n' {
+  return text.includes('\r\n') ? '\r\n' : '\n'
+}
+
 export function normalizeSourceLineEndings(
   text: string,
   lineEnding: string

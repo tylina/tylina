@@ -6,6 +6,59 @@ import { dispatchKey } from './source-interactions.mjs'
 
 const PRIMARY_SHIFT_MODIFIERS = process.platform === 'darwin' ? 12 : 10
 
+export async function verifyFontBrowserQuickInsert(client) {
+  await evaluateCdp(client, `(() => {
+    const input = document.querySelector(
+      'textarea[data-testid="document-input-bridge"]'
+    )
+    if (!(input instanceof HTMLTextAreaElement)) {
+      throw new Error('Missing Document input bridge before Quick Insert')
+    }
+    input.focus({ preventScroll: true })
+  })()`)
+  await dispatchKey(client, {
+    key: 'I',
+    code: 'KeyI',
+    windowsVirtualKeyCode: 73,
+    modifiers: PRIMARY_SHIFT_MODIFIERS
+  })
+  await waitForCdpValue(
+    client,
+    `Boolean(document.querySelector('.quickInsertSearch input'))`,
+    { timeoutMs: 3_000, description: 'Quick Insert search before Fonts' }
+  )
+  await client.send('Input.insertText', { text: 'font settings' })
+  await waitForCdpValue(
+    client,
+    `document.querySelectorAll('[role="option"]').length === 1 &&
+      document.querySelector('[role="option"]')?.id === 'quick-insert-font-settings'`,
+    { timeoutMs: 3_000, description: 'Fonts option in Quick Insert' }
+  )
+  await dispatchKey(client, {
+    key: 'Enter',
+    code: 'Enter',
+    windowsVirtualKeyCode: 13
+  })
+  await waitForCdpValue(
+    client,
+    `Boolean(document.querySelector('.fontBrowser')) &&
+      !document.querySelector('.quickInsertPalette')`,
+    { timeoutMs: 3_000, description: 'Fonts modal opened from Quick Insert' }
+  )
+  await evaluateCdp(client, `(() => {
+    const button = document.querySelector('.fontBrowser .editorToolHeader button')
+    if (!(button instanceof HTMLButtonElement)) {
+      throw new Error('Missing Fonts close button')
+    }
+    button.click()
+  })()`)
+  await waitForCdpValue(
+    client,
+    `!document.querySelector('.fontBrowser')`,
+    { timeoutMs: 3_000, description: 'Fonts modal to close after Quick Insert check' }
+  )
+}
+
 export async function measureSymbolPaletteInsertions(client, sampleCount) {
   const paletteOpenedAt = await evaluateCdp(client, `(() => {
     const input = document.querySelector(

@@ -236,6 +236,9 @@ describe('desktop document intelligence service', () => {
       })),
       prepareLinkEdit: vi.fn(async () => ({ replacement: '#link("url")[title]' })),
       prepareDocumentSetup: vi.fn(async () => ({ replacement: '#set page(paper: "a4")' })),
+      preparePreambleInsertion: vi.fn(async () => ({
+        replacement: '#set text(font: "Libertinus Serif")'
+      })),
       preparePackagePrefix: vi.fn(async () => ({ replacement: '#import "@preview/cetz:0.5.2"' })),
       inspectTheoremInsertion: vi.fn(async () => ({ bindingAvailable: false })),
       prepareTheoremInsertion: vi.fn(async () => ({ replacement: '#theorem[Title][Body]' })),
@@ -495,6 +498,21 @@ describe('desktop document intelligence service', () => {
       )
     ).resolves.toEqual({ replacement: '#set page(paper: "a4")' })
     expect(service.prepareDocumentSetup).toHaveBeenCalledWith(documentSetupRequest)
+
+    const preambleInsertionRequest = {
+      workspace,
+      filePath: mainFilePath,
+      preamble: '#set text(font: "Libertinus Serif")'
+    }
+    await expect(
+      handlers.get(DOCUMENT_INTELLIGENCE_CHANNELS.preparePreambleInsertion)?.(
+        {},
+        preambleInsertionRequest
+      )
+    ).resolves.toEqual({ replacement: '#set text(font: "Libertinus Serif")' })
+    expect(service.preparePreambleInsertion).toHaveBeenCalledWith(
+      preambleInsertionRequest
+    )
 
     const mathInsertionRequest = {
       workspace,

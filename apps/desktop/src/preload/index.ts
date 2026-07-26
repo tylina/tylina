@@ -411,6 +411,12 @@ const api: TylinaApi = {
     prepareDocumentSetup(request) {
       return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.prepareDocumentSetup, request)
     },
+    preparePreambleInsertion(request) {
+      return ipcRenderer.invoke(
+        DOCUMENT_INTELLIGENCE_CHANNELS.preparePreambleInsertion,
+        request
+      )
+    },
     preparePackagePrefix(request) {
       return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.preparePackagePrefix, request)
     },

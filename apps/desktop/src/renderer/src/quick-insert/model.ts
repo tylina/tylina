@@ -17,6 +17,7 @@ export type QuickInsertIcon =
   | 'link'
   | 'label'
   | 'reference'
+  | 'font'
   | 'package'
   | 'document-settings'
   | 'symbols'
@@ -31,6 +32,7 @@ export type QuickInsertAction =
         | 'table'
         | 'mermaid'
         | 'quiver'
+        | 'font-browser'
         | 'document-setup'
         | 'package-prefix'
         | 'theorem'
@@ -122,6 +124,13 @@ const SPECS: readonly QuickInsertSpec[] = [
   ),
   tool('mermaid', 'menu.mermaidDiagram', 'mermaid flowchart sequence diagram 流程图 时序图', 'mermaid', 'mermaid'),
   tool('quiver', 'menu.commutativeDiagram', 'quiver fletcher commutative diagram 交换图', 'quiver', 'quiver'),
+  tool(
+    'font-settings',
+    'menu.fonts',
+    'font fonts settings typography typeface family text 字体 字体设置 字体家族 排版',
+    'font',
+    'font-browser'
+  ),
   tool(
     'document-setup',
     'menu.documentSetup',

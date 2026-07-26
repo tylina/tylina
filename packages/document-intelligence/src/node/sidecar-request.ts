@@ -18,6 +18,7 @@ import type {
   MermaidEditorRangeRequest,
   InspectTheoremInsertionRequest,
   PrepareDocumentSetupRequest,
+  PreparePreambleInsertionRequest,
   PreparePackagePrefixRequest,
   PrepareMathInsertionRequest,
   PrepareMermaidEditRequest,
@@ -136,6 +137,7 @@ export type SidecarQuery =
   | ({ kind: 'inspectMermaid' } & MermaidEditorRangeRequest)
   | ({ kind: 'prepareMermaidEdit' } & PrepareMermaidEditRequest)
   | ({ kind: 'prepareDocumentSetup' } & PrepareDocumentSetupRequest)
+  | ({ kind: 'preparePreambleInsertion' } & PreparePreambleInsertionRequest)
   | ({ kind: 'preparePackagePrefix' } & PreparePackagePrefixRequest)
   | ({ kind: 'inspectTheoremInsertion' } & InspectTheoremInsertionRequest)
   | ({ kind: 'prepareTheoremInsertion' } & PrepareTheoremInsertionRequest)

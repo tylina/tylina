@@ -240,6 +240,12 @@ pub(crate) enum QueryInput {
         file_path: String,
         model: DocumentSetupModel,
     },
+    #[serde(rename = "preparePreambleInsertion")]
+    PreparePreambleInsertion {
+        #[serde(rename = "filePath")]
+        file_path: String,
+        preamble: String,
+    },
     #[serde(rename = "preparePackagePrefix")]
     PreparePackagePrefix {
         #[serde(rename = "filePath")]

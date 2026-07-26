@@ -62,6 +62,7 @@ type VisualTools = Pick<
   | 'table'
   | 'mermaid'
   | 'quiver'
+  | 'fontPreamble'
   | 'documentSetup'
   | 'packagePrefix'
   | 'theorem'
@@ -82,6 +83,7 @@ const ICONS: Record<QuickInsertIcon, Icon> = {
   link: IconLink,
   label: IconTag,
   reference: IconAt,
+  font: IconTypography,
   package: IconPackage,
   'document-settings': IconFileSettings,
   symbols: IconOmega,
@@ -506,6 +508,7 @@ function executeQuickInsertAction(
     table: visualTools.table,
     mermaid: visualTools.mermaid,
     quiver: visualTools.quiver,
+    'font-browser': { open: visualTools.fontPreamble.openBrowser },
     'document-setup': visualTools.documentSetup,
     'package-prefix': visualTools.packagePrefix,
     theorem: visualTools.theorem

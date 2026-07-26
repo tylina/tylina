@@ -31,6 +31,7 @@ describe('quick insert runtime', () => {
     const stopDocumentReuse = vi.fn()
     const onInsertMarkup = vi.fn()
     const openMath = vi.fn()
+    const openFonts = vi.fn()
     const openSymbols = vi.fn()
     const documentReuse = createDocumentReuseController()
     const container = document.createElement('div')
@@ -53,6 +54,7 @@ describe('quick insert runtime', () => {
           table: { open: vi.fn() },
           mermaid: { open: vi.fn() },
           quiver: { open: vi.fn() },
+          fontPreamble: { openBrowser: openFonts },
           documentSetup: { open: vi.fn() }
         } as never}
         symbolPalette={{ open: openSymbols }}
@@ -88,6 +90,12 @@ describe('quick insert runtime', () => {
     await enterSearch(input, 'symbol picker')
     act(() => input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })))
     expect(openSymbols).toHaveBeenCalledOnce()
+
+    act(() => show())
+    input = container.querySelector<HTMLInputElement>('.quickInsertSearch input')!
+    await enterSearch(input, 'font settings')
+    act(() => input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })))
+    expect(openFonts).toHaveBeenCalledOnce()
 
     act(() => show())
     input = container.querySelector<HTMLInputElement>('.quickInsertSearch input')!

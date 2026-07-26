@@ -74,6 +74,43 @@ impl Default for DocumentSetupModel {
 }
 
 impl CompiledMappingSnapshot {
+    pub fn prepare_preamble_insertion(
+        &self,
+        file_path: impl AsRef<Path>,
+        preamble: &str,
+    ) -> Result<SourceEditPlan, SourceMappingError> {
+        if preamble.trim().is_empty() {
+            return Err(SourceMappingError::new(
+                "preamble insertion source must not be empty",
+            ));
+        }
+        if preamble.chars().count() > 65_536 {
+            return Err(SourceMappingError::new(
+                "preamble insertion source is too long",
+            ));
+        }
+
+        let file_path = file_path.as_ref();
+        let source = self
+            .artifact
+            .world()
+            .source_by_path(file_path)
+            .map_err(|error| {
+                SourceMappingError::new(format!("failed to resolve source: {error}"))
+            })?;
+        let prefix = self.document_prefix_range(file_path)?;
+        let insertion_offset = prefix.end.offset;
+        Ok(SourceEditPlan {
+            replacement: surround_for_prefix_insertion(source.text(), insertion_offset, preamble),
+            blank_preview_source: None,
+            trailing_separator: None,
+            selection_offset: None,
+            replace_start_offset: Some(insertion_offset),
+            replace_end_offset: Some(insertion_offset),
+            document_input_state: None,
+        })
+    }
+
     pub fn prepare_document_setup(
         &self,
         file_path: impl AsRef<Path>,
@@ -259,6 +296,33 @@ mod tests {
         assert_eq!(plan.replace_end_offset, Some(insertion));
         assert!(insertion > source.find("#import").unwrap());
         assert!(insertion <= source.find("= Existing").unwrap());
+        let edited = format!(
+            "{}{}{}",
+            &source[..insertion],
+            plan.replacement,
+            &source[insertion..]
+        );
+        let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE)
+            .with_file(MAIN_FILE, edited)
+            .with_file("/workspace/lib.typ", "#let helper = 1");
+        TinymistSourceMapper::compile(workspace).expect("edited source should compile");
+    }
+
+    #[test]
+    fn arbitrary_preamble_is_inserted_at_the_semantic_prefix_end() {
+        let source = "// Configuration\n#import \"lib.typ\": *\n\n= Existing heading\n";
+        let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE)
+            .with_file(MAIN_FILE, source)
+            .with_file("/workspace/lib.typ", "#let helper = 1");
+        let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+        let plan = snapshot
+            .prepare_preamble_insertion(MAIN_FILE, r#"#set text(font: "Libertinus Serif")"#)
+            .expect("preamble plan should generate");
+        let insertion = plan.replace_start_offset.expect("insertion offset");
+        assert_eq!(plan.replace_end_offset, Some(insertion));
+        assert!(insertion > source.find("#import").unwrap());
+        assert!(insertion <= source.find("= Existing").unwrap());
+
         let edited = format!(
             "{}{}{}",
             &source[..insertion],

@@ -65,3 +65,47 @@ test('prepares document setup at the real semantic prefix boundary with UTF-16 o
     client.dispose()
   }
 }, 60_000)
+
+test('prepares an arbitrary preamble insertion at the real semantic prefix boundary', async () => {
+  const source = '// 😀 configuration\n#import "lib.typ": helper\n\n= Heading\n#helper'
+  const workspace = createWorkspaceState({
+    rootPath: '/workspace',
+    mainFilePath,
+    files: {
+      [mainFilePath]: source,
+      '/workspace/lib.typ': '#let helper = [Ready]'
+    }
+  })
+  const client = createTinymistSidecarClient({
+    command: 'cargo',
+    args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+    cwd: repoRootPath
+  })
+
+  try {
+    const preamble = '#set text(font: "Libertinus Serif")'
+    const plan = await client.preparePreambleInsertion({
+      workspace,
+      filePath: mainFilePath,
+      preamble
+    })
+    expect(plan.replaceStartOffset).toBe(plan.replaceEndOffset)
+    expect(plan.replaceStartOffset).toBeGreaterThan(source.indexOf('#import'))
+    expect(plan.replaceStartOffset).toBeLessThanOrEqual(source.indexOf('= Heading'))
+    expect(plan.replacement).toContain(preamble)
+
+    const start = plan.replaceStartOffset ?? 0
+    const end = plan.replaceEndOffset ?? start
+    const editedWorkspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: source.slice(0, start) + plan.replacement + source.slice(end),
+        '/workspace/lib.typ': '#let helper = [Ready]'
+      }
+    })
+    await expect(client.compileToSvgPages({ workspace: editedWorkspace })).resolves.toHaveLength(1)
+  } finally {
+    client.dispose()
+  }
+}, 60_000)
