@@ -1,9 +1,11 @@
 import { URI } from 'vscode-uri'
 
+import { createWorkspaceFileUri } from '../../../shared/workspace-path'
+
 const UNTITLED_SCHEME = 'untitled'
 
 export function createSourceEditorFileUri(filePath: string): string {
-  return URI.file(filePath).toString()
+  return createWorkspaceFileUri(filePath)
 }
 
 export function createSourceEditorUntitledUri(path: string): string {

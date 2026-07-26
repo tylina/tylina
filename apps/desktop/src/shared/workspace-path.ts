@@ -18,15 +18,19 @@ export function createWorkspacePathKey(path: string): string {
   }).toString()
 }
 
+export function createWorkspaceFileUri(path: string): string {
+  return createCanonicalFileUri(path).toString()
+}
+
 export function createWorkspacePathBasename(path: string): string {
-  return Utils.basename(URI.file(path))
+  return Utils.basename(createCanonicalFileUri(path))
 }
 
 export function createWorkspacePathParent(path: string): string {
   if (!isAbsoluteWorkspacePath(path) && !path.includes('/') && !path.includes('\\')) {
     return ''
   }
-  return restoreWorkspacePathStyle(path, Utils.dirname(URI.file(path)))
+  return restoreWorkspacePathStyle(path, Utils.dirname(createCanonicalFileUri(path)))
 }
 
 export function createWorkspacePathRelative({
@@ -77,7 +81,7 @@ export function createWorkspacePathChild({
     return createVirtualWorkspacePath({ rootPath, relativePath })
   }
 
-  const child = Utils.joinPath(URI.file(rootPath), ...relativePath.split('/'))
+  const child = Utils.joinPath(createCanonicalFileUri(rootPath), ...relativePath.split('/'))
   return restoreWorkspacePathStyle(rootPath, child)
 }
 
@@ -99,6 +103,24 @@ export function createWorkspacePathSegments(path: string): string[] {
 }
 
 function createCanonicalFileUri(path: string): URI {
+  if (isWindowsDrivePath(path)) {
+    return URI.from({
+      scheme: 'file',
+      path: `/${createPortableWindowsPath(path)}`
+    })
+  }
+  if (isWindowsUncPath(path)) {
+    const portablePath = createPortableWindowsPath(path)
+    const authorityAndPath = portablePath.slice(2)
+    const authorityEnd = authorityAndPath.indexOf('/')
+    return URI.from({
+      scheme: 'file',
+      authority: authorityEnd < 0
+        ? authorityAndPath
+        : authorityAndPath.slice(0, authorityEnd),
+      path: authorityEnd < 0 ? '/' : authorityAndPath.slice(authorityEnd)
+    })
+  }
   return URI.parse(URI.file(path).toString())
 }
 
@@ -117,12 +139,32 @@ function isAbsoluteWorkspacePath(path: string): boolean {
 function isWindowsWorkspacePath(path: string, resource: URI): boolean {
   return (
     resource.authority.length > 0 ||
-    (
-      path.length >= 3 &&
-      path[1] === ':' &&
-      (path[2] === '/' || path[2] === '\\')
-    )
+    isWindowsDrivePath(path)
   )
+}
+
+function isWindowsDrivePath(path: string): boolean {
+  return (
+    path.length >= 3 &&
+    path[1] === ':' &&
+    isWindowsPathSeparator(path[2] ?? '')
+  )
+}
+
+function isWindowsUncPath(path: string): boolean {
+  return (
+    path.length >= 2 &&
+    isWindowsPathSeparator(path[0] ?? '') &&
+    path[1] === path[0]
+  )
+}
+
+function isWindowsPathSeparator(character: string): boolean {
+  return character === '/' || character === '\\'
+}
+
+function createPortableWindowsPath(path: string): string {
+  return path.split('\\').join('/')
 }
 
 function comparePathComponent(left: string, right: string, caseInsensitive: boolean): number {
