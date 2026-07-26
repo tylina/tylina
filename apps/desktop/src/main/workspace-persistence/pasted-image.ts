@@ -1,5 +1,14 @@
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
-import { basename, dirname, extname, join, posix, relative, resolve } from 'node:path'
+import {
+  basename,
+  dirname,
+  extname,
+  join,
+  posix,
+  relative,
+  resolve,
+  sep
+} from 'node:path'
 
 import type {
   WorkspacePastedImageDiscardRequest,
@@ -10,6 +19,10 @@ import { createDraftDirectoryPath, createDraftIdFromRootPath, createDraftStorage
 import { isNodeErrorCode } from './normalization'
 import { isPathInsideWorkspace, isSafeWorkspaceEntryName } from './path-boundary'
 import { preferredExtensionForImageMimeType } from '../../shared/image-types'
+import {
+  createVirtualWorkspacePath,
+  createVirtualWorkspaceRelativePath
+} from '../../shared/virtual-workspace-path'
 
 const MAX_PASTED_IMAGE_BYTES = 32 * 1024 * 1024
 export async function writePastedWorkspaceImage({
@@ -91,27 +104,34 @@ function createPastedImageLocation({
   draftsDirPath: string
 }): PastedImageLocation {
   if (isUntitledDraftRootPath(rootPath)) {
-    const normalizedRootPath = normalizeVirtualPath(rootPath)
-    const normalizedSourceFilePath = normalizeVirtualPath(sourceFilePath)
-    if (!isVirtualPathInside(normalizedRootPath, normalizedSourceFilePath)) {
+    if (createVirtualWorkspaceRelativePath({
+      rootPath,
+      path: sourceFilePath
+    }) === null) {
       throw new Error('Clipboard image source file is outside the draft workspace')
     }
     const dirPath = createDraftDirectoryPath(
       draftsDirPath,
-      createDraftIdFromRootPath(normalizedRootPath)
+      createDraftIdFromRootPath(rootPath)
     )
-    const assetsVirtualPath = `${normalizedRootPath}/assets`
+    const assetsVirtualPath = createVirtualWorkspacePath({
+      rootPath,
+      relativePath: 'assets'
+    })
     const assetsStoragePath = createDraftStoragePath({
       dirPath,
-      rootPath: normalizedRootPath,
+      rootPath,
       virtualPath: assetsVirtualPath
     })
     if (!assetsStoragePath) throw new Error('Could not resolve the draft assets directory')
     return {
       assetsStoragePath,
-      createResourcePath: (fileName) => `${assetsVirtualPath}/${fileName}`,
+      createResourcePath: (fileName) => createVirtualWorkspacePath({
+        rootPath,
+        relativePath: `assets/${fileName}`
+      }),
       createRelativePath: (resourcePath) =>
-        posix.relative(posix.dirname(normalizedSourceFilePath), resourcePath)
+        posix.relative(posix.dirname(sourceFilePath), resourcePath)
     }
   }
 
@@ -129,7 +149,7 @@ function createPastedImageLocation({
     assetsStoragePath,
     createResourcePath: (fileName) => join(assetsStoragePath, fileName),
     createRelativePath: (resourcePath) =>
-      relative(dirname(normalizedSourceFilePath), resourcePath).replaceAll('\\', '/')
+      relative(dirname(normalizedSourceFilePath), resourcePath).split(sep).join(posix.sep)
   }
 }
 
@@ -143,17 +163,18 @@ function createPastedImageStoragePath({
   draftsDirPath: string
 }): string | null {
   if (isUntitledDraftRootPath(rootPath)) {
-    const normalizedRootPath = normalizeVirtualPath(rootPath)
-    const normalizedResourcePath = normalizeVirtualPath(resourcePath)
-    const assetsVirtualPath = `${normalizedRootPath}/assets`
-    if (!isVirtualPathInside(assetsVirtualPath, normalizedResourcePath)) return null
+    const relativePath = createVirtualWorkspaceRelativePath({
+      rootPath,
+      path: resourcePath
+    })
+    if (!relativePath?.startsWith('assets/')) return null
     return createDraftStoragePath({
       dirPath: createDraftDirectoryPath(
         draftsDirPath,
-        createDraftIdFromRootPath(normalizedRootPath)
+        createDraftIdFromRootPath(rootPath)
       ),
-      rootPath: normalizedRootPath,
-      virtualPath: normalizedResourcePath
+      rootPath,
+      virtualPath: resourcePath
     })
   }
 
@@ -195,12 +216,4 @@ function decodeImageBase64(value: string): Buffer {
     throw new Error('Clipboard image data is not valid base64')
   }
   return contents
-}
-
-function normalizeVirtualPath(path: string): string {
-  return path.replaceAll('\\', '/').replace(/\/+$/u, '') || '/'
-}
-
-function isVirtualPathInside(rootPath: string, path: string): boolean {
-  return path === rootPath || path.startsWith(`${rootPath}/`)
 }

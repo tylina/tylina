@@ -85,4 +85,36 @@ describe('document input bridge', () => {
       action: 'ignore-active-composition-input'
     })
   })
+
+  test('does not turn an IME confirmation Enter into a document line break', () => {
+    expect(
+      resolveDocumentInputBridgeNonComposingInput({
+        inputType: 'insertLineBreak',
+        eventData: '',
+        currentValue: '\n',
+        compositionActive: false,
+        compositionJustEnded: true,
+        compositionCommitText: '中',
+        hasSourceSelection: true
+      })
+    ).toEqual({
+      action: 'ignore'
+    })
+  })
+
+  test('leaves native line-break input to the keydown command route', () => {
+    expect(
+      resolveDocumentInputBridgeNonComposingInput({
+        inputType: 'insertParagraph',
+        eventData: '',
+        currentValue: '\n',
+        compositionActive: false,
+        compositionJustEnded: false,
+        compositionCommitText: null,
+        hasSourceSelection: true
+      })
+    ).toEqual({
+      action: 'ignore'
+    })
+  })
 })

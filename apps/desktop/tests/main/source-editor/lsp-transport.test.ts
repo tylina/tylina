@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { PassThrough, Writable } from 'node:stream'
+import { fileURLToPath } from 'node:url'
 
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
@@ -15,7 +16,7 @@ import {
   type SpawnedLspProcess
 } from '../../../src/main/source-editor/lsp-transport'
 
-const repoRootPath = decodeURIComponent(new URL('../../../../../', import.meta.url).pathname)
+const repoRootPath = fileURLToPath(new URL('../../../../../', import.meta.url))
 
 describe('source editor LSP transport', () => {
   afterEach(() => {

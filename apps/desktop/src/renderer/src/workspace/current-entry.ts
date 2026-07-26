@@ -1,4 +1,6 @@
 import type { PersistedRecentEntry } from '../../../shared/workspace-persistence'
+import { isVirtualWorkspaceRootPath } from '../../../shared/virtual-workspace-path'
+import { createWorkspacePathBasename } from '../../../shared/workspace-path'
 
 export interface ActiveWorkspaceIdentity {
   rootPath: string | undefined
@@ -36,12 +38,14 @@ export function createActiveWorkspaceTitle({
     return createRecentEntryTitle(activeEntry, locale)
   }
 
-  if (isUntitledDraftRootPath(identity.rootPath)) {
+  if (isVirtualWorkspaceRootPath(identity.rootPath ?? '')) {
     return createDefaultDraftTitle(locale)
   }
 
   const fallbackPath = identity.mainFilePath ?? identity.rootPath
-  return fallbackPath ? basename(fallbackPath) || 'Untitled' : 'Untitled'
+  return fallbackPath
+    ? createWorkspacePathBasename(fallbackPath) || 'Untitled'
+    : 'Untitled'
 }
 
 export function createRecentEntryTitle(entry: PersistedRecentEntry, locale: string): string {
@@ -52,19 +56,4 @@ export function createRecentEntryTitle(entry: PersistedRecentEntry, locale: stri
 
 export function createDefaultDraftTitle(locale: string): string {
   return locale.toLowerCase().startsWith('zh') ? '未命名' : 'Untitled'
-}
-
-function isUntitledDraftRootPath(rootPath: string | undefined): boolean {
-  const normalizedRootPath = normalizePath(rootPath ?? '')
-  return normalizedRootPath === '/untitled' || normalizedRootPath.startsWith('/drafts/')
-}
-
-function basename(path: string): string {
-  const normalizedPath = normalizePath(path)
-  const segments = normalizedPath.split('/').filter(Boolean)
-  return segments.at(-1) ?? normalizedPath
-}
-
-function normalizePath(path: string): string {
-  return path.replace(/\\/gu, '/').replace(/\/+$/u, '') || '/'
 }

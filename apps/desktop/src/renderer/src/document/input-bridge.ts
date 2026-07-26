@@ -79,6 +79,10 @@ export function resolveDocumentInputBridgeNonComposingInput({
     return { action: 'ignore-active-composition-input' }
   }
 
+  if (isDocumentInputBridgeLineBreakInput(inputType)) {
+    return { action: 'ignore' }
+  }
+
   const text = createDocumentInputBridgeTextFromValues({
     eventData,
     currentValue: stripStaleCompositionCommitPrefix({
@@ -115,6 +119,11 @@ export function resolveDocumentInputBridgeNonComposingInput({
     action: 'insert-text',
     text
   }
+}
+
+export function isDocumentInputBridgeLineBreakInput(inputType: string): boolean {
+  const normalized = inputType.toLowerCase()
+  return normalized === 'insertlinebreak' || normalized === 'insertparagraph'
 }
 
 export function extractDocumentInputBridgeText(

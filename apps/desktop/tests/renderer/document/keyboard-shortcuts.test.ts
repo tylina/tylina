@@ -6,11 +6,14 @@ import {
   createDocumentArrowDirection,
   createDocumentPrimaryArrowGranularity,
   isDocumentArrowKey,
+  isDocumentEnterKeyEvent,
   isDocumentInsertLineBelowShortcut,
   isDocumentPrimaryArrowShortcut,
   isDocumentWordBackspaceShortcut,
   isExpandSelectionShortcut,
   isNativeCompositionKeyEvent,
+  isNativeProcessEnterKeyEvent,
+  isNativeProcessKeyEvent,
   isRedoShortcut,
   isShrinkSelectionShortcut,
   isSourceLensKeyboardEventTarget,
@@ -125,6 +128,9 @@ describe('document keyboard shortcuts', () => {
 
   test('recognizes native IME composition key events', () => {
     expect(
+      isNativeProcessKeyEvent(event({ key: 'Process', nativeEvent: { keyCode: 229 } }))
+    ).toBe(true)
+    expect(
       isNativeCompositionKeyEvent(event({ key: 'Process', nativeEvent: { keyCode: 229 } }))
     ).toBe(true)
     expect(
@@ -133,6 +139,22 @@ describe('document keyboard shortcuts', () => {
       )
     ).toBe(true)
     expect(isNativeCompositionKeyEvent(event({ key: 'a' }))).toBe(false)
+  })
+
+  test('distinguishes a false-composing Windows Process Enter from IME input', () => {
+    const processEnter = event({
+      key: 'Process',
+      code: 'Enter',
+      nativeEvent: { isComposing: false, keyCode: 229 }
+    })
+
+    expect(isDocumentEnterKeyEvent(processEnter)).toBe(true)
+    expect(isNativeProcessEnterKeyEvent(processEnter)).toBe(true)
+    expect(isNativeCompositionKeyEvent(processEnter)).toBe(false)
+    expect(isNativeCompositionKeyEvent(event({
+      ...processEnter,
+      nativeEvent: { isComposing: true, keyCode: 229 }
+    }))).toBe(true)
   })
 
   test('recognizes source lens keyboard targets through closest lens container', () => {

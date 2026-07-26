@@ -1,7 +1,11 @@
 import { readFile, readdir } from 'node:fs/promises'
-import { extname, join } from 'node:path'
+import { extname, join, posix } from 'node:path'
 
 import type { PersistedWorkspaceRecord } from '../../shared/workspace-persistence'
+import {
+  createVirtualWorkspacePath,
+  isPersistedDraftWorkspaceRootPath
+} from '../../shared/virtual-workspace-path'
 import { decodeEditableUtf8Text } from '../workspace-persistence/text-content'
 
 interface StorageFolderEntry {
@@ -134,15 +138,28 @@ function createWorkspaceResourceKind(
 }
 
 function createVirtualPath(rootPath: string, relativePath: string): string {
-  const normalizedRootPath = normalizePath(rootPath)
   const normalizedRelativePath = normalizeRelativePath(relativePath)
-  return `${normalizedRootPath}/${normalizedRelativePath}`
-}
+  if (isPersistedDraftWorkspaceRootPath(rootPath)) {
+    return createVirtualWorkspacePath({
+      rootPath,
+      relativePath: normalizedRelativePath
+    })
+  }
 
-function normalizePath(path: string): string {
-  return path.replace(/\\/gu, '/').replace(/\/+$/u, '') || '/'
+  return join(rootPath, normalizedRelativePath)
 }
 
 function normalizeRelativePath(path: string): string {
-  return normalizePath(path).replace(/^\/+/u, '')
+  const normalizedPath = posix.normalize(path)
+  if (
+    !path ||
+    path.includes('\\') ||
+    posix.isAbsolute(path) ||
+    normalizedPath === '.' ||
+    normalizedPath === '..' ||
+    normalizedPath.startsWith('../')
+  ) {
+    throw new Error(`Invalid template relative path: ${path}`)
+  }
+  return normalizedPath
 }

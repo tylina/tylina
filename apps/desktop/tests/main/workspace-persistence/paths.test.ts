@@ -1,3 +1,4 @@
+import { join } from 'node:path'
 import { describe, expect, test } from 'vitest'
 
 import {
@@ -7,11 +8,12 @@ import {
 
 describe('workspace persistence paths', () => {
   test('keeps Tylina data inside a dedicated app data directory', () => {
+    const appDataPath = '/Users/example/Library/Application Support'
     expect(
       createTylinaUserDataDir({
-        appDataPath: '/Users/example/Library/Application Support'
+        appDataPath
       })
-    ).toBe('/Users/example/Library/Application Support/Tylina')
+    ).toBe(join(appDataPath, 'Tylina'))
   })
 
   test('allows tests and smoke runs to use an isolated app data directory', () => {
@@ -24,16 +26,17 @@ describe('workspace persistence paths', () => {
   })
 
   test('names versioned settings, frequent recent state, and drafts explicitly', () => {
-    expect(createWorkspacePersistencePaths('/Users/example/Library/Application Support/Tylina'))
+    const appDataDir = '/Users/example/Library/Application Support/Tylina'
+    const versionDir = join(appDataDir, 'v1')
+    expect(createWorkspacePersistencePaths(appDataDir))
       .toEqual({
-        appDataDir: '/Users/example/Library/Application Support/Tylina',
-        versionDir: '/Users/example/Library/Application Support/Tylina/v1',
-        settingsFilePath: '/Users/example/Library/Application Support/Tylina/v1/settings.json',
-        recentFilePath: '/Users/example/Library/Application Support/Tylina/v1/recent.json',
-        draftsDirPath: '/Users/example/Library/Application Support/Tylina/v1/drafts',
-        historyDirPath: '/Users/example/Library/Application Support/Tylina/v1/history',
-        templateStateFilePath:
-          '/Users/example/Library/Application Support/Tylina/v1/templates.json'
+        appDataDir,
+        versionDir,
+        settingsFilePath: join(versionDir, 'settings.json'),
+        recentFilePath: join(versionDir, 'recent.json'),
+        draftsDirPath: join(versionDir, 'drafts'),
+        historyDirPath: join(versionDir, 'history'),
+        templateStateFilePath: join(versionDir, 'templates.json')
       })
   })
 })

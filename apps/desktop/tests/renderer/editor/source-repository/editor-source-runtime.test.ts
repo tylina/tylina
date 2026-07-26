@@ -6,6 +6,15 @@ import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 
 import { EditorSourceRuntime } from '../../../../src/renderer/src/editor/source-repository/editor-source-runtime'
 import { getTylinaMonacoWorkspaceEditBridge } from '../../../../src/renderer/src/editor/source-repository/monaco-workspace-edit-bridge'
+import {
+  createInitialLoadingEditorState,
+  createSourcePaneState
+} from '../../../../src/renderer/src/editor/state'
+import { bindSourceEditorDocumentToModel } from '../../../../src/renderer/src/source-editor/model'
+import { isSameMonacoSourceEditorUri } from '../../../../src/renderer/src/source-editor/uri'
+import { createWorkspaceMainFileOpenResult } from '../../../../src/renderer/src/workspace/open-result'
+import { applyPersistedWorkspaceOpenResultToState } from '../../../../src/renderer/src/workspace/persistence-model'
+import type { PersistedWorkspaceRecord } from '../../../../src/shared/workspace-persistence'
 
 const runtimes: EditorSourceRuntime[] = []
 
@@ -174,5 +183,66 @@ describe('EditorSourceRuntime', () => {
     expect(runtime.syncWorkspace(refreshed)).toBe(repository)
     expect(runtime.repository.getModel('/workspace/main.typ')).toBe(model)
     expect(model.isDisposed()).toBe(false)
+  })
+
+  test.each([
+    {
+      name: 'Windows drive path',
+      rootPath: 'C:\\Projects\\OrangeX4-Resume',
+      mainFilePath: 'C:\\Projects\\OrangeX4-Resume\\resume.typ'
+    },
+    {
+      name: 'Windows drive path with spaces and CJK',
+      rootPath: 'D:\\文档 工作区\\示例',
+      mainFilePath: 'D:\\文档 工作区\\示例\\主 文件.typ'
+    },
+    {
+      name: 'Windows UNC path',
+      rootPath: '\\\\BUILD-SERVER\\团队 共享',
+      mainFilePath: '\\\\BUILD-SERVER\\团队 共享\\main.typ'
+    },
+    {
+      name: 'POSIX path',
+      rootPath: '/home/example/文档 workspace',
+      mainFilePath: '/home/example/文档 workspace/main.typ'
+    }
+  ])('binds a real Monaco model after choosing the first main file for a $name', ({
+    rootPath,
+    mainFilePath
+  }) => {
+    const initialState = createInitialLoadingEditorState('')
+    const runtime = new EditorSourceRuntime({ workspace: initialState.workspace })
+    runtimes.push(runtime)
+    const browsingWorkspace: PersistedWorkspaceRecord = {
+      rootPath,
+      rootAccess: 'filesystem',
+      mainFilePath: null,
+      activeSourceFilePath: null,
+      files: {
+        [mainFilePath]: {
+          path: mainFilePath,
+          contents: '= Resume\n'
+        }
+      },
+      resources: {}
+    }
+    const result = createWorkspaceMainFileOpenResult({
+      workspace: browsingWorkspace,
+      filePath: mainFilePath,
+      now: 1
+    })
+    const applied = applyPersistedWorkspaceOpenResultToState({
+      result,
+      currentState: initialState,
+      recentEntries: [],
+      sidebarCollapsed: false,
+      hasDocumentIntelligence: true
+    })
+    const repository = runtime.syncWorkspace(applied.state.workspace)
+    const pane = createSourcePaneState(applied.state)
+    const model = repository.getModel(pane.filePath)
+
+    expect(isSameMonacoSourceEditorUri(model.uri.toString(), pane.document.uri)).toBe(true)
+    expect(() => bindSourceEditorDocumentToModel(pane.document, model)).not.toThrow()
   })
 })

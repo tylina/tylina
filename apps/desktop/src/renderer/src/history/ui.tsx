@@ -6,6 +6,7 @@ import type {
   WorkspaceHistoryEntry,
   WorkspaceHistoryVersion
 } from '../../../shared/workspace-history'
+import { createWorkspacePathRelative } from '../../../shared/workspace-path'
 import { useI18n } from '../app/locale'
 import { createWorkspaceHistoryDiffLines } from './model'
 
@@ -159,11 +160,7 @@ function formatHistoryTimestamp(timestamp: number, locale: string): string {
 }
 
 function relativeHistoryPath(rootPath: string, path: string): string {
-  const normalizedRoot = rootPath.replace(/\\/gu, '/').replace(/\/+$/u, '')
-  const normalizedPath = path.replace(/\\/gu, '/')
-  return normalizedPath.startsWith(`${normalizedRoot}/`)
-    ? normalizedPath.slice(normalizedRoot.length + 1)
-    : normalizedPath
+  return createWorkspacePathRelative({ rootPath, path }) ?? path
 }
 
 function translateHistoryMessage(

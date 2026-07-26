@@ -1,6 +1,15 @@
 import type { WorkspaceState } from '@tylina/document-intelligence'
+import {
+  createVirtualWorkspaceRelativePath,
+  isPersistedDraftWorkspaceRootPath,
+  isVirtualWorkspaceRootPath
+} from '../../../shared/virtual-workspace-path'
 import { createWorkspaceSourceLanguageId } from '../editor/source-repository/source-language'
-import { createSourceEditorFileUri, isSameMonacoSourceEditorUri } from './uri'
+import {
+  createSourceEditorFileUri,
+  createSourceEditorUntitledUri,
+  isSameMonacoSourceEditorUri
+} from './uri'
 
 export interface LspPosition {
   line: number
@@ -214,20 +223,20 @@ export function createSourceEditorUri({
   workspace: WorkspaceState
   filePath: string
 }): string {
-  const normalizedRoot = normalizeFilePath(workspace.rootPath)
-  const normalizedPath = normalizeFilePath(filePath)
-
-  if (isUntitledDraftRootPath(normalizedRoot)) {
-    if (normalizedPath.startsWith('/drafts/')) {
-      return `untitled:///${encodePathSegments(normalizedPath.slice(1))}`
-    }
-
-    if (normalizedPath.startsWith('/untitled/')) {
-      return `untitled:///${encodePathSegments(normalizedPath.slice('/untitled/'.length))}`
+  if (isVirtualWorkspaceRootPath(workspace.rootPath)) {
+    const relativePath = createVirtualWorkspaceRelativePath({
+      rootPath: workspace.rootPath,
+      path: filePath
+    })
+    if (relativePath !== null) {
+      const uriPath = isPersistedDraftWorkspaceRootPath(workspace.rootPath)
+        ? filePath
+        : `/${relativePath}`
+      return createSourceEditorUntitledUri(uriPath)
     }
   }
 
-  return createSourceEditorFileUri(normalizedPath)
+  return createSourceEditorFileUri(filePath)
 }
 
 function normalizeSelection(text: string, selection: SourceEditorSelection): SourceEditorSelection {
@@ -244,17 +253,4 @@ function clampTextOffset(offset: number, length: number): number {
     return 0
   }
   return Math.max(0, Math.min(Math.trunc(offset), length))
-}
-
-function normalizeFilePath(path: string): string {
-  return path.replace(/\\/g, '/')
-}
-
-function isUntitledDraftRootPath(rootPath: string): boolean {
-  const normalizedRootPath = normalizeFilePath(rootPath).replace(/\/+$/u, '')
-  return normalizedRootPath === '/untitled' || normalizedRootPath.startsWith('/drafts/')
-}
-
-function encodePathSegments(path: string): string {
-  return path.split('/').map(encodeURIComponent).join('/')
 }

@@ -8,6 +8,7 @@ import {
   createDocumentInlineStyleShortcut,
   createDocumentPrimaryArrowGranularity,
   isDocumentArrowKey,
+  isDocumentEnterKeyEvent,
   isDocumentInsertLineBelowShortcut,
   isDocumentPrimaryArrowShortcut,
   isDocumentWordBackspaceShortcut,
@@ -191,7 +192,7 @@ export function routeDocumentKeyboardEvent(
     controls.targetResolution.resolveDocumentDeletion('delete')
     return
   }
-  if (event.key === 'Enter') {
+  if (isDocumentEnterKeyEvent(event)) {
     event.preventDefault()
     if (controls.sourceCommands.isProgressiveInputActive()) {
       controls.sourceCommands.insertText('\n')

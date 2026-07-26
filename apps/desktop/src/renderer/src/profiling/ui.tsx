@@ -6,6 +6,7 @@ import type { WorkspaceState } from '@tylina/document-intelligence'
 import type { SourceEditorLanguageServiceSession } from '../source-editor/language-service/session'
 import type { SourceEditorDocument } from '../source-editor/model'
 import type { LoadProfilingTraceRequest } from '../../../shared/editor-tools'
+import { createTinymistSourcePath } from '../source-editor/language-service/bridge'
 import {
   createPerfettoOpenTraceMessage,
   loadTinymistDocumentTraceBuffer,
@@ -57,7 +58,10 @@ export function ProfilingModal({
       workspace,
       document,
       command: 'tinymist.getDocumentTrace',
-      args: [workspace.mainFilePath]
+      args: [createTinymistSourcePath({
+        workspace,
+        filePath: workspace.mainFilePath
+      })]
     }).then(readTinymistDocumentTrace).then(async (documentTrace) => ({
       buffer: await loadTinymistDocumentTraceBuffer(documentTrace, loadTraceUrl),
       sourceUrl: documentTrace.tracingUrl

@@ -86,14 +86,16 @@
   border-top: 1px solid var(--tylina-border-subtle);
   background: var(--tylina-surface-subtle);
   opacity: 0;
-  pointer-events: auto;
+  pointer-events: none;
   transition: opacity 140ms ease;
 }
 
 .workspaceSidebarToolDock:hover,
 .workspaceSidebarToolDock:has(button:focus-visible),
+.workspaceSidebar[data-tool-dock-revealed='true'] .workspaceSidebarToolDock,
 .workspaceSidebarTools[data-active='true'] .workspaceSidebarToolDock {
   opacity: 1;
+  pointer-events: auto;
 }
 
 .workspaceSidebarToolDock button {

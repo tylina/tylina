@@ -1,9 +1,10 @@
+import { fileURLToPath } from 'node:url'
 import { describe, expect, test } from 'vitest'
 import { createWorkspaceState } from '@tylina/document-intelligence'
 
 import { createDocumentIntelligenceService } from '../../../src/main/document-intelligence/service'
 
-const repoRootPath = decodeURIComponent(new URL('../../../../../', import.meta.url).pathname)
+const repoRootPath = fileURLToPath(new URL('../../../../../', import.meta.url))
 const onePixelPng =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
 

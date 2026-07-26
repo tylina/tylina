@@ -80,4 +80,33 @@ describe('App titlebar chrome', () => {
     act(() => buttons[0]?.click())
     expect(onToggleSlidesMode).toHaveBeenCalledOnce()
   })
+
+  test('retains a disabled Version History entry before a workspace has a main file', () => {
+    const container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+
+    act(() => {
+      root?.render(
+        <LocaleProvider>
+          <AppTitlebar
+            editorMode="document"
+            isWorkspaceSidebarCollapsed={false}
+            isWorkspaceHistoryAvailable={false}
+            isSlidesModeEnabled={false}
+            onToggleSlidesMode={vi.fn()}
+            onShowWorkspaceHistory={vi.fn()}
+            onToggleWorkspaceSidebar={vi.fn()}
+            onSwitchMode={vi.fn()}
+          />
+        </LocaleProvider>
+      )
+    })
+
+    const buttons = container.querySelectorAll<HTMLButtonElement>(
+      '.appTitlebarControls button'
+    )
+    expect(buttons[1]?.getAttribute('aria-label')).toBe('Version History')
+    expect(buttons[1]?.disabled).toBe(true)
+  })
 })

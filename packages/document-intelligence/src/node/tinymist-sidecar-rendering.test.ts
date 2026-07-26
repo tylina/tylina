@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import { describe, expect, test } from 'vitest'
 
 import {
@@ -9,7 +10,7 @@ import {
   createTinymistSidecarProvider
 } from './tinymist-sidecar-provider'
 
-const repoRootPath = decodeURIComponent(new URL('../../../../', import.meta.url).pathname)
+const repoRootPath = fileURLToPath(new URL('../../../../', import.meta.url))
 const mainFilePath = '/workspace/main.typ'
 const greenSvgBase64 =
   'PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMCIgaGVpZ2h0PSIxMCI+PHJlY3Qgd2lkdGg9IjEwIiBoZWlnaHQ9IjEwIiBmaWxsPSIjMDBmZjAwIi8+PC9zdmc+'

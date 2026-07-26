@@ -1,5 +1,6 @@
 import type { WorkspaceState } from '@tylina/document-intelligence'
 
+import { createWorkspacePathBasename } from '../../../shared/workspace-path'
 import { createSourceEditorDocument, type LspRange } from '../source-editor/model'
 import { isSameMonacoSourceEditorUri } from '../source-editor/uri'
 
@@ -228,7 +229,7 @@ function normalizeWorkspaceSymbolInformation(
 }
 
 function fileName(filePath: string): string {
-  return filePath.slice(filePath.lastIndexOf('/') + 1) || filePath
+  return createWorkspacePathBasename(filePath) || filePath
 }
 
 function createSemanticItemId(

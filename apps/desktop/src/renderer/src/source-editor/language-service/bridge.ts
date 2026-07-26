@@ -1,5 +1,15 @@
 import type { WorkspaceState } from '@tylina/document-intelligence'
+import { URI } from 'vscode-uri'
 
+import {
+  ephemeralWorkspaceRootPath,
+  isVirtualWorkspaceRootPath,
+  readPersistedDraftWorkspaceId
+} from '../../../../shared/virtual-workspace-path'
+import {
+  compareWorkspacePaths,
+  createWorkspacePathBasename
+} from '../../../../shared/workspace-path'
 import {
   createSourceEditorUri,
   lspRangeToSourceSelection,
@@ -8,7 +18,11 @@ import {
   type SourceEditorDocument,
   type SourceEditorSelection
 } from '../model'
-import { createSourceEditorFileUri } from '../uri'
+import {
+  createSourceEditorFileUri,
+  createSourceEditorUntitledUri,
+  isSameMonacoSourceEditorUri
+} from '../uri'
 import type {
   SourceEditorLanguageServiceWorkspace,
   SourceEditorWorkspaceFolder,
@@ -133,6 +147,17 @@ export function createSourceEditorLanguageServiceWorkspace(
     ]
       .sort((left, right) => comparePaths(left.path, right.path))
   }
+}
+
+export function createTinymistSourcePath({
+  workspace,
+  filePath
+}: {
+  workspace: WorkspaceState
+  filePath: string
+}): string {
+  const resource = URI.parse(createSourceEditorUri({ workspace, filePath }))
+  return resource.scheme === 'untitled' ? `/untitled${resource.path}` : filePath
 }
 
 export function createSourceEditorWorkspaceExecuteCommandParams({
@@ -444,15 +469,27 @@ export function publishSourceEditorLanguageServiceDiagnostics({
   uri: string
   diagnostics: SourceEditorLanguageServiceDiagnostic[]
 }): SourceEditorLanguageServiceState {
-  const diagnosticsByUri = {
-    ...(state.diagnostics ?? {}),
-    [uri]: diagnostics
-  }
+  const diagnosticsByUri = Object.fromEntries([
+    ...Object.entries(state.diagnostics ?? {}).filter(
+      ([candidate]) => !isSameMonacoSourceEditorUri(candidate, uri)
+    ),
+    [uri, diagnostics]
+  ])
 
   return {
     ...state,
     diagnostics: diagnosticsByUri
   }
+}
+
+export function readSourceEditorLanguageServiceDiagnostics(
+  diagnostics: SourceEditorLanguageServiceState['diagnostics'],
+  uri: string
+): SourceEditorLanguageServiceDiagnostic[] {
+  const entry = Object.entries(diagnostics ?? {}).find(([candidate]) =>
+    isSameMonacoSourceEditorUri(candidate, uri)
+  )
+  return entry?.[1] ?? []
 }
 
 export function syncSourceEditorLanguageServiceDocument({
@@ -538,11 +575,14 @@ function removeDiagnosticsForUri(
   diagnostics: SourceEditorLanguageServiceState['diagnostics'],
   uri: string
 ): SourceEditorLanguageServiceState['diagnostics'] {
-  if (!diagnostics?.[uri]) {
+  const entries = Object.entries(diagnostics ?? {})
+  const remainingDiagnostics = Object.fromEntries(
+    entries.filter(([candidate]) => !isSameMonacoSourceEditorUri(candidate, uri))
+  )
+  if (Object.keys(remainingDiagnostics).length === entries.length) {
     return diagnostics
   }
 
-  const { [uri]: _closedDiagnostics, ...remainingDiagnostics } = diagnostics
   return Object.keys(remainingDiagnostics).length > 0 ? remainingDiagnostics : undefined
 }
 
@@ -612,39 +652,23 @@ function setOpenDocument(
 }
 
 function createSourceEditorRootUri(rootPath: string): string {
-  const normalizedRoot = normalizePath(rootPath).replace(/\/+$/u, '')
-  if (isUntitledDraftRootPath(normalizedRoot)) {
-    if (normalizedRoot === '/untitled') {
-      return 'untitled:///'
-    }
-
-    return `untitled:///${encodePathSegments(normalizedRoot.slice(1))}`
+  if (isVirtualWorkspaceRootPath(rootPath)) {
+    return createSourceEditorUntitledUri(
+      rootPath === ephemeralWorkspaceRootPath ? '/' : rootPath
+    )
   }
 
-  return createSourceEditorFileUri(normalizedRoot)
+  return createSourceEditorFileUri(rootPath)
 }
 
 function createWorkspaceFolderName(rootPath: string): string {
-  const normalizedRoot = normalizePath(rootPath).replace(/\/+$/u, '')
-  if (isUntitledDraftRootPath(normalizedRoot)) {
-    return createDraftLabelFromRootPath(normalizedRoot)
+  if (isVirtualWorkspaceRootPath(rootPath)) {
+    return rootPath === ephemeralWorkspaceRootPath
+      ? 'Untitled'
+      : readPersistedDraftWorkspaceId(rootPath) ?? 'Untitled'
   }
 
-  return basename(normalizedRoot)
-}
-
-function isUntitledDraftRootPath(rootPath: string): boolean {
-  const normalizedRootPath = normalizePath(rootPath).replace(/\/+$/u, '')
-  return normalizedRootPath === '/untitled' || normalizedRootPath.startsWith('/drafts/')
-}
-
-function createDraftLabelFromRootPath(rootPath: string): string {
-  const normalizedRootPath = normalizePath(rootPath).replace(/\/+$/u, '')
-  if (normalizedRootPath === '/untitled') {
-    return 'Untitled'
-  }
-
-  return normalizedRootPath.slice('/drafts/'.length).split('/').filter(Boolean)[0] ?? 'Untitled'
+  return createWorkspacePathBasename(rootPath)
 }
 
 function normalizeSelection(text: string, selection: SourceEditorSelection): SourceEditorSelection {
@@ -666,18 +690,5 @@ function clampOffset(offset: number, length: number): number {
 }
 
 function comparePaths(left: string, right: string): number {
-  return normalizePath(left).localeCompare(normalizePath(right), 'en')
-}
-
-function normalizePath(path: string): string {
-  return path.replace(/\\/g, '/')
-}
-
-function basename(path: string): string {
-  const normalized = normalizePath(path).replace(/\/+$/u, '')
-  return normalized.slice(normalized.lastIndexOf('/') + 1)
-}
-
-function encodePathSegments(path: string): string {
-  return path.split('/').map(encodeURIComponent).join('/')
+  return compareWorkspacePaths(left, right)
 }

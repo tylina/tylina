@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-import { spawn } from 'node:child_process'
 import { resolve } from 'node:path'
+
+import crossSpawn from 'cross-spawn'
 
 import {
   formatBenchmarkHelp,
@@ -17,6 +18,7 @@ import {
 } from './lib/report.mjs'
 import { parseSampleCount } from './lib/statistics.mjs'
 import { createBenchmarkSuiteOutputParser } from './lib/suite-output.mjs'
+import { createBenchmarkSuiteCommand } from './lib/suite-command.mjs'
 
 const options = parseBenchmarkArguments(process.argv.slice(2))
 if (options.help) {
@@ -40,7 +42,7 @@ const startedAt = Date.now()
 const results = []
 
 for (const suite of options.suites) {
-  const command = createSuiteCommand(suite)
+  const command = createBenchmarkSuiteCommand(suite)
   console.log(`\n[${suite}] ${command.command} ${command.args.join(' ')}`)
   results.push(...await runSuite(command, {
     TYLINA_BENCH_SAMPLES: String(sampleCount),
@@ -79,39 +81,9 @@ if (options.update) {
   console.log('baseline updated explicitly; benchmark reports are diagnostic, not CI pass/fail gates')
 }
 
-function createSuiteCommand(suite) {
-  if (suite === 'sidecar') {
-    return {
-      command: process.execPath,
-      args: ['benchmarks/sidecar/run.mjs']
-    }
-  }
-  if (suite === 'renderer') {
-    return {
-      command: 'pnpm',
-      args: [
-        '--filter',
-        '@tylina/desktop',
-        'exec',
-        'vitest',
-        'run',
-        '--disableConsoleIntercept',
-        'benchmarks/incremental-svg-dom-renderer.test.ts'
-      ]
-    }
-  }
-  if (suite === 'electron') {
-    return {
-      command: process.execPath,
-      args: ['benchmarks/electron/run.mjs']
-    }
-  }
-  throw new Error(`Unknown benchmark suite: ${suite}`)
-}
-
 function runSuite({ command, args }, extraEnv) {
   return new Promise((resolve, reject) => {
-    const child = spawn(command, args, {
+    const child = crossSpawn(command, args, {
       cwd: process.cwd(),
       env: {
         ...process.env,

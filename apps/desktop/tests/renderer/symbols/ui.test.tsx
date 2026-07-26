@@ -24,7 +24,12 @@ afterEach(() => {
 describe('SymbolPalettePopover', () => {
   test('loads, filters, categorizes, and inserts Tinymist symbols', async () => {
     const symbols: TypstSymbol[] = [
-      { id: 'sym.alpha', category: 'greek', value: 'α' },
+      {
+        id: 'sym.alpha',
+        category: 'greek',
+        value: 'α',
+        glyph: '<svg viewBox="0 0 10 10"><path d="M 1 1 L 9 9" /></svg>'
+      },
       { id: 'sym.integral', category: 'calculus', value: '∫' }
     ]
     const loadSymbols = vi.fn(async () => symbols)
@@ -69,6 +74,7 @@ describe('SymbolPalettePopover', () => {
     expect(container.textContent).toContain('Greek')
     expect(container.textContent).toContain('alpha')
     expect(container.textContent).toContain('integral')
+    expect(container.querySelector('.symbolCellGlyphSvg svg path')).not.toBeNull()
     expect(
       container.querySelector('[aria-label="Symbol categories"]')
         ?.getAttribute('data-orientation')

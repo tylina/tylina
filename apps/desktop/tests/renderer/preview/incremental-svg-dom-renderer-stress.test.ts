@@ -10,12 +10,15 @@ import { createTinymistSidecarClient } from '@tylina/document-intelligence/node'
 
 import { createIncrementalSvgDomRenderer } from
   '../../../src/renderer/src/preview/incremental-svg-dom-renderer'
+import { findRepoRootPath } from '../../repo-root'
 
-const repoRootPath = decodeURIComponent(new URL('../../../../../', import.meta.url).pathname)
-  .replace(/^\/@fs/u, '')
+const repoRootPath = findRepoRootPath()
 const mainFilePath = '/workspace/main.typ'
 const sidecarCommand = process.env.TYLINA_TINYMIST_SIDECAR
-  ?? resolve(repoRootPath, 'target/debug/tylina-tinymist')
+  ?? resolve(
+    repoRootPath,
+    `target/debug/tylina-tinymist${process.platform === 'win32' ? '.exe' : ''}`
+  )
 const requireFromTest = createRequire(import.meta.url)
 const rendererWasm = readFileSync(
   requireFromTest.resolve('@myriaddreamin/typst-ts-renderer/wasm')

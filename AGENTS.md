@@ -33,6 +33,8 @@ Project-specific rules only. General coding hygiene is intentionally omitted.
   Fix the provider/state boundary that owns the behavior.
 - Placeholder anchors are preview-only or query-only.
   They never enter canonical source, history, Monaco, clipboard data, or user files.
+- Do not parse or normalize paths with feature-local drive-letter, slash, or percent-encoding regexes.
+  Use standard path, URL, or URI libraries, and keep native paths, virtual paths, URIs, and provider paths separate.
 - Delete obsolete scaffold, heuristic, compatibility, and fallback paths when the current design makes them wrong.
 
 ## Work Method

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { spawn } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
-import { dirname, relative, resolve } from 'node:path'
+import { dirname, posix, relative, resolve, sep } from 'node:path'
 import { performance } from 'node:perf_hooks'
 
 import {
@@ -428,7 +428,7 @@ async function documentContext(
 function createWorkspace(fixture, activeSource, sourceRevision, workspaceMode) {
   const virtualRootPath = '/workspace'
   const diskRootPath = fixture.workspaceRoot ?? dirname(fixture.path)
-  const mainRelativePath = relative(diskRootPath, fixture.path).replaceAll('\\', '/')
+  const mainRelativePath = relative(diskRootPath, fixture.path).split(sep).join(posix.sep)
   const rootPath = workspaceMode === 'filesystem' ? diskRootPath : virtualRootPath
   const mainFilePath = workspaceMode === 'filesystem'
     ? fixture.path
@@ -437,7 +437,7 @@ function createWorkspace(fixture, activeSource, sourceRevision, workspaceMode) {
     ? listTypstFiles(diskRootPath).map((path) => ({
         path: workspaceMode === 'filesystem'
           ? path
-          : `${virtualRootPath}/${relative(diskRootPath, path).replaceAll('\\', '/')}`,
+          : `${virtualRootPath}/${relative(diskRootPath, path).split(sep).join(posix.sep)}`,
         contents: path === fixture.path ? activeSource : readFileSync(path, 'utf8')
       }))
     : [{ path: mainFilePath, contents: activeSource }]

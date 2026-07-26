@@ -45,9 +45,9 @@
 .app[data-titlebar-revealed='true'] .workspaceSidebarTopToggle,
 .workspaceSidebarTopToggle:hover,
 .workspaceSidebarTopToggle:focus-visible,
-.app[data-titlebar-revealed='true'] .historyButton:not(:disabled),
-.historyButton:not(:disabled):hover,
-.historyButton:not(:disabled):focus-visible,
+.app[data-titlebar-revealed='true'] .historyButton,
+.historyButton:hover,
+.historyButton:focus-visible,
 .app[data-titlebar-revealed='true'] .slidesModeButton,
 .slidesModeButton:hover,
 .slidesModeButton:focus-visible,
@@ -59,6 +59,10 @@
   box-shadow: var(--tylina-shadow-raised);
   opacity: 1;
   pointer-events: auto;
+}
+
+.historyButton:disabled {
+  color: var(--tylina-text-faint);
 }
 
 .slidesModeButton[aria-pressed='true'] {

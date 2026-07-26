@@ -1,4 +1,5 @@
 @import './styles/base.css';
+@import './styles/root-error.css';
 @import './styles/workspace-sidebar.css';
 @import './styles/workspace-file-tree.css';
 @import './styles/workspace-save.css';

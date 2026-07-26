@@ -43,7 +43,7 @@ describe('source lens language context diagnostics and tokens', () => {
         lensUri: 'inmemory://tylina/source-lens/1.typ',
         markers: [
           {
-            uri: context.document.uri,
+            uri: 'untitled:/main.typ',
             sourceSelection: {
               start: replaceStart + 2,
               end: replaceStart + 4

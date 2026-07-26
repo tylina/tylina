@@ -10,7 +10,7 @@ export function createTemplateTinymistCommandExecutor({
   rootPath,
   workspaceName = 'Tylina Templates'
 }: {
-  service: SourceEditorLanguageService
+  service: Pick<SourceEditorLanguageService, 'request' | 'notify'>
   rootPath: string
   workspaceName?: string
 }): ExecuteTinymistCommand {

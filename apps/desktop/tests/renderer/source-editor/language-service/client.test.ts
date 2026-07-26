@@ -119,7 +119,7 @@ describe('source editor language service client', () => {
 
     await client.syncDocument({ document })
 
-    expect(client.publishDiagnostics({ uri: document.uri, diagnostics })).toEqual([
+    expect(client.publishDiagnostics({ uri: 'untitled:/main.typ', diagnostics })).toEqual([
       {
         uri: 'untitled:///main.typ',
         sourceSelection: {

@@ -214,7 +214,7 @@ impl CompiledMappingSnapshot {
         let source = world
             .source_by_path(file_path.as_ref())
             .map_err(|err| SourceMappingError::new(format!("failed to resolve source: {err}")))?;
-        let file_path = path_for_id(world, source.id())?;
+        let file_path = self.path_for_id(source.id())?;
 
         let mut ranges = Vec::new();
         for range in selection_ladder_ranges_for_source_range(&source, start_offset, end_offset) {
@@ -261,7 +261,7 @@ impl CompiledMappingSnapshot {
         let source = world
             .source_by_path(file_path.as_ref())
             .map_err(|err| SourceMappingError::new(format!("failed to resolve source: {err}")))?;
-        let file_path = path_for_id(world, source.id())?;
+        let file_path = self.path_for_id(source.id())?;
         document_context::inspect_document_context_with_structural_actions(
             &source,
             &file_path,
@@ -282,7 +282,7 @@ impl CompiledMappingSnapshot {
         let Some(doc) = self.artifact.success_doc() else {
             return Err(SourceMappingError::new("compiled artifact has no document"));
         };
-        let file_path = path_for_id(world, source.id())?;
+        let file_path = self.path_for_id(source.id())?;
         let rendered_coverage = self.rendered_source_coverage(&doc, &source);
 
         document_prefix_range(&source, &file_path, &rendered_coverage)
@@ -301,7 +301,7 @@ impl CompiledMappingSnapshot {
         let Some(doc) = self.artifact.success_doc() else {
             return Err(SourceMappingError::new("compiled artifact has no document"));
         };
-        let file_path = path_for_id(world, source.id())?;
+        let file_path = self.path_for_id(source.id())?;
         let source_offset = nearest_char_boundary(source.text(), source_offset);
         let root = LinkedNode::new(source.root());
         if let Some(context) = context {
@@ -457,7 +457,7 @@ impl CompiledMappingSnapshot {
         let Some(doc) = self.artifact.success_doc() else {
             return Err(SourceMappingError::new("compiled artifact has no document"));
         };
-        let file_path = path_for_id(world, source.id())?;
+        let file_path = self.path_for_id(source.id())?;
         let rendered_coverage = self.rendered_source_coverage(&doc, &source);
         let source_offset = nearest_char_boundary(source.text(), source_offset);
         let root = LinkedNode::new(source.root());
@@ -706,7 +706,7 @@ impl CompiledMappingSnapshot {
         } else {
             range.start
         };
-        let file_path = path_for_id(world, file_id)?;
+        let file_path = self.path_for_id(file_id)?;
         let element_range = special_range
             .unwrap_or_else(|| source_range_with_leading_code_marker(source.text(), range));
 

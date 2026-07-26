@@ -9,6 +9,7 @@ import type {
   PresenterState
 } from '../../../shared/presenter'
 import type { ExportApi } from '../../../shared/export'
+import { createWorkspacePathBasename } from '../../../shared/workspace-path'
 import type { EditorState } from '../editor/state'
 import { projectWorkspaceSourceSnapshot } from '../editor/source-repository/editor-state-projection'
 import type { MonacoWorkspaceSourceRepository } from '../editor/source-repository/monaco-workspace-source-repository'
@@ -103,7 +104,7 @@ export function usePresenterController({
         .map(({ pageIndex, pageSize, svg }) => ({ pageIndex, pageSize, svg }))
       if (pages.length === 0) throw new Error('The document produced no pages.')
       const deck: PresenterDeck = {
-        title: workspace.mainFilePath.split('/').pop() ?? 'Presentation',
+        title: createWorkspacePathBasename(workspace.mainFilePath) || 'Presentation',
         locale,
         pages,
         notesByPageIndex: Object.fromEntries(notes)

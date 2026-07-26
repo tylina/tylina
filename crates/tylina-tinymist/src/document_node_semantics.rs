@@ -9,7 +9,7 @@ use typst::{
 use crate::{
     CompiledMappingSnapshot, DocumentNode, DocumentNodeKind, SourceMappingError,
     document_nodes::{SemanticDocumentNodeRange, document_nodes_with_semantics},
-    path_for_id, source_range_with_leading_code_marker,
+    source_range_with_leading_code_marker,
 };
 
 impl CompiledMappingSnapshot {
@@ -22,7 +22,7 @@ impl CompiledMappingSnapshot {
         let source = world
             .source_by_path(file_path.as_ref())
             .map_err(|err| SourceMappingError::new(format!("failed to resolve source: {err}")))?;
-        let resolved_path = path_for_id(world, source.id())?;
+        let resolved_path = self.path_for_id(source.id())?;
         let document = self.success_document()?;
         let semantic_ranges = collect_semantic_ranges(&source, document.introspector());
         document_nodes_with_semantics(

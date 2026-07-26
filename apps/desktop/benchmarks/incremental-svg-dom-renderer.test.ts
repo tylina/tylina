@@ -28,6 +28,7 @@ import type {
 import {
   readMissingLocalSvgReferenceIds
 } from '../src/renderer/src/preview/typst-svg-dom'
+import { findRepoRootPath } from '../tests/repo-root'
 
 interface BenchmarkFixture {
   id: string
@@ -39,8 +40,7 @@ interface BenchmarkFixture {
 }
 
 const benchmarkEnabled = process.env.TYLINA_RENDER_BENCHMARK === '1'
-const repoRootPath = decodeURIComponent(new URL('../../../', import.meta.url).pathname)
-  .replace(/^\/@fs/u, '')
+const repoRootPath = findRepoRootPath()
 const sidecarCommand = process.env.TYLINA_TINYMIST_SIDECAR ?? resolve(
   repoRootPath,
   `target/release/tylina-tinymist${process.platform === 'win32' ? '.exe' : ''}`

@@ -1,7 +1,8 @@
 import { useRef, type MutableRefObject } from 'react'
 import type {
   CompositionEvent as ReactCompositionEvent,
-  FormEvent as ReactFormEvent
+  FormEvent as ReactFormEvent,
+  KeyboardEvent as ReactKeyboardEvent
 } from 'react'
 
 import {
@@ -18,8 +19,10 @@ import {
   isPendingAnchoredSourceLensTriggerKey,
   type PendingAnchoredSourceLensTrigger
 } from '../source-lens/app-bridge'
+import { isNativeProcessKeyEvent } from './keyboard-shortcuts'
 
 export interface DocumentInputHandlers {
+  handleDocumentKeyDown(event: ReactKeyboardEvent<HTMLElement>): void
   handleDocumentCompositionStart(): void
   handleDocumentCompositionUpdate(event: ReactCompositionEvent<HTMLElement>): void
   handleDocumentCompositionEnd(event: ReactCompositionEvent<HTMLElement>): void
@@ -29,12 +32,14 @@ export interface DocumentInputHandlers {
 export function useDocumentInputHandlers({
   sourceSelection,
   sourceCommands,
+  onDocumentKeyDown,
   insertText = (text) => sourceCommands.insertText(text),
   commitComposition = (text) => sourceCommands.commitComposition(text),
   pendingAnchoredSourceLensTriggerRef
 }: {
   sourceSelection: SourceSelection | null
   sourceCommands: DocumentSourceCommands
+  onDocumentKeyDown?(event: ReactKeyboardEvent<HTMLElement>): void
   insertText?(text: string): unknown
   commitComposition?(text: string): unknown
   pendingAnchoredSourceLensTriggerRef: MutableRefObject<PendingAnchoredSourceLensTrigger | null>
@@ -42,6 +47,16 @@ export function useDocumentInputHandlers({
   const documentCompositionActiveRef = useRef(false)
   const documentCompositionCommitTextRef = useRef<string | null>(null)
   const documentCompositionJustEndedRef = useRef(false)
+
+  function handleDocumentKeyDown(event: ReactKeyboardEvent<HTMLElement>): void {
+    if (
+      isNativeProcessKeyEvent(event) &&
+      (documentCompositionActiveRef.current || documentCompositionJustEndedRef.current)
+    ) {
+      return
+    }
+    onDocumentKeyDown?.(event)
+  }
 
   function handleDocumentCompositionStart(): void {
     documentCompositionActiveRef.current = true
@@ -78,6 +93,7 @@ export function useDocumentInputHandlers({
     event: ReactFormEvent<HTMLTextAreaElement>
   ): void {
     const nativeEvent = event.nativeEvent as InputEvent
+    const inputType = typeof nativeEvent.inputType === 'string' ? nativeEvent.inputType : ''
     if (shouldUpdateDocumentCompositionPreview({
       compositionActive: documentCompositionActiveRef.current,
       nativeIsComposing: nativeEvent.isComposing
@@ -88,7 +104,7 @@ export function useDocumentInputHandlers({
     }
 
     const resolution = resolveDocumentInputBridgeNonComposingInput({
-      inputType: typeof nativeEvent.inputType === 'string' ? nativeEvent.inputType : '',
+      inputType,
       eventData: typeof nativeEvent.data === 'string' ? nativeEvent.data : '',
       currentValue: event.currentTarget.value,
       compositionActive: documentCompositionActiveRef.current,
@@ -134,6 +150,7 @@ export function useDocumentInputHandlers({
   }
 
   return {
+    handleDocumentKeyDown,
     handleDocumentCompositionStart,
     handleDocumentCompositionUpdate,
     handleDocumentCompositionEnd,

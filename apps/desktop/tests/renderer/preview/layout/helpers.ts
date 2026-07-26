@@ -71,7 +71,7 @@ export function readRendererStyles(paths: ReturnType<typeof createLayoutTestPath
 }
 
 function readCssWithLocalImports(cssPath: string): string {
-  const css = readFileSync(cssPath, 'utf8')
+  const css = readFileSync(cssPath, 'utf8').replace(/\r\n?/g, '\n')
   return css.replace(/^@import ['"](.+)['"];$/gm, (_match, importPath: string) => {
     if (!importPath.startsWith('./')) {
       return ''

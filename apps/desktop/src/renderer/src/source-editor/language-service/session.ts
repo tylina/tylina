@@ -3,6 +3,7 @@ import type { WorkspaceState } from '@tylina/document-intelligence'
 import type { SourceEditorLanguageServiceApi } from '../../../../shared/source-editor-language-service'
 import {
   createSourceEditorLanguageServiceWorkspace,
+  createTinymistSourcePath,
   type SourceEditorDiagnosticMarker,
   type SourceEditorFileChange,
   type SourceEditorMemoryResource,
@@ -351,7 +352,10 @@ async function pinWorkspaceMainFile({
 
   await client.executeCommand({
     command: 'tinymist.pinMain',
-    args: [workspace.mainFilePath]
+    args: [createTinymistSourcePath({
+      workspace,
+      filePath: workspace.mainFilePath
+    })]
   })
   pinnedMainFilePathRef.set(workspace.mainFilePath)
 }

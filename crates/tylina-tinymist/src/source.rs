@@ -1,18 +1,29 @@
 use std::ops::Range;
 
-use crate::{SourceMappingError, SourcePosition};
+use crate::{CompiledMappingSnapshot, SourceMappingError, SourcePosition};
 use typst::syntax::Source;
 
-pub(crate) fn path_for_id<F: tinymist_world::CompilerFeat>(
-    world: &tinymist_world::CompilerWorld<F>,
-    file_id: typst::syntax::FileId,
-) -> Result<String, SourceMappingError> {
-    let path = world
-        .path_for_id(file_id)
-        .map_err(|err| SourceMappingError::new(format!("failed to resolve source path: {err}")))?
-        .to_err()
-        .map_err(|err| SourceMappingError::new(format!("source path is not physical: {err}")))?;
-    Ok(path.to_string_lossy().into_owned())
+impl CompiledMappingSnapshot {
+    pub(crate) fn path_for_id(
+        &self,
+        file_id: typst::syntax::FileId,
+    ) -> Result<String, SourceMappingError> {
+        if let Some(path) = self.protocol_source_paths.get(&file_id) {
+            return Ok(path.clone());
+        }
+        let path = self
+            .artifact
+            .world()
+            .path_for_id(file_id)
+            .map_err(|err| {
+                SourceMappingError::new(format!("failed to resolve source path: {err}"))
+            })?
+            .to_err()
+            .map_err(|err| {
+                SourceMappingError::new(format!("source path is not physical: {err}"))
+            })?;
+        Ok(path.to_string_lossy().into_owned())
+    }
 }
 
 pub(crate) fn position_for_offset(

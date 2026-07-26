@@ -26,11 +26,13 @@ pub struct TinymistSourceMapper;
 pub struct TinymistSourceSession {
     workspace: MockWorkspace,
     universe: TylinaUniverse,
+    protocol_source_paths: HashMap<std::path::PathBuf, String>,
     latest_success_doc: Option<TypstDocument>,
 }
 
 pub struct CompiledMappingSnapshot {
     pub(crate) artifact: CompiledArtifact<TylinaCompilerFeat>,
+    pub(crate) protocol_source_paths: HashMap<FileId, String>,
     rendered_source_coverage: Mutex<HashMap<FileId, Arc<OnceLock<Arc<RenderedSourceCoverage>>>>>,
 }
 
@@ -47,6 +49,11 @@ impl TinymistSourceSession {
         let main_file = workspace.main_file.clone();
         let allow_workspace_disk = workspace.allow_workspace_disk;
         let mut builder = MockWorkspace::builder(workspace.root_path);
+        let protocol_source_paths = workspace
+            .files
+            .iter()
+            .map(|file| (file.path.clone(), file.protocol_path.clone()))
+            .collect();
         for file in workspace.files {
             builder = builder.file(file.path, file.source);
         }
@@ -60,6 +67,7 @@ impl TinymistSourceSession {
         Ok(Self {
             workspace: mock_workspace,
             universe,
+            protocol_source_paths,
             latest_success_doc: None,
         })
     }
@@ -69,17 +77,22 @@ impl TinymistSourceSession {
         path: impl AsRef<Path>,
         source: impl Into<String>,
     ) -> Result<(), SourceMappingError> {
+        let path = path.as_ref();
         self.workspace
             .update_source(path, source)
             .apply_to_universe(&mut self.universe);
+        self.protocol_source_paths
+            .insert(path.to_path_buf(), path.to_string_lossy().into_owned());
         Ok(())
     }
 
     pub fn remove_file(&mut self, path: impl AsRef<Path>) -> Result<(), SourceMappingError> {
+        let path = path.as_ref();
         self.workspace
             .remove(path)
             .map_err(|err| SourceMappingError::new(format!("failed to remove source: {err}")))?
             .apply_to_universe(&mut self.universe);
+        self.protocol_source_paths.remove(path);
         Ok(())
     }
 
@@ -119,9 +132,21 @@ impl TinymistSourceSession {
         }
 
         self.latest_success_doc = artifact.doc.clone();
+        let protocol_source_paths = self
+            .protocol_source_paths
+            .iter()
+            .filter_map(|(path, protocol_path)| {
+                artifact
+                    .world()
+                    .source_by_path(path)
+                    .ok()
+                    .map(|source| (source.id(), protocol_path.clone()))
+            })
+            .collect();
 
         Ok(CompiledMappingSnapshot {
             artifact,
+            protocol_source_paths,
             rendered_source_coverage: Mutex::new(HashMap::new()),
         })
     }

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 
-import { afterEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest'
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 
 import {
@@ -10,8 +10,13 @@ import {
   MonacoWorkspaceTextModelFactory,
   requireMonacoTextModel
 } from '../../../../src/renderer/src/editor/source-repository/monaco-text-model'
+import {
+  initializeTylinaMonacoServices
+} from '../../../../src/renderer/src/editor/source-repository/monaco-workspace-edit-bridge'
 
 const repositories: WorkspaceSourceRepository[] = []
+
+beforeAll(() => initializeTylinaMonacoServices())
 
 afterEach(() => {
   for (const repository of repositories.splice(0)) {
@@ -37,6 +42,31 @@ function createRepository(): WorkspaceSourceRepository {
 }
 
 describe('MonacoWorkspaceTextModel', () => {
+  test('uses LF for content without an existing line ending on every host platform', () => {
+    const factory = new MonacoWorkspaceTextModelFactory('plaintext')
+    const model = factory.createModel({
+      filePath: '/workspace/empty.typ',
+      uri: factory.createUri('/workspace/empty.typ'),
+      contents: ''
+    })
+
+    expect(model.model.getEOL()).toBe('\n')
+    model.dispose()
+  })
+
+  test('preserves an existing CRLF line ending', () => {
+    const factory = new MonacoWorkspaceTextModelFactory('plaintext')
+    const model = factory.createModel({
+      filePath: '/workspace/windows.typ',
+      uri: factory.createUri('/workspace/windows.typ'),
+      contents: 'First\r\nSecond'
+    })
+
+    expect(model.model.getEOL()).toBe('\r\n')
+    expect(model.getValue()).toBe('First\r\nSecond')
+    model.dispose()
+  })
+
   test('uses a real file URI and refuses a second owner for the same model', () => {
     const factory = new MonacoWorkspaceTextModelFactory('plaintext')
     const uri = factory.createUri('/workspace/main.typ')
@@ -62,6 +92,9 @@ describe('MonacoWorkspaceTextModel', () => {
   test('applies UTF-16 offset edits through Monaco and publishes exact content changes', () => {
     const repository = createRepository()
     const subscriber = vi.fn()
+    const initialModelVersion = requireMonacoTextModel(
+      repository.getModel('/workspace/main.typ')
+    ).getVersionId()
     repository.subscribe(subscriber)
 
     const result = repository.applyTextEdit({
@@ -80,7 +113,7 @@ describe('MonacoWorkspaceTextModel', () => {
     expect(subscriber.mock.calls[0]?.[0]).toMatchObject({
       files: [{
         changes: [{ rangeOffset: 1, rangeLength: 2, text: '🙂' }],
-        modelVersion: 2,
+        modelVersion: initialModelVersion + 1,
         fileVersion: 1
       }]
     })

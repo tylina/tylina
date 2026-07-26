@@ -12,6 +12,7 @@ import './export/styles.css'
 import './symbols/styles.css'
 import './images/styles.css'
 import { LocaleProvider } from './app/locale'
+import { RootErrorBoundary } from './app/root-error-boundary'
 
 const initialEditorState = window.tylina?.documentIntelligence
   ? createInitialLoadingEditorState()
@@ -23,10 +24,12 @@ const editorSourceRuntime = new EditorSourceRuntime({
 ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
   <React.StrictMode>
     <LocaleProvider>
-      <App
-        initialEditorState={initialEditorState}
-        editorSourceRuntime={editorSourceRuntime}
-      />
+      <RootErrorBoundary>
+        <App
+          initialEditorState={initialEditorState}
+          editorSourceRuntime={editorSourceRuntime}
+        />
+      </RootErrorBoundary>
     </LocaleProvider>
   </React.StrictMode>
 )

@@ -20,9 +20,9 @@ describe('template gallery tinymist command executor', () => {
       rootPath: '/tmp/tylina/v1'
     })
 
-    await expect(executeCommand('tinymist.doInitTemplate', ['@preview/foo:1.0.0', '/tmp/out']))
+    await expect(executeCommand('tinymist.doGetTemplateEntry', ['@preview/foo:1.0.0']))
       .resolves.toEqual({ ok: true })
-    await executeCommand('tinymist.doInitTemplate', ['@preview/bar:1.0.0', '/tmp/out'])
+    await executeCommand('tinymist.doGetTemplateEntry', ['@preview/bar:1.0.0'])
 
     expect(service.request).toHaveBeenNthCalledWith(
       1,
@@ -39,8 +39,8 @@ describe('template gallery tinymist command executor', () => {
     expect(service.notify).toHaveBeenCalledOnce()
     expect(service.request).toHaveBeenCalledTimes(3)
     expect(service.request).toHaveBeenNthCalledWith(2, 'workspace/executeCommand', {
-      command: 'tinymist.doInitTemplate',
-      arguments: ['@preview/foo:1.0.0', '/tmp/out']
+      command: 'tinymist.doGetTemplateEntry',
+      arguments: ['@preview/foo:1.0.0']
     })
   })
 
@@ -59,8 +59,8 @@ describe('template gallery tinymist command executor', () => {
       rootPath: '/tmp/tylina/v1'
     })
 
-    await expect(executeCommand('tinymist.doInitTemplate', [])).rejects.toThrow('failed')
-    await expect(executeCommand('tinymist.doInitTemplate', [])).resolves.toEqual({ ok: true })
+    await expect(executeCommand('tinymist.doGetTemplateEntry', [])).rejects.toThrow('failed')
+    await expect(executeCommand('tinymist.doGetTemplateEntry', [])).resolves.toEqual({ ok: true })
 
     expect(service.request).toHaveBeenNthCalledWith(
       2,

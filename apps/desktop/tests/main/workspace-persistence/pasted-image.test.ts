@@ -93,6 +93,28 @@ describe('pasted workspace images', () => {
     }
   })
 
+  test('rejects non-canonical separators in a Draft source path', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'tylina-pasted-draft-path-'))
+    const rootPath = '/drafts/paste-fixture'
+    const service = createWorkspacePersistenceService({
+      settingsFilePath: join(dir, 'settings.json'),
+      recentFilePath: join(dir, 'recent.json'),
+      draftsDirPath: join(dir, 'drafts')
+    })
+
+    try {
+      await expect(service.writePastedWorkspaceImage({
+        rootPath,
+        sourceFilePath: `${rootPath}\\sections\\intro.typ`,
+        mimeType: 'image/png',
+        contentsBase64: pngBytes.toString('base64')
+      })).rejects.toThrow('outside the draft workspace')
+    } finally {
+      service.dispose()
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
   test('discards only the exact image created by a failed paste transaction', async () => {
     const rootPath = await mkdtemp(join(tmpdir(), 'tylina-discard-pasted-image-'))
     const sourceFilePath = join(rootPath, 'main.typ')

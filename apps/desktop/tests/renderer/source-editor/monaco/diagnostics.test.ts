@@ -88,6 +88,27 @@ describe('Monaco source editor diagnostics', () => {
     ).toEqual([])
   })
 
+  test('matches equivalent Windows file URI spellings', () => {
+    expect(
+      createMonacoDiagnosticMarkerData({
+        model: createTextModel('Main'),
+        markers: [{
+          uri: 'file:///C:/Projects/Tylina/main.typ',
+          sourceSelection: { start: 0, end: 4 },
+          severity: 'error',
+          message: 'Windows diagnostic'
+        }],
+        severity: {
+          error: 8,
+          warning: 4,
+          information: 2,
+          hint: 1
+        },
+        uri: 'file:///c%3A/Projects/Tylina/main.typ'
+      })
+    ).toHaveLength(1)
+  })
+
   test('creates hover contents only for diagnostics covering the current source offset', () => {
     const markers: SourceEditorDiagnosticMarker[] = [
       {

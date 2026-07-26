@@ -49,22 +49,90 @@ describe('Document input handlers', () => {
     expect(updateComposition).toHaveBeenNthCalledWith(1, 'ce')
     expect(updateComposition).toHaveBeenNthCalledWith(2, 'ces')
   })
+
+  test('forwards a false-composing Windows Process Enter to the command router', async () => {
+    const onDocumentKeyDown = vi.fn()
+    container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+
+    await act(async () => {
+      root?.render(
+        <CompositionHarness
+          onDocumentKeyDown={onDocumentKeyDown}
+          sourceCommands={{} as DocumentSourceCommands}
+        />
+      )
+    })
+    const textarea = container.querySelector('textarea')
+    const keydown = new KeyboardEvent('keydown', {
+      key: 'Process',
+      code: 'Enter',
+      bubbles: true,
+      cancelable: true
+    })
+    Object.defineProperty(keydown, 'keyCode', { value: 229 })
+
+    await act(async () => {
+      textarea?.dispatchEvent(keydown)
+    })
+
+    expect(onDocumentKeyDown).toHaveBeenCalledOnce()
+  })
+
+  test('keeps Process Enter inside an active IME composition', async () => {
+    const onDocumentKeyDown = vi.fn()
+    const beginComposition = vi.fn()
+    container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+
+    await act(async () => {
+      root?.render(
+        <CompositionHarness
+          onDocumentKeyDown={onDocumentKeyDown}
+          sourceCommands={{ beginComposition } as unknown as DocumentSourceCommands}
+        />
+      )
+    })
+    const textarea = container.querySelector('textarea')
+    const processEnter = new KeyboardEvent('keydown', {
+      key: 'Process',
+      code: 'Enter',
+      bubbles: true,
+      cancelable: true
+    })
+    Object.defineProperty(processEnter, 'keyCode', { value: 229 })
+
+    await act(async () => {
+      textarea?.dispatchEvent(createCompositionEvent('compositionstart', ''))
+      textarea?.dispatchEvent(processEnter)
+    })
+
+    expect(beginComposition).toHaveBeenCalledOnce()
+    expect(onDocumentKeyDown).not.toHaveBeenCalled()
+  })
 })
 
 function CompositionHarness({
-  sourceCommands
+  sourceCommands,
+  onDocumentKeyDown
 }: {
   sourceCommands: DocumentSourceCommands
+  onDocumentKeyDown?: (event: React.KeyboardEvent<HTMLElement>) => void
 }): React.JSX.Element {
   const pendingTriggerRef = useRef(null)
   const handlers = useDocumentInputHandlers({
     sourceSelection: { start: 0, end: 0 },
     sourceCommands,
+    onDocumentKeyDown,
     pendingAnchoredSourceLensTriggerRef: pendingTriggerRef
   })
 
   return (
     <textarea
+      onKeyDown={handlers.handleDocumentKeyDown}
+      onInput={handlers.handleDocumentInputBridgeInput}
       onCompositionStart={handlers.handleDocumentCompositionStart}
       onCompositionUpdate={handlers.handleDocumentCompositionUpdate}
     />

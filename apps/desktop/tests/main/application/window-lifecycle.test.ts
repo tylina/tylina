@@ -1,4 +1,5 @@
 import { EventEmitter } from 'node:events'
+import { resolve } from 'node:path'
 
 import type { App, BrowserWindow, IpcMain } from 'electron'
 import { describe, expect, test, vi } from 'vitest'
@@ -18,8 +19,8 @@ describe('application window lifecycle', () => {
       '--inspect=9229',
       'image.svg'
     ], '/workspace/project')).toEqual([
-      '/workspace/project/paper.typ',
-      '/workspace/shared/NOTES.TYP'
+      resolve('/workspace/project', 'paper.typ'),
+      resolve('/workspace/project', '../shared/NOTES.TYP')
     ])
   })
 

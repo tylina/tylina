@@ -18,6 +18,10 @@ import {
   type IncrementalSvgDomPerformanceObserver,
   type IncrementalSvgFramePerformanceRecorder
 } from './incremental-svg-performance'
+import {
+  scopeTypstSvgStyles,
+  typstSvgStyleScopeClass
+} from './typst-svg-style-scope'
 
 const frameSeparator = ','.charCodeAt(0)
 const fullRenderWindow = {
@@ -116,6 +120,7 @@ export async function createIncrementalSvgDomRenderer({
   renderWindow,
   performanceObserver
 }: IncrementalSvgDomRendererOptions): Promise<IncrementalSvgDomRenderer> {
+  rootElement.classList.add(typstSvgStyleScopeClass)
   const typstRenderer = renderer ?? (await createBrowserTypstRenderer(wasmModule))
   let session: RenderSession | null = typstRenderer.create_session()
   let initialized = false
@@ -566,6 +571,7 @@ function applySvgPatch(
     'parse-svg',
     () => parseTypstSvg(patchSvg)
   )
+  scopeTypstSvgStyles(nextSvg)
   const definitionSnapshot = captureTypstSvgDefinitionSnapshot(nextSvg)
 
   const previousSvg = rootElement.firstElementChild

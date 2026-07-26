@@ -24,6 +24,7 @@ describe('Typst preview layout CSS: surface layout', () => {
   test('keeps rendered SVG pages flush with the viewport except page gaps', () => {
     const styles = readRendererStyles(paths)
     const previewPaneSource = readFileSync(paths.previewPanePath, 'utf8')
+      .replace(/\r\n?/g, '\n')
     const previewGeometrySource = readFileSync(paths.previewGeometryPath, 'utf8')
     const previewStackRule =
       styles.match(/(?:^|\n)\.typstPreviewStack \{[^}]+\}/)?.[0] ?? ''
@@ -269,6 +270,7 @@ describe('Typst preview layout CSS: surface layout', () => {
   test('renders Source Lens as one lightweight frame without a nested focus frame', () => {
     const styles = readRendererStyles(paths)
     const previewPaneSource = readFileSync(paths.previewPanePath, 'utf8')
+      .replace(/\r\n?/g, '\n')
     const sourceLensEditorSource = readFileSync(paths.sourceLensMonacoEditorUiPath, 'utf8')
     const ownedToolCaretRule =
       styles.match(

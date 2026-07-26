@@ -235,7 +235,9 @@ export function createApplicationMenuTemplate({
         ]
       : []),
     {
-      label: translate(locale, 'menu.file'),
+      label: createApplicationMenuTopLevelLabel(
+        translate(locale, 'menu.file'), 'F', platform
+      ),
       submenu: [
         {
           label: translate(locale, 'menu.newDraft'),
@@ -300,7 +302,9 @@ export function createApplicationMenuTemplate({
       ]
     },
     {
-      label: translate(locale, 'menu.edit'),
+      label: createApplicationMenuTopLevelLabel(
+        translate(locale, 'menu.edit'), 'E', platform
+      ),
       submenu: [
         {
           label: translate(locale, 'menu.undo'),
@@ -363,7 +367,9 @@ export function createApplicationMenuTemplate({
       ]
     },
     {
-      label: translate(locale, 'menu.format'),
+      label: createApplicationMenuTopLevelLabel(
+        translate(locale, 'menu.format'), 'O', platform
+      ),
       submenu: createFormatSubmenu({
         locale,
         onFormat,
@@ -372,7 +378,9 @@ export function createApplicationMenuTemplate({
       })
     },
     {
-      label: translate(locale, 'menu.insert'),
+      label: createApplicationMenuTopLevelLabel(
+        translate(locale, 'menu.insert'), 'I', platform
+      ),
       submenu: createInsertSubmenu({
         locale,
         onOpenQuickInsert,
@@ -392,11 +400,15 @@ export function createApplicationMenuTemplate({
       })
     },
     {
-      label: translate(locale, 'menu.templates'),
+      label: createApplicationMenuTopLevelLabel(
+        translate(locale, 'menu.templates'), 'M', platform
+      ),
       submenu: templatesSubmenu
     },
     {
-      label: translate(locale, 'menu.tools'),
+      label: createApplicationMenuTopLevelLabel(
+        translate(locale, 'menu.tools'), 'T', platform
+      ),
       submenu: [
         {
           label: translate(locale, 'menu.fonts'),
@@ -414,7 +426,9 @@ export function createApplicationMenuTemplate({
       ]
     },
     {
-      label: translate(locale, 'menu.display'),
+      label: createApplicationMenuTopLevelLabel(
+        translate(locale, 'menu.display'), 'D', platform
+      ),
       submenu: [
         {
           id: DISPLAY_MENU_ITEM_IDS.splitView,
@@ -499,11 +513,15 @@ export function createApplicationMenuTemplate({
       ]
     },
     {
-      label: translate(locale, 'menu.window'),
+      label: createApplicationMenuTopLevelLabel(
+        translate(locale, 'menu.window'), 'W', platform
+      ),
       submenu: [{ role: 'minimize' }, { role: 'zoom' }]
     },
     {
-      label: translate(locale, 'menu.help'),
+      label: createApplicationMenuTopLevelLabel(
+        translate(locale, 'menu.help'), 'H', platform
+      ),
       submenu: [
         ...HELP_GUIDE_DOCUMENTS.map((document) => ({
           label: translate(locale, document.menuLabelKey),
@@ -531,6 +549,21 @@ export function createApplicationMenuTemplate({
       ]
     }
   ]
+}
+
+export function createApplicationMenuTopLevelLabel(
+  label: string,
+  mnemonic: string,
+  platform: NodeJS.Platform
+): string {
+  if (platform !== 'win32' && platform !== 'linux') {
+    return label
+  }
+  const index = label.toLowerCase().indexOf(mnemonic.toLowerCase())
+  if (index < 0) {
+    return `${label}(&${mnemonic.toUpperCase()})`
+  }
+  return `${label.slice(0, index)}&${label.slice(index)}`
 }
 
 function createOpenRecentSubmenu({

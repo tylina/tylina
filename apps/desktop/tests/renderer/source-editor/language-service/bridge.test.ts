@@ -7,6 +7,7 @@ import {
   closeSourceEditorLanguageServiceDocument,
   createSourceEditorDiagnosticMarkers,
   createSourceEditorLanguageServiceWorkspace,
+  createTinymistSourcePath,
   createSourceEditorTextDocumentCompletionParams,
   createSourceEditorTextDocumentFormattingParams,
   createSourceEditorTextDocumentPositionParams,
@@ -21,6 +22,21 @@ import {
 } from '../../../../src/renderer/src/source-editor/language-service/bridge'
 
 describe('source editor language service bridge', () => {
+  test('maps a Draft file to the cross-platform Tinymist untitled path', () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/drafts/20260725-212813',
+      mainFilePath: '/drafts/20260725-212813/main.typ',
+      files: {
+        '/drafts/20260725-212813/main.typ': '= Draft\n'
+      }
+    })
+
+    expect(createTinymistSourcePath({
+      workspace,
+      filePath: workspace.mainFilePath
+    })).toBe('/untitled/drafts/20260725-212813/main.typ')
+  })
+
   test('creates a timestamped draft workspace model for Monaco and Tinymist sync', () => {
     const workspace = createWorkspaceState({
       rootPath: '/drafts/20260706-154530',
@@ -149,11 +165,11 @@ describe('source editor language service bridge', () => {
 
     const model = createSourceEditorLanguageServiceWorkspace(workspace)
 
-    expect(model.rootUri).toBe('file:///C:/Users/example/Typst%20project')
-    expect(model.mainFileUri).toBe('file:///C:/Users/example/Typst%20project/main.typ')
+    expect(model.rootUri).toBe('file:///c%3A/Users/example/Typst%20project')
+    expect(model.mainFileUri).toBe('file:///c%3A/Users/example/Typst%20project/main.typ')
     expect(model.memoryFiles.map((file) => file.uri)).toEqual([
-      'file:///C:/Users/example/Typst%20project/chapters/one.typ',
-      'file:///C:/Users/example/Typst%20project/main.typ'
+      'file:///c%3A/Users/example/Typst%20project/chapters/one.typ',
+      'file:///c%3A/Users/example/Typst%20project/main.typ'
     ])
   })
 

@@ -1,9 +1,10 @@
+import { fileURLToPath } from 'node:url'
 import { expect, test } from 'vitest'
 
 import { createWorkspaceState } from '../index'
 import { createTinymistSidecarClient } from './tinymist-sidecar-provider'
 
-const repoRootPath = decodeURIComponent(new URL('../../../../', import.meta.url).pathname)
+const repoRootPath = fileURLToPath(new URL('../../../../', import.meta.url))
 const mainFilePath = '/workspace/main.typ'
 
 test('preserves open-ended target capabilities through the real sidecar adapter', async () => {

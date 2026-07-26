@@ -138,6 +138,32 @@ describe('workspace sidebar tools model', () => {
     expect(group.children.map((item) => item.name)).toEqual(['main.typ:1', 'appendix.typ:1'])
   })
 
+  test('uses Windows basenames for grouped label locations', () => {
+    const rootPath = 'C:\\Users\\Orange X\\文档'
+    const mainFilePath = `${rootPath}\\main.typ`
+    const appendixFilePath = `${rootPath}\\章节\\appendix.typ`
+    const workspace = createWorkspaceState({
+      rootPath,
+      mainFilePath,
+      files: {
+        [mainFilePath]: '#figure([]) <fig-one>\n',
+        [appendixFilePath]: '#figure([]) <fig-one>\n'
+      }
+    })
+    const response = [mainFilePath, appendixFilePath].map((filePath) => ({
+      name: 'fig-one',
+      kind: 14,
+      location: {
+        uri: createSourceEditorDocument({ workspace, filePath }).uri,
+        range: { start: { line: 0, character: 12 }, end: { line: 0, character: 21 } }
+      }
+    }))
+
+    const [group] = normalizeWorkspaceLabels(response, workspace)
+
+    expect(group.children.map((item) => item.name)).toEqual(['main.typ:1', 'appendix.typ:1'])
+  })
+
   test('converts LSP UTF-16 positions into source offsets', () => {
     expect(lspPositionToSourceOffset('中文\ntest', { line: 1, character: 2 })).toBe(5)
   })

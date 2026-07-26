@@ -1,4 +1,8 @@
-import { BrowserWindow, shell } from 'electron'
+import {
+  BrowserWindow,
+  shell,
+  type BrowserWindowConstructorOptions
+} from 'electron'
 
 import {
   forwardSourceEditorLanguageServiceNotifications,
@@ -18,21 +22,7 @@ export function createMainWindow({
   rendererUrl?: string
   sourceEditorLanguageService: SourceEditorLanguageService
 }): BrowserWindow {
-  const mainWindow = new BrowserWindow({
-    width: 1280,
-    height: 900,
-    minWidth: 900,
-    minHeight: 640,
-    title: 'Tylina',
-    backgroundColor: '#ffffff',
-    show: false,
-    autoHideMenuBar: true,
-    webPreferences: {
-      preload: preloadPath,
-      contextIsolation: true,
-      sandbox: false
-    }
-  })
+  const mainWindow = new BrowserWindow(createMainWindowOptions({ preloadPath }))
 
   mainWindow.once('ready-to-show', () => {
     mainWindow.show()
@@ -56,4 +46,26 @@ export function createMainWindow({
   }
 
   return mainWindow
+}
+
+export function createMainWindowOptions({
+  preloadPath
+}: {
+  preloadPath: string
+}): BrowserWindowConstructorOptions {
+  return {
+    width: 1280,
+    height: 900,
+    minWidth: 900,
+    minHeight: 640,
+    title: 'Tylina',
+    backgroundColor: '#ffffff',
+    show: false,
+    autoHideMenuBar: false,
+    webPreferences: {
+      preload: preloadPath,
+      contextIsolation: true,
+      sandbox: false
+    }
+  }
 }

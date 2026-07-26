@@ -12,6 +12,7 @@ import type {
   PersistedWorkspaceOpenResult,
   PersistedWorkspaceRecord
 } from '../../shared/workspace-persistence'
+import { createPersistedDraftWorkspaceRootPath } from '../../shared/virtual-workspace-path'
 import { createTemplateCatalog, normalizeTemplateCatalogPackage } from './catalog'
 import {
   createDefaultTemplateGalleryState,
@@ -20,21 +21,20 @@ import {
   normalizeTemplateGalleryState
 } from './state'
 import { createWorkspaceRecordFromStorageFolder } from './storage-folder'
-import { asString } from './value-normalization'
 
 export type { TemplateCatalogPackage } from '../../shared/template-gallery'
 
-interface InitTemplateResult {
-  entryPath?: unknown
-  entry_path?: unknown
-}
+export type InitializeTemplatePackage = (
+  template: TemplateCatalogPackage,
+  targetDirPath: string
+) => Promise<string>
 
 export interface TemplateGalleryServiceOptions {
   templateStateFilePath?: string
   draftsDirPath?: string
   now?: () => number
   fetchPackageIndex?: () => Promise<unknown[]>
-  executeTinymistCommand?: (command: string, args: unknown[]) => Promise<unknown>
+  initializeTemplatePackage?: InitializeTemplatePackage
   selectTemplateProjectFolder?: () => Promise<string | null>
 }
 
@@ -43,8 +43,8 @@ export function createTemplateGalleryService({
   draftsDirPath = '',
   now = Date.now,
   fetchPackageIndex = fetchTypstPreviewPackageIndex,
-  executeTinymistCommand = async () => {
-    throw new Error('Tinymist template command is unavailable')
+  initializeTemplatePackage = async () => {
+    throw new Error('Tinymist template initialization is unavailable')
   },
   selectTemplateProjectFolder = async () => null
 }: TemplateGalleryServiceOptions = {}): TemplateGalleryApi & {
@@ -157,12 +157,8 @@ export function createTemplateGalleryService({
       const updatedAt = now()
       const draftId = createDraftIdFromTimestamp(updatedAt)
       const draftDirPath = join(draftsDirPath, draftId)
-      const draftRootPath = `/drafts/${draftId}`
-      const entryPath = await initializeTemplateDirectory({
-        template,
-        targetDirPath: draftDirPath,
-        executeTinymistCommand
-      })
+      const draftRootPath = createPersistedDraftWorkspaceRootPath(draftId)
+      const entryPath = await initializeTemplatePackage(template, draftDirPath)
       const workspace = await createWorkspaceRecordFromStorageFolder({
         storageRootPath: draftDirPath,
         virtualRootPath: draftRootPath,
@@ -178,11 +174,7 @@ export function createTemplateGalleryService({
       }
 
       const updatedAt = now()
-      const entryPath = await initializeTemplateDirectory({
-        template,
-        targetDirPath,
-        executeTinymistCommand
-      })
+      const entryPath = await initializeTemplatePackage(template, targetDirPath)
       const workspace = await createWorkspaceRecordFromStorageFolder({
         storageRootPath: targetDirPath,
         virtualRootPath: targetDirPath,
@@ -228,23 +220,6 @@ export function registerTemplateGalleryIpc(
     await onStateChanged()
     return result
   })
-}
-
-async function initializeTemplateDirectory({
-  template,
-  targetDirPath,
-  executeTinymistCommand
-}: {
-  template: TemplateCatalogPackage
-  targetDirPath: string
-  executeTinymistCommand: (command: string, args: unknown[]) => Promise<unknown>
-}): Promise<string> {
-  const result = (await executeTinymistCommand('tinymist.doInitTemplate', [
-    template.spec,
-    targetDirPath
-  ])) as InitTemplateResult | null
-  const entryPath = asString(result?.entryPath) ?? asString(result?.entry_path)
-  return normalizeRelativePath(entryPath ?? template.template.entrypoint)
 }
 
 async function fetchTypstPreviewPackageIndex(): Promise<unknown[]> {
@@ -302,14 +277,6 @@ async function writeJsonFile(path: string, value: unknown): Promise<void> {
   const temporaryPath = `${path}.tmp`
   await writeFile(temporaryPath, `${JSON.stringify(value, null, 2)}\n`, 'utf8')
   await rename(temporaryPath, path)
-}
-
-function normalizePath(path: string): string {
-  return path.replace(/\\/gu, '/').replace(/\/+$/u, '') || '/'
-}
-
-function normalizeRelativePath(path: string): string {
-  return normalizePath(path).replace(/^\/+/u, '')
 }
 
 function createDraftIdFromTimestamp(timestamp: number): string {

@@ -111,6 +111,40 @@ describe('Document input bridge retention', () => {
     expect(container.querySelector('[data-testid="document-input-bridge"]')).toBeNull()
   })
 
+  test('leaves composition immediately when Chromium emits the non-composing commit input', async () => {
+    vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation(() => 1)
+    vi.spyOn(globalThis, 'cancelAnimationFrame').mockImplementation(() => undefined)
+    const { root, container } = mountPreviewPane()
+
+    await act(async () => {
+      root.render(createPreviewPane({
+        hasCaret: true,
+        preserveInputBridgePlacement: false
+      }))
+    })
+    const inputBridge = container.querySelector<HTMLTextAreaElement>(
+      '[data-testid="document-input-bridge"]'
+    )
+
+    await act(async () => {
+      inputBridge?.dispatchEvent(createCompositionEvent('compositionstart', ''))
+    })
+    expect(inputBridge?.dataset.composing).toBe('true')
+
+    await act(async () => {
+      inputBridge?.dispatchEvent(createCompositionEvent('compositionend', '中'))
+      if (inputBridge) inputBridge.value = '中'
+      inputBridge?.dispatchEvent(new InputEvent('input', {
+        bubbles: true,
+        data: '中',
+        inputType: 'insertText',
+        isComposing: false
+      }))
+    })
+
+    expect(inputBridge?.dataset.composing).toBeUndefined()
+  })
+
   test('moves one stable caret track and restarts its fade at the new position', async () => {
     const { root, container } = mountPreviewPane()
 
@@ -355,4 +389,10 @@ function createTestSourceLensDraft(): SourceLensDraft {
     sourceRevision: 0,
     triggerKind: 'provider-coarse'
   }
+}
+
+function createCompositionEvent(type: string, data: string): Event {
+  const event = new Event(type, { bubbles: true, cancelable: true, composed: true })
+  Object.defineProperty(event, 'data', { value: data })
+  return event
 }

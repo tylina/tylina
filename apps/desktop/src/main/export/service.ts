@@ -12,6 +12,11 @@ import type {
   WriteExportResultResponse
 } from '../../shared/export'
 import { EXPORT_CHANNELS } from '../../shared/export'
+import {
+  createVirtualWorkspaceRelativePath,
+  ephemeralWorkspaceRootPath,
+  readPersistedDraftWorkspaceId
+} from '../../shared/virtual-workspace-path'
 
 export interface ExportFileServiceOptions {
   draftsDirPath: string
@@ -143,20 +148,11 @@ function mapWorkspacePaths({
 }
 
 function createDraftRelativePath(rootPath: string, path: string): string {
-  const normalizedRoot = normalizeVirtualPath(rootPath)
-  const normalizedPath = normalizeVirtualPath(path)
-  if (normalizedPath === normalizedRoot) {
-    return ''
-  }
-  const prefix = `${normalizedRoot}/`
-  if (!normalizedPath.startsWith(prefix)) {
+  const relativePath = createVirtualWorkspaceRelativePath({ rootPath, path })
+  if (relativePath === null) {
     throw new Error(`Draft workspace path is outside its root: ${path}`)
   }
-  return normalizedPath.slice(prefix.length)
-}
-
-function normalizeVirtualPath(path: string): string {
-  return path.replace(/\\/gu, '/').replace(/\/+$/u, '') || '/'
+  return relativePath
 }
 
 async function writeExportResponse({
@@ -221,14 +217,10 @@ function resolveDefaultOutputDirectory({
 }
 
 function getDraftId(rootPath: string): string | null {
-  const normalized = rootPath.replace(/\\/gu, '/').replace(/\/+$/u, '')
-  if (normalized === '/untitled') {
+  if (rootPath === ephemeralWorkspaceRootPath) {
     return 'untitled'
   }
-  if (!normalized.startsWith('/drafts/')) {
-    return null
-  }
-  return normalized.slice('/drafts/'.length).split('/').filter(Boolean)[0] ?? null
+  return readPersistedDraftWorkspaceId(rootPath)
 }
 
 function resolveSingleOutputPath({

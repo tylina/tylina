@@ -76,6 +76,34 @@ fn session_reuses_tinymist_universe_across_source_updates() {
     );
 }
 
+#[test]
+fn compiled_responses_preserve_the_workspace_protocol_path() {
+    const ROOT_PATH: &str = "/drafts/windows-path-regression";
+    const MAIN_PATH: &str = "/drafts/windows-path-regression/main.typ";
+    let source = "= Heading\n\nBody.\n";
+    let workspace = MemoryWorkspace::new(ROOT_PATH, MAIN_PATH).with_file(MAIN_PATH, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("source should compile");
+
+    let nodes = snapshot
+        .document_nodes_for_file(MAIN_PATH, 0)
+        .expect("document nodes should resolve");
+    assert!(!nodes.is_empty(), "fixture should expose document nodes");
+    assert!(
+        nodes.iter().all(|node| node.range.file_path == MAIN_PATH),
+        "document nodes must preserve the protocol path on every host",
+    );
+
+    let heading_offset = source.find("Heading").expect("fixture has heading");
+    let ladder = snapshot
+        .selection_ladder_for_source_range(MAIN_PATH, heading_offset, heading_offset)
+        .expect("selection ladder should resolve");
+    assert!(!ladder.is_empty(), "fixture should expose selection ranges");
+    assert!(
+        ladder.iter().all(|range| range.file_path == MAIN_PATH),
+        "source mapping must preserve the same protocol path",
+    );
+}
+
 struct TempTestDir {
     path: PathBuf,
 }

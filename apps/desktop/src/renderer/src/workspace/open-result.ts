@@ -2,6 +2,11 @@ import type {
   PersistedWorkspaceOpenResult,
   PersistedWorkspaceRecord
 } from '../../../shared/workspace-persistence'
+import {
+  createPersistedDraftWorkspaceRootPath,
+  createVirtualWorkspacePath
+} from '../../../shared/virtual-workspace-path'
+import { createWorkspacePathBasename } from '../../../shared/workspace-path'
 
 export function createDraftWorkspaceOpenResult({
   source,
@@ -11,8 +16,11 @@ export function createDraftWorkspaceOpenResult({
   now: number
 }): PersistedWorkspaceOpenResult {
   const draftId = createDraftIdFromTimestamp(now)
-  const rootPath = `/drafts/${draftId}`
-  const mainFilePath = `${rootPath}/main.typ`
+  const rootPath = createPersistedDraftWorkspaceRootPath(draftId)
+  const mainFilePath = createVirtualWorkspacePath({
+    rootPath,
+    relativePath: 'main.typ'
+  })
 
   return {
     workspace: {
@@ -72,8 +80,7 @@ export function createWorkspaceMainFileOpenResult({
 }
 
 export function createPathBasename(path: string): string {
-  const normalizedPath = path.replace(/\\/gu, '/').replace(/\/+$/u, '')
-  return normalizedPath.slice(normalizedPath.lastIndexOf('/') + 1) || normalizedPath
+  return createWorkspacePathBasename(path) || path
 }
 
 export function createDraftIdFromTimestamp(timestamp: number): string {

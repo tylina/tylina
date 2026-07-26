@@ -522,6 +522,54 @@ describe('workspace UI model', () => {
     ])
   })
 
+  test('preserves Windows host paths when materializing file-tree folders', () => {
+    const rootPath = 'C:\\Users\\Orange X\\文档 工作区'
+    const mainFilePath = `${rootPath}\\main.typ`
+    const chapterFilePath = 'c:\\users\\orange x\\文档 工作区\\chapters\\one.typ'
+    const workspace = createWorkspaceState({
+      rootPath,
+      mainFilePath,
+      files: {
+        [mainFilePath]: '= Main\n',
+        [chapterFilePath]: '= One\n'
+      }
+    })
+
+    const model = createWorkspaceSidebarModel({
+      workspaces: [workspace],
+      workspaceFolderPaths: [`${rootPath}\\assets\\images`]
+    })
+
+    expect(model.workspaces[0]?.label).toBe('文档 工作区')
+    expect(model.workspaces[0]?.treeItems).toEqual([
+      expect.objectContaining({
+        kind: 'folder',
+        path: `${rootPath}\\assets`,
+        relativePath: 'assets'
+      }),
+      expect.objectContaining({
+        kind: 'folder',
+        path: `${rootPath}\\assets\\images`,
+        relativePath: 'assets/images'
+      }),
+      expect.objectContaining({
+        kind: 'folder',
+        path: `${rootPath}\\chapters`,
+        relativePath: 'chapters'
+      }),
+      expect.objectContaining({
+        kind: 'file',
+        path: chapterFilePath,
+        relativePath: 'chapters/one.typ'
+      }),
+      expect.objectContaining({
+        kind: 'file',
+        path: mainFilePath,
+        relativePath: 'main.typ'
+      })
+    ])
+  })
+
   test('keeps empty workspace folders visible in the file tree', () => {
     const workspace = createWorkspaceState({
       rootPath: '/Users/example/workspace/paper',

@@ -3,6 +3,7 @@ import {
   createSourceEditorDiagnosticMarkers,
   filterSourceEditorDiagnosticsForSelection,
   publishSourceEditorLanguageServiceDiagnostics,
+  readSourceEditorLanguageServiceDiagnostics,
   syncSourceEditorLanguageServiceDocument,
   type SourceEditorCompletionContext,
   type SourceEditorDiagnosticMarker,
@@ -31,6 +32,7 @@ import {
   type SourceEditorTextDocumentSemanticTokensParams,
   type SourceEditorWorkspaceExecuteCommandParams
 } from './bridge'
+import { createMonacoSourceEditorUriKey } from '../uri'
 import type { SourceEditorDocument, SourceEditorSelection } from '../model'
 import {
   forwardSourceEditorLanguageServiceNotifications,
@@ -349,7 +351,7 @@ export function createSourceEditorLanguageServiceClient({
       if (state.openDocuments[document.uri]) {
         documentsByUri = {
           ...documentsByUri,
-          [document.uri]: document
+          [createMonacoSourceEditorUriKey(document.uri)]: document
         }
       }
       await forwardSourceEditorLanguageServiceNotifications({
@@ -363,7 +365,8 @@ export function createSourceEditorLanguageServiceClient({
       const result = closeSourceEditorLanguageServiceDocument({ state, document })
       state = result.state
       if (!state.openDocuments[document.uri]) {
-        const { [document.uri]: _closedDocument, ...openDocuments } = documentsByUri
+        const uriKey = createMonacoSourceEditorUriKey(document.uri)
+        const { [uriKey]: _closedDocument, ...openDocuments } = documentsByUri
         documentsByUri = openDocuments
       }
       await forwardSourceEditorLanguageServiceNotifications({
@@ -559,7 +562,10 @@ export function createSourceEditorLanguageServiceClient({
         range,
         diagnostics: filterSourceEditorDiagnosticsForSelection({
           document,
-          diagnostics: state.diagnostics?.[document.uri] ?? [],
+          diagnostics: readSourceEditorLanguageServiceDiagnostics(
+            state.diagnostics,
+            document.uri
+          ),
           selection: range
         }),
         only,
@@ -616,7 +622,7 @@ export function createSourceEditorLanguageServiceClient({
         diagnostics
       })
 
-      const document = documentsByUri[uri]
+      const document = documentsByUri[createMonacoSourceEditorUriKey(uri)]
       return document ? createSourceEditorDiagnosticMarkers({ document, diagnostics }) : []
     }
   }

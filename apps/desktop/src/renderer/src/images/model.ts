@@ -10,7 +10,10 @@ export function createTypstImageInsertion({
   mode: TypstSyntaxMode
   relativePath: string
 }): string | null {
-  const escapedPath = escapeTypstStringContents(relativePath.replaceAll('\\', '/'))
+  if (relativePath.includes('\\')) {
+    throw new Error('Image insertion path must use the portable workspace path protocol')
+  }
+  const escapedPath = escapeTypstStringContents(relativePath)
   if (mode === 'markup' || mode === 'math') return `#image("${escapedPath}")`
   if (mode === 'code') return `image("${escapedPath}")`
   if (mode === 'string') return escapedPath

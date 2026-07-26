@@ -755,13 +755,11 @@ export function PreviewPane({
                       event.stopPropagation()
                       hideContextChrome()
                       const isComposingInput = (event.nativeEvent as InputEvent).isComposing
-                      const isCompositionSessionInput =
-                        isInputBridgeComposing || isComposingInput
                       onInput?.(event)
-                      if (!isCompositionSessionInput) {
+                      if (!isComposingInput) {
                         releaseInputBridgeCompositionPlacement()
                       }
-                      if (!onInput && !isCompositionSessionInput) {
+                      if (!onInput && !isComposingInput) {
                         event.currentTarget.value = ''
                       }
                     }}

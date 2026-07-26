@@ -7,6 +7,7 @@ import {
   type LspRange
 } from '../source-editor/model'
 import type { SourceEditorDiagnosticMarker } from '../source-editor/language-service/bridge'
+import { isSameMonacoSourceEditorUri } from '../source-editor/uri'
 import type { SourceLensLanguageContext } from './language-context-core'
 
 export {
@@ -85,7 +86,7 @@ export function localizeSourceLensDiagnosticMarkers({
   markers: SourceEditorDiagnosticMarker[]
 }): SourceEditorDiagnosticMarker[] {
   return markers.flatMap((marker) => {
-    if (marker.uri !== context.document.uri) {
+    if (!isSameMonacoSourceEditorUri(marker.uri, context.document.uri)) {
       return []
     }
 
@@ -452,7 +453,11 @@ function localizeSourceLensInlayHintLabelPart({
 
   const uri = labelPart.location.uri
   const range = labelPart.location.range
-  if (uri !== context.document.uri || !isLspRange(range)) {
+  if (
+    typeof uri !== 'string' ||
+    !isSameMonacoSourceEditorUri(uri, context.document.uri) ||
+    !isLspRange(range)
+  ) {
     delete localized.location
     return localized
   }
@@ -544,13 +549,18 @@ function localizeSourceLensWorkspaceEditChanges({
   lensUri: string
   changes: unknown
 }): Record<string, unknown[]> | null {
-  if (!isRecord(changes) || !Array.isArray(changes[context.document.uri])) {
+  if (!isRecord(changes)) {
     return null
   }
 
+  const sourceEdits = Object.entries(changes).flatMap(([uri, edits]) =>
+    isSameMonacoSourceEditorUri(uri, context.document.uri) && Array.isArray(edits)
+      ? edits
+      : []
+  )
   const textEdits = localizeSourceLensTextEditsResponse({
     context,
-    response: changes[context.document.uri]
+    response: sourceEdits
   })
   return textEdits.length > 0 ? { [lensUri]: textEdits } : null
 }
@@ -574,7 +584,11 @@ function localizeSourceLensWorkspaceEditDocumentChanges({
     }
 
     const uri = documentChange.textDocument.uri
-    if (uri !== context.document.uri || !Array.isArray(documentChange.edits)) {
+    if (
+      typeof uri !== 'string' ||
+      !isSameMonacoSourceEditorUri(uri, context.document.uri) ||
+      !Array.isArray(documentChange.edits)
+    ) {
       return []
     }
 

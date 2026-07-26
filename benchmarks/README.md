@@ -86,6 +86,21 @@ payload to the JSON report. Child-suite protocol records are not copied into ter
 output. When a child process fails, the runner preserves a bounded diagnostic tail instead
 of flooding the terminal with an entire trace or report.
 
+### External local workspaces
+
+Exploratory sidecar and Electron runs can use a local multi-file project without adding it
+to the tracked fixture catalog. Invoke the suite runner directly and set:
+
+- `TYLINA_BENCH_FIXTURE` to the absolute main `.typ` path;
+- `TYLINA_BENCH_EDIT_MARKER` to text that occurs exactly once at an editable rendered target;
+- `TYLINA_BENCH_WORKSPACE_ROOT` to the absolute project root;
+- optional `TYLINA_BENCH_FIXTURE_NAME` and `TYLINA_BENCH_SAMPLES`.
+
+The Electron runner copies the workspace into its isolated temporary directory, including
+resources, while excluding `.git`, `node_modules`, and `target`. It rejects symlinks and
+entries outside the declared root. External runs are local diagnostics and never update
+the default fixture catalog or a tracked baseline.
+
 ## Reports and baselines
 
 An ordinary run writes `.benchmarks/current.json`. This directory is ignored because

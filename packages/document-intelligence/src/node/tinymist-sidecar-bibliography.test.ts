@@ -1,9 +1,10 @@
+import { fileURLToPath } from 'node:url'
 import { expect, test } from 'vitest'
 
 import { createWorkspaceState } from '../index'
 import { createTinymistSidecarClient } from './tinymist-sidecar-provider'
 
-const repoRootPath = decodeURIComponent(new URL('../../../../', import.meta.url).pathname)
+const repoRootPath = fileURLToPath(new URL('../../../../', import.meta.url))
 
 test('returns compiled bibliography entries and provider-generated citation source', async () => {
   const mainFilePath = '/workspace/main.typ'

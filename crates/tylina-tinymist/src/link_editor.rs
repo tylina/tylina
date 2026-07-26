@@ -9,8 +9,8 @@ use typst::{
 };
 
 use crate::{
-    CompiledMappingSnapshot, SourceEditPlan, SourceMappingError, SourceRange, path_for_id,
-    position_for_offset, source_range_with_leading_code_marker,
+    CompiledMappingSnapshot, SourceEditPlan, SourceMappingError, SourceRange, position_for_offset,
+    source_range_with_leading_code_marker,
 };
 
 const MAX_LINK_TITLE_BYTES: usize = 100_000;
@@ -58,7 +58,7 @@ impl CompiledMappingSnapshot {
             .source_by_path(file_path)
             .map_err(|err| SourceMappingError::new(format!("failed to resolve source: {err}")))?;
         validate_range(source.text(), start_offset, end_offset)?;
-        let resolved_path = path_for_id(world, source.id())?;
+        let resolved_path = self.path_for_id(source.id())?;
         let document = self.success_document()?;
         let Some(target) =
             find_link_source_target(&source, document.introspector(), start_offset, end_offset)

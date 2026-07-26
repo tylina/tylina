@@ -1,4 +1,5 @@
 import type { SourceEditorDiagnosticMarker } from '../language-service/bridge'
+import { isSameMonacoSourceEditorUri } from '../uri'
 
 export interface MonacoDiagnosticModelLike {
   getValueLength(): number
@@ -44,7 +45,7 @@ export function createMonacoDiagnosticMarkerData({
   uri?: string
 }): MonacoDiagnosticMarkerData[] {
   return markers
-    .filter((marker) => !uri || marker.uri === uri)
+    .filter((marker) => !uri || isSameMonacoSourceEditorUri(marker.uri, uri))
     .map((marker) => {
       const startOffset = clampOffset(marker.sourceSelection.start, model)
       const endOffset = clampOffset(marker.sourceSelection.end, model)
@@ -74,7 +75,7 @@ export function createMonacoDiagnosticHoverContents({
   uri?: string
 }): MonacoDiagnosticHoverContent[] {
   return markers
-    .filter((marker) => !uri || marker.uri === uri)
+    .filter((marker) => !uri || isSameMonacoSourceEditorUri(marker.uri, uri))
     .filter((marker) => diagnosticContainsOffset(marker, offset))
     .map((marker) => ({
       value: `**${createDiagnosticHoverTitle(marker)}**: ${marker.message}`

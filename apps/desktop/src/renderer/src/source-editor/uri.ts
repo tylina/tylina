@@ -1,39 +1,31 @@
-const UNTITLED_PREFIX = 'untitled:'
+import { URI } from 'vscode-uri'
+
+const UNTITLED_SCHEME = 'untitled'
 
 export function createSourceEditorFileUri(filePath: string): string {
-  const normalizedPath = filePath.replace(/\\/g, '/')
-  const encodedPath = encodeFilePathSegments(normalizedPath)
+  return URI.file(filePath).toString()
+}
 
-  if (normalizedPath.startsWith('//')) {
-    return `file:${encodedPath}`
-  }
-
-  if (normalizedPath.startsWith('/')) {
-    return `file://${encodedPath}`
-  }
-
-  return `file:///${encodedPath}`
+export function createSourceEditorUntitledUri(path: string): string {
+  const resource = URI.from({
+    scheme: UNTITLED_SCHEME,
+    path: path.startsWith('/') ? path : `/${path}`
+  }).toString()
+  return `${UNTITLED_SCHEME}://${resource.slice(`${UNTITLED_SCHEME}:`.length)}`
 }
 
 export function createMonacoSourceEditorUriKey(uri: string): string {
-  if (uri.startsWith(UNTITLED_PREFIX)) {
-    const path = uri.slice(UNTITLED_PREFIX.length).replace(/^\/+/, '')
-    return `${UNTITLED_PREFIX}/${path}`
+  const parsed = URI.parse(uri)
+  const resource = parsed.scheme === parsed.scheme.toLowerCase()
+    ? parsed
+    : parsed.with({ scheme: parsed.scheme.toLowerCase() })
+  if (resource.scheme === UNTITLED_SCHEME && !resource.path.startsWith('/')) {
+    return resource.with({ path: `/${resource.path}` }).toString()
   }
 
-  return uri
+  return resource.toString()
 }
 
 export function isSameMonacoSourceEditorUri(leftUri: string, rightUri: string): boolean {
   return createMonacoSourceEditorUriKey(leftUri) === createMonacoSourceEditorUriKey(rightUri)
-}
-
-function encodeFilePathSegments(path: string): string {
-  const hasWindowsDrive = /^[A-Za-z]:($|\/)/u.test(path)
-  return path
-    .split('/')
-    .map((segment, index) => hasWindowsDrive && index === 0
-      ? segment
-      : encodeURIComponent(segment))
-    .join('/')
 }

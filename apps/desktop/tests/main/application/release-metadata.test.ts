@@ -1,11 +1,12 @@
 import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 
 import { describe, expect, test } from 'vitest'
 
 import desktopPackage from '../../../package.json'
 
-const electronBuilderConfigPath = decodeURIComponent(
-  new URL('../../../electron-builder.yml', import.meta.url).pathname
+const electronBuilderConfigPath = fileURLToPath(
+  new URL('../../../electron-builder.yml', import.meta.url)
 )
 
 describe('Desktop release metadata', () => {

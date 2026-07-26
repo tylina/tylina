@@ -36,5 +36,8 @@
     "package:linux": "pnpm --filter @tylina/desktop package:linux",
     "install:mac": "pnpm package:dir && node scripts/install-macos-app.mjs",
     "preview": "pnpm --filter @tylina/desktop preview"
+  },
+  "devDependencies": {
+    "cross-spawn": "7.0.6"
   }
 }

@@ -1,7 +1,5 @@
 #!/usr/bin/env node
-import { spawn } from 'node:child_process'
 import {
-  copyFileSync,
   existsSync,
   mkdtempSync,
   mkdirSync,
@@ -9,7 +7,9 @@ import {
 } from 'node:fs'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
-import { basename, join, resolve } from 'node:path'
+import { join, resolve } from 'node:path'
+
+import crossSpawn from 'cross-spawn'
 
 import {
   getBenchmarkRepoRootPath,
@@ -17,6 +17,7 @@ import {
   readBenchmarkCatalog
 } from '../lib/catalog.mjs'
 import { BENCHMARK_RESULT_PREFIX } from '../lib/report.mjs'
+import { createPnpmCommand } from '../lib/suite-command.mjs'
 import { parseSampleCount } from '../lib/statistics.mjs'
 import {
   connectCdp,
@@ -60,6 +61,7 @@ import {
   restoreDocumentAfterIme,
   restoreDocumentAfterPaste
 } from './text-input-scenarios.mjs'
+import { materializeElectronFixtureWorkspace } from './workspace-fixture.mjs'
 
 const repoRootPath = getBenchmarkRepoRootPath()
 const sampleCount = parseSampleCount(process.env.TYLINA_BENCH_SAMPLES, {
@@ -89,7 +91,11 @@ if (!existsSync(sidecarPath)) {
   throw new Error(`Missing release sidecar at ${sidecarPath}`)
 }
 const fixtures = readBenchmarkCatalog({
-  fixtureIds: parseCommaSeparated(process.env.TYLINA_BENCH_FIXTURES)
+  fixtureIds: parseCommaSeparated(process.env.TYLINA_BENCH_FIXTURES),
+  externalFixturePath: process.env.TYLINA_BENCH_FIXTURE,
+  externalFixtureName: process.env.TYLINA_BENCH_FIXTURE_NAME,
+  externalEditMarker: process.env.TYLINA_BENCH_EDIT_MARKER,
+  externalWorkspaceRoot: process.env.TYLINA_BENCH_WORKSPACE_ROOT
 }).map(loadBenchmarkFixture)
 
 for (const fixture of fixtures) {
@@ -105,8 +111,10 @@ async function measureFixture(fixture) {
   const userDataPath = join(temporaryRootPath, 'user-data')
   mkdirSync(workspacePath)
   mkdirSync(userDataPath)
-  const mainFilePath = join(workspacePath, basename(fixture.path))
-  copyFileSync(fixture.path, mainFilePath)
+  const mainFilePath = materializeElectronFixtureWorkspace({
+    fixture,
+    workspacePath
+  })
   const remoteDebuggingPort = await reserveLoopbackPort()
   const child = launchElectron({
     mainFilePath,
@@ -521,17 +529,18 @@ async function installInstrumentation(client) {
 
 function launchElectron({ mainFilePath, userDataPath, remoteDebuggingPort }) {
   const electronViteCommand = electronMode === 'preview' ? 'preview' : 'dev'
-  const child = spawn(
-    'pnpm',
-    [
-      '--filter',
-      '@tylina/desktop',
-      'exec',
-      'electron-vite',
-      electronViteCommand,
-      '--',
-      mainFilePath
-    ],
+  const command = createPnpmCommand([
+    '--filter',
+    '@tylina/desktop',
+    'exec',
+    'electron-vite',
+    electronViteCommand,
+    '--',
+    mainFilePath
+  ])
+  const child = crossSpawn(
+    command.command,
+    command.args,
     {
       cwd: repoRootPath,
       env: {

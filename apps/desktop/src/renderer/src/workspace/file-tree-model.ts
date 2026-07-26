@@ -1,3 +1,16 @@
+import {
+  createWorkspacePathBasename,
+  createWorkspacePathChild,
+  createWorkspacePathKey,
+  createWorkspacePathParent,
+  isWorkspacePathDescendant
+} from '../../../shared/workspace-path'
+
+export {
+  createWorkspacePathBasename,
+  createWorkspacePathParent
+}
+
 export const TYLINA_WORKSPACE_ENTRY_DRAG_TYPE = 'application/x-tylina-workspace-entry'
 
 export type WorkspaceTreeEditRequest =
@@ -45,12 +58,14 @@ export function resolveWorkspaceTreeCommitName({
     return null
   }
 
-  const editingPath = request.kind === 'rename' ? normalizeWorkspacePath(request.path) : null
-  const parentPath = normalizeWorkspacePath(request.parentPath)
+  const editingPath = request.kind === 'rename' ? createWorkspacePathKey(request.path) : null
+  const candidatePath = createWorkspacePathKey(createWorkspacePathChild({
+    rootPath: request.parentPath,
+    relativePath: name
+  }))
   const hasSiblingCollision = entries.some((entry) =>
-    normalizeWorkspacePath(entry.path) !== editingPath &&
-    normalizeWorkspacePath(createWorkspacePathParent(entry.path)) === parentPath &&
-    entry.name === name
+    createWorkspacePathKey(entry.path) !== editingPath &&
+    createWorkspacePathKey(entry.path) === candidatePath
   )
   return hasSiblingCollision ? null : name
 }
@@ -64,11 +79,12 @@ export function resolveWorkspaceTreeCreateEditorIndex({
 }): number | null {
   if (!request || request.kind === 'rename') return null
 
-  const parentPath = normalizeWorkspacePath(request.parentPath)
+  const parentPath = request.parentPath
+  const parentPathKey = createWorkspacePathKey(parentPath)
   if (request.kind === 'create-folder') {
     const firstDirectFileIndex = entries.findIndex((entry) =>
       entry.kind === 'file' &&
-      normalizeWorkspacePath(createWorkspacePathParent(entry.path)) === parentPath
+      createWorkspacePathKey(createWorkspacePathParent(entry.path)) === parentPathKey
     )
     if (firstDirectFileIndex >= 0) return firstDirectFileIndex
   }
@@ -82,7 +98,7 @@ export function resolveWorkspaceTreeCreateEditorIndex({
   if (lastDescendantIndex >= 0) return lastDescendantIndex + 1
 
   const parentIndex = entries.findIndex((entry) =>
-    entry.kind === 'folder' && normalizeWorkspacePath(entry.path) === parentPath
+    entry.kind === 'folder' && createWorkspacePathKey(entry.path) === parentPathKey
   )
   return parentIndex >= 0 ? parentIndex + 1 : 0
 }
@@ -127,34 +143,10 @@ export function canMoveWorkspaceEntryToParent({
   sourcePath: string
   targetParentPath: string
 }): boolean {
-  const source = normalizeWorkspacePath(sourcePath)
-  const targetParent = normalizeWorkspacePath(targetParentPath)
   return (
-    source !== targetParent &&
-    createWorkspacePathParent(source) !== targetParent &&
-    !targetParent.startsWith(`${source}/`)
+    createWorkspacePathKey(sourcePath) !== createWorkspacePathKey(targetParentPath) &&
+    createWorkspacePathKey(createWorkspacePathParent(sourcePath)) !==
+      createWorkspacePathKey(targetParentPath) &&
+    !isWorkspacePathDescendant(targetParentPath, sourcePath)
   )
-}
-
-export function createWorkspacePathParent(path: string): string {
-  const normalized = normalizeWorkspacePath(path).replace(/\/+$/u, '')
-  const separatorIndex = normalized.lastIndexOf('/')
-  if (separatorIndex < 0) return ''
-  if (separatorIndex === 0) return '/'
-  return normalized.slice(0, separatorIndex)
-}
-
-export function createWorkspacePathBasename(path: string): string {
-  const normalized = normalizeWorkspacePath(path).replace(/\/+$/u, '')
-  return normalized.slice(normalized.lastIndexOf('/') + 1)
-}
-
-function isWorkspacePathDescendant(path: string, parentPath: string): boolean {
-  const parent = normalizeWorkspacePath(parentPath).replace(/\/+$/u, '') || '/'
-  const candidate = normalizeWorkspacePath(path)
-  return candidate !== parent && candidate.startsWith(parent === '/' ? '/' : `${parent}/`)
-}
-
-function normalizeWorkspacePath(path: string): string {
-  return path.replace(/\\/gu, '/')
 }

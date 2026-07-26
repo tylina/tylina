@@ -16,10 +16,17 @@ describe('Typst image insertion source', () => {
     expect(createTypstImageInsertion({ mode, relativePath: 'assets/image.png' })).toBeNull()
   })
 
-  test('normalizes source paths and escapes Typst string contents', () => {
+  test('escapes Typst string contents in a portable source path', () => {
     expect(createTypstImageInsertion({
       mode: 'markup',
-      relativePath: '..\\assets\\a"b.png'
+      relativePath: '../assets/a"b.png'
     })).toBe('#image("../assets/a\\"b.png")')
+  })
+
+  test('does not guess a native host path at the renderer source boundary', () => {
+    expect(() => createTypstImageInsertion({
+      mode: 'markup',
+      relativePath: '..\\assets\\image.png'
+    })).toThrow('portable workspace path protocol')
   })
 })

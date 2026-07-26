@@ -217,6 +217,37 @@ describe('document keyboard controller', () => {
     expect(controls.sourceCommands.insertSoftLineBreak).toHaveBeenCalledOnce()
   })
 
+  test('routes a false-composing Windows Process Enter through the same semantics', () => {
+    const caretControls = createControls()
+    const caretEvent = keyboardEvent('Process', {
+      code: 'Enter',
+      nativeEvent: {
+        isComposing: false,
+        keyCode: 229
+      } as KeyboardEvent<HTMLElement>['nativeEvent']
+    })
+
+    routeDocumentKeyboardEvent(caretEvent, caretControls)
+
+    expect(caretEvent.preventDefault).toHaveBeenCalledOnce()
+    expect(caretControls.sourceCommands.insertText).toHaveBeenCalledWith('\n\n')
+
+    const structureControls = createControls()
+    structureControls.hasExpandedSourceSelection = true
+    structureControls.shouldOpenSelectionLensOnEnter = true
+    routeDocumentKeyboardEvent(keyboardEvent('Process', {
+      code: 'Enter',
+      nativeEvent: {
+        isComposing: false,
+        keyCode: 229
+      } as KeyboardEvent<HTMLElement>['nativeEvent']
+    }), structureControls)
+
+    expect(structureControls.sourceLens.openDocumentTarget).toHaveBeenCalledOnce()
+    expect(structureControls.sourceLens.openSelection).toHaveBeenCalledOnce()
+    expect(structureControls.sourceCommands.insertText).not.toHaveBeenCalled()
+  })
+
   test('can restore one-newline Enter without changing Shift+Enter', () => {
     const controls = createControls()
     controls.documentEnterBehavior = 'line-break'

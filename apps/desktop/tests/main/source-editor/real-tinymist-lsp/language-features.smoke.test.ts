@@ -1,7 +1,6 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
 
 import { describe, expect, test } from 'vitest'
 
@@ -9,6 +8,10 @@ import {
   createDefaultTinymistLspProcessOptions,
   createTinymistLspTransport
 } from '../../../../src/main/source-editor/lsp-transport'
+import {
+  createSourceEditorFileUri,
+  isSameMonacoSourceEditorUri
+} from '../../../../src/renderer/src/source-editor/uri'
 
 import {
   applyLspTextEdits,
@@ -67,9 +70,9 @@ smoke('real Tinymist LSP language features smoke', () => {
       const stopRequests = transport.onRequest(handleTinymistSmokeServerRequest)
 
       try {
-        const rootUri = pathToFileURL(`${rootPath}/`).href
-        const mainUri = pathToFileURL(mainFilePath).href
-        const depUri = pathToFileURL(depFilePath).href
+        const rootUri = createSourceEditorFileUri(rootPath)
+        const mainUri = createSourceEditorFileUri(mainFilePath)
+        const depUri = createSourceEditorFileUri(depFilePath)
 
         const initializeResult = await initializeSmokeLanguageServer({
           transport,
@@ -155,7 +158,9 @@ smoke('real Tinymist LSP language features smoke', () => {
           }),
           'textDocument/documentLink'
         )
-        expect(extractDocumentLinkTargets(documentLinks)).toContain(depUri)
+        expect(extractDocumentLinkTargets(documentLinks).some(
+          (uri) => isSameMonacoSourceEditorUri(uri, depUri)
+        )).toBe(true)
 
         const foldingRanges = await requestWithTimeout(
           transport.request('textDocument/foldingRange', {
@@ -210,7 +215,9 @@ smoke('real Tinymist LSP language features smoke', () => {
           }),
           'textDocument/definition'
         )
-        expect(extractDefinitionUris(definition)).toContain(depUri)
+        expect(extractDefinitionUris(definition).some(
+          (uri) => isSameMonacoSourceEditorUri(uri, depUri)
+        )).toBe(true)
 
         const references = await requestWithTimeout(
           transport.request('textDocument/references', {
@@ -222,9 +229,10 @@ smoke('real Tinymist LSP language features smoke', () => {
           }),
           'textDocument/references'
         )
-        expect(extractReferenceUris(references)).toEqual(
-          expect.arrayContaining([mainUri, depUri])
-        )
+        const referenceUris = extractReferenceUris(references)
+        expect([mainUri, depUri].every((expectedUri) =>
+          referenceUris.some((uri) => isSameMonacoSourceEditorUri(uri, expectedUri))
+        )).toBe(true)
 
         const mainSymbols = await requestWithTimeout(
           transport.request('textDocument/documentSymbol', {

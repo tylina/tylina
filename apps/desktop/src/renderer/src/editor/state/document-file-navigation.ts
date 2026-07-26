@@ -4,6 +4,7 @@ import type {
   DocumentFileNavigationPolicy,
   DocumentFileVisibility
 } from '../../../../shared/workspace-persistence'
+import { createWorkspacePathBasename } from '../../../../shared/workspace-path'
 import type { EditorState } from '../types'
 
 const DEFAULT_INVISIBLE_TYPST_FILE_NAMES = new Set(['lib.typ', 'template.typ'])
@@ -146,6 +147,5 @@ function isWorkspaceTypstFile(state: EditorState, filePath: string): boolean {
 }
 
 function createPathBasename(path: string): string {
-  const normalizedPath = path.replace(/\\/gu, '/').replace(/\/+$/u, '')
-  return normalizedPath.slice(normalizedPath.lastIndexOf('/') + 1)
+  return createWorkspacePathBasename(path)
 }

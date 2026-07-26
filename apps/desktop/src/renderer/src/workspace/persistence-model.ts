@@ -9,6 +9,11 @@ import type {
   WorkspaceSessionSaveRequest
 } from '../../../shared/workspace-persistence'
 import { WORKSPACE_RECENT_ENTRY_LIMIT } from '../../../shared/workspace-persistence'
+import { isVirtualWorkspaceRootPath } from '../../../shared/virtual-workspace-path'
+import {
+  createWorkspacePathBasename,
+  isWorkspacePathAtOrInside
+} from '../../../shared/workspace-path'
 import {
   createInitialEditorState,
   createInitialEditorStateFromWorkspace,
@@ -81,7 +86,7 @@ export function createWorkspaceSessionSaveRequest(
       activeSourceFilePath: currentWorkspace.activeSourceFilePath,
       entry
     },
-    ...(isUntitledDraftRootPath(currentWorkspace.rootPath)
+    ...(isVirtualWorkspaceRootPath(currentWorkspace.rootPath)
       ? { draftWorkspace: currentWorkspace }
       : {}),
     recentEntries: session.recentEntries
@@ -255,9 +260,7 @@ function selectExistingWorkspaceFilePath(
 }
 
 function isPathAtOrInside(path: string, parentPath: string): boolean {
-  const normalizedPath = path.replace(/\\/gu, '/').replace(/\/+$/u, '')
-  const normalizedParentPath = parentPath.replace(/\\/gu, '/').replace(/\/+$/u, '')
-  return normalizedPath === normalizedParentPath || normalizedPath.startsWith(`${normalizedParentPath}/`)
+  return isWorkspacePathAtOrInside(path, parentPath)
 }
 
 export function mergePersistedRecentEntries(
@@ -575,7 +578,7 @@ function createRecentEntryFromWorkspaceRecord(
   record: PersistedWorkspaceRecord,
   updatedAt: number
 ): PersistedRecentEntry {
-  const isUntitled = isUntitledDraftRootPath(record.rootPath)
+  const isUntitled = isVirtualWorkspaceRootPath(record.rootPath)
 
   return {
     kind: isUntitled ? 'untitled' : 'workspace',
@@ -584,7 +587,7 @@ function createRecentEntryFromWorkspaceRecord(
     ...(record.documentFileNavigationPolicy
       ? { documentFileNavigationPolicy: record.documentFileNavigationPolicy }
       : {}),
-    label: isUntitled ? 'Untitled' : basename(record.rootPath),
+    label: isUntitled ? 'Untitled' : createWorkspacePathBasename(record.rootPath),
     contentSummary: createTypstSourceSummary(
       record.mainFilePath ? record.files[record.mainFilePath]?.contents : undefined
     ),
@@ -657,7 +660,7 @@ function createDocumentInteractionScope({
     return createDocumentInteractionScopeForRecentEntry(currentEntry)
   }
 
-  return isUntitledDraftRootPath(record.rootPath) ? 'entry' : 'workspace'
+  return isVirtualWorkspaceRootPath(record.rootPath) ? 'entry' : 'workspace'
 }
 
 function createDocumentInteractionScopeForRecentEntry(
@@ -672,21 +675,6 @@ function createRecentEntryId(entry: PersistedRecentEntry): string {
 
 function createPersistedEditorMode(mode: EditorState['mode']): PersistedEditorMode {
   return mode === 'split' || mode === 'source' ? 'split' : 'document'
-}
-
-function normalizePath(path: string): string {
-  return path.replace(/\\/gu, '/').replace(/\/+$/u, '') || '/'
-}
-
-function isUntitledDraftRootPath(rootPath: string): boolean {
-  const normalizedRootPath = normalizePath(rootPath)
-  return normalizedRootPath === '/untitled' || normalizedRootPath.startsWith('/drafts/')
-}
-
-function basename(path: string): string {
-  const normalizedPath = normalizePath(path)
-  const segments = normalizedPath.split('/').filter(Boolean)
-  return segments.at(-1) ?? normalizedPath
 }
 
 function createTypstSourceSummary(source: string | undefined): string | null {

@@ -219,8 +219,14 @@ describe('Typst preview layout CSS: workspace split', () => {
       styles.match(/\.workspaceSidebarToolDock \{[\s\S]+?\n\}/)?.[0] ?? ''
     expect(toolDockStyles).toContain('background: var(--tylina-surface-subtle);')
     expect(toolDockStyles).toContain('opacity: 0;')
-    expect(toolDockStyles).toContain('pointer-events: auto;')
+    expect(toolDockStyles).toContain('pointer-events: none;')
     expect(styles).toContain('.workspaceSidebarToolDock:hover')
+    expect(styles).toContain(
+      ".workspaceSidebar[data-tool-dock-revealed='true'] .workspaceSidebarToolDock"
+    )
+    expect(styles.match(
+      /\.workspaceSidebarToolDock:hover,[\s\S]+?\.workspaceSidebarTools\[data-active='true'\][\s\S]+?\n\}/
+    )?.[0] ?? '').toContain('pointer-events: auto;')
     expect(styles).toContain(".workspaceSidebarTools[data-active='true'] .workspaceSidebarToolDock")
     expect(styles).toContain('.workspaceSidebarToolDock:has(button:focus-visible)')
     expect(styles.match(/\.workspaceSidebarToolPanel \{[\s\S]+?\n\}/)?.[0] ?? '')
@@ -251,7 +257,10 @@ describe('Typst preview layout CSS: workspace split', () => {
     expect(titlebarButtonStyles).toContain('border-radius: 5px;')
     expect(styles).toContain(".app[data-titlebar-revealed='true'] .workspaceSidebarTopToggle")
     expect(styles).toContain('.workspaceSidebarTopToggle:focus-visible')
-    expect(styles).toContain(".app[data-titlebar-revealed='true'] .historyButton:not(:disabled)")
+    expect(styles).toContain(".app[data-titlebar-revealed='true'] .historyButton")
+    expect(styles).not.toContain(
+      ".app[data-titlebar-revealed='true'] .historyButton:not(:disabled)"
+    )
     expect(styles).toContain(".app[data-titlebar-revealed='true'] .slidesModeButton")
     expect(styles).toContain(".app[data-titlebar-revealed='true'] .modeButton")
     expect(styles).toContain('.modeButton:focus-visible')

@@ -6,6 +6,7 @@ export type DocumentInlineStyle = 'strong' | 'emph' | 'raw'
 
 export interface KeyboardShortcutEvent {
   key: string
+  code?: string
   altKey: boolean
   ctrlKey: boolean
   metaKey: boolean
@@ -17,8 +18,27 @@ export interface KeyboardShortcutEvent {
   target?: EventTarget | null
 }
 
+export function isNativeProcessKeyEvent(event: KeyboardShortcutEvent): boolean {
+  return event.nativeEvent?.keyCode === 229
+}
+
+export function isDocumentEnterKeyEvent(event: KeyboardShortcutEvent): boolean {
+  return event.key === 'Enter' || (event.key === 'Process' && event.code === 'Enter')
+}
+
+export function isNativeProcessEnterKeyEvent(event: KeyboardShortcutEvent): boolean {
+  return (
+    isNativeProcessKeyEvent(event) &&
+    event.nativeEvent?.isComposing !== true &&
+    isDocumentEnterKeyEvent(event)
+  )
+}
+
 export function isNativeCompositionKeyEvent(event: KeyboardShortcutEvent): boolean {
-  return event.nativeEvent?.isComposing === true || event.nativeEvent?.keyCode === 229
+  return (
+    event.nativeEvent?.isComposing === true ||
+    (isNativeProcessKeyEvent(event) && !isNativeProcessEnterKeyEvent(event))
+  )
 }
 
 export function isSourceLensKeyboardEventTarget(event: KeyboardShortcutEvent): boolean {
@@ -88,7 +108,7 @@ export function createDocumentInlineStyleShortcut(
 export function isDocumentInsertLineBelowShortcut(
   event: KeyboardShortcutEvent
 ): boolean {
-  return isPrimaryModifier(event) && event.key === 'Enter'
+  return isPrimaryModifier(event) && isDocumentEnterKeyEvent(event)
 }
 
 export function isDocumentArrowKey(key: string): key is DocumentArrowKey {

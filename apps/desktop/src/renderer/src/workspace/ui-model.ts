@@ -4,6 +4,14 @@ import type {
   PersistedRecentEntry,
   PersistedWorkspaceRecord
 } from '../../../shared/workspace-persistence'
+import { isVirtualWorkspaceRootPath } from '../../../shared/virtual-workspace-path'
+import {
+  compareWorkspacePaths as compareSharedWorkspacePaths,
+  createWorkspacePathBasename,
+  createWorkspacePathChild,
+  createWorkspacePathRelative as createSharedWorkspacePathRelative,
+  createWorkspacePathSegments
+} from '../../../shared/workspace-path'
 import {
   createDefaultDocumentFileNavigationPolicy,
   isDocumentFileInvisible,
@@ -196,8 +204,7 @@ function createWorkspaceSidebarWorkspaceFromRecord({
   hasUnsavedChanges?: boolean
   locale: string
 }): WorkspaceSidebarWorkspace {
-  const normalizedRoot = normalizePath(workspace.rootPath)
-  const kind: WorkspaceSidebarKind = isUntitledDraftRootPath(normalizedRoot)
+  const kind: WorkspaceSidebarKind = isVirtualWorkspaceRootPath(workspace.rootPath)
     ? 'untitled'
     : 'project'
   const files = listWorkspaceTextFilePaths(workspace)
@@ -218,7 +225,9 @@ function createWorkspaceSidebarWorkspaceFromRecord({
   return {
     id: workspace.rootPath,
     kind,
-    label: kind === 'untitled' ? createDefaultDraftTitle(locale) : basename(normalizedRoot),
+    label: kind === 'untitled'
+      ? createDefaultDraftTitle(locale)
+      : createWorkspacePathBasename(workspace.rootPath),
     rootPath: workspace.rootPath,
     isActive,
     isVirtual: kind === 'untitled',
@@ -259,9 +268,8 @@ function createWorkspaceSidebarWorkspace({
   hasUnsavedChanges?: boolean
   locale: string
 }): WorkspaceSidebarWorkspace {
-  const normalizedRoot = normalizePath(workspace.rootPath)
   const activePath = activeFilePath ?? workspace.mainFilePath
-  const kind: WorkspaceSidebarKind = isUntitledDraftRootPath(normalizedRoot)
+  const kind: WorkspaceSidebarKind = isVirtualWorkspaceRootPath(workspace.rootPath)
     ? 'untitled'
     : 'project'
   const files = listWorkspaceTextFilePaths(workspace)
@@ -272,7 +280,9 @@ function createWorkspaceSidebarWorkspace({
   return {
     id: workspace.rootPath,
     kind,
-    label: kind === 'untitled' ? createDefaultDraftTitle(locale) : basename(normalizedRoot),
+    label: kind === 'untitled'
+      ? createDefaultDraftTitle(locale)
+      : createWorkspacePathBasename(workspace.rootPath),
     rootPath: workspace.rootPath,
     isActive,
     isVirtual: kind === 'untitled',
@@ -335,7 +345,7 @@ function createWorkspaceSidebarFile({
 
   return {
     path,
-    name: basename(path),
+    name: createWorkspacePathBasename(path),
     relativePath,
     depth: pathDepth(relativePath),
     isMain: Boolean(workspace.mainFilePath) && path === workspace.mainFilePath,
@@ -363,7 +373,7 @@ function createWorkspaceSidebarTreeItems({
 
   for (const entry of createWorkspaceSidebarTreeEntries(workspace)) {
     const relativePath = createWorkspaceRelativePath(workspace.rootPath, entry.path)
-    const segments = relativePath.split('/').filter(Boolean)
+    const segments = createWorkspacePathSegments(relativePath)
     let folderRelativePath = ''
 
     for (const segment of entry.kind === 'folder' ? segments : segments.slice(0, -1)) {
@@ -462,7 +472,7 @@ function createWorkspaceSidebarTreeFolder({
   return {
     kind: 'folder',
     path: createWorkspaceAbsolutePath(workspace.rootPath, relativePath),
-    name: basename(relativePath),
+    name: createWorkspacePathBasename(relativePath),
     relativePath,
     depth: pathDepth(relativePath),
     isExpanded: true
@@ -480,7 +490,7 @@ function createWorkspaceSidebarResource({
 
   return {
     path: resource.path,
-    name: basename(resource.path),
+    name: createWorkspacePathBasename(resource.path),
     relativePath,
     kind: resource.kind
   }
@@ -563,7 +573,7 @@ function createWorkspaceSidebarRecentEntry({
     subtitle: workspace
       ? `${workspace.entryCount} item${workspace.entryCount === 1 ? '' : 's'}`
       : entry.mainFilePath
-        ? basename(entry.mainFilePath)
+        ? createWorkspacePathBasename(entry.mainFilePath)
         : 'No main file',
     isActive,
     updatedAt: entry.updatedAt
@@ -630,25 +640,21 @@ function stripTypstPreviewMarker(line: string): string {
 }
 
 function createWorkspaceRelativePath(rootPath: string, path: string): string {
-  const normalizedRoot = normalizePath(rootPath).replace(/\/+$/u, '')
-  const normalizedPath = normalizePath(path)
-  const prefix = `${normalizedRoot}/`
-
-  return normalizedPath.startsWith(prefix) ? normalizedPath.slice(prefix.length) : normalizedPath
+  return createSharedWorkspacePathRelative({ rootPath, path })
+    ?? createWorkspacePathBasename(path)
 }
 
 function createWorkspaceAbsolutePath(rootPath: string, relativePath: string): string {
-  const normalizedRoot = normalizePath(rootPath).replace(/\/+$/u, '')
-  return `${normalizedRoot}/${relativePath}`
+  return createWorkspacePathChild({ rootPath, relativePath })
 }
 
 function compareWorkspacePaths(left: string, right: string): number {
-  return normalizePath(left).localeCompare(normalizePath(right), 'en')
+  return compareSharedWorkspacePaths(left, right)
 }
 
 function compareWorkspaceTreeEntryPaths(left: string, right: string): number {
-  const leftSegments = normalizePath(left).split('/').filter(Boolean)
-  const rightSegments = normalizePath(right).split('/').filter(Boolean)
+  const leftSegments = createWorkspacePathSegments(left)
+  const rightSegments = createWorkspacePathSegments(right)
   const segmentCount = Math.max(leftSegments.length, rightSegments.length)
 
   for (let index = 0; index < segmentCount; index += 1) {
@@ -676,20 +682,6 @@ function compareWorkspaceTreeEntryPaths(left: string, right: string): number {
   return 0
 }
 
-function normalizePath(path: string): string {
-  return path.replace(/\\/g, '/')
-}
-
-function isUntitledDraftRootPath(rootPath: string): boolean {
-  const normalizedRootPath = normalizePath(rootPath).replace(/\/+$/u, '')
-  return normalizedRootPath === '/untitled' || normalizedRootPath.startsWith('/drafts/')
-}
-
-function basename(path: string): string {
-  const normalized = normalizePath(path).replace(/\/+$/u, '')
-  return normalized.slice(normalized.lastIndexOf('/') + 1)
-}
-
 function pathDepth(relativePath: string): number {
-  return relativePath.split('/').length - 1
+  return Math.max(0, createWorkspacePathSegments(relativePath).length - 1)
 }

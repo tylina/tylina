@@ -215,6 +215,35 @@ describe('source editor language service session', () => {
     ])
   })
 
+  test('pins a Draft through the Tinymist untitled path on Windows', async () => {
+    const api = createLanguageServiceApi()
+    vi.mocked(api.request).mockResolvedValue({ capabilities: {} })
+    const workspace = createWorkspaceState({
+      rootPath: '/drafts/20260725-212813',
+      mainFilePath: '/drafts/20260725-212813/main.typ',
+      files: {
+        '/drafts/20260725-212813/main.typ': '= Draft\n'
+      }
+    })
+    const session = createSourceEditorLanguageServiceSession({ api })
+
+    await session.syncDocument({
+      workspace,
+      document: createSourceEditorDocument({
+        workspace,
+        filePath: workspace.mainFilePath
+      })
+    })
+
+    expect(vi.mocked(api.request).mock.calls.map(([message]) => message)).toContainEqual({
+      method: 'workspace/executeCommand',
+      params: {
+        command: 'tinymist.pinMain',
+        arguments: ['/untitled/drafts/20260725-212813/main.typ']
+      }
+    })
+  })
+
   test('reinitializes and reopens documents when the workspace root changes', async () => {
     const api = createLanguageServiceApi()
     vi.mocked(api.request).mockResolvedValue({ capabilities: {} })

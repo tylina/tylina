@@ -106,6 +106,8 @@ export function WorkspaceSidebar({
     useState<WorkspaceSidebarView>(() => (canShowFiles ? 'files' : 'workspaces'))
   const [isWorkspaceSidebarChromeRevealed, setIsWorkspaceSidebarChromeRevealed] =
     useState(false)
+  const [isWorkspaceSidebarToolDockRevealed, setIsWorkspaceSidebarToolDockRevealed] =
+    useState(false)
   const [pendingDeleteRecentEntryId, setPendingDeleteRecentEntryId] = useState<string | null>(null)
   const [isSearchOpen, setIsSearchOpen] = useState(false)
   const [workspaceSearchQuery, setWorkspaceSearchQuery] = useState('')
@@ -191,13 +193,21 @@ export function WorkspaceSidebar({
       data-testid="workspace-sidebar"
       data-collapsed={model.isCollapsed ? 'true' : 'false'}
       data-chrome-revealed={isWorkspaceSidebarChromeRevealed ? 'true' : 'false'}
+      data-tool-dock-revealed={isWorkspaceSidebarToolDockRevealed ? 'true' : 'false'}
       aria-label={t('workspace.workspaces')}
       onPointerMove={(event) => {
+        const rect = event.currentTarget.getBoundingClientRect()
         setIsWorkspaceSidebarChromeRevealed(
-          isPointerNearWorkspaceSidebarChrome(event.currentTarget, event.clientX, event.clientY)
+          isPointerNearWorkspaceSidebarChrome(rect, event.clientX, event.clientY)
+        )
+        setIsWorkspaceSidebarToolDockRevealed(
+          isPointerNearWorkspaceSidebarToolDock(rect, event.clientX, event.clientY)
         )
       }}
-      onPointerLeave={() => setIsWorkspaceSidebarChromeRevealed(false)}
+      onPointerLeave={() => {
+        setIsWorkspaceSidebarChromeRevealed(false)
+        setIsWorkspaceSidebarToolDockRevealed(false)
+      }}
     >
       {model.isCollapsed ? null : (
         <>
@@ -664,16 +674,27 @@ function normalizeWorkspaceSearchQuery(value: string): string {
 }
 
 function isPointerNearWorkspaceSidebarChrome(
-  element: HTMLElement,
+  rect: DOMRect,
   clientX: number,
   clientY: number
 ): boolean {
-  const rect = element.getBoundingClientRect()
   if (clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom) {
     return false
   }
 
   return clientY - rect.top <= 84 || rect.bottom - clientY <= 84
+}
+
+function isPointerNearWorkspaceSidebarToolDock(
+  rect: DOMRect,
+  clientX: number,
+  clientY: number
+): boolean {
+  if (clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom) {
+    return false
+  }
+
+  return rect.bottom - clientY <= 84
 }
 
 function createWorkspaceSidebarTitle(

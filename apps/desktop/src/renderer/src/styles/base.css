@@ -100,6 +100,21 @@ textarea {
   font: inherit;
 }
 
+input:not([type]):not(:disabled):not([readonly]),
+input[type='text']:not(:disabled):not([readonly]),
+input[type='search']:not(:disabled):not([readonly]),
+input[type='email']:not(:disabled):not([readonly]),
+input[type='url']:not(:disabled):not([readonly]),
+input[type='tel']:not(:disabled):not([readonly]),
+input[type='password']:not(:disabled):not([readonly]),
+input[type='number']:not(:disabled):not([readonly]),
+textarea:not(:disabled):not([readonly]),
+[contenteditable=''],
+[contenteditable='true'],
+[contenteditable='plaintext-only'] {
+  cursor: text;
+}
+
 .app {
   position: relative;
   display: grid;

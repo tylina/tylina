@@ -36,7 +36,7 @@ describe('source lens language navigation context', () => {
         lensUri: 'inmemory://tylina/source-lens/7.typ',
         response: [
           {
-            targetUri: context.document.uri,
+            targetUri: 'untitled:/main.typ',
             targetRange: {
               start: { line: 1, character: 0 },
               end: { line: 1, character: 6 }

@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone)]
 pub struct MemoryWorkspace {
@@ -12,6 +12,7 @@ pub struct MemoryWorkspace {
 #[derive(Debug, Clone)]
 pub(crate) struct MemoryFile {
     pub(crate) path: PathBuf,
+    pub(crate) protocol_path: String,
     pub(crate) source: String,
 }
 
@@ -22,10 +23,10 @@ pub(crate) struct MemoryResource {
 }
 
 impl MemoryWorkspace {
-    pub fn new(root_path: impl Into<PathBuf>, main_file: impl Into<PathBuf>) -> Self {
+    pub fn new(root_path: impl AsRef<Path>, main_file: impl AsRef<Path>) -> Self {
         Self {
-            root_path: root_path.into(),
-            main_file: main_file.into(),
+            root_path: root_path.as_ref().to_path_buf(),
+            main_file: main_file.as_ref().to_path_buf(),
             allow_workspace_disk: false,
             files: Vec::new(),
             resources: Vec::new(),
@@ -37,17 +38,19 @@ impl MemoryWorkspace {
         self
     }
 
-    pub fn with_file(mut self, path: impl Into<PathBuf>, source: impl Into<String>) -> Self {
+    pub fn with_file(mut self, path: impl AsRef<Path>, source: impl Into<String>) -> Self {
+        let path = path.as_ref();
         self.files.push(MemoryFile {
-            path: path.into(),
+            path: path.to_path_buf(),
+            protocol_path: path.to_string_lossy().into_owned(),
             source: source.into(),
         });
         self
     }
 
-    pub fn with_resource_bytes(mut self, path: impl Into<PathBuf>, bytes: Vec<u8>) -> Self {
+    pub fn with_resource_bytes(mut self, path: impl AsRef<Path>, bytes: Vec<u8>) -> Self {
         self.resources.push(MemoryResource {
-            path: path.into(),
+            path: path.as_ref().to_path_buf(),
             bytes,
         });
         self

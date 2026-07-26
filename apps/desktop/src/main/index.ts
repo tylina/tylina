@@ -24,6 +24,7 @@ import {
   registerTemplateGalleryIpc
 } from './template-gallery/service'
 import { createTemplateTinymistCommandExecutor } from './template-gallery/tinymist-command'
+import { createTinymistTemplatePackageInitializer } from './template-gallery/package-scaffold'
 import { createApplicationMenuTemplate } from './application/menu'
 import { EDITOR_COMMAND_CHANNELS } from '../shared/editor-commands'
 import type {
@@ -227,13 +228,16 @@ ipcMain.on(APPLICATION_MENU_CHANNELS.updateFileState, (_event, value: unknown) =
   applicationMenuFileState = state
   void refreshApplicationMenu()
 })
+const executeTemplateTinymistCommand = createTemplateTinymistCommandExecutor({
+  service: templateLanguageService,
+  rootPath: workspacePersistencePaths.versionDir
+})
 const templateGalleryService = createTemplateGalleryService({
   templateStateFilePath: workspacePersistencePaths.templateStateFilePath,
   draftsDirPath: workspacePersistencePaths.draftsDirPath,
   selectTemplateProjectFolder,
-  executeTinymistCommand: createTemplateTinymistCommandExecutor({
-    service: templateLanguageService,
-    rootPath: workspacePersistencePaths.versionDir
+  initializeTemplatePackage: createTinymistTemplatePackageInitializer({
+    executeTinymistCommand: executeTemplateTinymistCommand
   })
 })
 registerTemplateGalleryIpc(ipcMain, templateGalleryService, () => refreshApplicationMenu())
@@ -406,8 +410,8 @@ function createWindow(): void {
   })
 }
 
-if (hasSingleInstanceLock) void app.whenReady().then(() => {
-  void refreshApplicationMenu()
+if (hasSingleInstanceLock) void app.whenReady().then(async () => {
+  await refreshApplicationMenu()
   createWindow()
 
   app.on('activate', () => {

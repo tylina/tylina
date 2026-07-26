@@ -81,27 +81,29 @@ describe('template gallery service', () => {
 
   test('initializes a template as an untitled draft by copying the whole template directory', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'tylina-template-draft-'))
-    const executeTinymistCommand = vi.fn(async (_command: string, args: unknown[]) => {
-      const targetDir = args[1] as string
+    const initializeTemplatePackage = vi.fn(async (
+      _template: TemplateCatalogPackage,
+      targetDir: string
+    ) => {
       await serviceTestWriteFile(join(targetDir, 'main.typ'), '= Template\n')
       await serviceTestWriteFile(join(targetDir, 'lib.typ'), '#let helper = 1\n')
       await serviceTestWriteFile(join(targetDir, 'images', 'logo.svg'), '<svg />')
       await serviceTestWriteFile(join(targetDir, 'data.csv'), 'x,y\n')
-      return { entryPath: 'main.typ' }
+      return 'main.typ'
     })
     const service = createTemplateGalleryService({
       draftsDirPath: join(dir, 'v1', 'drafts'),
       templateStateFilePath: join(dir, 'v1', 'templates.json'),
-      executeTinymistCommand,
+      initializeTemplatePackage,
       now: () => new Date(2026, 6, 7, 11, 22, 33).getTime()
     })
 
     const result = await service.initializeAsDraft(templatePackage)
 
-    expect(executeTinymistCommand).toHaveBeenCalledWith('tinymist.doInitTemplate', [
-      '@preview/example-paper:1.2.0',
+    expect(initializeTemplatePackage).toHaveBeenCalledWith(
+      templatePackage,
       join(dir, 'v1', 'drafts', '20260707-112233')
-    ])
+    )
     expect(result.workspace.rootPath).toBe('/drafts/20260707-112233')
     expect(result.workspace.mainFilePath).toBe('/drafts/20260707-112233/main.typ')
     expect(Object.keys(result.workspace.files).sort()).toEqual([
@@ -122,25 +124,27 @@ describe('template gallery service', () => {
   test('initializes a template into a chosen folder and opens the entrypoint as workspace main file', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'tylina-template-folder-'))
     const projectDir = join(dir, 'created-paper')
-    const executeTinymistCommand = vi.fn(async (_command: string, args: unknown[]) => {
-      const targetDir = args[1] as string
+    const initializeTemplatePackage = vi.fn(async (
+      _template: TemplateCatalogPackage,
+      targetDir: string
+    ) => {
       await serviceTestWriteFile(join(targetDir, 'main.typ'), '= Project\n')
       await serviceTestWriteFile(join(targetDir, 'assets', 'logo.png'), 'png')
-      return { entryPath: 'main.typ' }
+      return 'main.typ'
     })
     const service = createTemplateGalleryService({
       templateStateFilePath: join(dir, 'v1', 'templates.json'),
       selectTemplateProjectFolder: async () => projectDir,
-      executeTinymistCommand,
+      initializeTemplatePackage,
       now: () => new Date(2026, 6, 7, 11, 22, 40).getTime()
     })
 
     const result = await service.initializeInFolder(templatePackage)
 
-    expect(executeTinymistCommand).toHaveBeenCalledWith('tinymist.doInitTemplate', [
-      '@preview/example-paper:1.2.0',
+    expect(initializeTemplatePackage).toHaveBeenCalledWith(
+      templatePackage,
       projectDir
-    ])
+    )
     expect(result?.workspace.rootPath).toBe(projectDir)
     expect(result?.workspace.mainFilePath).toBe(join(projectDir, 'main.typ'))
     expect(Object.keys(result?.workspace.resources ?? {})).toEqual([

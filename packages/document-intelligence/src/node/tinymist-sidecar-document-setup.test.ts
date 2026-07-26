@@ -1,9 +1,10 @@
+import { fileURLToPath } from 'node:url'
 import { expect, test } from 'vitest'
 
 import { createWorkspaceState, type DocumentSetupModel } from '../index'
 import { createTinymistSidecarClient } from './tinymist-sidecar-provider'
 
-const repoRootPath = decodeURIComponent(new URL('../../../../', import.meta.url).pathname)
+const repoRootPath = fileURLToPath(new URL('../../../../', import.meta.url))
 const mainFilePath = '/workspace/main.typ'
 
 test('prepares document setup at the real semantic prefix boundary with UTF-16 offsets', async () => {

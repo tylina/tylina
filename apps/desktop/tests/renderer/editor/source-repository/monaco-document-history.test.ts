@@ -4,6 +4,7 @@ import { afterEach, beforeAll, describe, expect, test } from 'vitest'
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 
 import { MonacoDocumentHistoryController } from '../../../../src/renderer/src/editor/source-repository/monaco-document-history'
+import { setMonacoTextModelEolFromContents } from '../../../../src/renderer/src/editor/source-repository/monaco-text-model'
 import { MonacoUndoAdapter } from '../../../../src/renderer/src/editor/source-repository/monaco-undo-adapter'
 import { initializeTylinaMonacoServices } from '../../../../src/renderer/src/editor/source-repository/monaco-workspace-edit-bridge'
 
@@ -21,11 +22,13 @@ afterEach(() => {
 
 function createModel(contents = ''): monaco.editor.ITextModel {
   fixtureId += 1
-  return monaco.editor.createModel(
+  const model = monaco.editor.createModel(
     contents,
     'plaintext',
     monaco.Uri.parse(`file:///workspace/document-history-${fixtureId}.typ`)
   )
+  setMonacoTextModelEolFromContents(model, contents)
+  return model
 }
 
 function applyDocumentEdit({

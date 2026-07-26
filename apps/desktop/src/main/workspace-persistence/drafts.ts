@@ -9,6 +9,12 @@ import type {
   WorkspaceSessionSaveRequest
 } from '../../shared/workspace-persistence'
 import {
+  createVirtualWorkspacePath,
+  createVirtualWorkspaceRelativePath,
+  isPersistedDraftWorkspaceRootPath,
+  readPersistedDraftWorkspaceId
+} from '../../shared/virtual-workspace-path'
+import {
   createWorkspaceResourceKind,
   normalizePersistedWorkspaceSession,
   parsePersistedDraftMetadata,
@@ -234,10 +240,7 @@ export async function readPersistedDraftWorkspace(
 }
 
 export function createDraftIdFromRootPath(rootPath: string): string {
-  const normalizedRootPath = normalizePath(rootPath)
-  const draftId = normalizedRootPath.slice('/drafts/'.length).split('/').filter(Boolean)[0]
-
-  return sanitizeDraftId(draftId ?? 'draft')
+  return sanitizeDraftId(readPersistedDraftWorkspaceId(rootPath) ?? 'draft')
 }
 
 export function createDraftDirectoryPath(draftsDirPath: string, draftId: string): string {
@@ -329,13 +332,8 @@ async function readPersistedUntitledDraftWorkspace(
   }
 }
 
-function normalizePath(path: string): string {
-  return path.replace(/\\/gu, '/').replace(/\/+$/u, '') || '/'
-}
-
 export function isUntitledDraftRootPath(rootPath: string): boolean {
-  const normalizedRootPath = normalizePath(rootPath)
-  return normalizedRootPath.startsWith('/drafts/')
+  return isPersistedDraftWorkspaceRootPath(rootPath)
 }
 
 export function createDraftStoragePath({
@@ -347,18 +345,10 @@ export function createDraftStoragePath({
   rootPath: string
   virtualPath: string
 }): string | null {
-  const normalizedRootPath = normalizePath(rootPath)
-  const normalizedVirtualPath = normalizePath(virtualPath)
-  if (
-    normalizedVirtualPath !== normalizedRootPath &&
-    !normalizedVirtualPath.startsWith(`${normalizedRootPath}/`)
-  ) {
-    return null
-  }
-
-  const relativePath = normalizedVirtualPath
-    .slice(normalizedRootPath.length)
-    .replace(/^\/+/u, '')
+  const relativePath = createVirtualWorkspaceRelativePath({
+    rootPath,
+    path: virtualPath
+  })
   if (!relativePath || relativePath.split('/').some((part) => part === '..')) {
     return null
   }
@@ -381,7 +371,7 @@ async function scanPersistedDraftFolder({
   const entries: PersistedDraftFolderEntry[] = []
   await scanPersistedDraftFolderInto({
     dirPath,
-    rootPath: normalizePath(rootPath),
+    rootPath,
     relativeParts: [],
     entries
   })
@@ -428,7 +418,10 @@ async function scanPersistedDraftFolderInto({
 
     entries.push({
       storagePath: join(dirPath, ...nextRelativeParts),
-      virtualPath: `${rootPath}/${nextRelativeParts.join('/')}`
+      virtualPath: createVirtualWorkspacePath({
+        rootPath,
+        relativePath: nextRelativeParts.join('/')
+      })
     })
   }
 }

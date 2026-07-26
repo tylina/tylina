@@ -121,6 +121,22 @@ Renderer 不接收任意 Node API，也不把磁盘路径拼接、递归扫描�
 导出遵守同一边界: renderer 只提交当前 canonical workspace、格式参数与用户选择的 destination；
 main 映射 Draft 的真实存储路径、显示原生 dialog、写入导出数据并调用系统 reveal。普通文件与 workspace 不复制到临时目录，Draft 路径转换只存在于 main export/persistence 边界。
 
+### 跨平台路径与 URI
+
+路径身份必须在 owner 边界分开，不能在功能模块中用盘符、斜杠或百分号正则互相猜测或归一化：
+
+- 原生 filesystem path 保持当前主机格式，并保留 Unicode、空格、盘符大小写与 UNC 语义。
+  只有 main 使用 Node `path`、`url` 与 filesystem API 做 join、relative、absolute 和 containment；
+  renderer consumer 不拼接或解析磁盘路径，只能调用 shared URI-based workspace path adapter。
+- Draft 与未持久化 workspace 使用 shared virtual path 协议。
+  root 只能是 `/untitled` 或 `/drafts/<id>`，子路径使用 canonical POSIX segment；
+  shared constructor/parser 拒绝反斜杠、`.`、`..`、空 segment 和越过 root 的路径。
+- Monaco 与 LSP resource identity 使用标准 URI library 构造、解析与比较。
+  `file:` 和 `untitled:` 的编码、Windows drive、UNC、Unicode 与空格不由业务代码手工处理。
+- Tinymist 或 sidecar 需要不同表示时，只能由对应 provider adapter 转换。
+  Provider response 必须保留请求使用的 exact protocol path；
+  Rust `PathBuf` 或 host-native display 不能反向覆盖 renderer 的 workspace identity。
+
 ### Document intelligence
 
 `packages/document-intelligence` 是 TypeScript 边界层，负责:
@@ -532,10 +548,15 @@ rename/move 通过 path remap 保留 selection/history identity，不能把 muta
 
 ## Template 初始化
 
-Template Gallery 使用真实 Typst Universe/Tinymist metadata 和 init 能力。
+Template Gallery 使用真实 Typst Universe/Tinymist metadata 和 package 解析能力。
 
 - `[template].path` 决定复制的完整模板目录；
 - `[template].entrypoint` 只决定初始 active/main file；
+- Tinymist 负责解析和下载 package，并公开原生 package roots；
+  main 以 portable package-relative path 定位模板，再用 Node 文件系统 API 复制到空目标目录；
+- package metadata 路径始终使用 `/`，host package root 和目标目录始终使用原生 `Path`；
+  两种协议只在 Template adapter 边界组合，不把 Windows 反斜杠传给 Typst `VirtualPath`；
+- 模板复制拒绝越界路径、符号链接、特殊文件、缺失 entrypoint 和非空目标目录；
 - `Open as Draft` 初始化到 Tylina drafts；
 - `Open with Folder` 初始化到用户选择目录；
 - 普通用户目录不写 Tylina template metadata。

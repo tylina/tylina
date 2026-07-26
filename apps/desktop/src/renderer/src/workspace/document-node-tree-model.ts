@@ -20,6 +20,7 @@ import {
 } from '@tabler/icons-react'
 import type { DocumentNode, SourceRange } from '@tylina/document-intelligence'
 
+import { createWorkspacePathBasename } from '../../../shared/workspace-path'
 import type { useI18n } from '../app/locale'
 
 export interface DocumentNodeEntry {
@@ -207,7 +208,7 @@ export function documentNodeDropPosition({
 }
 
 export function fileBasename(filePath: string): string {
-  return filePath.split(/[\\/]/u).at(-1) || filePath
+  return createWorkspacePathBasename(filePath) || filePath
 }
 
 function isSameSourceRange(left: SourceRange, right: SourceRange): boolean {

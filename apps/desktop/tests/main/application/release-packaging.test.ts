@@ -1,12 +1,13 @@
 import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 
 import { describe, expect, test } from 'vitest'
 
-const releaseWorkflowPath = decodeURIComponent(
-  new URL('../../../../../.github/workflows/release.yml', import.meta.url).pathname
+const releaseWorkflowPath = fileURLToPath(
+  new URL('../../../../../.github/workflows/release.yml', import.meta.url)
 )
-const adhocEntitlementsPath = decodeURIComponent(
-  new URL('../../../resources/entitlements.mac.adhoc.plist', import.meta.url).pathname
+const adhocEntitlementsPath = fileURLToPath(
+  new URL('../../../resources/entitlements.mac.adhoc.plist', import.meta.url)
 )
 
 describe('desktop release packaging', () => {

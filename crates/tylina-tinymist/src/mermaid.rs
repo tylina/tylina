@@ -4,8 +4,7 @@ use serde::{Deserialize, Serialize};
 use typst::syntax::{LinkedNode, Source, ast};
 
 use crate::{
-    CompiledMappingSnapshot, SourceEditPlan, SourceMappingError, SourceRange, path_for_id,
-    position_for_offset,
+    CompiledMappingSnapshot, SourceEditPlan, SourceMappingError, SourceRange, position_for_offset,
 };
 
 const MERMAN_PACKAGE: &str = "@preview/merman:0.1.0";
@@ -48,7 +47,7 @@ impl CompiledMappingSnapshot {
             SourceMappingError::new(format!("failed to resolve source: {error}"))
         })?;
         validate_range(source.text(), start_offset, end_offset)?;
-        let resolved_path = path_for_id(world, source.id())?;
+        let resolved_path = self.path_for_id(source.id())?;
         let root = LinkedNode::new(source.root());
         let mut candidates = Vec::new();
         collect_mermaid_raw_nodes(&root, start_offset, end_offset, &mut candidates);

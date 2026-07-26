@@ -2,6 +2,10 @@ import type { SourceRange, WorkspaceResource, WorkspaceState } from '@tylina/doc
 
 import type { WorkspacePathMove } from '../../../shared/workspace-persistence'
 import type { DocumentFileNavigationPolicy } from '../../../shared/workspace-persistence'
+import {
+  createWorkspacePathChild,
+  createWorkspacePathRelative
+} from '../../../shared/workspace-path'
 import type {
   DocumentCompositionPreviewPatch,
   DocumentAnchorPreviewPatch,
@@ -89,17 +93,15 @@ function remapDocumentFileNavigationPolicy(
 }
 
 export function remapWorkspacePath(path: string, pathMove: WorkspacePathMove): string {
-  const fromPath = trimTrailingPathSeparator(pathMove.fromPath)
-  const toPath = trimTrailingPathSeparator(pathMove.toPath)
-  if (path === fromPath) {
-    return toPath
-  }
-
-  if (path.startsWith(`${fromPath}/`) || path.startsWith(`${fromPath}\\`)) {
-    return `${toPath}${path.slice(fromPath.length)}`
-  }
-
-  return path
+  const relativePath = createWorkspacePathRelative({
+    rootPath: pathMove.fromPath,
+    path
+  })
+  return relativePath === null
+    ? path
+    : relativePath
+      ? createWorkspacePathChild({ rootPath: pathMove.toPath, relativePath })
+      : pathMove.toPath
 }
 
 function remapWorkspaceStatePaths(
@@ -233,8 +235,4 @@ function remapNullableWorkspacePath(
   pathMove: WorkspacePathMove
 ): string | null {
   return path ? remapWorkspacePath(path, pathMove) : null
-}
-
-function trimTrailingPathSeparator(path: string): string {
-  return path.length > 1 ? path.replace(/[\\/]+$/u, '') : path
 }

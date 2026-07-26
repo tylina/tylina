@@ -835,7 +835,12 @@ const en = {
   'theoremSetup.variant.clouds': 'Clouds',
   'theoremSetup.variant.clouds.hint': 'Soft, spacious cards with a gentle visual hierarchy.',
   'common.close': 'Close',
-  'common.notReady': 'Tinymist is not ready'
+  'common.notReady': 'Tinymist is not ready',
+  'rootError.title': 'Tylina needs to reload',
+  'rootError.description':
+    'An unexpected renderer error stopped this window. Reload to restore the workspace.',
+  'rootError.reload': 'Reload Tylina',
+  'rootError.details': 'Error details'
 } as const
 
 export type TranslationKey = keyof typeof en

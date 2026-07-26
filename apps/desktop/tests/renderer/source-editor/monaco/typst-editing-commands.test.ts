@@ -1,16 +1,24 @@
 // @vitest-environment happy-dom
 
-import { describe, expect, test, vi } from 'vitest'
+import { beforeAll, describe, expect, test, vi } from 'vitest'
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 
+import {
+  initializeTylinaMonacoServices
+} from '../../../../src/renderer/src/editor/source-repository/monaco-workspace-edit-bridge'
+import {
+  setMonacoTextModelEolFromContents
+} from '../../../../src/renderer/src/editor/source-repository/monaco-text-model'
 import {
   applySourceCommandPlan,
   registerTypstEditingCommands
 } from '../../../../src/renderer/src/source-editor/monaco/typst-editing-commands'
 
+beforeAll(() => initializeTylinaMonacoServices())
+
 describe('Typst Monaco editing commands', () => {
   test('leaves Cmd+Enter and Shift+Cmd+Enter to the editing surface', () => {
-    const model = monaco.editor.createModel('Paragraph')
+    const model = createModel('Paragraph')
     let selection = monaco.Selection.fromPositions(model.getPositionAt(model.getValueLength()))
     const prepareSourceCommand = vi.fn(async () => null)
     const listeners = createEditorListeners()
@@ -35,7 +43,7 @@ describe('Typst Monaco editing commands', () => {
   })
 
   test('applies an exact AST plan as one explicit command undo unit', () => {
-    const model = monaco.editor.createModel('Text')
+    const model = createModel('Text')
     let selection = new monaco.Selection(1, 1, 1, 5)
     const pushUndoStop = vi.fn(() => true)
     const editor = {
@@ -59,7 +67,7 @@ describe('Typst Monaco editing commands', () => {
   })
 
   test('rebases a pending list continuation without dropping text typed during the provider request', async () => {
-    const model = monaco.editor.createModel('- item')
+    const model = createModel('- item')
     let selection = monaco.Selection.fromPositions(model.getPositionAt(model.getValueLength()))
     const firstContinue = {
       resolve: undefined as ((value: null) => void) | undefined
@@ -150,7 +158,7 @@ describe('Typst Monaco editing commands', () => {
     expected,
     expectedCaret
   }) => {
-    const model = monaco.editor.createModel(initial)
+    const model = createModel(initial)
     let selection = monaco.Selection.fromPositions(model.getPositionAt(caretOffset))
     const prepareSourceCommand = vi.fn(async (request: {
       source: string
@@ -194,7 +202,7 @@ describe('Typst Monaco editing commands', () => {
       { marker: '_', command: 'toggleEmphasis', keyCode: monaco.KeyCode.Minus },
       { marker: '`', command: 'toggleRaw', keyCode: monaco.KeyCode.Backquote }
     ] as const) {
-      const model = monaco.editor.createModel('text')
+      const model = createModel('text')
       let selection = new monaco.Selection(1, 1, 1, 5)
       const prepareSourceCommand = vi.fn(async (request: {
         source: string
@@ -252,7 +260,7 @@ describe('Typst Monaco editing commands', () => {
   })
 
   test('handles Tab and Shift+Tab as list commands and Cmd+[ / Cmd+] as line commands', async () => {
-    const model = monaco.editor.createModel('- item')
+    const model = createModel('- item')
     let selection = monaco.Selection.fromPositions(model.getPositionAt(model.getValueLength()))
     const prepareSourceCommand = vi.fn(async (request: {
       source: string
@@ -332,7 +340,7 @@ describe('Typst Monaco editing commands', () => {
   })
 
   test('normalizes an explicit ordered list after a native line reorder', async () => {
-    const model = monaco.editor.createModel('1. first\n3. second')
+    const model = createModel('1. first\n3. second')
     let selection = monaco.Selection.fromPositions(model.getPositionAt('1. first\n3. '.length))
     const prepareSourceCommand = vi.fn(async (request: {
       source: string
@@ -375,7 +383,7 @@ describe('Typst Monaco editing commands', () => {
   })
 
   test('uses native Tab insertion but provider-backed line indentation outside a list', async () => {
-    const model = monaco.editor.createModel('text')
+    const model = createModel('text')
     let selection = monaco.Selection.fromPositions(model.getPositionAt(1))
     const listeners = createEditorListeners()
     const editor = createEditor({
@@ -426,6 +434,12 @@ interface EditorListeners {
   actionKeybindings: Map<string, number[]>
   keyDown?: (event: monaco.IKeyboardEvent) => void
   modelContent?: (event: monaco.editor.IModelContentChangedEvent) => void
+}
+
+function createModel(contents: string): monaco.editor.ITextModel {
+  const model = monaco.editor.createModel(contents)
+  setMonacoTextModelEolFromContents(model, contents)
+  return model
 }
 
 function createEditorListeners(): EditorListeners {

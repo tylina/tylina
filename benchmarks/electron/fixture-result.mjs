@@ -1,4 +1,4 @@
-import { relative } from 'node:path'
+import { posix, relative, sep } from 'node:path'
 
 import {
   createDurationSummary,
@@ -101,7 +101,8 @@ export function createFixtureResult({
     ...(tracePath
       ? {
           tracePath: relative(environment.repoRootPath, tracePath)
-            .replaceAll('\\', '/')
+            .split(sep)
+            .join(posix.sep)
         }
       : {}),
     pages: dimensions.pages,

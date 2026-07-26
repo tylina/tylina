@@ -737,7 +737,6 @@ describe('WorkspaceSidebar', () => {
       'false'
     )
   })
-
 })
 
 function createSidebarModel(recentEntries: WorkspaceSidebarRecentEntry[]): WorkspaceSidebarModel {

@@ -148,6 +148,7 @@ describe('ExportToolModal', () => {
 
   test('renders HTML output and lets the user inspect its source', async () => {
     const html = '<!doctype html><html><body><h1>Rendered export</h1></body></html>'
+    const onPreview = vi.fn(async () => ({ kind: 'text' as const, text: html }))
     const container = document.createElement('div')
     document.body.append(container)
 
@@ -163,17 +164,21 @@ describe('ExportToolModal', () => {
           onClose={vi.fn()}
           onChooseDestination={vi.fn(async () => null)}
           onExport={vi.fn(async () => ({ paths: [] }))}
-          onPreview={vi.fn(async () => ({ kind: 'text' as const, text: html }))}
+          onPreview={onPreview}
         />
       )
     })
 
     await act(async () => {
       click(container, '[data-export-format="html"]')
-      await new Promise((resolve) => setTimeout(resolve, 260))
+      await vi.waitFor(() => expect(onPreview).toHaveBeenCalledWith(
+        expect.objectContaining({ format: 'html' })
+      ))
     })
 
-    const frame = container.querySelector('iframe[title="html export preview"]')
+    const frame = container.querySelector<HTMLIFrameElement>(
+      'iframe[title="html export preview"]'
+    )
     expect(frame).toBeInstanceOf(HTMLIFrameElement)
     expect(frame?.getAttribute('srcdoc')).toContain('<h1>Rendered export</h1>')
 

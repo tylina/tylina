@@ -63,6 +63,21 @@ describe('workspace file tree model', () => {
     })).toBe('notes.md')
   })
 
+  test('rejects case-only sibling collisions on Windows host paths', () => {
+    expect(resolveWorkspaceTreeCommitName({
+      request: {
+        kind: 'create-file',
+        parentPath: 'C:\\Users\\Orange X\\文档',
+        depth: 0
+      },
+      value: 'MAIN.TYP',
+      entries: [{
+        path: 'c:\\users\\orange x\\文档\\main.typ',
+        name: 'main.typ'
+      }]
+    })).toBeNull()
+  })
+
   test('places create editors at their natural sorted tree position', () => {
     const entries = [
       { kind: 'folder' as const, path: '/workspace/chapters' },

@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 import { describe, expect, test, vi } from 'vitest'
 
@@ -13,7 +14,7 @@ import {
   registerDocumentIntelligenceIpc
 } from '../../../src/main/document-intelligence/service'
 
-const repoRootPath = decodeURIComponent(new URL('../../../../../', import.meta.url).pathname)
+const repoRootPath = fileURLToPath(new URL('../../../../../', import.meta.url))
 const mainFilePath = '/workspace/main.typ'
 const caretHitPoint = (position: { x: number; y: number; height: number }): { x: number; y: number } => ({
   x: position.x,

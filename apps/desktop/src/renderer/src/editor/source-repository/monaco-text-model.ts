@@ -167,13 +167,26 @@ export class MonacoWorkspaceTextModelFactory implements WorkspaceTextModelFactor
       throw new Error(`A Monaco model already owns workspace source file: ${filePath}`)
     }
 
-    return new MonacoWorkspaceTextModel(
-      monaco.editor.createModel(
-        contents,
-        typeof this.#languageId === 'function' ? this.#languageId(filePath) : this.#languageId,
-        resource
-      )
+    const model = monaco.editor.createModel(
+      contents,
+      typeof this.#languageId === 'function' ? this.#languageId(filePath) : this.#languageId,
+      resource
     )
+    setMonacoTextModelEolFromContents(model, contents)
+    return new MonacoWorkspaceTextModel(model)
+  }
+}
+
+export function setMonacoTextModelEolFromContents(
+  model: monaco.editor.ITextModel,
+  contents: string
+): void {
+  const sequence = contents.includes('\r\n')
+    ? monaco.editor.EndOfLineSequence.CRLF
+    : monaco.editor.EndOfLineSequence.LF
+  const eol = sequence === monaco.editor.EndOfLineSequence.CRLF ? '\r\n' : '\n'
+  if (model.getEOL() !== eol) {
+    model.setEOL(sequence)
   }
 }
 

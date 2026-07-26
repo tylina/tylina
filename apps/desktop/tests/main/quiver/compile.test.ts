@@ -1,17 +1,30 @@
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, test } from 'vitest'
 import { createWorkspaceState } from '@tylina/document-intelligence'
 
 import { createDocumentIntelligenceService } from '../../../src/main/document-intelligence/service'
 import { createQuiverInsertionSource } from '../../../src/renderer/src/quiver/model'
 
-const repoRootPath = decodeURIComponent(new URL('../../../../../', import.meta.url).pathname)
-const cachedFletcherPackage = [
+const repoRootPath = fileURLToPath(new URL('../../../../../', import.meta.url))
+const cachedFletcherPackagePaths = [
   join(homedir(), 'Library/Caches/typst/packages/preview/fletcher/0.5.8/typst.toml'),
-  join(homedir(), '.cache/typst/packages/preview/fletcher/0.5.8/typst.toml')
-].some(existsSync)
+  join(homedir(), '.cache/typst/packages/preview/fletcher/0.5.8/typst.toml'),
+  ...(process.env.LOCALAPPDATA
+    ? [join(
+        process.env.LOCALAPPDATA,
+        'typst',
+        'packages',
+        'preview',
+        'fletcher',
+        '0.5.8',
+        'typst.toml'
+      )]
+    : [])
+]
+const cachedFletcherPackage = cachedFletcherPackagePaths.some(existsSync)
 
 describe('Quiver real Typst boundary', () => {
   test.skipIf(!cachedFletcherPackage)(

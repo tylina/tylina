@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { basename, isAbsolute, resolve } from 'node:path'
 
 const repoRootPath = resolve(import.meta.dirname, '../..')
 const catalogPath = resolve(repoRootPath, 'benchmarks/fixtures.json')
@@ -19,7 +19,7 @@ export function readBenchmarkCatalog({
     const path = resolve(externalFixturePath)
     return [{
       id: 'external',
-      name: externalFixtureName ?? path.split(/[\\/]/u).at(-1) ?? 'External fixture',
+      name: externalFixtureName ?? (basename(path) || 'External fixture'),
       path,
       editMarker: externalEditMarker,
       minimumPages: 1,
@@ -46,7 +46,7 @@ export function readBenchmarkCatalog({
 }
 
 export function loadBenchmarkFixture(fixture) {
-  const path = fixture.path.startsWith('/')
+  const path = isAbsolute(fixture.path)
     ? fixture.path
     : resolve(repoRootPath, fixture.path)
   const source = readFileSync(path, 'utf8')

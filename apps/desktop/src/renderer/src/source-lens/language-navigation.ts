@@ -248,7 +248,10 @@ function localizeSourceLensDefinitionTarget({
   }
 
   if (typeof target.targetUri === 'string') {
-    if (target.targetUri !== context.document.uri || !isLspRange(target.targetRange)) {
+    if (
+      !isSameMonacoSourceEditorUri(target.targetUri, context.document.uri) ||
+      !isLspRange(target.targetRange)
+    ) {
       return null
     }
 
@@ -341,7 +344,12 @@ function localizeSourceLensLocation({
   lensUri: string
   location: unknown
 }): Record<string, unknown> | null {
-  if (!isRecord(location) || location.uri !== context.document.uri || !isLspRange(location.range)) {
+  if (
+    !isRecord(location) ||
+    typeof location.uri !== 'string' ||
+    !isSameMonacoSourceEditorUri(location.uri, context.document.uri) ||
+    !isLspRange(location.range)
+  ) {
     return null
   }
 

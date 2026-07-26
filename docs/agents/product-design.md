@@ -33,6 +33,9 @@ Tylina 的视觉关键词是克制、清晰、轻、原生感和内容优先。
 界面语言支持 English、简体中文与跟随系统。偏好由应用持久化，原生菜单和 Renderer 的一级、次级界面同步切换；语言变化不重建 workspace、编辑状态、history 或编译会话。
 Typst source、用户文件名、package 内容、格式与上游工具名称、package 元数据和编译诊断保持其原文，不作为 UI 文案翻译。
 
+macOS 使用系统全局应用菜单与 `Cmd` 快捷键。
+Windows 和 Linux 使用常驻 Electron 应用菜单栏，并保留平台快捷键与 `Alt+字母` 助记键。
+
 ## 产品表面
 
 用户层面只有两个主要视图:
@@ -425,7 +428,9 @@ Files:
   文件树刷新、创建、导入和移动不能重开 workspace、重建 Monaco model 或丢失未保存 source/caret。
 - 文件图标、层级、搜索和右键操作保持轻量，不显示 IDE 式 badges 墙。
 
-Version History 从 File 菜单或右上角低干扰浮动按钮进入同一个独立 modal；该入口位于右上角浮动按钮组最左侧。左侧按时间列出持久化版本，右侧先列出变更文件，再显示带上下文和行号的 source diff；
+Version History 从 File 菜单或右上角低干扰浮动按钮进入同一个独立 modal；
+该入口位于右上角浮动按钮组最左侧，即使 workspace 尚无 main file 也保留位置并显示为 disabled。
+左侧按时间列出持久化版本，右侧先列出变更文件，再显示带上下文和行号的 source diff；
 用户明确点击 Restore 才修改 canonical source。短时输入合并为可阅读的一次版本，不把每个字符做成时间线节点；切换 Main 或 active file 不产生版本，正文无变化时不显示空版本。
 恢复成功后保留窗口并明确提示仍可 Undo；正在输入 IME、编辑 Lens 或 Prefix 时禁用恢复。
 历史只存在 Tylina app data，不能在真实项目中写 `.tylina` 一类 metadata，也不复制 binary resource 或未打开文件。帮助文档与普通 workspace 一样编辑、自动保存和记录版本；
@@ -549,8 +554,9 @@ Tinymist、Typesetter 和 Hilbert 证明 Typst 写作还需要一组高价值工
 Document、Source、Lens、侧栏、列表和弹层等所有纵向滚动面使用同一套窄而中性的滚动条视觉；Monaco 通过原生 scrollbar 配置复用同一组颜色变量。
 
 Outline、Labels、Bib 与 Nodes 按此顺序使用侧边栏底部的低干扰入口。
-未激活时入口完全隐藏，但侧栏底缘保留可命中的 pointer 热区；
-鼠标进入热区、键盘 focus-visible 或工具 active 时，入口使用不透明背景完整显示。
+未激活时入口完全隐藏，但指针进入侧栏底部约 84 CSS px 的靠近区域时即显示，
+不要求精准命中不可见按钮，也不能用透明覆盖层拦截该区域中的正常内容交互；
+键盘 focus-visible 或工具 active 时，入口同样使用不透明背景完整显示。
 激活后工具面使用不透出 Workspaces/Files 的全高覆盖层，底部入口继续浮在覆盖层之上；
 再次点击当前入口或关闭按钮才收起。
 「显示 → 节点」与 `Cmd/Ctrl+Shift+N` 展开工作区侧栏并直接激活 Nodes；它们与底部入口共享同一工具状态。

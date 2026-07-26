@@ -12,6 +12,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { CSSProperties, JSX, PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import '@xterm/xterm/css/xterm.css'
 
+import { createWorkspacePathBasename } from '../../../shared/workspace-path'
 import type { WorkspaceTerminalApi } from '../../../shared/workspace-terminal'
 import { useI18n } from '../app/locale'
 import {
@@ -613,6 +614,5 @@ function persistPanelHeight(height: number): void {
 }
 
 function pathBasename(path: string): string {
-  const segments = path.replaceAll('\\', '/').split('/').filter(Boolean)
-  return segments.at(-1) ?? path
+  return createWorkspacePathBasename(path) || path
 }

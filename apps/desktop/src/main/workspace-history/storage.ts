@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { cp, mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises'
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { dirname, join, posix, win32 } from 'node:path'
 
 import type {
   WorkspaceHistoryEntry,
@@ -119,8 +119,9 @@ export function createWorkspaceHistoryContentHash(
   snapshot: WorkspaceHistoryRecordRequest
 ): string {
   const hash = createHash('sha256')
+  const pathApi = pathApiFor(snapshot.rootPath)
   const files = Object.entries(snapshot.files).map(([path, contents]) => ({
-    path: relative(snapshot.rootPath, path),
+    path: pathApi.relative(snapshot.rootPath, path),
     contents
   })).sort((left, right) => left.path.localeCompare(right.path, 'en'))
   for (const file of files) {
@@ -336,17 +337,19 @@ export async function removeIncompatibleWorkspaceHistory(
 }
 
 export function normalizeRootPath(rootPath: string): string | null {
-  return typeof rootPath === 'string' && rootPath.trim() ? resolve(rootPath) : null
+  if (typeof rootPath !== 'string' || !rootPath.trim()) return null
+  return pathApiFor(rootPath).resolve(rootPath)
 }
 
 export function normalizeWorkspaceHistoryPath(rootPath: string | null, path: string): string | null {
   if (!rootPath || typeof path !== 'string' || !path.trim()) return null
-  const normalizedPath = resolve(path)
-  const relativePath = relative(rootPath, normalizedPath)
+  const pathApi = pathApiFor(rootPath)
+  const normalizedPath = pathApi.resolve(path)
+  const relativePath = pathApi.relative(rootPath, normalizedPath)
   if (
     relativePath === '..' ||
-    relativePath.startsWith(`..${sep}`) ||
-    isAbsolute(relativePath)
+    relativePath.startsWith(`..${pathApi.sep}`) ||
+    pathApi.isAbsolute(relativePath)
   ) return null
   return normalizedPath
 }
@@ -358,7 +361,14 @@ export function moveWorkspaceHistoryPath(
 ): string | null {
   const normalized = normalizeWorkspaceHistoryPath(fromRootPath, path)
   if (!normalized) return null
-  return resolve(toRootPath, relative(fromRootPath, normalized))
+  const relativePath = pathApiFor(fromRootPath).relative(fromRootPath, normalized)
+  return pathApiFor(toRootPath).resolve(toRootPath, relativePath)
+}
+
+function pathApiFor(path: string): typeof posix | typeof win32 {
+  if (win32.isAbsolute(path) && !posix.isAbsolute(path)) return win32
+  if (posix.isAbsolute(path)) return posix
+  return process.platform === 'win32' ? win32 : posix
 }
 
 export async function writeJsonAtomic(path: string, value: unknown): Promise<void> {

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type JSX } from 'react'
 import type { InsertImageCommand } from '../../shared/editor-commands'
+import { createWorkspacePathBasename } from '../../shared/workspace-path'
 import {
   TYLINA_RENDERED_EVENT,
   activateSourceEditingSurface,
@@ -326,13 +327,6 @@ export function App({
     editorStateRef,
     sourceCommands: documentSourceCommandsRef.current
   })
-  const documentInputHandlers = useDocumentInputHandlers({
-    sourceSelection,
-    sourceCommands: documentSourceCommandsRef.current,
-    insertText: documentPlannedInput.insertText,
-    commitComposition: documentPlannedInput.commitComposition,
-    pendingAnchoredSourceLensTriggerRef
-  })
   const activeWhitespaceHintDisplay: ActiveWhitespaceHintDisplay | null =
     whitespaceHintDisplay === 'off' ? null : whitespaceHintDisplay
   const documentWhitespaceHint = createDocumentWhitespaceHint(editorState)
@@ -553,7 +547,7 @@ export function App({
     : 'Tylina'
   const workspaceSaveIssueMessage = workspaceSaveIssue?.kind === 'conflict'
     ? t('workspace.saveConflict', {
-        name: workspaceSaveIssue.paths[0]?.split(/[\\/]/u).at(-1) ?? activeWorkspaceTitle
+        name: createWorkspacePathBasename(workspaceSaveIssue.paths[0] ?? activeWorkspaceTitle)
       })
     : workspaceSaveIssue?.kind === 'read-only'
       ? t('workspace.saveReadOnly')
@@ -690,6 +684,14 @@ export function App({
     onInsertImage: (command) => insertImageCommandRef.current(command),
     onTogglePrefixArea: () => toggleDocumentPrefixAreaRef.current()
   })
+  const documentInputHandlers = useDocumentInputHandlers({
+    sourceSelection,
+    sourceCommands: documentSourceCommandsRef.current,
+    onDocumentKeyDown: handleDocumentKeyDown,
+    insertText: documentPlannedInput.insertText,
+    commitComposition: documentPlannedInput.commitComposition,
+    pendingAnchoredSourceLensTriggerRef
+  })
   const documentPrefixAreaNode = (
     <ConnectedDocumentPrefixArea
       state={editorState} repository={sourceRepository} controller={documentPrefixArea}
@@ -734,7 +736,7 @@ export function App({
       onPageDragStart={handlePreviewPageDragStart} onPageDragMove={handlePreviewPageDragMove}
       onPageDragEnd={handlePreviewPageDragEnd} onPageDragCancel={handlePreviewPageDragCancel}
       onPageDoubleClick={handlePreviewPageDoubleClick}
-      onKeyDown={handleDocumentKeyDown}
+      onKeyDown={documentInputHandlers.handleDocumentKeyDown}
       onCopy={clipboardController.handleCopyCapture} onCut={clipboardController.handleCutCapture}
       onPaste={clipboardController.handlePasteCapture}
       onCompositionStart={documentInputHandlers.handleDocumentCompositionStart}
@@ -789,7 +791,6 @@ export function App({
       onDismissContentPaste={() => updateContentPasteSession(null)}
     />
   )
-
   return (
     <main
       className={`app mode-${editorState.mode}`}
@@ -885,7 +886,6 @@ export function App({
           compileError={shouldShowCompileNotice ? editorState.compileError : null}
           providerUnavailable={isProviderUnavailable}
         />
-
         {workspaceSessionSurfaceKind === 'restoring' ? (
           <WorkspaceSessionRestoringSurface />
         ) : workspaceSessionSurfaceKind === 'workspace-empty' ? (

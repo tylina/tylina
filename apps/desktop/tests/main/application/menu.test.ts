@@ -1,9 +1,19 @@
 import type { MenuItemConstructorOptions } from 'electron'
 import { describe, expect, test, vi } from 'vitest'
 
-import { createApplicationMenuTemplate } from '../../../src/main/application/menu'
+import {
+  createApplicationMenuTemplate,
+  createApplicationMenuTopLevelLabel
+} from '../../../src/main/application/menu'
 
 describe('application menu', () => {
+  test('adds Windows and Linux mnemonics without changing macOS menu labels', () => {
+    expect(createApplicationMenuTopLevelLabel('File', 'F', 'win32')).toBe('&File')
+    expect(createApplicationMenuTopLevelLabel('Format', 'O', 'linux')).toBe('F&ormat')
+    expect(createApplicationMenuTopLevelLabel('文件', 'F', 'win32')).toBe('文件(&F)')
+    expect(createApplicationMenuTopLevelLabel('File', 'F', 'darwin')).toBe('File')
+  })
+
   test('wires template and whitespace actions into the top-level menu', () => {
     const onSetWhitespaceHintDisplay = vi.fn()
     const onSetDocumentBlockControlMode = vi.fn()
@@ -66,7 +76,7 @@ describe('application menu', () => {
     const onSaveWorkspaceAs = vi.fn()
     const menu = createApplicationMenuTemplate({
       appName: 'Tylina',
-      platform: 'linux',
+      platform: 'win32',
       templateState: {
         version: 1,
         updatedAt: 1,
@@ -161,18 +171,19 @@ describe('application menu', () => {
     })
 
     expect(menu.map((item) => item.label)).toEqual([
-      'File',
-      'Edit',
-      'Format',
-      'Insert',
-      'Templates',
-      'Tools',
-      'Display',
-      'Window',
-      'Help'
+      '&File',
+      '&Edit',
+      'F&ormat',
+      '&Insert',
+      'Te&mplates',
+      '&Tools',
+      '&Display',
+      '&Window',
+      '&Help'
     ])
 
-    const fileItems = expectSubmenuItems(menu.find((item) => item.label === 'File'))
+    const fileItems = expectSubmenuItems(menu.find((item) => item.label === '&File'))
+    expect(fileItems.at(-1)?.role).toBe('quit')
     const historyItem = fileItems.find((item) => item.label === 'Version History…')
     historyItem?.click?.({} as never, undefined as never, {} as never)
     expect(historyItem?.enabled).toBe(true)
@@ -188,7 +199,7 @@ describe('application menu', () => {
     expect(onQuickExportPdf).toHaveBeenCalledOnce()
     expect(onOpenExportTool).toHaveBeenCalledOnce()
 
-    const templateItems = expectSubmenuItems(menu.find((item) => item.label === 'Templates'))
+    const templateItems = expectSubmenuItems(menu.find((item) => item.label === 'Te&mplates'))
     templateItems[0].click?.({} as never, undefined as never, {} as never)
     templateItems[2].click?.({} as never, undefined as never, {} as never)
     expect(onOpenTemplateGallery).toHaveBeenCalledOnce()
@@ -196,7 +207,7 @@ describe('application menu', () => {
       expect.objectContaining({ spec: '@preview/resume:1.0.0' })
     )
 
-    const insertItems = expectSubmenuItems(menu.find((item) => item.label === 'Insert'))
+    const insertItems = expectSubmenuItems(menu.find((item) => item.label === '&Insert'))
     expect(insertItems.map((item) => item.label ?? item.type)).toEqual([
       'Quick Insert…',
       'Reuse from This Document…',
@@ -288,7 +299,7 @@ describe('application menu', () => {
     expect(onPasteClipboardImage).toHaveBeenCalledOnce()
     expect(onInsertLocalImage).toHaveBeenCalledOnce()
 
-    const toolItems = expectSubmenuItems(menu.find((item) => item.label === 'Tools'))
+    const toolItems = expectSubmenuItems(menu.find((item) => item.label === '&Tools'))
     toolItems[0].click?.({} as never, undefined as never, {} as never)
     toolItems[2].click?.({} as never, undefined as never, {} as never)
     toolItems[3].click?.({} as never, undefined as never, {} as never)
@@ -296,7 +307,7 @@ describe('application menu', () => {
     expect(onOpenProfiling).toHaveBeenCalledOnce()
     expect(onOpenStatistics).toHaveBeenCalledOnce()
 
-    const displayItems = expectSubmenuItems(menu.find((item) => item.label === 'Display'))
+    const displayItems = expectSubmenuItems(menu.find((item) => item.label === '&Display'))
     expect(displayItems.slice(0, 4).map((item) => ({
       label: item.label,
       type: item.type,
@@ -386,7 +397,8 @@ describe('application menu', () => {
     expect(displayItems.some((item) => item.role === 'reload')).toBe(false)
     expect(displayItems.some((item) => item.role === 'toggleDevTools')).toBe(false)
 
-    const editItems = expectSubmenuItems(menu.find((item) => item.label === 'Edit'))
+    const editItems = expectSubmenuItems(menu.find((item) => item.label === '&Edit'))
+    expect(editItems[1].accelerator).toBe('CmdOrCtrl+Y')
     editItems[0].click?.({} as never, undefined as never, {} as never)
     editItems[1].click?.({} as never, undefined as never, {} as never)
     expect(editItems[0]).not.toHaveProperty('role')
@@ -430,7 +442,7 @@ describe('application menu', () => {
     ])
     expect(editItems.find((item) => item.label === 'Format Document')).toBeUndefined()
 
-    const formatItems = expectSubmenuItems(menu.find((item) => item.label === 'Format'))
+    const formatItems = expectSubmenuItems(menu.find((item) => item.label === 'F&ormat'))
     expect(formatItems.map((item) => item.label ?? item.type)).toEqual([
       'Strong Emphasis',
       'Emphasis',
@@ -498,7 +510,7 @@ describe('application menu', () => {
     formatDocumentItem?.click?.({} as never, undefined as never, {} as never)
     expect(onFormatDocument).toHaveBeenCalledOnce()
 
-    const helpItems = expectSubmenuItems(menu.find((item) => item.label === 'Help'))
+    const helpItems = expectSubmenuItems(menu.find((item) => item.label === '&Help'))
     expect(helpItems.map((item) => item.label ?? item.type)).toEqual([
       'What\'s New…',
       'Quick Start',
