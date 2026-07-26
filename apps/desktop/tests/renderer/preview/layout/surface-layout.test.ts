@@ -57,6 +57,25 @@ describe('Typst preview layout CSS: surface layout', () => {
     expect(styles).not.toContain('margin: 0 auto 12px;')
   })
 
+  test('uses an editing cursor across Document while preserving control semantics', () => {
+    const styles = readRendererStyles(paths)
+    const previewStyles =
+      styles.match(/\.documentSurface\[data-preview-kind='typst'\] \{[^}]+\}/)?.[0] ?? ''
+    const controlStyles =
+      styles.match(
+        /\.documentSurface\[data-preview-kind='typst'\] :where\([\s\S]+?\) \{[^}]+\}/
+      )?.[0] ?? ''
+
+    expect(previewStyles).toContain('cursor: text;')
+    expect(controlStyles).toContain("button,")
+    expect(controlStyles).toContain("[role='toolbar']")
+    expect(controlStyles).toContain("[data-document-interactive='true']")
+    expect(controlStyles).toContain('cursor: default;')
+    expect(styles).toMatch(
+      /textarea:not\(:disabled\):not\(\[readonly\]\)[\s\S]+?\{[\s\S]*cursor: text;/
+    )
+  })
+
   test('fits one editable paper page inside Slides Mode without changing normal scrolling', () => {
     const styles = readRendererStyles(paths)
     const previewPaneSource = readFileSync(paths.previewPanePath, 'utf8')

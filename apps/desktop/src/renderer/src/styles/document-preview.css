@@ -14,7 +14,23 @@
 .documentSurface[data-preview-kind='typst'] {
   position: relative;
   padding: 0;
+  cursor: text;
   background: var(--tylina-document-canvas);
+}
+
+.documentSurface[data-preview-kind='typst'] :where(
+  button,
+  select,
+  [role='button'],
+  [role='dialog'],
+  [role='menu'],
+  [role='menuitem'],
+  [role='menuitemradio'],
+  [role='search'],
+  [role='toolbar'],
+  [data-document-interactive='true']
+) {
+  cursor: default;
 }
 
 .documentPreviewStage {

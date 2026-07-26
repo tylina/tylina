@@ -64,6 +64,7 @@ export function DocumentBlockContextHandle({
   return (
     <div
       className="documentBlockContextHandle"
+      data-document-interactive="true"
       data-visible={visible}
       data-testid="document-block-context-handle"
       aria-hidden={!visible}

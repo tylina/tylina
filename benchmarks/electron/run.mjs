@@ -68,6 +68,7 @@ import {
 } from './text-input-scenarios.mjs'
 import {
   measureSymbolPaletteInsertions,
+  verifyDocumentCursorSemantics,
   verifyFontBrowserQuickInsert
 } from './tool-interactions.mjs'
 import { materializeElectronFixtureWorkspace } from './workspace-fixture.mjs'
@@ -187,6 +188,11 @@ async function measureFixture(fixture) {
     const browserVersion = await client.send('Browser.getVersion')
     await waitForEditorReady(client)
     console.log(`[electron:${fixture.id}] editor ready`)
+    const documentCursors = await verifyDocumentCursorSemantics(client)
+    console.log(
+      `[electron:${fixture.id}] Document cursor semantics ` +
+      JSON.stringify(documentCursors)
+    )
     const chromeLayout = await verifyDocumentChromeLayout(client)
     console.log(
       `[electron:${fixture.id}] Document chrome layout ` +
