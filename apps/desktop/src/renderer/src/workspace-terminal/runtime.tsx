@@ -59,7 +59,6 @@ export function ConnectedWorkspaceTerminalLayout({
   const outputSinksRef = useRef(new Map<string, OutputSink>())
   const pendingOutputRef = useRef(new Map<string, string>())
   const workspaceRootPathRef = useRef(workspaceRootPath)
-  const workspaceGenerationRef = useRef(0)
   const createQueueRef = useRef<Promise<void>>(Promise.resolve())
   const previousFocusRef = useRef<HTMLElement | null>(null)
   const resizeStateRef = useRef<{ startY: number; startHeight: number } | null>(null)
@@ -67,6 +66,7 @@ export function ConnectedWorkspaceTerminalLayout({
   sessionsRef.current = sessions
   activeSessionIdRef.current = activeSessionId
   isOpenRef.current = isOpen
+  workspaceRootPathRef.current = workspaceRootPath
 
   const revealPanel = useCallback(() => {
     if (!isOpenRef.current) {
@@ -91,8 +91,7 @@ export function ConnectedWorkspaceTerminalLayout({
     if (!api) return
     revealPanel()
     setStartError(null)
-    const requestedRootPath = workspaceRootPath
-    const requestedGeneration = workspaceGenerationRef.current
+    const requestedRootPath = workspaceRootPathRef.current
     createQueueRef.current = createQueueRef.current
       .catch(() => undefined)
       .then(async () => {
@@ -102,13 +101,6 @@ export function ConnectedWorkspaceTerminalLayout({
             cols: DEFAULT_TERMINAL_COLS,
             rows: DEFAULT_TERMINAL_ROWS
           })
-          if (
-            requestedGeneration !== workspaceGenerationRef.current ||
-            requestedRootPath !== workspaceRootPathRef.current
-          ) {
-            await api.close(descriptor.id)
-            return
-          }
           const nextSessions = [
             ...sessionsRef.current,
             createTerminalSessionView(descriptor)
@@ -122,7 +114,7 @@ export function ConnectedWorkspaceTerminalLayout({
           setStartError(t('terminal.startFailed', { message }))
         }
       })
-  }, [api, revealPanel, t, workspaceRootPath])
+  }, [api, revealPanel, t])
 
   const setPanelOpen = useCallback((open: boolean) => {
     if (!open) {
@@ -259,23 +251,6 @@ export function ConnectedWorkspaceTerminalLayout({
     ]
     return () => disposers.forEach((dispose) => dispose())
   }, [api, closeActiveSession, createSession, cycleSession, setPanelOpen, toggleMaximized])
-
-  useEffect(() => {
-    if (workspaceRootPathRef.current === workspaceRootPath) return
-    workspaceRootPathRef.current = workspaceRootPath
-    workspaceGenerationRef.current += 1
-    sessionsRef.current = []
-    activeSessionIdRef.current = null
-    outputSinksRef.current.clear()
-    pendingOutputRef.current.clear()
-    setSessions([])
-    setActiveSessionId(null)
-    setStartError(null)
-    hidePanel()
-    void api?.closeAll().catch((error) => {
-      console.error('Failed to close terminals from the previous workspace', error)
-    })
-  }, [api, hidePanel, workspaceRootPath])
 
   const panelStyle = {
     '--workspace-terminal-height': `${panelHeight}px`

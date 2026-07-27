@@ -762,9 +762,6 @@ const api: TylinaApi = {
     close(sessionId) {
       return ipcRenderer.invoke(WORKSPACE_TERMINAL_CHANNELS.close, sessionId)
     },
-    closeAll() {
-      return ipcRenderer.invoke(WORKSPACE_TERMINAL_CHANNELS.closeAll)
-    },
     onData(handler) {
       const listener = (_event: IpcRendererEvent, value: WorkspaceTerminalDataEvent): void => {
         handler(value)

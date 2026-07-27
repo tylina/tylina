@@ -141,7 +141,9 @@ const hostPathActions = createHostPathActions({
 const workspaceHistoryService = createWorkspaceHistoryService({
   historyDirPath: workspacePersistencePaths.historyDirPath
 })
-const workspaceTerminalService = createWorkspaceTerminalService()
+const workspaceTerminalService = createWorkspaceTerminalService({
+  draftsDirPath: workspacePersistencePaths.draftsDirPath
+})
 const presenterService = createPresenterService({
   isDev,
   preloadPath: join(__dirname, '../preload/presenter.mjs'),

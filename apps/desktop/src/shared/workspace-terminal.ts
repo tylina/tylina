@@ -4,7 +4,6 @@ export const WORKSPACE_TERMINAL_CHANNELS = {
   write: 'tylina:workspace-terminal:write',
   resize: 'tylina:workspace-terminal:resize',
   close: 'tylina:workspace-terminal:close',
-  closeAll: 'tylina:workspace-terminal:close-all',
   data: 'tylina:workspace-terminal:data',
   exit: 'tylina:workspace-terminal:exit',
   setPanelOpen: 'tylina:workspace-terminal:set-panel-open',
@@ -56,7 +55,6 @@ export interface WorkspaceTerminalApi {
   write(request: WorkspaceTerminalWriteRequest): void
   resize(request: WorkspaceTerminalResizeRequest): void
   close(sessionId: string): Promise<void>
-  closeAll(): Promise<void>
   onData(handler: (event: WorkspaceTerminalDataEvent) => void): () => void
   onExit(handler: (event: WorkspaceTerminalExitEvent) => void): () => void
   onSetPanelOpen(handler: (isOpen: boolean) => void): () => void

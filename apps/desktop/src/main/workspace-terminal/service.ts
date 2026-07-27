@@ -1,11 +1,12 @@
 import type { IpcMain, WebContents } from 'electron'
 import { randomUUID } from 'node:crypto'
-import { statSync } from 'node:fs'
+import { mkdirSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { basename } from 'node:path'
+import { basename, join } from 'node:path'
 import * as nodePty from 'node-pty'
 import type { IPty } from 'node-pty'
 
+import { readPersistedDraftWorkspaceId } from '../../shared/virtual-workspace-path'
 import {
   WORKSPACE_TERMINAL_CHANNELS,
   chunkTerminalData,
@@ -50,7 +51,6 @@ export interface WorkspaceTerminalService {
   write(owner: TerminalOwner, request: WorkspaceTerminalWriteRequest): void
   resize(owner: TerminalOwner, request: WorkspaceTerminalResizeRequest): void
   close(owner: TerminalOwner, sessionId: string): void
-  closeAll(owner: TerminalOwner): void
   dispose(): void
 }
 
@@ -59,12 +59,14 @@ export function createWorkspaceTerminalService({
   platform = process.platform,
   env = process.env,
   homePath = homedir(),
+  draftsDirPath,
   scheduleFlush = queueMicrotask
 }: {
   spawnTerminal?: SpawnTerminal
   platform?: NodeJS.Platform
   env?: NodeJS.ProcessEnv
   homePath?: string
+  draftsDirPath?: string
   scheduleFlush?: (callback: () => void) => void
 } = {}): WorkspaceTerminalService {
   const sessions = new Map<string, OwnedTerminal>()
@@ -75,7 +77,11 @@ export function createWorkspaceTerminalService({
   const service: WorkspaceTerminalService = {
     create(owner, request) {
       const dimensions = requireTerminalDimensions(request?.cols, request?.rows)
-      const cwd = resolveTerminalCwd(request?.workspaceRootPath, homePath)
+      const cwd = resolveTerminalCwd(
+        request?.workspaceRootPath,
+        homePath,
+        draftsDirPath
+      )
       const shell = resolveTerminalShell(platform, env)
       const sequence = (ownerSequence.get(owner.id) ?? 0) + 1
       ownerSequence.set(owner.id, sequence)
@@ -153,10 +159,6 @@ export function createWorkspaceTerminalService({
       if (!normalizedId) return
       const session = getOwnedSession(owner, normalizedId)
       if (session) closeSession(session)
-    },
-
-    closeAll(owner) {
-      closeOwnerSessions(owner.id)
     },
 
     dispose() {
@@ -284,9 +286,6 @@ export function registerWorkspaceTerminalIpc(
   ipcMain.handle(WORKSPACE_TERMINAL_CHANNELS.close, (event, sessionId: string) => {
     service.close(event.sender as WebContents, sessionId)
   })
-  ipcMain.handle(WORKSPACE_TERMINAL_CHANNELS.closeAll, (event) => {
-    service.closeAll(event.sender as WebContents)
-  })
 }
 
 function requireTerminalDimensions(cols: unknown, rows: unknown): { cols: number; rows: number } {
@@ -295,9 +294,24 @@ function requireTerminalDimensions(cols: unknown, rows: unknown): { cols: number
   return dimensions
 }
 
-function resolveTerminalCwd(candidate: unknown, fallback: string): string {
+function resolveTerminalCwd(
+  candidate: unknown,
+  fallback: string,
+  draftsDirPath?: string
+): string {
   if (typeof candidate !== 'string' || candidate.length === 0 || candidate.length > 8192) {
     return fallback
+  }
+  const draftId = readPersistedDraftWorkspaceId(candidate)
+  if (draftId) {
+    if (!draftsDirPath) return fallback
+    const draftDirectoryPath = join(draftsDirPath, draftId)
+    try {
+      mkdirSync(draftDirectoryPath, { recursive: true })
+      return statSync(draftDirectoryPath).isDirectory() ? draftDirectoryPath : fallback
+    } catch {
+      return fallback
+    }
   }
   try {
     return statSync(candidate).isDirectory() ? candidate : fallback

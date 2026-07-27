@@ -112,7 +112,11 @@ Help 中的网站与反馈也只由 main 打开编译期固定的项目 URL，re
 
 工作区终端遵守相同边界：main 持有 shell、PTY、cwd、输出缓存与窗口级清理；
 preload 只暴露有 session owner 校验的 create/attach/write/resize/close 协议和菜单 command。
-renderer 不能获得通用 `child_process`、环境变量或文件系统 API。切换 workspace 时 renderer 明确关闭该窗口的现有会话，窗口销毁与 app quit 由 main 再兜底清理。
+renderer 不能获得通用 `child_process`、环境变量或文件系统 API。
+切换 workspace 只更新后续新建会话的 cwd；
+已有 PTY 保留原 cwd、进程和 scrollback，窗口销毁与 app quit 由 main 兜底清理。
+真实 workspace 使用其 root，单文件使用文件父目录；
+Draft 的虚拟 root 只由 main 映射到 app data 中对应的真实 Draft 目录。
 没有用户 shell profile 时，Windows 依次选择可用的 PowerShell 7、系统 Windows PowerShell、`ComSpec`/CMD；
 macOS/Linux 使用有效 `$SHELL` 的 login shell，并回退到系统 shell。Git Bash、WSL 或自定义参数只能通过未来的显式 profile 扩展。
 

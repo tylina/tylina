@@ -1,4 +1,7 @@
 import { EventEmitter } from 'node:events'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import type { IPty } from 'node-pty'
 import { describe, expect, test, vi } from 'vitest'
 
@@ -69,9 +72,56 @@ describe('workspace terminal service', () => {
     fixture.owner.emit('destroyed')
     expect(secondPty.kill).toHaveBeenCalledOnce()
   })
+
+  test('opens a persisted Draft terminal in its application data directory', () => {
+    const appDataPath = mkdtempSync(join(tmpdir(), 'tylina-terminal-draft-'))
+    const draftsDirPath = join(appDataPath, 'drafts')
+    const fixture = createFixture({ draftsDirPath })
+
+    try {
+      const descriptor = fixture.service.create(fixture.owner, {
+        workspaceRootPath: '/drafts/20260727-120000',
+        cols: 80,
+        rows: 24
+      })
+      const expectedCwd = join(draftsDirPath, '20260727-120000')
+
+      expect(descriptor.cwd).toBe(expectedCwd)
+      expect(fixture.spawnTerminal).toHaveBeenCalledWith(
+        '/bin/zsh',
+        ['-l'],
+        expect.objectContaining({ cwd: expectedCwd })
+      )
+    } finally {
+      fixture.service.dispose()
+      rmSync(appDataPath, { recursive: true, force: true })
+    }
+  })
+
+  test('uses the containing directory supplied by a single-file workspace', () => {
+    const directoryPath = mkdtempSync(join(tmpdir(), 'tylina-terminal-file-'))
+    const fixture = createFixture()
+
+    try {
+      const descriptor = fixture.service.create(fixture.owner, {
+        workspaceRootPath: directoryPath,
+        cols: 80,
+        rows: 24
+      })
+
+      expect(descriptor.cwd).toBe(directoryPath)
+    } finally {
+      fixture.service.dispose()
+      rmSync(directoryPath, { recursive: true, force: true })
+    }
+  })
 })
 
-function createFixture() {
+function createFixture({
+  draftsDirPath
+}: {
+  draftsDirPath?: string
+} = {}) {
   const pty = createFakePty()
   const spawnTerminal = vi.fn(() => pty.value)
   const owner = createOwner(1)
@@ -81,6 +131,7 @@ function createFixture() {
     platform: 'darwin',
     env: { SHELL: '/bin/zsh' },
     homePath: '/fallback-home',
+    draftsDirPath,
     scheduleFlush: (callback) => scheduled.push(callback)
   })
   return {

@@ -54,7 +54,7 @@ afterEach(() => {
 })
 
 describe('workspace terminal runtime', () => {
-  test('keeps multiple PTYs mounted while toggling and clears them on workspace change', async () => {
+  test('keeps existing PTYs across workspace changes and uses the new root for later sessions', async () => {
     const fixture = createTerminalApiFixture()
     const onOpenChange = vi.fn()
     const onMaximizedChange = vi.fn()
@@ -124,10 +124,18 @@ describe('workspace terminal runtime', () => {
       )
       await flushPromises()
     })
-    expect(fixture.api.closeAll).toHaveBeenCalledOnce()
-    expect(container.querySelectorAll('.workspaceTerminalSurface')).toHaveLength(0)
-    expect(layout(container).dataset.terminalOpen).toBe('false')
-    expect(onMaximizedChange).toHaveBeenLastCalledWith(false)
+    expect(container.querySelectorAll('.workspaceTerminalSurface')).toHaveLength(2)
+    expect(layout(container).dataset.terminalOpen).toBe('true')
+    expect(layout(container).dataset.terminalMaximized).toBe('true')
+
+    await act(async () => {
+      fixture.commands.newSession?.()
+      await flushPromises()
+    })
+    expect(fixture.api.create).toHaveBeenLastCalledWith(expect.objectContaining({
+      workspaceRootPath: '/workspace/two'
+    }))
+    expect(container.querySelectorAll('.workspaceTerminalSurface')).toHaveLength(3)
   })
 })
 
@@ -151,7 +159,6 @@ function createTerminalApiFixture(): {
     write: vi.fn(),
     resize: vi.fn(),
     close: vi.fn(async () => undefined),
-    closeAll: vi.fn(async () => undefined),
     onData: vi.fn(() => () => undefined),
     onExit: vi.fn(() => () => undefined),
     onSetPanelOpen: (handler) => subscribeTerminalCommand(
