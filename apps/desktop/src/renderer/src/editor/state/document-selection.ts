@@ -38,6 +38,23 @@ export function applySelectionLadderShrink(state: EditorState): EditorState {
   }
 }
 
+export function hasSameResolvedDocumentStructureSelection(
+  state: EditorState,
+  selectedSourceRange: SourceRange
+): boolean {
+  return (
+    isSameSourceRange(state.selectedSourceRange, selectedSourceRange) &&
+    state.documentAnchor === null &&
+    state.selectionLadderStack.length === 0 &&
+    state.documentStructureSelectionReturnTarget === null &&
+    state.documentInvisibleSourceTarget === null &&
+    state.documentProviderCoarseTarget === null &&
+    state.documentSelectionAnchorOffset === null &&
+    state.documentSelectionFocusOffset === null &&
+    state.selectedRenderedPositions.length === 0
+  )
+}
+
 export function pickNextSelectionLadderRange(
   currentRange: SourceRange,
   ranges: SourceRange[]

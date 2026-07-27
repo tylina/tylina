@@ -6,7 +6,7 @@ import {
   type MutableRefObject,
   type SetStateAction
 } from 'react'
-import type { DocumentTarget } from '@tylina/document-intelligence'
+import type { DocumentTarget, SourceRange } from '@tylina/document-intelligence'
 
 import {
   applyDocumentTargetMoveIntent,
@@ -83,6 +83,7 @@ export interface SourceLensController {
   openPendingAnchoredSourceLensTrigger(key: PendingAnchoredSourceLensTriggerKey): boolean
   openLabelTriggerSourceLens(): boolean
   openDocumentTargetSourceLensDraft(): boolean
+  requestDocumentSelectionActivation(range: SourceRange | null): void
   handleOpenSourceLens(): void
   handleChangeSourceLensDraft(value: string): void
   handleCommitSourceLens(exitDirection?: DocumentArrowDirection): void
@@ -128,6 +129,10 @@ export function useSourceLensController({
   const [sourceLensPendingFinish, setSourceLensPendingFinish] = useState(false)
   const [sourceLensHistoryRequest, setSourceLensHistoryRequest] =
     useState<SourceLensHistoryRequest | null>(null)
+  const [
+    documentSelectionActivationRequest,
+    setDocumentSelectionActivationRequest
+  ] = useState<{ range: SourceRange; sourceRevision: number } | null>(null)
   const [pendingAnchoredSourceLensTrigger, setPendingAnchoredSourceLensTrigger] =
     useState<PendingAnchoredSourceLensTrigger | null>(null)
   const pendingAnchoredSourceLensTriggerRef =
@@ -164,6 +169,50 @@ export function useSourceLensController({
   const sourceLensError = hasFailedSourceLensPreviewDraft
     ? editorState.compileError
     : null
+
+  useEffect(() => {
+    const request = documentSelectionActivationRequest
+    if (!request) {
+      return
+    }
+    if (
+      sourceLensDraft ||
+      !isDocumentEditingSurfaceActive ||
+      editorState.workspace.sourceRevision !== request.sourceRevision ||
+      editorState.compileStatus === 'failed'
+    ) {
+      setDocumentSelectionActivationRequest(null)
+      return
+    }
+    if (!isSameSourceRange(editorState.selectedSourceRange, request.range)) {
+      setDocumentSelectionActivationRequest(null)
+      return
+    }
+
+    const targetDraft = createDocumentTargetSourceLensDraft(editorState)
+    const visibleSelectionReady =
+      selectedWorkspaceSourceText !== null &&
+      editorState.selectedRenderedSelectionBoxes.length > 0
+    if (!targetDraft && !visibleSelectionReady) {
+      return
+    }
+
+    setDocumentSelectionActivationRequest(null)
+    handleOpenSourceLens()
+  }, [
+    documentSelectionActivationRequest,
+    editorState.activeEditingSurface,
+    editorState.compileStatus,
+    editorState.documentInvisibleSourceTarget,
+    editorState.documentProviderCoarseTarget,
+    editorState.mode,
+    editorState.selectedRenderedSelectionBoxes,
+    editorState.selectedSourceRange,
+    editorState.workspace.sourceRevision,
+    isDocumentEditingSurfaceActive,
+    selectedWorkspaceSourceText,
+    sourceLensDraft
+  ])
 
   useEffect(() => {
     if (!sourceLensDraft) {
@@ -446,6 +495,20 @@ export function useSourceLensController({
 
     openSourceLensDraft(documentTargetDraft)
     return true
+  }
+
+  function requestDocumentSelectionActivation(range: SourceRange | null): void {
+    if (!range) {
+      setDocumentSelectionActivationRequest(null)
+      return
+    }
+    if (sourceLensDraftRef.current) {
+      return
+    }
+    setDocumentSelectionActivationRequest({
+      range,
+      sourceRevision: editorStateRef.current.workspace.sourceRevision
+    })
   }
 
   function handleOpenSourceLens(): void {
@@ -858,6 +921,7 @@ export function useSourceLensController({
     openPendingAnchoredSourceLensTrigger,
     openLabelTriggerSourceLens,
     openDocumentTargetSourceLensDraft,
+    requestDocumentSelectionActivation,
     handleOpenSourceLens,
     handleChangeSourceLensDraft,
     handleCommitSourceLens,

@@ -43,6 +43,7 @@ import type {
 import { createDocumentTargetBoundaryMoveRange } from './document-target-boundaries'
 import { canDocumentInteractWithSourceRange } from './document-interaction-scope'
 import { hasActiveDocumentFeedback } from './document-feedback-invariant'
+import { hasSameResolvedDocumentStructureSelection } from './document-selection'
 
 export function createDocumentCaretMoveTargetRange(
   state: EditorState,
@@ -490,6 +491,13 @@ export function applyDocumentStructureSelectionRange(
   returnTarget?: DocumentStructureSelectionReturnTarget
 ): EditorState {
   if (!canDocumentInteractWithSourceRange(state, selectedSourceRange)) {
+    return state
+  }
+
+  if (
+    !returnTarget &&
+    hasSameResolvedDocumentStructureSelection(state, selectedSourceRange)
+  ) {
     return state
   }
 

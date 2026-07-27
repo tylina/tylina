@@ -209,6 +209,7 @@ export function SourceLensMonacoEditor({
         fontFamily: '"SFMono-Regular", "Cascadia Code", "Fira Code", Menlo, monospace',
         fontSize: 13,
         glyphMargin: false,
+        inlayHints: { enabled: 'off' },
         lineDecorationsWidth: 0,
         lineHeight: SOURCE_LENS_EDITOR_LINE_HEIGHT_PX,
         lineNumbers: 'off',

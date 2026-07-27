@@ -539,6 +539,88 @@ describe('source lens controller finish lifecycle', () => {
     })
     expect(harness?.controller.sourceLensDraft).toBeNull()
   })
+
+  test('opens a requested semantic selection only after its rendered geometry is ready', async () => {
+    const source = '#rect[Text]'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), pages)
+    const range = createSourceRangeForOffsets(rendered, 0, source.length)
+    const initialState = applySelectedSourceRange(rendered, range)
+    await renderHarness(initialState)
+
+    await act(async () => {
+      harness?.controller.requestDocumentSelectionActivation(range)
+    })
+    expect(harness?.controller.sourceLensDraft).toBeNull()
+
+    await act(async () => {
+      harness?.setEditorState((state) =>
+        applySelectedRenderedSelectionBoxes(state, [
+          { pageIndex: 0, x: 72, y: 100, width: 120, height: 24 }
+        ])
+      )
+    })
+
+    expect(harness?.controller.sourceLensDraft).toEqual(expect.objectContaining({
+      range,
+      value: source,
+      originalValue: source
+    }))
+  })
+
+  test('retains activation requested in the same turn as its semantic selection', async () => {
+    const source = '#rect[Text]'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), pages)
+    const range = createSourceRangeForOffsets(rendered, 0, source.length)
+    await renderHarness(rendered)
+
+    await act(async () => {
+      harness?.controller.requestDocumentSelectionActivation(range)
+      harness?.setEditorState((state) => applySelectedSourceRange(state, range))
+    })
+    await act(async () => {
+      harness?.setEditorState((state) =>
+        applySelectedRenderedSelectionBoxes(state, [
+          { pageIndex: 0, x: 72, y: 100, width: 120, height: 24 }
+        ])
+      )
+    })
+
+    expect(harness?.controller.sourceLensDraft).toEqual(expect.objectContaining({
+      range,
+      value: source,
+      originalValue: source
+    }))
+  })
+
+  test('cancels requested activation when the semantic selection moves away', async () => {
+    const source = '#rect[Text] after'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), pages)
+    const range = createSourceRangeForOffsets(rendered, 0, '#rect[Text]'.length)
+    const initialState = applySelectedSourceRange(rendered, range)
+    await renderHarness(initialState)
+
+    await act(async () => {
+      harness?.controller.requestDocumentSelectionActivation(range)
+      harness?.setEditorState((state) =>
+        applySelectedSourceRange(
+          state,
+          createSourceRangeForOffsets(state, source.length, source.length)
+        )
+      )
+    })
+    await act(async () => {
+      harness?.setEditorState((state) =>
+        applySelectedSourceRange(state, range)
+      )
+      harness?.setEditorState((state) =>
+        applySelectedRenderedSelectionBoxes(state, [
+          { pageIndex: 0, x: 72, y: 100, width: 120, height: 24 }
+        ])
+      )
+    })
+
+    expect(harness?.controller.sourceLensDraft).toBeNull()
+  })
 })
 
 interface SourceLensHarnessApi {

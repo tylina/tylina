@@ -670,10 +670,10 @@ fn document_text_entry_offset_for_node(
         return None;
     }
 
-    let text_leaves = document_text_leaf_ranges_in_node(node);
+    let text_entries = document_text_entry_ranges_in_node(node);
     if let Some(origin_range) = origin_range {
         return match direction {
-            DocumentTargetDirection::Left | DocumentTargetDirection::Up => text_leaves
+            DocumentTargetDirection::Left | DocumentTargetDirection::Up => text_entries
                 .iter()
                 .rev()
                 .find(|leaf_range| {
@@ -681,7 +681,7 @@ fn document_text_entry_offset_for_node(
                         && !source_ranges_touch(leaf_range, &origin_range)
                 })
                 .map(|leaf_range| leaf_range.end),
-            DocumentTargetDirection::Right | DocumentTargetDirection::Down => text_leaves
+            DocumentTargetDirection::Right | DocumentTargetDirection::Down => text_entries
                 .iter()
                 .find(|leaf_range| {
                     leaf_range.start >= origin_range.end
@@ -693,10 +693,10 @@ fn document_text_entry_offset_for_node(
 
     match direction {
         DocumentTargetDirection::Left | DocumentTargetDirection::Up => {
-            text_leaves.last().map(|leaf_range| leaf_range.end)
+            text_entries.last().map(|entry_range| entry_range.end)
         }
         DocumentTargetDirection::Right | DocumentTargetDirection::Down => {
-            text_leaves.first().map(|leaf_range| leaf_range.start)
+            text_entries.first().map(|entry_range| entry_range.start)
         }
     }
 }
@@ -736,20 +736,31 @@ pub(crate) fn label_attach_target_node_before_offset<'a>(
     Some(target_node)
 }
 
-fn document_text_leaf_ranges_in_node(node: &LinkedNode) -> Vec<Range<usize>> {
+fn document_text_entry_ranges_in_node(node: &LinkedNode) -> Vec<Range<usize>> {
     let mut ranges = Vec::new();
-    collect_document_text_leaf_ranges(node, &mut ranges);
+    collect_document_text_entry_ranges(node, &mut ranges);
     ranges
 }
 
-fn collect_document_text_leaf_ranges(node: &LinkedNode, ranges: &mut Vec<Range<usize>>) {
+fn collect_document_text_entry_ranges(node: &LinkedNode, ranges: &mut Vec<Range<usize>>) {
     if is_document_text_leaf(node) {
         ranges.push(node.range());
         return;
     }
 
+    let range_count_before_children = ranges.len();
     for child in node.children() {
-        collect_document_text_leaf_ranges(&child, ranges);
+        collect_document_text_entry_ranges(&child, ranges);
+    }
+
+    if node.kind() == SyntaxKind::ContentBlock
+        && ranges.len() == range_count_before_children
+        && let Some(body) = node
+            .children()
+            .find(|child| child.kind() == SyntaxKind::Markup)
+        && body.children().all(|child| child.kind().is_trivia())
+    {
+        ranges.push(body.range());
     }
 }
 

@@ -74,6 +74,13 @@ Source edit 或 selection move 已接受但新 compile/mapping pending 时，反
 不能因为 geometry pending 清空 source selection，也不能把旧 geometry 冒充新 revision 的 exact caret/selection。
 Document 的 scroll reveal 绑定 source-backed feedback 身份，不绑定 geometry 数组或异步结果对象；
 用户已经主动滚离时，同一 feedback 的迟到 remap 只更新 overlay，不改变 viewport。
+双击手势若从已有 source-backed selection 内开始，
+pointer sequence 可以捕获该 exact range 与当前 artifact 已映射的 selection boxes。
+只有紧邻的第二次点击仍落在这些 boxes 内，且 workspace、source revision 与 render generation 未变时，
+才恢复该 exact selection 并通过统一 activation 打开 Lens；
+两次点击之间发生的普通 caret collapse 不能擦除这次手势意图。
+拖动、Shift 手势、后续 pointer sequence 或 identity 变化立即取消捕获。
+没有已有 selection 的普通文本双击仍只建立单词 selection。
 
 Target resolution 的优先级是:
 
@@ -381,7 +388,12 @@ pointer movement 只做本地 boxes proximity 判断，不能触发 provider。
 
 ### 双击、拖选与 Shift-click
 
-- 双击选择 provider-confirmed 最小文本单元或最小可编辑语义范围；
+- 双击 exact text target 选择 provider-confirmed 最小文本单元；
+- 双击 provider-confirmed 非文本结构时，先选择其完整语义范围，
+  再通过与 Enter 相同的 selection activation 等待当前 rendered geometry 并打开 Lens；
+  pending 的旧单击或旧双击结果不能覆盖这次 selection 或迟到打开 Lens；
+- 同一 pointer sequence 重复解析出同一干净 structure selection 时保持已有 rendered boxes，
+  不能清空 activation 正在等待的 exact geometry；
 - 拖选超过 click tolerance 后，以当前 artifact 的 page hit 对 anchor/focus 分别执行上述 nearest 解析，并实时显示 source-backed boxes；
 - Shift-click 从现有 anchor 扩展到新 provider target；
 - 跨页、跨文件或结构边界只能在 provider 明确支持时合并，不能按 DOM 顺序拼接。
@@ -416,6 +428,9 @@ pointer movement 只做本地 boxes proximity 判断，不能触发 provider。
 结构边界遵守 target priority，但“结构内部”与“visual structure 的外边界”不是同一个 target。
 Caret 到达 `$x + y$`、shape 或 content-bearing call 等自闭合 visual structure 的外边界时，provider 对 visible structure 返回 miss，
 前端使用 preview-only anchor；继续进入结构内部才选择完整 structure。
+选中 structure 后进入其内部时，provider 按真实 syntax 顺序枚举 text entry。
+真实 `ContentBlock` body 即使只有 trivia，也作为零长度可编辑 entry；
+因此空 content argument 可以由方向键进入，不按 callee、参数名或方括号文本特判。
 没有显式右定界符的 identifier、field access 与 ref 都由 provider 标注为 open-ended target：
 从终止它的空白、分号或换行向左越界时先选择完整 token，向右离开 selection 则恢复到终止符之后，不能产生非法邻接 caret。
 紧邻的分号是 source-only 原子终止符，selection/delete range 包含它；空白与换行仍属于 target 外部。

@@ -601,6 +601,47 @@ fn visible_structure_outer_boundaries_fall_through_to_document_anchors() {
 }
 
 #[test]
+fn resolves_an_empty_attached_content_block_as_an_editable_structure_slot() {
+    let source = "#let lemma(body) = body\n#lemma[]\nAfter.\n";
+    let structure_start = source.find("#lemma[]").expect("fixture has lemma call");
+    let structure_end = structure_start + "#lemma[]".len();
+    let empty_body_offset = structure_end - 1;
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    for direction in [
+        DocumentTargetDirection::Left,
+        DocumentTargetDirection::Right,
+        DocumentTargetDirection::Up,
+        DocumentTargetDirection::Down,
+    ] {
+        let candidate_offset = match direction {
+            DocumentTargetDirection::Left | DocumentTargetDirection::Up => structure_start,
+            DocumentTargetDirection::Right | DocumentTargetDirection::Down => structure_end,
+        };
+        let target = snapshot
+            .document_target_for_source_offset_with_context(
+                MAIN_FILE,
+                candidate_offset,
+                Some(DocumentTargetContext {
+                    selected_start_offset: structure_start,
+                    selected_end_offset: structure_end,
+                    origin_start_offset: None,
+                    origin_end_offset: None,
+                    direction,
+                    intent: None,
+                }),
+            )
+            .expect("document target query should run")
+            .expect("empty content should resolve as a text entry");
+
+        assert_eq!(target.kind, DocumentTargetKind::Text);
+        assert_eq!(target.range.start.offset, empty_body_offset);
+        assert_eq!(target.range.end.offset, empty_body_offset);
+    }
+}
+
+#[test]
 fn line_start_visual_structure_boundaries_select_the_complete_structure() {
     for expression in ["== Title", "#rect(width: 20pt, height: 10pt)", "#box[]"] {
         let source = format!("Before\n\n{expression}\nAfter\n");

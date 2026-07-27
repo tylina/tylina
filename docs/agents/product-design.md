@@ -52,7 +52,10 @@ Document-only 与 Split 右侧必须共享同一套点击、输入、IME、方�
 每个编辑动作按以下顺序选择最自然的入口:
 
 1. 能在 Document 直接完成，就显示 caret 并直接编辑。
-2. 目标是一个可见结构，就显示明确 selection；Enter 或自然触发打开 source lens。
+2. 目标是一个可见结构，就显示明确 selection；
+   Enter 或对 provider-confirmed 非文本结构双击，都通过同一个 activation 打开 source lens。
+   对已有 source-backed selection 再双击时，同样用该 exact selection 打开 Lens。
+   普通未选文本的第一次双击仍只选择单词，不把正文强制升级为外层结构。
 3. 目标是不可见源码，就打开局部 Lens；只有完整落在文件开头连续 prefix 内的 Lens edit entry 改由 Prefix Area 持有。
    Prefix 内仍可映射的 text caret 和 structure selection 保持正常 Document 交互，structure selection 仅在 Enter 进入源码编辑时切换到 Prefix。
 4. 范围太长、跨文件或需要自由源码操作时，进入 Split 并定位到对应 source range。
@@ -390,6 +393,8 @@ Lens 是贴近当前范围的临时源码编辑面，不是 modal、属性检查
 视觉原则:
 
 - Lens 本体轻、清楚，语法高亮和 caret 是主要内容。
+- Lens 不显示 inlay hints；completion、diagnostics 与其它源码能力仍按当前 draft 工作，
+  不能让提示占位改变编辑器的自适应高度。
 - 确认与取消是 lens 外侧两个紧邻的圆形 icon 按钮，保留细描边；不塞进编辑器内部，不形成 toolbar。
 - 不显示多余标题、说明、快捷键文字或大面积错误区。
 - 错误复用全局轻量错误位置或贴近当前 editing surface 的提示，不在 lens 下方堆醒目面板。

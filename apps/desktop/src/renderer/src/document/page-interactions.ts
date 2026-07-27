@@ -14,6 +14,8 @@ import {
   applyDocumentBlankPointPlaceholderAnchor,
   applyDocumentPointTargetResolution,
   applyDocumentShiftClickSelection,
+  applySelectedRenderedSelectionBoxes,
+  applySelectedSourceRange,
   canDocumentInteractWithSourceRange,
   canApplyResolvedDocumentDragSelection,
   createDocumentInteractableFilePaths,
@@ -42,6 +44,17 @@ type DocumentPageHitProvider = Pick<
 interface DocumentDragAnchor extends PreviewPagePointerPoint {
   renderGeneration: number
   sourceRevision: number
+}
+
+interface DocumentSelectionDoubleClickCandidate {
+  selectedSourceRange: SourceRange
+  selectionBoxes: EditorState['selectedRenderedSelectionBoxes']
+  workspaceRootPath: EditorState['workspace']['rootPath']
+  workspaceMainFilePath: EditorState['workspace']['mainFilePath']
+  renderGeneration: number
+  sourceRevision: number
+  nextPointerSequenceId: number
+  readyPointerSequenceId: number | null
 }
 
 interface DocumentDragResolutionJob {
@@ -105,17 +118,22 @@ export function useDocumentPageInteractions({
   setEditorState,
   sourceLensDraftRef,
   onDocumentTargetResolved,
+  onRequestDocumentSelectionActivation
 }: {
   documentIntelligence: DocumentPageHitProvider | undefined
   editorStateRef: MutableRefObject<EditorState>
   setEditorState: Dispatch<SetStateAction<EditorState>>
   sourceLensDraftRef: MutableRefObject<unknown | null>
   onDocumentTargetResolved?(target: DocumentTarget | null): void
+  onRequestDocumentSelectionActivation?(range: SourceRange | null): void
 }): DocumentPageInteractions {
   const documentDragAnchorRef = useRef<DocumentDragAnchor | null>(null)
   const renderedPositionPreferenceRef =
     useRef<DocumentRenderedPositionPreference | null>(null)
   const documentPointRequestIdRef = useRef(0)
+  const documentPointerSequenceIdRef = useRef(0)
+  const selectionDoubleClickCandidateRef =
+    useRef<DocumentSelectionDoubleClickCandidate | null>(null)
   const documentDragRequestIdRef = useRef(0)
   const documentDragLastAppliedRequestIdRef = useRef(0)
   const documentDragResolutionQueueRef =
@@ -130,9 +148,19 @@ export function useDocumentPageInteractions({
     shiftKey
   }: PreviewPagePointerPoint): void {
     if (sourceLensDraftRef.current) {
+      selectionDoubleClickCandidateRef.current = null
       return
     }
 
+    const pointerSequenceId = ++documentPointerSequenceIdRef.current
+    selectionDoubleClickCandidateRef.current =
+      advanceDocumentSelectionDoubleClickCandidate({
+        candidate: selectionDoubleClickCandidateRef.current,
+        state: editorStateRef.current,
+        point: { pageIndex, pagePoint },
+        pointerSequenceId,
+        shiftKey
+      })
     stopDocumentDragResolutionQueue(documentDragResolutionQueueRef.current)
     documentPointRequestIdRef.current += 1
     documentDragRequestIdRef.current += 1
@@ -172,6 +200,7 @@ export function useDocumentPageInteractions({
       return
     }
 
+    selectionDoubleClickCandidateRef.current = null
     setIsDocumentDragSelectionActive(true)
     const requestId = ++documentDragRequestIdRef.current
     const queue = documentDragResolutionQueueRef.current
@@ -212,6 +241,7 @@ export function useDocumentPageInteractions({
     }
 
     if (pointerEndAction === 'shift-click') {
+      selectionDoubleClickCandidateRef.current = null
       stopDocumentDragResolutionQueue(queue)
       setIsDocumentDragSelectionActive(false)
       handlePreviewPageShiftClick(point)
@@ -219,6 +249,7 @@ export function useDocumentPageInteractions({
     }
 
     if (!anchor || pointerEndAction === 'ignore') {
+      selectionDoubleClickCandidateRef.current = null
       stopDocumentDragResolutionQueue(queue)
       setIsDocumentDragSelectionActive(false)
       return Promise.resolve()
@@ -227,6 +258,7 @@ export function useDocumentPageInteractions({
     const finalQueue = queue?.anchor === anchor
       ? queue
       : createDocumentDragResolutionQueue(anchor)
+    selectionDoubleClickCandidateRef.current = null
     documentDragResolutionQueueRef.current = finalQueue
     return enqueueResolvedDocumentDragSelection(finalQueue, {
       sourceState,
@@ -242,6 +274,7 @@ export function useDocumentPageInteractions({
   function handlePreviewPageDragCancel(): void {
     documentDragRequestIdRef.current += 1
     documentDragAnchorRef.current = null
+    selectionDoubleClickCandidateRef.current = null
     stopDocumentDragResolutionQueue(documentDragResolutionQueueRef.current)
     setIsDocumentDragSelectionActive(false)
   }
@@ -408,15 +441,71 @@ export function useDocumentPageInteractions({
   }
 
   function handlePreviewPageDoubleClick(point: PreviewPagePoint): void {
+    const selectionCandidate = consumeDocumentSelectionDoubleClickCandidate({
+      candidate: selectionDoubleClickCandidateRef.current,
+      state: editorStateRef.current,
+      point,
+      pointerSequenceId: documentPointerSequenceIdRef.current
+    })
+    selectionDoubleClickCandidateRef.current = null
+    if (selectionCandidate) {
+      documentPointRequestIdRef.current += 1
+      const sourceState = editorStateRef.current
+      recordRenderedOccurrencePreference(
+        sourceState,
+        selectionCandidate.selectedSourceRange,
+        point
+      )
+      setEditorState((currentState) => {
+        if (!isDocumentSelectionDoubleClickCandidateCurrent(
+          selectionCandidate,
+          currentState
+        )) {
+          return currentState
+        }
+
+        const selectedState = applySelectedSourceRange(
+          currentState,
+          selectionCandidate.selectedSourceRange
+        )
+        return applySelectedRenderedSelectionBoxes(
+          selectedState,
+          selectionCandidate.selectionBoxes
+        )
+      })
+      onRequestDocumentSelectionActivation?.(
+        selectionCandidate.selectedSourceRange
+      )
+      return
+    }
+
+    const requestId = ++documentPointRequestIdRef.current
     const sourceState = editorStateRef.current
 
-    void resolveSourceRangeForPagePoint(sourceState, point)
-      .then((focusRange) => {
-        if (!focusRange) {
+    void resolveDocumentPointForPagePoint(
+      sourceState,
+      point,
+      'exact',
+      () => documentPointRequestIdRef.current === requestId
+    )
+      .then((resolution) => {
+        const currentState = editorStateRef.current
+        if (
+          documentPointRequestIdRef.current !== requestId ||
+          currentState.workspace.renderGeneration !== sourceState.workspace.renderGeneration ||
+          currentState.workspace.sourceRevision !== sourceState.workspace.sourceRevision
+        ) {
+          return
+        }
+        if (!resolution || resolution.blocked) {
+          onRequestDocumentSelectionActivation?.(null)
           return
         }
 
+        const focusRange = resolution.range
+        const target = resolution.target
         recordRenderedOccurrencePreference(sourceState, focusRange, point)
+        onDocumentTargetResolved?.(target)
         setEditorState((currentState) => {
           if (
             currentState.workspace.renderGeneration !== sourceState.workspace.renderGeneration ||
@@ -425,10 +514,20 @@ export function useDocumentPageInteractions({
             return currentState
           }
 
+          if (target && target.kind !== 'text') {
+            return applyDocumentPointTargetResolution(currentState, focusRange, target)
+          }
           return applyDocumentDoubleClickSelection(currentState, focusRange)
         })
+        onRequestDocumentSelectionActivation?.(
+          target && target.kind !== 'text' ? target.range : null
+        )
       })
-      .catch(() => undefined)
+      .catch(() => {
+        if (documentPointRequestIdRef.current === requestId) {
+          onRequestDocumentSelectionActivation?.(null)
+        }
+      })
   }
 
   function handlePreviewPagePoint(point: PreviewPagePoint): void {
@@ -649,4 +748,107 @@ function isSamePreviewPagePoint(
     left.pagePoint.x === right.pagePoint.x &&
     left.pagePoint.y === right.pagePoint.y
   )
+}
+
+function advanceDocumentSelectionDoubleClickCandidate({
+  candidate,
+  state,
+  point,
+  pointerSequenceId,
+  shiftKey
+}: {
+  candidate: DocumentSelectionDoubleClickCandidate | null
+  state: EditorState
+  point: PreviewPagePoint
+  pointerSequenceId: number
+  shiftKey: boolean
+}): DocumentSelectionDoubleClickCandidate | null {
+  if (shiftKey) {
+    return null
+  }
+
+  if (
+    candidate &&
+    candidate.nextPointerSequenceId === pointerSequenceId &&
+    isDocumentSelectionDoubleClickCandidateCurrent(candidate, state) &&
+    isPreviewPagePointInsideSelectionBoxes(point, candidate.selectionBoxes)
+  ) {
+    return {
+      ...candidate,
+      readyPointerSequenceId: pointerSequenceId
+    }
+  }
+
+  const selectedSourceRange = state.selectedSourceRange
+  const selectionBoxes = state.selectedRenderedSelectionBoxes
+  if (
+    !selectedSourceRange ||
+    selectedSourceRange.start.offset === selectedSourceRange.end.offset ||
+    selectionBoxes.length === 0 ||
+    !isPreviewPagePointInsideSelectionBoxes(point, selectionBoxes)
+  ) {
+    return null
+  }
+
+  return {
+    selectedSourceRange: {
+      filePath: selectedSourceRange.filePath,
+      start: { ...selectedSourceRange.start },
+      end: { ...selectedSourceRange.end }
+    },
+    selectionBoxes: selectionBoxes.map((box) => ({ ...box })),
+    workspaceRootPath: state.workspace.rootPath,
+    workspaceMainFilePath: state.workspace.mainFilePath,
+    renderGeneration: state.workspace.renderGeneration,
+    sourceRevision: state.workspace.sourceRevision,
+    nextPointerSequenceId: pointerSequenceId + 1,
+    readyPointerSequenceId: null
+  }
+}
+
+function consumeDocumentSelectionDoubleClickCandidate({
+  candidate,
+  state,
+  point,
+  pointerSequenceId
+}: {
+  candidate: DocumentSelectionDoubleClickCandidate | null
+  state: EditorState
+  point: PreviewPagePoint
+  pointerSequenceId: number
+}): DocumentSelectionDoubleClickCandidate | null {
+  return (
+    candidate &&
+    candidate.readyPointerSequenceId === pointerSequenceId &&
+    isDocumentSelectionDoubleClickCandidateCurrent(candidate, state) &&
+    isPreviewPagePointInsideSelectionBoxes(point, candidate.selectionBoxes)
+  )
+    ? candidate
+    : null
+}
+
+function isDocumentSelectionDoubleClickCandidateCurrent(
+  candidate: DocumentSelectionDoubleClickCandidate,
+  state: EditorState
+): boolean {
+  return (
+    state.workspace.rootPath === candidate.workspaceRootPath &&
+    state.workspace.mainFilePath === candidate.workspaceMainFilePath &&
+    state.workspace.renderGeneration === candidate.renderGeneration &&
+    state.workspace.sourceRevision === candidate.sourceRevision &&
+    canDocumentInteractWithSourceRange(state, candidate.selectedSourceRange)
+  )
+}
+
+function isPreviewPagePointInsideSelectionBoxes(
+  point: PreviewPagePoint,
+  boxes: EditorState['selectedRenderedSelectionBoxes']
+): boolean {
+  return boxes.some((box) => (
+    box.pageIndex === point.pageIndex &&
+    box.x <= point.pagePoint.x &&
+    point.pagePoint.x <= box.x + box.width &&
+    box.y - box.height <= point.pagePoint.y &&
+    point.pagePoint.y <= box.y
+  ))
 }

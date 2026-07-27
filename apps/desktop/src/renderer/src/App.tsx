@@ -273,6 +273,7 @@ export function App({
     openPendingAnchoredSourceLensTrigger,
     openLabelTriggerSourceLens,
     openDocumentTargetSourceLensDraft,
+    requestDocumentSelectionActivation,
     handleOpenSourceLens,
     handleChangeSourceLensDraft,
     handleCommitSourceLens,
@@ -415,6 +416,7 @@ export function App({
     setEditorState,
     sourceLensDraftRef,
     onDocumentTargetResolved: documentPlannedInput.noteDocumentTarget,
+    onRequestDocumentSelectionActivation: requestDocumentSelectionActivation
   })
   const visualSourceTools = useVisualSourceTools({
     showApi: editorTools,
