@@ -25,6 +25,7 @@ use crate::{
         previous_char_boundary, source_line_bounds, source_range_contains_cursor,
         source_range_contains_cursor_or_end, source_ranges_touch,
     },
+    source_edit::source_edit_requires_text_input_planning,
     types::{
         DocumentTarget, DocumentTargetContext, DocumentTargetDirection, DocumentTargetKind,
         SourceRange,
@@ -130,6 +131,11 @@ pub(crate) fn document_deletion_target_for_context(
             range: collapsed_source_range(source, file_path, probe_offset)?,
             paired: None,
             open_ended: false,
+            text_input_planning: source_edit_requires_text_input_planning(
+                source,
+                root,
+                probe_offset,
+            ),
         }));
     }
 
@@ -234,6 +240,11 @@ pub(crate) fn document_selection_target_for_context(
             range: collapsed_source_range(source, file_path, candidate_offset)?,
             paired: None,
             open_ended: false,
+            text_input_planning: source_edit_requires_text_input_planning(
+                source,
+                root,
+                candidate_offset,
+            ),
         }));
     }
     let boundary_side = match context.direction {
@@ -287,6 +298,11 @@ pub(crate) fn document_selection_target_for_context(
                 range: collapsed_source_range(source, file_path, candidate_offset)?,
                 paired: None,
                 open_ended: false,
+                text_input_planning: source_edit_requires_text_input_planning(
+                    source,
+                    root,
+                    candidate_offset,
+                ),
             }));
         }
     }
@@ -314,6 +330,7 @@ pub(crate) fn document_selection_target_for_context(
                 range: collapsed_source_range(source, file_path, offset)?,
                 paired: None,
                 open_ended: false,
+                text_input_planning: source_edit_requires_text_input_planning(source, root, offset),
             }));
         }
 
@@ -361,6 +378,7 @@ pub(crate) fn document_selection_target_for_context(
         range: collapsed_source_range(source, file_path, boundary)?,
         paired: None,
         open_ended: false,
+        text_input_planning: source_edit_requires_text_input_planning(source, root, boundary),
     }))
 }
 
@@ -385,6 +403,11 @@ pub(crate) fn document_point_target_for_source_offset(
             range: collapsed_source_range(source, file_path, source_offset)?,
             paired: None,
             open_ended: false,
+            text_input_planning: source_edit_requires_text_input_planning(
+                source,
+                root,
+                source_offset,
+            ),
         }));
     }
 
@@ -449,6 +472,16 @@ pub(crate) fn document_target_for_semantic_node(
         );
     }
 
+    let text_input_planning = if kind == DocumentTargetKind::Text {
+        let mut root = target_node.clone();
+        while let Some(parent) = root.parent().cloned() {
+            root = parent;
+        }
+        source_edit_requires_text_input_planning(source, &root, source_offset)
+    } else {
+        false
+    };
+
     Ok(Some(DocumentTarget {
         kind,
         range: SourceRange {
@@ -458,6 +491,7 @@ pub(crate) fn document_target_for_semantic_node(
         },
         paired: document_paired_target_for_node(source, file_path, target_node)?,
         open_ended: is_open_ended_document_target_node(target_node),
+        text_input_planning,
     }))
 }
 
@@ -603,6 +637,7 @@ pub(crate) fn document_structure_entry_target_for_context(
         range: collapsed_source_range(source, file_path, entry_offset)?,
         paired: None,
         open_ended: false,
+        text_input_planning: source_edit_requires_text_input_planning(source, root, entry_offset),
     }))
 }
 

@@ -138,6 +138,57 @@ fn open_expression_is_separated_from_an_attached_call_suffix() {
 }
 
 #[test]
+fn plain_text_after_rendered_code_punctuation_gets_a_non_rendering_boundary() {
+    for input in ["a", "中"] {
+        let source = format!("#strong[A].{input}");
+        let start = source.len() - input.len();
+        let plan =
+            prepare_source_edit(&source, start, source.len(), input).expect("source edit plan");
+
+        assert_eq!(plan.replace_start_offset, Some("#strong[A]".len()));
+        assert_eq!(plan.replace_end_offset, Some(source.len()));
+        assert_eq!(plan.replacement, format!(";.{input}"));
+        assert_eq!(plan.selection_offset, Some(plan.replacement.len()));
+
+        let repaired = format!(
+            "{}{}{}",
+            &source[..plan.replace_start_offset.unwrap()],
+            plan.replacement,
+            &source[plan.replace_end_offset.unwrap()..]
+        );
+        let workspace = tylina_tinymist::MemoryWorkspace::new("/workspace", "/workspace/main.typ")
+            .with_file("/workspace/main.typ", &repaired);
+        tylina_tinymist::TinymistSourceMapper::compile(workspace)
+            .unwrap_or_else(|error| panic!("safe adjacent text should compile: {error}"));
+    }
+}
+
+#[test]
+fn plain_text_after_a_native_markup_pair_gets_an_empty_content_boundary() {
+    for (source, expected) in [("*bold*a", "*bold*#[]a"), ("_emph_a", "_emph_#[]a")] {
+        let start = source.len() - 1;
+        let plan = prepare_source_edit(source, start, source.len(), "a").expect("source edit plan");
+
+        assert_eq!(plan.replace_start_offset, Some(start));
+        assert_eq!(plan.replace_end_offset, Some(source.len()));
+        assert_eq!(plan.replacement, "#[]a");
+        assert_eq!(plan.selection_offset, Some(plan.replacement.len()));
+
+        let repaired = format!(
+            "{}{}{}",
+            &source[..plan.replace_start_offset.unwrap()],
+            plan.replacement,
+            &source[plan.replace_end_offset.unwrap()..]
+        );
+        assert_eq!(repaired, expected);
+        let workspace = tylina_tinymist::MemoryWorkspace::new("/workspace", "/workspace/main.typ")
+            .with_file("/workspace/main.typ", &repaired);
+        tylina_tinymist::TinymistSourceMapper::compile(workspace)
+            .unwrap_or_else(|error| panic!("detached pair text should compile: {error}"));
+    }
+}
+
+#[test]
 fn an_open_expression_inside_an_existing_call_keeps_its_delimiter() {
     let source = "#outer(value)";
     let start = source.find("value").expect("value start");

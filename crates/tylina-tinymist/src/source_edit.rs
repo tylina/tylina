@@ -1,10 +1,12 @@
 use std::ops::Range;
 
-use typst::syntax::{LinkedNode, Side, Source, SyntaxKind};
+use typst::syntax::{LinkedNode, Side, Source, SyntaxKind, ast};
 
 use crate::{SourceEditPlan, SourceMappingError};
 
 const TRAILING_SOURCE_SEPARATOR: &str = " ";
+const NON_RENDERING_SOURCE_BOUNDARY: &str = ";";
+const NON_RENDERING_CONTENT_BOUNDARY: &str = "#[]";
 
 /// Prepares a source replacement without interpreting Typst syntax in the renderer.
 ///
@@ -38,6 +40,21 @@ pub fn prepare_source_edit(
     {
         return Ok(plan);
     }
+    if let Some(plan) =
+        detached_markup_pair_text_plan(source, &candidate, start_offset, end_offset, replacement)
+    {
+        return Ok(plan);
+    }
+    if let Some(plan) = absorbed_markup_text_plan(
+        source,
+        &candidate,
+        start_offset,
+        end_offset,
+        replacement_end,
+        replacement,
+    ) {
+        return Ok(plan);
+    }
 
     let needs_separator =
         source_edit_ends_with_open_expression(&candidate, start_offset, replacement_end);
@@ -55,6 +72,196 @@ pub fn prepare_source_edit(
         replace_end_offset: None,
         document_input_state: None,
     })
+}
+
+pub(crate) fn source_edit_requires_text_input_planning(
+    source: &Source,
+    root: &LinkedNode,
+    source_offset: usize,
+) -> bool {
+    if source_offset > source.text().len() || !source.text().is_char_boundary(source_offset) {
+        return false;
+    }
+
+    let adjacent_pair = adjacent_closed_markup_pair(root, source_offset);
+    let has_adjacent_code = has_adjacent_embedded_code_expression(root, source_offset);
+    if adjacent_pair.is_none() && !has_adjacent_code {
+        return false;
+    }
+
+    let probe = "a";
+    let mut candidate = String::with_capacity(source.text().len() + probe.len());
+    candidate.push_str(&source.text()[..source_offset]);
+    candidate.push_str(probe);
+    candidate.push_str(&source.text()[source_offset..]);
+    if let Some(pair) = adjacent_pair
+        && !candidate_preserves_markup_pair(&candidate, &pair)
+    {
+        return true;
+    }
+
+    has_adjacent_code
+        && absorbed_markup_text_boundary(&candidate, source_offset, source_offset + probe.len())
+            .is_some()
+}
+
+#[derive(Clone)]
+struct AdjacentMarkupPair {
+    kind: SyntaxKind,
+    range: Range<usize>,
+}
+
+fn adjacent_closed_markup_pair(
+    root: &LinkedNode,
+    source_offset: usize,
+) -> Option<AdjacentMarkupPair> {
+    let leaf = root.leaf_at(source_offset, Side::Before)?;
+    let mut current = Some(leaf);
+    while let Some(node) = current {
+        if node.range().end == source_offset && is_inline_markup_pair(&node) {
+            return Some(AdjacentMarkupPair {
+                kind: node.kind(),
+                range: node.range(),
+            });
+        }
+        current = node.parent().cloned();
+    }
+    None
+}
+
+fn is_inline_markup_pair(node: &LinkedNode) -> bool {
+    matches!(node.kind(), SyntaxKind::Strong | SyntaxKind::Emph)
+        || (node.kind() == SyntaxKind::Raw
+            && node.cast::<ast::Raw>().is_some_and(|raw| !raw.block()))
+}
+
+fn candidate_preserves_markup_pair(candidate: &str, expected: &AdjacentMarkupPair) -> bool {
+    let source = Source::detached(candidate);
+    let root = LinkedNode::new(source.root());
+    adjacent_closed_markup_pair(&root, expected.range.end)
+        .is_some_and(|pair| pair.kind == expected.kind && pair.range == expected.range)
+}
+
+fn detached_markup_pair_text_plan(
+    source: &str,
+    candidate: &str,
+    start_offset: usize,
+    end_offset: usize,
+    replacement: &str,
+) -> Option<SourceEditPlan> {
+    if replacement.is_empty() || source.get(start_offset..end_offset) != Some(replacement) {
+        return None;
+    }
+
+    let mut original = String::with_capacity(source.len() - (end_offset - start_offset));
+    original.push_str(&source[..start_offset]);
+    original.push_str(&source[end_offset..]);
+    let original_source = Source::detached(&original);
+    let original_root = LinkedNode::new(original_source.root());
+    let pair = adjacent_closed_markup_pair(&original_root, start_offset)?;
+    if candidate_preserves_markup_pair(candidate, &pair) {
+        return None;
+    }
+
+    let replacement = format!("{NON_RENDERING_CONTENT_BOUNDARY}{replacement}");
+    Some(SourceEditPlan {
+        selection_offset: Some(replacement.len()),
+        replacement,
+        blank_preview_source: None,
+        trailing_separator: None,
+        replace_start_offset: Some(start_offset),
+        replace_end_offset: Some(end_offset),
+        document_input_state: None,
+    })
+}
+
+fn has_adjacent_embedded_code_expression(root: &LinkedNode, source_offset: usize) -> bool {
+    let Some(text_leaf) = root.leaf_at(source_offset, Side::Before) else {
+        return false;
+    };
+    if text_leaf.kind() != SyntaxKind::Text || text_leaf.range().end != source_offset {
+        return false;
+    }
+
+    let text_start = text_leaf.range().start;
+    let Some(previous_leaf) = text_leaf.prev_leaf() else {
+        return false;
+    };
+    let mut current = Some(previous_leaf);
+    while let Some(node) = current {
+        if node.range().end == text_start && node.get().cast::<ast::Expr>().is_some() {
+            let Some(leftmost) = node.leftmost_leaf() else {
+                return false;
+            };
+            if leftmost.prev_leaf().is_some_and(|leaf| {
+                leaf.kind() == SyntaxKind::Hash && leaf.range().end == node.range().start
+            }) {
+                return true;
+            }
+        }
+        current = node.parent().cloned();
+    }
+
+    false
+}
+
+fn absorbed_markup_text_plan(
+    source: &str,
+    candidate: &str,
+    start_offset: usize,
+    end_offset: usize,
+    replacement_end: usize,
+    replacement: &str,
+) -> Option<SourceEditPlan> {
+    if replacement.is_empty() || source.get(start_offset..end_offset) != Some(replacement) {
+        return None;
+    }
+
+    let boundary = absorbed_markup_text_boundary(candidate, start_offset, replacement_end)?;
+    let suffix = candidate.get(boundary..replacement_end)?;
+    let replacement = format!("{NON_RENDERING_SOURCE_BOUNDARY}{suffix}");
+    Some(SourceEditPlan {
+        selection_offset: Some(replacement.len()),
+        replacement,
+        blank_preview_source: None,
+        trailing_separator: None,
+        replace_start_offset: Some(boundary),
+        replace_end_offset: Some(end_offset),
+        document_input_state: None,
+    })
+}
+
+fn absorbed_markup_text_boundary(
+    candidate: &str,
+    replacement_start: usize,
+    replacement_end: usize,
+) -> Option<usize> {
+    if replacement_start >= replacement_end || replacement_end > candidate.len() {
+        return None;
+    }
+
+    let source = Source::detached(candidate);
+    let root = LinkedNode::new(source.root());
+    let leaf = root.leaf_at(replacement_end, Side::Before)?;
+    if leaf.range().start > replacement_start || leaf.range().end < replacement_end {
+        return None;
+    }
+
+    let mut current = Some(leaf);
+    while let Some(node) = current {
+        if node.kind() == SyntaxKind::FieldAccess
+            && node.range().start < replacement_start
+            && node.range().end >= replacement_end
+        {
+            let receiver = node.children().next()?;
+            if receiver.range().end < replacement_start {
+                return Some(receiver.range().end);
+            }
+        }
+        current = node.parent().cloned();
+    }
+
+    None
 }
 
 fn empty_list_marker_plan(

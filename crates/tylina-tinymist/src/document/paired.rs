@@ -11,6 +11,7 @@ use crate::{
     source::{
         nearest_char_boundary, next_char_boundary, position_for_offset, previous_char_boundary,
     },
+    source_edit::source_edit_requires_text_input_planning,
     types::{
         DocumentPairedTarget, DocumentPairedTargetKind, DocumentTarget, DocumentTargetContext,
         DocumentTargetDirection, DocumentTargetKind, SourceRange,
@@ -25,6 +26,10 @@ pub(crate) fn document_paired_target_for_node(
     let Some((kind, content_range)) = document_paired_kind_and_content_range(node) else {
         return Ok(None);
     };
+    let mut root = node.clone();
+    while let Some(parent) = root.parent().cloned() {
+        root = parent;
+    }
 
     Ok(Some(DocumentPairedTarget {
         kind,
@@ -33,6 +38,11 @@ pub(crate) fn document_paired_target_for_node(
             start: position_for_offset(source, file_path, content_range.start)?,
             end: position_for_offset(source, file_path, content_range.end)?,
         },
+        exit_text_input_planning: source_edit_requires_text_input_planning(
+            source,
+            &root,
+            node.range().end,
+        ),
     }))
 }
 
@@ -155,7 +165,12 @@ pub(crate) fn document_paired_target_for_context(
 ) -> Result<Option<DocumentTarget>, SourceMappingError> {
     let selected_range = nearest_char_boundary(source.text(), context.selected_start_offset)
         ..nearest_char_boundary(source.text(), context.selected_end_offset);
-    let Some(target_node) = document_paired_target_node_for_selection(root, &selected_range) else {
+    let target_node = if selected_range.is_empty() {
+        document_paired_target_node_at_content_boundary(root, selected_range.end, context.direction)
+    } else {
+        document_paired_target_node_for_selection(root, &selected_range)
+    };
+    let Some(target_node) = target_node else {
         return Ok(None);
     };
 
@@ -207,6 +222,7 @@ pub(crate) fn document_paired_selection_target(
         range: collapsed_source_range(source, file_path, boundary)?,
         paired: None,
         open_ended: false,
+        text_input_planning: false,
     }))
 }
 
@@ -231,6 +247,7 @@ pub(crate) fn document_paired_text_entry_target_at_offset(
         range: collapsed_source_range(source, file_path, content_range.end)?,
         paired: None,
         open_ended: false,
+        text_input_planning: false,
     }))
 }
 

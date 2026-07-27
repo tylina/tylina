@@ -103,16 +103,19 @@ export function useDocumentPageInteractions({
   documentIntelligence,
   editorStateRef,
   setEditorState,
-  sourceLensDraftRef
+  sourceLensDraftRef,
+  onDocumentTargetResolved,
 }: {
   documentIntelligence: DocumentPageHitProvider | undefined
   editorStateRef: MutableRefObject<EditorState>
   setEditorState: Dispatch<SetStateAction<EditorState>>
   sourceLensDraftRef: MutableRefObject<unknown | null>
+  onDocumentTargetResolved?(target: DocumentTarget | null): void
 }): DocumentPageInteractions {
   const documentDragAnchorRef = useRef<DocumentDragAnchor | null>(null)
   const renderedPositionPreferenceRef =
     useRef<DocumentRenderedPositionPreference | null>(null)
+  const documentPointRequestIdRef = useRef(0)
   const documentDragRequestIdRef = useRef(0)
   const documentDragLastAppliedRequestIdRef = useRef(0)
   const documentDragResolutionQueueRef =
@@ -131,6 +134,7 @@ export function useDocumentPageInteractions({
     }
 
     stopDocumentDragResolutionQueue(documentDragResolutionQueueRef.current)
+    documentPointRequestIdRef.current += 1
     documentDragRequestIdRef.current += 1
     documentDragLastAppliedRequestIdRef.current = 0
     setIsDocumentDragSelectionActive(false)
@@ -378,6 +382,7 @@ export function useDocumentPageInteractions({
   }
 
   function handlePreviewPageShiftClick(point: PreviewPagePoint): void {
+    documentPointRequestIdRef.current += 1
     const sourceState = editorStateRef.current
 
     void resolveSourceRangeForPagePoint(sourceState, point)
@@ -432,10 +437,27 @@ export function useDocumentPageInteractions({
       return
     }
 
+    const requestId = ++documentPointRequestIdRef.current
     const sourceState = editorStateRef.current
 
-    void resolveDocumentPointForPagePoint(sourceState, point)
+    void resolveDocumentPointForPagePoint(
+      sourceState,
+      point,
+      'nearest',
+      () => documentPointRequestIdRef.current === requestId
+    )
       .then((resolution) => {
+        const resolvedState = editorStateRef.current
+        if (
+          documentPointRequestIdRef.current !== requestId ||
+          resolvedState.workspace.renderGeneration !== sourceState.workspace.renderGeneration ||
+          resolvedState.workspace.sourceRevision !== sourceState.workspace.sourceRevision
+        ) {
+          return
+        }
+        onDocumentTargetResolved?.(
+          resolution && !resolution.blocked ? resolution.target : null
+        )
         if (resolution && !resolution.blocked && resolution.target?.kind === 'text') {
           renderedPositionPreferenceRef.current = {
             workspaceRootPath: sourceState.workspace.rootPath,
@@ -564,14 +586,16 @@ export function useDocumentPageInteractions({
 
   async function resolveDocumentPointForPagePoint(
     sourceState: EditorState,
-    point: PreviewPagePoint
+    point: PreviewPagePoint,
+    mode: RenderedHitResolutionMode = 'nearest',
+    shouldContinue: () => boolean = () => true
   ): Promise<
     | { blocked: true }
     | { blocked: false; range: SourceRange; target: DocumentTarget | null }
     | null
   > {
-    const range = await resolveSourceRangeForPagePoint(sourceState, point, 'nearest')
-    if (!range || !documentIntelligence) {
+    const range = await resolveSourceRangeForPagePoint(sourceState, point, mode)
+    if (!shouldContinue() || !range || !documentIntelligence) {
       return null
     }
 
@@ -600,7 +624,7 @@ export function useDocumentPageInteractions({
       }
     })
 
-    return { blocked: false, range, target }
+    return shouldContinue() ? { blocked: false, range, target } : null
   }
 
   return {

@@ -183,6 +183,7 @@ export {
   applyDocumentCaretMove,
   applyDocumentDeletionBoundaryAnchor,
   applyDocumentDeletionTargetResolution,
+  applyDocumentPlaceholderAnchorRange,
   applyDocumentPointTargetResolution,
   applyDocumentSelectionMove,
   applyResolvedDocumentSelectionMove,

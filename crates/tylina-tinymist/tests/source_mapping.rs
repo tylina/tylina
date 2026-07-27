@@ -43,6 +43,8 @@ mod document_paragraph_navigation;
 mod document_prefix;
 #[path = "source_mapping/document_targets.rs"]
 mod document_targets;
+#[path = "source_mapping/document_text_input.rs"]
+mod document_text_input;
 #[path = "source_mapping/nearest_hit.rs"]
 mod nearest_hit;
 #[path = "source_mapping/package_fixtures.rs"]

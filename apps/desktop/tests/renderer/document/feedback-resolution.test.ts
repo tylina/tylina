@@ -146,7 +146,25 @@ describe('document collapsed source feedback resolution', () => {
           height: 16,
           kind: 'text'
         }
-      ]
+      ],
+      target: {
+        kind: 'text',
+        range: {
+          filePath: workspace.mainFilePath,
+          start: {
+            path: workspace.mainFilePath,
+            line: 0,
+            column: textOffset,
+            offset: textOffset
+          },
+          end: {
+            path: workspace.mainFilePath,
+            line: 0,
+            column: textOffset,
+            offset: textOffset
+          }
+        }
+      }
     })
     expect(provider.documentTargetForSourceOffset).toHaveBeenCalledBefore(
       provider.renderedPositionsForSourceOffset

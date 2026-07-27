@@ -92,6 +92,46 @@ describe('document target resolution commands', () => {
     expect(sourceCommands.wrapSelection).not.toHaveBeenCalled()
   })
 
+  test('exits a provider-confirmed inline style from its content end', async () => {
+    const state = selectedState('*bold*', 5, 5)
+    const pairRange = sourceRange(state, 0, 6)
+    const contentRange = sourceRange(state, 1, 5)
+    const sourceCommands = commandSpies()
+    const onDocumentTargetResolved = vi.fn()
+    const { controller, getState } = await renderController({
+      state,
+      documentTargetForSourceOffset: vi.fn().mockResolvedValue({
+        kind: 'visibleStructure',
+        range: pairRange,
+        paired: {
+          kind: 'strong',
+          contentRange,
+          exitTextInputPlanning: true
+        }
+      }),
+      sourceCommands,
+      onDocumentTargetResolved
+    })
+
+    await act(async () => {
+      controller.toggleDocumentInlineStyle('strong')
+      await Promise.resolve()
+    })
+
+    expect(sourceCommands.wrapSelection).not.toHaveBeenCalled()
+    expect(getState().selectedSourceRange).toEqual(sourceRange(state, 6, 6))
+    expect(getState().documentAnchor).toEqual(expect.objectContaining({
+      kind: 'document-anchor-preview',
+      selectedSourceRange: sourceRange(state, 6, 6)
+    }))
+    expect(onDocumentTargetResolved).toHaveBeenCalledWith({
+      kind: 'text',
+      range: sourceRange(state, 6, 6),
+      textInputPlanning: true
+    })
+    expect(sourceCommands.unwrapPair).not.toHaveBeenCalled()
+  })
+
   test('wraps when the provider does not confirm the requested style', async () => {
     const state = selectedState('text', 0, 4)
     const sourceCommands = commandSpies()
@@ -794,6 +834,7 @@ async function renderController({
   hasSourceLens = () => false,
   openDocumentPrefixForBoundaryMove,
   openDocumentPrefixForMove,
+  onDocumentTargetResolved,
   sourceCommands
 }: {
   state: EditorState
@@ -811,6 +852,7 @@ async function renderController({
     candidateRange: SourceRange,
     target: DocumentTarget | null
   ) => boolean
+  onDocumentTargetResolved?: (target: DocumentTarget | null) => void
   sourceCommands: ReturnType<typeof commandSpies>
 }): Promise<{
   controller: DocumentTargetResolutionController
@@ -838,6 +880,7 @@ async function renderController({
         openSourceLensDraft={openSourceLensDraft}
         openDocumentPrefixForBoundaryMove={openDocumentPrefixForBoundaryMove}
         openDocumentPrefixForMove={openDocumentPrefixForMove}
+        onDocumentTargetResolved={onDocumentTargetResolved}
         onController={(next) => {
           controller = next
         }}
@@ -865,6 +908,7 @@ function ControllerHarness({
   openSourceLensDraft,
   openDocumentPrefixForBoundaryMove,
   openDocumentPrefixForMove,
+  onDocumentTargetResolved,
   onController,
   onState
 }: {
@@ -881,6 +925,7 @@ function ControllerHarness({
     candidateRange: SourceRange,
     target: DocumentTarget | null
   ) => boolean
+  onDocumentTargetResolved?: (target: DocumentTarget | null) => void
   onController(controller: DocumentTargetResolutionController): void
   onState(state: EditorState): void
 }): null {
@@ -896,7 +941,8 @@ function ControllerHarness({
     hasSourceLens,
     openSourceLensDraft,
     openDocumentPrefixForBoundaryMove,
-    openDocumentPrefixForMove
+    openDocumentPrefixForMove,
+    onDocumentTargetResolved
   }))
   return null
 }

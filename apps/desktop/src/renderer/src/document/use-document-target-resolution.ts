@@ -6,6 +6,7 @@ import type { TylinaApi } from '../../../shared/document-intelligence'
 import {
   applyDocumentDeletionTargetResolution,
   applyDocumentDeletionBoundaryAnchor,
+  applyDocumentPlaceholderAnchorRange,
   applyDocumentSelectionMove,
   applyDocumentStructureSelectionReturnMove,
   applyResolvedDocumentSelectionMove,
@@ -94,7 +95,8 @@ export function useDocumentTargetResolution({
   hasSourceLens,
   openSourceLensDraft,
   openDocumentPrefixForBoundaryMove,
-  openDocumentPrefixForMove
+  openDocumentPrefixForMove,
+  onDocumentTargetResolved
 }: {
   documentIntelligence: DocumentTargetResolutionProvider | undefined
   editorStateRef: MutableRefObject<EditorState>
@@ -110,6 +112,7 @@ export function useDocumentTargetResolution({
     candidateRange: NonNullable<EditorState['selectedSourceRange']>,
     target: DocumentTarget | null
   ) => boolean
+  onDocumentTargetResolved?(target: DocumentTarget | null): void
 }): DocumentTargetResolutionController {
   const commandQueueRef = useRef<Array<(onSettled: () => void) => void>>([])
   const isCommandRunningRef = useRef(false)
@@ -335,6 +338,7 @@ export function useDocumentTargetResolution({
         if (openDocumentPrefixForMove?.(candidateRange, target)) {
           return
         }
+        onDocumentTargetResolved?.(target)
         updateEditorStateSynchronously((currentState) => {
           const intent = createDocumentTargetMoveIntent({
             candidateRange,
@@ -834,6 +838,35 @@ export function useDocumentTargetResolution({
             isSameSourceRange(selectedRange, target.paired.contentRange))
         ) {
           sourceCommands.unwrapPair(target.range, target.paired.contentRange)
+          return
+        }
+
+        if (
+          target?.paired?.kind === style &&
+          selectedRange.start.offset === selectedRange.end.offset &&
+          selectedRange.end.offset === target.paired.contentRange.end.offset
+        ) {
+          const exitRange = {
+            filePath: target.range.filePath,
+            start: { ...target.range.end },
+            end: { ...target.range.end }
+          }
+          updateEditorStateSynchronously((currentState) =>
+            canApplyDocumentEditTargetResolution(currentState, {
+              requestKey,
+              workspace,
+              previousRange: selectedRange
+            })
+              ? applyDocumentPlaceholderAnchorRange(currentState, exitRange)
+              : currentState
+          )
+          onDocumentTargetResolved?.({
+            kind: 'text',
+            range: exitRange,
+            ...(target.paired.exitTextInputPlanning
+              ? { textInputPlanning: true }
+              : {})
+          })
           return
         }
 

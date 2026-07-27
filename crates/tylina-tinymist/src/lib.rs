@@ -323,6 +323,12 @@ impl CompiledMappingSnapshot {
                             range: collapsed_source_range(&source, &file_path, paragraph_offset)?,
                             paired: None,
                             open_ended: false,
+                            text_input_planning:
+                                source_edit::source_edit_requires_text_input_planning(
+                                    &source,
+                                    &root,
+                                    paragraph_offset,
+                                ),
                         })
                     })
                     .transpose();
@@ -427,6 +433,11 @@ impl CompiledMappingSnapshot {
                 range: collapsed_source_range(&source, &file_path, source_offset)?,
                 paired: None,
                 open_ended: false,
+                text_input_planning: source_edit::source_edit_requires_text_input_planning(
+                    &source,
+                    &root,
+                    source_offset,
+                ),
             }));
         }
 

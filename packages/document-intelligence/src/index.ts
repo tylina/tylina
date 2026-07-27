@@ -388,6 +388,8 @@ export type DocumentPairedTargetKind = 'strong' | 'emph' | 'raw'
 export interface DocumentPairedTarget {
   kind: DocumentPairedTargetKind
   contentRange: SourceRange
+  /** The first plain-text insertion after the closing marker needs provider planning. */
+  exitTextInputPlanning?: boolean
 }
 
 export interface DocumentTargetContext {
@@ -404,6 +406,8 @@ export interface DocumentTarget {
   range: SourceRange
   paired?: DocumentPairedTarget
   openEnded?: boolean
+  /** The provider must plan the first plain-text insertion at this caret boundary. */
+  textInputPlanning?: boolean
 }
 
 export type DocumentContextKind =

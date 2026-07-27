@@ -410,7 +410,11 @@ export function App({
     handlePreviewPageDragEnd, handlePreviewPageDragCancel, handlePreviewPageDoubleClick,
     isDocumentDragSelectionActive, handlePreviewPagePoint, handlePreviewPageFollowLink
   } = useDocumentPageInteractions({
-    documentIntelligence, editorStateRef, setEditorState, sourceLensDraftRef
+    documentIntelligence,
+    editorStateRef,
+    setEditorState,
+    sourceLensDraftRef,
+    onDocumentTargetResolved: documentPlannedInput.noteDocumentTarget,
   })
   const visualSourceTools = useVisualSourceTools({
     showApi: editorTools,
@@ -611,7 +615,8 @@ export function App({
     hasSourceLens: () => Boolean(sourceLensDraftRef.current),
     openSourceLensDraft,
     openDocumentPrefixForBoundaryMove: documentPrefixArea.openForDocumentBoundaryMove,
-    openDocumentPrefixForMove: documentPrefixArea.openForDocumentMove
+    openDocumentPrefixForMove: documentPrefixArea.openForDocumentMove,
+    onDocumentTargetResolved: documentPlannedInput.noteDocumentTarget
   })
   const {
     resolveDocumentTargetMove,
@@ -648,7 +653,10 @@ export function App({
     editorStateRef,
     setEditorState,
     renderedPositionPreferenceRef,
-    onDocumentFeedbackTarget: handleDocumentFeedbackTarget
+    onDocumentFeedbackTarget: (currentState, target) => {
+      documentPlannedInput.noteDocumentTarget(target)
+      handleDocumentFeedbackTarget(currentState, target)
+    }
   })
   const sourceDocumentMirror = useSourceDocumentMirrorFeedback({ documentIntelligence, editorState })
   const {

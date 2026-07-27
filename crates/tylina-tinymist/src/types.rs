@@ -371,6 +371,8 @@ pub struct DocumentTarget {
     pub paired: Option<DocumentPairedTarget>,
     #[serde(skip_serializing_if = "is_false")]
     pub open_ended: bool,
+    #[serde(skip_serializing_if = "is_false")]
+    pub text_input_planning: bool,
 }
 
 fn is_false(value: &bool) -> bool {
@@ -390,6 +392,8 @@ pub enum DocumentPairedTargetKind {
 pub struct DocumentPairedTarget {
     pub kind: DocumentPairedTargetKind,
     pub content_range: SourceRange,
+    #[serde(skip_serializing_if = "is_false")]
+    pub exit_text_input_planning: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]

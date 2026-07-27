@@ -4,6 +4,7 @@ import { act, useRef, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
+import type { DocumentTarget } from '@tylina/document-intelligence'
 import type { TylinaApi } from '../../../src/shared/document-intelligence'
 import {
   applyDocumentPointTargetResolution,
@@ -32,6 +33,49 @@ afterEach(() => {
 })
 
 describe('Document rendered position mapping', () => {
+  test('retains provider text semantics when the caret also has rendered positions', async () => {
+    const source = '#strong[A].'
+    const rendered = renderState(createInitialEditorState(source))
+    const range = createSourceRangeForSelection({
+      source,
+      mainFilePath: rendered.workspace.mainFilePath,
+      selection: { start: source.length, end: source.length }
+    })!
+    const target = {
+      kind: 'text' as const,
+      range,
+      textInputPlanning: true
+    }
+    const onDocumentFeedbackTarget = vi.fn()
+    const controlRef: { current: MappingHarnessControl | null } = { current: null }
+    root = createRoot(document.createElement('div'))
+
+    await act(async () => {
+      root?.render(
+        <MappingHarness
+          controlRef={controlRef}
+          documentIntelligence={{
+            documentTargetForSourceOffset: vi.fn().mockResolvedValue(target),
+            renderedPositionsForSourceOffset: vi.fn().mockResolvedValue([
+              { pageIndex: 0, x: 50, y: 40, height: 14, kind: 'text' }
+            ]),
+            renderedSelectionBoxesForSourceRange: vi.fn()
+          } as unknown as TylinaApi['documentIntelligence']}
+          initialState={applySelectedSourceRange(rendered, range)}
+          range={range}
+          onDocumentFeedbackTarget={onDocumentFeedbackTarget}
+        />
+      )
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    expect(onDocumentFeedbackTarget).toHaveBeenCalledWith(
+      expect.objectContaining({ selectedSourceRange: range }),
+      target
+    )
+  })
+
   test('retains the last successful caret until the next revision mapping resolves', async () => {
     const source = 'Alpha'
     const editedSource = 'Alpha!'
@@ -490,12 +534,14 @@ function MappingHarness({
   initialState,
   documentIntelligence,
   range,
-  controlRef
+  controlRef,
+  onDocumentFeedbackTarget = () => undefined
 }: {
   initialState: EditorState
   documentIntelligence: TylinaApi['documentIntelligence']
   range: NonNullable<EditorState['selectedSourceRange']>
   controlRef: { current: MappingHarnessControl | null }
+  onDocumentFeedbackTarget?: (state: EditorState, target: DocumentTarget | null) => void
 }): null {
   const [state, setState] = useState(initialState)
   const stateRef = useRef(state)
@@ -508,7 +554,7 @@ function MappingHarness({
     editorStateRef: stateRef,
     setEditorState: setState,
     renderedPositionPreferenceRef,
-    onDocumentFeedbackTarget: () => undefined
+    onDocumentFeedbackTarget
   })
   controlRef.current = {
     state,

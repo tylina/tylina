@@ -164,5 +164,6 @@ pub(crate) fn document_paragraph_break_deletion_target(
         },
         paired: None,
         open_ended: false,
+        text_input_planning: false,
     }))
 }

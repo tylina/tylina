@@ -19,6 +19,14 @@ Document 编辑维护以下边界:
 - history: stable Monaco model/undo service 同步记录已接受的 source/resource action。
 
 普通 Document 输入、paste 与 Enter 一旦接受就同步写 canonical source/history，编译失败不能回滚。
+若 provider 对当前 text caret 证明“首段普通文本会被 Typst 重新解释为邻接代码的一部分”，
+target 可以声明一次 text-input planning capability。
+首段输入仍同步进入 canonical source；
+provider 再对 exact 已输入 candidate 返回非渲染边界计划，并作为同一 typing history 收口。
+计划 pending 时的后续输入按 exact tracked range 重放到 provider-created slot，
+不能等待、丢失、重排或因连续相同字符取消计划。
+普通 text target 不声明该能力，也不发起额外 provider 请求。
+Renderer 不能按句点、函数名、括号或输入字符自行判断这类边界。
 普通 text caret 默认把 Enter 作为一次原子 `\n\n` edit，Shift+Enter 作为一次 `\n` edit；
 持久化偏好可以把 Enter 改为 `\n`。
 Source、Lens、Prefix 与 provider-owned progressive input 保留各自的 Enter 语义。

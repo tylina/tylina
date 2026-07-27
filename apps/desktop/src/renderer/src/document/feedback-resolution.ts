@@ -15,6 +15,7 @@ export type DocumentCollapsedSourceFeedback =
   | {
       kind: 'positions'
       positions: RenderedPosition[]
+      target: DocumentTarget
     }
   | {
       kind: 'target'
@@ -63,7 +64,8 @@ export async function resolveDocumentCollapsedSourceFeedback({
   if (textPositions.length > 0) {
     return {
       kind: 'positions',
-      positions: textPositions
+      positions: textPositions,
+      target
     }
   }
 

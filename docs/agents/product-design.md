@@ -115,10 +115,18 @@ Tylina 本身是专有软件，鸣谢不得提供其源码仓库或暗示源码�
 
 “关于 Tylina”复用发行构建使用的正式应用图标，不单独绘制文字图标或保留旧品牌标记；内容包括版本、简短产品说明、版权、网站与反馈入口。
 
-「格式」是独立的顶层菜单，收纳 Strong Emphasis、Emphasis、Underline、Raw Text、Highlight、Strikethrough、Superscript、Subscript、
-标题层级与 Format Document，不在「插入」里重复行内样式。每项样式都是 provider-confirmed toggle：
-第一次包裹当前 caret/selection，完整 wrapper 或其完整 content 再触发时解包，不能把第二次快捷键继续当作插入。
-Document、Source、Lens 与 Prefix 复用同一 source command 计划并形成一次可撤销 edit。Raw Text 使用 `Cmd/Ctrl+R`，不得抢占已用于终端的 `Control+\``；
+「格式」是独立的顶层菜单，收纳 Strong Emphasis、Emphasis、Underline、Raw Text、
+Highlight、Strikethrough、Superscript、Subscript、标题层级与 Format Document，
+不在「插入」里重复行内样式。每项样式都是 provider-confirmed toggle：
+第一次包裹当前 caret/selection；
+完整 wrapper 或其完整 content 再触发时解包；
+collapsed caret 位于同类 inline pair 的 content 末端时，再触发只把 caret 移到 wrapper 之后，
+不新增 marker，也不改 source。
+退出后紧接的普通文字仍显示为相邻正文；
+若 Typst 会把它重新吸收到前一个结构，provider 在同一 typing history 中补入非渲染边界，
+不能要求用户输入可见空格或打开源码修复。
+Document、Source、Lens 与 Prefix 复用同一 source command 计划并形成一次可撤销 edit。
+Raw Text 使用 `Cmd/Ctrl+R`，不得抢占已用于终端的 `Control+\``；
 面向用户的「显示」菜单不暴露 Reload 或 Developer Tools。
 
 Document 的上下文 chrome 以 pointer modality 为主，不是常驻 toolbar。

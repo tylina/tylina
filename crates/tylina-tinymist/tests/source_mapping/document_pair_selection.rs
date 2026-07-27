@@ -44,6 +44,43 @@ fn exposes_inline_pairs_as_provider_confirmed_targets() {
 }
 
 #[test]
+fn inspects_a_collapsed_caret_at_an_inline_pair_content_end() {
+    for (expression, expected_kind, exit_text_input_planning) in [
+        ("_emph_", DocumentPairedTargetKind::Emph, true),
+        ("*strong*", DocumentPairedTargetKind::Strong, true),
+        ("`raw`", DocumentPairedTargetKind::Raw, false),
+    ] {
+        let source = format!("{expression}\n");
+        let content_end = expression.len() - 1;
+        let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, &source);
+        let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+        let target = snapshot
+            .document_target_for_source_offset_with_context(
+                MAIN_FILE,
+                content_end,
+                Some(DocumentTargetContext {
+                    selected_start_offset: content_end,
+                    selected_end_offset: content_end,
+                    origin_start_offset: Some(content_end),
+                    origin_end_offset: Some(content_end),
+                    direction: DocumentTargetDirection::Right,
+                    intent: Some(DocumentTargetIntent::InspectPair),
+                }),
+            )
+            .expect("paired target inspection should run")
+            .expect("content-end caret should resolve its enclosing pair");
+        let paired = target.paired.expect("target should expose paired metadata");
+
+        assert_eq!(target.range.start.offset, 0);
+        assert_eq!(target.range.end.offset, expression.len());
+        assert_eq!(paired.kind, expected_kind);
+        assert_eq!(paired.content_range.end.offset, content_end);
+        assert_eq!(paired.exit_text_input_planning, exit_text_input_planning);
+    }
+}
+
+#[test]
 fn moves_a_caret_after_an_inline_pair_back_inside_the_closing_marker() {
     for expression in ["_emph_", "*strong*", "`raw`"] {
         let source = format!("{expression}\n");

@@ -258,7 +258,10 @@ export function useDocumentRenderedFeedbackMapping({
           }
         }
 
-        if (canApplyMappingToCurrentState && preferredResult.kind === 'target') {
+        if (
+          canApplyMappingToCurrentState &&
+          preferredResult.kind !== 'selection'
+        ) {
           onDocumentFeedbackTargetRef.current(currentStateBeforeMapping, preferredResult.target)
         }
 

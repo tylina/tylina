@@ -1,4 +1,5 @@
 import type {
+  DocumentTarget,
   DocumentProgressiveInputKind,
   SourceCommandPlan,
   SourceEditPlan
@@ -19,6 +20,8 @@ type PlannedInputProvider = Pick<
 
 interface PlannedInputSession {
   id: number
+  kind: 'marker' | 'textBoundary'
+  historyGroup?: 'finish'
   filePath: string
   startOffset: number
   initialSource: string
@@ -54,11 +57,18 @@ interface ProgressiveInputSession {
   requestId: number
 }
 
+interface TextInputPlanningTarget {
+  filePath: string
+  offset: number
+  sourceRevision: number
+}
+
 const DOCUMENT_PLANNED_MARKER_INPUTS = new Set(['=', '-', '+', '/'])
 
 export interface DocumentPlannedInputController {
   insertText(text: string): unknown
   commitComposition(text: string): unknown
+  noteDocumentTarget(target: DocumentTarget | null): void
   isProgressiveInputActive(): boolean
   deleteProgressiveInputBackward(): boolean
   cancel(): void
@@ -83,6 +93,7 @@ export function useDocumentPlannedInput({
   const sessionRef = useRef<PlannedInputSession | null>(null)
   const progressiveInputRef = useRef<ProgressiveInputSession | null>(null)
   const listContinuationRef = useRef<ListContinuationSession | null>(null)
+  const textInputPlanningTargetRef = useRef<TextInputPlanningTarget | null>(null)
   const nextSessionIdRef = useRef(0)
 
   function insertText(text: string): unknown {
@@ -103,7 +114,7 @@ export function useDocumentPlannedInput({
       ? null
       : createProgressiveInputStart(beforeState, text)
     if (progressiveSession || progressiveStart) {
-      sessionRef.current = null
+      abandonPlannedInputSession()
       finishListContinuation(listContinuationRef.current)
       const synchronousText = progressiveSession
         ? synchronousProgressiveText(progressiveSession.kind, text)
@@ -159,15 +170,28 @@ export function useDocumentPlannedInput({
     const activeSession = sessionRef.current
     if (
       activeSession &&
-      (text.includes('\n') || activeSession.initialSource === text)
+      (
+        text.includes('\n') ||
+        (
+          activeSession.kind === 'marker' &&
+          activeSession.initialSource === text
+        )
+      )
     ) {
-      sessionRef.current = null
+      abandonPlannedInputSession(activeSession)
     }
     const continuingSession = sessionRef.current
     const canContinue = continuingSession
       ? sessionMatchesCurrentState(continuingSession, editorStateRef.current)
       : false
-    const start = createPlannedInputStart(editorStateRef.current, text)
+    const start = createPlannedInputStart(
+      editorStateRef.current,
+      text,
+      textInputPlanningTargetRef.current
+    )
+    if (start?.usesTextInputTarget) {
+      textInputPlanningTargetRef.current = null
+    }
     const result = sourceCommands.insertText(text, {
       historyGroup: startsListContinuation
         ? 'start'
@@ -178,7 +202,7 @@ export function useDocumentPlannedInput({
     if (!isAppliedSourceEdit(result)) {
       finishListContinuation(activeListContinuation)
       if (continuingSession) {
-        sessionRef.current = null
+        abandonPlannedInputSession(continuingSession)
       }
       return result
     }
@@ -220,7 +244,7 @@ export function useDocumentPlannedInput({
 
     if (continuingSession) {
       if (!canContinue) {
-        sessionRef.current = null
+        abandonPlannedInputSession(continuingSession)
         return result
       }
       continuingSession.expectedSource += text
@@ -232,12 +256,30 @@ export function useDocumentPlannedInput({
       return result
     }
 
+    requestPlannedInputPlan(start, text)
+    return result
+  }
+
+  function requestPlannedInputPlan(
+    start: {
+      filePath: string
+      startOffset: number
+      kind?: PlannedInputSession['kind']
+    },
+    initialSource: string,
+    historyGroup?: PlannedInputSession['historyGroup']
+  ): void {
+    if (!documentIntelligence) {
+      return
+    }
     const session: PlannedInputSession = {
       id: ++nextSessionIdRef.current,
+      kind: start.kind ?? 'textBoundary',
+      ...(historyGroup ? { historyGroup } : {}),
       filePath: start.filePath,
       startOffset: start.startOffset,
-      initialSource: text,
-      expectedSource: text,
+      initialSource,
+      expectedSource: initialSource,
       requestedWorkspaceSource:
         editorStateRef.current.workspace.files[start.filePath]?.contents ?? '',
       plan: null
@@ -257,7 +299,7 @@ export function useDocumentPlannedInput({
           return
         }
         if (plan.selectionOffset === undefined) {
-          sessionRef.current = null
+          abandonPlannedInputSession(session)
           return
         }
         session.plan = plan
@@ -265,13 +307,21 @@ export function useDocumentPlannedInput({
       })
       .catch(() => {
         if (sessionRef.current?.id === session.id) {
-          sessionRef.current = null
+          abandonPlannedInputSession(session)
         }
       })
-    return result
   }
 
   function commitComposition(text: string): unknown {
+    const compositionStart = createTextInputPlanningStart(
+      editorStateRef.current,
+      text,
+      textInputPlanningTargetRef.current,
+      true
+    )
+    if (compositionStart) {
+      textInputPlanningTargetRef.current = null
+    }
     const progressiveSession = progressiveInputRef.current
     if (
       progressiveSession &&
@@ -296,8 +346,20 @@ export function useDocumentPlannedInput({
 
     const listContinuation = listContinuationRef.current
     const session = sessionRef.current
+    const startsTextBoundaryHistory = Boolean(
+      compositionStart && !listContinuation && !session
+    )
     const result = sourceCommands.commitComposition(text, {
-      historyGroup: listContinuation ? 'continue' : undefined
+      historyGroup: startsTextBoundaryHistory
+        ? 'start'
+        : session?.historyGroup
+          ? 'continue'
+          : listContinuation
+            ? 'continue'
+            : undefined,
+      continueTyping: Boolean(
+        session && !session.historyGroup && !listContinuation
+      )
     })
     if (listContinuation) {
       const latest = isAppliedSourceEdit(result)
@@ -310,13 +372,20 @@ export function useDocumentPlannedInput({
       }
     }
     if (!session || !isAppliedSourceEdit(result)) {
+      if (compositionStart && isAppliedSourceEdit(result)) {
+        requestPlannedInputPlan(
+          compositionStart,
+          text,
+          startsTextBoundaryHistory ? 'finish' : undefined
+        )
+      }
       return result
     }
 
     const expectedSource = `${session.expectedSource}${text}`
     const nextSession = { ...session, expectedSource }
     if (!sessionMatchesCurrentState(nextSession, editorStateRef.current)) {
-      sessionRef.current = null
+      abandonPlannedInputSession(session)
       return result
     }
     session.expectedSource = expectedSource
@@ -333,7 +402,7 @@ export function useDocumentPlannedInput({
       return
     }
     if (!sessionMatchesCurrentState(session, editorStateRef.current)) {
-      sessionRef.current = null
+      abandonPlannedInputSession(session)
       return
     }
 
@@ -346,7 +415,7 @@ export function useDocumentPlannedInput({
       replaceEndOffset < requestedEndOffset ||
       replaceEndOffset > session.requestedWorkspaceSource.length
     ) {
-      sessionRef.current = null
+      abandonPlannedInputSession(session)
       return
     }
     const expectedSource =
@@ -357,14 +426,18 @@ export function useDocumentPlannedInput({
       plan.replacement.slice(0, plan.selectionOffset) +
       tail +
       plan.replacement.slice(plan.selectionOffset)
-    sourceCommands.applyPlannedInput({
+    const result = sourceCommands.applyPlannedInput({
       filePath: session.filePath,
       startOffset: replaceStartOffset,
       expectedSource,
       replacement,
-      selectionOffset: plan.selectionOffset + tail.length
+      selectionOffset: plan.selectionOffset + tail.length,
+      historyGroup: session.historyGroup
     })
     sessionRef.current = null
+    if (!isAppliedSourceEdit(result) && session.historyGroup) {
+      sourceCommands.finishInputHistory(session.filePath)
+    }
   }
 
   function requestProgressiveInputPlan(session: ProgressiveInputSession): void {
@@ -521,9 +594,43 @@ export function useDocumentPlannedInput({
     sourceCommands.finishInputHistory(session.filePath)
   }
 
+  function abandonPlannedInputSession(
+    session: PlannedInputSession | null = sessionRef.current
+  ): void {
+    if (!session || sessionRef.current?.id !== session.id) {
+      return
+    }
+    sessionRef.current = null
+    if (session.historyGroup) {
+      sourceCommands.finishInputHistory(session.filePath)
+    }
+  }
+
   return {
     insertText,
     commitComposition,
+    noteDocumentTarget(target) {
+      const state = editorStateRef.current
+      if (
+        target?.kind === 'text' &&
+        target.textInputPlanning &&
+        target.range.start.offset === target.range.end.offset
+      ) {
+        textInputPlanningTargetRef.current = {
+          filePath: target.range.filePath,
+          offset: target.range.start.offset,
+          sourceRevision: state.workspace.sourceRevision
+        }
+        return
+      }
+      if (
+        textInputPlanningTargetRef.current &&
+        textInputPlanningTargetRef.current.sourceRevision !==
+          state.workspace.sourceRevision
+      ) {
+        textInputPlanningTargetRef.current = null
+      }
+    },
     isProgressiveInputActive() {
       const session = progressiveInputRef.current
       if (!session) return false
@@ -568,8 +675,9 @@ export function useDocumentPlannedInput({
       return true
     },
     cancel() {
-      sessionRef.current = null
+      abandonPlannedInputSession()
       progressiveInputRef.current = null
+      textInputPlanningTargetRef.current = null
       finishListContinuation(listContinuationRef.current)
     }
   }
@@ -753,11 +861,16 @@ function rebaseListContinuationPlanSelection({
 
 function createPlannedInputStart(
   state: EditorState,
-  text: string
-): { filePath: string; startOffset: number } | null {
+  text: string,
+  textInputTarget: TextInputPlanningTarget | null
+): {
+  filePath: string
+  startOffset: number
+  kind: PlannedInputSession['kind']
+  usesTextInputTarget: boolean
+} | null {
   const range = state.selectedSourceRange
   if (
-    !DOCUMENT_PLANNED_MARKER_INPUTS.has(text) ||
     !range ||
     range.start.offset !== range.end.offset ||
     state.documentComposition ||
@@ -766,7 +879,50 @@ function createPlannedInputStart(
   ) {
     return null
   }
-  return { filePath: range.filePath, startOffset: range.start.offset }
+  if (DOCUMENT_PLANNED_MARKER_INPUTS.has(text)) {
+    return {
+      filePath: range.filePath,
+      startOffset: range.start.offset,
+      kind: 'marker',
+      usesTextInputTarget: false
+    }
+  }
+  const textInputStart = createTextInputPlanningStart(state, text, textInputTarget, false)
+  return textInputStart
+    ? { ...textInputStart, kind: 'textBoundary', usesTextInputTarget: true }
+    : null
+}
+
+function createTextInputPlanningStart(
+  state: EditorState,
+  text: string,
+  target: TextInputPlanningTarget | null,
+  allowComposition: boolean
+): { filePath: string; startOffset: number } | null {
+  if (
+    !target ||
+    !text ||
+    text.includes('\n') ||
+    state.workspace.sourceRevision !== target.sourceRevision ||
+    state.documentNodeDragPreview ||
+    state.sourceLensPreview
+  ) {
+    return null
+  }
+
+  const range = allowComposition && state.documentComposition
+    ? state.documentComposition.sourceRange
+    : state.selectedSourceRange
+  if (
+    !range ||
+    range.filePath !== target.filePath ||
+    range.start.offset !== target.offset ||
+    range.end.offset !== target.offset
+  ) {
+    return null
+  }
+
+  return { filePath: target.filePath, startOffset: target.offset }
 }
 
 function sessionMatchesCurrentState(

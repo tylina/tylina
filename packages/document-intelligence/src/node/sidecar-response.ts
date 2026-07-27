@@ -389,11 +389,15 @@ export function convertDocumentTargetResponse(
       ? {
           paired: {
             kind: target.paired.kind,
-            contentRange: convertSourceRangeFromUtf8Offsets(workspace, target.paired.contentRange)
+            contentRange: convertSourceRangeFromUtf8Offsets(workspace, target.paired.contentRange),
+            ...(target.paired.exitTextInputPlanning
+              ? { exitTextInputPlanning: true }
+              : {})
           }
         }
       : {}),
-    ...(target.openEnded ? { openEnded: true } : {})
+    ...(target.openEnded ? { openEnded: true } : {}),
+    ...(target.textInputPlanning ? { textInputPlanning: true } : {})
   }
 }
 
