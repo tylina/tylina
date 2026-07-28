@@ -454,6 +454,48 @@ describe('workspace agent service', () => {
     })
   })
 
+  test('keeps session usage reported while the session is starting', async () => {
+    const fixture = createFixture()
+    fixture.runtime.startSession.mockImplementation(async () => {
+      fixture.callbacks.onUpdate({
+        sessionUpdate: 'usage_update',
+        used: 53_000,
+        size: 200_000,
+        cost: { amount: 0.045, currency: 'USD' }
+      })
+      return {
+        sessionId: 'acp-session',
+        restoration: 'new',
+        source: 'none',
+        configOptions: []
+      }
+    })
+
+    const descriptor = await fixture.service.create(fixture.owner, {
+      workspaceRootPath
+    })
+    expect(descriptor.usage).toEqual({
+      used: 53_000,
+      size: 200_000,
+      cost: { amount: 0.045, currency: 'USD' }
+    })
+
+    fixture.callbacks.onUpdate({
+      sessionUpdate: 'usage_update',
+      used: 81_000,
+      size: 200_000,
+      cost: null
+    })
+    expect(readEvents(fixture.owner).at(-1)).toMatchObject({
+      type: 'usage',
+      usage: {
+        used: 81_000,
+        size: 200_000,
+        cost: null
+      }
+    })
+  })
+
   test('lists only validated sessions from the current ACP workspace', async () => {
     const fixture = createFixture()
     const descriptor = await fixture.service.create(fixture.owner, {

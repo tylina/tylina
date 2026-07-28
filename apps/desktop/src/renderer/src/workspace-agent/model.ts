@@ -5,6 +5,7 @@ import type {
   WorkspaceAgentLocation,
   WorkspaceAgentPermissionOption,
   WorkspaceAgentPlanEntry,
+  WorkspaceAgentUsage,
   WorkspaceAgentSessionConfigOption,
   WorkspaceAgentSessionDescriptor,
   WorkspaceAgentSessionRestoration,
@@ -57,11 +58,7 @@ export interface WorkspaceAgentViewState {
   commands: WorkspaceAgentCommand[]
   restoration: WorkspaceAgentSessionRestoration | null
   plan: WorkspaceAgentPlanEntry[]
-  usage: {
-    used: number
-    size: number
-    cost: { amount: number; currency: string } | null
-  } | null
+  usage: WorkspaceAgentUsage | null
   transcript: WorkspaceAgentTranscriptItem[]
 }
 
@@ -89,7 +86,7 @@ export function createWorkspaceAgentViewState(
     commands: descriptor.commands,
     restoration: descriptor.restoration,
     plan: [],
-    usage: null,
+    usage: descriptor.usage,
     transcript: []
   }
 }
@@ -181,14 +178,7 @@ export function reduceWorkspaceAgentView(
     case 'plan':
       return { ...nextBase, plan: event.entries }
     case 'usage':
-      return {
-        ...nextBase,
-        usage: {
-          used: event.used,
-          size: event.size,
-          cost: event.cost
-        }
-      }
+      return { ...nextBase, usage: event.usage }
   }
 }
 

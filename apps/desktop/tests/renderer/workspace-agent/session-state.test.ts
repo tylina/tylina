@@ -168,6 +168,7 @@ function createDescriptor(
     },
     configOptions: [],
     commands: [],
+    usage: null,
     restoration: null
   }
 }

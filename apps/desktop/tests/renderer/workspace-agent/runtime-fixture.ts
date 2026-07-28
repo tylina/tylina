@@ -48,6 +48,7 @@ export function createAgentApiFixture(
         },
         configOptions,
         commands: [],
+        usage: null,
         restoration: null
       }
     }),

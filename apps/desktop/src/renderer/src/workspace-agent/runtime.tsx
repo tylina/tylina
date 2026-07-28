@@ -70,6 +70,7 @@ import { WorkspaceAgentSessionConfig } from './session-config'
 import {
   WorkspaceAgentSessionRestorationNotice
 } from './session-restoration'
+import { WorkspaceAgentUsageIndicator } from './usage'
 import {
   WorkspaceAgentAuthentication,
   WorkspaceAgentError,
@@ -906,18 +907,26 @@ export function WorkspaceAgentSurface({
             <IconSend2 size={16} stroke={1.8} aria-hidden="true" />
           </button>
         )}
-        {view && descriptor ? (
-          <WorkspaceAgentSessionConfig
-            key={descriptor.id}
-            agentName={descriptor.agentName}
-            options={view.configOptions}
-            disabled={!canCompose}
-            pendingOptionId={pendingConfigOptionId}
-            onChange={(configId, value) => {
-              void setSessionConfigOption(configId, value)
-            }}
-            onOpen={() => setIsAttachmentPickerOpen(false)}
-          />
+        {view && descriptor &&
+        (view.configOptions.length > 0 || view.usage) ? (
+          <div className="workspaceAgentComposerFooter">
+            <WorkspaceAgentSessionConfig
+              key={descriptor.id}
+              agentName={descriptor.agentName}
+              options={view.configOptions}
+              disabled={!canCompose}
+              pendingOptionId={pendingConfigOptionId}
+              onChange={(configId, value) => {
+                void setSessionConfigOption(configId, value)
+              }}
+              onOpen={() => setIsAttachmentPickerOpen(false)}
+            />
+            <WorkspaceAgentUsageIndicator
+              key={`usage:${descriptor.id}`}
+              usage={view.usage}
+              onOpen={() => setIsAttachmentPickerOpen(false)}
+            />
+          </div>
         ) : null}
       </form>
     </div>

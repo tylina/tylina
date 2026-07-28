@@ -50,6 +50,12 @@ export interface WorkspaceAgentCommand {
   inputHint: string | null
 }
 
+export interface WorkspaceAgentUsage {
+  used: number
+  size: number
+  cost: { amount: number; currency: string } | null
+}
+
 export interface WorkspaceAgentSessionDescriptor {
   id: string
   agentId: string
@@ -63,6 +69,7 @@ export interface WorkspaceAgentSessionDescriptor {
   capabilities: WorkspaceAgentSessionCapabilities
   configOptions: WorkspaceAgentSessionConfigOption[]
   commands: WorkspaceAgentCommand[]
+  usage: WorkspaceAgentUsage | null
   restoration: WorkspaceAgentSessionRestoration | null
 }
 
@@ -292,9 +299,7 @@ export type WorkspaceAgentEvent =
     })
   | (WorkspaceAgentEventBase & {
       type: 'usage'
-      used: number
-      size: number
-      cost: { amount: number; currency: string } | null
+      usage: WorkspaceAgentUsage
     })
   | (WorkspaceAgentEventBase & {
       type: 'permission'

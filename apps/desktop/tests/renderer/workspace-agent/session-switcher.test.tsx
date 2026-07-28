@@ -178,6 +178,7 @@ function createDescriptor(id: string) {
     },
     configOptions: [],
     commands: [],
+    usage: null,
     restoration: null
   }
 }

@@ -57,6 +57,12 @@ import {
   projectWorkspaceAgentStoredSessions,
   type WorkspaceAgentReplayBuffer
 } from './session-history'
+import {
+  projectWorkspaceAgentUsage
+} from './usage'
+import {
+  copyWorkspaceAgentSessionDescriptor
+} from './session-descriptor'
 
 const MAX_EVENT_TEXT_LENGTH = 64 * 1024
 const MAX_EVENT_TITLE_LENGTH = 500
@@ -174,7 +180,7 @@ export function createWorkspaceAgentService({
         openTarget: { kind: 'new' },
         captureReplay: false
       })
-      return copySessionDescriptor(session.descriptor)
+      return copyWorkspaceAgentSessionDescriptor(session.descriptor)
     },
 
     async listSessions(owner, request) {
@@ -273,7 +279,7 @@ export function createWorkspaceAgentService({
       session.replayBuffer = null
       return {
         status: 'restored',
-        descriptor: copySessionDescriptor(session.descriptor),
+        descriptor: copyWorkspaceAgentSessionDescriptor(session.descriptor),
         replayEvents
       }
     },
@@ -470,6 +476,7 @@ export function createWorkspaceAgentService({
         capabilities: { ...runtime.sessionCapabilities },
         configOptions: [],
         commands: [],
+        usage: null,
         restoration: null
       },
       owner,
@@ -779,14 +786,12 @@ function handleSessionUpdate(
       })
       return
     case 'usage_update':
-      sendEvent(session, {
-        type: 'usage',
-        used: update.used,
-        size: update.size,
-        cost: update.cost
-          ? { amount: update.cost.amount, currency: update.cost.currency }
-          : null
-      })
+      {
+        const usage = projectWorkspaceAgentUsage(update)
+        if (!usage) return
+        session.descriptor.usage = usage
+        sendEvent(session, { type: 'usage', usage })
+      }
       return
     default:
       return
@@ -876,21 +881,6 @@ function normalizeAuthMethod(
         description: method.description?.slice(0, MAX_EVENT_TEXT_LENGTH) ?? null
       }]
     : []
-}
-
-function copySessionDescriptor(
-  descriptor: WorkspaceAgentSessionDescriptor
-): WorkspaceAgentSessionDescriptor {
-  return {
-    ...descriptor,
-    authMethods: descriptor.authMethods.map((method) => ({ ...method })),
-    capabilities: { ...descriptor.capabilities },
-    configOptions: [...descriptor.configOptions],
-    commands: descriptor.commands.map((command) => ({ ...command })),
-    restoration: descriptor.restoration
-      ? { ...descriptor.restoration }
-      : null
-  }
 }
 
 async function createPromptContent(

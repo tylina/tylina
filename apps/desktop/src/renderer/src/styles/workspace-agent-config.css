@@ -4,12 +4,10 @@
 
 .workspaceAgentSessionConfig {
   display: flex;
+  flex: 1 1 auto;
   min-width: 0;
-  grid-column: 1 / -1;
   align-items: center;
-  margin: 0 -1px -1px;
-  padding-top: 3px;
-  border-top: 0.5px solid var(--tylina-border-subtle);
+  overflow: hidden;
 }
 
 .workspaceAgentSessionConfigSummary {

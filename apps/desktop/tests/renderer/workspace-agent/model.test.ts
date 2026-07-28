@@ -26,6 +26,7 @@ const descriptor: WorkspaceAgentSessionDescriptor = {
   },
   configOptions: [],
   commands: [],
+  usage: null,
   restoration: null
 }
 
@@ -157,6 +158,32 @@ describe('workspace agent view model', () => {
       description: 'Create slides.',
       inputHint: 'topic'
     }])
+    expect(state.transcript).toEqual([])
+  })
+
+  test('restores and updates usage without adding transcript items', () => {
+    let state = createWorkspaceAgentViewState({
+      ...descriptor,
+      usage: {
+        used: 12_000,
+        size: 200_000,
+        cost: null
+      }
+    })
+    state = apply(state, {
+      type: 'usage',
+      usage: {
+        used: 53_000,
+        size: 200_000,
+        cost: { amount: 0.045, currency: 'USD' }
+      }
+    }, 1)
+
+    expect(state.usage).toEqual({
+      used: 53_000,
+      size: 200_000,
+      cost: { amount: 0.045, currency: 'USD' }
+    })
     expect(state.transcript).toEqual([])
   })
 

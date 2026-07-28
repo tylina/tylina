@@ -638,6 +638,12 @@ Agent 声明非空 commands 快照时，Composer 左侧显示紧凑的 `/` 入�
 已有普通草稿不能被命令入口覆盖。
 Agent 更新 commands 时，面板把它视为完整快照，并自然显示其中由 Agent 暴露的 Skills。
 
+Agent 报告 session usage 后，Composer 底部显示低干扰的 context ring；
+未报告 usage 时不显示空占位。
+摘要只显示 context 百分比或已用 token，点击后再显示精确 used、size、remaining 与 Agent 报告的累计费用。
+Agent 未报告有效 context size 时不能伪造百分比；
+usage 更新属于当前 session 状态，不进入 transcript，也不能让窄右栏挤压 prompt。
+
 会话按流式正文、可折叠思考、计划、工具调用和权限请求分层显示。
 只有视图原本接近末尾时才跟随新内容；
 用户向上阅读后不能被 token、工具状态或文件变化强制滚回底部。

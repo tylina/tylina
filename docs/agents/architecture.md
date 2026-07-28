@@ -174,6 +174,11 @@ Main 限制命令数量和各字段长度，拒绝无效名称，并移除协议
 Renderer 只显示 Agent 实际声明的名称、说明与 input hint；
 后续快照完整替换旧状态，不能按 Agent 名称补造 commands 或 Skills。
 
+`usage_update` 是当前 session 的 context window 与可选累计费用状态。
+Main 只接受有限、非负的安全整数 token count，并把有效 ISO currency 与 finite cost 投影为 typed state；
+无效更新被忽略，协议 metadata 不跨 renderer boundary。
+最新有效状态保存在 session descriptor 中，避免 session 建立期间的通知丢失。
+
 ACP initialize 明确声明客户端支持 boolean session config。
 Main 持有 Agent 返回的完整配置状态，并只向 renderer 投影有界的 select、分组 select 与 boolean 模型；
 配置 id、可选值和分组顺序都来自 Agent，不能根据 adapter 或模型名称硬编码。
