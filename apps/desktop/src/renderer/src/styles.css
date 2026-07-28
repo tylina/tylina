@@ -32,4 +32,5 @@
 @import './styles/workspace-agent-config.css';
 @import './styles/workspace-agent-dock.css';
 @import './styles/workspace-agent-attachments.css';
+@import './styles/settings.css';
 @import './presenter/styles.css';

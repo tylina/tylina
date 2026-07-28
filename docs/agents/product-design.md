@@ -64,6 +64,22 @@ Typst source、用户文件名、package 内容、格式与上游工具名称、
 macOS 使用系统全局应用菜单与 `Cmd` 快捷键。
 Windows 和 Linux 使用常驻 Electron 应用菜单栏，并保留平台快捷键与 `Alt+字母` 助记键。
 
+## 全局设置
+
+全局 Settings 是独立 modal，不占用 Document、Terminal 或 Agent dock。
+macOS 从 `Tylina → 设置…` 打开，Windows/Linux 从 `文件 → 设置…` 打开，
+统一使用 `Cmd/Ctrl+,`。
+打开后搜索框立即获得焦点；设置按通用、编辑与输入、预览与渲染、文件与历史、
+终端、Agent 与 AI、MCP 与 Skills、高级分类。
+搜索跨分类匹配本地化名称与说明，Escape 先清空搜索，再关闭 modal。
+
+已实现的全局偏好在原处立即生效并自动保存，包括界面外观、语言、
+Document 回车行为、块控件、平滑光标、空白提示、公式转换和外部编辑动画。
+设置变化不能重建 workspace、编辑状态、history、Terminal、Agent 或编译会话。
+尚未具备稳定配置能力的分类只提供克制的现状说明，
+不能显示不会生效的开关、连接或实验项。
+窄窗口把分类导航收敛为横向列表，内容仍保持可滚动、可键盘到达且不产生整页溢出。
+
 ## 产品表面
 
 用户层面只有两个主要视图:

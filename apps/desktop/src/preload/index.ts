@@ -504,6 +504,15 @@ const api: TylinaApi = {
     }
   },
   editorSettings: {
+    onShowSettings(handler) {
+      const listener = (): void => {
+        handler()
+      }
+      ipcRenderer.on(EDITOR_SETTINGS_CHANNELS.showSettings, listener)
+      return () => {
+        ipcRenderer.removeListener(EDITOR_SETTINGS_CHANNELS.showSettings, listener)
+      }
+    },
     updateWhitespaceHintDisplay(display) {
       return ipcRenderer.invoke(
         EDITOR_SETTINGS_CHANNELS.updateWhitespaceHintDisplay,

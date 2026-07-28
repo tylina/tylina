@@ -106,6 +106,14 @@ Tinymist profiling 返回的 loopback trace URL 也由 main 读取：IPC 只接�
 `vscode-webview://` Origin 协议头，并把原始 buffer 交还 renderer。
 不能让 Chromium renderer 跨域 `fetch` 本机 trace server，也不能把这条边界扩大成通用网络代理。
 
+全局 Settings 复用各偏好的 typed renderer store 与现有 IPC，
+不建立第二份设置状态。
+Renderer 负责全局 UI 偏好的持久化和即时投影；
+main 只镜像原生菜单、native theme 等系统层需要的值。
+原生菜单和 Settings surface 的修改必须通过同一更新通道回流，
+使所有已挂载 surface 收到权威值，而不是各自维护临时副本。
+打开或关闭 Settings 不改变 workspace、canonical source、history、Terminal、Agent 或编译生命周期。
+
 内置帮助文档遵守同一边界：发行包把 English 与简体中文 `.typ` 工作区作为 Electron resources 打包；开发与发行路径都只由 main 根据固定 catalog id 和当前 locale 解析。
 Main 用正常 workspace scanner 读取完整帮助工作区，再通过受限 IPC 发送普通 `PersistedWorkspaceOpenResult`；
 renderer 只复用既有 workspace apply 边界，不接收 resources root、任意路径打开或专用帮助文档状态。

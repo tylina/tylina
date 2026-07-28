@@ -60,6 +60,7 @@ export function createApplicationMenuTemplate({
   onSetColorTheme,
   onSetMathConversion,
   onSetLocale,
+  onOpenSettings,
   onOpenTemplateGallery,
   onOpenTemplate,
   onOpenQuiver,
@@ -137,6 +138,7 @@ export function createApplicationMenuTemplate({
   onSetColorTheme: (theme: ColorThemePreference) => void
   onSetMathConversion: (mode: MathConversionPreference) => void
   onSetLocale: (locale: LocalePreference) => void
+  onOpenSettings: () => void
   onOpenTemplateGallery: () => void
   onOpenTemplate: (template: TemplateRecentEntry) => void
   onOpenQuiver: () => void
@@ -240,7 +242,21 @@ export function createApplicationMenuTemplate({
       ? [
           {
             label: appName,
-            submenu: [{ role: 'about' }, { type: 'separator' }, { role: 'quit' }]
+            submenu: [
+              { role: 'about' },
+              { type: 'separator' },
+              {
+                label: translate(locale, 'menu.settings'),
+                accelerator: 'CmdOrCtrl+,',
+                click: onOpenSettings
+              },
+              { type: 'separator' },
+              { role: 'hide' },
+              { role: 'hideOthers' },
+              { role: 'unhide' },
+              { type: 'separator' },
+              { role: 'quit' }
+            ]
           } satisfies MenuItemConstructorOptions
         ]
       : []),
@@ -312,6 +328,13 @@ export function createApplicationMenuTemplate({
           ]
         },
         { type: 'separator' },
+        ...(platform === 'darwin'
+          ? []
+          : [{
+              label: translate(locale, 'menu.settings'),
+              accelerator: 'CmdOrCtrl+,',
+              click: onOpenSettings
+            }, { type: 'separator' }] satisfies MenuItemConstructorOptions[]),
         { role: platform === 'darwin' ? 'close' : 'quit' }
       ]
     },

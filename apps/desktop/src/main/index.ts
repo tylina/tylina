@@ -293,8 +293,7 @@ ipcMain.handle(
   (_event, value: unknown) => {
     const display = normalizeWhitespaceHintDisplay(value)
     if (display && display !== whitespaceHintDisplay) {
-      whitespaceHintDisplay = display
-      void refreshApplicationMenu()
+      setWhitespaceHintDisplay(display)
     }
   }
 )
@@ -303,17 +302,14 @@ ipcMain.handle(
   (_event, value: unknown) => {
     const theme = normalizeColorThemePreference(value)
     if (theme && theme !== colorTheme) {
-      colorTheme = theme
-      nativeTheme.themeSource = theme
-      void refreshApplicationMenu()
+      setColorTheme(theme)
     }
   }
 )
 ipcMain.handle(EDITOR_SETTINGS_CHANNELS.updateLocale, (_event, value: unknown) => {
   const locale = normalizeLocalePreference(value)
   if (locale && locale !== localePreference) {
-    localePreference = locale
-    void refreshApplicationMenu()
+    setLocalePreference(locale)
   }
 })
 ipcMain.handle(
@@ -321,8 +317,7 @@ ipcMain.handle(
   (_event, value: unknown) => {
     const mode = normalizeMathConversionPreference(value)
     if (mode && mode !== mathConversion) {
-      mathConversion = mode
-      void refreshApplicationMenu()
+      setMathConversion(mode)
     }
   }
 )
@@ -331,8 +326,7 @@ ipcMain.handle(
   (_event, value: unknown) => {
     const mode = normalizeDocumentBlockControlMode(value)
     if (mode && mode !== documentBlockControlMode) {
-      documentBlockControlMode = mode
-      void refreshApplicationMenu()
+      setDocumentBlockControlMode(mode)
     }
   }
 )
@@ -341,8 +335,7 @@ ipcMain.handle(
   (_event, value: unknown) => {
     const behavior = normalizeDocumentEnterBehavior(value)
     if (behavior && behavior !== documentEnterBehavior) {
-      documentEnterBehavior = behavior
-      void refreshApplicationMenu()
+      setDocumentEnterBehavior(behavior)
     }
   }
 )
@@ -351,8 +344,7 @@ ipcMain.handle(
   (_event, value: unknown) => {
     const enabled = normalizeSmoothCaretAnimation(value)
     if (enabled !== null && enabled !== smoothCaretAnimationEnabled) {
-      smoothCaretAnimationEnabled = enabled
-      void refreshApplicationMenu()
+      setSmoothCaretAnimation(enabled)
     }
   }
 )
@@ -361,8 +353,7 @@ ipcMain.handle(
   (_event, value: unknown) => {
     const mode = normalizeExternalEditAnimationMode(value)
     if (mode !== null && mode !== externalEditAnimationMode) {
-      externalEditAnimationMode = mode
-      void refreshApplicationMenu()
+      setExternalEditAnimationMode(mode)
     }
   }
 )
@@ -511,6 +502,9 @@ async function refreshApplicationMenu(): Promise<void> {
         onSetColorTheme: setColorTheme,
         onSetMathConversion: setMathConversion,
         onSetLocale: setLocalePreference,
+        onOpenSettings: () => showRendererAction(
+          EDITOR_SETTINGS_CHANNELS.showSettings
+        ),
         onOpenTemplateGallery: () => showTemplateGallery(null),
         onOpenTemplate: (template) => showTemplateGallery({ spec: template.spec }),
         onOpenQuiver: () => showRendererAction(EDITOR_TOOLS_CHANNELS.showQuiver),

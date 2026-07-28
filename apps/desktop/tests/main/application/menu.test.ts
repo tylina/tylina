@@ -23,6 +23,7 @@ describe('application menu', () => {
     const onSetColorTheme = vi.fn()
     const onSetMathConversion = vi.fn()
     const onSetLocale = vi.fn()
+    const onOpenSettings = vi.fn()
     const onOpenTemplateGallery = vi.fn()
     const onOpenTemplate = vi.fn()
     const onOpenQuiver = vi.fn()
@@ -122,6 +123,7 @@ describe('application menu', () => {
       onSetColorTheme,
       onSetMathConversion,
       onSetLocale,
+      onOpenSettings,
       onOpenTemplateGallery,
       onOpenTemplate,
       onOpenQuiver,
@@ -198,6 +200,10 @@ describe('application menu', () => {
     expect(onOpenWorkspaceItem).toHaveBeenNthCalledWith(1, 'file')
     expect(onOpenWorkspaceItem).toHaveBeenNthCalledWith(2, 'workspace')
     expect(fileItems.at(-1)?.role).toBe('quit')
+    const settingsItem = fileItems.find((item) => item.label === 'Settings…')
+    settingsItem?.click?.({} as never, undefined as never, {} as never)
+    expect(settingsItem?.accelerator).toBe('CmdOrCtrl+,')
+    expect(onOpenSettings).toHaveBeenCalledOnce()
     const historyItem = fileItems.find((item) => item.label === 'Version History…')
     historyItem?.click?.({} as never, undefined as never, {} as never)
     expect(historyItem?.enabled).toBe(true)

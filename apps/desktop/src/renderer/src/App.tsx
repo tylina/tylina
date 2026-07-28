@@ -94,6 +94,7 @@ import { EditorInteractionShell } from './workspace/editor-interaction-shell'
 import { createSelectedVisualStructure } from './document/selected-visual-structure'
 import { useWorkspaceAgentSelectionBridge } from './workspace-agent/selection-context'
 import { useWorkspaceAgentWorkspaceContext } from './workspace-agent/use-attachment-candidates'
+import { AppSettingsSurface } from './settings/surface'
 export function App({
   initialEditorState,
   editorSourceRuntime
@@ -151,8 +152,7 @@ export function App({
   const documentEnterBehavior = useDocumentEnterBehavior(editorSettings)
   const smoothCaretAnimationEnabled = useSmoothCaretAnimation(editorSettings)
   const externalEditAnimationMode = useExternalEditAnimationMode(editorSettings)
-  const { mode: mathConversionMode, setMode: setMathConversionMode } =
-    useMathConversionPreference(editorSettings)
+  const { mode: mathConversionMode, setMode: setMathConversionMode } = useMathConversionPreference(editorSettings)
   const [isTemplateGalleryOpen, setIsTemplateGalleryOpen] = useState(false)
   const [isWorkspaceTerminalMaximized, setIsWorkspaceTerminalMaximized] = useState(false)
   const [isWorkspaceTerminalOpen, setIsWorkspaceTerminalOpen] = useState(false)
@@ -982,6 +982,7 @@ export function App({
           onInsert={symbolPaletteController.insertSymbol}
         />
       ) : null}
+      <AppSettingsSurface api={editorSettings} />
       <QuickExportNotice notice={exportController.quickExportNotice} />
       <ImagePasteNotice notice={imagePasteController.notice} />
       <WorkspaceSaveNotice

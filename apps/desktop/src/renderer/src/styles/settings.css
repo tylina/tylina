@@ -1,0 +1,490 @@
+.appSettingsOverlay {
+  position: fixed;
+  z-index: 120;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  color: var(--tylina-text);
+  background: color-mix(in srgb, var(--tylina-surface) 82%, transparent);
+  backdrop-filter: blur(10px);
+  font-family: var(--tylina-font-ui);
+}
+
+.appSettingsWindow {
+  display: grid;
+  width: min(940px, calc(100vw - 48px));
+  height: min(700px, calc(100vh - 48px));
+  min-height: 430px;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  overflow: hidden;
+  border: 0.5px solid var(--tylina-border);
+  border-radius: 13px;
+  background: var(--tylina-surface);
+  box-shadow: 0 20px 58px rgb(15 23 42 / 18%);
+}
+
+.appSettingsHeader {
+  display: grid;
+  min-height: 68px;
+  grid-template-columns: 34px minmax(160px, 1fr) minmax(220px, 300px) 32px;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-bottom: 0.5px solid var(--tylina-border-subtle);
+}
+
+.appSettingsHeaderIcon {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border-radius: 8px;
+  color: var(--tylina-text-muted);
+  background: var(--tylina-surface-subtle);
+}
+
+.appSettingsHeader h1,
+.appSettingsHeader p {
+  margin: 0;
+}
+
+.appSettingsHeader h1 {
+  font-size: 14px;
+  font-weight: 660;
+  line-height: 1.25;
+}
+
+.appSettingsHeader p {
+  margin-top: 2px;
+  overflow: hidden;
+  color: var(--tylina-text-muted);
+  font-size: 10px;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.appSettingsSearch {
+  display: grid;
+  height: 34px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px;
+  padding: 0 8px;
+  border: 0.5px solid var(--tylina-border);
+  border-radius: 8px;
+  color: var(--tylina-text-muted);
+  background: var(--tylina-surface-subtle);
+}
+
+.appSettingsSearch:focus-within {
+  border-color: var(--tylina-border-focus);
+  background: var(--tylina-surface);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--tylina-accent) 9%, transparent);
+}
+
+.appSettingsSearch input {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  color: var(--tylina-text);
+  font: inherit;
+  font-size: 11px;
+  background: transparent;
+}
+
+.appSettingsSearch input::placeholder {
+  color: var(--tylina-text-faint);
+}
+
+.appSettingsSearch button,
+.appSettingsClose {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  color: var(--tylina-text-muted);
+  background: transparent;
+}
+
+.appSettingsSearch button {
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+}
+
+.appSettingsSearch button:hover,
+.appSettingsClose:hover {
+  color: var(--tylina-text);
+  background: var(--tylina-surface-hover);
+}
+
+.appSettingsClose {
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+}
+
+.appSettingsBody {
+  display: grid;
+  min-height: 0;
+  grid-template-columns: 196px minmax(0, 1fr);
+}
+
+.appSettingsNavigation {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  gap: 2px;
+  padding: 11px 9px;
+  overflow-y: auto;
+  border-right: 0.5px solid var(--tylina-border-subtle);
+  background: var(--tylina-surface-subtle);
+}
+
+.appSettingsNavigation > button {
+  display: grid;
+  width: 100%;
+  min-height: 34px;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 7px;
+  border: 0;
+  border-radius: 7px;
+  color: var(--tylina-text-muted);
+  text-align: left;
+  background: transparent;
+}
+
+.appSettingsNavigation > button:hover,
+.appSettingsNavigation > button[data-active='true'] {
+  color: var(--tylina-text);
+  background: var(--tylina-surface-active);
+}
+
+.appSettingsNavigation > button:focus-visible,
+.appSettingsClose:focus-visible,
+.appSettingsChoices button:focus-visible,
+.appSettingsSwitch:focus-visible,
+.appSettingsItemControl select:focus-visible {
+  outline: 1px solid var(--tylina-border-focus);
+  outline-offset: 1px;
+}
+
+.appSettingsNavigation > button > span:first-child {
+  display: grid;
+  place-items: center;
+}
+
+.appSettingsNavigation > button > span:nth-child(2) {
+  overflow: hidden;
+  font-size: 11px;
+  font-weight: 520;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.appSettingsNavigationArrow {
+  opacity: 0;
+}
+
+.appSettingsNavigation > button[data-active='true'] .appSettingsNavigationArrow {
+  opacity: 0.65;
+}
+
+.appSettingsContent {
+  min-width: 0;
+  min-height: 0;
+  padding: 18px 20px 30px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.appSettingsContentHeading {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  margin: 0 0 15px;
+  color: var(--tylina-text);
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.appSettingsContentHeading small {
+  color: var(--tylina-text-faint);
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.appSettingsSection + .appSettingsSection {
+  margin-top: 22px;
+}
+
+.appSettingsSection > h2 {
+  margin: 0 0 7px 2px;
+  color: var(--tylina-text-muted);
+  font-size: 10px;
+  font-weight: 620;
+  letter-spacing: 0.02em;
+}
+
+.appSettingsGroup {
+  overflow: hidden;
+  border: 0.5px solid var(--tylina-border-subtle);
+  border-radius: 10px;
+  background: var(--tylina-surface-raised);
+}
+
+.appSettingsItem {
+  display: grid;
+  min-height: 70px;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px;
+}
+
+.appSettingsItem + .appSettingsItem {
+  border-top: 0.5px solid var(--tylina-border-subtle);
+}
+
+.appSettingsItem[data-informational='true'] {
+  min-height: 82px;
+}
+
+.appSettingsItemIcon {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border-radius: 8px;
+  color: var(--tylina-text-muted);
+  background: var(--tylina-surface-subtle);
+}
+
+.appSettingsItemText {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.appSettingsItemText strong {
+  font-size: 11px;
+  font-weight: 620;
+}
+
+.appSettingsItemText small {
+  max-width: 510px;
+  color: var(--tylina-text-muted);
+  font-size: 9px;
+  line-height: 1.45;
+}
+
+.appSettingsStatusBadge {
+  display: inline-flex;
+  width: max-content;
+  align-items: center;
+  gap: 5px;
+  margin-top: 5px;
+  padding: 3px 7px;
+  border-radius: 999px;
+  color: var(--tylina-text-secondary, var(--tylina-text));
+  font-size: 9px;
+  background: var(--tylina-surface-subtle);
+}
+
+.appSettingsItemControl {
+  min-width: 0;
+}
+
+.appSettingsChoices {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: 7px;
+  background: var(--tylina-surface-subtle);
+}
+
+.appSettingsChoices button {
+  min-height: 27px;
+  padding: 3px 9px;
+  border: 0;
+  border-radius: 5px;
+  color: var(--tylina-text-muted);
+  font: inherit;
+  font-size: 9px;
+  white-space: nowrap;
+  background: transparent;
+}
+
+.appSettingsChoices button[aria-pressed='true'] {
+  color: var(--tylina-text);
+  background: var(--tylina-surface);
+  box-shadow: 0 1px 3px rgb(15 23 42 / 9%);
+}
+
+.appSettingsChoices button:hover:not(:disabled):not([aria-pressed='true']) {
+  color: var(--tylina-text);
+  background: var(--tylina-surface-hover);
+}
+
+.appSettingsItemControl select {
+  width: min(190px, 32vw);
+  height: 31px;
+  padding: 3px 28px 3px 9px;
+  border: 0.5px solid var(--tylina-border);
+  border-radius: 7px;
+  color: var(--tylina-text);
+  font: inherit;
+  font-size: 9px;
+  background: var(--tylina-surface);
+}
+
+.appSettingsChoices button:disabled,
+.appSettingsItemControl select:disabled,
+.appSettingsSwitch:disabled {
+  opacity: 0.55;
+}
+
+.appSettingsSwitch {
+  position: relative;
+  width: 34px;
+  height: 20px;
+  padding: 2px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--tylina-surface-active);
+}
+
+.appSettingsSwitch > span {
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--tylina-surface);
+  box-shadow: 0 1px 3px rgb(15 23 42 / 22%);
+  transition: transform 130ms ease;
+}
+
+.appSettingsSwitch[aria-checked='true'] {
+  background: var(--tylina-accent);
+}
+
+.appSettingsSwitch[aria-checked='true'] > span {
+  transform: translateX(14px);
+}
+
+.appSettingsError {
+  margin-bottom: 12px;
+  padding: 8px 10px;
+  border-radius: 7px;
+  color: var(--tylina-danger);
+  font-size: 10px;
+  background: color-mix(in srgb, var(--tylina-danger) 8%, transparent);
+}
+
+.appSettingsEmpty {
+  display: grid;
+  min-height: 220px;
+  place-items: center;
+  align-content: center;
+  gap: 9px;
+  color: var(--tylina-text-faint);
+  font-size: 10px;
+}
+
+.appSettingsFooter {
+  display: flex;
+  min-height: 36px;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  padding: 7px 14px;
+  border-top: 0.5px solid var(--tylina-border-subtle);
+  color: var(--tylina-text-faint);
+  font-size: 9px;
+}
+
+@media (max-width: 760px) {
+  .appSettingsOverlay {
+    padding: 12px;
+  }
+
+  .appSettingsWindow {
+    width: calc(100vw - 24px);
+    height: calc(100vh - 24px);
+  }
+
+  .appSettingsHeader {
+    grid-template-columns: 30px minmax(0, 1fr) 32px;
+  }
+
+  .appSettingsHeader > span:nth-child(2) p {
+    display: none;
+  }
+
+  .appSettingsSearch {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .appSettingsBody {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .appSettingsNavigation {
+    flex-direction: row;
+    padding: 7px 8px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border-right: 0;
+    border-bottom: 0.5px solid var(--tylina-border-subtle);
+  }
+
+  .appSettingsNavigation > button {
+    width: auto;
+    min-width: max-content;
+    grid-template-columns: 18px auto;
+    padding-right: 10px;
+  }
+
+  .appSettingsNavigationArrow {
+    display: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .appSettingsContent {
+    padding: 14px 12px 24px;
+  }
+
+  .appSettingsItem {
+    grid-template-columns: 28px minmax(0, 1fr);
+  }
+
+  .appSettingsItemControl {
+    grid-column: 1 / -1;
+    justify-self: stretch;
+    padding-left: 38px;
+  }
+
+  .appSettingsChoices {
+    width: 100%;
+  }
+
+  .appSettingsChoices button {
+    flex: 1 1 auto;
+  }
+
+  .appSettingsItemControl select {
+    width: 100%;
+  }
+
+  .appSettingsSwitch {
+    margin-left: auto;
+  }
+}
