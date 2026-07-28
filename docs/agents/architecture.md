@@ -675,10 +675,23 @@ Undo history 记录 source/resource action，而不是 SVG、DOM、preview 或�
 - 单次 snapshot 最多 8 MiB canonical text、2048 个已加载文件和 64 KiB path data；超限时 renderer 不把正文跨 IPC 发送。
   每个 workspace 最多保留 50 个版本和 64 MiB 对象/manifest，全局 History 最多 512 MiB；超限时优先保留最新版本和最早可用版本，再清理中间版本或最久未活动 workspace；
 - 版本索引和 snapshot 必须经过 workspace-root/path 校验并原子写入；工作区切换、异步 list/read 和 record 使用 root/generation 隔离，旧结果不能进入新 workspace；
-- 查看历史是只读操作。恢复版本时，renderer 生成一个带当前 revision/file version 的 Monaco atomic workspace edit；
+- 查看历史是只读操作。Visual Diff 用已校验 snapshot text、当前 resource 与原 workspace root access
+  构造隔离的历史 workspace，分别进行真实编译；
+  再通过同一 revision 的 provider structural range 与 batch mapping
+  标记旧页面删除区域和新页面增加区域。
+  编译页面、range 和 boxes 都是 derived view state，
+  不进入 canonical source、Monaco、Version History 或持久化；
+  也不能从 SVG、DOM、函数名、source 字符形状或可见文字反推。
+  非 `.typ`、真实编译或 mapping 不可用、
+  两版渲染相同，或者没有 provider-confirmed visible boxes 时只允许 Source Diff；
+  新增或删除文件把缺少的一侧建模为 absent，不能编译另一个 main 作为替代；
+- Source Diff 始终从两个已校验 snapshot 的 exact text 生成并可切换。恢复版本时，
+  renderer 生成一个带当前 revision/file version 的 Monaco atomic workspace edit；
   正文替换与 canonical text file 的创建、删除共用一个不可拆分的 history element。
-  被移出当前 file set 的 model 只由该 element 暂时保留，Undo/Redo 原子切换 file set、main fallback 和正文，再同步推进 canonical source、
-  compile 与异步 autosave；外部 baseline 一旦改变 file set 就使该 element 整体失效，不能用 baseline replace 冒充恢复；
+  被移出当前 file set 的 model 只由该 element 暂时保留；
+  Undo/Redo 原子切换 file set、main fallback 和正文，
+  再同步推进 canonical source、compile 与异步 autosave；
+  外部 baseline 一旦改变 file set 就使该 element 整体失效，不能用 baseline replace 冒充恢复；
 - Version History 不记录 binary resource，因此恢复不会复制、删除或回滚图片、字体等 bytes。
   目标文本路径与当前 resource 冲突、manifest 缺少有效 main 等情况只允许查看，不能落地恢复。
 

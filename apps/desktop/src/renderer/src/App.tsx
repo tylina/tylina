@@ -961,6 +961,7 @@ export function App({
       />
       <ConnectedWorkspaceHistoryRuntime
         api={workspaceHistory}
+        documentIntelligence={documentIntelligence}
         state={editorState}
         stateRef={editorStateRef}
         setState={setEditorState}

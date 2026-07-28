@@ -23,11 +23,25 @@ export interface ExternalEditTransitionPlan {
   changedSourceUnits: number
 }
 
+export interface DocumentVisualDiffPlan {
+  beforeRanges: ExternalEditTransitionFocus[]
+  afterRanges: ExternalEditTransitionFocus[]
+  changedSourceUnits: number
+}
+
 interface StructuralUnit {
   node: DocumentNode
   startOffset: number
   endOffset: number
   signature: string
+}
+
+interface StructuralChangePlan {
+  beforeUnits: StructuralUnit[]
+  afterUnits: StructuralUnit[]
+  removedUnits: StructuralUnit[]
+  addedUnits: StructuralUnit[]
+  changedSourceUnits: number
 }
 
 const DEFAULT_MAX_FRAMES = 8
@@ -60,8 +74,17 @@ export function createExternalEditTransitionPlan({
     return { frames: [], changedSourceUnits: 0 }
   }
 
-  const beforeUnits = createStructuralUnits(beforeSource, beforeNodes)
-  const afterUnits = createStructuralUnits(afterSource, afterNodes)
+  const changes = createStructuralChangePlan({
+    beforeSource,
+    afterSource,
+    beforeNodes,
+    afterNodes
+  })
+  const {
+    beforeUnits,
+    afterUnits,
+    changedSourceUnits
+  } = changes
   if (beforeUnits.length === 0 && afterUnits.length === 0) {
     return {
       frames: [{
@@ -74,26 +97,14 @@ export function createExternalEditTransitionPlan({
           endOffset: 0
         }
       }],
-      changedSourceUnits: countChangedSourceUnits(beforeSource, afterSource)
+      changedSourceUnits
     }
   }
 
-  const matches = createOrderedUnitMatches(beforeUnits, afterUnits)
-  const matchedBefore = new Set(matches.map(([beforeIndex]) => beforeIndex))
-  const matchedAfter = new Set(matches.map(([, afterIndex]) => afterIndex))
-  const removedUnits = beforeUnits
-    .filter((_, index) => !matchedBefore.has(index))
+  const removedUnits = [...changes.removedUnits]
     .sort((left, right) => right.startOffset - left.startOffset)
-  const addedUnits = afterUnits
-    .filter((_, index) => !matchedAfter.has(index))
+  const addedUnits = [...changes.addedUnits]
     .sort((left, right) => left.startOffset - right.startOffset)
-  const changedSourceUnits = Math.max(
-    countChangedSourceUnits(beforeSource, afterSource),
-    [...removedUnits, ...addedUnits].reduce(
-      (total, unit) => total + unit.endOffset - unit.startOffset,
-      0
-    )
-  )
 
   if (removedUnits.length === 0 && addedUnits.length === 0) {
     return {
@@ -234,6 +245,83 @@ export function createExternalEditTransitionPlan({
   }
 
   return { frames, changedSourceUnits }
+}
+
+export function createDocumentVisualDiffPlan({
+  beforeSource,
+  afterSource,
+  beforeNodes,
+  afterNodes
+}: {
+  beforeSource: string
+  afterSource: string
+  beforeNodes: readonly DocumentNode[]
+  afterNodes: readonly DocumentNode[]
+}): DocumentVisualDiffPlan {
+  if (beforeSource === afterSource) {
+    return {
+      beforeRanges: [],
+      afterRanges: [],
+      changedSourceUnits: 0
+    }
+  }
+
+  const changes = createStructuralChangePlan({
+    beforeSource,
+    afterSource,
+    beforeNodes,
+    afterNodes
+  })
+  return {
+    beforeRanges: changes.removedUnits.map(createStructuralUnitFocus),
+    afterRanges: changes.addedUnits.map(createStructuralUnitFocus),
+    changedSourceUnits: changes.changedSourceUnits
+  }
+}
+
+function createStructuralChangePlan({
+  beforeSource,
+  afterSource,
+  beforeNodes,
+  afterNodes
+}: {
+  beforeSource: string
+  afterSource: string
+  beforeNodes: readonly DocumentNode[]
+  afterNodes: readonly DocumentNode[]
+}): StructuralChangePlan {
+  const beforeUnits = createStructuralUnits(beforeSource, beforeNodes)
+  const afterUnits = createStructuralUnits(afterSource, afterNodes)
+  const matches = createOrderedUnitMatches(beforeUnits, afterUnits)
+  const matchedBefore = new Set(matches.map(([beforeIndex]) => beforeIndex))
+  const matchedAfter = new Set(matches.map(([, afterIndex]) => afterIndex))
+  const removedUnits = beforeUnits.filter((_, index) => !matchedBefore.has(index))
+  const addedUnits = afterUnits.filter((_, index) => !matchedAfter.has(index))
+
+  return {
+    beforeUnits,
+    afterUnits,
+    removedUnits,
+    addedUnits,
+    changedSourceUnits: Math.max(
+      countChangedSourceUnits(beforeSource, afterSource),
+      [...removedUnits, ...addedUnits].reduce(
+        (total, unit) => total + unit.endOffset - unit.startOffset,
+        0
+      )
+    )
+  }
+}
+
+function createStructuralUnitFocus(
+  unit: StructuralUnit
+): ExternalEditTransitionFocus {
+  return {
+    kind: unit.node.kind,
+    preview: unit.node.preview,
+    startOffset: unit.startOffset,
+    endOffset: unit.endOffset
+  }
 }
 
 function countChangedSourceUnits(beforeSource: string, afterSource: string): number {

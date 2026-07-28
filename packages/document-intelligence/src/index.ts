@@ -72,9 +72,11 @@ export interface DocumentNode {
 }
 
 export {
+  createDocumentVisualDiffPlan,
   createExternalEditTransitionPlan
 } from './external-edit-transition'
 export type {
+  DocumentVisualDiffPlan,
   ExternalEditTransitionAdditionStyle,
   ExternalEditTransitionFocus,
   ExternalEditTransitionFrame,

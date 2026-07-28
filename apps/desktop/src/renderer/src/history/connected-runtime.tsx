@@ -1,6 +1,7 @@
 import type { Dispatch, JSX, MutableRefObject, SetStateAction } from 'react'
 
 import type { WorkspaceHistoryApi } from '../../../shared/workspace-history'
+import type { TylinaApi } from '../../../shared/document-intelligence'
 import type { EditorState } from '../editor/state'
 import type { MonacoWorkspaceSourceRepository } from '../editor/source-repository/monaco-workspace-source-repository'
 import { clearWorkspaceHistoryRestoreFeedback } from './model'
@@ -8,6 +9,7 @@ import { WorkspaceHistoryRuntime } from './runtime'
 
 export function ConnectedWorkspaceHistoryRuntime({
   api,
+  documentIntelligence,
   state,
   stateRef,
   setState,
@@ -18,6 +20,7 @@ export function ConnectedWorkspaceHistoryRuntime({
   recoveryRequired
 }: {
   api: WorkspaceHistoryApi | undefined
+  documentIntelligence?: TylinaApi['documentIntelligence']
   state: EditorState
   stateRef: MutableRefObject<EditorState>
   setState: Dispatch<SetStateAction<EditorState>>
@@ -30,6 +33,7 @@ export function ConnectedWorkspaceHistoryRuntime({
   return (
     <WorkspaceHistoryRuntime
       api={api}
+      documentIntelligence={documentIntelligence}
       workspace={state.workspace}
       repository={repository}
       available={available}

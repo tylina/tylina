@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 
 import {
+  createDocumentVisualDiffPlan,
   createExternalEditTransitionPlan,
   type DocumentNode,
   type DocumentNodeKind
@@ -9,6 +10,87 @@ import {
 const filePath = '/workspace/main.typ'
 
 describe('external edit transition planning', () => {
+  test('describes the provider-confirmed ranges for a rendered before-and-after diff', () => {
+    const beforeSource = '= Title\n\nOld paragraph.\n\nRemoved paragraph.\n'
+    const afterSource = '= Title\n\nNew paragraph.\n\nAdded paragraph.\n'
+    const beforeNodes = [
+      node('heading', beforeSource, '= Title'),
+      node('paragraph', beforeSource, 'Old paragraph.'),
+      node('paragraph', beforeSource, 'Removed paragraph.')
+    ]
+    const afterNodes = [
+      node('heading', afterSource, '= Title'),
+      node('paragraph', afterSource, 'New paragraph.'),
+      node('paragraph', afterSource, 'Added paragraph.')
+    ]
+
+    const plan = createDocumentVisualDiffPlan({
+      beforeSource,
+      afterSource,
+      beforeNodes,
+      afterNodes
+    })
+
+    expect(plan.beforeRanges.map((range) => ({
+      kind: range.kind,
+      source: beforeSource.slice(range.startOffset, range.endOffset)
+    }))).toEqual([
+      { kind: 'paragraph', source: 'Old paragraph.' },
+      { kind: 'paragraph', source: 'Removed paragraph.' }
+    ])
+    expect(plan.afterRanges.map((range) => ({
+      kind: range.kind,
+      source: afterSource.slice(range.startOffset, range.endOffset)
+    }))).toEqual([
+      { kind: 'paragraph', source: 'New paragraph.' },
+      { kind: 'paragraph', source: 'Added paragraph.' }
+    ])
+  })
+
+  test('shows an exact moved block on both rendered sides', () => {
+    const beforeSource = 'First\n\nMoved\n\nLast\n'
+    const afterSource = 'Moved\n\nFirst\n\nLast\n'
+    const beforeNodes = [
+      node('paragraph', beforeSource, 'First'),
+      node('paragraph', beforeSource, 'Moved'),
+      node('paragraph', beforeSource, 'Last')
+    ]
+    const afterNodes = [
+      node('paragraph', afterSource, 'Moved'),
+      node('paragraph', afterSource, 'First'),
+      node('paragraph', afterSource, 'Last')
+    ]
+
+    const plan = createDocumentVisualDiffPlan({
+      beforeSource,
+      afterSource,
+      beforeNodes,
+      afterNodes
+    })
+
+    expect(plan.beforeRanges.map((range) =>
+      beforeSource.slice(range.startOffset, range.endOffset)
+    )).toEqual(['Moved'])
+    expect(plan.afterRanges.map((range) =>
+      afterSource.slice(range.startOffset, range.endOffset)
+    )).toEqual(['Moved'])
+  })
+
+  test('reports source-only changes without inventing rendered ranges', () => {
+    const plan = createDocumentVisualDiffPlan({
+      beforeSource: '#set text(size: 10pt)\n',
+      afterSource: '#set text(size: 11pt)\n',
+      beforeNodes: [],
+      afterNodes: []
+    })
+
+    expect(plan).toEqual({
+      beforeRanges: [],
+      afterRanges: [],
+      changedSourceUnits: 2
+    })
+  })
+
   test('removes changed AST blocks from the bottom before adding replacements', () => {
     const beforeSource = '= Title\n\nFirst paragraph.\n\nSecond paragraph.\n'
     const afterSource = '= Title\n\nFirst paragraph changed.\n\nThird paragraph.\n'

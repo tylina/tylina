@@ -3,8 +3,12 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { createWorkspaceState } from '@tylina/document-intelligence'
+import {
+  createWorkspaceState,
+  type DocumentNode
+} from '@tylina/document-intelligence'
 
+import type { TylinaApi } from '../../../src/shared/document-intelligence'
 import type {
   WorkspaceHistoryApi,
   WorkspaceHistoryEntry,
@@ -262,6 +266,112 @@ describe('Workspace History runtime', () => {
       files: { '/workspace/main.typ': '= Preserved\n' }
     }))
   })
+
+  test('defaults to real rendered previews and keeps source diff selectable', async () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath: '/workspace/main.typ',
+      files: { '/workspace/main.typ': '= Current workspace\n' }
+    })
+    const sourceRuntime = new EditorSourceRuntime({ workspace })
+    sourceRuntimes.push(sourceRuntime)
+    const version = createVisualHistoryVersion({
+      beforeSource: '= Before\n\nOld body.\n',
+      afterSource: '= After\n\nNew body.\n'
+    })
+    const api = createHistoryApi(version)
+    const documentIntelligence = createVisualHistoryProvider()
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    roots.push(root)
+
+    await act(async () => {
+      root.render(
+        <WorkspaceHistoryRuntime
+          api={api}
+          documentIntelligence={documentIntelligence}
+          workspace={workspace}
+          repository={sourceRuntime.repository}
+          available
+          openRequestId={1}
+          canRestore
+          onRestoreApplied={() => undefined}
+        />
+      )
+      await flushPromises()
+    })
+
+    expect(document.querySelector('[data-testid="history-visual-diff"]')).not.toBeNull()
+    expect(document.querySelectorAll('[data-testid^="history-visual-diff-page-"]'))
+      .toHaveLength(2)
+    expect(document.querySelector('[data-testid="history-visual-diff-box-before"]'))
+      .not.toBeNull()
+    expect(document.querySelector('[data-testid="history-visual-diff-box-after"]'))
+      .not.toBeNull()
+
+    const sourceDiffButton = [...document.querySelectorAll('button')].find(
+      (button) => button.textContent === 'Source diff'
+    )
+    act(() => sourceDiffButton?.click())
+    expect(document.querySelector('[data-testid="history-visual-diff"]')).toBeNull()
+    expect(document.querySelector('.workspaceHistoryDiff')?.textContent).toContain('Old body.')
+    expect(document.querySelector('.workspaceHistoryDiff')?.textContent).toContain('New body.')
+
+    const visualDiffButton = [...document.querySelectorAll('button')].find(
+      (button) => button.textContent === 'Visual diff'
+    )
+    act(() => visualDiffButton?.click())
+    expect(document.querySelector('[data-testid="history-visual-diff"]')).not.toBeNull()
+  })
+
+  test('locks source diff when no changed range maps to the rendered document', async () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath: '/workspace/main.typ',
+      files: { '/workspace/main.typ': '= Current workspace\n' }
+    })
+    const sourceRuntime = new EditorSourceRuntime({ workspace })
+    sourceRuntimes.push(sourceRuntime)
+    const version = createVisualHistoryVersion({
+      beforeSource: '#set text(size: 10pt)\n',
+      afterSource: '#set text(size: 11pt)\n'
+    })
+    const api = createHistoryApi(version)
+    const documentIntelligence = createVisualHistoryProvider({
+      nodes: false,
+      boxes: false
+    })
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    roots.push(root)
+
+    await act(async () => {
+      root.render(
+        <WorkspaceHistoryRuntime
+          api={api}
+          documentIntelligence={documentIntelligence}
+          workspace={workspace}
+          repository={sourceRuntime.repository}
+          available
+          openRequestId={1}
+          canRestore
+          onRestoreApplied={() => undefined}
+        />
+      )
+      await flushPromises()
+    })
+
+    const visualDiffButton = [...document.querySelectorAll('button')].find(
+      (button) => button.textContent === 'Visual diff'
+    )
+    expect(visualDiffButton?.disabled).toBe(true)
+    expect(document.querySelector('.workspaceHistoryDiff')).not.toBeNull()
+    expect(document.querySelector('[data-testid="history-visual-diff"]')).toBeNull()
+    expect(document.querySelector('.workspaceHistoryViewReason')?.textContent)
+      .toContain('No visible document regions could be mapped')
+  })
 })
 
 function createEmptyHistoryApi(): WorkspaceHistoryApi & { record: ReturnType<typeof vi.fn> } {
@@ -273,8 +383,119 @@ function createEmptyHistoryApi(): WorkspaceHistoryApi & { record: ReturnType<typ
   }
 }
 
+function createHistoryApi(
+  version: WorkspaceHistoryVersion
+): WorkspaceHistoryApi & { record: ReturnType<typeof vi.fn> } {
+  return {
+    record: vi.fn().mockResolvedValue(null),
+    list: vi.fn().mockResolvedValue([version.entry]),
+    read: vi.fn().mockResolvedValue(version),
+    onShow: () => () => undefined
+  }
+}
+
+function createVisualHistoryVersion({
+  beforeSource,
+  afterSource
+}: {
+  beforeSource: string
+  afterSource: string
+}): WorkspaceHistoryVersion {
+  const path = '/workspace/main.typ'
+  return {
+    entry: {
+      id: '2000-bbbbbbbbbbbb',
+      createdAt: 2_000,
+      updatedAt: 2_000,
+      sourceRevision: 2,
+      mainFilePath: path,
+      contentHash: 'b'.repeat(64),
+      changes: [{
+        path,
+        kind: 'modified',
+        addedLines: 2,
+        removedLines: 2
+      }]
+    },
+    files: { [path]: afterSource },
+    previousFiles: { [path]: beforeSource }
+  }
+}
+
+type VisualHistoryProvider = Pick<
+  TylinaApi['documentIntelligence'],
+  'compileToSvgPages' | 'documentNodes' | 'renderedSelectionBoxesForSourceRanges'
+>
+
+function createVisualHistoryProvider({
+  nodes = true,
+  boxes = true
+}: {
+  nodes?: boolean
+  boxes?: boolean
+} = {}): VisualHistoryProvider {
+  return {
+    compileToSvgPages: vi.fn(async ({ workspace }) => {
+      const source = workspace.files[workspace.mainFilePath]?.contents ?? ''
+      return [{
+        pageIndex: 0,
+        pageSize: { width: 320, height: 220 },
+        pageOffset: { x: 0, y: 0 },
+        svg:
+          '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="220">' +
+          `<text>${source}</text></svg>`
+      }]
+    }),
+    documentNodes: vi.fn(async ({ workspace, filePath }) => {
+      if (!nodes) return []
+      const source = workspace.files[filePath]?.contents
+      if (!source) return []
+      return [createDocumentNode(source, filePath)]
+    }),
+    renderedSelectionBoxesForSourceRanges: vi.fn(async ({
+      ranges
+    }: {
+      ranges: Array<unknown>
+    }) =>
+      ranges.map((_, index) => boxes
+        ? [{
+            pageIndex: 0,
+            x: 24,
+            y: 28 + index * 36,
+            width: 180,
+            height: 24
+          }]
+        : [])
+    )
+  }
+}
+
+function createDocumentNode(source: string, filePath: string): DocumentNode {
+  return {
+    id: `paragraph:${source.length}`,
+    sourceRevision: 0,
+    moveScope: 'root',
+    kind: 'paragraph',
+    preview: source.trim(),
+    range: {
+      filePath,
+      start: { path: filePath, offset: 0, line: 0, column: 0 },
+      end: {
+        path: filePath,
+        offset: source.length,
+        line: source.split('\n').length - 1,
+        column: 0
+      }
+    },
+    movable: true,
+    duplicable: true,
+    insertableBelow: true,
+    children: []
+  }
+}
+
 async function flushPromises(): Promise<void> {
-  await Promise.resolve()
-  await Promise.resolve()
-  await Promise.resolve()
+  for (let index = 0; index < 12; index += 1) {
+    await Promise.resolve()
+  }
 }

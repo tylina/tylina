@@ -9,10 +9,13 @@ import type {
 } from '../../../shared/workspace-history'
 import type { MonacoWorkspaceSourceRepository } from '../editor/source-repository/monaco-workspace-source-repository'
 import { createWorkspaceHistoryRecordRequest, createWorkspaceHistoryRestorePlan } from './model'
+import { useWorkspaceHistoryVisualDiff } from './use-visual-diff'
+import type { WorkspaceHistoryVisualDiffProvider } from './visual-diff'
 import { WorkspaceHistoryModal } from './ui'
 
 export function WorkspaceHistoryRuntime({
   api,
+  documentIntelligence,
   workspace,
   repository,
   available,
@@ -22,6 +25,7 @@ export function WorkspaceHistoryRuntime({
   onRestoreApplied
 }: {
   api: WorkspaceHistoryApi | undefined
+  documentIntelligence?: WorkspaceHistoryVisualDiffProvider
   workspace: WorkspaceState
   repository: MonacoWorkspaceSourceRepository
   available: boolean
@@ -35,6 +39,7 @@ export function WorkspaceHistoryRuntime({
   const [version, setVersion] = useState<WorkspaceHistoryVersion | null>(null)
   const [selectedEntryId, setSelectedEntryId] = useState<string | null>(null)
   const [selectedFilePath, setSelectedFilePath] = useState<string | null>(null)
+  const [diffView, setDiffView] = useState<'visual' | 'source'>('visual')
   const [stage, setStage] = useState<'idle' | 'loading' | 'restoring'>('idle')
   const [message, setMessage] = useState('')
   const rootPathRef = useRef(workspace.rootPath)
@@ -56,6 +61,7 @@ export function WorkspaceHistoryRuntime({
     setSelectedEntryId(entryId)
     setVersion(null)
     setSelectedFilePath(null)
+    setDiffView('visual')
     setStage('loading')
     setMessage('')
     void api.read({ rootPath, id: entryId }).then((nextVersion) => {
@@ -200,6 +206,13 @@ export function WorkspaceHistoryRuntime({
     }
   }, [api])
 
+  const visualDiffState = useWorkspaceHistoryVisualDiff({
+    provider: documentIntelligence,
+    workspace,
+    version,
+    filePath: selectedFilePath
+  })
+
   if (!api || !isOpen) return null
 
   const restore = (): void => {
@@ -239,6 +252,8 @@ export function WorkspaceHistoryRuntime({
       version={version}
       selectedEntryId={selectedEntryId}
       selectedFilePath={selectedFilePath}
+      diffView={diffView}
+      visualDiffState={visualDiffState}
       stage={stage}
       message={message}
       onClose={() => {
@@ -246,7 +261,11 @@ export function WorkspaceHistoryRuntime({
         setIsOpen(false)
       }}
       onSelectEntry={loadVersion}
-      onSelectFile={setSelectedFilePath}
+      onSelectFile={(filePath) => {
+        setSelectedFilePath(filePath)
+        setDiffView('visual')
+      }}
+      onSelectDiffView={setDiffView}
       onRestore={restore}
     />
   )

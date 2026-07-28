@@ -1,6 +1,12 @@
 import { useEffect } from 'react'
 import type { JSX } from 'react'
-import { IconClock, IconRestore, IconX } from '@tabler/icons-react'
+import {
+  IconClock,
+  IconCode,
+  IconEye,
+  IconRestore,
+  IconX
+} from '@tabler/icons-react'
 
 import type {
   WorkspaceHistoryEntry,
@@ -9,6 +15,9 @@ import type {
 import { createWorkspacePathRelative } from '../../../shared/workspace-path'
 import { useI18n } from '../app/locale'
 import { createWorkspaceHistoryDiffLines } from './model'
+import type { WorkspaceHistoryVisualDiffState } from './use-visual-diff'
+import type { WorkspaceHistoryVisualDiffUnavailableReason } from './visual-diff'
+import { WorkspaceHistoryVisualDiffView } from './visual-diff-ui'
 
 export function WorkspaceHistoryModal({
   workspaceRootPath,
@@ -16,11 +25,14 @@ export function WorkspaceHistoryModal({
   version,
   selectedEntryId,
   selectedFilePath,
+  diffView,
+  visualDiffState,
   stage,
   message,
   onClose,
   onSelectEntry,
   onSelectFile,
+  onSelectDiffView,
   onRestore
 }: {
   workspaceRootPath: string
@@ -28,11 +40,14 @@ export function WorkspaceHistoryModal({
   version: WorkspaceHistoryVersion | null
   selectedEntryId: string | null
   selectedFilePath: string | null
+  diffView: 'visual' | 'source'
+  visualDiffState: WorkspaceHistoryVisualDiffState
   stage: 'idle' | 'loading' | 'restoring'
   message: string
   onClose(): void
   onSelectEntry(id: string): void
   onSelectFile(path: string): void
+  onSelectDiffView(view: 'visual' | 'source'): void
   onRestore(): void
 }): JSX.Element {
   const { t, locale } = useI18n()
@@ -51,9 +66,15 @@ export function WorkspaceHistoryModal({
     ? version?.previousFiles?.[selectedFilePath] ?? ''
     : ''
   const currentText = selectedFilePath ? version?.files[selectedFilePath] ?? '' : ''
-  const diffLines = selectedChange
+  const visualDiffUnavailable = visualDiffState.status === 'unavailable'
+  const activeDiffView =
+    diffView === 'source' || visualDiffUnavailable ? 'source' : 'visual'
+  const diffLines = selectedChange && activeDiffView === 'source'
     ? createWorkspaceHistoryDiffLines(previousText, currentText)
     : []
+  const visualUnavailableLabel = visualDiffUnavailable
+    ? translateVisualDiffUnavailableReason(visualDiffState.reason, t)
+    : ''
 
   return (
     <div className="editorToolOverlay" role="presentation" onMouseDown={onClose}>
@@ -126,15 +147,69 @@ export function WorkspaceHistoryModal({
                       </button>
                     ))}
                   </nav>
-                  <div className="workspaceHistoryDiff">
-                    {selectedChange ? diffLines.map((line, index) => (
-                      <div key={`${line.kind}-${index}`} data-kind={line.kind}>
-                        <span>{line.previousLine ?? ''}</span>
-                        <span>{line.currentLine ?? ''}</span>
-                        <b>{line.kind === 'added' ? '+' : line.kind === 'removed' ? '−' : ' '}</b>
-                        <code>{line.text || ' '}</code>
+                  <div className="workspaceHistoryComparison">
+                    <div className="workspaceHistoryViewBar">
+                      <div
+                        className="workspaceHistoryViewSwitch"
+                        role="tablist"
+                        aria-label={t('history.diffView')}
+                      >
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={activeDiffView === 'visual'}
+                          disabled={visualDiffUnavailable}
+                          data-active={activeDiffView === 'visual' ? 'true' : 'false'}
+                          title={visualUnavailableLabel || undefined}
+                          onClick={(event) => {
+                            event.stopPropagation()
+                            onSelectDiffView('visual')
+                          }}
+                        >
+                          <IconEye size={14} stroke={1.8} aria-hidden="true" />
+                          {t('history.visualDiff')}
+                        </button>
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={activeDiffView === 'source'}
+                          data-active={activeDiffView === 'source' ? 'true' : 'false'}
+                          onClick={(event) => {
+                            event.stopPropagation()
+                            onSelectDiffView('source')
+                          }}
+                        >
+                          <IconCode size={14} stroke={1.8} aria-hidden="true" />
+                          {t('history.sourceDiff')}
+                        </button>
                       </div>
-                    )) : (
+                      {visualUnavailableLabel ? (
+                        <span className="workspaceHistoryViewReason">
+                          {visualUnavailableLabel}
+                        </span>
+                      ) : null}
+                    </div>
+                    {selectedChange && activeDiffView === 'visual' ? (
+                      visualDiffState.status === 'available' ? (
+                        <WorkspaceHistoryVisualDiffView diff={visualDiffState.diff} />
+                      ) : (
+                        <div className="workspaceHistoryVisualLoading" role="status">
+                          <span />
+                          <p>{t('history.visualLoading')}</p>
+                        </div>
+                      )
+                    ) : selectedChange ? (
+                      <div className="workspaceHistoryDiff">
+                        {diffLines.map((line, index) => (
+                          <div key={`${line.kind}-${index}`} data-kind={line.kind}>
+                            <span>{line.previousLine ?? ''}</span>
+                            <span>{line.currentLine ?? ''}</span>
+                            <b>{line.kind === 'added' ? '+' : line.kind === 'removed' ? '−' : ' '}</b>
+                            <code>{line.text || ' '}</code>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
                       <p className="editorToolState">{t('history.selectFile')}</p>
                     )}
                   </div>
@@ -150,6 +225,20 @@ export function WorkspaceHistoryModal({
       </section>
     </div>
   )
+}
+
+function translateVisualDiffUnavailableReason(
+  reason: WorkspaceHistoryVisualDiffUnavailableReason,
+  t: ReturnType<typeof useI18n>['t']
+): string {
+  if (reason === 'not-typst') return t('history.visualUnavailable.notTypst')
+  if (reason === 'provider-unavailable') {
+    return t('history.visualUnavailable.provider')
+  }
+  if (reason === 'no-visible-changes') {
+    return t('history.visualUnavailable.noVisibleChanges')
+  }
+  return t('history.visualUnavailable.preview')
 }
 
 function formatHistoryTimestamp(timestamp: number, locale: string): string {
