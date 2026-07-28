@@ -9,6 +9,7 @@ import {
   createWorkspaceInternalDragData
 } from '../../../src/renderer/src/workspace/file-tree-model'
 import {
+  chooseWorkspaceAgent,
   createAgentApiFixture,
   createDocumentContext,
   dispatchWorkspaceDrop,
@@ -727,6 +728,7 @@ describe('workspace agent runtime', () => {
       root.render(render(1))
       await flushAgentPromises()
     })
+    await chooseWorkspaceAgent(container)
     await vi.waitFor(() => expect(fixture.api.create).toHaveBeenCalledTimes(2))
     expect(fixture.api.close).not.toHaveBeenCalled()
     expect(textarea.value).toBe('')
@@ -782,6 +784,7 @@ describe('workspace agent runtime', () => {
       root.render(render(1))
       await flushAgentPromises()
     })
+    await chooseWorkspaceAgent(container)
     await vi.waitFor(() => expect(fixture.api.create).toHaveBeenCalledTimes(2))
 
     openSessionSwitcher(container)
@@ -837,6 +840,7 @@ describe('workspace agent runtime', () => {
       root.render(render('chapters/two.typ', 1))
       await flushAgentPromises()
     })
+    await chooseWorkspaceAgent(container)
     await vi.waitFor(() => expect(fixture.api.create).toHaveBeenCalledTimes(2))
     expect(container.querySelector(
       '[data-agent-document-context-entry="chapters/two.typ"]'
@@ -877,6 +881,7 @@ describe('workspace agent runtime', () => {
       root.render(render(1))
       await flushAgentPromises()
     })
+    await chooseWorkspaceAgent(container)
     await vi.waitFor(() => expect(fixture.api.create).toHaveBeenCalledTimes(2))
 
     act(() => root.unmount())
@@ -885,7 +890,7 @@ describe('workspace agent runtime', () => {
     expect(fixture.api.close).toHaveBeenCalledWith({ sessionId: 'agent-2' })
   })
 
-  test('recreates its live session after Strict Mode replays effects', async () => {
+  test('keeps a live session after Strict Mode replays effects', async () => {
     const fixture = createAgentApiFixture()
     const container = document.createElement('div')
     document.body.append(container)
@@ -908,7 +913,7 @@ describe('workspace agent runtime', () => {
       await flushAgentPromises()
     })
 
-    await vi.waitFor(() => expect(fixture.api.create).toHaveBeenCalledTimes(2))
+    await vi.waitFor(() => expect(fixture.api.create).toHaveBeenCalledOnce())
     expect(container.textContent).not.toContain('No open conversations')
     expect(container.querySelector('textarea')?.disabled).toBe(false)
   })

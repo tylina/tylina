@@ -40,6 +40,8 @@ import {
   resolveWorkspaceAgentAttachmentDrop,
   type WorkspaceAgentAttachmentCandidate
 } from './attachments'
+import { useWorkspaceAgentCatalog } from './agent-catalog'
+import { WorkspaceAgentPicker } from './agent-picker'
 import { WorkspaceAgentAttachmentPicker } from './attachment-picker'
 import {
   AgentComposerAttachment,
@@ -107,6 +109,10 @@ export function WorkspaceAgentSurface({
   headerActions?: ReactNode
 }): JSX.Element {
   const { t } = useI18n()
+  const agentCatalog = useWorkspaceAgentCatalog({
+    api,
+    enabled: isActive
+  })
   const {
     sessions,
     activeSession,
@@ -125,13 +131,15 @@ export function WorkspaceAgentSurface({
     api,
     workspaceRootPath,
     documentContext,
+    defaultAgentId: agentCatalog.catalog?.defaultAgentId ?? null,
     isActive,
-    newConversationRequest,
     onStatusChange
   })
+  const [isAgentPickerOpen, setIsAgentPickerOpen] = useState(false)
   const [isAttachmentDropActive, setIsAttachmentDropActive] = useState(false)
   const [isAttachmentPickerOpen, setIsAttachmentPickerOpen] = useState(false)
   const previousContextRequestRef = useRef(0)
+  const previousNewConversationRequestRef = useRef(newConversationRequest)
   const transcriptRef = useRef<HTMLDivElement>(null)
   const transcriptSessionIdRef = useRef<string | null>(null)
   const activeSessionIdRef = useRef(activeSessionId)
@@ -152,6 +160,14 @@ export function WorkspaceAgentSurface({
   const pendingConfigOptionId =
     activeSession?.pendingConfigOptionId ?? null
   activeSessionIdRef.current = activeSessionId
+
+  useEffect(() => {
+    if (
+      previousNewConversationRequestRef.current === newConversationRequest
+    ) return
+    previousNewConversationRequestRef.current = newConversationRequest
+    setIsAgentPickerOpen(true)
+  }, [newConversationRequest])
 
   const updateActiveSession = useCallback((
     update: Parameters<typeof updateSession>[1]
@@ -257,6 +273,7 @@ export function WorkspaceAgentSurface({
 
   useEffect(() => {
     setIsAttachmentPickerOpen(false)
+    setIsAgentPickerOpen(false)
     attachmentDragDepthRef.current = 0
     setIsAttachmentDropActive(false)
     if (activeSessionId) {
@@ -574,7 +591,7 @@ export function WorkspaceAgentSurface({
           sessionHistory={sessionHistory}
           onSelect={selectSession}
           onClose={handleCloseSession}
-          onNewConversation={() => void startConversation()}
+          onNewConversation={() => setIsAgentPickerOpen(true)}
           onLoadSessionHistory={(sessionId, cursor) => {
             void loadSessionHistory(sessionId, cursor)
           }}
@@ -600,6 +617,19 @@ export function WorkspaceAgentSurface({
         </div>
       </header>
 
+      {isAgentPickerOpen ? (
+        <WorkspaceAgentPicker
+          state={agentCatalog}
+          isStarting={isStarting}
+          onRefresh={agentCatalog.refresh}
+          onSelect={(agentId) => {
+            setIsAgentPickerOpen(false)
+            void startConversation(agentId)
+          }}
+          onClose={() => setIsAgentPickerOpen(false)}
+        />
+      ) : null}
+
       <div
         ref={transcriptRef}
         className="workspaceAgentTranscript"
@@ -614,13 +644,17 @@ export function WorkspaceAgentSurface({
           })
         }}
       >
-        {isStarting && !view ? (
-          <WorkspaceAgentLoading label={t('agent.connecting')} />
+        {(isStarting || agentCatalog.status === 'loading') && !view ? (
+          <WorkspaceAgentLoading
+            label={isStarting
+              ? t('agent.connecting')
+              : t('agent.discoveringAgents')}
+          />
         ) : null}
-        {!view && !isStarting ? (
+        {!view && !isStarting && agentCatalog.status !== 'loading' ? (
           <WorkspaceAgentNoConversation
             disabled={isStarting}
-            onStart={() => void startConversation()}
+            onStart={() => setIsAgentPickerOpen(true)}
           />
         ) : null}
         {status === 'auth-required' && descriptor ? (
@@ -665,6 +699,13 @@ export function WorkspaceAgentSurface({
         ) : null}
         {localError ? <WorkspaceAgentError message={localError} /> : null}
         {startError ? <WorkspaceAgentError message={startError} /> : null}
+        {agentCatalog.status === 'error' ? (
+          <WorkspaceAgentError
+            message={t('agent.agentDiscoveryFailed', {
+              message: agentCatalog.error ?? ''
+            })}
+          />
+        ) : null}
       </div>
 
       {isAttachmentPickerOpen ? (

@@ -5,9 +5,11 @@ import { expect, test } from 'vitest'
 
 import {
   AcpAuthenticationRequiredError,
-  createCodexAcpRuntime,
+  createAcpRuntime
+} from '../../../src/main/workspace-agent/acp-runtime'
+import {
   resolveCodexAcpEntrypoint
-} from '../../../src/main/workspace-agent/codex-runtime'
+} from '../../../src/main/workspace-agent/agent-catalog'
 
 const runRealAcpSmoke = process.env.TYLINA_REAL_ACP_SMOKE === '1' ? test : test.skip
 
@@ -16,7 +18,12 @@ runRealAcpSmoke('initializes the bundled Codex ACP adapter and starts a session'
   const agentText: string[] = []
   const shouldEdit = process.env.TYLINA_REAL_ACP_EDIT === '1'
   if (shouldEdit) await writeFile(join(cwd, 'main.typ'), '= Before\n')
-  const runtime = await createCodexAcpRuntime({
+  const adapterEntrypoint = process.env.TYLINA_REAL_ACP_ENTRYPOINT ??
+    resolveCodexAcpEntrypoint({
+      isPackaged: false,
+      resourcesPath: ''
+    })
+  const runtime = await createAcpRuntime({
     cwd,
     callbacks: {
       onUpdate(update) {
@@ -39,12 +46,14 @@ runRealAcpSmoke('initializes the bundled Codex ACP adapter and starts a session'
           : { outcome: { outcome: 'cancelled' } })
       }
     },
-    adapterEntrypoint: process.env.TYLINA_REAL_ACP_ENTRYPOINT ??
-      resolveCodexAcpEntrypoint({
-        isPackaged: false,
-        resourcesPath: ''
-      }),
-    executablePath: process.env.TYLINA_REAL_ACP_EXECUTABLE
+    executablePath: process.env.TYLINA_REAL_ACP_EXECUTABLE ?? process.execPath,
+    args: [adapterEntrypoint],
+    fallbackAgentName: 'Codex',
+    env: {
+      ...process.env,
+      ELECTRON_RUN_AS_NODE: '1',
+      INITIAL_AGENT_MODE: process.env.INITIAL_AGENT_MODE?.trim() || 'agent'
+    }
   })
 
   try {

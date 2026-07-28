@@ -1,0 +1,241 @@
+.workspaceAgentPicker {
+  position: absolute;
+  z-index: 14;
+  top: 55px;
+  right: 10px;
+  left: 10px;
+  display: grid;
+  max-height: min(520px, calc(100% - 68px));
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  overflow: hidden;
+  border: 0.5px solid var(--tylina-border);
+  border-radius: 11px;
+  color: var(--tylina-text);
+  background: color-mix(in srgb, var(--tylina-surface) 97%, transparent);
+  box-shadow: 0 16px 42px rgb(15 23 42 / 18%);
+  backdrop-filter: blur(14px);
+}
+
+.workspaceAgentPicker > header {
+  display: grid;
+  min-height: 58px;
+  grid-template-columns: 30px minmax(0, 1fr) 28px 28px;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 9px;
+  border-bottom: 0.5px solid var(--tylina-border-subtle);
+}
+
+.workspaceAgentPickerMark {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border-radius: 8px;
+  color: var(--tylina-accent);
+  background: color-mix(in srgb, var(--tylina-accent) 9%, transparent);
+}
+
+.workspaceAgentPicker > header > span:nth-child(2) {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.workspaceAgentPicker > header strong {
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.workspaceAgentPicker > header small {
+  overflow: hidden;
+  color: var(--tylina-text-muted);
+  font-size: 9px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspaceAgentPickerRefresh,
+.workspaceAgentPickerClose {
+  display: grid;
+  width: 27px;
+  height: 27px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  color: var(--tylina-text-muted);
+  background: transparent;
+}
+
+.workspaceAgentPickerRefresh:hover:not(:disabled),
+.workspaceAgentPickerClose:hover {
+  color: var(--tylina-text);
+  background: var(--tylina-surface-hover);
+}
+
+.workspaceAgentPickerRefresh:focus-visible,
+.workspaceAgentPickerClose:focus-visible,
+.workspaceAgentPickerChoice:focus-visible {
+  outline: 1px solid var(--tylina-border-focus);
+  outline-offset: 1px;
+}
+
+.workspaceAgentPickerRefresh:disabled {
+  opacity: 0.45;
+}
+
+.workspaceAgentPickerList {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-height: 0;
+  padding: 8px;
+  overflow-y: auto;
+  scrollbar-color: var(--tylina-scrollbar) transparent;
+  scrollbar-width: thin;
+}
+
+.workspaceAgentPickerChoice {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  grid-template-columns: 34px minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+  padding: 8px;
+  border: 0.5px solid transparent;
+  border-radius: 8px;
+  color: var(--tylina-text);
+  font: inherit;
+  text-align: left;
+  background: transparent;
+}
+
+.workspaceAgentPickerChoice:hover:not(:disabled),
+.workspaceAgentPickerChoice:focus-visible {
+  border-color: var(--tylina-border-subtle);
+  background: var(--tylina-surface-hover);
+}
+
+.workspaceAgentPickerChoice:disabled {
+  opacity: 0.55;
+}
+
+.workspaceAgentPickerChoiceIcon {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: 8px;
+  color: var(--tylina-text-muted);
+  background: var(--tylina-surface-subtle);
+}
+
+.workspaceAgentPickerChoiceText {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.workspaceAgentPickerChoiceText > span:first-child {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+}
+
+.workspaceAgentPickerChoiceText strong {
+  overflow: hidden;
+  font-size: 11px;
+  font-weight: 630;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspaceAgentPickerChoiceText small {
+  color: var(--tylina-text-faint);
+  font-size: 8px;
+  white-space: nowrap;
+}
+
+.workspaceAgentPickerDefault {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+  color: var(--tylina-accent) !important;
+}
+
+.workspaceAgentPickerChoiceText p {
+  margin: 0;
+  color: var(--tylina-text-muted);
+  font-size: 9px;
+  line-height: 1.4;
+}
+
+.workspaceAgentPickerChoiceText code {
+  width: max-content;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--tylina-text-faint);
+  font-family: var(--tylina-font-ui);
+  font-size: 8px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspaceAgentPickerState {
+  display: flex;
+  min-height: 86px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 12px;
+  color: var(--tylina-text-muted);
+  font-size: 9px;
+  text-align: center;
+}
+
+.workspaceAgentPickerState > span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--tylina-accent);
+  animation: workspaceAgentPickerPulse 900ms ease-in-out infinite alternate;
+}
+
+.workspaceAgentPicker > footer {
+  display: flex;
+  min-height: 31px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-top: 0.5px solid var(--tylina-border-subtle);
+  color: var(--tylina-text-faint);
+  font-size: 8px;
+}
+
+.workspaceAgentPicker > footer small {
+  color: var(--tylina-text-muted);
+  font-size: inherit;
+}
+
+@keyframes workspaceAgentPickerPulse {
+  from {
+    opacity: 0.35;
+    transform: scale(0.82);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workspaceAgentPickerState > span {
+    animation: none;
+  }
+}

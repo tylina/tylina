@@ -16,8 +16,6 @@ import {
   type StopReason
 } from '@agentclientprotocol/sdk'
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
-import { createRequire } from 'node:module'
-import { join } from 'node:path'
 import { Readable, Writable } from 'node:stream'
 
 const START_TIMEOUT_MS = 20_000
@@ -41,7 +39,7 @@ export interface AcpSessionLifecycleCapabilities {
   resumeSession: boolean
 }
 
-export interface CodexAcpRuntimeCallbacks {
+export interface AcpRuntimeCallbacks {
   onUpdate(update: SessionUpdate): void
   onUnexpectedExit(message: string): void
   requestPermission(
@@ -49,7 +47,7 @@ export interface CodexAcpRuntimeCallbacks {
   ): Promise<RequestPermissionResponse>
 }
 
-export interface CodexAcpRuntime {
+export interface AcpRuntime {
   readonly agentName: string
   readonly protocolVersion: number
   readonly authMethods: AuthMethod[]
@@ -67,11 +65,12 @@ export interface CodexAcpRuntime {
   close(): Promise<void>
 }
 
-export interface CreateCodexAcpRuntimeOptions {
+export interface CreateAcpRuntimeOptions {
   cwd: string
-  callbacks: CodexAcpRuntimeCallbacks
-  adapterEntrypoint: string
-  executablePath?: string
+  callbacks: AcpRuntimeCallbacks
+  executablePath: string
+  args: string[]
+  fallbackAgentName: string
   clientVersion?: string
   env?: NodeJS.ProcessEnv
   spawnProcess?: (
@@ -94,19 +93,20 @@ export class AcpAuthenticationRequiredError extends Error {
   }
 }
 
-export async function createCodexAcpRuntime({
+export async function createAcpRuntime({
   cwd,
   callbacks,
-  adapterEntrypoint,
-  executablePath = process.execPath,
+  executablePath,
+  args,
+  fallbackAgentName,
   clientVersion = 'development',
   env = process.env,
   spawnProcess = spawn,
   startTimeoutMs = START_TIMEOUT_MS
-}: CreateCodexAcpRuntimeOptions): Promise<CodexAcpRuntime> {
-  const child = spawnProcess(executablePath, [adapterEntrypoint], {
+}: CreateAcpRuntimeOptions): Promise<AcpRuntime> {
+  const child = spawnProcess(executablePath, args, {
     cwd,
-    env: createCodexAcpEnvironment(env),
+    env,
     stdio: ['pipe', 'pipe', 'pipe'],
     windowsHide: true
   })
@@ -192,10 +192,10 @@ export async function createCodexAcpRuntime({
       'ACP agent initialization timed out'
     )
     agentCapabilities = initialized.agentCapabilities ?? {}
-    const runtime: CodexAcpRuntime = {
+    const runtime: AcpRuntime = {
       agentName: initialized.agentInfo?.title ??
         initialized.agentInfo?.name ??
-        'Codex',
+        fallbackAgentName,
       protocolVersion: initialized.protocolVersion,
       authMethods: initialized.authMethods ?? [],
       sessionCapabilities: {
@@ -413,35 +413,6 @@ function createLegacyModeConfiguration(
         description: mode.description
       }))
     }]
-  }
-}
-
-export function resolveCodexAcpEntrypoint({
-  isPackaged,
-  resourcesPath
-}: {
-  isPackaged: boolean
-  resourcesPath: string
-}): string {
-  if (isPackaged) {
-    return join(
-      resourcesPath,
-      'app.asar.unpacked',
-      'node_modules',
-      '@agentclientprotocol',
-      'codex-acp',
-      'dist',
-      'index.js'
-    )
-  }
-  return createRequire(import.meta.url).resolve('@agentclientprotocol/codex-acp')
-}
-
-function createCodexAcpEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-  return {
-    ...env,
-    ELECTRON_RUN_AS_NODE: '1',
-    INITIAL_AGENT_MODE: env.INITIAL_AGENT_MODE?.trim() || 'agent'
   }
 }
 

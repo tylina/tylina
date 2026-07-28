@@ -839,6 +839,9 @@ const api: TylinaApi = {
     }
   },
   workspaceAgent: {
+    listAgents() {
+      return ipcRenderer.invoke(WORKSPACE_AGENT_CHANNELS.listAgents)
+    },
     create(request) {
       return ipcRenderer.invoke(WORKSPACE_AGENT_CHANNELS.create, request)
     },

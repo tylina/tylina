@@ -19,10 +19,21 @@ export function createAgentApiFixture(
   let onEvent: ((event: WorkspaceAgentEvent) => void) | null = null
   let nextSessionNumber = 0
   const api: WorkspaceAgentApi = {
-    create: vi.fn(async ({ workspaceRootPath }) => {
+    listAgents: vi.fn(async () => ({
+      defaultAgentId: 'bundled-codex',
+      agents: [{
+        id: 'bundled-codex',
+        name: 'Codex',
+        description: null,
+        source: 'bundled' as const,
+        launchHint: null
+      }]
+    })),
+    create: vi.fn(async ({ workspaceRootPath, agentId }) => {
       nextSessionNumber += 1
       return {
         id: `agent-${nextSessionNumber}`,
+        agentId: agentId ?? 'bundled-codex',
         title: 'Codex',
         workspaceRootPath,
         cwd: workspaceRootPath,
@@ -125,6 +136,23 @@ export function openSessionSwitcher(container: HTMLElement): void {
 export async function flushAgentPromises(): Promise<void> {
   await Promise.resolve()
   await Promise.resolve()
+}
+
+export async function chooseWorkspaceAgent(
+  container: HTMLElement,
+  agentId = 'bundled-codex'
+): Promise<void> {
+  const choice = await vi.waitFor(() => {
+    const button = container.querySelector<HTMLButtonElement>(
+      `[data-agent-id="${agentId}"]`
+    )
+    if (!button) throw new Error(`Agent choice ${agentId} was not rendered`)
+    return button
+  })
+  await act(async () => {
+    choice.click()
+    await flushAgentPromises()
+  })
 }
 
 export function dispatchWorkspaceDrop(

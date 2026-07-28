@@ -38,7 +38,7 @@ export interface WorkspaceAgentSessionController {
   isRestoring: boolean
   startError: string | null
   sessionHistory: WorkspaceAgentSessionHistoryState
-  startConversation(): Promise<void>
+  startConversation(agentId?: string): Promise<void>
   loadSessionHistory(sessionId: string, cursor?: string | null): Promise<void>
   restoreConversation(
     sourceSessionId: string,
@@ -78,15 +78,15 @@ export function useWorkspaceAgentSessions({
   api,
   workspaceRootPath,
   documentContext,
+  defaultAgentId,
   isActive,
-  newConversationRequest,
   onStatusChange
 }: {
   api: WorkspaceAgentApi
   workspaceRootPath: string
   documentContext: WorkspaceAgentDocumentContext | null | undefined
+  defaultAgentId: string | null
   isActive: boolean
-  newConversationRequest: number
   onStatusChange(status: WorkspaceAgentSessionStatus | null): void
 }): WorkspaceAgentSessionController {
   const { t } = useI18n()
@@ -106,7 +106,6 @@ export function useWorkspaceAgentSessions({
   const nextSessionOrdinalRef = useRef(0)
   const isDisposedRef = useRef(false)
   const didActivateRef = useRef(false)
-  const previousNewConversationRequestRef = useRef(newConversationRequest)
   const eventQueueRef = useRef<WorkspaceAgentEvent[]>([])
   const eventFrameRef = useRef<number | null>(null)
 
@@ -143,8 +142,13 @@ export function useWorkspaceAgentSessions({
     )
   }, [setCollection])
 
-  const startConversation = useCallback(async () => {
+  const startConversation = useCallback(async (agentId?: string) => {
     if (isCreatingRef.current || isDisposedRef.current) return
+    const selectedAgentId = agentId ?? defaultAgentId
+    if (!selectedAgentId) {
+      setStartError(t('agent.catalogUnavailable'))
+      return
+    }
     isCreatingRef.current = true
     const creation = creationRef.current + 1
     creationRef.current = creation
@@ -157,7 +161,10 @@ export function useWorkspaceAgentSessions({
     setStartError(null)
     setIsStarting(true)
     try {
-      const descriptor = await api.create({ workspaceRootPath })
+      const descriptor = await api.create({
+        workspaceRootPath,
+        agentId: selectedAgentId
+      })
       if (isDisposedRef.current || creationRef.current !== creation) {
         void api.close({ sessionId: descriptor.id }).catch(() => undefined)
         return
@@ -183,7 +190,14 @@ export function useWorkspaceAgentSessions({
         setIsStarting(false)
       }
     }
-  }, [api, documentContext, setCollection, t, workspaceRootPath])
+  }, [
+    api,
+    defaultAgentId,
+    documentContext,
+    setCollection,
+    t,
+    workspaceRootPath
+  ])
 
   const loadSessionHistory = useCallback(async (
     sessionId: string,
@@ -359,22 +373,10 @@ export function useWorkspaceAgentSessions({
   }, [api])
 
   useEffect(() => {
-    if (!isActive || didActivateRef.current) return
+    if (!isActive || !defaultAgentId || didActivateRef.current) return
     didActivateRef.current = true
     void startConversation()
-  }, [isActive, startConversation])
-
-  useEffect(() => {
-    if (
-      previousNewConversationRequestRef.current === newConversationRequest ||
-      !didActivateRef.current
-    ) {
-      previousNewConversationRequestRef.current = newConversationRequest
-      return
-    }
-    previousNewConversationRequestRef.current = newConversationRequest
-    void startConversation()
-  }, [newConversationRequest, startConversation])
+  }, [defaultAgentId, isActive, startConversation])
 
   useEffect(() => api.onEvent((event) => {
     eventQueueRef.current.push(event)

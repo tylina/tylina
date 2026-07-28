@@ -24,6 +24,7 @@ import {
   type CreateWorkspaceAgentRequest,
   type WorkspaceAgentAttachmentSummary,
   type WorkspaceAgentAuthenticateRequest,
+  type WorkspaceAgentCatalog,
   type WorkspaceAgentEvent,
   type WorkspaceAgentLocation,
   type WorkspaceAgentListSessionsRequest,
@@ -42,9 +43,9 @@ import {
 import { resolveWorkspaceRuntimeCwd } from '../workspace-runtime/cwd'
 import {
   AcpAuthenticationRequiredError,
-  type CodexAcpRuntime,
-  type CodexAcpRuntimeCallbacks
-} from './codex-runtime'
+  type AcpRuntime,
+  type AcpRuntimeCallbacks
+} from './acp-runtime'
 import {
   isWorkspaceAgentConfigValueAvailable,
   projectWorkspaceAgentConfigOptions
@@ -76,7 +77,7 @@ interface PendingPermission {
 interface OwnedAgentSession {
   descriptor: WorkspaceAgentSessionDescriptor
   owner: AgentOwner
-  runtime: CodexAcpRuntime
+  runtime: AcpRuntime
   agentSessionId: string | null
   openTarget:
     | { kind: 'new' }
@@ -101,12 +102,14 @@ type WorkspaceAgentEventPayload =
 
 export type CreateWorkspaceAgentRuntime = (
   options: {
+    agentId: string
     cwd: string
-    callbacks: CodexAcpRuntimeCallbacks
+    callbacks: AcpRuntimeCallbacks
   }
-) => Promise<CodexAcpRuntime>
+) => Promise<AcpRuntime>
 
 export interface WorkspaceAgentService {
+  listAgents(): Promise<WorkspaceAgentCatalog>
   create(
     owner: AgentOwner,
     request: CreateWorkspaceAgentRequest
@@ -136,10 +139,14 @@ export interface WorkspaceAgentService {
 
 export function createWorkspaceAgentService({
   createRuntime,
+  listAgents,
+  defaultAgentId,
   homePath = homedir(),
   draftsDirPath
 }: {
   createRuntime: CreateWorkspaceAgentRuntime
+  listAgents: () => Promise<WorkspaceAgentCatalog>
+  defaultAgentId: string
   homePath?: string
   draftsDirPath?: string
 }): WorkspaceAgentService {
@@ -148,12 +155,19 @@ export function createWorkspaceAgentService({
   const observedOwnerIds = new Set<number>()
 
   return {
+    listAgents,
+
     async create(owner, request) {
       const requestedPath = normalizeWorkspaceAgentPath(request?.workspaceRootPath)
       if (!requestedPath) throw new Error('ACP workspace path is invalid')
+      const requestedAgentId = request?.agentId == null
+        ? defaultAgentId
+        : normalizeWorkspaceAgentId(request.agentId)
+      if (!requestedAgentId) throw new Error('ACP agent selection is invalid')
       const cwd = resolveWorkspaceRuntimeCwd(requestedPath, homePath, draftsDirPath)
       const session = await createOwnedSession({
         owner,
+        agentId: requestedAgentId,
         requestedPath,
         cwd,
         openTarget: { kind: 'new' },
@@ -248,6 +262,7 @@ export function createWorkspaceAgentService({
       }
       const session = await createOwnedSession({
         owner,
+        agentId: sourceSession.descriptor.agentId,
         requestedPath: sourceSession.descriptor.workspaceRootPath,
         cwd: listedSession.cwd,
         openTarget: { kind: 'restore', agentSessionId },
@@ -405,12 +420,14 @@ export function createWorkspaceAgentService({
 
   async function createOwnedSession({
     owner,
+    agentId,
     requestedPath,
     cwd,
     openTarget,
     captureReplay
   }: {
     owner: AgentOwner
+    agentId: string
     requestedPath: string
     cwd: string
     openTarget: OwnedAgentSession['openTarget']
@@ -419,6 +436,7 @@ export function createWorkspaceAgentService({
     const localSessionId = randomUUID()
     let session: OwnedAgentSession | null = null
     const runtime = await createRuntime({
+      agentId,
       cwd,
       callbacks: {
         onUpdate(update) {
@@ -440,6 +458,7 @@ export function createWorkspaceAgentService({
     session = {
       descriptor: {
         id: localSessionId,
+        agentId,
         title: runtime.agentName,
         workspaceRootPath: requestedPath,
         cwd,
@@ -630,6 +649,10 @@ export function registerWorkspaceAgentIpc(
   ipcMain: Pick<IpcMain, 'handle'>,
   service: WorkspaceAgentService
 ): void {
+  ipcMain.handle(
+    WORKSPACE_AGENT_CHANNELS.listAgents,
+    () => service.listAgents()
+  )
   ipcMain.handle(
     WORKSPACE_AGENT_CHANNELS.create,
     (event, request: CreateWorkspaceAgentRequest) =>

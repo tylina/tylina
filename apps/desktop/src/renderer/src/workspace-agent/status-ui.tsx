@@ -34,7 +34,7 @@ export function WorkspaceAgentAuthentication({
   return (
     <section className="workspaceAgentAuthentication">
       <IconShieldCheck size={22} stroke={1.5} aria-hidden="true" />
-      <strong>{t('agent.authTitle')}</strong>
+      <strong>{t('agent.authTitle', { agent: descriptor.agentName })}</strong>
       <p>{t('agent.authDescription')}</p>
       <div>
         {descriptor.authMethods.length > 0

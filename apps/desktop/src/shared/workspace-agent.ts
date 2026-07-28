@@ -3,6 +3,7 @@ import {
 } from './virtual-workspace-path'
 
 export const WORKSPACE_AGENT_CHANNELS = {
+  listAgents: 'tylina:workspace-agent:list-agents',
   create: 'tylina:workspace-agent:create',
   listSessions: 'tylina:workspace-agent:list-sessions',
   restoreSession: 'tylina:workspace-agent:restore-session',
@@ -45,6 +46,7 @@ export interface WorkspaceAgentSessionRestoration {
 
 export interface WorkspaceAgentSessionDescriptor {
   id: string
+  agentId: string
   title: string
   workspaceRootPath: string
   cwd: string
@@ -59,6 +61,22 @@ export interface WorkspaceAgentSessionDescriptor {
 
 export interface CreateWorkspaceAgentRequest {
   workspaceRootPath: string
+  agentId?: string
+}
+
+export type WorkspaceAgentCatalogSource = 'bundled' | 'detected'
+
+export interface WorkspaceAgentCatalogEntry {
+  id: string
+  name: string
+  description: string | null
+  source: WorkspaceAgentCatalogSource
+  launchHint: string | null
+}
+
+export interface WorkspaceAgentCatalog {
+  defaultAgentId: string
+  agents: WorkspaceAgentCatalogEntry[]
 }
 
 export interface WorkspaceAgentSessionRequest {
@@ -288,6 +306,7 @@ export type WorkspaceAgentRestoreSessionResponse =
     }
 
 export interface WorkspaceAgentApi {
+  listAgents(): Promise<WorkspaceAgentCatalog>
   create(request: CreateWorkspaceAgentRequest): Promise<WorkspaceAgentSessionDescriptor>
   listSessions(
     request: WorkspaceAgentListSessionsRequest

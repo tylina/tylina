@@ -163,6 +163,7 @@ describe('workspace agent session switcher', () => {
 function createDescriptor(id: string) {
   return {
     id,
+    agentId: 'bundled-codex',
     title: 'Codex',
     workspaceRootPath: '/workspace',
     cwd: '/workspace',

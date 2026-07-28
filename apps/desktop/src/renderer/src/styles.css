@@ -27,6 +27,7 @@
 @import './styles/quick-insert.css';
 @import './styles/workspace-terminal.css';
 @import './styles/workspace-agent.css';
+@import './styles/workspace-agent-picker.css';
 @import './styles/workspace-agent-sessions.css';
 @import './styles/workspace-agent-history.css';
 @import './styles/workspace-agent-config.css';

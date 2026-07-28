@@ -104,9 +104,9 @@ import {
   registerWorkspaceAgentIpc
 } from './workspace-agent/service'
 import {
-  createCodexAcpRuntime,
-  resolveCodexAcpEntrypoint
-} from './workspace-agent/codex-runtime'
+  BUNDLED_CODEX_AGENT_ID,
+  createWorkspaceAgentCatalogService
+} from './workspace-agent/agent-catalog'
 import { WORKSPACE_AGENT_CHANNELS } from '../shared/workspace-agent'
 import {
   APPLICATION_MENU_CHANNELS,
@@ -157,19 +157,16 @@ const workspaceHistoryService = createWorkspaceHistoryService({
 const workspaceTerminalService = createWorkspaceTerminalService({
   draftsDirPath: workspacePersistencePaths.draftsDirPath
 })
-const codexAcpEntrypoint = resolveCodexAcpEntrypoint({
+const workspaceAgentCatalogService = createWorkspaceAgentCatalogService({
   isPackaged: app.isPackaged,
-  resourcesPath: process.resourcesPath
+  resourcesPath: process.resourcesPath,
+  clientVersion: desktopPackage.version
 })
 const workspaceAgentService = createWorkspaceAgentService({
   draftsDirPath: workspacePersistencePaths.draftsDirPath,
-  createRuntime: ({ cwd, callbacks }) =>
-    createCodexAcpRuntime({
-      cwd,
-      callbacks,
-      clientVersion: desktopPackage.version,
-      adapterEntrypoint: codexAcpEntrypoint
-    })
+  defaultAgentId: BUNDLED_CODEX_AGENT_ID,
+  listAgents: () => workspaceAgentCatalogService.listAgents(),
+  createRuntime: (options) => workspaceAgentCatalogService.createRuntime(options)
 })
 const presenterService = createPresenterService({
   isDev,

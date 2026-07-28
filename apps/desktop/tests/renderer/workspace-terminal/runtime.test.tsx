@@ -264,7 +264,8 @@ describe('workspace terminal runtime', () => {
     expect(layout(container).dataset.agentOpen).toBe('true')
     expect(layout(container).dataset.terminalOpen).toBe('false')
     expect(agent.api.create).toHaveBeenCalledWith({
-      workspaceRootPath: '/workspace/one'
+      workspaceRootPath: '/workspace/one',
+      agentId: 'bundled-codex'
     })
     expect(terminal.api.create).not.toHaveBeenCalled()
     expect(onOpenChange).toHaveBeenLastCalledWith(false)
@@ -296,9 +297,16 @@ describe('workspace terminal runtime', () => {
       )?.click()
       await flushPromises()
     })
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>(
+        '[data-agent-id="bundled-codex"]'
+      )?.click()
+      await flushPromises()
+    })
     expect(agent.api.close).not.toHaveBeenCalled()
     expect(agent.api.create).toHaveBeenLastCalledWith({
-      workspaceRootPath: '/workspace/two'
+      workspaceRootPath: '/workspace/two',
+      agentId: 'bundled-codex'
     })
     act(() => container.querySelector<HTMLButtonElement>(
       '[data-agent-session-switcher] > button'
@@ -405,10 +413,21 @@ function createAgentApiFixture(): {
     show?: () => void
   } = {
     api: {
-      create: vi.fn(async ({ workspaceRootPath }) => {
+      listAgents: vi.fn(async () => ({
+        defaultAgentId: 'bundled-codex',
+        agents: [{
+          id: 'bundled-codex',
+          name: 'Codex',
+          description: null,
+          source: 'bundled' as const,
+          launchHint: null
+        }]
+      })),
+      create: vi.fn(async ({ workspaceRootPath, agentId }) => {
         nextId += 1
         return {
           id: `agent-${nextId}`,
+          agentId: agentId ?? 'bundled-codex',
           title: 'Codex',
           workspaceRootPath,
           cwd: workspaceRootPath,

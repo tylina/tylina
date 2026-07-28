@@ -153,6 +153,7 @@ function createDescriptor(
 ) {
   return {
     id,
+    agentId: 'bundled-codex',
     title: 'Codex',
     workspaceRootPath,
     cwd: workspaceRootPath,

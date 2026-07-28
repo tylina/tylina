@@ -6,9 +6,9 @@ import { beforeEach, describe, expect, test, vi } from 'vitest'
 
 import {
   AcpAuthenticationRequiredError,
-  type CodexAcpRuntime,
-  type CodexAcpRuntimeCallbacks
-} from '../../../src/main/workspace-agent/codex-runtime'
+  type AcpRuntime,
+  type AcpRuntimeCallbacks
+} from '../../../src/main/workspace-agent/acp-runtime'
 import {
   createWorkspaceAgentService,
   type CreateWorkspaceAgentRuntime
@@ -555,16 +555,16 @@ describe('workspace agent service', () => {
 })
 
 function createFixture({
-  startSession = vi.fn<CodexAcpRuntime['startSession']>(async () => ({
+  startSession = vi.fn<AcpRuntime['startSession']>(async () => ({
     sessionId: 'acp-session',
     restoration: 'new' as const,
     configOptions: [],
     source: 'none' as const
   }))
 }: {
-  startSession?: ReturnType<typeof vi.fn<CodexAcpRuntime['startSession']>>
+  startSession?: ReturnType<typeof vi.fn<AcpRuntime['startSession']>>
 } = {}) {
-  let callbacks!: CodexAcpRuntimeCallbacks
+  let callbacks!: AcpRuntimeCallbacks
   const prompt = deferred<'end_turn'>()
   const runtime = {
     agentName: 'Codex',
@@ -581,11 +581,11 @@ function createFixture({
     },
     authenticate: vi.fn(async () => undefined),
     startSession,
-    listSessions: vi.fn<CodexAcpRuntime['listSessions']>(async () => ({
+    listSessions: vi.fn<AcpRuntime['listSessions']>(async () => ({
       sessions: [],
       nextCursor: null
     })),
-    restoreSession: vi.fn<CodexAcpRuntime['restoreSession']>(
+    restoreSession: vi.fn<AcpRuntime['restoreSession']>(
       async (sessionId) => ({
         sessionId,
         restoration: 'loaded',
@@ -593,14 +593,14 @@ function createFixture({
         source: 'none' as const
       })
     ),
-    setConfigOption: vi.fn<CodexAcpRuntime['setConfigOption']>(async () => ({
+    setConfigOption: vi.fn<AcpRuntime['setConfigOption']>(async () => ({
       configOptions: [],
       source: 'none' as const
     })),
     prompt: vi.fn(() => prompt.promise),
     cancel: vi.fn(async () => undefined),
     close: vi.fn(async () => undefined)
-  } satisfies CodexAcpRuntime
+  } satisfies AcpRuntime
   const createRuntime: CreateWorkspaceAgentRuntime = vi.fn(async (options) => {
     callbacks = options.callbacks
     return runtime
@@ -620,6 +620,17 @@ function createFixture({
     },
     service: createWorkspaceAgentService({
       createRuntime,
+      defaultAgentId: 'bundled-codex',
+      listAgents: async () => ({
+        defaultAgentId: 'bundled-codex',
+        agents: [{
+          id: 'bundled-codex',
+          name: 'Codex',
+          description: null,
+          source: 'bundled',
+          launchHint: null
+        }]
+      }),
       homePath: tmpdir()
     })
   }
