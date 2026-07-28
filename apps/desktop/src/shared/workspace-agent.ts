@@ -7,6 +7,7 @@ export const WORKSPACE_AGENT_CHANNELS = {
   create: 'tylina:workspace-agent:create',
   listSessions: 'tylina:workspace-agent:list-sessions',
   restoreSession: 'tylina:workspace-agent:restore-session',
+  reconnect: 'tylina:workspace-agent:reconnect',
   authenticate: 'tylina:workspace-agent:authenticate',
   prompt: 'tylina:workspace-agent:prompt',
   cancel: 'tylina:workspace-agent:cancel',
@@ -65,6 +66,8 @@ export interface WorkspaceAgentSessionDescriptor {
   agentName: string
   protocolVersion: number
   status: WorkspaceAgentSessionStatus
+  disconnected: boolean
+  reconnectable: boolean
   authMethods: WorkspaceAgentAuthMethod[]
   capabilities: WorkspaceAgentSessionCapabilities
   configOptions: WorkspaceAgentSessionConfigOption[]
@@ -257,6 +260,8 @@ export type WorkspaceAgentEvent =
       status: WorkspaceAgentSessionStatus
       error: string | null
       stopReason: string | null
+      disconnected: boolean
+      reconnectable: boolean
     })
   | (WorkspaceAgentEventBase & {
       type: 'session-info'
@@ -299,7 +304,7 @@ export type WorkspaceAgentEvent =
     })
   | (WorkspaceAgentEventBase & {
       type: 'usage'
-      usage: WorkspaceAgentUsage
+      usage: WorkspaceAgentUsage | null
     })
   | (WorkspaceAgentEventBase & {
       type: 'permission'
@@ -330,6 +335,9 @@ export interface WorkspaceAgentApi {
   restoreSession(
     request: WorkspaceAgentRestoreSessionRequest
   ): Promise<WorkspaceAgentRestoreSessionResponse>
+  reconnect(
+    request: WorkspaceAgentSessionRequest
+  ): Promise<WorkspaceAgentSessionDescriptor>
   authenticate(request: WorkspaceAgentAuthenticateRequest): Promise<void>
   prompt(request: WorkspaceAgentPromptRequest): Promise<void>
   cancel(request: WorkspaceAgentSessionRequest): Promise<void>

@@ -851,6 +851,9 @@ const api: TylinaApi = {
     restoreSession(request) {
       return ipcRenderer.invoke(WORKSPACE_AGENT_CHANNELS.restoreSession, request)
     },
+    reconnect(request) {
+      return ipcRenderer.invoke(WORKSPACE_AGENT_CHANNELS.reconnect, request)
+    },
     authenticate(request) {
       return ipcRenderer.invoke(WORKSPACE_AGENT_CHANNELS.authenticate, request)
     },

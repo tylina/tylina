@@ -167,6 +167,102 @@
   background: color-mix(in srgb, var(--tylina-danger, #b42318) 8%, transparent);
 }
 
+.workspaceAgentDisconnected {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+  margin: 8px 0 10px;
+  padding: 11px;
+  border: 0.5px solid color-mix(
+    in srgb,
+    var(--tylina-danger, #b42318) 22%,
+    var(--tylina-border-subtle)
+  );
+  border-radius: 10px;
+  color: var(--tylina-text);
+  background: color-mix(
+    in srgb,
+    var(--tylina-danger, #b42318) 4%,
+    var(--tylina-surface-raised)
+  );
+}
+
+.workspaceAgentDisconnected > svg {
+  margin-top: 1px;
+  color: var(--tylina-danger, #b42318);
+}
+
+.workspaceAgentDisconnectedBody {
+  min-width: 0;
+}
+
+.workspaceAgentDisconnectedBody > strong {
+  display: block;
+  font-size: 11px;
+  font-weight: 620;
+}
+
+.workspaceAgentDisconnectedBody > p {
+  margin: 3px 0 0;
+  color: var(--tylina-text-muted);
+  font-size: 9.5px;
+  line-height: 1.45;
+}
+
+.workspaceAgentDisconnectedBody > small {
+  display: block;
+  margin-top: 5px;
+  overflow: hidden;
+  color: var(--tylina-text-subtle);
+  font-size: 9px;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspaceAgentDisconnectedActions {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 2px;
+}
+
+.workspaceAgentDisconnectedActions > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 0 9px;
+  border: 0.5px solid var(--tylina-border);
+  border-radius: 7px;
+  color: var(--tylina-text);
+  font: inherit;
+  font-size: 10px;
+  background: var(--tylina-surface);
+  cursor: pointer;
+}
+
+.workspaceAgentDisconnectedActions > button[data-agent-reconnect] {
+  border-color: color-mix(in srgb, var(--tylina-accent) 42%, var(--tylina-border));
+  color: var(--tylina-accent);
+}
+
+.workspaceAgentDisconnectedActions > button:hover {
+  background: var(--tylina-surface-hover);
+}
+
+.workspaceAgentDisconnectedActions > button:focus-visible {
+  outline: 1px solid var(--tylina-border-focus);
+  outline-offset: 1px;
+}
+
+.workspaceAgentDisconnectedActions > button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
 .workspaceAgentAuthentication {
   display: grid;
   justify-items: start;

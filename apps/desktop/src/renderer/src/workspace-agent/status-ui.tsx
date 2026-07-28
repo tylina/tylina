@@ -1,5 +1,8 @@
 import {
   IconAlertCircle,
+  IconMessagePlus,
+  IconPlugConnectedX,
+  IconRefresh,
   IconShieldCheck,
   IconSparkles
 } from '@tabler/icons-react'
@@ -64,5 +67,57 @@ export function WorkspaceAgentError({
       <IconAlertCircle size={15} stroke={1.8} aria-hidden="true" />
       <span>{message}</span>
     </div>
+  )
+}
+
+export function WorkspaceAgentDisconnected({
+  message,
+  reconnectable,
+  disabled,
+  onReconnect,
+  onNewConversation
+}: {
+  message: string
+  reconnectable: boolean
+  disabled: boolean
+  onReconnect(): void
+  onNewConversation(): void
+}): JSX.Element {
+  const { t } = useI18n()
+  return (
+    <section className="workspaceAgentDisconnected" role="alert">
+      <IconPlugConnectedX size={17} stroke={1.65} aria-hidden="true" />
+      <div className="workspaceAgentDisconnectedBody">
+        <strong>{t('agent.disconnectedTitle')}</strong>
+        <p>
+          {t(reconnectable
+            ? 'agent.disconnectedRecoverable'
+            : 'agent.disconnectedUnavailable')}
+        </p>
+        <small>{message}</small>
+      </div>
+      <div className="workspaceAgentDisconnectedActions">
+        {reconnectable ? (
+          <button
+            type="button"
+            data-agent-reconnect
+            disabled={disabled}
+            onClick={onReconnect}
+          >
+            <IconRefresh size={14} stroke={1.75} aria-hidden="true" />
+            <span>{t('agent.reconnect')}</span>
+          </button>
+        ) : null}
+        <button
+          type="button"
+          data-agent-new-after-disconnect
+          disabled={disabled}
+          onClick={onNewConversation}
+        >
+          <IconMessagePlus size={14} stroke={1.7} aria-hidden="true" />
+          <span>{t('agent.newConversation')}</span>
+        </button>
+      </div>
+    </section>
   )
 }

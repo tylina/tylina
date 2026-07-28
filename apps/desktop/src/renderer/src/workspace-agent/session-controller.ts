@@ -44,6 +44,7 @@ export interface WorkspaceAgentSessionController {
     sourceSessionId: string,
     agentSessionId: string
   ): Promise<boolean>
+  reconnectConversation(sessionId: string): Promise<boolean>
   selectSession(sessionId: string): void
   closeSession(sessionId: string): void
   updateSession(
@@ -327,6 +328,74 @@ export function useWorkspaceAgentSessions({
     }
   }, [api, documentContext, setCollection, t])
 
+  const reconnectConversation = useCallback(async (
+    sessionId: string
+  ): Promise<boolean> => {
+    if (isDisposedRef.current) return false
+    const current = collectionRef.current.sessions.find(
+      (session) => session.descriptor.id === sessionId
+    )
+    if (!current?.view.disconnected || !current.view.reconnectable) return false
+    updateSession(sessionId, (session) => ({
+      ...session,
+      localError: null,
+      pendingConfigOptionId: null,
+      isReconnecting: true,
+      view: {
+        ...session.view,
+        status: 'connecting',
+        error: null,
+        stopReason: null,
+        disconnected: false,
+        reconnectable: false,
+        configOptions: [],
+        commands: [],
+        usage: null,
+        plan: []
+      }
+    }))
+    try {
+      const descriptor = await api.reconnect({ sessionId })
+      if (isDisposedRef.current) return false
+      updateSession(sessionId, (session) => ({
+        ...session,
+        descriptor,
+        isReconnecting: false,
+        view: {
+          ...session.view,
+          title: descriptor.title,
+          cwd: descriptor.cwd,
+          agentName: descriptor.agentName,
+          status: descriptor.status,
+          error: null,
+          stopReason: null,
+          disconnected: descriptor.disconnected,
+          reconnectable: descriptor.reconnectable,
+          configOptions: descriptor.configOptions,
+          commands: descriptor.commands,
+          usage: descriptor.usage
+        }
+      }))
+      return descriptor.status === 'ready' ||
+        descriptor.status === 'auth-required'
+    } catch (error) {
+      if (!isDisposedRef.current) {
+        updateSession(sessionId, (session) => ({
+          ...session,
+          isReconnecting: false,
+          view: {
+            ...session.view,
+            status: 'error',
+            error: formatError(error),
+            disconnected: true,
+            reconnectable: session.descriptor.capabilities.resumeSession
+          }
+        }))
+      }
+      return false
+    }
+  }, [api, updateSession])
+
   const selectSession = useCallback((sessionId: string) => {
     setCollection((current) =>
       selectWorkspaceAgentSession(current, sessionId)
@@ -408,6 +477,7 @@ export function useWorkspaceAgentSessions({
     startConversation,
     loadSessionHistory,
     restoreConversation,
+    reconnectConversation,
     selectSession,
     closeSession,
     updateSession

@@ -640,6 +640,116 @@ describe('workspace agent service', () => {
 
     expect(fixture.runtime.restoreSession).not.toHaveBeenCalled()
   })
+
+  test('reconnects an unexpectedly exited ACP session in place without replaying history', async () => {
+    const fixture = createReconnectFixture()
+    const descriptor = await fixture.service.create(fixture.owner, {
+      workspaceRootPath
+    })
+    fixture.callbacks[0]?.onUpdate({
+      sessionUpdate: 'agent_message_chunk',
+      content: { type: 'text', text: 'Existing response' },
+      messageId: 'message-1'
+    })
+
+    fixture.callbacks[0]?.onUnexpectedExit('Agent process exited')
+
+    expect(readEvents(fixture.owner).at(-1)).toMatchObject({
+      type: 'session-state',
+      status: 'error',
+      error: 'Agent process exited',
+      disconnected: true,
+      reconnectable: true
+    })
+
+    const reconnected = await fixture.service.reconnect(fixture.owner, {
+      sessionId: descriptor.id
+    })
+
+    expect(reconnected).toMatchObject({
+      id: descriptor.id,
+      status: 'ready',
+      disconnected: false,
+      reconnectable: false
+    })
+    expect(fixture.runtimes[1]?.resumeSession).toHaveBeenCalledWith(
+      'acp-session',
+      workspaceRootPath
+    )
+    expect(fixture.runtimes[1]?.restoreSession).not.toHaveBeenCalled()
+    expect(readEvents(fixture.owner)).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        type: 'message-chunk',
+        text: 'Existing response'
+      }),
+      expect.objectContaining({
+        type: 'session-state',
+        status: 'connecting'
+      }),
+      expect.objectContaining({
+        type: 'session-state',
+        status: 'ready',
+        disconnected: false
+      })
+    ]))
+
+    const eventCount = readEvents(fixture.owner).length
+    fixture.callbacks[0]?.onUpdate({
+      sessionUpdate: 'agent_message_chunk',
+      content: { type: 'text', text: 'Stale response' },
+      messageId: 'stale-message'
+    })
+    fixture.callbacks[0]?.onUnexpectedExit('Stale runtime exited')
+    expect(readEvents(fixture.owner)).toHaveLength(eventCount)
+  })
+
+  test('keeps a disconnected session retryable after a failed resume', async () => {
+    const fixture = createReconnectFixture({
+      resumeErrors: [new Error('Temporary resume failure'), null]
+    })
+    const descriptor = await fixture.service.create(fixture.owner, {
+      workspaceRootPath
+    })
+    fixture.callbacks[0]?.onUnexpectedExit('Agent process exited')
+
+    await expect(fixture.service.reconnect(fixture.owner, {
+      sessionId: descriptor.id
+    })).rejects.toThrow('Temporary resume failure')
+    expect(readEvents(fixture.owner).at(-1)).toMatchObject({
+      type: 'session-state',
+      status: 'error',
+      disconnected: true,
+      reconnectable: true
+    })
+
+    await expect(fixture.service.reconnect(fixture.owner, {
+      sessionId: descriptor.id
+    })).resolves.toMatchObject({
+      id: descriptor.id,
+      status: 'ready'
+    })
+    expect(fixture.runtimes[2]?.resumeSession).toHaveBeenCalledOnce()
+  })
+
+  test('does not offer reconnect when the Agent cannot resume sessions', async () => {
+    const fixture = createReconnectFixture({ canResume: false })
+    const descriptor = await fixture.service.create(fixture.owner, {
+      workspaceRootPath
+    })
+
+    fixture.callbacks[0]?.onUnexpectedExit('Agent process exited')
+
+    expect(readEvents(fixture.owner).at(-1)).toMatchObject({
+      type: 'session-state',
+      status: 'error',
+      disconnected: true,
+      reconnectable: false
+    })
+    await expect(fixture.service.reconnect(fixture.owner, {
+      sessionId: descriptor.id
+    })).rejects.toThrow('cannot be reconnected')
+    expect(fixture.createRuntime).toHaveBeenCalledOnce()
+  })
 })
 
 function createFixture({
@@ -677,6 +787,14 @@ function createFixture({
       async (sessionId) => ({
         sessionId,
         restoration: 'loaded',
+        configOptions: [],
+        source: 'none' as const
+      })
+    ),
+    resumeSession: vi.fn<AcpRuntime['resumeSession']>(
+      async (sessionId) => ({
+        sessionId,
+        restoration: 'resumed',
         configOptions: [],
         source: 'none' as const
       })
@@ -722,6 +840,102 @@ function createFixture({
       homePath: tmpdir()
     })
   }
+}
+
+function createReconnectFixture({
+  canResume = true,
+  resumeErrors = []
+}: {
+  canResume?: boolean
+  resumeErrors?: Array<Error | null>
+} = {}) {
+  const callbacks: AcpRuntimeCallbacks[] = []
+  const runtimes: Array<ReturnType<typeof createReconnectRuntime>> = []
+  const createRuntime: CreateWorkspaceAgentRuntime = vi.fn(async (options) => {
+    callbacks.push(options.callbacks)
+    const reconnectIndex = callbacks.length - 2
+    const runtime = createReconnectRuntime({
+      canResume,
+      resumeError: reconnectIndex >= 0
+        ? resumeErrors[reconnectIndex] ?? null
+        : null
+    })
+    runtimes.push(runtime)
+    return runtime
+  })
+  const owner = {
+    id: 17,
+    isDestroyed: vi.fn(() => false),
+    send: vi.fn(),
+    once: vi.fn()
+  }
+  return {
+    callbacks,
+    createRuntime,
+    owner,
+    runtimes,
+    service: createWorkspaceAgentService({
+      createRuntime,
+      defaultAgentId: 'bundled-codex',
+      listAgents: async () => ({
+        defaultAgentId: 'bundled-codex',
+        agents: []
+      }),
+      homePath: tmpdir()
+    })
+  }
+}
+
+function createReconnectRuntime({
+  canResume,
+  resumeError
+}: {
+  canResume: boolean
+  resumeError: Error | null
+}) {
+  return {
+    agentName: 'Codex',
+    protocolVersion: 1,
+    authMethods: [],
+    sessionCapabilities: {
+      listSessions: true,
+      loadSession: true,
+      resumeSession: canResume
+    },
+    authenticate: vi.fn(async () => undefined),
+    startSession: vi.fn<AcpRuntime['startSession']>(async () => ({
+      sessionId: 'acp-session',
+      restoration: 'new',
+      configOptions: [],
+      source: 'none'
+    })),
+    listSessions: vi.fn<AcpRuntime['listSessions']>(async () => ({
+      sessions: [],
+      nextCursor: null
+    })),
+    restoreSession: vi.fn<AcpRuntime['restoreSession']>(async (sessionId) => ({
+      sessionId,
+      restoration: 'loaded',
+      configOptions: [],
+      source: 'none'
+    })),
+    resumeSession: vi.fn<AcpRuntime['resumeSession']>(async (sessionId) => {
+      if (resumeError) throw resumeError
+      return {
+        sessionId,
+        restoration: 'resumed',
+        configOptions: [],
+        source: 'none'
+      }
+    }),
+    setConfigOption: vi.fn<AcpRuntime['setConfigOption']>(async () => ({
+      configOptions: [],
+      source: 'none'
+    })),
+    prompt: vi.fn<AcpRuntime['prompt']>(async () => 'end_turn'),
+    cancel: vi.fn(async () => undefined),
+    close: vi.fn(async () => undefined)
+  } satisfies AcpRuntime
 }
 
 function readEvents(owner: { send: ReturnType<typeof vi.fn> }) {

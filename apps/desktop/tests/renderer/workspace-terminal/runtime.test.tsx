@@ -434,6 +434,8 @@ function createAgentApiFixture(): {
           agentName: 'Codex',
           protocolVersion: 1,
           status: 'ready' as const,
+          disconnected: false,
+          reconnectable: false,
           authMethods: [],
           capabilities: {
             listSessions: true,
@@ -455,6 +457,28 @@ function createAgentApiFixture(): {
       restoreSession: vi.fn(async () => ({
         status: 'already-open' as const,
         sessionId: 'agent-1'
+      })),
+      reconnect: vi.fn(async ({ sessionId }) => ({
+        id: sessionId,
+        agentId: 'bundled-codex',
+        title: 'Codex',
+        workspaceRootPath: '/workspace',
+        cwd: '/workspace',
+        agentName: 'Codex',
+        protocolVersion: 1,
+        status: 'ready' as const,
+        disconnected: false,
+        reconnectable: false,
+        authMethods: [],
+        capabilities: {
+          listSessions: true,
+          loadSession: true,
+          resumeSession: true
+        },
+        configOptions: [],
+        commands: [],
+        usage: null,
+        restoration: null
       })),
       authenticate: vi.fn(async () => undefined),
       prompt: vi.fn(async () => undefined),

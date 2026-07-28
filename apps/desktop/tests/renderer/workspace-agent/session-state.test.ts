@@ -72,6 +72,8 @@ describe('workspace agent session state', () => {
       status: 'running',
       error: null,
       stopReason: null,
+      disconnected: false,
+      reconnectable: false,
       sessionId: 'missing',
       sequence: 1
     }])
@@ -160,6 +162,8 @@ function createDescriptor(
     agentName: 'Codex',
     protocolVersion: 1,
     status: 'ready' as const,
+    disconnected: false,
+    reconnectable: false,
     authMethods: [],
     capabilities: {
       listSessions: true,

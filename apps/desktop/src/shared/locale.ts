@@ -159,6 +159,15 @@ const en = {
   'agent.hide': 'Hide Agent',
   'agent.stop': 'Stop',
   'agent.connecting': 'Connecting to Agent…',
+  'agent.reconnecting': 'Reconnecting to Agent…',
+  'agent.reconnect': 'Reconnect',
+  'agent.disconnectedTitle': 'Agent connection lost',
+  'agent.disconnectedRecoverable':
+    'The conversation and your draft are still here. Reconnect to continue.',
+  'agent.disconnectedUnavailable':
+    'This Agent cannot resume the conversation. Start a new one to continue.',
+  'agent.disconnectedUnknown': 'The Agent connection closed unexpectedly.',
+  'agent.draftWhileDisconnected': 'Keep drafting, then reconnect to send…',
   'agent.statusAuthRequired': 'Sign-in required',
   'agent.statusError': 'Needs attention',
   'agent.emptyTitle': 'Work with an agent',

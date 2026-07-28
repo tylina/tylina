@@ -56,6 +56,7 @@ export interface AcpRuntime {
   startSession(cwd: string): Promise<AcpOpenedSession>
   listSessions(cwd: string, cursor?: string): Promise<ListSessionsResponse>
   restoreSession(sessionId: string, cwd: string): Promise<AcpOpenedSession>
+  resumeSession(sessionId: string, cwd: string): Promise<AcpOpenedSession>
   setConfigOption(
     configId: string,
     value: string | boolean
@@ -192,6 +193,50 @@ export async function createAcpRuntime({
       'ACP agent initialization timed out'
     )
     agentCapabilities = initialized.agentCapabilities ?? {}
+    const openExistingSession = async ({
+      sessionId,
+      sessionCwd,
+      mode
+    }: {
+      sessionId: string
+      sessionCwd: string
+      mode: 'load' | 'resume'
+    }): Promise<AcpOpenedSession> => {
+      acpSessionId = sessionId
+      try {
+        const session = await withTimeout(
+          mode === 'load'
+            ? connection.agent.request(methods.agent.session.load, {
+                sessionId,
+                cwd: sessionCwd,
+                mcpServers: []
+              })
+            : connection.agent.request(methods.agent.session.resume, {
+                sessionId,
+                cwd: sessionCwd,
+                mcpServers: []
+              }),
+          startTimeoutMs,
+          mode === 'load'
+            ? 'ACP session loading timed out'
+            : 'ACP session resuming timed out'
+        )
+        legacyModes = session.modes ?? null
+        sessionConfiguration = createSessionConfiguration(
+          session.configOptions,
+          legacyModes
+        )
+        return {
+          ...sessionConfiguration,
+          sessionId,
+          restoration: mode === 'load' ? 'loaded' : 'resumed'
+        }
+      } catch (error) {
+        acpSessionId = null
+        if (isAuthenticationRequired(error)) throw new AcpAuthenticationRequiredError()
+        throw error
+      }
+    }
     const runtime: AcpRuntime = {
       agentName: initialized.agentInfo?.title ??
         initialized.agentInfo?.name ??
@@ -256,42 +301,18 @@ export async function createAcpRuntime({
         if (!canLoad && !canResume) {
           throw new Error('ACP agent does not support restoring sessions')
         }
-        acpSessionId = sessionId
-        try {
-          const session = canLoad
-            ? await withTimeout(
-                connection.agent.request(methods.agent.session.load, {
-                  sessionId,
-                  cwd: sessionCwd,
-                  mcpServers: []
-                }),
-                startTimeoutMs,
-                'ACP session loading timed out'
-              )
-            : await withTimeout(
-                connection.agent.request(methods.agent.session.resume, {
-                  sessionId,
-                  cwd: sessionCwd,
-                  mcpServers: []
-                }),
-                startTimeoutMs,
-                'ACP session resuming timed out'
-              )
-          legacyModes = session.modes ?? null
-          sessionConfiguration = createSessionConfiguration(
-            session.configOptions,
-            legacyModes
-          )
-          return {
-            ...sessionConfiguration,
-            sessionId,
-            restoration: canLoad ? 'loaded' : 'resumed'
-          }
-        } catch (error) {
-          acpSessionId = null
-          if (isAuthenticationRequired(error)) throw new AcpAuthenticationRequiredError()
-          throw error
+        return openExistingSession({
+          sessionId,
+          sessionCwd,
+          mode: canLoad ? 'load' : 'resume'
+        })
+      },
+
+      async resumeSession(sessionId, sessionCwd) {
+        if (!agentCapabilities.sessionCapabilities?.resume) {
+          throw new Error('ACP agent does not support resuming sessions')
         }
+        return openExistingSession({ sessionId, sessionCwd, mode: 'resume' })
       },
 
       async setConfigOption(configId, value) {

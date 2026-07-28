@@ -170,6 +170,8 @@ function createDescriptor(id: string) {
     agentName: 'Codex',
     protocolVersion: 1,
     status: 'ready' as const,
+    disconnected: false,
+    reconnectable: false,
     authMethods: [],
     capabilities: {
       listSessions: true,

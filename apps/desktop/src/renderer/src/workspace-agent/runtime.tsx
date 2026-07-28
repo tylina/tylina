@@ -73,6 +73,7 @@ import {
 import { WorkspaceAgentUsageIndicator } from './usage'
 import {
   WorkspaceAgentAuthentication,
+  WorkspaceAgentDisconnected,
   WorkspaceAgentError,
   WorkspaceAgentLoading
 } from './status-ui'
@@ -138,6 +139,7 @@ export function WorkspaceAgentSurface({
     startConversation,
     loadSessionHistory,
     restoreConversation,
+    reconnectConversation,
     selectSession,
     closeSession,
     updateSession
@@ -173,6 +175,7 @@ export function WorkspaceAgentSurface({
   const localError = activeSession?.localError ?? null
   const pendingConfigOptionId =
     activeSession?.pendingConfigOptionId ?? null
+  const isReconnecting = activeSession?.isReconnecting ?? false
   activeSessionIdRef.current = activeSessionId
 
   useEffect(() => {
@@ -451,7 +454,10 @@ export function WorkspaceAgentSurface({
     (!activeSession && isStarting ? 'connecting' : null)
   const canPrompt = status === 'ready'
   const canCompose =
-    status === 'ready' || status === 'running' || status === 'cancelling'
+    status === 'ready' ||
+    status === 'running' ||
+    status === 'cancelling' ||
+    view?.disconnected === true
   const commandPicker = useWorkspaceAgentCommandPicker({
     sessionId: activeSessionId,
     commands: view?.commands ?? [],
@@ -694,7 +700,7 @@ export function WorkspaceAgentSurface({
           restoration={view?.restoration ?? null}
         />
         {view && view.transcript.length === 0 &&
-        status !== 'auth-required' ? (
+        (status === 'ready' || status === 'running' || status === 'cancelling') ? (
           <WorkspaceAgentWelcome
             selectionLocation={singleSelectionAttachment
               ? formatSelectionLocation(singleSelectionAttachment, t)
@@ -721,7 +727,22 @@ export function WorkspaceAgentSurface({
             <span /><span /><span />
           </div>
         ) : null}
-        {view?.error ? (
+        {isReconnecting ? (
+          <WorkspaceAgentLoading label={t('agent.reconnecting')} />
+        ) : null}
+        {view?.disconnected ? (
+          <WorkspaceAgentDisconnected
+            message={view.error ?? t('agent.disconnectedUnknown')}
+            reconnectable={view.reconnectable}
+            disabled={isStarting}
+            onReconnect={() => {
+              if (descriptor) void reconnectConversation(descriptor.id)
+            }}
+            onNewConversation={() => {
+              if (descriptor) void startConversation(descriptor.agentId)
+            }}
+          />
+        ) : view?.error ? (
           <WorkspaceAgentError message={view.error} />
         ) : null}
         {localError ? <WorkspaceAgentError message={localError} /> : null}
@@ -866,6 +887,8 @@ export function WorkspaceAgentSurface({
           aria-label={t('agent.promptPlaceholder')}
           placeholder={status === 'auth-required'
             ? t('agent.authenticateFirst')
+            : view?.disconnected
+              ? t('agent.draftWhileDisconnected')
             : status === 'running' || status === 'cancelling'
               ? t('agent.draftWhileWorking')
               : singleSelectionAttachment

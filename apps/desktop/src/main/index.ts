@@ -99,10 +99,8 @@ import {
   registerWorkspaceTerminalIpc
 } from './workspace-terminal/service'
 import { WORKSPACE_TERMINAL_CHANNELS } from '../shared/workspace-terminal'
-import {
-  createWorkspaceAgentService,
-  registerWorkspaceAgentIpc
-} from './workspace-agent/service'
+import { createWorkspaceAgentService } from './workspace-agent/service'
+import { registerWorkspaceAgentIpc } from './workspace-agent/ipc'
 import {
   BUNDLED_CODEX_AGENT_ID,
   createWorkspaceAgentCatalogService

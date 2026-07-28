@@ -18,6 +18,8 @@ const descriptor: WorkspaceAgentSessionDescriptor = {
   agentName: 'Codex',
   protocolVersion: 1,
   status: 'ready',
+  disconnected: false,
+  reconnectable: false,
   authMethods: [],
   capabilities: {
     listSessions: true,
@@ -95,7 +97,9 @@ describe('workspace agent view model', () => {
       type: 'session-state',
       status: 'error',
       error: 'stale',
-      stopReason: null
+      stopReason: null,
+      disconnected: false,
+      reconnectable: false
     }, 1)
     expect(state).toBe(afterPermission)
 
@@ -107,6 +111,40 @@ describe('workspace agent view model', () => {
     expect(state.transcript[0]).toMatchObject({
       type: 'permission',
       selectedOptionId: 'allow'
+    })
+  })
+
+  test('tracks a disconnected session independently from ordinary request errors', () => {
+    let state = createWorkspaceAgentViewState(descriptor)
+    state = apply(state, {
+      type: 'session-state',
+      status: 'error',
+      error: 'Agent process exited',
+      stopReason: null,
+      disconnected: true,
+      reconnectable: true
+    }, 1)
+
+    expect(state).toMatchObject({
+      status: 'error',
+      error: 'Agent process exited',
+      disconnected: true,
+      reconnectable: true
+    })
+
+    state = apply(state, {
+      type: 'session-state',
+      status: 'connecting',
+      error: null,
+      stopReason: null,
+      disconnected: false,
+      reconnectable: false
+    }, 2)
+    expect(state).toMatchObject({
+      status: 'connecting',
+      error: null,
+      disconnected: false,
+      reconnectable: false
     })
   })
 

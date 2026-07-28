@@ -11,6 +11,9 @@ import {
 import {
   persistPreferredWorkspaceAgentId
 } from '../../../src/renderer/src/workspace-agent/preference'
+import type {
+  WorkspaceAgentSessionDescriptor
+} from '../../../src/shared/workspace-agent'
 import {
   chooseWorkspaceAgent,
   createAgentApiFixture,
@@ -76,6 +79,102 @@ describe('workspace agent runtime', () => {
     }))
   })
 
+  test('keeps the conversation and draft while reconnecting a disconnected Agent', async () => {
+    const fixture = createAgentApiFixture()
+    let resolveReconnect!: (descriptor: WorkspaceAgentSessionDescriptor) => void
+    fixture.api.reconnect = vi.fn(() =>
+      new Promise<WorkspaceAgentSessionDescriptor>((resolve) => {
+      resolveReconnect = resolve
+      })
+    )
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    roots.push(root)
+
+    await act(async () => {
+      root.render(
+        <WorkspaceAgentSurface
+          api={fixture.api}
+          workspaceRootPath="/workspace"
+          isActive
+          isVisible
+          newConversationRequest={0}
+          onStatusChange={vi.fn()}
+        />
+      )
+    })
+    await vi.waitFor(() => expect(fixture.api.create).toHaveBeenCalledOnce())
+    const textarea = container.querySelector('textarea') as HTMLTextAreaElement
+    act(() => setTextareaValue(textarea, 'Keep this draft'))
+    await fixture.emit({
+      type: 'message-chunk',
+      role: 'agent',
+      messageId: 'answer-1',
+      text: 'Existing response',
+      sessionId: 'agent-1',
+      sequence: 1
+    })
+    await fixture.emit({
+      type: 'session-state',
+      status: 'error',
+      error: 'Agent process exited',
+      stopReason: null,
+      disconnected: true,
+      reconnectable: true,
+      sessionId: 'agent-1',
+      sequence: 2
+    })
+
+    expect(container.textContent).toContain('Agent connection lost')
+    expect(container.textContent).toContain('Existing response')
+    expect(textarea.value).toBe('Keep this draft')
+    expect(textarea.disabled).toBe(false)
+    const reconnect = Array.from(container.querySelectorAll('button')).find(
+      (button) => button.textContent === 'Reconnect'
+    ) as HTMLButtonElement
+    expect(reconnect).not.toBeNull()
+
+    act(() => reconnect.click())
+    await vi.waitFor(() => expect(fixture.api.reconnect).toHaveBeenCalledWith({
+      sessionId: 'agent-1'
+    }))
+    expect(container.textContent).toContain('Reconnecting to Agent')
+    expect(container.textContent).toContain('Existing response')
+    expect(textarea.value).toBe('Keep this draft')
+    expect(textarea.disabled).toBe(true)
+
+    await act(async () => {
+      resolveReconnect({
+        id: 'agent-1',
+        agentId: 'bundled-codex',
+        title: 'Codex',
+        workspaceRootPath: '/workspace',
+        cwd: '/workspace',
+        agentName: 'Codex',
+        protocolVersion: 1,
+        status: 'ready',
+        disconnected: false,
+        reconnectable: false,
+        authMethods: [],
+        capabilities: {
+          listSessions: true,
+          loadSession: true,
+          resumeSession: true
+        },
+        configOptions: [],
+        commands: [],
+        usage: null,
+        restoration: null
+      })
+      await flushAgentPromises()
+    })
+    expect(container.textContent).not.toContain('Agent connection lost')
+    expect(container.textContent).toContain('Existing response')
+    expect(textarea.value).toBe('Keep this draft')
+    expect(textarea.disabled).toBe(false)
+  })
+
   test('submits prompts and renders streamed tools and permission choices', async () => {
     const fixture = createAgentApiFixture()
     const container = document.createElement('div')
@@ -120,6 +219,8 @@ describe('workspace agent runtime', () => {
       status: 'running',
       error: null,
       stopReason: null,
+      disconnected: false,
+      reconnectable: false,
       sessionId: 'agent-1',
       sequence: 1
     })

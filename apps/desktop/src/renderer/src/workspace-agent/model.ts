@@ -54,6 +54,8 @@ export interface WorkspaceAgentViewState {
   lastSequence: number
   error: string | null
   stopReason: string | null
+  disconnected: boolean
+  reconnectable: boolean
   configOptions: WorkspaceAgentSessionConfigOption[]
   commands: WorkspaceAgentCommand[]
   restoration: WorkspaceAgentSessionRestoration | null
@@ -82,6 +84,8 @@ export function createWorkspaceAgentViewState(
     lastSequence: 0,
     error: null,
     stopReason: null,
+    disconnected: descriptor.disconnected,
+    reconnectable: descriptor.reconnectable,
     configOptions: descriptor.configOptions,
     commands: descriptor.commands,
     restoration: descriptor.restoration,
@@ -120,7 +124,9 @@ export function reduceWorkspaceAgentView(
         ...nextBase,
         status: event.status,
         error: event.error,
-        stopReason: event.stopReason
+        stopReason: event.stopReason,
+        disconnected: event.disconnected,
+        reconnectable: event.reconnectable
       }
     case 'session-info':
       return {
