@@ -114,6 +114,7 @@ export function App({
   const symbolPalette = window.tylina?.symbolPalette
   const editorTools = window.tylina?.editorTools
   const workspaceTerminal = window.tylina?.workspaceTerminal
+  const workspaceAgent = window.tylina?.workspaceAgent
   const applicationMenu = window.tylina?.applicationMenu
   const applicationLifecycle = window.tylina?.applicationLifecycle
   const presenterApi = window.tylina?.presenter
@@ -866,7 +867,8 @@ export function App({
         }}
       />
       <EditorInteractionShell
-        terminalApi={workspaceTerminal} workspaceRootPath={editorState.workspace.rootPath} resolvedTheme={resolvedTheme}
+        terminalApi={workspaceTerminal} agentApi={workspaceAgent}
+        workspaceRootPath={editorState.workspace.rootPath} resolvedTheme={resolvedTheme}
         onTerminalOpenChange={setIsWorkspaceTerminalOpen} onTerminalMaximizedChange={setIsWorkspaceTerminalMaximized}
         externalEditTransition={editorState.externalEditTransition} onCopy={clipboardController.handleCopyCapture}
         onCut={clipboardController.handleCutCapture}

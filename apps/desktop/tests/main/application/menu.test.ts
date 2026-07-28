@@ -41,6 +41,7 @@ describe('application menu', () => {
     const onOpenExportTool = vi.fn()
     const onOpenImportTool = vi.fn()
     const onOpenSymbolPalette = vi.fn()
+    const onOpenAgent = vi.fn()
     const onOpenFonts = vi.fn()
     const onOpenProfiling = vi.fn()
     const onOpenStatistics = vi.fn()
@@ -134,6 +135,7 @@ describe('application menu', () => {
       onPasteClipboardImage,
       onInsertLocalImage,
       onOpenSymbolPalette,
+      onOpenAgent,
       onOpenFonts,
       onOpenProfiling,
       onOpenStatistics,
@@ -311,7 +313,13 @@ describe('application menu', () => {
     const toolItems = expectSubmenuItems(menu.find((item) => item.label === '&Tools'))
     toolItems[0].click?.({} as never, undefined as never, {} as never)
     toolItems[2].click?.({} as never, undefined as never, {} as never)
-    toolItems[3].click?.({} as never, undefined as never, {} as never)
+    toolItems[4].click?.({} as never, undefined as never, {} as never)
+    toolItems[5].click?.({} as never, undefined as never, {} as never)
+    expect(toolItems[0]).toMatchObject({
+      label: 'Agent Task…',
+      accelerator: 'CmdOrCtrl+Shift+A'
+    })
+    expect(onOpenAgent).toHaveBeenCalledOnce()
     expect(onOpenFonts).toHaveBeenCalledOnce()
     expect(onOpenProfiling).toHaveBeenCalledOnce()
     expect(onOpenStatistics).toHaveBeenCalledOnce()

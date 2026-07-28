@@ -37,6 +37,8 @@
     "package:linux": "pnpm run build && electron-builder --linux --publish never"
   },
   "dependencies": {
+    "@agentclientprotocol/codex-acp": "1.1.7",
+    "@agentclientprotocol/sdk": "1.3.0",
     "@myriaddreamin/typst-ts-renderer": "0.8.0-rc3",
     "@myriaddreamin/typst.ts": "0.8.0-rc3",
     "@tabler/icons-react": "^3.44.0",

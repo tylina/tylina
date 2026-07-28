@@ -94,6 +94,7 @@ React renderer 负责产品 UI、Document target 状态机、输入、overlays�
 - `preview`: typst.ts incremental SVG session、page decoration 与 overlays；
 - `workspace`: recents、file tree、session 与 renderer persistence model；
 - `workspace-terminal`: PTY 字节流显示、面板布局与会话切换 UI，不拥有 shell 进程；
+- `workspace-agent`: ACP 会话投影、流式消息、计划、工具状态与权限 UI，不拥有 Agent 进程；
 - `templates`: gallery state、filtering 与 UI；
 - `export`: Tinymist command/options、当前 workspace 同步、Export Tool 与状态提示；
 - `compile` / `async`: request identity、single-flight 与 latest-result 调度。
@@ -123,6 +124,32 @@ Draft 的虚拟 root 只由 main 映射到 app data 中对应的真实 Draft 目
 系统 Windows PowerShell、`ComSpec`/CMD；
 macOS/Linux 使用有效 `$SHELL` 的 login shell，并回退到系统 shell。
 Git Bash、WSL 或自定义参数只能通过未来的显式 profile 扩展。
+
+ACP Agent 遵守相同进程边界：
+main 启动、持有并清理固定发行依赖中的 ACP adapter 与 Codex 子进程，
+完成 protocol initialize、authentication、session、prompt、cancel 和 close。
+Preload 只暴露按 `WebContents` owner 校验的 typed session IPC；
+renderer 不能选择任意 executable、传入环境变量或访问 stdio。
+窗口销毁与 app quit 必须取消待处理 permission，并清理仍存活的 Agent。
+
+ACP `session/update` 在 main 被收窄为正文/思考文本、计划、usage、
+工具 title/kind/status/location 和 session 状态；
+raw input、raw output、完整 diff bytes 与协议扩展 metadata 不跨 renderer boundary。
+Permission 只接受当前 session、当前 request 和 Agent 实际提供的 option id；
+取消 turn 或关闭 session 必须返回 ACP `cancelled`，不能留下悬空 request。
+
+会话 cwd 与 terminal 共用同一个 native runtime path resolver：
+真实 workspace 使用 root，单文件使用父目录，Draft 虚拟 root 只在 main 映射到持久化目录。
+切换 workspace 不迁移或重建已有 ACP session；
+后续明确创建的新会话才读取新的 cwd。
+发行包必须解包 ACP adapter、Codex JS launcher 与当前 target 的原生 Codex binary；
+每个平台由原生 release runner 安装并打包自己的 optional platform dependency。
+
+Agent 对文件的修改仍由现有 watcher 接收。
+ACP tool call 或 diff notification 只是执行进度，
+不能成为 canonical source、保存 baseline、History snapshot 或 Document mapping。
+Renderer 接受磁盘 snapshot 后继续使用既有外部编辑 transition；
+用户审查仍通过 Version History、Visual Diff 与 Source Diff 完成。
 
 Renderer 不接收任意 Node API，也不把磁盘路径拼接、递归扫描或模板复制散落进 UI 组件。
 

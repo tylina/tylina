@@ -570,6 +570,35 @@ workspace 使用 root，单文件使用文件父目录，Draft 使用其 app dat
 Electron main 是 shell、cwd 和 PTY 生命周期的唯一 owner；
 renderer 只处理终端字节流与显示，不能获得通用 Node/child-process bridge。
 
+## ACP Agent 任务
+
+ACP Agent 是按需出现的协作工具，不替代 Document、selection、lens 或 Source。
+它从“工具 → Agent 任务…”或 `Cmd/Ctrl+Shift+A` 打开，
+与终端共享可放在底部或右侧的工具面板和会话标签，
+不在默认写作界面增加常驻聊天栏。
+
+首次打开才建立本地 ACP 连接。
+已有会话在 workspace 切换后保留原 cwd、消息和执行状态；
+用户明确新建会话时，才使用当前 workspace、单文件或 Draft 的真实运行目录。
+隐藏或重排面板不取消任务；
+停止、新建会话、窗口销毁和应用退出才进入对应的 ACP lifecycle。
+
+会话按流式正文、可折叠思考、计划、工具调用和权限请求分层显示。
+只有视图原本接近末尾时才跟随新内容；
+用户向上阅读后不能被 token、工具状态或文件变化强制滚回底部。
+Renderer 每个 animation frame 至多合并一次流式事件，
+不能让 token 粒度的 React 更新拖慢 Document 输入或预览。
+
+权限请求只显示 Agent 提供的可选项，并允许取消；
+停止当前 turn 时也必须取消尚未回答的权限请求。
+Renderer 不显示或执行未校验的 raw tool input/output，
+也不获得通用进程、环境变量、文件系统或网络 bridge。
+
+Agent 修改的是当前真实文件，而不是 renderer 中的第二份文档。
+磁盘 watcher、canonical source、外部编辑动画、Version History 和 Visual Diff
+继续组成同一条接收与审计链路；
+ACP 消息、tool call、diff payload 或 UI transcript 都不能直接覆盖 canonical source。
+
 ## 辅助工具层
 
 Tinymist、Typesetter 和 Hilbert 证明 Typst 写作还需要一组高价值工具，但它们不应全部常驻在默认界面。

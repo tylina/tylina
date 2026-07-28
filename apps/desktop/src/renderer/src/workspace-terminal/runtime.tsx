@@ -6,6 +6,7 @@ import {
   IconLayoutBottombar,
   IconLayoutSidebarRight,
   IconPlus,
+  IconSparkles,
   IconTerminal2,
   IconX
 } from '@tabler/icons-react'
@@ -16,8 +17,13 @@ import type { CSSProperties, JSX, PointerEvent as ReactPointerEvent, ReactNode }
 import '@xterm/xterm/css/xterm.css'
 
 import { createWorkspacePathBasename } from '../../../shared/workspace-path'
+import type {
+  WorkspaceAgentApi,
+  WorkspaceAgentSessionStatus
+} from '../../../shared/workspace-agent'
 import type { WorkspaceTerminalApi } from '../../../shared/workspace-terminal'
 import { useI18n } from '../app/locale'
+import { WorkspaceAgentSurface } from '../workspace-agent/runtime'
 import {
   clampTerminalPanelHeight,
   clampTerminalPanelWidth,
@@ -41,6 +47,7 @@ type OutputSink = (data: string) => void
 
 export function ConnectedWorkspaceTerminalLayout({
   api,
+  agentApi,
   workspaceRootPath,
   resolvedTheme,
   onOpenChange,
@@ -50,6 +57,7 @@ export function ConnectedWorkspaceTerminalLayout({
   children
 }: {
   api?: WorkspaceTerminalApi
+  agentApi?: WorkspaceAgentApi
   workspaceRootPath: string
   resolvedTheme: 'light' | 'dark'
   onOpenChange?: (isOpen: boolean) => void
@@ -61,6 +69,10 @@ export function ConnectedWorkspaceTerminalLayout({
   const { t } = useI18n()
   const [sessions, setSessions] = useState<WorkspaceTerminalSessionView[]>([])
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null)
+  const [activeTool, setActiveTool] = useState<'terminal' | 'agent'>('terminal')
+  const [agentStatus, setAgentStatus] =
+    useState<WorkspaceAgentSessionStatus | null>(null)
+  const [agentNewConversationRequest, setAgentNewConversationRequest] = useState(0)
   const [isOpen, setIsOpen] = useState(false)
   const [isMaximized, setIsMaximized] = useState(false)
   const [panelHeight, setPanelHeight] = useState(readInitialPanelHeight)
@@ -74,6 +86,7 @@ export function ConnectedWorkspaceTerminalLayout({
   const activeSessionTabRef = useRef<HTMLDivElement>(null)
   const sessionsRef = useRef(sessions)
   const activeSessionIdRef = useRef(activeSessionId)
+  const activeToolRef = useRef(activeTool)
   const isOpenRef = useRef(isOpen)
   const outputSinksRef = useRef(new Map<string, OutputSink>())
   const pendingOutputRef = useRef(new Map<string, string>())
@@ -89,6 +102,7 @@ export function ConnectedWorkspaceTerminalLayout({
 
   sessionsRef.current = sessions
   activeSessionIdRef.current = activeSessionId
+  activeToolRef.current = activeTool
   isOpenRef.current = isOpen
   workspaceRootPathRef.current = workspaceRootPath
 
@@ -113,6 +127,8 @@ export function ConnectedWorkspaceTerminalLayout({
 
   const createSession = useCallback(() => {
     if (!api) return
+    activeToolRef.current = 'terminal'
+    setActiveTool('terminal')
     revealPanel()
     setStartError(null)
     const requestedRootPath = workspaceRootPathRef.current
@@ -145,12 +161,16 @@ export function ConnectedWorkspaceTerminalLayout({
       hidePanel()
       return
     }
+    activeToolRef.current = 'terminal'
+    setActiveTool('terminal')
     revealPanel()
     if (sessionsRef.current.length === 0) createSession()
   }, [createSession, hidePanel, revealPanel])
 
   const toggleMaximized = useCallback(() => {
     if (!isOpenRef.current) {
+      activeToolRef.current = 'terminal'
+      setActiveTool('terminal')
       revealPanel()
       setIsMaximized(true)
       if (sessionsRef.current.length === 0) createSession()
@@ -168,6 +188,8 @@ export function ConnectedWorkspaceTerminalLayout({
   }, [])
 
   const activateSession = useCallback((sessionId: string) => {
+    activeToolRef.current = 'terminal'
+    setActiveTool('terminal')
     activeSessionIdRef.current = sessionId
     setActiveSessionId(sessionId)
     revealPanel()
@@ -191,8 +213,15 @@ export function ConnectedWorkspaceTerminalLayout({
     void api.close(sessionId).catch((error) => {
       console.error('Failed to close workspace terminal', error)
     })
-    if (nextSessions.length === 0) hidePanel()
+    if (nextSessions.length === 0 && activeToolRef.current === 'terminal') hidePanel()
   }, [api, hidePanel])
+
+  const showAgent = useCallback(() => {
+    if (!agentApi) return
+    activeToolRef.current = 'agent'
+    setActiveTool('agent')
+    revealPanel()
+  }, [agentApi, revealPanel])
 
   const closeActiveSession = useCallback(() => {
     const sessionId = activeSessionIdRef.current
@@ -233,8 +262,8 @@ export function ConnectedWorkspaceTerminalLayout({
   }, [])
 
   useEffect(() => {
-    onOpenChange?.(isOpen)
-  }, [isOpen, onOpenChange])
+    onOpenChange?.(isOpen && activeTool === 'terminal')
+  }, [activeTool, isOpen, onOpenChange])
 
   useEffect(() => {
     onMaximizedChange?.(isMaximized)
@@ -275,7 +304,7 @@ export function ConnectedWorkspaceTerminalLayout({
     const resizeObserver = new ResizeObserver(revealActiveTab)
     resizeObserver.observe(list)
     return () => resizeObserver.disconnect()
-  }, [activeSessionId, isOpen, placement, sessions.length])
+  }, [activeSessionId, activeTool, isOpen, placement, sessions.length])
 
   useEffect(() => {
     if (!primaryInteractionLocked) return
@@ -332,6 +361,11 @@ export function ConnectedWorkspaceTerminalLayout({
     return () => disposers.forEach((dispose) => dispose())
   }, [api, closeActiveSession, createSession, cycleSession, setPanelOpen, toggleMaximized])
 
+  useEffect(() => {
+    if (!agentApi) return
+    return agentApi.onShow(showAgent)
+  }, [agentApi, showAgent])
+
   const panelStyle = {
     '--workspace-terminal-height': `${panelHeight}px`,
     '--workspace-terminal-width': `${panelWidth}px`
@@ -344,6 +378,7 @@ export function ConnectedWorkspaceTerminalLayout({
       data-terminal-open={isOpen ? 'true' : 'false'}
       data-terminal-maximized={isMaximized ? 'true' : 'false'}
       data-terminal-placement={placement}
+      data-active-tool={activeTool}
       style={panelStyle}
     >
       <div
@@ -365,7 +400,7 @@ export function ConnectedWorkspaceTerminalLayout({
       />
       <section
         className="workspaceTerminalPanel"
-        aria-label={t('terminal.title')}
+        aria-label={activeTool === 'agent' ? t('agent.title') : t('terminal.title')}
         aria-hidden={!isOpen}
       >
         <div className="workspaceTerminalViewport">
@@ -374,14 +409,24 @@ export function ConnectedWorkspaceTerminalLayout({
               key={session.id}
               api={api}
               session={session}
-              isActive={session.id === activeSessionId}
+              isActive={activeTool === 'terminal' && session.id === activeSessionId}
               isVisible={isOpen}
               resolvedTheme={resolvedTheme}
               registerOutputSink={registerOutputSink}
               onTitleChange={renameSession}
             />
           ))}
-          {sessions.length === 0 ? (
+          {agentApi ? (
+            <WorkspaceAgentSurface
+              api={agentApi}
+              workspaceRootPath={workspaceRootPath}
+              isActive={activeTool === 'agent'}
+              isVisible={isOpen}
+              newConversationRequest={agentNewConversationRequest}
+              onStatusChange={setAgentStatus}
+            />
+          ) : null}
+          {activeTool === 'terminal' && sessions.length === 0 ? (
             <div className="workspaceTerminalEmpty" role={startError ? 'alert' : undefined}>
               <IconTerminal2 size={25} stroke={1.5} aria-hidden="true" />
               <span>{startError ?? t('terminal.title')}</span>
@@ -390,11 +435,22 @@ export function ConnectedWorkspaceTerminalLayout({
         </div>
         <aside className="workspaceTerminalRail">
           <div className="workspaceTerminalRailHeader">
-            <strong>{t('terminal.title')}</strong>
+            <strong>
+              {activeTool === 'agent' ? t('agent.title') : t('terminal.title')}
+            </strong>
             <div className="workspaceTerminalActions">
-              <TerminalActionButton label={t('terminal.new')} onClick={createSession}>
-                <IconPlus size={15} stroke={1.8} />
-              </TerminalActionButton>
+              {activeTool === 'agent' ? (
+                <TerminalActionButton
+                  label={t('agent.newConversation')}
+                  onClick={() => setAgentNewConversationRequest((current) => current + 1)}
+                >
+                  <IconPlus size={15} stroke={1.8} />
+                </TerminalActionButton>
+              ) : (
+                <TerminalActionButton label={t('terminal.new')} onClick={createSession}>
+                  <IconPlus size={15} stroke={1.8} />
+                </TerminalActionButton>
+              )}
               <TerminalActionButton
                 label={placement === 'bottom'
                   ? t('terminal.moveRight')
@@ -441,18 +497,61 @@ export function ConnectedWorkspaceTerminalLayout({
               event.preventDefault()
             }}
           >
-            {sessions.map((session) => (
+            {agentApi ? (
               <div
-                ref={session.id === activeSessionId ? activeSessionTabRef : undefined}
-                key={session.id}
-                className="workspaceTerminalSessionItem"
-                data-active={session.id === activeSessionId ? 'true' : 'false'}
+                ref={activeTool === 'agent' ? activeSessionTabRef : undefined}
+                className="workspaceTerminalSessionItem workspaceAgentTabItem"
+                data-active={activeTool === 'agent' ? 'true' : 'false'}
               >
                 <button
                   type="button"
                   className="workspaceTerminalSessionButton"
                   role="tab"
-                  aria-selected={session.id === activeSessionId}
+                  aria-selected={activeTool === 'agent'}
+                  onClick={showAgent}
+                >
+                  <IconSparkles size={14} stroke={1.8} aria-hidden="true" />
+                  <span className="workspaceTerminalSessionText">
+                    <span className="workspaceTerminalSessionTitle">
+                      {t('agent.title')}
+                    </span>
+                    <span className="workspaceTerminalSessionMeta">
+                      {agentStatus === 'running' || agentStatus === 'cancelling'
+                        ? t('agent.working')
+                        : agentStatus === 'connecting'
+                          ? t('agent.connecting')
+                          : agentStatus === 'auth-required'
+                            ? t('agent.statusAuthRequired')
+                            : agentStatus === 'error'
+                              ? t('agent.statusError')
+                        : pathBasename(workspaceRootPath)}
+                    </span>
+                  </span>
+                </button>
+              </div>
+            ) : null}
+            {sessions.map((session) => (
+              <div
+                ref={
+                  activeTool === 'terminal' && session.id === activeSessionId
+                    ? activeSessionTabRef
+                    : undefined
+                }
+                key={session.id}
+                className="workspaceTerminalSessionItem"
+                data-active={
+                  activeTool === 'terminal' && session.id === activeSessionId
+                    ? 'true'
+                    : 'false'
+                }
+              >
+                <button
+                  type="button"
+                  className="workspaceTerminalSessionButton"
+                  role="tab"
+                  aria-selected={
+                    activeTool === 'terminal' && session.id === activeSessionId
+                  }
                   title={`${session.title}\n${session.cwd}`}
                   onClick={() => activateSession(session.id)}
                 >

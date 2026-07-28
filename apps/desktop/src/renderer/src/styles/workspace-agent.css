@@ -1,0 +1,632 @@
+.workspaceAgentSurface {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-width: 0;
+  min-height: 0;
+  visibility: hidden;
+  color: var(--tylina-text);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background: var(--tylina-surface);
+  pointer-events: none;
+}
+
+.workspaceAgentSurface[data-active='true'] {
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.workspaceAgentHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  padding: 6px 10px 6px 13px;
+  border-bottom: 0.5px solid var(--tylina-border-subtle);
+}
+
+.workspaceAgentIdentity,
+.workspaceAgentIdentity > span:last-child,
+.workspaceAgentToolText,
+.workspaceAgentPermissionTitle > span {
+  min-width: 0;
+}
+
+.workspaceAgentIdentity {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.workspaceAgentMark,
+.workspaceAgentWelcomeIcon {
+  display: inline-grid;
+  flex: 0 0 auto;
+  place-items: center;
+  color: var(--tylina-accent);
+  background: color-mix(in srgb, var(--tylina-accent) 10%, transparent);
+}
+
+.workspaceAgentMark {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+
+.workspaceAgentIdentity > span:last-child {
+  display: grid;
+  gap: 2px;
+}
+
+.workspaceAgentIdentity strong,
+.workspaceAgentIdentity small {
+  overflow: hidden;
+  line-height: 1.15;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspaceAgentIdentity strong {
+  font-size: 12px;
+  font-weight: 640;
+}
+
+.workspaceAgentIdentity small {
+  color: var(--tylina-text-faint);
+  font-size: 9px;
+}
+
+.workspaceAgentHeaderActions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+}
+
+.workspaceAgentHeaderButton {
+  display: inline-flex;
+  align-items: center;
+  min-height: 27px;
+  gap: 5px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 7px;
+  color: var(--tylina-text-secondary);
+  font: inherit;
+  font-size: 10px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.workspaceAgentHeaderButton:hover:not(:disabled) {
+  color: var(--tylina-text);
+  background: var(--tylina-surface-hover);
+}
+
+.workspaceAgentHeaderButton:focus-visible,
+.workspaceAgentAuthentication button:focus-visible,
+.workspaceAgentPermissionActions button:focus-visible,
+.workspaceAgentSend:focus-visible {
+  outline: 1px solid var(--tylina-border-focus);
+  outline-offset: 1px;
+}
+
+.workspaceAgentHeaderButton:disabled {
+  opacity: 0.46;
+  cursor: default;
+}
+
+.workspaceAgentTranscript {
+  min-height: 0;
+  padding: 15px 13px 22px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--tylina-scrollbar) transparent;
+  scrollbar-width: thin;
+}
+
+.workspaceAgentTranscript > * {
+  width: min(100%, 760px);
+  margin-right: auto;
+  margin-left: auto;
+}
+
+.workspaceAgentWelcome {
+  display: grid;
+  place-items: center;
+  min-height: min(250px, 70%);
+  padding: 30px 20px;
+  color: var(--tylina-text-secondary);
+  text-align: center;
+}
+
+.workspaceAgentWelcomeIcon {
+  width: 42px;
+  height: 42px;
+  margin-bottom: 12px;
+  border-radius: 12px;
+}
+
+.workspaceAgentWelcome strong {
+  margin-bottom: 6px;
+  color: var(--tylina-text);
+  font-size: 14px;
+  font-weight: 640;
+}
+
+.workspaceAgentWelcome p {
+  max-width: 430px;
+  margin: 0;
+  color: var(--tylina-text-muted);
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.workspaceAgentLoading,
+.workspaceAgentError {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin-top: 6px;
+  margin-bottom: 10px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.workspaceAgentLoading {
+  align-items: center;
+  color: var(--tylina-text-muted);
+  background: var(--tylina-surface-subtle);
+}
+
+.workspaceAgentLoading > svg {
+  color: var(--tylina-accent);
+}
+
+.workspaceAgentError {
+  color: var(--tylina-danger, #b42318);
+  background: color-mix(in srgb, var(--tylina-danger, #b42318) 8%, transparent);
+}
+
+.workspaceAgentAuthentication {
+  display: grid;
+  justify-items: start;
+  margin-top: 8px;
+  padding: 16px;
+  border: 0.5px solid var(--tylina-border-subtle);
+  border-radius: 11px;
+  background: var(--tylina-surface-raised);
+}
+
+.workspaceAgentAuthentication > svg {
+  margin-bottom: 10px;
+  color: var(--tylina-accent);
+}
+
+.workspaceAgentAuthentication > strong {
+  font-size: 13px;
+}
+
+.workspaceAgentAuthentication > p {
+  margin: 4px 0 13px;
+  color: var(--tylina-text-muted);
+  font-size: 10px;
+  line-height: 1.45;
+}
+
+.workspaceAgentAuthentication > div {
+  display: grid;
+  width: 100%;
+  gap: 6px;
+}
+
+.workspaceAgentAuthentication button {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  padding: 9px 10px;
+  border: 0.5px solid var(--tylina-border);
+  border-radius: 8px;
+  color: var(--tylina-text);
+  text-align: left;
+  font: inherit;
+  font-size: 11px;
+  background: var(--tylina-surface);
+  cursor: pointer;
+}
+
+.workspaceAgentAuthentication button:hover {
+  border-color: var(--tylina-border-focus);
+  background: var(--tylina-surface-hover);
+}
+
+.workspaceAgentAuthentication button small {
+  color: var(--tylina-text-muted);
+  font-size: 9px;
+}
+
+.workspaceAgentMessage {
+  display: flex;
+  margin-top: 11px;
+  margin-bottom: 11px;
+}
+
+.workspaceAgentMessage p,
+.workspaceAgentThought p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.workspaceAgentMessage[data-role='user'] {
+  justify-content: flex-end;
+}
+
+.workspaceAgentMessage[data-role='user'] p {
+  max-width: min(86%, 600px);
+  padding: 8px 10px;
+  border-radius: 10px 10px 3px;
+  background: var(--tylina-surface-active);
+}
+
+.workspaceAgentMessage[data-role='agent'] p {
+  padding: 1px 3px;
+}
+
+.workspaceAgentThought,
+.workspaceAgentPlan {
+  margin-top: 9px;
+  margin-bottom: 9px;
+  border: 0.5px solid var(--tylina-border-subtle);
+  border-radius: 9px;
+  color: var(--tylina-text-secondary);
+  background: var(--tylina-surface-subtle);
+}
+
+.workspaceAgentThought summary,
+.workspaceAgentPlan summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 9px;
+  list-style: none;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.workspaceAgentThought summary::-webkit-details-marker,
+.workspaceAgentPlan summary::-webkit-details-marker {
+  display: none;
+}
+
+.workspaceAgentDisclosure {
+  margin-left: auto;
+  transition: transform 120ms ease;
+}
+
+details:not([open]) > summary .workspaceAgentDisclosure {
+  transform: rotate(-90deg);
+}
+
+.workspaceAgentThought p {
+  padding: 0 10px 10px 30px;
+  color: var(--tylina-text-muted);
+  font-size: 10px;
+}
+
+.workspaceAgentPlan ol {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0 10px 10px;
+  list-style: none;
+}
+
+.workspaceAgentPlan li {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  color: var(--tylina-text-secondary);
+}
+
+.workspaceAgentPlan li > span {
+  display: inline-grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 999px;
+  color: var(--tylina-text-muted);
+  font-size: 8px;
+  background: var(--tylina-surface-active);
+}
+
+.workspaceAgentPlan li[data-status='in_progress'] > span {
+  color: var(--tylina-accent);
+  background: color-mix(in srgb, var(--tylina-accent) 12%, transparent);
+}
+
+.workspaceAgentPlan li[data-status='completed'] {
+  color: var(--tylina-text-muted);
+}
+
+.workspaceAgentPlan li p {
+  margin: 1px 0 0;
+  font-size: 10px;
+  line-height: 1.45;
+}
+
+.workspaceAgentToolCall {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  margin-bottom: 6px;
+  padding: 7px 8px;
+  border: 0.5px solid var(--tylina-border-subtle);
+  border-radius: 8px;
+  background: var(--tylina-surface-subtle);
+}
+
+.workspaceAgentToolIcon {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  color: var(--tylina-text-muted);
+  background: var(--tylina-surface);
+}
+
+.workspaceAgentToolText {
+  display: grid;
+  gap: 2px;
+}
+
+.workspaceAgentToolText strong,
+.workspaceAgentToolText small {
+  overflow: hidden;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspaceAgentToolText strong {
+  font-size: 10px;
+  font-weight: 570;
+}
+
+.workspaceAgentToolText small {
+  color: var(--tylina-text-faint);
+  font-size: 8px;
+}
+
+.workspaceAgentToolStatus {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--tylina-text-faint);
+}
+
+.workspaceAgentToolCall[data-status='in_progress'] .workspaceAgentToolStatus,
+.workspaceAgentToolCall[data-status='pending'] .workspaceAgentToolStatus {
+  background: var(--tylina-accent);
+  animation: workspace-agent-pulse 1.2s ease-in-out infinite;
+}
+
+.workspaceAgentToolCall[data-status='completed'] .workspaceAgentToolStatus {
+  background: var(--tylina-success, #218739);
+}
+
+.workspaceAgentToolCall[data-status='failed'] .workspaceAgentToolStatus {
+  background: var(--tylina-danger, #b42318);
+}
+
+.workspaceAgentPermission {
+  margin-top: 10px;
+  margin-bottom: 10px;
+  padding: 10px;
+  border: 0.5px solid color-mix(in srgb, var(--tylina-accent) 34%, var(--tylina-border));
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--tylina-accent) 4%, var(--tylina-surface));
+}
+
+.workspaceAgentPermissionTitle {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.workspaceAgentPermissionTitle > svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+  color: var(--tylina-accent);
+}
+
+.workspaceAgentPermissionTitle > span {
+  display: grid;
+  gap: 2px;
+}
+
+.workspaceAgentPermissionTitle small {
+  color: var(--tylina-text-muted);
+  font-size: 8px;
+}
+
+.workspaceAgentPermissionTitle strong {
+  overflow-wrap: anywhere;
+  font-size: 10px;
+  font-weight: 590;
+}
+
+.workspaceAgentPermissionActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 9px;
+  padding-left: 24px;
+}
+
+.workspaceAgentPermissionActions button {
+  min-height: 26px;
+  padding: 0 8px;
+  border: 0.5px solid var(--tylina-border);
+  border-radius: 7px;
+  color: var(--tylina-text-secondary);
+  font: inherit;
+  font-size: 9px;
+  background: var(--tylina-surface);
+  cursor: pointer;
+}
+
+.workspaceAgentPermissionActions button:hover {
+  color: var(--tylina-text);
+  border-color: var(--tylina-border-focus);
+  background: var(--tylina-surface-hover);
+}
+
+.workspaceAgentPermissionActions button[data-kind^='allow'] {
+  color: var(--tylina-accent);
+}
+
+.workspaceAgentPermissionResolved {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 8px 0 0 24px;
+  color: var(--tylina-text-muted);
+  font-size: 9px;
+}
+
+.workspaceAgentWorking {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 24px;
+  padding-left: 4px;
+}
+
+.workspaceAgentWorking span {
+  width: 4px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--tylina-text-muted);
+  animation: workspace-agent-working 1s ease-in-out infinite;
+}
+
+.workspaceAgentWorking span:nth-child(2) {
+  animation-delay: 120ms;
+}
+
+.workspaceAgentWorking span:nth-child(3) {
+  animation-delay: 240ms;
+}
+
+.workspaceAgentComposer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 7px;
+  margin: 0 10px 10px;
+  padding: 6px 6px 6px 10px;
+  border: 0.5px solid var(--tylina-border);
+  border-radius: 11px;
+  background: var(--tylina-surface-raised);
+  box-shadow: 0 4px 18px rgb(0 0 0 / 7%);
+}
+
+.workspaceAgentComposer:focus-within {
+  border-color: var(--tylina-border-focus);
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--tylina-accent) 9%, transparent),
+    0 4px 18px rgb(0 0 0 / 7%);
+}
+
+.workspaceAgentComposer textarea {
+  width: 100%;
+  min-height: 38px;
+  max-height: 144px;
+  padding: 9px 0 6px;
+  overflow-y: auto;
+  resize: none;
+  border: 0;
+  outline: 0;
+  color: var(--tylina-text);
+  font: inherit;
+  font-size: 11px;
+  line-height: 1.4;
+  background: transparent;
+}
+
+.workspaceAgentComposer textarea::placeholder {
+  color: var(--tylina-text-faint);
+}
+
+.workspaceAgentSend {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  color: var(--tylina-surface);
+  background: var(--tylina-accent);
+  cursor: pointer;
+}
+
+.workspaceAgentSend:disabled {
+  color: var(--tylina-text-faint);
+  background: var(--tylina-surface-active);
+  cursor: default;
+}
+
+.workspaceAgentTabItem .workspaceTerminalSessionButton {
+  padding-right: 8px;
+}
+
+@keyframes workspace-agent-pulse {
+  50% {
+    opacity: 0.38;
+  }
+}
+
+@keyframes workspace-agent-working {
+  0%,
+  70%,
+  100% {
+    opacity: 0.3;
+    transform: translateY(0);
+  }
+
+  35% {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workspaceAgentToolStatus,
+  .workspaceAgentWorking span,
+  .workspaceAgentDisclosure {
+    animation: none !important;
+    transition: none;
+  }
+}
+
+@media (max-width: 620px) {
+  .workspaceAgentHeaderButton {
+    width: 27px;
+    padding: 0;
+    justify-content: center;
+    font-size: 0;
+  }
+}

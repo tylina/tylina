@@ -47,6 +47,7 @@ import type { EditorToolsApi } from './editor-tools'
 import type { WorkspaceHistoryApi } from './workspace-history'
 import type { ApplicationLifecycleApi } from './application-lifecycle'
 import type { WorkspaceTerminalApi } from './workspace-terminal'
+import type { WorkspaceAgentApi } from './workspace-agent'
 import type { ApplicationMenuApi } from './application-menu'
 import type { PresenterApi } from './presenter'
 import type { ContentImportApi } from './content-import'
@@ -444,6 +445,7 @@ export interface TylinaApi {
   workspacePersistence: WorkspacePersistenceApi
   workspaceHistory: WorkspaceHistoryApi
   workspaceTerminal: WorkspaceTerminalApi
+  workspaceAgent: WorkspaceAgentApi
   templateGallery: TemplateGalleryApi
   symbolPalette: SymbolPaletteApi
 }

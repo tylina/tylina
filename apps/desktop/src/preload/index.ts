@@ -40,6 +40,10 @@ import {
   type WorkspaceTerminalDataEvent,
   type WorkspaceTerminalExitEvent
 } from '../shared/workspace-terminal'
+import {
+  WORKSPACE_AGENT_CHANNELS,
+  type WorkspaceAgentEvent
+} from '../shared/workspace-agent'
 import { APPLICATION_MENU_CHANNELS } from '../shared/application-menu'
 import {
   PRESENTER_CHANNELS,
@@ -823,6 +827,36 @@ const api: TylinaApi = {
     },
     onPreviousSession(handler) {
       return onTerminalCommand(WORKSPACE_TERMINAL_CHANNELS.previousSession, handler)
+    }
+  },
+  workspaceAgent: {
+    create(request) {
+      return ipcRenderer.invoke(WORKSPACE_AGENT_CHANNELS.create, request)
+    },
+    authenticate(request) {
+      return ipcRenderer.invoke(WORKSPACE_AGENT_CHANNELS.authenticate, request)
+    },
+    prompt(request) {
+      return ipcRenderer.invoke(WORKSPACE_AGENT_CHANNELS.prompt, request)
+    },
+    cancel(request) {
+      return ipcRenderer.invoke(WORKSPACE_AGENT_CHANNELS.cancel, request)
+    },
+    close(request) {
+      return ipcRenderer.invoke(WORKSPACE_AGENT_CHANNELS.close, request)
+    },
+    respondPermission(request) {
+      return ipcRenderer.invoke(WORKSPACE_AGENT_CHANNELS.respondPermission, request)
+    },
+    onEvent(handler) {
+      const listener = (_event: IpcRendererEvent, value: WorkspaceAgentEvent): void => {
+        handler(value)
+      }
+      ipcRenderer.on(WORKSPACE_AGENT_CHANNELS.event, listener)
+      return () => ipcRenderer.removeListener(WORKSPACE_AGENT_CHANNELS.event, listener)
+    },
+    onShow(handler) {
+      return onCommand(WORKSPACE_AGENT_CHANNELS.show, handler)
     }
   },
   templateGallery: {

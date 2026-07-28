@@ -76,6 +76,7 @@ export function createApplicationMenuTemplate({
   onInsertLocalImage,
   onOpenSymbolPalette,
   onOpenFonts,
+  onOpenAgent,
   onOpenStatistics,
   onOpenProfiling,
   onQuickExportPdf,
@@ -151,6 +152,7 @@ export function createApplicationMenuTemplate({
   onInsertLocalImage: () => void
   onOpenSymbolPalette: () => void
   onOpenFonts: () => void
+  onOpenAgent: () => void
   onOpenStatistics: () => void
   onOpenProfiling: () => void
   onQuickExportPdf: () => void
@@ -420,6 +422,12 @@ export function createApplicationMenuTemplate({
         translate(locale, 'menu.tools'), 'T', platform
       ),
       submenu: [
+        {
+          label: translate(locale, 'menu.agentTask'),
+          accelerator: 'CmdOrCtrl+Shift+A',
+          click: onOpenAgent
+        },
+        { type: 'separator' },
         {
           label: translate(locale, 'menu.fonts'),
           click: onOpenFonts

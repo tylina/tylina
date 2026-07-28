@@ -1,0 +1,218 @@
+import type { RequestPermissionResponse } from '@agentclientprotocol/sdk'
+import { mkdtemp } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { beforeEach, describe, expect, test, vi } from 'vitest'
+
+import {
+  AcpAuthenticationRequiredError,
+  type CodexAcpRuntime,
+  type CodexAcpRuntimeCallbacks
+} from '../../../src/main/workspace-agent/codex-runtime'
+import {
+  createWorkspaceAgentService,
+  type CreateWorkspaceAgentRuntime
+} from '../../../src/main/workspace-agent/service'
+import { WORKSPACE_AGENT_CHANNELS } from '../../../src/shared/workspace-agent'
+
+describe('workspace agent service', () => {
+  let workspaceRootPath: string
+
+  beforeEach(async () => {
+    workspaceRootPath = await mkdtemp(join(tmpdir(), 'tylina-workspace-agent-'))
+  })
+
+  test('streams one accepted prompt through a ready ACP session', async () => {
+    const fixture = createFixture()
+    const descriptor = await fixture.service.create(fixture.owner, {
+      workspaceRootPath
+    })
+
+    expect(descriptor).toMatchObject({
+      cwd: workspaceRootPath,
+      agentName: 'Codex',
+      protocolVersion: 1,
+      status: 'ready'
+    })
+
+    fixture.service.prompt(fixture.owner, {
+      sessionId: descriptor.id,
+      prompt: '  Improve this paragraph. '
+    })
+    fixture.callbacks.onUpdate({
+      sessionUpdate: 'agent_message_chunk',
+      content: { type: 'text', text: 'Done.' },
+      messageId: 'message-1'
+    })
+    fixture.prompt.resolve('end_turn')
+    await Promise.resolve()
+    await Promise.resolve()
+
+    expect(fixture.runtime.prompt).toHaveBeenCalledWith('Improve this paragraph.')
+    expect(readEvents(fixture.owner)).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        type: 'user-message',
+        text: 'Improve this paragraph.'
+      }),
+      expect.objectContaining({
+        type: 'message-chunk',
+        role: 'agent',
+        messageId: 'message-1',
+        text: 'Done.'
+      }),
+      expect.objectContaining({
+        type: 'session-state',
+        status: 'ready',
+        stopReason: 'end_turn'
+      })
+    ]))
+  })
+
+  test('holds an ACP permission request until the renderer chooses an advertised option', async () => {
+    const fixture = createFixture()
+    const descriptor = await fixture.service.create(fixture.owner, {
+      workspaceRootPath
+    })
+    const response = fixture.callbacks.requestPermission({
+      sessionId: 'acp-session',
+      toolCall: {
+        toolCallId: 'tool-1',
+        title: 'Edit main.typ',
+        kind: 'edit'
+      },
+      options: [{
+        optionId: 'allow',
+        name: 'Allow once',
+        kind: 'allow_once'
+      }, {
+        optionId: 'reject',
+        name: 'Reject',
+        kind: 'reject_once'
+      }]
+    })
+    const permissionEvent = readEvents(fixture.owner).find(
+      (event) => event.type === 'permission'
+    )
+    expect(permissionEvent).toMatchObject({
+      title: 'Edit main.typ',
+      kind: 'edit'
+    })
+
+    fixture.service.respondPermission(fixture.owner, {
+      sessionId: descriptor.id,
+      requestId: permissionEvent?.requestId ?? '',
+      optionId: 'allow'
+    })
+
+    await expect(response).resolves.toEqual({
+      outcome: { outcome: 'selected', optionId: 'allow' }
+    })
+  })
+
+  test('cancels pending permissions and the active prompt together', async () => {
+    const fixture = createFixture()
+    const descriptor = await fixture.service.create(fixture.owner, {
+      workspaceRootPath
+    })
+    fixture.service.prompt(fixture.owner, {
+      sessionId: descriptor.id,
+      prompt: 'Change the document'
+    })
+    const response = fixture.callbacks.requestPermission({
+      sessionId: 'acp-session',
+      toolCall: { toolCallId: 'tool-1', title: 'Run command' },
+      options: [{ optionId: 'allow', name: 'Allow', kind: 'allow_once' }]
+    })
+
+    await fixture.service.cancel(fixture.owner, { sessionId: descriptor.id })
+
+    expect(fixture.runtime.cancel).toHaveBeenCalledOnce()
+    await expect(response).resolves.toEqual({ outcome: { outcome: 'cancelled' } })
+  })
+
+  test('keeps an unauthenticated connection alive and starts it after authentication', async () => {
+    let requiresAuthentication = true
+    const fixture = createFixture({
+      startSession: vi.fn(async () => {
+        if (requiresAuthentication) throw new AcpAuthenticationRequiredError()
+      })
+    })
+    const descriptor = await fixture.service.create(fixture.owner, {
+      workspaceRootPath
+    })
+    expect(descriptor.status).toBe('auth-required')
+
+    requiresAuthentication = false
+    await fixture.service.authenticate(fixture.owner, {
+      sessionId: descriptor.id,
+      methodId: 'chatgpt'
+    })
+
+    expect(fixture.runtime.authenticate).toHaveBeenCalledWith('chatgpt')
+    expect(readEvents(fixture.owner).at(-1)).toMatchObject({
+      type: 'session-state',
+      status: 'ready'
+    })
+  })
+})
+
+function createFixture({
+  startSession = vi.fn(async () => undefined)
+}: {
+  startSession?: ReturnType<typeof vi.fn<CodexAcpRuntime['startSession']>>
+} = {}) {
+  let callbacks!: CodexAcpRuntimeCallbacks
+  const prompt = deferred<'end_turn'>()
+  const runtime = {
+    agentName: 'Codex',
+    protocolVersion: 1,
+    authMethods: [{
+      id: 'chatgpt',
+      name: 'Sign in with ChatGPT',
+      description: 'Use an existing ChatGPT account'
+    }],
+    authenticate: vi.fn(async () => undefined),
+    startSession,
+    prompt: vi.fn(() => prompt.promise),
+    cancel: vi.fn(async () => undefined),
+    close: vi.fn(async () => undefined)
+  } satisfies CodexAcpRuntime
+  const createRuntime: CreateWorkspaceAgentRuntime = vi.fn(async (options) => {
+    callbacks = options.callbacks
+    return runtime
+  })
+  const owner = {
+    id: 7,
+    isDestroyed: vi.fn(() => false),
+    send: vi.fn(),
+    once: vi.fn()
+  }
+  return {
+    owner,
+    runtime,
+    prompt,
+    get callbacks() {
+      return callbacks
+    },
+    service: createWorkspaceAgentService({
+      createRuntime,
+      homePath: tmpdir()
+    })
+  }
+}
+
+function readEvents(owner: { send: ReturnType<typeof vi.fn> }) {
+  return owner.send.mock.calls
+    .filter(([channel]) => channel === WORKSPACE_AGENT_CHANNELS.event)
+    .map(([, event]) => event)
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  let reject!: (error: unknown) => void
+  const promise = new Promise<T>((resolvePromise, rejectPromise) => {
+    resolve = resolvePromise
+    reject = rejectPromise
+  })
+  return { promise, resolve, reject }
+}

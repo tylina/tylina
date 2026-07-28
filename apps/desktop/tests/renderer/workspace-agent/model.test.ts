@@ -1,0 +1,116 @@
+import { describe, expect, test } from 'vitest'
+
+import {
+  createWorkspaceAgentViewState,
+  reduceWorkspaceAgentView
+} from '../../../src/renderer/src/workspace-agent/model'
+import type {
+  WorkspaceAgentEvent,
+  WorkspaceAgentSessionDescriptor
+} from '../../../src/shared/workspace-agent'
+
+const descriptor: WorkspaceAgentSessionDescriptor = {
+  id: 'local-session',
+  title: 'Codex',
+  cwd: '/workspace',
+  agentName: 'Codex',
+  protocolVersion: 1,
+  status: 'ready',
+  authMethods: []
+}
+
+type WorkspaceAgentEventPayload =
+  WorkspaceAgentEvent extends infer Event
+    ? Event extends WorkspaceAgentEvent
+      ? Omit<Event, 'sessionId' | 'sequence'>
+      : never
+    : never
+
+describe('workspace agent view model', () => {
+  test('coalesces streamed message chunks without reordering tool calls', () => {
+    let state = createWorkspaceAgentViewState(descriptor)
+    state = apply(state, {
+      type: 'message-chunk',
+      role: 'agent',
+      messageId: 'answer-1',
+      text: 'Hello'
+    }, 1)
+    state = apply(state, {
+      type: 'message-chunk',
+      role: 'agent',
+      messageId: 'answer-1',
+      text: ' world'
+    }, 2)
+    state = apply(state, {
+      type: 'tool-call',
+      toolCallId: 'tool-1',
+      title: 'Read main.typ',
+      kind: 'read',
+      status: 'pending',
+      locations: [{ path: '/workspace/main.typ', line: 4 }]
+    }, 3)
+    state = apply(state, {
+      type: 'tool-call',
+      toolCallId: 'tool-1',
+      title: null,
+      kind: null,
+      status: 'completed',
+      locations: null
+    }, 4)
+
+    expect(state.transcript).toEqual([
+      expect.objectContaining({ type: 'message', text: 'Hello world' }),
+      expect.objectContaining({
+        type: 'tool',
+        title: 'Read main.typ',
+        status: 'completed',
+        locations: [{ path: '/workspace/main.typ', line: 4 }]
+      })
+    ])
+  })
+
+  test('ignores stale or foreign events and records resolved permissions', () => {
+    let state = createWorkspaceAgentViewState(descriptor)
+    state = apply(state, {
+      type: 'permission',
+      requestId: 'permission-1',
+      toolCallId: 'tool-1',
+      title: 'Edit main.typ',
+      kind: 'edit',
+      options: [{ id: 'allow', name: 'Allow once', kind: 'allow_once' }]
+    }, 2)
+    const afterPermission = state
+    state = apply(state, {
+      type: 'session-state',
+      status: 'error',
+      error: 'stale',
+      stopReason: null
+    }, 1)
+    expect(state).toBe(afterPermission)
+
+    state = reduceWorkspaceAgentView(state, {
+      type: 'permission-resolved',
+      requestId: 'permission-1',
+      optionId: 'allow'
+    })
+    expect(state.transcript[0]).toMatchObject({
+      type: 'permission',
+      selectedOptionId: 'allow'
+    })
+  })
+})
+
+function apply(
+  state: ReturnType<typeof createWorkspaceAgentViewState>,
+  event: WorkspaceAgentEventPayload,
+  sequence: number
+) {
+  return reduceWorkspaceAgentView(state, {
+    type: 'event',
+    event: {
+      ...event,
+      sessionId: descriptor.id,
+      sequence
+    } as WorkspaceAgentEvent
+  })
+}

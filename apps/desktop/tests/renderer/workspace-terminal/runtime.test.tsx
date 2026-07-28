@@ -4,6 +4,7 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
+import type { WorkspaceAgentApi } from '../../../src/shared/workspace-agent'
 import type { WorkspaceTerminalApi } from '../../../src/shared/workspace-terminal'
 import { ConnectedWorkspaceTerminalLayout } from '../../../src/renderer/src/workspace-terminal/runtime'
 
@@ -224,6 +225,94 @@ describe('workspace terminal runtime', () => {
       'aria-orientation'
     )).toBe('horizontal')
   })
+
+  test('opens Agent as a tool without creating or replacing terminal sessions', async () => {
+    const terminal = createTerminalApiFixture()
+    const agent = createAgentApiFixture()
+    const onOpenChange = vi.fn()
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    roots.push(root)
+
+    await act(async () => {
+      root.render(
+        <ConnectedWorkspaceTerminalLayout
+          api={terminal.api}
+          agentApi={agent.api}
+          workspaceRootPath="/workspace/one"
+          resolvedTheme="light"
+          onOpenChange={onOpenChange}
+        >
+          <div data-testid="editor">Editor</div>
+        </ConnectedWorkspaceTerminalLayout>
+      )
+      await flushPromises()
+    })
+    await act(async () => {
+      agent.show?.()
+      await flushPromises()
+    })
+
+    expect(layout(container).dataset.terminalOpen).toBe('true')
+    expect(layout(container).dataset.activeTool).toBe('agent')
+    expect(agent.api.create).toHaveBeenCalledWith({
+      workspaceRootPath: '/workspace/one'
+    })
+    expect(terminal.api.create).not.toHaveBeenCalled()
+    expect(onOpenChange).toHaveBeenLastCalledWith(false)
+    expect(container.querySelector('.workspaceAgentSurface')?.getAttribute(
+      'data-active'
+    )).toBe('true')
+
+    await act(async () => {
+      root.render(
+        <ConnectedWorkspaceTerminalLayout
+          api={terminal.api}
+          agentApi={agent.api}
+          workspaceRootPath="/workspace/two"
+          resolvedTheme="light"
+          onOpenChange={onOpenChange}
+        >
+          <div data-testid="editor">Editor</div>
+        </ConnectedWorkspaceTerminalLayout>
+      )
+      await flushPromises()
+    })
+    expect(agent.api.create).toHaveBeenCalledTimes(1)
+
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>(
+        'button[aria-label="New conversation"]'
+      )?.click()
+      await flushPromises()
+    })
+    expect(agent.api.close).toHaveBeenCalledWith({ sessionId: 'agent-1' })
+    expect(agent.api.create).toHaveBeenLastCalledWith({
+      workspaceRootPath: '/workspace/two'
+    })
+
+    await act(async () => {
+      terminal.commands.setPanelOpen?.(true)
+      await flushPromises()
+    })
+    expect(layout(container).dataset.activeTool).toBe('terminal')
+    expect(terminal.api.create).toHaveBeenCalledOnce()
+    expect(agent.api.close).toHaveBeenCalledTimes(1)
+    expect(onOpenChange).toHaveBeenLastCalledWith(true)
+
+    await act(async () => {
+      agent.show?.()
+      await flushPromises()
+    })
+    expect(container.querySelectorAll('[role="tab"][aria-selected="true"]')).toHaveLength(1)
+    expect(container.querySelector('.workspaceAgentTabItem')?.getAttribute(
+      'data-active'
+    )).toBe('true')
+    expect(container.querySelectorAll(
+      '.workspaceTerminalSessionItem[data-active="true"]'
+    )).toHaveLength(1)
+  })
 })
 
 function createTerminalApiFixture(): {
@@ -272,6 +361,45 @@ function createTerminalApiFixture(): {
     )
   }
   return { api, commands }
+}
+
+function createAgentApiFixture(): {
+  api: WorkspaceAgentApi
+  show?: () => void
+} {
+  let nextId = 0
+  const fixture: {
+    api: WorkspaceAgentApi
+    show?: () => void
+  } = {
+    api: {
+      create: vi.fn(async ({ workspaceRootPath }) => {
+        nextId += 1
+        return {
+          id: `agent-${nextId}`,
+          title: 'Codex',
+          cwd: workspaceRootPath,
+          agentName: 'Codex',
+          protocolVersion: 1,
+          status: 'ready' as const,
+          authMethods: []
+        }
+      }),
+      authenticate: vi.fn(async () => undefined),
+      prompt: vi.fn(async () => undefined),
+      cancel: vi.fn(async () => undefined),
+      close: vi.fn(async () => undefined),
+      respondPermission: vi.fn(async () => undefined),
+      onEvent: vi.fn(() => () => undefined),
+      onShow: vi.fn((handler) => {
+        fixture.show = handler
+        return () => {
+          fixture.show = undefined
+        }
+      })
+    }
+  }
+  return fixture
 }
 
 interface TerminalCommands {

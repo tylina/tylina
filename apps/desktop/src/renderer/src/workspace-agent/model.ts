@@ -1,0 +1,239 @@
+import type {
+  WorkspaceAgentEvent,
+  WorkspaceAgentLocation,
+  WorkspaceAgentPermissionOption,
+  WorkspaceAgentPlanEntry,
+  WorkspaceAgentSessionDescriptor,
+  WorkspaceAgentSessionStatus,
+  WorkspaceAgentToolKind,
+  WorkspaceAgentToolStatus
+} from '../../../shared/workspace-agent'
+
+const MAX_TRANSCRIPT_MESSAGE_LENGTH = 1024 * 1024
+
+export type WorkspaceAgentTranscriptItem =
+  | {
+      id: string
+      type: 'message'
+      role: 'user' | 'agent' | 'thought'
+      messageId: string | null
+      text: string
+    }
+  | {
+      id: string
+      type: 'tool'
+      toolCallId: string
+      title: string
+      kind: WorkspaceAgentToolKind | null
+      status: WorkspaceAgentToolStatus | null
+      locations: WorkspaceAgentLocation[]
+    }
+  | {
+      id: string
+      type: 'permission'
+      requestId: string
+      toolCallId: string
+      title: string
+      kind: WorkspaceAgentToolKind | null
+      options: WorkspaceAgentPermissionOption[]
+      selectedOptionId: string | null | undefined
+    }
+
+export interface WorkspaceAgentViewState {
+  sessionId: string
+  title: string
+  cwd: string
+  agentName: string
+  status: WorkspaceAgentSessionStatus
+  lastSequence: number
+  error: string | null
+  stopReason: string | null
+  plan: WorkspaceAgentPlanEntry[]
+  usage: {
+    used: number
+    size: number
+    cost: { amount: number; currency: string } | null
+  } | null
+  transcript: WorkspaceAgentTranscriptItem[]
+}
+
+export type WorkspaceAgentViewAction =
+  | { type: 'event'; event: WorkspaceAgentEvent }
+  | {
+      type: 'permission-resolved'
+      requestId: string
+      optionId: string | null
+    }
+
+export function createWorkspaceAgentViewState(
+  descriptor: WorkspaceAgentSessionDescriptor
+): WorkspaceAgentViewState {
+  return {
+    sessionId: descriptor.id,
+    title: descriptor.title,
+    cwd: descriptor.cwd,
+    agentName: descriptor.agentName,
+    status: descriptor.status,
+    lastSequence: 0,
+    error: null,
+    stopReason: null,
+    plan: [],
+    usage: null,
+    transcript: []
+  }
+}
+
+export function reduceWorkspaceAgentView(
+  state: WorkspaceAgentViewState,
+  action: WorkspaceAgentViewAction
+): WorkspaceAgentViewState {
+  if (action.type === 'permission-resolved') {
+    return {
+      ...state,
+      transcript: state.transcript.map((item) =>
+        item.type === 'permission' && item.requestId === action.requestId
+          ? { ...item, selectedOptionId: action.optionId }
+          : item
+      )
+    }
+  }
+
+  const event = action.event
+  if (
+    event.sessionId !== state.sessionId ||
+    event.sequence <= state.lastSequence
+  ) {
+    return state
+  }
+  const nextBase = { ...state, lastSequence: event.sequence }
+  switch (event.type) {
+    case 'session-state':
+      return {
+        ...nextBase,
+        status: event.status,
+        error: event.error,
+        stopReason: event.stopReason
+      }
+    case 'session-info':
+      return {
+        ...nextBase,
+        title: event.title?.trim() || state.agentName
+      }
+    case 'user-message':
+      return {
+        ...nextBase,
+        transcript: [
+          ...state.transcript,
+          {
+            id: `user:${event.sequence}`,
+            type: 'message',
+            role: 'user',
+            messageId: null,
+            text: event.text
+          }
+        ]
+      }
+    case 'message-chunk':
+      return {
+        ...nextBase,
+        transcript: appendMessageChunk(state.transcript, event)
+      }
+    case 'tool-call':
+      return {
+        ...nextBase,
+        transcript: updateToolCall(state.transcript, event)
+      }
+    case 'permission':
+      return {
+        ...nextBase,
+        transcript: [
+          ...state.transcript,
+          {
+            id: `permission:${event.requestId}`,
+            type: 'permission',
+            requestId: event.requestId,
+            toolCallId: event.toolCallId,
+            title: event.title,
+            kind: event.kind,
+            options: event.options,
+            selectedOptionId: undefined
+          }
+        ]
+      }
+    case 'plan':
+      return { ...nextBase, plan: event.entries }
+    case 'usage':
+      return {
+        ...nextBase,
+        usage: {
+          used: event.used,
+          size: event.size,
+          cost: event.cost
+        }
+      }
+  }
+}
+
+function appendMessageChunk(
+  transcript: WorkspaceAgentTranscriptItem[],
+  event: Extract<WorkspaceAgentEvent, { type: 'message-chunk' }>
+): WorkspaceAgentTranscriptItem[] {
+  const last = transcript.at(-1)
+  if (
+    last?.type === 'message' &&
+    last.role === event.role &&
+    last.messageId === event.messageId
+  ) {
+    return [
+      ...transcript.slice(0, -1),
+      {
+        ...last,
+        text: `${last.text}${event.text}`.slice(-MAX_TRANSCRIPT_MESSAGE_LENGTH)
+      }
+    ]
+  }
+  return [
+    ...transcript,
+    {
+      id: `message:${event.messageId ?? event.sequence}`,
+      type: 'message',
+      role: event.role,
+      messageId: event.messageId,
+      text: event.text
+    }
+  ]
+}
+
+function updateToolCall(
+  transcript: WorkspaceAgentTranscriptItem[],
+  event: Extract<WorkspaceAgentEvent, { type: 'tool-call' }>
+): WorkspaceAgentTranscriptItem[] {
+  const index = transcript.findIndex(
+    (item) => item.type === 'tool' && item.toolCallId === event.toolCallId
+  )
+  if (index < 0) {
+    return [
+      ...transcript,
+      {
+        id: `tool:${event.toolCallId}`,
+        type: 'tool',
+        toolCallId: event.toolCallId,
+        title: event.title?.trim() || 'Agent action',
+        kind: event.kind,
+        status: event.status,
+        locations: event.locations ?? []
+      }
+    ]
+  }
+  const current = transcript[index]
+  if (current.type !== 'tool') return transcript
+  const next = [...transcript]
+  next[index] = {
+    ...current,
+    title: event.title?.trim() || current.title,
+    kind: event.kind ?? current.kind,
+    status: event.status ?? current.status,
+    locations: event.locations ?? current.locations
+  }
+  return next
+}

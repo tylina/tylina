@@ -446,7 +446,7 @@ package test coverage 和 power-saving/syntax-only mode 放在 Advanced/Develope
 | 只导出 PNG/SVG 的 whiteboard | 不能继续编辑为清楚的 Typst source，不作为核心 visual builder |
 | 为每个 Typst package 定制基础编辑器 | 会破坏通用 provider/lens 路线，只接受后置、隔离的专业工具 |
 | browser-only/WASM 产品线 | 桌面主线尚未完成，不同时维护第二套 provider 与文件模型 |
-| AI 作为主要写作入口 | 不能替代可预测的 Document editing；以后只能作为解释或可审计 patch 工具 |
+| AI 作为主要写作入口 | 不能替代可预测的 Document editing；按需 ACP Agent 只作为可审计外部工具，不改变默认写作入口 |
 
 ## 建议决策顺序
 

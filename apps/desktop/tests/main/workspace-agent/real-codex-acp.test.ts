@@ -1,0 +1,78 @@
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { expect, test } from 'vitest'
+
+import {
+  AcpAuthenticationRequiredError,
+  createCodexAcpRuntime,
+  resolveCodexAcpEntrypoint
+} from '../../../src/main/workspace-agent/codex-runtime'
+
+const runRealAcpSmoke = process.env.TYLINA_REAL_ACP_SMOKE === '1' ? test : test.skip
+
+runRealAcpSmoke('initializes the bundled Codex ACP adapter and starts a session', async () => {
+  const cwd = await mkdtemp(join(tmpdir(), 'tylina-real-codex-acp-'))
+  const agentText: string[] = []
+  const shouldEdit = process.env.TYLINA_REAL_ACP_EDIT === '1'
+  if (shouldEdit) await writeFile(join(cwd, 'main.typ'), '= Before\n')
+  const runtime = await createCodexAcpRuntime({
+    cwd,
+    callbacks: {
+      onUpdate(update) {
+        if (
+          update.sessionUpdate === 'agent_message_chunk' &&
+          update.content.type === 'text'
+        ) {
+          agentText.push(update.content.text)
+        }
+      },
+      onUnexpectedExit(message) {
+        throw new Error(message)
+      },
+      requestPermission(request) {
+        const allowed = shouldEdit
+          ? request.options.find((option) => option.kind.startsWith('allow_'))
+          : null
+        return Promise.resolve(allowed
+          ? { outcome: { outcome: 'selected', optionId: allowed.optionId } }
+          : { outcome: { outcome: 'cancelled' } })
+      }
+    },
+    adapterEntrypoint: process.env.TYLINA_REAL_ACP_ENTRYPOINT ??
+      resolveCodexAcpEntrypoint({
+        isPackaged: false,
+        resourcesPath: ''
+      }),
+    executablePath: process.env.TYLINA_REAL_ACP_EXECUTABLE
+  })
+
+  try {
+    expect(runtime.protocolVersion).toBe(1)
+    expect(runtime.agentName.length).toBeGreaterThan(0)
+    let didStartSession = false
+    try {
+      await runtime.startSession(cwd)
+      didStartSession = true
+    } catch (error) {
+      expect(error).toBeInstanceOf(AcpAuthenticationRequiredError)
+      expect(runtime.authMethods.length).toBeGreaterThan(0)
+    }
+    if (didStartSession && process.env.TYLINA_REAL_ACP_PROMPT === '1') {
+      const stopReason = await runtime.prompt(
+        'Reply with exactly "ACP OK". Do not use tools.'
+      )
+      expect(stopReason.length).toBeGreaterThan(0)
+      expect(agentText.join('')).toContain('ACP OK')
+    }
+    if (didStartSession && shouldEdit) {
+      await runtime.prompt(
+        'Edit main.typ in the current working directory. Replace its exact contents ' +
+        '`= Before\\n` with `= After\\n`. Make the file change, then reply done.'
+      )
+      expect(await readFile(join(cwd, 'main.typ'), 'utf8')).toBe('= After\n')
+    }
+  } finally {
+    await runtime.close()
+  }
+}, 30_000)

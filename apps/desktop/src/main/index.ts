@@ -100,6 +100,15 @@ import {
 } from './workspace-terminal/service'
 import { WORKSPACE_TERMINAL_CHANNELS } from '../shared/workspace-terminal'
 import {
+  createWorkspaceAgentService,
+  registerWorkspaceAgentIpc
+} from './workspace-agent/service'
+import {
+  createCodexAcpRuntime,
+  resolveCodexAcpEntrypoint
+} from './workspace-agent/codex-runtime'
+import { WORKSPACE_AGENT_CHANNELS } from '../shared/workspace-agent'
+import {
   APPLICATION_MENU_CHANNELS,
   DEFAULT_APPLICATION_MENU_DISPLAY_STATE,
   DEFAULT_APPLICATION_MENU_FILE_STATE,
@@ -147,6 +156,20 @@ const workspaceHistoryService = createWorkspaceHistoryService({
 })
 const workspaceTerminalService = createWorkspaceTerminalService({
   draftsDirPath: workspacePersistencePaths.draftsDirPath
+})
+const codexAcpEntrypoint = resolveCodexAcpEntrypoint({
+  isPackaged: app.isPackaged,
+  resourcesPath: process.resourcesPath
+})
+const workspaceAgentService = createWorkspaceAgentService({
+  draftsDirPath: workspacePersistencePaths.draftsDirPath,
+  createRuntime: ({ cwd, callbacks }) =>
+    createCodexAcpRuntime({
+      cwd,
+      callbacks,
+      clientVersion: desktopPackage.version,
+      adapterEntrypoint: codexAcpEntrypoint
+    })
 })
 const presenterService = createPresenterService({
   isDev,
@@ -228,6 +251,7 @@ registerWorkspacePersistenceIpc(
 )
 registerWorkspaceHistoryIpc(ipcMain, workspaceHistoryService)
 registerWorkspaceTerminalIpc(ipcMain, workspaceTerminalService)
+registerWorkspaceAgentIpc(ipcMain, workspaceAgentService)
 registerPresenterIpc(ipcMain, presenterService)
 ipcMain.on(APPLICATION_MENU_CHANNELS.updateDisplayState, (_event, value: unknown) => {
   const state = normalizeApplicationMenuDisplayState(value)
@@ -453,6 +477,7 @@ app.on('window-all-closed', () => {
 app.on('will-quit', () => {
   workspacePersistenceService.dispose()
   workspaceTerminalService.dispose()
+  void workspaceAgentService.dispose()
   presenterService.dispose()
   sourceEditorLanguageService.dispose?.()
   templateLanguageService.dispose?.()
@@ -508,6 +533,7 @@ async function refreshApplicationMenu(): Promise<void> {
         onPasteClipboardImage: insertClipboardImage,
         onInsertLocalImage: () => void insertLocalImage(locale),
         onOpenSymbolPalette: () => showRendererAction(SYMBOL_PALETTE_CHANNELS.show),
+        onOpenAgent: () => showRendererAction(WORKSPACE_AGENT_CHANNELS.show),
         onOpenFonts: () => showRendererAction(EDITOR_TOOLS_CHANNELS.showFonts),
         onOpenStatistics: () => showRendererAction(EDITOR_TOOLS_CHANNELS.showStatistics),
         onOpenProfiling: () => showRendererAction(EDITOR_TOOLS_CHANNELS.showProfiling),

@@ -1,12 +1,10 @@
 import type { IpcMain, WebContents } from 'electron'
 import { randomUUID } from 'node:crypto'
-import { mkdirSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { basename, join } from 'node:path'
+import { basename } from 'node:path'
 import * as nodePty from 'node-pty'
 import type { IPty } from 'node-pty'
 
-import { readPersistedDraftWorkspaceId } from '../../shared/virtual-workspace-path'
 import {
   WORKSPACE_TERMINAL_CHANNELS,
   chunkTerminalData,
@@ -18,6 +16,7 @@ import {
   type WorkspaceTerminalSessionDescriptor,
   type WorkspaceTerminalWriteRequest
 } from '../../shared/workspace-terminal'
+import { resolveWorkspaceRuntimeCwd } from '../workspace-runtime/cwd'
 import { resolveTerminalShell } from './shell'
 
 const MAX_PENDING_OUTPUT_LENGTH = 1024 * 1024
@@ -77,7 +76,7 @@ export function createWorkspaceTerminalService({
   const service: WorkspaceTerminalService = {
     create(owner, request) {
       const dimensions = requireTerminalDimensions(request?.cols, request?.rows)
-      const cwd = resolveTerminalCwd(
+      const cwd = resolveWorkspaceRuntimeCwd(
         request?.workspaceRootPath,
         homePath,
         draftsDirPath
@@ -292,32 +291,6 @@ function requireTerminalDimensions(cols: unknown, rows: unknown): { cols: number
   const dimensions = normalizeTerminalDimensions(cols, rows)
   if (!dimensions) throw new Error('Workspace terminal dimensions are invalid')
   return dimensions
-}
-
-function resolveTerminalCwd(
-  candidate: unknown,
-  fallback: string,
-  draftsDirPath?: string
-): string {
-  if (typeof candidate !== 'string' || candidate.length === 0 || candidate.length > 8192) {
-    return fallback
-  }
-  const draftId = readPersistedDraftWorkspaceId(candidate)
-  if (draftId) {
-    if (!draftsDirPath) return fallback
-    const draftDirectoryPath = join(draftsDirPath, draftId)
-    try {
-      mkdirSync(draftDirectoryPath, { recursive: true })
-      return statSync(draftDirectoryPath).isDirectory() ? draftDirectoryPath : fallback
-    } catch {
-      return fallback
-    }
-  }
-  try {
-    return statSync(candidate).isDirectory() ? candidate : fallback
-  } catch {
-    return fallback
-  }
 }
 
 function createTerminalEnvironment(env: NodeJS.ProcessEnv): Record<string, string> {
