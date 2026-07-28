@@ -77,6 +77,13 @@ Build the desktop app and run a real Electron window:
 pnpm bench:electron -- --fixtures=paper,touying --samples=8
 ```
 
+Verify that a persisted empty Draft accepts an external delete-and-rewrite
+without a click, stale overwrite, or stalled transition:
+
+```sh
+pnpm test:electron:external-edit
+```
+
 List every option and fixture id without starting a suite:
 
 ```sh

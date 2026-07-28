@@ -27,6 +27,14 @@ export function markEditorCompiling(state: EditorState): EditorState {
 }
 
 export function markEditorCompileFailed(state: EditorState, compileError: string): EditorState {
+  if (state.externalEditTransition) {
+    return {
+      ...state,
+      compileStatus: state.externalEditTransition.originalCompileStatus,
+      compileError: null
+    }
+  }
+
   if (state.documentComposition) {
     return markDocumentCompositionPreviewCompileFailed(state, state.documentComposition)
   }

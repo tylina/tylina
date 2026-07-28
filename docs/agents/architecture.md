@@ -529,9 +529,51 @@ main 只写有变化且仍与 baseline 相同的 workspace-scoped file/resource�
 Typst compile success 不是保存条件。磁盘已偏离 baseline 时返回 conflict，不写任何目标；
 renderer 保留 canonical 内存、停止继续自动覆盖并暴露 Save As。
 切换 workspace 前先完成待写入内容；Draft 仍写入 app data。
+main 为当前 File、Workspace 和已持久化 Draft 维护一个文件系统 watcher。
+watch burst 合并为一次 invalidation，
+原子保存临时路径归一化到最终目标，
+无法确定具体路径时请求完整 refresh；
+Draft 的物理 app-data path 映射回稳定的虚拟 workspace path。
+AI 工具常用的 unlink/create 或 atomic replace 属于一次文件替换。
+当前主文件短暂不存在时，refresh 返回空结果但 watcher 继续监听父目录；
+main 和 renderer 保留已接受的 disk baseline、canonical source 与最后成功 preview，
+直到重建事件提供完整 snapshot。
+refresh IPC 使用 `available`、`main-missing` 与 `unavailable` 的 typed result；
+`main-missing` 不能与读取失败、非文本文件或无效路径共用 `null`。
+renderer 收到 `main-missing` 后立即阻止新 autosave，
+UI grace 不参与持久化状态。
+显式 Restore 在 main 重新检查父目录和目标后，
+通过同目录已 flush 的临时文件与 exclusive link 创建目标；
+不能使用可覆盖 rename，也不能递归创建已删除的用户目录。
+Restore 结果回读为新的 disk baseline；
+目标抢先重现时返回 conflict，并等待普通 watcher refresh 合并。
+Draft session 重写时保留被 watcher 与 terminal 持有的根目录 inode，
+只原子替换其文件内容。
+Draft source 写入也必须携带 renderer 上次接受的物理 disk baseline。
+main 在写入前重新读取整个 Draft；
+连续本地保存还可接受 main 本进程上一笔成功写入的 exact snapshot，
+避免 watcher 回报前的后续输入被误判为外部冲突；
+磁盘已偏离 baseline 时拒绝过期 session 写入，并立即请求 renderer refresh，
+不能让自动保存把 Codex、终端或其它编辑器的新内容覆盖回旧稿。
+renderer 发现同一路径同时存在本地与外部修改后，
+session 仍可保存 settings 与 recents，但必须省略 Draft contents；
+只有当前内容重新等于已接受的 disk baseline 后才恢复 Draft 内容持久化。
+已持久化 Draft 的 main missing 也阻止 Draft contents 自动写入；
+只有显式 Restore 成功、可用 disk snapshot 回来或 Save As 后解除。
+renderer 回读真实 disk snapshot 后先更新 canonical workspace，
+再按 Document 编辑模型决定是否展示 external-edit transition；
+watch event、SVG 或 transition frame 都不能成为 canonical source。
+主编辑窗口失焦或最小化时也必须继续处理 watcher IPC 与 transition，
+不能依赖下一次 pointer、focus 或 paint 事件才接受 external snapshot。
+自适应打字的 staged sources 受固定 snapshot-memory budget 与最大 frame 数限制，
+并复用 single-flight compile queue；
+只有上一帧完成真实增量 SVG DOM acknowledgement 后才可提交下一帧，
+不能让逐字效果堆积 provider 请求或阻塞 canonical external refresh。
 窗口关闭和应用退出由 main 发起握手：外部 File/Workspace 必须排空写队列并提交最新 canonical text，
 Draft 必须完成 app-data session 写入，renderer 明确成功后窗口才可销毁；
 conflict、只读或写入失败保持窗口与内存状态。
+main missing 且 canonical text 已在缺失期间改变时同样拒绝静默关闭或切换；
+没有本地改变时可以退出，原文件保持删除。
 应用退出获批后，Electron 随后的窗口关闭属于同一次 quit，不能再次进入普通窗口关闭握手。
 renderer 已崩溃或销毁时，main 不等待无法返回的握手，直接完成对应的窗口关闭或应用退出。
 
@@ -544,6 +586,14 @@ Sidebar tree 由 root、entry set、resource index、folder set、main/active fi
 若 settings 指向的当前 File、Workspace 或 Draft 已不存在，
 恢复必须按 recent 顺序选择第一个仍可打开的条目，再回退到仍存在的 Draft；
 不能因当前引用失效而丢弃或覆盖独立保存的 recent 列表。
+若当前或用户主动打开的 recent 主文件缺失，
+main 可以从既有 Version History 的最新完整、同 root、同 main snapshot 建立恢复 workspace；
+该 workspace 仍由初始化 refresh 标记为 `main-missing`，
+历史 snapshot 只恢复 canonical text，
+不能被当作已观察到的完整磁盘 snapshot，也不自动写回原路径。
+真实 workspace 或 Draft 目录仍存在时，
+恢复 workspace 合并历史 text 与当前磁盘上的其余文件、目录和 resource；
+历史内容不能隐藏仍然存在的文件树或 binary resource。
 
 桌面应用持有单实例锁。系统首次启动参数、macOS `open-file` 和后续实例参数中的 `.typ` path 先排队到 renderer 完成 session 恢复，
 再通过正常 workspace switch durability gate 打开；它们不能绕过当前文档保存、直接替换 repository，或把同一文件开成第二个应用实例。

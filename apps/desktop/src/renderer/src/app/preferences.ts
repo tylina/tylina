@@ -1,16 +1,19 @@
 import {
   DEFAULT_DOCUMENT_BLOCK_CONTROL_MODE,
   DEFAULT_DOCUMENT_ENTER_BEHAVIOR,
+  DEFAULT_EXTERNAL_EDIT_ANIMATION_MODE,
   DEFAULT_SMOOTH_CARET_ANIMATION_ENABLED,
   normalizeColorThemePreference,
   normalizeDocumentBlockControlMode,
   normalizeDocumentEnterBehavior,
+  normalizeExternalEditAnimationMode,
   normalizeMathConversionPreference,
   normalizeSmoothCaretAnimation,
   normalizeWhitespaceHintDisplay,
   type ColorThemePreference,
   type DocumentBlockControlMode,
   type DocumentEnterBehavior,
+  type ExternalEditAnimationMode,
   type MathConversionPreference,
   type WhitespaceHintDisplay
 } from '../../../shared/editor-settings'
@@ -28,6 +31,7 @@ export const MATH_CONVERSION_STORAGE_KEY = 'tylina.mathConversion'
 export const DOCUMENT_BLOCK_CONTROL_MODE_STORAGE_KEY = 'tylina.documentBlockControlMode'
 export const DOCUMENT_ENTER_BEHAVIOR_STORAGE_KEY = 'tylina.documentEnterBehavior'
 export const SMOOTH_CARET_ANIMATION_STORAGE_KEY = 'tylina.smoothCaretAnimation'
+export const EXTERNAL_EDIT_ANIMATION_STORAGE_KEY = 'tylina.externalEditAnimation'
 
 export function createInitialLocalePreference(): LocalePreference {
   try {
@@ -173,6 +177,32 @@ export function persistSmoothCaretAnimationEnabled(enabled: boolean): void {
   } catch {
     // localStorage can be unavailable in constrained renderer environments.
   }
+}
+
+export function createInitialExternalEditAnimationMode(): ExternalEditAnimationMode {
+  try {
+    return normalizeExternalEditAnimationMode(
+      readStoredExternalEditAnimationValue(
+        window.localStorage.getItem(EXTERNAL_EDIT_ANIMATION_STORAGE_KEY)
+      )
+    ) ?? DEFAULT_EXTERNAL_EDIT_ANIMATION_MODE
+  } catch {
+    return DEFAULT_EXTERNAL_EDIT_ANIMATION_MODE
+  }
+}
+
+export function persistExternalEditAnimationMode(mode: ExternalEditAnimationMode): void {
+  try {
+    window.localStorage.setItem(EXTERNAL_EDIT_ANIMATION_STORAGE_KEY, mode)
+  } catch {
+    // localStorage can be unavailable in constrained renderer environments.
+  }
+}
+
+function readStoredExternalEditAnimationValue(value: string | null): unknown {
+  if (value === 'true') return true
+  if (value === 'false') return false
+  return value
 }
 
 export function createInitialMathConversionPreference(): MathConversionPreference {

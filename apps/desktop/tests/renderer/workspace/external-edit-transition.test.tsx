@@ -1,0 +1,454 @@
+// @vitest-environment happy-dom
+
+import React, {
+  act,
+  type Dispatch,
+  type SetStateAction
+} from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+
+import type {
+  DocumentNode,
+  DocumentNodeKind,
+  WorkspaceState
+} from '@tylina/document-intelligence'
+import { createEditorCompileQueueRequest } from '../../../src/renderer/src/compile/flow'
+import {
+  createEditorCompileWorkspace,
+  createInitialEditorState,
+  createSourceRangeForSelection,
+  type EditorState
+} from '../../../src/renderer/src/editor/state'
+import {
+  useExternalEditTransition,
+  type ExternalEditTransitionController
+} from '../../../src/renderer/src/workspace/use-external-edit-transition'
+
+const filePath = '/untitled/main.typ'
+const dependencyPath = '/untitled/chapter.typ'
+
+;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean })
+  .IS_REACT_ACT_ENVIRONMENT = true
+
+describe('external edit transition controller', () => {
+  let container: HTMLDivElement
+  let root: Root
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+  })
+
+  afterEach(() => {
+    act(() => root.unmount())
+    container.remove()
+    vi.useRealTimers()
+  })
+
+  test('keeps canonical disk text final while presenting AST removal and addition frames', async () => {
+    const beforeSource = '= Title\n\nOld first.\n\nOld second.\n'
+    const afterSource = '= Title\n\nNew first.\n\nNew second.\n'
+    const provider = createProvider()
+    const harness = renderHarness({
+      root,
+      initialState: createRenderedState(beforeSource),
+      provider,
+      mode: 'nodes'
+    })
+    const refreshedState = createRefreshedState(harness.state(), afterSource)
+
+    await act(async () => {
+      harness.controller().applyExternalRefresh(harness.state(), refreshedState)
+      await flushMicrotasks()
+    })
+
+    expect(harness.state().workspace.files[filePath]?.contents).toBe(afterSource)
+    expect(harness.state().externalEditTransition).toMatchObject({
+      phase: 'remove',
+      phaseIndex: 0,
+      phaseCount: 4
+    })
+    expect(createEditorCompileWorkspace(harness.state()).files[filePath]?.contents)
+      .toBe('= Title\n\nOld first.\n\n\n')
+
+    for (let index = 0; index < 4; index += 1) {
+      const state = harness.state()
+      const request = createEditorCompileQueueRequest(state)
+      await act(async () => {
+        harness.controller().handleCompileSettled(request, 'presented')
+        await Promise.resolve()
+      })
+      await act(async () => {
+        await vi.runAllTimersAsync()
+      })
+    }
+
+    expect(harness.state().externalEditTransition).toBeNull()
+    expect(harness.state().workspace.files[filePath]?.contents).toBe(afterSource)
+    expect(provider.renderedSelectionBoxesForSourceRange).toHaveBeenCalled()
+  })
+
+  test('applies the external baseline immediately when animation is disabled', async () => {
+    const beforeSource = 'Before\n'
+    const afterSource = 'After\n'
+    const provider = createProvider()
+    const harness = renderHarness({
+      root,
+      initialState: createRenderedState(beforeSource),
+      provider,
+      mode: 'off'
+    })
+    const refreshedState = createRefreshedState(harness.state(), afterSource)
+
+    await act(async () => {
+      harness.controller().applyExternalRefresh(harness.state(), refreshedState)
+    })
+
+    expect(harness.state().workspace.files[filePath]?.contents).toBe(afterSource)
+    expect(harness.state().externalEditTransition).toBeNull()
+    expect(provider.documentNodes).not.toHaveBeenCalled()
+  })
+
+  test('discards an empty-document anchor before animating an external rewrite', async () => {
+    const beforeSource = ''
+    const afterSource = '= Written by AI\n'
+    const provider = createProvider()
+    const initialState = createRenderedState(beforeSource)
+    initialState.documentAnchor = {
+      kind: 'document-anchor-preview',
+      selectedSourceRange: createSourceRangeForSelection({
+        source: beforeSource,
+        mainFilePath: filePath,
+        selection: { start: 0, end: 0 }
+      })!,
+      anchorSource: '\n'
+    }
+    const harness = renderHarness({
+      root,
+      initialState,
+      provider,
+      mode: 'adaptive'
+    })
+
+    await act(async () => {
+      harness.controller().applyExternalRefresh(
+        harness.state(),
+        createRefreshedState(harness.state(), afterSource)
+      )
+      await flushMicrotasks()
+    })
+
+    expect(harness.state().workspace.files[filePath]?.contents).toBe(afterSource)
+    expect(harness.state().documentAnchor).toBeNull()
+    expect(harness.state().externalEditTransition).toMatchObject({
+      phase: 'add',
+      typing: true
+    })
+    expect(createEditorCompileWorkspace(harness.state()).files[filePath]?.contents)
+      .not.toBe('\n')
+    expect(provider.documentNodes).toHaveBeenCalledTimes(2)
+  })
+
+  test('animates the changed Typst dependency reported by the watcher', async () => {
+    const provider = createProvider()
+    const initialState = createRenderedState('= Main\n')
+    initialState.workspace.files[dependencyPath] = {
+      path: dependencyPath,
+      contents: 'Old chapter.\n'
+    }
+    const harness = renderHarness({
+      root,
+      initialState,
+      provider,
+      mode: 'nodes'
+    })
+    const refreshedState = createRefreshedFileState(
+      harness.state(),
+      dependencyPath,
+      'New chapter.\n'
+    )
+
+    await act(async () => {
+      harness.controller().applyExternalRefresh(
+        harness.state(),
+        refreshedState,
+        [dependencyPath]
+      )
+      await flushMicrotasks()
+    })
+
+    expect(harness.state().workspace.files[dependencyPath]?.contents)
+      .toBe('New chapter.\n')
+    expect(harness.state().externalEditTransition?.filePath).toBe(dependencyPath)
+    expect(provider.documentNodes).toHaveBeenCalledWith(
+      expect.objectContaining({ filePath: dependencyPath })
+    )
+  })
+
+  test('cancels an active transition when a later refresh has no text change', async () => {
+    const provider = createProvider()
+    const harness = renderHarness({
+      root,
+      initialState: createRenderedState('Before\n'),
+      provider,
+      mode: 'nodes'
+    })
+    await act(async () => {
+      harness.controller().applyExternalRefresh(
+        harness.state(),
+        createRefreshedState(harness.state(), 'After\n')
+      )
+      await flushMicrotasks()
+    })
+    expect(harness.state().externalEditTransition).not.toBeNull()
+
+    await act(async () => {
+      harness.controller().applyExternalRefresh(
+        harness.state(),
+        {
+          ...harness.state(),
+          workspace: {
+            ...harness.state().workspace,
+            diskRevision: 'confirmed'
+          }
+        }
+      )
+    })
+
+    expect(harness.state().externalEditTransition).toBeNull()
+  })
+
+  test('widens adaptive typing batches when a rendered frame is slow', async () => {
+    const beforeSource = 'Before\n'
+    const afterSource = 'Before\n\nTyping\n'
+    const provider = createProvider()
+    const harness = renderHarness({
+      root,
+      initialState: createRenderedState(beforeSource),
+      provider,
+      mode: 'adaptive'
+    })
+
+    await act(async () => {
+      harness.controller().applyExternalRefresh(
+        harness.state(),
+        createRefreshedState(harness.state(), afterSource)
+      )
+      await flushMicrotasks()
+    })
+
+    expect(harness.state().externalEditTransition).toMatchObject({
+      phase: 'add',
+      phaseIndex: 0,
+      typing: true
+    })
+    expect(createEditorCompileWorkspace(harness.state()).files[filePath]?.contents)
+      .toBe('Before\n\nT\n')
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(150)
+      harness.controller().handleCompileSettled(
+        createEditorCompileQueueRequest(harness.state()),
+        'presented'
+      )
+      await flushMicrotasks()
+    })
+    expect(harness.controller().focusBoxes).toHaveLength(1)
+
+    await act(async () => {
+      await vi.runAllTimersAsync()
+    })
+
+    expect(harness.state().externalEditTransition?.phaseIndex).toBeGreaterThan(0)
+    expect(harness.state().externalEditTransition?.typing).toBe(true)
+    expect(harness.controller().focusBoxes).toHaveLength(1)
+    expect(createEditorCompileWorkspace(harness.state()).files[filePath]?.contents)
+      .not.toBe('Before\n\nT\n')
+  })
+
+  test('skips failed typing checkpoints without changing canonical external text', async () => {
+    const afterSource = 'Before\n\nTyping\n'
+    const provider = createProvider()
+    const harness = renderHarness({
+      root,
+      initialState: createRenderedState('Before\n'),
+      provider,
+      mode: 'adaptive'
+    })
+    await act(async () => {
+      harness.controller().applyExternalRefresh(
+        harness.state(),
+        createRefreshedState(harness.state(), afterSource)
+      )
+      await flushMicrotasks()
+    })
+
+    await act(async () => {
+      harness.controller().handleCompileSettled(
+        createEditorCompileQueueRequest(harness.state()),
+        'failed'
+      )
+      await vi.runAllTimersAsync()
+    })
+
+    expect(harness.state().workspace.files[filePath]?.contents).toBe(afterSource)
+    expect(harness.state().externalEditTransition).toMatchObject({
+      phaseIndex: 2,
+      typing: true
+    })
+    expect(createEditorCompileWorkspace(harness.state()).files[filePath]?.contents)
+      .toBe('Before\n\nTyp\n')
+  })
+})
+
+function renderHarness({
+  root,
+  initialState,
+  provider,
+  mode
+}: {
+  root: Root
+  initialState: EditorState
+  provider: ReturnType<typeof createProvider>
+  mode: 'adaptive' | 'nodes' | 'off'
+}): {
+  state(): EditorState
+  controller(): ExternalEditTransitionController
+} {
+  let currentState = initialState
+  let currentController: ExternalEditTransitionController | null = null
+
+  function Harness(): null {
+    const [state, setState] = React.useState(initialState)
+    const stateRef = React.useRef(state)
+    stateRef.current = state
+    currentState = state
+    const replaceEditorState = React.useCallback((nextState: EditorState) => {
+      setState(nextState)
+    }, [])
+    currentController = useExternalEditTransition({
+      provider,
+      mode,
+      editorState: state,
+      editorStateRef: stateRef,
+      setEditorState: setState as Dispatch<SetStateAction<EditorState>>,
+      replaceEditorState
+    })
+    return null
+  }
+
+  act(() => root.render(<Harness />))
+  return {
+    state: () => currentState,
+    controller: () => currentController!
+  }
+}
+
+function createProvider() {
+  return {
+    documentNodes: vi.fn(async ({
+      workspace,
+      filePath: requestedFilePath
+    }: {
+      workspace: WorkspaceState
+      filePath: string
+    }) => createNodes(
+      workspace.files[requestedFilePath]?.contents ?? '',
+      workspace.sourceRevision
+    )),
+    renderedSelectionBoxesForSourceRange: vi.fn(async () => [{
+      pageIndex: 0,
+      x: 10,
+      y: 20,
+      width: 100,
+      height: 18
+    }])
+  }
+}
+
+function createRenderedState(source: string): EditorState {
+  const state = createInitialEditorState(source)
+  return {
+    ...state,
+    compileStatus: 'success',
+    preview: {
+      ...state.preview,
+      kind: 'typst'
+    }
+  }
+}
+
+function createRefreshedState(state: EditorState, source: string): EditorState {
+  return createRefreshedFileState(state, filePath, source)
+}
+
+function createRefreshedFileState(
+  state: EditorState,
+  changedFilePath: string,
+  source: string
+): EditorState {
+  return {
+    ...state,
+    workspace: {
+      ...state.workspace,
+      files: {
+        ...state.workspace.files,
+        [changedFilePath]: { path: changedFilePath, contents: source }
+      },
+      sourceRevision: state.workspace.sourceRevision + 1
+    }
+  }
+}
+
+function createNodes(source: string, sourceRevision: number): DocumentNode[] {
+  return source
+    .split('\n\n')
+    .map((text) => text.replace(/\n+$/u, ''))
+    .filter(Boolean)
+    .map((text) => node({
+      kind: text.startsWith('=') ? 'heading' : 'paragraph',
+      source,
+      sourceRevision,
+      text
+    }))
+}
+
+function node({
+  kind,
+  source,
+  sourceRevision,
+  text,
+}: {
+  kind: DocumentNodeKind
+  source: string
+  sourceRevision: number
+  text: string
+}): DocumentNode {
+  const startOffset = source.indexOf(text)
+  const endOffset = startOffset + text.length
+  return {
+    id: `${kind}:${startOffset}`,
+    sourceRevision,
+    moveScope: 'root',
+    kind,
+    preview: text,
+    range: {
+      filePath,
+      start: { path: filePath, offset: startOffset, line: 0, column: startOffset },
+      end: { path: filePath, offset: endOffset, line: 0, column: endOffset }
+    },
+    movable: true,
+    duplicable: true,
+    insertableBelow: true,
+    children: []
+  }
+}
+
+async function flushMicrotasks(): Promise<void> {
+  for (let index = 0; index < 6; index += 1) {
+    await Promise.resolve()
+  }
+}

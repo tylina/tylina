@@ -6,6 +6,7 @@ import type { DocumentFindOverlayBox } from './find/use-document-find'
 import {
   createDocumentScrollAdjustment,
   createDocumentScrollTargetFromClientRects,
+  doesDocumentScrollTargetIntersectViewport,
   queryDocumentScrollTargetRects,
   type DocumentScrollAlignment,
   type DocumentScrollTarget
@@ -24,7 +25,9 @@ export function useDocumentScrollReveal({
   sourceLensDraft,
   selectedRenderedPositions,
   selectedRenderedSelectionBoxes,
-  documentFindOverlayBoxes
+  documentFindOverlayBoxes,
+  externalEditTransitionBoxes = [],
+  externalEditTransitionRevealKey = null
 }: {
   documentSurfaceRef: RefObject<HTMLElement | null>
   previewKind: EditorState['preview']['kind']
@@ -37,10 +40,15 @@ export function useDocumentScrollReveal({
   selectedRenderedPositions: EditorState['selectedRenderedPositions']
   selectedRenderedSelectionBoxes: EditorState['selectedRenderedSelectionBoxes']
   documentFindOverlayBoxes: DocumentFindOverlayBox[]
+  externalEditTransitionBoxes?: EditorState['selectedRenderedSelectionBoxes']
+  externalEditTransitionRevealKey?: string | null
 }): () => void {
   const handledRevealKeyRef = useRef<string | null>(null)
-  const activeRevealKeyRef = useRef<string | null>(feedbackRevealKey ?? null)
-  activeRevealKeyRef.current = feedbackRevealKey ?? null
+  const activeRevealKeyRef = useRef<string | null>(
+    externalEditTransitionRevealKey ?? feedbackRevealKey ?? null
+  )
+  activeRevealKeyRef.current =
+    externalEditTransitionRevealKey ?? feedbackRevealKey ?? null
   const hasActiveFindMatch = documentFindOverlayBoxes.some(({ active }) => active)
 
   const handleDocumentScroll = useCallback((): void => {
@@ -55,7 +63,8 @@ export function useDocumentScrollReveal({
     if (
       (caretMappingPending || selectionMappingPending) &&
       !sourceLensDraft &&
-      !hasActiveFindMatch
+      !hasActiveFindMatch &&
+      externalEditTransitionBoxes.length === 0
     ) return
 
     const documentSurface = documentSurfaceRef.current
@@ -80,21 +89,33 @@ export function useDocumentScrollReveal({
     })
     if (!target) return
 
-    const revealKey = feedbackRevealKey ?? createRenderedTargetRevealKey(target, alignment)
+    const revealKey =
+      externalEditTransitionRevealKey ??
+      feedbackRevealKey ??
+      createRenderedTargetRevealKey(target, alignment)
     activeRevealKeyRef.current = revealKey
     if (handledRevealKeyRef.current === revealKey) return
     handledRevealKeyRef.current = revealKey
 
+    const viewport = {
+      scrollLeft: documentSurface.scrollLeft,
+      scrollTop: documentSurface.scrollTop,
+      clientWidth: documentSurface.clientWidth,
+      clientHeight: documentSurface.clientHeight
+    }
+    const isExternalEditReveal = externalEditTransitionRevealKey !== null
+    if (
+      isExternalEditReveal &&
+      doesDocumentScrollTargetIntersectViewport({ viewport, target })
+    ) {
+      return
+    }
+
     const adjustment = createDocumentScrollAdjustment({
-      viewport: {
-        scrollLeft: documentSurface.scrollLeft,
-        scrollTop: documentSurface.scrollTop,
-        clientWidth: documentSurface.clientWidth,
-        clientHeight: documentSurface.clientHeight
-      },
+      viewport,
       target,
       marginPx: DOCUMENT_SCROLL_REVEAL_MARGIN_PX,
-      alignment
+      alignment: isExternalEditReveal ? 'nearest' : alignment
     })
     if (!adjustment) return
 
@@ -107,6 +128,8 @@ export function useDocumentScrollReveal({
     alignment,
     caretMappingPending,
     documentFindOverlayBoxes,
+    externalEditTransitionBoxes,
+    externalEditTransitionRevealKey,
     feedbackRevealKey,
     hasActiveFindMatch,
     previewKind,

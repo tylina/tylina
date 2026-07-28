@@ -35,4 +35,27 @@ describe('workspace folder watcher', () => {
     expect(close).toHaveBeenCalledTimes(1)
     vi.useRealTimers()
   })
+
+  test('does not invent a same-named child for a watched-root event', () => {
+    vi.useFakeTimers()
+    const emitFileChange = vi.fn<(filename: string | null) => void>()
+    const onInvalidate = vi.fn()
+    const rootPath = resolve('workspace')
+    const watcher = createWorkspaceFolderWatcher({
+      rootPath,
+      onInvalidate,
+      watchPath(_path, _options, listener) {
+        emitFileChange.mockImplementation((filename) => listener('rename', filename))
+        return { close: vi.fn(), on: vi.fn() }
+      }
+    })
+
+    emitFileChange('workspace')
+    emitFileChange('main.typ')
+    vi.advanceTimersByTime(100)
+
+    expect(onInvalidate).toHaveBeenCalledWith([join(rootPath, 'main.typ')])
+    watcher.close()
+    vi.useRealTimers()
+  })
 })

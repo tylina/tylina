@@ -4,6 +4,7 @@ import {
   createColorThemeSubmenu,
   createDocumentBlockControlModeSubmenu,
   createDocumentEnterBehaviorSubmenu,
+  createExternalEditAnimationModeSubmenu,
   createLocaleSubmenu,
   createMathConversionSubmenu,
   createWhitespaceHintDisplaySubmenu
@@ -13,6 +14,7 @@ import type {
   ColorThemePreference,
   DocumentBlockControlMode,
   DocumentEnterBehavior,
+  ExternalEditAnimationMode,
   MathConversionPreference,
   WhitespaceHintDisplay
 } from '../../shared/editor-settings'
@@ -43,6 +45,7 @@ export function createApplicationMenuTemplate({
   documentBlockControlMode,
   documentEnterBehavior,
   smoothCaretAnimationEnabled,
+  externalEditAnimationMode,
   colorTheme,
   mathConversion,
   locale,
@@ -53,6 +56,7 @@ export function createApplicationMenuTemplate({
   onSetDocumentBlockControlMode,
   onSetDocumentEnterBehavior,
   onSetSmoothCaretAnimation,
+  onSetExternalEditAnimationMode,
   onSetColorTheme,
   onSetMathConversion,
   onSetLocale,
@@ -116,6 +120,7 @@ export function createApplicationMenuTemplate({
   documentBlockControlMode: DocumentBlockControlMode
   documentEnterBehavior: DocumentEnterBehavior
   smoothCaretAnimationEnabled: boolean
+  externalEditAnimationMode: ExternalEditAnimationMode
   colorTheme: ColorThemePreference
   mathConversion: MathConversionPreference
   locale: AppLocale
@@ -126,6 +131,7 @@ export function createApplicationMenuTemplate({
   onSetDocumentBlockControlMode: (mode: DocumentBlockControlMode) => void
   onSetDocumentEnterBehavior: (behavior: DocumentEnterBehavior) => void
   onSetSmoothCaretAnimation: (enabled: boolean) => void
+  onSetExternalEditAnimationMode: (mode: ExternalEditAnimationMode) => void
   onSetColorTheme: (theme: ColorThemePreference) => void
   onSetMathConversion: (mode: MathConversionPreference) => void
   onSetLocale: (locale: LocalePreference) => void
@@ -481,6 +487,14 @@ export function createApplicationMenuTemplate({
           type: 'checkbox',
           checked: smoothCaretAnimationEnabled,
           click: (item) => onSetSmoothCaretAnimation(item.checked)
+        },
+        {
+          label: translate(locale, 'menu.externalEditAnimation'),
+          submenu: createExternalEditAnimationModeSubmenu({
+            selectedMode: externalEditAnimationMode,
+            onSetMode: onSetExternalEditAnimationMode,
+            locale
+          })
         },
         { type: 'separator' },
         {

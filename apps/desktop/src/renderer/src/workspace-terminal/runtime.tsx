@@ -36,6 +36,8 @@ export function ConnectedWorkspaceTerminalLayout({
   resolvedTheme,
   onOpenChange,
   onMaximizedChange,
+  primaryInteractionLocked = false,
+  primaryOverlay,
   children
 }: {
   api?: WorkspaceTerminalApi
@@ -43,6 +45,8 @@ export function ConnectedWorkspaceTerminalLayout({
   resolvedTheme: 'light' | 'dark'
   onOpenChange?: (isOpen: boolean) => void
   onMaximizedChange?: (isMaximized: boolean) => void
+  primaryInteractionLocked?: boolean
+  primaryOverlay?: ReactNode
   children: ReactNode
 }): JSX.Element {
   const { t } = useI18n()
@@ -209,6 +213,17 @@ export function ConnectedWorkspaceTerminalLayout({
   }, [isMaximized, onMaximizedChange])
 
   useEffect(() => {
+    if (!primaryInteractionLocked) return
+    const primary = layoutRef.current?.querySelector<HTMLElement>(
+      '.workspaceTerminalPrimary'
+    )
+    const activeElement = document.activeElement
+    if (primary && activeElement instanceof HTMLElement && primary.contains(activeElement)) {
+      activeElement.blur()
+    }
+  }, [primaryInteractionLocked])
+
+  useEffect(() => {
     if (!api) return
     const disposeData = api.onData((event) => {
       const sink = outputSinksRef.current.get(event.sessionId)
@@ -264,8 +279,14 @@ export function ConnectedWorkspaceTerminalLayout({
       data-terminal-maximized={isMaximized ? 'true' : 'false'}
       style={panelStyle}
     >
-      <div className="workspaceTerminalPrimary" aria-hidden={isMaximized ? 'true' : undefined}>
+      <div
+        className="workspaceTerminalPrimary"
+        aria-busy={primaryInteractionLocked || undefined}
+        aria-hidden={isMaximized ? 'true' : undefined}
+        data-interaction-locked={primaryInteractionLocked ? 'true' : undefined}
+      >
         {children}
+        {primaryOverlay}
       </div>
       <div
         className="workspaceTerminalResizeHandle"

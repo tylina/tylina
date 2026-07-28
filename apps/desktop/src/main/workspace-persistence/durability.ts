@@ -5,6 +5,7 @@ import { basename, dirname, extname, join, relative, resolve } from 'node:path'
 import type {
   PersistedWorkspaceOpenResult,
   PersistedWorkspaceRecord,
+  WorkspaceMainFileRestoreResult,
   WorkspaceSaveResult
 } from '../../shared/workspace-persistence'
 import { createTypstSourceSummary, isNodeErrorCode } from './normalization'
@@ -14,7 +15,73 @@ import {
   createWorkspaceRecordFromFolder,
   createWorkspaceRecordFromTypstFile
 } from './workspace-record'
-import { writeAtomicBufferFile, writeAtomicTextFile } from './atomic-file'
+import {
+  writeAtomicBufferFile,
+  writeAtomicTextFile,
+  writeNewAtomicTextFile
+} from './atomic-file'
+
+export async function restoreMissingExternalWorkspaceMainFile({
+  workspace,
+  baseline,
+  scope = 'workspace'
+}: {
+  workspace: PersistedWorkspaceRecord
+  baseline: PersistedWorkspaceRecord
+  scope?: 'file' | 'workspace'
+}): Promise<WorkspaceMainFileRestoreResult> {
+  const rootPath = resolve(workspace.rootPath)
+  const mainFilePath = workspace.mainFilePath
+  const mainFile = mainFilePath ? workspace.files[mainFilePath] : null
+  if (
+    !mainFilePath ||
+    !mainFile ||
+    isUntitledDraftRootPath(workspace.rootPath) ||
+    resolve(baseline.rootPath) !== rootPath ||
+    baseline.mainFilePath !== mainFilePath ||
+    !baseline.files[mainFilePath]
+  ) {
+    throw new Error('Main file recovery requires a matching external disk baseline')
+  }
+  assertWorkspacePaths(rootPath, [mainFilePath])
+
+  const parentPath = dirname(mainFilePath)
+  const parent = await readOptionalDirectory(parentPath)
+  if (!parent) return { status: 'parent-missing', paths: [parentPath] }
+  if (await readOptionalFile(mainFilePath)) {
+    return { status: 'conflict', paths: [mainFilePath] }
+  }
+
+  try {
+    const writeStatus = await writeNewAtomicTextFile(mainFilePath, mainFile.contents)
+    if (writeStatus === 'exists') {
+      return { status: 'conflict', paths: [mainFilePath] }
+    }
+    if (writeStatus === 'parent-missing') {
+      return { status: 'parent-missing', paths: [parentPath] }
+    }
+  } catch (error) {
+    if (isReadOnlyFileSystemError(error)) {
+      return { status: 'read-only', paths: [mainFilePath] }
+    }
+    throw error
+  }
+
+  const savedWorkspace = scope === 'file'
+    ? await createWorkspaceRecordFromTypstFile(mainFilePath)
+    : await createWorkspaceRecordFromFolder(
+        rootPath,
+        mainFilePath,
+        Object.keys(workspace.files)
+      )
+  if (!savedWorkspace) {
+    throw new Error('Restored workspace could not be read back from disk')
+  }
+  return {
+    status: 'restored',
+    workspace: preserveWorkspaceNavigation(savedWorkspace, workspace)
+  }
+}
 
 export async function writeExternalWorkspaceChanges({
   workspace,
@@ -231,6 +298,16 @@ async function readOptionalFile(path: string): Promise<Buffer | null> {
     return await readFile(path)
   } catch (error) {
     if (isNodeErrorCode(error, 'ENOENT')) return null
+    throw error
+  }
+}
+
+async function readOptionalDirectory(path: string): Promise<boolean> {
+  try {
+    return (await access(path, constants.W_OK), true)
+  } catch (error) {
+    if (isNodeErrorCode(error, 'ENOENT')) return false
+    if (isReadOnlyFileSystemError(error)) return true
     throw error
   }
 }

@@ -1,0 +1,45 @@
+import type {
+  PersistedRecentEntry,
+  PersistedWorkspaceOpenResult,
+  PersistedWorkspaceRecord,
+  WorkspaceCreateEntryRequest,
+  WorkspaceDeleteEntryRequest,
+  WorkspaceImportEntriesRequest,
+  WorkspaceMoveEntryRequest,
+  WorkspaceRenameEntryRequest
+} from '../../../shared/workspace-persistence'
+import type { WorkspaceSidebarRecentEntry } from './ui-model'
+import type { WorkspaceSaveIssue } from './use-workspace-durability'
+
+export interface WorkspaceSessionController {
+  workspaceRecentEntries: PersistedRecentEntry[]
+  browsingWorkspaceRecord: PersistedWorkspaceRecord | null
+  workspaceFolderPaths: string[]
+  hasLoadedWorkspaceSession: boolean
+  hasUnsavedChanges: boolean
+  workspaceSaveIssue: WorkspaceSaveIssue | null
+  applyPersistedWorkspaceOpenResult(result: PersistedWorkspaceOpenResult): void
+  prepareApplicationClose(): Promise<boolean>
+  handleOpenTypstPath(path: string): void
+  handleRequestOpenItem(kind?: 'file' | 'workspace'): Promise<'file' | 'workspace' | null>
+  handleSaveWorkspace(): Promise<boolean>
+  handleSaveWorkspaceAs(): Promise<boolean>
+  handleCreateDraftWorkspace(): void
+  handleOpenRecentEntry(entry: PersistedRecentEntry): void
+  handleDeleteRecentEntry(entry: WorkspaceSidebarRecentEntry): void
+  handleRenameRecentEntry(entry: WorkspaceSidebarRecentEntry, name: string): void
+  handleSwitchWorkspaceMainFile(filePath: string): void
+  handleToggleWorkspaceMainFile(filePath: string): void
+  handleOpenWorkspaceSourceFile(filePath: string): void
+  handleToggleDocumentFileInvisible(filePath: string): void
+  handleToggleDocumentFileFocus(filePath: string): void
+  handleCreateWorkspaceEntry(request: WorkspaceCreateEntryRequest): void
+  handleRenameWorkspaceEntry(request: WorkspaceRenameEntryRequest): void
+  handleMoveWorkspaceEntry(request: WorkspaceMoveEntryRequest): void
+  handleImportWorkspaceEntries(request: WorkspaceImportEntriesRequest): void
+  handleDeleteWorkspaceEntry(request: WorkspaceDeleteEntryRequest): void
+  handleRevealWorkspacePath(path: string): void
+  handleShowWorkspacePathInfo(path: string): void
+  handleOpenWorkspacePath(path: string): void
+  handleCopyWorkspaceText(text: string): void
+}

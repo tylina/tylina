@@ -71,6 +71,17 @@ export interface DocumentNode {
   children: DocumentNode[]
 }
 
+export {
+  createExternalEditTransitionPlan
+} from './external-edit-transition'
+export type {
+  ExternalEditTransitionAdditionStyle,
+  ExternalEditTransitionFocus,
+  ExternalEditTransitionFrame,
+  ExternalEditTransitionFrameKind,
+  ExternalEditTransitionPlan
+} from './external-edit-transition'
+
 export interface DocumentReuseItem {
   id: string
   sourceRevision: number

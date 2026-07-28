@@ -70,7 +70,8 @@ export function useEditorCompileQueue({
   setEditorState,
   hasLoadedWorkspaceSession,
   isBrowsingWorkspaceWithoutMain,
-  resolveFramePresentation
+  resolveFramePresentation,
+  onCompileSettled
 }: {
   documentIntelligence: IncrementalSvgCompileProvider | undefined
   editorState: EditorState
@@ -82,6 +83,10 @@ export function useEditorCompileQueue({
     request: EditorCompileQueueRequest,
     frame: IncrementalSvgFrame
   ) => EditorCompileFramePresentation
+  onCompileSettled?: (
+    request: EditorCompileQueueRequest,
+    outcome: 'presented' | 'failed'
+  ) => void
 }): EditorCompileQueueController {
   const compileQueueRef = useRef<LatestOnlyAsyncQueue<EditorCompileQueueRequest> | null>(null)
   const renderAcknowledgementRef = useRef<{
@@ -169,6 +174,7 @@ export function useEditorCompileQueue({
             ? markEditorCompileFailed(currentState, createCompileErrorSummary(error))
             : currentState
         )
+        onCompileSettled?.(request, 'failed')
       }
     })
 
@@ -185,7 +191,8 @@ export function useEditorCompileQueue({
     documentIntelligence,
     editorStateRef,
     resolveFramePresentation,
-    setEditorState
+    setEditorState,
+    onCompileSettled
   ])
 
   useEffect(() => {
@@ -241,7 +248,8 @@ export function useEditorCompileQueue({
         : currentState
     )
     acknowledgeIncrementalSvgRender(request)
-  }, [acknowledgeIncrementalSvgRender, setEditorState])
+    onCompileSettled?.(request, 'presented')
+  }, [acknowledgeIncrementalSvgRender, onCompileSettled, setEditorState])
 
   const handleIncrementalSvgRenderError = useCallback((
     request: EditorCompileQueueRequest,
@@ -286,7 +294,8 @@ export function useEditorCompileQueue({
         : currentState
     )
     acknowledgeIncrementalSvgRender(request)
-  }, [acknowledgeIncrementalSvgRender, editorStateRef])
+    onCompileSettled?.(request, 'failed')
+  }, [acknowledgeIncrementalSvgRender, editorStateRef, onCompileSettled])
 
   const handleIncrementalSvgRendererReset = useCallback((): void => {
     if (!documentIntelligence || editorStateRef.current.preview.kind !== 'typst') {

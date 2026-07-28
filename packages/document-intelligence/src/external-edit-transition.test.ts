@@ -1,0 +1,278 @@
+import { describe, expect, test } from 'vitest'
+
+import {
+  createExternalEditTransitionPlan,
+  type DocumentNode,
+  type DocumentNodeKind
+} from './index'
+
+const filePath = '/workspace/main.typ'
+
+describe('external edit transition planning', () => {
+  test('removes changed AST blocks from the bottom before adding replacements', () => {
+    const beforeSource = '= Title\n\nFirst paragraph.\n\nSecond paragraph.\n'
+    const afterSource = '= Title\n\nFirst paragraph changed.\n\nThird paragraph.\n'
+    const beforeNodes = [
+      node('heading', beforeSource, '= Title'),
+      node('paragraph', beforeSource, 'First paragraph.'),
+      node('paragraph', beforeSource, 'Second paragraph.')
+    ]
+    const afterNodes = [
+      node('heading', afterSource, '= Title'),
+      node('paragraph', afterSource, 'First paragraph changed.'),
+      node('paragraph', afterSource, 'Third paragraph.')
+    ]
+
+    const plan = createExternalEditTransitionPlan({
+      beforeSource,
+      afterSource,
+      beforeNodes,
+      afterNodes
+    })
+
+    expect(plan.frames.map((frame) => [
+      frame.kind,
+      frame.focus.preview
+    ])).toEqual([
+      ['remove', 'Second paragraph.'],
+      ['remove', 'First paragraph.'],
+      ['add', 'First paragraph changed.'],
+      ['add', 'Third paragraph.']
+    ])
+    expect(plan.frames.at(-1)?.source).toBe(afterSource)
+    expect(plan.changedSourceUnits).toBeGreaterThan(0)
+    expect(plan.frames.every((frame) =>
+      frame.focus.startOffset >= 0 &&
+      frame.focus.endOffset >= frame.focus.startOffset &&
+      frame.focus.endOffset <= frame.source.length
+    )).toBe(true)
+  })
+
+  test('preserves repeated unchanged blocks by AST kind and exact source order', () => {
+    const beforeSource = 'Same\n\nMiddle\n\nSame\n'
+    const afterSource = 'Same\n\nInserted\n\nMiddle\n\nSame\n'
+    const beforeNodes = [
+      node('paragraph', beforeSource, 'Same', 0),
+      node('paragraph', beforeSource, 'Middle'),
+      node('paragraph', beforeSource, 'Same', beforeSource.lastIndexOf('Same'))
+    ]
+    const afterNodes = [
+      node('paragraph', afterSource, 'Same', 0),
+      node('paragraph', afterSource, 'Inserted'),
+      node('paragraph', afterSource, 'Middle'),
+      node('paragraph', afterSource, 'Same', afterSource.lastIndexOf('Same'))
+    ]
+
+    const plan = createExternalEditTransitionPlan({
+      beforeSource,
+      afterSource,
+      beforeNodes,
+      afterNodes
+    })
+
+    expect(plan.frames).toHaveLength(1)
+    expect(plan.frames[0]).toMatchObject({
+      kind: 'add',
+      source: afterSource,
+      focus: { preview: 'Inserted' }
+    })
+  })
+
+  test('uses UTF-16 provider offsets without splitting non-BMP text', () => {
+    const beforeSource = '😀 旧内容\n\n尾部\n'
+    const afterSource = '😀 新内容\n\n尾部\n'
+    const plan = createExternalEditTransitionPlan({
+      beforeSource,
+      afterSource,
+      beforeNodes: [
+        node('paragraph', beforeSource, '😀 旧内容'),
+        node('paragraph', beforeSource, '尾部')
+      ],
+      afterNodes: [
+        node('paragraph', afterSource, '😀 新内容'),
+        node('paragraph', afterSource, '尾部')
+      ]
+    })
+
+    expect(plan.frames[0]?.source).toBe('\n\n尾部\n')
+    expect(plan.frames.at(-1)?.source).toBe(afterSource)
+    expect(plan.frames.at(-1)?.focus.endOffset).toBe('😀 新内容'.length)
+  })
+
+  test('caps compilation frames while retaining exact final source', () => {
+    const beforeParts = Array.from({ length: 12 }, (_, index) => `Old ${index}`)
+    const afterParts = Array.from({ length: 12 }, (_, index) => `New ${index}`)
+    const beforeSource = `${beforeParts.join('\n\n')}\n`
+    const afterSource = `${afterParts.join('\n\n')}\n`
+
+    const plan = createExternalEditTransitionPlan({
+      beforeSource,
+      afterSource,
+      beforeNodes: beforeParts.map((part) => node('paragraph', beforeSource, part)),
+      afterNodes: afterParts.map((part) => node('paragraph', afterSource, part)),
+      maxFrames: 6
+    })
+
+    expect(plan.frames).toHaveLength(6)
+    expect(plan.frames.slice(0, 3).every((frame) => frame.kind === 'remove')).toBe(true)
+    expect(plan.frames.slice(3).every((frame) => frame.kind === 'add')).toBe(true)
+    expect(plan.frames.at(-1)?.source).toBe(afterSource)
+  })
+
+  test('falls back to one exact frame when the provider has no structural blocks', () => {
+    const plan = createExternalEditTransitionPlan({
+      beforeSource: '',
+      afterSource: '\n',
+      beforeNodes: [],
+      afterNodes: []
+    })
+
+    expect(plan.frames).toEqual([{
+      kind: 'add',
+      source: '\n',
+      focus: {
+        kind: 'code',
+        preview: '',
+        startOffset: 0,
+        endOffset: 0
+      }
+    }])
+    expect(plan.changedSourceUnits).toBe(1)
+  })
+
+  test('honors a one-frame cap and keeps removal-only output exact', () => {
+    const beforeSource = 'Keep\n\nRemove\n'
+    const afterSource = 'Keep\n'
+    const removalPlan = createExternalEditTransitionPlan({
+      beforeSource,
+      afterSource,
+      beforeNodes: [
+        node('paragraph', beforeSource, 'Keep'),
+        node('paragraph', beforeSource, 'Remove')
+      ],
+      afterNodes: [node('paragraph', afterSource, 'Keep')],
+      maxFrames: 1
+    })
+    const replacementPlan = createExternalEditTransitionPlan({
+      beforeSource: 'Old\n',
+      afterSource: 'New\n',
+      beforeNodes: [node('paragraph', 'Old\n', 'Old')],
+      afterNodes: [node('paragraph', 'New\n', 'New')],
+      maxFrames: 1
+    })
+
+    expect(removalPlan.frames).toHaveLength(1)
+    expect(removalPlan.frames[0]?.source).toBe(afterSource)
+    expect(replacementPlan.frames).toHaveLength(1)
+    expect(replacementPlan.frames[0]).toMatchObject({
+      kind: 'add',
+      source: 'New\n'
+    })
+  })
+
+  test('reveals short text nodes one grapheme at a time in typing mode', () => {
+    const beforeSource = 'Keep\n'
+    const afterSource = 'Keep\n\n好😀\n'
+    const plan = createExternalEditTransitionPlan({
+      beforeSource,
+      afterSource,
+      beforeNodes: [node('paragraph', beforeSource, 'Keep')],
+      afterNodes: [
+        node('paragraph', afterSource, 'Keep'),
+        node('paragraph', afterSource, '好😀')
+      ],
+      additionStyle: 'typing',
+      maxFrames: 8
+    })
+
+    expect(plan.frames.map((frame) => frame.source)).toEqual([
+      'Keep\n\n好\n',
+      afterSource
+    ])
+    expect(plan.frames.every((frame) => frame.typing)).toBe(true)
+    expect(plan.frames[0]?.focus).toMatchObject({
+      startOffset: 'Keep\n\n'.length,
+      endOffset: 'Keep\n\n好'.length
+    })
+  })
+
+  test('keeps structural code additions whole in typing mode', () => {
+    const beforeSource = '= Title\n'
+    const afterSource = '= Title\n\n#theorem[Long content]\n'
+    const plan = createExternalEditTransitionPlan({
+      beforeSource,
+      afterSource,
+      beforeNodes: [node('heading', beforeSource, '= Title')],
+      afterNodes: [
+        node('heading', afterSource, '= Title'),
+        node('code', afterSource, '#theorem[Long content]')
+      ],
+      additionStyle: 'typing',
+      maxFrames: 20
+    })
+
+    expect(plan.frames).toEqual([
+      expect.objectContaining({
+        kind: 'add',
+        source: afterSource,
+        typing: false
+      })
+    ])
+  })
+
+  test('caps typing snapshots by source-memory budget and keeps the final source exact', () => {
+    const insertedText = 'abcdefghijklmnopqrstuvwxyz'
+    const beforeSource = `${'x'.repeat(200_000)}\n`
+    const afterSource = `${beforeSource}\n${insertedText}\n`
+    const plan = createExternalEditTransitionPlan({
+      beforeSource,
+      afterSource,
+      beforeNodes: [node('paragraph', beforeSource, 'x'.repeat(200_000))],
+      afterNodes: [
+        node('paragraph', afterSource, 'x'.repeat(200_000)),
+        node('paragraph', afterSource, insertedText)
+      ],
+      additionStyle: 'typing',
+      maxFrames: 48
+    })
+
+    expect(plan.frames.length).toBeLessThanOrEqual(10)
+    expect(plan.frames.at(-1)?.source).toBe(afterSource)
+  })
+})
+
+function node(
+  kind: DocumentNodeKind,
+  source: string,
+  text: string,
+  startOffset = source.indexOf(text)
+): DocumentNode {
+  const endOffset = startOffset + text.length
+  return {
+    id: `${kind}:${startOffset}`,
+    sourceRevision: 0,
+    moveScope: 'root',
+    kind,
+    preview: text,
+    range: {
+      filePath,
+      start: position(source, startOffset),
+      end: position(source, endOffset)
+    },
+    movable: true,
+    duplicable: true,
+    insertableBelow: true,
+    children: []
+  }
+}
+
+function position(source: string, offset: number) {
+  const prefix = source.slice(0, offset)
+  const lines = prefix.split('\n')
+  return {
+    path: filePath,
+    offset,
+    line: lines.length - 1,
+    column: lines.at(-1)?.length ?? 0
+  }
+}

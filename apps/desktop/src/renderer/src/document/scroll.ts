@@ -92,6 +92,20 @@ export function createDocumentScrollTargetFromClientRects({
   }
 }
 
+export function doesDocumentScrollTargetIntersectViewport({
+  viewport,
+  target
+}: {
+  viewport: DocumentScrollViewport
+  target: DocumentScrollTarget
+}): boolean {
+  const viewportEnd = viewport.scrollTop + viewport.clientHeight
+  const targetEnd = target.top + target.height
+  return target.height > 0
+    ? targetEnd > viewport.scrollTop && target.top < viewportEnd
+    : target.top >= viewport.scrollTop && target.top <= viewportEnd
+}
+
 export function queryDocumentScrollTargetRects(documentSurface: HTMLElement): DOMRect[] {
   const sourceLens = documentSurface.querySelector<HTMLElement>(
     '[data-testid="source-lens"][data-source-lens-measured="true"]'
@@ -105,6 +119,14 @@ export function queryDocumentScrollTargetRects(documentSurface: HTMLElement): DO
   )
   if (activeFindMatch) {
     return [activeFindMatch.getBoundingClientRect()]
+  }
+
+  const externalEditRects = queryVisibleElementClientRects(
+    documentSurface,
+    '[data-testid="external-edit-transition-box"]'
+  )
+  if (externalEditRects.length > 0) {
+    return externalEditRects
   }
 
   const primaryCaret = documentSurface.querySelector<HTMLElement>(

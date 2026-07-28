@@ -2,7 +2,7 @@
 
 import { act, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { afterEach, describe, expect, test } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 
 import type { IncrementalSvgFrame } from '../../../src/shared/document-intelligence'
 import {
@@ -169,7 +169,11 @@ describe('editor compile queue', () => {
   })
 
   test('keeps a produced incremental frame until the DOM renderer acknowledges it', async () => {
-    const mounted = await mountCompileHarness(createInitialLoadingEditorState('First'))
+    const onCompileSettled = vi.fn()
+    const mounted = await mountCompileHarness(
+      createInitialLoadingEditorState('First'),
+      { onCompileSettled }
+    )
     const { compileRequests } = mounted
     expect(compileRequests).toHaveLength(1)
 
@@ -204,6 +208,7 @@ describe('editor compile queue', () => {
       requireHarness(mounted.harness).controller.incrementalSvgRenderJob?.frame.sourceRevision
     ).toBe(0)
     expect(compileRequests).toHaveLength(1)
+    expect(onCompileSettled).not.toHaveBeenCalled()
 
     const firstJob = requireHarness(mounted.harness).controller.incrementalSvgRenderJob
     expect(firstJob).not.toBeNull()
@@ -232,6 +237,10 @@ describe('editor compile queue', () => {
     expect(requireHarness(mounted.harness).editorState.workspace.sourceRevision).toBe(1)
     expect(requireHarness(mounted.harness).editorState.preview.snapshot.sourceRevision).toBe(0)
     expect(requireHarness(mounted.harness).editorState.compileStatus).toBe('compiling')
+    expect(onCompileSettled).toHaveBeenCalledWith(
+      firstJob.request,
+      'presented'
+    )
   })
 
   test('coalesces rapid source composition previews to the latest draft', async () => {
@@ -386,6 +395,7 @@ async function mountCompileHarness(
   initialState: EditorState,
   options: {
     anchorFrameStability?: boolean
+    onCompileSettled?: Parameters<typeof useEditorCompileQueue>[0]['onCompileSettled']
   } = {}
 ): Promise<{
   compileRequests: CompileRequest[]
@@ -439,7 +449,8 @@ async function mountCompileHarness(
       isBrowsingWorkspaceWithoutMain: false,
       resolveFramePresentation: options.anchorFrameStability
         ? resolveAnchorFramePresentation
-        : undefined
+        : undefined,
+      onCompileSettled: options.onCompileSettled
     })
 
     harness.current = {

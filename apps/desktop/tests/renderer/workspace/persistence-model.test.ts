@@ -84,6 +84,46 @@ describe('workspace persistence model', () => {
     })
   })
 
+  test('sends only the accepted baseline for the draft being persisted', () => {
+    const state = createInitialEditorStateFromWorkspace(createWorkspaceState({
+      rootPath: draftRootPath,
+      mainFilePath: draftMainFilePath,
+      files: { [draftMainFilePath]: '= Locally edited\n' }
+    }))
+    const session = createPersistedWorkspaceSessionFromEditorState({
+      state,
+      sidebarCollapsed: true,
+      now: 456
+    })
+    const acceptedBaseline = {
+      ...session.workspaces[0]!,
+      files: {
+        [draftMainFilePath]: {
+          path: draftMainFilePath,
+          contents: '= Accepted disk contents\n'
+        }
+      }
+    }
+
+    expect(
+      createWorkspaceSessionSaveRequest(session, acceptedBaseline)
+    ).toMatchObject({
+      draftWorkspace: session.workspaces[0],
+      draftBaseline: acceptedBaseline
+    })
+    expect(
+      createWorkspaceSessionSaveRequest(session, {
+        ...acceptedBaseline,
+        rootPath: '/drafts/another'
+      }).draftBaseline
+    ).toBeUndefined()
+    expect(
+      createWorkspaceSessionSaveRequest(session, acceptedBaseline, {
+        includeDraftContents: false
+      })
+    ).not.toHaveProperty('draftWorkspace')
+  })
+
   test('projects immutable workspace indexes without copying them on every source revision', () => {
     const mainFilePath = '/project/main.typ'
     const workspace = createWorkspaceState({

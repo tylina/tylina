@@ -6,7 +6,8 @@ export function hasTransientPreview(state: EditorState): boolean {
     state.sourceComposition ||
     state.documentNodeDragPreview ||
     state.documentComposition ||
-    state.documentAnchor
+    state.documentAnchor ||
+    state.externalEditTransition
   )
 }
 

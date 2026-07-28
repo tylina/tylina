@@ -63,6 +63,9 @@ export interface DocumentPaneProps {
   presentedDocumentCaretPositions: EditorState['selectedRenderedPositions']
   presentedDocumentSelectionBoxes: EditorState['selectedRenderedSelectionBoxes']
   documentNodePreviewBoxes: EditorState['selectedRenderedSelectionBoxes']
+  externalEditTransitionBoxes: EditorState['selectedRenderedSelectionBoxes']
+  externalEditTransitionPhase: 'remove' | 'add' | null
+  externalEditTransitionRevealKey: string | null
   documentCaretMappingPending: boolean
   documentCaretPresentationKey: string | null
   documentSelectionMappingPending: boolean
@@ -162,6 +165,9 @@ export function DocumentPane({
   presentedDocumentCaretPositions,
   presentedDocumentSelectionBoxes,
   documentNodePreviewBoxes,
+  externalEditTransitionBoxes,
+  externalEditTransitionPhase,
+  externalEditTransitionRevealKey,
   documentCaretMappingPending,
   documentCaretPresentationKey,
   documentSelectionMappingPending,
@@ -288,6 +294,9 @@ export function DocumentPane({
           : presentedDocumentSelectionBoxes
       }
       documentNodePreviewBoxes={documentNodePreviewBoxes}
+      externalEditTransitionBoxes={externalEditTransitionBoxes}
+      externalEditTransitionPhase={externalEditTransitionPhase}
+      externalEditTransitionRevealKey={externalEditTransitionRevealKey}
       caretMappingPending={
         !isSourceMirrorActive && documentCaretMappingPending
       }

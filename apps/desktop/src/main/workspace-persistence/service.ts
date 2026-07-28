@@ -44,12 +44,15 @@ import {
   createPersistedWorkspaceSessionFromSplitFiles,
   createSplitWorkspacePersistenceState,
   isUntitledDraftRootPath,
-  readPersistedDraftWorkspace
+  readPersistedDraftWorkspace,
+  type RecoverPersistedWorkspace,
+  writePersistedDraftFileIfCurrent
 } from './drafts'
 import {
   createWorkspaceFolderWatcher,
   type WorkspaceFolderWatcher
 } from './watcher'
+import { createWorkspaceWatchController } from './watch-controller'
 import {
   importWorkspaceEntriesOnDisk,
   moveWorkspaceEntryOnDisk
@@ -67,14 +70,11 @@ import {
 } from './workspace-record'
 import { writeAtomicBufferFile, writeAtomicTextFile } from './atomic-file'
 import { writeExternalWorkspaceChanges, writeWorkspaceAs } from './durability'
-import {
-  readWorkspaceTextFileFromDisk,
-  refreshWorkspaceRecordFromDisk
-} from './workspace-snapshot'
+import { createWorkspaceDiskController } from './workspace-disk-controller'
+import { openRecentWorkspaceEntry } from './recent-entry-opening'
 
 const WORKSPACE_SETTINGS_FILE_LIMIT_BYTES = 1024 * 1024
 const WORKSPACE_RECENT_FILE_LIMIT_BYTES = 1024 * 1024
-
 export interface WorkspacePersistenceServiceOptions {
   settingsFilePath: string
   recentFilePath: string
@@ -92,6 +92,7 @@ export interface WorkspacePersistenceServiceOptions {
   copyText?: (text: string) => Promise<void> | void
   deleteAppWorkspaceData?: (rootPath: string) => Promise<void>
   moveAppWorkspaceData?: (fromRootPath: string, toRootPath: string) => Promise<void>
+  recoverWorkspace?: RecoverPersistedWorkspace
   createWorkspaceFolderWatcher?: (options: {
     rootPath: string
     onInvalidate: (changedPaths: string[] | null) => void
@@ -135,11 +136,17 @@ export function createWorkspacePersistenceService({
   copyText = async () => undefined,
   deleteAppWorkspaceData = async () => undefined,
   moveAppWorkspaceData = async () => undefined,
+  recoverWorkspace = async () => null,
   createWorkspaceFolderWatcher: createFolderWatcher = createWorkspaceFolderWatcher,
   fetchRichPasteImage = createElectronRichPasteImageFetcher()
 }: WorkspacePersistenceServiceOptions): WorkspacePersistenceService {
   let lastExternalWorkspacePickerDirectoryPath: string | null = null
-  let workspaceFolderWatcher: WorkspaceFolderWatcher | null = null
+  const workspaceWatchController = createWorkspaceWatchController({
+    draftsDirPath,
+    createFolderWatcher
+  })
+  const serviceDraftBaselines = new Map<string, PersistedWorkspaceRecord>()
+  const workspaceDiskController = createWorkspaceDiskController(draftsDirPath)
 
   const createWorkspacePickerOptions = async (): Promise<WorkspacePickerOptions> => ({
     ...(lastExternalWorkspacePickerDirectoryPath
@@ -207,7 +214,8 @@ export function createWorkspacePersistenceService({
         return await createPersistedWorkspaceSessionFromSplitFiles({
           settings,
           recent,
-          draftsDirPath
+          draftsDirPath,
+          recoverWorkspace
         })
       } catch (error) {
         if (isNodeErrorCode(error, 'ENOENT')) {
@@ -228,17 +236,18 @@ export function createWorkspacePersistenceService({
       await writeJsonFile(settingsFilePath, splitState.settings)
       await writeJsonFile(recentFilePath, splitState.recent)
       for (const draft of splitState.drafts) {
-        await rm(draft.dirPath, { recursive: true, force: true })
-        await mkdir(draft.dirPath, { recursive: true })
-        await writeJsonFile(draft.metadataPath, draft.metadata)
-        for (const file of draft.files) {
-          await writeAtomicTextFile(file.storagePath, file.contents)
-        }
-        for (const resource of draft.resources) {
-          await writeAtomicBufferFile(
-            resource.storagePath,
-            Buffer.from(resource.contentsBase64, 'base64')
-          )
+        const workspace = request.draftWorkspace
+        if (!workspace) continue
+        const result = await writePersistedDraftFileIfCurrent({
+          draft,
+          workspace,
+          baseline: request.draftBaseline ?? null,
+          serviceBaseline: serviceDraftBaselines.get(workspace.rootPath)
+        })
+        if (result.status === 'conflict') {
+          workspaceWatchController.invalidate(workspace.rootPath)
+        } else {
+          serviceDraftBaselines.set(workspace.rootPath, workspace)
         }
       }
     },
@@ -311,45 +320,17 @@ export function createWorkspacePersistenceService({
     },
     async openRecentEntry(entry) {
       const normalizedEntry = normalizeRecentEntry(entry)
-      if (!normalizedEntry) {
-        return null
-      }
-
-      if (normalizedEntry.kind === 'file') {
-        if (!normalizedEntry.mainFilePath) {
-          return null
-        }
-        const workspace = await createWorkspaceRecordFromTypstFile(normalizedEntry.mainFilePath)
-        if (!workspace) {
-          return null
-        }
+      if (!normalizedEntry) return null
+      const result = await openRecentWorkspaceEntry({
+        entry: normalizedEntry,
+        draftsDirPath,
+        recoverWorkspace,
+        updatedAt: now()
+      })
+      if (result && normalizedEntry.kind !== 'untitled') {
         rememberExternalWorkspacePickerDirectoryPath(normalizedEntry.rootPath)
-        return createOpenResultFromRecentEntry(workspace, normalizedEntry, now())
       }
-
-      if (normalizedEntry.kind === 'untitled') {
-        const workspace = await readPersistedDraftWorkspace(
-          createDraftDirectoryPath(
-            draftsDirPath,
-            createDraftIdFromRootPath(normalizedEntry.rootPath)
-          )
-        )
-        return workspace ? createOpenResultFromRecentEntry(workspace, normalizedEntry, now()) : null
-      }
-
-      if (normalizedEntry.kind === 'workspace') {
-        const workspace = await createWorkspaceRecordFromFolder(
-          normalizedEntry.rootPath,
-          normalizedEntry.mainFilePath
-        )
-        if (!workspace) {
-          return null
-        }
-        rememberExternalWorkspacePickerDirectoryPath(normalizedEntry.rootPath)
-        return createOpenResultFromRecentEntry(workspace, normalizedEntry, now())
-      }
-
-      return null
+      return result
     },
     async deleteRecentEntry(entry) {
       const normalizedEntry = normalizeRecentEntry(entry)
@@ -367,6 +348,7 @@ export function createWorkspacePersistenceService({
           force: true
         }
       )
+      serviceDraftBaselines.delete(normalizedEntry.rootPath)
       await deleteAppWorkspaceData(normalizedEntry.rootPath).catch((error) => {
         console.error('Delete workspace app data failed', error)
       })
@@ -537,30 +519,20 @@ export function createWorkspacePersistenceService({
       await copyText(text)
     },
     async refreshWorkspaceFolder(request) {
-      return refreshWorkspaceRecordFromDisk(request)
+      return workspaceDiskController.refresh(request)
+    },
+    async restoreWorkspaceMainFile(request) {
+      return workspaceDiskController.restore(request)
     },
     async readWorkspaceTextFile(request) {
-      return readWorkspaceTextFileFromDisk(request)
+      return workspaceDiskController.readText(request)
     },
     async watchWorkspaceFolder(rootPath, onChanged) {
-      workspaceFolderWatcher?.close()
-      workspaceFolderWatcher = null
-      if (!rootPath) {
-        return
-      }
-
-      const normalizedRootPath = resolve(rootPath)
-      workspaceFolderWatcher = createFolderWatcher({
-        rootPath: normalizedRootPath,
-        onInvalidate: (changedPaths) => onChanged({
-          rootPath: normalizedRootPath,
-          ...(changedPaths ? { changedPaths } : {})
-        })
-      })
+      await workspaceWatchController.watch(rootPath, onChanged)
     },
     dispose() {
-      workspaceFolderWatcher?.close()
-      workspaceFolderWatcher = null
+      workspaceWatchController.dispose()
+      serviceDraftBaselines.clear()
     }
   }
 
@@ -721,6 +693,11 @@ export function registerWorkspacePersistenceIpc(
       service.refreshWorkspaceFolder(normalizeWorkspaceFolderRefreshRequest(request))
   )
   ipcMain.handle(
+    WORKSPACE_PERSISTENCE_CHANNELS.restoreWorkspaceMainFile,
+    (_event, request: unknown) =>
+      service.restoreWorkspaceMainFile(request as WorkspaceSaveRequest)
+  )
+  ipcMain.handle(
     WORKSPACE_PERSISTENCE_CHANNELS.readWorkspaceTextFile,
     (_event, request: unknown) =>
       service.readWorkspaceTextFile(request as WorkspaceTextFileReadRequest)
@@ -746,31 +723,6 @@ function normalizeWorkspaceFolderRefreshRequest(value: unknown): WorkspaceFolder
     loadedFilePaths: Array.isArray(request?.loadedFilePaths)
       ? request.loadedFilePaths.filter((path): path is string => typeof path === 'string')
       : []
-  }
-}
-
-function createOpenResultFromRecentEntry(
-  workspace: PersistedWorkspaceRecord,
-  entry: PersistedRecentEntry,
-  updatedAt: number
-): PersistedWorkspaceOpenResult {
-  const restoredWorkspace = entry.documentFileNavigationPolicy
-    ? {
-        ...workspace,
-        documentFileNavigationPolicy: entry.documentFileNavigationPolicy
-      }
-    : workspace
-  return {
-    workspace: restoredWorkspace,
-    recentEntry: {
-      ...entry,
-      contentSummary: createTypstSourceSummary(
-        restoredWorkspace.mainFilePath
-          ? restoredWorkspace.files[restoredWorkspace.mainFilePath]?.contents
-          : undefined
-      ),
-      updatedAt
-    }
   }
 }
 

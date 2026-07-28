@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type JSX } from 'react'
 import type { InsertImageCommand } from '../../shared/editor-commands'
-import { createWorkspacePathBasename } from '../../shared/workspace-path'
 import {
   TYLINA_RENDERED_EVENT,
   activateSourceEditingSurface,
@@ -54,6 +53,7 @@ import { useWhitespaceHintDisplay } from './app/whitespace-hints'
 import { useDocumentBlockControlMode } from './app/document-block-controls'
 import { useDocumentEnterBehavior } from './app/document-enter-behavior'
 import { useSmoothCaretAnimation } from './app/smooth-caret-animation'
+import { useExternalEditAnimationMode } from './app/external-edit-animation'
 import {
   useAppEditorRuntime,
   useAppSourceCommandActions,
@@ -69,6 +69,7 @@ import { useWorkspaceViewCommands } from './workspace/use-workspace-view-command
 import { useWorkspaceFileMenu } from './workspace/use-workspace-file-menu'
 import { useApplicationLifecycle } from './workspace/use-application-lifecycle'
 import { WorkspaceSaveNotice } from './workspace/save-notice'
+import { createWorkspaceSaveIssueMessage } from './workspace/save-issue-message'
 import { useDocumentPrefixArea } from './document/prefix-area/use-prefix-area'
 import { ConnectedDocumentPrefixArea } from './document/prefix-area/runtime'
 import {
@@ -81,7 +82,6 @@ import { ConnectedEditorToolsRuntime } from './app/editor-tools-runtime'
 import { useVisualSourceTools, VisualSourceToolModals } from './editor-tools/visual-source-tools'
 import { useBibliographyController } from './bibliography/use-controller'
 import { useDocumentRenderedFeedbackMapping, useSourceDocumentMirrorFeedback } from './document/use-rendered-source-feedback'
-import { ConnectedWorkspaceTerminalLayout } from './workspace-terminal/runtime'
 import { useImagePasteController } from './images/use-image-paste-controller'
 import { ImagePasteNotice } from './images/notice'
 import { usePresenterController } from './presenter/use-presenter-controller'
@@ -89,12 +89,14 @@ import { PresenterSpeakerView } from './presenter/speaker-view'
 import { hasPresenterPages } from './presenter/model'
 import { useAppEditorRouting } from './app/use-app-editor-routing'
 import { useInsertMarkupAction } from './app/insert-markup'
-import { isSameSourceRange } from './editor/source-range'
 import { createEditorClipboardController } from './clipboard/controller'
 import { ConnectedContentImportTool, useContentPasteSession } from './content-import/runtime'
 import { ConnectedQuickInsertRuntime } from './quick-insert/connected-runtime'
 import { useDocumentFind } from './document/find/use-document-find'
 import { createDocumentIntelligenceProviderApi } from './document-intelligence/provider-api'
+import { useExternalEditTransition } from './workspace/use-external-edit-transition'
+import { EditorInteractionShell } from './workspace/editor-interaction-shell'
+import { createSelectedVisualStructure } from './document/selected-visual-structure'
 export function App({
   initialEditorState,
   editorSourceRuntime
@@ -150,6 +152,7 @@ export function App({
   const documentBlockControlMode = useDocumentBlockControlMode(editorSettings)
   const documentEnterBehavior = useDocumentEnterBehavior(editorSettings)
   const smoothCaretAnimationEnabled = useSmoothCaretAnimation(editorSettings)
+  const externalEditAnimationMode = useExternalEditAnimationMode(editorSettings)
   const { mode: mathConversionMode, setMode: setMathConversionMode } =
     useMathConversionPreference(editorSettings)
   const [isTemplateGalleryOpen, setIsTemplateGalleryOpen] = useState(false)
@@ -157,6 +160,7 @@ export function App({
   const [isWorkspaceTerminalOpen, setIsWorkspaceTerminalOpen] = useState(false)
   const [workspaceHistoryOpenRequestId, setWorkspaceHistoryOpenRequestId] = useState(0)
   const [templateGalleryInitialSelectedSpec, setTemplateGalleryInitialSelectedSpec] = useState<string | null>(null)
+  const externalEditTransition = useExternalEditTransition({ provider: documentIntelligence, mode: externalEditAnimationMode, editorState, editorStateRef, setEditorState, replaceEditorState })
   const {
     workspaceRecentEntries,
     browsingWorkspaceRecord,
@@ -196,7 +200,8 @@ export function App({
     replaceEditorState,
     isWorkspaceSidebarCollapsed,
     onLoadSidebarCollapsed: setWorkspaceSidebarCollapsed,
-    hasDocumentIntelligence: Boolean(documentIntelligence)
+    hasDocumentIntelligence: Boolean(documentIntelligence),
+    applyExternalEditorRefresh: externalEditTransition.applyExternalRefresh
   })
   useApplicationLifecycle({
     api: applicationLifecycle,
@@ -250,12 +255,13 @@ export function App({
     Boolean(documentIntelligence) && editorState.preview.kind === 'typst'
   const canHandleDocumentKeys =
     isDocumentEditingSurfaceActive &&
-    canUseDocumentIntelligence
+    canUseDocumentIntelligence &&
+    !externalEditTransition.active
   const canEditDocument = canAcceptDocumentInput({
     state: editorState,
     hasDocumentIntelligence: Boolean(documentIntelligence),
     hasCanonicalSelection: Boolean(sourceSelection)
-  })
+  }) && !externalEditTransition.active
   const selectedWorkspaceSourceText = createSelectedWorkspaceSourceText({
     workspace: editorState.workspace,
     selectedSourceRange: editorState.selectedSourceRange
@@ -546,17 +552,11 @@ export function App({
         locale
       })
     : 'Tylina'
-  const workspaceSaveIssueMessage = workspaceSaveIssue?.kind === 'conflict'
-    ? t('workspace.saveConflict', {
-        name: createWorkspacePathBasename(workspaceSaveIssue.paths[0] ?? activeWorkspaceTitle)
-      })
-    : workspaceSaveIssue?.kind === 'read-only'
-      ? t('workspace.saveReadOnly')
-      : workspaceSaveIssue
-      ? t('workspace.saveFailed', {
-          detail: workspaceSaveIssue.detail ?? activeWorkspaceTitle
-        })
-      : ''
+  const workspaceSaveIssueMessage = createWorkspaceSaveIssueMessage({
+    issue: workspaceSaveIssue,
+    fallbackName: activeWorkspaceTitle,
+    translate: t
+  })
   const canCopyDocument = isDocumentEditingSurfaceActive && Boolean(selectedWorkspaceSourceText)
   const canCutDocument = canEditDocument && Boolean(selectedWorkspaceSourceText)
   const canOpenSourceLens =
@@ -581,7 +581,8 @@ export function App({
     editorStateRef,
     setEditorState,
     hasLoadedWorkspaceSession,
-    isBrowsingWorkspaceWithoutMain
+    isBrowsingWorkspaceWithoutMain,
+    onCompileSettled: externalEditTransition.handleCompileSettled
   })
   const documentContextChrome = useDocumentContextChrome({
     api: documentIntelligence, state: editorState, stateRef: editorStateRef, mode: documentBlockControlMode,
@@ -719,6 +720,11 @@ export function App({
       onUndo={() => editorHistoryCommandRef.current('undo')} onRedo={() => editorHistoryCommandRef.current('redo')}
     />
   )
+  const selectedVisualStructure = createSelectedVisualStructure({
+    selectedSourceRange: editorState.selectedSourceRange, table: tableEditorController.selectedTableInspection,
+    mermaid: mermaidEditorController.selectedMermaidInspection
+  })
+  const externalEditTransitionPhase = externalEditTransition.phase === 'preparing' ? null : externalEditTransition.phase
   const documentPane = renderDocumentChromeSurface(
     <DocumentPane
       state={editorState}
@@ -728,6 +734,8 @@ export function App({
       presentedDocumentCaretPositions={documentRenderedFeedback.positions}
       presentedDocumentSelectionBoxes={documentRenderedFeedback.selectionBoxes}
       documentNodePreviewBoxes={sidebarToolNavigation.documentNodes.previewBoxes}
+      externalEditTransitionBoxes={externalEditTransition.focusBoxes} externalEditTransitionPhase={externalEditTransitionPhase}
+      externalEditTransitionRevealKey={externalEditTransition.revealKey}
       documentCaretMappingPending={documentRenderedFeedback.caretMappingPending}
       documentCaretPresentationKey={documentRenderedFeedback.caretPresentationKey}
       documentSelectionMappingPending={documentRenderedFeedback.selectionMappingPending}
@@ -772,25 +780,7 @@ export function App({
       onPageHover={documentContextChrome.inspectHover} onClearHoverContext={documentContextChrome.clearHover}
       onBlockCommand={documentBlockActions.onCommand} onBlockAction={documentBlockActions.onAction}
       onOpenQuickInsert={requestQuickInsert}
-      selectedVisualStructure={
-        tableEditorController.selectedTableInspection
-          ? {
-              kind: 'table', tableColumns: tableEditorController.selectedTableInspection.model.columns,
-              tableRows: tableEditorController.selectedTableInspection.model.rows.length, wholeSelection: isSameSourceRange(
-                editorState.selectedSourceRange,
-                tableEditorController.selectedTableInspection.range ?? null
-              )
-            }
-          : mermaidEditorController.selectedMermaidInspection
-            ? {
-                kind: 'mermaid',
-                wholeSelection: isSameSourceRange(
-                  editorState.selectedSourceRange,
-                  mermaidEditorController.selectedMermaidInspection.range ?? null
-                )
-              }
-            : null
-      }
+      selectedVisualStructure={selectedVisualStructure}
       onFormatSelection={executeCurrentSourceCommand} onTextColorSelection={executeCurrentTextColor}
       onExpandSelection={selectionLadderController.expand} onShrinkSelection={selectionLadderController.shrink}
       onOpenTableEditor={tableEditorController.openSelectedTable} onOpenMermaidEditor={mermaidEditorController.open}
@@ -875,19 +865,15 @@ export function App({
           onInsertDocumentNodeBelow: sidebarToolNavigation.documentNodes.insertNodeBelow
         }}
       />
-      <div className="editorShell"
-        onCopyCapture={clipboardController.handleCopyCapture}
-        onCutCapture={clipboardController.handleCutCapture}
-        onPasteCapture={(event) => imagePasteController.handlePasteCapture(event) ||
-          clipboardController.handlePasteCapture(event)}
+      <EditorInteractionShell
+        terminalApi={workspaceTerminal} workspaceRootPath={editorState.workspace.rootPath} resolvedTheme={resolvedTheme}
+        onTerminalOpenChange={setIsWorkspaceTerminalOpen} onTerminalMaximizedChange={setIsWorkspaceTerminalMaximized}
+        externalEditTransition={editorState.externalEditTransition} onCopy={clipboardController.handleCopyCapture}
+        onCut={clipboardController.handleCutCapture}
+        onPaste={(event) => {
+          imagePasteController.handlePasteCapture(event) || clipboardController.handlePasteCapture(event)
+        }}
       >
-        <ConnectedWorkspaceTerminalLayout
-          api={workspaceTerminal}
-          workspaceRootPath={editorState.workspace.rootPath}
-          resolvedTheme={resolvedTheme}
-          onOpenChange={setIsWorkspaceTerminalOpen}
-          onMaximizedChange={setIsWorkspaceTerminalMaximized}
-        >
         <EditorAvailabilityNotices
           compileError={shouldShowCompileNotice ? editorState.compileError : null}
           providerUnavailable={isProviderUnavailable}
@@ -921,8 +907,7 @@ export function App({
         ) : (
           documentPane
         )}
-        </ConnectedWorkspaceTerminalLayout>
-      </div>
+      </EditorInteractionShell>
       {templateGallery ? (
         <TemplateGalleryModal
           api={templateGallery}
@@ -983,6 +968,7 @@ export function App({
         available={isWorkspaceHistoryAvailable}
         openRequestId={workspaceHistoryOpenRequestId}
         sourceLensActive={Boolean(sourceLensDraft)}
+        recoveryRequired={workspaceSaveIssue?.kind === 'missing'}
       />
       {symbolPalette ? (
         <SymbolPalettePopover
@@ -999,7 +985,9 @@ export function App({
       <WorkspaceSaveNotice
         issue={workspaceSaveIssue}
         message={workspaceSaveIssueMessage}
+        saveLabel={t('workspace.restoreFile')}
         saveAsLabel={t('menu.saveAs')}
+        onSave={() => void handleSaveWorkspace()}
         onSaveAs={() => void handleSaveWorkspaceAs()}
       />
       <PresenterSpeakerView controller={presenterController} />

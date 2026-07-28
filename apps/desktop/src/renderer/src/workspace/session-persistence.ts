@@ -5,6 +5,7 @@ import type { EditorState } from '../editor/state'
 import type {
   PersistedRecentEntry,
   PersistedWorkspaceRecord,
+  WorkspaceFolderRefreshResult,
   WorkspacePersistenceApi
 } from '../../../shared/workspace-persistence'
 import {
@@ -14,6 +15,7 @@ import {
   createWorkspaceSessionSaveRequest,
   filterPersistedRecentEntriesByRemovedIds
 } from './persistence-model'
+import { isPersistedDraftWorkspaceRootPath } from '../../../shared/virtual-workspace-path'
 
 export function useInitializeWorkspaceDiskBaseline({
   api,
@@ -24,7 +26,9 @@ export function useInitializeWorkspaceDiskBaseline({
   browsingWorkspaceRef,
   editorStateRef,
   workspaceFolderPathsRef,
-  acceptDiskSnapshot
+  acceptDiskSnapshot,
+  persistDraftWorkspace,
+  onMainFileMissing
 }: {
   api: WorkspacePersistenceApi | undefined
   enabled: boolean
@@ -38,13 +42,18 @@ export function useInitializeWorkspaceDiskBaseline({
     current: PersistedWorkspaceRecord,
     nextDisk: PersistedWorkspaceRecord
   ): string[]
+  persistDraftWorkspace(): Promise<void>
+  onMainFileMissing(change: { rootPath: string; mainFilePath: string }): void
 }): void {
   useEffect(() => {
     if (
       !api ||
       !enabled ||
       !currentRecentEntry ||
-      currentRecentEntry.kind === 'untitled' ||
+      (
+        currentRecentEntry.kind === 'untitled' &&
+        !isPersistedDraftWorkspaceRootPath(currentWorkspace.rootPath)
+      ) ||
       !currentWorkspace.mainFilePath ||
       diskWorkspaceRef.current?.rootPath === currentWorkspace.rootPath
     ) {
@@ -52,14 +61,32 @@ export function useInitializeWorkspaceDiskBaseline({
     }
 
     const rootPath = currentWorkspace.rootPath
+    const isPersistedDraft = currentRecentEntry.kind === 'untitled'
+    const refreshDiskSnapshot = (): Promise<WorkspaceFolderRefreshResult> =>
+      api.refreshWorkspaceFolder({
+        rootPath,
+        currentMainFilePath: currentWorkspace.mainFilePath,
+        scope: currentRecentEntry.kind === 'file' ? 'file' : 'workspace',
+        loadedFilePaths: Object.keys(currentWorkspace.files)
+      })
     let cancelled = false
-    void api.refreshWorkspaceFolder({
-      rootPath,
-      currentMainFilePath: currentWorkspace.mainFilePath,
-      scope: currentRecentEntry.kind === 'file' ? 'file' : 'workspace',
-      loadedFilePaths: Object.keys(currentWorkspace.files)
-    }).then((nextDisk) => {
-      if (cancelled || !nextDisk) return
+    void (async () => {
+      let refreshResult = await refreshDiskSnapshot()
+      if (refreshResult.status === 'main-missing' && isPersistedDraft) {
+        await persistDraftWorkspace()
+        if (cancelled) return
+        refreshResult = await refreshDiskSnapshot()
+      }
+      if (cancelled) return
+      if (refreshResult.status === 'main-missing') {
+        onMainFileMissing({
+          rootPath,
+          mainFilePath: refreshResult.mainFilePath
+        })
+        return
+      }
+      if (refreshResult.status !== 'available') return
+      const nextDisk = refreshResult.workspace
       const latestBrowsingWorkspace = browsingWorkspaceRef.current
       const latestState = editorStateRef.current
       const latestRecord = latestBrowsingWorkspace?.rootPath === rootPath
@@ -73,7 +100,7 @@ export function useInitializeWorkspaceDiskBaseline({
             })
           : null
       if (latestRecord) acceptDiskSnapshot(latestRecord, nextDisk)
-    }).catch((error) => console.error('Read initial workspace disk snapshot failed', error))
+    })().catch((error) => console.error('Read initial workspace disk snapshot failed', error))
     return () => {
       cancelled = true
     }
@@ -87,7 +114,9 @@ export function useInitializeWorkspaceDiskBaseline({
     browsingWorkspaceRef,
     editorStateRef,
     workspaceFolderPathsRef,
-    acceptDiskSnapshot
+    acceptDiskSnapshot,
+    persistDraftWorkspace,
+    onMainFileMissing
   ])
 }
 
@@ -96,6 +125,8 @@ export function usePersistWorkspaceSession({
   enabled,
   editorStateRef,
   browsingWorkspaceRef,
+  diskWorkspaceRef,
+  canPersistDraftContents,
   workspaceRecentEntriesRef,
   workspaceFolderPathsRef,
   removedRecentEntryIdsRef,
@@ -106,6 +137,8 @@ export function usePersistWorkspaceSession({
   enabled: boolean
   editorStateRef: MutableRefObject<EditorState>
   browsingWorkspaceRef: MutableRefObject<PersistedWorkspaceRecord | null>
+  diskWorkspaceRef: MutableRefObject<PersistedWorkspaceRecord | null>
+  canPersistDraftContents(rootPath: string): boolean
   workspaceRecentEntriesRef: MutableRefObject<PersistedRecentEntry[]>
   workspaceFolderPathsRef: MutableRefObject<string[]>
   removedRecentEntryIdsRef: MutableRefObject<Set<string>>
@@ -136,7 +169,15 @@ export function usePersistWorkspaceSession({
         removedRecentEntryIdsRef.current
       )
     }
-    const request = createWorkspaceSessionSaveRequest(filteredSession)
+    const request = createWorkspaceSessionSaveRequest(
+      filteredSession,
+      diskWorkspaceRef.current,
+      {
+        includeDraftContents: canPersistDraftContents(
+          filteredSession.currentWorkspaceRootPath
+        )
+      }
+    )
     const pending = saveQueueRef.current
       .catch(() => undefined)
       .then(() => api.saveSession(request))
@@ -148,6 +189,8 @@ export function usePersistWorkspaceSession({
     sidebarCollapsed,
     editorStateRef,
     browsingWorkspaceRef,
+    diskWorkspaceRef,
+    canPersistDraftContents,
     workspaceRecentEntriesRef,
     workspaceFolderPathsRef,
     removedRecentEntryIdsRef

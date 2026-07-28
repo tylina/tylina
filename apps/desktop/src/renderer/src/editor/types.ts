@@ -1,4 +1,5 @@
 import type {
+  DocumentNodeKind,
   SourceRange,
   WorkspaceState
 } from '@tylina/document-intelligence'
@@ -31,6 +32,7 @@ export interface EditorState {
   documentNodeDragPreview: DocumentNodeDragPreviewPatch | null
   documentComposition: DocumentCompositionPreviewPatch | null
   documentAnchor: DocumentAnchorPreviewPatch | null
+  externalEditTransition: ExternalEditTransitionPreviewPatch | null
   compileStatus: CompileStatus
   compileError: string | null
   selectedSourceRange: SourceRange | null
@@ -43,6 +45,22 @@ export interface EditorState {
   selectedRenderedPositions: RenderedPosition[]
   selectedRenderedSelectionBoxes: RenderedSelectionBox[]
   preview: PreviewState
+}
+
+export interface ExternalEditTransitionPreviewPatch {
+  kind: 'external-edit-transition-preview'
+  sessionId: number
+  draftRevision: number
+  phaseIndex: number
+  phaseCount: number
+  phase: 'preparing' | 'remove' | 'add'
+  typing: boolean
+  filePath: string
+  draftFiles: Record<string, string>
+  focusKind: DocumentNodeKind
+  focusPreview: string
+  focusRange: SourceRange
+  originalCompileStatus: CompileStatus
 }
 
 export interface SourceLensPreviewPatch {

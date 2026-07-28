@@ -62,7 +62,13 @@ export function createPersistedWorkspaceSessionFromEditorState({
 }
 
 export function createWorkspaceSessionSaveRequest(
-  session: PersistedWorkspaceSession
+  session: PersistedWorkspaceSession,
+  draftBaseline: PersistedWorkspaceRecord | null = null,
+  {
+    includeDraftContents = true
+  }: {
+    includeDraftContents?: boolean
+  } = {}
 ): WorkspaceSessionSaveRequest {
   const currentWorkspace =
     session.workspaces.find(
@@ -86,8 +92,13 @@ export function createWorkspaceSessionSaveRequest(
       activeSourceFilePath: currentWorkspace.activeSourceFilePath,
       entry
     },
-    ...(isVirtualWorkspaceRootPath(currentWorkspace.rootPath)
-      ? { draftWorkspace: currentWorkspace }
+    ...(includeDraftContents && isVirtualWorkspaceRootPath(currentWorkspace.rootPath)
+      ? {
+          draftWorkspace: currentWorkspace,
+          ...(draftBaseline?.rootPath === currentWorkspace.rootPath
+            ? { draftBaseline }
+            : {})
+        }
       : {}),
     recentEntries: session.recentEntries
   }

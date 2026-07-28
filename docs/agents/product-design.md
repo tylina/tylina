@@ -24,6 +24,34 @@ Tylina 的视觉关键词是克制、清晰、轻、原生感和内容优先。
 - 边框、阴影和圆角都要轻。不要把每个区域做成 card，也不要 card 套 card。
 - 使用现有图标库，优先 `@tabler/icons-react`；不手画常见图标，不用带文字的圆角块替代熟悉符号。
 - 动效表达状态变化，例如 chrome 淡入、caret 闪烁、lens 出现和 selection 迁移。动效短而自然，不能拖慢操作或让布局漂移。
+- File、Workspace 或已持久化 Draft 被终端、Codex 等外部工具改写时，
+  Document 默认用「自适应打字」说明变化：
+  删除节点从文档后方向前退出；
+  provider 确认的文本节点按 Unicode 字素逐步加入，
+  并根据真实 compile 与 SVG 呈现耗时自动放大批次。
+  总视觉时长按 provider 识别到的修改量映射为 1–3 秒，
+  达到阈值后保持 3 秒；真实编译较慢时以有效页面完成呈现为准。
+  代码节点、超大修改或无法稳定编译的中间态自动退回整节点，
+  当前范围分别使用克制的红色与绿色反馈；
+  只有范围完全离开视口时才做最小量滚动，
+  只要仍有部分可见就保持用户当前视口。
+  过渡期间页面顶部只显示一个轻量阶段与进度提示，
+  编辑 surface 暂时锁定，但 workspace terminal 保持可用。
+  「显示 → 外部编辑动画」提供「自适应打字」「按节点」「关闭」；
+  系统请求减少动态效果时也直接显示最终文档。
+  Tylina 失去窗口焦点时仍须接收并呈现 watcher 刷新，
+  不能等待鼠标移动、点击或窗口重新获得焦点。
+  AI 工具以「删除后重建」或原子替换方式改写当前主文件时，
+  短暂缺失期间保留当前文档与最后成功预览；
+  文件重建后自动接续同一次外部刷新，不报错、清空或要求用户重新打开。
+  缺失状态内部立即暂停原路径自动保存，但约 500ms 内不显示提示，
+  避免正常 unlink/create 替换闪出错误；
+  超过该间隔仍未重建时显示轻量「文件已删除」提示，
+  Document、Source 和 terminal 保持可用。
+  用户继续编辑时，Version History 加快记录当前 canonical text，
+  但历史不是第二份文档，也不会自动重建原文件。
+  `Cmd/Ctrl+S` 才以不覆盖方式显式恢复同一路径；
+  原文件已经重现时进入外部修改冲突，父目录已删除时只提供 Save As。
 - 紧凑区域使用紧凑字号。大标题只属于真实文档内容，不属于侧栏、弹层或工具面板。应用 chrome、侧栏、弹层、工具条和表单统一使用全局 UI 非衬线字体；
   Typst 页面字体只由 canonical document 决定，Document overlay 不能意外继承页面的衬线字体。
 - Light、Dark 与跟随系统是同一套语义色彩系统；切换时 Source、Lens、弹层和原生窗口控件同步变化并记忆偏好。暗色界面只改变编辑器外壳，不改写 Typst 页面本身定义的纸张和内容颜色。
@@ -685,9 +713,18 @@ Hilbert 的 matrix、plot、diagram、citation 和 visual builder 可作为后�
 ## Draft、文件与工作区
 
 - Draft 是 Tylina app data 中的真实 `.typ` 文件，可以有多个、可改名、自动恢复。
-- Draft 的 `Cmd/Ctrl+S` 与 Save As 都打开原生 `.typ` 保存框；成功后把 Draft 及其相对文件/资源写到所选位置，并把当前文档切换为该真实文件。
+- Draft 的 `Cmd/Ctrl+S` 与 Save As 都打开原生 `.typ` 保存框；
+  成功后把 Draft 及其相对文件/资源写到所选位置，并把当前文档切换为该真实文件。
+  只有已持久化 Draft 的内部主文件被外部删除时，
+  `Cmd/Ctrl+S` 先显式恢复该 Draft；
+  内部目录或 metadata 也不存在时仍进入 Save As。
 - 单文件和 Workspace 在短暂输入空闲后自动原子写回，`Cmd/Ctrl+S` 立即刷新；保存不等待编译成功，临时不完整的合法源码编辑状态也必须落盘。
 - 写回前比较打开或上次成功保存时的磁盘 baseline。文件同时被其它程序修改时暂停自动保存、保留当前内存与恢复副本，并提供 Save As，不能静默覆盖外部内容。
+- 当前主文件持续缺失时保留 canonical source 和最后成功 preview，
+  不把缺失接受成空文件或新 baseline。
+  没有本地修改时文件重现可自动接续；
+  缺失期间已有本地修改时，重现内容与本地内容不同就进入冲突。
+  带本地修改的缺失文档不能静默切换工作区或退出。
 - Workspace 打开目录后可以没有 main；用户双击 `.typ` 才设为 main。第一次选择 main 进入 Document-only；
   已有 main 后再双击切换，只改变编译入口并保持当前 Document 或 Split 模式，不能先按单击语义打开 Source。重新打开时可以恢复上次 main。
 - Main、Ignore in Document 与 Focus in Document 属于 Tylina app-data 中的 workspace session 偏好；真实项目旁不写 metadata。

@@ -58,6 +58,7 @@ export type {
   DocumentTargetMoveIntent,
   EditingSurface,
   EditorState,
+  ExternalEditTransitionPreviewPatch,
   Mode,
   SourceCompositionPreviewPatch,
   SourceLensPreviewPatch

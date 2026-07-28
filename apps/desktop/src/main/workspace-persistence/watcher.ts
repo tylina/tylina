@@ -1,5 +1,5 @@
 import { watch, type FSWatcher } from 'node:fs'
-import { isAbsolute, relative, resolve, sep } from 'node:path'
+import { basename, isAbsolute, relative, resolve, sep } from 'node:path'
 
 import { normalizeAtomicFileWatchPath } from './atomic-file'
 
@@ -27,11 +27,14 @@ export function createWorkspaceFolderWatcher({
   let closed = false
   let timeoutId: ReturnType<typeof setTimeout> | null = null
   let hasUnknownChangedPath = false
+  let hasRootChangedPath = false
   const changedPaths = new Set<string>()
   const normalizedRootPath = resolve(rootPath)
   const scheduleInvalidate = (filename: string | Buffer | null): void => {
     const changedPath = resolveWorkspaceWatchPath(normalizedRootPath, filename)
-    if (changedPath) {
+    if (changedPath === ROOT_CHANGED_PATH) {
+      hasRootChangedPath = true
+    } else if (changedPath) {
       changedPaths.add(normalizeAtomicFileWatchPath(changedPath))
     } else {
       hasUnknownChangedPath = true
@@ -42,9 +45,13 @@ export function createWorkspaceFolderWatcher({
     timeoutId = setTimeout(() => {
       timeoutId = null
       if (!closed) {
-        const paths = hasUnknownChangedPath ? null : [...changedPaths].sort()
+        const paths =
+          hasUnknownChangedPath || (hasRootChangedPath && changedPaths.size === 0)
+            ? null
+            : [...changedPaths].sort()
         changedPaths.clear()
         hasUnknownChangedPath = false
+        hasRootChangedPath = false
         onInvalidate(paths)
       }
     }, debounceMs)
@@ -75,13 +82,19 @@ export function createWorkspaceFolderWatcher({
   }
 }
 
+const ROOT_CHANGED_PATH = Symbol('root-changed-path')
+
 function resolveWorkspaceWatchPath(
   rootPath: string,
   filename: string | Buffer | null
-): string | null {
+): string | typeof ROOT_CHANGED_PATH | null {
   if (filename === null) return null
   const value = filename.toString()
   if (!value) return null
+  // macOS can report the watched directory's basename when an atomic rename
+  // changes the directory itself. Keep it as a root invalidation instead of
+  // inventing a same-named child path such as `/workspace/workspace`.
+  if (value === basename(rootPath)) return ROOT_CHANGED_PATH
   const path = resolve(rootPath, value)
   const relativePath = relative(rootPath, path)
   if (

@@ -23,6 +23,7 @@ afterEach(() => {
   act(() => roots.splice(0).forEach((root) => root.unmount()))
   sourceRuntimes.splice(0).forEach((runtime) => runtime.dispose())
   document.body.replaceChildren()
+  vi.useRealTimers()
 })
 
 describe('Workspace History runtime', () => {
@@ -222,6 +223,43 @@ describe('Workspace History runtime', () => {
     expect(api.record).toHaveBeenCalledWith(expect.objectContaining({
       rootPath: '/second',
       sourceRevision: 0
+    }))
+  })
+
+  test('records immediately when a missing file needs a recovery snapshot', async () => {
+    vi.useFakeTimers()
+    const workspace = {
+      ...createWorkspaceState({
+        rootPath: '/workspace',
+        mainFilePath: '/workspace/main.typ',
+        files: { '/workspace/main.typ': '= Preserved\n' }
+      }),
+      sourceRevision: 4
+    }
+    const sourceRuntime = new EditorSourceRuntime({ workspace })
+    sourceRuntimes.push(sourceRuntime)
+    const api = createEmptyHistoryApi()
+    const root = createRoot(document.createElement('div'))
+    roots.push(root)
+
+    await act(async () => {
+      root.render(
+        <WorkspaceHistoryRuntime
+          api={api}
+          workspace={workspace}
+          repository={sourceRuntime.repository}
+          available
+          recoveryRequired
+          canRestore
+          onRestoreApplied={() => undefined}
+        />
+      )
+      await flushPromises()
+    })
+
+    expect(api.record).toHaveBeenCalledWith(expect.objectContaining({
+      sourceRevision: 4,
+      files: { '/workspace/main.typ': '= Preserved\n' }
     }))
   })
 })

@@ -1,0 +1,67 @@
+import type {
+  WorkspaceFolderChangedEvent
+} from '../../shared/workspace-persistence'
+import { createWorkspaceWatchTarget } from './watch-target'
+import type { WorkspaceFolderWatcher } from './watcher'
+
+export interface WorkspaceWatchController {
+  watch(
+    rootPath: string | null,
+    onChanged: (event: WorkspaceFolderChangedEvent) => void
+  ): Promise<void>
+  invalidate(rootPath: string): void
+  dispose(): void
+}
+
+export function createWorkspaceWatchController({
+  draftsDirPath,
+  createFolderWatcher
+}: {
+  draftsDirPath: string
+  createFolderWatcher(options: {
+    rootPath: string
+    onInvalidate: (changedPaths: string[] | null) => void
+  }): WorkspaceFolderWatcher
+}): WorkspaceWatchController {
+  let generation = 0
+  let watcher: WorkspaceFolderWatcher | null = null
+  let watchedRootPath: string | null = null
+  let changeListener: ((event: WorkspaceFolderChangedEvent) => void) | null = null
+
+  const disposeCurrentWatch = (): void => {
+    watcher?.close()
+    watcher = null
+    watchedRootPath = null
+    changeListener = null
+  }
+
+  return {
+    async watch(rootPath, onChanged) {
+      const requestedGeneration = generation + 1
+      generation = requestedGeneration
+      disposeCurrentWatch()
+      if (!rootPath) return
+
+      const target = await createWorkspaceWatchTarget({ rootPath, draftsDirPath })
+      if (generation !== requestedGeneration) return
+      watchedRootPath = rootPath
+      changeListener = onChanged
+      watcher = createFolderWatcher({
+        rootPath: target.watchRootPath,
+        onInvalidate: (changedPaths) => {
+          const event = target.createChangedEvent(changedPaths)
+          if (event) onChanged(event)
+        }
+      })
+    },
+    invalidate(rootPath) {
+      if (watchedRootPath === rootPath) {
+        changeListener?.({ rootPath })
+      }
+    },
+    dispose() {
+      generation += 1
+      disposeCurrentWatch()
+    }
+  }
+}

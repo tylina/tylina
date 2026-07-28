@@ -17,6 +17,7 @@ export function WorkspaceHistoryRuntime({
   repository,
   available,
   openRequestId = 0,
+  recoveryRequired = false,
   canRestore,
   onRestoreApplied
 }: {
@@ -25,6 +26,7 @@ export function WorkspaceHistoryRuntime({
   repository: MonacoWorkspaceSourceRepository
   available: boolean
   openRequestId?: number
+  recoveryRequired?: boolean
   canRestore: boolean
   onRestoreApplied(): void
 }): JSX.Element | null {
@@ -36,6 +38,7 @@ export function WorkspaceHistoryRuntime({
   const [stage, setStage] = useState<'idle' | 'loading' | 'restoring'>('idle')
   const [message, setMessage] = useState('')
   const rootPathRef = useRef(workspace.rootPath)
+  const recoveryRequiredRef = useRef(false)
   const currentWorkspaceRootRef = useRef(workspace.rootPath)
   const latestRecordRequestRef = useRef<ReturnType<
     typeof createWorkspaceHistoryRecordRequest
@@ -141,7 +144,9 @@ export function WorkspaceHistoryRuntime({
       return
     }
     const rootChanged = rootPathRef.current !== workspace.rootPath
+    const recoveryActivated = recoveryRequired && !recoveryRequiredRef.current
     rootPathRef.current = workspace.rootPath
+    recoveryRequiredRef.current = recoveryRequired
     const request = createWorkspaceHistoryRecordRequest(workspace)
     const previousRequest = latestRecordRequestRef.current
     latestRecordRequestRef.current = request
@@ -163,18 +168,19 @@ export function WorkspaceHistoryRuntime({
         if (entry && isOpenRef.current) loadEntries()
       }).catch((error) => console.error('Workspace history record failed', error))
     }
-    if (rootChanged || workspace.sourceRevision === 0) {
+    if (rootChanged || workspace.sourceRevision === 0 || recoveryActivated) {
       record()
       return
     }
-    const timeoutId = window.setTimeout(record, 1_200)
+    const timeoutId = window.setTimeout(record, recoveryRequired ? 300 : 1_200)
     return () => window.clearTimeout(timeoutId)
   }, [
     api,
     available,
     workspace.rootPath,
     workspace.mainFilePath,
-    workspace.sourceRevision
+    workspace.sourceRevision,
+    recoveryRequired
   ])
 
   useEffect(() => {

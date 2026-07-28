@@ -10,6 +10,7 @@ import {
   createInitialLocalePreference,
   createInitialMathConversionPreference,
   createInitialSmoothCaretAnimationEnabled,
+  createInitialExternalEditAnimationMode,
   createInitialWorkspaceSidebarCollapsedState,
   persistWhitespaceHintDisplayState,
   persistDocumentBlockControlMode,
@@ -18,12 +19,14 @@ import {
   persistLocalePreference,
   persistMathConversionPreference,
   persistSmoothCaretAnimationEnabled,
+  persistExternalEditAnimationMode,
   COLOR_THEME_STORAGE_KEY,
   DOCUMENT_BLOCK_CONTROL_MODE_STORAGE_KEY,
   DOCUMENT_ENTER_BEHAVIOR_STORAGE_KEY,
   LOCALE_STORAGE_KEY,
   MATH_CONVERSION_STORAGE_KEY,
   SMOOTH_CARET_ANIMATION_STORAGE_KEY,
+  EXTERNAL_EDIT_ANIMATION_STORAGE_KEY,
   persistWorkspaceSidebarCollapsedState,
   WHITESPACE_HINT_DISPLAY_STORAGE_KEY,
   WORKSPACE_SIDEBAR_COLLAPSED_STORAGE_KEY
@@ -123,5 +126,18 @@ describe('app preferences', () => {
     persistSmoothCaretAnimationEnabled(false)
     expect(window.localStorage.getItem(SMOOTH_CARET_ANIMATION_STORAGE_KEY)).toBe('false')
     expect(createInitialSmoothCaretAnimationEnabled()).toBe(false)
+  })
+
+  test('defaults external edits to adaptive typing and migrates old boolean choices', () => {
+    expect(createInitialExternalEditAnimationMode()).toBe('adaptive')
+    window.localStorage.setItem(EXTERNAL_EDIT_ANIMATION_STORAGE_KEY, 'invalid')
+    expect(createInitialExternalEditAnimationMode()).toBe('adaptive')
+
+    persistExternalEditAnimationMode('nodes')
+    expect(window.localStorage.getItem(EXTERNAL_EDIT_ANIMATION_STORAGE_KEY)).toBe('nodes')
+    expect(createInitialExternalEditAnimationMode()).toBe('nodes')
+
+    window.localStorage.setItem(EXTERNAL_EDIT_ANIMATION_STORAGE_KEY, 'false')
+    expect(createInitialExternalEditAnimationMode()).toBe('off')
   })
 })

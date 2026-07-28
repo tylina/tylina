@@ -7,10 +7,12 @@ export type ColorThemePreference = 'system' | 'light' | 'dark'
 export type MathConversionPreference = MathConversionMode
 export type DocumentBlockControlMode = 'caret' | 'hover' | 'hover-delayed' | 'off'
 export type DocumentEnterBehavior = 'paragraph-break' | 'line-break'
+export type ExternalEditAnimationMode = 'adaptive' | 'nodes' | 'off'
 
 export const DEFAULT_DOCUMENT_BLOCK_CONTROL_MODE: DocumentBlockControlMode = 'off'
 export const DEFAULT_DOCUMENT_ENTER_BEHAVIOR: DocumentEnterBehavior = 'paragraph-break'
 export const DEFAULT_SMOOTH_CARET_ANIMATION_ENABLED = true
+export const DEFAULT_EXTERNAL_EDIT_ANIMATION_MODE: ExternalEditAnimationMode = 'adaptive'
 
 export const EDITOR_SETTINGS_CHANNELS = {
   setWhitespaceHintDisplay: 'tylina:editor-settings:set-whitespace-hint-display',
@@ -26,7 +28,9 @@ export const EDITOR_SETTINGS_CHANNELS = {
   setDocumentEnterBehavior: 'tylina:editor-settings:set-document-enter-behavior',
   updateDocumentEnterBehavior: 'tylina:editor-settings:update-document-enter-behavior',
   setSmoothCaretAnimation: 'tylina:editor-settings:set-smooth-caret-animation',
-  updateSmoothCaretAnimation: 'tylina:editor-settings:update-smooth-caret-animation'
+  updateSmoothCaretAnimation: 'tylina:editor-settings:update-smooth-caret-animation',
+  setExternalEditAnimationMode: 'tylina:editor-settings:set-external-edit-animation-mode',
+  updateExternalEditAnimationMode: 'tylina:editor-settings:update-external-edit-animation-mode'
 } as const
 
 export interface EditorSettingsApi {
@@ -50,6 +54,10 @@ export interface EditorSettingsApi {
   ): () => void
   updateSmoothCaretAnimation(enabled: boolean): Promise<void>
   onSmoothCaretAnimationChange(handler: (enabled: boolean) => void): () => void
+  updateExternalEditAnimationMode(mode: ExternalEditAnimationMode): Promise<void>
+  onExternalEditAnimationModeChange(
+    handler: (mode: ExternalEditAnimationMode) => void
+  ): () => void
 }
 
 export function normalizeColorThemePreference(
@@ -86,4 +94,12 @@ export function normalizeDocumentEnterBehavior(
 
 export function normalizeSmoothCaretAnimation(value: unknown): boolean | null {
   return typeof value === 'boolean' ? value : null
+}
+
+export function normalizeExternalEditAnimationMode(
+  value: unknown
+): ExternalEditAnimationMode | null {
+  if (value === true) return 'adaptive'
+  if (value === false) return 'off'
+  return value === 'adaptive' || value === 'nodes' || value === 'off' ? value : null
 }

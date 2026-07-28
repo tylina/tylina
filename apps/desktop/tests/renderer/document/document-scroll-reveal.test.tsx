@@ -45,13 +45,54 @@ describe('Document feedback reveal', () => {
     expect(scrollTo).toHaveBeenCalledOnce()
     expect(surface.scrollTop).toBeGreaterThan(0)
   })
+
+  test('reveals an offscreen external edit without a chasing scroll animation', async () => {
+    const scrollTo = vi.fn<(options: ScrollToOptions) => void>()
+    const container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+
+    await act(async () => root?.render(
+      <ScrollRevealHarness
+        revealKey="selection"
+        externalRevealKey="external:1:2"
+        scrollTo={scrollTo}
+      />
+    ))
+
+    expect(scrollTo).toHaveBeenCalledWith(
+      expect.objectContaining({ behavior: 'auto' })
+    )
+  })
+
+  test('keeps the viewport still while an external edit remains partly visible', async () => {
+    const scrollTo = vi.fn<(options: ScrollToOptions) => void>()
+    const container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+
+    await act(async () => root?.render(
+      <ScrollRevealHarness
+        revealKey="selection"
+        externalRevealKey="external:1:2"
+        externalTargetY={228}
+        scrollTo={scrollTo}
+      />
+    ))
+
+    expect(scrollTo).not.toHaveBeenCalled()
+  })
 })
 
 function ScrollRevealHarness({
   revealKey,
+  externalRevealKey = null,
+  externalTargetY = 800,
   scrollTo
 }: {
   revealKey: string
+  externalRevealKey?: string | null
+  externalTargetY?: number
   scrollTo: (options: ScrollToOptions) => void
 }): JSX.Element {
   const surfaceRef = useRef<HTMLElement | null>(null)
@@ -66,7 +107,11 @@ function ScrollRevealHarness({
     sourceLensDraft: null,
     selectedRenderedPositions: [],
     selectedRenderedSelectionBoxes: [],
-    documentFindOverlayBoxes: []
+    documentFindOverlayBoxes: [],
+    externalEditTransitionBoxes: externalRevealKey
+      ? [{ pageIndex: 0, x: 80, y: 800, width: 180, height: 24 }]
+      : [],
+    externalEditTransitionRevealKey: externalRevealKey
   })
 
   return (
@@ -94,13 +139,15 @@ function ScrollRevealHarness({
       }}
     >
       <span
-        data-testid="source-selection-box"
+        data-testid={externalRevealKey
+          ? 'external-edit-transition-box'
+          : 'source-selection-box'}
         data-primary="true"
         ref={(element) => {
           if (!element) return
           element.getBoundingClientRect = () => DOMRect.fromRect({
             x: 80,
-            y: 800 - (surfaceRef.current?.scrollTop ?? 0),
+            y: externalTargetY - (surfaceRef.current?.scrollTop ?? 0),
             width: 180,
             height: 24
           })

@@ -5,13 +5,31 @@ import { join } from 'node:path'
 import { describe, expect, test } from 'vitest'
 
 import type { PersistedWorkspaceRecord } from '../../../src/shared/workspace-persistence'
+import { writeNewAtomicTextFile } from '../../../src/main/workspace-persistence/atomic-file'
 import {
   isReadOnlyFileSystemError,
+  restoreMissingExternalWorkspaceMainFile,
   writeExternalWorkspaceChanges,
   writeWorkspaceAs
 } from '../../../src/main/workspace-persistence/durability'
 
 describe('workspace durability', () => {
+  test('creates a recovered path exclusively under concurrent writers', async () => {
+    const rootPath = await mkdtemp(join(tmpdir(), 'tylina-exclusive-create-'))
+    const mainFilePath = join(rootPath, 'main.typ')
+
+    try {
+      const results = await Promise.all([
+        writeNewAtomicTextFile(mainFilePath, '= First\n'),
+        writeNewAtomicTextFile(mainFilePath, '= Second\n')
+      ])
+      expect(results.sort()).toEqual(['exists', 'written'])
+      expect(['= First\n', '= Second\n']).toContain(await readFile(mainFilePath, 'utf8'))
+    } finally {
+      await rm(rootPath, { recursive: true, force: true })
+    }
+  })
+
   test('recognizes only filesystem permission failures as read-only', () => {
     for (const code of ['EACCES', 'EPERM', 'EROFS']) {
       expect(isReadOnlyFileSystemError(Object.assign(new Error(code), { code }))).toBe(true)
@@ -51,6 +69,79 @@ describe('workspace durability', () => {
         paths: [mainFilePath]
       })
       await expect(readFile(mainFilePath, 'utf8')).resolves.toBe('= Outside\n')
+    } finally {
+      await rm(rootPath, { recursive: true, force: true })
+    }
+  })
+
+  test('restores a missing main file only after an explicit recovery write', async () => {
+    const rootPath = await mkdtemp(join(tmpdir(), 'tylina-restore-missing-'))
+    const mainFilePath = join(rootPath, 'main.typ')
+    const baseline = createWorkspace(rootPath, mainFilePath, '= Before\n')
+    const workspace = createWorkspace(rootPath, mainFilePath, '= Edited while missing\n')
+
+    try {
+      await expect(
+        writeExternalWorkspaceChanges({ workspace, baseline })
+      ).resolves.toEqual({
+        status: 'conflict',
+        paths: [mainFilePath]
+      })
+      await expect(readFile(mainFilePath, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
+
+      await expect(
+        restoreMissingExternalWorkspaceMainFile({ workspace, baseline })
+      ).resolves.toMatchObject({
+        status: 'restored',
+        workspace: {
+          files: {
+            [mainFilePath]: { contents: '= Edited while missing\n' }
+          }
+        }
+      })
+      await expect(readFile(mainFilePath, 'utf8')).resolves.toBe(
+        '= Edited while missing\n'
+      )
+    } finally {
+      await rm(rootPath, { recursive: true, force: true })
+    }
+  })
+
+  test('never overwrites a main file that reappears before explicit recovery', async () => {
+    const rootPath = await mkdtemp(join(tmpdir(), 'tylina-restore-race-'))
+    const mainFilePath = join(rootPath, 'main.typ')
+    const baseline = createWorkspace(rootPath, mainFilePath, '= Before\n')
+    const workspace = createWorkspace(rootPath, mainFilePath, '= Local\n')
+
+    try {
+      await writeFile(mainFilePath, '= Reappeared\n', 'utf8')
+      await expect(
+        restoreMissingExternalWorkspaceMainFile({ workspace, baseline })
+      ).resolves.toEqual({
+        status: 'conflict',
+        paths: [mainFilePath]
+      })
+      await expect(readFile(mainFilePath, 'utf8')).resolves.toBe('= Reappeared\n')
+    } finally {
+      await rm(rootPath, { recursive: true, force: true })
+    }
+  })
+
+  test('does not recreate a deleted parent directory during recovery', async () => {
+    const rootPath = await mkdtemp(join(tmpdir(), 'tylina-restore-parent-'))
+    const parentPath = join(rootPath, 'chapter')
+    const mainFilePath = join(parentPath, 'main.typ')
+    const baseline = createWorkspace(rootPath, mainFilePath, '= Before\n')
+    const workspace = createWorkspace(rootPath, mainFilePath, '= Local\n')
+
+    try {
+      await expect(
+        restoreMissingExternalWorkspaceMainFile({ workspace, baseline })
+      ).resolves.toEqual({
+        status: 'parent-missing',
+        paths: [parentPath]
+      })
+      await expect(readFile(mainFilePath, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
     } finally {
       await rm(rootPath, { recursive: true, force: true })
     }

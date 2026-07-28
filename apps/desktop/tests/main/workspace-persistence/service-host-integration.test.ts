@@ -6,7 +6,11 @@ import { describe, expect, test, vi } from 'vitest'
 
 import { writeAtomicTextFile } from '../../../src/main/workspace-persistence/atomic-file'
 import { createWorkspacePersistenceService } from '../../../src/main/workspace-persistence/service'
-import type { WorkspaceFolderChangedEvent } from '../../../src/shared/workspace-persistence'
+import type {
+  PersistedWorkspaceSession,
+  WorkspaceFolderChangedEvent,
+  WorkspaceSessionSaveRequest
+} from '../../../src/shared/workspace-persistence'
 
 const draftId = '20260706-154530'
 const draftRootPath = `/drafts/${draftId}`
@@ -58,12 +62,15 @@ describe('workspace persistence host integration', () => {
           currentMainFilePath: mainFilePath
         })
       ).resolves.toMatchObject({
-        rootPath: dir,
-        mainFilePath,
-        resources: {
-          [exportedPdfPath]: {
-            path: exportedPdfPath,
-            kind: 'other'
+        status: 'available',
+        workspace: {
+          rootPath: dir,
+          mainFilePath,
+          resources: {
+            [exportedPdfPath]: {
+              path: exportedPdfPath,
+              kind: 'other'
+            }
           }
         }
       })
@@ -103,6 +110,233 @@ describe('workspace persistence host integration', () => {
       ).resolves.toEqual({
         rootPath: workspacePath,
         changedPaths: [mainFilePath]
+      })
+    } finally {
+      service.dispose()
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('keeps watching while an AI deletes and recreates the workspace main file', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'tylina-watch-rewrite-'))
+    const workspacePath = join(dir, 'workspace')
+    const mainFilePath = join(workspacePath, 'main.typ')
+    const service = createWorkspacePersistenceService({
+      settingsFilePath: join(dir, 'v1', 'settings.json'),
+      recentFilePath: join(dir, 'v1', 'recent.json'),
+      draftsDirPath: join(dir, 'v1', 'drafts')
+    })
+    const changedEvents: WorkspaceFolderChangedEvent[] = []
+
+    try {
+      await mkdir(workspacePath)
+      await writeFile(mainFilePath, '= Before\n', 'utf8')
+      await service.watchWorkspaceFolder(workspacePath, (event) => {
+        changedEvents.push(event)
+      })
+      await new Promise((resolve) => setTimeout(resolve, 50))
+
+      await rm(mainFilePath)
+      await waitFor(() => changedEvents.length >= 1)
+      await expect(service.refreshWorkspaceFolder({
+        rootPath: workspacePath,
+        currentMainFilePath: mainFilePath
+      })).resolves.toEqual({
+        status: 'main-missing',
+        mainFilePath
+      })
+
+      await writeFile(mainFilePath, '= Rewritten by AI\n', 'utf8')
+      await waitFor(() => changedEvents.length >= 2)
+      await expect(service.refreshWorkspaceFolder({
+        rootPath: workspacePath,
+        currentMainFilePath: mainFilePath
+      })).resolves.toMatchObject({
+        status: 'available',
+        workspace: {
+          rootPath: workspacePath,
+          mainFilePath,
+          files: {
+            [mainFilePath]: {
+              path: mainFilePath,
+              contents: '= Rewritten by AI\n'
+            }
+          }
+        }
+      })
+    } finally {
+      service.dispose()
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('keeps a standalone file session alive across an AI delete and rewrite', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'tylina-rewrite-file-'))
+    const mainFilePath = join(dir, 'main.typ')
+    const service = createWorkspacePersistenceService({
+      settingsFilePath: join(dir, 'v1', 'settings.json'),
+      recentFilePath: join(dir, 'v1', 'recent.json'),
+      draftsDirPath: join(dir, 'v1', 'drafts')
+    })
+    const changedEvents: WorkspaceFolderChangedEvent[] = []
+
+    try {
+      await writeFile(mainFilePath, '= Before\n', 'utf8')
+      await service.watchWorkspaceFolder(dir, (event) => {
+        changedEvents.push(event)
+      })
+      await new Promise((resolve) => setTimeout(resolve, 50))
+
+      await rm(mainFilePath)
+      await waitFor(() => changedEvents.length >= 1)
+      await expect(service.refreshWorkspaceFolder({
+        rootPath: dir,
+        currentMainFilePath: mainFilePath,
+        scope: 'file'
+      })).resolves.toEqual({
+        status: 'main-missing',
+        mainFilePath
+      })
+
+      await writeFile(mainFilePath, '= Rewritten standalone file\n', 'utf8')
+      await waitFor(() => changedEvents.length >= 2)
+      await expect(service.refreshWorkspaceFolder({
+        rootPath: dir,
+        currentMainFilePath: mainFilePath,
+        scope: 'file'
+      })).resolves.toMatchObject({
+        status: 'available',
+        workspace: {
+          rootPath: dir,
+          mainFilePath,
+          files: {
+            [mainFilePath]: {
+              path: mainFilePath,
+              contents: '= Rewritten standalone file\n'
+            }
+          }
+        }
+      })
+    } finally {
+      service.dispose()
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('observes a physical Draft edit and refuses a later stale session write', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'tylina-watch-draft-'))
+    const draftsDirPath = join(dir, 'v1', 'drafts')
+    const physicalMainFilePath = join(draftsDirPath, draftId, 'main.typ')
+    const service = createWorkspacePersistenceService({
+      settingsFilePath: join(dir, 'v1', 'settings.json'),
+      recentFilePath: join(dir, 'v1', 'recent.json'),
+      draftsDirPath
+    })
+    const session = createDraftSession()
+    let resolveChange: ((event: WorkspaceFolderChangedEvent) => void) | null = null
+    const changed = new Promise<WorkspaceFolderChangedEvent>((resolve) => {
+      resolveChange = resolve
+    })
+
+    try {
+      await service.saveSession(session)
+      const baselineResult = await service.refreshWorkspaceFolder({
+        rootPath: draftRootPath,
+        currentMainFilePath: draftMainFilePath
+      })
+      expect(baselineResult.status).toBe('available')
+      if (baselineResult.status !== 'available') throw new Error('Draft baseline unavailable')
+      const baseline = baselineResult.workspace
+      await service.watchWorkspaceFolder(draftRootPath, (event) => resolveChange?.(event))
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      await writeFile(physicalMainFilePath, '= Changed by Codex\n', 'utf8')
+
+      await expect(
+        Promise.race([
+          changed,
+          new Promise<WorkspaceFolderChangedEvent>((_resolve, reject) => {
+            setTimeout(() => reject(new Error('Draft watcher timed out')), 5_000)
+          })
+        ])
+      ).resolves.toEqual({
+        rootPath: draftRootPath,
+        changedPaths: [draftMainFilePath]
+      })
+
+      const staleSave: WorkspaceSessionSaveRequest = {
+        version: 2,
+        updatedAt: 2,
+        sidebarCollapsed: true,
+        mode: 'document',
+        currentWorkspace: {
+          workspaceRootPath: draftRootPath,
+          activeSourceFilePath: draftMainFilePath,
+          entry: session.recentEntries[0]!
+        },
+        draftWorkspace: session.workspaces[0],
+        draftBaseline: baseline,
+        recentEntries: session.recentEntries
+      }
+      await service.saveSession(staleSave)
+
+      await expect(readFile(physicalMainFilePath, 'utf8')).resolves.toBe(
+        '= Changed by Codex\n'
+      )
+    } finally {
+      service.dispose()
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('keeps a Draft watcher alive across an AI delete and rewrite', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'tylina-rewrite-draft-'))
+    const draftsDirPath = join(dir, 'v1', 'drafts')
+    const physicalMainFilePath = join(draftsDirPath, draftId, 'main.typ')
+    const service = createWorkspacePersistenceService({
+      settingsFilePath: join(dir, 'v1', 'settings.json'),
+      recentFilePath: join(dir, 'v1', 'recent.json'),
+      draftsDirPath
+    })
+    const changedEvents: WorkspaceFolderChangedEvent[] = []
+
+    try {
+      await service.saveSession(createDraftSession())
+      await service.watchWorkspaceFolder(draftRootPath, (event) => {
+        changedEvents.push(event)
+      })
+      await new Promise((resolve) => setTimeout(resolve, 50))
+
+      await rm(physicalMainFilePath)
+      await waitFor(() => changedEvents.length >= 1)
+      await expect(service.refreshWorkspaceFolder({
+        rootPath: draftRootPath,
+        currentMainFilePath: draftMainFilePath
+      })).resolves.toEqual({
+        status: 'main-missing',
+        mainFilePath: draftMainFilePath
+      })
+      await service.saveSession(createDraftSession())
+      await expect(readFile(physicalMainFilePath, 'utf8')).rejects.toMatchObject({
+        code: 'ENOENT'
+      })
+
+      await writeFile(physicalMainFilePath, '= Rewritten Draft\n', 'utf8')
+      await waitFor(() => changedEvents.length >= 2)
+      await expect(service.refreshWorkspaceFolder({
+        rootPath: draftRootPath,
+        currentMainFilePath: draftMainFilePath
+      })).resolves.toMatchObject({
+        status: 'available',
+        workspace: {
+          rootPath: draftRootPath,
+          mainFilePath: draftMainFilePath,
+          files: {
+            [draftMainFilePath]: {
+              path: draftMainFilePath,
+              contents: '= Rewritten Draft\n'
+            }
+          }
+        }
       })
     } finally {
       service.dispose()
@@ -260,3 +494,45 @@ describe('workspace persistence host integration', () => {
     }
   })
 })
+
+async function waitFor(
+  predicate: () => boolean,
+  timeoutMs = 5_000
+): Promise<void> {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    if (predicate()) return
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  }
+  throw new Error('Timed out waiting for workspace watcher state')
+}
+
+function createDraftSession(): PersistedWorkspaceSession {
+  return {
+    version: 1,
+    updatedAt: 1,
+    sidebarCollapsed: true,
+    currentWorkspaceRootPath: draftRootPath,
+    activeSourceFilePath: draftMainFilePath,
+    mode: 'document',
+    workspaces: [{
+      rootPath: draftRootPath,
+      mainFilePath: draftMainFilePath,
+      activeSourceFilePath: draftMainFilePath,
+      files: {
+        [draftMainFilePath]: {
+          path: draftMainFilePath,
+          contents: '= Before\n'
+        }
+      },
+      resources: {}
+    }],
+    recentEntries: [{
+      kind: 'untitled',
+      rootPath: draftRootPath,
+      mainFilePath: draftMainFilePath,
+      label: 'Untitled',
+      updatedAt: 1
+    }]
+  }
+}

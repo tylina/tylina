@@ -6,6 +6,7 @@ import {
 } from '../shared/document-intelligence'
 import {
   EDITOR_SETTINGS_CHANNELS,
+  normalizeExternalEditAnimationMode,
   normalizeColorThemePreference,
   normalizeDocumentBlockControlMode,
   normalizeDocumentEnterBehavior,
@@ -607,6 +608,23 @@ const api: TylinaApi = {
         EDITOR_SETTINGS_CHANNELS.setSmoothCaretAnimation,
         listener
       )
+    },
+    updateExternalEditAnimationMode(mode) {
+      return ipcRenderer.invoke(
+        EDITOR_SETTINGS_CHANNELS.updateExternalEditAnimationMode,
+        mode
+      )
+    },
+    onExternalEditAnimationModeChange(handler) {
+      const listener = (_event: IpcRendererEvent, value: unknown): void => {
+        const mode = normalizeExternalEditAnimationMode(value)
+        if (mode !== null) handler(mode)
+      }
+      ipcRenderer.on(EDITOR_SETTINGS_CHANNELS.setExternalEditAnimationMode, listener)
+      return () => ipcRenderer.removeListener(
+        EDITOR_SETTINGS_CHANNELS.setExternalEditAnimationMode,
+        listener
+      )
     }
   },
   export: {
@@ -706,6 +724,12 @@ const api: TylinaApi = {
     refreshWorkspaceFolder(request) {
       return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.refreshWorkspaceFolder, request)
     },
+    restoreWorkspaceMainFile(request) {
+      return ipcRenderer.invoke(
+        WORKSPACE_PERSISTENCE_CHANNELS.restoreWorkspaceMainFile,
+        request
+      )
+    },
     readWorkspaceTextFile(request) {
       return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.readWorkspaceTextFile, request)
     },
@@ -714,9 +738,15 @@ const api: TylinaApi = {
     },
     onWorkspaceFolderChanged(handler) {
       const listener = (_event: IpcRendererEvent, value: unknown): void => {
-        const event = value as { rootPath?: unknown }
+        const event = value as { rootPath?: unknown; changedPaths?: unknown }
         if (typeof event.rootPath === 'string') {
-          handler({ rootPath: event.rootPath })
+          const changedPaths = Array.isArray(event.changedPaths)
+            ? event.changedPaths.filter((path): path is string => typeof path === 'string')
+            : undefined
+          handler({
+            rootPath: event.rootPath,
+            ...(changedPaths ? { changedPaths } : {})
+          })
         }
       }
       ipcRenderer.on(WORKSPACE_PERSISTENCE_CHANNELS.workspaceFolderChanged, listener)

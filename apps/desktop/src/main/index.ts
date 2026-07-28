@@ -57,17 +57,20 @@ import {
 import {
   DEFAULT_DOCUMENT_BLOCK_CONTROL_MODE,
   DEFAULT_DOCUMENT_ENTER_BEHAVIOR,
+  DEFAULT_EXTERNAL_EDIT_ANIMATION_MODE,
   DEFAULT_SMOOTH_CARET_ANIMATION_ENABLED,
   EDITOR_SETTINGS_CHANNELS,
   normalizeColorThemePreference,
   normalizeDocumentBlockControlMode,
   normalizeDocumentEnterBehavior,
+  normalizeExternalEditAnimationMode,
   normalizeMathConversionPreference,
   normalizeSmoothCaretAnimation,
   normalizeWhitespaceHintDisplay,
   type ColorThemePreference,
   type DocumentBlockControlMode,
   type DocumentEnterBehavior,
+  type ExternalEditAnimationMode,
   type MathConversionPreference,
   type WhitespaceHintDisplay
 } from '../shared/editor-settings'
@@ -87,6 +90,7 @@ import {
   type LocalePreference
 } from '../shared/locale'
 import { createWorkspaceHistoryService } from './workspace-history/service'
+import { readWorkspaceHistoryRecovery } from './workspace-history/recovery'
 import { registerWorkspaceHistoryIpc } from './workspace-history/ipc'
 import { WORKSPACE_HISTORY_CHANNELS } from '../shared/workspace-history'
 import { CONTENT_IMPORT_CHANNELS } from '../shared/content-import'
@@ -155,6 +159,7 @@ let whitespaceHintDisplay: WhitespaceHintDisplay = 'symbol'
 let documentBlockControlMode: DocumentBlockControlMode = DEFAULT_DOCUMENT_BLOCK_CONTROL_MODE
 let documentEnterBehavior: DocumentEnterBehavior = DEFAULT_DOCUMENT_ENTER_BEHAVIOR
 let smoothCaretAnimationEnabled = DEFAULT_SMOOTH_CARET_ANIMATION_ENABLED
+let externalEditAnimationMode = DEFAULT_EXTERNAL_EDIT_ANIMATION_MODE
 let colorTheme: ColorThemePreference = 'system'
 let mathConversion: MathConversionPreference = 'native-typst'
 let localePreference: LocalePreference = 'system'
@@ -207,6 +212,12 @@ const workspacePersistenceService = createWorkspacePersistenceService({
   showPathInfo: hostPathActions.showPathInfo,
   openPath: hostPathActions.openPath,
   copyText: (text) => clipboard.writeText(text),
+  recoverWorkspace: ({ rootPath, mainFilePath }) =>
+    readWorkspaceHistoryRecovery({
+      service: workspaceHistoryService,
+      rootPath,
+      mainFilePath
+    }),
   deleteAppWorkspaceData: (rootPath) => workspaceHistoryService.deleteWorkspace(rootPath),
   moveAppWorkspaceData: (fromRootPath, toRootPath) =>
     workspaceHistoryService.moveWorkspace(fromRootPath, toRootPath)
@@ -317,6 +328,16 @@ ipcMain.handle(
     const enabled = normalizeSmoothCaretAnimation(value)
     if (enabled !== null && enabled !== smoothCaretAnimationEnabled) {
       smoothCaretAnimationEnabled = enabled
+      void refreshApplicationMenu()
+    }
+  }
+)
+ipcMain.handle(
+  EDITOR_SETTINGS_CHANNELS.updateExternalEditAnimationMode,
+  (_event, value: unknown) => {
+    const mode = normalizeExternalEditAnimationMode(value)
+    if (mode !== null && mode !== externalEditAnimationMode) {
+      externalEditAnimationMode = mode
       void refreshApplicationMenu()
     }
   }
@@ -450,6 +471,7 @@ async function refreshApplicationMenu(): Promise<void> {
         documentBlockControlMode,
         documentEnterBehavior,
         smoothCaretAnimationEnabled,
+        externalEditAnimationMode,
         colorTheme,
         mathConversion,
         locale,
@@ -460,6 +482,7 @@ async function refreshApplicationMenu(): Promise<void> {
         onSetDocumentBlockControlMode: setDocumentBlockControlMode,
         onSetDocumentEnterBehavior: setDocumentEnterBehavior,
         onSetSmoothCaretAnimation: setSmoothCaretAnimation,
+        onSetExternalEditAnimationMode: setExternalEditAnimationMode,
         onSetColorTheme: setColorTheme,
         onSetMathConversion: setMathConversion,
         onSetLocale: setLocalePreference,
@@ -706,6 +729,16 @@ function setSmoothCaretAnimation(enabled: boolean): void {
   targetWindow?.webContents.send(
     EDITOR_SETTINGS_CHANNELS.setSmoothCaretAnimation,
     enabled
+  )
+  void refreshApplicationMenu()
+}
+
+function setExternalEditAnimationMode(mode: ExternalEditAnimationMode): void {
+  externalEditAnimationMode = mode
+  const targetWindow = getEditorWindow()
+  targetWindow?.webContents.send(
+    EDITOR_SETTINGS_CHANNELS.setExternalEditAnimationMode,
+    mode
   )
   void refreshApplicationMenu()
 }

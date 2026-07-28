@@ -4,6 +4,7 @@ import type {
   ColorThemePreference,
   DocumentBlockControlMode,
   DocumentEnterBehavior,
+  ExternalEditAnimationMode,
   MathConversionPreference,
   WhitespaceHintDisplay
 } from '../../shared/editor-settings'
@@ -189,6 +190,37 @@ export function createDocumentEnterBehaviorSubmenu({
       type: 'radio',
       checked: selectedBehavior === 'line-break',
       click: () => onSetBehavior('line-break')
+    }
+  ]
+}
+
+export function createExternalEditAnimationModeSubmenu({
+  selectedMode,
+  onSetMode,
+  locale = 'en'
+}: {
+  selectedMode: ExternalEditAnimationMode
+  onSetMode: (mode: ExternalEditAnimationMode) => void
+  locale?: AppLocale
+}): MenuItemConstructorOptions[] {
+  return [
+    {
+      label: translate(locale, 'menu.externalEditAdaptive'),
+      type: 'radio',
+      checked: selectedMode === 'adaptive',
+      click: () => onSetMode('adaptive')
+    },
+    {
+      label: translate(locale, 'menu.externalEditNodes'),
+      type: 'radio',
+      checked: selectedMode === 'nodes',
+      click: () => onSetMode('nodes')
+    },
+    {
+      label: translate(locale, 'menu.off'),
+      type: 'radio',
+      checked: selectedMode === 'off',
+      click: () => onSetMode('off')
     }
   ]
 }

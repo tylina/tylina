@@ -48,6 +48,7 @@ import {
   type PreviewPaneProps
 } from './preview-pane-types'
 import { translate } from '../../../shared/locale'
+import { ExternalEditTransitionOverlay } from './external-edit-transition-overlay'
 
 export { WorkspaceNoMainDocumentSurface } from './preview-overlays'
 export type { ActiveWhitespaceHintDisplay } from './preview-overlays'
@@ -81,6 +82,9 @@ export function PreviewPane({
   selectedRenderedSelectionBoxes,
   presentedRenderedSelectionBoxes = selectedRenderedSelectionBoxes,
   documentNodePreviewBoxes = [],
+  externalEditTransitionBoxes = [],
+  externalEditTransitionPhase = null,
+  externalEditTransitionRevealKey = null,
   caretMappingPending = false,
   caretPresentationKey = null,
   selectionMappingPending = false,
@@ -439,6 +443,8 @@ export function PreviewPane({
     slidesModeEnabled: slidesModeController.enabled,
     alignment: renderedFeedbackScrollAlignment,
     feedbackRevealKey: renderedFeedbackRevealKey,
+    externalEditTransitionBoxes,
+    externalEditTransitionRevealKey,
     caretMappingPending,
     selectionMappingPending,
     sourceLensDraft,
@@ -786,6 +792,13 @@ export function PreviewPane({
                     />
                   )
                 })}
+                <ExternalEditTransitionOverlay
+                  boxes={externalEditTransitionBoxes}
+                  pageIndex={page.pageIndex}
+                  pageSize={page.pageSize}
+                  phase={externalEditTransitionPhase}
+                  transitionKey={externalEditTransitionRevealKey}
+                />
                 {pageFindBoxes.map(({ box, active }, index) => {
                   const overlayBox = createPageOverlaySelectionBox({
                     box,

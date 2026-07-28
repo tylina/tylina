@@ -100,6 +100,7 @@ export function normalizeWorkspaceSessionSaveRequest(
       throw new Error('Invalid Tylina workspace session save request')
     }
     const draftWorkspace = normalizeWorkspaceRecord(value.draftWorkspace)
+    const draftBaseline = normalizeWorkspaceRecord(value.draftBaseline)
     return {
       version: 2,
       updatedAt: asFiniteNumber(value.updatedAt) ?? Date.now(),
@@ -108,6 +109,11 @@ export function normalizeWorkspaceSessionSaveRequest(
       currentWorkspace,
       ...(draftWorkspace && currentWorkspace.entry.kind === 'untitled'
         ? { draftWorkspace }
+        : {}),
+      ...(draftWorkspace &&
+        draftBaseline?.rootPath === draftWorkspace.rootPath &&
+        currentWorkspace.entry.kind === 'untitled'
+        ? { draftBaseline }
         : {}),
       recentEntries: asArray(value.recentEntries)
         .map(normalizeRecentEntry)

@@ -5,6 +5,7 @@ import { describe, expect, test } from 'vitest'
 import {
   createDocumentScrollAdjustment,
   createDocumentScrollTargetFromClientRects,
+  doesDocumentScrollTargetIntersectViewport,
   queryDocumentScrollTargetRects
 } from '../../../src/renderer/src/document/scroll'
 
@@ -79,6 +80,23 @@ describe('document scroll visibility', () => {
     expect(queryDocumentScrollTargetRects(documentSurface)).toEqual([bodyRect])
   })
 
+  test('prioritizes the active external edit over the previous caret and selection', () => {
+    const documentSurface = document.createElement('section')
+    const externalEdit = document.createElement('span')
+    const caret = document.createElement('span')
+    const externalRect = DOMRect.fromRect({ x: 90, y: 1220, width: 240, height: 28 })
+
+    externalEdit.dataset.testid = 'external-edit-transition-box'
+    externalEdit.getBoundingClientRect = () => externalRect
+    caret.dataset.testid = 'source-caret'
+    caret.dataset.primary = 'true'
+    caret.getBoundingClientRect = () =>
+      DOMRect.fromRect({ x: 80, y: 120, width: 2, height: 18 })
+    documentSurface.append(externalEdit, caret)
+
+    expect(queryDocumentScrollTargetRects(documentSurface)).toEqual([externalRect])
+  })
+
   test('scrolls only far enough to reveal a caret below the visible viewport', () => {
     const adjustment = createDocumentScrollAdjustment({
       viewport: {
@@ -120,6 +138,34 @@ describe('document scroll visibility', () => {
     })
 
     expect(adjustment).toBeNull()
+  })
+
+  test('treats a partially visible external target as already in view', () => {
+    const viewport = {
+      scrollLeft: 0,
+      scrollTop: 100,
+      clientWidth: 640,
+      clientHeight: 360
+    }
+
+    expect(doesDocumentScrollTargetIntersectViewport({
+      viewport,
+      target: {
+        left: 80,
+        top: 448,
+        width: 180,
+        height: 28
+      }
+    })).toBe(true)
+    expect(doesDocumentScrollTargetIntersectViewport({
+      viewport,
+      target: {
+        left: 80,
+        top: 480,
+        width: 180,
+        height: 28
+      }
+    })).toBe(false)
   })
 
   test('centers a Source caret even when it was already visible', () => {

@@ -24,6 +24,8 @@
     "prebench:electron": "cargo build --locked --release -p tylina-tinymist && pnpm --filter @tylina/desktop build",
     "bench:electron": "node benchmarks/run.mjs --suites=electron",
     "bench:electron:dev": "node benchmarks/run.mjs --suites=electron --electron-mode=dev",
+    "pretest:electron:external-edit": "cargo build --locked --release -p tylina-tinymist && pnpm --filter @tylina/desktop build",
+    "test:electron:external-edit": "node benchmarks/electron/external-edit-smoke.mjs",
     "prebench:sidecar-incremental": "cargo build --locked --release -p tylina-tinymist",
     "bench:sidecar-incremental": "node benchmarks/run.mjs --suites=sidecar",
     "test:lsp-smoke": "pnpm --filter @tylina/desktop test:lsp-smoke",

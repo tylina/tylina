@@ -9,6 +9,7 @@ import {
   useEditorCompileQueue,
   type EditorCompileQueueController
 } from '../compile/use-compile-queue'
+import type { EditorCompileQueueRequest } from '../compile/flow'
 import type { EditorState } from '../editor/state'
 import { useDocumentAnchorFrameStability } from './use-document-anchor-frame-stability'
 
@@ -23,7 +24,8 @@ export function useDocumentCompileQueue({
   editorStateRef,
   setEditorState,
   hasLoadedWorkspaceSession,
-  isBrowsingWorkspaceWithoutMain
+  isBrowsingWorkspaceWithoutMain,
+  onCompileSettled
 }: {
   documentIntelligence: DocumentCompileProvider | undefined
   editorState: EditorState
@@ -31,6 +33,10 @@ export function useDocumentCompileQueue({
   setEditorState: Dispatch<SetStateAction<EditorState>>
   hasLoadedWorkspaceSession: boolean
   isBrowsingWorkspaceWithoutMain: boolean
+  onCompileSettled?: (
+    request: EditorCompileQueueRequest,
+    outcome: 'presented' | 'failed'
+  ) => void
 }): EditorCompileQueueController {
   const resolveFramePresentation = useDocumentAnchorFrameStability({
     editorStateRef,
@@ -43,6 +49,7 @@ export function useDocumentCompileQueue({
     setEditorState,
     hasLoadedWorkspaceSession,
     isBrowsingWorkspaceWithoutMain,
-    resolveFramePresentation
+    resolveFramePresentation,
+    onCompileSettled
   })
 }

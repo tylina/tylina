@@ -17,13 +17,20 @@ export function createEditorCompileWorkspace(state: EditorState): WorkspaceState
     !state.sourceComposition &&
     !state.documentNodeDragPreview &&
     !state.documentComposition &&
-    !state.documentAnchor
+    !state.documentAnchor &&
+    !state.externalEditTransition
   ) {
     return canonicalWorkspace
   }
 
   const files = { ...canonicalWorkspace.files }
-  if (state.sourceLensPreview) {
+  if (state.externalEditTransition) {
+    for (const [filePath, contents] of Object.entries(
+      state.externalEditTransition.draftFiles
+    )) {
+      files[filePath] = { path: filePath, contents }
+    }
+  } else if (state.sourceLensPreview) {
     files[state.sourceLensPreview.filePath] = {
       path: state.sourceLensPreview.filePath,
       contents: state.sourceLensPreview.draftSource
@@ -114,7 +121,9 @@ export function createEditorCompileRequestKey(state: EditorState): string {
     state.documentComposition?.draftRevision ?? null,
     state.documentAnchor?.selectedSourceRange.filePath ?? null,
     state.documentAnchor?.selectedSourceRange.start.offset ?? null,
-    state.documentAnchor?.selectedSourceRange.end.offset ?? null
+    state.documentAnchor?.selectedSourceRange.end.offset ?? null,
+    state.externalEditTransition?.sessionId ?? null,
+    state.externalEditTransition?.draftRevision ?? null
   ])
 }
 

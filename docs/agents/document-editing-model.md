@@ -41,6 +41,53 @@ Document 删除先对 exact candidate workspace 做一次不更新 preview 的 d
 Transient draft 可以实时编译和更新 preview，但不能自动进入 history。
 Lens 只有确认才写 source；IME 只有最终 commit 才写一次 source；placeholder 永远不写 source。
 
+文件监听确认 File、Workspace 或已持久化 Draft 被外部工具改写时，
+最终磁盘 snapshot 立即成为 canonical source；
+Document 可以把修改前 source 和 provider 对前后 revision 返回的真实顶层 AST nodes
+投影为一次可丢弃的 external-edit transition。
+transition 先按 source 顺序从后向前移除不再匹配的 nodes，
+再从前向后加入新 nodes；
+每一帧都使用真实 Typst workspace 编译，并在增量 SVG DOM 确认呈现后才推进。
+「自适应打字」只在 provider 已确认的文本节点内部按 Unicode 字素生成 transient checkpoints；
+controller 同时只允许一个 frame compile，
+按真实 compile、SVG DOM acknowledgement 与 focus query 的总耗时放大下一批字素。
+provider 识别到的修改量把总视觉预算映射到 1–3 秒，
+超过阈值后保持 3 秒；
+单帧真实编译与呈现较慢时允许超过预算，不能跳过有效页面确认。
+失败 checkpoint 不进入 canonical 或 history，
+而是成倍跳向后续 checkpoint；
+代码节点、超大变更和 frame-memory budget 超限时退回整节点。
+期间锁定 Document、Source、Lens 与 Prefix 的编辑交互，
+但 workspace terminal 保持可用；
+Document scroll reveal 只在当前变化范围完全离开视口时做最小量跟随，
+范围仍有部分可见时不能移动用户视口。
+query timeout、stale revision、后续磁盘刷新或中间编译失败都不能回滚 canonical snapshot；
+无法继续展示时直接结束 transition，
+最终 canonical source 继续走正常编译与错误反馈。
+用户关闭外部编辑动画、系统请求减少动态效果、当前处于 Source-only，
+或存在其它 transient owner 时，
+外部刷新直接呈现最终 canonical snapshot。
+窗口失焦或最小化不能暂停 watcher refresh 的接收、canonical replacement 或 transition 推进；
+用户不需要先点击 Tylina 才能看到外部修改。
+外部工具以 unlink/create 或 atomic replace 重写当前主文件时，
+短暂 missing 状态不能成为新的 disk baseline；
+watcher、当前 canonical source 与最后成功 preview 保持有效，
+重建事件到达后再接受完整 snapshot 并开始 transition。
+missing 在持久化状态机中立即生效，并暂停原路径 autosave；
+约 500ms 的宽限只控制提示是否出现，不能延迟状态改变或依赖 timeout 判定删除。
+若文件持续缺失，Document 仍可编辑，
+普通输入继续同步进入 canonical source、Monaco history 与 Version History。
+`Cmd/Ctrl+S` 使用 exact current workspace 和最后接受的 baseline，
+只在目标仍不存在且父目录仍存在时独占创建主文件；
+目标已经重现时不能覆盖，父目录不存在时不能递归重建。
+重现 snapshot 与缺失期间的本地修改同时偏离旧 baseline 时进入 conflict；
+没有本地修改时按普通 external refresh 接受并可播放 transition。
+缺失期间的本地修改尚未 Restore 或 Save As 时，
+workspace switch 和正常 application close 必须保留当前窗口。
+应用重启后可以从 Version History 的最新完整 snapshot 恢复 canonical text，
+并与仍存磁盘中的其它文件、目录和 resource 合并；
+恢复不能假装主文件已在磁盘存在，也不能自动写回原路径。
+
 Preview 编译调度是 single-flight 的“一个 active request + 一个 latest pending request”，不是基于时间的 debounce。
 active compile 期间到达的每次普通输入与其它 source edit 都必须立即、按顺序进入 canonical source/history；只有待编译快照可以被更新为最新 revision。
 Document Backspace/Delete intent 另行按输入顺序串行校验各自的 exact candidate，不能跳过、重排或拿较新的 selection 替代旧 intent。

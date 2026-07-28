@@ -22,14 +22,18 @@ export function useWorkspaceFolderChanges({
   editorStateRef,
   diskWorkspaceRef,
   refreshGenerationRef,
-  onChange
+  scope,
+  onChange,
+  onMainFileMissing
 }: {
   api: WorkspacePersistenceApi | undefined
   browsingWorkspaceRef: MutableRefObject<PersistedWorkspaceRecord | null>
   editorStateRef: MutableRefObject<EditorState>
   diskWorkspaceRef: MutableRefObject<PersistedWorkspaceRecord | null>
   refreshGenerationRef: MutableRefObject<number>
+  scope: 'file' | 'workspace'
   onChange(change: WorkspaceFolderDiskChange): void
+  onMainFileMissing(change: { rootPath: string; mainFilePath: string }): void
 }): void {
   useEffect(() => {
     if (!api) return
@@ -53,14 +57,22 @@ export function useWorkspaceFolderChanges({
       void api.refreshWorkspaceFolder({
         rootPath,
         currentMainFilePath: current.mainFilePath,
-        scope: 'workspace',
+        scope,
         loadedFilePaths: Object.keys(current.files)
-      }).then((nextDisk) => {
+      }).then((result) => {
         if (
-          !nextDisk ||
           refreshGenerationRef.current !== refreshGeneration ||
           diskWorkspaceRef.current?.rootPath !== rootPath
         ) return
+        if (result.status === 'main-missing') {
+          onMainFileMissing({
+            rootPath,
+            mainFilePath: result.mainFilePath
+          })
+          return
+        }
+        if (result.status !== 'available') return
+        const nextDisk = result.workspace
 
         const latestBrowsingWorkspace = browsingWorkspaceRef.current
         const latestState = editorStateRef.current
@@ -91,6 +103,8 @@ export function useWorkspaceFolderChanges({
     editorStateRef,
     diskWorkspaceRef,
     refreshGenerationRef,
-    onChange
+    scope,
+    onChange,
+    onMainFileMissing
   ])
 }

@@ -1,0 +1,82 @@
+import type {
+  ClipboardEventHandler,
+  JSX,
+  ReactNode
+} from 'react'
+
+import type { WorkspaceTerminalApi } from '../../../shared/workspace-terminal'
+import type { ExternalEditTransitionPreviewPatch } from '../editor/state'
+import { ConnectedWorkspaceTerminalLayout } from '../workspace-terminal/runtime'
+import { ExternalEditTransitionStatus } from './external-edit-transition-status'
+
+export function EditorInteractionShell({
+  terminalApi,
+  workspaceRootPath,
+  resolvedTheme,
+  onTerminalOpenChange,
+  onTerminalMaximizedChange,
+  externalEditTransition,
+  onCopy,
+  onCut,
+  onPaste,
+  children
+}: {
+  terminalApi?: WorkspaceTerminalApi
+  workspaceRootPath: string
+  resolvedTheme: 'light' | 'dark'
+  onTerminalOpenChange(isOpen: boolean): void
+  onTerminalMaximizedChange(isMaximized: boolean): void
+  externalEditTransition: ExternalEditTransitionPreviewPatch | null
+  onCopy: ClipboardEventHandler<HTMLDivElement>
+  onCut: ClipboardEventHandler<HTMLDivElement>
+  onPaste: ClipboardEventHandler<HTMLDivElement>
+  children: ReactNode
+}): JSX.Element {
+  const locked = externalEditTransition !== null
+  const blockPrimaryInteraction = (event: {
+    target: EventTarget | null
+    preventDefault(): void
+    stopPropagation(): void
+  }): boolean => {
+    if (
+      !locked ||
+      !(event.target instanceof Element) ||
+      !event.target.closest('.workspaceTerminalPrimary')
+    ) {
+      return false
+    }
+    event.preventDefault()
+    event.stopPropagation()
+    return true
+  }
+
+  return (
+    <div
+      className="editorShell"
+      data-external-edit-transition={locked ? 'true' : undefined}
+      onBeforeInputCapture={blockPrimaryInteraction}
+      onKeyDownCapture={blockPrimaryInteraction}
+      onCopyCapture={onCopy}
+      onCutCapture={(event) => {
+        if (!blockPrimaryInteraction(event)) onCut(event)
+      }}
+      onPasteCapture={(event) => {
+        if (!blockPrimaryInteraction(event)) onPaste(event)
+      }}
+    >
+      <ConnectedWorkspaceTerminalLayout
+        api={terminalApi}
+        workspaceRootPath={workspaceRootPath}
+        resolvedTheme={resolvedTheme}
+        onOpenChange={onTerminalOpenChange}
+        onMaximizedChange={onTerminalMaximizedChange}
+        primaryInteractionLocked={locked}
+        primaryOverlay={externalEditTransition
+          ? <ExternalEditTransitionStatus transition={externalEditTransition} />
+          : null}
+      >
+        {children}
+      </ConnectedWorkspaceTerminalLayout>
+    </div>
+  )
+}

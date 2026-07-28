@@ -1,11 +1,12 @@
-import { readFile, readdir } from 'node:fs/promises'
-import { join } from 'node:path'
+import { lstat, mkdir, readFile, readdir, rm } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
 
 import type {
   PersistedRecentEntry,
   PersistedWorkspaceRecord,
   PersistedWorkspaceSession,
   PersistedWorkspaceSessionReference,
+  WorkspaceMainFileRestoreResult,
   WorkspaceSessionSaveRequest
 } from '../../shared/workspace-persistence'
 import {
@@ -27,6 +28,12 @@ import {
   createWorkspaceRecordFromFolder,
   createWorkspaceRecordFromTypstFile
 } from './workspace-record'
+import { mergeRecoveredWorkspace } from './recovery-workspace'
+import {
+  writeAtomicBufferFile,
+  writeAtomicTextFile,
+  writeNewAtomicTextFile
+} from './atomic-file'
 
 export interface PersistedDraftFile {
   dirPath: string
@@ -40,6 +47,180 @@ export interface PersistedDraftFile {
     contentsBase64: string
   }>
   metadata: PersistedDraftMetadata
+}
+
+export type RecoverPersistedWorkspace = (request: {
+  rootPath: string
+  mainFilePath: string
+}) => Promise<PersistedWorkspaceRecord | null>
+
+export type PersistedDraftWriteResult =
+  | { status: 'written' | 'unchanged' }
+  | { status: 'conflict' }
+
+export async function writePersistedDraftFile(draft: PersistedDraftFile): Promise<void> {
+  await mkdir(draft.dirPath, { recursive: true })
+  for (const entry of await readdir(draft.dirPath).catch(() => [])) {
+    await rm(join(draft.dirPath, entry), { recursive: true, force: true })
+  }
+  await writePersistedDraftMetadata(draft)
+  for (const file of draft.files) {
+    await writeAtomicTextFile(file.storagePath, file.contents)
+  }
+  for (const resource of draft.resources) {
+    await writeAtomicBufferFile(
+      resource.storagePath,
+      Buffer.from(resource.contentsBase64, 'base64')
+    )
+  }
+}
+
+export async function writePersistedDraftFileIfCurrent({
+  draft,
+  workspace,
+  baseline,
+  serviceBaseline
+}: {
+  draft: PersistedDraftFile
+  workspace: PersistedWorkspaceRecord
+  baseline: PersistedWorkspaceRecord | null
+  serviceBaseline?: PersistedWorkspaceRecord | null
+}): Promise<PersistedDraftWriteResult> {
+  const actual = await readPersistedDraftWorkspace(draft.dirPath)
+  if (actual && arePersistedDraftContentsEqual(actual, workspace)) {
+    await writePersistedDraftMetadata(draft)
+    return { status: 'unchanged' }
+  }
+  if (
+    (
+      actual === null &&
+      baseline === null &&
+      !serviceBaseline
+    ) ||
+    (
+      actual !== null &&
+      (
+        (
+          baseline !== null &&
+          arePersistedDraftContentsEqual(actual, baseline)
+        ) ||
+        (
+          serviceBaseline != null &&
+          arePersistedDraftContentsEqual(actual, serviceBaseline)
+        )
+      )
+    )
+  ) {
+    await writePersistedDraftFile(draft)
+    return { status: 'written' }
+  }
+  return { status: 'conflict' }
+}
+
+export async function restoreMissingPersistedDraftMainFile({
+  draftsDirPath,
+  workspace,
+  baseline
+}: {
+  draftsDirPath: string
+  workspace: PersistedWorkspaceRecord
+  baseline: PersistedWorkspaceRecord
+}): Promise<WorkspaceMainFileRestoreResult> {
+  const draftId = readPersistedDraftWorkspaceId(workspace.rootPath)
+  const mainFilePath = workspace.mainFilePath
+  const mainFile = mainFilePath ? workspace.files[mainFilePath] : null
+  if (
+    !draftId ||
+    !mainFilePath ||
+    !mainFile ||
+    baseline.rootPath !== workspace.rootPath ||
+    baseline.mainFilePath !== mainFilePath ||
+    !baseline.files[mainFilePath]
+  ) {
+    throw new Error('Draft main file recovery requires a matching Draft baseline')
+  }
+
+  const dirPath = createDraftDirectoryPath(draftsDirPath, draftId)
+  const storagePath = createDraftStoragePath({
+    dirPath,
+    rootPath: workspace.rootPath,
+    virtualPath: mainFilePath
+  })
+  const metadata = await lstat(join(dirPath, 'metadata.json')).catch(() => null)
+  if (!storagePath || !metadata?.isFile()) {
+    return { status: 'parent-missing', paths: [workspace.rootPath] }
+  }
+  if (await lstat(storagePath).catch(() => null)) {
+    return { status: 'conflict', paths: [mainFilePath] }
+  }
+
+  try {
+    const writeStatus = await writeNewAtomicTextFile(storagePath, mainFile.contents)
+    if (writeStatus === 'exists') {
+      return { status: 'conflict', paths: [mainFilePath] }
+    }
+    if (writeStatus === 'parent-missing') {
+      return { status: 'parent-missing', paths: [workspace.rootPath] }
+    }
+  } catch (error) {
+    if (
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      ['EACCES', 'EPERM', 'EROFS'].includes(String(error.code))
+    ) {
+      return { status: 'read-only', paths: [mainFilePath] }
+    }
+    throw error
+  }
+
+  const restored = await readPersistedDraftWorkspace(dirPath)
+  if (!restored) {
+    throw new Error('Restored Draft could not be read back from disk')
+  }
+  return { status: 'restored', workspace: restored }
+}
+
+async function writePersistedDraftMetadata(draft: PersistedDraftFile): Promise<void> {
+  await mkdir(draft.dirPath, { recursive: true })
+  await writeAtomicTextFile(
+    draft.metadataPath,
+    `${JSON.stringify(draft.metadata, null, 2)}\n`
+  )
+}
+
+function arePersistedDraftContentsEqual(
+  left: PersistedWorkspaceRecord,
+  right: PersistedWorkspaceRecord
+): boolean {
+  if (
+    left.rootPath !== right.rootPath ||
+    left.mainFilePath !== right.mainFilePath
+  ) {
+    return false
+  }
+  const leftFilePaths = Object.keys(left.files).sort()
+  const rightFilePaths = Object.keys(right.files).sort()
+  if (!areSamePaths(leftFilePaths, rightFilePaths)) return false
+  if (leftFilePaths.some((path) =>
+    left.files[path]?.contents !== right.files[path]?.contents
+  )) {
+    return false
+  }
+  const leftResourcePaths = Object.keys(left.resources).sort()
+  const rightResourcePaths = Object.keys(right.resources).sort()
+  return (
+    areSamePaths(leftResourcePaths, rightResourcePaths) &&
+    leftResourcePaths.every((path) =>
+      left.resources[path]?.kind === right.resources[path]?.kind &&
+      left.resources[path]?.contentsBase64 === right.resources[path]?.contentsBase64
+    )
+  )
+}
+
+function areSamePaths(left: readonly string[], right: readonly string[]): boolean {
+  return left.length === right.length &&
+    left.every((path, index) => path === right[index])
 }
 
 export function createSplitWorkspacePersistenceState({
@@ -80,22 +261,26 @@ export function createSplitWorkspacePersistenceState({
 export async function createPersistedWorkspaceSessionFromSplitFiles({
   settings,
   recent,
-  draftsDirPath
+  draftsDirPath,
+  recoverWorkspace = async () => null
 }: {
   settings: PersistedWorkspaceSettingsFile
   recent: PersistedWorkspaceRecentFile
   draftsDirPath: string
+  recoverWorkspace?: RecoverPersistedWorkspace
 }): Promise<PersistedWorkspaceSession | null> {
   const draftWorkspaces = await readPersistedUntitledDraftWorkspace(draftsDirPath)
   if (settings.version === 2 && settings.currentWorkspace) {
     const requestedWorkspace = await restoreWorkspaceFromReference({
       reference: settings.currentWorkspace,
-      draftWorkspaces
+      draftWorkspaces,
+      recoverWorkspace
     })
     const currentWorkspace = requestedWorkspace ??
       await restoreFirstAvailableRecentWorkspace({
         recentEntries: recent.recentEntries,
-        draftWorkspaces
+        draftWorkspaces,
+        recoverWorkspace
       })
     if (!currentWorkspace) {
       return null
@@ -135,20 +320,26 @@ export async function createPersistedWorkspaceSessionFromSplitFiles({
 
 async function restoreFirstAvailableRecentWorkspace({
   recentEntries,
-  draftWorkspaces
+  draftWorkspaces,
+  recoverWorkspace
 }: {
   recentEntries: PersistedRecentEntry[]
   draftWorkspaces: PersistedWorkspaceRecord[]
+  recoverWorkspace: RecoverPersistedWorkspace
 }): Promise<PersistedWorkspaceRecord | null> {
   for (const entry of recentEntries) {
     const workspace = await restoreWorkspaceFromReference({
       reference: {
-        workspaceRootPath: entry.rootPath,
+        workspaceRootPath:
+          entry.kind === 'file' && entry.mainFilePath
+            ? dirname(entry.mainFilePath)
+            : entry.rootPath,
         activeSourceFilePath:
           entry.documentFileNavigationPolicy?.focusFilePath ?? entry.mainFilePath,
         entry
       },
-      draftWorkspaces
+      draftWorkspaces,
+      recoverWorkspace
     })
     if (workspace) {
       return workspace
@@ -159,13 +350,15 @@ async function restoreFirstAvailableRecentWorkspace({
 
 async function restoreWorkspaceFromReference({
   reference,
-  draftWorkspaces
+  draftWorkspaces,
+  recoverWorkspace
 }: {
   reference: PersistedWorkspaceSessionReference
   draftWorkspaces: PersistedWorkspaceRecord[]
+  recoverWorkspace: RecoverPersistedWorkspace
 }): Promise<PersistedWorkspaceRecord | null> {
   const { entry } = reference
-  const workspace = entry.kind === 'untitled'
+  const diskWorkspace = entry.kind === 'untitled'
     ? draftWorkspaces.find((candidate) => candidate.rootPath === reference.workspaceRootPath) ?? null
     : entry.kind === 'file' && entry.mainFilePath
       ? await createWorkspaceRecordFromTypstFile(entry.mainFilePath)
@@ -174,7 +367,43 @@ async function restoreWorkspaceFromReference({
           entry.mainFilePath,
           reference.activeSourceFilePath ? [reference.activeSourceFilePath] : []
         )
-  if (!workspace) {
+  const recoveredWorkspace =
+    entry.mainFilePath &&
+    (
+      !diskWorkspace ||
+      !diskWorkspace.files[entry.mainFilePath]
+    )
+      ? await recoverWorkspace({
+          rootPath: reference.workspaceRootPath,
+          mainFilePath: entry.mainFilePath
+        })
+      : null
+  const workspace =
+    recoveredWorkspace &&
+    recoveredWorkspace.rootPath === reference.workspaceRootPath &&
+    (
+      !entry.mainFilePath ||
+      (
+        recoveredWorkspace.mainFilePath === entry.mainFilePath &&
+        Boolean(recoveredWorkspace.files[entry.mainFilePath])
+      )
+    )
+      ? mergeRecoveredWorkspace({
+          recovered: recoveredWorkspace,
+          disk: diskWorkspace
+        })
+      : diskWorkspace
+  if (
+    !workspace ||
+    workspace.rootPath !== reference.workspaceRootPath ||
+    (
+      entry.mainFilePath &&
+      (
+        workspace.mainFilePath !== entry.mainFilePath ||
+        !workspace.files[entry.mainFilePath]
+      )
+    )
+  ) {
     return null
   }
   const activeSourceFilePath =
@@ -193,6 +422,19 @@ async function restoreWorkspaceFromReference({
 export async function readPersistedDraftWorkspace(
   dirPath: string
 ): Promise<PersistedWorkspaceRecord | null> {
+  return readPersistedDraftWorkspaceSnapshot({
+    dirPath,
+    requireMainFile: true
+  })
+}
+
+async function readPersistedDraftWorkspaceSnapshot({
+  dirPath,
+  requireMainFile
+}: {
+  dirPath: string
+  requireMainFile: boolean
+}): Promise<PersistedWorkspaceRecord | null> {
   try {
     const metadata = parsePersistedDraftMetadata(
       await readFile(join(dirPath, 'metadata.json'), 'utf8')
@@ -221,7 +463,7 @@ export async function readPersistedDraftWorkspace(
       }
     }
 
-    if (!files[metadata.mainFilePath]) {
+    if (requireMainFile && !files[metadata.mainFilePath]) {
       return null
     }
 
@@ -321,7 +563,10 @@ async function readPersistedUntitledDraftWorkspace(
         continue
       }
       const dirPath = join(draftsDirPath, entry.name)
-      const workspace = await readPersistedDraftWorkspace(dirPath)
+      const workspace = await readPersistedDraftWorkspaceSnapshot({
+        dirPath,
+        requireMainFile: false
+      })
       if (workspace) {
         draftWorkspaces.push(workspace)
       }

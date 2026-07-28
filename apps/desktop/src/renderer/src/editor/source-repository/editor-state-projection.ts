@@ -34,7 +34,8 @@ export function projectWorkspaceSourceSnapshot(
     state.sourceComposition ||
     state.documentNodeDragPreview ||
     state.documentComposition ||
-    state.documentAnchor
+    state.documentAnchor ||
+    state.externalEditTransition
   )
   const files: WorkspaceState['files'] = Object.fromEntries(
     [...snapshot.files].map(([path, file]) => [
@@ -68,6 +69,9 @@ export function projectWorkspaceSourceSnapshot(
       : state.documentNodeDragPreview,
     documentComposition: invalidatesTransientEditing ? null : state.documentComposition,
     documentAnchor: invalidatesTransientEditing ? null : state.documentAnchor,
+    externalEditTransition: invalidatesTransientEditing
+      ? null
+      : state.externalEditTransition,
     compileStatus: invalidatesTransientEditing && hadTransientEditing
       ? state.preview.kind === 'loading'
         ? 'first-render-pending'
@@ -154,7 +158,8 @@ export function projectWorkspaceSourceChange(
     state.sourceComposition ||
     state.documentNodeDragPreview ||
     state.documentComposition ||
-    state.documentAnchor
+    state.documentAnchor ||
+    state.externalEditTransition
   )
 
   return {
@@ -179,6 +184,9 @@ export function projectWorkspaceSourceChange(
       : state.documentNodeDragPreview,
     documentComposition: invalidatesTransientEditing ? null : state.documentComposition,
     documentAnchor: invalidatesTransientEditing ? null : state.documentAnchor,
+    externalEditTransition: invalidatesTransientEditing
+      ? null
+      : state.externalEditTransition,
     compileStatus: invalidatesTransientEditing && hadTransientEditing
       ? state.preview.kind === 'loading'
         ? 'first-render-pending'

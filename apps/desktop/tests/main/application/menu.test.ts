@@ -19,6 +19,7 @@ describe('application menu', () => {
     const onSetDocumentBlockControlMode = vi.fn()
     const onSetDocumentEnterBehavior = vi.fn()
     const onSetSmoothCaretAnimation = vi.fn()
+    const onSetExternalEditAnimationMode = vi.fn()
     const onSetColorTheme = vi.fn()
     const onSetMathConversion = vi.fn()
     const onSetLocale = vi.fn()
@@ -98,6 +99,7 @@ describe('application menu', () => {
       documentBlockControlMode: 'caret',
       documentEnterBehavior: 'paragraph-break',
       smoothCaretAnimationEnabled: true,
+      externalEditAnimationMode: 'adaptive',
       colorTheme: 'system',
       mathConversion: 'mitex',
       locale: 'en',
@@ -113,6 +115,7 @@ describe('application menu', () => {
       onSetDocumentBlockControlMode,
       onSetDocumentEnterBehavior,
       onSetSmoothCaretAnimation,
+      onSetExternalEditAnimationMode,
       onSetColorTheme,
       onSetMathConversion,
       onSetLocale,
@@ -381,22 +384,35 @@ describe('application menu', () => {
     )
     expect(onSetSmoothCaretAnimation).toHaveBeenCalledWith(false)
 
-    const appearanceSubmenu = expectSubmenuItems(displayItems[10])
+    const externalEditSubmenu = expectSubmenuItems(displayItems[9])
+    expect(externalEditSubmenu).toMatchObject([
+      { label: 'Adaptive Typing', type: 'radio', checked: true },
+      { label: 'By Node', type: 'radio', checked: false },
+      { label: 'Off', type: 'radio', checked: false }
+    ])
+    externalEditSubmenu[1].click?.(
+      {} as never,
+      undefined as never,
+      {} as never
+    )
+    expect(onSetExternalEditAnimationMode).toHaveBeenCalledWith('nodes')
+
+    const appearanceSubmenu = expectSubmenuItems(displayItems[11])
     appearanceSubmenu[2].click?.({} as never, undefined as never, {} as never)
     expect(onSetColorTheme).toHaveBeenCalledWith('dark')
 
-    const languageSubmenu = expectSubmenuItems(displayItems[11])
+    const languageSubmenu = expectSubmenuItems(displayItems[12])
     languageSubmenu[2].click?.({} as never, undefined as never, {} as never)
     expect(onSetLocale).toHaveBeenCalledWith('zh-CN')
 
-    const blockControlsItem = displayItems[13]
+    const blockControlsItem = displayItems[14]
     const blockControlsSubmenu = expectSubmenuItems(blockControlsItem)
     blockControlsSubmenu[2].click?.({} as never, undefined as never, {} as never)
     expect(onSetDocumentBlockControlMode).toHaveBeenCalledWith('hover')
     blockControlsSubmenu[0].click?.({} as never, undefined as never, {} as never)
     expect(onSetDocumentBlockControlMode).toHaveBeenCalledWith('off')
 
-    const whitespaceItem = displayItems[14]
+    const whitespaceItem = displayItems[15]
     const whitespaceSubmenu = expectSubmenuItems(whitespaceItem)
     whitespaceSubmenu[2].click?.({} as never, undefined as never, {} as never)
     expect(onSetWhitespaceHintDisplay).toHaveBeenCalledWith('color')

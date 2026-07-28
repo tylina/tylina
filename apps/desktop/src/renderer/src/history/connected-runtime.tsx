@@ -14,7 +14,8 @@ export function ConnectedWorkspaceHistoryRuntime({
   repository,
   available,
   openRequestId,
-  sourceLensActive
+  sourceLensActive,
+  recoveryRequired
 }: {
   api: WorkspaceHistoryApi | undefined
   state: EditorState
@@ -24,6 +25,7 @@ export function ConnectedWorkspaceHistoryRuntime({
   available: boolean
   openRequestId: number
   sourceLensActive: boolean
+  recoveryRequired: boolean
 }): JSX.Element | null {
   return (
     <WorkspaceHistoryRuntime
@@ -32,6 +34,7 @@ export function ConnectedWorkspaceHistoryRuntime({
       repository={repository}
       available={available}
       openRequestId={openRequestId}
+      recoveryRequired={recoveryRequired}
       canRestore={
         !sourceLensActive &&
         !state.sourceLensPreview &&

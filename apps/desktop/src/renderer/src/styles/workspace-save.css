@@ -34,3 +34,9 @@
   background: var(--tylina-surface-raised);
   font: inherit;
 }
+
+.workspaceSaveNoticeActions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 5px;
+}

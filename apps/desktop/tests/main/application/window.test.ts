@@ -10,5 +10,6 @@ describe('main application window', () => {
 
     expect(options.autoHideMenuBar).toBe(false)
     expect(options.frame).not.toBe(false)
+    expect(options.webPreferences?.backgroundThrottling).toBe(false)
   })
 })

@@ -25,6 +25,7 @@ export const WORKSPACE_PERSISTENCE_CHANNELS = {
   openWorkspacePath: 'tylina:workspace-persistence:open-workspace-path',
   copyWorkspaceText: 'tylina:workspace-persistence:copy-workspace-text',
   refreshWorkspaceFolder: 'tylina:workspace-persistence:refresh-workspace-folder',
+  restoreWorkspaceMainFile: 'tylina:workspace-persistence:restore-workspace-main-file',
   readWorkspaceTextFile: 'tylina:workspace-persistence:read-workspace-text-file',
   setWorkspaceFolderWatch: 'tylina:workspace-persistence:set-workspace-folder-watch',
   workspaceFolderChanged: 'tylina:workspace-persistence:workspace-folder-changed'
@@ -91,6 +92,7 @@ export interface WorkspaceSessionSaveRequest {
   mode: PersistedEditorMode
   currentWorkspace: PersistedWorkspaceSessionReference
   draftWorkspace?: PersistedWorkspaceRecord
+  draftBaseline?: PersistedWorkspaceRecord
   recentEntries: PersistedRecentEntry[]
 }
 
@@ -240,6 +242,29 @@ export interface WorkspaceFolderRefreshRequest {
   loadedFilePaths?: string[]
 }
 
+export type WorkspaceFolderRefreshResult =
+  | {
+      status: 'available'
+      workspace: PersistedWorkspaceRecord
+    }
+  | {
+      status: 'main-missing'
+      mainFilePath: string
+    }
+  | {
+      status: 'unavailable'
+    }
+
+export type WorkspaceMainFileRestoreResult =
+  | {
+      status: 'restored'
+      workspace: PersistedWorkspaceRecord
+    }
+  | {
+      status: 'conflict' | 'read-only' | 'parent-missing'
+      paths: string[]
+    }
+
 export interface WorkspaceTextFileReadRequest {
   rootPath: string
   path: string
@@ -293,7 +318,10 @@ export interface WorkspacePersistenceApi {
   copyWorkspaceText(text: string): Promise<void>
   refreshWorkspaceFolder(
     request: WorkspaceFolderRefreshRequest
-  ): Promise<PersistedWorkspaceRecord | null>
+  ): Promise<WorkspaceFolderRefreshResult>
+  restoreWorkspaceMainFile(
+    request: WorkspaceSaveRequest
+  ): Promise<WorkspaceMainFileRestoreResult>
   readWorkspaceTextFile(request: WorkspaceTextFileReadRequest): Promise<WorkspaceFile | null>
   setWorkspaceFolderWatch(rootPath: string | null): Promise<void>
   onWorkspaceFolderChanged(handler: (event: WorkspaceFolderChangedEvent) => void): () => void

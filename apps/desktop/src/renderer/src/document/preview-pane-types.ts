@@ -75,6 +75,9 @@ export interface PreviewPaneProps {
   selectedRenderedSelectionBoxes: EditorState['selectedRenderedSelectionBoxes']
   presentedRenderedSelectionBoxes?: EditorState['selectedRenderedSelectionBoxes']
   documentNodePreviewBoxes?: EditorState['selectedRenderedSelectionBoxes']
+  externalEditTransitionBoxes?: EditorState['selectedRenderedSelectionBoxes']
+  externalEditTransitionPhase?: 'remove' | 'add' | null
+  externalEditTransitionRevealKey?: string | null
   caretMappingPending?: boolean
   caretPresentationKey?: string | null
   selectionMappingPending?: boolean
