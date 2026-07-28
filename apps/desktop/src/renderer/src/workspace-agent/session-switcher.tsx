@@ -1,10 +1,13 @@
 import {
   IconChevronDown,
+  IconChevronRight,
+  IconHistory,
   IconPlus,
   IconSparkles,
   IconX
 } from '@tabler/icons-react'
 import {
+  useCallback,
   useEffect,
   useRef,
   useState
@@ -16,24 +19,42 @@ import { useI18n } from '../app/locale'
 import type {
   WorkspaceAgentConversationState
 } from './session-state'
+import {
+  WorkspaceAgentSessionHistory
+} from './session-history'
+import type {
+  WorkspaceAgentSessionHistoryState
+} from './session-controller'
 
 export function WorkspaceAgentSessionSwitcher({
   sessions,
   activeSessionId,
   isStarting,
+  isRestoring,
+  sessionHistory,
   onSelect,
   onClose,
-  onNewConversation
+  onNewConversation,
+  onLoadSessionHistory,
+  onRestoreConversation
 }: {
   sessions: WorkspaceAgentConversationState[]
   activeSessionId: string | null
   isStarting: boolean
+  isRestoring: boolean
+  sessionHistory: WorkspaceAgentSessionHistoryState
   onSelect(sessionId: string): void
   onClose(sessionId: string): void
   onNewConversation(): void
+  onLoadSessionHistory(sessionId: string, cursor?: string | null): void
+  onRestoreConversation(
+    sourceSessionId: string,
+    agentSessionId: string
+  ): Promise<boolean>
 }): JSX.Element {
   const { t } = useI18n()
   const [isOpen, setIsOpen] = useState(false)
+  const [view, setView] = useState<'sessions' | 'history'>('sessions')
   const frameRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -43,6 +64,10 @@ export function WorkspaceAgentSessionSwitcher({
   const activeTitle = activeSession
     ? createSessionTitle(activeSession, t)
     : t('agent.title')
+  const closeMenu = useCallback((): void => {
+    setIsOpen(false)
+    setView('sessions')
+  }, [])
 
   useEffect(() => {
     if (!isOpen) return
@@ -51,7 +76,7 @@ export function WorkspaceAgentSessionSwitcher({
         event.target instanceof Node &&
         !frameRef.current?.contains(event.target)
       ) {
-        setIsOpen(false)
+        closeMenu()
       }
     }
     document.addEventListener('pointerdown', handlePointerDown, true)
@@ -60,7 +85,7 @@ export function WorkspaceAgentSessionSwitcher({
       handlePointerDown,
       true
     )
-  }, [isOpen])
+  }, [closeMenu, isOpen])
 
   return (
     <div
@@ -70,7 +95,7 @@ export function WorkspaceAgentSessionSwitcher({
       onKeyDown={(event) => {
         if (event.key !== 'Escape' || !isOpen) return
         event.preventDefault()
-        setIsOpen(false)
+        closeMenu()
         triggerRef.current?.focus()
       }}
     >
@@ -80,7 +105,10 @@ export function WorkspaceAgentSessionSwitcher({
         className="workspaceAgentIdentity"
         aria-haspopup="menu"
         aria-expanded={isOpen}
-        onClick={() => setIsOpen((current) => !current)}
+        onClick={() => {
+          if (isOpen) closeMenu()
+          else setIsOpen(true)
+        }}
         onKeyDown={(event) => {
           if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
           event.preventDefault()
@@ -125,8 +153,12 @@ export function WorkspaceAgentSessionSwitcher({
         <div
           ref={menuRef}
           className="workspaceAgentSessionMenu"
-          role="menu"
+          role={view === 'sessions' ? 'menu' : 'dialog'}
+          aria-label={view === 'history'
+            ? t('agent.previousConversations')
+            : undefined}
           onKeyDown={(event) => {
+            if (view !== 'sessions') return
             if (
               event.key !== 'ArrowDown' &&
               event.key !== 'ArrowUp' &&
@@ -146,92 +178,136 @@ export function WorkspaceAgentSessionSwitcher({
             focusMenuItem(menuRef.current, nextIndex)
           }}
         >
-          <div className="workspaceAgentSessionMenuTitle">
-            <strong>{t('agent.conversations')}</strong>
-            <span>{sessions.length}</span>
-          </div>
-          <div className="workspaceAgentSessionList">
-            {sessions.map((session) => {
-              const isSelected = session.descriptor.id === activeSessionId
-              const status = session.view.status
-              const title = createSessionTitle(session, t)
-              return (
-                <div
-                  key={session.descriptor.id}
-                  className="workspaceAgentSessionRow"
-                  data-active={isSelected ? 'true' : undefined}
-                  data-status={status}
-                >
-                  <button
-                    type="button"
-                    className="workspaceAgentSessionSelect"
-                    role="menuitemradio"
-                    aria-checked={isSelected}
-                    onClick={() => {
-                      onSelect(session.descriptor.id)
-                      setIsOpen(false)
-                    }}
-                  >
-                    <span
-                      className="workspaceAgentSessionStatusDot"
-                      aria-hidden="true"
-                    />
-                    <span>
-                      <strong>{title}</strong>
-                      <small>
-                        {t('agent.sessionLocation', {
-                          agent: session.descriptor.agentName,
-                          workspace:
-                            createWorkspacePathBasename(session.view.cwd) ||
-                            t('agent.draft')
-                        })}
-                      </small>
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    className="workspaceAgentSessionClose"
-                    aria-label={t('agent.closeConversation', {
-                      title
-                    })}
-                    title={t('agent.closeConversation', {
-                      title
-                    })}
-                    onClick={() => onClose(session.descriptor.id)}
-                  >
-                    <IconX size={13} stroke={1.8} aria-hidden="true" />
-                  </button>
-                </div>
-              )
-            })}
-            {isStarting ? (
-              <div
-                className="workspaceAgentSessionPending"
-                role="status"
-              >
-                <span aria-hidden="true" />
-                {t('agent.connecting')}
+          {view === 'history' && activeSession ? (
+            <WorkspaceAgentSessionHistory
+              history={sessionHistory}
+              sourceSessionId={activeSession.descriptor.id}
+              isRestoring={isRestoring}
+              onBack={() => setView('sessions')}
+              onRefresh={() => onLoadSessionHistory(
+                activeSession.descriptor.id
+              )}
+              onLoadMore={(cursor) => onLoadSessionHistory(
+                activeSession.descriptor.id,
+                cursor
+              )}
+              onSelectOpen={onSelect}
+              onRestore={(agentSessionId) => onRestoreConversation(
+                activeSession.descriptor.id,
+                agentSessionId
+              )}
+              onRequestClose={closeMenu}
+            />
+          ) : (
+            <>
+              <div className="workspaceAgentSessionMenuTitle">
+                <strong>{t('agent.conversations')}</strong>
+                <span>{sessions.length}</span>
               </div>
-            ) : null}
-            {sessions.length === 0 && !isStarting ? (
-              <p className="workspaceAgentSessionEmpty">
-                {t('agent.noConversations')}
-              </p>
-            ) : null}
-          </div>
-          <button
-            type="button"
-            className="workspaceAgentSessionNew"
-            role="menuitem"
-            disabled={isStarting}
-            onClick={() => {
-              onNewConversation()
-              setIsOpen(false)
-            }}
-          >
-            <IconPlus size={14} stroke={1.8} aria-hidden="true" />
-            {t('agent.newConversation')}
-          </button>
+              <div className="workspaceAgentSessionList">
+                {sessions.map((session) => {
+                  const isSelected = session.descriptor.id === activeSessionId
+                  const status = session.view.status
+                  const title = createSessionTitle(session, t)
+                  return (
+                    <div
+                      key={session.descriptor.id}
+                      className="workspaceAgentSessionRow"
+                      data-active={isSelected ? 'true' : undefined}
+                      data-status={status}
+                    >
+                      <button
+                        type="button"
+                        className="workspaceAgentSessionSelect"
+                        role="menuitemradio"
+                        aria-checked={isSelected}
+                        onClick={() => {
+                          onSelect(session.descriptor.id)
+                          closeMenu()
+                        }}
+                      >
+                        <span
+                          className="workspaceAgentSessionStatusDot"
+                          aria-hidden="true"
+                        />
+                        <span>
+                          <strong>{title}</strong>
+                          <small>
+                            {t('agent.sessionLocation', {
+                              agent: session.descriptor.agentName,
+                              workspace:
+                                createWorkspacePathBasename(session.view.cwd) ||
+                                t('agent.draft')
+                            })}
+                          </small>
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        className="workspaceAgentSessionClose"
+                        aria-label={t('agent.closeConversation', {
+                          title
+                        })}
+                        title={t('agent.closeConversation', {
+                          title
+                        })}
+                        onClick={() => onClose(session.descriptor.id)}
+                      >
+                        <IconX size={13} stroke={1.8} aria-hidden="true" />
+                      </button>
+                    </div>
+                  )
+                })}
+                {isStarting ? (
+                  <div
+                    className="workspaceAgentSessionPending"
+                    role="status"
+                  >
+                    <span aria-hidden="true" />
+                    {t('agent.connecting')}
+                  </div>
+                ) : null}
+                {sessions.length === 0 && !isStarting ? (
+                  <p className="workspaceAgentSessionEmpty">
+                    {t('agent.noConversations')}
+                  </p>
+                ) : null}
+              </div>
+              <button
+                type="button"
+                className="workspaceAgentSessionNew"
+                role="menuitem"
+                disabled={isStarting}
+                onClick={() => {
+                  onNewConversation()
+                  closeMenu()
+                }}
+              >
+                <IconPlus size={14} stroke={1.8} aria-hidden="true" />
+                {t('agent.newConversation')}
+              </button>
+              {activeSession?.descriptor.capabilities.listSessions ? (
+                <button
+                  type="button"
+                  className="workspaceAgentSessionHistoryOpenButton"
+                  role="menuitem"
+                  disabled={isRestoring}
+                  onClick={() => {
+                    setView('history')
+                    onLoadSessionHistory(activeSession.descriptor.id)
+                  }}
+                >
+                  <IconHistory size={14} stroke={1.75} aria-hidden="true" />
+                  <span>{t('agent.previousConversations')}</span>
+                  <IconChevronRight
+                    size={13}
+                    stroke={1.7}
+                    aria-hidden="true"
+                  />
+                </button>
+              ) : null}
+            </>
+          )}
         </div>
       ) : null}
     </div>

@@ -10,6 +10,7 @@ import { createWorkspacePathKey } from '../../../shared/workspace-path'
 import type {
   WorkspaceAgentApi,
   WorkspaceAgentEvent,
+  WorkspaceAgentStoredSession,
   WorkspaceAgentSessionStatus
 } from '../../../shared/workspace-agent'
 import { useI18n } from '../app/locale'
@@ -34,8 +35,15 @@ export interface WorkspaceAgentSessionController {
   activeSession: WorkspaceAgentConversationState | null
   activeSessionId: string | null
   isStarting: boolean
+  isRestoring: boolean
   startError: string | null
+  sessionHistory: WorkspaceAgentSessionHistoryState
   startConversation(): Promise<void>
+  loadSessionHistory(sessionId: string, cursor?: string | null): Promise<void>
+  restoreConversation(
+    sourceSessionId: string,
+    agentSessionId: string
+  ): Promise<boolean>
   selectSession(sessionId: string): void
   closeSession(sessionId: string): void
   updateSession(
@@ -44,6 +52,26 @@ export interface WorkspaceAgentSessionController {
       session: WorkspaceAgentConversationState
     ) => WorkspaceAgentConversationState
   ): void
+}
+
+export interface WorkspaceAgentSessionHistoryState {
+  sourceSessionId: string | null
+  status: 'idle' | 'loading' | 'ready' | 'error'
+  sessions: WorkspaceAgentStoredSession[]
+  nextCursor: string | null
+  canRestore: boolean
+  restoresHistory: boolean
+  error: string | null
+}
+
+const EMPTY_SESSION_HISTORY: WorkspaceAgentSessionHistoryState = {
+  sourceSessionId: null,
+  status: 'idle',
+  sessions: [],
+  nextCursor: null,
+  canRestore: false,
+  restoresHistory: false,
+  error: null
 }
 
 export function useWorkspaceAgentSessions({
@@ -67,10 +95,14 @@ export function useWorkspaceAgentSessions({
       EMPTY_WORKSPACE_AGENT_SESSION_COLLECTION
     )
   const [isStarting, setIsStarting] = useState(false)
+  const [isRestoring, setIsRestoring] = useState(false)
   const [startError, setStartError] = useState<string | null>(null)
+  const [sessionHistory, setSessionHistory] =
+    useState<WorkspaceAgentSessionHistoryState>(EMPTY_SESSION_HISTORY)
   const collectionRef = useRef(collection)
   const isCreatingRef = useRef(false)
   const creationRef = useRef(0)
+  const historyRequestRef = useRef(0)
   const nextSessionOrdinalRef = useRef(0)
   const isDisposedRef = useRef(false)
   const didActivateRef = useRef(false)
@@ -153,6 +185,134 @@ export function useWorkspaceAgentSessions({
     }
   }, [api, documentContext, setCollection, t, workspaceRootPath])
 
+  const loadSessionHistory = useCallback(async (
+    sessionId: string,
+    cursor: string | null = null
+  ): Promise<void> => {
+    if (isDisposedRef.current) return
+    const request = historyRequestRef.current + 1
+    historyRequestRef.current = request
+    setSessionHistory((current) => ({
+      sourceSessionId: sessionId,
+      status: 'loading',
+      sessions:
+        cursor && current.sourceSessionId === sessionId
+          ? current.sessions
+          : [],
+      nextCursor:
+        cursor && current.sourceSessionId === sessionId
+          ? current.nextCursor
+          : null,
+      canRestore:
+        current.sourceSessionId === sessionId && current.canRestore,
+      restoresHistory:
+        current.sourceSessionId === sessionId && current.restoresHistory,
+      error: null
+    }))
+    try {
+      const response = await api.listSessions({
+        sessionId,
+        ...(cursor ? { cursor } : {})
+      })
+      if (isDisposedRef.current || historyRequestRef.current !== request) return
+      setSessionHistory((current) => ({
+        sourceSessionId: sessionId,
+        status: 'ready',
+        sessions: cursor && current.sourceSessionId === sessionId
+          ? mergeStoredSessions(current.sessions, response.sessions)
+          : response.sessions,
+        nextCursor: response.nextCursor,
+        canRestore: response.canRestore,
+        restoresHistory: response.restoresHistory,
+        error: null
+      }))
+    } catch (error) {
+      if (isDisposedRef.current || historyRequestRef.current !== request) return
+      setSessionHistory((current) => ({
+        ...current,
+        sourceSessionId: sessionId,
+        status: 'error',
+        error: t('agent.sessionHistoryFailed', {
+          message: formatError(error)
+        })
+      }))
+    }
+  }, [api, t])
+
+  const restoreConversation = useCallback(async (
+    sourceSessionId: string,
+    agentSessionId: string
+  ): Promise<boolean> => {
+    if (isCreatingRef.current || isDisposedRef.current) return false
+    isCreatingRef.current = true
+    const creation = creationRef.current + 1
+    creationRef.current = creation
+    setIsRestoring(true)
+    setSessionHistory((current) => ({ ...current, error: null }))
+    try {
+      const response = await api.restoreSession({
+        sourceSessionId,
+        agentSessionId
+      })
+      if (isDisposedRef.current || creationRef.current !== creation) {
+        if (response.status === 'restored') {
+          void api.close({ sessionId: response.descriptor.id })
+            .catch(() => undefined)
+        }
+        return false
+      }
+      if (response.status === 'already-open') {
+        setCollection((current) =>
+          selectWorkspaceAgentSession(current, response.sessionId)
+        )
+        return true
+      }
+      const nextDocumentContext =
+        documentContext &&
+        createWorkspacePathKey(documentContext.workspaceRootPath) ===
+        createWorkspacePathKey(response.descriptor.workspaceRootPath)
+          ? documentContext
+          : null
+      nextSessionOrdinalRef.current += 1
+      setCollection((current) =>
+        addWorkspaceAgentSession(
+          current,
+          createWorkspaceAgentConversationState(
+            response.descriptor,
+            nextDocumentContext,
+            nextSessionOrdinalRef.current,
+            response.replayEvents
+          )
+        )
+      )
+      setSessionHistory((current) => ({
+        ...current,
+        sessions: current.sessions.map((session) =>
+          session.agentSessionId === agentSessionId
+            ? { ...session, localSessionId: response.descriptor.id }
+            : session
+        )
+      }))
+      return true
+    } catch (error) {
+      if (!isDisposedRef.current && creationRef.current === creation) {
+        setSessionHistory((current) => ({
+          ...current,
+          status: 'error',
+          error: t('agent.sessionRestoreFailed', {
+            message: formatError(error)
+          })
+        }))
+      }
+      return false
+    } finally {
+      if (!isDisposedRef.current && creationRef.current === creation) {
+        isCreatingRef.current = false
+        setIsRestoring(false)
+      }
+    }
+  }, [api, documentContext, setCollection, t])
+
   const selectSession = useCallback((sessionId: string) => {
     setCollection((current) =>
       selectWorkspaceAgentSession(current, sessionId)
@@ -167,6 +327,14 @@ export function useWorkspaceAgentSessions({
     setCollection((current) =>
       removeWorkspaceAgentSession(current, sessionId)
     )
+    setSessionHistory((current) => ({
+      ...current,
+      sessions: current.sessions.map((candidate) =>
+        candidate.localSessionId === sessionId
+          ? { ...candidate, localSessionId: null }
+          : candidate
+      )
+    }))
     void api.close({ sessionId }).catch(() => undefined)
   }, [api, setCollection])
 
@@ -177,6 +345,7 @@ export function useWorkspaceAgentSessions({
       isCreatingRef.current = false
       didActivateRef.current = false
       creationRef.current += 1
+      historyRequestRef.current += 1
       if (eventFrameRef.current !== null) {
         window.cancelAnimationFrame(eventFrameRef.current)
         eventFrameRef.current = null
@@ -231,12 +400,36 @@ export function useWorkspaceAgentSessions({
     activeSession,
     activeSessionId: collection.activeSessionId,
     isStarting,
+    isRestoring,
     startError,
+    sessionHistory,
     startConversation,
+    loadSessionHistory,
+    restoreConversation,
     selectSession,
     closeSession,
     updateSession
   }
+}
+
+function mergeStoredSessions(
+  current: WorkspaceAgentStoredSession[],
+  additional: WorkspaceAgentStoredSession[]
+): WorkspaceAgentStoredSession[] {
+  const next = [...current]
+  const indexes = new Map(
+    next.map((session, index) => [session.agentSessionId, index])
+  )
+  for (const session of additional) {
+    const index = indexes.get(session.agentSessionId)
+    if (index === undefined) {
+      indexes.set(session.agentSessionId, next.length)
+      next.push(session)
+    } else {
+      next[index] = session
+    }
+  }
+  return next
 }
 
 function formatError(error: unknown): string {

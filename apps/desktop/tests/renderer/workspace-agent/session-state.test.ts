@@ -160,6 +160,12 @@ function createDescriptor(
     protocolVersion: 1,
     status: 'ready' as const,
     authMethods: [],
-    configOptions: []
+    capabilities: {
+      listSessions: true,
+      loadSession: true,
+      resumeSession: true
+    },
+    configOptions: [],
+    restoration: null
   }
 }

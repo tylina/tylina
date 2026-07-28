@@ -1,20 +1,7 @@
 import {
-  IconArrowsMove,
-  IconBrain,
-  IconCheck,
-  IconChevronDown,
-  IconFilePencil,
-  IconFileSearch,
   IconPaperclip,
   IconPlayerStop,
-  IconSearch,
-  IconSend2,
-  IconShieldCheck,
-  IconSwitchHorizontal,
-  IconTerminal2,
-  IconTool,
-  IconTrash,
-  IconWorld
+  IconSend2
 } from '@tabler/icons-react'
 import {
   useCallback,
@@ -33,15 +20,13 @@ import type {
 } from 'react'
 
 import {
-  createWorkspacePathBasename,
   createWorkspacePathKey
 } from '../../../shared/workspace-path'
 import type {
   WorkspaceAgentApi,
   WorkspaceAgentPromptAttachment,
   WorkspaceAgentSelectionAttachment,
-  WorkspaceAgentSessionStatus,
-  WorkspaceAgentToolKind
+  WorkspaceAgentSessionStatus
 } from '../../../shared/workspace-agent'
 import { useI18n } from '../app/locale'
 import {
@@ -57,7 +42,6 @@ import {
 } from './attachments'
 import { WorkspaceAgentAttachmentPicker } from './attachment-picker'
 import {
-  AgentAttachmentIcon,
   AgentComposerAttachment,
   createAttachmentKey,
   formatSelectionLocation
@@ -69,12 +53,13 @@ import {
   type WorkspaceAgentDocumentContext
 } from './document-context-model'
 import {
-  reduceWorkspaceAgentView,
-  type WorkspaceAgentTranscriptItem,
-  type WorkspaceAgentViewState
+  reduceWorkspaceAgentView
 } from './model'
 import { useWorkspaceAgentSessions } from './session-controller'
 import { WorkspaceAgentSessionConfig } from './session-config'
+import {
+  WorkspaceAgentSessionRestorationNotice
+} from './session-restoration'
 import {
   WorkspaceAgentAuthentication,
   WorkspaceAgentError,
@@ -84,6 +69,10 @@ import {
   WorkspaceAgentNoConversation,
   WorkspaceAgentSessionSwitcher
 } from './session-switcher'
+import {
+  AgentPlan,
+  AgentTranscriptItem
+} from './transcript'
 import { WorkspaceAgentWelcome } from './welcome'
 
 const SCROLL_FOLLOW_THRESHOLD = 56
@@ -123,8 +112,12 @@ export function WorkspaceAgentSurface({
     activeSession,
     activeSessionId,
     isStarting,
+    isRestoring,
     startError,
+    sessionHistory,
     startConversation,
+    loadSessionHistory,
+    restoreConversation,
     selectSession,
     closeSession,
     updateSession
@@ -577,9 +570,15 @@ export function WorkspaceAgentSurface({
           sessions={sessions}
           activeSessionId={activeSessionId}
           isStarting={isStarting}
+          isRestoring={isRestoring}
+          sessionHistory={sessionHistory}
           onSelect={selectSession}
           onClose={handleCloseSession}
           onNewConversation={() => void startConversation()}
+          onLoadSessionHistory={(sessionId, cursor) => {
+            void loadSessionHistory(sessionId, cursor)
+          }}
+          onRestoreConversation={restoreConversation}
         />
         <div className="workspaceAgentHeaderMeta">
           {isStarting ? (
@@ -630,6 +629,9 @@ export function WorkspaceAgentSurface({
             onAuthenticate={(methodId) => void authenticate(methodId)}
           />
         ) : null}
+        <WorkspaceAgentSessionRestorationNotice
+          restoration={view?.restoration ?? null}
+        />
         {view && view.transcript.length === 0 &&
         status !== 'auth-required' ? (
           <WorkspaceAgentWelcome
@@ -811,179 +813,6 @@ export function WorkspaceAgentSurface({
       </form>
     </div>
   )
-}
-
-function AgentPlan({
-  entries
-}: {
-  entries: WorkspaceAgentViewState['plan']
-}): JSX.Element {
-  const { t } = useI18n()
-  return (
-    <details className="workspaceAgentPlan" open>
-      <summary>
-        <IconBrain size={14} stroke={1.7} aria-hidden="true" />
-        <span>{t('agent.plan')}</span>
-        <IconChevronDown
-          className="workspaceAgentDisclosure"
-          size={13}
-          stroke={1.8}
-          aria-hidden="true"
-        />
-      </summary>
-      <ol>
-        {entries.map((entry, index) => (
-          <li key={`${index}:${entry.content}`} data-status={entry.status}>
-            <span aria-hidden="true">
-              {entry.status === 'completed'
-                ? <IconCheck size={12} stroke={2} />
-                : index + 1}
-            </span>
-            <p>{entry.content}</p>
-          </li>
-        ))}
-      </ol>
-    </details>
-  )
-}
-
-function AgentTranscriptItem({
-  item,
-  onRespondPermission
-}: {
-  item: WorkspaceAgentTranscriptItem
-  onRespondPermission(requestId: string, optionId: string | null): void
-}): JSX.Element {
-  const { t } = useI18n()
-  if (item.type === 'message') {
-    if (item.role === 'thought') {
-      return (
-        <details className="workspaceAgentThought">
-          <summary>
-            <IconBrain size={13} stroke={1.7} aria-hidden="true" />
-            <span>{t('agent.thinking')}</span>
-            <IconChevronDown
-              className="workspaceAgentDisclosure"
-              size={12}
-              stroke={1.8}
-              aria-hidden="true"
-            />
-          </summary>
-          <p>{item.text}</p>
-        </details>
-      )
-    }
-    return (
-      <div className="workspaceAgentMessage" data-role={item.role}>
-        {item.role === 'user' ? (
-          <div className="workspaceAgentMessageBody">
-            <p>{item.text}</p>
-            {item.attachments.length > 0 ? (
-              <div className="workspaceAgentMessageContext">
-                {item.attachments.map((attachment) => (
-                  <span key={createAttachmentKey(attachment)}>
-                    <AgentAttachmentIcon attachment={attachment} size={12} />
-                    {attachment.kind === 'selection'
-                      ? formatSelectionLocation(attachment, t)
-                      : attachment.path}
-                  </span>
-                ))}
-              </div>
-            ) : null}
-          </div>
-        ) : <p>{item.text}</p>}
-      </div>
-    )
-  }
-  if (item.type === 'tool') {
-    return (
-      <div className="workspaceAgentToolCall" data-status={item.status ?? 'pending'}>
-        <span className="workspaceAgentToolIcon" aria-hidden="true">
-          <AgentToolIcon kind={item.kind} />
-        </span>
-        <span className="workspaceAgentToolText">
-          <strong>{item.title}</strong>
-          {item.locations.length ? (
-            <small>
-              {item.locations.map((location) =>
-                `${createWorkspacePathBasename(location.path) || location.path}${
-                  location.line === null ? '' : `:${location.line}`
-                }`
-              ).join(', ')}
-            </small>
-          ) : null}
-        </span>
-        <span className="workspaceAgentToolStatus" aria-hidden="true" />
-      </div>
-    )
-  }
-  return (
-    <section className="workspaceAgentPermission">
-      <div className="workspaceAgentPermissionTitle">
-        <IconShieldCheck size={16} stroke={1.7} aria-hidden="true" />
-        <span>
-          <small>{t('agent.permissionRequired')}</small>
-          <strong>{item.title}</strong>
-        </span>
-      </div>
-      {item.selectedOptionId === undefined ? (
-        <div className="workspaceAgentPermissionActions">
-          {item.options.map((option) => (
-            <button
-              key={option.id}
-              type="button"
-              data-kind={option.kind}
-              onClick={() => onRespondPermission(item.requestId, option.id)}
-            >
-              {option.name}
-            </button>
-          ))}
-          <button
-            type="button"
-            data-kind="cancel"
-            onClick={() => onRespondPermission(item.requestId, null)}
-          >
-            {t('agent.permissionCancel')}
-          </button>
-        </div>
-      ) : (
-        <small className="workspaceAgentPermissionResolved">
-          <IconCheck size={12} stroke={2} aria-hidden="true" />
-          {t('agent.permissionResolved')}
-        </small>
-      )}
-    </section>
-  )
-}
-
-function AgentToolIcon({
-  kind
-}: {
-  kind: WorkspaceAgentToolKind | null
-}): JSX.Element {
-  const iconProps = { size: 14, stroke: 1.8 }
-  switch (kind) {
-    case 'read':
-      return <IconFileSearch {...iconProps} />
-    case 'edit':
-      return <IconFilePencil {...iconProps} />
-    case 'delete':
-      return <IconTrash {...iconProps} />
-    case 'move':
-      return <IconArrowsMove {...iconProps} />
-    case 'search':
-      return <IconSearch {...iconProps} />
-    case 'execute':
-      return <IconTerminal2 {...iconProps} />
-    case 'think':
-      return <IconBrain {...iconProps} />
-    case 'fetch':
-      return <IconWorld {...iconProps} />
-    case 'switch_mode':
-      return <IconSwitchHorizontal {...iconProps} />
-    default:
-      return <IconTool {...iconProps} />
-  }
 }
 
 function formatError(error: unknown): string {

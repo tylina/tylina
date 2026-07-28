@@ -38,11 +38,18 @@ export const EMPTY_WORKSPACE_AGENT_SESSION_COLLECTION:
 export function createWorkspaceAgentConversationState(
   descriptor: WorkspaceAgentSessionDescriptor,
   documentContext: WorkspaceAgentDocumentContext | null,
-  ordinal = 1
+  ordinal = 1,
+  replayEvents: WorkspaceAgentEvent[] = []
 ): WorkspaceAgentConversationState {
   return {
     descriptor,
-    view: createWorkspaceAgentViewState(descriptor),
+    view: replayEvents.reduce(
+      (view, event) => reduceWorkspaceAgentView(view, {
+        type: 'event',
+        event
+      }),
+      createWorkspaceAgentViewState(descriptor)
+    ),
     ordinal,
     prompt: '',
     promptAttachments: [],

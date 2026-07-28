@@ -4,6 +4,8 @@ import {
 
 export const WORKSPACE_AGENT_CHANNELS = {
   create: 'tylina:workspace-agent:create',
+  listSessions: 'tylina:workspace-agent:list-sessions',
+  restoreSession: 'tylina:workspace-agent:restore-session',
   authenticate: 'tylina:workspace-agent:authenticate',
   prompt: 'tylina:workspace-agent:prompt',
   cancel: 'tylina:workspace-agent:cancel',
@@ -30,6 +32,17 @@ export interface WorkspaceAgentAuthMethod {
   description: string | null
 }
 
+export interface WorkspaceAgentSessionCapabilities {
+  listSessions: boolean
+  loadSession: boolean
+  resumeSession: boolean
+}
+
+export interface WorkspaceAgentSessionRestoration {
+  mode: 'loaded' | 'resumed'
+  truncated: boolean
+}
+
 export interface WorkspaceAgentSessionDescriptor {
   id: string
   title: string
@@ -39,7 +52,9 @@ export interface WorkspaceAgentSessionDescriptor {
   protocolVersion: number
   status: WorkspaceAgentSessionStatus
   authMethods: WorkspaceAgentAuthMethod[]
+  capabilities: WorkspaceAgentSessionCapabilities
   configOptions: WorkspaceAgentSessionConfigOption[]
+  restoration: WorkspaceAgentSessionRestoration | null
 }
 
 export interface CreateWorkspaceAgentRequest {
@@ -48,6 +63,30 @@ export interface CreateWorkspaceAgentRequest {
 
 export interface WorkspaceAgentSessionRequest {
   sessionId: string
+}
+
+export interface WorkspaceAgentListSessionsRequest
+  extends WorkspaceAgentSessionRequest {
+  cursor?: string | null
+}
+
+export interface WorkspaceAgentStoredSession {
+  agentSessionId: string
+  title: string | null
+  updatedAt: string | null
+  localSessionId: string | null
+}
+
+export interface WorkspaceAgentListSessionsResponse {
+  sessions: WorkspaceAgentStoredSession[]
+  nextCursor: string | null
+  canRestore: boolean
+  restoresHistory: boolean
+}
+
+export interface WorkspaceAgentRestoreSessionRequest {
+  sourceSessionId: string
+  agentSessionId: string
 }
 
 export interface WorkspaceAgentAuthenticateRequest extends WorkspaceAgentSessionRequest {
@@ -196,13 +235,17 @@ export type WorkspaceAgentEvent =
       options: WorkspaceAgentSessionConfigOption[]
     })
   | (WorkspaceAgentEventBase & {
+      type: 'session-restoration'
+      restoration: WorkspaceAgentSessionRestoration
+    })
+  | (WorkspaceAgentEventBase & {
       type: 'user-message'
       text: string
       attachments: WorkspaceAgentAttachmentSummary[]
     })
   | (WorkspaceAgentEventBase & {
       type: 'message-chunk'
-      role: 'agent' | 'thought'
+      role: 'user' | 'agent' | 'thought'
       messageId: string | null
       text: string
     })
@@ -233,8 +276,25 @@ export type WorkspaceAgentEvent =
       options: WorkspaceAgentPermissionOption[]
     })
 
+export type WorkspaceAgentRestoreSessionResponse =
+  | {
+      status: 'restored'
+      descriptor: WorkspaceAgentSessionDescriptor
+      replayEvents: WorkspaceAgentEvent[]
+    }
+  | {
+      status: 'already-open'
+      sessionId: string
+    }
+
 export interface WorkspaceAgentApi {
   create(request: CreateWorkspaceAgentRequest): Promise<WorkspaceAgentSessionDescriptor>
+  listSessions(
+    request: WorkspaceAgentListSessionsRequest
+  ): Promise<WorkspaceAgentListSessionsResponse>
+  restoreSession(
+    request: WorkspaceAgentRestoreSessionRequest
+  ): Promise<WorkspaceAgentRestoreSessionResponse>
   authenticate(request: WorkspaceAgentAuthenticateRequest): Promise<void>
   prompt(request: WorkspaceAgentPromptRequest): Promise<void>
   cancel(request: WorkspaceAgentSessionRequest): Promise<void>
@@ -248,6 +308,7 @@ export interface WorkspaceAgentApi {
 
 const MAX_AGENT_PATH_LENGTH = 8192
 const MAX_AGENT_ID_LENGTH = 256
+const MAX_AGENT_CURSOR_LENGTH = 8192
 const MAX_AGENT_PROMPT_LENGTH = 64 * 1024
 const MAX_AGENT_SELECTION_SOURCE_LENGTH = 128 * 1024
 const MAX_AGENT_LINE_NUMBER = 100_000_000
@@ -266,6 +327,14 @@ export function normalizeWorkspaceAgentId(value: unknown): string | null {
   return typeof value === 'string' &&
     value.length > 0 &&
     value.length <= MAX_AGENT_ID_LENGTH
+    ? value
+    : null
+}
+
+export function normalizeWorkspaceAgentCursor(value: unknown): string | null {
+  return typeof value === 'string' &&
+    value.length > 0 &&
+    value.length <= MAX_AGENT_CURSOR_LENGTH
     ? value
     : null
 }

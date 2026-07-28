@@ -1,0 +1,357 @@
+.workspaceAgentSessionHistoryOpenButton {
+  display: grid;
+  min-height: 32px;
+  grid-template-columns: 18px minmax(0, 1fr) 14px;
+  align-items: center;
+  gap: 6px;
+  margin-top: 1px;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 7px;
+  color: var(--tylina-text-secondary);
+  font: inherit;
+  font-size: 10px;
+  text-align: left;
+  background: transparent;
+  cursor: pointer;
+}
+
+.workspaceAgentSessionHistoryOpenButton:hover:not(:disabled) {
+  color: var(--tylina-text);
+  background: var(--tylina-surface-hover);
+}
+
+.workspaceAgentSessionHistoryOpenButton:focus-visible,
+.workspaceAgentSessionHistory button:focus-visible,
+.workspaceAgentSessionHistory input:focus-visible {
+  outline: 1px solid var(--tylina-border-focus);
+  outline-offset: -1px;
+}
+
+.workspaceAgentSessionHistoryOpenButton:disabled {
+  color: var(--tylina-text-faint);
+  cursor: default;
+}
+
+.workspaceAgentSessionHistoryOpenButton > svg:last-child {
+  color: var(--tylina-text-faint);
+}
+
+.workspaceAgentSessionHistory {
+  display: grid;
+  min-height: 250px;
+  grid-template-rows: auto auto auto minmax(0, 1fr);
+  gap: 7px;
+}
+
+.workspaceAgentSessionHistory > header {
+  display: grid;
+  min-width: 0;
+  min-height: 38px;
+  grid-template-columns: 28px minmax(0, 1fr) 28px;
+  align-items: center;
+  gap: 5px;
+  padding: 0 1px 4px;
+  border-bottom: 0.5px solid var(--tylina-border-subtle);
+}
+
+.workspaceAgentSessionHistory > header > button {
+  display: inline-grid;
+  width: 27px;
+  height: 27px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  color: var(--tylina-text-muted);
+  background: transparent;
+  cursor: pointer;
+}
+
+.workspaceAgentSessionHistory > header > button:hover:not(:disabled) {
+  color: var(--tylina-text);
+  background: var(--tylina-surface-hover);
+}
+
+.workspaceAgentSessionHistory > header > button:disabled {
+  color: var(--tylina-text-faint);
+  cursor: default;
+}
+
+.workspaceAgentSessionHistory > header > span {
+  display: grid;
+  min-width: 0;
+  gap: 1px;
+}
+
+.workspaceAgentSessionHistory > header strong,
+.workspaceAgentSessionHistory > header small {
+  overflow: hidden;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspaceAgentSessionHistory > header strong {
+  font-size: 11px;
+  font-weight: 640;
+}
+
+.workspaceAgentSessionHistory > header small {
+  color: var(--tylina-text-faint);
+  font-size: 8px;
+}
+
+.workspaceAgentSessionHistorySearch {
+  display: grid;
+  min-height: 32px;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  border: 0.5px solid var(--tylina-border);
+  border-radius: 8px;
+  color: var(--tylina-text-muted);
+  background: var(--tylina-surface);
+}
+
+.workspaceAgentSessionHistorySearch:focus-within {
+  border-color: var(--tylina-border-focus);
+  box-shadow: 0 0 0 2px
+    color-mix(in srgb, var(--tylina-accent) 9%, transparent);
+}
+
+.workspaceAgentSessionHistorySearch input {
+  min-width: 0;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  color: var(--tylina-text);
+  font: inherit;
+  font-size: 10px;
+  background: transparent;
+}
+
+.workspaceAgentSessionHistorySearch input::placeholder {
+  color: var(--tylina-text-faint);
+}
+
+.workspaceAgentSessionHistoryNote {
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: 7px;
+  color: var(--tylina-text-muted);
+  font-size: 8.5px;
+  line-height: 1.35;
+  background: var(--tylina-surface-hover);
+}
+
+.workspaceAgentSessionHistoryList {
+  display: grid;
+  min-height: 0;
+  align-content: start;
+  gap: 2px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.workspaceAgentSessionHistoryRow {
+  display: grid;
+  min-width: 0;
+  min-height: 47px;
+  grid-template-columns: 29px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 7px 5px 5px;
+  border: 0;
+  border-radius: 8px;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  background: transparent;
+  cursor: pointer;
+}
+
+.workspaceAgentSessionHistoryRow:hover:not(:disabled),
+.workspaceAgentSessionHistoryRow:focus-visible {
+  background: var(--tylina-surface-hover);
+}
+
+.workspaceAgentSessionHistoryRow:disabled {
+  color: var(--tylina-text-muted);
+  cursor: default;
+  opacity: 0.66;
+}
+
+.workspaceAgentSessionHistoryIcon {
+  display: inline-grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border-radius: 8px;
+  color: var(--tylina-text-muted);
+  background: var(--tylina-surface-hover);
+}
+
+.workspaceAgentSessionHistoryRow[data-open='true']
+  .workspaceAgentSessionHistoryIcon {
+  color: var(--tylina-accent);
+  background: color-mix(in srgb, var(--tylina-accent) 10%, transparent);
+}
+
+.workspaceAgentSessionHistoryText {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.workspaceAgentSessionHistoryText strong,
+.workspaceAgentSessionHistoryText small {
+  overflow: hidden;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspaceAgentSessionHistoryText strong {
+  font-size: 10px;
+  font-weight: 610;
+}
+
+.workspaceAgentSessionHistoryText small {
+  color: var(--tylina-text-faint);
+  font-size: 8.5px;
+}
+
+.workspaceAgentSessionHistoryRow > svg:last-child {
+  color: var(--tylina-text-faint);
+}
+
+.workspaceAgentSessionHistoryOpen {
+  padding: 2px 5px;
+  border-radius: 999px;
+  color: var(--tylina-accent);
+  font-size: 8px;
+  background: color-mix(in srgb, var(--tylina-accent) 9%, transparent);
+}
+
+.workspaceAgentSessionHistorySkeleton {
+  display: grid;
+  min-height: 47px;
+  align-content: center;
+  gap: 6px;
+  padding: 8px 41px;
+  border-radius: 8px;
+  background: linear-gradient(
+    100deg,
+    transparent 20%,
+    color-mix(in srgb, var(--tylina-surface-active) 70%, transparent) 45%,
+    transparent 70%
+  );
+  background-size: 220% 100%;
+  animation: workspace-agent-history-skeleton 1.25s ease-in-out infinite;
+}
+
+.workspaceAgentSessionHistorySkeleton > span {
+  height: 7px;
+  border-radius: 999px;
+  background: var(--tylina-surface-active);
+}
+
+.workspaceAgentSessionHistorySkeleton > span:last-child {
+  width: 44%;
+  height: 5px;
+}
+
+.workspaceAgentSessionHistoryEmpty,
+.workspaceAgentSessionHistoryError {
+  display: grid;
+  min-height: 128px;
+  place-items: center;
+  align-content: center;
+  gap: 7px;
+  padding: 14px;
+  color: var(--tylina-text-faint);
+  text-align: center;
+}
+
+.workspaceAgentSessionHistoryEmpty p,
+.workspaceAgentSessionHistoryError p {
+  max-width: 230px;
+  margin: 0;
+  font-size: 9px;
+  line-height: 1.4;
+}
+
+.workspaceAgentSessionHistoryError button,
+.workspaceAgentSessionHistoryMore {
+  min-height: 27px;
+  padding: 4px 9px;
+  border: 0;
+  border-radius: 7px;
+  color: var(--tylina-text-secondary);
+  font: inherit;
+  font-size: 9px;
+  background: var(--tylina-surface-hover);
+  cursor: pointer;
+}
+
+.workspaceAgentSessionHistoryMore {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 3px;
+}
+
+.workspaceAgentSessionHistoryError button:hover,
+.workspaceAgentSessionHistoryMore:hover:not(:disabled) {
+  color: var(--tylina-text);
+  background: var(--tylina-surface-active);
+}
+
+.workspaceAgentSessionHistoryMore:disabled {
+  color: var(--tylina-text-faint);
+  cursor: default;
+}
+
+.workspaceAgentSessionHistoryIcon > .tabler-icon-loader-2,
+.workspaceAgentSessionHistoryMore > .tabler-icon-loader-2 {
+  animation: workspace-agent-session-spin 700ms linear infinite;
+}
+
+.workspaceAgentSessionRestorationNotice {
+  display: flex;
+  max-width: 300px;
+  align-self: center;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 7px 9px;
+  border: 0.5px solid var(--tylina-border-subtle);
+  border-radius: 8px;
+  color: var(--tylina-text-muted);
+  font-size: 8.5px;
+  line-height: 1.35;
+  background: var(--tylina-surface-hover);
+}
+
+.workspaceAgentSessionRestorationNotice > svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
+
+@keyframes workspace-agent-history-skeleton {
+  to {
+    background-position: -120% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workspaceAgentSessionHistorySkeleton,
+  .workspaceAgentSessionHistoryIcon > .tabler-icon-loader-2,
+  .workspaceAgentSessionHistoryMore > .tabler-icon-loader-2 {
+    animation: none !important;
+  }
+}

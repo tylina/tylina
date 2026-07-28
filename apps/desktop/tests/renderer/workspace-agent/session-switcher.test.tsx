@@ -43,9 +43,21 @@ describe('workspace agent session switcher', () => {
         sessions={[first, second]}
         activeSessionId="agent-1"
         isStarting={false}
+        isRestoring={false}
+        sessionHistory={{
+          sourceSessionId: null,
+          status: 'idle',
+          sessions: [],
+          nextCursor: null,
+          canRestore: false,
+          restoresHistory: false,
+          error: null
+        }}
         onSelect={vi.fn()}
         onClose={vi.fn()}
         onNewConversation={vi.fn()}
+        onLoadSessionHistory={vi.fn()}
+        onRestoreConversation={vi.fn(async () => true)}
       />
     ))
     const trigger = container.querySelector<HTMLButtonElement>(
@@ -70,7 +82,7 @@ describe('workspace agent session switcher', () => {
       bubbles: true
     })))
     expect(document.activeElement).toBe(container.querySelector(
-      '.workspaceAgentSessionNew'
+      '.workspaceAgentSessionHistoryOpenButton'
     ))
 
     act(() => document.activeElement?.dispatchEvent(new KeyboardEvent(
@@ -79,6 +91,72 @@ describe('workspace agent session switcher', () => {
     )))
     expect(container.querySelector('[role="menu"]')).toBeNull()
     expect(document.activeElement).toBe(trigger)
+  })
+
+  test('browses and restores capability-provided previous conversations', async () => {
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    roots.push(root)
+    const session = createWorkspaceAgentConversationState(
+      createDescriptor('agent-1'),
+      null,
+      1
+    )
+    const loadHistory = vi.fn()
+    const restoreConversation = vi.fn(async () => true)
+
+    act(() => root.render(
+      <WorkspaceAgentSessionSwitcher
+        sessions={[session]}
+        activeSessionId="agent-1"
+        isStarting={false}
+        isRestoring={false}
+        sessionHistory={{
+          sourceSessionId: 'agent-1',
+          status: 'ready',
+          sessions: [{
+            agentSessionId: 'stored-session',
+            title: 'Review the introduction',
+            updatedAt: '2026-07-29T08:00:00.000Z',
+            localSessionId: null
+          }],
+          nextCursor: null,
+          canRestore: true,
+          restoresHistory: true,
+          error: null
+        }}
+        onSelect={vi.fn()}
+        onClose={vi.fn()}
+        onNewConversation={vi.fn()}
+        onLoadSessionHistory={loadHistory}
+        onRestoreConversation={restoreConversation}
+      />
+    ))
+
+    act(() => container.querySelector<HTMLButtonElement>(
+      '.workspaceAgentIdentity'
+    )?.click())
+    act(() => container.querySelector<HTMLButtonElement>(
+      '.workspaceAgentSessionHistoryOpenButton'
+    )?.click())
+
+    expect(loadHistory).toHaveBeenCalledWith('agent-1')
+    expect(container.querySelector('[role="dialog"]')).not.toBeNull()
+    expect(container.textContent).toContain('Review the introduction')
+
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>(
+        '.workspaceAgentSessionHistoryRow'
+      )?.click()
+      await Promise.resolve()
+    })
+
+    expect(restoreConversation).toHaveBeenCalledWith(
+      'agent-1',
+      'stored-session'
+    )
+    expect(container.querySelector('[role="dialog"]')).toBeNull()
   })
 })
 
@@ -92,6 +170,12 @@ function createDescriptor(id: string) {
     protocolVersion: 1,
     status: 'ready' as const,
     authMethods: [],
-    configOptions: []
+    capabilities: {
+      listSessions: true,
+      loadSession: true,
+      resumeSession: true
+    },
+    configOptions: [],
+    restoration: null
   }
 }

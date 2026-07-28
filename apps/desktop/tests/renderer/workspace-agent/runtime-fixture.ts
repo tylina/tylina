@@ -1,0 +1,146 @@
+import { act } from 'react'
+import { vi } from 'vitest'
+
+import {
+  TYLINA_WORKSPACE_ENTRY_DRAG_TYPE
+} from '../../../src/renderer/src/workspace/file-tree-model'
+import type {
+  WorkspaceAgentApi,
+  WorkspaceAgentEvent,
+  WorkspaceAgentSessionConfigOption
+} from '../../../src/shared/workspace-agent'
+
+export function createAgentApiFixture(
+  configOptions: WorkspaceAgentSessionConfigOption[] = []
+): {
+  api: WorkspaceAgentApi
+  emit(event: WorkspaceAgentEvent): Promise<void>
+} {
+  let onEvent: ((event: WorkspaceAgentEvent) => void) | null = null
+  let nextSessionNumber = 0
+  const api: WorkspaceAgentApi = {
+    create: vi.fn(async ({ workspaceRootPath }) => {
+      nextSessionNumber += 1
+      return {
+        id: `agent-${nextSessionNumber}`,
+        title: 'Codex',
+        workspaceRootPath,
+        cwd: workspaceRootPath,
+        agentName: 'Codex',
+        protocolVersion: 1,
+        status: 'ready' as const,
+        authMethods: [],
+        capabilities: {
+          listSessions: true,
+          loadSession: true,
+          resumeSession: true
+        },
+        configOptions,
+        restoration: null
+      }
+    }),
+    listSessions: vi.fn(async () => ({
+      sessions: [],
+      nextCursor: null,
+      canRestore: true,
+      restoresHistory: true
+    })),
+    restoreSession: vi.fn(async () => ({
+      status: 'already-open' as const,
+      sessionId: 'agent-1'
+    })),
+    authenticate: vi.fn(async () => undefined),
+    prompt: vi.fn(async () => undefined),
+    cancel: vi.fn(async () => undefined),
+    close: vi.fn(async () => undefined),
+    setConfigOption: vi.fn(async () => undefined),
+    respondPermission: vi.fn(async () => undefined),
+    onEvent: vi.fn((handler) => {
+      onEvent = handler
+      return () => {
+        onEvent = null
+      }
+    }),
+    onSetPanelOpen: vi.fn(() => () => undefined),
+    onShow: vi.fn(() => () => undefined)
+  }
+  return {
+    api,
+    async emit(event) {
+      await act(async () => {
+        onEvent?.(event)
+        await new Promise((resolve) => window.requestAnimationFrame(resolve))
+      })
+    }
+  }
+}
+
+export function createDocumentContext({
+  documentState = 'content',
+  entries
+}: {
+  documentState?: 'blank' | 'content' | 'unknown'
+  entries: Array<{
+    path: string
+    name: string
+    roles: Array<'main' | 'active'>
+  }>
+}) {
+  return {
+    workspaceRootPath: '/workspace',
+    workspaceName: 'workspace',
+    documentState,
+    entries: entries.map((entry) => ({
+      attachment: {
+        kind: 'workspace-entry' as const,
+        path: entry.path,
+        entryKind: 'file' as const
+      },
+      name: entry.name,
+      roles: entry.roles
+    })),
+    issues: []
+  }
+}
+
+export function setTextareaValue(
+  textarea: HTMLTextAreaElement,
+  value: string
+): void {
+  const valueSetter = Object.getOwnPropertyDescriptor(
+    HTMLTextAreaElement.prototype,
+    'value'
+  )?.set
+  valueSetter?.call(textarea, value)
+  textarea.dispatchEvent(new Event('input', { bubbles: true }))
+}
+
+export function openSessionSwitcher(container: HTMLElement): void {
+  const trigger = container.querySelector<HTMLButtonElement>(
+    '[data-agent-session-switcher] > button'
+  )
+  act(() => trigger?.click())
+}
+
+export async function flushAgentPromises(): Promise<void> {
+  await Promise.resolve()
+  await Promise.resolve()
+}
+
+export function dispatchWorkspaceDrop(
+  target: HTMLElement,
+  data: string
+): void {
+  const dataTransfer = {
+    types: [TYLINA_WORKSPACE_ENTRY_DRAG_TYPE],
+    dropEffect: 'none',
+    getData(type: string) {
+      return type === TYLINA_WORKSPACE_ENTRY_DRAG_TYPE ? data : ''
+    }
+  }
+  for (const type of ['dragenter', 'dragover', 'drop']) {
+    const event = new Event(type, { bubbles: true, cancelable: true })
+    Object.defineProperty(event, 'dataTransfer', { value: dataTransfer })
+    target.dispatchEvent(event)
+  }
+}

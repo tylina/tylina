@@ -416,9 +416,25 @@ function createAgentApiFixture(): {
           protocolVersion: 1,
           status: 'ready' as const,
           authMethods: [],
-          configOptions: []
+          capabilities: {
+            listSessions: true,
+            loadSession: true,
+            resumeSession: true
+          },
+          configOptions: [],
+          restoration: null
         }
       }),
+      listSessions: vi.fn(async () => ({
+        sessions: [],
+        nextCursor: null,
+        canRestore: true,
+        restoresHistory: true
+      })),
+      restoreSession: vi.fn(async () => ({
+        status: 'already-open' as const,
+        sessionId: 'agent-1'
+      })),
       authenticate: vi.fn(async () => undefined),
       prompt: vi.fn(async () => undefined),
       cancel: vi.fn(async () => undefined),

@@ -7,6 +7,7 @@ import {
   type AgentCapabilities,
   type AuthMethod,
   type ContentBlock,
+  type ListSessionsResponse,
   type RequestPermissionRequest,
   type RequestPermissionResponse,
   type SessionConfigOption,
@@ -29,6 +30,17 @@ export interface AcpSessionConfiguration {
   source: 'config-options' | 'legacy-modes' | 'none'
 }
 
+export interface AcpOpenedSession extends AcpSessionConfiguration {
+  sessionId: string
+  restoration: 'new' | 'loaded' | 'resumed'
+}
+
+export interface AcpSessionLifecycleCapabilities {
+  listSessions: boolean
+  loadSession: boolean
+  resumeSession: boolean
+}
+
 export interface CodexAcpRuntimeCallbacks {
   onUpdate(update: SessionUpdate): void
   onUnexpectedExit(message: string): void
@@ -41,8 +53,11 @@ export interface CodexAcpRuntime {
   readonly agentName: string
   readonly protocolVersion: number
   readonly authMethods: AuthMethod[]
+  readonly sessionCapabilities: AcpSessionLifecycleCapabilities
   authenticate(methodId: string): Promise<void>
-  startSession(cwd: string): Promise<AcpSessionConfiguration>
+  startSession(cwd: string): Promise<AcpOpenedSession>
+  listSessions(cwd: string, cursor?: string): Promise<ListSessionsResponse>
+  restoreSession(sessionId: string, cwd: string): Promise<AcpOpenedSession>
   setConfigOption(
     configId: string,
     value: string | boolean
@@ -183,6 +198,11 @@ export async function createCodexAcpRuntime({
         'Codex',
       protocolVersion: initialized.protocolVersion,
       authMethods: initialized.authMethods ?? [],
+      sessionCapabilities: {
+        listSessions: Boolean(agentCapabilities.sessionCapabilities?.list),
+        loadSession: Boolean(agentCapabilities.loadSession),
+        resumeSession: Boolean(agentCapabilities.sessionCapabilities?.resume)
+      },
 
       async authenticate(methodId) {
         await connection.agent.request(methods.agent.authenticate, { methodId })
@@ -204,8 +224,71 @@ export async function createCodexAcpRuntime({
             session.configOptions,
             legacyModes
           )
-          return sessionConfiguration
+          return {
+            ...sessionConfiguration,
+            sessionId: session.sessionId,
+            restoration: 'new'
+          }
         } catch (error) {
+          if (isAuthenticationRequired(error)) throw new AcpAuthenticationRequiredError()
+          throw error
+        }
+      },
+
+      async listSessions(sessionCwd, cursor) {
+        if (!agentCapabilities.sessionCapabilities?.list) {
+          throw new Error('ACP agent does not support listing sessions')
+        }
+        try {
+          return await connection.agent.request(methods.agent.session.list, {
+            cwd: sessionCwd,
+            ...(cursor ? { cursor } : {})
+          })
+        } catch (error) {
+          if (isAuthenticationRequired(error)) throw new AcpAuthenticationRequiredError()
+          throw error
+        }
+      },
+
+      async restoreSession(sessionId, sessionCwd) {
+        const canLoad = Boolean(agentCapabilities.loadSession)
+        const canResume = Boolean(agentCapabilities.sessionCapabilities?.resume)
+        if (!canLoad && !canResume) {
+          throw new Error('ACP agent does not support restoring sessions')
+        }
+        acpSessionId = sessionId
+        try {
+          const session = canLoad
+            ? await withTimeout(
+                connection.agent.request(methods.agent.session.load, {
+                  sessionId,
+                  cwd: sessionCwd,
+                  mcpServers: []
+                }),
+                startTimeoutMs,
+                'ACP session loading timed out'
+              )
+            : await withTimeout(
+                connection.agent.request(methods.agent.session.resume, {
+                  sessionId,
+                  cwd: sessionCwd,
+                  mcpServers: []
+                }),
+                startTimeoutMs,
+                'ACP session resuming timed out'
+              )
+          legacyModes = session.modes ?? null
+          sessionConfiguration = createSessionConfiguration(
+            session.configOptions,
+            legacyModes
+          )
+          return {
+            ...sessionConfiguration,
+            sessionId,
+            restoration: canLoad ? 'loaded' : 'resumed'
+          }
+        } catch (error) {
+          acpSessionId = null
           if (isAuthenticationRequired(error)) throw new AcpAuthenticationRequiredError()
           throw error
         }

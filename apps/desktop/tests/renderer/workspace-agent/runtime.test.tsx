@@ -6,14 +6,16 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 
 import { WorkspaceAgentSurface } from '../../../src/renderer/src/workspace-agent/runtime'
 import {
-  createWorkspaceInternalDragData,
-  TYLINA_WORKSPACE_ENTRY_DRAG_TYPE
+  createWorkspaceInternalDragData
 } from '../../../src/renderer/src/workspace/file-tree-model'
-import type {
-  WorkspaceAgentApi,
-  WorkspaceAgentEvent,
-  WorkspaceAgentSessionConfigOption
-} from '../../../src/shared/workspace-agent'
+import {
+  createAgentApiFixture,
+  createDocumentContext,
+  dispatchWorkspaceDrop,
+  flushAgentPromises,
+  openSessionSwitcher,
+  setTextareaValue
+} from './runtime-fixture'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -911,116 +913,3 @@ describe('workspace agent runtime', () => {
     expect(container.querySelector('textarea')?.disabled).toBe(false)
   })
 })
-
-function createAgentApiFixture(
-  configOptions: WorkspaceAgentSessionConfigOption[] = []
-): {
-  api: WorkspaceAgentApi
-  emit(event: WorkspaceAgentEvent): Promise<void>
-} {
-  let onEvent: ((event: WorkspaceAgentEvent) => void) | null = null
-  let nextSessionNumber = 0
-  const api: WorkspaceAgentApi = {
-    create: vi.fn(async ({ workspaceRootPath }) => {
-      nextSessionNumber += 1
-      return {
-        id: `agent-${nextSessionNumber}`,
-        title: 'Codex',
-        workspaceRootPath,
-        cwd: workspaceRootPath,
-        agentName: 'Codex',
-        protocolVersion: 1,
-        status: 'ready' as const,
-        authMethods: [],
-        configOptions
-      }
-    }),
-    authenticate: vi.fn(async () => undefined),
-    prompt: vi.fn(async () => undefined),
-    cancel: vi.fn(async () => undefined),
-    close: vi.fn(async () => undefined),
-    setConfigOption: vi.fn(async () => undefined),
-    respondPermission: vi.fn(async () => undefined),
-    onEvent: vi.fn((handler) => {
-      onEvent = handler
-      return () => {
-        onEvent = null
-      }
-    }),
-    onSetPanelOpen: vi.fn(() => () => undefined),
-    onShow: vi.fn(() => () => undefined)
-  }
-  return {
-    api,
-    async emit(event) {
-      await act(async () => {
-        onEvent?.(event)
-        await new Promise((resolve) => window.requestAnimationFrame(resolve))
-      })
-    }
-  }
-}
-
-function createDocumentContext({
-  documentState = 'content',
-  entries
-}: {
-  documentState?: 'blank' | 'content' | 'unknown'
-  entries: Array<{
-    path: string
-    name: string
-    roles: Array<'main' | 'active'>
-  }>
-}) {
-  return {
-    workspaceRootPath: '/workspace',
-    workspaceName: 'workspace',
-    documentState,
-    entries: entries.map((entry) => ({
-      attachment: {
-        kind: 'workspace-entry' as const,
-        path: entry.path,
-        entryKind: 'file' as const
-      },
-      name: entry.name,
-      roles: entry.roles
-    })),
-    issues: []
-  }
-}
-
-function setTextareaValue(textarea: HTMLTextAreaElement, value: string): void {
-  const valueSetter = Object.getOwnPropertyDescriptor(
-    HTMLTextAreaElement.prototype,
-    'value'
-  )?.set
-  valueSetter?.call(textarea, value)
-  textarea.dispatchEvent(new Event('input', { bubbles: true }))
-}
-
-function openSessionSwitcher(container: HTMLElement): void {
-  const trigger = container.querySelector<HTMLButtonElement>(
-    '[data-agent-session-switcher] > button'
-  )
-  act(() => trigger?.click())
-}
-
-async function flushAgentPromises(): Promise<void> {
-  await Promise.resolve()
-  await Promise.resolve()
-}
-
-function dispatchWorkspaceDrop(target: HTMLElement, data: string): void {
-  const dataTransfer = {
-    types: [TYLINA_WORKSPACE_ENTRY_DRAG_TYPE],
-    dropEffect: 'none',
-    getData(type: string) {
-      return type === TYLINA_WORKSPACE_ENTRY_DRAG_TYPE ? data : ''
-    }
-  }
-  for (const type of ['dragenter', 'dragover', 'drop']) {
-    const event = new Event(type, { bubbles: true, cancelable: true })
-    Object.defineProperty(event, 'dataTransfer', { value: dataTransfer })
-    target.dispatchEvent(event)
-  }
-}

@@ -118,7 +118,7 @@
   top: calc(100% + 5px);
   left: 0;
   display: grid;
-  width: min(292px, calc(var(--workspace-agent-width, 360px) - 20px));
+  width: min(332px, calc(var(--workspace-agent-width, 360px) - 20px));
   max-height: min(380px, calc(100vh - 92px));
   padding: 7px;
   border: 0.5px solid var(--tylina-border);
@@ -311,6 +311,10 @@
 .workspaceAgentSessionNew:hover:not(:disabled) {
   color: var(--tylina-text);
   background: var(--tylina-surface-hover);
+}
+
+.workspaceAgentSessionNew:not(:last-child) {
+  border-radius: 0;
 }
 
 .workspaceAgentSessionNew:disabled {

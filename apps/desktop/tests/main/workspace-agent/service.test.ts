@@ -252,7 +252,12 @@ describe('workspace agent service', () => {
     const fixture = createFixture({
       startSession: vi.fn(async () => {
         if (requiresAuthentication) throw new AcpAuthenticationRequiredError()
-        return { configOptions: [], source: 'none' as const }
+        return {
+          sessionId: 'acp-session',
+          restoration: 'new' as const,
+          configOptions: [],
+          source: 'none' as const
+        }
       })
     })
     const descriptor = await fixture.service.create(fixture.owner, {
@@ -276,6 +281,8 @@ describe('workspace agent service', () => {
   test('projects and changes the full capability-driven session configuration', async () => {
     const fixture = createFixture()
     fixture.runtime.startSession.mockResolvedValue({
+      sessionId: 'acp-session',
+      restoration: 'new',
       source: 'config-options',
       configOptions: [{
         id: 'model',
@@ -354,6 +361,8 @@ describe('workspace agent service', () => {
   test('accepts authoritative config updates sent by the agent', async () => {
     const fixture = createFixture()
     fixture.runtime.startSession.mockResolvedValue({
+      sessionId: 'acp-session',
+      restoration: 'new',
       source: 'config-options',
       configOptions: [{
         id: 'effort',
@@ -398,10 +407,157 @@ describe('workspace agent service', () => {
       options: [expect.objectContaining({ currentValue: 'high' })]
     })
   })
+
+  test('lists only validated sessions from the current ACP workspace', async () => {
+    const fixture = createFixture()
+    const descriptor = await fixture.service.create(fixture.owner, {
+      workspaceRootPath
+    })
+    fixture.runtime.listSessions.mockResolvedValue({
+      sessions: [{
+        sessionId: 'acp-session',
+        cwd: workspaceRootPath,
+        title: 'Current conversation',
+        updatedAt: '2026-07-29T08:00:00.000Z'
+      }, {
+        sessionId: 'stored-session',
+        cwd: workspaceRootPath,
+        title: '  Review the report  ',
+        updatedAt: '2026-07-28T08:00:00.000Z'
+      }, {
+        sessionId: 'other-workspace',
+        cwd: join(workspaceRootPath, 'other'),
+        title: 'Do not expose'
+      }],
+      nextCursor: 'next-page'
+    })
+
+    const response = await fixture.service.listSessions(fixture.owner, {
+      sessionId: descriptor.id
+    })
+
+    expect(fixture.runtime.listSessions).toHaveBeenCalledWith(
+      workspaceRootPath,
+      undefined
+    )
+    expect(response).toEqual({
+      sessions: [{
+        agentSessionId: 'acp-session',
+        title: 'Current conversation',
+        updatedAt: '2026-07-29T08:00:00.000Z',
+        localSessionId: descriptor.id
+      }, {
+        agentSessionId: 'stored-session',
+        title: 'Review the report',
+        updatedAt: '2026-07-28T08:00:00.000Z',
+        localSessionId: null
+      }],
+      nextCursor: 'next-page',
+      canRestore: true,
+      restoresHistory: true
+    })
+  })
+
+  test('restores a listed ACP session with bounded history replay', async () => {
+    const fixture = createFixture()
+    const source = await fixture.service.create(fixture.owner, {
+      workspaceRootPath
+    })
+    fixture.runtime.listSessions.mockResolvedValue({
+      sessions: [{
+        sessionId: 'stored-session',
+        cwd: workspaceRootPath,
+        title: 'Previous work'
+      }],
+      nextCursor: null
+    })
+    await fixture.service.listSessions(fixture.owner, {
+      sessionId: source.id
+    })
+    fixture.runtime.restoreSession.mockImplementation(async (sessionId) => {
+      fixture.callbacks.onUpdate({
+        sessionUpdate: 'user_message_chunk',
+        messageId: 'user-1',
+        content: { type: 'text', text: 'Review the introduction.' }
+      })
+      fixture.callbacks.onUpdate({
+        sessionUpdate: 'agent_message_chunk',
+        messageId: 'agent-1',
+        content: { type: 'text', text: 'The introduction is clear.' }
+      })
+      fixture.callbacks.onUpdate({
+        sessionUpdate: 'session_info_update',
+        title: 'Previous work'
+      })
+      return {
+        sessionId,
+        restoration: 'loaded',
+        configOptions: [],
+        source: 'none'
+      }
+    })
+
+    const response = await fixture.service.restoreSession(fixture.owner, {
+      sourceSessionId: source.id,
+      agentSessionId: 'stored-session'
+    })
+
+    expect(response).toMatchObject({
+      status: 'restored',
+      descriptor: {
+        title: 'Previous work',
+        restoration: { mode: 'loaded', truncated: false }
+      },
+      replayEvents: [
+        expect.objectContaining({
+          type: 'message-chunk',
+          role: 'user',
+          text: 'Review the introduction.'
+        }),
+        expect.objectContaining({
+          type: 'message-chunk',
+          role: 'agent',
+          text: 'The introduction is clear.'
+        }),
+        expect.objectContaining({
+          type: 'session-info',
+          title: 'Previous work'
+        }),
+        expect.objectContaining({
+          type: 'session-state',
+          status: 'ready'
+        }),
+        expect.objectContaining({
+          type: 'session-restoration',
+          restoration: { mode: 'loaded', truncated: false }
+        })
+      ]
+    })
+    expect(fixture.runtime.restoreSession).toHaveBeenCalledWith(
+      'stored-session',
+      workspaceRootPath
+    )
+  })
+
+  test('rejects restore requests that were not returned by session list', async () => {
+    const fixture = createFixture()
+    const source = await fixture.service.create(fixture.owner, {
+      workspaceRootPath
+    })
+
+    await expect(fixture.service.restoreSession(fixture.owner, {
+      sourceSessionId: source.id,
+      agentSessionId: 'unlisted-session'
+    })).rejects.toThrow('current list')
+
+    expect(fixture.runtime.restoreSession).not.toHaveBeenCalled()
+  })
 })
 
 function createFixture({
   startSession = vi.fn<CodexAcpRuntime['startSession']>(async () => ({
+    sessionId: 'acp-session',
+    restoration: 'new' as const,
     configOptions: [],
     source: 'none' as const
   }))
@@ -418,8 +574,25 @@ function createFixture({
       name: 'Sign in with ChatGPT',
       description: 'Use an existing ChatGPT account'
     }],
+    sessionCapabilities: {
+      listSessions: true,
+      loadSession: true,
+      resumeSession: true
+    },
     authenticate: vi.fn(async () => undefined),
     startSession,
+    listSessions: vi.fn<CodexAcpRuntime['listSessions']>(async () => ({
+      sessions: [],
+      nextCursor: null
+    })),
+    restoreSession: vi.fn<CodexAcpRuntime['restoreSession']>(
+      async (sessionId) => ({
+        sessionId,
+        restoration: 'loaded',
+        configOptions: [],
+        source: 'none' as const
+      })
+    ),
     setConfigOption: vi.fn<CodexAcpRuntime['setConfigOption']>(async () => ({
       configOptions: [],
       source: 'none' as const

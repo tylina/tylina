@@ -16,6 +16,7 @@ import { pathToFileURL } from 'node:url'
 
 import {
   WORKSPACE_AGENT_CHANNELS,
+  normalizeWorkspaceAgentCursor,
   normalizeWorkspaceAgentId,
   normalizeWorkspaceAgentPath,
   normalizeWorkspaceAgentPrompt,
@@ -25,9 +26,13 @@ import {
   type WorkspaceAgentAuthenticateRequest,
   type WorkspaceAgentEvent,
   type WorkspaceAgentLocation,
+  type WorkspaceAgentListSessionsRequest,
+  type WorkspaceAgentListSessionsResponse,
   type WorkspaceAgentPermissionResponse,
   type WorkspaceAgentPromptAttachment,
   type WorkspaceAgentPromptRequest,
+  type WorkspaceAgentRestoreSessionRequest,
+  type WorkspaceAgentRestoreSessionResponse,
   type WorkspaceAgentSessionConfigOption,
   type WorkspaceAgentSessionDescriptor,
   type WorkspaceAgentSessionRequest,
@@ -44,6 +49,12 @@ import {
   isWorkspaceAgentConfigValueAvailable,
   projectWorkspaceAgentConfigOptions
 } from './config-options'
+import {
+  appendWorkspaceAgentReplayEvent,
+  createWorkspaceAgentReplayBuffer,
+  projectWorkspaceAgentStoredSessions,
+  type WorkspaceAgentReplayBuffer
+} from './session-history'
 
 const MAX_EVENT_TEXT_LENGTH = 64 * 1024
 const MAX_EVENT_TITLE_LENGTH = 500
@@ -66,10 +77,17 @@ interface OwnedAgentSession {
   descriptor: WorkspaceAgentSessionDescriptor
   owner: AgentOwner
   runtime: CodexAcpRuntime
+  agentSessionId: string | null
+  openTarget:
+    | { kind: 'new' }
+    | { kind: 'restore'; agentSessionId: string }
   isClosed: boolean
   isPromptRunning: boolean
   isConfigUpdating: boolean
+  isListingSessions: boolean
   configOptions: WorkspaceAgentSessionConfigOption[]
+  listedSessions: Map<string, { cwd: string }>
+  replayBuffer: WorkspaceAgentReplayBuffer | null
   sequence: number
   pendingPermissions: Map<string, PendingPermission>
 }
@@ -93,6 +111,14 @@ export interface WorkspaceAgentService {
     owner: AgentOwner,
     request: CreateWorkspaceAgentRequest
   ): Promise<WorkspaceAgentSessionDescriptor>
+  listSessions(
+    owner: AgentOwner,
+    request: WorkspaceAgentListSessionsRequest
+  ): Promise<WorkspaceAgentListSessionsResponse>
+  restoreSession(
+    owner: AgentOwner,
+    request: WorkspaceAgentRestoreSessionRequest
+  ): Promise<WorkspaceAgentRestoreSessionResponse>
   authenticate(owner: AgentOwner, request: WorkspaceAgentAuthenticateRequest): Promise<void>
   prompt(owner: AgentOwner, request: WorkspaceAgentPromptRequest): Promise<void>
   cancel(owner: AgentOwner, request: WorkspaceAgentSessionRequest): Promise<void>
@@ -126,60 +152,113 @@ export function createWorkspaceAgentService({
       const requestedPath = normalizeWorkspaceAgentPath(request?.workspaceRootPath)
       if (!requestedPath) throw new Error('ACP workspace path is invalid')
       const cwd = resolveWorkspaceRuntimeCwd(requestedPath, homePath, draftsDirPath)
-      const localSessionId = randomUUID()
-      let session: OwnedAgentSession | null = null
-      const runtime = await createRuntime({
-        cwd,
-        callbacks: {
-          onUpdate(update) {
-            if (session) handleSessionUpdate(session, update)
-          },
-          onUnexpectedExit(message) {
-            if (!session || session.isClosed) return
-            session.isPromptRunning = false
-            cancelPendingPermissions(session)
-            updateSessionState(session, 'error', formatError(message))
-          },
-          requestPermission(request) {
-            return session
-              ? requestSessionPermission(session, request)
-              : Promise.resolve({ outcome: { outcome: 'cancelled' } })
-          }
-        }
-      })
-      const descriptor: WorkspaceAgentSessionDescriptor = {
-        id: localSessionId,
-        title: runtime.agentName,
-        workspaceRootPath: requestedPath,
-        cwd,
-        agentName: runtime.agentName,
-        protocolVersion: runtime.protocolVersion,
-        status: 'connecting',
-        authMethods: runtime.authMethods.flatMap(normalizeAuthMethod),
-        configOptions: []
-      }
-      session = {
-        descriptor,
+      const session = await createOwnedSession({
         owner,
-        runtime,
-        isClosed: false,
-        isPromptRunning: false,
-        isConfigUpdating: false,
-        configOptions: [],
-        sequence: 0,
-        pendingPermissions: new Map()
+        requestedPath,
+        cwd,
+        openTarget: { kind: 'new' },
+        captureReplay: false
+      })
+      return copySessionDescriptor(session.descriptor)
+    },
+
+    async listSessions(owner, request) {
+      const session = requireOwnedSession(owner, request?.sessionId)
+      if (!session.runtime.sessionCapabilities.listSessions) {
+        throw new Error('ACP agent does not support listing sessions')
       }
-      addSession(session)
+      const normalizedCursor = request?.cursor == null
+        ? undefined
+        : normalizeWorkspaceAgentCursor(request.cursor)
+      if (request?.cursor != null && !normalizedCursor) {
+        throw new Error('ACP session list cursor is invalid')
+      }
+      const cursor = normalizedCursor ?? undefined
+      if (session.isListingSessions) {
+        throw new Error('ACP sessions are already being listed')
+      }
+      session.isListingSessions = true
       try {
-        await startSession(session, false)
-        return {
-          ...descriptor,
-          authMethods: [...descriptor.authMethods],
-          configOptions: [...descriptor.configOptions]
+        const response = await session.runtime.listSessions(
+          session.descriptor.cwd,
+          cursor
+        )
+        const openSessionIds = new Map(
+          [...sessions.values()]
+            .filter((candidate) =>
+              candidate.owner.id === owner.id &&
+              candidate.agentSessionId !== null &&
+              !candidate.isClosed
+            )
+            .map((candidate) => [
+              candidate.agentSessionId as string,
+              candidate.descriptor.id
+            ])
+        )
+        const projected = projectWorkspaceAgentStoredSessions({
+          sessions: response.sessions,
+          expectedCwd: session.descriptor.cwd,
+          openSessionIds
+        })
+        if (!cursor) session.listedSessions.clear()
+        for (const candidate of projected) {
+          session.listedSessions.set(candidate.agentSessionId, {
+            cwd: candidate.cwd
+          })
         }
-      } catch (error) {
-        await closeSession(session, false)
-        throw error
+        return {
+          sessions: projected.map(({ cwd: _cwd, ...candidate }) => candidate),
+          nextCursor: response.nextCursor
+            ? normalizeWorkspaceAgentCursor(response.nextCursor)
+            : null,
+          canRestore: session.runtime.sessionCapabilities.loadSession ||
+            session.runtime.sessionCapabilities.resumeSession,
+          restoresHistory: session.runtime.sessionCapabilities.loadSession
+        }
+      } finally {
+        session.isListingSessions = false
+      }
+    },
+
+    async restoreSession(owner, request) {
+      const sourceSession = requireOwnedSession(owner, request?.sourceSessionId)
+      const agentSessionId = normalizeWorkspaceAgentId(request?.agentSessionId)
+      const listedSession = agentSessionId
+        ? sourceSession.listedSessions.get(agentSessionId)
+        : null
+      if (!agentSessionId || !listedSession) {
+        throw new Error('ACP session is not available in the current list')
+      }
+      const existing = [...sessions.values()].find((candidate) =>
+        candidate.owner.id === owner.id &&
+        candidate.agentSessionId === agentSessionId &&
+        !candidate.isClosed
+      )
+      if (existing) {
+        return {
+          status: 'already-open',
+          sessionId: existing.descriptor.id
+        }
+      }
+      if (
+        !sourceSession.runtime.sessionCapabilities.loadSession &&
+        !sourceSession.runtime.sessionCapabilities.resumeSession
+      ) {
+        throw new Error('ACP agent does not support restoring sessions')
+      }
+      const session = await createOwnedSession({
+        owner,
+        requestedPath: sourceSession.descriptor.workspaceRootPath,
+        cwd: listedSession.cwd,
+        openTarget: { kind: 'restore', agentSessionId },
+        captureReplay: true
+      })
+      const replayEvents = session.replayBuffer?.events ?? []
+      session.replayBuffer = null
+      return {
+        status: 'restored',
+        descriptor: copySessionDescriptor(session.descriptor),
+        replayEvents
       }
     },
 
@@ -195,7 +274,7 @@ export function createWorkspaceAgentService({
       updateSessionState(session, 'connecting')
       try {
         await session.runtime.authenticate(methodId)
-        await startSession(session, true)
+        await openSession(session, true)
       } catch (error) {
         if (error instanceof AcpAuthenticationRequiredError) {
           updateSessionState(session, 'auth-required')
@@ -324,26 +403,129 @@ export function createWorkspaceAgentService({
     }
   }
 
-  async function startSession(
+  async function createOwnedSession({
+    owner,
+    requestedPath,
+    cwd,
+    openTarget,
+    captureReplay
+  }: {
+    owner: AgentOwner
+    requestedPath: string
+    cwd: string
+    openTarget: OwnedAgentSession['openTarget']
+    captureReplay: boolean
+  }): Promise<OwnedAgentSession> {
+    const localSessionId = randomUUID()
+    let session: OwnedAgentSession | null = null
+    const runtime = await createRuntime({
+      cwd,
+      callbacks: {
+        onUpdate(update) {
+          if (session) handleSessionUpdate(session, update)
+        },
+        onUnexpectedExit(message) {
+          if (!session || session.isClosed) return
+          session.isPromptRunning = false
+          cancelPendingPermissions(session)
+          updateSessionState(session, 'error', formatError(message))
+        },
+        requestPermission(request) {
+          return session
+            ? requestSessionPermission(session, request)
+            : Promise.resolve({ outcome: { outcome: 'cancelled' } })
+        }
+      }
+    })
+    session = {
+      descriptor: {
+        id: localSessionId,
+        title: runtime.agentName,
+        workspaceRootPath: requestedPath,
+        cwd,
+        agentName: runtime.agentName,
+        protocolVersion: runtime.protocolVersion,
+        status: 'connecting',
+        authMethods: runtime.authMethods.flatMap(normalizeAuthMethod),
+        capabilities: { ...runtime.sessionCapabilities },
+        configOptions: [],
+        restoration: null
+      },
+      owner,
+      runtime,
+      agentSessionId:
+        openTarget.kind === 'restore' ? openTarget.agentSessionId : null,
+      openTarget,
+      isClosed: false,
+      isPromptRunning: false,
+      isConfigUpdating: false,
+      isListingSessions: false,
+      configOptions: [],
+      listedSessions: new Map(),
+      replayBuffer: captureReplay
+        ? createWorkspaceAgentReplayBuffer()
+        : null,
+      sequence: 0,
+      pendingPermissions: new Map()
+    }
+    addSession(session)
+    try {
+      await openSession(session, false)
+      finalizeSessionRestoration(session)
+      return session
+    } catch (error) {
+      await closeSession(session, false)
+      throw error
+    }
+  }
+
+  async function openSession(
     session: OwnedAgentSession,
     notifyConfig: boolean
   ): Promise<void> {
     try {
-      const configuration = await session.runtime.startSession(
-        session.descriptor.cwd
-      )
+      const opened = session.openTarget.kind === 'new'
+        ? await session.runtime.startSession(session.descriptor.cwd)
+        : await session.runtime.restoreSession(
+            session.openTarget.agentSessionId,
+            session.descriptor.cwd
+          )
+      session.agentSessionId = opened.sessionId
       updateSessionConfigOptions(
         session,
-        projectWorkspaceAgentConfigOptions(configuration.configOptions),
+        projectWorkspaceAgentConfigOptions(opened.configOptions),
         notifyConfig
       )
       updateSessionState(session, 'ready')
+      if (opened.restoration !== 'new') {
+        session.descriptor.restoration = {
+          mode: opened.restoration,
+          truncated: session.replayBuffer?.truncated ?? false
+        }
+        sendEvent(session, {
+          type: 'session-restoration',
+          restoration: session.descriptor.restoration
+        })
+      }
     } catch (error) {
       if (error instanceof AcpAuthenticationRequiredError) {
         updateSessionState(session, 'auth-required')
         return
       }
       throw error
+    }
+  }
+
+  function finalizeSessionRestoration(session: OwnedAgentSession): void {
+    const restoration = session.descriptor.restoration
+    const replayBuffer = session.replayBuffer
+    if (!restoration || !replayBuffer) return
+    restoration.truncated = replayBuffer.truncated
+    for (let index = replayBuffer.events.length - 1; index >= 0; index -= 1) {
+      const event = replayBuffer.events[index]
+      if (event?.type !== 'session-restoration') continue
+      event.restoration = { ...restoration }
+      break
     }
   }
 
@@ -454,6 +636,16 @@ export function registerWorkspaceAgentIpc(
       service.create(event.sender as WebContents, request)
   )
   ipcMain.handle(
+    WORKSPACE_AGENT_CHANNELS.listSessions,
+    (event, request: WorkspaceAgentListSessionsRequest) =>
+      service.listSessions(event.sender as WebContents, request)
+  )
+  ipcMain.handle(
+    WORKSPACE_AGENT_CHANNELS.restoreSession,
+    (event, request: WorkspaceAgentRestoreSessionRequest) =>
+      service.restoreSession(event.sender as WebContents, request)
+  )
+  ipcMain.handle(
     WORKSPACE_AGENT_CHANNELS.authenticate,
     (event, request: WorkspaceAgentAuthenticateRequest) =>
       service.authenticate(event.sender as WebContents, request)
@@ -492,12 +684,17 @@ function handleSessionUpdate(
   update: SessionUpdate
 ): void {
   switch (update.sessionUpdate) {
+    case 'user_message_chunk':
     case 'agent_message_chunk':
     case 'agent_thought_chunk':
       if (update.content.type !== 'text' || update.content.text.length === 0) return
       sendEvent(session, {
         type: 'message-chunk',
-        role: update.sessionUpdate === 'agent_message_chunk' ? 'agent' : 'thought',
+        role: update.sessionUpdate === 'user_message_chunk'
+          ? 'user'
+          : update.sessionUpdate === 'agent_message_chunk'
+            ? 'agent'
+            : 'thought',
         messageId: update.messageId ?? null,
         text: update.content.text.slice(0, MAX_EVENT_TEXT_LENGTH)
       })
@@ -621,13 +818,18 @@ function sendEvent(
   session: OwnedAgentSession,
   event: WorkspaceAgentEventPayload
 ): void {
-  if (session.owner.isDestroyed()) return
   session.sequence += 1
-  session.owner.send(WORKSPACE_AGENT_CHANNELS.event, {
+  const nextEvent = {
     ...event,
     sessionId: session.descriptor.id,
     sequence: session.sequence
-  })
+  } as WorkspaceAgentEvent
+  if (session.replayBuffer) {
+    appendWorkspaceAgentReplayEvent(session.replayBuffer, nextEvent)
+    return
+  }
+  if (session.owner.isDestroyed()) return
+  session.owner.send(WORKSPACE_AGENT_CHANNELS.event, nextEvent)
 }
 
 function normalizeAuthMethod(
@@ -641,6 +843,20 @@ function normalizeAuthMethod(
         description: method.description?.slice(0, MAX_EVENT_TEXT_LENGTH) ?? null
       }]
     : []
+}
+
+function copySessionDescriptor(
+  descriptor: WorkspaceAgentSessionDescriptor
+): WorkspaceAgentSessionDescriptor {
+  return {
+    ...descriptor,
+    authMethods: descriptor.authMethods.map((method) => ({ ...method })),
+    capabilities: { ...descriptor.capabilities },
+    configOptions: [...descriptor.configOptions],
+    restoration: descriptor.restoration
+      ? { ...descriptor.restoration }
+      : null
+  }
 }
 
 async function createPromptContent(

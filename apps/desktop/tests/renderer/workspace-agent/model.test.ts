@@ -18,7 +18,13 @@ const descriptor: WorkspaceAgentSessionDescriptor = {
   protocolVersion: 1,
   status: 'ready',
   authMethods: [],
-  configOptions: []
+  capabilities: {
+    listSessions: true,
+    loadSession: true,
+    resumeSession: true
+  },
+  configOptions: [],
+  restoration: null
 }
 
 type WorkspaceAgentEventPayload =
@@ -124,6 +130,32 @@ describe('workspace agent view model', () => {
     expect(state.configOptions).toEqual([
       expect.objectContaining({ id: 'model', currentValue: 'deep' })
     ])
+  })
+
+  test('replays restored user messages and restoration provenance', () => {
+    let state = createWorkspaceAgentViewState(descriptor)
+    state = apply(state, {
+      type: 'message-chunk',
+      role: 'user',
+      messageId: 'user-1',
+      text: 'Continue the report.'
+    }, 1)
+    state = apply(state, {
+      type: 'session-restoration',
+      restoration: { mode: 'loaded', truncated: true }
+    }, 2)
+
+    expect(state.transcript).toEqual([
+      expect.objectContaining({
+        role: 'user',
+        messageId: 'user-1',
+        text: 'Continue the report.'
+      })
+    ])
+    expect(state.restoration).toEqual({
+      mode: 'loaded',
+      truncated: true
+    })
   })
 })
 

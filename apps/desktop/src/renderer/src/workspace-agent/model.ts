@@ -6,6 +6,7 @@ import type {
   WorkspaceAgentPlanEntry,
   WorkspaceAgentSessionConfigOption,
   WorkspaceAgentSessionDescriptor,
+  WorkspaceAgentSessionRestoration,
   WorkspaceAgentSessionStatus,
   WorkspaceAgentToolKind,
   WorkspaceAgentToolStatus
@@ -52,6 +53,7 @@ export interface WorkspaceAgentViewState {
   error: string | null
   stopReason: string | null
   configOptions: WorkspaceAgentSessionConfigOption[]
+  restoration: WorkspaceAgentSessionRestoration | null
   plan: WorkspaceAgentPlanEntry[]
   usage: {
     used: number
@@ -82,6 +84,7 @@ export function createWorkspaceAgentViewState(
     error: null,
     stopReason: null,
     configOptions: descriptor.configOptions,
+    restoration: descriptor.restoration,
     plan: [],
     usage: null,
     transcript: []
@@ -126,6 +129,8 @@ export function reduceWorkspaceAgentView(
       }
     case 'config-options':
       return { ...nextBase, configOptions: event.options }
+    case 'session-restoration':
+      return { ...nextBase, restoration: event.restoration }
     case 'user-message':
       return {
         ...nextBase,
