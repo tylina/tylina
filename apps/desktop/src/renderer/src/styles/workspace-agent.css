@@ -156,6 +156,61 @@
   line-height: 1.55;
 }
 
+.workspaceAgentPromptStarters {
+  display: grid;
+  width: min(100%, 300px);
+  gap: 5px;
+  margin-top: 16px;
+}
+
+.workspaceAgentPromptStarters > button {
+  display: grid;
+  min-width: 0;
+  min-height: 35px;
+  grid-template-columns: 24px minmax(0, 1fr);
+  align-items: center;
+  gap: 7px;
+  padding: 4px 8px 4px 5px;
+  border: 0.5px solid var(--tylina-border-subtle);
+  border-radius: 8px;
+  color: var(--tylina-text-secondary);
+  font: inherit;
+  font-size: 10px;
+  text-align: left;
+  background: color-mix(in srgb, var(--tylina-surface-raised) 78%, transparent);
+  cursor: pointer;
+  transition:
+    border-color 100ms ease,
+    color 100ms ease,
+    background-color 100ms ease;
+}
+
+.workspaceAgentPromptStarters > button > span:first-child {
+  display: inline-grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border-radius: 6px;
+  color: var(--tylina-accent);
+  background: color-mix(in srgb, var(--tylina-accent) 8%, transparent);
+}
+
+.workspaceAgentPromptStarters > button:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--tylina-accent) 26%, var(--tylina-border));
+  color: var(--tylina-text);
+  background: var(--tylina-surface-hover);
+}
+
+.workspaceAgentPromptStarters > button:focus-visible {
+  outline: 1px solid var(--tylina-border-focus);
+  outline-offset: 1px;
+}
+
+.workspaceAgentPromptStarters > button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
 .workspaceAgentLoading,
 .workspaceAgentError {
   display: flex;
@@ -587,7 +642,7 @@ details:not([open]) > summary .workspaceAgentDisclosure {
 .workspaceAgentComposerContexts {
   display: grid;
   grid-column: 1 / -1;
-  max-height: 126px;
+  max-height: 154px;
   margin: 0 -1px;
   padding-bottom: 4px;
   overflow-x: hidden;
@@ -595,6 +650,201 @@ details:not([open]) > summary .workspaceAgentDisclosure {
   border-bottom: 0.5px solid var(--tylina-border-subtle);
   scrollbar-color: var(--tylina-scrollbar) transparent;
   scrollbar-width: thin;
+}
+
+.workspaceAgentDocumentContext {
+  display: grid;
+  min-width: 0;
+  padding: 0 1px 3px;
+  border-bottom: 0.5px solid var(--tylina-border-subtle);
+}
+
+.workspaceAgentDocumentContextHeader {
+  display: flex;
+  min-width: 0;
+  min-height: 27px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 3px 1px;
+}
+
+.workspaceAgentDocumentContextHeader > span {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.workspaceAgentDocumentContextHeader strong {
+  flex: none;
+  color: var(--tylina-text-secondary);
+  font-size: 8px;
+  font-weight: 640;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.workspaceAgentDocumentContextHeader small {
+  overflow: hidden;
+  color: var(--tylina-text-faint);
+  font-size: 8px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspaceAgentDocumentContextHeader > button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 5px;
+  border: 0;
+  border-radius: 5px;
+  color: var(--tylina-text-muted);
+  font: inherit;
+  font-size: 8px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.workspaceAgentDocumentContextHeader > button:hover:not(:disabled) {
+  color: var(--tylina-text);
+  background: var(--tylina-surface-hover);
+}
+
+.workspaceAgentDocumentContextEntry {
+  display: grid;
+  min-width: 0;
+  min-height: 32px;
+  grid-template-columns: 25px minmax(0, 1fr) 24px;
+  align-items: center;
+  gap: 7px;
+  padding: 2px 3px 2px 0;
+  border-radius: 7px;
+}
+
+.workspaceAgentDocumentContextEntry:hover {
+  background: color-mix(in srgb, var(--tylina-surface-hover) 68%, transparent);
+}
+
+.workspaceAgentDocumentContextEntry > span:first-child {
+  display: inline-grid;
+  width: 25px;
+  height: 25px;
+  place-items: center;
+  border-radius: 7px;
+  color: var(--tylina-accent);
+  background: color-mix(in srgb, var(--tylina-accent) 8%, transparent);
+}
+
+.workspaceAgentDocumentContextEntry > span:nth-child(2),
+.workspaceAgentDocumentContextIssue > span {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.workspaceAgentDocumentContextEntry strong,
+.workspaceAgentDocumentContextEntry small,
+.workspaceAgentDocumentContextIssue strong,
+.workspaceAgentDocumentContextIssue small {
+  overflow: hidden;
+  line-height: 1.15;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspaceAgentDocumentContextEntry strong,
+.workspaceAgentDocumentContextIssue strong {
+  color: var(--tylina-text-secondary);
+  font-size: 9px;
+  font-weight: 580;
+}
+
+.workspaceAgentDocumentContextEntry small,
+.workspaceAgentDocumentContextIssue small {
+  color: var(--tylina-text-faint);
+  font-size: 8px;
+}
+
+.workspaceAgentDocumentContextEntry > button {
+  display: inline-grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  color: transparent;
+  background: transparent;
+  cursor: pointer;
+}
+
+.workspaceAgentDocumentContextEntry:hover > button,
+.workspaceAgentDocumentContextEntry > button:focus-visible {
+  color: var(--tylina-text-faint);
+}
+
+.workspaceAgentDocumentContextEntry > button:hover:not(:disabled) {
+  color: var(--tylina-text);
+  background: var(--tylina-surface-hover);
+}
+
+.workspaceAgentDocumentContextUpdate {
+  display: grid;
+  min-width: 0;
+  min-height: 36px;
+  grid-template-columns: 24px minmax(0, 1fr);
+  align-items: center;
+  gap: 7px;
+  margin: 2px 2px 4px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 7px;
+  color: var(--tylina-accent);
+  text-align: left;
+  background: color-mix(in srgb, var(--tylina-accent) 8%, transparent);
+  cursor: pointer;
+}
+
+.workspaceAgentDocumentContextUpdate > svg {
+  justify-self: center;
+}
+
+.workspaceAgentDocumentContextUpdate > span {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.workspaceAgentDocumentContextUpdate strong {
+  font-size: 9px;
+  font-weight: 600;
+}
+
+.workspaceAgentDocumentContextUpdate small {
+  color: color-mix(in srgb, var(--tylina-accent) 72%, var(--tylina-text-muted));
+  font-size: 8px;
+}
+
+.workspaceAgentDocumentContextUpdate:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--tylina-accent) 13%, transparent);
+}
+
+.workspaceAgentDocumentContextIssue {
+  display: grid;
+  min-width: 0;
+  min-height: 32px;
+  grid-template-columns: 25px minmax(0, 1fr);
+  align-items: center;
+  gap: 7px;
+  padding: 2px 3px 2px 0;
+  color: var(--tylina-danger);
+}
+
+.workspaceAgentDocumentContextIssue > svg {
+  justify-self: center;
 }
 
 .workspaceAgentComposerContext {

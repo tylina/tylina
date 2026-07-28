@@ -27,6 +27,9 @@ import {
   clampAgentDockWidth,
   createDefaultAgentDockWidth
 } from './dock-model'
+import type {
+  WorkspaceAgentDocumentContext
+} from './document-context-model'
 import {
   WorkspaceAgentSurface,
   type WorkspaceAgentContextRequest
@@ -39,6 +42,7 @@ export function WorkspaceAgentDock({
   selectionContext,
   openRequestId,
   workspaceAttachmentCandidates,
+  documentContext,
   workspaceRootPath,
   isOpen,
   isSuppressed,
@@ -49,6 +53,7 @@ export function WorkspaceAgentDock({
   selectionContext?: WorkspaceAgentSelectionAttachment | null
   openRequestId: number
   workspaceAttachmentCandidates: WorkspaceAgentAttachmentCandidate[]
+  documentContext?: WorkspaceAgentDocumentContext | null
   workspaceRootPath: string
   isOpen: boolean
   isSuppressed: boolean
@@ -164,6 +169,7 @@ export function WorkspaceAgentDock({
           api={api}
           workspaceRootPath={workspaceRootPath}
           workspaceAttachmentCandidates={workspaceAttachmentCandidates}
+          documentContext={documentContext}
           isActive={isOpen}
           isVisible={visible}
           newConversationRequest={newConversationRequest}

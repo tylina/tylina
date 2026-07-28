@@ -26,6 +26,9 @@ import { WorkspaceAgentDock } from '../workspace-agent/dock'
 import type {
   WorkspaceAgentAttachmentCandidate
 } from '../workspace-agent/attachments'
+import type {
+  WorkspaceAgentDocumentContext
+} from '../workspace-agent/document-context-model'
 import {
   clampTerminalPanelHeight,
   clampTerminalPanelWidth,
@@ -53,6 +56,7 @@ export function ConnectedWorkspaceTerminalLayout({
   agentSelectionContext,
   agentOpenRequestId = 0,
   workspaceAgentAttachmentCandidates = [],
+  workspaceAgentDocumentContext,
   workspaceRootPath,
   resolvedTheme,
   onOpenChange,
@@ -67,6 +71,7 @@ export function ConnectedWorkspaceTerminalLayout({
   agentSelectionContext?: WorkspaceAgentSelectionAttachment | null
   agentOpenRequestId?: number
   workspaceAgentAttachmentCandidates?: WorkspaceAgentAttachmentCandidate[]
+  workspaceAgentDocumentContext?: WorkspaceAgentDocumentContext | null
   workspaceRootPath: string
   resolvedTheme: 'light' | 'dark'
   onOpenChange?: (isOpen: boolean) => void
@@ -519,6 +524,7 @@ export function ConnectedWorkspaceTerminalLayout({
           selectionContext={agentSelectionContext}
           openRequestId={agentOpenRequestId}
           workspaceAttachmentCandidates={workspaceAgentAttachmentCandidates}
+          documentContext={workspaceAgentDocumentContext}
           workspaceRootPath={workspaceRootPath}
           isOpen={isAgentOpen}
           isSuppressed={isMaximized}

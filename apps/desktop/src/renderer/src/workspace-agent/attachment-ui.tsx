@@ -1,0 +1,118 @@
+import {
+  IconFile,
+  IconFilePencil,
+  IconFolder,
+  IconX
+} from '@tabler/icons-react'
+import type { JSX } from 'react'
+
+import { createWorkspacePathBasename } from '../../../shared/workspace-path'
+import type {
+  WorkspaceAgentAttachmentSummary,
+  WorkspaceAgentPromptAttachment
+} from '../../../shared/workspace-agent'
+import { useI18n } from '../app/locale'
+
+export function AgentComposerAttachment({
+  attachment,
+  onRemove
+}: {
+  attachment: WorkspaceAgentPromptAttachment
+  onRemove(): void
+}): JSX.Element {
+  const { t } = useI18n()
+  const isSelection = attachment.kind === 'selection'
+  const path = isSelection ? attachment.filePath : attachment.path
+  const name = createWorkspacePathBasename(path) || path
+  const detail = isSelection
+    ? createSelectionPreview(attachment.source)
+    : `${attachment.path} · ${
+        t(attachment.entryKind === 'folder'
+          ? 'agent.attachmentFolder'
+          : 'agent.attachmentFile')
+      }`
+  return (
+    <div className="workspaceAgentComposerContext" data-kind={attachment.kind}>
+      <span className="workspaceAgentComposerContextIcon" aria-hidden="true">
+        <AgentAttachmentIcon attachment={attachment} size={14} />
+      </span>
+      <span className="workspaceAgentComposerContextText">
+        <strong>
+          {isSelection ? formatSelectionLocation(attachment, t) : name}
+        </strong>
+        <small>{detail}</small>
+      </span>
+      <button
+        type="button"
+        aria-label={t('agent.removeAttachment', { name })}
+        title={t('agent.removeAttachment', { name })}
+        onClick={onRemove}
+      >
+        <IconX size={13} stroke={1.8} aria-hidden="true" />
+      </button>
+    </div>
+  )
+}
+
+export function AgentAttachmentIcon({
+  attachment,
+  size
+}: {
+  attachment: WorkspaceAgentPromptAttachment | WorkspaceAgentAttachmentSummary
+  size: number
+}): JSX.Element {
+  if (attachment.kind === 'selection') {
+    return <IconFilePencil size={size} stroke={1.7} />
+  }
+  return attachment.entryKind === 'folder'
+    ? <IconFolder size={size} stroke={1.7} />
+    : <IconFile size={size} stroke={1.7} />
+}
+
+export function formatSelectionLocation(
+  context: {
+    filePath: string
+    startLine: number
+    endLine: number
+  },
+  t: ReturnType<typeof useI18n>['t']
+): string {
+  const fileName = createWorkspacePathBasename(context.filePath) || context.filePath
+  return context.startLine === context.endLine
+    ? t('agent.selectionLocationLine', {
+        file: fileName,
+        line: context.startLine
+      })
+    : t('agent.selectionLocationLines', {
+        file: fileName,
+        start: context.startLine,
+        end: context.endLine
+      })
+}
+
+export function createAttachmentKey(
+  attachment: WorkspaceAgentPromptAttachment | WorkspaceAgentAttachmentSummary
+): string {
+  return attachment.kind === 'selection'
+    ? `${attachment.kind}:${attachment.filePath}:${attachment.startLine}:${
+        attachment.endLine
+      }`
+    : `${attachment.kind}:${attachment.entryKind}:${attachment.path}`
+}
+
+function createSelectionPreview(source: string): string {
+  let lineStart = 0
+  while (lineStart <= source.length) {
+    const lineEnd = source.indexOf('\n', lineStart)
+    const line = source.slice(
+      lineStart,
+      lineEnd < 0 ? source.length : lineEnd
+    ).trim()
+    if (line.length > 0) {
+      return line.length <= 90 ? line : `${line.slice(0, 89)}…`
+    }
+    if (lineEnd < 0) break
+    lineStart = lineEnd + 1
+  }
+  return ''
+}

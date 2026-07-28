@@ -262,6 +262,180 @@ describe('workspace agent runtime', () => {
       .toContain('chapters/one.typ')
   })
 
+  test('keeps visible session document context across prompts and sends it explicitly', async () => {
+    const fixture = createAgentApiFixture()
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    roots.push(root)
+    const documentContext = createDocumentContext({
+      entries: [{
+        path: 'main.typ',
+        name: 'main.typ',
+        roles: ['main', 'active']
+      }]
+    })
+
+    await act(async () => {
+      root.render(
+        <WorkspaceAgentSurface
+          api={fixture.api}
+          workspaceRootPath="/workspace"
+          documentContext={documentContext}
+          isActive
+          isVisible
+          newConversationRequest={0}
+          onStatusChange={vi.fn()}
+        />
+      )
+    })
+    await vi.waitFor(() => expect(fixture.api.create).toHaveBeenCalledOnce())
+
+    expect(container.querySelector(
+      '[data-agent-document-context-entry="main.typ"]'
+    )?.textContent).toContain('Main and active file')
+
+    const textarea = container.querySelector('textarea') as HTMLTextAreaElement
+    act(() => {
+      setTextareaValue(textarea, 'Review this document')
+      textarea.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'Enter',
+        bubbles: true
+      }))
+    })
+    await vi.waitFor(() => expect(fixture.api.prompt).toHaveBeenCalledWith({
+      sessionId: 'agent-1',
+      prompt: 'Review this document',
+      attachments: [{
+        kind: 'workspace-entry',
+        path: 'main.typ',
+        entryKind: 'file'
+      }]
+    }))
+    expect(container.querySelector(
+      '[data-agent-document-context-entry="main.typ"]'
+    )).not.toBeNull()
+
+    const remove = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="Remove main.typ from current document context"]'
+    )
+    act(() => remove?.click())
+    expect(container.querySelector(
+      '[data-agent-document-context-entry="main.typ"]'
+    )).toBeNull()
+    act(() => {
+      setTextareaValue(textarea, 'Answer without the document')
+      textarea.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'Enter',
+        bubbles: true
+      }))
+    })
+    await vi.waitFor(() => expect(fixture.api.prompt).toHaveBeenNthCalledWith(2, {
+      sessionId: 'agent-1',
+      prompt: 'Answer without the document'
+    }))
+
+    const restore = Array.from(container.querySelectorAll('button')).find(
+      (button) => button.textContent === 'Restore'
+    ) as HTMLButtonElement
+    act(() => restore.click())
+    expect(container.querySelector(
+      '[data-agent-document-context-entry="main.typ"]'
+    )).not.toBeNull()
+  })
+
+  test('does not silently replace a session document context when the active file changes', async () => {
+    const fixture = createAgentApiFixture()
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    roots.push(root)
+    const render = (activePath: string) => (
+      <WorkspaceAgentSurface
+        api={fixture.api}
+        workspaceRootPath="/workspace"
+        documentContext={createDocumentContext({
+          entries: [{
+            path: 'main.typ',
+            name: 'main.typ',
+            roles: ['main']
+          }, {
+            path: activePath,
+            name: activePath,
+            roles: ['active']
+          }]
+        })}
+        isActive
+        isVisible
+        newConversationRequest={0}
+        onStatusChange={vi.fn()}
+      />
+    )
+
+    await act(async () => root.render(render('chapters/one.typ')))
+    await vi.waitFor(() => expect(fixture.api.create).toHaveBeenCalledOnce())
+    act(() => root.render(render('chapters/two.typ')))
+
+    expect(container.querySelector(
+      '[data-agent-document-context-entry="chapters/one.typ"]'
+    )).not.toBeNull()
+    expect(container.querySelector(
+      '[data-agent-document-context-entry="chapters/two.typ"]'
+    )).toBeNull()
+    const update = container.querySelector<HTMLButtonElement>(
+      '[data-agent-document-context-update]'
+    )
+    expect(update).not.toBeNull()
+
+    act(() => update?.click())
+    expect(container.querySelector(
+      '[data-agent-document-context-entry="chapters/one.typ"]'
+    )).toBeNull()
+    expect(container.querySelector(
+      '[data-agent-document-context-entry="chapters/two.typ"]'
+    )).not.toBeNull()
+  })
+
+  test('uses empty-state examples as editable prompt starters without submitting', async () => {
+    const fixture = createAgentApiFixture()
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    roots.push(root)
+
+    await act(async () => {
+      root.render(
+        <WorkspaceAgentSurface
+          api={fixture.api}
+          workspaceRootPath="/workspace"
+          documentContext={createDocumentContext({
+            documentState: 'content',
+            entries: [{
+              path: 'main.typ',
+              name: 'main.typ',
+              roles: ['main', 'active']
+            }]
+          })}
+          isActive
+          isVisible
+          newConversationRequest={0}
+          onStatusChange={vi.fn()}
+        />
+      )
+    })
+    await vi.waitFor(() => expect(fixture.api.create).toHaveBeenCalledOnce())
+
+    const starter = container.querySelector<HTMLButtonElement>(
+      '[data-agent-prompt-starter="summarize-document"]'
+    )
+    const textarea = container.querySelector('textarea') as HTMLTextAreaElement
+    act(() => starter?.click())
+
+    expect(textarea.value).toBe('Summarize this document and identify the key points.')
+    expect(document.activeElement).toBe(textarea)
+    expect(fixture.api.prompt).not.toHaveBeenCalled()
+  })
+
   test('keeps the current draft when a foreign workspace item is dropped', async () => {
     const fixture = createAgentApiFixture()
     const container = document.createElement('div')
@@ -478,6 +652,34 @@ function createAgentApiFixture(): {
         await new Promise((resolve) => window.requestAnimationFrame(resolve))
       })
     }
+  }
+}
+
+function createDocumentContext({
+  documentState = 'content',
+  entries
+}: {
+  documentState?: 'blank' | 'content' | 'unknown'
+  entries: Array<{
+    path: string
+    name: string
+    roles: Array<'main' | 'active'>
+  }>
+}) {
+  return {
+    workspaceRootPath: '/workspace',
+    workspaceName: 'workspace',
+    documentState,
+    entries: entries.map((entry) => ({
+      attachment: {
+        kind: 'workspace-entry' as const,
+        path: entry.path,
+        entryKind: 'file' as const
+      },
+      name: entry.name,
+      roles: entry.roles
+    })),
+    issues: []
   }
 }
 

@@ -98,7 +98,7 @@ export function filterWorkspaceAgentAttachmentCandidates(
   )
 }
 
-function isSameWorkspaceAgentAttachment(
+export function isSameWorkspaceAgentAttachment(
   left: WorkspaceAgentPromptAttachment,
   right: WorkspaceAgentPromptAttachment
 ): boolean {

@@ -155,11 +155,23 @@ renderer 不读取文件附件内容，也不持有通用文件系统能力。
 已有 session root 与当前 workspace 不同时不允许选择，
 不能把当前相对路径解释到旧 session cwd。
 
+Renderer 还从同一个 typed workspace model 投影 main file、active file 与可用状态，
+在 ACP session 创建时保存一份仅含 workspace-relative 身份的会话上下文。
+Main 与 active 指向同一文件时合并角色；
+source contents、render revision 和磁盘副本不进入这份会话状态。
+当前 workspace 的 main/active 身份后来变化时，
+renderer 只显示显式更新动作，不能自动迁移已有会话上下文。
+用户移除或恢复条目只改变后续 prompt 的附件集合，
+不回写 workspace、canonical source 或已经发送的 transcript。
+
 Main 再次校验 attachment kind、相对路径、行范围与 source size。
 Selection snapshot 标记为不可信文档内容，与用户 prompt 分别作为 ACP text content block 发送。
 File/folder attachment 必须在会话原始 cwd 中重新解析并验证 containment、存在性与类型，
 随后才以标准 file URI 的 ACP resource link 发送；
 renderer 提供的绝对路径不能成为 attachment authority。
+当前文档条目复用相同 file attachment 和 main 校验边界；
+renderer 的 main/active 标签只用于可见 provenance，
+不能绕过会话 cwd、containment、存在性或类型验证。
 回到 renderer 的 user-message event 只含文件、行范围与字符数，
 或 workspace-relative 条目摘要；
 不回传 selection source，也不把附件提升为第二份 canonical state。

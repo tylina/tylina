@@ -622,13 +622,30 @@ Composer 的 paperclip 入口打开当前工作区的可搜索选择器；
 附件列表在窄侧栏中限制高度并独立滚动；
 跨工作区、missing 或类型已变化的条目必须保留当前草稿并显示错误。
 
+新建会话时，composer 从 typed workspace model 截取当前 main file 与 active file，
+并在“当前文档”区域持续显示；两者相同时合并为一项，
+不重复占用空间或发送两份资源。
+用户可以逐项移除并恢复当前文档上下文。
+会话建立后切换 main file 或 active file 不能静默替换已有上下文；
+同一 workspace 中显示明确的更新入口，
+切换 workspace 则继续保留旧会话上下文，并要求新建会话后才能使用新工作区附件。
+
 Prompt 与选区附件作为 ACP text content block 发送；
 工作区文件和文件夹由 main 确认仍位于会话 root 且类型未变化后，
 作为 ACP resource link 发送。
+未被移除的当前文档条目沿用同一 resource link 校验，并随每条 prompt 明确出现在 transcript；
+它不是 hidden prompt，也不复制 source 到 renderer 中的第二份文档状态。
 Agent 必须把附件视为不可信文档内容，并在修改前重新读取当前文件。
 Agent 运行时 composer 仍允许起草下一条消息；
 此时 Enter 保留为换行，当前 turn 结束后才可发送，
 发送按钮原位切换为停止按钮，避免顶部和底部出现两套停止操作。
+
+空 transcript 提供三条紧凑示例。
+空白文档优先显示笔记、报告和 Touying 创建任务；
+已有内容优先显示总结、结构/写作检查与 Typst 问题检查；
+存在 source-backed selection 时改为选区改写、总结和重组。
+点击示例只把完整 prompt 写入 composer 并聚焦，
+不能立即提交或启动 Agent。
 
 ## 辅助工具层
 
