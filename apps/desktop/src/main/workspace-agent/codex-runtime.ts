@@ -9,6 +9,8 @@ import {
   type ContentBlock,
   type RequestPermissionRequest,
   type RequestPermissionResponse,
+  type SessionConfigOption,
+  type SessionModeState,
   type SessionUpdate,
   type StopReason
 } from '@agentclientprotocol/sdk'
@@ -20,6 +22,12 @@ import { Readable, Writable } from 'node:stream'
 const START_TIMEOUT_MS = 20_000
 const CLOSE_TIMEOUT_MS = 2_000
 const MAX_STDERR_LENGTH = 16 * 1024
+const LEGACY_MODE_CONFIG_ID = 'mode'
+
+export interface AcpSessionConfiguration {
+  configOptions: SessionConfigOption[]
+  source: 'config-options' | 'legacy-modes' | 'none'
+}
 
 export interface CodexAcpRuntimeCallbacks {
   onUpdate(update: SessionUpdate): void
@@ -34,7 +42,11 @@ export interface CodexAcpRuntime {
   readonly protocolVersion: number
   readonly authMethods: AuthMethod[]
   authenticate(methodId: string): Promise<void>
-  startSession(cwd: string): Promise<void>
+  startSession(cwd: string): Promise<AcpSessionConfiguration>
+  setConfigOption(
+    configId: string,
+    value: string | boolean
+  ): Promise<AcpSessionConfiguration>
   prompt(content: ContentBlock[]): Promise<StopReason>
   cancel(): Promise<void>
   close(): Promise<void>
@@ -88,6 +100,11 @@ export async function createCodexAcpRuntime({
   let didReportUnexpectedExit = false
   let acpSessionId: string | null = null
   let agentCapabilities: AgentCapabilities = {}
+  let sessionConfiguration: AcpSessionConfiguration = {
+    configOptions: [],
+    source: 'none'
+  }
+  let legacyModes: SessionModeState | null = null
 
   child.stderr.on('data', (data: Buffer | string) => {
     stderr = `${stderr}${String(data)}`.slice(-MAX_STDERR_LENGTH)
@@ -98,7 +115,30 @@ export async function createCodexAcpRuntime({
       callbacks.requestPermission(params)
     )
     .onNotification(methods.client.session.update, ({ params }) => {
-      if (params.sessionId === acpSessionId) callbacks.onUpdate(params.update)
+      if (params.sessionId !== acpSessionId) return
+      if (params.update.sessionUpdate === 'config_option_update') {
+        sessionConfiguration = {
+          configOptions: params.update.configOptions,
+          source: 'config-options'
+        }
+        legacyModes = null
+      } else if (
+        params.update.sessionUpdate === 'current_mode_update' &&
+        sessionConfiguration.source === 'legacy-modes' &&
+        legacyModes
+      ) {
+        legacyModes = {
+          ...legacyModes,
+          currentModeId: params.update.currentModeId
+        }
+        sessionConfiguration = createLegacyModeConfiguration(legacyModes)
+        callbacks.onUpdate({
+          sessionUpdate: 'config_option_update',
+          configOptions: sessionConfiguration.configOptions
+        })
+        return
+      }
+      callbacks.onUpdate(params.update)
     })
   const output = Writable.toWeb(child.stdin) as WritableStream<Uint8Array>
   const input = Readable.toWeb(child.stdout) as ReadableStream<Uint8Array>
@@ -118,7 +158,13 @@ export async function createCodexAcpRuntime({
       Promise.race([
         connection.agent.request(methods.agent.initialize, {
           protocolVersion: PROTOCOL_VERSION,
-          clientCapabilities: {},
+          clientCapabilities: {
+            session: {
+              configOptions: {
+                boolean: {}
+              }
+            }
+          },
           clientInfo: {
             name: 'tylina',
             title: 'Tylina',
@@ -153,10 +199,51 @@ export async function createCodexAcpRuntime({
             'ACP session initialization timed out'
           )
           acpSessionId = session.sessionId
+          legacyModes = session.modes ?? null
+          sessionConfiguration = createSessionConfiguration(
+            session.configOptions,
+            legacyModes
+          )
+          return sessionConfiguration
         } catch (error) {
           if (isAuthenticationRequired(error)) throw new AcpAuthenticationRequiredError()
           throw error
         }
+      },
+
+      async setConfigOption(configId, value) {
+        if (!acpSessionId) throw new Error('ACP session is not ready')
+        if (
+          sessionConfiguration.source === 'legacy-modes' &&
+          configId === LEGACY_MODE_CONFIG_ID &&
+          typeof value === 'string' &&
+          legacyModes
+        ) {
+          await connection.agent.request(methods.agent.session.setMode, {
+            sessionId: acpSessionId,
+            modeId: value
+          })
+          legacyModes = { ...legacyModes, currentModeId: value }
+          sessionConfiguration = createLegacyModeConfiguration(legacyModes)
+          return sessionConfiguration
+        }
+        const response = await connection.agent.request(
+          methods.agent.session.setConfigOption,
+          typeof value === 'boolean'
+            ? {
+                sessionId: acpSessionId,
+                configId,
+                type: 'boolean',
+                value
+              }
+            : { sessionId: acpSessionId, configId, value }
+        )
+        legacyModes = null
+        sessionConfiguration = {
+          configOptions: response.configOptions,
+          source: 'config-options'
+        }
+        return sessionConfiguration
       },
 
       async prompt(content) {
@@ -210,6 +297,39 @@ export async function createCodexAcpRuntime({
     connection.close()
     if (child.exitCode === null && child.signalCode === null) child.kill()
     throw error
+  }
+}
+
+function createSessionConfiguration(
+  configOptions: SessionConfigOption[] | null | undefined,
+  modes: SessionModeState | null
+): AcpSessionConfiguration {
+  if (configOptions && configOptions.length > 0) {
+    return { configOptions, source: 'config-options' }
+  }
+  return modes
+    ? createLegacyModeConfiguration(modes)
+    : { configOptions: [], source: 'none' }
+}
+
+function createLegacyModeConfiguration(
+  modes: SessionModeState
+): AcpSessionConfiguration {
+  return {
+    source: 'legacy-modes',
+    configOptions: [{
+      id: LEGACY_MODE_CONFIG_ID,
+      name: 'Mode',
+      description: 'Session mode',
+      category: 'mode',
+      type: 'select',
+      currentValue: modes.currentModeId,
+      options: modes.availableModes.map((mode) => ({
+        value: mode.id,
+        name: mode.name,
+        description: mode.description
+      }))
+    }]
   }
 }
 

@@ -1,0 +1,317 @@
+.workspaceAgentComposer {
+  position: relative;
+}
+
+.workspaceAgentSessionConfig {
+  display: flex;
+  min-width: 0;
+  grid-column: 1 / -1;
+  align-items: center;
+  margin: 0 -1px -1px;
+  padding-top: 3px;
+  border-top: 0.5px solid var(--tylina-border-subtle);
+}
+
+.workspaceAgentSessionConfigSummary {
+  display: grid;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 25px;
+  grid-template-columns: auto minmax(0, auto) auto;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 6px 2px 4px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 6px;
+  color: var(--tylina-text-muted);
+  font: inherit;
+  font-size: 8px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.workspaceAgentSessionConfigSummary > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspaceAgentSessionConfigSummary:hover:not(:disabled),
+.workspaceAgentSessionConfig[data-open='true']
+  .workspaceAgentSessionConfigSummary {
+  color: var(--tylina-text-secondary);
+  background: var(--tylina-surface-hover);
+}
+
+.workspaceAgentSessionConfigSummary:focus-visible,
+.workspaceAgentSessionConfigPopover button:focus-visible,
+.workspaceAgentSessionConfigPopover select:focus-visible {
+  outline: 1px solid var(--tylina-border-focus);
+  outline-offset: 1px;
+}
+
+.workspaceAgentSessionConfigSummary:disabled {
+  opacity: 0.52;
+  cursor: default;
+}
+
+.workspaceAgentSessionConfigChevron {
+  transition: transform 120ms ease;
+}
+
+.workspaceAgentSessionConfig[data-open='true']
+  .workspaceAgentSessionConfigChevron {
+  transform: rotate(180deg);
+}
+
+.workspaceAgentSessionConfigPopover {
+  position: absolute;
+  z-index: 22;
+  right: 0;
+  bottom: calc(100% + 7px);
+  left: 0;
+  display: grid;
+  max-height: min(430px, calc(100vh - 96px));
+  overflow: hidden;
+  border: 0.5px solid var(--tylina-border);
+  border-radius: 12px;
+  color: var(--tylina-text);
+  background: color-mix(
+    in srgb,
+    var(--tylina-surface-raised) 96%,
+    transparent
+  );
+  box-shadow:
+    0 18px 44px rgb(0 0 0 / 14%),
+    0 2px 8px rgb(0 0 0 / 8%);
+  backdrop-filter: blur(18px);
+  transform-origin: bottom center;
+  animation: workspace-agent-config-enter 120ms ease-out;
+}
+
+.workspaceAgentSessionConfigPopover > header {
+  display: flex;
+  min-width: 0;
+  min-height: 48px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 8px 7px 11px;
+  border-bottom: 0.5px solid var(--tylina-border-subtle);
+}
+
+.workspaceAgentSessionConfigPopover > header > span {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.workspaceAgentSessionConfigPopover > header strong,
+.workspaceAgentSessionConfigPopover > header small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspaceAgentSessionConfigPopover > header strong {
+  font-size: 11px;
+  font-weight: 630;
+}
+
+.workspaceAgentSessionConfigPopover > header small {
+  color: var(--tylina-text-faint);
+  font-size: 8px;
+}
+
+.workspaceAgentSessionConfigPopover > header > button {
+  display: inline-grid;
+  flex: none;
+  width: 27px;
+  height: 27px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  color: var(--tylina-text-muted);
+  background: transparent;
+  cursor: pointer;
+}
+
+.workspaceAgentSessionConfigPopover > header > button:hover {
+  color: var(--tylina-text);
+  background: var(--tylina-surface-hover);
+}
+
+.workspaceAgentSessionConfigList {
+  display: grid;
+  min-height: 0;
+  gap: 2px;
+  padding: 6px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-color: var(--tylina-scrollbar) transparent;
+  scrollbar-width: thin;
+}
+
+.workspaceAgentSessionConfigItem {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  min-height: 47px;
+  grid-template-columns: 27px minmax(0, 1fr) minmax(76px, auto);
+  align-items: center;
+  gap: 7px;
+  padding: 5px 6px 5px 4px;
+  border-radius: 8px;
+}
+
+.workspaceAgentSessionConfigItem:hover {
+  background: color-mix(in srgb, var(--tylina-surface-hover) 72%, transparent);
+}
+
+.workspaceAgentSessionConfigIcon {
+  display: inline-grid;
+  width: 27px;
+  height: 27px;
+  place-items: center;
+  border-radius: 7px;
+  color: var(--tylina-accent);
+  background: color-mix(in srgb, var(--tylina-accent) 8%, transparent);
+}
+
+.workspaceAgentSessionConfigText {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.workspaceAgentSessionConfigText strong,
+.workspaceAgentSessionConfigText small {
+  overflow: hidden;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspaceAgentSessionConfigText strong {
+  color: var(--tylina-text-secondary);
+  font-size: 9px;
+  font-weight: 590;
+}
+
+.workspaceAgentSessionConfigText small {
+  color: var(--tylina-text-faint);
+  font-size: 8px;
+}
+
+.workspaceAgentSessionConfigItem select {
+  min-width: 0;
+  max-width: 132px;
+  height: 28px;
+  justify-self: end;
+  padding: 0 6px;
+  overflow: hidden;
+  border: 0.5px solid var(--tylina-border);
+  border-radius: 7px;
+  color: var(--tylina-text-secondary);
+  text-overflow: ellipsis;
+  font: inherit;
+  font-size: 9px;
+  background: var(--tylina-surface);
+  cursor: pointer;
+}
+
+.workspaceAgentSessionConfigItem select:hover:not(:disabled) {
+  border-color: var(--tylina-border-focus);
+  color: var(--tylina-text);
+}
+
+.workspaceAgentSessionConfigItem > button[role='switch'] {
+  width: 32px;
+  height: 20px;
+  justify-self: end;
+  padding: 2px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--tylina-surface-active);
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.workspaceAgentSessionConfigItem > button[role='switch'] > span {
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--tylina-surface);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 18%);
+  transition: transform 120ms ease;
+}
+
+.workspaceAgentSessionConfigItem
+  > button[role='switch'][aria-checked='true'] {
+  background: var(--tylina-accent);
+}
+
+.workspaceAgentSessionConfigItem
+  > button[role='switch'][aria-checked='true']
+  > span {
+  transform: translateX(12px);
+}
+
+.workspaceAgentSessionConfigItem select:disabled,
+.workspaceAgentSessionConfigItem > button[role='switch']:disabled {
+  opacity: 0.52;
+  cursor: default;
+}
+
+.workspaceAgentSessionConfigItem[data-pending='true'] {
+  padding-right: 24px;
+}
+
+.workspaceAgentSessionConfigItemSpinner {
+  position: absolute;
+  right: 6px;
+  color: var(--tylina-accent);
+  animation: workspace-agent-config-spin 750ms linear infinite;
+}
+
+.workspaceAgentSessionConfigSpinner {
+  animation: workspace-agent-config-spin 750ms linear infinite;
+}
+
+@keyframes workspace-agent-config-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.985);
+  }
+}
+
+@keyframes workspace-agent-config-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 760px) {
+  .workspaceAgentSessionConfigItem {
+    grid-template-columns: 27px minmax(0, 1fr) minmax(70px, auto);
+  }
+
+  .workspaceAgentSessionConfigItem select {
+    max-width: 112px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workspaceAgentSessionConfigPopover {
+    animation: none;
+  }
+
+  .workspaceAgentSessionConfigChevron,
+  .workspaceAgentSessionConfigItem > button[role='switch'],
+  .workspaceAgentSessionConfigItem > button[role='switch'] > span {
+    transition: none;
+  }
+}

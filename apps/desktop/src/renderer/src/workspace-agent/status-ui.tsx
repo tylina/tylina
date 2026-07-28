@@ -1,0 +1,68 @@
+import {
+  IconAlertCircle,
+  IconShieldCheck,
+  IconSparkles
+} from '@tabler/icons-react'
+import type { JSX } from 'react'
+
+import type {
+  WorkspaceAgentSessionDescriptor
+} from '../../../shared/workspace-agent'
+import { useI18n } from '../app/locale'
+
+export function WorkspaceAgentLoading({
+  label
+}: {
+  label: string
+}): JSX.Element {
+  return (
+    <div className="workspaceAgentLoading">
+      <IconSparkles size={16} stroke={1.7} aria-hidden="true" />
+      <span>{label}</span>
+    </div>
+  )
+}
+
+export function WorkspaceAgentAuthentication({
+  descriptor,
+  onAuthenticate
+}: {
+  descriptor: WorkspaceAgentSessionDescriptor
+  onAuthenticate(methodId: string): void
+}): JSX.Element {
+  const { t } = useI18n()
+  return (
+    <section className="workspaceAgentAuthentication">
+      <IconShieldCheck size={22} stroke={1.5} aria-hidden="true" />
+      <strong>{t('agent.authTitle')}</strong>
+      <p>{t('agent.authDescription')}</p>
+      <div>
+        {descriptor.authMethods.length > 0
+          ? descriptor.authMethods.map((method) => (
+              <button
+                key={method.id}
+                type="button"
+                onClick={() => onAuthenticate(method.id)}
+              >
+                <span>{method.name}</span>
+                {method.description ? <small>{method.description}</small> : null}
+              </button>
+            ))
+          : <small>{t('agent.authUnavailable')}</small>}
+      </div>
+    </section>
+  )
+}
+
+export function WorkspaceAgentError({
+  message
+}: {
+  message: string
+}): JSX.Element {
+  return (
+    <div className="workspaceAgentError" role="alert">
+      <IconAlertCircle size={15} stroke={1.8} aria-hidden="true" />
+      <span>{message}</span>
+    </div>
+  )
+}

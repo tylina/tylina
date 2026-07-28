@@ -109,6 +109,42 @@ describe('workspace agent session state', () => {
     expect(withoutMiddle.activeSessionId).toBe('agent-3')
     expect(withoutLast.activeSessionId).toBe('agent-1')
   })
+
+  test('clears only the matching session config request after an update', () => {
+    let collection = addWorkspaceAgentSession(
+      addWorkspaceAgentSession(
+        EMPTY_WORKSPACE_AGENT_SESSION_COLLECTION,
+        createWorkspaceAgentConversationState(
+          createDescriptor('agent-1', '/workspace'),
+          null
+        )
+      ),
+      createWorkspaceAgentConversationState(
+        createDescriptor('agent-2', '/workspace'),
+        null
+      )
+    )
+    collection = updateWorkspaceAgentSession(
+      collection,
+      'agent-1',
+      (session) => ({ ...session, pendingConfigOptionId: 'model' })
+    )
+    collection = updateWorkspaceAgentSession(
+      collection,
+      'agent-2',
+      (session) => ({ ...session, pendingConfigOptionId: 'mode' })
+    )
+
+    const next = reduceWorkspaceAgentSessionEvents(collection, [{
+      type: 'config-options',
+      options: [],
+      sessionId: 'agent-1',
+      sequence: 1
+    }])
+
+    expect(next.sessions[0]?.pendingConfigOptionId).toBeNull()
+    expect(next.sessions[1]?.pendingConfigOptionId).toBe('mode')
+  })
 })
 
 function createDescriptor(
@@ -123,6 +159,7 @@ function createDescriptor(
     agentName: 'Codex',
     protocolVersion: 1,
     status: 'ready' as const,
-    authMethods: []
+    authMethods: [],
+    configOptions: []
   }
 }

@@ -153,6 +153,14 @@ raw input、raw output、完整 diff bytes 与协议扩展 metadata 不跨 rende
 Permission 只接受当前 session、当前 request 和 Agent 实际提供的 option id；
 取消 turn 或关闭 session 必须返回 ACP `cancelled`，不能留下悬空 request。
 
+ACP initialize 明确声明客户端支持 boolean session config。
+Main 持有 Agent 返回的完整配置状态，并只向 renderer 投影有界的 select、分组 select 与 boolean 模型；
+配置 id、可选值和分组顺序都来自 Agent，不能根据 adapter 或模型名称硬编码。
+Renderer 每个 session 独立保存投影和 pending id。
+修改请求必须由 main 再次校验为当前声明值并串行发送；
+无论响应还是 `config_option_update`，都把 Agent 返回的完整状态视为权威结果。
+只有新配置模型缺失时才把 legacy modes 转成兼容投影。
+
 Renderer 只能从当前 canonical source 与 exact `SourceSelection`
 创建 bounded selection attachment，
 或把工作区树的 typed internal drag payload 收敛为 file/folder attachment。

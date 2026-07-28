@@ -845,6 +845,9 @@ const api: TylinaApi = {
     close(request) {
       return ipcRenderer.invoke(WORKSPACE_AGENT_CHANNELS.close, request)
     },
+    setConfigOption(request) {
+      return ipcRenderer.invoke(WORKSPACE_AGENT_CHANNELS.setConfigOption, request)
+    },
     respondPermission(request) {
       return ipcRenderer.invoke(WORKSPACE_AGENT_CHANNELS.respondPermission, request)
     },

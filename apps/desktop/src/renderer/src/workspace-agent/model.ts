@@ -4,6 +4,7 @@ import type {
   WorkspaceAgentLocation,
   WorkspaceAgentPermissionOption,
   WorkspaceAgentPlanEntry,
+  WorkspaceAgentSessionConfigOption,
   WorkspaceAgentSessionDescriptor,
   WorkspaceAgentSessionStatus,
   WorkspaceAgentToolKind,
@@ -50,6 +51,7 @@ export interface WorkspaceAgentViewState {
   lastSequence: number
   error: string | null
   stopReason: string | null
+  configOptions: WorkspaceAgentSessionConfigOption[]
   plan: WorkspaceAgentPlanEntry[]
   usage: {
     used: number
@@ -79,6 +81,7 @@ export function createWorkspaceAgentViewState(
     lastSequence: 0,
     error: null,
     stopReason: null,
+    configOptions: descriptor.configOptions,
     plan: [],
     usage: null,
     transcript: []
@@ -121,6 +124,8 @@ export function reduceWorkspaceAgentView(
         ...nextBase,
         title: event.title?.trim() || state.agentName
       }
+    case 'config-options':
+      return { ...nextBase, configOptions: event.options }
     case 'user-message':
       return {
         ...nextBase,

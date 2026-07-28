@@ -20,6 +20,7 @@ export interface WorkspaceAgentConversationState {
   promptAttachments: WorkspaceAgentPromptAttachment[]
   documentContext: WorkspaceAgentDocumentContext | null
   dismissedDocumentContextEntryKeys: string[]
+  pendingConfigOptionId: string | null
   localError: string | null
 }
 
@@ -47,6 +48,7 @@ export function createWorkspaceAgentConversationState(
     promptAttachments: [],
     documentContext,
     dismissedDocumentContextEntryKeys: [],
+    pendingConfigOptionId: null,
     localError: null
   }
 }
@@ -140,9 +142,19 @@ export function reduceWorkspaceAgentSessionEvents(
       }),
       session.view
     )
-    if (view === session.view) return session
+    const pendingConfigOptionId = sessionEvents.some(
+      (event) => event.type === 'config-options'
+    )
+      ? null
+      : session.pendingConfigOptionId
+    if (
+      view === session.view &&
+      pendingConfigOptionId === session.pendingConfigOptionId
+    ) {
+      return session
+    }
     didChange = true
-    return { ...session, view }
+    return { ...session, view, pendingConfigOptionId }
   })
   return didChange ? { ...collection, sessions } : collection
 }

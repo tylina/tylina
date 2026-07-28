@@ -11,7 +11,8 @@ import {
 } from '../../../src/renderer/src/workspace/file-tree-model'
 import type {
   WorkspaceAgentApi,
-  WorkspaceAgentEvent
+  WorkspaceAgentEvent,
+  WorkspaceAgentSessionConfigOption
 } from '../../../src/shared/workspace-agent'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -613,6 +614,91 @@ describe('workspace agent runtime', () => {
     expect(textarea.style.height).toBe('38px')
   })
 
+  test('updates capability-driven settings without losing the active draft', async () => {
+    const fixture = createAgentApiFixture([{
+      id: 'model',
+      name: 'Model',
+      description: null,
+      category: 'model',
+      type: 'select',
+      currentValue: 'balanced',
+      options: [{
+        type: 'option',
+        value: 'balanced',
+        name: 'Balanced',
+        description: null
+      }, {
+        type: 'option',
+        value: 'deep',
+        name: 'Deep',
+        description: null
+      }]
+    }])
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    roots.push(root)
+
+    await act(async () => root.render(
+      <WorkspaceAgentSurface
+        api={fixture.api}
+        workspaceRootPath="/workspace"
+        isActive
+        isVisible
+        newConversationRequest={0}
+        onStatusChange={vi.fn()}
+      />
+    ))
+    await vi.waitFor(() => expect(fixture.api.create).toHaveBeenCalledOnce())
+    const textarea = container.querySelector('textarea') as HTMLTextAreaElement
+    act(() => setTextareaValue(textarea, 'Keep this draft'))
+    act(() => container.querySelector<HTMLButtonElement>(
+      '.workspaceAgentSessionConfigSummary'
+    )?.click())
+    const model = container.querySelector<HTMLSelectElement>(
+      'select[aria-label="Model"]'
+    )
+    act(() => {
+      if (!model) return
+      model.value = 'deep'
+      model.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    await vi.waitFor(() => expect(fixture.api.setConfigOption).toHaveBeenCalledWith({
+      sessionId: 'agent-1',
+      configId: 'model',
+      value: 'deep'
+    }))
+    expect(model?.disabled).toBe(true)
+
+    await fixture.emit({
+      type: 'config-options',
+      options: [{
+        id: 'model',
+        name: 'Model',
+        description: null,
+        category: 'model',
+        type: 'select',
+        currentValue: 'deep',
+        options: [{
+          type: 'option',
+          value: 'deep',
+          name: 'Deep',
+          description: null
+        }]
+      }],
+      sessionId: 'agent-1',
+      sequence: 1
+    })
+
+    expect(textarea.value).toBe('Keep this draft')
+    expect(container.querySelector<HTMLSelectElement>(
+      'select[aria-label="Model"]'
+    )?.disabled).toBe(false)
+    expect(container.querySelector(
+      '.workspaceAgentSessionConfigSummary'
+    )?.textContent).toContain('Deep')
+  })
+
   test('keeps multiple live conversations with independent drafts and events', async () => {
     const fixture = createAgentApiFixture()
     const container = document.createElement('div')
@@ -826,7 +912,9 @@ describe('workspace agent runtime', () => {
   })
 })
 
-function createAgentApiFixture(): {
+function createAgentApiFixture(
+  configOptions: WorkspaceAgentSessionConfigOption[] = []
+): {
   api: WorkspaceAgentApi
   emit(event: WorkspaceAgentEvent): Promise<void>
 } {
@@ -843,13 +931,15 @@ function createAgentApiFixture(): {
         agentName: 'Codex',
         protocolVersion: 1,
         status: 'ready' as const,
-        authMethods: []
+        authMethods: [],
+        configOptions
       }
     }),
     authenticate: vi.fn(async () => undefined),
     prompt: vi.fn(async () => undefined),
     cancel: vi.fn(async () => undefined),
     close: vi.fn(async () => undefined),
+    setConfigOption: vi.fn(async () => undefined),
     respondPermission: vi.fn(async () => undefined),
     onEvent: vi.fn((handler) => {
       onEvent = handler

@@ -1,5 +1,4 @@
 import {
-  IconAlertCircle,
   IconArrowsMove,
   IconBrain,
   IconCheck,
@@ -11,7 +10,6 @@ import {
   IconSearch,
   IconSend2,
   IconShieldCheck,
-  IconSparkles,
   IconSwitchHorizontal,
   IconTerminal2,
   IconTool,
@@ -42,7 +40,6 @@ import type {
   WorkspaceAgentApi,
   WorkspaceAgentPromptAttachment,
   WorkspaceAgentSelectionAttachment,
-  WorkspaceAgentSessionDescriptor,
   WorkspaceAgentSessionStatus,
   WorkspaceAgentToolKind
 } from '../../../shared/workspace-agent'
@@ -77,6 +74,12 @@ import {
   type WorkspaceAgentViewState
 } from './model'
 import { useWorkspaceAgentSessions } from './session-controller'
+import { WorkspaceAgentSessionConfig } from './session-config'
+import {
+  WorkspaceAgentAuthentication,
+  WorkspaceAgentError,
+  WorkspaceAgentLoading
+} from './status-ui'
 import {
   WorkspaceAgentNoConversation,
   WorkspaceAgentSessionSwitcher
@@ -153,6 +156,8 @@ export function WorkspaceAgentSurface({
   const dismissedDocumentContextEntryKeys =
     activeSession?.dismissedDocumentContextEntryKeys ?? []
   const localError = activeSession?.localError ?? null
+  const pendingConfigOptionId =
+    activeSession?.pendingConfigOptionId ?? null
   activeSessionIdRef.current = activeSessionId
 
   const updateActiveSession = useCallback((
@@ -394,6 +399,30 @@ export function WorkspaceAgentSurface({
     }
   }, [activeSessionId, api, t, updateSession])
 
+  const setSessionConfigOption = useCallback(async (
+    configId: string,
+    value: string | boolean
+  ) => {
+    const sessionId = activeSessionId
+    if (!sessionId) return
+    updateSession(sessionId, (session) => ({
+      ...session,
+      pendingConfigOptionId: configId,
+      localError: null
+    }))
+    try {
+      await api.setConfigOption({ sessionId, configId, value })
+    } catch (error) {
+      updateSession(sessionId, (session) => ({
+        ...session,
+        pendingConfigOptionId: null,
+        localError: t('agent.configUpdateFailed', {
+          message: formatError(error)
+        })
+      }))
+    }
+  }, [activeSessionId, api, t, updateSession])
+
   const status = view?.status ?? descriptor?.status ??
     (!activeSession && isStarting ? 'connecting' : null)
   const canPrompt = status === 'ready'
@@ -587,7 +616,7 @@ export function WorkspaceAgentSurface({
         }}
       >
         {isStarting && !view ? (
-          <AgentLoading label={t('agent.connecting')} />
+          <WorkspaceAgentLoading label={t('agent.connecting')} />
         ) : null}
         {!view && !isStarting ? (
           <WorkspaceAgentNoConversation
@@ -596,7 +625,7 @@ export function WorkspaceAgentSurface({
           />
         ) : null}
         {status === 'auth-required' && descriptor ? (
-          <AgentAuthentication
+          <WorkspaceAgentAuthentication
             descriptor={descriptor}
             onAuthenticate={(methodId) => void authenticate(methodId)}
           />
@@ -630,10 +659,10 @@ export function WorkspaceAgentSurface({
           </div>
         ) : null}
         {view?.error ? (
-          <AgentError message={view.error} />
+          <WorkspaceAgentError message={view.error} />
         ) : null}
-        {localError ? <AgentError message={localError} /> : null}
-        {startError ? <AgentError message={startError} /> : null}
+        {localError ? <WorkspaceAgentError message={localError} /> : null}
+        {startError ? <WorkspaceAgentError message={startError} /> : null}
       </div>
 
       {isAttachmentPickerOpen ? (
@@ -766,48 +795,21 @@ export function WorkspaceAgentSurface({
             <IconSend2 size={16} stroke={1.8} aria-hidden="true" />
           </button>
         )}
+        {view && descriptor ? (
+          <WorkspaceAgentSessionConfig
+            key={descriptor.id}
+            agentName={descriptor.agentName}
+            options={view.configOptions}
+            disabled={!canCompose}
+            pendingOptionId={pendingConfigOptionId}
+            onChange={(configId, value) => {
+              void setSessionConfigOption(configId, value)
+            }}
+            onOpen={() => setIsAttachmentPickerOpen(false)}
+          />
+        ) : null}
       </form>
     </div>
-  )
-}
-
-function AgentLoading({ label }: { label: string }): JSX.Element {
-  return (
-    <div className="workspaceAgentLoading">
-      <IconSparkles size={16} stroke={1.7} aria-hidden="true" />
-      <span>{label}</span>
-    </div>
-  )
-}
-
-function AgentAuthentication({
-  descriptor,
-  onAuthenticate
-}: {
-  descriptor: WorkspaceAgentSessionDescriptor
-  onAuthenticate(methodId: string): void
-}): JSX.Element {
-  const { t } = useI18n()
-  return (
-    <section className="workspaceAgentAuthentication">
-      <IconShieldCheck size={22} stroke={1.5} aria-hidden="true" />
-      <strong>{t('agent.authTitle')}</strong>
-      <p>{t('agent.authDescription')}</p>
-      <div>
-        {descriptor.authMethods.length > 0
-          ? descriptor.authMethods.map((method) => (
-              <button
-                key={method.id}
-                type="button"
-                onClick={() => onAuthenticate(method.id)}
-              >
-                <span>{method.name}</span>
-                {method.description ? <small>{method.description}</small> : null}
-              </button>
-            ))
-          : <small>{t('agent.authUnavailable')}</small>}
-      </div>
-    </section>
   )
 }
 
@@ -982,15 +984,6 @@ function AgentToolIcon({
     default:
       return <IconTool {...iconProps} />
   }
-}
-
-function AgentError({ message }: { message: string }): JSX.Element {
-  return (
-    <div className="workspaceAgentError" role="alert">
-      <IconAlertCircle size={15} stroke={1.8} aria-hidden="true" />
-      <span>{message}</span>
-    </div>
-  )
 }
 
 function formatError(error: unknown): string {

@@ -17,7 +17,8 @@ const descriptor: WorkspaceAgentSessionDescriptor = {
   agentName: 'Codex',
   protocolVersion: 1,
   status: 'ready',
-  authMethods: []
+  authMethods: [],
+  configOptions: []
 }
 
 type WorkspaceAgentEventPayload =
@@ -98,6 +99,31 @@ describe('workspace agent view model', () => {
       type: 'permission',
       selectedOptionId: 'allow'
     })
+  })
+
+  test('replaces session configuration with the agent authoritative state', () => {
+    let state = createWorkspaceAgentViewState(descriptor)
+    state = apply(state, {
+      type: 'config-options',
+      options: [{
+        id: 'model',
+        name: 'Model',
+        description: null,
+        category: 'model',
+        type: 'select',
+        currentValue: 'deep',
+        options: [{
+          type: 'option',
+          value: 'deep',
+          name: 'Deep',
+          description: null
+        }]
+      }]
+    }, 1)
+
+    expect(state.configOptions).toEqual([
+      expect.objectContaining({ id: 'model', currentValue: 'deep' })
+    ])
   })
 })
 

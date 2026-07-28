@@ -28,6 +28,7 @@
 @import './styles/workspace-terminal.css';
 @import './styles/workspace-agent.css';
 @import './styles/workspace-agent-sessions.css';
+@import './styles/workspace-agent-config.css';
 @import './styles/workspace-agent-dock.css';
 @import './styles/workspace-agent-attachments.css';
 @import './presenter/styles.css';

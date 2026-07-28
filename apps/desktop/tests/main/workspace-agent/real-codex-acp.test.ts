@@ -52,7 +52,20 @@ runRealAcpSmoke('initializes the bundled Codex ACP adapter and starts a session'
     expect(runtime.agentName.length).toBeGreaterThan(0)
     let didStartSession = false
     try {
-      await runtime.startSession(cwd)
+      const configuration = await runtime.startSession(cwd)
+      const model = configuration.configOptions.find(
+        (option) => option.category === 'model'
+      )
+      expect(model).toMatchObject({ type: 'select' })
+      if (model?.type === 'select') {
+        const updated = await runtime.setConfigOption(
+          model.id,
+          model.currentValue
+        )
+        expect(updated.configOptions.some(
+          (option) => option.id === model.id
+        )).toBe(true)
+      }
       didStartSession = true
     } catch (error) {
       expect(error).toBeInstanceOf(AcpAuthenticationRequiredError)

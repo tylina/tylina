@@ -28,9 +28,11 @@ import {
   type WorkspaceAgentPermissionResponse,
   type WorkspaceAgentPromptAttachment,
   type WorkspaceAgentPromptRequest,
+  type WorkspaceAgentSessionConfigOption,
   type WorkspaceAgentSessionDescriptor,
   type WorkspaceAgentSessionRequest,
-  type WorkspaceAgentSessionStatus
+  type WorkspaceAgentSessionStatus,
+  type WorkspaceAgentSetConfigOptionRequest
 } from '../../shared/workspace-agent'
 import { resolveWorkspaceRuntimeCwd } from '../workspace-runtime/cwd'
 import {
@@ -38,6 +40,10 @@ import {
   type CodexAcpRuntime,
   type CodexAcpRuntimeCallbacks
 } from './codex-runtime'
+import {
+  isWorkspaceAgentConfigValueAvailable,
+  projectWorkspaceAgentConfigOptions
+} from './config-options'
 
 const MAX_EVENT_TEXT_LENGTH = 64 * 1024
 const MAX_EVENT_TITLE_LENGTH = 500
@@ -62,6 +68,8 @@ interface OwnedAgentSession {
   runtime: CodexAcpRuntime
   isClosed: boolean
   isPromptRunning: boolean
+  isConfigUpdating: boolean
+  configOptions: WorkspaceAgentSessionConfigOption[]
   sequence: number
   pendingPermissions: Map<string, PendingPermission>
 }
@@ -89,6 +97,10 @@ export interface WorkspaceAgentService {
   prompt(owner: AgentOwner, request: WorkspaceAgentPromptRequest): Promise<void>
   cancel(owner: AgentOwner, request: WorkspaceAgentSessionRequest): Promise<void>
   close(owner: AgentOwner, request: WorkspaceAgentSessionRequest): Promise<void>
+  setConfigOption(
+    owner: AgentOwner,
+    request: WorkspaceAgentSetConfigOptionRequest
+  ): Promise<void>
   respondPermission(
     owner: AgentOwner,
     request: WorkspaceAgentPermissionResponse
@@ -143,7 +155,8 @@ export function createWorkspaceAgentService({
         agentName: runtime.agentName,
         protocolVersion: runtime.protocolVersion,
         status: 'connecting',
-        authMethods: runtime.authMethods.flatMap(normalizeAuthMethod)
+        authMethods: runtime.authMethods.flatMap(normalizeAuthMethod),
+        configOptions: []
       }
       session = {
         descriptor,
@@ -151,13 +164,19 @@ export function createWorkspaceAgentService({
         runtime,
         isClosed: false,
         isPromptRunning: false,
+        isConfigUpdating: false,
+        configOptions: [],
         sequence: 0,
         pendingPermissions: new Map()
       }
       addSession(session)
       try {
-        await startSession(session)
-        return { ...descriptor, authMethods: [...descriptor.authMethods] }
+        await startSession(session, false)
+        return {
+          ...descriptor,
+          authMethods: [...descriptor.authMethods],
+          configOptions: [...descriptor.configOptions]
+        }
       } catch (error) {
         await closeSession(session, false)
         throw error
@@ -176,7 +195,7 @@ export function createWorkspaceAgentService({
       updateSessionState(session, 'connecting')
       try {
         await session.runtime.authenticate(methodId)
-        await startSession(session)
+        await startSession(session, true)
       } catch (error) {
         if (error instanceof AcpAuthenticationRequiredError) {
           updateSessionState(session, 'auth-required')
@@ -248,6 +267,38 @@ export function createWorkspaceAgentService({
       await closeSession(session, true)
     },
 
+    async setConfigOption(owner, request) {
+      const session = requireOwnedSession(owner, request?.sessionId)
+      const configId = normalizeWorkspaceAgentId(request?.configId)
+      const option = configId
+        ? session.configOptions.find((candidate) => candidate.id === configId)
+        : null
+      if (
+        !option ||
+        !isWorkspaceAgentConfigValueAvailable(option, request?.value)
+      ) {
+        throw new Error('ACP session configuration option is unavailable')
+      }
+      if (session.isConfigUpdating) {
+        throw new Error('ACP session configuration is already updating')
+      }
+      if (option.currentValue === request.value) return
+      session.isConfigUpdating = true
+      try {
+        const configuration = await session.runtime.setConfigOption(
+          option.id,
+          request.value
+        )
+        updateSessionConfigOptions(
+          session,
+          projectWorkspaceAgentConfigOptions(configuration.configOptions),
+          true
+        )
+      } finally {
+        session.isConfigUpdating = false
+      }
+    },
+
     respondPermission(owner, request) {
       const session = requireOwnedSession(owner, request?.sessionId)
       const requestId = normalizeWorkspaceAgentId(request?.requestId)
@@ -273,9 +324,19 @@ export function createWorkspaceAgentService({
     }
   }
 
-  async function startSession(session: OwnedAgentSession): Promise<void> {
+  async function startSession(
+    session: OwnedAgentSession,
+    notifyConfig: boolean
+  ): Promise<void> {
     try {
-      await session.runtime.startSession(session.descriptor.cwd)
+      const configuration = await session.runtime.startSession(
+        session.descriptor.cwd
+      )
+      updateSessionConfigOptions(
+        session,
+        projectWorkspaceAgentConfigOptions(configuration.configOptions),
+        notifyConfig
+      )
       updateSessionState(session, 'ready')
     } catch (error) {
       if (error instanceof AcpAuthenticationRequiredError) {
@@ -414,6 +475,11 @@ export function registerWorkspaceAgentIpc(
       service.close(event.sender as WebContents, request)
   )
   ipcMain.handle(
+    WORKSPACE_AGENT_CHANNELS.setConfigOption,
+    (event, request: WorkspaceAgentSetConfigOptionRequest) =>
+      service.setConfigOption(event.sender as WebContents, request)
+  )
+  ipcMain.handle(
     WORKSPACE_AGENT_CHANNELS.respondPermission,
     (event, request: WorkspaceAgentPermissionResponse) => {
       service.respondPermission(event.sender as WebContents, request)
@@ -475,6 +541,13 @@ function handleSessionUpdate(
         title: update.title?.slice(0, MAX_EVENT_TITLE_LENGTH) ?? null
       })
       return
+    case 'config_option_update':
+      updateSessionConfigOptions(
+        session,
+        projectWorkspaceAgentConfigOptions(update.configOptions),
+        true
+      )
+      return
     case 'usage_update':
       sendEvent(session, {
         type: 'usage',
@@ -487,6 +560,18 @@ function handleSessionUpdate(
       return
     default:
       return
+  }
+}
+
+function updateSessionConfigOptions(
+  session: OwnedAgentSession,
+  options: WorkspaceAgentSessionConfigOption[],
+  notifyRenderer: boolean
+): void {
+  session.configOptions = options
+  session.descriptor.configOptions = options
+  if (notifyRenderer) {
+    sendEvent(session, { type: 'config-options', options })
   }
 }
 

@@ -91,6 +91,7 @@ function createDescriptor(id: string) {
     agentName: 'Codex',
     protocolVersion: 1,
     status: 'ready' as const,
-    authMethods: []
+    authMethods: [],
+    configOptions: []
   }
 }

@@ -252,6 +252,7 @@ describe('workspace agent service', () => {
     const fixture = createFixture({
       startSession: vi.fn(async () => {
         if (requiresAuthentication) throw new AcpAuthenticationRequiredError()
+        return { configOptions: [], source: 'none' as const }
       })
     })
     const descriptor = await fixture.service.create(fixture.owner, {
@@ -271,10 +272,139 @@ describe('workspace agent service', () => {
       status: 'ready'
     })
   })
+
+  test('projects and changes the full capability-driven session configuration', async () => {
+    const fixture = createFixture()
+    fixture.runtime.startSession.mockResolvedValue({
+      source: 'config-options',
+      configOptions: [{
+        id: 'model',
+        name: 'Model',
+        category: 'model',
+        type: 'select',
+        currentValue: 'balanced',
+        options: [{
+          value: 'balanced',
+          name: 'Balanced'
+        }, {
+          value: 'deep',
+          name: 'Deep'
+        }]
+      }, {
+        id: 'fast',
+        name: 'Fast mode',
+        category: 'model_config',
+        type: 'boolean',
+        currentValue: false
+      }]
+    })
+    fixture.runtime.setConfigOption.mockResolvedValue({
+      source: 'config-options',
+      configOptions: [{
+        id: 'model',
+        name: 'Model',
+        category: 'model',
+        type: 'select',
+        currentValue: 'deep',
+        options: [{
+          value: 'balanced',
+          name: 'Balanced'
+        }, {
+          value: 'deep',
+          name: 'Deep'
+        }]
+      }]
+    })
+
+    const descriptor = await fixture.service.create(fixture.owner, {
+      workspaceRootPath
+    })
+
+    expect(descriptor.configOptions).toEqual([
+      expect.objectContaining({
+        id: 'model',
+        currentValue: 'balanced'
+      }),
+      expect.objectContaining({
+        id: 'fast',
+        currentValue: false
+      })
+    ])
+    await fixture.service.setConfigOption(fixture.owner, {
+      sessionId: descriptor.id,
+      configId: 'model',
+      value: 'deep'
+    })
+
+    expect(fixture.runtime.setConfigOption).toHaveBeenCalledWith('model', 'deep')
+    expect(readEvents(fixture.owner).at(-1)).toMatchObject({
+      type: 'config-options',
+      options: [expect.objectContaining({
+        id: 'model',
+        currentValue: 'deep'
+      })]
+    })
+    await expect(fixture.service.setConfigOption(fixture.owner, {
+      sessionId: descriptor.id,
+      configId: 'model',
+      value: 'unadvertised'
+    })).rejects.toThrow('unavailable')
+  })
+
+  test('accepts authoritative config updates sent by the agent', async () => {
+    const fixture = createFixture()
+    fixture.runtime.startSession.mockResolvedValue({
+      source: 'config-options',
+      configOptions: [{
+        id: 'effort',
+        name: 'Reasoning',
+        category: 'thought_level',
+        type: 'select',
+        currentValue: 'medium',
+        options: [{
+          value: 'medium',
+          name: 'Medium'
+        }, {
+          value: 'high',
+          name: 'High'
+        }]
+      }]
+    })
+    const descriptor = await fixture.service.create(fixture.owner, {
+      workspaceRootPath
+    })
+
+    fixture.callbacks.onUpdate({
+      sessionUpdate: 'config_option_update',
+      configOptions: [{
+        id: 'effort',
+        name: 'Reasoning',
+        category: 'thought_level',
+        type: 'select',
+        currentValue: 'high',
+        options: [{
+          value: 'medium',
+          name: 'Medium'
+        }, {
+          value: 'high',
+          name: 'High'
+        }]
+      }]
+    })
+
+    expect(readEvents(fixture.owner).at(-1)).toMatchObject({
+      sessionId: descriptor.id,
+      type: 'config-options',
+      options: [expect.objectContaining({ currentValue: 'high' })]
+    })
+  })
 })
 
 function createFixture({
-  startSession = vi.fn(async () => undefined)
+  startSession = vi.fn<CodexAcpRuntime['startSession']>(async () => ({
+    configOptions: [],
+    source: 'none' as const
+  }))
 }: {
   startSession?: ReturnType<typeof vi.fn<CodexAcpRuntime['startSession']>>
 } = {}) {
@@ -290,6 +420,10 @@ function createFixture({
     }],
     authenticate: vi.fn(async () => undefined),
     startSession,
+    setConfigOption: vi.fn<CodexAcpRuntime['setConfigOption']>(async () => ({
+      configOptions: [],
+      source: 'none' as const
+    })),
     prompt: vi.fn(() => prompt.promise),
     cancel: vi.fn(async () => undefined),
     close: vi.fn(async () => undefined)

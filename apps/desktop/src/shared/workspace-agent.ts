@@ -8,6 +8,7 @@ export const WORKSPACE_AGENT_CHANNELS = {
   prompt: 'tylina:workspace-agent:prompt',
   cancel: 'tylina:workspace-agent:cancel',
   close: 'tylina:workspace-agent:close',
+  setConfigOption: 'tylina:workspace-agent:set-config-option',
   respondPermission: 'tylina:workspace-agent:respond-permission',
   event: 'tylina:workspace-agent:event',
   setPanelOpen: 'tylina:workspace-agent:set-panel-open',
@@ -38,6 +39,7 @@ export interface WorkspaceAgentSessionDescriptor {
   protocolVersion: number
   status: WorkspaceAgentSessionStatus
   authMethods: WorkspaceAgentAuthMethod[]
+  configOptions: WorkspaceAgentSessionConfigOption[]
 }
 
 export interface CreateWorkspaceAgentRequest {
@@ -89,6 +91,47 @@ export interface WorkspaceAgentPermissionResponse
   extends WorkspaceAgentSessionRequest {
   requestId: string
   optionId: string | null
+}
+
+export interface WorkspaceAgentSessionConfigValue {
+  value: string
+  name: string
+  description: string | null
+}
+
+export type WorkspaceAgentSessionConfigSelectItem =
+  | ({
+      type: 'option'
+    } & WorkspaceAgentSessionConfigValue)
+  | {
+      type: 'group'
+      id: string
+      name: string
+      options: WorkspaceAgentSessionConfigValue[]
+    }
+
+interface WorkspaceAgentSessionConfigOptionBase {
+  id: string
+  name: string
+  description: string | null
+  category: string | null
+}
+
+export type WorkspaceAgentSessionConfigOption =
+  | (WorkspaceAgentSessionConfigOptionBase & {
+      type: 'select'
+      currentValue: string
+      options: WorkspaceAgentSessionConfigSelectItem[]
+    })
+  | (WorkspaceAgentSessionConfigOptionBase & {
+      type: 'boolean'
+      currentValue: boolean
+    })
+
+export interface WorkspaceAgentSetConfigOptionRequest
+  extends WorkspaceAgentSessionRequest {
+  configId: string
+  value: string | boolean
 }
 
 export type WorkspaceAgentPermissionOptionKind =
@@ -149,6 +192,10 @@ export type WorkspaceAgentEvent =
       title: string | null
     })
   | (WorkspaceAgentEventBase & {
+      type: 'config-options'
+      options: WorkspaceAgentSessionConfigOption[]
+    })
+  | (WorkspaceAgentEventBase & {
       type: 'user-message'
       text: string
       attachments: WorkspaceAgentAttachmentSummary[]
@@ -192,6 +239,7 @@ export interface WorkspaceAgentApi {
   prompt(request: WorkspaceAgentPromptRequest): Promise<void>
   cancel(request: WorkspaceAgentSessionRequest): Promise<void>
   close(request: WorkspaceAgentSessionRequest): Promise<void>
+  setConfigOption(request: WorkspaceAgentSetConfigOptionRequest): Promise<void>
   respondPermission(request: WorkspaceAgentPermissionResponse): Promise<void>
   onEvent(handler: (event: WorkspaceAgentEvent) => void): () => void
   onSetPanelOpen(handler: (isOpen: boolean) => void): () => void

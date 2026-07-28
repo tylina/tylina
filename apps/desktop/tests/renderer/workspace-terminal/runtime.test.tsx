@@ -415,13 +415,15 @@ function createAgentApiFixture(): {
           agentName: 'Codex',
           protocolVersion: 1,
           status: 'ready' as const,
-          authMethods: []
+          authMethods: [],
+          configOptions: []
         }
       }),
       authenticate: vi.fn(async () => undefined),
       prompt: vi.fn(async () => undefined),
       cancel: vi.fn(async () => undefined),
       close: vi.fn(async () => undefined),
+      setConfigOption: vi.fn(async () => undefined),
       respondPermission: vi.fn(async () => undefined),
       onEvent: vi.fn(() => () => undefined),
       onSetPanelOpen: vi.fn((handler) => {
