@@ -11,6 +11,7 @@ Project-specific rules only. General coding hygiene is intentionally omitted.
   `docs/agents/architecture.md` and `docs/agents/roadmap.md`.
 - Priorities and acceptance: `docs/agents/roadmap.md` and `docs/agents/todos.md`.
 - Unresolved feature and product choices: `docs/agents/product-decisions.md`.
+- AI、ACP、Agent、MCP 或 Skills work: `docs/agents/ai-native-tylina.md`.
 - External implementation research: `docs/agents/reference-projects.md`.
 - Read only the relevant sections. Update a contract when verified behavior changes;
   do not append implementation diaries.

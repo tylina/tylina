@@ -78,44 +78,28 @@
   font-size: 9px;
 }
 
-.workspaceAgentHeaderActions {
+.workspaceAgentHeaderStatus {
   display: flex;
   flex: 0 0 auto;
   align-items: center;
-  gap: 4px;
-}
-
-.workspaceAgentHeaderButton {
-  display: inline-flex;
-  align-items: center;
-  min-height: 27px;
   gap: 5px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: 7px;
-  color: var(--tylina-text-secondary);
-  font: inherit;
-  font-size: 10px;
-  background: transparent;
-  cursor: pointer;
+  color: var(--tylina-text-muted);
+  font-size: 9px;
 }
 
-.workspaceAgentHeaderButton:hover:not(:disabled) {
-  color: var(--tylina-text);
-  background: var(--tylina-surface-hover);
+.workspaceAgentHeaderStatus > span {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--tylina-accent);
+  animation: workspace-agent-pulse 1.2s ease-in-out infinite;
 }
 
-.workspaceAgentHeaderButton:focus-visible,
 .workspaceAgentAuthentication button:focus-visible,
 .workspaceAgentPermissionActions button:focus-visible,
 .workspaceAgentSend:focus-visible {
   outline: 1px solid var(--tylina-border-focus);
   outline-offset: 1px;
-}
-
-.workspaceAgentHeaderButton:disabled {
-  opacity: 0.46;
-  cursor: default;
 }
 
 .workspaceAgentTranscript {
@@ -269,11 +253,26 @@
   justify-content: flex-end;
 }
 
-.workspaceAgentMessage[data-role='user'] p {
+.workspaceAgentMessageBody {
+  display: grid;
   max-width: min(86%, 600px);
-  padding: 8px 10px;
+  overflow: hidden;
   border-radius: 10px 10px 3px;
   background: var(--tylina-surface-active);
+}
+
+.workspaceAgentMessage[data-role='user'] p {
+  padding: 8px 10px;
+}
+
+.workspaceAgentMessageContext {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 9px;
+  border-top: 0.5px solid var(--tylina-border-subtle);
+  color: var(--tylina-text-muted);
+  font-size: 8px;
 }
 
 .workspaceAgentMessage[data-role='agent'] p {
@@ -543,6 +542,76 @@ details:not([open]) > summary .workspaceAgentDisclosure {
   box-shadow: 0 4px 18px rgb(0 0 0 / 7%);
 }
 
+.workspaceAgentComposerContext {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px;
+  min-height: 37px;
+  margin: 0 -1px;
+  padding: 5px 4px 7px 0;
+  border-bottom: 0.5px solid var(--tylina-border-subtle);
+}
+
+.workspaceAgentComposerContextIcon {
+  display: inline-grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  border-radius: 7px;
+  color: var(--tylina-accent);
+  background: color-mix(in srgb, var(--tylina-accent) 9%, transparent);
+}
+
+.workspaceAgentComposerContextText {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.workspaceAgentComposerContextText strong,
+.workspaceAgentComposerContextText small {
+  overflow: hidden;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspaceAgentComposerContextText strong {
+  color: var(--tylina-text-secondary);
+  font-size: 9px;
+  font-weight: 580;
+}
+
+.workspaceAgentComposerContextText small {
+  color: var(--tylina-text-faint);
+  font-size: 8px;
+}
+
+.workspaceAgentComposerContext > button {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  color: var(--tylina-text-faint);
+  background: transparent;
+  cursor: pointer;
+}
+
+.workspaceAgentComposerContext > button:hover {
+  color: var(--tylina-text);
+  background: var(--tylina-surface-hover);
+}
+
+.workspaceAgentComposerContext > button:focus-visible {
+  outline: 1px solid var(--tylina-border-focus);
+  outline-offset: 1px;
+}
+
 .workspaceAgentComposer:focus-within {
   border-color: var(--tylina-border-focus);
   box-shadow:
@@ -589,6 +658,16 @@ details:not([open]) > summary .workspaceAgentDisclosure {
   cursor: default;
 }
 
+.workspaceAgentSend[data-mode='stop'] {
+  color: var(--tylina-text-secondary);
+  background: var(--tylina-surface-active);
+}
+
+.workspaceAgentSend[data-mode='stop']:hover:not(:disabled) {
+  color: var(--tylina-text);
+  background: var(--tylina-surface-hover);
+}
+
 .workspaceAgentTabItem .workspaceTerminalSessionButton {
   padding-right: 8px;
 }
@@ -616,17 +695,9 @@ details:not([open]) > summary .workspaceAgentDisclosure {
 @media (prefers-reduced-motion: reduce) {
   .workspaceAgentToolStatus,
   .workspaceAgentWorking span,
+  .workspaceAgentHeaderStatus > span,
   .workspaceAgentDisclosure {
     animation: none !important;
     transition: none;
-  }
-}
-
-@media (max-width: 620px) {
-  .workspaceAgentHeaderButton {
-    width: 27px;
-    padding: 0;
-    justify-content: center;
-    font-size: 0;
   }
 }

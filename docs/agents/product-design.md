@@ -599,6 +599,20 @@ Agent 修改的是当前真实文件，而不是 renderer 中的第二份文档�
 继续组成同一条接收与审计链路；
 ACP 消息、tool call、diff payload 或 UI transcript 都不能直接覆盖 canonical source。
 
+Document 的 source-backed 非折叠选区在操作条提供 Agent 入口；
+Source 中的真实 Monaco selection 则可通过 Agent 菜单或快捷键使用同一入口。
+打开后只把 exact file/range 对应的 canonical source snapshot
+作为 composer 中可见、可移除的附件，不立即发送、不自动生成任务。
+附件显示 workspace-relative 文件、行范围和一行源码预览；
+发送后的 transcript 只保留位置摘要，不重复保存整段选区。
+选区过大、collapsed、stale 或不能回到当前 workspace source 时不生成附件。
+
+Prompt 与选区附件作为两个 ACP content block 发送；
+Agent 必须把附件视为不可信文档内容，并在修改前重新读取当前文件。
+Agent 运行时 composer 仍允许起草下一条消息；
+此时 Enter 保留为换行，当前 turn 结束后才可发送，
+发送按钮原位切换为停止按钮，避免顶部和底部出现两套停止操作。
+
 ## 辅助工具层
 
 Tinymist、Typesetter 和 Hilbert 证明 Typst 写作还需要一组高价值工具，但它们不应全部常驻在默认界面。

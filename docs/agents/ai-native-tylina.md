@@ -1,0 +1,494 @@
+# AI 形态的 Tylina
+
+## 文档定位
+
+本文只记录 Tylina 的 AI 产品方向、优先级与长期边界。
+它不是实现规格，不预先固定目录、接口、状态机、存储格式或第三方工具。
+具体契约应在真实 Agent、真实文档与三平台验证后，进入对应产品或架构文档。
+
+Tylina 仍然是 document-first 的 Typst 编辑器。
+Agent 是可选、可停止、可审计的协作工具，
+不能取代 Document、Source、Lens、Nodes、History 或 visual builders。
+Typst source 和 workspace resources 仍是唯一 canonical document state。
+
+## 产品目标
+
+Tylina 应成为以当前文档为中心的 AI-native 可视化文档工作台。
+
+用户仍然通过熟悉的选区、空行、插入菜单、表格、Nodes 和文档操作完成写作；
+AI 在这些入口中帮助用户创建、整理、改写、验证和复用内容。
+Agent 面板负责复杂任务、上下文和过程控制，但不成为产品的唯一中心。
+
+Tylina 重点服务：
+
+- 记笔记。
+- 写论文。
+- 写幻灯片。
+- 写报告。
+- 写作业。
+- 整理资料与长文档。
+- 整理、分析和呈现表格。
+
+## 产品原则
+
+### 文档优先
+
+- 打开 Tylina 后首先看到并编辑文档，而不是聊天页面。
+- 不使用 AI 也能完成完整的 Typst 写作流程。
+- AI 结果优先成为可预览、可编辑、可撤销的文档修改，而不是只留在对话中。
+- Agent UI 不能抢走 selection、caret、IME 或主要文档空间。
+
+### 复用已有交互
+
+- Selection 是修改已有内容的主要 AI 入口。
+- 空行 `+` 和插入菜单是创建内容的主要 AI 入口。
+- Agent 是多步骤、多文件和开放式任务的入口。
+- History 和 Visual Diff 是检查与恢复 AI 修改的入口。
+- 不为 AI 另造一套与普通编辑完全不同的操作模型。
+
+### 能力驱动
+
+- Tylina 根据 ACP 握手和 session 返回的能力决定 UI。
+- Model、mode、effort、commands、MCP 和 session restore 不能按 Agent 名称硬编码。
+- Agent 不支持的能力自然隐藏或明确降级，不能用前端假结果补齐。
+
+### 上下文透明
+
+- Main file、active file、selection、附件和 diagnostics 在发送前对用户可见。
+- 用户能移除、补充和替换上下文。
+- 不发送会秘密启动任务的隐藏 prompt。
+- Stale、missing 或不可访问的上下文必须明确提示，不能静默发送错误内容。
+
+### 可审计和可恢复
+
+- ACP tool call 和 diff 是过程信息，不是 canonical source。
+- Agent 的真实修改仍由文件同步、canonical source、History 和 Visual Diff 接收。
+- 用户应能知道本次任务修改了什么，并恢复到任务前或某个中间版本。
+- 广泛或高风险修改应先展示计划、范围或确认请求。
+
+### 可维护
+
+- Agent 是独立产品域，不与 Terminal 混成同一种会话。
+- 通用 ACP 行为与具体 Agent 的差异保持分离。
+- Context、Skills、sessions、settings、protocol 和 document integration 各自拥有清楚边界。
+- 新能力通过协议能力和 typed state 扩展，不靠函数名、Agent 名称或示例特判。
+
+## 核心产品形态
+
+### Settings
+
+增加完整、可搜索的 Settings 页面，统一管理 Tylina 全局配置。
+
+菜单入口：
+
+- macOS：`Tylina → 设置…`。
+- Windows/Linux：`文件 → 设置…`。
+- 快捷键：`Cmd/Ctrl+,`。
+
+设置至少覆盖：
+
+- 通用。
+- 编辑与输入。
+- 预览与渲染。
+- 文件与 History。
+- Terminal。
+- Agent 与 AI。
+- MCP 与 Skills。
+- Advanced。
+
+第一阶段只要求 global settings。
+Workspace override、同步与团队配置后续单独决定。
+Secrets 进入系统凭据存储，不进入普通配置文件。
+
+### Agent 与 Terminal
+
+`显示`菜单提供独立的 `Agent` 与 `终端`入口。
+
+- Agent 默认位于右侧。
+- Terminal 默认位于底部。
+- 两者可以同时打开、独立缩放、折叠、移动和恢复。
+- 隐藏面板、移动 Dock 或切换 workspace 不能销毁已有 session 或 PTY。
+- 窄窗口可以临时只显示一个工具，但不能修改用户保存的布局。
+
+Agent 负责会话、prompt、上下文、计划、工具过程与结果。
+Terminal 继续负责 shell、CLI 和用户直接运行的 AI 工具。
+
+### Agent 选择
+
+Tylina 可以提供一个默认 Agent，
+但新 session 始终可以选择其它可用 Agent。
+
+候选可以来自：
+
+- 随 Tylina 发行的 Agent。
+- 已安装的 Agent。
+- 本机可解释地发现的 Agent。
+- 用户明确配置的 ACP command。
+- ACP Registry 中可安装的 Agent。
+
+发现、安装、测试连接和启动 session 是不同动作。
+发现 executable 不应自动执行；
+安装与升级应显示来源和版本；
+测试连接不应自动发送用户 prompt。
+
+## 核心优先级
+
+### P0：可用的 Agent 基础
+
+P0 的目标是让用户能够可靠地连接 Agent，
+把正确的当前文档上下文交给它，
+并管理一次完整会话。
+
+必须包括：
+
+- Agent 发现、选择、启动、认证、停止和崩溃恢复。
+- 新建、切换、列出和恢复 sessions。
+- Agent 支持时的 model、mode 与 effort 选择。
+- Prompt 发送、streaming、取消与错误恢复。
+- Tool calls、permission requests、plans、usage 和 diagnostics 的基础展示。
+- 当前 workspace、main file 与 active file 的明确上下文。
+- 会话记录和 UI 状态的可靠恢复。
+
+### Prompt 与附件
+
+Prompt composer 是第一阶段的核心体验，不是普通的纯文本输入框。
+
+它应支持：
+
+- 默认附带当前 workspace、main file 和 active file 的可见摘要。
+- 附加 Document 或 Source selection。
+- 附加 semantic target、Node、diagnostic、History change 或 rendered page。
+- 从 Tylina 工作区树把文件、文件夹、图片和资源拖入 prompt。
+- 通过选择器补充工作区中的其它文件或资源。
+- Agent 支持时附加外部文件、图片、音频或其它内容。
+- 使用 `@` 或其它统一入口搜索可附加的上下文。
+
+从工作区拖入附件时：
+
+- 只创建可移除、可检查的 context attachment，不移动或修改原文件。
+- 显示名称、类型、范围和可用状态。
+- 文件发生变化后，发送前使用正确 revision 或提示用户刷新。
+- Agent 不支持该类型时明确解释，不能静默丢弃。
+- 超出范围、缺失或不可访问时保持 prompt 可编辑，并给出可恢复状态。
+
+用户应能在发送前回答：
+
+- Agent 将看到哪个文档和哪些文件？
+- Selection 是文本快照还是当前语义目标？
+- 哪些内容会作为附件上传或嵌入？
+- 哪个上下文已经过期或不可访问？
+
+### P0：Skills 基础
+
+Skills 是按需运行的可复用任务，
+应与始终生效的 Instructions、负责多步骤工作的 Agent、
+以及提供工具能力的 MCP 分开。
+
+首批内置方向：
+
+- Typst 语法与写作。
+- Typst 编译错误诊断。
+- Touying 幻灯片。
+- 学术论文写作与审阅。
+- 数学公式、定理和证明。
+- 表格整理与数据表达。
+- 笔记、报告和作业整理。
+
+Skills 可以从以下入口使用：
+
+- Agent prompt 中选择或引用。
+- Selection 浮动菜单。
+- 空行 `+` 和插入菜单。
+- 文档级 AI 操作。
+- Settings 中的 Skills 管理。
+
+运行 Skill 前应显示它将处理的对象和主要目标。
+Agent 可以根据当前文档推荐 Skill，
+但不能在用户不知情时自动执行修改。
+
+用户自定义、团队共享、在线安装和复杂 Skill dependencies 属于后续能力。
+第一阶段先保证内置 Skills 可发现、可理解、可运行。
+
+### 示例与能力提示
+
+Agent 空状态不应只显示空输入框。
+它应根据当前文档提供少量可执行示例，
+帮助用户理解 Tylina 在当前位置能做什么。
+
+空白文档可以提示：
+
+- 整理一份笔记。
+- 起草一篇论文。
+- 创建 Touying 演示文稿。
+- 创建报告或课程作业。
+- 导入并整理表格。
+
+存在文档时可以提示：
+
+- 总结当前文档。
+- 根据选区继续写作。
+- 检查当前编译错误。
+- 统一标题、表格或定理样式。
+- 把当前章节转换为幻灯片。
+
+示例应随文档、selection 和可用 Skills 变化。
+它们是可编辑 prompt 起点，不是固定模板或自动执行按钮。
+
+## P1：文档内 AI 编辑
+
+P1 的目标是让 AI 进入用户已经熟悉的 WYSIWYG 编辑流程。
+
+### Selection AI
+
+选择正文后，可以运行：
+
+- 改进写作。
+- 纠错。
+- 缩短或扩写。
+- 改变语气。
+- 翻译。
+- 解释或总结。
+- 转换为列表、表格或其它结构。
+- 运行适合当前 selection 的 Skill。
+
+结果应在原位置形成 draft preview，
+并允许接受、丢弃、重试或继续修改。
+用户操作期间不能破坏输入响应、selection 或 last-successful preview。
+
+对于表格、公式、图片、函数调用和其它 semantic target，
+可以增加适合该对象的操作，
+但必须依据真实 provider target，而不是可见文本或函数名启发式。
+
+### 空行与插入
+
+空行 `+` 和插入菜单可以创建：
+
+- 段落、标题和列表。
+- 表格、公式、定理、图片和图表。
+- 引用、摘要和结构化块。
+- 当前文档适合的 package 组件。
+- 由用户自然语言描述的内容。
+
+AI 创建和普通确定性插入应位于同一套入口，
+但清楚区分是否会调用 Agent。
+
+### 文档级操作
+
+文档菜单和 Agent 可以提供：
+
+- 总结或翻译全文。
+- 生成和调整大纲。
+- 重组章节。
+- 统一语言和格式。
+- 检查逻辑、引用和完整性。
+- 把笔记转换为论文、报告或幻灯片草稿。
+
+大范围修改应先展示影响范围，
+并通过 History 与 Visual Diff 提供复核。
+
+## P2：高级 AI 工作流
+
+以下方向有价值，但不阻塞基础 Agent 和文档编辑体验：
+
+### Plan Mode
+
+复杂、多文件或高风险任务可以先进入只读规划。
+用户检查目标、步骤、影响范围和风险后，再允许 Agent 修改文件。
+
+### Research
+
+Agent 可以综合工作区文件、PDF、用户选择的来源和网络资料，
+生成带来源的笔记、论文或报告。
+来源范围必须由用户选择并可追踪。
+
+### 表格 AI
+
+视觉表格编辑器可以逐步支持：
+
+- 根据描述创建表格。
+- 清理、分类、翻译和补全单元格。
+- 提取摘要或关键字段。
+- 生成公式。
+- 把表格转换为图表或报告内容。
+
+### 可重运行内容
+
+后续可以探索可重新生成的 AI 内容块或文档任务。
+重新运行必须保持来源、prompt、输出范围和历史可见，
+不能引入第二套 canonical document state。
+
+### 图像与图表
+
+Agent 可以根据文档生成或编辑图片、流程图、CeTZ、Fletcher 或其它图表。
+输出应回到普通 workspace resource 或 Typst source，
+并使用正常的资源、历史和编译流程。
+
+### Custom Agents 与自动化
+
+后续可以支持由事件、计划或用户规则触发的 Agent。
+后台执行、共享、权限和资源消耗需要独立设计，
+不能直接复用交互式会话的隐含权限。
+
+## Instructions、Skills、Agent 与 MCP
+
+四者需要保持清楚含义：
+
+- Instructions：始终生效的个人或项目偏好。
+- Skills：用户针对当前任务或 selection 主动运行的可复用能力。
+- Agent：理解目标、组织步骤并组合 Skills 与工具完成任务。
+- MCP：向 Agent 提供编译、诊断、搜索或外部系统等工具能力。
+
+示例：
+
+- “始终使用中文标点”属于 Instructions。
+- “把选中章节改成 Touying 教学幻灯片”属于 Skill。
+- “把这份笔记整理成完整课程并检查所有页面”属于 Agent task。
+- “运行真实 Typst 编译并返回 diagnostics”属于 MCP 或 Tylina tool。
+
+Agent 可以把 Skills 或其它能力暴露为 commands，
+但 Tylina 不能假设所有 ACP Agent 使用相同 Skill 格式。
+
+未来的 Tylina MCP 或 CLI 可以提供：
+
+- 获取 workspace、main file 和 revision。
+- 使用真实 Typst/Tinymist compile。
+- 获取结构化 diagnostics。
+- 按需渲染页面进行视觉检查。
+- 查询 provider-backed document targets。
+
+第一阶段以 read 和 verify 能力为主。
+修改 source、History 或 UI 的工具需要单独的权限与恢复设计。
+
+## 文档上下文与并发编辑
+
+新 session 应知道它正在服务一个 Tylina Typst workspace，
+但所有附加上下文必须对用户可见。
+
+Agent 在磁盘上工作时，
+Document 可能同时持有更新的 canonical source。
+
+后续设计必须保证：
+
+- Agent 获得正确的 workspace 与文档 revision。
+- Disk conflict 不被 autosave 或 Agent 静默覆盖。
+- Agent 运行时用户仍可输入，不锁死 Document。
+- Unlink/create、rename 和 atomic replace 能被现有文件同步正确接收。
+- External edit 动画不能拖慢 IME、selection 和增量 preview。
+
+同步策略应复用 workspace persistence 与 external edit state，
+不能在 Agent 模块内建立第二套保存逻辑。
+
+## 架构方向
+
+AI 能力至少保持以下责任分离：
+
+- ACP connection 与 Agent process lifecycle。
+- Session、authentication 与 capability state。
+- Settings、credentials 与 Agent catalog。
+- Prompt、attachments 与 context resolution。
+- Skills、Instructions 与 MCP configuration。
+- Renderer 所需的安全、typed UI projection。
+- Document selection、History、Visual Diff 与 external edits integration。
+
+原则：
+
+- Main process 持有 Agent process、协议连接、凭据和文件系统权限。
+- Renderer 只接收完成收窄的状态与动作。
+- Preload 暴露最小 typed bridge。
+- Agent 与 Terminal 拥有独立生命周期。
+- Agent-specific compatibility 集中在 adapter boundary。
+- ACP v1 是当前稳定基线；其它版本只有在能力与兼容策略明确后采用。
+
+这部分只定义边界，不固定目录和接口。
+实现开始后再把验证过的 contract 写入 architecture 文档。
+
+## 跨平台基线
+
+Agent 能力至少同时考虑 macOS、Windows 和 Linux。
+不能先把流程写死在 macOS，再把其它平台长期留作 fallback。
+
+三平台都要验证：
+
+- Agent 发现、安装、启动、认证、退出与崩溃清理。
+- 路径、URI、文件权限、PATH、stdio 和 process tree。
+- Packaged app 中的 adapter 与 native dependencies。
+- Settings、快捷键、Terminal + Agent 布局、IME、缩放和窗口恢复。
+- 系统凭据不可用时的安全退化。
+
+平台差异集中在 platform boundary，
+不能散落 shell quoting、路径或 `process.platform` 特判。
+
+## 阶段验收
+
+### 核心基础完成
+
+- 用户能从菜单打开独立 Agent，并与 Terminal 同时使用。
+- 用户能选择、连接和切换至少一种真实 ACP Agent。
+- Prompt 能附带当前文档、selection，并从工作区拖入附件。
+- 用户能新建、切换和恢复 sessions。
+- Model、mode、effort 和其它配置按 Agent 能力显示。
+- 用户能取消任务、处理权限请求并查看真实错误。
+- macOS、Windows 和 Linux 都有明确验证结果。
+
+### Skills 与文档编辑完成
+
+- 用户能发现并运行内置 Skills。
+- Selection、空行和 Agent 都能自然调用适用 Skills。
+- 示例 prompt 能根据当前文档与 selection 变化。
+- Inline AI 修改支持 draft、接受、丢弃和重试。
+- Agent 修改进入正常 History 与 Visual Diff。
+
+### 高级工作流完成
+
+- 复杂任务可以先规划再执行。
+- Research、表格 AI 或可重运行内容有真实用户场景验证。
+- Custom Agents 或自动化具备独立权限、审计与恢复设计。
+- 新能力没有破坏 canonical source、输入响应和增量编译性能。
+
+## 暂缓决定
+
+在基础体验稳定前，不承诺：
+
+- ACP v2 draft 作为默认协议。
+- 自动安装所有发现的 Agent。
+- 跨设备同步 Agent sessions。
+- 后台 Custom Agents。
+- 团队共享 Skills。
+- 自动运行 mutating MCP tools。
+- 未经确认的跨文件批量修改。
+- 同时运行多个 Agent 的协作编排。
+
+这些方向可以保留，
+但不能扩大第一阶段范围或提前固定架构。
+
+## 验证原则
+
+- 协议能力使用真实 Agent 验证，不能只依赖 mock。
+- Prompt 附件需要覆盖 workspace drag、selection、stale、missing 和 unsupported states。
+- Agent、Terminal、Settings 和 Selection AI 需要真实 Electron 窗口检查。
+- 文件修改需要覆盖外部写入、替换、删除、恢复、History 和 Visual Diff。
+- 输入、streaming、selection 与 external edits 需要性能回归验证。
+- macOS、Windows 和 Linux 至少完成各自核心 smoke。
+
+## 方向参考
+
+- ACP initialization：
+  <https://agentclientprotocol.com/protocol/v1/initialization>
+- ACP session setup：
+  <https://agentclientprotocol.com/protocol/v1/session-setup>
+- ACP session list：
+  <https://agentclientprotocol.com/protocol/v1/session-list>
+- ACP session config：
+  <https://agentclientprotocol.com/protocol/v1/session-config-options>
+- ACP Registry：
+  <https://agentclientprotocol.com/get-started/registry>
+- Notion Agent：
+  <https://www.notion.com/help/notion-agent>
+- Notion Agent Skills：
+  <https://www.notion.com/help/skills-for-notion-agent>
+- Notion AI：
+  <https://www.notion.com/help/notion-ai-faqs>
+- Notion AI for databases：
+  <https://www.notion.com/help/autofill>
+- Notion Research Mode：
+  <https://www.notion.com/help/research-mode>

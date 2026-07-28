@@ -15,12 +15,14 @@ import {
   IconTerminal2,
   IconTool,
   IconTrash,
-  IconWorld
+  IconWorld,
+  IconX
 } from '@tabler/icons-react'
 import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState
 } from 'react'
@@ -34,6 +36,7 @@ import { createWorkspacePathBasename } from '../../../shared/workspace-path'
 import type {
   WorkspaceAgentApi,
   WorkspaceAgentEvent,
+  WorkspaceAgentSelectionContext,
   WorkspaceAgentSessionDescriptor,
   WorkspaceAgentSessionStatus,
   WorkspaceAgentToolKind
@@ -48,12 +51,18 @@ import {
 
 const SCROLL_FOLLOW_THRESHOLD = 56
 
+export interface WorkspaceAgentContextRequest {
+  id: number
+  context: WorkspaceAgentSelectionContext
+}
+
 export function WorkspaceAgentSurface({
   api,
   workspaceRootPath,
   isActive,
   isVisible,
   newConversationRequest,
+  contextRequest,
   onStatusChange
 }: {
   api: WorkspaceAgentApi
@@ -61,6 +70,7 @@ export function WorkspaceAgentSurface({
   isActive: boolean
   isVisible: boolean
   newConversationRequest: number
+  contextRequest?: WorkspaceAgentContextRequest | null
   onStatusChange(status: WorkspaceAgentSessionStatus | null): void
 }): JSX.Element {
   const { t } = useI18n()
@@ -68,12 +78,15 @@ export function WorkspaceAgentSurface({
     useState<WorkspaceAgentSessionDescriptor | null>(null)
   const [view, setView] = useState<WorkspaceAgentViewState | null>(null)
   const [prompt, setPrompt] = useState('')
+  const [promptContext, setPromptContext] =
+    useState<WorkspaceAgentSelectionContext | null>(null)
   const [isStarting, setIsStarting] = useState(false)
   const [localError, setLocalError] = useState<string | null>(null)
   const sessionIdRef = useRef<string | null>(null)
   const creationRef = useRef(0)
   const didActivateRef = useRef(false)
   const previousNewConversationRequestRef = useRef(newConversationRequest)
+  const previousContextRequestRef = useRef(0)
   const eventQueueRef = useRef<WorkspaceAgentEvent[]>([])
   const eventFrameRef = useRef<number | null>(null)
   const transcriptRef = useRef<HTMLDivElement>(null)
@@ -102,6 +115,7 @@ export function WorkspaceAgentSurface({
     setDescriptor(null)
     setView(null)
     setPrompt('')
+    setPromptContext(null)
     setLocalError(null)
     setIsStarting(true)
     onStatusChange('connecting')
@@ -146,6 +160,15 @@ export function WorkspaceAgentSurface({
     void startConversation()
   }, [newConversationRequest, startConversation])
 
+  useEffect(() => {
+    if (!contextRequest || contextRequest.id === previousContextRequestRef.current) {
+      return
+    }
+    previousContextRequestRef.current = contextRequest.id
+    setPromptContext(contextRequest.context)
+    window.requestAnimationFrame(() => promptRef.current?.focus())
+  }, [contextRequest])
+
   useEffect(() => api.onEvent((event) => {
     if (event.sessionId !== sessionIdRef.current) return
     if (event.type === 'session-state') onStatusChange(event.status)
@@ -181,17 +204,22 @@ export function WorkspaceAgentSurface({
     const sessionId = sessionIdRef.current
     const text = prompt.trim()
     if (!sessionId || !text || view?.status !== 'ready') return
+    const context = promptContext
     setPrompt('')
+    setPromptContext(null)
     setLocalError(null)
     followLatestRef.current = true
     try {
-      await api.prompt({ sessionId, prompt: text })
+      await api.prompt(context
+        ? { sessionId, prompt: text, context }
+        : { sessionId, prompt: text })
     } catch (error) {
       setPrompt(text)
+      setPromptContext(context)
       setLocalError(t('agent.requestFailed', { message: formatError(error) }))
       window.requestAnimationFrame(() => promptRef.current?.focus())
     }
-  }, [api, prompt, t, view?.status])
+  }, [api, prompt, promptContext, t, view?.status])
 
   const authenticate = useCallback(async (methodId: string) => {
     const sessionId = sessionIdRef.current
@@ -239,6 +267,12 @@ export function WorkspaceAgentSurface({
   const status = view?.status ?? descriptor?.status ??
     (isStarting ? 'connecting' : null)
   const canPrompt = status === 'ready'
+  const canCompose =
+    status === 'ready' || status === 'running' || status === 'cancelling'
+  const selectionPreview = useMemo(
+    () => createSelectionPreview(promptContext?.source ?? ''),
+    [promptContext?.source]
+  )
 
   return (
     <div
@@ -263,19 +297,12 @@ export function WorkspaceAgentSurface({
             </small>
           </span>
         </div>
-        <div className="workspaceAgentHeaderActions">
-          {status === 'running' || status === 'cancelling' ? (
-            <button
-              type="button"
-              className="workspaceAgentHeaderButton"
-              disabled={status === 'cancelling'}
-              onClick={() => void cancel()}
-            >
-              <IconPlayerStop size={14} stroke={1.8} aria-hidden="true" />
-              {t('agent.stop')}
-            </button>
-          ) : null}
-        </div>
+        {status === 'running' || status === 'cancelling' ? (
+          <span className="workspaceAgentHeaderStatus">
+            <span aria-hidden="true" />
+            {t('agent.working')}
+          </span>
+        ) : null}
       </header>
 
       <div
@@ -297,12 +324,25 @@ export function WorkspaceAgentSurface({
         ) : null}
         {!isStarting && view && view.transcript.length === 0 &&
         status !== 'auth-required' ? (
-          <div className="workspaceAgentWelcome">
+          <div
+            className="workspaceAgentWelcome"
+            data-context={promptContext ? 'selection' : undefined}
+          >
             <span className="workspaceAgentWelcomeIcon" aria-hidden="true">
-              <IconSparkles size={22} stroke={1.5} />
+              {promptContext
+                ? <IconFilePencil size={22} stroke={1.5} />
+                : <IconSparkles size={22} stroke={1.5} />}
             </span>
-            <strong>{t('agent.emptyTitle')}</strong>
-            <p>{t('agent.emptyDescription')}</p>
+            <strong>
+              {promptContext ? t('agent.selectionReadyTitle') : t('agent.emptyTitle')}
+            </strong>
+            <p>
+              {promptContext
+                ? t('agent.selectionReadyDescription', {
+                    location: formatSelectionLocation(promptContext, t)
+                  })
+                : t('agent.emptyDescription')}
+            </p>
           </div>
         ) : null}
         {view?.plan.length ? <AgentPlan entries={view.plan} /> : null}
@@ -331,35 +371,73 @@ export function WorkspaceAgentSurface({
           void submitPrompt()
         }}
       >
+        {promptContext ? (
+          <div className="workspaceAgentComposerContext">
+            <span className="workspaceAgentComposerContextIcon" aria-hidden="true">
+              <IconFilePencil size={14} stroke={1.7} />
+            </span>
+            <span className="workspaceAgentComposerContextText">
+              <strong>{formatSelectionLocation(promptContext, t)}</strong>
+              <small>{selectionPreview}</small>
+            </span>
+            <button
+              type="button"
+              aria-label={t('agent.removeSelectionContext')}
+              title={t('agent.removeSelectionContext')}
+              onClick={() => setPromptContext(null)}
+            >
+              <IconX size={13} stroke={1.8} aria-hidden="true" />
+            </button>
+          </div>
+        ) : null}
         <textarea
           ref={promptRef}
           value={prompt}
           rows={1}
-          disabled={!canPrompt}
+          disabled={!canCompose}
           aria-label={t('agent.promptPlaceholder')}
           placeholder={status === 'auth-required'
             ? t('agent.authenticateFirst')
-            : t('agent.promptPlaceholder')}
+            : status === 'running' || status === 'cancelling'
+              ? t('agent.draftWhileWorking')
+              : promptContext
+                ? t('agent.selectionPromptPlaceholder')
+                : t('agent.promptPlaceholder')}
           onChange={(event) => setPrompt(event.target.value)}
           onKeyDown={(event: ReactKeyboardEvent<HTMLTextAreaElement>) => {
             if (
               event.key !== 'Enter' ||
               event.shiftKey ||
-              event.nativeEvent.isComposing
+              event.nativeEvent.isComposing ||
+              !canPrompt
             ) return
             event.preventDefault()
             void submitPrompt()
           }}
         />
-        <button
-          type="submit"
-          className="workspaceAgentSend"
-          disabled={!canPrompt || prompt.trim().length === 0}
-          aria-label={t('agent.send')}
-          title={t('agent.send')}
-        >
-          <IconSend2 size={16} stroke={1.8} aria-hidden="true" />
-        </button>
+        {status === 'running' || status === 'cancelling' ? (
+          <button
+            type="button"
+            className="workspaceAgentSend"
+            data-mode="stop"
+            disabled={status === 'cancelling'}
+            aria-label={t('agent.stop')}
+            title={t('agent.stop')}
+            onClick={() => void cancel()}
+          >
+            <IconPlayerStop size={15} stroke={1.8} aria-hidden="true" />
+          </button>
+        ) : (
+          <button
+            type="submit"
+            className="workspaceAgentSend"
+            disabled={!canPrompt || prompt.trim().length === 0}
+            aria-label={t('agent.send')}
+            title={t('agent.send')}
+          >
+            <IconSend2 size={16} stroke={1.8} aria-hidden="true" />
+          </button>
+        )}
       </form>
     </div>
   )
@@ -467,7 +545,17 @@ function AgentTranscriptItem({
     }
     return (
       <div className="workspaceAgentMessage" data-role={item.role}>
-        <p>{item.text}</p>
+        {item.role === 'user' ? (
+          <div className="workspaceAgentMessageBody">
+            <p>{item.text}</p>
+            {item.context ? (
+              <span className="workspaceAgentMessageContext">
+                <IconFilePencil size={12} stroke={1.7} aria-hidden="true" />
+                {formatSelectionLocation(item.context, t)}
+              </span>
+            ) : null}
+          </div>
+        ) : <p>{item.text}</p>}
       </div>
     )
   }
@@ -573,4 +661,42 @@ function AgentError({ message }: { message: string }): JSX.Element {
 
 function formatError(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
+}
+
+function formatSelectionLocation(
+  context: {
+    filePath: string
+    startLine: number
+    endLine: number
+  },
+  t: ReturnType<typeof useI18n>['t']
+): string {
+  const fileName = createWorkspacePathBasename(context.filePath) || context.filePath
+  return context.startLine === context.endLine
+    ? t('agent.selectionLocationLine', {
+        file: fileName,
+        line: context.startLine
+      })
+    : t('agent.selectionLocationLines', {
+        file: fileName,
+        start: context.startLine,
+        end: context.endLine
+      })
+}
+
+function createSelectionPreview(source: string): string {
+  let lineStart = 0
+  while (lineStart <= source.length) {
+    const lineEnd = source.indexOf('\n', lineStart)
+    const line = source.slice(
+      lineStart,
+      lineEnd < 0 ? source.length : lineEnd
+    ).trim()
+    if (line.length > 0) {
+      return line.length <= 90 ? line : `${line.slice(0, 89)}…`
+    }
+    if (lineEnd < 0) break
+    lineStart = lineEnd + 1
+  }
+  return ''
 }

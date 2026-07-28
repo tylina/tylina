@@ -64,6 +64,7 @@ export function DocumentContextChromeLayer({
   onShrinkSelection = NOOP_SELECTION_LADDER_ACTION,
   onOpenTableEditor,
   onOpenMermaidEditor,
+  onAskAgent,
   onCopySelection,
   onCutSelection,
   onShowSelectionInNodes,
@@ -105,6 +106,7 @@ export function DocumentContextChromeLayer({
   onShrinkSelection?: () => void
   onOpenTableEditor?: () => void
   onOpenMermaidEditor?: () => void
+  onAskAgent?: () => void
   onCopySelection?: () => void
   onCutSelection?: () => void
   onShowSelectionInNodes?: () => void
@@ -228,6 +230,7 @@ export function DocumentContextChromeLayer({
           onOpenSourceLens={onOpenSourceLens}
           onOpenTableEditor={onOpenTableEditor}
           onOpenMermaidEditor={() => onOpenMermaidEditor?.()}
+          onAskAgent={onAskAgent}
           onCopy={onCopySelection}
           onCut={onCutSelection}
           onShowInNodes={onShowSelectionInNodes}

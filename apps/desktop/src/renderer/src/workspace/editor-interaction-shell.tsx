@@ -5,7 +5,10 @@ import type {
 } from 'react'
 
 import type { WorkspaceTerminalApi } from '../../../shared/workspace-terminal'
-import type { WorkspaceAgentApi } from '../../../shared/workspace-agent'
+import type {
+  WorkspaceAgentApi,
+  WorkspaceAgentSelectionContext
+} from '../../../shared/workspace-agent'
 import type { ExternalEditTransitionPreviewPatch } from '../editor/state'
 import { ConnectedWorkspaceTerminalLayout } from '../workspace-terminal/runtime'
 import { ExternalEditTransitionStatus } from './external-edit-transition-status'
@@ -13,6 +16,8 @@ import { ExternalEditTransitionStatus } from './external-edit-transition-status'
 export function EditorInteractionShell({
   terminalApi,
   agentApi,
+  agentSelectionContext,
+  agentOpenRequestId,
   workspaceRootPath,
   resolvedTheme,
   onTerminalOpenChange,
@@ -25,6 +30,8 @@ export function EditorInteractionShell({
 }: {
   terminalApi?: WorkspaceTerminalApi
   agentApi?: WorkspaceAgentApi
+  agentSelectionContext: WorkspaceAgentSelectionContext | null
+  agentOpenRequestId: number
   workspaceRootPath: string
   resolvedTheme: 'light' | 'dark'
   onTerminalOpenChange(isOpen: boolean): void
@@ -70,6 +77,8 @@ export function EditorInteractionShell({
       <ConnectedWorkspaceTerminalLayout
         api={terminalApi}
         agentApi={agentApi}
+        agentSelectionContext={agentSelectionContext}
+        agentOpenRequestId={agentOpenRequestId}
         workspaceRootPath={workspaceRootPath}
         resolvedTheme={resolvedTheme}
         onOpenChange={onTerminalOpenChange}

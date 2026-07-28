@@ -157,6 +157,7 @@ export interface PreviewPaneProps {
   onShrinkSelection?: () => void
   onOpenTableEditor?: () => void
   onOpenMermaidEditor?: () => void
+  onAskAgent?: () => void
   onCopySelection?: () => void
   onCutSelection?: () => void
   onShowSelectionInNodes?: () => void

@@ -32,6 +32,8 @@ describe('external edit interaction lock', () => {
     const onPaste = vi.fn()
     const render = (transition: ExternalEditTransitionPreviewPatch | null) => (
       <EditorInteractionShell
+        agentSelectionContext={null}
+        agentOpenRequestId={0}
         workspaceRootPath="/workspace"
         resolvedTheme="light"
         onTerminalOpenChange={() => undefined}

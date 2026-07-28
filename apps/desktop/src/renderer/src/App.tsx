@@ -9,9 +9,7 @@ import {
   createDocumentWhitespaceHint,
   isDocumentBlankLineInsertionPoint,
   createRenderedEventDetail,
-  createSelectedWorkspaceSourceText,
   createSourcePaneState,
-  createSourceSelectionForRange,
   emitRenderedEvent,
   setEditorMode,
   shouldOpenDocumentSelectionLensOnEnter,
@@ -97,6 +95,9 @@ import { createDocumentIntelligenceProviderApi } from './document-intelligence/p
 import { useExternalEditTransition } from './workspace/use-external-edit-transition'
 import { EditorInteractionShell } from './workspace/editor-interaction-shell'
 import { createSelectedVisualStructure } from './document/selected-visual-structure'
+import {
+  useWorkspaceAgentSelectionBridge
+} from './workspace-agent/selection-context'
 export function App({
   initialEditorState,
   editorSourceRuntime
@@ -240,15 +241,12 @@ export function App({
     isBrowsingWorkspaceWithoutMain
   })
   const isProviderUnavailable = !documentIntelligence
-  const selectedSourceFilePath = editorState.selectedSourceRange?.filePath
-  const selectedSourceFile = selectedSourceFilePath
-    ? editorState.workspace.files[selectedSourceFilePath]
-    : null
-  const sourceSelection = createSourceSelectionForRange({
-    source: selectedSourceFile?.contents ?? '',
-    mainFilePath: selectedSourceFilePath ?? editorState.workspace.mainFilePath,
+  const workspaceAgentSelection = useWorkspaceAgentSelectionBridge({
+    workspace: editorState.workspace,
     selectedSourceRange: editorState.selectedSourceRange
   })
+  const { sourceSelection, selectedSourceText: selectedWorkspaceSourceText } =
+    workspaceAgentSelection
   const isDocumentEditingSurfaceActive =
     (editorState.mode === 'document' || editorState.mode === 'split') &&
     editorState.activeEditingSurface === 'document'
@@ -263,10 +261,6 @@ export function App({
     hasDocumentIntelligence: Boolean(documentIntelligence),
     hasCanonicalSelection: Boolean(sourceSelection)
   }) && !externalEditTransition.active
-  const selectedWorkspaceSourceText = createSelectedWorkspaceSourceText({
-    workspace: editorState.workspace,
-    selectedSourceRange: editorState.selectedSourceRange
-  })
   const {
     sourceLensDraft,
     sourceLensDraftRef,
@@ -785,6 +779,9 @@ export function App({
       onFormatSelection={executeCurrentSourceCommand} onTextColorSelection={executeCurrentTextColor}
       onExpandSelection={selectionLadderController.expand} onShrinkSelection={selectionLadderController.shrink}
       onOpenTableEditor={tableEditorController.openSelectedTable} onOpenMermaidEditor={mermaidEditorController.open}
+      onAskAgent={workspaceAgent && workspaceAgentSelection.context
+        ? workspaceAgentSelection.requestOpen
+        : undefined}
       onCopySelection={isDocumentEditingSurfaceActive && selectedWorkspaceSourceText
         ? () => handleCopyWorkspaceText(selectedWorkspaceSourceText)
         : undefined}
@@ -868,6 +865,8 @@ export function App({
       />
       <EditorInteractionShell
         terminalApi={workspaceTerminal} agentApi={workspaceAgent}
+        agentSelectionContext={workspaceAgentSelection.context}
+        agentOpenRequestId={workspaceAgentSelection.openRequestId}
         workspaceRootPath={editorState.workspace.rootPath} resolvedTheme={resolvedTheme}
         onTerminalOpenChange={setIsWorkspaceTerminalOpen} onTerminalMaximizedChange={setIsWorkspaceTerminalMaximized}
         externalEditTransition={editorState.externalEditTransition} onCopy={clipboardController.handleCopyCapture}

@@ -138,6 +138,15 @@ raw input、raw output、完整 diff bytes 与协议扩展 metadata 不跨 rende
 Permission 只接受当前 session、当前 request 和 Agent 实际提供的 option id；
 取消 turn 或关闭 session 必须返回 ACP `cancelled`，不能留下悬空 request。
 
+Renderer 只能从当前 canonical source 与 exact `SourceSelection`
+创建 bounded selection attachment；
+文件标识先通过 workspace path library 收敛为无 traversal 的相对路径。
+Main 再次校验 kind、相对路径、行范围与 source size，
+并把用户 prompt 和标记为不可信文档内容的 selection snapshot
+作为两个 ACP text content block 发送。
+回到 renderer 的 user-message event 只含文件、行范围与字符数，
+不回传 selection source，也不把附件提升为第二份 canonical state。
+
 会话 cwd 与 terminal 共用同一个 native runtime path resolver：
 真实 workspace 使用 root，单文件使用父目录，Draft 虚拟 root 只在 main 映射到持久化目录。
 切换 workspace 不迁移或重建已有 ACP session；

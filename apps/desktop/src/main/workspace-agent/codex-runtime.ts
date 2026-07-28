@@ -34,7 +34,7 @@ export interface CodexAcpRuntime {
   readonly authMethods: AuthMethod[]
   authenticate(methodId: string): Promise<void>
   startSession(cwd: string): Promise<void>
-  prompt(prompt: string): Promise<StopReason>
+  prompt(prompt: string, context?: string | null): Promise<StopReason>
   cancel(): Promise<void>
   close(): Promise<void>
 }
@@ -158,11 +158,16 @@ export async function createCodexAcpRuntime({
         }
       },
 
-      async prompt(prompt) {
+      async prompt(prompt, context) {
         if (!acpSessionId) throw new Error('ACP session is not ready')
         const response = await connection.agent.request(methods.agent.session.prompt, {
           sessionId: acpSessionId,
-          prompt: [{ type: 'text', text: prompt }]
+          prompt: context
+            ? [
+                { type: 'text', text: prompt },
+                { type: 'text', text: context }
+              ]
+            : [{ type: 'text', text: prompt }]
         })
         return response.stopReason
       },

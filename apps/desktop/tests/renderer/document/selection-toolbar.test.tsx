@@ -80,6 +80,19 @@ describe('Document selection toolbar', () => {
     expect(parentPointerDown).not.toHaveBeenCalled()
   })
 
+  test('opens Agent from the selection without releasing pointer ownership', async () => {
+    const onAskAgent = vi.fn()
+    const parentPointerDown = vi.fn()
+    await renderToolbar({ onAskAgent, parentPointerDown })
+
+    await click(container!.querySelector<HTMLButtonElement>(
+      '[data-selection-action="askAgent"]'
+    )!)
+
+    expect(onAskAgent).toHaveBeenCalledOnce()
+    expect(parentPointerDown).not.toHaveBeenCalled()
+  })
+
   test('keeps a compact color panel open for pointer input and applies swatches', async () => {
     const onTextColor = vi.fn()
     await renderToolbar({ onTextColor })
@@ -413,6 +426,7 @@ function createToolbar({
   onOpenSourceLens = vi.fn(),
   onOpenTableEditor = vi.fn(),
   onOpenMermaidEditor = vi.fn(),
+  onAskAgent,
   onCopy = vi.fn(),
   onCut = vi.fn(),
   onShowInNodes = vi.fn(),
@@ -437,6 +451,7 @@ function createToolbar({
   onOpenSourceLens?: () => void
   onOpenTableEditor?: () => void
   onOpenMermaidEditor?: () => void
+  onAskAgent?: () => void
   onCopy?: () => void
   onCut?: () => void
   onShowInNodes?: () => void
@@ -461,6 +476,7 @@ function createToolbar({
         onOpenSourceLens={onOpenSourceLens}
         onOpenTableEditor={onOpenTableEditor}
         onOpenMermaidEditor={onOpenMermaidEditor}
+        onAskAgent={onAskAgent}
         onCopy={onCopy}
         onCut={onCut}
         onShowInNodes={onShowInNodes}

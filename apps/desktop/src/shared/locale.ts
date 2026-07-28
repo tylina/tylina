@@ -134,6 +134,14 @@ const en = {
   'agent.emptyDescription':
     'Ask Codex to inspect or change this document. File edits remain visible in Tylina history.',
   'agent.promptPlaceholder': 'Ask Codex to work in this document…',
+  'agent.selectionPromptPlaceholder': 'Tell Codex what to do with this selection…',
+  'agent.selectionReadyTitle': 'Selection attached',
+  'agent.selectionReadyDescription':
+    '{location} is ready as context. Describe the result you want; nothing is sent until you submit.',
+  'agent.selectionLocationLine': '{file} · line {line}',
+  'agent.selectionLocationLines': '{file} · lines {start}–{end}',
+  'agent.removeSelectionContext': 'Remove selection context',
+  'agent.draftWhileWorking': 'Draft the next message while the Agent works…',
   'agent.authenticateFirst': 'Connect Codex before starting a task',
   'agent.send': 'Send',
   'agent.working': 'Agent is working',
@@ -203,6 +211,7 @@ const en = {
   'selection.argumentEditFailed': 'The argument changed before this edit could be applied.',
   'selection.more': 'More selection actions',
   'selection.showInNodes': 'Show in Nodes',
+  'selection.askAgent': 'Ask Agent about selection',
   'find.placeholder': 'Find in document',
   'find.caseSensitive': 'Match case',
   'find.previous': 'Previous match',

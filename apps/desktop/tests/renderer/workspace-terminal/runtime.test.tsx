@@ -240,6 +240,13 @@ describe('workspace terminal runtime', () => {
         <ConnectedWorkspaceTerminalLayout
           api={terminal.api}
           agentApi={agent.api}
+          agentSelectionContext={{
+            kind: 'selection',
+            filePath: 'main.typ',
+            startLine: 2,
+            endLine: 2,
+            source: 'Selected'
+          }}
           workspaceRootPath="/workspace/one"
           resolvedTheme="light"
           onOpenChange={onOpenChange}
@@ -264,6 +271,8 @@ describe('workspace terminal runtime', () => {
     expect(container.querySelector('.workspaceAgentSurface')?.getAttribute(
       'data-active'
     )).toBe('true')
+    expect(container.querySelector('.workspaceAgentComposerContext')?.textContent)
+      .toContain('main.typ · line 2')
 
     await act(async () => {
       root.render(

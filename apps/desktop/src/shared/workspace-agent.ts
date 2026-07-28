@@ -1,3 +1,7 @@
+import {
+  isCanonicalVirtualWorkspaceRelativePath
+} from './virtual-workspace-path'
+
 export const WORKSPACE_AGENT_CHANNELS = {
   create: 'tylina:workspace-agent:create',
   authenticate: 'tylina:workspace-agent:authenticate',
@@ -46,8 +50,25 @@ export interface WorkspaceAgentAuthenticateRequest extends WorkspaceAgentSession
   methodId: string
 }
 
+export interface WorkspaceAgentSelectionContext {
+  kind: 'selection'
+  filePath: string
+  startLine: number
+  endLine: number
+  source: string
+}
+
+export interface WorkspaceAgentContextSummary {
+  kind: 'selection'
+  filePath: string
+  startLine: number
+  endLine: number
+  characterCount: number
+}
+
 export interface WorkspaceAgentPromptRequest extends WorkspaceAgentSessionRequest {
   prompt: string
+  context?: WorkspaceAgentSelectionContext | null
 }
 
 export interface WorkspaceAgentPermissionResponse
@@ -116,6 +137,7 @@ export type WorkspaceAgentEvent =
   | (WorkspaceAgentEventBase & {
       type: 'user-message'
       text: string
+      context: WorkspaceAgentContextSummary | null
     })
   | (WorkspaceAgentEventBase & {
       type: 'message-chunk'
@@ -164,6 +186,8 @@ export interface WorkspaceAgentApi {
 const MAX_AGENT_PATH_LENGTH = 8192
 const MAX_AGENT_ID_LENGTH = 256
 const MAX_AGENT_PROMPT_LENGTH = 64 * 1024
+const MAX_AGENT_SELECTION_SOURCE_LENGTH = 128 * 1024
+const MAX_AGENT_LINE_NUMBER = 100_000_000
 
 export function normalizeWorkspaceAgentPath(value: unknown): string | null {
   return typeof value === 'string' &&
@@ -185,4 +209,39 @@ export function normalizeWorkspaceAgentPrompt(value: unknown): string | null {
   if (typeof value !== 'string' || value.length > MAX_AGENT_PROMPT_LENGTH) return null
   const prompt = value.trim()
   return prompt.length > 0 ? prompt : null
+}
+
+export function normalizeWorkspaceAgentSelectionContext(
+  value: unknown
+): WorkspaceAgentSelectionContext | null {
+  if (!value || typeof value !== 'object') return null
+  const candidate = value as Partial<WorkspaceAgentSelectionContext>
+  const filePath = normalizeWorkspaceAgentPath(candidate.filePath)
+  if (
+    candidate.kind !== 'selection' ||
+    !filePath ||
+    !isCanonicalVirtualWorkspaceRelativePath(filePath) ||
+    !isAgentLineNumber(candidate.startLine) ||
+    !isAgentLineNumber(candidate.endLine) ||
+    candidate.endLine < candidate.startLine ||
+    typeof candidate.source !== 'string' ||
+    candidate.source.length === 0 ||
+    candidate.source.length > MAX_AGENT_SELECTION_SOURCE_LENGTH
+  ) {
+    return null
+  }
+  return {
+    kind: 'selection',
+    filePath,
+    startLine: candidate.startLine,
+    endLine: candidate.endLine,
+    source: candidate.source
+  }
+}
+
+function isAgentLineNumber(value: unknown): value is number {
+  return typeof value === 'number' &&
+    Number.isSafeInteger(value) &&
+    value >= 1 &&
+    value <= MAX_AGENT_LINE_NUMBER
 }

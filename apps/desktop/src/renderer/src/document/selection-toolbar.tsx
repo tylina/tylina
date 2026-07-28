@@ -8,6 +8,7 @@ import {
   IconHighlight,
   IconItalic,
   IconPalette,
+  IconSparkles,
   IconStrikethrough,
   IconSitemap,
   IconTable,
@@ -63,6 +64,7 @@ export interface DocumentSelectionToolbarProps {
   onOpenSourceLens: () => void
   onOpenTableEditor: () => void
   onOpenMermaidEditor: () => void
+  onAskAgent?: () => void
   onCopy?: () => void
   onCut?: () => void
   onShowInNodes?: () => void
@@ -84,6 +86,7 @@ export function DocumentSelectionToolbar({
   onOpenSourceLens,
   onOpenTableEditor,
   onOpenMermaidEditor,
+  onAskAgent,
   onCopy,
   onCut,
   onShowInNodes,
@@ -171,6 +174,11 @@ export function DocumentSelectionToolbar({
       <ToolbarButton action="editSource" testId="source-lens-button" label={t('selection.editSource')} onPointerDown={retainSelection} onClick={onOpenSourceLens}>
         <IconBraces size={15} stroke={1.7} />
       </ToolbarButton>
+      {onAskAgent ? (
+        <ToolbarButton action="askAgent" label={t('selection.askAgent')} onPointerDown={retainSelection} onClick={onAskAgent}>
+          <IconSparkles size={15} stroke={1.7} />
+        </ToolbarButton>
+      ) : null}
       <DocumentSelectionOverflowMenu
         selectionKey={selectionKey}
         onCopy={onCopy}
@@ -838,7 +846,7 @@ function ToolbarButton({
   onClick
 }: {
   action: SelectionFormatCommand | 'setTextColor' | 'editTable' | 'editMermaid' |
-    'shrinkSelection' | 'expandSelection' | 'editSource'
+    'shrinkSelection' | 'expandSelection' | 'editSource' | 'askAgent'
   active?: boolean
   disabled?: boolean
   testId?: string

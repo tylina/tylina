@@ -48,7 +48,7 @@ describe('workspace agent service', () => {
     await Promise.resolve()
     await Promise.resolve()
 
-    expect(fixture.runtime.prompt).toHaveBeenCalledWith('Improve this paragraph.')
+    expect(fixture.runtime.prompt).toHaveBeenCalledWith('Improve this paragraph.', null)
     expect(readEvents(fixture.owner)).toEqual(expect.arrayContaining([
       expect.objectContaining({
         type: 'user-message',
@@ -66,6 +66,45 @@ describe('workspace agent service', () => {
         stopReason: 'end_turn'
       })
     ]))
+  })
+
+  test('passes validated selection context separately without echoing source to events', async () => {
+    const fixture = createFixture()
+    const descriptor = await fixture.service.create(fixture.owner, {
+      workspaceRootPath
+    })
+
+    fixture.service.prompt(fixture.owner, {
+      sessionId: descriptor.id,
+      prompt: 'Make this clearer.',
+      context: {
+        kind: 'selection',
+        filePath: 'main.typ',
+        startLine: 3,
+        endLine: 4,
+        source: 'Selected source'
+      }
+    })
+
+    expect(fixture.runtime.prompt).toHaveBeenCalledWith(
+      'Make this clearer.',
+      expect.stringContaining('"source":"Selected source"')
+    )
+    const userEvent = readEvents(fixture.owner).find(
+      (event) => event.type === 'user-message'
+    )
+    expect(userEvent).toMatchObject({
+      type: 'user-message',
+      text: 'Make this clearer.',
+      context: {
+        kind: 'selection',
+        filePath: 'main.typ',
+        startLine: 3,
+        endLine: 4,
+        characterCount: 15
+      }
+    })
+    expect(JSON.stringify(userEvent)).not.toContain('Selected source')
   })
 
   test('holds an ACP permission request until the renderer chooses an advertised option', async () => {

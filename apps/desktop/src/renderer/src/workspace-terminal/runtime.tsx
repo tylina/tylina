@@ -19,11 +19,15 @@ import '@xterm/xterm/css/xterm.css'
 import { createWorkspacePathBasename } from '../../../shared/workspace-path'
 import type {
   WorkspaceAgentApi,
+  WorkspaceAgentSelectionContext,
   WorkspaceAgentSessionStatus
 } from '../../../shared/workspace-agent'
 import type { WorkspaceTerminalApi } from '../../../shared/workspace-terminal'
 import { useI18n } from '../app/locale'
-import { WorkspaceAgentSurface } from '../workspace-agent/runtime'
+import {
+  WorkspaceAgentSurface,
+  type WorkspaceAgentContextRequest
+} from '../workspace-agent/runtime'
 import {
   clampTerminalPanelHeight,
   clampTerminalPanelWidth,
@@ -48,6 +52,8 @@ type OutputSink = (data: string) => void
 export function ConnectedWorkspaceTerminalLayout({
   api,
   agentApi,
+  agentSelectionContext,
+  agentOpenRequestId = 0,
   workspaceRootPath,
   resolvedTheme,
   onOpenChange,
@@ -58,6 +64,8 @@ export function ConnectedWorkspaceTerminalLayout({
 }: {
   api?: WorkspaceTerminalApi
   agentApi?: WorkspaceAgentApi
+  agentSelectionContext?: WorkspaceAgentSelectionContext | null
+  agentOpenRequestId?: number
   workspaceRootPath: string
   resolvedTheme: 'light' | 'dark'
   onOpenChange?: (isOpen: boolean) => void
@@ -73,6 +81,8 @@ export function ConnectedWorkspaceTerminalLayout({
   const [agentStatus, setAgentStatus] =
     useState<WorkspaceAgentSessionStatus | null>(null)
   const [agentNewConversationRequest, setAgentNewConversationRequest] = useState(0)
+  const [agentContextRequest, setAgentContextRequest] =
+    useState<WorkspaceAgentContextRequest | null>(null)
   const [isOpen, setIsOpen] = useState(false)
   const [isMaximized, setIsMaximized] = useState(false)
   const [panelHeight, setPanelHeight] = useState(readInitialPanelHeight)
@@ -87,6 +97,9 @@ export function ConnectedWorkspaceTerminalLayout({
   const sessionsRef = useRef(sessions)
   const activeSessionIdRef = useRef(activeSessionId)
   const activeToolRef = useRef(activeTool)
+  const agentSelectionContextRef = useRef(agentSelectionContext ?? null)
+  const agentContextRequestIdRef = useRef(0)
+  const previousAgentOpenRequestRef = useRef(agentOpenRequestId)
   const isOpenRef = useRef(isOpen)
   const outputSinksRef = useRef(new Map<string, OutputSink>())
   const pendingOutputRef = useRef(new Map<string, string>())
@@ -103,6 +116,7 @@ export function ConnectedWorkspaceTerminalLayout({
   sessionsRef.current = sessions
   activeSessionIdRef.current = activeSessionId
   activeToolRef.current = activeTool
+  agentSelectionContextRef.current = agentSelectionContext ?? null
   isOpenRef.current = isOpen
   workspaceRootPathRef.current = workspaceRootPath
 
@@ -216,12 +230,23 @@ export function ConnectedWorkspaceTerminalLayout({
     if (nextSessions.length === 0 && activeToolRef.current === 'terminal') hidePanel()
   }, [api, hidePanel])
 
-  const showAgent = useCallback(() => {
+  const activateAgent = useCallback(() => {
     if (!agentApi) return
     activeToolRef.current = 'agent'
     setActiveTool('agent')
     revealPanel()
   }, [agentApi, revealPanel])
+
+  const showAgentWithSelection = useCallback(() => {
+    activateAgent()
+    const context = agentSelectionContextRef.current
+    if (!context) return
+    agentContextRequestIdRef.current += 1
+    setAgentContextRequest({
+      id: agentContextRequestIdRef.current,
+      context
+    })
+  }, [activateAgent])
 
   const closeActiveSession = useCallback(() => {
     const sessionId = activeSessionIdRef.current
@@ -363,8 +388,14 @@ export function ConnectedWorkspaceTerminalLayout({
 
   useEffect(() => {
     if (!agentApi) return
-    return agentApi.onShow(showAgent)
-  }, [agentApi, showAgent])
+    return agentApi.onShow(showAgentWithSelection)
+  }, [agentApi, showAgentWithSelection])
+
+  useEffect(() => {
+    if (previousAgentOpenRequestRef.current === agentOpenRequestId) return
+    previousAgentOpenRequestRef.current = agentOpenRequestId
+    showAgentWithSelection()
+  }, [agentOpenRequestId, showAgentWithSelection])
 
   const panelStyle = {
     '--workspace-terminal-height': `${panelHeight}px`,
@@ -423,6 +454,7 @@ export function ConnectedWorkspaceTerminalLayout({
               isActive={activeTool === 'agent'}
               isVisible={isOpen}
               newConversationRequest={agentNewConversationRequest}
+              contextRequest={agentContextRequest}
               onStatusChange={setAgentStatus}
             />
           ) : null}
@@ -508,7 +540,7 @@ export function ConnectedWorkspaceTerminalLayout({
                   className="workspaceTerminalSessionButton"
                   role="tab"
                   aria-selected={activeTool === 'agent'}
-                  onClick={showAgent}
+                  onClick={activateAgent}
                 >
                   <IconSparkles size={14} stroke={1.8} aria-hidden="true" />
                   <span className="workspaceTerminalSessionText">

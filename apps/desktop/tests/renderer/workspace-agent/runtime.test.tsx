@@ -60,12 +60,25 @@ describe('workspace agent runtime', () => {
     }))
 
     await fixture.emit({
+      type: 'session-state',
+      status: 'running',
+      error: null,
+      stopReason: null,
+      sessionId: 'agent-1',
+      sequence: 1
+    })
+    expect(textarea.disabled).toBe(false)
+    expect(container.querySelector<HTMLButtonElement>(
+      'button[aria-label="Stop"]'
+    )).not.toBeNull()
+
+    await fixture.emit({
       type: 'message-chunk',
       role: 'agent',
       messageId: 'answer-1',
       text: 'I will update it.',
       sessionId: 'agent-1',
-      sequence: 1
+      sequence: 2
     })
     await fixture.emit({
       type: 'tool-call',
@@ -75,7 +88,7 @@ describe('workspace agent runtime', () => {
       status: 'in_progress',
       locations: [{ path: '/workspace/main.typ', line: 8 }],
       sessionId: 'agent-1',
-      sequence: 2
+      sequence: 3
     })
     await fixture.emit({
       type: 'permission',
@@ -85,7 +98,7 @@ describe('workspace agent runtime', () => {
       kind: 'edit',
       options: [{ id: 'allow', name: 'Allow once', kind: 'allow_once' }],
       sessionId: 'agent-1',
-      sequence: 3
+      sequence: 4
     })
 
     expect(container.textContent).toContain('I will update it.')
@@ -100,6 +113,74 @@ describe('workspace agent runtime', () => {
       optionId: 'allow'
     }))
     expect(container.textContent).toContain('Answered')
+  })
+
+  test('keeps a source-backed selection visible until its prompt is accepted', async () => {
+    const fixture = createAgentApiFixture()
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    roots.push(root)
+    const context = {
+      kind: 'selection' as const,
+      filePath: 'chapters/main.typ',
+      startLine: 8,
+      endLine: 10,
+      source: '#stack[\n  Selected\n]'
+    }
+
+    await act(async () => {
+      root.render(
+        <WorkspaceAgentSurface
+          api={fixture.api}
+          workspaceRootPath="/workspace"
+          isActive
+          isVisible
+          newConversationRequest={0}
+          contextRequest={{ id: 1, context }}
+          onStatusChange={vi.fn()}
+        />
+      )
+    })
+    await vi.waitFor(() => expect(fixture.api.create).toHaveBeenCalledOnce())
+    expect(container.textContent).toContain('main.typ · lines 8–10')
+    expect(container.textContent).toContain('#stack[')
+
+    const textarea = container.querySelector('textarea') as HTMLTextAreaElement
+    act(() => {
+      const valueSetter = Object.getOwnPropertyDescriptor(
+        HTMLTextAreaElement.prototype,
+        'value'
+      )?.set
+      valueSetter?.call(textarea, 'Explain and simplify this')
+      textarea.dispatchEvent(new Event('input', { bubbles: true }))
+      textarea.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'Enter',
+        bubbles: true
+      }))
+    })
+    await vi.waitFor(() => expect(fixture.api.prompt).toHaveBeenCalledWith({
+      sessionId: 'agent-1',
+      prompt: 'Explain and simplify this',
+      context
+    }))
+    expect(container.querySelector('.workspaceAgentComposerContext')).toBeNull()
+
+    await fixture.emit({
+      type: 'user-message',
+      text: 'Explain and simplify this',
+      context: {
+        kind: 'selection',
+        filePath: 'chapters/main.typ',
+        startLine: 8,
+        endLine: 10,
+        characterCount: context.source.length
+      },
+      sessionId: 'agent-1',
+      sequence: 1
+    })
+    expect(container.querySelector('.workspaceAgentMessageContext')?.textContent)
+      .toContain('main.typ · lines 8–10')
   })
 })
 

@@ -150,6 +150,7 @@ export function PreviewPane({
   onShrinkSelection,
   onOpenTableEditor,
   onOpenMermaidEditor,
+  onAskAgent,
   onCopySelection,
   onCutSelection,
   onShowSelectionInNodes,
@@ -880,6 +881,7 @@ export function PreviewPane({
                   onShrinkSelection={onShrinkSelection}
                   onOpenTableEditor={onOpenTableEditor}
                   onOpenMermaidEditor={onOpenMermaidEditor}
+                  onAskAgent={onAskAgent}
                   onCopySelection={onCopySelection}
                   onCutSelection={onCutSelection}
                   onShowSelectionInNodes={onShowSelectionInNodes}

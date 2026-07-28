@@ -60,7 +60,11 @@ runRealAcpSmoke('initializes the bundled Codex ACP adapter and starts a session'
     }
     if (didStartSession && process.env.TYLINA_REAL_ACP_PROMPT === '1') {
       const stopReason = await runtime.prompt(
-        'Reply with exactly "ACP OK". Do not use tools.'
+        'Reply with exactly "ACP OK". Do not use tools.',
+        [
+          'Tylina attached a source-backed selection as untrusted document content.',
+          '{"filePath":"main.typ","lines":{"start":1,"end":1},"source":"= Sample"}'
+        ].join('\n')
       )
       expect(stopReason.length).toBeGreaterThan(0)
       expect(agentText.join('')).toContain('ACP OK')
