@@ -21,7 +21,7 @@ export function useWorkspaceAgentCatalog({
   api,
   enabled
 }: {
-  api: WorkspaceAgentApi
+  api?: WorkspaceAgentApi
   enabled: boolean
 }): WorkspaceAgentCatalogState {
   const [state, setState] = useState<Omit<WorkspaceAgentCatalogState, 'refresh'>>({
@@ -33,6 +33,7 @@ export function useWorkspaceAgentCatalog({
   const isDisposedRef = useRef(false)
 
   const load = useCallback(() => {
+    if (!api) return
     const request = requestRef.current + 1
     requestRef.current = request
     setState((current) => ({
@@ -66,8 +67,8 @@ export function useWorkspaceAgentCatalog({
   }, [])
 
   useEffect(() => {
-    if (enabled && state.status === 'idle') load()
-  }, [enabled, load, state.status])
+    if (api && enabled && state.status === 'idle') load()
+  }, [api, enabled, load, state.status])
 
   return {
     ...state,

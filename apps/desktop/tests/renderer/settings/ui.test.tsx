@@ -59,7 +59,10 @@ describe('AppSettingsModal', () => {
       valueSetter?.call(search, 'agent connection')
       search.dispatchEvent(new Event('input', { bubbles: true }))
     })
-    expect(text(container)).toContain('Codex · Bundled')
+    expect(text(container)).toContain('Available Agents')
+    expect(text(container)).toContain(
+      'Agent discovery is unavailable in this build.'
+    )
     expect(text(container)).not.toContain('Appearance')
 
     await act(async () => {

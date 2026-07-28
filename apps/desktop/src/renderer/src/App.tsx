@@ -982,7 +982,7 @@ export function App({
           onInsert={symbolPaletteController.insertSymbol}
         />
       ) : null}
-      <AppSettingsSurface api={editorSettings} />
+      <AppSettingsSurface api={editorSettings} agentApi={workspaceAgent} />
       <QuickExportNotice notice={exportController.quickExportNotice} />
       <ImagePasteNotice notice={imagePasteController.notice} />
       <WorkspaceSaveNotice

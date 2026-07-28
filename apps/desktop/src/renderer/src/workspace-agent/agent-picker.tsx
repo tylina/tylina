@@ -21,12 +21,14 @@ import type {
 
 export function WorkspaceAgentPicker({
   state,
+  defaultAgentId,
   isStarting,
   onRefresh,
   onSelect,
   onClose
 }: {
   state: WorkspaceAgentCatalogState
+  defaultAgentId: string | null
   isStarting: boolean
   onRefresh(): void
   onSelect(agentId: string): void
@@ -36,7 +38,6 @@ export function WorkspaceAgentPicker({
   const frameRef = useRef<HTMLDivElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
   const agents = state.catalog?.agents ?? []
-  const defaultAgentId = state.catalog?.defaultAgentId ?? null
 
   useEffect(() => {
     window.requestAnimationFrame(() => {

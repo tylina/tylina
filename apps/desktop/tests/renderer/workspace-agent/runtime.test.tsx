@@ -9,6 +9,9 @@ import {
   createWorkspaceInternalDragData
 } from '../../../src/renderer/src/workspace/file-tree-model'
 import {
+  persistPreferredWorkspaceAgentId
+} from '../../../src/renderer/src/workspace-agent/preference'
+import {
   chooseWorkspaceAgent,
   createAgentApiFixture,
   createDocumentContext,
@@ -25,9 +28,54 @@ const roots: Array<ReturnType<typeof createRoot>> = []
 afterEach(() => {
   act(() => roots.splice(0).forEach((root) => root.unmount()))
   document.body.replaceChildren()
+  window.localStorage.clear()
 })
 
 describe('workspace agent runtime', () => {
+  test('starts new sessions with the available preferred Agent', async () => {
+    persistPreferredWorkspaceAgentId('gemini')
+    const fixture = createAgentApiFixture()
+    fixture.api.listAgents = vi.fn(async () => ({
+      defaultAgentId: 'bundled-codex',
+      agents: [{
+        id: 'bundled-codex',
+        name: 'Codex',
+        description: null,
+        source: 'bundled' as const,
+        launchHint: null
+      }, {
+        id: 'gemini',
+        name: 'Gemini CLI',
+        description: null,
+        source: 'detected' as const,
+        launchHint: 'gemini --acp'
+      }]
+    }))
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    roots.push(root)
+
+    await act(async () => {
+      root.render(
+        <WorkspaceAgentSurface
+          api={fixture.api}
+          workspaceRootPath="/workspace"
+          isActive
+          isVisible
+          newConversationRequest={0}
+          onStatusChange={vi.fn()}
+        />
+      )
+      await flushAgentPromises()
+    })
+
+    await vi.waitFor(() => expect(fixture.api.create).toHaveBeenCalledWith({
+      workspaceRootPath: '/workspace',
+      agentId: 'gemini'
+    }))
+  })
+
   test('submits prompts and renders streamed tools and permission choices', async () => {
     const fixture = createAgentApiFixture()
     const container = document.createElement('div')

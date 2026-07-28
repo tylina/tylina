@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { JSX } from 'react'
 
 import type { EditorSettingsApi } from '../../../shared/editor-settings'
+import type { WorkspaceAgentApi } from '../../../shared/workspace-agent'
 import { useColorTheme } from '../app/color-theme'
 import { useDocumentBlockControlMode } from '../app/document-block-controls'
 import { useDocumentEnterBehavior } from '../app/document-enter-behavior'
@@ -10,15 +11,23 @@ import { useI18n } from '../app/locale'
 import { useMathConversionPreference } from '../app/math-conversion'
 import { useSmoothCaretAnimation } from '../app/smooth-caret-animation'
 import { useWhitespaceHintDisplay } from '../app/whitespace-hints'
+import { useWorkspaceAgentCatalog } from '../workspace-agent/agent-catalog'
+import {
+  persistPreferredWorkspaceAgentId,
+  resolveWorkspaceAgentDefaultId,
+  usePreferredWorkspaceAgentId
+} from '../workspace-agent/preference'
 import {
   AppSettingsModal,
   type AppSettingsUpdate
 } from './ui'
 
 export function AppSettingsSurface({
-  api
+  api,
+  agentApi
 }: {
   api?: EditorSettingsApi
+  agentApi?: WorkspaceAgentApi
 }): JSX.Element | null {
   const [isOpen, setIsOpen] = useState(false)
 
@@ -31,6 +40,7 @@ export function AppSettingsSurface({
   return (
     <ConnectedAppSettingsModal
       api={api}
+      agentApi={agentApi}
       onClose={() => setIsOpen(false)}
     />
   )
@@ -38,9 +48,11 @@ export function AppSettingsSurface({
 
 function ConnectedAppSettingsModal({
   api,
+  agentApi,
   onClose
 }: {
   api: EditorSettingsApi
+  agentApi?: WorkspaceAgentApi
   onClose(): void
 }): JSX.Element {
   const colorTheme = useColorTheme(api).preference
@@ -51,6 +63,15 @@ function ConnectedAppSettingsModal({
   const smoothCaretAnimationEnabled = useSmoothCaretAnimation(api)
   const externalEditAnimationMode = useExternalEditAnimationMode(api)
   const mathConversion = useMathConversionPreference(api).mode
+  const agentCatalog = useWorkspaceAgentCatalog({
+    api: agentApi,
+    enabled: Boolean(agentApi)
+  })
+  const preferredAgentId = usePreferredWorkspaceAgentId()
+  const defaultAgentId = resolveWorkspaceAgentDefaultId(
+    agentCatalog.catalog,
+    preferredAgentId
+  )
 
   const handleUpdate = useCallback(async (
     update: AppSettingsUpdate
@@ -87,6 +108,15 @@ function ConnectedAppSettingsModal({
         externalEditAnimationMode,
         mathConversion
       }}
+      agentSettings={agentApi
+        ? {
+            state: agentCatalog,
+            preferredAgentId,
+            defaultAgentId,
+            onRefresh: agentCatalog.refresh,
+            onSelect: persistPreferredWorkspaceAgentId
+          }
+        : undefined}
       onUpdate={handleUpdate}
       onClose={onClose}
     />

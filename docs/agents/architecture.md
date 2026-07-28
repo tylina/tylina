@@ -139,10 +139,17 @@ macOS/Linux 使用有效 `$SHELL` 的 login shell，并回退到系统 shell。
 Git Bash、WSL 或自定义参数只能通过未来的显式 profile 扩展。
 
 ACP Agent 遵守相同进程边界：
-main 启动、持有并清理固定发行依赖中的 ACP adapter 与 Codex 子进程，
+main 持有 typed Agent catalog，并始终提供随应用发行的 Codex ACP adapter。
+受支持的其它 Agent 只能通过固定 adapter 定义和平台 path library 检查已知 launch command；
+发现阶段只检查 executable 文件，不执行 shell、Agent 或用户 prompt。
+Renderer 只接收稳定 Agent id、名称、来源与无权限的 launch hint，
+不接收 resolved executable path、环境变量或任意 command。
+创建会话时 main 重新解析所选 id，验证仍然可用后才启动、持有并清理对应 ACP 子进程，
 完成 protocol initialize、authentication、session、prompt、cancel 和 close。
 Preload 只暴露按 `WebContents` owner 校验的 typed session IPC；
 renderer 不能选择任意 executable、传入环境变量或访问 stdio。
+默认 Agent 是 renderer 全局偏好；
+它只决定之后创建会话时提交的 catalog id，不迁移、重连或关闭已有 runtime。
 Main 按本地 session id 保存同一 owner 的多个 live runtime；
 新建 session 不能隐式关闭旧 runtime。
 Renderer 保存以 session id 区分的 typed projection collection，

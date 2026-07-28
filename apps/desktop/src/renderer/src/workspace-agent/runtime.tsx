@@ -57,6 +57,10 @@ import {
 import {
   reduceWorkspaceAgentView
 } from './model'
+import {
+  resolveWorkspaceAgentDefaultId,
+  usePreferredWorkspaceAgentId
+} from './preference'
 import { useWorkspaceAgentSessions } from './session-controller'
 import { WorkspaceAgentSessionConfig } from './session-config'
 import {
@@ -113,6 +117,11 @@ export function WorkspaceAgentSurface({
     api,
     enabled: isActive
   })
+  const preferredAgentId = usePreferredWorkspaceAgentId()
+  const defaultAgentId = resolveWorkspaceAgentDefaultId(
+    agentCatalog.catalog,
+    preferredAgentId
+  )
   const {
     sessions,
     activeSession,
@@ -131,7 +140,7 @@ export function WorkspaceAgentSurface({
     api,
     workspaceRootPath,
     documentContext,
-    defaultAgentId: agentCatalog.catalog?.defaultAgentId ?? null,
+    defaultAgentId,
     isActive,
     onStatusChange
   })
@@ -620,6 +629,7 @@ export function WorkspaceAgentSurface({
       {isAgentPickerOpen ? (
         <WorkspaceAgentPicker
           state={agentCatalog}
+          defaultAgentId={defaultAgentId}
           isStarting={isStarting}
           onRefresh={agentCatalog.refresh}
           onSelect={(agentId) => {

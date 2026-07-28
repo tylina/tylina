@@ -38,6 +38,10 @@ import type {
 import type { LocalePreference, TranslationKey } from '../../../shared/locale'
 import { useI18n } from '../app/locale'
 import {
+  AgentSettingsItem,
+  type AppAgentSettings
+} from './agent-settings'
+import {
   filterSettingsSearchItems,
   SETTINGS_CATEGORIES,
   SETTINGS_SEARCH_ITEMS,
@@ -68,10 +72,12 @@ export type AppSettingsUpdate =
 
 export function AppSettingsModal({
   values,
+  agentSettings,
   onUpdate,
   onClose
 }: {
   values: AppSettingsValues
+  agentSettings?: AppAgentSettings
   onUpdate(update: AppSettingsUpdate): Promise<void>
   onClose(): void
 }): JSX.Element {
@@ -254,6 +260,7 @@ export function AppSettingsModal({
                         key={item.id}
                         id={item.id}
                         values={values}
+                        agentSettings={agentSettings}
                         disabled={pendingId !== null}
                         onUpdate={applyUpdate}
                       />
@@ -276,21 +283,23 @@ export function AppSettingsModal({
 function SettingsItem({
   id,
   values,
+  agentSettings,
   disabled,
   onUpdate
 }: {
   id: SettingsItemId
   values: AppSettingsValues
+  agentSettings?: AppAgentSettings
   disabled: boolean
   onUpdate(update: AppSettingsUpdate): Promise<void>
 }): JSX.Element {
   const { t } = useI18n()
+  if (id === 'agent-summary') {
+    return <AgentSettingsItem settings={agentSettings} />
+  }
   const item = SETTINGS_SEARCH_ITEMS.find((candidate) => candidate.id === id)
   if (!item) return <></>
   const control = createSettingControl({ id, values, disabled, onUpdate, t })
-  const info = id === 'agent-summary'
-    ? <span className="appSettingsStatusBadge"><IconRobot size={13} />{t('settings.agentBundled')}</span>
-    : null
 
   return (
     <article
@@ -304,7 +313,6 @@ function SettingsItem({
       <span className="appSettingsItemText">
         <strong>{t(item.labelKey)}</strong>
         <small>{t(item.descriptionKey)}</small>
-        {info}
       </span>
       {control ? <span className="appSettingsItemControl">{control}</span> : null}
     </article>

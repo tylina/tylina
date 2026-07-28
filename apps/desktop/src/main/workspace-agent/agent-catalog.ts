@@ -14,7 +14,8 @@ import type {
 import {
   createAcpRuntime,
   type AcpRuntime,
-  type AcpRuntimeCallbacks
+  type AcpRuntimeCallbacks,
+  type CreateAcpRuntimeOptions
 } from './acp-runtime'
 
 export const BUNDLED_CODEX_AGENT_ID = 'bundled-codex'
@@ -22,7 +23,6 @@ export const BUNDLED_CODEX_AGENT_ID = 'bundled-codex'
 interface DetectedAgentDefinition {
   id: string
   name: string
-  description: string
   command: string
   args: string[]
 }
@@ -47,28 +47,24 @@ const DETECTED_AGENT_DEFINITIONS: DetectedAgentDefinition[] = [
   {
     id: 'gemini',
     name: 'Gemini CLI',
-    description: 'Google Gemini CLI running in ACP mode.',
     command: 'gemini',
     args: ['--acp']
   },
   {
     id: 'github-copilot',
     name: 'GitHub Copilot',
-    description: 'GitHub Copilot CLI running as an ACP agent.',
     command: 'copilot',
     args: ['--acp']
   },
   {
     id: 'claude-agent',
     name: 'Claude Agent',
-    description: 'Claude Agent ACP installed on this computer.',
     command: 'claude-agent-acp',
     args: []
   },
   {
     id: 'goose',
     name: 'goose',
-    description: 'The local goose agent running in ACP mode.',
     command: 'goose',
     args: ['acp']
   }
@@ -81,7 +77,8 @@ export function createWorkspaceAgentCatalogService({
   executablePath = process.execPath,
   env = process.env,
   platform = process.platform,
-  canExecute = createExecutableInspector(platform)
+  canExecute = createExecutableInspector(platform),
+  runtimeFactory = createAcpRuntime
 }: {
   isPackaged: boolean
   resourcesPath: string
@@ -90,6 +87,9 @@ export function createWorkspaceAgentCatalogService({
   env?: NodeJS.ProcessEnv
   platform?: NodeJS.Platform
   canExecute?: (path: string) => Promise<boolean>
+  runtimeFactory?: (
+    options: CreateAcpRuntimeOptions
+  ) => Promise<AcpRuntime>
 }): WorkspaceAgentCatalogService {
   const bundledEntrypoint = resolveCodexAcpEntrypoint({
     isPackaged,
@@ -133,7 +133,7 @@ export function createWorkspaceAgentCatalogService({
       if (!launch) {
         throw new Error('The selected ACP agent is no longer available')
       }
-      return createAcpRuntime({
+      return runtimeFactory({
         cwd,
         callbacks,
         executablePath: launch.executablePath,
@@ -210,7 +210,7 @@ function createBundledCodexLaunch({
     entry: {
       id: BUNDLED_CODEX_AGENT_ID,
       name: 'Codex',
-      description: 'The ACP agent included with Tylina.',
+      description: null,
       source: 'bundled',
       launchHint: null
     },
@@ -233,7 +233,7 @@ function createDetectedLaunch(
     entry: {
       id: definition.id,
       name: definition.name,
-      description: definition.description,
+      description: null,
       source: 'detected',
       launchHint: [definition.command, ...definition.args].join(' ')
     },
