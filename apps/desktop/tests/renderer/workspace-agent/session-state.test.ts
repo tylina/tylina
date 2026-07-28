@@ -1,0 +1,128 @@
+import { describe, expect, test } from 'vitest'
+
+import {
+  addWorkspaceAgentSession,
+  createWorkspaceAgentConversationState,
+  EMPTY_WORKSPACE_AGENT_SESSION_COLLECTION,
+  reduceWorkspaceAgentSessionEvents,
+  removeWorkspaceAgentSession,
+  selectWorkspaceAgentSession,
+  updateWorkspaceAgentSession
+} from '../../../src/renderer/src/workspace-agent/session-state'
+
+describe('workspace agent session state', () => {
+  test('keeps independent drafts while selecting live sessions', () => {
+    const first = createWorkspaceAgentConversationState(
+      createDescriptor('agent-1', '/workspace/one'),
+      null
+    )
+    const second = createWorkspaceAgentConversationState(
+      createDescriptor('agent-2', '/workspace/two'),
+      null
+    )
+    let collection = addWorkspaceAgentSession(
+      addWorkspaceAgentSession(
+        EMPTY_WORKSPACE_AGENT_SESSION_COLLECTION,
+        first
+      ),
+      second
+    )
+    collection = updateWorkspaceAgentSession(
+      collection,
+      'agent-1',
+      (session) => ({ ...session, prompt: 'First draft' })
+    )
+    collection = updateWorkspaceAgentSession(
+      collection,
+      'agent-2',
+      (session) => ({ ...session, prompt: 'Second draft' })
+    )
+    collection = selectWorkspaceAgentSession(collection, 'agent-1')
+
+    expect(collection.activeSessionId).toBe('agent-1')
+    expect(collection.sessions.map((session) => session.prompt)).toEqual([
+      'First draft',
+      'Second draft'
+    ])
+  })
+
+  test('routes background events by session id and sequence', () => {
+    const collection = addWorkspaceAgentSession(
+      addWorkspaceAgentSession(
+        EMPTY_WORKSPACE_AGENT_SESSION_COLLECTION,
+        createWorkspaceAgentConversationState(
+          createDescriptor('agent-1', '/workspace'),
+          null
+        )
+      ),
+      createWorkspaceAgentConversationState(
+        createDescriptor('agent-2', '/workspace'),
+        null
+      )
+    )
+    const next = reduceWorkspaceAgentSessionEvents(collection, [{
+      type: 'message-chunk',
+      role: 'agent',
+      messageId: 'reply-1',
+      text: 'Background result',
+      sessionId: 'agent-1',
+      sequence: 1
+    }, {
+      type: 'session-state',
+      status: 'running',
+      error: null,
+      stopReason: null,
+      sessionId: 'missing',
+      sequence: 1
+    }])
+
+    expect(next.activeSessionId).toBe('agent-2')
+    expect(next.sessions[0]?.view.transcript[0]).toMatchObject({
+      type: 'message',
+      text: 'Background result'
+    })
+    expect(next.sessions[1]?.view.transcript).toEqual([])
+  })
+
+  test('selects the adjacent live session when the active one closes', () => {
+    const sessions = ['agent-1', 'agent-2', 'agent-3'].reduce(
+      (collection, id) =>
+        addWorkspaceAgentSession(
+          collection,
+          createWorkspaceAgentConversationState(
+            createDescriptor(id, '/workspace'),
+            null
+          )
+        ),
+      EMPTY_WORKSPACE_AGENT_SESSION_COLLECTION
+    )
+    const middleSelected = selectWorkspaceAgentSession(sessions, 'agent-2')
+    const withoutMiddle = removeWorkspaceAgentSession(
+      middleSelected,
+      'agent-2'
+    )
+    const withoutLast = removeWorkspaceAgentSession(
+      withoutMiddle,
+      'agent-3'
+    )
+
+    expect(withoutMiddle.activeSessionId).toBe('agent-3')
+    expect(withoutLast.activeSessionId).toBe('agent-1')
+  })
+})
+
+function createDescriptor(
+  id: string,
+  workspaceRootPath: string
+) {
+  return {
+    id,
+    title: 'Codex',
+    workspaceRootPath,
+    cwd: workspaceRootPath,
+    agentName: 'Codex',
+    protocolVersion: 1,
+    status: 'ready' as const,
+    authMethods: []
+  }
+}

@@ -296,10 +296,17 @@ describe('workspace terminal runtime', () => {
       )?.click()
       await flushPromises()
     })
-    expect(agent.api.close).toHaveBeenCalledWith({ sessionId: 'agent-1' })
+    expect(agent.api.close).not.toHaveBeenCalled()
     expect(agent.api.create).toHaveBeenLastCalledWith({
       workspaceRootPath: '/workspace/two'
     })
+    act(() => container.querySelector<HTMLButtonElement>(
+      '[data-agent-session-switcher] > button'
+    )?.click())
+    expect(container.querySelectorAll('[role="menuitemradio"]')).toHaveLength(2)
+    act(() => container.querySelector<HTMLButtonElement>(
+      '[data-agent-session-switcher] > button'
+    )?.click())
 
     await act(async () => {
       terminal.commands.setPanelOpen?.(true)
@@ -308,7 +315,7 @@ describe('workspace terminal runtime', () => {
     expect(layout(container).dataset.agentOpen).toBe('true')
     expect(layout(container).dataset.terminalOpen).toBe('true')
     expect(terminal.api.create).toHaveBeenCalledOnce()
-    expect(agent.api.close).toHaveBeenCalledTimes(1)
+    expect(agent.api.close).not.toHaveBeenCalled()
     expect(onOpenChange).toHaveBeenLastCalledWith(true)
     expect(container.querySelector('.workspaceAgentSurface')?.getAttribute(
       'data-active'
@@ -330,7 +337,7 @@ describe('workspace terminal runtime', () => {
     act(() => agent.setPanelOpen?.(false))
     expect(layout(container).dataset.agentOpen).toBe('false')
     expect(layout(container).dataset.terminalOpen).toBe('true')
-    expect(agent.api.close).toHaveBeenCalledTimes(1)
+    expect(agent.api.close).not.toHaveBeenCalled()
 
     act(() => agent.setPanelOpen?.(true))
     expect(layout(container).dataset.agentOpen).toBe('true')

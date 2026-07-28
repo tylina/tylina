@@ -135,6 +135,14 @@ main 启动、持有并清理固定发行依赖中的 ACP adapter 与 Codex 子�
 完成 protocol initialize、authentication、session、prompt、cancel 和 close。
 Preload 只暴露按 `WebContents` owner 校验的 typed session IPC；
 renderer 不能选择任意 executable、传入环境变量或访问 stdio。
+Main 按本地 session id 保存同一 owner 的多个 live runtime；
+新建 session 不能隐式关闭旧 runtime。
+Renderer 保存以 session id 区分的 typed projection collection，
+其中每项拥有 view state、composer draft、附件和会话文档上下文。
+切换 active id 不能重建 runtime；
+非当前 session 的流事件仍须进入同一 animation-frame batch，并只更新其对应 projection。
+用户关闭单个会话时只关闭该 id；
+renderer 卸载、窗口销毁与 app quit 必须清理该 owner 的全部 live sessions。
 普通 show command、带 selection 的 task command 与显式 panel-open command 保持不同语义；
 应用菜单的 Agent 勾选状态来自 renderer 实际 dock 状态。
 窗口销毁与 app quit 必须取消待处理 permission，并清理仍存活的 Agent。

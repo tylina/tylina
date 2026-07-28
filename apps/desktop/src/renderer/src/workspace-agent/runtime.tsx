@@ -40,7 +40,6 @@ import {
 } from '../../../shared/workspace-path'
 import type {
   WorkspaceAgentApi,
-  WorkspaceAgentEvent,
   WorkspaceAgentPromptAttachment,
   WorkspaceAgentSelectionAttachment,
   WorkspaceAgentSessionDescriptor,
@@ -73,11 +72,15 @@ import {
   type WorkspaceAgentDocumentContext
 } from './document-context-model'
 import {
-  createWorkspaceAgentViewState,
   reduceWorkspaceAgentView,
   type WorkspaceAgentTranscriptItem,
   type WorkspaceAgentViewState
 } from './model'
+import { useWorkspaceAgentSessions } from './session-controller'
+import {
+  WorkspaceAgentNoConversation,
+  WorkspaceAgentSessionSwitcher
+} from './session-switcher'
 import { WorkspaceAgentWelcome } from './welcome'
 
 const SCROLL_FOLLOW_THRESHOLD = 56
@@ -112,31 +115,80 @@ export function WorkspaceAgentSurface({
   headerActions?: ReactNode
 }): JSX.Element {
   const { t } = useI18n()
-  const [descriptor, setDescriptor] =
-    useState<WorkspaceAgentSessionDescriptor | null>(null)
-  const [view, setView] = useState<WorkspaceAgentViewState | null>(null)
-  const [prompt, setPrompt] = useState('')
-  const [promptAttachments, setPromptAttachments] =
-    useState<WorkspaceAgentPromptAttachment[]>([])
-  const [sessionDocumentContext, setSessionDocumentContext] =
-    useState<WorkspaceAgentDocumentContext | null>(null)
-  const [dismissedDocumentContextEntryKeys, setDismissedDocumentContextEntryKeys] =
-    useState<string[]>([])
+  const {
+    sessions,
+    activeSession,
+    activeSessionId,
+    isStarting,
+    startError,
+    startConversation,
+    selectSession,
+    closeSession,
+    updateSession
+  } = useWorkspaceAgentSessions({
+    api,
+    workspaceRootPath,
+    documentContext,
+    isActive,
+    newConversationRequest,
+    onStatusChange
+  })
   const [isAttachmentDropActive, setIsAttachmentDropActive] = useState(false)
   const [isAttachmentPickerOpen, setIsAttachmentPickerOpen] = useState(false)
-  const [isStarting, setIsStarting] = useState(false)
-  const [localError, setLocalError] = useState<string | null>(null)
-  const sessionIdRef = useRef<string | null>(null)
-  const creationRef = useRef(0)
-  const didActivateRef = useRef(false)
-  const previousNewConversationRequestRef = useRef(newConversationRequest)
   const previousContextRequestRef = useRef(0)
-  const eventQueueRef = useRef<WorkspaceAgentEvent[]>([])
-  const eventFrameRef = useRef<number | null>(null)
   const transcriptRef = useRef<HTMLDivElement>(null)
-  const followLatestRef = useRef(true)
+  const transcriptSessionIdRef = useRef<string | null>(null)
+  const activeSessionIdRef = useRef(activeSessionId)
+  const transcriptScrollStateRef = useRef(new Map<string, {
+    followLatest: boolean
+    scrollTop: number
+  }>())
   const promptRef = useRef<HTMLTextAreaElement>(null)
   const attachmentDragDepthRef = useRef(0)
+  const descriptor = activeSession?.descriptor ?? null
+  const view = activeSession?.view ?? null
+  const prompt = activeSession?.prompt ?? ''
+  const promptAttachments = activeSession?.promptAttachments ?? []
+  const sessionDocumentContext = activeSession?.documentContext ?? null
+  const dismissedDocumentContextEntryKeys =
+    activeSession?.dismissedDocumentContextEntryKeys ?? []
+  const localError = activeSession?.localError ?? null
+  activeSessionIdRef.current = activeSessionId
+
+  const updateActiveSession = useCallback((
+    update: Parameters<typeof updateSession>[1]
+  ): void => {
+    if (activeSessionId) updateSession(activeSessionId, update)
+  }, [activeSessionId, updateSession])
+
+  const setPrompt = useCallback((
+    nextPrompt: string | ((current: string) => string)
+  ): void => {
+    updateActiveSession((session) => ({
+      ...session,
+      prompt: typeof nextPrompt === 'function'
+        ? nextPrompt(session.prompt)
+        : nextPrompt
+    }))
+  }, [updateActiveSession])
+
+  const setPromptAttachments = useCallback((
+    nextAttachments:
+      WorkspaceAgentPromptAttachment[] |
+      ((current: WorkspaceAgentPromptAttachment[]) =>
+        WorkspaceAgentPromptAttachment[])
+  ): void => {
+    updateActiveSession((session) => ({
+      ...session,
+      promptAttachments: typeof nextAttachments === 'function'
+        ? nextAttachments(session.promptAttachments)
+        : nextAttachments
+    }))
+  }, [updateActiveSession])
+
+  const setLocalError = useCallback((error: string | null): void => {
+    updateActiveSession((session) => ({ ...session, localError: error }))
+  }, [updateActiveSession])
   const dismissedDocumentContextEntryKeySet = useMemo(
     () => new Set(dismissedDocumentContextEntryKeys),
     [dismissedDocumentContextEntryKeys]
@@ -157,20 +209,6 @@ export function WorkspaceAgentSurface({
     [documentContextAttachments, promptAttachments]
   )
 
-  const flushEventQueue = useCallback(() => {
-    eventFrameRef.current = null
-    const queued = eventQueueRef.current
-    eventQueueRef.current = []
-    if (queued.length === 0) return
-    setView((current) => {
-      if (!current) return current
-      return queued.reduce(
-        (next, event) => reduceWorkspaceAgentView(next, { type: 'event', event }),
-        current
-      )
-    })
-  }, [])
-
   const appendPromptAttachment = useCallback((
     attachment: WorkspaceAgentPromptAttachment
   ): void => {
@@ -187,75 +225,14 @@ export function WorkspaceAgentSurface({
         ? current
         : appendWorkspaceAgentPromptAttachment(current, attachment)
     })
-  }, [documentContextAttachments])
-
-  const startConversation = useCallback(async () => {
-    const nextDocumentContext =
-      documentContext &&
-      createWorkspacePathKey(documentContext.workspaceRootPath) ===
-      createWorkspacePathKey(workspaceRootPath)
-        ? documentContext
-        : null
-    const creation = creationRef.current + 1
-    creationRef.current = creation
-    const previousSessionId = sessionIdRef.current
-    sessionIdRef.current = null
-    setDescriptor(null)
-    setView(null)
-    setPrompt('')
-    setPromptAttachments([])
-    setSessionDocumentContext(null)
-    setDismissedDocumentContextEntryKeys([])
-    setIsAttachmentDropActive(false)
-    setIsAttachmentPickerOpen(false)
-    attachmentDragDepthRef.current = 0
-    setLocalError(null)
-    setIsStarting(true)
-    onStatusChange('connecting')
-    if (previousSessionId) {
-      void api.close({ sessionId: previousSessionId }).catch(() => undefined)
-    }
-    try {
-      const nextDescriptor = await api.create({ workspaceRootPath })
-      if (creationRef.current !== creation) {
-        void api.close({ sessionId: nextDescriptor.id }).catch(() => undefined)
-        return
-      }
-      sessionIdRef.current = nextDescriptor.id
-      setDescriptor(nextDescriptor)
-      setView(createWorkspaceAgentViewState(nextDescriptor))
-      setSessionDocumentContext(nextDocumentContext)
-      setIsStarting(false)
-      onStatusChange(nextDescriptor.status)
-      window.requestAnimationFrame(() => promptRef.current?.focus())
-    } catch (error) {
-      if (creationRef.current !== creation) return
-      setIsStarting(false)
-      onStatusChange('error')
-      setLocalError(t('agent.startFailed', { message: formatError(error) }))
-    }
-  }, [api, documentContext, onStatusChange, t, workspaceRootPath])
-
-  useEffect(() => {
-    if (!isActive || didActivateRef.current) return
-    didActivateRef.current = true
-    void startConversation()
-  }, [isActive, startConversation])
+  }, [documentContextAttachments, setPromptAttachments])
 
   useEffect(() => {
     if (
-      previousNewConversationRequestRef.current === newConversationRequest ||
-      !didActivateRef.current
+      !activeSessionId ||
+      !contextRequest ||
+      contextRequest.id === previousContextRequestRef.current
     ) {
-      previousNewConversationRequestRef.current = newConversationRequest
-      return
-    }
-    previousNewConversationRequestRef.current = newConversationRequest
-    void startConversation()
-  }, [newConversationRequest, startConversation])
-
-  useEffect(() => {
-    if (!contextRequest || contextRequest.id === previousContextRequestRef.current) {
       return
     }
     previousContextRequestRef.current = contextRequest.id
@@ -272,6 +249,7 @@ export function WorkspaceAgentSurface({
     setLocalError(null)
     window.requestAnimationFrame(() => promptRef.current?.focus())
   }, [
+    activeSessionId,
     appendPromptAttachment,
     contextRequest,
     descriptor?.workspaceRootPath,
@@ -279,29 +257,31 @@ export function WorkspaceAgentSurface({
     workspaceRootPath
   ])
 
-  useEffect(() => api.onEvent((event) => {
-    if (event.sessionId !== sessionIdRef.current) return
-    if (event.type === 'session-state') onStatusChange(event.status)
-    eventQueueRef.current.push(event)
-    if (eventFrameRef.current === null) {
-      eventFrameRef.current = window.requestAnimationFrame(flushEventQueue)
+  useEffect(() => {
+    setIsAttachmentPickerOpen(false)
+    attachmentDragDepthRef.current = 0
+    setIsAttachmentDropActive(false)
+    if (activeSessionId) {
+      window.requestAnimationFrame(() => promptRef.current?.focus())
     }
-  }), [api, flushEventQueue, onStatusChange])
-
-  useEffect(() => () => {
-    creationRef.current += 1
-    if (eventFrameRef.current !== null) {
-      window.cancelAnimationFrame(eventFrameRef.current)
-    }
-    const sessionId = sessionIdRef.current
-    if (sessionId) void api.close({ sessionId }).catch(() => undefined)
-  }, [api])
+  }, [activeSessionId])
 
   useLayoutEffect(() => {
     const transcript = transcriptRef.current
-    if (!isVisible || !isActive || !transcript || !followLatestRef.current) return
-    transcript.scrollTop = transcript.scrollHeight
-  }, [isActive, isVisible, view?.lastSequence])
+    if (!isVisible || !isActive || !transcript || !activeSessionId) return
+    const scrollState = transcriptScrollStateRef.current.get(activeSessionId) ?? {
+      followLatest: true,
+      scrollTop: 0
+    }
+    if (transcriptSessionIdRef.current !== activeSessionId) {
+      transcriptSessionIdRef.current = activeSessionId
+      transcript.scrollTop = scrollState.followLatest
+        ? transcript.scrollHeight
+        : scrollState.scrollTop
+      return
+    }
+    if (scrollState.followLatest) transcript.scrollTop = transcript.scrollHeight
+  }, [activeSessionId, isActive, isVisible, view?.lastSequence])
 
   useLayoutEffect(() => {
     const textarea = promptRef.current
@@ -311,7 +291,7 @@ export function WorkspaceAgentSurface({
   }, [isActive, isVisible, prompt])
 
   const submitPrompt = useCallback(async () => {
-    const sessionId = sessionIdRef.current
+    const sessionId = activeSessionId
     const text = prompt.trim()
     if (!sessionId || !text || view?.status !== 'ready') return
     const oneShotAttachments = promptAttachments
@@ -319,77 +299,103 @@ export function WorkspaceAgentSurface({
       documentContextAttachments,
       oneShotAttachments
     )
-    setPrompt('')
-    setPromptAttachments([])
+    updateSession(sessionId, (session) => ({
+      ...session,
+      prompt: '',
+      promptAttachments: [],
+      localError: null
+    }))
     setIsAttachmentPickerOpen(false)
-    setLocalError(null)
-    followLatestRef.current = true
+    transcriptScrollStateRef.current.set(sessionId, {
+      followLatest: true,
+      scrollTop: transcriptRef.current?.scrollTop ?? 0
+    })
     try {
       await api.prompt(attachments.length > 0
         ? { sessionId, prompt: text, attachments }
         : { sessionId, prompt: text })
     } catch (error) {
-      setPrompt((current) => current.length > 0 ? current : text)
-      setPromptAttachments((current) =>
-        mergeWorkspaceAgentPromptAttachments(oneShotAttachments, current)
-      )
-      setLocalError(t('agent.requestFailed', { message: formatError(error) }))
-      window.requestAnimationFrame(() => promptRef.current?.focus())
+      updateSession(sessionId, (session) => ({
+        ...session,
+        prompt: session.prompt.length > 0 ? session.prompt : text,
+        promptAttachments: mergeWorkspaceAgentPromptAttachments(
+          oneShotAttachments,
+          session.promptAttachments
+        ),
+        localError: t('agent.requestFailed', { message: formatError(error) })
+      }))
+      if (activeSessionIdRef.current === sessionId) {
+        window.requestAnimationFrame(() => promptRef.current?.focus())
+      }
     }
   }, [
+    activeSessionId,
     api,
     documentContextAttachments,
     prompt,
     promptAttachments,
     t,
+    updateSession,
     view?.status
   ])
 
   const authenticate = useCallback(async (methodId: string) => {
-    const sessionId = sessionIdRef.current
+    const sessionId = activeSessionId
     if (!sessionId) return
-    setLocalError(null)
-    onStatusChange('connecting')
-    setView((current) => current ? { ...current, status: 'connecting' } : current)
+    updateSession(sessionId, (session) => ({
+      ...session,
+      localError: null,
+      view: { ...session.view, status: 'connecting' }
+    }))
     try {
       await api.authenticate({ sessionId, methodId })
     } catch (error) {
-      setLocalError(t('agent.requestFailed', { message: formatError(error) }))
+      updateSession(sessionId, (session) => ({
+        ...session,
+        localError: t('agent.requestFailed', { message: formatError(error) })
+      }))
     }
-  }, [api, onStatusChange, t])
+  }, [activeSessionId, api, t, updateSession])
 
   const cancel = useCallback(async () => {
-    const sessionId = sessionIdRef.current
+    const sessionId = activeSessionId
     if (!sessionId) return
     try {
       await api.cancel({ sessionId })
     } catch (error) {
-      setLocalError(t('agent.requestFailed', { message: formatError(error) }))
+      updateSession(sessionId, (session) => ({
+        ...session,
+        localError: t('agent.requestFailed', { message: formatError(error) })
+      }))
     }
-  }, [api, t])
+  }, [activeSessionId, api, t, updateSession])
 
   const respondPermission = useCallback(async (
     requestId: string,
     optionId: string | null
   ) => {
-    const sessionId = sessionIdRef.current
+    const sessionId = activeSessionId
     if (!sessionId) return
-    setView((current) => current
-      ? reduceWorkspaceAgentView(current, {
+    updateSession(sessionId, (session) => ({
+      ...session,
+      view: reduceWorkspaceAgentView(session.view, {
           type: 'permission-resolved',
           requestId,
           optionId
-        })
-      : current)
+      })
+    }))
     try {
       await api.respondPermission({ sessionId, requestId, optionId })
     } catch (error) {
-      setLocalError(t('agent.requestFailed', { message: formatError(error) }))
+      updateSession(sessionId, (session) => ({
+        ...session,
+        localError: t('agent.requestFailed', { message: formatError(error) })
+      }))
     }
-  }, [api, t])
+  }, [activeSessionId, api, t, updateSession])
 
   const status = view?.status ?? descriptor?.status ??
-    (isStarting ? 'connecting' : null)
+    (!activeSession && isStarting ? 'connecting' : null)
   const canPrompt = status === 'ready'
   const canCompose =
     status === 'ready' || status === 'running' || status === 'cancelling'
@@ -417,15 +423,27 @@ export function WorkspaceAgentSurface({
   }, [isSessionForCurrentWorkspace])
 
   const updateDocumentContext = useCallback(() => {
-    if (!documentContext || !isSessionForCurrentWorkspace) return
-    setSessionDocumentContext(documentContext)
-    setDismissedDocumentContextEntryKeys([])
-    setPromptAttachments((current) => current.filter((attachment) =>
-      !documentContext.entries.some((entry) =>
-        isSameWorkspaceAgentAttachment(entry.attachment, attachment)
+    if (
+      !activeSessionId ||
+      !documentContext ||
+      !isSessionForCurrentWorkspace
+    ) return
+    updateSession(activeSessionId, (session) => ({
+      ...session,
+      documentContext,
+      dismissedDocumentContextEntryKeys: [],
+      promptAttachments: session.promptAttachments.filter((attachment) =>
+        !documentContext.entries.some((entry) =>
+          isSameWorkspaceAgentAttachment(entry.attachment, attachment)
+        )
       )
-    ))
-  }, [documentContext, isSessionForCurrentWorkspace])
+    }))
+  }, [
+    activeSessionId,
+    documentContext,
+    isSessionForCurrentWorkspace,
+    updateSession
+  ])
 
   const resetAttachmentDrag = (): void => {
     attachmentDragDepthRef.current = 0
@@ -508,6 +526,14 @@ export function WorkspaceAgentSurface({
     })
     setLocalError(null)
   }, [appendPromptAttachment, isSessionForCurrentWorkspace, t])
+  const workingSessionCount = sessions.filter((session) =>
+    session.view.status === 'running' ||
+    session.view.status === 'cancelling'
+  ).length
+  const handleCloseSession = useCallback((sessionId: string): void => {
+    transcriptScrollStateRef.current.delete(sessionId)
+    closeSession(sessionId)
+  }, [closeSession])
 
   return (
     <div
@@ -518,26 +544,28 @@ export function WorkspaceAgentSurface({
       aria-hidden={!isActive}
     >
       <header className="workspaceAgentHeader">
-        <div className="workspaceAgentIdentity">
-          <span className="workspaceAgentMark" aria-hidden="true">
-            <IconSparkles size={15} stroke={1.8} />
-          </span>
-          <span>
-            <strong>{view?.title ?? descriptor?.agentName ?? t('agent.title')}</strong>
-            <small>
-              {t('agent.workspace', {
-                name: createWorkspacePathBasename(
-                  view?.cwd ?? descriptor?.cwd ?? workspaceRootPath
-                ) || t('agent.draft')
-              })}
-            </small>
-          </span>
-        </div>
+        <WorkspaceAgentSessionSwitcher
+          sessions={sessions}
+          activeSessionId={activeSessionId}
+          isStarting={isStarting}
+          onSelect={selectSession}
+          onClose={handleCloseSession}
+          onNewConversation={() => void startConversation()}
+        />
         <div className="workspaceAgentHeaderMeta">
-          {status === 'running' || status === 'cancelling' ? (
+          {isStarting ? (
             <span className="workspaceAgentHeaderStatus">
               <span aria-hidden="true" />
-              {t('agent.working')}
+              {t('agent.startingConversation')}
+            </span>
+          ) : workingSessionCount > 0 ? (
+            <span className="workspaceAgentHeaderStatus">
+              <span aria-hidden="true" />
+              {status === 'running' || status === 'cancelling'
+                ? t('agent.working')
+                : t('agent.backgroundWorking', {
+                    count: workingSessionCount
+                  })}
             </span>
           ) : null}
           {headerActions}
@@ -549,19 +577,31 @@ export function WorkspaceAgentSurface({
         className="workspaceAgentTranscript"
         onScroll={(event) => {
           const element = event.currentTarget
-          followLatestRef.current =
-            element.scrollHeight - element.scrollTop - element.clientHeight <=
-            SCROLL_FOLLOW_THRESHOLD
+          if (!activeSessionId) return
+          transcriptScrollStateRef.current.set(activeSessionId, {
+            followLatest:
+              element.scrollHeight - element.scrollTop - element.clientHeight <=
+              SCROLL_FOLLOW_THRESHOLD,
+            scrollTop: element.scrollTop
+          })
         }}
       >
-        {isStarting ? <AgentLoading label={t('agent.connecting')} /> : null}
-        {!isStarting && status === 'auth-required' && descriptor ? (
+        {isStarting && !view ? (
+          <AgentLoading label={t('agent.connecting')} />
+        ) : null}
+        {!view && !isStarting ? (
+          <WorkspaceAgentNoConversation
+            disabled={isStarting}
+            onStart={() => void startConversation()}
+          />
+        ) : null}
+        {status === 'auth-required' && descriptor ? (
           <AgentAuthentication
             descriptor={descriptor}
             onAuthenticate={(methodId) => void authenticate(methodId)}
           />
         ) : null}
-        {!isStarting && view && view.transcript.length === 0 &&
+        {view && view.transcript.length === 0 &&
         status !== 'auth-required' ? (
           <WorkspaceAgentWelcome
             selectionLocation={singleSelectionAttachment
@@ -593,6 +633,7 @@ export function WorkspaceAgentSurface({
           <AgentError message={view.error} />
         ) : null}
         {localError ? <AgentError message={localError} /> : null}
+        {startError ? <AgentError message={startError} /> : null}
       </div>
 
       {isAttachmentPickerOpen ? (
@@ -632,11 +673,21 @@ export function WorkspaceAgentSurface({
                 disabled={!canCompose}
                 onDismiss={(entry) => {
                   const key = createWorkspaceAgentDocumentContextEntryKey(entry)
-                  setDismissedDocumentContextEntryKeys((current) =>
-                    current.includes(key) ? current : [...current, key]
-                  )
+                  updateActiveSession((session) => ({
+                    ...session,
+                    dismissedDocumentContextEntryKeys:
+                      session.dismissedDocumentContextEntryKeys.includes(key)
+                        ? session.dismissedDocumentContextEntryKeys
+                        : [
+                            ...session.dismissedDocumentContextEntryKeys,
+                            key
+                          ]
+                  }))
                 }}
-                onRestore={() => setDismissedDocumentContextEntryKeys([])}
+                onRestore={() => updateActiveSession((session) => ({
+                  ...session,
+                  dismissedDocumentContextEntryKeys: []
+                }))}
                 onUpdate={updateDocumentContext}
               />
             ) : null}
