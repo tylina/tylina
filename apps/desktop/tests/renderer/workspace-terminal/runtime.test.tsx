@@ -51,6 +51,7 @@ const roots: Array<ReturnType<typeof createRoot>> = []
 afterEach(() => {
   act(() => roots.splice(0).forEach((root) => root.unmount()))
   document.body.replaceChildren()
+  window.localStorage.clear()
 })
 
 describe('workspace terminal runtime', () => {
@@ -136,6 +137,92 @@ describe('workspace terminal runtime', () => {
       workspaceRootPath: '/workspace/two'
     }))
     expect(container.querySelectorAll('.workspaceTerminalSurface')).toHaveLength(3)
+  })
+
+  test('moves the same terminal sessions between bottom and right layouts', async () => {
+    const fixture = createTerminalApiFixture()
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    roots.push(root)
+
+    await act(async () => {
+      root.render(
+        <ConnectedWorkspaceTerminalLayout
+          api={fixture.api}
+          workspaceRootPath="/workspace"
+          resolvedTheme="light"
+        >
+          <div data-testid="editor">Editor</div>
+        </ConnectedWorkspaceTerminalLayout>
+      )
+      await flushPromises()
+    })
+    await act(async () => {
+      fixture.commands.setPanelOpen?.(true)
+      await flushPromises()
+    })
+    await act(async () => {
+      fixture.commands.newSession?.()
+      await flushPromises()
+    })
+
+    expect(layout(container).dataset.terminalPlacement).toBe('bottom')
+    expect(container.querySelectorAll('.workspaceTerminalSurface')).toHaveLength(2)
+    const moveRight = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="Move terminal to right"]'
+    )
+    expect(moveRight).not.toBeNull()
+
+    act(() => moveRight?.click())
+    expect(layout(container).dataset.terminalPlacement).toBe('right')
+    expect(container.querySelectorAll('.workspaceTerminalSurface')).toHaveLength(2)
+    expect(container.querySelector('[role="tablist"]')?.getAttribute(
+      'aria-orientation'
+    )).toBe('horizontal')
+    expect(fixture.api.create).toHaveBeenCalledTimes(2)
+    expect(fixture.api.close).not.toHaveBeenCalled()
+    expect(window.localStorage.getItem('tylina.workspaceTerminal.placement')).toBe('right')
+
+    const moveBottom = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="Move terminal to bottom"]'
+    )
+    expect(moveBottom).not.toBeNull()
+    act(() => moveBottom?.click())
+    expect(layout(container).dataset.terminalPlacement).toBe('bottom')
+    expect(fixture.api.create).toHaveBeenCalledTimes(2)
+    expect(fixture.api.close).not.toHaveBeenCalled()
+  })
+
+  test('restores the right placement and its independent width', async () => {
+    window.localStorage.setItem('tylina.workspaceTerminal.placement', 'right')
+    window.localStorage.setItem('tylina.workspaceTerminal.width', '612')
+    const fixture = createTerminalApiFixture()
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    roots.push(root)
+
+    await act(async () => {
+      root.render(
+        <ConnectedWorkspaceTerminalLayout
+          api={fixture.api}
+          workspaceRootPath="/workspace"
+          resolvedTheme="light"
+        >
+          <div data-testid="editor">Editor</div>
+        </ConnectedWorkspaceTerminalLayout>
+      )
+      await flushPromises()
+    })
+
+    expect(layout(container).dataset.terminalPlacement).toBe('right')
+    expect(layout(container).style.getPropertyValue('--workspace-terminal-width')).toBe(
+      '612px'
+    )
+    expect(container.querySelector('[role="tablist"]')?.getAttribute(
+      'aria-orientation'
+    )).toBe('horizontal')
   })
 })
 

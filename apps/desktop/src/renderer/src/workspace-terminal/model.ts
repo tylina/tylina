@@ -5,6 +5,12 @@ export interface WorkspaceTerminalSessionView extends WorkspaceTerminalSessionDe
   exitCode: number | null
 }
 
+export type WorkspaceTerminalPlacement = 'bottom' | 'right'
+
+export function createDefaultTerminalPanelWidth(viewportWidth: number): number {
+  return Math.min(420, Math.max(320, Math.round(viewportWidth * 0.3)))
+}
+
 export function createTerminalSessionView(
   descriptor: WorkspaceTerminalSessionDescriptor
 ): WorkspaceTerminalSessionView {
@@ -43,4 +49,33 @@ export function clampTerminalPanelHeight(
   const minimum = Math.min(160, Math.max(80, layoutHeight - 80))
   const maximum = Math.max(minimum, layoutHeight - 96)
   return Math.round(Math.min(maximum, Math.max(minimum, desiredHeight)))
+}
+
+export function clampTerminalPanelWidth(
+  desiredWidth: number,
+  layoutWidth: number
+): number {
+  const minimum = Math.min(320, Math.max(220, layoutWidth - 240))
+  const maximum = Math.max(minimum, layoutWidth - 320)
+  return Math.round(Math.min(maximum, Math.max(minimum, desiredWidth)))
+}
+
+export function revealTerminalTabScrollLeft({
+  currentScrollLeft,
+  viewportWidth,
+  itemStart,
+  itemWidth
+}: {
+  currentScrollLeft: number
+  viewportWidth: number
+  itemStart: number
+  itemWidth: number
+}): number {
+  if (viewportWidth <= 0) return currentScrollLeft
+  if (itemStart < currentScrollLeft) return Math.max(0, itemStart)
+  const itemEnd = itemStart + itemWidth
+  if (itemEnd > currentScrollLeft + viewportWidth) {
+    return Math.max(0, itemEnd - viewportWidth)
+  }
+  return currentScrollLeft
 }

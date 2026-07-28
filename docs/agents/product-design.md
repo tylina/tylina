@@ -540,16 +540,26 @@ Audience 只接收启动时已编译的 deck 和受限 navigation/fullscreen/lif
 
 ## 工作区终端
 
-工作区终端是按需出现的底部高级工具，不进入默认 Document 界面，也不参与 source、selection、lens、history 或 compile queue。
-“显示 → 终端”子菜单统一容纳显示开关以及新建、关闭、切换和最大化等会话操作；`Control+\`` 显示/隐藏，`Control+Shift+Q` 最大化/还原，所有操作也必须有可点击按钮。
-默认高度可拖动调整，最大化只折叠主编辑区域，不卸载 Document、Monaco 或终端会话，并隐藏右上角只服务编辑界面的浮动 chrome；还原后再恢复这些按钮。
+工作区终端是按需出现的高级工具，可放在底部或右侧；
+它不进入默认 Document 界面，也不参与 source、selection、lens、history 或 compile queue。
+“显示 → 终端”子菜单统一容纳显示开关以及新建、关闭、切换和最大化等会话操作；
+`Control+\`` 显示/隐藏，`Control+Shift+Q` 最大化/还原，所有操作也必须有可点击按钮。
+面板内提供底部/右侧切换按钮。右侧首次使用按窗口约 30% 计算的紧凑宽度，
+并限制在 320–420px；随后分别记忆底部高度、右侧宽度和最后使用的位置。
+两种尺寸都可拖动调整。最大化只折叠主编辑区域，不卸载 Document、Monaco 或终端会话，
+并隐藏右上角只服务编辑界面的浮动 chrome；还原后再恢复这些按钮。
 
-每个窗口可创建多个真实 PTY，右侧列表负责切换与关闭。
+每个窗口可创建多个真实 PTY。底部模式使用右侧纵向会话列表；
+右侧模式改用与操作按钮共享一行的顶部横向会话标签，避免继续挤压终端列宽。
+标签必须为关闭按钮保留独立空间；
+长标题显示省略号和完整 tooltip，多标签超出后横向滚动。
+位置切换只重排 renderer surface，不新建、关闭或重连 PTY。
 隐藏面板和 workspace 切换都保留已有进程、cwd、scrollback 和前台程序；
 窗口销毁、应用退出或用户主动关闭才结束对应会话。
 切换 workspace 只改变后续新建会话的 cwd：
 workspace 使用 root，单文件使用文件父目录，Draft 使用其 app data 中的真实持久化目录。
-Electron main 是 shell、cwd 和 PTY 生命周期的唯一 owner，renderer 只处理终端字节流与显示，不能获得通用 Node/child-process bridge。
+Electron main 是 shell、cwd 和 PTY 生命周期的唯一 owner；
+renderer 只处理终端字节流与显示，不能获得通用 Node/child-process bridge。
 
 ## 辅助工具层
 

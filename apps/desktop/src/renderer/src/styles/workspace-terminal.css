@@ -1,6 +1,8 @@
 .workspaceTerminalLayout {
   --workspace-terminal-height: 320px;
+  --workspace-terminal-width: 384px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) 0 0;
   width: 100%;
   height: 100%;
@@ -21,11 +23,32 @@
   grid-template-rows: 0 0 minmax(0, 1fr);
 }
 
+.workspaceTerminalLayout[data-terminal-placement='right'] {
+  grid-template-columns: minmax(0, 1fr) 0 0;
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.workspaceTerminalLayout[data-terminal-placement='right'][data-terminal-open='true'] {
+  grid-template-columns:
+    minmax(0, 1fr)
+    5px
+    minmax(280px, var(--workspace-terminal-width));
+}
+
+.workspaceTerminalLayout[data-terminal-placement='right'][data-terminal-maximized='true'] {
+  grid-template-columns: 0 0 minmax(0, 1fr);
+}
+
 .workspaceTerminalPrimary {
+  grid-row: 1;
   position: relative;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
+}
+
+.workspaceTerminalLayout[data-terminal-placement='right'] .workspaceTerminalPrimary {
+  grid-column: 1;
 }
 
 .workspaceTerminalLayout[data-terminal-maximized='true'] .workspaceTerminalPrimary {
@@ -90,6 +113,7 @@
 }
 
 .workspaceTerminalResizeHandle {
+  grid-row: 2;
   position: relative;
   z-index: 5;
   min-height: 0;
@@ -97,6 +121,12 @@
   touch-action: none;
   background: var(--tylina-surface);
   visibility: hidden;
+}
+
+.workspaceTerminalLayout[data-terminal-placement='right'] .workspaceTerminalResizeHandle {
+  grid-row: 1;
+  grid-column: 2;
+  cursor: ew-resize;
 }
 
 .workspaceTerminalResizeHandle::after {
@@ -109,6 +139,13 @@
   background: var(--tylina-border-subtle);
 }
 
+.workspaceTerminalLayout[data-terminal-placement='right']
+  .workspaceTerminalResizeHandle::after {
+  inset: 0 auto 0 2px;
+  width: 0.5px;
+  height: auto;
+}
+
 .workspaceTerminalLayout[data-terminal-open='true'] .workspaceTerminalResizeHandle {
   visibility: visible;
 }
@@ -118,6 +155,7 @@
 }
 
 .workspaceTerminalPanel {
+  grid-row: 3;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 184px;
   min-width: 0;
@@ -126,6 +164,13 @@
   visibility: hidden;
   color: var(--tylina-text);
   background: var(--tylina-surface);
+}
+
+.workspaceTerminalLayout[data-terminal-placement='right'] .workspaceTerminalPanel {
+  grid-row: 1;
+  grid-column: 3;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 36px minmax(0, 1fr);
 }
 
 .workspaceTerminalLayout[data-terminal-open='true'] .workspaceTerminalPanel {
@@ -138,6 +183,10 @@
   min-height: 0;
   overflow: hidden;
   background: var(--tylina-surface);
+}
+
+.workspaceTerminalLayout[data-terminal-placement='right'] .workspaceTerminalViewport {
+  grid-row: 2;
 }
 
 .workspaceTerminalSurface {
@@ -210,6 +259,14 @@
   background: var(--tylina-surface-subtle);
 }
 
+.workspaceTerminalLayout[data-terminal-placement='right'] .workspaceTerminalRail {
+  grid-row: 1;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: 36px;
+  border-bottom: 0.5px solid var(--tylina-border-subtle);
+  border-left: 0;
+}
+
 .workspaceTerminalRailHeader {
   display: flex;
   align-items: center;
@@ -227,6 +284,18 @@
   line-height: 1;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.workspaceTerminalLayout[data-terminal-placement='right'] .workspaceTerminalRailHeader {
+  grid-row: 1;
+  grid-column: 2;
+  padding: 0 5px 0 2px;
+  border-bottom: 0;
+}
+
+.workspaceTerminalLayout[data-terminal-placement='right']
+  .workspaceTerminalRailHeader strong {
+  display: none;
 }
 
 .workspaceTerminalActions {
@@ -271,12 +340,38 @@
   overflow-y: auto;
 }
 
+.workspaceTerminalLayout[data-terminal-placement='right'] .workspaceTerminalSessionList {
+  grid-row: 1;
+  grid-column: 1;
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  padding: 2px 0 3px 5px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+
+.workspaceTerminalLayout[data-terminal-placement='right']
+  .workspaceTerminalSessionList::-webkit-scrollbar {
+  display: none;
+}
+
 .workspaceTerminalSessionItem {
   position: relative;
   display: flex;
   align-items: stretch;
   min-width: 0;
   border-radius: 8px;
+}
+
+.workspaceTerminalLayout[data-terminal-placement='right'] .workspaceTerminalSessionItem {
+  flex: 0 1 190px;
+  min-width: 104px;
+  max-width: 220px;
+  scroll-snap-align: start;
 }
 
 .workspaceTerminalSessionItem:hover {
@@ -304,12 +399,18 @@
   cursor: pointer;
 }
 
+.workspaceTerminalLayout[data-terminal-placement='right'] .workspaceTerminalSessionButton {
+  height: 31px;
+  padding: 4px 29px 4px 7px;
+}
+
 .workspaceTerminalSessionItem[data-active='true'] .workspaceTerminalSessionButton {
   color: var(--tylina-text);
 }
 
 .workspaceTerminalSessionText {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   flex: 1 1 auto;
   min-width: 0;
   gap: 2px;
@@ -323,7 +424,13 @@
   white-space: nowrap;
 }
 
+.workspaceTerminalLayout[data-terminal-placement='right'] .workspaceTerminalSessionMeta {
+  display: none;
+}
+
 .workspaceTerminalSessionTitle {
+  display: block;
+  min-width: 0;
   font-size: 11px;
   font-weight: 560;
 }
@@ -340,6 +447,10 @@
   width: 23px;
   height: 23px;
   opacity: 0;
+}
+
+.workspaceTerminalLayout[data-terminal-placement='right'] .workspaceTerminalSessionClose {
+  top: 4px;
 }
 
 .workspaceTerminalSessionItem:hover .workspaceTerminalSessionClose,

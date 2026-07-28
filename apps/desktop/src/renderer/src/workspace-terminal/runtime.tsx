@@ -2,6 +2,9 @@ import {
   IconArrowsMaximize,
   IconArrowsMinimize,
   IconChevronDown,
+  IconChevronRight,
+  IconLayoutBottombar,
+  IconLayoutSidebarRight,
   IconPlus,
   IconTerminal2,
   IconX
@@ -17,15 +20,21 @@ import type { WorkspaceTerminalApi } from '../../../shared/workspace-terminal'
 import { useI18n } from '../app/locale'
 import {
   clampTerminalPanelHeight,
+  clampTerminalPanelWidth,
+  createDefaultTerminalPanelWidth,
   createTerminalSessionView,
+  revealTerminalTabScrollLeft,
   selectAdjacentTerminalId,
   selectTerminalAfterClose,
+  type WorkspaceTerminalPlacement,
   type WorkspaceTerminalSessionView
 } from './model'
 
 const DEFAULT_TERMINAL_COLS = 100
 const DEFAULT_TERMINAL_ROWS = 28
 const TERMINAL_HEIGHT_STORAGE_KEY = 'tylina.workspaceTerminal.height'
+const TERMINAL_WIDTH_STORAGE_KEY = 'tylina.workspaceTerminal.width'
+const TERMINAL_PLACEMENT_STORAGE_KEY = 'tylina.workspaceTerminal.placement'
 const MAX_RENDERER_PENDING_OUTPUT_LENGTH = 1024 * 1024
 
 type OutputSink = (data: string) => void
@@ -55,8 +64,14 @@ export function ConnectedWorkspaceTerminalLayout({
   const [isOpen, setIsOpen] = useState(false)
   const [isMaximized, setIsMaximized] = useState(false)
   const [panelHeight, setPanelHeight] = useState(readInitialPanelHeight)
+  const [panelWidth, setPanelWidth] = useState(readInitialPanelWidth)
+  const [placement, setPlacement] = useState<WorkspaceTerminalPlacement>(
+    readInitialPanelPlacement
+  )
   const [startError, setStartError] = useState<string | null>(null)
   const layoutRef = useRef<HTMLDivElement>(null)
+  const sessionListRef = useRef<HTMLDivElement>(null)
+  const activeSessionTabRef = useRef<HTMLDivElement>(null)
   const sessionsRef = useRef(sessions)
   const activeSessionIdRef = useRef(activeSessionId)
   const isOpenRef = useRef(isOpen)
@@ -65,7 +80,12 @@ export function ConnectedWorkspaceTerminalLayout({
   const workspaceRootPathRef = useRef(workspaceRootPath)
   const createQueueRef = useRef<Promise<void>>(Promise.resolve())
   const previousFocusRef = useRef<HTMLElement | null>(null)
-  const resizeStateRef = useRef<{ startY: number; startHeight: number } | null>(null)
+  const resizeStateRef = useRef<{
+    placement: WorkspaceTerminalPlacement
+    startPointer: number
+    startSize: number
+    currentSize: number
+  } | null>(null)
 
   sessionsRef.current = sessions
   activeSessionIdRef.current = activeSessionId
@@ -138,6 +158,14 @@ export function ConnectedWorkspaceTerminalLayout({
     }
     setIsMaximized((current) => !current)
   }, [createSession, revealPanel])
+
+  const togglePlacement = useCallback(() => {
+    setPlacement((current) => {
+      const next = current === 'bottom' ? 'right' : 'bottom'
+      persistPanelPlacement(next)
+      return next
+    })
+  }, [])
 
   const activateSession = useCallback((sessionId: string) => {
     activeSessionIdRef.current = sessionId
@@ -213,6 +241,43 @@ export function ConnectedWorkspaceTerminalLayout({
   }, [isMaximized, onMaximizedChange])
 
   useEffect(() => {
+    if (!isOpen || isMaximized || placement !== 'right') return
+    const layout = layoutRef.current
+    if (!layout) return
+    const fitPanelToLayout = (): void => {
+      if (layout.clientWidth <= 0) return
+      setPanelWidth((current) => clampTerminalPanelWidth(current, layout.clientWidth))
+    }
+    fitPanelToLayout()
+    const resizeObserver = new ResizeObserver(fitPanelToLayout)
+    resizeObserver.observe(layout)
+    return () => resizeObserver.disconnect()
+  }, [isMaximized, isOpen, placement])
+
+  useEffect(() => {
+    if (!isOpen || placement !== 'right') return
+    const list = sessionListRef.current
+    const item = activeSessionTabRef.current
+    if (!list || !item) return
+    const revealActiveTab = (): void => {
+      const listRect = list.getBoundingClientRect()
+      const itemRect = item.getBoundingClientRect()
+      const itemStart = list.scrollLeft + itemRect.left - listRect.left
+      const nextScrollLeft = revealTerminalTabScrollLeft({
+        currentScrollLeft: list.scrollLeft,
+        viewportWidth: list.clientWidth,
+        itemStart,
+        itemWidth: itemRect.width
+      })
+      if (nextScrollLeft !== list.scrollLeft) list.scrollLeft = nextScrollLeft
+    }
+    revealActiveTab()
+    const resizeObserver = new ResizeObserver(revealActiveTab)
+    resizeObserver.observe(list)
+    return () => resizeObserver.disconnect()
+  }, [activeSessionId, isOpen, placement, sessions.length])
+
+  useEffect(() => {
     if (!primaryInteractionLocked) return
     const primary = layoutRef.current?.querySelector<HTMLElement>(
       '.workspaceTerminalPrimary'
@@ -268,7 +333,8 @@ export function ConnectedWorkspaceTerminalLayout({
   }, [api, closeActiveSession, createSession, cycleSession, setPanelOpen, toggleMaximized])
 
   const panelStyle = {
-    '--workspace-terminal-height': `${panelHeight}px`
+    '--workspace-terminal-height': `${panelHeight}px`,
+    '--workspace-terminal-width': `${panelWidth}px`
   } as CSSProperties
 
   return (
@@ -277,6 +343,7 @@ export function ConnectedWorkspaceTerminalLayout({
       className="workspaceTerminalLayout"
       data-terminal-open={isOpen ? 'true' : 'false'}
       data-terminal-maximized={isMaximized ? 'true' : 'false'}
+      data-terminal-placement={placement}
       style={panelStyle}
     >
       <div
@@ -329,6 +396,18 @@ export function ConnectedWorkspaceTerminalLayout({
                 <IconPlus size={15} stroke={1.8} />
               </TerminalActionButton>
               <TerminalActionButton
+                label={placement === 'bottom'
+                  ? t('terminal.moveRight')
+                  : t('terminal.moveBottom')}
+                onClick={togglePlacement}
+              >
+                {placement === 'bottom' ? (
+                  <IconLayoutSidebarRight size={15} stroke={1.8} />
+                ) : (
+                  <IconLayoutBottombar size={15} stroke={1.8} />
+                )}
+              </TerminalActionButton>
+              <TerminalActionButton
                 label={isMaximized ? t('terminal.restore') : t('terminal.maximize')}
                 onClick={toggleMaximized}
               >
@@ -339,13 +418,32 @@ export function ConnectedWorkspaceTerminalLayout({
                 )}
               </TerminalActionButton>
               <TerminalActionButton label={t('terminal.hide')} onClick={hidePanel}>
-                <IconChevronDown size={16} stroke={1.8} />
+                {placement === 'bottom' ? (
+                  <IconChevronDown size={16} stroke={1.8} />
+                ) : (
+                  <IconChevronRight size={16} stroke={1.8} />
+                )}
               </TerminalActionButton>
             </div>
           </div>
-          <div className="workspaceTerminalSessionList" role="tablist">
+          <div
+            ref={sessionListRef}
+            className="workspaceTerminalSessionList"
+            role="tablist"
+            aria-orientation={placement === 'right' ? 'horizontal' : 'vertical'}
+            onWheel={(event) => {
+              if (
+                placement !== 'right' ||
+                event.currentTarget.scrollWidth <= event.currentTarget.clientWidth ||
+                Math.abs(event.deltaX) >= Math.abs(event.deltaY)
+              ) return
+              event.currentTarget.scrollLeft += event.deltaY
+              event.preventDefault()
+            }}
+          >
             {sessions.map((session) => (
               <div
+                ref={session.id === activeSessionId ? activeSessionTabRef : undefined}
                 key={session.id}
                 className="workspaceTerminalSessionItem"
                 data-active={session.id === activeSessionId ? 'true' : 'false'}
@@ -386,26 +484,47 @@ export function ConnectedWorkspaceTerminalLayout({
 
   function handleResizePointerDown(event: ReactPointerEvent<HTMLDivElement>): void {
     if (!isOpen || isMaximized) return
-    resizeStateRef.current = { startY: event.clientY, startHeight: panelHeight }
+    const startSize = placement === 'bottom' ? panelHeight : panelWidth
+    resizeStateRef.current = {
+      placement,
+      startPointer: placement === 'bottom' ? event.clientY : event.clientX,
+      startSize,
+      currentSize: startSize
+    }
     event.currentTarget.setPointerCapture(event.pointerId)
     event.preventDefault()
   }
 
   function handleResizePointerMove(event: ReactPointerEvent<HTMLDivElement>): void {
     const resizeState = resizeStateRef.current
-    const layoutHeight = layoutRef.current?.clientHeight ?? 0
-    if (!resizeState || layoutHeight <= 0) return
-    const desiredHeight = resizeState.startHeight + resizeState.startY - event.clientY
-    setPanelHeight(clampTerminalPanelHeight(desiredHeight, layoutHeight))
+    const layout = layoutRef.current
+    if (!resizeState || !layout) return
+    const pointer = resizeState.placement === 'bottom' ? event.clientY : event.clientX
+    const desiredSize =
+      resizeState.startSize + resizeState.startPointer - pointer
+    const nextSize = resizeState.placement === 'bottom'
+      ? clampTerminalPanelHeight(desiredSize, layout.clientHeight)
+      : clampTerminalPanelWidth(desiredSize, layout.clientWidth)
+    resizeState.currentSize = nextSize
+    if (resizeState.placement === 'bottom') {
+      setPanelHeight(nextSize)
+    } else {
+      setPanelWidth(nextSize)
+    }
   }
 
   function handleResizePointerUp(event: ReactPointerEvent<HTMLDivElement>): void {
-    if (!resizeStateRef.current) return
+    const resizeState = resizeStateRef.current
+    if (!resizeState) return
     resizeStateRef.current = null
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId)
     }
-    persistPanelHeight(panelHeight)
+    if (resizeState.placement === 'bottom') {
+      persistPanelHeight(resizeState.currentSize)
+    } else {
+      persistPanelWidth(resizeState.currentSize)
+    }
   }
 }
 
@@ -601,11 +720,48 @@ function readInitialPanelHeight(): number {
   return Math.min(360, Math.max(240, Math.round(window.innerHeight * 0.34)))
 }
 
+function readInitialPanelWidth(): number {
+  try {
+    const storedWidth = Number(window.localStorage.getItem(TERMINAL_WIDTH_STORAGE_KEY))
+    if (Number.isFinite(storedWidth) && storedWidth > 0) return storedWidth
+  } catch {
+    // localStorage can be unavailable in constrained renderer environments.
+  }
+  return createDefaultTerminalPanelWidth(window.innerWidth)
+}
+
+function readInitialPanelPlacement(): WorkspaceTerminalPlacement {
+  try {
+    if (window.localStorage.getItem(TERMINAL_PLACEMENT_STORAGE_KEY) === 'right') {
+      return 'right'
+    }
+  } catch {
+    // localStorage can be unavailable in constrained renderer environments.
+  }
+  return 'bottom'
+}
+
 function persistPanelHeight(height: number): void {
   try {
     window.localStorage.setItem(TERMINAL_HEIGHT_STORAGE_KEY, String(height))
   } catch {
     // Resizing should remain usable when localStorage is unavailable.
+  }
+}
+
+function persistPanelWidth(width: number): void {
+  try {
+    window.localStorage.setItem(TERMINAL_WIDTH_STORAGE_KEY, String(width))
+  } catch {
+    // Resizing should remain usable when localStorage is unavailable.
+  }
+}
+
+function persistPanelPlacement(placement: WorkspaceTerminalPlacement): void {
+  try {
+    window.localStorage.setItem(TERMINAL_PLACEMENT_STORAGE_KEY, placement)
+  } catch {
+    // Layout switching should remain usable when localStorage is unavailable.
   }
 }
 

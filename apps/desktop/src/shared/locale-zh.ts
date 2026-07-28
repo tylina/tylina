@@ -545,6 +545,7 @@ export const zh: Record<TranslationKey, string> = {
   'documentSetup.compileFailed': '生成的文档设置无法编译。',
   'terminal.title': '终端', 'terminal.new': '新建终端', 'terminal.close': '关闭终端',
   'terminal.maximize': '最大化终端', 'terminal.restore': '还原终端',
+  'terminal.moveRight': '将终端移到右侧', 'terminal.moveBottom': '将终端移到底部',
   'terminal.hide': '隐藏终端', 'terminal.exited': '已退出（{code}）',
   'terminal.startFailed': '无法启动终端：{message}',
   'presenter.preparing': '正在准备演示…',

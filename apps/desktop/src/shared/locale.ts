@@ -683,6 +683,8 @@ const en = {
   'terminal.close': 'Close terminal',
   'terminal.maximize': 'Maximize terminal',
   'terminal.restore': 'Restore terminal',
+  'terminal.moveRight': 'Move terminal to right',
+  'terminal.moveBottom': 'Move terminal to bottom',
   'terminal.hide': 'Hide terminal',
   'terminal.exited': 'Exited ({code})',
   'terminal.startFailed': 'Terminal could not be started: {message}',
