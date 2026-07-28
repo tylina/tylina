@@ -301,6 +301,111 @@ describe('workspace agent runtime', () => {
     expect(container.textContent).toContain('different workspace')
   })
 
+  test('attaches workspace entries through the keyboard-accessible picker', async () => {
+    const fixture = createAgentApiFixture()
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    roots.push(root)
+
+    await act(async () => {
+      root.render(
+        <WorkspaceAgentSurface
+          api={fixture.api}
+          workspaceRootPath="/workspace"
+          workspaceAttachmentCandidates={[{
+            name: 'main.typ',
+            path: 'main.typ',
+            entryKind: 'file'
+          }, {
+            name: 'figures',
+            path: 'assets/figures',
+            entryKind: 'folder'
+          }]}
+          isActive
+          isVisible
+          newConversationRequest={0}
+          onStatusChange={vi.fn()}
+        />
+      )
+    })
+    await vi.waitFor(() => expect(fixture.api.create).toHaveBeenCalledOnce())
+
+    const attachButton = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="Attach workspace item"]'
+    )
+    act(() => attachButton?.click())
+    const search = container.querySelector<HTMLInputElement>(
+      'input[aria-label="Search workspace"]'
+    )
+    expect(search).not.toBeNull()
+    act(() => {
+      search?.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'ArrowDown',
+        bubbles: true
+      }))
+    })
+    act(() => {
+      search?.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'Enter',
+        bubbles: true
+      }))
+    })
+    expect(container.querySelector('.workspaceAgentComposerContext')?.textContent)
+      .toContain('assets/figures')
+
+    act(() => {
+      const valueSetter = Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        'value'
+      )?.set
+      valueSetter?.call(search, 'main')
+      search?.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    const result = container.querySelector<HTMLButtonElement>(
+      '[data-agent-attachment-candidate="main.typ"]'
+    )
+    expect(result?.textContent).toContain('main.typ')
+    act(() => result?.click())
+
+    expect(container.querySelectorAll('.workspaceAgentComposerContext')).toHaveLength(2)
+    expect(container.querySelector(
+      '[data-agent-attachment-candidate="main.typ"]'
+    )?.getAttribute('aria-selected')).toBe('true')
+  })
+
+  test('does not offer current-workspace attachments to an older session', async () => {
+    const fixture = createAgentApiFixture()
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    roots.push(root)
+    const render = (workspaceRootPath: string) => (
+      <WorkspaceAgentSurface
+        api={fixture.api}
+        workspaceRootPath={workspaceRootPath}
+        workspaceAttachmentCandidates={[{
+          name: 'main.typ',
+          path: 'main.typ',
+          entryKind: 'file'
+        }]}
+        isActive
+        isVisible
+        newConversationRequest={0}
+        onStatusChange={vi.fn()}
+      />
+    )
+
+    await act(async () => root.render(render('/workspace')))
+    await vi.waitFor(() => expect(fixture.api.create).toHaveBeenCalledOnce())
+    act(() => root.render(render('/other-workspace')))
+
+    expect(container.querySelector<HTMLButtonElement>(
+      'button[aria-label="Attach workspace item"]'
+    )?.disabled).toBe(true)
+    expect(fixture.api.create).toHaveBeenCalledOnce()
+  })
+
   test('remeasures the prompt when a hidden Agent panel becomes visible', async () => {
     const fixture = createAgentApiFixture()
     const container = document.createElement('div')

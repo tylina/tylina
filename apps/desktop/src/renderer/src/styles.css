@@ -27,4 +27,5 @@
 @import './styles/quick-insert.css';
 @import './styles/workspace-terminal.css';
 @import './styles/workspace-agent.css';
+@import './styles/workspace-agent-attachments.css';
 @import './presenter/styles.css';

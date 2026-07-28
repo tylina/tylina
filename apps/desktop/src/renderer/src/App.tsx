@@ -95,9 +95,8 @@ import { createDocumentIntelligenceProviderApi } from './document-intelligence/p
 import { useExternalEditTransition } from './workspace/use-external-edit-transition'
 import { EditorInteractionShell } from './workspace/editor-interaction-shell'
 import { createSelectedVisualStructure } from './document/selected-visual-structure'
-import {
-  useWorkspaceAgentSelectionBridge
-} from './workspace-agent/selection-context'
+import { useWorkspaceAgentSelectionBridge } from './workspace-agent/selection-context'
+import { useWorkspaceAgentAttachmentCandidates } from './workspace-agent/use-attachment-candidates'
 export function App({
   initialEditorState,
   editorSourceRuntime
@@ -521,6 +520,7 @@ export function App({
     documentFileNavigationPolicy: editorState.documentFileNavigationPolicy,
     activeWorkspaceHasUnsavedChanges: hasUnsavedChanges
   })
+  const workspaceAgentAttachmentCandidates = useWorkspaceAgentAttachmentCandidates(workspaceSidebarModel.workspaces)
   const shouldShowSplitSurface = editorState.mode === 'split' || editorState.mode === 'source'
   useEffect(() => {
     applicationMenu?.updateDisplayState({
@@ -867,6 +867,7 @@ export function App({
         terminalApi={workspaceTerminal} agentApi={workspaceAgent}
         agentSelectionContext={workspaceAgentSelection.context}
         agentOpenRequestId={workspaceAgentSelection.openRequestId}
+        workspaceAgentAttachmentCandidates={workspaceAgentAttachmentCandidates}
         workspaceRootPath={editorState.workspace.rootPath} resolvedTheme={resolvedTheme}
         onTerminalOpenChange={setIsWorkspaceTerminalOpen} onTerminalMaximizedChange={setIsWorkspaceTerminalMaximized}
         externalEditTransition={editorState.externalEditTransition} onCopy={clipboardController.handleCopyCapture}

@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest'
 
 import {
   appendWorkspaceAgentPromptAttachment,
+  filterWorkspaceAgentAttachmentCandidates,
   resolveWorkspaceAgentAttachmentDrop
 } from '../../../src/renderer/src/workspace-agent/attachments'
 import {
@@ -66,5 +67,30 @@ describe('workspace agent attachments', () => {
     }
     const current = { ...previous, source: 'After' }
     expect(appendWorkspaceAgentPromptAttachment([previous], current)).toEqual([current])
+  })
+
+  test('filters attachment candidates by name or relative path', () => {
+    const candidates = [{
+      name: 'main.typ',
+      path: 'main.typ',
+      entryKind: 'file' as const
+    }, {
+      name: 'figures',
+      path: 'assets/figures',
+      entryKind: 'folder' as const
+    }, {
+      name: 'chart.svg',
+      path: 'assets/figures/chart.svg',
+      entryKind: 'file' as const
+    }]
+
+    expect(filterWorkspaceAgentAttachmentCandidates(candidates, 'FIG')).toEqual([
+      candidates[1],
+      candidates[2]
+    ])
+    expect(filterWorkspaceAgentAttachmentCandidates(candidates, 'main.typ')).toEqual([
+      candidates[0]
+    ])
+    expect(filterWorkspaceAgentAttachmentCandidates(candidates, '  ')).toBe(candidates)
   })
 })

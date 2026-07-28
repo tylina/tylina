@@ -10,6 +10,9 @@ import type {
   WorkspaceAgentSelectionAttachment
 } from '../../../shared/workspace-agent'
 import type { ExternalEditTransitionPreviewPatch } from '../editor/state'
+import type {
+  WorkspaceAgentAttachmentCandidate
+} from '../workspace-agent/attachments'
 import { ConnectedWorkspaceTerminalLayout } from '../workspace-terminal/runtime'
 import { ExternalEditTransitionStatus } from './external-edit-transition-status'
 
@@ -18,6 +21,7 @@ export function EditorInteractionShell({
   agentApi,
   agentSelectionContext,
   agentOpenRequestId,
+  workspaceAgentAttachmentCandidates = [],
   workspaceRootPath,
   resolvedTheme,
   onTerminalOpenChange,
@@ -32,6 +36,7 @@ export function EditorInteractionShell({
   agentApi?: WorkspaceAgentApi
   agentSelectionContext: WorkspaceAgentSelectionAttachment | null
   agentOpenRequestId: number
+  workspaceAgentAttachmentCandidates?: WorkspaceAgentAttachmentCandidate[]
   workspaceRootPath: string
   resolvedTheme: 'light' | 'dark'
   onTerminalOpenChange(isOpen: boolean): void
@@ -79,6 +84,7 @@ export function EditorInteractionShell({
         agentApi={agentApi}
         agentSelectionContext={agentSelectionContext}
         agentOpenRequestId={agentOpenRequestId}
+        workspaceAgentAttachmentCandidates={workspaceAgentAttachmentCandidates}
         workspaceRootPath={workspaceRootPath}
         resolvedTheme={resolvedTheme}
         onOpenChange={onTerminalOpenChange}

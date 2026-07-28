@@ -540,7 +540,7 @@ details:not([open]) > summary .workspaceAgentDisclosure {
 
 .workspaceAgentComposer {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: end;
   gap: 7px;
   margin: 0 10px 10px;

@@ -150,6 +150,12 @@ const en = {
   'agent.attachmentInvalid': 'This workspace item could not be attached.',
   'agent.attachmentWrongWorkspace':
     'This conversation belongs to a different workspace. Start a new conversation before attaching this item.',
+  'agent.attachWorkspaceItem': 'Attach workspace item',
+  'agent.attachmentPickerTitle': 'Workspace',
+  'agent.attachmentPickerHint': 'Choose more than one',
+  'agent.attachmentSearch': 'Search workspace',
+  'agent.attachmentPickerNoResults': 'No matching files or folders',
+  'agent.attachmentPickerUnavailable': 'This workspace has no attachable items',
   'agent.draftWhileWorking': 'Draft the next message while the Agent works…',
   'agent.authenticateFirst': 'Connect Codex before starting a task',
   'agent.send': 'Send',

@@ -57,8 +57,10 @@ import {
   appendWorkspaceAgentPromptAttachment,
   isWorkspaceAgentAttachmentDrag,
   mergeWorkspaceAgentPromptAttachments,
-  resolveWorkspaceAgentAttachmentDrop
+  resolveWorkspaceAgentAttachmentDrop,
+  type WorkspaceAgentAttachmentCandidate
 } from './attachments'
+import { WorkspaceAgentAttachmentPicker } from './attachment-picker'
 import {
   createWorkspaceAgentViewState,
   reduceWorkspaceAgentView,
@@ -77,6 +79,7 @@ export interface WorkspaceAgentContextRequest {
 export function WorkspaceAgentSurface({
   api,
   workspaceRootPath,
+  workspaceAttachmentCandidates = [],
   isActive,
   isVisible,
   newConversationRequest,
@@ -85,6 +88,7 @@ export function WorkspaceAgentSurface({
 }: {
   api: WorkspaceAgentApi
   workspaceRootPath: string
+  workspaceAttachmentCandidates?: WorkspaceAgentAttachmentCandidate[]
   isActive: boolean
   isVisible: boolean
   newConversationRequest: number
@@ -99,6 +103,7 @@ export function WorkspaceAgentSurface({
   const [promptAttachments, setPromptAttachments] =
     useState<WorkspaceAgentPromptAttachment[]>([])
   const [isAttachmentDropActive, setIsAttachmentDropActive] = useState(false)
+  const [isAttachmentPickerOpen, setIsAttachmentPickerOpen] = useState(false)
   const [isStarting, setIsStarting] = useState(false)
   const [localError, setLocalError] = useState<string | null>(null)
   const sessionIdRef = useRef<string | null>(null)
@@ -137,6 +142,7 @@ export function WorkspaceAgentSurface({
     setPrompt('')
     setPromptAttachments([])
     setIsAttachmentDropActive(false)
+    setIsAttachmentPickerOpen(false)
     attachmentDragDepthRef.current = 0
     setLocalError(null)
     setIsStarting(true)
@@ -241,6 +247,7 @@ export function WorkspaceAgentSurface({
     const attachments = promptAttachments
     setPrompt('')
     setPromptAttachments([])
+    setIsAttachmentPickerOpen(false)
     setLocalError(null)
     followLatestRef.current = true
     try {
@@ -305,12 +312,21 @@ export function WorkspaceAgentSurface({
   const canPrompt = status === 'ready'
   const canCompose =
     status === 'ready' || status === 'running' || status === 'cancelling'
+  const sessionWorkspaceRootPath =
+    descriptor?.workspaceRootPath ?? workspaceRootPath
+  const isSessionForCurrentWorkspace =
+    createWorkspacePathKey(sessionWorkspaceRootPath) ===
+    createWorkspacePathKey(workspaceRootPath)
   const hasPromptAttachments = promptAttachments.length > 0
   const singleSelectionAttachment =
     promptAttachments.length === 1 &&
     promptAttachments[0]?.kind === 'selection'
       ? promptAttachments[0]
       : null
+
+  useEffect(() => {
+    if (!isSessionForCurrentWorkspace) setIsAttachmentPickerOpen(false)
+  }, [isSessionForCurrentWorkspace])
 
   const resetAttachmentDrag = (): void => {
     attachmentDragDepthRef.current = 0
@@ -322,6 +338,7 @@ export function WorkspaceAgentSurface({
   ): void => {
     if (!isWorkspaceAgentAttachmentDrag(event.dataTransfer.types)) return
     event.preventDefault()
+    setIsAttachmentPickerOpen(false)
     attachmentDragDepthRef.current += 1
     setIsAttachmentDropActive(true)
   }
@@ -354,7 +371,7 @@ export function WorkspaceAgentSurface({
     resetAttachmentDrag()
     const result = resolveWorkspaceAgentAttachmentDrop({
       data: event.dataTransfer.getData(TYLINA_WORKSPACE_ENTRY_DRAG_TYPE),
-      workspaceRootPath: descriptor?.workspaceRootPath ?? workspaceRootPath
+      workspaceRootPath: sessionWorkspaceRootPath
     })
     if (result.status !== 'resolved') {
       setLocalError(t(
@@ -371,10 +388,37 @@ export function WorkspaceAgentSurface({
     window.requestAnimationFrame(() => promptRef.current?.focus())
   }
 
+  const closeAttachmentPicker = useCallback((
+    restorePromptFocus: boolean
+  ): void => {
+    setIsAttachmentPickerOpen(false)
+    if (restorePromptFocus) {
+      window.requestAnimationFrame(() => promptRef.current?.focus())
+    }
+  }, [])
+
+  const attachWorkspaceCandidate = useCallback((
+    candidate: WorkspaceAgentAttachmentCandidate
+  ): void => {
+    if (!isSessionForCurrentWorkspace) {
+      setLocalError(t('agent.attachmentWrongWorkspace'))
+      return
+    }
+    setPromptAttachments((current) =>
+      appendWorkspaceAgentPromptAttachment(current, {
+        kind: 'workspace-entry',
+        path: candidate.path,
+        entryKind: candidate.entryKind
+      })
+    )
+    setLocalError(null)
+  }, [isSessionForCurrentWorkspace, t])
+
   return (
     <div
       className="workspaceAgentSurface"
       data-active={isActive ? 'true' : 'false'}
+      data-attachment-picker={isAttachmentPickerOpen ? 'true' : undefined}
       role="tabpanel"
       aria-hidden={!isActive}
     >
@@ -471,6 +515,15 @@ export function WorkspaceAgentSurface({
         {localError ? <AgentError message={localError} /> : null}
       </div>
 
+      {isAttachmentPickerOpen ? (
+        <WorkspaceAgentAttachmentPicker
+          candidates={workspaceAttachmentCandidates}
+          attachments={promptAttachments}
+          onAttach={attachWorkspaceCandidate}
+          onRequestClose={closeAttachmentPicker}
+        />
+      ) : null}
+
       <form
         className="workspaceAgentComposer"
         data-drop-active={isAttachmentDropActive ? 'true' : undefined}
@@ -506,6 +559,18 @@ export function WorkspaceAgentSurface({
             ))}
           </div>
         ) : null}
+        <button
+          type="button"
+          className="workspaceAgentAttach"
+          data-agent-attachment-picker-trigger
+          aria-expanded={isAttachmentPickerOpen}
+          aria-label={t('agent.attachWorkspaceItem')}
+          title={t('agent.attachWorkspaceItem')}
+          disabled={!canCompose || !isSessionForCurrentWorkspace}
+          onClick={() => setIsAttachmentPickerOpen((current) => !current)}
+        >
+          <IconPaperclip size={16} stroke={1.7} aria-hidden="true" />
+        </button>
         <textarea
           ref={promptRef}
           value={prompt}

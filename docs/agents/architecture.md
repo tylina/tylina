@@ -144,6 +144,9 @@ Renderer 只能从当前 canonical source 与 exact `SourceSelection`
 两类附件的文件标识都先通过 workspace path library
 收敛为无 traversal 的 workspace-relative 路径；
 renderer 不读取文件附件内容，也不持有通用文件系统能力。
+选择器候选只投影当前 workspace model 的 typed tree entries；
+已有 session root 与当前 workspace 不同时不允许选择，
+不能把当前相对路径解释到旧 session cwd。
 
 Main 再次校验 attachment kind、相对路径、行范围与 source size。
 Selection snapshot 标记为不可信文档内容，与用户 prompt 分别作为 ACP text content block 发送。

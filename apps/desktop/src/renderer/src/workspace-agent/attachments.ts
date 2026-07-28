@@ -17,6 +17,12 @@ export type WorkspaceAgentAttachmentDropResult =
     }
   | { status: 'invalid' | 'wrong-workspace' }
 
+export interface WorkspaceAgentAttachmentCandidate {
+  name: string
+  path: string
+  entryKind: 'file' | 'folder'
+}
+
 export function resolveWorkspaceAgentAttachmentDrop({
   data,
   workspaceRootPath
@@ -78,6 +84,18 @@ export function isWorkspaceAgentAttachmentDrag(
     if (type === TYLINA_WORKSPACE_ENTRY_DRAG_TYPE) return true
   }
   return false
+}
+
+export function filterWorkspaceAgentAttachmentCandidates(
+  candidates: WorkspaceAgentAttachmentCandidate[],
+  query: string
+): WorkspaceAgentAttachmentCandidate[] {
+  const normalizedQuery = query.trim().toLocaleLowerCase()
+  if (!normalizedQuery) return candidates
+  return candidates.filter((candidate) =>
+    candidate.name.toLocaleLowerCase().includes(normalizedQuery) ||
+    candidate.path.toLocaleLowerCase().includes(normalizedQuery)
+  )
 }
 
 function isSameWorkspaceAgentAttachment(

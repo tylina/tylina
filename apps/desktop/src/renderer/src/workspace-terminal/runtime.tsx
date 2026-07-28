@@ -28,6 +28,9 @@ import {
   WorkspaceAgentSurface,
   type WorkspaceAgentContextRequest
 } from '../workspace-agent/runtime'
+import type {
+  WorkspaceAgentAttachmentCandidate
+} from '../workspace-agent/attachments'
 import {
   clampTerminalPanelHeight,
   clampTerminalPanelWidth,
@@ -54,6 +57,7 @@ export function ConnectedWorkspaceTerminalLayout({
   agentApi,
   agentSelectionContext,
   agentOpenRequestId = 0,
+  workspaceAgentAttachmentCandidates = [],
   workspaceRootPath,
   resolvedTheme,
   onOpenChange,
@@ -66,6 +70,7 @@ export function ConnectedWorkspaceTerminalLayout({
   agentApi?: WorkspaceAgentApi
   agentSelectionContext?: WorkspaceAgentSelectionAttachment | null
   agentOpenRequestId?: number
+  workspaceAgentAttachmentCandidates?: WorkspaceAgentAttachmentCandidate[]
   workspaceRootPath: string
   resolvedTheme: 'light' | 'dark'
   onOpenChange?: (isOpen: boolean) => void
@@ -452,6 +457,7 @@ export function ConnectedWorkspaceTerminalLayout({
             <WorkspaceAgentSurface
               api={agentApi}
               workspaceRootPath={workspaceRootPath}
+              workspaceAttachmentCandidates={workspaceAgentAttachmentCandidates}
               isActive={activeTool === 'agent'}
               isVisible={isOpen}
               newConversationRequest={agentNewConversationRequest}

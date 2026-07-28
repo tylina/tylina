@@ -1,0 +1,217 @@
+.workspaceAgentSurface[data-attachment-picker='true'] {
+  grid-template-rows: auto minmax(0, 1fr) minmax(116px, 32%) auto;
+}
+
+.workspaceAgentSurface[data-attachment-picker='true']
+  .workspaceAgentComposerContexts {
+  display: none;
+}
+
+.workspaceTerminalLayout[data-terminal-placement='bottom']
+  .workspaceAgentSurface[data-attachment-picker='true'] {
+  grid-template-rows: auto minmax(0, 1fr) minmax(78px, 36%) auto;
+}
+
+.workspaceTerminalLayout[data-terminal-placement='bottom']
+  .workspaceAgentAttachmentPicker {
+  width: min(420px, calc(100% - 20px));
+  justify-self: start;
+}
+
+.workspaceTerminalLayout[data-terminal-placement='bottom']
+  .workspaceAgentAttachmentPickerHeading {
+  display: none;
+}
+
+.workspaceAgentAttachmentPicker {
+  display: grid;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  margin: 0 10px 8px;
+  overflow: hidden;
+  border: 0.5px solid var(--tylina-border);
+  border-radius: 11px;
+  background: var(--tylina-surface-raised);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 9%);
+}
+
+.workspaceAgentAttachmentSearch {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px;
+  min-height: 37px;
+  margin: 6px 6px 0;
+  padding: 0 8px;
+  border: 0.5px solid var(--tylina-border);
+  border-radius: 8px;
+  color: var(--tylina-text-muted);
+  background: var(--tylina-surface);
+}
+
+.workspaceAgentAttachmentSearch:focus-within {
+  border-color: var(--tylina-border-focus);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--tylina-accent) 8%, transparent);
+}
+
+.workspaceAgentAttachmentSearch input {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  color: var(--tylina-text);
+  font: inherit;
+  font-size: 10px;
+  background: transparent;
+}
+
+.workspaceAgentAttachmentSearch input::placeholder {
+  color: var(--tylina-text-faint);
+}
+
+.workspaceAgentAttachmentSearch kbd {
+  padding: 1px 5px;
+  border: 0.5px solid var(--tylina-border);
+  border-radius: 5px;
+  color: var(--tylina-text-faint);
+  font: inherit;
+  font-size: 8px;
+  background: var(--tylina-surface-raised);
+}
+
+.workspaceAgentAttachmentPickerHeading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 9px 5px;
+  color: var(--tylina-text-muted);
+}
+
+.workspaceAgentAttachmentPickerHeading strong {
+  color: var(--tylina-text-secondary);
+  font-size: 9px;
+  font-weight: 620;
+}
+
+.workspaceAgentAttachmentPickerHeading span {
+  overflow: hidden;
+  font-size: 8px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspaceAgentAttachmentResults {
+  min-height: 0;
+  padding: 0 5px 5px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-color: var(--tylina-scrollbar) transparent;
+  scrollbar-width: thin;
+}
+
+.workspaceAgentAttachmentResults > button {
+  display: grid;
+  width: 100%;
+  min-height: 38px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 7px;
+  border: 0;
+  border-radius: 7px;
+  color: var(--tylina-text);
+  text-align: left;
+  background: transparent;
+  cursor: pointer;
+}
+
+.workspaceAgentAttachmentResults > button:hover,
+.workspaceAgentAttachmentResults > button[data-active='true'] {
+  background: var(--tylina-surface-hover);
+}
+
+.workspaceAgentAttachmentResults > button:focus-visible {
+  outline: 1px solid var(--tylina-border-focus);
+  outline-offset: -1px;
+}
+
+.workspaceAgentAttachmentResultIcon {
+  display: inline-grid;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  border-radius: 7px;
+  color: var(--tylina-text-muted);
+  background: var(--tylina-surface-active);
+}
+
+.workspaceAgentAttachmentResultText {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.workspaceAgentAttachmentResultText strong,
+.workspaceAgentAttachmentResultText small {
+  overflow: hidden;
+  line-height: 1.15;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspaceAgentAttachmentResultText strong {
+  font-size: 9px;
+  font-weight: 580;
+}
+
+.workspaceAgentAttachmentResultText small {
+  color: var(--tylina-text-faint);
+  font-size: 8px;
+}
+
+.workspaceAgentAttachmentResultCheck {
+  color: var(--tylina-accent);
+}
+
+.workspaceAgentAttachmentEmpty {
+  display: grid;
+  min-height: 54px;
+  place-items: center;
+  padding: 10px;
+  color: var(--tylina-text-faint);
+  font-size: 9px;
+  text-align: center;
+}
+
+.workspaceAgentAttach {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin-bottom: 1px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  color: var(--tylina-text-muted);
+  background: transparent;
+  cursor: pointer;
+}
+
+.workspaceAgentAttach:hover:not(:disabled),
+.workspaceAgentAttach[aria-expanded='true'] {
+  color: var(--tylina-text);
+  background: var(--tylina-surface-active);
+}
+
+.workspaceAgentAttach:disabled {
+  color: var(--tylina-text-faint);
+  cursor: default;
+}
+
+.workspaceAgentAttach:focus-visible {
+  outline: 1px solid var(--tylina-border-focus);
+  outline-offset: 1px;
+}
