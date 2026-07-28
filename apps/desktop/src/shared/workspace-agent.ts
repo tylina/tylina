@@ -10,6 +10,7 @@ export const WORKSPACE_AGENT_CHANNELS = {
   close: 'tylina:workspace-agent:close',
   respondPermission: 'tylina:workspace-agent:respond-permission',
   event: 'tylina:workspace-agent:event',
+  setPanelOpen: 'tylina:workspace-agent:set-panel-open',
   show: 'tylina:workspace-agent:show'
 } as const
 
@@ -193,6 +194,7 @@ export interface WorkspaceAgentApi {
   close(request: WorkspaceAgentSessionRequest): Promise<void>
   respondPermission(request: WorkspaceAgentPermissionResponse): Promise<void>
   onEvent(handler: (event: WorkspaceAgentEvent) => void): () => void
+  onSetPanelOpen(handler: (isOpen: boolean) => void): () => void
   onShow(handler: () => void): () => void
 }
 

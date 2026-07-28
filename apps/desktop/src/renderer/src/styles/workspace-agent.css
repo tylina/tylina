@@ -87,6 +87,13 @@
   font-size: 9px;
 }
 
+.workspaceAgentHeaderMeta {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 5px;
+}
+
 .workspaceAgentHeaderStatus > span {
   width: 6px;
   height: 6px;

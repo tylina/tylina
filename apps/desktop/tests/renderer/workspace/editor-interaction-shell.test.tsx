@@ -36,6 +36,7 @@ describe('external edit interaction lock', () => {
         agentOpenRequestId={0}
         workspaceRootPath="/workspace"
         resolvedTheme="light"
+        onAgentOpenChange={() => undefined}
         onTerminalOpenChange={() => undefined}
         onTerminalMaximizedChange={() => undefined}
         externalEditTransition={transition}

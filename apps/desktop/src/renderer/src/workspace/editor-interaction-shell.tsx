@@ -24,6 +24,7 @@ export function EditorInteractionShell({
   workspaceAgentAttachmentCandidates = [],
   workspaceRootPath,
   resolvedTheme,
+  onAgentOpenChange,
   onTerminalOpenChange,
   onTerminalMaximizedChange,
   externalEditTransition,
@@ -39,6 +40,7 @@ export function EditorInteractionShell({
   workspaceAgentAttachmentCandidates?: WorkspaceAgentAttachmentCandidate[]
   workspaceRootPath: string
   resolvedTheme: 'light' | 'dark'
+  onAgentOpenChange(isOpen: boolean): void
   onTerminalOpenChange(isOpen: boolean): void
   onTerminalMaximizedChange(isMaximized: boolean): void
   externalEditTransition: ExternalEditTransitionPreviewPatch | null
@@ -87,6 +89,7 @@ export function EditorInteractionShell({
         workspaceAgentAttachmentCandidates={workspaceAgentAttachmentCandidates}
         workspaceRootPath={workspaceRootPath}
         resolvedTheme={resolvedTheme}
+        onAgentOpenChange={onAgentOpenChange}
         onOpenChange={onTerminalOpenChange}
         onMaximizedChange={onTerminalMaximizedChange}
         primaryInteractionLocked={locked}

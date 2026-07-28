@@ -571,6 +571,10 @@ async function refreshApplicationMenu(): Promise<void> {
           visible
         ),
         onShowNodes: () => showRendererAction(APPLICATION_MENU_CHANNELS.showNodes),
+        onSetAgentVisible: (visible) => showRendererAction(
+          WORKSPACE_AGENT_CHANNELS.setPanelOpen,
+          visible
+        ),
         onSetTerminalVisible: (visible) => showRendererAction(
           WORKSPACE_TERMINAL_CHANNELS.setPanelOpen,
           visible
@@ -668,10 +672,12 @@ function updateApplicationMenuDisplayChecks(state: ApplicationMenuDisplayState):
   const splitView = menu?.getMenuItemById(DISPLAY_MENU_ITEM_IDS.splitView)
   const slidesMode = menu?.getMenuItemById(DISPLAY_MENU_ITEM_IDS.slidesMode)
   const sidebar = menu?.getMenuItemById(DISPLAY_MENU_ITEM_IDS.sidebar)
+  const agent = menu?.getMenuItemById(DISPLAY_MENU_ITEM_IDS.agent)
   const terminal = menu?.getMenuItemById(DISPLAY_MENU_ITEM_IDS.terminal)
   if (splitView) splitView.checked = state.splitView
   if (slidesMode) slidesMode.checked = state.slidesMode
   if (sidebar) sidebar.checked = state.sidebarVisible
+  if (agent) agent.checked = state.agentVisible
   if (terminal) terminal.checked = state.terminalVisible
 }
 

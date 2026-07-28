@@ -21,6 +21,7 @@ export const DISPLAY_MENU_ITEM_IDS = {
   splitView: 'tylina.display.split-view',
   slidesMode: 'tylina.display.slides-mode',
   sidebar: 'tylina.display.sidebar',
+  agent: 'tylina.display.agent',
   terminal: 'tylina.display.terminal'
 } as const
 
@@ -28,6 +29,7 @@ export interface ApplicationMenuDisplayState {
   splitView: boolean
   slidesMode: boolean
   sidebarVisible: boolean
+  agentVisible: boolean
   terminalVisible: boolean
 }
 
@@ -47,6 +49,7 @@ export const DEFAULT_APPLICATION_MENU_DISPLAY_STATE: ApplicationMenuDisplayState
   splitView: false,
   slidesMode: false,
   sidebarVisible: false,
+  agentVisible: false,
   terminalVisible: false
 }
 
@@ -75,12 +78,14 @@ export function normalizeApplicationMenuDisplayState(
     typeof value.splitView !== 'boolean' ||
     typeof value.slidesMode !== 'boolean' ||
     typeof value.sidebarVisible !== 'boolean' ||
+    typeof value.agentVisible !== 'boolean' ||
     typeof value.terminalVisible !== 'boolean'
   ) return null
   return {
     splitView: value.splitView,
     slidesMode: value.slidesMode,
     sidebarVisible: value.sidebarVisible,
+    agentVisible: value.agentVisible,
     terminalVisible: value.terminalVisible
   }
 }

@@ -70,10 +70,7 @@ import { WorkspaceSaveNotice } from './workspace/save-notice'
 import { createWorkspaceSaveIssueMessage } from './workspace/save-issue-message'
 import { useDocumentPrefixArea } from './document/prefix-area/use-prefix-area'
 import { ConnectedDocumentPrefixArea } from './document/prefix-area/runtime'
-import {
-  moveFindInActiveMonacoEditor,
-  showFindInActiveMonacoEditor
-} from './source-editor/monaco/active-editor-command'
+import { moveFindInActiveMonacoEditor, showFindInActiveMonacoEditor } from './source-editor/monaco/active-editor-command'
 import { ConnectedWorkspaceHistoryRuntime } from './history/connected-runtime'
 import { isWorkspaceHistoryAvailable as resolveWorkspaceHistoryAvailability } from './history/model'
 import { ConnectedEditorToolsRuntime } from './app/editor-tools-runtime'
@@ -159,6 +156,7 @@ export function App({
   const [isTemplateGalleryOpen, setIsTemplateGalleryOpen] = useState(false)
   const [isWorkspaceTerminalMaximized, setIsWorkspaceTerminalMaximized] = useState(false)
   const [isWorkspaceTerminalOpen, setIsWorkspaceTerminalOpen] = useState(false)
+  const [isWorkspaceAgentOpen, setIsWorkspaceAgentOpen] = useState(false)
   const [workspaceHistoryOpenRequestId, setWorkspaceHistoryOpenRequestId] = useState(0)
   const [templateGalleryInitialSelectedSpec, setTemplateGalleryInitialSelectedSpec] = useState<string | null>(null)
   const externalEditTransition = useExternalEditTransition({ provider: documentIntelligence, mode: externalEditAnimationMode, editorState, editorStateRef, setEditorState, replaceEditorState })
@@ -527,13 +525,13 @@ export function App({
       splitView: shouldShowSplitSurface,
       slidesMode: isSlidesModeEnabled,
       sidebarVisible: !isWorkspaceSidebarCollapsed,
-      terminalVisible: isWorkspaceTerminalOpen
+      agentVisible: isWorkspaceAgentOpen, terminalVisible: isWorkspaceTerminalOpen
     })
   }, [
     applicationMenu,
     isWorkspaceSidebarCollapsed,
     isSlidesModeEnabled,
-    isWorkspaceTerminalOpen,
+    isWorkspaceAgentOpen, isWorkspaceTerminalOpen,
     shouldShowSplitSurface
   ])
   const activeWorkspaceTitle = hasLoadedWorkspaceSession
@@ -869,7 +867,7 @@ export function App({
         agentOpenRequestId={workspaceAgentSelection.openRequestId}
         workspaceAgentAttachmentCandidates={workspaceAgentAttachmentCandidates}
         workspaceRootPath={editorState.workspace.rootPath} resolvedTheme={resolvedTheme}
-        onTerminalOpenChange={setIsWorkspaceTerminalOpen} onTerminalMaximizedChange={setIsWorkspaceTerminalMaximized}
+        onAgentOpenChange={setIsWorkspaceAgentOpen} onTerminalOpenChange={setIsWorkspaceTerminalOpen} onTerminalMaximizedChange={setIsWorkspaceTerminalMaximized}
         externalEditTransition={editorState.externalEditTransition} onCopy={clipboardController.handleCopyCapture}
         onCut={clipboardController.handleCutCapture}
         onPaste={(event) => {

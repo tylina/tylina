@@ -226,7 +226,7 @@ describe('workspace terminal runtime', () => {
     )).toBe('horizontal')
   })
 
-  test('opens Agent as a tool without creating or replacing terminal sessions', async () => {
+  test('keeps Agent and Terminal open as independent docks and sessions', async () => {
     const terminal = createTerminalApiFixture()
     const agent = createAgentApiFixture()
     const onOpenChange = vi.fn()
@@ -261,16 +261,16 @@ describe('workspace terminal runtime', () => {
       await flushPromises()
     })
 
-    expect(layout(container).dataset.terminalOpen).toBe('true')
-    expect(layout(container).dataset.activeTool).toBe('agent')
+    expect(layout(container).dataset.agentOpen).toBe('true')
+    expect(layout(container).dataset.terminalOpen).toBe('false')
     expect(agent.api.create).toHaveBeenCalledWith({
       workspaceRootPath: '/workspace/one'
     })
     expect(terminal.api.create).not.toHaveBeenCalled()
     expect(onOpenChange).toHaveBeenLastCalledWith(false)
-    expect(container.querySelector('.workspaceAgentSurface')?.getAttribute(
-      'data-active'
-    )).toBe('true')
+    expect(container.querySelector('.workspaceAgentDock')?.getAttribute(
+      'aria-hidden'
+    )).toBe('false')
     expect(container.querySelector('.workspaceAgentComposerContext')?.textContent)
       .toContain('main.typ · line 2')
 
@@ -305,22 +305,36 @@ describe('workspace terminal runtime', () => {
       terminal.commands.setPanelOpen?.(true)
       await flushPromises()
     })
-    expect(layout(container).dataset.activeTool).toBe('terminal')
+    expect(layout(container).dataset.agentOpen).toBe('true')
+    expect(layout(container).dataset.terminalOpen).toBe('true')
     expect(terminal.api.create).toHaveBeenCalledOnce()
     expect(agent.api.close).toHaveBeenCalledTimes(1)
     expect(onOpenChange).toHaveBeenLastCalledWith(true)
+    expect(container.querySelector('.workspaceAgentSurface')?.getAttribute(
+      'data-active'
+    )).toBe('true')
+    expect(container.querySelector('.workspaceTerminalSurface')?.getAttribute(
+      'data-active'
+    )).toBe('true')
 
     await act(async () => {
       agent.show?.()
       await flushPromises()
     })
-    expect(container.querySelectorAll('[role="tab"][aria-selected="true"]')).toHaveLength(1)
-    expect(container.querySelector('.workspaceAgentTabItem')?.getAttribute(
-      'data-active'
-    )).toBe('true')
+    expect(layout(container).dataset.agentOpen).toBe('true')
+    expect(layout(container).dataset.terminalOpen).toBe('true')
     expect(container.querySelectorAll(
       '.workspaceTerminalSessionItem[data-active="true"]'
     )).toHaveLength(1)
+
+    act(() => agent.setPanelOpen?.(false))
+    expect(layout(container).dataset.agentOpen).toBe('false')
+    expect(layout(container).dataset.terminalOpen).toBe('true')
+    expect(agent.api.close).toHaveBeenCalledTimes(1)
+
+    act(() => agent.setPanelOpen?.(true))
+    expect(layout(container).dataset.agentOpen).toBe('true')
+    expect(agent.api.create).toHaveBeenCalledTimes(2)
   })
 })
 
@@ -374,11 +388,13 @@ function createTerminalApiFixture(): {
 
 function createAgentApiFixture(): {
   api: WorkspaceAgentApi
+  setPanelOpen?: (isOpen: boolean) => void
   show?: () => void
 } {
   let nextId = 0
   const fixture: {
     api: WorkspaceAgentApi
+    setPanelOpen?: (isOpen: boolean) => void
     show?: () => void
   } = {
     api: {
@@ -401,6 +417,12 @@ function createAgentApiFixture(): {
       close: vi.fn(async () => undefined),
       respondPermission: vi.fn(async () => undefined),
       onEvent: vi.fn(() => () => undefined),
+      onSetPanelOpen: vi.fn((handler) => {
+        fixture.setPanelOpen = handler
+        return () => {
+          fixture.setPanelOpen = undefined
+        }
+      }),
       onShow: vi.fn((handler) => {
         fixture.show = handler
         return () => {

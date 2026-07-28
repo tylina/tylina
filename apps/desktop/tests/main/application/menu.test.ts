@@ -60,6 +60,7 @@ describe('application menu', () => {
     const onSetSlidesMode = vi.fn()
     const onSetSidebarVisible = vi.fn()
     const onShowNodes = vi.fn()
+    const onSetAgentVisible = vi.fn()
     const onSetTerminalVisible = vi.fn()
     const onOpenPresenter = vi.fn()
     const onToggleTerminalMaximized = vi.fn()
@@ -109,6 +110,7 @@ describe('application menu', () => {
         splitView: false,
         slidesMode: false,
         sidebarVisible: true,
+        agentVisible: false,
         terminalVisible: false
       },
       fileState: { canSave: true, canShowHistory: true, recentEntries: [] },
@@ -144,6 +146,7 @@ describe('application menu', () => {
       onSetSlidesMode,
       onSetSidebarVisible,
       onShowNodes,
+      onSetAgentVisible,
       onSetTerminalVisible,
       onOpenPresenter,
       onQuickExportPdf,
@@ -325,7 +328,7 @@ describe('application menu', () => {
     expect(onOpenStatistics).toHaveBeenCalledOnce()
 
     const displayItems = expectSubmenuItems(menu.find((item) => item.label === '&Display'))
-    expect(displayItems.slice(0, 4).map((item) => ({
+    expect(displayItems.slice(0, 5).map((item) => ({
       label: item.label,
       type: item.type,
       checked: item.checked
@@ -333,6 +336,7 @@ describe('application menu', () => {
       { label: 'Split View', type: 'checkbox', checked: false },
       { label: 'Sidebar', type: 'checkbox', checked: true },
       { label: 'Nodes', type: undefined, checked: undefined },
+      { label: 'Agent', type: 'checkbox', checked: false },
       { label: 'Terminal', type: undefined, checked: undefined }
     ])
     displayItems[0].click?.({ checked: true } as never, undefined as never, {} as never)
@@ -342,8 +346,10 @@ describe('application menu', () => {
     expect(displayItems[2].accelerator).toBe('CmdOrCtrl+Shift+N')
     displayItems[2].click?.({} as never, undefined as never, {} as never)
     expect(onShowNodes).toHaveBeenCalledOnce()
+    displayItems[3].click?.({ checked: true } as never, undefined as never, {} as never)
+    expect(onSetAgentVisible).toHaveBeenCalledWith(true)
 
-    const terminalItems = expectSubmenuItems(displayItems[3])
+    const terminalItems = expectSubmenuItems(displayItems[4])
     expect(terminalItems[0]).toMatchObject({
       label: 'Show Terminal',
       type: 'checkbox',
@@ -365,34 +371,34 @@ describe('application menu', () => {
     expect(onNextTerminal).toHaveBeenCalledOnce()
     expect(onToggleTerminalMaximized).toHaveBeenCalledOnce()
 
-    expect(displayItems[5].accelerator).toBe('CmdOrCtrl+P')
-    displayItems[5].click?.({} as never, undefined as never, {} as never)
+    expect(displayItems[6].accelerator).toBe('CmdOrCtrl+P')
+    displayItems[6].click?.({} as never, undefined as never, {} as never)
     expect(onTogglePrefixArea).toHaveBeenCalledOnce()
-    expect(displayItems[6]).toMatchObject({
+    expect(displayItems[7]).toMatchObject({
       label: 'Slides Mode',
       type: 'checkbox',
       checked: false,
       accelerator: 'CmdOrCtrl+F5'
     })
-    displayItems[6].click?.({ checked: true } as never, undefined as never, {} as never)
+    displayItems[7].click?.({ checked: true } as never, undefined as never, {} as never)
     expect(onSetSlidesMode).toHaveBeenCalledWith(true)
-    expect(displayItems[7].accelerator).toBe('F5')
-    displayItems[7].click?.({} as never, undefined as never, {} as never)
+    expect(displayItems[8].accelerator).toBe('F5')
+    displayItems[8].click?.({} as never, undefined as never, {} as never)
     expect(onOpenPresenter).toHaveBeenCalledOnce()
 
-    expect(displayItems[8]).toMatchObject({
+    expect(displayItems[9]).toMatchObject({
       label: 'Smooth Caret Animation',
       type: 'checkbox',
       checked: true
     })
-    displayItems[8].click?.(
+    displayItems[9].click?.(
       { checked: false } as never,
       undefined as never,
       {} as never
     )
     expect(onSetSmoothCaretAnimation).toHaveBeenCalledWith(false)
 
-    const externalEditSubmenu = expectSubmenuItems(displayItems[9])
+    const externalEditSubmenu = expectSubmenuItems(displayItems[10])
     expect(externalEditSubmenu).toMatchObject([
       { label: 'Adaptive Typing', type: 'radio', checked: true },
       { label: 'By Node', type: 'radio', checked: false },
@@ -405,22 +411,22 @@ describe('application menu', () => {
     )
     expect(onSetExternalEditAnimationMode).toHaveBeenCalledWith('nodes')
 
-    const appearanceSubmenu = expectSubmenuItems(displayItems[11])
+    const appearanceSubmenu = expectSubmenuItems(displayItems[12])
     appearanceSubmenu[2].click?.({} as never, undefined as never, {} as never)
     expect(onSetColorTheme).toHaveBeenCalledWith('dark')
 
-    const languageSubmenu = expectSubmenuItems(displayItems[12])
+    const languageSubmenu = expectSubmenuItems(displayItems[13])
     languageSubmenu[2].click?.({} as never, undefined as never, {} as never)
     expect(onSetLocale).toHaveBeenCalledWith('zh-CN')
 
-    const blockControlsItem = displayItems[14]
+    const blockControlsItem = displayItems[15]
     const blockControlsSubmenu = expectSubmenuItems(blockControlsItem)
     blockControlsSubmenu[2].click?.({} as never, undefined as never, {} as never)
     expect(onSetDocumentBlockControlMode).toHaveBeenCalledWith('hover')
     blockControlsSubmenu[0].click?.({} as never, undefined as never, {} as never)
     expect(onSetDocumentBlockControlMode).toHaveBeenCalledWith('off')
 
-    const whitespaceItem = displayItems[15]
+    const whitespaceItem = displayItems[16]
     const whitespaceSubmenu = expectSubmenuItems(whitespaceItem)
     whitespaceSubmenu[2].click?.({} as never, undefined as never, {} as never)
     expect(onSetWhitespaceHintDisplay).toHaveBeenCalledWith('color')

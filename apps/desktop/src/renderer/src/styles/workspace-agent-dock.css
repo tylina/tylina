@@ -1,0 +1,75 @@
+.workspaceAgentDockFrame {
+  grid-row: 1 / -1;
+  grid-column: 4;
+  display: grid;
+  width: 0;
+  min-width: 0;
+  min-height: 0;
+  grid-template-columns: 0 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+
+.workspaceAgentDockFrame[data-visible='true'] {
+  width: calc(var(--workspace-agent-width) + 5px);
+  grid-template-columns: 5px minmax(220px, var(--workspace-agent-width));
+  visibility: visible;
+}
+
+.workspaceAgentDockResizeHandle {
+  grid-column: 1;
+  position: relative;
+  z-index: 5;
+  min-width: 0;
+  cursor: ew-resize;
+  touch-action: none;
+  background: var(--tylina-surface);
+}
+
+.workspaceAgentDockResizeHandle::after {
+  position: absolute;
+  inset: 0 auto 0 2px;
+  width: 0.5px;
+  content: '';
+  background: var(--tylina-border-subtle);
+}
+
+.workspaceAgentDock {
+  grid-column: 2;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  color: var(--tylina-text);
+  background: var(--tylina-surface);
+}
+
+.workspaceAgentDockActions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 1px;
+}
+
+.workspaceAgentDockAction {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  color: var(--tylina-text-muted);
+  background: transparent;
+  cursor: pointer;
+}
+
+.workspaceAgentDockAction:hover {
+  color: var(--tylina-text);
+  background: var(--tylina-surface-hover);
+}
+
+.workspaceAgentDockAction:focus-visible {
+  outline: 1px solid var(--tylina-border-focus);
+  outline-offset: -1px;
+}

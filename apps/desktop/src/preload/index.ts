@@ -855,6 +855,9 @@ const api: TylinaApi = {
       ipcRenderer.on(WORKSPACE_AGENT_CHANNELS.event, listener)
       return () => ipcRenderer.removeListener(WORKSPACE_AGENT_CHANNELS.event, listener)
     },
+    onSetPanelOpen(handler) {
+      return onBooleanCommand(WORKSPACE_AGENT_CHANNELS.setPanelOpen, handler)
+    },
     onShow(handler) {
       return onCommand(WORKSPACE_AGENT_CHANNELS.show, handler)
     }

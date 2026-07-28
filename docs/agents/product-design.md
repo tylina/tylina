@@ -573,9 +573,15 @@ renderer 只处理终端字节流与显示，不能获得通用 Node/child-proce
 ## ACP Agent 任务
 
 ACP Agent 是按需出现的协作工具，不替代 Document、selection、lens 或 Source。
-它从“工具 → Agent 任务…”或 `Cmd/Ctrl+Shift+A` 打开，
-与终端共享可放在底部或右侧的工具面板和会话标签，
-不在默认写作界面增加常驻聊天栏。
+“显示 → Agent”独立控制右侧 Agent dock；
+“工具 → Agent 任务…”或 `Cmd/Ctrl+Shift+A` 则打开同一 dock，
+并在存在有效 selection 时附加它。
+Agent 不与 Terminal 共享 tab、active-tool 状态或面板显隐。
+默认形态是右侧 Agent 与底部 Terminal，可以同时打开和分别调整；
+Terminal 被用户移到右侧时位于 Agent 内侧。
+Agent 首次宽度按窗口约 28% 计算并限制为紧凑侧栏，随后独立记忆；
+隐藏 Agent 不关闭会话，Terminal 最大化只暂时收起其 surface，还原后恢复。
+默认写作界面仍不增加常驻聊天栏。
 
 首次打开才建立本地 ACP 连接。
 已有会话在 workspace 切换后保留原 cwd、消息和执行状态；

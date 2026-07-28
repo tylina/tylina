@@ -467,6 +467,7 @@ function createAgentApiFixture(): {
         onEvent = null
       }
     }),
+    onSetPanelOpen: vi.fn(() => () => undefined),
     onShow: vi.fn(() => () => undefined)
   }
   return {

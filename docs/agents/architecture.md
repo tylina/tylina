@@ -116,6 +116,11 @@ preload 只暴露有 session owner 校验的 create/attach/write/resize/close �
 renderer 不能获得通用 `child_process`、环境变量或文件系统 API。
 renderer 可以在底部与右侧之间重排既有终端 surface，并分别持久化两个方向的面板尺寸；
 布局变化依靠既有 ResizeObserver 重新 fit，不得因此重建、关闭或重新 attach PTY。
+Agent 与 Terminal 是两个独立 renderer dock，不使用共享 tab 或 active-tool 状态。
+Agent 固定在右侧并持久化自己的宽度；
+Terminal 位于底部时只占 Document 区域，位于右侧时排在 Agent 内侧。
+两者同时打开、分别隐藏或 Terminal 最大化都不卸载另一方的 session；
+最大化期间只暂时抑制 Agent 的可见 surface，还原后恢复原会话。
 切换 workspace 只更新后续新建会话的 cwd；
 已有 PTY 保留原 cwd、进程和 scrollback，窗口销毁与 app quit 由 main 兜底清理。
 真实 workspace 使用其 root，单文件使用文件父目录；
@@ -130,6 +135,8 @@ main 启动、持有并清理固定发行依赖中的 ACP adapter 与 Codex 子�
 完成 protocol initialize、authentication、session、prompt、cancel 和 close。
 Preload 只暴露按 `WebContents` owner 校验的 typed session IPC；
 renderer 不能选择任意 executable、传入环境变量或访问 stdio。
+普通 show command、带 selection 的 task command 与显式 panel-open command 保持不同语义；
+应用菜单的 Agent 勾选状态来自 renderer 实际 dock 状态。
 窗口销毁与 app quit 必须取消待处理 permission，并清理仍存活的 Agent。
 
 ACP `session/update` 在 main 被收窄为正文/思考文本、计划、usage、

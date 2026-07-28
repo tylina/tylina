@@ -32,7 +32,8 @@ import type {
   DragEvent as ReactDragEvent,
   FormEvent,
   JSX,
-  KeyboardEvent as ReactKeyboardEvent
+  KeyboardEvent as ReactKeyboardEvent,
+  ReactNode
 } from 'react'
 
 import {
@@ -84,7 +85,8 @@ export function WorkspaceAgentSurface({
   isVisible,
   newConversationRequest,
   contextRequest,
-  onStatusChange
+  onStatusChange,
+  headerActions
 }: {
   api: WorkspaceAgentApi
   workspaceRootPath: string
@@ -94,6 +96,7 @@ export function WorkspaceAgentSurface({
   newConversationRequest: number
   contextRequest?: WorkspaceAgentContextRequest | null
   onStatusChange(status: WorkspaceAgentSessionStatus | null): void
+  headerActions?: ReactNode
 }): JSX.Element {
   const { t } = useI18n()
   const [descriptor, setDescriptor] =
@@ -438,12 +441,15 @@ export function WorkspaceAgentSurface({
             </small>
           </span>
         </div>
-        {status === 'running' || status === 'cancelling' ? (
-          <span className="workspaceAgentHeaderStatus">
-            <span aria-hidden="true" />
-            {t('agent.working')}
-          </span>
-        ) : null}
+        <div className="workspaceAgentHeaderMeta">
+          {status === 'running' || status === 'cancelling' ? (
+            <span className="workspaceAgentHeaderStatus">
+              <span aria-hidden="true" />
+              {t('agent.working')}
+            </span>
+          ) : null}
+          {headerActions}
+        </div>
       </header>
 
       <div

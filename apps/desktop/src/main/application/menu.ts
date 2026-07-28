@@ -92,6 +92,7 @@ export function createApplicationMenuTemplate({
   onSetSlidesMode,
   onSetSidebarVisible,
   onShowNodes,
+  onSetAgentVisible,
   onSetTerminalVisible,
   onOpenPresenter,
   onUndo,
@@ -168,6 +169,7 @@ export function createApplicationMenuTemplate({
   onSetSlidesMode: (visible: boolean) => void
   onSetSidebarVisible: (visible: boolean) => void
   onShowNodes: () => void
+  onSetAgentVisible: (visible: boolean) => void
   onSetTerminalVisible: (visible: boolean) => void
   onOpenPresenter: () => void
   onUndo: () => void
@@ -466,6 +468,13 @@ export function createApplicationMenuTemplate({
           label: translate(locale, 'menu.nodes'),
           accelerator: 'CmdOrCtrl+Shift+N',
           click: onShowNodes
+        },
+        {
+          id: DISPLAY_MENU_ITEM_IDS.agent,
+          label: translate(locale, 'menu.agent'),
+          type: 'checkbox',
+          checked: displayState.agentVisible,
+          click: (item) => onSetAgentVisible(item.checked)
         },
         {
           label: translate(locale, 'menu.terminal'),

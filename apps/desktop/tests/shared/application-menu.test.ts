@@ -12,16 +12,19 @@ describe('application menu display state', () => {
       splitView: true,
       slidesMode: true,
       sidebarVisible: false,
+      agentVisible: true,
       terminalVisible: true
     })).toEqual({
       splitView: true,
       slidesMode: true,
       sidebarVisible: false,
+      agentVisible: true,
       terminalVisible: true
     })
     expect(normalizeApplicationMenuDisplayState({
       splitView: true,
       sidebarVisible: false,
+      agentVisible: true,
       terminalVisible: true
     })).toBeNull()
   })

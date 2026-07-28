@@ -7,22 +7,6 @@
   display: none;
 }
 
-.workspaceTerminalLayout[data-terminal-placement='bottom']
-  .workspaceAgentSurface[data-attachment-picker='true'] {
-  grid-template-rows: auto minmax(0, 1fr) minmax(78px, 36%) auto;
-}
-
-.workspaceTerminalLayout[data-terminal-placement='bottom']
-  .workspaceAgentAttachmentPicker {
-  width: min(420px, calc(100% - 20px));
-  justify-self: start;
-}
-
-.workspaceTerminalLayout[data-terminal-placement='bottom']
-  .workspaceAgentAttachmentPickerHeading {
-  display: none;
-}
-
 .workspaceAgentAttachmentPicker {
   display: grid;
   box-sizing: border-box;

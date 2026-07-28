@@ -1,0 +1,273 @@
+import {
+  IconChevronRight,
+  IconPlus
+} from '@tabler/icons-react'
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState
+} from 'react'
+import type {
+  CSSProperties,
+  JSX,
+  PointerEvent as ReactPointerEvent
+} from 'react'
+
+import type {
+  WorkspaceAgentApi,
+  WorkspaceAgentSelectionAttachment,
+  WorkspaceAgentSessionStatus
+} from '../../../shared/workspace-agent'
+import { useI18n } from '../app/locale'
+import type {
+  WorkspaceAgentAttachmentCandidate
+} from './attachments'
+import {
+  clampAgentDockWidth,
+  createDefaultAgentDockWidth
+} from './dock-model'
+import {
+  WorkspaceAgentSurface,
+  type WorkspaceAgentContextRequest
+} from './runtime'
+
+const AGENT_DOCK_WIDTH_STORAGE_KEY = 'tylina.workspaceAgent.width'
+
+export function WorkspaceAgentDock({
+  api,
+  selectionContext,
+  openRequestId,
+  workspaceAttachmentCandidates,
+  workspaceRootPath,
+  isOpen,
+  isSuppressed,
+  occupiedRightWidth,
+  onOpenChange
+}: {
+  api: WorkspaceAgentApi
+  selectionContext?: WorkspaceAgentSelectionAttachment | null
+  openRequestId: number
+  workspaceAttachmentCandidates: WorkspaceAgentAttachmentCandidate[]
+  workspaceRootPath: string
+  isOpen: boolean
+  isSuppressed: boolean
+  occupiedRightWidth: number
+  onOpenChange(isOpen: boolean): void
+}): JSX.Element {
+  const { t } = useI18n()
+  const [width, setWidth] = useState(readInitialAgentDockWidth)
+  const [status, setStatus] = useState<WorkspaceAgentSessionStatus | null>(null)
+  const [newConversationRequest, setNewConversationRequest] = useState(0)
+  const [contextRequest, setContextRequest] =
+    useState<WorkspaceAgentContextRequest | null>(null)
+  const frameRef = useRef<HTMLDivElement>(null)
+  const selectionContextRef = useRef(selectionContext ?? null)
+  const workspaceRootPathRef = useRef(workspaceRootPath)
+  const previousOpenRequestRef = useRef(openRequestId)
+  const contextRequestIdRef = useRef(0)
+  const previousFocusRef = useRef<HTMLElement | null>(null)
+  const resizeStateRef = useRef<{
+    startPointer: number
+    startWidth: number
+    currentWidth: number
+  } | null>(null)
+
+  selectionContextRef.current = selectionContext ?? null
+  workspaceRootPathRef.current = workspaceRootPath
+
+  const reveal = useCallback(() => {
+    if (!isOpen) {
+      const activeElement = document.activeElement
+      previousFocusRef.current =
+        activeElement instanceof HTMLElement ? activeElement : null
+    }
+    onOpenChange(true)
+  }, [isOpen, onOpenChange])
+
+  const hide = useCallback(() => {
+    onOpenChange(false)
+    window.requestAnimationFrame(() => {
+      const previousFocus = previousFocusRef.current
+      if (previousFocus?.isConnected) previousFocus.focus()
+    })
+  }, [onOpenChange])
+
+  const revealWithSelection = useCallback(() => {
+    reveal()
+    const attachment = selectionContextRef.current
+    if (!attachment) return
+    contextRequestIdRef.current += 1
+    setContextRequest({
+      id: contextRequestIdRef.current,
+      workspaceRootPath: workspaceRootPathRef.current,
+      attachment
+    })
+  }, [reveal])
+
+  useEffect(() => api.onSetPanelOpen((open) => {
+    if (open) reveal()
+    else hide()
+  }), [api, hide, reveal])
+
+  useEffect(() => api.onShow(revealWithSelection), [api, revealWithSelection])
+
+  useEffect(() => {
+    if (previousOpenRequestRef.current === openRequestId) return
+    previousOpenRequestRef.current = openRequestId
+    revealWithSelection()
+  }, [openRequestId, revealWithSelection])
+
+  useEffect(() => {
+    if (!isOpen || isSuppressed) return
+    const layout = frameRef.current?.parentElement
+    if (!layout) return
+    const fitWidth = (): void => {
+      if (layout.clientWidth <= 0) return
+      setWidth((current) =>
+        clampAgentDockWidth(current, layout.clientWidth, occupiedRightWidth)
+      )
+    }
+    fitWidth()
+    const resizeObserver = new ResizeObserver(fitWidth)
+    resizeObserver.observe(layout)
+    return () => resizeObserver.disconnect()
+  }, [isOpen, isSuppressed, occupiedRightWidth])
+
+  const visible = isOpen && !isSuppressed
+  const frameStyle = {
+    '--workspace-agent-width': `${width}px`
+  } as CSSProperties
+
+  return (
+    <div
+      ref={frameRef}
+      className="workspaceAgentDockFrame"
+      data-visible={visible ? 'true' : 'false'}
+      data-status={status ?? undefined}
+      style={frameStyle}
+    >
+      <div
+        className="workspaceAgentDockResizeHandle"
+        aria-hidden={!visible}
+        onPointerDown={handleResizePointerDown}
+        onPointerMove={handleResizePointerMove}
+        onPointerUp={handleResizePointerUp}
+        onPointerCancel={handleResizePointerUp}
+      />
+      <aside
+        className="workspaceAgentDock"
+        aria-label={t('agent.title')}
+        aria-hidden={!visible}
+      >
+        <WorkspaceAgentSurface
+          api={api}
+          workspaceRootPath={workspaceRootPath}
+          workspaceAttachmentCandidates={workspaceAttachmentCandidates}
+          isActive={isOpen}
+          isVisible={visible}
+          newConversationRequest={newConversationRequest}
+          contextRequest={contextRequest}
+          onStatusChange={setStatus}
+          headerActions={(
+            <div className="workspaceAgentDockActions">
+              <AgentDockAction
+                label={t('agent.newConversation')}
+                onClick={() => setNewConversationRequest((current) => current + 1)}
+              >
+                <IconPlus size={15} stroke={1.8} />
+              </AgentDockAction>
+              <AgentDockAction label={t('agent.hide')} onClick={hide}>
+                <IconChevronRight size={16} stroke={1.8} />
+              </AgentDockAction>
+            </div>
+          )}
+        />
+      </aside>
+    </div>
+  )
+
+  function handleResizePointerDown(
+    event: ReactPointerEvent<HTMLDivElement>
+  ): void {
+    if (!visible) return
+    resizeStateRef.current = {
+      startPointer: event.clientX,
+      startWidth: width,
+      currentWidth: width
+    }
+    event.currentTarget.setPointerCapture(event.pointerId)
+    event.preventDefault()
+  }
+
+  function handleResizePointerMove(
+    event: ReactPointerEvent<HTMLDivElement>
+  ): void {
+    const resizeState = resizeStateRef.current
+    const layout = frameRef.current?.parentElement
+    if (!resizeState || !layout) return
+    const desiredWidth =
+      resizeState.startWidth + resizeState.startPointer - event.clientX
+    const nextWidth = clampAgentDockWidth(
+      desiredWidth,
+      layout.clientWidth,
+      occupiedRightWidth
+    )
+    resizeState.currentWidth = nextWidth
+    setWidth(nextWidth)
+  }
+
+  function handleResizePointerUp(
+    event: ReactPointerEvent<HTMLDivElement>
+  ): void {
+    const resizeState = resizeStateRef.current
+    if (!resizeState) return
+    resizeStateRef.current = null
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId)
+    }
+    persistAgentDockWidth(resizeState.currentWidth)
+  }
+}
+
+function AgentDockAction({
+  label,
+  onClick,
+  children
+}: {
+  label: string
+  onClick(): void
+  children: JSX.Element
+}): JSX.Element {
+  return (
+    <button
+      type="button"
+      className="workspaceAgentDockAction"
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+    >
+      {children}
+    </button>
+  )
+}
+
+function readInitialAgentDockWidth(): number {
+  try {
+    const storedWidth = Number(
+      window.localStorage.getItem(AGENT_DOCK_WIDTH_STORAGE_KEY)
+    )
+    if (Number.isFinite(storedWidth) && storedWidth > 0) return storedWidth
+  } catch {
+    // localStorage can be unavailable in constrained renderer environments.
+  }
+  return createDefaultAgentDockWidth(window.innerWidth)
+}
+
+function persistAgentDockWidth(width: number): void {
+  try {
+    window.localStorage.setItem(AGENT_DOCK_WIDTH_STORAGE_KEY, String(width))
+  } catch {
+    // Resizing should remain usable when localStorage is unavailable.
+  }
+}
