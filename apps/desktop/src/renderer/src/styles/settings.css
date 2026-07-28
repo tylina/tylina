@@ -168,7 +168,13 @@
 .appSettingsNavigation > button:focus-visible,
 .appSettingsClose:focus-visible,
 .appSettingsAgentRefresh:focus-visible,
-.appSettingsAgentChoice:focus-visible,
+.appSettingsAgentAdd:focus-visible,
+.appSettingsAgentChoiceMain:focus-visible,
+.appSettingsAgentChoiceActions button:focus-visible,
+.appSettingsAgentRemoveConfirmation button:focus-visible,
+.appSettingsAgentEditor button:focus-visible,
+.appSettingsAgentEditor input:focus-visible,
+.appSettingsAgentEditor textarea:focus-visible,
 .appSettingsAgentState button:focus-visible,
 .appSettingsChoices button:focus-visible,
 .appSettingsSwitch:focus-visible,
@@ -297,13 +303,20 @@
 .appSettingsAgentHeader {
   display: grid;
   min-height: 74px;
-  grid-template-columns: 30px minmax(0, 1fr) 30px;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px;
   padding: 11px 12px;
 }
 
-.appSettingsAgentRefresh {
+.appSettingsAgentHeaderActions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.appSettingsAgentRefresh,
+.appSettingsAgentAdd {
   display: grid;
   width: 30px;
   height: 30px;
@@ -314,12 +327,14 @@
   background: transparent;
 }
 
-.appSettingsAgentRefresh:hover:not(:disabled) {
+.appSettingsAgentRefresh:hover:not(:disabled),
+.appSettingsAgentAdd:hover:not(:disabled) {
   color: var(--tylina-text);
   background: var(--tylina-surface-hover);
 }
 
-.appSettingsAgentRefresh:disabled {
+.appSettingsAgentRefresh:disabled,
+.appSettingsAgentAdd:disabled {
   opacity: 0.45;
 }
 
@@ -331,13 +346,10 @@
   display: grid;
   width: 100%;
   min-height: 54px;
-  grid-template-columns: 28px minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 9px;
-  padding: 8px 12px;
-  border: 0;
+  padding: 2px 7px 2px 4px;
   color: var(--tylina-text);
-  text-align: left;
   background: transparent;
 }
 
@@ -349,12 +361,38 @@
   background: var(--tylina-surface-hover);
 }
 
-.appSettingsAgentChoice[aria-checked='true'] {
+.appSettingsAgentChoice:has(.appSettingsAgentChoiceMain[aria-checked='true']) {
   background: color-mix(
     in srgb,
     var(--tylina-accent) 7%,
     var(--tylina-surface-raised)
   );
+}
+
+.appSettingsAgentChoice[data-unavailable='true'] {
+  background: color-mix(
+    in srgb,
+    var(--tylina-warning, var(--tylina-text-muted)) 3%,
+    transparent
+  );
+}
+
+.appSettingsAgentChoiceMain {
+  display: grid;
+  min-width: 0;
+  min-height: 50px;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 8px;
+  border: 0;
+  color: var(--tylina-text);
+  text-align: left;
+  background: transparent;
+}
+
+.appSettingsAgentChoiceMain:disabled {
+  cursor: default;
 }
 
 .appSettingsAgentChoiceIcon {
@@ -367,7 +405,7 @@
   background: var(--tylina-surface-subtle);
 }
 
-.appSettingsAgentChoice[aria-checked='true'] .appSettingsAgentChoiceIcon {
+.appSettingsAgentChoiceMain[aria-checked='true'] .appSettingsAgentChoiceIcon {
   color: var(--tylina-accent);
   background: color-mix(in srgb, var(--tylina-accent) 11%, transparent);
 }
@@ -419,6 +457,119 @@
   gap: 4px;
   color: var(--tylina-accent);
   font-size: 8.5px;
+}
+
+.appSettingsAgentChoice[data-unavailable='true'] .appSettingsAgentChoiceState {
+  color: var(--tylina-warning, var(--tylina-text-muted));
+}
+
+.appSettingsAgentChoiceActions {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+}
+
+.appSettingsAgentChoiceActions button {
+  display: grid;
+  width: 25px;
+  height: 25px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  color: var(--tylina-text-faint);
+  background: transparent;
+}
+
+.appSettingsAgentChoiceActions button:hover:not(:disabled) {
+  color: var(--tylina-text);
+  background: var(--tylina-surface-active);
+}
+
+.appSettingsAgentChoiceActions button:disabled {
+  opacity: 0.36;
+}
+
+.appSettingsAgentConnectionStatus {
+  display: inline-flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 4px;
+  margin: -3px 8px 5px 49px;
+  color: var(--tylina-text-muted);
+  font-size: 8px;
+}
+
+.appSettingsAgentConnectionStatus[data-status='success'] {
+  color: var(--tylina-success, var(--tylina-accent));
+}
+
+.appSettingsAgentConnectionStatus[data-status='error'] {
+  color: var(--tylina-danger);
+}
+
+.appSettingsAgentRemoveConfirmation {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 4px 5px 8px;
+  padding: 6px 7px 6px 10px;
+  border-radius: 7px;
+  color: var(--tylina-text-muted);
+  font-size: 8.5px;
+  background: color-mix(in srgb, var(--tylina-danger) 6%, transparent);
+}
+
+.appSettingsAgentRemoveConfirmation span {
+  margin-right: auto;
+}
+
+.appSettingsAgentRemoveConfirmation button {
+  min-height: 24px;
+  padding: 3px 8px;
+  border: 0.5px solid var(--tylina-border);
+  border-radius: 5px;
+  color: var(--tylina-text-muted);
+  font: inherit;
+  background: var(--tylina-surface);
+}
+
+.appSettingsAgentRemoveConfirmation button:last-child {
+  border-color: color-mix(in srgb, var(--tylina-danger) 38%, var(--tylina-border));
+  color: var(--tylina-danger);
+}
+
+.appSettingsAgentActionError {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 11px;
+  border-top: 0.5px solid var(--tylina-border-subtle);
+  color: var(--tylina-danger);
+  font-size: 8.5px;
+  background: color-mix(in srgb, var(--tylina-danger) 6%, transparent);
+}
+
+.appSettingsAgentActionError button {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  color: inherit;
+  background: transparent;
+}
+
+.appSettingsAgentActionError .appSettingsAgentActionRetry {
+  width: auto;
+  min-width: 42px;
+  padding: 0 7px;
+  border: 0.5px solid currentColor;
+  font: inherit;
 }
 
 .appSettingsAgentState {

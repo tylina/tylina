@@ -1,10 +1,14 @@
 import { describe, expect, test, vi } from 'vitest'
+import { fileURLToPath } from 'node:url'
 
 import {
   BUNDLED_CODEX_AGENT_ID,
   createWorkspaceAgentCatalogService,
   resolveExecutableOnPath
 } from '../../../src/main/workspace-agent/agent-catalog'
+import type {
+  ConfiguredAgentStore
+} from '../../../src/main/workspace-agent/configured-agents'
 import type {
   AcpRuntime,
   AcpRuntimeCallbacks,
@@ -120,6 +124,117 @@ describe('workspace Agent catalog', () => {
     })).rejects.toThrow('no longer available')
     expect(runtimeFactory).toHaveBeenCalledTimes(2)
   })
+
+  test('keeps unavailable configured Agents editable but out of the picker', async () => {
+    const close = vi.fn(async () => undefined)
+    const runtimeFactory = vi.fn(async () => ({
+      ...({} as AcpRuntime),
+      agentName: 'Private Agent',
+      protocolVersion: 1,
+      authMethods: [{ id: 'login', name: 'Sign in', description: null }],
+      close
+    }))
+    const configuredAgentStore = createConfiguredAgentStore([
+      {
+        id: 'custom-ready',
+        name: 'Private Agent',
+        command: 'private-acp',
+        args: ['serve']
+      },
+      {
+        id: 'custom-missing',
+        name: 'Old Agent',
+        command: '/missing/old-acp',
+        args: []
+      }
+    ])
+    const service = createWorkspaceAgentCatalogService({
+      isPackaged: true,
+      resourcesPath: '/app/resources',
+      executablePath: '/app/tylina',
+      clientVersion: '0.2.0',
+      env: { PATH: '/tools' },
+      platform: 'linux',
+      canExecute: async (path) => path === '/tools/private-acp',
+      configuredAgentStore,
+      testCwd: '/app/data',
+      runtimeFactory
+    })
+
+    await expect(service.listAgents()).resolves.toMatchObject({
+      agents: [
+        { id: BUNDLED_CODEX_AGENT_ID, source: 'bundled' },
+        {
+          id: 'custom-ready',
+          source: 'configured',
+          launchHint: 'private-acp serve'
+        }
+      ]
+    })
+    await expect(service.listConfiguredAgents()).resolves.toEqual([
+      {
+        id: 'custom-ready',
+        name: 'Private Agent',
+        command: 'private-acp',
+        args: ['serve'],
+        available: true
+      },
+      {
+        id: 'custom-missing',
+        name: 'Old Agent',
+        command: '/missing/old-acp',
+        args: [],
+        available: false
+      }
+    ])
+
+    await expect(service.testAgentConnection({
+      agentId: 'custom-ready'
+    })).resolves.toEqual({
+      agentName: 'Private Agent',
+      protocolVersion: 1,
+      authenticationRequired: true
+    })
+    expect(runtimeFactory).toHaveBeenCalledWith(expect.objectContaining({
+      cwd: '/app/data',
+      executablePath: '/tools/private-acp',
+      args: ['serve']
+    }))
+    expect(close).toHaveBeenCalledOnce()
+    await expect(service.testAgentConnection({
+      agentId: 'custom-missing'
+    })).rejects.toThrow('no longer available')
+  })
+
+  test('tests a configured executable through a real ACP stdio handshake', async () => {
+    const service = createWorkspaceAgentCatalogService({
+      isPackaged: false,
+      resourcesPath: '',
+      executablePath: process.execPath,
+      clientVersion: '0.2.0',
+      env: process.env,
+      platform: process.platform,
+      canExecute: async (path) => path === process.execPath,
+      configuredAgentStore: createConfiguredAgentStore([{
+        id: 'custom-fixture',
+        name: 'Fixture',
+        command: process.execPath,
+        args: [fileURLToPath(new URL(
+          '../../fixtures/acp-resume-agent.mjs',
+          import.meta.url
+        ))]
+      }]),
+      testCwd: process.cwd()
+    })
+
+    await expect(service.testAgentConnection({
+      agentId: 'custom-fixture'
+    })).resolves.toEqual({
+      agentName: 'Resume Fixture',
+      protocolVersion: 1,
+      authenticationRequired: false
+    })
+  })
 })
 
 function createCallbacks(): AcpRuntimeCallbacks {
@@ -129,5 +244,15 @@ function createCallbacks(): AcpRuntimeCallbacks {
     requestPermission: vi.fn(async () => ({
       outcome: { outcome: 'cancelled' as const }
     }))
+  }
+}
+
+function createConfiguredAgentStore(
+  agents: Awaited<ReturnType<ConfiguredAgentStore['list']>>
+): ConfiguredAgentStore {
+  return {
+    list: vi.fn(async () => agents),
+    save: vi.fn(),
+    remove: vi.fn()
   }
 }

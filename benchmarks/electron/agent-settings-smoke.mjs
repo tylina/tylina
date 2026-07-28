@@ -1,0 +1,291 @@
+#!/usr/bin/env node
+import { existsSync } from 'node:fs'
+import {
+  mkdir,
+  mkdtemp,
+  rm,
+  writeFile
+} from 'node:fs/promises'
+import { createServer } from 'node:net'
+import { tmpdir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
+
+import crossSpawn from 'cross-spawn'
+
+import { getBenchmarkRepoRootPath } from '../lib/catalog.mjs'
+import { createPnpmCommand } from '../lib/suite-command.mjs'
+import {
+  connectCdp,
+  delay,
+  evaluateCdp,
+  waitForCdpValue
+} from './cdp-client.mjs'
+import { formatElectronFailureOutput } from './failure-output.mjs'
+
+const repoRootPath = getBenchmarkRepoRootPath()
+const sidecarPath = process.env.TYLINA_TINYMIST_SIDECAR?.trim() || resolve(
+  repoRootPath,
+  'target/release',
+  process.platform === 'win32' ? 'tylina-tinymist.exe' : 'tylina-tinymist'
+)
+if (!existsSync(sidecarPath)) {
+  throw new Error(`Missing release sidecar at ${sidecarPath}`)
+}
+
+const fixturePath = resolve(
+  repoRootPath,
+  'apps/desktop/tests/fixtures/acp-resume-agent.mjs'
+)
+const temporaryRootPath = await mkdtemp(
+  join(tmpdir(), 'tylina-agent-settings-smoke-')
+)
+const userDataPath = join(temporaryRootPath, 'user-data')
+const screenshotPath = process.env.TYLINA_AGENT_SETTINGS_SCREENSHOT?.trim() ||
+  join(tmpdir(), `tylina-agent-settings-${process.pid}.png`)
+await writeConfiguredAgents(userDataPath)
+const remoteDebuggingPort = await reserveLoopbackPort()
+const child = launchElectron({ userDataPath, remoteDebuggingPort })
+let client
+
+try {
+  const target = await waitForDevtoolsTarget(remoteDebuggingPort, child)
+  client = await connectCdp(target.webSocketDebuggerUrl)
+  await client.send('Runtime.enable')
+  await client.send('Page.enable')
+  await client.send('Page.bringToFront')
+  await client.send('Emulation.setDeviceMetricsOverride', {
+    width: 900,
+    height: 640,
+    deviceScaleFactor: 1,
+    mobile: false
+  })
+  await waitForCdpValue(
+    client,
+    `Boolean(document.querySelector('[data-testid="tylina-root"]'))`,
+    { timeoutMs: 60_000, description: 'the Tylina editor window' }
+  )
+  await evaluateCdp(
+    client,
+    'window.tylina?.editorSettings.showSettings()'
+  )
+  await waitForCdpValue(
+    client,
+    `Boolean(document.querySelector('.appSettingsWindow'))`,
+    { timeoutMs: 5_000, description: 'Settings to open' }
+  )
+  await evaluateCdp(client, `document.querySelector(
+    '[data-settings-category="agent"]'
+  )?.click()`)
+  await waitForCdpValue(
+    client,
+    `document.querySelectorAll('[data-configured-agent-id]').length === 2`,
+    { timeoutMs: 5_000, description: 'configured ACP Agent rows' }
+  )
+  await evaluateCdp(client, `document.querySelector(
+    '[data-test-configured-agent="configured-fixture"]'
+  )?.click()`)
+  await waitForCdpValue(
+    client,
+    `document.querySelector(
+      '.appSettingsAgentConnectionStatus[data-status="success"]'
+    )?.textContent?.includes('ACP 1')`,
+    { timeoutMs: 10_000, description: 'the real ACP handshake result' }
+  )
+  await evaluateCdp(client, `document.querySelector(
+    '[data-add-configured-agent]'
+  )?.click()`)
+  await waitForCdpValue(
+    client,
+    `Boolean(document.querySelector('[data-configured-agent-editor="new"]'))`,
+    { timeoutMs: 3_000, description: 'the ACP connection editor' }
+  )
+
+  const layout = await evaluateCdp(client, `(() => {
+    const windowElement = document.querySelector('.appSettingsWindow')
+    const content = document.querySelector('.appSettingsContent')
+    const editor = document.querySelector('.appSettingsAgentEditor')
+    const rows = [...document.querySelectorAll('.appSettingsAgentChoice')]
+    const rect = windowElement?.getBoundingClientRect()
+    return {
+      viewport: [window.innerWidth, window.innerHeight],
+      window: rect ? {
+        left: rect.left,
+        top: rect.top,
+        right: rect.right,
+        bottom: rect.bottom
+      } : null,
+      contentOverflowX: content
+        ? content.scrollWidth - content.clientWidth
+        : null,
+      editorOverflowX: editor
+        ? editor.scrollWidth - editor.clientWidth
+        : null,
+      rowOverflowX: rows.map((row) => row.scrollWidth - row.clientWidth),
+      missingVisible: Boolean(document.querySelector(
+        '[data-configured-agent-id="configured-missing"][data-unavailable="true"]'
+      )),
+      testSucceeded: Boolean(document.querySelector(
+        '.appSettingsAgentConnectionStatus[data-status="success"]'
+      ))
+    }
+  })()`)
+  assertAgentSettingsLayout(layout)
+  await captureScreenshot(client, screenshotPath)
+  console.log(JSON.stringify({ layout, screenshotPath }, null, 2))
+} catch (error) {
+  throw new Error(
+    `${error instanceof Error ? error.message : String(error)}\n` +
+    `Electron output:\n${formatElectronFailureOutput(child.readLog())}`
+  )
+} finally {
+  if (client) {
+    await client.send('Browser.close').catch(() => undefined)
+    client.close()
+  }
+  await child.dispose()
+  await removeTemporaryRoot(temporaryRootPath)
+}
+
+async function writeConfiguredAgents(userDataPath) {
+  const filePath = join(userDataPath, 'v1', 'agents.json')
+  await mkdir(dirname(filePath), { recursive: true })
+  await writeFile(filePath, `${JSON.stringify({
+    version: 1,
+    agents: [{
+      id: 'configured-fixture',
+      name: 'Local ACP Fixture',
+      command: process.execPath,
+      args: [fixturePath]
+    }, {
+      id: 'configured-missing',
+      name: 'Unavailable Agent',
+      command: join(temporaryRootPath, 'missing-agent'),
+      args: []
+    }]
+  }, null, 2)}\n`, 'utf8')
+}
+
+function assertAgentSettingsLayout(layout) {
+  if (
+    !layout.window ||
+    layout.window.left < 0 ||
+    layout.window.top < 0 ||
+    layout.window.right > layout.viewport[0] + 1 ||
+    layout.window.bottom > layout.viewport[1] + 1 ||
+    layout.contentOverflowX > 1 ||
+    layout.editorOverflowX > 1 ||
+    layout.rowOverflowX.some((overflow) => overflow > 1) ||
+    !layout.missingVisible ||
+    !layout.testSucceeded
+  ) {
+    throw new Error(`Unexpected Agent Settings layout: ${JSON.stringify(layout)}`)
+  }
+}
+
+async function captureScreenshot(client, path) {
+  const screenshot = await client.send('Page.captureScreenshot', {
+    format: 'png',
+    fromSurface: true,
+    captureBeyondViewport: false
+  })
+  await writeFile(path, Buffer.from(screenshot.data, 'base64'))
+}
+
+function launchElectron({ userDataPath, remoteDebuggingPort }) {
+  const command = createPnpmCommand([
+    '--filter',
+    '@tylina/desktop',
+    'exec',
+    'electron-vite',
+    'preview'
+  ])
+  const processHandle = crossSpawn(command.command, command.args, {
+    cwd: repoRootPath,
+    env: {
+      ...process.env,
+      TYLINA_ELECTRON_REMOTE_DEBUGGING_PORT: String(remoteDebuggingPort),
+      TYLINA_TINYMIST_SIDECAR: sidecarPath,
+      TYLINA_USER_DATA_DIR: userDataPath
+    },
+    stdio: ['ignore', 'pipe', 'pipe']
+  })
+  let log = ''
+  let disposed = false
+  for (const stream of [processHandle.stdout, processHandle.stderr]) {
+    stream.setEncoding('utf8')
+    stream.on('data', (chunk) => {
+      log = `${log}${chunk}`.slice(-40_000)
+    })
+  }
+
+  return {
+    process: processHandle,
+    readLog: () => log.trim(),
+    async dispose() {
+      if (disposed) return
+      disposed = true
+      if (processHandle.exitCode === null && processHandle.signalCode === null) {
+        processHandle.kill('SIGINT')
+      }
+      await Promise.race([
+        new Promise((resolveDispose) =>
+          processHandle.once('close', resolveDispose)
+        ),
+        delay(3_000)
+      ])
+      if (processHandle.exitCode === null && processHandle.signalCode === null) {
+        processHandle.kill('SIGTERM')
+      }
+    }
+  }
+}
+
+async function waitForDevtoolsTarget(port, child) {
+  const deadline = Date.now() + 60_000
+  while (Date.now() < deadline) {
+    if (child.process.exitCode !== null || child.process.signalCode !== null) {
+      throw new Error('Electron exited before exposing a DevTools target')
+    }
+    try {
+      const response = await fetch(`http://127.0.0.1:${port}/json/list`)
+      if (response.ok) {
+        const targets = await response.json()
+        const target = targets.find((candidate) =>
+          candidate.type === 'page' &&
+          candidate.webSocketDebuggerUrl &&
+          !candidate.url.startsWith('devtools://')
+        )
+        if (target) return target
+      }
+    } catch {
+      // The debugging endpoint is not listening yet.
+    }
+    await delay(100)
+  }
+  throw new Error('Timed out waiting for the Electron DevTools target')
+}
+
+function reserveLoopbackPort() {
+  return new Promise((resolvePort, reject) => {
+    const server = createServer()
+    server.unref()
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', () => {
+      const address = server.address()
+      const port = typeof address === 'object' && address ? address.port : null
+      server.close((error) => {
+        if (error) reject(error)
+        else if (!port) reject(new Error('Cannot reserve a loopback port'))
+        else resolvePort(port)
+      })
+    })
+  })
+}
+
+async function removeTemporaryRoot(path) {
+  const expectedPrefix = join(tmpdir(), 'tylina-agent-settings-smoke-')
+  if (!path.startsWith(expectedPrefix)) {
+    throw new Error(`Refusing to remove unexpected smoke-test path: ${path}`)
+  }
+  await rm(path, { recursive: true, force: true })
+}

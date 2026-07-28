@@ -504,6 +504,9 @@ const api: TylinaApi = {
     }
   },
   editorSettings: {
+    showSettings() {
+      return ipcRenderer.invoke(EDITOR_SETTINGS_CHANNELS.requestShowSettings)
+    },
     onShowSettings(handler) {
       const listener = (): void => {
         handler()
@@ -842,6 +845,29 @@ const api: TylinaApi = {
     listAgents() {
       return ipcRenderer.invoke(WORKSPACE_AGENT_CHANNELS.listAgents)
     },
+    listConfiguredAgents() {
+      return ipcRenderer.invoke(
+        WORKSPACE_AGENT_CHANNELS.listConfiguredAgents
+      )
+    },
+    saveConfiguredAgent(request) {
+      return ipcRenderer.invoke(
+        WORKSPACE_AGENT_CHANNELS.saveConfiguredAgent,
+        request
+      )
+    },
+    removeConfiguredAgent(request) {
+      return ipcRenderer.invoke(
+        WORKSPACE_AGENT_CHANNELS.removeConfiguredAgent,
+        request
+      )
+    },
+    testAgentConnection(request) {
+      return ipcRenderer.invoke(
+        WORKSPACE_AGENT_CHANNELS.testAgentConnection,
+        request
+      )
+    },
     create(request) {
       return ipcRenderer.invoke(WORKSPACE_AGENT_CHANNELS.create, request)
     },
@@ -871,6 +897,9 @@ const api: TylinaApi = {
     },
     respondPermission(request) {
       return ipcRenderer.invoke(WORKSPACE_AGENT_CHANNELS.respondPermission, request)
+    },
+    onCatalogChanged(handler) {
+      return onCommand(WORKSPACE_AGENT_CHANNELS.catalogChanged, handler)
     },
     onEvent(handler) {
       const listener = (_event: IpcRendererEvent, value: WorkspaceAgentEvent): void => {

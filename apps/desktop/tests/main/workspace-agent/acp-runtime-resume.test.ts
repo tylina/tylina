@@ -13,7 +13,7 @@ describe('ACP runtime session resume', () => {
         onUpdate: vi.fn(),
         onUnexpectedExit: vi.fn(),
         requestPermission: vi.fn(async () => ({
-          outcome: { outcome: 'cancelled' }
+          outcome: { outcome: 'cancelled' as const }
         }))
       },
       executablePath: process.execPath,

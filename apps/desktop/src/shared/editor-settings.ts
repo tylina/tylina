@@ -15,6 +15,7 @@ export const DEFAULT_SMOOTH_CARET_ANIMATION_ENABLED = true
 export const DEFAULT_EXTERNAL_EDIT_ANIMATION_MODE: ExternalEditAnimationMode = 'adaptive'
 
 export const EDITOR_SETTINGS_CHANNELS = {
+  requestShowSettings: 'tylina:editor-settings:request-show-settings',
   showSettings: 'tylina:editor-settings:show-settings',
   setWhitespaceHintDisplay: 'tylina:editor-settings:set-whitespace-hint-display',
   updateWhitespaceHintDisplay: 'tylina:editor-settings:update-whitespace-hint-display',
@@ -35,6 +36,7 @@ export const EDITOR_SETTINGS_CHANNELS = {
 } as const
 
 export interface EditorSettingsApi {
+  showSettings(): Promise<void>
   onShowSettings(handler: () => void): () => void
   updateWhitespaceHintDisplay(display: WhitespaceHintDisplay): Promise<void>
   onWhitespaceHintDisplayChange(

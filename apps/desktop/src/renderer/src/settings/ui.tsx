@@ -210,6 +210,7 @@ export function AppSettingsModal({
               <button
                 key={category.id}
                 type="button"
+                data-settings-category={category.id}
                 data-active={!isSearching && activeCategory === category.id
                   ? 'true'
                   : undefined}

@@ -70,6 +70,11 @@ export function useWorkspaceAgentCatalog({
     if (api && enabled && state.status === 'idle') load()
   }, [api, enabled, load, state.status])
 
+  useEffect(() => {
+    if (!api) return
+    return api.onCatalogChanged(load)
+  }, [api, load])
+
   return {
     ...state,
     refresh: load

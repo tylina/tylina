@@ -267,6 +267,7 @@ const en = {
   'agent.catalogUnavailable': 'No ACP Agent is currently available.',
   'agent.catalogBundled': 'Included with Tylina',
   'agent.catalogDetected': 'Found on PATH',
+  'agent.catalogConfigured': 'Configured in Settings',
   'agent.catalogDefault': 'Default',
   'agent.discoveryDoesNotRun':
     'Discovery checks installed commands without starting an Agent.',
@@ -276,6 +277,10 @@ const en = {
   'common.back': 'Back',
   'common.refresh': 'Refresh',
   'common.retry': 'Retry',
+  'common.cancel': 'Cancel',
+  'common.save': 'Save',
+  'common.edit': 'Edit',
+  'common.remove': 'Remove',
   'menu.window': 'Window',
   'menu.help': 'Help',
   'menu.about': 'About Tylina',

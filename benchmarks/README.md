@@ -84,6 +84,13 @@ without a click, stale overwrite, or stalled transition:
 pnpm test:electron:external-edit
 ```
 
+Verify configured ACP connection management, a real handshake, and the
+minimum-size Settings layout:
+
+```sh
+pnpm test:electron:agent-settings
+```
+
 List every option and fixture id without starting a suite:
 
 ```sh

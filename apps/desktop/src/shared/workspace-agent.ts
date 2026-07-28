@@ -4,6 +4,11 @@ import {
 
 export const WORKSPACE_AGENT_CHANNELS = {
   listAgents: 'tylina:workspace-agent:list-agents',
+  listConfiguredAgents: 'tylina:workspace-agent:list-configured-agents',
+  saveConfiguredAgent: 'tylina:workspace-agent:save-configured-agent',
+  removeConfiguredAgent: 'tylina:workspace-agent:remove-configured-agent',
+  testAgentConnection: 'tylina:workspace-agent:test-agent-connection',
+  catalogChanged: 'tylina:workspace-agent:catalog-changed',
   create: 'tylina:workspace-agent:create',
   listSessions: 'tylina:workspace-agent:list-sessions',
   restoreSession: 'tylina:workspace-agent:restore-session',
@@ -81,7 +86,10 @@ export interface CreateWorkspaceAgentRequest {
   agentId?: string
 }
 
-export type WorkspaceAgentCatalogSource = 'bundled' | 'detected'
+export type WorkspaceAgentCatalogSource =
+  | 'bundled'
+  | 'detected'
+  | 'configured'
 
 export interface WorkspaceAgentCatalogEntry {
   id: string
@@ -94,6 +102,35 @@ export interface WorkspaceAgentCatalogEntry {
 export interface WorkspaceAgentCatalog {
   defaultAgentId: string
   agents: WorkspaceAgentCatalogEntry[]
+}
+
+export interface WorkspaceAgentConfiguredAgent {
+  id: string
+  name: string
+  command: string
+  args: string[]
+  available: boolean
+}
+
+export interface WorkspaceAgentConfiguredAgentInput {
+  id: string | null
+  name: string
+  command: string
+  args: string[]
+}
+
+export interface WorkspaceAgentRemoveConfiguredAgentRequest {
+  id: string
+}
+
+export interface WorkspaceAgentTestConnectionRequest {
+  agentId: string
+}
+
+export interface WorkspaceAgentConnectionTestResult {
+  agentName: string
+  protocolVersion: number
+  authenticationRequired: boolean
 }
 
 export interface WorkspaceAgentSessionRequest {
@@ -328,6 +365,16 @@ export type WorkspaceAgentRestoreSessionResponse =
 
 export interface WorkspaceAgentApi {
   listAgents(): Promise<WorkspaceAgentCatalog>
+  listConfiguredAgents(): Promise<WorkspaceAgentConfiguredAgent[]>
+  saveConfiguredAgent(
+    request: WorkspaceAgentConfiguredAgentInput
+  ): Promise<WorkspaceAgentConfiguredAgent>
+  removeConfiguredAgent(
+    request: WorkspaceAgentRemoveConfiguredAgentRequest
+  ): Promise<void>
+  testAgentConnection(
+    request: WorkspaceAgentTestConnectionRequest
+  ): Promise<WorkspaceAgentConnectionTestResult>
   create(request: CreateWorkspaceAgentRequest): Promise<WorkspaceAgentSessionDescriptor>
   listSessions(
     request: WorkspaceAgentListSessionsRequest
@@ -344,6 +391,7 @@ export interface WorkspaceAgentApi {
   close(request: WorkspaceAgentSessionRequest): Promise<void>
   setConfigOption(request: WorkspaceAgentSetConfigOptionRequest): Promise<void>
   respondPermission(request: WorkspaceAgentPermissionResponse): Promise<void>
+  onCatalogChanged(handler: () => void): () => void
   onEvent(handler: (event: WorkspaceAgentEvent) => void): () => void
   onSetPanelOpen(handler: (isOpen: boolean) => void): () => void
   onShow(handler: () => void): () => void
@@ -355,6 +403,9 @@ const MAX_AGENT_CURSOR_LENGTH = 8192
 const MAX_AGENT_PROMPT_LENGTH = 64 * 1024
 const MAX_AGENT_SELECTION_SOURCE_LENGTH = 128 * 1024
 const MAX_AGENT_LINE_NUMBER = 100_000_000
+const MAX_AGENT_CONFIGURATION_NAME_LENGTH = 80
+const MAX_AGENT_CONFIGURATION_ARGUMENTS = 64
+const MAX_AGENT_CONFIGURATION_ARGUMENT_LENGTH = 8192
 export const MAX_WORKSPACE_AGENT_PROMPT_ATTACHMENTS = 24
 const MAX_AGENT_SELECTION_ATTACHMENTS_SOURCE_LENGTH = 256 * 1024
 
@@ -380,6 +431,46 @@ export function normalizeWorkspaceAgentCursor(value: unknown): string | null {
     value.length <= MAX_AGENT_CURSOR_LENGTH
     ? value
     : null
+}
+
+export function normalizeWorkspaceAgentConfiguredAgentInput(
+  value: unknown
+): WorkspaceAgentConfiguredAgentInput | null {
+  if (!value || typeof value !== 'object') return null
+  const candidate = value as Partial<WorkspaceAgentConfiguredAgentInput>
+  const id = candidate.id === null
+    ? null
+    : normalizeWorkspaceAgentId(candidate.id)
+  const name = typeof candidate.name === 'string'
+    ? candidate.name.trim()
+    : ''
+  const command = typeof candidate.command === 'string'
+    ? candidate.command.trim()
+    : ''
+  if (
+    (candidate.id !== null && !id) ||
+    name.length === 0 ||
+    name.length > MAX_AGENT_CONFIGURATION_NAME_LENGTH ||
+    command.length === 0 ||
+    command.length > MAX_AGENT_PATH_LENGTH ||
+    command.includes('\u0000') ||
+    !Array.isArray(candidate.args) ||
+    candidate.args.length > MAX_AGENT_CONFIGURATION_ARGUMENTS
+  ) {
+    return null
+  }
+  const args: string[] = []
+  for (const argument of candidate.args) {
+    if (
+      typeof argument !== 'string' ||
+      argument.length > MAX_AGENT_CONFIGURATION_ARGUMENT_LENGTH ||
+      argument.includes('\u0000')
+    ) {
+      return null
+    }
+    args.push(argument)
+  }
+  return { id, name, command, args }
 }
 
 export function normalizeWorkspaceAgentPrompt(value: unknown): string | null {

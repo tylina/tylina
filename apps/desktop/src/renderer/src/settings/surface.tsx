@@ -21,6 +21,7 @@ import {
   AppSettingsModal,
   type AppSettingsUpdate
 } from './ui'
+import { useConfiguredAgentSettings } from './configured-agents'
 
 export function AppSettingsSurface({
   api,
@@ -64,6 +65,10 @@ function ConnectedAppSettingsModal({
   const externalEditAnimationMode = useExternalEditAnimationMode(api)
   const mathConversion = useMathConversionPreference(api).mode
   const agentCatalog = useWorkspaceAgentCatalog({
+    api: agentApi,
+    enabled: Boolean(agentApi)
+  })
+  const configuredAgents = useConfiguredAgentSettings({
     api: agentApi,
     enabled: Boolean(agentApi)
   })
@@ -111,9 +116,13 @@ function ConnectedAppSettingsModal({
       agentSettings={agentApi
         ? {
             state: agentCatalog,
+            configured: configuredAgents,
             preferredAgentId,
             defaultAgentId,
-            onRefresh: agentCatalog.refresh,
+            onRefresh: () => {
+              agentCatalog.refresh()
+              configuredAgents.refresh()
+            },
             onSelect: persistPreferredWorkspaceAgentId
           }
         : undefined}

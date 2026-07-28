@@ -105,6 +105,9 @@ import {
   BUNDLED_CODEX_AGENT_ID,
   createWorkspaceAgentCatalogService
 } from './workspace-agent/agent-catalog'
+import {
+  createConfiguredAgentStore
+} from './workspace-agent/configured-agents'
 import { WORKSPACE_AGENT_CHANNELS } from '../shared/workspace-agent'
 import {
   APPLICATION_MENU_CHANNELS,
@@ -158,7 +161,11 @@ const workspaceTerminalService = createWorkspaceTerminalService({
 const workspaceAgentCatalogService = createWorkspaceAgentCatalogService({
   isPackaged: app.isPackaged,
   resourcesPath: process.resourcesPath,
-  clientVersion: desktopPackage.version
+  clientVersion: desktopPackage.version,
+  testCwd: workspacePersistencePaths.versionDir,
+  configuredAgentStore: createConfiguredAgentStore({
+    filePath: workspacePersistencePaths.agentConfigFilePath
+  })
 })
 const workspaceAgentService = createWorkspaceAgentService({
   draftsDirPath: workspacePersistencePaths.draftsDirPath,
@@ -246,8 +253,15 @@ registerWorkspacePersistenceIpc(
 )
 registerWorkspaceHistoryIpc(ipcMain, workspaceHistoryService)
 registerWorkspaceTerminalIpc(ipcMain, workspaceTerminalService)
-registerWorkspaceAgentIpc(ipcMain, workspaceAgentService)
+registerWorkspaceAgentIpc(
+  ipcMain,
+  workspaceAgentService,
+  workspaceAgentCatalogService
+)
 registerPresenterIpc(ipcMain, presenterService)
+ipcMain.handle(EDITOR_SETTINGS_CHANNELS.requestShowSettings, (event) => {
+  event.sender.send(EDITOR_SETTINGS_CHANNELS.showSettings)
+})
 ipcMain.on(APPLICATION_MENU_CHANNELS.updateDisplayState, (_event, value: unknown) => {
   const state = normalizeApplicationMenuDisplayState(value)
   if (!state) return

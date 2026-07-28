@@ -99,6 +99,131 @@ describe('AppSettingsSurface', () => {
       PREFERRED_WORKSPACE_AGENT_STORAGE_KEY
     )).toBe('gemini')
   })
+
+  test('adds, tests, edits, and removes explicit ACP connections', async () => {
+    const fixture = createSettingsApi()
+    const agent = createAgentApiFixture()
+    agent.api.listConfiguredAgents = vi.fn(async () => [{
+      id: 'configured-old',
+      name: 'Old Agent',
+      command: '/missing/old-agent',
+      args: [],
+      available: false
+    }])
+    agent.api.saveConfiguredAgent = vi.fn(async (request) => ({
+      ...request,
+      id: request.id ?? 'configured-new',
+      available: true
+    }))
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    roots.push(root)
+
+    act(() => root.render(
+      <AppSettingsSurface api={fixture.api} agentApi={agent.api} />
+    ))
+    await act(async () => fixture.show())
+    act(() => findButton(container, 'Agent & AI').click())
+
+    await vi.waitFor(() => {
+      expect(container.querySelector(
+        '[data-configured-agent-id="configured-old"]'
+      )).not.toBeNull()
+    })
+    expect(container.textContent).toContain('Executable not found')
+
+    act(() => {
+      container.querySelector<HTMLButtonElement>(
+        '[data-add-configured-agent]'
+      )?.click()
+    })
+    setControlValue(
+      container.querySelector<HTMLInputElement>(
+        '[name="agent-name"]'
+      ),
+      'Private Agent'
+    )
+    setControlValue(
+      container.querySelector<HTMLInputElement>(
+        '[name="agent-command"]'
+      ),
+      'private-agent-acp'
+    )
+    setControlValue(
+      container.querySelector<HTMLTextAreaElement>(
+        '[name="agent-arguments"]'
+      ),
+      '--stdio\nprofile with spaces'
+    )
+
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>(
+        '[data-save-configured-agent]'
+      )?.click()
+    })
+    expect(agent.api.saveConfiguredAgent).toHaveBeenCalledWith({
+      id: null,
+      name: 'Private Agent',
+      command: 'private-agent-acp',
+      args: ['--stdio', 'profile with spaces']
+    })
+    expect(container.querySelector(
+      '[data-configured-agent-id="configured-new"]'
+    )).not.toBeNull()
+
+    act(() => {
+      container.querySelector<HTMLButtonElement>(
+        '[data-edit-configured-agent="configured-new"]'
+      )?.click()
+    })
+    expect(container.querySelector<HTMLInputElement>(
+      '[name="agent-name"]'
+    )?.value).toBe('Private Agent')
+    setControlValue(
+      container.querySelector<HTMLInputElement>('[name="agent-name"]'),
+      'Private Agent 2'
+    )
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>(
+        '[data-save-configured-agent]'
+      )?.click()
+    })
+    expect(agent.api.saveConfiguredAgent).toHaveBeenLastCalledWith({
+      id: 'configured-new',
+      name: 'Private Agent 2',
+      command: 'private-agent-acp',
+      args: ['--stdio', 'profile with spaces']
+    })
+
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>(
+        '[data-test-configured-agent="configured-new"]'
+      )?.click()
+    })
+    expect(agent.api.testAgentConnection).toHaveBeenCalledWith({
+      agentId: 'configured-new'
+    })
+    expect(container.textContent).toContain('ACP 1')
+
+    act(() => {
+      container.querySelector<HTMLButtonElement>(
+        '[data-remove-configured-agent="configured-new"]'
+      )?.click()
+    })
+    expect(container.textContent).toContain('Remove this connection?')
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>(
+        '[data-confirm-remove-configured-agent="configured-new"]'
+      )?.click()
+    })
+    expect(agent.api.removeConfiguredAgent).toHaveBeenCalledWith({
+      id: 'configured-new'
+    })
+    expect(container.querySelector(
+      '[data-configured-agent-id="configured-new"]'
+    )).toBeNull()
+  })
 })
 
 function createSettingsApi(): {
@@ -108,6 +233,7 @@ function createSettingsApi(): {
   let showHandler = (): void => undefined
   const noChange = (): (() => void) => () => undefined
   const api: EditorSettingsApi = {
+    showSettings: vi.fn(async () => undefined),
     onShowSettings(handler) {
       showHandler = handler
       return () => {
@@ -140,4 +266,17 @@ function findButton(container: HTMLElement, label: string): HTMLButtonElement {
   )
   if (!button) throw new Error(`Button not found: ${label}`)
   return button
+}
+
+function setControlValue(
+  control: HTMLInputElement | HTMLTextAreaElement | null,
+  value: string
+): void {
+  if (!control) throw new Error('Form control not found')
+  const prototype = control instanceof HTMLTextAreaElement
+    ? HTMLTextAreaElement.prototype
+    : HTMLInputElement.prototype
+  const setter = Object.getOwnPropertyDescriptor(prototype, 'value')?.set
+  setter?.call(control, value)
+  control.dispatchEvent(new Event('input', { bubbles: true }))
 }

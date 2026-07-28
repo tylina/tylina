@@ -4,22 +4,53 @@ import {
   WORKSPACE_AGENT_CHANNELS,
   type CreateWorkspaceAgentRequest,
   type WorkspaceAgentAuthenticateRequest,
+  type WorkspaceAgentConfiguredAgentInput,
   type WorkspaceAgentListSessionsRequest,
   type WorkspaceAgentPermissionResponse,
   type WorkspaceAgentPromptRequest,
+  type WorkspaceAgentRemoveConfiguredAgentRequest,
   type WorkspaceAgentRestoreSessionRequest,
   type WorkspaceAgentSessionRequest,
-  type WorkspaceAgentSetConfigOptionRequest
+  type WorkspaceAgentSetConfigOptionRequest,
+  type WorkspaceAgentTestConnectionRequest
 } from '../../shared/workspace-agent'
+import type {
+  WorkspaceAgentCatalogService
+} from './agent-catalog'
 import type { WorkspaceAgentService } from './service'
 
 export function registerWorkspaceAgentIpc(
   ipcMain: Pick<IpcMain, 'handle'>,
-  service: WorkspaceAgentService
+  service: WorkspaceAgentService,
+  catalogService: WorkspaceAgentCatalogService
 ): void {
   ipcMain.handle(
     WORKSPACE_AGENT_CHANNELS.listAgents,
     () => service.listAgents()
+  )
+  ipcMain.handle(
+    WORKSPACE_AGENT_CHANNELS.listConfiguredAgents,
+    () => catalogService.listConfiguredAgents()
+  )
+  ipcMain.handle(
+    WORKSPACE_AGENT_CHANNELS.saveConfiguredAgent,
+    async (event, request: WorkspaceAgentConfiguredAgentInput) => {
+      const configured = await catalogService.saveConfiguredAgent(request)
+      event.sender.send(WORKSPACE_AGENT_CHANNELS.catalogChanged)
+      return configured
+    }
+  )
+  ipcMain.handle(
+    WORKSPACE_AGENT_CHANNELS.removeConfiguredAgent,
+    async (event, request: WorkspaceAgentRemoveConfiguredAgentRequest) => {
+      await catalogService.removeConfiguredAgent(request.id)
+      event.sender.send(WORKSPACE_AGENT_CHANNELS.catalogChanged)
+    }
+  )
+  ipcMain.handle(
+    WORKSPACE_AGENT_CHANNELS.testAgentConnection,
+    (_event, request: WorkspaceAgentTestConnectionRequest) =>
+      catalogService.testAgentConnection(request)
   )
   ipcMain.handle(
     WORKSPACE_AGENT_CHANNELS.create,

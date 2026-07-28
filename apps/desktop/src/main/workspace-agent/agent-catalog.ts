@@ -9,7 +9,11 @@ import {
 
 import type {
   WorkspaceAgentCatalog,
-  WorkspaceAgentCatalogEntry
+  WorkspaceAgentCatalogEntry,
+  WorkspaceAgentConfiguredAgent,
+  WorkspaceAgentConfiguredAgentInput,
+  WorkspaceAgentConnectionTestResult,
+  WorkspaceAgentTestConnectionRequest
 } from '../../shared/workspace-agent'
 import {
   createAcpRuntime,
@@ -17,6 +21,10 @@ import {
   type AcpRuntimeCallbacks,
   type CreateAcpRuntimeOptions
 } from './acp-runtime'
+import type {
+  ConfiguredAgentDefinition,
+  ConfiguredAgentStore
+} from './configured-agents'
 
 export const BUNDLED_CODEX_AGENT_ID = 'bundled-codex'
 
@@ -36,6 +44,14 @@ interface ResolvedAgentLaunch {
 
 export interface WorkspaceAgentCatalogService {
   listAgents(): Promise<WorkspaceAgentCatalog>
+  listConfiguredAgents(): Promise<WorkspaceAgentConfiguredAgent[]>
+  saveConfiguredAgent(
+    input: WorkspaceAgentConfiguredAgentInput
+  ): Promise<WorkspaceAgentConfiguredAgent>
+  removeConfiguredAgent(id: string): Promise<void>
+  testAgentConnection(
+    request: WorkspaceAgentTestConnectionRequest
+  ): Promise<WorkspaceAgentConnectionTestResult>
   createRuntime(options: {
     agentId: string
     cwd: string
@@ -78,7 +94,9 @@ export function createWorkspaceAgentCatalogService({
   env = process.env,
   platform = process.platform,
   canExecute = createExecutableInspector(platform),
-  runtimeFactory = createAcpRuntime
+  runtimeFactory = createAcpRuntime,
+  configuredAgentStore = EMPTY_CONFIGURED_AGENT_STORE,
+  testCwd = resourcesPath
 }: {
   isPackaged: boolean
   resourcesPath: string
@@ -90,14 +108,16 @@ export function createWorkspaceAgentCatalogService({
   runtimeFactory?: (
     options: CreateAcpRuntimeOptions
   ) => Promise<AcpRuntime>
+  configuredAgentStore?: ConfiguredAgentStore
+  testCwd?: string
 }): WorkspaceAgentCatalogService {
   const bundledEntrypoint = resolveCodexAcpEntrypoint({
     isPackaged,
     resourcesPath
   })
 
-  const resolveLaunches = async (): Promise<ResolvedAgentLaunch[]> => {
-    const detected = await Promise.all(
+  const resolveDetectedLaunches = async (): Promise<ResolvedAgentLaunch[]> => {
+    const launches = await Promise.all(
       DETECTED_AGENT_DEFINITIONS.map(async (definition) => {
         const resolvedExecutable = await resolveExecutableOnPath(
           definition.command,
@@ -108,13 +128,46 @@ export function createWorkspaceAgentCatalogService({
           : null
       })
     )
+    return launches.filter(
+      (launch): launch is ResolvedAgentLaunch => launch !== null
+    )
+  }
+
+  const resolveConfiguredLaunches = async (): Promise<{
+    definitions: ConfiguredAgentDefinition[]
+    launches: ResolvedAgentLaunch[]
+  }> => {
+    const definitions = await configuredAgentStore.list()
+    const launches = await Promise.all(definitions.map(async (definition) => {
+      const executablePath = await resolveConfiguredExecutable(
+        definition.command,
+        { env, platform, canExecute }
+      )
+      return executablePath
+        ? createConfiguredLaunch(definition, executablePath, env, platform)
+        : null
+    }))
+    return {
+      definitions,
+      launches: launches.filter(
+        (launch): launch is ResolvedAgentLaunch => launch !== null
+      )
+    }
+  }
+
+  const resolveLaunches = async (): Promise<ResolvedAgentLaunch[]> => {
+    const [detected, configured] = await Promise.all([
+      resolveDetectedLaunches(),
+      resolveConfiguredLaunches()
+    ])
     return [
       createBundledCodexLaunch({
         executablePath,
         entrypoint: bundledEntrypoint,
         env
       }),
-      ...detected.filter((launch): launch is ResolvedAgentLaunch => launch !== null)
+      ...detected,
+      ...configured.launches
     ]
   }
 
@@ -124,6 +177,67 @@ export function createWorkspaceAgentCatalogService({
       return {
         defaultAgentId: BUNDLED_CODEX_AGENT_ID,
         agents: launches.map((launch) => ({ ...launch.entry }))
+      }
+    },
+
+    async listConfiguredAgents() {
+      const { definitions, launches } = await resolveConfiguredLaunches()
+      const availableIds = new Set(
+        launches.map((launch) => launch.entry.id)
+      )
+      return definitions.map((definition) => ({
+        ...copyConfiguredAgentDefinition(definition),
+        available: availableIds.has(definition.id)
+      }))
+    },
+
+    async saveConfiguredAgent(input) {
+      const definition = await configuredAgentStore.save(input)
+      const executablePath = await resolveConfiguredExecutable(
+        definition.command,
+        { env, platform, canExecute }
+      )
+      return {
+        ...copyConfiguredAgentDefinition(definition),
+        available: executablePath !== null
+      }
+    },
+
+    async removeConfiguredAgent(id) {
+      await configuredAgentStore.remove(id)
+    },
+
+    async testAgentConnection({ agentId }) {
+      const { launches } = await resolveConfiguredLaunches()
+      const launch = launches.find(
+        (candidate) => candidate.entry.id === agentId
+      )
+      if (!launch) {
+        throw new Error('The selected ACP agent is no longer available')
+      }
+      const runtime = await runtimeFactory({
+        cwd: testCwd,
+        callbacks: {
+          onUpdate: () => undefined,
+          onUnexpectedExit: () => undefined,
+          requestPermission: async () => ({
+            outcome: { outcome: 'cancelled' as const }
+          })
+        },
+        executablePath: launch.executablePath,
+        args: [...launch.args],
+        fallbackAgentName: launch.entry.name,
+        clientVersion,
+        env: { ...launch.env }
+      })
+      try {
+        return {
+          agentName: runtime.agentName,
+          protocolVersion: runtime.protocolVersion,
+          authenticationRequired: runtime.authMethods.length > 0
+        }
+      } finally {
+        await runtime.close()
       }
     },
 
@@ -144,6 +258,26 @@ export function createWorkspaceAgentCatalogService({
       })
     }
   }
+}
+
+export async function resolveConfiguredExecutable(
+  command: string,
+  {
+    env,
+    platform,
+    canExecute
+  }: {
+    env: NodeJS.ProcessEnv
+    platform: NodeJS.Platform
+    canExecute: (path: string) => Promise<boolean>
+  }
+): Promise<string | null> {
+  const pathImplementation = platform === 'win32' ? win32 : posix
+  if (pathImplementation.isAbsolute(command)) {
+    return await canExecute(command) ? command : null
+  }
+  if (pathImplementation.basename(command) !== command) return null
+  return resolveExecutableOnPath(command, { env, platform, canExecute })
 }
 
 export function resolveCodexAcpEntrypoint({
@@ -240,6 +374,57 @@ function createDetectedLaunch(
     executablePath,
     args: [...definition.args],
     env: { ...env }
+  }
+}
+
+function createConfiguredLaunch(
+  definition: ConfiguredAgentDefinition,
+  executablePath: string,
+  env: NodeJS.ProcessEnv,
+  platform: NodeJS.Platform
+): ResolvedAgentLaunch {
+  const pathImplementation = platform === 'win32' ? win32 : posix
+  return {
+    entry: {
+      id: definition.id,
+      name: definition.name,
+      description: null,
+      source: 'configured',
+      launchHint: formatLaunchHint(
+        pathImplementation.basename(definition.command),
+        definition.args
+      )
+    },
+    executablePath,
+    args: [...definition.args],
+    env: { ...env }
+  }
+}
+
+function formatLaunchHint(command: string, args: string[]): string {
+  return [command, ...args.map((argument) =>
+    [...argument].some((character) => character.trim().length === 0)
+      ? JSON.stringify(argument)
+      : argument
+  )].join(' ')
+}
+
+function copyConfiguredAgentDefinition(
+  definition: ConfiguredAgentDefinition
+): ConfiguredAgentDefinition {
+  return {
+    ...definition,
+    args: [...definition.args]
+  }
+}
+
+const EMPTY_CONFIGURED_AGENT_STORE: ConfiguredAgentStore = {
+  list: async () => [],
+  save: async () => {
+    throw new Error('Configured ACP Agents are unavailable')
+  },
+  remove: async () => {
+    throw new Error('Configured ACP Agents are unavailable')
   }
 }
 

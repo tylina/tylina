@@ -1,0 +1,186 @@
+.appSettingsAgentEditor {
+  display: grid;
+  gap: 11px;
+  padding: 12px;
+  border-top: 0.5px solid var(--tylina-border-subtle);
+  background: color-mix(
+    in srgb,
+    var(--tylina-surface-subtle) 68%,
+    var(--tylina-surface)
+  );
+}
+
+.appSettingsAgentEditor > header {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) 28px;
+  align-items: center;
+  gap: 8px;
+}
+
+.appSettingsAgentEditor > header > span:first-child {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border-radius: 8px;
+  color: var(--tylina-accent);
+  background: color-mix(in srgb, var(--tylina-accent) 10%, transparent);
+}
+
+.appSettingsAgentEditor > header > span:nth-child(2) {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.appSettingsAgentEditor > header strong {
+  font-size: 10px;
+  font-weight: 640;
+}
+
+.appSettingsAgentEditor > header small {
+  color: var(--tylina-text-muted);
+  font-size: 8.5px;
+}
+
+.appSettingsAgentEditor > header button {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  color: var(--tylina-text-muted);
+  background: transparent;
+}
+
+.appSettingsAgentEditor > header button:hover:not(:disabled) {
+  color: var(--tylina-text);
+  background: var(--tylina-surface-hover);
+}
+
+.appSettingsAgentEditorFields {
+  display: grid;
+  grid-template-columns: minmax(120px, 0.8fr) minmax(180px, 1.4fr);
+  gap: 9px;
+}
+
+.appSettingsAgentEditorFields label {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+  color: var(--tylina-text-muted);
+  font-size: 8.5px;
+  font-weight: 580;
+}
+
+.appSettingsAgentEditorFields input,
+.appSettingsAgentEditorFields textarea {
+  min-width: 0;
+  padding: 7px 8px;
+  border: 0.5px solid var(--tylina-border);
+  border-radius: 7px;
+  outline: 0;
+  color: var(--tylina-text);
+  font-family: var(--tylina-font-ui);
+  font-size: 9.5px;
+  line-height: 1.4;
+  background: var(--tylina-surface);
+}
+
+.appSettingsAgentEditorFields input {
+  height: 32px;
+}
+
+.appSettingsAgentEditorFields textarea {
+  min-height: 50px;
+  resize: vertical;
+}
+
+.appSettingsAgentEditorFields input:focus,
+.appSettingsAgentEditorFields textarea:focus {
+  border-color: var(--tylina-border-focus);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--tylina-accent) 8%, transparent);
+}
+
+.appSettingsAgentEditorArguments {
+  grid-column: 1 / -1;
+}
+
+.appSettingsAgentEditorArguments small {
+  color: var(--tylina-text-faint);
+  font-size: 8px;
+  font-weight: 450;
+}
+
+.appSettingsAgentEditorError {
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: 6px;
+  color: var(--tylina-danger);
+  font-size: 8.5px;
+  background: color-mix(in srgb, var(--tylina-danger) 7%, transparent);
+}
+
+.appSettingsAgentEditor > footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.appSettingsAgentEditor > footer > span {
+  min-width: 0;
+  margin-right: auto;
+  color: var(--tylina-text-faint);
+  font-size: 8px;
+}
+
+.appSettingsAgentEditor > footer button {
+  display: inline-flex;
+  min-height: 27px;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border: 0.5px solid var(--tylina-border);
+  border-radius: 6px;
+  color: var(--tylina-text-muted);
+  font: inherit;
+  font-size: 8.5px;
+  background: var(--tylina-surface);
+}
+
+.appSettingsAgentEditor > footer button:hover:not(:disabled) {
+  color: var(--tylina-text);
+  background: var(--tylina-surface-hover);
+}
+
+.appSettingsAgentEditor > footer .appSettingsAgentEditorSave {
+  border-color: color-mix(in srgb, var(--tylina-accent) 42%, var(--tylina-border));
+  color: var(--tylina-accent);
+}
+
+.appSettingsAgentEditor button:disabled,
+.appSettingsAgentEditor input:disabled,
+.appSettingsAgentEditor textarea:disabled {
+  opacity: 0.5;
+}
+
+@media (max-width: 560px) {
+  .appSettingsAgentEditorFields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .appSettingsAgentEditorArguments {
+    grid-column: auto;
+  }
+
+  .appSettingsAgentEditor > footer {
+    flex-wrap: wrap;
+  }
+
+  .appSettingsAgentEditor > footer > span {
+    flex: 1 0 100%;
+  }
+}

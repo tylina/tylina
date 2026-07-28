@@ -5,7 +5,8 @@ import {
   normalizeWorkspaceAgentPath,
   normalizeWorkspaceAgentPrompt,
   normalizeWorkspaceAgentPromptAttachments,
-  normalizeWorkspaceAgentSelectionAttachment
+  normalizeWorkspaceAgentSelectionAttachment,
+  normalizeWorkspaceAgentConfiguredAgentInput
 } from '../../src/shared/workspace-agent'
 
 describe('workspace agent IPC values', () => {
@@ -115,5 +116,31 @@ describe('workspace agent IPC values', () => {
       path: 'main.typ',
       entryKind: 'file'
     }))).toBeNull()
+  })
+
+  test('keeps configured ACP commands as direct executable plus argument vector', () => {
+    expect(normalizeWorkspaceAgentConfiguredAgentInput({
+      id: null,
+      name: '  Local Agent  ',
+      command: '  agent-acp  ',
+      args: ['--stdio', 'profile with spaces']
+    })).toEqual({
+      id: null,
+      name: 'Local Agent',
+      command: 'agent-acp',
+      args: ['--stdio', 'profile with spaces']
+    })
+    expect(normalizeWorkspaceAgentConfiguredAgentInput({
+      id: null,
+      name: 'Agent',
+      command: 'agent-acp\u0000--stdio',
+      args: []
+    })).toBeNull()
+    expect(normalizeWorkspaceAgentConfiguredAgentInput({
+      id: null,
+      name: 'Agent',
+      command: 'agent-acp',
+      args: new Array(65).fill('--flag')
+    })).toBeNull()
   })
 })

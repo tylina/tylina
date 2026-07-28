@@ -29,6 +29,18 @@ export function createAgentApiFixture(
         launchHint: null
       }]
     })),
+    listConfiguredAgents: vi.fn(async () => []),
+    saveConfiguredAgent: vi.fn(async (request) => ({
+      ...request,
+      id: request.id ?? 'configured-agent',
+      available: true
+    })),
+    removeConfiguredAgent: vi.fn(async () => undefined),
+    testAgentConnection: vi.fn(async () => ({
+      agentName: 'Configured Agent',
+      protocolVersion: 1,
+      authenticationRequired: false
+    })),
     create: vi.fn(async ({ workspaceRootPath, agentId }) => {
       nextSessionNumber += 1
       return {
@@ -92,6 +104,7 @@ export function createAgentApiFixture(
     close: vi.fn(async () => undefined),
     setConfigOption: vi.fn(async () => undefined),
     respondPermission: vi.fn(async () => undefined),
+    onCatalogChanged: vi.fn(() => () => undefined),
     onEvent: vi.fn((handler) => {
       onEvent = handler
       return () => {

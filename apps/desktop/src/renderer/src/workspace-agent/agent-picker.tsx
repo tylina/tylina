@@ -189,7 +189,9 @@ function AgentChoice({
           <small>
             {t(agent.source === 'bundled'
               ? 'agent.catalogBundled'
-              : 'agent.catalogDetected')}
+              : agent.source === 'configured'
+                ? 'agent.catalogConfigured'
+                : 'agent.catalogDetected')}
           </small>
           {isDefault ? (
             <small className="workspaceAgentPickerDefault">
