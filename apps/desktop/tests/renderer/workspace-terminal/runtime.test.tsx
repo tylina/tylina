@@ -387,6 +387,7 @@ function createAgentApiFixture(): {
         return {
           id: `agent-${nextId}`,
           title: 'Codex',
+          workspaceRootPath,
           cwd: workspaceRootPath,
           agentName: 'Codex',
           protocolVersion: 1,

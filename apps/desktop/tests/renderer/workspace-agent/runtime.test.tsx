@@ -5,6 +5,10 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
 import { WorkspaceAgentSurface } from '../../../src/renderer/src/workspace-agent/runtime'
+import {
+  createWorkspaceInternalDragData,
+  TYLINA_WORKSPACE_ENTRY_DRAG_TYPE
+} from '../../../src/renderer/src/workspace/file-tree-model'
 import type {
   WorkspaceAgentApi,
   WorkspaceAgentEvent
@@ -137,7 +141,11 @@ describe('workspace agent runtime', () => {
           isActive
           isVisible
           newConversationRequest={0}
-          contextRequest={{ id: 1, context }}
+          contextRequest={{
+            id: 1,
+            workspaceRootPath: '/workspace',
+            attachment: context
+          }}
           onStatusChange={vi.fn()}
         />
       )
@@ -162,25 +170,168 @@ describe('workspace agent runtime', () => {
     await vi.waitFor(() => expect(fixture.api.prompt).toHaveBeenCalledWith({
       sessionId: 'agent-1',
       prompt: 'Explain and simplify this',
-      context
+      attachments: [context]
     }))
     expect(container.querySelector('.workspaceAgentComposerContext')).toBeNull()
 
     await fixture.emit({
       type: 'user-message',
       text: 'Explain and simplify this',
-      context: {
+      attachments: [{
         kind: 'selection',
         filePath: 'chapters/main.typ',
         startLine: 8,
         endLine: 10,
         characterCount: context.source.length
-      },
+      }],
       sessionId: 'agent-1',
       sequence: 1
     })
     expect(container.querySelector('.workspaceAgentMessageContext')?.textContent)
       .toContain('main.typ · lines 8–10')
+  })
+
+  test('attaches a dragged workspace entry, deduplicates it, and sends it visibly', async () => {
+    const fixture = createAgentApiFixture()
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    roots.push(root)
+
+    await act(async () => {
+      root.render(
+        <WorkspaceAgentSurface
+          api={fixture.api}
+          workspaceRootPath="/workspace"
+          isActive
+          isVisible
+          newConversationRequest={0}
+          onStatusChange={vi.fn()}
+        />
+      )
+    })
+    await vi.waitFor(() => expect(fixture.api.create).toHaveBeenCalledOnce())
+
+    const composer = container.querySelector('.workspaceAgentComposer') as HTMLFormElement
+    const dragData = createWorkspaceInternalDragData({
+      rootPath: '/workspace',
+      path: '/workspace/chapters/one.typ',
+      relativePath: 'chapters/one.typ',
+      name: 'one.typ',
+      kind: 'file'
+    })
+    act(() => {
+      dispatchWorkspaceDrop(composer, dragData)
+      dispatchWorkspaceDrop(composer, dragData)
+    })
+    expect(container.querySelectorAll('.workspaceAgentComposerContext')).toHaveLength(1)
+    expect(container.textContent).toContain('one.typ')
+    expect(container.textContent).toContain('chapters/one.typ')
+
+    const textarea = container.querySelector('textarea') as HTMLTextAreaElement
+    act(() => {
+      setTextareaValue(textarea, 'Review this file')
+      textarea.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'Enter',
+        bubbles: true
+      }))
+    })
+    await vi.waitFor(() => expect(fixture.api.prompt).toHaveBeenCalledWith({
+      sessionId: 'agent-1',
+      prompt: 'Review this file',
+      attachments: [{
+        kind: 'workspace-entry',
+        path: 'chapters/one.typ',
+        entryKind: 'file'
+      }]
+    }))
+    expect(container.querySelector('.workspaceAgentComposerContext')).toBeNull()
+
+    await fixture.emit({
+      type: 'user-message',
+      text: 'Review this file',
+      attachments: [{
+        kind: 'workspace-entry',
+        path: 'chapters/one.typ',
+        entryKind: 'file'
+      }],
+      sessionId: 'agent-1',
+      sequence: 1
+    })
+    expect(container.querySelector('.workspaceAgentMessageContext')?.textContent)
+      .toContain('chapters/one.typ')
+  })
+
+  test('keeps the current draft when a foreign workspace item is dropped', async () => {
+    const fixture = createAgentApiFixture()
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    roots.push(root)
+
+    await act(async () => {
+      root.render(
+        <WorkspaceAgentSurface
+          api={fixture.api}
+          workspaceRootPath="/workspace"
+          isActive
+          isVisible
+          newConversationRequest={0}
+          onStatusChange={vi.fn()}
+        />
+      )
+    })
+    await vi.waitFor(() => expect(fixture.api.create).toHaveBeenCalledOnce())
+
+    const textarea = container.querySelector('textarea') as HTMLTextAreaElement
+    const composer = container.querySelector('.workspaceAgentComposer') as HTMLFormElement
+    act(() => {
+      setTextareaValue(textarea, 'Keep this draft')
+      dispatchWorkspaceDrop(composer, createWorkspaceInternalDragData({
+        rootPath: '/other',
+        path: '/other/main.typ',
+        relativePath: 'main.typ',
+        name: 'main.typ',
+        kind: 'file'
+      }))
+    })
+
+    expect(textarea.value).toBe('Keep this draft')
+    expect(container.querySelector('.workspaceAgentComposerContext')).toBeNull()
+    expect(container.textContent).toContain('different workspace')
+  })
+
+  test('remeasures the prompt when a hidden Agent panel becomes visible', async () => {
+    const fixture = createAgentApiFixture()
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    roots.push(root)
+    const render = (isVisible: boolean) => (
+      <WorkspaceAgentSurface
+        api={fixture.api}
+        workspaceRootPath="/workspace"
+        isActive
+        isVisible={isVisible}
+        newConversationRequest={0}
+        onStatusChange={vi.fn()}
+      />
+    )
+
+    await act(async () => {
+      root.render(render(false))
+    })
+    await vi.waitFor(() => expect(fixture.api.create).toHaveBeenCalledOnce())
+    const textarea = container.querySelector('textarea') as HTMLTextAreaElement
+    Object.defineProperty(textarea, 'scrollHeight', {
+      configurable: true,
+      get: () => 38
+    })
+    textarea.style.height = '144px'
+
+    act(() => root.render(render(true)))
+
+    expect(textarea.style.height).toBe('38px')
   })
 })
 
@@ -193,6 +344,7 @@ function createAgentApiFixture(): {
     create: vi.fn(async ({ workspaceRootPath }) => ({
       id: 'agent-1',
       title: 'Codex',
+      workspaceRootPath,
       cwd: workspaceRootPath,
       agentName: 'Codex',
       protocolVersion: 1,
@@ -220,5 +372,29 @@ function createAgentApiFixture(): {
         await new Promise((resolve) => window.requestAnimationFrame(resolve))
       })
     }
+  }
+}
+
+function setTextareaValue(textarea: HTMLTextAreaElement, value: string): void {
+  const valueSetter = Object.getOwnPropertyDescriptor(
+    HTMLTextAreaElement.prototype,
+    'value'
+  )?.set
+  valueSetter?.call(textarea, value)
+  textarea.dispatchEvent(new Event('input', { bubbles: true }))
+}
+
+function dispatchWorkspaceDrop(target: HTMLElement, data: string): void {
+  const dataTransfer = {
+    types: [TYLINA_WORKSPACE_ENTRY_DRAG_TYPE],
+    dropEffect: 'none',
+    getData(type: string) {
+      return type === TYLINA_WORKSPACE_ENTRY_DRAG_TYPE ? data : ''
+    }
+  }
+  for (const type of ['dragenter', 'dragover', 'drop']) {
+    const event = new Event(type, { bubbles: true, cancelable: true })
+    Object.defineProperty(event, 'dataTransfer', { value: dataTransfer })
+    target.dispatchEvent(event)
   }
 }

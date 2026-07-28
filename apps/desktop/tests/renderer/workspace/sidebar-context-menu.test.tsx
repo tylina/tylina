@@ -376,7 +376,9 @@ describe('WorkspaceSidebar context menus', () => {
         'application/x-tylina-workspace-entry': JSON.stringify({
           rootPath: '/Users/example/workspace/paper',
           path: '/Users/example/workspace/paper/main.typ',
-          name: 'main.typ'
+          relativePath: 'main.typ',
+          name: 'main.typ',
+          kind: 'file'
         })
       }
     })

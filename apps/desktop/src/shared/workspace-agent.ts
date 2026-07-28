@@ -31,6 +31,7 @@ export interface WorkspaceAgentAuthMethod {
 export interface WorkspaceAgentSessionDescriptor {
   id: string
   title: string
+  workspaceRootPath: string
   cwd: string
   agentName: string
   protocolVersion: number
@@ -50,7 +51,7 @@ export interface WorkspaceAgentAuthenticateRequest extends WorkspaceAgentSession
   methodId: string
 }
 
-export interface WorkspaceAgentSelectionContext {
+export interface WorkspaceAgentSelectionAttachment {
   kind: 'selection'
   filePath: string
   startLine: number
@@ -58,17 +59,29 @@ export interface WorkspaceAgentSelectionContext {
   source: string
 }
 
-export interface WorkspaceAgentContextSummary {
-  kind: 'selection'
-  filePath: string
-  startLine: number
-  endLine: number
-  characterCount: number
+export interface WorkspaceAgentWorkspaceEntryAttachment {
+  kind: 'workspace-entry'
+  path: string
+  entryKind: 'file' | 'folder'
 }
+
+export type WorkspaceAgentPromptAttachment =
+  | WorkspaceAgentSelectionAttachment
+  | WorkspaceAgentWorkspaceEntryAttachment
+
+export type WorkspaceAgentAttachmentSummary =
+  | {
+      kind: 'selection'
+      filePath: string
+      startLine: number
+      endLine: number
+      characterCount: number
+    }
+  | WorkspaceAgentWorkspaceEntryAttachment
 
 export interface WorkspaceAgentPromptRequest extends WorkspaceAgentSessionRequest {
   prompt: string
-  context?: WorkspaceAgentSelectionContext | null
+  attachments?: WorkspaceAgentPromptAttachment[]
 }
 
 export interface WorkspaceAgentPermissionResponse
@@ -137,7 +150,7 @@ export type WorkspaceAgentEvent =
   | (WorkspaceAgentEventBase & {
       type: 'user-message'
       text: string
-      context: WorkspaceAgentContextSummary | null
+      attachments: WorkspaceAgentAttachmentSummary[]
     })
   | (WorkspaceAgentEventBase & {
       type: 'message-chunk'
@@ -188,6 +201,8 @@ const MAX_AGENT_ID_LENGTH = 256
 const MAX_AGENT_PROMPT_LENGTH = 64 * 1024
 const MAX_AGENT_SELECTION_SOURCE_LENGTH = 128 * 1024
 const MAX_AGENT_LINE_NUMBER = 100_000_000
+export const MAX_WORKSPACE_AGENT_PROMPT_ATTACHMENTS = 24
+const MAX_AGENT_SELECTION_ATTACHMENTS_SOURCE_LENGTH = 256 * 1024
 
 export function normalizeWorkspaceAgentPath(value: unknown): string | null {
   return typeof value === 'string' &&
@@ -211,11 +226,11 @@ export function normalizeWorkspaceAgentPrompt(value: unknown): string | null {
   return prompt.length > 0 ? prompt : null
 }
 
-export function normalizeWorkspaceAgentSelectionContext(
+export function normalizeWorkspaceAgentSelectionAttachment(
   value: unknown
-): WorkspaceAgentSelectionContext | null {
+): WorkspaceAgentSelectionAttachment | null {
   if (!value || typeof value !== 'object') return null
-  const candidate = value as Partial<WorkspaceAgentSelectionContext>
+  const candidate = value as Partial<WorkspaceAgentSelectionAttachment>
   const filePath = normalizeWorkspaceAgentPath(candidate.filePath)
   if (
     candidate.kind !== 'selection' ||
@@ -239,9 +254,68 @@ export function normalizeWorkspaceAgentSelectionContext(
   }
 }
 
+export function normalizeWorkspaceAgentWorkspaceEntryAttachment(
+  value: unknown
+): WorkspaceAgentWorkspaceEntryAttachment | null {
+  if (!value || typeof value !== 'object') return null
+  const candidate = value as Partial<WorkspaceAgentWorkspaceEntryAttachment>
+  const path = normalizeWorkspaceAgentPath(candidate.path)
+  if (
+    candidate.kind !== 'workspace-entry' ||
+    !path ||
+    !isCanonicalVirtualWorkspaceRelativePath(path) ||
+    (candidate.entryKind !== 'file' && candidate.entryKind !== 'folder')
+  ) {
+    return null
+  }
+  return {
+    kind: 'workspace-entry',
+    path,
+    entryKind: candidate.entryKind
+  }
+}
+
+export function normalizeWorkspaceAgentPromptAttachments(
+  value: unknown
+): WorkspaceAgentPromptAttachment[] | null {
+  if (
+    !Array.isArray(value) ||
+    value.length > MAX_WORKSPACE_AGENT_PROMPT_ATTACHMENTS
+  ) {
+    return null
+  }
+  const attachments: WorkspaceAgentPromptAttachment[] = []
+  const seen = new Set<string>()
+  let selectionSourceLength = 0
+  for (const valueAttachment of value) {
+    const attachment = normalizeWorkspaceAgentSelectionAttachment(valueAttachment) ??
+      normalizeWorkspaceAgentWorkspaceEntryAttachment(valueAttachment)
+    if (!attachment) return null
+    if (attachment.kind === 'selection') {
+      selectionSourceLength += attachment.source.length
+      if (selectionSourceLength > MAX_AGENT_SELECTION_ATTACHMENTS_SOURCE_LENGTH) {
+        return null
+      }
+    }
+    const key = createWorkspaceAgentAttachmentKey(attachment)
+    if (seen.has(key)) continue
+    seen.add(key)
+    attachments.push(attachment)
+  }
+  return attachments
+}
+
 function isAgentLineNumber(value: unknown): value is number {
   return typeof value === 'number' &&
     Number.isSafeInteger(value) &&
     value >= 1 &&
     value <= MAX_AGENT_LINE_NUMBER
+}
+
+function createWorkspaceAgentAttachmentKey(
+  attachment: WorkspaceAgentPromptAttachment
+): string {
+  return attachment.kind === 'selection'
+    ? `${attachment.kind}:${attachment.filePath}:${attachment.startLine}:${attachment.endLine}`
+    : `${attachment.kind}:${attachment.entryKind}:${attachment.path}`
 }

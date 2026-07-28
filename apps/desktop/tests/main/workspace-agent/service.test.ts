@@ -1,5 +1,5 @@
 import type { RequestPermissionResponse } from '@agentclientprotocol/sdk'
-import { mkdtemp } from 'node:fs/promises'
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
@@ -29,13 +29,14 @@ describe('workspace agent service', () => {
     })
 
     expect(descriptor).toMatchObject({
+      workspaceRootPath,
       cwd: workspaceRootPath,
       agentName: 'Codex',
       protocolVersion: 1,
       status: 'ready'
     })
 
-    fixture.service.prompt(fixture.owner, {
+    await fixture.service.prompt(fixture.owner, {
       sessionId: descriptor.id,
       prompt: '  Improve this paragraph. '
     })
@@ -48,7 +49,9 @@ describe('workspace agent service', () => {
     await Promise.resolve()
     await Promise.resolve()
 
-    expect(fixture.runtime.prompt).toHaveBeenCalledWith('Improve this paragraph.', null)
+    expect(fixture.runtime.prompt).toHaveBeenCalledWith([
+      { type: 'text', text: 'Improve this paragraph.' }
+    ])
     expect(readEvents(fixture.owner)).toEqual(expect.arrayContaining([
       expect.objectContaining({
         type: 'user-message',
@@ -68,43 +71,118 @@ describe('workspace agent service', () => {
     ]))
   })
 
-  test('passes validated selection context separately without echoing source to events', async () => {
+  test('passes validated selection attachments without echoing source to events', async () => {
     const fixture = createFixture()
     const descriptor = await fixture.service.create(fixture.owner, {
       workspaceRootPath
     })
 
-    fixture.service.prompt(fixture.owner, {
+    await fixture.service.prompt(fixture.owner, {
       sessionId: descriptor.id,
       prompt: 'Make this clearer.',
-      context: {
+      attachments: [{
         kind: 'selection',
         filePath: 'main.typ',
         startLine: 3,
         endLine: 4,
         source: 'Selected source'
-      }
+      }]
     })
 
-    expect(fixture.runtime.prompt).toHaveBeenCalledWith(
-      'Make this clearer.',
-      expect.stringContaining('"source":"Selected source"')
-    )
+    expect(fixture.runtime.prompt).toHaveBeenCalledWith([
+      { type: 'text', text: 'Make this clearer.' },
+      {
+        type: 'text',
+        text: expect.stringContaining('"source":"Selected source"')
+      }
+    ])
     const userEvent = readEvents(fixture.owner).find(
       (event) => event.type === 'user-message'
     )
     expect(userEvent).toMatchObject({
       type: 'user-message',
       text: 'Make this clearer.',
-      context: {
+      attachments: [{
         kind: 'selection',
         filePath: 'main.typ',
         startLine: 3,
         endLine: 4,
         characterCount: 15
-      }
+      }]
     })
     expect(JSON.stringify(userEvent)).not.toContain('Selected source')
+  })
+
+  test('passes verified workspace files and folders as ACP resource links', async () => {
+    await writeFile(join(workspaceRootPath, 'main.typ'), '= Attached\n')
+    await mkdir(join(workspaceRootPath, 'assets'))
+    const fixture = createFixture()
+    const descriptor = await fixture.service.create(fixture.owner, {
+      workspaceRootPath
+    })
+
+    await fixture.service.prompt(fixture.owner, {
+      sessionId: descriptor.id,
+      prompt: 'Review these resources.',
+      attachments: [{
+        kind: 'workspace-entry',
+        path: 'main.typ',
+        entryKind: 'file'
+      }, {
+        kind: 'workspace-entry',
+        path: 'assets',
+        entryKind: 'folder'
+      }]
+    })
+
+    expect(fixture.runtime.prompt).toHaveBeenCalledWith([
+      { type: 'text', text: 'Review these resources.' },
+      expect.objectContaining({
+        type: 'resource_link',
+        name: 'main.typ',
+        title: 'main.typ',
+        uri: expect.stringMatching(/^file:/u),
+        size: 11
+      }),
+      expect.objectContaining({
+        type: 'resource_link',
+        name: 'assets',
+        title: 'assets',
+        uri: expect.stringMatching(/^file:/u)
+      })
+    ])
+    expect(readEvents(fixture.owner)).toContainEqual(expect.objectContaining({
+      type: 'user-message',
+      attachments: [{
+        kind: 'workspace-entry',
+        path: 'main.typ',
+        entryKind: 'file'
+      }, {
+        kind: 'workspace-entry',
+        path: 'assets',
+        entryKind: 'folder'
+      }]
+    }))
+  })
+
+  test('rejects a missing workspace attachment before starting the turn', async () => {
+    const fixture = createFixture()
+    const descriptor = await fixture.service.create(fixture.owner, {
+      workspaceRootPath
+    })
+
+    await expect(fixture.service.prompt(fixture.owner, {
+      sessionId: descriptor.id,
+      prompt: 'Read it.',
+      attachments: [{
+        kind: 'workspace-entry',
+        path: 'missing.typ',
+        entryKind: 'file'
+      }]
+    })).rejects.toThrow('missing.typ')
+
+    expect(fixture.runtime.prompt).not.toHaveBeenCalled()
+    expect(descriptor.status).toBe('ready')
   })
 
   test('holds an ACP permission request until the renderer chooses an advertised option', async () => {
@@ -153,7 +231,7 @@ describe('workspace agent service', () => {
     const descriptor = await fixture.service.create(fixture.owner, {
       workspaceRootPath
     })
-    fixture.service.prompt(fixture.owner, {
+    await fixture.service.prompt(fixture.owner, {
       sessionId: descriptor.id,
       prompt: 'Change the document'
     })

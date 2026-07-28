@@ -5,6 +5,9 @@ import {
   createWorkspacePathParent,
   isWorkspacePathDescendant
 } from '../../../shared/workspace-path'
+import {
+  isCanonicalVirtualWorkspaceRelativePath
+} from '../../../shared/virtual-workspace-path'
 
 export {
   createWorkspacePathBasename,
@@ -21,7 +24,9 @@ export type WorkspaceTreeEditRequest =
 export interface WorkspaceInternalDragPayload {
   rootPath: string
   path: string
+  relativePath: string
   name: string
+  kind: 'file' | 'folder'
 }
 
 export interface WorkspaceTreeNameEntry {
@@ -128,8 +133,17 @@ export function parseWorkspaceInternalDragData(
     const parsed = JSON.parse(value) as Partial<WorkspaceInternalDragPayload>
     return typeof parsed.rootPath === 'string' &&
       typeof parsed.path === 'string' &&
-      typeof parsed.name === 'string'
-      ? { rootPath: parsed.rootPath, path: parsed.path, name: parsed.name }
+      typeof parsed.relativePath === 'string' &&
+      isCanonicalVirtualWorkspaceRelativePath(parsed.relativePath) &&
+      typeof parsed.name === 'string' &&
+      (parsed.kind === 'file' || parsed.kind === 'folder')
+      ? {
+          rootPath: parsed.rootPath,
+          path: parsed.path,
+          relativePath: parsed.relativePath,
+          name: parsed.name,
+          kind: parsed.kind
+        }
       : null
   } catch {
     return null

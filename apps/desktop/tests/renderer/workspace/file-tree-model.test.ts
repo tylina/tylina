@@ -116,7 +116,9 @@ describe('workspace file tree model', () => {
     const payload = {
       rootPath: '/workspace',
       path: '/workspace/chapters/one.typ',
-      name: 'one.typ'
+      relativePath: 'chapters/one.typ',
+      name: 'one.typ',
+      kind: 'file' as const
     }
     expect(parseWorkspaceInternalDragData(createWorkspaceInternalDragData(payload)))
       .toEqual(payload)

@@ -266,13 +266,22 @@
 }
 
 .workspaceAgentMessageContext {
-  display: flex;
-  align-items: center;
-  gap: 5px;
+  display: grid;
+  gap: 4px;
   padding: 6px 9px;
   border-top: 0.5px solid var(--tylina-border-subtle);
   color: var(--tylina-text-muted);
   font-size: 8px;
+}
+
+.workspaceAgentMessageContext > span {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .workspaceAgentMessage[data-role='agent'] p {
@@ -540,18 +549,54 @@ details:not([open]) > summary .workspaceAgentDisclosure {
   border-radius: 11px;
   background: var(--tylina-surface-raised);
   box-shadow: 0 4px 18px rgb(0 0 0 / 7%);
+  transition:
+    border-color 120ms ease,
+    background-color 120ms ease,
+    box-shadow 120ms ease;
+}
+
+.workspaceAgentComposer[data-drop-active='true'] {
+  border-color: var(--tylina-accent);
+  background: color-mix(in srgb, var(--tylina-accent) 5%, var(--tylina-surface-raised));
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--tylina-accent) 10%, transparent),
+    0 4px 18px rgb(0 0 0 / 7%);
+}
+
+.workspaceAgentComposerDropHint {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 38px;
+  margin: 0 -1px;
+  border-bottom: 0.5px solid color-mix(in srgb, var(--tylina-accent) 24%, transparent);
+  color: var(--tylina-accent);
+  font-size: 10px;
+  font-weight: 560;
+}
+
+.workspaceAgentComposerContexts {
+  display: grid;
+  grid-column: 1 / -1;
+  max-height: 126px;
+  margin: 0 -1px;
+  padding-bottom: 4px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  border-bottom: 0.5px solid var(--tylina-border-subtle);
+  scrollbar-color: var(--tylina-scrollbar) transparent;
+  scrollbar-width: thin;
 }
 
 .workspaceAgentComposerContext {
   display: grid;
-  grid-column: 1 / -1;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 7px;
-  min-height: 37px;
-  margin: 0 -1px;
-  padding: 5px 4px 7px 0;
-  border-bottom: 0.5px solid var(--tylina-border-subtle);
+  min-height: 35px;
+  padding: 4px 4px 4px 0;
 }
 
 .workspaceAgentComposerContextIcon {
@@ -562,6 +607,12 @@ details:not([open]) > summary .workspaceAgentDisclosure {
   border-radius: 7px;
   color: var(--tylina-accent);
   background: color-mix(in srgb, var(--tylina-accent) 9%, transparent);
+}
+
+.workspaceAgentComposerContext[data-kind='workspace-entry']
+  .workspaceAgentComposerContextIcon {
+  color: var(--tylina-text-muted);
+  background: var(--tylina-surface-active);
 }
 
 .workspaceAgentComposerContextText {
@@ -698,6 +749,10 @@ details:not([open]) > summary .workspaceAgentDisclosure {
   .workspaceAgentHeaderStatus > span,
   .workspaceAgentDisclosure {
     animation: none !important;
+    transition: none;
+  }
+
+  .workspaceAgentComposer {
     transition: none;
   }
 }

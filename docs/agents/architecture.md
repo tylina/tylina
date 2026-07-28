@@ -139,12 +139,19 @@ Permission 只接受当前 session、当前 request 和 Agent 实际提供的 op
 取消 turn 或关闭 session 必须返回 ACP `cancelled`，不能留下悬空 request。
 
 Renderer 只能从当前 canonical source 与 exact `SourceSelection`
-创建 bounded selection attachment；
-文件标识先通过 workspace path library 收敛为无 traversal 的相对路径。
-Main 再次校验 kind、相对路径、行范围与 source size，
-并把用户 prompt 和标记为不可信文档内容的 selection snapshot
-作为两个 ACP text content block 发送。
+创建 bounded selection attachment，
+或把工作区树的 typed internal drag payload 收敛为 file/folder attachment。
+两类附件的文件标识都先通过 workspace path library
+收敛为无 traversal 的 workspace-relative 路径；
+renderer 不读取文件附件内容，也不持有通用文件系统能力。
+
+Main 再次校验 attachment kind、相对路径、行范围与 source size。
+Selection snapshot 标记为不可信文档内容，与用户 prompt 分别作为 ACP text content block 发送。
+File/folder attachment 必须在会话原始 cwd 中重新解析并验证 containment、存在性与类型，
+随后才以标准 file URI 的 ACP resource link 发送；
+renderer 提供的绝对路径不能成为 attachment authority。
 回到 renderer 的 user-message event 只含文件、行范围与字符数，
+或 workspace-relative 条目摘要；
 不回传 selection source，也不把附件提升为第二份 canonical state。
 
 会话 cwd 与 terminal 共用同一个 native runtime path resolver：

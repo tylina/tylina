@@ -4,8 +4,11 @@ import {
   IconBrain,
   IconCheck,
   IconChevronDown,
+  IconFile,
   IconFilePencil,
   IconFileSearch,
+  IconFolder,
+  IconPaperclip,
   IconPlayerStop,
   IconSearch,
   IconSend2,
@@ -22,26 +25,40 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState
 } from 'react'
 import type {
+  DragEvent as ReactDragEvent,
   FormEvent,
   JSX,
   KeyboardEvent as ReactKeyboardEvent
 } from 'react'
 
-import { createWorkspacePathBasename } from '../../../shared/workspace-path'
+import {
+  createWorkspacePathBasename,
+  createWorkspacePathKey
+} from '../../../shared/workspace-path'
 import type {
   WorkspaceAgentApi,
+  WorkspaceAgentAttachmentSummary,
   WorkspaceAgentEvent,
-  WorkspaceAgentSelectionContext,
+  WorkspaceAgentPromptAttachment,
+  WorkspaceAgentSelectionAttachment,
   WorkspaceAgentSessionDescriptor,
   WorkspaceAgentSessionStatus,
   WorkspaceAgentToolKind
 } from '../../../shared/workspace-agent'
 import { useI18n } from '../app/locale'
+import {
+  TYLINA_WORKSPACE_ENTRY_DRAG_TYPE
+} from '../workspace/file-tree-model'
+import {
+  appendWorkspaceAgentPromptAttachment,
+  isWorkspaceAgentAttachmentDrag,
+  mergeWorkspaceAgentPromptAttachments,
+  resolveWorkspaceAgentAttachmentDrop
+} from './attachments'
 import {
   createWorkspaceAgentViewState,
   reduceWorkspaceAgentView,
@@ -53,7 +70,8 @@ const SCROLL_FOLLOW_THRESHOLD = 56
 
 export interface WorkspaceAgentContextRequest {
   id: number
-  context: WorkspaceAgentSelectionContext
+  workspaceRootPath: string
+  attachment: WorkspaceAgentSelectionAttachment
 }
 
 export function WorkspaceAgentSurface({
@@ -78,8 +96,9 @@ export function WorkspaceAgentSurface({
     useState<WorkspaceAgentSessionDescriptor | null>(null)
   const [view, setView] = useState<WorkspaceAgentViewState | null>(null)
   const [prompt, setPrompt] = useState('')
-  const [promptContext, setPromptContext] =
-    useState<WorkspaceAgentSelectionContext | null>(null)
+  const [promptAttachments, setPromptAttachments] =
+    useState<WorkspaceAgentPromptAttachment[]>([])
+  const [isAttachmentDropActive, setIsAttachmentDropActive] = useState(false)
   const [isStarting, setIsStarting] = useState(false)
   const [localError, setLocalError] = useState<string | null>(null)
   const sessionIdRef = useRef<string | null>(null)
@@ -92,6 +111,7 @@ export function WorkspaceAgentSurface({
   const transcriptRef = useRef<HTMLDivElement>(null)
   const followLatestRef = useRef(true)
   const promptRef = useRef<HTMLTextAreaElement>(null)
+  const attachmentDragDepthRef = useRef(0)
 
   const flushEventQueue = useCallback(() => {
     eventFrameRef.current = null
@@ -115,7 +135,9 @@ export function WorkspaceAgentSurface({
     setDescriptor(null)
     setView(null)
     setPrompt('')
-    setPromptContext(null)
+    setPromptAttachments([])
+    setIsAttachmentDropActive(false)
+    attachmentDragDepthRef.current = 0
     setLocalError(null)
     setIsStarting(true)
     onStatusChange('connecting')
@@ -165,9 +187,21 @@ export function WorkspaceAgentSurface({
       return
     }
     previousContextRequestRef.current = contextRequest.id
-    setPromptContext(contextRequest.context)
+    const sessionWorkspaceRootPath =
+      descriptor?.workspaceRootPath ?? workspaceRootPath
+    if (
+      createWorkspacePathKey(contextRequest.workspaceRootPath) !==
+      createWorkspacePathKey(sessionWorkspaceRootPath)
+    ) {
+      setLocalError(t('agent.attachmentWrongWorkspace'))
+      return
+    }
+    setPromptAttachments((current) =>
+      appendWorkspaceAgentPromptAttachment(current, contextRequest.attachment)
+    )
+    setLocalError(null)
     window.requestAnimationFrame(() => promptRef.current?.focus())
-  }, [contextRequest])
+  }, [contextRequest, descriptor?.workspaceRootPath, t, workspaceRootPath])
 
   useEffect(() => api.onEvent((event) => {
     if (event.sessionId !== sessionIdRef.current) return
@@ -195,31 +229,33 @@ export function WorkspaceAgentSurface({
 
   useLayoutEffect(() => {
     const textarea = promptRef.current
-    if (!textarea) return
+    if (!textarea || !isActive || !isVisible) return
     textarea.style.height = '0px'
     textarea.style.height = `${Math.min(144, Math.max(38, textarea.scrollHeight))}px`
-  }, [prompt])
+  }, [isActive, isVisible, prompt])
 
   const submitPrompt = useCallback(async () => {
     const sessionId = sessionIdRef.current
     const text = prompt.trim()
     if (!sessionId || !text || view?.status !== 'ready') return
-    const context = promptContext
+    const attachments = promptAttachments
     setPrompt('')
-    setPromptContext(null)
+    setPromptAttachments([])
     setLocalError(null)
     followLatestRef.current = true
     try {
-      await api.prompt(context
-        ? { sessionId, prompt: text, context }
+      await api.prompt(attachments.length > 0
+        ? { sessionId, prompt: text, attachments }
         : { sessionId, prompt: text })
     } catch (error) {
-      setPrompt(text)
-      setPromptContext(context)
+      setPrompt((current) => current.length > 0 ? current : text)
+      setPromptAttachments((current) =>
+        mergeWorkspaceAgentPromptAttachments(attachments, current)
+      )
       setLocalError(t('agent.requestFailed', { message: formatError(error) }))
       window.requestAnimationFrame(() => promptRef.current?.focus())
     }
-  }, [api, prompt, promptContext, t, view?.status])
+  }, [api, prompt, promptAttachments, t, view?.status])
 
   const authenticate = useCallback(async (methodId: string) => {
     const sessionId = sessionIdRef.current
@@ -269,10 +305,71 @@ export function WorkspaceAgentSurface({
   const canPrompt = status === 'ready'
   const canCompose =
     status === 'ready' || status === 'running' || status === 'cancelling'
-  const selectionPreview = useMemo(
-    () => createSelectionPreview(promptContext?.source ?? ''),
-    [promptContext?.source]
-  )
+  const hasPromptAttachments = promptAttachments.length > 0
+  const singleSelectionAttachment =
+    promptAttachments.length === 1 &&
+    promptAttachments[0]?.kind === 'selection'
+      ? promptAttachments[0]
+      : null
+
+  const resetAttachmentDrag = (): void => {
+    attachmentDragDepthRef.current = 0
+    setIsAttachmentDropActive(false)
+  }
+
+  const handleAttachmentDragEnter = (
+    event: ReactDragEvent<HTMLFormElement>
+  ): void => {
+    if (!isWorkspaceAgentAttachmentDrag(event.dataTransfer.types)) return
+    event.preventDefault()
+    attachmentDragDepthRef.current += 1
+    setIsAttachmentDropActive(true)
+  }
+
+  const handleAttachmentDragOver = (
+    event: ReactDragEvent<HTMLFormElement>
+  ): void => {
+    if (!isWorkspaceAgentAttachmentDrag(event.dataTransfer.types)) return
+    event.preventDefault()
+    event.dataTransfer.dropEffect = 'copy'
+  }
+
+  const handleAttachmentDragLeave = (): void => {
+    if (attachmentDragDepthRef.current === 0) return
+    attachmentDragDepthRef.current = Math.max(
+      0,
+      attachmentDragDepthRef.current - 1
+    )
+    if (attachmentDragDepthRef.current === 0) {
+      setIsAttachmentDropActive(false)
+    }
+  }
+
+  const handleAttachmentDrop = (
+    event: ReactDragEvent<HTMLFormElement>
+  ): void => {
+    if (!isWorkspaceAgentAttachmentDrag(event.dataTransfer.types)) return
+    event.preventDefault()
+    event.stopPropagation()
+    resetAttachmentDrag()
+    const result = resolveWorkspaceAgentAttachmentDrop({
+      data: event.dataTransfer.getData(TYLINA_WORKSPACE_ENTRY_DRAG_TYPE),
+      workspaceRootPath: descriptor?.workspaceRootPath ?? workspaceRootPath
+    })
+    if (result.status !== 'resolved') {
+      setLocalError(t(
+        result.status === 'wrong-workspace'
+          ? 'agent.attachmentWrongWorkspace'
+          : 'agent.attachmentInvalid'
+      ))
+      return
+    }
+    setPromptAttachments((current) =>
+      appendWorkspaceAgentPromptAttachment(current, result.attachment)
+    )
+    setLocalError(null)
+    window.requestAnimationFrame(() => promptRef.current?.focus())
+  }
 
   return (
     <div
@@ -326,21 +423,31 @@ export function WorkspaceAgentSurface({
         status !== 'auth-required' ? (
           <div
             className="workspaceAgentWelcome"
-            data-context={promptContext ? 'selection' : undefined}
+            data-context={hasPromptAttachments ? 'attachment' : undefined}
           >
             <span className="workspaceAgentWelcomeIcon" aria-hidden="true">
-              {promptContext
+              {singleSelectionAttachment
                 ? <IconFilePencil size={22} stroke={1.5} />
+                : hasPromptAttachments
+                  ? <IconPaperclip size={22} stroke={1.5} />
                 : <IconSparkles size={22} stroke={1.5} />}
             </span>
             <strong>
-              {promptContext ? t('agent.selectionReadyTitle') : t('agent.emptyTitle')}
+              {singleSelectionAttachment
+                ? t('agent.selectionReadyTitle')
+                : hasPromptAttachments
+                  ? t('agent.attachmentsReadyTitle')
+                  : t('agent.emptyTitle')}
             </strong>
             <p>
-              {promptContext
+              {singleSelectionAttachment
                 ? t('agent.selectionReadyDescription', {
-                    location: formatSelectionLocation(promptContext, t)
+                    location: formatSelectionLocation(singleSelectionAttachment, t)
                   })
+                : hasPromptAttachments
+                  ? t('agent.attachmentsReadyDescription', {
+                      count: promptAttachments.length
+                    })
                 : t('agent.emptyDescription')}
             </p>
           </div>
@@ -366,28 +473,37 @@ export function WorkspaceAgentSurface({
 
       <form
         className="workspaceAgentComposer"
+        data-drop-active={isAttachmentDropActive ? 'true' : undefined}
+        onDragEnter={handleAttachmentDragEnter}
+        onDragOver={handleAttachmentDragOver}
+        onDragLeave={handleAttachmentDragLeave}
+        onDrop={handleAttachmentDrop}
         onSubmit={(event: FormEvent) => {
           event.preventDefault()
           void submitPrompt()
         }}
       >
-        {promptContext ? (
-          <div className="workspaceAgentComposerContext">
-            <span className="workspaceAgentComposerContextIcon" aria-hidden="true">
-              <IconFilePencil size={14} stroke={1.7} />
-            </span>
-            <span className="workspaceAgentComposerContextText">
-              <strong>{formatSelectionLocation(promptContext, t)}</strong>
-              <small>{selectionPreview}</small>
-            </span>
-            <button
-              type="button"
-              aria-label={t('agent.removeSelectionContext')}
-              title={t('agent.removeSelectionContext')}
-              onClick={() => setPromptContext(null)}
-            >
-              <IconX size={13} stroke={1.8} aria-hidden="true" />
-            </button>
+        {isAttachmentDropActive ? (
+          <div className="workspaceAgentComposerDropHint" role="status">
+            <IconPaperclip size={15} stroke={1.7} aria-hidden="true" />
+            <span>{t('agent.attachmentDropHint')}</span>
+          </div>
+        ) : null}
+        {promptAttachments.length > 0 ? (
+          <div className="workspaceAgentComposerContexts">
+            {promptAttachments.map((attachment, index) => (
+              <AgentComposerAttachment
+                key={createAttachmentKey(attachment)}
+                attachment={attachment}
+                onRemove={() => {
+                  setPromptAttachments((current) =>
+                    current.filter((_candidate, candidateIndex) =>
+                      candidateIndex !== index
+                    )
+                  )
+                }}
+              />
+            ))}
           </div>
         ) : null}
         <textarea
@@ -400,7 +516,7 @@ export function WorkspaceAgentSurface({
             ? t('agent.authenticateFirst')
             : status === 'running' || status === 'cancelling'
               ? t('agent.draftWhileWorking')
-              : promptContext
+              : singleSelectionAttachment
                 ? t('agent.selectionPromptPlaceholder')
                 : t('agent.promptPlaceholder')}
           onChange={(event) => setPrompt(event.target.value)}
@@ -441,6 +557,63 @@ export function WorkspaceAgentSurface({
       </form>
     </div>
   )
+}
+
+function AgentComposerAttachment({
+  attachment,
+  onRemove
+}: {
+  attachment: WorkspaceAgentPromptAttachment
+  onRemove(): void
+}): JSX.Element {
+  const { t } = useI18n()
+  const isSelection = attachment.kind === 'selection'
+  const name = createWorkspacePathBasename(
+    isSelection ? attachment.filePath : attachment.path
+  ) || (isSelection ? attachment.filePath : attachment.path)
+  const detail = isSelection
+    ? createSelectionPreview(attachment.source)
+    : `${attachment.path} · ${
+        t(attachment.entryKind === 'folder'
+          ? 'agent.attachmentFolder'
+          : 'agent.attachmentFile')
+      }`
+  return (
+    <div className="workspaceAgentComposerContext" data-kind={attachment.kind}>
+      <span className="workspaceAgentComposerContextIcon" aria-hidden="true">
+        <AgentAttachmentIcon attachment={attachment} size={14} />
+      </span>
+      <span className="workspaceAgentComposerContextText">
+        <strong>
+          {isSelection ? formatSelectionLocation(attachment, t) : name}
+        </strong>
+        <small>{detail}</small>
+      </span>
+      <button
+        type="button"
+        aria-label={t('agent.removeAttachment', { name })}
+        title={t('agent.removeAttachment', { name })}
+        onClick={onRemove}
+      >
+        <IconX size={13} stroke={1.8} aria-hidden="true" />
+      </button>
+    </div>
+  )
+}
+
+function AgentAttachmentIcon({
+  attachment,
+  size
+}: {
+  attachment: WorkspaceAgentPromptAttachment | WorkspaceAgentAttachmentSummary
+  size: number
+}): JSX.Element {
+  if (attachment.kind === 'selection') {
+    return <IconFilePencil size={size} stroke={1.7} />
+  }
+  return attachment.entryKind === 'folder'
+    ? <IconFolder size={size} stroke={1.7} />
+    : <IconFile size={size} stroke={1.7} />
 }
 
 function AgentLoading({ label }: { label: string }): JSX.Element {
@@ -548,11 +721,17 @@ function AgentTranscriptItem({
         {item.role === 'user' ? (
           <div className="workspaceAgentMessageBody">
             <p>{item.text}</p>
-            {item.context ? (
-              <span className="workspaceAgentMessageContext">
-                <IconFilePencil size={12} stroke={1.7} aria-hidden="true" />
-                {formatSelectionLocation(item.context, t)}
-              </span>
+            {item.attachments.length > 0 ? (
+              <div className="workspaceAgentMessageContext">
+                {item.attachments.map((attachment) => (
+                  <span key={createAttachmentKey(attachment)}>
+                    <AgentAttachmentIcon attachment={attachment} size={12} />
+                    {attachment.kind === 'selection'
+                      ? formatSelectionLocation(attachment, t)
+                      : attachment.path}
+                  </span>
+                ))}
+              </div>
             ) : null}
           </div>
         ) : <p>{item.text}</p>}
@@ -699,4 +878,14 @@ function createSelectionPreview(source: string): string {
     lineStart = lineEnd + 1
   }
   return ''
+}
+
+function createAttachmentKey(
+  attachment: WorkspaceAgentPromptAttachment | WorkspaceAgentAttachmentSummary
+): string {
+  return attachment.kind === 'selection'
+    ? `${attachment.kind}:${attachment.filePath}:${attachment.startLine}:${
+        attachment.endLine
+      }`
+    : `${attachment.kind}:${attachment.entryKind}:${attachment.path}`
 }

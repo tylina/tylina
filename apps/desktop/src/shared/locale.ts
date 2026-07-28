@@ -138,9 +138,18 @@ const en = {
   'agent.selectionReadyTitle': 'Selection attached',
   'agent.selectionReadyDescription':
     '{location} is ready as context. Describe the result you want; nothing is sent until you submit.',
+  'agent.attachmentsReadyTitle': 'Context attached',
+  'agent.attachmentsReadyDescription':
+    '{count} workspace items are ready. Describe what the Agent should do with them.',
   'agent.selectionLocationLine': '{file} · line {line}',
   'agent.selectionLocationLines': '{file} · lines {start}–{end}',
-  'agent.removeSelectionContext': 'Remove selection context',
+  'agent.attachmentFile': 'Workspace file',
+  'agent.attachmentFolder': 'Workspace folder',
+  'agent.attachmentDropHint': 'Attach to this message',
+  'agent.removeAttachment': 'Remove {name}',
+  'agent.attachmentInvalid': 'This workspace item could not be attached.',
+  'agent.attachmentWrongWorkspace':
+    'This conversation belongs to a different workspace. Start a new conversation before attaching this item.',
   'agent.draftWhileWorking': 'Draft the next message while the Agent works…',
   'agent.authenticateFirst': 'Connect Codex before starting a task',
   'agent.send': 'Send',

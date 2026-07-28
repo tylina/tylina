@@ -6,7 +6,7 @@ import {
   createWorkspacePathRelative
 } from '../../../shared/workspace-path'
 import type {
-  WorkspaceAgentSelectionContext
+  WorkspaceAgentSelectionAttachment
 } from '../../../shared/workspace-agent'
 import type { EditorState } from '../editor/state'
 import {
@@ -24,7 +24,7 @@ export function useWorkspaceAgentSelectionBridge({
 }): {
   sourceSelection: { start: number; end: number } | null
   selectedSourceText: string | null
-  context: WorkspaceAgentSelectionContext | null
+  context: WorkspaceAgentSelectionAttachment | null
   openRequestId: number
   requestOpen(): void
 } {
@@ -88,7 +88,7 @@ export function createWorkspaceAgentSelectionContext({
   source: string
   startOffset: number
   endOffset: number
-}): WorkspaceAgentSelectionContext | null {
+}): WorkspaceAgentSelectionAttachment | null {
   if (
     !Number.isSafeInteger(startOffset) ||
     !Number.isSafeInteger(endOffset) ||

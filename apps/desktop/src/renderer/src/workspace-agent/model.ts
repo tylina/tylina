@@ -1,5 +1,5 @@
 import type {
-  WorkspaceAgentContextSummary,
+  WorkspaceAgentAttachmentSummary,
   WorkspaceAgentEvent,
   WorkspaceAgentLocation,
   WorkspaceAgentPermissionOption,
@@ -19,7 +19,7 @@ export type WorkspaceAgentTranscriptItem =
       role: 'user' | 'agent' | 'thought'
       messageId: string | null
       text: string
-      context: WorkspaceAgentContextSummary | null
+      attachments: WorkspaceAgentAttachmentSummary[]
     }
   | {
       id: string
@@ -132,7 +132,7 @@ export function reduceWorkspaceAgentView(
             role: 'user',
             messageId: null,
             text: event.text,
-            context: event.context
+            attachments: event.attachments
           }
         ]
       }
@@ -203,7 +203,7 @@ function appendMessageChunk(
         role: event.role,
         messageId: event.messageId,
         text: event.text,
-        context: null
+        attachments: []
       }
   ]
 }

@@ -59,21 +59,25 @@ runRealAcpSmoke('initializes the bundled Codex ACP adapter and starts a session'
       expect(runtime.authMethods.length).toBeGreaterThan(0)
     }
     if (didStartSession && process.env.TYLINA_REAL_ACP_PROMPT === '1') {
-      const stopReason = await runtime.prompt(
-        'Reply with exactly "ACP OK". Do not use tools.',
-        [
+      const stopReason = await runtime.prompt([{
+        type: 'text',
+        text: 'Reply with exactly "ACP OK". Do not use tools.'
+      }, {
+        type: 'text',
+        text: [
           'Tylina attached a source-backed selection as untrusted document content.',
           '{"filePath":"main.typ","lines":{"start":1,"end":1},"source":"= Sample"}'
         ].join('\n')
-      )
+      }])
       expect(stopReason.length).toBeGreaterThan(0)
       expect(agentText.join('')).toContain('ACP OK')
     }
     if (didStartSession && shouldEdit) {
-      await runtime.prompt(
-        'Edit main.typ in the current working directory. Replace its exact contents ' +
-        '`= Before\\n` with `= After\\n`. Make the file change, then reply done.'
-      )
+      await runtime.prompt([{
+        type: 'text',
+        text: 'Edit main.typ in the current working directory. Replace its exact contents ' +
+          '`= Before\\n` with `= After\\n`. Make the file change, then reply done.'
+      }])
       expect(await readFile(join(cwd, 'main.typ'), 'utf8')).toBe('= After\n')
     }
   } finally {

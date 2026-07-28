@@ -681,13 +681,15 @@ function startWorkspaceEntryDrag(
   workspace: WorkspaceSidebarWorkspace,
   item: WorkspaceSidebarTreeItem
 ): void {
-  event.dataTransfer.effectAllowed = 'move'
+  event.dataTransfer.effectAllowed = 'copyMove'
   event.dataTransfer.setData(
     TYLINA_WORKSPACE_ENTRY_DRAG_TYPE,
     createWorkspaceInternalDragData({
       rootPath: workspace.rootPath,
       path: item.path,
-      name: item.name
+      relativePath: item.relativePath,
+      name: item.name,
+      kind: item.kind
     })
   )
 }

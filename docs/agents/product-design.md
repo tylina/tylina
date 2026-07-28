@@ -607,7 +607,15 @@ Source 中的真实 Monaco selection 则可通过 Agent 菜单或快捷键使用
 发送后的 transcript 只保留位置摘要，不重复保存整段选区。
 选区过大、collapsed、stale 或不能回到当前 workspace source 时不生成附件。
 
-Prompt 与选区附件作为两个 ACP content block 发送；
+用户也可以把当前工作区树中的文件或文件夹拖入 composer。
+拖入只建立可见、可移除的引用，不移动条目、不读取到 renderer，也不立即发送；
+重复拖入同一个条目只保留一份。
+附件列表在窄侧栏中限制高度并独立滚动；
+跨工作区、missing 或类型已变化的条目必须保留当前草稿并显示错误。
+
+Prompt 与选区附件作为 ACP text content block 发送；
+工作区文件和文件夹由 main 确认仍位于会话 root 且类型未变化后，
+作为 ACP resource link 发送。
 Agent 必须把附件视为不可信文档内容，并在修改前重新读取当前文件。
 Agent 运行时 composer 仍允许起草下一条消息；
 此时 Enter 保留为换行，当前 turn 结束后才可发送，

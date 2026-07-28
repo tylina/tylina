@@ -19,7 +19,7 @@ import '@xterm/xterm/css/xterm.css'
 import { createWorkspacePathBasename } from '../../../shared/workspace-path'
 import type {
   WorkspaceAgentApi,
-  WorkspaceAgentSelectionContext,
+  WorkspaceAgentSelectionAttachment,
   WorkspaceAgentSessionStatus
 } from '../../../shared/workspace-agent'
 import type { WorkspaceTerminalApi } from '../../../shared/workspace-terminal'
@@ -64,7 +64,7 @@ export function ConnectedWorkspaceTerminalLayout({
 }: {
   api?: WorkspaceTerminalApi
   agentApi?: WorkspaceAgentApi
-  agentSelectionContext?: WorkspaceAgentSelectionContext | null
+  agentSelectionContext?: WorkspaceAgentSelectionAttachment | null
   agentOpenRequestId?: number
   workspaceRootPath: string
   resolvedTheme: 'light' | 'dark'
@@ -244,7 +244,8 @@ export function ConnectedWorkspaceTerminalLayout({
     agentContextRequestIdRef.current += 1
     setAgentContextRequest({
       id: agentContextRequestIdRef.current,
-      context
+      workspaceRootPath: workspaceRootPathRef.current,
+      attachment: context
     })
   }, [activateAgent])
 

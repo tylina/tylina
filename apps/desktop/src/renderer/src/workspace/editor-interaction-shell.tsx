@@ -7,7 +7,7 @@ import type {
 import type { WorkspaceTerminalApi } from '../../../shared/workspace-terminal'
 import type {
   WorkspaceAgentApi,
-  WorkspaceAgentSelectionContext
+  WorkspaceAgentSelectionAttachment
 } from '../../../shared/workspace-agent'
 import type { ExternalEditTransitionPreviewPatch } from '../editor/state'
 import { ConnectedWorkspaceTerminalLayout } from '../workspace-terminal/runtime'
@@ -30,7 +30,7 @@ export function EditorInteractionShell({
 }: {
   terminalApi?: WorkspaceTerminalApi
   agentApi?: WorkspaceAgentApi
-  agentSelectionContext: WorkspaceAgentSelectionContext | null
+  agentSelectionContext: WorkspaceAgentSelectionAttachment | null
   agentOpenRequestId: number
   workspaceRootPath: string
   resolvedTheme: 'light' | 'dark'

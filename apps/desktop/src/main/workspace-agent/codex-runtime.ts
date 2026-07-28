@@ -6,6 +6,7 @@ import {
   ndJsonStream,
   type AgentCapabilities,
   type AuthMethod,
+  type ContentBlock,
   type RequestPermissionRequest,
   type RequestPermissionResponse,
   type SessionUpdate,
@@ -34,7 +35,7 @@ export interface CodexAcpRuntime {
   readonly authMethods: AuthMethod[]
   authenticate(methodId: string): Promise<void>
   startSession(cwd: string): Promise<void>
-  prompt(prompt: string, context?: string | null): Promise<StopReason>
+  prompt(content: ContentBlock[]): Promise<StopReason>
   cancel(): Promise<void>
   close(): Promise<void>
 }
@@ -158,16 +159,11 @@ export async function createCodexAcpRuntime({
         }
       },
 
-      async prompt(prompt, context) {
+      async prompt(content) {
         if (!acpSessionId) throw new Error('ACP session is not ready')
         const response = await connection.agent.request(methods.agent.session.prompt, {
           sessionId: acpSessionId,
-          prompt: context
-            ? [
-                { type: 'text', text: prompt },
-                { type: 'text', text: context }
-              ]
-            : [{ type: 'text', text: prompt }]
+          prompt: content
         })
         return response.stopReason
       },

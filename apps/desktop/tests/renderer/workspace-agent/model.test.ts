@@ -12,6 +12,7 @@ import type {
 const descriptor: WorkspaceAgentSessionDescriptor = {
   id: 'local-session',
   title: 'Codex',
+  workspaceRootPath: '/workspace',
   cwd: '/workspace',
   agentName: 'Codex',
   protocolVersion: 1,

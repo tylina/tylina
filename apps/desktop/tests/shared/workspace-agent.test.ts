@@ -4,7 +4,8 @@ import {
   normalizeWorkspaceAgentId,
   normalizeWorkspaceAgentPath,
   normalizeWorkspaceAgentPrompt,
-  normalizeWorkspaceAgentSelectionContext
+  normalizeWorkspaceAgentPromptAttachments,
+  normalizeWorkspaceAgentSelectionAttachment
 } from '../../src/shared/workspace-agent'
 
 describe('workspace agent IPC values', () => {
@@ -26,8 +27,8 @@ describe('workspace agent IPC values', () => {
     expect(normalizeWorkspaceAgentPrompt('x'.repeat(64 * 1024 + 1))).toBeNull()
   })
 
-  test('accepts only bounded source-backed selection context', () => {
-    expect(normalizeWorkspaceAgentSelectionContext({
+  test('accepts only bounded source-backed selection attachments', () => {
+    expect(normalizeWorkspaceAgentSelectionAttachment({
       kind: 'selection',
       filePath: 'main.typ',
       startLine: 4,
@@ -40,26 +41,79 @@ describe('workspace agent IPC values', () => {
       endLine: 6,
       source: '= Selected\nText'
     })
-    expect(normalizeWorkspaceAgentSelectionContext({
+    expect(normalizeWorkspaceAgentSelectionAttachment({
       kind: 'selection',
       filePath: 'main.typ',
       startLine: 6,
       endLine: 4,
       source: 'invalid'
     })).toBeNull()
-    expect(normalizeWorkspaceAgentSelectionContext({
+    expect(normalizeWorkspaceAgentSelectionAttachment({
       kind: 'selection',
       filePath: '../outside.typ',
       startLine: 1,
       endLine: 1,
       source: 'invalid'
     })).toBeNull()
-    expect(normalizeWorkspaceAgentSelectionContext({
+    expect(normalizeWorkspaceAgentSelectionAttachment({
       kind: 'selection',
       filePath: 'main.typ',
       startLine: 1,
       endLine: 1,
       source: 'x'.repeat(128 * 1024 + 1)
     })).toBeNull()
+  })
+
+  test('normalizes bounded selection and workspace entry attachments as one list', () => {
+    expect(normalizeWorkspaceAgentPromptAttachments([
+      {
+        kind: 'workspace-entry',
+        path: 'chapters/one.typ',
+        entryKind: 'file'
+      },
+      {
+        kind: 'workspace-entry',
+        path: 'assets',
+        entryKind: 'folder'
+      },
+      {
+        kind: 'selection',
+        filePath: 'main.typ',
+        startLine: 1,
+        endLine: 1,
+        source: '= Selected'
+      }
+    ])).toEqual([
+      {
+        kind: 'workspace-entry',
+        path: 'chapters/one.typ',
+        entryKind: 'file'
+      },
+      {
+        kind: 'workspace-entry',
+        path: 'assets',
+        entryKind: 'folder'
+      },
+      {
+        kind: 'selection',
+        filePath: 'main.typ',
+        startLine: 1,
+        endLine: 1,
+        source: '= Selected'
+      }
+    ])
+
+    expect(normalizeWorkspaceAgentPromptAttachments([
+      {
+        kind: 'workspace-entry',
+        path: '../outside.typ',
+        entryKind: 'file'
+      }
+    ])).toBeNull()
+    expect(normalizeWorkspaceAgentPromptAttachments(new Array(25).fill({
+      kind: 'workspace-entry',
+      path: 'main.typ',
+      entryKind: 'file'
+    }))).toBeNull()
   })
 })
