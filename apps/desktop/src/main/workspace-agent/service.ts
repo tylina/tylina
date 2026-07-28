@@ -50,6 +50,7 @@ import {
   isWorkspaceAgentConfigValueAvailable,
   projectWorkspaceAgentConfigOptions
 } from './config-options'
+import { projectWorkspaceAgentCommands } from './commands'
 import {
   appendWorkspaceAgentReplayEvent,
   createWorkspaceAgentReplayBuffer,
@@ -468,6 +469,7 @@ export function createWorkspaceAgentService({
         authMethods: runtime.authMethods.flatMap(normalizeAuthMethod),
         capabilities: { ...runtime.sessionCapabilities },
         configOptions: [],
+        commands: [],
         restoration: null
       },
       owner,
@@ -768,6 +770,14 @@ function handleSessionUpdate(
         true
       )
       return
+    case 'available_commands_update':
+      session.descriptor.commands =
+        projectWorkspaceAgentCommands(update.availableCommands)
+      sendEvent(session, {
+        type: 'commands',
+        commands: session.descriptor.commands
+      })
+      return
     case 'usage_update':
       sendEvent(session, {
         type: 'usage',
@@ -876,6 +886,7 @@ function copySessionDescriptor(
     authMethods: descriptor.authMethods.map((method) => ({ ...method })),
     capabilities: { ...descriptor.capabilities },
     configOptions: [...descriptor.configOptions],
+    commands: descriptor.commands.map((command) => ({ ...command })),
     restoration: descriptor.restoration
       ? { ...descriptor.restoration }
       : null

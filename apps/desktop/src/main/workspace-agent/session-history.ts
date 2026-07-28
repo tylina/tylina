@@ -113,6 +113,15 @@ function measureWorkspaceAgentEventText(event: WorkspaceAgentEvent): number {
         (length, entry) => length + entry.content.length,
         0
       )
+    case 'commands':
+      return event.commands.reduce(
+        (length, command) =>
+          length +
+          command.name.length +
+          command.description.length +
+          (command.inputHint?.length ?? 0),
+        0
+      )
     case 'permission':
       return event.title.length
     default:

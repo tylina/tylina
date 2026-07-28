@@ -16,6 +16,7 @@ const runRealAcpSmoke = process.env.TYLINA_REAL_ACP_SMOKE === '1' ? test : test.
 runRealAcpSmoke('initializes the bundled Codex ACP adapter and starts a session', async () => {
   const cwd = await mkdtemp(join(tmpdir(), 'tylina-real-codex-acp-'))
   const agentText: string[] = []
+  const commandSnapshots: string[][] = []
   const shouldEdit = process.env.TYLINA_REAL_ACP_EDIT === '1'
   if (shouldEdit) await writeFile(join(cwd, 'main.typ'), '= Before\n')
   const adapterEntrypoint = process.env.TYLINA_REAL_ACP_ENTRYPOINT ??
@@ -27,6 +28,11 @@ runRealAcpSmoke('initializes the bundled Codex ACP adapter and starts a session'
     cwd,
     callbacks: {
       onUpdate(update) {
+        if (update.sessionUpdate === 'available_commands_update') {
+          commandSnapshots.push(update.availableCommands.map(
+            (command) => command.name
+          ))
+        }
         if (
           update.sessionUpdate === 'agent_message_chunk' &&
           update.content.type === 'text'
@@ -79,6 +85,12 @@ runRealAcpSmoke('initializes the bundled Codex ACP adapter and starts a session'
     } catch (error) {
       expect(error).toBeInstanceOf(AcpAuthenticationRequiredError)
       expect(runtime.authMethods.length).toBeGreaterThan(0)
+    }
+    if (didStartSession) {
+      await expect.poll(
+        () => commandSnapshots.at(-1),
+        { timeout: 5_000, interval: 50 }
+      ).toEqual(expect.arrayContaining(['status', 'skills']))
     }
     if (didStartSession && process.env.TYLINA_REAL_ACP_PROMPT === '1') {
       const stopReason = await runtime.prompt([{

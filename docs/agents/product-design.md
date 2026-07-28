@@ -630,6 +630,14 @@ Composer 底部只在 Agent 声明会话配置时显示紧凑摘要。
 Agent 未声明配置时不显示空入口；
 旧 Agent 只有在缺少新配置能力时才回退到 legacy mode。
 
+Agent 声明非空 commands 快照时，Composer 左侧显示紧凑的 `/` 入口；
+没有 commands 时不显示空按钮或不可用菜单。
+从空 prompt 输入 `/` 或点击入口后，面板按 Agent 给出的顺序显示名称、说明和可选 input hint，
+并支持继续输入筛选、方向键、Enter 与 Escape。
+选择命令只生成 `/<name> ` 草稿并保持 Composer 焦点，不自动发送或启动任务；
+已有普通草稿不能被命令入口覆盖。
+Agent 更新 commands 时，面板把它视为完整快照，并自然显示其中由 Agent 暴露的 Skills。
+
 会话按流式正文、可折叠思考、计划、工具调用和权限请求分层显示。
 只有视图原本接近末尾时才跟随新内容；
 用户向上阅读后不能被 token、工具状态或文件变化强制滚回底部。

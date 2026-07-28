@@ -217,6 +217,12 @@ const en = {
   'agent.attachmentWrongWorkspace':
     'This conversation belongs to a different workspace. Start a new conversation before attaching this item.',
   'agent.attachWorkspaceItem': 'Attach workspace item',
+  'agent.commands': 'Commands and skills',
+  'agent.commandsProvidedBy': 'Provided by {agent}',
+  'agent.openCommands': 'Browse Agent commands',
+  'agent.commandsRequireEmptyPrompt': 'Commands start an empty prompt',
+  'agent.commandNoResults': 'No commands match this prompt',
+  'agent.commandArguments': 'Arguments: {hint}',
   'agent.attachmentPickerTitle': 'Workspace',
   'agent.attachmentPickerHint': 'Choose more than one',
   'agent.attachmentSearch': 'Search workspace',

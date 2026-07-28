@@ -1,5 +1,6 @@
 import type {
   WorkspaceAgentAttachmentSummary,
+  WorkspaceAgentCommand,
   WorkspaceAgentEvent,
   WorkspaceAgentLocation,
   WorkspaceAgentPermissionOption,
@@ -53,6 +54,7 @@ export interface WorkspaceAgentViewState {
   error: string | null
   stopReason: string | null
   configOptions: WorkspaceAgentSessionConfigOption[]
+  commands: WorkspaceAgentCommand[]
   restoration: WorkspaceAgentSessionRestoration | null
   plan: WorkspaceAgentPlanEntry[]
   usage: {
@@ -84,6 +86,7 @@ export function createWorkspaceAgentViewState(
     error: null,
     stopReason: null,
     configOptions: descriptor.configOptions,
+    commands: descriptor.commands,
     restoration: descriptor.restoration,
     plan: [],
     usage: null,
@@ -129,6 +132,8 @@ export function reduceWorkspaceAgentView(
       }
     case 'config-options':
       return { ...nextBase, configOptions: event.options }
+    case 'commands':
+      return { ...nextBase, commands: event.commands }
     case 'session-restoration':
       return { ...nextBase, restoration: event.restoration }
     case 'user-message':

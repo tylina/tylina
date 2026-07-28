@@ -44,6 +44,12 @@ export interface WorkspaceAgentSessionRestoration {
   truncated: boolean
 }
 
+export interface WorkspaceAgentCommand {
+  name: string
+  description: string
+  inputHint: string | null
+}
+
 export interface WorkspaceAgentSessionDescriptor {
   id: string
   agentId: string
@@ -56,6 +62,7 @@ export interface WorkspaceAgentSessionDescriptor {
   authMethods: WorkspaceAgentAuthMethod[]
   capabilities: WorkspaceAgentSessionCapabilities
   configOptions: WorkspaceAgentSessionConfigOption[]
+  commands: WorkspaceAgentCommand[]
   restoration: WorkspaceAgentSessionRestoration | null
 }
 
@@ -251,6 +258,10 @@ export type WorkspaceAgentEvent =
   | (WorkspaceAgentEventBase & {
       type: 'config-options'
       options: WorkspaceAgentSessionConfigOption[]
+    })
+  | (WorkspaceAgentEventBase & {
+      type: 'commands'
+      commands: WorkspaceAgentCommand[]
     })
   | (WorkspaceAgentEventBase & {
       type: 'session-restoration'

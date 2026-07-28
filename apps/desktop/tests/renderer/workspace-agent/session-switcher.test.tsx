@@ -177,6 +177,7 @@ function createDescriptor(id: string) {
       resumeSession: true
     },
     configOptions: [],
+    commands: [],
     restoration: null
   }
 }

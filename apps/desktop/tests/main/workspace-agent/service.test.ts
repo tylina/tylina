@@ -408,6 +408,52 @@ describe('workspace agent service', () => {
     })
   })
 
+  test('keeps the latest authoritative command snapshot in descriptor and events', async () => {
+    const fixture = createFixture()
+    fixture.runtime.startSession.mockImplementation(async () => {
+      fixture.callbacks.onUpdate({
+        sessionUpdate: 'available_commands_update',
+        availableCommands: [{
+          name: 'review',
+          description: 'Review the current document.',
+          input: { hint: 'optional instructions' }
+        }]
+      })
+      return {
+        sessionId: 'acp-session',
+        restoration: 'new',
+        source: 'none',
+        configOptions: []
+      }
+    })
+
+    const descriptor = await fixture.service.create(fixture.owner, {
+      workspaceRootPath
+    })
+    expect(descriptor.commands).toEqual([{
+      name: 'review',
+      description: 'Review the current document.',
+      inputHint: 'optional instructions'
+    }])
+
+    fixture.callbacks.onUpdate({
+      sessionUpdate: 'available_commands_update',
+      availableCommands: [{
+        name: 'status',
+        description: 'Show session status.',
+        input: null
+      }]
+    })
+    expect(readEvents(fixture.owner).at(-1)).toMatchObject({
+      type: 'commands',
+      commands: [{
+        name: 'status',
+        description: 'Show session status.',
+        inputHint: null
+      }]
+    })
+  })
+
   test('lists only validated sessions from the current ACP workspace', async () => {
     const fixture = createFixture()
     const descriptor = await fixture.service.create(fixture.owner, {

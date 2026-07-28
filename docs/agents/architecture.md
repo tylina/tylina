@@ -163,10 +163,16 @@ renderer 卸载、窗口销毁与 app quit 必须清理该 owner 的全部 live 
 窗口销毁与 app quit 必须取消待处理 permission，并清理仍存活的 Agent。
 
 ACP `session/update` 在 main 被收窄为正文/思考文本、计划、usage、
-工具 title/kind/status/location 和 session 状态；
+available commands、工具 title/kind/status/location 和 session 状态；
 raw input、raw output、完整 diff bytes 与协议扩展 metadata 不跨 renderer boundary。
 Permission 只接受当前 session、当前 request 和 Agent 实际提供的 option id；
 取消 turn 或关闭 session 必须返回 ACP `cancelled`，不能留下悬空 request。
+
+`available_commands_update` 是当前 session 的完整能力快照。
+Main 限制命令数量和各字段长度，拒绝无效名称，并移除协议扩展 metadata；
+最新快照同时保存在 session descriptor 中，避免会话建立期间的通知时序丢失。
+Renderer 只显示 Agent 实际声明的名称、说明与 input hint；
+后续快照完整替换旧状态，不能按 Agent 名称补造 commands 或 Skills。
 
 ACP initialize 明确声明客户端支持 boolean session config。
 Main 持有 Agent 返回的完整配置状态，并只向 renderer 投影有界的 select、分组 select 与 boolean 模型；

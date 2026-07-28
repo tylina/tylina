@@ -55,6 +55,10 @@ import {
   type WorkspaceAgentDocumentContext
 } from './document-context-model'
 import {
+  useWorkspaceAgentCommandPicker,
+  WorkspaceAgentCommandPicker
+} from './command-picker'
+import {
   reduceWorkspaceAgentView
 } from './model'
 import {
@@ -447,6 +451,18 @@ export function WorkspaceAgentSurface({
   const canPrompt = status === 'ready'
   const canCompose =
     status === 'ready' || status === 'running' || status === 'cancelling'
+  const commandPicker = useWorkspaceAgentCommandPicker({
+    sessionId: activeSessionId,
+    commands: view?.commands ?? [],
+    prompt,
+    disabled: !canCompose,
+    inputRef: promptRef,
+    setPrompt,
+    onOpen: () => setIsAttachmentPickerOpen(false)
+  })
+  useEffect(() => {
+    if (commandPicker.isOpen) setIsAttachmentPickerOpen(false)
+  }, [commandPicker.isOpen])
   const sessionWorkspaceRootPath =
     descriptor?.workspaceRootPath ?? workspaceRootPath
   const isSessionForCurrentWorkspace =
@@ -739,6 +755,15 @@ export function WorkspaceAgentSurface({
           void submitPrompt()
         }}
       >
+        {commandPicker.isOpen && descriptor ? (
+          <WorkspaceAgentCommandPicker
+            commands={commandPicker.filteredCommands}
+            activeIndex={commandPicker.activeIndex}
+            agentName={descriptor.agentName}
+            onActiveIndexChange={commandPicker.setActiveIndex}
+            onSelect={commandPicker.selectCommand}
+          />
+        ) : null}
         {isAttachmentDropActive ? (
           <div className="workspaceAgentComposerDropHint" role="status">
             <IconPaperclip size={15} stroke={1.7} aria-hidden="true" />
@@ -788,23 +813,55 @@ export function WorkspaceAgentSurface({
             ))}
           </div>
         ) : null}
-        <button
-          type="button"
-          className="workspaceAgentAttach"
-          data-agent-attachment-picker-trigger
-          aria-expanded={isAttachmentPickerOpen}
-          aria-label={t('agent.attachWorkspaceItem')}
-          title={t('agent.attachWorkspaceItem')}
-          disabled={!canCompose || !isSessionForCurrentWorkspace}
-          onClick={() => setIsAttachmentPickerOpen((current) => !current)}
-        >
-          <IconPaperclip size={16} stroke={1.7} aria-hidden="true" />
-        </button>
+        <div className="workspaceAgentComposerLeading">
+          {view?.commands.length ? (
+            <button
+              type="button"
+              className="workspaceAgentCommandTrigger"
+              data-agent-command-trigger
+              aria-controls={commandPicker.pickerId}
+              aria-expanded={commandPicker.isOpen}
+              aria-label={t('agent.openCommands')}
+              title={commandPicker.canOpen
+                ? t('agent.openCommands')
+                : t('agent.commandsRequireEmptyPrompt')}
+              disabled={!commandPicker.canOpen}
+              onClick={commandPicker.open}
+            >
+              <span aria-hidden="true">/</span>
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className="workspaceAgentAttach"
+            data-agent-attachment-picker-trigger
+            aria-expanded={isAttachmentPickerOpen}
+            aria-label={t('agent.attachWorkspaceItem')}
+            title={t('agent.attachWorkspaceItem')}
+            disabled={!canCompose || !isSessionForCurrentWorkspace}
+            onClick={() => setIsAttachmentPickerOpen((current) => !current)}
+          >
+            <IconPaperclip size={16} stroke={1.7} aria-hidden="true" />
+          </button>
+        </div>
         <textarea
           ref={promptRef}
           value={prompt}
           rows={1}
           disabled={!canCompose}
+          role={view?.commands.length ? 'combobox' : undefined}
+          aria-autocomplete={view?.commands.length ? 'list' : undefined}
+          aria-haspopup={view?.commands.length ? 'listbox' : undefined}
+          aria-controls={commandPicker.isOpen
+            ? commandPicker.pickerId
+            : undefined}
+          aria-expanded={commandPicker.isOpen}
+          aria-activedescendant={
+            commandPicker.isOpen &&
+            commandPicker.filteredCommands[commandPicker.activeIndex]
+              ? `${commandPicker.pickerId}-option-${commandPicker.activeIndex}`
+              : undefined
+          }
           aria-label={t('agent.promptPlaceholder')}
           placeholder={status === 'auth-required'
             ? t('agent.authenticateFirst')
@@ -813,8 +870,9 @@ export function WorkspaceAgentSurface({
               : singleSelectionAttachment
                 ? t('agent.selectionPromptPlaceholder')
                 : t('agent.promptPlaceholder')}
-          onChange={(event) => setPrompt(event.target.value)}
+          onChange={(event) => commandPicker.updatePrompt(event.target.value)}
           onKeyDown={(event: ReactKeyboardEvent<HTMLTextAreaElement>) => {
+            if (commandPicker.handlePromptKeyDown(event)) return
             if (
               event.key !== 'Enter' ||
               event.shiftKey ||

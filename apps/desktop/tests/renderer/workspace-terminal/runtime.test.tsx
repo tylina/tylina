@@ -441,6 +441,7 @@ function createAgentApiFixture(): {
             resumeSession: true
           },
           configOptions: [],
+          commands: [],
           restoration: null
         }
       }),

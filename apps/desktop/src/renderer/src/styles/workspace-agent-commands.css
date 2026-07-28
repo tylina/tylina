@@ -1,0 +1,200 @@
+.workspaceAgentComposer {
+  position: relative;
+}
+
+.workspaceAgentComposerLeading {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-bottom: 1px;
+}
+
+.workspaceAgentComposerLeading .workspaceAgentAttach {
+  margin-bottom: 0;
+}
+
+.workspaceAgentCommandTrigger {
+  display: inline-grid;
+  width: 28px;
+  height: 30px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  color: var(--tylina-text-muted);
+  font: inherit;
+  font-size: 17px;
+  line-height: 1;
+  background: transparent;
+  cursor: pointer;
+}
+
+.workspaceAgentCommandTrigger:hover:not(:disabled),
+.workspaceAgentCommandTrigger[aria-expanded='true'] {
+  color: var(--tylina-accent);
+  background: color-mix(in srgb, var(--tylina-accent) 8%, transparent);
+}
+
+.workspaceAgentCommandTrigger:disabled {
+  color: var(--tylina-text-faint);
+  cursor: default;
+}
+
+.workspaceAgentCommandTrigger:focus-visible {
+  outline: 1px solid var(--tylina-border-focus);
+  outline-offset: 1px;
+}
+
+.workspaceAgentCommandPicker {
+  position: absolute;
+  z-index: 12;
+  right: -1px;
+  bottom: calc(100% + 7px);
+  left: -1px;
+  display: grid;
+  min-height: 92px;
+  max-height: min(328px, 48vh);
+  overflow: hidden;
+  border: 0.5px solid var(--tylina-border);
+  border-radius: 11px;
+  background: var(--tylina-surface-raised);
+  box-shadow:
+    0 14px 36px rgb(0 0 0 / 14%),
+    0 2px 8px rgb(0 0 0 / 8%);
+}
+
+.workspaceAgentCommandPickerHeader {
+  display: grid;
+  min-width: 0;
+  min-height: 45px;
+  grid-template-columns: 28px minmax(0, 1fr);
+  align-items: center;
+  gap: 7px;
+  padding: 7px 9px;
+  border-bottom: 0.5px solid var(--tylina-border-subtle);
+}
+
+.workspaceAgentCommandPickerHeader > span:first-child {
+  display: inline-grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border-radius: 8px;
+  color: var(--tylina-accent);
+  background: color-mix(in srgb, var(--tylina-accent) 9%, transparent);
+}
+
+.workspaceAgentCommandPickerHeader > span:last-child {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.workspaceAgentCommandPickerHeader strong,
+.workspaceAgentCommandPickerHeader small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspaceAgentCommandPickerHeader strong {
+  color: var(--tylina-text-secondary);
+  font-size: 10px;
+  font-weight: 620;
+}
+
+.workspaceAgentCommandPickerHeader small {
+  color: var(--tylina-text-faint);
+  font-size: 8px;
+}
+
+.workspaceAgentCommandResults {
+  min-height: 0;
+  padding: 5px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--tylina-scrollbar) transparent;
+  scrollbar-width: thin;
+}
+
+.workspaceAgentCommandResults > button {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  grid-template-columns: 27px minmax(0, 1fr);
+  align-items: center;
+  gap: 7px;
+  padding: 5px 7px 5px 5px;
+  border: 0;
+  border-radius: 8px;
+  color: var(--tylina-text);
+  text-align: left;
+  background: transparent;
+  cursor: pointer;
+}
+
+.workspaceAgentCommandResults > button[data-active='true'] {
+  background: color-mix(in srgb, var(--tylina-accent) 9%, var(--tylina-surface));
+}
+
+.workspaceAgentCommandResults > button:focus-visible {
+  outline: 1px solid var(--tylina-border-focus);
+  outline-offset: -1px;
+}
+
+.workspaceAgentCommandMark {
+  display: inline-grid;
+  width: 27px;
+  height: 27px;
+  place-items: center;
+  align-self: start;
+  border-radius: 7px;
+  color: var(--tylina-accent);
+  font-size: 14px;
+  background: color-mix(in srgb, var(--tylina-accent) 8%, transparent);
+}
+
+.workspaceAgentCommandText {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.workspaceAgentCommandText strong,
+.workspaceAgentCommandText small,
+.workspaceAgentCommandText em {
+  overflow: hidden;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspaceAgentCommandText strong {
+  color: var(--tylina-text);
+  font-size: 10px;
+  font-weight: 620;
+}
+
+.workspaceAgentCommandText small {
+  color: var(--tylina-text-muted);
+  font-size: 8.5px;
+}
+
+.workspaceAgentCommandText em {
+  color: var(--tylina-text-faint);
+  font-size: 8px;
+  font-style: normal;
+}
+
+.workspaceAgentCommandResults > p {
+  display: grid;
+  min-height: 52px;
+  place-items: center;
+  margin: 0;
+  padding: 10px;
+  color: var(--tylina-text-faint);
+  font-size: 9px;
+  text-align: center;
+}

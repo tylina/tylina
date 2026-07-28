@@ -25,6 +25,7 @@ const descriptor: WorkspaceAgentSessionDescriptor = {
     resumeSession: true
   },
   configOptions: [],
+  commands: [],
   restoration: null
 }
 
@@ -131,6 +132,32 @@ describe('workspace agent view model', () => {
     expect(state.configOptions).toEqual([
       expect.objectContaining({ id: 'model', currentValue: 'deep' })
     ])
+  })
+
+  test('replaces the advertised command snapshot without transcript changes', () => {
+    let state = createWorkspaceAgentViewState({
+      ...descriptor,
+      commands: [{
+        name: 'status',
+        description: 'Show status.',
+        inputHint: null
+      }]
+    })
+    state = apply(state, {
+      type: 'commands',
+      commands: [{
+        name: '$touying',
+        description: 'Create slides.',
+        inputHint: 'topic'
+      }]
+    }, 1)
+
+    expect(state.commands).toEqual([{
+      name: '$touying',
+      description: 'Create slides.',
+      inputHint: 'topic'
+    }])
+    expect(state.transcript).toEqual([])
   })
 
   test('replays restored user messages and restoration provenance', () => {
