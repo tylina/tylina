@@ -55,6 +55,16 @@ export const SKILLS_EN = {
     'Draft or improve a structured, evidence-aware report.',
   'agent.skill.write-report.prompt':
     'Create a coherent report for this goal and audience: ',
+  'agent.skill.write-academic-paper.title': 'Write an academic paper',
+  'agent.skill.write-academic-paper.description':
+    'Develop evidence-aligned claims, structure, citations, and presentation.',
+  'agent.skill.write-academic-paper.prompt':
+    'Create or improve an academic paper for this contribution and audience: ',
+  'agent.skill.write-assignment.title': 'Write an assignment',
+  'agent.skill.write-assignment.description':
+    'Create clear coursework with explicit objectives, requirements, and structure.',
+  'agent.skill.write-assignment.prompt':
+    'Create or improve an assignment for these learners and objectives: ',
   'agent.skill.touying-slides.title': 'Create Touying slides',
   'agent.skill.touying-slides.description':
     'Build focused slides using the workspace theme and conventions.',
@@ -135,6 +145,14 @@ export const SKILLS_ZH: Record<SkillsTranslationKey, string> = {
   'agent.skill.write-report.title': '撰写报告',
   'agent.skill.write-report.description': '起草或改进结构清晰、重视依据的报告。',
   'agent.skill.write-report.prompt': '为以下目标和读者撰写一份完整报告：',
+  'agent.skill.write-academic-paper.title': '撰写学术论文',
+  'agent.skill.write-academic-paper.description':
+    '围绕证据组织论点、结构、引用与读者呈现。',
+  'agent.skill.write-academic-paper.prompt': '为以下贡献与读者撰写或改进学术论文：',
+  'agent.skill.write-assignment.title': '撰写作业',
+  'agent.skill.write-assignment.description':
+    '围绕明确的学习目标、要求与结构设计课程作业。',
+  'agent.skill.write-assignment.prompt': '为以下学习者与目标撰写或改进课程作业：',
   'agent.skill.touying-slides.title': '创建 Touying 幻灯片',
   'agent.skill.touying-slides.description': '沿用当前工作区的主题与约定制作聚焦的幻灯片。',
   'agent.skill.touying-slides.prompt': '为以下主题创建一份清晰的 Touying 演示文稿：',

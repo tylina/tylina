@@ -73,6 +73,20 @@ export const WORKSPACE_AGENT_SKILLS: WorkspaceAgentSkillPresentation[] = [{
   promptKey: 'agent.skill.write-report.prompt',
   rank: { blank: 1, insertion: 2, selection: 7, document: 5 }
 }, {
+  id: 'write-academic-paper',
+  icon: 'academic',
+  titleKey: 'agent.skill.write-academic-paper.title',
+  descriptionKey: 'agent.skill.write-academic-paper.description',
+  promptKey: 'agent.skill.write-academic-paper.prompt',
+  rank: { blank: 3, insertion: 5, selection: 7, document: 3 }
+}, {
+  id: 'write-assignment',
+  icon: 'report',
+  titleKey: 'agent.skill.write-assignment.title',
+  descriptionKey: 'agent.skill.write-assignment.description',
+  promptKey: 'agent.skill.write-assignment.prompt',
+  rank: { blank: 4, insertion: 4, selection: 7, document: 6 }
+}, {
   id: 'touying-slides',
   icon: 'slides',
   titleKey: 'agent.skill.touying-slides.title',

@@ -39,6 +39,12 @@ describe('workspace Agent Skill picker', () => {
       target: 'selection',
       translate: (key) => translate('en', key)
     }).map((skill) => skill.id)).toEqual(['review-math-proof'])
+
+    expect(filterWorkspaceAgentSkills({
+      query: 'assignment',
+      target: 'blank',
+      translate: (key) => translate('en', key)
+    }).map((skill) => skill.id)).toEqual(['write-assignment'])
   })
 
   test('selects one Skill by keyboard without starting a task', () => {
