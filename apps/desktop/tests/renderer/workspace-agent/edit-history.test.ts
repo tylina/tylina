@@ -90,6 +90,77 @@ describe('workspace Agent edit history', () => {
     )
   })
 
+  test('opens the exact History version for a multi-file edit', async () => {
+    const baseline = snapshot('= Before\n', 1)
+    baseline.files['/workspace/notes.typ'] = '= Notes before\n'
+    const final = snapshot('= After\n', 2)
+    final.files['/workspace/notes.typ'] = '= Notes after\n'
+    const recorded = {
+      ...entry('2000-bbbbbbbbbbbb', '= After\n', true),
+      changes: [{
+        path: '/workspace/main.typ',
+        kind: 'modified' as const,
+        addedLines: 1,
+        removedLines: 1
+      }, {
+        path: '/workspace/notes.typ',
+        kind: 'modified' as const,
+        addedLines: 1,
+        removedLines: 1
+      }],
+      agentEdits: [{
+        agentId: 'bundled-codex',
+        agentSessionId: 'acp-session',
+        toolCallId: 'tool-1',
+        filePath: '/workspace/notes.typ'
+      }]
+    }
+    const onReviewTarget = vi.fn()
+    const coordinator = new WorkspaceAgentEditHistoryCoordinator({
+      record: vi.fn()
+        .mockResolvedValueOnce(entry('1000-aaaaaaaaaaaa', '', true))
+        .mockResolvedValueOnce(recorded),
+      onReviewTarget
+    })
+    const event = toolEvent({
+      status: 'in_progress',
+      sequence: 1
+    })
+    event.locations = [
+      { path: 'notes.typ', line: 1 },
+      { path: 'main.typ', line: 1 }
+    ]
+
+    coordinator.updateWorkspaceSnapshot(baseline, true)
+    coordinator.handleEvent(
+      event,
+      '/workspace',
+      'bundled-codex',
+      'acp-session'
+    )
+    coordinator.updateWorkspaceSnapshot(final, true)
+    coordinator.handleEvent(
+      { ...event, status: 'completed', sequence: 2 },
+      '/workspace',
+      'bundled-codex',
+      'acp-session'
+    )
+    await flushPromises()
+
+    expect(onReviewTarget).toHaveBeenCalledWith(
+      createWorkspaceAgentToolHistoryKey(
+        'bundled-codex',
+        'acp-session',
+        'tool-1'
+      ),
+      {
+        rootPath: '/workspace',
+        entryId: recorded.id,
+        filePath: '/workspace/notes.typ'
+      }
+    )
+  })
+
   test('does not guess when the start event, changed location, or exclusivity is missing', async () => {
     const record = vi.fn().mockResolvedValue(
       entry('1000-aaaaaaaaaaaa', '= Snapshot\n', true)
@@ -218,7 +289,7 @@ function toolEvent({
   toolCallId?: string
   status: 'in_progress' | 'completed'
   sequence: number
-}): WorkspaceAgentEvent {
+}): Extract<WorkspaceAgentEvent, { type: 'tool-call' }> {
   return {
     type: 'tool-call',
     sessionId: 'agent-1',
