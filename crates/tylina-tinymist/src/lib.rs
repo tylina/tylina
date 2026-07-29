@@ -108,6 +108,10 @@ const MAX_PNG_PPI: f64 = 288.0;
 const MAX_PNG_DIMENSION: u32 = 16_384;
 const MAX_PNG_PIXELS: u64 = 16_000_000;
 const MAX_PNG_BYTES: usize = 16 * 1024 * 1024;
+const MAX_PNG_OVERVIEW_PAGES: usize = 8;
+const MAX_PNG_OVERVIEW_PPI: f64 = 72.0;
+const MAX_PNG_OVERVIEW_PIXELS: u64 = 4_500_000;
+const MAX_PNG_OVERVIEW_BASE64_BYTES: usize = 16 * 1024 * 1024;
 
 #[derive(Debug)]
 struct SpanResolution {
@@ -169,26 +173,20 @@ impl CompiledMappingSnapshot {
             width: page.frame.width().to_pt(),
             height: page.frame.height().to_pt(),
         };
-        let pixel_per_pt = (ppi / 72.0) as f32;
-        let pixel_width = (pixel_per_pt * page_size.width as f32).round().max(1.0) as u32;
-        let pixel_height = (pixel_per_pt * page_size.height as f32).round().max(1.0) as u32;
-        if pixel_width > MAX_PNG_DIMENSION || pixel_height > MAX_PNG_DIMENSION {
-            return Err(SourceMappingError::new(format!(
-                "PNG render size {pixel_width}x{pixel_height} exceeds the {MAX_PNG_DIMENSION} pixel dimension limit"
-            )));
-        }
-        let pixel_count = u64::from(pixel_width) * u64::from(pixel_height);
-        if pixel_count > MAX_PNG_PIXELS {
-            return Err(SourceMappingError::new(format!(
-                "PNG render size {pixel_width}x{pixel_height} exceeds the {MAX_PNG_PIXELS} pixel limit"
-            )));
-        }
+        let (pixel_width, pixel_height) = png_dimensions(page_size, ppi)?;
 
         let options = typst_render::RenderOptions {
             pixel_per_pt: (ppi / 72.0).into(),
             ..Default::default()
         };
         let pixmap = typst_render::render(page, &options);
+        if pixmap.width() != pixel_width || pixmap.height() != pixel_height {
+            return Err(SourceMappingError::new(format!(
+                "PNG renderer returned {}x{} pixels instead of {pixel_width}x{pixel_height}",
+                pixmap.width(),
+                pixmap.height()
+            )));
+        }
         let png = pixmap
             .encode_png()
             .map_err(|err| SourceMappingError::new(format!("failed to encode PNG: {err}")))?;
@@ -206,6 +204,70 @@ impl CompiledMappingSnapshot {
             pixel_height: pixmap.height(),
             ppi,
             png_base64: STANDARD.encode(png),
+        })
+    }
+
+    pub fn render_png_overview(
+        &self,
+        start_page_index: usize,
+        page_count: usize,
+        ppi: f64,
+    ) -> Result<RenderedPngOverview, SourceMappingError> {
+        if !(1..=MAX_PNG_OVERVIEW_PAGES).contains(&page_count) {
+            return Err(SourceMappingError::new(format!(
+                "PNG overview page count must be between 1 and {MAX_PNG_OVERVIEW_PAGES}"
+            )));
+        }
+        if !ppi.is_finite() || !(MIN_PNG_PPI..=MAX_PNG_OVERVIEW_PPI).contains(&ppi) {
+            return Err(SourceMappingError::new(format!(
+                "PNG overview PPI must be between {MIN_PNG_PPI:.0} and {MAX_PNG_OVERVIEW_PPI:.0}"
+            )));
+        }
+        let doc = self.paged_document()?;
+        let total_page_count = doc.pages().len();
+        if start_page_index >= total_page_count {
+            return Err(SourceMappingError::new(format!(
+                "overview start page index {start_page_index} is out of range for {total_page_count} pages"
+            )));
+        }
+        let end_page_index = start_page_index
+            .saturating_add(page_count)
+            .min(total_page_count);
+        let mut aggregate_pixels = 0_u64;
+        for page in &doc.pages()[start_page_index..end_page_index] {
+            let page_size = PageSize {
+                width: page.frame.width().to_pt(),
+                height: page.frame.height().to_pt(),
+            };
+            let (width, height) = png_dimensions(page_size, ppi)?;
+            aggregate_pixels = aggregate_pixels
+                .checked_add(u64::from(width) * u64::from(height))
+                .ok_or_else(|| SourceMappingError::new("PNG overview pixel budget overflow"))?;
+            if aggregate_pixels > MAX_PNG_OVERVIEW_PIXELS {
+                return Err(SourceMappingError::new(format!(
+                    "PNG overview exceeds the {MAX_PNG_OVERVIEW_PIXELS} aggregate pixel limit"
+                )));
+            }
+        }
+
+        let mut pages = Vec::with_capacity(end_page_index - start_page_index);
+        let mut aggregate_base64_bytes = 0_usize;
+        for page_index in start_page_index..end_page_index {
+            let page = self.render_png_page(page_index, ppi)?;
+            aggregate_base64_bytes = aggregate_base64_bytes
+                .checked_add(page.png_base64.len())
+                .ok_or_else(|| SourceMappingError::new("PNG overview byte budget overflow"))?;
+            if aggregate_base64_bytes > MAX_PNG_OVERVIEW_BASE64_BYTES {
+                return Err(SourceMappingError::new(format!(
+                    "PNG overview exceeds the {MAX_PNG_OVERVIEW_BASE64_BYTES} base64 byte limit"
+                )));
+            }
+            pages.push(page);
+        }
+
+        Ok(RenderedPngOverview {
+            total_page_count,
+            pages,
         })
     }
 
@@ -798,4 +860,22 @@ impl CompiledMappingSnapshot {
             is_text_like,
         })
     }
+}
+
+fn png_dimensions(page_size: PageSize, ppi: f64) -> Result<(u32, u32), SourceMappingError> {
+    let pixel_per_pt = (ppi / 72.0) as f32;
+    let pixel_width = (pixel_per_pt * page_size.width as f32).round().max(1.0) as u32;
+    let pixel_height = (pixel_per_pt * page_size.height as f32).round().max(1.0) as u32;
+    if pixel_width > MAX_PNG_DIMENSION || pixel_height > MAX_PNG_DIMENSION {
+        return Err(SourceMappingError::new(format!(
+            "PNG render size {pixel_width}x{pixel_height} exceeds the {MAX_PNG_DIMENSION} pixel dimension limit"
+        )));
+    }
+    let pixel_count = u64::from(pixel_width) * u64::from(pixel_height);
+    if pixel_count > MAX_PNG_PIXELS {
+        return Err(SourceMappingError::new(format!(
+            "PNG render size {pixel_width}x{pixel_height} exceeds the {MAX_PNG_PIXELS} pixel limit"
+        )));
+    }
+    Ok((pixel_width, pixel_height))
 }

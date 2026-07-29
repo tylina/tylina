@@ -41,6 +41,17 @@ pub(super) fn rendered_png_page_response(
     })
 }
 
+pub(super) fn rendered_png_overview_response(
+    snapshot: &CompiledMappingSnapshot,
+    start_page_index: usize,
+    page_count: usize,
+    ppi: f64,
+) -> Result<SidecarResponse, Box<dyn Error>> {
+    Ok(SidecarResponse::RenderedPngOverview {
+        png_overview: snapshot.render_png_overview(start_page_index, page_count, ppi)?,
+    })
+}
+
 pub(super) fn prepare_source_edit_response(
     source: &str,
     start_offset: usize,

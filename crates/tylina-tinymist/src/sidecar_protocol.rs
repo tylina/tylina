@@ -6,9 +6,10 @@ use tylina_tinymist::{
     DocumentProgressiveInput, DocumentReuseItem, DocumentSetupModel, DocumentTarget,
     DocumentTargetContext, LinkEditorInspection, LinkEditorModel, MarkdownPastePlan,
     MathConversionMode, MathPlacement, MermaidEditorInspection, MermaidEditorModel,
-    PackagePrefixModel, PagePoint, RenderedPngPage, RenderedSelectionBox, RenderedSvgPage,
-    SourceCommandKind, SourceCommandPlan, SourceEditPlan, SourceRange, TableEditorInspection,
-    TableEditorModel, TheorionBlockKind, TheorionVariant, WorkspaceValidation,
+    PackagePrefixModel, PagePoint, RenderedPngOverview, RenderedPngPage, RenderedSelectionBox,
+    RenderedSvgPage, SourceCommandKind, SourceCommandPlan, SourceEditPlan, SourceRange,
+    TableEditorInspection, TableEditorModel, TheorionBlockKind, TheorionVariant,
+    WorkspaceValidation,
 };
 
 #[derive(Debug, Deserialize)]
@@ -74,6 +75,14 @@ pub(crate) enum QueryInput {
     RenderPngPage {
         #[serde(rename = "pageIndex")]
         page_index: usize,
+        ppi: f64,
+    },
+    #[serde(rename = "renderPngOverview")]
+    RenderPngOverview {
+        #[serde(rename = "startPageIndex")]
+        start_page_index: usize,
+        #[serde(rename = "pageCount")]
+        page_count: usize,
         ppi: f64,
     },
     #[serde(rename = "bibliographyEntries")]
@@ -405,6 +414,10 @@ pub(crate) enum SidecarResponse {
     RenderedPngPage {
         #[serde(rename = "pngPage")]
         png_page: RenderedPngPage,
+    },
+    RenderedPngOverview {
+        #[serde(rename = "pngOverview")]
+        png_overview: RenderedPngOverview,
     },
     BibliographyEntries {
         #[serde(rename = "bibliographyEntries")]

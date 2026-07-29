@@ -75,6 +75,13 @@ pub struct RenderedPngPage {
     pub png_base64: String,
 }
 
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RenderedPngOverview {
+    pub total_page_count: usize,
+    pub pages: Vec<RenderedPngPage>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BibliographyEntry {

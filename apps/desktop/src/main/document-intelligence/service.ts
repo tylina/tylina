@@ -22,6 +22,7 @@ import type {
 } from '@tylina/document-intelligence'
 import {
   createTinymistSidecarClient,
+  type RenderedPngOverview,
   type RenderedPngPage
 } from '@tylina/document-intelligence/node'
 
@@ -96,6 +97,12 @@ export interface DocumentIntelligenceService {
     pageIndex: number
     ppi: number
   }): Promise<RenderedPngPage>
+  renderPngOverview(request: {
+    workspace: WorkspaceState
+    startPageIndex: number
+    pageCount: number
+    ppi: number
+  }): Promise<RenderedPngOverview>
   bibliographyEntries(request: BibliographyEntriesRequest): Promise<BibliographyEntry[]>
   documentNodes(request: DocumentNodesRequest): Promise<DocumentNode[]>
   documentReuseItems(request: DocumentReuseItemsRequest): Promise<DocumentReuseItem[]>
@@ -199,6 +206,10 @@ export function createDocumentIntelligenceService(
 
     async renderPngPage(request) {
       return client.renderPngPage(request)
+    },
+
+    async renderPngOverview(request) {
+      return client.renderPngOverview(request)
     },
 
     async bibliographyEntries(request) {

@@ -293,6 +293,11 @@ fn run_query(
         QueryInput::RenderPngPage { page_index, ppi } => {
             rendered_png_page_response(snapshot, page_index, ppi)
         }
+        QueryInput::RenderPngOverview {
+            start_page_index,
+            page_count,
+            ppi,
+        } => rendered_png_overview_response(snapshot, start_page_index, page_count, ppi),
         QueryInput::BibliographyEntries => {
             let bibliography_entries = snapshot.bibliography_entries()?;
             Ok(SidecarResponse::BibliographyEntries {
@@ -786,6 +791,16 @@ impl ServeSession {
             QueryInput::RenderPngPage { page_index, ppi } => {
                 rendered_png_page_response(self.current_snapshot()?, page_index, ppi)
             }
+            QueryInput::RenderPngOverview {
+                start_page_index,
+                page_count,
+                ppi,
+            } => rendered_png_overview_response(
+                self.current_snapshot()?,
+                start_page_index,
+                page_count,
+                ppi,
+            ),
             QueryInput::CompileToIncrementalSvgFrame {
                 full,
                 document_target_probe,

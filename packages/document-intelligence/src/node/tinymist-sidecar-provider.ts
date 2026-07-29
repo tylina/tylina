@@ -70,6 +70,7 @@ import {
   expectRenderedSelectionBoxes,
   expectRenderedSelectionBoxGroups,
   expectRenderedPngPage,
+  expectRenderedPngOverview,
   expectRenderedSvgPages,
   expectTableEditorInspection,
   expectTheoremInsertionInspection,
@@ -145,6 +146,11 @@ export interface RenderedPngPage {
   pngBase64: string
 }
 
+export interface RenderedPngOverview {
+  totalPageCount: number
+  pages: RenderedPngPage[]
+}
+
 export interface TinymistSidecarProviderOptions {
   command: string
   args?: string[]
@@ -163,6 +169,11 @@ export interface TinymistSidecarClientOptions {
 export interface TinymistSidecarProvider extends DocumentIntelligenceProvider {
   compileToSvgPages(): Promise<RenderedSvgPage[]>
   renderPngPage(request: { pageIndex: number; ppi: number }): Promise<RenderedPngPage>
+  renderPngOverview(request: {
+    startPageIndex: number
+    pageCount: number
+    ppi: number
+  }): Promise<RenderedPngOverview>
   bibliographyEntries(): Promise<BibliographyEntry[]>
   documentNodes(request: DocumentNodesRequest): Promise<DocumentNode[]>
   documentReuseItems(request: DocumentReuseItemsRequest): Promise<DocumentReuseItem[]>
@@ -224,6 +235,12 @@ export interface TinymistSidecarClient {
     pageIndex: number
     ppi: number
   }): Promise<RenderedPngPage>
+  renderPngOverview(request: {
+    workspace: WorkspaceState
+    startPageIndex: number
+    pageCount: number
+    ppi: number
+  }): Promise<RenderedPngOverview>
   bibliographyEntries(request: { workspace: WorkspaceState }): Promise<BibliographyEntry[]>
   documentNodes(request: {
     workspace: WorkspaceState
@@ -382,6 +399,14 @@ export function createTinymistSidecarProvider(
         ...request
       })
       return expectRenderedPngPage(response)
+    },
+
+    async renderPngOverview(request) {
+      const response = await runQuery({
+        kind: 'renderPngOverview',
+        ...request
+      })
+      return expectRenderedPngOverview(response, request)
     },
 
     async bibliographyEntries() {
@@ -661,6 +686,20 @@ export function createTinymistSidecarClient(
         ppi
       })
       return expectRenderedPngPage(response)
+    },
+
+    async renderPngOverview({ workspace, startPageIndex, pageCount, ppi }) {
+      const response = await runQuery(workspace, {
+        kind: 'renderPngOverview',
+        startPageIndex,
+        pageCount,
+        ppi
+      })
+      return expectRenderedPngOverview(response, {
+        startPageIndex,
+        pageCount,
+        ppi
+      })
     },
 
     async bibliographyEntries({ workspace }) {

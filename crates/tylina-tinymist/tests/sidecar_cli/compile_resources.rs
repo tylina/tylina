@@ -43,6 +43,46 @@ fn sidecar_renders_real_svg_pages_with_page_metadata() {
 }
 
 #[test]
+fn sidecar_renders_a_bounded_png_page_overview() {
+    let rendered = run_sidecar(json!({
+        "workspace": {
+            "rootPath": "/workspace",
+            "mainFilePath": MAIN_FILE,
+            "files": [{
+                "path": MAIN_FILE,
+                "contents": "#set page(width: 144pt, height: 72pt, margin: 8pt)\nFirst.\n#pagebreak()\nSecond.\n#pagebreak()\nThird.\n"
+            }]
+        },
+        "query": {
+            "kind": "renderPngOverview",
+            "startPageIndex": 1,
+            "pageCount": 8,
+            "ppi": 48
+        }
+    }));
+
+    let overview = &rendered["pngOverview"];
+    assert_eq!(overview["totalPageCount"], 3);
+    let pages = overview["pages"]
+        .as_array()
+        .expect("sidecar should return overview pages");
+    assert_eq!(pages.len(), 2);
+    assert_eq!(pages[0]["pageIndex"], 1);
+    assert_eq!(pages[1]["pageIndex"], 2);
+    for page in pages {
+        assert_eq!(page["ppi"].as_f64(), Some(48.0));
+        let png = STANDARD
+            .decode(
+                page["pngBase64"]
+                    .as_str()
+                    .expect("overview page should include base64 PNG"),
+            )
+            .expect("overview image should be valid base64");
+        assert!(png.starts_with(b"\x89PNG\r\n\x1a\n"));
+    }
+}
+
+#[test]
 fn sidecar_compiles_workspace_svg_resources_used_by_image() {
     let rendered = run_sidecar(json!({
         "workspace": {

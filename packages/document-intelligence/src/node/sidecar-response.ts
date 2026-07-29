@@ -61,6 +61,11 @@ export interface RenderedPngPageResponseItem {
   pngBase64: string
 }
 
+export interface RenderedPngOverviewResponse {
+  totalPageCount: number
+  pages: RenderedPngPageResponseItem[]
+}
+
 export function expectWorkspaceValidation(
   workspace: WorkspaceState,
   response: unknown
@@ -745,20 +750,85 @@ export function expectRenderedPngPage(response: unknown): RenderedPngPageRespons
   if (!isRecord(response) || !isRecord(response.pngPage)) {
     throw new Error('Tinymist sidecar response did not include a rendered PNG page')
   }
-  const page = response.pngPage
+  return expectRenderedPngPageValue(response.pngPage)
+}
+
+export function expectRenderedPngOverview(
+  response: unknown,
+  expected: { startPageIndex: number; pageCount: number; ppi: number }
+): RenderedPngOverviewResponse {
+  if (!isRecord(response) || !isRecord(response.pngOverview)) {
+    throw new Error('Tinymist sidecar response did not include a rendered PNG overview')
+  }
+  const overview = response.pngOverview
+  const totalPageCount = overview.totalPageCount
   if (
-    !Number.isInteger(page.pageIndex) ||
-    !isRecord(page.pageSize) ||
-    !Number.isFinite(page.pageSize.width) ||
-    !Number.isFinite(page.pageSize.height) ||
-    !Number.isInteger(page.pixelWidth) ||
-    !Number.isInteger(page.pixelHeight) ||
-    !Number.isFinite(page.ppi) ||
-    typeof page.pngBase64 !== 'string'
+    typeof totalPageCount !== 'number' ||
+    !Number.isInteger(totalPageCount) ||
+    totalPageCount < 1 ||
+    !Array.isArray(overview.pages) ||
+    overview.pages.length < 1 ||
+    overview.pages.length > 8
+  ) {
+    throw new Error('Tinymist sidecar returned an invalid rendered PNG overview')
+  }
+  const pages = overview.pages.map(expectRenderedPngPageValue)
+  if (pages.some((page, index) =>
+    page.pageIndex >= totalPageCount ||
+    (index > 0 && page.pageIndex !== pages[index - 1].pageIndex + 1)
+  ) ||
+    pages[0].pageIndex !== expected.startPageIndex ||
+    pages.length > expected.pageCount ||
+    pages.some((page) => page.ppi !== expected.ppi)
+  ) {
+    throw new Error('Tinymist sidecar returned invalid PNG overview page indexes')
+  }
+  return {
+    totalPageCount,
+    pages
+  }
+}
+
+function expectRenderedPngPageValue(
+  page: unknown
+): RenderedPngPageResponseItem {
+  if (!isRecord(page)) {
+    throw new Error('Tinymist sidecar returned an invalid rendered PNG page')
+  }
+  const { pageIndex, pageSize, pixelWidth, pixelHeight, ppi, pngBase64 } = page
+  if (
+    typeof pageIndex !== 'number' ||
+    !Number.isInteger(pageIndex) ||
+    pageIndex < 0 ||
+    !isRecord(pageSize) ||
+    typeof pageSize.width !== 'number' ||
+    !Number.isFinite(pageSize.width) ||
+    pageSize.width <= 0 ||
+    typeof pageSize.height !== 'number' ||
+    !Number.isFinite(pageSize.height) ||
+    pageSize.height <= 0 ||
+    typeof pixelWidth !== 'number' ||
+    !Number.isInteger(pixelWidth) ||
+    pixelWidth < 1 ||
+    typeof pixelHeight !== 'number' ||
+    !Number.isInteger(pixelHeight) ||
+    pixelHeight < 1 ||
+    typeof ppi !== 'number' ||
+    !Number.isFinite(ppi) ||
+    ppi <= 0 ||
+    typeof pngBase64 !== 'string' ||
+    pngBase64.length < 1
   ) {
     throw new Error('Tinymist sidecar returned an invalid rendered PNG page')
   }
-  return page as unknown as RenderedPngPageResponseItem
+  return {
+    pageIndex,
+    pageSize: { width: pageSize.width, height: pageSize.height },
+    pixelWidth,
+    pixelHeight,
+    ppi,
+    pngBase64
+  }
 }
 
 export function expectIncrementalSvgFrame(
