@@ -40,10 +40,6 @@
 
 ## P1: Lens 与 Invisible Parts
 
-### Lens lifecycle
-
-- [ ] Lens error 复用克制的文档错误位置，不在编辑器下方堆显眼面板。
-
 ### Lens UI 与语言能力
 
 - [ ] 用真实 inline math、code、reference、label、figure、Theorion 和 CeTZ 样例验收 lens viewport placement、尺寸、焦点和浮动按钮。

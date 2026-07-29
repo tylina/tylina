@@ -78,7 +78,6 @@ export interface SourceLensController {
   sourceLensLanguageContext: ReturnType<typeof createSourceLensLanguageContextForDraft>
   hasSourceLensPreviewDraft: boolean
   canCommitSourceLensDraft: boolean
-  sourceLensError: string | null
   openSourceLensDraft(triggerDraft: SourceLensDraft): void
   openPendingAnchoredSourceLensTrigger(key: PendingAnchoredSourceLensTriggerKey): boolean
   openLabelTriggerSourceLens(): boolean
@@ -166,9 +165,6 @@ export function useSourceLensController({
   })
   const hasFailedSourceLensPreviewDraft =
     hasSourceLensPreviewDraft && editorState.compileStatus === 'failed'
-  const sourceLensError = hasFailedSourceLensPreviewDraft
-    ? editorState.compileError
-    : null
 
   useEffect(() => {
     const request = documentSelectionActivationRequest
@@ -924,7 +920,6 @@ export function useSourceLensController({
     sourceLensLanguageContext,
     hasSourceLensPreviewDraft,
     canCommitSourceLensDraft,
-    sourceLensError,
     openSourceLensDraft,
     openPendingAnchoredSourceLensTrigger,
     openLabelTriggerSourceLens,
