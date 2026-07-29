@@ -8,6 +8,7 @@ use reflexo_vec2svg::IncrSvgDocServer;
 use serde_json::Value;
 use tylina_tinymist::{
     CompiledMappingSnapshot, MemoryWorkspace, PageHit, TinymistSourceMapper, TinymistSourceSession,
+    WorkspaceValidation,
 };
 
 mod incremental_svg_frame;
@@ -19,7 +20,7 @@ use incremental_svg_frame::{create_full_current_frame_from_delta, create_increme
 use query_responses::*;
 use sidecar_protocol::{
     IncrementalSvgFrame, QueryInput, RenderedHitResolutionMode, ServeRequest, ServeResponse,
-    SidecarRequest, SidecarResponse, WorkspaceInput, WorkspaceValidation,
+    SidecarRequest, SidecarResponse, WorkspaceInput,
 };
 use workspace_input::{decode_resource_bytes, workspace_source};
 
@@ -261,11 +262,12 @@ fn run_request(request: SidecarRequest) -> Result<SidecarResponse, Box<dyn Error
         );
     }
     let workspace = create_memory_workspace(request.workspace)?;
-    let snapshot = TinymistSourceMapper::compile(workspace);
     if matches!(&request.query, QueryInput::ValidateWorkspace) {
-        return Ok(workspace_validation_response(snapshot.as_ref().map(|_| ())));
+        let validation = TinymistSourceMapper::validate(workspace)
+            .unwrap_or_else(|err| WorkspaceValidation::failed(err.to_string()));
+        return Ok(workspace_validation_response(validation));
     }
-    let snapshot = snapshot?;
+    let snapshot = TinymistSourceMapper::compile(workspace)?;
     run_query(&snapshot, request.query, source_revision)
 }
 fn run_serve_request(session: &mut ServeSession, request: ServeRequest) -> ServeResponse {
@@ -285,10 +287,7 @@ fn run_query(
 ) -> Result<SidecarResponse, Box<dyn Error>> {
     match query {
         QueryInput::ValidateWorkspace => Ok(SidecarResponse::WorkspaceValidation {
-            workspace_validation: WorkspaceValidation {
-                valid: true,
-                error: None,
-            },
+            workspace_validation: WorkspaceValidation::valid(),
         }),
         QueryInput::CompileToSvgPages => rendered_svg_pages_response(snapshot),
         QueryInput::RenderPngPage { page_index, ppi } => {
@@ -783,14 +782,21 @@ impl ServeSession {
         }
         if matches!(&query, QueryInput::ValidateWorkspace) {
             let validation = match self.sync_workspace(workspace) {
-                Ok(()) => self.current_snapshot().map(|_| ()),
-                Err(err) => Err(err),
+                Ok(()) => {
+                    let (validation, snapshot) = self
+                        .session
+                        .as_mut()
+                        .expect("session should exist")
+                        .compile_with_validation();
+                    self.snapshot = snapshot;
+                    self.dirty = false;
+                    validation
+                }
+                Err(err) => WorkspaceValidation::failed(err.to_string()),
             };
             return Ok(workspace_validation_response(validation));
         }
-
         self.sync_workspace(workspace)?;
-
         match query {
             QueryInput::ValidateWorkspace => {
                 unreachable!("workspace validation is resolved before the query match")

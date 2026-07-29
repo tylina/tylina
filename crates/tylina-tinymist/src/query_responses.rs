@@ -3,7 +3,7 @@ use std::error::Error;
 use tylina_tinymist::{
     CompiledMappingSnapshot, DocumentFunctionArgumentMutation, DocumentProgressiveInput,
     MarkdownMathBindings, MathConversionMode, MathPlacement, SourceCommandKind, TheorionBlockKind,
-    TinymistSourceMapper, convert_markdown_to_typst_with_mode, document_nodes,
+    TinymistSourceMapper, WorkspaceValidation, convert_markdown_to_typst_with_mode, document_nodes,
     document_reuse_items, plan_markdown_paste, prepare_content_paste_with_mode,
     prepare_document_node_duplicate, prepare_document_node_hierarchy_change,
     prepare_document_node_move, prepare_document_reuse_insertion,
@@ -12,29 +12,15 @@ use tylina_tinymist::{
 
 use super::{
     create_memory_workspace,
-    sidecar_protocol::{
-        QueryInput, SidecarResponse, TheoremInsertionInspection, WorkspaceInput,
-        WorkspaceValidation,
-    },
+    sidecar_protocol::{QueryInput, SidecarResponse, TheoremInsertionInspection, WorkspaceInput},
     workspace_input::workspace_source,
 };
 
-pub(super) fn workspace_validation_response<E: std::fmt::Display>(
-    result: Result<(), E>,
+pub(super) fn workspace_validation_response(
+    workspace_validation: WorkspaceValidation,
 ) -> SidecarResponse {
-    match result {
-        Ok(()) => SidecarResponse::WorkspaceValidation {
-            workspace_validation: WorkspaceValidation {
-                valid: true,
-                error: None,
-            },
-        },
-        Err(err) => SidecarResponse::WorkspaceValidation {
-            workspace_validation: WorkspaceValidation {
-                valid: false,
-                error: Some(err.to_string()),
-            },
-        },
+    SidecarResponse::WorkspaceValidation {
+        workspace_validation,
     }
 }
 

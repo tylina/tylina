@@ -8,7 +8,7 @@ use tylina_tinymist::{
     MathConversionMode, MathPlacement, MermaidEditorInspection, MermaidEditorModel,
     PackagePrefixModel, PagePoint, RenderedPngPage, RenderedSelectionBox, RenderedSvgPage,
     SourceCommandKind, SourceCommandPlan, SourceEditPlan, SourceRange, TableEditorInspection,
-    TableEditorModel, TheorionBlockKind, TheorionVariant,
+    TableEditorModel, TheorionBlockKind, TheorionVariant, WorkspaceValidation,
 };
 
 #[derive(Debug, Deserialize)]
@@ -481,14 +481,6 @@ pub(crate) enum SidecarResponse {
         #[serde(rename = "linkEditorInspection")]
         link_editor_inspection: Option<LinkEditorInspection>,
     },
-}
-
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct WorkspaceValidation {
-    pub(crate) valid: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) error: Option<String>,
 }
 
 #[derive(Debug, Serialize)]

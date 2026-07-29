@@ -103,6 +103,79 @@ pub struct SourceRange {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub enum WorkspaceDiagnosticSeverity {
+    Error,
+    Warning,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkspaceDiagnosticPosition {
+    /// Zero-based UTF-16 source offset.
+    pub offset: usize,
+    /// Zero-based source line.
+    pub line: usize,
+    /// Zero-based UTF-16 column.
+    pub column: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkspaceDiagnosticRange {
+    pub file_path: String,
+    pub start: WorkspaceDiagnosticPosition,
+    pub end: WorkspaceDiagnosticPosition,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkspaceDiagnostic {
+    pub severity: WorkspaceDiagnosticSeverity,
+    pub message: String,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub hints: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub range: Option<WorkspaceDiagnosticRange>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkspaceValidation {
+    pub valid: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub diagnostics: Vec<WorkspaceDiagnostic>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub diagnostic_count: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub diagnostics_truncated: Option<bool>,
+}
+
+impl WorkspaceValidation {
+    pub fn valid() -> Self {
+        Self {
+            valid: true,
+            error: None,
+            diagnostics: Vec::new(),
+            diagnostic_count: None,
+            diagnostics_truncated: None,
+        }
+    }
+
+    pub fn failed(error: impl Into<String>) -> Self {
+        Self {
+            valid: false,
+            error: Some(error.into()),
+            diagnostics: Vec::new(),
+            diagnostic_count: None,
+            diagnostics_truncated: None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub enum DocumentNodeKind {
     Heading,
     Paragraph,

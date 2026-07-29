@@ -544,6 +544,33 @@ export interface IncrementalSvgFrame {
 export interface WorkspaceValidation {
   valid: boolean
   error?: string
+  diagnostics?: WorkspaceDiagnostic[]
+  diagnosticCount?: number
+  diagnosticsTruncated?: boolean
+}
+
+export type WorkspaceDiagnosticSeverity = 'error' | 'warning'
+
+export interface WorkspaceDiagnosticPosition {
+  /** Zero-based UTF-16 source offset. */
+  offset: number
+  /** Zero-based source line. */
+  line: number
+  /** Zero-based UTF-16 column. */
+  column: number
+}
+
+export interface WorkspaceDiagnosticRange {
+  filePath: string
+  start: WorkspaceDiagnosticPosition
+  end: WorkspaceDiagnosticPosition
+}
+
+export interface WorkspaceDiagnostic {
+  severity: WorkspaceDiagnosticSeverity
+  message: string
+  hints?: string[]
+  range?: WorkspaceDiagnosticRange
 }
 
 export type SourceRangeResolution =

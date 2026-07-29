@@ -17,7 +17,11 @@ import type {
   SourceRange,
   TableEditorInspection,
   TheoremInsertionInspection,
-  WorkspaceState
+  WorkspaceDiagnostic,
+  WorkspaceDiagnosticPosition,
+  WorkspaceDiagnosticRange,
+  WorkspaceState,
+  WorkspaceValidation
 } from '../index'
 import { DOCUMENT_NODE_KINDS, TABLE_EDITOR_ISSUE_CODES, TABLE_PRESETS } from '../index'
 import {
@@ -57,10 +61,10 @@ export interface RenderedPngPageResponseItem {
   pngBase64: string
 }
 
-export function expectWorkspaceValidation(response: unknown): {
-  valid: boolean
-  error?: string
-} {
+export function expectWorkspaceValidation(
+  workspace: WorkspaceState,
+  response: unknown
+): WorkspaceValidation {
   if (
     !isRecord(response) ||
     !isRecord(response.workspaceValidation) ||
@@ -70,13 +74,112 @@ export function expectWorkspaceValidation(response: unknown): {
   ) {
     throw new Error('Tinymist sidecar response did not include workspace validation')
   }
+  const validation = response.workspaceValidation
+  const diagnostics = validation.diagnostics === undefined
+    ? []
+    : expectWorkspaceDiagnostics(workspace, validation.diagnostics)
+  const diagnosticCount = validation.diagnosticCount
+  if (
+    diagnosticCount !== undefined &&
+    (typeof diagnosticCount !== 'number' ||
+      !Number.isInteger(diagnosticCount) ||
+      diagnosticCount < diagnostics.length)
+  ) {
+    throw new Error('Tinymist sidecar returned an invalid diagnostic count')
+  }
+  const diagnosticsTruncated = validation.diagnosticsTruncated
+  if (
+    diagnosticsTruncated !== undefined &&
+    typeof diagnosticsTruncated !== 'boolean'
+  ) {
+    throw new Error('Tinymist sidecar returned invalid diagnostic truncation metadata')
+  }
+  const error = typeof validation.error === 'string'
+    ? validation.error
+    : undefined
 
   return {
-    valid: response.workspaceValidation.valid,
-    ...(response.workspaceValidation.error
-      ? { error: response.workspaceValidation.error }
+    valid: validation.valid as boolean,
+    ...(error ? { error } : {}),
+    ...(diagnostics.length > 0 ? { diagnostics } : {}),
+    ...(diagnosticCount !== undefined
+      ? { diagnosticCount }
+      : {}),
+    ...(diagnosticsTruncated !== undefined
+      ? { diagnosticsTruncated }
       : {})
   }
+}
+
+function expectWorkspaceDiagnostics(
+  workspace: WorkspaceState,
+  value: unknown
+): WorkspaceDiagnostic[] {
+  if (!Array.isArray(value)) {
+    throw new Error('Tinymist sidecar returned invalid workspace diagnostics')
+  }
+  return value.map((diagnostic) => {
+    if (
+      !isRecord(diagnostic) ||
+      (diagnostic.severity !== 'error' && diagnostic.severity !== 'warning') ||
+      typeof diagnostic.message !== 'string' ||
+      (diagnostic.hints !== undefined &&
+        (!Array.isArray(diagnostic.hints) ||
+          diagnostic.hints.some((hint) => typeof hint !== 'string'))) ||
+      (diagnostic.range !== undefined && !isRecord(diagnostic.range))
+    ) {
+      throw new Error('Tinymist sidecar returned an invalid workspace diagnostic')
+    }
+    return {
+      severity: diagnostic.severity,
+      message: diagnostic.message,
+      ...(diagnostic.hints?.length ? { hints: [...diagnostic.hints] as string[] } : {}),
+      ...(diagnostic.range
+        ? { range: expectWorkspaceDiagnosticRange(workspace, diagnostic.range) }
+        : {})
+    }
+  })
+}
+
+function expectWorkspaceDiagnosticRange(
+  workspace: WorkspaceState,
+  value: Record<string, unknown>
+): WorkspaceDiagnosticRange {
+  const filePath = value.filePath
+  if (
+    typeof filePath !== 'string' ||
+    (!workspace.files[filePath] && !workspace.filePaths?.includes(filePath)) ||
+    !isRecord(value.start) ||
+    !isRecord(value.end)
+  ) {
+    throw new Error('Tinymist sidecar returned an invalid diagnostic source range')
+  }
+  const start = expectWorkspaceDiagnosticPosition(value.start)
+  const end = expectWorkspaceDiagnosticPosition(value.end)
+  if (end.offset < start.offset) {
+    throw new Error('Tinymist sidecar returned an inverted diagnostic source range')
+  }
+  return { filePath, start, end }
+}
+
+function expectWorkspaceDiagnosticPosition(
+  value: Record<string, unknown>
+): WorkspaceDiagnosticPosition {
+  const { offset, line, column } = value
+  if (
+    typeof offset !== 'number' ||
+    !Number.isInteger(offset) ||
+    offset < 0 ||
+    typeof line !== 'number' ||
+    !Number.isInteger(line) ||
+    line < 0 ||
+    typeof column !== 'number' ||
+    !Number.isInteger(column) ||
+    column < 0
+  ) {
+    throw new Error('Tinymist sidecar returned an invalid diagnostic source position')
+  }
+  return { offset, line, column }
 }
 
 export function expectTheoremInsertionInspection(

@@ -1,7 +1,10 @@
 import { describe, expect, test } from 'vitest'
 
 import { createWorkspaceState } from '../index'
-import { convertDocumentTargetResponse } from './sidecar-response'
+import {
+  convertDocumentTargetResponse,
+  expectWorkspaceValidation
+} from './sidecar-response'
 
 describe('Tinymist sidecar response paths', () => {
   test('accepts the exact canonical Draft path returned by the provider', () => {
@@ -50,5 +53,49 @@ describe('Tinymist sidecar response paths', () => {
         }
       }
     })?.range.filePath).toBe(mainFilePath)
+  })
+
+  test('accepts diagnostics for exact filesystem-backed workspace paths', () => {
+    const mainFilePath = '/workspace/main.typ'
+    const chapterPath = '/workspace/chapter.typ'
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      rootAccess: 'filesystem',
+      filePaths: [mainFilePath, chapterPath],
+      files: { [mainFilePath]: '#include "chapter.typ"' }
+    })
+
+    expect(expectWorkspaceValidation(workspace, {
+      workspaceValidation: {
+        valid: false,
+        error: 'compile failed',
+        diagnostics: [{
+          severity: 'error',
+          message: 'unknown variable',
+          hints: ['check the spelling'],
+          range: {
+            filePath: chapterPath,
+            start: { offset: 4, line: 1, column: 1 },
+            end: { offset: 11, line: 1, column: 8 }
+          }
+        }],
+        diagnosticCount: 1
+      }
+    })).toEqual({
+      valid: false,
+      error: 'compile failed',
+      diagnostics: [{
+        severity: 'error',
+        message: 'unknown variable',
+        hints: ['check the spelling'],
+        range: {
+          filePath: chapterPath,
+          start: { offset: 4, line: 1, column: 1 },
+          end: { offset: 11, line: 1, column: 8 }
+        }
+      }],
+      diagnosticCount: 1
+    })
   })
 })

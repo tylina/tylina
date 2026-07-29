@@ -1,11 +1,12 @@
 use std::{
     collections::HashMap,
-    path::Path,
+    path::{Path, PathBuf},
     sync::{Arc, Mutex, OnceLock},
 };
 
 use crate::{
-    MemoryWorkspace, SourceMappingError,
+    MemoryWorkspace, SourceMappingError, WorkspaceDiagnostic, WorkspaceDiagnosticPosition,
+    WorkspaceDiagnosticRange, WorkspaceDiagnosticSeverity, WorkspaceValidation,
     rendered::RenderedSourceCoverage,
     world,
     world::{TylinaCompilerFeat, TylinaUniverse},
@@ -17,15 +18,25 @@ use tinymist_world::{
     vfs::mock::MockWorkspace,
 };
 use typst::{
+    World, WorldExt,
+    diag::Severity,
     foundations::Bytes,
-    syntax::{FileId, Source},
+    syntax::{DiagSpan, FileId, Source},
 };
+
+const MAX_WORKSPACE_DIAGNOSTICS: usize = 512;
+const MAX_DIAGNOSTIC_MESSAGE_BYTES: usize = 16 * 1024;
+const MAX_DIAGNOSTIC_HINT_BYTES: usize = 4 * 1024;
+const MAX_DIAGNOSTIC_HINTS: usize = 16;
+const MAX_COMPILATION_ERROR_BYTES: usize = 32 * 1024;
+const MAX_COMPILATION_ERROR_MESSAGES: usize = 32;
 
 pub struct TinymistSourceMapper;
 
 pub struct TinymistSourceSession {
     workspace: MockWorkspace,
     universe: TylinaUniverse,
+    workspace_root: PathBuf,
     protocol_source_paths: HashMap<std::path::PathBuf, String>,
     latest_success_doc: Option<TypstDocument>,
 }
@@ -42,10 +53,16 @@ impl TinymistSourceMapper {
     ) -> Result<CompiledMappingSnapshot, SourceMappingError> {
         TinymistSourceSession::new(workspace)?.compile()
     }
+
+    pub fn validate(workspace: MemoryWorkspace) -> Result<WorkspaceValidation, SourceMappingError> {
+        let mut session = TinymistSourceSession::new(workspace)?;
+        Ok(session.compile_with_validation().0)
+    }
 }
 
 impl TinymistSourceSession {
     pub fn new(workspace: MemoryWorkspace) -> Result<Self, SourceMappingError> {
+        let workspace_root = workspace.root_path.clone();
         let main_file = workspace.main_file.clone();
         let allow_workspace_disk = workspace.allow_workspace_disk;
         let mut builder = MockWorkspace::builder(workspace.root_path);
@@ -67,6 +84,7 @@ impl TinymistSourceSession {
         Ok(Self {
             workspace: mock_workspace,
             universe,
+            workspace_root,
             protocol_source_paths,
             latest_success_doc: None,
         })
@@ -108,6 +126,19 @@ impl TinymistSourceSession {
     }
 
     pub fn compile(&mut self) -> Result<CompiledMappingSnapshot, SourceMappingError> {
+        let (validation, snapshot) = self.compile_with_validation();
+        snapshot.ok_or_else(|| {
+            SourceMappingError::new(
+                validation
+                    .error
+                    .unwrap_or_else(|| "failed to compile Typst source".to_owned()),
+            )
+        })
+    }
+
+    pub fn compile_with_validation(
+        &mut self,
+    ) -> (WorkspaceValidation, Option<CompiledMappingSnapshot>) {
         let graph = WorldComputeGraph::new(CompileSnapshot {
             id: ProjectInsId::PRIMARY,
             signal: CompileSignal {
@@ -119,19 +150,6 @@ impl TinymistSourceSession {
             success_doc: self.latest_success_doc.clone(),
         });
         let artifact = CompiledArtifact::from_graph(graph.clone(), false);
-
-        if artifact.has_errors() {
-            let diagnostics = artifact
-                .diagnostics()
-                .map(|diag| diag.message.to_string())
-                .collect::<Vec<_>>()
-                .join("; ");
-            return Err(SourceMappingError::new(format!(
-                "failed to compile Typst source: {diagnostics}"
-            )));
-        }
-
-        self.latest_success_doc = artifact.doc.clone();
         let protocol_source_paths = self
             .protocol_source_paths
             .iter()
@@ -143,13 +161,146 @@ impl TinymistSourceSession {
                     .map(|source| (source.id(), protocol_path.clone()))
             })
             .collect();
+        let validation =
+            workspace_validation(&artifact, &protocol_source_paths, &self.workspace_root);
 
-        Ok(CompiledMappingSnapshot {
-            artifact,
-            protocol_source_paths,
-            rendered_source_coverage: Mutex::new(HashMap::new()),
-        })
+        if !validation.valid {
+            return (validation, None);
+        }
+
+        self.latest_success_doc = artifact.doc.clone();
+
+        (
+            validation,
+            Some(CompiledMappingSnapshot {
+                artifact,
+                protocol_source_paths,
+                rendered_source_coverage: Mutex::new(HashMap::new()),
+            }),
+        )
     }
+}
+
+fn workspace_validation(
+    artifact: &CompiledArtifact<TylinaCompilerFeat>,
+    protocol_source_paths: &HashMap<FileId, String>,
+    workspace_root: &Path,
+) -> WorkspaceValidation {
+    let diagnostic_count = artifact.diagnostics().count();
+    let diagnostics = artifact
+        .diagnostics()
+        .take(MAX_WORKSPACE_DIAGNOSTICS)
+        .map(|diagnostic| WorkspaceDiagnostic {
+            severity: match diagnostic.severity {
+                Severity::Error => WorkspaceDiagnosticSeverity::Error,
+                Severity::Warning => WorkspaceDiagnosticSeverity::Warning,
+            },
+            message: bounded_text(&diagnostic.message, MAX_DIAGNOSTIC_MESSAGE_BYTES),
+            hints: diagnostic
+                .hints
+                .iter()
+                .take(MAX_DIAGNOSTIC_HINTS)
+                .map(|hint| bounded_text(&hint.v, MAX_DIAGNOSTIC_HINT_BYTES))
+                .collect(),
+            range: std::iter::once(diagnostic.span)
+                .chain(
+                    diagnostic
+                        .trace
+                        .iter()
+                        .map(|trace| DiagSpan::from(trace.span)),
+                )
+                .find_map(|span| {
+                    diagnostic_range(artifact, protocol_source_paths, workspace_root, span)
+                }),
+        })
+        .collect();
+    let valid = !artifact.has_errors();
+    let diagnostics_truncated = diagnostic_count > MAX_WORKSPACE_DIAGNOSTICS
+        || artifact
+            .diagnostics()
+            .take(MAX_WORKSPACE_DIAGNOSTICS)
+            .any(|diagnostic| {
+                diagnostic.message.len() > MAX_DIAGNOSTIC_MESSAGE_BYTES
+                    || diagnostic.hints.len() > MAX_DIAGNOSTIC_HINTS
+                    || diagnostic
+                        .hints
+                        .iter()
+                        .any(|hint| hint.v.len() > MAX_DIAGNOSTIC_HINT_BYTES)
+            });
+
+    WorkspaceValidation {
+        valid,
+        error: (!valid).then(|| compilation_error(artifact)),
+        diagnostics,
+        diagnostic_count: (diagnostic_count > 0).then_some(diagnostic_count),
+        diagnostics_truncated: diagnostics_truncated.then_some(true),
+    }
+}
+
+fn diagnostic_range(
+    artifact: &CompiledArtifact<TylinaCompilerFeat>,
+    protocol_source_paths: &HashMap<FileId, String>,
+    workspace_root: &Path,
+    span: DiagSpan,
+) -> Option<WorkspaceDiagnosticRange> {
+    let file_id = span.id()?;
+    let source = artifact.world().source(file_id).ok()?;
+    let range = artifact.world().range(span)?;
+    let file_path = match protocol_source_paths.get(&file_id) {
+        Some(path) => path.clone(),
+        None => {
+            let path = artifact.world().path_for_id(file_id).ok()?.to_err().ok()?;
+            if !path.starts_with(workspace_root) {
+                return None;
+            }
+            path.to_string_lossy().into_owned()
+        }
+    };
+
+    Some(WorkspaceDiagnosticRange {
+        file_path,
+        start: diagnostic_position(&source, range.start)?,
+        end: diagnostic_position(&source, range.end)?,
+    })
+}
+
+fn diagnostic_position(source: &Source, byte_offset: usize) -> Option<WorkspaceDiagnosticPosition> {
+    let lines = source.lines();
+    let line = lines.byte_to_line(byte_offset)?;
+    let line_start = lines.line_to_byte(line)?;
+    let line_utf16_offset = lines.byte_to_utf16(line_start)?;
+    let offset = lines.byte_to_utf16(byte_offset)?;
+    Some(WorkspaceDiagnosticPosition {
+        offset,
+        line,
+        column: offset.saturating_sub(line_utf16_offset),
+    })
+}
+
+fn compilation_error(artifact: &CompiledArtifact<TylinaCompilerFeat>) -> String {
+    let messages = artifact
+        .diagnostics()
+        .filter(|diagnostic| diagnostic.severity == Severity::Error)
+        .take(MAX_COMPILATION_ERROR_MESSAGES)
+        .map(|diagnostic| bounded_text(&diagnostic.message, MAX_DIAGNOSTIC_MESSAGE_BYTES))
+        .collect::<Vec<_>>()
+        .join("; ");
+    bounded_text(
+        &format!("failed to compile Typst source: {messages}"),
+        MAX_COMPILATION_ERROR_BYTES,
+    )
+}
+
+fn bounded_text(value: &str, max_bytes: usize) -> String {
+    if value.len() <= max_bytes {
+        return value.to_owned();
+    }
+    let suffix = "…";
+    let mut end = max_bytes.saturating_sub(suffix.len());
+    while end > 0 && !value.is_char_boundary(end) {
+        end -= 1;
+    }
+    format!("{}{suffix}", &value[..end])
 }
 
 impl CompiledMappingSnapshot {

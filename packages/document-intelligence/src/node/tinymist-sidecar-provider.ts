@@ -643,7 +643,7 @@ export function createTinymistSidecarClient(
   return {
     async validateWorkspace({ workspace }) {
       const response = await runQuery(workspace, { kind: 'validateWorkspace' })
-      return expectWorkspaceValidation(response)
+      return expectWorkspaceValidation(workspace, response)
     },
 
     async compileToSvgPages({ workspace }) {
