@@ -1,3 +1,54 @@
+import { get } from 'node:http'
+
+const MAX_CDP_TARGET_BYTES = 1_000_000
+
+export function readCdpTargets(port) {
+  return new Promise((resolve, reject) => {
+    const request = get({
+      hostname: '127.0.0.1',
+      port,
+      path: '/json/list',
+      agent: false
+    }, (response) => {
+      if (
+        response.statusCode === undefined ||
+        response.statusCode < 200 ||
+        response.statusCode >= 300
+      ) {
+        response.resume()
+        reject(new Error(
+          `CDP target discovery returned HTTP ${response.statusCode ?? 'unknown'}`
+        ))
+        return
+      }
+
+      response.setEncoding('utf8')
+      let body = ''
+      response.on('data', (chunk) => {
+        body += chunk
+        if (body.length > MAX_CDP_TARGET_BYTES) {
+          request.destroy(new Error('CDP target discovery response is too large'))
+        }
+      })
+      response.once('end', () => {
+        try {
+          const targets = JSON.parse(body)
+          if (!Array.isArray(targets)) {
+            throw new Error('CDP target discovery response must be an array')
+          }
+          resolve(targets)
+        } catch (error) {
+          reject(error)
+        }
+      })
+    })
+    request.setTimeout(1_000, () => {
+      request.destroy(new Error('CDP target discovery timed out'))
+    })
+    request.once('error', reject)
+  })
+}
+
 export async function connectCdp(webSocketUrl) {
   const socket = new WebSocket(webSocketUrl)
   await new Promise((resolve, reject) => {

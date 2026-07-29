@@ -18,7 +18,6 @@ import {
   readBenchmarkCatalog
 } from '../lib/catalog.mjs'
 import { BENCHMARK_RESULT_PREFIX } from '../lib/report.mjs'
-import { createPnpmCommand } from '../lib/suite-command.mjs'
 import {
   createDurationSummary,
   parseSampleCount
@@ -27,6 +26,7 @@ import {
   connectCdp,
   delay,
   evaluateCdp,
+  readCdpTargets,
   waitForCdpValue
 } from './cdp-client.mjs'
 import {
@@ -57,6 +57,7 @@ import {
 import { formatElectronFailureOutput } from './failure-output.mjs'
 import { readElectronTraceMetrics } from './trace-analysis.mjs'
 import { measureMultiPageViewport } from './viewport.mjs'
+import { createElectronViteCommand } from './preview-command.mjs'
 import {
   assertPointerDragWorkIsBounded,
   assertTextInputWorkIsBounded,
@@ -726,15 +727,11 @@ async function installInstrumentation(client) {
 }
 
 function launchElectron({ mainFilePath, userDataPath, remoteDebuggingPort }) {
-  const electronViteCommand = electronMode === 'preview' ? 'preview' : 'dev'
-  const command = createPnpmCommand([
-    '--filter',
-    '@tylina/desktop',
-    'exec',
-    'electron-vite',
-    electronViteCommand,
-    ...(mainFilePath ? ['--', mainFilePath] : [])
-  ])
+  const command = createElectronViteCommand({
+    mode: electronMode,
+    remoteDebuggingPort,
+    appArguments: mainFilePath ? [mainFilePath] : []
+  })
   const child = crossSpawn(
     command.command,
     command.args,
@@ -843,17 +840,14 @@ async function waitForDevtoolsTarget(port, child) {
       throw new Error('Electron exited before exposing a DevTools target')
     }
     try {
-      const response = await fetch(`http://127.0.0.1:${port}/json/list`)
-      if (response.ok) {
-        const targets = await response.json()
-        const target = targets.find(
-          (candidate) =>
-            candidate.type === 'page' &&
-            candidate.webSocketDebuggerUrl &&
-            !candidate.url.startsWith('devtools://')
-        )
-        if (target) return target
-      }
+      const targets = await readCdpTargets(port)
+      const target = targets.find(
+        (candidate) =>
+          candidate.type === 'page' &&
+          candidate.webSocketDebuggerUrl &&
+          !candidate.url.startsWith('devtools://')
+      )
+      if (target) return target
     } catch {
       // The debugging endpoint is not listening yet.
     }

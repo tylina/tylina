@@ -13,14 +13,15 @@ import { dirname, join, resolve } from 'node:path'
 import crossSpawn from 'cross-spawn'
 
 import { getBenchmarkRepoRootPath } from '../lib/catalog.mjs'
-import { createPnpmCommand } from '../lib/suite-command.mjs'
 import {
   connectCdp,
   delay,
   evaluateCdp,
+  readCdpTargets,
   waitForCdpValue
 } from './cdp-client.mjs'
 import { formatElectronFailureOutput } from './failure-output.mjs'
+import { createElectronViteCommand } from './preview-command.mjs'
 
 const repoRootPath = getBenchmarkRepoRootPath()
 const sidecarPath = process.env.TYLINA_TINYMIST_SIDECAR?.trim() || resolve(
@@ -192,13 +193,10 @@ async function captureScreenshot(client, path) {
 }
 
 function launchElectron({ userDataPath, remoteDebuggingPort }) {
-  const command = createPnpmCommand([
-    '--filter',
-    '@tylina/desktop',
-    'exec',
-    'electron-vite',
-    'preview'
-  ])
+  const command = createElectronViteCommand({
+    mode: 'preview',
+    remoteDebuggingPort
+  })
   const processHandle = crossSpawn(command.command, command.args, {
     cwd: repoRootPath,
     env: {
@@ -247,16 +245,13 @@ async function waitForDevtoolsTarget(port, child) {
       throw new Error('Electron exited before exposing a DevTools target')
     }
     try {
-      const response = await fetch(`http://127.0.0.1:${port}/json/list`)
-      if (response.ok) {
-        const targets = await response.json()
-        const target = targets.find((candidate) =>
-          candidate.type === 'page' &&
-          candidate.webSocketDebuggerUrl &&
-          !candidate.url.startsWith('devtools://')
-        )
-        if (target) return target
-      }
+      const targets = await readCdpTargets(port)
+      const target = targets.find((candidate) =>
+        candidate.type === 'page' &&
+        candidate.webSocketDebuggerUrl &&
+        !candidate.url.startsWith('devtools://')
+      )
+      if (target) return target
     } catch {
       // The debugging endpoint is not listening yet.
     }
