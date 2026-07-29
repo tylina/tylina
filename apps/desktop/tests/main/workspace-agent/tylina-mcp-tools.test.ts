@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -22,15 +23,29 @@ describe('Tylina MCP tools', () => {
     await writeFile(imagePath, '<svg/>', 'utf8')
 
     const validateWorkspace = vi.fn(async () => ({ valid: true }))
-    const compileToSvgPages = vi.fn(async () => [{
+    const compileToSvgPages = vi.fn(async (
+      _request: Parameters<DocumentIntelligenceService['compileToSvgPages']>[0]
+    ) => [{
       pageIndex: 0,
       pageSize: { width: 595, height: 842 },
       svg: '<svg/>'
     }])
+    const pngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+    const renderPngPage = vi.fn(async (
+      _request: Parameters<DocumentIntelligenceService['renderPngPage']>[0]
+    ) => ({
+      pageIndex: 0,
+      pageSize: { width: 595, height: 842 },
+      pixelWidth: 1190,
+      pixelHeight: 1684,
+      ppi: 144,
+      pngBase64: pngBytes.toString('base64')
+    }))
     const dispose = vi.fn()
     const intelligence = {
       validateWorkspace,
       compileToSvgPages,
+      renderPngPage,
       dispose
     } as unknown as DocumentIntelligenceService
     const service = createTylinaMcpToolService({
@@ -88,6 +103,36 @@ describe('Tylina MCP tools', () => {
         }
       })
     })
+    await expect(service.renderPage({ page: 1, ppi: 144 })).resolves.toEqual({
+      valid: true,
+      mainFile: 'paper.typ',
+      mainFileSha256: createHash('sha256').update('= Second\n').digest('hex'),
+      page: 1,
+      ppi: 144,
+      pageSizePoints: { width: 595, height: 842 },
+      imageSizePixels: { width: 1190, height: 1684 },
+      mimeType: 'image/png',
+      imageSha256: createHash('sha256').update(pngBytes).digest('hex'),
+      pngBase64: pngBytes.toString('base64')
+    })
+    expect(renderPngPage).toHaveBeenCalledWith({
+      workspace: expect.objectContaining({
+        diskRevision: expect.any(String),
+        files: {
+          [mainFilePath]: {
+            path: mainFilePath,
+            contents: '= Second\n'
+          }
+        }
+      }),
+      pageIndex: 0,
+      ppi: 144
+    })
+    const summaryDiskRevision =
+      compileToSvgPages.mock.calls.at(0)?.[0].workspace.diskRevision
+    const imageDiskRevision =
+      renderPngPage.mock.calls.at(0)?.[0].workspace.diskRevision
+    expect(summaryDiskRevision).not.toBe(imageDiskRevision)
 
     service.dispose()
     expect(dispose).toHaveBeenCalledOnce()
@@ -98,7 +143,8 @@ describe('Tylina MCP tools', () => {
     await writeFile(join(rootPath, 'other.typ'), '= Other\n', 'utf8')
     const intelligence = {
       validateWorkspace: vi.fn(),
-      compileToSvgPages: vi.fn()
+      compileToSvgPages: vi.fn(),
+      renderPngPage: vi.fn()
     } as unknown as DocumentIntelligenceService
     const service = createTylinaMcpToolService({
       rootPath,
@@ -116,5 +162,11 @@ describe('Tylina MCP tools', () => {
       error: 'This workspace does not have a main Typst file.'
     })
     expect(intelligence.validateWorkspace).not.toHaveBeenCalled()
+    await expect(service.renderPage({ page: 1, ppi: 144 })).resolves.toEqual({
+      valid: false,
+      mainFile: null,
+      error: 'This workspace does not have a main Typst file.'
+    })
+    expect(intelligence.renderPngPage).not.toHaveBeenCalled()
   })
 })

@@ -75,6 +75,19 @@ describe('Tinymist sidecar PNG rendering', () => {
         pageIndex: 0,
         ppi: 288
       })).rejects.toThrow('exceeds the 16000000 pixel limit')
+      const thinWorkspace = createWorkspaceState({
+        rootPath: '/workspace',
+        mainFilePath,
+        files: {
+          [mainFilePath]:
+            '#set page(width: 1pt, height: 100000pt, margin: 0pt)\nThin page.\n'
+        }
+      })
+      await expect(client.renderPngPage({
+        workspace: thinWorkspace,
+        pageIndex: 0,
+        ppi: 36
+      })).rejects.toThrow('exceeds the 16384 pixel dimension limit')
     } finally {
       client.dispose()
     }

@@ -31,6 +31,18 @@ describe('Tylina MCP server', () => {
         pageCount: 1,
         pages: [{ page: 1, width: 595, height: 842 }]
       })),
+      renderPage: vi.fn(async () => ({
+        valid: true as const,
+        mainFile: 'main.typ',
+        mainFileSha256: 'source-sha256',
+        page: 1,
+        ppi: 144,
+        pageSizePoints: { width: 595, height: 842 },
+        imageSizePixels: { width: 1190, height: 1684 },
+        mimeType: 'image/png' as const,
+        imageSha256: 'image-sha256',
+        pngBase64: 'iVBORw0KGgo='
+      })),
       dispose: vi.fn()
     } satisfies TylinaMcpToolService
     const server = createTylinaMcpServer({ tools, version: 'test' })
@@ -47,7 +59,8 @@ describe('Tylina MCP server', () => {
       expect(listed.tools.map((tool) => tool.name)).toEqual([
         'tylina_workspace_info',
         'tylina_validate_document',
-        'tylina_render_summary'
+        'tylina_render_summary',
+        'tylina_render_page'
       ])
       expect(listed.tools[1]).toMatchObject({
         annotations: {
@@ -67,6 +80,27 @@ describe('Tylina MCP server', () => {
         }
       })
       expect(tools.validateDocument).toHaveBeenCalledOnce()
+      await expect(client.callTool({
+        name: 'tylina_render_page',
+        arguments: { page: 1 }
+      })).resolves.toMatchObject({
+        content: [
+          { type: 'text' },
+          {
+            type: 'image',
+            data: 'iVBORw0KGgo=',
+            mimeType: 'image/png'
+          }
+        ],
+        structuredContent: {
+          valid: true,
+          mainFile: 'main.typ',
+          page: 1,
+          ppi: 144,
+          imageSha256: 'image-sha256'
+        }
+      })
+      expect(tools.renderPage).toHaveBeenCalledWith({ page: 1, ppi: 144 })
     } finally {
       await client.close()
       await server.close()

@@ -105,7 +105,9 @@ use typst_svg::SvgOptions;
 
 const MIN_PNG_PPI: f64 = 36.0;
 const MAX_PNG_PPI: f64 = 288.0;
+const MAX_PNG_DIMENSION: u32 = 16_384;
 const MAX_PNG_PIXELS: u64 = 16_000_000;
+const MAX_PNG_BYTES: usize = 16 * 1024 * 1024;
 
 #[derive(Debug)]
 struct SpanResolution {
@@ -170,6 +172,11 @@ impl CompiledMappingSnapshot {
         let pixel_per_pt = (ppi / 72.0) as f32;
         let pixel_width = (pixel_per_pt * page_size.width as f32).round().max(1.0) as u32;
         let pixel_height = (pixel_per_pt * page_size.height as f32).round().max(1.0) as u32;
+        if pixel_width > MAX_PNG_DIMENSION || pixel_height > MAX_PNG_DIMENSION {
+            return Err(SourceMappingError::new(format!(
+                "PNG render size {pixel_width}x{pixel_height} exceeds the {MAX_PNG_DIMENSION} pixel dimension limit"
+            )));
+        }
         let pixel_count = u64::from(pixel_width) * u64::from(pixel_height);
         if pixel_count > MAX_PNG_PIXELS {
             return Err(SourceMappingError::new(format!(
@@ -185,6 +192,12 @@ impl CompiledMappingSnapshot {
         let png = pixmap
             .encode_png()
             .map_err(|err| SourceMappingError::new(format!("failed to encode PNG: {err}")))?;
+        if png.len() > MAX_PNG_BYTES {
+            return Err(SourceMappingError::new(format!(
+                "encoded PNG size {} exceeds the {MAX_PNG_BYTES} byte limit",
+                png.len()
+            )));
+        }
 
         Ok(RenderedPngPage {
             page_index,

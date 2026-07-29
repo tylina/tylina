@@ -381,14 +381,14 @@ Tylina MCP 的第一阶段提供：
 - 使用真实 Typst/Tinymist compile。
 - 返回 validation error。
 - 按需返回页面数量与尺寸摘要。
+- 按一基页号与 36–288 PPI 返回单页 PNG，
+  同时返回 main file、页面 point/pixel 尺寸、main file SHA-256 与图像 SHA-256。
 
 这些能力只读最新的持久化文件，并随新建或恢复的 Agent session 一起启用。
-Tylina MCP 2.0 可以继续提供结构化 diagnostics、页面截图或视觉检查、
-document outline、provider-backed semantic targets 和 templates 列表等只读工具。
-页面视觉工具至少支持按一基页号和受限 PPI 返回单页 PNG，
-并同时返回 main file、页面 point 尺寸、pixel 尺寸和本次持久化内容身份。
-页号越界、PPI 超限或页面像素预算超限必须拒绝；
+页号越界、PPI、单边尺寸、页面像素或编码字节预算超限必须拒绝；
 不能缩小后伪称用户请求的分辨率，也不能把旧页面图像用于修改后的视觉判断。
+Tylina MCP 2.0 可以继续提供结构化 diagnostics、有界页面 overview、
+document outline、provider-backed semantic targets 和 templates 列表等只读工具。
 多页文档先通过有界 overview 找异常页，再按页获取图像，
 不能默认把整篇高分辨率页面塞入一次 tool result。
 未来的修改工具必须通过显式 permission、WorkspaceEdit、History 和 Visual Diff transaction，

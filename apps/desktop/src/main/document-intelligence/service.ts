@@ -20,7 +20,10 @@ import type {
   WorkspaceState,
   WorkspaceValidation
 } from '@tylina/document-intelligence'
-import { createTinymistSidecarClient } from '@tylina/document-intelligence/node'
+import {
+  createTinymistSidecarClient,
+  type RenderedPngPage
+} from '@tylina/document-intelligence/node'
 
 import {
   DOCUMENT_INTELLIGENCE_CHANNELS,
@@ -88,6 +91,11 @@ const SIDECAR_PERFORMANCE_PREFIX = 'TYLINA_SIDECAR_PERFORMANCE '
 export interface DocumentIntelligenceService {
   validateWorkspace(request: ValidateWorkspaceRequest): Promise<WorkspaceValidation>
   compileToSvgPages(request: CompileToSvgPagesRequest): Promise<RenderedSvgPage[]>
+  renderPngPage(request: {
+    workspace: WorkspaceState
+    pageIndex: number
+    ppi: number
+  }): Promise<RenderedPngPage>
   bibliographyEntries(request: BibliographyEntriesRequest): Promise<BibliographyEntry[]>
   documentNodes(request: DocumentNodesRequest): Promise<DocumentNode[]>
   documentReuseItems(request: DocumentReuseItemsRequest): Promise<DocumentReuseItem[]>
@@ -187,6 +195,10 @@ export function createDocumentIntelligenceService(
 
     async compileToSvgPages(request) {
       return client.compileToSvgPages({ workspace: request.workspace })
+    },
+
+    async renderPngPage(request) {
+      return client.renderPngPage(request)
     },
 
     async bibliographyEntries(request) {

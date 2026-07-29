@@ -1,3 +1,4 @@
+import { createHash, randomUUID } from 'node:crypto'
 import { readdir, readFile, stat } from 'node:fs/promises'
 import { extname, join, relative } from 'node:path'
 
@@ -12,6 +13,9 @@ import type {
 
 const MAX_WORKSPACE_FILES = 20_000
 const MAX_ERROR_LENGTH = 8_192
+export const DEFAULT_MCP_PAGE_PPI = 144
+export const MIN_MCP_PAGE_PPI = 36
+export const MAX_MCP_PAGE_PPI = 288
 
 export interface TylinaMcpWorkspaceInfo {
   root: string
@@ -36,10 +40,39 @@ export interface TylinaMcpRenderSummary extends TylinaMcpValidationResult {
   }>
 }
 
+export interface TylinaMcpRenderedPage {
+  valid: true
+  mainFile: string
+  mainFileSha256: string
+  page: number
+  ppi: number
+  pageSizePoints: {
+    width: number
+    height: number
+  }
+  imageSizePixels: {
+    width: number
+    height: number
+  }
+  mimeType: 'image/png'
+  imageSha256: string
+  pngBase64: string
+}
+
+export interface TylinaMcpRenderPageFailure extends TylinaMcpValidationResult {
+  valid: false
+  error: string
+}
+
+export type TylinaMcpRenderPageResult =
+  | TylinaMcpRenderedPage
+  | TylinaMcpRenderPageFailure
+
 export interface TylinaMcpToolService {
   workspaceInfo(): Promise<TylinaMcpWorkspaceInfo>
   validateDocument(): Promise<TylinaMcpValidationResult>
   renderSummary(): Promise<TylinaMcpRenderSummary>
+  renderPage(request: { page: number; ppi: number }): Promise<TylinaMcpRenderPageResult>
   dispose(): void
 }
 
@@ -126,6 +159,53 @@ export function createTylinaMcpToolService({
       }
     },
 
+    async renderPage({ page, ppi }) {
+      requirePageRequest({ page, ppi })
+      const snapshot = await loadWorkspaceSnapshot({
+        rootPath,
+        mainFilePath
+      })
+      if (
+        !snapshot.workspace ||
+        !snapshot.mainFileRelativePath ||
+        !snapshot.mainFileSha256
+      ) {
+        return missingMainResult(snapshot.mainFileRelativePath)
+      }
+      try {
+        const rendered = await intelligence.renderPngPage({
+          workspace: snapshot.workspace,
+          pageIndex: page - 1,
+          ppi
+        })
+        const pngBytes = Buffer.from(rendered.pngBase64, 'base64')
+        return {
+          valid: true,
+          mainFile: snapshot.mainFileRelativePath,
+          mainFileSha256: snapshot.mainFileSha256,
+          page: rendered.pageIndex + 1,
+          ppi: rendered.ppi,
+          pageSizePoints: {
+            width: rendered.pageSize.width,
+            height: rendered.pageSize.height
+          },
+          imageSizePixels: {
+            width: rendered.pixelWidth,
+            height: rendered.pixelHeight
+          },
+          mimeType: 'image/png',
+          imageSha256: sha256(pngBytes),
+          pngBase64: rendered.pngBase64
+        }
+      } catch (error) {
+        return {
+          valid: false,
+          mainFile: snapshot.mainFileRelativePath,
+          error: formatToolError(error)
+        }
+      }
+    },
+
     dispose() {
       intelligence.dispose?.()
     }
@@ -135,6 +215,7 @@ export function createTylinaMcpToolService({
 interface WorkspaceSnapshot {
   workspace: WorkspaceState | null
   mainFileRelativePath: string | null
+  mainFileSha256: string | null
   sourceFileCount: number
   resourceFileCount: number
 }
@@ -157,6 +238,7 @@ async function loadWorkspaceSnapshot({
     return {
       workspace: null,
       mainFileRelativePath,
+      mainFileSha256: null,
       sourceFileCount,
       resourceFileCount: filePaths.length - sourceFileCount
     }
@@ -166,6 +248,7 @@ async function loadWorkspaceSnapshot({
     return {
       workspace: null,
       mainFileRelativePath,
+      mainFileSha256: null,
       sourceFileCount,
       resourceFileCount: filePaths.length - sourceFileCount
     }
@@ -176,10 +259,12 @@ async function loadWorkspaceSnapshot({
       rootPath,
       mainFilePath,
       rootAccess: 'filesystem',
+      diskRevision: randomUUID(),
       filePaths,
       files: { [mainFilePath]: source }
     }),
     mainFileRelativePath,
+    mainFileSha256: sha256(source),
     sourceFileCount,
     resourceFileCount: filePaths.length - sourceFileCount
   }
@@ -218,7 +303,7 @@ function createDisplayRelativePath(rootPath: string, path: string): string {
 
 function missingMainResult(
   mainFile: string | null
-): TylinaMcpValidationResult {
+): TylinaMcpRenderPageFailure {
   return {
     valid: false,
     mainFile,
@@ -226,6 +311,25 @@ function missingMainResult(
       ? 'The configured main Typst file is not available.'
       : 'This workspace does not have a main Typst file.'
   }
+}
+
+function requirePageRequest({ page, ppi }: { page: number; ppi: number }): void {
+  if (!Number.isInteger(page) || page < 1) {
+    throw new Error('Tylina MCP page must be a positive integer')
+  }
+  if (
+    !Number.isInteger(ppi) ||
+    ppi < MIN_MCP_PAGE_PPI ||
+    ppi > MAX_MCP_PAGE_PPI
+  ) {
+    throw new Error(
+      `Tylina MCP PPI must be an integer between ${MIN_MCP_PAGE_PPI} and ${MAX_MCP_PAGE_PPI}`
+    )
+  }
+}
+
+function sha256(value: string | Uint8Array): string {
+  return createHash('sha256').update(value).digest('hex')
 }
 
 function formatToolError(error: unknown): string {

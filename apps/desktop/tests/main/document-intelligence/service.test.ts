@@ -177,6 +177,7 @@ describe('desktop document intelligence service', () => {
     const service = {
       validateWorkspace: vi.fn(async () => ({ valid: true })),
       compileToSvgPages: vi.fn(),
+      renderPngPage: vi.fn(),
       bibliographyEntries: vi.fn(async () => [{
         key: 'knuth1984',
         title: 'Literate Programming',
@@ -767,6 +768,18 @@ describe('desktop document intelligence service', () => {
       expect(pages[0].pageSize.width).toBeGreaterThan(0)
       expect(pages[0].pageSize.height).toBeGreaterThan(0)
       expect(pages[0].svg).toContain('<svg')
+
+      const pngPage = await service.renderPngPage({
+        workspace,
+        pageIndex: 0,
+        ppi: 72
+      })
+      expect(pngPage.pageIndex).toBe(0)
+      expect(pngPage.pixelWidth).toBe(Math.round(pngPage.pageSize.width))
+      expect(pngPage.pixelHeight).toBe(Math.round(pngPage.pageSize.height))
+      expect(
+        Buffer.from(pngPage.pngBase64, 'base64').subarray(0, 8).toString('hex')
+      ).toBe('89504e470d0a1a0a')
 
       const frame = await service.compileToIncrementalSvgFrame({
         workspace,
