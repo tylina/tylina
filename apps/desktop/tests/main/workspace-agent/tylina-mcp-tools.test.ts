@@ -12,6 +12,44 @@ import {
 } from '../../../src/main/workspace-agent/tylina-mcp-tools'
 
 describe('Tylina MCP tools', () => {
+  test('builds page summaries without requesting rendered SVG payloads', async () => {
+    const rootPath = await mkdtemp(join(tmpdir(), 'tylina-mcp-summary-'))
+    const mainFilePath = join(rootPath, 'main.typ')
+    await writeFile(mainFilePath, '= Summary\n', 'utf8')
+    const renderPageSummary = vi.fn(async () => ({
+      pages: [{
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 }
+      }]
+    }))
+    const compileToSvgPages = vi.fn(async () => [{
+      pageIndex: 0,
+      pageSize: { width: 595, height: 842 },
+      svg: '<svg><text>unnecessary payload</text></svg>'
+    }])
+    const service = createTylinaMcpToolService({
+      rootPath,
+      mainFilePath,
+      intelligence: {
+        renderPageSummary,
+        compileToSvgPages
+      } as unknown as DocumentIntelligenceService
+    })
+
+    await expect(service.renderSummary()).resolves.toEqual({
+      valid: true,
+      mainFile: 'main.typ',
+      pageCount: 1,
+      pages: [{
+        page: 1,
+        width: 595,
+        height: 842
+      }]
+    })
+    expect(renderPageSummary).toHaveBeenCalledOnce()
+    expect(compileToSvgPages).not.toHaveBeenCalled()
+  })
+
   test('reads the current filesystem revision through the provider boundary', async () => {
     const rootPath = await mkdtemp(join(tmpdir(), 'tylina-mcp-tools-'))
     const mainFilePath = join(rootPath, 'paper.typ')
@@ -36,13 +74,14 @@ describe('Tylina MCP tools', () => {
         }
       }]
     }))
-    const compileToSvgPages = vi.fn(async (
-      _request: Parameters<DocumentIntelligenceService['compileToSvgPages']>[0]
-    ) => [{
-      pageIndex: 0,
-      pageSize: { width: 595, height: 842 },
-      svg: '<svg/>'
-    }])
+    const renderPageSummary = vi.fn(async (
+      _request: Parameters<DocumentIntelligenceService['renderPageSummary']>[0]
+    ) => ({
+      pages: [{
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 }
+      }]
+    }))
     const pngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
     const renderPngPage = vi.fn(async (
       _request: Parameters<DocumentIntelligenceService['renderPngPage']>[0]
@@ -70,7 +109,7 @@ describe('Tylina MCP tools', () => {
     const dispose = vi.fn()
     const intelligence = {
       validateWorkspace,
-      compileToSvgPages,
+      renderPageSummary,
       renderPngPage,
       renderPngOverview,
       dispose
@@ -131,7 +170,7 @@ describe('Tylina MCP tools', () => {
         height: 842
       }]
     })
-    expect(compileToSvgPages).toHaveBeenCalledWith({
+    expect(renderPageSummary).toHaveBeenCalledWith({
       workspace: expect.objectContaining({
         files: {
           [mainFilePath]: {
@@ -203,7 +242,7 @@ describe('Tylina MCP tools', () => {
       ppi: 48
     })
     const summaryDiskRevision =
-      compileToSvgPages.mock.calls.at(0)?.[0].workspace.diskRevision
+      renderPageSummary.mock.calls.at(0)?.[0].workspace.diskRevision
     const imageDiskRevision =
       renderPngPage.mock.calls.at(0)?.[0].workspace.diskRevision
     expect(summaryDiskRevision).not.toBe(imageDiskRevision)
@@ -217,7 +256,7 @@ describe('Tylina MCP tools', () => {
     await writeFile(join(rootPath, 'other.typ'), '= Other\n', 'utf8')
     const intelligence = {
       validateWorkspace: vi.fn(),
-      compileToSvgPages: vi.fn(),
+      renderPageSummary: vi.fn(),
       renderPngOverview: vi.fn(),
       renderPngPage: vi.fn()
     } as unknown as DocumentIntelligenceService

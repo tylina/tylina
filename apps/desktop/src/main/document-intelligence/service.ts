@@ -22,6 +22,7 @@ import type {
 } from '@tylina/document-intelligence'
 import {
   createTinymistSidecarClient,
+  type RenderedPageSummary,
   type RenderedPngOverview,
   type RenderedPngPage
 } from '@tylina/document-intelligence/node'
@@ -92,6 +93,7 @@ const SIDECAR_PERFORMANCE_PREFIX = 'TYLINA_SIDECAR_PERFORMANCE '
 export interface DocumentIntelligenceService {
   validateWorkspace(request: ValidateWorkspaceRequest): Promise<WorkspaceValidation>
   compileToSvgPages(request: CompileToSvgPagesRequest): Promise<RenderedSvgPage[]>
+  renderPageSummary(request: { workspace: WorkspaceState }): Promise<RenderedPageSummary>
   renderPngPage(request: {
     workspace: WorkspaceState
     pageIndex: number
@@ -202,6 +204,10 @@ export function createDocumentIntelligenceService(
 
     async compileToSvgPages(request) {
       return client.compileToSvgPages({ workspace: request.workspace })
+    },
+
+    async renderPageSummary(request) {
+      return client.renderPageSummary({ workspace: request.workspace })
     },
 
     async renderPngPage(request) {

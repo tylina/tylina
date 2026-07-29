@@ -211,14 +211,14 @@ export function createTylinaMcpToolService({
         return missingMainResult(snapshot.mainFileRelativePath)
       }
       try {
-        const pages = await intelligence.compileToSvgPages({
+        const summary = await intelligence.renderPageSummary({
           workspace: snapshot.workspace
         })
         return {
           valid: true,
           mainFile: snapshot.mainFileRelativePath,
-          pageCount: pages.length,
-          pages: pages.map((page) => ({
+          pageCount: summary.pages.length,
+          pages: summary.pages.map((page) => ({
             page: page.pageIndex + 1,
             width: page.pageSize.width,
             height: page.pageSize.height

@@ -177,6 +177,7 @@ describe('desktop document intelligence service', () => {
     const service = {
       validateWorkspace: vi.fn(async () => ({ valid: true })),
       compileToSvgPages: vi.fn(),
+      renderPageSummary: vi.fn(),
       renderPngPage: vi.fn(),
       renderPngOverview: vi.fn(),
       bibliographyEntries: vi.fn(async () => [{

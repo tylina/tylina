@@ -81,6 +81,13 @@ async function measureFixtureSample(fixture, workspaceMode) {
       false,
       workspaceMode
     )
+    const pageSummary = await renderPageSummary(
+      sidecar,
+      fixture,
+      insertedSource,
+      1,
+      workspaceMode
+    )
     const mapping = await sourcePosition(
       sidecar,
       fixture,
@@ -178,6 +185,7 @@ async function measureFixtureSample(fixture, workspaceMode) {
       coldCompileAndIpcMs: cold.durationMs,
       warmUnchangedCompileAndIpcMs: warmUnchanged.durationMs,
       warmInsertCompileAndIpcMs: insert.durationMs,
+      pageSummaryAfterInsertMs: pageSummary.durationMs,
       mappingAfterInsertMs: mapping.durationMs,
       targetAfterInsertMs: target.durationMs,
       prefixAfterInsertMs: prefix.durationMs,
@@ -188,6 +196,8 @@ async function measureFixtureSample(fixture, workspaceMode) {
       warmRemoveCompileAndIpcMs: remove.durationMs,
       insertFrameBytes: insert.frame.byteLength,
       removeFrameBytes: remove.frame.byteLength,
+      pageSummaryResponseBytes: pageSummary.responseBytes,
+      pageSummaryPages: pageSummary.pageCount,
       mappedPositions: mapping.positionCount,
       resolvedTargets: target.targetCount,
       selectionBoxes: selection.boxCount,
@@ -221,6 +231,9 @@ function createFixtureResult(fixture, workspaceMode, samples) {
       ),
       warmInsertCompileAndIpc: createDurationSummary(
         samples.map((sample) => sample.warmInsertCompileAndIpcMs)
+      ),
+      pageSummaryAfterInsert: createDurationSummary(
+        samples.map((sample) => sample.pageSummaryAfterInsertMs)
       ),
       mappingAfterInsert: createDurationSummary(
         samples.map((sample) => sample.mappingAfterInsertMs)
@@ -257,6 +270,14 @@ function createFixtureResult(fixture, workspaceMode, samples) {
       removeFrameBytes: createValueSummary(
         samples.map((sample) => sample.removeFrameBytes),
         'bytes'
+      ),
+      pageSummaryResponseBytes: createValueSummary(
+        samples.map((sample) => sample.pageSummaryResponseBytes),
+        'bytes'
+      ),
+      pageSummaryPages: createValueSummary(
+        samples.map((sample) => sample.pageSummaryPages),
+        'count'
       ),
       mappedPositions: createValueSummary(
         samples.map((sample) => sample.mappedPositions),
@@ -309,6 +330,36 @@ async function compileFrame(
     durationMs: response.durationMs,
     requestBytes: response.requestBytes,
     frame
+  }
+}
+
+async function renderPageSummary(
+  sidecar,
+  fixture,
+  source,
+  sourceRevision,
+  workspaceMode
+) {
+  const response = await sidecar.run({
+    workspace: createWorkspace(fixture, source, sourceRevision, workspaceMode),
+    query: { kind: 'renderPageSummary' }
+  })
+  const pages = response.result.pageSummary?.pages
+  if (
+    !Array.isArray(pages) ||
+    pages.some((page, pageIndex) =>
+      page?.pageIndex !== pageIndex ||
+      typeof page.pageSize?.width !== 'number' ||
+      typeof page.pageSize?.height !== 'number' ||
+      'svg' in page
+    )
+  ) {
+    throw new Error(`Sidecar returned an invalid page summary for ${fixture.id}`)
+  }
+  return {
+    durationMs: response.durationMs,
+    responseBytes: response.responseBytes,
+    pageCount: pages.length
   }
 }
 
@@ -493,7 +544,7 @@ function createSidecar() {
       const line = stdoutBuffer.slice(0, lineEnd)
       stdoutBuffer = stdoutBuffer.slice(lineEnd + 1)
       if (!line.trim()) continue
-      settleRequest(JSON.parse(line))
+      settleRequest(JSON.parse(line), Buffer.byteLength(line, 'utf8'))
     }
   })
   child.on('error', failAll)
@@ -506,12 +557,12 @@ function createSidecar() {
     ))
   })
 
-  function settleRequest(response) {
+  function settleRequest(response, responseBytes) {
     const pending = pendingRequests.get(response.id)
     if (!pending) return
     pendingRequests.delete(response.id)
     if (response.error) pending.reject(new Error(response.error))
-    else pending.resolve(response.result)
+    else pending.resolve(response.result, responseBytes)
   }
 
   function failAll(error) {
@@ -530,10 +581,11 @@ function createSidecar() {
     const startedAt = performance.now()
     return new Promise((resolve, reject) => {
       pendingRequests.set(id, {
-        resolve: (result) => resolve({
+        resolve: (result, responseBytes) => resolve({
           result,
           durationMs: performance.now() - startedAt,
-          requestBytes: Buffer.byteLength(serialized, 'utf8')
+          requestBytes: Buffer.byteLength(serialized, 'utf8'),
+          responseBytes
         }),
         reject
       })
