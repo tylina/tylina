@@ -25,6 +25,7 @@ export function reconcileWorkspaceAgentAutomaticContext(
   context: WorkspaceAgentAutomaticContext | null | undefined
 ): WorkspaceAgentAutomaticContextState {
   const key = context?.key ?? null
+  if (state.dismissedKey === null) return state
   if (state.observedKey === key) return state
   return {
     observedKey: key,

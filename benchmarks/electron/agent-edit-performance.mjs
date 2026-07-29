@@ -173,6 +173,9 @@ async function measureMode({
   requireStreaming = false
 }) {
   await focusEditTarget()
+  const expectedUserMessageCount = mode === 'closed'
+    ? null
+    : await readUserMessageCount(client)
   const burstInsert = []
   const burstRemove = []
   const selection = []
@@ -198,13 +201,77 @@ async function measureMode({
         traceLabel: 'agent-ab-burst-backspace'
       }
     ))
-    selection.push(await measureKeyboardSelection(client))
+    selection.push(await measureKeyboardSelection(client, {
+      onSelectionReady: expectedUserMessageCount === null
+        ? undefined
+        : () => assertAutomaticSelectionContext(
+            client,
+            expectedUserMessageCount
+          )
+    }))
+    if (expectedUserMessageCount !== null) {
+      await assertAutomaticSelectionContextCleared(client)
+    }
     await focusEditTarget()
     const measuredIme = await measureDocumentImeComposition(client)
     ime.push(measuredIme)
     await restoreDocumentAfterIme(client, measuredIme.text)
   }
   return { burstInsert, burstRemove, selection, ime }
+}
+
+async function readUserMessageCount(client) {
+  return evaluateCdp(
+    client,
+    `document.querySelectorAll(
+      '.workspaceAgentMessage[data-role="user"]'
+    ).length`
+  )
+}
+
+async function assertAutomaticSelectionContext(
+  client,
+  expectedUserMessageCount
+) {
+  await waitForCdpValue(
+    client,
+    `(() => {
+      const context = document.querySelector(
+        '.workspaceAgentComposerContext[data-kind="selection"]'
+      )
+      const remove = context?.querySelector('button')
+      const prompt = document.querySelector(
+        '.workspaceAgentComposer textarea'
+      )
+      const userMessages = document.querySelectorAll(
+        '.workspaceAgentMessage[data-role="user"]'
+      )
+      return Boolean(
+        context &&
+        remove instanceof HTMLButtonElement &&
+        prompt instanceof HTMLTextAreaElement &&
+        prompt.value === '' &&
+        userMessages.length === ${expectedUserMessageCount}
+      )
+    })()`,
+    {
+      timeoutMs: 3_000,
+      description: 'the removable automatic Agent selection context'
+    }
+  )
+}
+
+async function assertAutomaticSelectionContextCleared(client) {
+  await waitForCdpValue(
+    client,
+    `!document.querySelector(
+      '.workspaceAgentComposerContext[data-kind="selection"]'
+    )`,
+    {
+      timeoutMs: 3_000,
+      description: 'the collapsed automatic Agent selection context'
+    }
+  )
 }
 
 async function openPerformanceAgent(client) {

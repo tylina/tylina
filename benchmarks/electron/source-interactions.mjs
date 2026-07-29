@@ -351,7 +351,10 @@ async function collectSourceActionResult(
   })()`)
 }
 
-export async function measureKeyboardSelection(client) {
+export async function measureKeyboardSelection(
+  client,
+  { onSelectionReady } = {}
+) {
   await beginAction(client)
   await dispatchKey(client, {
     key: 'ArrowLeft',
@@ -425,6 +428,7 @@ export async function measureKeyboardSelection(client) {
       feedbackQueryEndMs: feedbackQueryEndedAt - state.actionStartedAt
     }
   })()`)
+  if (onSelectionReady) await onSelectionReady()
   await dispatchKey(client, {
     key: 'ArrowRight',
     code: 'ArrowRight',

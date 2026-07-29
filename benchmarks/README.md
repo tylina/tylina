@@ -94,7 +94,10 @@ The Agent comparison uses a deterministic local ACP fixture. Each mode repeats
 four-character input and Backspace bursts, keyboard selection, and Chromium IME
 preedit/commit. Every burst must advance exactly four canonical revisions and
 every mode must preserve the normal caret, selection, preview, and stale-result
-contracts. Run it at least twice before making a performance claim; compare
+contracts. Modes with an Agent session also require keyboard selection to expose
+a removable composer context without changing the prompt or sending a user
+message, then remove that context when the selection collapses. Run it at least
+twice before making a performance claim; compare
 p50/p95 across modes rather than treating one maximum as a regression.
 The report records both the bounded session message length and the smaller
 rendered Markdown window, so a fast result cannot silently replace the long

@@ -20,10 +20,10 @@ const firstContext = {
 
 describe('workspace Agent automatic context', () => {
   test('keeps a dismissed context hidden until the source context changes', () => {
-    let state = reconcileWorkspaceAgentAutomaticContext(
-      createWorkspaceAgentAutomaticContextState(),
-      firstContext
-    )
+    const initial = createWorkspaceAgentAutomaticContextState()
+    expect(reconcileWorkspaceAgentAutomaticContext(initial, firstContext))
+      .toBe(initial)
+    let state = reconcileWorkspaceAgentAutomaticContext(initial, firstContext)
     expect(resolveWorkspaceAgentAutomaticAttachment(state, firstContext))
       .toEqual(firstContext.attachment)
 

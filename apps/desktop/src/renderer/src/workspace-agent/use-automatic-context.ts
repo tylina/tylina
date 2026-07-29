@@ -61,7 +61,7 @@ export function useWorkspaceAgentAutomaticPromptContext({
     [automaticAttachment, promptAttachments]
   )
   useEffect(() => {
-    if (!activeSessionId) return
+    if (!activeSessionId || !state?.dismissedKey) return
     updateActiveSession((session) => {
       const nextState = reconcileWorkspaceAgentAutomaticContext(
         session.automaticContextState,
@@ -71,7 +71,12 @@ export function useWorkspaceAgentAutomaticPromptContext({
         ? session
         : { ...session, automaticContextState: nextState }
     })
-  }, [activeSessionId, sessionContext, updateActiveSession])
+  }, [
+    activeSessionId,
+    sessionContext,
+    state?.dismissedKey,
+    updateActiveSession
+  ])
   const dismiss = useCallback((): void => {
     updateActiveSession((session) => ({
       ...session,
