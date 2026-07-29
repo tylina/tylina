@@ -563,7 +563,45 @@ async function readSelectionDiagnostic(client) {
       renderedPositions: detail.selectedRenderedPositions.length,
       renderedSelectionBoxes: detail.selectedRenderedSelectionBoxes.length
     })),
-    feedbackSamples: window.__tylinaDocumentFeedbackPerformanceSamples ?? []
+    lastEvent: (() => {
+      const event = window.__tylinaBenchmark.lastEvent
+      return event && {
+        sequence: event.sequence,
+        elapsedMs: event.t - window.__tylinaBenchmark.actionStartedAt,
+        sourceRevision: event.detail.sourceRevision,
+        previewSourceRevision: event.detail.previewSourceRevision,
+        previewRenderGeneration: event.detail.previewRenderGeneration,
+        compileStatus: event.detail.compileStatus,
+        selectedRange: event.detail.selectedSourceRange && [
+          event.detail.selectedSourceRange.start.offset,
+          event.detail.selectedSourceRange.end.offset
+        ]
+      }
+    })(),
+    activeAction: window.__tylinaBenchmark.activeSourceAction,
+    errors: window.__tylinaBenchmark.errors,
+    feedbackSamples: window.__tylinaDocumentFeedbackPerformanceSamples ?? [],
+    dom: (() => {
+      const active = document.activeElement
+      const bridge = document.querySelector(
+        '[data-testid="document-input-bridge"]'
+      )
+      const root = document.querySelector('[data-testid="tylina-root"]')
+      const agent = document.querySelector('.workspaceAgentDockFrame')
+      return {
+        activeTag: active?.tagName ?? null,
+        activeClass: active instanceof Element ? active.className : null,
+        bridgeCount: document.querySelectorAll(
+          '[data-testid="document-input-bridge"]'
+        ).length,
+        bridgeConnected: bridge?.isConnected ?? false,
+        bridgeValue: bridge instanceof HTMLTextAreaElement ? bridge.value : null,
+        compileStatus: root?.dataset.compileStatus ?? null,
+        previewKind: root?.dataset.previewKind ?? null,
+        agentVisible: agent?.dataset.visible ?? null,
+        agentStatus: agent?.dataset.status ?? null
+      }
+    })()
   }))()`)
 }
 

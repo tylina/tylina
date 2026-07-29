@@ -639,11 +639,21 @@ async function installInstrumentation(client) {
       activeSourceAction: null,
       actionStartedAt: 0,
       baseRevision: 0,
-      baseGeneration: 0
+      baseGeneration: 0,
+      eventSequence: 0,
+      lastEvent: null,
+      errors: []
     }
     window.__tylinaBenchmark = state
     window.addEventListener('tylina:rendered', (event) => {
-      state.events.push({ t: performance.now(), detail: event.detail })
+      const t = performance.now()
+      state.eventSequence += 1
+      state.lastEvent = {
+        sequence: state.eventSequence,
+        t,
+        detail: event.detail
+      }
+      state.events.push({ t, detail: event.detail })
       const action = state.activeSourceAction
       if (!action) return
       const { detail } = event
@@ -677,6 +687,22 @@ async function installInstrumentation(client) {
           markStage('feedback')
         }
       }
+    })
+    window.addEventListener('error', (event) => {
+      state.errors.push({
+        type: 'error',
+        message: event.message,
+        stack: event.error?.stack ?? null
+      })
+    })
+    window.addEventListener('unhandledrejection', (event) => {
+      state.errors.push({
+        type: 'unhandledrejection',
+        message: event.reason instanceof Error
+          ? event.reason.message
+          : String(event.reason),
+        stack: event.reason instanceof Error ? event.reason.stack ?? null : null
+      })
     })
     for (const type of ['pointerdown', 'pointermove', 'pointerup']) {
       const recordPointerEvent = (phase) => {
