@@ -7,6 +7,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { TylinaApi } from '../../../src/shared/document-intelligence'
 import {
   applyRenderedSvgPages,
+  applySelectedRenderedPositions,
   applySelectedSourceRange,
   createInitialEditorState,
   type EditorState
@@ -17,6 +18,7 @@ import {
   useDocumentTargetResolution,
   type DocumentTargetResolutionController
 } from '../../../src/renderer/src/document/use-document-target-resolution'
+import { createDocumentTargetSourceLensDraft } from '../../../src/renderer/src/source-lens/model'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true
@@ -92,6 +94,80 @@ describe('Document deletion command queue', () => {
 
     await runtime.repository.undo('/untitled/main.typ')
     expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe(source)
+  })
+
+  test('opens the adjacent invisible source for editing before Backspace can delete it', async () => {
+    const source = 'Alpha\n#set text(red)\nBeta\n'
+    const invisibleStart = source.indexOf('#set')
+    const invisibleEnd = source.indexOf('\nBeta')
+    const caret = source.indexOf('Beta')
+    const initialState = applySelectedRenderedPositions(
+      applySelectedSourceRange(
+        applyRenderedSvgPages(createInitialEditorState(source), [
+          {
+            pageIndex: 0,
+            pageSize: { width: 100, height: 100 },
+            svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" />'
+          }
+        ]),
+        sourceRange(caret)
+      ),
+      [{ pageIndex: 0, x: 24, y: 48, height: 12, kind: 'text' }]
+    )
+    const stateRef = { current: initialState }
+    runtime = new EditorSourceRuntime({ workspace: initialState.workspace })
+    const sourceCommands = new DocumentSourceCommands({
+      repository: () => runtime!.repository,
+      getState: () => stateRef.current,
+      setState(update) {
+        stateRef.current = update(stateRef.current)
+      }
+    })
+    const validateWorkspace = vi.fn()
+    let controller: DocumentTargetResolutionController | null = null
+    const container = document.createElement('div')
+    root = createRoot(container)
+
+    await act(async () => {
+      root?.render(
+        <DeletionControllerHarness
+          stateRef={stateRef}
+          sourceCommands={sourceCommands}
+          documentIntelligence={{
+            documentTargetForSourceOffset: vi.fn().mockResolvedValue({
+              kind: 'invisibleSource',
+              range: sourceRangeBetween(invisibleStart, invisibleEnd)
+            }),
+            labelAttachTargetForSourceOffset: vi.fn(),
+            validateWorkspace,
+            renderedSelectionBoxesForSourceRange: vi.fn()
+          } as unknown as TylinaApi['documentIntelligence']}
+          onController={(nextController) => {
+            controller = nextController
+          }}
+        />
+      )
+    })
+
+    const activeController = controller as DocumentTargetResolutionController | null
+    if (!activeController) throw new Error('deletion controller did not render')
+    activeController.resolveDocumentDeletion('backspace')
+
+    await vi.waitFor(() => {
+      expect(stateRef.current.documentInvisibleSourceTarget).not.toBeNull()
+    })
+    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe(source)
+    expect(validateWorkspace).not.toHaveBeenCalled()
+    expect(stateRef.current.selectedSourceRange).toEqual(
+      sourceRangeBetween(invisibleStart, invisibleEnd)
+    )
+    expect(stateRef.current.documentInvisibleSourceTarget?.anchorBoxes).toHaveLength(1)
+    expect(createDocumentTargetSourceLensDraft(stateRef.current)).toEqual(
+      expect.objectContaining({
+        triggerKind: 'invisible-source',
+        range: sourceRangeBetween(invisibleStart, invisibleEnd)
+      })
+    )
   })
 
   test('keeps immediate Backspace when the inserted paragraph finishes rendering', async () => {

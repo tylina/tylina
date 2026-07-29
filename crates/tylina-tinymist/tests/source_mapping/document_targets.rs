@@ -284,6 +284,7 @@ fn resolves_document_deletion_probe_offsets_to_semantic_targets() {
     let set_start = source.find("#set").expect("fixture has set rule");
     let set_end = source.find("\nGamma").expect("fixture has text after set");
     let delete_caret_offset = set_start;
+    let backspace_invisible_caret = source.find("Gamma").expect("fixture has trailing text");
 
     let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
     let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
@@ -318,6 +319,21 @@ fn resolves_document_deletion_probe_offsets_to_semantic_targets() {
         )
         .expect("document target query should run")
         .expect("delete invisible probe should resolve");
+    let backspace_invisible_target = snapshot
+        .document_target_for_source_offset_with_context(
+            MAIN_FILE,
+            backspace_invisible_caret - 1,
+            Some(DocumentTargetContext {
+                selected_start_offset: backspace_invisible_caret,
+                selected_end_offset: backspace_invisible_caret,
+                origin_start_offset: None,
+                origin_end_offset: None,
+                direction: DocumentTargetDirection::Left,
+                intent: Some(DocumentTargetIntent::Delete),
+            }),
+        )
+        .expect("document target query should run")
+        .expect("backspace invisible probe should resolve");
 
     assert_eq!(backspace_target.kind.as_str(), "visibleStructure");
     assert_eq!(
@@ -329,128 +345,12 @@ fn resolves_document_deletion_probe_offsets_to_semantic_targets() {
         &source[delete_target.range.start.offset..delete_target.range.end.offset],
         &source[set_start..set_end]
     );
-}
-
-#[test]
-fn resolves_backspace_after_a_paragraph_break_to_the_complete_break() {
-    let source = "Alpha.\n\nBeta.\n";
-    let caret = source.find("Beta").expect("fixture has second paragraph");
-    let candidate = caret - 1;
-    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
-    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
-
-    let target = snapshot
-        .document_target_for_source_offset_with_context(
-            MAIN_FILE,
-            candidate,
-            Some(DocumentTargetContext {
-                selected_start_offset: caret,
-                selected_end_offset: caret,
-                origin_start_offset: None,
-                origin_end_offset: None,
-                direction: DocumentTargetDirection::Left,
-                intent: Some(DocumentTargetIntent::Delete),
-            }),
-        )
-        .expect("paragraph-break deletion query should run")
-        .expect("paragraph break should resolve atomically");
-
-    assert_eq!(target.kind, DocumentTargetKind::Text);
+    assert_eq!(backspace_invisible_target.kind.as_str(), "invisibleSource");
     assert_eq!(
-        &source[target.range.start.offset..target.range.end.offset],
-        "\n\n"
+        &source[backspace_invisible_target.range.start.offset
+            ..backspace_invisible_target.range.end.offset],
+        &source[set_start..set_end]
     );
-}
-
-#[test]
-fn resolves_an_empty_document_paragraph_break_to_the_complete_break() {
-    let source = "\n\n";
-    let caret = source.len();
-    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
-    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
-
-    let target = snapshot
-        .document_target_for_source_offset_with_context(
-            MAIN_FILE,
-            caret - 1,
-            Some(DocumentTargetContext {
-                selected_start_offset: caret,
-                selected_end_offset: caret,
-                origin_start_offset: None,
-                origin_end_offset: None,
-                direction: DocumentTargetDirection::Left,
-                intent: Some(DocumentTargetIntent::Delete),
-            }),
-        )
-        .expect("empty paragraph-break deletion query should run")
-        .expect("empty document paragraph break should resolve atomically");
-
-    assert_eq!(target.kind, DocumentTargetKind::Text);
-    assert_eq!(target.range.start.offset, 0);
-    assert_eq!(target.range.end.offset, caret);
-}
-
-#[test]
-fn resolves_backspace_inside_a_trailing_paragraph_break_to_the_caret() {
-    let source = "Alpha.\n\n\n";
-    let caret = source.len() - 1;
-    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
-    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
-
-    let target = snapshot
-        .document_target_for_source_offset_with_context(
-            MAIN_FILE,
-            caret - 1,
-            Some(DocumentTargetContext {
-                selected_start_offset: caret,
-                selected_end_offset: caret,
-                origin_start_offset: None,
-                origin_end_offset: None,
-                direction: DocumentTargetDirection::Left,
-                intent: Some(DocumentTargetIntent::Delete),
-            }),
-        )
-        .expect("trailing paragraph-break deletion query should run")
-        .expect("paragraph break before the caret should resolve atomically");
-
-    assert_eq!(target.kind, DocumentTargetKind::Text);
-    assert_eq!(
-        &source[target.range.start.offset..target.range.end.offset],
-        "\n\n"
-    );
-    assert_eq!(target.range.end.offset, caret);
-}
-
-#[test]
-fn resolves_one_slot_from_consecutive_paragraph_break_input() {
-    for source in ["Alpha.\n\n\n\n", "Alpha.\n\n\n\nBeta."] {
-        let caret = source.find("Beta").unwrap_or(source.len());
-        let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
-        let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
-
-        let target = snapshot
-            .document_target_for_source_offset_with_context(
-                MAIN_FILE,
-                caret - 1,
-                Some(DocumentTargetContext {
-                    selected_start_offset: caret,
-                    selected_end_offset: caret,
-                    origin_start_offset: None,
-                    origin_end_offset: None,
-                    direction: DocumentTargetDirection::Left,
-                    intent: Some(DocumentTargetIntent::Delete),
-                }),
-            )
-            .expect("consecutive paragraph-break deletion query should run")
-            .expect("one trailing paragraph slot should resolve");
-
-        assert_eq!(target.kind, DocumentTargetKind::Text);
-        assert_eq!(
-            &source[target.range.start.offset..target.range.end.offset],
-            "\n\n"
-        );
-        assert_eq!(target.range.end.offset, caret);
-    }
 }
 
 #[test]

@@ -37,6 +37,8 @@ mod document_navigation;
 mod document_open_ended;
 #[path = "source_mapping/document_pair_selection.rs"]
 mod document_pair_selection;
+#[path = "source_mapping/document_paragraph_deletion.rs"]
+mod document_paragraph_deletion;
 #[path = "source_mapping/document_paragraph_navigation.rs"]
 mod document_paragraph_navigation;
 #[path = "source_mapping/document_prefix.rs"]

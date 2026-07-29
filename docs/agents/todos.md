@@ -48,7 +48,6 @@
 ### Invisible Parts
 
 - [ ] 用真实 Electron 窗口验收长 Prefix、空 Prefix、Split 双 Monaco、中文 IME、completion/rename、undo/redo 与成功 compile 后的边界重分类。
-- [ ] 补齐 Backspace 从 visible target 遇到 invisible segment 时进入编辑面的覆盖；不得静默跳过或画假 caret。
 
 ## P1: 文件、Draft 与 Workspace
 
