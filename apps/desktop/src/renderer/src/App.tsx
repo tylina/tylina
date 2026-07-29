@@ -796,7 +796,7 @@ export function App({
       onExpandSelection={selectionLadderController.expand} onShrinkSelection={selectionLadderController.shrink}
       onOpenTableEditor={tableEditorController.openSelectedTable} onOpenMermaidEditor={mermaidEditorController.open}
       onAskAgent={workspaceAgent && workspaceAgentSelection.context
-        ? workspaceAgentSelection.requestOpen
+        ? workspaceAgentSelection.requestOpenWithSelection
         : undefined}
       onCopySelection={isDocumentEditingSurfaceActive && selectedWorkspaceSourceText
         ? () => handleCopyWorkspaceText(selectedWorkspaceSourceText)

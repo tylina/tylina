@@ -39,7 +39,8 @@ export function useWorkspaceAgentSelectionBridge({
   context: WorkspaceAgentSelectionAttachment | null
   automaticContext: WorkspaceAgentAutomaticContext | null
   openRequest: WorkspaceAgentOpenRequest
-  requestOpen(skillId?: WorkspaceAgentSkillId): void
+  requestOpen(): void
+  requestOpenWithSelection(skillId?: WorkspaceAgentSkillId): void
   requestOpenWithAttachment(
     attachment: WorkspaceAgentPromptAttachment,
     skillId?: WorkspaceAgentSkillId
@@ -99,7 +100,16 @@ export function useWorkspaceAgentSelectionBridge({
       attachment: null,
       skillId: null
     })
-  const requestOpen = useCallback((skillId?: WorkspaceAgentSkillId) => {
+  const requestOpen = useCallback(() => {
+    setOpenRequest((current) => ({
+      id: current.id + 1,
+      attachment: null,
+      skillId: null
+    }))
+  }, [])
+  const requestOpenWithSelection = useCallback((
+    skillId?: WorkspaceAgentSkillId
+  ) => {
     setOpenRequest((current) => ({
       id: current.id + 1,
       attachment: projection.context,
@@ -120,6 +130,7 @@ export function useWorkspaceAgentSelectionBridge({
     ...projection,
     openRequest,
     requestOpen,
+    requestOpenWithSelection,
     requestOpenWithAttachment
   }
 }
