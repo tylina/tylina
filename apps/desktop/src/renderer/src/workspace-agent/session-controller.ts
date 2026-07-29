@@ -44,6 +44,10 @@ export interface WorkspaceAgentSessionController {
     sourceSessionId: string,
     agentSessionId: string
   ): Promise<boolean>
+  deleteConversation(
+    sourceSessionId: string,
+    agentSessionId: string
+  ): Promise<boolean>
   reconnectConversation(sessionId: string): Promise<boolean>
   selectSession(sessionId: string): void
   closeSession(sessionId: string): void
@@ -62,6 +66,7 @@ export interface WorkspaceAgentSessionHistoryState {
   nextCursor: string | null
   canRestore: boolean
   restoresHistory: boolean
+  canDelete: boolean
   error: string | null
 }
 
@@ -72,6 +77,7 @@ const EMPTY_SESSION_HISTORY: WorkspaceAgentSessionHistoryState = {
   nextCursor: null,
   canRestore: false,
   restoresHistory: false,
+  canDelete: false,
   error: null
 }
 
@@ -222,6 +228,8 @@ export function useWorkspaceAgentSessions({
         current.sourceSessionId === sessionId && current.canRestore,
       restoresHistory:
         current.sourceSessionId === sessionId && current.restoresHistory,
+      canDelete:
+        current.sourceSessionId === sessionId && current.canDelete,
       error: null
     }))
     try {
@@ -239,6 +247,7 @@ export function useWorkspaceAgentSessions({
         nextCursor: response.nextCursor,
         canRestore: response.canRestore,
         restoresHistory: response.restoresHistory,
+        canDelete: response.canDelete,
         error: null
       }))
     } catch (error) {
@@ -327,6 +336,35 @@ export function useWorkspaceAgentSessions({
       }
     }
   }, [api, documentContext, setCollection, t])
+
+  const deleteConversation = useCallback(async (
+    sourceSessionId: string,
+    agentSessionId: string
+  ): Promise<boolean> => {
+    if (isDisposedRef.current) return false
+    setSessionHistory((current) => ({ ...current, error: null }))
+    try {
+      await api.deleteSession({ sourceSessionId, agentSessionId })
+      if (isDisposedRef.current) return false
+      setSessionHistory((current) => ({
+        ...current,
+        sessions: current.sessions.filter(
+          (session) => session.agentSessionId !== agentSessionId
+        )
+      }))
+      return true
+    } catch (error) {
+      if (!isDisposedRef.current) {
+        setSessionHistory((current) => ({
+          ...current,
+          error: t('agent.sessionDeleteFailed', {
+            message: formatError(error)
+          })
+        }))
+      }
+      return false
+    }
+  }, [api, t])
 
   const reconnectConversation = useCallback(async (
     sessionId: string
@@ -477,6 +515,7 @@ export function useWorkspaceAgentSessions({
     startConversation,
     loadSessionHistory,
     restoreConversation,
+    deleteConversation,
     reconnectConversation,
     selectSession,
     closeSession,

@@ -5,6 +5,7 @@ import {
   type CreateWorkspaceAgentRequest,
   type WorkspaceAgentAuthenticateRequest,
   type WorkspaceAgentConfiguredAgentInput,
+  type WorkspaceAgentDeleteSessionRequest,
   type WorkspaceAgentListSessionsRequest,
   type WorkspaceAgentPermissionResponse,
   type WorkspaceAgentPromptRequest,
@@ -66,6 +67,11 @@ export function registerWorkspaceAgentIpc(
     WORKSPACE_AGENT_CHANNELS.restoreSession,
     (event, request: WorkspaceAgentRestoreSessionRequest) =>
       service.restoreSession(event.sender as WebContents, request)
+  )
+  ipcMain.handle(
+    WORKSPACE_AGENT_CHANNELS.deleteSession,
+    (event, request: WorkspaceAgentDeleteSessionRequest) =>
+      service.deleteSession(event.sender as WebContents, request)
   )
   ipcMain.handle(
     WORKSPACE_AGENT_CHANNELS.reconnect,

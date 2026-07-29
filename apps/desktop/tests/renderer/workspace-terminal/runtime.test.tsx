@@ -452,7 +452,8 @@ function createAgentApiFixture(): {
           capabilities: {
             listSessions: true,
             loadSession: true,
-            resumeSession: true
+            resumeSession: true,
+            deleteSession: true
           },
           configOptions: [],
           commands: [],
@@ -464,12 +465,14 @@ function createAgentApiFixture(): {
         sessions: [],
         nextCursor: null,
         canRestore: true,
-        restoresHistory: true
+        restoresHistory: true,
+        canDelete: true
       })),
       restoreSession: vi.fn(async () => ({
         status: 'already-open' as const,
         sessionId: 'agent-1'
       })),
+      deleteSession: vi.fn(async () => undefined),
       reconnect: vi.fn(async ({ sessionId }) => ({
         id: sessionId,
         agentId: 'bundled-codex',
@@ -485,7 +488,8 @@ function createAgentApiFixture(): {
         capabilities: {
           listSessions: true,
           loadSession: true,
-          resumeSession: true
+          resumeSession: true,
+          deleteSession: true
         },
         configOptions: [],
         commands: [],

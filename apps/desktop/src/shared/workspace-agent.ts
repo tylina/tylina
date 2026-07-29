@@ -15,6 +15,7 @@ export const WORKSPACE_AGENT_CHANNELS = {
   create: 'tylina:workspace-agent:create',
   listSessions: 'tylina:workspace-agent:list-sessions',
   restoreSession: 'tylina:workspace-agent:restore-session',
+  deleteSession: 'tylina:workspace-agent:delete-session',
   reconnect: 'tylina:workspace-agent:reconnect',
   authenticate: 'tylina:workspace-agent:authenticate',
   prompt: 'tylina:workspace-agent:prompt',
@@ -46,6 +47,7 @@ export interface WorkspaceAgentSessionCapabilities {
   listSessions: boolean
   loadSession: boolean
   resumeSession: boolean
+  deleteSession: boolean
 }
 
 export interface WorkspaceAgentSessionRestoration {
@@ -157,9 +159,15 @@ export interface WorkspaceAgentListSessionsResponse {
   nextCursor: string | null
   canRestore: boolean
   restoresHistory: boolean
+  canDelete: boolean
 }
 
 export interface WorkspaceAgentRestoreSessionRequest {
+  sourceSessionId: string
+  agentSessionId: string
+}
+
+export interface WorkspaceAgentDeleteSessionRequest {
   sourceSessionId: string
   agentSessionId: string
 }
@@ -403,6 +411,7 @@ export interface WorkspaceAgentApi {
   restoreSession(
     request: WorkspaceAgentRestoreSessionRequest
   ): Promise<WorkspaceAgentRestoreSessionResponse>
+  deleteSession(request: WorkspaceAgentDeleteSessionRequest): Promise<void>
   reconnect(
     request: WorkspaceAgentSessionRequest
   ): Promise<WorkspaceAgentSessionDescriptor>

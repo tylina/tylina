@@ -51,6 +51,7 @@ describe('workspace agent session switcher', () => {
           nextCursor: null,
           canRestore: false,
           restoresHistory: false,
+          canDelete: false,
           error: null
         }}
         onSelect={vi.fn()}
@@ -58,6 +59,7 @@ describe('workspace agent session switcher', () => {
         onNewConversation={vi.fn()}
         onLoadSessionHistory={vi.fn()}
         onRestoreConversation={vi.fn(async () => true)}
+        onDeleteConversation={vi.fn(async () => true)}
       />
     ))
     const trigger = container.querySelector<HTMLButtonElement>(
@@ -124,6 +126,7 @@ describe('workspace agent session switcher', () => {
           nextCursor: null,
           canRestore: true,
           restoresHistory: true,
+          canDelete: true,
           error: null
         }}
         onSelect={vi.fn()}
@@ -131,6 +134,7 @@ describe('workspace agent session switcher', () => {
         onNewConversation={vi.fn()}
         onLoadSessionHistory={loadHistory}
         onRestoreConversation={restoreConversation}
+        onDeleteConversation={vi.fn(async () => true)}
       />
     ))
 
@@ -158,6 +162,73 @@ describe('workspace agent session switcher', () => {
     )
     expect(container.querySelector('[role="dialog"]')).toBeNull()
   })
+
+  test('confirms before deleting a stored conversation', async () => {
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    roots.push(root)
+    const session = createWorkspaceAgentConversationState(
+      createDescriptor('agent-1'),
+      null,
+      1
+    )
+    const deleteConversation = vi.fn(async () => true)
+
+    act(() => root.render(
+      <WorkspaceAgentSessionSwitcher
+        sessions={[session]}
+        activeSessionId="agent-1"
+        isStarting={false}
+        isRestoring={false}
+        sessionHistory={{
+          sourceSessionId: 'agent-1',
+          status: 'ready',
+          sessions: [{
+            agentSessionId: 'stored-session',
+            title: 'Old conversation',
+            updatedAt: null,
+            localSessionId: null
+          }],
+          nextCursor: null,
+          canRestore: true,
+          restoresHistory: true,
+          canDelete: true,
+          error: null
+        }}
+        onSelect={vi.fn()}
+        onClose={vi.fn()}
+        onNewConversation={vi.fn()}
+        onLoadSessionHistory={vi.fn()}
+        onRestoreConversation={vi.fn(async () => true)}
+        onDeleteConversation={deleteConversation}
+      />
+    ))
+
+    act(() => container.querySelector<HTMLButtonElement>(
+      '.workspaceAgentIdentity'
+    )?.click())
+    act(() => container.querySelector<HTMLButtonElement>(
+      '.workspaceAgentSessionHistoryOpenButton'
+    )?.click())
+    const deleteButton = container.querySelector<HTMLButtonElement>(
+      '[aria-label="Delete conversation: Old conversation"]'
+    )
+    expect(deleteButton).not.toBeNull()
+
+    act(() => deleteButton?.click())
+    expect(deleteConversation).not.toHaveBeenCalled()
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>(
+        '[aria-label="Confirm deletion: Old conversation"]'
+      )?.click()
+      await Promise.resolve()
+    })
+    expect(deleteConversation).toHaveBeenCalledWith(
+      'agent-1',
+      'stored-session'
+    )
+  })
 })
 
 function createDescriptor(id: string) {
@@ -176,7 +247,8 @@ function createDescriptor(id: string) {
     capabilities: {
       listSessions: true,
       loadSession: true,
-      resumeSession: true
+      resumeSession: true,
+      deleteSession: true
     },
     configOptions: [],
     commands: [],

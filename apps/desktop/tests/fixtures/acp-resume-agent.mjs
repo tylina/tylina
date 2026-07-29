@@ -19,7 +19,8 @@ agent({ name: 'tylina-resume-fixture' })
     protocolVersion: PROTOCOL_VERSION,
     agentCapabilities: {
       sessionCapabilities: {
-        resume: {}
+        resume: {},
+        delete: {}
       }
     },
     agentInfo: {
@@ -42,5 +43,12 @@ agent({ name: 'tylina-resume-fixture' })
     return {
       configOptions: []
     }
+  })
+  .onRequest('session/delete', ({ params }) => {
+    if (!hasSession || params.sessionId !== sessionId) {
+      throw new Error('Unknown fixture session')
+    }
+    hasSession = false
+    return {}
   })
   .connect(stream)

@@ -26,6 +26,7 @@ describe('ACP runtime session resume', () => {
 
     try {
       expect(runtime.sessionCapabilities.resumeSession).toBe(true)
+      expect(runtime.sessionCapabilities.deleteSession).toBe(true)
       const started = await runtime.startSession(process.cwd())
       await expect(
         runtime.resumeSession(started.sessionId, process.cwd())
@@ -35,6 +36,10 @@ describe('ACP runtime session resume', () => {
         configOptions: [],
         source: 'none'
       })
+      await expect(runtime.deleteSession(started.sessionId)).resolves.toBeUndefined()
+      await expect(
+        runtime.resumeSession(started.sessionId, process.cwd())
+      ).rejects.toThrow()
     } finally {
       await runtime.close()
     }

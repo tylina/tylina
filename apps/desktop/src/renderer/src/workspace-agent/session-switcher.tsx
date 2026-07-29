@@ -36,7 +36,8 @@ export function WorkspaceAgentSessionSwitcher({
   onClose,
   onNewConversation,
   onLoadSessionHistory,
-  onRestoreConversation
+  onRestoreConversation,
+  onDeleteConversation
 }: {
   sessions: WorkspaceAgentConversationState[]
   activeSessionId: string | null
@@ -48,6 +49,10 @@ export function WorkspaceAgentSessionSwitcher({
   onNewConversation(): void
   onLoadSessionHistory(sessionId: string, cursor?: string | null): void
   onRestoreConversation(
+    sourceSessionId: string,
+    agentSessionId: string
+  ): Promise<boolean>
+  onDeleteConversation(
     sourceSessionId: string,
     agentSessionId: string
   ): Promise<boolean>
@@ -193,6 +198,10 @@ export function WorkspaceAgentSessionSwitcher({
               )}
               onSelectOpen={onSelect}
               onRestore={(agentSessionId) => onRestoreConversation(
+                activeSession.descriptor.id,
+                agentSessionId
+              )}
+              onDelete={(agentSessionId) => onDeleteConversation(
                 activeSession.descriptor.id,
                 agentSessionId
               )}

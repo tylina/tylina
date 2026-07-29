@@ -24,7 +24,8 @@ const descriptor: WorkspaceAgentSessionDescriptor = {
   capabilities: {
     listSessions: true,
     loadSession: true,
-    resumeSession: true
+    resumeSession: true,
+    deleteSession: true
   },
   configOptions: [],
   commands: [],

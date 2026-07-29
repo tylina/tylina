@@ -877,6 +877,9 @@ const api: TylinaApi = {
     restoreSession(request) {
       return ipcRenderer.invoke(WORKSPACE_AGENT_CHANNELS.restoreSession, request)
     },
+    deleteSession(request) {
+      return ipcRenderer.invoke(WORKSPACE_AGENT_CHANNELS.deleteSession, request)
+    },
     reconnect(request) {
       return ipcRenderer.invoke(WORKSPACE_AGENT_CHANNELS.reconnect, request)
     },

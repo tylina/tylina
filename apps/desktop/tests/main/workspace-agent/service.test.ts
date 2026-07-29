@@ -628,8 +628,62 @@ describe('workspace agent service', () => {
       }],
       nextCursor: 'next-page',
       canRestore: true,
-      restoresHistory: true
+      restoresHistory: true,
+      canDelete: true
     })
+  })
+
+  test('deletes only a listed, closed ACP session', async () => {
+    const fixture = createFixture()
+    const descriptor = await fixture.service.create(fixture.owner, {
+      workspaceRootPath
+    })
+    fixture.runtime.listSessions.mockResolvedValue({
+      sessions: [{
+        sessionId: 'stored-session',
+        cwd: workspaceRootPath,
+        title: 'Old conversation'
+      }],
+      nextCursor: null
+    })
+    await fixture.service.listSessions(fixture.owner, {
+      sessionId: descriptor.id
+    })
+
+    await fixture.service.deleteSession(fixture.owner, {
+      sourceSessionId: descriptor.id,
+      agentSessionId: 'stored-session'
+    })
+
+    expect(fixture.runtime.deleteSession).toHaveBeenCalledWith('stored-session')
+    await expect(fixture.service.deleteSession(fixture.owner, {
+      sourceSessionId: descriptor.id,
+      agentSessionId: 'stored-session'
+    })).rejects.toThrow('current list')
+  })
+
+  test('requires an open ACP session to be closed before deletion', async () => {
+    const fixture = createFixture()
+    const descriptor = await fixture.service.create(fixture.owner, {
+      workspaceRootPath
+    })
+    fixture.runtime.listSessions.mockResolvedValue({
+      sessions: [{
+        sessionId: 'acp-session',
+        cwd: workspaceRootPath,
+        title: 'Current conversation'
+      }],
+      nextCursor: null
+    })
+    await fixture.service.listSessions(fixture.owner, {
+      sessionId: descriptor.id
+    })
+
+    await expect(fixture.service.deleteSession(fixture.owner, {
+      sourceSessionId: descriptor.id,
+      agentSessionId: 'acp-session'
+    })).rejects.toThrow('Close the conversation')
+    expect(fixture.runtime.deleteSession).not.toHaveBeenCalled()
   })
 
   test('restores a listed ACP session with bounded history replay', async () => {
@@ -861,7 +915,8 @@ function createFixture({
     sessionCapabilities: {
       listSessions: true,
       loadSession: true,
-      resumeSession: true
+      resumeSession: true,
+      deleteSession: true
     },
     authenticate: vi.fn(async () => undefined),
     startSession,
@@ -885,6 +940,7 @@ function createFixture({
         source: 'none' as const
       })
     ),
+    deleteSession: vi.fn<AcpRuntime['deleteSession']>(async () => undefined),
     setConfigOption: vi.fn<AcpRuntime['setConfigOption']>(async () => ({
       configOptions: [],
       source: 'none' as const
@@ -986,7 +1042,8 @@ function createReconnectRuntime({
     sessionCapabilities: {
       listSessions: true,
       loadSession: true,
-      resumeSession: canResume
+      resumeSession: canResume,
+      deleteSession: true
     },
     authenticate: vi.fn(async () => undefined),
     startSession: vi.fn<AcpRuntime['startSession']>(async () => ({
@@ -1014,6 +1071,7 @@ function createReconnectRuntime({
         source: 'none'
       }
     }),
+    deleteSession: vi.fn<AcpRuntime['deleteSession']>(async () => undefined),
     setConfigOption: vi.fn<AcpRuntime['setConfigOption']>(async () => ({
       configOptions: [],
       source: 'none'

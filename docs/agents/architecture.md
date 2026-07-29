@@ -164,6 +164,9 @@ Renderer 保存以 session id 区分的 typed projection collection，
 非当前 session 的流事件仍须进入同一 animation-frame batch，并只更新其对应 projection。
 用户关闭单个会话时只关闭该 id；
 renderer 卸载、窗口销毁与 app quit 必须清理该 owner 的全部 live sessions。
+持久会话删除只在 Agent 声明稳定的 `session/delete` 能力后开放。
+Main 只允许删除同一 owner、同一 runtime 最近一次 `session/list` 返回且当前未打开的 id；
+renderer 不能提交任意历史 id，也不能把关闭 live session 等同于删除持久记录。
 普通 show command、带 selection 的 task command 与显式 panel-open command 保持不同语义；
 应用菜单的 Agent 勾选状态来自 renderer 实际 dock 状态。
 窗口销毁与 app quit 必须取消待处理 permission，并清理仍存活的 Agent。

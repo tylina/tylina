@@ -1,10 +1,13 @@
 import {
   IconArrowLeft,
+  IconCheck,
   IconChevronRight,
   IconHistory,
   IconLoader2,
   IconRefresh,
-  IconSearch
+  IconSearch,
+  IconTrash,
+  IconX
 } from '@tabler/icons-react'
 import {
   useMemo,
@@ -27,6 +30,7 @@ export function WorkspaceAgentSessionHistory({
   onLoadMore,
   onSelectOpen,
   onRestore,
+  onDelete,
   onRequestClose
 }: {
   history: WorkspaceAgentSessionHistoryState
@@ -37,11 +41,16 @@ export function WorkspaceAgentSessionHistory({
   onLoadMore(cursor: string): void
   onSelectOpen(sessionId: string): void
   onRestore(agentSessionId: string): Promise<boolean>
+  onDelete(agentSessionId: string): Promise<boolean>
   onRequestClose(): void
 }): JSX.Element {
   const { locale, t } = useI18n()
   const [query, setQuery] = useState('')
   const [restoringAgentSessionId, setRestoringAgentSessionId] =
+    useState<string | null>(null)
+  const [confirmingDeleteId, setConfirmingDeleteId] =
+    useState<string | null>(null)
+  const [deletingAgentSessionId, setDeletingAgentSessionId] =
     useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const isCurrentHistory = history.sourceSessionId === sourceSessionId
@@ -156,57 +165,130 @@ export function WorkspaceAgentSessionHistory({
 
         {filteredSessions.map((session) => {
           const isOpen = session.localSessionId !== null
-          const disabled = isRestoring || (!isOpen && !history.canRestore)
+          const title =
+            session.title ?? t('agent.untitledPastConversation')
+          const isDeleting =
+            deletingAgentSessionId === session.agentSessionId
+          const isConfirming =
+            confirmingDeleteId === session.agentSessionId
+          const disabled =
+            isRestoring ||
+            deletingAgentSessionId !== null ||
+            isConfirming ||
+            (!isOpen && !history.canRestore)
           return (
-            <button
+            <div
               key={session.agentSessionId}
-              type="button"
-              className="workspaceAgentSessionHistoryRow"
-              disabled={disabled}
-              data-open={isOpen ? 'true' : undefined}
-              onClick={() => {
-                if (session.localSessionId) {
-                  onSelectOpen(session.localSessionId)
-                  onRequestClose()
-                  return
-                }
-                setRestoringAgentSessionId(session.agentSessionId)
-                void onRestore(session.agentSessionId)
-                  .then((restored) => {
-                    if (restored) onRequestClose()
-                  })
-                  .finally(() => setRestoringAgentSessionId(null))
-              }}
+              className="workspaceAgentSessionHistoryRowFrame"
+              data-confirming-delete={isConfirming ? 'true' : undefined}
             >
-              <span className="workspaceAgentSessionHistoryIcon">
-                {restoringAgentSessionId === session.agentSessionId ? (
-                  <IconLoader2 size={14} stroke={1.8} aria-hidden="true" />
+              <button
+                type="button"
+                className="workspaceAgentSessionHistoryRow"
+                disabled={disabled}
+                data-open={isOpen ? 'true' : undefined}
+                onClick={() => {
+                  if (session.localSessionId) {
+                    onSelectOpen(session.localSessionId)
+                    onRequestClose()
+                    return
+                  }
+                  setRestoringAgentSessionId(session.agentSessionId)
+                  void onRestore(session.agentSessionId)
+                    .then((restored) => {
+                      if (restored) onRequestClose()
+                    })
+                    .finally(() => setRestoringAgentSessionId(null))
+                }}
+              >
+                <span className="workspaceAgentSessionHistoryIcon">
+                  {restoringAgentSessionId === session.agentSessionId ? (
+                    <IconLoader2 size={14} stroke={1.8} aria-hidden="true" />
+                  ) : (
+                    <IconHistory size={14} stroke={1.7} aria-hidden="true" />
+                  )}
+                </span>
+                <span className="workspaceAgentSessionHistoryText">
+                  <strong>{title}</strong>
+                  <small>
+                    {session.updatedAt
+                      ? formatSessionTimestamp(session.updatedAt, locale)
+                      : t('agent.unknownSessionDate')}
+                  </small>
+                </span>
+                {isOpen ? (
+                  <small className="workspaceAgentSessionHistoryOpen">
+                    {t('agent.conversationOpen')}
+                  </small>
                 ) : (
-                  <IconHistory size={14} stroke={1.7} aria-hidden="true" />
+                  <IconChevronRight
+                    size={13}
+                    stroke={1.7}
+                    aria-hidden="true"
+                  />
                 )}
-              </span>
-              <span className="workspaceAgentSessionHistoryText">
-                <strong>
-                  {session.title ?? t('agent.untitledPastConversation')}
-                </strong>
-                <small>
-                  {session.updatedAt
-                    ? formatSessionTimestamp(session.updatedAt, locale)
-                    : t('agent.unknownSessionDate')}
-                </small>
-              </span>
-              {isOpen ? (
-                <small className="workspaceAgentSessionHistoryOpen">
-                  {t('agent.conversationOpen')}
-                </small>
-              ) : (
-                <IconChevronRight
-                  size={13}
-                  stroke={1.7}
-                  aria-hidden="true"
-                />
-              )}
-            </button>
+              </button>
+              {history.canDelete && !isOpen ? (
+                <span className="workspaceAgentSessionHistoryDeleteActions">
+                  {isConfirming ? (
+                    <>
+                      <button
+                        type="button"
+                        data-danger="true"
+                        aria-label={t('agent.confirmDeleteConversation', {
+                          title
+                        })}
+                        title={t('agent.confirmDeleteConversation', { title })}
+                        disabled={isDeleting}
+                        onClick={() => {
+                          setDeletingAgentSessionId(session.agentSessionId)
+                          void onDelete(session.agentSessionId)
+                            .finally(() => {
+                              setDeletingAgentSessionId(null)
+                              setConfirmingDeleteId(null)
+                            })
+                        }}
+                      >
+                        {isDeleting ? (
+                          <IconLoader2
+                            size={13}
+                            stroke={1.8}
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <IconCheck
+                            size={13}
+                            stroke={1.9}
+                            aria-hidden="true"
+                          />
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={t('common.cancel')}
+                        title={t('common.cancel')}
+                        disabled={isDeleting}
+                        onClick={() => setConfirmingDeleteId(null)}
+                      >
+                        <IconX size={13} stroke={1.8} aria-hidden="true" />
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      aria-label={t('agent.deleteConversation', { title })}
+                      title={t('agent.deleteConversation', { title })}
+                      disabled={isRestoring || deletingAgentSessionId !== null}
+                      onClick={() => setConfirmingDeleteId(
+                        session.agentSessionId
+                      )}
+                    >
+                      <IconTrash size={13} stroke={1.8} aria-hidden="true" />
+                    </button>
+                  )}
+                </span>
+              ) : null}
+            </div>
           )
         })}
 

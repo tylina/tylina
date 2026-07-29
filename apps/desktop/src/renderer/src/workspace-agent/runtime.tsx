@@ -151,6 +151,7 @@ export function WorkspaceAgentSurface({
     startConversation,
     loadSessionHistory,
     restoreConversation,
+    deleteConversation,
     reconnectConversation,
     selectSession,
     closeSession,
@@ -577,6 +578,7 @@ export function WorkspaceAgentSurface({
             void loadSessionHistory(sessionId, cursor)
           }}
           onRestoreConversation={restoreConversation}
+          onDeleteConversation={deleteConversation}
         />
         <div className="workspaceAgentHeaderMeta">
           {isStarting ? (

@@ -160,7 +160,8 @@ describe('workspace agent runtime', () => {
         capabilities: {
           listSessions: true,
           loadSession: true,
-          resumeSession: true
+          resumeSession: true,
+          deleteSession: true
         },
         configOptions: [],
         commands: [],

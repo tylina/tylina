@@ -1,10 +1,7 @@
 import type {
-  AuthMethod,
   RequestPermissionRequest,
   RequestPermissionResponse,
-  SessionUpdate,
-  ToolCallContent,
-  ToolCallLocation
+  SessionUpdate
 } from '@agentclientprotocol/sdk'
 import { randomUUID } from 'node:crypto'
 import { homedir } from 'node:os'
@@ -19,8 +16,8 @@ import {
   type CreateWorkspaceAgentRequest,
   type WorkspaceAgentAuthenticateRequest,
   type WorkspaceAgentCatalog,
+  type WorkspaceAgentDeleteSessionRequest,
   type WorkspaceAgentEvent,
-  type WorkspaceAgentLocation,
   type WorkspaceAgentListSessionsRequest,
   type WorkspaceAgentListSessionsResponse,
   type WorkspaceAgentPermissionResponse,
@@ -63,10 +60,20 @@ import {
   createWorkspaceAgentPromptContent,
   summarizeWorkspaceAgentAttachment
 } from './prompt-content'
+import {
+  normalizeWorkspaceAgentToolLocations
+} from './tool-locations'
+import {
+  deleteListedWorkspaceAgentSession
+} from './session-deletion'
+import {
+  formatWorkspaceAgentError,
+  normalizeWorkspaceAgentAuthMethod,
+  normalizeWorkspaceAgentEventId
+} from './event-values'
 
 const MAX_EVENT_TEXT_LENGTH = 64 * 1024
 const MAX_EVENT_TITLE_LENGTH = 500
-const MAX_EVENT_LOCATIONS = 40
 const MAX_EVENT_PLAN_ENTRIES = 200
 
 interface AgentOwner {
@@ -131,6 +138,10 @@ export interface WorkspaceAgentService {
     owner: AgentOwner,
     request: WorkspaceAgentRestoreSessionRequest
   ): Promise<WorkspaceAgentRestoreSessionResponse>
+  deleteSession(
+    owner: AgentOwner,
+    request: WorkspaceAgentDeleteSessionRequest
+  ): Promise<void>
   reconnect(
     owner: AgentOwner,
     request: WorkspaceAgentSessionRequest
@@ -164,6 +175,7 @@ export function createWorkspaceAgentService({
   draftsDirPath?: string
 }): WorkspaceAgentService {
   const sessions = new Map<string, OwnedAgentSession>()
+  const deletingSessions = new Set<string>()
   const ownerSessionIds = new Map<number, Set<string>>()
   const observedOwnerIds = new Set<number>()
 
@@ -240,7 +252,8 @@ export function createWorkspaceAgentService({
             : null,
           canRestore: session.runtime.sessionCapabilities.loadSession ||
             session.runtime.sessionCapabilities.resumeSession,
-          restoresHistory: session.runtime.sessionCapabilities.loadSession
+          restoresHistory: session.runtime.sessionCapabilities.loadSession,
+          canDelete: session.runtime.sessionCapabilities.deleteSession
         }
       } finally {
         session.isListingSessions = false
@@ -288,6 +301,26 @@ export function createWorkspaceAgentService({
         descriptor: copyWorkspaceAgentSessionDescriptor(session.descriptor),
         replayEvents
       }
+    },
+
+    async deleteSession(owner, request) {
+      const sourceSession = requireOwnedSession(owner, request?.sourceSessionId)
+      await deleteListedWorkspaceAgentSession({
+        sourceSessionId: sourceSession.descriptor.id,
+        requestedAgentSessionId: request?.agentSessionId,
+        canDelete: sourceSession.runtime.sessionCapabilities.deleteSession,
+        hasListedSession: (id) => sourceSession.listedSessions.has(id),
+        isOpen: (id) => [...sessions.values()].some((candidate) =>
+          candidate.owner.id === owner.id &&
+          candidate.agentSessionId === id &&
+          !candidate.isClosed
+        ),
+        pendingDeletions: deletingSessions,
+        deleteSession: async (id) => {
+          await sourceSession.runtime.deleteSession(id)
+          sourceSession.listedSessions.delete(id)
+        }
+      })
     },
 
     async reconnect(owner, request) {
@@ -341,7 +374,7 @@ export function createWorkspaceAgentService({
           updateSessionState(
             session,
             'error',
-            formatError(error),
+            formatWorkspaceAgentError(error),
             null,
             { disconnected: true, reconnectable }
           )
@@ -368,7 +401,7 @@ export function createWorkspaceAgentService({
           updateSessionState(session, 'auth-required')
           return
         }
-        updateSessionState(session, 'error', formatError(error))
+        updateSessionState(session, 'error', formatWorkspaceAgentError(error))
         throw error
       }
     },
@@ -437,7 +470,7 @@ export function createWorkspaceAgentService({
           ) return
           session.isPromptRunning = false
           cancelPendingPermissions(session)
-          updateSessionState(session, 'error', formatError(error))
+          updateSessionState(session, 'error', formatWorkspaceAgentError(error))
         }
       )
     },
@@ -550,7 +583,9 @@ export function createWorkspaceAgentService({
         status: 'connecting',
         disconnected: false,
         reconnectable: false,
-        authMethods: runtime.authMethods.flatMap(normalizeAuthMethod),
+        authMethods: runtime.authMethods.flatMap(
+          normalizeWorkspaceAgentAuthMethod
+        ),
         capabilities: { ...runtime.sessionCapabilities },
         configOptions: [],
         commands: [],
@@ -613,7 +648,7 @@ export function createWorkspaceAgentService({
         updateSessionState(
           session,
           'error',
-          formatError(message),
+          formatWorkspaceAgentError(message),
           null,
           {
             disconnected: true,
@@ -684,7 +719,9 @@ export function createWorkspaceAgentService({
   ): void {
     session.descriptor.agentName = runtime.agentName
     session.descriptor.protocolVersion = runtime.protocolVersion
-    session.descriptor.authMethods = runtime.authMethods.flatMap(normalizeAuthMethod)
+    session.descriptor.authMethods = runtime.authMethods.flatMap(
+      normalizeWorkspaceAgentAuthMethod
+    )
     session.descriptor.capabilities = { ...runtime.sessionCapabilities }
   }
 
@@ -787,7 +824,7 @@ export function createWorkspaceAgentService({
     sendEvent(session, {
       type: 'permission',
       requestId,
-      toolCallId: normalizeEventId(request.toolCall.toolCallId),
+      toolCallId: normalizeWorkspaceAgentEventId(request.toolCall.toolCallId),
       title: (request.toolCall.title ?? 'Agent action').slice(0, MAX_EVENT_TITLE_LENGTH),
       kind: request.toolCall.kind ?? null,
       options
@@ -831,21 +868,27 @@ function handleSessionUpdate(
     case 'tool_call':
       sendEvent(session, {
         type: 'tool-call',
-        toolCallId: normalizeEventId(update.toolCallId),
+        toolCallId: normalizeWorkspaceAgentEventId(update.toolCallId),
         title: update.title.slice(0, MAX_EVENT_TITLE_LENGTH),
         kind: update.kind ?? null,
         status: update.status ?? null,
-        locations: normalizeLocations(update.locations, update.content)
+        locations: normalizeWorkspaceAgentToolLocations(
+          update.locations,
+          update.content
+        )
       })
       return
     case 'tool_call_update':
       sendEvent(session, {
         type: 'tool-call',
-        toolCallId: normalizeEventId(update.toolCallId),
+        toolCallId: normalizeWorkspaceAgentEventId(update.toolCallId),
         title: update.title?.slice(0, MAX_EVENT_TITLE_LENGTH) ?? null,
         kind: update.kind ?? null,
         status: update.status ?? null,
-        locations: normalizeLocations(update.locations, update.content)
+        locations: normalizeWorkspaceAgentToolLocations(
+          update.locations,
+          update.content
+        )
       })
       return
     case 'plan':
@@ -907,33 +950,6 @@ function updateSessionConfigOptions(
   }
 }
 
-function normalizeLocations(
-  locations: ToolCallLocation[] | null | undefined,
-  content: ToolCallContent[] | null | undefined
-): WorkspaceAgentLocation[] | null {
-  if (locations === undefined && content === undefined) return null
-  const result = new Map<string, WorkspaceAgentLocation>()
-  for (const location of locations ?? []) {
-    const path = normalizeWorkspaceAgentPath(location.path)
-    if (!path) continue
-    const line = Number.isSafeInteger(location.line) && (location.line ?? -1) >= 0
-      ? location.line ?? null
-      : null
-    result.set(`${path}:${line ?? ''}`, { path, line })
-    if (result.size >= MAX_EVENT_LOCATIONS) break
-  }
-  if (result.size < MAX_EVENT_LOCATIONS) {
-    for (const item of content ?? []) {
-      if (item.type !== 'diff') continue
-      const path = normalizeWorkspaceAgentPath(item.path)
-      if (!path) continue
-      result.set(`${path}:`, { path, line: null })
-      if (result.size >= MAX_EVENT_LOCATIONS) break
-    }
-  }
-  return [...result.values()]
-}
-
 function updateSessionState(
   session: OwnedAgentSession,
   status: WorkspaceAgentSessionStatus,
@@ -976,26 +992,4 @@ function sendEvent(
   }
   if (session.owner.isDestroyed()) return
   session.owner.send(WORKSPACE_AGENT_CHANNELS.event, nextEvent)
-}
-
-function normalizeAuthMethod(
-  method: AuthMethod
-): WorkspaceAgentSessionDescriptor['authMethods'] {
-  const id = normalizeWorkspaceAgentId(method.id)
-  return id
-    ? [{
-        id,
-        name: method.name.slice(0, MAX_EVENT_TITLE_LENGTH),
-        description: method.description?.slice(0, MAX_EVENT_TEXT_LENGTH) ?? null
-      }]
-    : []
-}
-
-function normalizeEventId(value: string): string {
-  return value.slice(0, 256) || 'agent-event'
-}
-
-function formatError(error: unknown): string {
-  const message = error instanceof Error ? error.message : String(error)
-  return message.slice(0, 2000)
 }

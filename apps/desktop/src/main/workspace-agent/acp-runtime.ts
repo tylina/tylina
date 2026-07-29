@@ -37,6 +37,7 @@ export interface AcpSessionLifecycleCapabilities {
   listSessions: boolean
   loadSession: boolean
   resumeSession: boolean
+  deleteSession: boolean
 }
 
 export interface AcpRuntimeCallbacks {
@@ -57,6 +58,7 @@ export interface AcpRuntime {
   listSessions(cwd: string, cursor?: string): Promise<ListSessionsResponse>
   restoreSession(sessionId: string, cwd: string): Promise<AcpOpenedSession>
   resumeSession(sessionId: string, cwd: string): Promise<AcpOpenedSession>
+  deleteSession(sessionId: string): Promise<void>
   setConfigOption(
     configId: string,
     value: string | boolean
@@ -246,7 +248,8 @@ export async function createAcpRuntime({
       sessionCapabilities: {
         listSessions: Boolean(agentCapabilities.sessionCapabilities?.list),
         loadSession: Boolean(agentCapabilities.loadSession),
-        resumeSession: Boolean(agentCapabilities.sessionCapabilities?.resume)
+        resumeSession: Boolean(agentCapabilities.sessionCapabilities?.resume),
+        deleteSession: Boolean(agentCapabilities.sessionCapabilities?.delete)
       },
 
       async authenticate(methodId) {
@@ -313,6 +316,15 @@ export async function createAcpRuntime({
           throw new Error('ACP agent does not support resuming sessions')
         }
         return openExistingSession({ sessionId, sessionCwd, mode: 'resume' })
+      },
+
+      async deleteSession(sessionId) {
+        if (!agentCapabilities.sessionCapabilities?.delete) {
+          throw new Error('ACP agent does not support deleting sessions')
+        }
+        await connection.agent.request(methods.agent.session.delete, {
+          sessionId
+        })
       },
 
       async setConfigOption(configId, value) {

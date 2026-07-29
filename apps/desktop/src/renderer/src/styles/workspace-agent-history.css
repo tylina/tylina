@@ -157,6 +157,19 @@
   scrollbar-width: thin;
 }
 
+.workspaceAgentSessionHistoryRowFrame {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  border-radius: 8px;
+}
+
+.workspaceAgentSessionHistoryRowFrame:hover,
+.workspaceAgentSessionHistoryRowFrame:focus-within {
+  background: var(--tylina-surface-hover);
+}
+
 .workspaceAgentSessionHistoryRow {
   display: grid;
   min-width: 0;
@@ -176,7 +189,7 @@
 
 .workspaceAgentSessionHistoryRow:hover:not(:disabled),
 .workspaceAgentSessionHistoryRow:focus-visible {
-  background: var(--tylina-surface-hover);
+  background: transparent;
 }
 
 .workspaceAgentSessionHistoryRow:disabled {
@@ -235,6 +248,56 @@
   color: var(--tylina-accent);
   font-size: 8px;
   background: color-mix(in srgb, var(--tylina-accent) 9%, transparent);
+}
+
+.workspaceAgentSessionHistoryDeleteActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  padding-right: 5px;
+}
+
+.workspaceAgentSessionHistoryDeleteActions button {
+  display: inline-grid;
+  width: 23px;
+  height: 23px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  color: var(--tylina-text-muted);
+  background: transparent;
+  cursor: pointer;
+}
+
+.workspaceAgentSessionHistoryDeleteActions button:hover:not(:disabled) {
+  color: var(--tylina-text);
+  background: var(--tylina-surface-active);
+}
+
+.workspaceAgentSessionHistoryDeleteActions button[data-danger='true'] {
+  color: var(--tylina-danger, #b42318);
+}
+
+.workspaceAgentSessionHistoryDeleteActions button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.workspaceAgentSessionHistoryRowFrame:not([data-confirming-delete='true'])
+  .workspaceAgentSessionHistoryDeleteActions {
+  opacity: 0;
+}
+
+.workspaceAgentSessionHistoryRowFrame:hover
+  .workspaceAgentSessionHistoryDeleteActions,
+.workspaceAgentSessionHistoryRowFrame:focus-within
+  .workspaceAgentSessionHistoryDeleteActions {
+  opacity: 1;
+}
+
+.workspaceAgentSessionHistoryDeleteActions .tabler-icon-loader-2 {
+  animation: workspace-agent-spin 0.8s linear infinite;
 }
 
 .workspaceAgentSessionHistorySkeleton {
