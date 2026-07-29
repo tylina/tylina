@@ -152,6 +152,7 @@ async function callStructuredTool(name) {
 function assertToolNames(names) {
   const expected = [
     'tylina_workspace_info',
+    'tylina_list_templates',
     'tylina_validate_document',
     'tylina_document_outline',
     'tylina_semantic_targets',

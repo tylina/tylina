@@ -17,6 +17,12 @@ import {
   MIN_MCP_OVERVIEW_PPI,
   MIN_MCP_PAGE_PPI
 } from './tylina-mcp-tools'
+import {
+  DEFAULT_MCP_TEMPLATE_LIMIT,
+  MAX_MCP_TEMPLATE_FILTER_LENGTH,
+  MAX_MCP_TEMPLATE_LIMIT,
+  MAX_MCP_TEMPLATE_QUERY_LENGTH
+} from './tylina-mcp-templates'
 
 export function createTylinaMcpServer({
   tools,
@@ -39,6 +45,55 @@ export function createTylinaMcpServer({
     'Inspect the current Tylina workspace and main document.',
     () => tools.workspaceInfo()
   )
+  server.registerTool('tylina_list_templates', {
+    description:
+      'List a bounded page of current template packages from the official Typst Universe ' +
+      'preview index. Optional filters inspect package metadata only.',
+    inputSchema: z.object({
+      query: z.string()
+        .trim()
+        .min(1)
+        .max(MAX_MCP_TEMPLATE_QUERY_LENGTH)
+        .optional()
+        .describe('Case-insensitive package metadata search.'),
+      category: z.string()
+        .trim()
+        .min(1)
+        .max(MAX_MCP_TEMPLATE_FILTER_LENGTH)
+        .optional()
+        .describe('Exact case-insensitive Typst Universe category.'),
+      discipline: z.string()
+        .trim()
+        .min(1)
+        .max(MAX_MCP_TEMPLATE_FILTER_LENGTH)
+        .optional()
+        .describe('Exact case-insensitive Typst Universe discipline.'),
+      offset: z.number().int().min(0).default(0)
+        .describe('Zero-based offset within matching templates.'),
+      limit: z.number().int().min(1).max(MAX_MCP_TEMPLATE_LIMIT)
+        .default(DEFAULT_MCP_TEMPLATE_LIMIT)
+        .describe('Maximum template records to return.')
+    }),
+    annotations: readOnlyAnnotations(
+      'List official Typst Universe templates without modifying the workspace.',
+      true
+    )
+  }, async ({ query, category, discipline, offset, limit }) => {
+    const result = await tools.listTemplates({
+      ...(query === undefined ? {} : { query }),
+      ...(category === undefined ? {} : { category }),
+      ...(discipline === undefined ? {} : { discipline }),
+      offset,
+      limit
+    })
+    return {
+      content: [{
+        type: 'text' as const,
+        text: JSON.stringify(result)
+      }],
+      structuredContent: result
+    }
+  })
   registerTool(
     server,
     'tylina_validate_document',
@@ -208,12 +263,12 @@ function createRenderedPageResult(result: TylinaMcpRenderPageResult) {
   }
 }
 
-function readOnlyAnnotations(title: string) {
+function readOnlyAnnotations(title: string, openWorldHint = false) {
   return {
     title,
     readOnlyHint: true,
     destructiveHint: false,
     idempotentHint: true,
-    openWorldHint: false
+    openWorldHint
   }
 }

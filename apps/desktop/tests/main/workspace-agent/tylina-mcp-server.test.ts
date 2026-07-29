@@ -59,6 +59,35 @@ describe('Tylina MCP server', () => {
           }
         }]
       })),
+      listTemplates: vi.fn(async () => ({
+        available: true as const,
+        source: 'typst-universe-preview' as const,
+        sourceUrl: 'https://packages.typst.org/preview/index.json' as const,
+        catalogCount: 1,
+        matchedCount: 1,
+        offset: 0,
+        limit: 5,
+        returnedCount: 1,
+        templates: [{
+          spec: '@preview/clean-paper:1.0.0',
+          namespace: 'preview',
+          name: 'clean-paper',
+          version: '1.0.0',
+          authors: ['Ada'],
+          license: 'MIT',
+          description: 'A clean paper.',
+          repository: '',
+          keywords: ['paper'],
+          categories: ['paper'],
+          disciplines: [],
+          updatedAt: 1,
+          template: {
+            path: 'template',
+            entrypoint: 'main.typ'
+          },
+          thumbnailUrl: null
+        }]
+      })),
       renderSummary: vi.fn(async () => ({
         valid: true,
         mainFile: 'main.typ',
@@ -120,6 +149,7 @@ describe('Tylina MCP server', () => {
       const listed = await client.listTools()
       expect(listed.tools.map((tool) => tool.name)).toEqual([
         'tylina_workspace_info',
+        'tylina_list_templates',
         'tylina_validate_document',
         'tylina_document_outline',
         'tylina_semantic_targets',
@@ -127,13 +157,48 @@ describe('Tylina MCP server', () => {
         'tylina_render_overview',
         'tylina_render_page'
       ])
-      expect(listed.tools[1]).toMatchObject({
+      expect(listed.tools.find((tool) => tool.name === 'tylina_validate_document'))
+        .toMatchObject({
         annotations: {
           readOnlyHint: true,
           destructiveHint: false,
           idempotentHint: true,
           openWorldHint: false
         }
+      })
+      expect(listed.tools.find((tool) => tool.name === 'tylina_list_templates'))
+        .toMatchObject({
+          annotations: {
+            readOnlyHint: true,
+            destructiveHint: false,
+            idempotentHint: true,
+            openWorldHint: true
+          }
+        })
+      await expect(client.callTool({
+        name: 'tylina_list_templates',
+        arguments: {
+          query: 'paper',
+          category: 'paper',
+          limit: 5
+        }
+      })).resolves.toMatchObject({
+        structuredContent: {
+          available: true,
+          source: 'typst-universe-preview',
+          matchedCount: 1,
+          returnedCount: 1,
+          templates: [{
+            spec: '@preview/clean-paper:1.0.0',
+            name: 'clean-paper'
+          }]
+        }
+      })
+      expect(tools.listTemplates).toHaveBeenCalledWith({
+        query: 'paper',
+        category: 'paper',
+        offset: 0,
+        limit: 5
       })
       await expect(client.callTool({
         name: 'tylina_validate_document',

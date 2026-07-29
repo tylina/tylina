@@ -14,6 +14,7 @@ import type {
 } from '../../shared/workspace-persistence'
 import { createPersistedDraftWorkspaceRootPath } from '../../shared/virtual-workspace-path'
 import { createTemplateCatalog, normalizeTemplateCatalogPackage } from './catalog'
+import { fetchTypstPreviewPackageIndex } from './package-index'
 import {
   createDefaultTemplateGalleryState,
   createTemplateRecentEntry,
@@ -220,15 +221,6 @@ export function registerTemplateGalleryIpc(
     await onStateChanged()
     return result
   })
-}
-
-async function fetchTypstPreviewPackageIndex(): Promise<unknown[]> {
-  const response = await fetch('https://packages.typst.org/preview/index.json')
-  if (!response.ok) {
-    throw new Error(`Failed to fetch Typst package index: ${response.status}`)
-  }
-  const value = (await response.json()) as unknown
-  return Array.isArray(value) ? value : []
 }
 
 function createTemplateDraftOpenResult({

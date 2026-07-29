@@ -387,6 +387,9 @@ Tylina MCP 的第一阶段提供：
   每项包含真实 `ast::Heading` level、title 与一基 source location。
 - 按 workspace-relative `.typ` 路径与可选 kind filter 返回最多 256 个 provider-backed structural target，
   每项包含 kind、有界 source preview 与一基 exact location。
+- 从官方 Typst Universe preview index 返回最新 template package metadata；
+  支持有界 query、category、discipline、offset 和 limit，
+  单次最多返回 50 项，并显式标记上游不可用或单项 metadata 截断。
 - 按需返回页面数量与尺寸摘要；
   摘要只序列化 compiled snapshot 的页号与 point 尺寸，不生成或跨 IPC 传输 SVG。
 - 按一基起始页返回最多连续 8 页的 36–72 PPI PNG overview，
@@ -394,7 +397,8 @@ Tylina MCP 的第一阶段提供：
 - 按一基页号与 36–288 PPI 返回单页 PNG，
   同时返回 main file、页面 point/pixel 尺寸、main file SHA-256 与图像 SHA-256。
 
-这些能力只读最新的持久化文件，并随新建或恢复的 Agent session 一起启用。
+文档能力只读最新的持久化文件；
+全部工具随新建或恢复的 Agent session 一起启用。
 页号越界、PPI、单边尺寸、页面像素或编码字节预算超限必须拒绝；
 不能缩小后伪称用户请求的分辨率，也不能把旧页面图像用于修改后的视觉判断。
 Diagnostics 必须来自 Typst/Tinymist 的真实 span，不能从编译错误字符串反向猜文件或范围；
@@ -404,10 +408,14 @@ Outline 只声明 `main-file` scope，并用 main file SHA-256 绑定持久化 s
 Semantic targets 只声明 `source-file` scope，并同时返回 main/source file SHA-256；
 路径必须由标准 path library 收敛到 scanner 已确认的 workspace `.typ` 文件，
 preview 是不可信文档内容，不能作为 provider identity 或修改授权。
+Templates 工具不维护 Tylina 私有静态目录；
+它与 Template Gallery 共享官方 package index loader，
+在 MCP 进程中缓存五分钟 catalog snapshot，避免分页重复联网或跨页漂移。
+Package metadata 和网络错误都视为不可信输入；
+结果必须有界，且该工具的 MCP annotation 必须声明 `openWorldHint`。
 Overview 必须在一个 sidecar snapshot 中渲染，限制总像素和编码字节；
 达到文档末尾可以少于请求页数，超预算不能静默降 PPI 或漏页。
-Tylina MCP 2.0 可以继续提供跨 include 的 compiled/exported outline、
-templates 列表等只读工具。
+Tylina MCP 2.0 可以继续提供跨 include 的 compiled/exported outline 等只读工具。
 多页文档先通过有界 overview 找异常页，再按页获取图像，
 不能默认把整篇高分辨率页面塞入一次 tool result。
 未来的修改工具必须通过显式 permission、WorkspaceEdit、History 和 Visual Diff transaction，

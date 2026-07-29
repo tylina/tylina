@@ -12,6 +12,52 @@ import {
 } from '../../../src/main/workspace-agent/tylina-mcp-tools'
 
 describe('Tylina MCP tools', () => {
+  test('lists cached official templates without reading the workspace', async () => {
+    const loadTemplateCatalog = vi.fn(async () => [{
+      spec: '@preview/clean-paper:1.0.0',
+      namespace: 'preview',
+      name: 'clean-paper',
+      version: '1.0.0',
+      authors: ['Ada'],
+      license: 'MIT',
+      description: 'A clean paper.',
+      repository: '',
+      keywords: ['paper'],
+      categories: ['paper'],
+      disciplines: [],
+      updatedAt: 1,
+      template: {
+        path: 'template',
+        entrypoint: 'main.typ'
+      },
+      thumbnailUrl: null
+    }])
+    const service = createTylinaMcpToolService({
+      rootPath: '/workspace-that-does-not-exist',
+      mainFilePath: null,
+      intelligence: {} as DocumentIntelligenceService,
+      loadTemplateCatalog
+    })
+
+    await expect(service.listTemplates({
+      query: 'clean',
+      offset: 0,
+      limit: 20
+    })).resolves.toMatchObject({
+      available: true,
+      catalogCount: 1,
+      matchedCount: 1,
+      templates: [{
+        spec: '@preview/clean-paper:1.0.0'
+      }]
+    })
+    await service.listTemplates({
+      offset: 0,
+      limit: 20
+    })
+    expect(loadTemplateCatalog).toHaveBeenCalledOnce()
+  })
+
   test('reads bounded semantic targets from a requested workspace source', async () => {
     const rootPath = await mkdtemp(join(tmpdir(), 'tylina-mcp-targets-'))
     const mainFilePath = join(rootPath, 'main.typ')

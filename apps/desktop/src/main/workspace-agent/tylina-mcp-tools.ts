@@ -14,6 +14,13 @@ import {
 import type {
   DocumentIntelligenceService
 } from '../document-intelligence/service'
+import {
+  createCachedTemplateCatalogLoader,
+  listTylinaMcpTemplates,
+  type LoadTemplateCatalog,
+  type TylinaMcpTemplateListRequest,
+  type TylinaMcpTemplateListResult
+} from './tylina-mcp-templates'
 
 const MAX_WORKSPACE_FILES = 20_000
 const MAX_ERROR_LENGTH = 8_192
@@ -208,6 +215,9 @@ export interface TylinaMcpToolService {
     file?: string
     kinds?: DocumentNodeKind[]
   }): Promise<TylinaMcpSemanticTargetsResult>
+  listTemplates(
+    request: TylinaMcpTemplateListRequest
+  ): Promise<TylinaMcpTemplateListResult>
   renderSummary(): Promise<TylinaMcpRenderSummary>
   renderOverview(request: {
     startPage: number
@@ -221,12 +231,17 @@ export interface TylinaMcpToolService {
 export function createTylinaMcpToolService({
   rootPath,
   mainFilePath,
-  intelligence
+  intelligence,
+  loadTemplateCatalog
 }: {
   rootPath: string
   mainFilePath: string | null
   intelligence: DocumentIntelligenceService
+  loadTemplateCatalog?: LoadTemplateCatalog
 }): TylinaMcpToolService {
+  const cachedTemplateCatalog = createCachedTemplateCatalogLoader({
+    ...(loadTemplateCatalog ? { loadCatalog: loadTemplateCatalog } : {})
+  })
   return {
     async workspaceInfo() {
       const snapshot = await loadWorkspaceSnapshot({
@@ -240,6 +255,13 @@ export function createTylinaMcpToolService({
         sourceFileCount: snapshot.sourceFileCount,
         resourceFileCount: snapshot.resourceFileCount
       }
+    },
+
+    listTemplates(request) {
+      return listTylinaMcpTemplates({
+        loadCatalog: cachedTemplateCatalog,
+        request
+      })
     },
 
     async validateDocument() {

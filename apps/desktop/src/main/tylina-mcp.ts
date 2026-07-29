@@ -18,7 +18,7 @@ import {
   installStdioServerLifecycle
 } from './workspace-agent/stdio-lifecycle'
 
-const SERVER_VERSION = '0.2.0'
+const SERVER_VERSION = '0.3.0'
 const activeTools = new Set<TylinaMcpToolService>()
 
 const handle = serveStdio(() => {

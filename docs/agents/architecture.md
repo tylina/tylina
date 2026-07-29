@@ -171,8 +171,14 @@ Main 只把已验证的 session cwd、workspace-relative main file 和现有 sid
 转换为该内置 server 的进程环境。
 没有 main file 时仍可查询 workspace，但 compile 与 render 明确返回 unavailable，
 不能猜测 `main.typ` 或其它候选。
-内置 MCP 第一阶段只提供 workspace info、真实 Tinymist validation、
-有界结构化 diagnostics、rendered page summary、有界 PNG overview 与按 PPI 获取单页 PNG。
+内置 MCP 提供 workspace info、真实 Tinymist validation、有界结构化 diagnostics、
+provider-backed main-file outline、source-file semantic targets、
+官方 Typst Universe templates 列表、rendered page summary、
+有界 PNG overview 与按 PPI 获取单页 PNG。
+Templates 列表与 Template Gallery 共用官方 preview package index loader；
+MCP 单次最多返回 50 项有界 metadata，并在进程内缓存五分钟 catalog snapshot。
+该工具不读取或修改 workspace，远端不可用必须显式返回，
+不能维护与官方 index 漂移的私有静态目录。
 Page summary 只从同一 compiled snapshot 序列化页号与 point 尺寸；
 不能为了摘要生成 SVG，也不能把 SVG bytes 传过 sidecar IPC 后再丢弃。
 Diagnostics 直接使用 Typst/Tinymist severity、message、hints 和 `DiagSpan`；
@@ -183,9 +189,10 @@ Overview 在同一次 sidecar query 和 compiled snapshot 中渲染连续页面�
 单次最多 8 页、36–72 PPI、总计 450 万像素和 16 MiB base64，
 并返回总页数、实际页码、下一起始页和逐页图像 hash。
 超预算必须失败，不能降采样后伪称请求值，也不能混用不同磁盘 revision 的页面。
-每次 tool call 都重新读取当前磁盘 main file，
-并通过现有 document-intelligence provider 调用 sidecar；
-它不返回 SVG bytes、不持有 canonical source，也不能修改文件、History 或 UI。
+每次文档 tool call 都重新读取当前磁盘 main file，
+并通过现有 document-intelligence provider 调用 sidecar。
+内置 MCP 不返回 SVG bytes、不持有 canonical source，
+也不能修改文件、History 或 UI。
 Preload 只暴露按 `WebContents` owner 校验的 typed session IPC；
 普通 session 请求不能选择任意 executable、传入环境变量或访问 stdio。
 默认 Agent 是 renderer 全局偏好；
