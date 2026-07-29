@@ -87,6 +87,9 @@ try {
   const workspace = await callStructuredTool('tylina_workspace_info')
   const validation = await callStructuredTool('tylina_validate_document')
   const outline = await callStructuredTool('tylina_document_outline')
+  const targets = await callStructuredTool('tylina_semantic_targets', {
+    kinds: ['heading']
+  })
   const render = await callStructuredTool('tylina_render_summary')
   const overview = assertOverviewResult(await callTool(
     'tylina_render_overview',
@@ -100,6 +103,7 @@ try {
     workspace,
     validation,
     outline,
+    targets,
     render,
     overview,
     pageImage
@@ -116,6 +120,7 @@ try {
     workspace,
     validation,
     outline,
+    targets,
     render,
     overview,
     pageImage,
@@ -149,6 +154,7 @@ function assertToolNames(names) {
     'tylina_workspace_info',
     'tylina_validate_document',
     'tylina_document_outline',
+    'tylina_semantic_targets',
     'tylina_render_summary',
     'tylina_render_overview',
     'tylina_render_page'
@@ -165,6 +171,7 @@ function assertPackagedMcpResult({
   workspace,
   validation,
   outline,
+  targets,
   render,
   overview,
   pageImage
@@ -178,6 +185,11 @@ function assertPackagedMcpResult({
     outline.scope !== 'main-file' ||
     outline.headingCount !== 1 ||
     outline.headings?.[0]?.title !== 'Packaged MCP smoke' ||
+    targets?.valid !== true ||
+    targets.scope !== 'source-file' ||
+    targets.sourceFile !== 'main.typ' ||
+    targets.targetCount !== 1 ||
+    targets.targets?.[0]?.kind !== 'heading' ||
     render?.valid !== true ||
     render.mainFile !== 'main.typ' ||
     render.pageCount !== 2 ||
@@ -195,6 +207,7 @@ function assertPackagedMcpResult({
         workspace,
         validation,
         outline,
+        targets,
         render,
         overview,
         pageImage

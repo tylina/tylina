@@ -12,6 +12,105 @@ import {
 } from '../../../src/main/workspace-agent/tylina-mcp-tools'
 
 describe('Tylina MCP tools', () => {
+  test('reads bounded semantic targets from a requested workspace source', async () => {
+    const rootPath = await mkdtemp(join(tmpdir(), 'tylina-mcp-targets-'))
+    const mainFilePath = join(rootPath, 'main.typ')
+    const chapterPath = join(rootPath, 'chapters', 'method.typ')
+    await mkdir(join(rootPath, 'chapters'))
+    await writeFile(mainFilePath, '#include "chapters/method.typ"\n', 'utf8')
+    await writeFile(chapterPath, '= Method\n', 'utf8')
+    const documentNodes = vi.fn(async () => [
+      {
+        id: 'paragraph',
+        sourceRevision: 0,
+        moveScope: 'root',
+        kind: 'paragraph' as const,
+        preview: 'Excluded paragraph',
+        range: {
+          filePath: chapterPath,
+          start: { offset: 0, line: 0, column: 0 },
+          end: { offset: 1, line: 0, column: 1 }
+        },
+        movable: true,
+        duplicable: true,
+        insertableBelow: true,
+        children: []
+      },
+      ...Array.from({ length: 257 }, (_, index) => ({
+        id: `figure-${index}`,
+        sourceRevision: 0,
+        moveScope: 'root',
+        kind: 'figure' as const,
+        preview: `#figure([Figure ${index}])`,
+        range: {
+          filePath: chapterPath,
+          start: { offset: index, line: index, column: 0 },
+          end: { offset: index + 1, line: index, column: 1 }
+        },
+        movable: true,
+        duplicable: true,
+        insertableBelow: true,
+        children: []
+      }))
+    ])
+    const service = createTylinaMcpToolService({
+      rootPath,
+      mainFilePath,
+      intelligence: {
+        documentNodes
+      } as unknown as DocumentIntelligenceService
+    })
+
+    const result = await service.semanticTargets({
+      file: 'chapters/method.typ',
+      kinds: ['figure']
+    })
+
+    expect(result).toMatchObject({
+      valid: true,
+      mainFile: 'main.typ',
+      sourceFile: 'chapters/method.typ',
+      scope: 'source-file',
+      targetCount: 257,
+      targetsTruncated: true
+    })
+    if (!result.valid) throw new Error(result.error)
+    expect(result.targets).toHaveLength(256)
+    expect(result.targets[0]).toEqual({
+      kind: 'figure',
+      preview: '#figure([Figure 0])',
+      location: {
+        file: 'chapters/method.typ',
+        start: { line: 1, column: 1 },
+        end: { line: 1, column: 2 }
+      }
+    })
+    expect(documentNodes).toHaveBeenCalledWith({
+      workspace: expect.objectContaining({
+        files: {
+          [mainFilePath]: {
+            path: mainFilePath,
+            contents: '#include "chapters/method.typ"\n'
+          },
+          [chapterPath]: {
+            path: chapterPath,
+            contents: '= Method\n'
+          }
+        }
+      }),
+      filePath: chapterPath
+    })
+    await expect(service.semanticTargets({
+      file: '../outside.typ',
+      kinds: ['figure']
+    })).resolves.toMatchObject({
+      valid: false,
+      mainFile: 'main.typ',
+      error: 'The requested Typst source is not a workspace file'
+    })
+    expect(documentNodes).toHaveBeenCalledOnce()
+  })
+
   test('builds a bounded outline from provider-derived heading metadata', async () => {
     const rootPath = await mkdtemp(join(tmpdir(), 'tylina-mcp-outline-'))
     const mainFilePath = join(rootPath, 'main.typ')

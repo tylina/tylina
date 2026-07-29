@@ -14,6 +14,58 @@ import {
 
 const repoRootPath = fileURLToPath(new URL('../../../../../', import.meta.url))
 
+test('reads compiled semantic targets from a materialized included source', async () => {
+  const rootPath = await mkdtemp(join(tmpdir(), 'tylina-mcp-real-targets-'))
+  const mainFilePath = join(rootPath, 'main.typ')
+  const chapterPath = join(rootPath, 'chapter.typ')
+  await writeFile(mainFilePath, '#include "chapter.typ"\n', 'utf8')
+  await writeFile(
+    chapterPath,
+    '= Results\n\n#figure(\n  table(columns: 2, [A], [B]),\n' +
+      '  caption: [Measured values],\n)\n',
+    'utf8'
+  )
+  const service = createTylinaMcpToolService({
+    rootPath,
+    mainFilePath,
+    intelligence: createDocumentIntelligenceService({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+  })
+
+  try {
+    const result = await service.semanticTargets({
+      file: 'chapter.typ',
+      kinds: ['heading', 'figure', 'table']
+    })
+
+    expect(result).toMatchObject({
+      valid: true,
+      mainFile: 'main.typ',
+      sourceFile: 'chapter.typ',
+      scope: 'source-file',
+      targetCount: 3,
+      targets: [
+        {
+          kind: 'heading',
+          heading: { level: 1, title: 'Results' }
+        },
+        { kind: 'figure' },
+        { kind: 'table' }
+      ]
+    })
+    if (!result.valid) throw new Error(result.error)
+    expect(result.targets.every(
+      (target) => target.location.file === 'chapter.typ'
+    )).toBe(true)
+  } finally {
+    service.dispose()
+    await rm(rootPath, { recursive: true, force: true })
+  }
+}, 60_000)
+
 test('reads the latest persisted source outline through the real provider', async () => {
   const rootPath = await mkdtemp(join(tmpdir(), 'tylina-mcp-real-outline-'))
   const mainFilePath = join(rootPath, 'main.typ')

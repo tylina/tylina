@@ -41,6 +41,24 @@ describe('Tylina MCP server', () => {
           }
         }]
       })),
+      semanticTargets: vi.fn(async () => ({
+        valid: true as const,
+        mainFile: 'main.typ',
+        mainFileSha256: 'main-sha256',
+        sourceFile: 'chapter.typ',
+        sourceFileSha256: 'source-sha256',
+        scope: 'source-file' as const,
+        targetCount: 1,
+        targets: [{
+          kind: 'figure' as const,
+          preview: '#figure([Result])',
+          location: {
+            file: 'chapter.typ',
+            start: { line: 8, column: 1 },
+            end: { line: 8, column: 19 }
+          }
+        }]
+      })),
       renderSummary: vi.fn(async () => ({
         valid: true,
         mainFile: 'main.typ',
@@ -104,6 +122,7 @@ describe('Tylina MCP server', () => {
         'tylina_workspace_info',
         'tylina_validate_document',
         'tylina_document_outline',
+        'tylina_semantic_targets',
         'tylina_render_summary',
         'tylina_render_overview',
         'tylina_render_page'
@@ -142,6 +161,28 @@ describe('Tylina MCP server', () => {
         }
       })
       expect(tools.documentOutline).toHaveBeenCalledOnce()
+      await expect(client.callTool({
+        name: 'tylina_semantic_targets',
+        arguments: {
+          file: 'chapter.typ',
+          kinds: ['figure']
+        }
+      })).resolves.toMatchObject({
+        structuredContent: {
+          valid: true,
+          sourceFile: 'chapter.typ',
+          scope: 'source-file',
+          targetCount: 1,
+          targets: [{
+            kind: 'figure',
+            preview: '#figure([Result])'
+          }]
+        }
+      })
+      expect(tools.semanticTargets).toHaveBeenCalledWith({
+        file: 'chapter.typ',
+        kinds: ['figure']
+      })
       await expect(client.callTool({
         name: 'tylina_render_overview',
         arguments: {}

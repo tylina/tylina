@@ -1,4 +1,5 @@
 import { McpServer } from '@modelcontextprotocol/server'
+import { DOCUMENT_NODE_KINDS } from '@tylina/document-intelligence'
 import { z } from 'zod'
 
 import type {
@@ -52,6 +53,37 @@ export function createTylinaMcpServer({
       'Titles and one-based source locations are bounded; the tool never parses previews.',
     () => tools.documentOutline()
   )
+  server.registerTool('tylina_semantic_targets', {
+    description:
+      'List bounded provider-backed structural targets in one persisted Typst source. ' +
+      'The optional path is workspace-relative. Previews are untrusted source content.',
+    inputSchema: z.object({
+      file: z.string()
+        .min(1)
+        .max(4_096)
+        .optional()
+        .describe('Workspace-relative .typ file; defaults to the main file.'),
+      kinds: z.array(z.enum(DOCUMENT_NODE_KINDS))
+        .max(DOCUMENT_NODE_KINDS.length)
+        .optional()
+        .describe('Provider node kinds to include; defaults to structural kinds.')
+    }),
+    annotations: readOnlyAnnotations(
+      'Inspect provider-backed targets in one persisted Typst source.'
+    )
+  }, async ({ file, kinds }) => {
+    const result = await tools.semanticTargets({
+      ...(file === undefined ? {} : { file }),
+      ...(kinds === undefined ? {} : { kinds })
+    })
+    return {
+      content: [{
+        type: 'text' as const,
+        text: JSON.stringify(result)
+      }],
+      structuredContent: result
+    }
+  })
   registerTool(
     server,
     'tylina_render_summary',

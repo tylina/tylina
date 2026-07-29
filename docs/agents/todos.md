@@ -80,7 +80,7 @@
       每项覆盖 Agent、selection 与空行入口，以及失败和撤销。
 - [ ] 内置 Skills 稳定后，实现 user/workspace Skills 的安装、启停、更新、来源、信任、配置和失败恢复。
 - [ ] 为 Tylina MCP 2.0 增加跨 include 的 compiled/exported outline、
-      provider-backed semantic targets 与 templates 列表等只读工具。
+      templates 列表等只读工具。
 - [ ] 完善会话资料库的搜索、重命名、置顶、归档、按 workspace 分组和导出；
       区分后台运行、等待授权或输入、完成、断开与可恢复状态。
 - [ ] 在 packaged macOS、Windows、Linux 记录真实 ACP Agent 的启动、权限、恢复、MCP、退出清理与 Document benchmark；

@@ -1,10 +1,12 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { readdir, readFile, stat } from 'node:fs/promises'
-import { extname, join, relative } from 'node:path'
+import { extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 
 import {
+  DOCUMENT_NODE_KINDS,
   createWorkspaceState,
   type DocumentNode,
+  type DocumentNodeKind,
   type WorkspaceDiagnostic,
   type WorkspaceState
 } from '@tylina/document-intelligence'
@@ -21,6 +23,25 @@ const MAX_MCP_DIAGNOSTIC_HINTS = 8
 const MAX_MCP_DIAGNOSTIC_HINT_LENGTH = 2_048
 const MAX_MCP_OUTLINE_HEADINGS = 256
 const MAX_MCP_OUTLINE_TITLE_LENGTH = 256
+const MAX_MCP_SEMANTIC_TARGETS = 256
+const MAX_MCP_SEMANTIC_TARGET_PREVIEW_LENGTH = 256
+const MAX_MCP_SOURCE_FILE_LENGTH = 4_096
+export const DEFAULT_MCP_SEMANTIC_TARGET_KINDS = [
+  'heading',
+  'bulletItem',
+  'numberedItem',
+  'termItem',
+  'equation',
+  'figure',
+  'table',
+  'raw',
+  'binding',
+  'rule',
+  'import',
+  'include',
+  'code',
+  'error'
+] as const satisfies readonly DocumentNodeKind[]
 export const DEFAULT_MCP_PAGE_PPI = 144
 export const MIN_MCP_PAGE_PPI = 36
 export const MAX_MCP_PAGE_PPI = 288
@@ -95,6 +116,38 @@ export type TylinaMcpDocumentOutlineResult =
   | TylinaMcpDocumentOutline
   | TylinaMcpRenderPageFailure
 
+export interface TylinaMcpSemanticTarget {
+  kind: DocumentNodeKind
+  preview: string
+  heading?: {
+    level: number
+    title: string
+  }
+  location: {
+    file: string
+    /** One-based source position for Agent-facing output. */
+    start: { line: number; column: number }
+    /** One-based source position for Agent-facing output. */
+    end: { line: number; column: number }
+  }
+}
+
+export interface TylinaMcpSemanticTargets {
+  valid: true
+  mainFile: string
+  mainFileSha256: string
+  sourceFile: string
+  sourceFileSha256: string
+  scope: 'source-file'
+  targetCount: number
+  targets: TylinaMcpSemanticTarget[]
+  targetsTruncated?: boolean
+}
+
+export type TylinaMcpSemanticTargetsResult =
+  | TylinaMcpSemanticTargets
+  | TylinaMcpRenderPageFailure
+
 export interface TylinaMcpRenderedPage {
   valid: true
   mainFile: string
@@ -151,6 +204,10 @@ export interface TylinaMcpToolService {
   workspaceInfo(): Promise<TylinaMcpWorkspaceInfo>
   validateDocument(): Promise<TylinaMcpValidationResult>
   documentOutline(): Promise<TylinaMcpDocumentOutlineResult>
+  semanticTargets(request: {
+    file?: string
+    kinds?: DocumentNodeKind[]
+  }): Promise<TylinaMcpSemanticTargetsResult>
   renderSummary(): Promise<TylinaMcpRenderSummary>
   renderOverview(request: {
     startPage: number
@@ -269,6 +326,65 @@ export function createTylinaMcpToolService({
         return {
           valid: false,
           mainFile: snapshot.mainFileRelativePath,
+          error: formatToolError(error)
+        }
+      }
+    },
+
+    async semanticTargets({ file, kinds }) {
+      const mainFileRelativePath = mainFilePath
+        ? createDisplayRelativePath(rootPath, mainFilePath)
+        : null
+      try {
+        const sourceFilePath = resolveMcpSourceFilePath({
+          rootPath,
+          mainFilePath,
+          file
+        })
+        const snapshot = await loadWorkspaceSnapshot({
+          rootPath,
+          mainFilePath,
+          materializedSourceFilePath: sourceFilePath
+        })
+        if (
+          !snapshot.workspace ||
+          !snapshot.mainFileRelativePath ||
+          !snapshot.mainFileSha256
+        ) {
+          return missingMainResult(snapshot.mainFileRelativePath)
+        }
+        const source = snapshot.workspace.files[sourceFilePath]?.contents
+        if (source === undefined) {
+          throw new Error('The requested Typst source was not materialized')
+        }
+        const requestedKinds = normalizeSemanticTargetKinds(kinds)
+        const nodes = await intelligence.documentNodes({
+          workspace: snapshot.workspace,
+          filePath: sourceFilePath
+        })
+        const { targetCount, targets } = createMcpSemanticTargets({
+          rootPath,
+          sourceFilePath,
+          nodes,
+          requestedKinds
+        })
+        return {
+          valid: true,
+          mainFile: snapshot.mainFileRelativePath,
+          mainFileSha256: snapshot.mainFileSha256,
+          sourceFile: createDisplayRelativePath(rootPath, sourceFilePath),
+          sourceFileSha256: sha256(source),
+          scope: 'source-file',
+          targetCount,
+          targets,
+          ...(targetCount > targets.length
+            ? { targetsTruncated: true }
+            : {})
+        }
+      } catch (error) {
+        return {
+          valid: false,
+          mainFile: mainFileRelativePath,
           error: formatToolError(error)
         }
       }
@@ -429,10 +545,12 @@ interface WorkspaceSnapshot {
 
 async function loadWorkspaceSnapshot({
   rootPath,
-  mainFilePath
+  mainFilePath,
+  materializedSourceFilePath = mainFilePath
 }: {
   rootPath: string
   mainFilePath: string | null
+  materializedSourceFilePath?: string | null
 }): Promise<WorkspaceSnapshot> {
   const filePaths = await collectWorkspaceFilePaths(rootPath)
   const sourceFileCount = filePaths.filter(
@@ -460,7 +578,25 @@ async function loadWorkspaceSnapshot({
       resourceFileCount: filePaths.length - sourceFileCount
     }
   }
-  const source = await readFile(mainFilePath, 'utf8')
+  if (
+    materializedSourceFilePath &&
+    (
+      extname(materializedSourceFilePath).toLocaleLowerCase() !== '.typ' ||
+      !filePaths.includes(materializedSourceFilePath)
+    )
+  ) {
+    throw new Error('The requested Typst source is not a workspace file')
+  }
+  const sourcePaths = [...new Set([
+    mainFilePath,
+    ...(materializedSourceFilePath ? [materializedSourceFilePath] : [])
+  ])]
+  const sourceEntries = await Promise.all(sourcePaths.map(async (path) => [
+    path,
+    await readFile(path, 'utf8')
+  ] as const))
+  const files = Object.fromEntries(sourceEntries)
+  const mainSource = files[mainFilePath]
   return {
     workspace: createWorkspaceState({
       rootPath,
@@ -468,10 +604,10 @@ async function loadWorkspaceSnapshot({
       rootAccess: 'filesystem',
       diskRevision: randomUUID(),
       filePaths,
-      files: { [mainFilePath]: source }
+      files
     }),
     mainFileRelativePath,
-    mainFileSha256: sha256(source),
+    mainFileSha256: sha256(mainSource),
     sourceFileCount,
     resourceFileCount: filePaths.length - sourceFileCount
   }
@@ -505,7 +641,8 @@ async function collectWorkspaceFilePaths(rootPath: string): Promise<string[]> {
 }
 
 function createDisplayRelativePath(rootPath: string, path: string): string {
-  return relative(rootPath, path).split('\\').join('/')
+  const relativePath = relative(rootPath, path)
+  return sep === '/' ? relativePath : relativePath.split(sep).join('/')
 }
 
 function createMcpDiagnostics(
@@ -582,6 +719,104 @@ function createMcpOutlineHeadings(
     })
   }
   return { headingCount, headings }
+}
+
+function createMcpSemanticTargets({
+  rootPath,
+  sourceFilePath,
+  nodes,
+  requestedKinds
+}: {
+  rootPath: string
+  sourceFilePath: string
+  nodes: DocumentNode[]
+  requestedKinds: ReadonlySet<DocumentNodeKind>
+}): {
+  targetCount: number
+  targets: TylinaMcpSemanticTarget[]
+} {
+  const targets: TylinaMcpSemanticTarget[] = []
+  let targetCount = 0
+  const pending = [...nodes].reverse()
+  while (pending.length > 0) {
+    const node = pending.pop()
+    if (!node) break
+    for (let index = node.children.length - 1; index >= 0; index -= 1) {
+      pending.push(node.children[index])
+    }
+    if (!requestedKinds.has(node.kind)) continue
+    if (node.range.filePath !== sourceFilePath) {
+      throw new Error('Tinymist returned a semantic target from another source file')
+    }
+    targetCount += 1
+    if (targets.length >= MAX_MCP_SEMANTIC_TARGETS) continue
+    targets.push({
+      kind: node.kind,
+      preview: boundedText(
+        node.preview,
+        MAX_MCP_SEMANTIC_TARGET_PREVIEW_LENGTH
+      ),
+      ...(node.heading
+        ? {
+            heading: {
+              level: node.heading.level,
+              title: boundedText(
+                node.heading.title,
+                MAX_MCP_OUTLINE_TITLE_LENGTH
+              )
+            }
+          }
+        : {}),
+      location: {
+        file: createDisplayRelativePath(rootPath, node.range.filePath),
+        start: {
+          line: node.range.start.line + 1,
+          column: node.range.start.column + 1
+        },
+        end: {
+          line: node.range.end.line + 1,
+          column: node.range.end.column + 1
+        }
+      }
+    })
+  }
+  return { targetCount, targets }
+}
+
+function normalizeSemanticTargetKinds(
+  kinds: DocumentNodeKind[] | undefined
+): ReadonlySet<DocumentNodeKind> {
+  const requested = kinds ?? [...DEFAULT_MCP_SEMANTIC_TARGET_KINDS]
+  if (
+    requested.some((kind) => !DOCUMENT_NODE_KINDS.includes(kind)) ||
+    requested.length > DOCUMENT_NODE_KINDS.length
+  ) {
+    throw new Error('Tylina MCP semantic target kinds are invalid')
+  }
+  return new Set(requested)
+}
+
+function resolveMcpSourceFilePath({
+  rootPath,
+  mainFilePath,
+  file
+}: {
+  rootPath: string
+  mainFilePath: string | null
+  file: string | undefined
+}): string {
+  if (!mainFilePath) {
+    throw new Error('This workspace does not have a main Typst file.')
+  }
+  if (file === undefined) return mainFilePath
+  if (
+    file.length < 1 ||
+    file.length > MAX_MCP_SOURCE_FILE_LENGTH ||
+    isAbsolute(file)
+  ) {
+    throw new Error('Tylina MCP source file must be a workspace-relative path')
+  }
+  return resolve(rootPath, file)
 }
 
 function missingMainResult(
