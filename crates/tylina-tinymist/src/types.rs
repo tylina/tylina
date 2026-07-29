@@ -219,6 +219,13 @@ pub enum DocumentNodeKind {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct DocumentHeading {
+    pub level: usize,
+    pub title: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct DocumentNode {
     pub id: String,
     pub source_revision: usize,
@@ -227,6 +234,8 @@ pub struct DocumentNode {
     pub move_scope: String,
     pub kind: DocumentNodeKind,
     pub preview: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub heading: Option<DocumentHeading>,
     pub range: SourceRange,
     pub movable: bool,
     pub duplicable: bool,

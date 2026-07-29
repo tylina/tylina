@@ -413,6 +413,12 @@ function convertDocumentNode(workspace: WorkspaceState, value: unknown): Documen
     typeof value.moveScope !== 'string' ||
     !DOCUMENT_NODE_KINDS.includes(value.kind as DocumentNode['kind']) ||
     typeof value.preview !== 'string' ||
+    (value.heading !== undefined && (
+      !isRecord(value.heading) ||
+      !Number.isInteger(value.heading.level) ||
+      (value.heading.level as number) < 1 ||
+      typeof value.heading.title !== 'string'
+    )) ||
     typeof value.movable !== 'boolean' ||
     typeof value.duplicable !== 'boolean' ||
     typeof value.insertableBelow !== 'boolean' ||
@@ -428,6 +434,14 @@ function convertDocumentNode(workspace: WorkspaceState, value: unknown): Documen
     moveScope: value.moveScope,
     kind: value.kind as DocumentNode['kind'],
     preview: value.preview,
+    ...(value.heading === undefined
+      ? {}
+      : {
+          heading: {
+            level: value.heading.level as number,
+            title: value.heading.title as string
+          }
+        }),
     range: convertSourceRangeFromUtf8Offsets(
       workspace,
       value.range as unknown as SourceRange

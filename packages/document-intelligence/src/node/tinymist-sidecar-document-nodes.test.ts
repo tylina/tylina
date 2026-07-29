@@ -37,6 +37,10 @@ describe('Tinymist sidecar document nodes', () => {
         (node) => node.sourceRevision === workspace.sourceRevision
       )).toBe(true)
       expect(nodes[1].range.start.offset).toBe(source.indexOf('#let'))
+      expect(nodes[2].heading).toEqual({
+        level: 1,
+        title: 'Heading'
+      })
       expect(nodes[3].children[0]).toMatchObject({
         kind: 'content',
         movable: false,

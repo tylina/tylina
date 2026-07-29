@@ -57,6 +57,11 @@ export const DOCUMENT_NODE_KINDS = [
 
 export type DocumentNodeKind = (typeof DOCUMENT_NODE_KINDS)[number]
 
+export interface DocumentHeading {
+  level: number
+  title: string
+}
+
 export interface DocumentNode {
   id: string
   sourceRevision: number
@@ -64,6 +69,7 @@ export interface DocumentNode {
   moveScope: string
   kind: DocumentNodeKind
   preview: string
+  heading?: DocumentHeading
   range: SourceRange
   movable: boolean
   duplicable: boolean

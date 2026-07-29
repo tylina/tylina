@@ -28,6 +28,8 @@ Typst/Tinymist syntax、semantic query 与标准 source/workspace edit 是唯一
   identity 与 move scope 同时绑定 file 和 source revision，renderer 不能缓存后拿它匹配新 source，
   也不能用 source preview 重建节点。匹配同 revision 的编译产物只能通过 native element span 细化 semantic kind，
   parser tree、exact source range 与 canonical ownership 不变。
+  Heading 的 level 与 title 分别来自 `ast::Heading.depth()` 和 body 的 exact AST range；
+  outline、Agent 与 Nodes 不能从整行 preview 删除 marker 后推断它们。
 - Argument projection 直接读取真实 `ast::Arg` 与 delimiter token。
   连续 positional arguments 和连续 trailing content arguments 只能在各自的 AST sibling group 中移动或复制；
   named、spread 与跨 delimiter group 操作必须拒绝。Renderer 不能扫描逗号、括号或函数名建立参数 scope。
