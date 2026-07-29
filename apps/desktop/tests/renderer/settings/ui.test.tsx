@@ -9,6 +9,9 @@ import {
   type AppSettingsUpdate,
   type AppSettingsValues
 } from '../../../src/renderer/src/settings/ui'
+import {
+  WORKSPACE_AGENT_SKILL_IDS
+} from '../../../src/shared/workspace-agent-skills'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean })
   .IS_REACT_ACT_ENVIRONMENT = true
@@ -108,7 +111,7 @@ describe('AppSettingsModal', () => {
     expect(text(container)).toContain('Typst diagnostics')
     expect(text(container)).toContain('Create Touying slides')
     expect(container.querySelectorAll('[data-settings-built-in-skill]'))
-      .toHaveLength(10)
+      .toHaveLength(WORKSPACE_AGENT_SKILL_IDS.length)
   })
 })
 
