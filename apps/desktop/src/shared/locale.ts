@@ -150,6 +150,9 @@ const en = {
     'Conversation resumed. Earlier messages remain with the Agent and are not shown here.',
   'agent.restoredHistoryTruncated':
     'The earliest messages were omitted to keep this conversation responsive.',
+  'agent.longResponseOmitted':
+    'The middle of this long response is hidden to keep editing responsive ' +
+    '({count} characters).',
   'agent.sessionHistoryFailed': 'Unable to load previous conversations: {message}',
   'agent.sessionRestoreFailed': 'Unable to restore conversation: {message}',
   'agent.untitledConversation': 'Conversation {number}',

@@ -81,12 +81,16 @@ const EMPTY_SESSION_HISTORY: WorkspaceAgentSessionHistoryState = {
   error: null
 }
 
+const VISIBLE_MESSAGE_FLUSH_INTERVAL_MS = 100
+const BACKGROUND_MESSAGE_FLUSH_INTERVAL_MS = 500
+
 export function useWorkspaceAgentSessions({
   api,
   workspaceRootPath,
   documentContext,
   defaultAgentId,
   isActive,
+  renderingActive,
   onEvent,
   onStatusChange
 }: {
@@ -95,6 +99,7 @@ export function useWorkspaceAgentSessions({
   documentContext: WorkspaceAgentDocumentContext | null | undefined
   defaultAgentId: string | null
   isActive: boolean
+  renderingActive: boolean
   onEvent?(
     event: WorkspaceAgentEvent,
     sessionWorkspaceRootPath: string | null,
@@ -122,7 +127,10 @@ export function useWorkspaceAgentSessions({
   const activatedWorkspaceKeysRef = useRef(new Set<string>())
   const eventQueueRef = useRef<WorkspaceAgentEvent[]>([])
   const eventFrameRef = useRef<number | null>(null)
+  const eventTimeoutRef = useRef<number | null>(null)
+  const renderingActiveRef = useRef(renderingActive)
   const onEventRef = useRef(onEvent)
+  renderingActiveRef.current = renderingActive
   onEventRef.current = onEvent
 
   const setCollection = useCallback((
@@ -157,6 +165,27 @@ export function useWorkspaceAgentSessions({
       reduceWorkspaceAgentSessionEvents(current, queued)
     )
   }, [setCollection])
+
+  const scheduleEventFlush = useCallback((immediate: boolean): void => {
+    if (immediate && eventTimeoutRef.current !== null) {
+      window.clearTimeout(eventTimeoutRef.current)
+      eventTimeoutRef.current = null
+    }
+    if (eventFrameRef.current !== null) return
+    if (immediate) {
+      eventFrameRef.current = window.requestAnimationFrame(flushEventQueue)
+      return
+    }
+    if (eventTimeoutRef.current !== null) return
+    eventTimeoutRef.current = window.setTimeout(() => {
+      eventTimeoutRef.current = null
+      if (eventFrameRef.current === null) {
+        eventFrameRef.current = window.requestAnimationFrame(flushEventQueue)
+      }
+    }, renderingActiveRef.current
+      ? VISIBLE_MESSAGE_FLUSH_INTERVAL_MS
+      : BACKGROUND_MESSAGE_FLUSH_INTERVAL_MS)
+  }, [flushEventQueue])
 
   const startConversation = useCallback(async (agentId?: string) => {
     if (isCreatingRef.current || isDisposedRef.current) return
@@ -485,6 +514,10 @@ export function useWorkspaceAgentSessions({
         window.cancelAnimationFrame(eventFrameRef.current)
         eventFrameRef.current = null
       }
+      if (eventTimeoutRef.current !== null) {
+        window.clearTimeout(eventTimeoutRef.current)
+        eventTimeoutRef.current = null
+      }
       eventQueueRef.current = []
       for (const session of collectionRef.current.sessions) {
         void api.close({ sessionId: session.descriptor.id })
@@ -504,10 +537,18 @@ export function useWorkspaceAgentSessions({
       descriptor?.agentSessionId ?? null
     )
     eventQueueRef.current.push(event)
-    if (eventFrameRef.current === null) {
-      eventFrameRef.current = window.requestAnimationFrame(flushEventQueue)
-    }
-  }), [api, flushEventQueue])
+    scheduleEventFlush(event.type !== 'message-chunk')
+  }), [api, scheduleEventFlush])
+
+  useEffect(() => {
+    if (
+      eventTimeoutRef.current === null ||
+      eventQueueRef.current.length === 0
+    ) return
+    window.clearTimeout(eventTimeoutRef.current)
+    eventTimeoutRef.current = null
+    scheduleEventFlush(false)
+  }, [renderingActive, scheduleEventFlush])
 
   const workspaceProjection = useMemo(
     () => getWorkspaceAgentSessions(collection, workspaceRootPath),

@@ -208,14 +208,15 @@ export function reduceWorkspaceAgentSessionEvents(
   const sessions = collection.sessions.map((session) => {
     const sessionEvents = eventsBySessionId.get(session.descriptor.id)
     if (!sessionEvents) return session
-    const view = sessionEvents.reduce(
+    const coalescedEvents = coalesceMessageChunks(sessionEvents)
+    const view = coalescedEvents.reduce(
       (nextView, event) => reduceWorkspaceAgentView(nextView, {
         type: 'event',
         event
       }),
       session.view
     )
-    const pendingConfigOptionId = sessionEvents.some(
+    const pendingConfigOptionId = coalescedEvents.some(
       (event) => event.type === 'config-options'
     )
       ? null
@@ -230,6 +231,29 @@ export function reduceWorkspaceAgentSessionEvents(
     return { ...session, view, pendingConfigOptionId }
   })
   return didChange ? { ...collection, sessions } : collection
+}
+
+function coalesceMessageChunks(
+  events: WorkspaceAgentEvent[]
+): WorkspaceAgentEvent[] {
+  const coalesced: WorkspaceAgentEvent[] = []
+  for (const event of events) {
+    const previous = coalesced.at(-1)
+    if (
+      previous?.type === 'message-chunk' &&
+      event.type === 'message-chunk' &&
+      previous.role === event.role &&
+      previous.messageId === event.messageId
+    ) {
+      coalesced[coalesced.length - 1] = {
+        ...event,
+        text: `${previous.text}${event.text}`
+      }
+      continue
+    }
+    coalesced.push(event)
+  }
+  return coalesced
 }
 
 export function getActiveWorkspaceAgentSession(

@@ -80,9 +80,19 @@ describe('workspace Agent edit history runtime', () => {
     expect(getSnapshot).not.toHaveBeenCalled()
 
     await agent.emit({
+      type: 'message-chunk',
+      role: 'agent',
+      messageId: 'answer-1',
+      text: 'Streaming response',
+      sessionId: 'agent-1',
+      sequence: 1
+    })
+    expect(getSnapshot).not.toHaveBeenCalled()
+
+    await agent.emit({
       type: 'tool-call',
       sessionId: 'agent-1',
-      sequence: 1,
+      sequence: 2,
       toolCallId: 'tool-1',
       title: 'Edit main.typ',
       kind: 'edit',
@@ -100,7 +110,7 @@ describe('workspace Agent edit history runtime', () => {
     await agent.emit({
       type: 'tool-call',
       sessionId: 'agent-1',
-      sequence: 2,
+      sequence: 3,
       toolCallId: 'tool-1',
       title: 'Edit main.typ',
       kind: 'edit',

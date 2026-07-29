@@ -182,6 +182,7 @@ export function WorkspaceAgentSurface({
     documentContext,
     defaultAgentId,
     isActive,
+    renderingActive: isActive && isVisible,
     onEvent: editHistory.handleEvent,
     onStatusChange
   })
@@ -697,6 +698,7 @@ export function WorkspaceAgentSurface({
             sessionId={descriptor?.agentSessionId ?? descriptor?.id ?? ''}
             items={view.transcript}
             status={status}
+            renderingActive={isActive && isVisible}
             historyReviewTargets={editHistory.reviewTargets}
             linkNavigation={linkNavigation}
             onRespondPermission={respondPermission}

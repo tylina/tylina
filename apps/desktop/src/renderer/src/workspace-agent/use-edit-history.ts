@@ -111,6 +111,7 @@ export function useWorkspaceAgentEditHistory(
     agentId: string | null,
     agentSessionId: string | null
   ) => {
+    if (event.type !== 'tool-call') return
     const coordinator = coordinatorRef.current
     if (!coordinator) return
     const current = contextRef.current

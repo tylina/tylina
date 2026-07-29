@@ -65,6 +65,7 @@ export function AgentTranscript({
   sessionId = '',
   items,
   status,
+  renderingActive = true,
   historyReviewTargets = EMPTY_HISTORY_REVIEW_TARGETS,
   linkNavigation,
   onRespondPermission,
@@ -74,6 +75,7 @@ export function AgentTranscript({
   sessionId?: string
   items: WorkspaceAgentTranscriptItem[]
   status: WorkspaceAgentSessionStatus | null
+  renderingActive?: boolean
   historyReviewTargets?: ReadonlyMap<string, WorkspaceHistoryReviewTarget>
   linkNavigation?: WorkspaceAgentLinkNavigation
   onRespondPermission(requestId: string, optionId: string | null): void
@@ -102,6 +104,7 @@ export function AgentTranscript({
             }
             sessionId={sessionId}
             agentId={agentId}
+            renderingActive={renderingActive}
             historyReviewTargets={historyReviewTargets}
             linkNavigation={linkNavigation}
             onRespondPermission={onRespondPermission}
@@ -118,6 +121,7 @@ export function AgentTranscript({
                 block.item.role === 'thought') &&
               turnIsRunning
             }
+            renderingActive={renderingActive}
             historyReviewTarget={
               block.item.type === 'tool'
                 ? historyReviewTargets.get(createWorkspaceAgentToolHistoryKey(
@@ -175,6 +179,7 @@ export function AgentTranscriptItem({
   item,
   compact = false,
   streaming = false,
+  renderingActive = true,
   historyReviewTarget,
   linkNavigation,
   onRespondPermission,
@@ -183,6 +188,7 @@ export function AgentTranscriptItem({
   item: WorkspaceAgentTranscriptItem
   compact?: boolean
   streaming?: boolean
+  renderingActive?: boolean
   historyReviewTarget?: WorkspaceHistoryReviewTarget
   linkNavigation?: WorkspaceAgentLinkNavigation
   onRespondPermission(requestId: string, optionId: string | null): void
@@ -206,6 +212,7 @@ export function AgentTranscriptItem({
           <WorkspaceAgentMarkdown
             text={item.text}
             streaming={streaming}
+            renderingActive={renderingActive}
             linkNavigation={linkNavigation}
           />
         </details>
@@ -246,6 +253,7 @@ export function AgentTranscriptItem({
           <WorkspaceAgentMarkdown
             text={item.text}
             streaming={streaming}
+            renderingActive={renderingActive}
             linkNavigation={linkNavigation}
           />
         )}
@@ -341,6 +349,7 @@ function AgentActivity({
   streamingItemId,
   agentId,
   sessionId,
+  renderingActive,
   historyReviewTargets,
   linkNavigation,
   onRespondPermission,
@@ -351,6 +360,7 @@ function AgentActivity({
   streamingItemId: string | null
   agentId: string
   sessionId: string
+  renderingActive: boolean
   historyReviewTargets: ReadonlyMap<string, WorkspaceHistoryReviewTarget>
   linkNavigation?: WorkspaceAgentLinkNavigation
   onRespondPermission(requestId: string, optionId: string | null): void
@@ -399,6 +409,7 @@ function AgentActivity({
               <WorkspaceAgentMarkdown
                 text={item.text}
                 streaming={item.id === streamingItemId}
+                renderingActive={renderingActive}
                 linkNavigation={linkNavigation}
               />
             </div>
@@ -407,6 +418,7 @@ function AgentActivity({
               key={item.id}
               item={item}
               compact
+              renderingActive={renderingActive}
               historyReviewTarget={
                 item.type === 'tool'
                   ? historyReviewTargets.get(createWorkspaceAgentToolHistoryKey(

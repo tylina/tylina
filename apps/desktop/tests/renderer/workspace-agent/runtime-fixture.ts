@@ -137,6 +137,9 @@ export function createAgentApiFixture(
     async emit(event) {
       await act(async () => {
         onEvent?.(event)
+        if (event.type === 'message-chunk') {
+          await new Promise((resolve) => window.setTimeout(resolve, 125))
+        }
         await new Promise((resolve) => window.requestAnimationFrame(resolve))
       })
     }

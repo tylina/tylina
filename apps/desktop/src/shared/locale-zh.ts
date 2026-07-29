@@ -100,6 +100,7 @@ export const zh: Record<TranslationKey, string> = {
   'agent.resumeWithoutHistoryHint': '这个 Agent 可以继续会话，但不能回放之前的消息。',
   'agent.resumedWithoutHistory': '会话已继续；之前的消息仍由 Agent 保留，但不会显示在这里。',
   'agent.restoredHistoryTruncated': '为保持流畅，最早的一部分消息未显示。',
+  'agent.longResponseOmitted': '为保持编辑流畅，此长回复的中间部分已隐藏（{count} 个字符）。',
   'agent.sessionHistoryFailed': '无法读取历史会话：{message}',
   'agent.sessionRestoreFailed': '无法恢复会话：{message}',
   'agent.untitledConversation': '会话 {number}',

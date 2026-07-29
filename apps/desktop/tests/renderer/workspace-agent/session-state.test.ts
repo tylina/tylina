@@ -122,6 +122,33 @@ describe('workspace agent session state', () => {
     expect(next.sessions[1]?.view.transcript).toEqual([])
   })
 
+  test('coalesces consecutive streaming chunks before updating a session', () => {
+    const collection = addWorkspaceAgentSession(
+      EMPTY_WORKSPACE_AGENT_SESSION_COLLECTION,
+      createWorkspaceAgentConversationState(
+        createDescriptor('agent-1', '/workspace'),
+        null
+      )
+    )
+    const events = Array.from({ length: 500 }, (_value, index) => ({
+      type: 'message-chunk' as const,
+      role: 'agent' as const,
+      messageId: 'reply-1',
+      text: `${index},`,
+      sessionId: 'agent-1',
+      sequence: index + 1
+    }))
+
+    const next = reduceWorkspaceAgentSessionEvents(collection, events)
+
+    expect(next.sessions[0]?.view.lastSequence).toBe(500)
+    expect(next.sessions[0]?.view.transcript).toHaveLength(1)
+    expect(next.sessions[0]?.view.transcript[0]).toMatchObject({
+      type: 'message',
+      text: events.map((event) => event.text).join('')
+    })
+  })
+
   test('selects the adjacent live session when the active one closes', () => {
     const sessions = ['agent-1', 'agent-2', 'agent-3'].reduce(
       (collection, id) =>

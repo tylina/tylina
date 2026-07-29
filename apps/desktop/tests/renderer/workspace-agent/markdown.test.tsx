@@ -40,6 +40,66 @@ describe('WorkspaceAgentMarkdown links', () => {
     expect(container.querySelector('strong')?.textContent).toBe('Parsed')
   })
 
+  test('throttles growing streaming Markdown and catches up on completion', () => {
+    vi.useFakeTimers()
+    try {
+      const { container, render } = mountMarkdown()
+
+      render('**first**', true)
+      expect(container.querySelector('strong')?.textContent).toBe('first')
+
+      render('**second**', true)
+      expect(container.querySelector('strong')?.textContent).toBe('first')
+
+      act(() => vi.advanceTimersByTime(60))
+      expect(container.querySelector('strong')?.textContent).toBe('second')
+
+      render('**final**', false)
+      expect(container.querySelector('strong')?.textContent).toBe('final')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  test('pauses streaming Markdown updates while rendering is inactive', () => {
+    vi.useFakeTimers()
+    try {
+      const { container, render } = mountMarkdown()
+
+      render('**visible**', true)
+      render('**hidden update**', true, false)
+      act(() => vi.advanceTimersByTime(1_000))
+      expect(container.querySelector('strong')?.textContent).toBe('visible')
+
+      render('**visible update**', true)
+      act(() => vi.runOnlyPendingTimers())
+      expect(container.querySelector('strong')?.textContent)
+        .toBe('visible update')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  test('bounds a long rendered response while preserving its start and tail', () => {
+    const container = renderMarkdown(
+      '# Beginning\n\n' +
+      'a'.repeat(100_000) +
+      '\n\nMIDDLE-MARKER\n\n' +
+      'b'.repeat(100_000) +
+      '\n\n# End'
+    )
+    const markdown = container.querySelector('.workspaceAgentMarkdown')
+
+    expect(markdown?.getAttribute('data-truncated')).toBe('true')
+    expect(markdown?.textContent).toContain('Beginning')
+    expect(markdown?.textContent).toContain('End')
+    expect(markdown?.textContent).not.toContain('MIDDLE-MARKER')
+    expect(markdown?.textContent).toContain(
+      'The middle of this long response is hidden'
+    )
+    expect(markdown?.textContent.length).toBeLessThan(20_000)
+  })
+
   test('removes executable Markdown link protocols', () => {
     const html = renderWorkspaceAgentMarkdown(
       '[unsafe](javascript:alert(1)) ![unsafe](data:text/html,hello)'
@@ -175,6 +235,37 @@ function renderMarkdown(
     )
   })
   return container
+}
+
+function mountMarkdown(): {
+  container: HTMLElement
+  render(
+    text: string,
+    streaming: boolean,
+    renderingActive?: boolean
+  ): void
+} {
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  mountedRoots.push(() => {
+    root.unmount()
+    container.remove()
+  })
+  return {
+    container,
+    render(text, streaming, renderingActive = true): void {
+      act(() => {
+        root.render(
+          <WorkspaceAgentMarkdown
+            text={text}
+            streaming={streaming}
+            renderingActive={renderingActive}
+          />
+        )
+      })
+    }
+  }
 }
 
 function click(

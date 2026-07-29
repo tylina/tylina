@@ -42,26 +42,45 @@ interface WorkspaceAgentLinkPopoverState {
   top: number
 }
 
+const MAX_RENDERED_MARKDOWN_LENGTH = 16 * 1024
+const RENDERED_MARKDOWN_HEAD_LENGTH = 2 * 1024
+
 export const WorkspaceAgentMarkdown = memo(function WorkspaceAgentMarkdown({
   text,
   streaming = false,
+  renderingActive = true,
   linkNavigation
 }: {
   text: string
   streaming?: boolean
+  renderingActive?: boolean
   linkNavigation?: WorkspaceAgentLinkNavigation
 }): JSX.Element {
   const { t } = useI18n()
+  const renderedText = useStreamingMarkdownText({
+    text,
+    streaming,
+    renderingActive
+  })
+  const markdownWindow = useMemo(
+    () => createRenderedMarkdownWindow(renderedText),
+    [renderedText]
+  )
   const html = useMemo(
-    () => renderWorkspaceAgentMarkdown(text),
-    [text]
+    () => renderWorkspaceAgentMarkdownWindow(
+      markdownWindow,
+      t('agent.longResponseOmitted', {
+        count: markdownWindow.omittedCharacters
+      })
+    ),
+    [markdownWindow, t]
   )
   const [linkPopover, setLinkPopover] =
     useState<WorkspaceAgentLinkPopoverState | null>(null)
   const popoverRef = useRef<HTMLDivElement | null>(null)
   const markdownRef = useRef<HTMLDivElement | null>(null)
 
-  useEffect(() => setLinkPopover(null), [text])
+  useEffect(() => setLinkPopover(null), [markdownWindow])
 
   useEffect(() => {
     if (!linkPopover) return
@@ -195,6 +214,10 @@ export const WorkspaceAgentMarkdown = memo(function WorkspaceAgentMarkdown({
         ref={markdownRef}
         className="workspaceAgentMarkdown"
         data-streaming={streaming ? 'true' : undefined}
+        data-source-length={text.length}
+        data-truncated={
+          markdownWindow.omittedCharacters > 0 ? 'true' : undefined
+        }
         dangerouslySetInnerHTML={{ __html: html }}
         onClick={handleLinkClick}
       />
@@ -267,6 +290,157 @@ export const WorkspaceAgentMarkdown = memo(function WorkspaceAgentMarkdown({
     </>
   )
 })
+
+function useStreamingMarkdownText({
+  text,
+  streaming,
+  renderingActive
+}: {
+  text: string
+  streaming: boolean
+  renderingActive: boolean
+}): string {
+  const [renderedText, setRenderedText] = useState(
+    () => renderingActive ? text : ''
+  )
+  const latestTextRef = useRef(text)
+  const renderedTextRef = useRef(renderedText)
+  const lastRenderedAtRef = useRef(performance.now())
+  const timeoutRef = useRef<number | null>(null)
+  latestTextRef.current = text
+  renderedTextRef.current = renderedText
+
+  useEffect(() => {
+    const clearScheduledRender = (): void => {
+      if (timeoutRef.current === null) return
+      window.clearTimeout(timeoutRef.current)
+      timeoutRef.current = null
+    }
+    if (!renderingActive) {
+      clearScheduledRender()
+      return
+    }
+    if (!streaming) {
+      clearScheduledRender()
+      if (renderedTextRef.current !== text) {
+        renderedTextRef.current = text
+        lastRenderedAtRef.current = performance.now()
+        setRenderedText(text)
+      }
+      return
+    }
+    if (
+      renderedTextRef.current === text ||
+      timeoutRef.current !== null
+    ) {
+      return
+    }
+    const interval = streamingMarkdownInterval(text.length)
+    const elapsed = performance.now() - lastRenderedAtRef.current
+    timeoutRef.current = window.setTimeout(() => {
+      timeoutRef.current = null
+      const latestText = latestTextRef.current
+      renderedTextRef.current = latestText
+      lastRenderedAtRef.current = performance.now()
+      setRenderedText(latestText)
+    }, Math.max(0, interval - elapsed))
+  }, [renderingActive, streaming, text])
+
+  useEffect(() => () => {
+    if (timeoutRef.current !== null) {
+      window.clearTimeout(timeoutRef.current)
+    }
+  }, [])
+  return renderedText
+}
+
+function streamingMarkdownInterval(length: number): number {
+  if (length <= 16 * 1024) return 50
+  if (length <= 64 * 1024) return 100
+  if (length <= 256 * 1024) return 200
+  return 500
+}
+
+interface RenderedMarkdownWindow {
+  head: string
+  tail: string | null
+  omittedCharacters: number
+}
+
+function createRenderedMarkdownWindow(
+  markdown: string
+): RenderedMarkdownWindow {
+  if (markdown.length <= MAX_RENDERED_MARKDOWN_LENGTH) {
+    return {
+      head: markdown,
+      tail: null,
+      omittedCharacters: 0
+    }
+  }
+  const headEnd = avoidSplitSurrogateAtEnd(
+    markdown,
+    RENDERED_MARKDOWN_HEAD_LENGTH
+  )
+  const requestedTailStart =
+    markdown.length -
+    (MAX_RENDERED_MARKDOWN_LENGTH - RENDERED_MARKDOWN_HEAD_LENGTH)
+  const tailStart = avoidSplitSurrogateAtStart(markdown, requestedTailStart)
+  return {
+    head: markdown.slice(0, headEnd),
+    tail: markdown.slice(tailStart),
+    omittedCharacters: tailStart - headEnd
+  }
+}
+
+function avoidSplitSurrogateAtEnd(text: string, end: number): number {
+  if (
+    end > 0 &&
+    end < text.length &&
+    isHighSurrogate(text.charCodeAt(end - 1)) &&
+    isLowSurrogate(text.charCodeAt(end))
+  ) {
+    return end - 1
+  }
+  return end
+}
+
+function avoidSplitSurrogateAtStart(text: string, start: number): number {
+  if (
+    start > 0 &&
+    start < text.length &&
+    isHighSurrogate(text.charCodeAt(start - 1)) &&
+    isLowSurrogate(text.charCodeAt(start))
+  ) {
+    return start + 1
+  }
+  return start
+}
+
+function isHighSurrogate(codeUnit: number): boolean {
+  return codeUnit >= 0xd800 && codeUnit <= 0xdbff
+}
+
+function isLowSurrogate(codeUnit: number): boolean {
+  return codeUnit >= 0xdc00 && codeUnit <= 0xdfff
+}
+
+function renderWorkspaceAgentMarkdownWindow(
+  window: RenderedMarkdownWindow,
+  omissionLabel: string
+): string {
+  const head = renderWorkspaceAgentMarkdown(window.head)
+  if (window.tail === null) return head
+  const omission = toHtml({
+    type: 'element',
+    tagName: 'p',
+    properties: {
+      className: ['workspaceAgentMarkdownOmission'],
+      role: 'note'
+    },
+    children: [{ type: 'text', value: omissionLabel }]
+  })
+  return `${head}${omission}${renderWorkspaceAgentMarkdown(window.tail)}`
+}
 
 export function renderWorkspaceAgentMarkdown(markdown: string): string {
   const html = micromark(markdown, {

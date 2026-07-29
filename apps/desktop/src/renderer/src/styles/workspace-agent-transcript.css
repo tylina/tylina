@@ -154,6 +154,11 @@
   margin-bottom: 0;
 }
 
+.workspaceAgentMarkdown > * {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 36px;
+}
+
 .workspaceAgentMarkdown p,
 .workspaceAgentMarkdown ul,
 .workspaceAgentMarkdown ol,
@@ -161,6 +166,14 @@
 .workspaceAgentMarkdown pre,
 .workspaceAgentMarkdown table {
   margin: 0 0 8px;
+}
+
+.workspaceAgentMarkdown .workspaceAgentMarkdownOmission {
+  padding: 5px 8px;
+  border: 0.5px solid var(--tylina-border-subtle);
+  border-radius: 6px;
+  color: var(--tylina-text-muted);
+  background: var(--tylina-surface-subtle);
 }
 
 .workspaceAgentMarkdown h1,
