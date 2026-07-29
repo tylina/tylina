@@ -656,7 +656,10 @@ Backspace 先选中完整 `#rect()`，不能直接删一个 `)` 或整个对象�
 Strong/emph/inline raw 只剩一个内容字符时，
 在内容末尾 Backspace 或内容起点 Delete 一次删除完整 pair，
 不能先留下 `**`、`__` 或空 raw marker。
-空 heading/list marker 的 Backspace 执行结构退化，不删除 placeholder 字符。
+空 heading/list/enum 与完全空 term 的 Backspace 退化由 provider 确认 AST node 与空 Markup slot。
+删除范围包含完整 marker 与 slot，但保留 node 外的缩进；
+term 的范围跨过 caret 包含冒号。
+Comment 即使属于 Typst trivia 也不是空 slot，不能随 marker 一起删除。
 Term 的冒号是 provider-confirmed structure separator；
 caret 在冒号前按 Delete 时先选择完整 term，不能直删冒号。
 description 为空且 caret 在末尾时，Backspace 同样先选择完整 `/ term:`。

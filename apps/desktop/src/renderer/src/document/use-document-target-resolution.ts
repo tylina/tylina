@@ -513,11 +513,13 @@ export function useDocumentTargetResolution({
         }
         if (
           target?.kind === 'text' &&
-          direction === 'backspace' &&
           previousRange.start.offset === previousRange.end.offset &&
           previousRange.filePath === target.range.filePath &&
           target.range.start.offset < target.range.end.offset &&
-          target.range.end.offset === previousRange.start.offset
+          target.range.start.offset <=
+            Math.min(previousRange.start.offset, probeRange.start.offset) &&
+          Math.max(previousRange.start.offset, probeRange.start.offset) <=
+            target.range.end.offset
         ) {
           const atomicTextEdit = createDeletionEditForRange(currentState, target.range)
           return atomicTextEdit

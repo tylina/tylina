@@ -29,6 +29,8 @@ fn caret_hit_y(position: &PagePoint) -> f64 {
 mod caret;
 #[path = "source_mapping/document_comments.rs"]
 mod document_comments;
+#[path = "source_mapping/document_empty_marker_deletion.rs"]
+mod document_empty_marker_deletion;
 #[path = "source_mapping/document_links.rs"]
 mod document_links;
 #[path = "source_mapping/document_navigation.rs"]

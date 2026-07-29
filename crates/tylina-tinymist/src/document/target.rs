@@ -3,6 +3,7 @@ use std::ops::Range;
 use tinymist_std::typst::TypstDocument;
 use typst::syntax::{LinkedNode, Side, Source, SyntaxKind, ast};
 
+use super::empty_marker::document_empty_marker_deletion_target;
 use super::paired::{
     document_paired_deletion_boundary_target, document_paired_selection_target,
     document_paired_target_for_node,
@@ -66,6 +67,12 @@ pub(crate) fn document_deletion_target_for_context(
 
     if let Some(target) =
         document_paragraph_break_deletion_target(source, file_path, root, caret_offset, context)?
+    {
+        return Ok(Some(target));
+    }
+
+    if let Some(target) =
+        document_empty_marker_deletion_target(source, file_path, root, caret_offset, context)?
     {
         return Ok(Some(target));
     }

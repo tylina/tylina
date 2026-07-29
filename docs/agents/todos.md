@@ -23,7 +23,8 @@
 ### Delete、Enter 与 history
 
 - [ ] 完成 text、text selection、structure selection、empty structure 与 invisible segment 的 Delete/Backspace 矩阵。
-- [ ] 完成 empty heading/list/enum/term/style/raw 的退化、合并与连续删除，不留下坏 marker。
+- [ ] 完成 empty heading/list/enum/term 的 forward Delete、相邻合并和连续删除；
+      覆盖多个相邻 style/raw run 的连续删除。
 - [ ] 完成 Enter、Shift+Enter、Cmd+Enter 在 text caret、text selection、structure selection 与 lens 中的跨平台矩阵。
 - [ ] 把 `MonacoUndoAdapter` 的 file lifecycle 支持扩展到 rename 和 binary resource element，并接入文件树的 revisioned durability queue。
 
