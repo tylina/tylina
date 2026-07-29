@@ -282,7 +282,7 @@ fn sidecar_maps_cached_theorion_body_to_mixed_text_positions_boxes_and_ladder() 
 
 #[test]
 fn sidecar_maps_cached_touying_slide_content_to_distinct_pages_and_boxes() {
-    let source = "#import \"@preview/touying:0.7.3\": *\n#import themes.simple: *\n#show: simple-theme.with(\n  aspect-ratio: \"16-9\",\n  config-page(width: 320pt, height: 180pt),\n)\n#set text(size: 12pt)\n= 中文 Touying English Deck\n== 中文 First English Slide\n中文 Touying English first slide body.\n== Second Slide\nSecond Touying English slide body.\n";
+    let source = include_str!("../fixtures/touying-skill.typ");
     let first_body_start = source
         .find("中文 Touying English first")
         .expect("fixture has first slide body");
@@ -309,8 +309,8 @@ fn sidecar_maps_cached_touying_slide_content_to_distinct_pages_and_boxes() {
     assert!(
         pages["pages"]
             .as_array()
-            .is_some_and(|pages| pages.len() >= 2),
-        "cached Touying fixture should render multiple slide pages: {pages:?}",
+            .is_some_and(|pages| pages.len() >= 3),
+        "current Touying Skill fixture should render slides and a reveal: {pages:?}",
     );
 
     let first_positions = run_sidecar(json!({

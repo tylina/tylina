@@ -475,7 +475,7 @@ fn compiles_cached_preview_package_theorion_fixture_with_mixed_body() {
 
 #[test]
 fn compiles_cached_preview_package_touying_fixture_with_mixed_slide_content() {
-    let source = "#import \"@preview/touying:0.7.3\": *\n#import themes.simple: *\n#show: simple-theme.with(\n  aspect-ratio: \"16-9\",\n  config-page(width: 320pt, height: 180pt),\n)\n#set text(size: 12pt)\n= 中文 Touying English Deck\n== 中文 First English Slide\n中文 Touying English first slide body.\n== Second Slide\nSecond Touying English slide body.\n";
+    let source = include_str!("../fixtures/touying-skill.typ");
     let first_body_start = source
         .find("中文 Touying English first")
         .expect("fixture has first slide body");
@@ -499,8 +499,8 @@ fn compiles_cached_preview_package_touying_fixture_with_mixed_slide_content() {
         .expect("compiled Touying package fixture should render SVG pages");
 
     assert!(
-        pages.len() >= 2,
-        "Touying heading-based fixture should render multiple slide pages"
+        pages.len() >= 3,
+        "current Touying Skill fixture should render slides and a reveal"
     );
 
     let first_positions = snapshot
