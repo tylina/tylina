@@ -191,7 +191,7 @@ export function AppTitlebar({
       title={t('history.title')}
       aria-label={t('history.title')}
       disabled={!isWorkspaceHistoryAvailable}
-      onClick={onShowWorkspaceHistory}
+      onClick={() => onShowWorkspaceHistory()}
       key="history"
     >
       <IconHistory size={17} stroke={1.8} aria-hidden="true" />

@@ -3,6 +3,7 @@ import type {
   WorkspaceAgentPromptAttachment,
   WorkspaceAgentSessionDescriptor
 } from '../../../shared/workspace-agent'
+import { createWorkspacePathKey } from '../../../shared/workspace-path'
 import type {
   WorkspaceAgentSkillId
 } from '../../../shared/workspace-agent-skills'
@@ -32,12 +33,20 @@ export interface WorkspaceAgentConversationState {
 export interface WorkspaceAgentSessionCollection {
   sessions: WorkspaceAgentConversationState[]
   activeSessionId: string | null
+  activeSessionIdsByWorkspace: Record<string, string>
+}
+
+export interface WorkspaceAgentSessionProjection {
+  sessions: WorkspaceAgentConversationState[]
+  activeSession: WorkspaceAgentConversationState | null
+  activeSessionId: string | null
 }
 
 export const EMPTY_WORKSPACE_AGENT_SESSION_COLLECTION:
   WorkspaceAgentSessionCollection = {
     sessions: [],
-    activeSessionId: null
+    activeSessionId: null,
+    activeSessionIdsByWorkspace: {}
   }
 
 export function createWorkspaceAgentConversationState(
@@ -71,6 +80,9 @@ export function addWorkspaceAgentSession(
   collection: WorkspaceAgentSessionCollection,
   session: WorkspaceAgentConversationState
 ): WorkspaceAgentSessionCollection {
+  const workspaceKey = createWorkspacePathKey(
+    session.descriptor.workspaceRootPath
+  )
   return {
     sessions: [
       ...collection.sessions.filter(
@@ -78,7 +90,11 @@ export function addWorkspaceAgentSession(
       ),
       session
     ],
-    activeSessionId: session.descriptor.id
+    activeSessionId: session.descriptor.id,
+    activeSessionIdsByWorkspace: {
+      ...collection.activeSessionIdsByWorkspace,
+      [workspaceKey]: session.descriptor.id
+    }
   }
 }
 
@@ -92,7 +108,21 @@ export function selectWorkspaceAgentSession(
   ) {
     return collection
   }
-  return { ...collection, activeSessionId: sessionId }
+  const session = collection.sessions.find(
+    (candidate) => candidate.descriptor.id === sessionId
+  )
+  if (!session) return collection
+  const workspaceKey = createWorkspacePathKey(
+    session.descriptor.workspaceRootPath
+  )
+  return {
+    ...collection,
+    activeSessionId: sessionId,
+    activeSessionIdsByWorkspace: {
+      ...collection.activeSessionIdsByWorkspace,
+      [workspaceKey]: sessionId
+    }
+  }
 }
 
 export function removeWorkspaceAgentSession(
@@ -106,13 +136,42 @@ export function removeWorkspaceAgentSession(
   const sessions = collection.sessions.filter(
     (session) => session.descriptor.id !== sessionId
   )
+  const removedSession = collection.sessions[removedIndex]!
+  const workspaceKey = createWorkspacePathKey(
+    removedSession.descriptor.workspaceRootPath
+  )
+  const workspaceSessions = sessions.filter(
+    (session) =>
+      createWorkspacePathKey(session.descriptor.workspaceRootPath) ===
+      workspaceKey
+  )
+  const nextWorkspaceSession =
+    workspaceSessions.find(
+      (session) => collection.sessions.indexOf(session) > removedIndex
+    ) ??
+    workspaceSessions.at(-1) ??
+    null
+  const activeSessionIdsByWorkspace = {
+    ...collection.activeSessionIdsByWorkspace
+  }
+  if (
+    activeSessionIdsByWorkspace[workspaceKey] === sessionId ||
+    !activeSessionIdsByWorkspace[workspaceKey]
+  ) {
+    if (nextWorkspaceSession) {
+      activeSessionIdsByWorkspace[workspaceKey] =
+        nextWorkspaceSession.descriptor.id
+    } else {
+      delete activeSessionIdsByWorkspace[workspaceKey]
+    }
+  }
   if (collection.activeSessionId !== sessionId) {
-    return { ...collection, sessions }
+    return { ...collection, sessions, activeSessionIdsByWorkspace }
   }
   return {
     sessions,
-    activeSessionId:
-      sessions[Math.min(removedIndex, sessions.length - 1)]?.descriptor.id ?? null
+    activeSessionId: nextWorkspaceSession?.descriptor.id ?? null,
+    activeSessionIdsByWorkspace
   }
 }
 
@@ -179,4 +238,32 @@ export function getActiveWorkspaceAgentSession(
   return collection.sessions.find(
     (session) => session.descriptor.id === collection.activeSessionId
   ) ?? null
+}
+
+export function getWorkspaceAgentSessions(
+  collection: WorkspaceAgentSessionCollection,
+  workspaceRootPath: string
+): WorkspaceAgentSessionProjection {
+  const workspaceKey = createWorkspacePathKey(workspaceRootPath)
+  const sessions = collection.sessions.filter(
+    (session) =>
+      createWorkspacePathKey(session.descriptor.workspaceRootPath) ===
+      workspaceKey
+  )
+  const rememberedSessionId =
+    collection.activeSessionIdsByWorkspace[workspaceKey]
+  const activeSession =
+    sessions.find(
+      (session) => session.descriptor.id === rememberedSessionId
+    ) ??
+    sessions.find(
+      (session) => session.descriptor.id === collection.activeSessionId
+    ) ??
+    sessions.at(-1) ??
+    null
+  return {
+    sessions,
+    activeSession,
+    activeSessionId: activeSession?.descriptor.id ?? null
+  }
 }

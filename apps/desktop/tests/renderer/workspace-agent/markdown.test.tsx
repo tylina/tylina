@@ -25,6 +25,21 @@ afterEach(() => {
 })
 
 describe('WorkspaceAgentMarkdown links', () => {
+  test('renders complete Markdown constructs while a response is streaming', () => {
+    const container = renderMarkdown(
+      '## Progress\n\n- **Parsed** the document\n- Compiling',
+      undefined,
+      true
+    )
+
+    expect(container.querySelector(
+      '.workspaceAgentMarkdown'
+    )?.getAttribute('data-streaming')).toBe('true')
+    expect(container.querySelector('h2')?.textContent).toBe('Progress')
+    expect(container.querySelectorAll('li')).toHaveLength(2)
+    expect(container.querySelector('strong')?.textContent).toBe('Parsed')
+  })
+
   test('removes executable Markdown link protocols', () => {
     const html = renderWorkspaceAgentMarkdown(
       '[unsafe](javascript:alert(1)) ![unsafe](data:text/html,hello)'
@@ -140,7 +155,8 @@ describe('WorkspaceAgentMarkdown links', () => {
 
 function renderMarkdown(
   text: string,
-  linkNavigation?: WorkspaceAgentLinkNavigation
+  linkNavigation?: WorkspaceAgentLinkNavigation,
+  streaming = false
 ): HTMLElement {
   const container = document.createElement('div')
   document.body.append(container)
@@ -153,6 +169,7 @@ function renderMarkdown(
     root.render(
       <WorkspaceAgentMarkdown
         text={text}
+        streaming={streaming}
         linkNavigation={linkNavigation}
       />
     )

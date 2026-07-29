@@ -7,10 +7,175 @@ import {
 
 import {
   createWorkspaceHistoryPreviewWorkspace,
+  localizeRenderedSelectionBoxes,
   loadWorkspaceHistoryVisualDiff
 } from '../../../src/renderer/src/history/visual-diff'
 
 describe('Workspace History rendered visual diff', () => {
+  test('rejects selection boxes when either range anchor is unavailable', () => {
+    expect(localizeRenderedSelectionBoxes({
+      boxes: [{
+        pageIndex: 0,
+        x: 10,
+        y: 20,
+        width: 80,
+        height: 10
+      }],
+      startPositions: [{
+        pageIndex: 0,
+        x: 10,
+        y: 20,
+        height: 10,
+        kind: 'text'
+      }],
+      endPositions: []
+    })).toEqual([])
+  })
+
+  test('rejects provenance boxes that cannot localize to source anchors', () => {
+    expect(localizeRenderedSelectionBoxes({
+      boxes: [{
+        pageIndex: 0,
+        x: 10,
+        y: 20,
+        width: 80,
+        height: 10
+      }, {
+        pageIndex: 1,
+        x: 10,
+        y: 120,
+        width: 80,
+        height: 10
+      }],
+      startPositions: [{
+        pageIndex: 0,
+        x: 10,
+        y: 80,
+        height: 10,
+        kind: 'text'
+      }],
+      endPositions: [{
+        pageIndex: 0,
+        x: 10,
+        y: 80,
+        height: 10,
+        kind: 'text'
+      }]
+    })).toEqual([])
+  })
+
+  test('keeps only boxes between provider-confirmed range anchors', () => {
+    expect(localizeRenderedSelectionBoxes({
+      boxes: [{
+        pageIndex: 0,
+        x: 10,
+        y: 20,
+        width: 80,
+        height: 10
+      }, {
+        pageIndex: 0,
+        x: 10,
+        y: 80,
+        width: 80,
+        height: 10
+      }, {
+        pageIndex: 0,
+        x: 10,
+        y: 100,
+        width: 80,
+        height: 10
+      }, {
+        pageIndex: 1,
+        x: 10,
+        y: 80,
+        width: 80,
+        height: 10
+      }],
+      startPositions: [{
+        pageIndex: 0,
+        x: 10,
+        y: 78,
+        height: 10,
+        kind: 'text'
+      }],
+      endPositions: [{
+        pageIndex: 0,
+        x: 50,
+        y: 98,
+        height: 10,
+        kind: 'text'
+      }]
+    })).toEqual([{
+      pageIndex: 0,
+      x: 10,
+      y: 80,
+      width: 80,
+      height: 10
+    }, {
+      pageIndex: 0,
+      x: 10,
+      y: 100,
+      width: 80,
+      height: 10
+    }])
+  })
+
+  test('uses the local boundary on each page for a spanning range', () => {
+    expect(localizeRenderedSelectionBoxes({
+      boxes: [{
+        pageIndex: 0,
+        x: 10,
+        y: 40,
+        width: 80,
+        height: 10
+      }, {
+        pageIndex: 0,
+        x: 10,
+        y: 210,
+        width: 80,
+        height: 10
+      }, {
+        pageIndex: 1,
+        x: 10,
+        y: 40,
+        width: 80,
+        height: 10
+      }, {
+        pageIndex: 1,
+        x: 10,
+        y: 210,
+        width: 80,
+        height: 10
+      }],
+      startPositions: [{
+        pageIndex: 0,
+        x: 10,
+        y: 200,
+        height: 10,
+        kind: 'text'
+      }],
+      endPositions: [{
+        pageIndex: 1,
+        x: 10,
+        y: 50,
+        height: 10,
+        kind: 'text'
+      }]
+    })).toEqual([{
+      pageIndex: 0,
+      x: 10,
+      y: 210,
+      width: 80,
+      height: 10
+    }, {
+      pageIndex: 1,
+      x: 10,
+      y: 40,
+      width: 80,
+      height: 10
+    }])
+  })
+
   test('creates an isolated historical workspace without changing canonical state', () => {
     const baseWorkspace = createWorkspaceState({
       rootPath: '/workspace',

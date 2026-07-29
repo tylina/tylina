@@ -25,7 +25,13 @@ describe('workspace history IPC', () => {
       mainFilePath: '/workspace/main.typ',
       sourceRevision: 0,
       files: { '/workspace/main.typ': '= Main\n' },
-      mode: 'checkpoint'
+      mode: 'checkpoint',
+      agentEdit: {
+        agentId: 'configured-kimi',
+        agentSessionId: 'session-1',
+        toolCallId: 'tool-1',
+        filePath: '/workspace/main.typ'
+      }
     }
 
     await handlers.get(WORKSPACE_HISTORY_CHANNELS.record)?.(null, request)

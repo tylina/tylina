@@ -177,6 +177,11 @@ Preload 只暴露按 `WebContents` owner 校验的 typed session IPC；
 普通 session 请求不能选择任意 executable、传入环境变量或访问 stdio。
 默认 Agent 是 renderer 全局偏好；
 它只决定之后创建会话时提交的 catalog id，不迁移、重连或关闭已有 runtime。
+Renderer collection 同时保存每个 normalized workspace root 最近激活的 session id。
+Agent dock 只投影当前 root 的会话；
+workspace switch 不关闭其它 runtime，切回时恢复原投影。
+当前 root 尚无 session 且 Agent dock 已启用时，
+renderer 使用当前默认 Agent 建立该 root 的首个 session。
 Main 按本地 session id 保存同一 owner 的多个 live runtime；
 新建 session 不能隐式关闭旧 runtime。
 Renderer 保存以 session id 区分的 typed projection collection，
@@ -219,6 +224,10 @@ Main 持有 Agent 返回的完整配置状态，并只向 renderer 投影有界�
 Renderer 每个 session 独立保存投影和 pending id。
 修改请求必须由 main 再次校验为当前声明值并串行发送；
 无论响应还是 `config_option_update`，都把 Agent 返回的完整状态视为权威结果。
+Renderer 只按 Agent id 与协议 config id 保存用户成功确认的 string/boolean 偏好，
+不能硬编码 model、effort 或 mode 名称。
+Session ready 后只重放当前 Agent 仍声明且值仍受支持的偏好；
+Agent 返回的新完整状态继续覆盖 session 投影。
 只有新配置模型缺失时才把 legacy modes 转成兼容投影。
 
 Renderer 只能从当前 canonical source 与 exact `SourceSelection`
@@ -732,6 +741,9 @@ watch event、SVG 或 transition frame 都不能成为 canonical source。
 并复用 single-flight compile queue；
 只有上一帧完成真实增量 SVG DOM acknowledgement 后才可提交下一帧，
 不能让逐字效果堆积 provider 请求或阻塞 canonical external refresh。
+Transition focus feedback 使用 presented/pending 两层状态：
+下一帧真实呈现并完成 source-range mapping 前继续保留上一帧 boxes，
+成功后一次替换，查询失败也不能先清空造成闪烁。
 窗口关闭和应用退出由 main 发起握手：外部 File/Workspace 必须排空写队列并提交最新 canonical text，
 Draft 必须完成 app-data session 写入，renderer 明确成功后窗口才可销毁；
 conflict、只读或写入失败保持窗口与内存状态。
@@ -832,7 +844,10 @@ Undo history 记录 source/resource action，而不是 SVG、DOM、preview 或�
   显式审计检查点必须返回稳定 entry id；
   与最新版本正文相同时提升该版本，与最新版本不同时追加新版本。
   检查点和其后用于本次工具变化的完成版本不能被后续自动合并覆盖；
-  Agent transcript 只保存 renderer-local 的 tool id 到 entry id 关联，不把 tool payload 写入 History；
+  Agent 完成检查点可以附带 catalog agent id、稳定 ACP session id、tool call id
+  与已验证的 changed file path；
+  renderer 从现有索引重建 entry id 关联，
+  不保存 transcript、tool payload 或第二份 session history；
 - snapshot JSON 不嵌入正文，只保存 path、UTF-8 byte length 与 content hash；
   完整文本按 hash 写入 workspace-scoped object store，未变文件在多版本间复用同一对象。读取时重算 byte length/hash 后才用于 diff 或恢复；
   0.1.0 发布前的 full-text JSON History 不保留格式兼容，启动时只读小型 index version，然后直接删除旧 workspace History 目录，不读取旧 snapshot 正文；

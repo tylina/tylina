@@ -29,10 +29,12 @@ Tylina 的视觉关键词是克制、清晰、轻、原生感和内容优先。
   删除节点从文档后方向前退出；
   provider 确认的文本节点按 Unicode 字素逐步加入，
   并根据真实 compile 与 SVG 呈现耗时自动放大批次。
-  总视觉时长按 provider 识别到的修改量映射为 1–3 秒，
-  达到阈值后保持 3 秒；真实编译较慢时以有效页面完成呈现为准。
+  总视觉时长按 provider 识别到的修改量映射为 2–5 秒，
+  达到阈值后保持 5 秒；真实编译较慢时以有效页面完成呈现为准。
   代码节点、超大修改或无法稳定编译的中间态自动退回整节点，
-  当前范围分别使用克制的红色与绿色反馈；
+  当前范围分别使用克制的红色与绿色反馈。
+  新一帧的真实页面与 range mapping 尚未稳定时继续保留上一帧反馈，
+  映射完成后一次替换，不能先清空再补回而产生闪烁；
   只有范围完全离开视口时才做最小量滚动，
   只要仍有部分可见就保持用户当前视口。
   过渡期间页面顶部只显示一个轻量阶段与进度提示，
@@ -538,6 +540,8 @@ Version History 从 File 菜单或右上角低干扰浮动按钮进入同一个�
 不能把整个调用在多页上的所有 provenance 当作变化。
 Source Diff 保留空格与缩进，但长行必须在可用宽度内自动折行，
 不能迫使用户横向滚动才能读完整项。
+Source Diff 默认只显示改动附近，并提供显式入口展开完整文件；
+展开只改变阅读范围，不改变所选版本、文件或恢复目标。
 非 `.typ`、编译或 provider 不可用、两版渲染相同，或者 changed source 没有真实可见映射时，
 Visual Diff 禁用并锁定 Source Diff，不能从 SVG、DOM 或可见文字猜测框的位置。
 新增或删除的 `.typ` 文件把缺少的一侧明确显示为空，不能拿 workspace 中另一份文档代替。
@@ -647,10 +651,15 @@ Agent 首次宽度按窗口约 28% 计算并限制为紧凑侧栏，随后独立
 首次打开才使用当前默认 Agent 建立本地 ACP 连接。
 用户明确新建会话时先显示可用 Agent 选择器，
 默认项获得初始焦点，但用户可以选择其它当前可用连接。
-选择器中的发现与刷新不执行 Agent；
+选择器是标题下方的紧凑命令面板，不使用大卡片、冗余说明底栏或整栏空白；
+选择器中的发现与刷新不执行 Agent，
 只有确认某一项后才由 main 重新验证其可用性并启动进程。
-已有会话在 workspace 切换后保留原 cwd、消息和执行状态；
-用户明确新建会话时，才使用当前 workspace、单文件或 Draft 的真实运行目录。
+已有会话在 workspace 切换后保留原 cwd、消息和执行状态。
+Agent dock 只投影当前 workspace 的会话，并恢复该 workspace 上次激活的会话；
+切回原 workspace 时恢复原 transcript、草稿与阅读位置。
+当前 workspace 尚无会话但 Agent dock 已启用时，
+使用当前默认 Agent 创建该 workspace 的首个会话；
+用户明确新建会话时仍可选择其它连接。
 隐藏或重排面板不取消任务；
 停止只取消当前 turn；
 关闭某个会话、窗口销毁和应用退出才结束对应的 ACP session。
@@ -679,17 +688,21 @@ Composer 草稿按 session 独立保留可撤销历史；
 Composer 只在 Agent 声明会话配置时显示紧凑摘要。
 摘要优先呈现模型、模式与推理强度；
 展开后按 Agent 给出的完整顺序显示 select、分组 select 和 boolean 控件。
+Tylina 按 Agent id 与协议 config id 记忆用户最后确认的值；
+新建、恢复或重连会话声明相同且仍受支持的选项时自动恢复，
+不支持或已移除的值直接忽略。
 一次修改期间锁定配置区，等待 Agent 返回依赖更新后的完整状态；
 会话运行时仍可修改协议允许的配置。
 Agent 未声明配置时不显示空入口；
 旧 Agent 只有在缺少新配置能力时才回退到 legacy mode。
 
-Agent 声明非空 commands 快照时，Composer 左侧显示紧凑的 `/` 入口；
-没有 commands 时不显示空按钮或不可用菜单。
-从空 prompt 输入 `/` 或点击入口后，面板按 Agent 给出的顺序显示名称、说明和可选 input hint，
+Agent 声明非空 commands 快照时，
+从 prompt 开头输入 `/` 后，面板按 Agent 给出的顺序显示名称、说明和可选 input hint，
 并支持继续输入筛选、方向键、Enter 与 Escape。
+Composer 不为 commands 保留固定按钮；
+没有 commands 时，输入 `/` 仍是普通文本。
 选择命令只生成 `/<name> ` 草稿并保持 Composer 焦点，不自动发送或启动任务；
-已有普通草稿不能被命令入口覆盖。
+已有普通草稿不能被命令选择器覆盖。
 Agent 更新 commands 时，面板把它视为完整快照，并自然显示其中由 Agent 暴露的 Skills。
 
 Agent 报告 session usage 后，Composer 底部显示低干扰的 context ring；
@@ -708,7 +721,8 @@ usage 更新属于当前 session 状态，不进入 transcript，也不能让窄
 edit、delete 和 move 始终作为独立的高影响事件显示，不能埋进过程组；
 视觉上保持克制，但必须让用户看见文件正在或已经发生变化。
 Agent 最终消息支持安全的 GFM 排版；
-流式未完成消息可以暂用纯文本，避免反复解析长消息拖慢 Document。
+流式未完成消息同样使用安全的 GFM 排版，
+但流事件仍按 animation frame 合并，不能用 token 粒度 React 更新拖慢 Document。
 普通点击消息链接先显示地址与明确动作，避免误开；
 `Cmd/Ctrl+Click` 才直接打开。
 工作区内的本地文本链接可以定位到 Files，或由用户明确在 Source 中打开；
@@ -733,6 +747,9 @@ ACP 消息、tool call、diff payload 或 UI transcript 都不能直接覆盖 ca
 且工具报告位置与真实 History 变更相交时，edit、delete 和 move 才提供“审阅变更”。
 入口必须打开本次工具变化完成后冻结的确切 Version History 检查点和对应文件，
 不能退回最新版本，也不能根据 transcript、标题或 diff payload 另造变更状态。
+History 检查点只持久化 catalog agent id、稳定 ACP session id、tool call id 与对应文件路径；
+恢复 ACP 会话时据此重建审阅入口，不复制或接管 Agent transcript。
+功能加入前没有来源标记的旧会话不能通过时间、标题或文本推测关联。
 缺少开始事件、文件位置、canonical 变化或发生并发写入时不显示入口。
 
 Document 的 source-backed 非折叠选区在操作条提供 Agent 入口；

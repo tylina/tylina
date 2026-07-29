@@ -1,9 +1,11 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import type { JSX } from 'react'
 import {
   IconClock,
   IconCode,
   IconEye,
+  IconFileDescription,
+  IconFocus2,
   IconRestore,
   IconX
 } from '@tabler/icons-react'
@@ -51,6 +53,7 @@ export function WorkspaceHistoryModal({
   onRestore(): void
 }): JSX.Element {
   const { t, locale } = useI18n()
+  const [showFullSource, setShowFullSource] = useState(false)
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') onClose()
@@ -58,6 +61,9 @@ export function WorkspaceHistoryModal({
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [onClose])
+  useEffect(() => {
+    setShowFullSource(false)
+  }, [selectedEntryId, selectedFilePath])
 
   const selectedChange = version?.entry.changes.find(
     (change) => change.path === selectedFilePath
@@ -70,7 +76,9 @@ export function WorkspaceHistoryModal({
   const activeDiffView =
     diffView === 'source' || visualDiffUnavailable ? 'source' : 'visual'
   const diffLines = selectedChange && activeDiffView === 'source'
-    ? createWorkspaceHistoryDiffLines(previousText, currentText)
+    ? createWorkspaceHistoryDiffLines(previousText, currentText, {
+        fullFile: showFullSource
+      })
     : []
   const visualUnavailableLabel = visualDiffUnavailable
     ? translateVisualDiffUnavailableReason(visualDiffState.reason, t)
@@ -187,6 +195,27 @@ export function WorkspaceHistoryModal({
                         <span className="workspaceHistoryViewReason">
                           {visualUnavailableLabel}
                         </span>
+                      ) : null}
+                      {selectedChange && activeDiffView === 'source' ? (
+                        <button
+                          className="workspaceHistorySourceExtent"
+                          type="button"
+                          aria-pressed={showFullSource}
+                          onClick={() => setShowFullSource((current) => !current)}
+                        >
+                          {showFullSource ? (
+                            <IconFocus2 size={14} stroke={1.8} aria-hidden="true" />
+                          ) : (
+                            <IconFileDescription
+                              size={14}
+                              stroke={1.8}
+                              aria-hidden="true"
+                            />
+                          )}
+                          {t(showFullSource
+                            ? 'history.showChanges'
+                            : 'history.showFullFile')}
+                        </button>
                       ) : null}
                     </div>
                     {selectedChange && activeDiffView === 'visual' ? (

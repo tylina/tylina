@@ -61,6 +61,7 @@ type WorkspaceAgentTranscriptBlock =
     }
 
 export function AgentTranscript({
+  agentId = '',
   sessionId = '',
   items,
   status,
@@ -69,6 +70,7 @@ export function AgentTranscript({
   onRespondPermission,
   onShowWorkspaceHistory
 }: {
+  agentId?: string
   sessionId?: string
   items: WorkspaceAgentTranscriptItem[]
   status: WorkspaceAgentSessionStatus | null
@@ -99,6 +101,7 @@ export function AgentTranscript({
                 : null
             }
             sessionId={sessionId}
+            agentId={agentId}
             historyReviewTargets={historyReviewTargets}
             linkNavigation={linkNavigation}
             onRespondPermission={onRespondPermission}
@@ -118,6 +121,7 @@ export function AgentTranscript({
             historyReviewTarget={
               block.item.type === 'tool'
                 ? historyReviewTargets.get(createWorkspaceAgentToolHistoryKey(
+                    agentId,
                     sessionId,
                     block.item.toolCallId
                   ))
@@ -335,6 +339,7 @@ function AgentActivity({
   items,
   active,
   streamingItemId,
+  agentId,
   sessionId,
   historyReviewTargets,
   linkNavigation,
@@ -344,6 +349,7 @@ function AgentActivity({
   items: WorkspaceAgentTranscriptItem[]
   active: boolean
   streamingItemId: string | null
+  agentId: string
   sessionId: string
   historyReviewTargets: ReadonlyMap<string, WorkspaceHistoryReviewTarget>
   linkNavigation?: WorkspaceAgentLinkNavigation
@@ -404,6 +410,7 @@ function AgentActivity({
               historyReviewTarget={
                 item.type === 'tool'
                   ? historyReviewTargets.get(createWorkspaceAgentToolHistoryKey(
+                      agentId,
                       sessionId,
                       item.toolCallId
                     ))

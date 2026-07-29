@@ -3,10 +3,12 @@ import { dirname, join } from 'node:path'
 
 import {
   createWorkspaceHistoryFileChanges,
+  type WorkspaceHistoryAgentEditReference,
   type WorkspaceHistoryEntry,
   type WorkspaceHistoryRecordRequest,
   type WorkspaceHistoryVersion
 } from '../../shared/workspace-history'
+import { createWorkspacePathKey } from '../../shared/workspace-path'
 import {
   compactWorkspaceHistory,
   copyWorkspaceHistoryObjects,
@@ -16,6 +18,7 @@ import {
   moveWorkspaceHistoryManifest,
   moveWorkspaceHistoryPath,
   normalizeRootPath,
+  normalizeWorkspaceHistoryAgentEditReference,
   normalizeWorkspaceHistoryPath,
   normalizeWorkspaceHistorySnapshot,
   pruneGlobalWorkspaceHistory,
@@ -34,6 +37,7 @@ const GLOBAL_HISTORY_PRUNE_INTERVAL_MS = 10 * 60 * 1000
 const HISTORY_INDEX_FILE_LIMIT_BYTES = 4 * 1024 * 1024
 const HISTORY_ID_PATTERN = /^\d+-[a-f0-9]{12}$/u
 const HISTORY_CONTENT_HASH_PATTERN = /^[a-f0-9]{64}$/u
+const MAX_AGENT_EDITS_PER_ENTRY = 32
 
 interface WorkspaceHistoryIndex {
   version: typeof HISTORY_INDEX_VERSION
@@ -84,8 +88,16 @@ export function createWorkspaceHistoryService({
         const isCheckpoint = snapshot.mode === 'checkpoint'
         if (latest?.contentHash === contentHash) {
           if (!isCheckpoint) return null
-          if (latest.checkpoint) return latest
-          const checkpointEntry = { ...latest, checkpoint: true as const }
+          const checkpointEntry = appendWorkspaceHistoryAgentEdit(
+            { ...latest, checkpoint: true as const },
+            snapshot.agentEdit
+          )
+          if (
+            latest.checkpoint &&
+            checkpointEntry.agentEdits === latest.agentEdits
+          ) {
+            return latest
+          }
           await writeJsonAtomic(paths.indexPath, {
             version: HISTORY_INDEX_VERSION,
             rootPath: snapshot.rootPath,
@@ -146,7 +158,7 @@ export function createWorkspaceHistoryService({
         const id = coalesceLatest
           ? latest!.id
           : `${timestamp}-${contentHash.slice(0, 12)}`
-        const entry: WorkspaceHistoryEntry = {
+        const entry = appendWorkspaceHistoryAgentEdit({
           id,
           createdAt: coalesceLatest ? latest!.createdAt : timestamp,
           updatedAt: timestamp,
@@ -155,7 +167,7 @@ export function createWorkspaceHistoryService({
           contentHash,
           changes,
           ...(isCheckpoint ? { checkpoint: true as const } : {})
-        }
+        }, isCheckpoint ? snapshot.agentEdit : undefined)
         const nextEntries = coalesceLatest
           ? [...index.entries.slice(0, -1), entry]
           : [...index.entries, entry]
@@ -350,20 +362,39 @@ function isWorkspaceHistoryEntry(
 ): value is WorkspaceHistoryEntry {
   if (!value || typeof value !== 'object') return false
   const entry = value as Partial<WorkspaceHistoryEntry>
+  if (
+    typeof entry.id !== 'string' ||
+    !HISTORY_ID_PATTERN.test(entry.id) ||
+    !Number.isFinite(entry.createdAt) ||
+    !Number.isFinite(entry.updatedAt) ||
+    entry.updatedAt! < entry.createdAt! ||
+    !Number.isInteger(entry.sourceRevision) ||
+    entry.sourceRevision! < 0 ||
+    typeof entry.mainFilePath !== 'string' ||
+    !normalizeWorkspaceHistoryPath(rootPath, entry.mainFilePath) ||
+    typeof entry.contentHash !== 'string' ||
+    !HISTORY_CONTENT_HASH_PATTERN.test(entry.contentHash) ||
+    (entry.checkpoint !== undefined && entry.checkpoint !== true) ||
+    !Array.isArray(entry.changes) ||
+    !entry.changes.every(
+      (change) => isWorkspaceHistoryFileChange(change, rootPath)
+    )
+  ) {
+    return false
+  }
+  if (entry.agentEdits === undefined) return true
+  const changes = entry.changes
   return (
-    typeof entry.id === 'string' &&
-    HISTORY_ID_PATTERN.test(entry.id) &&
-    Number.isFinite(entry.createdAt) &&
-    Number.isFinite(entry.updatedAt) &&
-    entry.updatedAt! >= entry.createdAt! &&
-    Number.isInteger(entry.sourceRevision) && entry.sourceRevision! >= 0 &&
-    typeof entry.mainFilePath === 'string' &&
-    Boolean(normalizeWorkspaceHistoryPath(rootPath, entry.mainFilePath)) &&
-    typeof entry.contentHash === 'string' &&
-    HISTORY_CONTENT_HASH_PATTERN.test(entry.contentHash) &&
-    (entry.checkpoint === undefined || entry.checkpoint === true) &&
-    Array.isArray(entry.changes) &&
-    entry.changes.every((change) => isWorkspaceHistoryFileChange(change, rootPath))
+    Array.isArray(entry.agentEdits) &&
+    entry.agentEdits.length <= MAX_AGENT_EDITS_PER_ENTRY &&
+    entry.agentEdits.every((reference) =>
+      isWorkspaceHistoryAgentEditReference(reference, rootPath) &&
+      changes.some(
+        (change) =>
+          createWorkspacePathKey(change.path) ===
+          createWorkspacePathKey(reference.filePath)
+      )
+    )
   )
 }
 
@@ -377,6 +408,44 @@ function isWorkspaceHistoryFileChange(value: unknown, rootPath: string): boolean
     Number.isInteger(change.addedLines) && change.addedLines! >= 0 &&
     Number.isInteger(change.removedLines) && change.removedLines! >= 0
   )
+}
+
+function isWorkspaceHistoryAgentEditReference(
+  value: unknown,
+  rootPath: string
+): value is WorkspaceHistoryAgentEditReference {
+  return normalizeWorkspaceHistoryAgentEditReference(value, rootPath) !== null
+}
+
+function appendWorkspaceHistoryAgentEdit(
+  entry: WorkspaceHistoryEntry,
+  reference: WorkspaceHistoryAgentEditReference | undefined
+): WorkspaceHistoryEntry {
+  if (
+    !reference ||
+    !entry.changes.some(
+      (change) =>
+        createWorkspacePathKey(change.path) ===
+        createWorkspacePathKey(reference.filePath)
+    )
+  ) {
+    return entry
+  }
+  const current = entry.agentEdits ?? []
+  if (
+    current.some(
+      (candidate) =>
+        candidate.agentId === reference.agentId &&
+        candidate.agentSessionId === reference.agentSessionId &&
+        candidate.toolCallId === reference.toolCallId
+    )
+  ) {
+    return entry
+  }
+  return {
+    ...entry,
+    agentEdits: [...current, reference].slice(-MAX_AGENT_EDITS_PER_ENTRY)
+  }
 }
 
 function moveWorkspaceHistoryEntry(
@@ -394,11 +463,27 @@ function moveWorkspaceHistoryEntry(
     const path = moveWorkspaceHistoryPath(fromRootPath, toRootPath, change.path)
     return path ? { ...change, path } : null
   })
-  if (changes.some((change) => change === null)) return null
+  const agentEdits = entry.agentEdits?.map((reference) => {
+    const filePath = moveWorkspaceHistoryPath(
+      fromRootPath,
+      toRootPath,
+      reference.filePath
+    )
+    return filePath ? { ...reference, filePath } : null
+  })
+  if (
+    changes.some((change) => change === null) ||
+    agentEdits?.some((reference) => reference === null)
+  ) {
+    return null
+  }
   return {
     ...entry,
     mainFilePath,
-    changes: changes as WorkspaceHistoryEntry['changes']
+    changes: changes as WorkspaceHistoryEntry['changes'],
+    ...(agentEdits
+      ? { agentEdits: agentEdits as WorkspaceHistoryAgentEditReference[] }
+      : {})
   }
 }
 

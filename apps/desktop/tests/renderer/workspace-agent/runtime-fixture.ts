@@ -56,6 +56,7 @@ export function createAgentApiFixture(
       nextSessionNumber += 1
       return {
         id: `agent-${nextSessionNumber}`,
+        agentSessionId: `acp-${nextSessionNumber}`,
         agentId: agentId ?? 'bundled-codex',
         title: 'Codex',
         workspaceRootPath,
@@ -92,6 +93,7 @@ export function createAgentApiFixture(
     deleteSession: vi.fn(async () => undefined),
     reconnect: vi.fn(async ({ sessionId }) => ({
       id: sessionId,
+      agentSessionId: 'acp-1',
       agentId: 'bundled-codex',
       title: 'Codex',
       workspaceRootPath: '/workspace',

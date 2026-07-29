@@ -48,6 +48,9 @@ Document 可以把修改前 source 和 provider 对前后 revision 返回的真�
 transition 先按 source 顺序从后向前移除不再匹配的 nodes，
 再从前向后加入新 nodes；
 每一帧都使用真实 Typst workspace 编译，并在增量 SVG DOM 确认呈现后才推进。
+当前 frame 的 focus boxes 属于已呈现反馈。
+下一 frame 的真实 SVG 与 range mapping 尚未完成时继续保留当前 boxes；
+新 boxes 可用后一次替换，query 失败也不能先清空再补回。
 「自适应打字」只在 provider 已确认的文本节点内部按 Unicode 字素生成 transient checkpoints；
 controller 同时只允许一个 frame compile，
 按真实 compile、SVG DOM acknowledgement 与 focus query 的总耗时放大下一批字素。

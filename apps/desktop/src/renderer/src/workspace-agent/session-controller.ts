@@ -21,7 +21,7 @@ import {
   addWorkspaceAgentSession,
   createWorkspaceAgentConversationState,
   EMPTY_WORKSPACE_AGENT_SESSION_COLLECTION,
-  getActiveWorkspaceAgentSession,
+  getWorkspaceAgentSessions,
   reduceWorkspaceAgentSessionEvents,
   removeWorkspaceAgentSession,
   selectWorkspaceAgentSession,
@@ -97,7 +97,9 @@ export function useWorkspaceAgentSessions({
   isActive: boolean
   onEvent?(
     event: WorkspaceAgentEvent,
-    sessionWorkspaceRootPath: string | null
+    sessionWorkspaceRootPath: string | null,
+    agentId: string | null,
+    agentSessionId: string | null
   ): void
   onStatusChange(status: WorkspaceAgentSessionStatus | null): void
 }): WorkspaceAgentSessionController {
@@ -117,7 +119,7 @@ export function useWorkspaceAgentSessions({
   const historyRequestRef = useRef(0)
   const nextSessionOrdinalRef = useRef(0)
   const isDisposedRef = useRef(false)
-  const didActivateRef = useRef(false)
+  const activatedWorkspaceKeysRef = useRef(new Set<string>())
   const eventQueueRef = useRef<WorkspaceAgentEvent[]>([])
   const eventFrameRef = useRef<number | null>(null)
   const onEventRef = useRef(onEvent)
@@ -476,7 +478,7 @@ export function useWorkspaceAgentSessions({
     return () => {
       isDisposedRef.current = true
       isCreatingRef.current = false
-      didActivateRef.current = false
+      activatedWorkspaceKeysRef.current.clear()
       creationRef.current += 1
       historyRequestRef.current += 1
       if (eventFrameRef.current !== null) {
@@ -491,40 +493,66 @@ export function useWorkspaceAgentSessions({
     }
   }, [api])
 
-  useEffect(() => {
-    if (!isActive || !defaultAgentId || didActivateRef.current) return
-    didActivateRef.current = true
-    void startConversation()
-  }, [defaultAgentId, isActive, startConversation])
-
   useEffect(() => api.onEvent((event) => {
-    const sessionWorkspaceRootPath =
-      collectionRef.current.sessions.find(
-        (session) => session.descriptor.id === event.sessionId
-      )?.descriptor.workspaceRootPath ?? null
-    onEventRef.current?.(event, sessionWorkspaceRootPath)
+    const descriptor = collectionRef.current.sessions.find(
+      (session) => session.descriptor.id === event.sessionId
+    )?.descriptor
+    onEventRef.current?.(
+      event,
+      descriptor?.workspaceRootPath ?? null,
+      descriptor?.agentId ?? null,
+      descriptor?.agentSessionId ?? null
+    )
     eventQueueRef.current.push(event)
     if (eventFrameRef.current === null) {
       eventFrameRef.current = window.requestAnimationFrame(flushEventQueue)
     }
   }), [api, flushEventQueue])
 
-  const activeSession = useMemo(
-    () => getActiveWorkspaceAgentSession(collection),
-    [collection]
+  const workspaceProjection = useMemo(
+    () => getWorkspaceAgentSessions(collection, workspaceRootPath),
+    [collection, workspaceRootPath]
   )
+  const {
+    sessions: workspaceSessions,
+    activeSession,
+    activeSessionId
+  } = workspaceProjection
+  const workspaceKey = createWorkspacePathKey(workspaceRootPath)
+
+  useEffect(() => {
+    if (
+      !isActive ||
+      !defaultAgentId ||
+      isCreatingRef.current ||
+      workspaceSessions.length > 0 ||
+      activatedWorkspaceKeysRef.current.has(workspaceKey)
+    ) {
+      return
+    }
+    activatedWorkspaceKeysRef.current.add(workspaceKey)
+    void startConversation()
+  }, [
+    defaultAgentId,
+    isActive,
+    isStarting,
+    startConversation,
+    workspaceKey,
+    workspaceSessions.length
+  ])
+
   const activeStatus = activeSession?.view.status ??
-    (isStarting && collection.sessions.length === 0 ? 'connecting' : null) ??
-    (startError && collection.sessions.length === 0 ? 'error' : null)
+    (isStarting && workspaceSessions.length === 0 ? 'connecting' : null) ??
+    (startError && workspaceSessions.length === 0 ? 'error' : null)
 
   useEffect(() => {
     onStatusChange(activeStatus)
   }, [activeStatus, onStatusChange])
 
   return {
-    sessions: collection.sessions,
+    sessions: workspaceSessions,
     activeSession,
-    activeSessionId: collection.activeSessionId,
+    activeSessionId,
     isStarting,
     isRestoring,
     startError,

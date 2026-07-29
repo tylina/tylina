@@ -289,7 +289,11 @@ describe('workspace terminal runtime', () => {
       )
       await flushPromises()
     })
-    expect(agent.api.create).toHaveBeenCalledTimes(1)
+    expect(agent.api.create).toHaveBeenCalledTimes(2)
+    expect(agent.api.create).toHaveBeenLastCalledWith({
+      workspaceRootPath: '/workspace/two',
+      agentId: 'bundled-codex'
+    })
 
     await act(async () => {
       container.querySelector<HTMLButtonElement>(
@@ -349,7 +353,7 @@ describe('workspace terminal runtime', () => {
 
     act(() => agent.setPanelOpen?.(true))
     expect(layout(container).dataset.agentOpen).toBe('true')
-    expect(agent.api.create).toHaveBeenCalledTimes(2)
+    expect(agent.api.create).toHaveBeenCalledTimes(3)
   })
 })
 
@@ -450,6 +454,7 @@ function createAgentApiFixture(): {
         nextId += 1
         return {
           id: `agent-${nextId}`,
+          agentSessionId: `acp-${nextId}`,
           agentId: agentId ?? 'bundled-codex',
           title: 'Codex',
           workspaceRootPath,
@@ -486,6 +491,7 @@ function createAgentApiFixture(): {
       deleteSession: vi.fn(async () => undefined),
       reconnect: vi.fn(async ({ sessionId }) => ({
         id: sessionId,
+        agentSessionId: 'acp-1',
         agentId: 'bundled-codex',
         title: 'Codex',
         workspaceRootPath: '/workspace',

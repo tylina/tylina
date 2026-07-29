@@ -77,6 +77,7 @@ import {
   useWorkspaceAgentContextRequest,
   type WorkspaceAgentContextRequest
 } from './context-request'
+import { useWorkspaceAgentConfigPreferences } from './config-preference-runtime'
 import {
   reduceWorkspaceAgentView
 } from './model'
@@ -417,29 +418,11 @@ export function WorkspaceAgentSurface({
     }
   }, [activeSessionId, api, t, updateSession])
 
-  const setSessionConfigOption = useCallback(async (
-    configId: string,
-    value: string | boolean
-  ) => {
-    const sessionId = activeSessionId
-    if (!sessionId) return
-    updateSession(sessionId, (session) => ({
-      ...session,
-      pendingConfigOptionId: configId,
-      localError: null
-    }))
-    try {
-      await api.setConfigOption({ sessionId, configId, value })
-    } catch (error) {
-      updateSession(sessionId, (session) => ({
-        ...session,
-        pendingConfigOptionId: null,
-        localError: t('agent.configUpdateFailed', {
-          message: formatError(error)
-        })
-      }))
-    }
-  }, [activeSessionId, api, t, updateSession])
+  const setSessionConfigOption = useWorkspaceAgentConfigPreferences({
+    api,
+    activeSession,
+    updateSession
+  })
 
   const status = view?.status ?? descriptor?.status ??
     (!activeSession && isStarting ? 'connecting' : null)
@@ -510,12 +493,7 @@ export function WorkspaceAgentSurface({
     prompt,
     disabled: !canCompose,
     inputRef: promptRef,
-    setPrompt,
-    onOpen: () => {
-      composerAttachment.closePicker()
-      setIsSkillPickerOpen(false)
-      setActiveFooterPopover(null)
-    }
+    setPrompt
   })
   useEffect(() => {
     if (!commandPicker.isOpen) return
@@ -715,7 +693,8 @@ export function WorkspaceAgentSurface({
         {view?.plan.length ? <AgentPlan entries={view.plan} /> : null}
         {view ? (
           <AgentTranscript
-            sessionId={descriptor?.id ?? ''}
+            agentId={descriptor?.agentId ?? ''}
+            sessionId={descriptor?.agentSessionId ?? descriptor?.id ?? ''}
             items={view.transcript}
             status={status}
             historyReviewTargets={editHistory.reviewTargets}
@@ -950,23 +929,6 @@ export function WorkspaceAgentSurface({
             >
               <IconSparkles size={14} stroke={1.7} aria-hidden="true" />
             </button>
-            {view?.commands.length ? (
-              <button
-                type="button"
-                className="workspaceAgentCommandTrigger"
-                data-agent-command-trigger
-                aria-controls={commandPicker.pickerId}
-                aria-expanded={commandPicker.isOpen}
-                aria-label={t('agent.openCommands')}
-                title={commandPicker.canOpen
-                  ? t('agent.openCommands')
-                  : t('agent.commandsRequireEmptyPrompt')}
-                disabled={!commandPicker.canOpen}
-                onClick={commandPicker.open}
-              >
-                <span aria-hidden="true">/</span>
-              </button>
-            ) : null}
             <button
               type="button"
               className="workspaceAgentAttach"

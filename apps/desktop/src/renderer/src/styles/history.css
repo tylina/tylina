@@ -213,6 +213,33 @@
   white-space: nowrap;
 }
 
+.workspaceHistorySourceExtent {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 5px;
+  min-height: 27px;
+  margin-left: auto;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 5px;
+  color: var(--tylina-text-muted);
+  background: transparent;
+  font: inherit;
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.workspaceHistorySourceExtent:hover {
+  color: var(--tylina-text);
+  background: var(--tylina-surface-hover);
+}
+
+.workspaceHistorySourceExtent:focus-visible {
+  outline: 1px solid var(--tylina-border-focus);
+  outline-offset: 1px;
+}
+
 .workspaceHistoryDiff {
   min-width: 0;
   min-height: 0;

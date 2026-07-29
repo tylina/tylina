@@ -582,6 +582,7 @@ export function createWorkspaceAgentService({
     session = {
       descriptor: {
         id: localSessionId,
+        agentSessionId: null,
         agentId,
         title: runtime.agentName,
         workspaceRootPath: requestedPath,
@@ -718,6 +719,7 @@ export function createWorkspaceAgentService({
               session.descriptor.cwd
             )
       session.agentSessionId = opened.sessionId
+      session.descriptor.agentSessionId = opened.sessionId
       updateSessionConfigOptions(
         session,
         projectWorkspaceAgentConfigOptions(opened.configOptions),

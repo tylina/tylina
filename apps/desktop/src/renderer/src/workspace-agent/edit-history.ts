@@ -2,10 +2,11 @@ import {
   createWorkspacePathChild,
   createWorkspacePathKey
 } from '../../../shared/workspace-path'
-import type {
-  WorkspaceHistoryApi,
-  WorkspaceHistoryEntry,
-  WorkspaceHistoryRecordRequest
+import {
+  createWorkspaceHistoryFileChanges,
+  type WorkspaceHistoryApi,
+  type WorkspaceHistoryEntry,
+  type WorkspaceHistoryRecordRequest
 } from '../../../shared/workspace-history'
 import type {
   WorkspaceAgentEvent,
@@ -31,6 +32,9 @@ export interface WorkspaceAgentEditHistoryCoordinatorOptions {
 
 interface PendingMutation {
   key: string
+  agentId: string
+  agentSessionId: string
+  toolCallId: string
   workspaceRootPath: string
   kind: WorkspaceAgentToolKind
   locations: WorkspaceAgentLocation[]
@@ -83,11 +87,15 @@ export class WorkspaceAgentEditHistoryCoordinator {
 
   handleEvent(
     event: WorkspaceAgentEvent,
-    sessionWorkspaceRootPath: string | null
+    sessionWorkspaceRootPath: string | null,
+    agentId: string | null,
+    agentSessionId: string | null
   ): void {
     if (this.disposed || event.type !== 'tool-call') return
+    if (!agentId || !agentSessionId) return
     const key = createWorkspaceAgentToolHistoryKey(
-      event.sessionId,
+      agentId,
+      agentSessionId,
       event.toolCallId
     )
     const current = this.pending.get(key)
@@ -105,7 +113,13 @@ export class WorkspaceAgentEditHistoryCoordinator {
         current.kind = kind
         current.locations = event.locations ?? current.locations
       } else {
-        this.beginMutation(event, kind, sessionWorkspaceRootPath)
+        this.beginMutation(
+          event,
+          kind,
+          sessionWorkspaceRootPath,
+          agentId,
+          agentSessionId
+        )
       }
       return
     }
@@ -142,7 +156,9 @@ export class WorkspaceAgentEditHistoryCoordinator {
   private beginMutation(
     event: Extract<WorkspaceAgentEvent, { type: 'tool-call' }>,
     kind: WorkspaceAgentToolKind,
-    sessionWorkspaceRootPath: string | null
+    sessionWorkspaceRootPath: string | null,
+    agentId: string,
+    agentSessionId: string
   ): void {
     const snapshot = this.currentSnapshot
     if (
@@ -159,12 +175,16 @@ export class WorkspaceAgentEditHistoryCoordinator {
     )
     for (const mutation of overlapping) mutation.ambiguous = true
     const key = createWorkspaceAgentToolHistoryKey(
-      event.sessionId,
+      agentId,
+      agentSessionId,
       event.toolCallId
     )
     const baseline = cloneHistoryRequest(snapshot)
     const mutation: PendingMutation = {
       key,
+      agentId,
+      agentSessionId,
+      toolCallId: event.toolCallId,
       workspaceRootPath: snapshot.rootPath,
       kind,
       locations: event.locations ?? [],
@@ -213,19 +233,46 @@ export class WorkspaceAgentEditHistoryCoordinator {
 
     mutation.finalizing = true
     const finalSnapshot = cloneHistoryRequest(snapshot)
+    const filePath = resolveChangedToolPath({
+      rootPath: mutation.workspaceRootPath,
+      locations: mutation.locations,
+      changes: createWorkspaceHistoryFileChanges(
+        mutation.baseline.files,
+        finalSnapshot.files
+      )
+    })
+    if (!filePath) {
+      this.removeMutation(mutation.key)
+      return
+    }
     void mutation.baselineRecord.then(async (baselineEntry) => {
       if (!baselineEntry || this.disposed) return
       const entry = await this.record({
         ...finalSnapshot,
-        mode: 'checkpoint'
+        mode: 'checkpoint',
+        agentEdit: {
+          agentId: mutation.agentId,
+          agentSessionId: mutation.agentSessionId,
+          toolCallId: mutation.toolCallId,
+          filePath
+        }
       })
       if (!entry || this.disposed) return
-      const filePath = resolveChangedToolPath({
-        rootPath: mutation.workspaceRootPath,
-        locations: mutation.locations,
-        entry
-      })
-      if (!filePath) return
+      if (
+        !entry.changes.some(
+          (change) =>
+            createWorkspacePathKey(change.path) ===
+            createWorkspacePathKey(filePath)
+        ) ||
+        !entry.agentEdits?.some(
+          (reference) =>
+            reference.agentId === mutation.agentId &&
+            reference.agentSessionId === mutation.agentSessionId &&
+            reference.toolCallId === mutation.toolCallId &&
+            createWorkspacePathKey(reference.filePath) ===
+              createWorkspacePathKey(filePath)
+        )
+      ) return
       this.onReviewTarget(mutation.key, {
         rootPath: mutation.workspaceRootPath,
         entryId: entry.id,
@@ -244,10 +291,39 @@ export class WorkspaceAgentEditHistoryCoordinator {
 }
 
 export function createWorkspaceAgentToolHistoryKey(
+  agentId: string,
   sessionId: string,
   toolCallId: string
 ): string {
-  return `${sessionId}\u0000${toolCallId}`
+  return `${agentId}\u0000${sessionId}\u0000${toolCallId}`
+}
+
+export function createWorkspaceAgentHistoryReviewTargets(
+  rootPath: string,
+  entries: readonly WorkspaceHistoryEntry[]
+): Map<string, WorkspaceHistoryReviewTarget> {
+  const targets = new Map<string, WorkspaceHistoryReviewTarget>()
+  for (const entry of [...entries].reverse()) {
+    const changedPaths = new Set(
+      entry.changes.map((change) => createWorkspacePathKey(change.path))
+    )
+    for (const reference of entry.agentEdits ?? []) {
+      if (!changedPaths.has(createWorkspacePathKey(reference.filePath))) continue
+      targets.set(
+        createWorkspaceAgentToolHistoryKey(
+          reference.agentId,
+          reference.agentSessionId,
+          reference.toolCallId
+        ),
+        {
+          rootPath,
+          entryId: entry.id,
+          filePath: reference.filePath
+        }
+      )
+    }
+  }
+  return targets
 }
 
 export function isWorkspaceAgentMutatingToolKind(
@@ -298,14 +374,14 @@ function areHistorySnapshotsEquivalent(
 function resolveChangedToolPath({
   rootPath,
   locations,
-  entry
+  changes
 }: {
   rootPath: string
   locations: WorkspaceAgentLocation[]
-  entry: WorkspaceHistoryEntry
+  changes: WorkspaceHistoryEntry['changes']
 }): string | null {
   const changedPaths = new Map(
-    entry.changes.map((change) => [createWorkspacePathKey(change.path), change.path])
+    changes.map((change) => [createWorkspacePathKey(change.path), change.path])
   )
   for (const location of locations) {
     const direct = changedPaths.get(createWorkspacePathKey(location.path))

@@ -53,8 +53,8 @@ export const WorkspaceAgentMarkdown = memo(function WorkspaceAgentMarkdown({
 }): JSX.Element {
   const { t } = useI18n()
   const html = useMemo(
-    () => streaming ? null : renderWorkspaceAgentMarkdown(text),
-    [streaming, text]
+    () => renderWorkspaceAgentMarkdown(text),
+    [text]
   )
   const [linkPopover, setLinkPopover] =
     useState<WorkspaceAgentLinkPopoverState | null>(null)
@@ -125,14 +125,6 @@ export const WorkspaceAgentMarkdown = memo(function WorkspaceAgentMarkdown({
     )
   }, [linkPopover])
 
-  if (html === null) {
-    return (
-      <div className="workspaceAgentMarkdown" data-streaming="true">
-        <p>{text}</p>
-      </div>
-    )
-  }
-
   const openTarget = (target: WorkspaceAgentLinkTarget): void => {
     setLinkPopover(null)
     if (target.kind === 'external') {
@@ -202,6 +194,7 @@ export const WorkspaceAgentMarkdown = memo(function WorkspaceAgentMarkdown({
       <div
         ref={markdownRef}
         className="workspaceAgentMarkdown"
+        data-streaming={streaming ? 'true' : undefined}
         dangerouslySetInnerHTML={{ __html: html }}
         onClick={handleLinkClick}
       />

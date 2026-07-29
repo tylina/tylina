@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 
-import { act, StrictMode } from 'react'
+import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
@@ -15,12 +15,10 @@ import type {
   WorkspaceAgentSessionDescriptor
 } from '../../../src/shared/workspace-agent'
 import {
-  chooseWorkspaceAgent,
   createAgentApiFixture,
   createDocumentContext,
   dispatchWorkspaceDrop,
   flushAgentPromises,
-  openSessionSwitcher,
   setTextareaValue
 } from './runtime-fixture'
 
@@ -192,6 +190,7 @@ describe('workspace agent runtime', () => {
     await act(async () => {
       resolveReconnect({
         id: 'agent-1',
+        agentSessionId: 'acp-1',
         agentId: 'bundled-codex',
         title: 'Codex',
         workspaceRootPath: '/workspace',
@@ -945,38 +944,6 @@ describe('workspace agent runtime', () => {
     )?.getAttribute('aria-selected')).toBe('true')
   })
 
-  test('does not offer current-workspace attachments to an older session', async () => {
-    const fixture = createAgentApiFixture()
-    const container = document.createElement('div')
-    document.body.append(container)
-    const root = createRoot(container)
-    roots.push(root)
-    const render = (workspaceRootPath: string) => (
-      <WorkspaceAgentSurface
-        api={fixture.api}
-        workspaceRootPath={workspaceRootPath}
-        workspaceAttachmentCandidates={[{
-          name: 'main.typ',
-          path: 'main.typ',
-          entryKind: 'file'
-        }]}
-        isActive
-        isVisible
-        newConversationRequest={0}
-        onStatusChange={vi.fn()}
-      />
-    )
-
-    await act(async () => root.render(render('/workspace')))
-    await vi.waitFor(() => expect(fixture.api.create).toHaveBeenCalledOnce())
-    act(() => root.render(render('/other-workspace')))
-
-    expect(container.querySelector<HTMLButtonElement>(
-      'button[aria-label="Attach workspace item"]'
-    )?.disabled).toBe(true)
-    expect(fixture.api.create).toHaveBeenCalledOnce()
-  })
-
   test('remeasures the prompt when a hidden Agent panel becomes visible', async () => {
     const fixture = createAgentApiFixture()
     const container = document.createElement('div')
@@ -1010,304 +977,4 @@ describe('workspace agent runtime', () => {
     expect(textarea.style.height).toBe('38px')
   })
 
-  test('updates capability-driven settings without losing the active draft', async () => {
-    const fixture = createAgentApiFixture([{
-      id: 'model',
-      name: 'Model',
-      description: null,
-      category: 'model',
-      type: 'select',
-      currentValue: 'balanced',
-      options: [{
-        type: 'option',
-        value: 'balanced',
-        name: 'Balanced',
-        description: null
-      }, {
-        type: 'option',
-        value: 'deep',
-        name: 'Deep',
-        description: null
-      }]
-    }])
-    const container = document.createElement('div')
-    document.body.append(container)
-    const root = createRoot(container)
-    roots.push(root)
-
-    await act(async () => root.render(
-      <WorkspaceAgentSurface
-        api={fixture.api}
-        workspaceRootPath="/workspace"
-        isActive
-        isVisible
-        newConversationRequest={0}
-        onStatusChange={vi.fn()}
-      />
-    ))
-    await vi.waitFor(() => expect(fixture.api.create).toHaveBeenCalledOnce())
-    const textarea = container.querySelector('textarea') as HTMLTextAreaElement
-    act(() => setTextareaValue(textarea, 'Keep this draft'))
-    act(() => container.querySelector<HTMLButtonElement>(
-      '.workspaceAgentSessionConfigSummary'
-    )?.click())
-    const model = container.querySelector<HTMLSelectElement>(
-      'select[aria-label="Model"]'
-    )
-    act(() => {
-      if (!model) return
-      model.value = 'deep'
-      model.dispatchEvent(new Event('change', { bubbles: true }))
-    })
-    await vi.waitFor(() => expect(fixture.api.setConfigOption).toHaveBeenCalledWith({
-      sessionId: 'agent-1',
-      configId: 'model',
-      value: 'deep'
-    }))
-    expect(model?.disabled).toBe(true)
-
-    await fixture.emit({
-      type: 'config-options',
-      options: [{
-        id: 'model',
-        name: 'Model',
-        description: null,
-        category: 'model',
-        type: 'select',
-        currentValue: 'deep',
-        options: [{
-          type: 'option',
-          value: 'deep',
-          name: 'Deep',
-          description: null
-        }]
-      }],
-      sessionId: 'agent-1',
-      sequence: 1
-    })
-
-    expect(textarea.value).toBe('Keep this draft')
-    expect(container.querySelector<HTMLSelectElement>(
-      'select[aria-label="Model"]'
-    )?.disabled).toBe(false)
-    expect(container.querySelector(
-      '.workspaceAgentSessionConfigSummary'
-    )?.textContent).toContain('Deep')
-  })
-
-  test('keeps multiple live conversations with independent drafts and events', async () => {
-    const fixture = createAgentApiFixture()
-    const container = document.createElement('div')
-    document.body.append(container)
-    const root = createRoot(container)
-    roots.push(root)
-    const render = (newConversationRequest: number) => (
-      <WorkspaceAgentSurface
-        api={fixture.api}
-        workspaceRootPath="/workspace"
-        isActive
-        isVisible
-        newConversationRequest={newConversationRequest}
-        onStatusChange={vi.fn()}
-      />
-    )
-
-    await act(async () => root.render(render(0)))
-    await vi.waitFor(() => expect(fixture.api.create).toHaveBeenCalledOnce())
-    const textarea = container.querySelector('textarea') as HTMLTextAreaElement
-    act(() => setTextareaValue(textarea, 'First conversation draft'))
-
-    await act(async () => {
-      root.render(render(1))
-      await flushAgentPromises()
-    })
-    await chooseWorkspaceAgent(container)
-    await vi.waitFor(() => expect(fixture.api.create).toHaveBeenCalledTimes(2))
-    expect(fixture.api.close).not.toHaveBeenCalled()
-    expect(textarea.value).toBe('')
-    act(() => setTextareaValue(textarea, 'Second conversation draft'))
-
-    await fixture.emit({
-      type: 'message-chunk',
-      role: 'agent',
-      messageId: 'background-reply',
-      text: 'Finished in the background',
-      sessionId: 'agent-1',
-      sequence: 1
-    })
-    expect(container.textContent).not.toContain('Finished in the background')
-
-    openSessionSwitcher(container)
-    const sessionOptions = container.querySelectorAll<HTMLButtonElement>(
-      '[role="menuitemradio"]'
-    )
-    expect(sessionOptions).toHaveLength(2)
-    act(() => sessionOptions[0]?.click())
-
-    expect(textarea.value).toBe('First conversation draft')
-    expect(container.textContent).toContain('Finished in the background')
-
-    openSessionSwitcher(container)
-    act(() => container.querySelectorAll<HTMLButtonElement>(
-      '[role="menuitemradio"]'
-    )[1]?.click())
-    expect(textarea.value).toBe('Second conversation draft')
-  })
-
-  test('closes only the chosen conversation and selects its neighbor', async () => {
-    const fixture = createAgentApiFixture()
-    const container = document.createElement('div')
-    document.body.append(container)
-    const root = createRoot(container)
-    roots.push(root)
-    const render = (newConversationRequest: number) => (
-      <WorkspaceAgentSurface
-        api={fixture.api}
-        workspaceRootPath="/workspace"
-        isActive
-        isVisible
-        newConversationRequest={newConversationRequest}
-        onStatusChange={vi.fn()}
-      />
-    )
-
-    await act(async () => root.render(render(0)))
-    await vi.waitFor(() => expect(fixture.api.create).toHaveBeenCalledOnce())
-    await act(async () => {
-      root.render(render(1))
-      await flushAgentPromises()
-    })
-    await chooseWorkspaceAgent(container)
-    await vi.waitFor(() => expect(fixture.api.create).toHaveBeenCalledTimes(2))
-
-    openSessionSwitcher(container)
-    const closeButtons = container.querySelectorAll<HTMLButtonElement>(
-      '.workspaceAgentSessionClose'
-    )
-    act(() => closeButtons[1]?.click())
-    await vi.waitFor(() => expect(fixture.api.close).toHaveBeenCalledWith({
-      sessionId: 'agent-2'
-    }))
-    expect(container.querySelectorAll('[role="menuitemradio"]')).toHaveLength(1)
-
-    act(() => container.querySelector<HTMLButtonElement>(
-      '.workspaceAgentSessionClose'
-    )?.click())
-    await vi.waitFor(() => expect(fixture.api.close).toHaveBeenCalledWith({
-      sessionId: 'agent-1'
-    }))
-    expect(container.textContent).toContain('No open conversations')
-  })
-
-  test('freezes current document context independently for each conversation', async () => {
-    const fixture = createAgentApiFixture()
-    const container = document.createElement('div')
-    document.body.append(container)
-    const root = createRoot(container)
-    roots.push(root)
-    const render = (activePath: string, newConversationRequest: number) => (
-      <WorkspaceAgentSurface
-        api={fixture.api}
-        workspaceRootPath="/workspace"
-        documentContext={createDocumentContext({
-          entries: [{
-            path: 'main.typ',
-            name: 'main.typ',
-            roles: ['main']
-          }, {
-            path: activePath,
-            name: activePath,
-            roles: ['active']
-          }]
-        })}
-        isActive
-        isVisible
-        newConversationRequest={newConversationRequest}
-        onStatusChange={vi.fn()}
-      />
-    )
-
-    await act(async () => root.render(render('chapters/one.typ', 0)))
-    await vi.waitFor(() => expect(fixture.api.create).toHaveBeenCalledOnce())
-    await act(async () => {
-      root.render(render('chapters/two.typ', 1))
-      await flushAgentPromises()
-    })
-    await chooseWorkspaceAgent(container)
-    await vi.waitFor(() => expect(fixture.api.create).toHaveBeenCalledTimes(2))
-    expect(container.querySelector(
-      '[data-agent-document-context-entry="chapters/two.typ"]'
-    )).not.toBeNull()
-
-    openSessionSwitcher(container)
-    act(() => container.querySelectorAll<HTMLButtonElement>(
-      '[role="menuitemradio"]'
-    )[0]?.click())
-    expect(container.querySelector(
-      '[data-agent-document-context-entry="chapters/one.typ"]'
-    )).not.toBeNull()
-    expect(container.querySelector(
-      '[data-agent-document-context-entry="chapters/two.typ"]'
-    )).toBeNull()
-  })
-
-  test('closes every live conversation when the Agent surface unmounts', async () => {
-    const fixture = createAgentApiFixture()
-    const container = document.createElement('div')
-    document.body.append(container)
-    const root = createRoot(container)
-    roots.push(root)
-    const render = (newConversationRequest: number) => (
-      <WorkspaceAgentSurface
-        api={fixture.api}
-        workspaceRootPath="/workspace"
-        isActive
-        isVisible
-        newConversationRequest={newConversationRequest}
-        onStatusChange={vi.fn()}
-      />
-    )
-
-    await act(async () => root.render(render(0)))
-    await vi.waitFor(() => expect(fixture.api.create).toHaveBeenCalledOnce())
-    await act(async () => {
-      root.render(render(1))
-      await flushAgentPromises()
-    })
-    await chooseWorkspaceAgent(container)
-    await vi.waitFor(() => expect(fixture.api.create).toHaveBeenCalledTimes(2))
-
-    act(() => root.unmount())
-    roots.splice(roots.indexOf(root), 1)
-    expect(fixture.api.close).toHaveBeenCalledWith({ sessionId: 'agent-1' })
-    expect(fixture.api.close).toHaveBeenCalledWith({ sessionId: 'agent-2' })
-  })
-
-  test('keeps a live session after Strict Mode replays effects', async () => {
-    const fixture = createAgentApiFixture()
-    const container = document.createElement('div')
-    document.body.append(container)
-    const root = createRoot(container)
-    roots.push(root)
-
-    await act(async () => {
-      root.render(
-        <StrictMode>
-          <WorkspaceAgentSurface
-            api={fixture.api}
-            workspaceRootPath="/workspace"
-            isActive
-            isVisible
-            newConversationRequest={0}
-            onStatusChange={vi.fn()}
-          />
-        </StrictMode>
-      )
-      await flushAgentPromises()
-    })
-
-    await vi.waitFor(() => expect(fixture.api.create).toHaveBeenCalledOnce())
-    expect(container.textContent).not.toContain('No open conversations')
-    expect(container.querySelector('textarea')?.disabled).toBe(false)
-  })
 })

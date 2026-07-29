@@ -161,17 +161,25 @@ export function clearWorkspaceHistoryRestoreFeedback(state: EditorState): Editor
 
 export function createWorkspaceHistoryDiffLines(
   previousText: string,
-  currentText: string
+  currentText: string,
+  { fullFile = false }: { fullFile?: boolean } = {}
 ): WorkspaceHistoryDiffLine[] {
   const previousLines = splitHistoryLines(previousText)
   const currentLines = splitHistoryLines(currentText)
   const range = createChangedHistoryLineRange(previousLines, currentLines)
-  const prefixStart = Math.max(0, range.previousStart - DIFF_CONTEXT_LINES)
-  const suffixLength = Math.min(
-    DIFF_CONTEXT_LINES,
-    previousLines.length - range.previousEnd,
-    currentLines.length - range.currentEnd
-  )
+  const prefixStart = fullFile
+    ? 0
+    : Math.max(0, range.previousStart - DIFF_CONTEXT_LINES)
+  const suffixLength = fullFile
+    ? Math.max(
+        previousLines.length - range.previousEnd,
+        currentLines.length - range.currentEnd
+      )
+    : Math.min(
+        DIFF_CONTEXT_LINES,
+        previousLines.length - range.previousEnd,
+        currentLines.length - range.currentEnd
+      )
   const lines: WorkspaceHistoryDiffLine[] = []
 
   for (let index = prefixStart; index < range.previousStart; index += 1) {
@@ -183,7 +191,8 @@ export function createWorkspaceHistoryDiffLines(
     lines: previousLines,
     start: range.previousStart,
     end: range.previousEnd,
-    otherLine: range.currentStart
+    otherLine: range.currentStart,
+    lineLimit: fullFile ? Number.POSITIVE_INFINITY : DIFF_CHANGED_LINE_LIMIT
   })
   appendChangedLines({
     target: lines,
@@ -191,11 +200,14 @@ export function createWorkspaceHistoryDiffLines(
     lines: currentLines,
     start: range.currentStart,
     end: range.currentEnd,
-    otherLine: range.previousStart
+    otherLine: range.previousStart,
+    lineLimit: fullFile ? Number.POSITIVE_INFINITY : DIFF_CHANGED_LINE_LIMIT
   })
   for (let offset = 0; offset < suffixLength; offset += 1) {
     lines.push(contextLine(
-      currentLines[range.currentEnd + offset] ?? '',
+      currentLines[range.currentEnd + offset] ??
+        previousLines[range.previousEnd + offset] ??
+        '',
       range.previousEnd + offset,
       range.currentEnd + offset
     ))
@@ -209,7 +221,8 @@ function appendChangedLines({
   lines,
   start,
   end,
-  otherLine
+  otherLine,
+  lineLimit
 }: {
   target: WorkspaceHistoryDiffLine[]
   kind: 'added' | 'removed'
@@ -217,8 +230,9 @@ function appendChangedLines({
   start: number
   end: number
   otherLine: number
+  lineLimit: number
 }): void {
-  const visibleEnd = Math.min(end, start + DIFF_CHANGED_LINE_LIMIT)
+  const visibleEnd = Math.min(end, start + lineLimit)
   for (let index = start; index < visibleEnd; index += 1) {
     target.push({
       kind,

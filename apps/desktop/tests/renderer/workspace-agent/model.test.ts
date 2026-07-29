@@ -11,6 +11,7 @@ import type {
 
 const descriptor: WorkspaceAgentSessionDescriptor = {
   id: 'local-session',
+  agentSessionId: 'acp-session',
   agentId: 'bundled-codex',
   title: 'Codex',
   workspaceRootPath: '/workspace',

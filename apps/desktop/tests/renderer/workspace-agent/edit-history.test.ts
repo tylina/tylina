@@ -13,10 +13,30 @@ import type {
 } from '../../../src/shared/workspace-agent'
 
 describe('workspace Agent edit history', () => {
+  test('keeps identical ACP ids isolated by Agent connection', () => {
+    expect(createWorkspaceAgentToolHistoryKey(
+      'configured-kimi',
+      'session-1',
+      'tool-1'
+    )).not.toBe(createWorkspaceAgentToolHistoryKey(
+      'claude-agent',
+      'session-1',
+      'tool-1'
+    ))
+  })
+
   test('associates a completed edit with its exact canonical checkpoint', async () => {
     const entries = [
       entry('1000-aaaaaaaaaaaa', '= Before\n', true),
-      entry('2000-bbbbbbbbbbbb', '= After\n', true)
+      {
+        ...entry('2000-bbbbbbbbbbbb', '= After\n', true),
+        agentEdits: [{
+          agentId: 'configured-kimi',
+          agentSessionId: 'acp-session',
+          toolCallId: 'tool-1',
+          filePath: '/workspace/main.typ'
+        }]
+      }
     ]
     const record = vi.fn()
       .mockResolvedValueOnce(entries[0])
@@ -31,12 +51,12 @@ describe('workspace Agent edit history', () => {
     coordinator.handleEvent(toolEvent({
       status: 'in_progress',
       sequence: 1
-    }), '/workspace')
+    }), '/workspace', 'configured-kimi', 'acp-session')
     coordinator.updateWorkspaceSnapshot(snapshot('= After\n', 2), false)
     coordinator.handleEvent(toolEvent({
       status: 'completed',
       sequence: 2
-    }), '/workspace')
+    }), '/workspace', 'configured-kimi', 'acp-session')
     expect(onReviewTarget).not.toHaveBeenCalled()
 
     coordinator.updateWorkspaceSnapshot(snapshot('= After\n', 2), true)
@@ -48,10 +68,20 @@ describe('workspace Agent edit history', () => {
     })
     expect(record).toHaveBeenNthCalledWith(2, {
       ...snapshot('= After\n', 2),
-      mode: 'checkpoint'
+      mode: 'checkpoint',
+      agentEdit: {
+        agentId: 'configured-kimi',
+        agentSessionId: 'acp-session',
+        toolCallId: 'tool-1',
+        filePath: '/workspace/main.typ'
+      }
     })
     expect(onReviewTarget).toHaveBeenCalledWith(
-      createWorkspaceAgentToolHistoryKey('agent-1', 'tool-1'),
+      createWorkspaceAgentToolHistoryKey(
+        'configured-kimi',
+        'acp-session',
+        'tool-1'
+      ),
       {
         rootPath: '/workspace',
         entryId: '2000-bbbbbbbbbbbb',
@@ -75,7 +105,7 @@ describe('workspace Agent edit history', () => {
     coordinator.handleEvent(toolEvent({
       status: 'completed',
       sequence: 1
-    }), '/workspace')
+    }), '/workspace', 'bundled-codex', 'acp-session')
     coordinator.updateWorkspaceSnapshot(snapshot('= After\n', 2), true)
     await flushPromises()
     expect(record).not.toHaveBeenCalled()
@@ -85,23 +115,23 @@ describe('workspace Agent edit history', () => {
       toolCallId: 'tool-a',
       status: 'in_progress',
       sequence: 2
-    }), '/workspace')
+    }), '/workspace', 'bundled-codex', 'acp-session')
     coordinator.handleEvent(toolEvent({
       toolCallId: 'tool-b',
       status: 'in_progress',
       sequence: 3
-    }), '/workspace')
+    }), '/workspace', 'bundled-codex', 'acp-session')
     coordinator.updateWorkspaceSnapshot(snapshot('= Overlapping edit\n', 4), true)
     coordinator.handleEvent(toolEvent({
       toolCallId: 'tool-a',
       status: 'completed',
       sequence: 4
-    }), '/workspace')
+    }), '/workspace', 'bundled-codex', 'acp-session')
     coordinator.handleEvent(toolEvent({
       toolCallId: 'tool-b',
       status: 'completed',
       sequence: 5
-    }), '/workspace')
+    }), '/workspace', 'bundled-codex', 'acp-session')
     await flushPromises()
     expect(onReviewTarget).not.toHaveBeenCalled()
   })
@@ -111,6 +141,12 @@ describe('workspace Agent edit history', () => {
       .mockResolvedValueOnce(entry('1000-aaaaaaaaaaaa', '= Before\n', true))
       .mockResolvedValueOnce({
         ...entry('2000-bbbbbbbbbbbb', '= After\n', true),
+        agentEdits: [{
+          agentId: 'bundled-codex',
+          agentSessionId: 'acp-session',
+          toolCallId: 'tool-1',
+          filePath: '/workspace/main.typ'
+        }],
         changes: [{
           path: '/workspace/other.typ',
           kind: 'modified',
@@ -128,12 +164,12 @@ describe('workspace Agent edit history', () => {
     coordinator.handleEvent(toolEvent({
       status: 'in_progress',
       sequence: 1
-    }), '/workspace')
+    }), '/workspace', 'bundled-codex', 'acp-session')
     coordinator.updateWorkspaceSnapshot(snapshot('= After\n', 2), true)
     coordinator.handleEvent(toolEvent({
       status: 'completed',
       sequence: 2
-    }), '/workspace')
+    }), '/workspace', 'bundled-codex', 'acp-session')
     await flushPromises()
 
     expect(onReviewTarget).not.toHaveBeenCalled()

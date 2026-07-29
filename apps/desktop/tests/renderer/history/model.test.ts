@@ -209,6 +209,42 @@ describe('workspace history renderer model', () => {
     ])
   })
 
+  test('can expand a source diff to the complete file', () => {
+    const previous = Array.from(
+      { length: 12 },
+      (_, index) => `Previous ${index + 1}`
+    ).join('\n')
+    const current = previous.replace('Previous 7', 'Current 7')
+    const lines = createWorkspaceHistoryDiffLines(previous, current, {
+      fullFile: true
+    })
+
+    expect(lines[0]).toEqual({
+      kind: 'context',
+      text: 'Previous 1',
+      previousLine: 1,
+      currentLine: 1
+    })
+    expect(lines).toContainEqual({
+      kind: 'removed',
+      text: 'Previous 7',
+      previousLine: 7,
+      currentLine: null
+    })
+    expect(lines).toContainEqual({
+      kind: 'added',
+      text: 'Current 7',
+      previousLine: null,
+      currentLine: 7
+    })
+    expect(lines.at(-1)).toEqual({
+      kind: 'context',
+      text: 'Previous 12',
+      previousLine: 12,
+      currentLine: 12
+    })
+  })
+
   test('serializes only canonical text files into a record request', () => {
     const diskOnlyPaths = Array.from(
       { length: 6_000 },

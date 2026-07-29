@@ -298,6 +298,7 @@ describe('workspace agent session switcher', () => {
 function createDescriptor(id: string) {
   return {
     id,
+    agentSessionId: `acp-${id}`,
     agentId: 'bundled-codex',
     title: 'Codex',
     workspaceRootPath: '/workspace',

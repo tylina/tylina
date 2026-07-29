@@ -74,11 +74,27 @@ describe('workspace history service', () => {
       expect(baseline).toEqual({ ...automaticBaseline, checkpoint: true })
 
       timestamp = 2_000
+      const automaticEdit = await service.record(
+        request('= Agent edit\n', 1)
+      )
       const edit = await service.record({
         ...request('= Agent edit\n', 1),
-        mode: 'checkpoint'
+        mode: 'checkpoint',
+        agentEdit: {
+          agentId: 'bundled-codex',
+          agentSessionId: 'acp-session',
+          toolCallId: 'tool-1',
+          filePath: '/workspace/main.typ'
+        }
       })
+      expect(edit?.id).toBe(automaticEdit?.id)
       expect(edit?.checkpoint).toBe(true)
+      expect(edit?.agentEdits).toEqual([{
+        agentId: 'bundled-codex',
+        agentSessionId: 'acp-session',
+        toolCallId: 'tool-1',
+        filePath: '/workspace/main.typ'
+      }])
       await expect(service.read('/workspace', edit!.id)).resolves.toMatchObject({
         entry: edit,
         files: { '/workspace/main.typ': '= Agent edit\n' },
@@ -96,6 +112,9 @@ describe('workspace history service', () => {
         files: { '/workspace/main.typ': '= Agent edit\n' },
         previousFiles: { '/workspace/main.typ': '= Before\n' }
       })
+      await expect(
+        createWorkspaceHistoryService({ historyDirPath }).list('/workspace')
+      ).resolves.toContainEqual(edit)
     } finally {
       await rm(historyDirPath, { recursive: true, force: true })
     }
@@ -423,6 +442,13 @@ describe('workspace history service', () => {
         files: {
           '/workspace/old/main.typ': '= Main\n',
           '/workspace/old/chapter.typ': '= Chapter\n'
+        },
+        mode: 'checkpoint',
+        agentEdit: {
+          agentId: 'bundled-codex',
+          agentSessionId: 'acp-session',
+          toolCallId: 'tool-1',
+          filePath: '/workspace/old/chapter.typ'
         }
       })
 
@@ -435,7 +461,13 @@ describe('workspace history service', () => {
         changes: [
           { ...first!.changes[0], path: '/workspace/new/chapter.typ' },
           { ...first!.changes[1], path: '/workspace/new/main.typ' }
-        ]
+        ],
+        agentEdits: [{
+          agentId: 'bundled-codex',
+          agentSessionId: 'acp-session',
+          toolCallId: 'tool-1',
+          filePath: '/workspace/new/chapter.typ'
+        }]
       }])
       await expect(service.read('/workspace/new', first!.id)).resolves.toMatchObject({
         files: {

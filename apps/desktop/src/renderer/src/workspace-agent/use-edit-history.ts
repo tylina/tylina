@@ -14,7 +14,8 @@ import type {
   WorkspaceHistoryReviewTarget
 } from '../history/open-request'
 import {
-  WorkspaceAgentEditHistoryCoordinator
+  WorkspaceAgentEditHistoryCoordinator,
+  createWorkspaceAgentHistoryReviewTargets
 } from './edit-history'
 
 const MAX_REVIEW_TARGETS = 160
@@ -25,7 +26,9 @@ export function useWorkspaceAgentEditHistory(
   reviewTargets: ReadonlyMap<string, WorkspaceHistoryReviewTarget>
   handleEvent(
     event: WorkspaceAgentEvent,
-    sessionWorkspaceRootPath: string | null
+    sessionWorkspaceRootPath: string | null,
+    agentId: string | null,
+    agentSessionId: string | null
   ): void
 } {
   const [reviewTargets, setReviewTargets] =
@@ -61,7 +64,31 @@ export function useWorkspaceAgentEditHistory(
       }
     })
     coordinatorRef.current = coordinator
-    return () => coordinator.dispose()
+    let active = true
+    setReviewTargets(new Map())
+    void context.api.list(context.workspaceRootPath).then((entries) => {
+      if (!active) return
+      const restored = createWorkspaceAgentHistoryReviewTargets(
+        context.workspaceRootPath,
+        entries
+      )
+      setReviewTargets((current) => {
+        const next = new Map(restored)
+        for (const [key, target] of current) next.set(key, target)
+        while (next.size > MAX_REVIEW_TARGETS) {
+          const oldest = next.keys().next().value
+          if (typeof oldest !== 'string') break
+          next.delete(oldest)
+        }
+        return next
+      })
+    }).catch((error: unknown) => {
+      if (active) console.error('Workspace Agent edit history load failed', error)
+    })
+    return () => {
+      active = false
+      coordinator.dispose()
+    }
   }, [context?.api, context?.workspaceRootPath])
 
   useLayoutEffect(() => {
@@ -80,7 +107,9 @@ export function useWorkspaceAgentEditHistory(
 
   const handleEvent = useCallback((
     event: WorkspaceAgentEvent,
-    sessionWorkspaceRootPath: string | null
+    sessionWorkspaceRootPath: string | null,
+    agentId: string | null,
+    agentSessionId: string | null
   ) => {
     const coordinator = coordinatorRef.current
     if (!coordinator) return
@@ -89,7 +118,12 @@ export function useWorkspaceAgentEditHistory(
       current?.getSnapshot() ?? null,
       current?.stable ?? true
     )
-    coordinator.handleEvent(event, sessionWorkspaceRootPath)
+    coordinator.handleEvent(
+      event,
+      sessionWorkspaceRootPath,
+      agentId,
+      agentSessionId
+    )
   }, [])
 
   return { reviewTargets, handleEvent }

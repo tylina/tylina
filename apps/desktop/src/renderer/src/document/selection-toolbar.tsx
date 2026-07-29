@@ -174,9 +174,6 @@ export function DocumentSelectionToolbar({
         <IconArrowsMaximize size={15} stroke={1.7} />
       </ToolbarButton>
       <ToolbarDivider />
-      <ToolbarButton action="editSource" testId="source-lens-button" label={t('selection.editSource')} onPointerDown={retainSelection} onClick={onOpenSourceLens}>
-        <IconBraces size={15} stroke={1.7} />
-      </ToolbarButton>
       {onAskAgent ? (
         <DocumentSelectionAgentControl
           selectionKey={selectionKey}
@@ -186,6 +183,9 @@ export function DocumentSelectionToolbar({
           onPointerDown={retainSelection}
         />
       ) : null}
+      <ToolbarButton action="editSource" testId="source-lens-button" label={t('selection.editSource')} onPointerDown={retainSelection} onClick={onOpenSourceLens}>
+        <IconBraces size={15} stroke={1.7} />
+      </ToolbarButton>
       <DocumentSelectionOverflowMenu
         selectionKey={selectionKey}
         onCopy={onCopy}

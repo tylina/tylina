@@ -78,6 +78,7 @@ export interface WorkspaceAgentUsage {
 
 export interface WorkspaceAgentSessionDescriptor {
   id: string
+  agentSessionId: string | null
   agentId: string
   title: string
   workspaceRootPath: string

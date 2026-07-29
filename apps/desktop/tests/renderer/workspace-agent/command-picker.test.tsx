@@ -65,12 +65,8 @@ describe('workspace agent command picker', () => {
     })
 
     const textarea = container.querySelector('textarea') as HTMLTextAreaElement
-    const trigger = container.querySelector<HTMLButtonElement>(
-      '[data-agent-command-trigger]'
-    )
-    expect(trigger?.getAttribute('aria-label')).toBe('Browse Agent commands')
-
-    act(() => trigger?.click())
+    expect(container.querySelector('[data-agent-command-trigger]')).toBeNull()
+    act(() => setTextareaValue(textarea, '/'))
     expect(textarea.value).toBe('/')
     expect(container.querySelector('[data-agent-command-picker]')).not.toBeNull()
     expect(container.textContent).toContain('Commands and skills')
@@ -141,10 +137,7 @@ describe('workspace agent command picker', () => {
 
     const textarea = container.querySelector('textarea') as HTMLTextAreaElement
     act(() => setTextareaValue(textarea, 'Keep this draft'))
-    const trigger = container.querySelector<HTMLButtonElement>(
-      '[data-agent-command-trigger]'
-    )
-    expect(trigger?.disabled).toBe(true)
+    expect(container.querySelector('[data-agent-command-trigger]')).toBeNull()
     expect(textarea.value).toBe('Keep this draft')
 
     await fixture.emit({

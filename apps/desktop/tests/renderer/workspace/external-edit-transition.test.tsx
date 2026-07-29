@@ -91,6 +91,123 @@ describe('external edit transition controller', () => {
     expect(provider.renderedSelectionBoxesForSourceRange).toHaveBeenCalled()
   })
 
+  test('keeps the presented focus box until the next frame mapping is ready', async () => {
+    const provider = createProvider()
+    const nextBoxes = deferred<Awaited<
+      ReturnType<typeof provider.renderedSelectionBoxesForSourceRange>
+    >>()
+    provider.renderedSelectionBoxesForSourceRange
+      .mockResolvedValueOnce([{
+        pageIndex: 0,
+        x: 10,
+        y: 20,
+        width: 100,
+        height: 18
+      }])
+      .mockImplementationOnce(() => nextBoxes.promise)
+    const harness = renderHarness({
+      root,
+      initialState: createRenderedState('= Title\n\nOld first.\n\nOld second.\n'),
+      provider,
+      mode: 'nodes'
+    })
+
+    await act(async () => {
+      harness.controller().applyExternalRefresh(
+        harness.state(),
+        createRefreshedState(
+          harness.state(),
+          '= Title\n\nNew first.\n\nNew second.\n'
+        )
+      )
+      await flushMicrotasks()
+    })
+    expect(harness.controller().focusBoxes).toHaveLength(1)
+    expect(harness.controller().phase).toBe('remove')
+
+    await act(async () => {
+      harness.controller().handleCompileSettled(
+        createEditorCompileQueueRequest(harness.state()),
+        'presented'
+      )
+      await vi.runOnlyPendingTimersAsync()
+    })
+
+    expect(provider.renderedSelectionBoxesForSourceRange).toHaveBeenCalledTimes(2)
+    expect(harness.controller().focusBoxes).toHaveLength(1)
+    expect(harness.controller().phase).toBe('remove')
+
+    await act(async () => {
+      nextBoxes.resolve([{
+        pageIndex: 0,
+        x: 10,
+        y: 42,
+        width: 120,
+        height: 18
+      }])
+      await flushMicrotasks()
+    })
+    expect(harness.controller().focusBoxes).toEqual([
+      expect.objectContaining({ y: 42 })
+    ])
+  })
+
+  test('keeps complete feedback while a replacement transition is planning', async () => {
+    const provider = createProvider()
+    const harness = renderHarness({
+      root,
+      initialState: createRenderedState('= Title\n\nOld paragraph.\n'),
+      provider,
+      mode: 'nodes'
+    })
+
+    await act(async () => {
+      harness.controller().applyExternalRefresh(
+        harness.state(),
+        createRefreshedState(
+          harness.state(),
+          '= Title\n\nFirst replacement.\n'
+        )
+      )
+      await flushMicrotasks()
+    })
+    expect(harness.controller().focusBoxes).toHaveLength(1)
+    expect(harness.controller().phase).toBe('remove')
+
+    const planning = deferred<void>()
+    provider.documentNodes.mockImplementation(async ({
+      workspace,
+      filePath: requestedFilePath
+    }: {
+      workspace: WorkspaceState
+      filePath: string
+    }) => {
+      await planning.promise
+      return createNodes(
+        workspace.files[requestedFilePath]?.contents ?? '',
+        workspace.sourceRevision
+      )
+    })
+    await act(async () => {
+      harness.controller().applyExternalRefresh(
+        harness.state(),
+        createRefreshedState(
+          harness.state(),
+          '= Title\n\nSecond replacement.\n'
+        )
+      )
+    })
+
+    expect(harness.state().externalEditTransition?.phase).toBe('preparing')
+    expect(harness.controller().focusBoxes).toHaveLength(1)
+    expect(harness.controller().phase).toBe('remove')
+
+    await act(async () => {
+      planning.resolve()
+      await flushMicrotasks()
+    })
+  })
+
   test('applies the external baseline immediately when animation is disabled', async () => {
     const beforeSource = 'Before\n'
     const afterSource = 'After\n'
@@ -451,4 +568,15 @@ async function flushMicrotasks(): Promise<void> {
   for (let index = 0; index < 6; index += 1) {
     await Promise.resolve()
   }
+}
+
+function deferred<T>(): {
+  promise: Promise<T>
+  resolve(value: T): void
+} {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>((settle) => {
+    resolve = settle
+  })
+  return { promise, resolve }
 }

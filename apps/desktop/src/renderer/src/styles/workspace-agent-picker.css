@@ -1,37 +1,38 @@
 .workspaceAgentPicker {
   position: absolute;
   z-index: 14;
-  top: 55px;
-  right: 10px;
-  left: 10px;
+  top: 52px;
+  right: 8px;
   display: grid;
-  max-height: min(520px, calc(100% - 68px));
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: min(336px, calc(100% - 16px));
+  max-height: min(440px, calc(100% - 62px));
+  grid-template-rows: auto minmax(0, 1fr);
   overflow: hidden;
   border: 0.5px solid var(--tylina-border);
-  border-radius: 11px;
+  border-radius: 10px;
   color: var(--tylina-text);
-  background: color-mix(in srgb, var(--tylina-surface) 97%, transparent);
-  box-shadow: 0 16px 42px rgb(15 23 42 / 18%);
-  backdrop-filter: blur(14px);
+  background: var(--tylina-surface);
+  box-shadow:
+    0 14px 36px rgb(15 23 42 / 16%),
+    0 2px 8px rgb(15 23 42 / 8%);
 }
 
 .workspaceAgentPicker > header {
   display: grid;
-  min-height: 58px;
-  grid-template-columns: 30px minmax(0, 1fr) 28px 28px;
+  min-height: 48px;
+  grid-template-columns: 26px minmax(0, 1fr) 25px 25px;
   align-items: center;
-  gap: 7px;
-  padding: 8px 9px;
+  gap: 6px;
+  padding: 6px 7px;
   border-bottom: 0.5px solid var(--tylina-border-subtle);
 }
 
 .workspaceAgentPickerMark {
   display: grid;
-  width: 28px;
-  height: 28px;
+  width: 25px;
+  height: 25px;
   place-items: center;
-  border-radius: 8px;
+  border-radius: 7px;
   color: var(--tylina-accent);
   background: color-mix(in srgb, var(--tylina-accent) 9%, transparent);
 }
@@ -43,14 +44,14 @@
 }
 
 .workspaceAgentPicker > header strong {
-  font-size: 11px;
-  font-weight: 650;
+  font-size: 10.5px;
+  font-weight: 640;
 }
 
 .workspaceAgentPicker > header small {
   overflow: hidden;
   color: var(--tylina-text-muted);
-  font-size: 9px;
+  font-size: 8.5px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -58,12 +59,12 @@
 .workspaceAgentPickerRefresh,
 .workspaceAgentPickerClose {
   display: grid;
-  width: 27px;
-  height: 27px;
+  width: 25px;
+  height: 25px;
   place-items: center;
   padding: 0;
   border: 0;
-  border-radius: 7px;
+  border-radius: 6px;
   color: var(--tylina-text-muted);
   background: transparent;
 }
@@ -85,12 +86,16 @@
   opacity: 0.45;
 }
 
+.workspaceAgentPickerRefresh[data-loading='true'] svg {
+  animation: workspaceAgentPickerSpin 850ms linear infinite;
+}
+
 .workspaceAgentPickerList {
   display: grid;
   align-content: start;
-  gap: 4px;
+  gap: 2px;
   min-height: 0;
-  padding: 8px;
+  padding: 5px;
   overflow-y: auto;
   scrollbar-color: var(--tylina-scrollbar) transparent;
   scrollbar-width: thin;
@@ -100,12 +105,13 @@
   display: grid;
   width: 100%;
   min-width: 0;
-  grid-template-columns: 34px minmax(0, 1fr);
-  align-items: start;
-  gap: 8px;
-  padding: 8px;
+  min-height: 42px;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 7px;
   border: 0.5px solid transparent;
-  border-radius: 8px;
+  border-radius: 7px;
   color: var(--tylina-text);
   font: inherit;
   text-align: left;
@@ -124,10 +130,10 @@
 
 .workspaceAgentPickerChoiceIcon {
   display: grid;
-  width: 32px;
-  height: 32px;
+  width: 27px;
+  height: 27px;
   place-items: center;
-  border-radius: 8px;
+  border-radius: 7px;
   color: var(--tylina-text-muted);
   background: var(--tylina-surface-subtle);
 }
@@ -135,20 +141,20 @@
 .workspaceAgentPickerChoiceText {
   display: grid;
   min-width: 0;
-  gap: 4px;
+  gap: 2px;
 }
 
-.workspaceAgentPickerChoiceText > span:first-child {
+.workspaceAgentPickerChoiceTitle {
   display: flex;
   min-width: 0;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
 }
 
 .workspaceAgentPickerChoiceText strong {
   overflow: hidden;
-  font-size: 11px;
-  font-weight: 630;
+  font-size: 10.5px;
+  font-weight: 620;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -161,39 +167,34 @@
 
 .workspaceAgentPickerDefault {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: 2px;
-  margin-left: auto;
+  padding-right: 2px;
   color: var(--tylina-accent) !important;
+  font-size: 8px;
+  white-space: nowrap;
 }
 
 .workspaceAgentPickerChoiceText p {
   margin: 0;
   color: var(--tylina-text-muted);
-  font-size: 9px;
-  line-height: 1.4;
-}
-
-.workspaceAgentPickerChoiceText code {
-  width: max-content;
-  max-width: 100%;
   overflow: hidden;
-  color: var(--tylina-text-faint);
-  font-family: var(--tylina-font-ui);
-  font-size: 8px;
+  font-size: 8.5px;
+  line-height: 1.35;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .workspaceAgentPickerState {
   display: flex;
-  min-height: 86px;
+  min-height: 72px;
   align-items: center;
   justify-content: center;
   gap: 7px;
   padding: 12px;
   color: var(--tylina-text-muted);
-  font-size: 9px;
+  font-size: 8.5px;
   text-align: center;
 }
 
@@ -205,21 +206,10 @@
   animation: workspaceAgentPickerPulse 900ms ease-in-out infinite alternate;
 }
 
-.workspaceAgentPicker > footer {
-  display: flex;
-  min-height: 31px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 6px 10px;
-  border-top: 0.5px solid var(--tylina-border-subtle);
-  color: var(--tylina-text-faint);
-  font-size: 8px;
-}
-
-.workspaceAgentPicker > footer small {
-  color: var(--tylina-text-muted);
-  font-size: inherit;
+@keyframes workspaceAgentPickerSpin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 @keyframes workspaceAgentPickerPulse {
@@ -235,7 +225,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .workspaceAgentPickerState > span {
+  .workspaceAgentPickerState > span,
+  .workspaceAgentPickerRefresh[data-loading='true'] svg {
     animation: none;
   }
 }

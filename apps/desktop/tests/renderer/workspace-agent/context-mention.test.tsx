@@ -11,7 +11,8 @@ import {
   WorkspaceAgentSurface
 } from '../../../src/renderer/src/workspace-agent/runtime'
 import {
-  createAgentApiFixture
+  createAgentApiFixture,
+  flushAgentPromises
 } from './runtime-fixture'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean })
@@ -161,7 +162,7 @@ describe('workspace Agent context mentions', () => {
     expect(fixture.api.prompt).not.toHaveBeenCalled()
   })
 
-  test('does not offer current-workspace mentions to an older session', async () => {
+  test('offers current-workspace mentions after switching workspaces', async () => {
     const fixture = createAgentApiFixture()
     const container = document.createElement('div')
     document.body.append(container)
@@ -185,11 +186,15 @@ describe('workspace Agent context mentions', () => {
 
     await act(async () => root.render(render('/workspace')))
     await vi.waitFor(() => expect(fixture.api.create).toHaveBeenCalledOnce())
-    act(() => root.render(render('/other-workspace')))
+    await act(async () => {
+      root.render(render('/other-workspace'))
+      await flushAgentPromises()
+    })
+    await vi.waitFor(() => expect(fixture.api.create).toHaveBeenCalledTimes(2))
 
     const textarea = container.querySelector('textarea') as HTMLTextAreaElement
     act(() => typePrompt(textarea, '@main'))
-    expect(container.querySelector('[data-agent-context-mention]')).toBeNull()
+    expect(container.querySelector('[data-agent-context-mention]')).not.toBeNull()
     expect(textarea.value).toBe('@main')
     expect(fixture.api.prompt).not.toHaveBeenCalled()
   })

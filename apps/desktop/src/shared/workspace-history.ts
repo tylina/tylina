@@ -18,6 +18,13 @@ export interface WorkspaceHistoryFileChange {
   removedLines: number
 }
 
+export interface WorkspaceHistoryAgentEditReference {
+  agentId: string
+  agentSessionId: string
+  toolCallId: string
+  filePath: string
+}
+
 export interface WorkspaceHistoryEntry {
   id: string
   createdAt: number
@@ -27,6 +34,7 @@ export interface WorkspaceHistoryEntry {
   contentHash: string
   changes: WorkspaceHistoryFileChange[]
   checkpoint?: true
+  agentEdits?: WorkspaceHistoryAgentEditReference[]
 }
 
 export interface WorkspaceHistoryRecordRequest {
@@ -35,6 +43,7 @@ export interface WorkspaceHistoryRecordRequest {
   sourceRevision: number
   files: Record<string, string>
   mode?: 'checkpoint'
+  agentEdit?: WorkspaceHistoryAgentEditReference
 }
 
 export interface WorkspaceHistoryReadRequest {

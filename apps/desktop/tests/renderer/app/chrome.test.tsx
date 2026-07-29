@@ -51,6 +51,7 @@ describe('App titlebar chrome', () => {
     expect(button?.disabled).toBe(false)
     act(() => button?.click())
     expect(onShowWorkspaceHistory).toHaveBeenCalledOnce()
+    expect(onShowWorkspaceHistory.mock.calls[0]).toEqual([])
   })
 
   test('opens Agent from the floating document chrome', () => {

@@ -369,8 +369,10 @@ describe('Workspace History runtime', () => {
     const sourceRuntime = new EditorSourceRuntime({ workspace })
     sourceRuntimes.push(sourceRuntime)
     const version = createVisualHistoryVersion({
-      beforeSource: '= Before\n\nOld body.\n',
-      afterSource: '= After\n\nNew body.\n'
+      beforeSource:
+        '= Stable\n\nOne.\nTwo.\nThree.\nFour.\nOld body.\nTail.\n',
+      afterSource:
+        '= Stable\n\nOne.\nTwo.\nThree.\nFour.\nNew body.\nTail.\n'
     })
     const api = createHistoryApi(version)
     const documentIntelligence = createVisualHistoryProvider()
@@ -403,6 +405,9 @@ describe('Workspace History runtime', () => {
     expect(document.querySelector('[data-testid="history-visual-diff-box-after"]'))
       .not.toBeNull()
 
+    // Monaco's happy-dom clipboard listener rejects a cancelled deferred
+    // promise when a later click reaches document.body.
+    container.addEventListener('click', (event) => event.stopPropagation())
     const sourceDiffButton = [...document.querySelectorAll('button')].find(
       (button) => button.textContent === 'Source diff'
     )
@@ -410,6 +415,16 @@ describe('Workspace History runtime', () => {
     expect(document.querySelector('[data-testid="history-visual-diff"]')).toBeNull()
     expect(document.querySelector('.workspaceHistoryDiff')?.textContent).toContain('Old body.')
     expect(document.querySelector('.workspaceHistoryDiff')?.textContent).toContain('New body.')
+    expect(document.querySelector('.workspaceHistoryDiff')?.textContent)
+      .not.toContain('= Stable')
+
+    const showFullFileButton = [...document.querySelectorAll('button')].find(
+      (button) => button.textContent === 'Show full file'
+    )
+    act(() => showFullFileButton?.click())
+    expect(document.querySelector('.workspaceHistoryDiff')?.textContent)
+      .toContain('= Stable')
+    expect(showFullFileButton?.textContent).toContain('Show changes only')
 
     const visualDiffButton = [...document.querySelectorAll('button')].find(
       (button) => button.textContent === 'Visual diff'

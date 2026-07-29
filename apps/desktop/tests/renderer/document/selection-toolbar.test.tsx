@@ -94,6 +94,12 @@ describe('Document selection toolbar', () => {
 
     expect(onAskAgent).toHaveBeenCalledOnce()
     expect(parentPointerDown).not.toHaveBeenCalled()
+    const actions = [...container!.querySelectorAll<HTMLElement>(
+      '[data-selection-action]'
+    )].map((element) => element.dataset.selectionAction)
+    expect(actions.indexOf('askAgent')).toBeLessThan(
+      actions.indexOf('editSource')
+    )
   })
 
   test('offers provider-backed selection Skills without sending a task', async () => {

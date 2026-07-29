@@ -54,6 +54,18 @@ interface ActiveTransition {
   mode: Exclude<ExternalEditAnimationMode, 'off'>
 }
 
+interface PresentedTransitionFeedback {
+  boxes: RenderedSelectionBox[]
+  phase: ExternalEditTransitionPreviewPatch['phase'] | null
+  revealKey: string | null
+}
+
+const EMPTY_PRESENTED_TRANSITION_FEEDBACK: PresentedTransitionFeedback = {
+  boxes: [],
+  phase: null,
+  revealKey: null
+}
+
 export interface ExternalEditTransitionController {
   active: boolean
   phase: ExternalEditTransitionPreviewPatch['phase'] | null
@@ -88,8 +100,10 @@ export function useExternalEditTransition({
   const nextSessionIdRef = useRef(0)
   const activeTransitionRef = useRef<ActiveTransition | null>(null)
   const advanceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const [focusBoxes, setFocusBoxes] = useState<RenderedSelectionBox[]>([])
-  const [revealKey, setRevealKey] = useState<string | null>(null)
+  const [presentedFeedback, setPresentedFeedback] =
+    useState<PresentedTransitionFeedback>(
+      EMPTY_PRESENTED_TRANSITION_FEEDBACK
+    )
 
   const cancelAdvanceTimer = useCallback((): void => {
     if (advanceTimerRef.current !== null) {
@@ -103,8 +117,7 @@ export function useExternalEditTransition({
     if (sessionId !== undefined && active?.id !== sessionId) return
     cancelAdvanceTimer()
     activeTransitionRef.current = null
-    setFocusBoxes([])
-    setRevealKey(null)
+    setPresentedFeedback(EMPTY_PRESENTED_TRANSITION_FEEDBACK)
     setEditorState((current) => {
       if (
         !current.externalEditTransition ||
@@ -131,15 +144,6 @@ export function useExternalEditTransition({
       return
     }
     transition.frameIndex = frameIndex
-    const previousFrame = transition.frames[frameIndex - 1]
-    const preserveTypingFocus =
-      frame.kind === 'add' &&
-      frame.typing === true &&
-      previousFrame?.typing === true
-    if (!preserveTypingFocus) {
-      setFocusBoxes([])
-      setRevealKey(null)
-    }
     const commitFrame = (): void => {
       transition.frameStartedAt = performance.now()
       const draftFiles = {
@@ -195,8 +199,11 @@ export function useExternalEditTransition({
     }), FOCUS_QUERY_TIMEOUT_MS, []).then((boxes) => {
       const active = activeTransitionRef.current
       if (active?.id !== transition.id || active.frameIndex !== frameIndex) return
-      setFocusBoxes(boxes)
-      setRevealKey(`external-edit:${transition.id}:${frameIndex}:departing`)
+      setPresentedFeedback({
+        boxes,
+        phase: 'remove',
+        revealKey: `external-edit:${transition.id}:${frameIndex}:departing`
+      })
       commitFrame()
     }).catch(() => {
       if (activeTransitionRef.current?.id === transition.id) commitFrame()
@@ -212,8 +219,6 @@ export function useExternalEditTransition({
     nextSessionIdRef.current += 1
     const sessionId = nextSessionIdRef.current
     activeTransitionRef.current = null
-    setFocusBoxes([])
-    setRevealKey(null)
 
     const filePath = selectExternalEditTransitionFile({
       currentState,
@@ -237,6 +242,7 @@ export function useExternalEditTransition({
       discardExternalRefreshTransientPreviews(refreshedState)
 
     if (!canAnimate || !provider || beforeSource === undefined || afterSource === undefined) {
+      setPresentedFeedback(EMPTY_PRESENTED_TRANSITION_FEEDBACK)
       replaceEditorState(canonicalRefreshedState)
       return
     }
@@ -450,13 +456,13 @@ export function useExternalEditTransition({
         active.frameIndex !== frameIndex ||
         currentPatch?.draftRevision !== draftRevision
       ) return
-      setFocusBoxes(boxes)
-      setRevealKey(
-        `external-edit:${transition.id}:${frameIndex}:${draftRevision}`
-      )
-    }).catch(() => {
-      if (activeTransitionRef.current?.id === transition.id) setFocusBoxes([])
-    }).finally(scheduleAdvance)
+      setPresentedFeedback({
+        boxes,
+        phase: currentPatch.phase,
+        revealKey:
+          `external-edit:${transition.id}:${frameIndex}:${draftRevision}`
+      })
+    }).catch(() => undefined).finally(scheduleAdvance)
   }, [
     cancelAdvanceTimer,
     editorStateRef,
@@ -478,9 +484,11 @@ export function useExternalEditTransition({
 
   return {
     active: editorState.externalEditTransition !== null,
-    phase: editorState.externalEditTransition?.phase ?? null,
-    focusBoxes,
-    revealKey,
+    phase: presentedFeedback.boxes.length > 0
+      ? presentedFeedback.phase
+      : editorState.externalEditTransition?.phase ?? null,
+    focusBoxes: presentedFeedback.boxes,
+    revealKey: presentedFeedback.revealKey,
     applyExternalRefresh,
     handleCompileSettled
   }

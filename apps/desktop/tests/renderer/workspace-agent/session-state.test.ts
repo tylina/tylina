@@ -4,6 +4,7 @@ import {
   addWorkspaceAgentSession,
   createWorkspaceAgentConversationState,
   EMPTY_WORKSPACE_AGENT_SESSION_COLLECTION,
+  getWorkspaceAgentSessions,
   reduceWorkspaceAgentSessionEvents,
   removeWorkspaceAgentSession,
   selectWorkspaceAgentSession,
@@ -44,6 +45,41 @@ describe('workspace agent session state', () => {
       'First draft',
       'Second draft'
     ])
+  })
+
+  test('projects and restores the active conversation per workspace', () => {
+    const first = createWorkspaceAgentConversationState(
+      createDescriptor('agent-1', '/workspace/one'),
+      null
+    )
+    const second = createWorkspaceAgentConversationState(
+      createDescriptor('agent-2', '/workspace/two'),
+      null
+    )
+    let collection = addWorkspaceAgentSession(
+      addWorkspaceAgentSession(
+        EMPTY_WORKSPACE_AGENT_SESSION_COLLECTION,
+        first
+      ),
+      second
+    )
+
+    collection = selectWorkspaceAgentSession(collection, 'agent-1')
+    expect(getWorkspaceAgentSessions(collection, '/workspace/one')).toEqual({
+      sessions: [first],
+      activeSession: first,
+      activeSessionId: 'agent-1'
+    })
+    expect(getWorkspaceAgentSessions(collection, '/workspace/two')).toEqual({
+      sessions: [second],
+      activeSession: second,
+      activeSessionId: 'agent-2'
+    })
+
+    collection = selectWorkspaceAgentSession(collection, 'agent-2')
+    expect(
+      getWorkspaceAgentSessions(collection, '/workspace/one').activeSessionId
+    ).toBe('agent-1')
   })
 
   test('routes background events by session id and sequence', () => {
@@ -112,6 +148,33 @@ describe('workspace agent session state', () => {
     expect(withoutLast.activeSessionId).toBe('agent-1')
   })
 
+  test('selects an adjacent session only inside the closed workspace', () => {
+    let collection = [
+      ['agent-1', '/workspace/one'],
+      ['agent-2', '/workspace/two'],
+      ['agent-3', '/workspace/one']
+    ].reduce(
+      (current, [id, rootPath]) =>
+        addWorkspaceAgentSession(
+          current,
+          createWorkspaceAgentConversationState(
+            createDescriptor(id!, rootPath!),
+            null
+          )
+        ),
+      EMPTY_WORKSPACE_AGENT_SESSION_COLLECTION
+    )
+    collection = selectWorkspaceAgentSession(collection, 'agent-1')
+    collection = removeWorkspaceAgentSession(collection, 'agent-1')
+
+    expect(
+      getWorkspaceAgentSessions(collection, '/workspace/one').activeSessionId
+    ).toBe('agent-3')
+    expect(
+      getWorkspaceAgentSessions(collection, '/workspace/two').activeSessionId
+    ).toBe('agent-2')
+  })
+
   test('clears only the matching session config request after an update', () => {
     let collection = addWorkspaceAgentSession(
       addWorkspaceAgentSession(
@@ -155,6 +218,7 @@ function createDescriptor(
 ) {
   return {
     id,
+    agentSessionId: `acp-${id}`,
     agentId: 'bundled-codex',
     title: 'Codex',
     workspaceRootPath,

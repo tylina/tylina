@@ -3,6 +3,7 @@ import { cp, mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:
 import { dirname, join, posix, win32 } from 'node:path'
 
 import type {
+  WorkspaceHistoryAgentEditReference,
   WorkspaceHistoryEntry,
   WorkspaceHistoryRecordRequest
 } from '../../shared/workspace-history'
@@ -11,6 +12,7 @@ import {
   WORKSPACE_HISTORY_MAX_PATH_BYTES,
   WORKSPACE_HISTORY_MAX_SNAPSHOT_BYTES
 } from '../../shared/workspace-history'
+import { normalizeWorkspaceAgentId } from '../../shared/workspace-agent'
 
 const HISTORY_SNAPSHOT_VERSION = 2
 const HISTORY_OBJECT_HASH_PATTERN = /^[a-f0-9]{64}$/u
@@ -85,9 +87,13 @@ export function normalizeWorkspaceHistorySnapshot(
 ): (WorkspaceHistoryRecordRequest & { rootPath: string; mainFilePath: string }) | null {
   const rootPath = normalizeRootPath(request.rootPath)
   const mainFilePath = normalizeWorkspaceHistoryPath(rootPath, request.mainFilePath)
+  const agentEdit = request.agentEdit && rootPath
+    ? normalizeWorkspaceHistoryAgentEditReference(request.agentEdit, rootPath)
+    : null
   if (
     !rootPath ||
     !mainFilePath ||
+    (request.agentEdit !== undefined && !agentEdit) ||
     !Number.isInteger(request.sourceRevision) ||
     request.sourceRevision < 0 ||
     !request.files ||
@@ -117,8 +123,26 @@ export function normalizeWorkspaceHistorySnapshot(
     mainFilePath,
     sourceRevision: request.sourceRevision,
     files,
-    ...(request.mode === 'checkpoint' ? { mode: 'checkpoint' as const } : {})
+    ...(request.mode === 'checkpoint' ? { mode: 'checkpoint' as const } : {}),
+    ...(agentEdit ? { agentEdit } : {})
   }
+}
+
+export function normalizeWorkspaceHistoryAgentEditReference(
+  value: unknown,
+  rootPath: string
+): WorkspaceHistoryAgentEditReference | null {
+  if (!value || typeof value !== 'object') return null
+  const reference = value as Partial<WorkspaceHistoryAgentEditReference>
+  const agentId = normalizeWorkspaceAgentId(reference.agentId)
+  const agentSessionId = normalizeWorkspaceAgentId(reference.agentSessionId)
+  const toolCallId = normalizeWorkspaceAgentId(reference.toolCallId)
+  const filePath = typeof reference.filePath === 'string'
+    ? normalizeWorkspaceHistoryPath(rootPath, reference.filePath)
+    : null
+  return agentId && agentSessionId && toolCallId && filePath
+    ? { agentId, agentSessionId, toolCallId, filePath }
+    : null
 }
 
 export function createWorkspaceHistoryContentHash(

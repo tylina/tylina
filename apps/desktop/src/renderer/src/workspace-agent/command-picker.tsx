@@ -26,8 +26,7 @@ export function useWorkspaceAgentCommandPicker({
   prompt,
   disabled,
   inputRef,
-  setPrompt,
-  onOpen
+  setPrompt
 }: {
   sessionId: string | null
   commands: WorkspaceAgentCommand[]
@@ -35,7 +34,6 @@ export function useWorkspaceAgentCommandPicker({
   disabled: boolean
   inputRef: RefObject<HTMLTextAreaElement | null>
   setPrompt(prompt: string): void
-  onOpen(): void
 }) {
   const [dismissedPrompt, setDismissedPrompt] = useState<string | null>(null)
   const [activeIndex, setActiveIndex] = useState(0)
@@ -49,11 +47,6 @@ export function useWorkspaceAgentCommandPicker({
     commands.length > 0 &&
     query !== null &&
     dismissedPrompt !== prompt
-  const canOpen =
-    !disabled &&
-    commands.length > 0 &&
-    (prompt.trim().length === 0 || query !== null)
-
   useEffect(() => {
     setDismissedPrompt(null)
     setActiveIndex(0)
@@ -74,7 +67,6 @@ export function useWorkspaceAgentCommandPicker({
       if (!(target instanceof Element)) return
       if (
         target.closest('[data-agent-command-picker]') ||
-        target.closest('[data-agent-command-trigger]') ||
         target === inputRef.current
       ) {
         return
@@ -90,14 +82,6 @@ export function useWorkspaceAgentCommandPicker({
     setDismissedPrompt(`/${command.name} `)
     window.requestAnimationFrame(() => inputRef.current?.focus())
   }, [inputRef, setPrompt])
-
-  const open = useCallback(() => {
-    if (!canOpen) return
-    onOpen()
-    setDismissedPrompt(null)
-    if (prompt.trim().length === 0) setPrompt('/')
-    window.requestAnimationFrame(() => inputRef.current?.focus())
-  }, [canOpen, inputRef, onOpen, prompt, setPrompt])
 
   const trackPrompt = useCallback((value: string) => {
     if (value !== dismissedPrompt) setDismissedPrompt(null)
@@ -155,11 +139,9 @@ export function useWorkspaceAgentCommandPicker({
     activeOptionId: filteredCommands[activeIndex]
       ? `${COMMAND_PICKER_ID}-option-${activeIndex}`
       : undefined,
-    canOpen,
     filteredCommands,
     handlePromptKeyDown,
     isOpen,
-    open,
     pickerId: COMMAND_PICKER_ID,
     selectCommand,
     setActiveIndex,

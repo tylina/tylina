@@ -7,6 +7,7 @@ import {
 } from '@tabler/icons-react'
 import {
   useEffect,
+  useLayoutEffect,
   useRef
 } from 'react'
 import type { JSX } from 'react'
@@ -39,15 +40,13 @@ export function WorkspaceAgentPicker({
   const closeRef = useRef<HTMLButtonElement>(null)
   const agents = state.catalog?.agents ?? []
 
-  useEffect(() => {
-    window.requestAnimationFrame(() => {
-      const defaultButton = defaultAgentId
-        ? getAgentButtons(frameRef.current).find(
-            (button) => button.dataset.agentId === defaultAgentId
-          )
-        : null
-      ;(defaultButton ?? closeRef.current)?.focus()
-    })
+  useLayoutEffect(() => {
+    const defaultButton = defaultAgentId
+      ? getAgentButtons(frameRef.current).find(
+          (button) => button.dataset.agentId === defaultAgentId
+        )
+      : null
+    ;(defaultButton ?? closeRef.current)?.focus()
   }, [defaultAgentId])
 
   useEffect(() => {
@@ -96,7 +95,7 @@ export function WorkspaceAgentPicker({
     >
       <header>
         <span className="workspaceAgentPickerMark" aria-hidden="true">
-          <IconSparkles size={16} stroke={1.75} />
+          <IconSparkles size={15} stroke={1.75} />
         </span>
         <span>
           <strong id="workspace-agent-picker-title">
@@ -107,6 +106,7 @@ export function WorkspaceAgentPicker({
         <button
           type="button"
           className="workspaceAgentPickerRefresh"
+          data-loading={state.status === 'loading' ? 'true' : undefined}
           aria-label={t('agent.refreshAgents')}
           title={t('agent.refreshAgents')}
           disabled={state.status === 'loading' || isStarting}
@@ -149,13 +149,6 @@ export function WorkspaceAgentPicker({
           </div>
         ) : null}
       </div>
-
-      <footer>
-        <span>{t('agent.discoveryDoesNotRun')}</span>
-        {state.status === 'loading' && agents.length > 0 ? (
-          <small>{t('agent.refreshingAgents')}</small>
-        ) : null}
-      </footer>
     </div>
   )
 }
@@ -181,10 +174,10 @@ function AgentChoice({
       onClick={() => onSelect(agent.id)}
     >
       <span className="workspaceAgentPickerChoiceIcon" aria-hidden="true">
-        <IconRobot size={17} stroke={1.65} />
+        <IconRobot size={15} stroke={1.65} />
       </span>
       <span className="workspaceAgentPickerChoiceText">
-        <span>
+        <span className="workspaceAgentPickerChoiceTitle">
           <strong>{agent.name}</strong>
           <small>
             {t(agent.source === 'bundled'
@@ -193,16 +186,15 @@ function AgentChoice({
                 ? 'agent.catalogConfigured'
                 : 'agent.catalogDetected')}
           </small>
-          {isDefault ? (
-            <small className="workspaceAgentPickerDefault">
-              <IconCheck size={11} stroke={2} aria-hidden="true" />
-              {t('agent.catalogDefault')}
-            </small>
-          ) : null}
         </span>
         {agent.description ? <p>{agent.description}</p> : null}
-        {agent.launchHint ? <code>{agent.launchHint}</code> : null}
       </span>
+      {isDefault ? (
+        <small className="workspaceAgentPickerDefault">
+          <IconCheck size={11} stroke={2} aria-hidden="true" />
+          {t('agent.catalogDefault')}
+        </small>
+      ) : null}
     </button>
   )
 }

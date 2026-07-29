@@ -12,38 +12,6 @@
   margin-bottom: 0;
 }
 
-.workspaceAgentCommandTrigger {
-  display: inline-grid;
-  width: 24px;
-  height: 24px;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  border-radius: 6px;
-  color: var(--tylina-text-muted);
-  font: inherit;
-  font-size: 15px;
-  line-height: 1;
-  background: transparent;
-  cursor: pointer;
-}
-
-.workspaceAgentCommandTrigger:hover:not(:disabled),
-.workspaceAgentCommandTrigger[aria-expanded='true'] {
-  color: var(--tylina-accent);
-  background: color-mix(in srgb, var(--tylina-accent) 8%, transparent);
-}
-
-.workspaceAgentCommandTrigger:disabled {
-  color: var(--tylina-text-faint);
-  cursor: default;
-}
-
-.workspaceAgentCommandTrigger:focus-visible {
-  outline: 1px solid var(--tylina-border-focus);
-  outline-offset: 1px;
-}
-
 .workspaceAgentCommandPicker {
   position: absolute;
   z-index: 12;

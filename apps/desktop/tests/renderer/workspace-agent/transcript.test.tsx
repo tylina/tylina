@@ -90,13 +90,13 @@ describe('AgentTranscriptItem', () => {
     )).toHaveLength(1)
   })
 
-  test('keeps the active thought as plain streaming text inside its group', () => {
+  test('renders Markdown in the active streaming thought', () => {
     const container = renderElement(
       <AgentTranscript
         status="running"
         items={[
           thought('thought-1', 'Finished reasoning'),
-          thought('thought-2', '**Partial reasoning')
+          thought('thought-2', '**Partial reasoning**')
         ]}
         onRespondPermission={vi.fn()}
       />
@@ -108,8 +108,9 @@ describe('AgentTranscriptItem', () => {
     expect(activity?.querySelectorAll(
       '.workspaceAgentMarkdown[data-streaming="true"]'
     )).toHaveLength(1)
-    expect(activity?.querySelector('.workspaceAgentActivityBody strong')).toBeNull()
-    expect(activity?.textContent).toContain('**Partial reasoning')
+    expect(activity?.querySelector(
+      '.workspaceAgentActivityBody strong'
+    )?.textContent).toBe('Partial reasoning')
   })
 
   test('closes an active process only after the Agent turn settles', () => {

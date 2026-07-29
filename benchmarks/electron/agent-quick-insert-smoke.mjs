@@ -20,6 +20,7 @@ import {
   evaluateCdp,
   waitForCdpValue
 } from './cdp-client.mjs'
+import { reviewWorkspaceAgentPicker } from './agent-picker-review.mjs'
 import { formatElectronFailureOutput } from './failure-output.mjs'
 
 const repoRootPath = getBenchmarkRepoRootPath()
@@ -45,6 +46,7 @@ const screenshotPrefix =
   join(tmpdir(), `tylina-agent-quick-insert-${process.pid}`)
 const paletteScreenshotPath = `${screenshotPrefix}-palette.png`
 const agentScreenshotPath = `${screenshotPrefix}-agent.png`
+const agentPickerScreenshotPath = `${screenshotPrefix}-agent-picker.png`
 const transcriptScreenshotPath = `${screenshotPrefix}-transcript.png`
 const sessionsScreenshotPath = `${screenshotPrefix}-sessions.png`
 const sessionHistoryScreenshotPath = `${screenshotPrefix}-session-history.png`
@@ -266,6 +268,10 @@ try {
   })()`)
   assertAgentLayout(agentLayout)
   await captureScreenshot(client, agentScreenshotPath)
+  const agentPickerLayout = await reviewWorkspaceAgentPicker({
+    client,
+    screenshotPath: agentPickerScreenshotPath
+  })
   const appendedPromptText = '补充验收内容'
   await client.send('Input.insertText', { text: appendedPromptText })
   await waitForCdpValue(
@@ -540,11 +546,39 @@ try {
     client,
     `document.querySelector('[data-agent-usage-trigger]')?.click()`
   )
-  await evaluateCdp(client, `(() => {
-    const link = document.querySelector(
-      '.workspaceAgentMessage[data-role="agent"] a[href="main.typ"]'
+  const transcriptLinks = await evaluateCdp(client, `(() => {
+    const links = [...document.querySelectorAll(
+      '.workspaceAgentMessage[data-role="agent"] a'
+    )]
+    return links.map((link) => ({
+      href: link.getAttribute('href'),
+      label: link.textContent?.trim() ?? ''
+    }))
+  })()`)
+  const locatedTranscriptLink = await evaluateCdp(client, `(() => {
+    const link = [...document.querySelectorAll(
+      '.workspaceAgentMessage[data-role="agent"] a'
+    )].find((candidate) =>
+      candidate.getAttribute('href') === 'main.typ' &&
+      candidate.textContent?.trim() === 'main.typ'
     )
+    if (!link) return false
     link?.scrollIntoView({ block: 'center' })
+    return true
+  })()`)
+  if (!locatedTranscriptLink) {
+    throw new Error(
+      `Missing Agent workspace link: ${JSON.stringify(transcriptLinks)}`
+    )
+  }
+  await delay(100)
+  await evaluateCdp(client, `(() => {
+    const link = [...document.querySelectorAll(
+      '.workspaceAgentMessage[data-role="agent"] a'
+    )].find((candidate) =>
+      candidate.getAttribute('href') === 'main.typ' &&
+      candidate.textContent?.trim() === 'main.typ'
+    )
     link?.click()
   })()`)
   await waitForCdpValue(
@@ -620,6 +654,7 @@ try {
   console.log(JSON.stringify({
     palette: paletteLayout,
     agent: agentLayout,
+    agentPicker: agentPickerLayout,
     transcript: transcriptLayout,
     history: historyLayout,
     sessions: sessionMenuLayout,
@@ -630,6 +665,7 @@ try {
     screenshots: {
       palette: paletteScreenshotPath,
       agent: agentScreenshotPath,
+      agentPicker: agentPickerScreenshotPath,
       transcript: transcriptScreenshotPath,
       history: historyScreenshotPath,
       sessions: sessionsScreenshotPath,

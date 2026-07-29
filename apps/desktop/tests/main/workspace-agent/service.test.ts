@@ -29,6 +29,7 @@ describe('workspace agent service', () => {
     })
 
     expect(descriptor).toMatchObject({
+      agentSessionId: 'acp-session',
       workspaceRootPath,
       cwd: workspaceRootPath,
       agentName: 'Codex',
@@ -786,6 +787,7 @@ describe('workspace agent service', () => {
     expect(response).toMatchObject({
       status: 'restored',
       descriptor: {
+        agentSessionId: 'stored-session',
         title: 'Previous work',
         restoration: { mode: 'loaded', truncated: false }
       },
