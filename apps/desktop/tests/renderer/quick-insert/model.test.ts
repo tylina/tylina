@@ -138,6 +138,7 @@ describe('quick insert model', () => {
 
     expect(groups.map((group) => group.category)).toEqual(['ai'])
     expect(groups[0].items.map((item) => item.id)).toEqual([
+      'agent-skill-write-math-proof',
       'agent-skill-review-math-proof'
     ])
   })

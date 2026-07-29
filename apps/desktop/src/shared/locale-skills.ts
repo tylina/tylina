@@ -50,6 +50,11 @@ export const SKILLS_EN = {
     'Turn source material into concise, navigable notes.',
   'agent.skill.organize-notes.prompt':
     'Organize this material into clear notes with a useful hierarchy. ',
+  'agent.skill.typst-authoring.title': 'Author a Typst document',
+  'agent.skill.typst-authoring.description':
+    'Create maintainable semantic source, reusable styling, and verified layout.',
+  'agent.skill.typst-authoring.prompt':
+    'Create or refactor a maintainable Typst document for this purpose: ',
   'agent.skill.write-report.title': 'Write a report',
   'agent.skill.write-report.description':
     'Draft or improve a structured, evidence-aware report.',
@@ -80,11 +85,21 @@ export const SKILLS_EN = {
     'Check claims, evidence, structure, terminology, and presentation.',
   'agent.skill.review-academic.prompt':
     'Review this academic writing and propose focused, evidence-aware improvements. ',
+  'agent.skill.write-math-proof.title': 'Write math and proofs',
+  'agent.skill.write-math-proof.description':
+    'Draft checkable reasoning with explicit assumptions and consistent notation.',
+  'agent.skill.write-math-proof.prompt':
+    'Draft or improve the mathematical statement, derivation, theorem, or proof: ',
   'agent.skill.review-math-proof.title': 'Review math and proofs',
   'agent.skill.review-math-proof.description':
     'Check correctness, assumptions, notation, and explanatory clarity.',
   'agent.skill.review-math-proof.prompt':
     'Review the mathematical reasoning and improve any incorrect or unclear parts. ',
+  'agent.skill.build-table.title': 'Build a table',
+  'agent.skill.build-table.description':
+    'Turn supplied data into a semantic, accurate, and readable table.',
+  'agent.skill.build-table.prompt':
+    'Create a semantic table from this data and comparison goal: ',
   'agent.skill.clarify-table.title': 'Clarify table data',
   'agent.skill.clarify-table.description':
     'Clean labels, grouping, alignment, and data presentation.',
@@ -142,6 +157,10 @@ export const SKILLS_ZH: Record<SkillsTranslationKey, string> = {
   'agent.skill.organize-notes.title': '整理笔记',
   'agent.skill.organize-notes.description': '把原始资料整理成简洁、易于浏览的笔记。',
   'agent.skill.organize-notes.prompt': '把这些内容整理成层次清晰、方便查阅的笔记：',
+  'agent.skill.typst-authoring.title': '创作 Typst 文档',
+  'agent.skill.typst-authoring.description':
+    '创建可维护的语义源码、可复用样式和经过验证的版式。',
+  'agent.skill.typst-authoring.prompt': '为以下目的创建或重构可维护的 Typst 文档：',
   'agent.skill.write-report.title': '撰写报告',
   'agent.skill.write-report.description': '起草或改进结构清晰、重视依据的报告。',
   'agent.skill.write-report.prompt': '为以下目标和读者撰写一份完整报告：',
@@ -162,9 +181,16 @@ export const SKILLS_ZH: Record<SkillsTranslationKey, string> = {
   'agent.skill.review-academic.title': '审阅学术写作',
   'agent.skill.review-academic.description': '检查论点、证据、结构、术语与读者呈现。',
   'agent.skill.review-academic.prompt': '审阅这些学术内容，并提出聚焦且有依据的改进：',
+  'agent.skill.write-math-proof.title': '撰写数学与证明',
+  'agent.skill.write-math-proof.description':
+    '用明确的前提、一致的记号和可检查的步骤撰写推理。',
+  'agent.skill.write-math-proof.prompt': '撰写或改进以下数学陈述、推导、定理或证明：',
   'agent.skill.review-math-proof.title': '审阅数学与证明',
   'agent.skill.review-math-proof.description': '检查正确性、前提、记号一致性与解释清晰度。',
   'agent.skill.review-math-proof.prompt': '审阅这些数学推理，并改进不正确或不清楚的部分：',
+  'agent.skill.build-table.title': '创建表格',
+  'agent.skill.build-table.description': '把给定数据组织成语义清楚、准确且易读的表格。',
+  'agent.skill.build-table.prompt': '根据这些数据和比较目标创建语义表格：',
   'agent.skill.clarify-table.title': '整理表格数据',
   'agent.skill.clarify-table.description': '改善标签、分组、对齐方式与数据呈现。',
   'agent.skill.clarify-table.prompt': '在保留数据与含义的前提下整理并澄清这个表格：',

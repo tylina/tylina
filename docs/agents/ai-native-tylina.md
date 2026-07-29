@@ -219,18 +219,33 @@ Agent 可以根据当前文档推荐 Skill，
 
 Skills 内容遵守以下边界：
 
-- 一个可复用的 Typst 核心 Skill 提供语法、样式、表格、论文、转换、package、调试和性能参考；
-  Touying、论文、定理证明、表格、报告和作业等领域 Skill 组合核心能力，不复制互相漂移的 Typst 基础说明。
+- 一个可复用的 Typst 核心 Skill 提供语法、样式、表格、论文、转换、package、
+  调试和性能参考；
+  Touying、论文、定理证明、表格、报告和作业等领域 Skill 组合核心能力，
+  不复制互相漂移的 Typst 基础说明。
 - 内置任务入口组合共享 Typst core、目标类型与一种 workflow；
   review 不默认修改，source 修改后做真实 validation，
   visual 再按 summary、overview、目标页 PNG 复核，diagnostic 只使用结构化 diagnostics。
-- 使用 progressive loading；入口只做任务路由，按需读取对应 reference、template、fixture 或 workflow。
+- 使用 progressive loading；
+  入口只做任务路由，按需读取对应 reference、template、fixture 或 workflow。
 - package recipe 绑定经过真实编译验证的 Typst 和 package 版本，并保留来源；
   在线 catalog 更新不能静默改变已有工作区的可复现结果。
 - 涉及布局的 Skill 必须完成真实编译和页面图像复核；
   编译成功不能替代 overflow、碰撞、对比度、缺失元素和跨页节奏检查。
 - 安装的 Skill 只能声明所需工具、网络、文件与修改范围；
   Tylina 根据来源、签名或内容变化重新评估信任，不能把说明文本当成天然安全代码。
+
+当前内置 catalog 显式区分创作与审阅：
+通用 Typst 创作、数学证明创作和语义表格创建不再由对应的 review/clarify 入口代替。
+选择 Skill 后，共享 composer 只组合当前 target、一个 validation workflow，
+以及该领域需要的 reference。
+空白文档的创作类 Skill 才加入只读 template discovery；
+不能把未初始化的模板描述成已经写入 workspace。
+
+Touying 空白演示的当前 recipe 由真实 fixture 固定到 Typst 0.15 和
+`@preview/touying:0.7.4`，覆盖 heading slides、`#pause`、`#speaker-note`、
+分页、source mapping 与 selection boxes。
+已有 workspace 的 import 和 theme 始终优先，不能因为 catalog 或 reference 更新而静默升级。
 
 ### 会话资料库
 

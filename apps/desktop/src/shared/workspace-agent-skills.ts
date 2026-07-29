@@ -1,15 +1,23 @@
+import {
+  createWorkspaceAgentSkillReferenceGuidance,
+  type WorkspaceAgentSkillReferenceId
+} from './workspace-agent-skill-guidance'
+
 export const WORKSPACE_AGENT_SKILL_IDS = [
   'continue-writing',
   'improve-writing',
   'summarize-content',
   'organize-notes',
+  'typst-authoring',
   'write-report',
   'write-academic-paper',
   'write-assignment',
   'touying-slides',
   'typst-diagnostics',
   'review-academic',
+  'write-math-proof',
   'review-math-proof',
+  'build-table',
   'clarify-table'
 ] as const
 
@@ -43,6 +51,7 @@ type WorkspaceAgentSkillWorkflow =
 
 interface WorkspaceAgentSkillDefinition {
   workflow: WorkspaceAgentSkillWorkflow
+  references: readonly WorkspaceAgentSkillReferenceId[]
   task: string
 }
 
@@ -95,6 +104,7 @@ const SKILL_DEFINITIONS: Record<
 > = {
   'continue-writing': {
     workflow: 'source',
+    references: [],
     task: [
       'Continue writing from the user-selected insertion point.',
       'Match the surrounding document’s purpose, voice, terminology, and Typst structure,',
@@ -103,6 +113,7 @@ const SKILL_DEFINITIONS: Record<
   },
   'improve-writing': {
     workflow: 'source',
+    references: [],
     task: [
       'Improve the selected or current writing for clarity, flow, grammar, and tone.',
       'Preserve the author’s meaning, labels, references, and valid Typst structure,',
@@ -111,6 +122,7 @@ const SKILL_DEFINITIONS: Record<
   },
   'summarize-content': {
     workflow: 'review',
+    references: [],
     task: [
       'Summarize the target into a concise, accurate account of its main ideas,',
       'important evidence, decisions, and open questions.',
@@ -119,14 +131,25 @@ const SKILL_DEFINITIONS: Record<
   },
   'organize-notes': {
     workflow: 'source',
+    references: ['typst-authoring', 'notes'],
     task: [
       'Organize the material into concise, navigable notes.',
       'Preserve important facts, make the hierarchy explicit, and use native semantic',
       'Typst structures that remain accessible and easy to edit.'
     ].join(' ')
   },
+  'typst-authoring': {
+    workflow: 'visual',
+    references: ['template-discovery', 'typst-authoring'],
+    task: [
+      'Create or refactor a maintainable Typst document for the requested purpose.',
+      'Preserve the workspace’s established document model and resources, and keep',
+      'content structure, reusable styling, and one-off layout decisions distinguishable.'
+    ].join(' ')
+  },
   'write-report': {
     workflow: 'visual',
+    references: ['template-discovery', 'typst-authoring', 'report-writing'],
     task: [
       'Create or improve a coherent report for the stated purpose and audience.',
       'Use an evidence-aware section structure, distinguish findings from interpretation,',
@@ -135,6 +158,11 @@ const SKILL_DEFINITIONS: Record<
   },
   'write-academic-paper': {
     workflow: 'visual',
+    references: [
+      'template-discovery',
+      'typst-authoring',
+      'academic-writing'
+    ],
     task: [
       'Create or improve an academic paper around the intended contribution and audience.',
       'Keep claims aligned with supplied evidence, preserve labels and references, and',
@@ -144,6 +172,11 @@ const SKILL_DEFINITIONS: Record<
   },
   'write-assignment': {
     workflow: 'visual',
+    references: [
+      'template-discovery',
+      'typst-authoring',
+      'assignment-writing'
+    ],
     task: [
       'Create or improve a course assignment for the stated learner level and objectives.',
       'Preserve required questions, constraints, rubrics, and provided facts; clearly',
@@ -153,6 +186,7 @@ const SKILL_DEFINITIONS: Record<
   },
   'touying-slides': {
     workflow: 'visual',
+    references: ['template-discovery', 'touying'],
     task: [
       'Create or improve a Touying presentation.',
       'Inspect the existing Touying import, exact package version, theme, aspect ratio,',
@@ -163,6 +197,7 @@ const SKILL_DEFINITIONS: Record<
   },
   'typst-diagnostics': {
     workflow: 'diagnostic',
+    references: [],
     task: [
       'Diagnose the current document with real Typst or Tinymist evidence.',
       'Explain the provider or source boundary that owns each relevant failure and avoid',
@@ -171,6 +206,7 @@ const SKILL_DEFINITIONS: Record<
   },
   'review-academic': {
     workflow: 'review',
+    references: ['academic-writing'],
     task: [
       'Review academic writing for claim clarity, evidence, structure, terminology,',
       'citation support, and reader-facing presentation.',
@@ -178,8 +214,18 @@ const SKILL_DEFINITIONS: Record<
       'intended contribution.'
     ].join(' ')
   },
+  'write-math-proof': {
+    workflow: 'visual',
+    references: ['math-proof', 'theorion'],
+    task: [
+      'Draft or improve the requested mathematical statement, derivation, theorem,',
+      'or proof while preserving the intended claim and established notation.',
+      'Make dependencies and proof structure explicit, and typeset the result semantically.'
+    ].join(' ')
+  },
   'review-math-proof': {
     workflow: 'review',
+    references: ['math-proof'],
     task: [
       'Review mathematical statements, derivations, theorems, or proofs for correctness,',
       'missing assumptions, notation consistency, references, and explanatory clarity.',
@@ -187,8 +233,18 @@ const SKILL_DEFINITIONS: Record<
       'counterexample and distinguish mathematical corrections from typesetting changes.'
     ].join(' ')
   },
+  'build-table': {
+    workflow: 'visual',
+    references: ['tables'],
+    task: [
+      'Create a semantic table from the supplied data and the user’s intended comparison.',
+      'Choose columns, grouping, headers, alignment, caption, and labels from the actual',
+      'data and reading task while preserving every value and its meaning.'
+    ].join(' ')
+  },
   'clarify-table': {
     workflow: 'visual',
+    references: ['tables'],
     task: [
       'Clean and clarify tabular information while preserving its data and meaning.',
       'Use a semantic table for related data rather than a layout grid, preserve headers,',
@@ -248,6 +304,10 @@ export function createWorkspaceAgentSkillInstruction(
     TARGET_GUIDANCE[invocation.target],
     TYPST_CORE_GUIDANCE,
     WORKFLOW_GUIDANCE[definition.workflow],
+    ...createWorkspaceAgentSkillReferenceGuidance({
+      references: definition.references,
+      target: invocation.target
+    }),
     definition.task,
     [
       'The user-visible prompt remains authoritative.',

@@ -715,8 +715,11 @@ function assertPaletteLayout(layout) {
     layout.paletteOverflowX > 1 ||
     layout.resultsOverflowX > 1 ||
     layout.groupOverflowX > 1 ||
-    layout.skillCount < 4 ||
+    layout.skillCount < 15 ||
     !layout.skillIds.includes('continue-writing') ||
+    !layout.skillIds.includes('typst-authoring') ||
+    !layout.skillIds.includes('write-math-proof') ||
+    !layout.skillIds.includes('build-table') ||
     layout.skillOverflowX.some((overflow) => overflow > 1) ||
     !layout.genericLabel ||
     !layout.continueLabel

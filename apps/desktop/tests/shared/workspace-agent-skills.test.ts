@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 
 import {
+  WORKSPACE_AGENT_SKILL_IDS,
   createWorkspaceAgentSkillInstruction,
   normalizeWorkspaceAgentSkillInvocation
 } from '../../src/shared/workspace-agent-skills'
@@ -42,6 +43,27 @@ describe('workspace Agent built-in Skills', () => {
     })).toEqual({
       id: 'write-assignment',
       target: 'document'
+    })
+    expect(normalizeWorkspaceAgentSkillInvocation({
+      id: 'typst-authoring',
+      target: 'blank'
+    })).toEqual({
+      id: 'typst-authoring',
+      target: 'blank'
+    })
+    expect(normalizeWorkspaceAgentSkillInvocation({
+      id: 'write-math-proof',
+      target: 'insertion'
+    })).toEqual({
+      id: 'write-math-proof',
+      target: 'insertion'
+    })
+    expect(normalizeWorkspaceAgentSkillInvocation({
+      id: 'build-table',
+      target: 'selection'
+    })).toEqual({
+      id: 'build-table',
+      target: 'selection'
     })
   })
 
@@ -115,5 +137,77 @@ describe('workspace Agent built-in Skills', () => {
     expect(createWorkspaceAgentSkillInstruction(assignment!)).toContain(
       'distinguish the assignment prompt from the answer'
     )
+  })
+
+  test('loads only the selected domain references', () => {
+    const slides = createWorkspaceAgentSkillInstruction({
+      id: 'touying-slides',
+      target: 'blank'
+    })
+    expect(slides).toContain('tylina_list_templates')
+    expect(slides).toContain('@preview/touying:0.7.4')
+    expect(slides).toContain('https://typst.app/universe/package/touying/')
+    expect(slides).not.toContain('BibLaTeX')
+    expect(slides).not.toContain('table.header')
+
+    const paper = createWorkspaceAgentSkillInstruction({
+      id: 'write-academic-paper',
+      target: 'blank'
+    })
+    expect(paper).toContain('tylina_list_templates')
+    expect(paper).toContain('BibLaTeX')
+    expect(paper).toContain('https://typst.app/docs/reference/model/bibliography/')
+    expect(paper).not.toContain('@preview/touying')
+
+    const selectedPaper = createWorkspaceAgentSkillInstruction({
+      id: 'write-academic-paper',
+      target: 'selection'
+    })
+    expect(selectedPaper).not.toContain('tylina_list_templates')
+    expect(selectedPaper).toContain('BibLaTeX')
+
+    const diagnostics = createWorkspaceAgentSkillInstruction({
+      id: 'typst-diagnostics',
+      target: 'document'
+    })
+    expect(diagnostics).not.toContain('tylina_list_templates')
+    expect(diagnostics).not.toContain('BibLaTeX')
+    expect(diagnostics).not.toContain('@preview/touying')
+  })
+
+  test('grounds creation Skills in semantic Typst and supplied evidence', () => {
+    const authoring = createWorkspaceAgentSkillInstruction({
+      id: 'typst-authoring',
+      target: 'blank'
+    })
+    expect(authoring).toContain('markup, code, and math modes')
+    expect(authoring).toContain('tylina_list_templates')
+    expect(authoring).toContain('https://typst.app/docs/reference/syntax/')
+
+    const proof = createWorkspaceAgentSkillInstruction({
+      id: 'write-math-proof',
+      target: 'insertion'
+    })
+    expect(proof).toContain('@preview/theorion:0.6.0')
+    expect(proof).toContain('#theorem[Title][Body] <label>')
+    expect(proof).toContain('Do not invent a missing argument')
+
+    const table = createWorkspaceAgentSkillInstruction({
+      id: 'build-table',
+      target: 'selection'
+    })
+    expect(table).toContain('table.header')
+    expect(table).toContain('Do not invent, interpolate, or silently aggregate values')
+    expect(table).toContain('https://typst.app/docs/guides/tables/')
+  })
+
+  test('keeps every target-specific instruction bounded', () => {
+    const targets = ['selection', 'insertion', 'document', 'blank'] as const
+    for (const id of WORKSPACE_AGENT_SKILL_IDS) {
+      for (const target of targets) {
+        const instruction = createWorkspaceAgentSkillInstruction({ id, target })
+        expect(instruction.length, `${id}/${target}`).toBeLessThanOrEqual(8_192)
+      }
+    }
   })
 })

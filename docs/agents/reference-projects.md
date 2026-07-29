@@ -169,10 +169,25 @@ selection 或 Document model。具体产品选择见 `product-decisions.md`。
 
 ### Agent Skills
 
-- [claude-skill-typst](https://github.com/lucifer1004/claude-skill-typst) 可参考一个 Typst 核心 Skill 如何按 syntax、styling、
-  tables、academic、conversion、package、debug 与 performance 拆分 progressive references；
+- [Typst syntax](https://typst.app/docs/reference/syntax/)、
+  [official package index](https://packages.typst.org/preview/index.json) 和各 package 的 Typst Universe 页面
+  是标准库与新 package recipe 的权威来源；
+  外部 Skill 只能帮助做任务路由，不能替代当前官方 API 与真实编译。
+- [llm-doc-skills Typst](https://github.com/alisonaquinas/llm-doc-skills/tree/main/skills/typst)
+  可参考紧凑的 intent router；
+  Tylina 也应只组合当前任务需要的 domain guidance，不能给每次 prompt 注入完整手册。
+- [claude-skill-typst](https://github.com/lucifer1004/claude-skill-typst)
+  可参考一个 Typst 核心 Skill 如何按 syntax、styling、tables、academic、conversion、package、
+  debug 与 performance 拆分 progressive references；
   其 package/API 索引和 HTML/PNG 双重验证思路有价值。
-- Touying 或其它 package 的领域 Skill 必须再对照官方仓库、Typst Universe 和 Tylina 的真实 sidecar fixture；
+- [typst-skills](https://github.com/apcamargo/typst-skills)
+  可参考 Typst 与 Touying 分域和本地 reference routing，
+  但大体积文档镜像、固定 CLI 与旧 package 版本不适合直接进入 Tylina prompt。
+- [tempos-typst-slides-skill](https://github.com/OrangeX4/tempos-slides/tree/main/skills/tempos-typst-slides-skill)
+  可参考 heading-driven slides、theme preservation、speaker notes 和逐页视觉复核；
+  其中跨文件的 package 版本必须重新对照 Universe，不能直接复制。
+- Touying 或其它 package 的领域 Skill 必须再对照官方仓库、Typst Universe
+  和 Tylina 的真实 sidecar fixture；
   参考 Skill 中的固定版本、CLI、文件布局和 Agent 专用脚本不能直接成为 Tylina contract。
 - 涉及排版的 Skill 先验证结构与 diagnostics，再用受限 PPI 的逐页 PNG 检查视觉结果；
   overview 只用于定位异常页，不能替代目标页的高分辨率复核。

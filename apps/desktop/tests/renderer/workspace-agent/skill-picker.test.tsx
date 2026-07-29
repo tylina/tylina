@@ -38,7 +38,19 @@ describe('workspace Agent Skill picker', () => {
       query: 'proof',
       target: 'selection',
       translate: (key) => translate('en', key)
-    }).map((skill) => skill.id)).toEqual(['review-math-proof'])
+    }).map((skill) => skill.id)).toEqual([
+      'write-math-proof',
+      'review-math-proof'
+    ])
+
+    expect(filterWorkspaceAgentSkills({
+      query: 'table',
+      target: 'selection',
+      translate: (key) => translate('en', key)
+    }).map((skill) => skill.id)).toEqual([
+      'build-table',
+      'clarify-table'
+    ])
 
     expect(filterWorkspaceAgentSkills({
       query: 'assignment',

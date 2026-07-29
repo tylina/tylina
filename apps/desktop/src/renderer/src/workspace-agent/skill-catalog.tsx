@@ -66,6 +66,13 @@ export const WORKSPACE_AGENT_SKILLS: WorkspaceAgentSkillPresentation[] = [{
   promptKey: 'agent.skill.organize-notes.prompt',
   rank: { blank: 0, insertion: 1, selection: 2, document: 2 }
 }, {
+  id: 'typst-authoring',
+  icon: 'writing',
+  titleKey: 'agent.skill.typst-authoring.title',
+  descriptionKey: 'agent.skill.typst-authoring.description',
+  promptKey: 'agent.skill.typst-authoring.prompt',
+  rank: { blank: 3, insertion: 7, selection: 7, document: 4 }
+}, {
   id: 'write-report',
   icon: 'report',
   titleKey: 'agent.skill.write-report.title',
@@ -108,12 +115,26 @@ export const WORKSPACE_AGENT_SKILLS: WorkspaceAgentSkillPresentation[] = [{
   promptKey: 'agent.skill.review-academic.prompt',
   rank: { blank: 6, insertion: 5, selection: 3, document: 3 }
 }, {
+  id: 'write-math-proof',
+  icon: 'math',
+  titleKey: 'agent.skill.write-math-proof.title',
+  descriptionKey: 'agent.skill.write-math-proof.description',
+  promptKey: 'agent.skill.write-math-proof.prompt',
+  rank: { blank: 6, insertion: 4, selection: 4, document: 7 }
+}, {
   id: 'review-math-proof',
   icon: 'math',
   titleKey: 'agent.skill.review-math-proof.title',
   descriptionKey: 'agent.skill.review-math-proof.description',
   promptKey: 'agent.skill.review-math-proof.prompt',
   rank: { blank: 7, insertion: 4, selection: 4, document: 7 }
+}, {
+  id: 'build-table',
+  icon: 'table',
+  titleKey: 'agent.skill.build-table.title',
+  descriptionKey: 'agent.skill.build-table.description',
+  promptKey: 'agent.skill.build-table.prompt',
+  rank: { blank: 5, insertion: 5, selection: 5, document: 6 }
 }, {
   id: 'clarify-table',
   icon: 'table',
