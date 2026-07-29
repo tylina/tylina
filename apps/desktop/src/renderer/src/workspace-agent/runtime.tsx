@@ -23,7 +23,6 @@ import { createWorkspacePathKey } from '../../../shared/workspace-path'
 import type {
   WorkspaceAgentApi,
   WorkspaceAgentPromptAttachment,
-  WorkspaceAgentSelectionAttachment,
   WorkspaceAgentSessionStatus
 } from '../../../shared/workspace-agent'
 import type {
@@ -43,6 +42,7 @@ import { WorkspaceAgentAttachmentPicker } from './attachment-picker'
 import {
   AgentComposerAttachment,
   createAttachmentKey,
+  formatInsertionLocation,
   formatSelectionLocation
 } from './attachment-ui'
 import { WorkspaceAgentDocumentContextPanel } from './document-context'
@@ -62,6 +62,10 @@ import {
   useWorkspaceAgentContextMention,
   WorkspaceAgentContextMentionPicker
 } from './context-mention'
+import {
+  useWorkspaceAgentContextRequest,
+  type WorkspaceAgentContextRequest
+} from './context-request'
 import {
   reduceWorkspaceAgentView
 } from './model'
@@ -100,13 +104,6 @@ import {
 import { WorkspaceAgentWelcome } from './welcome'
 
 const SCROLL_FOLLOW_THRESHOLD = 56
-
-export interface WorkspaceAgentContextRequest {
-  id: number
-  workspaceRootPath: string
-  attachment: WorkspaceAgentSelectionAttachment
-  skillId?: WorkspaceAgentSkillId | null
-}
 
 export function WorkspaceAgentSurface({
   api,
@@ -166,7 +163,6 @@ export function WorkspaceAgentSurface({
   })
   const [isAgentPickerOpen, setIsAgentPickerOpen] = useState(false)
   const [isSkillPickerOpen, setIsSkillPickerOpen] = useState(false)
-  const previousContextRequestRef = useRef(0)
   const previousNewConversationRequestRef = useRef(newConversationRequest)
   const transcriptRef = useRef<HTMLDivElement>(null)
   const transcriptSessionIdRef = useRef<string | null>(null)
@@ -278,46 +274,19 @@ export function WorkspaceAgentSurface({
     })
   }, [documentContextAttachments, setPromptAttachments])
 
-  useEffect(() => {
-    if (
-      !activeSessionId ||
-      !contextRequest ||
-      contextRequest.id === previousContextRequestRef.current
-    ) {
-      return
-    }
-    previousContextRequestRef.current = contextRequest.id
-    const sessionWorkspaceRootPath =
-      descriptor?.workspaceRootPath ?? workspaceRootPath
-    if (
-      createWorkspacePathKey(contextRequest.workspaceRootPath) !==
-      createWorkspacePathKey(sessionWorkspaceRootPath)
-    ) {
-      setLocalError(t('agent.attachmentWrongWorkspace'))
-      return
-    }
-    appendPromptAttachment(contextRequest.attachment)
-    if (contextRequest.skillId) {
-      const skillId = contextRequest.skillId
-      updateActiveSession((session) => ({
-        ...session,
-        promptSkillId: skillId,
-        prompt: session.prompt.trim().length === 0
-          ? t(getWorkspaceAgentSkill(skillId).promptKey)
-          : session.prompt
-      }))
-    }
-    setLocalError(null)
+  const focusPrompt = useCallback((): void => {
     window.requestAnimationFrame(() => promptRef.current?.focus())
-  }, [
+  }, [])
+  useWorkspaceAgentContextRequest({
     activeSessionId,
-    appendPromptAttachment,
     contextRequest,
-    descriptor?.workspaceRootPath,
-    t,
+    sessionWorkspaceRootPath:
+      descriptor?.workspaceRootPath ?? workspaceRootPath,
+    appendPromptAttachment,
     updateActiveSession,
-    workspaceRootPath
-  ])
+    setLocalError,
+    focusPrompt
+  })
 
   useEffect(() => {
     setIsAgentPickerOpen(false)
@@ -446,8 +415,13 @@ export function WorkspaceAgentSurface({
   const selectionAttachment = promptAttachments.find(
     (attachment) => attachment.kind === 'selection'
   ) ?? null
+  const insertionPointAttachment = promptAttachments.find(
+    (attachment) => attachment.kind === 'insertion-point'
+  ) ?? null
   const skillTarget: WorkspaceAgentSkillTarget = selectionAttachment
     ? 'selection'
+    : insertionPointAttachment
+      ? 'insertion'
     : sessionDocumentContext?.documentState === 'blank'
       ? 'blank'
       : 'document'
@@ -515,6 +489,11 @@ export function WorkspaceAgentSurface({
   const singleSelectionAttachment =
     promptAttachments.length === 1 &&
     promptAttachments[0]?.kind === 'selection'
+      ? promptAttachments[0]
+      : null
+  const singleInsertionPointAttachment =
+    promptAttachments.length === 1 &&
+    promptAttachments[0]?.kind === 'insertion-point'
       ? promptAttachments[0]
       : null
 
@@ -672,6 +651,9 @@ export function WorkspaceAgentSurface({
           <WorkspaceAgentWelcome
             selectionLocation={singleSelectionAttachment
               ? formatSelectionLocation(singleSelectionAttachment, t)
+              : null}
+            insertionLocation={singleInsertionPointAttachment
+              ? formatInsertionLocation(singleInsertionPointAttachment, t)
               : null}
             attachmentCount={promptAttachments.length}
             documentState={sessionDocumentContext?.documentState ?? 'unknown'}
@@ -912,6 +894,8 @@ export function WorkspaceAgentSurface({
               ? t('agent.draftWhileWorking')
               : singleSelectionAttachment
                 ? t('agent.selectionPromptPlaceholder')
+                : singleInsertionPointAttachment
+                  ? t('agent.insertionPromptPlaceholder')
                 : t('agent.promptPlaceholder')}
           onChange={(event) => {
             contextMention.trackSelection(

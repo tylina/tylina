@@ -118,9 +118,14 @@ export function isSameWorkspaceAgentAttachment(
   if (left.kind === 'workspace-entry' && right.kind === 'workspace-entry') {
     return left.entryKind === right.entryKind && left.path === right.path
   }
-  return left.kind === 'selection' &&
-    right.kind === 'selection' &&
+  if (left.kind === 'selection' && right.kind === 'selection') {
+    return left.filePath === right.filePath &&
+      left.startLine === right.startLine &&
+      left.endLine === right.endLine
+  }
+  return left.kind === 'insertion-point' &&
+    right.kind === 'insertion-point' &&
     left.filePath === right.filePath &&
-    left.startLine === right.startLine &&
-    left.endLine === right.endLine
+    left.line === right.line &&
+    left.column === right.column
 }

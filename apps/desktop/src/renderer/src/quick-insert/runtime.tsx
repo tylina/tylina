@@ -24,6 +24,7 @@ import {
   IconPackage,
   IconCopy,
   IconSearch,
+  IconSparkles,
   IconSquareRoot2,
   IconTable,
   IconTag,
@@ -40,6 +41,9 @@ import { markSourceLensOwnedPointerInteraction } from '../source-lens/owned-focu
 import { queryDocumentScrollTargetRects } from '../document/scroll'
 import { readActiveMonacoCaretViewportRect } from '../source-editor/monaco/active-editor-command'
 import { DocumentReuseBrowser } from './document-reuse-browser'
+import {
+  WorkspaceAgentSkillIcon
+} from '../workspace-agent/skill-catalog'
 import {
   createQuickInsertGroups,
   createQuickInsertItems,
@@ -87,7 +91,8 @@ const ICONS: Record<QuickInsertIcon, Icon> = {
   package: IconPackage,
   'document-settings': IconFileSettings,
   symbols: IconOmega,
-  reuse: IconCopy
+  reuse: IconCopy,
+  agent: IconSparkles
 }
 
 export interface QuickInsertRuntimeProps {
@@ -107,6 +112,10 @@ export interface QuickInsertRuntimeProps {
   sourceLensOwned: boolean
   activeSurface?: QuickInsertActiveSurface
   onInsertMarkup(command: InsertMarkupCommand): void
+  onRunAgentSkill?(skillId: Extract<
+    QuickInsertAction,
+    { kind: 'agent-skill' }
+  >['skillId']): boolean
 }
 
 export function QuickInsertRuntime({
@@ -119,7 +128,8 @@ export function QuickInsertRuntime({
   documentReuse,
   sourceLensOwned,
   activeSurface = 'document',
-  onInsertMarkup
+  onInsertMarkup,
+  onRunAgentSkill
 }: QuickInsertRuntimeProps): JSX.Element | null {
   const { locale, t } = useI18n()
   const [isOpen, setIsOpen] = useState(false)
@@ -140,7 +150,12 @@ export function QuickInsertRuntime({
     cancel: cancelDocumentReuse,
     insert: insertDocumentReuse
   } = documentReuse
-  const staticItems = useMemo(() => createQuickInsertItems(locale), [locale])
+  const staticItems = useMemo(
+    () => createQuickInsertItems(locale, {
+      includeAgentSkills: Boolean(onRunAgentSkill)
+    }),
+    [locale, onRunAgentSkill]
+  )
   const groups = useMemo(
     () => createQuickInsertGroups({ items: staticItems, query, invocation }),
     [invocation, query, staticItems]
@@ -251,6 +266,10 @@ export function QuickInsertRuntime({
       naturalSizeRef.current = null
       setPlacement(null)
       openDocumentReuse()
+      return
+    }
+    if (item.action.kind === 'agent-skill') {
+      if (onRunAgentSkill?.(item.action.skillId)) close(false)
       return
     }
     close()
@@ -369,6 +388,11 @@ export function QuickInsertRuntime({
               aria-label={group.label}
             >
               <h3>{group.label}</h3>
+              {group.category === 'ai' ? (
+                <small className="quickInsertGroupHint">
+                  {t('quickInsert.aiHint')}
+                </small>
+              ) : null}
               <div className="quickInsertItems">
                 {group.items.map((item) => {
                   const index = presentedItems.indexOf(item)
@@ -389,13 +413,36 @@ export function QuickInsertRuntime({
                       title={group.category === 'structure' ? undefined : item.label}
                       aria-selected={index === activeIndex}
                       data-active={index === activeIndex}
+                      data-agent-skill-id={
+                        item.action.kind === 'agent-skill'
+                          ? item.action.skillId
+                          : undefined
+                      }
                       onPointerMove={() => setActiveIndex(index)}
                       onClick={() => run(item)}
                     >
                       <span className="quickInsertItemIcon">
-                        {glyph ?? <ItemIcon size={18} stroke={1.65} aria-hidden="true" />}
+                        {item.skillIcon
+                          ? (
+                              <WorkspaceAgentSkillIcon
+                                name={item.skillIcon}
+                                size={18}
+                              />
+                            )
+                          : glyph ?? (
+                              <ItemIcon
+                                size={18}
+                                stroke={1.65}
+                                aria-hidden="true"
+                              />
+                            )}
                       </span>
-                      <strong>{item.label}</strong>
+                      {item.description ? (
+                        <span className="quickInsertItemText">
+                          <strong>{item.label}</strong>
+                          <small>{item.description}</small>
+                        </span>
+                      ) : <strong>{item.label}</strong>}
                     </button>
                   )
                 })}
@@ -502,7 +549,7 @@ function executeQuickInsertAction(
     symbolPalette.open()
     return
   }
-  if (action.kind === 'open-reuse') return
+  if (action.kind === 'open-reuse' || action.kind === 'agent-skill') return
   const tools = {
     math: visualTools.math,
     table: visualTools.table,

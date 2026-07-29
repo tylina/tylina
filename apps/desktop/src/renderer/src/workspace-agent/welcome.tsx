@@ -1,4 +1,5 @@
 import {
+  IconFilePlus,
   IconFilePencil,
   IconPaperclip,
   IconSparkles
@@ -27,12 +28,14 @@ interface PromptStarter {
 
 export function WorkspaceAgentWelcome({
   selectionLocation,
+  insertionLocation,
   attachmentCount,
   documentState,
   disabled,
   onUsePrompt
 }: {
   selectionLocation: string | null
+  insertionLocation: string | null
   attachmentCount: number
   documentState: WorkspaceAgentDocumentState
   disabled: boolean
@@ -40,9 +43,11 @@ export function WorkspaceAgentWelcome({
 }): JSX.Element {
   const { t } = useI18n()
   const hasSelection = selectionLocation !== null
+  const hasInsertion = insertionLocation !== null
   const hasAttachments = attachmentCount > 0
   const starters = createPromptStarters({
     hasSelection,
+    hasInsertion,
     documentState
   })
 
@@ -50,12 +55,20 @@ export function WorkspaceAgentWelcome({
     <div
       className="workspaceAgentWelcome"
       data-context={
-        hasSelection ? 'selection' : hasAttachments ? 'attachment' : undefined
+        hasSelection
+          ? 'selection'
+          : hasInsertion
+            ? 'insertion'
+            : hasAttachments
+              ? 'attachment'
+              : undefined
       }
     >
       <span className="workspaceAgentWelcomeIcon" aria-hidden="true">
         {hasSelection
           ? <IconFilePencil size={22} stroke={1.5} />
+          : hasInsertion
+            ? <IconFilePlus size={22} stroke={1.5} />
           : hasAttachments
             ? <IconPaperclip size={22} stroke={1.5} />
             : <IconSparkles size={22} stroke={1.5} />}
@@ -63,6 +76,8 @@ export function WorkspaceAgentWelcome({
       <strong>
         {hasSelection
           ? t('agent.selectionReadyTitle')
+          : hasInsertion
+            ? t('agent.insertionReadyTitle')
           : hasAttachments
             ? t('agent.attachmentsReadyTitle')
             : t('agent.emptyTitle')}
@@ -72,6 +87,10 @@ export function WorkspaceAgentWelcome({
           ? t('agent.selectionReadyDescription', {
               location: selectionLocation
             })
+          : hasInsertion
+            ? t('agent.insertionReadyDescription', {
+                location: insertionLocation
+              })
           : hasAttachments
             ? t('agent.attachmentsReadyDescription', {
                 count: attachmentCount
@@ -97,9 +116,11 @@ export function WorkspaceAgentWelcome({
 
 function createPromptStarters({
   hasSelection,
+  hasInsertion,
   documentState
 }: {
   hasSelection: boolean
+  hasInsertion: boolean
   documentState: WorkspaceAgentDocumentState
 }): PromptStarter[] {
   if (hasSelection) {
@@ -118,6 +139,25 @@ function createPromptStarters({
       labelKey: 'agent.starter.structureSelection',
       promptKey: 'agent.starter.structureSelectionPrompt',
       skillId: 'organize-notes'
+    }]
+  }
+
+  if (hasInsertion) {
+    return [{
+      id: 'continue-writing',
+      labelKey: 'agent.starter.continueHere',
+      promptKey: 'agent.skill.continue-writing.prompt',
+      skillId: 'continue-writing'
+    }, {
+      id: 'organize-notes-here',
+      labelKey: 'agent.starter.organizeHere',
+      promptKey: 'agent.skill.organize-notes.prompt',
+      skillId: 'organize-notes'
+    }, {
+      id: 'write-report-here',
+      labelKey: 'agent.starter.reportHere',
+      promptKey: 'agent.skill.write-report.prompt',
+      skillId: 'write-report'
     }]
   }
 

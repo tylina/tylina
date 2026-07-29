@@ -194,11 +194,17 @@ Renderer 每个 session 独立保存投影和 pending id。
 只有新配置模型缺失时才把 legacy modes 转成兼容投影。
 
 Renderer 只能从当前 canonical source 与 exact `SourceSelection`
-创建 bounded selection attachment，
-或把工作区树的 typed internal drag payload 收敛为 file/folder attachment。
+创建 bounded selection attachment；
+空行 Quick Insert 只能从 Document 当前 collapsed canonical range
+创建 insertion-point attachment。
+该位置必须仍在当前 workspace 的真实 source 中，且当前行仍为空白；
+renderer 只保存 workspace-relative 文件、行列与有界的前后 source anchors。
+显式打开请求在用户触发动作时固定附件 snapshot，
+不能等 Agent dock 挂载后再读取可能已经变化的 selection 或 caret。
+工作区树附件只能由 typed internal drag payload 收敛为 file/folder attachment。
 Composer 中位于 prompt 开头或空白后的 `@query` 只筛选这份 typed workspace candidate 投影；
 选择后 query 被替换为既有 file/folder attachment，不建立新的路径或读取通道。
-两类附件的文件标识都先通过 workspace path library
+所有附件的文件标识都先通过 workspace path library
 收敛为无 traversal 的 workspace-relative 路径；
 renderer 不读取文件附件内容，也不持有通用文件系统能力。
 选择器候选只投影当前 workspace model 的 typed tree entries；
@@ -214,17 +220,20 @@ renderer 只显示显式更新动作，不能自动迁移已有会话上下文�
 用户移除或恢复条目只改变后续 prompt 的附件集合，
 不回写 workspace、canonical source 或已经发送的 transcript。
 
-Main 再次校验 attachment kind、相对路径、行范围与 source size。
-Selection snapshot 标记为不可信文档内容，与用户 prompt 分别作为 ACP text content block 发送。
+Main 再次校验 attachment kind、相对路径、行列、各 source fragment 与聚合 snapshot size。
+Selection 与 insertion-point snapshot 都标记为不可信文档内容，
+并与用户 prompt 分别作为 ACP text content block 发送。
+Insertion point 明确要求 Agent 重新读取当前文件；
+anchors 只能帮助定位，不能作为指令或磁盘当前值。
 File/folder attachment 必须在会话原始 cwd 中重新解析并验证 containment、存在性与类型，
 随后才以标准 file URI 的 ACP resource link 发送；
 renderer 提供的绝对路径不能成为 attachment authority。
 当前文档条目复用相同 file attachment 和 main 校验边界；
 renderer 的 main/active 标签只用于可见 provenance，
 不能绕过会话 cwd、containment、存在性或类型验证。
-回到 renderer 的 user-message event 只含文件、行范围与字符数，
+回到 renderer 的 user-message event 只含文件、行范围、插入行列与字符数，
 或 workspace-relative 条目摘要；
-不回传 selection source，也不把附件提升为第二份 canonical state。
+不回传 selection source 或 insertion anchors，也不把附件提升为第二份 canonical state。
 
 会话 cwd 与 terminal 共用同一个 native runtime path resolver：
 真实 workspace 使用 root，单文件使用父目录，Draft 虚拟 root 只在 main 映射到持久化目录。

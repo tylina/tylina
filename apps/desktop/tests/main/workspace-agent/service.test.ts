@@ -113,6 +113,55 @@ describe('workspace agent service', () => {
     expect(JSON.stringify(userEvent)).not.toContain('Selected source')
   })
 
+  test('passes a validated insertion point without echoing its source anchors', async () => {
+    const fixture = createFixture()
+    const descriptor = await fixture.service.create(fixture.owner, {
+      workspaceRootPath
+    })
+
+    await fixture.service.prompt(fixture.owner, {
+      sessionId: descriptor.id,
+      prompt: 'Continue here.',
+      attachments: [{
+        kind: 'insertion-point',
+        filePath: 'main.typ',
+        line: 8,
+        column: 1,
+        sourceBefore: '= Before\n',
+        sourceAfter: '\n= After'
+      }]
+    })
+
+    expect(fixture.runtime.prompt).toHaveBeenCalledWith([
+      { type: 'text', text: 'Continue here.' },
+      {
+        type: 'text',
+        text: expect.stringContaining('"kind":"insertion-point"')
+      }
+    ])
+    expect(fixture.runtime.prompt).toHaveBeenCalledWith([
+      { type: 'text', text: 'Continue here.' },
+      {
+        type: 'text',
+        text: expect.stringContaining('"line":8')
+      }
+    ])
+    const userEvent = readEvents(fixture.owner).find(
+      (event) => event.type === 'user-message'
+    )
+    expect(userEvent).toMatchObject({
+      type: 'user-message',
+      attachments: [{
+        kind: 'insertion-point',
+        filePath: 'main.typ',
+        line: 8,
+        column: 1
+      }]
+    })
+    expect(JSON.stringify(userEvent)).not.toContain('Before')
+    expect(JSON.stringify(userEvent)).not.toContain('After')
+  })
+
   test('sends one validated built-in Skill as visible task guidance', async () => {
     const fixture = createFixture()
     const descriptor = await fixture.service.create(fixture.owner, {

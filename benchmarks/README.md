@@ -91,6 +91,13 @@ minimum-size Settings layout:
 pnpm test:electron:agent-settings
 ```
 
+Verify that blank-line Quick Insert opens a visible, editable Agent Skill draft
+with an exact insertion-point attachment and does not send it automatically:
+
+```sh
+pnpm test:electron:agent-quick-insert
+```
+
 List every option and fixture id without starting a suite:
 
 ```sh

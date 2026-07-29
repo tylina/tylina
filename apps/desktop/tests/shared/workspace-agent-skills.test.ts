@@ -16,10 +16,10 @@ describe('workspace Agent built-in Skills', () => {
     })
     expect(normalizeWorkspaceAgentSkillInvocation({
       id: 'touying-slides',
-      target: 'selection'
+      target: 'insertion'
     })).toEqual({
       id: 'touying-slides',
-      target: 'selection'
+      target: 'insertion'
     })
     expect(normalizeWorkspaceAgentSkillInvocation({
       id: 'unknown-skill',
@@ -40,5 +40,16 @@ describe('workspace Agent built-in Skills', () => {
     expect(instruction).toContain('explicitly selected')
     expect(instruction).toContain('source-backed selection')
     expect(instruction).toContain('Summarize')
+  })
+
+  test('describes an exact insertion point without treating it as a blank document', () => {
+    const instruction = createWorkspaceAgentSkillInstruction({
+      id: 'continue-writing',
+      target: 'insertion'
+    })
+
+    expect(instruction).toContain('source-backed insertion point')
+    expect(instruction).toContain('Continue writing')
+    expect(instruction).not.toContain('current blank document')
   })
 })

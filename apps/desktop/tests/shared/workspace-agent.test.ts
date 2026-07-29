@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest'
 
 import {
   normalizeWorkspaceAgentId,
+  normalizeWorkspaceAgentInsertionPointAttachment,
   normalizeWorkspaceAgentPath,
   normalizeWorkspaceAgentPrompt,
   normalizeWorkspaceAgentPromptAttachments,
@@ -65,7 +66,49 @@ describe('workspace agent IPC values', () => {
     })).toBeNull()
   })
 
-  test('normalizes bounded selection and workspace entry attachments as one list', () => {
+  test('accepts only bounded source-backed insertion point attachments', () => {
+    expect(normalizeWorkspaceAgentInsertionPointAttachment({
+      kind: 'insertion-point',
+      filePath: 'chapters/main.typ',
+      line: 12,
+      column: 1,
+      sourceBefore: '= Earlier\n',
+      sourceAfter: '\n= Later'
+    })).toEqual({
+      kind: 'insertion-point',
+      filePath: 'chapters/main.typ',
+      line: 12,
+      column: 1,
+      sourceBefore: '= Earlier\n',
+      sourceAfter: '\n= Later'
+    })
+    expect(normalizeWorkspaceAgentInsertionPointAttachment({
+      kind: 'insertion-point',
+      filePath: '../outside.typ',
+      line: 1,
+      column: 1,
+      sourceBefore: '',
+      sourceAfter: ''
+    })).toBeNull()
+    expect(normalizeWorkspaceAgentInsertionPointAttachment({
+      kind: 'insertion-point',
+      filePath: 'main.typ',
+      line: 0,
+      column: 1,
+      sourceBefore: '',
+      sourceAfter: ''
+    })).toBeNull()
+    expect(normalizeWorkspaceAgentInsertionPointAttachment({
+      kind: 'insertion-point',
+      filePath: 'main.typ',
+      line: 1,
+      column: 1,
+      sourceBefore: 'x'.repeat(2049),
+      sourceAfter: ''
+    })).toBeNull()
+  })
+
+  test('normalizes bounded selection, insertion, and workspace entry attachments as one list', () => {
     expect(normalizeWorkspaceAgentPromptAttachments([
       {
         kind: 'workspace-entry',
@@ -83,6 +126,14 @@ describe('workspace agent IPC values', () => {
         startLine: 1,
         endLine: 1,
         source: '= Selected'
+      },
+      {
+        kind: 'insertion-point',
+        filePath: 'main.typ',
+        line: 8,
+        column: 1,
+        sourceBefore: '= Before\n',
+        sourceAfter: '\n= After'
       }
     ])).toEqual([
       {
@@ -101,6 +152,14 @@ describe('workspace agent IPC values', () => {
         startLine: 1,
         endLine: 1,
         source: '= Selected'
+      },
+      {
+        kind: 'insertion-point',
+        filePath: 'main.typ',
+        line: 8,
+        column: 1,
+        sourceBefore: '= Before\n',
+        sourceAfter: '\n= After'
       }
     ])
 

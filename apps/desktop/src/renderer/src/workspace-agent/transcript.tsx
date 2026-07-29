@@ -23,6 +23,7 @@ import { useI18n } from '../app/locale'
 import {
   AgentAttachmentIcon,
   createAttachmentKey,
+  formatInsertionLocation,
   formatSelectionLocation
 } from './attachment-ui'
 import {
@@ -117,7 +118,9 @@ export function AgentTranscriptItem({
                     <AgentAttachmentIcon attachment={attachment} size={12} />
                     {attachment.kind === 'selection'
                       ? formatSelectionLocation(attachment, t)
-                      : attachment.path}
+                      : attachment.kind === 'insertion-point'
+                        ? formatInsertionLocation(attachment, t)
+                        : attachment.path}
                   </span>
                 ))}
               </div>

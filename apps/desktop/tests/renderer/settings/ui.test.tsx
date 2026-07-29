@@ -107,7 +107,7 @@ describe('AppSettingsModal', () => {
     expect(text(container)).toContain('Typst diagnostics')
     expect(text(container)).toContain('Create Touying slides')
     expect(container.querySelectorAll('[data-settings-built-in-skill]'))
-      .toHaveLength(9)
+      .toHaveLength(10)
   })
 })
 

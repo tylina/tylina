@@ -67,6 +67,23 @@ describe('workspace agent attachments', () => {
     }
     const current = { ...previous, source: 'After' }
     expect(appendWorkspaceAgentPromptAttachment([previous], current)).toEqual([current])
+
+    const previousInsertion = {
+      kind: 'insertion-point' as const,
+      filePath: 'main.typ',
+      line: 4,
+      column: 3,
+      sourceBefore: '= Before\n',
+      sourceAfter: 'After'
+    }
+    const currentInsertion = {
+      ...previousInsertion,
+      sourceAfter: 'After the insertion point'
+    }
+    expect(appendWorkspaceAgentPromptAttachment(
+      [previousInsertion],
+      currentInsertion
+    )).toEqual([currentInsertion])
   })
 
   test('filters attachment candidates by name or relative path', () => {

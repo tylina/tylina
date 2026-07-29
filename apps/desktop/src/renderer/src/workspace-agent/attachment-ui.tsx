@@ -1,5 +1,6 @@
 import {
   IconFile,
+  IconFilePlus,
   IconFilePencil,
   IconFolder,
   IconX
@@ -22,10 +23,15 @@ export function AgentComposerAttachment({
 }): JSX.Element {
   const { t } = useI18n()
   const isSelection = attachment.kind === 'selection'
-  const path = isSelection ? attachment.filePath : attachment.path
+  const isInsertion = attachment.kind === 'insertion-point'
+  const path = attachment.kind === 'workspace-entry'
+    ? attachment.path
+    : attachment.filePath
   const name = createWorkspacePathBasename(path) || path
   const detail = isSelection
     ? createSelectionPreview(attachment.source)
+    : isInsertion
+      ? t('agent.insertionPointDetail')
     : `${attachment.path} · ${
         t(attachment.entryKind === 'folder'
           ? 'agent.attachmentFolder'
@@ -38,7 +44,11 @@ export function AgentComposerAttachment({
       </span>
       <span className="workspaceAgentComposerContextText">
         <strong>
-          {isSelection ? formatSelectionLocation(attachment, t) : name}
+          {isSelection
+            ? formatSelectionLocation(attachment, t)
+            : isInsertion
+              ? formatInsertionLocation(attachment, t)
+              : name}
         </strong>
         <small>{detail}</small>
       </span>
@@ -63,6 +73,9 @@ export function AgentAttachmentIcon({
 }): JSX.Element {
   if (attachment.kind === 'selection') {
     return <IconFilePencil size={size} stroke={1.7} />
+  }
+  if (attachment.kind === 'insertion-point') {
+    return <IconFilePlus size={size} stroke={1.7} />
   }
   return attachment.entryKind === 'folder'
     ? <IconFolder size={size} stroke={1.7} />
@@ -90,14 +103,35 @@ export function formatSelectionLocation(
       })
 }
 
+export function formatInsertionLocation(
+  context: {
+    filePath: string
+    line: number
+  },
+  t: ReturnType<typeof useI18n>['t']
+): string {
+  const fileName =
+    createWorkspacePathBasename(context.filePath) || context.filePath
+  return t('agent.insertionLocationLine', {
+    file: fileName,
+    line: context.line
+  })
+}
+
 export function createAttachmentKey(
   attachment: WorkspaceAgentPromptAttachment | WorkspaceAgentAttachmentSummary
 ): string {
-  return attachment.kind === 'selection'
-    ? `${attachment.kind}:${attachment.filePath}:${attachment.startLine}:${
-        attachment.endLine
-      }`
-    : `${attachment.kind}:${attachment.entryKind}:${attachment.path}`
+  if (attachment.kind === 'selection') {
+    return `${attachment.kind}:${attachment.filePath}:${attachment.startLine}:${
+      attachment.endLine
+    }`
+  }
+  if (attachment.kind === 'insertion-point') {
+    return `${attachment.kind}:${attachment.filePath}:${attachment.line}:${
+      attachment.column
+    }`
+  }
+  return `${attachment.kind}:${attachment.entryKind}:${attachment.path}`
 }
 
 function createSelectionPreview(source: string): string {

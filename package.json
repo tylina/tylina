@@ -28,6 +28,8 @@
     "test:electron:external-edit": "node benchmarks/electron/external-edit-smoke.mjs",
     "pretest:electron:agent-settings": "cargo build --locked --release -p tylina-tinymist && pnpm --filter @tylina/desktop build",
     "test:electron:agent-settings": "node benchmarks/electron/agent-settings-smoke.mjs",
+    "pretest:electron:agent-quick-insert": "cargo build --locked --release -p tylina-tinymist && pnpm --filter @tylina/desktop build",
+    "test:electron:agent-quick-insert": "node benchmarks/electron/agent-quick-insert-smoke.mjs",
     "prebench:sidecar-incremental": "cargo build --locked --release -p tylina-tinymist",
     "bench:sidecar-incremental": "node benchmarks/run.mjs --suites=sidecar",
     "test:lsp-smoke": "pnpm --filter @tylina/desktop test:lsp-smoke",

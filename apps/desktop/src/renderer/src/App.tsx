@@ -959,6 +959,9 @@ export function App({
         symbolPalette={symbolPaletteController}
         sourceLensOwned={Boolean(sourceLensDraft)}
         onInsertMarkup={insertMarkup}
+        onOpenAgent={workspaceAgent
+          ? workspaceAgentSelection.requestOpenWithAttachment
+          : undefined}
       />
       <ConnectedWorkspaceHistoryRuntime
         api={workspaceHistory}

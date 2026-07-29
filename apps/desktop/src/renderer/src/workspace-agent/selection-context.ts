@@ -6,6 +6,7 @@ import {
   createWorkspacePathRelative
 } from '../../../shared/workspace-path'
 import type {
+  WorkspaceAgentPromptAttachment,
   WorkspaceAgentSelectionAttachment
 } from '../../../shared/workspace-agent'
 import type {
@@ -18,8 +19,9 @@ import {
 
 const MAX_SELECTION_CONTEXT_SOURCE_LENGTH = 128 * 1024
 
-export interface WorkspaceAgentSelectionOpenRequest {
+export interface WorkspaceAgentOpenRequest {
   id: number
+  attachment: WorkspaceAgentPromptAttachment | null
   skillId: WorkspaceAgentSkillId | null
 }
 
@@ -33,8 +35,12 @@ export function useWorkspaceAgentSelectionBridge({
   sourceSelection: { start: number; end: number } | null
   selectedSourceText: string | null
   context: WorkspaceAgentSelectionAttachment | null
-  openRequest: WorkspaceAgentSelectionOpenRequest
+  openRequest: WorkspaceAgentOpenRequest
   requestOpen(skillId?: WorkspaceAgentSkillId): void
+  requestOpenWithAttachment(
+    attachment: WorkspaceAgentPromptAttachment,
+    skillId?: WorkspaceAgentSkillId
+  ): void
 } {
   const projection = useMemo(() => {
     const filePath = selectedSourceRange?.filePath ?? null
@@ -74,20 +80,33 @@ export function useWorkspaceAgentSelectionBridge({
     workspace.rootPath
   ])
   const [openRequest, setOpenRequest] =
-    useState<WorkspaceAgentSelectionOpenRequest>({
+    useState<WorkspaceAgentOpenRequest>({
       id: 0,
+      attachment: null,
       skillId: null
     })
   const requestOpen = useCallback((skillId?: WorkspaceAgentSkillId) => {
     setOpenRequest((current) => ({
       id: current.id + 1,
+      attachment: projection.context,
+      skillId: skillId ?? null
+    }))
+  }, [projection.context])
+  const requestOpenWithAttachment = useCallback((
+    attachment: WorkspaceAgentPromptAttachment,
+    skillId?: WorkspaceAgentSkillId
+  ) => {
+    setOpenRequest((current) => ({
+      id: current.id + 1,
+      attachment,
       skillId: skillId ?? null
     }))
   }, [])
   return {
     ...projection,
     openRequest,
-    requestOpen
+    requestOpen,
+    requestOpenWithAttachment
   }
 }
 

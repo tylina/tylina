@@ -63,14 +63,38 @@ describe('workspace Agent prompt starters', () => {
       'improve-writing'
     )
   })
+
+  test('explains an attached insertion point before offering writing prompts', () => {
+    const { container } = renderWelcome({
+      documentState: 'content',
+      selectionLocation: null,
+      insertionLocation: 'main.typ · line 12'
+    })
+
+    expect(container.querySelector<HTMLElement>('.workspaceAgentWelcome')?.dataset.context)
+      .toBe('insertion')
+    expect(container.textContent).toContain('Ready to write here')
+    expect(container.textContent).toContain('main.typ · line 12')
+    expect(container.textContent).toContain('Continue from this point')
+    expect(container.textContent).toContain('Organize the next ideas')
+    expect(container.textContent).toContain('Draft the next section')
+    expect(container.querySelector(
+      '[data-agent-prompt-starter="continue-writing"]'
+    )).not.toBeNull()
+    expect(container.querySelector(
+      '[data-agent-prompt-starter="summarize-document"]'
+    )).toBeNull()
+  })
 })
 
 function renderWelcome({
   documentState,
-  selectionLocation
+  selectionLocation,
+  insertionLocation = null
 }: {
   documentState: 'blank' | 'content' | 'unknown'
   selectionLocation: string | null
+  insertionLocation?: string | null
 }) {
   const container = document.createElement('div')
   document.body.append(container)
@@ -80,7 +104,8 @@ function renderWelcome({
   act(() => root.render(
     <WorkspaceAgentWelcome
       selectionLocation={selectionLocation}
-      attachmentCount={selectionLocation ? 1 : 0}
+      insertionLocation={insertionLocation}
+      attachmentCount={selectionLocation || insertionLocation ? 1 : 0}
       documentState={documentState}
       disabled={false}
       onUsePrompt={onUsePrompt}

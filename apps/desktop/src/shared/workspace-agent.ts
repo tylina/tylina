@@ -176,6 +176,15 @@ export interface WorkspaceAgentSelectionAttachment {
   source: string
 }
 
+export interface WorkspaceAgentInsertionPointAttachment {
+  kind: 'insertion-point'
+  filePath: string
+  line: number
+  column: number
+  sourceBefore: string
+  sourceAfter: string
+}
+
 export interface WorkspaceAgentWorkspaceEntryAttachment {
   kind: 'workspace-entry'
   path: string
@@ -184,6 +193,7 @@ export interface WorkspaceAgentWorkspaceEntryAttachment {
 
 export type WorkspaceAgentPromptAttachment =
   | WorkspaceAgentSelectionAttachment
+  | WorkspaceAgentInsertionPointAttachment
   | WorkspaceAgentWorkspaceEntryAttachment
 
 export type WorkspaceAgentAttachmentSummary =
@@ -193,6 +203,12 @@ export type WorkspaceAgentAttachmentSummary =
       startLine: number
       endLine: number
       characterCount: number
+    }
+  | {
+      kind: 'insertion-point'
+      filePath: string
+      line: number
+      column: number
     }
   | WorkspaceAgentWorkspaceEntryAttachment
 
@@ -407,6 +423,7 @@ const MAX_AGENT_ID_LENGTH = 256
 const MAX_AGENT_CURSOR_LENGTH = 8192
 const MAX_AGENT_PROMPT_LENGTH = 64 * 1024
 const MAX_AGENT_SELECTION_SOURCE_LENGTH = 128 * 1024
+const MAX_AGENT_INSERTION_CONTEXT_FRAGMENT_LENGTH = 2048
 const MAX_AGENT_LINE_NUMBER = 100_000_000
 const MAX_AGENT_CONFIGURATION_NAME_LENGTH = 80
 const MAX_AGENT_CONFIGURATION_ARGUMENTS = 64
@@ -512,6 +529,35 @@ export function normalizeWorkspaceAgentSelectionAttachment(
   }
 }
 
+export function normalizeWorkspaceAgentInsertionPointAttachment(
+  value: unknown
+): WorkspaceAgentInsertionPointAttachment | null {
+  if (!value || typeof value !== 'object') return null
+  const candidate = value as Partial<WorkspaceAgentInsertionPointAttachment>
+  const filePath = normalizeWorkspaceAgentPath(candidate.filePath)
+  if (
+    candidate.kind !== 'insertion-point' ||
+    !filePath ||
+    !isCanonicalVirtualWorkspaceRelativePath(filePath) ||
+    !isAgentLineNumber(candidate.line) ||
+    !isAgentLineNumber(candidate.column) ||
+    typeof candidate.sourceBefore !== 'string' ||
+    candidate.sourceBefore.length > MAX_AGENT_INSERTION_CONTEXT_FRAGMENT_LENGTH ||
+    typeof candidate.sourceAfter !== 'string' ||
+    candidate.sourceAfter.length > MAX_AGENT_INSERTION_CONTEXT_FRAGMENT_LENGTH
+  ) {
+    return null
+  }
+  return {
+    kind: 'insertion-point',
+    filePath,
+    line: candidate.line,
+    column: candidate.column,
+    sourceBefore: candidate.sourceBefore,
+    sourceAfter: candidate.sourceAfter
+  }
+}
+
 export function normalizeWorkspaceAgentWorkspaceEntryAttachment(
   value: unknown
 ): WorkspaceAgentWorkspaceEntryAttachment | null {
@@ -544,16 +590,20 @@ export function normalizeWorkspaceAgentPromptAttachments(
   }
   const attachments: WorkspaceAgentPromptAttachment[] = []
   const seen = new Set<string>()
-  let selectionSourceLength = 0
+  let sourceSnapshotLength = 0
   for (const valueAttachment of value) {
     const attachment = normalizeWorkspaceAgentSelectionAttachment(valueAttachment) ??
+      normalizeWorkspaceAgentInsertionPointAttachment(valueAttachment) ??
       normalizeWorkspaceAgentWorkspaceEntryAttachment(valueAttachment)
     if (!attachment) return null
     if (attachment.kind === 'selection') {
-      selectionSourceLength += attachment.source.length
-      if (selectionSourceLength > MAX_AGENT_SELECTION_ATTACHMENTS_SOURCE_LENGTH) {
-        return null
-      }
+      sourceSnapshotLength += attachment.source.length
+    } else if (attachment.kind === 'insertion-point') {
+      sourceSnapshotLength +=
+        attachment.sourceBefore.length + attachment.sourceAfter.length
+    }
+    if (sourceSnapshotLength > MAX_AGENT_SELECTION_ATTACHMENTS_SOURCE_LENGTH) {
+      return null
     }
     const key = createWorkspaceAgentAttachmentKey(attachment)
     if (seen.has(key)) continue
@@ -573,7 +623,15 @@ function isAgentLineNumber(value: unknown): value is number {
 function createWorkspaceAgentAttachmentKey(
   attachment: WorkspaceAgentPromptAttachment
 ): string {
-  return attachment.kind === 'selection'
-    ? `${attachment.kind}:${attachment.filePath}:${attachment.startLine}:${attachment.endLine}`
-    : `${attachment.kind}:${attachment.entryKind}:${attachment.path}`
+  if (attachment.kind === 'selection') {
+    return `${attachment.kind}:${attachment.filePath}:${attachment.startLine}:${
+      attachment.endLine
+    }`
+  }
+  if (attachment.kind === 'insertion-point') {
+    return `${attachment.kind}:${attachment.filePath}:${attachment.line}:${
+      attachment.column
+    }`
+  }
+  return `${attachment.kind}:${attachment.entryKind}:${attachment.path}`
 }

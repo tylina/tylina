@@ -1,5 +1,11 @@
 import type { RefObject } from 'react'
 import type { TylinaApi } from '../../../shared/document-intelligence'
+import type {
+  WorkspaceAgentInsertionPointAttachment
+} from '../../../shared/workspace-agent'
+import type {
+  WorkspaceAgentSkillId
+} from '../../../shared/workspace-agent-skills'
 
 import type { EditorState } from '../editor/state'
 import type { DocumentSourceCommands } from '../editor/source-repository/document-source-commands'
@@ -7,6 +13,9 @@ import type {
   MonacoWorkspaceSourceRepository
 } from '../editor/source-repository/monaco-workspace-source-repository'
 import type { QuickInsertInvocation } from './model'
+import {
+  createWorkspaceAgentInsertionPointContext
+} from '../workspace-agent/insertion-context'
 import {
   QuickInsertRuntime,
   type QuickInsertRuntimeProps
@@ -20,6 +29,7 @@ type ConnectedQuickInsertRuntimeProps = Omit<
   | 'openRequestId'
   | 'openRequestInvocation'
   | 'defaultInvocation'
+  | 'onRunAgentSkill'
 > & {
   documentIntelligence: TylinaApi['documentIntelligence'] | undefined
   editorStateRef: RefObject<EditorState>
@@ -30,6 +40,10 @@ type ConnectedQuickInsertRuntimeProps = Omit<
     invocation: QuickInsertInvocation
     defaultInvocation: QuickInsertInvocation
   }
+  onOpenAgent?(
+    attachment: WorkspaceAgentInsertionPointAttachment,
+    skillId: WorkspaceAgentSkillId
+  ): void
 }
 
 export function ConnectedQuickInsertRuntime({
@@ -38,6 +52,7 @@ export function ConnectedQuickInsertRuntime({
   sourceRepository,
   documentSourceCommands,
   request,
+  onOpenAgent,
   ...runtimeProps
 }: ConnectedQuickInsertRuntimeProps) {
   const documentReuse = useDocumentReuseController({
@@ -55,6 +70,16 @@ export function ConnectedQuickInsertRuntime({
       defaultInvocation={request.defaultInvocation}
       documentReuse={documentReuse}
       activeSurface={editorStateRef.current.activeEditingSurface}
+      onRunAgentSkill={onOpenAgent
+        ? (skillId) => {
+            const attachment = createWorkspaceAgentInsertionPointContext(
+              editorStateRef.current
+            )
+            if (!attachment) return false
+            onOpenAgent(attachment, skillId)
+            return true
+          }
+        : undefined}
     />
   )
 }

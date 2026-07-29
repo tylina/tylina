@@ -16,6 +16,7 @@ import type {
 
 import type {
   WorkspaceAgentApi,
+  WorkspaceAgentPromptAttachment,
   WorkspaceAgentSelectionAttachment,
   WorkspaceAgentSessionStatus
 } from '../../../shared/workspace-agent'
@@ -31,15 +32,17 @@ import type {
   WorkspaceAgentDocumentContext
 } from './document-context-model'
 import type {
-  WorkspaceAgentSelectionOpenRequest
+  WorkspaceAgentOpenRequest
 } from './selection-context'
 import type {
   WorkspaceAgentSkillId
 } from '../../../shared/workspace-agent-skills'
 import {
-  WorkspaceAgentSurface,
-  type WorkspaceAgentContextRequest
+  WorkspaceAgentSurface
 } from './runtime'
+import type {
+  WorkspaceAgentContextRequest
+} from './context-request'
 
 const AGENT_DOCK_WIDTH_STORAGE_KEY = 'tylina.workspaceAgent.width'
 
@@ -57,7 +60,7 @@ export function WorkspaceAgentDock({
 }: {
   api: WorkspaceAgentApi
   selectionContext?: WorkspaceAgentSelectionAttachment | null
-  openRequest: WorkspaceAgentSelectionOpenRequest
+  openRequest: WorkspaceAgentOpenRequest
   workspaceAttachmentCandidates: WorkspaceAgentAttachmentCandidate[]
   documentContext?: WorkspaceAgentDocumentContext | null
   workspaceRootPath: string
@@ -104,11 +107,11 @@ export function WorkspaceAgentDock({
     })
   }, [onOpenChange])
 
-  const revealWithSelection = useCallback((
+  const revealWithAttachment = useCallback((
+    attachment: WorkspaceAgentPromptAttachment | null,
     skillId: WorkspaceAgentSkillId | null = null
   ) => {
     reveal()
-    const attachment = selectionContextRef.current
     if (!attachment) return
     contextRequestIdRef.current += 1
     setContextRequest({
@@ -118,6 +121,9 @@ export function WorkspaceAgentDock({
       skillId
     })
   }, [reveal])
+  const revealWithSelection = useCallback(() => {
+    revealWithAttachment(selectionContextRef.current)
+  }, [revealWithAttachment])
 
   useEffect(() => api.onSetPanelOpen((open) => {
     if (open) reveal()
@@ -132,8 +138,8 @@ export function WorkspaceAgentDock({
   useEffect(() => {
     if (previousOpenRequestRef.current === openRequest.id) return
     previousOpenRequestRef.current = openRequest.id
-    revealWithSelection(openRequest.skillId)
-  }, [openRequest, revealWithSelection])
+    revealWithAttachment(openRequest.attachment, openRequest.skillId)
+  }, [openRequest, revealWithAttachment])
 
   useEffect(() => {
     if (!isOpen || isSuppressed) return

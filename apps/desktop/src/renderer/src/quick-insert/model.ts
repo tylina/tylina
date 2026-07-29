@@ -1,7 +1,14 @@
 import type { InsertMarkupCommand } from '../../../shared/editor-commands'
 import { translate, type AppLocale, type TranslationKey } from '../../../shared/locale'
+import type {
+  WorkspaceAgentSkillId
+} from '../../../shared/workspace-agent-skills'
+import {
+  filterWorkspaceAgentSkills,
+  type WorkspaceAgentSkillIconName
+} from '../workspace-agent/skill-catalog'
 
-export type QuickInsertCategory = 'text' | 'structure' | 'visual'
+export type QuickInsertCategory = 'text' | 'structure' | 'ai' | 'visual'
 export type QuickInsertInvocation = 'general' | 'blank-line' | 'reuse'
 export type QuickInsertIcon =
   | 'text'
@@ -22,6 +29,7 @@ export type QuickInsertIcon =
   | 'document-settings'
   | 'symbols'
   | 'reuse'
+  | 'agent'
 
 export type QuickInsertAction =
   | { kind: 'markup'; command: InsertMarkupCommand }
@@ -39,6 +47,7 @@ export type QuickInsertAction =
     }
   | { kind: 'symbols' }
   | { kind: 'open-reuse' }
+  | { kind: 'agent-skill'; skillId: WorkspaceAgentSkillId }
 
 export interface QuickInsertItem {
   id: string
@@ -46,6 +55,8 @@ export interface QuickInsertItem {
   category: QuickInsertCategory
   categoryLabel: string
   icon: QuickInsertIcon
+  skillIcon?: WorkspaceAgentSkillIconName
+  description?: string
   searchText: string
   action: QuickInsertAction
 }
@@ -68,6 +79,7 @@ interface QuickInsertSpec {
 const CATEGORY_KEYS: Record<QuickInsertCategory, TranslationKey> = {
   text: 'quickInsert.categoryText',
   structure: 'quickInsert.categoryStructure',
+  ai: 'quickInsert.categoryAI',
   visual: 'quickInsert.categoryVisual'
 }
 
@@ -147,9 +159,16 @@ const SPECS: readonly QuickInsertSpec[] = [
   )
 ]
 
-export function createQuickInsertItems(locale: AppLocale): QuickInsertItem[] {
+export function createQuickInsertItems(
+  locale: AppLocale,
+  {
+    includeAgentSkills = false
+  }: {
+    includeAgentSkills?: boolean
+  } = {}
+): QuickInsertItem[] {
   const alternateLocale: AppLocale = locale === 'en' ? 'zh-CN' : 'en'
-  return SPECS.map((spec) => {
+  const items = SPECS.map((spec) => {
     const label = translate(locale, spec.labelKey)
     return {
       id: spec.id,
@@ -161,6 +180,9 @@ export function createQuickInsertItems(locale: AppLocale): QuickInsertItem[] {
       action: spec.action
     }
   })
+  return includeAgentSkills
+    ? [...items, ...createAgentSkillItems(locale, alternateLocale)]
+    : items
 }
 
 export function createQuickInsertGroups({
@@ -173,10 +195,22 @@ export function createQuickInsertGroups({
   invocation: QuickInsertInvocation
 }): QuickInsertGroup[] {
   if (invocation === 'reuse') return []
-  return groupItemsByCategories(
-    filterQuickInsertItems(items, query),
-    ['structure', 'text', 'visual']
+  const eligibleItems = invocation === 'blank-line'
+    ? items
+    : items.filter((item) => item.category !== 'ai')
+  const groups = groupItemsByCategories(
+    filterQuickInsertItems(eligibleItems, query),
+    invocation === 'blank-line'
+      ? ['structure', 'ai', 'text', 'visual']
+      : ['structure', 'text', 'visual']
   )
+  return query.trim().length === 0
+    ? groups.map((group) =>
+        group.category === 'ai'
+          ? { ...group, items: group.items.slice(0, 4) }
+          : group
+      )
+    : groups
 }
 
 export function filterQuickInsertItems(
@@ -229,4 +263,37 @@ function tool(
     icon,
     action: { kind: 'tool', tool: toolName }
   }
+}
+
+function createAgentSkillItems(
+  locale: AppLocale,
+  alternateLocale: AppLocale
+): QuickInsertItem[] {
+  return filterWorkspaceAgentSkills({
+    query: '',
+    target: 'insertion',
+    translate: (key) => translate(locale, key)
+  }).map((skill) => {
+    const label = translate(locale, skill.titleKey)
+    const description = translate(locale, skill.descriptionKey)
+    return {
+      id: `agent-skill-${skill.id}`,
+      label,
+      description,
+      category: 'ai',
+      categoryLabel: translate(locale, CATEGORY_KEYS.ai),
+      icon: 'agent',
+      skillIcon: skill.icon,
+      searchText: [
+        label,
+        description,
+        translate(alternateLocale, skill.titleKey),
+        translate(alternateLocale, skill.descriptionKey)
+      ].join(' ').toLocaleLowerCase(),
+      action: {
+        kind: 'agent-skill',
+        skillId: skill.id
+      }
+    }
+  })
 }

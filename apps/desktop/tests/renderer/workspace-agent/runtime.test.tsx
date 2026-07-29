@@ -406,6 +406,71 @@ describe('workspace agent runtime', () => {
     }))
   })
 
+  test('turns a blank-line Skill request into a visible insertion draft', async () => {
+    const fixture = createAgentApiFixture()
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    roots.push(root)
+    const context = {
+      kind: 'insertion-point' as const,
+      filePath: 'main.typ',
+      line: 12,
+      column: 1,
+      sourceBefore: '= Earlier\n',
+      sourceAfter: '\n= Later'
+    }
+
+    await act(async () => {
+      root.render(
+        <WorkspaceAgentSurface
+          api={fixture.api}
+          workspaceRootPath="/workspace"
+          isActive
+          isVisible
+          newConversationRequest={0}
+          contextRequest={{
+            id: 1,
+            workspaceRootPath: '/workspace',
+            attachment: context,
+            skillId: 'continue-writing'
+          }}
+          onStatusChange={vi.fn()}
+        />
+      )
+    })
+    await vi.waitFor(() => expect(fixture.api.create).toHaveBeenCalledOnce())
+
+    const textarea = container.querySelector('textarea') as HTMLTextAreaElement
+    expect(textarea.value).toBe(
+      'Continue writing at this insertion point, matching the document’s purpose, tone, and Typst structure. '
+    )
+    expect(container.querySelector(
+      '[data-agent-selected-skill="continue-writing"]'
+    )?.textContent).toContain('Continue writing')
+    expect(container.textContent).toContain('Insertion point')
+    expect(container.textContent).toContain('main.typ · line 12')
+    expect(container.textContent).toContain('Ready to write here')
+    expect(fixture.api.prompt).not.toHaveBeenCalled()
+
+    act(() => {
+      textarea.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'Enter',
+        bubbles: true
+      }))
+    })
+    await vi.waitFor(() => expect(fixture.api.prompt).toHaveBeenCalledWith({
+      sessionId: 'agent-1',
+      prompt:
+        'Continue writing at this insertion point, matching the document’s purpose, tone, and Typst structure.',
+      skill: {
+        id: 'continue-writing',
+        target: 'insertion'
+      },
+      attachments: [context]
+    }))
+  })
+
   test('attaches a dragged workspace entry, deduplicates it, and sends it visibly', async () => {
     const fixture = createAgentApiFixture()
     const container = document.createElement('div')

@@ -329,6 +329,16 @@ typed graph 单向确定性生成普通 Mermaid source。任意手写或既有 M
 搜索支持中英文名称和常用别名，Up/Down、Home/End、Enter 与 Escape 可完整键盘操作；打开自 Lens 时属于 Lens-owned focus，不能因搜索框获焦提前提交或取消 Lens。
 第一版不拦截普通 `/` 输入；只有 provider 将来能证明一个 source context 是命令触发位置时，才评估 slash command。
 
+空段落 `+` 打开的 Quick Insert 在结构项之后提供「使用 Agent 写作」组。
+默认只显示最适合插入位置的少量内置 Skills，搜索时可以发现完整 catalog；
+普通 Quick Insert 或没有 exact 空行 caret 时不显示该组。
+选择 Skill 时捕获当时的 workspace-relative 文件和 collapsed canonical source 位置，
+然后打开右侧 Agent，显示可移除的插入位置附件、所选 Skill 与可编辑 prompt。
+该动作不发送消息、不启动 turn，也不直接改文档；
+用户可以继续修改 prompt 或附件后再明确发送。
+caret 已移动、空行失效、source 不属于当前 workspace 或无法取得 exact range 时，
+保持 Quick Insert 打开并拒绝建立猜测的插入位置。
+
 「插入 → Package Preamble / 包前置配置」是主动维护的小型常用包 catalog，
 当前只包含 Cheq、Codly、Zebraw、Theorion、CeTZ、Fletcher、Merman 与 Lovelace。
 它以 active `.typ` 文件为 target，因此即使 Document 没有 caret 也可以打开；
@@ -672,6 +682,13 @@ Source 中的真实 Monaco selection 则可通过 Agent 菜单或快捷键使用
 附件显示 workspace-relative 文件、行范围和一行源码预览；
 发送后的 transcript 只保留位置摘要，不重复保存整段选区。
 选区过大、collapsed、stale 或不能回到当前 workspace source 时不生成附件。
+
+空段落 Quick Insert 的 Agent Skill 入口使用同一附件与草稿模型。
+它显示 workspace-relative 文件和精确行号，并以插入位置而非选区描述任务；
+周围源码只作为有界定位上下文，不在 UI 或发送后的 transcript 中展开。
+打开 Agent 后 prompt 立即获得焦点；
+欢迎区优先给出续写、整理接下来内容与起草下一节等插入任务；
+示例仍只填入 prompt，不能自动发送。
 
 用户也可以把当前工作区树中的文件或文件夹拖入 composer。
 拖入只建立可见、可移除的引用，不移动条目、不读取到 renderer，也不立即发送；

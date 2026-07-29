@@ -24,7 +24,7 @@ import type { WorkspaceTerminalApi } from '../../../shared/workspace-terminal'
 import { useI18n } from '../app/locale'
 import { WorkspaceAgentDock } from '../workspace-agent/dock'
 import type {
-  WorkspaceAgentSelectionOpenRequest
+  WorkspaceAgentOpenRequest
 } from '../workspace-agent/selection-context'
 import type {
   WorkspaceAgentAttachmentCandidate
@@ -57,7 +57,7 @@ export function ConnectedWorkspaceTerminalLayout({
   api,
   agentApi,
   agentSelectionContext,
-  agentOpenRequest = { id: 0, skillId: null },
+  agentOpenRequest = { id: 0, attachment: null, skillId: null },
   workspaceAgentAttachmentCandidates = [],
   workspaceAgentDocumentContext,
   workspaceRootPath,
@@ -72,7 +72,7 @@ export function ConnectedWorkspaceTerminalLayout({
   api?: WorkspaceTerminalApi
   agentApi?: WorkspaceAgentApi
   agentSelectionContext?: WorkspaceAgentSelectionAttachment | null
-  agentOpenRequest?: WorkspaceAgentSelectionOpenRequest
+  agentOpenRequest?: WorkspaceAgentOpenRequest
   workspaceAgentAttachmentCandidates?: WorkspaceAgentAttachmentCandidate[]
   workspaceAgentDocumentContext?: WorkspaceAgentDocumentContext | null
   workspaceRootPath: string

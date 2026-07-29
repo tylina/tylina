@@ -79,6 +79,53 @@ describe('quick insert model', () => {
     expect(groups.flatMap((group) => group.items)).toHaveLength(items.length)
   })
 
+  test('offers a compact Agent writing group only from a blank line', () => {
+    const items = createQuickInsertItems('en', {
+      includeAgentSkills: true
+    })
+    const blankLineGroups = createQuickInsertGroups({
+      items,
+      query: '',
+      invocation: 'blank-line'
+    })
+
+    expect(blankLineGroups.map((group) => group.category)).toEqual([
+      'structure',
+      'ai',
+      'text',
+      'visual'
+    ])
+    expect(
+      blankLineGroups.find((group) => group.category === 'ai')?.items
+        .map((item) => item.id)
+    ).toEqual([
+      'agent-skill-continue-writing',
+      'agent-skill-organize-notes',
+      'agent-skill-write-report',
+      'agent-skill-touying-slides'
+    ])
+    expect(createQuickInsertGroups({
+      items,
+      query: '',
+      invocation: 'general'
+    }).some((group) => group.category === 'ai')).toBe(false)
+  })
+
+  test('searches every insertion Skill without expanding the default group', () => {
+    const groups = createQuickInsertGroups({
+      items: createQuickInsertItems('en', {
+        includeAgentSkills: true
+      }),
+      query: 'math proof',
+      invocation: 'blank-line'
+    })
+
+    expect(groups.map((group) => group.category)).toEqual(['ai'])
+    expect(groups[0].items.map((item) => item.id)).toEqual([
+      'agent-skill-review-math-proof'
+    ])
+  })
+
   test('places theorem with visual tools and localizes the package preamble', () => {
     const items = createQuickInsertItems('zh-CN')
 

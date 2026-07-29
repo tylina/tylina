@@ -1,4 +1,5 @@
 export const WORKSPACE_AGENT_SKILL_IDS = [
+  'continue-writing',
   'improve-writing',
   'summarize-content',
   'organize-notes',
@@ -15,6 +16,7 @@ export type WorkspaceAgentSkillId =
 
 export type WorkspaceAgentSkillTarget =
   | 'selection'
+  | 'insertion'
   | 'document'
   | 'blank'
 
@@ -24,9 +26,19 @@ export interface WorkspaceAgentSkillInvocation {
 }
 
 const SKILL_IDS = new Set<string>(WORKSPACE_AGENT_SKILL_IDS)
-const SKILL_TARGETS = new Set<string>(['selection', 'document', 'blank'])
+const SKILL_TARGETS = new Set<string>([
+  'selection',
+  'insertion',
+  'document',
+  'blank'
+])
 
 const SKILL_TASKS: Record<WorkspaceAgentSkillId, string> = {
+  'continue-writing': [
+    'Continue writing from the user-selected insertion point.',
+    'Match the surrounding document’s purpose, voice, terminology, and Typst structure,',
+    'and add only the content needed for the user-visible request.'
+  ].join(' '),
   'improve-writing': [
     'Improve the selected or current writing for clarity, flow, grammar, and tone.',
     'Preserve the author’s meaning and valid Typst structure, and avoid broadening',
@@ -76,6 +88,11 @@ const TARGET_GUIDANCE: Record<WorkspaceAgentSkillTarget, string> = {
     'The visible target is the source-backed selection attached to this message.',
     'Use it as the primary scope, but inspect the current file before editing because',
     'the captured source may be older than the workspace.'
+  ].join(' '),
+  insertion: [
+    'The visible target is the source-backed insertion point attached to this message.',
+    'Use its file, line, column, and bounded source anchors to locate the intended position,',
+    'but inspect the current file before editing because the captured context may be older.'
   ].join(' '),
   document: [
     'The visible target is the current document context attached to this message.',

@@ -323,6 +323,46 @@ describe('quick insert runtime', () => {
     act(() => root.unmount())
   })
 
+  test('opens an editable Agent Skill draft from a blank line without sending it', async () => {
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    const onRunAgentSkill = vi.fn(() => true)
+
+    const runtime = (openRequestId: number) => (
+      <QuickInsertRuntime
+        api={undefined}
+        openRequestId={openRequestId}
+        openRequestInvocation="blank-line"
+        visualTools={{
+          math: { open: vi.fn() }, table: { open: vi.fn() },
+          mermaid: { open: vi.fn() }, quiver: { open: vi.fn() },
+          documentSetup: { open: vi.fn() }
+        } as never}
+        symbolPalette={{ open: vi.fn() }}
+        documentReuse={createDocumentReuseController()}
+        sourceLensOwned={false}
+        onInsertMarkup={vi.fn()}
+        onRunAgentSkill={onRunAgentSkill}
+      />
+    )
+    await act(async () => root.render(runtime(0)))
+    await act(async () => root.render(runtime(1)))
+
+    const option = container.querySelector<HTMLButtonElement>(
+      '[data-agent-skill-id="continue-writing"]'
+    )
+    expect(option?.textContent).toContain('Continue writing')
+    expect(option?.textContent).toContain('Continue in the current voice')
+    expect(container.querySelector('[data-category="ai"]')?.textContent)
+      .toContain('Opens an editable Agent draft')
+
+    act(() => option?.click())
+    expect(onRunAgentSkill).toHaveBeenCalledWith('continue-writing')
+    expect(container.querySelector('[role="dialog"]')).toBeNull()
+    act(() => root.unmount())
+  })
+
   test('closes on an outside pointer without blocking the target interaction', async () => {
     let show = (): void => undefined
     const container = document.createElement('div')
