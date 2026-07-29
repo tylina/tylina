@@ -105,7 +105,9 @@ twice before making a performance claim; compare
 p50/p95 across modes rather than treating one maximum as a regression.
 The report records both the bounded session message length and the smaller
 rendered Markdown window, so a fast result cannot silently replace the long
-transcript fixture with a short response.
+transcript fixture with a short response. It also requires the settled fixture
+to overflow and remain at the followed bottom, so skipped transcript layout is
+not accepted as a performance optimization.
 
 Verify that a persisted empty Draft accepts an external delete-and-rewrite
 without a click, stale overwrite, or stalled transition:

@@ -32,6 +32,13 @@ const MODE_ORDER = [
   'hiddenStreaming',
   'visibleLongTranscript'
 ]
+const MODE_TRACE_LABELS = {
+  closed: 'closed',
+  visibleIdle: 'visible-idle',
+  visibleStreaming: 'visible-streaming',
+  hiddenStreaming: 'hidden-streaming',
+  visibleLongTranscript: 'visible-long-transcript'
+}
 
 export async function measureAgentEditPerformance({
   client,
@@ -176,6 +183,8 @@ async function measureMode({
   const expectedUserMessageCount = mode === 'closed'
     ? null
     : await readUserMessageCount(client)
+  const traceMode = MODE_TRACE_LABELS[mode]
+  if (!traceMode) throw new Error(`Missing Agent trace label for mode ${mode}`)
   const burstInsert = []
   const burstRemove = []
   const selection = []
@@ -189,7 +198,7 @@ async function measureMode({
       {
         expectedCaretDelta: 4,
         expectedRevisionDelta: 4,
-        traceLabel: 'agent-ab-burst-input'
+        traceLabel: `agent-ab-${traceMode}-burst-input`
       }
     ))
     burstRemove.push(await measureSourceEdit(
@@ -198,7 +207,7 @@ async function measureMode({
       {
         expectedCaretDelta: -4,
         expectedRevisionDelta: 4,
-        traceLabel: 'agent-ab-burst-backspace'
+        traceLabel: `agent-ab-${traceMode}-burst-backspace`
       }
     ))
     selection.push(await measureKeyboardSelection(client, {
@@ -460,7 +469,16 @@ function readTranscriptDimensions(client) {
         0,
       messages:
         transcript?.querySelectorAll('.workspaceAgentMessage').length ?? 0,
-      scrollHeight: transcript?.scrollHeight ?? 0
+      scrollHeight: transcript?.scrollHeight ?? 0,
+      clientHeight: transcript?.clientHeight ?? 0,
+      bottomDistance: transcript
+        ? Math.max(
+            0,
+            transcript.scrollHeight -
+              transcript.scrollTop -
+              transcript.clientHeight
+          )
+        : null
     }
   })()`)
 }
@@ -471,7 +489,10 @@ function assertLongTranscriptDimensions(transcript) {
     transcript.characters >= transcript.sourceCharacters ||
     transcript.elements === 0 ||
     !transcript.truncated ||
-    transcript.omissionNotices !== 1
+    transcript.omissionNotices !== 1 ||
+    transcript.scrollHeight <= transcript.clientHeight ||
+    transcript.bottomDistance === null ||
+    transcript.bottomDistance > 2
   ) {
     throw new Error(
       `Unexpected long Agent transcript: ${JSON.stringify(transcript)}`

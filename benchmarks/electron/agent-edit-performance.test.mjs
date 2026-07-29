@@ -25,7 +25,9 @@ test('reports comparable Agent edit modes and correctness metrics', () => {
       truncated: true,
       omissionNotices: 1,
       messages: 2,
-      scrollHeight: 40_000
+      scrollHeight: 40_000,
+      clientHeight: 800,
+      bottomDistance: 0
     }
   }
   const result = createAgentEditPerformanceResult({

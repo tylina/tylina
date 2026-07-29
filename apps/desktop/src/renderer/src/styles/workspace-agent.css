@@ -51,6 +51,12 @@
   width: min(100%, 760px);
   margin-right: auto;
   margin-left: auto;
+  overflow-anchor: none;
+}
+
+.workspaceAgentTranscript > .workspaceAgentTranscriptAnchor {
+  height: 1px;
+  overflow-anchor: auto;
 }
 
 .workspaceAgentWelcome {

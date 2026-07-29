@@ -211,6 +211,11 @@ renderer 不能提交任意历史 id，也不能把关闭 live session 等同于
 ACP `session/update` 在 main 被收窄为正文/思考文本、计划、usage、
 available commands、工具 title/kind/status/location 和 session 状态；
 raw input、raw output、完整 diff bytes 与协议扩展 metadata 不跨 renderer boundary。
+Renderer 按 animation frame 保序归并事件。纯正文 chunk 使用可中断的 transition；
+permission、tool 与 session lifecycle 保持 urgent。
+Agent composer 持有焦点时保持较快的可见流式刷新；
+Document 持有焦点或 dock 隐藏时更积极合并纯正文 chunk；
+不能因此丢失 session state 或最终 transcript。
 Agent 返回的相对路径或位于 session native cwd 内的工具 location，
 由 main 映射到该 session 的 canonical workspace root；
 Draft 因而始终向 renderer 暴露虚拟路径，workspace 外部路径保持原身份。

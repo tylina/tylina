@@ -116,6 +116,7 @@ import {
   useWorkspaceAgentAutomaticPromptContext
 } from './use-automatic-context'
 import { WorkspaceAgentComposerContexts } from './composer-contexts'
+import { useWorkspaceAgentMessageFlushPolicy } from './use-message-flush-policy'
 
 const SCROLL_FOLLOW_THRESHOLD = 56
 
@@ -155,6 +156,9 @@ export function WorkspaceAgentSurface({
   headerActions?: ReactNode
 }): JSX.Element {
   const { t } = useI18n()
+  const messageFlush = useWorkspaceAgentMessageFlushPolicy(
+    isActive && isVisible
+  )
   const agentCatalog = useWorkspaceAgentCatalog({
     api,
     enabled: isActive
@@ -187,7 +191,7 @@ export function WorkspaceAgentSurface({
     documentContext,
     defaultAgentId,
     isActive,
-    renderingActive: isActive && isVisible,
+    messageFlushIntervalMs: messageFlush.messageFlushIntervalMs,
     onEvent: editHistory.handleEvent,
     onStatusChange
   })
@@ -627,6 +631,8 @@ export function WorkspaceAgentSurface({
         : undefined}
       role="tabpanel"
       aria-hidden={!isActive}
+      onFocusCapture={messageFlush.onFocusCapture}
+      onBlurCapture={messageFlush.onBlurCapture}
     >
       <header className="workspaceAgentHeader">
         <WorkspaceAgentSessionSwitcher
@@ -779,6 +785,7 @@ export function WorkspaceAgentSurface({
             })}
           />
         ) : null}
+        <div className="workspaceAgentTranscriptAnchor" aria-hidden="true" />
       </div>
 
       {composerAttachment.isPickerOpen ? (
