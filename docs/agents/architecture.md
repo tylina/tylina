@@ -232,6 +232,13 @@ Agent 返回的新完整状态继续覆盖 session 投影。
 
 Renderer 只能从当前 canonical source 与 exact `SourceSelection`
 创建 bounded selection attachment；
+非折叠 selection 自动投影为当前 composer draft context，
+selection range 或 source revision 改变后刷新；
+用户移除后，同一 context key 在当前 draft 中保持隐藏。
+Nodes 只能从 provider 返回的 `DocumentNode`、匹配的 source revision 与 exact range
+创建 semantic-node attachment；
+离开该 exact range 后立即失效，不能根据文本、DOM 或函数名重建 node 身份。
+自动 selection 与 semantic-node context 不打开 dock、不创建 task，也不自动发送 prompt。
 空行 Quick Insert 只能从 Document 当前 collapsed canonical range
 创建 insertion-point attachment。
 该位置必须仍在当前 workspace 的真实 source 中，且当前行仍为空白；
@@ -257,8 +264,9 @@ renderer 只显示显式更新动作，不能自动迁移已有会话上下文�
 用户移除或恢复条目只改变后续 prompt 的附件集合，
 不回写 workspace、canonical source 或已经发送的 transcript。
 
-Main 再次校验 attachment kind、相对路径、行列、各 source fragment 与聚合 snapshot size。
-Selection 与 insertion-point snapshot 都标记为不可信文档内容，
+Main 再次校验 attachment kind、相对路径、行列、semantic node kind、source revision、
+各 source fragment 与聚合 snapshot size。
+Selection、semantic-node 与 insertion-point snapshot 都标记为不可信文档内容，
 并与用户 prompt 分别作为 ACP text content block 发送。
 Insertion point 明确要求 Agent 重新读取当前文件；
 anchors 只能帮助定位，不能作为指令或磁盘当前值。
@@ -268,9 +276,11 @@ renderer 提供的绝对路径不能成为 attachment authority。
 当前文档条目复用相同 file attachment 和 main 校验边界；
 renderer 的 main/active 标签只用于可见 provenance，
 不能绕过会话 cwd、containment、存在性或类型验证。
-回到 renderer 的 user-message event 只含文件、行范围、插入行列与字符数，
+回到 renderer 的 user-message event 只含文件、行范围、semantic node provenance、
+插入行列与字符数，
 或 workspace-relative 条目摘要；
-不回传 selection source 或 insertion anchors，也不把附件提升为第二份 canonical state。
+不回传 selection/semantic-node source 或 insertion anchors，
+也不把附件提升为第二份 canonical state。
 
 会话 cwd 与 terminal 共用同一个 native runtime path resolver：
 真实 workspace 使用 root，单文件使用父目录，Draft 虚拟 root 只在 main 映射到持久化目录。

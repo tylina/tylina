@@ -28,7 +28,8 @@ Tylina 要成为“Typst 版本的 Typora”: 用户主要编辑排版后的文�
 - Draft、recent、workspace file tree、main/active file、Template Gallery 与第一版持久化已经存在；
 - 快速 PDF 与 Tinymist-backed Export Tool 已接入，Draft 使用真实持久化路径导出；
 - 独立 Agent/Terminal dock、ACP sessions、Settings、内置 Skills、只读 Tylina MCP
-  workspace/validation/page summary/单页 PNG、History/Visual Diff 审阅与 Agent interaction benchmark 已接入；
+  workspace/validation/page summary/单页 PNG、可移除 selection/Nodes draft context、
+  History/Visual Diff 审阅与 Agent interaction benchmark 已接入；
 - 生产代码与测试已按 document/editor/source-lens/source-editor/workspace/templates 等域拆分。
 
 这些只是基础，不代表相应用户流程已经完整。容易回归的边界写在 `architecture.md` 与 `document-editing-model.md`，完成历史由 git 和测试承担。

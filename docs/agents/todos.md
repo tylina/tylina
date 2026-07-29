@@ -75,8 +75,6 @@
 
 ## P1: Agent、Skills 与 MCP
 
-- [ ] 产生 source-backed selection 时自动显示可移除的 composer 附件；Nodes selection 同样附加 provider-backed semantic node。
-      用户移除后，同一 composer draft 不得秘密重新附加，也不得自动发送。
 - [ ] 建立可复用的 Typst 核心 Skill，再完善 Touying、论文、定理与证明、表格、笔记、报告和作业 Skills；
       每项覆盖 Agent、selection 与空行入口，以及编译、视觉复核、失败和撤销。
 - [ ] 内置 Skills 稳定后，实现 user/workspace Skills 的安装、启停、更新、来源、信任、配置和失败恢复。
