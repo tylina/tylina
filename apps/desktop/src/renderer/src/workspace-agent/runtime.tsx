@@ -824,56 +824,6 @@ export function WorkspaceAgentSurface({
             ))}
           </div>
         ) : null}
-        <div className="workspaceAgentComposerLeading">
-          <button
-            type="button"
-            className="workspaceAgentSkillTrigger"
-            data-agent-skill-trigger
-            aria-expanded={isSkillPickerOpen}
-            aria-label={t('agent.openSkills')}
-            title={t('agent.openSkills')}
-            disabled={!canCompose}
-            onClick={() => {
-              commandPicker.updatePrompt(prompt)
-              composerAttachment.closePicker()
-              setIsSkillPickerOpen((current) => !current)
-            }}
-          >
-            <IconSparkles size={16} stroke={1.7} aria-hidden="true" />
-          </button>
-          {view?.commands.length ? (
-            <button
-              type="button"
-              className="workspaceAgentCommandTrigger"
-              data-agent-command-trigger
-              aria-controls={commandPicker.pickerId}
-              aria-expanded={commandPicker.isOpen}
-              aria-label={t('agent.openCommands')}
-              title={commandPicker.canOpen
-                ? t('agent.openCommands')
-                : t('agent.commandsRequireEmptyPrompt')}
-              disabled={!commandPicker.canOpen}
-              onClick={commandPicker.open}
-            >
-              <span aria-hidden="true">/</span>
-            </button>
-          ) : null}
-          <button
-            type="button"
-            className="workspaceAgentAttach"
-            data-agent-attachment-picker-trigger
-            aria-expanded={composerAttachment.isPickerOpen}
-            aria-label={t('agent.attachWorkspaceItem')}
-            title={t('agent.attachWorkspaceItem')}
-            disabled={!canCompose || !isSessionForCurrentWorkspace}
-            onClick={() => {
-              setIsSkillPickerOpen(false)
-              composerAttachment.togglePicker()
-            }}
-          >
-            <IconPaperclip size={16} stroke={1.7} aria-hidden="true" />
-          </button>
-        </div>
         <textarea
           ref={promptRef}
           value={prompt}
@@ -923,56 +873,109 @@ export function WorkspaceAgentSurface({
             void submitPrompt()
           }}
         />
-        {status === 'running' || status === 'cancelling' ? (
-          <button
-            type="button"
-            className="workspaceAgentSend"
-            data-mode="stop"
-            disabled={status === 'cancelling'}
-            aria-label={t('agent.stop')}
-            title={t('agent.stop')}
-            onClick={() => void cancel()}
-          >
-            <IconPlayerStop size={15} stroke={1.8} aria-hidden="true" />
-          </button>
-        ) : (
-          <button
-            type="submit"
-            className="workspaceAgentSend"
-            disabled={!canPrompt || prompt.trim().length === 0}
-            aria-label={t('agent.send')}
-            title={t('agent.send')}
-          >
-            <IconSend2 size={16} stroke={1.8} aria-hidden="true" />
-          </button>
-        )}
-        {view && descriptor &&
-        (view.configOptions.length > 0 || view.usage) ? (
-          <div className="workspaceAgentComposerFooter">
-            <WorkspaceAgentSessionConfig
-              key={descriptor.id}
-              agentName={descriptor.agentName}
-              options={view.configOptions}
+        <div className="workspaceAgentComposerToolbar">
+          <div className="workspaceAgentComposerLeading">
+            <button
+              type="button"
+              className="workspaceAgentSkillTrigger"
+              data-agent-skill-trigger
+              aria-expanded={isSkillPickerOpen}
+              aria-label={t('agent.openSkills')}
+              title={t('agent.openSkills')}
               disabled={!canCompose}
-              pendingOptionId={pendingConfigOptionId}
-              onChange={(configId, value) => {
-                void setSessionConfigOption(configId, value)
-              }}
-              onOpen={() => {
+              onClick={() => {
+                commandPicker.updatePrompt(prompt)
                 composerAttachment.closePicker()
-                setIsSkillPickerOpen(false)
+                setIsSkillPickerOpen((current) => !current)
               }}
-            />
-            <WorkspaceAgentUsageIndicator
-              key={`usage:${descriptor.id}`}
-              usage={view.usage}
-              onOpen={() => {
-                composerAttachment.closePicker()
+            >
+              <IconSparkles size={14} stroke={1.7} aria-hidden="true" />
+            </button>
+            {view?.commands.length ? (
+              <button
+                type="button"
+                className="workspaceAgentCommandTrigger"
+                data-agent-command-trigger
+                aria-controls={commandPicker.pickerId}
+                aria-expanded={commandPicker.isOpen}
+                aria-label={t('agent.openCommands')}
+                title={commandPicker.canOpen
+                  ? t('agent.openCommands')
+                  : t('agent.commandsRequireEmptyPrompt')}
+                disabled={!commandPicker.canOpen}
+                onClick={commandPicker.open}
+              >
+                <span aria-hidden="true">/</span>
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="workspaceAgentAttach"
+              data-agent-attachment-picker-trigger
+              aria-expanded={composerAttachment.isPickerOpen}
+              aria-label={t('agent.attachWorkspaceItem')}
+              title={t('agent.attachWorkspaceItem')}
+              disabled={!canCompose || !isSessionForCurrentWorkspace}
+              onClick={() => {
                 setIsSkillPickerOpen(false)
+                composerAttachment.togglePicker()
               }}
-            />
+            >
+              <IconPaperclip size={14} stroke={1.7} aria-hidden="true" />
+            </button>
           </div>
-        ) : null}
+          <div className="workspaceAgentComposerFooter">
+            {view && descriptor ? (
+              <>
+                <WorkspaceAgentUsageIndicator
+                  key={`usage:${descriptor.id}`}
+                  usage={view.usage}
+                  onOpen={() => {
+                    composerAttachment.closePicker()
+                    setIsSkillPickerOpen(false)
+                  }}
+                />
+                <WorkspaceAgentSessionConfig
+                  key={descriptor.id}
+                  agentName={descriptor.agentName}
+                  options={view.configOptions}
+                  disabled={!canCompose}
+                  pendingOptionId={pendingConfigOptionId}
+                  onChange={(configId, value) => {
+                    void setSessionConfigOption(configId, value)
+                  }}
+                  onOpen={() => {
+                    composerAttachment.closePicker()
+                    setIsSkillPickerOpen(false)
+                  }}
+                />
+              </>
+            ) : null}
+            {status === 'running' || status === 'cancelling' ? (
+              <button
+                type="button"
+                className="workspaceAgentSend"
+                data-mode="stop"
+                disabled={status === 'cancelling'}
+                aria-label={t('agent.stop')}
+                title={t('agent.stop')}
+                onClick={() => void cancel()}
+              >
+                <IconPlayerStop size={14} stroke={1.8} aria-hidden="true" />
+              </button>
+            ) : (
+              <button
+                type="submit"
+                className="workspaceAgentSend"
+                disabled={!canPrompt || prompt.trim().length === 0}
+                aria-label={t('agent.send')}
+                title={t('agent.send')}
+              >
+                <IconSend2 size={15} stroke={1.8} aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        </div>
       </form>
     </div>
   )

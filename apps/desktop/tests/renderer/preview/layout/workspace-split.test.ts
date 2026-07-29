@@ -41,7 +41,7 @@ describe('Typst preview layout CSS: workspace split', () => {
     const workspaceFileTreeSource = readFileSync(paths.workspaceFileTreePath, 'utf8')
     const titlebarButtonStyles =
       styles.match(
-        /\.workspaceSidebarTopToggle,\n\.historyButton,\n\.slidesModeButton,\n\.modeButton \{[\s\S]+?\n\}/
+        /\.workspaceSidebarTopToggle,\n\.agentButton,\n\.historyButton,\n\.slidesModeButton,\n\.modeButton \{[\s\S]+?\n\}/
       )?.[0] ??
       ''
 
@@ -268,6 +268,9 @@ describe('Typst preview layout CSS: workspace split', () => {
     expect(styles).toContain('.workspaceSidebarTopToggle:focus-visible')
     expect(styles).toContain(
       ".documentChromeSurface[data-titlebar-revealed='true'] .historyButton"
+    )
+    expect(styles).toContain(
+      ".documentChromeSurface[data-titlebar-revealed='true'] .agentButton"
     )
     expect(styles).not.toContain(
       ".documentChromeSurface[data-titlebar-revealed='true'] .historyButton:not(:disabled)"

@@ -39,36 +39,11 @@ export function WorkspaceAgentDocumentContextPanel({
   const removedCount = context.entries.length - visibleEntries.length
 
   return (
-    <section className="workspaceAgentDocumentContext">
-      <header className="workspaceAgentDocumentContextHeader">
-        <span>
-          <strong>{t('agent.currentDocumentContext')}</strong>
-          <small>{context.workspaceName}</small>
-        </span>
-        {removedCount > 0 ? (
-          <button type="button" disabled={disabled} onClick={onRestore}>
-            <IconRefresh size={12} stroke={1.8} aria-hidden="true" />
-            {t('agent.restoreDocumentContext')}
-          </button>
-        ) : null}
-      </header>
-
-      {updateAvailable ? (
-        <button
-          type="button"
-          className="workspaceAgentDocumentContextUpdate"
-          data-agent-document-context-update
-          disabled={disabled}
-          onClick={onUpdate}
-        >
-          <IconRefresh size={13} stroke={1.8} aria-hidden="true" />
-          <span>
-            <strong>{t('agent.documentContextChanged')}</strong>
-            <small>{t('agent.updateDocumentContext')}</small>
-          </span>
-        </button>
-      ) : null}
-
+    <section
+      className="workspaceAgentDocumentContext"
+      aria-label={t('agent.currentDocumentContext')}
+      title={context.workspaceName}
+    >
       {visibleEntries.map((entry) => (
         <div
           key={createWorkspaceAgentDocumentContextEntryKey(entry)}
@@ -98,6 +73,33 @@ export function WorkspaceAgentDocumentContextPanel({
           </button>
         </div>
       ))}
+
+      {updateAvailable ? (
+        <button
+          type="button"
+          className="workspaceAgentDocumentContextUpdate"
+          data-agent-document-context-update
+          disabled={disabled}
+          aria-label={t('agent.documentContextChanged')}
+          title={t('agent.documentContextChanged')}
+          onClick={onUpdate}
+        >
+          <IconRefresh size={12} stroke={1.8} aria-hidden="true" />
+          <span>{t('agent.updateDocumentContext')}</span>
+        </button>
+      ) : null}
+
+      {removedCount > 0 ? (
+        <button
+          type="button"
+          className="workspaceAgentDocumentContextRestore"
+          disabled={disabled}
+          onClick={onRestore}
+        >
+          <IconRefresh size={12} stroke={1.8} aria-hidden="true" />
+          <span>{t('agent.restoreDocumentContext')}</span>
+        </button>
+      ) : null}
 
       {context.issues.map((issue) => (
         <div

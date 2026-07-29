@@ -611,6 +611,8 @@ ACP Agent 是按需出现的协作工具，不替代 Document、selection、lens
 “显示 → Agent”独立控制右侧 Agent dock；
 “工具 → Agent 任务…”或 `Cmd/Ctrl+Shift+A` 则打开同一 dock，
 并在存在有效 selection 时附加它。
+Document 顶部按需出现的 chrome 同样提供低权重 Agent 图标；
+它复用同一打开动作，并在存在有效 source-backed selection 时附加该选区。
 Agent 不与 Terminal 共享 tab、active-tool 状态或面板显隐。
 默认形态是右侧 Agent 与底部 Terminal，可以同时打开和分别调整；
 Terminal 被用户移到右侧时位于 Agent 内侧。
@@ -637,7 +639,12 @@ Agent 首次宽度按窗口约 28% 计算并限制为紧凑侧栏，随后独立
 新会话在 ACP 返回标题前使用稳定编号区分；
 关闭当前会话后选择相邻会话，关闭最后一个后保持空状态，直到用户明确新建。
 
-Composer 底部只在 Agent 声明会话配置时显示紧凑摘要。
+Composer 使用“紧凑上下文 chips、正文输入、底部操作行”三层结构。
+Skill、commands 和附件入口位于左下角；
+usage、会话配置与发送位于右下角，模型、模式和推理强度不能另占一整行。
+底部 icon 是低权重的紧凑控件，不能和发送按钮争夺视觉层级。
+
+Composer 只在 Agent 声明会话配置时显示紧凑摘要。
 摘要优先呈现模型、模式与推理强度；
 展开后按 Agent 给出的完整顺序显示 select、分组 select 和 boolean 控件。
 一次修改期间锁定配置区，等待 Agent 返回依赖更新后的完整状态；
@@ -705,8 +712,10 @@ Composer 的 paperclip 入口打开当前工作区的可搜索选择器；
 跨工作区、missing 或类型已变化的条目必须保留当前草稿并显示错误。
 
 新建会话时，composer 从 typed workspace model 截取当前 main file 与 active file，
-并在“当前文档”区域持续显示；两者相同时合并为一项，
-不重复占用空间或发送两份资源。
+并以单行紧凑 chips 持续显示；
+两者相同时合并为一项，不重复占用空间或发送两份资源。
+Workspace 名称和完整 provenance 可以通过 accessible label 或 tooltip 保留，
+不能为单个当前文件建立带标题、分隔线和大面积留白的卡片。
 用户可以逐项移除并恢复当前文档上下文。
 会话建立后切换 main file 或 active file 不能静默替换已有上下文；
 同一 workspace 中显示明确的更新入口，

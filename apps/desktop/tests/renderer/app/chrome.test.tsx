@@ -53,6 +53,45 @@ describe('App titlebar chrome', () => {
     expect(onShowWorkspaceHistory).toHaveBeenCalledOnce()
   })
 
+  test('opens Agent from the floating document chrome', () => {
+    const onShowAgent = vi.fn()
+    const container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+
+    act(() => {
+      root?.render(
+        <LocaleProvider>
+          <AppTitlebar
+            dock="right"
+            editorMode="document"
+            isWorkspaceSidebarCollapsed={false}
+            isWorkspaceHistoryAvailable
+            isSlidesModeEnabled={false}
+            onShowAgent={onShowAgent}
+            onToggleSlidesMode={vi.fn()}
+            onShowWorkspaceHistory={vi.fn()}
+            onToggleWorkspaceSidebar={vi.fn()}
+            onSwitchMode={vi.fn()}
+          />
+        </LocaleProvider>
+      )
+    })
+
+    const buttons = Array.from(container.querySelectorAll<HTMLButtonElement>(
+      '.appTitlebarControls button'
+    ))
+    expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual([
+      'Slides Mode',
+      'Agent',
+      'Version History',
+      'Switch editor mode. Current mode: document.',
+      'Close workspaces'
+    ])
+    act(() => buttons[1]?.click())
+    expect(onShowAgent).toHaveBeenCalledOnce()
+  })
+
   test('places the Slides Mode toggle before Version History', () => {
     const onToggleSlidesMode = vi.fn()
     const container = document.createElement('div')

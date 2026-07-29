@@ -5,7 +5,8 @@ import {
   IconHistory,
   IconLayoutSidebarLeftCollapse,
   IconLayoutSidebarLeftExpand,
-  IconPresentation
+  IconPresentation,
+  IconSparkles
 } from '@tabler/icons-react'
 
 import type { Mode } from '../editor/state'
@@ -116,6 +117,7 @@ export interface AppTitlebarProps {
   isWorkspaceSidebarCollapsed: boolean
   isWorkspaceHistoryAvailable: boolean
   isSlidesModeEnabled: boolean
+  onShowAgent?: () => void
   onToggleSlidesMode: () => void
   onShowWorkspaceHistory: () => void
   onToggleWorkspaceSidebar: () => void
@@ -152,6 +154,7 @@ export function AppTitlebar({
   isWorkspaceSidebarCollapsed,
   isWorkspaceHistoryAvailable,
   isSlidesModeEnabled,
+  onShowAgent,
   onToggleSlidesMode,
   onShowWorkspaceHistory,
   onToggleWorkspaceSidebar,
@@ -170,6 +173,18 @@ export function AppTitlebar({
     >
       <IconPresentation size={17} stroke={1.8} aria-hidden="true" />
     </button>,
+    ...(onShowAgent ? [
+      <button
+        className="agentButton"
+        type="button"
+        title={t('menu.agent')}
+        aria-label={t('menu.agent')}
+        onClick={onShowAgent}
+        key="agent"
+      >
+        <IconSparkles size={16} stroke={1.8} aria-hidden="true" />
+      </button>
+    ] : []),
     <button
       className="historyButton"
       type="button"

@@ -698,6 +698,9 @@ export function App({
       isWorkspaceSidebarCollapsed={isWorkspaceSidebarCollapsed}
       isWorkspaceHistoryAvailable={isWorkspaceHistoryAvailable}
       isSlidesModeEnabled={isSlidesModeEnabled}
+      onShowAgent={workspaceAgent
+        ? workspaceAgentSelection.requestOpen
+        : undefined}
       onToggleSlidesMode={() => setSlidesModeEnabled(!isSlidesModeEnabled)}
       onShowWorkspaceHistory={() => setWorkspaceHistoryOpenRequestId((id) => id + 1)}
       onToggleWorkspaceSidebar={toggleWorkspaceSidebar}
