@@ -11,7 +11,9 @@ import {
   createEditorCompileRequestKey,
   createEditorCompileWorkspace,
   createInitialEditorState,
-  createInitialEditorStateFromWorkspace
+  createInitialEditorStateFromWorkspace,
+  createInitialLoadingEditorState,
+  inspectDocumentFeedbackInvariant
 } from '../../../../src/renderer/src/editor/state'
 import type { EditorState } from '../../../../src/renderer/src/editor/state'
 import { createCollapsedSourceRange } from '../../../../src/renderer/src/editor/source-text'
@@ -756,6 +758,53 @@ describe('DocumentSourceCommands', () => {
 
     await harness.runtime.repository.undo('/untitled/main.typ')
     expect(readWorkspaceMainSource(harness.flush().workspace)).toBe('中A文')
+  })
+
+  test('suspends a placeholder anchor while Document IME preedit owns feedback', async () => {
+    const initialState = createInitialLoadingEditorState('')
+    const originalAnchor = initialState.documentAnchor
+    const originalCompileKey = createEditorCompileRequestKey(initialState)
+    const harness = createHarnessFromState(initialState)
+
+    expect(originalAnchor).not.toBeNull()
+    expect(harness.commands.beginComposition()).toBe(true)
+    harness.commands.updateComposition('中文')
+    const previewed = harness.flush()
+
+    expect(readWorkspaceMainSource(previewed.workspace)).toBe('')
+    expect(previewed.documentAnchor).toBeNull()
+    expect(previewed.documentComposition?.originalDocumentAnchor).toEqual(originalAnchor)
+    expect(createEditorCompileWorkspace(previewed).files['/untitled/main.typ']?.contents)
+      .toBe('中文')
+    expect(createEditorCompileRequestKey(previewed)).not.toBe(originalCompileKey)
+    expect(inspectDocumentFeedbackInvariant(previewed)).toMatchObject({
+      status: 'owned',
+      feedback: { kind: 'text-caret', projection: 'pending' }
+    })
+
+    harness.commands.cancelComposition()
+    const cancelled = harness.flush()
+
+    expect(cancelled.documentComposition).toBeNull()
+    expect(cancelled.documentAnchor).toEqual(originalAnchor)
+    expect(createEditorCompileWorkspace(cancelled).files['/untitled/main.typ']?.contents)
+      .toBe('\u00A0')
+    expect(createEditorCompileRequestKey(cancelled)).toBe(originalCompileKey)
+
+    expect(harness.commands.beginComposition()).toBe(true)
+    harness.commands.updateComposition('中文')
+    harness.flush()
+    expect(harness.commands.commitComposition('中文')?.status).toBe('applied')
+    const committed = harness.flush()
+
+    expect(readWorkspaceMainSource(committed.workspace)).toBe('中文')
+    expect(committed.documentComposition).toBeNull()
+    expect(committed.documentAnchor).toBeNull()
+    expect(createEditorCompileWorkspace(committed).files['/untitled/main.typ']?.contents)
+      .toBe('中文')
+
+    await harness.runtime.repository.undo('/untitled/main.typ')
+    expect(readWorkspaceMainSource(harness.flush().workspace)).toBe('')
   })
 
   test('cancels IME preedit without changing canonical source or history', async () => {

@@ -79,7 +79,8 @@ describe('exclusive transient compile input ownership', () => {
         selectedSourceRange: caret,
         originalCompileStatus: state.compileStatus,
         originalSelectedRenderedPositions: [],
-        originalSelectedRenderedSelectionBoxes: []
+        originalSelectedRenderedSelectionBoxes: [],
+        originalDocumentAnchor: null
       },
       documentAnchor: {
         kind: 'document-anchor-preview' as const,

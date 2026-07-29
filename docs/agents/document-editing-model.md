@@ -760,7 +760,9 @@ Placeholder 只为“合法但无 rendered text”的位置提供真实布局 an
 - anchor source range 与 canonical range 必须有显式映射；
 - anchor 不能改变 lens replacement range；
 - anchor projection 与 composition/edit session 使用独立 identity；
-  真实 preedit/draft text 能提供 glyph 时暂停 anchor overlay；
+  composition 开始时把 active anchor 暂存到 session，并清除 active anchor owner；
+  cancel 恢复 exact anchor，commit 清除它；
+  真实 preedit/draft text 能提供 glyph 时只显示 composition feedback；
 - canonical target 与 frame 必须来自同一 snapshot；不得在 frame 返回后另发查询来决定是否显示；
 - provider 已确认无 target 的 canonical frame 不能先写入 DOM，再由 anchor frame 修正布局；
 - compile 失败必须暴露为 target/anchor bug。

@@ -108,6 +108,7 @@ export interface DocumentCompositionPreviewPatch {
   originalCompileStatus: CompileStatus
   originalSelectedRenderedPositions: RenderedPosition[]
   originalSelectedRenderedSelectionBoxes: RenderedSelectionBox[]
+  originalDocumentAnchor: DocumentAnchorPreviewPatch | null
 }
 
 export interface DocumentAnchorPreviewPatch {

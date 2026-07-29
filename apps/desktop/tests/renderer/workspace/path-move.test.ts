@@ -96,6 +96,54 @@ describe('workspace path moves', () => {
     expect(moved.selectedSourceRange?.filePath).toBe('/project/notes.typ')
   })
 
+  test('remaps the suspended anchor owned by an active Document composition', () => {
+    const workspace = createWorkspaceState({
+      rootPath,
+      mainFilePath,
+      files: {
+        [mainFilePath]: '= Main\n',
+        [introFilePath]: ''
+      }
+    })
+    const range = createRange(introFilePath, 0)
+    const state = {
+      ...createInitialEditorStateFromWorkspace(workspace),
+      selectedSourceRange: range,
+      documentComposition: {
+        kind: 'document-composition-preview' as const,
+        sessionId: 1,
+        draftRevision: 1,
+        filePath: introFilePath,
+        originalSource: '',
+        draftSource: '中',
+        sourceRange: range,
+        selectedSourceRange: createRange(introFilePath, 1),
+        originalCompileStatus: 'success' as const,
+        originalSelectedRenderedPositions: [],
+        originalSelectedRenderedSelectionBoxes: [],
+        originalDocumentAnchor: {
+          kind: 'document-anchor-preview' as const,
+          selectedSourceRange: range,
+          anchorSource: '\u00A0'
+        }
+      }
+    }
+
+    const moved = remapEditorWorkspacePaths(state, {
+      fromPath: rootPath,
+      toPath: '/project/thesis'
+    })
+
+    expect(moved.documentComposition?.filePath).toBe(
+      '/project/thesis/sections/intro.typ'
+    )
+    expect(moved.documentComposition?.sourceRange.filePath).toBe(
+      '/project/thesis/sections/intro.typ'
+    )
+    expect(moved.documentComposition?.originalDocumentAnchor?.selectedSourceRange.filePath)
+      .toBe('/project/thesis/sections/intro.typ')
+  })
+
   test('remaps Windows descendants through canonical path identity', () => {
     const windowsRootPath = 'C:\\Users\\Orange X\\文档'
     const windowsMainFilePath = `${windowsRootPath}\\main.typ`

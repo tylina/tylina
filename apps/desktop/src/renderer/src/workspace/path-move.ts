@@ -209,8 +209,13 @@ function remapDocumentCompositionPreviewPatch(
   return patch
     ? {
         ...patch,
+        filePath: remapWorkspacePath(patch.filePath, pathMove),
         sourceRange: remapSourceRangeValue(patch.sourceRange, pathMove),
-        selectedSourceRange: remapSourceRange(patch.selectedSourceRange, pathMove)
+        selectedSourceRange: remapSourceRange(patch.selectedSourceRange, pathMove),
+        originalDocumentAnchor: remapDocumentAnchorPreviewPatch(
+          patch.originalDocumentAnchor,
+          pathMove
+        )
       }
     : null
 }

@@ -701,13 +701,15 @@ export class DocumentSourceCommands {
               selectedSourceRange,
               originalCompileStatus: state.compileStatus,
               originalSelectedRenderedPositions: state.selectedRenderedPositions,
-              originalSelectedRenderedSelectionBoxes: state.selectedRenderedSelectionBoxes
+              originalSelectedRenderedSelectionBoxes: state.selectedRenderedSelectionBoxes,
+              originalDocumentAnchor: state.documentAnchor
             }
 
       return {
         ...state,
         documentNodeDragPreview: null,
         documentComposition,
+        documentAnchor: null,
         compileError: null,
         selectedSourceRange,
         selectionLadderStack: [],
@@ -727,6 +729,7 @@ export class DocumentSourceCommands {
       return {
         ...state,
         documentComposition: null,
+        documentAnchor: patch.originalDocumentAnchor,
         compileStatus: state.preview.kind === 'loading'
           ? 'first-render-pending'
           : 'compiling',

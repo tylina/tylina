@@ -27,10 +27,6 @@
 - [ ] 完成 Enter、Shift+Enter、Cmd+Enter 在 text caret、text selection、structure selection 与 lens 中的跨平台矩阵。
 - [ ] 把 `MonacoUndoAdapter` 的 file lifecycle 支持扩展到 rename 和 binary resource element，并接入文件树的 revisioned durability queue。
 
-### Placeholder 与空白
-
-- [ ] 完成 term description、empty style/raw run 和 composition+anchor 组合。
-
 ### IME 与慢编译
 
 - [ ] 建立 macOS 中文 IME 真实窗口矩阵: preedit、空格/Enter 选词、Backspace 改候选、取消、确认和确认后首字符。
