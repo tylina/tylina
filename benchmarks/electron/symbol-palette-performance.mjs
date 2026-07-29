@@ -226,8 +226,15 @@ async function openSymbolPalette(client) {
   )?.click()`)
   await waitForCdpValue(
     client,
-    `Boolean(document.querySelector('.quickInsertSearch input'))`,
-    { timeoutMs: 3_000, description: 'Quick Insert before Symbol Picker' }
+    `(() => {
+      const input = document.querySelector('.quickInsertSearch input')
+      return input instanceof HTMLInputElement &&
+        document.activeElement === input
+    })()`,
+    {
+      timeoutMs: 5_000,
+      description: 'focused Quick Insert search before Symbol Picker'
+    }
   )
   await client.send('Input.insertText', { text: 'symbol picker' })
   await waitForCdpValue(
