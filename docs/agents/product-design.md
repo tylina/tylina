@@ -689,9 +689,11 @@ Usage 与会话设置复用同一套 Composer 宽浮层，并互斥打开；
 Agent 未报告有效 context size 时不能伪造百分比；
 usage 更新属于当前 session 状态，不进入 transcript，也不能让窄右栏挤压 prompt。
 
-会话按流式正文、可折叠思考、计划、工具调用和权限请求分层显示。
-连续的思考与工具调用投影为一个默认收起的低权重过程组；
+会话按流式正文、可折叠过程、计划、高影响工具调用和权限请求分层显示。
+普通思考、读取、搜索、执行与验证工具投影为默认收起的低权重过程组；
 展开后仍可检查每项真实事件、状态、位置与审阅入口，不能在投影时丢失审计信息。
+edit、delete 和 move 始终作为独立的高影响事件显示，不能埋进过程组；
+视觉上保持克制，但必须让用户看见文件正在或已经发生变化。
 Agent 最终消息支持安全的 GFM 排版；
 流式未完成消息可以暂用纯文本，避免反复解析长消息拖慢 Document。
 只有视图原本接近末尾时才跟随新内容；
@@ -708,8 +710,11 @@ Agent 修改的是当前真实文件，而不是 renderer 中的第二份文档�
 磁盘 watcher、canonical source、外部编辑动画、Version History 和 Visual Diff
 继续组成同一条接收与审计链路；
 ACP 消息、tool call、diff payload 或 UI transcript 都不能直接覆盖 canonical source。
-已完成且报告了真实文件位置的 edit、delete 和 move 工具调用可以提供低权重的“审阅变更”入口；
-该入口打开既有 Version History 和 Visual Diff，不能根据 transcript 另造一份变更状态。
+只有完整观察到工具开始、同 workspace 的 canonical 文件变化和工具完成，
+且工具报告位置与真实 History 变更相交时，edit、delete 和 move 才提供“审阅变更”。
+入口必须打开本次工具变化完成后冻结的确切 Version History 检查点和对应文件，
+不能退回最新版本，也不能根据 transcript、标题或 diff payload 另造变更状态。
+缺少开始事件、文件位置、canonical 变化或发生并发写入时不显示入口。
 
 Document 的 source-backed 非折叠选区在操作条提供 Agent 入口；
 Source 中的真实 Monaco selection 则可通过 Agent 菜单或快捷键使用同一入口。

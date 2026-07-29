@@ -112,7 +112,13 @@ export function normalizeWorkspaceHistorySnapshot(
     files[normalizedPath] = contents
   }
   if (!(mainFilePath in files)) return null
-  return { rootPath, mainFilePath, sourceRevision: request.sourceRevision, files }
+  return {
+    rootPath,
+    mainFilePath,
+    sourceRevision: request.sourceRevision,
+    files,
+    ...(request.mode === 'checkpoint' ? { mode: 'checkpoint' as const } : {})
+  }
 }
 
 export function createWorkspaceHistoryContentHash(

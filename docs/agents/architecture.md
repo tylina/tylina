@@ -269,6 +269,10 @@ renderer 的 main/active 标签只用于可见 provenance，
 Agent 对文件的修改仍由现有 watcher 接收。
 ACP tool call 或 diff notification 只是执行进度，
 不能成为 canonical source、保存 baseline、History snapshot 或 Document mapping。
+Renderer 可以用 mutating tool 的开始和完成事件界定一次审计候选，
+但检查点正文只能来自同 root 的 canonical workspace snapshot。
+只有单一工具候选、实际 canonical 变化和 Agent 报告位置相交时才能关联版本；
+并发、缺失开始事件或无法匹配位置时必须放弃关联。
 Renderer 接受磁盘 snapshot 后继续使用既有外部编辑 transition；
 用户审查仍通过 Version History、Visual Diff 与 Source Diff 完成。
 
@@ -817,6 +821,11 @@ Undo history 记录 source/resource action，而不是 SVG、DOM、preview 或�
   main 对排序后的 file path 与正文计算内容 hash，并把短时间内连续 revision 合并为一个可阅读版本；
   Main、active file、SVG、compile result、selection、caret、Lens draft、IME preedit 与 Monaco view state 都不产生版本。
   没有正文变化的旧索引条目在读取时清理；
+- 普通自动版本可以在时间窗内合并。
+  显式审计检查点必须返回稳定 entry id；
+  与最新版本正文相同时提升该版本，与最新版本不同时追加新版本。
+  检查点和其后用于本次工具变化的完成版本不能被后续自动合并覆盖；
+  Agent transcript 只保存 renderer-local 的 tool id 到 entry id 关联，不把 tool payload 写入 History；
 - snapshot JSON 不嵌入正文，只保存 path、UTF-8 byte length 与 content hash；
   完整文本按 hash 写入 workspace-scoped object store，未变文件在多版本间复用同一对象。读取时重算 byte length/hash 后才用于 diff 或恢复；
   0.1.0 发布前的 full-text JSON History 不保留格式兼容，启动时只读小型 index version，然后直接删除旧 workspace History 目录，不读取旧 snapshot 正文；

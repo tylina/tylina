@@ -24,7 +24,8 @@ describe('workspace history IPC', () => {
       rootPath: '/workspace',
       mainFilePath: '/workspace/main.typ',
       sourceRevision: 0,
-      files: { '/workspace/main.typ': '= Main\n' }
+      files: { '/workspace/main.typ': '= Main\n' },
+      mode: 'checkpoint'
     }
 
     await handlers.get(WORKSPACE_HISTORY_CHANNELS.record)?.(null, request)

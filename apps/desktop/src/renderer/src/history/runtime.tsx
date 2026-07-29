@@ -7,8 +7,13 @@ import type {
   WorkspaceHistoryEntry,
   WorkspaceHistoryVersion
 } from '../../../shared/workspace-history'
+import { createWorkspacePathKey } from '../../../shared/workspace-path'
 import type { MonacoWorkspaceSourceRepository } from '../editor/source-repository/monaco-workspace-source-repository'
 import { createWorkspaceHistoryRecordRequest, createWorkspaceHistoryRestorePlan } from './model'
+import type {
+  WorkspaceHistoryOpenRequest,
+  WorkspaceHistoryReviewTarget
+} from './open-request'
 import { useWorkspaceHistoryVisualDiff } from './use-visual-diff'
 import type { WorkspaceHistoryVisualDiffProvider } from './visual-diff'
 import { WorkspaceHistoryModal } from './ui'
@@ -19,7 +24,7 @@ export function WorkspaceHistoryRuntime({
   workspace,
   repository,
   available,
-  openRequestId = 0,
+  openRequest = { id: 0, target: null },
   recoveryRequired = false,
   canRestore,
   onRestoreApplied
@@ -29,7 +34,7 @@ export function WorkspaceHistoryRuntime({
   workspace: WorkspaceState
   repository: MonacoWorkspaceSourceRepository
   available: boolean
-  openRequestId?: number
+  openRequest?: WorkspaceHistoryOpenRequest
   recoveryRequired?: boolean
   canRestore: boolean
   onRestoreApplied(): void
@@ -45,6 +50,8 @@ export function WorkspaceHistoryRuntime({
   const rootPathRef = useRef(workspace.rootPath)
   const recoveryRequiredRef = useRef(false)
   const currentWorkspaceRootRef = useRef(workspace.rootPath)
+  const pendingOpenTargetRef = useRef<WorkspaceHistoryReviewTarget | null>(null)
+  const previousOpenRequestIdRef = useRef(0)
   const latestRecordRequestRef = useRef<ReturnType<
     typeof createWorkspaceHistoryRecordRequest
   > | null>(null)
@@ -53,7 +60,10 @@ export function WorkspaceHistoryRuntime({
   isOpenRef.current = isOpen
   currentWorkspaceRootRef.current = workspace.rootPath
 
-  const loadVersion = useCallback((entryId: string): void => {
+  const loadVersion = useCallback((
+    entryId: string,
+    preferredFilePath?: string
+  ): void => {
     if (!api) return
     const rootPath = workspace.rootPath
     const generation = listGenerationRef.current + 1
@@ -70,7 +80,16 @@ export function WorkspaceHistoryRuntime({
         currentWorkspaceRootRef.current !== rootPath
       ) return
       setVersion(nextVersion)
-      setSelectedFilePath(nextVersion?.entry.changes[0]?.path ?? null)
+      const preferredPath = preferredFilePath && nextVersion
+        ? nextVersion.entry.changes.find(
+            (change) =>
+              createWorkspacePathKey(change.path) ===
+              createWorkspacePathKey(preferredFilePath)
+          )?.path
+        : null
+      setSelectedFilePath(
+        preferredPath ?? nextVersion?.entry.changes[0]?.path ?? null
+      )
       setStage('idle')
       if (!nextVersion) setMessage('unavailable')
     }).catch((error: unknown) => {
@@ -80,7 +99,10 @@ export function WorkspaceHistoryRuntime({
     })
   }, [api, workspace.rootPath])
 
-  const loadEntries = useCallback((reset = false): void => {
+  const loadEntries = useCallback((
+    reset = false,
+    target: WorkspaceHistoryReviewTarget | null = null
+  ): void => {
     if (!api || !available) return
     const rootPath = workspace.rootPath
     const generation = listGenerationRef.current + 1
@@ -99,15 +121,20 @@ export function WorkspaceHistoryRuntime({
         currentWorkspaceRootRef.current !== rootPath
       ) return
       setEntries(nextEntries)
-      const nextSelectedId = nextEntries.some((entry) => entry.id === selectedEntryId)
-        ? selectedEntryId
-        : nextEntries[0]?.id ?? null
+      const nextSelectedId = target
+        ? nextEntries.some((entry) => entry.id === target.entryId)
+          ? target.entryId
+          : null
+        : nextEntries.some((entry) => entry.id === selectedEntryId)
+          ? selectedEntryId
+          : nextEntries[0]?.id ?? null
       setSelectedEntryId(nextSelectedId)
       setStage('idle')
-      if (nextSelectedId) loadVersion(nextSelectedId)
+      if (nextSelectedId) loadVersion(nextSelectedId, target?.filePath)
       else {
         setVersion(null)
         setSelectedFilePath(null)
+        if (target) setMessage('unavailable')
       }
     }).catch((error: unknown) => {
       if (listGenerationRef.current !== generation) return
@@ -124,8 +151,19 @@ export function WorkspaceHistoryRuntime({
   }, [api, available])
 
   useEffect(() => {
-    if (openRequestId > 0 && available) setIsOpen(true)
-  }, [available, openRequestId])
+    if (
+      openRequest.id <= previousOpenRequestIdRef.current ||
+      !available
+    ) return
+    previousOpenRequestIdRef.current = openRequest.id
+    pendingOpenTargetRef.current = openRequest.target
+    if (isOpenRef.current) {
+      pendingOpenTargetRef.current = null
+      loadEntries(true, openRequest.target)
+    } else {
+      setIsOpen(true)
+    }
+  }, [available, loadEntries, openRequest.id])
 
   useEffect(() => {
     if (!available) setIsOpen(false)
@@ -133,7 +171,9 @@ export function WorkspaceHistoryRuntime({
 
   useEffect(() => {
     if (!isOpen) return
-    loadEntries(true)
+    const target = pendingOpenTargetRef.current
+    pendingOpenTargetRef.current = null
+    loadEntries(true, target)
   }, [isOpen, workspace.rootPath])
 
   useEffect(() => {

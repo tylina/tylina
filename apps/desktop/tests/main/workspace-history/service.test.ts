@@ -57,6 +57,50 @@ describe('workspace history service', () => {
     }
   })
 
+  test('keeps explicit checkpoints stable across later automatic coalescing', async () => {
+    const historyDirPath = await mkdtemp(join(tmpdir(), 'tylina-history-checkpoint-'))
+    let timestamp = 1_000
+    const service = createWorkspaceHistoryService({
+      historyDirPath,
+      now: () => timestamp
+    })
+
+    try {
+      const automaticBaseline = await service.record(request('= Before\n', 0))
+      const baseline = await service.record({
+        ...request('= Before\n', 0),
+        mode: 'checkpoint'
+      })
+      expect(baseline).toEqual({ ...automaticBaseline, checkpoint: true })
+
+      timestamp = 2_000
+      const edit = await service.record({
+        ...request('= Agent edit\n', 1),
+        mode: 'checkpoint'
+      })
+      expect(edit?.checkpoint).toBe(true)
+      await expect(service.read('/workspace', edit!.id)).resolves.toMatchObject({
+        entry: edit,
+        files: { '/workspace/main.typ': '= Agent edit\n' },
+        previousFiles: { '/workspace/main.typ': '= Before\n' }
+      })
+
+      timestamp = 3_000
+      const later = await service.record(request('= Later edit\n', 2))
+      timestamp = 4_000
+      const coalescedLater = await service.record(request('= Latest edit\n', 3))
+      expect(coalescedLater?.id).toBe(later?.id)
+      expect(coalescedLater?.id).not.toBe(edit?.id)
+      await expect(service.read('/workspace', edit!.id)).resolves.toMatchObject({
+        entry: edit,
+        files: { '/workspace/main.typ': '= Agent edit\n' },
+        previousFiles: { '/workspace/main.typ': '= Before\n' }
+      })
+    } finally {
+      await rm(historyDirPath, { recursive: true, force: true })
+    }
+  })
+
   test('stores full text in deduplicated objects instead of snapshot JSON', async () => {
     const historyDirPath = await mkdtemp(join(tmpdir(), 'tylina-history-objects-'))
     let timestamp = 1_000

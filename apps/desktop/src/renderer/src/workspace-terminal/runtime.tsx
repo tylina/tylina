@@ -22,6 +22,10 @@ import type {
 } from '../../../shared/workspace-agent'
 import type { WorkspaceTerminalApi } from '../../../shared/workspace-terminal'
 import { useI18n } from '../app/locale'
+import type {
+  WorkspaceHistoryCaptureContext,
+  WorkspaceHistoryReviewTarget
+} from '../history/open-request'
 import { WorkspaceAgentDock } from '../workspace-agent/dock'
 import type {
   WorkspaceAgentOpenRequest
@@ -60,6 +64,7 @@ export function ConnectedWorkspaceTerminalLayout({
   agentOpenRequest = { id: 0, attachment: null, skillId: null },
   workspaceAgentAttachmentCandidates = [],
   workspaceAgentDocumentContext,
+  workspaceAgentHistoryContext,
   workspaceRootPath,
   resolvedTheme,
   onShowWorkspaceHistory,
@@ -76,9 +81,10 @@ export function ConnectedWorkspaceTerminalLayout({
   agentOpenRequest?: WorkspaceAgentOpenRequest
   workspaceAgentAttachmentCandidates?: WorkspaceAgentAttachmentCandidate[]
   workspaceAgentDocumentContext?: WorkspaceAgentDocumentContext | null
+  workspaceAgentHistoryContext?: WorkspaceHistoryCaptureContext
   workspaceRootPath: string
   resolvedTheme: 'light' | 'dark'
-  onShowWorkspaceHistory?: () => void
+  onShowWorkspaceHistory?(target?: WorkspaceHistoryReviewTarget): void
   onOpenChange?: (isOpen: boolean) => void
   onAgentOpenChange?: (isOpen: boolean) => void
   onMaximizedChange?: (isMaximized: boolean) => void
@@ -530,6 +536,7 @@ export function ConnectedWorkspaceTerminalLayout({
           openRequest={agentOpenRequest}
           workspaceAttachmentCandidates={workspaceAgentAttachmentCandidates}
           documentContext={workspaceAgentDocumentContext}
+          historyContext={workspaceAgentHistoryContext}
           workspaceRootPath={workspaceRootPath}
           onShowWorkspaceHistory={onShowWorkspaceHistory}
           isOpen={isAgentOpen}

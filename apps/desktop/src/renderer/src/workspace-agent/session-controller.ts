@@ -87,6 +87,7 @@ export function useWorkspaceAgentSessions({
   documentContext,
   defaultAgentId,
   isActive,
+  onEvent,
   onStatusChange
 }: {
   api: WorkspaceAgentApi
@@ -94,6 +95,10 @@ export function useWorkspaceAgentSessions({
   documentContext: WorkspaceAgentDocumentContext | null | undefined
   defaultAgentId: string | null
   isActive: boolean
+  onEvent?(
+    event: WorkspaceAgentEvent,
+    sessionWorkspaceRootPath: string | null
+  ): void
   onStatusChange(status: WorkspaceAgentSessionStatus | null): void
 }): WorkspaceAgentSessionController {
   const { t } = useI18n()
@@ -115,6 +120,8 @@ export function useWorkspaceAgentSessions({
   const didActivateRef = useRef(false)
   const eventQueueRef = useRef<WorkspaceAgentEvent[]>([])
   const eventFrameRef = useRef<number | null>(null)
+  const onEventRef = useRef(onEvent)
+  onEventRef.current = onEvent
 
   const setCollection = useCallback((
     update: (
@@ -491,6 +498,11 @@ export function useWorkspaceAgentSessions({
   }, [defaultAgentId, isActive, startConversation])
 
   useEffect(() => api.onEvent((event) => {
+    const sessionWorkspaceRootPath =
+      collectionRef.current.sessions.find(
+        (session) => session.descriptor.id === event.sessionId
+      )?.descriptor.workspaceRootPath ?? null
+    onEventRef.current?.(event, sessionWorkspaceRootPath)
     eventQueueRef.current.push(event)
     if (eventFrameRef.current === null) {
       eventFrameRef.current = window.requestAnimationFrame(flushEventQueue)

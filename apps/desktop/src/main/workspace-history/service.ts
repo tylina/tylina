@@ -81,11 +81,24 @@ export function createWorkspaceHistoryService({
         const index = await readWorkspaceHistoryIndex(paths.indexPath, snapshot.rootPath)
         const contentHash = createWorkspaceHistoryContentHash(snapshot)
         const latest = index.entries.at(-1)
-        if (latest?.contentHash === contentHash) return null
+        const isCheckpoint = snapshot.mode === 'checkpoint'
+        if (latest?.contentHash === contentHash) {
+          if (!isCheckpoint) return null
+          if (latest.checkpoint) return latest
+          const checkpointEntry = { ...latest, checkpoint: true as const }
+          await writeJsonAtomic(paths.indexPath, {
+            version: HISTORY_INDEX_VERSION,
+            rootPath: snapshot.rootPath,
+            entries: [...index.entries.slice(0, -1), checkpointEntry]
+          } satisfies WorkspaceHistoryIndex)
+          return checkpointEntry
+        }
 
         const timestamp = now()
         const coalesceLatest = Boolean(
+          !isCheckpoint &&
           latest &&
+          !latest.checkpoint &&
           index.entries.length >= 2 &&
           timestamp >= latest.updatedAt &&
           timestamp - latest.updatedAt <= HISTORY_COALESCE_WINDOW_MS
@@ -140,7 +153,8 @@ export function createWorkspaceHistoryService({
           sourceRevision: snapshot.sourceRevision,
           mainFilePath: snapshot.mainFilePath,
           contentHash,
-          changes
+          changes,
+          ...(isCheckpoint ? { checkpoint: true as const } : {})
         }
         const nextEntries = coalesceLatest
           ? [...index.entries.slice(0, -1), entry]
@@ -347,6 +361,7 @@ function isWorkspaceHistoryEntry(
     Boolean(normalizeWorkspaceHistoryPath(rootPath, entry.mainFilePath)) &&
     typeof entry.contentHash === 'string' &&
     HISTORY_CONTENT_HASH_PATTERN.test(entry.contentHash) &&
+    (entry.checkpoint === undefined || entry.checkpoint === true) &&
     Array.isArray(entry.changes) &&
     entry.changes.every((change) => isWorkspaceHistoryFileChange(change, rootPath))
   )

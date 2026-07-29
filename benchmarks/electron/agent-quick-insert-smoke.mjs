@@ -48,6 +48,7 @@ const agentScreenshotPath = `${screenshotPrefix}-agent.png`
 const transcriptScreenshotPath = `${screenshotPrefix}-transcript.png`
 const sessionsScreenshotPath = `${screenshotPrefix}-sessions.png`
 const usageScreenshotPath = `${screenshotPrefix}-usage.png`
+const historyScreenshotPath = `${screenshotPrefix}-history.png`
 await writeConfiguredAgent(userDataPath)
 const remoteDebuggingPort = await reserveLoopbackPort()
 const child = launchElectron({ userDataPath, remoteDebuggingPort })
@@ -310,18 +311,33 @@ try {
   )
   const transcriptLayout = await evaluateCdp(client, `(() => {
     const transcript = document.querySelector('.workspaceAgentTranscript')
-    const activity = transcript?.querySelector('.workspaceAgentActivity')
+    const activities = [...(
+      transcript?.querySelectorAll('.workspaceAgentActivity') ?? []
+    )]
     const markdown = transcript?.querySelector(
       '.workspaceAgentMessage[data-role="agent"] .workspaceAgentMarkdown'
     )
     return {
-      activityCount:
-        transcript?.querySelectorAll('.workspaceAgentActivity').length ?? -1,
-      activityOpen: activity?.open ?? null,
+      activityCount: activities.length,
+      activityOpen: activities.map((activity) => activity.open),
       activityThoughtCount:
-        activity?.querySelectorAll('.workspaceAgentActivityThought').length ?? -1,
+        activities.reduce(
+          (count, activity) =>
+            count + activity.querySelectorAll(
+              '.workspaceAgentActivityThought'
+            ).length,
+          0
+        ),
       activityToolCount:
-        activity?.querySelectorAll('.workspaceAgentToolCall').length ?? -1,
+        activities.reduce(
+          (count, activity) =>
+            count + activity.querySelectorAll('.workspaceAgentToolCall').length,
+          0
+        ),
+      mutationToolCount:
+        transcript?.querySelectorAll(
+          ':scope > .workspaceAgentToolCall[data-impact="mutation"]'
+        ).length ?? -1,
       standaloneThoughtCount:
         transcript?.querySelectorAll(':scope > .workspaceAgentThought').length ?? -1,
       markdownHeadingCount: markdown?.querySelectorAll('h2').length ?? -1,
@@ -336,7 +352,77 @@ try {
     }
   })()`)
   assertTranscriptLayout(transcriptLayout)
+
+  await waitForCdpValue(
+    client,
+    `Boolean(document.querySelector(
+      '.workspaceAgentToolCall[data-impact="mutation"] ' +
+      '.workspaceAgentToolReview'
+    ))`,
+    {
+      timeoutMs: 20_000,
+      description: 'the exact Agent edit history checkpoint'
+    }
+  )
   await captureScreenshot(client, transcriptScreenshotPath)
+  await evaluateCdp(
+    client,
+    `document.querySelector(
+      '.workspaceAgentToolCall[data-impact="mutation"] ' +
+      '.workspaceAgentToolReview'
+    )?.click()`
+  )
+  await waitForCdpValue(
+    client,
+    `(() => {
+      const history = document.querySelector('.workspaceHistoryTool')
+      const activeFile = history?.querySelector(
+        '.workspaceHistoryChanges nav button[data-active="true"]'
+      )
+      return Boolean(
+        history &&
+        activeFile?.textContent?.includes('main.typ')
+      )
+    })()`,
+    { timeoutMs: 10_000, description: 'the exact Agent edit in History' }
+  )
+  await evaluateCdp(
+    client,
+    `document.querySelector(
+      '.workspaceHistoryViewSwitch button:nth-child(2)'
+    )?.click()`
+  )
+  await waitForCdpValue(
+    client,
+    `document.querySelector('.workspaceHistoryDiff')
+      ?.textContent?.includes('Agent review fixture')`,
+    { timeoutMs: 5_000, description: 'the Agent edit source diff' }
+  )
+  const historyLayout = await evaluateCdp(client, `(() => {
+    const history = document.querySelector('.workspaceHistoryTool')
+    const activeVersion = history?.querySelector(
+      '.workspaceHistoryVersions > button[data-active="true"]'
+    )
+    const activeFile = history?.querySelector(
+      '.workspaceHistoryChanges nav button[data-active="true"]'
+    )
+    const diff = history?.querySelector('.workspaceHistoryDiff')
+    return {
+      activeVersionCount: history?.querySelectorAll(
+        '.workspaceHistoryVersions > button[data-active="true"]'
+      ).length ?? -1,
+      activeVersionText: activeVersion?.textContent?.trim() ?? '',
+      activeFileText: activeFile?.textContent?.trim() ?? '',
+      diffText: diff?.textContent?.trim() ?? '',
+      overflowX: history ? history.scrollWidth - history.clientWidth : null
+    }
+  })()`)
+  assertHistoryLayout(historyLayout)
+  await captureScreenshot(client, historyScreenshotPath)
+  await evaluateCdp(
+    client,
+    `document.querySelector('.workspaceHistoryHeader > button')?.click()`
+  )
 
   await evaluateCdp(
     client,
@@ -415,12 +501,14 @@ try {
     palette: paletteLayout,
     agent: agentLayout,
     transcript: transcriptLayout,
+    history: historyLayout,
     sessions: sessionMenuLayout,
     usage: usageLayout,
     screenshots: {
       palette: paletteScreenshotPath,
       agent: agentScreenshotPath,
       transcript: transcriptScreenshotPath,
+      history: historyScreenshotPath,
       sessions: sessionsScreenshotPath,
       usage: usageScreenshotPath
     }
@@ -510,10 +598,11 @@ function assertAgentLayout(layout) {
 
 function assertTranscriptLayout(layout) {
   if (
-    layout.activityCount !== 1 ||
-    layout.activityOpen !== false ||
+    layout.activityCount !== 2 ||
+    layout.activityOpen.some((open) => open !== false) ||
     layout.activityThoughtCount !== 2 ||
     layout.activityToolCount !== 2 ||
+    layout.mutationToolCount !== 1 ||
     layout.standaloneThoughtCount !== 0 ||
     layout.markdownHeadingCount !== 1 ||
     layout.markdownListItemCount !== 2 ||
@@ -525,6 +614,21 @@ function assertTranscriptLayout(layout) {
   ) {
     throw new Error(
       `Unexpected compact Agent transcript: ${JSON.stringify(layout)}`
+    )
+  }
+}
+
+function assertHistoryLayout(layout) {
+  if (
+    layout.activeVersionCount !== 1 ||
+    !layout.activeVersionText ||
+    !layout.activeFileText.includes('main.typ') ||
+    !layout.diffText.includes('Agent review fixture') ||
+    !layout.diffText.includes('First checkpoint.') ||
+    layout.overflowX > 1
+  ) {
+    throw new Error(
+      `Unexpected Agent edit history review: ${JSON.stringify(layout)}`
     )
   }
 }
@@ -596,6 +700,7 @@ function launchElectron({ userDataPath, remoteDebuggingPort }) {
     env: {
       ...process.env,
       TYLINA_ELECTRON_REMOTE_DEBUGGING_PORT: String(remoteDebuggingPort),
+      TYLINA_ACP_FIXTURE_EDIT: '1',
       TYLINA_TINYMIST_SIDECAR: sidecarPath,
       TYLINA_USER_DATA_DIR: userDataPath
     },

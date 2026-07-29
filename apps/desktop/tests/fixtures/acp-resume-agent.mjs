@@ -5,10 +5,13 @@ import {
   agent,
   ndJsonStream
 } from '@agentclientprotocol/sdk'
+import { readFile, writeFile } from 'node:fs/promises'
+import { resolve } from 'node:path'
 import { Readable, Writable } from 'node:stream'
 
 const sessionId = 'fixture-session'
 let hasSession = false
+let sessionCwd = null
 const stream = ndJsonStream(
   Writable.toWeb(process.stdout),
   Readable.toWeb(process.stdin)
@@ -30,8 +33,9 @@ agent({ name: 'tylina-resume-fixture' })
       version: '1.0.0'
     }
   }))
-  .onRequest('session/new', () => {
+  .onRequest('session/new', ({ params }) => {
     hasSession = true
+    sessionCwd = params.cwd
     return {
       sessionId,
       configOptions: []
@@ -88,6 +92,29 @@ agent({ name: 'tylina-resume-fixture' })
       toolCallId: 'fixture-read',
       status: 'completed'
     })
+    if (process.env.TYLINA_ACP_FIXTURE_EDIT === '1' && sessionCwd) {
+      const mainFilePath = resolve(sessionCwd, 'main.typ')
+      await notify({
+        sessionUpdate: 'tool_call',
+        toolCallId: 'fixture-edit',
+        title: '编辑 main.typ',
+        kind: 'edit',
+        status: 'pending',
+        locations: [{ path: 'main.typ', line: 1 }]
+      })
+      const previousSource = await readFile(mainFilePath, 'utf8')
+      await writeFile(
+        mainFilePath,
+        `${previousSource}= Agent review fixture\n\nFirst checkpoint.\n`,
+        'utf8'
+      )
+      await notify({
+        sessionUpdate: 'tool_call_update',
+        toolCallId: 'fixture-edit',
+        status: 'completed',
+        locations: [{ path: 'main.typ', line: 1 }]
+      })
+    }
     await notify({
       sessionUpdate: 'agent_thought_chunk',
       content: {

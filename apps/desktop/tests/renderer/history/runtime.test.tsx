@@ -52,7 +52,7 @@ describe('Workspace History runtime', () => {
           workspace={workspace}
           repository={sourceRuntime.repository}
           available
-          openRequestId={0}
+          openRequest={{ id: 0, target: null }}
           canRestore
           onRestoreApplied={() => undefined}
         />
@@ -68,7 +68,7 @@ describe('Workspace History runtime', () => {
           workspace={workspace}
           repository={sourceRuntime.repository}
           available
-          openRequestId={1}
+          openRequest={{ id: 1, target: null }}
           canRestore
           onRestoreApplied={() => undefined}
         />
@@ -79,6 +79,99 @@ describe('Workspace History runtime', () => {
     expect(document.querySelector('[role="dialog"]')?.textContent)
       .toContain('Version History')
     expect(api.list).toHaveBeenCalledWith('/workspace')
+  })
+
+  test('opens the exact requested checkpoint and changed file', async () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath: '/workspace/main.typ',
+      files: { '/workspace/main.typ': '= Current\n' }
+    })
+    const sourceRuntime = new EditorSourceRuntime({ workspace })
+    sourceRuntimes.push(sourceRuntime)
+    const requestedEntry: WorkspaceHistoryEntry = {
+      id: '2000-bbbbbbbbbbbb',
+      createdAt: 2_000,
+      updatedAt: 2_000,
+      sourceRevision: 2,
+      mainFilePath: '/workspace/main.typ',
+      contentHash: 'b'.repeat(64),
+      checkpoint: true,
+      changes: [
+        {
+          path: '/workspace/other.typ',
+          kind: 'modified',
+          addedLines: 1,
+          removedLines: 1
+        },
+        {
+          path: '/workspace/main.typ',
+          kind: 'modified',
+          addedLines: 1,
+          removedLines: 1
+        }
+      ]
+    }
+    const latestEntry = {
+      ...requestedEntry,
+      id: '3000-cccccccccccc',
+      createdAt: 3_000,
+      updatedAt: 3_000,
+      contentHash: 'c'.repeat(64)
+    }
+    const version: WorkspaceHistoryVersion = {
+      entry: requestedEntry,
+      files: {
+        '/workspace/main.typ': '= Agent edit\n',
+        '/workspace/other.typ': 'After\n'
+      },
+      previousFiles: {
+        '/workspace/main.typ': '= Before\n',
+        '/workspace/other.typ': 'Before\n'
+      }
+    }
+    const api: WorkspaceHistoryApi = {
+      record: vi.fn().mockResolvedValue(null),
+      list: vi.fn().mockResolvedValue([latestEntry, requestedEntry]),
+      read: vi.fn().mockImplementation(async ({ id }) =>
+        id === requestedEntry.id ? version : null
+      ),
+      onShow: () => () => undefined
+    }
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    roots.push(root)
+
+    await act(async () => {
+      root.render(
+        <WorkspaceHistoryRuntime
+          api={api}
+          workspace={workspace}
+          repository={sourceRuntime.repository}
+          available
+          openRequest={{
+            id: 1,
+            target: {
+              rootPath: '/workspace',
+              entryId: requestedEntry.id,
+              filePath: '/workspace/main.typ'
+            }
+          }}
+          canRestore
+          onRestoreApplied={() => undefined}
+        />
+      )
+      await flushPromises()
+    })
+
+    expect(api.read).toHaveBeenCalledWith({
+      rootPath: '/workspace',
+      id: requestedEntry.id
+    })
+    expect(container.querySelector(
+      '.workspaceHistoryChanges nav button[data-active="true"] span'
+    )?.textContent).toBe('main.typ')
   })
 
   test('records canonical source, opens from the menu event, and restores through Monaco', async () => {
@@ -294,7 +387,7 @@ describe('Workspace History runtime', () => {
           workspace={workspace}
           repository={sourceRuntime.repository}
           available
-          openRequestId={1}
+          openRequest={{ id: 1, target: null }}
           canRestore
           onRestoreApplied={() => undefined}
         />
@@ -355,7 +448,7 @@ describe('Workspace History runtime', () => {
           workspace={workspace}
           repository={sourceRuntime.repository}
           available
-          openRequestId={1}
+          openRequest={{ id: 1, target: null }}
           canRestore
           onRestoreApplied={() => undefined}
         />

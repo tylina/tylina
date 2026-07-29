@@ -73,6 +73,7 @@ import { ConnectedDocumentPrefixArea } from './document/prefix-area/runtime'
 import { moveFindInActiveMonacoEditor, showFindInActiveMonacoEditor } from './source-editor/monaco/active-editor-command'
 import { ConnectedWorkspaceHistoryRuntime } from './history/connected-runtime'
 import { isWorkspaceHistoryAvailable as resolveWorkspaceHistoryAvailability } from './history/model'
+import { useWorkspaceHistoryRequests } from './history/use-requests'
 import { ConnectedEditorToolsRuntime } from './app/editor-tools-runtime'
 import { useVisualSourceTools, VisualSourceToolModals } from './editor-tools/visual-source-tools'
 import { useBibliographyController } from './bibliography/use-controller'
@@ -96,12 +97,8 @@ import { useWorkspaceAgentWorkspaceContext } from './workspace-agent/use-attachm
 import { AppSettingsSurface } from './settings/surface'
 import { createAppHostServices } from './app/host-services'
 export function App({
-  initialEditorState,
-  editorSourceRuntime
-}: {
-  initialEditorState: EditorState
-  editorSourceRuntime: EditorSourceRuntime
-}): JSX.Element {
+  initialEditorState, editorSourceRuntime
+}: { initialEditorState: EditorState; editorSourceRuntime: EditorSourceRuntime }): JSX.Element {
   const {
     documentIntelligence, sourceEditorLanguageService, editorSettings,
     workspacePersistence, workspaceHistory, templateGallery, exportApi,
@@ -111,12 +108,8 @@ export function App({
   const { preference: colorThemePreference, resolvedTheme } = useColorTheme(editorSettings)
   const { preference: localePreference, locale, t } = useI18n()
   const {
-    editorState,
-    setEditorState,
-    editorStateRef,
-    editorSourceRuntimeRef,
-    documentSourceCommandsRef,
-    replaceEditorState
+    editorState, setEditorState, editorStateRef, editorSourceRuntimeRef,
+    documentSourceCommandsRef, replaceEditorState
   } = useAppEditorRuntime({ initialEditorState, editorSourceRuntime })
   const { quickInsertOpenRequest, requestQuickInsert } = useQuickInsertRequest()
   const { executeCurrentSourceCommand, executeCurrentTextColor } =
@@ -148,7 +141,6 @@ export function App({
   const [isWorkspaceTerminalMaximized, setIsWorkspaceTerminalMaximized] = useState(false)
   const [isWorkspaceTerminalOpen, setIsWorkspaceTerminalOpen] = useState(false)
   const [isWorkspaceAgentOpen, setIsWorkspaceAgentOpen] = useState(false)
-  const [workspaceHistoryOpenRequestId, setWorkspaceHistoryOpenRequestId] = useState(0)
   const [templateGalleryInitialSelectedSpec, setTemplateGalleryInitialSelectedSpec] = useState<string | null>(null)
   const externalEditTransition = useExternalEditTransition({ provider: documentIntelligence, mode: externalEditAnimationMode, editorState, editorStateRef, setEditorState, replaceEditorState })
   const {
@@ -211,6 +203,10 @@ export function App({
     hasWorkspaceHistoryApi: Boolean(workspaceHistory),
     hasLoadedWorkspaceSession,
     isBrowsingWorkspaceWithoutMain
+  })
+  const workspaceHistoryRequests = useWorkspaceHistoryRequests({
+    api: workspaceHistory, available: isWorkspaceHistoryAvailable, stateRef: editorStateRef,
+    sourceRevision: editorState.workspace.sourceRevision, stable: editorState.externalEditTransition === null
   })
   useWorkspaceFileMenu({
     applicationMenu,
@@ -693,7 +689,7 @@ export function App({
         ? workspaceAgentSelection.requestOpen
         : undefined}
       onToggleSlidesMode={() => setSlidesModeEnabled(!isSlidesModeEnabled)}
-      onShowWorkspaceHistory={() => setWorkspaceHistoryOpenRequestId((id) => id + 1)}
+      onShowWorkspaceHistory={workspaceHistoryRequests.requestOpen}
       onToggleWorkspaceSidebar={toggleWorkspaceSidebar}
       onSwitchMode={(mode) => setEditorState((state) => setEditorMode(state, mode))}
     >
@@ -861,9 +857,10 @@ export function App({
         agentOpenRequest={workspaceAgentSelection.openRequest}
         workspaceAgentAttachmentCandidates={workspaceAgentContext.attachmentCandidates}
         workspaceAgentDocumentContext={workspaceAgentContext.documentContext}
+        workspaceAgentHistoryContext={workspaceHistoryRequests.agentContext}
         workspaceRootPath={editorState.workspace.rootPath} resolvedTheme={resolvedTheme}
         onShowWorkspaceHistory={isWorkspaceHistoryAvailable
-          ? () => setWorkspaceHistoryOpenRequestId((id) => id + 1)
+          ? workspaceHistoryRequests.requestOpen
           : undefined}
         onAgentOpenChange={setIsWorkspaceAgentOpen} onTerminalOpenChange={setIsWorkspaceTerminalOpen} onTerminalMaximizedChange={setIsWorkspaceTerminalMaximized}
         externalEditTransition={editorState.externalEditTransition} onCopy={clipboardController.handleCopyCapture}
@@ -968,7 +965,7 @@ export function App({
         setState={setEditorState}
         repository={sourceRepository}
         available={isWorkspaceHistoryAvailable}
-        openRequestId={workspaceHistoryOpenRequestId}
+        openRequest={workspaceHistoryRequests.openRequest}
         sourceLensActive={Boolean(sourceLensDraft)}
         recoveryRequired={workspaceSaveIssue?.kind === 'missing'}
       />

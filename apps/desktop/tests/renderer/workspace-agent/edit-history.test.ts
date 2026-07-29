@@ -1,0 +1,202 @@
+import { describe, expect, test, vi } from 'vitest'
+
+import {
+  WorkspaceAgentEditHistoryCoordinator,
+  createWorkspaceAgentToolHistoryKey
+} from '../../../src/renderer/src/workspace-agent/edit-history'
+import type {
+  WorkspaceHistoryEntry,
+  WorkspaceHistoryRecordRequest
+} from '../../../src/shared/workspace-history'
+import type {
+  WorkspaceAgentEvent
+} from '../../../src/shared/workspace-agent'
+
+describe('workspace Agent edit history', () => {
+  test('associates a completed edit with its exact canonical checkpoint', async () => {
+    const entries = [
+      entry('1000-aaaaaaaaaaaa', '= Before\n', true),
+      entry('2000-bbbbbbbbbbbb', '= After\n', true)
+    ]
+    const record = vi.fn()
+      .mockResolvedValueOnce(entries[0])
+      .mockResolvedValueOnce(entries[1])
+    const onReviewTarget = vi.fn()
+    const coordinator = new WorkspaceAgentEditHistoryCoordinator({
+      record,
+      onReviewTarget
+    })
+
+    coordinator.updateWorkspaceSnapshot(snapshot('= Before\n', 1), true)
+    coordinator.handleEvent(toolEvent({
+      status: 'in_progress',
+      sequence: 1
+    }), '/workspace')
+    coordinator.updateWorkspaceSnapshot(snapshot('= After\n', 2), false)
+    coordinator.handleEvent(toolEvent({
+      status: 'completed',
+      sequence: 2
+    }), '/workspace')
+    expect(onReviewTarget).not.toHaveBeenCalled()
+
+    coordinator.updateWorkspaceSnapshot(snapshot('= After\n', 2), true)
+    await flushPromises()
+
+    expect(record).toHaveBeenNthCalledWith(1, {
+      ...snapshot('= Before\n', 1),
+      mode: 'checkpoint'
+    })
+    expect(record).toHaveBeenNthCalledWith(2, {
+      ...snapshot('= After\n', 2),
+      mode: 'checkpoint'
+    })
+    expect(onReviewTarget).toHaveBeenCalledWith(
+      createWorkspaceAgentToolHistoryKey('agent-1', 'tool-1'),
+      {
+        rootPath: '/workspace',
+        entryId: '2000-bbbbbbbbbbbb',
+        filePath: '/workspace/main.typ'
+      }
+    )
+  })
+
+  test('does not guess when the start event, changed location, or exclusivity is missing', async () => {
+    const record = vi.fn().mockResolvedValue(
+      entry('1000-aaaaaaaaaaaa', '= Snapshot\n', true)
+    )
+    const onReviewTarget = vi.fn()
+    const coordinator = new WorkspaceAgentEditHistoryCoordinator({
+      record,
+      onReviewTarget,
+      scheduleExpiry: () => () => undefined
+    })
+
+    coordinator.updateWorkspaceSnapshot(snapshot('= Before\n', 1), true)
+    coordinator.handleEvent(toolEvent({
+      status: 'completed',
+      sequence: 1
+    }), '/workspace')
+    coordinator.updateWorkspaceSnapshot(snapshot('= After\n', 2), true)
+    await flushPromises()
+    expect(record).not.toHaveBeenCalled()
+
+    coordinator.updateWorkspaceSnapshot(snapshot('= Before overlap\n', 3), true)
+    coordinator.handleEvent(toolEvent({
+      toolCallId: 'tool-a',
+      status: 'in_progress',
+      sequence: 2
+    }), '/workspace')
+    coordinator.handleEvent(toolEvent({
+      toolCallId: 'tool-b',
+      status: 'in_progress',
+      sequence: 3
+    }), '/workspace')
+    coordinator.updateWorkspaceSnapshot(snapshot('= Overlapping edit\n', 4), true)
+    coordinator.handleEvent(toolEvent({
+      toolCallId: 'tool-a',
+      status: 'completed',
+      sequence: 4
+    }), '/workspace')
+    coordinator.handleEvent(toolEvent({
+      toolCallId: 'tool-b',
+      status: 'completed',
+      sequence: 5
+    }), '/workspace')
+    await flushPromises()
+    expect(onReviewTarget).not.toHaveBeenCalled()
+  })
+
+  test('rejects a canonical change outside the tool-reported file', async () => {
+    const record = vi.fn()
+      .mockResolvedValueOnce(entry('1000-aaaaaaaaaaaa', '= Before\n', true))
+      .mockResolvedValueOnce({
+        ...entry('2000-bbbbbbbbbbbb', '= After\n', true),
+        changes: [{
+          path: '/workspace/other.typ',
+          kind: 'modified',
+          addedLines: 1,
+          removedLines: 1
+        }]
+      })
+    const onReviewTarget = vi.fn()
+    const coordinator = new WorkspaceAgentEditHistoryCoordinator({
+      record,
+      onReviewTarget
+    })
+
+    coordinator.updateWorkspaceSnapshot(snapshot('= Before\n', 1), true)
+    coordinator.handleEvent(toolEvent({
+      status: 'in_progress',
+      sequence: 1
+    }), '/workspace')
+    coordinator.updateWorkspaceSnapshot(snapshot('= After\n', 2), true)
+    coordinator.handleEvent(toolEvent({
+      status: 'completed',
+      sequence: 2
+    }), '/workspace')
+    await flushPromises()
+
+    expect(onReviewTarget).not.toHaveBeenCalled()
+  })
+})
+
+function snapshot(
+  contents: string,
+  sourceRevision: number
+): WorkspaceHistoryRecordRequest {
+  return {
+    rootPath: '/workspace',
+    mainFilePath: '/workspace/main.typ',
+    sourceRevision,
+    files: { '/workspace/main.typ': contents }
+  }
+}
+
+function entry(
+  id: string,
+  _contents: string,
+  checkpoint: boolean
+): WorkspaceHistoryEntry {
+  return {
+    id,
+    createdAt: Number.parseInt(id, 10),
+    updatedAt: Number.parseInt(id, 10),
+    sourceRevision: 1,
+    mainFilePath: '/workspace/main.typ',
+    contentHash: id[0]!.repeat(64),
+    changes: [{
+      path: '/workspace/main.typ',
+      kind: 'modified',
+      addedLines: 1,
+      removedLines: 1
+    }],
+    ...(checkpoint ? { checkpoint: true } : {})
+  }
+}
+
+function toolEvent({
+  toolCallId = 'tool-1',
+  status,
+  sequence
+}: {
+  toolCallId?: string
+  status: 'in_progress' | 'completed'
+  sequence: number
+}): WorkspaceAgentEvent {
+  return {
+    type: 'tool-call',
+    sessionId: 'agent-1',
+    sequence,
+    toolCallId,
+    title: 'Edit main.typ',
+    kind: 'edit',
+    status,
+    locations: [{ path: 'main.typ', line: 1 }]
+  }
+}
+
+async function flushPromises(): Promise<void> {
+  await Promise.resolve()
+  await Promise.resolve()
+  await Promise.resolve()
+}

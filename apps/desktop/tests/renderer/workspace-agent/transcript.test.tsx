@@ -113,11 +113,16 @@ describe('AgentTranscriptItem', () => {
 
   test('reviews completed mutating tool calls through Workspace History', () => {
     const onShowWorkspaceHistory = vi.fn()
+    const historyReviewTarget = {
+      rootPath: '/workspace',
+      entryId: '2000-bbbbbbbbbbbb',
+      filePath: '/workspace/main.typ'
+    }
     const container = renderTool({
       status: 'completed',
       kind: 'edit',
       locations: [{ path: '/workspace/main.typ', line: 8 }]
-    }, onShowWorkspaceHistory)
+    }, onShowWorkspaceHistory, historyReviewTarget)
 
     const reviewButton = Array.from(container.querySelectorAll('button')).find(
       (button) => button.textContent === 'Review changes'
@@ -125,7 +130,34 @@ describe('AgentTranscriptItem', () => {
     expect(reviewButton).not.toBeUndefined()
 
     act(() => reviewButton?.click())
-    expect(onShowWorkspaceHistory).toHaveBeenCalledOnce()
+    expect(onShowWorkspaceHistory).toHaveBeenCalledWith(historyReviewTarget)
+  })
+
+  test('keeps mutating tools visible outside the collapsed process group', () => {
+    const container = renderElement(
+      <AgentTranscript
+        status="ready"
+        items={[
+          thought('thought-1', 'Inspect the document'),
+          tool('tool-read', 'Read main.typ'),
+          {
+            ...tool('tool-edit', 'Edit main.typ'),
+            kind: 'edit',
+            locations: [{ path: '/workspace/main.typ', line: 2 }]
+          },
+          thought('thought-2', 'Verify the edit')
+        ]}
+        onRespondPermission={vi.fn()}
+      />
+    )
+
+    expect(container.querySelectorAll('.workspaceAgentActivity')).toHaveLength(2)
+    expect(container.querySelector(
+      '.workspaceAgentToolCall[data-impact="mutation"][data-compact="true"]'
+    )).toBeNull()
+    expect(container.querySelector(
+      '.workspaceAgentToolCall[data-impact="mutation"]'
+    )?.textContent).toContain('Edit main.typ')
   })
 
   test.each([
@@ -161,7 +193,16 @@ describe('AgentTranscriptItem', () => {
 
 function renderTool(
   overrides: Partial<Extract<WorkspaceAgentTranscriptItem, { type: 'tool' }>>,
-  onShowWorkspaceHistory: () => void
+  onShowWorkspaceHistory: (target?: {
+    rootPath: string
+    entryId: string
+    filePath: string
+  }) => void,
+  historyReviewTarget?: {
+    rootPath: string
+    entryId: string
+    filePath: string
+  }
 ): HTMLDivElement {
   return renderElement(
     <AgentTranscriptItem
@@ -176,6 +217,7 @@ function renderTool(
         ...overrides
       }}
       onRespondPermission={vi.fn()}
+      historyReviewTarget={historyReviewTarget}
       onShowWorkspaceHistory={onShowWorkspaceHistory}
     />
   )
@@ -204,7 +246,10 @@ function thought(id: string, text: string): WorkspaceAgentTranscriptItem {
   }
 }
 
-function tool(id: string, title: string): WorkspaceAgentTranscriptItem {
+function tool(
+  id: string,
+  title: string
+): Extract<WorkspaceAgentTranscriptItem, { type: 'tool' }> {
   return {
     id,
     type: 'tool',

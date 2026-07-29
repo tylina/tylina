@@ -26,6 +26,7 @@ export interface WorkspaceHistoryEntry {
   mainFilePath: string
   contentHash: string
   changes: WorkspaceHistoryFileChange[]
+  checkpoint?: true
 }
 
 export interface WorkspaceHistoryRecordRequest {
@@ -33,6 +34,7 @@ export interface WorkspaceHistoryRecordRequest {
   mainFilePath: string
   sourceRevision: number
   files: Record<string, string>
+  mode?: 'checkpoint'
 }
 
 export interface WorkspaceHistoryReadRequest {

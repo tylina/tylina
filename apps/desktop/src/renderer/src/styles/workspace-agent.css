@@ -494,6 +494,22 @@ details:not([open]) > summary .workspaceAgentDisclosure {
   background: var(--tylina-surface-subtle);
 }
 
+.workspaceAgentToolCall[data-impact='mutation']:not([data-compact='true']) {
+  margin-top: 9px;
+  margin-bottom: 9px;
+  padding: 8px;
+  border-color:
+    color-mix(in srgb, var(--tylina-accent) 24%, var(--tylina-border-subtle));
+  background:
+    color-mix(in srgb, var(--tylina-accent) 4%, var(--tylina-surface));
+}
+
+.workspaceAgentToolCall[data-impact='mutation']:not([data-compact='true'])
+  .workspaceAgentToolIcon {
+  color: var(--tylina-accent);
+  background: color-mix(in srgb, var(--tylina-accent) 9%, transparent);
+}
+
 .workspaceAgentToolIcon {
   display: inline-grid;
   place-items: center;

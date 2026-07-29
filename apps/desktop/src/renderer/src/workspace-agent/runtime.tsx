@@ -28,6 +28,10 @@ import type {
   WorkspaceAgentSkillTarget
 } from '../../../shared/workspace-agent-skills'
 import { useI18n } from '../app/locale'
+import type {
+  WorkspaceHistoryCaptureContext,
+  WorkspaceHistoryReviewTarget
+} from '../history/open-request'
 import {
   appendWorkspaceAgentPromptAttachment,
   isSameWorkspaceAgentAttachment,
@@ -102,6 +106,7 @@ import {
   AgentPlan,
   AgentTranscript
 } from './transcript'
+import { useWorkspaceAgentEditHistory } from './use-edit-history'
 import { WorkspaceAgentWelcome } from './welcome'
 
 const SCROLL_FOLLOW_THRESHOLD = 56
@@ -111,6 +116,7 @@ export function WorkspaceAgentSurface({
   workspaceRootPath,
   workspaceAttachmentCandidates = [],
   documentContext,
+  historyContext,
   onShowWorkspaceHistory,
   isActive,
   isVisible,
@@ -123,7 +129,8 @@ export function WorkspaceAgentSurface({
   workspaceRootPath: string
   workspaceAttachmentCandidates?: WorkspaceAgentAttachmentCandidate[]
   documentContext?: WorkspaceAgentDocumentContext | null
-  onShowWorkspaceHistory?: () => void
+  historyContext?: WorkspaceHistoryCaptureContext
+  onShowWorkspaceHistory?(target?: WorkspaceHistoryReviewTarget): void
   isActive: boolean
   isVisible: boolean
   newConversationRequest: number
@@ -141,6 +148,7 @@ export function WorkspaceAgentSurface({
     agentCatalog.catalog,
     preferredAgentId
   )
+  const editHistory = useWorkspaceAgentEditHistory(historyContext)
   const {
     sessions,
     activeSession,
@@ -163,6 +171,7 @@ export function WorkspaceAgentSurface({
     documentContext,
     defaultAgentId,
     isActive,
+    onEvent: editHistory.handleEvent,
     onStatusChange
   })
   const [isAgentPickerOpen, setIsAgentPickerOpen] = useState(false)
@@ -677,8 +686,10 @@ export function WorkspaceAgentSurface({
         {view?.plan.length ? <AgentPlan entries={view.plan} /> : null}
         {view ? (
           <AgentTranscript
+            sessionId={descriptor?.id ?? ''}
             items={view.transcript}
             status={status}
+            historyReviewTargets={editHistory.reviewTargets}
             onRespondPermission={respondPermission}
             onShowWorkspaceHistory={onShowWorkspaceHistory}
           />

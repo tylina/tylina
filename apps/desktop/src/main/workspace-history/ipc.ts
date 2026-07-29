@@ -17,7 +17,8 @@ export function registerWorkspaceHistoryIpc(
       rootPath: typeof value.rootPath === 'string' ? value.rootPath : '',
       mainFilePath: typeof value.mainFilePath === 'string' ? value.mainFilePath : '',
       sourceRevision: typeof value.sourceRevision === 'number' ? value.sourceRevision : -1,
-      files: asStringRecord(value.files)
+      files: asStringRecord(value.files),
+      ...(value.mode === 'checkpoint' ? { mode: 'checkpoint' as const } : {})
     } satisfies WorkspaceHistoryRecordRequest)
   })
   ipcMain.handle(WORKSPACE_HISTORY_CHANNELS.list, (_event, rootPath: unknown) =>

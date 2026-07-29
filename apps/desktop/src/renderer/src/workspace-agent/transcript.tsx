@@ -22,6 +22,9 @@ import type {
   WorkspaceAgentToolKind
 } from '../../../shared/workspace-agent'
 import { useI18n } from '../app/locale'
+import type {
+  WorkspaceHistoryReviewTarget
+} from '../history/open-request'
 import {
   AgentAttachmentIcon,
   createAttachmentKey,
@@ -32,6 +35,10 @@ import {
   getWorkspaceAgentSkill,
   WorkspaceAgentSkillIcon
 } from './skill-catalog'
+import {
+  createWorkspaceAgentToolHistoryKey,
+  isWorkspaceAgentMutatingToolKind
+} from './edit-history'
 import { WorkspaceAgentMarkdown } from './markdown'
 import type {
   WorkspaceAgentTranscriptItem,
@@ -51,15 +58,19 @@ type WorkspaceAgentTranscriptBlock =
     }
 
 export function AgentTranscript({
+  sessionId = '',
   items,
   status,
+  historyReviewTargets = EMPTY_HISTORY_REVIEW_TARGETS,
   onRespondPermission,
   onShowWorkspaceHistory
 }: {
+  sessionId?: string
   items: WorkspaceAgentTranscriptItem[]
   status: WorkspaceAgentSessionStatus | null
+  historyReviewTargets?: ReadonlyMap<string, WorkspaceHistoryReviewTarget>
   onRespondPermission(requestId: string, optionId: string | null): void
-  onShowWorkspaceHistory?: () => void
+  onShowWorkspaceHistory?(target?: WorkspaceHistoryReviewTarget): void
 }): JSX.Element {
   const blocks = useMemo(
     () => createWorkspaceAgentTranscriptBlocks(items),
@@ -82,6 +93,8 @@ export function AgentTranscript({
                 ? lastItemId
                 : null
             }
+            sessionId={sessionId}
+            historyReviewTargets={historyReviewTargets}
             onRespondPermission={onRespondPermission}
             onShowWorkspaceHistory={onShowWorkspaceHistory}
           />
@@ -95,6 +108,14 @@ export function AgentTranscript({
               (block.item.role === 'agent' ||
                 block.item.role === 'thought') &&
               turnIsRunning
+            }
+            historyReviewTarget={
+              block.item.type === 'tool'
+                ? historyReviewTargets.get(createWorkspaceAgentToolHistoryKey(
+                    sessionId,
+                    block.item.toolCallId
+                  ))
+                : undefined
             }
             onRespondPermission={onRespondPermission}
             onShowWorkspaceHistory={onShowWorkspaceHistory}
@@ -143,14 +164,16 @@ export function AgentTranscriptItem({
   item,
   compact = false,
   streaming = false,
+  historyReviewTarget,
   onRespondPermission,
   onShowWorkspaceHistory
 }: {
   item: WorkspaceAgentTranscriptItem
   compact?: boolean
   streaming?: boolean
+  historyReviewTarget?: WorkspaceHistoryReviewTarget
   onRespondPermission(requestId: string, optionId: string | null): void
-  onShowWorkspaceHistory?: () => void
+  onShowWorkspaceHistory?(target?: WorkspaceHistoryReviewTarget): void
 }): JSX.Element {
   const { t } = useI18n()
   if (item.type === 'message') {
@@ -209,13 +232,16 @@ export function AgentTranscriptItem({
   if (item.type === 'tool') {
     const canReviewChanges =
       item.status === 'completed' &&
-      item.locations.length > 0 &&
-      (item.kind === 'edit' || item.kind === 'delete' || item.kind === 'move') &&
+      isWorkspaceAgentMutatingToolKind(item.kind) &&
+      historyReviewTarget &&
       onShowWorkspaceHistory
     return (
       <div
         className="workspaceAgentToolCall"
         data-compact={compact ? 'true' : undefined}
+        data-impact={
+          isWorkspaceAgentMutatingToolKind(item.kind) ? 'mutation' : undefined
+        }
         data-status={item.status ?? 'pending'}
       >
         <span className="workspaceAgentToolIcon" aria-hidden="true">
@@ -237,7 +263,7 @@ export function AgentTranscriptItem({
           <button
             type="button"
             className="workspaceAgentToolReview"
-            onClick={onShowWorkspaceHistory}
+            onClick={() => onShowWorkspaceHistory(historyReviewTarget)}
           >
             <IconHistory size={12} stroke={1.8} aria-hidden="true" />
             {t('agent.reviewChanges')}
@@ -290,14 +316,18 @@ function AgentActivity({
   items,
   active,
   streamingItemId,
+  sessionId,
+  historyReviewTargets,
   onRespondPermission,
   onShowWorkspaceHistory
 }: {
   items: WorkspaceAgentTranscriptItem[]
   active: boolean
   streamingItemId: string | null
+  sessionId: string
+  historyReviewTargets: ReadonlyMap<string, WorkspaceHistoryReviewTarget>
   onRespondPermission(requestId: string, optionId: string | null): void
-  onShowWorkspaceHistory?: () => void
+  onShowWorkspaceHistory?(target?: WorkspaceHistoryReviewTarget): void
 }): JSX.Element {
   const { t } = useI18n()
   const isRunning = items.some(
@@ -343,6 +373,14 @@ function AgentActivity({
               key={item.id}
               item={item}
               compact
+              historyReviewTarget={
+                item.type === 'tool'
+                  ? historyReviewTargets.get(createWorkspaceAgentToolHistoryKey(
+                      sessionId,
+                      item.toolCallId
+                    ))
+                  : undefined
+              }
               onRespondPermission={onRespondPermission}
               onShowWorkspaceHistory={onShowWorkspaceHistory}
             />
@@ -360,20 +398,20 @@ export function createWorkspaceAgentTranscriptBlocks(
   let activityItems: WorkspaceAgentTranscriptItem[] = []
   const flushActivity = (): void => {
     if (activityItems.length === 0) return
-    if (activityItems.length === 1) {
-      const item = activityItems[0]
-      blocks.push({ id: item.id, type: 'item', item })
-    } else {
-      blocks.push({
-        id: `activity:${activityItems[0].id}:${activityItems.at(-1)?.id ?? ''}`,
-        type: 'activity',
-        items: activityItems
-      })
-    }
+    blocks.push({
+      id: `activity:${activityItems[0].id}:${activityItems.at(-1)?.id ?? ''}`,
+      type: 'activity',
+      items: activityItems
+    })
     activityItems = []
   }
 
   for (const item of items) {
+    if (item.type === 'tool' && isWorkspaceAgentMutatingToolKind(item.kind)) {
+      flushActivity()
+      blocks.push({ id: item.id, type: 'item', item })
+      continue
+    }
     if (
       item.type === 'tool' ||
       (item.type === 'message' && item.role === 'thought')
@@ -387,6 +425,9 @@ export function createWorkspaceAgentTranscriptBlocks(
   flushActivity()
   return blocks
 }
+
+const EMPTY_HISTORY_REVIEW_TARGETS =
+  new Map<string, WorkspaceHistoryReviewTarget>()
 
 function AgentToolIcon({
   kind

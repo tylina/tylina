@@ -5,6 +5,7 @@ import type { TylinaApi } from '../../../shared/document-intelligence'
 import type { EditorState } from '../editor/state'
 import type { MonacoWorkspaceSourceRepository } from '../editor/source-repository/monaco-workspace-source-repository'
 import { clearWorkspaceHistoryRestoreFeedback } from './model'
+import type { WorkspaceHistoryOpenRequest } from './open-request'
 import { WorkspaceHistoryRuntime } from './runtime'
 
 export function ConnectedWorkspaceHistoryRuntime({
@@ -15,7 +16,7 @@ export function ConnectedWorkspaceHistoryRuntime({
   setState,
   repository,
   available,
-  openRequestId,
+  openRequest,
   sourceLensActive,
   recoveryRequired
 }: {
@@ -26,7 +27,7 @@ export function ConnectedWorkspaceHistoryRuntime({
   setState: Dispatch<SetStateAction<EditorState>>
   repository: MonacoWorkspaceSourceRepository
   available: boolean
-  openRequestId: number
+  openRequest: WorkspaceHistoryOpenRequest
   sourceLensActive: boolean
   recoveryRequired: boolean
 }): JSX.Element | null {
@@ -37,7 +38,7 @@ export function ConnectedWorkspaceHistoryRuntime({
       workspace={state.workspace}
       repository={repository}
       available={available}
-      openRequestId={openRequestId}
+      openRequest={openRequest}
       recoveryRequired={recoveryRequired}
       canRestore={
         !sourceLensActive &&

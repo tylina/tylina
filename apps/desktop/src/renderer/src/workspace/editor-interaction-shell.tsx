@@ -11,6 +11,10 @@ import type {
 } from '../../../shared/workspace-agent'
 import type { ExternalEditTransitionPreviewPatch } from '../editor/state'
 import type {
+  WorkspaceHistoryCaptureContext,
+  WorkspaceHistoryReviewTarget
+} from '../history/open-request'
+import type {
   WorkspaceAgentAttachmentCandidate
 } from '../workspace-agent/attachments'
 import type {
@@ -29,6 +33,7 @@ export function EditorInteractionShell({
   agentOpenRequest,
   workspaceAgentAttachmentCandidates = [],
   workspaceAgentDocumentContext,
+  workspaceAgentHistoryContext,
   workspaceRootPath,
   resolvedTheme,
   onShowWorkspaceHistory,
@@ -47,9 +52,10 @@ export function EditorInteractionShell({
   agentOpenRequest: WorkspaceAgentOpenRequest
   workspaceAgentAttachmentCandidates?: WorkspaceAgentAttachmentCandidate[]
   workspaceAgentDocumentContext?: WorkspaceAgentDocumentContext | null
+  workspaceAgentHistoryContext?: WorkspaceHistoryCaptureContext
   workspaceRootPath: string
   resolvedTheme: 'light' | 'dark'
-  onShowWorkspaceHistory?: () => void
+  onShowWorkspaceHistory?(target?: WorkspaceHistoryReviewTarget): void
   onAgentOpenChange(isOpen: boolean): void
   onTerminalOpenChange(isOpen: boolean): void
   onTerminalMaximizedChange(isMaximized: boolean): void
@@ -98,6 +104,7 @@ export function EditorInteractionShell({
         agentOpenRequest={agentOpenRequest}
         workspaceAgentAttachmentCandidates={workspaceAgentAttachmentCandidates}
         workspaceAgentDocumentContext={workspaceAgentDocumentContext}
+        workspaceAgentHistoryContext={workspaceAgentHistoryContext}
         workspaceRootPath={workspaceRootPath}
         resolvedTheme={resolvedTheme}
         onShowWorkspaceHistory={onShowWorkspaceHistory}

@@ -22,6 +22,10 @@ import type {
 } from '../../../shared/workspace-agent'
 import { useI18n } from '../app/locale'
 import type {
+  WorkspaceHistoryCaptureContext,
+  WorkspaceHistoryReviewTarget
+} from '../history/open-request'
+import type {
   WorkspaceAgentAttachmentCandidate
 } from './attachments'
 import {
@@ -52,6 +56,7 @@ export function WorkspaceAgentDock({
   openRequest,
   workspaceAttachmentCandidates,
   documentContext,
+  historyContext,
   workspaceRootPath,
   onShowWorkspaceHistory,
   isOpen,
@@ -64,8 +69,9 @@ export function WorkspaceAgentDock({
   openRequest: WorkspaceAgentOpenRequest
   workspaceAttachmentCandidates: WorkspaceAgentAttachmentCandidate[]
   documentContext?: WorkspaceAgentDocumentContext | null
+  historyContext?: WorkspaceHistoryCaptureContext
   workspaceRootPath: string
-  onShowWorkspaceHistory?: () => void
+  onShowWorkspaceHistory?(target?: WorkspaceHistoryReviewTarget): void
   isOpen: boolean
   isSuppressed: boolean
   occupiedRightWidth: number
@@ -190,6 +196,7 @@ export function WorkspaceAgentDock({
           workspaceRootPath={workspaceRootPath}
           workspaceAttachmentCandidates={workspaceAttachmentCandidates}
           documentContext={documentContext}
+          historyContext={historyContext}
           onShowWorkspaceHistory={onShowWorkspaceHistory}
           isActive={isOpen}
           isVisible={visible}

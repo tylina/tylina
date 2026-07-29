@@ -1,0 +1,23 @@
+import type {
+  WorkspaceHistoryApi,
+  WorkspaceHistoryRecordRequest
+} from '../../../shared/workspace-history'
+
+export interface WorkspaceHistoryReviewTarget {
+  rootPath: string
+  entryId: string
+  filePath: string
+}
+
+export interface WorkspaceHistoryOpenRequest {
+  id: number
+  target: WorkspaceHistoryReviewTarget | null
+}
+
+export interface WorkspaceHistoryCaptureContext {
+  api: WorkspaceHistoryApi
+  getSnapshot(): WorkspaceHistoryRecordRequest | null
+  workspaceRootPath: string
+  sourceRevision: number
+  stable: boolean
+}
