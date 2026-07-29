@@ -31,6 +31,7 @@ export function EditorInteractionShell({
   workspaceAgentDocumentContext,
   workspaceRootPath,
   resolvedTheme,
+  onShowWorkspaceHistory,
   onAgentOpenChange,
   onTerminalOpenChange,
   onTerminalMaximizedChange,
@@ -48,6 +49,7 @@ export function EditorInteractionShell({
   workspaceAgentDocumentContext?: WorkspaceAgentDocumentContext | null
   workspaceRootPath: string
   resolvedTheme: 'light' | 'dark'
+  onShowWorkspaceHistory?: () => void
   onAgentOpenChange(isOpen: boolean): void
   onTerminalOpenChange(isOpen: boolean): void
   onTerminalMaximizedChange(isMaximized: boolean): void
@@ -98,6 +100,7 @@ export function EditorInteractionShell({
         workspaceAgentDocumentContext={workspaceAgentDocumentContext}
         workspaceRootPath={workspaceRootPath}
         resolvedTheme={resolvedTheme}
+        onShowWorkspaceHistory={onShowWorkspaceHistory}
         onAgentOpenChange={onAgentOpenChange}
         onOpenChange={onTerminalOpenChange}
         onMaximizedChange={onTerminalMaximizedChange}

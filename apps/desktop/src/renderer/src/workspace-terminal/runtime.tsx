@@ -62,6 +62,7 @@ export function ConnectedWorkspaceTerminalLayout({
   workspaceAgentDocumentContext,
   workspaceRootPath,
   resolvedTheme,
+  onShowWorkspaceHistory,
   onOpenChange,
   onAgentOpenChange,
   onMaximizedChange,
@@ -77,6 +78,7 @@ export function ConnectedWorkspaceTerminalLayout({
   workspaceAgentDocumentContext?: WorkspaceAgentDocumentContext | null
   workspaceRootPath: string
   resolvedTheme: 'light' | 'dark'
+  onShowWorkspaceHistory?: () => void
   onOpenChange?: (isOpen: boolean) => void
   onAgentOpenChange?: (isOpen: boolean) => void
   onMaximizedChange?: (isMaximized: boolean) => void
@@ -529,6 +531,7 @@ export function ConnectedWorkspaceTerminalLayout({
           workspaceAttachmentCandidates={workspaceAgentAttachmentCandidates}
           documentContext={workspaceAgentDocumentContext}
           workspaceRootPath={workspaceRootPath}
+          onShowWorkspaceHistory={onShowWorkspaceHistory}
           isOpen={isAgentOpen}
           isSuppressed={isMaximized}
           occupiedRightWidth={

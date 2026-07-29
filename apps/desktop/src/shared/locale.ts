@@ -261,6 +261,7 @@ const en = {
   'agent.permissionRequired': 'Permission required',
   'agent.permissionCancel': 'Cancel',
   'agent.permissionResolved': 'Answered',
+  'agent.reviewChanges': 'Review changes',
   'agent.authTitle': 'Connect {agent}',
   'agent.authDescription': 'Choose an authentication method provided by this ACP Agent.',
   'agent.authUnavailable': 'No authentication method is currently available.',

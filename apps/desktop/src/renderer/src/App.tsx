@@ -88,13 +88,13 @@ import { createEditorClipboardController } from './clipboard/controller'
 import { ConnectedContentImportTool, useContentPasteSession } from './content-import/runtime'
 import { ConnectedQuickInsertRuntime } from './quick-insert/connected-runtime'
 import { useDocumentFind } from './document/find/use-document-find'
-import { createDocumentIntelligenceProviderApi } from './document-intelligence/provider-api'
 import { useExternalEditTransition } from './workspace/use-external-edit-transition'
 import { EditorInteractionShell } from './workspace/editor-interaction-shell'
 import { createSelectedVisualStructure } from './document/selected-visual-structure'
 import { useWorkspaceAgentSelectionBridge } from './workspace-agent/selection-context'
 import { useWorkspaceAgentWorkspaceContext } from './workspace-agent/use-attachment-candidates'
 import { AppSettingsSurface } from './settings/surface'
+import { createAppHostServices } from './app/host-services'
 export function App({
   initialEditorState,
   editorSourceRuntime
@@ -102,21 +102,12 @@ export function App({
   initialEditorState: EditorState
   editorSourceRuntime: EditorSourceRuntime
 }): JSX.Element {
-  const documentIntelligence = createDocumentIntelligenceProviderApi(window.tylina?.documentIntelligence)
-  const sourceEditorLanguageService = window.tylina?.sourceEditorLanguageService
-  const editorSettings = window.tylina?.editorSettings
-  const workspacePersistence = window.tylina?.workspacePersistence
-  const workspaceHistory = window.tylina?.workspaceHistory
-  const templateGallery = window.tylina?.templateGallery
-  const exportApi = window.tylina?.export
-  const symbolPalette = window.tylina?.symbolPalette
-  const editorTools = window.tylina?.editorTools
-  const workspaceTerminal = window.tylina?.workspaceTerminal
-  const workspaceAgent = window.tylina?.workspaceAgent
-  const applicationMenu = window.tylina?.applicationMenu
-  const applicationLifecycle = window.tylina?.applicationLifecycle
-  const presenterApi = window.tylina?.presenter
-  const contentImportApi = window.tylina?.contentImport
+  const {
+    documentIntelligence, sourceEditorLanguageService, editorSettings,
+    workspacePersistence, workspaceHistory, templateGallery, exportApi,
+    symbolPalette, editorTools, workspaceTerminal, workspaceAgent,
+    applicationMenu, applicationLifecycle, presenterApi, contentImportApi, helpDocuments, editorCommands
+  } = createAppHostServices(window.tylina)
   const { preference: colorThemePreference, resolvedTheme } = useColorTheme(editorSettings)
   const { preference: localePreference, locale, t } = useI18n()
   const {
@@ -232,7 +223,7 @@ export function App({
     onSave: handleSaveWorkspace,
     onSaveAs: handleSaveWorkspaceAs
   })
-  useHelpDocumentOpen(window.tylina?.helpDocuments, hasLoadedWorkspaceSession, applyPersistedWorkspaceOpenResult)
+  useHelpDocumentOpen(helpDocuments, hasLoadedWorkspaceSession, applyPersistedWorkspaceOpenResult)
   const workspaceSessionSurfaceKind = resolveWorkspaceSessionSurfaceKind({
     hasLoadedWorkspaceSession,
     isBrowsingWorkspaceWithoutMain
@@ -661,7 +652,7 @@ export function App({
     handleSourceSelection,
     selectionLadderController
   } = useAppEditorRouting({
-    commands: window.tylina?.editorCommands,
+    commands: editorCommands,
     documentIntelligence, editorState, editorStateRef, setEditorState,
     sourceSelection, canOpenSourceLens,
     documentEnterBehavior,
@@ -871,6 +862,9 @@ export function App({
         workspaceAgentAttachmentCandidates={workspaceAgentContext.attachmentCandidates}
         workspaceAgentDocumentContext={workspaceAgentContext.documentContext}
         workspaceRootPath={editorState.workspace.rootPath} resolvedTheme={resolvedTheme}
+        onShowWorkspaceHistory={isWorkspaceHistoryAvailable
+          ? () => setWorkspaceHistoryOpenRequestId((id) => id + 1)
+          : undefined}
         onAgentOpenChange={setIsWorkspaceAgentOpen} onTerminalOpenChange={setIsWorkspaceTerminalOpen} onTerminalMaximizedChange={setIsWorkspaceTerminalMaximized}
         externalEditTransition={editorState.externalEditTransition} onCopy={clipboardController.handleCopyCapture}
         onCut={clipboardController.handleCutCapture}

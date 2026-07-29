@@ -53,6 +53,7 @@ export function WorkspaceAgentDock({
   workspaceAttachmentCandidates,
   documentContext,
   workspaceRootPath,
+  onShowWorkspaceHistory,
   isOpen,
   isSuppressed,
   occupiedRightWidth,
@@ -64,6 +65,7 @@ export function WorkspaceAgentDock({
   workspaceAttachmentCandidates: WorkspaceAgentAttachmentCandidate[]
   documentContext?: WorkspaceAgentDocumentContext | null
   workspaceRootPath: string
+  onShowWorkspaceHistory?: () => void
   isOpen: boolean
   isSuppressed: boolean
   occupiedRightWidth: number
@@ -188,6 +190,7 @@ export function WorkspaceAgentDock({
           workspaceRootPath={workspaceRootPath}
           workspaceAttachmentCandidates={workspaceAttachmentCandidates}
           documentContext={documentContext}
+          onShowWorkspaceHistory={onShowWorkspaceHistory}
           isActive={isOpen}
           isVisible={visible}
           newConversationRequest={newConversationRequest}

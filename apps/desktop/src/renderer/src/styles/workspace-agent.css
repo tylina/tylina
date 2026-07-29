@@ -483,7 +483,7 @@ details:not([open]) > summary .workspaceAgentDisclosure {
 
 .workspaceAgentToolCall {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 8px;
   margin-top: 6px;
@@ -525,6 +525,30 @@ details:not([open]) > summary .workspaceAgentDisclosure {
 .workspaceAgentToolText small {
   color: var(--tylina-text-faint);
   font-size: 8px;
+}
+
+.workspaceAgentToolReview {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 22px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  color: var(--tylina-accent);
+  font: inherit;
+  font-size: 8px;
+  background: color-mix(in srgb, var(--tylina-accent) 8%, transparent);
+  cursor: pointer;
+}
+
+.workspaceAgentToolReview:hover {
+  background: color-mix(in srgb, var(--tylina-accent) 14%, transparent);
+}
+
+.workspaceAgentToolReview:focus-visible {
+  outline: 1.5px solid var(--tylina-accent);
+  outline-offset: 1px;
 }
 
 .workspaceAgentToolStatus {

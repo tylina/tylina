@@ -681,6 +681,8 @@ Agent 修改的是当前真实文件，而不是 renderer 中的第二份文档�
 磁盘 watcher、canonical source、外部编辑动画、Version History 和 Visual Diff
 继续组成同一条接收与审计链路；
 ACP 消息、tool call、diff payload 或 UI transcript 都不能直接覆盖 canonical source。
+已完成且报告了真实文件位置的 edit、delete 和 move 工具调用可以提供低权重的“审阅变更”入口；
+该入口打开既有 Version History 和 Visual Diff，不能根据 transcript 另造一份变更状态。
 
 Document 的 source-backed 非折叠选区在操作条提供 Agent 入口；
 Source 中的真实 Monaco selection 则可通过 Agent 菜单或快捷键使用同一入口。

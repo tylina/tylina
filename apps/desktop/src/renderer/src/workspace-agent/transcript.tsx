@@ -5,6 +5,7 @@ import {
   IconChevronDown,
   IconFilePencil,
   IconFileSearch,
+  IconHistory,
   IconSearch,
   IconShieldCheck,
   IconSwitchHorizontal,
@@ -71,10 +72,12 @@ export function AgentPlan({
 
 export function AgentTranscriptItem({
   item,
-  onRespondPermission
+  onRespondPermission,
+  onShowWorkspaceHistory
 }: {
   item: WorkspaceAgentTranscriptItem
   onRespondPermission(requestId: string, optionId: string | null): void
+  onShowWorkspaceHistory?: () => void
 }): JSX.Element {
   const { t } = useI18n()
   if (item.type === 'message') {
@@ -131,6 +134,11 @@ export function AgentTranscriptItem({
     )
   }
   if (item.type === 'tool') {
+    const canReviewChanges =
+      item.status === 'completed' &&
+      item.locations.length > 0 &&
+      (item.kind === 'edit' || item.kind === 'delete' || item.kind === 'move') &&
+      onShowWorkspaceHistory
     return (
       <div className="workspaceAgentToolCall" data-status={item.status ?? 'pending'}>
         <span className="workspaceAgentToolIcon" aria-hidden="true">
@@ -148,6 +156,16 @@ export function AgentTranscriptItem({
             </small>
           ) : null}
         </span>
+        {canReviewChanges ? (
+          <button
+            type="button"
+            className="workspaceAgentToolReview"
+            onClick={onShowWorkspaceHistory}
+          >
+            <IconHistory size={12} stroke={1.8} aria-hidden="true" />
+            {t('agent.reviewChanges')}
+          </button>
+        ) : null}
         <span className="workspaceAgentToolStatus" aria-hidden="true" />
       </div>
     )

@@ -110,6 +110,7 @@ export function WorkspaceAgentSurface({
   workspaceRootPath,
   workspaceAttachmentCandidates = [],
   documentContext,
+  onShowWorkspaceHistory,
   isActive,
   isVisible,
   newConversationRequest,
@@ -121,6 +122,7 @@ export function WorkspaceAgentSurface({
   workspaceRootPath: string
   workspaceAttachmentCandidates?: WorkspaceAgentAttachmentCandidate[]
   documentContext?: WorkspaceAgentDocumentContext | null
+  onShowWorkspaceHistory?: () => void
   isActive: boolean
   isVisible: boolean
   newConversationRequest: number
@@ -671,6 +673,7 @@ export function WorkspaceAgentSurface({
             key={item.id}
             item={item}
             onRespondPermission={respondPermission}
+            onShowWorkspaceHistory={onShowWorkspaceHistory}
           />
         ))}
         {status === 'running' ? (

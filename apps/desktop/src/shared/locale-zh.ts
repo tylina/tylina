@@ -192,6 +192,7 @@ export const zh: Record<TranslationKey, string> = {
   'agent.plan': '计划', 'agent.thinking': '思考过程',
   'agent.permissionRequired': '需要权限', 'agent.permissionCancel': '取消',
   'agent.permissionResolved': '已响应',
+  'agent.reviewChanges': '审阅变更',
   'agent.authTitle': '连接 {agent}',
   'agent.authDescription': '选择当前 ACP Agent 提供的身份验证方式。',
   'agent.authUnavailable': '当前没有可用的身份验证方式。',
