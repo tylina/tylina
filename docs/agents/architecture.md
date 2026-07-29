@@ -170,11 +170,15 @@ Main 只把已验证的 session cwd、workspace-relative main file 和现有 sid
 没有 main file 时仍可查询 workspace，但 compile 与 render 明确返回 unavailable，
 不能猜测 `main.typ` 或其它候选。
 内置 MCP 第一阶段只提供 workspace info、真实 Tinymist validation、
-有界结构化 diagnostics、rendered page summary 与按 PPI 获取单页 PNG。
+有界结构化 diagnostics、rendered page summary、有界 PNG overview 与按 PPI 获取单页 PNG。
 Diagnostics 直接使用 Typst/Tinymist severity、message、hints 和 `DiagSpan`；
 sidecar 只给 workspace source 附加 UTF-16 range，不能拆解 error 字符串或暴露 package cache 路径。
 MCP 再把路径限制为 workspace-relative，并以一基行列返回最多 100 条；
 provider 总数或任一上游预算超限时必须返回 truncation 标记。
+Overview 在同一次 sidecar query 和 compiled snapshot 中渲染连续页面；
+单次最多 8 页、36–72 PPI、总计 450 万像素和 16 MiB base64，
+并返回总页数、实际页码、下一起始页和逐页图像 hash。
+超预算必须失败，不能降采样后伪称请求值，也不能混用不同磁盘 revision 的页面。
 每次 tool call 都重新读取当前磁盘 main file，
 并通过现有 document-intelligence provider 调用 sidecar；
 它不返回 SVG bytes、不持有 canonical source，也不能修改文件、History 或 UI。
