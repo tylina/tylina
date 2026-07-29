@@ -75,8 +75,9 @@
 
 ## P1: Agent、Skills 与 MCP
 
-- [ ] 建立可复用的 Typst 核心 Skill，再完善 Touying、论文、定理与证明、表格、笔记、报告和作业 Skills；
-      每项覆盖 Agent、selection 与空行入口，以及编译、视觉复核、失败和撤销。
+- [ ] 在已接入的共享 Typst core 与 validation/visual workflow 上，
+      继续补齐 Touying、论文、定理与证明、表格、笔记、报告和作业的按需 references、templates 与 fixtures；
+      每项覆盖 Agent、selection 与空行入口，以及失败和撤销。
 - [ ] 内置 Skills 稳定后，实现 user/workspace Skills 的安装、启停、更新、来源、信任、配置和失败恢复。
 - [ ] 为 Tylina MCP 2.0 增加 outline、
       provider-backed semantic targets 与 templates 列表等只读工具。

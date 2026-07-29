@@ -224,6 +224,16 @@ Main 限制命令数量和各字段长度，拒绝无效名称，并移除协议
 Renderer 只显示 Agent 实际声明的名称、说明与 input hint；
 后续快照完整替换旧状态，不能按 Agent 名称补造 commands 或 Skills。
 
+Tylina 自带的 Skills 与 ACP Agent 声明的 commands 分开。
+Renderer 只提交已知 Skill id 与 selection、insertion、document 或 blank target；
+main 再组合对应 target guidance、共享 Typst core、review/source/visual/diagnostic workflow 和任务说明。
+用户 prompt 始终作为独立 content block 保持权威，不能被 Skill 模板替换。
+Source workflow 修改后调用结构化 validation；
+visual workflow 再按 summary、overview、目标页 PNG 的顺序复核，
+不能把 overview 当成细节检查或把编译成功当成视觉通过。
+Package Skill 优先读取工作区现有 import、精确版本与约定；
+没有现有依赖时才查当前官方资料，不能静默升级或把参考 Skill 的固定版本写成产品契约。
+
 `usage_update` 是当前 session 的 context window 与可选累计费用状态。
 Main 只接受有限、非负的安全整数 token count，并把有效 ISO currency 与 finite cost 投影为 typed state；
 无效更新被忽略，协议 metadata 不跨 renderer boundary。

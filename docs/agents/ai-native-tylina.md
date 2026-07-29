@@ -221,6 +221,9 @@ Skills 内容遵守以下边界：
 
 - 一个可复用的 Typst 核心 Skill 提供语法、样式、表格、论文、转换、package、调试和性能参考；
   Touying、论文、定理证明、表格、报告和作业等领域 Skill 组合核心能力，不复制互相漂移的 Typst 基础说明。
+- 内置任务入口组合共享 Typst core、目标类型与一种 workflow；
+  review 不默认修改，source 修改后做真实 validation，
+  visual 再按 summary、overview、目标页 PNG 复核，diagnostic 只使用结构化 diagnostics。
 - 使用 progressive loading；入口只做任务路由，按需读取对应 reference、template、fixture 或 workflow。
 - package recipe 绑定经过真实编译验证的 Typst 和 package 版本，并保留来源；
   在线 catalog 更新不能静默改变已有工作区的可复现结果。
