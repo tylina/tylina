@@ -11,9 +11,8 @@ use tylina_tinymist::{
 };
 
 use super::{
-    create_memory_workspace,
     sidecar_protocol::{QueryInput, SidecarResponse, TheoremInsertionInspection, WorkspaceInput},
-    workspace_input::workspace_source,
+    workspace_input::{create_memory_workspace, workspace_source},
 };
 
 pub(super) fn workspace_validation_response(

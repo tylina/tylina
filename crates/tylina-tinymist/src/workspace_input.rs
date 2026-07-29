@@ -1,8 +1,30 @@
 use std::error::Error;
 
 use base64::{Engine as _, engine::general_purpose::STANDARD};
+use tylina_tinymist::MemoryWorkspace;
 
 use super::sidecar_protocol::WorkspaceInput;
+
+pub(super) fn create_memory_workspace(
+    workspace: WorkspaceInput,
+) -> Result<MemoryWorkspace, Box<dyn Error>> {
+    let allow_workspace_disk = workspace.allow_workspace_disk;
+    let mut memory_workspace = MemoryWorkspace::new(workspace.root_path, workspace.main_file_path);
+    if allow_workspace_disk {
+        memory_workspace = memory_workspace.with_workspace_disk_access();
+    }
+    for file in workspace.files {
+        memory_workspace = memory_workspace.with_file(file.path, file.contents);
+    }
+    for resource in workspace.resources {
+        memory_workspace = memory_workspace.with_resource_bytes(
+            resource.path,
+            decode_resource_bytes(&resource.contents_base64)?,
+        );
+    }
+
+    Ok(memory_workspace)
+}
 
 pub(super) fn decode_resource_bytes(contents_base64: &str) -> Result<Vec<u8>, Box<dyn Error>> {
     STANDARD

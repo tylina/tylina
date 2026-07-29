@@ -7,7 +7,7 @@ use std::{
 use reflexo_vec2svg::IncrSvgDocServer;
 use serde_json::Value;
 use tylina_tinymist::{
-    CompiledMappingSnapshot, MemoryWorkspace, PageHit, TinymistSourceMapper, TinymistSourceSession,
+    CompiledMappingSnapshot, PageHit, TinymistSourceMapper, TinymistSourceSession,
     WorkspaceValidation,
 };
 
@@ -22,7 +22,7 @@ use sidecar_protocol::{
     IncrementalSvgFrame, QueryInput, RenderedHitResolutionMode, ServeRequest, ServeResponse,
     SidecarRequest, SidecarResponse, WorkspaceInput,
 };
-use workspace_input::{decode_resource_bytes, workspace_source};
+use workspace_input::{create_memory_workspace, decode_resource_bytes, workspace_source};
 
 fn main() {
     if let Err(err) = run_main() {
@@ -547,25 +547,6 @@ fn run_query(
             )?,
         }),
     }
-}
-
-fn create_memory_workspace(workspace: WorkspaceInput) -> Result<MemoryWorkspace, Box<dyn Error>> {
-    let allow_workspace_disk = workspace.allow_workspace_disk;
-    let mut memory_workspace = MemoryWorkspace::new(workspace.root_path, workspace.main_file_path);
-    if allow_workspace_disk {
-        memory_workspace = memory_workspace.with_workspace_disk_access();
-    }
-    for file in workspace.files {
-        memory_workspace = memory_workspace.with_file(file.path, file.contents);
-    }
-    for resource in workspace.resources {
-        memory_workspace = memory_workspace.with_resource_bytes(
-            resource.path,
-            decode_resource_bytes(&resource.contents_base64)?,
-        );
-    }
-
-    Ok(memory_workspace)
 }
 
 #[derive(Default)]
