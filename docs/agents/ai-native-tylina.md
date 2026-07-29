@@ -217,6 +217,18 @@ Agent 可以根据当前文档推荐 Skill，
 内置 Skills 稳定后，再建设用户与 workspace 两级 Skills 管理，
 覆盖安装、启停、更新、来源与信任检查、配置和失败恢复。
 
+Skills 内容遵守以下边界：
+
+- 一个可复用的 Typst 核心 Skill 提供语法、样式、表格、论文、转换、package、调试和性能参考；
+  Touying、论文、定理证明、表格、报告和作业等领域 Skill 组合核心能力，不复制互相漂移的 Typst 基础说明。
+- 使用 progressive loading；入口只做任务路由，按需读取对应 reference、template、fixture 或 workflow。
+- package recipe 绑定经过真实编译验证的 Typst 和 package 版本，并保留来源；
+  在线 catalog 更新不能静默改变已有工作区的可复现结果。
+- 涉及布局的 Skill 必须完成真实编译和页面图像复核；
+  编译成功不能替代 overflow、碰撞、对比度、缺失元素和跨页节奏检查。
+- 安装的 Skill 只能声明所需工具、网络、文件与修改范围；
+  Tylina 根据来源、签名或内容变化重新评估信任，不能把说明文本当成天然安全代码。
+
 ### 会话资料库
 
 基础会话切换与恢复稳定后，会话资料库应支持搜索、重命名、置顶、归档、
@@ -373,6 +385,12 @@ Tylina MCP 的第一阶段提供：
 这些能力只读最新的持久化文件，并随新建或恢复的 Agent session 一起启用。
 Tylina MCP 2.0 可以继续提供结构化 diagnostics、页面截图或视觉检查、
 document outline、provider-backed semantic targets 和 templates 列表等只读工具。
+页面视觉工具至少支持按一基页号和受限 PPI 返回单页 PNG，
+并同时返回 main file、页面 point 尺寸、pixel 尺寸和本次持久化内容身份。
+页号越界、PPI 超限或页面像素预算超限必须拒绝；
+不能缩小后伪称用户请求的分辨率，也不能把旧页面图像用于修改后的视觉判断。
+多页文档先通过有界 overview 找异常页，再按页获取图像，
+不能默认把整篇高分辨率页面塞入一次 tool result。
 未来的修改工具必须通过显式 permission、WorkspaceEdit、History 和 Visual Diff transaction，
 不能绕过编辑模型直接写 canonical source。
 

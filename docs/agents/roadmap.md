@@ -27,6 +27,8 @@ Tylina 要成为“Typst 版本的 Typora”: 用户主要编辑排版后的文�
 - Source/Lens 已接真实 Tinymist LSP、TextMate syntax 与 semantic tokens；
 - Draft、recent、workspace file tree、main/active file、Template Gallery 与第一版持久化已经存在；
 - 快速 PDF 与 Tinymist-backed Export Tool 已接入，Draft 使用真实持久化路径导出；
+- 独立 Agent/Terminal dock、ACP sessions、Settings、内置 Skills、只读 Tylina MCP、
+  History/Visual Diff 审阅与 Agent interaction benchmark 已接入；
 - 生产代码与测试已按 document/editor/source-lens/source-editor/workspace/templates 等域拆分。
 
 这些只是基础，不代表相应用户流程已经完整。容易回归的边界写在 `architecture.md` 与 `document-editing-model.md`，完成历史由 git 和测试承担。
@@ -61,11 +63,10 @@ Tylina 要成为“Typst 版本的 Typora”: 用户主要编辑排版后的文�
 
 把已经存在的 workspace/Draft/sidebar 变成可信文件产品:
 
-- Save、Save As、`Cmd+S`；
-- Draft autosave/recovery、多 Draft 与重命名；
-- 真实 workspace 文件 autosave 与冲突/失败处理；
-- recent 删除/重命名、no-main workspace、active/main file 恢复；
-- resource 增删改名、外部变化与可编辑范围边界；
+- 补齐真实 workspace autosave 的冲突、失败与权限路径；
+- 把 rename 与 binary resource 纳入统一 undo 和 durability transaction；
+- 保持 file/resource mutation 后的 Monaco、LSP、sidecar、main/active file identity；
+- 完成 source rename cache invalidation、依赖更新与 no-main workspace；
 - 重启、项目切换和异常退出恢复矩阵。
 
 ### 3. 大文档增量性能
@@ -73,10 +74,10 @@ Tylina 要成为“Typst 版本的 Typora”: 用户主要编辑排版后的文�
 继续对齐 Tinymist preview 与 typst.ts:
 
 - 分离 compile、artifact、IPC、SVG merge、DOM patch 与 mapping query 耗时；
-- SVG page cache、worker render queue、generation guard、idle prefetch 与 cleanup；
+- 根据已有 p50/p95 和 trace 决定 SVG page cache、worker render queue、idle prefetch 与 cleanup；
 - 多页滚动和 offscreen 页面完整性；
-- single-flight latest queue 覆盖所有 editing surfaces；
-- 小文档与 Touying/Lilaq/Fletcher/论文 fixture 的 p50/p95 benchmark。
+- 把 Lens 纳入真实 Electron benchmark，并补齐所有 editing surfaces 的 single-flight latest queue；
+- 对 packaged sidecar、系统字体、package cache 与开发 profile 做可重复比较。
 
 性能优化以输入完整性和视觉正确性为前提，不用 canvas/raster、禁用输入或旧兼容 renderer 换取数字。
 

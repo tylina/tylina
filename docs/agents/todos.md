@@ -8,8 +8,8 @@
 
 - [ ] 把 `text > visible/invisible/coarse > placeholder` 做成统一 target resolution pipeline，删除剩余 source-offset、
       空白和旧坐标 fallback。
-- [ ] 为 Document-active 状态增加统一 invariant 断言: 每次 click、arrow、input、delete、compile result 后恰有一种 feedback。
-- [ ] 覆盖 Document-only 与 Split-right 的同一状态矩阵，禁止 `mode === 'document'` 造成行为分叉。
+- [ ] 用真实 Electron 为 Document-only 与 Split-right 建立同一 click、arrow、input、delete、IME、Lens 状态矩阵；
+      只保留真实发现的模式分叉修复。
 
 ### Navigation 与 selection
 
@@ -22,7 +22,6 @@
 
 ### Delete、Enter 与 history
 
-- [ ] 完整实现相邻 visible structure 的 Backspace/Delete: 第一次选中，第二次校验并删除；失败时在受影响行打开 Lens。
 - [ ] 完成 text、text selection、structure selection、empty structure 与 invisible segment 的 Delete/Backspace 矩阵。
 - [ ] 完成 empty heading/list/enum/term/style/raw 的退化、合并与连续删除，不留下坏 marker。
 - [ ] 完成 Enter、Shift+Enter、Cmd+Enter 在 text caret、text selection、structure selection 与 lens 中的跨平台矩阵。
@@ -30,10 +29,8 @@
 
 ### Placeholder 与空白
 
-- [ ] 统一 preview-only anchor mapping，覆盖空文档、空行、行尾空格、heading/list/enum/term slot 与结构外边界。
 - [ ] 验证连续 Enter 产生的多个空编辑位都可达、可删除、可恢复，并且 canonical source 不含 anchor。
 - [ ] 完成 term description、empty style/raw run 和 composition+anchor 组合。
-- [ ] Anchor compile 失败时明确报 target/anchor regression，不回退到 guessed caret。
 
 ### IME 与慢编译
 
@@ -76,6 +73,20 @@
 - [ ] 量化大文档瓶颈后再决定 artifact、IPC 与 page update 优化，不把所有延迟归因于 compile。
 - [ ] 验证 packaged release sidecar、系统字体、package cache 与 dev release/debug profile 的性能差异。
 
+## P1: Agent、Skills 与 MCP
+
+- [ ] 产生 source-backed selection 时自动显示可移除的 composer 附件；Nodes selection 同样附加 provider-backed semantic node。
+      用户移除后，同一 composer draft 不得秘密重新附加，也不得自动发送。
+- [ ] 建立可复用的 Typst 核心 Skill，再完善 Touying、论文、定理与证明、表格、笔记、报告和作业 Skills；
+      每项覆盖 Agent、selection 与空行入口，以及编译、视觉复核、失败和撤销。
+- [ ] 内置 Skills 稳定后，实现 user/workspace Skills 的安装、启停、更新、来源、信任、配置和失败恢复。
+- [ ] 为 Tylina MCP 2.0 增加结构化 diagnostics、按 page/PPI 获取 PNG、overview、outline、
+      provider-backed semantic targets 与 templates 列表等只读工具。
+- [ ] 完善会话资料库的搜索、重命名、置顶、归档、按 workspace 分组和导出；
+      区分后台运行、等待授权或输入、完成、断开与可恢复状态。
+- [ ] 在 packaged macOS、Windows、Linux 记录真实 ACP Agent 的启动、权限、恢复、MCP、退出清理与 Document benchmark；
+      fixture smoke 不能替代真实 Agent、系统 IME 和进程树验收。
+
 ## P2: Source、Split 与 Tinymist 工具
 
 - [ ] 验收并补齐 Source/Document active range、scroll、errors 与跨文件跳转的剩余路径。
@@ -98,8 +109,6 @@
 
 ## P2: Package 与真实项目
 
-- [x] 提供固定 catalog 的 Package Preamble 与完整 Theorion 环境 bootstrap；
-      使用 semantic prefix、selected-binding probe、真实编译预览和一次 source transaction。
 - [ ] 为 native、CeTZ、Fletcher、Lilaq、Theorion/showybox、Touying 建立统一 Level 0-4 验收表，不按包写前端特判。
 - [ ] 每个优先 package 至少覆盖 compile、hit/target、selection、text/lens edit、commit/cancel、undo、error 与多页/跨文件。
 - [ ] 用 `local/github/compiled` 选择真实 fixture，并记录必要资源/字体/package；不复制整批语料。
@@ -111,13 +120,9 @@
       关闭/崩溃清理与 packaged preload。
 - [ ] 收敛原生 titlebar、Zen chrome、键盘可发现性、focus-visible 与 accessibility。
 - [ ] 完成 Template Gallery offline/error/cancel/cache 体验和 Draft/Folder 初始化真实窗口矩阵。
-- [ ] 设计设置 UI，覆盖 whitespace hints、inlay hints、autosave、fonts/packages、formatter/lint 与 preview preferences。
+- [ ] 补齐 autosave、fonts/packages、formatter/lint 与 preview preferences 的可持久化 Settings controls。
 - [ ] 完成安装、更新、数据迁移、日志、崩溃恢复和 sidecar/LSP lifecycle。
 - [ ] 建立 macOS/Windows/Linux 的 IME、font、path、dialog、shortcut 与 packaging 验收。
-
-## 验证清理
-
-- [ ] 清理仍在保护旧 scaffold、heuristic、Source-only、Outline 占位或错误 UI 的测试。
 
 ## 暂不进入任务队列
 

@@ -167,6 +167,16 @@ diverged resource 必须在调用 service 前返回 conflict，不能进入 spli
 `typ2pptx` 的 `foreignObject` 文本和布局启发式只允许用于隔离的 lossy export，不能进入 Tylina 的 source mapping、caret、
 selection 或 Document model。具体产品选择见 `product-decisions.md`。
 
+### Agent Skills
+
+- [claude-skill-typst](https://github.com/lucifer1004/claude-skill-typst) 可参考一个 Typst 核心 Skill 如何按 syntax、styling、
+  tables、academic、conversion、package、debug 与 performance 拆分 progressive references；
+  其 package/API 索引和 HTML/PNG 双重验证思路有价值。
+- Touying 或其它 package 的领域 Skill 必须再对照官方仓库、Typst Universe 和 Tylina 的真实 sidecar fixture；
+  参考 Skill 中的固定版本、CLI、文件布局和 Agent 专用脚本不能直接成为 Tylina contract。
+- 涉及排版的 Skill 先验证结构与 diagnostics，再用受限 PPI 的逐页 PNG 检查视觉结果；
+  overview 只用于定位异常页，不能替代目标页的高分辨率复核。
+
 ## 输入与局部编辑参考
 
 `local/editor/*`、Lexical、ProseMirror、Slate、Quill、Tiptap、wangEditor 可用于研究:
