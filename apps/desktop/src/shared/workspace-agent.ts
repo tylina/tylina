@@ -89,6 +89,7 @@ export interface WorkspaceAgentSessionDescriptor {
 export interface CreateWorkspaceAgentRequest {
   workspaceRootPath: string
   agentId?: string
+  mainFileRelativePath?: string | null
 }
 
 export type WorkspaceAgentCatalogSource =

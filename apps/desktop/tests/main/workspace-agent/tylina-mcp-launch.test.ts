@@ -1,0 +1,67 @@
+import { posix, win32 } from 'node:path'
+import { describe, expect, test } from 'vitest'
+
+import {
+  createTylinaMcpServerDefinition,
+  resolveWorkspaceAgentMainFilePath
+} from '../../../src/main/workspace-agent/tylina-mcp-launch'
+
+describe('Tylina MCP launch configuration', () => {
+  test('builds a packaged stdio launch without shell parsing', () => {
+    expect(createTylinaMcpServerDefinition({
+      executablePath: '/Applications/Tylina.app/Contents/MacOS/Tylina',
+      entrypointPath:
+        '/Applications/Tylina.app/Contents/Resources/app.asar/out/main/tylina-mcp.js',
+      rootPath: '/workspace',
+      mainFilePath: '/workspace/paper.typ',
+      sidecar: {
+        command:
+          '/Applications/Tylina.app/Contents/Resources/runtime/tylina-tinymist',
+        args: ['--serve'],
+        cwd: '/workspace'
+      }
+    })).toEqual({
+      name: 'Tylina',
+      command: '/Applications/Tylina.app/Contents/MacOS/Tylina',
+      args: [
+        '/Applications/Tylina.app/Contents/Resources/app.asar/out/main/tylina-mcp.js'
+      ],
+      env: expect.arrayContaining([
+        { name: 'ELECTRON_RUN_AS_NODE', value: '1' },
+        { name: 'TYLINA_MCP_WORKSPACE_ROOT', value: '/workspace' },
+        { name: 'TYLINA_MCP_MAIN_FILE', value: '/workspace/paper.typ' }
+      ])
+    })
+  })
+
+  test('resolves canonical relative main files with host path semantics', () => {
+    expect(resolveWorkspaceAgentMainFilePath({
+      cwd: '/workspace',
+      relativePath: 'chapters/main.typ',
+      path: posix
+    })).toBe('/workspace/chapters/main.typ')
+    expect(resolveWorkspaceAgentMainFilePath({
+      cwd: 'C:\\Users\\Ada\\Paper',
+      relativePath: 'chapters/main.typ',
+      path: win32
+    })).toBe('C:\\Users\\Ada\\Paper\\chapters\\main.typ')
+  })
+
+  test('does not guess or accept paths outside the canonical relative protocol', () => {
+    expect(resolveWorkspaceAgentMainFilePath({
+      cwd: '/workspace',
+      relativePath: null,
+      path: posix
+    })).toBeNull()
+    expect(() => resolveWorkspaceAgentMainFilePath({
+      cwd: '/workspace',
+      relativePath: '../outside.typ',
+      path: posix
+    })).toThrow('invalid')
+    expect(() => resolveWorkspaceAgentMainFilePath({
+      cwd: 'C:\\workspace',
+      relativePath: 'C:\\outside.typ',
+      path: win32
+    })).toThrow('invalid')
+  })
+})

@@ -348,15 +348,15 @@ Agent 可以根据文档生成或编辑图片、流程图、CeTZ、Fletcher 或�
 Agent 可以把 Skills 或其它能力暴露为 commands，
 但 Tylina 不能假设所有 ACP Agent 使用相同 Skill 格式。
 
-未来的 Tylina MCP 或 CLI 可以提供：
+Tylina MCP 的第一阶段提供：
 
-- 获取 workspace、main file 和 revision。
+- 获取当前 workspace 与 main file 状态。
 - 使用真实 Typst/Tinymist compile。
-- 获取结构化 diagnostics。
-- 按需渲染页面进行视觉检查。
-- 查询 provider-backed document targets。
+- 返回 validation error。
+- 按需返回页面数量与尺寸摘要。
 
-第一阶段以 read 和 verify 能力为主。
+这些能力只读最新的持久化文件，并随新建或恢复的 Agent session 一起启用。
+后续可以扩展结构化 diagnostics、页面视觉检查与 provider-backed document targets。
 修改 source、History 或 UI 的工具需要单独的权限与恢复设计。
 
 ## 文档上下文与并发编辑

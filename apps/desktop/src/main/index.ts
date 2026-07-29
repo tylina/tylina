@@ -102,6 +102,9 @@ import { WORKSPACE_TERMINAL_CHANNELS } from '../shared/workspace-terminal'
 import { createWorkspaceAgentService } from './workspace-agent/service'
 import { registerWorkspaceAgentIpc } from './workspace-agent/ipc'
 import {
+  createTylinaMcpServerDefinition
+} from './workspace-agent/tylina-mcp-launch'
+import {
   BUNDLED_CODEX_AGENT_ID,
   createWorkspaceAgentCatalogService
 } from './workspace-agent/agent-catalog'
@@ -167,11 +170,21 @@ const workspaceAgentCatalogService = createWorkspaceAgentCatalogService({
     filePath: workspacePersistencePaths.agentConfigFilePath
   })
 })
+const sidecarProcessOptions = createDefaultSidecarProcessOptions()
 const workspaceAgentService = createWorkspaceAgentService({
   draftsDirPath: workspacePersistencePaths.draftsDirPath,
   defaultAgentId: BUNDLED_CODEX_AGENT_ID,
   listAgents: () => workspaceAgentCatalogService.listAgents(),
-  createRuntime: (options) => workspaceAgentCatalogService.createRuntime(options)
+  createRuntime: (options) => workspaceAgentCatalogService.createRuntime({
+    ...options,
+    mcpServers: [createTylinaMcpServerDefinition({
+      executablePath: process.execPath,
+      entrypointPath: join(__dirname, 'tylina-mcp.js'),
+      rootPath: options.cwd,
+      mainFilePath: options.mainFilePath,
+      sidecar: sidecarProcessOptions
+    })]
+  })
 })
 const presenterService = createPresenterService({
   isDev,
@@ -222,7 +235,7 @@ if (isDev && remoteDebuggingPort) {
 
 registerDocumentIntelligenceIpc(
   ipcMain,
-  createDocumentIntelligenceService(createDefaultSidecarProcessOptions())
+  createDocumentIntelligenceService(sidecarProcessOptions)
 )
 registerSourceEditorLanguageServiceIpc(ipcMain, sourceEditorLanguageService)
 const workspacePersistenceService = createWorkspacePersistenceService({

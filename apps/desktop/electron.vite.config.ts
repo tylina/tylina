@@ -13,7 +13,15 @@ if (!typstVersion) {
 
 export default defineConfig({
   main: {
-    plugins: [externalizeDepsPlugin({ exclude: ['@tylina/document-intelligence'] })]
+    plugins: [externalizeDepsPlugin({ exclude: ['@tylina/document-intelligence'] })],
+    build: {
+      rollupOptions: {
+        input: {
+          index: resolve('src/main/index.ts'),
+          'tylina-mcp': resolve('src/main/tylina-mcp.ts')
+        }
+      }
+    }
   },
   preload: {
     plugins: [externalizeDepsPlugin({ exclude: ['@tylina/document-intelligence'] })],

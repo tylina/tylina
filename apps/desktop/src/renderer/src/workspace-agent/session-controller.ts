@@ -168,9 +168,14 @@ export function useWorkspaceAgentSessions({
     setStartError(null)
     setIsStarting(true)
     try {
+      const mainFileRelativePath =
+        nextDocumentContext?.entries.find(
+          (entry) => entry.roles.includes('main')
+        )?.attachment.path
       const descriptor = await api.create({
         workspaceRootPath,
-        agentId: selectedAgentId
+        agentId: selectedAgentId,
+        ...(mainFileRelativePath ? { mainFileRelativePath } : {})
       })
       if (isDisposedRef.current || creationRef.current !== creation) {
         void api.close({ sessionId: descriptor.id }).catch(() => undefined)

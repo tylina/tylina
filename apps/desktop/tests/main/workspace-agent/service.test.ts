@@ -71,6 +71,27 @@ describe('workspace agent service', () => {
     ]))
   })
 
+  test('passes one validated workspace main file to every session runtime', async () => {
+    const fixture = createFixture()
+    await fixture.service.create(fixture.owner, {
+      workspaceRootPath,
+      mainFileRelativePath: 'chapters/paper.typ'
+    })
+
+    expect(fixture.createRuntime).toHaveBeenCalledWith(
+      expect.objectContaining({
+        cwd: workspaceRootPath,
+        mainFilePath: join(workspaceRootPath, 'chapters', 'paper.typ')
+      })
+    )
+
+    await expect(fixture.service.create(fixture.owner, {
+      workspaceRootPath,
+      mainFileRelativePath: '../outside.typ'
+    })).rejects.toThrow('main file path is invalid')
+    expect(fixture.createRuntime).toHaveBeenCalledOnce()
+  })
+
   test('passes validated selection attachments without echoing source to events', async () => {
     const fixture = createFixture()
     const descriptor = await fixture.service.create(fixture.owner, {
@@ -963,6 +984,7 @@ function createFixture({
     owner,
     runtime,
     prompt,
+    createRuntime,
     get callbacks() {
       return callbacks
     },

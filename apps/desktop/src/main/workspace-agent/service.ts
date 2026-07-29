@@ -1,11 +1,13 @@
 import type {
   RequestPermissionRequest,
-  RequestPermissionResponse,
-  SessionUpdate
+  RequestPermissionResponse
 } from '@agentclientprotocol/sdk'
 import { randomUUID } from 'node:crypto'
 import { homedir } from 'node:os'
 
+import {
+  isCanonicalVirtualWorkspaceRelativePath
+} from '../../shared/virtual-workspace-path'
 import {
   WORKSPACE_AGENT_CHANNELS,
   normalizeWorkspaceAgentCursor,
@@ -43,16 +45,12 @@ import {
   isWorkspaceAgentConfigValueAvailable,
   projectWorkspaceAgentConfigOptions
 } from './config-options'
-import { projectWorkspaceAgentCommands } from './commands'
 import {
   appendWorkspaceAgentReplayEvent,
   createWorkspaceAgentReplayBuffer,
   projectWorkspaceAgentStoredSessions,
   type WorkspaceAgentReplayBuffer
 } from './session-history'
-import {
-  projectWorkspaceAgentUsage
-} from './usage'
 import {
   copyWorkspaceAgentSessionDescriptor
 } from './session-descriptor'
@@ -61,9 +59,6 @@ import {
   summarizeWorkspaceAgentAttachment
 } from './prompt-content'
 import {
-  normalizeWorkspaceAgentToolLocations
-} from './tool-locations'
-import {
   deleteListedWorkspaceAgentSession
 } from './session-deletion'
 import {
@@ -71,10 +66,15 @@ import {
   normalizeWorkspaceAgentAuthMethod,
   normalizeWorkspaceAgentEventId
 } from './event-values'
+import {
+  resolveWorkspaceAgentMainFilePath
+} from './tylina-mcp-launch'
+import {
+  handleWorkspaceAgentSessionUpdate,
+  type WorkspaceAgentEventPayload
+} from './session-updates'
 
-const MAX_EVENT_TEXT_LENGTH = 64 * 1024
 const MAX_EVENT_TITLE_LENGTH = 500
-const MAX_EVENT_PLAN_ENTRIES = 200
 
 interface AgentOwner {
   id: number
@@ -92,6 +92,7 @@ interface OwnedAgentSession {
   descriptor: WorkspaceAgentSessionDescriptor
   owner: AgentOwner
   runtime: AcpRuntime
+  mainFilePath: string | null
   agentSessionId: string | null
   openTarget:
     | { kind: 'new' }
@@ -109,17 +110,11 @@ interface OwnedAgentSession {
   pendingPermissions: Map<string, PendingPermission>
 }
 
-type WorkspaceAgentEventPayload =
-  WorkspaceAgentEvent extends infer Event
-    ? Event extends WorkspaceAgentEvent
-      ? Omit<Event, 'sessionId' | 'sequence'>
-      : never
-    : never
-
 export type CreateWorkspaceAgentRuntime = (
   options: {
     agentId: string
     cwd: string
+    mainFilePath: string | null
     callbacks: AcpRuntimeCallbacks
   }
 ) => Promise<AcpRuntime>
@@ -190,11 +185,19 @@ export function createWorkspaceAgentService({
         : normalizeWorkspaceAgentId(request.agentId)
       if (!requestedAgentId) throw new Error('ACP agent selection is invalid')
       const cwd = resolveWorkspaceRuntimeCwd(requestedPath, homePath, draftsDirPath)
+      const mainFileRelativePath = normalizeMainFileRelativePath(
+        request?.mainFileRelativePath
+      )
+      const mainFilePath = resolveWorkspaceAgentMainFilePath({
+        cwd,
+        relativePath: mainFileRelativePath
+      })
       const session = await createOwnedSession({
         owner,
         agentId: requestedAgentId,
         requestedPath,
         cwd,
+        mainFilePath,
         openTarget: { kind: 'new' },
         captureReplay: false
       })
@@ -291,6 +294,7 @@ export function createWorkspaceAgentService({
         agentId: sourceSession.descriptor.agentId,
         requestedPath: sourceSession.descriptor.workspaceRootPath,
         cwd: listedSession.cwd,
+        mainFilePath: sourceSession.mainFilePath,
         openTarget: { kind: 'restore', agentSessionId },
         captureReplay: true
       })
@@ -349,6 +353,7 @@ export function createWorkspaceAgentService({
         nextRuntime = await createRuntime({
           agentId: session.descriptor.agentId,
           cwd: session.descriptor.cwd,
+          mainFilePath: session.mainFilePath,
           callbacks: createSessionRuntimeCallbacks(() => session, generation)
         })
         if (session.isClosed || session.runtimeGeneration !== generation) {
@@ -550,6 +555,7 @@ export function createWorkspaceAgentService({
     agentId,
     requestedPath,
     cwd,
+    mainFilePath,
     openTarget,
     captureReplay
   }: {
@@ -557,6 +563,7 @@ export function createWorkspaceAgentService({
     agentId: string
     requestedPath: string
     cwd: string
+    mainFilePath: string | null
     openTarget: OwnedAgentSession['openTarget']
     captureReplay: boolean
   }): Promise<OwnedAgentSession> {
@@ -566,6 +573,7 @@ export function createWorkspaceAgentService({
     const runtime = await createRuntime({
       agentId,
       cwd,
+      mainFilePath,
       callbacks: createSessionRuntimeCallbacks(
         () => session,
         runtimeGeneration
@@ -594,6 +602,7 @@ export function createWorkspaceAgentService({
       },
       owner,
       runtime,
+      mainFilePath,
       agentSessionId:
         openTarget.kind === 'restore' ? openTarget.agentSessionId : null,
       openTarget,
@@ -636,7 +645,24 @@ export function createWorkspaceAgentService({
     return {
       onUpdate(update) {
         const session = getCurrentSession()
-        if (session) handleSessionUpdate(session, update)
+        if (!session) return
+        handleWorkspaceAgentSessionUpdate(update, {
+          send: (event) => sendEvent(session, event),
+          setTitle: (title) => {
+            session.descriptor.title = title || session.descriptor.agentName
+            sendEvent(session, { type: 'session-info', title })
+          },
+          setConfigOptions: (options) =>
+            updateSessionConfigOptions(session, options, true),
+          setCommands: (commands) => {
+            session.descriptor.commands = commands
+            sendEvent(session, { type: 'commands', commands })
+          },
+          setUsage: (usage) => {
+            session.descriptor.usage = usage
+            sendEvent(session, { type: 'usage', usage })
+          }
+        })
       },
       onUnexpectedExit(message) {
         const session = getCurrentSession()
@@ -845,97 +871,17 @@ export function createWorkspaceAgentService({
   }
 }
 
-function handleSessionUpdate(
-  session: OwnedAgentSession,
-  update: SessionUpdate
-): void {
-  switch (update.sessionUpdate) {
-    case 'user_message_chunk':
-    case 'agent_message_chunk':
-    case 'agent_thought_chunk':
-      if (update.content.type !== 'text' || update.content.text.length === 0) return
-      sendEvent(session, {
-        type: 'message-chunk',
-        role: update.sessionUpdate === 'user_message_chunk'
-          ? 'user'
-          : update.sessionUpdate === 'agent_message_chunk'
-            ? 'agent'
-            : 'thought',
-        messageId: update.messageId ?? null,
-        text: update.content.text.slice(0, MAX_EVENT_TEXT_LENGTH)
-      })
-      return
-    case 'tool_call':
-      sendEvent(session, {
-        type: 'tool-call',
-        toolCallId: normalizeWorkspaceAgentEventId(update.toolCallId),
-        title: update.title.slice(0, MAX_EVENT_TITLE_LENGTH),
-        kind: update.kind ?? null,
-        status: update.status ?? null,
-        locations: normalizeWorkspaceAgentToolLocations(
-          update.locations,
-          update.content
-        )
-      })
-      return
-    case 'tool_call_update':
-      sendEvent(session, {
-        type: 'tool-call',
-        toolCallId: normalizeWorkspaceAgentEventId(update.toolCallId),
-        title: update.title?.slice(0, MAX_EVENT_TITLE_LENGTH) ?? null,
-        kind: update.kind ?? null,
-        status: update.status ?? null,
-        locations: normalizeWorkspaceAgentToolLocations(
-          update.locations,
-          update.content
-        )
-      })
-      return
-    case 'plan':
-      sendEvent(session, {
-        type: 'plan',
-        entries: update.entries.slice(0, MAX_EVENT_PLAN_ENTRIES).map((entry) => ({
-          content: entry.content.slice(0, MAX_EVENT_TEXT_LENGTH),
-          priority: entry.priority,
-          status: entry.status
-        }))
-      })
-      return
-    case 'session_info_update':
-      if (update.title === undefined) return
-      session.descriptor.title = update.title?.slice(0, MAX_EVENT_TITLE_LENGTH) ||
-        session.descriptor.agentName
-      sendEvent(session, {
-        type: 'session-info',
-        title: update.title?.slice(0, MAX_EVENT_TITLE_LENGTH) ?? null
-      })
-      return
-    case 'config_option_update':
-      updateSessionConfigOptions(
-        session,
-        projectWorkspaceAgentConfigOptions(update.configOptions),
-        true
-      )
-      return
-    case 'available_commands_update':
-      session.descriptor.commands =
-        projectWorkspaceAgentCommands(update.availableCommands)
-      sendEvent(session, {
-        type: 'commands',
-        commands: session.descriptor.commands
-      })
-      return
-    case 'usage_update':
-      {
-        const usage = projectWorkspaceAgentUsage(update)
-        if (!usage) return
-        session.descriptor.usage = usage
-        sendEvent(session, { type: 'usage', usage })
-      }
-      return
-    default:
-      return
+function normalizeMainFileRelativePath(
+  value: unknown
+): string | null {
+  if (value == null) return null
+  if (
+    typeof value !== 'string' ||
+    !isCanonicalVirtualWorkspaceRelativePath(value)
+  ) {
+    throw new Error('ACP main file path is invalid')
   }
+  return value
 }
 
 function updateSessionConfigOptions(

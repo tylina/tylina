@@ -8,6 +8,7 @@ import {
   type AuthMethod,
   type ContentBlock,
   type ListSessionsResponse,
+  type McpServer,
   type RequestPermissionRequest,
   type RequestPermissionResponse,
   type SessionConfigOption,
@@ -76,6 +77,7 @@ export interface CreateAcpRuntimeOptions {
   fallbackAgentName: string
   clientVersion?: string
   env?: NodeJS.ProcessEnv
+  mcpServers?: McpServer[]
   spawnProcess?: (
     executablePath: string,
     args: string[],
@@ -104,9 +106,11 @@ export async function createAcpRuntime({
   fallbackAgentName,
   clientVersion = 'development',
   env = process.env,
+  mcpServers = [],
   spawnProcess = spawn,
   startTimeoutMs = START_TIMEOUT_MS
 }: CreateAcpRuntimeOptions): Promise<AcpRuntime> {
+  const sessionMcpServers = copyMcpServers(mcpServers)
   const child = spawnProcess(executablePath, args, {
     cwd,
     env,
@@ -209,14 +213,14 @@ export async function createAcpRuntime({
         const session = await withTimeout(
           mode === 'load'
             ? connection.agent.request(methods.agent.session.load, {
-                sessionId,
-                cwd: sessionCwd,
-                mcpServers: []
+              sessionId,
+              cwd: sessionCwd,
+              mcpServers: copyMcpServers(sessionMcpServers)
               })
             : connection.agent.request(methods.agent.session.resume, {
-                sessionId,
-                cwd: sessionCwd,
-                mcpServers: []
+              sessionId,
+              cwd: sessionCwd,
+              mcpServers: copyMcpServers(sessionMcpServers)
               }),
           startTimeoutMs,
           mode === 'load'
@@ -261,7 +265,7 @@ export async function createAcpRuntime({
           const session = await withTimeout(
             connection.agent.request(methods.agent.session.new, {
               cwd: sessionCwd,
-              mcpServers: []
+              mcpServers: copyMcpServers(sessionMcpServers)
             }),
             startTimeoutMs,
             'ACP session initialization timed out'
@@ -414,6 +418,10 @@ export async function createAcpRuntime({
     if (child.exitCode === null && child.signalCode === null) child.kill()
     throw error
   }
+}
+
+function copyMcpServers(servers: McpServer[]): McpServer[] {
+  return structuredClone(servers)
 }
 
 function createSessionConfiguration(

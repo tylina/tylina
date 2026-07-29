@@ -152,6 +152,17 @@ Settings 通过独立、有界的 management IPC 读取和编辑这些显式配�
 它不建立 session、不发送 prompt，也不影响已有 runtime。
 创建会话时 main 重新解析所选 id，验证仍然可用后才启动、持有并清理对应 ACP 子进程，
 完成 protocol initialize、authentication、session、prompt、cancel 和 close。
+新建、加载和恢复 ACP session 时使用同一份不可变 MCP server snapshot。
+Snapshot 始终包含 Tylina 自带的本地 stdio MCP；
+它由独立的 packaged Node entry 运行，不与 Electron main 的协议输出或生命周期混用。
+Main 只把已验证的 session cwd、workspace-relative main file 和现有 sidecar launch
+转换为该内置 server 的进程环境。
+没有 main file 时仍可查询 workspace，但 compile 与 render 明确返回 unavailable，
+不能猜测 `main.typ` 或其它候选。
+内置 MCP 第一阶段只提供 workspace info、真实 Tinymist validation 与 rendered page summary。
+每次 tool call 都重新读取当前磁盘 main file，
+并通过现有 document-intelligence provider 调用 sidecar；
+它不返回 SVG bytes、不持有 canonical source，也不能修改文件、History 或 UI。
 Preload 只暴露按 `WebContents` owner 校验的 typed session IPC；
 普通 session 请求不能选择任意 executable、传入环境变量或访问 stdio。
 默认 Agent 是 renderer 全局偏好；

@@ -6,6 +6,7 @@ import {
   win32,
   join
 } from 'node:path'
+import type { McpServer } from '@agentclientprotocol/sdk'
 
 import type {
   WorkspaceAgentCatalog,
@@ -56,6 +57,7 @@ export interface WorkspaceAgentCatalogService {
     agentId: string
     cwd: string
     callbacks: AcpRuntimeCallbacks
+    mcpServers?: McpServer[]
   }): Promise<AcpRuntime>
 }
 
@@ -241,7 +243,7 @@ export function createWorkspaceAgentCatalogService({
       }
     },
 
-    async createRuntime({ agentId, cwd, callbacks }) {
+    async createRuntime({ agentId, cwd, callbacks, mcpServers = [] }) {
       const launches = await resolveLaunches()
       const launch = launches.find((candidate) => candidate.entry.id === agentId)
       if (!launch) {
@@ -254,7 +256,8 @@ export function createWorkspaceAgentCatalogService({
         args: [...launch.args],
         fallbackAgentName: launch.entry.name,
         clientVersion,
-        env: { ...launch.env }
+        env: { ...launch.env },
+        mcpServers
       })
     }
   }
