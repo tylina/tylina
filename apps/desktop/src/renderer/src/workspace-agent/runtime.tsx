@@ -19,9 +19,7 @@ import type {
   ReactNode
 } from 'react'
 
-import {
-  createWorkspacePathKey
-} from '../../../shared/workspace-path'
+import { createWorkspacePathKey } from '../../../shared/workspace-path'
 import type {
   WorkspaceAgentApi,
   WorkspaceAgentPromptAttachment,
@@ -58,6 +56,10 @@ import {
   useWorkspaceAgentCommandPicker,
   WorkspaceAgentCommandPicker
 } from './command-picker'
+import {
+  useWorkspaceAgentContextMention,
+  WorkspaceAgentContextMentionPicker
+} from './context-mention'
 import {
   reduceWorkspaceAgentView
 } from './model'
@@ -597,6 +599,25 @@ export function WorkspaceAgentSurface({
     })
     setLocalError(null)
   }, [appendPromptAttachment, isSessionForCurrentWorkspace, t])
+  const closeAttachmentPickerForContextMention =
+    useCallback(() => setIsAttachmentPickerOpen(false), [])
+  const contextMention = useWorkspaceAgentContextMention({
+    sessionId: activeSessionId,
+    prompt,
+    candidates: workspaceAttachmentCandidates,
+    attachments: composerAttachments,
+    disabled: !canCompose || !isSessionForCurrentWorkspace,
+    inputRef: promptRef,
+    setPrompt,
+    onAttach: attachWorkspaceCandidate,
+    onOpen: closeAttachmentPickerForContextMention
+  })
+  const activeComposerPicker = contextMention.isOpen
+    ? contextMention
+    : commandPicker.isOpen ? commandPicker : null
+  const hasComposerSuggestions = Boolean(
+    view?.commands.length || isSessionForCurrentWorkspace
+  )
   const workingSessionCount = sessions.filter((session) =>
     session.view.status === 'running' ||
     session.view.status === 'cancelling'
@@ -777,6 +798,16 @@ export function WorkspaceAgentSurface({
           void submitPrompt()
         }}
       >
+        {contextMention.isOpen ? (
+          <WorkspaceAgentContextMentionPicker
+            results={contextMention.results}
+            query={contextMention.query}
+            activeIndex={contextMention.activeIndex}
+            attachedKeys={contextMention.attachedKeys}
+            onActiveIndexChange={contextMention.setActiveIndex}
+            onSelect={contextMention.selectCandidate}
+          />
+        ) : null}
         {commandPicker.isOpen && descriptor ? (
           <WorkspaceAgentCommandPicker
             commands={commandPicker.filteredCommands}
@@ -871,19 +902,12 @@ export function WorkspaceAgentSurface({
           value={prompt}
           rows={1}
           disabled={!canCompose}
-          role={view?.commands.length ? 'combobox' : undefined}
-          aria-autocomplete={view?.commands.length ? 'list' : undefined}
-          aria-haspopup={view?.commands.length ? 'listbox' : undefined}
-          aria-controls={commandPicker.isOpen
-            ? commandPicker.pickerId
-            : undefined}
-          aria-expanded={commandPicker.isOpen}
-          aria-activedescendant={
-            commandPicker.isOpen &&
-            commandPicker.filteredCommands[commandPicker.activeIndex]
-              ? `${commandPicker.pickerId}-option-${commandPicker.activeIndex}`
-              : undefined
-          }
+          role={hasComposerSuggestions ? 'combobox' : undefined}
+          aria-autocomplete={hasComposerSuggestions ? 'list' : undefined}
+          aria-haspopup={hasComposerSuggestions ? 'listbox' : undefined}
+          aria-controls={activeComposerPicker?.pickerId}
+          aria-expanded={Boolean(activeComposerPicker)}
+          aria-activedescendant={activeComposerPicker?.activeOptionId}
           aria-label={t('agent.promptPlaceholder')}
           placeholder={status === 'auth-required'
             ? t('agent.authenticateFirst')
@@ -894,8 +918,21 @@ export function WorkspaceAgentSurface({
               : singleSelectionAttachment
                 ? t('agent.selectionPromptPlaceholder')
                 : t('agent.promptPlaceholder')}
-          onChange={(event) => commandPicker.updatePrompt(event.target.value)}
+          onChange={(event) => {
+            contextMention.trackSelection(
+              event.currentTarget.value,
+              event.currentTarget.selectionStart,
+              event.currentTarget.selectionEnd
+            )
+            commandPicker.updatePrompt(event.currentTarget.value)
+          }}
+          onSelect={(event) => contextMention.trackSelection(
+            event.currentTarget.value,
+            event.currentTarget.selectionStart,
+            event.currentTarget.selectionEnd
+          )}
           onKeyDown={(event: ReactKeyboardEvent<HTMLTextAreaElement>) => {
+            if (contextMention.handlePromptKeyDown(event)) return
             if (commandPicker.handlePromptKeyDown(event)) return
             if (
               event.key !== 'Enter' ||

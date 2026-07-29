@@ -92,5 +92,9 @@ describe('workspace agent attachments', () => {
       candidates[0]
     ])
     expect(filterWorkspaceAgentAttachmentCandidates(candidates, '  ')).toBe(candidates)
+    expect(filterWorkspaceAgentAttachmentCandidates(candidates, '', 2)).toEqual([
+      candidates[0],
+      candidates[1]
+    ])
   })
 })

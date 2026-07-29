@@ -140,14 +140,20 @@ Git Bash、WSL 或自定义参数只能通过未来的显式 profile 扩展。
 
 ACP Agent 遵守相同进程边界：
 main 持有 typed Agent catalog，并始终提供随应用发行的 Codex ACP adapter。
-受支持的其它 Agent 只能通过固定 adapter 定义和平台 path library 检查已知 launch command；
-发现阶段只检查 executable 文件，不执行 shell、Agent 或用户 prompt。
-Renderer 只接收稳定 Agent id、名称、来源与无权限的 launch hint，
-不接收 resolved executable path、环境变量或任意 command。
+随应用或本机发现的其它 Agent 通过固定 adapter 定义和平台 path library 检查已知 launch command；
+这类发现只检查 executable 文件，不执行 shell、Agent 或用户 prompt。
+用户配置的 ACP 连接由 main 以稳定 id 原子保存到全局 `v1/agents.json`；
+配置只包含显示名称、可执行文件或命令与参数向量，不保存 shell 字符串或环境变量。
+Settings 通过独立、有界的 management IPC 读取和编辑这些显式配置；
+普通 Agent catalog 与 session IPC 仍只接收稳定 id、名称、来源与无权限的 launch hint，
+不接收 resolved executable path 或环境变量。
+不可用配置留在 Settings 中，但 main 不把它加入可启动 catalog。
+测试连接只直接启动所选 executable、完成 ACP initialize 并关闭；
+它不建立 session、不发送 prompt，也不影响已有 runtime。
 创建会话时 main 重新解析所选 id，验证仍然可用后才启动、持有并清理对应 ACP 子进程，
 完成 protocol initialize、authentication、session、prompt、cancel 和 close。
 Preload 只暴露按 `WebContents` owner 校验的 typed session IPC；
-renderer 不能选择任意 executable、传入环境变量或访问 stdio。
+普通 session 请求不能选择任意 executable、传入环境变量或访问 stdio。
 默认 Agent 是 renderer 全局偏好；
 它只决定之后创建会话时提交的 catalog id，不迁移、重连或关闭已有 runtime。
 Main 按本地 session id 保存同一 owner 的多个 live runtime；
@@ -190,6 +196,8 @@ Renderer 每个 session 独立保存投影和 pending id。
 Renderer 只能从当前 canonical source 与 exact `SourceSelection`
 创建 bounded selection attachment，
 或把工作区树的 typed internal drag payload 收敛为 file/folder attachment。
+Composer 中位于 prompt 开头或空白后的 `@query` 只筛选这份 typed workspace candidate 投影；
+选择后 query 被替换为既有 file/folder attachment，不建立新的路径或读取通道。
 两类附件的文件标识都先通过 workspace path library
 收敛为无 traversal 的 workspace-relative 路径；
 renderer 不读取文件附件内容，也不持有通用文件系统能力。

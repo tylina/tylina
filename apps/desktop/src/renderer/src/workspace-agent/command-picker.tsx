@@ -153,6 +153,9 @@ export function useWorkspaceAgentCommandPicker({
 
   return {
     activeIndex,
+    activeOptionId: filteredCommands[activeIndex]
+      ? `${COMMAND_PICKER_ID}-option-${activeIndex}`
+      : undefined,
     canOpen,
     filteredCommands,
     handlePromptKeyDown,

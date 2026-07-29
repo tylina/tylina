@@ -226,6 +226,11 @@ const en = {
   'agent.attachmentWrongWorkspace':
     'This conversation belongs to a different workspace. Start a new conversation before attaching this item.',
   'agent.attachWorkspaceItem': 'Attach workspace item',
+  'agent.contextMentionTitle': 'Add context',
+  'agent.contextMentionDescription': 'Workspace files and folders',
+  'agent.contextMentionQuery': 'Matching “{query}”',
+  'agent.contextMentionHint': 'Enter',
+  'agent.contextMentionNoResults': 'No matching workspace context',
   'agent.commands': 'Commands and skills',
   'agent.commandsProvidedBy': 'Provided by {agent}',
   'agent.openCommands': 'Browse Agent commands',

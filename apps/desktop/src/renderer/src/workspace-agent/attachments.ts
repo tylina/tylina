@@ -88,14 +88,26 @@ export function isWorkspaceAgentAttachmentDrag(
 
 export function filterWorkspaceAgentAttachmentCandidates(
   candidates: WorkspaceAgentAttachmentCandidate[],
-  query: string
+  query: string,
+  limit = Number.POSITIVE_INFINITY
 ): WorkspaceAgentAttachmentCandidate[] {
   const normalizedQuery = query.trim().toLocaleLowerCase()
-  if (!normalizedQuery) return candidates
-  return candidates.filter((candidate) =>
-    candidate.name.toLocaleLowerCase().includes(normalizedQuery) ||
-    candidate.path.toLocaleLowerCase().includes(normalizedQuery)
-  )
+  const maxResults = Math.max(0, Math.floor(limit))
+  if (maxResults === 0) return []
+  if (!normalizedQuery && maxResults >= candidates.length) return candidates
+  const results: WorkspaceAgentAttachmentCandidate[] = []
+  for (const candidate of candidates) {
+    if (
+      normalizedQuery &&
+      !candidate.name.toLocaleLowerCase().includes(normalizedQuery) &&
+      !candidate.path.toLocaleLowerCase().includes(normalizedQuery)
+    ) {
+      continue
+    }
+    results.push(candidate)
+    if (results.length >= maxResults) break
+  }
+  return results
 }
 
 export function isSameWorkspaceAgentAttachment(
