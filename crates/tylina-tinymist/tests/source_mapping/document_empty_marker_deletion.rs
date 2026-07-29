@@ -102,3 +102,38 @@ fn does_not_treat_comments_as_empty_structure_content() {
         );
     }
 }
+
+#[test]
+fn keeps_forward_delete_after_empty_structure_slots_on_the_text_merge_path() {
+    for (line, caret) in [("= ", 2), ("- ", 2), ("+ ", 2), ("1. ", 3), ("/ :", 3)] {
+        let source = format!("{line}\nAfter.\n");
+        let workspace =
+            MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source.clone());
+        let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+        let target = snapshot
+            .document_target_for_source_offset_with_context(
+                MAIN_FILE,
+                caret + 1,
+                Some(DocumentTargetContext {
+                    selected_start_offset: caret,
+                    selected_end_offset: caret,
+                    origin_start_offset: None,
+                    origin_end_offset: None,
+                    direction: DocumentTargetDirection::Right,
+                    intent: Some(DocumentTargetIntent::Delete),
+                }),
+            )
+            .expect("forward deletion query should run")
+            .expect("the next text boundary should remain editable");
+
+        assert_eq!(target.kind, DocumentTargetKind::Text, "{line:?}");
+        assert_eq!(target.range.start.offset, caret + 1, "{line:?}");
+        assert_eq!(target.range.end.offset, caret + 1, "{line:?}");
+
+        let merged_source = format!("{line}After.\n");
+        let merged_workspace =
+            MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, merged_source);
+        TinymistSourceMapper::compile(merged_workspace)
+            .unwrap_or_else(|error| panic!("{line:?} should accept the merged text: {error}"));
+    }
+}

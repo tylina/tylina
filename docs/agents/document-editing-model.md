@@ -660,6 +660,8 @@ Strong/emph/inline raw 只剩一个内容字符时，
 删除范围包含完整 marker 与 slot，但保留 node 外的缩进；
 term 的范围跨过 caret 包含冒号。
 Comment 即使属于 Typst trivia 也不是空 slot，不能随 marker 一起删除。
+空 slot 末尾的 Delete 仍按普通文本边界合并下一行，
+例如 `= \nAfter` 变为 `= After`，不反向删除 marker。
 Term 的冒号是 provider-confirmed structure separator；
 caret 在冒号前按 Delete 时先选择完整 term，不能直删冒号。
 description 为空且 caret 在末尾时，Backspace 同样先选择完整 `/ term:`。

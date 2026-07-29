@@ -708,6 +708,36 @@ describe('DocumentSourceCommands', () => {
     expect(readWorkspaceMainSource(harness.flush().workspace)).toBe('中😀文')
   })
 
+  test.each([
+    ['heading', '= \nAfter.\n', 2, '= After.\n'],
+    ['list', '- \nAfter.\n', 2, '- After.\n'],
+    ['enum', '+ \nAfter.\n', 2, '+ After.\n'],
+    ['numbered enum', '1. \nAfter.\n', 3, '1. After.\n'],
+    ['term', '/ :\nAfter.\n', 3, '/ :After.\n']
+  ] as const)('merges the next line from an empty %s slot with Delete', async (
+    _kind,
+    source,
+    caret,
+    expected
+  ) => {
+    const initialState = createInitialEditorState(source)
+    const selectedState = applySelectedSourceRange(
+      initialState,
+      createCollapsedSourceRange({
+        source,
+        mainFilePath: initialState.workspace.mainFilePath,
+        offset: caret
+      })
+    )
+    const harness = createHarnessFromState(selectedState)
+
+    expect(harness.commands.delete('delete')?.status).toBe('applied')
+    expect(readWorkspaceMainSource(harness.flush().workspace)).toBe(expected)
+
+    await harness.runtime.repository.undo('/untitled/main.typ')
+    expect(readWorkspaceMainSource(harness.flush().workspace)).toBe(source)
+  })
+
   test('undo and redo each publish one canonical revision for recompilation', async () => {
     const harness = createHarness('Main')
 
