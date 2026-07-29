@@ -70,8 +70,8 @@
 - [ ] 内置 Skills 稳定后，实现 user/workspace Skills 的安装、启停、更新、来源、信任、
       配置和失败恢复。
 - [ ] 为 Tylina MCP 2.0 增加跨 include 的 compiled/exported outline 等只读工具。
-- [ ] 完善会话资料库的搜索、重命名、置顶、归档、按 workspace 分组和导出；
-      区分后台运行、等待授权或输入、完成、断开与可恢复状态。
+- [ ] 为会话资料库补重命名、置顶、归档和导出；
+      在会话切换器中把等待授权或输入与普通后台运行明确区分。
 - [ ] 在 packaged macOS、Windows、Linux 记录真实 ACP Agent 的启动、权限、恢复、
       MCP、退出清理与 Document benchmark；
       fixture smoke 不能替代真实 Agent、系统 IME 和进程树验收。
