@@ -35,7 +35,8 @@ export function createTylinaMcpServer({
   registerTool(
     server,
     'tylina_validate_document',
-    'Compile the current main Typst document and return its validation result.',
+    'Compile the current main Typst document and return bounded structured diagnostics. ' +
+      'Diagnostic file paths are workspace-relative and line/column positions are one-based.',
     () => tools.validateDocument()
   )
   registerTool(

@@ -22,7 +22,20 @@ describe('Tylina MCP tools', () => {
     await writeFile(chapterPath, 'Intro', 'utf8')
     await writeFile(imagePath, '<svg/>', 'utf8')
 
-    const validateWorkspace = vi.fn(async () => ({ valid: true }))
+    const validateWorkspace = vi.fn(async () => ({
+      valid: true,
+      diagnosticCount: 1,
+      diagnostics: [{
+        severity: 'warning' as const,
+        message: 'unused label',
+        hints: ['remove it'],
+        range: {
+          filePath: chapterPath,
+          start: { offset: 0, line: 0, column: 0 },
+          end: { offset: 5, line: 0, column: 5 }
+        }
+      }]
+    }))
     const compileToSvgPages = vi.fn(async (
       _request: Parameters<DocumentIntelligenceService['compileToSvgPages']>[0]
     ) => [{
@@ -59,9 +72,20 @@ describe('Tylina MCP tools', () => {
       sourceFileCount: 2,
       resourceFileCount: 1
     })
-    await expect(service.validateDocument()).resolves.toMatchObject({
+    await expect(service.validateDocument()).resolves.toEqual({
       valid: true,
-      mainFile: 'paper.typ'
+      mainFile: 'paper.typ',
+      diagnosticCount: 1,
+      diagnostics: [{
+        severity: 'warning',
+        message: 'unused label',
+        hints: ['remove it'],
+        location: {
+          file: 'chapters/intro.typ',
+          start: { line: 1, column: 1 },
+          end: { line: 1, column: 6 }
+        }
+      }]
     })
     expect(validateWorkspace).toHaveBeenCalledWith({
       workspace: expect.objectContaining({
@@ -168,5 +192,40 @@ describe('Tylina MCP tools', () => {
       error: 'This workspace does not have a main Typst file.'
     })
     expect(intelligence.renderPngPage).not.toHaveBeenCalled()
+  })
+
+  test('bounds diagnostics while reporting the provider total', async () => {
+    const rootPath = await mkdtemp(join(tmpdir(), 'tylina-mcp-diagnostics-'))
+    const mainFilePath = join(rootPath, 'main.typ')
+    await writeFile(mainFilePath, '#missing-function()', 'utf8')
+    const diagnostics = Array.from({ length: 101 }, (_, index) => ({
+      severity: 'error' as const,
+      message: index === 0 ? 'x'.repeat(5_000) : `error ${index}`,
+      hints: Array.from({ length: 9 }, () => 'hint'),
+      range: {
+        filePath: mainFilePath,
+        start: { offset: 1, line: 0, column: 1 },
+        end: { offset: 17, line: 0, column: 17 }
+      }
+    }))
+    const intelligence = {
+      validateWorkspace: vi.fn(async () => ({
+        valid: false,
+        diagnosticCount: diagnostics.length,
+        diagnostics
+      }))
+    } as unknown as DocumentIntelligenceService
+    const service = createTylinaMcpToolService({
+      rootPath,
+      mainFilePath,
+      intelligence
+    })
+
+    const result = await service.validateDocument()
+    expect(result.diagnosticCount).toBe(101)
+    expect(result.diagnosticsTruncated).toBe(true)
+    expect(result.diagnostics).toHaveLength(100)
+    expect(result.diagnostics?.[0].message.length).toBeLessThanOrEqual(4_096)
+    expect(result.diagnostics?.[0].hints).toHaveLength(8)
   })
 })

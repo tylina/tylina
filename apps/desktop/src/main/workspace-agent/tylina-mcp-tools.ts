@@ -4,6 +4,7 @@ import { extname, join, relative } from 'node:path'
 
 import {
   createWorkspaceState,
+  type WorkspaceDiagnostic,
   type WorkspaceState
 } from '@tylina/document-intelligence'
 
@@ -13,6 +14,10 @@ import type {
 
 const MAX_WORKSPACE_FILES = 20_000
 const MAX_ERROR_LENGTH = 8_192
+const MAX_MCP_DIAGNOSTICS = 100
+const MAX_MCP_DIAGNOSTIC_MESSAGE_LENGTH = 4_096
+const MAX_MCP_DIAGNOSTIC_HINTS = 8
+const MAX_MCP_DIAGNOSTIC_HINT_LENGTH = 2_048
 export const DEFAULT_MCP_PAGE_PPI = 144
 export const MIN_MCP_PAGE_PPI = 36
 export const MAX_MCP_PAGE_PPI = 288
@@ -29,6 +34,22 @@ export interface TylinaMcpValidationResult {
   valid: boolean
   mainFile: string | null
   error?: string
+  diagnostics?: TylinaMcpDiagnostic[]
+  diagnosticCount?: number
+  diagnosticsTruncated?: boolean
+}
+
+export interface TylinaMcpDiagnostic {
+  severity: 'error' | 'warning'
+  message: string
+  hints?: string[]
+  location?: {
+    file: string
+    /** One-based source position for Agent-facing output. */
+    start: { line: number; column: number }
+    /** One-based source position for Agent-facing output. */
+    end: { line: number; column: number }
+  }
 }
 
 export interface TylinaMcpRenderSummary extends TylinaMcpValidationResult {
@@ -112,12 +133,31 @@ export function createTylinaMcpToolService({
         const validation = await intelligence.validateWorkspace({
           workspace: snapshot.workspace
         })
+        const diagnostics = createMcpDiagnostics(
+          rootPath,
+          validation.diagnostics ?? []
+        )
+        const diagnosticCount =
+          validation.diagnosticCount ?? validation.diagnostics?.length ?? 0
+        const diagnosticsTruncated =
+          validation.diagnosticsTruncated === true ||
+          diagnosticCount > diagnostics.length ||
+          validation.diagnostics?.some((diagnostic) =>
+            diagnostic.message.length > MAX_MCP_DIAGNOSTIC_MESSAGE_LENGTH ||
+            (diagnostic.hints?.length ?? 0) > MAX_MCP_DIAGNOSTIC_HINTS ||
+            diagnostic.hints?.some(
+              (hint) => hint.length > MAX_MCP_DIAGNOSTIC_HINT_LENGTH
+            )
+          ) === true
         return {
           valid: validation.valid,
           mainFile: snapshot.mainFileRelativePath,
           ...(validation.error
-            ? { error: validation.error.slice(0, MAX_ERROR_LENGTH) }
-            : {})
+            ? { error: boundedText(validation.error, MAX_ERROR_LENGTH) }
+            : {}),
+          ...(diagnostics.length > 0 ? { diagnostics } : {}),
+          ...(diagnosticCount > 0 ? { diagnosticCount } : {}),
+          ...(diagnosticsTruncated ? { diagnosticsTruncated: true } : {})
         }
       } catch (error) {
         return {
@@ -301,6 +341,41 @@ function createDisplayRelativePath(rootPath: string, path: string): string {
   return relative(rootPath, path).split('\\').join('/')
 }
 
+function createMcpDiagnostics(
+  rootPath: string,
+  diagnostics: WorkspaceDiagnostic[]
+): TylinaMcpDiagnostic[] {
+  return diagnostics.slice(0, MAX_MCP_DIAGNOSTICS).map((diagnostic) => ({
+    severity: diagnostic.severity,
+    message: boundedText(
+      diagnostic.message,
+      MAX_MCP_DIAGNOSTIC_MESSAGE_LENGTH
+    ),
+    ...(diagnostic.hints?.length
+      ? {
+          hints: diagnostic.hints
+            .slice(0, MAX_MCP_DIAGNOSTIC_HINTS)
+            .map((hint) => boundedText(hint, MAX_MCP_DIAGNOSTIC_HINT_LENGTH))
+        }
+      : {}),
+    ...(diagnostic.range
+      ? {
+          location: {
+            file: createDisplayRelativePath(rootPath, diagnostic.range.filePath),
+            start: {
+              line: diagnostic.range.start.line + 1,
+              column: diagnostic.range.start.column + 1
+            },
+            end: {
+              line: diagnostic.range.end.line + 1,
+              column: diagnostic.range.end.column + 1
+            }
+          }
+        }
+      : {})
+  }))
+}
+
 function missingMainResult(
   mainFile: string | null
 ): TylinaMcpRenderPageFailure {
@@ -333,6 +408,16 @@ function sha256(value: string | Uint8Array): string {
 }
 
 function formatToolError(error: unknown): string {
-  return (error instanceof Error ? error.message : String(error))
-    .slice(0, MAX_ERROR_LENGTH)
+  return boundedText(
+    error instanceof Error ? error.message : String(error),
+    MAX_ERROR_LENGTH
+  )
+}
+
+function boundedText(value: string, maxLength: number): string {
+  if (value.length <= maxLength) return value
+  let end = maxLength - 1
+  const lastCodeUnit = value.charCodeAt(end - 1)
+  if (lastCodeUnit >= 0xd800 && lastCodeUnit <= 0xdbff) end -= 1
+  return `${value.slice(0, end)}…`
 }
