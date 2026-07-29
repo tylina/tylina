@@ -256,6 +256,94 @@ describe('Document deletion command queue', () => {
     expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe(source)
   })
 
+  test('serializes selection and deletion across adjacent inline pairs', async () => {
+    const source = '*a*_b_`c`'
+    const initialState = applySelectedSourceRange(
+      applyRenderedSvgPages(createInitialEditorState(source), [
+        {
+          pageIndex: 0,
+          pageSize: { width: 100, height: 100 },
+          svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" />'
+        }
+      ]),
+      sourceRange(source.length)
+    )
+    const stateRef = { current: initialState }
+    runtime = new EditorSourceRuntime({ workspace: initialState.workspace })
+    const sourceCommands = new DocumentSourceCommands({
+      repository: () => runtime!.repository,
+      getState: () => stateRef.current,
+      setState(update) {
+        stateRef.current = update(stateRef.current)
+      }
+    })
+    const targets = [
+      {
+        kind: 'visibleStructure' as const,
+        range: sourceRangeBetween(6, 9),
+        paired: { kind: 'raw' as const, contentRange: sourceRangeBetween(7, 8) }
+      },
+      {
+        kind: 'visibleStructure' as const,
+        range: sourceRangeBetween(3, 6),
+        paired: { kind: 'emph' as const, contentRange: sourceRangeBetween(4, 5) }
+      },
+      {
+        kind: 'visibleStructure' as const,
+        range: sourceRangeBetween(0, 3),
+        paired: { kind: 'strong' as const, contentRange: sourceRangeBetween(1, 2) }
+      }
+    ]
+    const requestOffsets: number[] = []
+    const requestRevisions: number[] = []
+    const documentTargetForSourceOffset = vi.fn(async (request) => {
+      requestOffsets.push(request.offset)
+      requestRevisions.push(request.workspace.sourceRevision)
+      return targets.shift() ?? null
+    })
+    const validateWorkspace = vi.fn().mockResolvedValue({ valid: true })
+    let controller: DocumentTargetResolutionController | null = null
+    const container = document.createElement('div')
+    root = createRoot(container)
+
+    await act(async () => {
+      root?.render(
+        <DeletionControllerHarness
+          stateRef={stateRef}
+          sourceCommands={sourceCommands}
+          documentIntelligence={{
+            documentTargetForSourceOffset,
+            labelAttachTargetForSourceOffset: vi.fn(),
+            validateWorkspace,
+            renderedSelectionBoxesForSourceRange: vi.fn().mockResolvedValue([])
+          } as unknown as TylinaApi['documentIntelligence']}
+          onController={(nextController) => {
+            controller = nextController
+          }}
+        />
+      )
+    })
+
+    const activeController = controller as DocumentTargetResolutionController | null
+    if (!activeController) throw new Error('deletion controller did not render')
+    for (let index = 0; index < 6; index += 1) {
+      activeController.resolveDocumentDeletion('backspace')
+    }
+
+    await vi.waitFor(() => {
+      expect(runtime!.repository.getModel('/untitled/main.typ').getValue()).toBe('')
+    })
+    expect(requestOffsets).toEqual([8, 5, 2])
+    expect(requestRevisions).toEqual([0, 1, 2])
+    expect(documentTargetForSourceOffset).toHaveBeenCalledTimes(3)
+    expect(validateWorkspace).toHaveBeenCalledTimes(3)
+
+    await runtime.repository.undo('/untitled/main.typ')
+    await runtime.repository.undo('/untitled/main.typ')
+    await runtime.repository.undo('/untitled/main.typ')
+    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe(source)
+  })
+
   test('opens the adjacent invisible source for editing before Backspace can delete it', async () => {
     const source = 'Alpha\n#set text(red)\nBeta\n'
     const invisibleStart = source.indexOf('#set')

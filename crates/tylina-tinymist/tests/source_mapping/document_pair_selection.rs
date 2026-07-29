@@ -237,6 +237,40 @@ fn resolves_backspace_that_would_empty_an_inline_pair_as_an_atomic_target() {
 }
 
 #[test]
+fn resolves_adjacent_inline_pairs_as_independent_backspace_targets() {
+    let source = "*a*_b_`c`\n";
+    let workspace =
+        MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source.to_owned());
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    for (start, end, kind) in [
+        (0, 3, DocumentPairedTargetKind::Strong),
+        (3, 6, DocumentPairedTargetKind::Emph),
+        (6, 9, DocumentPairedTargetKind::Raw),
+    ] {
+        let target = snapshot
+            .document_target_for_source_offset_with_context(
+                MAIN_FILE,
+                end - 1,
+                Some(DocumentTargetContext {
+                    selected_start_offset: end,
+                    selected_end_offset: end,
+                    origin_start_offset: None,
+                    origin_end_offset: None,
+                    direction: DocumentTargetDirection::Left,
+                    intent: Some(DocumentTargetIntent::Delete),
+                }),
+            )
+            .expect("adjacent pair deletion query should run")
+            .expect("the pair immediately before the caret should resolve");
+
+        assert_eq!(target.range.start.offset, start);
+        assert_eq!(target.range.end.offset, end);
+        assert_eq!(target.paired.expect("inline pair metadata").kind, kind);
+    }
+}
+
+#[test]
 fn keeps_backspace_inside_a_multi_character_inline_pair_as_text_deletion() {
     for expression in ["*text*", "_text_", "`text`"] {
         let source = format!("{expression}\n");

@@ -658,6 +658,8 @@ Backspace 先选中完整 `#rect()`，不能直接删一个 `)` 或整个对象�
 Strong/emph/inline raw 只剩一个内容字符时，
 在内容末尾 Backspace 或内容起点 Delete 一次删除完整 pair，
 不能先留下 `**`、`__` 或空 raw marker。
+多个相邻 pair 从末尾连续 Backspace 时，每个 pair 独立经历选中与删除；
+排队的后续按键必须在最新 source revision 上继续，不能合并 marker 或跳过 pair。
 空 heading/list/enum 与完全空 term 的 Backspace 退化由 provider 确认 AST node 与空 Markup slot。
 删除范围包含完整 marker 与 slot，但保留 node 外的缩进；
 term 的范围跨过 caret 包含冒号。
