@@ -29,6 +29,21 @@ export function revealActiveWorkspaceFileAncestors(
   return new Set([...currentPaths, ...requiredPaths])
 }
 
+export function revealWorkspaceFileAncestors(
+  currentPaths: ReadonlySet<string>,
+  workspace: WorkspaceSidebarWorkspace,
+  filePath: string
+): ReadonlySet<string> {
+  const file = workspace.treeItems.find(
+    (item) => item.kind === 'file' && item.path === filePath
+  )
+  const requiredPaths = createExistingAncestorFolderPaths(workspace, file ?? null)
+  if (requiredPaths.every((path) => currentPaths.has(path))) {
+    return currentPaths
+  }
+  return new Set([...currentPaths, ...requiredPaths])
+}
+
 export function createWorkspaceTreeActiveRepresentativePath(
   workspace: WorkspaceSidebarWorkspace,
   visibleTreeItemPaths: ReadonlySet<string>

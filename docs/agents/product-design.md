@@ -482,9 +482,15 @@ Lens 是贴近当前范围的临时源码编辑面，不是 modal、属性检查
 侧栏只在两个视图间轮换:
 
 - Workspaces: 最近工作、Draft、单 `.typ` 文件和 workspace 文件夹。
-- Files: 当前真实 workspace 的文件树。
+- Files: 当前 session 已知条目的文件树。
 
-单文件和 Draft 只有一个文档，不进入 Files。真实 workspace 才显示文件树。
+真实 workspace 打开后默认进入 Files。
+单文件和 Draft 默认留在 Workspaces，但用户可以手动进入 Files；
+切换视图本身不能打开 Source 或切换 main。
+单文件只列出已打开的文件，不能扫描父目录；
+该投影只用于定位和打开 Source，不提供创建、重命名、移动、导入或删除；
+需要修改父目录时，用户应把目录作为 workspace 打开。
+Draft 列出其草稿目录中已知的文本与资源。
 
 Workspaces:
 
@@ -497,6 +503,8 @@ Workspaces:
 Files:
 
 - 同级文件夹排在文件前；文件夹默认折叠。
+- Agent 消息或其它显式导航可以展开祖先目录并标出目标文件；
+  该动作只定位文件，不能隐式打开 Source 或切换 main。
 - 活动 Source 文件变化时，默认展开它的祖先目录；用户随后可以手动收起。
 - 活动文件被收起时，由最近可见祖先目录承接高亮；切到新文件后再展开新路径。
 - 单击非 `.typ` 的可编辑 UTF-8 文件会立即打开双栏并在 Source 显示；
@@ -525,6 +533,9 @@ Version History 从 File 菜单或右上角低干扰浮动按钮进入同一个�
 并显示为 disabled。左侧按时间列出持久化版本，右侧先列出变更文件。
 `.typ` 变更默认并排显示两份真实编译页面，旧页面用细红框标出删除区域，
 新页面用细绿框标出增加区域；用户可以随时切换到带上下文和行号的 source diff。
+结构 provider 先确认合法的 changed nodes；
+当一个 coarse node 内只有部分 source 行变化时，框选继续收窄到该节点内的真实变更行，
+不能把整个调用在多页上的所有 provenance 当作变化。
 Source Diff 保留空格与缩进，但长行必须在可用宽度内自动折行，
 不能迫使用户横向滚动才能读完整项。
 非 `.typ`、编译或 provider 不可用、两版渲染相同，或者 changed source 没有真实可见映射时，
@@ -698,6 +709,12 @@ edit、delete 和 move 始终作为独立的高影响事件显示，不能埋进
 视觉上保持克制，但必须让用户看见文件正在或已经发生变化。
 Agent 最终消息支持安全的 GFM 排版；
 流式未完成消息可以暂用纯文本，避免反复解析长消息拖慢 Document。
+普通点击消息链接先显示地址与明确动作，避免误开；
+`Cmd/Ctrl+Click` 才直接打开。
+工作区内的本地文本链接可以定位到 Files，或由用户明确在 Source 中打开；
+定位 `.typ` 不能切换 main，只有 Files 中双击才切换 main。
+Draft 的物理运行目录链接必须投影回 canonical Draft path，
+workspace 外路径不能获得文件导航能力。
 只有视图原本接近末尾时才跟随新内容；
 用户向上阅读后不能被 token、工具状态或文件变化强制滚回底部。
 Renderer 每个 animation frame 至多合并一次流式事件，

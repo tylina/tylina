@@ -29,7 +29,8 @@ import type {
 } from './context-menu'
 import {
   createActiveWorkspaceFileExpansionKey,
-  revealActiveWorkspaceFileAncestors
+  revealActiveWorkspaceFileAncestors,
+  revealWorkspaceFileAncestors
 } from './tree-expansion'
 import type {
   WorkspaceCreateEntryRequest,
@@ -48,6 +49,10 @@ import type { WorkspaceTreeEditRequest } from './file-tree-model'
 import { WorkspaceSidebarResizeHandle } from './sidebar-resize-handle'
 
 type WorkspaceSidebarView = 'workspaces' | 'files'
+export interface WorkspaceSidebarFileRevealRequest {
+  id: number
+  path: string
+}
 interface WorkspaceOpenMenuState {
   x: number
   y: number
@@ -77,6 +82,7 @@ export function WorkspaceSidebar({
   onShowWorkspacePathInfo = () => undefined,
   onOpenWorkspacePath = () => undefined,
   onCopyWorkspaceText = () => undefined,
+  fileRevealRequest = null,
   nodesOpenRequestId = 0,
   tooling
 }: {
@@ -106,6 +112,7 @@ export function WorkspaceSidebar({
   onShowWorkspacePathInfo?: (path: string) => void
   onOpenWorkspacePath?: (path: string) => void
   onCopyWorkspaceText?: (text: string) => void
+  fileRevealRequest?: WorkspaceSidebarFileRevealRequest | null
   nodesOpenRequestId?: number
   tooling?: WorkspaceSidebarTooling
 }): JSX.Element {
@@ -118,9 +125,13 @@ export function WorkspaceSidebar({
     () => model.recentEntries.find((entry) => entry.isActive),
     [model.recentEntries]
   )
-  const canShowFiles = activeRecentEntry?.kind === 'workspace'
+  const canShowFiles = activeWorkspaces.length > 0
+  const shouldAutoShowFiles =
+    canShowFiles && activeRecentEntry?.kind === 'workspace'
   const [workspaceSidebarView, setWorkspaceSidebarView] =
-    useState<WorkspaceSidebarView>(() => (canShowFiles ? 'files' : 'workspaces'))
+    useState<WorkspaceSidebarView>(() =>
+      shouldAutoShowFiles ? 'files' : 'workspaces'
+    )
   const [isWorkspaceSidebarChromeRevealed, setIsWorkspaceSidebarChromeRevealed] =
     useState(false)
   const [isWorkspaceSidebarToolDockRevealed, setIsWorkspaceSidebarToolDockRevealed] =
@@ -135,6 +146,7 @@ export function WorkspaceSidebar({
   )
   const [contextMenu, setContextMenu] = useState<WorkspaceContextMenuState | null>(null)
   const contextMenuRef = useRef<HTMLDivElement | null>(null)
+  const handledFileRevealRequestIdRef = useRef(0)
   const [recentContextMenu, setRecentContextMenu] =
     useState<WorkspaceRecentContextMenuState | null>(null)
   const recentContextMenuRef = useRef<HTMLDivElement | null>(null)
@@ -158,13 +170,13 @@ export function WorkspaceSidebar({
   )
 
   useEffect(() => {
-    if (activeRecentEntry?.kind === 'workspace') {
+    if (activeRecentEntry?.kind === 'workspace' && canShowFiles) {
       setWorkspaceSidebarView('files')
       return
     }
 
-    setWorkspaceSidebarView((currentView) => (currentView === 'files' ? 'workspaces' : currentView))
-  }, [activeRecentEntry?.id, activeRecentEntry?.kind])
+    setWorkspaceSidebarView('workspaces')
+  }, [activeRecentEntry?.id, activeRecentEntry?.kind, canShowFiles])
 
   useEffect(() => {
     setContextMenu(null)
@@ -181,6 +193,28 @@ export function WorkspaceSidebar({
       revealActiveWorkspaceFileAncestors(currentPaths, activeWorkspaces)
     )
   }, [activeFileExpansionKey])
+
+  useEffect(() => {
+    if (
+      !fileRevealRequest ||
+      handledFileRevealRequestIdRef.current === fileRevealRequest.id
+    ) return
+    const workspace = activeWorkspaces.find((candidate) =>
+      candidate.treeItems.some(
+        (item) => item.kind === 'file' && item.path === fileRevealRequest.path
+      )
+    )
+    if (!workspace) return
+    handledFileRevealRequestIdRef.current = fileRevealRequest.id
+    setWorkspaceSidebarView('files')
+    setExpandedFolderPaths((currentPaths) =>
+      revealWorkspaceFileAncestors(
+        currentPaths,
+        workspace,
+        fileRevealRequest.path
+      )
+    )
+  }, [activeWorkspaces, fileRevealRequest])
 
   useEffect(() => {
     if (!contextMenu && !recentContextMenu && !openMenu) {
@@ -376,6 +410,7 @@ export function WorkspaceSidebar({
               ? activeWorkspaces.map((workspace) => (
                   <WorkspaceFileTree
                     workspace={workspace}
+                    canMutateEntries={activeRecentEntry?.kind !== 'file'}
                     expandedFolderPaths={expandedFolderPaths}
                     fileNameSearchQuery={fileNameSearchQuery}
                     fileContentSearchQuery={fileContentSearchQuery}
@@ -402,6 +437,17 @@ export function WorkspaceSidebar({
                     onImportWorkspaceEntries={onImportWorkspaceEntries}
                     resolveDroppedFilePath={resolveDroppedFilePath}
                     resolveFileSearchContent={resolveFileSearchContent}
+                    revealedFilePath={
+                      fileRevealRequest &&
+                      workspace.treeItems.some(
+                        (item) =>
+                          item.kind === 'file' &&
+                          item.path === fileRevealRequest.path
+                      )
+                        ? fileRevealRequest.path
+                        : null
+                    }
+                    revealRequestId={fileRevealRequest?.id ?? 0}
                     onContextMenu={(event, item) => {
                       event.preventDefault()
                       setRecentContextMenu(null)
@@ -419,6 +465,7 @@ export function WorkspaceSidebar({
             <WorkspaceTreeContextMenu
               menuRef={contextMenuRef}
               state={contextMenu}
+              canMutateEntries={activeRecentEntry?.kind !== 'file'}
               onClose={() => setContextMenu(null)}
               onRequestTreeEdit={(request) => {
                 if (request.kind !== 'rename' && request.parentPath !== contextMenu.item.workspace.rootPath) {

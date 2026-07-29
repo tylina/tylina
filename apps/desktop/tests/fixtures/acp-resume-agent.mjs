@@ -159,7 +159,9 @@ agent({ name: 'tylina-resume-fixture' })
           '| 文档 | 正常 |',
           '| 预览 | 正常 |',
           '',
-          '> 工具过程已收拢。'
+          '> 工具过程已收拢。',
+          '',
+          '可继续查看 [main.typ](main.typ)。'
         ].join('\n')
       }
     })

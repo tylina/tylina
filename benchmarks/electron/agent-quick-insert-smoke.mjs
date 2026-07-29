@@ -50,6 +50,7 @@ const sessionsScreenshotPath = `${screenshotPrefix}-sessions.png`
 const sessionHistoryScreenshotPath = `${screenshotPrefix}-session-history.png`
 const usageScreenshotPath = `${screenshotPrefix}-usage.png`
 const historyScreenshotPath = `${screenshotPrefix}-history.png`
+const linkedSourceScreenshotPath = `${screenshotPrefix}-linked-source.png`
 await writeConfiguredAgent(userDataPath)
 const remoteDebuggingPort = await reserveLoopbackPort()
 const child = launchElectron({ userDataPath, remoteDebuggingPort })
@@ -535,6 +536,87 @@ try {
   })()`)
   assertUsageLayout(usageLayout)
   await captureScreenshot(client, usageScreenshotPath)
+  await evaluateCdp(
+    client,
+    `document.querySelector('[data-agent-usage-trigger]')?.click()`
+  )
+  await evaluateCdp(client, `(() => {
+    const link = document.querySelector(
+      '.workspaceAgentMessage[data-role="agent"] a[href="main.typ"]'
+    )
+    link?.scrollIntoView({ block: 'center' })
+    link?.click()
+  })()`)
+  await waitForCdpValue(
+    client,
+    `Boolean(document.querySelector('.workspaceAgentLinkPopover'))`,
+    { timeoutMs: 3_000, description: 'the Agent link confirmation popover' }
+  )
+  const linkPopoverLayout = await evaluateCdp(client, `(() => {
+    const popover = document.querySelector('.workspaceAgentLinkPopover')
+    const rect = popover?.getBoundingClientRect()
+    const root = document.querySelector('[data-testid="tylina-root"]')
+    return {
+      address: popover?.querySelector('code')?.textContent?.trim() ?? '',
+      actionCount: popover?.querySelectorAll('button').length ?? -1,
+      rect: rect ? {
+        left: rect.left,
+        top: rect.top,
+        right: rect.right,
+        bottom: rect.bottom
+      } : null,
+      viewport: [window.innerWidth, window.innerHeight],
+      mode: root?.className ?? ''
+    }
+  })()`)
+  assertLinkPopoverLayout(linkPopoverLayout)
+  await evaluateCdp(
+    client,
+    `document.querySelector(
+      '.workspaceAgentLinkPopoverActions button:first-child'
+    )?.click()`
+  )
+  await waitForCdpValue(
+    client,
+    `Boolean(document.querySelector(
+      '[data-testid="workspace-sidebar"][data-collapsed="false"] ' +
+      '.workspaceFileButton[data-revealed="true"][title="main.typ"]'
+    ))`,
+    { timeoutMs: 3_000, description: 'the linked Draft file in Files' }
+  )
+  const locatedLink = await evaluateCdp(client, `(() => {
+    const root = document.querySelector('[data-testid="tylina-root"]')
+    const file = document.querySelector(
+      '.workspaceFileButton[data-revealed="true"][title="main.typ"]'
+    )
+    return {
+      mode: root?.className ?? '',
+      main: file?.getAttribute('data-main') ?? null,
+      revealed: file?.getAttribute('data-revealed') ?? null
+    }
+  })()`)
+  assertLocatedAgentLink(locatedLink)
+  await evaluateCdp(client, `(() => {
+    const link = document.querySelector(
+      '.workspaceAgentMessage[data-role="agent"] a[href="main.typ"]'
+    )
+    link?.dispatchEvent(new MouseEvent('click', {
+      bubbles: true,
+      cancelable: true,
+      metaKey: true,
+      ctrlKey: true
+    }))
+  })()`)
+  await waitForCdpValue(
+    client,
+    `Boolean(
+      document.querySelector('[data-testid="tylina-root"].mode-split') &&
+      document.querySelector('.sourcePaneShell') &&
+      !document.querySelector('.workspaceAgentLinkPopover')
+    )`,
+    { timeoutMs: 5_000, description: 'modifier-click to open linked Source' }
+  )
+  await captureScreenshot(client, linkedSourceScreenshotPath)
   console.log(JSON.stringify({
     palette: paletteLayout,
     agent: agentLayout,
@@ -543,6 +625,8 @@ try {
     sessions: sessionMenuLayout,
     sessionHistory: sessionHistoryLayout,
     usage: usageLayout,
+    linkPopover: linkPopoverLayout,
+    locatedLink,
     screenshots: {
       palette: paletteScreenshotPath,
       agent: agentScreenshotPath,
@@ -550,7 +634,8 @@ try {
       history: historyScreenshotPath,
       sessions: sessionsScreenshotPath,
       sessionHistory: sessionHistoryScreenshotPath,
-      usage: usageScreenshotPath
+      usage: usageScreenshotPath,
+      linkedSource: linkedSourceScreenshotPath
     }
   }, null, 2))
 } catch (error) {
@@ -716,6 +801,35 @@ function assertUsageLayout(layout) {
     layout.overflowX > 1
   ) {
     throw new Error(`Unexpected Agent usage popover: ${JSON.stringify(layout)}`)
+  }
+}
+
+function assertLinkPopoverLayout(layout) {
+  if (
+    !layout.rect ||
+    layout.rect.left < 0 ||
+    layout.rect.top < 0 ||
+    layout.rect.right > layout.viewport[0] + 1 ||
+    layout.rect.bottom > layout.viewport[1] + 1 ||
+    layout.address !== 'main.typ' ||
+    layout.actionCount !== 2 ||
+    !layout.mode.includes('mode-document')
+  ) {
+    throw new Error(
+      `Unexpected Agent link confirmation: ${JSON.stringify(layout)}`
+    )
+  }
+}
+
+function assertLocatedAgentLink(link) {
+  if (
+    !link.mode.includes('mode-document') ||
+    link.main !== 'true' ||
+    link.revealed !== 'true'
+  ) {
+    throw new Error(
+      `Unexpected Agent link Files location: ${JSON.stringify(link)}`
+    )
   }
 }
 

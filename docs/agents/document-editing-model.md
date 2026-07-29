@@ -51,8 +51,8 @@ transition 先按 source 顺序从后向前移除不再匹配的 nodes，
 「自适应打字」只在 provider 已确认的文本节点内部按 Unicode 字素生成 transient checkpoints；
 controller 同时只允许一个 frame compile，
 按真实 compile、SVG DOM acknowledgement 与 focus query 的总耗时放大下一批字素。
-provider 识别到的修改量把总视觉预算映射到 1–3 秒，
-超过阈值后保持 3 秒；
+provider 识别到的修改量把总视觉预算映射到 2–5 秒，
+超过阈值后保持 5 秒；
 单帧真实编译与呈现较慢时允许超过预算，不能跳过有效页面确认。
 失败 checkpoint 不进入 canonical 或 history，
 而是成倍跳向后续 checkpoint；

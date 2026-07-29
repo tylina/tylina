@@ -91,10 +91,13 @@ describe('Typst preview layout CSS: workspace split', () => {
       "type WorkspaceSidebarView = 'workspaces' | 'files'"
     )
     expect(workspaceSidebarUiSource).toContain(
-      "useState<WorkspaceSidebarView>(() => (canShowFiles ? 'files' : 'workspaces'))"
+      'useState<WorkspaceSidebarView>(() =>'
+    )
+    expect(workspaceSidebarUiSource).toContain(
+      "shouldAutoShowFiles ? 'files' : 'workspaces'"
     )
     expect(workspaceSidebarUiSource).toContain("activeRecentEntry?.kind === 'workspace'")
-    expect(workspaceSidebarUiSource).toContain("currentView === 'files' ? 'workspaces' : currentView")
+    expect(workspaceSidebarUiSource).toContain("setWorkspaceSidebarView('workspaces')")
     expect(workspaceSidebarUiSource).toContain('createNextWorkspaceSidebarView')
     expect(workspaceSidebarUiSource).toContain("return canShowFiles ? 'files' : 'workspaces'")
     expect(workspaceSidebarUiSource).toContain("return 'workspaces'")

@@ -18,6 +18,9 @@ import type {
   WorkspaceAgentAttachmentCandidate
 } from '../workspace-agent/attachments'
 import type {
+  WorkspaceAgentLinkNavigationEntry
+} from '../workspace-agent/link-navigation'
+import type {
   WorkspaceAgentDocumentContext
 } from '../workspace-agent/document-context-model'
 import type {
@@ -32,11 +35,14 @@ export function EditorInteractionShell({
   agentSelectionContext,
   agentOpenRequest,
   workspaceAgentAttachmentCandidates = [],
+  workspaceAgentLinkEntries = [],
   workspaceAgentDocumentContext,
   workspaceAgentHistoryContext,
   workspaceRootPath,
   resolvedTheme,
   onShowWorkspaceHistory,
+  onLocateWorkspaceEntry,
+  onOpenWorkspaceSource,
   onAgentOpenChange,
   onTerminalOpenChange,
   onTerminalMaximizedChange,
@@ -51,11 +57,14 @@ export function EditorInteractionShell({
   agentSelectionContext: WorkspaceAgentSelectionAttachment | null
   agentOpenRequest: WorkspaceAgentOpenRequest
   workspaceAgentAttachmentCandidates?: WorkspaceAgentAttachmentCandidate[]
+  workspaceAgentLinkEntries?: WorkspaceAgentLinkNavigationEntry[]
   workspaceAgentDocumentContext?: WorkspaceAgentDocumentContext | null
   workspaceAgentHistoryContext?: WorkspaceHistoryCaptureContext
   workspaceRootPath: string
   resolvedTheme: 'light' | 'dark'
   onShowWorkspaceHistory?(target?: WorkspaceHistoryReviewTarget): void
+  onLocateWorkspaceEntry?(path: string): void
+  onOpenWorkspaceSource?(path: string): void
   onAgentOpenChange(isOpen: boolean): void
   onTerminalOpenChange(isOpen: boolean): void
   onTerminalMaximizedChange(isMaximized: boolean): void
@@ -103,11 +112,14 @@ export function EditorInteractionShell({
         agentSelectionContext={agentSelectionContext}
         agentOpenRequest={agentOpenRequest}
         workspaceAgentAttachmentCandidates={workspaceAgentAttachmentCandidates}
+        workspaceAgentLinkEntries={workspaceAgentLinkEntries}
         workspaceAgentDocumentContext={workspaceAgentDocumentContext}
         workspaceAgentHistoryContext={workspaceAgentHistoryContext}
         workspaceRootPath={workspaceRootPath}
         resolvedTheme={resolvedTheme}
         onShowWorkspaceHistory={onShowWorkspaceHistory}
+        onLocateWorkspaceEntry={onLocateWorkspaceEntry}
+        onOpenWorkspaceSource={onOpenWorkspaceSource}
         onAgentOpenChange={onAgentOpenChange}
         onOpenChange={onTerminalOpenChange}
         onMaximizedChange={onTerminalMaximizedChange}

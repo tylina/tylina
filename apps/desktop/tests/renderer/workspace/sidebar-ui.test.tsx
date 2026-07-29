@@ -104,9 +104,7 @@ describe('WorkspaceSidebar', () => {
       })
       root.render(
         <WorkspaceSidebar
-          model={createSidebarModel([
-            createRecentEntry({ kind: 'workspace', label: 'paper', updatedAt: 20, isActive: true })
-          ])}
+          model={createFileTreeSidebarModel()}
           onRequestOpenItem={vi.fn()}
           onCreateDraft={vi.fn()}
           onOpenRecentEntry={vi.fn()}
@@ -287,36 +285,129 @@ describe('WorkspaceSidebar', () => {
     )).toBe('false')
   })
 
-  test('keeps the sidebar in Workspaces when the active recent item is not a workspace', () => {
+  test('lets single-file and Draft sessions enter Files without opening source', () => {
+    for (const kind of ['file', 'untitled'] as const) {
+      const onOpenSourceFile = vi.fn()
+      const onSwitchMainFile = vi.fn()
+      const container = document.createElement('div')
+      document.body.append(container)
+
+      act(() => {
+        const root = createRoot(container)
+        mountedRoots.push(() => {
+          root.unmount()
+          container.remove()
+        })
+        root.render(
+          <WorkspaceSidebar
+            model={createSingleDocumentSidebarModel(kind)}
+            onRequestOpenItem={vi.fn()}
+            onCreateDraft={vi.fn()}
+            onOpenRecentEntry={vi.fn()}
+            onDeleteRecentEntry={vi.fn()}
+            onOpenSourceFile={onOpenSourceFile}
+            onSwitchMainFile={onSwitchMainFile}
+          />
+        )
+      })
+
+      expect(screenText(container)).toContain('Workspaces')
+      click(container, '[data-sidebar-view-toggle]')
+      expect(screenText(container)).toContain('Files')
+      expect(screenText(container)).toContain(
+        kind === 'file' ? 'scratch.typ' : 'main.typ'
+      )
+      const createFileButton =
+        container.querySelector('[data-workspace-action="new-file"]')
+      if (kind === 'file') {
+        expect(createFileButton).toBeNull()
+        const fileRow = container.querySelector<HTMLElement>(
+          '[title="scratch.typ"]'
+        )
+        expect(fileRow?.getAttribute('draggable')).toBe('false')
+        contextMenu(container, '[title="scratch.typ"]')
+        const menuText =
+          container.querySelector('.workspaceContextMenu')?.textContent ?? ''
+        expect(menuText).not.toContain('New file')
+        expect(menuText).not.toContain('Rename')
+        expect(menuText).not.toContain('Delete')
+      } else {
+        expect(createFileButton).not.toBeNull()
+      }
+      expect(onOpenSourceFile).not.toHaveBeenCalled()
+      expect(onSwitchMainFile).not.toHaveBeenCalled()
+    }
+  })
+
+  test('reveals an Agent-linked file in Files without switching main or Source', () => {
+    let model = createFileTreeSidebarModel()
+    const onOpenSourceFile = vi.fn()
+    const onSwitchMainFile = vi.fn()
     const container = document.createElement('div')
     document.body.append(container)
-
-    act(() => {
-      const root = createRoot(container)
-      mountedRoots.push(() => {
-        root.unmount()
-        container.remove()
-      })
+    const root = createRoot(container)
+    const renderSidebar = (fileRevealRequest: {
+      id: number
+      path: string
+    } | null): void => {
       root.render(
         <WorkspaceSidebar
-          model={createSidebarModel([
-            createRecentEntry({ kind: 'file', label: 'scratch.typ', updatedAt: 20, isActive: true })
-          ])}
+          model={model}
+          fileRevealRequest={fileRevealRequest}
           onRequestOpenItem={vi.fn()}
           onCreateDraft={vi.fn()}
           onOpenRecentEntry={vi.fn()}
           onDeleteRecentEntry={vi.fn()}
-          onOpenSourceFile={vi.fn()}
-          onSwitchMainFile={vi.fn()}
+          onOpenSourceFile={onOpenSourceFile}
+          onSwitchMainFile={onSwitchMainFile}
         />
       )
-    })
+    }
 
-    expect(screenText(container)).toContain('Workspaces')
+    act(() => {
+      mountedRoots.push(() => {
+        root.unmount()
+        container.remove()
+      })
+      renderSidebar(null)
+    })
     click(container, '[data-sidebar-view-toggle]')
     expect(screenText(container)).toContain('Workspaces')
-    expect(screenText(container)).not.toContain('Files')
-    expect(screenText(container)).not.toContain('Outline')
+
+    act(() => renderSidebar({
+      id: 1,
+      path: '/Users/example/workspace/paper/chapters/intro.typ'
+    }))
+
+    expect(screenText(container)).toContain('Files')
+    expect(screenText(container)).toContain('intro.typ')
+    expect(
+      container.querySelector('[title="chapters/intro.typ"]')
+        ?.getAttribute('data-revealed')
+    ).toBe('true')
+    expect(onOpenSourceFile).not.toHaveBeenCalled()
+    expect(onSwitchMainFile).not.toHaveBeenCalled()
+
+    click(container, '[title="chapters/intro.typ"]')
+    expect(
+      container.querySelector('[title="chapters/intro.typ"]')
+        ?.getAttribute('data-revealed')
+    ).toBe('false')
+    model = {
+      ...model,
+      workspaces: model.workspaces.map((workspace) => ({
+        ...workspace,
+        treeItems: [...workspace.treeItems]
+      }))
+    }
+    act(() => renderSidebar({
+      id: 1,
+      path: '/Users/example/workspace/paper/chapters/intro.typ'
+    }))
+    expect(
+      container.querySelector('[title="chapters/intro.typ"]')
+        ?.getAttribute('data-revealed')
+    ).toBe('false')
   })
 
   test('asks for confirmation before removing a draft recent row', () => {
@@ -870,6 +961,51 @@ function createFileTreeSidebarModel(): WorkspaceSidebarModel {
         ]
       }
     ]
+  }
+}
+
+function createSingleDocumentSidebarModel(
+  kind: 'file' | 'untitled'
+): WorkspaceSidebarModel {
+  const recent = createRecentEntry({
+    kind,
+    label: kind === 'file' ? 'scratch.typ' : 'Untitled',
+    updatedAt: 20,
+    isActive: true
+  })
+  const workspaceRootPath =
+    kind === 'file' ? '/Users/example/Desktop' : recent.rootPath
+  const mainFilePath = recent.mainFilePath ?? `${workspaceRootPath}/main.typ`
+  const fileName = kind === 'file' ? 'scratch.typ' : 'main.typ'
+  return {
+    isCollapsed: false,
+    recentEntries: [recent],
+    workspaces: [{
+      id: workspaceRootPath,
+      kind: kind === 'untitled' ? 'untitled' : 'project',
+      label: recent.label,
+      rootPath: workspaceRootPath,
+      isActive: true,
+      isVirtual: kind === 'untitled',
+      hasUnsavedChanges: kind === 'untitled',
+      sourceFileCount: 1,
+      resourceCount: 0,
+      entryCount: 1,
+      mainFilePath,
+      files: [],
+      treeItems: [{
+        kind: 'file',
+        path: mainFilePath,
+        name: fileName,
+        relativePath: kind === 'file' ? 'scratch.typ' : 'main.typ',
+        depth: 0,
+        isMain: true,
+        isActive: true,
+        canOpenAsSource: true,
+        canOpenAsMain: true,
+        fileKind: 'typst'
+      }]
+    }]
   }
 }
 

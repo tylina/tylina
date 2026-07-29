@@ -266,6 +266,12 @@ const en = {
   'agent.permissionCancel': 'Cancel',
   'agent.permissionResolved': 'Answered',
   'agent.reviewChanges': 'Review changes',
+  'agent.linkAddress': 'Link address',
+  'agent.openLink': 'Open link',
+  'agent.showInFiles': 'Show in Files',
+  'agent.openInSource': 'Open in Source',
+  'agent.typstLinkHint':
+    'Opening Source keeps the current main document. Double-click the file in Files to switch main.',
   'agent.deleteConversation': 'Delete conversation: {title}',
   'agent.confirmDeleteConversation': 'Confirm deletion: {title}',
   'agent.sessionDeleteFailed': 'Could not delete the conversation: {message}',

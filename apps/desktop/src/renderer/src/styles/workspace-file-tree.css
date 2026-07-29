@@ -22,6 +22,12 @@
   background: color-mix(in srgb, var(--tylina-accent) 10%, var(--tylina-surface-raised));
 }
 
+.workspaceFileButton[data-revealed='true']:not([data-active='true']) {
+  color: var(--tylina-text);
+  background: color-mix(in srgb, var(--tylina-accent) 8%, transparent);
+  box-shadow: inset 2px 0 color-mix(in srgb, var(--tylina-accent) 58%, transparent);
+}
+
 .workspaceFolderItem[draggable='true']:active,
 .workspaceFileButton[draggable='true']:active {
   opacity: 0.68;

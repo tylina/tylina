@@ -85,6 +85,43 @@ export function createWorkspacePathChild({
   return restoreWorkspacePathStyle(rootPath, child)
 }
 
+export function resolveWorkspacePathReference({
+  rootPath,
+  reference
+}: {
+  rootPath: string
+  reference: string
+}): string | null {
+  let candidate: URI
+  try {
+    if (isAbsoluteWorkspacePath(reference)) {
+      candidate = createCanonicalFileUri(decodeURI(reference))
+    } else {
+      let absoluteReference: URL | null = null
+      try {
+        absoluteReference = new URL(reference)
+      } catch {
+        // Relative references are resolved against the workspace root below.
+      }
+      if (absoluteReference) {
+        if (absoluteReference.protocol !== 'file:') return null
+        candidate = URI.parse(absoluteReference.href)
+      } else {
+        const root = createCanonicalFileUri(rootPath)
+        const directory = root.path.endsWith('/')
+          ? root
+          : root.with({ path: `${root.path}/` })
+        candidate = URI.parse(new URL(reference, directory.toString()).href)
+      }
+    }
+  } catch {
+    return null
+  }
+
+  const path = restoreWorkspacePathStyle(rootPath, candidate)
+  return createWorkspacePathRelative({ rootPath, path }) === null ? null : path
+}
+
 export function isWorkspacePathAtOrInside(path: string, parentPath: string): boolean {
   return createWorkspacePathRelative({ rootPath: parentPath, path }) !== null
 }
@@ -128,7 +165,7 @@ function createUriPathSegments(uri: URI): string[] {
   return uri.path.split('/').filter(Boolean)
 }
 
-function isAbsoluteWorkspacePath(path: string): boolean {
+export function isAbsoluteWorkspacePath(path: string): boolean {
   return (
     path.startsWith('/') ||
     path.startsWith('\\') ||

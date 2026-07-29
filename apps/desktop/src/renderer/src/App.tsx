@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type JSX } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react'
 import type { InsertImageCommand } from '../../shared/editor-commands'
 import {
   TYLINA_RENDERED_EVENT,
@@ -38,7 +38,10 @@ import { useExportController } from './export/use-export-controller'
 import { QuickExportNotice } from './export/quick-notice'
 import { SymbolPalettePopover } from './symbols/ui'
 import { useSymbolPaletteController } from './symbols/use-symbol-palette-controller'
-import { WorkspaceSidebar } from './workspace/sidebar-ui'
+import {
+  WorkspaceSidebar,
+  type WorkspaceSidebarFileRevealRequest
+} from './workspace/sidebar-ui'
 import { useWorkspaceSidebarModel } from './workspace/use-sidebar-model'
 import { createActiveWorkspaceTitle } from './workspace/current-entry'
 import { useHelpDocumentOpen, useWorkspaceSession } from './workspace/session-hooks'
@@ -94,6 +97,9 @@ import { EditorInteractionShell } from './workspace/editor-interaction-shell'
 import { createSelectedVisualStructure } from './document/selected-visual-structure'
 import { useWorkspaceAgentSelectionBridge } from './workspace-agent/selection-context'
 import { useWorkspaceAgentWorkspaceContext } from './workspace-agent/use-attachment-candidates'
+import {
+  createWorkspaceAgentLinkNavigationEntries
+} from './workspace-agent/link-navigation'
 import { AppSettingsSurface } from './settings/surface'
 import { createAppHostServices } from './app/host-services'
 export function App({
@@ -141,6 +147,9 @@ export function App({
   const [isWorkspaceTerminalMaximized, setIsWorkspaceTerminalMaximized] = useState(false)
   const [isWorkspaceTerminalOpen, setIsWorkspaceTerminalOpen] = useState(false)
   const [isWorkspaceAgentOpen, setIsWorkspaceAgentOpen] = useState(false)
+  const [workspaceFileRevealRequest, setWorkspaceFileRevealRequest] =
+    useState<WorkspaceSidebarFileRevealRequest | null>(null)
+  const workspaceFileRevealRequestIdRef = useRef(0)
   const [templateGalleryInitialSelectedSpec, setTemplateGalleryInitialSelectedSpec] = useState<string | null>(null)
   const externalEditTransition = useExternalEditTransition({ provider: documentIntelligence, mode: externalEditAnimationMode, editorState, editorStateRef, setEditorState, replaceEditorState })
   const {
@@ -506,6 +515,20 @@ export function App({
     activeWorkspaceHasUnsavedChanges: hasUnsavedChanges
   })
   const workspaceAgentContext = useWorkspaceAgentWorkspaceContext(workspaceSidebarModel.workspaces)
+  const workspaceAgentLinkEntries = useMemo(
+    () => createWorkspaceAgentLinkNavigationEntries(
+      workspaceSidebarModel.workspaces
+    ),
+    [workspaceSidebarModel.workspaces]
+  )
+  const handleLocateWorkspaceEntry = useCallback((path: string): void => {
+    workspaceFileRevealRequestIdRef.current += 1
+    setWorkspaceSidebarCollapsed(false)
+    setWorkspaceFileRevealRequest({
+      id: workspaceFileRevealRequestIdRef.current,
+      path
+    })
+  }, [setWorkspaceSidebarCollapsed])
   const shouldShowSplitSurface = editorState.mode === 'split' || editorState.mode === 'source'
   useEffect(() => {
     applicationMenu?.updateDisplayState({
@@ -822,6 +845,7 @@ export function App({
         onImportWorkspaceEntries={handleImportWorkspaceEntries}
         resolveDroppedFilePath={workspacePersistence?.resolveDroppedFilePath}
         resolveFileSearchContent={resolveFileSearchContent}
+        fileRevealRequest={workspaceFileRevealRequest}
         onDeleteWorkspaceEntry={handleDeleteWorkspaceEntry}
         onRevealWorkspacePath={handleRevealWorkspacePath}
         onShowWorkspacePathInfo={handleShowWorkspacePathInfo}
@@ -856,12 +880,15 @@ export function App({
         agentSelectionContext={workspaceAgentSelection.context}
         agentOpenRequest={workspaceAgentSelection.openRequest}
         workspaceAgentAttachmentCandidates={workspaceAgentContext.attachmentCandidates}
+        workspaceAgentLinkEntries={workspaceAgentLinkEntries}
         workspaceAgentDocumentContext={workspaceAgentContext.documentContext}
         workspaceAgentHistoryContext={workspaceHistoryRequests.agentContext}
         workspaceRootPath={editorState.workspace.rootPath} resolvedTheme={resolvedTheme}
         onShowWorkspaceHistory={isWorkspaceHistoryAvailable
           ? workspaceHistoryRequests.requestOpen
           : undefined}
+        onLocateWorkspaceEntry={handleLocateWorkspaceEntry}
+        onOpenWorkspaceSource={handleOpenWorkspaceSourceFile}
         onAgentOpenChange={setIsWorkspaceAgentOpen} onTerminalOpenChange={setIsWorkspaceTerminalOpen} onTerminalMaximizedChange={setIsWorkspaceTerminalMaximized}
         externalEditTransition={editorState.externalEditTransition} onCopy={clipboardController.handleCopyCapture}
         onCut={clipboardController.handleCutCapture}

@@ -34,6 +34,9 @@ import type {
   WorkspaceAgentAttachmentCandidate
 } from '../workspace-agent/attachments'
 import type {
+  WorkspaceAgentLinkNavigationEntry
+} from '../workspace-agent/link-navigation'
+import type {
   WorkspaceAgentDocumentContext
 } from '../workspace-agent/document-context-model'
 import {
@@ -63,11 +66,14 @@ export function ConnectedWorkspaceTerminalLayout({
   agentSelectionContext,
   agentOpenRequest = { id: 0, attachment: null, skillId: null },
   workspaceAgentAttachmentCandidates = [],
+  workspaceAgentLinkEntries = [],
   workspaceAgentDocumentContext,
   workspaceAgentHistoryContext,
   workspaceRootPath,
   resolvedTheme,
   onShowWorkspaceHistory,
+  onLocateWorkspaceEntry,
+  onOpenWorkspaceSource,
   onOpenChange,
   onAgentOpenChange,
   onMaximizedChange,
@@ -80,11 +86,14 @@ export function ConnectedWorkspaceTerminalLayout({
   agentSelectionContext?: WorkspaceAgentSelectionAttachment | null
   agentOpenRequest?: WorkspaceAgentOpenRequest
   workspaceAgentAttachmentCandidates?: WorkspaceAgentAttachmentCandidate[]
+  workspaceAgentLinkEntries?: WorkspaceAgentLinkNavigationEntry[]
   workspaceAgentDocumentContext?: WorkspaceAgentDocumentContext | null
   workspaceAgentHistoryContext?: WorkspaceHistoryCaptureContext
   workspaceRootPath: string
   resolvedTheme: 'light' | 'dark'
   onShowWorkspaceHistory?(target?: WorkspaceHistoryReviewTarget): void
+  onLocateWorkspaceEntry?(path: string): void
+  onOpenWorkspaceSource?(path: string): void
   onOpenChange?: (isOpen: boolean) => void
   onAgentOpenChange?: (isOpen: boolean) => void
   onMaximizedChange?: (isMaximized: boolean) => void
@@ -535,10 +544,13 @@ export function ConnectedWorkspaceTerminalLayout({
           selectionContext={agentSelectionContext}
           openRequest={agentOpenRequest}
           workspaceAttachmentCandidates={workspaceAgentAttachmentCandidates}
+          linkNavigationEntries={workspaceAgentLinkEntries}
           documentContext={workspaceAgentDocumentContext}
           historyContext={workspaceAgentHistoryContext}
           workspaceRootPath={workspaceRootPath}
           onShowWorkspaceHistory={onShowWorkspaceHistory}
+          onLocateWorkspaceEntry={onLocateWorkspaceEntry}
+          onOpenWorkspaceSource={onOpenWorkspaceSource}
           isOpen={isAgentOpen}
           isSuppressed={isMaximized}
           occupiedRightWidth={

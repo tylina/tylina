@@ -71,6 +71,9 @@ export function WorkspaceFileTree({
   onImportWorkspaceEntries,
   resolveDroppedFilePath,
   resolveFileSearchContent,
+  revealedFilePath,
+  revealRequestId,
+  canMutateEntries = true,
   isSourceVisible,
   onOpenSourceFile,
   onSwitchMainFile,
@@ -93,6 +96,9 @@ export function WorkspaceFileTree({
     workspaceRootPath: string,
     filePath: string
   ) => string | undefined
+  revealedFilePath?: string | null
+  revealRequestId?: number
+  canMutateEntries?: boolean
   isSourceVisible: boolean
   onOpenSourceFile: (filePath: string) => void
   onSwitchMainFile: (filePath: string) => void
@@ -106,8 +112,11 @@ export function WorkspaceFileTree({
   const [pendingTransfer, setPendingTransfer] =
     useState<PendingWorkspaceTransfer | null>(null)
   const [isSourceOpenHintVisible, setIsSourceOpenHintVisible] = useState(false)
+  const [locatedFilePath, setLocatedFilePath] = useState<string | null>(null)
   const sourceOpenHintDelayTimerRef = useRef<number | null>(null)
   const sourceOpenHintDismissTimerRef = useRef<number | null>(null)
+  const appliedRevealRequestIdRef = useRef(0)
+  const treeRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => () => {
     if (sourceOpenHintDelayTimerRef.current !== null) {
@@ -144,6 +153,24 @@ export function WorkspaceFileTree({
       ),
     [visibleTreeItems, workspace]
   )
+  useEffect(() => {
+    if (
+      !revealedFilePath ||
+      !revealRequestId ||
+      appliedRevealRequestIdRef.current === revealRequestId
+    ) return
+    const row = Array.from(
+      treeRef.current?.querySelectorAll<HTMLElement>(
+        '[data-workspace-file-path]'
+      ) ?? []
+    ).find((candidate) =>
+      candidate.dataset.workspaceFilePath === revealedFilePath
+    )
+    if (!row) return
+    appliedRevealRequestIdRef.current = revealRequestId
+    setLocatedFilePath(revealedFilePath)
+    row?.scrollIntoView?.({ block: 'nearest' })
+  }, [revealRequestId, revealedFilePath, visibleTreeItems])
   const createEditorIndex = useMemo(
     () =>
       resolveWorkspaceTreeCreateEditorIndex({
@@ -186,6 +213,7 @@ export function WorkspaceFileTree({
     item: WorkspaceSidebarTreeFile
   ): void => {
     if (!item.canOpenAsSource || event.detail > 1) return
+    setLocatedFilePath(null)
 
     if (item.canOpenAsMain && !isSourceVisible) {
       showSourceOpenHint()
@@ -197,11 +225,13 @@ export function WorkspaceFileTree({
   }
 
   const handleFileDoubleClick = (item: WorkspaceSidebarTreeFile): void => {
+    setLocatedFilePath(null)
     dismissSourceOpenHint()
     if (item.canOpenAsMain) onSwitchMainFile(item.path)
   }
 
   const requestCreate = (kind: 'file' | 'folder', parentPath: string, depth: number): void => {
+    if (!canMutateEntries) return
     onRequestEdit({
       kind: kind === 'file' ? 'create-file' : 'create-folder',
       parentPath,
@@ -210,6 +240,10 @@ export function WorkspaceFileTree({
   }
 
   const submitEdit = (request: WorkspaceTreeEditRequest, name: string): void => {
+    if (!canMutateEntries) {
+      onCancelEdit()
+      return
+    }
     if (request.kind === 'rename') {
       onRenameWorkspaceEntry({
         ...mutationBase,
@@ -235,6 +269,7 @@ export function WorkspaceFileTree({
     event.preventDefault()
     event.stopPropagation()
     setDropTargetPath(null)
+    if (!canMutateEntries) return
 
     const internalPayload = parseWorkspaceInternalDragData(
       event.dataTransfer.getData(TYLINA_WORKSPACE_ENTRY_DRAG_TYPE)
@@ -332,7 +367,7 @@ export function WorkspaceFileTree({
             data-active={activeTreeItemPath === item.path ? 'true' : 'false'}
             data-expanded={expandedFolderPaths.has(item.path) ? 'true' : 'false'}
             data-drop-target={dropTargetPath === item.path ? 'true' : 'false'}
-            draggable
+            draggable={canMutateEntries}
             style={createWorkspaceTreeIndentStyle(item.depth)}
             type="button"
             title={item.relativePath}
@@ -344,7 +379,7 @@ export function WorkspaceFileTree({
             onDragStart={(event) => startWorkspaceEntryDrag(event, workspace, item)}
             onDragEnd={() => setDropTargetPath(null)}
             onDragOver={(event) => {
-              if (canAcceptWorkspaceDrop(event.dataTransfer)) {
+              if (canMutateEntries && canAcceptWorkspaceDrop(event.dataTransfer)) {
                 event.preventDefault()
                 event.stopPropagation()
                 event.dataTransfer.dropEffect = hasInternalWorkspaceDrag(event.dataTransfer)
@@ -375,11 +410,13 @@ export function WorkspaceFileTree({
         data-main={item.isMain ? 'true' : 'false'}
         data-document-invisible={item.isDocumentInvisible ? 'true' : 'false'}
         data-document-focus={item.isDocumentFocus ? 'true' : 'false'}
+        data-revealed={locatedFilePath === item.path ? 'true' : 'false'}
+        data-workspace-file-path={item.path}
         data-can-open-source={item.canOpenAsSource ? 'true' : 'false'}
         data-can-open-main={item.canOpenAsMain ? 'true' : 'false'}
         data-drop-target={dropTargetPath === item.path ? 'true' : 'false'}
         key={item.path}
-        draggable
+        draggable={canMutateEntries}
         style={createWorkspaceTreeIndentStyle(item.depth)}
         type="button"
         title={item.relativePath}
@@ -389,7 +426,7 @@ export function WorkspaceFileTree({
         onDragStart={(event) => startWorkspaceEntryDrag(event, workspace, item)}
         onDragEnd={() => setDropTargetPath(null)}
         onDragOver={(event) => {
-          if (canAcceptWorkspaceDrop(event.dataTransfer)) {
+          if (canMutateEntries && canAcceptWorkspaceDrop(event.dataTransfer)) {
             event.preventDefault()
             event.stopPropagation()
             event.dataTransfer.dropEffect = hasInternalWorkspaceDrag(event.dataTransfer)
@@ -456,6 +493,7 @@ export function WorkspaceFileTree({
         <span>{t('workspace.itemCount', { count: workspace.entryCount })}</span>
       </div>
       <div
+        ref={treeRef}
         className="workspaceFileTree"
         data-workspace-root-drop-zone
         data-drop-target={dropTargetPath === workspace.rootPath ? 'true' : 'false'}
@@ -466,7 +504,7 @@ export function WorkspaceFileTree({
           }
         }}
         onDragOver={(event) => {
-          if (canAcceptWorkspaceDrop(event.dataTransfer)) {
+          if (canMutateEntries && canAcceptWorkspaceDrop(event.dataTransfer)) {
             event.preventDefault()
             event.dataTransfer.dropEffect = hasInternalWorkspaceDrag(event.dataTransfer)
               ? 'move'
@@ -482,28 +520,30 @@ export function WorkspaceFileTree({
         onDrop={(event) => handleDrop(event, workspace.rootPath, workspace.label)}
       >
         {treeRows}
-        <div className="workspaceFileTreeCreateSlot" aria-label={t('workspace.createEntry')}>
-          <button
-            className="workspaceFileTreeCreateButton"
-            data-workspace-action="new-file"
-            type="button"
-            title={t('workspace.newFile')}
-            aria-label={t('workspace.newFile')}
-            onClick={() => requestCreate('file', workspace.rootPath, 0)}
-          >
-            <IconFilePlus size={16} stroke={1.8} />
-          </button>
-          <button
-            className="workspaceFileTreeCreateButton"
-            data-workspace-action="new-folder"
-            type="button"
-            title={t('workspace.newFolder')}
-            aria-label={t('workspace.newFolder')}
-            onClick={() => requestCreate('folder', workspace.rootPath, 0)}
-          >
-            <IconFolderPlus size={16} stroke={1.8} />
-          </button>
-        </div>
+        {canMutateEntries ? (
+          <div className="workspaceFileTreeCreateSlot" aria-label={t('workspace.createEntry')}>
+            <button
+              className="workspaceFileTreeCreateButton"
+              data-workspace-action="new-file"
+              type="button"
+              title={t('workspace.newFile')}
+              aria-label={t('workspace.newFile')}
+              onClick={() => requestCreate('file', workspace.rootPath, 0)}
+            >
+              <IconFilePlus size={16} stroke={1.8} />
+            </button>
+            <button
+              className="workspaceFileTreeCreateButton"
+              data-workspace-action="new-folder"
+              type="button"
+              title={t('workspace.newFolder')}
+              aria-label={t('workspace.newFolder')}
+              onClick={() => requestCreate('folder', workspace.rootPath, 0)}
+            >
+              <IconFolderPlus size={16} stroke={1.8} />
+            </button>
+          </div>
+        ) : null}
       </div>
       {pendingTransfer ? (
         <WorkspaceTransferDialog

@@ -28,6 +28,9 @@ import type {
 import type {
   WorkspaceAgentAttachmentCandidate
 } from './attachments'
+import type {
+  WorkspaceAgentLinkNavigationEntry
+} from './link-navigation'
 import {
   clampAgentDockWidth,
   createDefaultAgentDockWidth
@@ -55,10 +58,13 @@ export function WorkspaceAgentDock({
   selectionContext,
   openRequest,
   workspaceAttachmentCandidates,
+  linkNavigationEntries,
   documentContext,
   historyContext,
   workspaceRootPath,
   onShowWorkspaceHistory,
+  onLocateWorkspaceEntry,
+  onOpenWorkspaceSource,
   isOpen,
   isSuppressed,
   occupiedRightWidth,
@@ -68,10 +74,13 @@ export function WorkspaceAgentDock({
   selectionContext?: WorkspaceAgentSelectionAttachment | null
   openRequest: WorkspaceAgentOpenRequest
   workspaceAttachmentCandidates: WorkspaceAgentAttachmentCandidate[]
+  linkNavigationEntries: WorkspaceAgentLinkNavigationEntry[]
   documentContext?: WorkspaceAgentDocumentContext | null
   historyContext?: WorkspaceHistoryCaptureContext
   workspaceRootPath: string
   onShowWorkspaceHistory?(target?: WorkspaceHistoryReviewTarget): void
+  onLocateWorkspaceEntry?(path: string): void
+  onOpenWorkspaceSource?(path: string): void
   isOpen: boolean
   isSuppressed: boolean
   occupiedRightWidth: number
@@ -195,9 +204,12 @@ export function WorkspaceAgentDock({
           api={api}
           workspaceRootPath={workspaceRootPath}
           workspaceAttachmentCandidates={workspaceAttachmentCandidates}
+          linkNavigationEntries={linkNavigationEntries}
           documentContext={documentContext}
           historyContext={historyContext}
           onShowWorkspaceHistory={onShowWorkspaceHistory}
+          onLocateWorkspaceEntry={onLocateWorkspaceEntry}
+          onOpenWorkspaceSource={onOpenWorkspaceSource}
           isActive={isOpen}
           isVisible={visible}
           newConversationRequest={newConversationRequest}

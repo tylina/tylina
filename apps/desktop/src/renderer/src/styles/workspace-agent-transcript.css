@@ -227,10 +227,7 @@
   color: var(--tylina-accent);
   text-decoration-thickness: 0.75px;
   text-underline-offset: 2px;
-}
-
-.workspaceAgentMarkdown a[href^='/'] {
-  cursor: default;
+  cursor: pointer;
 }
 
 .workspaceAgentMarkdown table {
@@ -266,4 +263,106 @@
   max-width: 100%;
   height: auto;
   border-radius: 6px;
+}
+
+.workspaceAgentLinkPopover {
+  position: fixed;
+  z-index: 220;
+  top: var(--workspace-agent-link-top);
+  left: var(--workspace-agent-link-left);
+  display: grid;
+  width: min(340px, calc(100vw - 16px));
+  gap: 8px;
+  padding: 10px;
+  border: 0.5px solid var(--tylina-border);
+  border-radius: 8px;
+  color: var(--tylina-text);
+  background: color-mix(in srgb, var(--tylina-surface-raised) 98%, transparent);
+  box-shadow: var(--tylina-shadow-raised);
+}
+
+.workspaceAgentLinkPopoverHeader {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 7px;
+}
+
+.workspaceAgentLinkPopoverHeader > span {
+  display: grid;
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  color: var(--tylina-accent);
+  background: color-mix(in srgb, var(--tylina-accent) 9%, transparent);
+  place-items: center;
+}
+
+.workspaceAgentLinkPopoverHeader strong {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 11px;
+  font-weight: 620;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspaceAgentLinkPopover > code {
+  display: block;
+  max-height: 52px;
+  padding: 6px 7px;
+  overflow: auto;
+  border-radius: 5px;
+  color: var(--tylina-text-secondary);
+  background: var(--tylina-surface-subtle);
+  font-family: var(--tylina-mono-font, ui-monospace, monospace);
+  font-size: 9px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.workspaceAgentLinkPopover > small {
+  color: var(--tylina-text-muted);
+  font-size: 9px;
+  line-height: 1.45;
+}
+
+.workspaceAgentLinkPopoverActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.workspaceAgentLinkPopoverActions button {
+  display: inline-flex;
+  min-height: 27px;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border: 0.5px solid var(--tylina-border-subtle);
+  border-radius: 6px;
+  color: var(--tylina-text-secondary);
+  background: var(--tylina-surface-raised);
+  font: inherit;
+  font-size: 10px;
+  cursor: default;
+}
+
+.workspaceAgentLinkPopoverActions button:hover {
+  color: var(--tylina-text);
+  border-color: var(--tylina-border);
+  background: var(--tylina-surface-hover);
+}
+
+.workspaceAgentLinkPopoverActions .workspaceAgentLinkPopoverPrimary {
+  color: var(--tylina-accent-contrast, white);
+  border-color: var(--tylina-accent);
+  background: var(--tylina-accent);
+}
+
+.workspaceAgentLinkPopoverActions .workspaceAgentLinkPopoverPrimary:hover {
+  color: var(--tylina-accent-contrast, white);
+  background: color-mix(in srgb, var(--tylina-accent) 88%, black);
 }

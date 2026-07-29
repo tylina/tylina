@@ -91,6 +91,143 @@ describe('external edit transition planning', () => {
     })
   })
 
+  test('keeps a changed line precise inside one coarse structural node', () => {
+    const beforePrefix = [
+      '#show: theme.with(',
+      '  title: [Stable title],',
+      '  author: [Previous author],',
+      ')'
+    ].join('\n')
+    const afterPrefix = beforePrefix.replace('Previous author', 'Current author')
+    const beforeSource = `${beforePrefix}\n\n= Stable section\n`
+    const afterSource = `${afterPrefix}\n\n= Stable section\n`
+    const plan = createDocumentVisualDiffPlan({
+      beforeSource,
+      afterSource,
+      beforeNodes: [
+        node('code', beforeSource, beforePrefix),
+        node('heading', beforeSource, '= Stable section')
+      ],
+      afterNodes: [
+        node('code', afterSource, afterPrefix),
+        node('heading', afterSource, '= Stable section')
+      ]
+    })
+
+    expect(plan.beforeRanges.map((range) =>
+      beforeSource.slice(range.startOffset, range.endOffset)
+    )).toEqual(['  author: [Previous author],\n'])
+    expect(plan.afterRanges.map((range) =>
+      afterSource.slice(range.startOffset, range.endOffset)
+    )).toEqual(['  author: [Current author],\n'])
+  })
+
+  test('keeps repeated unchanged lines out of a coarse changed node', () => {
+    const beforePrefix = [
+      '#show: theme.with(',
+      '  [same],',
+      '  author: [Previous author],',
+      '  [same],',
+      ')'
+    ].join('\n')
+    const afterPrefix = beforePrefix.replace('Previous author', 'Current author')
+    const beforeSource = `${beforePrefix}\n`
+    const afterSource = `${afterPrefix}\n`
+    const plan = createDocumentVisualDiffPlan({
+      beforeSource,
+      afterSource,
+      beforeNodes: [node('code', beforeSource, beforePrefix)],
+      afterNodes: [node('code', afterSource, afterPrefix)]
+    })
+
+    expect(plan.beforeRanges.map((range) =>
+      beforeSource.slice(range.startOffset, range.endOffset)
+    )).toEqual(['  author: [Previous author],\n'])
+    expect(plan.afterRanges.map((range) =>
+      afterSource.slice(range.startOffset, range.endOffset)
+    )).toEqual(['  author: [Current author],\n'])
+  })
+
+  test('keeps distant edits as separate ranges inside one coarse node', () => {
+    const beforePrefix = [
+      '#show: theme.with(',
+      '  title: [Previous title],',
+      '  stable: [Keep this line],',
+      '  author: [Previous author],',
+      ')'
+    ].join('\n')
+    const afterPrefix = beforePrefix
+      .replace('Previous title', 'Current title')
+      .replace('Previous author', 'Current author')
+    const beforeSource = `${beforePrefix}\n`
+    const afterSource = `${afterPrefix}\n`
+    const plan = createDocumentVisualDiffPlan({
+      beforeSource,
+      afterSource,
+      beforeNodes: [node('code', beforeSource, beforePrefix)],
+      afterNodes: [node('code', afterSource, afterPrefix)]
+    })
+
+    expect(plan.beforeRanges.map((range) =>
+      beforeSource.slice(range.startOffset, range.endOffset)
+    )).toEqual([
+      '  title: [Previous title],\n',
+      '  author: [Previous author],\n'
+    ])
+    expect(plan.afterRanges.map((range) =>
+      afterSource.slice(range.startOffset, range.endOffset)
+    )).toEqual([
+      '  title: [Current title],\n',
+      '  author: [Current author],\n'
+    ])
+  })
+
+  test('does not mark the unchanged side of a line-only insertion or deletion', () => {
+    const beforePrefix = [
+      '#show: theme.with(',
+      '  title: [Stable title],',
+      ')'
+    ].join('\n')
+    const afterPrefix = [
+      '#show: theme.with(',
+      '  title: [Stable title],',
+      '  author: [Added author],',
+      ')'
+    ].join('\n')
+    const beforeSource = `${beforePrefix}\n\n= Stable section\n`
+    const afterSource = `${afterPrefix}\n\n= Stable section\n`
+    const beforeNodes = [
+      node('code', beforeSource, beforePrefix),
+      node('heading', beforeSource, '= Stable section')
+    ]
+    const afterNodes = [
+      node('code', afterSource, afterPrefix),
+      node('heading', afterSource, '= Stable section')
+    ]
+
+    const insertion = createDocumentVisualDiffPlan({
+      beforeSource,
+      afterSource,
+      beforeNodes,
+      afterNodes
+    })
+    expect(insertion.beforeRanges).toEqual([])
+    expect(insertion.afterRanges.map((range) =>
+      afterSource.slice(range.startOffset, range.endOffset)
+    )).toEqual(['  author: [Added author],\n'])
+
+    const deletion = createDocumentVisualDiffPlan({
+      beforeSource: afterSource,
+      afterSource: beforeSource,
+      beforeNodes: afterNodes,
+      afterNodes: beforeNodes
+    })
+    expect(deletion.beforeRanges.map((range) =>
+      afterSource.slice(range.startOffset, range.endOffset)
+    )).toEqual(['  author: [Added author],\n'])
+    expect(deletion.afterRanges).toEqual([])
+  })
+
   test('removes changed AST blocks from the bottom before adding replacements', () => {
     const beforeSource = '= Title\n\nFirst paragraph.\n\nSecond paragraph.\n'
     const afterSource = '= Title\n\nFirst paragraph changed.\n\nThird paragraph.\n'

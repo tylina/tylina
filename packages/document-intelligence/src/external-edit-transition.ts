@@ -29,6 +29,15 @@ export interface DocumentVisualDiffPlan {
   changedSourceUnits: number
 }
 
+interface SourceOffsetRange {
+  startOffset: number
+  endOffset: number
+}
+
+interface SourceLine extends SourceOffsetRange {
+  text: string
+}
+
 interface StructuralUnit {
   node: DocumentNode
   startOffset: number
@@ -272,9 +281,18 @@ export function createDocumentVisualDiffPlan({
     beforeNodes,
     afterNodes
   })
+  const changedLineRanges = createChangedLineRanges(beforeSource, afterSource)
   return {
-    beforeRanges: changes.removedUnits.map(createStructuralUnitFocus),
-    afterRanges: changes.addedUnits.map(createStructuralUnitFocus),
+    beforeRanges: refineStructuralUnitFocuses(
+      changes.removedUnits,
+      changedLineRanges.beforeRanges,
+      changes.addedUnits
+    ),
+    afterRanges: refineStructuralUnitFocuses(
+      changes.addedUnits,
+      changedLineRanges.afterRanges,
+      changes.removedUnits
+    ),
     changedSourceUnits: changes.changedSourceUnits
   }
 }
@@ -322,6 +340,262 @@ function createStructuralUnitFocus(
     startOffset: unit.startOffset,
     endOffset: unit.endOffset
   }
+}
+
+function refineStructuralUnitFocuses(
+  units: readonly StructuralUnit[],
+  changedRanges: readonly SourceOffsetRange[],
+  counterpartUnits: readonly StructuralUnit[]
+): ExternalEditTransitionFocus[] {
+  const counterpartSignatures = new Set(
+    counterpartUnits.map((unit) => unit.signature)
+  )
+  return units.flatMap((unit) => {
+    const ranges = changedRanges.flatMap(
+      (range): ExternalEditTransitionFocus[] => {
+        const startOffset = Math.max(unit.startOffset, range.startOffset)
+        const endOffset = Math.min(unit.endOffset, range.endOffset)
+        return endOffset > startOffset
+          ? [{
+              kind: unit.node.kind,
+              preview: unit.node.preview,
+              startOffset,
+              endOffset
+            }]
+          : []
+      }
+    )
+    return ranges.length > 0 || !counterpartSignatures.has(unit.signature)
+      ? ranges
+      : [createStructuralUnitFocus(unit)]
+  })
+}
+
+function createChangedLineRanges(
+  beforeSource: string,
+  afterSource: string
+): {
+  beforeRanges: SourceOffsetRange[]
+  afterRanges: SourceOffsetRange[]
+} {
+  const beforeLines = createSourceLines(beforeSource)
+  const afterLines = createSourceLines(afterSource)
+  const matches = createOrderedSourceLineMatches(beforeLines, afterLines)
+  const beforeRanges: SourceOffsetRange[] = []
+  const afterRanges: SourceOffsetRange[] = []
+  let previousBeforeIndex = -1
+  let previousAfterIndex = -1
+
+  for (const [beforeIndex, afterIndex] of [
+    ...matches,
+    [beforeLines.length, afterLines.length] as const
+  ]) {
+    appendSourceLineRange(
+      beforeRanges,
+      beforeLines,
+      previousBeforeIndex + 1,
+      beforeIndex
+    )
+    appendSourceLineRange(
+      afterRanges,
+      afterLines,
+      previousAfterIndex + 1,
+      afterIndex
+    )
+    previousBeforeIndex = beforeIndex
+    previousAfterIndex = afterIndex
+  }
+  return { beforeRanges, afterRanges }
+}
+
+function createSourceLines(source: string): SourceLine[] {
+  const lines: SourceLine[] = []
+  let startOffset = 0
+  for (let index = 0; index < source.length; index += 1) {
+    if (source[index] !== '\n') continue
+    lines.push({
+      text: source.slice(startOffset, index),
+      startOffset,
+      endOffset: index + 1
+    })
+    startOffset = index + 1
+  }
+  if (startOffset < source.length) {
+    lines.push({
+      text: source.slice(startOffset),
+      startOffset,
+      endOffset: source.length
+    })
+  }
+  return lines
+}
+
+function createOrderedSourceLineMatches(
+  beforeLines: readonly SourceLine[],
+  afterLines: readonly SourceLine[]
+): Array<readonly [number, number]> {
+  const matches: Array<readonly [number, number]> = []
+
+  const matchRegion = (
+    initialBeforeStart: number,
+    initialBeforeEnd: number,
+    initialAfterStart: number,
+    initialAfterEnd: number
+  ): void => {
+    let beforeStart = initialBeforeStart
+    let afterStart = initialAfterStart
+    let beforeEnd = initialBeforeEnd
+    let afterEnd = initialAfterEnd
+
+    while (
+      beforeStart < beforeEnd &&
+      afterStart < afterEnd &&
+      beforeLines[beforeStart]!.text === afterLines[afterStart]!.text
+    ) {
+      matches.push([beforeStart, afterStart])
+      beforeStart += 1
+      afterStart += 1
+    }
+
+    const suffixMatches: Array<readonly [number, number]> = []
+    while (
+      beforeStart < beforeEnd &&
+      afterStart < afterEnd &&
+      beforeLines[beforeEnd - 1]!.text === afterLines[afterEnd - 1]!.text
+    ) {
+      beforeEnd -= 1
+      afterEnd -= 1
+      suffixMatches.push([beforeEnd, afterEnd])
+    }
+
+    const anchors = createOrderedUniqueLineAnchors({
+      beforeLines,
+      afterLines,
+      beforeStart,
+      beforeEnd,
+      afterStart,
+      afterEnd
+    })
+    let previousBeforeIndex = beforeStart
+    let previousAfterIndex = afterStart
+    for (const [beforeIndex, afterIndex] of anchors) {
+      matchRegion(
+        previousBeforeIndex,
+        beforeIndex,
+        previousAfterIndex,
+        afterIndex
+      )
+      matches.push([beforeIndex, afterIndex])
+      previousBeforeIndex = beforeIndex + 1
+      previousAfterIndex = afterIndex + 1
+    }
+    if (anchors.length > 0) {
+      matchRegion(
+        previousBeforeIndex,
+        beforeEnd,
+        previousAfterIndex,
+        afterEnd
+      )
+    }
+    matches.push(...suffixMatches.reverse())
+  }
+
+  matchRegion(0, beforeLines.length, 0, afterLines.length)
+  return matches
+}
+
+function createOrderedUniqueLineAnchors(
+  {
+    beforeLines,
+    afterLines,
+    beforeStart,
+    beforeEnd,
+    afterStart,
+    afterEnd
+  }: {
+    beforeLines: readonly SourceLine[]
+    afterLines: readonly SourceLine[]
+    beforeStart: number
+    beforeEnd: number
+    afterStart: number
+    afterEnd: number
+  }
+): Array<readonly [number, number]> {
+  const beforePositions = collectSourceLinePositions(
+    beforeLines,
+    beforeStart,
+    beforeEnd
+  )
+  const afterPositions = collectSourceLinePositions(
+    afterLines,
+    afterStart,
+    afterEnd
+  )
+  const candidates: Array<{ beforeIndex: number; afterIndex: number }> = []
+  for (let beforeIndex = beforeStart; beforeIndex < beforeEnd; beforeIndex += 1) {
+    const line = beforeLines[beforeIndex]!
+    const beforeMatches = beforePositions.get(line.text)
+    const afterMatches = afterPositions.get(line.text)
+    if (beforeMatches?.length === 1 && afterMatches?.length === 1) {
+      candidates.push({ beforeIndex, afterIndex: afterMatches[0]! })
+    }
+  }
+  if (candidates.length === 0) return []
+
+  const predecessors = new Array<number>(candidates.length).fill(-1)
+  const tails: number[] = []
+  candidates.forEach((candidate, candidateIndex) => {
+    let low = 0
+    let high = tails.length
+    while (low < high) {
+      const middle = Math.floor((low + high) / 2)
+      const tail = candidates[tails[middle]!]!
+      if (tail.afterIndex < candidate.afterIndex) low = middle + 1
+      else high = middle
+    }
+    if (low > 0) predecessors[candidateIndex] = tails[low - 1]!
+    tails[low] = candidateIndex
+  })
+
+  const ordered: Array<readonly [number, number]> = []
+  let candidateIndex = tails.at(-1) ?? -1
+  while (candidateIndex >= 0) {
+    const candidate = candidates[candidateIndex]!
+    ordered.push([candidate.beforeIndex, candidate.afterIndex])
+    candidateIndex = predecessors[candidateIndex]!
+  }
+  return ordered.reverse()
+}
+
+function collectSourceLinePositions(
+  lines: readonly SourceLine[],
+  startIndex: number,
+  endIndex: number
+): Map<string, number[]> {
+  const positions = new Map<string, number[]>()
+  for (let index = startIndex; index < endIndex; index += 1) {
+    const line = lines[index]!
+    const matches = positions.get(line.text) ?? []
+    matches.push(index)
+    positions.set(line.text, matches)
+  }
+  return positions
+}
+
+function appendSourceLineRange(
+  target: SourceOffsetRange[],
+  lines: readonly SourceLine[],
+  startIndex: number,
+  endIndex: number
+): void {
+  if (endIndex <= startIndex) return
+  const first = lines[startIndex]
+  const last = lines[endIndex - 1]
+  if (!first || !last) return
+  target.push({
+    startOffset: first.startOffset,
+    endOffset: last.endOffset
+  })
 }
 
 function countChangedSourceUnits(beforeSource: string, afterSource: string): number {

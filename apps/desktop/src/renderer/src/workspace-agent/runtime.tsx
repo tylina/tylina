@@ -38,6 +38,10 @@ import {
   mergeWorkspaceAgentPromptAttachments,
   type WorkspaceAgentAttachmentCandidate
 } from './attachments'
+import type {
+  WorkspaceAgentLinkNavigation,
+  WorkspaceAgentLinkNavigationEntry
+} from './link-navigation'
 import { useWorkspaceAgentCatalog } from './agent-catalog'
 import { WorkspaceAgentPicker } from './agent-picker'
 import { WorkspaceAgentAttachmentPicker } from './attachment-picker'
@@ -115,9 +119,12 @@ export function WorkspaceAgentSurface({
   api,
   workspaceRootPath,
   workspaceAttachmentCandidates = [],
+  linkNavigationEntries = [],
   documentContext,
   historyContext,
   onShowWorkspaceHistory,
+  onLocateWorkspaceEntry,
+  onOpenWorkspaceSource,
   isActive,
   isVisible,
   newConversationRequest,
@@ -128,9 +135,12 @@ export function WorkspaceAgentSurface({
   api: WorkspaceAgentApi
   workspaceRootPath: string
   workspaceAttachmentCandidates?: WorkspaceAgentAttachmentCandidate[]
+  linkNavigationEntries?: WorkspaceAgentLinkNavigationEntry[]
   documentContext?: WorkspaceAgentDocumentContext | null
   historyContext?: WorkspaceHistoryCaptureContext
   onShowWorkspaceHistory?(target?: WorkspaceHistoryReviewTarget): void
+  onLocateWorkspaceEntry?(path: string): void
+  onOpenWorkspaceSource?(path: string): void
   isActive: boolean
   isVisible: boolean
   newConversationRequest: number
@@ -188,6 +198,25 @@ export function WorkspaceAgentSurface({
   }>())
   const promptRef = useRef<HTMLTextAreaElement>(null)
   const descriptor = activeSession?.descriptor ?? null
+  const linkNavigation = useMemo<WorkspaceAgentLinkNavigation | undefined>(
+    () =>
+      onLocateWorkspaceEntry && onOpenWorkspaceSource
+        ? {
+            workspaceRootPath,
+            runtimeRootPath: descriptor?.cwd ?? null,
+            entries: linkNavigationEntries,
+            onLocateWorkspaceEntry,
+            onOpenWorkspaceSource
+          }
+        : undefined,
+    [
+      descriptor?.cwd,
+      linkNavigationEntries,
+      onLocateWorkspaceEntry,
+      onOpenWorkspaceSource,
+      workspaceRootPath
+    ]
+  )
   const view = activeSession?.view ?? null
   const prompt = activeSession?.prompt ?? ''
   const promptSkillId = activeSession?.promptSkillId ?? null
@@ -690,6 +719,7 @@ export function WorkspaceAgentSurface({
             items={view.transcript}
             status={status}
             historyReviewTargets={editHistory.reviewTargets}
+            linkNavigation={linkNavigation}
             onRespondPermission={respondPermission}
             onShowWorkspaceHistory={onShowWorkspaceHistory}
           />

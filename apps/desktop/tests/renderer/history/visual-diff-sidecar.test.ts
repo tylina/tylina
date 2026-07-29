@@ -146,4 +146,94 @@ describe('Workspace History rendered visual diff with Tinymist', () => {
       client.dispose()
     }
   }, 30_000)
+
+  test('maps one changed argument line instead of its coarse call node', async () => {
+    const beforeSource = [
+      '#set page(width: 360pt, height: 220pt, margin: 20pt)',
+      '#let cover(title: [], subtitle: [], author: []) = align(center)[',
+      '  #text(size: 20pt, weight: "bold")[#title]',
+      '  #linebreak()',
+      '  #subtitle',
+      '  #linebreak()',
+      '  #author',
+      ']',
+      '#cover(',
+      '  title: [Touying],',
+      '  subtitle: [Presentations as Source Code],',
+      '  author: [A practical technical overview],',
+      ')'
+    ].join('\n')
+    const afterSource = beforeSource.replace(
+      'A practical technical overview',
+      'A practical source-first walkthrough'
+    )
+    const beforeWorkspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: { [mainFilePath]: beforeSource }
+    })
+    const afterWorkspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: { [mainFilePath]: afterSource }
+    })
+    const client = createTinymistSidecarClient({
+      command: sidecarCommand,
+      args: ['--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const result = await loadWorkspaceHistoryVisualDiff({
+        provider: client,
+        workspace: afterWorkspace,
+        version: {
+          entry: {
+            id: '4-dddddddddddd',
+            createdAt: 4,
+            updatedAt: 4,
+            sourceRevision: 4,
+            mainFilePath,
+            contentHash: 'd'.repeat(64),
+            changes: [{
+              path: mainFilePath,
+              kind: 'modified',
+              addedLines: 1,
+              removedLines: 1
+            }]
+          },
+          previousFiles: { [mainFilePath]: beforeSource },
+          files: { [mainFilePath]: afterSource }
+        },
+        filePath: mainFilePath
+      })
+      const expectedBeforeBoxes = await client.renderedSelectionBoxesForSourceRanges({
+        workspace: beforeWorkspace,
+        ranges: [changedLineRange(beforeSource, '  author:')]
+      })
+      const expectedAfterBoxes = await client.renderedSelectionBoxesForSourceRanges({
+        workspace: afterWorkspace,
+        ranges: [changedLineRange(afterSource, '  author:')]
+      })
+
+      expect(result.status).toBe('available')
+      if (result.status !== 'available') return
+      expect(result.diff.before.boxes).toEqual(expectedBeforeBoxes.flat())
+      expect(result.diff.after.boxes).toEqual(expectedAfterBoxes.flat())
+      expect(result.diff.before.boxes).toHaveLength(1)
+      expect(result.diff.after.boxes).toHaveLength(1)
+    } finally {
+      client.dispose()
+    }
+  }, 30_000)
 })
+
+function changedLineRange(source: string, prefix: string) {
+  const startOffset = source.indexOf(prefix)
+  const lineEnd = source.indexOf('\n', startOffset)
+  return {
+    filePath: mainFilePath,
+    startOffset,
+    endOffset: lineEnd < 0 ? source.length : lineEnd + 1
+  }
+}

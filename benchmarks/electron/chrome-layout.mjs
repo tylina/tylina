@@ -30,6 +30,7 @@ export async function verifyDocumentChromeLayout(client) {
       { timeoutMs: 3_000, description: 'expanded workspace sidebar' }
     )
   }
+  await verifySingleFileFilesProjection(client)
 
   await dockDocumentChrome(client, 'left')
   const documentGeometry = await readDocumentChromeGeometry(client)
@@ -91,6 +92,59 @@ export async function verifyDocumentChromeLayout(client) {
     splitSourceRight: splitLeftGeometry.source.right,
     splitHandleRight: splitLeftGeometry.handle.right
   }
+}
+
+async function verifySingleFileFilesProjection(client) {
+  const hasFileTree = await evaluateCdp(
+    client,
+    `Boolean(document.querySelector('.workspaceFileTree'))`
+  )
+  if (hasFileTree) return
+
+  await evaluateCdp(client, `(() => {
+    const button = document.querySelector('[data-sidebar-view-toggle]')
+    if (!(button instanceof HTMLButtonElement)) {
+      throw new Error('Missing Workspaces/Files view toggle')
+    }
+    button.click()
+  })()`)
+  await waitForCdpValue(
+    client,
+    `Boolean(document.querySelector('.workspaceFileTree'))`,
+    { timeoutMs: 3_000, description: 'the single-file Files projection' }
+  )
+  const projection = await evaluateCdp(client, `(() => ({
+    mode: document.querySelector('[data-testid="tylina-root"]')?.className ?? '',
+    fileCount: document.querySelectorAll('.workspaceFileButton').length,
+    mainCount: document.querySelectorAll(
+      '.workspaceFileButton[data-main="true"]'
+    ).length,
+    createActionCount: document.querySelectorAll(
+      '.workspaceFileTreeCreateButton'
+    ).length,
+    sourceVisible: Boolean(document.querySelector('.sourcePaneShell'))
+  }))()`)
+  if (
+    !projection.mode.includes('mode-document') ||
+    projection.fileCount !== 1 ||
+    projection.mainCount !== 1 ||
+    projection.createActionCount !== 0 ||
+    projection.sourceVisible
+  ) {
+    throw new Error(
+      `Unexpected single-file Files projection: ${JSON.stringify(projection)}`
+    )
+  }
+
+  await evaluateCdp(
+    client,
+    `document.querySelector('[data-sidebar-view-toggle]')?.click()`
+  )
+  await waitForCdpValue(
+    client,
+    `!document.querySelector('.workspaceFileTree')`,
+    { timeoutMs: 3_000, description: 'the restored single-file Workspaces view' }
+  )
 }
 
 export function assertDocumentChromeGeometry({

@@ -7,7 +7,8 @@ import {
   createWorkspacePathParent,
   createWorkspacePathRelative,
   isWorkspacePathAtOrInside,
-  isWorkspacePathDescendant
+  isWorkspacePathDescendant,
+  resolveWorkspacePathReference
 } from '../../src/shared/workspace-path'
 
 describe('workspace path identity', () => {
@@ -74,5 +75,32 @@ describe('workspace path identity', () => {
       '\\\\build-server\\team\\tylina'
     )).toBe(0)
     expect(compareWorkspacePaths('/Projects/Tylina', '/projects/tylina')).not.toBe(0)
+  })
+
+  test('resolves encoded, relative, and platform-native references inside a root', () => {
+    expect(resolveWorkspacePathReference({
+      rootPath: '/Users/example/My Draft',
+      reference: './chapters/first%20draft.typ'
+    })).toBe('/Users/example/My Draft/chapters/first draft.typ')
+    expect(resolveWorkspacePathReference({
+      rootPath: '/Users/example/My Draft',
+      reference: 'file:///Users/example/My%20Draft/main.typ'
+    })).toBe('/Users/example/My Draft/main.typ')
+    expect(resolveWorkspacePathReference({
+      rootPath: 'C:\\Projects\\Tylina',
+      reference: 'c:\\projects\\tylina\\chapters\\one.typ'
+    })).toBe('C:\\projects\\tylina\\chapters\\one.typ')
+    expect(resolveWorkspacePathReference({
+      rootPath: 'C:\\Projects\\Tylina',
+      reference: 'file:///C:/Projects/Tylina/chapters/one.typ'
+    })).toBe('C:\\Projects\\Tylina\\chapters\\one.typ')
+    expect(resolveWorkspacePathReference({
+      rootPath: '/Users/example/My Draft',
+      reference: '../outside.typ'
+    })).toBeNull()
+    expect(resolveWorkspacePathReference({
+      rootPath: '/Users/example/My Draft',
+      reference: 'https://example.com/main.typ'
+    })).toBeNull()
   })
 })

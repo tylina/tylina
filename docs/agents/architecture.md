@@ -540,7 +540,10 @@ Target move request 的语义有效性由 request key、source revision 与 sele
 
 外部 package、系统文件和 workspace root 之外的 source 可以用于诊断或只读导航，但不能进入可编辑 Document target。
 单文件入口只 materialize 选中的 `.typ`，编译器从该文件的父目录按需读取相对 import 与资源；
-它与 Draft 使用 `entry` Document 交互范围，只允许 main/entry file 产生 caret、selection、Lens 或跨文件切换，并通过 recent kind 隐藏 Files。
+它与 Draft 使用 `entry` Document 交互范围，
+只允许 main/entry file 产生 caret、selection、Lens 或跨文件切换。
+它们可以显式投影已知条目到 Files，
+但不能因此扩大 Document 交互范围或扫描单文件的父目录。
 显式文件夹 workspace 使用 `workspace` 交互范围，允许 root 内受管理文件参与跨文件导航与编辑。只有用户选择的真实 File/Workspace 可以启用 workspace-root 磁盘读取；
 Draft 和测试用 memory workspace 缺少内存文件时必须报错，不能回退到磁盘。
 
@@ -840,6 +843,9 @@ Undo history 记录 source/resource action，而不是 SVG、DOM、preview 或�
   构造隔离的历史 workspace，分别进行真实编译；
   再通过同一 revision 的 provider structural range 与 batch mapping
   标记旧页面删除区域和新页面增加区域。
+  provider structural range 仍决定可视差异的合法边界；
+  coarse changed node 可以与 generic source line diff 相交，
+  只把节点内部实际变化的行交给 mapping，避免整节点 provenance 产生假阳性。
   编译页面、range 和 boxes 都是 derived view state，
   不进入 canonical source、Monaco、Version History 或持久化；
   也不能从 SVG、DOM、函数名、source 字符形状或可见文字反推。

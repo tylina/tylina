@@ -66,6 +66,7 @@ export function WorkspaceTreeContextMenu({
   onOpenPath,
   onCopyText,
   onSearch,
+  canMutateEntries = true,
   onToggleMainFile,
   onToggleDocumentFileInvisible,
   onToggleDocumentFileFocus
@@ -80,6 +81,7 @@ export function WorkspaceTreeContextMenu({
   onOpenPath: (path: string) => void
   onCopyText: (text: string) => void
   onSearch: (query: string) => void
+  canMutateEntries?: boolean
   onToggleMainFile: (filePath: string) => void
   onToggleDocumentFileInvisible: (filePath: string) => void
   onToggleDocumentFileFocus: (filePath: string) => void
@@ -107,30 +109,34 @@ export function WorkspaceTreeContextMenu({
       style={{ left: state.x, top: state.y }}
       onClick={(event) => event.stopPropagation()}
     >
-      <WorkspaceContextMenuButton
-        icon={<IconFilePlus size={15} stroke={1.8} />}
-        label={t('workspace.newFile')}
-        onClick={() => {
-          onRequestTreeEdit({
-            kind: 'create-file',
-            parentPath: createParentPath,
-            depth: createDepth
-          })
-          onClose()
-        }}
-      />
-      <WorkspaceContextMenuButton
-        icon={<IconFolderPlus size={15} stroke={1.8} />}
-        label={t('workspace.newFolder')}
-        onClick={() => {
-          onRequestTreeEdit({
-            kind: 'create-folder',
-            parentPath: createParentPath,
-            depth: createDepth
-          })
-          onClose()
-        }}
-      />
+      {canMutateEntries ? (
+        <>
+          <WorkspaceContextMenuButton
+            icon={<IconFilePlus size={15} stroke={1.8} />}
+            label={t('workspace.newFile')}
+            onClick={() => {
+              onRequestTreeEdit({
+                kind: 'create-file',
+                parentPath: createParentPath,
+                depth: createDepth
+              })
+              onClose()
+            }}
+          />
+          <WorkspaceContextMenuButton
+            icon={<IconFolderPlus size={15} stroke={1.8} />}
+            label={t('workspace.newFolder')}
+            onClick={() => {
+              onRequestTreeEdit({
+                kind: 'create-folder',
+                parentPath: createParentPath,
+                depth: createDepth
+              })
+              onClose()
+            }}
+          />
+        </>
+      ) : null}
       <WorkspaceContextMenuButton
         icon={<IconSearch size={15} stroke={1.8} />}
         label={t('workspace.contextSearch')}
@@ -168,7 +174,7 @@ export function WorkspaceTreeContextMenu({
           />
         </>
       ) : null}
-      {item ? (
+      {item && canMutateEntries ? (
         <>
           <WorkspaceContextMenuSeparator />
           <WorkspaceContextMenuButton
@@ -203,7 +209,7 @@ export function WorkspaceTreeContextMenu({
           onClose()
         }}
       />
-      {item ? (
+      {item && canMutateEntries ? (
         <WorkspaceContextMenuButton
           icon={<IconTrash size={15} stroke={1.8} />}
           label={t('workspace.delete')}

@@ -41,6 +41,9 @@ import {
 } from './edit-history'
 import { WorkspaceAgentMarkdown } from './markdown'
 import type {
+  WorkspaceAgentLinkNavigation
+} from './link-navigation'
+import type {
   WorkspaceAgentTranscriptItem,
   WorkspaceAgentViewState
 } from './model'
@@ -62,6 +65,7 @@ export function AgentTranscript({
   items,
   status,
   historyReviewTargets = EMPTY_HISTORY_REVIEW_TARGETS,
+  linkNavigation,
   onRespondPermission,
   onShowWorkspaceHistory
 }: {
@@ -69,6 +73,7 @@ export function AgentTranscript({
   items: WorkspaceAgentTranscriptItem[]
   status: WorkspaceAgentSessionStatus | null
   historyReviewTargets?: ReadonlyMap<string, WorkspaceHistoryReviewTarget>
+  linkNavigation?: WorkspaceAgentLinkNavigation
   onRespondPermission(requestId: string, optionId: string | null): void
   onShowWorkspaceHistory?(target?: WorkspaceHistoryReviewTarget): void
 }): JSX.Element {
@@ -95,6 +100,7 @@ export function AgentTranscript({
             }
             sessionId={sessionId}
             historyReviewTargets={historyReviewTargets}
+            linkNavigation={linkNavigation}
             onRespondPermission={onRespondPermission}
             onShowWorkspaceHistory={onShowWorkspaceHistory}
           />
@@ -117,6 +123,7 @@ export function AgentTranscript({
                   ))
                 : undefined
             }
+            linkNavigation={linkNavigation}
             onRespondPermission={onRespondPermission}
             onShowWorkspaceHistory={onShowWorkspaceHistory}
           />
@@ -165,6 +172,7 @@ export function AgentTranscriptItem({
   compact = false,
   streaming = false,
   historyReviewTarget,
+  linkNavigation,
   onRespondPermission,
   onShowWorkspaceHistory
 }: {
@@ -172,6 +180,7 @@ export function AgentTranscriptItem({
   compact?: boolean
   streaming?: boolean
   historyReviewTarget?: WorkspaceHistoryReviewTarget
+  linkNavigation?: WorkspaceAgentLinkNavigation
   onRespondPermission(requestId: string, optionId: string | null): void
   onShowWorkspaceHistory?(target?: WorkspaceHistoryReviewTarget): void
 }): JSX.Element {
@@ -190,7 +199,11 @@ export function AgentTranscriptItem({
               aria-hidden="true"
             />
           </summary>
-          <WorkspaceAgentMarkdown text={item.text} streaming={streaming} />
+          <WorkspaceAgentMarkdown
+            text={item.text}
+            streaming={streaming}
+            linkNavigation={linkNavigation}
+          />
         </details>
       )
     }
@@ -225,7 +238,13 @@ export function AgentTranscriptItem({
               </div>
             ) : null}
           </div>
-        ) : <WorkspaceAgentMarkdown text={item.text} streaming={streaming} />}
+        ) : (
+          <WorkspaceAgentMarkdown
+            text={item.text}
+            streaming={streaming}
+            linkNavigation={linkNavigation}
+          />
+        )}
       </div>
     )
   }
@@ -318,6 +337,7 @@ function AgentActivity({
   streamingItemId,
   sessionId,
   historyReviewTargets,
+  linkNavigation,
   onRespondPermission,
   onShowWorkspaceHistory
 }: {
@@ -326,6 +346,7 @@ function AgentActivity({
   streamingItemId: string | null
   sessionId: string
   historyReviewTargets: ReadonlyMap<string, WorkspaceHistoryReviewTarget>
+  linkNavigation?: WorkspaceAgentLinkNavigation
   onRespondPermission(requestId: string, optionId: string | null): void
   onShowWorkspaceHistory?(target?: WorkspaceHistoryReviewTarget): void
 }): JSX.Element {
@@ -372,6 +393,7 @@ function AgentActivity({
               <WorkspaceAgentMarkdown
                 text={item.text}
                 streaming={item.id === streamingItemId}
+                linkNavigation={linkNavigation}
               />
             </div>
           ) : (
@@ -387,6 +409,7 @@ function AgentActivity({
                     ))
                   : undefined
               }
+              linkNavigation={linkNavigation}
               onRespondPermission={onRespondPermission}
               onShowWorkspaceHistory={onShowWorkspaceHistory}
             />
