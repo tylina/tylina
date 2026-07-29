@@ -1,0 +1,199 @@
+import {
+  mkdtemp,
+  rm,
+  writeFile
+} from 'node:fs/promises'
+import { createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
+import {
+  join,
+  resolve
+} from 'node:path'
+import { pathToFileURL } from 'node:url'
+
+import { resolvePackagedRuntime } from './packaged-runtime.mjs'
+
+const repoRootPath = resolve(import.meta.dirname, '../..')
+const requireFromDesktop = createRequire(
+  join(repoRootPath, 'apps', 'desktop', 'package.json')
+)
+const { Client } = await import(pathToFileURL(
+  requireFromDesktop.resolve('@modelcontextprotocol/client')
+).href)
+const { StdioClientTransport } = await import(pathToFileURL(
+  requireFromDesktop.resolve('@modelcontextprotocol/client/stdio')
+).href)
+const temporaryRootPath = await mkdtemp(
+  join(tmpdir(), 'tylina-packaged-mcp-smoke-')
+)
+const mainFilePath = join(temporaryRootPath, 'main.typ')
+const packaged = resolvePackagedRuntime({ repoRootPath })
+const transport = new StdioClientTransport({
+  command: packaged.executablePath,
+  args: [join(
+    packaged.resourcesPath,
+    'app.asar',
+    'out',
+    'main',
+    'tylina-mcp.js'
+  )],
+  cwd: temporaryRootPath,
+  env: {
+    ...stringEnvironment(process.env),
+    ELECTRON_RUN_AS_NODE: '1',
+    TYLINA_MCP_WORKSPACE_ROOT: temporaryRootPath,
+    TYLINA_MCP_MAIN_FILE: mainFilePath,
+    TYLINA_MCP_SIDECAR_COMMAND: join(
+      packaged.resourcesPath,
+      'runtime',
+      process.platform === 'win32'
+        ? 'tylina-tinymist.exe'
+        : 'tylina-tinymist'
+    ),
+    TYLINA_MCP_SIDECAR_ARGS: JSON.stringify(['--serve'])
+  },
+  stderr: 'pipe'
+})
+const client = new Client({
+  name: 'tylina-packaged-mcp-smoke',
+  version: '1.0.0'
+})
+let stderr = ''
+transport.stderr?.setEncoding('utf8')
+transport.stderr?.on('data', (chunk) => {
+  stderr = `${stderr}${chunk}`.slice(-20_000)
+})
+
+try {
+  await writeFile(
+    mainFilePath,
+    '= Packaged MCP smoke\n\nThe bundled sidecar is available.\n',
+    'utf8'
+  )
+  await withTimeout(
+    client.connect(transport),
+    20_000,
+    'packaged MCP initialization'
+  )
+  const pid = transport.pid
+  const listed = await withTimeout(
+    client.listTools(),
+    10_000,
+    'packaged MCP tools/list'
+  )
+  const toolNames = listed.tools.map((tool) => tool.name)
+  assertToolNames(toolNames)
+  const workspace = await callStructuredTool('tylina_workspace_info')
+  const validation = await callStructuredTool('tylina_validate_document')
+  const render = await callStructuredTool('tylina_render_summary')
+  assertPackagedMcpResult({ workspace, validation, render })
+
+  await client.close()
+  if (pid !== null) {
+    await waitForProcessExit(pid)
+  }
+  console.log(JSON.stringify({
+    executablePath: packaged.executablePath,
+    resourcesPath: packaged.resourcesPath,
+    tools: toolNames,
+    workspace,
+    validation,
+    render,
+    processExited: pid === null ? null : true
+  }, null, 2))
+} catch (error) {
+  if (stderr.trim()) {
+    process.stderr.write(`${stderr.trim()}\n`)
+  }
+  throw error
+} finally {
+  await client.close().catch(() => undefined)
+  await removeTemporaryRoot(temporaryRootPath)
+}
+
+async function callStructuredTool(name) {
+  const response = await withTimeout(
+    client.callTool({ name, arguments: {} }),
+    20_000,
+    `packaged MCP ${name}`
+  )
+  return response.structuredContent
+}
+
+function assertToolNames(names) {
+  const expected = [
+    'tylina_workspace_info',
+    'tylina_validate_document',
+    'tylina_render_summary'
+  ]
+  if (
+    names.length !== expected.length ||
+    names.some((name, index) => name !== expected[index])
+  ) {
+    throw new Error(`Unexpected packaged MCP tools: ${JSON.stringify(names)}`)
+  }
+}
+
+function assertPackagedMcpResult({ workspace, validation, render }) {
+  if (
+    workspace?.mainFile !== 'main.typ' ||
+    workspace.mainFileAvailable !== true ||
+    validation?.valid !== true ||
+    validation.mainFile !== 'main.typ' ||
+    render?.valid !== true ||
+    render.mainFile !== 'main.typ' ||
+    render.pageCount !== 1
+  ) {
+    throw new Error(
+      'Unexpected packaged MCP result: ' +
+      JSON.stringify({ workspace, validation, render })
+    )
+  }
+}
+
+function stringEnvironment(environment) {
+  return Object.fromEntries(
+    Object.entries(environment).filter(
+      (entry) => typeof entry[1] === 'string'
+    )
+  )
+}
+
+async function waitForProcessExit(pid) {
+  const deadline = Date.now() + 3_000
+  while (Date.now() < deadline) {
+    try {
+      process.kill(pid, 0)
+    } catch (error) {
+      if (error?.code === 'ESRCH') return
+      throw error
+    }
+    await new Promise((resolveDelay) => setTimeout(resolveDelay, 25))
+  }
+  throw new Error(`Packaged MCP process ${pid} remained after client close`)
+}
+
+async function withTimeout(promise, timeoutMs, label) {
+  let timeout
+  try {
+    return await Promise.race([
+      promise,
+      new Promise((_resolve, reject) => {
+        timeout = setTimeout(
+          () => reject(new Error(`${label} timed out`)),
+          timeoutMs
+        )
+      })
+    ])
+  } finally {
+    clearTimeout(timeout)
+  }
+}
+
+async function removeTemporaryRoot(path) {
+  const expectedPrefix = join(tmpdir(), 'tylina-packaged-mcp-smoke-')
+  if (!path.startsWith(expectedPrefix)) {
+    throw new Error(`Refusing to remove unexpected smoke path: ${path}`)
+  }
+  await rm(path, { recursive: true, force: true })
+}

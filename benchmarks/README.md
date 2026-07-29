@@ -121,6 +121,24 @@ with an exact insertion-point attachment and does not send it automatically:
 pnpm test:electron:agent-quick-insert
 ```
 
+Package the app for the current host and run the same Agent workflow through
+the packaged executable and bundled sidecar:
+
+```sh
+pnpm test:electron:packaged-agent
+```
+
+Verify that the packaged Tylina MCP starts through the packaged executable,
+lists its read-only tools, validates and renders through the bundled sidecar,
+and exits after the client closes:
+
+```sh
+pnpm test:electron:packaged-mcp
+```
+
+Set `TYLINA_PACKAGED_EXECUTABLE` and `TYLINA_PACKAGED_RESOURCES` when checking
+an existing packaged directory outside the default `release` path.
+
 List every option and fixture id without starting a suite:
 
 ```sh

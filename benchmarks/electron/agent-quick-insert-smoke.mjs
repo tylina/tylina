@@ -893,20 +893,25 @@ async function captureScreenshot(client, path) {
 }
 
 function launchElectron({ userDataPath, remoteDebuggingPort }) {
-  const command = createPnpmCommand([
-    '--filter',
-    '@tylina/desktop',
-    'exec',
-    'electron-vite',
-    'preview'
-  ])
+  const configuredExecutable =
+    process.env.TYLINA_ELECTRON_SMOKE_EXECUTABLE?.trim()
+  const command = configuredExecutable
+    ? {
+        command: resolve(configuredExecutable),
+        args: [`--remote-debugging-port=${remoteDebuggingPort}`]
+      }
+    : createPnpmCommand(
+        ['--filter', '@tylina/desktop', 'exec', 'electron-vite', 'preview']
+      )
   const processHandle = crossSpawn(command.command, command.args, {
     cwd: repoRootPath,
     env: {
       ...process.env,
       TYLINA_ELECTRON_REMOTE_DEBUGGING_PORT: String(remoteDebuggingPort),
       TYLINA_ACP_FIXTURE_EDIT: '1',
-      TYLINA_TINYMIST_SIDECAR: sidecarPath,
+      ...(configuredExecutable
+        ? {}
+        : { TYLINA_TINYMIST_SIDECAR: sidecarPath }),
       TYLINA_USER_DATA_DIR: userDataPath
     },
     stdio: ['ignore', 'pipe', 'pipe']
