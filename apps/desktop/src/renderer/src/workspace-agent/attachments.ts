@@ -123,6 +123,10 @@ export function isSameWorkspaceAgentAttachment(
       left.startLine === right.startLine &&
       left.endLine === right.endLine
   }
+  if (left.kind === 'semantic-node' && right.kind === 'semantic-node') {
+    return left.filePath === right.filePath &&
+      left.nodeId === right.nodeId
+  }
   return left.kind === 'insertion-point' &&
     right.kind === 'insertion-point' &&
     left.filePath === right.filePath &&

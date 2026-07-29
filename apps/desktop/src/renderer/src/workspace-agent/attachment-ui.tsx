@@ -3,6 +3,7 @@ import {
   IconFilePlus,
   IconFilePencil,
   IconFolder,
+  IconHierarchy3,
   IconX
 } from '@tabler/icons-react'
 import type { JSX } from 'react'
@@ -24,6 +25,7 @@ export function AgentComposerAttachment({
   const { t } = useI18n()
   const isSelection = attachment.kind === 'selection'
   const isInsertion = attachment.kind === 'insertion-point'
+  const isSemanticNode = attachment.kind === 'semantic-node'
   const path = attachment.kind === 'workspace-entry'
     ? attachment.path
     : attachment.filePath
@@ -32,6 +34,11 @@ export function AgentComposerAttachment({
     ? createSelectionPreview(attachment.source)
     : isInsertion
       ? t('agent.insertionPointDetail')
+    : isSemanticNode
+      ? t('agent.semanticNodeDetail', {
+          kind: attachment.nodeKind,
+          preview: attachment.preview
+        })
     : `${attachment.path} · ${
         t(attachment.entryKind === 'folder'
           ? 'agent.attachmentFolder'
@@ -52,6 +59,8 @@ export function AgentComposerAttachment({
             ? formatSelectionLocation(attachment, t)
             : isInsertion
               ? formatInsertionLocation(attachment, t)
+              : isSemanticNode
+                ? formatSelectionLocation(attachment, t)
               : name}
         </strong>
         <small>{detail}</small>
@@ -80,6 +89,9 @@ export function AgentAttachmentIcon({
   }
   if (attachment.kind === 'insertion-point') {
     return <IconFilePlus size={size} stroke={1.7} />
+  }
+  if (attachment.kind === 'semantic-node') {
+    return <IconHierarchy3 size={size} stroke={1.7} />
   }
   return attachment.entryKind === 'folder'
     ? <IconFolder size={size} stroke={1.7} />
@@ -133,6 +145,11 @@ export function createAttachmentKey(
   if (attachment.kind === 'insertion-point') {
     return `${attachment.kind}:${attachment.filePath}:${attachment.line}:${
       attachment.column
+    }`
+  }
+  if (attachment.kind === 'semantic-node') {
+    return `${attachment.kind}:${attachment.filePath}:${attachment.nodeId}:${
+      attachment.sourceRevision
     }`
   }
   return `${attachment.kind}:${attachment.entryKind}:${attachment.path}`

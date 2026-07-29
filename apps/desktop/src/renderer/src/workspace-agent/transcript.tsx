@@ -243,6 +243,8 @@ export function AgentTranscriptItem({
                       ? formatSelectionLocation(attachment, t)
                       : attachment.kind === 'insertion-point'
                         ? formatInsertionLocation(attachment, t)
+                        : attachment.kind === 'semantic-node'
+                          ? formatSelectionLocation(attachment, t)
                         : attachment.path}
                   </span>
                 ))}

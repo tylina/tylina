@@ -224,6 +224,7 @@ const en = {
     'Check this document for Typst compile issues and unclear writing.',
   'agent.selectionLocationLine': '{file} · line {line}',
   'agent.selectionLocationLines': '{file} · lines {start}–{end}',
+  'agent.semanticNodeDetail': 'Semantic {kind}: {preview}',
   'agent.attachmentFile': 'Workspace file',
   'agent.attachmentFolder': 'Workspace folder',
   'agent.attachmentDropHint': 'Attach to this message',

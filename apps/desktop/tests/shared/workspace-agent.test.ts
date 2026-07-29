@@ -6,6 +6,7 @@ import {
   normalizeWorkspaceAgentPath,
   normalizeWorkspaceAgentPrompt,
   normalizeWorkspaceAgentPromptAttachments,
+  normalizeWorkspaceAgentSemanticNodeAttachment,
   normalizeWorkspaceAgentSelectionAttachment,
   normalizeWorkspaceAgentConfiguredAgentInput
 } from '../../src/shared/workspace-agent'
@@ -108,7 +109,39 @@ describe('workspace agent IPC values', () => {
     })).toBeNull()
   })
 
-  test('normalizes bounded selection, insertion, and workspace entry attachments as one list', () => {
+  test('accepts only bounded provider-backed semantic node attachments', () => {
+    const attachment = {
+      kind: 'semantic-node' as const,
+      filePath: 'chapters/main.typ',
+      nodeId: 'main.typ:4:heading',
+      nodeKind: 'heading' as const,
+      sourceRevision: 7,
+      startLine: 4,
+      endLine: 6,
+      preview: 'Methods',
+      source: '= Methods\nBody'
+    }
+    expect(normalizeWorkspaceAgentSemanticNodeAttachment(attachment))
+      .toEqual(attachment)
+    expect(normalizeWorkspaceAgentSemanticNodeAttachment({
+      ...attachment,
+      nodeKind: 'guessed-heading'
+    })).toBeNull()
+    expect(normalizeWorkspaceAgentSemanticNodeAttachment({
+      ...attachment,
+      sourceRevision: -1
+    })).toBeNull()
+    expect(normalizeWorkspaceAgentSemanticNodeAttachment({
+      ...attachment,
+      nodeId: ''
+    })).toBeNull()
+    expect(normalizeWorkspaceAgentSemanticNodeAttachment({
+      ...attachment,
+      source: 'x'.repeat(128 * 1024 + 1)
+    })).toBeNull()
+  })
+
+  test('normalizes bounded source and workspace entry attachments as one list', () => {
     expect(normalizeWorkspaceAgentPromptAttachments([
       {
         kind: 'workspace-entry',
@@ -134,6 +167,17 @@ describe('workspace agent IPC values', () => {
         column: 1,
         sourceBefore: '= Before\n',
         sourceAfter: '\n= After'
+      },
+      {
+        kind: 'semantic-node',
+        filePath: 'main.typ',
+        nodeId: 'main.typ:12:table',
+        nodeKind: 'table',
+        sourceRevision: 3,
+        startLine: 12,
+        endLine: 18,
+        preview: 'Table',
+        source: '#table(columns: 2)'
       }
     ])).toEqual([
       {
@@ -160,6 +204,17 @@ describe('workspace agent IPC values', () => {
         column: 1,
         sourceBefore: '= Before\n',
         sourceAfter: '\n= After'
+      },
+      {
+        kind: 'semantic-node',
+        filePath: 'main.typ',
+        nodeId: 'main.typ:12:table',
+        nodeKind: 'table',
+        sourceRevision: 3,
+        startLine: 12,
+        endLine: 18,
+        preview: 'Table',
+        source: '#table(columns: 2)'
       }
     ])
 

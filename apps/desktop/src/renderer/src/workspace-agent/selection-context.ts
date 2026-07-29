@@ -1,10 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 import type { SourceRange } from '@tylina/document-intelligence'
 
-import {
-  createWorkspacePathBasename,
-  createWorkspacePathRelative
-} from '../../../shared/workspace-path'
 import type {
   WorkspaceAgentPromptAttachment,
   WorkspaceAgentSelectionAttachment
@@ -16,8 +12,11 @@ import type { EditorState } from '../editor/state'
 import {
   createSourceSelectionForRange
 } from '../editor/source-pane'
-
-const MAX_SELECTION_CONTEXT_SOURCE_LENGTH = 128 * 1024
+import {
+  createWorkspaceAgentSourceContextPath,
+  MAX_WORKSPACE_AGENT_SOURCE_CONTEXT_LENGTH,
+  workspaceAgentLineNumberAtOffset
+} from './source-context'
 
 export interface WorkspaceAgentOpenRequest {
   id: number
@@ -135,27 +134,18 @@ export function createWorkspaceAgentSelectionContext({
   const selectedSource = source.slice(startOffset, endOffset)
   if (
     selectedSource.length === 0 ||
-    selectedSource.length > MAX_SELECTION_CONTEXT_SOURCE_LENGTH
+    selectedSource.length > MAX_WORKSPACE_AGENT_SOURCE_CONTEXT_LENGTH
   ) {
     return null
   }
-  const relativePath = createWorkspacePathRelative({
-    rootPath: workspaceRootPath,
-    path: filePath
-  })
   return {
     kind: 'selection',
-    filePath: relativePath || createWorkspacePathBasename(filePath) || filePath,
-    startLine: lineNumberAtOffset(source, startOffset),
-    endLine: lineNumberAtOffset(source, endOffset - 1),
+    filePath: createWorkspaceAgentSourceContextPath({
+      workspaceRootPath,
+      filePath
+    }),
+    startLine: workspaceAgentLineNumberAtOffset(source, startOffset),
+    endLine: workspaceAgentLineNumberAtOffset(source, endOffset - 1),
     source: selectedSource
   }
-}
-
-function lineNumberAtOffset(source: string, offset: number): number {
-  let line = 1
-  for (let index = 0; index < offset; index += 1) {
-    if (source.charCodeAt(index) === 10) line += 1
-  }
-  return line
 }

@@ -1,4 +1,9 @@
 import {
+  DOCUMENT_NODE_KINDS,
+  type DocumentNodeKind
+} from '@tylina/document-intelligence'
+
+import {
   isCanonicalVirtualWorkspaceRelativePath
 } from './virtual-workspace-path'
 import type {
@@ -234,6 +239,18 @@ export interface WorkspaceAgentInsertionPointAttachment {
   sourceAfter: string
 }
 
+export interface WorkspaceAgentSemanticNodeAttachment {
+  kind: 'semantic-node'
+  filePath: string
+  nodeId: string
+  nodeKind: DocumentNodeKind
+  sourceRevision: number
+  startLine: number
+  endLine: number
+  preview: string
+  source: string
+}
+
 export interface WorkspaceAgentWorkspaceEntryAttachment {
   kind: 'workspace-entry'
   path: string
@@ -243,6 +260,7 @@ export interface WorkspaceAgentWorkspaceEntryAttachment {
 export type WorkspaceAgentPromptAttachment =
   | WorkspaceAgentSelectionAttachment
   | WorkspaceAgentInsertionPointAttachment
+  | WorkspaceAgentSemanticNodeAttachment
   | WorkspaceAgentWorkspaceEntryAttachment
 
 export type WorkspaceAgentAttachmentSummary =
@@ -258,6 +276,16 @@ export type WorkspaceAgentAttachmentSummary =
       filePath: string
       line: number
       column: number
+    }
+  | {
+      kind: 'semantic-node'
+      filePath: string
+      nodeId: string
+      nodeKind: DocumentNodeKind
+      sourceRevision: number
+      startLine: number
+      endLine: number
+      characterCount: number
     }
   | WorkspaceAgentWorkspaceEntryAttachment
 
@@ -485,6 +513,8 @@ const MAX_AGENT_CURSOR_LENGTH = 8192
 const MAX_AGENT_PROMPT_LENGTH = 64 * 1024
 const MAX_AGENT_SELECTION_SOURCE_LENGTH = 128 * 1024
 const MAX_AGENT_INSERTION_CONTEXT_FRAGMENT_LENGTH = 2048
+const MAX_AGENT_SEMANTIC_NODE_ID_LENGTH = 8192
+const MAX_AGENT_SEMANTIC_NODE_PREVIEW_LENGTH = 8192
 const MAX_AGENT_LINE_NUMBER = 100_000_000
 const MAX_AGENT_CONFIGURATION_NAME_LENGTH = 80
 const MAX_AGENT_CONFIGURATION_ARGUMENTS = 64
@@ -637,6 +667,45 @@ export function normalizeWorkspaceAgentInsertionPointAttachment(
   }
 }
 
+export function normalizeWorkspaceAgentSemanticNodeAttachment(
+  value: unknown
+): WorkspaceAgentSemanticNodeAttachment | null {
+  if (!value || typeof value !== 'object') return null
+  const candidate = value as Partial<WorkspaceAgentSemanticNodeAttachment>
+  const filePath = normalizeWorkspaceAgentPath(candidate.filePath)
+  if (
+    candidate.kind !== 'semantic-node' ||
+    !filePath ||
+    !isCanonicalVirtualWorkspaceRelativePath(filePath) ||
+    typeof candidate.nodeId !== 'string' ||
+    candidate.nodeId.length === 0 ||
+    candidate.nodeId.length > MAX_AGENT_SEMANTIC_NODE_ID_LENGTH ||
+    !DOCUMENT_NODE_KINDS.includes(candidate.nodeKind as DocumentNodeKind) ||
+    !isAgentSourceRevision(candidate.sourceRevision) ||
+    !isAgentLineNumber(candidate.startLine) ||
+    !isAgentLineNumber(candidate.endLine) ||
+    candidate.endLine < candidate.startLine ||
+    typeof candidate.preview !== 'string' ||
+    candidate.preview.length > MAX_AGENT_SEMANTIC_NODE_PREVIEW_LENGTH ||
+    typeof candidate.source !== 'string' ||
+    candidate.source.length === 0 ||
+    candidate.source.length > MAX_AGENT_SELECTION_SOURCE_LENGTH
+  ) {
+    return null
+  }
+  return {
+    kind: 'semantic-node',
+    filePath,
+    nodeId: candidate.nodeId,
+    nodeKind: candidate.nodeKind as DocumentNodeKind,
+    sourceRevision: candidate.sourceRevision,
+    startLine: candidate.startLine,
+    endLine: candidate.endLine,
+    preview: candidate.preview,
+    source: candidate.source
+  }
+}
+
 export function normalizeWorkspaceAgentWorkspaceEntryAttachment(
   value: unknown
 ): WorkspaceAgentWorkspaceEntryAttachment | null {
@@ -673,9 +742,13 @@ export function normalizeWorkspaceAgentPromptAttachments(
   for (const valueAttachment of value) {
     const attachment = normalizeWorkspaceAgentSelectionAttachment(valueAttachment) ??
       normalizeWorkspaceAgentInsertionPointAttachment(valueAttachment) ??
+      normalizeWorkspaceAgentSemanticNodeAttachment(valueAttachment) ??
       normalizeWorkspaceAgentWorkspaceEntryAttachment(valueAttachment)
     if (!attachment) return null
-    if (attachment.kind === 'selection') {
+    if (
+      attachment.kind === 'selection' ||
+      attachment.kind === 'semantic-node'
+    ) {
       sourceSnapshotLength += attachment.source.length
     } else if (attachment.kind === 'insertion-point') {
       sourceSnapshotLength +=
@@ -690,6 +763,12 @@ export function normalizeWorkspaceAgentPromptAttachments(
     attachments.push(attachment)
   }
   return attachments
+}
+
+function isAgentSourceRevision(value: unknown): value is number {
+  return typeof value === 'number' &&
+    Number.isSafeInteger(value) &&
+    value >= 0
 }
 
 function isAgentLineNumber(value: unknown): value is number {
@@ -710,6 +789,11 @@ function createWorkspaceAgentAttachmentKey(
   if (attachment.kind === 'insertion-point') {
     return `${attachment.kind}:${attachment.filePath}:${attachment.line}:${
       attachment.column
+    }`
+  }
+  if (attachment.kind === 'semantic-node') {
+    return `${attachment.kind}:${attachment.filePath}:${attachment.nodeId}:${
+      attachment.sourceRevision
     }`
   }
   return `${attachment.kind}:${attachment.entryKind}:${attachment.path}`

@@ -216,6 +216,62 @@ describe('workspace agent service', () => {
     expect(JSON.stringify(userEvent)).not.toContain('After')
   })
 
+  test('passes a validated semantic node without echoing its source snapshot', async () => {
+    const fixture = createFixture()
+    const descriptor = await fixture.service.create(fixture.owner, {
+      workspaceRootPath
+    })
+    const attachment = {
+      kind: 'semantic-node' as const,
+      filePath: 'main.typ',
+      nodeId: 'main.typ:42:table',
+      nodeKind: 'table' as const,
+      sourceRevision: 9,
+      startLine: 12,
+      endLine: 18,
+      preview: 'Results table',
+      source: '#table(columns: 2)[A][B]'
+    }
+
+    await fixture.service.prompt(fixture.owner, {
+      sessionId: descriptor.id,
+      prompt: 'Improve this table.',
+      attachments: [attachment]
+    })
+
+    expect(fixture.runtime.prompt).toHaveBeenCalledWith([
+      { type: 'text', text: 'Improve this table.' },
+      {
+        type: 'text',
+        text: expect.stringContaining('"nodeKind":"table"')
+      }
+    ])
+    expect(fixture.runtime.prompt).toHaveBeenCalledWith([
+      { type: 'text', text: 'Improve this table.' },
+      {
+        type: 'text',
+        text: expect.stringContaining('"source":"#table(columns: 2)[A][B]"')
+      }
+    ])
+    const userEvent = readEvents(fixture.owner).find(
+      (event) => event.type === 'user-message'
+    )
+    expect(userEvent).toMatchObject({
+      type: 'user-message',
+      attachments: [{
+        kind: 'semantic-node',
+        filePath: 'main.typ',
+        nodeId: 'main.typ:42:table',
+        nodeKind: 'table',
+        sourceRevision: 9,
+        startLine: 12,
+        endLine: 18,
+        characterCount: attachment.source.length
+      }]
+    })
+    expect(JSON.stringify(userEvent)).not.toContain(attachment.source)
+  })
+
   test('sends one validated built-in Skill as visible task guidance', async () => {
     const fixture = createFixture()
     const descriptor = await fixture.service.create(fixture.owner, {

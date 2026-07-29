@@ -158,6 +158,7 @@ export const zh: Record<TranslationKey, string> = {
   'agent.starter.checkTypstPrompt': '检查当前文档中的 Typst 编译问题和表述不清之处。',
   'agent.selectionLocationLine': '{file} · 第 {line} 行',
   'agent.selectionLocationLines': '{file} · 第 {start}–{end} 行',
+  'agent.semanticNodeDetail': '语义节点 {kind}：{preview}',
   'agent.attachmentFile': '工作区文件',
   'agent.attachmentFolder': '工作区文件夹',
   'agent.attachmentDropHint': '附加到这条消息',
