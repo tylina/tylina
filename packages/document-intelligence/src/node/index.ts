@@ -3,6 +3,7 @@ export type { IncrementalSvgFrame } from '../index'
 export {
   createTinymistSidecarClient,
   createTinymistSidecarProvider,
+  type RenderedPngPage,
   type RenderedSvgPage,
   type RenderedPosition,
   type SourceOffsetRequest,

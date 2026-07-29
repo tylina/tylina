@@ -48,6 +48,15 @@ export interface RenderedSvgPageResponseItem {
   svg: string
 }
 
+export interface RenderedPngPageResponseItem {
+  pageIndex: number
+  pageSize: PageSize
+  pixelWidth: number
+  pixelHeight: number
+  ppi: number
+  pngBase64: string
+}
+
 export function expectWorkspaceValidation(response: unknown): {
   valid: boolean
   error?: string
@@ -627,6 +636,26 @@ export function expectRenderedSvgPages(response: unknown): RenderedSvgPageRespon
     throw new Error('Tinymist sidecar response did not include rendered SVG pages')
   }
   return response.pages as RenderedSvgPageResponseItem[]
+}
+
+export function expectRenderedPngPage(response: unknown): RenderedPngPageResponseItem {
+  if (!isRecord(response) || !isRecord(response.pngPage)) {
+    throw new Error('Tinymist sidecar response did not include a rendered PNG page')
+  }
+  const page = response.pngPage
+  if (
+    !Number.isInteger(page.pageIndex) ||
+    !isRecord(page.pageSize) ||
+    !Number.isFinite(page.pageSize.width) ||
+    !Number.isFinite(page.pageSize.height) ||
+    !Number.isInteger(page.pixelWidth) ||
+    !Number.isInteger(page.pixelHeight) ||
+    !Number.isFinite(page.ppi) ||
+    typeof page.pngBase64 !== 'string'
+  ) {
+    throw new Error('Tinymist sidecar returned an invalid rendered PNG page')
+  }
+  return page as unknown as RenderedPngPageResponseItem
 }
 
 export function expectIncrementalSvgFrame(

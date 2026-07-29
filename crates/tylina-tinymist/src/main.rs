@@ -7,8 +7,7 @@ use std::{
 use reflexo_vec2svg::IncrSvgDocServer;
 use serde_json::Value;
 use tylina_tinymist::{
-    CompiledMappingSnapshot, MemoryWorkspace, PageHit, RenderedSvgPage, TinymistSourceMapper,
-    TinymistSourceSession,
+    CompiledMappingSnapshot, MemoryWorkspace, PageHit, TinymistSourceMapper, TinymistSourceSession,
 };
 
 mod incremental_svg_frame;
@@ -291,9 +290,9 @@ fn run_query(
                 error: None,
             },
         }),
-        QueryInput::CompileToSvgPages => {
-            let pages = snapshot.render_svg_pages()?;
-            Ok(SidecarResponse::RenderedPages { pages })
+        QueryInput::CompileToSvgPages => rendered_svg_pages_response(snapshot),
+        QueryInput::RenderPngPage { page_index, ppi } => {
+            rendered_png_page_response(snapshot, page_index, ppi)
         }
         QueryInput::BibliographyEntries => {
             let bibliography_entries = snapshot.bibliography_entries()?;
@@ -796,9 +795,9 @@ impl ServeSession {
             QueryInput::ValidateWorkspace => {
                 unreachable!("workspace validation is resolved before the query match")
             }
-            QueryInput::CompileToSvgPages => {
-                let pages = self.render_current_svg_pages()?;
-                Ok(SidecarResponse::RenderedPages { pages })
+            QueryInput::CompileToSvgPages => rendered_svg_pages_response(self.current_snapshot()?),
+            QueryInput::RenderPngPage { page_index, ppi } => {
+                rendered_png_page_response(self.current_snapshot()?, page_index, ppi)
             }
             QueryInput::CompileToIncrementalSvgFrame {
                 full,
@@ -965,11 +964,6 @@ impl ServeSession {
         }
 
         Ok(self.snapshot.as_ref().expect("snapshot should exist"))
-    }
-
-    fn render_current_svg_pages(&mut self) -> Result<Vec<RenderedSvgPage>, Box<dyn Error>> {
-        let snapshot = self.current_snapshot()?;
-        Ok(snapshot.render_svg_pages()?)
     }
 
     fn render_current_incremental_svg_frame(

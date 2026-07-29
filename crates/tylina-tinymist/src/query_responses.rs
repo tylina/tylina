@@ -38,6 +38,24 @@ pub(super) fn workspace_validation_response<E: std::fmt::Display>(
     }
 }
 
+pub(super) fn rendered_svg_pages_response(
+    snapshot: &CompiledMappingSnapshot,
+) -> Result<SidecarResponse, Box<dyn Error>> {
+    Ok(SidecarResponse::RenderedPages {
+        pages: snapshot.render_svg_pages()?,
+    })
+}
+
+pub(super) fn rendered_png_page_response(
+    snapshot: &CompiledMappingSnapshot,
+    page_index: usize,
+    ppi: f64,
+) -> Result<SidecarResponse, Box<dyn Error>> {
+    Ok(SidecarResponse::RenderedPngPage {
+        png_page: snapshot.render_png_page(page_index, ppi)?,
+    })
+}
+
 pub(super) fn prepare_source_edit_response(
     source: &str,
     start_offset: usize,

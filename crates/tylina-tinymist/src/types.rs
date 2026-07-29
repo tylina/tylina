@@ -64,6 +64,17 @@ pub struct RenderedSvgPage {
     pub svg: String,
 }
 
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RenderedPngPage {
+    pub page_index: usize,
+    pub page_size: PageSize,
+    pub pixel_width: u32,
+    pub pixel_height: u32,
+    pub ppi: f64,
+    pub png_base64: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BibliographyEntry {

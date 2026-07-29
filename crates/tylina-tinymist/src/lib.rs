@@ -70,6 +70,7 @@ pub use types::*;
 pub use workspace::MemoryWorkspace;
 pub use world::{TylinaCompilerFeat, TylinaPathAccess};
 
+use base64::{Engine as _, engine::general_purpose::STANDARD};
 use document::{
     block_equation_target_range_for_node, collapsed_source_range,
     document_deletion_target_for_context,
@@ -101,6 +102,10 @@ use typst::{
     syntax::{FileId, LinkedNode, SyntaxKind, is_valid_label_literal_id},
 };
 use typst_svg::SvgOptions;
+
+const MIN_PNG_PPI: f64 = 36.0;
+const MAX_PNG_PPI: f64 = 288.0;
+const MAX_PNG_PIXELS: u64 = 16_000_000;
 
 #[derive(Debug)]
 struct SpanResolution {
@@ -138,6 +143,57 @@ impl CompiledMappingSnapshot {
                 svg: typst_svg::svg(page, &options),
             })
             .collect())
+    }
+
+    pub fn render_png_page(
+        &self,
+        page_index: usize,
+        ppi: f64,
+    ) -> Result<RenderedPngPage, SourceMappingError> {
+        if !ppi.is_finite() || !(MIN_PNG_PPI..=MAX_PNG_PPI).contains(&ppi) {
+            return Err(SourceMappingError::new(format!(
+                "PNG render PPI must be between {MIN_PNG_PPI:.0} and {MAX_PNG_PPI:.0}"
+            )));
+        }
+
+        let doc = self.paged_document()?;
+        let page = doc.pages().get(page_index).ok_or_else(|| {
+            SourceMappingError::new(format!(
+                "page index {page_index} is out of range for {} pages",
+                doc.pages().len()
+            ))
+        })?;
+        let page_size = PageSize {
+            width: page.frame.width().to_pt(),
+            height: page.frame.height().to_pt(),
+        };
+        let pixel_per_pt = (ppi / 72.0) as f32;
+        let pixel_width = (pixel_per_pt * page_size.width as f32).round().max(1.0) as u32;
+        let pixel_height = (pixel_per_pt * page_size.height as f32).round().max(1.0) as u32;
+        let pixel_count = u64::from(pixel_width) * u64::from(pixel_height);
+        if pixel_count > MAX_PNG_PIXELS {
+            return Err(SourceMappingError::new(format!(
+                "PNG render size {pixel_width}x{pixel_height} exceeds the {MAX_PNG_PIXELS} pixel limit"
+            )));
+        }
+
+        let options = typst_render::RenderOptions {
+            pixel_per_pt: (ppi / 72.0).into(),
+            ..Default::default()
+        };
+        let pixmap = typst_render::render(page, &options);
+        let png = pixmap
+            .encode_png()
+            .map_err(|err| SourceMappingError::new(format!("failed to encode PNG: {err}")))?;
+
+        Ok(RenderedPngPage {
+            page_index,
+            page_size,
+            pixel_width: pixmap.width(),
+            pixel_height: pixmap.height(),
+            ppi,
+            png_base64: STANDARD.encode(png),
+        })
     }
 
     pub fn bibliography_entries(&self) -> Result<Vec<BibliographyEntry>, SourceMappingError> {
