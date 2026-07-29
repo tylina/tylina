@@ -92,6 +92,38 @@ describe('workspace agent service', () => {
     expect(fixture.createRuntime).toHaveBeenCalledOnce()
   })
 
+  test('projects native Draft tool locations onto the session workspace', async () => {
+    const draftsDirPath = await mkdtemp(join(tmpdir(), 'tylina-agent-drafts-'))
+    const fixture = createFixture({ draftsDirPath })
+    const workspaceRootPath = '/drafts/draft-1'
+    const descriptor = await fixture.service.create(fixture.owner, {
+      workspaceRootPath
+    })
+
+    fixture.callbacks.onUpdate({
+      sessionUpdate: 'tool_call',
+      toolCallId: 'edit-main',
+      title: 'Editing files',
+      kind: 'edit',
+      status: 'in_progress',
+      locations: [{
+        path: join(descriptor.cwd, 'main.typ'),
+        line: 1
+      }]
+    })
+
+    expect(readEvents(fixture.owner)).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        type: 'tool-call',
+        toolCallId: 'edit-main',
+        locations: [{
+          path: '/drafts/draft-1/main.typ',
+          line: 1
+        }]
+      })
+    ]))
+  })
+
   test('passes validated selection attachments without echoing source to events', async () => {
     const fixture = createFixture()
     const descriptor = await fixture.service.create(fixture.owner, {
@@ -919,9 +951,11 @@ function createFixture({
     restoration: 'new' as const,
     configOptions: [],
     source: 'none' as const
-  }))
+  })),
+  draftsDirPath
 }: {
   startSession?: ReturnType<typeof vi.fn<AcpRuntime['startSession']>>
+  draftsDirPath?: string
 } = {}) {
   let callbacks!: AcpRuntimeCallbacks
   const prompt = deferred<'end_turn'>()
@@ -1001,7 +1035,8 @@ function createFixture({
           launchHint: null
         }]
       }),
-      homePath: tmpdir()
+      homePath: tmpdir(),
+      draftsDirPath
     })
   }
 }

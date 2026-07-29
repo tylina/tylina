@@ -16,7 +16,8 @@ import {
   normalizeWorkspaceAgentEventId
 } from './event-values'
 import {
-  normalizeWorkspaceAgentToolLocations
+  normalizeWorkspaceAgentToolLocations,
+  type WorkspaceAgentToolLocationContext
 } from './tool-locations'
 import {
   projectWorkspaceAgentUsage
@@ -43,7 +44,8 @@ export interface WorkspaceAgentSessionUpdateTarget {
 
 export function handleWorkspaceAgentSessionUpdate(
   update: SessionUpdate,
-  target: WorkspaceAgentSessionUpdateTarget
+  target: WorkspaceAgentSessionUpdateTarget,
+  toolLocationContext?: WorkspaceAgentToolLocationContext
 ): void {
   switch (update.sessionUpdate) {
     case 'user_message_chunk':
@@ -71,7 +73,8 @@ export function handleWorkspaceAgentSessionUpdate(
         status: update.status ?? null,
         locations: normalizeWorkspaceAgentToolLocations(
           update.locations,
-          update.content
+          update.content,
+          toolLocationContext
         )
       })
       return

@@ -195,6 +195,10 @@ renderer 不能提交任意历史 id，也不能把关闭 live session 等同于
 ACP `session/update` 在 main 被收窄为正文/思考文本、计划、usage、
 available commands、工具 title/kind/status/location 和 session 状态；
 raw input、raw output、完整 diff bytes 与协议扩展 metadata 不跨 renderer boundary。
+Agent 返回的相对路径或位于 session native cwd 内的工具 location，
+由 main 映射到该 session 的 canonical workspace root；
+Draft 因而始终向 renderer 暴露虚拟路径，workspace 外部路径保持原身份。
+Renderer 不能按 basename、显示名称或平台路径形状重新匹配工具 location。
 Permission 只接受当前 session、当前 request 和 Agent 实际提供的 option id；
 取消 turn 或关闭 session 必须返回 ACP `cancelled`，不能留下悬空 request。
 

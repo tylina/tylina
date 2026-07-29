@@ -646,23 +646,30 @@ export function createWorkspaceAgentService({
       onUpdate(update) {
         const session = getCurrentSession()
         if (!session) return
-        handleWorkspaceAgentSessionUpdate(update, {
-          send: (event) => sendEvent(session, event),
-          setTitle: (title) => {
-            session.descriptor.title = title || session.descriptor.agentName
-            sendEvent(session, { type: 'session-info', title })
+        handleWorkspaceAgentSessionUpdate(
+          update,
+          {
+            send: (event) => sendEvent(session, event),
+            setTitle: (title) => {
+              session.descriptor.title = title || session.descriptor.agentName
+              sendEvent(session, { type: 'session-info', title })
+            },
+            setConfigOptions: (options) =>
+              updateSessionConfigOptions(session, options, true),
+            setCommands: (commands) => {
+              session.descriptor.commands = commands
+              sendEvent(session, { type: 'commands', commands })
+            },
+            setUsage: (usage) => {
+              session.descriptor.usage = usage
+              sendEvent(session, { type: 'usage', usage })
+            }
           },
-          setConfigOptions: (options) =>
-            updateSessionConfigOptions(session, options, true),
-          setCommands: (commands) => {
-            session.descriptor.commands = commands
-            sendEvent(session, { type: 'commands', commands })
-          },
-          setUsage: (usage) => {
-            session.descriptor.usage = usage
-            sendEvent(session, { type: 'usage', usage })
+          {
+            cwd: session.descriptor.cwd,
+            workspaceRootPath: session.descriptor.workspaceRootPath
           }
-        })
+        )
       },
       onUnexpectedExit(message) {
         const session = getCurrentSession()

@@ -103,7 +103,7 @@ agent({ name: 'tylina-resume-fixture' })
         title: '编辑 main.typ',
         kind: 'edit',
         status: 'pending',
-        locations: [{ path: 'main.typ', line: 1 }]
+        locations: [{ path: mainFilePath, line: 1 }]
       })
       const previousSource = await readFile(mainFilePath, 'utf8')
       await writeFile(
@@ -115,7 +115,7 @@ agent({ name: 'tylina-resume-fixture' })
         sessionUpdate: 'tool_call_update',
         toolCallId: 'fixture-edit',
         status: 'completed',
-        locations: [{ path: 'main.typ', line: 1 }]
+        locations: [{ path: mainFilePath, line: 1 }]
       })
     }
     await notify({
