@@ -353,9 +353,9 @@ export function WorkspaceAgentSurface({
   useEffect(() => {
     setIsAgentPickerOpen(false)
     setIsSkillPickerOpen(false)
-    if (activeSessionId) {
-      window.requestAnimationFrame(() => promptRef.current?.focus())
-    }
+  }, [activeSessionId])
+  useLayoutEffect(() => {
+    if (activeSessionId) promptRef.current?.focus()
   }, [activeSessionId])
 
   useLayoutEffect(() => {

@@ -33,6 +33,54 @@ afterEach(() => {
 })
 
 describe('workspace agent runtime', () => {
+  test('settles initial prompt focus before later frames can return to Document', async () => {
+    const fixture = createAgentApiFixture()
+    const documentInput = document.createElement('textarea')
+    documentInput.className = 'documentInputBridge'
+    const container = document.createElement('div')
+    document.body.append(documentInput, container)
+    documentInput.focus()
+    const root = createRoot(container)
+    roots.push(root)
+    const frameCallbacks: FrameRequestCallback[] = []
+    const requestAnimationFrame = vi.spyOn(window, 'requestAnimationFrame')
+      .mockImplementation((callback) => {
+        frameCallbacks.push(callback)
+        return frameCallbacks.length
+      })
+
+    try {
+      await act(async () => {
+        root.render(
+          <WorkspaceAgentSurface
+            api={fixture.api}
+            workspaceRootPath="/workspace"
+            isActive
+            isVisible
+            newConversationRequest={0}
+            onStatusChange={vi.fn()}
+          />
+        )
+        await flushAgentPromises()
+      })
+      await vi.waitFor(() => expect(fixture.api.create).toHaveBeenCalledOnce())
+
+      const prompt = container.querySelector(
+        '.workspaceAgentComposer textarea'
+      )
+      expect(document.activeElement).toBe(prompt)
+
+      documentInput.focus()
+      act(() => {
+        for (const callback of frameCallbacks.splice(0)) callback(performance.now())
+      })
+
+      expect(document.activeElement).toBe(documentInput)
+    } finally {
+      requestAnimationFrame.mockRestore()
+    }
+  })
+
   test('keeps automatic selection context removable and never auto-sends it', async () => {
     const fixture = createAgentApiFixture()
     const container = document.createElement('div')
