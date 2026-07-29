@@ -341,6 +341,12 @@ function AgentActivity({
     <details
       className="workspaceAgentActivity"
       data-status={isRunning ? 'running' : 'completed'}
+      open={isRunning || undefined}
+      onToggle={(event) => {
+        if (isRunning && !event.currentTarget.open) {
+          event.currentTarget.open = true
+        }
+      }}
     >
       <summary>
         <span className="workspaceAgentActivityIcon" aria-hidden="true">

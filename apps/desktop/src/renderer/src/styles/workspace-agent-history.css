@@ -127,8 +127,7 @@
 }
 
 .workspaceAgentSessionHistoryOpenButton:focus-visible,
-.workspaceAgentSessionHistory button:focus-visible,
-.workspaceAgentSessionHistory input:focus-visible {
+.workspaceAgentSessionHistory button:focus-visible {
   outline: 1px solid var(--tylina-border-focus);
   outline-offset: -1px;
 }

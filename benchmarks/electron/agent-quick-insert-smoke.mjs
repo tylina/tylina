@@ -47,6 +47,7 @@ const paletteScreenshotPath = `${screenshotPrefix}-palette.png`
 const agentScreenshotPath = `${screenshotPrefix}-agent.png`
 const transcriptScreenshotPath = `${screenshotPrefix}-transcript.png`
 const sessionsScreenshotPath = `${screenshotPrefix}-sessions.png`
+const sessionHistoryScreenshotPath = `${screenshotPrefix}-session-history.png`
 const usageScreenshotPath = `${screenshotPrefix}-usage.png`
 const historyScreenshotPath = `${screenshotPrefix}-history.png`
 await writeConfiguredAgent(userDataPath)
@@ -292,6 +293,13 @@ try {
   )
   await waitForCdpValue(
     client,
+    `Boolean(document.querySelector(
+      '.workspaceAgentActivity[data-status="running"][open]'
+    ))`,
+    { timeoutMs: 5_000, description: 'the expanded running Agent process' }
+  )
+  await waitForCdpValue(
+    client,
     `(() => {
       const activity = document.querySelector('.workspaceAgentActivity')
       const markdown = document.querySelector(
@@ -453,6 +461,36 @@ try {
   await captureScreenshot(client, sessionsScreenshotPath)
   await evaluateCdp(
     client,
+    `document.querySelector(
+      '.workspaceAgentSessionHistoryOpenButton'
+    )?.click()`
+  )
+  await waitForCdpValue(
+    client,
+    `document.activeElement?.matches(
+      '.workspaceAgentSessionHistorySearch input'
+    ) === true`,
+    { timeoutMs: 5_000, description: 'the focused session-history search' }
+  )
+  const sessionHistoryLayout = await evaluateCdp(client, `(() => {
+    const search = document.querySelector(
+      '.workspaceAgentSessionHistorySearch'
+    )
+    const input = search?.querySelector('input')
+    const searchStyle = search ? getComputedStyle(search) : null
+    const inputStyle = input ? getComputedStyle(input) : null
+    return {
+      inputFocused: document.activeElement === input,
+      inputOutlineStyle: inputStyle?.outlineStyle ?? null,
+      inputOutlineWidth: inputStyle?.outlineWidth ?? null,
+      searchBoxShadow: searchStyle?.boxShadow ?? null,
+      overflowX: search ? search.scrollWidth - search.clientWidth : null
+    }
+  })()`)
+  assertSessionHistoryLayout(sessionHistoryLayout)
+  await captureScreenshot(client, sessionHistoryScreenshotPath)
+  await evaluateCdp(
+    client,
     `document.querySelector('.workspaceAgentIdentity')?.click()`
   )
 
@@ -503,6 +541,7 @@ try {
     transcript: transcriptLayout,
     history: historyLayout,
     sessions: sessionMenuLayout,
+    sessionHistory: sessionHistoryLayout,
     usage: usageLayout,
     screenshots: {
       palette: paletteScreenshotPath,
@@ -510,6 +549,7 @@ try {
       transcript: transcriptScreenshotPath,
       history: historyScreenshotPath,
       sessions: sessionsScreenshotPath,
+      sessionHistory: sessionHistoryScreenshotPath,
       usage: usageScreenshotPath
     }
   }, null, 2))
@@ -642,6 +682,21 @@ function assertSessionMenuLayout(layout) {
   ) {
     throw new Error(
       `Unexpected recent Agent sessions: ${JSON.stringify(layout)}`
+    )
+  }
+}
+
+function assertSessionHistoryLayout(layout) {
+  if (
+    !layout.inputFocused ||
+    layout.inputOutlineStyle !== 'none' ||
+    layout.inputOutlineWidth !== '0px' ||
+    !layout.searchBoxShadow ||
+    layout.searchBoxShadow === 'none' ||
+    layout.overflowX > 1
+  ) {
+    throw new Error(
+      `Unexpected session-history focus ring: ${JSON.stringify(layout)}`
     )
   }
 }

@@ -104,11 +104,52 @@ describe('AgentTranscriptItem', () => {
 
     const activity = container.querySelector('.workspaceAgentActivity')
     expect(activity?.getAttribute('data-status')).toBe('running')
+    expect(activity).toHaveProperty('open', true)
     expect(activity?.querySelectorAll(
       '.workspaceAgentMarkdown[data-streaming="true"]'
     )).toHaveLength(1)
     expect(activity?.querySelector('.workspaceAgentActivityBody strong')).toBeNull()
     expect(activity?.textContent).toContain('**Partial reasoning')
+  })
+
+  test('closes an active process only after the Agent turn settles', () => {
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    roots.push(root)
+    const items = [
+      thought('thought-1', 'Inspecting the document'),
+      {
+        ...tool('tool-1', 'Compile main.typ'),
+        status: 'in_progress' as const
+      }
+    ]
+
+    act(() => {
+      root.render(
+        <AgentTranscript
+          status="running"
+          items={items}
+          onRespondPermission={vi.fn()}
+        />
+      )
+    })
+    expect(container.querySelector('details.workspaceAgentActivity'))
+      .toHaveProperty('open', true)
+
+    act(() => {
+      root.render(
+        <AgentTranscript
+          status="ready"
+          items={items.map((item) =>
+            item.type === 'tool' ? { ...item, status: 'completed' } : item
+          )}
+          onRespondPermission={vi.fn()}
+        />
+      )
+    })
+    expect(container.querySelector('details.workspaceAgentActivity'))
+      .toHaveProperty('open', false)
   })
 
   test('reviews completed mutating tool calls through Workspace History', () => {

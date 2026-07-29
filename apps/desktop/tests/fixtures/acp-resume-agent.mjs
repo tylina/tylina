@@ -87,6 +87,9 @@ agent({ name: 'tylina-resume-fixture' })
       status: 'pending',
       locations: [{ path: '/workspace/main.typ' }]
     })
+    if (process.env.TYLINA_ACP_FIXTURE_EDIT === '1') {
+      await new Promise((resolveDelay) => setTimeout(resolveDelay, 600))
+    }
     await notify({
       sessionUpdate: 'tool_call_update',
       toolCallId: 'fixture-read',
