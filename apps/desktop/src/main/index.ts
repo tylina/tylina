@@ -188,7 +188,7 @@ const workspaceAgentMcpService = createWorkspaceAgentMcpService({
   createBuiltInServer: ({ cwd, mainFilePath }) =>
     createTylinaMcpServerDefinition({
       executablePath: process.execPath,
-      entrypointPath: join(__dirname, 'tylina-mcp.js'),
+      entrypointPath: join(import.meta.dirname, 'tylina-mcp.js'),
       rootPath: cwd,
       mainFilePath,
       sidecar: sidecarProcessOptions
@@ -215,8 +215,8 @@ const workspaceAgentService = createWorkspaceAgentService({
 })
 const presenterService = createPresenterService({
   isDev,
-  preloadPath: join(__dirname, '../preload/presenter.mjs'),
-  rendererHtmlPath: join(__dirname, '../renderer/presenter.html'),
+  preloadPath: join(import.meta.dirname, '../preload/presenter.mjs'),
+  rendererHtmlPath: join(import.meta.dirname, '../renderer/presenter.html'),
   rendererUrl: process.env.ELECTRON_RENDERER_URL
 })
 let editorWindow: BrowserWindow | null = null
@@ -486,8 +486,8 @@ ipcMain.handle(
 function createWindow(): void {
   const window = createMainWindow({
     isDev,
-    preloadPath: join(__dirname, '../preload/index.mjs'),
-    rendererHtmlPath: join(__dirname, '../renderer/index.html'),
+    preloadPath: join(import.meta.dirname, '../preload/index.mjs'),
+    rendererHtmlPath: join(import.meta.dirname, '../renderer/index.html'),
     rendererUrl: process.env.ELECTRON_RENDERER_URL,
     sourceEditorLanguageService
   })

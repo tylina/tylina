@@ -3,6 +3,8 @@ import { resolve } from 'node:path'
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
 import react from '@vitejs/plugin-react'
 
+import { createDesktopMainEntryContractPlugin } from './build-config/main-entry-contract'
+
 interface DesktopPackageManifest {
   dependencies?: Record<string, string>
 }
@@ -33,6 +35,7 @@ if (!typstVersion) {
 
 export default defineConfig({
   main: {
+    plugins: [createDesktopMainEntryContractPlugin()],
     build: {
       externalizeDeps: false,
       rollupOptions: {
