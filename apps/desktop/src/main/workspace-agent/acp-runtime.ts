@@ -19,6 +19,8 @@ import {
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { Readable, Writable } from 'node:stream'
 
+import { ensureChildProcessExit } from './child-process-lifecycle'
+
 const START_TIMEOUT_MS = 20_000
 const CLOSE_TIMEOUT_MS = 2_000
 const MAX_STDERR_LENGTH = 16 * 1024
@@ -395,7 +397,7 @@ export async function createAcpRuntime({
           ).catch(() => undefined)
         }
         connection.close()
-        if (child.exitCode === null && child.signalCode === null) child.kill()
+        await ensureChildProcessExit(child)
       }
     }
 
@@ -415,7 +417,7 @@ export async function createAcpRuntime({
   } catch (error) {
     isClosed = true
     connection.close()
-    if (child.exitCode === null && child.signalCode === null) child.kill()
+    await ensureChildProcessExit(child).catch(() => undefined)
     throw error
   }
 }

@@ -14,25 +14,34 @@ export class ApplicationWindowLifecycle {
   readonly #app: App
   readonly #ipcMain: IpcMain
   readonly #getWindow: () => BrowserWindow | null
+  readonly #prepareToQuit: () => Promise<void>
+  readonly #onQuitPreparationError: ((error: unknown) => void) | undefined
   readonly #pendingOpenPaths: string[] = []
   #rendererReady = false
   #approvedWindow: BrowserWindow | null = null
   #pendingClose: { id: number; window: BrowserWindow; quit: boolean } | null = null
+  #quitPreparationPromise: Promise<void> | null = null
   #nextCloseId = 1
   #quitApproved = false
 
   constructor({
     app,
     ipcMain,
-    getWindow
+    getWindow,
+    prepareToQuit = async () => undefined,
+    onQuitPreparationError
   }: {
     app: App
     ipcMain: IpcMain
     getWindow(): BrowserWindow | null
+    prepareToQuit?(): Promise<void>
+    onQuitPreparationError?(error: unknown): void
   }) {
     this.#app = app
     this.#ipcMain = ipcMain
     this.#getWindow = getWindow
+    this.#prepareToQuit = prepareToQuit
+    this.#onQuitPreparationError = onQuitPreparationError
   }
 
   register(): void {
@@ -48,8 +57,7 @@ export class ApplicationWindowLifecycle {
         this.#pendingClose = null
         if (ready !== true) return
         if (pending.quit) {
-          this.#quitApproved = true
-          this.#app.quit()
+          this.#prepareAndApproveQuit()
           return
         }
         this.#approvedWindow = pending.window
@@ -64,9 +72,13 @@ export class ApplicationWindowLifecycle {
     })
     this.#app.on('before-quit', (event) => {
       if (this.#quitApproved) return
-      const window = this.#getWindow()
-      if (!window || !this.#canRequestRendererClose(window)) return
       event.preventDefault()
+      if (this.#quitPreparationPromise) return
+      const window = this.#getWindow()
+      if (!window || !this.#canRequestRendererClose(window)) {
+        this.#prepareAndApproveQuit()
+        return
+      }
       this.#requestClose(window, true)
     })
   }
@@ -90,8 +102,7 @@ export class ApplicationWindowLifecycle {
       if (!pending || pending.window !== window) return
       this.#pendingClose = null
       if (pending.quit) {
-        this.#quitApproved = true
-        this.#app.quit()
+        this.#prepareAndApproveQuit()
         return
       }
       this.#approvedWindow = window
@@ -138,5 +149,23 @@ export class ApplicationWindowLifecycle {
     for (const path of this.#pendingOpenPaths.splice(0)) {
       window.webContents.send(APPLICATION_LIFECYCLE_CHANNELS.openTypstPath, path)
     }
+  }
+
+  #prepareAndApproveQuit(): void {
+    if (this.#quitPreparationPromise) return
+    const preparation = Promise.resolve().then(() => this.#prepareToQuit())
+    this.#quitPreparationPromise = preparation
+    void preparation
+      .catch((error) => {
+        try {
+          this.#onQuitPreparationError?.(error)
+        } catch {
+          // A reporter cannot leave the application stuck during shutdown.
+        }
+      })
+      .then(() => {
+        this.#quitApproved = true
+        this.#app.quit()
+      })
   }
 }

@@ -99,9 +99,13 @@ describe('application window lifecycle', () => {
     expect(window.close).toHaveBeenCalledOnce()
   })
 
-  test('allows the app to close its window after quit durability is approved', () => {
+  test('waits for main-process cleanup after quit durability is approved', async () => {
     const app = Object.assign(new EventEmitter(), { quit: vi.fn() })
     const ipcMain = new EventEmitter()
+    let resolvePreparation!: () => void
+    const prepareToQuit = vi.fn(() => new Promise<void>((resolve) => {
+      resolvePreparation = resolve
+    }))
     const webContents = Object.assign(new EventEmitter(), {
       isCrashed: vi.fn(() => false),
       isDestroyed: vi.fn(() => false),
@@ -119,7 +123,8 @@ describe('application window lifecycle', () => {
     const lifecycle = new ApplicationWindowLifecycle({
       app: app as unknown as App,
       ipcMain: ipcMain as unknown as IpcMain,
-      getWindow: () => window as unknown as BrowserWindow
+      getWindow: () => window as unknown as BrowserWindow,
+      prepareToQuit
     })
     lifecycle.register()
     lifecycle.attachWindow(window as unknown as BrowserWindow)
@@ -139,12 +144,41 @@ describe('application window lifecycle', () => {
       requestId,
       true
     )
-    expect(app.quit).toHaveBeenCalledOnce()
+    await vi.waitFor(() => expect(prepareToQuit).toHaveBeenCalledOnce())
+    expect(app.quit).not.toHaveBeenCalled()
+
+    const repeatedBeforeQuitEvent = { preventDefault: vi.fn() }
+    app.emit('before-quit', repeatedBeforeQuitEvent)
+    expect(repeatedBeforeQuitEvent.preventDefault).toHaveBeenCalledOnce()
+    expect(prepareToQuit).toHaveBeenCalledOnce()
+
+    resolvePreparation()
+    await vi.waitFor(() => expect(app.quit).toHaveBeenCalledOnce())
 
     const closeEvent = { preventDefault: vi.fn() }
     window.emit('close', closeEvent)
 
     expect(closeEvent.preventDefault).not.toHaveBeenCalled()
     expect(webContents.send).toHaveBeenCalledTimes(1)
+  })
+
+  test('prepares app quit even when no renderer can answer durability IPC', async () => {
+    const app = Object.assign(new EventEmitter(), { quit: vi.fn() })
+    const ipcMain = new EventEmitter()
+    const prepareToQuit = vi.fn(async () => undefined)
+    const lifecycle = new ApplicationWindowLifecycle({
+      app: app as unknown as App,
+      ipcMain: ipcMain as unknown as IpcMain,
+      getWindow: () => null,
+      prepareToQuit
+    })
+    lifecycle.register()
+
+    const beforeQuitEvent = { preventDefault: vi.fn() }
+    app.emit('before-quit', beforeQuitEvent)
+
+    expect(beforeQuitEvent.preventDefault).toHaveBeenCalledOnce()
+    await vi.waitFor(() => expect(app.quit).toHaveBeenCalledOnce())
+    expect(prepareToQuit).toHaveBeenCalledOnce()
   })
 })

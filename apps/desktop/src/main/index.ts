@@ -237,7 +237,11 @@ let applicationMenuFileState: ApplicationMenuFileState = {
 const applicationWindowLifecycle = new ApplicationWindowLifecycle({
   app,
   ipcMain,
-  getWindow: () => editorWindow
+  getWindow: () => editorWindow,
+  prepareToQuit: () => workspaceAgentService.dispose(),
+  onQuitPreparationError: (error) => {
+    console.error('Failed to close Agent sessions before app quit', error)
+  }
 })
 
 if (hasSingleInstanceLock) {
@@ -518,7 +522,6 @@ app.on('window-all-closed', () => {
 app.on('will-quit', () => {
   workspacePersistenceService.dispose()
   workspaceTerminalService.dispose()
-  void workspaceAgentService.dispose()
   presenterService.dispose()
   sourceEditorLanguageService.dispose?.()
   templateLanguageService.dispose?.()
