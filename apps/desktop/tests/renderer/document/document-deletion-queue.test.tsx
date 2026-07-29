@@ -34,67 +34,71 @@ afterEach(() => {
 })
 
 describe('Document deletion command queue', () => {
-  test('deletes a provider-confirmed paragraph break as one Backspace history step', async () => {
-    const source = 'Alpha.\n\nBeta.'
-    const paragraphBreakStart = source.indexOf('\n')
-    const caret = source.indexOf('Beta')
-    const initialState = applySelectedSourceRange(
-      applyRenderedSvgPages(createInitialEditorState(source), [
-        {
-          pageIndex: 0,
-          pageSize: { width: 100, height: 100 },
-          svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" />'
-        }
-      ]),
-      sourceRange(caret)
-    )
-    const stateRef = { current: initialState }
-    runtime = new EditorSourceRuntime({ workspace: initialState.workspace })
-    const sourceCommands = new DocumentSourceCommands({
-      repository: () => runtime!.repository,
-      getState: () => stateRef.current,
-      setState(update) {
-        stateRef.current = update(stateRef.current)
-      }
-    })
-    const validateWorkspace = vi.fn().mockResolvedValue({ valid: true })
-    let controller: DocumentTargetResolutionController | null = null
-    const container = document.createElement('div')
-    root = createRoot(container)
-
-    await act(async () => {
-      root?.render(
-        <DeletionControllerHarness
-          stateRef={stateRef}
-          sourceCommands={sourceCommands}
-          documentIntelligence={{
-            documentTargetForSourceOffset: vi.fn().mockResolvedValue({
-              kind: 'text',
-              range: sourceRangeBetween(paragraphBreakStart, caret)
-            }),
-            labelAttachTargetForSourceOffset: vi.fn(),
-            validateWorkspace,
-            renderedSelectionBoxesForSourceRange: vi.fn().mockResolvedValue([])
-          } as unknown as TylinaApi['documentIntelligence']}
-          onController={(nextController) => {
-            controller = nextController
-          }}
-        />
+  test.each(['backspace', 'delete'] as const)(
+    'deletes a provider-confirmed paragraph break as one %s history step',
+    async (direction) => {
+      const source = 'Alpha.\n\nBeta.'
+      const paragraphBreakStart = source.indexOf('\n')
+      const paragraphBreakEnd = source.indexOf('Beta')
+      const caret = direction === 'backspace' ? paragraphBreakEnd : paragraphBreakStart
+      const initialState = applySelectedSourceRange(
+        applyRenderedSvgPages(createInitialEditorState(source), [
+          {
+            pageIndex: 0,
+            pageSize: { width: 100, height: 100 },
+            svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" />'
+          }
+        ]),
+        sourceRange(caret)
       )
-    })
+      const stateRef = { current: initialState }
+      runtime = new EditorSourceRuntime({ workspace: initialState.workspace })
+      const sourceCommands = new DocumentSourceCommands({
+        repository: () => runtime!.repository,
+        getState: () => stateRef.current,
+        setState(update) {
+          stateRef.current = update(stateRef.current)
+        }
+      })
+      const validateWorkspace = vi.fn().mockResolvedValue({ valid: true })
+      let controller: DocumentTargetResolutionController | null = null
+      const container = document.createElement('div')
+      root = createRoot(container)
 
-    const activeController = controller as DocumentTargetResolutionController | null
-    if (!activeController) throw new Error('deletion controller did not render')
-    activeController.resolveDocumentDeletion('backspace')
+      await act(async () => {
+        root?.render(
+          <DeletionControllerHarness
+            stateRef={stateRef}
+            sourceCommands={sourceCommands}
+            documentIntelligence={{
+              documentTargetForSourceOffset: vi.fn().mockResolvedValue({
+                kind: 'text',
+                range: sourceRangeBetween(paragraphBreakStart, paragraphBreakEnd)
+              }),
+              labelAttachTargetForSourceOffset: vi.fn(),
+              validateWorkspace,
+              renderedSelectionBoxesForSourceRange: vi.fn().mockResolvedValue([])
+            } as unknown as TylinaApi['documentIntelligence']}
+            onController={(nextController) => {
+              controller = nextController
+            }}
+          />
+        )
+      })
 
-    await vi.waitFor(() => {
-      expect(runtime!.repository.getModel('/untitled/main.typ').getValue()).toBe('Alpha.Beta.')
-    })
-    expect(validateWorkspace).toHaveBeenCalledOnce()
+      const activeController = controller as DocumentTargetResolutionController | null
+      if (!activeController) throw new Error('deletion controller did not render')
+      activeController.resolveDocumentDeletion(direction)
 
-    await runtime.repository.undo('/untitled/main.typ')
-    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe(source)
-  })
+      await vi.waitFor(() => {
+        expect(runtime!.repository.getModel('/untitled/main.typ').getValue()).toBe('Alpha.Beta.')
+      })
+      expect(validateWorkspace).toHaveBeenCalledOnce()
+
+      await runtime.repository.undo('/untitled/main.typ')
+      expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe(source)
+    }
+  )
 
   test('selects an empty term before Delete can remove its description separator', async () => {
     const source = '/ text:\nAfter.'

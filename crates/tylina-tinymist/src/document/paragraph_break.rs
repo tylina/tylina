@@ -138,30 +138,43 @@ pub(crate) fn document_paragraph_break_deletion_target(
     caret_offset: usize,
     context: DocumentTargetContext,
 ) -> Result<Option<DocumentTarget>, SourceMappingError> {
-    if context.selected_start_offset != context.selected_end_offset
-        || context.direction != DocumentTargetDirection::Left
-    {
+    if context.selected_start_offset != context.selected_end_offset {
         return Ok(None);
     }
 
-    let Some(paragraph_break) = root.leaf_at(caret_offset, Side::Before) else {
+    let side = match context.direction {
+        DocumentTargetDirection::Left => Side::Before,
+        DocumentTargetDirection::Right => Side::After,
+        DocumentTargetDirection::Up | DocumentTargetDirection::Down => return Ok(None),
+    };
+    let Some(paragraph_break) = root.leaf_at(caret_offset, side) else {
         return Ok(None);
     };
     let range = paragraph_break.range();
-    if paragraph_break.kind() != SyntaxKind::Parbreak
-        || range.start >= caret_offset
-        || caret_offset > range.end
-    {
+    let owns_caret = match context.direction {
+        DocumentTargetDirection::Left => range.start < caret_offset && caret_offset <= range.end,
+        DocumentTargetDirection::Right => range.start <= caret_offset && caret_offset < range.end,
+        DocumentTargetDirection::Up | DocumentTargetDirection::Down => false,
+    };
+    if paragraph_break.kind() != SyntaxKind::Parbreak || !owns_caret {
         return Ok(None);
     }
-    let deletion_start = paragraph_break_deletion_start(source.text(), range.start, caret_offset);
+    let deletion_range = match context.direction {
+        DocumentTargetDirection::Left => {
+            paragraph_break_deletion_start(source.text(), range.start, caret_offset)..caret_offset
+        }
+        DocumentTargetDirection::Right => {
+            caret_offset..paragraph_break_deletion_end(source.text(), caret_offset, range.end)
+        }
+        DocumentTargetDirection::Up | DocumentTargetDirection::Down => unreachable!(),
+    };
 
     Ok(Some(DocumentTarget {
         kind: DocumentTargetKind::Text,
         range: SourceRange {
             file_path: file_path.to_owned(),
-            start: position_for_offset(source, file_path, deletion_start)?,
-            end: position_for_offset(source, file_path, caret_offset)?,
+            start: position_for_offset(source, file_path, deletion_range.start)?,
+            end: position_for_offset(source, file_path, deletion_range.end)?,
         },
         paired: None,
         open_ended: false,
@@ -174,11 +187,40 @@ fn paragraph_break_deletion_start(
     paragraph_break_start: usize,
     caret_offset: usize,
 ) -> usize {
-    let Some(prefix) = source.get(paragraph_break_start..caret_offset) else {
+    let newline_ends = newline_end_offsets(source, paragraph_break_start, caret_offset);
+    if newline_ends.is_empty() {
         return paragraph_break_start;
+    }
+    if newline_ends.len() <= 2 {
+        return paragraph_break_start;
+    }
+
+    // Typst greedily owns every adjacent blank source line as one Parbreak.
+    // Preserve the earlier complete break and expose at most the trailing
+    // two newline boundaries so consecutive default Enter edits remain reachable.
+    let preserved_newline_count = newline_ends.len().saturating_sub(2).max(2);
+    newline_ends[preserved_newline_count - 1]
+}
+
+fn paragraph_break_deletion_end(
+    source: &str,
+    caret_offset: usize,
+    paragraph_break_end: usize,
+) -> usize {
+    let newline_ends = newline_end_offsets(source, caret_offset, paragraph_break_end);
+    if newline_ends.len() <= 2 {
+        return paragraph_break_end;
+    }
+
+    newline_ends[1]
+}
+
+fn newline_end_offsets(source: &str, start: usize, end: usize) -> Vec<usize> {
+    let Some(text) = source.get(start..end) else {
+        return Vec::new();
     };
     let mut newline_ends = Vec::new();
-    let mut characters = prefix.char_indices().peekable();
+    let mut characters = text.char_indices().peekable();
     while let Some((offset, character)) = characters.next() {
         if !is_newline(character) {
             continue;
@@ -191,16 +233,7 @@ fn paragraph_break_deletion_start(
             characters.next();
             end = next_offset + '\n'.len_utf8();
         }
-        newline_ends.push(paragraph_break_start + end);
+        newline_ends.push(start + end);
     }
-
-    if newline_ends.len() <= 2 {
-        return paragraph_break_start;
-    }
-
-    // Typst greedily owns every adjacent blank source line as one Parbreak.
-    // Preserve the earlier complete break and expose at most the trailing
-    // two newline boundaries so consecutive default Enter edits remain reachable.
-    let preserved_newline_count = newline_ends.len().saturating_sub(2).max(2);
-    newline_ends[preserved_newline_count - 1]
+    newline_ends
 }

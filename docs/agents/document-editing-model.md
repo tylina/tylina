@@ -624,6 +624,8 @@ Provider/sidecar 最终不可用时同样不能删除，并显示错误。
 - 删除相邻可见文本；
 - Primary+Backspace 按 word granularity 删除；
 - 行首/行尾合并遵守 Document target，不直接跨 invisible source；
+- caret 位于完整 paragraph break 后按 Backspace，或位于其前按 Delete 时，
+  都删除相邻的完整 break；CRLF 也作为同一个 source range；
 - Typst 把多个连续空段落归入同一个 `Parbreak` 时，provider 只返回 caret 相邻的一个段落槽；
   单独的完整 paragraph break 仍作为一次删除；
 - 删除后若落到无 glyph 的合法位置，重新解析 target，最后才进入 placeholder。
