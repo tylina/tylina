@@ -158,10 +158,16 @@ Prompt composer 是第一阶段的核心体验，不是普通的纯文本输入�
 - 默认附带当前 workspace、main file 和 active file 的可见摘要。
 - 附加 Document 或 Source selection。
 - 附加 semantic target、Node、diagnostic、History change 或 rendered page。
+- 产生 source-backed selection 时，自动显示可移除的 selection 附件。
+- 在 Nodes 中选择节点时，自动显示对应的 provider-backed semantic node 附件。
 - 从 Tylina 工作区树把文件、文件夹、图片和资源拖入 prompt。
 - 通过选择器补充工作区中的其它文件或资源。
 - Agent 支持时附加外部文件、图片、音频或其它内容。
 - 使用 `@` 或其它统一入口搜索可附加的上下文。
+
+自动出现的 selection 与 Node 附件只是 composer draft context，
+不能自动发送 prompt 或启动 Agent task。
+用户移除后，当前 draft 不应秘密重新附加同一上下文。
 
 从工作区拖入附件时：
 
@@ -208,6 +214,15 @@ Agent 可以根据当前文档推荐 Skill，
 
 用户自定义、团队共享、在线安装和复杂 Skill dependencies 属于后续能力。
 第一阶段先保证内置 Skills 可发现、可理解、可运行。
+内置 Skills 稳定后，再建设用户与 workspace 两级 Skills 管理，
+覆盖安装、启停、更新、来源与信任检查、配置和失败恢复。
+
+### 会话资料库
+
+基础会话切换与恢复稳定后，会话资料库应支持搜索、重命名、置顶、归档、
+按 workspace 分组和导出。
+列表需要区分正在后台运行、等待用户授权或输入、已完成、断开和可恢复状态，
+不能只用一条模糊的 active 标记表示所有情况。
 
 ### 示例与能力提示
 
@@ -356,8 +371,10 @@ Tylina MCP 的第一阶段提供：
 - 按需返回页面数量与尺寸摘要。
 
 这些能力只读最新的持久化文件，并随新建或恢复的 Agent session 一起启用。
-后续可以扩展结构化 diagnostics、页面视觉检查与 provider-backed document targets。
-修改 source、History 或 UI 的工具需要单独的权限与恢复设计。
+Tylina MCP 2.0 可以继续提供结构化 diagnostics、页面截图或视觉检查、
+document outline、provider-backed semantic targets 和 templates 列表等只读工具。
+未来的修改工具必须通过显式 permission、WorkspaceEdit、History 和 Visual Diff transaction，
+不能绕过编辑模型直接写 canonical source。
 
 ## 文档上下文与并发编辑
 
@@ -374,6 +391,12 @@ Document 可能同时持有更新的 canonical source。
 - Agent 运行时用户仍可输入，不锁死 Document。
 - Unlink/create、rename 和 atomic replace 能被现有文件同步正确接收。
 - External edit 动画不能拖慢 IME、selection 和增量 preview。
+- Streaming transcript 可以合并连续 message chunks，
+  但 status、permission 和 tool events 必须及时投影。
+- 隐藏的 Agent Dock 保持 session 运行，
+  但不继续执行 transcript Markdown 渲染或隐藏布局。
+- 超长回复默认只渲染有界的首尾窗口，并明确显示中间内容被隐藏；
+  bounded session state 仍用于恢复与后续消息。
 
 同步策略应复用 workspace persistence 与 external edit state，
 不能在 Agent 模块内建立第二套保存逻辑。
@@ -398,6 +421,8 @@ AI 能力至少保持以下责任分离：
 - Agent 与 Terminal 拥有独立生命周期。
 - Agent-specific compatibility 集中在 adapter boundary。
 - ACP v1 是当前稳定基线；其它版本只有在能力与兼容策略明确后采用。
+- 内置 stdio MCP 在 stdin EOF、SIGINT 或 SIGTERM 时必须关闭 server、
+  tools 与 sidecar，不能依赖上游 Agent 主动清理。
 
 这部分只定义边界，不固定目录和接口。
 实现开始后再把验证过的 contract 写入 architecture 文档。
@@ -414,6 +439,7 @@ Agent 能力至少同时考虑 macOS、Windows 和 Linux。
 - Packaged app 中的 adapter 与 native dependencies。
 - Settings、快捷键、Terminal + Agent 布局、IME、缩放和窗口恢复。
 - 系统凭据不可用时的安全退化。
+- 长 transcript streaming 期间的 Document 输入、selection、IME 和增量编译。
 
 平台差异集中在 platform boundary，
 不能散落 shell quoting、路径或 `process.platform` 特判。
