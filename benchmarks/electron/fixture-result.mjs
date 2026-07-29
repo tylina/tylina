@@ -20,7 +20,6 @@ export function createFixtureResult({
   dimensions,
   samples,
   viewportSamples,
-  toolSamples,
   mainSidecarSamples,
   tracePath,
   traceMetrics,
@@ -305,17 +304,6 @@ export function createFixtureResult({
       slidesModeArrowVisitedPages: createValueSummary(
         [viewportSamples.slidesModeArrowVisitedPages],
         'count'
-      ),
-      symbolPaletteReady: createDurationSummary([
-        toolSamples.symbolPicker.paletteReadyMs
-      ]),
-      symbolInsertionCanonicalAccept: createDurationSummary(
-        toolSamples.symbolPicker.insertions.map(
-          (sample) => sample.canonicalAcceptMs
-        )
-      ),
-      symbolInsertionPreview: createDurationSummary(
-        toolSamples.symbolPicker.insertions.map((sample) => sample.previewMs)
       ),
       inputEditorStateEvents: createValueSummary(
         insertSamples.map((sample) => sample.editorStateEvents),

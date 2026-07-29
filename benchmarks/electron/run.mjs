@@ -29,6 +29,11 @@ import {
   evaluateCdp,
   waitForCdpValue
 } from './cdp-client.mjs'
+import {
+  createAgentEditPerformanceResult,
+  formatAgentEditPerformanceSummary,
+  measureAgentEditPerformance
+} from './agent-edit-performance.mjs'
 import { verifyDocumentChromeLayout } from './chrome-layout.mjs'
 import {
   measurePointerDragSelection,
@@ -67,10 +72,10 @@ import {
   restoreDocumentAfterPaste
 } from './text-input-scenarios.mjs'
 import {
-  measureSymbolPaletteInsertions,
-  verifyDocumentCursorSemantics,
-  verifyFontBrowserQuickInsert
-} from './tool-interactions.mjs'
+  createSymbolPalettePerformanceResult,
+  measureSymbolPalettePerformance
+} from './symbol-palette-performance.mjs'
+import { verifyDocumentCursorSemantics } from './tool-interactions.mjs'
 import { materializeElectronFixtureWorkspace } from './workspace-fixture.mjs'
 
 const repoRootPath = getBenchmarkRepoRootPath()
@@ -80,6 +85,8 @@ const sampleCount = parseSampleCount(process.env.TYLINA_BENCH_SAMPLES, {
 })
 const profile = process.env.TYLINA_BENCH_PROFILE ?? 'release'
 const electronMode = process.env.TYLINA_BENCH_ELECTRON_MODE ?? 'preview'
+const agentEditBenchmarkEnabled =
+  process.env.TYLINA_BENCH_AGENT_EDIT === '1'
 if (electronMode !== 'dev' && electronMode !== 'preview') {
   throw new Error('The real Electron benchmark mode must be dev or preview')
 }
@@ -115,6 +122,15 @@ for (const fixture of fixtures) {
   printHumanResult(result)
   console.log(`${BENCHMARK_RESULT_PREFIX}${JSON.stringify(result)}`)
 }
+if (
+  !agentEditBenchmarkEnabled &&
+  !process.env.TYLINA_BENCH_FIXTURE?.trim()
+) {
+  console.log('[electron:symbol-palette] launch isolated empty Draft')
+  const result = await measureSymbolPaletteFixture()
+  printHumanResult(result)
+  console.log(`${BENCHMARK_RESULT_PREFIX}${JSON.stringify(result)}`)
+}
 
 async function measureFixture(fixture) {
   const temporaryRootPath = mkdtempSync(join(tmpdir(), 'tylina-electron-bench-'))
@@ -133,6 +149,9 @@ async function measureFixture(fixture) {
       userDataPath,
       workspacePath
     })
+  }
+  if (agentEditBenchmarkEnabled) {
+    seedPerformanceAgent(userDataPath)
   }
   const remoteDebuggingPort = await reserveLoopbackPort()
   const child = launchElectron({
@@ -207,16 +226,52 @@ async function measureFixture(fixture) {
       source: fixture.source
     })
     console.log(`[electron:${fixture.id}] edit target focused`)
-    await verifyFontBrowserQuickInsert(client)
-    console.log(`[electron:${fixture.id}] Fonts Quick Insert verified`)
-    await focusFixtureEditTarget(client, {
-      markerOffset: fixture.editOffset,
-      markerLength: fixture.editMarker.length,
-      workspaceRootPath: workspacePath,
-      mainFilePath,
-      source: fixture.source
-    })
     child.clearLog()
+    if (agentEditBenchmarkEnabled) {
+      if (tracePath) {
+        await startElectronTrace(client)
+        traceActive = true
+        console.log(`[electron:${fixture.id}] Agent A/B trace started`)
+      }
+      const measurement = await measureAgentEditPerformance({
+        client,
+        sampleCount,
+        focusEditTarget: () => focusFixtureEditTarget(client, {
+          markerOffset: fixture.editOffset,
+          markerLength: fixture.editMarker.length,
+          workspaceRootPath: workspacePath,
+          mainFilePath,
+          source: fixture.source
+        })
+      })
+      const dimensions = await evaluateCdp(client, `(() => ({
+        pages: document.querySelectorAll('.typst-page').length,
+        domElements:
+          document.querySelectorAll('.typstIncrementalSvgRoot svg *').length,
+        chromiumUserAgent: navigator.userAgent
+      }))()`)
+      let traceMetrics = {}
+      if (tracePath) {
+        await stopElectronTrace(client, tracePath)
+        traceActive = false
+        traceMetrics = readElectronTraceMetrics(tracePath)
+        console.log(`[electron:${fixture.id}] trace saved: ${tracePath}`)
+      }
+      return createAgentEditPerformanceResult({
+        fixture,
+        browserVersion,
+        dimensions,
+        measurement,
+        traceMetrics,
+        tracePath,
+        environment: {
+          repoRootPath,
+          electronMode,
+          profile,
+          sampleCount
+        }
+      })
+    }
     if (tracePath) {
       await startElectronTrace(client)
       traceActive = true
@@ -369,34 +424,6 @@ async function measureFixture(fixture) {
       screenshotDirectory
     })
     mainSidecarSamples.push(...drainSidecarPerformanceSamples(child))
-    console.log(`[electron:${fixture.id}] Symbol Picker insertions`)
-    await evaluateCdp(client, `(() => {
-      const surface = document.querySelector('.documentSurface')
-      if (!surface) throw new Error('Missing Document viewport before Symbol Picker')
-      surface.scrollTop = 0
-    })()`)
-    await waitForCdpValue(
-      client,
-      `document.querySelector(
-        '.typst-page:first-of-type'
-      )?.checkVisibility({ contentVisibilityAuto: true }) === true`,
-      {
-        timeoutMs: 3_000,
-        description: 'first fixture page before Symbol Picker measurement'
-      }
-    )
-    await focusFixtureEditTarget(client, {
-      markerOffset: fixture.editOffset,
-      markerLength: fixture.editMarker.length,
-      workspaceRootPath: workspacePath,
-      mainFilePath,
-      source: fixture.source
-    })
-    const toolSamples = {
-      symbolPicker: await measureSymbolPaletteInsertions(client, sampleCount)
-    }
-    mainSidecarSamples.push(...drainSidecarPerformanceSamples(child))
-
     const dimensions = await evaluateCdp(client, `(() => ({
       pages: document.querySelectorAll('.typst-page').length,
       domElements: document.querySelectorAll('.typstIncrementalSvgRoot svg *').length,
@@ -427,7 +454,6 @@ async function measureFixture(fixture) {
         pointerDragPaced: pointerDragPacedSamples
       },
       viewportSamples,
-      toolSamples,
       mainSidecarSamples,
       tracePath,
       traceMetrics,
@@ -443,6 +469,53 @@ async function measureFixture(fixture) {
       await stopElectronTrace(client, tracePath).catch(() => undefined)
       traceActive = false
     }
+    const log = formatElectronFailureOutput(child.readLog())
+    throw new Error(
+      `${error instanceof Error ? error.message : String(error)}\n` +
+      `Electron output:\n${log}`
+    )
+  } finally {
+    if (client) {
+      await client.send('Browser.close').catch(() => undefined)
+      client.close()
+    }
+    await child.dispose()
+    removeTemporaryRoot(temporaryRootPath)
+  }
+}
+
+async function measureSymbolPaletteFixture() {
+  const temporaryRootPath = mkdtempSync(
+    join(tmpdir(), 'tylina-electron-symbol-bench-')
+  )
+  const userDataPath = join(temporaryRootPath, 'user-data')
+  mkdirSync(userDataPath)
+  const remoteDebuggingPort = await reserveLoopbackPort()
+  const child = launchElectron({
+    mainFilePath: null,
+    userDataPath,
+    remoteDebuggingPort
+  })
+  let client
+  try {
+    const target = await waitForDevtoolsTarget(remoteDebuggingPort, child)
+    client = await connectCdp(target.webSocketDebuggerUrl)
+    await client.send('Runtime.enable')
+    await client.send('Page.enable')
+    await client.send('Page.bringToFront')
+    const browserVersion = await client.send('Browser.getVersion')
+    await waitForEditorReady(client)
+    await installInstrumentation(client)
+    const measurement = await measureSymbolPalettePerformance({
+      client,
+      sampleCount
+    })
+    return createSymbolPalettePerformanceResult({
+      browserVersion,
+      measurement,
+      environment: { electronMode, profile, sampleCount }
+    })
+  } catch (error) {
     const log = formatElectronFailureOutput(child.readLog())
     throw new Error(
       `${error instanceof Error ? error.message : String(error)}\n` +
@@ -746,6 +819,23 @@ function seedElectronWorkspaceSession({
   }))
 }
 
+function seedPerformanceAgent(userDataPath) {
+  const versionPath = join(userDataPath, 'v1')
+  mkdirSync(versionPath, { recursive: true })
+  writeFileSync(join(versionPath, 'agents.json'), `${JSON.stringify({
+    version: 1,
+    agents: [{
+      id: 'configured-performance',
+      name: 'Performance Agent',
+      command: process.execPath,
+      args: [resolve(
+        repoRootPath,
+        'apps/desktop/tests/fixtures/acp-performance-agent.mjs'
+      )]
+    }]
+  }, null, 2)}\n`)
+}
+
 async function waitForDevtoolsTarget(port, child) {
   const deadline = Date.now() + 60_000
   while (Date.now() < deadline) {
@@ -790,8 +880,11 @@ function reserveLoopbackPort() {
 }
 
 function removeTemporaryRoot(path) {
-  const expectedPrefix = join(tmpdir(), 'tylina-electron-bench-')
-  if (!path.startsWith(expectedPrefix)) {
+  const expectedPrefixes = [
+    'tylina-electron-bench-',
+    'tylina-electron-symbol-bench-'
+  ].map((prefix) => join(tmpdir(), prefix))
+  if (!expectedPrefixes.some((prefix) => path.startsWith(prefix))) {
     throw new Error(`Refusing to remove unexpected benchmark path: ${path}`)
   }
   rmSync(path, { recursive: true, force: true })
@@ -805,5 +898,8 @@ function parseCommaSeparated(value) {
 }
 
 function printHumanResult(result) {
-  for (const line of formatElectronResultSummary(result)) console.log(line)
+  const lines = agentEditBenchmarkEnabled
+    ? formatAgentEditPerformanceSummary(result)
+    : formatElectronResultSummary(result)
+  for (const line of lines) console.log(line)
 }

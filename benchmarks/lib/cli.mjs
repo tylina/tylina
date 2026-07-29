@@ -2,7 +2,7 @@ const SUITES = new Set(['sidecar', 'renderer', 'electron'])
 const PROFILES = new Set(['release', 'debug'])
 const ELECTRON_MODES = new Set(['preview', 'dev'])
 const WORKSPACE_MODES = new Set(['memory', 'filesystem'])
-const FLAG_OPTIONS = new Set(['help', 'update', 'trace'])
+const FLAG_OPTIONS = new Set(['agent-edit', 'help', 'update', 'trace'])
 const VALUE_OPTIONS = new Set([
   'suites',
   'fixtures',
@@ -75,6 +75,9 @@ export function parseBenchmarkArguments(args) {
   if (!ELECTRON_MODES.has(electronMode)) {
     throw new Error('Electron benchmark mode must be preview or dev')
   }
+  if (flags.has('agent-edit') && !suites.includes('electron')) {
+    throw new Error('Agent edit benchmarking requires the electron suite')
+  }
 
   return {
     help: flags.has('help'),
@@ -84,6 +87,7 @@ export function parseBenchmarkArguments(args) {
     profile,
     outputPath: values.get('output'),
     update: flags.has('update'),
+    agentEdit: flags.has('agent-edit'),
     trace: flags.has('trace') || values.has('trace-dir'),
     traceDirectory: values.get('trace-dir'),
     electronMode,
@@ -108,6 +112,8 @@ export function formatBenchmarkHelp({ fixtureIds = [] } = {}) {
     '  --profile=PROFILE        release or debug; default: release',
     '  --workspace-modes=LIST   sidecar modes: memory,filesystem',
     '  --electron-mode=MODE     preview or dev; default: preview',
+    '  --agent-edit             compare Document editing with Agent closed,',
+    '                           visible, streaming, and running in background',
     '  --trace                  capture an Electron performance trace',
     '  --trace-dir=PATH         trace output directory; implies --trace',
     '  --output=PATH            write the report to an explicit path',
@@ -117,6 +123,7 @@ export function formatBenchmarkHelp({ fixtureIds = [] } = {}) {
     'Examples:',
     '  pnpm bench -- --fixtures=paper --samples=10',
     '  pnpm bench:electron -- --fixtures=touying --trace',
+    '  pnpm bench:electron:agent -- --fixtures=small --samples=10',
     '  pnpm bench:update -- --fixtures=paper,paper-generated',
     '',
     'Reports are diagnostic. --update never turns benchmark deltas into CI pass/fail gates.'

@@ -49,6 +49,7 @@ for (const suite of options.suites) {
     TYLINA_BENCH_FIXTURES: fixtureIds.join(','),
     TYLINA_BENCH_PROFILE: options.profile,
     TYLINA_BENCH_ELECTRON_MODE: options.electronMode,
+    ...(options.agentEdit ? { TYLINA_BENCH_AGENT_EDIT: '1' } : {}),
     ...(options.workspaceModes
       ? { TYLINA_BENCH_WORKSPACE_MODES: options.workspaceModes.join(',') }
       : {}),
@@ -67,6 +68,7 @@ const report = createBenchmarkReport({
   fixtureIds,
   sampleCount,
   profile: options.profile,
+  agentEdit: options.agentEdit,
   trace: options.trace,
   startedAt,
   results

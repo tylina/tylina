@@ -14,6 +14,7 @@ export function createBenchmarkReport({
   fixtureIds,
   sampleCount,
   profile,
+  agentEdit = false,
   trace = false,
   startedAt,
   results
@@ -29,6 +30,7 @@ export function createBenchmarkReport({
       fixtureIds,
       sampleCount,
       profile,
+      agentEdit,
       trace
     },
     results

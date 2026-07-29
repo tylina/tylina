@@ -25,12 +25,26 @@ test('parses a focused Electron trace configuration', () => {
       profile: 'release',
       outputPath: undefined,
       update: false,
+      agentEdit: false,
       trace: true,
       traceDirectory: '.benchmarks/custom-traces',
       electronMode: 'dev',
       workspaceModes: undefined
     }
   )
+})
+
+test('parses the focused Agent edit comparison', () => {
+  const options = parseBenchmarkArguments([
+    '--suites=electron',
+    '--agent-edit',
+    '--fixtures=small',
+    '--samples=10'
+  ])
+  assert.equal(options.agentEdit, true)
+  assert.deepEqual(options.suites, ['electron'])
+  assert.deepEqual(options.fixtureIds, ['small'])
+  assert.equal(options.samples, '10')
 })
 
 test('rejects unknown, missing-value, duplicate, and unsupported options', () => {
@@ -50,11 +64,16 @@ test('rejects unknown, missing-value, duplicate, and unsupported options', () =>
     () => parseBenchmarkArguments(['--workspace-modes=memory,remote']),
     /unsupported values: remote/u
   )
+  assert.throws(
+    () => parseBenchmarkArguments(['--agent-edit']),
+    /requires the electron suite/u
+  )
 })
 
 test('formats discoverable help without starting a benchmark suite', () => {
   const formatted = formatBenchmarkHelp({ fixtureIds: ['small', 'paper'] })
   assert.match(formatted, /--suites=LIST/u)
+  assert.match(formatted, /--agent-edit/u)
   assert.match(formatted, /available: small, paper/u)
 
   const output = execFileSync(

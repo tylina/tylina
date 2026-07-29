@@ -38,13 +38,18 @@ state, rather than treating a DOM mutation as proof that an edit succeeded.
 - Slides Mode sends repeated arrows across physical pages, then requires every move to
   change the canonical range while a visible Document, Prefix, or Lens input owner keeps
   keyboard focus;
-- the real Symbol Picker loads Tinymist resources and measures five consecutive clicks
-  through canonical acceptance and the matching successful preview;
 - pointer cleanup happens after the measured action and its sidecar samples are discarded.
 
 The CDP IME scenario exercises Chromium's real composition event boundary and Tylina's
 real input bridge. It does not replace the separate macOS system-IME matrix for candidate
 window placement, selection, cancellation, or post-commit platform behavior.
+
+Native Electron menu accelerators are outside the renderer-only CDP input boundary.
+Feature-specific menu and modal workflows belong in their dedicated real-window smoke
+tests and must not block the Document performance suite before measurement begins.
+The Electron suite therefore measures Symbol Picker once in an isolated empty Draft,
+opening it through the visible blank-line Quick Insert control. This still loads real
+Tinymist resources and verifies repeated canonical insertions and matching previews.
 
 Paced pointer events are sent through awaited CDP calls. Their dispatch wall time includes
 CDP round trips and is not a literal model of hardware pointer latency. Use that scenario
@@ -76,6 +81,24 @@ Build the desktop app and run a real Electron window:
 ```sh
 pnpm bench:electron -- --fixtures=paper,touying --samples=8
 ```
+
+Compare the same Document edit loop with no Agent session, an idle visible
+Agent, a visible long transcript that is still streaming, the same stream
+running behind a hidden dock, and the settled long transcript:
+
+```sh
+pnpm bench:electron:agent -- --fixtures=small --samples=10
+```
+
+The Agent comparison uses a deterministic local ACP fixture. Each mode repeats
+four-character input and Backspace bursts, keyboard selection, and Chromium IME
+preedit/commit. Every burst must advance exactly four canonical revisions and
+every mode must preserve the normal caret, selection, preview, and stale-result
+contracts. Run it at least twice before making a performance claim; compare
+p50/p95 across modes rather than treating one maximum as a regression.
+The report records both the bounded session message length and the smaller
+rendered Markdown window, so a fast result cannot silently replace the long
+transcript fixture with a short response.
 
 Verify that a persisted empty Draft accepts an external delete-and-rewrite
 without a click, stale overwrite, or stalled transition:
