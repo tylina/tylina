@@ -3,6 +3,7 @@ import {
   existsSync,
   mkdtempSync,
   mkdirSync,
+  readFileSync,
   rmSync,
   writeFileSync
 } from 'node:fs'
@@ -79,7 +80,8 @@ import {
   measureDocumentImeComposition,
   measureDocumentPaste,
   restoreDocumentAfterIme,
-  restoreDocumentAfterPaste
+  restoreDocumentAfterPaste,
+  verifyConsecutiveDocumentParagraphs
 } from './text-input-scenarios.mjs'
 import {
   createSymbolPalettePerformanceResult,
@@ -322,6 +324,21 @@ async function measureFixture(fixture) {
           sampleCount
         }
       })
+    }
+    if (fixture.id === 'small') {
+      const consecutiveParagraphs = await verifyConsecutiveDocumentParagraphs(
+        client,
+        {
+          source: fixture.source,
+          readPersistedSource: () => readFileSync(mainFilePath, 'utf8')
+        }
+      )
+      console.log(
+        `[electron:${fixture.id}] consecutive paragraph slots ` +
+        JSON.stringify(consecutiveParagraphs)
+      )
+      drainSidecarPerformanceSamples(child)
+      child.clearLog()
     }
     if (tracePath) {
       await startElectronTrace(client)

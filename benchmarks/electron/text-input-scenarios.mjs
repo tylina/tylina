@@ -13,6 +13,17 @@ const BACKSPACE_KEY = {
   code: 'Backspace',
   windowsVirtualKeyCode: 8
 }
+const ENTER_KEY = {
+  key: 'Enter',
+  code: 'Enter',
+  windowsVirtualKeyCode: 13
+}
+const UNDO_KEY = {
+  key: 'z',
+  code: 'KeyZ',
+  windowsVirtualKeyCode: 90,
+  modifiers: process.platform === 'darwin' ? 4 : 2
+}
 
 export const ELECTRON_PASTE_TEXT = '粘贴'
 export const ELECTRON_IME_TEXT = '中'
@@ -101,6 +112,184 @@ export async function restoreDocumentAfterIme(
   )
 }
 
+export async function verifyConsecutiveDocumentParagraphs(
+  client,
+  {
+    source,
+    readPersistedSource
+  }
+) {
+  const first = await measureSourceEdit(
+    client,
+    () => dispatchKey(client, ENTER_KEY),
+    {
+      expectedCaretDelta: 2,
+      traceLabel: 'consecutive-enter-first'
+    }
+  )
+  const second = await measureSourceEdit(
+    client,
+    () => dispatchKey(client, ENTER_KEY),
+    {
+      expectedCaretDelta: 2,
+      traceLabel: 'consecutive-enter-second'
+    }
+  )
+  const insertionOffset = first.baseSelectionStartOffset
+  const expectedSources = {
+    inserted:
+      source.slice(0, insertionOffset) +
+      '\n\n\n\n' +
+      source.slice(insertionOffset),
+    deleted:
+      source.slice(0, insertionOffset) +
+      '\n\n' +
+      source.slice(insertionOffset),
+    restored:
+      source.slice(0, insertionOffset) +
+      '\n\n\n\n' +
+      source.slice(insertionOffset),
+    original: source
+  }
+  const insertedSource = await waitForPersistedSource(
+    readPersistedSource,
+    expectedSources.inserted,
+    'two consecutive paragraph slots'
+  )
+
+  const deletion = await measureSourceEdit(
+    client,
+    () => dispatchKey(client, BACKSPACE_KEY),
+    {
+      expectedCaretDelta: -2,
+      traceLabel: 'consecutive-enter-delete'
+    }
+  )
+  const deletedSource = await waitForPersistedSource(
+    readPersistedSource,
+    expectedSources.deleted,
+    'Backspace to remove one paragraph slot'
+  )
+
+  const restoreDeletion = await measureSourceEdit(
+    client,
+    () => dispatchKey(client, UNDO_KEY),
+    {
+      expectedCaretDelta: 2,
+      traceLabel: 'consecutive-enter-restore'
+    }
+  )
+  const restoredSource = await waitForPersistedSource(
+    readPersistedSource,
+    expectedSources.restored,
+    'Undo to restore the deleted paragraph slot'
+  )
+
+  const undoSecond = await measureSourceEdit(
+    client,
+    () => dispatchKey(client, UNDO_KEY),
+    {
+      expectedCaretDelta: -2,
+      traceLabel: 'consecutive-enter-undo-second'
+    }
+  )
+  const undoFirst = await measureSourceEdit(
+    client,
+    () => dispatchKey(client, UNDO_KEY),
+    {
+      expectedCaretDelta: -2,
+      traceLabel: 'consecutive-enter-undo-first'
+    }
+  )
+  const originalSource = await waitForPersistedSource(
+    readPersistedSource,
+    expectedSources.original,
+    'two paragraph Undo operations'
+  )
+
+  const result = {
+    first,
+    second,
+    deletion,
+    restoreDeletion,
+    undoSecond,
+    undoFirst,
+    persistedSources: [
+      insertedSource,
+      deletedSource,
+      restoredSource,
+      originalSource
+    ],
+    expectedSources
+  }
+  assertConsecutiveParagraphTransitions(result)
+  return {
+    firstCaretOffset: first.finalSelectionStartOffset,
+    secondCaretOffset: second.finalSelectionStartOffset,
+    deletedCaretOffset: deletion.finalSelectionStartOffset,
+    restoredCaretOffset: restoreDeletion.finalSelectionStartOffset,
+    finalCaretOffset: undoFirst.finalSelectionStartOffset,
+    renderedPositionCounts: [
+      first,
+      second,
+      deletion,
+      restoreDeletion,
+      undoSecond,
+      undoFirst
+    ].map((sample) => sample.renderedPositionCount)
+  }
+}
+
+export function assertConsecutiveParagraphTransitions({
+  first,
+  second,
+  deletion,
+  restoreDeletion,
+  undoSecond,
+  undoFirst,
+  persistedSources,
+  expectedSources
+}) {
+  const transitions = [
+    ['first Enter', first, 2],
+    ['second Enter', second, 2],
+    ['Backspace', deletion, -2],
+    ['Backspace Undo', restoreDeletion, 2],
+    ['second Enter Undo', undoSecond, -2],
+    ['first Enter Undo', undoFirst, -2]
+  ]
+  for (const [label, sample, expectedDelta] of transitions) {
+    if (
+      sample.baseSelectionStartOffset !== sample.baseSelectionEndOffset ||
+      sample.finalSelectionStartOffset !== sample.finalSelectionEndOffset ||
+      sample.finalSelectionStartOffset !==
+        sample.baseSelectionStartOffset + expectedDelta
+    ) {
+      throw new Error(`${label} did not preserve the exact collapsed caret transition`)
+    }
+    if (sample.renderedPositionCount < 1) {
+      throw new Error(`${label} did not retain rendered caret feedback`)
+    }
+  }
+  if (persistedSources.some((persistedSource) => persistedSource.includes('\u00A0'))) {
+    throw new Error('A preview-only placeholder anchor entered canonical source')
+  }
+  const expectedSequence = [
+    expectedSources.inserted,
+    expectedSources.deleted,
+    expectedSources.restored,
+    expectedSources.original
+  ]
+  if (
+    persistedSources.length !== expectedSequence.length ||
+    persistedSources.some((persistedSource, index) =>
+      persistedSource !== expectedSequence[index]
+    )
+  ) {
+    throw new Error('Consecutive paragraph edits did not persist the exact source sequence')
+  }
+}
+
 export function assertImeTransition(draft, commit) {
   if (commit.baseRevision !== draft.baseRevision) {
     throw new Error(
@@ -116,6 +305,24 @@ export function assertImeTransition(draft, commit) {
       'IME commit did not start from the rendered preedit selection'
     )
   }
+}
+
+async function waitForPersistedSource(
+  readPersistedSource,
+  expectedSource,
+  description
+) {
+  const deadline = Date.now() + 5_000
+  let source = null
+  while (Date.now() < deadline) {
+    source = await readPersistedSource()
+    if (source === expectedSource) return source
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  }
+  throw new Error(
+    `Timed out waiting for ${description}; expected ${expectedSource.length} ` +
+    `characters, received ${source?.length ?? 'no source'}`
+  )
 }
 
 async function dispatchDocumentPaste(client, text) {

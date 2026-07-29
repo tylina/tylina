@@ -1,4 +1,4 @@
-use typst::syntax::{LinkedNode, Side, Source, SyntaxKind};
+use typst::syntax::{LinkedNode, Side, Source, SyntaxKind, is_newline};
 
 use crate::{
     SourceMappingError,
@@ -154,16 +154,53 @@ pub(crate) fn document_paragraph_break_deletion_target(
     {
         return Ok(None);
     }
+    let deletion_start = paragraph_break_deletion_start(source.text(), range.start, caret_offset);
 
     Ok(Some(DocumentTarget {
         kind: DocumentTargetKind::Text,
         range: SourceRange {
             file_path: file_path.to_owned(),
-            start: position_for_offset(source, file_path, range.start)?,
+            start: position_for_offset(source, file_path, deletion_start)?,
             end: position_for_offset(source, file_path, caret_offset)?,
         },
         paired: None,
         open_ended: false,
         text_input_planning: false,
     }))
+}
+
+fn paragraph_break_deletion_start(
+    source: &str,
+    paragraph_break_start: usize,
+    caret_offset: usize,
+) -> usize {
+    let Some(prefix) = source.get(paragraph_break_start..caret_offset) else {
+        return paragraph_break_start;
+    };
+    let mut newline_ends = Vec::new();
+    let mut characters = prefix.char_indices().peekable();
+    while let Some((offset, character)) = characters.next() {
+        if !is_newline(character) {
+            continue;
+        }
+
+        let mut end = offset + character.len_utf8();
+        if character == '\r'
+            && let Some(&(next_offset, '\n')) = characters.peek()
+        {
+            characters.next();
+            end = next_offset + '\n'.len_utf8();
+        }
+        newline_ends.push(paragraph_break_start + end);
+    }
+
+    if newline_ends.len() <= 2 {
+        return paragraph_break_start;
+    }
+
+    // Typst greedily owns every adjacent blank source line as one Parbreak.
+    // Preserve the earlier complete break and expose at most the trailing
+    // two newline boundaries so consecutive default Enter edits remain reachable.
+    let preserved_newline_count = newline_ends.len().saturating_sub(2).max(2);
+    newline_ends[preserved_newline_count - 1]
 }

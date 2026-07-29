@@ -422,6 +422,38 @@ fn resolves_backspace_inside_a_trailing_paragraph_break_to_the_caret() {
 }
 
 #[test]
+fn resolves_one_slot_from_consecutive_paragraph_break_input() {
+    for source in ["Alpha.\n\n\n\n", "Alpha.\n\n\n\nBeta."] {
+        let caret = source.find("Beta").unwrap_or(source.len());
+        let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+        let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+        let target = snapshot
+            .document_target_for_source_offset_with_context(
+                MAIN_FILE,
+                caret - 1,
+                Some(DocumentTargetContext {
+                    selected_start_offset: caret,
+                    selected_end_offset: caret,
+                    origin_start_offset: None,
+                    origin_end_offset: None,
+                    direction: DocumentTargetDirection::Left,
+                    intent: Some(DocumentTargetIntent::Delete),
+                }),
+            )
+            .expect("consecutive paragraph-break deletion query should run")
+            .expect("one trailing paragraph slot should resolve");
+
+        assert_eq!(target.kind, DocumentTargetKind::Text);
+        assert_eq!(
+            &source[target.range.start.offset..target.range.end.offset],
+            "\n\n"
+        );
+        assert_eq!(target.range.end.offset, caret);
+    }
+}
+
+#[test]
 fn resolves_document_deletion_at_content_block_structure_boundary() {
     let source = r##"= Tylina
 

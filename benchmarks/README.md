@@ -30,6 +30,9 @@ state, rather than treating a DOM mutation as proof that an edit succeeded.
   exactly four new source revisions and the exact four-code-unit caret movement;
 - compilation may coalesce intermediate burst revisions, but canonical input may not be
   dropped, merged, or reordered;
+- the small fixture inserts two default paragraph breaks, requires a rendered caret after
+  each Enter, deletes and restores only the adjacent break, then undoes both Enter actions;
+  every persisted source snapshot must match the exact canonical newline sequence;
 - paste dispatches the real Document clipboard path, requires one canonical revision,
   and verifies that the exact inserted UTF-16 range remains selected;
 - Chromium IME composition measures preedit preview and commit separately: preedit must

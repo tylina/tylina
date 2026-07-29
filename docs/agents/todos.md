@@ -29,7 +29,6 @@
 
 ### Placeholder 与空白
 
-- [ ] 验证连续 Enter 产生的多个空编辑位都可达、可删除、可恢复，并且 canonical source 不含 anchor。
 - [ ] 完成 term description、empty style/raw run 和 composition+anchor 组合。
 
 ### IME 与慢编译
