@@ -22,6 +22,7 @@ import {
 } from './cdp-client.mjs'
 import { formatElectronFailureOutput } from './failure-output.mjs'
 import { createElectronViteCommand } from './preview-command.mjs'
+import { stopChildProcess } from './process-lifecycle.mjs'
 
 const repoRootPath = getBenchmarkRepoRootPath()
 const sidecarPath = process.env.TYLINA_TINYMIST_SIDECAR?.trim() || resolve(
@@ -222,18 +223,7 @@ function launchElectron({ userDataPath, remoteDebuggingPort }) {
     async dispose() {
       if (disposed) return
       disposed = true
-      if (processHandle.exitCode === null && processHandle.signalCode === null) {
-        processHandle.kill('SIGINT')
-      }
-      await Promise.race([
-        new Promise((resolveDispose) =>
-          processHandle.once('close', resolveDispose)
-        ),
-        delay(3_000)
-      ])
-      if (processHandle.exitCode === null && processHandle.signalCode === null) {
-        processHandle.kill('SIGTERM')
-      }
+      await stopChildProcess(processHandle)
     }
   }
 }

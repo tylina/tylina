@@ -61,6 +61,7 @@ import { formatElectronFailureOutput } from './failure-output.mjs'
 import { readElectronTraceMetrics } from './trace-analysis.mjs'
 import { measureMultiPageViewport } from './viewport.mjs'
 import { createElectronViteCommand } from './preview-command.mjs'
+import { stopChildProcess } from './process-lifecycle.mjs'
 import {
   assertPointerDragWorkIsBounded,
   assertTextInputWorkIsBounded,
@@ -756,12 +757,7 @@ function launchElectron({ mainFilePath, userDataPath, remoteDebuggingPort }) {
   async function dispose() {
     if (disposed) return
     disposed = true
-    if (child.exitCode === null && child.signalCode === null) child.kill('SIGINT')
-    await Promise.race([
-      new Promise((resolveDispose) => child.once('close', resolveDispose)),
-      delay(3_000)
-    ])
-    if (child.exitCode === null && child.signalCode === null) child.kill('SIGTERM')
+    await stopChildProcess(child)
   }
 
   return {
