@@ -8,12 +8,20 @@ import {
 import type {
   WorkspaceAgentSelectionAttachment
 } from '../../../shared/workspace-agent'
+import type {
+  WorkspaceAgentSkillId
+} from '../../../shared/workspace-agent-skills'
 import type { EditorState } from '../editor/state'
 import {
   createSourceSelectionForRange
 } from '../editor/source-pane'
 
 const MAX_SELECTION_CONTEXT_SOURCE_LENGTH = 128 * 1024
+
+export interface WorkspaceAgentSelectionOpenRequest {
+  id: number
+  skillId: WorkspaceAgentSkillId | null
+}
 
 export function useWorkspaceAgentSelectionBridge({
   workspace,
@@ -25,8 +33,8 @@ export function useWorkspaceAgentSelectionBridge({
   sourceSelection: { start: number; end: number } | null
   selectedSourceText: string | null
   context: WorkspaceAgentSelectionAttachment | null
-  openRequestId: number
-  requestOpen(): void
+  openRequest: WorkspaceAgentSelectionOpenRequest
+  requestOpen(skillId?: WorkspaceAgentSkillId): void
 } {
   const projection = useMemo(() => {
     const filePath = selectedSourceRange?.filePath ?? null
@@ -65,13 +73,20 @@ export function useWorkspaceAgentSelectionBridge({
     workspace.files,
     workspace.rootPath
   ])
-  const [openRequestId, setOpenRequestId] = useState(0)
-  const requestOpen = useCallback(() => {
-    setOpenRequestId((current) => current + 1)
+  const [openRequest, setOpenRequest] =
+    useState<WorkspaceAgentSelectionOpenRequest>({
+      id: 0,
+      skillId: null
+    })
+  const requestOpen = useCallback((skillId?: WorkspaceAgentSkillId) => {
+    setOpenRequest((current) => ({
+      id: current.id + 1,
+      skillId: skillId ?? null
+    }))
   }, [])
   return {
     ...projection,
-    openRequestId,
+    openRequest,
     requestOpen
   }
 }

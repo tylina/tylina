@@ -8,6 +8,13 @@ import {
 describe('workspace Agent built-in Skills', () => {
   test('accepts only a known Skill and target pair', () => {
     expect(normalizeWorkspaceAgentSkillInvocation({
+      id: 'improve-writing',
+      target: 'selection'
+    })).toEqual({
+      id: 'improve-writing',
+      target: 'selection'
+    })
+    expect(normalizeWorkspaceAgentSkillInvocation({
       id: 'touying-slides',
       target: 'selection'
     })).toEqual({
@@ -26,12 +33,12 @@ describe('workspace Agent built-in Skills', () => {
 
   test('creates inspectable guidance for the explicitly selected target', () => {
     const instruction = createWorkspaceAgentSkillInstruction({
-      id: 'typst-diagnostics',
+      id: 'summarize-content',
       target: 'selection'
     })
 
     expect(instruction).toContain('explicitly selected')
     expect(instruction).toContain('source-backed selection')
-    expect(instruction).toContain('real Typst')
+    expect(instruction).toContain('Summarize')
   })
 })

@@ -33,6 +33,9 @@ import type {
 } from '../clipboard/content-import-model'
 import type { AppLocale } from '../../../shared/locale'
 import type {
+  WorkspaceAgentSkillId
+} from '../../../shared/workspace-agent-skills'
+import type {
   SelectedVisualStructure,
   SelectionFormatCommand
 } from './selection-toolbar'
@@ -142,7 +145,7 @@ export interface DocumentPaneProps {
   onShrinkSelection: () => void
   onOpenTableEditor: () => void
   onOpenMermaidEditor: () => void
-  onAskAgent?: () => void
+  onAskAgent?: (skillId?: WorkspaceAgentSkillId) => void
   onCopySelection?: () => void
   onCutSelection?: () => void
   onShowSelectionInNodes: () => void

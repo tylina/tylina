@@ -8,7 +8,6 @@ import {
   IconHighlight,
   IconItalic,
   IconPalette,
-  IconSparkles,
   IconStrikethrough,
   IconSitemap,
   IconTable,
@@ -27,11 +26,15 @@ import {
 
 import type { FormatCommand } from '../../../shared/editor-commands'
 import type {
+  WorkspaceAgentSkillId
+} from '../../../shared/workspace-agent-skills'
+import type {
   DocumentContext,
   SourceCommandKind
 } from '@tylina/document-intelligence'
 import { useI18n } from '../app/locale'
 import { createDocumentSelectionActionModel } from './selection-action-model'
+import { DocumentSelectionAgentControl } from './selection-agent-menu'
 import { DocumentSelectionOverflowMenu } from './selection-overflow-menu'
 
 export type SelectionFormatCommand = Extract<
@@ -64,7 +67,7 @@ export interface DocumentSelectionToolbarProps {
   onOpenSourceLens: () => void
   onOpenTableEditor: () => void
   onOpenMermaidEditor: () => void
-  onAskAgent?: () => void
+  onAskAgent?: (skillId?: WorkspaceAgentSkillId) => void
   onCopy?: () => void
   onCut?: () => void
   onShowInNodes?: () => void
@@ -175,9 +178,13 @@ export function DocumentSelectionToolbar({
         <IconBraces size={15} stroke={1.7} />
       </ToolbarButton>
       {onAskAgent ? (
-        <ToolbarButton action="askAgent" label={t('selection.askAgent')} onPointerDown={retainSelection} onClick={onAskAgent}>
-          <IconSparkles size={15} stroke={1.7} />
-        </ToolbarButton>
+        <DocumentSelectionAgentControl
+          selectionKey={selectionKey}
+          context={context}
+          selectedVisualStructure={selectedVisualStructure}
+          onAskAgent={onAskAgent}
+          onPointerDown={retainSelection}
+        />
       ) : null}
       <DocumentSelectionOverflowMenu
         selectionKey={selectionKey}

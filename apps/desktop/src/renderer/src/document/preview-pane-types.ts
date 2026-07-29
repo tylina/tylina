@@ -13,6 +13,9 @@ import type {
 
 import type { IncrementalSvgFrame } from '../../../shared/document-intelligence'
 import type { AppLocale } from '../../../shared/locale'
+import type {
+  WorkspaceAgentSkillId
+} from '../../../shared/workspace-agent-skills'
 import type { ContentInputFormat, ContentPasteSession } from '../clipboard/content-import-model'
 import type { EditorCompileQueueRequest } from '../compile/flow'
 import type {
@@ -157,7 +160,7 @@ export interface PreviewPaneProps {
   onShrinkSelection?: () => void
   onOpenTableEditor?: () => void
   onOpenMermaidEditor?: () => void
-  onAskAgent?: () => void
+  onAskAgent?: (skillId?: WorkspaceAgentSkillId) => void
   onCopySelection?: () => void
   onCutSelection?: () => void
   onShowSelectionInNodes?: () => void

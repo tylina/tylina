@@ -1,14 +1,7 @@
 import {
-  IconBook2,
-  IconBug,
   IconCheck,
-  IconFileText,
-  IconMathFunction,
-  IconNotes,
-  IconPresentation,
   IconSearch,
   IconSparkles,
-  IconTable,
   IconX
 } from '@tabler/icons-react'
 import {
@@ -23,110 +16,16 @@ import type {
   KeyboardEvent as ReactKeyboardEvent
 } from 'react'
 
-import type { TranslationKey } from '../../../shared/locale'
 import {
   type WorkspaceAgentSkillId,
   type WorkspaceAgentSkillTarget
 } from '../../../shared/workspace-agent-skills'
 import { useI18n } from '../app/locale'
-
-export type WorkspaceAgentSkillIconName =
-  | 'notes'
-  | 'report'
-  | 'slides'
-  | 'diagnostics'
-  | 'academic'
-  | 'math'
-  | 'table'
-
-export interface WorkspaceAgentSkillPresentation {
-  id: WorkspaceAgentSkillId
-  icon: WorkspaceAgentSkillIconName
-  titleKey: TranslationKey
-  descriptionKey: TranslationKey
-  promptKey: TranslationKey
-  rank: Record<WorkspaceAgentSkillTarget, number>
-}
-
-export const WORKSPACE_AGENT_SKILLS: WorkspaceAgentSkillPresentation[] = [{
-  id: 'organize-notes',
-  icon: 'notes',
-  titleKey: 'agent.skill.organize-notes.title',
-  descriptionKey: 'agent.skill.organize-notes.description',
-  promptKey: 'agent.skill.organize-notes.prompt',
-  rank: { blank: 0, selection: 3, document: 2 }
-}, {
-  id: 'write-report',
-  icon: 'report',
-  titleKey: 'agent.skill.write-report.title',
-  descriptionKey: 'agent.skill.write-report.description',
-  promptKey: 'agent.skill.write-report.prompt',
-  rank: { blank: 1, selection: 5, document: 3 }
-}, {
-  id: 'touying-slides',
-  icon: 'slides',
-  titleKey: 'agent.skill.touying-slides.title',
-  descriptionKey: 'agent.skill.touying-slides.description',
-  promptKey: 'agent.skill.touying-slides.prompt',
-  rank: { blank: 2, selection: 6, document: 4 }
-}, {
-  id: 'typst-diagnostics',
-  icon: 'diagnostics',
-  titleKey: 'agent.skill.typst-diagnostics.title',
-  descriptionKey: 'agent.skill.typst-diagnostics.description',
-  promptKey: 'agent.skill.typst-diagnostics.prompt',
-  rank: { blank: 6, selection: 4, document: 0 }
-}, {
-  id: 'review-academic',
-  icon: 'academic',
-  titleKey: 'agent.skill.review-academic.title',
-  descriptionKey: 'agent.skill.review-academic.description',
-  promptKey: 'agent.skill.review-academic.prompt',
-  rank: { blank: 4, selection: 0, document: 1 }
-}, {
-  id: 'review-math-proof',
-  icon: 'math',
-  titleKey: 'agent.skill.review-math-proof.title',
-  descriptionKey: 'agent.skill.review-math-proof.description',
-  promptKey: 'agent.skill.review-math-proof.prompt',
-  rank: { blank: 5, selection: 1, document: 6 }
-}, {
-  id: 'clarify-table',
-  icon: 'table',
-  titleKey: 'agent.skill.clarify-table.title',
-  descriptionKey: 'agent.skill.clarify-table.description',
-  promptKey: 'agent.skill.clarify-table.prompt',
-  rank: { blank: 3, selection: 2, document: 5 }
-}]
-
-export function getWorkspaceAgentSkill(
-  id: WorkspaceAgentSkillId
-): WorkspaceAgentSkillPresentation {
-  return WORKSPACE_AGENT_SKILLS.find((skill) => skill.id === id) ??
-    WORKSPACE_AGENT_SKILLS[0]
-}
-
-export function filterWorkspaceAgentSkills({
-  query,
-  target,
-  translate
-}: {
-  query: string
-  target: WorkspaceAgentSkillTarget
-  translate(key: TranslationKey): string
-}): WorkspaceAgentSkillPresentation[] {
-  const terms = normalizeSkillSearchText(query).split(' ').filter(Boolean)
-  return WORKSPACE_AGENT_SKILLS
-    .filter((skill) => {
-      if (terms.length === 0) return true
-      const text = normalizeSkillSearchText([
-        translate(skill.titleKey),
-        translate(skill.descriptionKey)
-      ].join(' '))
-      return terms.every((term) => text.includes(term))
-    })
-    .sort((left, right) => left.rank[target] - right.rank[target])
-}
+import {
+  filterWorkspaceAgentSkills,
+  getWorkspaceAgentSkill,
+  WorkspaceAgentSkillIcon
+} from './skill-catalog'
 
 export function WorkspaceAgentSkillPicker({
   target,
@@ -143,6 +42,7 @@ export function WorkspaceAgentSkillPicker({
   const rootRef = useRef<HTMLDivElement>(null)
   const searchRef = useRef<HTMLInputElement>(null)
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([])
+  const activeIndexRef = useRef(0)
   const [query, setQuery] = useState('')
   const [activeIndex, setActiveIndex] = useState(0)
   const skills = useMemo(
@@ -159,6 +59,7 @@ export function WorkspaceAgentSkillPicker({
   }, [])
 
   useEffect(() => {
+    activeIndexRef.current = 0
     setActiveIndex(0)
   }, [query, target])
 
@@ -182,7 +83,7 @@ export function WorkspaceAgentSkillPicker({
   }, [onRequestClose])
 
   const selectActiveSkill = (): void => {
-    const skill = skills[Math.min(activeIndex, skills.length - 1)]
+    const skill = skills[Math.min(activeIndexRef.current, skills.length - 1)]
     if (skill) onSelect(skill.id)
   }
 
@@ -198,9 +99,10 @@ export function WorkspaceAgentSkillPicker({
       event.preventDefault()
       if (skills.length === 0) return
       const direction = event.key === 'ArrowDown' ? 1 : -1
-      setActiveIndex((current) =>
-        (current + direction + skills.length) % skills.length
-      )
+      const nextIndex =
+        (activeIndexRef.current + direction + skills.length) % skills.length
+      activeIndexRef.current = nextIndex
+      setActiveIndex(nextIndex)
       return
     }
     if (event.key === 'Enter') {
@@ -259,7 +161,10 @@ export function WorkspaceAgentSkillPicker({
             aria-selected={selectedSkillId === skill.id}
             data-active={activeIndex === index ? 'true' : undefined}
             data-agent-skill-id={skill.id}
-            onPointerMove={() => setActiveIndex(index)}
+            onPointerMove={() => {
+              activeIndexRef.current = index
+              setActiveIndex(index)
+            }}
             onClick={() => onSelect(skill.id)}
           >
             <span className="workspaceAgentSkillResultIcon" aria-hidden="true">
@@ -325,34 +230,4 @@ export function SelectedWorkspaceAgentSkill({
       </button>
     </div>
   )
-}
-
-export function WorkspaceAgentSkillIcon({
-  name,
-  size
-}: {
-  name: WorkspaceAgentSkillIconName
-  size: number
-}): JSX.Element {
-  const props = { size, stroke: 1.7, 'aria-hidden': true }
-  switch (name) {
-    case 'notes':
-      return <IconNotes {...props} />
-    case 'report':
-      return <IconFileText {...props} />
-    case 'slides':
-      return <IconPresentation {...props} />
-    case 'diagnostics':
-      return <IconBug {...props} />
-    case 'academic':
-      return <IconBook2 {...props} />
-    case 'math':
-      return <IconMathFunction {...props} />
-    case 'table':
-      return <IconTable {...props} />
-  }
-}
-
-function normalizeSkillSearchText(value: string): string {
-  return value.normalize('NFKC').trim().toLocaleLowerCase().replace(/\s+/g, ' ')
 }

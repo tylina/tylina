@@ -864,7 +864,7 @@ export function App({
       <EditorInteractionShell
         terminalApi={workspaceTerminal} agentApi={workspaceAgent}
         agentSelectionContext={workspaceAgentSelection.context}
-        agentOpenRequestId={workspaceAgentSelection.openRequestId}
+        agentOpenRequest={workspaceAgentSelection.openRequest}
         workspaceAgentAttachmentCandidates={workspaceAgentContext.attachmentCandidates}
         workspaceAgentDocumentContext={workspaceAgentContext.documentContext}
         workspaceRootPath={editorState.workspace.rootPath} resolvedTheme={resolvedTheme}

@@ -1,0 +1,166 @@
+import {
+  IconBook2,
+  IconBug,
+  IconFileText,
+  IconListCheck,
+  IconMathFunction,
+  IconNotes,
+  IconPresentation,
+  IconTable,
+  IconWriting
+} from '@tabler/icons-react'
+import type { JSX } from 'react'
+
+import type { TranslationKey } from '../../../shared/locale'
+import type {
+  WorkspaceAgentSkillId,
+  WorkspaceAgentSkillTarget
+} from '../../../shared/workspace-agent-skills'
+
+export type WorkspaceAgentSkillIconName =
+  | 'writing'
+  | 'summary'
+  | 'notes'
+  | 'report'
+  | 'slides'
+  | 'diagnostics'
+  | 'academic'
+  | 'math'
+  | 'table'
+
+export interface WorkspaceAgentSkillPresentation {
+  id: WorkspaceAgentSkillId
+  icon: WorkspaceAgentSkillIconName
+  titleKey: TranslationKey
+  descriptionKey: TranslationKey
+  promptKey: TranslationKey
+  rank: Record<WorkspaceAgentSkillTarget, number>
+}
+
+export const WORKSPACE_AGENT_SKILLS: WorkspaceAgentSkillPresentation[] = [{
+  id: 'improve-writing',
+  icon: 'writing',
+  titleKey: 'agent.skill.improve-writing.title',
+  descriptionKey: 'agent.skill.improve-writing.description',
+  promptKey: 'agent.skill.improve-writing.prompt',
+  rank: { blank: 7, selection: 0, document: 1 }
+}, {
+  id: 'summarize-content',
+  icon: 'summary',
+  titleKey: 'agent.skill.summarize-content.title',
+  descriptionKey: 'agent.skill.summarize-content.description',
+  promptKey: 'agent.skill.summarize-content.prompt',
+  rank: { blank: 8, selection: 1, document: 0 }
+}, {
+  id: 'organize-notes',
+  icon: 'notes',
+  titleKey: 'agent.skill.organize-notes.title',
+  descriptionKey: 'agent.skill.organize-notes.description',
+  promptKey: 'agent.skill.organize-notes.prompt',
+  rank: { blank: 0, selection: 2, document: 2 }
+}, {
+  id: 'write-report',
+  icon: 'report',
+  titleKey: 'agent.skill.write-report.title',
+  descriptionKey: 'agent.skill.write-report.description',
+  promptKey: 'agent.skill.write-report.prompt',
+  rank: { blank: 1, selection: 7, document: 5 }
+}, {
+  id: 'touying-slides',
+  icon: 'slides',
+  titleKey: 'agent.skill.touying-slides.title',
+  descriptionKey: 'agent.skill.touying-slides.description',
+  promptKey: 'agent.skill.touying-slides.prompt',
+  rank: { blank: 2, selection: 8, document: 8 }
+}, {
+  id: 'typst-diagnostics',
+  icon: 'diagnostics',
+  titleKey: 'agent.skill.typst-diagnostics.title',
+  descriptionKey: 'agent.skill.typst-diagnostics.description',
+  promptKey: 'agent.skill.typst-diagnostics.prompt',
+  rank: { blank: 4, selection: 6, document: 4 }
+}, {
+  id: 'review-academic',
+  icon: 'academic',
+  titleKey: 'agent.skill.review-academic.title',
+  descriptionKey: 'agent.skill.review-academic.description',
+  promptKey: 'agent.skill.review-academic.prompt',
+  rank: { blank: 5, selection: 3, document: 3 }
+}, {
+  id: 'review-math-proof',
+  icon: 'math',
+  titleKey: 'agent.skill.review-math-proof.title',
+  descriptionKey: 'agent.skill.review-math-proof.description',
+  promptKey: 'agent.skill.review-math-proof.prompt',
+  rank: { blank: 6, selection: 4, document: 7 }
+}, {
+  id: 'clarify-table',
+  icon: 'table',
+  titleKey: 'agent.skill.clarify-table.title',
+  descriptionKey: 'agent.skill.clarify-table.description',
+  promptKey: 'agent.skill.clarify-table.prompt',
+  rank: { blank: 3, selection: 5, document: 6 }
+}]
+
+export function getWorkspaceAgentSkill(
+  id: WorkspaceAgentSkillId
+): WorkspaceAgentSkillPresentation {
+  return WORKSPACE_AGENT_SKILLS.find((skill) => skill.id === id) ??
+    WORKSPACE_AGENT_SKILLS[0]
+}
+
+export function filterWorkspaceAgentSkills({
+  query,
+  target,
+  translate
+}: {
+  query: string
+  target: WorkspaceAgentSkillTarget
+  translate(key: TranslationKey): string
+}): WorkspaceAgentSkillPresentation[] {
+  const terms = normalizeSkillSearchText(query).split(' ').filter(Boolean)
+  return WORKSPACE_AGENT_SKILLS
+    .filter((skill) => {
+      if (terms.length === 0) return true
+      const text = normalizeSkillSearchText([
+        translate(skill.titleKey),
+        translate(skill.descriptionKey)
+      ].join(' '))
+      return terms.every((term) => text.includes(term))
+    })
+    .sort((left, right) => left.rank[target] - right.rank[target])
+}
+
+export function WorkspaceAgentSkillIcon({
+  name,
+  size
+}: {
+  name: WorkspaceAgentSkillIconName
+  size: number
+}): JSX.Element {
+  const props = { size, stroke: 1.7, 'aria-hidden': true }
+  switch (name) {
+    case 'writing':
+      return <IconWriting {...props} />
+    case 'summary':
+      return <IconListCheck {...props} />
+    case 'notes':
+      return <IconNotes {...props} />
+    case 'report':
+      return <IconFileText {...props} />
+    case 'slides':
+      return <IconPresentation {...props} />
+    case 'diagnostics':
+      return <IconBug {...props} />
+    case 'academic':
+      return <IconBook2 {...props} />
+    case 'math':
+      return <IconMathFunction {...props} />
+    case 'table':
+      return <IconTable {...props} />
+  }
+}
+
+function normalizeSkillSearchText(value: string): string {
+  return value.normalize('NFKC').trim().toLocaleLowerCase().replace(/\s+/g, ' ')
+}

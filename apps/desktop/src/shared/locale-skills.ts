@@ -7,8 +7,22 @@ export const SKILLS_EN = {
   'agent.skillTarget.selection': 'Selected content',
   'agent.skillTarget.document': 'Current document',
   'agent.skillTarget.blank': 'New document',
+  'selection.agentSkills': 'AI actions for this selection',
+  'selection.agentSkillsTitle': 'Suggested Skills',
+  'selection.agentSkillsHint':
+    'Opens an editable Agent draft. Nothing is sent automatically.',
   'agent.skillSelected': 'Using {skill}',
   'agent.removeSkill': 'Remove {skill}',
+  'agent.skill.improve-writing.title': 'Improve writing',
+  'agent.skill.improve-writing.description':
+    'Refine clarity, flow, grammar, and tone without changing the meaning.',
+  'agent.skill.improve-writing.prompt':
+    'Improve this selection while preserving its meaning and Typst structure. ',
+  'agent.skill.summarize-content.title': 'Summarize content',
+  'agent.skill.summarize-content.description':
+    'Extract the main ideas, evidence, decisions, and open questions.',
+  'agent.skill.summarize-content.prompt':
+    'Summarize the target accurately and keep its important details. ',
   'agent.skill.organize-notes.title': 'Organize notes',
   'agent.skill.organize-notes.description':
     'Turn source material into concise, navigable notes.',
@@ -63,8 +77,17 @@ export const SKILLS_ZH: Record<SkillsTranslationKey, string> = {
   'agent.skillTarget.selection': '所选内容',
   'agent.skillTarget.document': '当前文档',
   'agent.skillTarget.blank': '新文档',
+  'selection.agentSkills': '用于这个选区的 AI 操作',
+  'selection.agentSkillsTitle': '推荐 Skills',
+  'selection.agentSkillsHint': '将在 Agent 中打开可编辑草稿，不会自动发送。',
   'agent.skillSelected': '正在使用 {skill}',
   'agent.removeSkill': '移除 {skill}',
+  'agent.skill.improve-writing.title': '改进写作',
+  'agent.skill.improve-writing.description': '改善清晰度、行文、语法与语气，同时保持原意。',
+  'agent.skill.improve-writing.prompt': '在保留原意与 Typst 结构的前提下改进这个选区：',
+  'agent.skill.summarize-content.title': '总结内容',
+  'agent.skill.summarize-content.description': '提炼主要观点、依据、决定与待解决问题。',
+  'agent.skill.summarize-content.prompt': '准确总结目标内容，并保留其中的重要细节：',
   'agent.skill.organize-notes.title': '整理笔记',
   'agent.skill.organize-notes.description': '把原始资料整理成简洁、易于浏览的笔记。',
   'agent.skill.organize-notes.prompt': '把这些内容整理成层次清晰、方便查阅的笔记：',

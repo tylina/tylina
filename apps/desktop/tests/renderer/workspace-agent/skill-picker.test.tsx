@@ -5,9 +5,11 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
 import {
-  filterWorkspaceAgentSkills,
   WorkspaceAgentSkillPicker
 } from '../../../src/renderer/src/workspace-agent/skill-picker'
+import {
+  filterWorkspaceAgentSkills
+} from '../../../src/renderer/src/workspace-agent/skill-catalog'
 import { translate } from '../../../src/shared/locale'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean })
@@ -71,7 +73,7 @@ describe('workspace Agent Skill picker', () => {
       }))
     })
 
-    expect(onSelect).toHaveBeenCalledWith('review-academic')
+    expect(onSelect).toHaveBeenCalledWith('summarize-content')
     expect(onRequestClose).not.toHaveBeenCalled()
   })
 })

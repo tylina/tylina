@@ -30,6 +30,12 @@ import {
 import type {
   WorkspaceAgentDocumentContext
 } from './document-context-model'
+import type {
+  WorkspaceAgentSelectionOpenRequest
+} from './selection-context'
+import type {
+  WorkspaceAgentSkillId
+} from '../../../shared/workspace-agent-skills'
 import {
   WorkspaceAgentSurface,
   type WorkspaceAgentContextRequest
@@ -40,7 +46,7 @@ const AGENT_DOCK_WIDTH_STORAGE_KEY = 'tylina.workspaceAgent.width'
 export function WorkspaceAgentDock({
   api,
   selectionContext,
-  openRequestId,
+  openRequest,
   workspaceAttachmentCandidates,
   documentContext,
   workspaceRootPath,
@@ -51,7 +57,7 @@ export function WorkspaceAgentDock({
 }: {
   api: WorkspaceAgentApi
   selectionContext?: WorkspaceAgentSelectionAttachment | null
-  openRequestId: number
+  openRequest: WorkspaceAgentSelectionOpenRequest
   workspaceAttachmentCandidates: WorkspaceAgentAttachmentCandidate[]
   documentContext?: WorkspaceAgentDocumentContext | null
   workspaceRootPath: string
@@ -69,7 +75,7 @@ export function WorkspaceAgentDock({
   const frameRef = useRef<HTMLDivElement>(null)
   const selectionContextRef = useRef(selectionContext ?? null)
   const workspaceRootPathRef = useRef(workspaceRootPath)
-  const previousOpenRequestRef = useRef(openRequestId)
+  const previousOpenRequestRef = useRef(openRequest.id)
   const contextRequestIdRef = useRef(0)
   const previousFocusRef = useRef<HTMLElement | null>(null)
   const resizeStateRef = useRef<{
@@ -98,7 +104,9 @@ export function WorkspaceAgentDock({
     })
   }, [onOpenChange])
 
-  const revealWithSelection = useCallback(() => {
+  const revealWithSelection = useCallback((
+    skillId: WorkspaceAgentSkillId | null = null
+  ) => {
     reveal()
     const attachment = selectionContextRef.current
     if (!attachment) return
@@ -106,7 +114,8 @@ export function WorkspaceAgentDock({
     setContextRequest({
       id: contextRequestIdRef.current,
       workspaceRootPath: workspaceRootPathRef.current,
-      attachment
+      attachment,
+      skillId
     })
   }, [reveal])
 
@@ -115,13 +124,16 @@ export function WorkspaceAgentDock({
     else hide()
   }), [api, hide, reveal])
 
-  useEffect(() => api.onShow(revealWithSelection), [api, revealWithSelection])
+  useEffect(
+    () => api.onShow(() => revealWithSelection()),
+    [api, revealWithSelection]
+  )
 
   useEffect(() => {
-    if (previousOpenRequestRef.current === openRequestId) return
-    previousOpenRequestRef.current = openRequestId
-    revealWithSelection()
-  }, [openRequestId, revealWithSelection])
+    if (previousOpenRequestRef.current === openRequest.id) return
+    previousOpenRequestRef.current = openRequest.id
+    revealWithSelection(openRequest.skillId)
+  }, [openRequest, revealWithSelection])
 
   useEffect(() => {
     if (!isOpen || isSuppressed) return

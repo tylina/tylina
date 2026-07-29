@@ -78,10 +78,10 @@ import {
   WorkspaceAgentSessionRestorationNotice
 } from './session-restoration'
 import {
-  getWorkspaceAgentSkill,
   SelectedWorkspaceAgentSkill,
   WorkspaceAgentSkillPicker
 } from './skill-picker'
+import { getWorkspaceAgentSkill } from './skill-catalog'
 import { WorkspaceAgentUsageIndicator } from './usage'
 import {
   WorkspaceAgentAuthentication,
@@ -105,6 +105,7 @@ export interface WorkspaceAgentContextRequest {
   id: number
   workspaceRootPath: string
   attachment: WorkspaceAgentSelectionAttachment
+  skillId?: WorkspaceAgentSkillId | null
 }
 
 export function WorkspaceAgentSurface({
@@ -296,6 +297,16 @@ export function WorkspaceAgentSurface({
       return
     }
     appendPromptAttachment(contextRequest.attachment)
+    if (contextRequest.skillId) {
+      const skillId = contextRequest.skillId
+      updateActiveSession((session) => ({
+        ...session,
+        promptSkillId: skillId,
+        prompt: session.prompt.trim().length === 0
+          ? t(getWorkspaceAgentSkill(skillId).promptKey)
+          : session.prompt
+      }))
+    }
     setLocalError(null)
     window.requestAnimationFrame(() => promptRef.current?.focus())
   }, [
@@ -304,6 +315,7 @@ export function WorkspaceAgentSurface({
     contextRequest,
     descriptor?.workspaceRootPath,
     t,
+    updateActiveSession,
     workspaceRootPath
   ])
 
@@ -664,8 +676,9 @@ export function WorkspaceAgentSurface({
             attachmentCount={promptAttachments.length}
             documentState={sessionDocumentContext?.documentState ?? 'unknown'}
             disabled={!canCompose}
-            onUsePrompt={(nextPrompt) => {
+            onUsePrompt={(nextPrompt, skillId) => {
               setPrompt(nextPrompt)
+              setPromptSkillId(skillId)
               window.requestAnimationFrame(() => promptRef.current?.focus())
             }}
           />

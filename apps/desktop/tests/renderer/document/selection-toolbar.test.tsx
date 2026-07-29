@@ -8,6 +8,9 @@ import type {
   SourceCommandKind
 } from '@tylina/document-intelligence'
 
+import type {
+  WorkspaceAgentSkillId
+} from '../../../src/shared/workspace-agent-skills'
 import {
   DocumentSelectionToolbar,
   type SelectionFormatCommand
@@ -91,6 +94,61 @@ describe('Document selection toolbar', () => {
 
     expect(onAskAgent).toHaveBeenCalledOnce()
     expect(parentPointerDown).not.toHaveBeenCalled()
+  })
+
+  test('offers provider-backed selection Skills without sending a task', async () => {
+    const onAskAgent = vi.fn()
+    const parentPointerDown = vi.fn()
+    await renderToolbar({ onAskAgent, parentPointerDown })
+
+    await click(container!.querySelector<HTMLButtonElement>(
+      '[data-selection-action="agentSkills"]'
+    )!)
+    expect(Array.from(container!.querySelectorAll<HTMLElement>(
+      '[data-selection-agent-skill]'
+    )).map((item) => item.dataset.selectionAgentSkill)).toEqual([
+      'improve-writing',
+      'summarize-content',
+      'organize-notes'
+    ])
+    expect(onAskAgent).not.toHaveBeenCalled()
+
+    await click(container!.querySelector<HTMLButtonElement>(
+      '[data-selection-agent-skill="improve-writing"]'
+    )!)
+    expect(onAskAgent).toHaveBeenCalledWith('improve-writing')
+    expect(container!.querySelector('.documentSelectionAgentMenu')).toBeNull()
+    expect(parentPointerDown).not.toHaveBeenCalled()
+  })
+
+  test('ranks semantic selection Skills from provider context', async () => {
+    const onAskAgent = vi.fn()
+    await renderToolbar({
+      context: createContext('math'),
+      onAskAgent
+    })
+    await click(container!.querySelector<HTMLButtonElement>(
+      '[data-selection-action="agentSkills"]'
+    )!)
+    expect(container!.querySelector(
+      '[data-selection-agent-skill]'
+    )?.getAttribute('data-selection-agent-skill')).toBe('review-math-proof')
+    await click(container!.querySelector<HTMLButtonElement>(
+      '[data-selection-action="agentSkills"]'
+    )!)
+
+    await act(async () => {
+      root?.render(createToolbar({
+        onAskAgent,
+        selectedVisualStructure: { kind: 'table', wholeSelection: true }
+      }))
+    })
+    await click(container!.querySelector<HTMLButtonElement>(
+      '[data-selection-action="agentSkills"]'
+    )!)
+    expect(container!.querySelector(
+      '[data-selection-agent-skill]'
+    )?.getAttribute('data-selection-agent-skill')).toBe('clarify-table')
   })
 
   test('keeps a compact color panel open for pointer input and applies swatches', async () => {
@@ -451,7 +509,7 @@ function createToolbar({
   onOpenSourceLens?: () => void
   onOpenTableEditor?: () => void
   onOpenMermaidEditor?: () => void
-  onAskAgent?: () => void
+  onAskAgent?: (skillId?: WorkspaceAgentSkillId) => void
   onCopy?: () => void
   onCut?: () => void
   onShowInNodes?: () => void

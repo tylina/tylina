@@ -1,24 +1,28 @@
 import {
   IconFilePencil,
-  IconListCheck,
   IconPaperclip,
-  IconPresentation,
-  IconSparkles,
-  IconWriting
+  IconSparkles
 } from '@tabler/icons-react'
 import type { JSX } from 'react'
 
 import type { TranslationKey } from '../../../shared/locale'
+import type {
+  WorkspaceAgentSkillId
+} from '../../../shared/workspace-agent-skills'
 import { useI18n } from '../app/locale'
 import type {
   WorkspaceAgentDocumentState
 } from './document-context-model'
+import {
+  getWorkspaceAgentSkill,
+  WorkspaceAgentSkillIcon
+} from './skill-catalog'
 
 interface PromptStarter {
   id: string
   labelKey: TranslationKey
   promptKey: TranslationKey
-  icon: JSX.Element
+  skillId: WorkspaceAgentSkillId
 }
 
 export function WorkspaceAgentWelcome({
@@ -32,7 +36,7 @@ export function WorkspaceAgentWelcome({
   attachmentCount: number
   documentState: WorkspaceAgentDocumentState
   disabled: boolean
-  onUsePrompt(prompt: string): void
+  onUsePrompt(prompt: string, skillId: WorkspaceAgentSkillId): void
 }): JSX.Element {
   const { t } = useI18n()
   const hasSelection = selectionLocation !== null
@@ -79,16 +83,12 @@ export function WorkspaceAgentWelcome({
         aria-label={t('agent.promptStarters')}
       >
         {starters.map((starter) => (
-          <button
+          <PromptStarterButton
             key={starter.id}
-            type="button"
-            data-agent-prompt-starter={starter.id}
+            starter={starter}
             disabled={disabled}
-            onClick={() => onUsePrompt(t(starter.promptKey))}
-          >
-            <span aria-hidden="true">{starter.icon}</span>
-            <span>{t(starter.labelKey)}</span>
-          </button>
+            onUsePrompt={onUsePrompt}
+          />
         ))}
       </div>
     </div>
@@ -107,17 +107,17 @@ function createPromptStarters({
       id: 'improve-selection',
       labelKey: 'agent.starter.improveSelection',
       promptKey: 'agent.starter.improveSelectionPrompt',
-      icon: <IconWriting size={14} stroke={1.7} />
+      skillId: 'improve-writing'
     }, {
       id: 'summarize-selection',
       labelKey: 'agent.starter.summarizeSelection',
       promptKey: 'agent.starter.summarizeSelectionPrompt',
-      icon: <IconSparkles size={14} stroke={1.7} />
+      skillId: 'summarize-content'
     }, {
       id: 'structure-selection',
       labelKey: 'agent.starter.structureSelection',
       promptKey: 'agent.starter.structureSelectionPrompt',
-      icon: <IconListCheck size={14} stroke={1.7} />
+      skillId: 'organize-notes'
     }]
   }
 
@@ -126,17 +126,17 @@ function createPromptStarters({
       id: 'draft-notes',
       labelKey: 'agent.starter.draftNotes',
       promptKey: 'agent.starter.draftNotesPrompt',
-      icon: <IconWriting size={14} stroke={1.7} />
+      skillId: 'organize-notes'
     }, {
       id: 'create-report',
       labelKey: 'agent.starter.createReport',
       promptKey: 'agent.starter.createReportPrompt',
-      icon: <IconListCheck size={14} stroke={1.7} />
+      skillId: 'write-report'
     }, {
       id: 'create-slides',
       labelKey: 'agent.starter.createSlides',
       promptKey: 'agent.starter.createSlidesPrompt',
-      icon: <IconPresentation size={14} stroke={1.7} />
+      skillId: 'touying-slides'
     }]
   }
 
@@ -144,16 +144,46 @@ function createPromptStarters({
     id: 'summarize-document',
     labelKey: 'agent.starter.summarizeDocument',
     promptKey: 'agent.starter.summarizeDocumentPrompt',
-    icon: <IconSparkles size={14} stroke={1.7} />
+    skillId: 'summarize-content'
   }, {
     id: 'review-document',
     labelKey: 'agent.starter.reviewDocument',
     promptKey: 'agent.starter.reviewDocumentPrompt',
-    icon: <IconWriting size={14} stroke={1.7} />
+    skillId: 'improve-writing'
   }, {
     id: 'check-typst',
     labelKey: 'agent.starter.checkTypst',
     promptKey: 'agent.starter.checkTypstPrompt',
-    icon: <IconListCheck size={14} stroke={1.7} />
+    skillId: 'typst-diagnostics'
   }]
+}
+
+function PromptStarterButton({
+  starter,
+  disabled,
+  onUsePrompt
+}: {
+  starter: PromptStarter
+  disabled: boolean
+  onUsePrompt(prompt: string, skillId: WorkspaceAgentSkillId): void
+}): JSX.Element {
+  const { t } = useI18n()
+  const skill = getWorkspaceAgentSkill(starter.skillId)
+  return (
+    <button
+      type="button"
+      data-agent-prompt-starter={starter.id}
+      data-agent-prompt-skill={starter.skillId}
+      disabled={disabled}
+      onClick={() => onUsePrompt(t(starter.promptKey), starter.skillId)}
+    >
+      <span aria-hidden="true">
+        <WorkspaceAgentSkillIcon name={skill.icon} size={14} />
+      </span>
+      <span>
+        <strong>{t(starter.labelKey)}</strong>
+        <small>{t(skill.titleKey)}</small>
+      </span>
+    </button>
+  )
 }

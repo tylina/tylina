@@ -28,7 +28,7 @@ import {
 import {
   getWorkspaceAgentSkill,
   WorkspaceAgentSkillIcon
-} from './skill-picker'
+} from './skill-catalog'
 import type {
   WorkspaceAgentTranscriptItem,
   WorkspaceAgentViewState

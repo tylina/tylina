@@ -5,7 +5,7 @@ import { useI18n } from '../app/locale'
 import {
   WORKSPACE_AGENT_SKILLS,
   WorkspaceAgentSkillIcon
-} from '../workspace-agent/skill-picker'
+} from '../workspace-agent/skill-catalog'
 
 export function BuiltInSkillSettingsItem(): JSX.Element {
   const { t } = useI18n()

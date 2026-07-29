@@ -33,7 +33,7 @@ describe('external edit interaction lock', () => {
     const render = (transition: ExternalEditTransitionPreviewPatch | null) => (
       <EditorInteractionShell
         agentSelectionContext={null}
-        agentOpenRequestId={0}
+        agentOpenRequest={{ id: 0, skillId: null }}
         workspaceRootPath="/workspace"
         resolvedTheme="light"
         onAgentOpenChange={() => undefined}

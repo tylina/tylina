@@ -123,6 +123,30 @@
   background: color-mix(in srgb, var(--tylina-accent) 8%, transparent);
 }
 
+.workspaceAgentPromptStarters > button > span:last-child {
+  display: grid;
+  min-width: 0;
+  gap: 1px;
+}
+
+.workspaceAgentPromptStarters > button strong,
+.workspaceAgentPromptStarters > button small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspaceAgentPromptStarters > button strong {
+  color: inherit;
+  font-size: 10px;
+  font-weight: 560;
+}
+
+.workspaceAgentPromptStarters > button small {
+  color: var(--tylina-text-subtle);
+  font-size: 8px;
+}
+
 .workspaceAgentPromptStarters > button:hover:not(:disabled) {
   border-color: color-mix(in srgb, var(--tylina-accent) 26%, var(--tylina-border));
   color: var(--tylina-text);

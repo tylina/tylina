@@ -16,6 +16,9 @@ import type {
 import type {
   WorkspaceAgentDocumentContext
 } from '../workspace-agent/document-context-model'
+import type {
+  WorkspaceAgentSelectionOpenRequest
+} from '../workspace-agent/selection-context'
 import { ConnectedWorkspaceTerminalLayout } from '../workspace-terminal/runtime'
 import { ExternalEditTransitionStatus } from './external-edit-transition-status'
 
@@ -23,7 +26,7 @@ export function EditorInteractionShell({
   terminalApi,
   agentApi,
   agentSelectionContext,
-  agentOpenRequestId,
+  agentOpenRequest,
   workspaceAgentAttachmentCandidates = [],
   workspaceAgentDocumentContext,
   workspaceRootPath,
@@ -40,7 +43,7 @@ export function EditorInteractionShell({
   terminalApi?: WorkspaceTerminalApi
   agentApi?: WorkspaceAgentApi
   agentSelectionContext: WorkspaceAgentSelectionAttachment | null
-  agentOpenRequestId: number
+  agentOpenRequest: WorkspaceAgentSelectionOpenRequest
   workspaceAgentAttachmentCandidates?: WorkspaceAgentAttachmentCandidate[]
   workspaceAgentDocumentContext?: WorkspaceAgentDocumentContext | null
   workspaceRootPath: string
@@ -90,7 +93,7 @@ export function EditorInteractionShell({
         api={terminalApi}
         agentApi={agentApi}
         agentSelectionContext={agentSelectionContext}
-        agentOpenRequestId={agentOpenRequestId}
+        agentOpenRequest={agentOpenRequest}
         workspaceAgentAttachmentCandidates={workspaceAgentAttachmentCandidates}
         workspaceAgentDocumentContext={workspaceAgentDocumentContext}
         workspaceRootPath={workspaceRootPath}

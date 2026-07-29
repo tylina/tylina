@@ -345,6 +345,67 @@ describe('workspace agent runtime', () => {
       .toContain('main.typ · lines 8–10')
   })
 
+  test('turns a selection Skill request into an editable visible draft', async () => {
+    const fixture = createAgentApiFixture()
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    roots.push(root)
+    const context = {
+      kind: 'selection' as const,
+      filePath: 'main.typ',
+      startLine: 4,
+      endLine: 6,
+      source: 'Selected paragraph'
+    }
+
+    await act(async () => {
+      root.render(
+        <WorkspaceAgentSurface
+          api={fixture.api}
+          workspaceRootPath="/workspace"
+          isActive
+          isVisible
+          newConversationRequest={0}
+          contextRequest={{
+            id: 1,
+            workspaceRootPath: '/workspace',
+            attachment: context,
+            skillId: 'improve-writing'
+          }}
+          onStatusChange={vi.fn()}
+        />
+      )
+    })
+    await vi.waitFor(() => expect(fixture.api.create).toHaveBeenCalledOnce())
+
+    const textarea = container.querySelector('textarea') as HTMLTextAreaElement
+    expect(textarea.value).toBe(
+      'Improve this selection while preserving its meaning and Typst structure. '
+    )
+    expect(container.querySelector(
+      '[data-agent-selected-skill="improve-writing"]'
+    )?.textContent).toContain('Improve writing')
+    expect(container.textContent).toContain('Selected content')
+    expect(fixture.api.prompt).not.toHaveBeenCalled()
+
+    act(() => {
+      textarea.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'Enter',
+        bubbles: true
+      }))
+    })
+    await vi.waitFor(() => expect(fixture.api.prompt).toHaveBeenCalledWith({
+      sessionId: 'agent-1',
+      prompt: 'Improve this selection while preserving its meaning and Typst structure.',
+      skill: {
+        id: 'improve-writing',
+        target: 'selection'
+      },
+      attachments: [context]
+    }))
+  })
+
   test('attaches a dragged workspace entry, deduplicates it, and sends it visibly', async () => {
     const fixture = createAgentApiFixture()
     const container = document.createElement('div')

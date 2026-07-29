@@ -37,11 +37,14 @@ describe('workspace Agent prompt starters', () => {
     act(() => container.querySelector<HTMLButtonElement>(
       '[data-agent-prompt-starter="draft-notes"]'
     )?.click())
-    expect(onUsePrompt).toHaveBeenCalledWith('Draft structured notes about: ')
+    expect(onUsePrompt).toHaveBeenCalledWith(
+      'Draft structured notes about: ',
+      'organize-notes'
+    )
   })
 
   test('prioritizes selection prompts when a source-backed selection is attached', () => {
-    const { container } = renderWelcome({
+    const { container, onUsePrompt } = renderWelcome({
       documentState: 'content',
       selectionLocation: 'main.typ · lines 4–8'
     })
@@ -52,6 +55,13 @@ describe('workspace Agent prompt starters', () => {
     expect(container.querySelector(
       '[data-agent-prompt-starter="summarize-document"]'
     )).toBeNull()
+    act(() => container.querySelector<HTMLButtonElement>(
+      '[data-agent-prompt-starter="improve-selection"]'
+    )?.click())
+    expect(onUsePrompt).toHaveBeenCalledWith(
+      'Improve this selection while preserving its meaning and Typst structure.',
+      'improve-writing'
+    )
   })
 })
 

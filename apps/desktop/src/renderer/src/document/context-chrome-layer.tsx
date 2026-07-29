@@ -6,6 +6,9 @@ import type {
 } from '@tylina/document-intelligence'
 
 import type { EditorState } from '../editor/state'
+import type {
+  WorkspaceAgentSkillId
+} from '../../../shared/workspace-agent-skills'
 import {
   DocumentBlankLineInsertButton,
   DocumentBlockContextHandle,
@@ -106,7 +109,7 @@ export function DocumentContextChromeLayer({
   onShrinkSelection?: () => void
   onOpenTableEditor?: () => void
   onOpenMermaidEditor?: () => void
-  onAskAgent?: () => void
+  onAskAgent?: (skillId?: WorkspaceAgentSkillId) => void
   onCopySelection?: () => void
   onCutSelection?: () => void
   onShowSelectionInNodes?: () => void

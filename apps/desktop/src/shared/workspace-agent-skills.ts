@@ -1,4 +1,6 @@
 export const WORKSPACE_AGENT_SKILL_IDS = [
+  'improve-writing',
+  'summarize-content',
   'organize-notes',
   'write-report',
   'touying-slides',
@@ -25,6 +27,16 @@ const SKILL_IDS = new Set<string>(WORKSPACE_AGENT_SKILL_IDS)
 const SKILL_TARGETS = new Set<string>(['selection', 'document', 'blank'])
 
 const SKILL_TASKS: Record<WorkspaceAgentSkillId, string> = {
+  'improve-writing': [
+    'Improve the selected or current writing for clarity, flow, grammar, and tone.',
+    'Preserve the author’s meaning and valid Typst structure, and avoid broadening',
+    'the scope beyond what the user asked to revise.'
+  ].join(' '),
+  'summarize-content': [
+    'Summarize the target into a concise, accurate account of its main ideas,',
+    'important evidence, decisions, and open questions.',
+    'Do not invent facts that are not supported by the source material.'
+  ].join(' '),
   'organize-notes': [
     'Organize the material into concise, navigable notes.',
     'Preserve important facts, make the hierarchy explicit, and use native Typst',
