@@ -54,11 +54,25 @@ describe('Tylina MCP tools', () => {
       ppi: 144,
       pngBase64: pngBytes.toString('base64')
     }))
+    const renderPngOverview = vi.fn(async (
+      _request: Parameters<DocumentIntelligenceService['renderPngOverview']>[0]
+    ) => ({
+      totalPageCount: 1,
+      pages: [{
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        pixelWidth: 397,
+        pixelHeight: 561,
+        ppi: 48,
+        pngBase64: pngBytes.toString('base64')
+      }]
+    }))
     const dispose = vi.fn()
     const intelligence = {
       validateWorkspace,
       compileToSvgPages,
       renderPngPage,
+      renderPngOverview,
       dispose
     } as unknown as DocumentIntelligenceService
     const service = createTylinaMcpToolService({
@@ -152,6 +166,42 @@ describe('Tylina MCP tools', () => {
       pageIndex: 0,
       ppi: 144
     })
+    await expect(service.renderOverview({
+      startPage: 1,
+      pageCount: 6,
+      ppi: 48
+    })).resolves.toEqual({
+      valid: true,
+      mainFile: 'paper.typ',
+      mainFileSha256: createHash('sha256').update('= Second\n').digest('hex'),
+      totalPageCount: 1,
+      startPage: 1,
+      requestedPageCount: 6,
+      returnedPageCount: 1,
+      ppi: 48,
+      pages: [{
+        page: 1,
+        pageSizePoints: { width: 595, height: 842 },
+        imageSizePixels: { width: 397, height: 561 },
+        mimeType: 'image/png',
+        imageSha256: createHash('sha256').update(pngBytes).digest('hex'),
+        pngBase64: pngBytes.toString('base64')
+      }]
+    })
+    expect(renderPngOverview).toHaveBeenCalledWith({
+      workspace: expect.objectContaining({
+        diskRevision: expect.any(String),
+        files: {
+          [mainFilePath]: {
+            path: mainFilePath,
+            contents: '= Second\n'
+          }
+        }
+      }),
+      startPageIndex: 0,
+      pageCount: 6,
+      ppi: 48
+    })
     const summaryDiskRevision =
       compileToSvgPages.mock.calls.at(0)?.[0].workspace.diskRevision
     const imageDiskRevision =
@@ -168,6 +218,7 @@ describe('Tylina MCP tools', () => {
     const intelligence = {
       validateWorkspace: vi.fn(),
       compileToSvgPages: vi.fn(),
+      renderPngOverview: vi.fn(),
       renderPngPage: vi.fn()
     } as unknown as DocumentIntelligenceService
     const service = createTylinaMcpToolService({
@@ -186,6 +237,16 @@ describe('Tylina MCP tools', () => {
       error: 'This workspace does not have a main Typst file.'
     })
     expect(intelligence.validateWorkspace).not.toHaveBeenCalled()
+    await expect(service.renderOverview({
+      startPage: 1,
+      pageCount: 6,
+      ppi: 48
+    })).resolves.toEqual({
+      valid: false,
+      mainFile: null,
+      error: 'This workspace does not have a main Typst file.'
+    })
+    expect(intelligence.renderPngOverview).not.toHaveBeenCalled()
     await expect(service.renderPage({ page: 1, ppi: 144 })).resolves.toEqual({
       valid: false,
       mainFile: null,

@@ -2,12 +2,18 @@ import { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
 import type {
+  TylinaMcpRenderOverviewResult,
   TylinaMcpRenderPageResult,
   TylinaMcpToolService
 } from './tylina-mcp-tools'
 import {
+  DEFAULT_MCP_OVERVIEW_PAGE_COUNT,
+  DEFAULT_MCP_OVERVIEW_PPI,
   DEFAULT_MCP_PAGE_PPI,
+  MAX_MCP_OVERVIEW_PAGE_COUNT,
+  MAX_MCP_OVERVIEW_PPI,
   MAX_MCP_PAGE_PPI,
+  MIN_MCP_OVERVIEW_PPI,
   MIN_MCP_PAGE_PPI
 } from './tylina-mcp-tools'
 
@@ -45,6 +51,26 @@ export function createTylinaMcpServer({
     'Compile the current main Typst document and return page count and page sizes.',
     () => tools.renderSummary()
   )
+  server.registerTool('tylina_render_overview', {
+    description:
+      'Render a bounded run of persisted Typst pages as low-resolution PNG images. ' +
+      'Use it to locate pages before requesting one page at a higher PPI.',
+    inputSchema: z.object({
+      startPage: z.number().int().min(1).default(1)
+        .describe('One-based first page number.'),
+      pageCount: z.number().int().min(1).max(MAX_MCP_OVERVIEW_PAGE_COUNT)
+        .default(DEFAULT_MCP_OVERVIEW_PAGE_COUNT)
+        .describe('Maximum consecutive pages to return.'),
+      ppi: z.number().int().min(MIN_MCP_OVERVIEW_PPI).max(MAX_MCP_OVERVIEW_PPI)
+        .default(DEFAULT_MCP_OVERVIEW_PPI)
+        .describe('Low-resolution overview PPI.')
+    }),
+    annotations: readOnlyAnnotations(
+      'Render a bounded persisted Typst page overview for visual inspection.'
+    )
+  }, async ({ startPage, pageCount, ppi }) => createRenderedOverviewResult(
+    await tools.renderOverview({ startPage, pageCount, ppi })
+  ))
   server.registerTool('tylina_render_page', {
     description:
       'Render one page of the current main Typst document as a PNG at an exact PPI.',
@@ -86,6 +112,34 @@ function registerTool(
       structuredContent: result
     }
   })
+}
+
+function createRenderedOverviewResult(result: TylinaMcpRenderOverviewResult) {
+  if (!result.valid) {
+    return {
+      content: [{
+        type: 'text' as const,
+        text: JSON.stringify(result)
+      }],
+      structuredContent: result
+    }
+  }
+  const pages = result.pages.map(({ pngBase64: _, ...metadata }) => metadata)
+  const metadata = { ...result, pages }
+  return {
+    content: [
+      {
+        type: 'text' as const,
+        text: JSON.stringify(metadata)
+      },
+      ...result.pages.map((page) => ({
+        type: 'image' as const,
+        data: page.pngBase64,
+        mimeType: 'image/png' as const
+      }))
+    ],
+    structuredContent: metadata
+  }
 }
 
 function createRenderedPageResult(result: TylinaMcpRenderPageResult) {

@@ -21,6 +21,11 @@ const MAX_MCP_DIAGNOSTIC_HINT_LENGTH = 2_048
 export const DEFAULT_MCP_PAGE_PPI = 144
 export const MIN_MCP_PAGE_PPI = 36
 export const MAX_MCP_PAGE_PPI = 288
+export const DEFAULT_MCP_OVERVIEW_PAGE_COUNT = 6
+export const MAX_MCP_OVERVIEW_PAGE_COUNT = 8
+export const DEFAULT_MCP_OVERVIEW_PPI = 48
+export const MIN_MCP_OVERVIEW_PPI = 36
+export const MAX_MCP_OVERVIEW_PPI = 72
 
 export interface TylinaMcpWorkspaceInfo {
   root: string
@@ -89,10 +94,39 @@ export type TylinaMcpRenderPageResult =
   | TylinaMcpRenderedPage
   | TylinaMcpRenderPageFailure
 
+export interface TylinaMcpRenderedOverview {
+  valid: true
+  mainFile: string
+  mainFileSha256: string
+  totalPageCount: number
+  startPage: number
+  requestedPageCount: number
+  returnedPageCount: number
+  ppi: number
+  nextStartPage?: number
+  pages: Array<{
+    page: number
+    pageSizePoints: { width: number; height: number }
+    imageSizePixels: { width: number; height: number }
+    mimeType: 'image/png'
+    imageSha256: string
+    pngBase64: string
+  }>
+}
+
+export type TylinaMcpRenderOverviewResult =
+  | TylinaMcpRenderedOverview
+  | TylinaMcpRenderPageFailure
+
 export interface TylinaMcpToolService {
   workspaceInfo(): Promise<TylinaMcpWorkspaceInfo>
   validateDocument(): Promise<TylinaMcpValidationResult>
   renderSummary(): Promise<TylinaMcpRenderSummary>
+  renderOverview(request: {
+    startPage: number
+    pageCount: number
+    ppi: number
+  }): Promise<TylinaMcpRenderOverviewResult>
   renderPage(request: { page: number; ppi: number }): Promise<TylinaMcpRenderPageResult>
   dispose(): void
 }
@@ -189,6 +223,67 @@ export function createTylinaMcpToolService({
             width: page.pageSize.width,
             height: page.pageSize.height
           }))
+        }
+      } catch (error) {
+        return {
+          valid: false,
+          mainFile: snapshot.mainFileRelativePath,
+          error: formatToolError(error)
+        }
+      }
+    },
+
+    async renderOverview({ startPage, pageCount, ppi }) {
+      requireOverviewRequest({ startPage, pageCount, ppi })
+      const snapshot = await loadWorkspaceSnapshot({
+        rootPath,
+        mainFilePath
+      })
+      if (
+        !snapshot.workspace ||
+        !snapshot.mainFileRelativePath ||
+        !snapshot.mainFileSha256
+      ) {
+        return missingMainResult(snapshot.mainFileRelativePath)
+      }
+      try {
+        const overview = await intelligence.renderPngOverview({
+          workspace: snapshot.workspace,
+          startPageIndex: startPage - 1,
+          pageCount,
+          ppi
+        })
+        const pages = overview.pages.map((page) => {
+          const pngBytes = Buffer.from(page.pngBase64, 'base64')
+          return {
+            page: page.pageIndex + 1,
+            pageSizePoints: {
+              width: page.pageSize.width,
+              height: page.pageSize.height
+            },
+            imageSizePixels: {
+              width: page.pixelWidth,
+              height: page.pixelHeight
+            },
+            mimeType: 'image/png' as const,
+            imageSha256: sha256(pngBytes),
+            pngBase64: page.pngBase64
+          }
+        })
+        const lastPage = pages.at(-1)?.page ?? startPage - 1
+        return {
+          valid: true,
+          mainFile: snapshot.mainFileRelativePath,
+          mainFileSha256: snapshot.mainFileSha256,
+          totalPageCount: overview.totalPageCount,
+          startPage,
+          requestedPageCount: pageCount,
+          returnedPageCount: pages.length,
+          ppi,
+          ...(lastPage < overview.totalPageCount
+            ? { nextStartPage: lastPage + 1 }
+            : {}),
+          pages
         }
       } catch (error) {
         return {
@@ -399,6 +494,38 @@ function requirePageRequest({ page, ppi }: { page: number; ppi: number }): void 
   ) {
     throw new Error(
       `Tylina MCP PPI must be an integer between ${MIN_MCP_PAGE_PPI} and ${MAX_MCP_PAGE_PPI}`
+    )
+  }
+}
+
+function requireOverviewRequest({
+  startPage,
+  pageCount,
+  ppi
+}: {
+  startPage: number
+  pageCount: number
+  ppi: number
+}): void {
+  if (!Number.isInteger(startPage) || startPage < 1) {
+    throw new Error('Tylina MCP overview start page must be a positive integer')
+  }
+  if (
+    !Number.isInteger(pageCount) ||
+    pageCount < 1 ||
+    pageCount > MAX_MCP_OVERVIEW_PAGE_COUNT
+  ) {
+    throw new Error(
+      `Tylina MCP overview page count must be between 1 and ${MAX_MCP_OVERVIEW_PAGE_COUNT}`
+    )
+  }
+  if (
+    !Number.isInteger(ppi) ||
+    ppi < MIN_MCP_OVERVIEW_PPI ||
+    ppi > MAX_MCP_OVERVIEW_PPI
+  ) {
+    throw new Error(
+      `Tylina MCP overview PPI must be an integer between ${MIN_MCP_OVERVIEW_PPI} and ${MAX_MCP_OVERVIEW_PPI}`
     )
   }
 }

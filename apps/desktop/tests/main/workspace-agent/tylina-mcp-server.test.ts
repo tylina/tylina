@@ -31,6 +31,34 @@ describe('Tylina MCP server', () => {
         pageCount: 1,
         pages: [{ page: 1, width: 595, height: 842 }]
       })),
+      renderOverview: vi.fn(async () => ({
+        valid: true as const,
+        mainFile: 'main.typ',
+        mainFileSha256: 'source-sha256',
+        totalPageCount: 2,
+        startPage: 1,
+        requestedPageCount: 6,
+        returnedPageCount: 2,
+        ppi: 48,
+        pages: [
+          {
+            page: 1,
+            pageSizePoints: { width: 595, height: 842 },
+            imageSizePixels: { width: 397, height: 561 },
+            mimeType: 'image/png' as const,
+            imageSha256: 'overview-image-1',
+            pngBase64: 'iVBORw0KGgo='
+          },
+          {
+            page: 2,
+            pageSizePoints: { width: 595, height: 842 },
+            imageSizePixels: { width: 397, height: 561 },
+            mimeType: 'image/png' as const,
+            imageSha256: 'overview-image-2',
+            pngBase64: 'iVBORw0KGgs='
+          }
+        ]
+      })),
       renderPage: vi.fn(async () => ({
         valid: true as const,
         mainFile: 'main.typ',
@@ -60,6 +88,7 @@ describe('Tylina MCP server', () => {
         'tylina_workspace_info',
         'tylina_validate_document',
         'tylina_render_summary',
+        'tylina_render_overview',
         'tylina_render_page'
       ])
       expect(listed.tools[1]).toMatchObject({
@@ -80,6 +109,40 @@ describe('Tylina MCP server', () => {
         }
       })
       expect(tools.validateDocument).toHaveBeenCalledOnce()
+      await expect(client.callTool({
+        name: 'tylina_render_overview',
+        arguments: {}
+      })).resolves.toMatchObject({
+        content: [
+          { type: 'text' },
+          {
+            type: 'image',
+            data: 'iVBORw0KGgo=',
+            mimeType: 'image/png'
+          },
+          {
+            type: 'image',
+            data: 'iVBORw0KGgs=',
+            mimeType: 'image/png'
+          }
+        ],
+        structuredContent: {
+          valid: true,
+          totalPageCount: 2,
+          startPage: 1,
+          returnedPageCount: 2,
+          ppi: 48,
+          pages: [
+            { page: 1, imageSha256: 'overview-image-1' },
+            { page: 2, imageSha256: 'overview-image-2' }
+          ]
+        }
+      })
+      expect(tools.renderOverview).toHaveBeenCalledWith({
+        startPage: 1,
+        pageCount: 6,
+        ppi: 48
+      })
       await expect(client.callTool({
         name: 'tylina_render_page',
         arguments: { page: 1 }

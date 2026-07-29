@@ -20,9 +20,9 @@ test('renders the latest persisted dependency instead of a cached sidecar snapsh
   const dependencyPath = join(rootPath, 'dependency.typ')
   await writeFile(
     mainFilePath,
-    '#import "dependency.typ": value\n' +
+      '#import "dependency.typ": value\n' +
       '#set page(width: 144pt, height: 72pt, margin: 8pt)\n' +
-      '#value\n',
+      '#value\n#pagebreak()\nStable second page.\n',
     'utf8'
   )
   await writeFile(dependencyPath, '#let value = [Before]\n', 'utf8')
@@ -44,6 +44,17 @@ test('renders the latest persisted dependency instead of a cached sidecar snapsh
       ppi: 72,
       imageSizePixels: { width: 144, height: 72 }
     })
+    const overviewBefore = await service.renderOverview({
+      startPage: 1,
+      pageCount: 6,
+      ppi: 48
+    })
+    expect(overviewBefore).toMatchObject({
+      valid: true,
+      totalPageCount: 2,
+      returnedPageCount: 2,
+      ppi: 48
+    })
     await writeFile(
       dependencyPath,
       '#let value = [After dependency rewrite]\n',
@@ -55,6 +66,16 @@ test('renders the latest persisted dependency instead of a cached sidecar snapsh
     if (!before.valid || !after.valid) return
     expect(after.mainFileSha256).toBe(before.mainFileSha256)
     expect(after.imageSha256).not.toBe(before.imageSha256)
+    const overviewAfter = await service.renderOverview({
+      startPage: 1,
+      pageCount: 6,
+      ppi: 48
+    })
+    if (!overviewBefore.valid || !overviewAfter.valid) return
+    expect(overviewAfter.pages[0].imageSha256)
+      .not.toBe(overviewBefore.pages[0].imageSha256)
+    expect(overviewAfter.pages[1].imageSha256)
+      .toBe(overviewBefore.pages[1].imageSha256)
   } finally {
     service.dispose()
     await rm(rootPath, { recursive: true, force: true })

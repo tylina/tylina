@@ -67,7 +67,8 @@ transport.stderr?.on('data', (chunk) => {
 try {
   await writeFile(
     mainFilePath,
-    '= Packaged MCP smoke\n\nThe bundled sidecar is available.\n',
+    '= Packaged MCP smoke\n\nThe bundled sidecar is available.\n' +
+      '#pagebreak()\n\nSecond overview page.\n',
     'utf8'
   )
   await withTimeout(
@@ -86,11 +87,15 @@ try {
   const workspace = await callStructuredTool('tylina_workspace_info')
   const validation = await callStructuredTool('tylina_validate_document')
   const render = await callStructuredTool('tylina_render_summary')
+  const overview = assertOverviewResult(await callTool(
+    'tylina_render_overview',
+    { startPage: 1, pageCount: 6, ppi: 48 }
+  ))
   const pageImage = assertPageImageResult(await callTool(
     'tylina_render_page',
     { page: 1, ppi: 144 }
   ))
-  assertPackagedMcpResult({ workspace, validation, render, pageImage })
+  assertPackagedMcpResult({ workspace, validation, render, overview, pageImage })
 
   await client.close()
   if (pid !== null) {
@@ -103,6 +108,7 @@ try {
     workspace,
     validation,
     render,
+    overview,
     pageImage,
     processExited: pid === null ? null : true
   }, null, 2))
@@ -134,6 +140,7 @@ function assertToolNames(names) {
     'tylina_workspace_info',
     'tylina_validate_document',
     'tylina_render_summary',
+    'tylina_render_overview',
     'tylina_render_page'
   ]
   if (
@@ -144,7 +151,13 @@ function assertToolNames(names) {
   }
 }
 
-function assertPackagedMcpResult({ workspace, validation, render, pageImage }) {
+function assertPackagedMcpResult({
+  workspace,
+  validation,
+  render,
+  overview,
+  pageImage
+}) {
   if (
     workspace?.mainFile !== 'main.typ' ||
     workspace.mainFileAvailable !== true ||
@@ -152,7 +165,10 @@ function assertPackagedMcpResult({ workspace, validation, render, pageImage }) {
     validation.mainFile !== 'main.typ' ||
     render?.valid !== true ||
     render.mainFile !== 'main.typ' ||
-    render.pageCount !== 1 ||
+    render.pageCount !== 2 ||
+    overview?.valid !== true ||
+    overview.totalPageCount !== 2 ||
+    overview.returnedPageCount !== 2 ||
     pageImage?.valid !== true ||
     pageImage.mainFile !== 'main.typ' ||
     pageImage.page !== 1 ||
@@ -160,9 +176,40 @@ function assertPackagedMcpResult({ workspace, validation, render, pageImage }) {
   ) {
     throw new Error(
       'Unexpected packaged MCP result: ' +
-      JSON.stringify({ workspace, validation, render, pageImage })
+      JSON.stringify({ workspace, validation, render, overview, pageImage })
     )
   }
+}
+
+function assertOverviewResult(response) {
+  const metadata = response.structuredContent
+  const images = response.content?.filter((item) => item.type === 'image') ?? []
+  if (
+    metadata?.valid !== true ||
+    metadata.totalPageCount !== 2 ||
+    metadata.returnedPageCount !== 2 ||
+    metadata.ppi !== 48 ||
+    metadata.pages?.length !== 2 ||
+    metadata.pages.some((page) =>
+      page.mimeType !== 'image/png' ||
+      typeof page.imageSha256 !== 'string' ||
+      'pngBase64' in page
+    ) ||
+    images.length !== 2 ||
+    images.some((image) =>
+      image.mimeType !== 'image/png' ||
+      typeof image.data !== 'string' ||
+      Buffer.from(image.data, 'base64')
+        .subarray(0, 8)
+        .toString('hex') !== '89504e470d0a1a0a'
+    )
+  ) {
+    throw new Error(
+      'Unexpected packaged MCP overview: ' +
+      JSON.stringify({ metadata, imageCount: images.length })
+    )
+  }
+  return metadata
 }
 
 function assertPageImageResult(response) {
