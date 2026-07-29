@@ -479,6 +479,65 @@ fn resolves_backspace_after_an_empty_term_description_to_the_complete_term_item(
 }
 
 #[test]
+fn resolves_delete_before_an_empty_term_description_to_the_complete_term_item() {
+    let term = "/ text:";
+    let source = format!("{term}\nAfter.\n");
+    let term_end = term.len();
+    let caret = term_end - 1;
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let target = snapshot
+        .document_target_for_source_offset_with_context(
+            MAIN_FILE,
+            term_end,
+            Some(DocumentTargetContext {
+                selected_start_offset: caret,
+                selected_end_offset: caret,
+                origin_start_offset: None,
+                origin_end_offset: None,
+                direction: DocumentTargetDirection::Right,
+                intent: Some(DocumentTargetIntent::Delete),
+            }),
+        )
+        .expect("empty term forward deletion query should run")
+        .expect("delete before an empty description should resolve the complete term item");
+
+    assert_eq!(target.kind, DocumentTargetKind::VisibleStructure);
+    assert_eq!(target.range.start.offset, 0);
+    assert_eq!(target.range.end.offset, term_end);
+}
+
+#[test]
+fn resolves_delete_before_a_nonempty_term_description_to_the_complete_term_item() {
+    let term = "/ text: detail";
+    let source = format!("{term}\nAfter.\n");
+    let colon = term.find(':').expect("fixture has a term separator");
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let target = snapshot
+        .document_target_for_source_offset_with_context(
+            MAIN_FILE,
+            colon + 1,
+            Some(DocumentTargetContext {
+                selected_start_offset: colon,
+                selected_end_offset: colon,
+                origin_start_offset: None,
+                origin_end_offset: None,
+                direction: DocumentTargetDirection::Right,
+                intent: Some(DocumentTargetIntent::Delete),
+            }),
+        )
+        .expect("nonempty term forward deletion query should run")
+        .expect("delete before a term separator should resolve the complete term item");
+
+    assert_eq!(target.kind, DocumentTargetKind::VisibleStructure);
+    assert_eq!(target.range.start.offset, 0);
+    assert_eq!(target.range.end.offset, term.len());
+}
+
+#[test]
 fn keeps_backspace_inside_a_nonempty_term_description_as_text_deletion() {
     let term = "/ text: detail";
     let source = format!("{term}\nAfter.\n");

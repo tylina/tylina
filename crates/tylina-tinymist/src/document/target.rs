@@ -10,7 +10,7 @@ use super::paired::{
 use super::paragraph_break::document_paragraph_break_deletion_target;
 use super::target_range::{document_target_core_source_range, is_open_ended_document_target_node};
 use super::target_visibility::document_target_kind_for_node_range;
-use super::term::document_empty_term_item_at_deletion_boundary;
+use super::term::document_term_item_at_deletion_boundary;
 use super::text_slot::{
     is_document_selection_within_text_leaf, is_visible_text_slot_without_rendered_caret,
 };
@@ -82,7 +82,7 @@ pub(crate) fn document_deletion_target_for_context(
     }
 
     if let Some(target_node) =
-        document_empty_term_item_at_deletion_boundary(root, caret_offset, context.direction)
+        document_term_item_at_deletion_boundary(root, caret_offset, context.direction)
     {
         return document_target_for_semantic_node(
             source,

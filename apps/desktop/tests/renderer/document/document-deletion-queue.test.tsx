@@ -96,6 +96,87 @@ describe('Document deletion command queue', () => {
     expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe(source)
   })
 
+  test('selects an empty term before Delete can remove its description separator', async () => {
+    const source = '/ text:\nAfter.'
+    const termEnd = source.indexOf('\n')
+    const caret = source.indexOf(':')
+    const termRange = sourceRangeBetween(0, termEnd)
+    const initialState = applySelectedSourceRange(
+      applyRenderedSvgPages(createInitialEditorState(source), [
+        {
+          pageIndex: 0,
+          pageSize: { width: 100, height: 100 },
+          svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" />'
+        }
+      ]),
+      sourceRange(caret)
+    )
+    const stateRef = { current: initialState }
+    runtime = new EditorSourceRuntime({ workspace: initialState.workspace })
+    const sourceCommands = new DocumentSourceCommands({
+      repository: () => runtime!.repository,
+      getState: () => stateRef.current,
+      setState(update) {
+        stateRef.current = update(stateRef.current)
+      }
+    })
+    const documentTargetForSourceOffset = vi.fn().mockResolvedValue({
+      kind: 'visibleStructure',
+      range: termRange
+    })
+    const validateWorkspace = vi.fn().mockResolvedValue({ valid: true })
+    let controller: DocumentTargetResolutionController | null = null
+    const container = document.createElement('div')
+    root = createRoot(container)
+
+    await act(async () => {
+      root?.render(
+        <DeletionControllerHarness
+          stateRef={stateRef}
+          sourceCommands={sourceCommands}
+          documentIntelligence={{
+            documentTargetForSourceOffset,
+            labelAttachTargetForSourceOffset: vi.fn(),
+            validateWorkspace,
+            renderedSelectionBoxesForSourceRange: vi.fn().mockResolvedValue([])
+          } as unknown as TylinaApi['documentIntelligence']}
+          onController={(nextController) => {
+            controller = nextController
+          }}
+        />
+      )
+    })
+
+    const activeController = controller as DocumentTargetResolutionController | null
+    if (!activeController) throw new Error('deletion controller did not render')
+    activeController.resolveDocumentDeletion('delete')
+
+    await vi.waitFor(() => {
+      expect(stateRef.current.selectedSourceRange).toEqual(termRange)
+    })
+    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe(source)
+    expect(documentTargetForSourceOffset).toHaveBeenCalledWith(expect.objectContaining({
+      offset: termEnd,
+      context: expect.objectContaining({
+        selectedStartOffset: caret,
+        selectedEndOffset: caret,
+        direction: 'right',
+        intent: 'delete'
+      })
+    }))
+    expect(validateWorkspace).not.toHaveBeenCalled()
+
+    activeController.resolveDocumentDeletion('delete')
+    await vi.waitFor(() => {
+      expect(runtime!.repository.getModel('/untitled/main.typ').getValue())
+        .toBe(source.slice(termEnd))
+    })
+    expect(validateWorkspace).toHaveBeenCalledOnce()
+
+    await runtime.repository.undo('/untitled/main.typ')
+    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe(source)
+  })
+
   test('opens the adjacent invisible source for editing before Backspace can delete it', async () => {
     const source = 'Alpha\n#set text(red)\nBeta\n'
     const invisibleStart = source.indexOf('#set')

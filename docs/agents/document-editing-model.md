@@ -653,9 +653,14 @@ Backspace 先选中完整 `#rect()`，不能直接删一个 `)` 或整个对象�
 
 ### Empty style/marker
 
-Strong/emph/inline raw 只剩一个内容字符时，在内容末尾 Backspace 或内容起点 Delete 一次删除完整 pair，不能先留下 `**`、`__` 或空 raw marker。
-空 heading/list marker 的 Backspace 执行结构退化，不删除 placeholder 字符；term 已有 term 文本但 description 为空时，在冒号后的 Backspace 先选择完整
-`/ term:`，再次 Backspace 才删除。
+Strong/emph/inline raw 只剩一个内容字符时，
+在内容末尾 Backspace 或内容起点 Delete 一次删除完整 pair，
+不能先留下 `**`、`__` 或空 raw marker。
+空 heading/list marker 的 Backspace 执行结构退化，不删除 placeholder 字符。
+Term 的冒号是 provider-confirmed structure separator；
+caret 在冒号前按 Delete 时先选择完整 term，不能直删冒号。
+description 为空且 caret 在末尾时，Backspace 同样先选择完整 `/ term:`。
+下一次删除才移除所选 term。
 
 ## Enter 语义
 
