@@ -12,6 +12,9 @@ import type { EditorState } from '../editor/state'
 import {
   createSourceSelectionForRange
 } from '../editor/source-pane'
+import type {
+  WorkspaceAgentAutomaticContext
+} from './automatic-context'
 import {
   createWorkspaceAgentSourceContextPath,
   MAX_WORKSPACE_AGENT_SOURCE_CONTEXT_LENGTH,
@@ -34,6 +37,7 @@ export function useWorkspaceAgentSelectionBridge({
   sourceSelection: { start: number; end: number } | null
   selectedSourceText: string | null
   context: WorkspaceAgentSelectionAttachment | null
+  automaticContext: WorkspaceAgentAutomaticContext | null
   openRequest: WorkspaceAgentOpenRequest
   requestOpen(skillId?: WorkspaceAgentSkillId): void
   requestOpenWithAttachment(
@@ -48,7 +52,8 @@ export function useWorkspaceAgentSelectionBridge({
       return {
         sourceSelection: null,
         selectedSourceText: null,
-        context: null
+        context: null,
+        automaticContext: null
       }
     }
     const sourceSelection = createSourceSelectionForRange({
@@ -60,23 +65,33 @@ export function useWorkspaceAgentSelectionBridge({
       sourceSelection.start !== sourceSelection.end
       ? source.slice(sourceSelection.start, sourceSelection.end)
       : null
+    const context = sourceSelection
+      ? createWorkspaceAgentSelectionContext({
+          workspaceRootPath: workspace.rootPath,
+          filePath,
+          source,
+          startOffset: sourceSelection.start,
+          endOffset: sourceSelection.end
+        })
+      : null
     return {
       sourceSelection,
       selectedSourceText,
-      context: sourceSelection
-        ? createWorkspaceAgentSelectionContext({
-            workspaceRootPath: workspace.rootPath,
-            filePath,
-            source,
-            startOffset: sourceSelection.start,
-            endOffset: sourceSelection.end
-          })
+      context,
+      automaticContext: context && sourceSelection
+        ? {
+            key: `selection:${workspace.sourceRevision}:${filePath}:${
+              sourceSelection.start
+            }-${sourceSelection.end}`,
+            attachment: context
+          }
         : null
     }
   }, [
     selectedSourceRange,
     workspace.files,
-    workspace.rootPath
+    workspace.rootPath,
+    workspace.sourceRevision
   ])
   const [openRequest, setOpenRequest] =
     useState<WorkspaceAgentOpenRequest>({

@@ -374,6 +374,7 @@ describe('workspace document nodes tool', () => {
     })
     const nodes = [heading, paragraph, figure]
     const onNavigate = vi.fn()
+    const onSelectDocumentNode = vi.fn()
     const onPreviewDocumentNode = vi.fn()
     const onCopy = vi.fn()
     const onMoveDocumentNode = vi.fn(async () => ({ status: 'applied' as const }))
@@ -397,6 +398,7 @@ describe('workspace document nodes tool', () => {
         bibliographyInsertionState: { stage: 'idle' },
         selectedDocumentSourceRange: createRange(filePath, 33, 33, 4),
         onNavigate,
+        onSelectDocumentNode,
         onInsertCitation: vi.fn(),
         onCopy,
         onPreviewDocumentNode,
@@ -499,6 +501,7 @@ describe('workspace document nodes tool', () => {
     )
 
     act(() => headingRow.querySelector<HTMLButtonElement>('.documentNodeSelect')?.click())
+    expect(onSelectDocumentNode).toHaveBeenLastCalledWith(heading)
     expect(onNavigate).toHaveBeenCalledWith(
       filePath,
       { start: 0, end: 9 },

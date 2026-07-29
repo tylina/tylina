@@ -13,6 +13,9 @@ import {
   workspaceAgentLineNumberAtOffset
 } from './source-context'
 
+const MAX_SEMANTIC_NODE_CONTEXT_ID_LENGTH = 8192
+const MAX_SEMANTIC_NODE_CONTEXT_PREVIEW_LENGTH = 8192
+
 export function createWorkspaceAgentSemanticNodeContext({
   workspaceRootPath,
   workspaceSourceRevision,
@@ -39,6 +42,9 @@ export function createWorkspaceAgentSemanticNodeContext({
     startOffset < 0 ||
     endOffset <= startOffset ||
     endOffset > source.length ||
+    node.id.length === 0 ||
+    node.id.length > MAX_SEMANTIC_NODE_CONTEXT_ID_LENGTH ||
+    node.preview.length > MAX_SEMANTIC_NODE_CONTEXT_PREVIEW_LENGTH ||
     !Number.isSafeInteger(selectionRequestId) ||
     selectionRequestId < 0
   ) {

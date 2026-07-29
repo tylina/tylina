@@ -78,6 +78,14 @@ describe('workspace agent semantic node context', () => {
       start: 0,
       end: oversizedSource.length
     }), oversizedSource)).toBeNull()
+    expect(create({
+      ...currentNode,
+      id: 'x'.repeat(8193)
+    })).toBeNull()
+    expect(create({
+      ...currentNode,
+      preview: 'x'.repeat(8193)
+    })).toBeNull()
   })
 })
 

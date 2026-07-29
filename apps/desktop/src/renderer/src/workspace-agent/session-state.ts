@@ -11,6 +11,10 @@ import type {
   WorkspaceAgentDocumentContext
 } from './document-context-model'
 import {
+  createWorkspaceAgentAutomaticContextState,
+  type WorkspaceAgentAutomaticContextState
+} from './automatic-context'
+import {
   createWorkspaceAgentViewState,
   reduceWorkspaceAgentView,
   type WorkspaceAgentViewState
@@ -23,6 +27,7 @@ export interface WorkspaceAgentConversationState {
   prompt: string
   promptSkillId: WorkspaceAgentSkillId | null
   promptAttachments: WorkspaceAgentPromptAttachment[]
+  automaticContextState: WorkspaceAgentAutomaticContextState
   documentContext: WorkspaceAgentDocumentContext | null
   dismissedDocumentContextEntryKeys: string[]
   pendingConfigOptionId: string | null
@@ -68,6 +73,7 @@ export function createWorkspaceAgentConversationState(
     prompt: '',
     promptSkillId: null,
     promptAttachments: [],
+    automaticContextState: createWorkspaceAgentAutomaticContextState(),
     documentContext,
     dismissedDocumentContextEntryKeys: [],
     pendingConfigOptionId: null,

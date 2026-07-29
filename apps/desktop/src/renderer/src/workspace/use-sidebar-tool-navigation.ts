@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
+import type { DocumentNode } from '@tylina/document-intelligence'
 
 import type { TylinaApi } from '../../../shared/document-intelligence'
 import type { EditorState, SourceSelection } from '../editor/state'
@@ -9,6 +10,9 @@ import type { QuickInsertInvocation } from '../quick-insert/model'
 import type { SourceLensDraft } from '../source-lens/model'
 import { navigateFromWorkspaceSidebarTool } from './sidebar-tool-navigation'
 import { useDocumentNodesController } from './use-document-nodes-controller'
+import {
+  useWorkspaceAgentSemanticNodeContext
+} from '../workspace-agent/use-semantic-node-context'
 
 export function useWorkspaceSidebarToolNavigation({
   documentIntelligence,
@@ -37,6 +41,10 @@ export function useWorkspaceSidebarToolNavigation({
     selection: SourceSelection,
     options?: { preserveExactSelection?: boolean }
   ) => void
+  selectDocumentNode(node: DocumentNode): void
+  semanticNodeContext: ReturnType<
+    typeof useWorkspaceAgentSemanticNodeContext
+  >['context']
   documentNodes: ReturnType<typeof useDocumentNodesController>
 } {
   const [documentFocusRequest, setDocumentFocusRequest] = useState(0)
@@ -94,6 +102,16 @@ export function useWorkspaceSidebarToolNavigation({
     requestQuickInsert: openQuickInsert,
     openSourceLensDraft
   })
+  const semanticNode = useWorkspaceAgentSemanticNodeContext({
+    workspace: editorState.workspace,
+    selectedSourceRange: editorState.selectedSourceRange
+  })
 
-  return { documentFocusRequest, navigate, documentNodes }
+  return {
+    documentFocusRequest,
+    navigate,
+    selectDocumentNode: semanticNode.selectNode,
+    semanticNodeContext: semanticNode.context,
+    documentNodes
+  }
 }

@@ -50,12 +50,16 @@ import {
 import type {
   WorkspaceAgentContextRequest
 } from './context-request'
+import type {
+  WorkspaceAgentAutomaticContext
+} from './automatic-context'
 
 const AGENT_DOCK_WIDTH_STORAGE_KEY = 'tylina.workspaceAgent.width'
 
 export function WorkspaceAgentDock({
   api,
   selectionContext,
+  automaticContext,
   openRequest,
   workspaceAttachmentCandidates,
   linkNavigationEntries,
@@ -72,6 +76,7 @@ export function WorkspaceAgentDock({
 }: {
   api: WorkspaceAgentApi
   selectionContext?: WorkspaceAgentSelectionAttachment | null
+  automaticContext?: WorkspaceAgentAutomaticContext | null
   openRequest: WorkspaceAgentOpenRequest
   workspaceAttachmentCandidates: WorkspaceAgentAttachmentCandidate[]
   linkNavigationEntries: WorkspaceAgentLinkNavigationEntry[]
@@ -203,6 +208,7 @@ export function WorkspaceAgentDock({
         <WorkspaceAgentSurface
           api={api}
           workspaceRootPath={workspaceRootPath}
+          automaticContext={automaticContext}
           workspaceAttachmentCandidates={workspaceAttachmentCandidates}
           linkNavigationEntries={linkNavigationEntries}
           documentContext={documentContext}

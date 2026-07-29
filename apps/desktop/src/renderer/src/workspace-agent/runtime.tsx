@@ -46,12 +46,9 @@ import { useWorkspaceAgentCatalog } from './agent-catalog'
 import { WorkspaceAgentPicker } from './agent-picker'
 import { WorkspaceAgentAttachmentPicker } from './attachment-picker'
 import {
-  AgentComposerAttachment,
-  createAttachmentKey,
   formatInsertionLocation,
   formatSelectionLocation
 } from './attachment-ui'
-import { WorkspaceAgentDocumentContextPanel } from './document-context'
 import {
   areWorkspaceAgentDocumentContextsEquivalent,
   createWorkspaceAgentDocumentContextEntryKey,
@@ -93,7 +90,6 @@ import {
   WorkspaceAgentSessionRestorationNotice
 } from './session-restoration'
 import {
-  SelectedWorkspaceAgentSkill,
   WorkspaceAgentSkillPicker
 } from './skill-picker'
 import { getWorkspaceAgentSkill } from './skill-catalog'
@@ -113,12 +109,20 @@ import {
 } from './transcript'
 import { useWorkspaceAgentEditHistory } from './use-edit-history'
 import { WorkspaceAgentWelcome } from './welcome'
+import type {
+  WorkspaceAgentAutomaticContext
+} from './automatic-context'
+import {
+  useWorkspaceAgentAutomaticPromptContext
+} from './use-automatic-context'
+import { WorkspaceAgentComposerContexts } from './composer-contexts'
 
 const SCROLL_FOLLOW_THRESHOLD = 56
 
 export function WorkspaceAgentSurface({
   api,
   workspaceRootPath,
+  automaticContext,
   workspaceAttachmentCandidates = [],
   linkNavigationEntries = [],
   documentContext,
@@ -135,6 +139,7 @@ export function WorkspaceAgentSurface({
 }: {
   api: WorkspaceAgentApi
   workspaceRootPath: string
+  automaticContext?: WorkspaceAgentAutomaticContext | null
   workspaceAttachmentCandidates?: WorkspaceAgentAttachmentCandidate[]
   linkNavigationEntries?: WorkspaceAgentLinkNavigationEntry[]
   documentContext?: WorkspaceAgentDocumentContext | null
@@ -252,6 +257,20 @@ export function WorkspaceAgentSurface({
   ): void => {
     if (activeSessionId) updateSession(activeSessionId, update)
   }, [activeSessionId, updateSession])
+  const sessionWorkspaceRootPath =
+    descriptor?.workspaceRootPath ?? workspaceRootPath
+  const isSessionForCurrentWorkspace =
+    createWorkspacePathKey(sessionWorkspaceRootPath) ===
+    createWorkspacePathKey(workspaceRootPath)
+  const automaticPromptContext = useWorkspaceAgentAutomaticPromptContext({
+    activeSessionId,
+    enabled: isSessionForCurrentWorkspace,
+    context: automaticContext,
+    state: activeSession?.automaticContextState,
+    promptAttachments,
+    updateActiveSession
+  })
+  const visiblePromptAttachments = automaticPromptContext.promptAttachments
 
   const setPrompt = composerPrompt.setPrompt
 
@@ -295,11 +314,10 @@ export function WorkspaceAgentSurface({
   const composerAttachments = useMemo(
     () => mergeWorkspaceAgentPromptAttachments(
       documentContextAttachments,
-      promptAttachments
+      visiblePromptAttachments
     ),
-    [documentContextAttachments, promptAttachments]
+    [documentContextAttachments, visiblePromptAttachments]
   )
-
   const appendPromptAttachment = useCallback((
     attachment: WorkspaceAgentPromptAttachment
   ): void => {
@@ -433,15 +451,12 @@ export function WorkspaceAgentSurface({
     status === 'running' ||
     status === 'cancelling' ||
     view?.disconnected === true
-  const sessionWorkspaceRootPath =
-    descriptor?.workspaceRootPath ?? workspaceRootPath
-  const isSessionForCurrentWorkspace =
-    createWorkspacePathKey(sessionWorkspaceRootPath) ===
-    createWorkspacePathKey(workspaceRootPath)
-  const selectionAttachment = promptAttachments.find(
-    (attachment) => attachment.kind === 'selection'
+  const selectionAttachment = visiblePromptAttachments.find(
+    (attachment) =>
+      attachment.kind === 'selection' ||
+      attachment.kind === 'semantic-node'
   ) ?? null
-  const insertionPointAttachment = promptAttachments.find(
+  const insertionPointAttachment = visiblePromptAttachments.find(
     (attachment) => attachment.kind === 'insertion-point'
   ) ?? null
   const skillTarget: WorkspaceAgentSkillTarget = selectionAttachment
@@ -463,6 +478,7 @@ export function WorkspaceAgentSurface({
     setLocalError
   })
   const handlePromptSubmitStarted = useCallback((sessionId: string): void => {
+    automaticPromptContext.dismiss()
     composerAttachment.closePicker()
     setIsSkillPickerOpen(false)
     setActiveFooterPopover(null)
@@ -470,7 +486,10 @@ export function WorkspaceAgentSurface({
       followLatest: true,
       scrollTop: transcriptRef.current?.scrollTop ?? 0
     })
-  }, [composerAttachment.closePicker])
+  }, [
+    automaticPromptContext.dismiss,
+    composerAttachment.closePicker
+  ])
   const restorePromptFocus = useCallback((sessionId: string): void => {
     if (activeSessionIdRef.current !== sessionId) return
     window.requestAnimationFrame(() => promptRef.current?.focus())
@@ -482,7 +501,7 @@ export function WorkspaceAgentSurface({
     prompt,
     promptSkillId,
     skillTarget,
-    promptAttachments,
+    promptAttachments: visiblePromptAttachments,
     documentContextAttachments,
     updateSession,
     onSubmitStarted: handlePromptSubmitStarted,
@@ -511,14 +530,17 @@ export function WorkspaceAgentSurface({
     )
   )
   const singleSelectionAttachment =
-    promptAttachments.length === 1 &&
-    promptAttachments[0]?.kind === 'selection'
-      ? promptAttachments[0]
+    visiblePromptAttachments.length === 1 &&
+    (
+      visiblePromptAttachments[0]?.kind === 'selection' ||
+      visiblePromptAttachments[0]?.kind === 'semantic-node'
+    )
+      ? visiblePromptAttachments[0]
       : null
   const singleInsertionPointAttachment =
-    promptAttachments.length === 1 &&
-    promptAttachments[0]?.kind === 'insertion-point'
-      ? promptAttachments[0]
+    visiblePromptAttachments.length === 1 &&
+    visiblePromptAttachments[0]?.kind === 'insertion-point'
+      ? visiblePromptAttachments[0]
       : null
 
   const updateDocumentContext = useCallback(() => {
@@ -543,6 +565,26 @@ export function WorkspaceAgentSurface({
     isSessionForCurrentWorkspace,
     updateSession
   ])
+  const dismissDocumentContextEntry = useCallback((
+    entry: Parameters<
+      typeof createWorkspaceAgentDocumentContextEntryKey
+    >[0]
+  ): void => {
+    const key = createWorkspaceAgentDocumentContextEntryKey(entry)
+    updateActiveSession((session) => ({
+      ...session,
+      dismissedDocumentContextEntryKeys:
+        session.dismissedDocumentContextEntryKeys.includes(key)
+          ? session.dismissedDocumentContextEntryKeys
+          : [...session.dismissedDocumentContextEntryKeys, key]
+    }))
+  }, [updateActiveSession])
+  const restoreDocumentContext = useCallback((): void => {
+    updateActiveSession((session) => ({
+      ...session,
+      dismissedDocumentContextEntryKeys: []
+    }))
+  }, [updateActiveSession])
 
   const closeAttachmentPickerForContextMention =
     useCallback(() => {
@@ -681,7 +723,7 @@ export function WorkspaceAgentSurface({
             insertionLocation={singleInsertionPointAttachment
               ? formatInsertionLocation(singleInsertionPointAttachment, t)
               : null}
-            attachmentCount={promptAttachments.length}
+            attachmentCount={visiblePromptAttachments.length}
             documentState={sessionDocumentContext?.documentState ?? 'unknown'}
             disabled={!canCompose}
             onUsePrompt={(nextPrompt, skillId) => {
@@ -805,57 +847,22 @@ export function WorkspaceAgentSurface({
             <span>{t('agent.attachmentDropHint')}</span>
           </div>
         ) : null}
-        {promptSkillId || sessionDocumentContext ||
-        promptAttachments.length > 0 ? (
-          <div className="workspaceAgentComposerContexts">
-            {promptSkillId ? (
-              <SelectedWorkspaceAgentSkill
-                id={promptSkillId}
-                target={skillTarget}
-                onRemove={() => setPromptSkillId(null)}
-              />
-            ) : null}
-            {sessionDocumentContext ? (
-              <WorkspaceAgentDocumentContextPanel
-                context={sessionDocumentContext}
-                dismissedEntryKeys={dismissedDocumentContextEntryKeySet}
-                updateAvailable={isDocumentContextUpdateAvailable}
-                disabled={!canCompose}
-                onDismiss={(entry) => {
-                  const key = createWorkspaceAgentDocumentContextEntryKey(entry)
-                  updateActiveSession((session) => ({
-                    ...session,
-                    dismissedDocumentContextEntryKeys:
-                      session.dismissedDocumentContextEntryKeys.includes(key)
-                        ? session.dismissedDocumentContextEntryKeys
-                        : [
-                            ...session.dismissedDocumentContextEntryKeys,
-                            key
-                          ]
-                  }))
-                }}
-                onRestore={() => updateActiveSession((session) => ({
-                  ...session,
-                  dismissedDocumentContextEntryKeys: []
-                }))}
-                onUpdate={updateDocumentContext}
-              />
-            ) : null}
-            {promptAttachments.map((attachment, index) => (
-              <AgentComposerAttachment
-                key={createAttachmentKey(attachment)}
-                attachment={attachment}
-                onRemove={() => {
-                  setPromptAttachments((current) =>
-                    current.filter((_candidate, candidateIndex) =>
-                      candidateIndex !== index
-                    )
-                  )
-                }}
-              />
-            ))}
-          </div>
-        ) : null}
+        <WorkspaceAgentComposerContexts
+          promptSkillId={promptSkillId}
+          skillTarget={skillTarget}
+          documentContext={sessionDocumentContext}
+          dismissedDocumentContextEntryKeys={
+            dismissedDocumentContextEntryKeySet
+          }
+          documentContextUpdateAvailable={isDocumentContextUpdateAvailable}
+          promptAttachments={visiblePromptAttachments}
+          disabled={!canCompose}
+          onRemoveSkill={() => setPromptSkillId(null)}
+          onDismissDocumentContextEntry={dismissDocumentContextEntry}
+          onRestoreDocumentContext={restoreDocumentContext}
+          onUpdateDocumentContext={updateDocumentContext}
+          onRemoveAttachment={automaticPromptContext.remove}
+        />
         <textarea
           ref={promptRef}
           value={prompt}

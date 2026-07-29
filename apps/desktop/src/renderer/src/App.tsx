@@ -96,12 +96,10 @@ import { useExternalEditTransition } from './workspace/use-external-edit-transit
 import { EditorInteractionShell } from './workspace/editor-interaction-shell'
 import { createSelectedVisualStructure } from './document/selected-visual-structure'
 import { useWorkspaceAgentSelectionBridge } from './workspace-agent/selection-context'
-import { useWorkspaceAgentWorkspaceContext } from './workspace-agent/use-attachment-candidates'
-import {
-  createWorkspaceAgentLinkNavigationEntries
-} from './workspace-agent/link-navigation'
+import { useWorkspaceAgentAppContext } from './workspace-agent/use-app-context'
 import { AppSettingsSurface } from './settings/surface'
 import { createAppHostServices } from './app/host-services'
+import { createAppWorkspaceSidebarTooling } from './app/workspace-sidebar-tooling'
 export function App({
   initialEditorState, editorSourceRuntime
 }: { initialEditorState: EditorState; editorSourceRuntime: EditorSourceRuntime }): JSX.Element {
@@ -467,6 +465,15 @@ export function App({
     openSourceEditSurface: documentPrefixArea.openForSourceEdit,
     openSourceLensDraft
   })
+  const workspaceSidebarTooling = createAppWorkspaceSidebarTooling({
+    session: sourceEditorLanguageServiceSession,
+    workspace: editorState.workspace,
+    document: sourcePaneState.document,
+    documentIntelligence,
+    bibliography: bibliographyController,
+    navigation: sidebarToolNavigation,
+    copyText: handleCopyWorkspaceText
+  })
   const exportController = useExportController({
     api: exportApi,
     session: sourceEditorLanguageServiceSession,
@@ -514,13 +521,11 @@ export function App({
     documentFileNavigationPolicy: editorState.documentFileNavigationPolicy,
     activeWorkspaceHasUnsavedChanges: hasUnsavedChanges
   })
-  const workspaceAgentContext = useWorkspaceAgentWorkspaceContext(workspaceSidebarModel.workspaces)
-  const workspaceAgentLinkEntries = useMemo(
-    () => createWorkspaceAgentLinkNavigationEntries(
-      workspaceSidebarModel.workspaces
-    ),
-    [workspaceSidebarModel.workspaces]
-  )
+  const workspaceAgentContext = useWorkspaceAgentAppContext({
+    workspaces: workspaceSidebarModel.workspaces,
+    selectionContext: workspaceAgentSelection.automaticContext,
+    semanticNodeContext: sidebarToolNavigation.semanticNodeContext
+  })
   const handleLocateWorkspaceEntry = useCallback((path: string): void => {
     workspaceFileRevealRequestIdRef.current += 1
     setWorkspaceSidebarCollapsed(false)
@@ -826,61 +831,31 @@ export function App({
       data-smooth-caret-animation={smoothCaretAnimationEnabled ? 'true' : 'false'}
     >
       <WorkspaceSidebar
-        model={workspaceSidebarModel}
-        nodesOpenRequestId={nodesOpenRequestId}
+        model={workspaceSidebarModel} nodesOpenRequestId={nodesOpenRequestId}
         isSourceVisible={workspaceSessionSurfaceKind === 'editor' && shouldShowSplitSurface}
-        onRequestOpenItem={handleRequestOpenItem}
-        onCreateDraft={handleCreateDraftWorkspace}
-        onOpenRecentEntry={handleOpenRecentEntry}
-        onDeleteRecentEntry={handleDeleteRecentEntry}
+        onRequestOpenItem={handleRequestOpenItem} onCreateDraft={handleCreateDraftWorkspace}
+        onOpenRecentEntry={handleOpenRecentEntry} onDeleteRecentEntry={handleDeleteRecentEntry}
         onRenameRecentEntry={handleRenameRecentEntry}
-        onOpenSourceFile={handleOpenWorkspaceSourceFile}
-        onSwitchMainFile={handleSwitchWorkspaceMainFile}
-        onToggleMainFile={handleToggleWorkspaceMainFile}
-        onToggleDocumentFileInvisible={handleToggleDocumentFileInvisible}
+        onOpenSourceFile={handleOpenWorkspaceSourceFile} onSwitchMainFile={handleSwitchWorkspaceMainFile}
+        onToggleMainFile={handleToggleWorkspaceMainFile} onToggleDocumentFileInvisible={handleToggleDocumentFileInvisible}
         onToggleDocumentFileFocus={handleToggleDocumentFileFocus}
-        onCreateWorkspaceEntry={handleCreateWorkspaceEntry}
-        onRenameWorkspaceEntry={handleRenameWorkspaceEntry}
-        onMoveWorkspaceEntry={handleMoveWorkspaceEntry}
-        onImportWorkspaceEntries={handleImportWorkspaceEntries}
+        onCreateWorkspaceEntry={handleCreateWorkspaceEntry} onRenameWorkspaceEntry={handleRenameWorkspaceEntry}
+        onMoveWorkspaceEntry={handleMoveWorkspaceEntry} onImportWorkspaceEntries={handleImportWorkspaceEntries}
         resolveDroppedFilePath={workspacePersistence?.resolveDroppedFilePath}
-        resolveFileSearchContent={resolveFileSearchContent}
-        fileRevealRequest={workspaceFileRevealRequest}
+        resolveFileSearchContent={resolveFileSearchContent} fileRevealRequest={workspaceFileRevealRequest}
         onDeleteWorkspaceEntry={handleDeleteWorkspaceEntry}
-        onRevealWorkspacePath={handleRevealWorkspacePath}
-        onShowWorkspacePathInfo={handleShowWorkspacePathInfo}
+        onRevealWorkspacePath={handleRevealWorkspacePath} onShowWorkspacePathInfo={handleShowWorkspacePathInfo}
         onOpenWorkspacePath={handleOpenWorkspacePath}
         onCopyWorkspaceText={handleCopyWorkspaceText}
-        tooling={{
-          session: sourceEditorLanguageServiceSession,
-          workspace: editorState.workspace,
-          document: sourcePaneState.document,
-          bibliographyApi: documentIntelligence,
-          documentNodesApi: documentIntelligence,
-          bibliographyInsertionState: bibliographyController.insertionState,
-          selectedDocumentSourceRange: sidebarToolNavigation.documentNodes.selectedDocumentSourceRange,
-          onNavigate: sidebarToolNavigation.navigate,
-          onInsertCitation: bibliographyController.insertCitation,
-          onCopy: handleCopyWorkspaceText,
-          onPreviewDocumentNode: sidebarToolNavigation.documentNodes.previewNode,
-          onPreviewDocumentNodeMove: sidebarToolNavigation.documentNodes.previewNodeMove,
-          onCancelDocumentNodeMovePreview:
-            sidebarToolNavigation.documentNodes.cancelNodeMovePreview,
-          onOpenDocumentNodeLens: sidebarToolNavigation.documentNodes.openNodeInLens,
-          onMoveDocumentNode: sidebarToolNavigation.documentNodes.moveNode,
-          onChangeDocumentNodeHierarchy:
-            sidebarToolNavigation.documentNodes.changeNodeHierarchy,
-          onDuplicateDocumentNodeBelow:
-            sidebarToolNavigation.documentNodes.duplicateNodeBelow,
-          onInsertDocumentNodeBelow: sidebarToolNavigation.documentNodes.insertNodeBelow
-        }}
+        tooling={workspaceSidebarTooling}
       />
       <EditorInteractionShell
         terminalApi={workspaceTerminal} agentApi={workspaceAgent}
         agentSelectionContext={workspaceAgentSelection.context}
+        agentAutomaticContext={workspaceAgentContext.automaticContext}
         agentOpenRequest={workspaceAgentSelection.openRequest}
         workspaceAgentAttachmentCandidates={workspaceAgentContext.attachmentCandidates}
-        workspaceAgentLinkEntries={workspaceAgentLinkEntries}
+        workspaceAgentLinkEntries={workspaceAgentContext.linkNavigationEntries}
         workspaceAgentDocumentContext={workspaceAgentContext.documentContext}
         workspaceAgentHistoryContext={workspaceHistoryRequests.agentContext}
         workspaceRootPath={editorState.workspace.rootPath} resolvedTheme={resolvedTheme}

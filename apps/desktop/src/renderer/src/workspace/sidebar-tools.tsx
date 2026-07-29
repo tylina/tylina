@@ -64,6 +64,7 @@ export interface WorkspaceSidebarTooling {
     selection: SourceEditorSelection,
     options?: { preserveExactSelection?: boolean }
   ) => void
+  onSelectDocumentNode?: (node: DocumentNode) => void
   onInsertCitation: (entry: BibliographyEntry) => Promise<void>
   onCopy: (text: string) => void
   onPreviewDocumentNode: (range: SourceRange | null) => void
@@ -304,10 +305,13 @@ export function WorkspaceSidebarTools({ tooling, nodesOpenRequestId = 0 }: {
                     ? tooling.selectedDocumentSourceRange
                     : null
                 }
-                onNavigate={(node) => tooling.onNavigate(node.range.filePath, {
-                  start: node.range.start.offset,
-                  end: node.range.end.offset
-                }, { preserveExactSelection: true })}
+                onNavigate={(node) => {
+                  tooling.onSelectDocumentNode?.(node)
+                  tooling.onNavigate(node.range.filePath, {
+                    start: node.range.start.offset,
+                    end: node.range.end.offset
+                  }, { preserveExactSelection: true })
+                }}
                 onPreview={tooling.onPreviewDocumentNode}
                 onCopy={tooling.onCopy}
                 onOpenInLens={tooling.onOpenDocumentNodeLens}

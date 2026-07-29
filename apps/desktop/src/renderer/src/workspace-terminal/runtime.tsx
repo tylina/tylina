@@ -39,6 +39,9 @@ import type {
 import type {
   WorkspaceAgentDocumentContext
 } from '../workspace-agent/document-context-model'
+import type {
+  WorkspaceAgentAutomaticContext
+} from '../workspace-agent/automatic-context'
 import {
   clampTerminalPanelHeight,
   clampTerminalPanelWidth,
@@ -64,6 +67,7 @@ export function ConnectedWorkspaceTerminalLayout({
   api,
   agentApi,
   agentSelectionContext,
+  agentAutomaticContext,
   agentOpenRequest = { id: 0, attachment: null, skillId: null },
   workspaceAgentAttachmentCandidates = [],
   workspaceAgentLinkEntries = [],
@@ -84,6 +88,7 @@ export function ConnectedWorkspaceTerminalLayout({
   api?: WorkspaceTerminalApi
   agentApi?: WorkspaceAgentApi
   agentSelectionContext?: WorkspaceAgentSelectionAttachment | null
+  agentAutomaticContext?: WorkspaceAgentAutomaticContext | null
   agentOpenRequest?: WorkspaceAgentOpenRequest
   workspaceAgentAttachmentCandidates?: WorkspaceAgentAttachmentCandidate[]
   workspaceAgentLinkEntries?: WorkspaceAgentLinkNavigationEntry[]
@@ -542,6 +547,7 @@ export function ConnectedWorkspaceTerminalLayout({
         <WorkspaceAgentDock
           api={agentApi}
           selectionContext={agentSelectionContext}
+          automaticContext={agentAutomaticContext}
           openRequest={agentOpenRequest}
           workspaceAttachmentCandidates={workspaceAgentAttachmentCandidates}
           linkNavigationEntries={workspaceAgentLinkEntries}

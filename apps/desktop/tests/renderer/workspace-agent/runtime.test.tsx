@@ -33,6 +33,77 @@ afterEach(() => {
 })
 
 describe('workspace agent runtime', () => {
+  test('keeps automatic selection context removable and never auto-sends it', async () => {
+    const fixture = createAgentApiFixture()
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    roots.push(root)
+    const firstContext = {
+      key: 'selection:0:0-5',
+      attachment: {
+        kind: 'selection' as const,
+        filePath: 'main.typ',
+        startLine: 1,
+        endLine: 1,
+        source: 'First'
+      }
+    }
+    const render = (automaticContext = firstContext) => (
+      <WorkspaceAgentSurface
+        api={fixture.api}
+        workspaceRootPath="/workspace"
+        automaticContext={automaticContext}
+        isActive
+        isVisible
+        newConversationRequest={0}
+        onStatusChange={vi.fn()}
+      />
+    )
+
+    await act(async () => {
+      root.render(render())
+      await flushAgentPromises()
+    })
+    await vi.waitFor(() => expect(fixture.api.create).toHaveBeenCalledOnce())
+    expect(container.textContent).toContain('main.typ · line 1')
+    expect(container.textContent).toContain('First')
+    expect(fixture.api.prompt).not.toHaveBeenCalled()
+
+    act(() => container.querySelector<HTMLButtonElement>(
+      '.workspaceAgentComposerContext button'
+    )?.click())
+    expect(container.querySelector('.workspaceAgentComposerContext')).toBeNull()
+    act(() => root.render(render()))
+    expect(container.querySelector('.workspaceAgentComposerContext')).toBeNull()
+
+    const secondContext = {
+      key: 'selection:0:6-12',
+      attachment: {
+        ...firstContext.attachment,
+        source: 'Second'
+      }
+    }
+    act(() => root.render(render(secondContext)))
+    expect(container.textContent).toContain('Second')
+    expect(fixture.api.prompt).not.toHaveBeenCalled()
+
+    const textarea = container.querySelector('textarea') as HTMLTextAreaElement
+    act(() => {
+      setTextareaValue(textarea, 'Explain this')
+      textarea.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'Enter',
+        bubbles: true
+      }))
+    })
+    await vi.waitFor(() => expect(fixture.api.prompt).toHaveBeenCalledWith({
+      sessionId: 'agent-1',
+      prompt: 'Explain this',
+      attachments: [secondContext.attachment]
+    }))
+    expect(container.querySelector('.workspaceAgentComposerContext')).toBeNull()
+  })
+
   test('supports explicit prompt undo and redo shortcuts', async () => {
     const fixture = createAgentApiFixture()
     const container = document.createElement('div')
