@@ -3,7 +3,27 @@ import { resolve } from 'node:path'
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
 import react from '@vitejs/plugin-react'
 
-const workspaceManifest = readFileSync(resolve('../..', 'Cargo.toml'), 'utf8')
+interface DesktopPackageManifest {
+  dependencies?: Record<string, string>
+}
+
+const desktopManifest = JSON.parse(
+  readFileSync(new URL('./package.json', import.meta.url), 'utf8')
+) as DesktopPackageManifest
+const bundledMainDependencies = new Set(['@tylina/document-intelligence'])
+const externalMainDependencies = Object
+  .keys(desktopManifest.dependencies ?? {})
+  .filter((dependency) => !bundledMainDependencies.has(dependency))
+const externalMainDependencySubpaths = new RegExp(
+  `^(?:${externalMainDependencies
+    .map((dependency) => dependency.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&'))
+    .join('|')})/`
+)
+
+const workspaceManifest = readFileSync(
+  new URL('../../Cargo.toml', import.meta.url),
+  'utf8'
+)
 const typstVersion = workspaceManifest.match(
   /^typst\s*=\s*\{[^\n]*tag\s*=\s*"tinymist\/v([^"]+)"[^\n]*\}$/mu
 )?.[1]
@@ -13,9 +33,10 @@ if (!typstVersion) {
 
 export default defineConfig({
   main: {
-    plugins: [externalizeDepsPlugin({ exclude: ['@tylina/document-intelligence'] })],
     build: {
+      externalizeDeps: false,
       rollupOptions: {
+        external: ['electron', ...externalMainDependencies, externalMainDependencySubpaths],
         input: {
           index: resolve('src/main/index.ts'),
           'tylina-mcp': resolve('src/main/tylina-mcp.ts')
