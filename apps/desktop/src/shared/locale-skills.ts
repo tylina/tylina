@@ -1,0 +1,93 @@
+export const SKILLS_EN = {
+  'agent.builtInSkills': 'Built-in Skills',
+  'agent.openSkills': 'Use a built-in Skill',
+  'agent.skillPickerDescription': 'Task guidance provided by Tylina',
+  'agent.skillSearch': 'Search built-in Skills',
+  'agent.skillNoResults': 'No Skills match this search',
+  'agent.skillTarget.selection': 'Selected content',
+  'agent.skillTarget.document': 'Current document',
+  'agent.skillTarget.blank': 'New document',
+  'agent.skillSelected': 'Using {skill}',
+  'agent.removeSkill': 'Remove {skill}',
+  'agent.skill.organize-notes.title': 'Organize notes',
+  'agent.skill.organize-notes.description':
+    'Turn source material into concise, navigable notes.',
+  'agent.skill.organize-notes.prompt':
+    'Organize this material into clear notes with a useful hierarchy. ',
+  'agent.skill.write-report.title': 'Write a report',
+  'agent.skill.write-report.description':
+    'Draft or improve a structured, evidence-aware report.',
+  'agent.skill.write-report.prompt':
+    'Create a coherent report for this goal and audience: ',
+  'agent.skill.touying-slides.title': 'Create Touying slides',
+  'agent.skill.touying-slides.description':
+    'Build focused slides using the workspace theme and conventions.',
+  'agent.skill.touying-slides.prompt':
+    'Create a clear Touying presentation about: ',
+  'agent.skill.typst-diagnostics.title': 'Typst diagnostics',
+  'agent.skill.typst-diagnostics.description':
+    'Find root causes with real compile evidence and verify safe fixes.',
+  'agent.skill.typst-diagnostics.prompt':
+    'Diagnose the relevant Typst issues and verify the smallest safe fixes. ',
+  'agent.skill.review-academic.title': 'Review academic writing',
+  'agent.skill.review-academic.description':
+    'Check claims, evidence, structure, terminology, and presentation.',
+  'agent.skill.review-academic.prompt':
+    'Review this academic writing and propose focused, evidence-aware improvements. ',
+  'agent.skill.review-math-proof.title': 'Review math and proofs',
+  'agent.skill.review-math-proof.description':
+    'Check correctness, assumptions, notation, and explanatory clarity.',
+  'agent.skill.review-math-proof.prompt':
+    'Review the mathematical reasoning and improve any incorrect or unclear parts. ',
+  'agent.skill.clarify-table.title': 'Clarify table data',
+  'agent.skill.clarify-table.description':
+    'Clean labels, grouping, alignment, and data presentation.',
+  'agent.skill.clarify-table.prompt':
+    'Clean and clarify the table while preserving its data and meaning. ',
+  'settings.builtInSkills': 'Built-in Skills',
+  'settings.builtInSkillsDescription':
+    'Inspect the task guidance available from every Agent conversation.',
+  'settings.builtInSkillsCount': '{count} included · A Skill never sends automatically.',
+  'settings.builtInSkillsHint':
+    'Choose a Skill from the Agent composer, review its target, then edit the prompt before sending.'
+} as const
+
+export type SkillsTranslationKey = keyof typeof SKILLS_EN
+
+export const SKILLS_ZH: Record<SkillsTranslationKey, string> = {
+  'agent.builtInSkills': '内置 Skills',
+  'agent.openSkills': '使用内置 Skill',
+  'agent.skillPickerDescription': '由 Tylina 提供的任务指导',
+  'agent.skillSearch': '搜索内置 Skills',
+  'agent.skillNoResults': '没有匹配的 Skill',
+  'agent.skillTarget.selection': '所选内容',
+  'agent.skillTarget.document': '当前文档',
+  'agent.skillTarget.blank': '新文档',
+  'agent.skillSelected': '正在使用 {skill}',
+  'agent.removeSkill': '移除 {skill}',
+  'agent.skill.organize-notes.title': '整理笔记',
+  'agent.skill.organize-notes.description': '把原始资料整理成简洁、易于浏览的笔记。',
+  'agent.skill.organize-notes.prompt': '把这些内容整理成层次清晰、方便查阅的笔记：',
+  'agent.skill.write-report.title': '撰写报告',
+  'agent.skill.write-report.description': '起草或改进结构清晰、重视依据的报告。',
+  'agent.skill.write-report.prompt': '为以下目标和读者撰写一份完整报告：',
+  'agent.skill.touying-slides.title': '创建 Touying 幻灯片',
+  'agent.skill.touying-slides.description': '沿用当前工作区的主题与约定制作聚焦的幻灯片。',
+  'agent.skill.touying-slides.prompt': '为以下主题创建一份清晰的 Touying 演示文稿：',
+  'agent.skill.typst-diagnostics.title': 'Typst 问题诊断',
+  'agent.skill.typst-diagnostics.description': '根据真实编译证据定位根因并验证安全修复。',
+  'agent.skill.typst-diagnostics.prompt': '诊断相关 Typst 问题，并验证最小且安全的修复：',
+  'agent.skill.review-academic.title': '审阅学术写作',
+  'agent.skill.review-academic.description': '检查论点、证据、结构、术语与读者呈现。',
+  'agent.skill.review-academic.prompt': '审阅这些学术内容，并提出聚焦且有依据的改进：',
+  'agent.skill.review-math-proof.title': '审阅数学与证明',
+  'agent.skill.review-math-proof.description': '检查正确性、前提、记号一致性与解释清晰度。',
+  'agent.skill.review-math-proof.prompt': '审阅这些数学推理，并改进不正确或不清楚的部分：',
+  'agent.skill.clarify-table.title': '整理表格数据',
+  'agent.skill.clarify-table.description': '改善标签、分组、对齐方式与数据呈现。',
+  'agent.skill.clarify-table.prompt': '在保留数据与含义的前提下整理并澄清这个表格：',
+  'settings.builtInSkills': '内置 Skills',
+  'settings.builtInSkillsDescription': '查看每个 Agent 会话均可使用的任务指导。',
+  'settings.builtInSkillsCount': '内置 {count} 项 · Skill 不会自动发送。',
+  'settings.builtInSkillsHint': '从 Agent 输入区选择 Skill，确认目标后仍可编辑提示，再由你决定发送。'
+}

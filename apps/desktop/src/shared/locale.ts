@@ -1,5 +1,6 @@
 import { zh } from './locale-zh'
 import { SETTINGS_EN } from './locale-settings'
+import { SKILLS_EN } from './locale-skills'
 import { THEOREM_EN } from './locale-theorem'
 
 export type LocalePreference = 'system' | 'en' | 'zh-CN'
@@ -976,6 +977,7 @@ const en = {
   'packagePrefix.noTarget': 'Place the caret in an editable Typst file first.',
   'packagePrefix.finishLens': 'Finish the active source lens before adding the package preamble.',
   'packagePrefix.stale': 'The document changed. Preview the package preamble again.',
+  ...SKILLS_EN,
   ...SETTINGS_EN,
   ...THEOREM_EN,
   'common.close': 'Close',

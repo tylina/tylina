@@ -1,0 +1,298 @@
+.workspaceAgentSkillTrigger {
+  display: inline-grid;
+  width: 28px;
+  height: 30px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  color: var(--tylina-text-muted);
+  background: transparent;
+  cursor: pointer;
+}
+
+.workspaceAgentSkillTrigger:hover:not(:disabled),
+.workspaceAgentSkillTrigger[aria-expanded='true'] {
+  color: var(--tylina-accent);
+  background: color-mix(in srgb, var(--tylina-accent) 8%, transparent);
+}
+
+.workspaceAgentSkillTrigger:disabled {
+  color: var(--tylina-text-faint);
+  cursor: default;
+}
+
+.workspaceAgentSkillTrigger:focus-visible {
+  outline: 1px solid var(--tylina-border-focus);
+  outline-offset: 1px;
+}
+
+.workspaceAgentSkillPicker {
+  position: absolute;
+  z-index: 14;
+  right: -1px;
+  bottom: calc(100% + 7px);
+  left: -1px;
+  display: grid;
+  min-height: 190px;
+  max-height: min(390px, 56vh);
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  overflow: hidden;
+  border: 0.5px solid var(--tylina-border);
+  border-radius: 11px;
+  background: var(--tylina-surface-raised);
+  box-shadow:
+    0 16px 42px rgb(0 0 0 / 15%),
+    0 2px 8px rgb(0 0 0 / 8%);
+}
+
+.workspaceAgentSkillSearch {
+  display: grid;
+  min-height: 37px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px;
+  margin: 6px 6px 0;
+  padding: 0 8px;
+  border: 0.5px solid var(--tylina-border);
+  border-radius: 8px;
+  color: var(--tylina-text-muted);
+  background: var(--tylina-surface);
+}
+
+.workspaceAgentSkillSearch:focus-within {
+  border-color: var(--tylina-border-focus);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--tylina-accent) 8%, transparent);
+}
+
+.workspaceAgentSkillSearch input {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  color: var(--tylina-text);
+  font: inherit;
+  font-size: 10px;
+  background: transparent;
+}
+
+.workspaceAgentSkillSearch input::placeholder {
+  color: var(--tylina-text-faint);
+}
+
+.workspaceAgentSkillSearch kbd,
+.workspaceAgentSkillPicker > footer kbd {
+  padding: 1px 5px;
+  border: 0.5px solid var(--tylina-border);
+  border-radius: 5px;
+  color: var(--tylina-text-faint);
+  font: inherit;
+  font-size: 8px;
+  background: var(--tylina-surface-raised);
+}
+
+.workspaceAgentSkillPickerHeading {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px 5px;
+}
+
+.workspaceAgentSkillPickerHeading > span {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 5px;
+  color: var(--tylina-accent);
+}
+
+.workspaceAgentSkillPickerHeading strong {
+  color: var(--tylina-text-secondary);
+  font-size: 9px;
+  font-weight: 630;
+}
+
+.workspaceAgentSkillPickerHeading small {
+  overflow: hidden;
+  padding: 2px 6px;
+  border-radius: 5px;
+  color: var(--tylina-text-muted);
+  font-size: 8px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: var(--tylina-surface-active);
+}
+
+.workspaceAgentSkillResults {
+  min-height: 0;
+  padding: 0 5px 5px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--tylina-scrollbar) transparent;
+  scrollbar-width: thin;
+}
+
+.workspaceAgentSkillResults > button {
+  display: grid;
+  width: 100%;
+  min-height: 45px;
+  grid-template-columns: 29px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 7px 5px 5px;
+  border: 0;
+  border-radius: 8px;
+  color: var(--tylina-text);
+  text-align: left;
+  background: transparent;
+  cursor: pointer;
+}
+
+.workspaceAgentSkillResults > button[data-active='true'] {
+  background: color-mix(in srgb, var(--tylina-accent) 8%, var(--tylina-surface));
+}
+
+.workspaceAgentSkillResults > button:focus-visible {
+  outline: 1px solid var(--tylina-border-focus);
+  outline-offset: -1px;
+}
+
+.workspaceAgentSkillResultIcon {
+  display: inline-grid;
+  width: 29px;
+  height: 29px;
+  place-items: center;
+  align-self: start;
+  border-radius: 8px;
+  color: var(--tylina-accent);
+  background: color-mix(in srgb, var(--tylina-accent) 8%, transparent);
+}
+
+.workspaceAgentSkillResultText {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.workspaceAgentSkillResultText strong,
+.workspaceAgentSkillResultText small {
+  overflow: hidden;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspaceAgentSkillResultText strong {
+  color: var(--tylina-text);
+  font-size: 10px;
+  font-weight: 620;
+}
+
+.workspaceAgentSkillResultText small {
+  color: var(--tylina-text-muted);
+  font-size: 8.5px;
+}
+
+.workspaceAgentSkillResultCheck {
+  color: var(--tylina-accent);
+}
+
+.workspaceAgentSkillResults > p {
+  display: grid;
+  min-height: 72px;
+  place-items: center;
+  margin: 0;
+  color: var(--tylina-text-faint);
+  font-size: 9px;
+}
+
+.workspaceAgentSkillPicker > footer {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 4px;
+  min-height: 29px;
+  padding: 4px 8px;
+  border-top: 0.5px solid var(--tylina-border-subtle);
+  color: var(--tylina-text-faint);
+  font-size: 8px;
+}
+
+.workspaceAgentSkillPicker > footer > span {
+  min-width: 0;
+  margin-right: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspaceAgentComposerSkill {
+  display: grid;
+  min-width: 0;
+  min-height: 35px;
+  grid-template-columns: 25px minmax(0, 1fr) 24px;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 4px 4px 0;
+}
+
+.workspaceAgentComposerSkill > span:first-child {
+  display: inline-grid;
+  width: 25px;
+  height: 25px;
+  place-items: center;
+  border-radius: 7px;
+  color: var(--tylina-accent);
+  background: color-mix(in srgb, var(--tylina-accent) 9%, transparent);
+}
+
+.workspaceAgentComposerSkill > span:nth-child(2) {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.workspaceAgentComposerSkill strong,
+.workspaceAgentComposerSkill small {
+  overflow: hidden;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspaceAgentComposerSkill strong {
+  color: var(--tylina-text-secondary);
+  font-size: 9px;
+  font-weight: 590;
+}
+
+.workspaceAgentComposerSkill small {
+  color: var(--tylina-text-faint);
+  font-size: 8px;
+}
+
+.workspaceAgentComposerSkill > button {
+  display: inline-grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  color: var(--tylina-text-faint);
+  background: transparent;
+  cursor: pointer;
+}
+
+.workspaceAgentComposerSkill > button:hover {
+  color: var(--tylina-text);
+  background: var(--tylina-surface-hover);
+}
+
+.workspaceAgentComposerSkill > button:focus-visible {
+  outline: 1px solid var(--tylina-border-focus);
+  outline-offset: 1px;
+}

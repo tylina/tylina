@@ -330,6 +330,7 @@ describe('workspace agent runtime', () => {
     await fixture.emit({
       type: 'user-message',
       text: 'Explain and simplify this',
+      skill: null,
       attachments: [{
         kind: 'selection',
         filePath: 'chapters/main.typ',
@@ -403,6 +404,7 @@ describe('workspace agent runtime', () => {
     await fixture.emit({
       type: 'user-message',
       text: 'Review this file',
+      skill: null,
       attachments: [{
         kind: 'workspace-entry',
         path: 'chapters/one.typ',
@@ -413,6 +415,76 @@ describe('workspace agent runtime', () => {
     })
     expect(container.querySelector('.workspaceAgentMessageContext')?.textContent)
       .toContain('chapters/one.typ')
+  })
+
+  test('keeps a built-in Skill visible and editable before sending it', async () => {
+    const fixture = createAgentApiFixture()
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    roots.push(root)
+
+    await act(async () => {
+      root.render(
+        <WorkspaceAgentSurface
+          api={fixture.api}
+          workspaceRootPath="/workspace"
+          documentContext={createDocumentContext({
+            documentState: 'blank',
+            entries: [{
+              path: 'main.typ',
+              name: 'main.typ',
+              roles: ['main', 'active']
+            }]
+          })}
+          isActive
+          isVisible
+          newConversationRequest={0}
+          onStatusChange={vi.fn()}
+        />
+      )
+    })
+    await vi.waitFor(() => expect(fixture.api.create).toHaveBeenCalledOnce())
+
+    const skillTrigger = container.querySelector<HTMLButtonElement>(
+      '[data-agent-skill-trigger]'
+    )
+    expect(skillTrigger).not.toBeNull()
+    act(() => skillTrigger?.click())
+    const slides = container.querySelector<HTMLButtonElement>(
+      '[data-agent-skill-id="touying-slides"]'
+    )
+    expect(slides).not.toBeNull()
+    act(() => slides?.click())
+
+    const textarea = container.querySelector('textarea') as HTMLTextAreaElement
+    expect(textarea.value).toContain('Touying')
+    expect(container.querySelector('[data-agent-selected-skill]')?.textContent)
+      .toContain('Create Touying slides')
+    expect(container.textContent).toContain('New document')
+    expect(fixture.api.prompt).not.toHaveBeenCalled()
+
+    const skillPrompt = textarea.value
+    act(() => {
+      textarea.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'Enter',
+        bubbles: true
+      }))
+    })
+    await vi.waitFor(() => expect(fixture.api.prompt).toHaveBeenCalledWith({
+      sessionId: 'agent-1',
+      prompt: skillPrompt.trim(),
+      skill: {
+        id: 'touying-slides',
+        target: 'blank'
+      },
+      attachments: [{
+        kind: 'workspace-entry',
+        path: 'main.typ',
+        entryKind: 'file'
+      }]
+    }))
+    expect(container.querySelector('[data-agent-selected-skill]')).toBeNull()
   })
 
   test('keeps visible session document context across prompts and sends it explicitly', async () => {

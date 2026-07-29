@@ -113,6 +113,43 @@ describe('workspace agent service', () => {
     expect(JSON.stringify(userEvent)).not.toContain('Selected source')
   })
 
+  test('sends one validated built-in Skill as visible task guidance', async () => {
+    const fixture = createFixture()
+    const descriptor = await fixture.service.create(fixture.owner, {
+      workspaceRootPath
+    })
+
+    await fixture.service.prompt(fixture.owner, {
+      sessionId: descriptor.id,
+      prompt: 'Keep the current visual style.',
+      skill: {
+        id: 'touying-slides',
+        target: 'document'
+      }
+    })
+
+    expect(fixture.runtime.prompt).toHaveBeenCalledWith([
+      {
+        type: 'text',
+        text: expect.stringContaining('explicitly selected')
+      },
+      {
+        type: 'text',
+        text: 'Keep the current visual style.'
+      }
+    ])
+    expect(readEvents(fixture.owner)).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        type: 'user-message',
+        text: 'Keep the current visual style.',
+        skill: {
+          id: 'touying-slides',
+          target: 'document'
+        }
+      })
+    ]))
+  })
+
   test('passes verified workspace files and folders as ACP resource links', async () => {
     await writeFile(join(workspaceRootPath, 'main.typ'), '= Attached\n')
     await mkdir(join(workspaceRootPath, 'assets'))

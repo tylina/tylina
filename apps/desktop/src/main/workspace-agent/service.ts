@@ -33,6 +33,9 @@ import {
   type WorkspaceAgentSessionStatus,
   type WorkspaceAgentSetConfigOptionRequest
 } from '../../shared/workspace-agent'
+import {
+  normalizeWorkspaceAgentSkillInvocation
+} from '../../shared/workspace-agent-skills'
 import { resolveWorkspaceRuntimeCwd } from '../workspace-runtime/cwd'
 import {
   AcpAuthenticationRequiredError,
@@ -380,6 +383,12 @@ export function createWorkspaceAgentService({
       if (!attachments) {
         throw new Error('ACP prompt attachments are invalid or too large')
       }
+      const skill = request?.skill == null
+        ? null
+        : normalizeWorkspaceAgentSkillInvocation(request.skill)
+      if (request?.skill != null && !skill) {
+        throw new Error('ACP built-in Skill is invalid')
+      }
       if (session.descriptor.status !== 'ready' || session.isPromptRunning) {
         throw new Error('ACP session is not ready for another prompt')
       }
@@ -389,6 +398,7 @@ export function createWorkspaceAgentService({
         content = await createWorkspaceAgentPromptContent({
           cwd: session.descriptor.cwd,
           prompt,
+          skill,
           attachments
         })
       } catch (error) {
@@ -404,6 +414,7 @@ export function createWorkspaceAgentService({
       sendEvent(session, {
         type: 'user-message',
         text: prompt,
+        skill,
         attachments: attachments.map(summarizeWorkspaceAgentAttachment)
       })
       updateSessionState(session, 'running')

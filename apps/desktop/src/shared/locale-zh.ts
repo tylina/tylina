@@ -1,5 +1,6 @@
 import type { TranslationKey } from './locale'
 import { SETTINGS_ZH } from './locale-settings'
+import { SKILLS_ZH } from './locale-skills'
 import { THEOREM_ZH } from './locale-theorem'
 
 export const zh: Record<TranslationKey, string> = {
@@ -803,6 +804,7 @@ export const zh: Record<TranslationKey, string> = {
   'packagePrefix.noTarget': '请先把光标放在可编辑的 Typst 文件中。',
   'packagePrefix.finishLens': '请先完成当前 Source Lens 编辑。',
   'packagePrefix.stale': '文档已经变化，请重新预览包前置配置。',
+  ...SKILLS_ZH,
   'rootError.title': 'Tylina 需要重新加载',
   'rootError.description': '渲染进程发生了未预期的错误。重新加载后可恢复工作区。',
   'rootError.reload': '重新加载 Tylina',

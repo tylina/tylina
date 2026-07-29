@@ -13,6 +13,9 @@ import type {
   WorkspaceAgentToolKind,
   WorkspaceAgentToolStatus
 } from '../../../shared/workspace-agent'
+import type {
+  WorkspaceAgentSkillInvocation
+} from '../../../shared/workspace-agent-skills'
 
 const MAX_TRANSCRIPT_MESSAGE_LENGTH = 1024 * 1024
 
@@ -23,6 +26,7 @@ export type WorkspaceAgentTranscriptItem =
       role: 'user' | 'agent' | 'thought'
       messageId: string | null
       text: string
+      skill: WorkspaceAgentSkillInvocation | null
       attachments: WorkspaceAgentAttachmentSummary[]
     }
   | {
@@ -150,6 +154,7 @@ export function reduceWorkspaceAgentView(
             role: 'user',
             messageId: null,
             text: event.text,
+            skill: event.skill,
             attachments: event.attachments
           }
         ]
@@ -214,6 +219,7 @@ function appendMessageChunk(
         role: event.role,
         messageId: event.messageId,
         text: event.text,
+        skill: null,
         attachments: []
       }
   ]

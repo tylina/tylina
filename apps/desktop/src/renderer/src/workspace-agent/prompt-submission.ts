@@ -1,0 +1,107 @@
+import { useCallback } from 'react'
+
+import type {
+  WorkspaceAgentApi,
+  WorkspaceAgentPromptAttachment,
+  WorkspaceAgentSessionStatus
+} from '../../../shared/workspace-agent'
+import type {
+  WorkspaceAgentSkillId,
+  WorkspaceAgentSkillTarget
+} from '../../../shared/workspace-agent-skills'
+import { useI18n } from '../app/locale'
+import {
+  mergeWorkspaceAgentPromptAttachments
+} from './attachments'
+import type {
+  WorkspaceAgentConversationState
+} from './session-state'
+
+export function useWorkspaceAgentPromptSubmission({
+  api,
+  sessionId,
+  status,
+  prompt,
+  promptSkillId,
+  skillTarget,
+  promptAttachments,
+  documentContextAttachments,
+  updateSession,
+  onSubmitStarted,
+  onRestoreDraftFocus
+}: {
+  api: WorkspaceAgentApi
+  sessionId: string | null
+  status: WorkspaceAgentSessionStatus | null
+  prompt: string
+  promptSkillId: WorkspaceAgentSkillId | null
+  skillTarget: WorkspaceAgentSkillTarget
+  promptAttachments: WorkspaceAgentPromptAttachment[]
+  documentContextAttachments: WorkspaceAgentPromptAttachment[]
+  updateSession(
+    sessionId: string,
+    update: (
+      session: WorkspaceAgentConversationState
+    ) => WorkspaceAgentConversationState
+  ): void
+  onSubmitStarted(sessionId: string): void
+  onRestoreDraftFocus(sessionId: string): void
+}): () => Promise<void> {
+  const { t } = useI18n()
+  return useCallback(async () => {
+    const text = prompt.trim()
+    if (!sessionId || !text || status !== 'ready') return
+    const oneShotAttachments = promptAttachments
+    const oneShotSkillId = promptSkillId
+    const skill = oneShotSkillId
+      ? { id: oneShotSkillId, target: skillTarget }
+      : null
+    const attachments = mergeWorkspaceAgentPromptAttachments(
+      documentContextAttachments,
+      oneShotAttachments
+    )
+    updateSession(sessionId, (session) => ({
+      ...session,
+      prompt: '',
+      promptSkillId: null,
+      promptAttachments: [],
+      localError: null
+    }))
+    onSubmitStarted(sessionId)
+    try {
+      await api.prompt({
+        sessionId,
+        prompt: text,
+        ...(skill ? { skill } : {}),
+        ...(attachments.length > 0 ? { attachments } : {})
+      })
+    } catch (error) {
+      updateSession(sessionId, (session) => ({
+        ...session,
+        prompt: session.prompt.length > 0 ? session.prompt : text,
+        promptSkillId: session.promptSkillId ?? oneShotSkillId,
+        promptAttachments: mergeWorkspaceAgentPromptAttachments(
+          oneShotAttachments,
+          session.promptAttachments
+        ),
+        localError: t('agent.requestFailed', {
+          message: error instanceof Error ? error.message : String(error)
+        })
+      }))
+      onRestoreDraftFocus(sessionId)
+    }
+  }, [
+    api,
+    documentContextAttachments,
+    onRestoreDraftFocus,
+    onSubmitStarted,
+    prompt,
+    promptAttachments,
+    promptSkillId,
+    sessionId,
+    skillTarget,
+    status,
+    t,
+    updateSession
+  ])
+}

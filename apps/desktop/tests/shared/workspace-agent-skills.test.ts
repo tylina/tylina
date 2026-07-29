@@ -1,0 +1,37 @@
+import { describe, expect, test } from 'vitest'
+
+import {
+  createWorkspaceAgentSkillInstruction,
+  normalizeWorkspaceAgentSkillInvocation
+} from '../../src/shared/workspace-agent-skills'
+
+describe('workspace Agent built-in Skills', () => {
+  test('accepts only a known Skill and target pair', () => {
+    expect(normalizeWorkspaceAgentSkillInvocation({
+      id: 'touying-slides',
+      target: 'selection'
+    })).toEqual({
+      id: 'touying-slides',
+      target: 'selection'
+    })
+    expect(normalizeWorkspaceAgentSkillInvocation({
+      id: 'unknown-skill',
+      target: 'document'
+    })).toBeNull()
+    expect(normalizeWorkspaceAgentSkillInvocation({
+      id: 'typst-diagnostics',
+      target: 'workspace'
+    })).toBeNull()
+  })
+
+  test('creates inspectable guidance for the explicitly selected target', () => {
+    const instruction = createWorkspaceAgentSkillInstruction({
+      id: 'typst-diagnostics',
+      target: 'selection'
+    })
+
+    expect(instruction).toContain('explicitly selected')
+    expect(instruction).toContain('source-backed selection')
+    expect(instruction).toContain('real Typst')
+  })
+})

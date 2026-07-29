@@ -7,17 +7,30 @@ import type {
   WorkspaceAgentAttachmentSummary,
   WorkspaceAgentPromptAttachment
 } from '../../shared/workspace-agent'
+import {
+  createWorkspaceAgentSkillInstruction,
+  type WorkspaceAgentSkillInvocation
+} from '../../shared/workspace-agent-skills'
 
 export async function createWorkspaceAgentPromptContent({
   cwd,
   prompt,
+  skill,
   attachments
 }: {
   cwd: string
   prompt: string
+  skill: WorkspaceAgentSkillInvocation | null
   attachments: WorkspaceAgentPromptAttachment[]
 }): Promise<ContentBlock[]> {
-  const content: ContentBlock[] = [{ type: 'text', text: prompt }]
+  const content: ContentBlock[] = []
+  if (skill) {
+    content.push({
+      type: 'text',
+      text: createWorkspaceAgentSkillInstruction(skill)
+    })
+  }
+  content.push({ type: 'text', text: prompt })
   for (const attachment of attachments) {
     content.push(
       attachment.kind === 'selection'

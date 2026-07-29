@@ -35,7 +35,9 @@
 @import './styles/workspace-agent-attachments.css';
 @import './styles/workspace-agent-commands.css';
 @import './styles/workspace-agent-context-mention.css';
+@import './styles/workspace-agent-skills.css';
 @import './styles/workspace-agent-usage.css';
 @import './styles/settings.css';
 @import './styles/settings-agent-editor.css';
+@import './styles/settings-skills.css';
 @import './presenter/styles.css';

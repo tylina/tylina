@@ -4,6 +4,9 @@ import type {
   WorkspaceAgentSessionDescriptor
 } from '../../../shared/workspace-agent'
 import type {
+  WorkspaceAgentSkillId
+} from '../../../shared/workspace-agent-skills'
+import type {
   WorkspaceAgentDocumentContext
 } from './document-context-model'
 import {
@@ -17,6 +20,7 @@ export interface WorkspaceAgentConversationState {
   view: WorkspaceAgentViewState
   ordinal: number
   prompt: string
+  promptSkillId: WorkspaceAgentSkillId | null
   promptAttachments: WorkspaceAgentPromptAttachment[]
   documentContext: WorkspaceAgentDocumentContext | null
   dismissedDocumentContextEntryKeys: string[]
@@ -53,6 +57,7 @@ export function createWorkspaceAgentConversationState(
     ),
     ordinal,
     prompt: '',
+    promptSkillId: null,
     promptAttachments: [],
     documentContext,
     dismissedDocumentContextEntryKeys: [],

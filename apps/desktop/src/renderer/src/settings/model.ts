@@ -22,6 +22,7 @@ export type SettingsItemId =
   | 'files-summary'
   | 'terminal-summary'
   | 'agent-summary'
+  | 'built-in-skills'
   | 'integrations-summary'
   | 'advanced-summary'
 
@@ -114,6 +115,12 @@ export const SETTINGS_SEARCH_ITEMS: SettingsSearchItem[] = [
     category: 'agent',
     labelKey: 'settings.agentTitle',
     descriptionKey: 'settings.agentDescription'
+  },
+  {
+    id: 'built-in-skills',
+    category: 'integrations',
+    labelKey: 'settings.builtInSkills',
+    descriptionKey: 'settings.builtInSkillsDescription'
   },
   {
     id: 'integrations-summary',

@@ -1,6 +1,9 @@
 import {
   isCanonicalVirtualWorkspaceRelativePath
 } from './virtual-workspace-path'
+import type {
+  WorkspaceAgentSkillInvocation
+} from './workspace-agent-skills'
 
 export const WORKSPACE_AGENT_CHANNELS = {
   listAgents: 'tylina:workspace-agent:list-agents',
@@ -195,6 +198,7 @@ export type WorkspaceAgentAttachmentSummary =
 
 export interface WorkspaceAgentPromptRequest extends WorkspaceAgentSessionRequest {
   prompt: string
+  skill?: WorkspaceAgentSkillInvocation
   attachments?: WorkspaceAgentPromptAttachment[]
 }
 
@@ -319,6 +323,7 @@ export type WorkspaceAgentEvent =
   | (WorkspaceAgentEventBase & {
       type: 'user-message'
       text: string
+      skill: WorkspaceAgentSkillInvocation | null
       attachments: WorkspaceAgentAttachmentSummary[]
     })
   | (WorkspaceAgentEventBase & {

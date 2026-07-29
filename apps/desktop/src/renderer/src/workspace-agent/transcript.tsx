@@ -25,6 +25,10 @@ import {
   createAttachmentKey,
   formatSelectionLocation
 } from './attachment-ui'
+import {
+  getWorkspaceAgentSkill,
+  WorkspaceAgentSkillIcon
+} from './skill-picker'
 import type {
   WorkspaceAgentTranscriptItem,
   WorkspaceAgentViewState
@@ -95,8 +99,19 @@ export function AgentTranscriptItem({
         {item.role === 'user' ? (
           <div className="workspaceAgentMessageBody">
             <p>{item.text}</p>
-            {item.attachments.length > 0 ? (
+            {item.skill || item.attachments.length > 0 ? (
               <div className="workspaceAgentMessageContext">
+                {item.skill ? (
+                  <span data-agent-message-skill={item.skill.id}>
+                    <WorkspaceAgentSkillIcon
+                      name={getWorkspaceAgentSkill(item.skill.id).icon}
+                      size={12}
+                    />
+                    {t(getWorkspaceAgentSkill(item.skill.id).titleKey)}
+                    {' · '}
+                    {t(`agent.skillTarget.${item.skill.target}`)}
+                  </span>
+                ) : null}
                 {item.attachments.map((attachment) => (
                   <span key={createAttachmentKey(attachment)}>
                     <AgentAttachmentIcon attachment={attachment} size={12} />

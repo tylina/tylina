@@ -41,6 +41,7 @@ import {
   AgentSettingsItem,
   type AppAgentSettings
 } from './agent-settings'
+import { BuiltInSkillSettingsItem } from './built-in-skills'
 import {
   filterSettingsSearchItems,
   SETTINGS_CATEGORIES,
@@ -298,6 +299,7 @@ function SettingsItem({
   if (id === 'agent-summary') {
     return <AgentSettingsItem settings={agentSettings} />
   }
+  if (id === 'built-in-skills') return <BuiltInSkillSettingsItem />
   const item = SETTINGS_SEARCH_ITEMS.find((candidate) => candidate.id === id)
   if (!item) return <></>
   const control = createSettingControl({ id, values, disabled, onUpdate, t })
@@ -538,6 +540,7 @@ function getItemIcon(item: SettingsItemId): JSX.Element {
     case 'files-summary': return <IconHistory {...props} />
     case 'terminal-summary': return <IconTerminal2 {...props} />
     case 'agent-summary': return <IconRobot {...props} />
+    case 'built-in-skills': return <IconSparkles {...props} />
     case 'integrations-summary': return <IconBrain {...props} />
     case 'advanced-summary': return <IconCode {...props} />
   }

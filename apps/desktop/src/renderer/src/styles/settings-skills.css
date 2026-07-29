@@ -1,0 +1,128 @@
+.appSettingsBuiltInSkills {
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+  padding: 14px;
+}
+
+.appSettingsBuiltInSkills > header {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+
+.appSettingsBuiltInSkills > header > span:first-child {
+  display: inline-grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: 9px;
+  color: var(--tylina-accent);
+  background: color-mix(in srgb, var(--tylina-accent) 9%, transparent);
+}
+
+.appSettingsBuiltInSkills > header > span:nth-child(2) {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.appSettingsBuiltInSkills > header strong {
+  color: var(--tylina-text);
+  font-size: 12px;
+  font-weight: 630;
+}
+
+.appSettingsBuiltInSkills > header small {
+  color: var(--tylina-text-muted);
+  font-size: 9.5px;
+  line-height: 1.4;
+}
+
+.appSettingsBuiltInSkills > header em {
+  align-self: start;
+  padding: 4px 7px;
+  border-radius: 6px;
+  color: var(--tylina-text-muted);
+  font-size: 8.5px;
+  font-style: normal;
+  background: var(--tylina-surface-active);
+}
+
+.appSettingsBuiltInSkills > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.appSettingsBuiltInSkills > div > div {
+  display: grid;
+  min-width: 0;
+  min-height: 50px;
+  grid-template-columns: 29px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 7px;
+  border: 0.5px solid var(--tylina-border-subtle);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--tylina-surface-raised) 82%, transparent);
+}
+
+.appSettingsBuiltInSkills > div > div > span:first-child {
+  display: inline-grid;
+  width: 29px;
+  height: 29px;
+  place-items: center;
+  border-radius: 8px;
+  color: var(--tylina-accent);
+  background: color-mix(in srgb, var(--tylina-accent) 8%, transparent);
+}
+
+.appSettingsBuiltInSkills > div > div > span:last-child {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.appSettingsBuiltInSkills > div > div strong,
+.appSettingsBuiltInSkills > div > div small {
+  overflow: hidden;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.appSettingsBuiltInSkills > div > div strong {
+  color: var(--tylina-text-secondary);
+  font-size: 9.5px;
+  font-weight: 600;
+}
+
+.appSettingsBuiltInSkills > div > div small {
+  color: var(--tylina-text-faint);
+  font-size: 8.5px;
+}
+
+.appSettingsBuiltInSkills > footer {
+  padding-top: 1px;
+  color: var(--tylina-text-muted);
+  font-size: 9px;
+  line-height: 1.45;
+}
+
+@media (max-width: 780px) {
+  .appSettingsBuiltInSkills > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .appSettingsBuiltInSkills > header {
+    grid-template-columns: 32px minmax(0, 1fr);
+  }
+
+  .appSettingsBuiltInSkills > header em {
+    grid-column: 2;
+    justify-self: start;
+  }
+}

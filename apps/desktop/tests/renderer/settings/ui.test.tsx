@@ -95,6 +95,20 @@ describe('AppSettingsModal', () => {
       .toContain('disk unavailable')
     expect(container.querySelector('[role="dialog"]')).not.toBeNull()
   })
+
+  test('makes built-in Skills discoverable from integration settings', async () => {
+    const { container } = renderSettings()
+
+    await act(async () => {
+      findButton(container, 'MCP & Skills').click()
+    })
+
+    expect(text(container)).toContain('Built-in Skills')
+    expect(text(container)).toContain('Typst diagnostics')
+    expect(text(container)).toContain('Create Touying slides')
+    expect(container.querySelectorAll('[data-settings-built-in-skill]'))
+      .toHaveLength(7)
+  })
 })
 
 function renderSettings({
