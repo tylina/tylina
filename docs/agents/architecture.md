@@ -171,6 +171,8 @@ Main 只把已验证的 session cwd、workspace-relative main file 和现有 sid
 不能猜测 `main.typ` 或其它候选。
 内置 MCP 第一阶段只提供 workspace info、真实 Tinymist validation、
 有界结构化 diagnostics、rendered page summary、有界 PNG overview 与按 PPI 获取单页 PNG。
+Page summary 只从同一 compiled snapshot 序列化页号与 point 尺寸；
+不能为了摘要生成 SVG，也不能把 SVG bytes 传过 sidecar IPC 后再丢弃。
 Diagnostics 直接使用 Typst/Tinymist severity、message、hints 和 `DiagSpan`；
 sidecar 只给 workspace source 附加 UTF-16 range，不能拆解 error 字符串或暴露 package cache 路径。
 MCP 再把路径限制为 workspace-relative，并以一基行列返回最多 100 条；

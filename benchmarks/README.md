@@ -12,6 +12,10 @@ responsive, so changes that affect visible interaction should use all relevant l
 | `renderer` | Real sidecar + production renderer/Node models | Incremental frame/DOM phases and large workspace/LSP/sidebar models |
 | `electron` | Real Electron window driven through CDP | Canonical input acceptance, visible preview, selection, viewport behavior, renderer phases, and sidecar phases |
 
+The sidecar suite records page-summary duration, response bytes, and page count after
+an edit. It rejects summary items that contain SVG, so a metadata-only MCP path cannot
+silently regress into full rendered-page serialization.
+
 Happy DOM does not model Chromium layout, style, paint, or compositing cost. Use it to
 isolate renderer algorithms, then use the Electron suite for user-visible conclusions.
 

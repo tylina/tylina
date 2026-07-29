@@ -380,7 +380,8 @@ Tylina MCP 的第一阶段提供：
 - 获取当前 workspace 与 main file 状态。
 - 使用真实 Typst/Tinymist compile。
 - 返回 error/warning、message、hints 和真实 source range 组成的有界结构化 diagnostics。
-- 按需返回页面数量与尺寸摘要。
+- 按需返回页面数量与尺寸摘要；
+  摘要只序列化 compiled snapshot 的页号与 point 尺寸，不生成或跨 IPC 传输 SVG。
 - 按一基起始页返回最多连续 8 页的 36–72 PPI PNG overview，
   同时返回总页数、实际页码、下一起始页和逐页图像哈希。
 - 按一基页号与 36–288 PPI 返回单页 PNG，
