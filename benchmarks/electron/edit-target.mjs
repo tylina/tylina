@@ -107,6 +107,24 @@ export async function focusFixtureEditTarget(
   )
 }
 
+export async function focusCurrentDocumentEditTarget(client) {
+  await waitForCdpValue(
+    client,
+    `(() => {
+      const bridge = document.querySelector(
+        '[data-testid="document-input-bridge"]'
+      )
+      if (!(bridge instanceof HTMLTextAreaElement)) return false
+      bridge.focus()
+      return document.activeElement === bridge
+    })()`,
+    {
+      timeoutMs: 3_000,
+      description: 'the current Document edit target focus'
+    }
+  )
+}
+
 async function clickAndReadRange(client, point) {
   const previousEventCount = await evaluateCdp(
     client,

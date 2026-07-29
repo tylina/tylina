@@ -271,7 +271,27 @@ async function assertAutomaticSelectionContextCleared(client) {
       timeoutMs: 3_000,
       description: 'the collapsed automatic Agent selection context'
     }
-  )
+  ).catch(async (error) => {
+    const diagnostic = await evaluateCdp(client, `(() => ({
+      contexts: [...document.querySelectorAll(
+        '.workspaceAgentComposerContext'
+      )].map((context) => ({
+        kind: context.getAttribute('data-kind'),
+        text: context.textContent
+      })),
+      recentRanges: window.__tylinaBenchmark.events.slice(-12).map(
+        ({ detail }) => ({
+          sourceRevision: detail.sourceRevision,
+          start: detail.selectedSourceRange?.start.offset ?? null,
+          end: detail.selectedSourceRange?.end.offset ?? null
+        })
+      )
+    }))()`)
+    throw new Error(
+      `${error instanceof Error ? error.message : String(error)}\n` +
+      `Agent selection context trace:\n${JSON.stringify(diagnostic, null, 2)}`
+    )
+  })
 }
 
 async function openPerformanceAgent(client) {

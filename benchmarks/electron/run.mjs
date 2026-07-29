@@ -48,7 +48,10 @@ import {
   measureKeyboardSelection,
   measureSourceEdit
 } from './source-interactions.mjs'
-import { focusFixtureEditTarget } from './edit-target.mjs'
+import {
+  focusCurrentDocumentEditTarget,
+  focusFixtureEditTarget
+} from './edit-target.mjs'
 import {
   createElectronTracePath,
   startElectronTrace,
@@ -237,13 +240,7 @@ async function measureFixture(fixture) {
       const measurement = await measureAgentEditPerformance({
         client,
         sampleCount,
-        focusEditTarget: () => focusFixtureEditTarget(client, {
-          markerOffset: fixture.editOffset,
-          markerLength: fixture.editMarker.length,
-          workspaceRootPath: workspacePath,
-          mainFilePath,
-          source: fixture.source
-        })
+        focusEditTarget: () => focusCurrentDocumentEditTarget(client)
       })
       const dimensions = await evaluateCdp(client, `(() => ({
         pages: document.querySelectorAll('.typst-page').length,

@@ -3,6 +3,7 @@ import test from 'node:test'
 
 import {
   firstSelectableFixtureMarkerOffset,
+  focusCurrentDocumentEditTarget,
   fixtureMarkerProbeOffsets
 } from './edit-target.mjs'
 
@@ -20,4 +21,21 @@ test('rejects an empty fixture marker because Shift+Left could only select outsi
 test('queries provider-backed positions within the explicit fixture marker', () => {
   assert.deepEqual(fixtureMarkerProbeOffsets(218, 20), [219, 218, 237])
   assert.deepEqual(fixtureMarkerProbeOffsets(218, 1), [219, 218])
+})
+
+test('refocuses the existing Document input without remapping the caret', async () => {
+  const expressions = []
+  const client = {
+    async send(method, request) {
+      assert.equal(method, 'Runtime.evaluate')
+      expressions.push(request.expression)
+      return { result: { value: true } }
+    }
+  }
+
+  await focusCurrentDocumentEditTarget(client)
+
+  assert.equal(expressions.length, 1)
+  assert.match(expressions[0], /document-input-bridge/u)
+  assert.match(expressions[0], /bridge\.focus\(\)/u)
 })

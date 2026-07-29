@@ -20,6 +20,12 @@ export async function measureSourceEdit(
     await waitForSuccessfulSourceAction(client, {
       actionKind: 'canonical',
       expectedRevisionDelta
+    }).catch(async (error) => {
+      const diagnostic = await readSelectionDiagnostic(client)
+      throw new Error(
+        `${error instanceof Error ? error.message : String(error)}\n` +
+        `Source action trace:\n${JSON.stringify(diagnostic, null, 2)}`
+      )
     })
     const result = await collectSourceActionResult(client, {
       actionKind: 'canonical',
@@ -545,7 +551,10 @@ async function readSelectionDiagnostic(client) {
       elapsedMs: t - window.__tylinaBenchmark.actionStartedAt,
       sourceRevision: detail.sourceRevision,
       renderGeneration: detail.renderGeneration,
+      previewSourceRevision: detail.previewSourceRevision,
+      previewRenderGeneration: detail.previewRenderGeneration,
       compileStatus: detail.compileStatus,
+      compileError: detail.compileError,
       activeEditingSurface: detail.activeEditingSurface,
       selectedRange: detail.selectedSourceRange && [
         detail.selectedSourceRange.start.offset,
