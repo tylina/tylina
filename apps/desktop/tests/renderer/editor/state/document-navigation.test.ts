@@ -154,6 +154,36 @@ describe('desktop editor document navigation state', () => {
     )
   })
 
+  test.each([
+    ['combining mark', 'e\u0301'],
+    ['emoji modifier', '👍🏽'],
+    ['emoji ZWJ sequence', '👨‍👩‍👧‍👦'],
+    ['regional indicator pair', '🇨🇳']
+  ])('moves and extends selection across a complete %s grapheme', (_name, grapheme) => {
+    const source = `A${grapheme}B`
+    const state = createInitialEditorState(source)
+    const graphemeStart = 'A'.length
+    const graphemeEnd = graphemeStart + grapheme.length
+    const selectedBefore = applySelectedSourceRange(
+      state,
+      createSourceRangeForOffsets(state, graphemeStart)
+    )
+    const selectedAfter = applySelectedSourceRange(
+      state,
+      createSourceRangeForOffsets(state, graphemeEnd)
+    )
+
+    expect(applyDocumentCaretMove(selectedBefore, 'right').selectedSourceRange).toEqual(
+      createSourceRangeForOffsets(state, graphemeEnd)
+    )
+    expect(applyDocumentCaretMove(selectedAfter, 'left').selectedSourceRange).toEqual(
+      createSourceRangeForOffsets(state, graphemeStart)
+    )
+    expect(applyDocumentSelectionMove(selectedBefore, 'right').selectedSourceRange).toEqual(
+      createSourceRangeForOffsets(state, graphemeStart, graphemeEnd)
+    )
+  })
+
   test('applies provider document target priority after caret movement chooses a candidate offset', () => {
     const source = 'Alpha\n#rect(width: 40pt, height: 20pt)\n\nBeta\n#pagebreak()\n'
     const rendered = applyRenderedSvgPages(createInitialEditorState(source), [

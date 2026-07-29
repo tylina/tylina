@@ -466,6 +466,8 @@ pointer movement 只做本地 boxes proximity 判断，不能触发 provider。
   trailing paragraph 则进入 break 末端的 placeholder anchor。
   renderer 不能扫描换行或空行推断该跨越；
 - Primary+Left/Right 按 word granularity 移动，中文与标点必须用 Unicode/source-local word boundary；
+- 字符级 Left/Right、Shift+Left/Right 与 Backspace/Delete 按 Unicode grapheme cluster 处理，
+  不能拆开组合音标、emoji modifier、ZWJ sequence 或区域旗帜；
 - Primary+Up/Down 与普通 Up/Down 保持相同 Document target 语义，不跳到不可见 source；
 - Shift 版本先产生方向/word probe，再由 provider 返回 exact text/structure target；
   visible structure 与 invisible source 都以完整原子 source range 并入连续 selection。

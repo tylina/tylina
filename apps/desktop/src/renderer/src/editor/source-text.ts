@@ -65,23 +65,37 @@ interface SourceCharacter {
   end: number
 }
 
-function sourceCharacterAt(source: string, offset: number): SourceCharacter | null {
+type SourceGraphemeSegments = ReturnType<Intl.Segmenter['segment']>
+
+function sourceCharacterAt(
+  source: string,
+  offset: number,
+  segments: SourceGraphemeSegments = DOCUMENT_GRAPHEME_SEGMENTER.segment(source)
+): SourceCharacter | null {
   if (offset < 0 || offset >= source.length) {
     return null
   }
 
-  const character = Array.from(source.slice(offset)).at(0)
-  return character ? { character, start: offset, end: offset + character.length } : null
+  const segment = segments.containing(offset)
+  return segment
+    ? {
+        character: segment.segment,
+        start: segment.index,
+        end: segment.index + segment.segment.length
+      }
+    : null
 }
 
-function previousSourceCharacter(source: string, offset: number): SourceCharacter | null {
+function previousSourceCharacter(
+  source: string,
+  offset: number,
+  segments: SourceGraphemeSegments = DOCUMENT_GRAPHEME_SEGMENTER.segment(source)
+): SourceCharacter | null {
   if (offset <= 0) {
     return null
   }
 
-  const start = previousSourceOffset(source, offset)
-  const character = source.slice(start, offset)
-  return character ? { character, start, end: offset } : null
+  return sourceCharacterAt(source, offset - 1, segments)
 }
 
 function createTextRunKind(character: string): TextRunKind | null {
@@ -149,122 +163,78 @@ function countLineBreaks(text: string): number {
 }
 
 export function previousSourceOffset(source: string, offset: number): number {
-  const previous = Array.from(source.slice(0, offset)).at(-1)
-  return previous ? offset - previous.length : offset
+  return previousSourceCharacter(source, offset)?.start ?? offset
 }
 
 export function nextSourceOffset(source: string, offset: number): number {
-  const next = Array.from(source.slice(offset)).at(0)
-  return next ? offset + next.length : offset
+  return sourceCharacterAt(source, offset)?.end ?? offset
 }
 
-interface IndexedSourceCharacter {
-  character: string
-  start: number
-  end: number
-}
+const DOCUMENT_GRAPHEME_SEGMENTER = new Intl.Segmenter(undefined, {
+  granularity: 'grapheme'
+})
 
 type SourceBoundaryKind = 'whitespace' | 'identifier' | 'cjk' | 'punctuation'
 
 export function previousDocumentWordBoundaryOffset(source: string, offset: number): number {
-  const characters = createIndexedSourceCharacters(source)
-  let index = findCharacterIndexBeforeOffset(characters, offset)
-  if (index === -1) {
-    return offset
+  const segments = DOCUMENT_GRAPHEME_SEGMENTER.segment(source)
+  let current = previousSourceCharacter(source, offset, segments)
+  if (!current) return offset
+
+  if (createSourceBoundaryKind(source, current, segments) === 'whitespace') {
+    do {
+      current = previousSourceCharacter(source, current.start, segments)
+    } while (
+      current &&
+      createSourceBoundaryKind(source, current, segments) === 'whitespace'
+    )
+    if (!current) return 0
   }
 
-  if (createSourceBoundaryKind(characters, index) === 'whitespace') {
-    index = skipSourceBoundaryKindLeft(characters, index, 'whitespace')
-    if (index === -1) {
-      return 0
-    }
+  const kind = createSourceBoundaryKind(source, current, segments)
+  let start = current.start
+  let previous = previousSourceCharacter(source, start, segments)
+  while (
+    previous &&
+    createSourceBoundaryKind(source, previous, segments) === kind
+  ) {
+    start = previous.start
+    previous = previousSourceCharacter(source, start, segments)
   }
-
-  const kind = createSourceBoundaryKind(characters, index)
-  return characters[skipSourceBoundaryKindLeft(characters, index, kind) + 1]?.start ?? 0
+  return start
 }
 
 export function nextDocumentWordBoundaryOffset(source: string, offset: number): number {
-  const characters = createIndexedSourceCharacters(source)
-  let index = findCharacterIndexAtOrAfterOffset(characters, offset)
-  if (index === -1) {
-    return offset
+  const segments = DOCUMENT_GRAPHEME_SEGMENTER.segment(source)
+  let current = sourceCharacterAt(source, offset, segments)
+  if (!current) return offset
+
+  if (createSourceBoundaryKind(source, current, segments) === 'whitespace') {
+    do {
+      current = sourceCharacterAt(source, current.end, segments)
+    } while (
+      current &&
+      createSourceBoundaryKind(source, current, segments) === 'whitespace'
+    )
+    if (!current) return source.length
   }
 
-  if (createSourceBoundaryKind(characters, index) === 'whitespace') {
-    index = skipSourceBoundaryKindRight(characters, index, 'whitespace')
-    if (index >= characters.length) {
-      return source.length
-    }
+  const kind = createSourceBoundaryKind(source, current, segments)
+  let end = current.end
+  let next = sourceCharacterAt(source, end, segments)
+  while (next && createSourceBoundaryKind(source, next, segments) === kind) {
+    end = next.end
+    next = sourceCharacterAt(source, end, segments)
   }
-
-  const kind = createSourceBoundaryKind(characters, index)
-  return characters[skipSourceBoundaryKindRight(characters, index, kind) - 1]?.end ?? source.length
-}
-
-function createIndexedSourceCharacters(source: string): IndexedSourceCharacter[] {
-  const characters: IndexedSourceCharacter[] = []
-  let offset = 0
-  for (const character of source) {
-    const end = offset + character.length
-    characters.push({ character, start: offset, end })
-    offset = end
-  }
-  return characters
-}
-
-function findCharacterIndexBeforeOffset(
-  characters: IndexedSourceCharacter[],
-  offset: number
-): number {
-  for (let index = characters.length - 1; index >= 0; index -= 1) {
-    if (characters[index].start < offset) {
-      return index
-    }
-  }
-  return -1
-}
-
-function findCharacterIndexAtOrAfterOffset(
-  characters: IndexedSourceCharacter[],
-  offset: number
-): number {
-  const index = characters.findIndex((character) => character.start >= offset)
-  return index === -1 ? -1 : index
-}
-
-function skipSourceBoundaryKindLeft(
-  characters: IndexedSourceCharacter[],
-  index: number,
-  kind: SourceBoundaryKind
-): number {
-  let current = index
-  while (current >= 0 && createSourceBoundaryKind(characters, current) === kind) {
-    current -= 1
-  }
-  return current
-}
-
-function skipSourceBoundaryKindRight(
-  characters: IndexedSourceCharacter[],
-  index: number,
-  kind: SourceBoundaryKind
-): number {
-  let current = index
-  while (
-    current < characters.length &&
-    createSourceBoundaryKind(characters, current) === kind
-  ) {
-    current += 1
-  }
-  return current
+  return end
 }
 
 function createSourceBoundaryKind(
-  characters: IndexedSourceCharacter[],
-  index: number
+  source: string,
+  sourceCharacter: SourceCharacter,
+  segments: SourceGraphemeSegments
 ): SourceBoundaryKind {
-  const character = characters[index].character
+  const character = sourceCharacter.character
 
   if (isSourceWhitespace(character)) {
     return 'whitespace'
@@ -274,7 +244,7 @@ function createSourceBoundaryKind(
     return 'cjk'
   }
 
-  if (isIdentifierSourceCharacter(characters, index)) {
+  if (isIdentifierSourceCharacter(source, sourceCharacter, segments)) {
     return 'identifier'
   }
 
@@ -292,10 +262,11 @@ function isCjkSourceCharacter(character: string): boolean {
 }
 
 function isIdentifierSourceCharacter(
-  characters: IndexedSourceCharacter[],
-  index: number
+  source: string,
+  sourceCharacter: SourceCharacter,
+  segments: SourceGraphemeSegments
 ): boolean {
-  const character = characters[index].character
+  const character = sourceCharacter.character
   if (/[\p{L}\p{N}_]/u.test(character)) {
     return true
   }
@@ -304,8 +275,12 @@ function isIdentifierSourceCharacter(
     return false
   }
 
-  const previous = characters[index - 1]?.character
-  const next = characters[index + 1]?.character
+  const previous = previousSourceCharacter(
+    source,
+    sourceCharacter.start,
+    segments
+  )?.character
+  const next = sourceCharacterAt(source, sourceCharacter.end, segments)?.character
   return Boolean(
     previous &&
       next &&

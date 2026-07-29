@@ -709,6 +709,47 @@ describe('DocumentSourceCommands', () => {
   })
 
   test.each([
+    ['combining mark', 'e\u0301'],
+    ['emoji modifier', '👍🏽'],
+    ['emoji ZWJ sequence', '👨‍👩‍👧‍👦'],
+    ['regional indicator pair', '🇨🇳']
+  ])('deletes a complete %s grapheme in either direction', async (_name, grapheme) => {
+    const source = `A${grapheme}B`
+    const initialState = createInitialEditorState(source)
+    const filePath = initialState.workspace.mainFilePath
+    const graphemeStart = 'A'.length
+    const graphemeEnd = graphemeStart + grapheme.length
+    const harness = createHarnessFromState(
+      applySelectedSourceRange(
+        initialState,
+        createCollapsedSourceRange({
+          source,
+          mainFilePath: filePath,
+          offset: graphemeEnd
+        })
+      )
+    )
+
+    expect(harness.commands.delete('backspace')?.status).toBe('applied')
+    expect(readWorkspaceMainSource(harness.flush().workspace)).toBe('AB')
+    await harness.runtime.repository.undo(filePath)
+    expect(readWorkspaceMainSource(harness.flush().workspace)).toBe(source)
+
+    harness.setState(applySelectedSourceRange(
+      harness.getState(),
+      createCollapsedSourceRange({
+        source,
+        mainFilePath: filePath,
+        offset: graphemeStart
+      })
+    ))
+    expect(harness.commands.delete('delete')?.status).toBe('applied')
+    expect(readWorkspaceMainSource(harness.flush().workspace)).toBe('AB')
+    await harness.runtime.repository.undo(filePath)
+    expect(readWorkspaceMainSource(harness.flush().workspace)).toBe(source)
+  })
+
+  test.each([
     ['heading', '= \nAfter.\n', 2, '= After.\n'],
     ['list', '- \nAfter.\n', 2, '- After.\n'],
     ['enum', '+ \nAfter.\n', 2, '+ After.\n'],
