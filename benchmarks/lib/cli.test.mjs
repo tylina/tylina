@@ -26,6 +26,7 @@ test('parses a focused Electron trace configuration', () => {
       outputPath: undefined,
       update: false,
       agentEdit: false,
+      lens: false,
       trace: true,
       traceDirectory: '.benchmarks/custom-traces',
       electronMode: 'dev',
@@ -45,6 +46,19 @@ test('parses the focused Agent edit comparison', () => {
   assert.deepEqual(options.suites, ['electron'])
   assert.deepEqual(options.fixtureIds, ['small'])
   assert.equal(options.samples, '10')
+})
+
+test('parses the focused Source Lens lifecycle benchmark', () => {
+  const options = parseBenchmarkArguments([
+    '--suites=electron',
+    '--lens',
+    '--fixtures=small',
+    '--samples=5'
+  ])
+  assert.equal(options.lens, true)
+  assert.deepEqual(options.suites, ['electron'])
+  assert.deepEqual(options.fixtureIds, ['small'])
+  assert.equal(options.samples, '5')
 })
 
 test('rejects unknown, missing-value, duplicate, and unsupported options', () => {
@@ -68,12 +82,25 @@ test('rejects unknown, missing-value, duplicate, and unsupported options', () =>
     () => parseBenchmarkArguments(['--agent-edit']),
     /requires the electron suite/u
   )
+  assert.throws(
+    () => parseBenchmarkArguments(['--lens']),
+    /requires the electron suite/u
+  )
+  assert.throws(
+    () => parseBenchmarkArguments([
+      '--suites=electron',
+      '--agent-edit',
+      '--lens'
+    ]),
+    /cannot be combined/u
+  )
 })
 
 test('formats discoverable help without starting a benchmark suite', () => {
   const formatted = formatBenchmarkHelp({ fixtureIds: ['small', 'paper'] })
   assert.match(formatted, /--suites=LIST/u)
   assert.match(formatted, /--agent-edit/u)
+  assert.match(formatted, /--lens/u)
   assert.match(formatted, /available: small, paper/u)
 
   const output = execFileSync(

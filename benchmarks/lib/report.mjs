@@ -15,6 +15,7 @@ export function createBenchmarkReport({
   sampleCount,
   profile,
   agentEdit = false,
+  lens = false,
   trace = false,
   startedAt,
   results
@@ -31,6 +32,7 @@ export function createBenchmarkReport({
       sampleCount,
       profile,
       agentEdit,
+      lens,
       trace
     },
     results

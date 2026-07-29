@@ -34,6 +34,11 @@ import {
   formatAgentEditPerformanceSummary,
   measureAgentEditPerformance
 } from './agent-edit-performance.mjs'
+import {
+  createLensPerformanceResult,
+  formatLensPerformanceSummary,
+  measureLensPerformance
+} from './lens-performance.mjs'
 import { verifyDocumentChromeLayout } from './chrome-layout.mjs'
 import {
   measurePointerDragSelection,
@@ -92,6 +97,13 @@ const profile = process.env.TYLINA_BENCH_PROFILE ?? 'release'
 const electronMode = process.env.TYLINA_BENCH_ELECTRON_MODE ?? 'preview'
 const agentEditBenchmarkEnabled =
   process.env.TYLINA_BENCH_AGENT_EDIT === '1'
+const lensBenchmarkEnabled =
+  process.env.TYLINA_BENCH_LENS === '1'
+if (agentEditBenchmarkEnabled && lensBenchmarkEnabled) {
+  throw new Error(
+    'Agent edit and Source Lens benchmark modes cannot run together'
+  )
+}
 if (electronMode !== 'dev' && electronMode !== 'preview') {
   throw new Error('The real Electron benchmark mode must be dev or preview')
 }
@@ -129,6 +141,7 @@ for (const fixture of fixtures) {
 }
 if (
   !agentEditBenchmarkEnabled &&
+  !lensBenchmarkEnabled &&
   !process.env.TYLINA_BENCH_FIXTURE?.trim()
 ) {
   console.log('[electron:symbol-palette] launch isolated empty Draft')
@@ -257,6 +270,45 @@ async function measureFixture(fixture) {
         console.log(`[electron:${fixture.id}] trace saved: ${tracePath}`)
       }
       return createAgentEditPerformanceResult({
+        fixture,
+        browserVersion,
+        dimensions,
+        measurement,
+        traceMetrics,
+        tracePath,
+        environment: {
+          repoRootPath,
+          electronMode,
+          profile,
+          sampleCount
+        }
+      })
+    }
+    if (lensBenchmarkEnabled) {
+      if (tracePath) {
+        await startElectronTrace(client)
+        traceActive = true
+        console.log(`[electron:${fixture.id}] Source Lens trace started`)
+      }
+      const measurement = await measureLensPerformance({
+        client,
+        sampleCount,
+        focusEditTarget: () => focusCurrentDocumentEditTarget(client)
+      })
+      const dimensions = await evaluateCdp(client, `(() => ({
+        pages: document.querySelectorAll('.typst-page').length,
+        domElements:
+          document.querySelectorAll('.typstIncrementalSvgRoot svg *').length,
+        chromiumUserAgent: navigator.userAgent
+      }))()`)
+      let traceMetrics = {}
+      if (tracePath) {
+        await stopElectronTrace(client, tracePath)
+        traceActive = false
+        traceMetrics = readElectronTraceMetrics(tracePath)
+        console.log(`[electron:${fixture.id}] trace saved: ${tracePath}`)
+      }
+      return createLensPerformanceResult({
         fixture,
         browserVersion,
         dimensions,
@@ -911,8 +963,11 @@ function parseCommaSeparated(value) {
 }
 
 function printHumanResult(result) {
-  const lines = agentEditBenchmarkEnabled
-    ? formatAgentEditPerformanceSummary(result)
-    : formatElectronResultSummary(result)
+  const lines =
+    agentEditBenchmarkEnabled
+      ? formatAgentEditPerformanceSummary(result)
+      : lensBenchmarkEnabled
+        ? formatLensPerformanceSummary(result)
+        : formatElectronResultSummary(result)
   for (const line of lines) console.log(line)
 }

@@ -826,6 +826,8 @@ Lens 的测量态只是布局过程，不能成为 Document 自动滚动目标�
 
 - Enter 或 check: 只有 exact current session/file/range/value/revision 的 draft 已成功编译时才可用；
   确认后同步 commit；
+  commit 的 canonical WorkspaceEdit 必须记录 replacement 前后的 selection，
+  使一次 Undo 恢复 Lens 打开前的 caret/selection，一次 Redo 恢复 commit 后的 caret/selection；
   pending 或失败时保持 Lens，不写 canonical source/history；
 - Escape 或 x: 丢弃 session-local draft/transient preview；canonical source/history 从未改变。
   即使焦点已离开 Lens Monaco，只要 Lens 仍持有 session；
@@ -966,6 +968,8 @@ Anchor active、lens active、Split-right Document 和慢编译期间都要覆�
 - caret/selection move、操作方向变化、Enter、paste、结构动作、lens commit、IME commit 与 tool edit 关闭当前输入 batch；
 - Enter、结构创建/删除、lens commit、paste 与 IME commit 是明确边界；
 - preview draft、placeholder、composition preedit 和 lens cancel 不产生 transaction；
+- lens commit 的 undo element 必须携带 before/after selection；
+  Undo/Redo 分别恢复 commit 前后的 exact caret/selection；
 - Source/Lens Monaco composition 的 undo grouping、cancel/no-op 与 redo branch 语义由 pinned Monaco 真实窗口 characterization 固定；
   Tylina 不额外 push boundary、restore snapshot 或修改 private stack arrays；
 - compile pending 或 failed 时，已接受的 canonical edit 仍必须立即可 undo 与 autosave；

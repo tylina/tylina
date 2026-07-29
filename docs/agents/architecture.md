@@ -504,6 +504,8 @@ Paste 必须校验一次 canonical revision 与 exact selected range；
 IME preedit 不得推进 canonical revision，commit 必须只推进一次。
 Slides 必须连续跨页发送方向键并验证 range 变化与输入焦点；
 Symbol Palette 必须测真实资源加载、连续 canonical insertion 与 matching preview。
+Source Lens 专用 suite 必须覆盖 measured layout、Monaco focus、draft preview、cancel、commit、focus return 和 Undo；
+open 不得编译，draft/cancel/commit/Undo 各自只能 enqueue 一次匹配的 compile request。
 renderer suite 还必须用未缓存的新 CJK 字形覆盖增量 definition 更新；
 系统候选窗、取消和确认后平台行为仍由 macOS/Windows/Linux 的真实 IME 矩阵验收。
 默认 fixture 必须随仓库提交，
@@ -863,7 +865,9 @@ Undo history 记录 source/resource action，而不是 SVG、DOM、preview 或�
   final text 是否形成 action、cancel/no-op 与 redo 语义由 pinned Monaco characterization 固定；
 - Source 原生复用 Monaco 的字符/空格词段、Backspace/Delete、paste、completion/snippet 与 multi-cursor 分组；
   Document input bridge 只映射 input type/selection continuity 到相同 stack boundaries，不能退化成逐字撤销；
-- Lens 等 transient Monaco session 可以保留局部 history，commit 后在 canonical model 中只形成一个 undo element；
+- Lens 等 transient Monaco session 可以保留局部 history，commit 后在 canonical model 中只形成一个 undo element。
+  commit WorkspaceEdit 必须携带 edit 前后的 selection；
+  Undo 恢复 commit 前的 caret/selection，Redo 恢复 commit 后的 caret/selection；
 - undo/redo 由统一 command router 按 active owner/resource 分发。普通输入是 file-local；
   触及多个 files/resources 的 WorkspaceEdit 是一个 non-splittable atomic workspace element；
   只有它仍位于所有 affected resource 顶部时才 undo/redo，否则报告 conflict 而不 split/flush stacks；

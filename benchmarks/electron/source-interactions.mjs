@@ -48,7 +48,8 @@ export async function measureSourceDraft(
   {
     expectedCaretDelta,
     expectedSelectionDelta,
-    traceLabel
+    traceLabel,
+    requireFeedback = true
   }
 ) {
   await beginAction(client, {
@@ -63,7 +64,8 @@ export async function measureSourceDraft(
     })
     const result = await collectSourceActionResult(client, {
       actionKind: 'draft',
-      expectedRevisionDelta: 0
+      expectedRevisionDelta: 0,
+      requireFeedback
     })
     assertSourceActionResult(result, {
       expectedCaretDelta,
@@ -209,7 +211,8 @@ async function collectSourceActionResult(
   client,
   {
     actionKind,
-    expectedRevisionDelta
+    expectedRevisionDelta,
+    requireFeedback = true
   }
 ) {
   return evaluateCdp(client, `(() => {
@@ -281,7 +284,8 @@ async function collectSourceActionResult(
     }
     const feedbackSamples =
       window.__tylinaDocumentFeedbackPerformanceSamples ?? []
-    if (feedbackSamples.length === 0) {
+    const requireFeedback = ${JSON.stringify(requireFeedback)}
+    if (requireFeedback && feedbackSamples.length === 0) {
       throw new Error('Document feedback profiling did not observe the edit query')
     }
     const feedbackPhases = {}
@@ -292,12 +296,16 @@ async function collectSourceActionResult(
       feedbackPhaseCounts[sample.phase] =
         (feedbackPhaseCounts[sample.phase] ?? 0) + 1
     }
-    const feedbackQueryStartedAt = Math.min(
-      ...feedbackSamples.map((sample) => sample.observedAt - sample.durationMs)
-    )
-    const feedbackQueryEndedAt = Math.max(
-      ...feedbackSamples.map((sample) => sample.observedAt)
-    )
+    const feedbackQueryStartedAt = feedbackSamples.length > 0
+      ? Math.min(
+          ...feedbackSamples.map(
+            (sample) => sample.observedAt - sample.durationMs
+          )
+        )
+      : null
+    const feedbackQueryEndedAt = feedbackSamples.length > 0
+      ? Math.max(...feedbackSamples.map((sample) => sample.observedAt))
+      : null
     const interactionPhases = {}
     const interactionPhaseCounts = {}
     for (
@@ -351,8 +359,12 @@ async function collectSourceActionResult(
       interactionPhaseCounts,
       compileRequestSamples:
         window.__tylinaEditorCompileRequestSamples ?? [],
-      feedbackQueryStartMs: feedbackQueryStartedAt - state.actionStartedAt,
-      feedbackQueryEndMs: feedbackQueryEndedAt - state.actionStartedAt
+      feedbackQueryStartMs: feedbackQueryStartedAt === null
+        ? null
+        : feedbackQueryStartedAt - state.actionStartedAt,
+      feedbackQueryEndMs: feedbackQueryEndedAt === null
+        ? null
+        : feedbackQueryEndedAt - state.actionStartedAt
     }
   })()`)
 }

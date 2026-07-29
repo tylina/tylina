@@ -2,7 +2,7 @@ const SUITES = new Set(['sidecar', 'renderer', 'electron'])
 const PROFILES = new Set(['release', 'debug'])
 const ELECTRON_MODES = new Set(['preview', 'dev'])
 const WORKSPACE_MODES = new Set(['memory', 'filesystem'])
-const FLAG_OPTIONS = new Set(['agent-edit', 'help', 'update', 'trace'])
+const FLAG_OPTIONS = new Set(['agent-edit', 'help', 'lens', 'update', 'trace'])
 const VALUE_OPTIONS = new Set([
   'suites',
   'fixtures',
@@ -78,6 +78,14 @@ export function parseBenchmarkArguments(args) {
   if (flags.has('agent-edit') && !suites.includes('electron')) {
     throw new Error('Agent edit benchmarking requires the electron suite')
   }
+  if (flags.has('lens') && !suites.includes('electron')) {
+    throw new Error('Source Lens benchmarking requires the electron suite')
+  }
+  if (flags.has('agent-edit') && flags.has('lens')) {
+    throw new Error(
+      'Agent edit and Source Lens benchmark modes cannot be combined'
+    )
+  }
 
   return {
     help: flags.has('help'),
@@ -88,6 +96,7 @@ export function parseBenchmarkArguments(args) {
     outputPath: values.get('output'),
     update: flags.has('update'),
     agentEdit: flags.has('agent-edit'),
+    lens: flags.has('lens'),
     trace: flags.has('trace') || values.has('trace-dir'),
     traceDirectory: values.get('trace-dir'),
     electronMode,
@@ -114,6 +123,8 @@ export function formatBenchmarkHelp({ fixtureIds = [] } = {}) {
     '  --electron-mode=MODE     preview or dev; default: preview',
     '  --agent-edit             compare Document editing with Agent closed,',
     '                           visible, streaming, and running in background',
+    '  --lens                   measure Source Lens open, draft, cancel,',
+    '                           commit, focus return, and canonical undo',
     '  --trace                  capture an Electron performance trace',
     '  --trace-dir=PATH         trace output directory; implies --trace',
     '  --output=PATH            write the report to an explicit path',
@@ -124,6 +135,7 @@ export function formatBenchmarkHelp({ fixtureIds = [] } = {}) {
     '  pnpm bench -- --fixtures=paper --samples=10',
     '  pnpm bench:electron -- --fixtures=touying --trace',
     '  pnpm bench:electron:agent -- --fixtures=small --samples=10',
+    '  pnpm bench:electron:lens -- --fixtures=small --samples=10',
     '  pnpm bench:update -- --fixtures=paper,paper-generated',
     '',
     'Reports are diagnostic. --update never turns benchmark deltas into CI pass/fail gates.'

@@ -35,6 +35,10 @@ state, rather than treating a DOM mutation as proof that an edit succeeded.
 - Chromium IME composition measures preedit preview and commit separately: preedit must
   keep the canonical revision unchanged, while commit advances it exactly once and keeps
   the rendered preedit caret;
+- the focused Source Lens suite measures real layout and Monaco focus, successful draft
+  preview, cancel restoration, commit, focus return, and one canonical Undo;
+- Lens open must not compile or change canonical source; each draft, cancel, commit, and
+  Undo must enqueue exactly one matching compile request without a late stale preview;
 - every source action records retained previous-preview states while compilation is
   pending, but fails if an older artifact is published after the final matching preview;
 - pointer drag has burst, single-move, and paced variants; every variant requires bounded
@@ -108,6 +112,20 @@ rendered Markdown window, so a fast result cannot silently replace the long
 transcript fixture with a short response. It also requires the settled fixture
 to overflow and remain at the followed bottom, so skipped transcript layout is
 not accepted as a performance optimization.
+
+Measure the real Source Lens lifecycle independently from the longer default
+Electron suite:
+
+```sh
+pnpm bench:electron:lens -- --fixtures=small --samples=10
+```
+
+Each sample opens a code Lens twice. The first path compiles a transient draft
+and cancels it; the second compiles the same draft, commits one canonical
+WorkspaceEdit, and undoes it. The suite requires measured viewport placement,
+Monaco-owned focus, Document focus return, exact revision and caret deltas,
+bounded compile requests, and no late stale preview. Lens draft preview does
+not require a Document feedback query because the active Lens owns the caret.
 
 Verify that a persisted empty Draft accepts an external delete-and-rewrite
 without a click, stale overwrite, or stalled transition:
