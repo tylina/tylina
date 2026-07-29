@@ -241,6 +241,42 @@ describe('source lens controller finish lifecycle', () => {
     expect(readRepositorySource()).toBe('A#val 中文\n')
   })
 
+  test('records canonical selections for Source Lens undo and redo', async () => {
+    const source = 'A中文\n'
+    const initialState = createCodeCaretState(source, 1)
+    const draft = createCodeTriggerSourceLensDraft(initialState)
+    expect(draft).not.toBeNull()
+    await renderHarness(initialState)
+
+    await act(async () => {
+      harness?.controller.openSourceLensDraft(draft as SourceLensDraft)
+      harness?.controller.handleChangeSourceLensDraft('#[]')
+      await Promise.resolve()
+    })
+    await act(async () => {
+      harness?.setEditorState((state) => applyRenderedSvgPages(state, pages))
+    })
+    await act(async () => {
+      harness?.controller.requestSourceLensFinish()
+    })
+
+    const currentRepository = requireRepository()
+    const filePath = currentRepository.getSnapshot().mainFilePath
+    const changes:
+      import('../../../src/renderer/src/editor/source-repository').WorkspaceSourceChange[] = []
+    currentRepository.subscribe((change) => changes.push(change))
+
+    await currentRepository.undo(filePath)
+    expect(changes.at(-1)?.files[0]?.resultingSelections).toEqual([
+      { anchor: 1, head: 1 }
+    ])
+
+    await currentRepository.redo(filePath)
+    expect(changes.at(-1)?.files[0]?.resultingSelections).toEqual([
+      { anchor: 4, head: 4 }
+    ])
+  })
+
   test('waits for the exact pending draft and commits it after a successful compile', async () => {
     const source = 'Alpha $x$ Beta\n'
     const initialState = createLensState(source)

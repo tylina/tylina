@@ -628,6 +628,14 @@ export function useSourceLensController({
           start: selection.start,
           end: selection.end,
           insert: replacement
+        }],
+        beforeSelections: [{
+          anchor: selection.start,
+          head: selection.end
+        }],
+        afterSelections: [{
+          anchor: selection.start + replacement.length,
+          head: selection.start + replacement.length
         }]
       }]
     })
