@@ -14,6 +14,9 @@ import {
   createTylinaMcpToolService,
   type TylinaMcpToolService
 } from './workspace-agent/tylina-mcp-tools'
+import {
+  installStdioServerLifecycle
+} from './workspace-agent/stdio-lifecycle'
 
 const SERVER_VERSION = '0.2.0'
 const activeTools = new Set<TylinaMcpToolService>()
@@ -31,12 +34,18 @@ const handle = serveStdio(() => {
   }
 })
 
-for (const signal of ['SIGINT', 'SIGTERM'] as const) {
-  process.once(signal, () => {
+installStdioServerLifecycle({
+  signals: process,
+  input: process.stdin,
+  close: () => handle.close(),
+  dispose() {
     for (const tools of activeTools) tools.dispose()
-    void handle.close().finally(() => process.exit(0))
-  })
-}
+  },
+  exit: (code) => process.exit(code),
+  onError(error) {
+    process.stderr.write(`Tylina MCP shutdown: ${formatError(error)}\n`)
+  }
+})
 
 function createToolServiceFromEnvironment(
   env: NodeJS.ProcessEnv
@@ -82,6 +91,10 @@ function parseStringArray(value: string | undefined): string[] {
     throw new Error('Invalid Tylina MCP sidecar arguments')
   }
   return parsed
+}
+
+function formatError(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
 }
 
 function readAbsoluteEnvironmentPath(
