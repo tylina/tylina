@@ -79,7 +79,7 @@
       继续补齐 Touying、论文、定理与证明、表格、笔记、报告和作业的按需 references、templates 与 fixtures；
       每项覆盖 Agent、selection 与空行入口，以及失败和撤销。
 - [ ] 内置 Skills 稳定后，实现 user/workspace Skills 的安装、启停、更新、来源、信任、配置和失败恢复。
-- [ ] 为 Tylina MCP 2.0 增加 outline、
+- [ ] 为 Tylina MCP 2.0 增加跨 include 的 compiled/exported outline、
       provider-backed semantic targets 与 templates 列表等只读工具。
 - [ ] 完善会话资料库的搜索、重命名、置顶、归档、按 workspace 分组和导出；
       区分后台运行、等待授权或输入、完成、断开与可恢复状态。

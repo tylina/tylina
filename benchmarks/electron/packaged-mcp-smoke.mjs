@@ -86,6 +86,7 @@ try {
   assertToolNames(toolNames)
   const workspace = await callStructuredTool('tylina_workspace_info')
   const validation = await callStructuredTool('tylina_validate_document')
+  const outline = await callStructuredTool('tylina_document_outline')
   const render = await callStructuredTool('tylina_render_summary')
   const overview = assertOverviewResult(await callTool(
     'tylina_render_overview',
@@ -95,7 +96,14 @@ try {
     'tylina_render_page',
     { page: 1, ppi: 144 }
   ))
-  assertPackagedMcpResult({ workspace, validation, render, overview, pageImage })
+  assertPackagedMcpResult({
+    workspace,
+    validation,
+    outline,
+    render,
+    overview,
+    pageImage
+  })
 
   await client.close()
   if (pid !== null) {
@@ -107,6 +115,7 @@ try {
     tools: toolNames,
     workspace,
     validation,
+    outline,
     render,
     overview,
     pageImage,
@@ -139,6 +148,7 @@ function assertToolNames(names) {
   const expected = [
     'tylina_workspace_info',
     'tylina_validate_document',
+    'tylina_document_outline',
     'tylina_render_summary',
     'tylina_render_overview',
     'tylina_render_page'
@@ -154,6 +164,7 @@ function assertToolNames(names) {
 function assertPackagedMcpResult({
   workspace,
   validation,
+  outline,
   render,
   overview,
   pageImage
@@ -163,6 +174,10 @@ function assertPackagedMcpResult({
     workspace.mainFileAvailable !== true ||
     validation?.valid !== true ||
     validation.mainFile !== 'main.typ' ||
+    outline?.valid !== true ||
+    outline.scope !== 'main-file' ||
+    outline.headingCount !== 1 ||
+    outline.headings?.[0]?.title !== 'Packaged MCP smoke' ||
     render?.valid !== true ||
     render.mainFile !== 'main.typ' ||
     render.pageCount !== 2 ||
@@ -176,7 +191,14 @@ function assertPackagedMcpResult({
   ) {
     throw new Error(
       'Unexpected packaged MCP result: ' +
-      JSON.stringify({ workspace, validation, render, overview, pageImage })
+      JSON.stringify({
+        workspace,
+        validation,
+        outline,
+        render,
+        overview,
+        pageImage
+      })
     )
   }
 }

@@ -138,9 +138,9 @@ pnpm test:electron:packaged-agent
 ```
 
 Verify that the packaged Tylina MCP starts through the packaged executable,
-lists its read-only tools, returns structured diagnostics, renders a bounded
-multi-page overview and a single requested page through the bundled sidecar,
-and exits after the client closes:
+lists its read-only tools, returns structured diagnostics and the main-file
+source outline, renders a bounded multi-page overview and a single requested
+page through the bundled sidecar, and exits after the client closes:
 
 ```sh
 pnpm test:electron:packaged-mcp

@@ -4,6 +4,7 @@ import { extname, join, relative } from 'node:path'
 
 import {
   createWorkspaceState,
+  type DocumentNode,
   type WorkspaceDiagnostic,
   type WorkspaceState
 } from '@tylina/document-intelligence'
@@ -18,6 +19,8 @@ const MAX_MCP_DIAGNOSTICS = 100
 const MAX_MCP_DIAGNOSTIC_MESSAGE_LENGTH = 4_096
 const MAX_MCP_DIAGNOSTIC_HINTS = 8
 const MAX_MCP_DIAGNOSTIC_HINT_LENGTH = 2_048
+const MAX_MCP_OUTLINE_HEADINGS = 256
+const MAX_MCP_OUTLINE_TITLE_LENGTH = 256
 export const DEFAULT_MCP_PAGE_PPI = 144
 export const MIN_MCP_PAGE_PPI = 36
 export const MAX_MCP_PAGE_PPI = 288
@@ -65,6 +68,32 @@ export interface TylinaMcpRenderSummary extends TylinaMcpValidationResult {
     height: number
   }>
 }
+
+export interface TylinaMcpOutlineHeading {
+  level: number
+  title: string
+  location: {
+    file: string
+    /** One-based source position for Agent-facing output. */
+    start: { line: number; column: number }
+    /** One-based source position for Agent-facing output. */
+    end: { line: number; column: number }
+  }
+}
+
+export interface TylinaMcpDocumentOutline {
+  valid: true
+  mainFile: string
+  mainFileSha256: string
+  scope: 'main-file'
+  headingCount: number
+  headings: TylinaMcpOutlineHeading[]
+  headingsTruncated?: boolean
+}
+
+export type TylinaMcpDocumentOutlineResult =
+  | TylinaMcpDocumentOutline
+  | TylinaMcpRenderPageFailure
 
 export interface TylinaMcpRenderedPage {
   valid: true
@@ -121,6 +150,7 @@ export type TylinaMcpRenderOverviewResult =
 export interface TylinaMcpToolService {
   workspaceInfo(): Promise<TylinaMcpWorkspaceInfo>
   validateDocument(): Promise<TylinaMcpValidationResult>
+  documentOutline(): Promise<TylinaMcpDocumentOutlineResult>
   renderSummary(): Promise<TylinaMcpRenderSummary>
   renderOverview(request: {
     startPage: number
@@ -192,6 +222,48 @@ export function createTylinaMcpToolService({
           ...(diagnostics.length > 0 ? { diagnostics } : {}),
           ...(diagnosticCount > 0 ? { diagnosticCount } : {}),
           ...(diagnosticsTruncated ? { diagnosticsTruncated: true } : {})
+        }
+      } catch (error) {
+        return {
+          valid: false,
+          mainFile: snapshot.mainFileRelativePath,
+          error: formatToolError(error)
+        }
+      }
+    },
+
+    async documentOutline() {
+      const snapshot = await loadWorkspaceSnapshot({
+        rootPath,
+        mainFilePath
+      })
+      if (
+        !snapshot.workspace ||
+        !snapshot.mainFileRelativePath ||
+        !snapshot.mainFileSha256 ||
+        !mainFilePath
+      ) {
+        return missingMainResult(snapshot.mainFileRelativePath)
+      }
+      try {
+        const nodes = await intelligence.documentNodes({
+          workspace: snapshot.workspace,
+          filePath: mainFilePath
+        })
+        const { headingCount, headings } = createMcpOutlineHeadings(
+          rootPath,
+          nodes
+        )
+        return {
+          valid: true,
+          mainFile: snapshot.mainFileRelativePath,
+          mainFileSha256: snapshot.mainFileSha256,
+          scope: 'main-file',
+          headingCount,
+          headings,
+          ...(headingCount > headings.length
+            ? { headingsTruncated: true }
+            : {})
         }
       } catch (error) {
         return {
@@ -469,6 +541,47 @@ function createMcpDiagnostics(
         }
       : {})
   }))
+}
+
+function createMcpOutlineHeadings(
+  rootPath: string,
+  nodes: DocumentNode[]
+): {
+  headingCount: number
+  headings: TylinaMcpOutlineHeading[]
+} {
+  const headings: TylinaMcpOutlineHeading[] = []
+  let headingCount = 0
+  const pending = [...nodes].reverse()
+  while (pending.length > 0) {
+    const node = pending.pop()
+    if (!node) break
+    for (let index = node.children.length - 1; index >= 0; index -= 1) {
+      pending.push(node.children[index])
+    }
+    if (node.kind !== 'heading') continue
+    if (!node.heading) {
+      throw new Error('Tinymist did not return metadata for a heading node')
+    }
+    headingCount += 1
+    if (headings.length >= MAX_MCP_OUTLINE_HEADINGS) continue
+    headings.push({
+      level: node.heading.level,
+      title: boundedText(node.heading.title, MAX_MCP_OUTLINE_TITLE_LENGTH),
+      location: {
+        file: createDisplayRelativePath(rootPath, node.range.filePath),
+        start: {
+          line: node.range.start.line + 1,
+          column: node.range.start.column + 1
+        },
+        end: {
+          line: node.range.end.line + 1,
+          column: node.range.end.column + 1
+        }
+      }
+    })
+  }
+  return { headingCount, headings }
 }
 
 function missingMainResult(

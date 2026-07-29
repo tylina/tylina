@@ -47,6 +47,13 @@ export function createTylinaMcpServer({
   )
   registerTool(
     server,
+    'tylina_document_outline',
+    'Read the persisted main Typst source heading outline from provider-derived AST metadata. ' +
+      'Titles and one-based source locations are bounded; the tool never parses previews.',
+    () => tools.documentOutline()
+  )
+  registerTool(
+    server,
     'tylina_render_summary',
     'Compile the current main Typst document and return page count and page sizes.',
     () => tools.renderSummary()

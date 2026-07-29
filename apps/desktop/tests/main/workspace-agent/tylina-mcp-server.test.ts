@@ -25,6 +25,22 @@ describe('Tylina MCP server', () => {
         valid: true,
         mainFile: 'main.typ'
       })),
+      documentOutline: vi.fn(async () => ({
+        valid: true as const,
+        mainFile: 'main.typ',
+        mainFileSha256: 'source-sha256',
+        scope: 'main-file' as const,
+        headingCount: 1,
+        headings: [{
+          level: 1,
+          title: 'Introduction',
+          location: {
+            file: 'main.typ',
+            start: { line: 1, column: 1 },
+            end: { line: 1, column: 15 }
+          }
+        }]
+      })),
       renderSummary: vi.fn(async () => ({
         valid: true,
         mainFile: 'main.typ',
@@ -87,6 +103,7 @@ describe('Tylina MCP server', () => {
       expect(listed.tools.map((tool) => tool.name)).toEqual([
         'tylina_workspace_info',
         'tylina_validate_document',
+        'tylina_document_outline',
         'tylina_render_summary',
         'tylina_render_overview',
         'tylina_render_page'
@@ -109,6 +126,22 @@ describe('Tylina MCP server', () => {
         }
       })
       expect(tools.validateDocument).toHaveBeenCalledOnce()
+      await expect(client.callTool({
+        name: 'tylina_document_outline',
+        arguments: {}
+      })).resolves.toMatchObject({
+        structuredContent: {
+          valid: true,
+          mainFile: 'main.typ',
+          scope: 'main-file',
+          headingCount: 1,
+          headings: [{
+            level: 1,
+            title: 'Introduction'
+          }]
+        }
+      })
+      expect(tools.documentOutline).toHaveBeenCalledOnce()
       await expect(client.callTool({
         name: 'tylina_render_overview',
         arguments: {}

@@ -12,6 +12,74 @@ import {
 } from '../../../src/main/workspace-agent/tylina-mcp-tools'
 
 describe('Tylina MCP tools', () => {
+  test('builds a bounded outline from provider-derived heading metadata', async () => {
+    const rootPath = await mkdtemp(join(tmpdir(), 'tylina-mcp-outline-'))
+    const mainFilePath = join(rootPath, 'main.typ')
+    await writeFile(mainFilePath, '= Source title\n', 'utf8')
+    const documentNodes = vi.fn(async () => Array.from(
+      { length: 257 },
+      (_, index) => ({
+        id: `heading-${index}`,
+        sourceRevision: 0,
+        moveScope: 'root',
+        kind: 'heading' as const,
+        preview: '= This preview must not become the title',
+        heading: {
+          level: index === 0 ? 1 : 2,
+          title: index === 0 ? 'Provider title' : `Section ${index}`
+        },
+        range: {
+          filePath: mainFilePath,
+          start: { offset: index, line: index, column: 0 },
+          end: { offset: index + 1, line: index, column: 1 }
+        },
+        movable: true,
+        duplicable: true,
+        insertableBelow: true,
+        children: []
+      })
+    ))
+    const service = createTylinaMcpToolService({
+      rootPath,
+      mainFilePath,
+      intelligence: {
+        documentNodes
+      } as unknown as DocumentIntelligenceService
+    })
+
+    const result = await service.documentOutline()
+
+    expect(result).toMatchObject({
+      valid: true,
+      mainFile: 'main.typ',
+      scope: 'main-file',
+      headingCount: 257,
+      headingsTruncated: true
+    })
+    if (!result.valid) throw new Error(result.error)
+    expect(result.headings).toHaveLength(256)
+    expect(result.headings[0]).toEqual({
+      level: 1,
+      title: 'Provider title',
+      location: {
+        file: 'main.typ',
+        start: { line: 1, column: 1 },
+        end: { line: 1, column: 2 }
+      }
+    })
+    expect(documentNodes).toHaveBeenCalledWith({
+      workspace: expect.objectContaining({
+        files: {
+          [mainFilePath]: {
+            path: mainFilePath,
+            contents: '= Source title\n'
+          }
+        }
+      }),
+      filePath: mainFilePath
+    })
+  })
+
   test('builds page summaries without requesting rendered SVG payloads', async () => {
     const rootPath = await mkdtemp(join(tmpdir(), 'tylina-mcp-summary-'))
     const mainFilePath = join(rootPath, 'main.typ')

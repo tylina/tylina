@@ -14,6 +14,61 @@ import {
 
 const repoRootPath = fileURLToPath(new URL('../../../../../', import.meta.url))
 
+test('reads the latest persisted source outline through the real provider', async () => {
+  const rootPath = await mkdtemp(join(tmpdir(), 'tylina-mcp-real-outline-'))
+  const mainFilePath = join(rootPath, 'main.typ')
+  await writeFile(mainFilePath, '= Introduction\n\n=== Method\n', 'utf8')
+  const service = createTylinaMcpToolService({
+    rootPath,
+    mainFilePath,
+    intelligence: createDocumentIntelligenceService({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+  })
+
+  try {
+    await expect(service.documentOutline()).resolves.toMatchObject({
+      valid: true,
+      mainFile: 'main.typ',
+      scope: 'main-file',
+      headingCount: 2,
+      headings: [
+        {
+          level: 1,
+          title: 'Introduction',
+          location: {
+            file: 'main.typ',
+            start: { line: 1, column: 1 }
+          }
+        },
+        {
+          level: 3,
+          title: 'Method',
+          location: {
+            file: 'main.typ',
+            start: { line: 3, column: 1 }
+          }
+        }
+      ]
+    })
+
+    await writeFile(mainFilePath, '== Revised section\n', 'utf8')
+    await expect(service.documentOutline()).resolves.toMatchObject({
+      valid: true,
+      headingCount: 1,
+      headings: [{
+        level: 2,
+        title: 'Revised section'
+      }]
+    })
+  } finally {
+    service.dispose()
+    await rm(rootPath, { recursive: true, force: true })
+  }
+}, 60_000)
+
 test('renders the latest persisted dependency instead of a cached sidecar snapshot', async () => {
   const rootPath = await mkdtemp(join(tmpdir(), 'tylina-mcp-real-render-'))
   const mainFilePath = join(rootPath, 'main.typ')
