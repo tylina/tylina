@@ -77,10 +77,10 @@ export const SKILLS_EN = {
     'Clean and clarify the table while preserving its data and meaning. ',
   'settings.builtInSkills': 'Built-in Skills',
   'settings.builtInSkillsDescription':
-    'Inspect the task guidance available from every Agent conversation.',
+    'Task guidance available from Agent, document selections, and blank lines.',
   'settings.builtInSkillsCount': '{count} included · A Skill never sends automatically.',
   'settings.builtInSkillsHint':
-    'Choose a Skill from the Agent composer, review its target, then edit the prompt before sending.'
+    'A Skill prepares an editable prompt for the current target. It never sends or changes the document automatically.'
 } as const
 
 export type SkillsTranslationKey = keyof typeof SKILLS_EN
@@ -142,7 +142,7 @@ export const SKILLS_ZH: Record<SkillsTranslationKey, string> = {
   'agent.skill.clarify-table.description': '改善标签、分组、对齐方式与数据呈现。',
   'agent.skill.clarify-table.prompt': '在保留数据与含义的前提下整理并澄清这个表格：',
   'settings.builtInSkills': '内置 Skills',
-  'settings.builtInSkillsDescription': '查看每个 Agent 会话均可使用的任务指导。',
+  'settings.builtInSkillsDescription': '可从 Agent、文档选区和空行使用的任务指导。',
   'settings.builtInSkillsCount': '内置 {count} 项 · Skill 不会自动发送。',
-  'settings.builtInSkillsHint': '从 Agent 输入区选择 Skill，确认目标后仍可编辑提示，再由你决定发送。'
+  'settings.builtInSkillsHint': 'Skill 只为当前目标准备可编辑提示，不会自动发送或修改文档。'
 }

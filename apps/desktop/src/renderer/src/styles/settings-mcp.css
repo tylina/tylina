@@ -1,0 +1,551 @@
+.appSettingsMcp {
+  display: grid;
+  min-width: 0;
+}
+
+.appSettingsMcp + .appSettingsBuiltInSkills {
+  border-top: 0.5px solid var(--tylina-border-subtle);
+}
+
+.appSettingsMcpHeader {
+  display: grid;
+  min-height: 74px;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px;
+}
+
+.appSettingsMcpHeaderActions,
+.appSettingsMcpRowActions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.appSettingsMcpHeaderActions button,
+.appSettingsMcpRowActions button,
+.appSettingsMcpActionError button {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  color: var(--tylina-text-muted);
+  background: transparent;
+}
+
+.appSettingsMcpHeaderActions button {
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+}
+
+.appSettingsMcpHeaderActions button:hover:not(:disabled),
+.appSettingsMcpRowActions button:hover:not(:disabled),
+.appSettingsMcpActionError button:hover:not(:disabled) {
+  color: var(--tylina-text);
+  background: var(--tylina-surface-hover);
+}
+
+.appSettingsMcpHeaderActions button:disabled,
+.appSettingsMcpRowActions button:disabled {
+  opacity: 0.38;
+}
+
+.appSettingsMcpBuiltIn {
+  display: grid;
+  min-height: 54px;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 12px;
+  border-top: 0.5px solid var(--tylina-border-subtle);
+  color: var(--tylina-text);
+  background: color-mix(
+    in srgb,
+    var(--tylina-accent) 5%,
+    var(--tylina-surface-raised)
+  );
+}
+
+.appSettingsMcpBuiltIn > span:first-child {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border-radius: 8px;
+  color: var(--tylina-accent);
+  background: color-mix(in srgb, var(--tylina-accent) 10%, transparent);
+}
+
+.appSettingsMcpBuiltIn > span:nth-child(2),
+.appSettingsMcpRowText {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.appSettingsMcpBuiltIn strong,
+.appSettingsMcpRowText strong {
+  overflow: hidden;
+  font-size: 10px;
+  font-weight: 620;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.appSettingsMcpBuiltIn small,
+.appSettingsMcpRowText small {
+  color: var(--tylina-text-muted);
+  font-size: 8.5px;
+}
+
+.appSettingsMcpBuiltIn em {
+  padding: 3px 6px;
+  border-radius: 999px;
+  color: var(--tylina-accent);
+  font-size: 8px;
+  font-style: normal;
+  background: color-mix(in srgb, var(--tylina-accent) 9%, transparent);
+}
+
+.appSettingsMcpList {
+  border-top: 0.5px solid var(--tylina-border-subtle);
+}
+
+.appSettingsMcpRow {
+  display: grid;
+  min-height: 56px;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px 5px 12px;
+}
+
+.appSettingsMcpRow + .appSettingsMcpRow {
+  border-top: 0.5px solid var(--tylina-border-subtle);
+}
+
+.appSettingsMcpRow:hover {
+  background: var(--tylina-surface-hover);
+}
+
+.appSettingsMcpRow[data-unavailable='true'] {
+  background: color-mix(
+    in srgb,
+    var(--tylina-warning, var(--tylina-text-muted)) 3%,
+    transparent
+  );
+}
+
+.appSettingsMcpToggle {
+  position: relative;
+  width: 30px;
+  height: 18px;
+  padding: 2px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--tylina-surface-active);
+}
+
+.appSettingsMcpToggle > span {
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--tylina-surface);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 16%);
+  transition: transform 120ms ease;
+}
+
+.appSettingsMcpToggle[aria-checked='true'] {
+  background: var(--tylina-accent);
+}
+
+.appSettingsMcpToggle[aria-checked='true'] > span {
+  transform: translateX(12px);
+}
+
+.appSettingsMcpRowText > span {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+}
+
+.appSettingsMcpRowText small {
+  flex: 0 0 auto;
+  padding: 1px 5px;
+  border-radius: 999px;
+  color: var(--tylina-text-faint);
+  background: var(--tylina-surface-subtle);
+}
+
+.appSettingsMcpRow[data-unavailable='true'] .appSettingsMcpRowText small {
+  color: var(--tylina-warning, var(--tylina-text-muted));
+}
+
+.appSettingsMcpRowText code {
+  overflow: hidden;
+  color: var(--tylina-text-muted);
+  font-family: var(--tylina-font-ui);
+  font-size: 8.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.appSettingsMcpRowActions button {
+  width: 25px;
+  height: 25px;
+  border-radius: 6px;
+  color: var(--tylina-text-faint);
+}
+
+.appSettingsMcpConnectionStatus {
+  display: inline-flex;
+  grid-column: 2 / -1;
+  align-items: center;
+  gap: 4px;
+  margin: -2px 0 4px;
+  color: var(--tylina-text-muted);
+  font-size: 8px;
+}
+
+.appSettingsMcpConnectionStatus[data-status='success'] {
+  color: var(--tylina-success, var(--tylina-accent));
+}
+
+.appSettingsMcpConnectionStatus[data-status='error'] {
+  color: var(--tylina-danger);
+}
+
+.appSettingsMcpRemoveConfirmation {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0 4px;
+  padding: 6px 7px 6px 10px;
+  border-radius: 7px;
+  color: var(--tylina-text-muted);
+  font-size: 8.5px;
+  background: color-mix(in srgb, var(--tylina-danger) 6%, transparent);
+}
+
+.appSettingsMcpRemoveConfirmation span {
+  margin-right: auto;
+}
+
+.appSettingsMcpRemoveConfirmation button {
+  min-height: 24px;
+  padding: 3px 8px;
+  border: 0.5px solid var(--tylina-border);
+  border-radius: 5px;
+  color: var(--tylina-text-muted);
+  font: inherit;
+  background: var(--tylina-surface);
+}
+
+.appSettingsMcpRemoveConfirmation button:last-child {
+  border-color: color-mix(in srgb, var(--tylina-danger) 38%, var(--tylina-border));
+  color: var(--tylina-danger);
+}
+
+.appSettingsMcpState,
+.appSettingsMcpEmpty {
+  display: flex;
+  min-height: 50px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-top: 0.5px solid var(--tylina-border-subtle);
+  color: var(--tylina-text-muted);
+  font-size: 9px;
+}
+
+.appSettingsMcpState > span[aria-hidden='true'] {
+  width: 12px;
+  height: 12px;
+  border: 1.5px solid var(--tylina-border);
+  border-top-color: var(--tylina-accent);
+  border-radius: 50%;
+  animation: app-settings-mcp-spin 700ms linear infinite;
+}
+
+.appSettingsMcpState > span:not([aria-hidden='true']) {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.appSettingsMcpState strong {
+  color: var(--tylina-text);
+  font-size: 9.5px;
+}
+
+.appSettingsMcpState small {
+  color: var(--tylina-text-muted);
+  font-size: 8px;
+}
+
+.appSettingsMcpState button {
+  padding: 4px 8px;
+  border: 0.5px solid var(--tylina-border);
+  border-radius: 6px;
+  color: var(--tylina-text);
+  font: inherit;
+  background: var(--tylina-surface);
+}
+
+.appSettingsMcpActionError {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 11px;
+  border-top: 0.5px solid var(--tylina-border-subtle);
+  color: var(--tylina-danger);
+  font-size: 8.5px;
+  background: color-mix(in srgb, var(--tylina-danger) 6%, transparent);
+}
+
+.appSettingsMcpActionError button {
+  min-width: 22px;
+  min-height: 22px;
+  padding: 0 6px;
+  border-radius: 5px;
+  font: inherit;
+  color: inherit;
+}
+
+.appSettingsMcp > footer {
+  min-height: 34px;
+  padding: 8px 12px;
+  border-top: 0.5px solid var(--tylina-border-subtle);
+  color: var(--tylina-text-faint);
+  font-size: 8px;
+  line-height: 1.4;
+}
+
+.appSettingsMcpEditor {
+  display: grid;
+  gap: 11px;
+  padding: 12px;
+  border-top: 0.5px solid var(--tylina-border-subtle);
+  background: color-mix(
+    in srgb,
+    var(--tylina-surface-subtle) 68%,
+    var(--tylina-surface)
+  );
+}
+
+.appSettingsMcpEditor > header {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) 28px;
+  align-items: center;
+  gap: 8px;
+}
+
+.appSettingsMcpEditor > header > span:first-child {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border-radius: 8px;
+  color: var(--tylina-accent);
+  background: color-mix(in srgb, var(--tylina-accent) 10%, transparent);
+}
+
+.appSettingsMcpEditor > header > span:nth-child(2) {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.appSettingsMcpEditor > header strong {
+  font-size: 10px;
+  font-weight: 640;
+}
+
+.appSettingsMcpEditor > header small {
+  color: var(--tylina-text-muted);
+  font-size: 8.5px;
+}
+
+.appSettingsMcpEditor > header button {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  color: var(--tylina-text-muted);
+  background: transparent;
+}
+
+.appSettingsMcpEditor > header button:hover:not(:disabled) {
+  color: var(--tylina-text);
+  background: var(--tylina-surface-hover);
+}
+
+.appSettingsMcpEditorFields {
+  display: grid;
+  grid-template-columns: minmax(120px, 0.8fr) minmax(180px, 1.4fr);
+  gap: 9px;
+}
+
+.appSettingsMcpEditorFields label {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+  color: var(--tylina-text-muted);
+  font-size: 8.5px;
+  font-weight: 580;
+}
+
+.appSettingsMcpEditorFields input,
+.appSettingsMcpEditorFields textarea {
+  min-width: 0;
+  padding: 7px 8px;
+  border: 0.5px solid var(--tylina-border);
+  border-radius: 7px;
+  outline: 0;
+  color: var(--tylina-text);
+  font-family: var(--tylina-font-ui);
+  font-size: 9.5px;
+  line-height: 1.4;
+  background: var(--tylina-surface);
+}
+
+.appSettingsMcpEditorFields input {
+  height: 32px;
+}
+
+.appSettingsMcpEditorFields textarea {
+  min-height: 50px;
+  resize: vertical;
+}
+
+.appSettingsMcpEditorFields input:focus,
+.appSettingsMcpEditorFields textarea:focus {
+  border-color: var(--tylina-border-focus);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--tylina-accent) 8%, transparent);
+}
+
+.appSettingsMcpEditorArguments {
+  grid-column: 1 / -1;
+}
+
+.appSettingsMcpEditorArguments small {
+  color: var(--tylina-text-faint);
+  font-size: 8px;
+  font-weight: 450;
+}
+
+.appSettingsMcpEditorError {
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: 6px;
+  color: var(--tylina-danger);
+  font-size: 8.5px;
+  background: color-mix(in srgb, var(--tylina-danger) 7%, transparent);
+}
+
+.appSettingsMcpEditor > footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.appSettingsMcpEditorEnabled {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  margin-right: auto;
+  color: var(--tylina-text-muted);
+  font-size: 8.5px;
+}
+
+.appSettingsMcpEditorEnabled input {
+  accent-color: var(--tylina-accent);
+}
+
+.appSettingsMcpEditor > footer > button {
+  display: inline-flex;
+  min-height: 27px;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border: 0.5px solid var(--tylina-border);
+  border-radius: 6px;
+  color: var(--tylina-text-muted);
+  font: inherit;
+  font-size: 8.5px;
+  background: var(--tylina-surface);
+}
+
+.appSettingsMcpEditor > footer > button:hover:not(:disabled) {
+  color: var(--tylina-text);
+  background: var(--tylina-surface-hover);
+}
+
+.appSettingsMcpEditor > footer .appSettingsMcpEditorSave {
+  border-color: color-mix(in srgb, var(--tylina-accent) 42%, var(--tylina-border));
+  color: var(--tylina-accent);
+}
+
+.appSettingsMcpEditor button:disabled,
+.appSettingsMcpEditor input:disabled,
+.appSettingsMcpEditor textarea:disabled {
+  opacity: 0.5;
+}
+
+.appSettingsMcpHeaderActions button:focus-visible,
+.appSettingsMcpRowActions button:focus-visible,
+.appSettingsMcpToggle:focus-visible,
+.appSettingsMcpRemoveConfirmation button:focus-visible,
+.appSettingsMcpState button:focus-visible,
+.appSettingsMcpEditor button:focus-visible,
+.appSettingsMcpEditor input:focus-visible,
+.appSettingsMcpEditor textarea:focus-visible {
+  outline: 1px solid var(--tylina-border-focus);
+  outline-offset: 1px;
+}
+
+@keyframes app-settings-mcp-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .appSettingsMcpToggle > span {
+    transition: none;
+  }
+
+  .appSettingsMcpState > span[aria-hidden='true'] {
+    animation-duration: 1400ms;
+  }
+}
+
+@media (max-width: 560px) {
+  .appSettingsMcpEditorFields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .appSettingsMcpEditorArguments {
+    grid-column: auto;
+  }
+
+  .appSettingsMcpEditor > footer {
+    flex-wrap: wrap;
+  }
+
+  .appSettingsMcpEditorEnabled {
+    flex: 1 0 100%;
+  }
+}

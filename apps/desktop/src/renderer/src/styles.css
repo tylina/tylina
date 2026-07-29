@@ -40,5 +40,6 @@
 @import './styles/workspace-agent-usage.css';
 @import './styles/settings.css';
 @import './styles/settings-agent-editor.css';
+@import './styles/settings-mcp.css';
 @import './styles/settings-skills.css';
 @import './presenter/styles.css';

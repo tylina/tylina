@@ -22,6 +22,9 @@ import {
   type AppSettingsUpdate
 } from './ui'
 import { useConfiguredAgentSettings } from './configured-agents'
+import {
+  useConfiguredMcpServerSettings
+} from './configured-mcp-servers'
 
 export function AppSettingsSurface({
   api,
@@ -69,6 +72,10 @@ function ConnectedAppSettingsModal({
     enabled: Boolean(agentApi)
   })
   const configuredAgents = useConfiguredAgentSettings({
+    api: agentApi,
+    enabled: Boolean(agentApi)
+  })
+  const configuredMcpServers = useConfiguredMcpServerSettings({
     api: agentApi,
     enabled: Boolean(agentApi)
   })
@@ -125,6 +132,9 @@ function ConnectedAppSettingsModal({
             },
             onSelect: persistPreferredWorkspaceAgentId
           }
+        : undefined}
+      mcpSettings={agentApi
+        ? { configured: configuredMcpServers }
         : undefined}
       onUpdate={handleUpdate}
       onClose={onClose}

@@ -155,6 +155,16 @@ Settings 通过独立、有界的 management IPC 读取和编辑这些显式配�
 新建、加载和恢复 ACP session 时使用同一份不可变 MCP server snapshot。
 Snapshot 始终包含 Tylina 自带的本地 stdio MCP；
 它由独立的 packaged Node entry 运行，不与 Electron main 的协议输出或生命周期混用。
+用户配置的本地 stdio MCP 由 main 原子保存到全局 `v1/mcp-servers.json`；
+配置只包含稳定 id、名称、可执行文件或命令、参数向量和启用状态，
+不保存 shell 字符串、环境变量或凭据。
+Settings 通过独立的 typed management IPC 读取和修改配置。
+不可用配置仍返回 Settings 供编辑；
+只有已启用且在创建 runtime 时重新解析为可执行文件的服务器才进入会话快照。
+测试连接由 main 直接启动已保存的可执行文件，
+只完成真实 MCP initialize 和 tools/list 后关闭，不调用任何工具。
+配置变化不修改 live runtime；
+新建、恢复或重连会话时才重新取得内置与用户配置服务器的完整快照。
 Main 只把已验证的 session cwd、workspace-relative main file 和现有 sidecar launch
 转换为该内置 server 的进程环境。
 没有 main file 时仍可查询 workspace，但 compile 与 render 明确返回 unavailable，

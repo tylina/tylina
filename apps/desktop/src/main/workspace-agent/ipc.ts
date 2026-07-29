@@ -5,25 +5,30 @@ import {
   type CreateWorkspaceAgentRequest,
   type WorkspaceAgentAuthenticateRequest,
   type WorkspaceAgentConfiguredAgentInput,
+  type WorkspaceAgentConfiguredMcpServerInput,
   type WorkspaceAgentDeleteSessionRequest,
   type WorkspaceAgentListSessionsRequest,
   type WorkspaceAgentPermissionResponse,
   type WorkspaceAgentPromptRequest,
   type WorkspaceAgentRemoveConfiguredAgentRequest,
+  type WorkspaceAgentRemoveConfiguredMcpServerRequest,
   type WorkspaceAgentRestoreSessionRequest,
   type WorkspaceAgentSessionRequest,
   type WorkspaceAgentSetConfigOptionRequest,
-  type WorkspaceAgentTestConnectionRequest
+  type WorkspaceAgentTestConnectionRequest,
+  type WorkspaceAgentTestMcpServerConnectionRequest
 } from '../../shared/workspace-agent'
 import type {
   WorkspaceAgentCatalogService
 } from './agent-catalog'
 import type { WorkspaceAgentService } from './service'
+import type { WorkspaceAgentMcpService } from './mcp-service'
 
 export function registerWorkspaceAgentIpc(
   ipcMain: Pick<IpcMain, 'handle'>,
   service: WorkspaceAgentService,
-  catalogService: WorkspaceAgentCatalogService
+  catalogService: WorkspaceAgentCatalogService,
+  mcpService: WorkspaceAgentMcpService
 ): void {
   ipcMain.handle(
     WORKSPACE_AGENT_CHANNELS.listAgents,
@@ -52,6 +57,33 @@ export function registerWorkspaceAgentIpc(
     WORKSPACE_AGENT_CHANNELS.testAgentConnection,
     (_event, request: WorkspaceAgentTestConnectionRequest) =>
       catalogService.testAgentConnection(request)
+  )
+  ipcMain.handle(
+    WORKSPACE_AGENT_CHANNELS.listConfiguredMcpServers,
+    () => mcpService.listConfiguredServers()
+  )
+  ipcMain.handle(
+    WORKSPACE_AGENT_CHANNELS.saveConfiguredMcpServer,
+    async (event, request: WorkspaceAgentConfiguredMcpServerInput) => {
+      const configured = await mcpService.saveConfiguredServer(request)
+      event.sender.send(WORKSPACE_AGENT_CHANNELS.mcpServersChanged)
+      return configured
+    }
+  )
+  ipcMain.handle(
+    WORKSPACE_AGENT_CHANNELS.removeConfiguredMcpServer,
+    async (
+      event,
+      request: WorkspaceAgentRemoveConfiguredMcpServerRequest
+    ) => {
+      await mcpService.removeConfiguredServer(request.id)
+      event.sender.send(WORKSPACE_AGENT_CHANNELS.mcpServersChanged)
+    }
+  )
+  ipcMain.handle(
+    WORKSPACE_AGENT_CHANNELS.testMcpServerConnection,
+    (_event, request: WorkspaceAgentTestMcpServerConnectionRequest) =>
+      mcpService.testServerConnection(request)
   )
   ipcMain.handle(
     WORKSPACE_AGENT_CHANNELS.create,

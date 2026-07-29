@@ -37,7 +37,8 @@ describe('workspace persistence paths', () => {
         draftsDirPath: join(versionDir, 'drafts'),
         historyDirPath: join(versionDir, 'history'),
         templateStateFilePath: join(versionDir, 'templates.json'),
-        agentConfigFilePath: join(versionDir, 'agents.json')
+        agentConfigFilePath: join(versionDir, 'agents.json'),
+        mcpServerConfigFilePath: join(versionDir, 'mcp-servers.json')
       })
   })
 })

@@ -868,6 +868,29 @@ const api: TylinaApi = {
         request
       )
     },
+    listConfiguredMcpServers() {
+      return ipcRenderer.invoke(
+        WORKSPACE_AGENT_CHANNELS.listConfiguredMcpServers
+      )
+    },
+    saveConfiguredMcpServer(request) {
+      return ipcRenderer.invoke(
+        WORKSPACE_AGENT_CHANNELS.saveConfiguredMcpServer,
+        request
+      )
+    },
+    removeConfiguredMcpServer(request) {
+      return ipcRenderer.invoke(
+        WORKSPACE_AGENT_CHANNELS.removeConfiguredMcpServer,
+        request
+      )
+    },
+    testMcpServerConnection(request) {
+      return ipcRenderer.invoke(
+        WORKSPACE_AGENT_CHANNELS.testMcpServerConnection,
+        request
+      )
+    },
     create(request) {
       return ipcRenderer.invoke(WORKSPACE_AGENT_CHANNELS.create, request)
     },
@@ -903,6 +926,9 @@ const api: TylinaApi = {
     },
     onCatalogChanged(handler) {
       return onCommand(WORKSPACE_AGENT_CHANNELS.catalogChanged, handler)
+    },
+    onMcpServersChanged(handler) {
+      return onCommand(WORKSPACE_AGENT_CHANNELS.mcpServersChanged, handler)
     },
     onEvent(handler) {
       const listener = (_event: IpcRendererEvent, value: WorkspaceAgentEvent): void => {

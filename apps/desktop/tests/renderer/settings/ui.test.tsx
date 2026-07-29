@@ -104,6 +104,7 @@ describe('AppSettingsModal', () => {
     })
 
     expect(text(container)).toContain('Built-in Skills')
+    expect(text(container)).toContain('Tylina document tools')
     expect(text(container)).toContain('Typst diagnostics')
     expect(text(container)).toContain('Create Touying slides')
     expect(container.querySelectorAll('[data-settings-built-in-skill]'))

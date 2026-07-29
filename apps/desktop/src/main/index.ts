@@ -106,11 +106,19 @@ import {
 } from './workspace-agent/tylina-mcp-launch'
 import {
   BUNDLED_CODEX_AGENT_ID,
-  createWorkspaceAgentCatalogService
+  createExecutableInspector,
+  createWorkspaceAgentCatalogService,
+  resolveConfiguredExecutable
 } from './workspace-agent/agent-catalog'
 import {
   createConfiguredAgentStore
 } from './workspace-agent/configured-agents'
+import {
+  createConfiguredMcpServerStore
+} from './workspace-agent/configured-mcp-servers'
+import {
+  createWorkspaceAgentMcpService
+} from './workspace-agent/mcp-service'
 import { WORKSPACE_AGENT_CHANNELS } from '../shared/workspace-agent'
 import {
   APPLICATION_MENU_CHANNELS,
@@ -171,19 +179,38 @@ const workspaceAgentCatalogService = createWorkspaceAgentCatalogService({
   })
 })
 const sidecarProcessOptions = createDefaultSidecarProcessOptions()
+const inspectWorkspaceAgentExecutable =
+  createExecutableInspector(process.platform)
+const workspaceAgentMcpService = createWorkspaceAgentMcpService({
+  configuredServerStore: createConfiguredMcpServerStore({
+    filePath: workspacePersistencePaths.mcpServerConfigFilePath
+  }),
+  createBuiltInServer: ({ cwd, mainFilePath }) =>
+    createTylinaMcpServerDefinition({
+      executablePath: process.execPath,
+      entrypointPath: join(__dirname, 'tylina-mcp.js'),
+      rootPath: cwd,
+      mainFilePath,
+      sidecar: sidecarProcessOptions
+    }),
+  resolveExecutable: (command) => resolveConfiguredExecutable(command, {
+    env: process.env,
+    platform: process.platform,
+    canExecute: inspectWorkspaceAgentExecutable
+  }),
+  clientVersion: desktopPackage.version,
+  testCwd: workspacePersistencePaths.versionDir
+})
 const workspaceAgentService = createWorkspaceAgentService({
   draftsDirPath: workspacePersistencePaths.draftsDirPath,
   defaultAgentId: BUNDLED_CODEX_AGENT_ID,
   listAgents: () => workspaceAgentCatalogService.listAgents(),
-  createRuntime: (options) => workspaceAgentCatalogService.createRuntime({
+  createRuntime: async (options) => workspaceAgentCatalogService.createRuntime({
     ...options,
-    mcpServers: [createTylinaMcpServerDefinition({
-      executablePath: process.execPath,
-      entrypointPath: join(__dirname, 'tylina-mcp.js'),
-      rootPath: options.cwd,
-      mainFilePath: options.mainFilePath,
-      sidecar: sidecarProcessOptions
-    })]
+    mcpServers: await workspaceAgentMcpService.createSessionServers({
+      cwd: options.cwd,
+      mainFilePath: options.mainFilePath
+    })
   })
 })
 const presenterService = createPresenterService({
@@ -269,7 +296,8 @@ registerWorkspaceTerminalIpc(ipcMain, workspaceTerminalService)
 registerWorkspaceAgentIpc(
   ipcMain,
   workspaceAgentService,
-  workspaceAgentCatalogService
+  workspaceAgentCatalogService,
+  workspaceAgentMcpService
 )
 registerPresenterIpc(ipcMain, presenterService)
 ipcMain.handle(EDITOR_SETTINGS_CHANNELS.requestShowSettings, (event) => {

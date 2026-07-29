@@ -224,6 +224,118 @@ describe('AppSettingsSurface', () => {
       '[data-configured-agent-id="configured-new"]'
     )).toBeNull()
   })
+
+  test('manages local MCP servers without changing the built-in tools', async () => {
+    const fixture = createSettingsApi()
+    const agent = createAgentApiFixture()
+    agent.api.listConfiguredMcpServers = vi.fn(async () => [{
+      id: 'mcp-existing',
+      name: 'Diagram tools',
+      command: 'diagram-mcp',
+      args: ['--stdio'],
+      enabled: true,
+      available: true
+    }])
+    agent.api.saveConfiguredMcpServer = vi.fn(async (request) => ({
+      ...request,
+      id: request.id ?? 'mcp-created',
+      available: true
+    }))
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    roots.push(root)
+
+    act(() => root.render(
+      <AppSettingsSurface api={fixture.api} agentApi={agent.api} />
+    ))
+    await act(async () => fixture.show())
+    act(() => findButton(container, 'MCP & Skills').click())
+
+    await vi.waitFor(() => {
+      expect(container.querySelector(
+        '[data-configured-mcp-id="mcp-existing"]'
+      )).not.toBeNull()
+    })
+    expect(container.querySelector('[data-built-in-mcp="tylina"]'))
+      .not.toBeNull()
+    expect(container.textContent).toContain('Always on')
+
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>(
+        '[data-toggle-configured-mcp="mcp-existing"]'
+      )?.click()
+    })
+    expect(agent.api.saveConfiguredMcpServer).toHaveBeenLastCalledWith({
+      id: 'mcp-existing',
+      name: 'Diagram tools',
+      command: 'diagram-mcp',
+      args: ['--stdio'],
+      enabled: false
+    })
+
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>(
+        '[data-test-configured-mcp="mcp-existing"]'
+      )?.click()
+    })
+    expect(agent.api.testMcpServerConnection).toHaveBeenCalledWith({
+      serverId: 'mcp-existing'
+    })
+    expect(container.textContent).toContain('Configured MCP · 2 tools')
+
+    act(() => {
+      container.querySelector<HTMLButtonElement>(
+        '[data-add-configured-mcp]'
+      )?.click()
+    })
+    setControlValue(
+      container.querySelector<HTMLInputElement>('[name="mcp-name"]'),
+      'Reference tools'
+    )
+    setControlValue(
+      container.querySelector<HTMLInputElement>('[name="mcp-command"]'),
+      'reference-mcp'
+    )
+    setControlValue(
+      container.querySelector<HTMLTextAreaElement>('[name="mcp-arguments"]'),
+      '--stdio\nworkspace profile'
+    )
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>(
+        '[data-save-configured-mcp]'
+      )?.click()
+    })
+    expect(agent.api.saveConfiguredMcpServer).toHaveBeenLastCalledWith({
+      id: null,
+      name: 'Reference tools',
+      command: 'reference-mcp',
+      args: ['--stdio', 'workspace profile'],
+      enabled: true
+    })
+    expect(container.querySelector(
+      '[data-configured-mcp-id="mcp-created"]'
+    )).not.toBeNull()
+
+    act(() => {
+      container.querySelector<HTMLButtonElement>(
+        '[data-remove-configured-mcp="mcp-created"]'
+      )?.click()
+    })
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>(
+        '[data-confirm-remove-configured-mcp="mcp-created"]'
+      )?.click()
+    })
+    expect(agent.api.removeConfiguredMcpServer).toHaveBeenCalledWith({
+      id: 'mcp-created'
+    })
+    expect(container.querySelector(
+      '[data-configured-mcp-id="mcp-created"]'
+    )).toBeNull()
+    expect(container.querySelector('[data-built-in-mcp="tylina"]'))
+      .not.toBeNull()
+  })
 })
 
 function createSettingsApi(): {

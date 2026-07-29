@@ -431,7 +431,7 @@ const EMPTY_CONFIGURED_AGENT_STORE: ConfiguredAgentStore = {
   }
 }
 
-function createExecutableInspector(
+export function createExecutableInspector(
   platform: NodeJS.Platform
 ): (path: string) => Promise<boolean> {
   return async (path) => {

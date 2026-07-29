@@ -18,6 +18,12 @@ describe('settings search model', () => {
       translate: (key) => translate('zh-CN', key)
     })
     expect(chinese.map((item) => item.id)).toEqual(['external-edits'])
+
+    const integrations = filterSettingsSearchItems({
+      query: 'local stdio',
+      translate: (key) => translate('en', key)
+    })
+    expect(integrations.map((item) => item.id)).toEqual(['mcp-servers'])
   })
 
   test('returns the complete stable index for an empty query', () => {

@@ -22,8 +22,8 @@ export type SettingsItemId =
   | 'files-summary'
   | 'terminal-summary'
   | 'agent-summary'
+  | 'mcp-servers'
   | 'built-in-skills'
-  | 'integrations-summary'
   | 'advanced-summary'
 
 export interface SettingsCategory {
@@ -117,16 +117,16 @@ export const SETTINGS_SEARCH_ITEMS: SettingsSearchItem[] = [
     descriptionKey: 'settings.agentDescription'
   },
   {
+    id: 'mcp-servers',
+    category: 'integrations',
+    labelKey: 'settings.mcpServers',
+    descriptionKey: 'settings.mcpServersDescription'
+  },
+  {
     id: 'built-in-skills',
     category: 'integrations',
     labelKey: 'settings.builtInSkills',
     descriptionKey: 'settings.builtInSkillsDescription'
-  },
-  {
-    id: 'integrations-summary',
-    category: 'integrations',
-    labelKey: 'settings.integrationsTitle',
-    descriptionKey: 'settings.integrationsDescription'
   },
   {
     id: 'advanced-summary',

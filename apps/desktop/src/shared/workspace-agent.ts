@@ -11,6 +11,15 @@ export const WORKSPACE_AGENT_CHANNELS = {
   saveConfiguredAgent: 'tylina:workspace-agent:save-configured-agent',
   removeConfiguredAgent: 'tylina:workspace-agent:remove-configured-agent',
   testAgentConnection: 'tylina:workspace-agent:test-agent-connection',
+  listConfiguredMcpServers:
+    'tylina:workspace-agent:list-configured-mcp-servers',
+  saveConfiguredMcpServer:
+    'tylina:workspace-agent:save-configured-mcp-server',
+  removeConfiguredMcpServer:
+    'tylina:workspace-agent:remove-configured-mcp-server',
+  testMcpServerConnection:
+    'tylina:workspace-agent:test-mcp-server-connection',
+  mcpServersChanged: 'tylina:workspace-agent:mcp-servers-changed',
   catalogChanged: 'tylina:workspace-agent:catalog-changed',
   create: 'tylina:workspace-agent:create',
   listSessions: 'tylina:workspace-agent:list-sessions',
@@ -137,6 +146,36 @@ export interface WorkspaceAgentConnectionTestResult {
   agentName: string
   protocolVersion: number
   authenticationRequired: boolean
+}
+
+export interface WorkspaceAgentConfiguredMcpServer {
+  id: string
+  name: string
+  command: string
+  args: string[]
+  enabled: boolean
+  available: boolean
+}
+
+export interface WorkspaceAgentConfiguredMcpServerInput {
+  id: string | null
+  name: string
+  command: string
+  args: string[]
+  enabled: boolean
+}
+
+export interface WorkspaceAgentRemoveConfiguredMcpServerRequest {
+  id: string
+}
+
+export interface WorkspaceAgentTestMcpServerConnectionRequest {
+  serverId: string
+}
+
+export interface WorkspaceAgentMcpConnectionTestResult {
+  serverName: string
+  toolCount: number
 }
 
 export interface WorkspaceAgentSessionRequest {
@@ -405,6 +444,16 @@ export interface WorkspaceAgentApi {
   testAgentConnection(
     request: WorkspaceAgentTestConnectionRequest
   ): Promise<WorkspaceAgentConnectionTestResult>
+  listConfiguredMcpServers(): Promise<WorkspaceAgentConfiguredMcpServer[]>
+  saveConfiguredMcpServer(
+    request: WorkspaceAgentConfiguredMcpServerInput
+  ): Promise<WorkspaceAgentConfiguredMcpServer>
+  removeConfiguredMcpServer(
+    request: WorkspaceAgentRemoveConfiguredMcpServerRequest
+  ): Promise<void>
+  testMcpServerConnection(
+    request: WorkspaceAgentTestMcpServerConnectionRequest
+  ): Promise<WorkspaceAgentMcpConnectionTestResult>
   create(request: CreateWorkspaceAgentRequest): Promise<WorkspaceAgentSessionDescriptor>
   listSessions(
     request: WorkspaceAgentListSessionsRequest
@@ -423,6 +472,7 @@ export interface WorkspaceAgentApi {
   setConfigOption(request: WorkspaceAgentSetConfigOptionRequest): Promise<void>
   respondPermission(request: WorkspaceAgentPermissionResponse): Promise<void>
   onCatalogChanged(handler: () => void): () => void
+  onMcpServersChanged(handler: () => void): () => void
   onEvent(handler: (event: WorkspaceAgentEvent) => void): () => void
   onSetPanelOpen(handler: (isOpen: boolean) => void): () => void
   onShow(handler: () => void): () => void
@@ -503,6 +553,24 @@ export function normalizeWorkspaceAgentConfiguredAgentInput(
     args.push(argument)
   }
   return { id, name, command, args }
+}
+
+export function normalizeWorkspaceAgentConfiguredMcpServerInput(
+  value: unknown
+): WorkspaceAgentConfiguredMcpServerInput | null {
+  if (!value || typeof value !== 'object') return null
+  const candidate = value as Partial<WorkspaceAgentConfiguredMcpServerInput>
+  const normalized = normalizeWorkspaceAgentConfiguredAgentInput({
+    id: candidate.id,
+    name: candidate.name,
+    command: candidate.command,
+    args: candidate.args
+  })
+  if (!normalized || typeof candidate.enabled !== 'boolean') return null
+  return {
+    ...normalized,
+    enabled: candidate.enabled
+  }
 }
 
 export function normalizeWorkspaceAgentPrompt(value: unknown): string | null {

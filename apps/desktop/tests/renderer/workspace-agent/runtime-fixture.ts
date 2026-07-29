@@ -41,6 +41,17 @@ export function createAgentApiFixture(
       protocolVersion: 1,
       authenticationRequired: false
     })),
+    listConfiguredMcpServers: vi.fn(async () => []),
+    saveConfiguredMcpServer: vi.fn(async (request) => ({
+      ...request,
+      id: request.id ?? 'configured-mcp',
+      available: true
+    })),
+    removeConfiguredMcpServer: vi.fn(async () => undefined),
+    testMcpServerConnection: vi.fn(async () => ({
+      serverName: 'Configured MCP',
+      toolCount: 2
+    })),
     create: vi.fn(async ({ workspaceRootPath, agentId }) => {
       nextSessionNumber += 1
       return {
@@ -109,6 +120,7 @@ export function createAgentApiFixture(
     setConfigOption: vi.fn(async () => undefined),
     respondPermission: vi.fn(async () => undefined),
     onCatalogChanged: vi.fn(() => () => undefined),
+    onMcpServersChanged: vi.fn(() => () => undefined),
     onEvent: vi.fn((handler) => {
       onEvent = handler
       return () => {

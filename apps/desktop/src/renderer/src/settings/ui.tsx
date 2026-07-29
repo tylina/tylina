@@ -43,6 +43,10 @@ import {
 } from './agent-settings'
 import { BuiltInSkillSettingsItem } from './built-in-skills'
 import {
+  McpSettingsItem,
+  type AppMcpSettings
+} from './mcp-settings'
+import {
   filterSettingsSearchItems,
   SETTINGS_CATEGORIES,
   SETTINGS_SEARCH_ITEMS,
@@ -74,11 +78,13 @@ export type AppSettingsUpdate =
 export function AppSettingsModal({
   values,
   agentSettings,
+  mcpSettings,
   onUpdate,
   onClose
 }: {
   values: AppSettingsValues
   agentSettings?: AppAgentSettings
+  mcpSettings?: AppMcpSettings
   onUpdate(update: AppSettingsUpdate): Promise<void>
   onClose(): void
 }): JSX.Element {
@@ -263,6 +269,7 @@ export function AppSettingsModal({
                         id={item.id}
                         values={values}
                         agentSettings={agentSettings}
+                        mcpSettings={mcpSettings}
                         disabled={pendingId !== null}
                         onUpdate={applyUpdate}
                       />
@@ -286,12 +293,14 @@ function SettingsItem({
   id,
   values,
   agentSettings,
+  mcpSettings,
   disabled,
   onUpdate
 }: {
   id: SettingsItemId
   values: AppSettingsValues
   agentSettings?: AppAgentSettings
+  mcpSettings?: AppMcpSettings
   disabled: boolean
   onUpdate(update: AppSettingsUpdate): Promise<void>
 }): JSX.Element {
@@ -299,6 +308,7 @@ function SettingsItem({
   if (id === 'agent-summary') {
     return <AgentSettingsItem settings={agentSettings} />
   }
+  if (id === 'mcp-servers') return <McpSettingsItem settings={mcpSettings} />
   if (id === 'built-in-skills') return <BuiltInSkillSettingsItem />
   const item = SETTINGS_SEARCH_ITEMS.find((candidate) => candidate.id === id)
   if (!item) return <></>
@@ -540,8 +550,8 @@ function getItemIcon(item: SettingsItemId): JSX.Element {
     case 'files-summary': return <IconHistory {...props} />
     case 'terminal-summary': return <IconTerminal2 {...props} />
     case 'agent-summary': return <IconRobot {...props} />
+    case 'mcp-servers': return <IconBrain {...props} />
     case 'built-in-skills': return <IconSparkles {...props} />
-    case 'integrations-summary': return <IconBrain {...props} />
     case 'advanced-summary': return <IconCode {...props} />
   }
 }
@@ -552,7 +562,8 @@ function trapModalFocus(
 ): void {
   if (!root) return
   const focusable = [...root.querySelectorAll<HTMLElement>(
-    'button:not(:disabled), input:not(:disabled), select:not(:disabled), [tabindex]:not([tabindex="-1"])'
+    'button:not(:disabled), input:not(:disabled), textarea:not(:disabled), ' +
+    'select:not(:disabled), [tabindex]:not([tabindex="-1"])'
   )].filter((element) => element.offsetParent !== null)
   if (focusable.length === 0) return
   const first = focusable[0]
