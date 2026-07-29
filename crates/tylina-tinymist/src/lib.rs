@@ -151,6 +151,24 @@ impl CompiledMappingSnapshot {
             .collect())
     }
 
+    pub fn render_page_summary(&self) -> Result<RenderedPageSummary, SourceMappingError> {
+        let doc = self.paged_document()?;
+        Ok(RenderedPageSummary {
+            pages: doc
+                .pages()
+                .iter()
+                .enumerate()
+                .map(|(page_index, page)| RenderedPageSummaryItem {
+                    page_index,
+                    page_size: PageSize {
+                        width: page.frame.width().to_pt(),
+                        height: page.frame.height().to_pt(),
+                    },
+                })
+                .collect(),
+        })
+    }
+
     pub fn render_png_page(
         &self,
         page_index: usize,

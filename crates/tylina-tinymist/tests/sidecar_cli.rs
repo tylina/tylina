@@ -199,6 +199,8 @@ mod math;
 mod mermaid;
 #[path = "sidecar_cli/package_fixtures.rs"]
 mod package_fixtures;
+#[path = "sidecar_cli/page_summary.rs"]
+mod page_summary;
 #[path = "sidecar_cli/rendered_mapping.rs"]
 mod rendered_mapping;
 #[path = "sidecar_cli/serve.rs"]

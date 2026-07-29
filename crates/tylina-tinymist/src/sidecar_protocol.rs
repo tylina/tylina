@@ -6,9 +6,9 @@ use tylina_tinymist::{
     DocumentProgressiveInput, DocumentReuseItem, DocumentSetupModel, DocumentTarget,
     DocumentTargetContext, LinkEditorInspection, LinkEditorModel, MarkdownPastePlan,
     MathConversionMode, MathPlacement, MermaidEditorInspection, MermaidEditorModel,
-    PackagePrefixModel, PagePoint, RenderedPngOverview, RenderedPngPage, RenderedSelectionBox,
-    RenderedSvgPage, SourceCommandKind, SourceCommandPlan, SourceEditPlan, SourceRange,
-    TableEditorInspection, TableEditorModel, TheorionBlockKind, TheorionVariant,
+    PackagePrefixModel, PagePoint, RenderedPageSummary, RenderedPngOverview, RenderedPngPage,
+    RenderedSelectionBox, RenderedSvgPage, SourceCommandKind, SourceCommandPlan, SourceEditPlan,
+    SourceRange, TableEditorInspection, TableEditorModel, TheorionBlockKind, TheorionVariant,
     WorkspaceValidation,
 };
 
@@ -71,6 +71,8 @@ pub(crate) enum QueryInput {
     ValidateWorkspace,
     #[serde(rename = "compileToSvgPages")]
     CompileToSvgPages,
+    #[serde(rename = "renderPageSummary")]
+    RenderPageSummary,
     #[serde(rename = "renderPngPage")]
     RenderPngPage {
         #[serde(rename = "pageIndex")]
@@ -410,6 +412,10 @@ pub(crate) enum SidecarResponse {
     },
     RenderedPages {
         pages: Vec<RenderedSvgPage>,
+    },
+    RenderedPageSummary {
+        #[serde(rename = "pageSummary")]
+        page_summary: RenderedPageSummary,
     },
     RenderedPngPage {
         #[serde(rename = "pngPage")]

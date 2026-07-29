@@ -108,6 +108,7 @@ export interface PrepareContentPasteRequest {
 export type SidecarQuery =
   | { kind: 'validateWorkspace' }
   | { kind: 'compileToSvgPages' }
+  | { kind: 'renderPageSummary' }
   | { kind: 'renderPngPage'; pageIndex: number; ppi: number }
   | {
       kind: 'renderPngOverview'

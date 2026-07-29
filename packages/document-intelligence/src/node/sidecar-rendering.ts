@@ -7,6 +7,15 @@ export interface RenderedSvgPage {
   svg: string
 }
 
+export interface RenderedPageSummaryItem {
+  pageIndex: number
+  pageSize: PageSize
+}
+
+export interface RenderedPageSummary {
+  pages: RenderedPageSummaryItem[]
+}
+
 export interface RenderedPngPage {
   pageIndex: number
   pageSize: PageSize

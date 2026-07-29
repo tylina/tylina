@@ -25,6 +25,7 @@ import type {
 } from '../index'
 import { DOCUMENT_NODE_KINDS, TABLE_EDITOR_ISSUE_CODES, TABLE_PRESETS } from '../index'
 import type {
+  RenderedPageSummary,
   RenderedPngOverview,
   RenderedPngPage,
   RenderedSvgPage
@@ -728,6 +729,39 @@ export function expectRenderedSvgPages(response: unknown): RenderedSvgPage[] {
     throw new Error('Tinymist sidecar response did not include rendered SVG pages')
   }
   return response.pages as RenderedSvgPage[]
+}
+
+export function expectRenderedPageSummary(response: unknown): RenderedPageSummary {
+  if (!isRecord(response) || !isRecord(response.pageSummary)) {
+    throw new Error('Tinymist sidecar response did not include a rendered page summary')
+  }
+  const { pages } = response.pageSummary
+  if (!Array.isArray(pages)) {
+    throw new Error('Tinymist sidecar returned an invalid rendered page summary')
+  }
+  const summaryPages = pages.map((page, pageIndex) => {
+    if (
+      !isRecord(page) ||
+      page.pageIndex !== pageIndex ||
+      !isRecord(page.pageSize) ||
+      typeof page.pageSize.width !== 'number' ||
+      !Number.isFinite(page.pageSize.width) ||
+      page.pageSize.width <= 0 ||
+      typeof page.pageSize.height !== 'number' ||
+      !Number.isFinite(page.pageSize.height) ||
+      page.pageSize.height <= 0
+    ) {
+      throw new Error('Tinymist sidecar returned an invalid page summary item')
+    }
+    return {
+      pageIndex,
+      pageSize: {
+        width: page.pageSize.width,
+        height: page.pageSize.height
+      }
+    }
+  })
+  return { pages: summaryPages }
 }
 
 export function expectRenderedPngPage(response: unknown): RenderedPngPage {

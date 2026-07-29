@@ -70,6 +70,7 @@ import {
   expectRenderedSelectionBoxGroups,
   expectRenderedPngPage,
   expectRenderedPngOverview,
+  expectRenderedPageSummary,
   expectRenderedSvgPages,
   expectTableEditorInspection,
   expectTheoremInsertionInspection,
@@ -115,11 +116,13 @@ import {
   type SidecarTransportPerformanceObserver
 } from './restarting-sidecar-transport'
 import type {
+  RenderedPageSummary,
   RenderedPngOverview,
   RenderedPngPage,
   RenderedSvgPage
 } from './sidecar-rendering'
 export type {
+  RenderedPageSummary,
   RenderedPngOverview,
   RenderedPngPage,
   RenderedSvgPage
@@ -218,6 +221,7 @@ export interface TinymistSidecarProvider extends DocumentIntelligenceProvider {
 export interface TinymistSidecarClient {
   validateWorkspace(request: { workspace: WorkspaceState }): Promise<WorkspaceValidation>
   compileToSvgPages(request: { workspace: WorkspaceState }): Promise<RenderedSvgPage[]>
+  renderPageSummary(request: { workspace: WorkspaceState }): Promise<RenderedPageSummary>
   renderPngPage(request: {
     workspace: WorkspaceState
     pageIndex: number
@@ -665,6 +669,11 @@ export function createTinymistSidecarClient(
       })
 
       return expectRenderedSvgPages(response)
+    },
+
+    async renderPageSummary({ workspace }) {
+      const response = await runQuery(workspace, { kind: 'renderPageSummary' })
+      return expectRenderedPageSummary(response)
     },
 
     async renderPngPage({ workspace, pageIndex, ppi }) {

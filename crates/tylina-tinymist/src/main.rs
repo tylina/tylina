@@ -290,6 +290,7 @@ fn run_query(
             workspace_validation: WorkspaceValidation::valid(),
         }),
         QueryInput::CompileToSvgPages => rendered_svg_pages_response(snapshot),
+        QueryInput::RenderPageSummary => rendered_page_summary_response(snapshot),
         QueryInput::RenderPngPage { page_index, ppi } => {
             rendered_png_page_response(snapshot, page_index, ppi)
         }

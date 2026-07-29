@@ -31,6 +31,14 @@ pub(super) fn rendered_svg_pages_response(
     })
 }
 
+pub(super) fn rendered_page_summary_response(
+    snapshot: &CompiledMappingSnapshot,
+) -> Result<SidecarResponse, Box<dyn Error>> {
+    Ok(SidecarResponse::RenderedPageSummary {
+        page_summary: snapshot.render_page_summary()?,
+    })
+}
+
 pub(super) fn rendered_png_page_response(
     snapshot: &CompiledMappingSnapshot,
     page_index: usize,

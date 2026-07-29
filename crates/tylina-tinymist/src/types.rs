@@ -66,6 +66,19 @@ pub struct RenderedSvgPage {
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct RenderedPageSummaryItem {
+    pub page_index: usize,
+    pub page_size: PageSize,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RenderedPageSummary {
+    pub pages: Vec<RenderedPageSummaryItem>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct RenderedPngPage {
     pub page_index: usize,
     pub page_size: PageSize,
