@@ -24,6 +24,11 @@ import type {
   WorkspaceValidation
 } from '../index'
 import { DOCUMENT_NODE_KINDS, TABLE_EDITOR_ISSUE_CODES, TABLE_PRESETS } from '../index'
+import type {
+  RenderedPngOverview,
+  RenderedPngPage,
+  RenderedSvgPage
+} from './sidecar-rendering'
 import {
   countLineBreaks,
   sourceContentsForPath,
@@ -43,27 +48,6 @@ export interface RenderedSelectionBoxResponseItem {
   y: number
   width: number
   height: number
-}
-
-export interface RenderedSvgPageResponseItem {
-  pageIndex: number
-  pageSize: PageSize
-  pageOffset?: PagePoint
-  svg: string
-}
-
-export interface RenderedPngPageResponseItem {
-  pageIndex: number
-  pageSize: PageSize
-  pixelWidth: number
-  pixelHeight: number
-  ppi: number
-  pngBase64: string
-}
-
-export interface RenderedPngOverviewResponse {
-  totalPageCount: number
-  pages: RenderedPngPageResponseItem[]
 }
 
 export function expectWorkspaceValidation(
@@ -739,14 +723,14 @@ export function convertSourceRangesResponse(
   )
 }
 
-export function expectRenderedSvgPages(response: unknown): RenderedSvgPageResponseItem[] {
+export function expectRenderedSvgPages(response: unknown): RenderedSvgPage[] {
   if (!isRecord(response) || !Array.isArray(response.pages)) {
     throw new Error('Tinymist sidecar response did not include rendered SVG pages')
   }
-  return response.pages as RenderedSvgPageResponseItem[]
+  return response.pages as RenderedSvgPage[]
 }
 
-export function expectRenderedPngPage(response: unknown): RenderedPngPageResponseItem {
+export function expectRenderedPngPage(response: unknown): RenderedPngPage {
   if (!isRecord(response) || !isRecord(response.pngPage)) {
     throw new Error('Tinymist sidecar response did not include a rendered PNG page')
   }
@@ -756,7 +740,7 @@ export function expectRenderedPngPage(response: unknown): RenderedPngPageRespons
 export function expectRenderedPngOverview(
   response: unknown,
   expected: { startPageIndex: number; pageCount: number; ppi: number }
-): RenderedPngOverviewResponse {
+): RenderedPngOverview {
   if (!isRecord(response) || !isRecord(response.pngOverview)) {
     throw new Error('Tinymist sidecar response did not include a rendered PNG overview')
   }
@@ -789,9 +773,7 @@ export function expectRenderedPngOverview(
   }
 }
 
-function expectRenderedPngPageValue(
-  page: unknown
-): RenderedPngPageResponseItem {
+function expectRenderedPngPageValue(page: unknown): RenderedPngPage {
   if (!isRecord(page)) {
     throw new Error('Tinymist sidecar returned an invalid rendered PNG page')
   }

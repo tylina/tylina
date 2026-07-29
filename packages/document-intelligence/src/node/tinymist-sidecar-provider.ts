@@ -13,7 +13,6 @@ import type {
   MarkdownPastePlan,
   MermaidEditorInspection,
   PagePoint,
-  PageSize,
   RenderedHit,
   SourceCommandPlan,
   SourceEditPlan,
@@ -115,6 +114,16 @@ import {
   createRestartingSidecarTransport,
   type SidecarTransportPerformanceObserver
 } from './restarting-sidecar-transport'
+import type {
+  RenderedPngOverview,
+  RenderedPngPage,
+  RenderedSvgPage
+} from './sidecar-rendering'
+export type {
+  RenderedPngOverview,
+  RenderedPngPage,
+  RenderedSvgPage
+} from './sidecar-rendering'
 
 export interface RenderedPosition extends PagePoint {
   pageIndex: number
@@ -128,27 +137,6 @@ export interface RenderedSelectionBox {
   y: number
   width: number
   height: number
-}
-
-export interface RenderedSvgPage {
-  pageIndex: number
-  pageSize: PageSize
-  pageOffset?: PagePoint
-  svg: string
-}
-
-export interface RenderedPngPage {
-  pageIndex: number
-  pageSize: PageSize
-  pixelWidth: number
-  pixelHeight: number
-  ppi: number
-  pngBase64: string
-}
-
-export interface RenderedPngOverview {
-  totalPageCount: number
-  pages: RenderedPngPage[]
 }
 
 export interface TinymistSidecarProviderOptions {
