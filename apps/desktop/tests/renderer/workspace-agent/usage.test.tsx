@@ -113,4 +113,56 @@ describe('workspace agent usage indicator', () => {
     expect(trigger?.textContent).toContain('90%')
     expect(trigger?.closest('[data-level="critical"]')).not.toBeNull()
   })
+
+  test('shares one composer popover layer with session settings', async () => {
+    const fixture = createAgentApiFixture([{
+      id: 'model',
+      name: 'Model',
+      description: null,
+      category: 'model',
+      type: 'select',
+      currentValue: 'fast',
+      options: [{
+        type: 'option',
+        value: 'fast',
+        name: 'Fast',
+        description: null
+      }]
+    }])
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    roots.push(root)
+    await act(async () => root.render(
+      <WorkspaceAgentSurface
+        api={fixture.api}
+        workspaceRootPath="/workspace"
+        isActive
+        isVisible
+        newConversationRequest={0}
+        onStatusChange={vi.fn()}
+      />
+    ))
+    await vi.waitFor(() => expect(fixture.api.create).toHaveBeenCalledOnce())
+    await fixture.emit({
+      type: 'usage',
+      usage: { used: 20_000, size: 100_000, cost: null },
+      sessionId: 'agent-1',
+      sequence: 1
+    })
+
+    act(() => container.querySelector<HTMLButtonElement>(
+      '.workspaceAgentSessionConfigSummary'
+    )?.click())
+    expect(container.querySelector('.workspaceAgentSessionConfigPopover'))
+      .not.toBeNull()
+
+    act(() => container.querySelector<HTMLButtonElement>(
+      '[data-agent-usage-trigger]'
+    )?.click())
+    expect(container.querySelector('.workspaceAgentSessionConfigPopover'))
+      .toBeNull()
+    expect(container.querySelector('.workspaceAgentUsagePopover'))
+      .not.toBeNull()
+  })
 })

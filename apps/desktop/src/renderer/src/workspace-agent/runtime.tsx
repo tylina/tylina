@@ -1,7 +1,5 @@
 import {
   IconPaperclip,
-  IconPlayerStop,
-  IconSend2,
   IconSparkles
 } from '@tabler/icons-react'
 import {
@@ -59,6 +57,11 @@ import {
   useWorkspaceAgentComposerAttachments
 } from './composer-attachments'
 import {
+  WorkspaceAgentComposerFooter,
+  type WorkspaceAgentFooterPopover
+} from './composer-footer'
+import { useWorkspaceAgentComposerHistory } from './composer-history'
+import {
   useWorkspaceAgentContextMention,
   WorkspaceAgentContextMentionPicker
 } from './context-mention'
@@ -77,7 +80,6 @@ import {
   useWorkspaceAgentPromptSubmission
 } from './prompt-submission'
 import { useWorkspaceAgentSessions } from './session-controller'
-import { WorkspaceAgentSessionConfig } from './session-config'
 import {
   WorkspaceAgentSessionRestorationNotice
 } from './session-restoration'
@@ -86,7 +88,6 @@ import {
   WorkspaceAgentSkillPicker
 } from './skill-picker'
 import { getWorkspaceAgentSkill } from './skill-catalog'
-import { WorkspaceAgentUsageIndicator } from './usage'
 import {
   WorkspaceAgentAuthentication,
   WorkspaceAgentDisconnected,
@@ -99,7 +100,7 @@ import {
 } from './session-switcher'
 import {
   AgentPlan,
-  AgentTranscriptItem
+  AgentTranscript
 } from './transcript'
 import { WorkspaceAgentWelcome } from './welcome'
 
@@ -166,6 +167,8 @@ export function WorkspaceAgentSurface({
   })
   const [isAgentPickerOpen, setIsAgentPickerOpen] = useState(false)
   const [isSkillPickerOpen, setIsSkillPickerOpen] = useState(false)
+  const [activeFooterPopover, setActiveFooterPopover] =
+    useState<WorkspaceAgentFooterPopover>(null)
   const previousNewConversationRequestRef = useRef(newConversationRequest)
   const transcriptRef = useRef<HTMLDivElement>(null)
   const transcriptSessionIdRef = useRef<string | null>(null)
@@ -188,6 +191,13 @@ export function WorkspaceAgentSurface({
     activeSession?.pendingConfigOptionId ?? null
   const isReconnecting = activeSession?.isReconnecting ?? false
   activeSessionIdRef.current = activeSessionId
+  useEffect(() => setActiveFooterPopover(null), [activeSessionId])
+  const composerPrompt = useWorkspaceAgentComposerHistory({
+    sessionId: activeSessionId,
+    prompt,
+    inputRef: promptRef,
+    updateSession
+  })
 
   useEffect(() => {
     if (
@@ -203,16 +213,7 @@ export function WorkspaceAgentSurface({
     if (activeSessionId) updateSession(activeSessionId, update)
   }, [activeSessionId, updateSession])
 
-  const setPrompt = useCallback((
-    nextPrompt: string | ((current: string) => string)
-  ): void => {
-    updateActiveSession((session) => ({
-      ...session,
-      prompt: typeof nextPrompt === 'function'
-        ? nextPrompt(session.prompt)
-        : nextPrompt
-    }))
-  }, [updateActiveSession])
+  const setPrompt = composerPrompt.setPrompt
 
   const setPromptAttachments = useCallback((
     nextAttachments:
@@ -442,6 +443,7 @@ export function WorkspaceAgentSurface({
   const handlePromptSubmitStarted = useCallback((sessionId: string): void => {
     composerAttachment.closePicker()
     setIsSkillPickerOpen(false)
+    setActiveFooterPopover(null)
     transcriptScrollStateRef.current.set(sessionId, {
       followLatest: true,
       scrollTop: transcriptRef.current?.scrollTop ?? 0
@@ -474,12 +476,14 @@ export function WorkspaceAgentSurface({
     onOpen: () => {
       composerAttachment.closePicker()
       setIsSkillPickerOpen(false)
+      setActiveFooterPopover(null)
     }
   })
   useEffect(() => {
     if (!commandPicker.isOpen) return
     composerAttachment.closePicker()
     setIsSkillPickerOpen(false)
+    setActiveFooterPopover(null)
   }, [commandPicker.isOpen, composerAttachment.closePicker])
   const isDocumentContextUpdateAvailable = Boolean(
     isSessionForCurrentWorkspace &&
@@ -527,6 +531,7 @@ export function WorkspaceAgentSurface({
     useCallback(() => {
       composerAttachment.closePicker()
       setIsSkillPickerOpen(false)
+      setActiveFooterPopover(null)
     }, [composerAttachment.closePicker])
   const contextMention = useWorkspaceAgentContextMention({
     sessionId: activeSessionId,
@@ -670,14 +675,14 @@ export function WorkspaceAgentSurface({
           />
         ) : null}
         {view?.plan.length ? <AgentPlan entries={view.plan} /> : null}
-        {view?.transcript.map((item) => (
-          <AgentTranscriptItem
-            key={item.id}
-            item={item}
+        {view ? (
+          <AgentTranscript
+            items={view.transcript}
+            status={status}
             onRespondPermission={respondPermission}
             onShowWorkspaceHistory={onShowWorkspaceHistory}
           />
-        ))}
+        ) : null}
         {status === 'running' ? (
           <div className="workspaceAgentWorking" aria-label={t('agent.working')}>
             <span /><span /><span />
@@ -853,19 +858,26 @@ export function WorkspaceAgentSurface({
                   ? t('agent.insertionPromptPlaceholder')
                 : t('agent.promptPlaceholder')}
           onChange={(event) => {
+            const next = composerPrompt.applyInputEvent(event)
+            contextMention.trackSelection(
+              next.value,
+              next.selectionStart,
+              next.selectionEnd
+            )
+            commandPicker.trackPrompt(next.value)
+          }}
+          onSelect={(event) => {
+            const selectionStart = event.currentTarget.selectionStart
+            const selectionEnd = event.currentTarget.selectionEnd
+            composerPrompt.trackSelection(selectionStart, selectionEnd)
             contextMention.trackSelection(
               event.currentTarget.value,
-              event.currentTarget.selectionStart,
-              event.currentTarget.selectionEnd
+              selectionStart,
+              selectionEnd
             )
-            commandPicker.updatePrompt(event.currentTarget.value)
           }}
-          onSelect={(event) => contextMention.trackSelection(
-            event.currentTarget.value,
-            event.currentTarget.selectionStart,
-            event.currentTarget.selectionEnd
-          )}
           onKeyDown={(event: ReactKeyboardEvent<HTMLTextAreaElement>) => {
+            if (composerPrompt.handleHistoryKeyDown(event)) return
             if (contextMention.handlePromptKeyDown(event)) return
             if (commandPicker.handlePromptKeyDown(event)) return
             if (
@@ -889,8 +901,9 @@ export function WorkspaceAgentSurface({
               title={t('agent.openSkills')}
               disabled={!canCompose}
               onClick={() => {
-                commandPicker.updatePrompt(prompt)
+                commandPicker.trackPrompt(prompt)
                 composerAttachment.closePicker()
+                setActiveFooterPopover(null)
                 setIsSkillPickerOpen((current) => !current)
               }}
             >
@@ -923,63 +936,34 @@ export function WorkspaceAgentSurface({
               disabled={!canCompose || !isSessionForCurrentWorkspace}
               onClick={() => {
                 setIsSkillPickerOpen(false)
+                setActiveFooterPopover(null)
                 composerAttachment.togglePicker()
               }}
             >
               <IconPaperclip size={14} stroke={1.7} aria-hidden="true" />
             </button>
           </div>
-          <div className="workspaceAgentComposerFooter">
-            {view && descriptor ? (
-              <>
-                <WorkspaceAgentUsageIndicator
-                  key={`usage:${descriptor.id}`}
-                  usage={view.usage}
-                  onOpen={() => {
-                    composerAttachment.closePicker()
-                    setIsSkillPickerOpen(false)
-                  }}
-                />
-                <WorkspaceAgentSessionConfig
-                  key={descriptor.id}
-                  agentName={descriptor.agentName}
-                  options={view.configOptions}
-                  disabled={!canCompose}
-                  pendingOptionId={pendingConfigOptionId}
-                  onChange={(configId, value) => {
-                    void setSessionConfigOption(configId, value)
-                  }}
-                  onOpen={() => {
-                    composerAttachment.closePicker()
-                    setIsSkillPickerOpen(false)
-                  }}
-                />
-              </>
-            ) : null}
-            {status === 'running' || status === 'cancelling' ? (
-              <button
-                type="button"
-                className="workspaceAgentSend"
-                data-mode="stop"
-                disabled={status === 'cancelling'}
-                aria-label={t('agent.stop')}
-                title={t('agent.stop')}
-                onClick={() => void cancel()}
-              >
-                <IconPlayerStop size={14} stroke={1.8} aria-hidden="true" />
-              </button>
-            ) : (
-              <button
-                type="submit"
-                className="workspaceAgentSend"
-                disabled={!canPrompt || prompt.trim().length === 0}
-                aria-label={t('agent.send')}
-                title={t('agent.send')}
-              >
-                <IconSend2 size={15} stroke={1.8} aria-hidden="true" />
-              </button>
-            )}
-          </div>
+          <WorkspaceAgentComposerFooter
+            sessionId={descriptor?.id ?? null}
+            agentName={descriptor?.agentName ?? null}
+            usage={view?.usage ?? null}
+            configOptions={view?.configOptions ?? []}
+            pendingConfigOptionId={pendingConfigOptionId}
+            status={status}
+            canCompose={canCompose}
+            canPrompt={canPrompt}
+            hasPrompt={prompt.trim().length > 0}
+            activePopover={activeFooterPopover}
+            onActivePopoverChange={setActiveFooterPopover}
+            onOpenPopover={() => {
+              composerAttachment.closePicker()
+              setIsSkillPickerOpen(false)
+            }}
+            onConfigChange={(configId, value) => {
+              void setSessionConfigOption(configId, value)
+            }}
+            onCancel={() => void cancel()}
+          />
         </div>
       </form>
     </div>

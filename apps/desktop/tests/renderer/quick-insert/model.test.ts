@@ -79,7 +79,7 @@ describe('quick insert model', () => {
     expect(groups.flatMap((group) => group.items)).toHaveLength(items.length)
   })
 
-  test('offers a compact Agent writing group only from a blank line', () => {
+  test('places one Agent directory at the end of blank-line insertion', () => {
     const items = createQuickInsertItems('en', {
       includeAgentSkills: true
     })
@@ -91,18 +91,15 @@ describe('quick insert model', () => {
 
     expect(blankLineGroups.map((group) => group.category)).toEqual([
       'structure',
-      'ai',
       'text',
-      'visual'
+      'visual',
+      'ai'
     ])
     expect(
       blankLineGroups.find((group) => group.category === 'ai')?.items
         .map((item) => item.id)
     ).toEqual([
-      'agent-skill-continue-writing',
-      'agent-skill-organize-notes',
-      'agent-skill-write-report',
-      'agent-skill-touying-slides'
+      'agent-menu'
     ])
     expect(createQuickInsertGroups({
       items,
@@ -111,13 +108,32 @@ describe('quick insert model', () => {
     }).some((group) => group.category === 'ai')).toBe(false)
   })
 
-  test('searches every insertion Skill without expanding the default group', () => {
+  test('starts the Agent directory with a generic conversation before Skills', () => {
+    const groups = createQuickInsertGroups({
+      items: createQuickInsertItems('en', {
+        includeAgentSkills: true
+      }),
+      query: '',
+      invocation: 'agent'
+    })
+
+    expect(groups.map((group) => group.category)).toEqual(['ai'])
+    expect(groups[0].items.slice(0, 5).map((item) => item.id)).toEqual([
+      'agent-prompt',
+      'agent-skill-continue-writing',
+      'agent-skill-organize-notes',
+      'agent-skill-write-report',
+      'agent-skill-touying-slides'
+    ])
+  })
+
+  test('searches every insertion Skill inside the Agent directory', () => {
     const groups = createQuickInsertGroups({
       items: createQuickInsertItems('en', {
         includeAgentSkills: true
       }),
       query: 'math proof',
-      invocation: 'blank-line'
+      invocation: 'agent'
     })
 
     expect(groups.map((group) => group.category)).toEqual(['ai'])

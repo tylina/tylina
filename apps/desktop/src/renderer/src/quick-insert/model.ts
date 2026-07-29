@@ -9,7 +9,7 @@ import {
 } from '../workspace-agent/skill-catalog'
 
 export type QuickInsertCategory = 'text' | 'structure' | 'ai' | 'visual'
-export type QuickInsertInvocation = 'general' | 'blank-line' | 'reuse'
+export type QuickInsertInvocation = 'general' | 'blank-line' | 'agent' | 'reuse'
 export type QuickInsertIcon =
   | 'text'
   | 'bold'
@@ -47,6 +47,8 @@ export type QuickInsertAction =
     }
   | { kind: 'symbols' }
   | { kind: 'open-reuse' }
+  | { kind: 'open-agent-menu' }
+  | { kind: 'agent-prompt' }
   | { kind: 'agent-skill'; skillId: WorkspaceAgentSkillId }
 
 export interface QuickInsertItem {
@@ -181,7 +183,7 @@ export function createQuickInsertItems(
     }
   })
   return includeAgentSkills
-    ? [...items, ...createAgentSkillItems(locale, alternateLocale)]
+    ? [...items, ...createAgentItems(locale, alternateLocale)]
     : items
 }
 
@@ -195,22 +197,26 @@ export function createQuickInsertGroups({
   invocation: QuickInsertInvocation
 }): QuickInsertGroup[] {
   if (invocation === 'reuse') return []
-  const eligibleItems = invocation === 'blank-line'
-    ? items
-    : items.filter((item) => item.category !== 'ai')
+  const eligibleItems = invocation === 'agent'
+    ? items.filter((item) =>
+        item.action.kind === 'agent-prompt' ||
+        item.action.kind === 'agent-skill'
+      )
+    : invocation === 'blank-line'
+      ? items.filter((item) =>
+          item.category !== 'ai' ||
+          item.action.kind === 'open-agent-menu'
+        )
+      : items.filter((item) => item.category !== 'ai')
   const groups = groupItemsByCategories(
     filterQuickInsertItems(eligibleItems, query),
-    invocation === 'blank-line'
-      ? ['structure', 'ai', 'text', 'visual']
+    invocation === 'agent'
+      ? ['ai']
+      : invocation === 'blank-line'
+      ? ['structure', 'text', 'visual', 'ai']
       : ['structure', 'text', 'visual']
   )
-  return query.trim().length === 0
-    ? groups.map((group) =>
-        group.category === 'ai'
-          ? { ...group, items: group.items.slice(0, 4) }
-          : group
-      )
-    : groups
+  return groups
 }
 
 export function filterQuickInsertItems(
@@ -265,15 +271,62 @@ function tool(
   }
 }
 
-function createAgentSkillItems(
+function createAgentItems(
   locale: AppLocale,
   alternateLocale: AppLocale
 ): QuickInsertItem[] {
-  return filterWorkspaceAgentSkills({
+  const categoryLabel = translate(locale, CATEGORY_KEYS.ai)
+  const createItem = ({
+    id,
+    labelKey,
+    descriptionKey,
+    action
+  }: {
+    id: string
+    labelKey: TranslationKey
+    descriptionKey: TranslationKey
+    action: Extract<
+      QuickInsertAction,
+      { kind: 'open-agent-menu' | 'agent-prompt' }
+    >
+  }): QuickInsertItem => {
+    const label = translate(locale, labelKey)
+    const description = translate(locale, descriptionKey)
+    return {
+      id,
+      label,
+      description,
+      category: 'ai',
+      categoryLabel,
+      icon: 'agent',
+      searchText: [
+        label,
+        description,
+        translate(alternateLocale, labelKey),
+        translate(alternateLocale, descriptionKey)
+      ].join(' ').toLocaleLowerCase(),
+      action
+    }
+  }
+  const navigationItems = [
+    createItem({
+      id: 'agent-menu',
+      labelKey: 'quickInsert.agentMenu',
+      descriptionKey: 'quickInsert.agentMenuDescription',
+      action: { kind: 'open-agent-menu' }
+    }),
+    createItem({
+      id: 'agent-prompt',
+      labelKey: 'quickInsert.agentPrompt',
+      descriptionKey: 'quickInsert.agentPromptDescription',
+      action: { kind: 'agent-prompt' }
+    })
+  ]
+  const skillItems: QuickInsertItem[] = filterWorkspaceAgentSkills({
     query: '',
     target: 'insertion',
     translate: (key) => translate(locale, key)
-  }).map((skill) => {
+  }).map((skill): QuickInsertItem => {
     const label = translate(locale, skill.titleKey)
     const description = translate(locale, skill.descriptionKey)
     return {
@@ -296,4 +349,5 @@ function createAgentSkillItems(
       }
     }
   })
+  return [...navigationItems, ...skillItems]
 }

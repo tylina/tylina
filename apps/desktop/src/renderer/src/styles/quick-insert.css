@@ -51,6 +51,26 @@
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--tylina-border-focus) 16%, transparent);
 }
 
+.quickInsertBack {
+  display: grid;
+  width: 20px;
+  height: 20px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  color: var(--tylina-text-muted);
+  background: transparent;
+  place-items: center;
+}
+
+.quickInsertBack:hover,
+.quickInsertBack:focus-visible {
+  color: var(--tylina-text);
+  background: var(--tylina-surface-active);
+  outline: 0;
+}
+
 .quickInsertSearch input {
   min-width: 0;
   padding: 0;
@@ -123,6 +143,14 @@
   cursor: default;
 }
 
+.quickInsertGroup button[data-directory='true'] {
+  grid-template-columns: 21px minmax(0, 1fr) auto;
+}
+
+.quickInsertItemAccessory {
+  color: var(--tylina-text-faint);
+}
+
 .quickInsertGroup button[data-active='true'] {
   background: var(--tylina-surface-active);
 }
@@ -169,31 +197,30 @@
   max-width: min(306px, calc(100vw - 24px));
 }
 
-.quickInsertGroupHint {
-  display: block;
-  padding: 0 6px 5px;
-  color: var(--tylina-text-faint);
-  font-size: 9.5px;
-  line-height: 1.3;
+.quickInsertPalette[data-invocation='agent'] {
+  min-width: min(286px, calc(100vw - 24px));
+  max-width: min(306px, calc(100vw - 24px));
 }
 
-.quickInsertGroup[data-category='ai'] .quickInsertItems {
-  gap: 2px;
+.quickInsertPalette[data-invocation='blank-line']
+  .quickInsertGroup[data-category='ai'] {
+  padding-top: 7px;
 }
 
-.quickInsertGroup[data-category='ai'] button {
-  grid-template-columns: 27px minmax(0, 1fr);
-  gap: 6px;
-  min-height: 42px;
-  padding: 4px 7px;
+.quickInsertPalette[data-invocation='blank-line']
+  .quickInsertGroup[data-category='ai'] h3 {
+  display: none;
 }
 
 .quickInsertGroup[data-category='ai'] .quickInsertItemIcon {
-  width: 27px;
-  height: 27px;
-  border-radius: 7px;
   color: var(--tylina-accent);
-  background: color-mix(in srgb, var(--tylina-accent) 9%, transparent);
+}
+
+.quickInsertPalette[data-invocation='agent']
+  .quickInsertGroup[data-category='ai'] button {
+  min-height: 38px;
+  padding-top: 3px;
+  padding-bottom: 3px;
 }
 
 .quickInsertItemText {

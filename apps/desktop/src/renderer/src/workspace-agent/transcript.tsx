@@ -14,10 +14,11 @@ import {
   IconTrash,
   IconWorld
 } from '@tabler/icons-react'
-import type { JSX } from 'react'
+import { useMemo, type JSX } from 'react'
 
 import { createWorkspacePathBasename } from '../../../shared/workspace-path'
 import type {
+  WorkspaceAgentSessionStatus,
   WorkspaceAgentToolKind
 } from '../../../shared/workspace-agent'
 import { useI18n } from '../app/locale'
@@ -31,10 +32,78 @@ import {
   getWorkspaceAgentSkill,
   WorkspaceAgentSkillIcon
 } from './skill-catalog'
+import { WorkspaceAgentMarkdown } from './markdown'
 import type {
   WorkspaceAgentTranscriptItem,
   WorkspaceAgentViewState
 } from './model'
+
+type WorkspaceAgentTranscriptBlock =
+  | {
+      id: string
+      type: 'item'
+      item: WorkspaceAgentTranscriptItem
+    }
+  | {
+      id: string
+      type: 'activity'
+      items: WorkspaceAgentTranscriptItem[]
+    }
+
+export function AgentTranscript({
+  items,
+  status,
+  onRespondPermission,
+  onShowWorkspaceHistory
+}: {
+  items: WorkspaceAgentTranscriptItem[]
+  status: WorkspaceAgentSessionStatus | null
+  onRespondPermission(requestId: string, optionId: string | null): void
+  onShowWorkspaceHistory?: () => void
+}): JSX.Element {
+  const blocks = useMemo(
+    () => createWorkspaceAgentTranscriptBlocks(items),
+    [items]
+  )
+  const lastItemId = items.at(-1)?.id ?? null
+  const lastBlockId = blocks.at(-1)?.id ?? null
+  const turnIsRunning = status === 'running' || status === 'cancelling'
+
+  return (
+    <>
+      {blocks.map((block) =>
+        block.type === 'activity' ? (
+          <AgentActivity
+            key={block.id}
+            items={block.items}
+            active={block.id === lastBlockId && turnIsRunning}
+            streamingItemId={
+              block.id === lastBlockId && turnIsRunning
+                ? lastItemId
+                : null
+            }
+            onRespondPermission={onRespondPermission}
+            onShowWorkspaceHistory={onShowWorkspaceHistory}
+          />
+        ) : (
+          <AgentTranscriptItem
+            key={block.id}
+            item={block.item}
+            streaming={
+              block.item.id === lastItemId &&
+              block.item.type === 'message' &&
+              (block.item.role === 'agent' ||
+                block.item.role === 'thought') &&
+              turnIsRunning
+            }
+            onRespondPermission={onRespondPermission}
+            onShowWorkspaceHistory={onShowWorkspaceHistory}
+          />
+        )
+      )}
+    </>
+  )
+}
 
 export function AgentPlan({
   entries
@@ -72,10 +141,14 @@ export function AgentPlan({
 
 export function AgentTranscriptItem({
   item,
+  compact = false,
+  streaming = false,
   onRespondPermission,
   onShowWorkspaceHistory
 }: {
   item: WorkspaceAgentTranscriptItem
+  compact?: boolean
+  streaming?: boolean
   onRespondPermission(requestId: string, optionId: string | null): void
   onShowWorkspaceHistory?: () => void
 }): JSX.Element {
@@ -94,7 +167,7 @@ export function AgentTranscriptItem({
               aria-hidden="true"
             />
           </summary>
-          <p>{item.text}</p>
+          <WorkspaceAgentMarkdown text={item.text} streaming={streaming} />
         </details>
       )
     }
@@ -129,7 +202,7 @@ export function AgentTranscriptItem({
               </div>
             ) : null}
           </div>
-        ) : <p>{item.text}</p>}
+        ) : <WorkspaceAgentMarkdown text={item.text} streaming={streaming} />}
       </div>
     )
   }
@@ -140,7 +213,11 @@ export function AgentTranscriptItem({
       (item.kind === 'edit' || item.kind === 'delete' || item.kind === 'move') &&
       onShowWorkspaceHistory
     return (
-      <div className="workspaceAgentToolCall" data-status={item.status ?? 'pending'}>
+      <div
+        className="workspaceAgentToolCall"
+        data-compact={compact ? 'true' : undefined}
+        data-status={item.status ?? 'pending'}
+      >
         <span className="workspaceAgentToolIcon" aria-hidden="true">
           <AgentToolIcon kind={item.kind} />
         </span>
@@ -207,6 +284,108 @@ export function AgentTranscriptItem({
       )}
     </section>
   )
+}
+
+function AgentActivity({
+  items,
+  active,
+  streamingItemId,
+  onRespondPermission,
+  onShowWorkspaceHistory
+}: {
+  items: WorkspaceAgentTranscriptItem[]
+  active: boolean
+  streamingItemId: string | null
+  onRespondPermission(requestId: string, optionId: string | null): void
+  onShowWorkspaceHistory?: () => void
+}): JSX.Element {
+  const { t } = useI18n()
+  const isRunning = items.some(
+    (item) =>
+      item.type === 'tool' &&
+      (item.status === null ||
+        item.status === 'pending' ||
+        item.status === 'in_progress')
+  ) || active
+  return (
+    <details
+      className="workspaceAgentActivity"
+      data-status={isRunning ? 'running' : 'completed'}
+    >
+      <summary>
+        <span className="workspaceAgentActivityIcon" aria-hidden="true">
+          <IconBrain size={13} stroke={1.7} />
+        </span>
+        <span className="workspaceAgentActivitySummary">
+          <strong>{t('agent.activity')}</strong>
+          <small>{t('agent.activitySteps', { count: items.length })}</small>
+        </span>
+        <span className="workspaceAgentActivityStatus" aria-hidden="true" />
+        <IconChevronDown
+          className="workspaceAgentDisclosure"
+          size={12}
+          stroke={1.8}
+          aria-hidden="true"
+        />
+      </summary>
+      <div className="workspaceAgentActivityBody">
+        {items.map((item) =>
+          item.type === 'message' && item.role === 'thought' ? (
+            <div className="workspaceAgentActivityThought" key={item.id}>
+              <IconBrain size={12} stroke={1.6} aria-hidden="true" />
+              <WorkspaceAgentMarkdown
+                text={item.text}
+                streaming={item.id === streamingItemId}
+              />
+            </div>
+          ) : (
+            <AgentTranscriptItem
+              key={item.id}
+              item={item}
+              compact
+              onRespondPermission={onRespondPermission}
+              onShowWorkspaceHistory={onShowWorkspaceHistory}
+            />
+          )
+        )}
+      </div>
+    </details>
+  )
+}
+
+export function createWorkspaceAgentTranscriptBlocks(
+  items: WorkspaceAgentTranscriptItem[]
+): WorkspaceAgentTranscriptBlock[] {
+  const blocks: WorkspaceAgentTranscriptBlock[] = []
+  let activityItems: WorkspaceAgentTranscriptItem[] = []
+  const flushActivity = (): void => {
+    if (activityItems.length === 0) return
+    if (activityItems.length === 1) {
+      const item = activityItems[0]
+      blocks.push({ id: item.id, type: 'item', item })
+    } else {
+      blocks.push({
+        id: `activity:${activityItems[0].id}:${activityItems.at(-1)?.id ?? ''}`,
+        type: 'activity',
+        items: activityItems
+      })
+    }
+    activityItems = []
+  }
+
+  for (const item of items) {
+    if (
+      item.type === 'tool' ||
+      (item.type === 'message' && item.role === 'thought')
+    ) {
+      activityItems.push(item)
+      continue
+    }
+    flushActivity()
+    blocks.push({ id: item.id, type: 'item', item })
+  }
+  flushActivity()
+  return blocks
 }
 
 function AgentToolIcon({

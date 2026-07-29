@@ -18,19 +18,28 @@ import { useI18n } from '../app/locale'
 
 export function WorkspaceAgentUsageIndicator({
   usage,
+  open,
+  onOpenChange,
   onOpen
 }: {
   usage: WorkspaceAgentUsage | null
+  open?: boolean
+  onOpenChange?(open: boolean): void
   onOpen?(): void
 }): JSX.Element | null {
   const { locale, t } = useI18n()
-  const [isOpen, setIsOpen] = useState(false)
+  const [internalOpen, setInternalOpen] = useState(false)
+  const isOpen = open ?? internalOpen
   const rootRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const presentation = useMemo(
     () => usage ? createUsagePresentation(usage, locale, t) : null,
     [locale, t, usage]
   )
+  const setIsOpen = (nextOpen: boolean): void => {
+    if (open === undefined) setInternalOpen(nextOpen)
+    onOpenChange?.(nextOpen)
+  }
 
   useEffect(() => {
     if (!isOpen) return
@@ -69,10 +78,9 @@ export function WorkspaceAgentUsageIndicator({
         aria-label={presentation.accessibleSummary}
         title={presentation.accessibleSummary}
         onClick={() => {
-          setIsOpen((current) => {
-            if (!current) onOpen?.()
-            return !current
-          })
+          const nextOpen = !isOpen
+          if (nextOpen) onOpen?.()
+          setIsOpen(nextOpen)
         }}
       >
         <UsageRing percentage={presentation.percentage} />

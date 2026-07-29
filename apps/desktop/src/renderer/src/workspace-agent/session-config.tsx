@@ -29,6 +29,8 @@ export function WorkspaceAgentSessionConfig({
   disabled,
   pendingOptionId,
   onChange,
+  open,
+  onOpenChange,
   onOpen
 }: {
   agentName: string
@@ -36,13 +38,20 @@ export function WorkspaceAgentSessionConfig({
   disabled: boolean
   pendingOptionId: string | null
   onChange(configId: string, value: string | boolean): void
+  open?: boolean
+  onOpenChange?(open: boolean): void
   onOpen?(): void
 }): JSX.Element | null {
   const { t } = useI18n()
-  const [isOpen, setIsOpen] = useState(false)
+  const [internalOpen, setInternalOpen] = useState(false)
+  const isOpen = open ?? internalOpen
   const rootRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const summary = useMemo(() => createConfigSummary(options), [options])
+  const setIsOpen = (nextOpen: boolean): void => {
+    if (open === undefined) setInternalOpen(nextOpen)
+    onOpenChange?.(nextOpen)
+  }
 
   useEffect(() => {
     if (!isOpen) return
@@ -82,10 +91,9 @@ export function WorkspaceAgentSessionConfig({
         aria-busy={isUpdating}
         disabled={disabled}
         onClick={() => {
-          setIsOpen((current) => {
-            if (!current) onOpen?.()
-            return !current
-          })
+          const nextOpen = !isOpen
+          if (nextOpen) onOpen?.()
+          setIsOpen(nextOpen)
         }}
       >
         {isUpdating ? (

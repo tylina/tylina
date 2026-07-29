@@ -14,6 +14,8 @@ import {
   IconAt,
   IconBold,
   IconBook2,
+  IconChevronLeft,
+  IconChevronRight,
   IconCode,
   IconFileSettings,
   IconHierarchy2,
@@ -112,10 +114,12 @@ export interface QuickInsertRuntimeProps {
   sourceLensOwned: boolean
   activeSurface?: QuickInsertActiveSurface
   onInsertMarkup(command: InsertMarkupCommand): void
-  onRunAgentSkill?(skillId: Extract<
-    QuickInsertAction,
-    { kind: 'agent-skill' }
-  >['skillId']): boolean
+  onOpenAgent?(
+    skillId: Extract<
+      QuickInsertAction,
+      { kind: 'agent-skill' }
+    >['skillId'] | null
+  ): boolean
 }
 
 export function QuickInsertRuntime({
@@ -129,7 +133,7 @@ export function QuickInsertRuntime({
   sourceLensOwned,
   activeSurface = 'document',
   onInsertMarkup,
-  onRunAgentSkill
+  onOpenAgent
 }: QuickInsertRuntimeProps): JSX.Element | null {
   const { locale, t } = useI18n()
   const [isOpen, setIsOpen] = useState(false)
@@ -152,9 +156,9 @@ export function QuickInsertRuntime({
   } = documentReuse
   const staticItems = useMemo(
     () => createQuickInsertItems(locale, {
-      includeAgentSkills: Boolean(onRunAgentSkill)
+      includeAgentSkills: Boolean(onOpenAgent)
     }),
-    [locale, onRunAgentSkill]
+    [locale, onOpenAgent]
   )
   const groups = useMemo(
     () => createQuickInsertGroups({ items: staticItems, query, invocation }),
@@ -259,6 +263,12 @@ export function QuickInsertRuntime({
   if (!isOpen) return null
 
   const run = (item: QuickInsertItem): void => {
+    if (item.action.kind === 'open-agent-menu') {
+      setInvocation('agent')
+      setQuery('')
+      setActiveIndex(0)
+      return
+    }
     if (item.action.kind === 'open-reuse') {
       setInvocation('reuse')
       setQuery('')
@@ -268,8 +278,14 @@ export function QuickInsertRuntime({
       openDocumentReuse()
       return
     }
-    if (item.action.kind === 'agent-skill') {
-      if (onRunAgentSkill?.(item.action.skillId)) close(false)
+    if (
+      item.action.kind === 'agent-prompt' ||
+      item.action.kind === 'agent-skill'
+    ) {
+      const skillId = item.action.kind === 'agent-skill'
+        ? item.action.skillId
+        : null
+      if (onOpenAgent?.(skillId)) close(false)
       return
     }
     close()
@@ -278,7 +294,19 @@ export function QuickInsertRuntime({
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
     if (event.key === 'Escape') {
       event.preventDefault()
+      if (invocation === 'agent') {
+        setInvocation('blank-line')
+        setQuery('')
+        setActiveIndex(0)
+        return
+      }
       close()
+      return
+    }
+    if (event.key === 'ArrowLeft' && invocation === 'agent' && !query) {
+      event.preventDefault()
+      setInvocation('blank-line')
+      setActiveIndex(0)
       return
     }
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -353,16 +381,41 @@ export function QuickInsertRuntime({
             <h2 id="quick-insert-title" className="quickInsertVisuallyHidden">
               {invocation === 'blank-line'
                 ? t('documentContext.insert')
+                : invocation === 'agent'
+                  ? t('quickInsert.agentMenu')
                 : t('quickInsert.title')}
             </h2>
-            <label className="quickInsertSearch">
-              <IconSearch size={16} stroke={1.8} aria-hidden="true" />
+            <div className="quickInsertSearch">
+              {invocation === 'agent' ? (
+                <button
+                  type="button"
+                  className="quickInsertBack"
+                  aria-label={t('common.back')}
+                  title={t('common.back')}
+                  onClick={() => {
+                    setInvocation('blank-line')
+                    setQuery('')
+                    setActiveIndex(0)
+                  }}
+                >
+                  <IconChevronLeft size={16} stroke={1.8} aria-hidden="true" />
+                </button>
+              ) : (
+                <IconSearch size={16} stroke={1.8} aria-hidden="true" />
+              )}
               <input
                 ref={inputRef}
                 value={query}
                 placeholder={invocation === 'blank-line'
                   ? t('quickInsert.searchBlankLine')
+                  : invocation === 'agent'
+                    ? t('quickInsert.agentSearch')
                   : t('quickInsert.search')}
+                aria-label={invocation === 'agent'
+                  ? t('quickInsert.agentSearch')
+                  : invocation === 'blank-line'
+                    ? t('quickInsert.searchBlankLine')
+                    : t('quickInsert.search')}
                 role="combobox"
                 aria-autocomplete="list"
                 aria-expanded="true"
@@ -377,7 +430,7 @@ export function QuickInsertRuntime({
                 onKeyDown={handleKeyDown}
               />
               <kbd>Esc</kbd>
-            </label>
+            </div>
             <div id="quick-insert-results" className="quickInsertResults" role="listbox">
           {groups.map((group) => (
             <div
@@ -388,11 +441,6 @@ export function QuickInsertRuntime({
               aria-label={group.label}
             >
               <h3>{group.label}</h3>
-              {group.category === 'ai' ? (
-                <small className="quickInsertGroupHint">
-                  {t('quickInsert.aiHint')}
-                </small>
-              ) : null}
               <div className="quickInsertItems">
                 {group.items.map((item) => {
                   const index = presentedItems.indexOf(item)
@@ -413,6 +461,11 @@ export function QuickInsertRuntime({
                       title={group.category === 'structure' ? undefined : item.label}
                       aria-selected={index === activeIndex}
                       data-active={index === activeIndex}
+                      data-directory={
+                        item.action.kind === 'open-agent-menu'
+                          ? 'true'
+                          : undefined
+                      }
                       data-agent-skill-id={
                         item.action.kind === 'agent-skill'
                           ? item.action.skillId
@@ -437,12 +490,20 @@ export function QuickInsertRuntime({
                               />
                             )}
                       </span>
-                      {item.description ? (
+                      {item.description && invocation === 'agent' ? (
                         <span className="quickInsertItemText">
                           <strong>{item.label}</strong>
                           <small>{item.description}</small>
                         </span>
                       ) : <strong>{item.label}</strong>}
+                      {item.action.kind === 'open-agent-menu' ? (
+                        <IconChevronRight
+                          className="quickInsertItemAccessory"
+                          size={14}
+                          stroke={1.8}
+                          aria-hidden="true"
+                        />
+                      ) : null}
                     </button>
                   )
                 })}
@@ -549,7 +610,12 @@ function executeQuickInsertAction(
     symbolPalette.open()
     return
   }
-  if (action.kind === 'open-reuse' || action.kind === 'agent-skill') return
+  if (
+    action.kind === 'open-reuse' ||
+    action.kind === 'open-agent-menu' ||
+    action.kind === 'agent-prompt' ||
+    action.kind === 'agent-skill'
+  ) return
   const tools = {
     math: visualTools.math,
     table: visualTools.table,

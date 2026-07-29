@@ -2,6 +2,7 @@ import {
   IconChevronDown,
   IconChevronRight,
   IconHistory,
+  IconLoader2,
   IconPlus,
   IconSparkles,
   IconX
@@ -57,9 +58,11 @@ export function WorkspaceAgentSessionSwitcher({
     agentSessionId: string
   ): Promise<boolean>
 }): JSX.Element {
-  const { t } = useI18n()
+  const { locale, t } = useI18n()
   const [isOpen, setIsOpen] = useState(false)
   const [view, setView] = useState<'sessions' | 'history'>('sessions')
+  const [restoringRecentId, setRestoringRecentId] =
+    useState<string | null>(null)
   const frameRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -69,6 +72,18 @@ export function WorkspaceAgentSessionSwitcher({
   const activeTitle = activeSession
     ? createSessionTitle(activeSession, t)
     : t('agent.title')
+  const isCurrentHistory =
+    sessionHistory.sourceSessionId === activeSessionId
+  const recentSessions = isCurrentHistory
+    ? sessionHistory.sessions
+      .filter((session) => session.localSessionId === null)
+      .slice(0, 3)
+    : []
+  const isLoadingRecent = Boolean(
+    activeSession?.descriptor.capabilities.listSessions &&
+    (!isCurrentHistory || sessionHistory.status === 'loading') &&
+    recentSessions.length === 0
+  )
   const closeMenu = useCallback((): void => {
     setIsOpen(false)
     setView('sessions')
@@ -91,6 +106,29 @@ export function WorkspaceAgentSessionSwitcher({
       true
     )
   }, [closeMenu, isOpen])
+
+  useEffect(() => {
+    if (
+      !isOpen ||
+      view !== 'sessions' ||
+      !activeSession?.descriptor.capabilities.listSessions ||
+      (
+        isCurrentHistory &&
+        (
+          sessionHistory.status === 'loading' ||
+          sessionHistory.status === 'ready'
+        )
+      )
+    ) return
+    onLoadSessionHistory(activeSession.descriptor.id)
+  }, [
+    activeSession,
+    isCurrentHistory,
+    isOpen,
+    onLoadSessionHistory,
+    sessionHistory.status,
+    view
+  ])
 
   return (
     <div
@@ -296,24 +334,82 @@ export function WorkspaceAgentSessionSwitcher({
                 {t('agent.newConversation')}
               </button>
               {activeSession?.descriptor.capabilities.listSessions ? (
-                <button
-                  type="button"
-                  className="workspaceAgentSessionHistoryOpenButton"
-                  role="menuitem"
-                  disabled={isRestoring}
-                  onClick={() => {
-                    setView('history')
-                    onLoadSessionHistory(activeSession.descriptor.id)
-                  }}
-                >
-                  <IconHistory size={14} stroke={1.75} aria-hidden="true" />
-                  <span>{t('agent.previousConversations')}</span>
-                  <IconChevronRight
-                    size={13}
-                    stroke={1.7}
-                    aria-hidden="true"
-                  />
-                </button>
+                <>
+                  {isLoadingRecent || recentSessions.length > 0 ? (
+                    <section className="workspaceAgentRecentSessions">
+                      <strong>{t('agent.recentConversations')}</strong>
+                      {isLoadingRecent ? (
+                        <div
+                          className="workspaceAgentRecentSessionsLoading"
+                          aria-label={t('history.loading')}
+                        >
+                          <span />
+                          <span />
+                          <span />
+                        </div>
+                      ) : recentSessions.map((session) => {
+                        const title = session.title ??
+                          t('agent.untitledPastConversation')
+                        const isRestoringRecent =
+                          restoringRecentId === session.agentSessionId
+                        return (
+                          <button
+                            key={session.agentSessionId}
+                            type="button"
+                            role="menuitem"
+                            disabled={isRestoring || restoringRecentId !== null}
+                            onClick={() => {
+                              setRestoringRecentId(session.agentSessionId)
+                              void onRestoreConversation(
+                                activeSession.descriptor.id,
+                                session.agentSessionId
+                              ).then((restored) => {
+                                if (restored) closeMenu()
+                              }).finally(() => setRestoringRecentId(null))
+                            }}
+                          >
+                            <span aria-hidden="true">
+                              {isRestoringRecent ? (
+                                <IconLoader2 size={13} stroke={1.8} />
+                              ) : (
+                                <IconHistory size={13} stroke={1.7} />
+                              )}
+                            </span>
+                            <span>
+                              <strong>{title}</strong>
+                              <small>
+                                {session.updatedAt
+                                  ? formatRecentSessionTimestamp(
+                                      session.updatedAt,
+                                      locale
+                                    )
+                                  : t('agent.unknownSessionDate')}
+                              </small>
+                            </span>
+                          </button>
+                        )
+                      })}
+                    </section>
+                  ) : null}
+                  <button
+                    type="button"
+                    className="workspaceAgentSessionHistoryOpenButton"
+                    role="menuitem"
+                    disabled={isRestoring}
+                    onClick={() => {
+                      setView('history')
+                      onLoadSessionHistory(activeSession.descriptor.id)
+                    }}
+                  >
+                    <IconHistory size={14} stroke={1.75} aria-hidden="true" />
+                    <span>{t('agent.moreConversations')}</span>
+                    <IconChevronRight
+                      size={13}
+                      stroke={1.7}
+                      aria-hidden="true"
+                    />
+                  </button>
+                </>
               ) : null}
             </>
           )}
@@ -371,4 +467,20 @@ function focusMenuItem(
     ? menuItems.length - 1
     : requestedIndex % menuItems.length
   menuItems[index]?.focus()
+}
+
+function formatRecentSessionTimestamp(
+  timestamp: string,
+  locale: string
+): string {
+  const date = new Date(timestamp)
+  const now = new Date()
+  const isToday =
+    date.getFullYear() === now.getFullYear() &&
+    date.getMonth() === now.getMonth() &&
+    date.getDate() === now.getDate()
+  return new Intl.DateTimeFormat(locale, isToday
+    ? { hour: 'numeric', minute: '2-digit' }
+    : { month: 'short', day: 'numeric' }
+  ).format(date)
 }

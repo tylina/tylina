@@ -38,7 +38,11 @@ export function AgentComposerAttachment({
           : 'agent.attachmentFile')
       }`
   return (
-    <div className="workspaceAgentComposerContext" data-kind={attachment.kind}>
+    <div
+      className="workspaceAgentComposerContext"
+      data-kind={attachment.kind}
+      title={detail}
+    >
       <span className="workspaceAgentComposerContextIcon" aria-hidden="true">
         <AgentAttachmentIcon attachment={attachment} size={14} />
       </span>

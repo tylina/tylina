@@ -45,6 +45,9 @@ const screenshotPrefix =
   join(tmpdir(), `tylina-agent-quick-insert-${process.pid}`)
 const paletteScreenshotPath = `${screenshotPrefix}-palette.png`
 const agentScreenshotPath = `${screenshotPrefix}-agent.png`
+const transcriptScreenshotPath = `${screenshotPrefix}-transcript.png`
+const sessionsScreenshotPath = `${screenshotPrefix}-sessions.png`
+const usageScreenshotPath = `${screenshotPrefix}-usage.png`
 await writeConfiguredAgent(userDataPath)
 const remoteDebuggingPort = await reserveLoopbackPort()
 const child = launchElectron({ userDataPath, remoteDebuggingPort })
@@ -69,10 +72,32 @@ try {
       return Boolean(
         root?.dataset.compileStatus === 'success' &&
         document.querySelector('.typstIncrementalSvgRoot svg') &&
-        document.querySelector('[data-testid="document-blank-line-insert"]')
+        document.querySelector('[data-testid="source-whitespace-hint"]')
       )
     })()`,
-    { timeoutMs: 60_000, description: 'the empty Draft insertion point' }
+    { timeoutMs: 60_000, description: 'the empty Draft caret' }
+  )
+  const blankLinePoint = await evaluateCdp(client, `(() => {
+    const hint = document.querySelector('[data-testid="source-whitespace-hint"]')
+    const rect = hint?.getBoundingClientRect()
+    return rect
+      ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+      : null
+  })()`)
+  if (!blankLinePoint) {
+    throw new Error('The empty Draft caret has no viewport position')
+  }
+  await client.send('Input.dispatchMouseEvent', {
+    type: 'mouseMoved',
+    x: blankLinePoint.x,
+    y: blankLinePoint.y
+  })
+  await waitForCdpValue(
+    client,
+    `document.querySelector(
+      '[data-testid="document-blank-line-insert"]'
+    )?.getAttribute('data-visible') === 'true'`,
+    { timeoutMs: 5_000, description: 'the blank-line insert button after hover' }
   )
 
   await evaluateCdp(client, `(() => {
@@ -94,8 +119,32 @@ try {
     ))`,
     { timeoutMs: 5_000, description: 'Agent Skills in blank-line Quick Insert' }
   )
+  const agentDirectory = await evaluateCdp(client, `(() => {
+    const palette = document.querySelector(
+      '.quickInsertPalette[data-invocation="blank-line"]'
+    )
+    const groups = [...(palette?.querySelectorAll('.quickInsertGroup') ?? [])]
+    const directory = palette?.querySelector('[data-directory="true"]')
+    return {
+      categories: groups.map((group) => group.getAttribute('data-category')),
+      directoryCount: palette?.querySelectorAll('[data-directory="true"]')
+        .length ?? 0,
+      directoryLabel: directory?.textContent?.trim() ?? ''
+    }
+  })()`)
+  assertAgentDirectory(agentDirectory)
   await evaluateCdp(client, `document.querySelector(
-    '.quickInsertPalette [data-category="ai"]'
+    '.quickInsertPalette [data-directory="true"]'
+  )?.click()`)
+  await waitForCdpValue(
+    client,
+    `Boolean(document.querySelector(
+      '.quickInsertPalette[data-invocation="agent"] #quick-insert-agent-prompt'
+    ))`,
+    { timeoutMs: 5_000, description: 'the Agent writing submenu' }
+  )
+  await evaluateCdp(client, `document.querySelector(
+    '.quickInsertPalette[data-invocation="agent"] [data-category="ai"]'
   )?.scrollIntoView({ block: 'nearest' })`)
   const paletteLayout = await evaluateCdp(client, `(() => {
     const palette = document.querySelector('.quickInsertPalette')
@@ -128,7 +177,9 @@ try {
       skillOverflowX: skills.map(
         (skill) => skill.scrollWidth - skill.clientWidth
       ),
-      hint: group?.querySelector('.quickInsertGroupHint')?.textContent?.trim() ?? '',
+      genericLabel: group?.querySelector(
+        '#quick-insert-agent-prompt'
+      )?.textContent?.trim() ?? '',
       continueLabel: group?.querySelector(
         '[data-agent-skill-id="continue-writing"]'
       )?.textContent?.trim() ?? ''
@@ -212,12 +263,166 @@ try {
   })()`)
   assertAgentLayout(agentLayout)
   await captureScreenshot(client, agentScreenshotPath)
+  const appendedPromptText = '补充验收内容'
+  await client.send('Input.insertText', { text: appendedPromptText })
+  await waitForCdpValue(
+    client,
+    `document.querySelector('.workspaceAgentComposer textarea')
+      ?.value.endsWith(${JSON.stringify(appendedPromptText)})`,
+    { timeoutMs: 3_000, description: 'the edited Agent prompt' }
+  )
+  await dispatchPromptHistoryShortcut(client, 'undo')
+  await waitForCdpValue(
+    client,
+    `document.querySelector('.workspaceAgentComposer textarea')?.value ===
+      ${JSON.stringify(agentLayout.prompt)}`,
+    { timeoutMs: 3_000, description: 'Cmd/Ctrl+Z to restore the Agent prompt' }
+  )
+  await dispatchPromptHistoryShortcut(client, 'redo')
+  await waitForCdpValue(
+    client,
+    `document.querySelector('.workspaceAgentComposer textarea')?.value ===
+      ${JSON.stringify(`${agentLayout.prompt}${appendedPromptText}`)}`,
+    { timeoutMs: 3_000, description: 'redo to restore the Agent prompt edit' }
+  )
+  await evaluateCdp(
+    client,
+    `document.querySelector('.workspaceAgentSend')?.click()`
+  )
+  await waitForCdpValue(
+    client,
+    `(() => {
+      const activity = document.querySelector('.workspaceAgentActivity')
+      const markdown = document.querySelector(
+        '.workspaceAgentMessage[data-role="agent"] .workspaceAgentMarkdown'
+      )
+      return Boolean(
+        activity &&
+        !activity.open &&
+        markdown?.querySelector('h2') &&
+        markdown.querySelector('table') &&
+        document.querySelector(
+          '.workspaceAgentDockFrame[data-status="ready"]'
+        )
+      )
+    })()`,
+    { timeoutMs: 10_000, description: 'the compact final Agent transcript' }
+  )
+  const transcriptLayout = await evaluateCdp(client, `(() => {
+    const transcript = document.querySelector('.workspaceAgentTranscript')
+    const activity = transcript?.querySelector('.workspaceAgentActivity')
+    const markdown = transcript?.querySelector(
+      '.workspaceAgentMessage[data-role="agent"] .workspaceAgentMarkdown'
+    )
+    return {
+      activityCount:
+        transcript?.querySelectorAll('.workspaceAgentActivity').length ?? -1,
+      activityOpen: activity?.open ?? null,
+      activityThoughtCount:
+        activity?.querySelectorAll('.workspaceAgentActivityThought').length ?? -1,
+      activityToolCount:
+        activity?.querySelectorAll('.workspaceAgentToolCall').length ?? -1,
+      standaloneThoughtCount:
+        transcript?.querySelectorAll(':scope > .workspaceAgentThought').length ?? -1,
+      markdownHeadingCount: markdown?.querySelectorAll('h2').length ?? -1,
+      markdownListItemCount: markdown?.querySelectorAll('li').length ?? -1,
+      markdownTableCount: markdown?.querySelectorAll('table').length ?? -1,
+      markdownStrikeCount: markdown?.querySelectorAll('del').length ?? -1,
+      markdownCodeCount: markdown?.querySelectorAll('code').length ?? -1,
+      markdownQuoteCount: markdown?.querySelectorAll('blockquote').length ?? -1,
+      transcriptOverflowX: transcript
+        ? transcript.scrollWidth - transcript.clientWidth
+        : null
+    }
+  })()`)
+  assertTranscriptLayout(transcriptLayout)
+  await captureScreenshot(client, transcriptScreenshotPath)
+
+  await evaluateCdp(
+    client,
+    `document.querySelector('.workspaceAgentIdentity')?.click()`
+  )
+  await waitForCdpValue(
+    client,
+    `document.querySelectorAll(
+      '.workspaceAgentRecentSessions > button'
+    ).length === 3`,
+    { timeoutMs: 5_000, description: 'three recent Agent conversations' }
+  )
+  const sessionMenuLayout = await evaluateCdp(client, `(() => {
+    const menu = document.querySelector('.workspaceAgentSessionMenu')
+    const recent = [...document.querySelectorAll(
+      '.workspaceAgentRecentSessions > button'
+    )]
+    return {
+      recentCount: recent.length,
+      recentTitles: recent.map((item) => item.textContent?.trim() ?? ''),
+      hasMore: Boolean(document.querySelector(
+        '.workspaceAgentSessionHistoryOpenButton'
+      )),
+      overflowX: menu ? menu.scrollWidth - menu.clientWidth : null
+    }
+  })()`)
+  assertSessionMenuLayout(sessionMenuLayout)
+  await captureScreenshot(client, sessionsScreenshotPath)
+  await evaluateCdp(
+    client,
+    `document.querySelector('.workspaceAgentIdentity')?.click()`
+  )
+
+  await evaluateCdp(
+    client,
+    `document.querySelector('[data-agent-usage-trigger]')?.click()`
+  )
+  await waitForCdpValue(
+    client,
+    `Boolean(document.querySelector('.workspaceAgentUsagePopover'))`,
+    { timeoutMs: 3_000, description: 'the Agent usage popover' }
+  )
+  const usageLayout = await evaluateCdp(client, `(() => {
+    const dock = document.querySelector('.workspaceAgentDock')
+    const composer = document.querySelector('.workspaceAgentComposer')
+    const popover = document.querySelector('.workspaceAgentUsagePopover')
+    const dockRect = dock?.getBoundingClientRect()
+    const composerRect = composer?.getBoundingClientRect()
+    const popoverRect = popover?.getBoundingClientRect()
+    return {
+      title: popover?.querySelector('header strong')?.textContent?.trim() ?? '',
+      text: popover?.textContent?.trim() ?? '',
+      dock: dockRect ? {
+        left: dockRect.left,
+        top: dockRect.top,
+        right: dockRect.right,
+        bottom: dockRect.bottom
+      } : null,
+      composer: composerRect ? {
+        left: composerRect.left,
+        top: composerRect.top,
+        right: composerRect.right
+      } : null,
+      popover: popoverRect ? {
+        left: popoverRect.left,
+        top: popoverRect.top,
+        right: popoverRect.right,
+        bottom: popoverRect.bottom
+      } : null,
+      overflowX: popover ? popover.scrollWidth - popover.clientWidth : null
+    }
+  })()`)
+  assertUsageLayout(usageLayout)
+  await captureScreenshot(client, usageScreenshotPath)
   console.log(JSON.stringify({
     palette: paletteLayout,
     agent: agentLayout,
+    transcript: transcriptLayout,
+    sessions: sessionMenuLayout,
+    usage: usageLayout,
     screenshots: {
       palette: paletteScreenshotPath,
-      agent: agentScreenshotPath
+      agent: agentScreenshotPath,
+      transcript: transcriptScreenshotPath,
+      sessions: sessionsScreenshotPath,
+      usage: usageScreenshotPath
     }
   }, null, 2))
 } catch (error) {
@@ -250,7 +455,7 @@ async function writeConfiguredAgent(userDataPath) {
 
 function assertPaletteLayout(layout) {
   if (
-    layout.invocation !== 'blank-line' ||
+    layout.invocation !== 'agent' ||
     !layout.palette ||
     layout.palette.left < 0 ||
     layout.palette.top < 0 ||
@@ -259,13 +464,25 @@ function assertPaletteLayout(layout) {
     layout.paletteOverflowX > 1 ||
     layout.resultsOverflowX > 1 ||
     layout.groupOverflowX > 1 ||
-    layout.skillCount !== 4 ||
+    layout.skillCount < 4 ||
     !layout.skillIds.includes('continue-writing') ||
     layout.skillOverflowX.some((overflow) => overflow > 1) ||
-    !layout.hint ||
+    !layout.genericLabel ||
     !layout.continueLabel
   ) {
     throw new Error(`Unexpected Agent Quick Insert layout: ${JSON.stringify(layout)}`)
+  }
+}
+
+function assertAgentDirectory(directory) {
+  if (
+    directory.directoryCount !== 1 ||
+    directory.categories.at(-1) !== 'ai' ||
+    !directory.directoryLabel
+  ) {
+    throw new Error(
+      `Unexpected Agent Quick Insert directory: ${JSON.stringify(directory)}`
+    )
   }
 }
 
@@ -288,6 +505,72 @@ function assertAgentLayout(layout) {
     layout.leakedSourceAnchors
   ) {
     throw new Error(`Unexpected Agent insertion draft: ${JSON.stringify(layout)}`)
+  }
+}
+
+function assertTranscriptLayout(layout) {
+  if (
+    layout.activityCount !== 1 ||
+    layout.activityOpen !== false ||
+    layout.activityThoughtCount !== 2 ||
+    layout.activityToolCount !== 2 ||
+    layout.standaloneThoughtCount !== 0 ||
+    layout.markdownHeadingCount !== 1 ||
+    layout.markdownListItemCount !== 2 ||
+    layout.markdownTableCount !== 1 ||
+    layout.markdownStrikeCount !== 1 ||
+    layout.markdownCodeCount !== 1 ||
+    layout.markdownQuoteCount !== 1 ||
+    layout.transcriptOverflowX > 1
+  ) {
+    throw new Error(
+      `Unexpected compact Agent transcript: ${JSON.stringify(layout)}`
+    )
+  }
+}
+
+function assertSessionMenuLayout(layout) {
+  if (
+    layout.recentCount !== 3 ||
+    layout.recentTitles.some((title) => !title) ||
+    !layout.hasMore ||
+    layout.overflowX > 1
+  ) {
+    throw new Error(
+      `Unexpected recent Agent sessions: ${JSON.stringify(layout)}`
+    )
+  }
+}
+
+function assertUsageLayout(layout) {
+  if (
+    !layout.dock ||
+    !layout.composer ||
+    !layout.popover ||
+    layout.popover.left < layout.composer.left - 1 ||
+    layout.popover.right > layout.composer.right + 1 ||
+    layout.popover.top < layout.dock.top - 1 ||
+    layout.popover.bottom > layout.composer.top ||
+    !layout.title ||
+    !layout.text.includes('179') ||
+    !layout.text.includes('79') ||
+    layout.overflowX > 1
+  ) {
+    throw new Error(`Unexpected Agent usage popover: ${JSON.stringify(layout)}`)
+  }
+}
+
+async function dispatchPromptHistoryShortcut(client, direction) {
+  const primaryModifier = process.platform === 'darwin' ? 4 : 2
+  const modifiers = primaryModifier | (direction === 'redo' ? 8 : 0)
+  for (const type of ['rawKeyDown', 'keyUp']) {
+    await client.send('Input.dispatchKeyEvent', {
+      type,
+      key: direction === 'redo' ? 'Z' : 'z',
+      code: 'KeyZ',
+      modifiers,
+      windowsVirtualKeyCode: 90
+    })
   }
 }
 

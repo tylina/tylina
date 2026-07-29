@@ -226,7 +226,9 @@
 
 .workspaceHistoryDiff > div {
   display: grid;
-  grid-template-columns: 38px 38px 18px minmax(max-content, 1fr);
+  min-width: 0;
+  grid-template-columns: 38px 38px 18px minmax(0, 1fr);
+  align-items: start;
   min-height: 16px;
 }
 
@@ -245,9 +247,11 @@
 }
 
 .workspaceHistoryDiff code {
+  min-width: 0;
   padding-right: 12px;
   color: inherit;
-  white-space: pre;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 
 .workspaceHistoryDiff > div[data-kind='added'] {

@@ -338,11 +338,13 @@ typed graph 单向确定性生成普通 Mermaid source。任意手写或既有 M
 搜索支持中英文名称和常用别名，Up/Down、Home/End、Enter 与 Escape 可完整键盘操作；打开自 Lens 时属于 Lens-owned focus，不能因搜索框获焦提前提交或取消 Lens。
 第一版不拦截普通 `/` 输入；只有 provider 将来能证明一个 source context 是命令触发位置时，才评估 slash command。
 
-空段落 `+` 打开的 Quick Insert 在结构项之后提供「使用 Agent 写作」组。
-默认只显示最适合插入位置的少量内置 Skills，搜索时可以发现完整 catalog；
-普通 Quick Insert 或没有 exact 空行 caret 时不显示该组。
-选择 Skill 时捕获当时的 workspace-relative 文件和 collapsed canonical source 位置，
-然后打开右侧 Agent，显示可移除的插入位置附件、所选 Skill 与可编辑 prompt。
+空段落 `+` 打开的 Quick Insert 位于所有普通插入项末尾，
+并只提供一个「使用 Agent 写作…」二级目录；
+普通 Quick Insert 或没有 exact 空行 caret 时不显示该目录。
+二级目录第一项是通用的「与 Agent 对话」，
+随后才列出适合插入位置的内置 Skills，并在目录内搜索完整 insertion catalog。
+选择通用项或 Skill 时捕获当时的 workspace-relative 文件和 collapsed canonical source 位置，
+然后打开右侧 Agent，显示可移除的插入位置附件、可选 Skill 与可编辑 prompt。
 该动作不发送消息、不启动 turn，也不直接改文档；
 用户可以继续修改 prompt 或附件后再明确发送。
 caret 已移动、空行失效、source 不属于当前 workspace 或无法取得 exact range 时，
@@ -523,6 +525,8 @@ Version History 从 File 菜单或右上角低干扰浮动按钮进入同一个�
 并显示为 disabled。左侧按时间列出持久化版本，右侧先列出变更文件。
 `.typ` 变更默认并排显示两份真实编译页面，旧页面用细红框标出删除区域，
 新页面用细绿框标出增加区域；用户可以随时切换到带上下文和行号的 source diff。
+Source Diff 保留空格与缩进，但长行必须在可用宽度内自动折行，
+不能迫使用户横向滚动才能读完整项。
 非 `.typ`、编译或 provider 不可用、两版渲染相同，或者 changed source 没有真实可见映射时，
 Visual Diff 禁用并锁定 Source Diff，不能从 SVG、DOM 或可见文字猜测框的位置。
 新增或删除的 `.typ` 文件把缺少的一侧明确显示为空，不能拿 workspace 中另一份文档代替。
@@ -642,6 +646,8 @@ Agent 首次宽度按窗口约 28% 计算并限制为紧凑侧栏，随后独立
 
 同一窗口可以保留多个真实会话。
 标题区使用适合窄右栏的纵向会话列表，而不是横向挤压 Document 的常驻 tabs。
+会话菜单先显示当前打开会话，再直接显示至多三个最近的可恢复会话；
+完整搜索、删除和分页列表收进末尾的「更多会话」。
 每个会话独立保留 transcript、composer 草稿、附件、当前文档上下文、cwd 与阅读位置；
 切换只改变当前投影，不重连、不关闭，也不中断后台任务。
 后台事件继续按 session id 更新，并在列表中显示运行或需处理状态。
@@ -654,6 +660,10 @@ Composer 使用“紧凑上下文 chips、正文输入、底部操作行”三�
 Skill、commands 和附件入口位于左下角；
 usage、会话配置与发送位于右下角，模型、模式和推理强度不能另占一整行。
 底部 icon 是低权重的紧凑控件，不能和发送按钮争夺视觉层级。
+当前文档、selection 和文件附件保持为单行紧凑 chips；
+完整路径、源码摘要和类型信息通过截断文本或 tooltip 保留，不能退化为多行附件卡片。
+Composer 草稿按 session 独立保留可撤销历史；
+`Cmd/Ctrl+Z`、`Shift+Cmd/Ctrl+Z` 和 Windows `Ctrl+Y` 不能因受控输入状态失效。
 
 Composer 只在 Agent 声明会话配置时显示紧凑摘要。
 摘要优先呈现模型、模式与推理强度；
@@ -674,10 +684,16 @@ Agent 更新 commands 时，面板把它视为完整快照，并自然显示其�
 Agent 报告 session usage 后，Composer 底部显示低干扰的 context ring；
 未报告 usage 时不显示空占位。
 摘要只显示 context 百分比或已用 token，点击后再显示精确 used、size、remaining 与 Agent 报告的累计费用。
+Usage 与会话设置复用同一套 Composer 宽浮层，并互斥打开；
+不能以紧凑触发按钮作为弹层裁切边界。
 Agent 未报告有效 context size 时不能伪造百分比；
 usage 更新属于当前 session 状态，不进入 transcript，也不能让窄右栏挤压 prompt。
 
 会话按流式正文、可折叠思考、计划、工具调用和权限请求分层显示。
+连续的思考与工具调用投影为一个默认收起的低权重过程组；
+展开后仍可检查每项真实事件、状态、位置与审阅入口，不能在投影时丢失审计信息。
+Agent 最终消息支持安全的 GFM 排版；
+流式未完成消息可以暂用纯文本，避免反复解析长消息拖慢 Document。
 只有视图原本接近末尾时才跟随新内容；
 用户向上阅读后不能被 token、工具状态或文件变化强制滚回底部。
 Renderer 每个 animation frame 至多合并一次流式事件，

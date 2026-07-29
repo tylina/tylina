@@ -29,7 +29,7 @@ type ConnectedQuickInsertRuntimeProps = Omit<
   | 'openRequestId'
   | 'openRequestInvocation'
   | 'defaultInvocation'
-  | 'onRunAgentSkill'
+  | 'onOpenAgent'
 > & {
   documentIntelligence: TylinaApi['documentIntelligence'] | undefined
   editorStateRef: RefObject<EditorState>
@@ -42,7 +42,7 @@ type ConnectedQuickInsertRuntimeProps = Omit<
   }
   onOpenAgent?(
     attachment: WorkspaceAgentInsertionPointAttachment,
-    skillId: WorkspaceAgentSkillId
+    skillId?: WorkspaceAgentSkillId
   ): void
 }
 
@@ -70,13 +70,13 @@ export function ConnectedQuickInsertRuntime({
       defaultInvocation={request.defaultInvocation}
       documentReuse={documentReuse}
       activeSurface={editorStateRef.current.activeEditingSurface}
-      onRunAgentSkill={onOpenAgent
+      onOpenAgent={onOpenAgent
         ? (skillId) => {
             const attachment = createWorkspaceAgentInsertionPointContext(
               editorStateRef.current
             )
             if (!attachment) return false
-            onOpenAgent(attachment, skillId)
+            onOpenAgent(attachment, skillId ?? undefined)
             return true
           }
         : undefined}

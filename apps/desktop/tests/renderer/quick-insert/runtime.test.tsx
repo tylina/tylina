@@ -327,7 +327,7 @@ describe('quick insert runtime', () => {
     const container = document.createElement('div')
     document.body.append(container)
     const root = createRoot(container)
-    const onRunAgentSkill = vi.fn(() => true)
+    const onOpenAgent = vi.fn(() => true)
 
     const runtime = (openRequestId: number) => (
       <QuickInsertRuntime
@@ -343,22 +343,70 @@ describe('quick insert runtime', () => {
         documentReuse={createDocumentReuseController()}
         sourceLensOwned={false}
         onInsertMarkup={vi.fn()}
-        onRunAgentSkill={onRunAgentSkill}
+        onOpenAgent={onOpenAgent}
       />
     )
     await act(async () => root.render(runtime(0)))
     await act(async () => root.render(runtime(1)))
+
+    const directory = container.querySelector<HTMLButtonElement>(
+      '[data-directory="true"]'
+    )
+    expect(directory?.textContent).toContain('Write with Agent')
+    act(() => directory?.click())
+    expect(container.querySelector('.quickInsertPalette')?.getAttribute(
+      'data-invocation'
+    )).toBe('agent')
 
     const option = container.querySelector<HTMLButtonElement>(
       '[data-agent-skill-id="continue-writing"]'
     )
     expect(option?.textContent).toContain('Continue writing')
     expect(option?.textContent).toContain('Continue in the current voice')
-    expect(container.querySelector('[data-category="ai"]')?.textContent)
-      .toContain('Opens an editable Agent draft')
 
     act(() => option?.click())
-    expect(onRunAgentSkill).toHaveBeenCalledWith('continue-writing')
+    expect(onOpenAgent).toHaveBeenCalledWith('continue-writing')
+    expect(container.querySelector('[role="dialog"]')).toBeNull()
+    act(() => root.unmount())
+  })
+
+  test('offers a generic Agent conversation before focused Skills', async () => {
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    const onOpenAgent = vi.fn(() => true)
+
+    const runtime = (openRequestId: number) => (
+      <QuickInsertRuntime
+        api={undefined}
+        openRequestId={openRequestId}
+        openRequestInvocation="blank-line"
+        visualTools={{
+          math: { open: vi.fn() }, table: { open: vi.fn() },
+          mermaid: { open: vi.fn() }, quiver: { open: vi.fn() },
+          documentSetup: { open: vi.fn() }
+        } as never}
+        symbolPalette={{ open: vi.fn() }}
+        documentReuse={createDocumentReuseController()}
+        sourceLensOwned={false}
+        onInsertMarkup={vi.fn()}
+        onOpenAgent={onOpenAgent}
+      />
+    )
+    await act(async () => root.render(runtime(0)))
+    await act(async () => root.render(runtime(1)))
+
+    act(() => container.querySelector<HTMLButtonElement>(
+      '[data-directory="true"]'
+    )?.click())
+    const options = container.querySelectorAll<HTMLButtonElement>(
+      '.quickInsertGroup[data-category="ai"] [role="option"]'
+    )
+    expect(options[0]?.id).toBe('quick-insert-agent-prompt')
+    expect(options[0]?.textContent).toContain('Chat with Agent')
+
+    act(() => options[0]?.click())
+    expect(onOpenAgent).toHaveBeenCalledWith(null)
     expect(container.querySelector('[role="dialog"]')).toBeNull()
     act(() => root.unmount())
   })

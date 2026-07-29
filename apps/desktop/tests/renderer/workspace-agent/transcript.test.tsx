@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
 
-import { act } from 'react'
+import { act, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
 import {
+  AgentTranscript,
   AgentTranscriptItem
 } from '../../../src/renderer/src/workspace-agent/transcript'
 import type {
@@ -19,6 +20,97 @@ afterEach(() => {
 })
 
 describe('AgentTranscriptItem', () => {
+  test('renders agent messages as safe GFM instead of visible Markdown syntax', () => {
+    const container = renderElement(
+      <AgentTranscriptItem
+        item={{
+          id: 'message:1',
+          type: 'message',
+          role: 'agent',
+          messageId: 'message-1',
+          text: [
+            '## Result',
+            '',
+            '- **Bold** and [docs](https://example.com)',
+            '- ~~Removed~~',
+            '',
+            '| Name | Value |',
+            '| --- | --- |',
+            '| Alpha | `1` |',
+            '',
+            '<img src=x onerror=alert(1)>'
+          ].join('\n'),
+          skill: null,
+          attachments: []
+        }}
+        onRespondPermission={vi.fn()}
+      />
+    )
+
+    expect(container.querySelector('h2')?.textContent).toBe('Result')
+    expect(container.querySelector('ul strong')?.textContent).toBe('Bold')
+    expect(container.querySelector('a')?.textContent).toBe('docs')
+    expect(container.querySelector('del')?.textContent).toBe('Removed')
+    expect(container.querySelector('table code')?.textContent).toBe('1')
+    expect(container.querySelector('img')).toBeNull()
+  })
+
+  test('folds consecutive thinking and tool events into one activity group', () => {
+    const container = renderElement(
+      <AgentTranscript
+        status="ready"
+        items={[
+          thought('thought-1', 'Check the source'),
+          tool('tool-1', 'Read main.typ'),
+          thought('thought-2', 'Validate the result'),
+          tool('tool-2', 'Compile main.typ'),
+          {
+            id: 'message:answer',
+            type: 'message',
+            role: 'agent',
+            messageId: 'answer',
+            text: 'Done.',
+            skill: null,
+            attachments: []
+          }
+        ]}
+        onRespondPermission={vi.fn()}
+      />
+    )
+
+    const activity = container.querySelector('.workspaceAgentActivity')
+    expect(activity).not.toBeNull()
+    expect(activity?.querySelector('summary')?.textContent).toContain('4 steps')
+    expect(activity?.querySelectorAll(
+      '.workspaceAgentToolCall[data-compact="true"]'
+    )).toHaveLength(2)
+    expect(container.querySelectorAll('.workspaceAgentThought')).toHaveLength(0)
+    expect(container.querySelectorAll(
+      '.workspaceAgentMessage[data-role="agent"]'
+    )).toHaveLength(1)
+  })
+
+  test('keeps the active thought as plain streaming text inside its group', () => {
+    const container = renderElement(
+      <AgentTranscript
+        status="running"
+        items={[
+          thought('thought-1', 'Finished reasoning'),
+          thought('thought-2', '**Partial reasoning')
+        ]}
+        onRespondPermission={vi.fn()}
+      />
+    )
+
+    const activity = container.querySelector('.workspaceAgentActivity')
+    expect(activity?.getAttribute('data-status')).toBe('running')
+    expect(activity?.querySelectorAll(
+      '.workspaceAgentMarkdown[data-streaming="true"]'
+    )).toHaveLength(1)
+    expect(activity?.querySelector('.workspaceAgentActivityBody strong')).toBeNull()
+    expect(activity?.textContent).toContain('**Partial reasoning')
+  })
+
   test('reviews completed mutating tool calls through Workspace History', () => {
     const onShowWorkspaceHistory = vi.fn()
     const container = renderTool({
@@ -71,27 +163,55 @@ function renderTool(
   overrides: Partial<Extract<WorkspaceAgentTranscriptItem, { type: 'tool' }>>,
   onShowWorkspaceHistory: () => void
 ): HTMLDivElement {
+  return renderElement(
+    <AgentTranscriptItem
+      item={{
+        id: 'tool:1',
+        type: 'tool',
+        toolCallId: 'tool-1',
+        title: 'Edit main.typ',
+        kind: 'edit',
+        status: 'completed',
+        locations: [],
+        ...overrides
+      }}
+      onRespondPermission={vi.fn()}
+      onShowWorkspaceHistory={onShowWorkspaceHistory}
+    />
+  )
+}
+
+function renderElement(element: ReactNode): HTMLDivElement {
   const container = document.createElement('div')
   document.body.append(container)
   const root = createRoot(container)
   roots.push(root)
   act(() => {
-    root.render(
-      <AgentTranscriptItem
-        item={{
-          id: 'tool:1',
-          type: 'tool',
-          toolCallId: 'tool-1',
-          title: 'Edit main.typ',
-          kind: 'edit',
-          status: 'completed',
-          locations: [],
-          ...overrides
-        }}
-        onRespondPermission={vi.fn()}
-        onShowWorkspaceHistory={onShowWorkspaceHistory}
-      />
-    )
+    root.render(element)
   })
   return container
+}
+
+function thought(id: string, text: string): WorkspaceAgentTranscriptItem {
+  return {
+    id,
+    type: 'message',
+    role: 'thought',
+    messageId: id,
+    text,
+    skill: null,
+    attachments: []
+  }
+}
+
+function tool(id: string, title: string): WorkspaceAgentTranscriptItem {
+  return {
+    id,
+    type: 'tool',
+    toolCallId: id,
+    title,
+    kind: 'execute',
+    status: 'completed',
+    locations: []
+  }
 }

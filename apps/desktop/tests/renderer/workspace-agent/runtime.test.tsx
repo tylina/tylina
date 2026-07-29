@@ -35,6 +35,51 @@ afterEach(() => {
 })
 
 describe('workspace agent runtime', () => {
+  test('supports explicit prompt undo and redo shortcuts', async () => {
+    const fixture = createAgentApiFixture()
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    roots.push(root)
+
+    await act(async () => {
+      root.render(
+        <WorkspaceAgentSurface
+          api={fixture.api}
+          workspaceRootPath="/workspace"
+          isActive
+          isVisible
+          newConversationRequest={0}
+          onStatusChange={vi.fn()}
+        />
+      )
+      await flushAgentPromises()
+    })
+    await vi.waitFor(() => expect(fixture.api.create).toHaveBeenCalledOnce())
+
+    const textarea = container.querySelector('textarea') as HTMLTextAreaElement
+    act(() => {
+      setTextareaValue(textarea, 'First')
+      setTextareaValue(textarea, 'First draft')
+    })
+    expect(textarea.value).toBe('First draft')
+
+    act(() => textarea.dispatchEvent(new KeyboardEvent('keydown', {
+      bubbles: true,
+      key: 'z',
+      metaKey: true
+    })))
+    expect(textarea.value).toBe('')
+
+    act(() => textarea.dispatchEvent(new KeyboardEvent('keydown', {
+      bubbles: true,
+      key: 'z',
+      metaKey: true,
+      shiftKey: true
+    })))
+    expect(textarea.value).toBe('First draft')
+  })
+
   test('starts new sessions with the available preferred Agent', async () => {
     persistPreferredWorkspaceAgentId('gemini')
     const fixture = createAgentApiFixture()

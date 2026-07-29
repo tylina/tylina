@@ -1,3 +1,108 @@
+.workspaceAgentRecentSessions {
+  display: grid;
+  gap: 1px;
+  margin-top: 5px;
+  padding-top: 5px;
+  border-top: 0.5px solid var(--tylina-border-subtle);
+}
+
+.workspaceAgentRecentSessions > strong {
+  padding: 2px 7px 3px;
+  color: var(--tylina-text-muted);
+  font-size: 8.5px;
+  font-weight: 620;
+}
+
+.workspaceAgentRecentSessions > button {
+  display: grid;
+  min-width: 0;
+  min-height: 37px;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 7px;
+  color: var(--tylina-text-secondary);
+  font: inherit;
+  text-align: left;
+  background: transparent;
+  cursor: pointer;
+}
+
+.workspaceAgentRecentSessions > button:hover:not(:disabled) {
+  color: var(--tylina-text);
+  background: var(--tylina-surface-hover);
+}
+
+.workspaceAgentRecentSessions > button:focus-visible {
+  outline: 1px solid var(--tylina-border-focus);
+  outline-offset: -1px;
+}
+
+.workspaceAgentRecentSessions > button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.workspaceAgentRecentSessions > button > span:first-child {
+  display: inline-grid;
+  width: 18px;
+  height: 18px;
+  place-items: center;
+  color: var(--tylina-text-muted);
+}
+
+.workspaceAgentRecentSessions > button > span:last-child {
+  display: grid;
+  min-width: 0;
+  gap: 1px;
+}
+
+.workspaceAgentRecentSessions > button strong,
+.workspaceAgentRecentSessions > button small {
+  overflow: hidden;
+  line-height: 1.15;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspaceAgentRecentSessions > button strong {
+  font-size: 9.5px;
+  font-weight: 590;
+}
+
+.workspaceAgentRecentSessions > button small {
+  color: var(--tylina-text-faint);
+  font-size: 8px;
+}
+
+.workspaceAgentRecentSessions .tabler-icon-loader-2 {
+  animation: workspace-agent-spin 0.8s linear infinite;
+}
+
+.workspaceAgentRecentSessionsLoading {
+  display: grid;
+  gap: 5px;
+  padding: 5px 8px 7px 32px;
+}
+
+.workspaceAgentRecentSessionsLoading > span {
+  width: 72%;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--tylina-surface-active);
+  animation: workspace-agent-history-skeleton 1.25s ease-in-out infinite;
+}
+
+.workspaceAgentRecentSessionsLoading > span:nth-child(2) {
+  width: 58%;
+}
+
+.workspaceAgentRecentSessionsLoading > span:nth-child(3) {
+  width: 66%;
+}
+
 .workspaceAgentSessionHistoryOpenButton {
   display: grid;
   min-height: 32px;

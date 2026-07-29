@@ -229,6 +229,70 @@ describe('workspace agent session switcher', () => {
       'stored-session'
     )
   })
+
+  test('shows three recent conversations before the full history', async () => {
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    roots.push(root)
+    const session = createWorkspaceAgentConversationState(
+      createDescriptor('agent-1'),
+      null,
+      1
+    )
+    const restoreConversation = vi.fn(async () => true)
+
+    act(() => root.render(
+      <WorkspaceAgentSessionSwitcher
+        sessions={[session]}
+        activeSessionId="agent-1"
+        isStarting={false}
+        isRestoring={false}
+        sessionHistory={{
+          sourceSessionId: 'agent-1',
+          status: 'ready',
+          sessions: Array.from({ length: 4 }, (_value, index) => ({
+            agentSessionId: `stored-${index + 1}`,
+            title: `Recent ${index + 1}`,
+            updatedAt: `2026-07-${29 - index}T08:00:00.000Z`,
+            localSessionId: null
+          })),
+          nextCursor: 'next',
+          canRestore: true,
+          restoresHistory: true,
+          canDelete: true,
+          error: null
+        }}
+        onSelect={vi.fn()}
+        onClose={vi.fn()}
+        onNewConversation={vi.fn()}
+        onLoadSessionHistory={vi.fn()}
+        onRestoreConversation={restoreConversation}
+        onDeleteConversation={vi.fn(async () => true)}
+      />
+    ))
+
+    act(() => container.querySelector<HTMLButtonElement>(
+      '.workspaceAgentIdentity'
+    )?.click())
+
+    expect(container.textContent).toContain('Recent conversations')
+    expect(container.textContent).toContain('Recent 1')
+    expect(container.textContent).toContain('Recent 3')
+    expect(container.textContent).not.toContain('Recent 4')
+    expect(container.textContent).toContain('More conversations')
+
+    await act(async () => {
+      const recent = [...container.querySelectorAll<HTMLButtonElement>(
+        '.workspaceAgentRecentSessions > button'
+      )].find((button) => button.textContent?.includes('Recent 1'))
+      recent?.click()
+      await Promise.resolve()
+    })
+
+    expect(restoreConversation).toHaveBeenCalledWith('agent-1', 'stored-1')
+    expect(container.querySelector('[role="menu"]')).toBeNull()
+  })
 })
 
 function createDescriptor(id: string) {

@@ -50,11 +50,11 @@
 
 .workspaceAgentComposerContexts {
   display: flex;
-  max-height: 82px;
+  max-height: 56px;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
-  padding: 0 0 5px;
+  gap: 3px;
+  padding: 0 0 3px;
   overflow-x: hidden;
   overflow-y: auto;
   scrollbar-color: var(--tylina-scrollbar) transparent;
@@ -66,21 +66,21 @@
   min-width: 0;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
 }
 
 .workspaceAgentDocumentContextEntry,
 .workspaceAgentComposerContext {
   display: inline-grid;
   min-width: 0;
-  max-width: min(100%, 235px);
-  min-height: 28px;
+  max-width: min(100%, 190px);
+  min-height: 22px;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 5px;
-  padding: 2px 3px 2px 6px;
+  gap: 3px;
+  padding: 1px 2px 1px 5px;
   border: 0.5px solid var(--tylina-border-subtle);
-  border-radius: 8px;
+  border-radius: 6px;
   background: color-mix(
     in srgb,
     var(--tylina-surface-active) 66%,
@@ -97,8 +97,8 @@
 .workspaceAgentDocumentContextEntry > span:first-child,
 .workspaceAgentComposerContextIcon {
   display: inline-grid;
-  width: 18px;
-  height: 18px;
+  width: 15px;
+  height: 15px;
   place-items: center;
   color: var(--tylina-accent);
 }
@@ -113,7 +113,7 @@
   display: flex;
   min-width: 0;
   align-items: baseline;
-  gap: 4px;
+  gap: 3px;
 }
 
 .workspaceAgentDocumentContextEntry strong,
@@ -144,12 +144,12 @@
 .workspaceAgentDocumentContextEntry > button,
 .workspaceAgentComposerContext > button {
   display: inline-grid;
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   place-items: center;
   padding: 0;
   border: 0;
-  border-radius: 5px;
+  border-radius: 4px;
   color: transparent;
   background: transparent;
   cursor: pointer;

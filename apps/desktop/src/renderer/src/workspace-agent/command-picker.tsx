@@ -99,10 +99,9 @@ export function useWorkspaceAgentCommandPicker({
     window.requestAnimationFrame(() => inputRef.current?.focus())
   }, [canOpen, inputRef, onOpen, prompt, setPrompt])
 
-  const updatePrompt = useCallback((value: string) => {
+  const trackPrompt = useCallback((value: string) => {
     if (value !== dismissedPrompt) setDismissedPrompt(null)
-    setPrompt(value)
-  }, [dismissedPrompt, setPrompt])
+  }, [dismissedPrompt])
 
   const handlePromptKeyDown = useCallback((
     event: ReactKeyboardEvent<HTMLTextAreaElement>
@@ -164,7 +163,7 @@ export function useWorkspaceAgentCommandPicker({
     pickerId: COMMAND_PICKER_ID,
     selectCommand,
     setActiveIndex,
-    updatePrompt
+    trackPrompt
   }
 }
 

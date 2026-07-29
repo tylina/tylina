@@ -13,7 +13,6 @@
 }
 
 .workspaceAgentUsage {
-  position: relative;
   flex: 0 0 auto;
 }
 
@@ -82,11 +81,12 @@
   z-index: 23;
   right: 0;
   bottom: calc(100% + 7px);
+  left: 0;
   display: grid;
-  width: min(280px, calc(var(--workspace-agent-width, 360px) - 20px));
+  max-height: min(430px, calc(100vh - 96px));
   overflow: hidden;
   border: 0.5px solid var(--tylina-border);
-  border-radius: 11px;
+  border-radius: 12px;
   color: var(--tylina-text);
   background: color-mix(
     in srgb,
@@ -94,31 +94,31 @@
     transparent
   );
   box-shadow:
-    0 14px 36px rgb(0 0 0 / 14%),
+    0 18px 44px rgb(0 0 0 / 14%),
     0 2px 8px rgb(0 0 0 / 8%);
   backdrop-filter: blur(18px);
-  transform-origin: bottom right;
+  transform-origin: bottom center;
   animation: workspace-agent-usage-enter 120ms ease-out;
 }
 
 .workspaceAgentUsagePopover > header {
   display: flex;
-  min-height: 42px;
+  min-height: 48px;
   align-items: center;
   justify-content: space-between;
-  padding: 6px 7px 5px 10px;
+  padding: 8px 8px 7px 11px;
   border-bottom: 0.5px solid var(--tylina-border-subtle);
 }
 
 .workspaceAgentUsagePopover > header strong {
-  font-size: 10px;
-  font-weight: 620;
+  font-size: 11px;
+  font-weight: 630;
 }
 
 .workspaceAgentUsagePopover > header button {
   display: inline-grid;
-  width: 26px;
-  height: 26px;
+  width: 27px;
+  height: 27px;
   place-items: center;
   padding: 0;
   border: 0;
@@ -136,7 +136,7 @@
 .workspaceAgentUsageContext {
   display: grid;
   gap: 8px;
-  padding: 10px;
+  padding: 11px;
 }
 
 .workspaceAgentUsageContext > span:first-child {
@@ -149,14 +149,14 @@
 
 .workspaceAgentUsageContext strong {
   color: var(--tylina-text-secondary);
-  font-size: 9px;
-  font-weight: 590;
+  font-size: 10px;
+  font-weight: 600;
 }
 
 .workspaceAgentUsageContext small {
   overflow: hidden;
   color: var(--tylina-text-muted);
-  font-size: 8.5px;
+  font-size: 9px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -188,16 +188,16 @@
   display: grid;
   gap: 1px;
   margin: 0;
-  padding: 0 6px 7px;
+  padding: 0 7px 8px;
 }
 
 .workspaceAgentUsagePopover dl > div {
   display: flex;
-  min-height: 28px;
+  min-height: 30px;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 3px 5px;
+  padding: 4px 5px;
   border-radius: 7px;
 }
 
@@ -208,7 +208,7 @@
 .workspaceAgentUsagePopover dt,
 .workspaceAgentUsagePopover dd {
   margin: 0;
-  font-size: 8.5px;
+  font-size: 9px;
 }
 
 .workspaceAgentUsagePopover dt {
