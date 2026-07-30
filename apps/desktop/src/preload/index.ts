@@ -1,9 +1,6 @@
 import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'electron'
 
-import {
-  DOCUMENT_INTELLIGENCE_CHANNELS,
-  type TylinaApi
-} from '../shared/document-intelligence'
+import type { TylinaApi } from '../shared/document-intelligence'
 import {
   EDITOR_SETTINGS_CHANNELS,
   normalizeExternalEditAnimationMode,
@@ -54,6 +51,7 @@ import { normalizeEditorPasteCommand } from '../shared/clipboard'
 import { CONTENT_IMPORT_CHANNELS } from '../shared/content-import'
 import { HELP_DOCUMENT_CHANNELS } from '../shared/help-documents'
 import { APPLICATION_LIFECYCLE_CHANNELS } from '../shared/application-lifecycle'
+import { createDocumentIntelligencePreloadApi } from './document-intelligence'
 
 const api: TylinaApi = {
   platform: process.platform,
@@ -328,161 +326,7 @@ const api: TylinaApi = {
       return ipcRenderer.invoke(EDITOR_TOOLS_CHANNELS.loadProfilingTrace, request)
     }
   },
-  documentIntelligence: {
-    validateWorkspace(request) {
-      return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.validateWorkspace, request)
-    },
-    compileToSvgPages(request) {
-      return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.compileToSvgPages, request)
-    },
-    bibliographyEntries(request) {
-      return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.bibliographyEntries, request)
-    },
-    documentNodes(request) {
-      return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.documentNodes, request)
-    },
-    documentReuseItems(request) {
-      return ipcRenderer.invoke(
-        DOCUMENT_INTELLIGENCE_CHANNELS.documentReuseItems,
-        request
-      )
-    },
-    prepareDocumentReuseInsertion(request) {
-      return ipcRenderer.invoke(
-        DOCUMENT_INTELLIGENCE_CHANNELS.prepareDocumentReuseInsertion,
-        request
-      )
-    },
-    prepareDocumentNodeMove(request) {
-      return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.prepareDocumentNodeMove, request)
-    },
-    prepareDocumentNodeHierarchyChange(request) {
-      return ipcRenderer.invoke(
-        DOCUMENT_INTELLIGENCE_CHANNELS.prepareDocumentNodeHierarchyChange,
-        request
-      )
-    },
-    prepareDocumentNodeDuplicate(request) {
-      return ipcRenderer.invoke(
-        DOCUMENT_INTELLIGENCE_CHANNELS.prepareDocumentNodeDuplicate,
-        request
-      )
-    },
-    prepareFunctionArgumentMutation(request) {
-      return ipcRenderer.invoke(
-        DOCUMENT_INTELLIGENCE_CHANNELS.prepareFunctionArgumentMutation,
-        request
-      )
-    },
-    compileToIncrementalSvgFrame(request) {
-      return ipcRenderer.invoke(
-        DOCUMENT_INTELLIGENCE_CHANNELS.compileToIncrementalSvgFrame,
-        request
-      )
-    },
-    prepareSourceEdit(request) {
-      return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.prepareSourceEdit, request)
-    },
-    prepareSourceCommand(request) {
-      return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.prepareSourceCommand, request)
-    },
-    prepareMarkdownPaste(request) {
-      return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.prepareMarkdownPaste, request)
-    },
-    prepareContentPaste(request) {
-      return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.prepareContentPaste, request)
-    },
-    prepareMathInsertion(request) {
-      return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.prepareMathInsertion, request)
-    },
-    inspectTable(request) {
-      return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.inspectTable, request)
-    },
-    prepareTableEdit(request) {
-      return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.prepareTableEdit, request)
-    },
-    inspectMermaid(request) {
-      return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.inspectMermaid, request)
-    },
-    prepareMermaidEdit(request) {
-      return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.prepareMermaidEdit, request)
-    },
-    inspectLink(request) {
-      return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.inspectLink, request)
-    },
-    prepareLinkEdit(request) {
-      return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.prepareLinkEdit, request)
-    },
-    prepareDocumentSetup(request) {
-      return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.prepareDocumentSetup, request)
-    },
-    preparePreambleInsertion(request) {
-      return ipcRenderer.invoke(
-        DOCUMENT_INTELLIGENCE_CHANNELS.preparePreambleInsertion,
-        request
-      )
-    },
-    preparePackagePrefix(request) {
-      return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.preparePackagePrefix, request)
-    },
-    inspectTheoremInsertion(request) {
-      return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.inspectTheoremInsertion, request)
-    },
-    prepareTheoremInsertion(request) {
-      return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.prepareTheoremInsertion, request)
-    },
-    resolveSourceRangeForHit(request) {
-      return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.resolveSourceRangeForHit, request)
-    },
-    documentLinkTargetForHit(request) {
-      return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.documentLinkTargetForHit, request)
-    },
-    renderedPositionsForSourceOffset(request) {
-      return ipcRenderer.invoke(
-        DOCUMENT_INTELLIGENCE_CHANNELS.renderedPositionsForSourceOffset,
-        request
-      )
-    },
-    renderedSelectionBoxesForSourceRange(request) {
-      return ipcRenderer.invoke(
-        DOCUMENT_INTELLIGENCE_CHANNELS.renderedSelectionBoxesForSourceRange,
-        request
-      )
-    },
-    renderedSelectionBoxesForSourceRanges(request) {
-      return ipcRenderer.invoke(
-        DOCUMENT_INTELLIGENCE_CHANNELS.renderedSelectionBoxesForSourceRanges,
-        request
-      )
-    },
-    selectionLadderForSourceRange(request) {
-      return ipcRenderer.invoke(
-        DOCUMENT_INTELLIGENCE_CHANNELS.selectionLadderForSourceRange,
-        request
-      )
-    },
-    documentTargetForSourceOffset(request) {
-      return ipcRenderer.invoke(
-        DOCUMENT_INTELLIGENCE_CHANNELS.documentTargetForSourceOffset,
-        request
-      )
-    },
-    inspectDocumentContext(request) {
-      return ipcRenderer.invoke(
-        DOCUMENT_INTELLIGENCE_CHANNELS.inspectDocumentContext,
-        request
-      )
-    },
-    documentPrefixRange(request) {
-      return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.documentPrefixRange, request)
-    },
-    labelAttachTargetForSourceOffset(request) {
-      return ipcRenderer.invoke(
-        DOCUMENT_INTELLIGENCE_CHANNELS.labelAttachTargetForSourceOffset,
-        request
-      )
-    }
-  },
+  documentIntelligence: createDocumentIntelligencePreloadApi(ipcRenderer),
   sourceEditorLanguageService: {
     request(request) {
       return ipcRenderer.invoke(SOURCE_EDITOR_LANGUAGE_SERVICE_CHANNELS.request, request)

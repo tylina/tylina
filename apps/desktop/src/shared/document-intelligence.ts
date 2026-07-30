@@ -13,6 +13,7 @@ import type {
   PackagePrefixModel,
   DocumentTarget,
   DocumentTargetContext,
+  DocumentVisualTarget,
   IncrementalSvgFrame,
   LinkEditorInspection,
   LinkEditorModel,
@@ -100,6 +101,8 @@ export const DOCUMENT_INTELLIGENCE_CHANNELS = {
     'tylina:document-intelligence:selection-ladder-for-source-range',
   documentTargetForSourceOffset:
     'tylina:document-intelligence:document-target-for-source-offset',
+  documentTargetOnAdjacentVisualLine:
+    'tylina:document-intelligence:document-target-on-adjacent-visual-line',
   inspectDocumentContext:
     'tylina:document-intelligence:inspect-document-context',
   documentPrefixRange: 'tylina:document-intelligence:document-prefix-range',
@@ -331,6 +334,17 @@ export interface DocumentTargetForSourceOffsetRequest {
   context?: DocumentTargetContext
 }
 
+export interface DocumentTargetOnAdjacentVisualLineRequest {
+  workspace: WorkspaceState
+  filePath: string
+  offset: number
+  direction: 'up' | 'down'
+  origin?: Omit<RenderedPosition, 'kind'>
+  preferredX: number
+  allowedFilePaths?: string[]
+  context?: DocumentTargetContext
+}
+
 export interface InspectDocumentContextRequest {
   workspace: WorkspaceState
   filePath: string
@@ -431,6 +445,9 @@ export interface TylinaApi {
     documentTargetForSourceOffset(
       request: DocumentTargetForSourceOffsetRequest
     ): Promise<DocumentTarget | null>
+    documentTargetOnAdjacentVisualLine(
+      request: DocumentTargetOnAdjacentVisualLineRequest
+    ): Promise<DocumentVisualTarget | null>
     inspectDocumentContext(
       request: InspectDocumentContextRequest
     ): Promise<DocumentContext | null>

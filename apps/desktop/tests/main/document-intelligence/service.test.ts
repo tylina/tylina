@@ -246,6 +246,11 @@ describe('desktop document intelligence service', () => {
       inspectTheoremInsertion: vi.fn(async () => ({ bindingAvailable: false })),
       prepareTheoremInsertion: vi.fn(async () => ({ replacement: '#theorem[Title][Body]' })),
       documentTargetForSourceOffset: vi.fn(async () => ({ kind: 'text' as const, range })),
+      documentTargetOnAdjacentVisualLine: vi.fn(async () => ({
+        target: { kind: 'text' as const, range },
+        position: { pageIndex: 0, x: 24, y: 48, height: 12, kind: 'text' as const },
+        preferredX: 24
+      })),
       inspectDocumentContext: vi.fn(async () => ({
         kind: 'paragraph' as const,
         range,
@@ -643,6 +648,28 @@ describe('desktop document intelligence service', () => {
         direction: 'right'
       }
     })
+
+    const visualTargetRequest = {
+      workspace,
+      filePath: mainFilePath,
+      offset: 2,
+      direction: 'down' as const,
+      origin: { pageIndex: 0, x: 24, y: 20, height: 12 },
+      preferredX: 24,
+      allowedFilePaths: [mainFilePath]
+    }
+    await expect(
+      handlers.get(
+        DOCUMENT_INTELLIGENCE_CHANNELS.documentTargetOnAdjacentVisualLine
+      )?.({}, visualTargetRequest)
+    ).resolves.toEqual({
+      target: { kind: 'text', range },
+      position: { pageIndex: 0, x: 24, y: 48, height: 12, kind: 'text' },
+      preferredX: 24
+    })
+    expect(service.documentTargetOnAdjacentVisualLine).toHaveBeenCalledWith(
+      visualTargetRequest
+    )
 
     await expect(
       handlers.get(DOCUMENT_INTELLIGENCE_CHANNELS.documentPrefixRange)?.({}, {

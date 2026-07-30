@@ -9,6 +9,7 @@ import type {
   DocumentNode,
   DocumentReuseItem,
   DocumentTarget,
+  DocumentVisualTarget,
   LinkEditorInspection,
   MarkdownPastePlan,
   MermaidEditorInspection,
@@ -36,6 +37,7 @@ import {
   type DocumentNodesRequest,
   type DocumentReuseItemsRequest,
   type DocumentTargetForSourceOffsetRequest,
+  type DocumentTargetOnAdjacentVisualLineRequest,
   type DocumentPrefixRangeRequest,
   type LabelAttachTargetForSourceOffsetRequest,
   type InspectTableRequest,
@@ -165,6 +167,9 @@ export interface DocumentIntelligenceService {
   documentTargetForSourceOffset(
     request: DocumentTargetForSourceOffsetRequest
   ): Promise<DocumentTarget | null>
+  documentTargetOnAdjacentVisualLine(
+    request: DocumentTargetOnAdjacentVisualLineRequest
+  ): Promise<DocumentVisualTarget | null>
   inspectDocumentContext(request: InspectDocumentContextRequest): Promise<DocumentContext | null>
   documentPrefixRange(request: DocumentPrefixRangeRequest): Promise<SourceRange>
   labelAttachTargetForSourceOffset(
@@ -393,6 +398,19 @@ export function createDocumentIntelligenceService(
       })
     },
 
+    async documentTargetOnAdjacentVisualLine(request) {
+      return client.documentTargetOnAdjacentVisualLine({
+        workspace: request.workspace,
+        filePath: request.filePath,
+        offset: request.offset,
+        direction: request.direction,
+        origin: request.origin,
+        preferredX: request.preferredX,
+        allowedFilePaths: request.allowedFilePaths,
+        context: request.context
+      })
+    },
+
     async inspectDocumentContext(request) {
       return client.inspectDocumentContext({
         workspace: request.workspace,
@@ -560,6 +578,12 @@ export function registerDocumentIntelligenceIpc(
     DOCUMENT_INTELLIGENCE_CHANNELS.documentTargetForSourceOffset,
     (_event, request) =>
       service.documentTargetForSourceOffset(request as DocumentTargetForSourceOffsetRequest)
+  )
+  ipcMain.handle(
+    DOCUMENT_INTELLIGENCE_CHANNELS.documentTargetOnAdjacentVisualLine,
+    (_event, request) => service.documentTargetOnAdjacentVisualLine(
+      request as DocumentTargetOnAdjacentVisualLineRequest
+    )
   )
   ipcMain.handle(
     DOCUMENT_INTELLIGENCE_CHANNELS.inspectDocumentContext,
