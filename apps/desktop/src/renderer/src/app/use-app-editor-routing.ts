@@ -40,6 +40,7 @@ type BibliographyController = ReturnType<typeof useBibliographyController>
 
 interface SourceLensKeyboardControls {
   active(): boolean
+  activationPending(): boolean
   cancel(): void
   openPendingTrigger(key: '$' | '#' | '@'): boolean
   openLabelTrigger(): boolean
@@ -55,8 +56,6 @@ interface UseAppEditorRoutingOptions {
   setEditorState: Dispatch<SetStateAction<EditorState>>
   sourceSelection: SourceSelection | null
   documentEnterBehavior: DocumentEnterBehavior
-  canOpenSourceLens: boolean
-  shouldOpenSelectionLensOnEnter: boolean
   sourceLens: SourceLensKeyboardControls
   sourceCommands: DocumentSourceCommands
   documentPlannedInput: DocumentPlannedInputController
@@ -112,16 +111,19 @@ export function useAppEditorRouting(options: UseAppEditorRoutingOptions) {
   function handleDocumentKeyDown(event: KeyboardEvent<HTMLElement>): void {
     routeDocumentKeyboardEvent(event, {
       hasSourceSelection: Boolean(options.sourceSelection),
-      hasExpandedSourceSelection: Boolean(
-        options.sourceSelection && options.sourceSelection.start !== options.sourceSelection.end
-      ),
-      hasDocumentTextSelection:
-        options.editorState.documentSelectionAnchorOffset !== null &&
-        options.editorState.documentSelectionFocusOffset !== null,
+      get hasExpandedSourceSelection() {
+        const range = options.editorStateRef.current.selectedSourceRange
+        return Boolean(range && range.start.offset !== range.end.offset)
+      },
+      get hasDocumentTextSelection() {
+        const state = options.editorStateRef.current
+        return (
+          state.documentSelectionAnchorOffset !== null &&
+          state.documentSelectionFocusOffset !== null
+        )
+      },
       documentEnterBehavior: options.documentEnterBehavior,
       hasSourceLens: options.sourceLens.active(),
-      canOpenSourceLens: options.canOpenSourceLens,
-      shouldOpenSelectionLensOnEnter: options.shouldOpenSelectionLensOnEnter,
       history: options.onHistory,
       sourceCommands: {
         execute: options.onExecuteSourceCommand,

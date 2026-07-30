@@ -57,7 +57,6 @@ import {
   applySelectionLadderExpansion,
   applySelectionLadderShrink,
   setEditorMode,
-  shouldOpenDocumentSelectionLensOnEnter,
   shouldRenderDocumentSourceSelectionRange,
   switchEditorWorkspaceMainFile,
 } from '../../../../src/renderer/src/editor/state'

@@ -683,6 +683,16 @@ description 为空且 caret 在末尾时，Backspace 同样先选择完整 `/ te
 | lens | 确认当前 draft | lens 内换行 | source line below | source line above |
 | Prefix Area | 按 source 规则 | source 换行 | source line below | source line above |
 
+普通 Enter 在没有先行 Document command 时仍同步写入 canonical source/history。
+若 Enter 紧跟尚未完成的 navigation、selection 或 deletion intent，
+必须在同一命令队列中等前一 intent 落到 exact target 后再执行，不能在旧 caret 写入换行。
+等待期间同样暂时阻止后续 Document 输入；Escape 取消尚未执行的 Enter intent。
+前序 selection query 失败或没有 target 时，依赖它的 Enter intent 同样取消，不能退回旧 caret。
+非折叠 source selection 即使 rendered geometry 仍在映射，也必须保留 Enter 的 selection activation；
+等当前 exact boxes 或 provider target 就绪后打开 Lens，不能退化为替换选区。
+这段 pending activation 暂时取得 Document 键盘与 IME 输入所有权；
+后续输入不能抢先修改 canonical source，Escape 可以取消并恢复 Document。
+
 连续 Enter 必须产生连续可达编辑位。Typst 折叠空白时，UI 可以用 placeholder 与空白提示表达，但不能把未确认语法偷偷写进 source。
 
 Enter 的字符输入始终先同步进入 canonical source/Monaco。

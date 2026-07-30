@@ -60,6 +60,10 @@ import {
   transformInlineFunctionArgumentOwner,
   transformInlineFunctionArgumentReturnTarget
 } from './inline-function-argument'
+import {
+  resolveDocumentSelectionActivation,
+  type DocumentSelectionActivationRequest
+} from './document-selection-activation'
 
 export type SourceLensExitTargetResolver = (
   sourceState: EditorState,
@@ -71,6 +75,9 @@ export type SourceLensExitTargetResolver = (
 export interface SourceLensController {
   sourceLensDraft: SourceLensDraft | null
   sourceLensDraftRef: MutableRefObject<SourceLensDraft | null>
+  documentSelectionActivationPending: boolean
+  documentSelectionActivationRequestRef:
+    MutableRefObject<DocumentSelectionActivationRequest | null>
   sourceLensFocusReturnRequest: number
   sourceLensHistoryRequest: SourceLensHistoryRequest | null
   sourceLensPendingFinish: boolean
@@ -131,7 +138,9 @@ export function useSourceLensController({
   const [
     documentSelectionActivationRequest,
     setDocumentSelectionActivationRequest
-  ] = useState<{ range: SourceRange; sourceRevision: number } | null>(null)
+  ] = useState<DocumentSelectionActivationRequest | null>(null)
+  const documentSelectionActivationRequestRef =
+    useRef<DocumentSelectionActivationRequest | null>(null)
   const [pendingAnchoredSourceLensTrigger, setPendingAnchoredSourceLensTrigger] =
     useState<PendingAnchoredSourceLensTrigger | null>(null)
   const pendingAnchoredSourceLensTriggerRef =
@@ -171,30 +180,21 @@ export function useSourceLensController({
     if (!request) {
       return
     }
-    if (
-      sourceLensDraft ||
-      !isDocumentEditingSurfaceActive ||
-      editorState.workspace.sourceRevision !== request.sourceRevision ||
-      editorState.compileStatus === 'failed'
-    ) {
-      setDocumentSelectionActivationRequest(null)
-      return
-    }
-    if (!isSameSourceRange(editorState.selectedSourceRange, request.range)) {
-      setDocumentSelectionActivationRequest(null)
+    const disposition = resolveDocumentSelectionActivation({
+      request,
+      state: editorState,
+      isDocumentEditingSurfaceActive,
+      hasSourceLensDraft: sourceLensDraft !== null,
+      hasSelectedWorkspaceSourceText: selectedWorkspaceSourceText !== null
+    })
+    if (disposition === 'wait') {
       return
     }
 
-    const targetDraft = createDocumentTargetSourceLensDraft(editorState)
-    const visibleSelectionReady =
-      selectedWorkspaceSourceText !== null &&
-      editorState.selectedRenderedSelectionBoxes.length > 0
-    if (!targetDraft && !visibleSelectionReady) {
-      return
+    updateDocumentSelectionActivationRequest(null)
+    if (disposition === 'activate') {
+      handleOpenSourceLens()
     }
-
-    setDocumentSelectionActivationRequest(null)
-    handleOpenSourceLens()
   }, [
     documentSelectionActivationRequest,
     editorState.activeEditingSurface,
@@ -399,6 +399,7 @@ export function useSourceLensController({
       triggerDraft,
       sourceLensSessionSequenceRef.current
     )
+    updateDocumentSelectionActivationRequest(null)
     updatePendingAnchoredSourceLensTrigger(null)
     closedSourceLensCommitTargetRef.current = null
     sourceLensExitMoveDirectionRef.current = null
@@ -463,22 +464,23 @@ export function useSourceLensController({
 
   function openDocumentTargetSourceLensDraft(): boolean {
     if (
-      sourceLensDraft ||
+      sourceLensDraftRef.current ||
       sourceLensExitMoveDirectionRef.current !== null ||
       sourceLensExitMoveRequestRef.current !== 0
     ) {
       return false
     }
 
+    const sourceState = editorStateRef.current
     const lineInsertionRevision = sourceLensExitLineInsertionRevisionRef.current
     if (lineInsertionRevision !== null) {
-      if (lineInsertionRevision === editorState.workspace.sourceRevision) {
+      if (lineInsertionRevision === sourceState.workspace.sourceRevision) {
         return false
       }
       sourceLensExitLineInsertionRevisionRef.current = null
     }
 
-    const documentTargetDraft = createDocumentTargetSourceLensDraft(editorState)
+    const documentTargetDraft = createDocumentTargetSourceLensDraft(sourceState)
     if (!documentTargetDraft) {
       return false
     }
@@ -495,16 +497,23 @@ export function useSourceLensController({
 
   function requestDocumentSelectionActivation(range: SourceRange | null): void {
     if (!range) {
-      setDocumentSelectionActivationRequest(null)
+      updateDocumentSelectionActivationRequest(null)
       return
     }
     if (sourceLensDraftRef.current) {
       return
     }
-    setDocumentSelectionActivationRequest({
+    updateDocumentSelectionActivationRequest({
       range,
       sourceRevision: editorStateRef.current.workspace.sourceRevision
     })
+  }
+
+  function updateDocumentSelectionActivationRequest(
+    request: DocumentSelectionActivationRequest | null
+  ): void {
+    documentSelectionActivationRequestRef.current = request
+    setDocumentSelectionActivationRequest(request)
   }
 
   function handleOpenSourceLens(): void {
@@ -690,6 +699,7 @@ export function useSourceLensController({
   }
 
   function handleCancelSourceLens(): void {
+    updateDocumentSelectionActivationRequest(null)
     const draft = sourceLensDraftRef.current
     const shouldExitDocumentTarget = shouldUseDocumentTargetSourceLensExitMove(
       draft?.triggerKind
@@ -706,6 +716,7 @@ export function useSourceLensController({
   }
 
   function handleDismissSourceLens(): void {
+    updateDocumentSelectionActivationRequest(null)
     cancelSourceLens(false)
   }
 
@@ -913,6 +924,8 @@ export function useSourceLensController({
   return {
     sourceLensDraft,
     sourceLensDraftRef,
+    documentSelectionActivationPending: documentSelectionActivationRequest !== null,
+    documentSelectionActivationRequestRef,
     sourceLensFocusReturnRequest,
     sourceLensHistoryRequest,
     sourceLensPendingFinish,

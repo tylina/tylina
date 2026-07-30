@@ -104,7 +104,6 @@ export {
   canResolveSelectedRenderedCaret,
   canResolveSelectedRenderedPositions,
   canResolveSelectedRenderedSelection,
-  shouldOpenDocumentSelectionLensOnEnter,
   shouldRenderDocumentSourceSelectionRange
 } from './state/rendered-feedback'
 export {

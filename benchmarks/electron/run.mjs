@@ -52,7 +52,8 @@ import {
   dispatchPrintableKey,
   dispatchPrintableTextBurst,
   measureKeyboardSelection,
-  measureSourceEdit
+  measureSourceEdit,
+  verifySelectionEnterActivation
 } from './source-interactions.mjs'
 import {
   focusCurrentDocumentEditTarget,
@@ -337,6 +338,9 @@ async function measureFixture(fixture) {
         `[electron:${fixture.id}] consecutive paragraph slots ` +
         JSON.stringify(consecutiveParagraphs)
       )
+      await focusCurrentDocumentEditTarget(client)
+      await verifySelectionEnterActivation(client)
+      console.log(`[electron:${fixture.id}] rapid selection Enter activation verified`)
       drainSidecarPerformanceSamples(child)
       child.clearLog()
     }

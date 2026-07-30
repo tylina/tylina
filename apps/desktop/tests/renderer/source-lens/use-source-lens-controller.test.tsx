@@ -587,6 +587,10 @@ describe('source lens controller finish lifecycle', () => {
       harness?.controller.requestDocumentSelectionActivation(range)
     })
     expect(harness?.controller.sourceLensDraft).toBeNull()
+    expect(harness?.controller.documentSelectionActivationRequestRef.current).toEqual({
+      range,
+      sourceRevision: initialState.workspace.sourceRevision
+    })
 
     await act(async () => {
       harness?.setEditorState((state) =>
@@ -601,6 +605,7 @@ describe('source lens controller finish lifecycle', () => {
       value: source,
       originalValue: source
     }))
+    expect(harness?.controller.documentSelectionActivationRequestRef.current).toBeNull()
   })
 
   test('retains activation requested in the same turn as its semantic selection', async () => {

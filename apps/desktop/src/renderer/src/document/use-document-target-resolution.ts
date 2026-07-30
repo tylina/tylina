@@ -44,6 +44,9 @@ type DocumentTargetResolutionProvider = Pick<
 >
 
 export interface DocumentTargetResolutionController {
+  cancelPendingDocumentCommands(): void
+  hasPendingDocumentAction(): boolean
+  runAfterPendingDocumentCommands(action: () => void): void
   resolveDocumentTargetMove(
     direction: DocumentArrowDirection,
     granularity?: DocumentMoveGranularity
@@ -93,8 +96,12 @@ export function useDocumentTargetResolution({
   ) => boolean
   onDocumentTargetResolved?(target: DocumentTarget | null): void
 }): DocumentTargetResolutionController {
-  const commandQueueRef = useRef<Array<(onSettled: () => void) => void>>([])
+  const commandQueueRef = useRef<Array<{
+    run(onSettled: () => void): void
+    cancel?(): void
+  }>>([])
   const isCommandRunningRef = useRef(false)
+  const pendingDocumentActionCountRef = useRef(0)
 
   function updateEditorStateSynchronously(update: (state: EditorState) => EditorState): void {
     const currentState = editorStateRef.current
@@ -106,8 +113,11 @@ export function useDocumentTargetResolution({
     setEditorState(nextState)
   }
 
-  function enqueueDocumentCommand(command: (onSettled: () => void) => void): void {
-    commandQueueRef.current.push(command)
+  function enqueueDocumentCommand(
+    command: (onSettled: () => void) => void,
+    cancel?: () => void
+  ): void {
+    commandQueueRef.current.push({ run: command, cancel })
     runNextDocumentCommand()
   }
 
@@ -115,20 +125,24 @@ export function useDocumentTargetResolution({
     if (isCommandRunningRef.current) {
       return
     }
-    const command = commandQueueRef.current.shift()
-    if (!command) {
+    const queuedCommand = commandQueueRef.current.shift()
+    if (!queuedCommand) {
       return
     }
 
     isCommandRunningRef.current = true
-    command(() => {
+    queuedCommand.run(() => {
       isCommandRunningRef.current = false
       window.setTimeout(runNextDocumentCommand, 0)
     })
   }
 
   function cancelPendingDocumentCommands(): void {
+    const pendingCommands = commandQueueRef.current
     commandQueueRef.current = []
+    for (const command of pendingCommands) {
+      command.cancel?.()
+    }
   }
 
   function cancelDocumentCommandForSourceLens(onSettled?: () => void): boolean {
@@ -136,6 +150,32 @@ export function useDocumentTargetResolution({
     cancelPendingDocumentCommands()
     onSettled?.()
     return true
+  }
+
+  function hasPendingDocumentAction(): boolean {
+    return pendingDocumentActionCountRef.current > 0
+  }
+
+  function runAfterPendingDocumentCommands(action: () => void): void {
+    pendingDocumentActionCountRef.current += 1
+    let released = false
+    const release = (): void => {
+      if (released) return
+      released = true
+      pendingDocumentActionCountRef.current -= 1
+    }
+    enqueueDocumentCommand((onSettled) => {
+      if (cancelDocumentCommandForSourceLens(onSettled)) {
+        release()
+        return
+      }
+      try {
+        action()
+      } finally {
+        release()
+        onSettled()
+      }
+    }, release)
   }
 
   const resolveDocumentDeletion = createDocumentDeletionResolver({
@@ -404,6 +444,10 @@ export function useDocumentTargetResolution({
       })
       .then((target) => {
         if (cancelDocumentCommandForSourceLens()) return
+        if (!target) {
+          cancelPendingDocumentCommands()
+          return
+        }
         updateEditorStateSynchronously((currentState) => {
           if (!canApplyDocumentTargetMoveResolution(currentState, {
             requestKey,
@@ -416,7 +460,9 @@ export function useDocumentTargetResolution({
           return applyResolvedDocumentSelectionMove(currentState, direction, target)
         })
       })
-      .catch(() => undefined)
+      .catch(() => {
+        cancelPendingDocumentCommands()
+      })
       .finally(onSettled)
   }
 
@@ -571,6 +617,9 @@ export function useDocumentTargetResolution({
   }
 
   return {
+    cancelPendingDocumentCommands,
+    hasPendingDocumentAction,
+    runAfterPendingDocumentCommands,
     resolveDocumentTargetMove,
     resolveDocumentTargetMoveFromState,
     resolveDocumentSelectionMove,

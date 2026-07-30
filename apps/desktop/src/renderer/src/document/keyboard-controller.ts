@@ -28,8 +28,6 @@ export interface DocumentKeyboardControls {
   hasDocumentTextSelection: boolean
   documentEnterBehavior: DocumentEnterBehavior
   hasSourceLens: boolean
-  canOpenSourceLens: boolean
-  shouldOpenSelectionLensOnEnter: boolean
   history(direction: 'undo' | 'redo'): void
   sourceCommands: {
     execute(command: SourceCommandKind): unknown
@@ -45,9 +43,13 @@ export interface DocumentKeyboardControls {
     | 'resolveDocumentSelectionMove'
     | 'resolveDocumentDeletion'
     | 'resolveLabelAttachTrigger'
+    | 'cancelPendingDocumentCommands'
+    | 'hasPendingDocumentAction'
+    | 'runAfterPendingDocumentCommands'
     | 'toggleDocumentInlineStyle'
   >
   sourceLens: {
+    activationPending(): boolean
     cancel(): void
     openPendingTrigger(key: '$' | '#' | '@'): boolean
     openLabelTrigger(): boolean
@@ -73,6 +75,15 @@ export function routeDocumentKeyboardEvent(
     if (event.key === 'Escape') {
       event.preventDefault()
       controls.sourceLens.cancel()
+    } else if (controls.sourceLens.activationPending()) {
+      event.preventDefault()
+    }
+    return
+  }
+  if (controls.targetResolution.hasPendingDocumentAction()) {
+    event.preventDefault()
+    if (event.key === 'Escape') {
+      controls.targetResolution.cancelPendingDocumentCommands()
     }
     return
   }
@@ -194,35 +205,10 @@ export function routeDocumentKeyboardEvent(
   }
   if (isDocumentEnterKeyEvent(event)) {
     event.preventDefault()
-    if (controls.sourceCommands.isProgressiveInputActive()) {
-      controls.sourceCommands.insertText('\n')
-      return
-    }
-    if (event.shiftKey) {
-      if (
-        controls.hasExpandedSourceSelection &&
-        !controls.hasDocumentTextSelection
-      ) {
-        if (!controls.sourceLens.openDocumentTarget() && controls.canOpenSourceLens) {
-          controls.sourceLens.openSelection()
-        }
-      } else {
-        controls.sourceCommands.insertSoftLineBreak()
-      }
-      return
-    }
-    if (controls.sourceLens.openDocumentTarget()) {
-      return
-    }
-    if (controls.shouldOpenSelectionLensOnEnter) {
-      if (controls.canOpenSourceLens) {
-        controls.sourceLens.openSelection()
-      }
-      return
-    }
-    controls.sourceCommands.insertText(
-      controls.documentEnterBehavior === 'paragraph-break' ? '\n\n' : '\n'
-    )
+    const shiftKey = event.shiftKey
+    controls.targetResolution.runAfterPendingDocumentCommands(() => {
+      routeDocumentEnter(shiftKey, controls)
+    })
     return
   }
   if (isDocumentArrowKey(event.key)) {
@@ -250,6 +236,39 @@ export function routeDocumentKeyboardEvent(
     event.preventDefault()
     controls.sourceCommands.insertText(event.key)
   }
+}
+
+function routeDocumentEnter(
+  shiftKey: boolean,
+  controls: DocumentKeyboardControls
+): void {
+  if (controls.sourceCommands.isProgressiveInputActive()) {
+    controls.sourceCommands.insertText('\n')
+    return
+  }
+  if (shiftKey) {
+    if (
+      controls.hasExpandedSourceSelection &&
+      !controls.hasDocumentTextSelection
+    ) {
+      if (!controls.sourceLens.openDocumentTarget()) {
+        controls.sourceLens.openSelection()
+      }
+    } else {
+      controls.sourceCommands.insertSoftLineBreak()
+    }
+    return
+  }
+  if (controls.sourceLens.openDocumentTarget()) {
+    return
+  }
+  if (controls.hasExpandedSourceSelection) {
+    controls.sourceLens.openSelection()
+    return
+  }
+  controls.sourceCommands.insertText(
+    controls.documentEnterBehavior === 'paragraph-break' ? '\n\n' : '\n'
+  )
 }
 
 function isDocumentIndentShortcut(event: KeyboardEvent<HTMLElement>): boolean {

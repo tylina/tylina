@@ -474,6 +474,101 @@ export async function measureKeyboardSelection(
   return result
 }
 
+export async function verifySelectionEnterActivation(client) {
+  await beginAction(client)
+  await dispatchConcurrentRequests(client, [
+    ...ordinaryKeyRequests({
+      key: 'ArrowLeft',
+      code: 'ArrowLeft',
+      windowsVirtualKeyCode: 37,
+      modifiers: 8
+    }),
+    ...ordinaryKeyRequests({
+      key: 'Enter',
+      code: 'Enter',
+      windowsVirtualKeyCode: 13
+    }),
+    ...printableKeyRequests('x')
+  ])
+  await waitForCdpValue(
+    client,
+    `(() => {
+      const lens = document.querySelector('[data-testid="source-lens"]')
+      const editor = document.querySelector(
+        '[data-testid="source-lens-monaco-editor"]'
+      )
+      return Boolean(lens && editor?.contains(document.activeElement))
+    })()`,
+    {
+      timeoutMs: 5_000,
+      description: 'the rapid keyboard selection Source Lens activation'
+    }
+  ).catch(async (error) => {
+    const diagnostic = await readSelectionDiagnostic(client)
+    throw new Error(
+      `${error instanceof Error ? error.message : String(error)}\n` +
+      `Selection Enter trace:\n${JSON.stringify(diagnostic, null, 2)}`
+    )
+  })
+  const opened = await evaluateCdp(client, `(() => {
+    const state = window.__tylinaBenchmark
+    const latest = state.events.at(-1)?.detail
+    return {
+      baseRevision: state.baseRevision,
+      finalRevision: latest?.sourceRevision ?? null,
+      baseCaretOffset: state.baseCaretOffset,
+      selectedStartOffset: latest?.selectedSourceRange?.start.offset ?? null,
+      selectedEndOffset: latest?.selectedSourceRange?.end.offset ?? null
+    }
+  })()`)
+  if (
+    opened.finalRevision !== opened.baseRevision ||
+    opened.selectedStartOffset === opened.selectedEndOffset ||
+    opened.selectedEndOffset !== opened.baseCaretOffset
+  ) {
+    throw new Error(
+      `Selection Enter changed revision or lost its range: ` +
+      JSON.stringify(opened)
+    )
+  }
+
+  await dispatchKey(client, {
+    key: 'Escape',
+    code: 'Escape',
+    windowsVirtualKeyCode: 27
+  })
+  await waitForCdpValue(
+    client,
+    `(() => {
+      const surface = document.querySelector('[data-testid="document-preview"]')
+      return !document.querySelector('[data-testid="source-lens"]') &&
+        document.activeElement === surface
+    })()`,
+    { description: 'Document selection focus after Lens cancellation' }
+  )
+  await dispatchKey(client, {
+    key: 'ArrowRight',
+    code: 'ArrowRight',
+    windowsVirtualKeyCode: 39
+  })
+  await waitForCdpValue(
+    client,
+    `(() => {
+      const detail = window.__tylinaBenchmark.events.at(-1)?.detail
+      const range = detail?.selectedSourceRange
+      return Boolean(
+        detail?.sourceRevision === window.__tylinaBenchmark.baseRevision &&
+        range &&
+        range.start.offset === window.__tylinaBenchmark.baseCaretOffset &&
+        range.end.offset === window.__tylinaBenchmark.baseCaretOffset &&
+        detail.selectedRenderedPositions.length > 0
+      )
+    })()`,
+    { description: 'the restored caret after selection Lens cancellation' }
+  )
+  return opened
+}
+
 export async function dispatchPrintableKey(client, character) {
   await dispatchOrderedRequests(client, printableKeyRequests(character))
 }

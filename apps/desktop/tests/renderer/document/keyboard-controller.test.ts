@@ -234,7 +234,6 @@ describe('document keyboard controller', () => {
 
     const structureControls = createControls()
     structureControls.hasExpandedSourceSelection = true
-    structureControls.shouldOpenSelectionLensOnEnter = true
     routeDocumentKeyboardEvent(keyboardEvent('Process', {
       code: 'Enter',
       nativeEvent: {
@@ -265,11 +264,37 @@ describe('document keyboard controller', () => {
   test('keeps structure Enter routed to Lens instead of the newline preference', () => {
     const controls = createControls()
     controls.hasExpandedSourceSelection = true
-    controls.shouldOpenSelectionLensOnEnter = true
 
     routeDocumentKeyboardEvent(keyboardEvent('Enter'), controls)
 
     expect(controls.sourceLens.openDocumentTarget).toHaveBeenCalledOnce()
+    expect(controls.sourceLens.openSelection).toHaveBeenCalledOnce()
+    expect(controls.sourceCommands.insertText).not.toHaveBeenCalled()
+  })
+
+  test('waits for rendered geometry instead of replacing an expanded selection', () => {
+    const controls = createControls()
+    controls.hasExpandedSourceSelection = true
+
+    routeDocumentKeyboardEvent(keyboardEvent('Enter'), controls)
+
+    expect(controls.sourceLens.openSelection).toHaveBeenCalledOnce()
+    expect(controls.sourceCommands.insertText).not.toHaveBeenCalled()
+  })
+
+  test('evaluates Enter after pending target commands settle', () => {
+    const controls = createControls()
+    const queuedActions: Array<() => void> = []
+    controls.targetResolution.runAfterPendingDocumentCommands = vi.fn((action) => {
+      queuedActions.push(action)
+    })
+
+    routeDocumentKeyboardEvent(keyboardEvent('Enter'), controls)
+    controls.hasExpandedSourceSelection = true
+    expect(controls.sourceCommands.insertText).not.toHaveBeenCalled()
+
+    queuedActions[0]?.()
+
     expect(controls.sourceLens.openSelection).toHaveBeenCalledOnce()
     expect(controls.sourceCommands.insertText).not.toHaveBeenCalled()
   })
@@ -323,6 +348,42 @@ describe('document keyboard controller', () => {
     expect(controls.sourceLens.openSelection).not.toHaveBeenCalled()
   })
 
+  test('blocks Document input while selection Lens activation is pending', () => {
+    const controls = createControls()
+    controls.hasSourceLens = true
+    controls.sourceLens.activationPending = vi.fn(() => true)
+    const event = keyboardEvent('x')
+
+    routeDocumentKeyboardEvent(event, controls)
+
+    expect(event.preventDefault).toHaveBeenCalledOnce()
+    expect(controls.sourceCommands.insertText).not.toHaveBeenCalled()
+  })
+
+  test('blocks Document input while a dependent Enter action is queued', () => {
+    const controls = createControls()
+    controls.targetResolution.hasPendingDocumentAction = vi.fn(() => true)
+    const event = keyboardEvent('x')
+
+    routeDocumentKeyboardEvent(event, controls)
+
+    expect(event.preventDefault).toHaveBeenCalledOnce()
+    expect(controls.sourceCommands.insertText).not.toHaveBeenCalled()
+  })
+
+  test('lets Escape cancel a dependent Enter action before it runs', () => {
+    const controls = createControls()
+    controls.targetResolution.hasPendingDocumentAction = vi.fn(() => true)
+    const event = keyboardEvent('Escape')
+
+    routeDocumentKeyboardEvent(event, controls)
+
+    expect(event.preventDefault).toHaveBeenCalledOnce()
+    expect(
+      controls.targetResolution.cancelPendingDocumentCommands
+    ).toHaveBeenCalledOnce()
+  })
+
   test('lets Escape cancel a Lens after focus has already left its editor', () => {
     const controls = createControls()
     controls.hasSourceLens = true
@@ -342,8 +403,6 @@ function createControls(): DocumentKeyboardControls {
     hasDocumentTextSelection: false,
     documentEnterBehavior: 'paragraph-break',
     hasSourceLens: false,
-    canOpenSourceLens: true,
-    shouldOpenSelectionLensOnEnter: false,
     history: vi.fn(),
     sourceCommands: {
       execute: vi.fn(),
@@ -354,6 +413,9 @@ function createControls(): DocumentKeyboardControls {
       deleteProgressiveInputBackward: vi.fn(() => false)
     },
     targetResolution: {
+      cancelPendingDocumentCommands: vi.fn(),
+      hasPendingDocumentAction: vi.fn(() => false),
+      runAfterPendingDocumentCommands: vi.fn((action) => action()),
       resolveDocumentTargetMove: vi.fn(),
       resolveDocumentSelectionMove: vi.fn(),
       resolveDocumentDeletion: vi.fn(),
@@ -361,6 +423,7 @@ function createControls(): DocumentKeyboardControls {
       toggleDocumentInlineStyle: vi.fn()
     },
     sourceLens: {
+      activationPending: vi.fn(() => false),
       cancel: vi.fn(),
       openPendingTrigger: vi.fn(() => false),
       openLabelTrigger: vi.fn(() => false),

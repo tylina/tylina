@@ -112,21 +112,66 @@ describe('Document input handlers', () => {
     expect(beginComposition).toHaveBeenCalledOnce()
     expect(onDocumentKeyDown).not.toHaveBeenCalled()
   })
+
+  test('ignores composition and input while selection Lens activation is pending', async () => {
+    const beginComposition = vi.fn()
+    const updateComposition = vi.fn()
+    const insertText = vi.fn()
+    container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+
+    await act(async () => {
+      root?.render(
+        <CompositionHarness
+          inputBlocked
+          sourceCommands={{
+            beginComposition,
+            updateComposition,
+            insertText
+          } as unknown as DocumentSourceCommands}
+        />
+      )
+    })
+    const textarea = container.querySelector('textarea')
+
+    await act(async () => {
+      textarea?.dispatchEvent(createCompositionEvent('compositionstart', ''))
+      textarea?.dispatchEvent(createCompositionEvent('compositionupdate', 'ce'))
+      if (textarea) {
+        textarea.value = 'x'
+        textarea.dispatchEvent(new InputEvent('input', {
+          bubbles: true,
+          cancelable: true,
+          data: 'x',
+          inputType: 'insertText'
+        }))
+      }
+    })
+
+    expect(beginComposition).not.toHaveBeenCalled()
+    expect(updateComposition).not.toHaveBeenCalled()
+    expect(insertText).not.toHaveBeenCalled()
+    expect(textarea?.value).toBe('')
+  })
 })
 
 function CompositionHarness({
   sourceCommands,
-  onDocumentKeyDown
+  onDocumentKeyDown,
+  inputBlocked = false
 }: {
   sourceCommands: DocumentSourceCommands
   onDocumentKeyDown?: (event: React.KeyboardEvent<HTMLElement>) => void
+  inputBlocked?: boolean
 }): React.JSX.Element {
   const pendingTriggerRef = useRef(null)
   const handlers = useDocumentInputHandlers({
     sourceSelection: { start: 0, end: 0 },
     sourceCommands,
     onDocumentKeyDown,
-    pendingAnchoredSourceLensTriggerRef: pendingTriggerRef
+    pendingAnchoredSourceLensTriggerRef: pendingTriggerRef,
+    isDocumentInputBlocked: () => inputBlocked
   })
 
   return (

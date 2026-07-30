@@ -33,7 +33,7 @@ afterEach(() => {
   runtime = null
 })
 
-describe('Document deletion command queue', () => {
+describe('Document command queue', () => {
   test.each(['backspace', 'delete'] as const)(
     'deletes a provider-confirmed paragraph break as one %s history step',
     async (direction) => {
@@ -676,6 +676,142 @@ describe('Document deletion command queue', () => {
     }
   )
 
+  test('runs dependent actions after a pending selection move settles', async () => {
+    const source = 'test'
+    const initialState = applySelectedSourceRange(
+      applyRenderedSvgPages(createInitialEditorState(source), [
+        {
+          pageIndex: 0,
+          pageSize: { width: 100, height: 100 },
+          svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" />'
+        }
+      ]),
+      sourceRange(0)
+    )
+    const stateRef = { current: initialState }
+    runtime = new EditorSourceRuntime({ workspace: initialState.workspace })
+    const sourceCommands = new DocumentSourceCommands({
+      repository: () => runtime!.repository,
+      getState: () => stateRef.current,
+      setState(update) {
+        stateRef.current = update(stateRef.current)
+      }
+    })
+    let resolveTarget: (() => void) | null = null
+    const documentTargetForSourceOffset = vi.fn(async (request) => {
+      await new Promise<void>((resolve) => {
+        resolveTarget = resolve
+      })
+      return { kind: 'text' as const, range: sourceRange(request.offset) }
+    })
+    let controller: DocumentTargetResolutionController | null = null
+    const action = vi.fn()
+    const container = document.createElement('div')
+    root = createRoot(container)
+
+    await act(async () => {
+      root?.render(
+        <DeletionControllerHarness
+          stateRef={stateRef}
+          sourceCommands={sourceCommands}
+          documentIntelligence={{
+            documentTargetForSourceOffset,
+            labelAttachTargetForSourceOffset: vi.fn(),
+            prepareSourceEdit: vi.fn(),
+            validateWorkspace: vi.fn(),
+            renderedSelectionBoxesForSourceRange: vi.fn()
+          } as unknown as TylinaApi['documentIntelligence']}
+          onController={(nextController) => {
+            controller = nextController
+          }}
+        />
+      )
+    })
+
+    const activeController = controller as DocumentTargetResolutionController | null
+    if (!activeController) throw new Error('selection controller did not render')
+    activeController.resolveDocumentSelectionMove('right')
+    activeController.runAfterPendingDocumentCommands(() => {
+      action(stateRef.current.selectedSourceRange)
+    })
+    await vi.waitFor(() => expect(documentTargetForSourceOffset).toHaveBeenCalledOnce())
+    expect(activeController.hasPendingDocumentAction()).toBe(true)
+    expect(action).not.toHaveBeenCalled()
+
+    await act(async () => {
+      resolveTarget?.()
+      await new Promise((resolve) => window.setTimeout(resolve, 20))
+    })
+
+    expect(action).toHaveBeenCalledWith(sourceRangeBetween(0, 1))
+    expect(activeController.hasPendingDocumentAction()).toBe(false)
+  })
+
+  test.each(['missing', 'failed'] as const)(
+    'cancels a dependent action when selection resolution is %s',
+    async (outcome) => {
+      const source = 'test'
+      const initialState = applySelectedSourceRange(
+        applyRenderedSvgPages(createInitialEditorState(source), [
+          {
+            pageIndex: 0,
+            pageSize: { width: 100, height: 100 },
+            svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" />'
+          }
+        ]),
+        sourceRange(0)
+      )
+      const stateRef = { current: initialState }
+      runtime = new EditorSourceRuntime({ workspace: initialState.workspace })
+      const sourceCommands = new DocumentSourceCommands({
+        repository: () => runtime!.repository,
+        getState: () => stateRef.current,
+        setState(update) {
+          stateRef.current = update(stateRef.current)
+        }
+      })
+      const documentTargetForSourceOffset = vi.fn(() =>
+        outcome === 'missing'
+          ? Promise.resolve(null)
+          : Promise.reject(new Error('selection unavailable'))
+      )
+      let controller: DocumentTargetResolutionController | null = null
+      const dependentAction = vi.fn()
+      const container = document.createElement('div')
+      root = createRoot(container)
+
+      await act(async () => {
+        root?.render(
+          <DeletionControllerHarness
+            stateRef={stateRef}
+            sourceCommands={sourceCommands}
+            documentIntelligence={{
+              documentTargetForSourceOffset,
+              labelAttachTargetForSourceOffset: vi.fn(),
+              prepareSourceEdit: vi.fn(),
+              validateWorkspace: vi.fn(),
+              renderedSelectionBoxesForSourceRange: vi.fn()
+            } as unknown as TylinaApi['documentIntelligence']}
+            onController={(nextController) => {
+              controller = nextController
+            }}
+          />
+        )
+      })
+
+      const activeController = controller as DocumentTargetResolutionController | null
+      if (!activeController) throw new Error('selection controller did not render')
+      activeController.resolveDocumentSelectionMove('right')
+      activeController.runAfterPendingDocumentCommands(dependentAction)
+
+      await vi.waitFor(() => {
+        expect(activeController.hasPendingDocumentAction()).toBe(false)
+      })
+      expect(dependentAction).not.toHaveBeenCalled()
+      expect(stateRef.current.selectedSourceRange).toEqual(sourceRange(0))
+    }
+  )
+
   test('drops queued navigation after synchronous input invalidates its target request', async () => {
     const source = 'test'
     const initialState = applySelectedSourceRange(
@@ -732,9 +868,12 @@ describe('Document deletion command queue', () => {
 
     const activeController = controller as DocumentTargetResolutionController | null
     if (!activeController) throw new Error('navigation controller did not render')
+    const dependentAction = vi.fn()
     activeController.resolveDocumentTargetMove('right')
     activeController.resolveDocumentTargetMove('right')
+    activeController.runAfterPendingDocumentCommands(dependentAction)
     await vi.waitFor(() => expect(documentTargetForSourceOffset).toHaveBeenCalledOnce())
+    expect(activeController.hasPendingDocumentAction()).toBe(true)
     sourceCommands.insertText('x')
 
     await act(async () => {
@@ -743,6 +882,8 @@ describe('Document deletion command queue', () => {
     })
 
     expect(documentTargetForSourceOffset).toHaveBeenCalledOnce()
+    expect(dependentAction).not.toHaveBeenCalled()
+    expect(activeController.hasPendingDocumentAction()).toBe(false)
     expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe('xtest')
   })
 })

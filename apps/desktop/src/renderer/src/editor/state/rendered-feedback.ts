@@ -40,14 +40,6 @@ export function shouldRenderDocumentSourceSelectionRange(
   return !isInvisibleWhitespaceRange(range, source)
 }
 
-export function shouldOpenDocumentSelectionLensOnEnter(state: EditorState): boolean {
-  if (!state.selectedSourceRange || isCollapsedSourceRange(state.selectedSourceRange)) {
-    return false
-  }
-
-  return state.selectedRenderedSelectionBoxes.length > 0
-}
-
 export function canResolveSelectedRenderedCaret(
   state: EditorState
 ): state is EditorState & { selectedSourceRange: SourceRange } {

@@ -26,6 +26,8 @@ Each action starts from an observed canonical revision and checks the resulting 
 state, rather than treating a DOM mutation as proof that an edit succeeded.
 
 - ordinary input, Backspace, and keyboard selection measure one user action at a time;
+- rapid Shift+Arrow, Enter, and printable input must open the exact selection Lens
+  without changing canonical source before target and rendered geometry settle;
 - the input burst sends four key pairs without waiting between pairs, then requires
   exactly four new source revisions and the exact four-code-unit caret movement;
 - compilation may coalesce intermediate burst revisions, but canonical input may not be

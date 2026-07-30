@@ -35,7 +35,8 @@ export function useDocumentInputHandlers({
   onDocumentKeyDown,
   insertText = (text) => sourceCommands.insertText(text),
   commitComposition = (text) => sourceCommands.commitComposition(text),
-  pendingAnchoredSourceLensTriggerRef
+  pendingAnchoredSourceLensTriggerRef,
+  isDocumentInputBlocked = () => false
 }: {
   sourceSelection: SourceSelection | null
   sourceCommands: DocumentSourceCommands
@@ -43,6 +44,7 @@ export function useDocumentInputHandlers({
   insertText?(text: string): unknown
   commitComposition?(text: string): unknown
   pendingAnchoredSourceLensTriggerRef: MutableRefObject<PendingAnchoredSourceLensTrigger | null>
+  isDocumentInputBlocked?(): boolean
 }): DocumentInputHandlers {
   const documentCompositionActiveRef = useRef(false)
   const documentCompositionCommitTextRef = useRef<string | null>(null)
@@ -59,6 +61,9 @@ export function useDocumentInputHandlers({
   }
 
   function handleDocumentCompositionStart(): void {
+    if (isDocumentInputBlocked()) {
+      return
+    }
     documentCompositionActiveRef.current = true
     documentCompositionCommitTextRef.current = null
     documentCompositionJustEndedRef.current = false
@@ -66,6 +71,12 @@ export function useDocumentInputHandlers({
   }
 
   function handleDocumentCompositionEnd(event: ReactCompositionEvent<HTMLElement>): void {
+    if (isDocumentInputBlocked()) {
+      documentCompositionActiveRef.current = false
+      documentCompositionCommitTextRef.current = null
+      documentCompositionJustEndedRef.current = false
+      return
+    }
     const text = extractDocumentCompositionEndText(event)
     documentCompositionActiveRef.current = false
     documentCompositionJustEndedRef.current = true
@@ -82,7 +93,11 @@ export function useDocumentInputHandlers({
   function handleDocumentCompositionUpdate(
     event: ReactCompositionEvent<HTMLElement>
   ): void {
-    if (!documentCompositionActiveRef.current || !event.data) {
+    if (
+      isDocumentInputBlocked() ||
+      !documentCompositionActiveRef.current ||
+      !event.data
+    ) {
       return
     }
 
@@ -92,6 +107,10 @@ export function useDocumentInputHandlers({
   function handleDocumentInputBridgeInput(
     event: ReactFormEvent<HTMLTextAreaElement>
   ): void {
+    if (isDocumentInputBlocked()) {
+      event.currentTarget.value = ''
+      return
+    }
     const nativeEvent = event.nativeEvent as InputEvent
     const inputType = typeof nativeEvent.inputType === 'string' ? nativeEvent.inputType : ''
     if (shouldUpdateDocumentCompositionPreview({

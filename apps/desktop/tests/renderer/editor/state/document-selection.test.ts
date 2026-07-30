@@ -57,7 +57,6 @@ import {
   applySelectionLadderExpansion,
   applySelectionLadderShrink,
   setEditorMode,
-  shouldOpenDocumentSelectionLensOnEnter,
   shouldRenderDocumentSourceSelectionRange,
   switchEditorWorkspaceMainFile,
 } from '../../../../src/renderer/src/editor/state'
@@ -390,43 +389,6 @@ describe('desktop editor document selection state', () => {
       })
     ).toBeNull()
   })
-
-
-  test('opens a source lens on Enter for any document selection, but not text carets', () => {
-    const source = 'Text before.\n#rect(width: 40pt, height: 20pt)\nText after.\n'
-    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
-      {
-        pageIndex: 0,
-        pageSize: { width: 595, height: 842 },
-        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Text before.</text><rect width="20" height="20" /><text>Text after.</text></svg>'
-      }
-    ])
-    const textStart = source.indexOf('Text before')
-    const textEnd = textStart + 'Text before'.length
-    const rectStart = source.indexOf('rect')
-    const rectEnd = source.indexOf(')\n') + 1
-    const textCaret = applySelectedRenderedPositions(
-      applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, textStart)),
-      [{ pageIndex: 0, x: 72, y: 90, height: 16, kind: 'text' }]
-    )
-    const textDragSelection = applySelectedRenderedSelectionBoxes(
-      applyDocumentDragSelection(rendered, {
-        selectedSourceRange: createSourceRangeForOffsets(rendered, textStart, textEnd),
-        anchorRange: createSourceRangeForOffsets(rendered, textStart),
-        focusRange: createSourceRangeForOffsets(rendered, textEnd)
-      }),
-      [{ pageIndex: 0, x: 72, y: 90, width: 90, height: 16 }]
-    )
-    const structureSelection = applySelectedRenderedSelectionBoxes(
-      applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, rectStart, rectEnd)),
-      [{ pageIndex: 0, x: 72, y: 120, width: 40, height: 20 }]
-    )
-
-    expect(shouldOpenDocumentSelectionLensOnEnter(textCaret)).toBe(false)
-    expect(shouldOpenDocumentSelectionLensOnEnter(textDragSelection)).toBe(true)
-    expect(shouldOpenDocumentSelectionLensOnEnter(structureSelection)).toBe(true)
-  })
-
 
 
 })

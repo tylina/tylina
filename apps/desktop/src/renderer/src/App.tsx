@@ -12,7 +12,6 @@ import {
   createSourcePaneState,
   emitRenderedEvent,
   setEditorMode,
-  shouldOpenDocumentSelectionLensOnEnter,
   type DocumentArrowDirection,
   type EditorState
 } from './editor/state'
@@ -247,14 +246,11 @@ export function App({
     isDocumentEditingSurfaceActive &&
     canUseDocumentIntelligence &&
     !externalEditTransition.active
-  const canEditDocument = canAcceptDocumentInput({
-    state: editorState,
-    hasDocumentIntelligence: Boolean(documentIntelligence),
-    hasCanonicalSelection: Boolean(sourceSelection)
-  }) && !externalEditTransition.active
   const {
     sourceLensDraft,
     sourceLensDraftRef,
+    documentSelectionActivationPending,
+    documentSelectionActivationRequestRef,
     sourceLensFocusReturnRequest,
     sourceLensHistoryRequest,
     sourceLensPendingFinish,
@@ -291,6 +287,13 @@ export function App({
     sourceRepository: () => editorSourceRuntimeRef.current!.repository,
     documentIntelligence
   })
+  const sourceLensOwnsDocumentInput =
+    Boolean(sourceLensDraft) || documentSelectionActivationPending
+  const canEditDocument = canAcceptDocumentInput({
+    state: editorState,
+    hasDocumentIntelligence: Boolean(documentIntelligence),
+    hasCanonicalSelection: Boolean(sourceSelection)
+  }) && !externalEditTransition.active && !sourceLensOwnsDocumentInput
   const documentFind = useDocumentFind({
     applicationMenu,
     provider: documentIntelligence,
@@ -623,7 +626,9 @@ export function App({
     editorStateRef,
     setEditorState,
     sourceCommands: documentSourceCommandsRef.current,
-    hasSourceLens: () => Boolean(sourceLensDraftRef.current),
+    hasSourceLens: () => Boolean(
+      sourceLensDraftRef.current || documentSelectionActivationRequestRef.current
+    ),
     openSourceLensDraft,
     openDocumentPrefixForBoundaryMove: documentPrefixArea.openForDocumentBoundaryMove,
     openDocumentPrefixForMove: documentPrefixArea.openForDocumentMove,
@@ -678,15 +683,20 @@ export function App({
   } = useAppEditorRouting({
     commands: editorCommands,
     documentIntelligence, editorState, editorStateRef, setEditorState,
-    sourceSelection, canOpenSourceLens,
+    sourceSelection,
     documentEnterBehavior,
-    shouldOpenSelectionLensOnEnter: shouldOpenDocumentSelectionLensOnEnter(editorState),
     sourceLens: {
-      active: () => Boolean(sourceLensDraftRef.current), cancel: handleCancelSourceLens,
+      active: () => Boolean(
+        sourceLensDraftRef.current || documentSelectionActivationRequestRef.current
+      ),
+      activationPending: () => Boolean(documentSelectionActivationRequestRef.current),
+      cancel: handleCancelSourceLens,
       openPendingTrigger: openPendingAnchoredSourceLensTrigger,
       openLabelTrigger: openLabelTriggerSourceLens,
       openDocumentTarget: openDocumentTargetSourceLensDraft,
-      openSelection: handleOpenSourceLens
+      openSelection: () => {
+        requestDocumentSelectionActivation(editorStateRef.current.selectedSourceRange)
+      }
     },
     sourceCommands: documentSourceCommandsRef.current,
     documentPlannedInput, targetResolution: documentTargetResolution,
@@ -704,7 +714,12 @@ export function App({
     onDocumentKeyDown: handleDocumentKeyDown,
     insertText: documentPlannedInput.insertText,
     commitComposition: documentPlannedInput.commitComposition,
-    pendingAnchoredSourceLensTriggerRef
+    pendingAnchoredSourceLensTriggerRef,
+    isDocumentInputBlocked: () => Boolean(
+      sourceLensDraftRef.current ||
+      documentSelectionActivationRequestRef.current ||
+      documentTargetResolution.hasPendingDocumentAction()
+    )
   })
   const renderDocumentChromeSurface = (surface: JSX.Element): JSX.Element => (
     <DocumentChromeSurface
