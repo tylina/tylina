@@ -7,8 +7,8 @@ use std::{
 use tylina_tinymist::{
     CompiledMappingSnapshot, DocumentLinkTarget, DocumentPairedTargetKind, DocumentTargetContext,
     DocumentTargetDirection, DocumentTargetIntent, DocumentTargetKind, MemoryWorkspace, PageHit,
-    PagePoint, RenderedPositionKind, RenderedSelectionBox, TinymistSourceMapper,
-    TinymistSourceSession,
+    PagePoint, RenderedPositionKind, RenderedSelectionBox, RenderedVisualNavigationOrigin,
+    TinymistSourceMapper, TinymistSourceSession,
 };
 
 const MAIN_FILE: &str = "/workspace/main.typ";
@@ -57,3 +57,5 @@ mod package_fixtures;
 mod rendered_ranges;
 #[path = "source_mapping/session.rs"]
 mod session;
+#[path = "source_mapping/visual_navigation.rs"]
+mod visual_navigation;

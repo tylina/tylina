@@ -60,6 +60,35 @@ pub(super) fn rendered_png_overview_response(
     })
 }
 
+pub(super) fn document_visual_target_response(
+    snapshot: &CompiledMappingSnapshot,
+    query: QueryInput,
+) -> Result<SidecarResponse, Box<dyn Error>> {
+    let QueryInput::DocumentTargetOnAdjacentVisualLine {
+        file_path,
+        offset,
+        direction,
+        origin,
+        preferred_x,
+        allowed_file_paths,
+        context,
+    } = query
+    else {
+        unreachable!("visual target response requires a visual target query")
+    };
+    Ok(SidecarResponse::DocumentVisualTarget {
+        document_visual_target: snapshot.document_target_on_adjacent_visual_line(
+            file_path,
+            offset,
+            direction,
+            origin,
+            preferred_x,
+            allowed_file_paths.as_deref(),
+            context,
+        )?,
+    })
+}
+
 pub(super) fn prepare_source_edit_response(
     source: &str,
     start_offset: usize,

@@ -3,6 +3,7 @@ mod coverage;
 mod hit;
 mod link;
 mod selection;
+mod vertical;
 
 pub(crate) use caret::{
     collect_font_families_for_source_offset, has_exact_rendered_text_caret_for_source_offset,
@@ -15,3 +16,4 @@ pub(crate) use selection::{
     find_source_range_bounds_in_frame, rendered_selection_boxes_for_source_range,
     selection_ladder_ranges_for_source_range,
 };
+pub(crate) use vertical::adjacent_visual_line_hit;

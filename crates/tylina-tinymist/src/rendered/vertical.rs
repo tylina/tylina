@@ -1,0 +1,299 @@
+use std::collections::HashSet;
+
+use tinymist_std::typst::TypstDocument;
+use tinymist_world::debug_loc::SourceSpanOffset;
+use typst::{
+    World,
+    layout::{Abs, Frame, FrameItem, Point, Size, Transform},
+    syntax::FileId,
+    visualize::Geometry,
+};
+
+use crate::{
+    rendered::{nearest_source_span_offsets, text_caret_bottom_y},
+    types::{
+        DocumentTargetDirection, PagePoint, RenderedPositionKind, RenderedVisualNavigationOrigin,
+    },
+};
+
+#[derive(Debug, Clone, Copy)]
+struct VisualBand {
+    top: f64,
+    bottom: f64,
+    has_text: bool,
+}
+
+impl VisualBand {
+    fn center(self) -> f64 {
+        (self.top + self.bottom) / 2.0
+    }
+
+    fn height(self) -> f64 {
+        self.bottom - self.top
+    }
+
+    fn merge(&mut self, other: Self) {
+        self.top = self.top.min(other.top);
+        self.bottom = self.bottom.max(other.bottom);
+        self.has_text |= other.has_text;
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct AdjacentVisualLineHit {
+    pub(crate) start: SourceSpanOffset,
+    pub(crate) end: SourceSpanOffset,
+    pub(crate) position: PagePoint,
+}
+
+pub(crate) fn adjacent_visual_line_hit<W: World>(
+    world: &W,
+    document: &TypstDocument,
+    origin: RenderedVisualNavigationOrigin,
+    preferred_x: f64,
+    direction: DocumentTargetDirection,
+    allowed_source_ids: Option<&HashSet<FileId>>,
+) -> Option<AdjacentVisualLineHit> {
+    let TypstDocument::Paged(document) = document else {
+        return None;
+    };
+    let origin_page = document.pages().get(origin.page_index)?;
+    let origin_lines = visual_lines_in_frame(world, &origin_page.frame, allowed_source_ids);
+    let origin_center = origin.y - origin.height / 2.0;
+    let origin_line_index = origin_lines
+        .iter()
+        .enumerate()
+        .min_by(|(_, left), (_, right)| {
+            vertical_distance_to_band(origin_center, **left)
+                .total_cmp(&vertical_distance_to_band(origin_center, **right))
+        })
+        .map(|(index, _)| index)?;
+
+    let (page_index, line) = match direction {
+        DocumentTargetDirection::Down => {
+            if let Some(line) = origin_lines.get(origin_line_index + 1) {
+                (origin.page_index, *line)
+            } else {
+                ((origin.page_index + 1)..document.pages().len()).find_map(|page_index| {
+                    visual_lines_in_frame(
+                        world,
+                        &document.pages()[page_index].frame,
+                        allowed_source_ids,
+                    )
+                    .into_iter()
+                    .next()
+                    .map(|line| (page_index, line))
+                })?
+            }
+        }
+        DocumentTargetDirection::Up => {
+            if origin_line_index > 0 {
+                (origin.page_index, origin_lines[origin_line_index - 1])
+            } else {
+                (0..origin.page_index).rev().find_map(|page_index| {
+                    visual_lines_in_frame(
+                        world,
+                        &document.pages()[page_index].frame,
+                        allowed_source_ids,
+                    )
+                    .into_iter()
+                    .next_back()
+                    .map(|line| (page_index, line))
+                })?
+            }
+        }
+        DocumentTargetDirection::Left | DocumentTargetDirection::Right => return None,
+    };
+
+    let x = if preferred_x.is_finite() {
+        preferred_x
+    } else {
+        origin.x
+    };
+    let click = Point::new(Abs::pt(x), Abs::pt(line.center()));
+    let page = &document.pages()[page_index];
+    let (start, end) = nearest_source_span_offsets(world, &page.frame, click, allowed_source_ids)?;
+
+    Some(AdjacentVisualLineHit {
+        start,
+        end,
+        position: PagePoint {
+            page_index,
+            x,
+            y: line.bottom,
+            height: line.height(),
+            kind: if line.has_text {
+                RenderedPositionKind::Text
+            } else {
+                RenderedPositionKind::Element
+            },
+        },
+    })
+}
+
+fn visual_lines_in_frame<W: World>(
+    world: &W,
+    frame: &Frame,
+    allowed_source_ids: Option<&HashSet<FileId>>,
+) -> Vec<VisualBand> {
+    let mut text_bands = Vec::new();
+    let mut element_bands = Vec::new();
+    collect_visual_bands(
+        world,
+        frame,
+        Transform::identity(),
+        allowed_source_ids,
+        &mut text_bands,
+        &mut element_bands,
+    );
+
+    let mut lines = merge_visual_bands(text_bands);
+    for band in merge_visual_bands(element_bands) {
+        if lines.iter().any(|line| bands_overlap(*line, band)) {
+            continue;
+        }
+        lines.push(band);
+    }
+    lines.sort_by(|left, right| left.center().total_cmp(&right.center()));
+    lines
+}
+
+fn collect_visual_bands<W: World>(
+    world: &W,
+    frame: &Frame,
+    transform: Transform,
+    allowed_source_ids: Option<&HashSet<FileId>>,
+    text_bands: &mut Vec<VisualBand>,
+    element_bands: &mut Vec<VisualBand>,
+) {
+    for &(pos, ref item) in frame.items() {
+        match item {
+            FrameItem::Group(group) => {
+                let transform = transform
+                    .pre_concat(Transform::translate(pos.x, pos.y))
+                    .pre_concat(group.transform);
+                collect_visual_bands(
+                    world,
+                    &group.frame,
+                    transform,
+                    allowed_source_ids,
+                    text_bands,
+                    element_bands,
+                );
+            }
+            FrameItem::Text(text) => {
+                if !text.glyphs.iter().any(|glyph| {
+                    glyph.span.0.id().is_some_and(|id| {
+                        allowed_source_ids.is_none_or(|allowed| allowed.contains(&id))
+                            && world
+                                .source(id)
+                                .ok()
+                                .is_some_and(|source| source.find(glyph.span.0).is_some())
+                    })
+                }) {
+                    continue;
+                }
+                let bottom = text_caret_bottom_y(text, pos.y);
+                if let Some(band) = transformed_band(
+                    Point::new(pos.x, bottom - text.size),
+                    Size::new(text.width(), text.size),
+                    transform,
+                    true,
+                ) {
+                    text_bands.push(band);
+                }
+            }
+            FrameItem::Shape(shape, span) => {
+                let Geometry::Rect(size) = shape.geometry else {
+                    continue;
+                };
+                if source_span_is_allowed(world, *span, allowed_source_ids)
+                    && let Some(band) = transformed_band(pos, size, transform, false)
+                {
+                    element_bands.push(band);
+                }
+            }
+            FrameItem::Image(_, size, span) => {
+                if source_span_is_allowed(world, *span, allowed_source_ids)
+                    && let Some(band) = transformed_band(pos, *size, transform, false)
+                {
+                    element_bands.push(band);
+                }
+            }
+            FrameItem::Link(_, _) | FrameItem::Tag(_) => {}
+        }
+    }
+}
+
+fn source_span_is_allowed<W: World>(
+    world: &W,
+    span: typst::syntax::Span,
+    allowed_source_ids: Option<&HashSet<FileId>>,
+) -> bool {
+    span.id().is_some_and(|id| {
+        allowed_source_ids.is_none_or(|allowed| allowed.contains(&id))
+            && world
+                .source(id)
+                .ok()
+                .is_some_and(|source| source.find(span).is_some())
+    })
+}
+
+fn transformed_band(
+    origin: Point,
+    size: Size,
+    transform: Transform,
+    has_text: bool,
+) -> Option<VisualBand> {
+    let end = Point::new(origin.x + size.x, origin.y + size.y);
+    let points = [
+        origin,
+        Point::new(end.x, origin.y),
+        end,
+        Point::new(origin.x, end.y),
+    ]
+    .map(|point| point.transform(transform));
+    let top = points
+        .iter()
+        .map(|point| point.y.to_pt())
+        .fold(f64::INFINITY, f64::min);
+    let bottom = points
+        .iter()
+        .map(|point| point.y.to_pt())
+        .fold(f64::NEG_INFINITY, f64::max);
+    (top.is_finite() && bottom.is_finite() && bottom > top).then_some(VisualBand {
+        top,
+        bottom,
+        has_text,
+    })
+}
+
+fn merge_visual_bands(mut bands: Vec<VisualBand>) -> Vec<VisualBand> {
+    bands.sort_by(|left, right| left.center().total_cmp(&right.center()));
+    let mut merged: Vec<VisualBand> = Vec::new();
+    for band in bands {
+        if let Some(line) = merged.last_mut()
+            && bands_overlap(*line, band)
+        {
+            line.merge(band);
+        } else {
+            merged.push(band);
+        }
+    }
+    merged
+}
+
+fn bands_overlap(left: VisualBand, right: VisualBand) -> bool {
+    let overlap = left.bottom.min(right.bottom) - left.top.max(right.top);
+    overlap > left.height().min(right.height()) * 0.25
+}
+
+fn vertical_distance_to_band(y: f64, band: VisualBand) -> f64 {
+    if y < band.top {
+        band.top - y
+    } else if y > band.bottom {
+        y - band.bottom
+    } else {
+        0.0
+    }
+}

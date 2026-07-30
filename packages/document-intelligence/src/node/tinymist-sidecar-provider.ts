@@ -7,12 +7,14 @@ import type {
   DocumentReuseItem,
   DocumentTarget,
   DocumentTargetContext,
+  DocumentVisualTarget,
   DocumentIntelligenceProvider,
   IncrementalSvgFrame,
   LinkEditorInspection,
   MarkdownPastePlan,
   MermaidEditorInspection,
-  PagePoint,
+  RenderedPosition,
+  RenderedSelectionBox,
   RenderedHit,
   SourceCommandPlan,
   SourceEditPlan,
@@ -80,6 +82,7 @@ import {
 import {
   createSidecarRequest,
   type DocumentNodesRequest,
+  type DocumentVisualTargetRequest,
   type DocumentReuseItemsRequest,
   type PrepareContentPasteRequest,
   type PrepareMarkdownPasteRequest,
@@ -110,6 +113,7 @@ export type {
   SourceRangeRequest
 } from './sidecar-request'
 import { convertSourceEditPlanResponse } from './source-edit-plan-response'
+import { queryDocumentVisualTarget } from './document-visual-target-query'
 import { runSidecarProcess } from './sidecar-process'
 import {
   createRestartingSidecarTransport,
@@ -127,20 +131,6 @@ export type {
   RenderedPngPage,
   RenderedSvgPage
 } from './sidecar-rendering'
-
-export interface RenderedPosition extends PagePoint {
-  pageIndex: number
-  height: number
-  kind: 'text' | 'element'
-}
-
-export interface RenderedSelectionBox {
-  pageIndex: number
-  x: number
-  y: number
-  width: number
-  height: number
-}
 
 export interface TinymistSidecarProviderOptions {
   command: string
@@ -203,6 +193,7 @@ export interface TinymistSidecarProvider extends DocumentIntelligenceProvider {
   prepareLinkEdit(request: PrepareLinkEditRequest): Promise<SourceEditPlan>
   documentLinkTargetForHit(hit: RenderedHit): Promise<DocumentLinkTarget | null>
   documentTargetForSourceOffset(request: SourceOffsetRequest): Promise<DocumentTarget | null>
+  documentTargetOnAdjacentVisualLine(request: DocumentVisualTargetRequest): Promise<DocumentVisualTarget | null>
   inspectDocumentContext(
     request: SourceRangeRequest & { includeStructuralActions?: boolean }
   ): Promise<DocumentContext | null>
@@ -329,6 +320,7 @@ export interface TinymistSidecarClient {
     offset: number
     context?: DocumentTargetContext
   }): Promise<DocumentTarget | null>
+  documentTargetOnAdjacentVisualLine(request: { workspace: WorkspaceState } & DocumentVisualTargetRequest): Promise<DocumentVisualTarget | null>
   inspectDocumentContext(request: {
     workspace: WorkspaceState
   } & SourceRangeRequest & {
@@ -590,6 +582,10 @@ export function createTinymistSidecarProvider(
       })
 
       return convertDocumentTargetResponse(options.workspace, response)
+    },
+
+    async documentTargetOnAdjacentVisualLine(request) {
+      return queryDocumentVisualTarget(runQuery, options.workspace, request)
     },
 
     async inspectDocumentContext(request) {
@@ -910,6 +906,14 @@ export function createTinymistSidecarClient(
       })
 
       return convertDocumentTargetResponse(workspace, response)
+    },
+
+    async documentTargetOnAdjacentVisualLine({ workspace, ...request }) {
+      return queryDocumentVisualTarget(
+        (query) => runQuery(workspace, query),
+        workspace,
+        request
+      )
     },
 
     async inspectDocumentContext({

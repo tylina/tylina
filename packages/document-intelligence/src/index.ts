@@ -3,6 +3,18 @@ export interface PagePoint {
   y: number
 }
 
+export interface RenderedPosition extends PagePoint {
+  pageIndex: number
+  height: number
+  kind: 'text' | 'element'
+}
+
+export interface RenderedSelectionBox extends PagePoint {
+  pageIndex: number
+  width: number
+  height: number
+}
+
 export interface PageSize {
   width: number
   height: number
@@ -427,6 +439,12 @@ export interface DocumentTarget {
   openEnded?: boolean
   /** The provider must plan the first plain-text insertion at this caret boundary. */
   textInputPlanning?: boolean
+}
+
+export interface DocumentVisualTarget {
+  target: DocumentTarget
+  position: RenderedPosition
+  preferredX: number
 }
 
 export type DocumentContextKind =

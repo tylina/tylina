@@ -39,6 +39,26 @@ pub struct PagePoint {
     pub kind: RenderedPositionKind,
 }
 
+#[derive(Debug, Clone, Copy, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RenderedVisualNavigationOrigin {
+    pub page_index: usize,
+    pub x: f64,
+    pub y: f64,
+    pub height: f64,
+}
+
+impl From<PagePoint> for RenderedVisualNavigationOrigin {
+    fn from(position: PagePoint) -> Self {
+        Self {
+            page_index: position.page_index,
+            x: position.x,
+            y: position.y,
+            height: position.height,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RenderedSelectionBox {
@@ -486,6 +506,14 @@ pub struct DocumentTarget {
     pub open_ended: bool,
     #[serde(skip_serializing_if = "is_false")]
     pub text_input_planning: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DocumentVisualTarget {
+    pub target: DocumentTarget,
+    pub position: PagePoint,
+    pub preferred_x: f64,
 }
 
 fn is_false(value: &bool) -> bool {

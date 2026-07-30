@@ -84,10 +84,11 @@ use document::{
     non_text_document_target_range_for_node,
 };
 use rendered::{
-    collect_font_families_for_source_offset, document_link_target_at_point,
-    has_exact_rendered_text_caret_for_source_offset, nearest_source_span_offsets,
-    probe_frame_for_source_offset, rendered_caret_positions_for_source_offset,
-    rendered_selection_boxes_for_source_range, selection_ladder_ranges_for_source_range,
+    adjacent_visual_line_hit, collect_font_families_for_source_offset,
+    document_link_target_at_point, has_exact_rendered_text_caret_for_source_offset,
+    nearest_source_span_offsets, probe_frame_for_source_offset,
+    rendered_caret_positions_for_source_offset, rendered_selection_boxes_for_source_range,
+    selection_ladder_ranges_for_source_range,
 };
 use source::*;
 use tinymist_query::jump_from_click;
@@ -383,6 +384,83 @@ impl CompiledMappingSnapshot {
         source_offset: usize,
     ) -> Result<Option<DocumentTarget>, SourceMappingError> {
         self.document_target_for_source_offset_with_context(file_path, source_offset, None)
+    }
+
+    pub fn document_target_on_adjacent_visual_line(
+        &self,
+        file_path: impl AsRef<Path>,
+        source_offset: usize,
+        direction: DocumentTargetDirection,
+        origin: Option<RenderedVisualNavigationOrigin>,
+        preferred_x: f64,
+        allowed_file_paths: Option<&[String]>,
+        context: Option<DocumentTargetContext>,
+    ) -> Result<Option<DocumentVisualTarget>, SourceMappingError> {
+        let world = self.artifact.world();
+        let source = world
+            .source_by_path(file_path.as_ref())
+            .map_err(|err| SourceMappingError::new(format!("failed to resolve source: {err}")))?;
+        let document = self.paged_document()?;
+        let origin = origin
+            .or_else(|| {
+                rendered_caret_positions_for_source_offset(
+                    &TypstDocument::Paged(document.clone()),
+                    &source,
+                    source_offset,
+                )
+                .into_iter()
+                .next()
+                .map(RenderedVisualNavigationOrigin::from)
+            })
+            .ok_or_else(|| SourceMappingError::new("source offset has no rendered origin"))?;
+        let allowed_source_ids = allowed_file_paths.map(|paths| {
+            paths
+                .iter()
+                .filter_map(|path| world.source_by_path(Path::new(path)).ok())
+                .map(|source| source.id())
+                .collect::<HashSet<FileId>>()
+        });
+        let hit = adjacent_visual_line_hit(
+            world,
+            &TypstDocument::Paged(document.clone()),
+            origin,
+            preferred_x,
+            direction,
+            allowed_source_ids.as_ref(),
+        );
+        let Some(hit) = hit else {
+            return Ok(None);
+        };
+        let Some(range) = self.source_range_for_span_offsets(hit.start, hit.end)? else {
+            return Ok(None);
+        };
+        let candidate_context = (range.file_path == self.path_for_id(source.id())?)
+            .then_some(context)
+            .flatten();
+        let Some(target) = self.document_target_for_source_offset_with_context(
+            &range.file_path,
+            range.start.offset,
+            candidate_context,
+        )?
+        else {
+            return Ok(None);
+        };
+        let mut position = hit.position;
+        position.kind = if target.kind == DocumentTargetKind::Text {
+            RenderedPositionKind::Text
+        } else {
+            RenderedPositionKind::Element
+        };
+
+        Ok(Some(DocumentVisualTarget {
+            target,
+            position,
+            preferred_x: if preferred_x.is_finite() {
+                preferred_x
+            } else {
+                origin.x
+            },
+        }))
     }
 
     pub fn inspect_document_context(
