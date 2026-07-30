@@ -24,6 +24,7 @@ let container: HTMLDivElement | null = null
 afterEach(() => {
   act(() => root?.unmount())
   container?.remove()
+  vi.restoreAllMocks()
   root = null
   container = null
 })
@@ -125,6 +126,39 @@ describe('Document selection toolbar', () => {
     expect(onAskAgent).toHaveBeenCalledWith('improve-writing')
     expect(container!.querySelector('.documentSelectionAgentMenu')).toBeNull()
     expect(parentPointerDown).not.toHaveBeenCalled()
+  })
+
+  test('keeps the selection Skill menu inside the clipped slide viewport', async () => {
+    await renderToolbar({ onAskAgent: vi.fn() })
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement): DOMRect {
+        if (this.classList.contains('documentSurface')) {
+          return createClientRect(120, 0, 800, 760)
+        }
+        if (this.classList.contains('typstPreviewStack')) {
+          return createClientRect(150, 18, 640, 662)
+        }
+        if (this.classList.contains('documentSelectionAgentControl')) {
+          return createClientRect(176, 420, 36, 24)
+        }
+        if (this.classList.contains('documentSelectionAgentMenu')) {
+          return createClientRect(0, 0, 264, 200)
+        }
+        return createClientRect(0, 0, 0, 0)
+      })
+
+    await click(container!.querySelector<HTMLButtonElement>(
+      '[data-selection-action="agentSkills"]'
+    )!)
+
+    const menu = container!.querySelector<HTMLElement>(
+      '.documentSelectionAgentMenu'
+    )!
+    expect(menu.dataset.placement).toBe('below')
+    expect(menu.style.left).toBe('-18px')
+    expect(menu.style.top).toBe('31px')
+    expect(menu.style.width).toBe('264px')
+    expect(menu.style.maxHeight).toBe('221px')
   })
 
   test('ranks semantic selection Skills from provider context', async () => {
@@ -526,28 +560,30 @@ function createToolbar({
   parentPointerDown?: () => void
 } = {}) {
   return (
-    <div onPointerDown={parentPointerDown}>
-      <DocumentSelectionToolbar
-        selectionKey="0:20:30:40:12"
-        selectedVisualStructure={selectedVisualStructure}
-        context={context}
-        onFormat={onFormat}
-        onTextColor={onTextColor}
-        onBlockCommand={onBlockCommand}
-        canShrinkSelection={canShrinkSelection}
-        onExpandSelection={onExpandSelection}
-        onShrinkSelection={onShrinkSelection}
-        onOpenSourceLens={onOpenSourceLens}
-        onOpenTableEditor={onOpenTableEditor}
-        onOpenMermaidEditor={onOpenMermaidEditor}
-        onAskAgent={onAskAgent}
-        onCopy={onCopy}
-        onCut={onCut}
-        onShowInNodes={onShowInNodes}
-        onDuplicateBelow={onDuplicateBelow}
-        onInsertBelow={onInsertBelow}
-        onDeleteBlock={onDeleteBlock}
-      />
+    <div className="documentSurface" onPointerDown={parentPointerDown}>
+      <div className="typstPreviewStack">
+        <DocumentSelectionToolbar
+          selectionKey="0:20:30:40:12"
+          selectedVisualStructure={selectedVisualStructure}
+          context={context}
+          onFormat={onFormat}
+          onTextColor={onTextColor}
+          onBlockCommand={onBlockCommand}
+          canShrinkSelection={canShrinkSelection}
+          onExpandSelection={onExpandSelection}
+          onShrinkSelection={onShrinkSelection}
+          onOpenSourceLens={onOpenSourceLens}
+          onOpenTableEditor={onOpenTableEditor}
+          onOpenMermaidEditor={onOpenMermaidEditor}
+          onAskAgent={onAskAgent}
+          onCopy={onCopy}
+          onCut={onCut}
+          onShowInNodes={onShowInNodes}
+          onDuplicateBelow={onDuplicateBelow}
+          onInsertBelow={onInsertBelow}
+          onDeleteBlock={onDeleteBlock}
+        />
+      </div>
     </div>
   )
 }
@@ -580,6 +616,25 @@ async function keyDown(element: HTMLElement, key: string): Promise<void> {
   await act(async () => {
     element.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key }))
   })
+}
+
+function createClientRect(
+  left: number,
+  top: number,
+  width: number,
+  height: number
+): DOMRect {
+  return {
+    x: left,
+    y: top,
+    left,
+    top,
+    right: left + width,
+    bottom: top + height,
+    width,
+    height,
+    toJSON: () => ({})
+  }
 }
 
 function setInputValue(input: HTMLInputElement, value: string): void {

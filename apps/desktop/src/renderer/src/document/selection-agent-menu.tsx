@@ -5,8 +5,10 @@ import {
 import type { DocumentContext } from '@tylina/document-intelligence'
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
+  type CSSProperties,
   type JSX,
   type KeyboardEvent,
   type PointerEvent
@@ -20,9 +22,21 @@ import {
   getWorkspaceAgentSkill,
   WorkspaceAgentSkillIcon
 } from '../workspace-agent/skill-catalog'
+import {
+  createDocumentPopoverPlacement,
+  intersectDocumentPopoverBoundaries
+} from './popover-placement'
 import type {
   SelectedVisualStructure
 } from './selection-toolbar'
+
+interface SelectionAgentMenuPlacement {
+  left: number
+  top: number
+  width: number
+  maxHeight: number
+  placement: 'above' | 'below'
+}
 
 export function DocumentSelectionAgentControl({
   selectionKey,
@@ -42,7 +56,10 @@ export function DocumentSelectionAgentControl({
   const triggerRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLSpanElement>(null)
   const pendingMenuFocusRef = useRef(false)
+  const naturalMenuWidthRef = useRef<number | null>(null)
   const [isOpen, setIsOpen] = useState(false)
+  const [menuPlacement, setMenuPlacement] =
+    useState<SelectionAgentMenuPlacement | null>(null)
   const skills = createDocumentSelectionSkillRecommendations({
     context,
     selectedVisualStructure
@@ -51,7 +68,83 @@ export function DocumentSelectionAgentControl({
   useEffect(() => {
     pendingMenuFocusRef.current = false
     setIsOpen(false)
+    setMenuPlacement(null)
+    naturalMenuWidthRef.current = null
   }, [selectionKey])
+
+  useLayoutEffect(() => {
+    if (!isOpen) return
+    const root = rootRef.current
+    const menu = menuRef.current
+    const documentSurface = root?.closest('.documentSurface')
+    const previewStack = root?.closest('.typstPreviewStack')
+    if (
+      !root ||
+      !menu ||
+      !(documentSurface instanceof HTMLElement) ||
+      !(previewStack instanceof HTMLElement)
+    ) return
+
+    const measure = (): void => {
+      const rootRect = root.getBoundingClientRect()
+      const menuRect = menu.getBoundingClientRect()
+      const boundaryRect = intersectDocumentPopoverBoundaries([
+        documentSurface.getBoundingClientRect(),
+        previewStack.getBoundingClientRect()
+      ])
+      if (!boundaryRect) return
+
+      const scaleX = readElementScale(rootRect.width, root.offsetWidth)
+      const scaleY = readElementScale(rootRect.height, root.offsetHeight)
+      naturalMenuWidthRef.current = Math.max(
+        naturalMenuWidthRef.current ?? 0,
+        menuRect.width
+      )
+      const borderHeight = Math.max(
+        0,
+        menuRect.height - menu.clientHeight * scaleY
+      )
+      const naturalMenuHeight = Math.max(
+        menuRect.height,
+        menu.scrollHeight * scaleY + borderHeight
+      )
+      const placement = createDocumentPopoverPlacement({
+        anchorRect: rootRect,
+        boundaryRect,
+        popoverSize: {
+          width: naturalMenuWidthRef.current,
+          height: naturalMenuHeight
+        },
+        horizontalAlignment: 'end'
+      })
+      const next = {
+        left: (placement.left - rootRect.left) / scaleX,
+        top: (placement.top - rootRect.top) / scaleY,
+        width: placement.width / scaleX,
+        maxHeight: placement.maxHeight / scaleY,
+        placement: placement.placement
+      }
+      setMenuPlacement((current) =>
+        isSameSelectionAgentMenuPlacement(current, next) ? current : next
+      )
+    }
+
+    measure()
+    const observer = typeof ResizeObserver === 'undefined'
+      ? null
+      : new ResizeObserver(measure)
+    observer?.observe(root)
+    observer?.observe(menu)
+    observer?.observe(documentSurface)
+    observer?.observe(previewStack)
+    documentSurface.addEventListener('scroll', measure, { passive: true })
+    window.addEventListener('resize', measure)
+    return () => {
+      observer?.disconnect()
+      documentSurface.removeEventListener('scroll', measure)
+      window.removeEventListener('resize', measure)
+    }
+  }, [isOpen, selectionKey])
 
   useEffect(() => {
     if (!isOpen || !pendingMenuFocusRef.current) return
@@ -92,6 +185,19 @@ export function DocumentSelectionAgentControl({
     setIsOpen(false)
     onAskAgent(skillId)
   }
+  const menuStyle: CSSProperties = menuPlacement
+    ? {
+        left: `${menuPlacement.left}px`,
+        right: 'auto',
+        top: `${menuPlacement.top}px`,
+        width: `${menuPlacement.width}px`,
+        maxHeight: `${menuPlacement.maxHeight}px`,
+        overflowY: 'auto'
+      }
+    : {
+        opacity: 0,
+        pointerEvents: 'none'
+      }
 
   return (
     <span
@@ -140,8 +246,10 @@ export function DocumentSelectionAgentControl({
         <span
           ref={menuRef}
           className="documentSelectionAgentMenu"
+          data-placement={menuPlacement?.placement}
           role="menu"
           aria-label={t('selection.agentSkills')}
+          style={menuStyle}
           onKeyDown={handleSelectionAgentMenuKeyDown}
         >
           <span className="documentSelectionAgentMenuHeading">
@@ -180,6 +288,24 @@ export function DocumentSelectionAgentControl({
         </span>
       ) : null}
     </span>
+  )
+}
+
+function readElementScale(clientSize: number, layoutSize: number): number {
+  return layoutSize > 0 && clientSize > 0 ? clientSize / layoutSize : 1
+}
+
+function isSameSelectionAgentMenuPlacement(
+  current: SelectionAgentMenuPlacement | null,
+  next: SelectionAgentMenuPlacement
+): boolean {
+  return Boolean(
+    current &&
+    current.left === next.left &&
+    current.top === next.top &&
+    current.width === next.width &&
+    current.maxHeight === next.maxHeight &&
+    current.placement === next.placement
   )
 }
 

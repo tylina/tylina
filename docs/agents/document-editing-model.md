@@ -429,6 +429,8 @@ pointer movement 只做本地 boxes proximity 判断，不能触发 provider。
   局部 table 文字选区保留普通格式 action，表格入口先选择该完整 range 再打开工具，完整 table selection 才只显示结构 action。
   Mermaid 等非普通文字结构可以替换格式 action，但 renderer 不能按名称或文本识别；
 - 上下文 chrome 与 Whitespace Hints 互斥；chrome 隐藏后 hint 才可按原设置恢复。
+- 选区工具条派生的菜单以当前可见 Document surface 与 page/slide 裁切区域的交集为边界；
+  水平方向夹紧，垂直空间不足时翻转或限高，不能被 sidebar、viewport 或 slide overflow 裁切。
 - 键盘打开选区“更多”菜单时聚焦首项；
   方向键、Home 与 End 在菜单内移动，Escape 关闭并回到触发按钮。
 - 不可见或正在退场的上下文 chrome 必须退出 Tab 顺序与辅助技术树；
