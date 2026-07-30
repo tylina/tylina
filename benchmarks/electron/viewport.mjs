@@ -223,27 +223,32 @@ async function exerciseSlidesArrowNavigation(client, pageCount) {
     'ArrowUp', 'ArrowDown',
     'ArrowUp', 'ArrowDown'
   ]) {
-    currentSelection = await moveSlidesCaret(
+    const move = await moveSlidesCaret(
       client,
       direction,
       currentSelection
     )
+    if (move.sourceLensReached) {
+      return createSlidesArrowNavigationResult(visitedPages, true)
+    }
+    currentSelection = move.selection
     visitedPages.add(await readSlidesPageIndexWithFocusedDocument(client))
   }
 
   if (pageCount < 2) {
-    return {
-      slidesModeArrowFocusRetained: true,
-      slidesModeArrowVisitedPages: visitedPages.size
-    }
+    return createSlidesArrowNavigationResult(visitedPages, false)
   }
 
   for (let index = 0; index < 24; index += 1) {
-    currentSelection = await moveSlidesCaret(
+    const move = await moveSlidesCaret(
       client,
       'ArrowDown',
       currentSelection
     )
+    if (move.sourceLensReached) {
+      return createSlidesArrowNavigationResult(visitedPages, true)
+    }
+    currentSelection = move.selection
     const pageIndex = await readSlidesPageIndexWithFocusedDocument(client)
     visitedPages.add(pageIndex)
     if (visitedPages.size > 1 && index >= 5) break
@@ -252,22 +257,45 @@ async function exerciseSlidesArrowNavigation(client, pageCount) {
     throw new Error('Slides arrow navigation did not cross a rendered page')
   }
 
+  return createSlidesArrowNavigationResult(visitedPages, false)
+}
+
+function createSlidesArrowNavigationResult(visitedPages, sourceLensReached) {
   return {
     slidesModeArrowFocusRetained: true,
-    slidesModeArrowVisitedPages: visitedPages.size
+    slidesModeArrowVisitedPages: visitedPages.size,
+    slidesModeArrowSourceLensReached: sourceLensReached
   }
 }
 
 async function moveSlidesCaret(client, key, selection) {
+  if (await sourceLensIsOpen(client)) {
+    await waitForSourceLensFocus(client)
+    return {
+      selection,
+      sourceLensReached: true
+    }
+  }
+
   await dispatchKey(client, {
     key,
     code: key,
     windowsVirtualKeyCode: key === 'ArrowUp' ? 38 : 40
   })
   try {
-    return await waitForCdpValue(
+    const result = await waitForCdpValue(
       client,
       `(() => {
+        const sourceLens = document.querySelector(
+          '[data-testid="source-lens"]'
+        )
+        if (
+          sourceLens instanceof HTMLElement &&
+          document.activeElement instanceof Node &&
+          sourceLens.contains(document.activeElement)
+        ) {
+          return { kind: 'source-lens' }
+        }
         const range =
           window.__tylinaBenchmark.events.at(-1)?.detail?.selectedSourceRange
         if (
@@ -279,23 +307,42 @@ async function moveSlidesCaret(client, key, selection) {
         ) {
           return null
         }
-        return { start: range.start.offset, end: range.end.offset }
+        return {
+          kind: 'selection',
+          start: range.start.offset,
+          end: range.end.offset
+        }
       })()`,
       {
         timeoutMs: 3_000,
         description: `${key} to move the real Slides caret`
       }
     )
+    return result.kind === 'source-lens'
+      ? { selection, sourceLensReached: true }
+      : {
+          selection: { start: result.start, end: result.end },
+          sourceLensReached: false
+        }
   } catch (error) {
     const diagnostic = await evaluateCdp(client, `(() => ({
       activeTag: document.activeElement?.tagName ?? null,
       activeTestId:
         document.activeElement?.getAttribute?.('data-testid') ?? null,
+      activeClassName:
+        document.activeElement?.getAttribute?.('class') ?? null,
+      activeConnected: document.activeElement?.isConnected ?? null,
+      activeOuterHtml: document.activeElement?.outerHTML?.slice(0, 240) ?? null,
       slidesPageIndex:
         document.querySelector('.documentSurface')?.dataset.slidesPageIndex ?? null,
       inputCount: document.querySelectorAll(
         'textarea[data-testid="document-input-bridge"]'
       ).length,
+      textareas: [...document.querySelectorAll('textarea')].map((textarea) => ({
+        className: textarea.className,
+        testId: textarea.dataset.testid ?? null,
+        connected: textarea.isConnected
+      })),
       keyEvents: window.__tylinaSlidesKeyEvents?.slice(-8) ?? [],
       stateEvents: window.__tylinaBenchmark.events.slice(-8).map(({ detail }) => ({
         sourceRevision: detail.sourceRevision,
@@ -317,6 +364,31 @@ async function moveSlidesCaret(client, key, selection) {
       JSON.stringify(diagnostic)
     )
   }
+}
+
+function sourceLensIsOpen(client) {
+  return evaluateCdp(
+    client,
+    `document.querySelector('[data-testid="source-lens"]') instanceof HTMLElement`
+  )
+}
+
+async function waitForSourceLensFocus(client) {
+  await waitForCdpValue(
+    client,
+    `(() => {
+      const sourceLens = document.querySelector('[data-testid="source-lens"]')
+      return (
+        sourceLens instanceof HTMLElement &&
+        document.activeElement instanceof Node &&
+        sourceLens.contains(document.activeElement)
+      )
+    })()`,
+    {
+      timeoutMs: 3_000,
+      description: 'Source Lens to retain focus during Slides arrow navigation'
+    }
+  )
 }
 
 async function readSlidesPageIndexWithFocusedDocument(client) {

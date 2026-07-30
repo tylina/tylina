@@ -305,6 +305,10 @@ export function createFixtureResult({
         [viewportSamples.slidesModeArrowVisitedPages],
         'count'
       ),
+      slidesModeArrowSourceLensReached: createValueSummary(
+        [viewportSamples.slidesModeArrowSourceLensReached ? 1 : 0],
+        'boolean'
+      ),
       inputEditorStateEvents: createValueSummary(
         insertSamples.map((sample) => sample.editorStateEvents),
         'count'

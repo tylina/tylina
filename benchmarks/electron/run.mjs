@@ -72,6 +72,7 @@ import { stopChildProcess } from './process-lifecycle.mjs'
 import {
   assertPointerDragWorkIsBounded,
   assertTextInputWorkIsBounded,
+  assertVisualLineNavigationUsed,
   drainSidecarPerformanceSamples,
   summarizeSidecarRequestCounts,
   summarizePointerDragSidecarSamples
@@ -495,7 +496,9 @@ async function measureFixture(fixture) {
       fixtureId: fixture.id,
       screenshotDirectory
     })
-    mainSidecarSamples.push(...drainSidecarPerformanceSamples(child))
+    const viewportSidecarSamples = drainSidecarPerformanceSamples(child)
+    assertVisualLineNavigationUsed(viewportSidecarSamples)
+    mainSidecarSamples.push(...viewportSidecarSamples)
     const dimensions = await evaluateCdp(client, `(() => ({
       pages: document.querySelectorAll('.typst-page').length,
       domElements: document.querySelectorAll('.typstIncrementalSvgRoot svg *').length,

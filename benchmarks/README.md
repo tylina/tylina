@@ -48,9 +48,10 @@ state, rather than treating a DOM mutation as proof that an edit succeeded.
   pending, but fails if an older artifact is published after the final matching preview;
 - pointer drag has burst, single-move, and paced variants; every variant requires bounded
   hit and selection-box requests, with settled semantic inspection at most once;
-- Slides Mode sends repeated arrows across physical pages, then requires every move to
-  change the canonical range while a visible Document, Prefix, or Lens input owner keeps
-  keyboard focus;
+- Slides Mode sends repeated arrows across physical pages. Direct rendered navigation
+  must change the canonical range and cross a page while a visible input owner keeps
+  keyboard focus. If semantic navigation reaches invisible source and opens Source Lens,
+  the focused Lens is a valid terminal handoff;
 - pointer cleanup happens after the measured action and its sidecar samples are discarded.
 
 The CDP IME scenario exercises Chromium's real composition event boundary and Tylina's

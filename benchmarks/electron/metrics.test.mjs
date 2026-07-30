@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import {
   assertPointerDragWorkIsBounded,
   assertTextInputWorkIsBounded,
+  assertVisualLineNavigationUsed,
   createActionSidecarMetrics,
   createPointerDragMetrics,
   createRequestCountMetrics,
@@ -205,6 +206,25 @@ test('drains structured sidecar samples from an Electron child log', () => {
 
   assert.equal(drainSidecarPerformanceSamples(child)[0].durationMs, 1)
   assert.equal(cleared, true)
+})
+
+test('requires Slides arrows to reach the real visual-line sidecar query', () => {
+  assert.doesNotThrow(() => assertVisualLineNavigationUsed([
+    performanceSample('documentTargetOnAdjacentVisualLine', 1, 2)
+  ]))
+  assert.throws(
+    () => assertVisualLineNavigationUsed([
+      {
+        ...performanceSample('documentTargetOnAdjacentVisualLine', 1, 2),
+        succeeded: false
+      }
+    ]),
+    /without a successful visual-line sidecar query; observed=1/
+  )
+  assert.throws(
+    () => assertVisualLineNavigationUsed([]),
+    /without a successful visual-line sidecar query; observed=0/
+  )
 })
 
 function performanceSample(queryKind, startedAtMs, completedAtMs) {

@@ -320,6 +320,16 @@ export function summarizeSidecarRequestCounts(samples) {
   return requestCounts
 }
 
+export function assertVisualLineNavigationUsed(samples) {
+  const queryKind = 'documentTargetOnAdjacentVisualLine'
+  const matchingSamples = samples.filter((sample) => sample.queryKind === queryKind)
+  if (matchingSamples.some((sample) => sample.succeeded === true)) return
+  throw new Error(
+    'Slides arrow navigation completed without a successful visual-line sidecar query; ' +
+    `observed=${matchingSamples.length}`
+  )
+}
+
 export function drainSidecarPerformanceSamples(child) {
   const samples = readSidecarPerformanceSamples(child.readLog())
   child.clearLog()

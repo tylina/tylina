@@ -49,7 +49,8 @@ export function formatElectronResultSummary(result) {
     'correctness: ' +
     `lateStalePreviewMax=${lateStalePreviewMaximum}, ` +
     `incrementalRecoveryMax=${incrementalRecoveryMaximum}, ` +
-    `slidesArrowFocus=${result.metrics.slidesModeArrowFocusRetained?.max ?? 0}`
+    `slidesArrowFocus=${result.metrics.slidesModeArrowFocusRetained?.max ?? 0}, ` +
+    `slidesArrowLens=${result.metrics.slidesModeArrowSourceLensReached?.max ?? 0}`
   )
   return lines
 }
