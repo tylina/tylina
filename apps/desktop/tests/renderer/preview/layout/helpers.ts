@@ -29,6 +29,10 @@ export function createLayoutTestPaths() {
     stylesPath: join(rendererSrcPath, 'styles.css'),
     appPath: join(rendererSrcPath, 'App.tsx'),
     appChromePath: join(rendererSrcPath, 'app/chrome.tsx'),
+    appWindowEditorEffectsPath: join(
+      rendererSrcPath,
+      'app/use-window-editor-effects.ts'
+    ),
     sourcePaneUiPath: join(rendererSrcPath, 'source-editor/pane-ui.tsx'),
     monacoSourceEditorUiPath: join(rendererSrcPath, 'source-editor/monaco/ui.tsx'),
     monacoSourceEditorLanguageProvidersPath: join(rendererSrcPath, 'source-editor/monaco/language-providers.ts'),

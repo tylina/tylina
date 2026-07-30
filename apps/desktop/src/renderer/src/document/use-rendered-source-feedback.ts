@@ -377,6 +377,10 @@ export interface DocumentRenderedPositionPreference {
   pagePoint: { x: number; y: number }
   renderGeneration: number
   sourceRevision: number
+  verticalNavigation?: {
+    origin: Omit<RenderedPosition, 'kind'>
+    preferredX: number
+  }
 }
 
 export function prioritizeRenderedPositionsForPoint({
@@ -488,6 +492,7 @@ function updateDocumentRenderedPositionPreference({
   }
 
   return {
+    ...preference,
     workspaceRootPath,
     filePath: selectedRange.filePath,
     offset: selectedRange.start.offset,
@@ -497,7 +502,22 @@ function updateDocumentRenderedPositionPreference({
       y: primaryPosition.y + primaryPosition.height / 2
     },
     renderGeneration,
-    sourceRevision
+    sourceRevision,
+    ...(preference.verticalNavigation &&
+      preference.offset === selectedRange.start.offset &&
+      preference.sourceRevision === sourceRevision
+      ? {
+          verticalNavigation: {
+            origin: {
+              pageIndex: primaryPosition.pageIndex,
+              x: primaryPosition.x,
+              y: primaryPosition.y,
+              height: primaryPosition.height
+            },
+            preferredX: preference.verticalNavigation.preferredX
+          }
+        }
+      : { verticalNavigation: undefined })
   }
 }
 

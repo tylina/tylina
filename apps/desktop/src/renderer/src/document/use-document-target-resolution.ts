@@ -33,10 +33,17 @@ import {
   type SourceLensDraft
 } from '../source-lens/model'
 import { createDocumentDeletionResolver } from './document-deletion-resolution'
+import {
+  createDocumentVisualNavigationPreference,
+  createDocumentVisualNavigationRequest,
+  type DocumentVisualNavigationRequest
+} from './document-visual-navigation'
+import type { DocumentRenderedPositionPreference } from './use-rendered-source-feedback'
 
 type DocumentTargetResolutionProvider = Pick<
   TylinaApi['documentIntelligence'],
   | 'documentTargetForSourceOffset'
+  | 'documentTargetOnAdjacentVisualLine'
   | 'labelAttachTargetForSourceOffset'
   | 'prepareSourceEdit'
   | 'renderedSelectionBoxesForSourceRange'
@@ -73,6 +80,7 @@ export function useDocumentTargetResolution({
   documentIntelligence,
   editorStateRef,
   setEditorState,
+  renderedPositionPreferenceRef,
   sourceCommands,
   hasSourceLens,
   openSourceLensDraft,
@@ -83,6 +91,7 @@ export function useDocumentTargetResolution({
   documentIntelligence: DocumentTargetResolutionProvider | undefined
   editorStateRef: MutableRefObject<EditorState>
   setEditorState: Dispatch<SetStateAction<EditorState>>
+  renderedPositionPreferenceRef?: MutableRefObject<DocumentRenderedPositionPreference | null>
   sourceCommands: DocumentSourceCommands
   hasSourceLens(): boolean
   openSourceLensDraft(triggerDraft: SourceLensDraft): void
@@ -96,6 +105,10 @@ export function useDocumentTargetResolution({
   ) => boolean
   onDocumentTargetResolved?(target: DocumentTarget | null): void
 }): DocumentTargetResolutionController {
+  const fallbackRenderedPositionPreferenceRef =
+    useRef<DocumentRenderedPositionPreference | null>(null)
+  const visualPositionPreferenceRef =
+    renderedPositionPreferenceRef ?? fallbackRenderedPositionPreferenceRef
   const commandQueueRef = useRef<Array<{
     run(onSettled: () => void): void
     cancel?(): void
@@ -291,6 +304,24 @@ export function useDocumentTargetResolution({
     granularity: DocumentMoveGranularity,
     onSettled?: () => void
   ): void {
+    const visualRequest =
+      documentIntelligence &&
+      typeof documentIntelligence.documentTargetOnAdjacentVisualLine === 'function'
+        ? createDocumentVisualNavigationRequest(
+            sourceState,
+            direction,
+            visualPositionPreferenceRef.current
+          )
+        : null
+    if (visualRequest && documentIntelligence) {
+      resolveDocumentVisualTargetMove(
+        visualRequest,
+        visualRequest.request.direction,
+        onSettled
+      )
+      return
+    }
+
     const boundaryCandidateRange = createDocumentCaretMoveTargetRange(
       sourceState,
       direction,
@@ -378,6 +409,64 @@ export function useDocumentTargetResolution({
           })
 
           return applyDocumentTargetMoveIntent(currentState, intent) ?? currentState
+        })
+      })
+      .catch(() => undefined)
+      .finally(() => onSettled?.())
+  }
+
+  function resolveDocumentVisualTargetMove(
+    visualRequest: DocumentVisualNavigationRequest,
+    direction: Extract<DocumentArrowDirection, 'up' | 'down'>,
+    onSettled?: () => void
+  ): void {
+    if (!documentIntelligence) {
+      onSettled?.()
+      return
+    }
+    const { request, request: { workspace }, previousRange } = visualRequest
+    const requestKey = createEditorCompileRequestKey(editorStateRef.current)
+
+    void documentIntelligence
+      .documentTargetOnAdjacentVisualLine(request)
+      .then((result) => {
+        if (cancelDocumentCommandForSourceLens()) return
+        const currentState = editorStateRef.current
+        if (!canApplyDocumentTargetMoveResolution(currentState, {
+          requestKey,
+          workspace,
+          previousRange
+        })) {
+          cancelPendingDocumentCommands()
+          return
+        }
+        if (!result) {
+          openDocumentPrefixForBoundaryMove?.(previousRange, direction)
+          return
+        }
+        if (openDocumentPrefixForMove?.(result.target.range, result.target)) {
+          return
+        }
+
+        onDocumentTargetResolved?.(result.target)
+        updateEditorStateSynchronously((currentState) => {
+          const nextState = applyDocumentTargetMoveIntent(
+            currentState,
+            createDocumentTargetMoveIntent({
+              candidateRange: previousRange,
+              direction,
+              target: result.target
+            })
+          ) ?? currentState
+          if (nextState !== currentState) {
+            visualPositionPreferenceRef.current =
+              createDocumentVisualNavigationPreference({
+                state: nextState,
+                workspace,
+                result
+              })
+          }
+          return nextState
         })
       })
       .catch(() => undefined)

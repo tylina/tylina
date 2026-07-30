@@ -29,6 +29,10 @@ describe('Typst preview layout CSS: workspace split', () => {
   test('renders a collapsible Typora-like workspace sidebar from the workspace model', () => {
     const appSource = readFileSync(paths.appPath, 'utf8')
     const appChromeSource = readFileSync(paths.appChromePath, 'utf8')
+    const appWindowEditorEffectsSource = readFileSync(
+      paths.appWindowEditorEffectsPath,
+      'utf8'
+    )
     const appPreferencesSource = readFileSync(paths.appPreferencesPath, 'utf8')
     const workspaceUseSessionSource = readFileSync(paths.workspaceUseSessionPath, 'utf8')
     const workspaceViewCommandsSource = readFileSync(paths.workspaceViewCommandsPath, 'utf8')
@@ -70,8 +74,11 @@ describe('Typst preview layout CSS: workspace split', () => {
     expect(appSource).not.toContain('onRequestOpenFolder')
     expect(appSource).toContain('onCreateDraft')
     expect(appChromeSource).toContain('appTitlebar')
-    expect(appSource).toContain('createWindowDocumentTitle')
-    expect(appSource).toContain('document.title = createWindowDocumentTitle(activeWorkspaceTitle)')
+    expect(appSource).toContain('useWindowEditorEffects')
+    expect(appWindowEditorEffectsSource).toContain('createWindowDocumentTitle')
+    expect(appWindowEditorEffectsSource).toContain(
+      'document.title = createWindowDocumentTitle(activeWorkspaceTitle)'
+    )
     expect(appChromeSource).toContain('data-titlebar-revealed')
     expect(appChromeSource).toContain('useAppTitlebarChrome')
     expect(appChromeSource).toContain('handleAppPointerMove')

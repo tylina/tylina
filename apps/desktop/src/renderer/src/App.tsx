@@ -8,9 +8,7 @@ import {
   canAcceptDocumentInput,
   createDocumentWhitespaceHint,
   isDocumentBlankLineInsertionPoint,
-  createRenderedEventDetail,
   createSourcePaneState,
-  emitRenderedEvent,
   setEditorMode,
   type DocumentArrowDirection,
   type EditorState
@@ -47,7 +45,7 @@ import { useHelpDocumentOpen, useWorkspaceSession } from './workspace/session-ho
 import { resolveWorkspaceSessionSurfaceKind, WorkspaceSessionRestoringSurface } from './workspace/session-surface'
 import { WorkspaceNoMainDocumentSurface, type ActiveWhitespaceHintDisplay } from './document/preview-pane'
 import { DocumentPane } from './document/document-pane'
-import { createWindowDocumentTitle, DocumentChromeSurface } from './app/chrome'
+import { DocumentChromeSurface } from './app/chrome'
 import { EditorAvailabilityNotices } from './app/editor-availability-notices'
 import { useWhitespaceHintDisplay } from './app/whitespace-hints'
 import { useDocumentBlockControlMode } from './app/document-block-controls'
@@ -68,6 +66,7 @@ import { useInitialCompileFailureSplit } from './workspace/use-initial-compile-f
 import { useWorkspaceViewCommands } from './workspace/use-workspace-view-commands'
 import { useWorkspaceFileMenu } from './workspace/use-workspace-file-menu'
 import { useApplicationLifecycle } from './workspace/use-application-lifecycle'
+import { useWindowEditorEffects } from './app/use-window-editor-effects'
 import { WorkspaceSaveNotice } from './workspace/save-notice'
 import { createWorkspaceSaveIssueMessage } from './workspace/save-issue-message'
 import { useDocumentPrefixArea } from './document/prefix-area/use-prefix-area'
@@ -625,6 +624,7 @@ export function App({
     documentIntelligence,
     editorStateRef,
     setEditorState,
+    renderedPositionPreferenceRef,
     sourceCommands: documentSourceCommandsRef.current,
     hasSourceLens: () => Boolean(
       sourceLensDraftRef.current || documentSelectionActivationRequestRef.current
@@ -644,25 +644,11 @@ export function App({
   } = documentTargetResolution
   resolveDocumentTargetMoveFromStateRef.current = resolveDocumentTargetMoveFromState
   const insertMarkup = useInsertMarkupAction({
-    editorStateRef,
-    sourceLensDraftRef,
-    documentSourceCommandsRef
+    editorStateRef, sourceLensDraftRef, documentSourceCommandsRef
   })
-  useEffect(() => {
-    document.title = createWindowDocumentTitle(activeWorkspaceTitle)
-  }, [activeWorkspaceTitle])
-  useEffect(() => {
-    if (!templateGallery) {
-      return
-    }
-    return templateGallery.onShowBrowser((payload) => {
-      setTemplateGalleryInitialSelectedSpec(payload?.spec ?? null)
-      setIsTemplateGalleryOpen(true)
-    })
-  }, [templateGallery])
-  useEffect(() => {
-    emitRenderedEvent(window, createRenderedEventDetail(editorState))
-  }, [editorState])
+  useWindowEditorEffects({
+    activeWorkspaceTitle, editorState, templateGallery, setTemplateGalleryInitialSelectedSpec, setIsTemplateGalleryOpen
+  })
   const documentRenderedFeedback = useDocumentRenderedFeedbackMapping({
     documentIntelligence,
     editorState,
