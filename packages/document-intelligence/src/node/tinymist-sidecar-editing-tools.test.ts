@@ -517,6 +517,23 @@ describe('Tinymist sidecar editing tools', () => {
         selectionStartOffset: '- item\n- '.length,
         selectionEndOffset: '- item\n- '.length
       })
+      const rawSource = '#box[\n  ```typ\n    let value = 1\n\n\n  ```\n]\n'
+      const rawEnterStart = rawSource.indexOf('\n\n\n')
+      await expect(client.prepareSourceCommand({
+        workspace,
+        source: rawSource,
+        startOffset: rawEnterStart,
+        endOffset: rawEnterStart + 2,
+        command: 'continueList'
+      })).resolves.toEqual({
+        edits: [{
+          startOffset: rawEnterStart,
+          endOffset: rawEnterStart + 2,
+          replacement: '\n    '
+        }],
+        selectionStartOffset: rawEnterStart + '\n    '.length,
+        selectionEndOffset: rawEnterStart + '\n    '.length
+      })
       const paragraphTermSource = '/ term: description\n\n'
       const paragraphTermStart = '/ term: description'.length
       await expect(client.prepareSourceCommand({

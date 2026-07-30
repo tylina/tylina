@@ -9,6 +9,7 @@ import type {
   DocumentLinkTarget,
   DocumentProgressiveInput,
   DocumentReuseItem,
+  DocumentSelectionLadderRange,
   DocumentSetupModel,
   PackagePrefixModel,
   DocumentTarget,
@@ -441,7 +442,7 @@ export interface TylinaApi {
     ): Promise<RenderedSelectionBox[][]>
     selectionLadderForSourceRange(
       request: SelectionLadderForSourceRangeRequest
-    ): Promise<SourceRange[]>
+    ): Promise<DocumentSelectionLadderRange[]>
     documentTargetForSourceOffset(
       request: DocumentTargetForSourceOffsetRequest
     ): Promise<DocumentTarget | null>

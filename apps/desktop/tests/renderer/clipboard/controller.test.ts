@@ -11,6 +11,7 @@ import {
 import type { DocumentSourceCommands } from '../../../src/renderer/src/editor/source-repository/document-source-commands'
 import { registerMonacoCommandTarget } from '../../../src/renderer/src/source-editor/monaco/active-editor-command'
 import { TYLINA_TYPST_SOURCE_MIME } from '../../../src/shared/clipboard'
+import { registerDocumentSelectionClipboardProjection } from '../../../src/renderer/src/editor/selection-clipboard-projection'
 
 const documentIntelligence = {
   prepareMarkdownPaste: vi.fn(),
@@ -38,6 +39,35 @@ describe('editor clipboard controller', () => {
     expect(event.values.get('text/plain')).toBe('*selected*')
     expect(event.values.get(TYLINA_TYPST_SOURCE_MIME)).toBe('*selected*')
     expect(event.preventDefault).toHaveBeenCalledOnce()
+  })
+
+  test('copies provider-projected Raw text while retaining exact Typst source', () => {
+    const source = '#box[\n  ```typ\n  let value = 1\n    value + 1\n  ```\n]\n'
+    const start = source.indexOf('let value')
+    const end = source.indexOf('value + 1') + 'value + 1'.length
+    const range = createSourceRangeForSelection({
+      source,
+      mainFilePath: '/untitled/main.typ',
+      selection: { start, end }
+    })!
+    const exactSource = source.slice(start, end)
+    registerDocumentSelectionClipboardProjection(
+      range,
+      exactSource,
+      'let value = 1\n  value + 1'
+    )
+    const state = applySelectedSourceRange(createInitialEditorState(source), range)
+    const controller = createEditorClipboardController({
+      editorState: () => state,
+      sourceCommands: {} as DocumentSourceCommands,
+      hasActiveSourceLens: () => false,
+      documentIntelligence
+    })
+    const event = createClipboardEvent('documentSurface')
+
+    expect(controller.handleCopyCapture(event)).toBe(true)
+    expect(event.values.get('text/plain')).toBe('let value = 1\n  value + 1')
+    expect(event.values.get(TYLINA_TYPST_SOURCE_MIME)).toBe(exactSource)
   })
 
   test('converts lossless semantic HTML through Markdown and the provider', async () => {

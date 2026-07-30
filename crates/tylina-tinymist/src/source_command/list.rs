@@ -1,6 +1,6 @@
 use std::ops::Range;
 
-use typst::syntax::{LinkedNode, Side, Source, SyntaxKind};
+use typst::syntax::{LinkedNode, Side, Source, SyntaxKind, ast};
 
 use crate::SourceCommandPlan;
 
@@ -11,11 +11,14 @@ pub(super) fn continue_list(source: &str, selection: Range<usize>) -> Option<Sou
     let parsed = Source::detached(source);
     let root = LinkedNode::new(parsed.root());
     let leaf = root.leaf_at(enter.item_probe(), Side::Before)?;
+    if is_inside_block_raw(&leaf, &enter) {
+        return continue_plain_indentation(source, enter, true);
+    }
     if let Some(item) = list_item_at_enter_boundary(&leaf) {
         return continue_item(source, enter, item);
     }
 
-    continue_plain_indentation(source, enter)
+    continue_plain_indentation(source, enter, false)
 }
 
 struct EnterRange {
@@ -124,8 +127,7 @@ fn continue_item(
             Some((
                 &source[line_start..marker.range().start],
                 continuation,
-                marker.kind() == SyntaxKind::EnumMarker
-                    && marker.get().leaf_text() != "+",
+                marker.kind() == SyntaxKind::EnumMarker && marker.get().leaf_text() != "+",
             ))
         });
         return exit_or_outdent_empty_item(
@@ -287,8 +289,36 @@ fn parent_list_item<'a>(item: &LinkedNode<'a>) -> Option<LinkedNode<'a>> {
     None
 }
 
-fn continue_plain_indentation(source: &str, enter: EnterRange) -> Option<SourceCommandPlan> {
-    if enter.expanded && source.get(enter.edit.clone()) != Some("\n") {
+fn is_inside_block_raw(leaf: &LinkedNode<'_>, enter: &EnterRange) -> bool {
+    let mut current = Some(leaf.clone());
+    while let Some(candidate) = current {
+        if candidate.kind() == SyntaxKind::Raw
+            && candidate
+                .get()
+                .cast::<ast::Raw>()
+                .is_some_and(|raw| raw.block())
+        {
+            let range = candidate.range();
+            return range.start < enter.edit.start && enter.edit.end < range.end;
+        }
+        current = candidate.parent().cloned();
+    }
+    false
+}
+
+fn continue_plain_indentation(
+    source: &str,
+    enter: EnterRange,
+    normalize_paragraph_break: bool,
+) -> Option<SourceCommandPlan> {
+    let inserted_break = enter
+        .expanded
+        .then(|| source.get(enter.edit.clone()))
+        .flatten();
+    if enter.expanded
+        && inserted_break != Some("\n")
+        && !(normalize_paragraph_break && inserted_break == Some("\n\n"))
+    {
         return None;
     }
     let previous_line_end = if enter.expanded {
@@ -309,7 +339,7 @@ fn continue_plain_indentation(source: &str, enter: EnterRange) -> Option<SourceC
     } else {
         &source[enter.edit.clone()]
     };
-    if indentation == current_indentation {
+    if indentation == current_indentation && inserted_break != Some("\n\n") {
         return None;
     }
     let replacement = format!("{}{indentation}", enter.prefix());

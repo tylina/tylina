@@ -15,7 +15,6 @@ import type { DocumentPlannedInputController } from '../document/use-document-pl
 import type { DocumentTargetResolutionController } from '../document/use-document-target-resolution'
 import type { useSourceDocumentMirrorFeedback } from '../document/use-rendered-source-feedback'
 import {
-  applyDocumentSelectAll,
   type EditorState,
   type SourceSelection
 } from '../editor/state'
@@ -75,7 +74,7 @@ interface UseAppEditorRoutingOptions {
 export function useAppEditorRouting(options: UseAppEditorRoutingOptions) {
   const selectionLadderController = createDocumentSelectionLadderController({
     api: options.documentIntelligence,
-    state: options.editorState,
+    getState: () => options.editorStateRef.current,
     setState: options.setEditorState
   })
 
@@ -89,7 +88,7 @@ export function useAppEditorRouting(options: UseAppEditorRoutingOptions) {
         (options.sourceLens.active() || state.activeEditingSurface !== 'document') &&
         selectAllInActiveMonacoEditor()
       ) return
-      options.setEditorState(applyDocumentSelectAll)
+      selectionLadderController.selectAll()
     },
     onTogglePrefixArea: options.onTogglePrefixArea,
     onInsertMarkup: options.onInsertMarkup,
@@ -138,7 +137,7 @@ export function useAppEditorRouting(options: UseAppEditorRoutingOptions) {
       sourceLens: options.sourceLens,
       expandSelection: selectionLadderController.expand,
       shrinkSelection: selectionLadderController.shrink,
-      selectAll: () => options.setEditorState(applyDocumentSelectAll)
+      selectAll: selectionLadderController.selectAll
     })
   }
 

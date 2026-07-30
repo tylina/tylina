@@ -46,6 +46,11 @@ export interface SourceRange {
   end: SourcePosition
 }
 
+export interface DocumentSelectionLadderRange extends SourceRange {
+  /** Semantic plain text for external copy; the selected Typst source remains canonical. */
+  clipboardText?: string
+}
+
 export const DOCUMENT_NODE_KINDS = [
   'heading',
   'paragraph',

@@ -752,6 +752,39 @@ describe('Tinymist sidecar rendered mapping and packages', () => {
     }
   }, 60_000)
 
+  test('returns Raw content before its fences with semantic clipboard indentation', async () => {
+    const source = '#box[\n  ```typ\n  let value = 1\n    value + 1\n  ```\n]\n'
+    const contentStart = source.indexOf('let value')
+    const contentEnd = source.indexOf('value + 1') + 'value + 1'.length
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: { [mainFilePath]: source }
+    })
+    const client = createTinymistSidecarClient({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const ranges = await client.selectionLadderForSourceRange({
+        workspace,
+        filePath: mainFilePath,
+        startOffset: source.indexOf('value = 1'),
+        endOffset: source.indexOf('value = 1')
+      })
+
+      expect(ranges[0]).toMatchObject({
+        start: { offset: contentStart },
+        end: { offset: contentEnd },
+        clipboardText: 'let value = 1\n  value + 1'
+      })
+    } finally {
+      client.dispose()
+    }
+  }, 60_000)
+
   test('returns selection ladder ranges from mixed caption text to a bounded figure call', async () => {
     const source =
       '#set page(width: 260pt, height: 180pt, margin: 20pt)\n#figure(\n  rect(width: 40pt, height: 20pt),\n  caption: [图注 English mixed],\n)\nAfter figure.\n'

@@ -3,7 +3,7 @@ use std::ops::Range;
 use tinymist_std::typst::TypstDocument;
 use typst::{
     layout::{Abs, Frame, FrameItem, Point, Size},
-    syntax::{FileId, LinkedNode, Side, Source, Span},
+    syntax::{FileId, LinkedNode, Side, Source, Span, SyntaxKind, ast},
     visualize::Geometry,
 };
 
@@ -22,6 +22,12 @@ pub(crate) struct RenderedBounds {
     pub(crate) min_y: f64,
     pub(crate) max_x: f64,
     pub(crate) max_y: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct SourceSelectionLadderRange {
+    pub(crate) range: Range<usize>,
+    pub(crate) clipboard_text: Option<String>,
 }
 
 impl RenderedBounds {
@@ -146,7 +152,7 @@ pub(crate) fn selection_ladder_ranges_for_source_range(
     source: &Source,
     start_offset: usize,
     end_offset: usize,
-) -> Vec<Range<usize>> {
+) -> Vec<SourceSelectionLadderRange> {
     let source_len = source.text().len();
     let selection = normalize_source_range(start_offset, end_offset, source_len);
     let root = LinkedNode::new(source.root());
@@ -157,24 +163,107 @@ pub(crate) fn selection_ladder_ranges_for_source_range(
         return Vec::new();
     };
 
+    let raw_block = block_raw_ancestor(&node);
     let mut ranges = Vec::new();
-    let mut current = Some(node);
+    if let Some(raw_node) = raw_block.as_ref()
+        && let Some(content) = raw_block_content_selection(raw_node)
+        && should_include_selection_ladder_range(&content.range, &selection)
+    {
+        ranges.push(content);
+    }
+
+    let mut current = raw_block.or(Some(node));
     while let Some(current_node) = current {
         let range = source_range_with_leading_code_marker(source.text(), current_node.range());
         if should_include_selection_ladder_range(&range, &selection) {
-            ranges.push(range);
+            ranges.push(SourceSelectionLadderRange {
+                range,
+                clipboard_text: None,
+            });
         }
         current = current_node.parent().cloned();
     }
 
+    ranges.sort_by(|left, right| {
+        left.range
+            .len()
+            .cmp(&right.range.len())
+            .then_with(|| left.range.start.cmp(&right.range.start))
+            .then_with(|| left.range.end.cmp(&right.range.end))
+    });
+    ranges.dedup_by(|left, right| {
+        left.range.start == right.range.start && left.range.end == right.range.end
+    });
+    ranges
+}
+
+fn selection_fallback_ranges_for_source_range(
+    source: &Source,
+    start_offset: usize,
+    end_offset: usize,
+) -> Vec<Range<usize>> {
+    let selection = normalize_source_range(start_offset, end_offset, source.text().len());
+    let root = LinkedNode::new(source.root());
+    let probe_offset = selection_probe_offset(source.text(), &selection);
+    let Some(node) =
+        selection_ladder_leaf_at(&root, probe_offset, selection.start == selection.end)
+    else {
+        return Vec::new();
+    };
+
+    let mut ranges = Vec::new();
+    let mut current = Some(node);
+    while let Some(candidate) = current {
+        let range = source_range_with_leading_code_marker(source.text(), candidate.range());
+        if should_include_selection_ladder_range(&range, &selection) {
+            ranges.push(range);
+        }
+        current = candidate.parent().cloned();
+    }
     ranges.sort_by(|left, right| {
         left.len()
             .cmp(&right.len())
             .then_with(|| left.start.cmp(&right.start))
             .then_with(|| left.end.cmp(&right.end))
     });
-    ranges.dedup_by(|left, right| left.start == right.start && left.end == right.end);
+    ranges.dedup();
     ranges
+}
+
+fn block_raw_ancestor<'a>(node: &LinkedNode<'a>) -> Option<LinkedNode<'a>> {
+    let mut current = Some(node.clone());
+    while let Some(candidate) = current {
+        if candidate.kind() == SyntaxKind::Raw
+            && candidate
+                .get()
+                .cast::<ast::Raw>()
+                .is_some_and(|raw| raw.block())
+        {
+            return Some(candidate);
+        }
+        current = candidate.parent().cloned();
+    }
+    None
+}
+
+fn raw_block_content_selection(raw_node: &LinkedNode<'_>) -> Option<SourceSelectionLadderRange> {
+    raw_node.get().cast::<ast::Raw>()?;
+    let lines = raw_node
+        .children()
+        .filter(|child| child.kind() == SyntaxKind::Text)
+        .collect::<Vec<_>>();
+    let first = lines.first()?.range();
+    let last = lines.last()?.range();
+    let clipboard_text = lines
+        .iter()
+        .map(|line| line.get().leaf_text().as_str())
+        .collect::<Vec<_>>()
+        .join("\n");
+
+    Some(SourceSelectionLadderRange {
+        range: first.start..last.end,
+        clipboard_text: Some(clipboard_text),
+    })
 }
 
 fn selection_ladder_leaf_at<'a>(
@@ -217,7 +306,8 @@ pub(crate) fn rendered_selection_boxes_for_source_range(
     if range.start == range.end {
         return Vec::new();
     }
-    let fallback_ranges = selection_ladder_ranges_for_source_range(source, range.start, range.end);
+    let fallback_ranges =
+        selection_fallback_ranges_for_source_range(source, range.start, range.end);
     let page_filter = rendered_coverage.page_filter(&range);
     let pages = paged_doc.pages();
 

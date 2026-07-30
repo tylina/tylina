@@ -314,6 +314,40 @@ fn preserves_plain_source_indentation_after_enter() {
 }
 
 #[test]
+fn raw_block_enter_uses_a_single_line_break_and_preserves_source_indentation() {
+    for inserted_break in ["\n", "\n\n"] {
+        let source = format!("#box[\n  ```typ\n    let value = 1{inserted_break}\n  ```\n]\n");
+        let start = source.find("let value = 1").unwrap() + "let value = 1".len();
+        let plan = prepare_source_command(
+            &source,
+            start,
+            start + inserted_break.len(),
+            SourceCommandKind::ContinueList,
+        )
+        .unwrap()
+        .unwrap_or_else(|| panic!("missing raw indentation plan for {inserted_break:?}"));
+        let expected = "#box[\n  ```typ\n    let value = 1\n    \n  ```\n]\n";
+
+        assert_eq!(apply(&source, &plan), expected);
+        assert_eq!(
+            plan.selection_start_offset,
+            expected.find("\n    \n").unwrap() + "\n    ".len(),
+        );
+        assert_eq!(plan.selection_end_offset, plan.selection_start_offset);
+    }
+}
+
+#[test]
+fn paragraph_enter_outside_raw_keeps_the_document_paragraph_break() {
+    let source = "Paragraph\n\n\nNext";
+    let start = "Paragraph".len();
+    let plan =
+        prepare_source_command(source, start, start + 2, SourceCommandKind::ContinueList).unwrap();
+
+    assert!(plan.is_none());
+}
+
+#[test]
 fn a_second_enter_removes_an_empty_list_item() {
     for (source, expected) in [("- item\n- \n", "- item\n\n"), ("- \n", "\n")] {
         let plan = prepare_source_command(

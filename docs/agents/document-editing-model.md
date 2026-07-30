@@ -582,8 +582,11 @@ Prefix Area 在末端按 Right 或末行按 Down 回到第一个 Document target
 
 Document selection 有两套互补机制:
 
-`Cmd/Ctrl+A` 在 Document 中选择当前 active file 的完整 canonical source，
-多文件 workspace 不得因此选中其它文件。
+`Cmd/Ctrl+A` 在 Document 中使用两级 select-all。第一次从当前 caret/selection 请求 provider 的最小外层语义编辑单元；
+普通正文得到完整段落，fenced Raw 得到不含 opening/closing fence 与语言 tag 的完整内容区。
+第二次直接选择当前 active file 的完整 canonical source，多文件 workspace 不得因此选中其它文件。
+第一次 provider request 尚未返回时连续按两次，也必须合并成最终的文件全选，不能因 React render 或异步结果只停在第一层。
+provider 不可用或没有可证明的局部范围时，文件范围是唯一安全的 select-all 层。
 Source、Prefix 与 Lens 由所属 Monaco model 全选；普通输入框仍保留原生全选。
 
 ### 文本扩选
@@ -613,7 +616,9 @@ Selection ladder 使用 provider parent ranges 扩大/缩小语义范围。当�
 它还需要鼠标或菜单中的可发现入口。Ladder history 保存 provider range chain，不从 source 字符串重算。
 
 Copy、Cut、Delete、Lens 和 Split 定位都作用于当前 source-backed range。
-Clipboard 默认只读 source range 的 `text/plain`，不读 SVG DOM selection。
+Clipboard 不读 SVG DOM selection。普通 selection 的 `text/plain` 与 Tylina Typst MIME 都来自 exact source range。
+provider 为 fenced Raw 内容层返回语义复制投影时，外部 `text/plain` 使用 Typst AST 已去公共缩进的 Raw lines；
+Tylina Typst MIME 仍保留 exact selected source，保证应用内 Cut/Paste 无损往返。
 
 ## Backspace 与 Delete
 
@@ -706,6 +711,9 @@ Enter 的字符输入始终先同步进入 canonical source/Monaco。
 Source 与 Prefix 先执行 Monaco 原生换行和缩进；
 Document 先按偏好提交换行。默认段落 Enter 提交的 exact `\n\n` range 由 provider 用真实 Typst AST
 确认 list/enum/term 上下文，再收口为单换行、缩进和下一项 marker。
+若 exact caret 位于 provider 确认的 fenced Raw 内容区，普通 Enter 不建立 Typst 段落：
+无论偏好先同步提交 `\n` 还是 `\n\n`，provider 都收口为一个换行并复制上一 source 行的完整空格/Tab 前缀。
+该缩进包含 Raw 所在容器的结构缩进和代码自身相对缩进；renderer 不扫描 fence 或语言 tag。
 provider pending 时以 tracked source boundary 重放最新 source 计划，
 后续普通输入不得等待、丢失或被 marker 覆盖。
 同步换行与随后成功的 provider 收口必须属于同一个 Enter history boundary；
@@ -1022,6 +1030,8 @@ Anchor active、lens active、Split-right Document 和慢编译期间都要覆�
 
 - Document、Source、Prefix 与 Lens 的普通 Copy/Cut 都复制 exact active source selection；
   系统 `text/plain` 保证其它应用可用，Tylina 自定义 MIME 只用于无损识别自己的 Typst source。
+  唯一的显示投影例外是 provider-backed fenced Raw 内容层：
+  `text/plain` 使用 Typst AST 的 Raw lines 去掉公共结构缩进，自定义 Typst MIME 仍写 exact source selection。
   Collapsed Source caret 仍交给 Monaco 原生 copy-line 行为，Document collapsed caret 不伪造 selection。
 - Document 普通 Paste 的优先级固定为 Tylina Typst MIME、代码编辑器 MIME、可无损转换的语义化 HTML、`text/plain`。`vscode-editor-data` /
   `application/vnd.code.copymetadata` 明确表示源码复制并强制采用 plain source；单独的 `<br>` 或着色 `div/span` 也不构成 rich HTML。

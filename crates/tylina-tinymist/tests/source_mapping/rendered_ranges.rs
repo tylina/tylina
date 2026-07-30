@@ -189,3 +189,41 @@ fn suggests_selection_ladder_from_code_expression_caret_to_call_range() {
         "selection ladder should include the complete code expression range with #, not only the function call body or whole document: {ranges:?}",
     );
 }
+
+#[test]
+fn raw_block_selection_starts_with_dedented_content_without_fences() {
+    let source = "#box[\n  ```typ\n  let value = 1\n    value + 1\n  ```\n]\n";
+    let caret = source.find("value = 1").expect("fixture has raw content");
+    let content_start = source.find("let value").unwrap();
+    let content_end = source.find("value + 1").unwrap() + "value + 1".len();
+    let raw_start = source.find("```typ").unwrap();
+    let raw_end = source.rfind("```").unwrap() + "```".len();
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let ranges = snapshot
+        .selection_ladder_for_source_range(MAIN_FILE, caret, caret)
+        .expect("selection ladder request should run");
+    let first = ranges
+        .first()
+        .expect("raw content should have a selection range");
+
+    assert_eq!(first.start.offset, content_start);
+    assert_eq!(first.end.offset, content_end);
+    assert_eq!(
+        &source[first.start.offset..first.end.offset],
+        "let value = 1\n    value + 1",
+    );
+    assert_eq!(
+        first.clipboard_text.as_deref(),
+        Some("let value = 1\n  value + 1"),
+    );
+    assert!(
+        ranges.iter().any(|range| {
+            range.start.offset == raw_start
+                && range.end.offset == raw_end
+                && range.clipboard_text.is_none()
+        }),
+        "the structural ladder should still include the complete Raw node: {ranges:?}",
+    );
+}

@@ -359,7 +359,7 @@ impl CompiledMappingSnapshot {
         file_path: impl AsRef<Path>,
         start_offset: usize,
         end_offset: usize,
-    ) -> Result<Vec<SourceRange>, SourceMappingError> {
+    ) -> Result<Vec<DocumentSelectionLadderRange>, SourceMappingError> {
         let world = self.artifact.world();
         let source = world
             .source_by_path(file_path.as_ref())
@@ -367,11 +367,13 @@ impl CompiledMappingSnapshot {
         let file_path = self.path_for_id(source.id())?;
 
         let mut ranges = Vec::new();
-        for range in selection_ladder_ranges_for_source_range(&source, start_offset, end_offset) {
-            ranges.push(SourceRange {
+        for candidate in selection_ladder_ranges_for_source_range(&source, start_offset, end_offset)
+        {
+            ranges.push(DocumentSelectionLadderRange {
                 file_path: file_path.clone(),
-                start: position_for_offset(&source, &file_path, range.start)?,
-                end: position_for_offset(&source, &file_path, range.end)?,
+                start: position_for_offset(&source, &file_path, candidate.range.start)?,
+                end: position_for_offset(&source, &file_path, candidate.range.end)?,
+                clipboard_text: candidate.clipboard_text,
             });
         }
 

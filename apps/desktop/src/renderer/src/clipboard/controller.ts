@@ -16,6 +16,7 @@ import {
 import type { DocumentSourceCommands } from '../editor/source-repository/document-source-commands'
 import type { MonacoWorkspaceSourceRepository } from '../editor/source-repository/monaco-workspace-source-repository'
 import { isSameSourceRange } from '../editor/source-range'
+import { readDocumentSelectionClipboardProjection } from '../editor/selection-clipboard-projection'
 import {
   applyTextEditToActiveMonacoEditor,
   readActiveMonacoCommandSelection,
@@ -49,6 +50,7 @@ type ClipboardSurface = 'document' | 'source' | 'prefix' | 'lens'
 interface EditorClipboardSelection {
   surface: ClipboardSurface
   text: string
+  plainText?: string
   monaco?: ActiveMonacoCommandSelection
 }
 
@@ -95,7 +97,7 @@ export function createEditorClipboardController({
 
     event.preventDefault()
     event.stopPropagation()
-    writeTypstSourceToClipboard(event.clipboardData, selection.text)
+    writeTypstSourceToClipboard(event.clipboardData, selection.text, selection.plainText)
     if (cut) applyCut(selection, sourceCommands)
     return true
   }
@@ -852,7 +854,16 @@ function readClipboardSelection({
       workspace: state.workspace,
       selectedSourceRange: state.selectedSourceRange
     })
-    return text ? { surface, text } : null
+    if (!text || !state.selectedSourceRange) return null
+    const plainText = readDocumentSelectionClipboardProjection(
+      state.selectedSourceRange,
+      text
+    )
+    return {
+      surface,
+      text,
+      ...(plainText !== null ? { plainText } : {})
+    }
   }
 
   const monaco = readActiveMonacoCommandSelection()

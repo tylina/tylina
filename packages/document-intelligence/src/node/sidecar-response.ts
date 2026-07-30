@@ -8,6 +8,7 @@ import type {
   DocumentNode,
   DocumentReuseItem,
   DocumentLinkTarget,
+  DocumentSelectionLadderRange,
   LinkEditorInspection,
   DocumentTarget,
   IncrementalSvgFrame,
@@ -768,16 +769,27 @@ const DOCUMENT_FUNCTION_ARGUMENT_KINDS = new Set<DocumentFunctionArgumentKind>([
   'content'
 ])
 
-export function convertSourceRangesResponse(
+export function convertSelectionLadderRangesResponse(
   workspace: WorkspaceState,
   response: unknown
-): SourceRange[] {
+): DocumentSelectionLadderRange[] {
   if (!isRecord(response) || !Array.isArray(response.ranges)) {
     throw new Error('Tinymist sidecar response did not include source ranges')
   }
-  return (response.ranges as SourceRange[]).map((range) =>
-    convertSourceRangeFromUtf8Offsets(workspace, range)
-  )
+  return response.ranges.map((value) => {
+    if (
+      !isRecord(value) ||
+      (value.clipboardText !== undefined && typeof value.clipboardText !== 'string')
+    ) {
+      throw new Error('Tinymist sidecar returned an invalid selection ladder range')
+    }
+    return {
+      ...convertSourceRangeFromUtf8Offsets(workspace, value as unknown as SourceRange),
+      ...(typeof value.clipboardText === 'string'
+        ? { clipboardText: value.clipboardText }
+        : {})
+    }
+  })
 }
 
 export function expectRenderedSvgPages(response: unknown): RenderedSvgPage[] {

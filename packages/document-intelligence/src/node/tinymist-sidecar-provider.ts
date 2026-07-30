@@ -5,6 +5,7 @@ import type {
   DocumentLinkTarget,
   DocumentNode,
   DocumentReuseItem,
+  DocumentSelectionLadderRange,
   DocumentTarget,
   DocumentTargetContext,
   DocumentVisualTarget,
@@ -57,7 +58,7 @@ import {
   convertDocumentTargetResponse,
   convertSourceCommandPlanResponse,
   convertSourceRangeResponse,
-  convertSourceRangesResponse,
+  convertSelectionLadderRangesResponse,
   expectBibliographyEntries,
   expectContentPastePlan,
   expectDocumentLinkTarget,
@@ -209,7 +210,9 @@ export interface TinymistSidecarProvider extends DocumentIntelligenceProvider {
   renderedSelectionBoxesForSourceRanges(request: {
     ranges: SourceRangeRequest[]
   }): Promise<RenderedSelectionBox[][]>
-  selectionLadderForSourceRange(request: SourceRangeRequest): Promise<SourceRange[]>
+  selectionLadderForSourceRange(
+    request: SourceRangeRequest
+  ): Promise<DocumentSelectionLadderRange[]>
 }
 
 export interface TinymistSidecarClient {
@@ -356,7 +359,7 @@ export interface TinymistSidecarClient {
     filePath: string
     startOffset: number
     endOffset: number
-  }): Promise<SourceRange[]>
+  }): Promise<DocumentSelectionLadderRange[]>
   dispose(): void
 }
 
@@ -645,7 +648,7 @@ export function createTinymistSidecarProvider(
         endOffset: request.endOffset
       })
 
-      return convertSourceRangesResponse(options.workspace, response)
+      return convertSelectionLadderRangesResponse(options.workspace, response)
     }
   }
 }
@@ -995,7 +998,7 @@ export function createTinymistSidecarClient(
         endOffset
       })
 
-      return convertSourceRangesResponse(workspace, response)
+      return convertSelectionLadderRangesResponse(workspace, response)
     },
 
     dispose() {

@@ -8,6 +8,7 @@ import type {
   DocumentLinkTarget,
   DocumentNode,
   DocumentReuseItem,
+  DocumentSelectionLadderRange,
   DocumentTarget,
   DocumentVisualTarget,
   LinkEditorInspection,
@@ -163,7 +164,7 @@ export interface DocumentIntelligenceService {
   ): Promise<RenderedSelectionBox[][]>
   selectionLadderForSourceRange(
     request: SelectionLadderForSourceRangeRequest
-  ): Promise<SourceRange[]>
+  ): Promise<DocumentSelectionLadderRange[]>
   documentTargetForSourceOffset(
     request: DocumentTargetForSourceOffsetRequest
   ): Promise<DocumentTarget | null>

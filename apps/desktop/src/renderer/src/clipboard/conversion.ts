@@ -57,12 +57,16 @@ export function createEditorClipboardPayload(data: DataTransfer): EditorClipboar
   }
 }
 
-export function writeTypstSourceToClipboard(data: DataTransfer, source: string): void {
-  data.setData('text/plain', source)
+export function writeTypstSourceToClipboard(
+  data: DataTransfer,
+  source: string,
+  plainText = source
+): void {
+  data.setData('text/plain', plainText)
   try {
     data.setData(TYLINA_TYPST_SOURCE_MIME, source)
   } catch {
-    // Some platform clipboards reject custom MIME data. text/plain remains canonical and safe.
+    // Some platform clipboards reject custom MIME data. text/plain remains usable externally.
   }
 }
 

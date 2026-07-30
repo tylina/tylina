@@ -3,13 +3,14 @@ use serde_json::Value;
 use tylina_tinymist::{
     BibliographyEntry, ContentPastePlan, DocumentContext, DocumentFunctionArgumentMutation,
     DocumentLinkTarget, DocumentNode, DocumentNodeHierarchyDirection, DocumentNodeMovePosition,
-    DocumentProgressiveInput, DocumentReuseItem, DocumentSetupModel, DocumentTarget,
-    DocumentTargetContext, DocumentTargetDirection, DocumentVisualTarget, LinkEditorInspection,
-    LinkEditorModel, MarkdownPastePlan, MathConversionMode, MathPlacement, MermaidEditorInspection,
-    MermaidEditorModel, PackagePrefixModel, PagePoint, RenderedPageSummary, RenderedPngOverview,
-    RenderedPngPage, RenderedSelectionBox, RenderedSvgPage, RenderedVisualNavigationOrigin,
-    SourceCommandKind, SourceCommandPlan, SourceEditPlan, SourceRange, TableEditorInspection,
-    TableEditorModel, TheorionBlockKind, TheorionVariant, WorkspaceValidation,
+    DocumentProgressiveInput, DocumentReuseItem, DocumentSelectionLadderRange, DocumentSetupModel,
+    DocumentTarget, DocumentTargetContext, DocumentTargetDirection, DocumentVisualTarget,
+    LinkEditorInspection, LinkEditorModel, MarkdownPastePlan, MathConversionMode, MathPlacement,
+    MermaidEditorInspection, MermaidEditorModel, PackagePrefixModel, PagePoint,
+    RenderedPageSummary, RenderedPngOverview, RenderedPngPage, RenderedSelectionBox,
+    RenderedSvgPage, RenderedVisualNavigationOrigin, SourceCommandKind, SourceCommandPlan,
+    SourceEditPlan, SourceRange, TableEditorInspection, TableEditorModel, TheorionBlockKind,
+    TheorionVariant, WorkspaceValidation,
 };
 
 #[derive(Debug, Deserialize)]
@@ -495,7 +496,7 @@ pub(crate) enum SidecarResponse {
         box_groups: Vec<Vec<RenderedSelectionBox>>,
     },
     SourceRanges {
-        ranges: Vec<SourceRange>,
+        ranges: Vec<DocumentSelectionLadderRange>,
     },
     SourceRange {
         range: Option<SourceRange>,
