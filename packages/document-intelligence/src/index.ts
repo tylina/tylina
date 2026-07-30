@@ -47,6 +47,8 @@ export interface SourceRange {
 }
 
 export interface DocumentSelectionLadderRange extends SourceRange {
+  /** A provider-confirmed local or structural boundary used by repeated Select All. */
+  selectAllScope?: 'content' | 'structure'
   /** Semantic plain text for external copy; the selected Typst source remains canonical. */
   clipboardText?: string
 }
@@ -205,6 +207,7 @@ export interface TableEditorInspection {
   existing: boolean
   editable: boolean
   captionEditable: boolean
+  clipboardText?: string
   issue?: TableEditorIssueCode
   range?: SourceRange
 }

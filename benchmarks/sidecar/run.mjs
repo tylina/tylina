@@ -150,6 +150,15 @@ async function measureFixtureSample(fixture, workspaceMode) {
       utf16OffsetToUtf8Offset(insertedSource, fixture.editOffset + 1),
       workspaceMode
     )
+    const selectionLadder = await sourceSelectionLadder(
+      sidecar,
+      fixture,
+      insertedSource,
+      1,
+      mainFilePath,
+      utf16OffsetToUtf8Offset(insertedSource, fixture.editOffset + 1),
+      workspaceMode
+    )
     const context = await documentContext(
       sidecar,
       fixture,
@@ -191,6 +200,7 @@ async function measureFixtureSample(fixture, workspaceMode) {
       prefixAfterInsertMs: prefix.durationMs,
       stressSelectionAfterInsertMs: stressSelection?.durationMs,
       selectionAfterInsertMs: selection.durationMs,
+      selectionLadderAfterInsertMs: selectionLadder.durationMs,
       contextAfterInsertMs: context.durationMs,
       selectionContextAfterInsertMs: selectionContext.durationMs,
       warmRemoveCompileAndIpcMs: remove.durationMs,
@@ -201,6 +211,7 @@ async function measureFixtureSample(fixture, workspaceMode) {
       mappedPositions: mapping.positionCount,
       resolvedTargets: target.targetCount,
       selectionBoxes: selection.boxCount,
+      selectionLadderRanges: selectionLadder.rangeCount,
       stressSelectionBoxes: stressSelection?.boxCount,
       workspaceRequestBytes: cold.requestBytes
     }
@@ -254,6 +265,9 @@ function createFixtureResult(fixture, workspaceMode, samples) {
       selectionAfterInsert: createDurationSummary(
         samples.map((sample) => sample.selectionAfterInsertMs)
       ),
+      selectionLadderAfterInsert: createDurationSummary(
+        samples.map((sample) => sample.selectionLadderAfterInsertMs)
+      ),
       contextAfterInsert: createDurationSummary(
         samples.map((sample) => sample.contextAfterInsertMs)
       ),
@@ -289,6 +303,10 @@ function createFixtureResult(fixture, workspaceMode, samples) {
       ),
       selectionBoxes: createValueSummary(
         samples.map((sample) => sample.selectionBoxes),
+        'count'
+      ),
+      selectionLadderRanges: createValueSummary(
+        samples.map((sample) => sample.selectionLadderRanges),
         'count'
       ),
       ...(fixture.selectionStressOffset === undefined
@@ -431,6 +449,33 @@ async function sourceSelectionBoxes(
   return {
     durationMs: response.durationMs,
     boxCount: response.result.boxes?.length ?? 0
+  }
+}
+
+async function sourceSelectionLadder(
+  sidecar,
+  fixture,
+  source,
+  sourceRevision,
+  mainFilePath,
+  offset,
+  workspaceMode
+) {
+  const response = await sidecar.run({
+    workspace: createWorkspace(fixture, source, sourceRevision, workspaceMode),
+    query: {
+      kind: 'selectionLadderForSourceRange',
+      filePath: mainFilePath,
+      startOffset: offset,
+      endOffset: offset
+    }
+  })
+  if (!Array.isArray(response.result.ranges)) {
+    throw new Error(`Sidecar returned invalid selection ladder ranges for ${fixture.id}`)
+  }
+  return {
+    durationMs: response.durationMs,
+    rangeCount: response.result.ranges.length
   }
 }
 
@@ -652,6 +697,10 @@ function printHumanResult(result) {
   console.log(
     `selectionBoxes: p50=${result.metrics.selectionBoxes.p50}, ` +
     `p95=${result.metrics.selectionBoxes.p95}`
+  )
+  console.log(
+    `selectionLadderRanges: p50=${result.metrics.selectionLadderRanges.p50}, ` +
+    `p95=${result.metrics.selectionLadderRanges.p95}`
   )
 }
 

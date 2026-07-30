@@ -8,7 +8,6 @@ import type {
   DocumentNode,
   DocumentReuseItem,
   DocumentLinkTarget,
-  DocumentSelectionLadderRange,
   LinkEditorInspection,
   DocumentTarget,
   IncrementalSvgFrame,
@@ -34,11 +33,11 @@ import type {
   RenderedSvgPage
 } from './sidecar-rendering'
 import {
-  countLineBreaks,
-  sourceContentsForPath,
-  workspaceFilePathForPath,
   utf8OffsetToUtf16Offset
 } from './source-offset'
+import { convertSourceRangeFromUtf8Offsets } from './source-range-response'
+
+export { convertSelectionLadderRangesResponse } from './selection-ladder-response'
 
 export interface RenderedPositionResponseItem extends PagePoint {
   pageIndex: number
@@ -341,6 +340,8 @@ export function expectTableEditorInspection(
     typeof inspection.existing !== 'boolean' ||
     typeof inspection.editable !== 'boolean' ||
     typeof inspection.captionEditable !== 'boolean' ||
+    (inspection.clipboardText !== undefined &&
+      typeof inspection.clipboardText !== 'string') ||
     (inspection.issue !== undefined &&
       !TABLE_EDITOR_ISSUE_CODES.includes(inspection.issue as (typeof TABLE_EDITOR_ISSUE_CODES)[number]))
   ) {
@@ -354,6 +355,9 @@ export function expectTableEditorInspection(
     existing: inspection.existing,
     editable: inspection.editable,
     captionEditable: inspection.captionEditable,
+    ...(typeof inspection.clipboardText === 'string'
+      ? { clipboardText: inspection.clipboardText }
+      : {}),
     ...(inspection.issue !== undefined
       ? { issue: inspection.issue as TableEditorInspection['issue'] }
       : {}),
@@ -769,29 +773,6 @@ const DOCUMENT_FUNCTION_ARGUMENT_KINDS = new Set<DocumentFunctionArgumentKind>([
   'content'
 ])
 
-export function convertSelectionLadderRangesResponse(
-  workspace: WorkspaceState,
-  response: unknown
-): DocumentSelectionLadderRange[] {
-  if (!isRecord(response) || !Array.isArray(response.ranges)) {
-    throw new Error('Tinymist sidecar response did not include source ranges')
-  }
-  return response.ranges.map((value) => {
-    if (
-      !isRecord(value) ||
-      (value.clipboardText !== undefined && typeof value.clipboardText !== 'string')
-    ) {
-      throw new Error('Tinymist sidecar returned an invalid selection ladder range')
-    }
-    return {
-      ...convertSourceRangeFromUtf8Offsets(workspace, value as unknown as SourceRange),
-      ...(typeof value.clipboardText === 'string'
-        ? { clipboardText: value.clipboardText }
-        : {})
-    }
-  })
-}
-
 export function expectRenderedSvgPages(response: unknown): RenderedSvgPage[] {
   if (!isRecord(response) || !Array.isArray(response.pages)) {
     throw new Error('Tinymist sidecar response did not include rendered SVG pages')
@@ -946,34 +927,6 @@ export function expectIncrementalSvgFrame(
           })
         }
       : {})
-  }
-}
-
-function convertSourceRangeFromUtf8Offsets(
-  workspace: WorkspaceState,
-  range: SourceRange
-): SourceRange {
-  return {
-    filePath: workspaceFilePathForPath(workspace, range.filePath),
-    start: convertSourcePositionFromUtf8Offset(workspace, range.start),
-    end: convertSourcePositionFromUtf8Offset(workspace, range.end)
-  }
-}
-
-function convertSourcePositionFromUtf8Offset(
-  workspace: WorkspaceState,
-  position: SourceRange['start']
-): SourceRange['start'] {
-  const canonicalPath = workspaceFilePathForPath(workspace, position.path)
-  const source = sourceContentsForPath(workspace, canonicalPath)
-  const offset = utf8OffsetToUtf16Offset(source, position.offset)
-  const prefix = source.slice(0, offset)
-  const lastLineBreak = prefix.lastIndexOf('\n')
-  return {
-    path: canonicalPath,
-    offset,
-    line: countLineBreaks(prefix),
-    column: lastLineBreak === -1 ? offset : offset - lastLineBreak - 1
   }
 }
 

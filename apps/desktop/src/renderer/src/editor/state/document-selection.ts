@@ -168,6 +168,22 @@ export function applyDocumentSelectAll(state: EditorState): EditorState {
     : state
 }
 
+export function applyDocumentSelectAllExpansion(state: EditorState): EditorState {
+  const currentRange = state.selectedSourceRange
+  const selected = applyDocumentSelectAll(state)
+  if (
+    !currentRange ||
+    !selected.selectedSourceRange ||
+    isSameSourceRange(currentRange, selected.selectedSourceRange)
+  ) {
+    return selected
+  }
+  return {
+    ...selected,
+    selectionLadderStack: [...state.selectionLadderStack, currentRange]
+  }
+}
+
 export function applyDocumentShiftClickSelection(
   state: EditorState,
   focusRange: SourceRange

@@ -13,7 +13,7 @@ use crate::{
         normalize_source_range, range_contains_range, range_intersects, selection_probe_offset,
         source_range_with_leading_code_marker,
     },
-    types::RenderedSelectionBox,
+    types::{DocumentSelectAllScope, RenderedSelectionBox},
 };
 
 #[derive(Debug, Clone, Copy)]
@@ -27,6 +27,7 @@ pub(crate) struct RenderedBounds {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct SourceSelectionLadderRange {
     pub(crate) range: Range<usize>,
+    pub(crate) select_all_scope: Option<DocumentSelectAllScope>,
     pub(crate) clipboard_text: Option<String>,
 }
 
@@ -178,6 +179,8 @@ pub(crate) fn selection_ladder_ranges_for_source_range(
         if should_include_selection_ladder_range(&range, &selection) {
             ranges.push(SourceSelectionLadderRange {
                 range,
+                select_all_scope: is_block_raw_node(&current_node)
+                    .then_some(DocumentSelectAllScope::Structure),
                 clipboard_text: None,
             });
         }
@@ -233,12 +236,7 @@ fn selection_fallback_ranges_for_source_range(
 fn block_raw_ancestor<'a>(node: &LinkedNode<'a>) -> Option<LinkedNode<'a>> {
     let mut current = Some(node.clone());
     while let Some(candidate) = current {
-        if candidate.kind() == SyntaxKind::Raw
-            && candidate
-                .get()
-                .cast::<ast::Raw>()
-                .is_some_and(|raw| raw.block())
-        {
+        if is_block_raw_node(&candidate) {
             return Some(candidate);
         }
         current = candidate.parent().cloned();
@@ -262,8 +260,13 @@ fn raw_block_content_selection(raw_node: &LinkedNode<'_>) -> Option<SourceSelect
 
     Some(SourceSelectionLadderRange {
         range: first.start..last.end,
+        select_all_scope: Some(DocumentSelectAllScope::Content),
         clipboard_text: Some(clipboard_text),
     })
+}
+
+fn is_block_raw_node(node: &LinkedNode<'_>) -> bool {
+    node.kind() == SyntaxKind::Raw && node.get().cast::<ast::Raw>().is_some_and(|raw| raw.block())
 }
 
 fn selection_ladder_leaf_at<'a>(

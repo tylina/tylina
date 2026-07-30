@@ -141,12 +141,21 @@ pub struct SourceRange {
     pub end: SourcePosition,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum DocumentSelectAllScope {
+    Content,
+    Structure,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DocumentSelectionLadderRange {
     pub file_path: String,
     pub start: SourcePosition,
     pub end: SourcePosition,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub select_all_scope: Option<DocumentSelectAllScope>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub clipboard_text: Option<String>,
 }

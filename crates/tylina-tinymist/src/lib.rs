@@ -21,6 +21,7 @@ mod mermaid;
 mod package_registry;
 mod package_tools;
 mod rendered;
+mod selection_ladder;
 mod session;
 mod source;
 mod source_command;
@@ -88,7 +89,7 @@ use rendered::{
     document_link_target_at_point, has_exact_rendered_text_caret_for_source_offset,
     nearest_source_span_offsets, probe_frame_for_source_offset,
     rendered_caret_positions_for_source_offset, rendered_selection_boxes_for_source_range,
-    rendered_text_path_stays_on_adjacent_rows, selection_ladder_ranges_for_source_range,
+    rendered_text_path_stays_on_adjacent_rows,
 };
 use source::*;
 use tinymist_query::jump_from_click;
@@ -352,32 +353,6 @@ impl CompiledMappingSnapshot {
         );
 
         Ok(boxes)
-    }
-
-    pub fn selection_ladder_for_source_range(
-        &self,
-        file_path: impl AsRef<Path>,
-        start_offset: usize,
-        end_offset: usize,
-    ) -> Result<Vec<DocumentSelectionLadderRange>, SourceMappingError> {
-        let world = self.artifact.world();
-        let source = world
-            .source_by_path(file_path.as_ref())
-            .map_err(|err| SourceMappingError::new(format!("failed to resolve source: {err}")))?;
-        let file_path = self.path_for_id(source.id())?;
-
-        let mut ranges = Vec::new();
-        for candidate in selection_ladder_ranges_for_source_range(&source, start_offset, end_offset)
-        {
-            ranges.push(DocumentSelectionLadderRange {
-                file_path: file_path.clone(),
-                start: position_for_offset(&source, &file_path, candidate.range.start)?,
-                end: position_for_offset(&source, &file_path, candidate.range.end)?,
-                clipboard_text: candidate.clipboard_text,
-            });
-        }
-
-        Ok(ranges)
     }
 
     pub fn document_target_for_source_offset(

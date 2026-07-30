@@ -5,6 +5,7 @@ import {
   applyDocumentDragSelection,
   applyDocumentDoubleClickSelection,
   applyDocumentSelectAll,
+  applyDocumentSelectAllExpansion,
   applyDocumentBlankPointPlaceholderAnchor,
   applyDocumentShiftClickSelection,
   applyDocumentCaretMove,
@@ -116,12 +117,16 @@ describe('desktop editor document selection state', () => {
     )
     const selected = applySelectedSourceRange(state, wordRange)
     const expanded = applySelectionLadderExpansion(selected, paragraphRange)
-    const shrunk = applySelectionLadderShrink(expanded)
+    const all = applyDocumentSelectAllExpansion(expanded)
+    const shrunkToParagraph = applySelectionLadderShrink(all)
+    const shrunkToWord = applySelectionLadderShrink(shrunkToParagraph)
 
     expect(expanded.selectedSourceRange).toEqual(paragraphRange)
     expect(expanded.selectionLadderStack).toEqual([wordRange])
-    expect(shrunk.selectedSourceRange).toEqual(wordRange)
-    expect(shrunk.selectionLadderStack).toEqual([])
+    expect(all.selectionLadderStack).toEqual([wordRange, paragraphRange])
+    expect(shrunkToParagraph.selectedSourceRange).toEqual(paragraphRange)
+    expect(shrunkToWord.selectedSourceRange).toEqual(wordRange)
+    expect(shrunkToWord.selectionLadderStack).toEqual([])
   })
 
   test('extends Shift+Arrow across a provider structure as one atomic range', () => {

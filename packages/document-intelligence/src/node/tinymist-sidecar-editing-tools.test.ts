@@ -86,9 +86,24 @@ describe('Tinymist sidecar editing tools', () => {
       expect(inspection).toMatchObject({
         existing: true,
         editable: true,
-        model: { columns: 2, rows: [['A', 'B']], headerRows: 0, preset: 'plain' }
+        model: { columns: 2, rows: [['A', 'B']], headerRows: 0, preset: 'plain' },
+        clipboardText: 'A\tB'
       })
       expect(inspection.range?.start.offset).toBe(tableOffset)
+
+      const selectionRanges = await client.selectionLadderForSourceRange({
+        workspace,
+        filePath: mainFilePath,
+        startOffset: source.indexOf('[A]') + 1,
+        endOffset: source.indexOf('[A]') + 1
+      })
+      expect(selectionRanges).toContainEqual(expect.objectContaining({
+        filePath: mainFilePath,
+        start: expect.objectContaining({ offset: tableOffset }),
+        end: expect.objectContaining({ offset: source.indexOf('\n', tableOffset) }),
+        selectAllScope: 'structure',
+        clipboardText: 'A\tB'
+      }))
 
       const plan = await client.prepareTableEdit({
         workspace,

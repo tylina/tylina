@@ -8,6 +8,7 @@ import type {
 import type { TylinaApi } from '../../../shared/document-intelligence'
 import {
   applyDocumentSelectAll,
+  applyDocumentSelectAllExpansion,
   applySelectionLadderExpansion,
   applySelectionLadderShrink,
   pickNextSelectionLadderRange,
@@ -28,6 +29,10 @@ interface DocumentSelectAllRuntime {
   setState: Dispatch<SetStateAction<EditorState>>
   pendingIntents: number
   requestActive: boolean
+  cachedLadder: {
+    workspace: WorkspaceState
+    ranges: DocumentSelectionLadderRange[]
+  } | null
 }
 
 const documentSelectAllRuntimes =
@@ -48,7 +53,8 @@ export function createDocumentSelectionLadderController({
     getState,
     setState,
     pendingIntents: 0,
-    requestActive: false
+    requestActive: false,
+    cachedLadder: null
   }
   selectAllRuntime.api = api
   selectAllRuntime.getState = getState
@@ -77,13 +83,28 @@ export function createDocumentSelectionLadderController({
 
     const state = selectAllRuntime.getState()
     const selectedRange = state.selectedSourceRange
-    if (
-      !selectedRange ||
-      state.selectionLadderStack.length > 0 ||
-      isCompleteSourceRange(state, selectedRange)
-    ) {
+    if (!selectedRange) {
       selectAllRuntime.pendingIntents = 0
       selectAllRuntime.setState((current) => applyDocumentSelectAll(current))
+      return
+    }
+    if (isCompleteSourceRange(state, selectedRange)) {
+      selectAllRuntime.pendingIntents = 0
+      return
+    }
+
+    const cachedLadder = selectAllRuntime.cachedLadder
+    if (
+      cachedLadder &&
+      isSameWorkspaceSnapshot(state.workspace, cachedLadder.workspace) &&
+      cachedLadder.ranges.some((range) => range === selectedRange)
+    ) {
+      const intentCount = takePendingSelectAllIntents(selectAllRuntime)
+      selectAllRuntime.setState((current) =>
+        isSameSourceRange(current.selectedSourceRange, selectedRange)
+          ? applySelectAllIntents(current, cachedLadder.ranges, intentCount)
+          : current
+      )
       return
     }
 
@@ -91,15 +112,15 @@ export function createDocumentSelectionLadderController({
     const request = requestSelectionLadder(selectAllRuntime.api, state, selectedRange)
     if (!request) {
       selectAllRuntime.pendingIntents = 0
-      selectAllRuntime.setState((current) => applyDocumentSelectAll(current))
+      selectAllRuntime.setState((current) => applyDocumentSelectAllExpansion(current))
       return
     }
 
     selectAllRuntime.requestActive = true
     void request.then((ranges) => {
       registerClipboardProjections(workspace, ranges)
-      const intentCount = selectAllRuntime.pendingIntents
-      selectAllRuntime.pendingIntents = 0
+      selectAllRuntime.cachedLadder = { workspace, ranges }
+      const intentCount = takePendingSelectAllIntents(selectAllRuntime)
       selectAllRuntime.setState((current) => {
         if (
           !isSameWorkspaceSnapshot(current.workspace, workspace) ||
@@ -107,18 +128,14 @@ export function createDocumentSelectionLadderController({
         ) {
           return current
         }
-        const localRange = pickNextSelectionLadderRange(selectedRange, ranges)
-        const localState = localRange
-          ? applySelectionLadderExpansion(current, localRange)
-          : applyDocumentSelectAll(current)
-        return intentCount > 1 ? applyDocumentSelectAll(localState) : localState
+        return applySelectAllIntents(current, ranges, intentCount)
       })
     }).catch(() => {
       selectAllRuntime.pendingIntents = 0
       selectAllRuntime.setState((current) =>
         isSameWorkspaceSnapshot(current.workspace, workspace) &&
         isSameSourceRange(current.selectedSourceRange, selectedRange)
-          ? applyDocumentSelectAll(current)
+          ? applyDocumentSelectAllExpansion(current)
           : current
       )
     }).finally(() => {
@@ -157,6 +174,43 @@ export function createDocumentSelectionLadderController({
     },
     selectAll
   }
+}
+
+function takePendingSelectAllIntents(runtime: DocumentSelectAllRuntime): number {
+  const intentCount = runtime.pendingIntents
+  runtime.pendingIntents = 0
+  return intentCount
+}
+
+function applySelectAllIntents(
+  state: EditorState,
+  ranges: DocumentSelectionLadderRange[],
+  intentCount: number
+): EditorState {
+  let next = state
+  for (let intent = 0; intent < intentCount; intent += 1) {
+    const currentRange = next.selectedSourceRange
+    if (!currentRange) {
+      return applyDocumentSelectAll(next)
+    }
+    if (isCompleteSourceRange(next, currentRange)) {
+      return next
+    }
+    const currentIsStructure = ranges.some(
+      (range) =>
+        range.selectAllScope === 'structure' &&
+        isSameSourceRange(range, currentRange)
+    )
+    const candidates =
+      next.selectionLadderStack.length > 0 || currentIsStructure
+        ? ranges.filter((range) => range.selectAllScope === 'structure')
+        : ranges
+    const expandedRange = pickNextSelectionLadderRange(currentRange, candidates)
+    next = expandedRange
+      ? applySelectionLadderExpansion(next, expandedRange)
+      : applyDocumentSelectAllExpansion(next)
+  }
+  return next
 }
 
 function registerClipboardProjections(

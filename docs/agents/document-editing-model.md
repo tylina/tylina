@@ -582,10 +582,21 @@ Prefix Area 在末端按 Right 或末行按 Down 回到第一个 Document target
 
 Document selection 有两套互补机制:
 
-`Cmd/Ctrl+A` 在 Document 中使用两级 select-all。第一次从当前 caret/selection 请求 provider 的最小外层语义编辑单元；
+`Cmd/Ctrl+A` 在 Document 中使用 provider-scoped select-all。
+第一次从当前 caret/selection 进入最小外层语义编辑单元；
 普通正文得到完整段落，fenced Raw 得到不含 opening/closing fence 与语言 tag 的完整内容区。
-第二次直接选择当前 active file 的完整 canonical source，多文件 workspace 不得因此选中其它文件。
-第一次 provider request 尚未返回时连续按两次，也必须合并成最终的文件全选，不能因 React render 或异步结果只停在第一层。
+若该局部范围仍位于 provider 明确标记的 visual structure 内，下一次进入最小的完整 structure；
+Raw 因而按「内容 → 含 fence 的 Raw → 文件」扩展，
+table cell 按「局部文字 → 完整 table/直接包裹它的 figure → 文件」扩展。
+没有外层 structure 的普通段落第二次直接选择当前 active file 的完整 canonical source；
+多文件 workspace 不得因此选中其它文件。
+第一次 provider request 尚未返回时的连续按键必须按次数合并；
+快速两次在 table/Raw 中停在 structure，在普通段落中到达文件；
+不能因 React render 或异步结果少执行或多执行一层。
+同一 ladder 后续层复用当前 file/revision 的 provider 结果，selection 或 revision 改变后不得复用。
+进入文件层仍保留这次 scoped expansion history；
+文件层上的重复 Select All 是幂等的，不得清空该 history；
+Selection ladder 的缩小动作依次回到 structure、局部范围和原 caret/selection。
 provider 不可用或没有可证明的局部范围时，文件范围是唯一安全的 select-all 层。
 Source、Prefix 与 Lens 由所属 Monaco model 全选；普通输入框仍保留原生全选。
 
@@ -619,6 +630,10 @@ Copy、Cut、Delete、Lens 和 Split 定位都作用于当前 source-backed rang
 Clipboard 不读 SVG DOM selection。普通 selection 的 `text/plain` 与 Tylina Typst MIME 都来自 exact source range。
 provider 为 fenced Raw 内容层返回语义复制投影时，外部 `text/plain` 使用 Typst AST 已去公共缩进的 Raw lines；
 Tylina Typst MIME 仍保留 exact selected source，保证应用内 Cut/Paste 无损往返。
+完整 provider-confirmed table selection 使用同样的双表示：
+`text/plain` 是带标准引号转义的 TSV；
+Tylina Typst MIME 是包含 table 或直接外层 figure 的 exact source。
+局部 table 文字选区不注册整表投影，Copy、Cut 与 Agent context 都保持当前可见范围。
 
 ## Backspace 与 Delete
 
@@ -1030,8 +1045,11 @@ Anchor active、lens active、Split-right Document 和慢编译期间都要覆�
 
 - Document、Source、Prefix 与 Lens 的普通 Copy/Cut 都复制 exact active source selection；
   系统 `text/plain` 保证其它应用可用，Tylina 自定义 MIME 只用于无损识别自己的 Typst source。
-  唯一的显示投影例外是 provider-backed fenced Raw 内容层：
-  `text/plain` 使用 Typst AST 的 Raw lines 去掉公共结构缩进，自定义 Typst MIME 仍写 exact source selection。
+  provider-backed fenced Raw 内容层和完整静态 table selection 可以提供显示投影：
+  Raw 的 `text/plain` 使用 Typst AST 的 Raw lines 去掉公共结构缩进；
+  table 的 `text/plain` 使用 provider inspection 返回的 TSV。
+  两者的自定义 Typst MIME 都仍写 exact source selection。
+  局部 table 文字 selection 不扩大，也不读取整表 projection。
   Collapsed Source caret 仍交给 Monaco 原生 copy-line 行为，Document collapsed caret 不伪造 selection。
 - Document 普通 Paste 的优先级固定为 Tylina Typst MIME、代码编辑器 MIME、可无损转换的语义化 HTML、`text/plain`。`vscode-editor-data` /
   `application/vnd.code.copymetadata` 明确表示源码复制并强制采用 plain source；单独的 `<br>` 或着色 `div/span` 也不构成 rich HTML。

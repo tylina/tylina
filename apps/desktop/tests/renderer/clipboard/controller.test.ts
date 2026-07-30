@@ -12,6 +12,7 @@ import type { DocumentSourceCommands } from '../../../src/renderer/src/editor/so
 import { registerMonacoCommandTarget } from '../../../src/renderer/src/source-editor/monaco/active-editor-command'
 import { TYLINA_TYPST_SOURCE_MIME } from '../../../src/shared/clipboard'
 import { registerDocumentSelectionClipboardProjection } from '../../../src/renderer/src/editor/selection-clipboard-projection'
+import { registerSelectedTableClipboardProjection } from '../../../src/renderer/src/table-editor/selection-clipboard'
 
 const documentIntelligence = {
   prepareMarkdownPaste: vi.fn(),
@@ -68,6 +69,46 @@ describe('editor clipboard controller', () => {
     expect(controller.handleCopyCapture(event)).toBe(true)
     expect(event.values.get('text/plain')).toBe('let value = 1\n  value + 1')
     expect(event.values.get(TYLINA_TYPST_SOURCE_MIME)).toBe(exactSource)
+  })
+
+  test('copies a complete provider table as TSV while retaining exact Typst source', () => {
+    const source = '#table(columns: 2, [A], [B], [1], [2])'
+    const range = createSourceRangeForSelection({
+      source,
+      mainFilePath: '/untitled/main.typ',
+      selection: { start: 0, end: source.length }
+    })!
+    registerSelectedTableClipboardProjection({
+      inspection: {
+        model: {
+          columns: 2,
+          rows: [['A', 'B'], ['1', '2']],
+          headerRows: 0,
+          preset: 'plain',
+          figure: false,
+          caption: ''
+        },
+        existing: true,
+        editable: true,
+        captionEditable: true,
+        clipboardText: 'A\tB\n1\t2',
+        range
+      },
+      selectedRange: range,
+      source
+    })
+    const state = applySelectedSourceRange(createInitialEditorState(source), range)
+    const controller = createEditorClipboardController({
+      editorState: () => state,
+      sourceCommands: {} as DocumentSourceCommands,
+      hasActiveSourceLens: () => false,
+      documentIntelligence
+    })
+    const event = createClipboardEvent('documentSurface')
+
+    expect(controller.handleCopyCapture(event)).toBe(true)
+    expect(event.values.get('text/plain')).toBe('A\tB\n1\t2')
+    expect(event.values.get(TYLINA_TYPST_SOURCE_MIME)).toBe(source)
   })
 
   test('converts lossless semantic HTML through Markdown and the provider', async () => {

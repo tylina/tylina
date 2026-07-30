@@ -173,4 +173,63 @@ describe('Document selection ladder controller', () => {
       source.slice(bodyStart, bodyEnd)
     )).toBe('let value = 1\n  value + 1')
   })
+
+  test('uses an explicit table scope before the complete source and retains its TSV projection', async () => {
+    const source = 'Before\n\n#table(columns: 2, [A], [B], [1], [2])\n\nAfter\n'
+    const caretOffset = source.indexOf('[1]') + 1
+    const caret = createSourceRangeForSelection({
+      source,
+      mainFilePath: '/untitled/main.typ',
+      selection: { start: caretOffset, end: caretOffset }
+    })!
+    const cell = createSourceRangeForSelection({
+      source,
+      mainFilePath: '/untitled/main.typ',
+      selection: { start: caretOffset, end: caretOffset + 1 }
+    })!
+    const tableStart = source.indexOf('#table')
+    const tableEnd = source.indexOf('\n\nAfter')
+    const table = {
+      ...createSourceRangeForSelection({
+        source,
+        mainFilePath: '/untitled/main.typ',
+        selection: { start: tableStart, end: tableEnd }
+      })!,
+      selectAllScope: 'structure' as const,
+      clipboardText: 'A\tB\n1\t2'
+    }
+    let state = applySelectedSourceRange(createInitialEditorState(source), caret)
+    const api = {
+      selectionLadderForSourceRange: vi.fn().mockResolvedValue([cell, table])
+    } as unknown as TylinaApi['documentIntelligence']
+    const controller = createDocumentSelectionLadderController({
+      api,
+      getState: () => state,
+      setState(update) {
+        state = typeof update === 'function'
+          ? (update as (current: EditorState) => EditorState)(state)
+          : update
+      }
+    })
+
+    controller.selectAll()
+    controller.selectAll()
+    await vi.waitFor(() => expect(state.selectedSourceRange).toBe(table))
+
+    expect(readDocumentSelectionClipboardProjection(
+      state.selectedSourceRange!,
+      source.slice(tableStart, tableEnd)
+    )).toBe('A\tB\n1\t2')
+
+    controller.selectAll()
+    await vi.waitFor(() => {
+      expect(state.selectedSourceRange?.start.offset).toBe(0)
+      expect(state.selectedSourceRange?.end.offset).toBe(source.length)
+    })
+    expect(api.selectionLadderForSourceRange).toHaveBeenCalledOnce()
+
+    controller.selectAll()
+    controller.shrink()
+    expect(state.selectedSourceRange).toBe(table)
+  })
 })

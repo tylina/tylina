@@ -1,4 +1,5 @@
 use super::*;
+use tylina_tinymist::DocumentSelectAllScope;
 
 #[test]
 fn maps_inline_math_text_start_offset_to_rendered_position() {
@@ -218,12 +219,50 @@ fn raw_block_selection_starts_with_dedented_content_without_fences() {
         first.clipboard_text.as_deref(),
         Some("let value = 1\n  value + 1"),
     );
+    assert_eq!(
+        first.select_all_scope,
+        Some(DocumentSelectAllScope::Content),
+    );
     assert!(
         ranges.iter().any(|range| {
             range.start.offset == raw_start
                 && range.end.offset == raw_end
                 && range.clipboard_text.is_none()
+                && range.select_all_scope == Some(DocumentSelectAllScope::Structure)
         }),
         "the structural ladder should still include the complete Raw node: {ranges:?}",
+    );
+}
+
+#[test]
+fn table_selection_ladder_exposes_an_explicit_structural_copy_scope() {
+    let source = "Before\n\n#table(columns: 2, [项目], [状态], [Alpha], [Ready])\n\nAfter\n";
+    let caret = source.find("Alpha").expect("fixture has table cell text");
+    let table_start = source.find("#table").expect("fixture has table");
+    let table_end = source.find("\n\nAfter").expect("fixture has table end");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let ranges = snapshot
+        .selection_ladder_for_source_range(MAIN_FILE, caret, caret)
+        .expect("selection ladder request should run");
+    let table = ranges
+        .iter()
+        .find(|range| {
+            range.start.offset == table_start
+                && range.end.offset == table_end
+                && range.select_all_scope == Some(DocumentSelectAllScope::Structure)
+        })
+        .expect("selection ladder should include the provider-confirmed table");
+
+    assert_eq!(
+        table.clipboard_text.as_deref(),
+        Some("项目\t状态\nAlpha\tReady"),
+    );
+    assert!(
+        ranges
+            .iter()
+            .any(|range| range.end.offset - range.start.offset < table_end - table_start),
+        "table selection should retain a smaller cell/content scope before the table: {ranges:?}",
     );
 }

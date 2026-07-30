@@ -123,6 +123,8 @@ pub struct TableEditorInspection {
     pub editable: bool,
     pub caption_editable: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub clipboard_text: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub issue: Option<TableEditorIssueCode>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub range: Option<SourceRange>,
@@ -172,6 +174,7 @@ impl CompiledMappingSnapshot {
                 existing: false,
                 editable: true,
                 caption_editable: true,
+                clipboard_text: None,
                 issue: None,
                 range: None,
             });
@@ -192,6 +195,7 @@ impl CompiledMappingSnapshot {
                 existing: true,
                 editable: false,
                 caption_editable: false,
+                clipboard_text: None,
                 issue: Some(TableEditorIssueCode::GeneratedCaption),
                 range: Some(source_range),
             });
@@ -208,6 +212,7 @@ impl CompiledMappingSnapshot {
                         .unwrap_or_default(),
                     None => "Table caption".into(),
                 };
+                let clipboard_text = table_clipboard_text(&model);
                 Ok(TableEditorInspection {
                     caption_editable: target
                         .figure
@@ -216,6 +221,7 @@ impl CompiledMappingSnapshot {
                     model,
                     existing: true,
                     editable: true,
+                    clipboard_text: Some(clipboard_text),
                     issue: None,
                     range: Some(source_range),
                 })
@@ -225,6 +231,7 @@ impl CompiledMappingSnapshot {
                 existing: true,
                 editable: false,
                 caption_editable: false,
+                clipboard_text: None,
                 issue: Some(issue),
                 range: Some(source_range),
             }),
@@ -417,6 +424,30 @@ pub fn create_table_source(model: &TableEditorModel) -> Result<String, SourceMap
         indent_source(&table, 2),
         create_content_block(&model.caption)
     ))
+}
+
+pub(crate) fn table_clipboard_text(model: &TableEditorModel) -> String {
+    model
+        .rows
+        .iter()
+        .map(|row| {
+            row.iter()
+                .map(|cell| serialize_table_clipboard_cell(cell))
+                .collect::<Vec<_>>()
+                .join("\t")
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn serialize_table_clipboard_cell(value: &str) -> String {
+    if !value
+        .chars()
+        .any(|character| matches!(character, '\t' | '\r' | '\n' | '"'))
+    {
+        return value.to_owned();
+    }
+    format!("\"{}\"", value.replace('"', "\"\""))
 }
 
 fn create_table_expression(model: &TableEditorModel) -> Result<String, SourceMappingError> {

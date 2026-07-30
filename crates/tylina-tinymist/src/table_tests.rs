@@ -35,6 +35,21 @@ fn generates_valid_source_for_each_table_preset() {
 }
 
 #[test]
+fn serializes_table_clipboard_text_as_a_quoted_tsv_rectangle() {
+    let mut table = model(TablePreset::Plain);
+    table.rows = vec![
+        vec!["Name".into(), "Notes".into()],
+        vec!["Alpha".into(), "line 1\nline 2".into()],
+        vec!["Beta".into(), "He said \"yes\"".into()],
+    ];
+
+    assert_eq!(
+        table_clipboard_text(&table),
+        "Name\tNotes\nAlpha\t\"line 1\nline 2\"\nBeta\t\"He said \"\"yes\"\"\"",
+    );
+}
+
+#[test]
 fn reopens_generated_tables_from_compiled_semantics() {
     for preset in [
         TablePreset::Plain,

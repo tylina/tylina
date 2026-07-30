@@ -8,7 +8,7 @@ responsive, so changes that affect visible interaction should use all relevant l
 
 | Suite | Environment | What it measures |
 | --- | --- | --- |
-| `sidecar` | Real long-lived Rust sidecar | Cold/warm compile + IPC, mapping, target, prefix, context, and selection queries |
+| `sidecar` | Real long-lived Rust sidecar | Cold/warm compile + IPC, mapping, target, prefix, context, selection boxes, and select-all ladder queries |
 | `renderer` | Real sidecar + production renderer/Node models | Incremental frame/DOM phases and large workspace/LSP/sidebar models |
 | `electron` | Real Electron window driven through CDP | Canonical input acceptance, visible preview, selection, viewport behavior, renderer phases, and sidecar phases |
 
