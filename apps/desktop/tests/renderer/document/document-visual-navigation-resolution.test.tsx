@@ -178,6 +178,76 @@ describe('Document visual-line navigation resolution', () => {
     expect(harness.getPreference()).toBeNull()
   })
 
+  test('falls back to semantic target navigation when the visual provider declines', async () => {
+    const state = renderedCaretState('Alpha\nBeta', 2, {
+      pageIndex: 0,
+      x: 40,
+      y: 20,
+      height: 10,
+      kind: 'text'
+    })
+    const targetRange = sourceRangeBetween(state, 6, 10)
+    const documentTargetOnAdjacentVisualLine = vi.fn().mockResolvedValue(null)
+    const documentTargetForSourceOffset = vi.fn().mockResolvedValue({
+      kind: 'invisibleSource',
+      range: targetRange
+    })
+    const harness = await renderController({
+      state,
+      documentTargetOnAdjacentVisualLine,
+      documentTargetForSourceOffset
+    })
+
+    await act(async () => {
+      harness.controller.resolveDocumentTargetMove('down')
+      await settleCommands()
+    })
+
+    expect(documentTargetOnAdjacentVisualLine).toHaveBeenCalledOnce()
+    expect(documentTargetForSourceOffset).toHaveBeenCalledWith(
+      expect.objectContaining({
+        filePath: state.workspace.mainFilePath,
+        offset: 8,
+        context: expect.objectContaining({ direction: 'down' })
+      })
+    )
+    expect(harness.getState().documentInvisibleSourceTarget?.range).toEqual(
+      targetRange
+    )
+    expect(harness.getPreference()).toBeNull()
+  })
+
+  test('falls back to semantic target navigation when the visual query fails', async () => {
+    const state = renderedCaretState('Alpha\nBeta', 2, {
+      pageIndex: 0,
+      x: 40,
+      y: 20,
+      height: 10,
+      kind: 'text'
+    })
+    const targetRange = sourceRange(state, 8)
+    const documentTargetForSourceOffset = vi.fn().mockResolvedValue({
+      kind: 'text',
+      range: targetRange
+    })
+    const harness = await renderController({
+      state,
+      documentTargetOnAdjacentVisualLine: vi
+        .fn()
+        .mockRejectedValue(new Error('sidecar unavailable')),
+      documentTargetForSourceOffset
+    })
+
+    await act(async () => {
+      harness.controller.resolveDocumentTargetMove('down')
+      await settleCommands()
+    })
+
+    expect(documentTargetForSourceOffset).toHaveBeenCalledOnce()
+    expect(harness.getState().selectedSourceRange).toEqual(targetRange)
+    expect(harness.getPreference()).toBeNull()
+  })
+
   test('preserves rendered feedback at the last visual line before offering Prefix', async () => {
     const position = {
       pageIndex: 0,
@@ -343,6 +413,20 @@ function sourceRange(state: EditorState, offset: number): SourceRange {
     filePath,
     start: { path: filePath, offset, line: 0, column: offset },
     end: { path: filePath, offset, line: 0, column: offset }
+  }
+}
+
+function sourceRangeBetween(
+  state: EditorState,
+  startOffset: number,
+  endOffset: number
+): SourceRange {
+  const start = sourceRange(state, startOffset)
+  const end = sourceRange(state, endOffset)
+  return {
+    filePath: start.filePath,
+    start: start.start,
+    end: end.end
   }
 }
 

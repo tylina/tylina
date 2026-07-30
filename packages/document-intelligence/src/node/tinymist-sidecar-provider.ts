@@ -193,7 +193,10 @@ export interface TinymistSidecarProvider extends DocumentIntelligenceProvider {
   prepareLinkEdit(request: PrepareLinkEditRequest): Promise<SourceEditPlan>
   documentLinkTargetForHit(hit: RenderedHit): Promise<DocumentLinkTarget | null>
   documentTargetForSourceOffset(request: SourceOffsetRequest): Promise<DocumentTarget | null>
-  documentTargetOnAdjacentVisualLine(request: DocumentVisualTargetRequest): Promise<DocumentVisualTarget | null>
+  /** `null` delegates the move to semantic Document navigation. */
+  documentTargetOnAdjacentVisualLine(
+    request: DocumentVisualTargetRequest
+  ): Promise<DocumentVisualTarget | null>
   inspectDocumentContext(
     request: SourceRangeRequest & { includeStructuralActions?: boolean }
   ): Promise<DocumentContext | null>
@@ -320,7 +323,10 @@ export interface TinymistSidecarClient {
     offset: number
     context?: DocumentTargetContext
   }): Promise<DocumentTarget | null>
-  documentTargetOnAdjacentVisualLine(request: { workspace: WorkspaceState } & DocumentVisualTargetRequest): Promise<DocumentVisualTarget | null>
+  /** `null` delegates the move to semantic Document navigation. */
+  documentTargetOnAdjacentVisualLine(
+    request: { workspace: WorkspaceState } & DocumentVisualTargetRequest
+  ): Promise<DocumentVisualTarget | null>
   inspectDocumentContext(request: {
     workspace: WorkspaceState
   } & SourceRangeRequest & {

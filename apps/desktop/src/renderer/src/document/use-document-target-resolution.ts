@@ -317,11 +317,26 @@ export function useDocumentTargetResolution({
       resolveDocumentVisualTargetMove(
         visualRequest,
         visualRequest.request.direction,
+        granularity,
         onSettled
       )
       return
     }
 
+    resolveDocumentSemanticTargetMove(
+      sourceState,
+      direction,
+      granularity,
+      onSettled
+    )
+  }
+
+  function resolveDocumentSemanticTargetMove(
+    sourceState: EditorState,
+    direction: DocumentArrowDirection,
+    granularity: DocumentMoveGranularity,
+    onSettled?: () => void
+  ): void {
     const boundaryCandidateRange = createDocumentCaretMoveTargetRange(
       sourceState,
       direction,
@@ -418,6 +433,7 @@ export function useDocumentTargetResolution({
   function resolveDocumentVisualTargetMove(
     visualRequest: DocumentVisualNavigationRequest,
     direction: Extract<DocumentArrowDirection, 'up' | 'down'>,
+    granularity: DocumentMoveGranularity,
     onSettled?: () => void
   ): void {
     if (!documentIntelligence) {
@@ -430,7 +446,7 @@ export function useDocumentTargetResolution({
     void documentIntelligence
       .documentTargetOnAdjacentVisualLine(request)
       .then((result) => {
-        if (cancelDocumentCommandForSourceLens()) return
+        if (cancelDocumentCommandForSourceLens(onSettled)) return
         const currentState = editorStateRef.current
         if (!canApplyDocumentTargetMoveResolution(currentState, {
           requestKey,
@@ -438,13 +454,20 @@ export function useDocumentTargetResolution({
           previousRange
         })) {
           cancelPendingDocumentCommands()
+          onSettled?.()
           return
         }
         if (!result) {
-          openDocumentPrefixForBoundaryMove?.(previousRange, direction)
+          resolveDocumentSemanticTargetMove(
+            currentState,
+            direction,
+            granularity,
+            onSettled
+          )
           return
         }
         if (openDocumentPrefixForMove?.(result.target.range, result.target)) {
+          onSettled?.()
           return
         }
 
@@ -468,9 +491,27 @@ export function useDocumentTargetResolution({
           }
           return nextState
         })
+        onSettled?.()
       })
-      .catch(() => undefined)
-      .finally(() => onSettled?.())
+      .catch(() => {
+        if (cancelDocumentCommandForSourceLens(onSettled)) return
+        const currentState = editorStateRef.current
+        if (!canApplyDocumentTargetMoveResolution(currentState, {
+          requestKey,
+          workspace,
+          previousRange
+        })) {
+          cancelPendingDocumentCommands()
+          onSettled?.()
+          return
+        }
+        resolveDocumentSemanticTargetMove(
+          currentState,
+          direction,
+          granularity,
+          onSettled
+        )
+      })
   }
 
   function resolveDocumentSelectionMove(

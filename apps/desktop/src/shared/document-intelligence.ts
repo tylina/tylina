@@ -445,6 +445,7 @@ export interface TylinaApi {
     documentTargetForSourceOffset(
       request: DocumentTargetForSourceOffsetRequest
     ): Promise<DocumentTarget | null>
+    /** `null` means the caller must continue with semantic Document navigation. */
     documentTargetOnAdjacentVisualLine(
       request: DocumentTargetOnAdjacentVisualLineRequest
     ): Promise<DocumentVisualTarget | null>
