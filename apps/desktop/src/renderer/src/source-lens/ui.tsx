@@ -35,8 +35,11 @@ export function SourceLensEditor({
   value,
   historyRequest,
   pendingFinish,
+  planningFailed = false,
   hasOwnedToolFocus = false,
   initialSelection,
+  initialHistoryValue,
+  initialHistorySelection,
   triggerKind,
   canCommit,
   languageContext,
@@ -55,8 +58,11 @@ export function SourceLensEditor({
   value: string
   historyRequest: SourceLensHistoryRequest | null
   pendingFinish: boolean
+  planningFailed?: boolean
   hasOwnedToolFocus?: boolean
   initialSelection?: SourceLensTextSelection
+  initialHistoryValue?: string
+  initialHistorySelection?: SourceLensTextSelection
   triggerKind?: SourceLensDraft['triggerKind']
   canCommit: boolean
   languageContext: SourceLensLanguageContext | null
@@ -230,6 +236,7 @@ export function SourceLensEditor({
       data-source-lens-horizontal={anchor.horizontalPlacement}
       data-source-lens-owned-tool-active={hasOwnedToolFocus ? 'true' : undefined}
       data-source-lens-pending-finish={pendingFinish ? 'true' : undefined}
+      data-source-lens-planning-failed={planningFailed ? 'true' : undefined}
       data-source-lens-size={sourceLensSizing.size}
       data-source-lens-vertical={
         sourceLensLayout?.verticalPlacement ?? anchor.verticalPlacement
@@ -269,6 +276,8 @@ export function SourceLensEditor({
         historyRequest={historyRequest}
         rowCount={sourceLensSizing.rowCount}
         initialSelection={initialSelection}
+        initialHistoryValue={initialHistoryValue}
+        initialHistorySelection={initialHistorySelection}
         shouldFocus={isSourceLensMeasured}
         autoTriggerSuggest={shouldAutoTriggerSourceLensSuggest(triggerKind)}
         languageContext={languageContext}
@@ -280,6 +289,11 @@ export function SourceLensEditor({
         onCancel={onCancel}
         onRequestFinish={onRequestFinish}
       />
+      {planningFailed ? (
+        <div className="sourceLensIssue" role="status" aria-live="polite">
+          {t('sourceLens.planFailed')}
+        </div>
+      ) : null}
       <div className="sourceLensActions" ref={sourceLensActionsRef}>
         <button
           className="sourceLensAction sourceLensActionCommit"

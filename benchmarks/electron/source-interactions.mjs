@@ -53,7 +53,6 @@ export async function measureSourceDraft(
   }
 ) {
   await beginAction(client, {
-    expectedPreviewRevisionDelta: 1,
     traceLabel
   })
   try {
@@ -122,13 +121,18 @@ export function assertSourceActionResult(
     )
   }
   if (
-    expectedRevisionDelta > 0 &&
-    result.finalObservedPreviewSourceRevision !== result.finalRevision
+    expectedRevisionDelta > 0
   ) {
-    throw new Error(
-      `Document action settled canonical revision ${result.finalRevision} with ` +
-      `preview revision ${result.finalObservedPreviewSourceRevision}`
-    )
+    const compileInputVariant = result.finalCompileInputVariant ?? 'canonical'
+    const expectedPreviewRevision =
+      result.finalRevision + (compileInputVariant === 'canonical' ? 0 : 1)
+    if (result.finalObservedPreviewSourceRevision !== expectedPreviewRevision) {
+      throw new Error(
+        `Document action settled canonical revision ${result.finalRevision} with ` +
+        `preview revision ${result.finalObservedPreviewSourceRevision} for ` +
+        `${compileInputVariant} input`
+      )
+    }
   }
   if (result.lateStalePreviewStateEvents !== 0) {
     throw new Error(
@@ -151,19 +155,15 @@ async function waitForSuccessfulSourceAction(
       const state = window.__tylinaBenchmark
       const actionKind = ${JSON.stringify(actionKind)}
       const targetRevision = state.baseRevision + ${expectedRevisionDelta}
-      const targetPreviewRevision =
-        state.baseRevision + (actionKind === 'draft' ? 1 : ${expectedRevisionDelta})
       return state.events.some(({ detail }) =>
         (
           actionKind === 'draft'
             ? detail.sourceRevision === state.baseRevision
             : detail.sourceRevision >= targetRevision
         ) &&
-        (
-          actionKind === 'draft'
-            ? detail.previewSourceRevision === targetPreviewRevision
-            : detail.previewSourceRevision >= targetPreviewRevision
-        ) &&
+        detail.previewSourceRevision ===
+          detail.sourceRevision +
+            (detail.compileInputVariant === 'canonical' ? 0 : 1) &&
         detail.previewRenderGeneration > state.baseGeneration &&
         detail.compileStatus === 'success'
       )
@@ -181,19 +181,15 @@ async function waitForSuccessfulSourceAction(
       const state = window.__tylinaBenchmark
       const actionKind = ${JSON.stringify(actionKind)}
       const targetRevision = state.baseRevision + ${expectedRevisionDelta}
-      const targetPreviewRevision =
-        state.baseRevision + (actionKind === 'draft' ? 1 : ${expectedRevisionDelta})
       return state.events.some(({ detail }) =>
         (
           actionKind === 'draft'
             ? detail.sourceRevision === state.baseRevision
             : detail.sourceRevision >= targetRevision
         ) &&
-        (
-          actionKind === 'draft'
-            ? detail.previewSourceRevision === targetPreviewRevision
-            : detail.previewSourceRevision >= targetPreviewRevision
-        ) &&
+        detail.previewSourceRevision ===
+          detail.sourceRevision +
+            (detail.compileInputVariant === 'canonical' ? 0 : 1) &&
         detail.previewRenderGeneration > state.baseGeneration &&
         detail.compileStatus === 'success' &&
         detail.selectedRenderedPositions.length > 0
@@ -219,8 +215,6 @@ async function collectSourceActionResult(
     const state = window.__tylinaBenchmark
     const actionKind = ${JSON.stringify(actionKind)}
     const targetRevision = state.baseRevision + ${expectedRevisionDelta}
-    const targetPreviewRevision =
-      state.baseRevision + (actionKind === 'draft' ? 1 : ${expectedRevisionDelta})
     const relevant = state.events.filter(({ detail }) =>
       actionKind === 'draft'
         ? (
@@ -234,27 +228,23 @@ async function collectSourceActionResult(
     )
     const preview = relevant.find(({ detail }) =>
       (actionKind === 'draft' || detail.sourceRevision >= targetRevision) &&
-      (
-        actionKind === 'draft'
-          ? detail.previewSourceRevision === targetPreviewRevision
-          : detail.previewSourceRevision >= targetPreviewRevision
-      ) &&
+      detail.previewSourceRevision ===
+        detail.sourceRevision +
+          (detail.compileInputVariant === 'canonical' ? 0 : 1) &&
       detail.previewRenderGeneration > state.baseGeneration &&
       detail.compileStatus === 'success'
     )
     const feedback = relevant.find(({ detail }) =>
       (actionKind === 'draft' || detail.sourceRevision >= targetRevision) &&
-      (
-        actionKind === 'draft'
-          ? detail.previewSourceRevision === targetPreviewRevision
-          : detail.previewSourceRevision >= targetPreviewRevision
-      ) &&
+      detail.previewSourceRevision ===
+        detail.sourceRevision +
+          (detail.compileInputVariant === 'canonical' ? 0 : 1) &&
       detail.previewRenderGeneration > state.baseGeneration &&
       detail.compileStatus === 'success' &&
       detail.selectedRenderedPositions.length > 0
     ) ?? preview
     const previewEventIndex = state.events.indexOf(preview)
-    const expectedPreviewRevision = targetPreviewRevision
+    const expectedPreviewRevision = preview.detail.previewSourceRevision
     const retainedPreviousPreviewStateEvents = relevant.filter(({ detail }) =>
       detail.compileStatus === 'success' &&
       detail.previewKind === 'typst' &&
@@ -324,6 +314,8 @@ async function collectSourceActionResult(
       ),
       finalObservedPreviewSourceRevision:
         state.events.at(-1)?.detail.previewSourceRevision ?? null,
+      finalCompileInputVariant:
+        state.events.at(-1)?.detail.compileInputVariant ?? null,
       finalObservedPreviewRenderGeneration:
         state.events.at(-1)?.detail.previewRenderGeneration ?? null,
       retainedPreviousPreviewStateEvents,
@@ -662,6 +654,7 @@ async function readSelectionDiagnostic(client) {
       previewRenderGeneration: detail.previewRenderGeneration,
       compileStatus: detail.compileStatus,
       compileError: detail.compileError,
+      compileInputVariant: detail.compileInputVariant,
       activeEditingSurface: detail.activeEditingSurface,
       selectedRange: detail.selectedSourceRange && [
         detail.selectedSourceRange.start.offset,
@@ -679,6 +672,7 @@ async function readSelectionDiagnostic(client) {
         previewSourceRevision: event.detail.previewSourceRevision,
         previewRenderGeneration: event.detail.previewRenderGeneration,
         compileStatus: event.detail.compileStatus,
+        compileInputVariant: event.detail.compileInputVariant,
         selectedRange: event.detail.selectedSourceRange && [
           event.detail.selectedSourceRange.start.offset,
           event.detail.selectedSourceRange.end.offset
@@ -688,6 +682,7 @@ async function readSelectionDiagnostic(client) {
     activeAction: window.__tylinaBenchmark.activeSourceAction,
     errors: window.__tylinaBenchmark.errors,
     feedbackSamples: window.__tylinaDocumentFeedbackPerformanceSamples ?? [],
+    pasteSamples: window.__tylinaDocumentPasteSamples ?? [],
     dom: (() => {
       const active = document.activeElement
       const bridge = document.querySelector(
@@ -716,7 +711,6 @@ async function beginAction(
   client,
   {
     expectedRevisionDelta = 0,
-    expectedPreviewRevisionDelta = expectedRevisionDelta,
     traceLabel = null
   } = {}
 ) {
@@ -745,8 +739,6 @@ async function beginAction(
         id,
         label: traceLabel,
         targetRevision: state.baseRevision + ${expectedRevisionDelta},
-        targetPreviewRevision:
-          state.baseRevision + ${expectedPreviewRevisionDelta},
         trackCanonicalStages: ${expectedRevisionDelta} > 0,
         markedStages: {}
       }
@@ -765,6 +757,9 @@ async function beginAction(
     }
     if (window.__tylinaEditorCompileRequestSamples) {
       window.__tylinaEditorCompileRequestSamples.length = 0
+    }
+    if (window.__tylinaDocumentPasteSamples) {
+      window.__tylinaDocumentPasteSamples.length = 0
     }
     return true
   })()`)

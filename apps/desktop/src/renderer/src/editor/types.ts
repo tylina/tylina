@@ -1,5 +1,7 @@
 import type {
+  DocumentInlineMarkup,
   DocumentNodeKind,
+  DocumentSelectionLadderRange,
   SourceRange,
   WorkspaceState
 } from '@tylina/document-intelligence'
@@ -31,12 +33,13 @@ export interface EditorState {
   sourceComposition: SourceCompositionPreviewPatch | null
   documentNodeDragPreview: DocumentNodeDragPreviewPatch | null
   documentComposition: DocumentCompositionPreviewPatch | null
+  documentInlineMarkupProjection: DocumentInlineMarkupSourceProjection | null
   documentAnchor: DocumentAnchorPreviewPatch | null
   externalEditTransition: ExternalEditTransitionPreviewPatch | null
   compileStatus: CompileStatus
   compileError: string | null
-  selectedSourceRange: SourceRange | null
-  selectionLadderStack: SourceRange[]
+  selectedSourceRange: DocumentSelectionLadderRange | null
+  selectionLadderStack: DocumentSelectionLadderRange[]
   documentStructureSelectionReturnTarget: DocumentStructureSelectionReturnTarget | null
   documentInvisibleSourceTarget: DocumentInvisibleSourceTarget | null
   documentProviderCoarseTarget: DocumentProviderCoarseTarget | null
@@ -45,6 +48,23 @@ export interface EditorState {
   selectedRenderedPositions: RenderedPosition[]
   selectedRenderedSelectionBoxes: RenderedSelectionBox[]
   preview: PreviewState
+}
+
+export interface DocumentInlineMarkupProjectionInsertion {
+  role: 'opening' | 'closing'
+  canonicalOffset: number
+  projectedStartOffset: number
+  projectedEndOffset: number
+  contentBoundaryOffset: number
+}
+
+export interface DocumentInlineMarkupSourceProjection {
+  kind: 'document-inline-markup-source-projection'
+  filePath: string
+  sourceRevision: number
+  markups: DocumentInlineMarkup[]
+  insertions: DocumentInlineMarkupProjectionInsertion[]
+  projectedSource: string
 }
 
 export interface ExternalEditTransitionPreviewPatch {
@@ -71,6 +91,7 @@ export interface SourceLensPreviewPatch {
   originalSource: string
   draftSource: string
   sourceRange: SourceRange
+  editRange: SourceRange
   selectedSourceRange: SourceRange | null
   originalSelectedRenderedPositions: RenderedPosition[]
   originalSelectedRenderedSelectionBoxes: RenderedSelectionBox[]
@@ -109,6 +130,8 @@ export interface DocumentCompositionPreviewPatch {
   originalSelectedRenderedPositions: RenderedPosition[]
   originalSelectedRenderedSelectionBoxes: RenderedSelectionBox[]
   originalDocumentAnchor: DocumentAnchorPreviewPatch | null
+  originalDocumentInlineMarkupProjection:
+    DocumentInlineMarkupSourceProjection | null
 }
 
 export interface DocumentAnchorPreviewPatch {
@@ -146,7 +169,11 @@ export interface DocumentProviderCoarseTarget {
 }
 
 export type DocumentArrowDirection = 'left' | 'right' | 'up' | 'down'
-export type DocumentMoveGranularity = 'character' | 'word'
+export type DocumentMoveGranularity =
+  | 'character'
+  | 'word'
+  | 'visualLine'
+  | 'document'
 export type DocumentDeletionDirection = 'backspace' | 'delete'
 export type DocumentDeletionGranularity = 'character' | 'word'
 

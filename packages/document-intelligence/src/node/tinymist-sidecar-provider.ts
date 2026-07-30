@@ -116,10 +116,15 @@ export type {
 import { convertSourceEditPlanResponse } from './source-edit-plan-response'
 import { queryDocumentVisualTarget } from './document-visual-target-query'
 import { runSidecarProcess } from './sidecar-process'
-import {
-  createRestartingSidecarTransport,
-  type SidecarTransportPerformanceObserver
-} from './restarting-sidecar-transport'
+import { createRestartingSidecarTransport } from './restarting-sidecar-transport'
+import type {
+  TinymistSidecarClientOptions,
+  TinymistSidecarProviderOptions
+} from './tinymist-sidecar-options'
+export type {
+  TinymistSidecarClientOptions,
+  TinymistSidecarProviderOptions
+} from './tinymist-sidecar-options'
 import type {
   RenderedPageSummary,
   RenderedPngOverview,
@@ -132,21 +137,6 @@ export type {
   RenderedPngPage,
   RenderedSvgPage
 } from './sidecar-rendering'
-
-export interface TinymistSidecarProviderOptions {
-  command: string
-  args?: string[]
-  cwd?: string
-  workspace: WorkspaceState
-}
-
-export interface TinymistSidecarClientOptions {
-  command: string
-  args?: string[]
-  cwd?: string
-  restartAttempts?: number
-  performanceObserver?: SidecarTransportPerformanceObserver
-}
 
 export interface TinymistSidecarProvider extends DocumentIntelligenceProvider {
   compileToSvgPages(): Promise<RenderedSvgPage[]>
@@ -195,7 +185,7 @@ export interface TinymistSidecarProvider extends DocumentIntelligenceProvider {
   documentLinkTargetForHit(hit: RenderedHit): Promise<DocumentLinkTarget | null>
   documentTargetForSourceOffset(request: SourceOffsetRequest): Promise<DocumentTarget | null>
   /** `null` delegates the move to semantic Document navigation. */
-  documentTargetOnAdjacentVisualLine(
+  documentTargetForVisualNavigation(
     request: DocumentVisualTargetRequest
   ): Promise<DocumentVisualTarget | null>
   inspectDocumentContext(
@@ -327,7 +317,7 @@ export interface TinymistSidecarClient {
     context?: DocumentTargetContext
   }): Promise<DocumentTarget | null>
   /** `null` delegates the move to semantic Document navigation. */
-  documentTargetOnAdjacentVisualLine(
+  documentTargetForVisualNavigation(
     request: { workspace: WorkspaceState } & DocumentVisualTargetRequest
   ): Promise<DocumentVisualTarget | null>
   inspectDocumentContext(request: {
@@ -593,7 +583,7 @@ export function createTinymistSidecarProvider(
       return convertDocumentTargetResponse(options.workspace, response)
     },
 
-    async documentTargetOnAdjacentVisualLine(request) {
+    async documentTargetForVisualNavigation(request) {
       return queryDocumentVisualTarget(runQuery, options.workspace, request)
     },
 
@@ -917,7 +907,7 @@ export function createTinymistSidecarClient(
       return convertDocumentTargetResponse(workspace, response)
     },
 
-    async documentTargetOnAdjacentVisualLine({ workspace, ...request }) {
+    async documentTargetForVisualNavigation({ workspace, ...request }) {
       return queryDocumentVisualTarget(
         (query) => runQuery(workspace, query),
         workspace,

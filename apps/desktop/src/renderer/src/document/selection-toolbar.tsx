@@ -1,18 +1,16 @@
-import {
-  IconArrowsMaximize,
-  IconArrowsMinimize,
-  IconBold,
-  IconBraces,
-  IconCheck,
-  IconCode,
-  IconHighlight,
-  IconItalic,
-  IconPalette,
-  IconStrikethrough,
-  IconSitemap,
-  IconTable,
-  IconUnderline
-} from '@tabler/icons-react'
+import IconArrowsMaximize from '@tabler/icons-react/dist/esm/icons/IconArrowsMaximize.mjs'
+import IconArrowsMinimize from '@tabler/icons-react/dist/esm/icons/IconArrowsMinimize.mjs'
+import IconBold from '@tabler/icons-react/dist/esm/icons/IconBold.mjs'
+import IconBraces from '@tabler/icons-react/dist/esm/icons/IconBraces.mjs'
+import IconCheck from '@tabler/icons-react/dist/esm/icons/IconCheck.mjs'
+import IconCode from '@tabler/icons-react/dist/esm/icons/IconCode.mjs'
+import IconHighlight from '@tabler/icons-react/dist/esm/icons/IconHighlight.mjs'
+import IconItalic from '@tabler/icons-react/dist/esm/icons/IconItalic.mjs'
+import IconPalette from '@tabler/icons-react/dist/esm/icons/IconPalette.mjs'
+import IconStrikethrough from '@tabler/icons-react/dist/esm/icons/IconStrikethrough.mjs'
+import IconSitemap from '@tabler/icons-react/dist/esm/icons/IconSitemap.mjs'
+import IconTable from '@tabler/icons-react/dist/esm/icons/IconTable.mjs'
+import IconUnderline from '@tabler/icons-react/dist/esm/icons/IconUnderline.mjs'
 import {
   useEffect,
   useRef,

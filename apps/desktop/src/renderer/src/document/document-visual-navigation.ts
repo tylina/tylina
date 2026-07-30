@@ -5,37 +5,50 @@ import type {
 } from '@tylina/document-intelligence'
 
 import type {
-  DocumentTargetOnAdjacentVisualLineRequest,
+  DocumentTargetForVisualNavigationRequest,
   RenderedPosition
 } from '../../../shared/document-intelligence'
 import {
   createDocumentInteractableFilePaths,
+  createEditorCompileWorkspace,
   createDocumentTargetMoveContext,
   createDocumentTargetMoveWorkspace,
+  projectDocumentInlineMarkupSourceRange,
+  readActiveDocumentInlineMarkupSourceProjection,
   type DocumentArrowDirection,
+  type DocumentInlineMarkupSourceProjection,
+  type DocumentMoveGranularity,
   type EditorState
 } from '../editor/state'
 import type { DocumentRenderedPositionPreference } from './use-rendered-source-feedback'
 
 export interface DocumentVisualNavigationRequest {
   workspace: WorkspaceState
-  request: DocumentTargetOnAdjacentVisualLineRequest
+  request: DocumentTargetForVisualNavigationRequest
   previousRange: SourceRange
+  projection: DocumentInlineMarkupSourceProjection | null
 }
 
 export function createDocumentVisualNavigationRequest(
   state: EditorState,
   direction: DocumentArrowDirection,
-  preference: DocumentRenderedPositionPreference | null
+  preference: DocumentRenderedPositionPreference | null,
+  granularity: DocumentMoveGranularity = 'character',
+  extendSelection = false
 ): DocumentVisualNavigationRequest | null {
   const selectedRange = state.selectedSourceRange
+  const visualGranularity = createProviderVisualGranularity(
+    direction,
+    granularity
+  )
   if (
-    (direction !== 'up' && direction !== 'down') ||
+    !visualGranularity ||
     !selectedRange ||
-    selectedRange.start.offset !== selectedRange.end.offset ||
+    (
+      !extendSelection &&
+      selectedRange.start.offset !== selectedRange.end.offset
+    ) ||
     state.activeEditingSurface !== 'document' ||
-    state.compileStatus !== 'success' ||
-    state.preview.kind !== 'typst' ||
     state.documentAnchor ||
     state.documentInvisibleSourceTarget ||
     state.documentProviderCoarseTarget ||
@@ -44,37 +57,103 @@ export function createDocumentVisualNavigationRequest(
     return null
   }
 
-  const currentPreference = doesPreferenceTrackCaret(
+  const focusOffset = extendSelection
+    ? state.documentSelectionFocusOffset ??
+      (
+        direction === 'left' || direction === 'up'
+          ? selectedRange.start.offset
+          : selectedRange.end.offset
+      )
+    : selectedRange.start.offset
+  const projection = readActiveDocumentInlineMarkupSourceProjection(state)
+  const providerFocusOffset = projection
+    ? projectCaretOffset(projection, selectedRange, focusOffset)
+    : focusOffset
+  const providerSelectedRange = projection
+    ? projectDocumentInlineMarkupSourceRange({
+        projection,
+        range: selectedRange
+      })
+    : selectedRange
+  if (providerFocusOffset === null || !providerSelectedRange) {
+    return null
+  }
+  const currentPreference = doesPreferenceTrackOffset(
     preference,
     state,
-    selectedRange
+    selectedRange.filePath,
+    focusOffset
   )
     ? preference
     : null
+  const workspace = projection
+    ? createEditorCompileWorkspace(state)
+    : createDocumentTargetMoveWorkspace(state)
+  const hasExactRenderedPreview =
+    state.preview.kind === 'typst' &&
+    state.preview.snapshot.sourceRevision === workspace.sourceRevision &&
+    state.preview.snapshot.renderGeneration === state.workspace.renderGeneration
   const renderedOrigin =
     currentPreference?.verticalNavigation?.origin ??
-    originForRenderedPosition(state.selectedRenderedPositions[0])
+    (
+      hasExactRenderedPreview &&
+      selectedRange.start.offset === selectedRange.end.offset
+        ? originForRenderedPosition(state.selectedRenderedPositions[0])
+        : undefined
+    )
   const preferredX =
     currentPreference?.verticalNavigation?.preferredX ??
     currentPreference?.pagePoint.x ??
     renderedOrigin?.x
-  if (preferredX === undefined || !Number.isFinite(preferredX)) {
-    return null
-  }
 
-  const workspace = createDocumentTargetMoveWorkspace(state)
+  const canonicalContext = extendSelection
+    ? {
+        selectedStartOffset: selectedRange.start.offset,
+        selectedEndOffset: selectedRange.end.offset,
+        originStartOffset: focusOffset,
+        originEndOffset: focusOffset,
+        direction,
+        intent: 'select' as const
+      }
+    : createDocumentTargetMoveContext(state, direction)
   return {
     workspace,
     previousRange: selectedRange,
+    projection,
     request: {
       workspace,
       filePath: selectedRange.filePath,
-      offset: selectedRange.start.offset,
+      offset: providerFocusOffset,
       direction,
+      granularity: visualGranularity,
       ...(renderedOrigin ? { origin: renderedOrigin } : {}),
-      preferredX,
+      ...(preferredX !== undefined && Number.isFinite(preferredX)
+        ? { preferredX }
+        : {}),
       allowedFilePaths: createDocumentInteractableFilePaths(state),
-      context: createDocumentTargetMoveContext(state, direction)
+      context: projection && canonicalContext
+        ? {
+            ...canonicalContext,
+            selectedStartOffset: providerSelectedRange.start.offset,
+            selectedEndOffset: providerSelectedRange.end.offset,
+            originStartOffset: canonicalContext.originStartOffset === null ||
+                canonicalContext.originStartOffset === undefined
+              ? canonicalContext.originStartOffset
+              : projectCaretOffset(
+                  projection,
+                  selectedRange,
+                  canonicalContext.originStartOffset
+                ),
+            originEndOffset: canonicalContext.originEndOffset === null ||
+                canonicalContext.originEndOffset === undefined
+              ? canonicalContext.originEndOffset
+              : projectCaretOffset(
+                  projection,
+                  selectedRange,
+                  canonicalContext.originEndOffset
+                )
+          }
+        : canonicalContext
     }
   }
 }
@@ -107,19 +186,60 @@ export function createDocumentVisualNavigationPreference({
   }
 }
 
-function doesPreferenceTrackCaret(
+function doesPreferenceTrackOffset(
   preference: DocumentRenderedPositionPreference | null,
   state: EditorState,
-  range: SourceRange
+  filePath: string,
+  offset: number
 ): preference is DocumentRenderedPositionPreference {
   return Boolean(
     preference &&
     preference.workspaceRootPath === state.workspace.rootPath &&
-    preference.filePath === range.filePath &&
-    preference.offset === range.start.offset &&
+    preference.filePath === filePath &&
+    preference.offset === offset &&
     preference.renderGeneration === state.workspace.renderGeneration &&
-    preference.sourceRevision === state.workspace.sourceRevision
+    preference.sourceRevision === createEditorCompileWorkspace(state).sourceRevision
   )
+}
+
+function projectCaretOffset(
+  projection: DocumentInlineMarkupSourceProjection,
+  selectedRange: SourceRange,
+  offset: number
+): number | null {
+  return projectDocumentInlineMarkupSourceRange({
+    projection,
+    range: {
+      filePath: selectedRange.filePath,
+      start: { ...selectedRange.start, offset },
+      end: { ...selectedRange.end, offset }
+    }
+  })?.start.offset ?? null
+}
+
+function createProviderVisualGranularity(
+  direction: DocumentArrowDirection,
+  granularity: DocumentMoveGranularity
+): DocumentTargetForVisualNavigationRequest['granularity'] | null {
+  if (
+    granularity === 'character' &&
+    (direction === 'up' || direction === 'down')
+  ) {
+    return 'character'
+  }
+  if (
+    granularity === 'visualLine' &&
+    (direction === 'left' || direction === 'right')
+  ) {
+    return 'visualLine'
+  }
+  if (
+    granularity === 'document' &&
+    (direction === 'up' || direction === 'down')
+  ) {
+    return 'document'
+  }
+  return null
 }
 
 function originForRenderedPosition(

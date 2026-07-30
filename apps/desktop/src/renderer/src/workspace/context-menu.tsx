@@ -1,16 +1,14 @@
 import { useState } from 'react'
 import type { JSX, RefObject } from 'react'
-import {
-  IconCheck,
-  IconCopy,
-  IconExternalLink,
-  IconFilePlus,
-  IconFolderPlus,
-  IconInfoCircle,
-  IconPencil,
-  IconSearch,
-  IconTrash
-} from '@tabler/icons-react'
+import IconCheck from '@tabler/icons-react/dist/esm/icons/IconCheck.mjs'
+import IconCopy from '@tabler/icons-react/dist/esm/icons/IconCopy.mjs'
+import IconExternalLink from '@tabler/icons-react/dist/esm/icons/IconExternalLink.mjs'
+import IconFilePlus from '@tabler/icons-react/dist/esm/icons/IconFilePlus.mjs'
+import IconFolderPlus from '@tabler/icons-react/dist/esm/icons/IconFolderPlus.mjs'
+import IconInfoCircle from '@tabler/icons-react/dist/esm/icons/IconInfoCircle.mjs'
+import IconPencil from '@tabler/icons-react/dist/esm/icons/IconPencil.mjs'
+import IconSearch from '@tabler/icons-react/dist/esm/icons/IconSearch.mjs'
+import IconTrash from '@tabler/icons-react/dist/esm/icons/IconTrash.mjs'
 
 import type {
   WorkspaceDeleteEntryRequest

@@ -1,5 +1,8 @@
-import type { SourceRange } from '@tylina/document-intelligence'
-import { createDocumentTextRunSelection } from '../source-text'
+import type {
+  DocumentSelectionLadderRange,
+  SourceRange
+} from '@tylina/document-intelligence'
+import { createDocumentWordSelection } from '../source-text'
 import {
   createSourceRangeBetweenSourceRanges,
   createSourceRangeForSelection
@@ -13,7 +16,7 @@ import { canDocumentInteractWithSourceRange } from './document-interaction-scope
 
 export function applySelectionLadderExpansion(
   state: EditorState,
-  expandedSourceRange: SourceRange
+  expandedSourceRange: DocumentSelectionLadderRange
 ): EditorState {
   const currentRange = state.selectedSourceRange
   if (!currentRange || isSameSourceRange(currentRange, expandedSourceRange)) {
@@ -184,48 +187,6 @@ export function applyDocumentSelectAllExpansion(state: EditorState): EditorState
   }
 }
 
-export function applyDocumentShiftClickSelection(
-  state: EditorState,
-  focusRange: SourceRange
-): EditorState {
-  const currentRange = state.selectedSourceRange
-  if (!currentRange || currentRange.filePath !== focusRange.filePath) {
-    return state
-  }
-
-  const source = state.workspace.files[focusRange.filePath]?.contents
-  if (source === undefined) {
-    return state
-  }
-
-  const anchorOffset =
-    state.documentSelectionAnchorOffset !== null
-      ? state.documentSelectionAnchorOffset
-      : currentRange.start.offset
-  const anchorRange = createSourceRangeForSelection({
-    source,
-    mainFilePath: focusRange.filePath,
-    selection: { start: anchorOffset, end: anchorOffset }
-  })
-  if (!anchorRange) {
-    return state
-  }
-
-  const selectedRange = createSourceRangeBetweenSourceRanges({
-    source,
-    anchorRange,
-    focusRange
-  })
-
-  return selectedRange
-    ? applyDocumentDragSelection(state, {
-        selectedSourceRange: selectedRange,
-        anchorRange,
-        focusRange
-      })
-    : state
-}
-
 export function canApplyResolvedDocumentDragSelection({
   currentRequestId,
   lastAppliedRequestId,
@@ -252,16 +213,18 @@ export function canApplyResolvedDocumentDragSelection({
 
 export function applyDocumentDoubleClickSelection(
   state: EditorState,
-  focusRange: SourceRange
+  focusRange: SourceRange,
+  textEditRange: SourceRange | undefined
 ): EditorState {
   const source = state.workspace.files[focusRange.filePath]?.contents
-  if (source === undefined) {
+  if (source === undefined || !textEditRange) {
     return state
   }
 
-  const selection = createDocumentTextRunSelection({
+  const selection = createDocumentWordSelection({
     source,
-    focusRange
+    focusRange,
+    textEditRange
   })
   if (!selection) {
     return state

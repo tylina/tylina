@@ -75,6 +75,7 @@ export function applySourceEditorSelection(
     ...state,
     activeEditingSurface: 'source',
     activeSourceFilePath: nextActiveSourceFilePath,
+    documentInlineMarkupProjection: null,
     documentAnchor: null,
     selectedSourceRange: null,
     selectionLadderStack: [],

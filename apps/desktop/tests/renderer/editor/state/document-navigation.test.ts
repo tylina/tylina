@@ -5,7 +5,6 @@ import {
   applyDocumentDragSelection,
   applyDocumentDoubleClickSelection,
   applyDocumentBlankPointPlaceholderAnchor,
-  applyDocumentShiftClickSelection,
   applyDocumentCaretMove,
   applyDocumentStructureSelectionRange,
   applyDocumentTargetMoveIntent,
@@ -57,7 +56,6 @@ import {
   applySelectionLadderExpansion,
   applySelectionLadderShrink,
   setEditorMode,
-  shouldRenderDocumentSourceSelectionRange,
   switchEditorWorkspaceMainFile,
 } from '../../../../src/renderer/src/editor/state'
 import type { EditorState } from '../../../../src/renderer/src/editor/state'
@@ -388,6 +386,29 @@ describe('desktop editor document navigation state', () => {
     )
     expect(extendedLeft.documentSelectionAnchorOffset).toBe(snakeEnd)
     expect(extendedLeft.documentSelectionFocusOffset).toBe(snakeStart)
+  })
+
+  test('uses source line and document boundaries only as the no-provider fallback', () => {
+    const source = 'First line.\nSecond line.\nThird line.'
+    const state = createInitialEditorState(source)
+    const secondOffset = source.indexOf('Second') + 3
+    const selected = applySelectedSourceRange(
+      state,
+      createSourceRangeForOffsets(state, secondOffset)
+    )
+
+    expect(
+      createDocumentCaretMoveTargetRange(selected, 'left', 'visualLine')
+    ).toEqual(createSourceRangeForOffsets(state, source.indexOf('Second')))
+    expect(
+      createDocumentCaretMoveTargetRange(selected, 'right', 'visualLine')
+    ).toEqual(createSourceRangeForOffsets(state, source.indexOf('\n', secondOffset)))
+    expect(
+      createDocumentCaretMoveTargetRange(selected, 'up', 'document')
+    ).toEqual(createSourceRangeForOffsets(state, 0))
+    expect(
+      createDocumentCaretMoveTargetRange(selected, 'down', 'document')
+    ).toEqual(createSourceRangeForOffsets(state, source.length))
   })
 
   test('extends and shrinks a document text selection with Shift+Up/Down by source line columns', () => {

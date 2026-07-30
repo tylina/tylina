@@ -154,15 +154,132 @@ describe('Document input handlers', () => {
     expect(insertText).not.toHaveBeenCalled()
     expect(textarea?.value).toBe('')
   })
+
+  test('replays bridge text through the Document command queue', async () => {
+    const insertText = vi.fn()
+    const queuedActions: Array<() => void> = []
+    container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+
+    await act(async () => {
+      root?.render(
+        <CompositionHarness
+          sourceCommands={{ insertText } as unknown as DocumentSourceCommands}
+          scheduleDocumentInput={(action) => queuedActions.push(action)}
+        />
+      )
+    })
+    const textarea = container.querySelector('textarea')
+
+    await act(async () => {
+      if (!textarea) return
+      textarea.value = '后'
+      textarea.dispatchEvent(new InputEvent('input', {
+        bubbles: true,
+        data: '后',
+        inputType: 'insertText'
+      }))
+    })
+
+    expect(textarea?.value).toBe('')
+    expect(insertText).not.toHaveBeenCalled()
+    expect(queuedActions).toHaveLength(1)
+    queuedActions[0]?.()
+    expect(insertText).toHaveBeenCalledWith('后')
+  })
+
+  test('replays a completed IME session at the settled Document target', async () => {
+    const beginComposition = vi.fn(() => true)
+    const updateComposition = vi.fn()
+    const commitComposition = vi.fn()
+    const queuedActions: Array<() => void> = []
+    container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+
+    await act(async () => {
+      root?.render(
+        <CompositionHarness
+          sourceCommands={{
+            beginComposition,
+            updateComposition,
+            commitComposition
+          } as unknown as DocumentSourceCommands}
+          scheduleDocumentInput={(action) => queuedActions.push(action)}
+        />
+      )
+    })
+    const textarea = container.querySelector('textarea')
+
+    await act(async () => {
+      textarea?.dispatchEvent(createCompositionEvent('compositionstart', ''))
+      textarea?.dispatchEvent(createCompositionEvent('compositionupdate', 'zhong'))
+      textarea?.dispatchEvent(createCompositionEvent('compositionend', '中'))
+    })
+
+    expect(beginComposition).not.toHaveBeenCalled()
+    expect(updateComposition).not.toHaveBeenCalled()
+    expect(commitComposition).not.toHaveBeenCalled()
+    expect(queuedActions).toHaveLength(1)
+
+    queuedActions[0]?.()
+
+    expect(beginComposition).toHaveBeenCalledOnce()
+    expect(updateComposition).toHaveBeenCalledWith('zhong')
+    expect(commitComposition).toHaveBeenCalledWith('中')
+  })
+
+  test('transfers a queued IME commit when a trigger Lens wins ownership', async () => {
+    const beginComposition = vi.fn(() => true)
+    const insertSourceLensText = vi.fn(() => true)
+    const queuedActions: Array<{
+      document(): unknown
+      sourceLens?(): unknown
+    }> = []
+    container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+
+    await act(async () => {
+      root?.render(
+        <CompositionHarness
+          sourceCommands={{ beginComposition } as unknown as DocumentSourceCommands}
+          insertSourceLensText={insertSourceLensText}
+          scheduleDocumentInput={(document, sourceLens) => {
+            queuedActions.push({ document, sourceLens })
+          }}
+        />
+      )
+    })
+    const textarea = container.querySelector('textarea')
+
+    await act(async () => {
+      textarea?.dispatchEvent(createCompositionEvent('compositionstart', ''))
+      textarea?.dispatchEvent(createCompositionEvent('compositionupdate', 'zhong'))
+      textarea?.dispatchEvent(createCompositionEvent('compositionend', '中'))
+    })
+    queuedActions[0]?.sourceLens?.()
+
+    expect(beginComposition).not.toHaveBeenCalled()
+    expect(insertSourceLensText).toHaveBeenCalledWith('中')
+  })
 })
 
 function CompositionHarness({
   sourceCommands,
   onDocumentKeyDown,
+  scheduleDocumentInput,
+  insertSourceLensText,
   inputBlocked = false
 }: {
   sourceCommands: DocumentSourceCommands
   onDocumentKeyDown?: (event: React.KeyboardEvent<HTMLElement>) => void
+  scheduleDocumentInput?: (
+    action: () => unknown,
+    onSourceLens?: () => unknown
+  ) => void
+  insertSourceLensText?: (text: string) => boolean
   inputBlocked?: boolean
 }): React.JSX.Element {
   const pendingTriggerRef = useRef(null)
@@ -170,6 +287,8 @@ function CompositionHarness({
     sourceSelection: { start: 0, end: 0 },
     sourceCommands,
     onDocumentKeyDown,
+    scheduleDocumentInput,
+    insertSourceLensText,
     pendingAnchoredSourceLensTriggerRef: pendingTriggerRef,
     isDocumentInputBlocked: () => inputBlocked
   })
@@ -180,6 +299,7 @@ function CompositionHarness({
       onInput={handlers.handleDocumentInputBridgeInput}
       onCompositionStart={handlers.handleDocumentCompositionStart}
       onCompositionUpdate={handlers.handleDocumentCompositionUpdate}
+      onCompositionEnd={handlers.handleDocumentCompositionEnd}
     />
   )
 }

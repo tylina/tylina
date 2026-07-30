@@ -5,7 +5,6 @@ import {
   applyDocumentDragSelection,
   applyDocumentDoubleClickSelection,
   applyDocumentBlankPointPlaceholderAnchor,
-  applyDocumentShiftClickSelection,
   applyDocumentCaretMove,
   applyDocumentStructureSelectionRange,
   applyDocumentTargetMoveIntent,
@@ -55,7 +54,6 @@ import {
   applySelectionLadderExpansion,
   applySelectionLadderShrink,
   setEditorMode,
-  shouldRenderDocumentSourceSelectionRange,
   switchEditorWorkspaceMainFile,
 } from '../../../../src/renderer/src/editor/state'
 import type { EditorState } from '../../../../src/renderer/src/editor/state'
@@ -117,6 +115,7 @@ describe('desktop editor compile and rendered event state', () => {
       compileStatus: 'scaffold',
       compileError: null,
       previewKind: 'scaffold',
+      compileInputVariant: 'canonical',
       renderGeneration: 1,
       sourceRevision: 0,
       previewRenderGeneration: 1,

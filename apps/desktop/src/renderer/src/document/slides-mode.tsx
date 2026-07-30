@@ -6,12 +6,10 @@ import {
   type JSX,
   type KeyboardEvent
 } from 'react'
-import {
-  IconChevronLeft,
-  IconChevronRight,
-  IconPresentation,
-  IconX
-} from '@tabler/icons-react'
+import IconChevronLeft from '@tabler/icons-react/dist/esm/icons/IconChevronLeft.mjs'
+import IconChevronRight from '@tabler/icons-react/dist/esm/icons/IconChevronRight.mjs'
+import IconPresentation from '@tabler/icons-react/dist/esm/icons/IconPresentation.mjs'
+import IconX from '@tabler/icons-react/dist/esm/icons/IconX.mjs'
 
 import {
   applyPresenterPageAction,

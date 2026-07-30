@@ -7,7 +7,6 @@ import {
   applyDocumentSelectAll,
   applyDocumentSelectAllExpansion,
   applyDocumentBlankPointPlaceholderAnchor,
-  applyDocumentShiftClickSelection,
   applyDocumentCaretMove,
   applyDocumentStructureSelectionRange,
   applyDocumentTargetMoveIntent,
@@ -58,7 +57,6 @@ import {
   applySelectionLadderExpansion,
   applySelectionLadderShrink,
   setEditorMode,
-  shouldRenderDocumentSourceSelectionRange,
   switchEditorWorkspaceMainFile,
 } from '../../../../src/renderer/src/editor/state'
 import type { EditorState } from '../../../../src/renderer/src/editor/state'
@@ -281,80 +279,63 @@ describe('desktop editor document selection state', () => {
     ).toBe(true)
   })
 
-  test('extends document selection from the existing anchor on Shift+Click', () => {
-    const source = 'Hello 中文 English.\n'
-    const state = createInitialEditorState(source)
-    const initialCaret = applySelectedSourceRange(
-      state,
-      createSourceRangeForOffsets(state, source.indexOf('中文'))
-    )
-    const forwardFocusRange = createSourceRangeForOffsets(
-      state,
-      source.indexOf(' English'),
-      source.indexOf(' English') + 1
-    )
-    const reverseFocusRange = createSourceRangeForOffsets(
-      state,
-      source.indexOf('Hello'),
-      source.indexOf('Hello') + 1
-    )
-    const selectedState = applyDocumentShiftClickSelection(
-      initialCaret,
-      forwardFocusRange
-    )
-    const reversedState = applyDocumentShiftClickSelection(selectedState, reverseFocusRange)
-
-    expect(selectedState.selectedSourceRange).toEqual(
-      createSourceRangeForOffsets(state, source.indexOf('中文'), source.indexOf(' English') + 1)
-    )
-    expect(selectedState.documentSelectionAnchorOffset).toBe(source.indexOf('中文'))
-    expect(selectedState.documentSelectionFocusOffset).toBe(source.indexOf(' English') + 1)
-    expect(reversedState.selectedSourceRange).toEqual(
-      createSourceRangeForOffsets(state, source.indexOf('Hello'), source.indexOf('中文'))
-    )
-    expect(reversedState.documentSelectionAnchorOffset).toBe(source.indexOf('中文'))
-    expect(reversedState.documentSelectionFocusOffset).toBe(source.indexOf('Hello') + 1)
-  })
-
-  test('selects an identifier-like word from a provider-backed document double click', () => {
+  test('uses Unicode word boundaries inside a provider-backed text leaf', () => {
     const source = 'alpha Typst-word 中文测试\n'
     const state = createInitialEditorState(source)
     const selectedState = applyDocumentDoubleClickSelection(
       state,
-      createSourceRangeForOffsets(state, source.indexOf('Typst') + 2)
+      createSourceRangeForOffsets(state, source.indexOf('Typst') + 2),
+      createSourceRangeForOffsets(state, 0, source.length - 1)
     )
 
     expect(selectedState.selectedSourceRange).toEqual(
       createSourceRangeForOffsets(
         state,
-        source.indexOf('Typst-word'),
-        source.indexOf('Typst-word') + 'Typst-word'.length
+        source.indexOf('Typst'),
+        source.indexOf('Typst') + 'Typst'.length
       )
     )
-    expect(selectedState.documentSelectionAnchorOffset).toBe(source.indexOf('Typst-word'))
+    expect(selectedState.documentSelectionAnchorOffset).toBe(source.indexOf('Typst'))
     expect(selectedState.documentSelectionFocusOffset).toBe(
-      source.indexOf('Typst-word') + 'Typst-word'.length
+      source.indexOf('Typst') + 'Typst'.length
     )
   })
 
-  test('selects a contiguous CJK text run from a provider-backed document double click', () => {
+  test('uses language-aware CJK segmentation inside the provider text leaf', () => {
     const source = 'alpha Typst-word 中文测试 mixed\n'
     const state = createInitialEditorState(source)
     const selectedState = applyDocumentDoubleClickSelection(
       state,
-      createSourceRangeForOffsets(state, source.indexOf('测试') + 1)
+      createSourceRangeForOffsets(state, source.indexOf('测试') + 1),
+      createSourceRangeForOffsets(state, 0, source.length - 1)
     )
 
     expect(selectedState.selectedSourceRange).toEqual(
       createSourceRangeForOffsets(
         state,
-        source.indexOf('中文测试'),
-        source.indexOf('中文测试') + '中文测试'.length
+        source.indexOf('测试'),
+        source.indexOf('测试') + '测试'.length
       )
     )
-    expect(selectedState.documentSelectionAnchorOffset).toBe(source.indexOf('中文测试'))
+    expect(selectedState.documentSelectionAnchorOffset).toBe(source.indexOf('测试'))
     expect(selectedState.documentSelectionFocusOffset).toBe(
-      source.indexOf('中文测试') + '中文测试'.length
+      source.indexOf('测试') + '测试'.length
+    )
+  })
+
+  test('never expands a double-click selection beyond its provider text leaf', () => {
+    const source = 'before *can’t* after'
+    const state = createInitialEditorState(source)
+    const contentStart = source.indexOf('can’t')
+    const contentEnd = contentStart + 'can’t'.length
+    const selectedState = applyDocumentDoubleClickSelection(
+      state,
+      createSourceRangeForOffsets(state, contentStart + 2),
+      createSourceRangeForOffsets(state, contentStart, contentEnd)
+    )
+
+    expect(selectedState.selectedSourceRange).toEqual(
+      createSourceRangeForOffsets(state, contentStart, contentEnd)
     )
   })
 

@@ -1,9 +1,7 @@
-import {
-  IconCheck,
-  IconSearch,
-  IconSparkles,
-  IconX
-} from '@tabler/icons-react'
+import IconCheck from '@tabler/icons-react/dist/esm/icons/IconCheck.mjs'
+import IconSearch from '@tabler/icons-react/dist/esm/icons/IconSearch.mjs'
+import IconSparkles from '@tabler/icons-react/dist/esm/icons/IconSparkles.mjs'
+import IconX from '@tabler/icons-react/dist/esm/icons/IconX.mjs'
 import {
   useEffect,
   useLayoutEffect,

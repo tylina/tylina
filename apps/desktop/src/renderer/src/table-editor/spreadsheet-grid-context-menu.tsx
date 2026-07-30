@@ -4,18 +4,16 @@ import {
   type JSX,
   type KeyboardEvent
 } from 'react'
-import {
-  IconArrowDown,
-  IconArrowMerge,
-  IconArrowRight,
-  IconArrowsSplit,
-  IconColumns3,
-  IconCopy,
-  IconCut,
-  IconEraser,
-  IconLayoutRows,
-  IconTrash
-} from '@tabler/icons-react'
+import IconArrowDown from '@tabler/icons-react/dist/esm/icons/IconArrowDown.mjs'
+import IconArrowMerge from '@tabler/icons-react/dist/esm/icons/IconArrowMerge.mjs'
+import IconArrowRight from '@tabler/icons-react/dist/esm/icons/IconArrowRight.mjs'
+import IconArrowsSplit from '@tabler/icons-react/dist/esm/icons/IconArrowsSplit.mjs'
+import IconColumns3 from '@tabler/icons-react/dist/esm/icons/IconColumns3.mjs'
+import IconCopy from '@tabler/icons-react/dist/esm/icons/IconCopy.mjs'
+import IconCut from '@tabler/icons-react/dist/esm/icons/IconCut.mjs'
+import IconEraser from '@tabler/icons-react/dist/esm/icons/IconEraser.mjs'
+import IconLayoutRows from '@tabler/icons-react/dist/esm/icons/IconLayoutRows.mjs'
+import IconTrash from '@tabler/icons-react/dist/esm/icons/IconTrash.mjs'
 
 import { useI18n } from '../app/locale'
 

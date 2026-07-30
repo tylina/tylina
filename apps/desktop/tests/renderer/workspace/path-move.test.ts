@@ -125,7 +125,8 @@ describe('workspace path moves', () => {
           kind: 'document-anchor-preview' as const,
           selectedSourceRange: range,
           anchorSource: '\u00A0'
-        }
+        },
+        originalDocumentInlineMarkupProjection: null
       }
     }
 

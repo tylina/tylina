@@ -1,7 +1,5 @@
-import {
-  IconChevronRight,
-  IconPlus
-} from '@tabler/icons-react'
+import IconChevronRight from '@tabler/icons-react/dist/esm/icons/IconChevronRight.mjs'
+import IconPlus from '@tabler/icons-react/dist/esm/icons/IconPlus.mjs'
 import {
   useCallback,
   useEffect,

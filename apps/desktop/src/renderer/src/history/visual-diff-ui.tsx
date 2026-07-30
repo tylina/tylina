@@ -1,9 +1,7 @@
 import type { JSX } from 'react'
-import {
-  IconArrowRight,
-  IconFileMinus,
-  IconFilePlus
-} from '@tabler/icons-react'
+import IconArrowRight from '@tabler/icons-react/dist/esm/icons/IconArrowRight.mjs'
+import IconFileMinus from '@tabler/icons-react/dist/esm/icons/IconFileMinus.mjs'
+import IconFilePlus from '@tabler/icons-react/dist/esm/icons/IconFilePlus.mjs'
 
 import type {
   RenderedSelectionBox,

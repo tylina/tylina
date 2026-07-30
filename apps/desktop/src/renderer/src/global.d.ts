@@ -11,6 +11,9 @@ import type {
 import type {
   EditorCompileRequestObserver
 } from './compile/use-compile-queue'
+import type {
+  DocumentPasteObserver
+} from './clipboard/document-paste-observer'
 
 declare global {
   interface Window {
@@ -19,5 +22,6 @@ declare global {
     __tylinaDocumentFeedbackPerformanceObserver?: DocumentFeedbackPerformanceObserver
     __tylinaDocumentInteractionPerformanceObserver?: DocumentInteractionPerformanceObserver
     __tylinaEditorCompileRequestObserver?: EditorCompileRequestObserver
+    __tylinaDocumentPasteObserver?: DocumentPasteObserver
   }
 }

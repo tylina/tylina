@@ -408,7 +408,7 @@ pub struct SourceEditPlan {
     pub blank_preview_source: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub trailing_separator: Option<String>,
-    /// UTF-16 offset inside `replacement` for a provider-created editable slot.
+    /// UTF-8 byte offset inside `replacement` for a provider-created editable slot.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub selection_offset: Option<usize>,
     /// UTF-8 offsets for an AST-confirmed range that supersedes the requested edit range.
@@ -427,6 +427,10 @@ pub enum DocumentProgressiveInputKind {
     Emph,
     Raw,
     Escape,
+    Heading,
+    List,
+    Enum,
+    Term,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -519,8 +523,11 @@ impl DocumentTargetKind {
 pub struct DocumentTarget {
     pub kind: DocumentTargetKind,
     pub range: SourceRange,
+    /// Exact syntax-backed text leaf that owns a direct-edit caret.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub paired: Option<DocumentPairedTarget>,
+    pub text_edit_range: Option<SourceRange>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub inline_markups: Vec<DocumentInlineMarkup>,
     #[serde(skip_serializing_if = "is_false")]
     pub open_ended: bool,
     #[serde(skip_serializing_if = "is_false")]
@@ -541,7 +548,7 @@ fn is_false(value: &bool) -> bool {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub enum DocumentPairedTargetKind {
+pub enum DocumentInlineMarkupKind {
     Strong,
     Emph,
     Raw,
@@ -549,9 +556,12 @@ pub enum DocumentPairedTargetKind {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct DocumentPairedTarget {
-    pub kind: DocumentPairedTargetKind,
+pub struct DocumentInlineMarkup {
+    pub kind: DocumentInlineMarkupKind,
+    pub range: SourceRange,
+    pub opening_marker_range: SourceRange,
     pub content_range: SourceRange,
+    pub closing_marker_range: SourceRange,
     #[serde(skip_serializing_if = "is_false")]
     pub exit_text_input_planning: bool,
 }
@@ -563,6 +573,14 @@ pub enum DocumentTargetDirection {
     Right,
     Up,
     Down,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum DocumentVisualNavigationGranularity {
+    Character,
+    VisualLine,
+    Document,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]

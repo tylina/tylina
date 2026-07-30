@@ -1,9 +1,7 @@
-import {
-  IconCheck,
-  IconLoader2,
-  IconServerCog,
-  IconX
-} from '@tabler/icons-react'
+import IconCheck from '@tabler/icons-react/dist/esm/icons/IconCheck.mjs'
+import IconLoader2 from '@tabler/icons-react/dist/esm/icons/IconLoader2.mjs'
+import IconServerCog from '@tabler/icons-react/dist/esm/icons/IconServerCog.mjs'
+import IconX from '@tabler/icons-react/dist/esm/icons/IconX.mjs'
 import {
   useEffect,
   useRef,

@@ -1,3 +1,6 @@
+export * from './document-input'
+export * from './document-inline-markup-break'
+
 export interface PagePoint {
   x: number
   y: number
@@ -139,7 +142,11 @@ export const DOCUMENT_PROGRESSIVE_INPUT_KINDS = [
   'strong',
   'emph',
   'raw',
-  'escape'
+  'escape',
+  'heading',
+  'list',
+  'enum',
+  'term'
 ] as const
 
 export type DocumentProgressiveInputKind =
@@ -422,11 +429,14 @@ export type DocumentTargetKind = 'text' | 'visibleStructure' | 'invisibleSource'
 export type DocumentTargetDirection = 'left' | 'right' | 'up' | 'down'
 export type DocumentTargetIntent = 'delete' | 'select' | 'inspectPair' | 'point'
 
-export type DocumentPairedTargetKind = 'strong' | 'emph' | 'raw'
+export type DocumentInlineMarkupKind = 'strong' | 'emph' | 'raw'
 
-export interface DocumentPairedTarget {
-  kind: DocumentPairedTargetKind
+export interface DocumentInlineMarkup {
+  kind: DocumentInlineMarkupKind
+  range: SourceRange
+  openingMarkerRange: SourceRange
   contentRange: SourceRange
+  closingMarkerRange: SourceRange
   /** The first plain-text insertion after the closing marker needs provider planning. */
   exitTextInputPlanning?: boolean
 }
@@ -443,7 +453,10 @@ export interface DocumentTargetContext {
 export interface DocumentTarget {
   kind: DocumentTargetKind
   range: SourceRange
-  paired?: DocumentPairedTarget
+  /** Exact syntax-backed text leaf that owns a direct-edit caret. */
+  textEditRange?: SourceRange
+  /** Enclosing inline markup, ordered from the innermost node to the outermost node. */
+  inlineMarkups?: DocumentInlineMarkup[]
   openEnded?: boolean
   /** The provider must plan the first plain-text insertion at this caret boundary. */
   textInputPlanning?: boolean
@@ -454,6 +467,11 @@ export interface DocumentVisualTarget {
   position: RenderedPosition
   preferredX: number
 }
+
+export type DocumentVisualNavigationGranularity =
+  | 'character'
+  | 'visualLine'
+  | 'document'
 
 export type DocumentContextKind =
   | 'paragraph'

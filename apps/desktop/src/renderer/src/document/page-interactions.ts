@@ -10,17 +10,17 @@ import {
 import type { TylinaApi } from '../../../shared/document-intelligence'
 import {
   applyDocumentDoubleClickSelection,
-  applyDocumentDragSelection,
   applyDocumentBlankPointPlaceholderAnchor,
   applyDocumentPointTargetResolution,
-  applyDocumentShiftClickSelection,
   applySelectedRenderedSelectionBoxes,
   applySelectedSourceRange,
   canDocumentInteractWithSourceRange,
   canApplyResolvedDocumentDragSelection,
   createDocumentInteractableFilePaths,
+  createEditorCompileWorkspace,
   createRenderedHitForPagePoint,
-  createSourceRangeBetweenSourceRanges,
+  readActiveDocumentInlineMarkupSourceProjection,
+  restoreDocumentInlineMarkupSourceRange,
   createWorkspaceProviderInput,
   type EditorState
 } from '../editor/state'
@@ -33,6 +33,14 @@ import {
   measureDocumentInteraction,
   measureDocumentInteractionPromise
 } from './document-interaction-performance'
+import {
+  applyDocumentPointerSelectionPreview,
+  applyResolvedDocumentPointerSelection,
+  createDocumentDragPointerSelection,
+  createDocumentShiftClickPointerSelection,
+  resolveDocumentPointerSelectionTarget,
+  type DocumentPointerSelection
+} from './document-pointer-selection'
 import type { PreviewPagePoint, PreviewPagePointerPoint } from './preview-pane'
 import type { DocumentRenderedPositionPreference } from './use-rendered-source-feedback'
 
@@ -267,7 +275,9 @@ export function useDocumentPageInteractions({
       requireActiveDrag: false
     }).finally(() => {
       stopDocumentDragResolutionQueue(finalQueue)
-      setIsDocumentDragSelectionActive(false)
+      if (documentDragResolutionQueueRef.current === finalQueue) {
+        setIsDocumentDragSelectionActive(false)
+      }
     })
   }
 
@@ -326,7 +336,7 @@ export function useDocumentPageInteractions({
     }
   }
 
-  function applyResolvedDocumentDragSelection({
+  async function applyResolvedDocumentDragSelection({
     queue,
     sourceState,
     point,
@@ -355,86 +365,170 @@ export function useDocumentPageInteractions({
         () => resolveSourceRangeForPagePoint(sourceState, point, 'nearest')
       )
     }
-    return Promise.all([
-      queue.anchorRangePromise,
-      queue.lastFocusRangePromise
-    ])
-      .then(([anchorRange, focusRange]) => {
-        if (!anchorRange || !focusRange) {
-          return
-        }
+    try {
+      const [anchorRange, focusRange] = await Promise.all([
+        queue.anchorRangePromise,
+        queue.lastFocusRangePromise
+      ])
+      if (!anchorRange || !focusRange || !documentIntelligence) {
+        return
+      }
 
+      const selection = createDocumentDragPointerSelection({
+        state: sourceState,
+        anchorRange,
+        focusRange
+      })
+      if (
+        !selection ||
+        !canApplyResolvedDocumentDragSelection({
+          currentRequestId: documentDragRequestIdRef.current,
+          lastAppliedRequestId: documentDragLastAppliedRequestIdRef.current,
+          requestId,
+          requireActiveDrag,
+          hasActiveDrag: Boolean(documentDragAnchorRef.current)
+        })
+      ) {
+        return
+      }
+
+      if (requireActiveDrag) {
+        documentDragLastAppliedRequestIdRef.current = requestId
+        recordRenderedOccurrencePreference(sourceState, focusRange, point)
+        dispatchDocumentDragSelection({
+          sourceState,
+          selection,
+          requestId,
+          requireActiveDrag,
+          apply: applyDocumentPointerSelectionPreview
+        })
+        return
+      }
+
+      const target = await measureDocumentInteractionPromise(
+        window.__tylinaDocumentInteractionPerformanceObserver,
+        'drag-selection-target-query',
+        () => resolveDocumentPointerSelectionTarget({
+          provider: documentIntelligence,
+          state: sourceState,
+          selection
+        })
+      )
+      if (
+        !target ||
+        !canApplyResolvedDocumentDragSelection({
+          currentRequestId: documentDragRequestIdRef.current,
+          lastAppliedRequestId: documentDragLastAppliedRequestIdRef.current,
+          requestId,
+          requireActiveDrag,
+          hasActiveDrag: Boolean(documentDragAnchorRef.current)
+        })
+      ) {
+        return
+      }
+
+      documentDragLastAppliedRequestIdRef.current = requestId
+      recordRenderedOccurrencePreference(sourceState, focusRange, point)
+      dispatchDocumentDragSelection({
+        sourceState,
+        selection,
+        requestId,
+        requireActiveDrag,
+        apply: (state, currentSelection) =>
+          applyResolvedDocumentPointerSelection(state, currentSelection, target)
+      })
+    } catch {
+      return
+    }
+  }
+
+  function dispatchDocumentDragSelection({
+    sourceState,
+    selection,
+    requestId,
+    requireActiveDrag,
+    apply
+  }: {
+    sourceState: EditorState
+    selection: DocumentPointerSelection
+    requestId: number
+    requireActiveDrag: boolean
+    apply(
+      state: EditorState,
+      selection: DocumentPointerSelection
+    ): EditorState
+  }): void {
+    measureDocumentInteraction(
+      window.__tylinaDocumentInteractionPerformanceObserver,
+      'drag-selection-dispatch',
+      () => setEditorState((currentState) => {
         if (
-          !canApplyResolvedDocumentDragSelection({
-            currentRequestId: documentDragRequestIdRef.current,
-            lastAppliedRequestId: documentDragLastAppliedRequestIdRef.current,
-            requestId,
-            requireActiveDrag,
-            hasActiveDrag: Boolean(documentDragAnchorRef.current)
-          })
+          currentState.workspace.renderGeneration !==
+            sourceState.workspace.renderGeneration ||
+          currentState.workspace.sourceRevision !==
+            sourceState.workspace.sourceRevision ||
+          documentDragLastAppliedRequestIdRef.current !== requestId ||
+          (
+            requireActiveDrag &&
+            !documentDragAnchorRef.current
+          ) ||
+          (
+            !requireActiveDrag &&
+            documentDragRequestIdRef.current !== requestId
+          )
+        ) {
+          return currentState
+        }
+        return apply(currentState, selection)
+      })
+    )
+  }
+
+  function handlePreviewPageShiftClick(point: PreviewPagePoint): void {
+    const requestId = ++documentPointRequestIdRef.current
+    const sourceState = editorStateRef.current
+
+    void resolveSourceRangeForPagePoint(sourceState, point)
+      .then(async (focusRange) => {
+        if (
+          !focusRange ||
+          !documentIntelligence ||
+          documentPointRequestIdRef.current !== requestId
         ) {
           return
         }
 
-        documentDragLastAppliedRequestIdRef.current = requestId
-        recordRenderedOccurrencePreference(sourceState, focusRange, point)
-        measureDocumentInteraction(
-          window.__tylinaDocumentInteractionPerformanceObserver,
-          'drag-selection-dispatch',
-          () => setEditorState((currentState) => {
-            if (
-              currentState.workspace.renderGeneration !== sourceState.workspace.renderGeneration ||
-              currentState.workspace.sourceRevision !== sourceState.workspace.sourceRevision
-            ) {
-              return currentState
-            }
-
-            const source = currentState.workspace.files[anchorRange.filePath]?.contents
-            if (source === undefined) {
-              return currentState
-            }
-
-            const selectedRange = createSourceRangeBetweenSourceRanges({
-              source,
-              anchorRange,
-              focusRange
-            })
-
-            return selectedRange
-              ? applyDocumentDragSelection(currentState, {
-                  selectedSourceRange: selectedRange,
-                  anchorRange,
-                  focusRange
-                })
-              : currentState
-          })
-        )
-      })
-      .then(() => undefined)
-      .catch(() => undefined)
-  }
-
-  function handlePreviewPageShiftClick(point: PreviewPagePoint): void {
-    documentPointRequestIdRef.current += 1
-    const sourceState = editorStateRef.current
-
-    void resolveSourceRangeForPagePoint(sourceState, point)
-      .then((focusRange) => {
-        if (!focusRange) {
+        const selection = createDocumentShiftClickPointerSelection({
+          state: sourceState,
+          focusRange
+        })
+        if (!selection) {
+          return
+        }
+        const target = await resolveDocumentPointerSelectionTarget({
+          provider: documentIntelligence,
+          state: sourceState,
+          selection
+        })
+        if (!target || documentPointRequestIdRef.current !== requestId) {
           return
         }
 
         recordRenderedOccurrencePreference(sourceState, focusRange, point)
         setEditorState((currentState) => {
           if (
+            documentPointRequestIdRef.current !== requestId ||
             currentState.workspace.renderGeneration !== sourceState.workspace.renderGeneration ||
-            currentState.workspace.sourceRevision !== sourceState.workspace.sourceRevision ||
-            !currentState.selectedSourceRange
+            currentState.workspace.sourceRevision !== sourceState.workspace.sourceRevision
           ) {
             return currentState
           }
 
-          return applyDocumentShiftClickSelection(currentState, focusRange)
+          return applyResolvedDocumentPointerSelection(
+            currentState,
+            selection,
+            target
+          )
         })
       })
       .catch(() => undefined)
@@ -517,7 +611,11 @@ export function useDocumentPageInteractions({
           if (target && target.kind !== 'text') {
             return applyDocumentPointTargetResolution(currentState, focusRange, target)
           }
-          return applyDocumentDoubleClickSelection(currentState, focusRange)
+          return applyDocumentDoubleClickSelection(
+            currentState,
+            focusRange,
+            target?.textEditRange
+          )
         })
         onRequestDocumentSelectionActivation?.(
           target && target.kind !== 'text' ? target.range : null
@@ -632,7 +730,7 @@ export function useDocumentPageInteractions({
     }
     const sourceState = editorStateRef.current
     const target = await documentIntelligence.documentLinkTargetForHit({
-      workspace: createWorkspaceProviderInput(sourceState.workspace),
+      workspace: createEditorCompileWorkspace(sourceState),
       hit: createRenderedHitForPagePoint(sourceState, point)
     })
     const currentState = editorStateRef.current
@@ -666,7 +764,7 @@ export function useDocumentPageInteractions({
       provider: {
         resolveSourceRangeForHit(providerHit, resolutionMode, providerAllowedFilePaths) {
           return documentIntelligence.resolveSourceRangeForHit({
-            workspace: createWorkspaceProviderInput(sourceState.workspace),
+            workspace: createEditorCompileWorkspace(sourceState),
             hit: providerHit,
             mode: resolutionMode,
             ...(providerAllowedFilePaths
@@ -680,7 +778,21 @@ export function useDocumentPageInteractions({
       allowedFilePaths,
       currentRenderGeneration: sourceState.preview.snapshot.renderGeneration,
       currentSourceRevision: sourceState.preview.snapshot.sourceRevision
-    }).then((resolution) => (resolution.status === 'resolved' ? resolution.range : null))
+    }).then((resolution) => {
+      if (resolution.status !== 'resolved') return null
+      const projection =
+        readActiveDocumentInlineMarkupSourceProjection(sourceState)
+      if (!projection) return resolution.range
+      const canonicalSource =
+        sourceState.workspace.files[resolution.range.filePath]?.contents
+      return canonicalSource === undefined
+        ? null
+        : restoreDocumentInlineMarkupSourceRange({
+            projection,
+            canonicalSource,
+            range: resolution.range
+          })
+    })
   }
 
   async function resolveDocumentPointForPagePoint(

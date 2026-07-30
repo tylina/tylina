@@ -1,17 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, DragEvent, JSX, MouseEvent } from 'react'
-import {
-  IconBook,
-  IconChevronDown,
-  IconDatabase,
-  IconFileDescription,
-  IconFilePlus,
-  IconFileTypography,
-  IconFolder,
-  IconFolderPlus,
-  IconInfoCircle,
-  IconPhoto
-} from '@tabler/icons-react'
+import IconBook from '@tabler/icons-react/dist/esm/icons/IconBook.mjs'
+import IconChevronDown from '@tabler/icons-react/dist/esm/icons/IconChevronDown.mjs'
+import IconDatabase from '@tabler/icons-react/dist/esm/icons/IconDatabase.mjs'
+import IconFileDescription from '@tabler/icons-react/dist/esm/icons/IconFileDescription.mjs'
+import IconFilePlus from '@tabler/icons-react/dist/esm/icons/IconFilePlus.mjs'
+import IconFileTypography from '@tabler/icons-react/dist/esm/icons/IconFileTypography.mjs'
+import IconFolder from '@tabler/icons-react/dist/esm/icons/IconFolder.mjs'
+import IconFolderPlus from '@tabler/icons-react/dist/esm/icons/IconFolderPlus.mjs'
+import IconInfoCircle from '@tabler/icons-react/dist/esm/icons/IconInfoCircle.mjs'
+import IconPhoto from '@tabler/icons-react/dist/esm/icons/IconPhoto.mjs'
 import type { Icon } from '@tabler/icons-react'
 
 import type {

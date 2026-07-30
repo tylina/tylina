@@ -82,6 +82,7 @@ export function useTableEditorController({
     documentIntelligence,
     editorState,
     editorStateRef,
+    setEditorState,
     sourceRepository,
     selectionInspectionSuspended
   })

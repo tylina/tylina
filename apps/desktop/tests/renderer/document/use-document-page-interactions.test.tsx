@@ -232,7 +232,7 @@ describe('Document page interactions', () => {
           stateRef={stateRef}
           documentIntelligence={{
             resolveSourceRangeForHit,
-            documentTargetForSourceOffset: vi.fn()
+            documentTargetForSourceOffset: createTextSelectionTargetResolver(state)
           } as unknown as TylinaApi['documentIntelligence']}
           onController={(nextController) => {
             controller = nextController
@@ -330,7 +330,7 @@ describe('Document page interactions', () => {
           stateRef={stateRef}
           documentIntelligence={{
             resolveSourceRangeForHit,
-            documentTargetForSourceOffset: vi.fn()
+            documentTargetForSourceOffset: createTextSelectionTargetResolver(state)
           } as unknown as TylinaApi['documentIntelligence']}
           onController={(nextController) => {
             controller = nextController
@@ -389,7 +389,7 @@ describe('Document page interactions', () => {
           stateRef={stateRef}
           documentIntelligence={{
             resolveSourceRangeForHit,
-            documentTargetForSourceOffset: vi.fn()
+            documentTargetForSourceOffset: createTextSelectionTargetResolver(state)
           } as unknown as TylinaApi['documentIntelligence']}
           onController={(nextController) => {
             controllerRef.current = nextController
@@ -466,7 +466,7 @@ describe('Document page interactions', () => {
           stateRef={stateRef}
           documentIntelligence={{
             resolveSourceRangeForHit,
-            documentTargetForSourceOffset: vi.fn()
+            documentTargetForSourceOffset: createTextSelectionTargetResolver(state)
           } as unknown as TylinaApi['documentIntelligence']}
           onController={(nextController) => {
             controllerRef.current = nextController
@@ -953,4 +953,11 @@ function createDeferredSourceRange() {
     resolve = resolvePromise
   })
   return { promise, resolve }
+}
+
+function createTextSelectionTargetResolver(state: EditorState) {
+  return vi.fn().mockImplementation((request) => Promise.resolve({
+    kind: 'text',
+    range: sourceRange(state, request.offset, request.offset)
+  }))
 }

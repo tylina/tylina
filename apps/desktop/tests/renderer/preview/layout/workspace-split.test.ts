@@ -132,7 +132,12 @@ describe('Typst preview layout CSS: workspace split', () => {
     expect(workspaceSidebarUiSource).not.toContain('workspaceSidebarActions')
     expect(workspaceSidebarUiSource).not.toContain('workspaceActionIcon')
     expect(workspaceSidebarUiSource).not.toContain('Documents</span>')
-    expect(workspaceSidebarUiSource).toContain("from '@tabler/icons-react'")
+    expect(workspaceSidebarUiSource).toContain(
+      "from '@tabler/icons-react/dist/esm/icons/IconFolder.mjs'"
+    )
+    expect(workspaceSidebarUiSource).not.toMatch(
+      /import\s*\{[^}]*\}\s*from '@tabler\/icons-react'/u
+    )
     expect(workspaceSidebarUiSource).toContain('data-workspace-action="open-item"')
     expect(workspaceSidebarUiSource).not.toContain('data-workspace-action="open-file"')
     expect(workspaceSidebarUiSource).not.toContain('data-workspace-action="open-folder"')

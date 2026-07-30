@@ -4,7 +4,7 @@ use typst::syntax::{LinkedNode, Side, Source, SyntaxKind, ast};
 
 use crate::{
     DocumentProgressiveInput, DocumentProgressiveInputKind, DocumentProgressiveInputState,
-    SourceEditPlan, SourceMappingError,
+    SourceEditPlan, SourceMappingError, source_edit::document_marker_source_edit_plan,
 };
 
 /// Plans the canonical representation of a renderer-tracked Document character session.
@@ -37,6 +37,12 @@ pub fn prepare_document_progressive_input(
         DocumentProgressiveInputKind::Escape => {
             prepare_escape_input(source, range, &input.typed_text)
         }
+        DocumentProgressiveInputKind::Heading
+        | DocumentProgressiveInputKind::List
+        | DocumentProgressiveInputKind::Enum
+        | DocumentProgressiveInputKind::Term => {
+            prepare_marker_input(source, range, &input.typed_text, input.kind)
+        }
     };
     Ok(plan)
 }
@@ -49,23 +55,24 @@ fn prepare_delimited_input(
     syntax_kind: SyntaxKind,
 ) -> SourceEditPlan {
     if !typed_text.starts_with(delimiter) {
-        return input_plan(typed_text.to_owned(), DocumentProgressiveInputState::Cancel);
+        return safe_literal_input_plan(typed_text, DocumentProgressiveInputState::Cancel);
     }
 
-    let candidate = replace_range(source, range.clone(), typed_text);
-    let candidate_range = range.start..range.start + typed_text.len();
+    let promoted = escape_document_literal_input_except(typed_text, delimiter);
+    let candidate = replace_range(source, range.clone(), &promoted);
+    let candidate_range = range.start..range.start + promoted.len();
     if exact_paired_content_range(&candidate, candidate_range, syntax_kind)
         .is_some_and(|content| has_promotable_content(&candidate, content))
     {
-        return input_plan(
-            typed_text.to_owned(),
-            DocumentProgressiveInputState::Complete,
-        );
+        return input_plan(promoted, DocumentProgressiveInputState::Complete);
     }
 
-    let escaped = escape_delimiter(typed_text, delimiter);
+    let escaped = escape_document_literal_input(typed_text);
     if !first_marker_is_markup_escape(source, range.clone(), &escaped) {
-        return input_plan(typed_text.to_owned(), DocumentProgressiveInputState::Cancel);
+        if range_is_inline_raw_content(source, &range) {
+            return input_plan(typed_text.to_owned(), DocumentProgressiveInputState::Cancel);
+        }
+        return input_plan(escaped, DocumentProgressiveInputState::Cancel);
     }
 
     let after_open = typed_text[delimiter.len_utf8()..].chars().next();
@@ -85,7 +92,7 @@ fn prepare_delimited_input(
 
 fn prepare_raw_input(source: &str, range: Range<usize>, typed_text: &str) -> SourceEditPlan {
     if !typed_text.starts_with('`') {
-        return input_plan(typed_text.to_owned(), DocumentProgressiveInputState::Cancel);
+        return safe_literal_input_plan(typed_text, DocumentProgressiveInputState::Cancel);
     }
 
     let candidate = replace_range(source, range.clone(), typed_text);
@@ -115,9 +122,9 @@ fn prepare_raw_input(source: &str, range: Range<usize>, typed_text: &str) -> Sou
         }
     }
 
-    let escaped = escape_delimiter(typed_text, '`');
+    let escaped = escape_document_literal_input(typed_text);
     if !first_marker_is_markup_escape(source, range.clone(), &escaped) {
-        return input_plan(typed_text.to_owned(), DocumentProgressiveInputState::Cancel);
+        return input_plan(escaped, DocumentProgressiveInputState::Cancel);
     }
 
     let opening_len = typed_text
@@ -149,17 +156,20 @@ fn prepare_raw_input(source: &str, range: Range<usize>, typed_text: &str) -> Sou
 
 fn prepare_escape_input(source: &str, range: Range<usize>, typed_text: &str) -> SourceEditPlan {
     if !typed_text.starts_with('\\') {
-        return input_plan(typed_text.to_owned(), DocumentProgressiveInputState::Cancel);
+        return safe_literal_input_plan(typed_text, DocumentProgressiveInputState::Cancel);
     }
 
     if typed_text == "\\" {
+        if range_is_inline_raw_content(source, &range) {
+            return input_plan(typed_text.to_owned(), DocumentProgressiveInputState::Cancel);
+        }
         let replacement = "\\\\".to_owned();
         let candidate = replace_range(source, range.clone(), &replacement);
         let candidate_range = range.start..range.start + replacement.len();
         if has_exact_leaf(&candidate, candidate_range, SyntaxKind::Escape) {
             return input_plan(replacement, DocumentProgressiveInputState::Continue);
         }
-        return input_plan(typed_text.to_owned(), DocumentProgressiveInputState::Cancel);
+        return safe_literal_input_plan(typed_text, DocumentProgressiveInputState::Cancel);
     }
 
     let candidate = replace_range(source, range.clone(), typed_text);
@@ -171,14 +181,97 @@ fn prepare_escape_input(source: &str, range: Range<usize>, typed_text: &str) -> 
             && matches!(leaf.kind(), SyntaxKind::Escape | SyntaxKind::Linebreak)
             && ancestor_of_kind(&leaf, SyntaxKind::Markup).is_some()
     });
-    input_plan(
-        typed_text.to_owned(),
-        if valid {
-            DocumentProgressiveInputState::Complete
-        } else {
-            DocumentProgressiveInputState::Cancel
-        },
-    )
+    if valid {
+        input_plan(
+            typed_text.to_owned(),
+            DocumentProgressiveInputState::Complete,
+        )
+    } else {
+        safe_literal_input_plan(typed_text, DocumentProgressiveInputState::Cancel)
+    }
+}
+
+fn prepare_marker_input(
+    source: &str,
+    range: Range<usize>,
+    typed_text: &str,
+    kind: DocumentProgressiveInputKind,
+) -> SourceEditPlan {
+    let expected_marker = match kind {
+        DocumentProgressiveInputKind::Heading => '=',
+        DocumentProgressiveInputKind::List => '-',
+        DocumentProgressiveInputKind::Enum => '+',
+        DocumentProgressiveInputKind::Term => '/',
+        _ => return safe_literal_input_plan(typed_text, DocumentProgressiveInputState::Cancel),
+    };
+    if typed_text.chars().eq([expected_marker]) {
+        if range_is_inline_raw_content(source, &range) {
+            return input_plan(typed_text.to_owned(), DocumentProgressiveInputState::Cancel);
+        }
+        let candidate = replace_range(source, range.clone(), typed_text);
+        let candidate_end = range.start + typed_text.len();
+        if let Some(mut plan) = document_marker_source_edit_plan(
+            &candidate,
+            range.start,
+            candidate_end,
+            typed_text,
+            Some(kind),
+        ) && map_marker_plan_offsets(&mut plan, &range, candidate_end, source.len())
+        {
+            plan.document_input_state = Some(DocumentProgressiveInputState::Complete);
+            return plan;
+        }
+    }
+
+    safe_literal_input_plan(typed_text, DocumentProgressiveInputState::Cancel)
+}
+
+fn map_marker_plan_offsets(
+    plan: &mut SourceEditPlan,
+    source_range: &Range<usize>,
+    candidate_end: usize,
+    source_len: usize,
+) -> bool {
+    let Some(start) = plan.replace_start_offset else {
+        return plan.replace_end_offset.is_none();
+    };
+    let Some(end) = plan.replace_end_offset else {
+        return false;
+    };
+    let Some(mapped_start) =
+        map_marker_candidate_offset(start, source_range, candidate_end, source_len)
+    else {
+        return false;
+    };
+    let Some(mapped_end) =
+        map_marker_candidate_offset(end, source_range, candidate_end, source_len)
+    else {
+        return false;
+    };
+    if mapped_start > mapped_end {
+        return false;
+    }
+    plan.replace_start_offset = Some(mapped_start);
+    plan.replace_end_offset = Some(mapped_end);
+    true
+}
+
+fn map_marker_candidate_offset(
+    offset: usize,
+    source_range: &Range<usize>,
+    candidate_end: usize,
+    source_len: usize,
+) -> Option<usize> {
+    if offset <= source_range.start {
+        return Some(offset);
+    }
+    let removed_len = source_range.end.checked_sub(source_range.start)?;
+    let candidate_len = candidate_end.checked_sub(source_range.start)?;
+    if offset < candidate_end {
+        return None;
+    }
+    let mapped = offset.checked_add(removed_len.checked_sub(candidate_len)?)?;
+    (mapped <= source_len).then_some(mapped)
 }
 
 fn completed_fenced_raw(
@@ -201,7 +294,7 @@ fn completed_fenced_raw(
     if !exact_raw_is_block(&candidate, candidate_range) {
         return None;
     }
-    Some((replacement, header.encode_utf16().count() + 1))
+    Some((replacement, header.len() + 1))
 }
 
 fn hypothetical_fenced_raw_is_valid(
@@ -263,6 +356,30 @@ fn exact_raw_is_block(source: &str, range: Range<usize>) -> bool {
     node.cast::<ast::Raw>().is_some_and(|raw| raw.block())
 }
 
+fn range_is_inline_raw_content(source: &str, range: &Range<usize>) -> bool {
+    let parsed = Source::detached(source);
+    let root = LinkedNode::new(parsed.root());
+    let Some(leaf) = root
+        .leaf_at(range.start, Side::Before)
+        .or_else(|| root.leaf_at(range.start, Side::After))
+    else {
+        return false;
+    };
+    let Some(raw) = ancestor_of_kind(&leaf, SyntaxKind::Raw) else {
+        return false;
+    };
+    if raw.cast::<ast::Raw>().is_none_or(|raw| raw.block()) {
+        return false;
+    }
+    let Some(opening) = raw.leftmost_leaf() else {
+        return false;
+    };
+    let Some(closing) = raw.rightmost_leaf() else {
+        return false;
+    };
+    opening.range().end <= range.start && range.end <= closing.range().start
+}
+
 fn first_marker_is_markup_escape(source: &str, range: Range<usize>, replacement: &str) -> bool {
     let candidate = replace_range(source, range.clone(), replacement);
     let marker_range = range.start..range.start + 2;
@@ -314,10 +431,19 @@ fn has_promotable_content(source: &str, range: Range<usize>) -> bool {
             .is_some_and(|character| !character.is_whitespace())
 }
 
-fn escape_delimiter(typed_text: &str, delimiter: char) -> String {
+fn escape_document_literal_input(typed_text: &str) -> String {
+    escape_document_literal_input_except(typed_text, '\0')
+}
+
+fn escape_document_literal_input_except(typed_text: &str, literal: char) -> String {
     let mut escaped = String::with_capacity(typed_text.len() + 2);
     for character in typed_text.chars() {
-        if character == delimiter {
+        if character != literal
+            && matches!(
+                character,
+                '*' | '_' | '`' | '<' | '@' | '=' | '-' | '+' | '/' | '$' | '\\' | '#' | '[' | ']'
+            )
+        {
             escaped.push('\\');
         }
         escaped.push(character);
@@ -335,7 +461,7 @@ fn replace_range(source: &str, range: Range<usize>, replacement: &str) -> String
 
 fn input_plan(replacement: String, state: DocumentProgressiveInputState) -> SourceEditPlan {
     SourceEditPlan {
-        selection_offset: Some(replacement.encode_utf16().count()),
+        selection_offset: Some(replacement.len()),
         replacement,
         blank_preview_source: None,
         trailing_separator: None,
@@ -343,6 +469,13 @@ fn input_plan(replacement: String, state: DocumentProgressiveInputState) -> Sour
         replace_end_offset: None,
         document_input_state: Some(state),
     }
+}
+
+fn safe_literal_input_plan(
+    typed_text: &str,
+    state: DocumentProgressiveInputState,
+) -> SourceEditPlan {
+    input_plan(escape_document_literal_input(typed_text), state)
 }
 
 fn validate_range(

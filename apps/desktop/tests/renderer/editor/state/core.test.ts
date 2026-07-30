@@ -5,7 +5,6 @@ import {
   applyDocumentDragSelection,
   applyDocumentDoubleClickSelection,
   applyDocumentBlankPointPlaceholderAnchor,
-  applyDocumentShiftClickSelection,
   applyDocumentCaretMove,
   applyDocumentStructureSelectionRange,
   applyDocumentTargetMoveIntent,
@@ -55,7 +54,6 @@ import {
   applySelectionLadderExpansion,
   applySelectionLadderShrink,
   setEditorMode,
-  shouldRenderDocumentSourceSelectionRange,
   switchEditorWorkspaceMainFile,
 } from '../../../../src/renderer/src/editor/state'
 import type { EditorState } from '../../../../src/renderer/src/editor/state'

@@ -4,12 +4,10 @@ import type { EditorState } from '../editor/state'
 import { useI18n } from '../app/locale'
 
 export function PreviewFallback({
-  lines,
   previewKind,
   compileStatus,
   compileError
 }: {
-  lines: string[]
   previewKind: EditorState['preview']['kind']
   compileStatus: EditorState['compileStatus']
   compileError: string | null
@@ -40,21 +38,8 @@ export function PreviewFallback({
   }
 
   return (
-    <article className="page">
-      {lines.map((line, index) => {
-        if (line.startsWith('=')) {
-          const depth = line.match(/^=+/)?.[0].length ?? 1
-          const text = line.replace(/^=+\s*/, '')
-          const Heading = depth > 1 ? 'h2' : 'h1'
-          return <Heading key={`${index}-${line}`}>{text}</Heading>
-        }
-
-        if (line.startsWith('- ')) {
-          return <p key={`${index}-${line}`}>• {line.slice(2)}</p>
-        }
-
-        return <p key={`${index}-${line}`}>{line}</p>
-      })}
+    <article className="previewLoading" data-testid="preview-loading" role="status">
+      <strong>{t('status.loading')}</strong>
     </article>
   )
 }

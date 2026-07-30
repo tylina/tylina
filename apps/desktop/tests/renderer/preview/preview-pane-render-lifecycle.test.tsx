@@ -136,7 +136,6 @@ function createPreviewPane(
 ): ReactElement {
   return (
     <PreviewPane
-      lines={[]}
       svgPages={[]}
       documentWhitespaceHint={null}
       whitespaceHintDisplay={null}

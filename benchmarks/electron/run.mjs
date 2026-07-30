@@ -11,8 +11,6 @@ import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
-import crossSpawn from 'cross-spawn'
-
 import {
   getBenchmarkRepoRootPath,
   loadBenchmarkFixture,
@@ -57,7 +55,8 @@ import {
 } from './source-interactions.mjs'
 import {
   focusCurrentDocumentEditTarget,
-  focusFixtureEditTarget
+  focusFixtureEditTarget,
+  verifyCompileInputVariant
 } from './edit-target.mjs'
 import {
   createElectronTracePath,
@@ -67,8 +66,7 @@ import {
 import { formatElectronFailureOutput } from './failure-output.mjs'
 import { readElectronTraceMetrics } from './trace-analysis.mjs'
 import { measureMultiPageViewport } from './viewport.mjs'
-import { createElectronViteCommand } from './preview-command.mjs'
-import { stopChildProcess } from './process-lifecycle.mjs'
+import { launchBenchmarkElectron } from './launch-electron.mjs'
 import {
   assertPointerDragWorkIsBounded,
   assertTextInputWorkIsBounded,
@@ -78,6 +76,7 @@ import {
   summarizePointerDragSidecarSamples
 } from './metrics.mjs'
 import { createFixtureResult } from './fixture-result.mjs'
+import { sampleElectronProcessMemory } from './process-memory.mjs'
 import {
   measureDocumentImeComposition,
   measureDocumentPaste,
@@ -144,6 +143,7 @@ for (const fixture of fixtures) {
   console.log(`${BENCHMARK_RESULT_PREFIX}${JSON.stringify(result)}`)
 }
 if (
+  electronMode === 'preview' &&
   !agentEditBenchmarkEnabled &&
   !lensBenchmarkEnabled &&
   !process.env.TYLINA_BENCH_FIXTURE?.trim()
@@ -176,7 +176,10 @@ async function measureFixture(fixture) {
     seedPerformanceAgent(userDataPath)
   }
   const remoteDebuggingPort = await reserveLoopbackPort()
-  const child = launchElectron({
+  const child = launchBenchmarkElectron({
+    electronMode,
+    repoRootPath,
+    sidecarPath,
     mainFilePath: fixture.workspaceRoot ? null : mainFilePath,
     userDataPath,
     remoteDebuggingPort
@@ -223,6 +226,13 @@ async function measureFixture(fixture) {
             observedAt: performance.now()
           })
         }
+        window.__tylinaDocumentPasteSamples = []
+        window.__tylinaDocumentPasteObserver = (sample) => {
+          window.__tylinaDocumentPasteSamples.push({
+            ...sample,
+            observedAt: performance.now()
+          })
+        }
       })()`
     })
     await client.send('Page.reload', { ignoreCache: true })
@@ -247,6 +257,12 @@ async function measureFixture(fixture) {
       mainFilePath,
       source: fixture.source
     })
+    if (fixture.expectedCompileInputVariant) {
+      await verifyCompileInputVariant(
+        client,
+        fixture.expectedCompileInputVariant
+      )
+    }
     console.log(`[electron:${fixture.id}] edit target focused`)
     child.clearLog()
     if (agentEditBenchmarkEnabled) {
@@ -362,6 +378,9 @@ async function measureFixture(fixture) {
     const pointerDragSingleMoveSamples = []
     const pointerDragPacedSamples = []
     const mainSidecarSamples = []
+    const processMemorySamples = [
+      sampleElectronProcessMemory(child.process.pid)
+    ]
     for (let index = 0; index < sampleCount; index += 1) {
       console.log(`[electron:${fixture.id}] sample ${index + 1}/${sampleCount}`)
       insertSamples.push(await measureSourceEdit(
@@ -377,6 +396,7 @@ async function measureFixture(fixture) {
       selectionSamples.push(await measureKeyboardSelection(client))
     }
     mainSidecarSamples.push(...drainSidecarPerformanceSamples(child))
+    processMemorySamples.push(sampleElectronProcessMemory(child.process.pid))
     for (let index = 0; index < sampleCount; index += 1) {
       console.log(
         `[electron:${fixture.id}] input burst ${index + 1}/${sampleCount}`
@@ -438,6 +458,7 @@ async function measureFixture(fixture) {
       pasteSamples.push(textInput.paste)
       imeSamples.push(textInput.ime)
       mainSidecarSamples.push(...textInput.sidecarSamples)
+      processMemorySamples.push(sampleElectronProcessMemory(child.process.pid))
     }
     assertTextInputWorkIsBounded({ pasteSamples, imeSamples })
     for (let index = 0; index < sampleCount; index += 1) {
@@ -485,6 +506,7 @@ async function measureFixture(fixture) {
       ...pointerDragSingleMoveSamples,
       ...pointerDragPacedSamples
     ])
+    processMemorySamples.push(sampleElectronProcessMemory(child.process.pid))
     await focusFixtureEditTarget(client, {
       markerOffset: fixture.editOffset,
       markerLength: fixture.editMarker.length,
@@ -499,6 +521,7 @@ async function measureFixture(fixture) {
     const viewportSidecarSamples = drainSidecarPerformanceSamples(child)
     assertVisualLineNavigationUsed(viewportSidecarSamples)
     mainSidecarSamples.push(...viewportSidecarSamples)
+    processMemorySamples.push(sampleElectronProcessMemory(child.process.pid))
     const dimensions = await evaluateCdp(client, `(() => ({
       pages: document.querySelectorAll('.typst-page').length,
       domElements: document.querySelectorAll('.typstIncrementalSvgRoot svg *').length,
@@ -530,6 +553,7 @@ async function measureFixture(fixture) {
       },
       viewportSamples,
       mainSidecarSamples,
+      processMemorySamples,
       tracePath,
       traceMetrics,
       environment: {
@@ -566,7 +590,10 @@ async function measureSymbolPaletteFixture() {
   const userDataPath = join(temporaryRootPath, 'user-data')
   mkdirSync(userDataPath)
   const remoteDebuggingPort = await reserveLoopbackPort()
-  const child = launchElectron({
+  const child = launchBenchmarkElectron({
+    electronMode,
+    repoRootPath,
+    sidecarPath,
     mainFilePath: null,
     userDataPath,
     remoteDebuggingPort
@@ -640,7 +667,12 @@ async function captureTextInputSamples(client, child) {
   const ime = {
     draft: measuredIme.draft,
     commit: measuredIme.commit,
-    requestCounts: summarizeSidecarRequestCounts(imeSidecarSamples)
+    requestCounts: summarizeSidecarRequestCounts(imeSidecarSamples),
+    sidecarSamples: imeSidecarSamples,
+    compileRequestSamples: [
+      ...(measuredIme.draft.compileRequestSamples ?? []),
+      ...(measuredIme.commit.compileRequestSamples ?? [])
+    ]
   }
   await restoreDocumentAfterIme(client, measuredIme.text)
   drainSidecarPerformanceSamples(child)
@@ -754,7 +786,9 @@ async function installInstrumentation(client) {
       }
       if (
         detail.sourceRevision >= action.targetRevision &&
-        detail.previewSourceRevision >= action.targetPreviewRevision &&
+        detail.previewSourceRevision ===
+          detail.sourceRevision +
+            (detail.compileInputVariant === 'canonical' ? 0 : 1) &&
         detail.previewRenderGeneration > state.baseGeneration &&
         detail.compileStatus === 'success'
       ) {
@@ -824,52 +858,6 @@ async function installInstrumentation(client) {
     })
     return true
   })()`)
-}
-
-function launchElectron({ mainFilePath, userDataPath, remoteDebuggingPort }) {
-  const command = createElectronViteCommand({
-    mode: electronMode,
-    remoteDebuggingPort,
-    appArguments: mainFilePath ? [mainFilePath] : []
-  })
-  const child = crossSpawn(
-    command.command,
-    command.args,
-    {
-      cwd: repoRootPath,
-      env: {
-        ...process.env,
-        TYLINA_ELECTRON_REMOTE_DEBUGGING_PORT: String(remoteDebuggingPort),
-        TYLINA_BENCHMARK_SIDECAR_TRACE: '1',
-        TYLINA_TINYMIST_SIDECAR: sidecarPath,
-        TYLINA_USER_DATA_DIR: userDataPath
-      },
-      stdio: ['ignore', 'pipe', 'pipe']
-    }
-  )
-  let log = ''
-  let disposed = false
-  for (const stream of [child.stdout, child.stderr]) {
-    stream.setEncoding('utf8')
-    stream.on('data', (chunk) => {
-      log = `${log}${chunk}`.slice(-40_000)
-    })
-  }
-
-  async function dispose() {
-    if (disposed) return
-    disposed = true
-    await stopChildProcess(child)
-  }
-
-  return {
-    process: child,
-    readLog: () => log.trim(),
-    clearLog: () => {
-      log = ''
-    },
-    dispose
-  }
 }
 
 function seedElectronWorkspaceSession({

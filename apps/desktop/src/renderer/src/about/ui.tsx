@@ -1,5 +1,6 @@
 import type { JSX } from 'react'
-import { IconInfoCircle, IconX } from '@tabler/icons-react'
+import IconInfoCircle from '@tabler/icons-react/dist/esm/icons/IconInfoCircle.mjs'
+import IconX from '@tabler/icons-react/dist/esm/icons/IconX.mjs'
 
 import appIconUrl from '../../../../resources/icons/app.svg?url'
 import { HELP_EXTERNAL_URLS } from '../../../shared/help-documents'

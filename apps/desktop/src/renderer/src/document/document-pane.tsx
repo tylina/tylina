@@ -268,7 +268,6 @@ export function DocumentPane({
       })
   return (
     <PreviewPane
-      lines={state.preview.lines}
       svgPages={state.preview.svgPages}
       slidesModeEnabled={slidesModeEnabled}
       slidesModePresenterAvailable={slidesModePresenterAvailable}

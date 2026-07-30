@@ -427,6 +427,93 @@ describe('Typst Monaco editing commands', () => {
     registration.dispose()
     model.dispose()
   })
+
+  test('keeps Tab code-like inside a provider-confirmed raw block', async () => {
+    const source = '```typ\n  let value = 1\n```'
+    const model = createModel(source)
+    const caretOffset = source.indexOf('let value')
+    let selection = monaco.Selection.fromPositions(model.getPositionAt(caretOffset))
+    const listeners = createEditorListeners()
+    const prepareSourceCommand = vi.fn(async (request: {
+      command: string
+    }) => {
+      if (request.command === 'indentList' || request.command === 'outdentList') {
+        return null
+      }
+      throw new Error(`unexpected command: ${request.command}`)
+    })
+    const editor = createEditor({
+      model,
+      getSelection: () => selection,
+      setSelection: (next) => { selection = next },
+      listeners
+    })
+    const [registration] = registerTypstEditingCommands({
+      editor,
+      model,
+      prepareSourceCommand: prepareSourceCommand as never
+    })
+
+    listeners.keyDown?.(createKeyEvent(monaco.KeyCode.Tab))
+    await flushMicrotasks(8)
+    expect(model.getValue()).toBe('```typ\n    let value = 1\n```')
+    expect(model.getOffsetAt(selection.getPosition())).toBe(caretOffset + 2)
+
+    listeners.keyDown?.(createKeyEvent(monaco.KeyCode.Tab, { shiftKey: true }))
+    await flushMicrotasks(8)
+    expect(model.getValue()).toBe(source)
+    expect(model.getOffsetAt(selection.getPosition())).toBe(caretOffset)
+    expect(prepareSourceCommand).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ command: 'indentList' })
+    )
+    expect(prepareSourceCommand).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ command: 'outdentList' })
+    )
+
+    registration.dispose()
+    model.dispose()
+  })
+
+  test('falls back to exact native line indentation when the provider rejects', async () => {
+    const model = createModel('alpha\nbeta')
+    let selection = new monaco.Selection(1, 3, 2, 3)
+    const listeners = createEditorListeners()
+    const editor = createEditor({
+      model,
+      getSelection: () => selection,
+      setSelection: (next) => { selection = next },
+      listeners
+    })
+    const prepareSourceCommand = vi.fn(async () => {
+      throw new Error('provider unavailable')
+    })
+    const [registration] = registerTypstEditingCommands({
+      editor,
+      model,
+      prepareSourceCommand: prepareSourceCommand as never
+    })
+
+    await listeners.actions.get('tylina.typst.indent-lines')?.()
+    expect(model.getValue()).toBe('  alpha\n  beta')
+    expect(model.getOffsetAt(selection.getStartPosition())).toBe(4)
+    expect(model.getOffsetAt(selection.getEndPosition())).toBe(12)
+
+    await listeners.actions.get('tylina.typst.outdent-lines')?.()
+    expect(model.getValue()).toBe('alpha\nbeta')
+    expect(model.getOffsetAt(selection.getStartPosition())).toBe(2)
+    expect(model.getOffsetAt(selection.getEndPosition())).toBe(8)
+    expect(prepareSourceCommand).toHaveBeenCalledWith(expect.objectContaining({
+      command: 'indentLines'
+    }))
+    expect(prepareSourceCommand).toHaveBeenCalledWith(expect.objectContaining({
+      command: 'outdentLines'
+    }))
+
+    registration.dispose()
+    model.dispose()
+  })
 })
 
 interface EditorListeners {

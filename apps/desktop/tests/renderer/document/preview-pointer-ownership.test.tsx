@@ -42,7 +42,6 @@ describe('Document preview pointer ownership', () => {
 
     await act(async () => root?.render(
       <PreviewPane
-        lines={state.preview.lines}
         svgPages={state.preview.svgPages}
         documentWhitespaceHint={null}
         whitespaceHintDisplay={null}
@@ -81,7 +80,6 @@ describe('Document preview pointer ownership', () => {
     await act(async () => {
       root?.render(
         <PreviewPane
-          lines={state.preview.lines}
           svgPages={state.preview.svgPages}
           documentWhitespaceHint={null}
           whitespaceHintDisplay={null}
@@ -132,7 +130,6 @@ describe('Document preview pointer ownership', () => {
     await act(async () => {
       root?.render(
         <PreviewPane
-          lines={state.preview.lines}
           svgPages={state.preview.svgPages}
           documentWhitespaceHint={null}
           whitespaceHintDisplay={null}
@@ -451,7 +448,6 @@ function SelectionLensButtonHarness({
 
   return (
     <PreviewPane
-      lines={state.preview.lines}
       svgPages={state.preview.svgPages}
       documentWhitespaceHint={null}
       whitespaceHintDisplay={null}

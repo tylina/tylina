@@ -178,7 +178,8 @@ pub(crate) fn document_paragraph_break_deletion_target(
             start: position_for_offset(source, file_path, deletion_range.start)?,
             end: position_for_offset(source, file_path, deletion_range.end)?,
         },
-        paired: None,
+        text_edit_range: None,
+        inline_markups: Vec::new(),
         open_ended: false,
         text_input_planning: false,
     }))

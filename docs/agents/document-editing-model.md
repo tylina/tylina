@@ -18,7 +18,13 @@ Document 编辑维护以下边界:
 - successful preview: 最近一次成功编译且带 revision/generation 的 artifact；
 - history: stable Monaco model/undo service 同步记录已接受的 source/resource action。
 
-普通 Document 输入、paste 与 Enter 一旦接受就同步写 canonical source/history，编译失败不能回滚。
+折叠 text caret 的普通 Document 输入与 Enter 一旦接受就同步写 canonical source/history，
+编译失败不能回滚。
+非折叠 text selection 的 printable input、IME commit 与 cut，
+以及 provider 规划后的 Document paste，先在 exact candidate workspace 中校验。
+成功时作为一次 history edit 提交；失败时保持原 source/selection 并把 exact range 交给 Lens。
+等待校验时由 selection replacement session 同步持有候选文本、selection 与 IME 状态；
+新的替换只更新同一候选，过期校验不能覆盖较新的输入或改投后来 caret。
 若 provider 对当前 text caret 证明“首段普通文本会被 Typst 重新解释为邻接代码的一部分”，
 target 可以声明一次 text-input planning capability。
 首段输入仍同步进入 canonical source；
@@ -27,14 +33,16 @@ provider 再对 exact 已输入 candidate 返回非渲染边界计划，并作�
 不能等待、丢失、重排或因连续相同字符取消计划。
 普通 text target 不声明该能力，也不发起额外 provider 请求。
 Renderer 不能按句点、函数名、括号或输入字符自行判断这类边界。
-普通 text caret 默认把 Enter 作为一次原子 `\n\n` edit，Shift+Enter 作为一次 `\n` edit；
+普通 text caret 默认把 Enter 作为一次原子 `\n\n` edit；
+Shift+Enter 写入一个 `\` 与随后换行组成的 Typst `Line Break`；
 持久化偏好可以把 Enter 改为 `\n`。
 Source、Lens、Prefix 与 provider-owned progressive input 保留各自的 Enter 语义。
 caret 位于真实 Typst AST 确认的 `Parbreak` 内部或末端时，
 Backspace 把该节点起点到 caret 的 exact text range 作为一次删除；
 节点在 caret 后的剩余范围继续保留。
 不从 source 字符形状猜测段落结构，普通单换行仍是单字符删除。
-Document 删除先对 exact candidate workspace 做一次不更新 preview 的 draft compile；
+Document 删除、非折叠 text replacement 与 provider 规划后的 paste，
+先对 exact candidate workspace 做一次不更新 preview 的 draft compile；
 只有成功才接受为 canonical source/history，失败则保留原 source 并进入 Lens。
 删除 target 的有效性绑定 compile input key、source revision 与 exact selection；
 相同 source revision 的成功 preview render 可以推进 render generation，不能因此丢弃 pending 删除。
@@ -704,8 +712,8 @@ description 为空且 caret 在末尾时，Backspace 同样先选择完整 `/ te
 
 | 当前 target | Enter | Shift+Enter | Cmd/Ctrl+Enter | Shift+Cmd/Ctrl+Enter |
 | --- | --- | --- | --- | --- |
-| text caret | 新行、段落或列表续写 | 输入换行 | 按偏好在行末插入 | 在行末插入单换行 |
-| text selection | 打开 selection lens | 用换行替换选区 | 按偏好在行末插入 | 在行末插入单换行 |
+| text caret | 新行、段落或列表续写 | 插入 Typst Line Break | 按偏好在行末插入 | 在行末插入单换行 |
+| text selection | 打开 selection lens | 校验后用 Line Break 替换 | 按偏好在行末插入 | 在行末插入单换行 |
 | structure selection | 打开 selection lens | 不猜测结构替换 | 按偏好在结构所在行末插入 | 在结构所在行末插入单换行 |
 | lens | 确认当前 draft | lens 内换行 | source line below | source line above |
 | Prefix Area | 按 source 规则 | source 换行 | source line below | source line above |
@@ -713,19 +721,40 @@ description 为空且 caret 在末尾时，Backspace 同样先选择完整 `/ te
 普通 Enter 在没有先行 Document command 时仍同步写入 canonical source/history。
 若 Enter 紧跟尚未完成的 navigation、selection 或 deletion intent，
 必须在同一命令队列中等前一 intent 落到 exact target 后再执行，不能在旧 caret 写入换行。
-等待期间同样暂时阻止后续 Document 输入；Escape 取消尚未执行的 Enter intent。
-前序 selection query 失败或没有 target 时，依赖它的 Enter intent 同样取消，不能退回旧 caret。
+等待期间到达的普通字符、clipboard payload 与完整 IME session 必须在平台事件内同步捕获，
+并作为独立 intent 保留在同一 FIFO 中；
+不能清空输入桥后丢弃，也不能越过前序 intent 写到旧 caret。
+前序 query 失败或没有 target 时，依赖其结果的 Enter、selection 与结构 intent 取消；
+已捕获的普通输入继续在当前有效 source-backed selection 执行。
+若前序 intent 建立了 trigger Lens，后续字符、paste 与 IME commit 转交该 Lens draft，
+不能写到 Lens 背后的 canonical selection。
+Trigger Lens 已取得 source ownership、但仍在等待 exact rendered anchor 时，
+必须以 session-local text、selection 和 history 接收方向键、Unicode grapheme 删除、Enter、copy/cut/paste 与 undo/redo。
+系统 clipboard 快捷键继续产生原生 clipboard event，不能在 Document keydown 中提前吞掉。
+显式 rich/Markdown paste 在 Monaco 尚未挂载时由当前 trigger session 排队；
+Lens、配置要求的 Source surface 或编译失败后的 Document fallback 就绪后，才对当时的 exact selection 执行转换。
+Activation stale 或 Escape 必须丢弃该队列，不能把旧 payload 投到未来的 Lens。
+Exact anchor 到达并挂载 Monaco 后，等待期的 value、selection 与可撤销输入边界一起转入 Lens；
+期间不修改 canonical source。
+Selection Lens activation 在得到 exact boxes 或 provider target 前继续独占输入；
+它不允许后续输入抢先修改 canonical source。
+Escape 取消尚未执行的队列 intent 或 pending Lens activation。
 非折叠 source selection 即使 rendered geometry 仍在映射，也必须保留 Enter 的 selection activation；
 等当前 exact boxes 或 provider target 就绪后打开 Lens，不能退化为替换选区。
-这段 pending activation 暂时取得 Document 键盘与 IME 输入所有权；
-后续输入不能抢先修改 canonical source，Escape 可以取消并恢复 Document。
 
 连续 Enter 必须产生连续可达编辑位。Typst 折叠空白时，UI 可以用 placeholder 与空白提示表达，但不能把未确认语法偷偷写进 source。
 
-Enter 的字符输入始终先同步进入 canonical source/Monaco。
+折叠 caret 的 Enter 字符始终先同步进入 canonical source/Monaco。
+非折叠 text selection 的 Shift+Enter 使用 selection replacement gate；
+校验成功才把整个 selection 原子替换为 Typst Line Break，失败则进入 Lens。
 Source 与 Prefix 先执行 Monaco 原生换行和缩进；
 Document 先按偏好提交换行。默认段落 Enter 提交的 exact `\n\n` range 由 provider 用真实 Typst AST
 确认 list/enum/term 上下文，再收口为单换行、缩进和下一项 marker。
+若 exact caret 位于 provider 确认的 strong/emph/inline raw content range，
+普通 Enter 在同一 edit 中先按 inner-to-outer 顺序闭合当前内容，
+写入段落分隔，再按 outer-to-inner 顺序重开相同标记。
+例如 strong content 的左右两段仍各自是完整 strong，而不是留下半边 marker。
+renderer 只消费 provider 返回的 pair/content ranges，不能扫描 `*`、`_` 或 backtick 猜测边界。
 若 exact caret 位于 provider 确认的 fenced Raw 内容区，普通 Enter 不建立 Typst 段落：
 无论偏好先同步提交 `\n` 还是 `\n\n`，provider 都收口为一个换行并复制上一 source 行的完整空格/Tab 前缀。
 该缩进包含 Raw 所在容器的结构缩进和代码自身相对缩进；renderer 不扫描 fence 或语言 tag。
@@ -764,15 +793,20 @@ Page Break 从新行的 Quick Insert 明确选择，
 | 输入 | 默认 Document 行为 |
 | --- | --- |
 | `=`, `-`, `+`, `/` | heading/list/enum/term 的直接写作结构，自动维护必要空格，不开 lens |
-| `*`, `_` | collapsed caret 先写安全的 `\*`/`\_` 字面输入；完整 pair 经 provider 提升为 strong/emph；expanded selection 仍切换 selection style |
+| `*`, `_` | collapsed caret 先写安全的 `\*`/`\_`；provider 确认完整 pair 后提升为 strong/emph；选区切换 style |
 | inline backtick | collapsed caret 先写安全的 `` \` ``；完整 inline raw 经 provider 提升，不开 lens |
-| fenced raw/code | 连续 3+ backticks 与可选语言 tag 在 Enter 时由 provider 生成完整 fenced raw 和内部 caret；已有 code block 使用 Document code surface |
+| fenced raw/code | 连续 3+ backticks 与可选语言 tag 在 Enter 时由 provider 生成完整 raw block 和内部 caret；已有 block 进入 code surface |
 | `$` | 自动 math lens，初始 `$|$` |
 | `#` | 自动 code/script lens，初始 `#|` |
 | `@` | 自动 reference/citation lens，使用 completion |
 | attachable `<` | label lens/chip；普通文本 `<` 是字面输入 |
 | `//`, `/*` | provider 确认后进入 invisible Lens；若属于 leading prefix 则进入 Prefix Area |
 | `\` | 先同步写成 `\\`；下一字符到达后由 provider 收口为对应 escape 或 linebreak |
+
+非折叠 selection 输入 `*`、`_`、backtick、`\`、`#` 或 `$` 时，
+若 provider 证明 selection 是 inline raw content，则保持用户输入的 exact 字符，不添加可见转义。
+backtick 或换行会把完整 provider-confirmed raw range 交给 Lens，
+避免 canonical source 暂时形成非法 raw；其它字符仍经过 selection replacement gate。
 
 Escape 抑制 marker，例如 `\#`、`\$`、`\*`、`\_`、`\@`、`\<`。Identifier 内合法的 `_`、`-` 不能误触发 emph/list。
 
@@ -785,6 +819,17 @@ provider 把未转义候选重新放回完整 source 后，只有 Typst AST 证�
 三反引号语言 header 的 Enter 也必须由完整 Raw AST 证明后一次生成 opening、内部空行和 closing delimiter。
 Renderer 不扫描已有 source 来寻找 delimiter，也不能因为 provider pending 而阻塞随后字符、IME commit 或 Backspace；
 过期 plan 必须由 session identity 和 exact source snapshot 丢弃。
+
+当 caret 或 selection 位于 provider 确认的 strong、emph 或 inline raw pair 内，
+Document 可以使用 preview-only inline source projection 把真实 marker 放回同一条 Typst 排版流。
+例如 canonical `*strong*` 的 compile-only source 可为 `\**strong*\*`：
+外层转义 marker 负责显示字符，内层真实 pair 继续提供 strong 样式。
+Canonical source、history、Monaco、clipboard 与磁盘始终保持 `*strong*`；
+marker 不能由 DOM overlay、SVG text 或独立绝对定位字符伪造。
+Projection 绑定 exact file、source revision 与 provider pair/content ranges；
+普通 edit 用 repository 的 exact source changes 重基，Escape 或 stale identity 清除。
+IME preedit 暂停 projection 但保存其 identity；
+cancel 原样恢复，commit 与 canonical edit 同步重基，不能闪过一次隐藏 marker 的 canonical preview。
 
 单个 `\` 同样先同步编码为 `\\`，因此等待 provider 时仍是合法、可撤销的字面反斜杠。
 下一字符、空格或换行到达后，provider 只在 Typst AST 把候选识别为 `Escape` 或 `Linebreak` 时收口成一个前导反斜杠；raw/code 等其它 context 保留实际输入。
@@ -1032,6 +1077,8 @@ Anchor active、lens active、Split-right Document 和慢编译期间都要覆�
   Undo/Redo 分别恢复 commit 前后的 exact caret/selection；
 - Source/Lens Monaco composition 的 undo grouping、cancel/no-op 与 redo branch 语义由 pinned Monaco 真实窗口 characterization 固定；
   Tylina 不额外 push boundary、restore snapshot 或修改 private stack arrays；
+- Trigger Lens 在 Monaco 挂载前接收的 session-local 输入，挂载时通过公开 Monaco edit API 建立本地 undo element；
+  不能把最终 value 直接设为无历史的 model baseline；
 - compile pending 或 failed 时，已接受的 canonical edit 仍必须立即可 undo 与 autosave；
 - Undo/redo 后重新使用 provider 解析 target，不复用旧 rendered geometry；
 - Source 与 Document 对同一 canonical file 共享 stable Monaco model/undo service，不再并行维护 core patch history。
@@ -1045,6 +1092,8 @@ Anchor active、lens active、Split-right Document 和慢编译期间都要覆�
 
 - Document、Source、Prefix 与 Lens 的普通 Copy/Cut 都复制 exact active source selection；
   系统 `text/plain` 保证其它应用可用，Tylina 自定义 MIME 只用于无损识别自己的 Typst source。
+  等待 anchor 的 Trigger Lens selection 同样优先于背后的 collapsed Document caret，
+  cut 只修改 session-local draft。
   provider-backed fenced Raw 内容层和完整静态 table selection 可以提供显示投影：
   Raw 的 `text/plain` 使用 Typst AST 的 Raw lines 去掉公共结构缩进；
   table 的 `text/plain` 使用 provider inspection 返回的 TSV。
@@ -1075,10 +1124,26 @@ Anchor active、lens active、Split-right Document 和慢编译期间都要覆�
 - Rich HTML 图片先作为 MDAST image 节点参与结构转换，再由 Electron main 通过受限网络管线导入当前 workspace 的 `assets/`。每张图片独立下载；
   失败项降级为 alt text 或跳过，不得阻止其余可保真内容粘贴。成功下载的 resource 与最终 source replacement 必须作为同一 workspace edit 提交；
   转换过期或 source edit 失败时清理本次新建文件。Source、Prefix 的显式 rich paste 可使用该事务，Lens 在具备 resource lifecycle 前只保留文本/alt，不落盘。
-- Markdown/rich conversion 是异步 provider plan。发起时固定 workspace source、file、range 或 transient Monaco model；
-  返回后任何 source revision、selection、lens session 或 model value 变化都使结果 stale，必须拒绝，不能跟随后来 caret。
+- Markdown/rich conversion 是异步 provider plan。
+  Source、Prefix、Lens 与 Import Content 固定 workspace source、file、range 或 transient Monaco model；
+  返回后任何相关 revision、selection、session 或 model value 变化都使结果 stale。
+  Document 普通 paste 固定的是原始逻辑 source boundary，不是后来 caret：
+  repository 用 exact source changes 跟踪该 boundary；
+  等待转换期间的后续 Document command edit 仍同步提交，
+  并让 provider 在最新 snapshot 上重新规划。
+  同一 selection 被后续输入替换时，paste 插到该输入之前并保留更新后的 caret。
+  不可表示为单一 range 的重叠 edit、composition、Undo/Redo、workspace replacement、
+  surface/Lens owner 变化或 tracking 丢失都使 paste stale；
+  不能把结果改投后来 caret。
+  Smart paste 的各 source-format candidate 独立经过 `prepareSourceEdit` 与真实 workspace validation；
+  一个不可编译的备选只把该格式置空，不能连带丢弃安全的 plain 或其它候选。
+  格式偏好必须在 validation 后重新解析；
+  全部候选都无效时才保持原 source/selection 并拒绝 paste。
 - Text paste、rich conversion、cut 与图片插入都是独立 history element；成功后选中完整 resulting source range，便于立即替换或 Undo。
-  Document structure selection 可被 paste/cut 原子替换，Source/Prefix 继续写 stable Monaco model，Lens 只写 session-local draft。
+  若异步 Document paste 完成前已有更新的同步输入或 selection，
+  paste 必须保留该更新状态，不能为了显示格式切换器重新选中旧动作的 resulting range。
+  Document structure selection 可被 paste/cut 原子替换；
+  Source/Prefix 继续写 stable Monaco model，Lens 只写 session-local draft。
 
 图片插入只在 Document、Source 与 Prefix 的真实 caret/selection 上生效；普通 text paste 不被图片管线接管。“插入 → 图像”的剪贴板/本地文件入口与直接图片 paste 共享同一事务。
 操作先固定 workspace revision、file version 与 selection，再用 Tinymist `modeAt` 决定 `#image(...)`、`image(...)` 或 string path，

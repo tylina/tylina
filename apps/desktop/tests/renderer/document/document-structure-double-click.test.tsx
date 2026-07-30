@@ -168,7 +168,11 @@ describe('Document structure double click', () => {
       stateRef,
       documentIntelligence: provider({
         range: caretRange,
-        target: { kind: 'text', range: caretRange }
+        target: {
+          kind: 'text',
+          range: caretRange,
+          textEditRange: sourceRange(rendered, 0, 'alpha beta'.length)
+        }
       }),
       requestActivation
     })
@@ -208,7 +212,11 @@ describe('Document structure double click', () => {
       stateRef,
       documentIntelligence: provider({
         range: hitRange,
-        target: { kind: 'text', range: hitRange }
+        target: {
+          kind: 'text',
+          range: hitRange,
+          textEditRange: sourceRange(state, 0, 'alpha beta'.length)
+        }
       }),
       requestActivation
     })

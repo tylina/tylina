@@ -112,6 +112,13 @@
   background: transparent;
 }
 
+.sourceLensIssue {
+  max-width: 44ch;
+  color: var(--tylina-danger);
+  font-size: 10px;
+  line-height: 1.35;
+}
+
 .sourceLens[data-source-lens-owned-tool-active='true']
   .sourceLensMonacoEditor
   .cursors-layer

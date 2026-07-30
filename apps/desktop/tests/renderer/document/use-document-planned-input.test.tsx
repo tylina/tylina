@@ -241,7 +241,9 @@ describe('Document provider-planned input', () => {
     input.insertText('\\')
     expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe('\\\\')
     input.insertText('@')
-    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe('\\\\@')
+    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe(
+      ['\\', '\\', '\\', '@'].join('')
+    )
 
     await act(async () => {
       for (let index = 0; index < 4; index += 1) await Promise.resolve()
@@ -260,18 +262,18 @@ describe('Document provider-planned input', () => {
       startOffset: number
     }): Promise<SourceEditPlan> => {
       const source = workspace.files['/untitled/main.typ'].contents
-      return source === '=\n'
+      return source === '\\=\n'
         ? {
             replacement: '= ',
             selectionOffset: 2,
             replaceStartOffset: 0,
-            replaceEndOffset: 1
+            replaceEndOffset: 2
           }
         : {
             replacement: '== ',
             selectionOffset: 3,
             replaceStartOffset: 0,
-            replaceEndOffset: startOffset + 1
+            replaceEndOffset: startOffset + 2
           }
     })
     const input = await renderPlannedInput({
@@ -317,15 +319,18 @@ describe('Document provider-planned input', () => {
     input.insertText('s')
     input.insertText('t')
 
-    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe('==Test\n')
+    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe(
+      '\\=\\=Test\n'
+    )
     expect(prepareSourceEdit).toHaveBeenCalledTimes(2)
     expect(prepareSourceEdit).toHaveBeenLastCalledWith(expect.objectContaining({
-      startOffset: 1,
-      endOffset: 2,
-      replacement: '=',
+      startOffset: 2,
+      endOffset: 4,
+      replacement: '\\=',
+      documentInput: { kind: 'heading', typedText: '=' },
       workspace: expect.objectContaining({
         files: expect.objectContaining({
-          '/untitled/main.typ': expect.objectContaining({ contents: '==\n' })
+          '/untitled/main.typ': expect.objectContaining({ contents: '\\=\\=\n' })
         })
       })
     }))
@@ -335,7 +340,7 @@ describe('Document provider-planned input', () => {
         replacement: '== ',
         selectionOffset: 3,
         replaceStartOffset: 0,
-        replaceEndOffset: 2
+        replaceEndOffset: 4
       })
       await Promise.resolve()
     })
@@ -348,7 +353,7 @@ describe('Document provider-planned input', () => {
         replacement: '= ',
         selectionOffset: 2,
         replaceStartOffset: 0,
-        replaceEndOffset: 1
+        replaceEndOffset: 2
       })
       await Promise.resolve()
     })
@@ -404,18 +409,19 @@ describe('Document provider-planned input', () => {
     input.insertText('s')
     input.insertText('t')
 
-    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe('/test\n')
+    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe('\\/test\n')
     expect(prepareSourceEdit).toHaveBeenCalledWith({
       workspace: expect.objectContaining({
         sourceRevision: 1,
         files: expect.objectContaining({
-          '/untitled/main.typ': expect.objectContaining({ contents: '/\n' })
+          '/untitled/main.typ': expect.objectContaining({ contents: '\\/\n' })
         })
       }),
       filePath: '/untitled/main.typ',
       startOffset: 0,
-      endOffset: 1,
-      replacement: '/'
+      endOffset: 2,
+      replacement: '\\/',
+      documentInput: { kind: 'term', typedText: '/' }
     })
 
     await act(async () => {

@@ -1,20 +1,18 @@
 import { useEffect, useRef, useState, type JSX, type ReactNode } from 'react'
-import {
-  IconAlertCircle,
-  IconBrandHtml5,
-  IconBraces,
-  IconCheck,
-  IconDownload,
-  IconEye,
-  IconFileCode,
-  IconFileTypePdf,
-  IconFileTypePng,
-  IconFileTypeSvg,
-  IconFileTypeTxt,
-  IconFolderOpen,
-  IconMarkdown,
-  IconX
-} from '@tabler/icons-react'
+import IconAlertCircle from '@tabler/icons-react/dist/esm/icons/IconAlertCircle.mjs'
+import IconBrandHtml5 from '@tabler/icons-react/dist/esm/icons/IconBrandHtml5.mjs'
+import IconBraces from '@tabler/icons-react/dist/esm/icons/IconBraces.mjs'
+import IconCheck from '@tabler/icons-react/dist/esm/icons/IconCheck.mjs'
+import IconDownload from '@tabler/icons-react/dist/esm/icons/IconDownload.mjs'
+import IconEye from '@tabler/icons-react/dist/esm/icons/IconEye.mjs'
+import IconFileCode from '@tabler/icons-react/dist/esm/icons/IconFileCode.mjs'
+import IconFileTypePdf from '@tabler/icons-react/dist/esm/icons/IconFileTypePdf.mjs'
+import IconFileTypePng from '@tabler/icons-react/dist/esm/icons/IconFileTypePng.mjs'
+import IconFileTypeSvg from '@tabler/icons-react/dist/esm/icons/IconFileTypeSvg.mjs'
+import IconFileTypeTxt from '@tabler/icons-react/dist/esm/icons/IconFileTypeTxt.mjs'
+import IconFolderOpen from '@tabler/icons-react/dist/esm/icons/IconFolderOpen.mjs'
+import IconMarkdown from '@tabler/icons-react/dist/esm/icons/IconMarkdown.mjs'
+import IconX from '@tabler/icons-react/dist/esm/icons/IconX.mjs'
 
 import type {
   ExportDestination,

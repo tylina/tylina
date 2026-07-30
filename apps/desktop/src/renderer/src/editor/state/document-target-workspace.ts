@@ -11,7 +11,7 @@ import {
 } from './compile'
 
 export function createDocumentTargetMoveWorkspace(state: EditorState): WorkspaceState {
-  return state.documentAnchor
+  return state.documentAnchor || state.documentInlineMarkupProjection
     ? createCanonicalDocumentTargetWorkspace(state)
     : createEditorCompileWorkspace(state)
 }
@@ -29,16 +29,16 @@ export function canApplyDocumentTargetMoveResolution(
   }
 ): boolean {
   const currentWorkspace = createDocumentTargetMoveWorkspace(currentState)
-  const hasResolvableDocumentSurface =
-    currentState.compileStatus === 'success' ||
-    currentState.documentAnchor !== null
+  const compileWorkspace = createEditorCompileWorkspace(currentState)
 
   // The same compile input may finish a render while its target request is pending.
   // Source revision and request key, not render generation, own semantic validity.
   return (
     createEditorCompileRequestKey(currentState) === requestKey &&
-    currentWorkspace.sourceRevision === workspace.sourceRevision &&
-    hasResolvableDocumentSurface &&
+    (
+      currentWorkspace.sourceRevision === workspace.sourceRevision ||
+      compileWorkspace.sourceRevision === workspace.sourceRevision
+    ) &&
     currentState.preview.kind === 'typst' &&
     (!previousRange || isSameSourceRange(currentState.selectedSourceRange, previousRange))
   )
@@ -57,12 +57,16 @@ export function canApplyDocumentEditTargetResolution(
   }
 ): boolean {
   const currentWorkspace = createDocumentTargetMoveWorkspace(currentState)
+  const compileWorkspace = createEditorCompileWorkspace(currentState)
 
   // Exact edit targets are source-backed; the same source can finish rendering
   // while its provider request is still pending.
   return (
     createEditorCompileRequestKey(currentState) === requestKey &&
-    currentWorkspace.sourceRevision === workspace.sourceRevision &&
+    (
+      currentWorkspace.sourceRevision === workspace.sourceRevision ||
+      compileWorkspace.sourceRevision === workspace.sourceRevision
+    ) &&
     currentState.preview.kind === 'typst' &&
     isSameSourceRange(currentState.selectedSourceRange, previousRange)
   )

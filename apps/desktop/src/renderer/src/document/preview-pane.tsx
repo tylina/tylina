@@ -10,13 +10,7 @@ import {
 } from './use-document-context-pointer'
 import { isDocumentDragPastClickTolerance } from './pointer-interaction'
 import { ContentImportPicker } from '../clipboard/content-import-picker'
-import {
-  createPageOverlaySelectionBox
-} from '../editor/state'
-import {
-  createDocumentInputBridgePlacement,
-  type DocumentInputBridgePlacement
-} from './input-bridge'
+import { createDocumentInputBridgePlacement, type DocumentInputBridgePlacement } from './input-bridge'
 import {
   createTypstPageOverlayStyle,
   createTypstPreviewDocumentSize,
@@ -48,7 +42,11 @@ import {
   type PreviewPaneProps
 } from './preview-pane-types'
 import { translate } from '../../../shared/locale'
-import { ExternalEditTransitionOverlay } from './external-edit-transition-overlay'
+import { DocumentPageRangeOverlays } from './preview-page-range-overlays'
+import {
+  resolvePreviewPagePointerPoint,
+  usePreviewPageDragAutoScroll
+} from './preview-page-drag'
 
 export { WorkspaceNoMainDocumentSurface } from './preview-overlays'
 export type { ActiveWhitespaceHintDisplay } from './preview-overlays'
@@ -65,7 +63,6 @@ interface PreviewPagePointerSequence {
 }
 
 export function PreviewPane({
-  lines,
   svgPages,
   slidesModeEnabled = false,
   slidesModePresenterAvailable = false,
@@ -229,12 +226,18 @@ export function PreviewPane({
     linkEditorExpanded: isLinkEditorExpanded,
     onClearHoverTarget: onClearHoverContext
   })
+  const pageDragAutoScroll = usePreviewPageDragAutoScroll({
+    documentSurfaceRef,
+    pages: svgPages,
+    onDragMove: onPageDragMove
+  })
   const hideContextChrome = (): void => {
     setIsBlockMenuExpanded(false)
     setIsLinkEditorExpanded(false)
     pointerContext.hide()
   }
   const finishPageDragGesture = (): void => {
+    pageDragAutoScroll.stop()
     pagePointerSequenceRef.current = null
     pageDragGestureActiveRef.current = false
     setIsPageDragGestureActive(false)
@@ -542,15 +545,6 @@ export function PreviewPane({
               sourceLensDraft.range.start.offset === sourceLensDraft.range.end.offset
                 ? []
                 : overlaySelectionBoxes
-            const pageSelectionBoxes = visibleSelectionBoxes.filter(
-              (box) => box.pageIndex === page.pageIndex
-            )
-            const pageFindBoxes = documentFindOverlayBoxes.filter(
-              ({ box }) => box.pageIndex === page.pageIndex
-            )
-            const pageDocumentNodePreviewBoxes = documentNodePreviewBoxes.filter(
-              (box) => box.pageIndex === page.pageIndex
-            )
             const sourceLensAnchorBox =
               interactionSelectionBoxes[0]?.pageIndex === page.pageIndex
                 ? interactionSelectionBoxes[0]
@@ -588,6 +582,7 @@ export function PreviewPane({
                   }
 
                   event.currentTarget.setPointerCapture(event.pointerId)
+                  pageDragAutoScroll.stop()
                   pagePointerSequenceRef.current = onPageDragStart
                     ? {
                         pointerId: event.pointerId,
@@ -623,7 +618,6 @@ export function PreviewPane({
                   const hit = createDocumentPointerPagePoint(
                     event, page.pageIndex, page.pageSize
                   )
-                  const pagePoint = hit.pagePoint
                   if ((event.buttons & 1) !== 1) {
                     pointerContext.showAt(hit)
                     if (isBlockMenuExpanded || isLinkEditorExpanded) return
@@ -640,29 +634,35 @@ export function PreviewPane({
                   }
 
                   const pointerSequence = pagePointerSequenceRef.current
+                  const pointer = {
+                    clientPoint: { x: event.clientX, y: event.clientY },
+                    shiftKey: event.shiftKey
+                  }
+                  const dragHit = resolvePreviewPagePointerPoint({
+                    documentSurface: documentSurfaceRef.current,
+                    pages: svgPages,
+                    ...pointer
+                  }) ?? {
+                    ...hit,
+                    ...pointer
+                  }
                   if (
                     pointerSequence?.pointerId === event.pointerId &&
                     !pageDragGestureActiveRef.current &&
-                    isDocumentDragPastClickTolerance(pointerSequence, {
-                      clientPoint: { x: event.clientX, y: event.clientY },
-                      shiftKey: event.shiftKey
-                    })
+                    isDocumentDragPastClickTolerance(pointerSequence, pointer)
                   ) {
                     pageDragGestureActiveRef.current = true
                     setIsPageDragGestureActive(true)
                     hideContextChrome()
+                    pageDragAutoScroll.start(pointer)
                   } else if (pageDragGestureActiveRef.current) {
                     pointerContext.hide()
+                    pageDragAutoScroll.updatePointer(pointer)
                   } else {
                     pointerContext.show()
                   }
 
-                  onPageDragMove?.({
-                    pageIndex: page.pageIndex,
-                    pagePoint,
-                    clientPoint: { x: event.clientX, y: event.clientY },
-                    shiftKey: event.shiftKey
-                  })
+                  onPageDragMove?.(dragHit)
                 }}
                 onPointerUp={(event) => {
                   if (documentLinkNavigation.end(event, page.pageIndex, page.pageSize)) return
@@ -674,10 +674,21 @@ export function PreviewPane({
                     event.currentTarget.releasePointerCapture(event.pointerId)
                   }
 
-                  const hit = createDocumentPointerPagePoint(
+                  const fallbackHit = createDocumentPointerPagePoint(
                     event, page.pageIndex, page.pageSize
                   )
-                  const pagePoint = hit.pagePoint
+                  const pointer = {
+                    clientPoint: { x: event.clientX, y: event.clientY },
+                    shiftKey: event.shiftKey
+                  }
+                  const hit = resolvePreviewPagePointerPoint({
+                    documentSurface: documentSurfaceRef.current,
+                    pages: svgPages,
+                    ...pointer
+                  }) ?? {
+                    ...fallbackHit,
+                    ...pointer
+                  }
                   if (!onPageDragEnd) {
                     finishPageDragGesture()
                     pointerContext.showAt(hit)
@@ -685,13 +696,11 @@ export function PreviewPane({
                     return
                   }
 
-                  const dragEnd = onPageDragEnd({
-                    pageIndex: page.pageIndex,
-                    pagePoint,
-                    clientPoint: { x: event.clientX, y: event.clientY },
-                    shiftKey: event.shiftKey
-                  })
+                  const pointerSequence = pagePointerSequenceRef.current
+                  pageDragAutoScroll.stop()
+                  const dragEnd = onPageDragEnd(hit)
                   void dragEnd.finally(() => {
+                    if (pagePointerSequenceRef.current !== pointerSequence) return
                     finishPageDragGesture()
                     pointerContext.showAt(hit)
                   })
@@ -773,76 +782,16 @@ export function PreviewPane({
                     }}
                   />
                 ) : null}
-                {pageDocumentNodePreviewBoxes.map((box, index) => {
-                  const overlayBox = createPageOverlaySelectionBox({
-                    box,
-                    pageSize: page.pageSize
-                  })
-                  return (
-                    <span
-                      aria-hidden="true"
-                      className="documentNodePreviewBox"
-                      data-testid="document-node-preview-box"
-                      key={`node-${box.pageIndex}-${box.x}-${box.y}-${box.width}-${index}`}
-                      style={{
-                        height: `${overlayBox.heightPercent}%`,
-                        left: `${overlayBox.leftPercent}%`,
-                        top: `${overlayBox.topPercent}%`,
-                        width: `${overlayBox.widthPercent}%`
-                      }}
-                    />
-                  )
-                })}
-                <ExternalEditTransitionOverlay
-                  boxes={externalEditTransitionBoxes}
+                <DocumentPageRangeOverlays
                   pageIndex={page.pageIndex}
                   pageSize={page.pageSize}
-                  phase={externalEditTransitionPhase}
-                  transitionKey={externalEditTransitionRevealKey}
+                  findBoxes={documentFindOverlayBoxes}
+                  nodeBoxes={documentNodePreviewBoxes}
+                  selectionBoxes={visibleSelectionBoxes}
+                  externalEditTransitionBoxes={externalEditTransitionBoxes}
+                  externalEditTransitionPhase={externalEditTransitionPhase}
+                  externalEditTransitionRevealKey={externalEditTransitionRevealKey}
                 />
-                {pageFindBoxes.map(({ box, active }, index) => {
-                  const overlayBox = createPageOverlaySelectionBox({
-                    box,
-                    pageSize: page.pageSize
-                  })
-                  return (
-                    <span
-                      aria-hidden="true"
-                      className="documentFindBox"
-                      data-active={active ? 'true' : undefined}
-                      data-testid="document-find-box"
-                      key={`find-${box.pageIndex}-${box.x}-${box.y}-${box.width}-${index}`}
-                      style={{
-                        height: `${overlayBox.heightPercent}%`,
-                        left: `${overlayBox.leftPercent}%`,
-                        top: `${overlayBox.topPercent}%`,
-                        width: `${overlayBox.widthPercent}%`
-                      }}
-                    />
-                  )
-                })}
-                {pageSelectionBoxes.map((box, index) => {
-                  const overlayBox = createPageOverlaySelectionBox({
-                    box,
-                    pageSize: page.pageSize
-                  })
-
-                  return (
-                    <span
-                      aria-hidden="true"
-                      className="sourceSelectionBox"
-                      data-primary={visibleSelectionBoxes[0] === box ? 'true' : 'false'}
-                      data-testid="source-selection-box"
-                      key={`${box.pageIndex}-${box.x}-${box.y}-${box.width}-${index}`}
-                      style={{
-                        height: `${overlayBox.heightPercent}%`,
-                        left: `${overlayBox.leftPercent}%`,
-                        top: `${overlayBox.topPercent}%`,
-                        width: `${overlayBox.widthPercent}%`
-                      }}
-                    />
-                  )
-                })}
                 <DocumentContextChromeLayer
                   pageIndex={page.pageIndex}
                   pageSize={page.pageSize}
@@ -922,8 +871,11 @@ export function PreviewPane({
                     value={sourceLensDraft.value}
                     historyRequest={sourceLensHistoryRequest ?? null}
                     pendingFinish={sourceLensPendingFinish}
+                    planningFailed={sourceLensDraft.planningFailure === true}
                     hasOwnedToolFocus={sourceLensOwnedToolActive}
                     initialSelection={sourceLensDraft.initialSelection}
+                    initialHistoryValue={sourceLensDraft.initialHistoryValue}
+                    initialHistorySelection={sourceLensDraft.initialHistorySelection}
                     triggerKind={sourceLensDraft.triggerKind}
                     canCommit={canCommitSourceLensDraft}
                     languageContext={sourceLensLanguageContext}
@@ -983,7 +935,6 @@ export function PreviewPane({
         onExit={onExitSlidesMode}
       />
       <PreviewFallback
-        lines={lines}
         previewKind={previewKind}
         compileStatus={compileStatus}
         compileError={compileError}

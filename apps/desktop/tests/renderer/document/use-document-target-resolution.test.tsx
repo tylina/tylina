@@ -11,7 +11,6 @@ import {
   applyDocumentTargetMoveIntent,
   applyRenderedSvgPages,
   applySelectedRenderedPositions,
-  applySelectedRenderedSelectionBoxes,
   applySelectedSourceRange,
   createInitialEditorState,
   createSourceRangeForSelection,
@@ -48,7 +47,7 @@ describe('document target resolution commands', () => {
     const documentTargetForSourceOffset = vi.fn().mockResolvedValue({
       kind: 'visibleStructure',
       range: pairRange,
-      paired: { kind: 'emph', contentRange }
+      inlineMarkups: [inlineMarkup(state, 'emph', 0, 1, 5, 6)]
     })
     const sourceCommands = commandSpies()
     const { controller } = await renderController({
@@ -77,7 +76,7 @@ describe('document target resolution commands', () => {
       documentTargetForSourceOffset: vi.fn().mockResolvedValue({
         kind: 'visibleStructure',
         range: pairRange,
-        paired: { kind: 'raw', contentRange }
+        inlineMarkups: [inlineMarkup(state, 'raw', 0, 1, 4, 5)]
       }),
       sourceCommands
     })
@@ -95,7 +94,6 @@ describe('document target resolution commands', () => {
   test('exits a provider-confirmed inline style from its content end', async () => {
     const state = selectedState('*bold*', 5, 5)
     const pairRange = sourceRange(state, 0, 6)
-    const contentRange = sourceRange(state, 1, 5)
     const sourceCommands = commandSpies()
     const onDocumentTargetResolved = vi.fn()
     const { controller, getState } = await renderController({
@@ -103,11 +101,11 @@ describe('document target resolution commands', () => {
       documentTargetForSourceOffset: vi.fn().mockResolvedValue({
         kind: 'visibleStructure',
         range: pairRange,
-        paired: {
-          kind: 'strong',
-          contentRange,
-          exitTextInputPlanning: true
-        }
+        inlineMarkups: [
+          inlineMarkup(state, 'strong', 0, 1, 5, 6, {
+            exitTextInputPlanning: true
+          })
+        ]
       }),
       sourceCommands,
       onDocumentTargetResolved
@@ -150,17 +148,15 @@ describe('document target resolution commands', () => {
     expect(sourceCommands.unwrapPair).not.toHaveBeenCalled()
   })
 
-  test('deletes an empty provider-confirmed pair in one source edit', async () => {
+  test('deletes only the provider-confirmed opening marker of an empty pair', async () => {
     const state = selectedState('__', 1, 1)
-    const pairRange = sourceRange(state, 0, 2)
-    const contentRange = sourceRange(state, 1, 1)
+    const openingMarkerRange = sourceRange(state, 0, 1)
     const sourceCommands = commandSpies()
     const { controller } = await renderController({
       state,
       documentTargetForSourceOffset: vi.fn().mockResolvedValue({
-        kind: 'visibleStructure',
-        range: pairRange,
-        paired: { kind: 'emph', contentRange }
+        kind: 'text',
+        range: openingMarkerRange
       }),
       sourceCommands
     })
@@ -170,7 +166,7 @@ describe('document target resolution commands', () => {
       await Promise.resolve()
     })
 
-    expect(sourceCommands.deleteRange).toHaveBeenCalledWith(pairRange)
+    expect(sourceCommands.deleteRange).toHaveBeenCalledWith(openingMarkerRange)
     expect(sourceCommands.delete).not.toHaveBeenCalled()
   })
 
@@ -178,20 +174,18 @@ describe('document target resolution commands', () => {
     ['`t`', 'raw'],
     ['*t*', 'strong'],
     ['_t_', 'emph']
-  ] as const)('deletes %s atomically when Backspace would empty its content', async (
+  ] as const)('deletes the complete %s pair when Backspace empties its content', async (
     source,
-    kind
+    _kind
   ) => {
     const state = selectedState(source, source.length - 1, source.length - 1)
     const pairRange = sourceRange(state, 0, source.length)
-    const contentRange = sourceRange(state, 1, source.length - 1)
     const sourceCommands = commandSpies()
     const { controller } = await renderController({
       state,
       documentTargetForSourceOffset: vi.fn().mockResolvedValue({
-        kind: 'visibleStructure',
-        range: pairRange,
-        paired: { kind, contentRange }
+        kind: 'text',
+        range: pairRange
       }),
       sourceCommands
     })
@@ -235,166 +229,69 @@ describe('document target resolution commands', () => {
     expect(sourceCommands.delete).toHaveBeenCalledWith('backspace', 'character')
   })
 
-  test('validates an expanded selection before deleting it', async () => {
+  test('opens a Lens instead of committing an invalid expanded deletion', async () => {
     const state = selectedState('before selected after', 7, 15)
-    const validateWorkspace = vi.fn().mockResolvedValue({ valid: true })
+    const validateWorkspace = vi.fn().mockResolvedValue({ valid: false })
     const sourceCommands = commandSpies()
     const documentTargetForSourceOffset = vi.fn()
+    const openSourceLensDraft = vi.fn()
     const { controller } = await renderController({
       state,
       documentTargetForSourceOffset,
       validateWorkspace,
+      openSourceLensDraft,
       sourceCommands
     })
 
     await act(async () => {
       controller.resolveDocumentDeletion('backspace')
-      await vi.waitFor(() => expect(sourceCommands.delete).toHaveBeenCalled())
+      await vi.waitFor(() => expect(openSourceLensDraft).toHaveBeenCalled())
     })
 
     expect(documentTargetForSourceOffset).not.toHaveBeenCalled()
-    expect(validateWorkspace).toHaveBeenCalledTimes(1)
-    const request = validateWorkspace.mock.calls[0][0]
-    expect(request.workspace.files[state.workspace.mainFilePath].contents).toBe(
-      'before  after'
-    )
-  })
-
-  test('opens Lens on an expanded selection when its deletion does not compile', async () => {
-    const selectionBox = { pageIndex: 0, x: 20, y: 40, width: 80, height: 16 }
-    const baseState = selectedState('before selected after', 7, 15)
-    const state = applySelectedRenderedSelectionBoxes(baseState, [selectionBox])
-    const sourceCommands = commandSpies()
-    const openSourceLensDraft = vi.fn()
-    const { controller, getState } = await renderController({
-      state,
-      documentTargetForSourceOffset: vi.fn(),
-      validateWorkspace: vi.fn().mockResolvedValue({
-        valid: false,
-        error: 'failed to compile Typst source'
-      }),
-      renderedSelectionBoxesForSourceRange: vi.fn().mockResolvedValue([selectionBox]),
-      openSourceLensDraft,
-      sourceCommands
-    })
-
-    await act(async () => {
-      controller.resolveDocumentDeletion('backspace')
-      await vi.waitFor(() => expect(openSourceLensDraft).toHaveBeenCalled())
-    })
-
-    expect(sourceCommands.delete).not.toHaveBeenCalled()
-    expect(openSourceLensDraft).toHaveBeenCalledWith(
-      expect.objectContaining({
-        value: 'selected',
-        originalValue: 'selected',
-        initialSelection: { start: 0, end: 8 }
+    expect(validateWorkspace).toHaveBeenCalledWith({
+      workspace: expect.objectContaining({
+        files: expect.objectContaining({
+          [state.workspace.mainFilePath]: expect.objectContaining({
+            contents: 'before  after'
+          })
+        })
       })
-    )
-    expect(getState().selectedSourceRange).toEqual(sourceRange(state, 7, 15))
-  })
-
-  test('drops queued Document commands after a deletion failure opens Lens', async () => {
-    const state = selectedState('before selected after', 7, 15)
-    let finishValidation: (result: { valid: boolean }) => void = () => undefined
-    const validateWorkspace = vi.fn(() => new Promise<{ valid: boolean }>((resolve) => {
-      finishValidation = resolve
+    })
+    expect(openSourceLensDraft).toHaveBeenCalledWith(expect.objectContaining({
+      value: 'selected',
+      initialSelection: { start: 0, end: 8 }
     }))
-    const sourceCommands = commandSpies()
-    const openSourceLensDraft = vi.fn()
-    const { controller } = await renderController({
-      state,
-      documentTargetForSourceOffset: vi.fn(),
-      validateWorkspace,
-      openSourceLensDraft,
-      sourceCommands
-    })
-
-    await act(async () => {
-      controller.resolveDocumentDeletion('backspace')
-      controller.resolveDocumentDeletion('backspace')
-      await vi.waitFor(() => expect(validateWorkspace).toHaveBeenCalledOnce())
-      finishValidation({ valid: false })
-      await vi.waitFor(() => expect(openSourceLensDraft).toHaveBeenCalledOnce())
-      await new Promise((resolve) => window.setTimeout(resolve, 10))
-    })
-
-    expect(validateWorkspace).toHaveBeenCalledOnce()
     expect(sourceCommands.delete).not.toHaveBeenCalled()
   })
 
-  test('drops deletion intents queued while a failed deletion waits for its Lens anchor', async () => {
-    const state = selectedState('before selected after', 7, 15)
-    let finishAnchorMapping: (boxes: never[]) => void = () => undefined
-    const renderedSelectionBoxesForSourceRange = vi.fn(
-      () => new Promise<never[]>((resolve) => {
-        finishAnchorMapping = resolve
-      })
-    )
-    const validateWorkspace = vi.fn().mockResolvedValue({ valid: false })
-    const openSourceLensDraft = vi.fn()
-    const sourceCommands = commandSpies()
-    const { controller } = await renderController({
-      state,
-      documentTargetForSourceOffset: vi.fn(),
-      validateWorkspace,
-      renderedSelectionBoxesForSourceRange,
-      openSourceLensDraft,
-      sourceCommands
-    })
-
-    await act(async () => {
-      controller.resolveDocumentDeletion('backspace')
-      await vi.waitFor(() => {
-        expect(renderedSelectionBoxesForSourceRange).toHaveBeenCalledOnce()
-      })
-      controller.resolveDocumentDeletion('backspace')
-      finishAnchorMapping([])
-      await vi.waitFor(() => expect(openSourceLensDraft).toHaveBeenCalledOnce())
-      await new Promise((resolve) => window.setTimeout(resolve, 10))
-    })
-
-    expect(validateWorkspace).toHaveBeenCalledOnce()
-    expect(sourceCommands.delete).not.toHaveBeenCalled()
-  })
-
-  test('opens a line Lens at the original caret when deletion does not compile', async () => {
+  test('commits a provider-confirmed text deletion without compile validation or Lens', async () => {
     const source = 'before\n#rect[test]\nafter'
     const caret = source.indexOf('\nafter')
-    const selected = selectedState(source, caret, caret)
-    const state = applySelectedRenderedPositions(selected, [
-      { pageIndex: 0, x: 30, y: 60, height: 16, kind: 'text' }
-    ])
+    const state = selectedState(source, caret, caret)
+    const deletionRange = sourceRange(state, caret - 1, caret)
     const sourceCommands = commandSpies()
+    const validateWorkspace = vi.fn().mockResolvedValue({ valid: false })
     const openSourceLensDraft = vi.fn()
-    const { controller, getState } = await renderController({
+    const { controller } = await renderController({
       state,
       documentTargetForSourceOffset: vi.fn().mockResolvedValue({
         kind: 'text',
-        range: sourceRange(state, caret - 1, caret)
+        range: deletionRange
       }),
-      validateWorkspace: vi.fn().mockResolvedValue({ valid: false }),
-      renderedSelectionBoxesForSourceRange: vi.fn().mockResolvedValue([
-        { pageIndex: 0, x: 10, y: 60, width: 100, height: 16 }
-      ]),
+      validateWorkspace,
       openSourceLensDraft,
       sourceCommands
     })
 
     await act(async () => {
       controller.resolveDocumentDeletion('backspace')
-      await vi.waitFor(() => expect(openSourceLensDraft).toHaveBeenCalled())
+      await vi.waitFor(() => expect(sourceCommands.deleteRange).toHaveBeenCalled())
     })
 
-    expect(sourceCommands.delete).not.toHaveBeenCalled()
-    expect(openSourceLensDraft).toHaveBeenCalledWith(
-      expect.objectContaining({
-        value: '#rect[test]',
-        initialSelection: { start: 11, end: 11 }
-      })
-    )
-    expect(getState().selectedSourceRange?.start.offset).toBe(7)
-    expect(getState().selectedSourceRange?.end.offset).toBe(caret)
+    expect(sourceCommands.deleteRange).toHaveBeenCalledWith(deletionRange)
+    expect(validateWorkspace).not.toHaveBeenCalled()
+    expect(openSourceLensDraft).not.toHaveBeenCalled()
   })
 
   test('selects an adjacent structure without validating on the first Backspace', async () => {
@@ -424,23 +321,22 @@ describe('document target resolution commands', () => {
   })
 
   test.each([
-    ['backspace', 1, 0],
-    ['delete', 5, 6]
-  ] as const)('moves %s across a protected nonempty pair delimiter without deleting it', async (
+    ['backspace', 1, 0, 1],
+    ['delete', 5, 5, 6]
+  ] as const)('deletes only the explicit %s marker of a nonempty pair', async (
     direction,
     caret,
-    expectedBoundary
+    markerStart,
+    markerEnd
   ) => {
     const state = selectedState('*text*', caret, caret)
-    const pairRange = sourceRange(state, 0, 6)
-    const contentRange = sourceRange(state, 1, 5)
+    const markerRange = sourceRange(state, markerStart, markerEnd)
     const sourceCommands = commandSpies()
-    const { controller, getState } = await renderController({
+    const { controller } = await renderController({
       state,
       documentTargetForSourceOffset: vi.fn().mockResolvedValue({
-        kind: 'visibleStructure',
-        range: pairRange,
-        paired: { kind: 'strong', contentRange }
+        kind: 'text',
+        range: markerRange
       }),
       sourceCommands
     })
@@ -450,11 +346,8 @@ describe('document target resolution commands', () => {
       await Promise.resolve()
     })
 
+    expect(sourceCommands.deleteRange).toHaveBeenCalledWith(markerRange)
     expect(sourceCommands.delete).not.toHaveBeenCalled()
-    expect(sourceCommands.deleteRange).not.toHaveBeenCalled()
-    expect(getState().documentAnchor?.selectedSourceRange.start.offset).toBe(
-      expectedBoundary
-    )
   })
 
   test('moves Backspace at a plain text source boundary into the same anchor state as a pair boundary', async () => {
@@ -507,14 +400,13 @@ describe('document target resolution commands', () => {
   test('serializes rapid paired navigation so the second Right exits the selected pair', async () => {
     const state = selectedState('*text*', 5, 5)
     const pairRange = sourceRange(state, 0, 6)
-    const contentRange = sourceRange(state, 1, 5)
     const documentTargetForSourceOffset = vi.fn().mockImplementation((request) =>
       request.context?.selectedStartOffset === 5 &&
       request.context?.selectedEndOffset === 5
         ? Promise.resolve({
             kind: 'visibleStructure',
             range: pairRange,
-            paired: { kind: 'strong', contentRange }
+            inlineMarkups: [inlineMarkup(state, 'strong', 0, 1, 5, 6)]
           })
         : Promise.resolve(null)
     )
@@ -822,6 +714,60 @@ describe('document target resolution commands', () => {
       }
     }
   )
+
+  test('keeps async actions ordered and transfers queued input to a new Lens owner', async () => {
+    const state = selectedState('Text', 4, 4)
+    let sourceLensActive = false
+    let finishFirst: () => void = () => undefined
+    const first = vi.fn(() => new Promise<void>((resolve) => {
+      finishFirst = resolve
+    }))
+    const documentAction = vi.fn()
+    const sourceLensAction = vi.fn()
+    const { controller } = await renderController({
+      state,
+      documentTargetForSourceOffset: vi.fn(),
+      hasSourceLens: () => sourceLensActive,
+      sourceCommands: commandSpies()
+    })
+
+    controller.runAfterPendingDocumentCommands(first)
+    controller.runAfterPendingDocumentCommands(documentAction, sourceLensAction)
+    expect(first).toHaveBeenCalledOnce()
+    expect(documentAction).not.toHaveBeenCalled()
+
+    sourceLensActive = true
+    finishFirst()
+    await act(async () => {
+      await new Promise((resolve) => window.setTimeout(resolve, 10))
+    })
+
+    expect(documentAction).not.toHaveBeenCalled()
+    expect(sourceLensAction).toHaveBeenCalledOnce()
+    expect(controller.hasPendingDocumentAction()).toBe(false)
+  })
+
+  test('cancels dependent structure actions but retains text after a failed move', async () => {
+    const state = selectedState('Text', 2, 2)
+    const dependentAction = vi.fn()
+    const textAction = vi.fn()
+    const { controller } = await renderController({
+      state,
+      documentTargetForSourceOffset: vi.fn().mockResolvedValue(null),
+      sourceCommands: commandSpies()
+    })
+
+    controller.resolveDocumentSelectionMove('right')
+    controller.runAfterPendingDocumentCommands(dependentAction)
+    controller.runAfterPendingDocumentCommands(textAction, vi.fn())
+    await act(async () => {
+      await new Promise((resolve) => window.setTimeout(resolve, 10))
+    })
+
+    expect(dependentAction).not.toHaveBeenCalled()
+    expect(textAction).toHaveBeenCalledOnce()
+    expect(controller.hasPendingDocumentAction()).toBe(false)
+  })
 })
 
 async function renderController({
@@ -973,5 +919,24 @@ function sourceRange(state: EditorState, start: number, end: number) {
     filePath,
     start: { path: filePath, offset: start, line: 0, column: start },
     end: { path: filePath, offset: end, line: 0, column: end }
+  }
+}
+
+function inlineMarkup(
+  state: EditorState,
+  kind: 'strong' | 'emph' | 'raw',
+  start: number,
+  contentStart: number,
+  contentEnd: number,
+  end: number,
+  options: { exitTextInputPlanning?: boolean } = {}
+) {
+  return {
+    kind,
+    range: sourceRange(state, start, end),
+    openingMarkerRange: sourceRange(state, start, contentStart),
+    contentRange: sourceRange(state, contentStart, contentEnd),
+    closingMarkerRange: sourceRange(state, contentEnd, end),
+    ...(options.exitTextInputPlanning ? { exitTextInputPlanning: true } : {})
   }
 }

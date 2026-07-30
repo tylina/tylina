@@ -279,7 +279,6 @@ async function renderPreview({
   await act(async () => {
     root?.render(
       <PreviewPane
-        lines={[]}
         svgPages={[{
           pageIndex: 0,
           pageSize: { width: 100, height: 100 },

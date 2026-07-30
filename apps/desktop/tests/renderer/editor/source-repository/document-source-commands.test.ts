@@ -2,10 +2,15 @@
 
 import { afterEach, describe, expect, test } from 'vitest'
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
-import { createWorkspaceState } from '@tylina/document-intelligence'
+import {
+  createWorkspaceState,
+  type DocumentInlineMarkup,
+  type SourceRange
+} from '@tylina/document-intelligence'
 
 import {
   applyRenderedSvgPages,
+  applyDocumentInlineMarkupTargetProjection,
   applyDocumentTargetMoveIntent,
   applySelectedSourceRange,
   createEditorCompileRequestKey,
@@ -831,6 +836,63 @@ describe('DocumentSourceCommands', () => {
     expect(readWorkspaceMainSource(harness.flush().workspace)).toBe('中A文')
   })
 
+  test('restores and rebases inline markup projection across Document IME', () => {
+    const source = '*bold*'
+    let state = createInitialEditorState(source)
+    const filePath = state.workspace.mainFilePath
+    const contentRange = sourceRange(filePath, 1, 5)
+    const markup: DocumentInlineMarkup = {
+      kind: 'strong',
+      range: sourceRange(filePath, 0, 6),
+      openingMarkerRange: sourceRange(filePath, 0, 1),
+      contentRange,
+      closingMarkerRange: sourceRange(filePath, 5, 6)
+    }
+    state = applySelectedSourceRange(
+      state,
+      createCollapsedSourceRange({
+        source,
+        mainFilePath: filePath,
+        offset: 3
+      })
+    )
+    state = applyDocumentInlineMarkupTargetProjection(state, {
+      kind: 'text',
+      range: contentRange,
+      inlineMarkups: [markup]
+    })
+    const originalProjection = state.documentInlineMarkupProjection
+    const harness = createHarnessFromState(state)
+
+    expect(harness.commands.beginComposition()).toBe(true)
+    harness.commands.updateComposition('中')
+    const previewed = harness.flush()
+    expect(previewed.documentInlineMarkupProjection).toBeNull()
+    expect(
+      previewed.documentComposition?.originalDocumentInlineMarkupProjection
+    ).toEqual(originalProjection)
+
+    harness.commands.cancelComposition()
+    expect(harness.flush().documentInlineMarkupProjection).toEqual(
+      originalProjection
+    )
+
+    expect(harness.commands.beginComposition()).toBe(true)
+    harness.commands.updateComposition('中')
+    harness.flush()
+    expect(harness.commands.commitComposition('中')?.status).toBe('applied')
+    const committed = harness.flush()
+
+    expect(readWorkspaceMainSource(committed.workspace)).toBe('*bo中ld*')
+    expect(committed.documentComposition).toBeNull()
+    expect(committed.documentInlineMarkupProjection?.sourceRevision).toBe(
+      committed.workspace.sourceRevision
+    )
+    expect(
+      createEditorCompileWorkspace(committed).files[filePath]?.contents
+    ).toBe('\\**bo中ld*\\*')
+  })
+
   test('suspends a placeholder anchor while Document IME preedit owns feedback', async () => {
     const initialState = createInitialLoadingEditorState('')
     const originalAnchor = initialState.documentAnchor
@@ -921,3 +983,15 @@ describe('DocumentSourceCommands', () => {
     expect(readWorkspaceMainSource(cancelled.workspace)).toBe('Main')
   })
 })
+
+function sourceRange(
+  filePath: string,
+  start: number,
+  end: number
+): SourceRange {
+  return {
+    filePath,
+    start: { path: filePath, offset: start, line: 0, column: start },
+    end: { path: filePath, offset: end, line: 0, column: end }
+  }
+}

@@ -241,6 +241,79 @@ describe('source lens controller finish lifecycle', () => {
     expect(readRepositorySource()).toBe('A#val 中文\n')
   })
 
+  test('keeps the Lens open without an unplanned preview and retries a failed plan', async () => {
+    const source = 'A中文\n'
+    const initialState = createCodeCaretState(source, 1)
+    const draft = createCodeTriggerSourceLensDraft(initialState)
+    expect(draft).not.toBeNull()
+    prepareSourceEdit = vi.fn()
+      .mockRejectedValueOnce(new Error('provider unavailable'))
+      .mockResolvedValueOnce({ replacement: '#val ' })
+    await renderHarness(initialState)
+
+    await act(async () => {
+      harness?.controller.openSourceLensDraft(draft as SourceLensDraft)
+      harness?.controller.handleChangeSourceLensDraft('#val')
+      await Promise.resolve()
+    })
+
+    expect(harness?.controller.sourceLensDraft?.planningFailure).toBe(true)
+    expect(harness?.controller.sourceLensPendingFinish).toBe(false)
+    expect(harness?.editorState.sourceLensPreview).toBeNull()
+    expect(readRepositorySource()).toBe(source)
+
+    await act(async () => {
+      harness?.controller.requestSourceLensFinish()
+      await Promise.resolve()
+    })
+
+    expect(prepareSourceEdit).toHaveBeenCalledTimes(2)
+    expect(harness?.controller.sourceLensDraft?.planningFailure).toBeUndefined()
+    expect(harness?.controller.sourceLensPendingFinish).toBe(true)
+    expect(harness?.editorState.sourceLensPreview?.draftSource).toBe('A#val 中文\n')
+    expect(readRepositorySource()).toBe(source)
+
+    await act(async () => {
+      harness?.setEditorState((state) => applyRenderedSvgPages(state, pages))
+    })
+
+    expect(readRepositorySource()).toBe('A#val 中文\n')
+    expect(harness?.controller.sourceLensDraft).toBeNull()
+  })
+
+  test('uses the provider replacement range for both Lens preview and commit', async () => {
+    const source = '=Title\n'
+    const initialState = createCodeCaretState(source, 1)
+    const draft = createCodeTriggerSourceLensDraft(initialState)
+    expect(draft).not.toBeNull()
+    prepareSourceEdit = vi.fn(async () => ({
+      replacement: '== ',
+      replaceStartOffset: 0,
+      replaceEndOffset: 1
+    }))
+    await renderHarness(initialState)
+
+    await act(async () => {
+      harness?.controller.openSourceLensDraft(draft as SourceLensDraft)
+      harness?.controller.handleChangeSourceLensDraft('=')
+      await Promise.resolve()
+    })
+
+    expect(harness?.editorState.sourceLensPreview?.sourceRange.start.offset).toBe(1)
+    expect(harness?.editorState.sourceLensPreview?.editRange).toEqual(
+      createSourceRangeForOffsets(initialState, 0, 1)
+    )
+    expect(harness?.editorState.sourceLensPreview?.draftSource).toBe('== Title\n')
+
+    await act(async () => {
+      harness?.setEditorState((state) => applyRenderedSvgPages(state, pages))
+      harness?.controller.requestSourceLensFinish()
+    })
+
+    expect(readRepositorySource()).toBe('== Title\n')
+    expect(harness?.editorState.selectedSourceRange?.start.offset).toBe(3)
+  })
+
   test('records canonical selections for Source Lens undo and redo', async () => {
     const source = 'A中文\n'
     const initialState = createCodeCaretState(source, 1)
@@ -661,6 +734,77 @@ describe('source lens controller finish lifecycle', () => {
     })
 
     expect(harness?.controller.sourceLensDraft).toBeNull()
+  })
+
+  test('transfers fast text into an anchored Lens that is still mapping', async () => {
+    const source = 'Alpha'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), pages)
+    const range = createSourceRangeForOffsets(rendered, source.length)
+    await renderHarness(applySelectedSourceRange(rendered, range))
+    const queuedAction = vi.fn()
+
+    await act(async () => {
+      expect(harness?.controller.openPendingAnchoredSourceLensTrigger('#')).toBe(true)
+      expect(harness?.controller.insertQueuedSourceLensText('val')).toBe(true)
+      expect(harness?.controller.queuePendingSourceLensAction(queuedAction)).toBe(true)
+      expect(harness?.controller.handlePendingSourceLensKey({
+        key: 'Enter',
+        altKey: false,
+        ctrlKey: false,
+        metaKey: false,
+        shiftKey: false
+      }, 'mac')).toBe('prevent-default')
+    })
+
+    expect(
+      harness?.controller.pendingAnchoredSourceLensTriggerRef.current?.input.value
+    ).toBe('#val')
+    expect(readRepositorySource()).toBe(source)
+    expect(queuedAction).not.toHaveBeenCalled()
+
+    await act(async () => {
+      harness?.setEditorState((state) => applySelectedRenderedPositions(state, [{
+        pageIndex: 0,
+        x: 120,
+        y: 100,
+        height: 16,
+        kind: 'text'
+      }]))
+    })
+    await act(async () => {
+      await new Promise((resolve) => window.setTimeout(resolve, 0))
+    })
+
+    expect(harness?.controller.sourceLensDraft).toMatchObject({
+      value: '#val',
+      originalValue: '',
+      initialSelection: { start: 4, end: 4 },
+      initialHistoryValue: '#',
+      triggerKind: 'code'
+    })
+    expect(harness?.controller.sourceLensPendingFinish).toBe(true)
+    expect(queuedAction).toHaveBeenCalledOnce()
+    expect(readRepositorySource()).toBe(source)
+  })
+
+  test('discards queued Lens actions when pending activation is cancelled', async () => {
+    const source = 'Alpha'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), pages)
+    const range = createSourceRangeForOffsets(rendered, source.length)
+    const queuedAction = vi.fn()
+    await renderHarness(applySelectedSourceRange(rendered, range))
+
+    await act(async () => {
+      expect(harness?.controller.openPendingAnchoredSourceLensTrigger('#')).toBe(true)
+      expect(harness?.controller.queuePendingSourceLensAction(queuedAction)).toBe(true)
+      harness?.controller.handleCancelSourceLens()
+      await new Promise((resolve) => window.setTimeout(resolve, 0))
+    })
+
+    expect(queuedAction).not.toHaveBeenCalled()
+    expect(harness?.controller.pendingAnchoredSourceLensTriggerRef.current).toBeNull()
+    expect(harness?.controller.sourceLensDraft).toBeNull()
+    expect(readRepositorySource()).toBe(source)
   })
 })
 

@@ -14,29 +14,28 @@ import {
   pickNextSelectionLadderRange,
   type EditorState
 } from '../editor/state'
-import { registerDocumentSelectionClipboardProjection } from '../editor/selection-clipboard-projection'
 import { isSameSourceRange } from '../source-lens/app-bridge'
 
 export interface DocumentSelectionLadderController {
-  expand(): void
+  expand(): Promise<void>
   shrink(): void
-  selectAll(): void
+  selectAll(): Promise<void>
 }
 
 interface DocumentSelectAllRuntime {
-  api: TylinaApi['documentIntelligence'] | undefined
-  getState(): EditorState
-  setState: Dispatch<SetStateAction<EditorState>>
-  pendingIntents: number
-  requestActive: boolean
+  session: DocumentSelectAllSession | null
   cachedLadder: {
     workspace: WorkspaceState
     ranges: DocumentSelectionLadderRange[]
   } | null
 }
 
-const documentSelectAllRuntimes =
-  new WeakMap<Dispatch<SetStateAction<EditorState>>, DocumentSelectAllRuntime>()
+interface DocumentSelectAllSession {
+  key: string
+  pendingIntents: number
+  requestActive: boolean
+  activePromise: Promise<void> | null
+}
 
 export function createDocumentSelectionLadderController({
   api,
@@ -47,20 +46,9 @@ export function createDocumentSelectionLadderController({
   getState(): EditorState
   setState: Dispatch<SetStateAction<EditorState>>
 }): DocumentSelectionLadderController {
-  const existingRuntime = documentSelectAllRuntimes.get(setState)
-  const selectAllRuntime = existingRuntime ?? {
-    api,
-    getState,
-    setState,
-    pendingIntents: 0,
-    requestActive: false,
+  const selectAllRuntime: DocumentSelectAllRuntime = {
+    session: null,
     cachedLadder: null
-  }
-  selectAllRuntime.api = api
-  selectAllRuntime.getState = getState
-  selectAllRuntime.setState = setState
-  if (!existingRuntime) {
-    documentSelectAllRuntimes.set(setState, selectAllRuntime)
   }
 
   function requestSelectionLadder(
@@ -77,51 +65,61 @@ export function createDocumentSelectionLadderController({
     })
   }
 
-  function selectAll(): void {
-    selectAllRuntime.pendingIntents += 1
-    if (selectAllRuntime.requestActive) return
-
-    const state = selectAllRuntime.getState()
+  function selectAll(): Promise<void> {
+    const state = getState()
     const selectedRange = state.selectedSourceRange
     if (!selectedRange) {
-      selectAllRuntime.pendingIntents = 0
-      selectAllRuntime.setState((current) => applyDocumentSelectAll(current))
-      return
+      selectAllRuntime.session = null
+      setState((current) => applyDocumentSelectAll(current))
+      return Promise.resolve()
     }
     if (isCompleteSourceRange(state, selectedRange)) {
-      selectAllRuntime.pendingIntents = 0
-      return
+      selectAllRuntime.session = null
+      return Promise.resolve()
     }
+
+    const sessionKey = createSelectAllSessionKey(state, selectedRange)
+    const session = selectAllRuntime.session?.key === sessionKey
+      ? selectAllRuntime.session
+      : {
+          key: sessionKey,
+          pendingIntents: 0,
+          requestActive: false,
+          activePromise: null
+        }
+    selectAllRuntime.session = session
+    session.pendingIntents += 1
+    if (session.requestActive) return session.activePromise ?? Promise.resolve()
 
     const cachedLadder = selectAllRuntime.cachedLadder
     if (
       cachedLadder &&
       isSameWorkspaceSnapshot(state.workspace, cachedLadder.workspace) &&
-      cachedLadder.ranges.some((range) => range === selectedRange)
+      cachedLadder.ranges.some((range) => isSameSourceRange(range, selectedRange))
     ) {
-      const intentCount = takePendingSelectAllIntents(selectAllRuntime)
-      selectAllRuntime.setState((current) =>
+      const intentCount = takePendingSelectAllIntents(session)
+      setState((current) =>
         isSameSourceRange(current.selectedSourceRange, selectedRange)
           ? applySelectAllIntents(current, cachedLadder.ranges, intentCount)
           : current
       )
-      return
+      return Promise.resolve()
     }
 
     const workspace = state.workspace
-    const request = requestSelectionLadder(selectAllRuntime.api, state, selectedRange)
+    const request = requestSelectionLadder(api, state, selectedRange)
     if (!request) {
-      selectAllRuntime.pendingIntents = 0
-      selectAllRuntime.setState((current) => applyDocumentSelectAllExpansion(current))
-      return
+      session.pendingIntents = 0
+      setState((current) => applyDocumentSelectAllExpansion(current))
+      return Promise.resolve()
     }
 
-    selectAllRuntime.requestActive = true
-    void request.then((ranges) => {
-      registerClipboardProjections(workspace, ranges)
+    session.requestActive = true
+    const activePromise = request.then((ranges) => {
+      if (selectAllRuntime.session !== session) return
       selectAllRuntime.cachedLadder = { workspace, ranges }
-      const intentCount = takePendingSelectAllIntents(selectAllRuntime)
-      selectAllRuntime.setState((current) => {
+      const intentCount = takePendingSelectAllIntents(session)
+      setState((current) => {
         if (
           !isSameWorkspaceSnapshot(current.workspace, workspace) ||
           !isSameSourceRange(current.selectedSourceRange, selectedRange)
@@ -131,32 +129,36 @@ export function createDocumentSelectionLadderController({
         return applySelectAllIntents(current, ranges, intentCount)
       })
     }).catch(() => {
-      selectAllRuntime.pendingIntents = 0
-      selectAllRuntime.setState((current) =>
+      if (selectAllRuntime.session !== session) return
+      session.pendingIntents = 0
+      setState((current) =>
         isSameWorkspaceSnapshot(current.workspace, workspace) &&
         isSameSourceRange(current.selectedSourceRange, selectedRange)
           ? applyDocumentSelectAllExpansion(current)
           : current
       )
     }).finally(() => {
-      selectAllRuntime.requestActive = false
-      if (selectAllRuntime.pendingIntents > 0) {
-        selectAll()
+      if (selectAllRuntime.session !== session) return
+      session.requestActive = false
+      session.activePromise = null
+      if (session.pendingIntents > 0) {
+        void selectAll()
       }
     })
+    session.activePromise = activePromise
+    return activePromise
   }
 
   return {
     expand() {
       const state = getState()
       const selectedRange = state.selectedSourceRange
-      if (!selectedRange) return
+      if (!selectedRange) return Promise.resolve()
       const workspace = state.workspace
       const request = requestSelectionLadder(api, state, selectedRange)
-      if (!request) return
+      if (!request) return Promise.resolve()
 
-      void request.then((ranges) => {
-        registerClipboardProjections(workspace, ranges)
+      return request.then((ranges) => {
         setState((current) => {
           if (
             !isSameWorkspaceSnapshot(current.workspace, workspace) ||
@@ -176,10 +178,25 @@ export function createDocumentSelectionLadderController({
   }
 }
 
-function takePendingSelectAllIntents(runtime: DocumentSelectAllRuntime): number {
-  const intentCount = runtime.pendingIntents
-  runtime.pendingIntents = 0
+function takePendingSelectAllIntents(session: DocumentSelectAllSession): number {
+  const intentCount = session.pendingIntents
+  session.pendingIntents = 0
   return intentCount
+}
+
+function createSelectAllSessionKey(
+  state: EditorState,
+  range: SourceRange
+): string {
+  return [
+    state.workspace.rootPath,
+    state.workspace.mainFilePath,
+    state.workspace.sourceRevision,
+    state.workspace.renderGeneration,
+    range.filePath,
+    range.start.offset,
+    range.end.offset
+  ].join(':')
 }
 
 function applySelectAllIntents(
@@ -211,24 +228,6 @@ function applySelectAllIntents(
       : applyDocumentSelectAllExpansion(next)
   }
   return next
-}
-
-function registerClipboardProjections(
-  workspace: WorkspaceState,
-  ranges: DocumentSelectionLadderRange[]
-): void {
-  for (const range of ranges) {
-    if (range.clipboardText === undefined) continue
-    const source = workspace.files[range.filePath]?.contents
-    if (source === undefined) continue
-    const start = Math.min(range.start.offset, range.end.offset)
-    const end = Math.max(range.start.offset, range.end.offset)
-    registerDocumentSelectionClipboardProjection(
-      range,
-      source.slice(start, end),
-      range.clipboardText
-    )
-  }
 }
 
 function isSameWorkspaceSnapshot(current: WorkspaceState, captured: WorkspaceState): boolean {

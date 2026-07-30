@@ -3,6 +3,10 @@ import type { RenderedPosition } from '../../../shared/document-intelligence'
 import type { RenderedSelectionBox } from './rendered-overlay'
 import type { CompileStatus, EditingSurface, EditorState, Mode } from './state'
 import type { PreviewKind } from './preview-state'
+import {
+  readEditorCompileInputVariant,
+  type EditorCompileInputVariant
+} from './state/compile'
 
 export const TYLINA_RENDERED_EVENT = 'tylina:rendered'
 
@@ -12,6 +16,7 @@ export interface TestModeSnapshot {
   compileStatus: CompileStatus
   compileError: string | null
   previewKind: PreviewKind
+  compileInputVariant: EditorCompileInputVariant
   renderGeneration: number
   sourceRevision: number
   previewRenderGeneration: number
@@ -30,6 +35,7 @@ export function createTestModeSnapshot(state: EditorState): TestModeSnapshot {
     compileStatus: state.compileStatus,
     compileError: state.compileError,
     previewKind: state.preview.kind,
+    compileInputVariant: readEditorCompileInputVariant(state),
     renderGeneration: state.workspace.renderGeneration,
     sourceRevision: state.workspace.sourceRevision,
     previewRenderGeneration: state.preview.snapshot.renderGeneration,

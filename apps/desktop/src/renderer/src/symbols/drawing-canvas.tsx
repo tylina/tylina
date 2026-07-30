@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import type { JSX, PointerEvent as ReactPointerEvent } from 'react'
-import { IconEraser } from '@tabler/icons-react'
+import IconEraser from '@tabler/icons-react/dist/esm/icons/IconEraser.mjs'
 
 import type { SymbolStroke } from './handwriting'
 import { useI18n } from '../app/locale'

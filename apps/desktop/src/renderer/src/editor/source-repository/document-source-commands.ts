@@ -28,24 +28,19 @@ import {
   applySourceCommandEdits,
   transformSelectionForSourceCommand
 } from './document-source-command-plan'
-
-interface AcceptedSelection {
-  workspaceId: string
-  workspaceRevision: number
-  filePath: string
-  selection: SourceSelection
-}
-
-interface DocumentSourceCommandContext {
-  state: EditorState
-  repository: MonacoWorkspaceSourceRepository
-  workspaceId: string
-  workspaceRevision: number
-  filePath: string
-  fileVersion: number
-  source: string
-  selection: SourceSelection
-}
+import {
+  applyDocumentPasteWithResources,
+  createTrackedDocumentPasteEdit,
+  type TrackedDocumentPasteRequest
+} from './document-source-paste'
+import {
+  rebaseDocumentInlineMarkupSourceProjection
+} from '../state/document-inline-markup-projection'
+import {
+  resolveDocumentSourceCommandContext,
+  type AcceptedDocumentSourceSelection,
+  type DocumentSourceCommandContext
+} from './document-source-command-context'
 
 interface DocumentCompositionContext extends DocumentSourceCommandContext {
   sessionId: number
@@ -55,7 +50,7 @@ export class DocumentSourceCommands {
   readonly #repository: () => MonacoWorkspaceSourceRepository
   readonly #getState: () => EditorState
   readonly #setState: (update: (state: EditorState) => EditorState) => void
-  #acceptedSelection: AcceptedSelection | null = null
+  #acceptedSelection: AcceptedDocumentSourceSelection | null = null
   #compositionContext: DocumentCompositionContext | null = null
   #compositionSequence = 0
 
@@ -508,46 +503,67 @@ export class DocumentSourceCommands {
     })
   }
 
+  pasteAtTrackedRange(request: TrackedDocumentPasteRequest): WorkspaceSourceEditResult | null {
+    const { text, filePath, start, end, expectedSource, expectedRevision } = request
+    const resources = request.resources ?? []
+    const context = this.#createContext({ allowSemanticTarget: true })
+    const edit = createTrackedDocumentPasteEdit({
+      context,
+      text,
+      filePath,
+      start,
+      end,
+      expectedSource,
+      expectedRevision
+    })
+    if (!context || !edit) return null
+    if (resources.length > 0) {
+      return this.#pasteWithResources(context, text, resources, edit)
+    }
+    return this.#apply(context, {
+      start: edit.start,
+      end: edit.end,
+      insert: text,
+      operation: { kind: 'standalone' },
+      afterSelection: edit.afterSelection
+    })
+  }
+
   #pasteWithResources(
     context: DocumentSourceCommandContext,
     text: string,
-    resources: readonly WorkspaceSourceResource[]
-  ): WorkspaceSourceEditResult | null {
-    const afterSelection = {
+    resources: readonly WorkspaceSourceResource[],
+    target: {
+      start: number
+      end: number
+      afterSelection: SourceSelection
+    } = {
       start: context.selection.start,
-      end: context.selection.start + text.length
+      end: context.selection.end,
+      afterSelection: {
+        start: context.selection.start,
+        end: context.selection.start + text.length
+      }
     }
-    const nextSource =
-      context.source.slice(0, context.selection.start) +
-      text +
-      context.source.slice(context.selection.end)
-    const result = context.repository.applyWorkspaceTextEdit({
-      workspaceId: context.workspaceId,
-      workspaceRevision: context.workspaceRevision,
-      label: 'Paste rich text',
-      code: 'tylina.clipboard.paste-rich-text',
-      files: [{
-        filePath: context.filePath,
-        fileVersion: context.fileVersion,
-        edits: [{
-          start: context.selection.start,
-          end: context.selection.end,
-          insert: text
-        }]
-      }],
-      resources
+  ): WorkspaceSourceEditResult | null {
+    const application = applyDocumentPasteWithResources({
+      context,
+      text,
+      resources,
+      target
     })
-    if (result.status !== 'applied') {
+    if (!application.projection) {
       this.#acceptedSelection = null
-      return result
+      return application.result
     }
     this.#projectAppliedEdit({
       context,
-      result,
-      nextSource,
-      afterSelection
+      result: application.result,
+      edits: application.projection.edits,
+      nextSource: application.projection.nextSource,
+      afterSelection: application.projection.afterSelection
     })
-    return result
+    return application.result
   }
 
   cut(): WorkspaceSourceEditResult | null {
@@ -702,13 +718,16 @@ export class DocumentSourceCommands {
               originalCompileStatus: state.compileStatus,
               originalSelectedRenderedPositions: state.selectedRenderedPositions,
               originalSelectedRenderedSelectionBoxes: state.selectedRenderedSelectionBoxes,
-              originalDocumentAnchor: state.documentAnchor
+              originalDocumentAnchor: state.documentAnchor,
+              originalDocumentInlineMarkupProjection:
+                state.documentInlineMarkupProjection
             }
 
       return {
         ...state,
         documentNodeDragPreview: null,
         documentComposition,
+        documentInlineMarkupProjection: null,
         documentAnchor: null,
         compileError: null,
         selectedSourceRange,
@@ -729,6 +748,8 @@ export class DocumentSourceCommands {
       return {
         ...state,
         documentComposition: null,
+        documentInlineMarkupProjection:
+          patch.originalDocumentInlineMarkupProjection,
         documentAnchor: patch.originalDocumentAnchor,
         compileStatus: state.preview.kind === 'loading'
           ? 'first-render-pending'
@@ -750,69 +771,15 @@ export class DocumentSourceCommands {
   #createContext({
     allowSemanticTarget = false
   }: { allowSemanticTarget?: boolean } = {}): DocumentSourceCommandContext | null {
-    const state = this.#getState()
-    if (
-      (!allowSemanticTarget &&
-        (state.documentInvisibleSourceTarget || state.documentProviderCoarseTarget)) ||
-      state.sourceLensPreview ||
-      state.sourceComposition ||
-      state.documentNodeDragPreview ||
-      !(
-        (state.mode === 'document' || state.mode === 'split') &&
-        state.activeEditingSurface === 'document'
-      )
-    ) {
-      return null
-    }
-
     const repository = this.#repository()
-    const snapshot = repository.getSnapshot()
-    const filePath = state.selectedSourceRange?.filePath
-    if (!filePath) {
-      return null
-    }
-    const file = snapshot.files.get(filePath)
-    if (!file) {
-      return null
-    }
-    const source = file.text.getText()
-    const stateSelection = createSourceSelectionForRange({
-      source,
-      mainFilePath: filePath,
-      selectedSourceRange: state.selectedSourceRange
-    })
-    const hasCurrentAcceptedSelection =
-      this.#acceptedSelection?.workspaceId === snapshot.id &&
-      this.#acceptedSelection.workspaceRevision === snapshot.revision &&
-      this.#acceptedSelection.filePath === filePath
-    const stateHasProjectedAcceptedRevision =
-      state.workspace.sourceRevision === snapshot.revision
-    if (
-      hasCurrentAcceptedSelection &&
-      stateHasProjectedAcceptedRevision &&
-      (!stateSelection ||
-        !isSameSourceSelection(stateSelection, this.#acceptedSelection!.selection))
-    ) {
-      this.#acceptedSelection = null
-    }
-    const selection =
-      hasCurrentAcceptedSelection && this.#acceptedSelection
-        ? this.#acceptedSelection.selection
-        : stateSelection
-    if (!selection) {
-      return null
-    }
-
-    return {
-      state,
+    const resolved = resolveDocumentSourceCommandContext({
+      state: this.#getState(),
       repository,
-      workspaceId: snapshot.id,
-      workspaceRevision: snapshot.revision,
-      filePath,
-      fileVersion: file.version,
-      source,
-      selection
-    }
+      acceptedSelection: this.#acceptedSelection,
+      allowSemanticTarget
+    })
+    this.#acceptedSelection = resolved.acceptedSelection
+    return resolved.context
   }
 
   #apply(
@@ -894,6 +861,7 @@ export class DocumentSourceCommands {
     this.#projectAppliedEdit({
       context,
       result,
+      edits: edit.edits,
       nextSource: edit.nextSource,
       afterSelection: edit.afterSelection,
       usePlaceholderAnchor: edit.usePlaceholderAnchor
@@ -904,12 +872,14 @@ export class DocumentSourceCommands {
   #projectAppliedEdit({
     context,
     result,
+    edits,
     nextSource,
     afterSelection,
     usePlaceholderAnchor
   }: {
     context: DocumentSourceCommandContext
     result: Extract<WorkspaceSourceEditResult, { snapshot: unknown }>
+    edits: Array<{ start: number; end: number; insert: string }>
     nextSource: string
     afterSelection: SourceSelection
     usePlaceholderAnchor?: boolean
@@ -928,11 +898,35 @@ export class DocumentSourceCommands {
     if (!selectedSourceRange) {
       throw new Error('Expected Document command after-selection to resolve')
     }
+    const originalInlineMarkupProjection =
+      context.state.documentInlineMarkupProjection ??
+      context.state.documentComposition?.originalDocumentInlineMarkupProjection
+    const rebasedInlineMarkupProjection =
+      originalInlineMarkupProjection
+        ? rebaseDocumentInlineMarkupSourceProjection({
+            projection: originalInlineMarkupProjection,
+            previousSource: context.source,
+            nextSource,
+            nextSourceRevision: result.snapshot.revision,
+            changes: edits.map((edit) => ({
+              rangeOffset: edit.start,
+              rangeLength: edit.end - edit.start,
+              text: edit.insert
+            }))
+          })
+        : null
     this.#setState((state) => {
+      const projectedState = projectWorkspaceSourceSnapshot(state, result.snapshot)
       const nextState = {
-        ...projectWorkspaceSourceSnapshot(state, result.snapshot),
+        ...projectedState,
         documentNodeDragPreview: null,
         documentComposition: null,
+        ...(originalInlineMarkupProjection
+          ? {
+              documentInlineMarkupProjection:
+                rebasedInlineMarkupProjection
+            }
+          : {}),
         documentAnchor: null,
         compileError: null,
         selectedSourceRange,

@@ -5,17 +5,11 @@ import {
 } from '@tylina/document-intelligence'
 import {
   createCollapsedSourceRange,
-  nextDocumentWordBoundaryOffset,
   nextSourceOffset,
-  previousDocumentWordBoundaryOffset,
-  previousSourceOffset,
-  sourceOffsetOnAdjacentLine
+  previousSourceOffset
 } from '../source-text'
 import type { RenderedSelectionBox } from '../rendered-overlay'
-import {
-  createSourceRangeForSelection,
-  type SourceSelection
-} from '../source-pane'
+import { createSourceRangeForSelection } from '../source-pane'
 import {
   createDocumentPlaceholderAnchorPreviewSource,
   createEditableDocumentSourceContext,
@@ -44,6 +38,11 @@ import { createDocumentTargetBoundaryMoveRange } from './document-target-boundar
 import { canDocumentInteractWithSourceRange } from './document-interaction-scope'
 import { hasActiveDocumentFeedback } from './document-feedback-invariant'
 import { hasSameResolvedDocumentStructureSelection } from './document-selection'
+import {
+  createDocumentCaretMoveOffset,
+  createDocumentSelectionMoveFocusOffset,
+  isBackwardDocumentArrowDirection
+} from './document-text-navigation'
 
 export function createDocumentCaretMoveTargetRange(
   state: EditorState,
@@ -765,7 +764,11 @@ export function applyResolvedDocumentSelectionMove(
     return state
   }
 
-  return {
+  const canRetainRenderedSelectionBoxes = isSameSourceRange(
+    state.selectedSourceRange,
+    selectedSourceRange
+  )
+  const nextState: EditorState = {
     ...state,
     documentAnchor: null,
     selectedSourceRange,
@@ -776,12 +779,11 @@ export function applyResolvedDocumentSelectionMove(
     documentSelectionAnchorOffset: anchorOffset,
     documentSelectionFocusOffset: nextFocusOffset,
     selectedRenderedPositions: [],
-    selectedRenderedSelectionBoxes: []
+    selectedRenderedSelectionBoxes: canRetainRenderedSelectionBoxes
+      ? state.selectedRenderedSelectionBoxes
+      : []
   }
-}
-
-function isBackwardDocumentArrowDirection(direction: DocumentArrowDirection): boolean {
-  return direction === 'left' || direction === 'up'
+  return nextState
 }
 
 function isOppositeDocumentArrowDirection(
@@ -794,52 +796,6 @@ function isOppositeDocumentArrowDirection(
     (direction === 'up' && previousDirection === 'down') ||
     (direction === 'down' && previousDirection === 'up')
   )
-}
-
-function createDocumentSelectionMoveFocusOffset(
-  source: string,
-  focusOffset: number,
-  direction: DocumentArrowDirection,
-  granularity: DocumentMoveGranularity
-): number {
-  if (direction === 'left') {
-    return granularity === 'word'
-      ? previousDocumentWordBoundaryOffset(source, focusOffset)
-      : previousSourceOffset(source, focusOffset)
-  }
-
-  if (direction === 'right') {
-    return granularity === 'word'
-      ? nextDocumentWordBoundaryOffset(source, focusOffset)
-      : nextSourceOffset(source, focusOffset)
-  }
-
-  return sourceOffsetOnAdjacentLine(source, focusOffset, direction)
-}
-
-function createDocumentCaretMoveOffset(
-  source: string,
-  selection: SourceSelection,
-  direction: DocumentArrowDirection,
-  granularity: DocumentMoveGranularity
-): number {
-  if (selection.start !== selection.end) {
-    return direction === 'left' || direction === 'up' ? selection.start : selection.end
-  }
-
-  if (direction === 'left') {
-    return granularity === 'word'
-      ? previousDocumentWordBoundaryOffset(source, selection.start)
-      : previousSourceOffset(source, selection.start)
-  }
-
-  if (direction === 'right') {
-    return granularity === 'word'
-      ? nextDocumentWordBoundaryOffset(source, selection.end)
-      : nextSourceOffset(source, selection.end)
-  }
-
-  return sourceOffsetOnAdjacentLine(source, selection.start, direction)
 }
 
 export function applyDocumentCaretMappingResult(
@@ -880,51 +836,11 @@ export function applySelectedRenderedSelectionBoxes(
     }
   }
 
-  const whitespaceAnchorRange = createWhitespaceSelectionPlaceholderAnchorRange(
-    state,
-    selectedRenderedSelectionBoxes
-  )
-  if (whitespaceAnchorRange) {
-    return applyDocumentPlaceholderAnchorRange(state, whitespaceAnchorRange)
-  }
-
   return {
     ...state,
     selectedRenderedPositions: [],
     selectedRenderedSelectionBoxes: selectedRenderedSelectionBoxes.map((box) => ({ ...box }))
   }
-}
-
-function createWhitespaceSelectionPlaceholderAnchorRange(
-  state: EditorState,
-  selectedRenderedSelectionBoxes: RenderedSelectionBox[]
-): SourceRange | null {
-  if (selectedRenderedSelectionBoxes.length > 0 || !state.selectedSourceRange) {
-    return null
-  }
-
-  const selection = createEditableDocumentSelection(state)
-  if (!selection || selection.start === selection.end) {
-    return null
-  }
-
-  const source = state.workspace.files[state.selectedSourceRange.filePath]?.contents
-  if (
-    source === undefined ||
-    source.slice(selection.start, selection.end).trim().length > 0
-  ) {
-    return null
-  }
-
-  const offset = Math.min(
-    Math.max(state.documentSelectionFocusOffset ?? selection.end, 0),
-    source.length
-  )
-  return createCollapsedSourceRange({
-    source,
-    mainFilePath: state.selectedSourceRange.filePath,
-    offset
-  })
 }
 
 function applyDocumentTextCaretRange(

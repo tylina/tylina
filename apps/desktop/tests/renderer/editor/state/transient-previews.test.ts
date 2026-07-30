@@ -80,7 +80,8 @@ describe('exclusive transient compile input ownership', () => {
         originalCompileStatus: state.compileStatus,
         originalSelectedRenderedPositions: [],
         originalSelectedRenderedSelectionBoxes: [],
-        originalDocumentAnchor: null
+        originalDocumentAnchor: null,
+        originalDocumentInlineMarkupProjection: null
       },
       documentAnchor: {
         kind: 'document-anchor-preview' as const,

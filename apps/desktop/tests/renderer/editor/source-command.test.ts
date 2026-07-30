@@ -1,7 +1,23 @@
-import { describe, expect, test, vi } from 'vitest'
+// @vitest-environment happy-dom
+
+import { afterEach, describe, expect, test, vi } from 'vitest'
 
 import { executeSourceCommand } from '../../../src/renderer/src/editor/source-command'
+import {
+  applySelectedSourceRange,
+  createInitialEditorState,
+  createSourceRangeForSelection,
+  type EditorState
+} from '../../../src/renderer/src/editor/state'
+import { DocumentSourceCommands } from '../../../src/renderer/src/editor/source-repository/document-source-commands'
+import { EditorSourceRuntime } from '../../../src/renderer/src/editor/source-repository/editor-source-runtime'
 import { registerMonacoCommandTarget } from '../../../src/renderer/src/source-editor/monaco/active-editor-command'
+
+const runtimes: EditorSourceRuntime[] = []
+
+afterEach(() => {
+  for (const runtime of runtimes.splice(0)) runtime.dispose()
+})
 
 describe('source format commands', () => {
   test('Cmd+U command toggles an exact underline wrapper off on the second invocation', async () => {
@@ -66,4 +82,148 @@ describe('source format commands', () => {
     expect(prepareSourceCommand).toHaveBeenCalledTimes(2)
     target.dispose()
   })
+
+  test('rebases a Document command over synchronous typing instead of dropping Tab', async () => {
+    const harness = createDocumentCommandHarness('- item')
+    let resolveFirst!: (plan: {
+      edits: Array<{ startOffset: number; endOffset: number; replacement: string }>
+      selectionStartOffset: number
+      selectionEndOffset: number
+    }) => void
+    const prepareSourceCommand = vi.fn(({ source }: { source: string }) => {
+      if (source === '- item') {
+        return new Promise((resolve) => { resolveFirst = resolve })
+      }
+      return Promise.resolve({
+        edits: [{ startOffset: 0, endOffset: 0, replacement: '  ' }],
+        selectionStartOffset: source.length + 2,
+        selectionEndOffset: source.length + 2
+      })
+    })
+    const execution = executeSourceCommand({
+      api: { prepareSourceCommand } as never,
+      command: 'indentList',
+      state: harness.stateRef.current,
+      repository: harness.runtime.repository,
+      documentCommands: harness.commands
+    })
+
+    await vi.waitFor(() => expect(prepareSourceCommand).toHaveBeenCalledOnce())
+    harness.commands.insertText('x')
+    resolveFirst({
+      edits: [{ startOffset: 0, endOffset: 0, replacement: '  ' }],
+      selectionStartOffset: '- item'.length + 2,
+      selectionEndOffset: '- item'.length + 2
+    })
+
+    expect(await execution).toBe(true)
+    expect(harness.runtime.repository.getModel('/untitled/main.typ').getValue())
+      .toBe('  - itemx')
+    expect(prepareSourceCommand.mock.calls.map(([request]) => request.source))
+      .toEqual(['- item', '- itemx'])
+  })
+
+  test('serializes repeated Document commands in keyboard order', async () => {
+    const harness = createDocumentCommandHarness('item')
+    let resolveFirst!: (plan: {
+      edits: Array<{ startOffset: number; endOffset: number; replacement: string }>
+      selectionStartOffset: number
+      selectionEndOffset: number
+    }) => void
+    const prepareSourceCommand = vi.fn((request: {
+      source: string
+      command: string
+    }) => {
+      if (request.command === 'indentList') {
+        return new Promise((resolve) => { resolveFirst = resolve })
+      }
+      return Promise.resolve({
+        edits: [{
+          startOffset: request.source.length,
+          endOffset: request.source.length,
+          replacement: 'O'
+        }],
+        selectionStartOffset: request.source.length + 1,
+        selectionEndOffset: request.source.length + 1
+      })
+    })
+    const common = {
+      api: { prepareSourceCommand } as never,
+      state: harness.stateRef.current,
+      repository: harness.runtime.repository,
+      documentCommands: harness.commands
+    }
+    const first = executeSourceCommand({ ...common, command: 'indentList' })
+    const second = executeSourceCommand({ ...common, command: 'outdentList' })
+
+    await vi.waitFor(() => expect(prepareSourceCommand).toHaveBeenCalledOnce())
+    resolveFirst({
+      edits: [{ startOffset: 4, endOffset: 4, replacement: 'I' }],
+      selectionStartOffset: 5,
+      selectionEndOffset: 5
+    })
+
+    expect(await first).toBe(true)
+    expect(await second).toBe(true)
+    expect(prepareSourceCommand.mock.calls.map(([request]) => request.command))
+      .toEqual(['indentList', 'outdentList'])
+    expect(harness.runtime.repository.getModel('/untitled/main.typ').getValue())
+      .toBe('itemIO')
+  })
+
+  test('falls back from list Tab to native tab-stop indentation', async () => {
+    const harness = createDocumentCommandHarness('Paragraph', 4)
+    const prepareSourceCommand = vi.fn(async (request: {
+      command: string
+      source: string
+    }) => request.command === 'indentLines'
+      ? {
+          edits: [{ startOffset: 0, endOffset: 0, replacement: '  ' }],
+          selectionStartOffset: request.source.length + 2,
+          selectionEndOffset: request.source.length + 2
+        }
+      : null)
+
+    const applied = await executeSourceCommand({
+      api: { prepareSourceCommand } as never,
+      command: 'indentList',
+      fallback: { kind: 'tab', indent: true },
+      state: harness.stateRef.current,
+      repository: harness.runtime.repository,
+      documentCommands: harness.commands
+    })
+
+    expect(applied).toBe(true)
+    expect(prepareSourceCommand.mock.calls.map(([request]) => request.command))
+      .toEqual(['indentList'])
+    expect(harness.runtime.repository.getModel('/untitled/main.typ').getValue())
+      .toBe('Para  graph')
+  })
 })
+
+function createDocumentCommandHarness(
+  source: string,
+  caretOffset = source.length
+): {
+  runtime: EditorSourceRuntime
+  commands: DocumentSourceCommands
+  stateRef: { current: EditorState }
+} {
+  const initial = createInitialEditorState(source)
+  const selected = applySelectedSourceRange(initial, createSourceRangeForSelection({
+    source,
+    mainFilePath: initial.workspace.mainFilePath,
+    selection: { start: caretOffset, end: caretOffset }
+  }))
+  const stateRef: { current: EditorState } = { current: selected }
+  const runtime = new EditorSourceRuntime({ workspace: selected.workspace })
+  runtimes.push(runtime)
+  const commands = new DocumentSourceCommands({
+    repository: () => runtime.repository,
+    getState: () => stateRef.current,
+    setState(update) {
+      stateRef.current = update(stateRef.current)
+    }
+  })
+  return { runtime, commands, stateRef }
+}

@@ -19,6 +19,23 @@ test('accepts an exact collapsed-caret source action', () => {
   }))
 })
 
+test('accepts a source-projected preview one revision above canonical input', () => {
+  assert.doesNotThrow(() => assertSourceActionResult({
+    baseRevision: 9,
+    finalRevision: 10,
+    baseSelectionStartOffset: 14,
+    baseSelectionEndOffset: 14,
+    finalSelectionStartOffset: 15,
+    finalSelectionEndOffset: 15,
+    finalObservedPreviewSourceRevision: 11,
+    finalCompileInputVariant: 'inline-markup-source',
+    lateStalePreviewStateEvents: 0
+  }, {
+    expectedCaretDelta: 1,
+    expectedRevisionDelta: 1
+  }))
+})
+
 test('accepts a paste that leaves the inserted source selected', () => {
   assert.doesNotThrow(() => assertSourceActionResult({
     baseRevision: 9,

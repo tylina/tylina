@@ -5,11 +5,9 @@ import {
   type TableEditorModel,
   type TablePreset
 } from '@tylina/document-intelligence'
-import {
-  IconCheck,
-  IconTable,
-  IconX
-} from '@tabler/icons-react'
+import IconCheck from '@tabler/icons-react/dist/esm/icons/IconCheck.mjs'
+import IconTable from '@tabler/icons-react/dist/esm/icons/IconTable.mjs'
+import IconX from '@tabler/icons-react/dist/esm/icons/IconX.mjs'
 
 import { useI18n } from '../app/locale'
 import { EditorToolPreviewPages } from '../editor-tools/preview-pages'

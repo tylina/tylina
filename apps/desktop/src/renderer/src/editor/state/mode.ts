@@ -1,15 +1,18 @@
 import type { EditingSurface, EditorState, Mode } from '../types'
+import {
+  clearDocumentInlineMarkupSourceProjection
+} from './document-inline-markup-projection'
 
 export function setEditorMode(state: EditorState, mode: Mode): EditorState {
   if (mode === state.mode) {
     return state
   }
 
-  return {
-    ...state,
-    mode,
-    activeEditingSurface: createActiveEditingSurfaceForModeChange(state, mode)
-  }
+  const activeEditingSurface = createActiveEditingSurfaceForModeChange(state, mode)
+  const projectedState = activeEditingSurface === 'document'
+    ? state
+    : clearDocumentInlineMarkupSourceProjection(state)
+  return { ...projectedState, mode, activeEditingSurface }
 }
 
 export function activateDocumentEditingSurface(state: EditorState): EditorState {
@@ -33,7 +36,10 @@ export function activateSourceEditingSurface(state: EditorState): EditorState {
     return state
   }
 
-  return { ...state, activeEditingSurface: 'source' }
+  return {
+    ...clearDocumentInlineMarkupSourceProjection(state),
+    activeEditingSurface: 'source'
+  }
 }
 
 export function activatePrefixEditingSurface(state: EditorState): EditorState {
@@ -45,7 +51,10 @@ export function activatePrefixEditingSurface(state: EditorState): EditorState {
     return state
   }
 
-  return { ...state, activeEditingSurface: 'prefix' }
+  return {
+    ...clearDocumentInlineMarkupSourceProjection(state),
+    activeEditingSurface: 'prefix'
+  }
 }
 
 function createActiveEditingSurfaceForModeChange(

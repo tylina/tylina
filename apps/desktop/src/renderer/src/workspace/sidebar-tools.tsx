@@ -1,21 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { JSX } from 'react'
-import {
-  IconBooks,
-  IconChevronDown,
-  IconChevronRight,
-  IconFunction,
-  IconHierarchy3,
-  IconListTree,
-  IconMapPin,
-  IconCopy,
-  IconQuote,
-  IconSearch,
-  IconTag,
-  IconTags,
-  IconVariable,
-  IconX
-} from '@tabler/icons-react'
+import IconBooks from '@tabler/icons-react/dist/esm/icons/IconBooks.mjs'
+import IconChevronDown from '@tabler/icons-react/dist/esm/icons/IconChevronDown.mjs'
+import IconChevronRight from '@tabler/icons-react/dist/esm/icons/IconChevronRight.mjs'
+import IconFunction from '@tabler/icons-react/dist/esm/icons/IconFunction.mjs'
+import IconHierarchy3 from '@tabler/icons-react/dist/esm/icons/IconHierarchy3.mjs'
+import IconListTree from '@tabler/icons-react/dist/esm/icons/IconListTree.mjs'
+import IconMapPin from '@tabler/icons-react/dist/esm/icons/IconMapPin.mjs'
+import IconCopy from '@tabler/icons-react/dist/esm/icons/IconCopy.mjs'
+import IconQuote from '@tabler/icons-react/dist/esm/icons/IconQuote.mjs'
+import IconSearch from '@tabler/icons-react/dist/esm/icons/IconSearch.mjs'
+import IconTag from '@tabler/icons-react/dist/esm/icons/IconTag.mjs'
+import IconTags from '@tabler/icons-react/dist/esm/icons/IconTags.mjs'
+import IconVariable from '@tabler/icons-react/dist/esm/icons/IconVariable.mjs'
+import IconX from '@tabler/icons-react/dist/esm/icons/IconX.mjs'
 import type {
   BibliographyEntry,
   DocumentNode,

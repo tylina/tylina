@@ -5,6 +5,7 @@ import type {
   DocumentProgressiveInput,
   DocumentTargetContext,
   DocumentTargetDirection,
+  DocumentVisualNavigationGranularity,
   LinkEditorModel,
   MathConversionMode,
   RenderedPosition,
@@ -44,9 +45,10 @@ export interface SourceRangeRequest {
 export interface DocumentVisualTargetRequest {
   filePath: string
   offset: number
-  direction: Extract<DocumentTargetDirection, 'up' | 'down'>
+  direction: DocumentTargetDirection
+  granularity: DocumentVisualNavigationGranularity
   origin?: Omit<RenderedPosition, 'kind'>
-  preferredX: number
+  preferredX?: number
   allowedFilePaths?: string[]
   context?: DocumentTargetContext
 }
@@ -168,7 +170,7 @@ export type SidecarQuery =
       offset: number
       context?: DocumentTargetContext
     }
-  | ({ kind: 'documentTargetOnAdjacentVisualLine' } & DocumentVisualTargetRequest)
+  | ({ kind: 'documentTargetForVisualNavigation' } & DocumentVisualTargetRequest)
   | {
       kind: 'inspectDocumentContext'
       filePath: string
@@ -351,7 +353,7 @@ function createRustSidecarQuery(workspace: WorkspaceState, query: SidecarQuery):
       return { ...query, offset: utf16OffsetToUtf8Offset(source, query.offset) }
     }
     case 'documentTargetForSourceOffset':
-    case 'documentTargetOnAdjacentVisualLine': {
+    case 'documentTargetForVisualNavigation': {
       const source = sourceContentsForPath(workspace, query.filePath)
       return {
         ...query,

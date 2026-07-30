@@ -78,7 +78,6 @@ function applyRenderedSvgArtifact(
       : [],
     preview: {
       kind: 'typst',
-      lines: [],
       svgPages: renderedSvgPages,
       snapshot
     }

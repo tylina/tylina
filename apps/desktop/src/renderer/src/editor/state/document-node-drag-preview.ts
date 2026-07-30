@@ -51,8 +51,9 @@ export function applyDocumentNodeDragPreview(
           originalSource,
           draftSource,
           selectedSourceRange
-        },
+    },
     documentComposition: null,
+    documentInlineMarkupProjection: null,
     documentAnchor: null,
     compileStatus: 'compiling',
     compileError: null,

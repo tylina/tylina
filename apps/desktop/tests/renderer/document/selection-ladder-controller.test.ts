@@ -7,7 +7,6 @@ import {
   createSourceRangeForSelection,
   type EditorState
 } from '../../../src/renderer/src/editor/state'
-import { readDocumentSelectionClipboardProjection } from '../../../src/renderer/src/editor/selection-clipboard-projection'
 import { createDocumentSelectionLadderController } from '../../../src/renderer/src/document/selection-ladder-controller'
 
 describe('Document selection ladder controller', () => {
@@ -113,18 +112,13 @@ describe('Document selection ladder controller', () => {
     const setState = (update: EditorState | ((current: EditorState) => EditorState)) => {
       state = typeof update === 'function' ? update(state) : update
     }
-    let controller = createDocumentSelectionLadderController({
+    const controller = createDocumentSelectionLadderController({
       api,
       getState: () => state,
       setState
     })
 
     controller.selectAll()
-    controller = createDocumentSelectionLadderController({
-      api,
-      getState: () => state,
-      setState
-    })
     controller.selectAll()
     resolveRanges([paragraph])
     await vi.waitFor(() => {
@@ -132,6 +126,63 @@ describe('Document selection ladder controller', () => {
       expect(state.selectedSourceRange?.end.offset).toBe(source.length)
     })
     expect(api.selectionLadderForSourceRange).toHaveBeenCalledOnce()
+  })
+
+  test('starts a new Select All session when selection changes during an older request', async () => {
+    const source = 'First paragraph.\n\nSecond paragraph.\n'
+    const firstCaret = createSourceRangeForSelection({
+      source,
+      mainFilePath: '/untitled/main.typ',
+      selection: { start: 2, end: 2 }
+    })!
+    const secondCaretOffset = source.indexOf('Second') + 2
+    const secondCaret = createSourceRangeForSelection({
+      source,
+      mainFilePath: '/untitled/main.typ',
+      selection: { start: secondCaretOffset, end: secondCaretOffset }
+    })!
+    const firstParagraph = createSourceRangeForSelection({
+      source,
+      mainFilePath: '/untitled/main.typ',
+      selection: { start: 0, end: 'First paragraph.'.length }
+    })!
+    const secondParagraph = createSourceRangeForSelection({
+      source,
+      mainFilePath: '/untitled/main.typ',
+      selection: {
+        start: source.indexOf('Second'),
+        end: source.indexOf('Second') + 'Second paragraph.'.length
+      }
+    })!
+    let resolveFirst!: (ranges: typeof firstParagraph[]) => void
+    const firstRequest = new Promise<typeof firstParagraph[]>((resolve) => {
+      resolveFirst = resolve
+    })
+    let state = applySelectedSourceRange(createInitialEditorState(source), firstCaret)
+    const api = {
+      selectionLadderForSourceRange: vi.fn()
+        .mockReturnValueOnce(firstRequest)
+        .mockResolvedValueOnce([secondParagraph])
+    } as unknown as TylinaApi['documentIntelligence']
+    const controller = createDocumentSelectionLadderController({
+      api,
+      getState: () => state,
+      setState(update) {
+        state = typeof update === 'function'
+          ? (update as (current: EditorState) => EditorState)(state)
+          : update
+      }
+    })
+
+    controller.selectAll()
+    state = applySelectedSourceRange(state, secondCaret)
+    controller.selectAll()
+    await vi.waitFor(() => expect(state.selectedSourceRange).toEqual(secondParagraph))
+
+    resolveFirst([firstParagraph])
+    await Promise.resolve()
+    expect(state.selectedSourceRange).toEqual(secondParagraph)
+    expect(api.selectionLadderForSourceRange).toHaveBeenCalledTimes(2)
   })
 
   test('retains the provider clipboard projection on a selected Raw body', async () => {
@@ -168,10 +219,8 @@ describe('Document selection ladder controller', () => {
     controller.selectAll()
     await vi.waitFor(() => expect(state.selectedSourceRange).toBe(body))
 
-    expect(readDocumentSelectionClipboardProjection(
-      state.selectedSourceRange!,
-      source.slice(bodyStart, bodyEnd)
-    )).toBe('let value = 1\n  value + 1')
+    expect(state.selectedSourceRange?.clipboardText)
+      .toBe('let value = 1\n  value + 1')
   })
 
   test('uses an explicit table scope before the complete source and retains its TSV projection', async () => {
@@ -216,10 +265,7 @@ describe('Document selection ladder controller', () => {
     controller.selectAll()
     await vi.waitFor(() => expect(state.selectedSourceRange).toBe(table))
 
-    expect(readDocumentSelectionClipboardProjection(
-      state.selectedSourceRange!,
-      source.slice(tableStart, tableEnd)
-    )).toBe('A\tB\n1\t2')
+    expect(state.selectedSourceRange?.clipboardText).toBe('A\tB\n1\t2')
 
     controller.selectAll()
     await vi.waitFor(() => {

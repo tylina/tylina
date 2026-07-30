@@ -1,9 +1,13 @@
 import type { WorkspaceState } from '@tylina/document-intelligence'
 
 import type { EditorState } from '../types'
+import {
+  rebaseDocumentInlineMarkupSourceProjection
+} from '../state/document-inline-markup-projection'
 import { createSourceRangeForSelection } from '../source-pane'
 import type {
   WorkspaceSourceCompositionPreview,
+  WorkspaceSourceChange,
   WorkspaceSourceEvent,
   WorkspaceSourceResource,
   WorkspaceSourceSnapshot
@@ -34,6 +38,7 @@ export function projectWorkspaceSourceSnapshot(
     state.sourceComposition ||
     state.documentNodeDragPreview ||
     state.documentComposition ||
+    state.documentInlineMarkupProjection ||
     state.documentAnchor ||
     state.externalEditTransition
   )
@@ -68,6 +73,9 @@ export function projectWorkspaceSourceSnapshot(
       ? null
       : state.documentNodeDragPreview,
     documentComposition: invalidatesTransientEditing ? null : state.documentComposition,
+    documentInlineMarkupProjection: invalidatesTransientEditing
+      ? null
+      : state.documentInlineMarkupProjection,
     documentAnchor: invalidatesTransientEditing ? null : state.documentAnchor,
     externalEditTransition: invalidatesTransientEditing
       ? null
@@ -153,11 +161,16 @@ export function projectWorkspaceSourceChange(
       : state.selectedSourceRange
   const invalidatesTransientEditing =
     change.workspaceRevision !== state.workspace.sourceRevision
+  const documentInlineMarkupProjection =
+    invalidatesTransientEditing
+      ? rebaseInlineMarkupProjectionForSourceChange(state, change, files)
+      : state.documentInlineMarkupProjection
   const hadTransientEditing = Boolean(
     state.sourceLensPreview ||
     state.sourceComposition ||
     state.documentNodeDragPreview ||
     state.documentComposition ||
+    state.documentInlineMarkupProjection ||
     state.documentAnchor ||
     state.externalEditTransition
   )
@@ -183,6 +196,7 @@ export function projectWorkspaceSourceChange(
       ? null
       : state.documentNodeDragPreview,
     documentComposition: invalidatesTransientEditing ? null : state.documentComposition,
+    documentInlineMarkupProjection,
     documentAnchor: invalidatesTransientEditing ? null : state.documentAnchor,
     externalEditTransition: invalidatesTransientEditing
       ? null
@@ -242,6 +256,7 @@ function projectWorkspaceSourceCompositionPreview(
     return {
       ...state,
       sourceComposition: null,
+      documentInlineMarkupProjection: null,
       documentAnchor: activePreview.originalDocumentAnchor
     }
   }
@@ -258,7 +273,44 @@ function projectWorkspaceSourceCompositionPreview(
         ? activePreview.originalDocumentAnchor
         : state.documentAnchor
     },
+    documentInlineMarkupProjection: null,
     documentAnchor: null,
     compileError: null
   }
+}
+
+function rebaseInlineMarkupProjectionForSourceChange(
+  state: EditorState,
+  change: WorkspaceSourceChange,
+  files: WorkspaceState['files']
+): EditorState['documentInlineMarkupProjection'] {
+  const projection =
+    state.documentInlineMarkupProjection ??
+    state.documentComposition?.originalDocumentInlineMarkupProjection
+  if (
+    !projection ||
+    projection.sourceRevision !== state.workspace.sourceRevision ||
+    change.origin === 'undo' ||
+    change.origin === 'redo' ||
+    change.origin === 'workspace'
+  ) {
+    return null
+  }
+  const fileChange = change.files.find((file) =>
+    file.filePath === projection.filePath
+  )
+  const previousSource =
+    state.workspace.files[projection.filePath]?.contents
+  const nextSource = files[projection.filePath]?.contents
+  if (!fileChange || previousSource === undefined || nextSource === undefined) {
+    return null
+  }
+
+  return rebaseDocumentInlineMarkupSourceProjection({
+    projection,
+    previousSource,
+    nextSource,
+    nextSourceRevision: change.workspaceRevision,
+    changes: fileChange.changes
+  })
 }

@@ -1,17 +1,19 @@
 mod empty_marker;
-mod paired;
+mod inline_markup;
 mod paragraph_break;
 mod prefix;
 mod target;
 mod target_range;
 mod target_visibility;
 mod term;
+mod text_selection;
 mod text_slot;
 mod visual_navigation;
 
-pub(crate) use paired::{
-    document_paired_navigation_boundary_target, document_paired_target_for_context,
-    document_paired_text_entry_target_at_offset,
+pub(crate) use inline_markup::{
+    DocumentInlineMarkupSyntaxRanges, document_inline_markup_navigation_boundary_target,
+    document_inline_markup_ranges, document_inline_markup_target_for_context,
+    document_inline_markup_text_entry_target_at_offset, document_inline_markups_for_node,
 };
 pub(crate) use paragraph_break::document_paragraph_break_navigation_offset;
 pub(crate) use prefix::document_prefix_range;

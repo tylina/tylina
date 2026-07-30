@@ -4,9 +4,9 @@ import {
   documentPrefixViewportEndOffset,
   isSourceRangeInsideDocumentPrefix,
   isSourceRangeWithinDocumentPrefixEditingRange,
-  shouldExitDocumentPrefixAreaOnDown,
   shouldOpenDocumentPrefixForBoundaryMove,
-  shouldOpenDocumentPrefixForTarget
+  shouldOpenDocumentPrefixForTarget,
+  shouldRequestDocumentPrefixExitAfterDown
 } from '../../../src/renderer/src/document/prefix-area/model'
 
 const range = (start: number, end: number) => ({
@@ -37,22 +37,32 @@ describe('Document Prefix Area model', () => {
     expect(documentPrefixViewportEndOffset('#let x = 1\n', 11)).toBe(11)
   })
 
-  test('keeps Down inside a visible completion list on the last Prefix line', () => {
+  test('exits on Down only after Monaco cannot move within the last Prefix line', () => {
     const boundary = {
-      selectionStart: 12,
-      selectionEnd: 12,
+      beforeSelection: { start: 12, end: 12 },
+      afterSelection: { start: 12, end: 12 },
       selectionLine: 1,
-      prefixEndLine: 1
+      prefixEndLine: 1,
+      altKey: false,
+      ctrlKey: false,
+      metaKey: false,
+      shiftKey: false,
+      suggestWidgetVisible: false
     }
 
-    expect(shouldExitDocumentPrefixAreaOnDown({
+    expect(shouldRequestDocumentPrefixExitAfterDown(boundary)).toBe(true)
+    expect(shouldRequestDocumentPrefixExitAfterDown({
       ...boundary,
       suggestWidgetVisible: true
     })).toBe(false)
-    expect(shouldExitDocumentPrefixAreaOnDown({
+    expect(shouldRequestDocumentPrefixExitAfterDown({
       ...boundary,
-      suggestWidgetVisible: false
-    })).toBe(true)
+      afterSelection: { start: 20, end: 20 }
+    })).toBe(false)
+    expect(shouldRequestDocumentPrefixExitAfterDown({
+      ...boundary,
+      selectionLine: 2
+    })).toBe(false)
   })
 
   test('only replaces Lens-owning targets inside the Prefix range', () => {

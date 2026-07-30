@@ -342,7 +342,7 @@ describe('source lens session boundary', () => {
     })
   })
 
-  test('keeps Cmd+Enter as line-below and leaves Shift+Cmd+Enter for page break', () => {
+  test('routes platform line commands without reviving the old page-break shortcut', () => {
     expect(
       createSourceLensEnterKeyIntent({
         key: 'Enter',
@@ -350,7 +350,8 @@ describe('source lens session boundary', () => {
         ctrlKey: false,
         metaKey: false,
         shiftKey: false,
-        suggestWidgetVisible: false
+        suggestWidgetVisible: false,
+        platform: 'mac'
       })
     ).toBe('commit')
     expect(
@@ -360,7 +361,8 @@ describe('source lens session boundary', () => {
         ctrlKey: false,
         metaKey: false,
         shiftKey: false,
-        suggestWidgetVisible: true
+        suggestWidgetVisible: true,
+        platform: 'mac'
       })
     ).toBeNull()
     expect(
@@ -370,7 +372,8 @@ describe('source lens session boundary', () => {
         ctrlKey: false,
         metaKey: true,
         shiftKey: false,
-        suggestWidgetVisible: false
+        suggestWidgetVisible: false,
+        platform: 'mac'
       })
     ).toBe('insert-line-after')
     expect(
@@ -380,7 +383,8 @@ describe('source lens session boundary', () => {
         ctrlKey: false,
         metaKey: false,
         shiftKey: true,
-        suggestWidgetVisible: false
+        suggestWidgetVisible: false,
+        platform: 'mac'
       })
     ).toBe('insert-newline')
     expect(
@@ -390,9 +394,10 @@ describe('source lens session boundary', () => {
         ctrlKey: false,
         metaKey: true,
         shiftKey: true,
-        suggestWidgetVisible: false
+        suggestWidgetVisible: false,
+        platform: 'mac'
       })
-    ).toBeNull()
+    ).toBe('insert-line-before')
     expect(
       createSourceLensEnterKeyIntent({
         key: 'Enter',
@@ -400,7 +405,30 @@ describe('source lens session boundary', () => {
         ctrlKey: true,
         metaKey: false,
         shiftKey: false,
-        suggestWidgetVisible: false
+        suggestWidgetVisible: false,
+        platform: 'other'
+      })
+    ).toBe('insert-line-after')
+    expect(
+      createSourceLensEnterKeyIntent({
+        key: 'Enter',
+        altKey: false,
+        ctrlKey: true,
+        metaKey: false,
+        shiftKey: true,
+        suggestWidgetVisible: false,
+        platform: 'other'
+      })
+    ).toBe('insert-line-before')
+    expect(
+      createSourceLensEnterKeyIntent({
+        key: 'Enter',
+        altKey: false,
+        ctrlKey: true,
+        metaKey: false,
+        shiftKey: false,
+        suggestWidgetVisible: false,
+        platform: 'mac'
       })
     ).toBeNull()
     expect(
@@ -410,7 +438,8 @@ describe('source lens session boundary', () => {
         ctrlKey: false,
         metaKey: false,
         shiftKey: false,
-        suggestWidgetVisible: false
+        suggestWidgetVisible: false,
+        platform: 'mac'
       })
     ).toBeNull()
   })

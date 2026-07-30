@@ -41,12 +41,15 @@ import {
 } from '../layout'
 import { registerMonacoCommandTarget } from '../../source-editor/monaco/active-editor-command'
 import { registerTypstEditingCommands } from '../../source-editor/monaco/typst-editing-commands'
+import { seedSourceLensInitialHistory } from './initial-history'
 
 export interface SourceLensMonacoEditorProps {
   value: string
   historyRequest: SourceLensHistoryRequest | null
   rowCount: number
   initialSelection?: SourceLensTextSelection
+  initialHistoryValue?: string
+  initialHistorySelection?: SourceLensTextSelection
   shouldFocus: boolean
   autoTriggerSuggest: boolean
   languageContext: SourceLensLanguageContext | null
@@ -66,6 +69,8 @@ export function SourceLensMonacoEditor({
   historyRequest,
   rowCount,
   initialSelection,
+  initialHistoryValue,
+  initialHistorySelection,
   shouldFocus,
   autoTriggerSuggest,
   languageContext,
@@ -187,7 +192,7 @@ export function SourceLensMonacoEditor({
     }
 
     const model = monaco.editor.createModel(
-      value,
+      initialHistoryValue ?? value,
       TYLINA_SOURCE_LENS_TYPST_LANGUAGE_ID,
       monaco.Uri.parse(modelUriRef.current)
     )
@@ -252,6 +257,13 @@ export function SourceLensMonacoEditor({
       throw error
     }
     editorRef.current = editor
+    seedSourceLensInitialHistory({
+      model,
+      initialValue: initialHistoryValue,
+      initialSelection: initialHistorySelection,
+      value,
+      selection: initialSelection
+    })
     const overflowWidgetCommands = bindMonacoOverflowWidgetCommands({
       editor,
       domNode: overflowWidgetsHost.domNode
@@ -379,6 +391,11 @@ export function SourceLensMonacoEditor({
 
         if (sourceLensEnterIntent === 'insert-line-after') {
           editor.trigger('source-lens', 'editor.action.insertLineAfter', {})
+          return
+        }
+
+        if (sourceLensEnterIntent === 'insert-line-before') {
+          editor.trigger('source-lens', 'editor.action.insertLineBefore', {})
           return
         }
 

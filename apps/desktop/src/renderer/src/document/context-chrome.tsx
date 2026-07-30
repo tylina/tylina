@@ -1,14 +1,12 @@
-import {
-  IconBraces,
-  IconCopy,
-  IconCopyPlus,
-  IconCut,
-  IconGripVertical,
-  IconIndentDecrease,
-  IconIndentIncrease,
-  IconPlus,
-  IconTrash
-} from '@tabler/icons-react'
+import IconBraces from '@tabler/icons-react/dist/esm/icons/IconBraces.mjs'
+import IconCopy from '@tabler/icons-react/dist/esm/icons/IconCopy.mjs'
+import IconCopyPlus from '@tabler/icons-react/dist/esm/icons/IconCopyPlus.mjs'
+import IconCut from '@tabler/icons-react/dist/esm/icons/IconCut.mjs'
+import IconGripVertical from '@tabler/icons-react/dist/esm/icons/IconGripVertical.mjs'
+import IconIndentDecrease from '@tabler/icons-react/dist/esm/icons/IconIndentDecrease.mjs'
+import IconIndentIncrease from '@tabler/icons-react/dist/esm/icons/IconIndentIncrease.mjs'
+import IconPlus from '@tabler/icons-react/dist/esm/icons/IconPlus.mjs'
+import IconTrash from '@tabler/icons-react/dist/esm/icons/IconTrash.mjs'
 import type { CSSProperties, JSX, PointerEvent } from 'react'
 import type { SourceCommandKind } from '@tylina/document-intelligence'
 

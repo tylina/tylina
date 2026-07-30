@@ -1,4 +1,4 @@
-import { IconSlash } from '@tabler/icons-react'
+import IconSlash from '@tabler/icons-react/dist/esm/icons/IconSlash.mjs'
 import {
   useCallback,
   useEffect,

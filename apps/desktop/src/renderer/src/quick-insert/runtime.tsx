@@ -9,30 +9,28 @@ import {
   type JSX,
   type KeyboardEvent
 } from 'react'
-import {
-  IconArrowsExchange2,
-  IconAt,
-  IconBold,
-  IconBook2,
-  IconChevronLeft,
-  IconChevronRight,
-  IconCode,
-  IconFileSettings,
-  IconHierarchy2,
-  IconItalic,
-  IconLink,
-  IconList,
-  IconOmega,
-  IconPackage,
-  IconCopy,
-  IconSearch,
-  IconSparkles,
-  IconSquareRoot2,
-  IconTable,
-  IconTag,
-  IconTypography,
-  type Icon
-} from '@tabler/icons-react'
+import IconArrowsExchange2 from '@tabler/icons-react/dist/esm/icons/IconArrowsExchange2.mjs'
+import IconAt from '@tabler/icons-react/dist/esm/icons/IconAt.mjs'
+import IconBold from '@tabler/icons-react/dist/esm/icons/IconBold.mjs'
+import IconBook2 from '@tabler/icons-react/dist/esm/icons/IconBook2.mjs'
+import IconChevronLeft from '@tabler/icons-react/dist/esm/icons/IconChevronLeft.mjs'
+import IconChevronRight from '@tabler/icons-react/dist/esm/icons/IconChevronRight.mjs'
+import IconCode from '@tabler/icons-react/dist/esm/icons/IconCode.mjs'
+import IconFileSettings from '@tabler/icons-react/dist/esm/icons/IconFileSettings.mjs'
+import IconHierarchy2 from '@tabler/icons-react/dist/esm/icons/IconHierarchy2.mjs'
+import IconItalic from '@tabler/icons-react/dist/esm/icons/IconItalic.mjs'
+import IconLink from '@tabler/icons-react/dist/esm/icons/IconLink.mjs'
+import IconList from '@tabler/icons-react/dist/esm/icons/IconList.mjs'
+import IconOmega from '@tabler/icons-react/dist/esm/icons/IconOmega.mjs'
+import IconPackage from '@tabler/icons-react/dist/esm/icons/IconPackage.mjs'
+import IconCopy from '@tabler/icons-react/dist/esm/icons/IconCopy.mjs'
+import IconSearch from '@tabler/icons-react/dist/esm/icons/IconSearch.mjs'
+import IconSparkles from '@tabler/icons-react/dist/esm/icons/IconSparkles.mjs'
+import IconSquareRoot2 from '@tabler/icons-react/dist/esm/icons/IconSquareRoot2.mjs'
+import IconTable from '@tabler/icons-react/dist/esm/icons/IconTable.mjs'
+import IconTag from '@tabler/icons-react/dist/esm/icons/IconTag.mjs'
+import IconTypography from '@tabler/icons-react/dist/esm/icons/IconTypography.mjs'
+import type { Icon } from '@tabler/icons-react'
 
 import type { InsertMarkupCommand } from '../../../shared/editor-commands'
 import type { EditorToolsApi } from '../../../shared/editor-tools'

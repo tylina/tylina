@@ -63,7 +63,7 @@ export function createInitialEditorState(source = initialSource): EditorState {
     }
   })
 
-  const rendered = createScaffoldPreview(workspace, source)
+  const rendered = createScaffoldPreview(workspace)
 
   return {
     mode: 'document',
@@ -76,6 +76,7 @@ export function createInitialEditorState(source = initialSource): EditorState {
     sourceComposition: null,
     documentNodeDragPreview: null,
     documentComposition: null,
+    documentInlineMarkupProjection: null,
     documentAnchor: null,
     externalEditTransition: null,
     compileStatus: 'scaffold',
@@ -98,9 +99,7 @@ export function createInitialEditorStateFromWorkspace(
   documentInteractionScope: DocumentInteractionScope = 'workspace'
 ): EditorState {
   const runtimeWorkspace = createRuntimeInitialWorkspace(workspace)
-  const source =
-    runtimeWorkspace.files[runtimeWorkspace.mainFilePath]?.contents ?? initialSource
-  const rendered = createScaffoldPreview(runtimeWorkspace, source)
+  const rendered = createScaffoldPreview(runtimeWorkspace)
 
   return {
     mode: 'document',
@@ -113,6 +112,7 @@ export function createInitialEditorStateFromWorkspace(
     sourceComposition: null,
     documentNodeDragPreview: null,
     documentComposition: null,
+    documentInlineMarkupProjection: null,
     documentAnchor: null,
     externalEditTransition: null,
     compileStatus: 'scaffold',
@@ -150,6 +150,7 @@ export function createInitialLoadingEditorState(source = initialSource): EditorS
     sourceComposition: null,
     documentNodeDragPreview: null,
     documentComposition: null,
+    documentInlineMarkupProjection: null,
     documentAnchor: null,
     externalEditTransition: null,
     compileStatus: 'first-render-pending',
@@ -184,6 +185,7 @@ export function createInitialLoadingEditorStateFromWorkspace(
     sourceComposition: null,
     documentNodeDragPreview: null,
     documentComposition: null,
+    documentInlineMarkupProjection: null,
     documentAnchor: null,
     externalEditTransition: null,
     compileStatus: 'first-render-pending',

@@ -5,10 +5,11 @@ use std::{
 };
 
 use tylina_tinymist::{
-    CompiledMappingSnapshot, DocumentLinkTarget, DocumentPairedTargetKind, DocumentTargetContext,
-    DocumentTargetDirection, DocumentTargetIntent, DocumentTargetKind, MemoryWorkspace, PageHit,
-    PagePoint, RenderedPositionKind, RenderedSelectionBox, RenderedVisualNavigationOrigin,
-    TinymistSourceMapper, TinymistSourceSession,
+    CompiledMappingSnapshot, DocumentInlineMarkupKind, DocumentLinkTarget, DocumentTargetContext,
+    DocumentTargetDirection, DocumentTargetIntent, DocumentTargetKind,
+    DocumentVisualNavigationGranularity, MemoryWorkspace, PageHit, PagePoint, RenderedPositionKind,
+    RenderedSelectionBox, RenderedVisualNavigationOrigin, TinymistSourceMapper,
+    TinymistSourceSession,
 };
 
 const MAIN_FILE: &str = "/workspace/main.typ";
@@ -31,14 +32,14 @@ mod caret;
 mod document_comments;
 #[path = "source_mapping/document_empty_marker_deletion.rs"]
 mod document_empty_marker_deletion;
+#[path = "source_mapping/document_inline_markup.rs"]
+mod document_inline_markup;
 #[path = "source_mapping/document_links.rs"]
 mod document_links;
 #[path = "source_mapping/document_navigation.rs"]
 mod document_navigation;
 #[path = "source_mapping/document_open_ended.rs"]
 mod document_open_ended;
-#[path = "source_mapping/document_pair_selection.rs"]
-mod document_pair_selection;
 #[path = "source_mapping/document_paragraph_deletion.rs"]
 mod document_paragraph_deletion;
 #[path = "source_mapping/document_paragraph_navigation.rs"]

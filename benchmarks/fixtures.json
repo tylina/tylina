@@ -8,6 +8,15 @@
     "mappingKind": "unique"
   },
   {
+    "id": "inline-markup",
+    "name": "Inline markup editing",
+    "path": "apps/desktop/tests/fixtures/performance/inline-markup.typ",
+    "editMarker": "Strong editable target",
+    "expectedCompileInputVariant": "inline-markup-source",
+    "minimumPages": 1,
+    "mappingKind": "unique"
+  },
+  {
     "id": "multipage",
     "name": "Compact multipage document",
     "path": "apps/desktop/tests/fixtures/performance/multipage.typ",

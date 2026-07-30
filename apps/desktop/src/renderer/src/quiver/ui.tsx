@@ -1,11 +1,9 @@
 import { useEffect, useRef, useState, type JSX } from 'react'
-import {
-  IconAlertTriangle,
-  IconArrowsExchange,
-  IconCheck,
-  IconRefresh,
-  IconX
-} from '@tabler/icons-react'
+import IconAlertTriangle from '@tabler/icons-react/dist/esm/icons/IconAlertTriangle.mjs'
+import IconArrowsExchange from '@tabler/icons-react/dist/esm/icons/IconArrowsExchange.mjs'
+import IconCheck from '@tabler/icons-react/dist/esm/icons/IconCheck.mjs'
+import IconRefresh from '@tabler/icons-react/dist/esm/icons/IconRefresh.mjs'
+import IconX from '@tabler/icons-react/dist/esm/icons/IconX.mjs'
 
 import { useI18n } from '../app/locale'
 import {

@@ -2,6 +2,8 @@ import type { TranslationKey } from './locale'
 import { SETTINGS_ZH } from './locale-settings'
 import { SKILLS_ZH } from './locale-skills'
 import { THEOREM_ZH } from './locale-theorem'
+import { SOURCE_LENS_ZH } from './locale-source-lens'
+import { EDITING_ZH } from './locale-editing'
 
 export const zh: Record<TranslationKey, string> = {
   'menu.file': '文件', 'menu.edit': '编辑', 'menu.format': '格式', 'menu.undo': '撤销', 'menu.redo': '重做',
@@ -15,29 +17,7 @@ export const zh: Record<TranslationKey, string> = {
   'menu.formatDocument': '格式化文档',
   'menu.documentSetup': '文档设置…',
   'menu.history': '版本历史…',
-  'menu.cut': '剪切',
-  'menu.copy': '复制',
-  'menu.paste': '粘贴',
-  'menu.selectAll': '全选',
-  'menu.documentEnterBehavior': '文档中的回车键',
-  'menu.documentEnterParagraph': '新段落（两个换行）',
-  'menu.documentEnterLine': '一个换行',
-  'menu.pasteAsPlainText': '粘贴为纯文本',
-  'menu.pasteRichTextAsTypst': '将富文本粘贴为 Typst',
-  'menu.pasteMarkdownAsTypst': '将 Markdown 粘贴为 Typst',
-  'menu.insert': '插入',
-  'menu.quickInsert': '快速插入…',
-  'menu.documentReuse': '复用本文内容…',
-  'menu.packagePrefix': '包前置配置…',
-  'menu.theoremBlock': '定理环境…',
-  'menu.heading': '标题', 'menu.headingLevel': '{level} 级标题',
-  'menu.bulletList': '项目符号列表', 'menu.numberedList': '编号列表',
-  'menu.termList': '术语列表', 'menu.paragraphBreak': '段落分隔',
-  'menu.lineBreak': '换行', 'menu.pageBreak': '分页符', 'menu.strongEmphasis': '粗体强调',
-  'menu.emphasis': '强调', 'menu.underline': '下划线', 'menu.rawText': '原始文本',
-  'menu.highlight': '高亮', 'menu.strikethrough': '删除线',
-  'menu.superscript': '上标', 'menu.subscript': '下标',
-  'menu.increaseHeading': '提升标题级别', 'menu.decreaseHeading': '降低标题级别',
+  ...EDITING_ZH,
   'menu.math': '数学公式',
   'menu.mathConversion': '公式转换',
   'menu.mathConversionMitex': 'MiTeX（保留 LaTeX）',
@@ -531,8 +511,7 @@ export const zh: Record<TranslationKey, string> = {
   'export.errorTimestamp': '请输入非负 Unix 时间戳。',
   'export.errorSelector': '必须填写查询选择器。',
   'export.errorExtension': '必须填写文件扩展名。',
-  'sourceLens.commit': '应用源码浮窗修改',
-  'sourceLens.cancel': '取消源码浮窗修改',
+  ...SOURCE_LENS_ZH,
   'status.compileFailed': '编译失败',
   'status.engineUnavailable': 'Typst 引擎不可用。',
   'status.engineUnavailableDetail': '真实预览和源码映射已停用。',

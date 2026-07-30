@@ -21,6 +21,7 @@ export function createFixtureResult({
   samples,
   viewportSamples,
   mainSidecarSamples,
+  processMemorySamples,
   tracePath,
   traceMetrics,
   environment
@@ -337,8 +338,39 @@ export function createFixtureResult({
       ...feedbackProviderMetrics,
       ...sourceInteractionMetrics,
       ...createMainSidecarMetrics(mainSidecarSamples),
+      ...createProcessMemoryMetrics(processMemorySamples),
       ...traceMetrics
     }
+  }
+}
+
+function createProcessMemoryMetrics(samples) {
+  const roles = [
+    'launcher',
+    'dev-server',
+    'electron-main',
+    'renderer',
+    'gpu',
+    'utility',
+    'sidecar',
+    'other'
+  ]
+  return {
+    processTreeRss: createValueSummary(
+      samples.map((sample) => sample.totalRssBytes),
+      'bytes'
+    ),
+    processTreeProcesses: createValueSummary(
+      samples.map((sample) => sample.processCount),
+      'count'
+    ),
+    ...Object.fromEntries(roles.map((role) => [
+      `processTreeRss:${role}`,
+      createValueSummary(
+        samples.map((sample) => sample.rssBytesByRole[role] ?? 0),
+        'bytes'
+      )
+    ]))
   }
 }
 

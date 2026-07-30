@@ -477,7 +477,7 @@ fn run_query(
                 .document_target_for_source_offset_with_context(file_path, offset, context)?;
             Ok(SidecarResponse::DocumentTarget { target })
         }
-        query @ QueryInput::DocumentTargetOnAdjacentVisualLine { .. } => {
+        query @ QueryInput::DocumentTargetForVisualNavigation { .. } => {
             document_visual_target_response(snapshot, query)
         }
         QueryInput::InspectDocumentContext {

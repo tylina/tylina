@@ -22,6 +22,7 @@ export function createElectronViteCommand({
     'exec',
     'electron-vite',
     mode,
+    ...(mode === 'preview' ? ['--skipBuild'] : []),
     '--',
     `--remote-debugging-port=${remoteDebuggingPort}`,
     ...appArguments

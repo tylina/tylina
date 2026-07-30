@@ -4,6 +4,16 @@ import { basename, isAbsolute, resolve } from 'node:path'
 
 const repoRootPath = resolve(import.meta.dirname, '../..')
 const catalogPath = resolve(repoRootPath, 'benchmarks/fixtures.json')
+const compileInputVariants = new Set([
+  'canonical',
+  'source-lens',
+  'source-composition',
+  'node-drag',
+  'document-composition',
+  'inline-markup-source',
+  'document-anchor',
+  'external-edit-transition'
+])
 
 export function readBenchmarkCatalog({
   fixtureIds,
@@ -95,6 +105,10 @@ function validateCatalog(catalog) {
       (
         fixture.selectionStressMarker !== undefined &&
         typeof fixture.selectionStressMarker !== 'string'
+      ) ||
+      (
+        fixture.expectedCompileInputVariant !== undefined &&
+        !compileInputVariants.has(fixture.expectedCompileInputVariant)
       ) ||
       !Number.isInteger(fixture.minimumPages) ||
       typeof fixture.mappingKind !== 'string'

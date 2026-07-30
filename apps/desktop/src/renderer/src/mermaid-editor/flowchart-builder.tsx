@@ -15,7 +15,9 @@ import {
   type ReactFlowInstance
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import { IconLayout, IconPlus, IconTrash } from '@tabler/icons-react'
+import IconLayout from '@tabler/icons-react/dist/esm/icons/IconLayout.mjs'
+import IconPlus from '@tabler/icons-react/dist/esm/icons/IconPlus.mjs'
+import IconTrash from '@tabler/icons-react/dist/esm/icons/IconTrash.mjs'
 import { useEffect, useRef, useState, type JSX } from 'react'
 
 import { useI18n } from '../app/locale'

@@ -35,7 +35,7 @@ import {
 import { clearDocumentPrefixAreaDecorations } from './monaco-lifecycle'
 import {
   documentPrefixViewportEndOffset,
-  shouldExitDocumentPrefixAreaOnDown
+  shouldRequestDocumentPrefixExitAfterDown
 } from './model'
 
 const PREFIX_LINE_HEIGHT_PX = 20
@@ -190,6 +190,7 @@ export function DocumentPrefixArea({
     })
     let revealCaretFrame = 0
     let heightFrame = 0
+    let boundaryDownFrame = 0
 
     const readTrackedEnd = (): number => {
       const id = trackedRangeDecorationRef.current
@@ -389,22 +390,29 @@ export function DocumentPrefixArea({
           return
         }
         if (
-          event.keyCode === monaco.KeyCode.DownArrow &&
-          !event.altKey &&
-          !event.ctrlKey &&
-          !event.metaKey &&
-          !event.shiftKey &&
-          shouldExitDocumentPrefixAreaOnDown({
-            selectionStart: selection.start,
-            selectionEnd: selection.end,
-            selectionLine: model.getPositionAt(selection.end).lineNumber,
-            prefixEndLine: model.getPositionAt(endOffset).lineNumber,
-            suggestWidgetVisible: isSuggestWidgetVisible()
-          })
+          event.keyCode === monaco.KeyCode.DownArrow
         ) {
-          event.preventDefault()
-          event.stopPropagation()
-          onExitToDocumentRef.current('down', model.getValue(), readTrackedEnd())
+          const suggestWidgetVisible = isSuggestWidgetVisible()
+          window.cancelAnimationFrame(boundaryDownFrame)
+          boundaryDownFrame = window.requestAnimationFrame(() => {
+            boundaryDownFrame = 0
+            if (editorRef.current !== editor) return
+            const afterSelection = clampSelection()
+            const currentEndOffset = readViewportEnd()
+            if (shouldRequestDocumentPrefixExitAfterDown({
+              beforeSelection: selection,
+              afterSelection,
+              selectionLine: model.getPositionAt(afterSelection.end).lineNumber,
+              prefixEndLine: model.getPositionAt(currentEndOffset).lineNumber,
+              altKey: event.altKey,
+              ctrlKey: event.ctrlKey,
+              metaKey: event.metaKey,
+              shiftKey: event.shiftKey,
+              suggestWidgetVisible
+            })) {
+              onExitToDocumentRef.current('down', model.getValue(), readTrackedEnd())
+            }
+          })
         }
       }),
       model.onDidChangeContent(() => {
@@ -428,6 +436,7 @@ export function DocumentPrefixArea({
       revealPrefixCaretRef.current = null
       window.cancelAnimationFrame(revealCaretFrame)
       window.cancelAnimationFrame(heightFrame)
+      window.cancelAnimationFrame(boundaryDownFrame)
       hiddenSuffixDecorationsRef.current = null
       overflowWidgetCommands.dispose()
       commandTarget.dispose()

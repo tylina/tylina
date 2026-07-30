@@ -1,10 +1,8 @@
-import {
-  IconFunction,
-  IconPlus,
-  IconSitemap,
-  IconTable,
-  IconX
-} from '@tabler/icons-react'
+import IconFunction from '@tabler/icons-react/dist/esm/icons/IconFunction.mjs'
+import IconPlus from '@tabler/icons-react/dist/esm/icons/IconPlus.mjs'
+import IconSitemap from '@tabler/icons-react/dist/esm/icons/IconSitemap.mjs'
+import IconTable from '@tabler/icons-react/dist/esm/icons/IconTable.mjs'
+import IconX from '@tabler/icons-react/dist/esm/icons/IconX.mjs'
 import {
   useEffect,
   useLayoutEffect,
@@ -338,12 +336,22 @@ function FunctionArgumentControl({
   }
 
   const value = activeDraft.value
+  const planningFailed = activeDraft.planningFailure === true
   return (
-    <label className="documentSelectionArgumentEditor" title={editLabel}>
+    <label
+      className="documentSelectionArgumentEditor"
+      data-invalid={planningFailed ? 'true' : undefined}
+      title={planningFailed ? t('sourceLens.planFailed') : editLabel}
+    >
       <span>{argument.name}:</span>
       <input
         autoFocus
-        aria-label={editLabel}
+        aria-invalid={planningFailed || undefined}
+        aria-label={
+          planningFailed
+            ? `${editLabel}. ${t('sourceLens.planFailed')}`
+            : editLabel
+        }
         data-testid={`function-argument-${argument.name}`}
         value={value}
         style={{

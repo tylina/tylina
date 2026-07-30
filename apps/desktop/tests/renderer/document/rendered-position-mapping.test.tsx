@@ -7,6 +7,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { DocumentTarget } from '@tylina/document-intelligence'
 import type { TylinaApi } from '../../../src/shared/document-intelligence'
 import {
+  applyDocumentInlineMarkupTargetProjection,
   applyDocumentPointTargetResolution,
   applyDocumentStructureSelectionRange,
   applyRenderedSvgPages,
@@ -33,6 +34,98 @@ afterEach(() => {
 })
 
 describe('Document rendered position mapping', () => {
+  test('queries semantics from canonical source and caret geometry from projected Typst', async () => {
+    const source = '*strong*'
+    const canonicalRendered = renderState(createInitialEditorState(source))
+    const filePath = canonicalRendered.workspace.mainFilePath
+    const caretRange = createSourceRangeForSelection({
+      source,
+      mainFilePath: filePath,
+      selection: { start: 4, end: 4 }
+    })!
+    const inlineMarkup = {
+      kind: 'strong' as const,
+      range: createSourceRangeForSelection({
+        source,
+        mainFilePath: filePath,
+        selection: { start: 0, end: source.length }
+      })!,
+      openingMarkerRange: createSourceRangeForSelection({
+        source,
+        mainFilePath: filePath,
+        selection: { start: 0, end: 1 }
+      })!,
+      contentRange: createSourceRangeForSelection({
+        source,
+        mainFilePath: filePath,
+        selection: { start: 1, end: source.length - 1 }
+      })!,
+      closingMarkerRange: createSourceRangeForSelection({
+        source,
+        mainFilePath: filePath,
+        selection: { start: source.length - 1, end: source.length }
+      })!
+    }
+    const target = {
+      kind: 'text' as const,
+      range: caretRange,
+      inlineMarkups: [inlineMarkup]
+    }
+    const projectedState = applyRenderedSvgPages(
+      applySelectedSourceRange(
+        applyDocumentInlineMarkupTargetProjection(canonicalRendered, target),
+        caretRange
+      ),
+      canonicalRendered.preview.svgPages
+    )
+    const documentTargetForSourceOffset = vi.fn().mockResolvedValue(target)
+    const renderedPositionsForSourceOffset = vi.fn().mockResolvedValue([
+      { pageIndex: 0, x: 50, y: 40, height: 14, kind: 'text' }
+    ])
+    const controlRef: { current: MappingHarnessControl | null } = { current: null }
+    root = createRoot(document.createElement('div'))
+
+    await act(async () => {
+      root?.render(
+        <MappingHarness
+          controlRef={controlRef}
+          documentIntelligence={{
+            documentTargetForSourceOffset,
+            renderedPositionsForSourceOffset,
+            renderedSelectionBoxesForSourceRange: vi.fn()
+          } as unknown as TylinaApi['documentIntelligence']}
+          initialState={projectedState}
+          range={caretRange}
+        />
+      )
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    expect(documentTargetForSourceOffset).toHaveBeenCalledWith(
+      expect.objectContaining({
+        offset: 4,
+        workspace: expect.objectContaining({
+          files: expect.objectContaining({
+            [filePath]: expect.objectContaining({ contents: source })
+          })
+        })
+      })
+    )
+    expect(renderedPositionsForSourceOffset).toHaveBeenCalledWith(
+      expect.objectContaining({
+        offset: 6,
+        workspace: expect.objectContaining({
+          files: expect.objectContaining({
+            [filePath]: expect.objectContaining({
+              contents: '\\**strong*\\*'
+            })
+          })
+        })
+      })
+    )
+  })
+
   test('retains provider text semantics when the caret also has rendered positions', async () => {
     const source = '#strong[A].'
     const rendered = renderState(createInitialEditorState(source))
@@ -74,6 +167,53 @@ describe('Document rendered position mapping', () => {
       expect.objectContaining({ selectedSourceRange: range }),
       target
     )
+  })
+
+  test('does not re-query a caret whose current rendered positions committed first', async () => {
+    const source = 'Alpha'
+    const rendered = renderState(createInitialEditorState(source))
+    const range = createSourceRangeForSelection({
+      source,
+      mainFilePath: rendered.workspace.mainFilePath,
+      selection: { start: source.length, end: source.length }
+    })!
+    const position = {
+      pageIndex: 0,
+      x: 50,
+      y: 40,
+      height: 14,
+      kind: 'text' as const
+    }
+    const documentTargetForSourceOffset = vi.fn(
+      () => new Promise<DocumentTarget | null>(() => undefined)
+    )
+    const controlRef: { current: MappingHarnessControl | null } = { current: null }
+    root = createRoot(document.createElement('div'))
+
+    await act(async () => {
+      root?.render(
+        <MappingHarness
+          controlRef={controlRef}
+          documentIntelligence={{
+            documentTargetForSourceOffset,
+            renderedPositionsForSourceOffset: vi.fn(),
+            renderedSelectionBoxesForSourceRange: vi.fn()
+          } as unknown as TylinaApi['documentIntelligence']}
+          initialState={applySelectedSourceRange(rendered, range)}
+          range={range}
+        />
+      )
+      await Promise.resolve()
+    })
+    expect(documentTargetForSourceOffset).toHaveBeenCalledOnce()
+
+    await act(async () => {
+      controlRef.current?.installCaretPositions([position])
+      await Promise.resolve()
+    })
+
+    expect(documentTargetForSourceOffset).toHaveBeenCalledOnce()
+    expect(controlRef.current?.state.selectedRenderedPositions).toEqual([position])
   })
 
   test('retains the last successful caret until the next revision mapping resolves', async () => {
@@ -219,6 +359,126 @@ describe('Document rendered position mapping', () => {
     })
     expect(controlRef.current?.selectionMappingPending).toBe(false)
     expect(controlRef.current?.presentedSelectionBoxes).toEqual([expandedBox])
+  })
+
+  test('restarts same-range selection mapping when its focus direction changes', async () => {
+    const source = 'Alpha beta'
+    const rendered = renderState(createInitialEditorState(source))
+    const range = createSourceRangeForSelection({
+      source,
+      mainFilePath: rendered.workspace.mainFilePath,
+      selection: { start: 0, end: 5 }
+    })!
+    const staleBox = { pageIndex: 0, x: 20, y: 40, width: 45, height: 14 }
+    const currentBox = { pageIndex: 0, x: 18, y: 40, width: 47, height: 14 }
+    let resolveStaleBoxes: ((boxes: typeof staleBox[]) => void) | null = null
+    const renderedSelectionBoxesForSourceRange = vi.fn()
+      .mockImplementationOnce(() =>
+        new Promise<typeof staleBox[]>((resolve) => {
+          resolveStaleBoxes = resolve
+        })
+      )
+      .mockResolvedValueOnce([currentBox])
+    const documentIntelligence = {
+      documentTargetForSourceOffset: vi.fn(),
+      renderedPositionsForSourceOffset: vi.fn(),
+      renderedSelectionBoxesForSourceRange
+    } as unknown as TylinaApi['documentIntelligence']
+    const initialState = {
+      ...applySelectedSourceRange(rendered, range),
+      documentSelectionAnchorOffset: range.start.offset,
+      documentSelectionFocusOffset: range.end.offset
+    }
+    const controlRef: { current: MappingHarnessControl | null } = { current: null }
+    root = createRoot(document.createElement('div'))
+
+    await act(async () => {
+      root?.render(
+        <MappingHarness
+          controlRef={controlRef}
+          documentIntelligence={documentIntelligence}
+          initialState={initialState}
+          range={range}
+        />
+      )
+      await Promise.resolve()
+    })
+
+    await act(async () => {
+      controlRef.current?.selectDirectionalRange(
+        range,
+        range.end.offset,
+        range.start.offset
+      )
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(renderedSelectionBoxesForSourceRange).toHaveBeenCalledTimes(2)
+    expect(controlRef.current?.state.selectedRenderedSelectionBoxes).toEqual([currentBox])
+
+    await act(async () => {
+      resolveStaleBoxes?.([staleBox])
+      await Promise.resolve()
+    })
+    expect(controlRef.current?.state.selectedRenderedSelectionBoxes).toEqual([currentBox])
+  })
+
+  test('uses provider caret geometry when an expanded selection has no glyph boxes', async () => {
+    const source = 'Alpha  Beta'
+    const rendered = renderState(createInitialEditorState(source))
+    const whitespaceStart = source.indexOf('  Beta')
+    const range = createSourceRangeForSelection({
+      source,
+      mainFilePath: rendered.workspace.mainFilePath,
+      selection: { start: whitespaceStart, end: whitespaceStart + 1 }
+    })!
+    const focusPosition = {
+      pageIndex: 0,
+      x: 61,
+      y: 40,
+      height: 14,
+      kind: 'text' as const
+    }
+    const renderedSelectionBoxesForSourceRange = vi.fn().mockResolvedValue([])
+    const renderedPositionsForSourceOffset = vi.fn().mockResolvedValue([focusPosition])
+    const controlRef: { current: MappingHarnessControl | null } = { current: null }
+    root = createRoot(document.createElement('div'))
+
+    await act(async () => {
+      root?.render(
+        <MappingHarness
+          controlRef={controlRef}
+          documentIntelligence={{
+            documentTargetForSourceOffset: vi.fn(),
+            renderedPositionsForSourceOffset,
+            renderedSelectionBoxesForSourceRange
+          } as unknown as TylinaApi['documentIntelligence']}
+          initialState={applySelectedSourceRange(rendered, range)}
+          range={range}
+        />
+      )
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    expect(renderedSelectionBoxesForSourceRange).toHaveBeenCalledWith(
+      expect.objectContaining({
+        startOffset: whitespaceStart,
+        endOffset: whitespaceStart + 1
+      })
+    )
+    expect(renderedPositionsForSourceOffset).toHaveBeenCalledWith(
+      expect.objectContaining({ offset: whitespaceStart + 1 })
+    )
+    expect(controlRef.current?.state.selectedSourceRange).toEqual(range)
+    expect(controlRef.current?.state.documentAnchor).toBeNull()
+    expect(controlRef.current?.presentedSelectionBoxes).toEqual([{
+      pageIndex: focusPosition.pageIndex,
+      x: focusPosition.x,
+      y: focusPosition.y,
+      width: 2,
+      height: focusPosition.height
+    }])
   })
 
   test('remaps the same source caret when another rendered occurrence is clicked', async () => {
@@ -521,8 +781,16 @@ interface MappingHarnessControl {
   presentedSelectionBoxes: EditorState['selectedRenderedSelectionBoxes']
   selectionMappingPending: boolean
   clickOccurrence(preference: DocumentRenderedPositionPreference): void
+  installCaretPositions(
+    positions: EditorState['selectedRenderedPositions']
+  ): void
   applyCompiledEdit(source: string, range: NonNullable<EditorState['selectedSourceRange']>): void
   selectRange(range: NonNullable<EditorState['selectedSourceRange']>): void
+  selectDirectionalRange(
+    range: NonNullable<EditorState['selectedSourceRange']>,
+    anchorOffset: number,
+    focusOffset: number
+  ): void
   selectStructure(
     range: NonNullable<EditorState['selectedSourceRange']>,
     originRange: NonNullable<EditorState['selectedSourceRange']>,
@@ -571,6 +839,11 @@ function MappingHarness({
         { kind: 'text', range }
       ))
     },
+    installCaretPositions(positions) {
+      setState((currentState) =>
+        applySelectedRenderedPositions(currentState, positions)
+      )
+    },
     applyCompiledEdit(source, nextRange) {
       setState((currentState) => applyRenderedSvgPages({
         ...currentState,
@@ -587,6 +860,13 @@ function MappingHarness({
     },
     selectRange(nextRange) {
       setState((currentState) => applySelectedSourceRange(currentState, nextRange))
+    },
+    selectDirectionalRange(nextRange, anchorOffset, focusOffset) {
+      setState((currentState) => ({
+        ...applySelectedSourceRange(currentState, nextRange),
+        documentSelectionAnchorOffset: anchorOffset,
+        documentSelectionFocusOffset: focusOffset
+      }))
     },
     selectStructure(nextRange, originRange, direction = 'right') {
       setState((currentState) => applyDocumentStructureSelectionRange(

@@ -38,7 +38,7 @@ import {
   type DocumentNodesRequest,
   type DocumentReuseItemsRequest,
   type DocumentTargetForSourceOffsetRequest,
-  type DocumentTargetOnAdjacentVisualLineRequest,
+  type DocumentTargetForVisualNavigationRequest,
   type DocumentPrefixRangeRequest,
   type LabelAttachTargetForSourceOffsetRequest,
   type InspectTableRequest,
@@ -168,8 +168,8 @@ export interface DocumentIntelligenceService {
   documentTargetForSourceOffset(
     request: DocumentTargetForSourceOffsetRequest
   ): Promise<DocumentTarget | null>
-  documentTargetOnAdjacentVisualLine(
-    request: DocumentTargetOnAdjacentVisualLineRequest
+  documentTargetForVisualNavigation(
+    request: DocumentTargetForVisualNavigationRequest
   ): Promise<DocumentVisualTarget | null>
   inspectDocumentContext(request: InspectDocumentContextRequest): Promise<DocumentContext | null>
   documentPrefixRange(request: DocumentPrefixRangeRequest): Promise<SourceRange>
@@ -399,12 +399,13 @@ export function createDocumentIntelligenceService(
       })
     },
 
-    async documentTargetOnAdjacentVisualLine(request) {
-      return client.documentTargetOnAdjacentVisualLine({
+    async documentTargetForVisualNavigation(request) {
+      return client.documentTargetForVisualNavigation({
         workspace: request.workspace,
         filePath: request.filePath,
         offset: request.offset,
         direction: request.direction,
+        granularity: request.granularity,
         origin: request.origin,
         preferredX: request.preferredX,
         allowedFilePaths: request.allowedFilePaths,
@@ -581,9 +582,9 @@ export function registerDocumentIntelligenceIpc(
       service.documentTargetForSourceOffset(request as DocumentTargetForSourceOffsetRequest)
   )
   ipcMain.handle(
-    DOCUMENT_INTELLIGENCE_CHANNELS.documentTargetOnAdjacentVisualLine,
-    (_event, request) => service.documentTargetOnAdjacentVisualLine(
-      request as DocumentTargetOnAdjacentVisualLineRequest
+    DOCUMENT_INTELLIGENCE_CHANNELS.documentTargetForVisualNavigation,
+    (_event, request) => service.documentTargetForVisualNavigation(
+      request as DocumentTargetForVisualNavigationRequest
     )
   )
   ipcMain.handle(

@@ -1,11 +1,9 @@
 import { useEffect, useRef, useState, type JSX } from 'react'
 import type { MathConversionMode, MathPlacement } from '@tylina/document-intelligence'
 import type { MathfieldElement } from 'mathlive'
-import {
-  IconCheck,
-  IconMathFunction,
-  IconX
-} from '@tabler/icons-react'
+import IconCheck from '@tabler/icons-react/dist/esm/icons/IconCheck.mjs'
+import IconMathFunction from '@tabler/icons-react/dist/esm/icons/IconMathFunction.mjs'
+import IconX from '@tabler/icons-react/dist/esm/icons/IconX.mjs'
 
 import { useI18n } from '../app/locale'
 import { EditorToolPreviewPages } from '../editor-tools/preview-pages'

@@ -145,6 +145,7 @@ export function clearWorkspaceHistoryRestoreFeedback(state: EditorState): Editor
     sourceComposition: null,
     documentNodeDragPreview: null,
     documentComposition: null,
+    documentInlineMarkupProjection: null,
     documentAnchor: null,
     externalEditTransition: null,
     selectedSourceRange: null,

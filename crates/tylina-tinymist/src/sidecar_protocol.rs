@@ -4,13 +4,13 @@ use tylina_tinymist::{
     BibliographyEntry, ContentPastePlan, DocumentContext, DocumentFunctionArgumentMutation,
     DocumentLinkTarget, DocumentNode, DocumentNodeHierarchyDirection, DocumentNodeMovePosition,
     DocumentProgressiveInput, DocumentReuseItem, DocumentSelectionLadderRange, DocumentSetupModel,
-    DocumentTarget, DocumentTargetContext, DocumentTargetDirection, DocumentVisualTarget,
-    LinkEditorInspection, LinkEditorModel, MarkdownPastePlan, MathConversionMode, MathPlacement,
-    MermaidEditorInspection, MermaidEditorModel, PackagePrefixModel, PagePoint,
-    RenderedPageSummary, RenderedPngOverview, RenderedPngPage, RenderedSelectionBox,
-    RenderedSvgPage, RenderedVisualNavigationOrigin, SourceCommandKind, SourceCommandPlan,
-    SourceEditPlan, SourceRange, TableEditorInspection, TableEditorModel, TheorionBlockKind,
-    TheorionVariant, WorkspaceValidation,
+    DocumentTarget, DocumentTargetContext, DocumentTargetDirection,
+    DocumentVisualNavigationGranularity, DocumentVisualTarget, LinkEditorInspection,
+    LinkEditorModel, MarkdownPastePlan, MathConversionMode, MathPlacement, MermaidEditorInspection,
+    MermaidEditorModel, PackagePrefixModel, PagePoint, RenderedPageSummary, RenderedPngOverview,
+    RenderedPngPage, RenderedSelectionBox, RenderedSvgPage, RenderedVisualNavigationOrigin,
+    SourceCommandKind, SourceCommandPlan, SourceEditPlan, SourceRange, TableEditorInspection,
+    TableEditorModel, TheorionBlockKind, TheorionVariant, WorkspaceValidation,
 };
 
 #[derive(Debug, Deserialize)]
@@ -330,16 +330,17 @@ pub(crate) enum QueryInput {
         #[serde(default)]
         context: Option<DocumentTargetContext>,
     },
-    #[serde(rename = "documentTargetOnAdjacentVisualLine")]
-    DocumentTargetOnAdjacentVisualLine {
+    #[serde(rename = "documentTargetForVisualNavigation")]
+    DocumentTargetForVisualNavigation {
         #[serde(rename = "filePath")]
         file_path: String,
         offset: usize,
         direction: DocumentTargetDirection,
+        granularity: DocumentVisualNavigationGranularity,
         #[serde(default)]
         origin: Option<RenderedVisualNavigationOrigin>,
-        #[serde(rename = "preferredX")]
-        preferred_x: f64,
+        #[serde(rename = "preferredX", default)]
+        preferred_x: Option<f64>,
         #[serde(rename = "allowedFilePaths", default)]
         allowed_file_paths: Option<Vec<String>>,
         #[serde(default)]

@@ -61,7 +61,6 @@ export class IncrementalSvgRenderInterruptedError extends Error {
 }
 
 export interface PreviewPaneProps {
-  lines: string[]
   svgPages: EditorState['preview']['svgPages']
   slidesModeEnabled?: boolean
   slidesModePresenterAvailable?: boolean

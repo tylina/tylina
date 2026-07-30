@@ -1,14 +1,12 @@
-import {
-  IconArrowsMaximize,
-  IconArrowsMinimize,
-  IconChevronDown,
-  IconChevronRight,
-  IconLayoutBottombar,
-  IconLayoutSidebarRight,
-  IconPlus,
-  IconTerminal2,
-  IconX
-} from '@tabler/icons-react'
+import IconArrowsMaximize from '@tabler/icons-react/dist/esm/icons/IconArrowsMaximize.mjs'
+import IconArrowsMinimize from '@tabler/icons-react/dist/esm/icons/IconArrowsMinimize.mjs'
+import IconChevronDown from '@tabler/icons-react/dist/esm/icons/IconChevronDown.mjs'
+import IconChevronRight from '@tabler/icons-react/dist/esm/icons/IconChevronRight.mjs'
+import IconLayoutBottombar from '@tabler/icons-react/dist/esm/icons/IconLayoutBottombar.mjs'
+import IconLayoutSidebarRight from '@tabler/icons-react/dist/esm/icons/IconLayoutSidebarRight.mjs'
+import IconPlus from '@tabler/icons-react/dist/esm/icons/IconPlus.mjs'
+import IconTerminal2 from '@tabler/icons-react/dist/esm/icons/IconTerminal2.mjs'
+import IconX from '@tabler/icons-react/dist/esm/icons/IconX.mjs'
 import { FitAddon } from '@xterm/addon-fit'
 import { Terminal, type ITheme } from '@xterm/xterm'
 import { useCallback, useEffect, useRef, useState } from 'react'

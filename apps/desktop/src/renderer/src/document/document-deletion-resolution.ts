@@ -1,12 +1,15 @@
 import type { MutableRefObject } from 'react'
+import type {
+  DocumentTarget,
+  SourceCommandPlan,
+  SourceEditPlan,
+  SourceRange
+} from '@tylina/document-intelligence'
 
 import type { TylinaApi } from '../../../shared/document-intelligence'
 import {
   applyDocumentDeletionBoundaryAnchor,
   applyDocumentDeletionTargetResolution,
-  applyDocumentTargetMoveIntent,
-  applySelectedRenderedSelectionBoxes,
-  applySelectedSourceRange,
   canApplyDocumentEditTargetResolution,
   createCompileErrorSummary,
   createDocumentDeletionTargetContext,
@@ -19,7 +22,6 @@ import {
   type DocumentDeletionGranularity,
   type EditorState
 } from '../editor/state'
-import { isSameSourceRange } from '../editor/source-range'
 import type { DocumentSourceCommands } from '../editor/source-repository/document-source-commands'
 import {
   createDocumentSourceDeletionEdit,
@@ -27,21 +29,16 @@ import {
 } from '../editor/source-repository/document-source-deletion'
 import type { SourceLensDraft } from '../source-lens/model'
 import {
-  createDocumentDeletionFailureLensDraft,
-  createDocumentDeletionFallbackAnchorBoxes,
-  createDocumentDeletionValidationWorkspace,
-  sourceRangeForDocumentDeletionFailure
-} from './document-deletion-preflight'
+  createDocumentDeletionCandidateWorkspace,
+  createDocumentDeletionFailureLensDraft
+} from './document-deletion-safety'
 import {
-  measureDocumentInteraction,
   measureDocumentInteractionPromise
 } from './document-interaction-performance'
 
 type DocumentDeletionResolutionProvider = Pick<
   TylinaApi['documentIntelligence'],
-  | 'documentTargetForSourceOffset'
-  | 'renderedSelectionBoxesForSourceRange'
-  | 'validateWorkspace'
+  'documentTargetForSourceOffset' | 'prepareSourceEdit' | 'validateWorkspace'
 >
 
 export function createDocumentDeletionResolver({
@@ -61,7 +58,7 @@ export function createDocumentDeletionResolver({
   hasSourceLens(): boolean
   openSourceLensDraft(triggerDraft: SourceLensDraft): void
   enqueueDocumentCommand(command: (onSettled: () => void) => void): void
-  cancelPendingDocumentCommands(): void
+  cancelPendingDocumentCommands(reason?: 'dependency-failed' | 'source-lens'): void
   cancelDocumentCommandForSourceLens(onSettled?: () => void): boolean
   updateEditorStateSynchronously(update: (state: EditorState) => EditorState): void
 }): (
@@ -139,7 +136,7 @@ export function createDocumentDeletionResolver({
         context
       })
     )
-      .then((target) => {
+      .then(async (target) => {
         if (cancelDocumentCommandForSourceLens()) return
         const currentState = editorStateRef.current
         if (!canApplyDocumentEditTargetResolution(currentState, {
@@ -147,7 +144,64 @@ export function createDocumentDeletionResolver({
           workspace,
           previousRange
         })) {
-          cancelPendingDocumentCommands()
+          cancelPendingDocumentCommands('dependency-failed')
+          return
+        }
+        const inlineMarkerRange = inlineMarkupMarkerRangeForDeletion({
+          target,
+          filePath: previousRange.filePath,
+          edit: deletionEdit
+        })
+        if (inlineMarkerRange) {
+          const source =
+            currentState.workspace.files[inlineMarkerRange.filePath]?.contents
+          const expectedSelection = source
+            ? createSourceSelectionForRange({
+                source,
+                mainFilePath: inlineMarkerRange.filePath,
+                selectedSourceRange: previousRange
+              })
+            : null
+          if (!source || !expectedSelection) {
+            cancelPendingDocumentCommands('dependency-failed')
+            return
+          }
+          const plan = await measureDocumentInteractionPromise(
+            window.__tylinaDocumentInteractionPerformanceObserver,
+            'deletion-edit-plan-query',
+            () => documentIntelligence.prepareSourceEdit({
+              workspace,
+              filePath: inlineMarkerRange.filePath,
+              startOffset: inlineMarkerRange.start.offset,
+              endOffset: inlineMarkerRange.end.offset,
+              replacement: ''
+            })
+          )
+          if (
+            cancelDocumentCommandForSourceLens() ||
+            !canApplyDocumentEditTargetResolution(editorStateRef.current, {
+              requestKey,
+              workspace,
+              previousRange
+            })
+          ) {
+            cancelPendingDocumentCommands('dependency-failed')
+            return
+          }
+          const commandPlan = createSourceCommandPlanForPreparedDeletion({
+            source,
+            requestedRange: inlineMarkerRange,
+            plan
+          })
+          if (!commandPlan) {
+            cancelPendingDocumentCommands('dependency-failed')
+            return
+          }
+          sourceCommands.applySourceCommandPlan({
+            expectedSource: source,
+            expectedSelection,
+            plan: commandPlan
+          })
           return
         }
         if (
@@ -161,93 +215,19 @@ export function createDocumentDeletionResolver({
             target.range.end.offset
         ) {
           const atomicTextEdit = createDeletionEditForRange(currentState, target.range)
-          return atomicTextEdit
-            ? validateAndApplyDocumentDeletion({
-                sourceState: currentState,
-                edit: atomicTextEdit,
-                apply: () => sourceCommands.deleteRange(target.range)
-              })
-            : undefined
+          if (atomicTextEdit) {
+            sourceCommands.deleteRange(target.range)
+          }
+          return
         }
         if (!target || target.kind === 'text') {
-          return validateAndApplyDocumentDeletion({
-            sourceState: currentState,
-            edit: deletionEdit,
-            apply: () => sourceCommands.delete(direction, granularity)
-          })
-        }
-
-        if (
-          target.paired &&
-          target.paired.contentRange.start.offset === target.paired.contentRange.end.offset &&
-          isSameSourceRange(previousRange, target.paired.contentRange)
-        ) {
-          const pairEdit = createDeletionEditForRange(currentState, target.range)
-          return pairEdit
+          return granularity === 'word' || !target
             ? validateAndApplyDocumentDeletion({
                 sourceState: currentState,
-                edit: pairEdit,
-                apply: () => sourceCommands.deleteRange(target.range)
+                edit: deletionEdit,
+                apply: () => sourceCommands.delete(direction, granularity)
               })
-            : undefined
-        }
-
-        if (
-          target.paired &&
-          previousRange.start.offset === previousRange.end.offset &&
-          previousRange.filePath === target.paired.contentRange.filePath &&
-          (
-            direction === 'backspace'
-              ? previousRange.start.offset === target.paired.contentRange.end.offset &&
-                probeRange.start.offset === target.paired.contentRange.start.offset
-              : previousRange.start.offset === target.paired.contentRange.start.offset &&
-                probeRange.start.offset === target.paired.contentRange.end.offset
-          )
-        ) {
-          const pairEdit = createDeletionEditForRange(currentState, target.range)
-          return pairEdit
-            ? validateAndApplyDocumentDeletion({
-                sourceState: currentState,
-                edit: pairEdit,
-                apply: () => sourceCommands.deleteRange(target.range)
-              })
-            : undefined
-        }
-
-        if (target.paired) {
-          const contentBoundary = direction === 'backspace'
-            ? target.paired.contentRange.start
-            : target.paired.contentRange.end
-          const pairBoundary = direction === 'backspace'
-            ? target.range.start
-            : target.range.end
-          const isAtProtectedContentBoundary =
-            previousRange.start.offset === previousRange.end.offset &&
-            previousRange.filePath === target.range.filePath &&
-            previousRange.start.offset === contentBoundary.offset
-
-          if (isAtProtectedContentBoundary) {
-            const boundaryRange = {
-              filePath: target.range.filePath,
-              start: { ...pairBoundary },
-              end: { ...pairBoundary }
-            }
-            updateEditorStateSynchronously((currentState) => {
-              if (!canApplyDocumentEditTargetResolution(currentState, {
-                requestKey,
-                workspace,
-                previousRange
-              })) {
-                return currentState
-              }
-
-              return applyDocumentTargetMoveIntent(currentState, {
-                kind: 'placeholder-anchor',
-                range: boundaryRange
-              }) ?? currentState
-            })
-            return
-          }
+            : sourceCommands.delete(direction, granularity)
         }
 
         updateEditorStateSynchronously((currentState) => {
@@ -278,133 +258,66 @@ export function createDocumentDeletionResolver({
       .finally(onSettled)
   }
 
-  function validateAndApplyDocumentDeletion({
+  async function validateAndApplyDocumentDeletion({
     sourceState,
     edit,
     apply
   }: {
     sourceState: EditorState
     edit: DocumentSourceDeletionEdit
-    apply(): void
+    apply(): unknown
   }): Promise<void> {
-    if (!documentIntelligence || !sourceState.selectedSourceRange) {
-      return Promise.resolve()
-    }
-
+    const selectedRange = sourceState.selectedSourceRange
+    if (!documentIntelligence || !selectedRange) return
     const workspace = createDocumentTargetMoveWorkspace(sourceState)
-    const validationWorkspace = createDocumentDeletionValidationWorkspace({
+    const candidateWorkspace = createDocumentDeletionCandidateWorkspace({
       workspace,
-      filePath: sourceState.selectedSourceRange.filePath,
+      filePath: selectedRange.filePath,
       edit
     })
-    if (!validationWorkspace) return Promise.resolve()
-
-    const requestKey = createEditorCompileRequestKey(sourceState)
-    const previousRange = sourceState.selectedSourceRange
-    return measureDocumentInteractionPromise(
-      window.__tylinaDocumentInteractionPerformanceObserver,
-      'deletion-validation-query',
-      () => documentIntelligence.validateWorkspace({ workspace: validationWorkspace })
-    ).then(
-      (validation) => {
-        if (cancelDocumentCommandForSourceLens()) return
-        if (!canApplyDocumentEditTargetResolution(editorStateRef.current, {
-          requestKey,
-          workspace,
-          previousRange
-        })) {
-          cancelPendingDocumentCommands()
-          return
-        }
-        if (validation.valid) {
-          measureDocumentInteraction(
-            window.__tylinaDocumentInteractionPerformanceObserver,
-            'deletion-apply',
-            apply
-          )
-          return
-        }
-        cancelPendingDocumentCommands()
-        return openDocumentDeletionFailureLens({
-          sourceState,
-          edit,
-          requestKey,
-          workspace,
-          previousRange
-        })
-      },
-      (error) =>
-        reportDocumentDeletionProviderError({
-          error,
-          requestKey,
-          workspace,
-          previousRange
-        })
-    )
-  }
-
-  async function openDocumentDeletionFailureLens({
-    sourceState,
-    edit,
-    requestKey,
-    workspace,
-    previousRange
-  }: {
-    sourceState: EditorState
-    edit: DocumentSourceDeletionEdit
-    requestKey: string
-    workspace: ReturnType<typeof createDocumentTargetMoveWorkspace>
-    previousRange: NonNullable<EditorState['selectedSourceRange']>
-  }): Promise<void> {
-    if (!documentIntelligence) return
-    if (cancelDocumentCommandForSourceLens()) return
-    const failureRange = sourceRangeForDocumentDeletionFailure({ state: sourceState, edit })
-    if (!failureRange) return
-
-    const fallbackBoxes = createDocumentDeletionFallbackAnchorBoxes(sourceState)
-    let anchorBoxes = fallbackBoxes
-    try {
-      const resolvedBoxes = await documentIntelligence.renderedSelectionBoxesForSourceRange({
-        workspace,
-        filePath: failureRange.filePath,
-        startOffset: failureRange.start.offset,
-        endOffset: failureRange.end.offset
-      })
-      if (resolvedBoxes.length > 0) anchorBoxes = resolvedBoxes
-    } catch {
-      // The existing rendered caret or selection remains a valid Lens anchor.
+    if (!candidateWorkspace) {
+      cancelPendingDocumentCommands('dependency-failed')
+      return
     }
-
-    if (cancelDocumentCommandForSourceLens()) return
+    const requestKey = createEditorCompileRequestKey(sourceState)
+    const validation = await measureDocumentInteractionPromise(
+      window.__tylinaDocumentInteractionPerformanceObserver,
+      'deletion-safety-query',
+      () => documentIntelligence.validateWorkspace({
+        workspace: candidateWorkspace
+      })
+    ).catch((error) => {
+      reportDocumentDeletionProviderError({
+        error,
+        requestKey,
+        workspace,
+        previousRange: selectedRange
+      })
+      return null
+    })
+    if (!validation || cancelDocumentCommandForSourceLens()) return
     if (!canApplyDocumentEditTargetResolution(editorStateRef.current, {
       requestKey,
       workspace,
-      previousRange
+      previousRange: selectedRange
     })) {
-      cancelPendingDocumentCommands()
+      cancelPendingDocumentCommands('dependency-failed')
       return
     }
+    if (validation.valid) {
+      apply()
+      return
+    }
+
     const draft = createDocumentDeletionFailureLensDraft({
       state: sourceState,
-      edit,
-      anchorBoxes
+      edit
     })
-    if (!draft) return
-
-    updateEditorStateSynchronously((currentState) => {
-      if (!canApplyDocumentEditTargetResolution(currentState, {
-        requestKey,
-        workspace,
-        previousRange
-      })) {
-        return currentState
-      }
-      const selectedState = applySelectedSourceRange(currentState, draft.range)
-      return anchorBoxes.length > 0
-        ? applySelectedRenderedSelectionBoxes(selectedState, anchorBoxes)
-        : selectedState
-    })
-    cancelPendingDocumentCommands()
+    if (!draft) {
+      cancelPendingDocumentCommands('dependency-failed')
+      return
+    }
+    cancelPendingDocumentCommands('source-lens')
     openSourceLensDraft(draft)
   }
 
@@ -419,7 +332,7 @@ export function createDocumentDeletionResolver({
     workspace: ReturnType<typeof createDocumentTargetMoveWorkspace>
     previousRange: NonNullable<EditorState['selectedSourceRange']>
   }): void {
-    cancelPendingDocumentCommands()
+    cancelPendingDocumentCommands('dependency-failed')
     if (hasSourceLens()) return
     updateEditorStateSynchronously((currentState) => {
       if (!canApplyDocumentEditTargetResolution(currentState, {
@@ -434,6 +347,70 @@ export function createDocumentDeletionResolver({
   }
 
   return resolveDocumentDeletion
+}
+
+function inlineMarkupMarkerRangeForDeletion({
+  target,
+  filePath,
+  edit
+}: {
+  target: DocumentTarget | null
+  filePath: string
+  edit: DocumentSourceDeletionEdit
+}): SourceRange | null {
+  if (target?.kind !== 'text') return null
+  for (const markup of target.inlineMarkups ?? []) {
+    for (const markerRange of [
+      markup.openingMarkerRange,
+      markup.closingMarkerRange
+    ]) {
+      if (
+        markerRange.filePath === filePath &&
+        markerRange.start.offset === edit.start &&
+        markerRange.end.offset === edit.end
+      ) {
+        return markerRange
+      }
+    }
+  }
+  return null
+}
+
+function createSourceCommandPlanForPreparedDeletion({
+  source,
+  requestedRange,
+  plan
+}: {
+  source: string
+  requestedRange: SourceRange
+  plan: SourceEditPlan
+}): SourceCommandPlan | null {
+  const startOffset = plan.replaceStartOffset ?? requestedRange.start.offset
+  const endOffset = plan.replaceEndOffset ?? requestedRange.end.offset
+  const selectionOffset = plan.selectionOffset ?? plan.replacement.length
+  if (
+    !Number.isInteger(startOffset) ||
+    !Number.isInteger(endOffset) ||
+    !Number.isInteger(selectionOffset) ||
+    startOffset < 0 ||
+    endOffset < startOffset ||
+    endOffset > source.length ||
+    selectionOffset < 0 ||
+    selectionOffset > plan.replacement.length
+  ) {
+    return null
+  }
+
+  const selection = startOffset + selectionOffset
+  return {
+    edits: [{
+      startOffset,
+      endOffset,
+      replacement: plan.replacement
+    }],
+    selectionStartOffset: selection,
+    selectionEndOffset: selection
+  }
 }
 
 function createDeletionEditForState(

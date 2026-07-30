@@ -1,63 +1,45 @@
 import type { SourcePosition, SourceRange } from '@tylina/document-intelligence'
 import type { SourceSelection } from './state'
 
-export function createDocumentTextRunSelection({
+export function createDocumentWordSelection({
   source,
-  focusRange
+  focusRange,
+  textEditRange
 }: {
   source: string
   focusRange: SourceRange
+  textEditRange: SourceRange
 }): SourceSelection | null {
-  const seed = createTextRunSeed(source, focusRange)
-  if (!seed) {
+  if (
+    focusRange.filePath !== textEditRange.filePath ||
+    !isValidSourceOffsetRange(source, textEditRange.start.offset, textEditRange.end.offset)
+  ) {
     return null
   }
 
-  let start = seed.start
-  let end = seed.end
+  const textStart = textEditRange.start.offset
+  const textEnd = textEditRange.end.offset
+  const text = source.slice(textStart, textEnd)
+  const focusStart = Math.max(textStart, Math.min(textEnd, focusRange.start.offset))
+  const focusEnd = Math.max(textStart, Math.min(textEnd, focusRange.end.offset))
+  const probes = focusStart < focusEnd
+    ? [focusStart - textStart, Math.max(0, focusEnd - textStart - 1)]
+    : [focusStart - textStart, focusStart - textStart - 1]
 
-  while (start > 0) {
-    const previous = previousSourceCharacter(source, start)
-    if (!previous || createTextRunKind(previous.character) !== seed.kind) {
-      break
-    }
-    start = previous.start
-  }
-
-  while (end < source.length) {
-    const next = sourceCharacterAt(source, end)
-    if (!next || createTextRunKind(next.character) !== seed.kind) {
-      break
-    }
-    end = next.end
-  }
-
-  return start < end ? { start, end } : null
-}
-
-function createTextRunSeed(
-  source: string,
-  focusRange: SourceRange
-): (SourceCharacter & { kind: TextRunKind }) | null {
-  const offsets = [
-    focusRange.start.offset,
-    focusRange.end.offset,
-    previousSourceOffset(source, focusRange.start.offset),
-    previousSourceOffset(source, focusRange.end.offset)
-  ]
-
-  for (const offset of offsets) {
-    const character = sourceCharacterAt(source, offset)
-    const kind = character ? createTextRunKind(character.character) : null
-    if (character && kind) {
-      return { ...character, kind }
+  const segments = DOCUMENT_WORD_SEGMENTER.segment(text)
+  for (const probe of probes) {
+    if (probe < 0 || probe >= text.length) continue
+    const segment = segments.containing(probe)
+    if (segment && segment.segment.length > 0) {
+      return {
+        start: textStart + segment.index,
+        end: textStart + segment.index + segment.segment.length
+      }
     }
   }
 
   return null
 }
-
-type TextRunKind = 'identifier' | 'cjk'
 
 interface SourceCharacter {
   character: string
@@ -96,22 +78,6 @@ function previousSourceCharacter(
   }
 
   return sourceCharacterAt(source, offset - 1, segments)
-}
-
-function createTextRunKind(character: string): TextRunKind | null {
-  if (isCjkTextCharacter(character)) {
-    return 'cjk'
-  }
-
-  return isIdentifierTextCharacter(character) ? 'identifier' : null
-}
-
-function isCjkTextCharacter(character: string): boolean {
-  return /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(character)
-}
-
-function isIdentifierTextCharacter(character: string): boolean {
-  return /[\p{Letter}\p{Number}_-]/u.test(character) && !isCjkTextCharacter(character)
 }
 
 export function createCollapsedSourceRange({
@@ -170,9 +136,30 @@ export function nextSourceOffset(source: string, offset: number): number {
   return sourceCharacterAt(source, offset)?.end ?? offset
 }
 
+export function removeLastSourceGrapheme(source: string): string {
+  return source.slice(0, previousSourceOffset(source, source.length))
+}
+
 const DOCUMENT_GRAPHEME_SEGMENTER = new Intl.Segmenter(undefined, {
   granularity: 'grapheme'
 })
+const DOCUMENT_WORD_SEGMENTER = new Intl.Segmenter(undefined, {
+  granularity: 'word'
+})
+
+function isValidSourceOffsetRange(
+  source: string,
+  start: number,
+  end: number
+): boolean {
+  return (
+    Number.isInteger(start) &&
+    Number.isInteger(end) &&
+    start >= 0 &&
+    start < end &&
+    end <= source.length
+  )
+}
 
 type SourceBoundaryKind = 'whitespace' | 'identifier' | 'cjk' | 'punctuation'
 

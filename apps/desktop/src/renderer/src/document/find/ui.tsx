@@ -1,10 +1,8 @@
 import { useEffect, useRef, type JSX, type KeyboardEvent } from 'react'
-import {
-  IconLetterCase,
-  IconChevronDown,
-  IconChevronUp,
-  IconX
-} from '@tabler/icons-react'
+import IconLetterCase from '@tabler/icons-react/dist/esm/icons/IconLetterCase.mjs'
+import IconChevronDown from '@tabler/icons-react/dist/esm/icons/IconChevronDown.mjs'
+import IconChevronUp from '@tabler/icons-react/dist/esm/icons/IconChevronUp.mjs'
+import IconX from '@tabler/icons-react/dist/esm/icons/IconX.mjs'
 
 import { useI18n } from '../../app/locale'
 import type { DocumentFindController } from './use-document-find'

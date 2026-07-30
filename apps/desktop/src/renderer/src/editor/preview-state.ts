@@ -11,7 +11,6 @@ export type PreviewKind = 'scaffold' | 'loading' | 'typst'
 
 export interface PreviewState {
   kind: PreviewKind
-  lines: string[]
   svgPages: RenderedSvgPage[]
   snapshot: RenderSnapshot
 }
@@ -38,8 +37,7 @@ const scaffoldPages: RenderedPageMetadata[] = [
 ]
 
 export function createScaffoldPreview(
-  workspace: WorkspaceState,
-  source: string
+  workspace: WorkspaceState
 ): { workspace: WorkspaceState; preview: PreviewState } {
   const { workspace: renderedWorkspace, snapshot } = recordSuccessfulRender(workspace, {
     pages: scaffoldPages
@@ -49,7 +47,6 @@ export function createScaffoldPreview(
     workspace: renderedWorkspace,
     preview: {
       kind: 'scaffold',
-      lines: extractPreviewLines(source),
       svgPages: [],
       snapshot
     }
@@ -59,7 +56,6 @@ export function createScaffoldPreview(
 export function createLoadingPreview(workspace: WorkspaceState): PreviewState {
   return {
     kind: 'loading',
-    lines: [],
     svgPages: [],
     snapshot: {
       renderGeneration: workspace.renderGeneration,
@@ -122,11 +118,4 @@ function isSameRenderedSvgPage(left: RenderedSvgPage, right: RenderedSvgPage): b
     leftOffset.y === rightOffset.y &&
     left.svg === right.svg
   )
-}
-
-function extractPreviewLines(source: string): string[] {
-  return source
-    .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean)
 }

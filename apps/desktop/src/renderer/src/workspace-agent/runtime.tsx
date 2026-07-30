@@ -1,7 +1,5 @@
-import {
-  IconPaperclip,
-  IconSparkles
-} from '@tabler/icons-react'
+import IconPaperclip from '@tabler/icons-react/dist/esm/icons/IconPaperclip.mjs'
+import IconSparkles from '@tabler/icons-react/dist/esm/icons/IconSparkles.mjs'
 import {
   useCallback,
   useEffect,

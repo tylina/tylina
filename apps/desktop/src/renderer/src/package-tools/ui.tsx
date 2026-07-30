@@ -11,26 +11,24 @@ import {
   type TheorionBlockKind,
   type TheorionVariant
 } from '@tylina/document-intelligence'
-import {
-  IconArrowsExchange2,
-  IconBinaryTree,
-  IconBook2,
-  IconCheck,
-  IconChecklist,
-  IconCloud,
-  IconCode,
-  IconHierarchy2,
-  IconInfoCircle,
-  IconPackage,
-  IconPencil,
-  IconRainbow,
-  IconSearch,
-  IconSparkles,
-  IconSquare,
-  IconTableRow,
-  IconVectorBezier2,
-  IconX
-} from '@tabler/icons-react'
+import IconArrowsExchange2 from '@tabler/icons-react/dist/esm/icons/IconArrowsExchange2.mjs'
+import IconBinaryTree from '@tabler/icons-react/dist/esm/icons/IconBinaryTree.mjs'
+import IconBook2 from '@tabler/icons-react/dist/esm/icons/IconBook2.mjs'
+import IconCheck from '@tabler/icons-react/dist/esm/icons/IconCheck.mjs'
+import IconChecklist from '@tabler/icons-react/dist/esm/icons/IconChecklist.mjs'
+import IconCloud from '@tabler/icons-react/dist/esm/icons/IconCloud.mjs'
+import IconCode from '@tabler/icons-react/dist/esm/icons/IconCode.mjs'
+import IconHierarchy2 from '@tabler/icons-react/dist/esm/icons/IconHierarchy2.mjs'
+import IconInfoCircle from '@tabler/icons-react/dist/esm/icons/IconInfoCircle.mjs'
+import IconPackage from '@tabler/icons-react/dist/esm/icons/IconPackage.mjs'
+import IconPencil from '@tabler/icons-react/dist/esm/icons/IconPencil.mjs'
+import IconRainbow from '@tabler/icons-react/dist/esm/icons/IconRainbow.mjs'
+import IconSearch from '@tabler/icons-react/dist/esm/icons/IconSearch.mjs'
+import IconSparkles from '@tabler/icons-react/dist/esm/icons/IconSparkles.mjs'
+import IconSquare from '@tabler/icons-react/dist/esm/icons/IconSquare.mjs'
+import IconTableRow from '@tabler/icons-react/dist/esm/icons/IconTableRow.mjs'
+import IconVectorBezier2 from '@tabler/icons-react/dist/esm/icons/IconVectorBezier2.mjs'
+import IconX from '@tabler/icons-react/dist/esm/icons/IconX.mjs'
 
 import { useI18n } from '../app/locale'
 import {

@@ -79,6 +79,7 @@ import { ConnectedEditorToolsRuntime } from './app/editor-tools-runtime'
 import { useVisualSourceTools, VisualSourceToolModals } from './editor-tools/visual-source-tools'
 import { useBibliographyController } from './bibliography/use-controller'
 import { useDocumentRenderedFeedbackMapping, useSourceDocumentMirrorFeedback } from './document/use-rendered-source-feedback'
+import { useDocumentResolvedTarget } from './document/use-document-resolved-target'
 import { useImagePasteController } from './images/use-image-paste-controller'
 import { ImagePasteNotice } from './images/notice'
 import { usePresenterController } from './presenter/use-presenter-controller'
@@ -98,9 +99,8 @@ import { useWorkspaceAgentAppContext } from './workspace-agent/use-app-context'
 import { AppSettingsSurface } from './settings/surface'
 import { createAppHostServices } from './app/host-services'
 import { createAppWorkspaceSidebarTooling } from './app/workspace-sidebar-tooling'
-export function App({
-  initialEditorState, editorSourceRuntime
-}: { initialEditorState: EditorState; editorSourceRuntime: EditorSourceRuntime }): JSX.Element {
+import { useEditorHistoryCommand } from './app/use-editor-history-command'
+export function App({ initialEditorState, editorSourceRuntime }: { initialEditorState: EditorState; editorSourceRuntime: EditorSourceRuntime }): JSX.Element {
   const {
     documentIntelligence, sourceEditorLanguageService, editorSettings,
     workspacePersistence, workspaceHistory, templateGallery, exportApi,
@@ -121,8 +121,7 @@ export function App({
       editorSourceRuntimeRef,
       documentSourceCommandsRef
     })
-  const resolveDocumentTargetMoveFromStateRef =
-    useRef<SourceLensExitTargetResolver | null>(null)
+  const resolveDocumentTargetMoveFromStateRef = useRef<SourceLensExitTargetResolver | null>(null)
   const toggleDocumentPrefixAreaRef = useRef<() => void>(() => undefined)
   const documentTargetSourceSurfaceResolverRef = useRef<SourceEditSurfaceResolver | null>(null)
   const workspaceView = useWorkspaceViewCommands({ applicationMenu, setEditorState })
@@ -257,7 +256,7 @@ export function App({
     sourceLensLanguageContext,
     canCommitSourceLensDraft,
     openSourceLensDraft,
-    openPendingAnchoredSourceLensTrigger,
+    openPendingAnchoredSourceLensTrigger, insertQueuedSourceLensText, queuePendingSourceLensAction, handlePendingSourceLensKey, readPendingSourceLensSelection, cutPendingSourceLensSelection,
     openLabelTriggerSourceLens,
     openDocumentTargetSourceLensDraft,
     requestDocumentSelectionActivation,
@@ -286,8 +285,9 @@ export function App({
     sourceRepository: () => editorSourceRuntimeRef.current!.repository,
     documentIntelligence
   })
-  const sourceLensOwnsDocumentInput =
-    Boolean(sourceLensDraft) || documentSelectionActivationPending
+  const sourceLensLanguageContextRef = useRef(sourceLensLanguageContext)
+  sourceLensLanguageContextRef.current = sourceLensLanguageContext
+  const sourceLensOwnsDocumentInput = Boolean(sourceLensDraft) || documentSelectionActivationPending
   const canEditDocument = canAcceptDocumentInput({
     state: editorState,
     hasDocumentIntelligence: Boolean(documentIntelligence),
@@ -311,15 +311,22 @@ export function App({
     state: editorState,
     hasSourceLens: Boolean(sourceLensDraft)
   })
-  const editorHistoryCommandRef = useRef<(direction: 'undo' | 'redo') => void>(() => {})
   const insertImageCommandRef = useRef<(command: InsertImageCommand) => void>(() => {})
   const documentPlannedInput = useDocumentPlannedInput({
     documentIntelligence,
     editorStateRef,
-    sourceCommands: documentSourceCommandsRef.current
+    sourceCommands: documentSourceCommandsRef.current,
+    openInputSourceLens(draft, text) {
+      openSourceLensDraft(draft)
+      return insertQueuedSourceLensText(text)
+    }
   })
-  const activeWhitespaceHintDisplay: ActiveWhitespaceHintDisplay | null =
-    whitespaceHintDisplay === 'off' ? null : whitespaceHintDisplay
+  const { resolvedDocumentTargetRef, noteResolvedDocumentTarget } =
+    useDocumentResolvedTarget({
+      editorStateRef, setEditorState,
+      noteDocumentTarget: documentPlannedInput.noteDocumentTarget
+    })
+  const activeWhitespaceHintDisplay: ActiveWhitespaceHintDisplay | null = whitespaceHintDisplay === 'off' ? null : whitespaceHintDisplay
   const documentWhitespaceHint = createDocumentWhitespaceHint(editorState)
   const documentBlankLineInsertionActive = isDocumentBlankLineInsertionPoint(editorState)
   const quickInsertDefaultInvocation =
@@ -378,17 +385,6 @@ export function App({
     restorePrefixFocus: documentPrefixArea.requestFocus,
     t
   })
-  const clipboardController = createEditorClipboardController({
-    editorState: () => editorStateRef.current,
-    sourceCommands: documentSourceCommandsRef.current,
-    hasActiveSourceLens: () => Boolean(sourceLensDraftRef.current),
-    documentIntelligence,
-    workspacePersistence,
-    sourceRepository: () => editorSourceRuntimeRef.current.repository,
-    mathConversionMode: () => mathConversionMode,
-    pasteSession: () => contentPasteSessionRef.current,
-    onPasteSessionChange: updateContentPasteSession
-  })
   insertImageCommandRef.current = imagePasteController.insertImage
   const symbolPaletteController = useSymbolPaletteController({
     api: symbolPalette,
@@ -409,7 +405,7 @@ export function App({
     editorStateRef,
     setEditorState,
     sourceLensDraftRef,
-    onDocumentTargetResolved: documentPlannedInput.noteDocumentTarget,
+    onDocumentTargetResolved: noteResolvedDocumentTarget,
     onRequestDocumentSelectionActivation: requestDocumentSelectionActivation
   })
   const visualSourceTools = useVisualSourceTools({
@@ -432,25 +428,10 @@ export function App({
     mermaid: mermaidEditorController,
     documentSetup: documentSetupController
   } = visualSourceTools
-  editorHistoryCommandRef.current = (direction) => {
-    if (tableEditorController.isOpen) {
-      tableEditorController[direction]()
-      return
-    }
-    if (sourceLensDraftRef.current) {
-      requestSourceLensHistory(direction)
-      return
-    }
-    const repository = editorSourceRuntimeRef.current!.repository
-    if (editorStateRef.current.documentComposition || repository.hasActiveComposition()) {
-      return
-    }
-    const state = editorStateRef.current
-    const filePath = state.activeEditingSurface === 'source'
-      ? createSourcePaneState(state).filePath
-      : state.selectedSourceRange?.filePath
-    void repository[direction](filePath ?? state.workspace.mainFilePath)
-  }
+  const handleEditorHistory = useEditorHistoryCommand({
+    tableEditor: tableEditorController, sourceLensDraftRef,
+    requestSourceLensHistory, editorStateRef, editorSourceRuntimeRef
+  })
   const bibliographyController = useBibliographyController({
     api: documentIntelligence,
     hasActiveSourceLens: Boolean(sourceLensDraft),
@@ -626,13 +607,13 @@ export function App({
     setEditorState,
     renderedPositionPreferenceRef,
     sourceCommands: documentSourceCommandsRef.current,
-    hasSourceLens: () => Boolean(
-      sourceLensDraftRef.current || documentSelectionActivationRequestRef.current
-    ),
+    hasSourceLens: () => Boolean(sourceLensDraftRef.current ||
+      documentSelectionActivationRequestRef.current ||
+      pendingAnchoredSourceLensTriggerRef.current),
     openSourceLensDraft,
     openDocumentPrefixForBoundaryMove: documentPrefixArea.openForDocumentBoundaryMove,
     openDocumentPrefixForMove: documentPrefixArea.openForDocumentMove,
-    onDocumentTargetResolved: documentPlannedInput.noteDocumentTarget
+    onDocumentTargetResolved: noteResolvedDocumentTarget
   })
   const {
     resolveDocumentTargetMove,
@@ -643,6 +624,25 @@ export function App({
     resolveLabelAttachTrigger
   } = documentTargetResolution
   resolveDocumentTargetMoveFromStateRef.current = resolveDocumentTargetMoveFromState
+  const clipboardController = createEditorClipboardController({
+    editorState: () => editorStateRef.current,
+    sourceCommands: documentSourceCommandsRef.current,
+    hasActiveSourceLens: () => Boolean(sourceLensDraftRef.current),
+    documentIntelligence,
+    workspacePersistence, sourceRepository: () => editorSourceRuntimeRef.current.repository,
+    sourceLensLanguageContext: () => sourceLensLanguageContextRef.current,
+    mathConversionMode: () => mathConversionMode,
+    pasteSession: () => contentPasteSessionRef.current,
+    onPasteSessionChange: updateContentPasteSession,
+    insertSourceLensText: insertQueuedSourceLensText, queuePendingSourceLensAction, readPendingSourceLensSelection, cutPendingSourceLensSelection,
+    cutDocumentSelection: () => {
+      resolveDocumentDeletion('delete')
+      return true
+    },
+    isInlineRawInputActive: documentPlannedInput.isInlineRawInputActive,
+    pasteInlineRawText: (text) => Boolean(documentPlannedInput.pasteText(text)),
+    scheduleDocumentAction: documentTargetResolution.runAfterPendingDocumentCommands
+  })
   const insertMarkup = useInsertMarkupAction({
     editorStateRef, sourceLensDraftRef, documentSourceCommandsRef
   })
@@ -655,8 +655,9 @@ export function App({
     editorStateRef,
     setEditorState,
     renderedPositionPreferenceRef,
+    resolvedDocumentTargetRef,
     onDocumentFeedbackTarget: (currentState, target) => {
-      documentPlannedInput.noteDocumentTarget(target)
+      noteResolvedDocumentTarget(target)
       handleDocumentFeedbackTarget(currentState, target)
     }
   })
@@ -672,12 +673,12 @@ export function App({
     sourceSelection,
     documentEnterBehavior,
     sourceLens: {
-      active: () => Boolean(
-        sourceLensDraftRef.current || documentSelectionActivationRequestRef.current
-      ),
-      activationPending: () => Boolean(documentSelectionActivationRequestRef.current),
-      cancel: handleCancelSourceLens,
+      active: () => Boolean(sourceLensDraftRef.current ||
+        documentSelectionActivationRequestRef.current ||
+        pendingAnchoredSourceLensTriggerRef.current),
+      cancel: handleCancelSourceLens, handlePendingKey: handlePendingSourceLensKey,
       openPendingTrigger: openPendingAnchoredSourceLensTrigger,
+      insertQueuedText: insertQueuedSourceLensText,
       openLabelTrigger: openLabelTriggerSourceLens,
       openDocumentTarget: openDocumentTargetSourceLensDraft,
       openSelection: () => {
@@ -688,7 +689,7 @@ export function App({
     documentPlannedInput, targetResolution: documentTargetResolution,
     clipboardController, sourceDocumentMirror, symbolPaletteController,
     visualSourceTools, bibliographyController,
-    onHistory: (direction) => editorHistoryCommandRef.current(direction),
+    onHistory: handleEditorHistory,
     onExecuteSourceCommand: executeCurrentSourceCommand,
     onInsertMarkup: insertMarkup,
     onInsertImage: (command) => insertImageCommandRef.current(command),
@@ -700,12 +701,11 @@ export function App({
     onDocumentKeyDown: handleDocumentKeyDown,
     insertText: documentPlannedInput.insertText,
     commitComposition: documentPlannedInput.commitComposition,
+    insertSourceLensText: insertQueuedSourceLensText,
+    scheduleDocumentInput: documentTargetResolution.runAfterPendingDocumentCommands,
     pendingAnchoredSourceLensTriggerRef,
-    isDocumentInputBlocked: () => Boolean(
-      sourceLensDraftRef.current ||
-      documentSelectionActivationRequestRef.current ||
-      documentTargetResolution.hasPendingDocumentAction()
-    )
+    isDocumentInputBlocked: () => Boolean(documentSelectionActivationRequestRef.current ||
+      (sourceLensDraftRef.current && !sourceLensDraftRef.current.triggerKind))
   })
   const renderDocumentChromeSurface = (surface: JSX.Element): JSX.Element => (
     <DocumentChromeSurface
@@ -729,7 +729,7 @@ export function App({
     <ConnectedDocumentPrefixArea
       state={editorState} repository={sourceRepository} controller={documentPrefixArea}
       diagnosticMarkers={sourceEditorDiagnosticMarkers} languageServiceSession={sourceEditorLanguageServiceSession}
-      onUndo={() => editorHistoryCommandRef.current('undo')} onRedo={() => editorHistoryCommandRef.current('redo')}
+      onUndo={() => handleEditorHistory('undo')} onRedo={() => handleEditorHistory('redo')}
     />
   )
   const selectedVisualStructure = createSelectedVisualStructure({
@@ -794,7 +794,7 @@ export function App({
       onOpenQuickInsert={requestQuickInsert}
       selectedVisualStructure={selectedVisualStructure}
       onFormatSelection={executeCurrentSourceCommand} onTextColorSelection={executeCurrentTextColor}
-      onExpandSelection={selectionLadderController.expand} onShrinkSelection={selectionLadderController.shrink}
+      onExpandSelection={() => documentTargetResolution.runAfterPendingDocumentCommands(selectionLadderController.expand)} onShrinkSelection={() => documentTargetResolution.runAfterPendingDocumentCommands(selectionLadderController.shrink)}
       onOpenTableEditor={tableEditorController.openSelectedTable} onOpenMermaidEditor={mermaidEditorController.open}
       onAskAgent={workspaceAgent && workspaceAgentSelection.context
         ? workspaceAgentSelection.requestOpenWithSelection
@@ -805,7 +805,7 @@ export function App({
       onCutSelection={canEditDocument && selectedWorkspaceSourceText
         ? () => {
             handleCopyWorkspaceText(selectedWorkspaceSourceText)
-            documentSourceCommandsRef.current?.cut()
+            resolveDocumentDeletion('delete')
           }
         : undefined}
       onShowSelectionInNodes={showNodes}
@@ -896,7 +896,7 @@ export function App({
                 visualTools={visualSourceTools}
                 symbolPalette={symbolPaletteController}
                 onActivate={() => setEditorState(activateSourceEditingSurface)}
-                onHistory={(direction) => editorHistoryCommandRef.current(direction)}
+                onHistory={handleEditorHistory}
                 onSelectSourceRange={handleSourceSelection}
               />
             }

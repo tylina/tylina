@@ -20,6 +20,7 @@ test('summarizes bounded pointer-drag sidecar work', () => {
   ]
 
   assert.deepEqual(summarizePointerDragSidecarSamples(samples), {
+    sidecarSamples: samples,
     requestCounts: {
       resolveSourceRangeForHit: 2,
       inspectDocumentContext: 1
@@ -109,6 +110,7 @@ test('requires bounded exact paste and IME work', () => {
   const paste = {
     requestCounts: {
       prepareContentPaste: 1,
+      prepareMarkdownPaste: 1,
       compileToIncrementalSvgFrame: 1
     }
   }
@@ -125,12 +127,12 @@ test('requires bounded exact paste and IME work', () => {
     pasteSamples: [{
       requestCounts: {
         prepareContentPaste: 1,
-        prepareMarkdownPaste: 1,
+        prepareMarkdownPaste: 2,
         compileToIncrementalSvgFrame: 1
       }
     }],
     imeSamples: [ime]
-  }), /prepareMarkdownPaste requests; expected exactly 0/u)
+  }), /prepareMarkdownPaste requests; expected exactly 1/u)
   assert.throws(() => assertTextInputWorkIsBounded({
     pasteSamples: [paste],
     imeSamples: [{
@@ -210,12 +212,12 @@ test('drains structured sidecar samples from an Electron child log', () => {
 
 test('requires Slides arrows to reach the real visual-line sidecar query', () => {
   assert.doesNotThrow(() => assertVisualLineNavigationUsed([
-    performanceSample('documentTargetOnAdjacentVisualLine', 1, 2)
+    performanceSample('documentTargetForVisualNavigation', 1, 2)
   ]))
   assert.throws(
     () => assertVisualLineNavigationUsed([
       {
-        ...performanceSample('documentTargetOnAdjacentVisualLine', 1, 2),
+        ...performanceSample('documentTargetForVisualNavigation', 1, 2),
         succeeded: false
       }
     ]),

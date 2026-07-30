@@ -11,6 +11,14 @@ export type DocumentCollapsedSourceFeedbackProvider = Pick<
   'documentTargetForSourceOffset' | 'renderedPositionsForSourceOffset'
 >
 
+export interface DocumentCollapsedSourceFeedbackTargetHint {
+  workspaceRootPath: string
+  sourceRevision: number
+  filePath: string
+  offset: number
+  target: DocumentTarget
+}
+
 export type DocumentCollapsedSourceFeedback =
   | {
       kind: 'positions'
@@ -25,25 +33,38 @@ export type DocumentCollapsedSourceFeedback =
 export async function resolveDocumentCollapsedSourceFeedback({
   documentIntelligence,
   workspace,
+  renderedWorkspace = workspace,
   filePath,
   offset,
+  renderedOffset = offset,
+  targetHint,
   performanceObserver
 }: {
   documentIntelligence: DocumentCollapsedSourceFeedbackProvider
   workspace: WorkspaceState
+  renderedWorkspace?: WorkspaceState
   filePath: string
   offset: number
+  renderedOffset?: number
+  targetHint?: DocumentCollapsedSourceFeedbackTargetHint | null
   performanceObserver?: DocumentFeedbackPerformanceObserver
 }): Promise<DocumentCollapsedSourceFeedback> {
-  const target = await measureDocumentFeedbackQuery(
-    performanceObserver,
-    'target-query',
-    () => documentIntelligence.documentTargetForSourceOffset({
-      workspace,
-      filePath,
-      offset
-    })
+  const target = matchesDocumentFeedbackTargetHint(
+    targetHint,
+    workspace,
+    filePath,
+    offset
   )
+    ? targetHint.target
+    : await measureDocumentFeedbackQuery(
+        performanceObserver,
+        'target-query',
+        () => documentIntelligence.documentTargetForSourceOffset({
+          workspace,
+          filePath,
+          offset
+        })
+      )
   if (!target || target.kind !== 'text') {
     return {
       kind: 'target',
@@ -55,9 +76,9 @@ export async function resolveDocumentCollapsedSourceFeedback({
     performanceObserver,
     'positions-query',
     () => documentIntelligence.renderedPositionsForSourceOffset({
-      workspace,
+      workspace: renderedWorkspace,
       filePath,
-      offset
+      offset: renderedOffset
     })
   )
   const textPositions = positions.filter((position) => position.kind === 'text')
@@ -73,4 +94,23 @@ export async function resolveDocumentCollapsedSourceFeedback({
     kind: 'target',
     target
   }
+}
+
+function matchesDocumentFeedbackTargetHint(
+  hint: DocumentCollapsedSourceFeedbackTargetHint | null | undefined,
+  workspace: WorkspaceState,
+  filePath: string,
+  offset: number
+): hint is DocumentCollapsedSourceFeedbackTargetHint {
+  return Boolean(
+    hint &&
+    hint.workspaceRootPath === workspace.rootPath &&
+    hint.sourceRevision === workspace.sourceRevision &&
+    hint.filePath === filePath &&
+    hint.offset === offset &&
+    hint.target.kind === 'text' &&
+    hint.target.range.filePath === filePath &&
+    hint.target.range.start.offset === offset &&
+    hint.target.range.end.offset === offset
+  )
 }

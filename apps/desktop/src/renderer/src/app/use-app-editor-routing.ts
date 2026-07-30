@@ -1,4 +1,10 @@
-import type { Dispatch, KeyboardEvent, MutableRefObject, SetStateAction } from 'react'
+import {
+  useMemo,
+  type Dispatch,
+  type KeyboardEvent,
+  type MutableRefObject,
+  type SetStateAction
+} from 'react'
 import type { SourceCommandKind } from '@tylina/document-intelligence'
 
 import type { DocumentEnterBehavior } from '../../../shared/editor-settings'
@@ -11,14 +17,17 @@ import type { TylinaApi } from '../../../shared/document-intelligence'
 import type { EditorClipboardController } from '../clipboard/controller'
 import { openDocumentContextMenu } from '../document/context-menu'
 import { routeDocumentKeyboardEvent } from '../document/keyboard-controller'
+import { createKeyboardShortcutPlatform } from '../document/keyboard-shortcuts'
 import type { DocumentPlannedInputController } from '../document/use-document-planned-input'
 import type { DocumentTargetResolutionController } from '../document/use-document-target-resolution'
 import type { useSourceDocumentMirrorFeedback } from '../document/use-rendered-source-feedback'
 import {
+  clearDocumentInlineMarkupSourceProjection,
   type EditorState,
   type SourceSelection
 } from '../editor/state'
 import type { DocumentSourceCommands } from '../editor/source-repository/document-source-commands'
+import type { SourceCommandFallback } from '../editor/source-command'
 import { recordVisualSourceToolSelection } from '../editor-tools/visual-source-tool-routing'
 import type { useVisualSourceTools } from '../editor-tools/visual-source-tools'
 import {
@@ -29,6 +38,7 @@ import { selectSourceEditorRange } from '../source-editor/selection'
 import type { useSymbolPaletteController } from '../symbols/use-symbol-palette-controller'
 import type { useBibliographyController } from '../bibliography/use-controller'
 import { createDocumentSelectionLadderController } from '../document/selection-ladder-controller'
+import type { SourceLensController } from '../source-lens/use-source-lens-controller'
 import { selectAllInFocusedNativeEditor } from './select-all'
 import { useEditorCommandSubscriptions } from './use-editor-command-subscriptions'
 
@@ -39,9 +49,10 @@ type BibliographyController = ReturnType<typeof useBibliographyController>
 
 interface SourceLensKeyboardControls {
   active(): boolean
-  activationPending(): boolean
   cancel(): void
+  handlePendingKey: SourceLensController['handlePendingSourceLensKey']
   openPendingTrigger(key: '$' | '#' | '@'): boolean
+  insertQueuedText(text: string): boolean
   openLabelTrigger(): boolean
   openDocumentTarget(): boolean
   openSelection(): void
@@ -65,18 +76,24 @@ interface UseAppEditorRoutingOptions {
   visualSourceTools: VisualSourceTools
   bibliographyController: BibliographyController
   onHistory(direction: 'undo' | 'redo'): void
-  onExecuteSourceCommand(command: SourceCommandKind): void
+  onExecuteSourceCommand(
+    command: SourceCommandKind,
+    fallback?: SourceCommandFallback
+  ): void
   onInsertMarkup(command: InsertMarkupCommand): void
   onInsertImage(command: InsertImageCommand): void
   onTogglePrefixArea(): void
 }
 
 export function useAppEditorRouting(options: UseAppEditorRoutingOptions) {
-  const selectionLadderController = createDocumentSelectionLadderController({
-    api: options.documentIntelligence,
-    getState: () => options.editorStateRef.current,
-    setState: options.setEditorState
-  })
+  const selectionLadderController = useMemo(
+    () => createDocumentSelectionLadderController({
+      api: options.documentIntelligence,
+      getState: () => options.editorStateRef.current,
+      setState: options.setEditorState
+    }),
+    [options.documentIntelligence, options.editorStateRef, options.setEditorState]
+  )
 
   useEditorCommandSubscriptions(options.commands, {
     onUndo: () => options.onHistory('undo'),
@@ -88,7 +105,9 @@ export function useAppEditorRouting(options: UseAppEditorRoutingOptions) {
         (options.sourceLens.active() || state.activeEditingSurface !== 'document') &&
         selectAllInActiveMonacoEditor()
       ) return
-      selectionLadderController.selectAll()
+      options.targetResolution.runAfterPendingDocumentCommands(
+        selectionLadderController.selectAll
+      )
     },
     onTogglePrefixArea: options.onTogglePrefixArea,
     onInsertMarkup: options.onInsertMarkup,
@@ -109,17 +128,16 @@ export function useAppEditorRouting(options: UseAppEditorRoutingOptions) {
 
   function handleDocumentKeyDown(event: KeyboardEvent<HTMLElement>): void {
     routeDocumentKeyboardEvent(event, {
-      hasSourceSelection: Boolean(options.sourceSelection),
-      get hasExpandedSourceSelection() {
-        const range = options.editorStateRef.current.selectedSourceRange
-        return Boolean(range && range.start.offset !== range.end.offset)
-      },
-      get hasDocumentTextSelection() {
+      platform: createKeyboardShortcutPlatform(),
+      get selectionKind() {
         const state = options.editorStateRef.current
+        const range = state.selectedSourceRange
+        if (!range) return 'none'
+        if (range.start.offset === range.end.offset) return 'caret'
         return (
           state.documentSelectionAnchorOffset !== null &&
           state.documentSelectionFocusOffset !== null
-        )
+        ) ? 'text-selection' : 'structure-selection'
       },
       documentEnterBehavior: options.documentEnterBehavior,
       hasSourceLens: options.sourceLens.active(),
@@ -127,8 +145,9 @@ export function useAppEditorRouting(options: UseAppEditorRoutingOptions) {
       sourceCommands: {
         execute: options.onExecuteSourceCommand,
         insertLineBelow: (text) => options.sourceCommands.insertLineBelow(text),
-        insertSoftLineBreak: () => options.sourceCommands.insertText('\n'),
+        insertBreak: options.documentPlannedInput.insertBreak,
         insertText: options.documentPlannedInput.insertText,
+        isInlineRawInputActive: options.documentPlannedInput.isInlineRawInputActive,
         isProgressiveInputActive: options.documentPlannedInput.isProgressiveInputActive,
         deleteProgressiveInputBackward:
           options.documentPlannedInput.deleteProgressiveInputBackward
@@ -137,7 +156,14 @@ export function useAppEditorRouting(options: UseAppEditorRoutingOptions) {
       sourceLens: options.sourceLens,
       expandSelection: selectionLadderController.expand,
       shrinkSelection: selectionLadderController.shrink,
-      selectAll: selectionLadderController.selectAll
+      selectAll: selectionLadderController.selectAll,
+      dismissInlineMarkupSource: () => {
+        if (!options.editorStateRef.current.documentInlineMarkupProjection) {
+          return false
+        }
+        options.setEditorState(clearDocumentInlineMarkupSourceProjection)
+        return true
+      }
     })
   }
 
@@ -148,7 +174,7 @@ export function useAppEditorRouting(options: UseAppEditorRoutingOptions) {
       hasDocumentIntelligence: Boolean(options.documentIntelligence),
       hasSourceLens: options.sourceLens.active(),
       sourceCommands: {
-        cut: () => options.sourceCommands.cut(),
+        cut: () => options.targetResolution.resolveDocumentDeletion('delete'),
         paste: options.clipboardController.paste
       }
     })

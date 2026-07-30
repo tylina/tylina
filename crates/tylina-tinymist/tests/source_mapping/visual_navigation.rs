@@ -16,12 +16,13 @@ Alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike.\n
         .expect("origin should have rendered geometry");
 
     let result = snapshot
-        .document_target_on_adjacent_visual_line(
+        .document_target_for_visual_navigation(
             MAIN_FILE,
             start,
             DocumentTargetDirection::Down,
+            DocumentVisualNavigationGranularity::Character,
             Some(RenderedVisualNavigationOrigin::from(origin)),
-            origin.x,
+            Some(origin.x),
             None,
             None,
         )
@@ -39,6 +40,110 @@ Alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike.\n
         result.position.y > origin.y,
         "Down should land on lower rendered geometry: origin={origin:?}, result={result:?}",
     );
+}
+
+#[test]
+fn moves_to_rendered_visual_line_boundaries_in_a_wrapped_source_line() {
+    let source = "#set page(width: 150pt, height: 220pt, margin: 12pt)\n\
+#set text(size: 12pt)\n\
+Alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike.\n";
+    let start = source.find("bravo").expect("fixture has first visual line") + 2;
+    let paragraph_end = source.rfind('\n').expect("fixture has paragraph end");
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let origin = snapshot
+        .rendered_positions_for_source_offset(MAIN_FILE, start)
+        .expect("origin mapping should run")
+        .into_iter()
+        .next()
+        .expect("origin should have rendered geometry");
+
+    let start_target = snapshot
+        .document_target_for_visual_navigation(
+            MAIN_FILE,
+            start,
+            DocumentTargetDirection::Left,
+            DocumentVisualNavigationGranularity::VisualLine,
+            Some(RenderedVisualNavigationOrigin::from(origin)),
+            None,
+            None,
+            None,
+        )
+        .expect("visual line start query should run")
+        .expect("visual line start should resolve");
+    let end_target = snapshot
+        .document_target_for_visual_navigation(
+            MAIN_FILE,
+            start,
+            DocumentTargetDirection::Right,
+            DocumentVisualNavigationGranularity::VisualLine,
+            Some(RenderedVisualNavigationOrigin::from(origin)),
+            None,
+            None,
+            None,
+        )
+        .expect("visual line end query should run")
+        .expect("visual line end should resolve");
+
+    assert!(start_target.target.range.start.offset < start);
+    assert!(end_target.target.range.start.offset > start);
+    assert!(end_target.target.range.start.offset < paragraph_end);
+    assert_eq!(start_target.position.page_index, origin.page_index);
+    assert_eq!(end_target.position.page_index, origin.page_index);
+    assert!(start_target.position.x < end_target.position.x);
+}
+
+#[test]
+fn moves_to_the_first_and_last_rendered_document_boundaries() {
+    let source = "#set page(width: 180pt, height: 100pt, margin: 12pt)\n\
+First paragraph.\n\
+\n\
+Middle paragraph.\n\
+\n\
+Last paragraph.\n";
+    let start = source.find("Middle").expect("fixture has middle paragraph") + 3;
+    let first_start = source.find("First").expect("fixture has first paragraph");
+    let last_start = source.find("Last").expect("fixture has last paragraph");
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let origin = snapshot
+        .rendered_positions_for_source_offset(MAIN_FILE, start)
+        .expect("origin mapping should run")
+        .into_iter()
+        .next()
+        .expect("origin should have rendered geometry");
+
+    let first = snapshot
+        .document_target_for_visual_navigation(
+            MAIN_FILE,
+            start,
+            DocumentTargetDirection::Up,
+            DocumentVisualNavigationGranularity::Document,
+            Some(RenderedVisualNavigationOrigin::from(origin)),
+            None,
+            None,
+            None,
+        )
+        .expect("document start query should run")
+        .expect("document start should resolve");
+    let last = snapshot
+        .document_target_for_visual_navigation(
+            MAIN_FILE,
+            start,
+            DocumentTargetDirection::Down,
+            DocumentVisualNavigationGranularity::Document,
+            Some(RenderedVisualNavigationOrigin::from(origin)),
+            None,
+            None,
+            None,
+        )
+        .expect("document end query should run")
+        .expect("document end should resolve");
+
+    assert_eq!(first.target.kind, DocumentTargetKind::Text);
+    assert_eq!(first.target.range.start.offset, first_start);
+    assert!(last.target.range.start.offset >= last_start);
+    assert!(last.position.page_index >= first.position.page_index);
 }
 
 #[test]
@@ -61,12 +166,13 @@ Final line with another long ending.\n";
         .expect("origin should have rendered geometry");
 
     let result = snapshot
-        .document_target_on_adjacent_visual_line(
+        .document_target_for_visual_navigation(
             MAIN_FILE,
             start,
             DocumentTargetDirection::Down,
+            DocumentVisualNavigationGranularity::Character,
             Some(RenderedVisualNavigationOrigin::from(origin)),
-            origin.x,
+            Some(origin.x),
             None,
             None,
         )
@@ -95,12 +201,13 @@ Second paragraph with another long ending.\n";
         .expect("origin should have rendered geometry");
 
     let result = snapshot
-        .document_target_on_adjacent_visual_line(
+        .document_target_for_visual_navigation(
             MAIN_FILE,
             start,
             DocumentTargetDirection::Down,
+            DocumentVisualNavigationGranularity::Character,
             Some(RenderedVisualNavigationOrigin::from(origin)),
-            origin.x,
+            Some(origin.x),
             None,
             None,
         )
@@ -132,12 +239,13 @@ Second page line.\n";
         .expect("origin should have rendered geometry");
 
     let result = snapshot
-        .document_target_on_adjacent_visual_line(
+        .document_target_for_visual_navigation(
             MAIN_FILE,
             start,
             DocumentTargetDirection::Down,
+            DocumentVisualNavigationGranularity::Character,
             Some(RenderedVisualNavigationOrigin::from(origin)),
-            origin.x,
+            Some(origin.x),
             None,
             None,
         )
@@ -166,12 +274,13 @@ Second visible line.\n";
         .expect("origin should have rendered geometry");
 
     let result = snapshot
-        .document_target_on_adjacent_visual_line(
+        .document_target_for_visual_navigation(
             MAIN_FILE,
             start,
             DocumentTargetDirection::Down,
+            DocumentVisualNavigationGranularity::Character,
             Some(RenderedVisualNavigationOrigin::from(origin)),
-            origin.x,
+            Some(origin.x),
             None,
             None,
         )
@@ -205,12 +314,13 @@ fn declines_visual_navigation_when_page_columns_require_a_flow_transition() {
         .expect("origin should have rendered geometry");
 
     let result = snapshot
-        .document_target_on_adjacent_visual_line(
+        .document_target_for_visual_navigation(
             MAIN_FILE,
             start,
             DocumentTargetDirection::Down,
+            DocumentVisualNavigationGranularity::Character,
             Some(RenderedVisualNavigationOrigin::from(origin)),
-            origin.x,
+            Some(origin.x),
             None,
             None,
         )
@@ -253,12 +363,13 @@ fn moves_across_pages_when_the_source_flow_is_adjacent() {
     };
 
     let result = snapshot
-        .document_target_on_adjacent_visual_line(
+        .document_target_for_visual_navigation(
             MAIN_FILE,
             *start,
             DocumentTargetDirection::Down,
+            DocumentVisualNavigationGranularity::Character,
             Some(RenderedVisualNavigationOrigin::from(*origin)),
-            origin.x,
+            Some(origin.x),
             None,
             None,
         )

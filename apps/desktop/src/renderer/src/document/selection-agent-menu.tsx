@@ -1,7 +1,5 @@
-import {
-  IconChevronDown,
-  IconSparkles
-} from '@tabler/icons-react'
+import IconChevronDown from '@tabler/icons-react/dist/esm/icons/IconChevronDown.mjs'
+import IconSparkles from '@tabler/icons-react/dist/esm/icons/IconSparkles.mjs'
 import type { DocumentContext } from '@tylina/document-intelligence'
 import {
   useEffect,

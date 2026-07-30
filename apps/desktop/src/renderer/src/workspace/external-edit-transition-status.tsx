@@ -1,4 +1,4 @@
-import { IconSparkles } from '@tabler/icons-react'
+import IconSparkles from '@tabler/icons-react/dist/esm/icons/IconSparkles.mjs'
 import type { JSX } from 'react'
 
 import { useI18n } from '../app/locale'

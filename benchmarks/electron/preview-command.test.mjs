@@ -18,6 +18,7 @@ test('passes the DevTools port directly to the Electron process', () => {
       'exec',
       'electron-vite',
       'preview',
+      '--skipBuild',
       '--',
       '--remote-debugging-port=43127',
       '/tmp/workspace/main.typ'
@@ -32,5 +33,6 @@ test('supports the real-window development mode', () => {
   })
 
   assert.equal(command.args.at(4), 'dev')
+  assert.equal(command.args.includes('--skipBuild'), false)
   assert.equal(command.args.at(-1), '--remote-debugging-port=43128')
 })

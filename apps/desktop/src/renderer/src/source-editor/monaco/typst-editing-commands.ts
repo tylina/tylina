@@ -2,6 +2,11 @@ import type { SourceCommandKind, SourceCommandPlan } from '@tylina/document-inte
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 
 import type { TylinaApi } from '../../../../shared/document-intelligence'
+import {
+  createLineIndentPlan,
+  createTabIndentPlan,
+  transformOffsetForSourceCommandEdits
+} from './tab-indent-plan'
 
 type PrepareSourceCommand = TylinaApi['documentIntelligence']['prepareSourceCommand']
 
@@ -170,14 +175,20 @@ export function registerTypstEditingCommands({
       label: 'Indent lines',
       keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.BracketRight],
       keybindingContext: '!suggestWidgetVisible',
-      run: () => runTrackedCommand('indentLines')
+      run: () => runTrackedCommand(
+        'indentLines',
+        (start, end) => createLineIndentPlan(model, start, end, true)
+      )
     }),
     editor.addAction({
       id: 'tylina.typst.outdent-lines',
       label: 'Outdent lines',
       keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.BracketLeft],
       keybindingContext: '!suggestWidgetVisible',
-      run: () => runTrackedCommand('outdentLines')
+      run: () => runTrackedCommand(
+        'outdentLines',
+        (start, end) => createLineIndentPlan(model, start, end, false)
+      )
     }),
     editor.onDidCompositionStart(() => {
       composing = true
@@ -233,7 +244,7 @@ export function registerTypstEditingCommands({
         const indent = !event.shiftKey
         void runTrackedCommand(
           indent ? 'indentList' : 'outdentList',
-          (start, end) => createFallbackTabIndentPlan(model, start, end, indent)
+          (start, end) => createTabIndentPlan(model, start, end, indent)
         )
         return
       }
@@ -319,97 +330,19 @@ export function applySourceCommandPlan(
   } else if (preservedStart !== null && preservedEnd !== null) {
     const collapsed = preservedStart === preservedEnd
     editor.setSelection(monaco.Selection.fromPositions(
-      model.getPositionAt(transformOffsetForEdits(
+      model.getPositionAt(transformOffsetForSourceCommandEdits(
         preservedStart,
         plan.edits,
         collapsed ? 'right' : 'left'
       )),
-      model.getPositionAt(transformOffsetForEdits(preservedEnd, plan.edits, 'right'))
+      model.getPositionAt(transformOffsetForSourceCommandEdits(
+        preservedEnd,
+        plan.edits,
+        'right'
+      ))
     ))
   }
   return true
-}
-
-function createFallbackTabIndentPlan(
-  model: monaco.editor.ITextModel,
-  startOffset: number,
-  endOffset: number,
-  indent: boolean
-): SourceCommandPlan | null {
-  const source = model.getValue()
-  if (startOffset < 0 || endOffset < startOffset || endOffset > source.length) return null
-  if (indent && startOffset === endOffset) {
-    const position = model.getPositionAt(startOffset)
-    const width = 2 - ((position.column - 1) % 2)
-    return {
-      edits: [{
-        startOffset,
-        endOffset,
-        replacement: ' '.repeat(width)
-      }],
-      selectionStartOffset: startOffset + width,
-      selectionEndOffset: startOffset + width
-    }
-  }
-
-  const startLine = model.getPositionAt(startOffset).lineNumber
-  const endPosition = model.getPositionAt(endOffset)
-  const endLine = endOffset > startOffset && endPosition.column === 1
-    ? Math.max(startLine, endPosition.lineNumber - 1)
-    : endPosition.lineNumber
-  const edits: SourceCommandPlan['edits'] = []
-  for (let lineNumber = startLine; lineNumber <= endLine; lineNumber += 1) {
-    const lineStart = model.getOffsetAt({ lineNumber, column: 1 })
-    if (indent) {
-      edits.push({ startOffset: lineStart, endOffset: lineStart, replacement: '  ' })
-      continue
-    }
-    const line = model.getLineContent(lineNumber)
-    const remove = line.startsWith('\t')
-      ? 1
-      : line.startsWith('  ')
-        ? 2
-        : line.startsWith(' ')
-          ? 1
-          : 0
-    if (remove > 0) {
-      edits.push({ startOffset: lineStart, endOffset: lineStart + remove, replacement: '' })
-    }
-  }
-  if (edits.length === 0) return null
-  const collapsed = startOffset === endOffset
-  return {
-    edits,
-    selectionStartOffset: transformOffsetForEdits(
-      startOffset,
-      edits,
-      collapsed ? 'right' : 'left'
-    ),
-    selectionEndOffset: transformOffsetForEdits(endOffset, edits, 'right')
-  }
-}
-
-function transformOffsetForEdits(
-  offset: number,
-  edits: SourceCommandPlan['edits'],
-  affinity: 'left' | 'right'
-): number {
-  let delta = 0
-  for (const edit of [...edits].sort((left, right) => left.startOffset - right.startOffset)) {
-    if (
-      offset < edit.startOffset ||
-      (offset === edit.startOffset && (affinity === 'left' || edit.endOffset > edit.startOffset))
-    ) break
-    if (offset <= edit.endOffset) {
-      return edit.startOffset + delta + (
-        offset === edit.endOffset
-          ? edit.replacement.length
-          : Math.min(offset - edit.startOffset, edit.replacement.length)
-      )
-    }
-    delta += edit.replacement.length - (edit.endOffset - edit.startOffset)
-  }
-  return offset + delta
 }
 
 function isSuggestWidgetVisible(editor: monaco.editor.IStandaloneCodeEditor): boolean {

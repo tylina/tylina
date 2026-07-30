@@ -1,12 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, DragEvent, JSX, KeyboardEvent } from 'react'
-import {
-  IconChevronDown,
-  IconChevronRight,
-  IconFileTypeTs,
-  IconGripVertical,
-  IconDots
-} from '@tabler/icons-react'
+import IconChevronDown from '@tabler/icons-react/dist/esm/icons/IconChevronDown.mjs'
+import IconChevronRight from '@tabler/icons-react/dist/esm/icons/IconChevronRight.mjs'
+import IconFileTypeTs from '@tabler/icons-react/dist/esm/icons/IconFileTypeTs.mjs'
+import IconGripVertical from '@tabler/icons-react/dist/esm/icons/IconGripVertical.mjs'
+import IconDots from '@tabler/icons-react/dist/esm/icons/IconDots.mjs'
 import type { DocumentNode, SourceRange } from '@tylina/document-intelligence'
 
 import { useI18n } from '../app/locale'

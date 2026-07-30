@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState, type JSX } from 'react'
-import {
-  IconCheck,
-  IconSitemap,
-  IconX
-} from '@tabler/icons-react'
+import IconCheck from '@tabler/icons-react/dist/esm/icons/IconCheck.mjs'
+import IconSitemap from '@tabler/icons-react/dist/esm/icons/IconSitemap.mjs'
+import IconX from '@tabler/icons-react/dist/esm/icons/IconX.mjs'
 
 import { useI18n } from '../app/locale'
 import { EditorToolPreviewPages } from '../editor-tools/preview-pages'

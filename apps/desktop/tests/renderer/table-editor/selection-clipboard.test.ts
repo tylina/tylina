@@ -1,8 +1,7 @@
 import { describe, expect, test } from 'vitest'
 
 import { createSourceRangeForSelection } from '../../../src/renderer/src/editor/state'
-import { readDocumentSelectionClipboardProjection } from '../../../src/renderer/src/editor/selection-clipboard-projection'
-import { registerSelectedTableClipboardProjection } from '../../../src/renderer/src/table-editor/selection-clipboard'
+import { createSelectedTableClipboardRange } from '../../../src/renderer/src/table-editor/selection-clipboard'
 
 describe('Selected table clipboard projection', () => {
   test('registers TSV only when the visible selection is the complete provider table range', () => {
@@ -33,18 +32,15 @@ describe('Selected table clipboard projection', () => {
       range: table
     }
 
-    registerSelectedTableClipboardProjection({
+    expect(createSelectedTableClipboardRange({
       inspection,
-      selectedRange: partial,
-      source
-    })
-    expect(readDocumentSelectionClipboardProjection(partial, 'A')).toBeNull()
+      selectedRange: partial
+    })).toBeNull()
 
-    registerSelectedTableClipboardProjection({
+    const selected = createSelectedTableClipboardRange({
       inspection,
-      selectedRange: table,
-      source
+      selectedRange: table
     })
-    expect(readDocumentSelectionClipboardProjection(table, source)).toBe('A\tB')
+    expect(selected?.clipboardText).toBe('A\tB')
   })
 })

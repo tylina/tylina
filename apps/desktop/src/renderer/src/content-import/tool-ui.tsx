@@ -7,15 +7,13 @@ import {
   type JSX,
   type MutableRefObject
 } from 'react'
-import {
-  IconClipboardText,
-  IconFileImport,
-  IconFileText,
-  IconFolderOpen,
-  IconMath,
-  IconPlus,
-  IconX
-} from '@tabler/icons-react'
+import IconClipboardText from '@tabler/icons-react/dist/esm/icons/IconClipboardText.mjs'
+import IconFileImport from '@tabler/icons-react/dist/esm/icons/IconFileImport.mjs'
+import IconFileText from '@tabler/icons-react/dist/esm/icons/IconFileText.mjs'
+import IconFolderOpen from '@tabler/icons-react/dist/esm/icons/IconFolderOpen.mjs'
+import IconMath from '@tabler/icons-react/dist/esm/icons/IconMath.mjs'
+import IconPlus from '@tabler/icons-react/dist/esm/icons/IconPlus.mjs'
+import IconX from '@tabler/icons-react/dist/esm/icons/IconX.mjs'
 import type { ContentInputFormat, MathConversionMode } from '@tylina/document-intelligence'
 import type {
   RenderedSvgPage,

@@ -58,4 +58,22 @@ describe('content import model', () => {
       preferHtml: false
     })).toBe('tex')
   })
+
+  test('falls back to the first validated candidate when plain is unavailable', () => {
+    const candidates = {
+      plain: null,
+      markdown: '= Safe',
+      typst: null,
+      html: null,
+      tex: null
+    }
+
+    expect(resolvePreferredContentFormat({
+      plan,
+      candidates,
+      formatHint: 'typst',
+      codeEditor: false,
+      preferHtml: false
+    })).toBe('markdown')
+  })
 })

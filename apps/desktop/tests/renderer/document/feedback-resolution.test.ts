@@ -171,4 +171,60 @@ describe('document collapsed source feedback resolution', () => {
     )
   })
 
+  test('reuses the exact provider target that established the current caret', async () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath: '/workspace/main.typ',
+      files: { '/workspace/main.typ': 'Alpha\n' }
+    })
+    const offset = 2
+    const target = {
+      kind: 'text' as const,
+      range: {
+        filePath: workspace.mainFilePath,
+        start: {
+          path: workspace.mainFilePath,
+          line: 0,
+          column: offset,
+          offset
+        },
+        end: {
+          path: workspace.mainFilePath,
+          line: 0,
+          column: offset,
+          offset
+        }
+      }
+    }
+    const provider = {
+      documentTargetForSourceOffset: vi.fn(),
+      renderedPositionsForSourceOffset: vi.fn(async () => [{
+        pageIndex: 0,
+        x: 20,
+        y: 24,
+        height: 12,
+        kind: 'text' as const
+      }])
+    } satisfies DocumentCollapsedSourceFeedbackProvider
+
+    await expect(resolveDocumentCollapsedSourceFeedback({
+      documentIntelligence: provider,
+      workspace,
+      filePath: workspace.mainFilePath,
+      offset,
+      targetHint: {
+        workspaceRootPath: workspace.rootPath,
+        sourceRevision: workspace.sourceRevision,
+        filePath: workspace.mainFilePath,
+        offset,
+        target
+      }
+    })).resolves.toMatchObject({
+      kind: 'positions',
+      target
+    })
+    expect(provider.documentTargetForSourceOffset).not.toHaveBeenCalled()
+    expect(provider.renderedPositionsForSourceOffset).toHaveBeenCalledOnce()
+  })
+
 })

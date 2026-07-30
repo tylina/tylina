@@ -266,7 +266,7 @@ describe('source lens document targets', () => {
     })
   })
 
-  test('keeps an invisible source trailing newline as replacement suffix', () => {
+  test('edits the exact provider-owned invisible range without hiding source suffixes', () => {
     const source = '#let x = 0\n== 标题\n'
     const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
       {
@@ -296,13 +296,12 @@ describe('source lens document targets', () => {
 
     const draft = createInvisibleSourceTargetSourceLensDraft(invisibleTarget)
     expect(draft).toMatchObject({
-      value: '#let x = 0',
-      originalValue: '#let x = 0',
-      replacementSuffix: '\n',
+      value: '#let x = 0\n',
+      originalValue: '#let x = 0\n',
       triggerKind: 'invisible-source'
     })
 
-    const editedDraft = draft && { ...draft, value: '#let x = 1' }
+    const editedDraft = draft && { ...draft, value: '#let x = 1\n' }
     const previewed = editedDraft
       ? applySourceLensPreviewDraft(invisibleTarget, {
           sessionId: 1,

@@ -4,7 +4,8 @@ import {
   nextDocumentWordBoundaryOffset,
   nextSourceOffset,
   previousDocumentWordBoundaryOffset,
-  previousSourceOffset
+  previousSourceOffset,
+  removeLastSourceGrapheme
 } from '../../../src/renderer/src/editor/source-text'
 
 describe('Document source character boundaries', () => {
@@ -18,6 +19,12 @@ describe('Document source character boundaries', () => {
 
     expect(nextSourceOffset(source, 0)).toBe(grapheme.length)
     expect(previousSourceOffset(source, grapheme.length)).toBe(0)
+  })
+
+  test('removes one complete trailing grapheme from transient input', () => {
+    expect(removeLastSourceGrapheme('A👨‍👩‍👧‍👦')).toBe('A')
+    expect(removeLastSourceGrapheme('Ae\u0301')).toBe('A')
+    expect(removeLastSourceGrapheme('')).toBe('')
   })
 
   test.each([

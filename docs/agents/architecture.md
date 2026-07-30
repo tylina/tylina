@@ -487,11 +487,41 @@ input intent
 
 这不是时间延迟式 debounce。中间 compile request 可以合并，中间用户编辑不能合并丢失。
 
-Compile request identity 只使用 workspace identity、canonical revision、transient session 与递增 draft revision。
-不能把整份 draft source 或 workspace files 序列化进调度 key。
+Document navigation、selection、deletion 与依赖它们的 Enter/结构动作使用同一个 intent FIFO。
+平台事件内先捕获普通字符、clipboard payload 与完整 IME session；
+前序 target 失败只取消依赖其结果的结构 intent，不能连带丢弃已捕获的普通输入。
+前序 intent 建立 trigger Lens 时，带文本 payload 的后续 intent 转交 Lens draft。
+Trigger Lens 等待 exact anchor 时持有独立的 transient value、selection 和 undo/redo，
+并继续接收 navigation、Unicode deletion、Enter 与 native clipboard event。
+显式 rich/Markdown paste 使用 trigger-session action queue；
+只有对应 Lens、Source surface 或 Document fallback 挂载后才捕获真实 target，取消和 stale transition 清空队列。
+Monaco 挂载后通过公开 edit API 把该输入建立为 Lens-local history，不能把它变成无历史 baseline。
+Escape 才取消尚未执行的队列 intent。
 
-Document 删除是唯一的提交前 compile gate：renderer 先把 exact removal 投影到 transient workspace，sidecar 只返回 valid/error，不生成 SVG；
-valid 后再把同一 range 同步提交给 repository。其它普通输入仍先写 canonical source，不能套用这条 gate。
+Compile request identity 只使用 workspace identity、canonical revision、transient session、
+递增 draft revision 与 provider-confirmed projection identity。
+不能把整份 draft source 或 workspace files 序列化进调度 key。
+诊断和测试快照必须同时暴露 active compile input variant。
+Canonical input 的 preview revision 与 canonical revision 相同；
+Lens、composition、inline markup source、anchor 等 compile-only workspace 使用 canonical revision 加一。
+Stale preview 检查必须同时匹配 variant、revision 与新的 render generation，
+不能把 compile-only revision 误报成超前 canonical artifact。
+
+Document 删除、非折叠 text replacement 与 provider 规划后的 Document paste 使用提交前 compile gate：
+renderer 把 exact candidate 投影到 transient workspace，
+sidecar 只返回 valid/error，不生成 SVG；
+valid 后再把同一 range/replacement 作为一次 history edit 提交给 repository。
+折叠 text caret 的普通输入仍先写 canonical source，不能套用这条 gate。
+replacement session 必须绑定 workspace、file、source revision、exact range 与递增 request id；
+后续输入更新候选时，旧校验结果只能丢弃，不能覆盖新候选或跟随新 caret。
+Smart paste 的 plain/Markdown/Typst/HTML/TeX source 候选分别经过 provider planning 与 workspace validation。
+单个备选失败时只移除该候选，再从已验证候选中解析格式偏好；
+只有全部候选失败时才拒绝整次 paste。
+
+Document IME preedit 暂停 inline markup source projection 时，
+composition patch 保留原 projection identity。
+取消恢复原 projection；commit 用 exact repository edit 在同一 state transition 中重基 projection，
+不能先发布 canonical compile input、再靠异步 target query 恢复 projection。
 
 `prepareSourceEdit` 与 `prepareSourceCommand` 属于 input planning lane，
 使用独立的长期 sidecar transport，不能排在 compile/provider query 后面。
@@ -511,7 +541,10 @@ valid 后再把同一 range 同步提交给 repository。其它普通输入仍�
 sidecar suite 测真实长期编译与 provider query；
 renderer suite 用真实 sidecar 隔离增量 SVG DOM phases，并用合成大目录测 workspace/LSP/sidebar model；
 Electron suite 用真实窗口验收输入、paste、Chromium IME composition、反馈和 viewport。
-Paste 必须校验一次 canonical revision 与 exact selected range；
+Source、Prefix、Lens 与 Import Content paste 必须校验一次 canonical revision 与 exact selected range。
+Document 普通异步 paste 必须跟踪原始逻辑 source boundary，
+在等待期间有同步 Document edit 时用最新 canonical snapshot 重新规划；
+它不能跟随后来 caret，无法安全跟踪的重叠 edit 或 owner 变化必须拒绝。
 IME preedit 不得推进 canonical revision，commit 必须只推进一次。
 Slides 必须连续跨页发送方向键并验证 range 变化与输入焦点；
 Symbol Palette 必须测真实资源加载、连续 canonical insertion 与 matching preview。
@@ -679,7 +712,10 @@ Markdown heading 默认不生成自动 label。
 规范化结果在返回 paste candidate 前由与 Tinymist 锁定到同一 revision 的 typstyle-core 按 Tinymist 默认 2 空格、120 列、不开启 prose wrap 的配置格式化。
 只有原生写法无法被 Typst parser 接受时才保留有效且自包含的函数式 source，不能用字符串或正则替换函数名、括号或推测缩进结构。
 
-Document smart paste 由一次解析产生 plain/Markdown/Typst/HTML/TeX 候选，先原子插入默认候选并选中完整范围；
+Document smart paste 由一次解析产生 plain/Markdown/Typst/HTML/TeX 候选，
+先原子插入默认候选并选中完整范围；
+若等待转换期间已有更新的同步 selection/input，
+插入保留该更新状态并关闭格式切换资格，不能把 selection 拉回旧 paste；
 临时格式选择器只在 exact file/revision/range/source 仍匹配时替换同一选区，任一 caret、selection、surface 或 source 变化立即关闭。
 File → Import Content 复用同一候选模型，但每个获准的原始 clipboard text MIME 或导入文件是独立 Source tab；
 Source tabs 只展示这次 clipboard 真实提供的获准 representations，不伪造空 MIME。
@@ -694,8 +730,10 @@ Preview 默认把候选投影到捕获时的 canonical workspace snapshot；用�
 renderer 只能使用该值，不能从 replacement 裁剪、匹配或猜测候选。
 两者都调用真实 Typst compile、保留同一 workspace resources 且不写 canonical source，空白预览不能改变最终 insertion target 或 transaction。
 只有当前 generation 编译成功才允许插入；取消、stale 或失败时清理工具下载但尚未提交的资源。Source/Prefix/Lens 的普通 paste 只取 Typst MIME 或 `text/plain`。
-Document paste/cut 走 `DocumentSourceCommands`，Source/Prefix 走 active stable Monaco model，Lens 走 transient model；
-任何异步转换都必须捕获 source/range/model snapshot，拒绝把结果改投新 caret。
+Document paste/cut 走 `DocumentSourceCommands`，Source/Prefix 走 active stable Monaco model，
+Lens 走 transient model。
+任何异步转换都必须捕获 exact model snapshot 或 tracked logical boundary，
+拒绝把结果改投新 caret。
 
 Import Content 打开时若没有可捕获的 Document caret/selection 或有效的 Source/Prefix Monaco selection，确定性回退为主文件当时的 EOF 折叠范围
 `[source.length, source.length)`；提交只在该位置插入候选，绝不能用候选替换整份文件。该回退仍捕获 exact source revision/source，并遵循同样的 stale rejection。

@@ -1,23 +1,21 @@
-import {
-  IconAdjustmentsHorizontal,
-  IconAlertTriangle,
-  IconBox,
-  IconBraces,
-  IconCodeDots,
-  IconFileArrowRight,
-  IconFileImport,
-  IconHeading,
-  IconList,
-  IconListNumbers,
-  IconMath,
-  IconMessageCode,
-  IconPhoto,
-  IconPilcrow,
-  IconQuote,
-  IconTable,
-  IconVariable,
-  IconVocabulary
-} from '@tabler/icons-react'
+import IconAdjustmentsHorizontal from '@tabler/icons-react/dist/esm/icons/IconAdjustmentsHorizontal.mjs'
+import IconAlertTriangle from '@tabler/icons-react/dist/esm/icons/IconAlertTriangle.mjs'
+import IconBox from '@tabler/icons-react/dist/esm/icons/IconBox.mjs'
+import IconBraces from '@tabler/icons-react/dist/esm/icons/IconBraces.mjs'
+import IconCodeDots from '@tabler/icons-react/dist/esm/icons/IconCodeDots.mjs'
+import IconFileArrowRight from '@tabler/icons-react/dist/esm/icons/IconFileArrowRight.mjs'
+import IconFileImport from '@tabler/icons-react/dist/esm/icons/IconFileImport.mjs'
+import IconHeading from '@tabler/icons-react/dist/esm/icons/IconHeading.mjs'
+import IconList from '@tabler/icons-react/dist/esm/icons/IconList.mjs'
+import IconListNumbers from '@tabler/icons-react/dist/esm/icons/IconListNumbers.mjs'
+import IconMath from '@tabler/icons-react/dist/esm/icons/IconMath.mjs'
+import IconMessageCode from '@tabler/icons-react/dist/esm/icons/IconMessageCode.mjs'
+import IconPhoto from '@tabler/icons-react/dist/esm/icons/IconPhoto.mjs'
+import IconPilcrow from '@tabler/icons-react/dist/esm/icons/IconPilcrow.mjs'
+import IconQuote from '@tabler/icons-react/dist/esm/icons/IconQuote.mjs'
+import IconTable from '@tabler/icons-react/dist/esm/icons/IconTable.mjs'
+import IconVariable from '@tabler/icons-react/dist/esm/icons/IconVariable.mjs'
+import IconVocabulary from '@tabler/icons-react/dist/esm/icons/IconVocabulary.mjs'
 import type { DocumentNode, SourceRange } from '@tylina/document-intelligence'
 
 import { createWorkspacePathBasename } from '../../../shared/workspace-path'

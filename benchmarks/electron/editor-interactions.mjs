@@ -137,6 +137,27 @@ export async function restorePointerDragSelection(client, {
       `Pointer selection moved the caret from ${baseCaretOffset} to ${caretOffset}`
     )
   }
+  await waitForCdpValue(
+    client,
+    `(() => {
+      const detail = window.__tylinaBenchmark.events.at(-1)?.detail
+      const range = detail?.selectedSourceRange
+      const caret = document.querySelector(
+        '[data-testid="source-caret"][data-primary="true"]'
+      )
+      return Boolean(
+        range &&
+        range.start.offset === ${baseCaretOffset} &&
+        range.end.offset === ${baseCaretOffset} &&
+        detail.selectedRenderedPositions.length > 0 &&
+        caret?.dataset.mappingPending !== 'true'
+      )
+    })()`,
+    {
+      timeoutMs: 3_000,
+      description: 'settled rendered caret after pointer selection restoration'
+    }
+  )
 }
 
 export function createPointerDragLatency({

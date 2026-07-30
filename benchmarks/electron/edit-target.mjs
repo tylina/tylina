@@ -125,6 +125,26 @@ export async function focusCurrentDocumentEditTarget(client) {
   )
 }
 
+export async function verifyCompileInputVariant(client, expectedVariant) {
+  await waitForCdpValue(
+    client,
+    `(() => {
+      const detail = window.__tylinaBenchmark.events.at(-1)?.detail
+      return (
+        detail?.compileStatus === 'success' &&
+        detail.compileInputVariant === ${JSON.stringify(expectedVariant)} &&
+        detail.previewSourceRevision ===
+          detail.sourceRevision +
+            (detail.compileInputVariant === 'canonical' ? 0 : 1)
+      )
+    })()`,
+    {
+      timeoutMs: 15_000,
+      description: `${expectedVariant} compile input`
+    }
+  )
+}
+
 async function clickAndReadRange(client, point) {
   const previousEventCount = await evaluateCdp(
     client,

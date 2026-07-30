@@ -536,6 +536,45 @@ fn line_indent_moves_a_line_start_caret_after_the_new_indentation() {
 }
 
 #[test]
+fn raw_code_rejects_list_indent_but_accepts_exact_source_line_indent() {
+    let source = "```typ\n  let value = 1\n\tshow(value)\n```\n";
+    let content_start = source.find("let value").unwrap();
+    let content_end = source.find("\n```").unwrap();
+
+    assert!(
+        prepare_source_command(
+            source,
+            content_start,
+            content_start,
+            SourceCommandKind::IndentList,
+        )
+        .unwrap()
+        .is_none()
+    );
+
+    let indent = prepare_source_command(
+        source,
+        content_start,
+        content_end,
+        SourceCommandKind::IndentLines,
+    )
+    .unwrap()
+    .unwrap();
+    let indented = "```typ\n    let value = 1\n  \tshow(value)\n```\n";
+    assert_eq!(apply(source, &indent), indented);
+
+    let outdent = prepare_source_command(
+        indented,
+        indented.find("let value").unwrap(),
+        indented.find("\n```").unwrap(),
+        SourceCommandKind::OutdentLines,
+    )
+    .unwrap()
+    .unwrap();
+    assert_eq!(apply(indented, &outdent), source);
+}
+
+#[test]
 fn list_indentation_renumbers_only_the_affected_ordered_list_tree() {
     let source = "1. first\n2. second\n3. third";
     let second = source.find("second").unwrap();

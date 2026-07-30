@@ -5,7 +5,6 @@ import {
   applyDocumentDragSelection,
   applyDocumentDoubleClickSelection,
   applyDocumentBlankPointPlaceholderAnchor,
-  applyDocumentShiftClickSelection,
   applyDocumentCaretMove,
   applyDocumentStructureSelectionRange,
   applyDocumentTargetMoveIntent,
@@ -55,7 +54,6 @@ import {
   applySelectionLadderExpansion,
   applySelectionLadderShrink,
   setEditorMode,
-  shouldRenderDocumentSourceSelectionRange,
   switchEditorWorkspaceMainFile,
 } from '../../../../src/renderer/src/editor/state'
 import type { EditorState } from '../../../../src/renderer/src/editor/state'
@@ -73,6 +71,7 @@ describe('desktop editor preview rendering state', () => {
       compileStatus: 'scaffold',
       compileError: null,
       previewKind: 'scaffold',
+      compileInputVariant: 'canonical',
       renderGeneration: 1,
       sourceRevision: 0,
       previewRenderGeneration: 1,
@@ -96,7 +95,6 @@ describe('desktop editor preview rendering state', () => {
 
     expect(state.compileStatus).toBe('first-render-pending')
     expect(state.preview.kind).toBe('loading')
-    expect(state.preview.lines).toEqual([])
     expect(state.preview.svgPages).toEqual([])
     expect(createTestModeSnapshot(state)).toEqual({
       activeMode: 'document',
@@ -104,6 +102,7 @@ describe('desktop editor preview rendering state', () => {
       compileStatus: 'first-render-pending',
       compileError: null,
       previewKind: 'loading',
+      compileInputVariant: 'canonical',
       renderGeneration: 0,
       sourceRevision: 0,
       previewRenderGeneration: 0,
@@ -123,7 +122,6 @@ describe('desktop editor preview rendering state', () => {
     expect(compiling.compileStatus).toBe('first-render-pending')
     expect(compiling.compileError).toBeNull()
     expect(compiling.preview.kind).toBe('loading')
-    expect(compiling.preview.lines).toEqual([])
     expect(compiling.preview.svgPages).toEqual([])
   })
 
@@ -134,7 +132,6 @@ describe('desktop editor preview rendering state', () => {
     expect(failed.compileStatus).toBe('first-render-failed')
     expect(failed.compileError).toBe('missing package')
     expect(failed.preview.kind).toBe('loading')
-    expect(failed.preview.lines).toEqual([])
     expect(failed.preview.svgPages).toEqual([])
     expect(createTestModeSnapshot(failed)).toMatchObject({
       compileStatus: 'first-render-failed',

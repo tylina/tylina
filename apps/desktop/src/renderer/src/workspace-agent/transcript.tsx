@@ -1,19 +1,17 @@
-import {
-  IconArrowsMove,
-  IconBrain,
-  IconCheck,
-  IconChevronDown,
-  IconFilePencil,
-  IconFileSearch,
-  IconHistory,
-  IconSearch,
-  IconShieldCheck,
-  IconSwitchHorizontal,
-  IconTerminal2,
-  IconTool,
-  IconTrash,
-  IconWorld
-} from '@tabler/icons-react'
+import IconArrowsMove from '@tabler/icons-react/dist/esm/icons/IconArrowsMove.mjs'
+import IconBrain from '@tabler/icons-react/dist/esm/icons/IconBrain.mjs'
+import IconCheck from '@tabler/icons-react/dist/esm/icons/IconCheck.mjs'
+import IconChevronDown from '@tabler/icons-react/dist/esm/icons/IconChevronDown.mjs'
+import IconFilePencil from '@tabler/icons-react/dist/esm/icons/IconFilePencil.mjs'
+import IconFileSearch from '@tabler/icons-react/dist/esm/icons/IconFileSearch.mjs'
+import IconHistory from '@tabler/icons-react/dist/esm/icons/IconHistory.mjs'
+import IconSearch from '@tabler/icons-react/dist/esm/icons/IconSearch.mjs'
+import IconShieldCheck from '@tabler/icons-react/dist/esm/icons/IconShieldCheck.mjs'
+import IconSwitchHorizontal from '@tabler/icons-react/dist/esm/icons/IconSwitchHorizontal.mjs'
+import IconTerminal2 from '@tabler/icons-react/dist/esm/icons/IconTerminal2.mjs'
+import IconTool from '@tabler/icons-react/dist/esm/icons/IconTool.mjs'
+import IconTrash from '@tabler/icons-react/dist/esm/icons/IconTrash.mjs'
+import IconWorld from '@tabler/icons-react/dist/esm/icons/IconWorld.mjs'
 import { useMemo, type JSX } from 'react'
 
 import { createWorkspacePathBasename } from '../../../shared/workspace-path'

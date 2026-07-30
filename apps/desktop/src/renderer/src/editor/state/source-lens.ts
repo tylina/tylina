@@ -12,11 +12,13 @@ export function applySourceLensPreviewDraft(
   {
     sessionId,
     range,
+    editRange = range,
     replacement,
     retainedSelectionRange
   }: {
     sessionId: number
     range: SourceRange
+    editRange?: SourceRange
     replacement: string
     retainedSelectionRange?: SourceRange
   }
@@ -39,7 +41,7 @@ export function applySourceLensPreviewDraft(
   const selection = createSourceSelectionForRange({
     source: originalSource,
     mainFilePath: filePath,
-    selectedSourceRange: range
+    selectedSourceRange: editRange
   })
 
   if (!selection) {
@@ -67,6 +69,7 @@ export function applySourceLensPreviewDraft(
         ...activePatch,
         draftRevision: activePatch.draftRevision + 1,
         draftSource: nextSource,
+        editRange,
         selectedSourceRange
       }
     : {
@@ -77,6 +80,7 @@ export function applySourceLensPreviewDraft(
         originalSource,
         draftSource: nextSource,
         sourceRange: range,
+        editRange,
         selectedSourceRange,
         originalSelectedRenderedPositions: state.selectedRenderedPositions.map((position) => ({
           ...position
@@ -92,6 +96,7 @@ export function applySourceLensPreviewDraft(
     sourceComposition: null,
     documentNodeDragPreview: null,
     documentComposition: null,
+    documentInlineMarkupProjection: null,
     documentAnchor: null,
     compileStatus: 'compiling',
     compileError: null,

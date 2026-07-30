@@ -1,15 +1,15 @@
 use super::*;
 
 #[test]
-fn exposes_inline_pairs_as_provider_confirmed_targets() {
+fn exposes_complete_inline_markup_boundaries() {
     let source = "_emph_ *strong* `raw`\n";
     let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
     let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
 
     for (expression, content, expected_kind) in [
-        ("_emph_", "emph", DocumentPairedTargetKind::Emph),
-        ("*strong*", "strong", DocumentPairedTargetKind::Strong),
-        ("`raw`", "raw", DocumentPairedTargetKind::Raw),
+        ("_emph_", "emph", DocumentInlineMarkupKind::Emph),
+        ("*strong*", "strong", DocumentInlineMarkupKind::Strong),
+        ("`raw`", "raw", DocumentInlineMarkupKind::Raw),
     ] {
         let pair_start = source.find(expression).expect("fixture has paired target");
         let pair_end = pair_start + expression.len();
@@ -33,22 +33,59 @@ fn exposes_inline_pairs_as_provider_confirmed_targets() {
             )
             .expect("paired target inspection should run")
             .expect("paired target should resolve");
-        let paired = target.paired.expect("target should expose paired metadata");
+        let markup = target
+            .inline_markups
+            .first()
+            .expect("target should expose inline markup metadata");
 
         assert_eq!(target.range.start.offset, pair_start);
         assert_eq!(target.range.end.offset, pair_end);
-        assert_eq!(paired.kind, expected_kind);
-        assert_eq!(paired.content_range.start.offset, content_start);
-        assert_eq!(paired.content_range.end.offset, content_end);
+        assert_eq!(markup.kind, expected_kind);
+        assert_eq!(markup.range.start.offset, pair_start);
+        assert_eq!(markup.range.end.offset, pair_end);
+        assert_eq!(markup.opening_marker_range.start.offset, pair_start);
+        assert_eq!(markup.opening_marker_range.end.offset, content_start);
+        assert_eq!(markup.content_range.start.offset, content_start);
+        assert_eq!(markup.content_range.end.offset, content_end);
+        assert_eq!(markup.closing_marker_range.start.offset, content_end);
+        assert_eq!(markup.closing_marker_range.end.offset, pair_end);
     }
+}
+
+#[test]
+fn exposes_nested_inline_markup_from_innermost_to_outermost() {
+    let source = "*_both_*";
+    let content_start = source.find("both").expect("fixture has nested content");
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let target = snapshot
+        .document_target_for_source_offset(MAIN_FILE, content_start + 2)
+        .expect("nested inline markup query should run")
+        .expect("nested text should resolve");
+
+    assert_eq!(target.kind, DocumentTargetKind::Text);
+    assert_eq!(target.inline_markups.len(), 2);
+    assert_eq!(
+        target.inline_markups[0].kind,
+        DocumentInlineMarkupKind::Emph
+    );
+    assert_eq!(target.inline_markups[0].range.start.offset, 1);
+    assert_eq!(target.inline_markups[0].range.end.offset, source.len() - 1);
+    assert_eq!(
+        target.inline_markups[1].kind,
+        DocumentInlineMarkupKind::Strong
+    );
+    assert_eq!(target.inline_markups[1].range.start.offset, 0);
+    assert_eq!(target.inline_markups[1].range.end.offset, source.len());
 }
 
 #[test]
 fn inspects_a_collapsed_caret_at_an_inline_pair_content_end() {
     for (expression, expected_kind, exit_text_input_planning) in [
-        ("_emph_", DocumentPairedTargetKind::Emph, true),
-        ("*strong*", DocumentPairedTargetKind::Strong, true),
-        ("`raw`", DocumentPairedTargetKind::Raw, false),
+        ("_emph_", DocumentInlineMarkupKind::Emph, true),
+        ("*strong*", DocumentInlineMarkupKind::Strong, true),
+        ("`raw`", DocumentInlineMarkupKind::Raw, false),
     ] {
         let source = format!("{expression}\n");
         let content_end = expression.len() - 1;
@@ -70,13 +107,16 @@ fn inspects_a_collapsed_caret_at_an_inline_pair_content_end() {
             )
             .expect("paired target inspection should run")
             .expect("content-end caret should resolve its enclosing pair");
-        let paired = target.paired.expect("target should expose paired metadata");
+        let markup = target
+            .inline_markups
+            .first()
+            .expect("target should expose inline markup metadata");
 
         assert_eq!(target.range.start.offset, 0);
         assert_eq!(target.range.end.offset, expression.len());
-        assert_eq!(paired.kind, expected_kind);
-        assert_eq!(paired.content_range.end.offset, content_end);
-        assert_eq!(paired.exit_text_input_planning, exit_text_input_planning);
+        assert_eq!(markup.kind, expected_kind);
+        assert_eq!(markup.content_range.end.offset, content_end);
+        assert_eq!(markup.exit_text_input_planning, exit_text_input_planning);
     }
 }
 
@@ -100,7 +140,7 @@ fn moves_a_caret_after_an_inline_pair_back_inside_the_closing_marker() {
 }
 
 #[test]
-fn resolves_inline_style_content_edges_as_complete_navigation_targets() {
+fn reveals_inline_markup_while_crossing_its_content_edges() {
     for expression in ["_emph_", "*strong*", "`raw`"] {
         let source = format!("{expression}\n");
         let content_start = 1;
@@ -129,12 +169,15 @@ fn resolves_inline_style_content_edges_as_complete_navigation_targets() {
                         intent: None,
                     }),
                 )
-                .expect("paired boundary navigation query should run")
-                .expect("paired boundary should select the complete pair");
+                .expect("inline markup boundary navigation query should run")
+                .expect("inline markup boundary should stay text-editable");
 
-            assert_eq!(target.range.start.offset, 0);
-            assert_eq!(target.range.end.offset, expression.len());
-            assert!(target.paired.is_some());
+            assert_eq!(target.kind, DocumentTargetKind::Text);
+            assert_eq!(target.range.start.offset, candidate);
+            assert_eq!(target.range.end.offset, candidate);
+            assert_eq!(target.inline_markups.len(), 1);
+            assert_eq!(target.inline_markups[0].range.start.offset, 0);
+            assert_eq!(target.inline_markups[0].range.end.offset, expression.len());
         }
     }
 }
@@ -167,7 +210,7 @@ fn leaves_a_selected_inline_style_pair_instead_of_reentering_its_text_end() {
 }
 
 #[test]
-fn resolves_empty_inline_pairs_as_atomic_deletion_targets() {
+fn deletes_only_the_explicit_opening_marker_of_an_empty_inline_markup() {
     for expression in ["**", "__", "``"] {
         let source = format!("{expression}\n");
         let caret = 1;
@@ -187,21 +230,20 @@ fn resolves_empty_inline_pairs_as_atomic_deletion_targets() {
                     intent: Some(DocumentTargetIntent::Delete),
                 }),
             )
-            .expect("empty pair deletion query should run")
-            .expect("empty pair should resolve atomically");
-        let paired = target
-            .paired
-            .expect("empty pair should expose paired metadata");
+            .expect("empty inline markup deletion query should run")
+            .expect("opening marker should resolve exactly");
 
+        assert_eq!(target.kind, DocumentTargetKind::Text);
         assert_eq!(target.range.start.offset, 0);
-        assert_eq!(target.range.end.offset, expression.len());
-        assert_eq!(paired.content_range.start.offset, caret);
-        assert_eq!(paired.content_range.end.offset, caret);
+        assert_eq!(target.range.end.offset, caret);
+        assert_eq!(target.inline_markups.len(), 1);
+        assert_eq!(target.inline_markups[0].content_range.start.offset, caret);
+        assert_eq!(target.inline_markups[0].content_range.end.offset, caret);
     }
 }
 
 #[test]
-fn resolves_backspace_that_would_empty_an_inline_pair_as_an_atomic_target() {
+fn deletes_the_complete_inline_pair_when_its_last_content_character_is_removed() {
     for expression in ["*t*", "_t_", "`t`", "*中*", "_中_", "`中`"] {
         let source = format!("{expression}\n");
         let pair_end = expression.len();
@@ -227,13 +269,46 @@ fn resolves_backspace_that_would_empty_an_inline_pair_as_an_atomic_target() {
                     intent: Some(DocumentTargetIntent::Delete),
                 }),
             )
-            .expect("single-content pair deletion query should run")
-            .expect("deleting the final content character should resolve the complete pair");
+            .expect("single-content inline markup deletion query should run")
+            .expect("the final content character should resolve the complete pair");
 
+        assert_eq!(target.kind, DocumentTargetKind::Text);
         assert_eq!(target.range.start.offset, 0);
         assert_eq!(target.range.end.offset, pair_end);
-        assert!(target.paired.is_some());
+        assert_eq!(target.inline_markups.len(), 1);
+        assert_eq!(target.inline_markups[0].range.end.offset, pair_end);
     }
+}
+
+#[test]
+fn deletes_emptying_nested_inline_wrappers_as_one_pair_chain() {
+    let source = "*_中_*\n";
+    let content_start = source.find('中').expect("nested content");
+    let content_end = content_start + '中'.len_utf8();
+    let workspace =
+        MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source.to_owned());
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let target = snapshot
+        .document_target_for_source_offset_with_context(
+            MAIN_FILE,
+            content_start,
+            Some(DocumentTargetContext {
+                selected_start_offset: content_end,
+                selected_end_offset: content_end,
+                origin_start_offset: None,
+                origin_end_offset: None,
+                direction: DocumentTargetDirection::Left,
+                intent: Some(DocumentTargetIntent::Delete),
+            }),
+        )
+        .expect("nested deletion query should run")
+        .expect("nested pair chain should resolve");
+
+    assert_eq!(target.kind, DocumentTargetKind::Text);
+    assert_eq!(target.range.start.offset, 0);
+    assert_eq!(target.range.end.offset, source.trim_end().len());
+    assert_eq!(target.inline_markups.len(), 1);
 }
 
 #[test]
@@ -244,9 +319,9 @@ fn resolves_adjacent_inline_pairs_as_independent_backspace_targets() {
     let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
 
     for (start, end, kind) in [
-        (0, 3, DocumentPairedTargetKind::Strong),
-        (3, 6, DocumentPairedTargetKind::Emph),
-        (6, 9, DocumentPairedTargetKind::Raw),
+        (0, 3, DocumentInlineMarkupKind::Strong),
+        (3, 6, DocumentInlineMarkupKind::Emph),
+        (6, 9, DocumentInlineMarkupKind::Raw),
     ] {
         let target = snapshot
             .document_target_for_source_offset_with_context(
@@ -266,7 +341,14 @@ fn resolves_adjacent_inline_pairs_as_independent_backspace_targets() {
 
         assert_eq!(target.range.start.offset, start);
         assert_eq!(target.range.end.offset, end);
-        assert_eq!(target.paired.expect("inline pair metadata").kind, kind);
+        assert_eq!(
+            target
+                .inline_markups
+                .first()
+                .expect("inline markup metadata")
+                .kind,
+            kind
+        );
     }
 }
 
@@ -302,7 +384,7 @@ fn keeps_backspace_inside_a_multi_character_inline_pair_as_text_deletion() {
 }
 
 #[test]
-fn protects_nonempty_inline_style_delimiters_at_content_edges() {
+fn exposes_nonempty_inline_style_markers_as_exact_deletion_targets() {
     for expression in ["_emph_", "*strong*", "`raw`"] {
         let source = format!("{expression}\n");
         let content_start = 1;
@@ -310,9 +392,19 @@ fn protects_nonempty_inline_style_delimiters_at_content_edges() {
         let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
         let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
 
-        for (caret, direction) in [
-            (content_start, DocumentTargetDirection::Left),
-            (content_end, DocumentTargetDirection::Right),
+        for (caret, direction, marker_start, marker_end) in [
+            (
+                content_start,
+                DocumentTargetDirection::Left,
+                0,
+                content_start,
+            ),
+            (
+                content_end,
+                DocumentTargetDirection::Right,
+                content_end,
+                expression.len(),
+            ),
         ] {
             let target = snapshot
                 .document_target_for_source_offset_with_context(
@@ -327,18 +419,19 @@ fn protects_nonempty_inline_style_delimiters_at_content_edges() {
                         intent: Some(DocumentTargetIntent::Delete),
                     }),
                 )
-                .expect("paired deletion boundary query should run")
-                .expect("paired deletion boundary should resolve the complete pair");
+                .expect("inline marker deletion boundary query should run")
+                .expect("inline marker deletion boundary should resolve exactly");
 
-            assert_eq!(target.range.start.offset, 0);
-            assert_eq!(target.range.end.offset, expression.len());
-            assert!(target.paired.is_some());
+            assert_eq!(target.kind, DocumentTargetKind::Text);
+            assert_eq!(target.range.start.offset, marker_start);
+            assert_eq!(target.range.end.offset, marker_end);
+            assert_eq!(target.inline_markups.len(), 1);
         }
     }
 }
 
 #[test]
-fn expands_selection_across_inline_style_markers_to_the_complete_pair() {
+fn selects_through_inline_markup_markers_as_continuous_source_text() {
     for expression in ["_emph_", "*strong*", "`raw`"] {
         let source = format!("Before\n{expression}\nAfter\n");
         let pair_start = source.find(expression).expect("fixture has paired target");
@@ -376,12 +469,20 @@ fn expands_selection_across_inline_style_markers_to_the_complete_pair() {
                         intent: Some(DocumentTargetIntent::Select),
                     }),
                 )
-                .expect("paired selection query should run")
-                .expect("crossing a marker should resolve the pair");
+                .expect("inline markup selection query should run")
+                .expect("crossing a marker should remain a text target");
 
-            assert_eq!(target.range.start.offset, pair_start);
-            assert_eq!(target.range.end.offset, pair_end);
-            assert!(target.paired.is_some());
+            assert_eq!(target.kind, DocumentTargetKind::Text);
+            assert_eq!(target.range.start.offset, candidate_offset);
+            assert_eq!(target.range.end.offset, candidate_offset);
+            if matches!(
+                direction,
+                DocumentTargetDirection::Left | DocumentTargetDirection::Right
+            ) {
+                assert_eq!(target.inline_markups.len(), 1);
+                assert_eq!(target.inline_markups[0].range.start.offset, pair_start);
+                assert_eq!(target.inline_markups[0].range.end.offset, pair_end);
+            }
         }
     }
 }
@@ -450,7 +551,7 @@ fn continues_selection_past_an_already_selected_inline_pair_in_all_directions() 
 }
 
 #[test]
-fn shrinks_selection_across_inline_pairs_as_atomic_ranges() {
+fn shrinks_selection_through_inline_markers_one_source_position_at_a_time() {
     for expression in ["*strong*", "_emph_", "`raw`"] {
         let source = format!("Before {expression} After\n");
         let pair_start = source.find(expression).expect("fixture has paired target");
@@ -460,21 +561,13 @@ fn shrinks_selection_across_inline_pairs_as_atomic_ranges() {
             MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source.clone());
         let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
 
-        for (
-            direction,
-            selected_start,
-            selected_end,
-            focus_offset,
-            candidate_offset,
-            expected_boundary,
-        ) in [
+        for (direction, selected_start, selected_end, focus_offset, candidate_offset) in [
             (
                 DocumentTargetDirection::Left,
                 0,
                 pair_end,
                 pair_end,
                 pair_end - 1,
-                pair_start,
             ),
             (
                 DocumentTargetDirection::Right,
@@ -482,7 +575,6 @@ fn shrinks_selection_across_inline_pairs_as_atomic_ranges() {
                 line_end,
                 pair_start,
                 pair_start + 1,
-                pair_end,
             ),
         ] {
             let target = snapshot
@@ -499,15 +591,16 @@ fn shrinks_selection_across_inline_pairs_as_atomic_ranges() {
                     }),
                 )
                 .expect("selection shrink query should run")
-                .expect("selection should shrink across the complete pair");
+                .expect("selection should shrink through the inline marker");
 
             assert_eq!(
                 target.kind,
                 DocumentTargetKind::Text,
                 "{expression} {direction:?}"
             );
-            assert_eq!(target.range.start.offset, expected_boundary);
-            assert_eq!(target.range.end.offset, expected_boundary);
+            assert_eq!(target.range.start.offset, candidate_offset);
+            assert_eq!(target.range.end.offset, candidate_offset);
+            assert_eq!(target.inline_markups.len(), 1);
         }
     }
 }

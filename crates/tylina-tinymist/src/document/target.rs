@@ -4,14 +4,15 @@ use tinymist_std::typst::TypstDocument;
 use typst::syntax::{LinkedNode, Side, Source, SyntaxKind, ast};
 
 use super::empty_marker::document_empty_marker_deletion_target;
-use super::paired::{
-    document_paired_deletion_boundary_target, document_paired_selection_target,
-    document_paired_target_for_node,
+use super::inline_markup::{
+    document_inline_markup_deletion_boundary_target, document_inline_markup_selection_target,
+    document_inline_markups_for_node,
 };
 use super::paragraph_break::document_paragraph_break_deletion_target;
 use super::target_range::{document_target_core_source_range, is_open_ended_document_target_node};
 use super::target_visibility::document_target_kind_for_node_range;
 use super::term::document_term_item_at_deletion_boundary;
+use super::text_selection::document_text_selection_target;
 use super::text_slot::{
     is_document_selection_within_text_leaf, is_visible_text_slot_without_rendered_caret,
 };
@@ -71,20 +72,19 @@ pub(crate) fn document_deletion_target_for_context(
         return Ok(Some(target));
     }
 
-    if let Some(target) =
-        document_empty_marker_deletion_target(source, file_path, root, caret_offset, context)?
-    {
-        return Ok(Some(target));
-    }
-
-    if let Some(target) = document_paired_deletion_boundary_target(
+    if let Some(target) = document_inline_markup_deletion_boundary_target(
         source,
         file_path,
-        rendered_coverage,
         root,
         caret_offset,
         context.direction,
     )? {
+        return Ok(Some(target));
+    }
+
+    if let Some(target) =
+        document_empty_marker_deletion_target(source, file_path, root, caret_offset, context)?
+    {
         return Ok(Some(target));
     }
 
@@ -132,11 +132,12 @@ pub(crate) fn document_deletion_target_for_context(
         return Ok(None);
     };
 
-    if leaf.kind() == SyntaxKind::Text {
+    if matches!(leaf.kind(), SyntaxKind::Text | SyntaxKind::RawTrimmed) {
         return Ok(Some(DocumentTarget {
             kind: DocumentTargetKind::Text,
             range: collapsed_source_range(source, file_path, probe_offset)?,
-            paired: None,
+            text_edit_range: None,
+            inline_markups: document_inline_markups_for_node(source, file_path, &leaf)?,
             open_ended: false,
             text_input_planning: source_edit_requires_text_input_planning(
                 source,
@@ -229,23 +230,26 @@ pub(crate) fn document_selection_target_for_context(
         }
     };
     let proposed_range = anchor_offset.min(candidate_offset)..anchor_offset.max(candidate_offset);
-    if let Some(target) = document_paired_selection_target(
+    if let Some(target) = document_inline_markup_selection_target(
         source,
         file_path,
-        rendered_coverage,
         root,
         &current_range,
         &proposed_range,
         candidate_offset,
-        context.direction,
     )? {
         return Ok(Some(target));
     }
     if is_document_selection_within_text_leaf(root, candidate_offset, &proposed_range) {
+        let inline_markups = match document_target_leaf_at(root, candidate_offset) {
+            Some(leaf) => document_inline_markups_for_node(source, file_path, &leaf)?,
+            None => Vec::new(),
+        };
         return Ok(Some(DocumentTarget {
             kind: DocumentTargetKind::Text,
             range: collapsed_source_range(source, file_path, candidate_offset)?,
-            paired: None,
+            text_edit_range: None,
+            inline_markups,
             open_ended: false,
             text_input_planning: source_edit_requires_text_input_planning(
                 source,
@@ -294,6 +298,8 @@ pub(crate) fn document_selection_target_for_context(
         let range = document_target_source_range(&target_node);
         if document_target_kind_for_node_range(&target_node, &range, rendered_coverage)
             == DocumentTargetKind::VisibleStructure
+            && range.start <= proposed_range.start
+            && proposed_range.end <= range.end
             && is_visible_text_slot_without_rendered_caret(
                 source.text(),
                 &target_node,
@@ -303,7 +309,8 @@ pub(crate) fn document_selection_target_for_context(
             return Ok(Some(DocumentTarget {
                 kind: DocumentTargetKind::Text,
                 range: collapsed_source_range(source, file_path, candidate_offset)?,
-                paired: None,
+                text_edit_range: None,
+                inline_markups: document_inline_markups_for_node(source, file_path, &target_node)?,
                 open_ended: false,
                 text_input_planning: source_edit_requires_text_input_planning(
                     source,
@@ -323,22 +330,16 @@ pub(crate) fn document_selection_target_for_context(
 
     while let Some(current) = leaf {
         if is_document_text_leaf(&current) {
-            let range = current.range();
-            let offset = if range.start <= candidate_offset && candidate_offset <= range.end {
-                candidate_offset.clamp(range.start, range.end)
-            } else {
-                match context.direction {
-                    DocumentTargetDirection::Left | DocumentTargetDirection::Up => range.end,
-                    DocumentTargetDirection::Right | DocumentTargetDirection::Down => range.start,
-                }
-            };
-            return Ok(Some(DocumentTarget {
-                kind: DocumentTargetKind::Text,
-                range: collapsed_source_range(source, file_path, offset)?,
-                paired: None,
-                open_ended: false,
-                text_input_planning: source_edit_requires_text_input_planning(source, root, offset),
-            }));
+            return document_text_selection_target(
+                source,
+                file_path,
+                rendered_coverage,
+                root,
+                &current,
+                &proposed_range,
+                candidate_offset,
+                context.direction,
+            );
         }
 
         if !current.kind().is_trivia() && current.kind() != SyntaxKind::Hash {
@@ -383,7 +384,8 @@ pub(crate) fn document_selection_target_for_context(
     Ok(Some(DocumentTarget {
         kind: DocumentTargetKind::Text,
         range: collapsed_source_range(source, file_path, boundary)?,
-        paired: None,
+        text_edit_range: None,
+        inline_markups: Vec::new(),
         open_ended: false,
         text_input_planning: source_edit_requires_text_input_planning(source, root, boundary),
     }))
@@ -408,7 +410,12 @@ pub(crate) fn document_point_target_for_source_offset(
         return Ok(Some(DocumentTarget {
             kind: DocumentTargetKind::Text,
             range: collapsed_source_range(source, file_path, source_offset)?,
-            paired: None,
+            text_edit_range: Some(SourceRange {
+                file_path: file_path.to_owned(),
+                start: position_for_offset(source, file_path, leaf.range().start)?,
+                end: position_for_offset(source, file_path, leaf.range().end)?,
+            }),
+            inline_markups: document_inline_markups_for_node(source, file_path, &leaf)?,
             open_ended: false,
             text_input_planning: source_edit_requires_text_input_planning(
                 source,
@@ -496,7 +503,8 @@ pub(crate) fn document_target_for_semantic_node(
             start: position_for_offset(source, file_path, range.start)?,
             end: position_for_offset(source, file_path, range.end)?,
         },
-        paired: document_paired_target_for_node(source, file_path, target_node)?,
+        text_edit_range: None,
+        inline_markups: document_inline_markups_for_node(source, file_path, target_node)?,
         open_ended: is_open_ended_document_target_node(target_node),
         text_input_planning,
     }))
@@ -642,7 +650,8 @@ pub(crate) fn document_structure_entry_target_for_context(
     Ok(Some(DocumentTarget {
         kind: DocumentTargetKind::Text,
         range: collapsed_source_range(source, file_path, entry_offset)?,
-        paired: None,
+        text_edit_range: None,
+        inline_markups: document_inline_markups_for_node(source, file_path, &target_node)?,
         open_ended: false,
         text_input_planning: source_edit_requires_text_input_planning(source, root, entry_offset),
     }))

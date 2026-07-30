@@ -8,11 +8,9 @@ import {
   useState
 } from 'react'
 import type { CSSProperties, JSX } from 'react'
-import {
-  IconPencil,
-  IconSearch,
-  IconX
-} from '@tabler/icons-react'
+import IconPencil from '@tabler/icons-react/dist/esm/icons/IconPencil.mjs'
+import IconSearch from '@tabler/icons-react/dist/esm/icons/IconSearch.mjs'
+import IconX from '@tabler/icons-react/dist/esm/icons/IconX.mjs'
 
 import { SymbolDrawingCanvas } from './drawing-canvas'
 import { recognizeSymbolStrokes, type SymbolStroke } from './handwriting'

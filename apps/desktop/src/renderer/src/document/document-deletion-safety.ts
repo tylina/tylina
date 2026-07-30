@@ -1,7 +1,4 @@
-import type {
-  SourceRange,
-  WorkspaceState
-} from '@tylina/document-intelligence'
+import type { WorkspaceState } from '@tylina/document-intelligence'
 
 import {
   createSourceRangeForSelection,
@@ -9,10 +6,12 @@ import {
   type RenderedSelectionBox
 } from '../editor/state'
 import { lineEndOffset, lineStartOffset } from '../editor/source-text'
-import type { DocumentSourceDeletionEdit } from '../editor/source-repository/document-source-deletion'
+import type {
+  DocumentSourceDeletionEdit
+} from '../editor/source-repository/document-source-deletion'
 import type { SourceLensDraft } from '../source-lens/model'
 
-export function createDocumentDeletionValidationWorkspace({
+export function createDocumentDeletionCandidateWorkspace({
   workspace,
   filePath,
   edit
@@ -22,7 +21,12 @@ export function createDocumentDeletionValidationWorkspace({
   edit: DocumentSourceDeletionEdit
 }): WorkspaceState | null {
   const file = workspace.files[filePath]
-  if (!file || edit.start < 0 || edit.end < edit.start || edit.end > file.contents.length) {
+  if (
+    !file ||
+    edit.start < 0 ||
+    edit.end < edit.start ||
+    edit.end > file.contents.length
+  ) {
     return null
   }
 
@@ -41,19 +45,18 @@ export function createDocumentDeletionValidationWorkspace({
 
 export function createDocumentDeletionFailureLensDraft({
   state,
-  edit,
-  anchorBoxes
+  edit
 }: {
   state: EditorState
   edit: DocumentSourceDeletionEdit
-  anchorBoxes: RenderedSelectionBox[]
 }): SourceLensDraft | null {
   const selectedRange = state.selectedSourceRange
   const filePath = selectedRange?.filePath
   const source = filePath ? state.workspace.files[filePath]?.contents : undefined
   if (!selectedRange || !filePath || source === undefined) return null
 
-  const hasExpandedSelection = selectedRange.start.offset !== selectedRange.end.offset
+  const hasExpandedSelection =
+    selectedRange.start.offset !== selectedRange.end.offset
   const selection = hasExpandedSelection
     ? { start: edit.start, end: edit.end }
     : {
@@ -77,7 +80,7 @@ export function createDocumentDeletionFailureLensDraft({
     range,
     value,
     originalValue: value,
-    anchorBoxes: anchorBoxes.map((box) => ({ ...box })),
+    anchorBoxes: documentDeletionFallbackAnchorBoxes(state),
     sourceRevision: state.workspace.sourceRevision,
     languageVersion: 1,
     initialSelection: hasExpandedSelection
@@ -86,7 +89,7 @@ export function createDocumentDeletionFailureLensDraft({
   }
 }
 
-export function createDocumentDeletionFallbackAnchorBoxes(
+function documentDeletionFallbackAnchorBoxes(
   state: EditorState
 ): RenderedSelectionBox[] {
   if (state.selectedRenderedSelectionBoxes.length > 0) {
@@ -100,14 +103,4 @@ export function createDocumentDeletionFallbackAnchorBoxes(
     width: 2,
     height: position.height
   }))
-}
-
-export function sourceRangeForDocumentDeletionFailure({
-  state,
-  edit
-}: {
-  state: EditorState
-  edit: DocumentSourceDeletionEdit
-}): SourceRange | null {
-  return createDocumentDeletionFailureLensDraft({ state, edit, anchorBoxes: [] })?.range ?? null
 }

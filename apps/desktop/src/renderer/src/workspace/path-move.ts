@@ -48,6 +48,7 @@ export function remapEditorWorkspacePaths(
       state.documentComposition,
       pathMove
     ),
+    documentInlineMarkupProjection: null,
     documentAnchor: remapDocumentAnchorPreviewPatch(state.documentAnchor, pathMove)
   }
 }
@@ -197,6 +198,7 @@ function remapSourceLensPreviewPatch(
         ...patch,
         filePath: remapWorkspacePath(patch.filePath, pathMove),
         sourceRange: remapSourceRangeValue(patch.sourceRange, pathMove),
+        editRange: remapSourceRangeValue(patch.editRange, pathMove),
         selectedSourceRange: remapSourceRange(patch.selectedSourceRange, pathMove)
       }
     : null
@@ -215,7 +217,8 @@ function remapDocumentCompositionPreviewPatch(
         originalDocumentAnchor: remapDocumentAnchorPreviewPatch(
           patch.originalDocumentAnchor,
           pathMove
-        )
+        ),
+        originalDocumentInlineMarkupProjection: null
       }
     : null
 }

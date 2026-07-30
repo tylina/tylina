@@ -36,6 +36,17 @@ export function formatElectronResultSummary(result) {
       lines.push(`${name}: ${formatDurationSummary(summary)}`)
     }
   }
+  const processTreeRss = result.metrics.processTreeRss
+  if (processTreeRss?.unit === 'bytes') {
+    lines.push(
+      'processTreeRss: ' +
+      `n=${processTreeRss.count}, ` +
+      `p50=${formatMebibytes(processTreeRss.p50)}, ` +
+      `p95=${formatMebibytes(processTreeRss.p95)}, ` +
+      `min=${formatMebibytes(processTreeRss.min)}, ` +
+      `max=${formatMebibytes(processTreeRss.max)}`
+    )
+  }
 
   const lateStalePreviewMaximum = maximumMetricValue(
     result.metrics,
@@ -53,6 +64,10 @@ export function formatElectronResultSummary(result) {
     `slidesArrowLens=${result.metrics.slidesModeArrowSourceLensReached?.max ?? 0}`
   )
   return lines
+}
+
+function formatMebibytes(bytes) {
+  return `${(bytes / (1024 * 1024)).toFixed(1)}MiB`
 }
 
 function maximumMetricValue(metrics, matches) {

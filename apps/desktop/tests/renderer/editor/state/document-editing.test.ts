@@ -35,7 +35,8 @@ describe('Document input ownership', () => {
         originalCompileStatus: initial.compileStatus,
         originalSelectedRenderedPositions: [],
         originalSelectedRenderedSelectionBoxes: [],
-        originalDocumentAnchor: null
+        originalDocumentAnchor: null,
+        originalDocumentInlineMarkupProjection: null
       }
     }
 

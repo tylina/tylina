@@ -32,7 +32,21 @@ describe('document keyboard controller', () => {
     expect(event.preventDefault).toHaveBeenCalledOnce()
   })
 
-  test('routes Shift and Primary+Shift arrows through provider selection resolution', () => {
+  test.each(['$', '#', '@', '<'])(
+    'inserts %s as raw text inside a provider-confirmed inline raw',
+    (key) => {
+      const controls = createControls()
+      controls.sourceCommands.isInlineRawInputActive = vi.fn(() => true)
+
+      routeDocumentKeyboardEvent(keyboardEvent(key), controls)
+
+      expect(controls.sourceCommands.insertText).toHaveBeenCalledWith(key)
+      expect(controls.sourceLens.openPendingTrigger).not.toHaveBeenCalled()
+      expect(controls.sourceLens.openLabelTrigger).not.toHaveBeenCalled()
+    }
+  )
+
+  test('routes macOS Shift arrows through platform navigation intents', () => {
     const controls = createControls()
 
     routeDocumentKeyboardEvent(keyboardEvent('ArrowRight', { shiftKey: true }), controls)
@@ -47,17 +61,64 @@ describe('document keyboard controller', () => {
 
     expect(controls.targetResolution.resolveDocumentSelectionMove).toHaveBeenNthCalledWith(
       1,
-      'right'
+      'right',
+      'character'
     )
     expect(controls.targetResolution.resolveDocumentSelectionMove).toHaveBeenNthCalledWith(
       2,
       'right',
-      'word'
+      'visualLine'
     )
     expect(controls.targetResolution.resolveDocumentSelectionMove).toHaveBeenNthCalledWith(
       3,
       'up',
-      'character'
+      'document'
+    )
+  })
+
+  test('routes macOS and Windows word, visual-line, and document moves distinctly', () => {
+    const mac = createControls('mac')
+    const other = createControls('other')
+
+    routeDocumentKeyboardEvent(
+      keyboardEvent('ArrowLeft', { altKey: true }),
+      mac
+    )
+    routeDocumentKeyboardEvent(
+      keyboardEvent('ArrowRight', { metaKey: true }),
+      mac
+    )
+    routeDocumentKeyboardEvent(
+      keyboardEvent('ArrowDown', { metaKey: true }),
+      mac
+    )
+    routeDocumentKeyboardEvent(
+      keyboardEvent('ArrowLeft', { ctrlKey: true }),
+      other
+    )
+    routeDocumentKeyboardEvent(keyboardEvent('Home'), other)
+    routeDocumentKeyboardEvent(
+      keyboardEvent('End', { ctrlKey: true }),
+      other
+    )
+
+    expect(mac.targetResolution.resolveDocumentTargetMove).toHaveBeenNthCalledWith(
+      1, 'left', 'word'
+    )
+    expect(mac.targetResolution.resolveDocumentTargetMove).toHaveBeenNthCalledWith(
+      2, 'right', 'visualLine'
+    )
+    expect(mac.targetResolution.resolveDocumentTargetMove).toHaveBeenNthCalledWith(
+      3, 'down', 'document'
+    )
+    expect(other.targetResolution.resolveDocumentTargetMove).toHaveBeenNthCalledWith(
+      1, 'left', 'word'
+    )
+    expect(other.targetResolution.resolveDocumentTargetMove).toHaveBeenNthCalledWith(
+      2, 'left', 'visualLine'
+    )
+    expect(other.targetResolution.resolveDocumentTargetMove).toHaveBeenNthCalledWith(
+      3, 'down', 'document'
     )
   })
 
@@ -75,16 +136,18 @@ describe('document keyboard controller', () => {
   })
 
   test('routes Cmd/Ctrl+A to the source-backed Document selection', () => {
-    const controls = createControls()
+    const mac = createControls('mac')
+    const other = createControls('other')
     const macEvent = keyboardEvent('a', { metaKey: true })
     const otherEvent = keyboardEvent('A', { ctrlKey: true })
 
-    routeDocumentKeyboardEvent(macEvent, controls)
-    routeDocumentKeyboardEvent(otherEvent, controls)
+    routeDocumentKeyboardEvent(macEvent, mac)
+    routeDocumentKeyboardEvent(otherEvent, other)
 
     expect(macEvent.preventDefault).toHaveBeenCalledOnce()
     expect(otherEvent.preventDefault).toHaveBeenCalledOnce()
-    expect(controls.selectAll).toHaveBeenCalledTimes(2)
+    expect(mac.selectAll).toHaveBeenCalledOnce()
+    expect(other.selectAll).toHaveBeenCalledOnce()
   })
 
   test('routes collapsed delimiters through progressive input and keeps style shortcuts', () => {
@@ -111,7 +174,7 @@ describe('document keyboard controller', () => {
 
   test('toggles paired styles only for an expanded selection', () => {
     const selected = createControls()
-    selected.hasExpandedSourceSelection = true
+    selected.selectionKind = 'text-selection'
     routeDocumentKeyboardEvent(keyboardEvent('*'), selected)
     routeDocumentKeyboardEvent(keyboardEvent('_'), selected)
     routeDocumentKeyboardEvent(keyboardEvent('`'), selected)
@@ -135,7 +198,7 @@ describe('document keyboard controller', () => {
     expect(caret.sourceCommands.insertText).toHaveBeenCalledWith('_')
   })
 
-  test('keeps Lens triggers and Enter inside an active progressive input session', () => {
+  test('keeps Lens triggers and paragraph Enter inside a progressive input session', () => {
     const controls = createControls()
     controls.sourceCommands.isProgressiveInputActive = vi.fn(() => true)
 
@@ -148,7 +211,7 @@ describe('document keyboard controller', () => {
     expect(controls.sourceLens.openDocumentTarget).not.toHaveBeenCalled()
     expect(controls.sourceCommands.insertText).toHaveBeenNthCalledWith(1, '#')
     expect(controls.sourceCommands.insertText).toHaveBeenNthCalledWith(2, '<')
-    expect(controls.sourceCommands.insertText).toHaveBeenNthCalledWith(3, '\n')
+    expect(controls.sourceCommands.insertBreak).toHaveBeenCalledWith('paragraph')
   })
 
   test('lets progressive input consume Backspace before semantic deletion', () => {
@@ -167,15 +230,23 @@ describe('document keyboard controller', () => {
     routeDocumentKeyboardEvent(keyboardEvent('Tab'), controls)
     routeDocumentKeyboardEvent(keyboardEvent('Tab', { shiftKey: true }), controls)
     routeDocumentKeyboardEvent(keyboardEvent(']', { metaKey: true }), controls)
-    routeDocumentKeyboardEvent(keyboardEvent('[', { ctrlKey: true }), controls)
+    routeDocumentKeyboardEvent(keyboardEvent('[', { metaKey: true }), controls)
     routeDocumentKeyboardEvent(keyboardEvent('Enter', { metaKey: true }), controls)
     routeDocumentKeyboardEvent(keyboardEvent('Enter', {
       metaKey: true,
       shiftKey: true
     }), controls)
 
-    expect(controls.sourceCommands.execute).toHaveBeenNthCalledWith(1, 'indentList')
-    expect(controls.sourceCommands.execute).toHaveBeenNthCalledWith(2, 'outdentList')
+    expect(controls.sourceCommands.execute).toHaveBeenNthCalledWith(
+      1,
+      'indentList',
+      { kind: 'tab', indent: true }
+    )
+    expect(controls.sourceCommands.execute).toHaveBeenNthCalledWith(
+      2,
+      'outdentList',
+      { kind: 'tab', indent: false }
+    )
     expect(controls.sourceCommands.execute).toHaveBeenNthCalledWith(3, 'indentLines')
     expect(controls.sourceCommands.execute).toHaveBeenNthCalledWith(4, 'outdentLines')
     expect(controls.sourceCommands.insertLineBelow).toHaveBeenNthCalledWith(
@@ -187,6 +258,34 @@ describe('document keyboard controller', () => {
       '\n'
     )
     expect(controls.sourceCommands.execute).toHaveBeenCalledTimes(4)
+  })
+
+  test('routes platform word deletion without treating Command as word deletion on macOS', () => {
+    const mac = createControls('mac')
+    const other = createControls('other')
+
+    routeDocumentKeyboardEvent(
+      keyboardEvent('Backspace', { altKey: true }),
+      mac
+    )
+    routeDocumentKeyboardEvent(
+      keyboardEvent('Delete', { ctrlKey: true }),
+      other
+    )
+    routeDocumentKeyboardEvent(
+      keyboardEvent('Backspace', { metaKey: true }),
+      mac
+    )
+
+    expect(mac.targetResolution.resolveDocumentDeletion).toHaveBeenCalledOnce()
+    expect(mac.targetResolution.resolveDocumentDeletion).toHaveBeenCalledWith(
+      'backspace',
+      'word'
+    )
+    expect(other.targetResolution.resolveDocumentDeletion).toHaveBeenCalledWith(
+      'delete',
+      'word'
+    )
   })
 
   test('applies the one-newline preference to Cmd+Enter without changing Shift+Cmd+Enter', () => {
@@ -203,7 +302,7 @@ describe('document keyboard controller', () => {
     expect(controls.sourceCommands.insertLineBelow).toHaveBeenNthCalledWith(2, '\n')
   })
 
-  test('starts a new paragraph with Enter and keeps Shift+Enter to one newline', () => {
+  test('starts a paragraph with Enter and uses an explicit line break for Shift+Enter', () => {
     const controls = createControls()
 
     routeDocumentKeyboardEvent(keyboardEvent('Enter'), controls)
@@ -212,9 +311,8 @@ describe('document keyboard controller', () => {
       controls
     )
 
-    expect(controls.sourceCommands.insertText).toHaveBeenCalledOnce()
-    expect(controls.sourceCommands.insertText).toHaveBeenCalledWith('\n\n')
-    expect(controls.sourceCommands.insertSoftLineBreak).toHaveBeenCalledOnce()
+    expect(controls.sourceCommands.insertBreak).toHaveBeenNthCalledWith(1, 'paragraph')
+    expect(controls.sourceCommands.insertBreak).toHaveBeenNthCalledWith(2, 'line')
   })
 
   test('routes a false-composing Windows Process Enter through the same semantics', () => {
@@ -230,10 +328,10 @@ describe('document keyboard controller', () => {
     routeDocumentKeyboardEvent(caretEvent, caretControls)
 
     expect(caretEvent.preventDefault).toHaveBeenCalledOnce()
-    expect(caretControls.sourceCommands.insertText).toHaveBeenCalledWith('\n\n')
+    expect(caretControls.sourceCommands.insertBreak).toHaveBeenCalledWith('paragraph')
 
     const structureControls = createControls()
-    structureControls.hasExpandedSourceSelection = true
+    structureControls.selectionKind = 'structure-selection'
     routeDocumentKeyboardEvent(keyboardEvent('Process', {
       code: 'Enter',
       nativeEvent: {
@@ -244,7 +342,7 @@ describe('document keyboard controller', () => {
 
     expect(structureControls.sourceLens.openDocumentTarget).toHaveBeenCalledOnce()
     expect(structureControls.sourceLens.openSelection).toHaveBeenCalledOnce()
-    expect(structureControls.sourceCommands.insertText).not.toHaveBeenCalled()
+    expect(structureControls.sourceCommands.insertBreak).not.toHaveBeenCalled()
   })
 
   test('can restore one-newline Enter without changing Shift+Enter', () => {
@@ -257,29 +355,30 @@ describe('document keyboard controller', () => {
       controls
     )
 
-    expect(controls.sourceCommands.insertText).toHaveBeenCalledWith('\n')
-    expect(controls.sourceCommands.insertSoftLineBreak).toHaveBeenCalledOnce()
+    expect(controls.sourceCommands.insertBreak).toHaveBeenCalledTimes(2)
+    expect(controls.sourceCommands.insertBreak).toHaveBeenNthCalledWith(1, 'line')
+    expect(controls.sourceCommands.insertBreak).toHaveBeenNthCalledWith(2, 'line')
   })
 
   test('keeps structure Enter routed to Lens instead of the newline preference', () => {
     const controls = createControls()
-    controls.hasExpandedSourceSelection = true
+    controls.selectionKind = 'structure-selection'
 
     routeDocumentKeyboardEvent(keyboardEvent('Enter'), controls)
 
     expect(controls.sourceLens.openDocumentTarget).toHaveBeenCalledOnce()
     expect(controls.sourceLens.openSelection).toHaveBeenCalledOnce()
-    expect(controls.sourceCommands.insertText).not.toHaveBeenCalled()
+    expect(controls.sourceCommands.insertBreak).not.toHaveBeenCalled()
   })
 
   test('waits for rendered geometry instead of replacing an expanded selection', () => {
     const controls = createControls()
-    controls.hasExpandedSourceSelection = true
+    controls.selectionKind = 'structure-selection'
 
     routeDocumentKeyboardEvent(keyboardEvent('Enter'), controls)
 
     expect(controls.sourceLens.openSelection).toHaveBeenCalledOnce()
-    expect(controls.sourceCommands.insertText).not.toHaveBeenCalled()
+    expect(controls.sourceCommands.insertBreak).not.toHaveBeenCalled()
   })
 
   test('evaluates Enter after pending target commands settle', () => {
@@ -290,45 +389,63 @@ describe('document keyboard controller', () => {
     })
 
     routeDocumentKeyboardEvent(keyboardEvent('Enter'), controls)
-    controls.hasExpandedSourceSelection = true
-    expect(controls.sourceCommands.insertText).not.toHaveBeenCalled()
+    controls.selectionKind = 'structure-selection'
+    expect(controls.sourceCommands.insertBreak).not.toHaveBeenCalled()
 
     queuedActions[0]?.()
 
     expect(controls.sourceLens.openSelection).toHaveBeenCalledOnce()
-    expect(controls.sourceCommands.insertText).not.toHaveBeenCalled()
+    expect(controls.sourceCommands.insertBreak).not.toHaveBeenCalled()
+  })
+
+  test('evaluates Cmd+Enter after pending target commands settle', () => {
+    const controls = createControls()
+    const queuedActions: Array<() => void> = []
+    controls.targetResolution.runAfterPendingDocumentCommands = vi.fn((action) => {
+      queuedActions.push(action)
+    })
+
+    routeDocumentKeyboardEvent(
+      keyboardEvent('Enter', { metaKey: true }),
+      controls
+    )
+    expect(controls.sourceCommands.insertLineBelow).not.toHaveBeenCalled()
+
+    controls.documentEnterBehavior = 'line-break'
+    queuedActions[0]?.()
+
+    expect(controls.sourceCommands.insertLineBelow).toHaveBeenCalledWith('\n\n')
   })
 
   test('keeps Shift+Enter text replacement separate from structure editing', () => {
     const textSelection = createControls()
-    textSelection.hasExpandedSourceSelection = true
-    textSelection.hasDocumentTextSelection = true
+    textSelection.selectionKind = 'text-selection'
 
     routeDocumentKeyboardEvent(
       keyboardEvent('Enter', { shiftKey: true }),
       textSelection
     )
 
-    expect(textSelection.sourceCommands.insertSoftLineBreak).toHaveBeenCalledOnce()
-    expect(textSelection.sourceCommands.insertText).not.toHaveBeenCalled()
+    expect(textSelection.sourceCommands.insertBreak).toHaveBeenCalledWith('line')
     expect(textSelection.sourceLens.openSelection).not.toHaveBeenCalled()
 
     const structureSelection = createControls()
-    structureSelection.hasExpandedSourceSelection = true
+    structureSelection.selectionKind = 'structure-selection'
 
     routeDocumentKeyboardEvent(
       keyboardEvent('Enter', { shiftKey: true }),
       structureSelection
     )
 
-    expect(structureSelection.sourceCommands.insertText).not.toHaveBeenCalled()
-    expect(structureSelection.sourceLens.openSelection).toHaveBeenCalledOnce()
+    expect(structureSelection.sourceCommands.insertBreak).not.toHaveBeenCalled()
+    expect(structureSelection.sourceLens.openDocumentTarget).not.toHaveBeenCalled()
+    expect(structureSelection.sourceLens.openSelection).not.toHaveBeenCalled()
   })
 
   test('does not route Document commands while a Lens owns the keyboard', () => {
     const controls = createControls()
     controls.hasSourceLens = true
-    controls.hasExpandedSourceSelection = true
+    controls.selectionKind = 'structure-selection'
 
     routeDocumentKeyboardEvent(keyboardEvent('Enter'), controls)
     routeDocumentKeyboardEvent(keyboardEvent('Enter', { shiftKey: true }), controls)
@@ -339,7 +456,7 @@ describe('document keyboard controller', () => {
     routeDocumentKeyboardEvent(keyboardEvent('z', { metaKey: true }), controls)
 
     expect(controls.sourceCommands.insertText).not.toHaveBeenCalled()
-    expect(controls.sourceCommands.insertSoftLineBreak).not.toHaveBeenCalled()
+    expect(controls.sourceCommands.insertBreak).not.toHaveBeenCalled()
     expect(controls.sourceCommands.deleteProgressiveInputBackward).not.toHaveBeenCalled()
     expect(controls.targetResolution.resolveDocumentDeletion).not.toHaveBeenCalled()
     expect(controls.targetResolution.resolveDocumentTargetMove).not.toHaveBeenCalled()
@@ -348,27 +465,63 @@ describe('document keyboard controller', () => {
     expect(controls.sourceLens.openSelection).not.toHaveBeenCalled()
   })
 
-  test('blocks Document input while selection Lens activation is pending', () => {
+  test('keeps stale Document input out while a Lens is taking ownership', () => {
     const controls = createControls()
     controls.hasSourceLens = true
-    controls.sourceLens.activationPending = vi.fn(() => true)
     const event = keyboardEvent('x')
 
     routeDocumentKeyboardEvent(event, controls)
 
     expect(event.preventDefault).toHaveBeenCalledOnce()
     expect(controls.sourceCommands.insertText).not.toHaveBeenCalled()
+    expect(controls.sourceLens.insertQueuedText).toHaveBeenCalledWith('x')
   })
 
-  test('blocks Document input while a dependent Enter action is queued', () => {
+  test('routes pending trigger editing but preserves the native paste event', () => {
+    const controls = createControls()
+    controls.hasSourceLens = true
+    controls.sourceLens.handlePendingKey = vi.fn()
+      .mockReturnValueOnce('prevent-default')
+      .mockReturnValueOnce('allow-native')
+    const backspace = keyboardEvent('Backspace')
+    const paste = keyboardEvent('v', { metaKey: true })
+
+    routeDocumentKeyboardEvent(backspace, controls)
+    routeDocumentKeyboardEvent(paste, controls)
+
+    expect(backspace.preventDefault).toHaveBeenCalledOnce()
+    expect(paste.preventDefault).not.toHaveBeenCalled()
+    expect(controls.sourceLens.handlePendingKey).toHaveBeenNthCalledWith(
+      1,
+      backspace,
+      'mac'
+    )
+    expect(controls.sourceLens.handlePendingKey).toHaveBeenNthCalledWith(
+      2,
+      paste,
+      'mac'
+    )
+    expect(controls.targetResolution.resolveDocumentDeletion).not.toHaveBeenCalled()
+  })
+
+  test('replays Document input after a dependent Enter action instead of dropping it', () => {
     const controls = createControls()
     controls.targetResolution.hasPendingDocumentAction = vi.fn(() => true)
+    const queuedActions: Array<() => void> = []
+    controls.targetResolution.runAfterPendingDocumentCommands = vi.fn((action) => {
+      queuedActions.push(action)
+    })
     const event = keyboardEvent('x')
 
     routeDocumentKeyboardEvent(event, controls)
 
     expect(event.preventDefault).toHaveBeenCalledOnce()
     expect(controls.sourceCommands.insertText).not.toHaveBeenCalled()
+    expect(queuedActions).toHaveLength(1)
+
+    queuedActions[0]?.()
+
+    expect(controls.sourceCommands.insertText).toHaveBeenCalledWith('x')
   })
 
   test('lets Escape cancel a dependent Enter action before it runs', () => {
@@ -394,21 +547,35 @@ describe('document keyboard controller', () => {
     expect(event.preventDefault).toHaveBeenCalledOnce()
     expect(controls.sourceLens.cancel).toHaveBeenCalledOnce()
   })
+
+  test('lets Escape hide in-flow inline source markers before changing selection', () => {
+    const controls = createControls()
+    controls.dismissInlineMarkupSource = vi.fn(() => true)
+    const event = keyboardEvent('Escape')
+
+    routeDocumentKeyboardEvent(event, controls)
+
+    expect(event.preventDefault).toHaveBeenCalledOnce()
+    expect(controls.dismissInlineMarkupSource).toHaveBeenCalledOnce()
+    expect(controls.shrinkSelection).not.toHaveBeenCalled()
+  })
 })
 
-function createControls(): DocumentKeyboardControls {
+function createControls(
+  platform: DocumentKeyboardControls['platform'] = 'mac'
+): DocumentKeyboardControls {
   return {
-    hasSourceSelection: true,
-    hasExpandedSourceSelection: false,
-    hasDocumentTextSelection: false,
+    platform,
+    selectionKind: 'caret',
     documentEnterBehavior: 'paragraph-break',
     hasSourceLens: false,
     history: vi.fn(),
     sourceCommands: {
       execute: vi.fn(),
       insertLineBelow: vi.fn(),
-      insertSoftLineBreak: vi.fn(),
+      insertBreak: vi.fn(),
       insertText: vi.fn(),
+      isInlineRawInputActive: vi.fn(() => false),
       isProgressiveInputActive: vi.fn(() => false),
       deleteProgressiveInputBackward: vi.fn(() => false)
     },
@@ -423,16 +590,18 @@ function createControls(): DocumentKeyboardControls {
       toggleDocumentInlineStyle: vi.fn()
     },
     sourceLens: {
-      activationPending: vi.fn(() => false),
       cancel: vi.fn(),
+      handlePendingKey: vi.fn(() => null),
       openPendingTrigger: vi.fn(() => false),
+      insertQueuedText: vi.fn(() => false),
       openLabelTrigger: vi.fn(() => false),
       openDocumentTarget: vi.fn(() => false),
       openSelection: vi.fn()
     },
     expandSelection: vi.fn(),
     shrinkSelection: vi.fn(),
-    selectAll: vi.fn()
+    selectAll: vi.fn(),
+    dismissInlineMarkupSource: vi.fn(() => false)
   }
 }
 

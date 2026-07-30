@@ -158,6 +158,13 @@ export function createSymbolPalettePerformanceResult({
 }
 
 async function prepareEmptyDraftInsertionTarget(client) {
+  await waitForCdpValue(
+    client,
+    `document.querySelector(
+      'textarea[data-testid="document-input-bridge"]'
+    ) instanceof HTMLTextAreaElement`,
+    { timeoutMs: 10_000, description: 'the empty Draft Document input bridge' }
+  )
   await evaluateCdp(client, `(() => {
     const input = document.querySelector(
       'textarea[data-testid="document-input-bridge"]'

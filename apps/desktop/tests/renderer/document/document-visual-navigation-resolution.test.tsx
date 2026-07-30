@@ -8,6 +8,7 @@ import type { SourceRange } from '@tylina/document-intelligence'
 
 import type { TylinaApi } from '../../../src/shared/document-intelligence'
 import {
+  applyDocumentInlineMarkupTargetProjection,
   applyRenderedSvgPages,
   applySelectedRenderedPositions,
   applySelectedSourceRange,
@@ -37,6 +38,67 @@ afterEach(() => {
 })
 
 describe('Document visual-line navigation resolution', () => {
+  test('navigates projected layout but commits the returned canonical source caret', async () => {
+    const source = '*strong*\nnext'
+    const canonicalState = renderedCaretState(source, 4, {
+      pageIndex: 0,
+      x: 54,
+      y: 24,
+      height: 10,
+      kind: 'text'
+    })
+    const inlineMarkup = {
+      kind: 'strong' as const,
+      range: sourceRangeBetween(canonicalState, 0, 8),
+      openingMarkerRange: sourceRangeBetween(canonicalState, 0, 1),
+      contentRange: sourceRangeBetween(canonicalState, 1, 7),
+      closingMarkerRange: sourceRangeBetween(canonicalState, 7, 8)
+    }
+    const state = applyRenderedSvgPages(
+      applyDocumentInlineMarkupTargetProjection(canonicalState, {
+        kind: 'text',
+        range: sourceRange(canonicalState, 4),
+        inlineMarkups: [inlineMarkup]
+      }),
+      canonicalState.preview.svgPages
+    )
+    const projectedTargetRange = sourceRange(state, 13)
+    const documentTargetForVisualNavigation = vi.fn().mockResolvedValue({
+      target: { kind: 'text', range: projectedTargetRange },
+      position: { pageIndex: 0, x: 54, y: 42, height: 10, kind: 'text' },
+      preferredX: 54
+    })
+    const harness = await renderController({
+      state,
+      documentTargetForVisualNavigation,
+      documentTargetForSourceOffset: vi.fn()
+    })
+
+    await act(async () => {
+      harness.controller.resolveDocumentTargetMove('down')
+      await settleCommands()
+    })
+
+    expect(documentTargetForVisualNavigation).toHaveBeenCalledWith(
+      expect.objectContaining({
+        offset: 6,
+        workspace: expect.objectContaining({
+          files: expect.objectContaining({
+            [state.workspace.mainFilePath]: expect.objectContaining({
+              contents: '\\**strong*\\*\nnext'
+            })
+          })
+        }),
+        origin: { pageIndex: 0, x: 54, y: 24, height: 10 }
+      })
+    )
+    expect(harness.getState().selectedSourceRange).toMatchObject({
+      filePath: state.workspace.mainFilePath,
+      start: { offset: 9, line: 1, column: 0 },
+      end: { offset: 9, line: 1, column: 0 }
+    })
+  })
+
   test('moves from rendered geometry without probing an adjacent source line', async () => {
     const state = renderedCaretState('Alpha bravo charlie', 6, {
       pageIndex: 0,
@@ -46,7 +108,7 @@ describe('Document visual-line navigation resolution', () => {
       kind: 'text'
     })
     const targetRange = sourceRange(state, 12)
-    const documentTargetOnAdjacentVisualLine = vi.fn().mockResolvedValue({
+    const documentTargetForVisualNavigation = vi.fn().mockResolvedValue({
       target: { kind: 'text', range: targetRange },
       position: { pageIndex: 0, x: 72, y: 56, height: 12, kind: 'text' },
       preferredX: 72
@@ -54,7 +116,7 @@ describe('Document visual-line navigation resolution', () => {
     const documentTargetForSourceOffset = vi.fn()
     const harness = await renderController({
       state,
-      documentTargetOnAdjacentVisualLine,
+      documentTargetForVisualNavigation,
       documentTargetForSourceOffset
     })
 
@@ -63,7 +125,7 @@ describe('Document visual-line navigation resolution', () => {
       await settleCommands()
     })
 
-    expect(documentTargetOnAdjacentVisualLine).toHaveBeenCalledWith({
+    expect(documentTargetForVisualNavigation).toHaveBeenCalledWith({
       workspace: expect.objectContaining({
         rootPath: state.workspace.rootPath,
         sourceRevision: state.workspace.sourceRevision,
@@ -72,6 +134,7 @@ describe('Document visual-line navigation resolution', () => {
       filePath: state.workspace.mainFilePath,
       offset: 6,
       direction: 'down',
+      granularity: 'character',
       origin: { pageIndex: 0, x: 72, y: 40, height: 12 },
       preferredX: 72,
       allowedFilePaths: [state.workspace.mainFilePath],
@@ -97,7 +160,7 @@ describe('Document visual-line navigation resolution', () => {
     })
     const firstRange = sourceRange(state, 7)
     const secondRange = sourceRange(state, 13)
-    const documentTargetOnAdjacentVisualLine = vi.fn()
+    const documentTargetForVisualNavigation = vi.fn()
       .mockResolvedValueOnce({
         target: { kind: 'text', range: firstRange },
         position: { pageIndex: 0, x: 88, y: 40, height: 14, kind: 'text' },
@@ -110,7 +173,7 @@ describe('Document visual-line navigation resolution', () => {
       })
     const harness = await renderController({
       state,
-      documentTargetOnAdjacentVisualLine,
+      documentTargetForVisualNavigation,
       documentTargetForSourceOffset: vi.fn()
     })
 
@@ -120,8 +183,8 @@ describe('Document visual-line navigation resolution', () => {
       await settleCommands()
     })
 
-    expect(documentTargetOnAdjacentVisualLine).toHaveBeenCalledTimes(2)
-    expect(documentTargetOnAdjacentVisualLine.mock.calls[1]?.[0]).toEqual(
+    expect(documentTargetForVisualNavigation).toHaveBeenCalledTimes(2)
+    expect(documentTargetForVisualNavigation.mock.calls[1]?.[0]).toEqual(
       expect.objectContaining({
         offset: firstRange.start.offset,
         origin: { pageIndex: 0, x: 88, y: 40, height: 14 },
@@ -139,6 +202,166 @@ describe('Document visual-line navigation resolution', () => {
     }))
   })
 
+  test('queries the exact workspace while the visible preview is still stale', async () => {
+    const rendered = renderedCaretState('Alpha bravo', 4, {
+      pageIndex: 0,
+      x: 44,
+      y: 24,
+      height: 10,
+      kind: 'text'
+    })
+    const state: EditorState = {
+      ...rendered,
+      compileStatus: 'compiling',
+      workspace: {
+        ...rendered.workspace,
+        sourceRevision: rendered.workspace.sourceRevision + 1
+      }
+    }
+    const targetRange = sourceRange(state, 9)
+    const documentTargetForVisualNavigation = vi.fn().mockResolvedValue({
+      target: { kind: 'text', range: targetRange },
+      position: { pageIndex: 0, x: 44, y: 40, height: 10, kind: 'text' },
+      preferredX: 44
+    })
+    const harness = await renderController({
+      state,
+      documentTargetForVisualNavigation,
+      documentTargetForSourceOffset: vi.fn()
+    })
+
+    await act(async () => {
+      harness.controller.resolveDocumentTargetMove('down')
+      await settleCommands()
+    })
+
+    expect(documentTargetForVisualNavigation).toHaveBeenCalledWith(
+      expect.objectContaining({
+        workspace: expect.objectContaining({
+          sourceRevision: state.workspace.sourceRevision
+        }),
+        offset: 4,
+        direction: 'down',
+        granularity: 'character'
+      })
+    )
+    expect(documentTargetForVisualNavigation.mock.calls[0]?.[0]).not.toHaveProperty(
+      'origin'
+    )
+    expect(documentTargetForVisualNavigation.mock.calls[0]?.[0]).not.toHaveProperty(
+      'preferredX'
+    )
+    expect(harness.getState().selectedSourceRange).toEqual(targetRange)
+  })
+
+  test('resolves visual-line boundaries through rendered geometry', async () => {
+    const state = renderedCaretState('Alpha bravo charlie', 8, {
+      pageIndex: 0,
+      x: 76,
+      y: 40,
+      height: 12,
+      kind: 'text'
+    })
+    const targetRange = sourceRange(state, 0)
+    const documentTargetForVisualNavigation = vi.fn().mockResolvedValue({
+      target: { kind: 'text', range: targetRange },
+      position: { pageIndex: 0, x: 20, y: 40, height: 12, kind: 'text' },
+      preferredX: 20
+    })
+    const documentTargetForSourceOffset = vi.fn()
+    const harness = await renderController({
+      state,
+      documentTargetForVisualNavigation,
+      documentTargetForSourceOffset
+    })
+
+    await act(async () => {
+      harness.controller.resolveDocumentTargetMove('left', 'visualLine')
+      await settleCommands()
+    })
+
+    expect(documentTargetForVisualNavigation).toHaveBeenCalledWith(
+      expect.objectContaining({
+        offset: 8,
+        direction: 'left',
+        granularity: 'visualLine',
+        origin: { pageIndex: 0, x: 76, y: 40, height: 12 }
+      })
+    )
+    expect(documentTargetForSourceOffset).not.toHaveBeenCalled()
+    expect(harness.getState().selectedSourceRange).toEqual(targetRange)
+  })
+
+  test('extends Shift+Down selection through visual lines with a stable rendered column', async () => {
+    const state = renderedCaretState('Alpha bravo charlie delta', 2, {
+      pageIndex: 0,
+      x: 48,
+      y: 24,
+      height: 10,
+      kind: 'text'
+    })
+    const firstRange = sourceRange(state, 10)
+    const secondRange = sourceRange(state, 18)
+    const documentTargetForVisualNavigation = vi.fn()
+      .mockResolvedValueOnce({
+        target: { kind: 'text', range: firstRange },
+        position: { pageIndex: 0, x: 48, y: 40, height: 10, kind: 'text' },
+        preferredX: 48
+      })
+      .mockResolvedValueOnce({
+        target: { kind: 'text', range: secondRange },
+        position: { pageIndex: 0, x: 48, y: 56, height: 10, kind: 'text' },
+        preferredX: 48
+      })
+    const harness = await renderController({
+      state,
+      documentTargetForVisualNavigation,
+      documentTargetForSourceOffset: vi.fn()
+    })
+
+    await act(async () => {
+      harness.controller.resolveDocumentSelectionMove('down')
+      harness.controller.resolveDocumentSelectionMove('down')
+      await settleCommands()
+    })
+
+    expect(documentTargetForVisualNavigation).toHaveBeenCalledTimes(2)
+    expect(documentTargetForVisualNavigation.mock.calls[0]?.[0]).toEqual(
+      expect.objectContaining({
+        offset: 2,
+        direction: 'down',
+        granularity: 'character',
+        context: {
+          selectedStartOffset: 2,
+          selectedEndOffset: 2,
+          originStartOffset: 2,
+          originEndOffset: 2,
+          direction: 'down',
+          intent: 'select'
+        }
+      })
+    )
+    expect(documentTargetForVisualNavigation.mock.calls[1]?.[0]).toEqual(
+      expect.objectContaining({
+        offset: 10,
+        origin: { pageIndex: 0, x: 48, y: 40, height: 10 },
+        preferredX: 48,
+        context: expect.objectContaining({
+          selectedStartOffset: 2,
+          selectedEndOffset: 10,
+          originStartOffset: 10,
+          originEndOffset: 10,
+          intent: 'select'
+        })
+      })
+    )
+    expect(harness.getState().selectedSourceRange).toEqual(
+      sourceRangeBetween(state, 2, 18)
+    )
+    expect(harness.getState().documentSelectionAnchorOffset).toBe(2)
+    expect(harness.getState().documentSelectionFocusOffset).toBe(18)
+  })
+
   test('does not apply a visual target after the selected range changes', async () => {
     const state = renderedCaretState('Alpha beta gamma', 2, {
       pageIndex: 0,
@@ -153,7 +376,7 @@ describe('Document visual-line navigation resolution', () => {
     })
     const harness = await renderController({
       state,
-      documentTargetOnAdjacentVisualLine: vi.fn(() => pendingTarget),
+      documentTargetForVisualNavigation: vi.fn(() => pendingTarget),
       documentTargetForSourceOffset: vi.fn()
     })
     const replacementRange = sourceRange(state, 4)
@@ -187,14 +410,14 @@ describe('Document visual-line navigation resolution', () => {
       kind: 'text'
     })
     const targetRange = sourceRangeBetween(state, 6, 10)
-    const documentTargetOnAdjacentVisualLine = vi.fn().mockResolvedValue(null)
+    const documentTargetForVisualNavigation = vi.fn().mockResolvedValue(null)
     const documentTargetForSourceOffset = vi.fn().mockResolvedValue({
       kind: 'invisibleSource',
       range: targetRange
     })
     const harness = await renderController({
       state,
-      documentTargetOnAdjacentVisualLine,
+      documentTargetForVisualNavigation,
       documentTargetForSourceOffset
     })
 
@@ -203,7 +426,7 @@ describe('Document visual-line navigation resolution', () => {
       await settleCommands()
     })
 
-    expect(documentTargetOnAdjacentVisualLine).toHaveBeenCalledOnce()
+    expect(documentTargetForVisualNavigation).toHaveBeenCalledOnce()
     expect(documentTargetForSourceOffset).toHaveBeenCalledWith(
       expect.objectContaining({
         filePath: state.workspace.mainFilePath,
@@ -232,7 +455,7 @@ describe('Document visual-line navigation resolution', () => {
     })
     const harness = await renderController({
       state,
-      documentTargetOnAdjacentVisualLine: vi
+      documentTargetForVisualNavigation: vi
         .fn()
         .mockRejectedValue(new Error('sidecar unavailable')),
       documentTargetForSourceOffset
@@ -258,11 +481,11 @@ describe('Document visual-line navigation resolution', () => {
     }
     const state = renderedCaretState('Only line', 4, position)
     const openDocumentPrefixForBoundaryMove = vi.fn().mockReturnValue(true)
-    const documentTargetOnAdjacentVisualLine = vi.fn().mockResolvedValue(null)
+    const documentTargetForVisualNavigation = vi.fn().mockResolvedValue(null)
     const documentTargetForSourceOffset = vi.fn()
     const harness = await renderController({
       state,
-      documentTargetOnAdjacentVisualLine,
+      documentTargetForVisualNavigation,
       documentTargetForSourceOffset,
       openDocumentPrefixForBoundaryMove
     })
@@ -272,7 +495,7 @@ describe('Document visual-line navigation resolution', () => {
       await settleCommands()
     })
 
-    expect(documentTargetOnAdjacentVisualLine).toHaveBeenCalledOnce()
+    expect(documentTargetForVisualNavigation).toHaveBeenCalledOnce()
     expect(documentTargetForSourceOffset).not.toHaveBeenCalled()
     expect(openDocumentPrefixForBoundaryMove).toHaveBeenCalledWith(
       state.selectedSourceRange,
@@ -285,12 +508,12 @@ describe('Document visual-line navigation resolution', () => {
 
 async function renderController({
   state,
-  documentTargetOnAdjacentVisualLine,
+  documentTargetForVisualNavigation,
   documentTargetForSourceOffset,
   openDocumentPrefixForBoundaryMove
 }: {
   state: EditorState
-  documentTargetOnAdjacentVisualLine: ReturnType<typeof vi.fn>
+  documentTargetForVisualNavigation: ReturnType<typeof vi.fn>
   documentTargetForSourceOffset: ReturnType<typeof vi.fn>
   openDocumentPrefixForBoundaryMove?: (
     range: SourceRange,
@@ -315,7 +538,7 @@ async function renderController({
       <ControllerHarness
         initialState={state}
         documentIntelligence={{
-          documentTargetOnAdjacentVisualLine,
+          documentTargetForVisualNavigation,
           documentTargetForSourceOffset,
           labelAttachTargetForSourceOffset: vi.fn(),
           prepareSourceEdit: vi.fn(({ replacement }) => ({ replacement })),

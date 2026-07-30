@@ -1,6 +1,7 @@
 import type { JSX, ReactNode } from 'react'
 import type { MathConversionMode } from '@tylina/document-intelligence'
-import { IconCode, IconEye } from '@tabler/icons-react'
+import IconCode from '@tabler/icons-react/dist/esm/icons/IconCode.mjs'
+import IconEye from '@tabler/icons-react/dist/esm/icons/IconEye.mjs'
 
 import { useI18n } from '../app/locale'
 

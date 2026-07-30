@@ -181,7 +181,6 @@ function createPreviewPane({
 
   return (
     <PreviewPane
-      lines={[]}
       svgPages={svgPages}
       documentWhitespaceHint={null}
       whitespaceHintDisplay={null}

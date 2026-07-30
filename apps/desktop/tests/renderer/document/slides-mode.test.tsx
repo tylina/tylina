@@ -38,7 +38,6 @@ describe('Slides Mode document navigation', () => {
     await act(async () => {
       root?.render(
         <PreviewPane
-          lines={[]}
           svgPages={[
             {
               pageIndex: 0,

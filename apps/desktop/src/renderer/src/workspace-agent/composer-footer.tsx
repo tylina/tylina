@@ -1,7 +1,5 @@
-import {
-  IconPlayerStop,
-  IconSend2
-} from '@tabler/icons-react'
+import IconPlayerStop from '@tabler/icons-react/dist/esm/icons/IconPlayerStop.mjs'
+import IconSend2 from '@tabler/icons-react/dist/esm/icons/IconSend2.mjs'
 import type { JSX } from 'react'
 
 import type {

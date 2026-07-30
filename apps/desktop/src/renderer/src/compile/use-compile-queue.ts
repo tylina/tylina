@@ -12,6 +12,8 @@ import {
   markEditorCompileFailed,
   markEditorCompiling,
   markEditorPreviewRenderFailed,
+  readEditorCompileInputVariant,
+  type EditorCompileInputVariant,
   type EditorState,
   type IncrementalSvgRenderStateResult
 } from '../editor/state'
@@ -51,7 +53,7 @@ export interface EditorCompileRequestObservation {
   previousRequestId: string | null
   sourceRevision: number
   baseSourceRevision: number | null
-  variant: string
+  variant: EditorCompileInputVariant
   disposition: 'enqueue' | 'skip-same'
 }
 
@@ -338,13 +340,7 @@ function observeEditorCompileRequest({
         : null,
       sourceRevision: request.sourceRevision,
       baseSourceRevision: request.baseSourceRevision,
-      variant:
-        state.sourceLensPreview ? 'source-lens' :
-        state.sourceComposition ? 'source-composition' :
-        state.documentNodeDragPreview ? 'node-drag' :
-        state.documentComposition ? 'document-composition' :
-        state.documentAnchor ? 'document-anchor' :
-        'canonical',
+      variant: readEditorCompileInputVariant(state),
       disposition
     })
   } catch {

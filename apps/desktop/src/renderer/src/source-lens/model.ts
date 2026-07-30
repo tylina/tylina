@@ -7,6 +7,11 @@ import type {
 import { createSourceRangeForSelection, createSourceSelectionForRange } from '../editor/state'
 import type { EditorState, RenderedSelectionBox } from '../editor/state'
 import { isSameSourceRange } from '../editor/source-range'
+import {
+  createKeyboardShortcutPlatform,
+  isPrimaryModifier,
+  type KeyboardShortcutPlatform
+} from '../document/keyboard-shortcuts'
 
 export interface SourceLensDraft {
   sessionId?: number
@@ -17,9 +22,12 @@ export interface SourceLensDraft {
   replacementPrefix?: string
   replacementSuffix?: string
   sourceEditPlan?: SourceEditPlan
+  planningFailure?: true
   anchorBoxes: RenderedSelectionBox[]
   sourceRevision: number
   languageVersion?: number
+  initialHistoryValue?: string
+  initialHistorySelection?: SourceLensTextSelection
   presentation?: 'inline-function-argument'
   initialSelection?: SourceLensTextSelection
   triggerKind?:
@@ -29,6 +37,7 @@ export interface SourceLensDraft {
     | 'label'
     | 'invisible-source'
     | 'provider-coarse'
+    | 'inline-raw'
 }
 
 export interface SourceLensTextSelection {
@@ -58,7 +67,11 @@ export type SourceLensBoundaryArrowKey =
   | 'ArrowRight'
   | 'ArrowUp'
   | 'ArrowDown'
-export type SourceLensEnterKeyIntent = 'commit' | 'insert-newline' | 'insert-line-after'
+export type SourceLensEnterKeyIntent =
+  | 'commit'
+  | 'insert-newline'
+  | 'insert-line-after'
+  | 'insert-line-before'
 export type SourceLensBackspaceKeyIntent = 'finish-left'
 
 export interface SourceLensTriggerOptions {
@@ -116,6 +129,31 @@ export function shouldPublishSourceLensLocalValue({
   return !applyingExternalChange && modelValue !== lastPublishedValue
 }
 
+export function insertQueuedSourceLensDraftText(
+  draft: SourceLensDraft,
+  text: string
+): SourceLensDraft {
+  if (!text) return draft
+  const selection = normalizeSourceLensTextSelection(
+    draft.initialSelection ?? { start: 0, end: 0 },
+    draft.value.length
+  )
+  const offset = selection.start + text.length
+  return {
+    ...draft,
+    initialHistoryValue: draft.initialHistoryValue ?? draft.value,
+    initialHistorySelection: draft.initialHistorySelection ?? selection,
+    value:
+      draft.value.slice(0, selection.start) +
+      text +
+      draft.value.slice(selection.end),
+    initialSelection: { start: offset, end: offset },
+    languageVersion: (draft.languageVersion ?? 1) + 1,
+    sourceEditPlan: undefined,
+    planningFailure: undefined
+  }
+}
+
 export function canCommitSourceLensDraftValue({
   draft,
   hasSuccessfulPreviewDraft
@@ -166,12 +204,19 @@ export function hasSourceLensPreviewDraftForValue({
     return false
   }
 
+  const editRange = createSourceLensDraftEditRange({
+    draft,
+    source: patch.originalSource
+  })
   const selection = createSourceSelectionForRange({
     source: patch.originalSource,
     mainFilePath: patch.filePath,
-    selectedSourceRange: draft.range
+    selectedSourceRange: editRange
   })
-  if (!selection) {
+  if (
+    !selection ||
+    !isSameSourceRange(patch.editRange, editRange)
+  ) {
     return false
   }
 
@@ -212,6 +257,27 @@ export function createSourceLensDraftReplacement(draft: SourceLensDraft): string
   return draft.sourceEditPlan?.replacement ?? createUnplannedSourceLensDraftReplacement(draft)
 }
 
+export function createSourceLensDraftEditRange({
+  draft,
+  source
+}: {
+  draft: SourceLensDraft
+  source: string
+}): SourceRange | null {
+  const plan = draft.sourceEditPlan
+  const hasReplaceStart = plan?.replaceStartOffset !== undefined
+  const hasReplaceEnd = plan?.replaceEndOffset !== undefined
+  if (hasReplaceStart !== hasReplaceEnd) return null
+  const start = plan?.replaceStartOffset ?? draft.range.start.offset
+  const end = plan?.replaceEndOffset ?? draft.range.end.offset
+  if (start > draft.range.start.offset || end < draft.range.end.offset) return null
+  return createSourceRangeForSelection({
+    source,
+    mainFilePath: draft.range.filePath,
+    selection: { start, end }
+  })
+}
+
 export function createUnplannedSourceLensDraftReplacement(draft: SourceLensDraft): string {
   return `${draft.replacementPrefix ?? ''}${draft.value}${draft.replacementSuffix ?? ''}`
 }
@@ -222,16 +288,18 @@ export function sourceLensDraftRequiresEditPlan(draft: SourceLensDraft): boolean
 
 export function createClosedSourceLensCommitTarget({
   draft,
+  editRange = draft.range,
   replacement,
   sourceRevision
 }: {
   draft: SourceLensDraft
+  editRange?: SourceRange
   replacement: string
   sourceRevision: number
 }): ClosedSourceLensCommitTarget {
   return {
     filePath: draft.range.filePath,
-    offset: draft.range.start.offset + replacement.length,
+    offset: editRange.start.offset + replacement.length,
     sourceRevision
   }
 }
@@ -324,7 +392,8 @@ export function createSourceLensEnterKeyIntent({
   ctrlKey,
   metaKey,
   shiftKey,
-  suggestWidgetVisible
+  suggestWidgetVisible,
+  platform = createKeyboardShortcutPlatform()
 }: {
   key: string
   altKey: boolean
@@ -332,13 +401,19 @@ export function createSourceLensEnterKeyIntent({
   metaKey: boolean
   shiftKey: boolean
   suggestWidgetVisible: boolean
+  platform?: KeyboardShortcutPlatform
 }): SourceLensEnterKeyIntent | null {
   if (key !== 'Enter' || suggestWidgetVisible) {
     return null
   }
 
-  if (!altKey && !ctrlKey && metaKey && !shiftKey) {
-    return 'insert-line-after'
+  if (
+    isPrimaryModifier(
+      { key, altKey, ctrlKey, metaKey, shiftKey },
+      platform
+    )
+  ) {
+    return shiftKey ? 'insert-line-before' : 'insert-line-after'
   }
 
   if (!altKey && !ctrlKey && !metaKey && shiftKey) {
@@ -518,13 +593,11 @@ export function createInvisibleSourceTargetSourceLensDraft(
     return null
   }
 
-  const editable = createBlockSourceLensEditableValue(source.slice(selection.start, selection.end))
+  const value = source.slice(selection.start, selection.end)
   return {
     range: target.range,
-    value: editable.value,
-    originalValue: editable.value,
-    ...(editable.replacementPrefix ? { replacementPrefix: editable.replacementPrefix } : {}),
-    ...(editable.replacementSuffix ? { replacementSuffix: editable.replacementSuffix } : {}),
+    value,
+    originalValue: value,
     anchorBoxes: target.anchorBoxes.map((box) => ({ ...box })),
     sourceRevision: state.workspace.sourceRevision,
     triggerKind: 'invisible-source'
@@ -565,13 +638,11 @@ export function createProviderCoarseTargetSourceLensDraft(
     return null
   }
 
-  const editable = createBlockSourceLensEditableValue(source.slice(selection.start, selection.end))
+  const value = source.slice(selection.start, selection.end)
   return {
     range: target.range,
-    value: editable.value,
-    originalValue: editable.value,
-    ...(editable.replacementPrefix ? { replacementPrefix: editable.replacementPrefix } : {}),
-    ...(editable.replacementSuffix ? { replacementSuffix: editable.replacementSuffix } : {}),
+    value,
+    originalValue: value,
     anchorBoxes,
     sourceRevision: state.workspace.sourceRevision,
     triggerKind: 'provider-coarse'
@@ -589,22 +660,6 @@ export function shouldUseDocumentTargetSourceLensExitMove(
   triggerKind: SourceLensDraft['triggerKind'] | undefined
 ): boolean {
   return triggerKind === 'invisible-source' || triggerKind === 'provider-coarse'
-}
-
-function createBlockSourceLensEditableValue(sourceText: string): {
-  value: string
-  replacementPrefix: string
-  replacementSuffix: string
-} {
-  const trailingLineBreakMatch = sourceText.match(/(?:\r\n|\n|\r)+$/u)
-  const replacementSuffix = trailingLineBreakMatch?.[0] ?? ''
-  return {
-    value: replacementSuffix
-      ? sourceText.slice(0, sourceText.length - replacementSuffix.length)
-      : sourceText,
-    replacementPrefix: '',
-    replacementSuffix
-  }
 }
 
 function createTextCaretTriggerSourceLensDraft(

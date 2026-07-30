@@ -34,7 +34,8 @@ pub(crate) fn document_empty_marker_deletion_target(
             start: position_for_offset(source, file_path, range.start)?,
             end: position_for_offset(source, file_path, range.end)?,
         },
-        paired: None,
+        text_edit_range: None,
+        inline_markups: Vec::new(),
         open_ended: false,
         text_input_planning: false,
     }))

@@ -22,10 +22,12 @@ export function isInlineFunctionArgumentDraft(
 
 export function transformInlineFunctionArgumentOwner({
   draft,
+  editRange = draft.range,
   nextSource,
   replacement
 }: {
   draft: InlineFunctionArgumentDraft
+  editRange?: SourceRange
   nextSource: string
   replacement: string
 }): SourceRange | null {
@@ -33,8 +35,8 @@ export function transformInlineFunctionArgumentOwner({
     range: draft.ownerRange,
     filePath: draft.range.filePath,
     nextSource,
-    startOffset: draft.range.start.offset,
-    endOffset: draft.range.end.offset,
+    startOffset: editRange.start.offset,
+    endOffset: editRange.end.offset,
     replacementLength: replacement.length
   })
 }
@@ -42,11 +44,13 @@ export function transformInlineFunctionArgumentOwner({
 export function transformInlineFunctionArgumentReturnTarget({
   target,
   draft,
+  editRange = draft.range,
   nextSource,
   replacement
 }: {
   target: DocumentStructureSelectionReturnTarget | null
   draft: InlineFunctionArgumentDraft
+  editRange?: SourceRange
   nextSource: string
   replacement: string
 }): DocumentStructureSelectionReturnTarget | null {
@@ -55,8 +59,8 @@ export function transformInlineFunctionArgumentReturnTarget({
     range: target.originRange,
     filePath: draft.range.filePath,
     nextSource,
-    startOffset: draft.range.start.offset,
-    endOffset: draft.range.end.offset,
+    startOffset: editRange.start.offset,
+    endOffset: editRange.end.offset,
     replacementLength: replacement.length
   })
   return originRange ? { ...target, originRange } : null

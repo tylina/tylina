@@ -246,7 +246,7 @@ describe('desktop document intelligence service', () => {
       inspectTheoremInsertion: vi.fn(async () => ({ bindingAvailable: false })),
       prepareTheoremInsertion: vi.fn(async () => ({ replacement: '#theorem[Title][Body]' })),
       documentTargetForSourceOffset: vi.fn(async () => ({ kind: 'text' as const, range })),
-      documentTargetOnAdjacentVisualLine: vi.fn(async () => ({
+      documentTargetForVisualNavigation: vi.fn(async () => ({
         target: { kind: 'text' as const, range },
         position: { pageIndex: 0, x: 24, y: 48, height: 12, kind: 'text' as const },
         preferredX: 24
@@ -654,20 +654,21 @@ describe('desktop document intelligence service', () => {
       filePath: mainFilePath,
       offset: 2,
       direction: 'down' as const,
+      granularity: 'character' as const,
       origin: { pageIndex: 0, x: 24, y: 20, height: 12 },
       preferredX: 24,
       allowedFilePaths: [mainFilePath]
     }
     await expect(
       handlers.get(
-        DOCUMENT_INTELLIGENCE_CHANNELS.documentTargetOnAdjacentVisualLine
+        DOCUMENT_INTELLIGENCE_CHANNELS.documentTargetForVisualNavigation
       )?.({}, visualTargetRequest)
     ).resolves.toEqual({
       target: { kind: 'text', range },
       position: { pageIndex: 0, x: 24, y: 48, height: 12, kind: 'text' },
       preferredX: 24
     })
-    expect(service.documentTargetOnAdjacentVisualLine).toHaveBeenCalledWith(
+    expect(service.documentTargetForVisualNavigation).toHaveBeenCalledWith(
       visualTargetRequest
     )
 

@@ -200,6 +200,22 @@ fn an_open_expression_inside_an_existing_call_keeps_its_delimiter() {
 }
 
 #[test]
+fn inline_raw_lens_edits_with_backticks_become_a_safe_raw_call() {
+    let source = "Before `a\\b\"c` after";
+    let start = source.find('`').expect("raw start");
+    let end = source.rfind('`').expect("raw end") + 1;
+    let replacement = "`a\\b\"`c\n`";
+    let plan =
+        prepare_source_edit(source, start, end, replacement).expect("inline raw source edit plan");
+
+    assert_eq!(plan.replacement, "#raw(\"a\\\\b\\\"`c\\n\")");
+    assert_eq!(plan.selection_offset, Some(plan.replacement.len()));
+
+    let edited = format!("{}{}{}", &source[..start], plan.replacement, &source[end..]);
+    assert_compiles(&edited);
+}
+
+#[test]
 fn document_delimiters_stay_escaped_until_typst_confirms_a_complete_pair() {
     for (kind, marker) in [
         (DocumentProgressiveInputKind::Strong, "*"),
@@ -297,6 +313,74 @@ fn progressive_marker_input_does_not_reinterpret_raw_content() {
         plan.document_input_state,
         Some(DocumentProgressiveInputState::Cancel)
     );
+}
+
+#[test]
+fn promoted_markup_keeps_inner_typst_metacharacters_literal() {
+    let canonical = "\\*a\\#b\\*";
+    let plan = prepare_progressive(canonical, "*a#b*", DocumentProgressiveInputKind::Strong);
+    assert_eq!(plan.replacement, "*a\\#b*");
+    assert_eq!(
+        plan.document_input_state,
+        Some(DocumentProgressiveInputState::Complete)
+    );
+    assert_compiles(&plan.replacement);
+
+    let incomplete = prepare_progressive("\\*a\\#", "*a#", DocumentProgressiveInputKind::Strong);
+    assert_eq!(incomplete.replacement, "\\*a\\#");
+    assert_compiles(&incomplete.replacement);
+}
+
+#[test]
+fn structural_markers_start_from_safe_literal_source() {
+    for (canonical, typed, kind, expected) in [
+        ("\\=", "=", DocumentProgressiveInputKind::Heading, "= "),
+        ("\\-", "-", DocumentProgressiveInputKind::List, "- "),
+        ("\\+", "+", DocumentProgressiveInputKind::Enum, "+ "),
+        ("\\/", "/", DocumentProgressiveInputKind::Term, "/ :"),
+    ] {
+        assert_compiles(canonical);
+        let plan = prepare_progressive(canonical, typed, kind);
+        let edited = apply_plan(canonical, &plan);
+        assert_eq!(edited, expected);
+        assert_eq!(
+            plan.document_input_state,
+            Some(DocumentProgressiveInputState::Complete)
+        );
+        assert_compiles(&edited);
+    }
+
+    let source = "a\\/b";
+    let plan = prepare_document_progressive_input(
+        source,
+        1,
+        3,
+        &DocumentProgressiveInput {
+            kind: DocumentProgressiveInputKind::Term,
+            typed_text: "/".into(),
+        },
+    )
+    .expect("literal slash plan");
+    assert_eq!(plan.replacement, "\\/");
+    assert_eq!(
+        plan.document_input_state,
+        Some(DocumentProgressiveInputState::Cancel)
+    );
+    let edited = format!("{}{}{}", &source[..1], plan.replacement, &source[3..]);
+    assert_compiles(&edited);
+}
+
+fn apply_plan(source: &str, plan: &tylina_tinymist::SourceEditPlan) -> String {
+    let start = plan.replace_start_offset.unwrap_or(0);
+    let end = plan.replace_end_offset.unwrap_or(source.len());
+    format!("{}{}{}", &source[..start], plan.replacement, &source[end..])
+}
+
+fn assert_compiles(source: &str) {
+    let workspace = tylina_tinymist::MemoryWorkspace::new("/workspace", "/workspace/main.typ")
+        .with_file("/workspace/main.typ", source);
+    tylina_tinymist::TinymistSourceMapper::compile(workspace)
+        .unwrap_or_else(|error| panic!("source should compile: {error}\n{source}"));
 }
 
 fn prepare_progressive(

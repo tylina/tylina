@@ -35,6 +35,8 @@ export function useDocumentInputHandlers({
   onDocumentKeyDown,
   insertText = (text) => sourceCommands.insertText(text),
   commitComposition = (text) => sourceCommands.commitComposition(text),
+  insertSourceLensText = () => false,
+  scheduleDocumentInput = (action) => action(),
   pendingAnchoredSourceLensTriggerRef,
   isDocumentInputBlocked = () => false
 }: {
@@ -43,12 +45,19 @@ export function useDocumentInputHandlers({
   onDocumentKeyDown?(event: ReactKeyboardEvent<HTMLElement>): void
   insertText?(text: string): unknown
   commitComposition?(text: string): unknown
+  insertSourceLensText?(text: string): boolean
+  scheduleDocumentInput?(
+    action: () => unknown,
+    onSourceLens?: () => unknown
+  ): void
   pendingAnchoredSourceLensTriggerRef: MutableRefObject<PendingAnchoredSourceLensTrigger | null>
   isDocumentInputBlocked?(): boolean
 }): DocumentInputHandlers {
   const documentCompositionActiveRef = useRef(false)
   const documentCompositionCommitTextRef = useRef<string | null>(null)
   const documentCompositionJustEndedRef = useRef(false)
+  const documentCompositionSequenceRef = useRef(0)
+  const documentCompositionSessionRef = useRef<ScheduledDocumentComposition | null>(null)
 
   function handleDocumentKeyDown(event: ReactKeyboardEvent<HTMLElement>): void {
     if (
@@ -67,7 +76,30 @@ export function useDocumentInputHandlers({
     documentCompositionActiveRef.current = true
     documentCompositionCommitTextRef.current = null
     documentCompositionJustEndedRef.current = false
-    sourceCommands.beginComposition()
+    const session: ScheduledDocumentComposition = {
+      id: ++documentCompositionSequenceRef.current,
+      started: false,
+      owner: 'unresolved',
+      latestText: '',
+      ended: false,
+      commitText: null
+    }
+    documentCompositionSessionRef.current = session
+    scheduleDocumentInput(() => {
+      session.owner = 'document'
+      session.started = sourceCommands.beginComposition() !== false
+      if (!session.started) return
+      if (session.latestText) {
+        sourceCommands.updateComposition(session.latestText)
+      }
+      if (session.ended) {
+        finishDocumentCompositionSession(session)
+      }
+    }, () => {
+      session.owner = 'source-lens'
+      session.started = true
+      if (session.ended) finishDocumentCompositionSession(session)
+    })
   }
 
   function handleDocumentCompositionEnd(event: ReactCompositionEvent<HTMLElement>): void {
@@ -80,14 +112,26 @@ export function useDocumentInputHandlers({
     const text = extractDocumentCompositionEndText(event)
     documentCompositionActiveRef.current = false
     documentCompositionJustEndedRef.current = true
+    const session = documentCompositionSessionRef.current
+    if (session) {
+      session.ended = true
+      session.commitText = text || null
+    }
     if (!text) {
       documentCompositionCommitTextRef.current = null
-      sourceCommands.cancelComposition()
+      if (session?.started) finishDocumentCompositionSession(session)
+      else if (!session) sourceCommands.cancelComposition()
       return
     }
 
     documentCompositionCommitTextRef.current = text
-    commitComposition(text)
+    if (session?.started) finishDocumentCompositionSession(session)
+    else if (!session) {
+      scheduleDocumentInput(
+        () => commitComposition(text),
+        () => insertSourceLensText(text)
+      )
+    }
   }
 
   function handleDocumentCompositionUpdate(
@@ -101,7 +145,7 @@ export function useDocumentInputHandlers({
       return
     }
 
-    sourceCommands.updateComposition(event.data)
+    updateDocumentCompositionSession(event.data)
   }
 
   function handleDocumentInputBridgeInput(
@@ -118,7 +162,7 @@ export function useDocumentInputHandlers({
       nativeIsComposing: nativeEvent.isComposing
     })) {
       const text = extractDocumentInputBridgeText(event)
-      sourceCommands.updateComposition(text)
+      updateDocumentCompositionSession(text)
       return
     }
 
@@ -150,7 +194,14 @@ export function useDocumentInputHandlers({
     }
 
     if (resolution.action === 'cancel-composition') {
-      sourceCommands.cancelComposition()
+      const session = documentCompositionSessionRef.current
+      if (session) {
+        session.ended = true
+        session.commitText = null
+        if (session.started) finishDocumentCompositionSession(session)
+      } else {
+        sourceCommands.cancelComposition()
+      }
       return
     }
 
@@ -162,10 +213,54 @@ export function useDocumentInputHandlers({
     }
 
     if (resolution.action === 'commit-composition') {
-      commitComposition(resolution.text)
+      const session = documentCompositionSessionRef.current
+      if (session) {
+        session.ended = true
+        session.commitText = resolution.text
+        if (session.started) finishDocumentCompositionSession(session)
+      } else {
+        scheduleDocumentInput(
+          () => commitComposition(resolution.text),
+          () => insertSourceLensText(resolution.text)
+        )
+      }
       return
     }
-    insertText(resolution.text)
+    scheduleDocumentInput(
+      () => insertText(resolution.text),
+      () => insertSourceLensText(resolution.text)
+    )
+  }
+
+  function updateDocumentCompositionSession(text: string): void {
+    const session = documentCompositionSessionRef.current
+    if (session) {
+      session.latestText = text
+      if (session.started && session.owner === 'document') {
+        sourceCommands.updateComposition(text)
+      }
+      return
+    }
+    sourceCommands.updateComposition(text)
+  }
+
+  function finishDocumentCompositionSession(
+    session: ScheduledDocumentComposition
+  ): void {
+    if (!session.started || !session.ended) return
+    session.started = false
+    if (documentCompositionSessionRef.current === session) {
+      documentCompositionSessionRef.current = null
+    }
+    if (session.owner === 'source-lens') {
+      if (session.commitText) insertSourceLensText(session.commitText)
+      return
+    }
+    if (session.commitText) {
+      commitComposition(session.commitText)
+    } else {
+      sourceCommands.cancelComposition()
+    }
   }
 
   return {
@@ -175,4 +270,13 @@ export function useDocumentInputHandlers({
     handleDocumentCompositionEnd,
     handleDocumentInputBridgeInput
   }
+}
+
+interface ScheduledDocumentComposition {
+  id: number
+  started: boolean
+  owner: 'unresolved' | 'document' | 'source-lens'
+  latestText: string
+  ended: boolean
+  commitText: string | null
 }

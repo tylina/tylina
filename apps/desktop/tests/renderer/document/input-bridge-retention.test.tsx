@@ -367,7 +367,6 @@ function createPreviewPane({
 
   return (
     <PreviewPane
-      lines={[]}
       svgPages={svgPages}
       documentWhitespaceHint={null}
       whitespaceHintDisplay={null}
@@ -411,7 +410,6 @@ function createSlidesPreviewPane(pageIndex: number): ReactElement {
 
   return (
     <PreviewPane
-      lines={[]}
       svgPages={svgPages}
       slidesModeEnabled
       documentWhitespaceHint={null}

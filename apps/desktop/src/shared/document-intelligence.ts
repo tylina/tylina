@@ -14,6 +14,7 @@ import type {
   PackagePrefixModel,
   DocumentTarget,
   DocumentTargetContext,
+  DocumentVisualNavigationGranularity,
   DocumentVisualTarget,
   IncrementalSvgFrame,
   LinkEditorInspection,
@@ -102,8 +103,8 @@ export const DOCUMENT_INTELLIGENCE_CHANNELS = {
     'tylina:document-intelligence:selection-ladder-for-source-range',
   documentTargetForSourceOffset:
     'tylina:document-intelligence:document-target-for-source-offset',
-  documentTargetOnAdjacentVisualLine:
-    'tylina:document-intelligence:document-target-on-adjacent-visual-line',
+  documentTargetForVisualNavigation:
+    'tylina:document-intelligence:document-target-for-visual-navigation',
   inspectDocumentContext:
     'tylina:document-intelligence:inspect-document-context',
   documentPrefixRange: 'tylina:document-intelligence:document-prefix-range',
@@ -335,13 +336,14 @@ export interface DocumentTargetForSourceOffsetRequest {
   context?: DocumentTargetContext
 }
 
-export interface DocumentTargetOnAdjacentVisualLineRequest {
+export interface DocumentTargetForVisualNavigationRequest {
   workspace: WorkspaceState
   filePath: string
   offset: number
-  direction: 'up' | 'down'
+  direction: 'left' | 'right' | 'up' | 'down'
+  granularity: DocumentVisualNavigationGranularity
   origin?: Omit<RenderedPosition, 'kind'>
-  preferredX: number
+  preferredX?: number
   allowedFilePaths?: string[]
   context?: DocumentTargetContext
 }
@@ -447,8 +449,8 @@ export interface TylinaApi {
       request: DocumentTargetForSourceOffsetRequest
     ): Promise<DocumentTarget | null>
     /** `null` means the caller must continue with semantic Document navigation. */
-    documentTargetOnAdjacentVisualLine(
-      request: DocumentTargetOnAdjacentVisualLineRequest
+    documentTargetForVisualNavigation(
+      request: DocumentTargetForVisualNavigationRequest
     ): Promise<DocumentVisualTarget | null>
     inspectDocumentContext(
       request: InspectDocumentContextRequest

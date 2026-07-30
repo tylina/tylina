@@ -1,5 +1,6 @@
 import type { JSX } from 'react'
-import { IconAlertCircle, IconCheck } from '@tabler/icons-react'
+import IconAlertCircle from '@tabler/icons-react/dist/esm/icons/IconAlertCircle.mjs'
+import IconCheck from '@tabler/icons-react/dist/esm/icons/IconCheck.mjs'
 
 import type { ImagePasteNoticeState } from './use-image-paste-controller'
 

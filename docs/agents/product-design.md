@@ -141,7 +141,8 @@ Insert 命令只描述确定的 source insertion/包裹操作，并在 Document�
 复用同一份 exact range/replacement 计划；
 它不承担需要 Typst 语义判断的 toggle、结构修复或自动改写。
 「编辑 → 文档中的回车键」持久化普通 Document text caret 的 Enter 行为；
-默认 Enter 原子写入两个换行以开始新段落，Shift+Enter 写入一个换行。
+默认 Enter 原子写入两个换行以开始新段落；
+Shift+Enter 写入一个 `\` 与随后换行组成的 Typst Line Break。
 用户可以把 Enter 改为一个换行；
 Source、Lens、Prefix 和 provider-owned progressive input 不受该偏好影响。
 Document 的 `Cmd/Ctrl+Enter` 在当前行末使用同一偏好，
@@ -475,7 +476,12 @@ Lens 是贴近当前范围的临时源码编辑面，不是 modal、属性检查
 - 不显示多余标题、说明、快捷键文字或大面积错误区。
 - 错误复用全局轻量错误位置或贴近当前 editing surface 的提示，不在 lens 下方堆醒目面板。
 
-交互原则见 `document-editing-model.md`。Lens 必须使用 Monaco/Tinymist 能力，并保持 Enter 确认、Escape 取消、边界方向键离开和外部点击 finish 的统一语义。
+交互原则见 `document-editing-model.md`。Lens 必须使用 Monaco/Tinymist 能力，
+并保持 Enter 确认、Escape 取消、边界方向键离开和外部点击 finish 的统一语义。
+Trigger Lens 等待精确页面锚点时已经是可编辑 owner：
+快速输入、Backspace/Delete、方向键、selection、copy/cut/paste、IME 与 undo/redo 都必须保留；
+显式 rich/Markdown paste 等真实 Lens/Source/Document fallback 挂载后再转换，取消时不能迟到粘进未来会话；
+Monaco 出现后不能重置 draft、caret 或本地历史。
 
 ## Workspace 侧栏
 
@@ -832,7 +838,9 @@ Tinymist、Typesetter 和 Hilbert 证明 Typst 写作还需要一组高价值工
   VS Code/Monaco 的 clipboard metadata 优先于其着色 HTML。
   Rich HTML 的标准 MathML TeX annotation、Office Presentation MathML 与 cmarker math 节点遵循同一个全局 MiTeX/Tylax 转换偏好；
   只有视觉 KaTeX DOM、无语义的样式布局或其它缺失等价项的内容必须明确降级或拒绝。HTML 中可下载的图片保存到 workspace `assets/` 并改写为相对路径，单张失败只保留 alt text 或跳过，不取消其余内容。
-  所有成功 paste（包括图片）选中完整插入范围；
+  所有在 captured selection 仍 current 时成功的 paste（包括图片）选中完整插入范围。
+  若 Document 异步转换期间已有更新的同步输入或 selection，
+  paste 保留该状态并关闭格式切换条，不能把 caret/selection 拉回旧动作；
 - Document smart paste 后在选区附近只显示 Plain、Markdown、Typst、HTML、TeX 五个小图标组成的紧凑格式切换条，不显示标题、来源或 source preview；
   Typst 使用 Typst 标志而不是通用代码图标。浮框复用 Source Lens 的实测布局规则，优先显示在选区下方，空间不足时显示在上方，并始终夹取在可见 Document viewport 内。
   默认项来自明确 clipboard MIME、代码编辑器 metadata 或 provider parser；

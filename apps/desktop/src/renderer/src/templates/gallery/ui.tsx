@@ -1,14 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { JSX } from 'react'
-import {
-  IconAdjustmentsHorizontal,
-  IconCategory,
-  IconFilePlus,
-  IconFolderPlus,
-  IconSearch,
-  IconStar,
-  IconX
-} from '@tabler/icons-react'
+import IconAdjustmentsHorizontal from '@tabler/icons-react/dist/esm/icons/IconAdjustmentsHorizontal.mjs'
+import IconCategory from '@tabler/icons-react/dist/esm/icons/IconCategory.mjs'
+import IconFilePlus from '@tabler/icons-react/dist/esm/icons/IconFilePlus.mjs'
+import IconFolderPlus from '@tabler/icons-react/dist/esm/icons/IconFolderPlus.mjs'
+import IconSearch from '@tabler/icons-react/dist/esm/icons/IconSearch.mjs'
+import IconStar from '@tabler/icons-react/dist/esm/icons/IconStar.mjs'
+import IconX from '@tabler/icons-react/dist/esm/icons/IconX.mjs'
 
 import type {
   TemplateCatalogPackage,

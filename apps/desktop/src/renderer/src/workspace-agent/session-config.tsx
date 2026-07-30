@@ -1,13 +1,11 @@
-import {
-  IconAdjustmentsHorizontal,
-  IconBrain,
-  IconChevronDown,
-  IconCpu,
-  IconGauge,
-  IconLoader2,
-  IconShieldLock,
-  IconX
-} from '@tabler/icons-react'
+import IconAdjustmentsHorizontal from '@tabler/icons-react/dist/esm/icons/IconAdjustmentsHorizontal.mjs'
+import IconBrain from '@tabler/icons-react/dist/esm/icons/IconBrain.mjs'
+import IconChevronDown from '@tabler/icons-react/dist/esm/icons/IconChevronDown.mjs'
+import IconCpu from '@tabler/icons-react/dist/esm/icons/IconCpu.mjs'
+import IconGauge from '@tabler/icons-react/dist/esm/icons/IconGauge.mjs'
+import IconLoader2 from '@tabler/icons-react/dist/esm/icons/IconLoader2.mjs'
+import IconShieldLock from '@tabler/icons-react/dist/esm/icons/IconShieldLock.mjs'
+import IconX from '@tabler/icons-react/dist/esm/icons/IconX.mjs'
 import {
   useEffect,
   useMemo,

@@ -46,6 +46,8 @@ export type {
   DocumentAnchorPreviewPatch,
   DocumentArrowDirection,
   DocumentCompositionPreviewPatch,
+  DocumentInlineMarkupProjectionInsertion,
+  DocumentInlineMarkupSourceProjection,
   DocumentNodeDragPreviewPatch,
   DocumentDeletionGranularity,
   DocumentDeletionDirection,
@@ -63,6 +65,21 @@ export type {
   SourceCompositionPreviewPatch,
   SourceLensPreviewPatch
 } from './types'
+export {
+  applyDocumentInlineMarkupTargetProjection,
+  clearDocumentInlineMarkupSourceProjection,
+  createDocumentInlineMarkupSourceProjection,
+  projectDocumentInlineMarkupOffset,
+  projectDocumentInlineMarkupSourceRange,
+  readActiveDocumentInlineMarkupSourceProjection,
+  rebaseDocumentInlineMarkupSourceProjection,
+  restoreDocumentInlineMarkupOffset,
+  restoreDocumentInlineMarkupSourceRange,
+  restoreDocumentInlineMarkupTarget
+} from './state/document-inline-markup-projection'
+export type {
+  DocumentInlineMarkupProjectionChange
+} from './state/document-inline-markup-projection'
 export {
   DEFAULT_MAIN_FILE_PATH,
   createInitialEditorState,
@@ -83,14 +100,15 @@ export {
   createEditorCompileRequestKey,
   createEditorCompileWorkspace,
   createWorkspaceProviderInput,
-  createRenderedHitForPagePoint
+  createRenderedHitForPagePoint,
+  readEditorCompileInputVariant
 } from './state/compile'
+export type { EditorCompileInputVariant } from './state/compile'
 export {
   applyDocumentDoubleClickSelection,
   applyDocumentDragSelection,
   applyDocumentSelectAll,
   applyDocumentSelectAllExpansion,
-  applyDocumentShiftClickSelection,
   applySelectionLadderExpansion,
   applySelectionLadderShrink,
   canApplyResolvedDocumentDragSelection,
@@ -104,8 +122,7 @@ export {
   applySelectedRenderedPositions,
   canResolveSelectedRenderedCaret,
   canResolveSelectedRenderedPositions,
-  canResolveSelectedRenderedSelection,
-  shouldRenderDocumentSourceSelectionRange
+  canResolveSelectedRenderedSelection
 } from './state/rendered-feedback'
 export {
   assertDocumentFeedbackInvariant,

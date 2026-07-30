@@ -1,11 +1,9 @@
-import {
-  IconFile,
-  IconFilePlus,
-  IconFilePencil,
-  IconFolder,
-  IconHierarchy3,
-  IconX
-} from '@tabler/icons-react'
+import IconFile from '@tabler/icons-react/dist/esm/icons/IconFile.mjs'
+import IconFilePlus from '@tabler/icons-react/dist/esm/icons/IconFilePlus.mjs'
+import IconFilePencil from '@tabler/icons-react/dist/esm/icons/IconFilePencil.mjs'
+import IconFolder from '@tabler/icons-react/dist/esm/icons/IconFolder.mjs'
+import IconHierarchy3 from '@tabler/icons-react/dist/esm/icons/IconHierarchy3.mjs'
+import IconX from '@tabler/icons-react/dist/esm/icons/IconX.mjs'
 import type { JSX } from 'react'
 
 import { createWorkspacePathBasename } from '../../../shared/workspace-path'

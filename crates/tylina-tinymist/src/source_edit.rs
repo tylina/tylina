@@ -2,7 +2,11 @@ use std::ops::Range;
 
 use typst::syntax::{LinkedNode, Side, Source, SyntaxKind, ast};
 
-use crate::{SourceEditPlan, SourceMappingError};
+use crate::{
+    DocumentInlineMarkupKind, DocumentProgressiveInputKind, SourceEditPlan, SourceMappingError,
+    content_import::escape_plain_text_to_typst,
+    document::{DocumentInlineMarkupSyntaxRanges, document_inline_markup_ranges},
+};
 
 const TRAILING_SOURCE_SEPARATOR: &str = " ";
 const NON_RENDERING_SOURCE_BOUNDARY: &str = ";";
@@ -22,6 +26,15 @@ pub fn prepare_source_edit(
 ) -> Result<SourceEditPlan, SourceMappingError> {
     validate_source_edit_range(source, start_offset, end_offset)?;
 
+    if let Some(plan) =
+        inline_markup_marker_deletion_plan(source, start_offset, end_offset, replacement)
+    {
+        return Ok(plan);
+    }
+    if let Some(plan) = inline_raw_lens_edit_plan(source, start_offset, end_offset, replacement) {
+        return Ok(plan);
+    }
+
     let mut candidate =
         String::with_capacity(source.len() - (end_offset - start_offset) + replacement.len());
     candidate.push_str(&source[..start_offset]);
@@ -29,15 +42,13 @@ pub fn prepare_source_edit(
     candidate.push_str(&source[end_offset..]);
 
     let replacement_end = start_offset + replacement.len();
-    if let Some(plan) = heading_marker_plan(&candidate, start_offset, replacement_end) {
-        return Ok(plan);
-    }
-    if let Some(plan) = empty_list_marker_plan(&candidate, start_offset, replacement_end) {
-        return Ok(plan);
-    }
-    if let Some(plan) =
-        incomplete_term_marker_plan(&candidate, start_offset, replacement_end, replacement)
-    {
+    if let Some(plan) = document_marker_source_edit_plan(
+        &candidate,
+        start_offset,
+        replacement_end,
+        replacement,
+        None,
+    ) {
         return Ok(plan);
     }
     if let Some(plan) =
@@ -72,6 +83,141 @@ pub fn prepare_source_edit(
         replace_end_offset: None,
         document_input_state: None,
     })
+}
+
+fn inline_markup_marker_deletion_plan(
+    source: &str,
+    start_offset: usize,
+    end_offset: usize,
+    replacement: &str,
+) -> Option<SourceEditPlan> {
+    if !replacement.is_empty() || start_offset == end_offset {
+        return None;
+    }
+
+    let parsed = Source::detached(source);
+    let root = LinkedNode::new(parsed.root());
+    let marker_range = start_offset..end_offset;
+    let markup = inline_markup_for_marker_range(&root, &marker_range)?;
+    let content = &source[markup.content.clone()];
+    let opening_marker = &source[markup.opening.clone()];
+    let closing_marker = &source[markup.closing.clone()];
+    let opening_deleted = marker_range == markup.opening;
+    let replacement = if markup.kind == DocumentInlineMarkupKind::Raw {
+        let visible_text = if opening_deleted {
+            format!("{content}{closing_marker}")
+        } else {
+            format!("{opening_marker}{content}")
+        };
+        escape_plain_text_to_typst(&visible_text)
+    } else if opening_deleted {
+        format!("{content}{}", escape_plain_text_to_typst(closing_marker))
+    } else {
+        format!("{}{content}", escape_plain_text_to_typst(opening_marker))
+    };
+
+    Some(SourceEditPlan {
+        selection_offset: Some(if opening_deleted {
+            0
+        } else {
+            replacement.len()
+        }),
+        replacement,
+        blank_preview_source: None,
+        trailing_separator: None,
+        replace_start_offset: Some(markup.opening.start),
+        replace_end_offset: Some(markup.closing.end),
+        document_input_state: None,
+    })
+}
+
+fn inline_raw_lens_edit_plan(
+    source: &str,
+    start_offset: usize,
+    end_offset: usize,
+    replacement: &str,
+) -> Option<SourceEditPlan> {
+    if replacement.is_empty() {
+        return None;
+    }
+
+    let parsed = Source::detached(source);
+    let root = LinkedNode::new(parsed.root());
+    let source_range = start_offset..end_offset;
+    let markup = inline_markup_for_exact_range(&root, &source_range)?;
+    if markup.kind != DocumentInlineMarkupKind::Raw {
+        return None;
+    }
+    let opening = source.get(markup.opening.clone())?;
+    let closing = source.get(markup.closing.clone())?;
+    let content = replacement.strip_prefix(opening)?.strip_suffix(closing)?;
+    if !content
+        .chars()
+        .any(|character| character == '`' || matches!(character, '\r' | '\n'))
+    {
+        return None;
+    }
+
+    let replacement = format!("#raw(\"{}\")", escape_typst_string_contents(content));
+    Some(SourceEditPlan {
+        selection_offset: Some(replacement.len()),
+        replacement,
+        blank_preview_source: None,
+        trailing_separator: None,
+        replace_start_offset: None,
+        replace_end_offset: None,
+        document_input_state: None,
+    })
+}
+
+fn inline_markup_for_exact_range(
+    node: &LinkedNode,
+    range: &Range<usize>,
+) -> Option<DocumentInlineMarkupSyntaxRanges> {
+    for child in node.children() {
+        if let Some(markup) = inline_markup_for_exact_range(&child, range) {
+            return Some(markup);
+        }
+    }
+
+    let markup = document_inline_markup_ranges(node)?;
+    (markup.opening.start == range.start && markup.closing.end == range.end).then_some(markup)
+}
+
+fn escape_typst_string_contents(value: &str) -> String {
+    let mut escaped = String::with_capacity(value.len());
+    for character in value.chars() {
+        match character {
+            '\\' => escaped.push_str("\\\\"),
+            '"' => escaped.push_str("\\\""),
+            '\n' => escaped.push_str("\\n"),
+            '\r' => escaped.push_str("\\r"),
+            '\t' => escaped.push_str("\\t"),
+            character if character.is_control() => {
+                escaped.push_str(&format!("\\u{{{:x}}}", character as u32));
+            }
+            character => escaped.push(character),
+        }
+    }
+    escaped
+}
+
+fn inline_markup_for_marker_range(
+    node: &LinkedNode,
+    marker_range: &Range<usize>,
+) -> Option<DocumentInlineMarkupSyntaxRanges> {
+    for child in node.children() {
+        if let Some(markup) = inline_markup_for_marker_range(&child, marker_range) {
+            return Some(markup);
+        }
+    }
+
+    let markup = document_inline_markup_ranges(node)?;
+    if &markup.opening == marker_range || &markup.closing == marker_range {
+        Some(markup)
+    } else {
+        None
+    }
 }
 
 pub(crate) fn source_edit_requires_text_input_planning(
@@ -264,10 +410,56 @@ fn absorbed_markup_text_boundary(
     None
 }
 
+pub(crate) fn document_marker_source_edit_plan(
+    candidate: &str,
+    replacement_start: usize,
+    replacement_end: usize,
+    replacement: &str,
+    expected_kind: Option<DocumentProgressiveInputKind>,
+) -> Option<SourceEditPlan> {
+    match expected_kind {
+        Some(DocumentProgressiveInputKind::Heading) => {
+            heading_marker_plan(candidate, replacement_start, replacement_end)
+        }
+        Some(DocumentProgressiveInputKind::List) => empty_list_marker_plan(
+            candidate,
+            replacement_start,
+            replacement_end,
+            Some(SyntaxKind::ListItem),
+        ),
+        Some(DocumentProgressiveInputKind::Enum) => empty_list_marker_plan(
+            candidate,
+            replacement_start,
+            replacement_end,
+            Some(SyntaxKind::EnumItem),
+        ),
+        Some(DocumentProgressiveInputKind::Term) => {
+            incomplete_term_marker_plan(candidate, replacement_start, replacement_end, replacement)
+        }
+        Some(
+            DocumentProgressiveInputKind::Strong
+            | DocumentProgressiveInputKind::Emph
+            | DocumentProgressiveInputKind::Raw
+            | DocumentProgressiveInputKind::Escape,
+        ) => None,
+        None => heading_marker_plan(candidate, replacement_start, replacement_end)
+            .or_else(|| empty_list_marker_plan(candidate, replacement_start, replacement_end, None))
+            .or_else(|| {
+                incomplete_term_marker_plan(
+                    candidate,
+                    replacement_start,
+                    replacement_end,
+                    replacement,
+                )
+            }),
+    }
+}
+
 fn empty_list_marker_plan(
     candidate: &str,
     replacement_start: usize,
     replacement_end: usize,
+    expected_item_kind: Option<SyntaxKind>,
 ) -> Option<SourceEditPlan> {
     let source = Source::detached(candidate);
     let root = LinkedNode::new(source.root());
@@ -277,6 +469,9 @@ fn empty_list_marker_plan(
         SyntaxKind::EnumMarker => SyntaxKind::EnumItem,
         _ => return None,
     };
+    if expected_item_kind.is_some_and(|expected| expected != item_kind) {
+        return None;
+    }
     let marker_range = marker.range();
     if marker_range != (replacement_start..replacement_end)
         || ancestor_of_kind(&marker, item_kind).is_none()
@@ -554,4 +749,74 @@ fn is_attached_source_edit_node(kind: SyntaxKind) -> bool {
         kind,
         SyntaxKind::FieldAccess | SyntaxKind::FuncCall | SyntaxKind::MathCall
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{MemoryWorkspace, TinymistSourceMapper};
+
+    #[test]
+    fn deletes_inline_markup_markers_as_literal_text_without_breaking_typst() {
+        for (source, expected_without_opening, expected_without_closing) in [
+            ("*strong*", "strong\\*", "\\*strong"),
+            ("_emph_", "emph\\_", "\\_emph"),
+            (
+                "`raw * _ # [`",
+                "raw \\* \\_ \\# \\[\\`",
+                "\\`raw \\* \\_ \\# \\[",
+            ),
+        ] {
+            let opening = 0..1;
+            let closing = source.len() - 1..source.len();
+            let without_opening =
+                apply_source_edit_plan(source, &prepare_source_edit(source, 0, 1, "").unwrap());
+            let without_closing = apply_source_edit_plan(
+                source,
+                &prepare_source_edit(source, closing.start, closing.end, "").unwrap(),
+            );
+
+            assert_eq!(without_opening, expected_without_opening);
+            assert_eq!(without_closing, expected_without_closing);
+            assert_compiles(&without_opening);
+            assert_compiles(&without_closing);
+
+            let opening_plan = prepare_source_edit(source, opening.start, opening.end, "").unwrap();
+            assert_eq!(opening_plan.selection_offset, Some(0));
+            assert_eq!(opening_plan.replace_start_offset, Some(0));
+            assert_eq!(opening_plan.replace_end_offset, Some(source.len()));
+        }
+    }
+
+    #[test]
+    fn deletes_nested_markup_markers_without_unwrapping_the_other_markup() {
+        let source = "*_both_*";
+        for range in [0..1, 1..2, 6..7, 7..8] {
+            let plan = prepare_source_edit(source, range.start, range.end, "").unwrap();
+            let edited = apply_source_edit_plan(source, &plan);
+            assert_compiles(&edited);
+        }
+
+        assert_eq!(
+            apply_source_edit_plan(source, &prepare_source_edit(source, 0, 1, "").unwrap()),
+            "_both_\\*"
+        );
+        assert_eq!(
+            apply_source_edit_plan(source, &prepare_source_edit(source, 1, 2, "").unwrap()),
+            "*both\\_*"
+        );
+    }
+
+    fn apply_source_edit_plan(source: &str, plan: &SourceEditPlan) -> String {
+        let start = plan.replace_start_offset.unwrap_or(0);
+        let end = plan.replace_end_offset.unwrap_or(source.len());
+        format!("{}{}{}", &source[..start], plan.replacement, &source[end..])
+    }
+
+    fn assert_compiles(source: &str) {
+        let workspace = MemoryWorkspace::new("/workspace", "/workspace/main.typ")
+            .with_file("/workspace/main.typ", source);
+        TinymistSourceMapper::compile(workspace)
+            .unwrap_or_else(|error| panic!("edited source should compile: {error}\n{source}"));
+    }
 }

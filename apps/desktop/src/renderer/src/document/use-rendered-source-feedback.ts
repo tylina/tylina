@@ -14,15 +14,19 @@ import {
   canResolveSelectedRenderedSelection,
   createEditorCompileRequestKey,
   createEditorCompileWorkspace,
+  projectDocumentInlineMarkupSourceRange,
+  readActiveDocumentInlineMarkupSourceProjection,
   createSourceRangeForSelection,
   createWorkspaceProviderInput,
-  shouldRenderDocumentSourceSelectionRange,
   type EditorState,
   type SourceSelection
 } from '../editor/state'
 import { isSameSourceRange } from '../editor/source-range'
 import { measureDocumentFeedbackQuery } from './document-feedback-performance'
-import { resolveDocumentCollapsedSourceFeedback } from './feedback-resolution'
+import {
+  resolveDocumentCollapsedSourceFeedback,
+  type DocumentCollapsedSourceFeedbackTargetHint
+} from './feedback-resolution'
 
 interface DocumentRenderedFeedbackMappingOptions {
   documentIntelligence: TylinaApi['documentIntelligence'] | undefined
@@ -30,6 +34,9 @@ interface DocumentRenderedFeedbackMappingOptions {
   editorStateRef: RefObject<EditorState>
   setEditorState: Dispatch<SetStateAction<EditorState>>
   renderedPositionPreferenceRef: MutableRefObject<DocumentRenderedPositionPreference | null>
+  resolvedDocumentTargetRef?: RefObject<
+    DocumentCollapsedSourceFeedbackTargetHint | null
+  >
   onDocumentFeedbackTarget: (
     state: EditorState,
     target: Awaited<ReturnType<TylinaApi['documentIntelligence']['documentTargetForSourceOffset']>>
@@ -50,6 +57,7 @@ export function useDocumentRenderedFeedbackMapping({
   editorStateRef,
   setEditorState,
   renderedPositionPreferenceRef,
+  resolvedDocumentTargetRef,
   onDocumentFeedbackTarget
 }: DocumentRenderedFeedbackMappingOptions): DocumentRenderedFeedbackPresentation {
   const onDocumentFeedbackTargetRef = useRef(onDocumentFeedbackTarget)
@@ -147,36 +155,90 @@ export function useDocumentRenderedFeedbackMapping({
     if (
       shouldResolveCaret &&
       editorState.selectedRenderedPositions.length > 0 &&
-      resolvedCaretMappingIdentity === caretMappingIdentity &&
       !hasUnresolvedPositionPreference
-    ) return
+    ) {
+      if (resolvedCaretMappingIdentity !== caretMappingIdentity) {
+        setResolvedCaretMappingIdentity(caretMappingIdentity)
+      }
+      return
+    }
 
     const workspace = createEditorCompileWorkspace(editorState)
+    const canonicalWorkspace = createWorkspaceProviderInput(editorState.workspace)
     const mappingRequestKey = createEditorCompileRequestKey(editorState)
-    const selectedSource =
-      workspace.files[selectedRange.filePath]?.contents ??
-      editorState.workspace.files[editorState.workspace.mainFilePath]?.contents ??
-      ''
+    const selectionFocusOffset =
+      editorState.documentSelectionFocusOffset ?? selectedRange.end.offset
+    const inlineMarkupProjection =
+      readActiveDocumentInlineMarkupSourceProjection(editorState)
+    const projectedSelectedRange = inlineMarkupProjection
+      ? projectDocumentInlineMarkupSourceRange({
+          projection: inlineMarkupProjection,
+          range: selectedRange
+        })
+      : selectedRange
+    const projectedFocusRange = inlineMarkupProjection
+      ? projectDocumentInlineMarkupSourceRange({
+          projection: inlineMarkupProjection,
+          range: {
+            filePath: selectedRange.filePath,
+            start: {
+              ...selectedRange.start,
+              offset: selectionFocusOffset
+            },
+            end: {
+              ...selectedRange.end,
+              offset: selectionFocusOffset
+            }
+          }
+        })
+      : null
+    if (!projectedSelectedRange) return
     let cancelled = false
 
     const renderedMappingPromise = shouldResolveSelection
-      ? shouldRenderDocumentSourceSelectionRange(selectedRange, selectedSource)
-        ? measureDocumentFeedbackQuery(
+      ? measureDocumentFeedbackQuery(
+          window.__tylinaDocumentFeedbackPerformanceObserver,
+          'selection-query',
+          () => documentIntelligence.renderedSelectionBoxesForSourceRange({
+            workspace,
+            filePath: projectedSelectedRange.filePath,
+            startOffset: projectedSelectedRange.start.offset,
+            endOffset: projectedSelectedRange.end.offset
+          })
+        ).then(async (boxes) => {
+          if (boxes.length > 0) return { kind: 'selection' as const, boxes }
+          const positions = await measureDocumentFeedbackQuery(
             window.__tylinaDocumentFeedbackPerformanceObserver,
-            'selection-query',
-            () => documentIntelligence.renderedSelectionBoxesForSourceRange({
+            'positions-query',
+            () => documentIntelligence.renderedPositionsForSourceOffset({
               workspace,
-              filePath: selectedRange.filePath,
-              startOffset: selectedRange.start.offset,
-              endOffset: selectedRange.end.offset
+              filePath: projectedSelectedRange.filePath,
+              offset: projectedFocusRange?.start.offset ?? selectionFocusOffset
             })
-          ).then((boxes) => ({ kind: 'selection' as const, boxes }))
-        : Promise.resolve({ kind: 'selection' as const, boxes: [] })
+          )
+          return {
+            kind: 'selection' as const,
+            boxes: positions
+              .filter((position) => position.kind === 'text')
+              .map((position) => ({
+                pageIndex: position.pageIndex,
+                x: position.x,
+                y: position.y,
+                width: 2,
+                height: position.height
+              }))
+          }
+        })
       : resolveDocumentCollapsedSourceFeedback({
           documentIntelligence,
-          workspace,
+          workspace: inlineMarkupProjection
+            ? canonicalWorkspace
+            : workspace,
+          renderedWorkspace: workspace,
           filePath: selectedRange.filePath,
           offset: selectedRange.start.offset,
+          renderedOffset: projectedSelectedRange.start.offset,
+          targetHint: resolvedDocumentTargetRef?.current,
           performanceObserver: window.__tylinaDocumentFeedbackPerformanceObserver
         })
 
@@ -210,6 +272,10 @@ export function useDocumentRenderedFeedbackMapping({
               }
             : result
         const currentStateBeforeMapping = editorStateRef.current
+        const hasCurrentSelectionMappingIdentity =
+          preferredResult.kind !== 'selection' ||
+          createDocumentSelectionMappingIdentity(currentStateBeforeMapping) ===
+            selectionMappingIdentity
         const canApplyMappingToCurrentState =
           currentStateBeforeMapping.activeEditingSurface === 'document' &&
           createEditorCompileRequestKey(currentStateBeforeMapping) === mappingRequestKey &&
@@ -219,7 +285,8 @@ export function useDocumentRenderedFeedbackMapping({
             workspace.sourceRevision &&
           currentStateBeforeMapping.compileStatus === 'success' &&
           currentStateBeforeMapping.preview.kind === 'typst' &&
-          isSameSourceRange(currentStateBeforeMapping.selectedSourceRange, selectedRange)
+          isSameSourceRange(currentStateBeforeMapping.selectedSourceRange, selectedRange) &&
+          hasCurrentSelectionMappingIdentity
 
         if (
           canApplyMappingToCurrentState &&
@@ -266,6 +333,10 @@ export function useDocumentRenderedFeedbackMapping({
         }
 
         setEditorState((currentState) => {
+          const hasCurrentSelectionMappingIdentity =
+            preferredResult.kind !== 'selection' ||
+            createDocumentSelectionMappingIdentity(currentState) ===
+              selectionMappingIdentity
           if (
             currentState.activeEditingSurface !== 'document' ||
             createEditorCompileRequestKey(currentState) !== mappingRequestKey ||
@@ -275,7 +346,8 @@ export function useDocumentRenderedFeedbackMapping({
               workspace.sourceRevision ||
             currentState.compileStatus !== 'success' ||
             currentState.preview.kind !== 'typst' ||
-            !isSameSourceRange(currentState.selectedSourceRange, selectedRange)
+            !isSameSourceRange(currentState.selectedSourceRange, selectedRange) ||
+            !hasCurrentSelectionMappingIdentity
           ) {
             return currentState
           }
@@ -316,8 +388,10 @@ export function useDocumentRenderedFeedbackMapping({
     editorState.selectedSourceRange?.filePath,
     editorState.selectedSourceRange?.start.offset,
     editorState.selectedSourceRange?.end.offset,
+    selectionMappingIdentity,
     editorState.selectedRenderedPositions.length,
     editorStateRef,
+    resolvedDocumentTargetRef,
     setEditorState
   ])
 
@@ -361,11 +435,23 @@ function createDocumentCaretMappingIdentity(state: EditorState): string | null {
 function createDocumentSelectionMappingIdentity(state: EditorState): string | null {
   const range = state.selectedSourceRange
   if (!range || range.start.offset === range.end.offset) return null
+  const anchorOffset =
+    state.documentSelectionAnchorOffset ?? range.start.offset
+  const focusOffset =
+    state.documentSelectionFocusOffset ?? range.end.offset
+  const crossesDocumentTarget = Boolean(
+    state.documentStructureSelectionReturnTarget ||
+    state.documentInvisibleSourceTarget ||
+    state.documentProviderCoarseTarget
+  )
   return [
     createEditorCompileRequestKey(state),
     range.filePath,
     range.start.offset,
-    range.end.offset
+    range.end.offset,
+    anchorOffset,
+    focusOffset,
+    crossesDocumentTarget ? 'crossing-target' : 'direct'
   ].join(':')
 }
 

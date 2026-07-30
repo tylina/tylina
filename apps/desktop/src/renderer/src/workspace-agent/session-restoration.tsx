@@ -1,7 +1,5 @@
-import {
-  IconHistory,
-  IconInfoCircle
-} from '@tabler/icons-react'
+import IconHistory from '@tabler/icons-react/dist/esm/icons/IconHistory.mjs'
+import IconInfoCircle from '@tabler/icons-react/dist/esm/icons/IconInfoCircle.mjs'
 import type { JSX } from 'react'
 
 import type {

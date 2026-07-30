@@ -335,7 +335,6 @@ async function dispatchDocumentPaste(client, text) {
     const clipboardData = new DataTransfer()
     const text = ${JSON.stringify(text)}
     clipboardData.setData('text/plain', text)
-    clipboardData.setData('application/x-tylina-typst-source', text)
     const event = new ClipboardEvent('paste', {
       bubbles: true,
       cancelable: true,

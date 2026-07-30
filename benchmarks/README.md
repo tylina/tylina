@@ -35,17 +35,25 @@ state, rather than treating a DOM mutation as proof that an edit succeeded.
 - the small fixture inserts two default paragraph breaks, requires a rendered caret after
   each Enter, deletes and restores only the adjacent break, then undoes both Enter actions;
   every persisted source snapshot must match the exact canonical newline sequence;
-- paste dispatches the real Document clipboard path, requires one canonical revision,
-  and verifies that the exact inserted UTF-16 range remains selected;
+- external `text/plain` paste dispatches the provider-planned Document clipboard path,
+  requires one canonical revision, and verifies that the exact inserted UTF-16 range
+  remains selected; every Document clipboard format uses the same final workspace
+  validation instead of bypassing it through a trusted MIME fast path; invalid optional
+  format candidates may not reject a separately validated plain candidate;
 - Chromium IME composition measures preedit preview and commit separately: preedit must
   keep the canonical revision unchanged, while commit advances it exactly once and keeps
-  the rendered preedit caret;
+  the rendered preedit caret; an active inline-markup projection must survive commit
+  without an intermediate canonical compile request;
+- the inline-markup fixture requires the provider-confirmed `inline-markup-source`
+  compile input, a preview revision exactly one above canonical, and real in-flow marker
+  rendering while the canonical fixture source remains unchanged;
 - the focused Source Lens suite measures real layout and Monaco focus, successful draft
   preview, cancel restoration, commit, focus return, and one canonical Undo;
 - Lens open must not compile or change canonical source; each draft, cancel, commit, and
   Undo must enqueue exactly one matching compile request without a late stale preview;
 - every source action records retained previous-preview states while compilation is
   pending, but fails if an older artifact is published after the final matching preview;
+  matching uses compile input variant, source revision, and a newer render generation;
 - pointer drag has burst, single-move, and paced variants; every variant requires bounded
   hit and selection-box requests, with settled semantic inspection at most once;
 - Slides Mode sends repeated arrows across physical pages. Direct rendered navigation
@@ -61,9 +69,11 @@ window placement, selection, cancellation, or post-commit platform behavior.
 Native Electron menu accelerators are outside the renderer-only CDP input boundary.
 Feature-specific menu and modal workflows belong in their dedicated real-window smoke
 tests and must not block the Document performance suite before measurement begins.
-The Electron suite therefore measures Symbol Picker once in an isolated empty Draft,
-opening it through the visible blank-line Quick Insert control. This still loads real
-Tinymist resources and verifies repeated canonical insertions and matching previews.
+The production-preview Electron suite therefore measures Symbol Picker once in an
+isolated empty Draft, opening it through the visible blank-line Quick Insert control.
+This still loads real Tinymist resources and verifies repeated canonical insertions and
+matching previews. The dev-mode process benchmark omits that second isolated launch so
+its retained Vite module graph belongs to one unambiguous editor session.
 
 Paced pointer events are sent through awaited CDP calls. Their dispatch wall time includes
 CDP round trips and is not a literal model of hardware pointer latency. Use that scenario
@@ -225,6 +235,16 @@ baseline is always explicit. A report records:
 - OS, CPU, memory, Node, V8, profile, suite, and environment;
 - fixture source hash and dimensions;
 - sample count, p50, p95, minimum, maximum, and metric unit.
+
+The real Electron result also samples the launched process tree before editing and after
+input, paste/IME, pointer, and viewport phases. It reports process count, total tree RSS,
+and RSS grouped into launcher/dev-server, Electron main, renderer, GPU, utility, sidecar,
+and other roles. These are repeatable p50/p95 snapshots of resident memory, not heap-only
+estimates and not the host machine's total-memory field.
+Preview runs consume the production output built by the matching `prebench` command and
+start Electron with `--skipBuild`, so a retained Vite/Rollup build graph is not mislabeled
+as editing memory. Dev-mode runs intentionally retain the real Vite module graph and
+therefore measure the complete `pnpm dev` process tree.
 
 Comparisons require the same suite variant, profile, and fixture source hash. This avoids
 presenting a changed fixture or a debug/release mismatch as a performance delta. Reports

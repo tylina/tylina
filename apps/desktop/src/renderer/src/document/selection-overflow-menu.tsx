@@ -1,14 +1,12 @@
-import {
-  IconCopy,
-  IconCopyPlus,
-  IconCut,
-  IconDots,
-  IconIndentDecrease,
-  IconIndentIncrease,
-  IconListTree,
-  IconPlus,
-  IconTrash
-} from '@tabler/icons-react'
+import IconCopy from '@tabler/icons-react/dist/esm/icons/IconCopy.mjs'
+import IconCopyPlus from '@tabler/icons-react/dist/esm/icons/IconCopyPlus.mjs'
+import IconCut from '@tabler/icons-react/dist/esm/icons/IconCut.mjs'
+import IconDots from '@tabler/icons-react/dist/esm/icons/IconDots.mjs'
+import IconIndentDecrease from '@tabler/icons-react/dist/esm/icons/IconIndentDecrease.mjs'
+import IconIndentIncrease from '@tabler/icons-react/dist/esm/icons/IconIndentIncrease.mjs'
+import IconListTree from '@tabler/icons-react/dist/esm/icons/IconListTree.mjs'
+import IconPlus from '@tabler/icons-react/dist/esm/icons/IconPlus.mjs'
+import IconTrash from '@tabler/icons-react/dist/esm/icons/IconTrash.mjs'
 import {
   useEffect,
   useRef,

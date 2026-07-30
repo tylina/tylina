@@ -1,6 +1,10 @@
 import { useRef } from 'react'
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
-import type { DocumentTarget } from '@tylina/document-intelligence'
+import {
+  encodeDocumentLiteralInput,
+  type DocumentTarget,
+  type DocumentVisualTarget
+} from '@tylina/document-intelligence'
 
 import type { TylinaApi } from '../../../shared/document-intelligence'
 import {
@@ -20,6 +24,7 @@ import {
   createDocumentTargetMoveIntent,
   createDocumentTargetMoveWorkspace,
   createEditorCompileRequestKey,
+  restoreDocumentInlineMarkupTarget,
   type DocumentArrowDirection,
   type DocumentDeletionGranularity,
   type DocumentDeletionDirection,
@@ -43,17 +48,25 @@ import type { DocumentRenderedPositionPreference } from './use-rendered-source-f
 type DocumentTargetResolutionProvider = Pick<
   TylinaApi['documentIntelligence'],
   | 'documentTargetForSourceOffset'
-  | 'documentTargetOnAdjacentVisualLine'
+  | 'documentTargetForVisualNavigation'
   | 'labelAttachTargetForSourceOffset'
   | 'prepareSourceEdit'
   | 'renderedSelectionBoxesForSourceRange'
   | 'validateWorkspace'
 >
 
+type PendingDocumentCommandCancellation =
+  | 'explicit'
+  | 'dependency-failed'
+  | 'source-lens'
+
 export interface DocumentTargetResolutionController {
   cancelPendingDocumentCommands(): void
   hasPendingDocumentAction(): boolean
-  runAfterPendingDocumentCommands(action: () => void): void
+  runAfterPendingDocumentCommands(
+    action: () => unknown,
+    onSourceLens?: () => unknown
+  ): void
   resolveDocumentTargetMove(
     direction: DocumentArrowDirection,
     granularity?: DocumentMoveGranularity
@@ -72,8 +85,8 @@ export interface DocumentTargetResolutionController {
     direction: DocumentDeletionDirection,
     granularity?: DocumentDeletionGranularity
   ): void
-  toggleDocumentInlineStyle(style: 'strong' | 'emph' | 'raw'): void
-  resolveLabelAttachTrigger(): void
+  toggleDocumentInlineStyle(style: 'strong' | 'emph' | 'raw'): Promise<void>
+  resolveLabelAttachTrigger(): Promise<void>
 }
 
 export function useDocumentTargetResolution({
@@ -111,7 +124,9 @@ export function useDocumentTargetResolution({
     renderedPositionPreferenceRef ?? fallbackRenderedPositionPreferenceRef
   const commandQueueRef = useRef<Array<{
     run(onSettled: () => void): void
-    cancel?(): void
+    cancel?(reason: PendingDocumentCommandCancellation): void
+    retainOnDependencyFailure?: boolean
+    retainOnSourceLens?: boolean
   }>>([])
   const isCommandRunningRef = useRef(false)
   const pendingDocumentActionCountRef = useRef(0)
@@ -128,9 +143,18 @@ export function useDocumentTargetResolution({
 
   function enqueueDocumentCommand(
     command: (onSettled: () => void) => void,
-    cancel?: () => void
+    cancel?: (reason: PendingDocumentCommandCancellation) => void,
+    retention: {
+      dependencyFailure?: boolean
+      sourceLens?: boolean
+    } = {}
   ): void {
-    commandQueueRef.current.push({ run: command, cancel })
+    commandQueueRef.current.push({
+      run: command,
+      cancel,
+      retainOnDependencyFailure: retention.dependencyFailure,
+      retainOnSourceLens: retention.sourceLens
+    })
     runNextDocumentCommand()
   }
 
@@ -150,17 +174,26 @@ export function useDocumentTargetResolution({
     })
   }
 
-  function cancelPendingDocumentCommands(): void {
+  function cancelPendingDocumentCommands(
+    reason: PendingDocumentCommandCancellation = 'explicit'
+  ): void {
     const pendingCommands = commandQueueRef.current
     commandQueueRef.current = []
     for (const command of pendingCommands) {
-      command.cancel?.()
+      if (
+        (reason === 'dependency-failed' && command.retainOnDependencyFailure) ||
+        (reason === 'source-lens' && command.retainOnSourceLens)
+      ) {
+        commandQueueRef.current.push(command)
+      } else {
+        command.cancel?.(reason)
+      }
     }
   }
 
   function cancelDocumentCommandForSourceLens(onSettled?: () => void): boolean {
     if (!hasSourceLens()) return false
-    cancelPendingDocumentCommands()
+    cancelPendingDocumentCommands('source-lens')
     onSettled?.()
     return true
   }
@@ -169,7 +202,10 @@ export function useDocumentTargetResolution({
     return pendingDocumentActionCountRef.current > 0
   }
 
-  function runAfterPendingDocumentCommands(action: () => void): void {
+  function runAfterPendingDocumentCommands(
+    action: () => unknown,
+    onSourceLens?: () => unknown
+  ): void {
     pendingDocumentActionCountRef.current += 1
     let released = false
     const release = (): void => {
@@ -178,17 +214,34 @@ export function useDocumentTargetResolution({
       pendingDocumentActionCountRef.current -= 1
     }
     enqueueDocumentCommand((onSettled) => {
-      if (cancelDocumentCommandForSourceLens(onSettled)) {
+      if (hasSourceLens() && !onSourceLens) {
+        cancelPendingDocumentCommands('source-lens')
         release()
+        onSettled()
         return
       }
-      try {
-        action()
-      } finally {
+      const settle = (): void => {
         release()
         onSettled()
       }
-    }, release)
+      try {
+        const result = hasSourceLens() ? onSourceLens?.() : action()
+        if (
+          result &&
+          typeof (result as PromiseLike<unknown>).then === 'function'
+        ) {
+          void Promise.resolve(result).then(settle, settle)
+          return
+        }
+      } catch {
+        settle()
+        return
+      }
+      settle()
+    }, release, {
+      dependencyFailure: Boolean(onSourceLens),
+      sourceLens: Boolean(onSourceLens)
+    })
   }
 
   const resolveDocumentDeletion = createDocumentDeletionResolver({
@@ -250,7 +303,7 @@ export function useDocumentTargetResolution({
               workspace,
               previousRange: openEndedRange
             })) {
-              cancelPendingDocumentCommands()
+              cancelPendingDocumentCommands('dependency-failed')
               onSettled?.()
               return
             }
@@ -275,7 +328,7 @@ export function useDocumentTargetResolution({
               workspace,
               previousRange: openEndedRange
             })) {
-              cancelPendingDocumentCommands()
+              cancelPendingDocumentCommands('dependency-failed')
               onSettled?.()
               return
             }
@@ -306,11 +359,12 @@ export function useDocumentTargetResolution({
   ): void {
     const visualRequest =
       documentIntelligence &&
-      typeof documentIntelligence.documentTargetOnAdjacentVisualLine === 'function'
+      typeof documentIntelligence.documentTargetForVisualNavigation === 'function'
         ? createDocumentVisualNavigationRequest(
             sourceState,
             direction,
-            visualPositionPreferenceRef.current
+            visualPositionPreferenceRef.current,
+            granularity
           )
         : null
     if (visualRequest && documentIntelligence) {
@@ -409,7 +463,7 @@ export function useDocumentTargetResolution({
           workspace,
           previousRange
         })) {
-          cancelPendingDocumentCommands()
+          cancelPendingDocumentCommands('dependency-failed')
           return
         }
         if (openDocumentPrefixForMove?.(candidateRange, target)) {
@@ -432,7 +486,7 @@ export function useDocumentTargetResolution({
 
   function resolveDocumentVisualTargetMove(
     visualRequest: DocumentVisualNavigationRequest,
-    direction: Extract<DocumentArrowDirection, 'up' | 'down'>,
+    direction: DocumentArrowDirection,
     granularity: DocumentMoveGranularity,
     onSettled?: () => void
   ): void {
@@ -444,7 +498,7 @@ export function useDocumentTargetResolution({
     const requestKey = createEditorCompileRequestKey(editorStateRef.current)
 
     void documentIntelligence
-      .documentTargetOnAdjacentVisualLine(request)
+      .documentTargetForVisualNavigation(request)
       .then((result) => {
         if (cancelDocumentCommandForSourceLens(onSettled)) return
         const currentState = editorStateRef.current
@@ -453,11 +507,16 @@ export function useDocumentTargetResolution({
           workspace,
           previousRange
         })) {
-          cancelPendingDocumentCommands()
+          cancelPendingDocumentCommands('dependency-failed')
           onSettled?.()
           return
         }
-        if (!result) {
+        const canonicalResult = restoreVisualNavigationResult(
+          visualRequest,
+          currentState,
+          result
+        )
+        if (!canonicalResult) {
           resolveDocumentSemanticTargetMove(
             currentState,
             direction,
@@ -466,19 +525,22 @@ export function useDocumentTargetResolution({
           )
           return
         }
-        if (openDocumentPrefixForMove?.(result.target.range, result.target)) {
+        if (openDocumentPrefixForMove?.(
+          canonicalResult.target.range,
+          canonicalResult.target
+        )) {
           onSettled?.()
           return
         }
 
-        onDocumentTargetResolved?.(result.target)
+        onDocumentTargetResolved?.(canonicalResult.target)
         updateEditorStateSynchronously((currentState) => {
           const nextState = applyDocumentTargetMoveIntent(
             currentState,
             createDocumentTargetMoveIntent({
               candidateRange: previousRange,
               direction,
-              target: result.target
+              target: canonicalResult.target
             })
           ) ?? currentState
           if (nextState !== currentState) {
@@ -486,7 +548,7 @@ export function useDocumentTargetResolution({
               createDocumentVisualNavigationPreference({
                 state: nextState,
                 workspace,
-                result
+                result: canonicalResult
               })
           }
           return nextState
@@ -501,7 +563,7 @@ export function useDocumentTargetResolution({
           workspace,
           previousRange
         })) {
-          cancelPendingDocumentCommands()
+          cancelPendingDocumentCommands('dependency-failed')
           onSettled?.()
           return
         }
@@ -530,6 +592,127 @@ export function useDocumentTargetResolution({
   ): void {
     if (cancelDocumentCommandForSourceLens(onSettled)) return
     const sourceState = editorStateRef.current
+    const visualRequest =
+      documentIntelligence &&
+      typeof documentIntelligence.documentTargetForVisualNavigation === 'function'
+        ? createDocumentVisualNavigationRequest(
+            sourceState,
+            direction,
+            visualPositionPreferenceRef.current,
+            granularity,
+            true
+          )
+        : null
+    if (visualRequest) {
+      resolveDocumentVisualSelectionMove(
+        visualRequest,
+        direction,
+        granularity,
+        onSettled
+      )
+      return
+    }
+    resolveDocumentSemanticSelectionMove(
+      sourceState,
+      direction,
+      granularity,
+      onSettled
+    )
+  }
+
+  function resolveDocumentVisualSelectionMove(
+    visualRequest: DocumentVisualNavigationRequest,
+    direction: DocumentArrowDirection,
+    granularity: DocumentMoveGranularity,
+    onSettled: () => void
+  ): void {
+    if (!documentIntelligence) {
+      resolveDocumentSemanticSelectionMove(
+        editorStateRef.current,
+        direction,
+        granularity,
+        onSettled
+      )
+      return
+    }
+    const { request, request: { workspace }, previousRange } = visualRequest
+    const requestKey = createEditorCompileRequestKey(editorStateRef.current)
+
+    void documentIntelligence
+      .documentTargetForVisualNavigation(request)
+      .then((result) => {
+        if (cancelDocumentCommandForSourceLens(onSettled)) return
+        const currentState = editorStateRef.current
+        if (!canApplyDocumentTargetMoveResolution(currentState, {
+          requestKey,
+          workspace,
+          previousRange
+        })) {
+          cancelPendingDocumentCommands('dependency-failed')
+          onSettled()
+          return
+        }
+        const canonicalResult = restoreVisualNavigationResult(
+          visualRequest,
+          currentState,
+          result
+        )
+        if (!canonicalResult) {
+          resolveDocumentSemanticSelectionMove(
+            currentState,
+            direction,
+            granularity,
+            onSettled
+          )
+          return
+        }
+
+        onDocumentTargetResolved?.(canonicalResult.target)
+        updateEditorStateSynchronously((currentState) => {
+          const nextState = applyResolvedDocumentSelectionMove(
+            currentState,
+            direction,
+            canonicalResult.target
+          )
+          if (nextState !== currentState) {
+            visualPositionPreferenceRef.current =
+              createDocumentVisualNavigationPreference({
+                state: nextState,
+                workspace,
+                result: canonicalResult
+              })
+          }
+          return nextState
+        })
+        onSettled()
+      })
+      .catch(() => {
+        if (cancelDocumentCommandForSourceLens(onSettled)) return
+        const currentState = editorStateRef.current
+        if (!canApplyDocumentTargetMoveResolution(currentState, {
+          requestKey,
+          workspace,
+          previousRange
+        })) {
+          cancelPendingDocumentCommands('dependency-failed')
+          onSettled()
+          return
+        }
+        resolveDocumentSemanticSelectionMove(
+          currentState,
+          direction,
+          granularity,
+          onSettled
+        )
+      })
+  }
+
+  function resolveDocumentSemanticSelectionMove(
+    sourceState: EditorState,
+    direction: DocumentArrowDirection,
+    granularity: DocumentMoveGranularity,
+    onSettled: () => void
+  ): void {
     if (!documentIntelligence) {
       updateEditorStateSynchronously((state) =>
         applyDocumentSelectionMove(state, direction, granularity)
@@ -575,7 +758,7 @@ export function useDocumentTargetResolution({
       .then((target) => {
         if (cancelDocumentCommandForSourceLens()) return
         if (!target) {
-          cancelPendingDocumentCommands()
+          cancelPendingDocumentCommands('dependency-failed')
           return
         }
         updateEditorStateSynchronously((currentState) => {
@@ -584,19 +767,21 @@ export function useDocumentTargetResolution({
             workspace,
             previousRange
           })) {
-            cancelPendingDocumentCommands()
+            cancelPendingDocumentCommands('dependency-failed')
             return currentState
           }
           return applyResolvedDocumentSelectionMove(currentState, direction, target)
         })
       })
       .catch(() => {
-        cancelPendingDocumentCommands()
+        cancelPendingDocumentCommands('dependency-failed')
       })
       .finally(onSettled)
   }
 
-  function toggleDocumentInlineStyle(style: 'strong' | 'emph' | 'raw'): void {
+  async function toggleDocumentInlineStyle(
+    style: 'strong' | 'emph' | 'raw'
+  ): Promise<void> {
     const sourceState = editorStateRef.current
     const selectedRange = sourceState.selectedSourceRange
     if (!selectedRange) {
@@ -611,7 +796,7 @@ export function useDocumentTargetResolution({
     const requestKey = createEditorCompileRequestKey(sourceState)
     const marker = style === 'strong' ? '*' : style === 'emph' ? '_' : '`'
 
-    void documentIntelligence
+    await documentIntelligence
       .documentTargetForSourceOffset({
         workspace,
         filePath: selectedRange.filePath,
@@ -636,24 +821,27 @@ export function useDocumentTargetResolution({
           return
         }
 
+        const inlineMarkup = target?.inlineMarkups?.find(
+          (markup) => markup.kind === style
+        )
         if (
-          target?.paired?.kind === style &&
-          (isSameSourceRange(selectedRange, target.range) ||
-            isSameSourceRange(selectedRange, target.paired.contentRange))
+          inlineMarkup &&
+          (isSameSourceRange(selectedRange, inlineMarkup.range) ||
+            isSameSourceRange(selectedRange, inlineMarkup.contentRange))
         ) {
-          sourceCommands.unwrapPair(target.range, target.paired.contentRange)
+          sourceCommands.unwrapPair(inlineMarkup.range, inlineMarkup.contentRange)
           return
         }
 
         if (
-          target?.paired?.kind === style &&
+          inlineMarkup &&
           selectedRange.start.offset === selectedRange.end.offset &&
-          selectedRange.end.offset === target.paired.contentRange.end.offset
+          selectedRange.end.offset === inlineMarkup.contentRange.end.offset
         ) {
           const exitRange = {
-            filePath: target.range.filePath,
-            start: { ...target.range.end },
-            end: { ...target.range.end }
+            filePath: inlineMarkup.range.filePath,
+            start: { ...inlineMarkup.range.end },
+            end: { ...inlineMarkup.range.end }
           }
           updateEditorStateSynchronously((currentState) =>
             canApplyDocumentEditTargetResolution(currentState, {
@@ -667,7 +855,7 @@ export function useDocumentTargetResolution({
           onDocumentTargetResolved?.({
             kind: 'text',
             range: exitRange,
-            ...(target.paired.exitTextInputPlanning
+            ...(inlineMarkup.exitTextInputPlanning
               ? { textInputPlanning: true }
               : {})
           })
@@ -689,16 +877,16 @@ export function useDocumentTargetResolution({
       })
   }
 
-  function resolveLabelAttachTrigger(): void {
+  async function resolveLabelAttachTrigger(): Promise<void> {
     if (!documentIntelligence) {
-      sourceCommands.insertText('<')
+      sourceCommands.insertText(encodeDocumentLiteralInput('<'))
       return
     }
 
     const sourceState = editorStateRef.current
     const selectedRange = sourceState.selectedSourceRange
     if (!selectedRange || selectedRange.start.offset !== selectedRange.end.offset) {
-      sourceCommands.insertText('<')
+      sourceCommands.insertText(encodeDocumentLiteralInput('<'))
       return
     }
 
@@ -706,7 +894,7 @@ export function useDocumentTargetResolution({
     const requestKey = createEditorCompileRequestKey(sourceState)
     const previousRange = selectedRange
 
-    void documentIntelligence
+    await documentIntelligence
       .labelAttachTargetForSourceOffset({
         workspace,
         filePath: selectedRange.filePath,
@@ -727,7 +915,7 @@ export function useDocumentTargetResolution({
 
         const triggerDraft = createLabelAttachTargetSourceLensDraft(currentState, target)
         if (!triggerDraft) {
-          sourceCommands.insertText('<')
+          sourceCommands.insertText(encodeDocumentLiteralInput('<'))
           return
         }
 
@@ -740,8 +928,8 @@ export function useDocumentTargetResolution({
             requestKey,
             workspace,
             previousRange
-          })) {
-          sourceCommands.insertText('<')
+        })) {
+          sourceCommands.insertText(encodeDocumentLiteralInput('<'))
         }
       })
   }
@@ -757,4 +945,21 @@ export function useDocumentTargetResolution({
     toggleDocumentInlineStyle,
     resolveLabelAttachTrigger
   }
+}
+
+function restoreVisualNavigationResult(
+  request: DocumentVisualNavigationRequest,
+  state: EditorState,
+  result: DocumentVisualTarget | null
+): DocumentVisualTarget | null {
+  if (!result || !request.projection) return result
+  const canonicalSource =
+    state.workspace.files[request.projection.filePath]?.contents
+  if (canonicalSource === undefined) return null
+  const target = restoreDocumentInlineMarkupTarget({
+    projection: request.projection,
+    canonicalSource,
+    target: result.target
+  })
+  return target ? { ...result, target } : null
 }

@@ -23,6 +23,9 @@ export interface SidecarTransportPerformanceSample {
   sequence: number
   queryKind: SidecarRequest['query']['kind']
   sourceRevision: number
+  documentTargetIntent?: string | null
+  documentTargetDirection?: string | null
+  documentTargetOffset?: number
   full?: boolean
   hasDocumentTargetProbe?: boolean
   startedAtMs: number
@@ -227,6 +230,13 @@ export function createRestartingSidecarTransport({
           sequence,
           queryKind: request.query.kind,
           sourceRevision: request.workspace.sourceRevision,
+          ...(request.query.kind === 'documentTargetForSourceOffset'
+            ? {
+                documentTargetIntent: request.query.context?.intent ?? null,
+                documentTargetDirection: request.query.context?.direction ?? null,
+                documentTargetOffset: request.query.offset
+              }
+            : {}),
           ...(request.query.kind === 'compileToIncrementalSvgFrame'
             ? {
                 full: request.query.full,

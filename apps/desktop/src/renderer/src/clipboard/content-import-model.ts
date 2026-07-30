@@ -62,7 +62,10 @@ export function resolvePreferredContentFormat({
     codeEditor,
     preferHtml
   })
-  return candidates[detected] !== null ? detected : 'plain'
+  if (candidates[detected] !== null) return detected
+  return CONTENT_INPUT_FORMATS.find(
+    (format) => candidates[format] !== null
+  ) ?? 'plain'
 }
 
 export function resolveDetectedContentFormat({

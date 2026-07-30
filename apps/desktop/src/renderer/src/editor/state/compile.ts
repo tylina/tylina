@@ -10,47 +10,60 @@ const memoryResourceOverlaysByIndex =
   new WeakMap<WorkspaceState['resources'], WorkspaceState['resources']>()
 const providerWorkspaceByCanonical = new WeakMap<WorkspaceState, WorkspaceState>()
 
+export type EditorCompileInputVariant =
+  | 'canonical'
+  | 'source-lens'
+  | 'source-composition'
+  | 'node-drag'
+  | 'document-composition'
+  | 'inline-markup-source'
+  | 'document-anchor'
+  | 'external-edit-transition'
+
 export function createEditorCompileWorkspace(state: EditorState): WorkspaceState {
   const canonicalWorkspace = createWorkspaceProviderInput(state.workspace)
-  if (
-    !state.sourceLensPreview &&
-    !state.sourceComposition &&
-    !state.documentNodeDragPreview &&
-    !state.documentComposition &&
-    !state.documentAnchor &&
-    !state.externalEditTransition
-  ) {
+  const variant = readEditorCompileInputVariant(state)
+  if (variant === 'canonical') {
     return canonicalWorkspace
   }
 
   const files = { ...canonicalWorkspace.files }
-  if (state.externalEditTransition) {
+  if (variant === 'external-edit-transition' && state.externalEditTransition) {
     for (const [filePath, contents] of Object.entries(
       state.externalEditTransition.draftFiles
     )) {
       files[filePath] = { path: filePath, contents }
     }
-  } else if (state.sourceLensPreview) {
+  } else if (variant === 'source-lens' && state.sourceLensPreview) {
     files[state.sourceLensPreview.filePath] = {
       path: state.sourceLensPreview.filePath,
       contents: state.sourceLensPreview.draftSource
     }
-  } else if (state.sourceComposition) {
+  } else if (variant === 'source-composition' && state.sourceComposition) {
     files[state.sourceComposition.filePath] = {
       path: state.sourceComposition.filePath,
       contents: state.sourceComposition.draftSource
     }
-  } else if (state.documentNodeDragPreview) {
+  } else if (variant === 'node-drag' && state.documentNodeDragPreview) {
     files[state.documentNodeDragPreview.filePath] = {
       path: state.documentNodeDragPreview.filePath,
       contents: state.documentNodeDragPreview.draftSource
     }
-  } else if (state.documentComposition) {
+  } else if (variant === 'document-composition' && state.documentComposition) {
     files[state.documentComposition.filePath] = {
       path: state.documentComposition.filePath,
       contents: state.documentComposition.draftSource
     }
-  } else if (state.documentAnchor) {
+  } else if (
+    variant === 'inline-markup-source' &&
+    state.documentInlineMarkupProjection
+  ) {
+    const projection = state.documentInlineMarkupProjection
+    files[projection.filePath] = {
+      path: projection.filePath,
+      contents: projection.projectedSource
+    }
+  } else if (variant === 'document-anchor' && state.documentAnchor) {
     const filePath = state.documentAnchor.selectedSourceRange.filePath
     files[filePath] = {
       path: filePath,
@@ -63,6 +76,24 @@ export function createEditorCompileWorkspace(state: EditorState): WorkspaceState
     files,
     sourceRevision: canonicalWorkspace.sourceRevision + 1
   }
+}
+
+export function readEditorCompileInputVariant(
+  state: EditorState
+): EditorCompileInputVariant {
+  if (state.externalEditTransition) return 'external-edit-transition'
+  if (state.sourceLensPreview) return 'source-lens'
+  if (state.sourceComposition) return 'source-composition'
+  if (state.documentNodeDragPreview) return 'node-drag'
+  if (state.documentComposition) return 'document-composition'
+  if (
+    state.documentInlineMarkupProjection?.sourceRevision ===
+    state.workspace.sourceRevision
+  ) {
+    return 'inline-markup-source'
+  }
+  if (state.documentAnchor) return 'document-anchor'
+  return 'canonical'
 }
 
 export function createWorkspaceProviderInput(workspace: WorkspaceState): WorkspaceState {
@@ -119,6 +150,13 @@ export function createEditorCompileRequestKey(state: EditorState): string {
     state.documentComposition?.sessionId ?? null,
     state.documentComposition?.filePath ?? null,
     state.documentComposition?.draftRevision ?? null,
+    state.documentInlineMarkupProjection?.filePath ?? null,
+    state.documentInlineMarkupProjection?.sourceRevision ?? null,
+    state.documentInlineMarkupProjection?.markups.map((markup) => [
+      markup.kind,
+      markup.range.start.offset,
+      markup.range.end.offset
+    ]) ?? null,
     state.documentAnchor?.selectedSourceRange.filePath ?? null,
     state.documentAnchor?.selectedSourceRange.start.offset ?? null,
     state.documentAnchor?.selectedSourceRange.end.offset ?? null,

@@ -8,16 +8,20 @@ use typst::{
     syntax::{FileId, Source},
     visualize::Geometry,
 };
+use typst_layout::PagedDocument;
 
 use crate::{
     rendered::{nearest_source_span_offsets, text_caret_bottom_y},
     types::{
-        DocumentTargetDirection, PagePoint, RenderedPositionKind, RenderedVisualNavigationOrigin,
+        DocumentTargetDirection, DocumentVisualNavigationGranularity, PagePoint,
+        RenderedPositionKind, RenderedVisualNavigationOrigin,
     },
 };
 
 #[derive(Debug, Clone, Copy)]
 struct VisualBand {
+    left: f64,
+    right: f64,
     top: f64,
     bottom: f64,
     has_text: bool,
@@ -33,6 +37,8 @@ impl VisualBand {
     }
 
     fn merge(&mut self, other: Self) {
+        self.left = self.left.min(other.left);
+        self.right = self.right.max(other.right);
         self.top = self.top.min(other.top);
         self.bottom = self.bottom.max(other.bottom);
         self.has_text |= other.has_text;
@@ -40,21 +46,24 @@ impl VisualBand {
 }
 
 #[derive(Debug, Clone, Copy)]
-pub(crate) struct AdjacentVisualLineHit {
+pub(crate) struct VisualNavigationHit {
     pub(crate) start: SourceSpanOffset,
     pub(crate) end: SourceSpanOffset,
+    pub(crate) use_end: bool,
     pub(crate) origin_position: PagePoint,
     pub(crate) position: PagePoint,
+    pub(crate) preferred_x: f64,
 }
 
-pub(crate) fn adjacent_visual_line_hit<W: World>(
+pub(crate) fn visual_navigation_hit<W: World>(
     world: &W,
     document: &TypstDocument,
     origin: RenderedVisualNavigationOrigin,
-    preferred_x: f64,
+    preferred_x: Option<f64>,
     direction: DocumentTargetDirection,
+    granularity: DocumentVisualNavigationGranularity,
     allowed_source_ids: Option<&HashSet<FileId>>,
-) -> Option<AdjacentVisualLineHit> {
+) -> Option<VisualNavigationHit> {
     let TypstDocument::Paged(document) = document else {
         return None;
     };
@@ -70,54 +79,56 @@ pub(crate) fn adjacent_visual_line_hit<W: World>(
         })
         .map(|(index, _)| index)?;
 
-    let (page_index, line) = match direction {
-        DocumentTargetDirection::Down => {
-            if let Some(line) = origin_lines.get(origin_line_index + 1) {
-                (origin.page_index, *line)
-            } else {
-                ((origin.page_index + 1)..document.pages().len()).find_map(|page_index| {
-                    visual_lines_in_frame(
-                        world,
-                        &document.pages()[page_index].frame,
-                        allowed_source_ids,
-                    )
-                    .into_iter()
-                    .next()
-                    .map(|line| (page_index, line))
-                })?
+    let (page_index, line, x, use_end, retained_preferred_x) = match granularity {
+        DocumentVisualNavigationGranularity::Character => {
+            let (page_index, line) = adjacent_visual_line(
+                world,
+                document,
+                origin.page_index,
+                origin_line_index,
+                &origin_lines,
+                direction,
+                allowed_source_ids,
+            )?;
+            let x = preferred_x.filter(|x| x.is_finite()).unwrap_or(origin.x);
+            (page_index, line, x, false, x)
+        }
+        DocumentVisualNavigationGranularity::VisualLine => {
+            let line = origin_lines[origin_line_index];
+            match direction {
+                DocumentTargetDirection::Left => {
+                    (origin.page_index, line, line.left, false, line.left)
+                }
+                DocumentTargetDirection::Right => {
+                    (origin.page_index, line, line.right, true, line.right)
+                }
+                DocumentTargetDirection::Up | DocumentTargetDirection::Down => return None,
             }
         }
-        DocumentTargetDirection::Up => {
-            if origin_line_index > 0 {
-                (origin.page_index, origin_lines[origin_line_index - 1])
-            } else {
-                (0..origin.page_index).rev().find_map(|page_index| {
-                    visual_lines_in_frame(
-                        world,
-                        &document.pages()[page_index].frame,
-                        allowed_source_ids,
-                    )
-                    .into_iter()
-                    .next_back()
-                    .map(|line| (page_index, line))
-                })?
-            }
+        DocumentVisualNavigationGranularity::Document => {
+            let (page_index, line, use_end) = match direction {
+                DocumentTargetDirection::Up => {
+                    first_visual_line(world, document, allowed_source_ids)
+                        .map(|(page_index, line)| (page_index, line, false))?
+                }
+                DocumentTargetDirection::Down => {
+                    last_visual_line(world, document, allowed_source_ids)
+                        .map(|(page_index, line)| (page_index, line, true))?
+                }
+                DocumentTargetDirection::Left | DocumentTargetDirection::Right => return None,
+            };
+            let x = if use_end { line.right } else { line.left };
+            (page_index, line, x, use_end, x)
         }
-        DocumentTargetDirection::Left | DocumentTargetDirection::Right => return None,
-    };
-
-    let x = if preferred_x.is_finite() {
-        preferred_x
-    } else {
-        origin.x
     };
     let click = Point::new(Abs::pt(x), Abs::pt(line.center()));
     let page = &document.pages()[page_index];
     let (start, end) = nearest_source_span_offsets(world, &page.frame, click, allowed_source_ids)?;
 
-    Some(AdjacentVisualLineHit {
+    Some(VisualNavigationHit {
         start,
         end,
+        use_end,
         origin_position: PagePoint {
             page_index: origin.page_index,
             x: origin.x,
@@ -140,7 +151,89 @@ pub(crate) fn adjacent_visual_line_hit<W: World>(
                 RenderedPositionKind::Element
             },
         },
+        preferred_x: retained_preferred_x,
     })
+}
+
+fn adjacent_visual_line<W: World>(
+    world: &W,
+    document: &PagedDocument,
+    origin_page_index: usize,
+    origin_line_index: usize,
+    origin_lines: &[VisualBand],
+    direction: DocumentTargetDirection,
+    allowed_source_ids: Option<&HashSet<FileId>>,
+) -> Option<(usize, VisualBand)> {
+    match direction {
+        DocumentTargetDirection::Down => {
+            if let Some(line) = origin_lines.get(origin_line_index + 1) {
+                Some((origin_page_index, *line))
+            } else {
+                ((origin_page_index + 1)..document.pages().len()).find_map(|page_index| {
+                    visual_lines_in_frame(
+                        world,
+                        &document.pages()[page_index].frame,
+                        allowed_source_ids,
+                    )
+                    .into_iter()
+                    .next()
+                    .map(|line| (page_index, line))
+                })
+            }
+        }
+        DocumentTargetDirection::Up => {
+            if origin_line_index > 0 {
+                Some((origin_page_index, origin_lines[origin_line_index - 1]))
+            } else {
+                (0..origin_page_index).rev().find_map(|page_index| {
+                    visual_lines_in_frame(
+                        world,
+                        &document.pages()[page_index].frame,
+                        allowed_source_ids,
+                    )
+                    .into_iter()
+                    .next_back()
+                    .map(|line| (page_index, line))
+                })
+            }
+        }
+        DocumentTargetDirection::Left | DocumentTargetDirection::Right => None,
+    }
+}
+
+fn first_visual_line<W: World>(
+    world: &W,
+    document: &PagedDocument,
+    allowed_source_ids: Option<&HashSet<FileId>>,
+) -> Option<(usize, VisualBand)> {
+    document
+        .pages()
+        .iter()
+        .enumerate()
+        .find_map(|(page_index, page)| {
+            visual_lines_in_frame(world, &page.frame, allowed_source_ids)
+                .into_iter()
+                .next()
+                .map(|line| (page_index, line))
+        })
+}
+
+fn last_visual_line<W: World>(
+    world: &W,
+    document: &PagedDocument,
+    allowed_source_ids: Option<&HashSet<FileId>>,
+) -> Option<(usize, VisualBand)> {
+    document
+        .pages()
+        .iter()
+        .enumerate()
+        .rev()
+        .find_map(|(page_index, page)| {
+            visual_lines_in_frame(world, &page.frame, allowed_source_ids)
+                .into_iter()
+                .next_back()
+                .map(|line| (page_index, line))
+        })
 }
 
 pub(crate) fn rendered_text_path_stays_on_adjacent_rows(
@@ -262,6 +355,8 @@ fn position_contains_band(page_index: usize, band: VisualBand, position: PagePoi
         && bands_overlap(
             band,
             VisualBand {
+                left: position.x,
+                right: position.x,
                 top: position.y - position.height,
                 bottom: position.y,
                 has_text: position.kind == RenderedPositionKind::Text,
@@ -399,11 +494,27 @@ fn transformed_band(
         .iter()
         .map(|point| point.y.to_pt())
         .fold(f64::NEG_INFINITY, f64::max);
-    (top.is_finite() && bottom.is_finite() && bottom > top).then_some(VisualBand {
-        top,
-        bottom,
-        has_text,
-    })
+    let left = points
+        .iter()
+        .map(|point| point.x.to_pt())
+        .fold(f64::INFINITY, f64::min);
+    let right = points
+        .iter()
+        .map(|point| point.x.to_pt())
+        .fold(f64::NEG_INFINITY, f64::max);
+    (left.is_finite()
+        && right.is_finite()
+        && right >= left
+        && top.is_finite()
+        && bottom.is_finite()
+        && bottom > top)
+        .then_some(VisualBand {
+            left,
+            right,
+            top,
+            bottom,
+            has_text,
+        })
 }
 
 fn merge_visual_bands(mut bands: Vec<VisualBand>) -> Vec<VisualBand> {

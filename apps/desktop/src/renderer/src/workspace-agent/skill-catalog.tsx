@@ -1,14 +1,12 @@
-import {
-  IconBook2,
-  IconBug,
-  IconFileText,
-  IconListCheck,
-  IconMathFunction,
-  IconNotes,
-  IconPresentation,
-  IconTable,
-  IconWriting
-} from '@tabler/icons-react'
+import IconBook2 from '@tabler/icons-react/dist/esm/icons/IconBook2.mjs'
+import IconBug from '@tabler/icons-react/dist/esm/icons/IconBug.mjs'
+import IconFileText from '@tabler/icons-react/dist/esm/icons/IconFileText.mjs'
+import IconListCheck from '@tabler/icons-react/dist/esm/icons/IconListCheck.mjs'
+import IconMathFunction from '@tabler/icons-react/dist/esm/icons/IconMathFunction.mjs'
+import IconNotes from '@tabler/icons-react/dist/esm/icons/IconNotes.mjs'
+import IconPresentation from '@tabler/icons-react/dist/esm/icons/IconPresentation.mjs'
+import IconTable from '@tabler/icons-react/dist/esm/icons/IconTable.mjs'
+import IconWriting from '@tabler/icons-react/dist/esm/icons/IconWriting.mjs'
 import type { JSX } from 'react'
 
 import type { TranslationKey } from '../../../shared/locale'

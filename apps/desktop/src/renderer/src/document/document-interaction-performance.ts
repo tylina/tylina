@@ -1,10 +1,12 @@
 export type DocumentInteractionPerformancePhase =
   | 'drag-anchor-query'
   | 'drag-focus-query'
+  | 'drag-selection-target-query'
   | 'drag-selection-dispatch'
   | 'deletion-target-query'
-  | 'deletion-validation-query'
-  | 'deletion-apply'
+  | 'deletion-edit-plan-query'
+  | 'deletion-safety-query'
+  | 'selection-replacement-safety-query'
 
 export interface DocumentInteractionPerformanceSample {
   phase: DocumentInteractionPerformancePhase

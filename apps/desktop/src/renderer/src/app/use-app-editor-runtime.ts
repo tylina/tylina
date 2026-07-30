@@ -11,7 +11,10 @@ import {
 import type { SourceCommandKind } from '@tylina/document-intelligence'
 
 import type { TylinaApi } from '../../../shared/document-intelligence'
-import { executeSourceCommand } from '../editor/source-command'
+import {
+  executeSourceCommand,
+  type SourceCommandFallback
+} from '../editor/source-command'
 import {
   switchEditorWorkspaceMainFile,
   type EditorState
@@ -132,13 +135,20 @@ export function useAppSourceCommandActions({
   editorSourceRuntimeRef: MutableRefObject<EditorSourceRuntime>
   documentSourceCommandsRef: RefObject<DocumentSourceCommands>
 }): {
-  executeCurrentSourceCommand(command: SourceCommandKind): void
+  executeCurrentSourceCommand(
+    command: SourceCommandKind,
+    fallback?: SourceCommandFallback
+  ): void
   executeCurrentTextColor(color: string): void
 } {
-  const executeCurrentSourceCommand = useCallback((command: SourceCommandKind): void => {
+  const executeCurrentSourceCommand = useCallback((
+    command: SourceCommandKind,
+    fallback?: SourceCommandFallback
+  ): void => {
     void executeSourceCommand({
       api: documentIntelligence,
       command,
+      fallback,
       state: editorStateRef.current,
       repository: editorSourceRuntimeRef.current.repository,
       documentCommands: documentSourceCommandsRef.current!

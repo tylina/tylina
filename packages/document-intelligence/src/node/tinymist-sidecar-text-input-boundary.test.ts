@@ -41,7 +41,46 @@ test('preserves provider-planned adjacent text boundaries through the real sidec
       range: {
         start: { offset: caret },
         end: { offset: caret }
+      },
+      textEditRange: {
+        start: { offset: caret - 1 },
+        end: { offset: caret }
       }
+    })
+
+    const unicodeSource = '😀 before *can’t* after'
+    const wordStart = unicodeSource.indexOf('can’t')
+    const unicodeWorkspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: { [mainFilePath]: unicodeSource }
+    })
+    const unicodeTarget = await client.documentTargetForSourceOffset({
+      workspace: unicodeWorkspace,
+      filePath: mainFilePath,
+      offset: wordStart + 2,
+      context: {
+        selectedStartOffset: wordStart + 2,
+        selectedEndOffset: wordStart + 2,
+        originStartOffset: null,
+        originEndOffset: null,
+        direction: 'right',
+        intent: 'point'
+      }
+    })
+    expect(unicodeTarget).toMatchObject({
+      kind: 'text',
+      textEditRange: {
+        start: { offset: wordStart },
+        end: { offset: wordStart + 'can’t'.length }
+      },
+      inlineMarkups: [{
+        kind: 'strong',
+        contentRange: {
+          start: { offset: wordStart },
+          end: { offset: wordStart + 'can’t'.length }
+        }
+      }]
     })
 
     const insertedSource = `${originalSource}中`
@@ -85,10 +124,20 @@ test('preserves provider-planned adjacent text boundaries through the real sidec
       }
     })
     expect(pairTarget).toMatchObject({
-      paired: {
+      inlineMarkups: [{
         kind: 'strong',
+        range: { start: { offset: 0 }, end: { offset: pairSource.length } },
+        openingMarkerRange: { start: { offset: 0 }, end: { offset: 1 } },
+        contentRange: {
+          start: { offset: 1 },
+          end: { offset: pairSource.length - 1 }
+        },
+        closingMarkerRange: {
+          start: { offset: pairSource.length - 1 },
+          end: { offset: pairSource.length }
+        },
         exitTextInputPlanning: true
-      }
+      }]
     })
 
     const pairInsertedSource = `${pairSource}a`

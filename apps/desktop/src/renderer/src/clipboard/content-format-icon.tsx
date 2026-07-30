@@ -1,10 +1,8 @@
-import {
-  IconBrandHtml5,
-  IconMarkdown,
-  IconTex,
-  IconTxt,
-  type IconProps
-} from '@tabler/icons-react'
+import IconBrandHtml5 from '@tabler/icons-react/dist/esm/icons/IconBrandHtml5.mjs'
+import IconMarkdown from '@tabler/icons-react/dist/esm/icons/IconMarkdown.mjs'
+import IconTex from '@tabler/icons-react/dist/esm/icons/IconTex.mjs'
+import IconTxt from '@tabler/icons-react/dist/esm/icons/IconTxt.mjs'
+import type { IconProps } from '@tabler/icons-react'
 import type { JSX } from 'react'
 import type { ContentInputFormat } from './content-import-model'
 

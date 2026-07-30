@@ -39,6 +39,10 @@ export function markEditorCompileFailed(state: EditorState, compileError: string
     return markDocumentCompositionPreviewCompileFailed(state, state.documentComposition)
   }
 
+  if (state.documentInlineMarkupProjection) {
+    return markDocumentInlineMarkupProjectionFailed(state)
+  }
+
   if (state.documentAnchor) {
     return markDocumentAnchorPreviewCompileFailed(
       state,
@@ -61,6 +65,9 @@ export function markEditorPreviewRenderFailed(
   state: EditorState,
   renderError: string
 ): EditorState {
+  if (state.documentInlineMarkupProjection) {
+    return markDocumentInlineMarkupProjectionFailed(state)
+  }
   const compileStatus: CompileStatus =
     state.preview.kind === 'loading' ? 'first-render-failed' : 'failed'
   if (state.compileStatus === compileStatus && state.compileError === renderError) {
@@ -68,6 +75,19 @@ export function markEditorPreviewRenderFailed(
   }
 
   return { ...state, compileStatus, compileError: renderError }
+}
+
+function markDocumentInlineMarkupProjectionFailed(
+  state: EditorState
+): EditorState {
+  return {
+    ...state,
+    documentInlineMarkupProjection: null,
+    compileStatus: state.preview.kind === 'loading'
+      ? 'first-render-pending'
+      : 'success',
+    compileError: null
+  }
 }
 
 function markDocumentCompositionPreviewCompileFailed(

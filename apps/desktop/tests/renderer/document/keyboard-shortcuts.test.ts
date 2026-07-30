@@ -4,12 +4,11 @@ import { describe, expect, test } from 'vitest'
 
 import {
   createDocumentArrowDirection,
-  createDocumentPrimaryArrowGranularity,
+  createDocumentNavigationShortcut,
   isDocumentArrowKey,
   isDocumentEnterKeyEvent,
   isDocumentInsertLineBelowShortcut,
-  isDocumentPrimaryArrowShortcut,
-  isDocumentWordBackspaceShortcut,
+  isDocumentWordDeletionShortcut,
   isExpandSelectionShortcut,
   isNativeCompositionKeyEvent,
   isNativeProcessEnterKeyEvent,
@@ -23,18 +22,19 @@ import {
 
 describe('document keyboard shortcuts', () => {
   test('recognizes undo and redo shortcuts without treating Alt as primary', () => {
-    expect(isUndoShortcut(event({ key: 'z', metaKey: true }))).toBe(true)
-    expect(isUndoShortcut(event({ key: 'z', metaKey: true, shiftKey: true }))).toBe(
+    expect(isUndoShortcut(event({ key: 'z', metaKey: true }), 'mac')).toBe(true)
+    expect(isUndoShortcut(event({ key: 'z', ctrlKey: true }), 'mac')).toBe(false)
+    expect(isUndoShortcut(event({ key: 'z', metaKey: true, shiftKey: true }), 'mac')).toBe(
       false
     )
-    expect(isUndoShortcut(event({ key: 'z', metaKey: true, altKey: true }))).toBe(
+    expect(isUndoShortcut(event({ key: 'z', metaKey: true, altKey: true }), 'mac')).toBe(
       false
     )
 
-    expect(isRedoShortcut(event({ key: 'z', metaKey: true, shiftKey: true }))).toBe(
+    expect(isRedoShortcut(event({ key: 'z', metaKey: true, shiftKey: true }), 'mac')).toBe(
       true
     )
-    expect(isRedoShortcut(event({ key: 'y', ctrlKey: true }))).toBe(true)
+    expect(isRedoShortcut(event({ key: 'y', ctrlKey: true }), 'other')).toBe(true)
   })
 
   test('recognizes document selection and line insertion shortcuts', () => {
@@ -74,12 +74,14 @@ describe('document keyboard shortcuts', () => {
         'mac'
       )
     ).toBe(false)
-    expect(isDocumentInsertLineBelowShortcut(event({ key: 'Enter', metaKey: true }))).toBe(
-      true
-    )
+    expect(isDocumentInsertLineBelowShortcut(
+      event({ key: 'Enter', metaKey: true }),
+      'mac'
+    )).toBe(true)
     expect(
       isDocumentInsertLineBelowShortcut(
-        event({ key: 'Enter', metaKey: true, shiftKey: true })
+        event({ key: 'Enter', metaKey: true, shiftKey: true }),
+        'mac'
       )
     ).toBe(true)
   })
@@ -93,35 +95,75 @@ describe('document keyboard shortcuts', () => {
     expect(createDocumentArrowDirection('ArrowDown')).toBe('down')
   })
 
-  test('recognizes primary document arrows and their movement granularity', () => {
-    expect(isDocumentPrimaryArrowShortcut(event({ key: 'ArrowLeft', metaKey: true }))).toBe(
-      true
-    )
-    expect(isDocumentPrimaryArrowShortcut(event({ key: 'ArrowRight', ctrlKey: true }))).toBe(
-      true
-    )
-    expect(isDocumentPrimaryArrowShortcut(event({ key: 'ArrowUp', metaKey: true }))).toBe(
-      true
-    )
-    expect(isDocumentPrimaryArrowShortcut(event({ key: 'ArrowDown', metaKey: true }))).toBe(
-      true
-    )
-    expect(createDocumentPrimaryArrowGranularity('ArrowUp')).toBe('character')
-    expect(createDocumentPrimaryArrowGranularity('ArrowRight')).toBe('word')
+  test('maps platform navigation keys to explicit movement granularities', () => {
+    expect(createDocumentNavigationShortcut(
+      event({ key: 'ArrowLeft', altKey: true }),
+      'mac'
+    )).toEqual({
+      direction: 'left',
+      granularity: 'word',
+      extendSelection: false
+    })
+    expect(createDocumentNavigationShortcut(
+      event({ key: 'ArrowRight', metaKey: true, shiftKey: true }),
+      'mac'
+    )).toEqual({
+      direction: 'right',
+      granularity: 'visualLine',
+      extendSelection: true
+    })
+    expect(createDocumentNavigationShortcut(
+      event({ key: 'ArrowUp', metaKey: true }),
+      'mac'
+    )).toEqual({
+      direction: 'up',
+      granularity: 'document',
+      extendSelection: false
+    })
+    expect(createDocumentNavigationShortcut(
+      event({ key: 'ArrowRight', ctrlKey: true }),
+      'other'
+    )).toEqual({
+      direction: 'right',
+      granularity: 'word',
+      extendSelection: false
+    })
+    expect(createDocumentNavigationShortcut(event({ key: 'Home' }), 'other')).toEqual({
+      direction: 'left',
+      granularity: 'visualLine',
+      extendSelection: false
+    })
+    expect(createDocumentNavigationShortcut(
+      event({ key: 'End', ctrlKey: true, shiftKey: true }),
+      'other'
+    )).toEqual({
+      direction: 'down',
+      granularity: 'document',
+      extendSelection: true
+    })
+    expect(createDocumentNavigationShortcut(
+      event({ key: 'ArrowLeft', metaKey: true }),
+      'other'
+    )).toBeNull()
   })
 
-  test('recognizes primary backspace as word backspace', () => {
-    expect(isDocumentWordBackspaceShortcut(event({ key: 'Backspace', metaKey: true }))).toBe(
-      true
-    )
+  test('recognizes platform word deletion shortcuts', () => {
+    expect(isDocumentWordDeletionShortcut(
+      event({ key: 'Backspace', altKey: true }),
+      'mac'
+    )).toBe(true)
+    expect(isDocumentWordDeletionShortcut(
+      event({ key: 'Backspace', metaKey: true }),
+      'mac'
+    )).toBe(false)
+    expect(isDocumentWordDeletionShortcut(
+      event({ key: 'Delete', ctrlKey: true }),
+      'other'
+    )).toBe(true)
     expect(
-      isDocumentWordBackspaceShortcut(
-        event({ key: 'Backspace', metaKey: true, shiftKey: true })
-      )
-    ).toBe(false)
-    expect(
-      isDocumentWordBackspaceShortcut(
-        event({ key: 'Backspace', metaKey: true, altKey: true })
+      isDocumentWordDeletionShortcut(
+        event({ key: 'Backspace', ctrlKey: true, shiftKey: true }),
+        'other'
       )
     ).toBe(false)
   })

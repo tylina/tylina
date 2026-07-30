@@ -1,14 +1,12 @@
 import { useEffect, useState } from 'react'
 import type { JSX } from 'react'
-import {
-  IconClock,
-  IconCode,
-  IconEye,
-  IconFileDescription,
-  IconFocus2,
-  IconRestore,
-  IconX
-} from '@tabler/icons-react'
+import IconClock from '@tabler/icons-react/dist/esm/icons/IconClock.mjs'
+import IconCode from '@tabler/icons-react/dist/esm/icons/IconCode.mjs'
+import IconEye from '@tabler/icons-react/dist/esm/icons/IconEye.mjs'
+import IconFileDescription from '@tabler/icons-react/dist/esm/icons/IconFileDescription.mjs'
+import IconFocus2 from '@tabler/icons-react/dist/esm/icons/IconFocus2.mjs'
+import IconRestore from '@tabler/icons-react/dist/esm/icons/IconRestore.mjs'
+import IconX from '@tabler/icons-react/dist/esm/icons/IconX.mjs'
 
 import type {
   WorkspaceHistoryEntry,

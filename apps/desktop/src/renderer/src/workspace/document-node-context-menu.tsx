@@ -1,17 +1,15 @@
 import { useLayoutEffect } from 'react'
 import type { JSX, KeyboardEvent, RefObject } from 'react'
-import {
-  IconArrowDown,
-  IconArrowLeft,
-  IconArrowRight,
-  IconArrowUp,
-  IconClipboardCopy,
-  IconCopyPlus,
-  IconEdit,
-  IconFocusCentered,
-  IconPlus,
-  IconSubtask
-} from '@tabler/icons-react'
+import IconArrowDown from '@tabler/icons-react/dist/esm/icons/IconArrowDown.mjs'
+import IconArrowLeft from '@tabler/icons-react/dist/esm/icons/IconArrowLeft.mjs'
+import IconArrowRight from '@tabler/icons-react/dist/esm/icons/IconArrowRight.mjs'
+import IconArrowUp from '@tabler/icons-react/dist/esm/icons/IconArrowUp.mjs'
+import IconClipboardCopy from '@tabler/icons-react/dist/esm/icons/IconClipboardCopy.mjs'
+import IconCopyPlus from '@tabler/icons-react/dist/esm/icons/IconCopyPlus.mjs'
+import IconEdit from '@tabler/icons-react/dist/esm/icons/IconEdit.mjs'
+import IconFocusCentered from '@tabler/icons-react/dist/esm/icons/IconFocusCentered.mjs'
+import IconPlus from '@tabler/icons-react/dist/esm/icons/IconPlus.mjs'
+import IconSubtask from '@tabler/icons-react/dist/esm/icons/IconSubtask.mjs'
 import type { DocumentNode } from '@tylina/document-intelligence'
 
 import { useI18n } from '../app/locale'

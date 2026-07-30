@@ -11,7 +11,7 @@ export async function queryDocumentVisualTarget(
   request: DocumentVisualTargetRequest
 ): Promise<DocumentVisualTarget | null> {
   const response = await runQuery({
-    kind: 'documentTargetOnAdjacentVisualLine',
+    kind: 'documentTargetForVisualNavigation',
     ...request
   })
   return convertDocumentVisualTargetResponse(workspace, response)

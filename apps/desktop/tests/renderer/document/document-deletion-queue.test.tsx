@@ -60,7 +60,7 @@ describe('Document command queue', () => {
           stateRef.current = update(stateRef.current)
         }
       })
-      const validateWorkspace = vi.fn().mockResolvedValue({ valid: true })
+      const validateWorkspace = vi.fn().mockResolvedValue({ valid: false })
       let controller: DocumentTargetResolutionController | null = null
       const container = document.createElement('div')
       root = createRoot(container)
@@ -93,7 +93,7 @@ describe('Document command queue', () => {
       await vi.waitFor(() => {
         expect(runtime!.repository.getModel('/untitled/main.typ').getValue()).toBe('Alpha.Beta.')
       })
-      expect(validateWorkspace).toHaveBeenCalledOnce()
+      expect(validateWorkspace).not.toHaveBeenCalled()
 
       await runtime.repository.undo('/untitled/main.typ')
       expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe(source)
@@ -208,7 +208,7 @@ describe('Document command queue', () => {
       kind: 'text',
       range: markerRange
     })
-    const validateWorkspace = vi.fn().mockResolvedValue({ valid: true })
+    const validateWorkspace = vi.fn().mockResolvedValue({ valid: false })
     let controller: DocumentTargetResolutionController | null = null
     const container = document.createElement('div')
     root = createRoot(container)
@@ -248,7 +248,7 @@ describe('Document command queue', () => {
         intent: 'delete'
       })
     }))
-    expect(validateWorkspace).toHaveBeenCalledOnce()
+    expect(validateWorkspace).not.toHaveBeenCalled()
     expect(stateRef.current.selectedSourceRange?.start.offset).toBe(0)
     expect(stateRef.current.selectedSourceRange?.end.offset).toBe(0)
 
@@ -256,8 +256,9 @@ describe('Document command queue', () => {
     expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe(source)
   })
 
-  test('serializes selection and deletion across adjacent inline pairs', async () => {
-    const source = '*a*_b_`c`'
+  test('deletes a closing inline marker reported at its caret boundary safely', async () => {
+    const source = '*strong*'
+    const caret = source.length
     const initialState = applySelectedSourceRange(
       applyRenderedSvgPages(createInitialEditorState(source), [
         {
@@ -266,7 +267,7 @@ describe('Document command queue', () => {
           svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" />'
         }
       ]),
-      sourceRange(source.length)
+      sourceRange(caret)
     )
     const stateRef = { current: initialState }
     runtime = new EditorSourceRuntime({ workspace: initialState.workspace })
@@ -277,31 +278,26 @@ describe('Document command queue', () => {
         stateRef.current = update(stateRef.current)
       }
     })
-    const targets = [
-      {
-        kind: 'visibleStructure' as const,
-        range: sourceRangeBetween(6, 9),
-        paired: { kind: 'raw' as const, contentRange: sourceRangeBetween(7, 8) }
-      },
-      {
-        kind: 'visibleStructure' as const,
-        range: sourceRangeBetween(3, 6),
-        paired: { kind: 'emph' as const, contentRange: sourceRangeBetween(4, 5) }
-      },
-      {
-        kind: 'visibleStructure' as const,
-        range: sourceRangeBetween(0, 3),
-        paired: { kind: 'strong' as const, contentRange: sourceRangeBetween(1, 2) }
-      }
-    ]
-    const requestOffsets: number[] = []
-    const requestRevisions: number[] = []
-    const documentTargetForSourceOffset = vi.fn(async (request) => {
-      requestOffsets.push(request.offset)
-      requestRevisions.push(request.workspace.sourceRevision)
-      return targets.shift() ?? null
+    const markerRange = sourceRangeBetween(source.length - 1, source.length)
+    const inlineMarkup = {
+      kind: 'strong' as const,
+      range: sourceRangeBetween(0, source.length),
+      openingMarkerRange: sourceRangeBetween(0, 1),
+      contentRange: sourceRangeBetween(1, source.length - 1),
+      closingMarkerRange: markerRange
+    }
+    const documentTargetForSourceOffset = vi.fn().mockResolvedValue({
+      kind: 'text',
+      range: sourceRange(source.length - 1),
+      inlineMarkups: [inlineMarkup]
     })
-    const validateWorkspace = vi.fn().mockResolvedValue({ valid: true })
+    const prepareSourceEdit = vi.fn().mockResolvedValue({
+      replacement: '\\*strong',
+      replaceStartOffset: 0,
+      replaceEndOffset: source.length,
+      selectionOffset: '\\*strong'.length
+    })
+    const validateWorkspace = vi.fn().mockResolvedValue({ valid: false })
     let controller: DocumentTargetResolutionController | null = null
     const container = document.createElement('div')
     root = createRoot(container)
@@ -313,6 +309,7 @@ describe('Document command queue', () => {
           sourceCommands={sourceCommands}
           documentIntelligence={{
             documentTargetForSourceOffset,
+            prepareSourceEdit,
             labelAttachTargetForSourceOffset: vi.fn(),
             validateWorkspace,
             renderedSelectionBoxesForSourceRange: vi.fn().mockResolvedValue([])
@@ -326,20 +323,27 @@ describe('Document command queue', () => {
 
     const activeController = controller as DocumentTargetResolutionController | null
     if (!activeController) throw new Error('deletion controller did not render')
-    for (let index = 0; index < 6; index += 1) {
-      activeController.resolveDocumentDeletion('backspace')
-    }
+    activeController.resolveDocumentDeletion('backspace')
 
     await vi.waitFor(() => {
-      expect(runtime!.repository.getModel('/untitled/main.typ').getValue()).toBe('')
+      expect(runtime!.repository.getModel('/untitled/main.typ').getValue()).toBe('\\*strong')
     })
-    expect(requestOffsets).toEqual([8, 5, 2])
-    expect(requestRevisions).toEqual([0, 1, 2])
-    expect(documentTargetForSourceOffset).toHaveBeenCalledTimes(3)
-    expect(validateWorkspace).toHaveBeenCalledTimes(3)
+    expect(documentTargetForSourceOffset).toHaveBeenCalledWith(expect.objectContaining({
+      offset: source.length - 1,
+      context: expect.objectContaining({
+        selectedStartOffset: caret,
+        selectedEndOffset: caret,
+        direction: 'left',
+        intent: 'delete'
+      })
+    }))
+    expect(prepareSourceEdit).toHaveBeenCalledWith(expect.objectContaining({
+      startOffset: markerRange.start.offset,
+      endOffset: markerRange.end.offset,
+      replacement: ''
+    }))
+    expect(validateWorkspace).not.toHaveBeenCalled()
 
-    await runtime.repository.undo('/untitled/main.typ')
-    await runtime.repository.undo('/untitled/main.typ')
     await runtime.repository.undo('/untitled/main.typ')
     expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe(source)
   })
@@ -585,9 +589,9 @@ describe('Document command queue', () => {
     expect(stateRef.current.selectedSourceRange?.start.offset).toBe(0)
   })
 
-  test.each(['target', 'validation'] as const)(
-    'drops queued Backspace after synchronous input while %s is pending',
-    async (pendingPhase) => {
+  test(
+    'drops queued Backspace after synchronous input while its target is pending',
+    async () => {
       const source = 'test'
       const initialState = applySelectedSourceRange(
         applyRenderedSvgPages(createInitialEditorState(source), [
@@ -612,24 +616,15 @@ describe('Document command queue', () => {
       const requestOffsets: number[] = []
       const documentTargetForSourceOffset = vi.fn(async (request) => {
         requestOffsets.push(request.offset)
-        if (pendingPhase === 'target') {
-          await new Promise<void>((resolve) => {
-            finishPendingRequest = resolve
-          })
-        }
+        await new Promise<void>((resolve) => {
+          finishPendingRequest = resolve
+        })
         return {
           kind: 'text' as const,
           range: sourceRange(request.offset)
         }
       })
-      const validateWorkspace = vi.fn(async () => {
-        if (pendingPhase === 'validation') {
-          await new Promise<void>((resolve) => {
-            finishPendingRequest = resolve
-          })
-        }
-        return { valid: true }
-      })
+      const validateWorkspace = vi.fn().mockResolvedValue({ valid: false })
       let controller: DocumentTargetResolutionController | null = null
       const container = document.createElement('div')
       root = createRoot(container)
@@ -656,13 +651,7 @@ describe('Document command queue', () => {
       if (!activeController) throw new Error('deletion controller did not render')
       activeController.resolveDocumentDeletion('backspace')
       activeController.resolveDocumentDeletion('backspace')
-      await vi.waitFor(() => {
-        if (pendingPhase === 'target') {
-          expect(documentTargetForSourceOffset).toHaveBeenCalledOnce()
-        } else {
-          expect(validateWorkspace).toHaveBeenCalledOnce()
-        }
-      })
+      await vi.waitFor(() => expect(documentTargetForSourceOffset).toHaveBeenCalledOnce())
       sourceCommands.insertText('x')
 
       await act(async () => {
@@ -671,7 +660,7 @@ describe('Document command queue', () => {
       })
 
       expect(requestOffsets).toEqual([3])
-      expect(validateWorkspace).toHaveBeenCalledTimes(pendingPhase === 'validation' ? 1 : 0)
+      expect(validateWorkspace).not.toHaveBeenCalled()
       expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe('testx')
     }
   )

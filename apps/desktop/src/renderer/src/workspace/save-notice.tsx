@@ -1,4 +1,4 @@
-import { IconAlertCircle } from '@tabler/icons-react'
+import IconAlertCircle from '@tabler/icons-react/dist/esm/icons/IconAlertCircle.mjs'
 import { useEffect, useState, type JSX } from 'react'
 
 import type { WorkspaceSaveIssue } from './use-workspace-durability'

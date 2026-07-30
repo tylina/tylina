@@ -8,17 +8,15 @@ import {
   type MouseEvent
 } from 'react'
 import type { TableEditorModel } from '@tylina/document-intelligence'
-import {
-  IconArrowDown,
-  IconArrowLeft,
-  IconArrowMerge,
-  IconArrowRight,
-  IconArrowUp,
-  IconArrowsSplit,
-  IconColumns3,
-  IconLayoutRows,
-  IconTrash
-} from '@tabler/icons-react'
+import IconArrowDown from '@tabler/icons-react/dist/esm/icons/IconArrowDown.mjs'
+import IconArrowLeft from '@tabler/icons-react/dist/esm/icons/IconArrowLeft.mjs'
+import IconArrowMerge from '@tabler/icons-react/dist/esm/icons/IconArrowMerge.mjs'
+import IconArrowRight from '@tabler/icons-react/dist/esm/icons/IconArrowRight.mjs'
+import IconArrowUp from '@tabler/icons-react/dist/esm/icons/IconArrowUp.mjs'
+import IconArrowsSplit from '@tabler/icons-react/dist/esm/icons/IconArrowsSplit.mjs'
+import IconColumns3 from '@tabler/icons-react/dist/esm/icons/IconColumns3.mjs'
+import IconLayoutRows from '@tabler/icons-react/dist/esm/icons/IconLayoutRows.mjs'
+import IconTrash from '@tabler/icons-react/dist/esm/icons/IconTrash.mjs'
 
 import { useI18n } from '../app/locale'
 import {

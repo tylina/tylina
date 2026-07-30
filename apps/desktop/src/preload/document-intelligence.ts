@@ -147,9 +147,9 @@ export function createDocumentIntelligencePreloadApi(
         request
       )
     },
-    documentTargetOnAdjacentVisualLine(request) {
+    documentTargetForVisualNavigation(request) {
       return ipcRenderer.invoke(
-        DOCUMENT_INTELLIGENCE_CHANNELS.documentTargetOnAdjacentVisualLine,
+        DOCUMENT_INTELLIGENCE_CHANNELS.documentTargetForVisualNavigation,
         request
       )
     },

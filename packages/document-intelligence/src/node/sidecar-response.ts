@@ -548,15 +548,32 @@ export function convertDocumentTargetResponse(
   return {
     kind: target.kind,
     range: convertSourceRangeFromUtf8Offsets(workspace, target.range),
-    ...(target.paired
+    ...(target.textEditRange
       ? {
-          paired: {
-            kind: target.paired.kind,
-            contentRange: convertSourceRangeFromUtf8Offsets(workspace, target.paired.contentRange),
-            ...(target.paired.exitTextInputPlanning
+          textEditRange: convertSourceRangeFromUtf8Offsets(
+            workspace,
+            target.textEditRange
+          )
+        }
+      : {}),
+    ...(target.inlineMarkups?.length
+      ? {
+          inlineMarkups: target.inlineMarkups.map((markup) => ({
+            kind: markup.kind,
+            range: convertSourceRangeFromUtf8Offsets(workspace, markup.range),
+            openingMarkerRange: convertSourceRangeFromUtf8Offsets(
+              workspace,
+              markup.openingMarkerRange
+            ),
+            contentRange: convertSourceRangeFromUtf8Offsets(workspace, markup.contentRange),
+            closingMarkerRange: convertSourceRangeFromUtf8Offsets(
+              workspace,
+              markup.closingMarkerRange
+            ),
+            ...(markup.exitTextInputPlanning
               ? { exitTextInputPlanning: true }
               : {})
-          }
+          }))
         }
       : {}),
     ...(target.openEnded ? { openEnded: true } : {}),

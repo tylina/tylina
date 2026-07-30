@@ -4,13 +4,11 @@ import {
   type DocumentSetupModel,
   type PagePaper
 } from '@tylina/document-intelligence'
-import {
-  IconAlignJustified,
-  IconCheck,
-  IconFileSettings,
-  IconTypography,
-  IconX
-} from '@tabler/icons-react'
+import IconAlignJustified from '@tabler/icons-react/dist/esm/icons/IconAlignJustified.mjs'
+import IconCheck from '@tabler/icons-react/dist/esm/icons/IconCheck.mjs'
+import IconFileSettings from '@tabler/icons-react/dist/esm/icons/IconFileSettings.mjs'
+import IconTypography from '@tabler/icons-react/dist/esm/icons/IconTypography.mjs'
+import IconX from '@tabler/icons-react/dist/esm/icons/IconX.mjs'
 
 import { useI18n } from '../app/locale'
 import { EditorToolPreviewPages } from '../editor-tools/preview-pages'

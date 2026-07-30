@@ -5,7 +5,6 @@ import {
   applyDocumentDragSelection,
   applyDocumentDoubleClickSelection,
   applyDocumentBlankPointPlaceholderAnchor,
-  applyDocumentShiftClickSelection,
   applyDocumentCaretMove,
   applyDocumentStructureSelectionRange,
   applyDocumentTargetMoveIntent,
@@ -55,7 +54,6 @@ import {
   applySelectionLadderExpansion,
   applySelectionLadderShrink,
   setEditorMode,
-  shouldRenderDocumentSourceSelectionRange,
   switchEditorWorkspaceMainFile,
 } from '../../../../src/renderer/src/editor/state'
 import type { EditorState } from '../../../../src/renderer/src/editor/state'
@@ -312,27 +310,7 @@ describe('desktop editor overlay rendering state', () => {
     expect(upAtFirstLine).toBe(firstLineCaret)
   })
 
-  test('does not render whitespace-only source selections as document selections', () => {
-    const source = 'Before #rect(width: 40pt, height: 20pt)  After.\n'
-    const state = createInitialEditorState(source)
-    const spaceStart = source.indexOf('  After.')
-    const textStart = source.indexOf('Before')
-
-    expect(
-      shouldRenderDocumentSourceSelectionRange(
-        createSourceRangeForOffsets(state, spaceStart, spaceStart + 1),
-        source
-      )
-    ).toBe(false)
-    expect(
-      shouldRenderDocumentSourceSelectionRange(
-        createSourceRangeForOffsets(state, textStart, textStart + 'Before'.length),
-        source
-      )
-    ).toBe(true)
-  })
-
-  test('turns document-active whitespace selections with no boxes into placeholder anchors', () => {
+  test('does not infer placeholder ownership from whitespace source bytes', () => {
     const source = 'Alpha  Beta\n'
     const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
       {
@@ -350,13 +328,13 @@ describe('desktop editor overlay rendering state', () => {
     const anchored = applySelectedRenderedSelectionBoxes(selectedWhitespace, [])
 
     expect(anchored.selectedSourceRange).toEqual(
-      createSourceRangeForOffsets(anchored, spaceStart + 1)
+      createSourceRangeForOffsets(anchored, spaceStart, spaceStart + 1)
     )
-    expect(anchored.documentAnchor?.kind).toBe('document-anchor-preview')
+    expect(anchored.documentAnchor).toBeNull()
     expect(readEditorMainSource(anchored)).toBe(source)
     expect(createEditorCompileWorkspace(anchored).files[
       anchored.workspace.mainFilePath
-    ]?.contents).toBe('Alpha \u00A0 Beta\n')
+    ]?.contents).toBe(source)
     expect(anchored.selectedRenderedSelectionBoxes).toEqual([])
   })
 

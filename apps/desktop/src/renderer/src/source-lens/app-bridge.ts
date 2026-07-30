@@ -1,5 +1,10 @@
 import type { SourceRange } from '@tylina/document-intelligence'
-import type { EditorState } from '../editor/state'
+import {
+  applySelectedRenderedSelectionBoxes,
+  applySelectedSourceRange,
+  cancelSourceLensPreviewDraft,
+  type EditorState
+} from '../editor/state'
 import { readWorkspaceMainSource } from '../editor/workspace-source'
 import { createSourceEditorDocument } from '../source-editor/model'
 import {
@@ -12,6 +17,7 @@ import {
   createSourceLensLanguageContext,
   type SourceLensLanguageContext
 } from './language-context'
+import type { PendingSourceLensInput } from './pending-anchored-input'
 
 export function createSourceLensLanguageContextForDraft({
   state,
@@ -34,7 +40,7 @@ export function createSourceLensLanguageContextForDraft({
   })
 
   return createSourceLensLanguageContext({
-    sessionId: requireActiveSourceLensSessionId(draft),
+    sessionId: requireSourceLensSessionId(draft),
     document,
     replaceRange: {
       start: draft.range.start.offset,
@@ -48,11 +54,31 @@ export function createSourceLensLanguageContextForDraft({
   })
 }
 
-function requireActiveSourceLensSessionId(draft: SourceLensDraft): number {
+export function requireSourceLensSessionId(draft: SourceLensDraft): number {
   if (draft.sessionId === undefined) {
     throw new Error('Active source lens draft has no session identity')
   }
   return draft.sessionId
+}
+
+export function restoreSourceLensAnchorSelection(
+  currentState: EditorState,
+  draft: SourceLensDraft | null
+): EditorState {
+  const cancelledState = cancelSourceLensPreviewDraft(currentState)
+  const restoreRange = draft?.ownerRange ?? (
+    draft && !draft.triggerKind ? draft.range : null
+  )
+  if (!draft || !restoreRange) return cancelledState
+
+  const restoredRangeState = applySelectedSourceRange(cancelledState, restoreRange)
+  return applySelectedRenderedSelectionBoxes(restoredRangeState, draft.anchorBoxes)
+}
+
+export function isSourceLensExitAtSourceEnd(state: EditorState): boolean {
+  const range = state.selectedSourceRange
+  const source = range ? state.workspace.files[range.filePath]?.contents : undefined
+  return Boolean(range && source !== undefined && range.end.offset >= source.length)
 }
 
 export function createLanguageVersionedSourceLensDraft(
@@ -93,6 +119,8 @@ export interface PendingAnchoredSourceLensTrigger {
   key: PendingAnchoredSourceLensTriggerKey
   range: SourceRange
   sourceRevision: number
+  input: PendingSourceLensInput
+  finishRequested: boolean
 }
 
 export function isSameSourceRange(

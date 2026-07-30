@@ -202,9 +202,24 @@ export function assertPointerDragWorkIsBounded(samples) {
     )
     for (const [queryKind, count] of Object.entries(sample.requestCounts)) {
       if (!repeatedQueryKinds.has(queryKind) && count > 1) {
+        const matchingSamples = (sample.sidecarSamples ?? [])
+          .filter((entry) => entry.queryKind === queryKind)
+          .map((entry) => ({
+            sequence: entry.sequence,
+            sourceRevision: entry.sourceRevision,
+            documentTargetIntent: entry.documentTargetIntent,
+            documentTargetDirection: entry.documentTargetDirection,
+            documentTargetOffset: entry.documentTargetOffset,
+            startedAtMs: entry.startedAtMs,
+            completedAtMs: entry.completedAtMs,
+            durationMs: entry.durationMs
+          }))
         throw new Error(
           `Pointer drag sample ${index + 1} issued ${count} ${queryKind} ` +
-          'requests; settled semantic inspection must run at most once'
+          'requests; settled semantic inspection must run at most once' +
+          (matchingSamples.length > 0
+            ? `; samples=${JSON.stringify(matchingSamples)}`
+            : '')
         )
       }
     }
@@ -228,7 +243,7 @@ export function assertTextInputWorkIsBounded({
       index,
       'paste',
       'prepareMarkdownPaste',
-      0
+      1
     )
     assertRequestCountExactly(
       sample,
@@ -305,6 +320,7 @@ export function summarizePointerDragSidecarSamples(samples) {
     (sample) => sample.queryKind === 'resolveSourceRangeForHit'
   )
   return {
+    sidecarSamples: samples,
     requestCounts,
     hitRequestCount: hitSamples.length,
     hitRequestSpanMs: readRequestSpanMs(hitSamples),
@@ -321,7 +337,7 @@ export function summarizeSidecarRequestCounts(samples) {
 }
 
 export function assertVisualLineNavigationUsed(samples) {
-  const queryKind = 'documentTargetOnAdjacentVisualLine'
+  const queryKind = 'documentTargetForVisualNavigation'
   const matchingSamples = samples.filter((sample) => sample.queryKind === queryKind)
   if (matchingSamples.some((sample) => sample.succeeded === true)) return
   throw new Error(

@@ -1,9 +1,7 @@
-import {
-  IconAt,
-  IconCheck,
-  IconFile,
-  IconFolder
-} from '@tabler/icons-react'
+import IconAt from '@tabler/icons-react/dist/esm/icons/IconAt.mjs'
+import IconCheck from '@tabler/icons-react/dist/esm/icons/IconCheck.mjs'
+import IconFile from '@tabler/icons-react/dist/esm/icons/IconFile.mjs'
+import IconFolder from '@tabler/icons-react/dist/esm/icons/IconFolder.mjs'
 import {
   useCallback,
   useEffect,

@@ -7,7 +7,7 @@ import { createTinymistSidecarClient } from './tinymist-sidecar-provider'
 const repoRootPath = fileURLToPath(new URL('../../../../', import.meta.url))
 const mainFilePath = '/workspace/main.typ'
 
-describe('Tinymist sidecar vertical navigation', () => {
+describe('Tinymist sidecar visual navigation', () => {
   test('uses visual rows only for transparent source-backed text paths', async () => {
     const source = '#set page(width: 150pt, height: 220pt, margin: 12pt)\n' +
       '#set text(size: 12pt)\n' +
@@ -31,11 +31,12 @@ describe('Tinymist sidecar vertical navigation', () => {
         offset: start
       })
       expect(origin).toBeDefined()
-      const result = await client.documentTargetOnAdjacentVisualLine({
+      const result = await client.documentTargetForVisualNavigation({
         workspace,
         filePath: mainFilePath,
         offset: start,
         direction: 'down',
+        granularity: 'character',
         origin,
         preferredX: origin!.x,
         allowedFilePaths: [mainFilePath],
@@ -71,11 +72,12 @@ describe('Tinymist sidecar vertical navigation', () => {
         offset: guardedStart
       })
       expect(guardedOrigin).toBeDefined()
-      const guardedResult = await client.documentTargetOnAdjacentVisualLine({
+      const guardedResult = await client.documentTargetForVisualNavigation({
         workspace: guardedWorkspace,
         filePath: mainFilePath,
         offset: guardedStart,
         direction: 'down',
+        granularity: 'character',
         origin: guardedOrigin,
         preferredX: guardedOrigin!.x,
         allowedFilePaths: [mainFilePath],
@@ -89,6 +91,82 @@ describe('Tinymist sidecar vertical navigation', () => {
       })
 
       expect(guardedResult).toBeNull()
+    } finally {
+      client.dispose()
+    }
+  }, 60_000)
+
+  test('resolves rendered visual-line and document boundaries', async () => {
+    const source = '#set page(width: 180pt, height: 100pt, margin: 12pt)\n' +
+      'First paragraph with enough content to establish a visual row.\n\n' +
+      'Middle paragraph.\n\n' +
+      'Last paragraph.\n'
+    const start = source.indexOf('Middle') + 3
+    const firstStart = source.indexOf('First')
+    const lastStart = source.indexOf('Last')
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: { [mainFilePath]: source }
+    })
+    const client = createTinymistSidecarClient({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const [origin] = await client.renderedPositionsForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: start
+      })
+      expect(origin).toBeDefined()
+
+      const lineStart = await client.documentTargetForVisualNavigation({
+        workspace,
+        filePath: mainFilePath,
+        offset: start,
+        direction: 'left',
+        granularity: 'visualLine',
+        allowedFilePaths: [mainFilePath]
+      })
+      const lineEnd = await client.documentTargetForVisualNavigation({
+        workspace,
+        filePath: mainFilePath,
+        offset: start,
+        direction: 'right',
+        granularity: 'visualLine',
+        origin
+      })
+      const documentStart = await client.documentTargetForVisualNavigation({
+        workspace,
+        filePath: mainFilePath,
+        offset: start,
+        direction: 'up',
+        granularity: 'document'
+      })
+      const documentEnd = await client.documentTargetForVisualNavigation({
+        workspace,
+        filePath: mainFilePath,
+        offset: start,
+        direction: 'down',
+        granularity: 'document'
+      })
+
+      expect(lineStart?.target.kind).toBe('text')
+      expect(lineStart?.target.range.start.offset).toBeLessThan(start)
+      expect(lineEnd?.target.kind).toBe('text')
+      expect(lineEnd?.target.range.start.offset).toBeGreaterThan(start)
+      expect(lineStart?.position.x).toBeLessThan(lineEnd!.position.x)
+
+      expect(documentStart?.target.kind).toBe('text')
+      expect(documentStart?.target.range.start.offset).toBe(firstStart)
+      expect(documentEnd?.target.kind).toBe('text')
+      expect(documentEnd?.target.range.start.offset).toBeGreaterThanOrEqual(lastStart)
+      expect(documentEnd?.position.pageIndex).toBeGreaterThanOrEqual(
+        documentStart!.position.pageIndex
+      )
     } finally {
       client.dispose()
     }

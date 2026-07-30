@@ -95,6 +95,12 @@ fn resolves_document_points_without_flattening_editable_text_or_raw_content() {
         assert_eq!(target.kind, DocumentTargetKind::Text);
         assert_eq!(target.range.start.offset, offset);
         assert_eq!(target.range.end.offset, offset);
+        let text_start = source.find(text).expect("fixture has editable text");
+        let text_range = target
+            .text_edit_range
+            .expect("point text target should expose its exact syntax leaf");
+        assert_eq!(text_range.start.offset, text_start);
+        assert_eq!(text_range.end.offset, text_start + text.len());
     }
 
     for expression in ["#sym.AA", "$x + y$"] {
@@ -944,5 +950,35 @@ fn expands_selection_from_attached_content_to_the_complete_outer_structure() {
 
     assert_eq!(target.kind.as_str(), "visibleStructure");
     assert_eq!(target.range.start.offset, 0);
+    assert_eq!(target.range.end.offset, structure_end);
+}
+
+#[test]
+fn expands_selection_from_outer_text_to_a_complete_attached_structure() {
+    let source = "Alpha #box[Beta] Omega\n";
+    let structure_start = source.find("#box").expect("fixture has attached structure");
+    let structure_end = source.find(" Omega").expect("fixture has following text");
+    let inner_text_offset = source.find("Beta").expect("fixture has inner text") + 2;
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let target = snapshot
+        .document_target_for_source_offset_with_context(
+            MAIN_FILE,
+            inner_text_offset,
+            Some(DocumentTargetContext {
+                selected_start_offset: 0,
+                selected_end_offset: 0,
+                origin_start_offset: Some(0),
+                origin_end_offset: Some(0),
+                direction: DocumentTargetDirection::Right,
+                intent: Some(DocumentTargetIntent::Select),
+            }),
+        )
+        .expect("cross-structure pointer selection query should run")
+        .expect("crossing into attached content should resolve the outer structure");
+
+    assert_eq!(target.kind, DocumentTargetKind::VisibleStructure);
+    assert_eq!(target.range.start.offset, structure_start);
     assert_eq!(target.range.end.offset, structure_end);
 }

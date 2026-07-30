@@ -1,8 +1,8 @@
-import type {
-  DocumentTarget,
-  DocumentProgressiveInputKind,
-  SourceCommandPlan,
-  SourceEditPlan
+import {
+  encodeDocumentLiteralInput,
+  type DocumentProgressiveInputKind,
+  type DocumentTarget,
+  type SourceEditPlan
 } from '@tylina/document-intelligence'
 import { useRef, type MutableRefObject } from 'react'
 
@@ -11,64 +11,56 @@ import {
   createWorkspaceProviderInput,
   type EditorState
 } from '../editor/state'
+import { removeLastSourceGrapheme } from '../editor/source-text'
 import type { DocumentSourceCommands } from '../editor/source-repository/document-source-commands'
+import type { SourceLensDraft } from '../source-lens/model'
+import {
+  canInsertDocumentInlineRawTextDirectly,
+  createDocumentInlineRawSourceLensDraft,
+  inlineRawMarkupForDocumentTarget,
+  resolveDocumentInlineRawInputTarget
+} from './document-inline-raw-input'
+import {
+  captureDocumentInlineMarkupBreakTarget,
+  createDocumentInlineMarkupBreakInput,
+  type DocumentInlineMarkupBreakTarget
+} from './document-inline-markup-break-input'
+import {
+  canonicalProgressiveText,
+  createListContinuationStart,
+  createPlannedInputStart,
+  createProgressiveInputStart,
+  createTextInputPlanningStart,
+  isAppliedSourceEdit,
+  progressiveSessionMatchesComposition,
+  progressiveSessionMatchesCurrentState,
+  progressiveSessionOwnsCurrentState,
+  readListContinuationState,
+  rebaseListContinuationPlanSelection,
+  sessionMatchesCurrentState,
+  synchronousProgressiveText,
+  type ListContinuationSession,
+  type ListContinuationState,
+  type PlannedInputSession,
+  type ProgressiveInputSession,
+  type TextInputPlanningTarget
+} from './document-planned-input-model'
+import {
+  useDocumentSelectionReplacement
+} from './use-document-selection-replacement'
 
 type PlannedInputProvider = Pick<
   TylinaApi['documentIntelligence'],
-  'prepareSourceEdit' | 'prepareSourceCommand'
+  'prepareSourceEdit' | 'prepareSourceCommand' | 'validateWorkspace'
 >
-
-interface PlannedInputSession {
-  id: number
-  kind: 'marker' | 'textBoundary'
-  historyGroup?: 'finish'
-  filePath: string
-  startOffset: number
-  initialSource: string
-  expectedSource: string
-  requestedWorkspaceSource: string
-  plan: SourceEditPlan | null
-}
-
-interface ListContinuationSession {
-  id: number
-  filePath: string
-  insertedText: '\n' | '\n\n'
-  insertionStartOffset: number
-  insertionEndOffset: number
-  requestStartOffset: number
-  requestEndOffset: number
-}
-
-interface ListContinuationState {
-  source: string
-  startOffset: number
-  endOffset: number
-  selection: { start: number; end: number }
-}
-
-interface ProgressiveInputSession {
-  id: number
-  filePath: string
-  startOffset: number
-  kind: DocumentProgressiveInputKind
-  typedText: string
-  expectedSource: string
-  requestId: number
-}
-
-interface TextInputPlanningTarget {
-  filePath: string
-  offset: number
-  sourceRevision: number
-}
-
-const DOCUMENT_PLANNED_MARKER_INPUTS = new Set(['=', '-', '+', '/'])
 
 export interface DocumentPlannedInputController {
   insertText(text: string): unknown
+  insertBreak(kind: 'line' | 'paragraph'): unknown
+  pasteText(text: string): unknown
   commitComposition(text: string): unknown
   noteDocumentTarget(target: DocumentTarget | null): void
+  isInlineRawInputActive(): boolean
   isProgressiveInputActive(): boolean
   deleteProgressiveInputBackward(): boolean
   cancel(): void
@@ -84,22 +76,45 @@ export interface DocumentPlannedInputController {
 export function useDocumentPlannedInput({
   documentIntelligence,
   editorStateRef,
-  sourceCommands
+  sourceCommands,
+  openInputSourceLens
 }: {
   documentIntelligence: PlannedInputProvider | undefined
   editorStateRef: MutableRefObject<EditorState>
   sourceCommands: DocumentSourceCommands
+  openInputSourceLens?(draft: SourceLensDraft, text: string): boolean
 }): DocumentPlannedInputController {
   const sessionRef = useRef<PlannedInputSession | null>(null)
   const progressiveInputRef = useRef<ProgressiveInputSession | null>(null)
   const listContinuationRef = useRef<ListContinuationSession | null>(null)
   const textInputPlanningTargetRef = useRef<TextInputPlanningTarget | null>(null)
+  const inlineMarkupBreakTargetRef =
+    useRef<DocumentInlineMarkupBreakTarget | null>(null)
   const nextSessionIdRef = useRef(0)
+  const selectionReplacement = useDocumentSelectionReplacement({
+    documentIntelligence,
+    editorStateRef,
+    inlineRawFallbackRef: textInputPlanningTargetRef,
+    sourceCommands,
+    openInputSourceLens,
+    nextSessionId: () => ++nextSessionIdRef.current,
+    beforeStart() {
+      abandonPlannedInputSession()
+      progressiveInputRef.current = null
+      finishListContinuation(listContinuationRef.current)
+    }
+  })
 
   function insertText(text: string): unknown {
     if (!text) {
       return null
     }
+
+    const selectionAttempt = selectionReplacement.insertText(text)
+    if (selectionAttempt.handled) return selectionAttempt.result
+
+    const inlineRawInput = handleInlineRawInput(text, 'typing')
+    if (inlineRawInput.handled) return inlineRawInput.result
 
     const beforeState = editorStateRef.current
     let progressiveSession = progressiveInputRef.current
@@ -174,7 +189,7 @@ export function useDocumentPlannedInput({
         text.includes('\n') ||
         (
           activeSession.kind === 'marker' &&
-          activeSession.initialSource === text
+          activeSession.typedInitialText === text
         )
       )
     ) {
@@ -192,7 +207,10 @@ export function useDocumentPlannedInput({
     if (start?.usesTextInputTarget) {
       textInputPlanningTargetRef.current = null
     }
-    const result = sourceCommands.insertText(text, {
+    const synchronousText = continuingSession
+      ? encodeDocumentLiteralInput(text)
+      : start?.synchronousText ?? encodeDocumentLiteralInput(text)
+    const result = sourceCommands.insertText(synchronousText, {
       historyGroup: startsListContinuation
         ? 'start'
         : activeListContinuation
@@ -247,7 +265,7 @@ export function useDocumentPlannedInput({
         abandonPlannedInputSession(continuingSession)
         return result
       }
-      continuingSession.expectedSource += text
+      continuingSession.expectedSource += synchronousText
       tryApplyPlan(continuingSession)
       return result
     }
@@ -256,7 +274,7 @@ export function useDocumentPlannedInput({
       return result
     }
 
-    requestPlannedInputPlan(start, text)
+    requestPlannedInputPlan(start, synchronousText, text)
     return result
   }
 
@@ -265,8 +283,10 @@ export function useDocumentPlannedInput({
       filePath: string
       startOffset: number
       kind?: PlannedInputSession['kind']
+      documentInputKind?: DocumentProgressiveInputKind
     },
     initialSource: string,
+    typedInitialText = initialSource,
     historyGroup?: PlannedInputSession['historyGroup']
   ): void {
     if (!documentIntelligence) {
@@ -278,6 +298,7 @@ export function useDocumentPlannedInput({
       ...(historyGroup ? { historyGroup } : {}),
       filePath: start.filePath,
       startOffset: start.startOffset,
+      typedInitialText,
       initialSource,
       expectedSource: initialSource,
       requestedWorkspaceSource:
@@ -292,7 +313,15 @@ export function useDocumentPlannedInput({
         filePath: session.filePath,
         startOffset: session.startOffset,
         endOffset: session.startOffset + session.initialSource.length,
-        replacement: session.initialSource
+        replacement: session.initialSource,
+        ...(start.documentInputKind
+          ? {
+              documentInput: {
+                kind: start.documentInputKind,
+                typedText: session.typedInitialText
+              }
+            }
+          : {})
       })
       .then((plan) => {
         if (sessionRef.current?.id !== session.id) {
@@ -312,7 +341,38 @@ export function useDocumentPlannedInput({
       })
   }
 
+  function insertBreak(kind: 'line' | 'paragraph'): unknown {
+    const typedText = kind === 'paragraph' ? '\n\n' : '\n'
+    const inlineRawInput = handleInlineRawInput(typedText, 'typing')
+    if (inlineRawInput.handled) return inlineRawInput.result
+
+    if (kind === 'paragraph') {
+      const input = createDocumentInlineMarkupBreakInput({
+        state: editorStateRef.current,
+        fallback: inlineMarkupBreakTargetRef.current
+      })
+      if (input) {
+        abandonPlannedInputSession()
+        progressiveInputRef.current = null
+        finishListContinuation(listContinuationRef.current)
+        return sourceCommands.applySourceCommandPlan(input)
+      }
+      return insertText(typedText)
+    }
+
+    abandonPlannedInputSession()
+    progressiveInputRef.current = null
+    finishListContinuation(listContinuationRef.current)
+    return sourceCommands.insertText('\\\n')
+  }
+
   function commitComposition(text: string): unknown {
+    const selectionAttempt = selectionReplacement.commitComposition(text)
+    if (selectionAttempt.handled) return selectionAttempt.result
+
+    const inlineRawInput = handleInlineRawInput(text, 'composition')
+    if (inlineRawInput.handled) return inlineRawInput.result
+
     const compositionStart = createTextInputPlanningStart(
       editorStateRef.current,
       text,
@@ -349,7 +409,8 @@ export function useDocumentPlannedInput({
     const startsTextBoundaryHistory = Boolean(
       compositionStart && !listContinuation && !session
     )
-    const result = sourceCommands.commitComposition(text, {
+    const synchronousText = encodeDocumentLiteralInput(text)
+    const result = sourceCommands.commitComposition(synchronousText, {
       historyGroup: startsTextBoundaryHistory
         ? 'start'
         : session?.historyGroup
@@ -375,6 +436,7 @@ export function useDocumentPlannedInput({
       if (compositionStart && isAppliedSourceEdit(result)) {
         requestPlannedInputPlan(
           compositionStart,
+          synchronousText,
           text,
           startsTextBoundaryHistory ? 'finish' : undefined
         )
@@ -382,7 +444,7 @@ export function useDocumentPlannedInput({
       return result
     }
 
-    const expectedSource = `${session.expectedSource}${text}`
+    const expectedSource = `${session.expectedSource}${synchronousText}`
     const nextSession = { ...session, expectedSource }
     if (!sessionMatchesCurrentState(nextSession, editorStateRef.current)) {
       abandonPlannedInputSession(session)
@@ -606,20 +668,66 @@ export function useDocumentPlannedInput({
     }
   }
 
+  function handleInlineRawInput(
+    text: string,
+    operation: 'typing' | 'composition' | 'paste'
+  ): { handled: boolean; result: unknown } {
+    const inlineRawTarget = resolveDocumentInlineRawInputTarget({
+      state: editorStateRef.current,
+      fallback: textInputPlanningTargetRef.current
+    })
+    if (!inlineRawTarget) return { handled: false, result: null }
+
+    abandonPlannedInputSession()
+    progressiveInputRef.current = null
+    finishListContinuation(listContinuationRef.current)
+    if (canInsertDocumentInlineRawTextDirectly(text)) {
+      const result =
+        operation === 'composition'
+          ? sourceCommands.commitComposition(text)
+          : operation === 'paste'
+            ? sourceCommands.paste(text)
+            : sourceCommands.insertText(text)
+      return { handled: true, result }
+    }
+
+    if (operation === 'composition') sourceCommands.cancelComposition()
+    const draft = createDocumentInlineRawSourceLensDraft({
+      state: editorStateRef.current,
+      target: inlineRawTarget
+    })
+    return {
+      handled: true,
+      result: draft && openInputSourceLens?.(draft, text)
+        ? { status: 'source-lens' }
+        : null
+    }
+  }
+
   return {
     insertText,
+    insertBreak,
+    pasteText(text) {
+      if (!text) return null
+      const inlineRawInput = handleInlineRawInput(text, 'paste')
+      return inlineRawInput.handled ? inlineRawInput.result : null
+    },
     commitComposition,
     noteDocumentTarget(target) {
       const state = editorStateRef.current
+      const inlineRaw = inlineRawMarkupForDocumentTarget(target)
+      inlineMarkupBreakTargetRef.current =
+        captureDocumentInlineMarkupBreakTarget(state, target)
       if (
         target?.kind === 'text' &&
-        target.textInputPlanning &&
+        (target.textInputPlanning || inlineRaw) &&
         target.range.start.offset === target.range.end.offset
       ) {
         textInputPlanningTargetRef.current = {
           filePath: target.range.filePath,
           offset: target.range.start.offset,
-          sourceRevision: state.workspace.sourceRevision
+          sourceRevision: state.workspace.sourceRevision,
+          ...(inlineRaw ? { inlineRaw } : {})
         }
         return
       }
@@ -631,7 +739,14 @@ export function useDocumentPlannedInput({
         textInputPlanningTargetRef.current = null
       }
     },
+    isInlineRawInputActive() {
+      return Boolean(resolveDocumentInlineRawInputTarget({
+        state: editorStateRef.current,
+        fallback: textInputPlanningTargetRef.current
+      }))
+    },
     isProgressiveInputActive() {
+      if (selectionReplacement.isActive()) return true
       const session = progressiveInputRef.current
       if (!session) return false
       if (!progressiveSessionOwnsCurrentState(session, editorStateRef.current)) {
@@ -641,6 +756,7 @@ export function useDocumentPlannedInput({
       return true
     },
     deleteProgressiveInputBackward() {
+      if (selectionReplacement.deleteBackward()) return true
       const session = progressiveInputRef.current
       if (
         !session ||
@@ -649,9 +765,7 @@ export function useDocumentPlannedInput({
         progressiveInputRef.current = null
         return false
       }
-      const typedCharacters = [...session.typedText]
-      typedCharacters.pop()
-      const typedText = typedCharacters.join('')
+      const typedText = removeLastSourceGrapheme(session.typedText)
       const replacement = canonicalProgressiveText(session.kind, typedText)
       const result = sourceCommands.applyPlannedInput({
         filePath: session.filePath,
@@ -677,276 +791,10 @@ export function useDocumentPlannedInput({
     cancel() {
       abandonPlannedInputSession()
       progressiveInputRef.current = null
+      selectionReplacement.cancel()
       textInputPlanningTargetRef.current = null
+      inlineMarkupBreakTargetRef.current = null
       finishListContinuation(listContinuationRef.current)
     }
   }
-}
-
-function createProgressiveInputStart(
-  state: EditorState,
-  text: string
-): {
-  filePath: string
-  startOffset: number
-  kind: DocumentProgressiveInputKind
-  synchronousText: string
-} | null {
-  const range = state.selectedSourceRange
-  const kind = progressiveInputKind(text)
-  if (
-    !kind ||
-    !range ||
-    range.start.offset !== range.end.offset ||
-    state.documentComposition ||
-    state.documentNodeDragPreview ||
-    state.sourceLensPreview
-  ) return null
-  return {
-    filePath: range.filePath,
-    startOffset: range.start.offset,
-    kind,
-    synchronousText: synchronousProgressiveText(kind, text)
-  }
-}
-
-function progressiveInputKind(text: string): DocumentProgressiveInputKind | null {
-  if (text === '*') return 'strong'
-  if (text === '_') return 'emph'
-  if (text === '`') return 'raw'
-  if (text === '\\') return 'escape'
-  return null
-}
-
-function synchronousProgressiveText(
-  kind: DocumentProgressiveInputKind,
-  text: string
-): string {
-  if (kind === 'escape') {
-    return text === '\\' ? '\\\\' : text
-  }
-  const delimiter = kind === 'strong'
-    ? '*'
-    : kind === 'emph'
-      ? '_'
-      : kind === 'raw'
-        ? '`'
-        : null
-  if (!delimiter) return text
-  let escaped = ''
-  for (const character of text) {
-    if (character === delimiter) escaped += '\\'
-    escaped += character
-  }
-  return escaped
-}
-
-function canonicalProgressiveText(
-  kind: DocumentProgressiveInputKind,
-  typedText: string
-): string {
-  if (!typedText) return ''
-  if (kind === 'escape') return typedText === '\\' ? '\\\\' : typedText
-  return synchronousProgressiveText(kind, typedText)
-}
-
-function progressiveSessionMatchesCurrentState(
-  session: ProgressiveInputSession,
-  state: EditorState
-): boolean {
-  const range = state.selectedSourceRange
-  const source = state.workspace.files[session.filePath]?.contents
-  const endOffset = session.startOffset + session.expectedSource.length
-  return Boolean(
-    range &&
-      source !== undefined &&
-      range.filePath === session.filePath &&
-      range.start.offset === endOffset &&
-      range.end.offset === endOffset &&
-      source.slice(session.startOffset, endOffset) === session.expectedSource
-  )
-}
-
-function progressiveSessionOwnsCurrentState(
-  session: ProgressiveInputSession,
-  state: EditorState
-): boolean {
-  if (progressiveSessionMatchesCurrentState(session, state)) return true
-  const range = state.selectedSourceRange
-  const source = state.workspace.files[session.filePath]?.contents
-  const endOffset = session.startOffset + session.expectedSource.length
-  return Boolean(
-    range &&
-      source !== undefined &&
-      range.filePath === session.filePath &&
-      range.start.offset === session.startOffset &&
-      range.end.offset === endOffset &&
-      source.slice(session.startOffset, endOffset) === session.expectedSource
-  )
-}
-
-function progressiveSessionMatchesComposition(
-  session: ProgressiveInputSession,
-  state: EditorState
-): boolean {
-  const composition = state.documentComposition
-  const endOffset = session.startOffset + session.expectedSource.length
-  return Boolean(
-    composition &&
-      composition.filePath === session.filePath &&
-      composition.sourceRange.filePath === session.filePath &&
-      composition.sourceRange.start.offset === endOffset &&
-      composition.sourceRange.end.offset === endOffset &&
-      composition.originalSource.slice(session.startOffset, endOffset) ===
-        session.expectedSource
-  )
-}
-
-function createListContinuationStart(
-  state: EditorState
-): { filePath: string; offset: number; source: string } | null {
-  const range = state.selectedSourceRange
-  const source = range ? state.workspace.files[range.filePath]?.contents : undefined
-  if (
-    !range ||
-    source === undefined ||
-    range.start.offset !== range.end.offset ||
-    state.documentComposition ||
-    state.documentNodeDragPreview ||
-    state.sourceLensPreview
-  ) return null
-  return { filePath: range.filePath, offset: range.start.offset, source }
-}
-
-function readListContinuationState(
-  session: ListContinuationSession,
-  state: EditorState
-): ListContinuationState | null {
-  const range = state.selectedSourceRange
-  const source = state.workspace.files[session.filePath]?.contents
-  if (
-    !range ||
-    source === undefined ||
-    range.filePath !== session.filePath ||
-    range.start.offset !== range.end.offset ||
-    range.end.offset < session.insertionEndOffset ||
-    source.slice(session.insertionStartOffset, session.insertionEndOffset) !==
-      session.insertedText ||
-    source.slice(session.insertionEndOffset, range.end.offset).includes('\n')
-  ) return null
-  return {
-    source,
-    startOffset: session.requestStartOffset,
-    endOffset: session.requestEndOffset,
-    selection: {
-      start: range.start.offset,
-      end: range.end.offset
-    }
-  }
-}
-
-function rebaseListContinuationPlanSelection({
-  plan,
-  acceptedTailLength
-}: {
-  plan: SourceCommandPlan
-  acceptedTailLength: number
-}): SourceCommandPlan {
-  return {
-    ...plan,
-    selectionStartOffset: plan.selectionStartOffset + acceptedTailLength,
-    selectionEndOffset: plan.selectionEndOffset + acceptedTailLength
-  }
-}
-
-function createPlannedInputStart(
-  state: EditorState,
-  text: string,
-  textInputTarget: TextInputPlanningTarget | null
-): {
-  filePath: string
-  startOffset: number
-  kind: PlannedInputSession['kind']
-  usesTextInputTarget: boolean
-} | null {
-  const range = state.selectedSourceRange
-  if (
-    !range ||
-    range.start.offset !== range.end.offset ||
-    state.documentComposition ||
-    state.documentNodeDragPreview ||
-    state.sourceLensPreview
-  ) {
-    return null
-  }
-  if (DOCUMENT_PLANNED_MARKER_INPUTS.has(text)) {
-    return {
-      filePath: range.filePath,
-      startOffset: range.start.offset,
-      kind: 'marker',
-      usesTextInputTarget: false
-    }
-  }
-  const textInputStart = createTextInputPlanningStart(state, text, textInputTarget, false)
-  return textInputStart
-    ? { ...textInputStart, kind: 'textBoundary', usesTextInputTarget: true }
-    : null
-}
-
-function createTextInputPlanningStart(
-  state: EditorState,
-  text: string,
-  target: TextInputPlanningTarget | null,
-  allowComposition: boolean
-): { filePath: string; startOffset: number } | null {
-  if (
-    !target ||
-    !text ||
-    text.includes('\n') ||
-    state.workspace.sourceRevision !== target.sourceRevision ||
-    state.documentNodeDragPreview ||
-    state.sourceLensPreview
-  ) {
-    return null
-  }
-
-  const range = allowComposition && state.documentComposition
-    ? state.documentComposition.sourceRange
-    : state.selectedSourceRange
-  if (
-    !range ||
-    range.filePath !== target.filePath ||
-    range.start.offset !== target.offset ||
-    range.end.offset !== target.offset
-  ) {
-    return null
-  }
-
-  return { filePath: target.filePath, startOffset: target.offset }
-}
-
-function sessionMatchesCurrentState(
-  session: PlannedInputSession,
-  state: EditorState
-): boolean {
-  const range = state.selectedSourceRange
-  const source = state.workspace.files[session.filePath]?.contents
-  const endOffset = session.startOffset + session.expectedSource.length
-  return Boolean(
-    range &&
-      source !== undefined &&
-      range.filePath === session.filePath &&
-      range.start.offset === endOffset &&
-      range.end.offset === endOffset &&
-      source.slice(session.startOffset, endOffset) === session.expectedSource
-  )
-}
-
-function isAppliedSourceEdit(value: unknown): value is { status: 'applied' } {
-  return Boolean(
-    value &&
-      typeof value === 'object' &&
-      'status' in value &&
-      value.status === 'applied'
-  )
 }

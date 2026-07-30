@@ -74,22 +74,22 @@ pub use world::{TylinaCompilerFeat, TylinaPathAccess};
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use document::{
     block_equation_target_range_for_node, collapsed_source_range,
-    document_deletion_target_for_context,
-    document_open_ended_navigation_boundary_target_for_context,
-    document_paired_navigation_boundary_target, document_paired_target_for_context,
-    document_paired_text_entry_target_at_offset, document_paragraph_break_navigation_offset,
-    document_point_target_for_source_offset, document_prefix_range,
-    document_selection_target_for_context, document_structure_entry_target_for_context,
-    document_target_for_semantic_node, document_target_leaf_at,
-    document_target_semantic_node_for_node, document_visual_text_path_is_transparent,
-    label_attach_target_node_before_offset, non_text_document_target_range_for_node,
+    document_deletion_target_for_context, document_inline_markup_navigation_boundary_target,
+    document_inline_markup_target_for_context, document_inline_markup_text_entry_target_at_offset,
+    document_inline_markups_for_node, document_open_ended_navigation_boundary_target_for_context,
+    document_paragraph_break_navigation_offset, document_point_target_for_source_offset,
+    document_prefix_range, document_selection_target_for_context,
+    document_structure_entry_target_for_context, document_target_for_semantic_node,
+    document_target_leaf_at, document_target_semantic_node_for_node,
+    document_visual_text_path_is_transparent, label_attach_target_node_before_offset,
+    non_text_document_target_range_for_node,
 };
 use rendered::{
-    adjacent_visual_line_hit, collect_font_families_for_source_offset,
-    document_link_target_at_point, has_exact_rendered_text_caret_for_source_offset,
-    nearest_source_span_offsets, probe_frame_for_source_offset,
-    rendered_caret_positions_for_source_offset, rendered_selection_boxes_for_source_range,
-    rendered_text_path_stays_on_adjacent_rows,
+    collect_font_families_for_source_offset, document_link_target_at_point,
+    has_exact_rendered_text_caret_for_source_offset, nearest_source_span_offsets,
+    probe_frame_for_source_offset, rendered_caret_positions_for_source_offset,
+    rendered_selection_boxes_for_source_range, rendered_text_path_stays_on_adjacent_rows,
+    visual_navigation_hit,
 };
 use source::*;
 use tinymist_query::jump_from_click;
@@ -363,13 +363,14 @@ impl CompiledMappingSnapshot {
         self.document_target_for_source_offset_with_context(file_path, source_offset, None)
     }
 
-    pub fn document_target_on_adjacent_visual_line(
+    pub fn document_target_for_visual_navigation(
         &self,
         file_path: impl AsRef<Path>,
         source_offset: usize,
         direction: DocumentTargetDirection,
+        granularity: DocumentVisualNavigationGranularity,
         origin: Option<RenderedVisualNavigationOrigin>,
-        preferred_x: f64,
+        preferred_x: Option<f64>,
         allowed_file_paths: Option<&[String]>,
         context: Option<DocumentTargetContext>,
     ) -> Result<Option<DocumentVisualTarget>, SourceMappingError> {
@@ -397,12 +398,13 @@ impl CompiledMappingSnapshot {
                 .map(|source| source.id())
                 .collect::<HashSet<FileId>>()
         });
-        let hit = adjacent_visual_line_hit(
+        let hit = visual_navigation_hit(
             world,
             &TypstDocument::Paged(document.clone()),
             origin,
             preferred_x,
             direction,
+            granularity,
             allowed_source_ids.as_ref(),
         );
         let Some(hit) = hit else {
@@ -411,39 +413,48 @@ impl CompiledMappingSnapshot {
         let Some(range) = self.source_range_for_span_offsets(hit.start, hit.end)? else {
             return Ok(None);
         };
+        let target_offset = if hit.use_end {
+            range.end.offset
+        } else {
+            range.start.offset
+        };
         let source_file_path = self.path_for_id(source.id())?;
         if range.file_path != source_file_path {
             return Ok(None);
         }
         let root = LinkedNode::new(source.root());
-        if !document_visual_text_path_is_transparent(
-            &source,
-            &root,
-            source_offset,
-            range.start.offset,
-            direction,
-        ) {
-            return Ok(None);
-        }
-        if !rendered_text_path_stays_on_adjacent_rows(
-            &TypstDocument::Paged(document.clone()),
-            &source,
-            source_offset,
-            range.start.offset,
-            hit.origin_position,
-            hit.position,
-        ) {
-            return Ok(None);
+        if granularity == DocumentVisualNavigationGranularity::Character {
+            if !document_visual_text_path_is_transparent(
+                &source,
+                &root,
+                source_offset,
+                target_offset,
+                direction,
+            ) {
+                return Ok(None);
+            }
+            if !rendered_text_path_stays_on_adjacent_rows(
+                &TypstDocument::Paged(document.clone()),
+                &source,
+                source_offset,
+                target_offset,
+                hit.origin_position,
+                hit.position,
+            ) {
+                return Ok(None);
+            }
         }
         let Some(target) = self.document_target_for_source_offset_with_context(
             &range.file_path,
-            range.start.offset,
+            target_offset,
             context,
         )?
         else {
             return Ok(None);
         };
-        if target.kind != DocumentTargetKind::Text {
+        if granularity == DocumentVisualNavigationGranularity::Character
+            && target.kind != DocumentTargetKind::Text
+        {
             return Ok(None);
         }
         let mut position = hit.position;
@@ -452,11 +463,7 @@ impl CompiledMappingSnapshot {
         Ok(Some(DocumentVisualTarget {
             target,
             position,
-            preferred_x: if preferred_x.is_finite() {
-                preferred_x
-            } else {
-                origin.x
-            },
+            preferred_x: hit.preferred_x,
         }))
     }
 
@@ -545,7 +552,8 @@ impl CompiledMappingSnapshot {
                         Ok(DocumentTarget {
                             kind: DocumentTargetKind::Text,
                             range: collapsed_source_range(&source, &file_path, paragraph_offset)?,
-                            paired: None,
+                            text_edit_range: None,
+                            inline_markups: Vec::new(),
                             open_ended: false,
                             text_input_planning:
                                 source_edit::source_edit_requires_text_input_planning(
@@ -560,7 +568,7 @@ impl CompiledMappingSnapshot {
 
             let rendered_coverage = self.rendered_source_coverage(&doc, &source);
             if context.intent == Some(DocumentTargetIntent::InspectPair) {
-                return document_paired_target_for_context(
+                return document_inline_markup_target_for_context(
                     &source,
                     &file_path,
                     &rendered_coverage,
@@ -604,10 +612,9 @@ impl CompiledMappingSnapshot {
             }
 
             if context.intent.is_none() {
-                if let Some(target) = document_paired_navigation_boundary_target(
+                if let Some(target) = document_inline_markup_navigation_boundary_target(
                     &source,
                     &file_path,
-                    &rendered_coverage,
                     &root,
                     source_offset,
                     context,
@@ -635,7 +642,7 @@ impl CompiledMappingSnapshot {
         }
 
         if context.is_none() {
-            if let Some(target) = document_paired_text_entry_target_at_offset(
+            if let Some(target) = document_inline_markup_text_entry_target_at_offset(
                 &source,
                 &file_path,
                 &root,
@@ -655,7 +662,8 @@ impl CompiledMappingSnapshot {
             return Ok(Some(DocumentTarget {
                 kind: DocumentTargetKind::Text,
                 range: collapsed_source_range(&source, &file_path, source_offset)?,
-                paired: None,
+                text_edit_range: None,
+                inline_markups: document_inline_markups_for_node(&source, &file_path, &leaf)?,
                 open_ended: false,
                 text_input_planning: source_edit::source_edit_requires_text_input_planning(
                     &source,

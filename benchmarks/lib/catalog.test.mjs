@@ -12,6 +12,7 @@ test('catalog fixtures have one explicit edit marker and stable metadata', () =>
     fixtures.map((fixture) => fixture.id),
     [
       'small',
+      'inline-markup',
       'multipage',
       'paper',
       'paper-generated',
@@ -34,6 +35,11 @@ test('catalog fixtures have one explicit edit marker and stable metadata', () =>
       )
     }
   }
+  assert.equal(
+    fixtures.find((fixture) => fixture.id === 'inline-markup')
+      ?.expectedCompileInputVariant,
+    'inline-markup-source'
+  )
 })
 
 test('external fixtures require an explicit marker', () => {

@@ -1,9 +1,7 @@
-import {
-  IconCode,
-  IconExternalLink,
-  IconFolderSearch,
-  IconLink
-} from '@tabler/icons-react'
+import IconCode from '@tabler/icons-react/dist/esm/icons/IconCode.mjs'
+import IconExternalLink from '@tabler/icons-react/dist/esm/icons/IconExternalLink.mjs'
+import IconFolderSearch from '@tabler/icons-react/dist/esm/icons/IconFolderSearch.mjs'
+import IconLink from '@tabler/icons-react/dist/esm/icons/IconLink.mjs'
 import { gfm, gfmHtml } from 'micromark-extension-gfm'
 import { fromHtml } from 'hast-util-from-html'
 import { toHtml } from 'hast-util-to-html'

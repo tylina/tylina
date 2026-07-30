@@ -29,17 +29,6 @@ export function applySelectedRenderedPositions(
   }
 }
 
-export function shouldRenderDocumentSourceSelectionRange(
-  range: SourceRange,
-  source: string
-): boolean {
-  if (isCollapsedSourceRange(range)) {
-    return false
-  }
-
-  return !isInvisibleWhitespaceRange(range, source)
-}
-
 export function canResolveSelectedRenderedCaret(
   state: EditorState
 ): state is EditorState & { selectedSourceRange: SourceRange } {
@@ -81,10 +70,4 @@ function isDocumentSurfaceActive(state: EditorState): boolean {
     (state.mode === 'document' || state.mode === 'split') &&
     state.activeEditingSurface === 'document'
   )
-}
-
-function isInvisibleWhitespaceRange(range: SourceRange, source: string): boolean {
-  const start = Math.min(range.start.offset, range.end.offset)
-  const end = Math.max(range.start.offset, range.end.offset)
-  return start < end && source.slice(start, end).trim().length === 0
 }

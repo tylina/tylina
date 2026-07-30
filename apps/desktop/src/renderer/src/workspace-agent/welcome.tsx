@@ -1,9 +1,7 @@
-import {
-  IconFilePlus,
-  IconFilePencil,
-  IconPaperclip,
-  IconSparkles
-} from '@tabler/icons-react'
+import IconFilePlus from '@tabler/icons-react/dist/esm/icons/IconFilePlus.mjs'
+import IconFilePencil from '@tabler/icons-react/dist/esm/icons/IconFilePencil.mjs'
+import IconPaperclip from '@tabler/icons-react/dist/esm/icons/IconPaperclip.mjs'
+import IconSparkles from '@tabler/icons-react/dist/esm/icons/IconSparkles.mjs'
 import type { JSX } from 'react'
 
 import type { TranslationKey } from '../../../shared/locale'

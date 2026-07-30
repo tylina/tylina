@@ -1,9 +1,7 @@
-import {
-  IconAlertTriangle,
-  IconFileText,
-  IconRefresh,
-  IconX
-} from '@tabler/icons-react'
+import IconAlertTriangle from '@tabler/icons-react/dist/esm/icons/IconAlertTriangle.mjs'
+import IconFileText from '@tabler/icons-react/dist/esm/icons/IconFileText.mjs'
+import IconRefresh from '@tabler/icons-react/dist/esm/icons/IconRefresh.mjs'
+import IconX from '@tabler/icons-react/dist/esm/icons/IconX.mjs'
 import type { JSX } from 'react'
 
 import { useI18n } from '../app/locale'
