@@ -13,6 +13,7 @@ const mainFilePath = '/workspace/main.typ'
 describe('Tinymist sidecar workspace validation', () => {
   test('reports a draft compile error without terminating the long-lived session', async () => {
     const invalidSource = '中文\n#missing-function()'
+    const warningSource = '<orphan>'
     const invalidWorkspace = createWorkspaceState({
       rootPath: '/workspace',
       mainFilePath,
@@ -66,13 +67,12 @@ describe('Tinymist sidecar workspace validation', () => {
         valid: true
       })
       await writeFile(diskMainFilePath, '#include "chapter.typ"', 'utf8')
-      await writeFile(diskChapterPath, invalidSource, 'utf8')
+      await writeFile(diskChapterPath, warningSource, 'utf8')
       const diskWorkspace = createWorkspaceState({
         rootPath: diskRootPath,
         mainFilePath: diskMainFilePath,
         rootAccess: 'filesystem',
         diskRevision: 'disk-1',
-        filePaths: [diskMainFilePath, diskChapterPath],
         files: {
           [diskMainFilePath]: '#include "chapter.typ"'
         }
@@ -80,14 +80,15 @@ describe('Tinymist sidecar workspace validation', () => {
       const diskValidation = await client.validateWorkspace({
         workspace: diskWorkspace
       })
+      expect(diskValidation.valid).toBe(true)
       expect(diskValidation.diagnostics?.[0]).toMatchObject({
-        severity: 'error',
+        severity: 'warning',
         range: {
           filePath: diskChapterPath,
           start: {
-            line: 1,
-            column: 1,
-            offset: invalidSource.indexOf('missing-function')
+            line: 0,
+            column: 0,
+            offset: 0
           }
         }
       })

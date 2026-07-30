@@ -183,6 +183,10 @@ Page summary 只从同一 compiled snapshot 序列化页号与 point 尺寸；
 不能为了摘要生成 SVG，也不能把 SVG bytes 传过 sidecar IPC 后再丢弃。
 Diagnostics 直接使用 Typst/Tinymist severity、message、hints 和 `DiagSpan`；
 sidecar 只给 workspace source 附加 UTF-16 range，不能拆解 error 字符串或暴露 package cache 路径。
+Filesystem workspace 的 diagnostic range 可以指向授权 root 内由 Tinymist 按需读取、
+未进入 memory overlay 的 source；
+response 边界必须用标准 path component ownership 验证，
+不能以 `files` 或 UI `filePaths` 缺席判定非法。
 MCP 再把路径限制为 workspace-relative，并以一基行列返回最多 100 条；
 provider 总数或任一上游预算超限时必须返回 truncation 标记。
 Overview 在同一次 sidecar query 和 compiled snapshot 中渲染连续页面；

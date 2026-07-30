@@ -1,3 +1,5 @@
+import { posix, win32 } from 'node:path'
+
 import type {
   BibliographyEntry,
   ContentPastePlan,
@@ -138,7 +140,7 @@ function expectWorkspaceDiagnosticRange(
   const filePath = value.filePath
   if (
     typeof filePath !== 'string' ||
-    (!workspace.files[filePath] && !workspace.filePaths?.includes(filePath)) ||
+    !isWorkspaceDiagnosticPath(workspace, filePath) ||
     !isRecord(value.start) ||
     !isRecord(value.end)
   ) {
@@ -150,6 +152,46 @@ function expectWorkspaceDiagnosticRange(
     throw new Error('Tinymist sidecar returned an inverted diagnostic source range')
   }
   return { filePath, start, end }
+}
+
+function isWorkspaceDiagnosticPath(
+  workspace: WorkspaceState,
+  filePath: string
+): boolean {
+  if (
+    Object.hasOwn(workspace.files, filePath) ||
+    workspace.filePaths?.includes(filePath)
+  ) {
+    return true
+  }
+  if (workspace.rootAccess !== 'filesystem') {
+    return false
+  }
+
+  const pathApi = pathImplementationFor(workspace.rootPath)
+  if (!pathApi || !pathApi.isAbsolute(filePath)) {
+    return false
+  }
+  const relativePath = pathApi.relative(
+    pathApi.resolve(workspace.rootPath),
+    pathApi.resolve(filePath)
+  )
+  return (
+    relativePath !== '' &&
+    relativePath !== '..' &&
+    !relativePath.startsWith(`..${pathApi.sep}`) &&
+    !pathApi.isAbsolute(relativePath)
+  )
+}
+
+function pathImplementationFor(path: string): typeof posix | null {
+  if (win32.isAbsolute(path) && !posix.isAbsolute(path)) {
+    return win32
+  }
+  if (posix.isAbsolute(path)) {
+    return posix
+  }
+  return null
 }
 
 function expectWorkspaceDiagnosticPosition(

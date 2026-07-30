@@ -55,14 +55,13 @@ describe('Tinymist sidecar response paths', () => {
     })?.range.filePath).toBe(mainFilePath)
   })
 
-  test('accepts diagnostics for exact filesystem-backed workspace paths', () => {
+  test('accepts diagnostics for filesystem sources omitted from provider overlays', () => {
     const mainFilePath = '/workspace/main.typ'
     const chapterPath = '/workspace/chapter.typ'
     const workspace = createWorkspaceState({
       rootPath: '/workspace',
       mainFilePath,
       rootAccess: 'filesystem',
-      filePaths: [mainFilePath, chapterPath],
       files: { [mainFilePath]: '#include "chapter.typ"' }
     })
 
@@ -97,5 +96,57 @@ describe('Tinymist sidecar response paths', () => {
       }],
       diagnosticCount: 1
     })
+  })
+
+  test('rejects diagnostic paths outside a filesystem workspace root', () => {
+    const mainFilePath = '/workspace/main.typ'
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      rootAccess: 'filesystem',
+      files: { [mainFilePath]: '= Main' }
+    })
+
+    expect(() => expectWorkspaceValidation(workspace, {
+      workspaceValidation: {
+        valid: false,
+        diagnostics: [{
+          severity: 'error',
+          message: 'outside workspace',
+          range: {
+            filePath: '/workspace-sibling/chapter.typ',
+            start: { offset: 0, line: 0, column: 0 },
+            end: { offset: 1, line: 0, column: 1 }
+          }
+        }]
+      }
+    })).toThrow('Tinymist sidecar returned an invalid diagnostic source range')
+  })
+
+  test('accepts a disk-only diagnostic path with Windows path semantics', () => {
+    const rootPath = 'C:\\Users\\example\\project'
+    const mainFilePath = `${rootPath}\\main.typ`
+    const chapterPath = `${rootPath}\\chapter.typ`
+    const workspace = createWorkspaceState({
+      rootPath,
+      mainFilePath,
+      rootAccess: 'filesystem',
+      files: { [mainFilePath]: '#include "chapter.typ"' }
+    })
+
+    expect(expectWorkspaceValidation(workspace, {
+      workspaceValidation: {
+        valid: true,
+        diagnostics: [{
+          severity: 'warning',
+          message: 'label is not attached',
+          range: {
+            filePath: chapterPath,
+            start: { offset: 0, line: 0, column: 0 },
+            end: { offset: 8, line: 0, column: 8 }
+          }
+        }]
+      }
+    }).diagnostics?.[0].range?.filePath).toBe(chapterPath)
   })
 })
