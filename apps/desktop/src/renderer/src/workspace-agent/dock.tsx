@@ -1,6 +1,8 @@
 import IconChevronRight from '@tabler/icons-react/dist/esm/icons/IconChevronRight.mjs'
 import IconPlus from '@tabler/icons-react/dist/esm/icons/IconPlus.mjs'
 import {
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useRef,
@@ -42,9 +44,6 @@ import type {
 import type {
   WorkspaceAgentSkillId
 } from '../../../shared/workspace-agent-skills'
-import {
-  WorkspaceAgentSurface
-} from './runtime'
 import type {
   WorkspaceAgentContextRequest
 } from './context-request'
@@ -53,6 +52,10 @@ import type {
 } from './automatic-context'
 
 const AGENT_DOCK_WIDTH_STORAGE_KEY = 'tylina.workspaceAgent.width'
+const LazyWorkspaceAgentSurface = lazy(async () => {
+  const module = await import('./runtime')
+  return { default: module.WorkspaceAgentSurface }
+})
 
 export function WorkspaceAgentDock({
   api,
@@ -95,6 +98,7 @@ export function WorkspaceAgentDock({
   const [newConversationRequest, setNewConversationRequest] = useState(0)
   const [contextRequest, setContextRequest] =
     useState<WorkspaceAgentContextRequest | null>(null)
+  const [hasLoadedSurface, setHasLoadedSurface] = useState(isOpen)
   const frameRef = useRef<HTMLDivElement>(null)
   const selectionContextRef = useRef(selectionContext ?? null)
   const workspaceRootPathRef = useRef(workspaceRootPath)
@@ -177,6 +181,10 @@ export function WorkspaceAgentDock({
     return () => resizeObserver.disconnect()
   }, [isOpen, isSuppressed, occupiedRightWidth])
 
+  useEffect(() => {
+    if (isOpen) setHasLoadedSurface(true)
+  }, [isOpen])
+
   const visible = isOpen && !isSuppressed
   const frameStyle = {
     '--workspace-agent-width': `${width}px`
@@ -203,36 +211,48 @@ export function WorkspaceAgentDock({
         aria-label={t('agent.title')}
         aria-hidden={!visible}
       >
-        <WorkspaceAgentSurface
-          api={api}
-          workspaceRootPath={workspaceRootPath}
-          automaticContext={automaticContext}
-          workspaceAttachmentCandidates={workspaceAttachmentCandidates}
-          linkNavigationEntries={linkNavigationEntries}
-          documentContext={documentContext}
-          historyContext={historyContext}
-          onShowWorkspaceHistory={onShowWorkspaceHistory}
-          onLocateWorkspaceEntry={onLocateWorkspaceEntry}
-          onOpenWorkspaceSource={onOpenWorkspaceSource}
-          isActive={isOpen}
-          isVisible={visible}
-          newConversationRequest={newConversationRequest}
-          contextRequest={contextRequest}
-          onStatusChange={setStatus}
-          headerActions={(
-            <div className="workspaceAgentDockActions">
-              <AgentDockAction
-                label={t('agent.newConversation')}
-                onClick={() => setNewConversationRequest((current) => current + 1)}
-              >
-                <IconPlus size={15} stroke={1.8} />
-              </AgentDockAction>
-              <AgentDockAction label={t('agent.hide')} onClick={hide}>
-                <IconChevronRight size={16} stroke={1.8} />
-              </AgentDockAction>
-            </div>
-          )}
-        />
+        {isOpen || hasLoadedSurface ? (
+          <Suspense
+            fallback={(
+              <div
+                className="workspaceAgentSurface"
+                data-active={isOpen ? 'true' : 'false'}
+                aria-busy="true"
+              />
+            )}
+          >
+            <LazyWorkspaceAgentSurface
+              api={api}
+              workspaceRootPath={workspaceRootPath}
+              automaticContext={automaticContext}
+              workspaceAttachmentCandidates={workspaceAttachmentCandidates}
+              linkNavigationEntries={linkNavigationEntries}
+              documentContext={documentContext}
+              historyContext={historyContext}
+              onShowWorkspaceHistory={onShowWorkspaceHistory}
+              onLocateWorkspaceEntry={onLocateWorkspaceEntry}
+              onOpenWorkspaceSource={onOpenWorkspaceSource}
+              isActive={isOpen}
+              isVisible={visible}
+              newConversationRequest={newConversationRequest}
+              contextRequest={contextRequest}
+              onStatusChange={setStatus}
+              headerActions={(
+                <div className="workspaceAgentDockActions">
+                  <AgentDockAction
+                    label={t('agent.newConversation')}
+                    onClick={() => setNewConversationRequest((current) => current + 1)}
+                  >
+                    <IconPlus size={15} stroke={1.8} />
+                  </AgentDockAction>
+                  <AgentDockAction label={t('agent.hide')} onClick={hide}>
+                    <IconChevronRight size={16} stroke={1.8} />
+                  </AgentDockAction>
+                </div>
+              )}
+            />
+          </Suspense>
+        ) : null}
       </aside>
     </div>
   )

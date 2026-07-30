@@ -256,17 +256,20 @@ describe('workspace terminal runtime', () => {
       )
       await flushPromises()
     })
-    await act(async () => {
+    expect(agent.api.create).not.toHaveBeenCalled()
+    expect(container.querySelector('.workspaceAgentSurface')).toBeNull()
+    act(() => {
       agent.show?.()
-      await flushPromises()
+    })
+    await vi.waitFor(() => {
+      expect(agent.api.create).toHaveBeenCalledWith({
+        workspaceRootPath: '/workspace/one',
+        agentId: 'bundled-codex'
+      })
     })
 
     expect(layout(container).dataset.agentOpen).toBe('true')
     expect(layout(container).dataset.terminalOpen).toBe('false')
-    expect(agent.api.create).toHaveBeenCalledWith({
-      workspaceRootPath: '/workspace/one',
-      agentId: 'bundled-codex'
-    })
     expect(terminal.api.create).not.toHaveBeenCalled()
     expect(onOpenChange).toHaveBeenLastCalledWith(false)
     expect(container.querySelector('.workspaceAgentDock')?.getAttribute(

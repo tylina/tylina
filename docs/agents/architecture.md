@@ -552,6 +552,9 @@ Source Lens 专用 suite 必须覆盖 measured layout、Monaco focus、draft pre
 open 不得编译，draft/cancel/commit/Undo 各自只能 enqueue 一次匹配的 compile request。
 renderer suite 还必须用未缓存的新 CJK 字形覆盖增量 definition 更新；
 系统候选窗、取消和确认后平台行为仍由 macOS/Windows/Linux 的真实 IME 矩阵验收。
+Agent 会话 UI 与 xterm runtime 不属于默认 Document 启动路径。
+关闭状态只挂载接收菜单命令和保存布局所需的轻量外壳；
+第一次显式打开时才加载重型 runtime，并保留已经建立的 Agent/terminal session 直到窗口生命周期结束。
 默认 fixture 必须随仓库提交，
 并以 source hash、suite variant、profile、机器环境和 p50/p95 共同标识结果。
 `.benchmarks/` 只保存本机诊断与 trace；
