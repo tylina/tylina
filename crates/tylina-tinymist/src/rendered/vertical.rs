@@ -5,7 +5,7 @@ use tinymist_world::debug_loc::SourceSpanOffset;
 use typst::{
     World,
     layout::{Abs, Frame, FrameItem, Point, Size, Transform},
-    syntax::FileId,
+    syntax::{FileId, Source},
     visualize::Geometry,
 };
 
@@ -43,6 +43,7 @@ impl VisualBand {
 pub(crate) struct AdjacentVisualLineHit {
     pub(crate) start: SourceSpanOffset,
     pub(crate) end: SourceSpanOffset,
+    pub(crate) origin_position: PagePoint,
     pub(crate) position: PagePoint,
 }
 
@@ -117,6 +118,17 @@ pub(crate) fn adjacent_visual_line_hit<W: World>(
     Some(AdjacentVisualLineHit {
         start,
         end,
+        origin_position: PagePoint {
+            page_index: origin.page_index,
+            x: origin.x,
+            y: origin_lines[origin_line_index].bottom,
+            height: origin_lines[origin_line_index].height(),
+            kind: if origin_lines[origin_line_index].has_text {
+                RenderedPositionKind::Text
+            } else {
+                RenderedPositionKind::Element
+            },
+        },
         position: PagePoint {
             page_index,
             x,
@@ -129,6 +141,132 @@ pub(crate) fn adjacent_visual_line_hit<W: World>(
             },
         },
     })
+}
+
+pub(crate) fn rendered_text_path_stays_on_adjacent_rows(
+    document: &TypstDocument,
+    source: &Source,
+    origin_offset: usize,
+    destination_offset: usize,
+    origin_position: PagePoint,
+    destination_position: PagePoint,
+) -> bool {
+    let TypstDocument::Paged(document) = document else {
+        return false;
+    };
+    let path_start = origin_offset.min(destination_offset);
+    let path_end = origin_offset.max(destination_offset);
+    if path_start == path_end {
+        return false;
+    }
+
+    let first_page = origin_position
+        .page_index
+        .min(destination_position.page_index);
+    let last_page = origin_position
+        .page_index
+        .max(destination_position.page_index);
+    !document
+        .pages()
+        .iter()
+        .enumerate()
+        .skip(first_page)
+        .take(last_page - first_page + 1)
+        .any(|(page_index, page)| {
+            frame_has_intermediate_text_row(
+                &page.frame,
+                Transform::identity(),
+                source,
+                path_start,
+                path_end,
+                page_index,
+                origin_position,
+                destination_position,
+            )
+        })
+}
+
+#[allow(clippy::too_many_arguments)]
+fn frame_has_intermediate_text_row(
+    frame: &Frame,
+    transform: Transform,
+    source: &Source,
+    path_start: usize,
+    path_end: usize,
+    page_index: usize,
+    origin_position: PagePoint,
+    destination_position: PagePoint,
+) -> bool {
+    for &(mut pos, ref item) in frame.items() {
+        match item {
+            FrameItem::Group(group) => {
+                let child_transform = transform
+                    .pre_concat(Transform::translate(pos.x, pos.y))
+                    .pre_concat(group.transform);
+                if frame_has_intermediate_text_row(
+                    &group.frame,
+                    child_transform,
+                    source,
+                    path_start,
+                    path_end,
+                    page_index,
+                    origin_position,
+                    destination_position,
+                ) {
+                    return true;
+                }
+            }
+            FrameItem::Text(text) => {
+                let bottom = text_caret_bottom_y(text, pos.y);
+                for glyph in &text.glyphs {
+                    let width = glyph.x_advance.at(text.size);
+                    let (span, span_offset) = glyph.span;
+                    if span.id() != Some(source.id()) {
+                        pos.x += width;
+                        continue;
+                    }
+                    let Some(node) = source.find(span) else {
+                        pos.x += width;
+                        continue;
+                    };
+                    let glyph_start = node.range().start + usize::from(span_offset);
+                    let glyph_end = glyph_start + glyph.range().len();
+                    let intersects_path = path_start < glyph_end && glyph_start < path_end;
+                    if intersects_path
+                        && let Some(band) = transformed_band(
+                            Point::new(pos.x, bottom - text.size),
+                            Size::new(width, text.size),
+                            transform,
+                            true,
+                        )
+                        && !position_contains_band(page_index, band, origin_position)
+                        && !position_contains_band(page_index, band, destination_position)
+                    {
+                        return true;
+                    }
+                    pos.x += width;
+                }
+            }
+            FrameItem::Shape(_, _)
+            | FrameItem::Image(_, _, _)
+            | FrameItem::Link(_, _)
+            | FrameItem::Tag(_) => {}
+        }
+    }
+
+    false
+}
+
+fn position_contains_band(page_index: usize, band: VisualBand, position: PagePoint) -> bool {
+    page_index == position.page_index
+        && bands_overlap(
+            band,
+            VisualBand {
+                top: position.y - position.height,
+                bottom: position.y,
+                has_text: position.kind == RenderedPositionKind::Text,
+            },
+        )
 }
 
 fn visual_lines_in_frame<W: World>(

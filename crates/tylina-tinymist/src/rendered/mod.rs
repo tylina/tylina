@@ -16,4 +16,4 @@ pub(crate) use selection::{
     find_source_range_bounds_in_frame, rendered_selection_boxes_for_source_range,
     selection_ladder_ranges_for_source_range,
 };
-pub(crate) use vertical::adjacent_visual_line_hit;
+pub(crate) use vertical::{adjacent_visual_line_hit, rendered_text_path_stays_on_adjacent_rows};

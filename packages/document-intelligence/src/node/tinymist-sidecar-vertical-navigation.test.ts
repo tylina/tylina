@@ -8,7 +8,7 @@ const repoRootPath = fileURLToPath(new URL('../../../../', import.meta.url))
 const mainFilePath = '/workspace/main.typ'
 
 describe('Tinymist sidecar vertical navigation', () => {
-  test('moves down through a wrapped visual line and returns destination geometry', async () => {
+  test('uses visual rows only for transparent source-backed text paths', async () => {
     const source = '#set page(width: 150pt, height: 220pt, margin: 12pt)\n' +
       '#set text(size: 12pt)\n' +
       '😀 Alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima.\n'
@@ -54,6 +54,41 @@ describe('Tinymist sidecar vertical navigation', () => {
       expect(result?.position.pageIndex).toBe(0)
       expect(result?.position.y).toBeGreaterThan(origin!.y)
       expect(result?.preferredX).toBe(origin!.x)
+
+      const guardedSource = '#set page(width: 260pt, height: 260pt, margin: 12pt)\n' +
+        'First visible line.\n' +
+        '#set text(size: 18pt)\n' +
+        'Second visible line.\n'
+      const guardedStart = guardedSource.indexOf('visible line') + 5
+      const guardedWorkspace = createWorkspaceState({
+        rootPath: '/workspace',
+        mainFilePath,
+        files: { [mainFilePath]: guardedSource }
+      })
+      const [guardedOrigin] = await client.renderedPositionsForSourceOffset({
+        workspace: guardedWorkspace,
+        filePath: mainFilePath,
+        offset: guardedStart
+      })
+      expect(guardedOrigin).toBeDefined()
+      const guardedResult = await client.documentTargetOnAdjacentVisualLine({
+        workspace: guardedWorkspace,
+        filePath: mainFilePath,
+        offset: guardedStart,
+        direction: 'down',
+        origin: guardedOrigin,
+        preferredX: guardedOrigin!.x,
+        allowedFilePaths: [mainFilePath],
+        context: {
+          selectedStartOffset: guardedStart,
+          selectedEndOffset: guardedStart,
+          originStartOffset: guardedStart,
+          originEndOffset: guardedStart,
+          direction: 'down'
+        }
+      })
+
+      expect(guardedResult).toBeNull()
     } finally {
       client.dispose()
     }

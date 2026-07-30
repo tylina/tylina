@@ -80,15 +80,15 @@ use document::{
     document_point_target_for_source_offset, document_prefix_range,
     document_selection_target_for_context, document_structure_entry_target_for_context,
     document_target_for_semantic_node, document_target_leaf_at,
-    document_target_semantic_node_for_node, label_attach_target_node_before_offset,
-    non_text_document_target_range_for_node,
+    document_target_semantic_node_for_node, document_visual_text_path_is_transparent,
+    label_attach_target_node_before_offset, non_text_document_target_range_for_node,
 };
 use rendered::{
     adjacent_visual_line_hit, collect_font_families_for_source_offset,
     document_link_target_at_point, has_exact_rendered_text_caret_for_source_offset,
     nearest_source_span_offsets, probe_frame_for_source_offset,
     rendered_caret_positions_for_source_offset, rendered_selection_boxes_for_source_range,
-    selection_ladder_ranges_for_source_range,
+    rendered_text_path_stays_on_adjacent_rows, selection_ladder_ranges_for_source_range,
 };
 use source::*;
 use tinymist_query::jump_from_click;
@@ -434,23 +434,43 @@ impl CompiledMappingSnapshot {
         let Some(range) = self.source_range_for_span_offsets(hit.start, hit.end)? else {
             return Ok(None);
         };
-        let candidate_context = (range.file_path == self.path_for_id(source.id())?)
-            .then_some(context)
-            .flatten();
+        let source_file_path = self.path_for_id(source.id())?;
+        if range.file_path != source_file_path {
+            return Ok(None);
+        }
+        let root = LinkedNode::new(source.root());
+        if !document_visual_text_path_is_transparent(
+            &source,
+            &root,
+            source_offset,
+            range.start.offset,
+            direction,
+        ) {
+            return Ok(None);
+        }
+        if !rendered_text_path_stays_on_adjacent_rows(
+            &TypstDocument::Paged(document.clone()),
+            &source,
+            source_offset,
+            range.start.offset,
+            hit.origin_position,
+            hit.position,
+        ) {
+            return Ok(None);
+        }
         let Some(target) = self.document_target_for_source_offset_with_context(
             &range.file_path,
             range.start.offset,
-            candidate_context,
+            context,
         )?
         else {
             return Ok(None);
         };
+        if target.kind != DocumentTargetKind::Text {
+            return Ok(None);
+        }
         let mut position = hit.position;
-        position.kind = if target.kind == DocumentTargetKind::Text {
-            RenderedPositionKind::Text
-        } else {
-            RenderedPositionKind::Element
-        };
+        position.kind = RenderedPositionKind::Text;
 
         Ok(Some(DocumentVisualTarget {
             target,

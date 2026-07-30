@@ -35,7 +35,7 @@ pub(crate) fn document_paragraph_break_navigation_offset(
                 && candidate_offset < range.end
         })?;
     let range = paragraph_break.range();
-    if paragraph_break_is_at_content_block_boundary(&paragraph_break)
+    if document_paragraph_break_is_at_content_block_boundary(&paragraph_break)
         || (context.direction == DocumentTargetDirection::Up && range.start == 0)
     {
         return None;
@@ -98,7 +98,9 @@ fn source_line_content_start(root: &LinkedNode, line_start: usize, line_end: usi
     }
 }
 
-fn paragraph_break_is_at_content_block_boundary(paragraph_break: &LinkedNode) -> bool {
+pub(crate) fn document_paragraph_break_is_at_content_block_boundary(
+    paragraph_break: &LinkedNode,
+) -> bool {
     let paragraph_range = paragraph_break.range();
     let mut current = paragraph_break.parent().cloned();
     while let Some(node) = current {

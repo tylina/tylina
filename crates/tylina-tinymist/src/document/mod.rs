@@ -7,6 +7,7 @@ mod target_range;
 mod target_visibility;
 mod term;
 mod text_slot;
+mod visual_navigation;
 
 pub(crate) use paired::{
     document_paired_navigation_boundary_target, document_paired_target_for_context,
@@ -24,3 +25,4 @@ pub(crate) use target::{
     label_attach_target_node_before_offset, non_text_document_target_range_for_node,
 };
 pub(crate) use target_range::document_reusable_call_source_range;
+pub(crate) use visual_navigation::document_visual_text_path_is_transparent;

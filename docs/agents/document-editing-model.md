@@ -456,6 +456,11 @@ pointer movement 只做本地 boxes proximity 判断，不能触发 provider。
 
 - Left/Right 移动到相邻可编辑字符边界；
 - Up/Down 以 rendered visual position 为目标，provider 决定最近文本或结构 target；
+- collapsed caret 的视觉行查询只处理 provider 能证明的 source-monotonic 直接文本路径。
+  普通 `Space` 与非 content-boundary `Parbreak` 可以透明跨越；
+  路径包含 invisible、visible structure、provider coarse、content boundary、跨文件，
+  或 Frame/source occurrence 表明中间还有未经过的 rendered row 时，必须拒绝视觉快路径，
+  并继续现有 Document target 导航。查询失败同样回退，不能吞掉方向键；
 - collapsed caret 的 Up/Down 若相邻 source 行位于真实 Typst AST `Parbreak` 内，
   且该 break 不属于 leading Prefix blank line 或 `ContentBlock` 的 leading/trailing 空位，
   一次移动跨过完整 paragraph break，按 UTF-16 caret 列进入另一侧真实行；
