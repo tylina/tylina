@@ -882,6 +882,7 @@ export function applyDocumentPlaceholderAnchorRange(
     selectedSourceRange
   )
   if (
+    !state.documentInlineMarkupProjection &&
     state.documentAnchor?.anchorSource === anchorSource &&
     isSameSourceRange(state.documentAnchor.selectedSourceRange, selectedSourceRange) &&
     isSameSourceRange(state.selectedSourceRange, selectedSourceRange)
@@ -891,6 +892,7 @@ export function applyDocumentPlaceholderAnchorRange(
 
   return {
     ...state,
+    documentInlineMarkupProjection: null,
     documentAnchor: anchorSource
       ? {
           kind: 'document-anchor-preview',

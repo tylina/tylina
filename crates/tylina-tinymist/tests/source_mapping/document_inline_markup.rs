@@ -140,6 +140,35 @@ fn moves_a_caret_after_an_inline_pair_back_inside_the_closing_marker() {
 }
 
 #[test]
+fn reenters_the_innermost_nested_pair_from_its_outer_closing_boundary() {
+    let source = "*strong with _emphasis target_ inside*";
+    let pair_end = source
+        .find(" inside")
+        .expect("fixture should have text after the inner pair");
+    let content_end = pair_end - 1;
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let target = snapshot
+        .document_target_for_source_offset(MAIN_FILE, pair_end)
+        .expect("nested paired boundary query should run")
+        .expect("nested paired boundary should enter text");
+
+    assert_eq!(target.kind, DocumentTargetKind::Text);
+    assert_eq!(target.range.start.offset, content_end);
+    assert_eq!(target.range.end.offset, content_end);
+    assert_eq!(target.inline_markups.len(), 2);
+    assert_eq!(
+        target.inline_markups[0].kind,
+        DocumentInlineMarkupKind::Emph
+    );
+    assert_eq!(
+        target.inline_markups[1].kind,
+        DocumentInlineMarkupKind::Strong
+    );
+}
+
+#[test]
 fn reveals_inline_markup_while_crossing_its_content_edges() {
     for expression in ["_emph_", "*strong*", "`raw`"] {
         let source = format!("{expression}\n");
@@ -150,11 +179,13 @@ fn reveals_inline_markup_while_crossing_its_content_edges() {
 
         for (caret, candidate, direction) in [
             (content_start, 0, DocumentTargetDirection::Left),
+            (0, content_start, DocumentTargetDirection::Right),
             (
                 content_end,
                 expression.len(),
                 DocumentTargetDirection::Right,
             ),
+            (expression.len(), content_end, DocumentTargetDirection::Left),
         ] {
             let target = snapshot
                 .document_target_for_source_offset_with_context(
@@ -312,7 +343,7 @@ fn deletes_emptying_nested_inline_wrappers_as_one_pair_chain() {
 }
 
 #[test]
-fn resolves_adjacent_inline_pairs_as_independent_backspace_targets() {
+fn exposes_adjacent_inline_pair_closing_markers_as_independent_backspace_targets() {
     let source = "*a*_b_`c`\n";
     let workspace =
         MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source.to_owned());
@@ -339,16 +370,16 @@ fn resolves_adjacent_inline_pairs_as_independent_backspace_targets() {
             .expect("adjacent pair deletion query should run")
             .expect("the pair immediately before the caret should resolve");
 
-        assert_eq!(target.range.start.offset, start);
+        assert_eq!(target.kind, DocumentTargetKind::Text);
+        assert_eq!(target.range.start.offset, end - 1);
         assert_eq!(target.range.end.offset, end);
-        assert_eq!(
-            target
-                .inline_markups
-                .first()
-                .expect("inline markup metadata")
-                .kind,
-            kind
-        );
+        let markup = target
+            .inline_markups
+            .first()
+            .expect("inline markup metadata");
+        assert_eq!(markup.kind, kind);
+        assert_eq!(markup.range.start.offset, start);
+        assert_eq!(markup.range.end.offset, end);
     }
 }
 
@@ -392,16 +423,32 @@ fn exposes_nonempty_inline_style_markers_as_exact_deletion_targets() {
         let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
         let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
 
-        for (caret, direction, marker_start, marker_end) in [
+        for (caret, probe, direction, marker_start, marker_end) in [
             (
                 content_start,
+                0,
                 DocumentTargetDirection::Left,
                 0,
                 content_start,
             ),
             (
-                content_end,
+                0,
+                content_start,
                 DocumentTargetDirection::Right,
+                0,
+                content_start,
+            ),
+            (
+                content_end,
+                expression.len(),
+                DocumentTargetDirection::Right,
+                content_end,
+                expression.len(),
+            ),
+            (
+                expression.len(),
+                content_end,
+                DocumentTargetDirection::Left,
                 content_end,
                 expression.len(),
             ),
@@ -409,7 +456,7 @@ fn exposes_nonempty_inline_style_markers_as_exact_deletion_targets() {
             let target = snapshot
                 .document_target_for_source_offset_with_context(
                     MAIN_FILE,
-                    caret,
+                    probe,
                     Some(DocumentTargetContext {
                         selected_start_offset: caret,
                         selected_end_offset: caret,

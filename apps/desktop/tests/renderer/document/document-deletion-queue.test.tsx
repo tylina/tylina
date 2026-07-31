@@ -256,9 +256,31 @@ describe('Document command queue', () => {
     expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe(source)
   })
 
-  test('deletes a closing inline marker reported at its caret boundary safely', async () => {
+  test.each([
+    {
+      name: 'opening',
+      caret: 1,
+      markerStart: 0,
+      markerEnd: 1,
+      replacement: 'strong\\*',
+      selectionOffset: 0
+    },
+    {
+      name: 'closing',
+      caret: 8,
+      markerStart: 7,
+      markerEnd: 8,
+      replacement: '\\*strong',
+      selectionOffset: '\\*strong'.length
+    }
+  ])('deletes a $name inline marker as one safe provider edit', async ({
+    caret,
+    markerStart,
+    markerEnd,
+    replacement,
+    selectionOffset
+  }) => {
     const source = '*strong*'
-    const caret = source.length
     const initialState = applySelectedSourceRange(
       applyRenderedSvgPages(createInitialEditorState(source), [
         {
@@ -278,24 +300,24 @@ describe('Document command queue', () => {
         stateRef.current = update(stateRef.current)
       }
     })
-    const markerRange = sourceRangeBetween(source.length - 1, source.length)
+    const markerRange = sourceRangeBetween(markerStart, markerEnd)
     const inlineMarkup = {
       kind: 'strong' as const,
       range: sourceRangeBetween(0, source.length),
       openingMarkerRange: sourceRangeBetween(0, 1),
       contentRange: sourceRangeBetween(1, source.length - 1),
-      closingMarkerRange: markerRange
+      closingMarkerRange: sourceRangeBetween(source.length - 1, source.length)
     }
     const documentTargetForSourceOffset = vi.fn().mockResolvedValue({
       kind: 'text',
-      range: sourceRange(source.length - 1),
+      range: sourceRange(markerStart),
       inlineMarkups: [inlineMarkup]
     })
     const prepareSourceEdit = vi.fn().mockResolvedValue({
-      replacement: '\\*strong',
+      replacement,
       replaceStartOffset: 0,
       replaceEndOffset: source.length,
-      selectionOffset: '\\*strong'.length
+      selectionOffset
     })
     const validateWorkspace = vi.fn().mockResolvedValue({ valid: false })
     let controller: DocumentTargetResolutionController | null = null
@@ -326,10 +348,11 @@ describe('Document command queue', () => {
     activeController.resolveDocumentDeletion('backspace')
 
     await vi.waitFor(() => {
-      expect(runtime!.repository.getModel('/untitled/main.typ').getValue()).toBe('\\*strong')
+      expect(runtime!.repository.getModel('/untitled/main.typ').getValue())
+        .toBe(replacement)
     })
     expect(documentTargetForSourceOffset).toHaveBeenCalledWith(expect.objectContaining({
-      offset: source.length - 1,
+      offset: markerStart,
       context: expect.objectContaining({
         selectedStartOffset: caret,
         selectedEndOffset: caret,
@@ -343,6 +366,7 @@ describe('Document command queue', () => {
       replacement: ''
     }))
     expect(validateWorkspace).not.toHaveBeenCalled()
+    expect(stateRef.current.selectedSourceRange?.start.offset).toBe(selectionOffset)
 
     await runtime.repository.undo('/untitled/main.typ')
     expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe(source)

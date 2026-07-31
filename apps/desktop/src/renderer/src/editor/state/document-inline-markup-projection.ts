@@ -8,7 +8,7 @@ import {
   createSourcePositionForOffset
 } from '../source-text'
 import type {
-  DocumentInlineMarkupProjectionInsertion,
+  DocumentInlineMarkupProjectionSegment,
   DocumentInlineMarkupSourceProjection,
   EditorState
 } from '../types'
@@ -26,8 +26,7 @@ export function applyDocumentInlineMarkupTargetProjection(
   if (!canPresentDocumentInlineMarkupProjection(state)) {
     return clearDocumentInlineMarkupSourceProjection(state)
   }
-  const inlineMarkups =
-    target?.kind === 'text' ? target.inlineMarkups ?? [] : []
+  const inlineMarkups = resolveProjectionMarkupsForTarget(state, target)
   if (inlineMarkups.length === 0) {
     return clearDocumentInlineMarkupSourceProjection(state)
   }
@@ -107,49 +106,61 @@ export function createDocumentInlineMarkupSourceProjection({
   })
   if (markups.length === 0) return null
 
-  const pendingInsertions = markups.flatMap((markup) => [
+  const pendingSegments = markups.flatMap((markup) => [
     {
       role: 'opening' as const,
-      canonicalOffset: markup.openingMarkerRange.start.offset,
-      contentBoundaryOffset: markup.contentRange.start.offset,
-      text: escapeConfirmedMarker(
-        source.slice(
-          markup.openingMarkerRange.start.offset,
-          markup.openingMarkerRange.end.offset
-        )
-      )
+      canonicalStartOffset: markup.openingMarkerRange.start.offset,
+      canonicalEndOffset: markup.openingMarkerRange.end.offset
     },
     {
       role: 'closing' as const,
-      canonicalOffset: markup.closingMarkerRange.end.offset,
-      contentBoundaryOffset: markup.contentRange.end.offset,
-      text: escapeConfirmedMarker(
-        source.slice(
-          markup.closingMarkerRange.start.offset,
-          markup.closingMarkerRange.end.offset
-        )
-      )
+      canonicalStartOffset: markup.closingMarkerRange.start.offset,
+      canonicalEndOffset: markup.closingMarkerRange.end.offset
     }
   ]).sort((left, right) =>
-    left.canonicalOffset - right.canonicalOffset ||
-    projectionInsertionRoleRank(left.role) - projectionInsertionRoleRank(right.role)
+    left.canonicalStartOffset - right.canonicalStartOffset ||
+    left.canonicalEndOffset - right.canonicalEndOffset
   )
 
-  const insertions: DocumentInlineMarkupProjectionInsertion[] = []
+  const segments: DocumentInlineMarkupProjectionSegment[] = []
   let projectedSource = ''
   let canonicalCursor = 0
-  for (const insertion of pendingInsertions) {
-    projectedSource += source.slice(canonicalCursor, insertion.canonicalOffset)
+  for (const segment of pendingSegments) {
+    if (
+      segments.some((candidate) =>
+        candidate.canonicalStartOffset === segment.canonicalStartOffset &&
+        candidate.canonicalEndOffset === segment.canonicalEndOffset
+      )
+    ) {
+      continue
+    }
+    projectedSource += source.slice(
+      canonicalCursor,
+      segment.canonicalStartOffset
+    )
+    const marker = source.slice(
+      segment.canonicalStartOffset,
+      segment.canonicalEndOffset
+    )
+    const escapedMarker = escapeConfirmedMarker(marker)
     const projectedStartOffset = projectedSource.length
-    projectedSource += insertion.text
-    insertions.push({
-      role: insertion.role,
-      canonicalOffset: insertion.canonicalOffset,
+    const projectedVisibleStartOffset = segment.role === 'opening'
+      ? projectedStartOffset
+      : projectedStartOffset + marker.length
+    projectedSource += segment.role === 'opening'
+      ? escapedMarker + marker
+      : marker + escapedMarker
+    segments.push({
+      role: segment.role,
+      canonicalStartOffset: segment.canonicalStartOffset,
+      canonicalEndOffset: segment.canonicalEndOffset,
       projectedStartOffset,
       projectedEndOffset: projectedSource.length,
-      contentBoundaryOffset: insertion.contentBoundaryOffset
+      projectedVisibleStartOffset,
+      projectedVisibleEndOffset:
+        projectedVisibleStartOffset + escapedMarker.length
     })
-    canonicalCursor = insertion.canonicalOffset
+    canonicalCursor = segment.canonicalEndOffset
   }
   projectedSource += source.slice(canonicalCursor)
 
@@ -158,7 +169,7 @@ export function createDocumentInlineMarkupSourceProjection({
     filePath,
     sourceRevision,
     markups,
-    insertions,
+    segments,
     projectedSource
   }
 }
@@ -171,17 +182,14 @@ export function projectDocumentInlineMarkupSourceRange({
   range: SourceRange
 }): SourceRange | null {
   if (range.filePath !== projection.filePath) return null
-  const collapsed = range.start.offset === range.end.offset
   const startOffset = projectDocumentInlineMarkupOffset(
     projection,
-    range.start.offset,
-    collapsed
-      ? documentInlineMarkupCaretAffinity(projection, range.start.offset)
-      : 'before'
+    range.start.offset
   )
-  const endOffset = collapsed
-    ? startOffset
-    : projectDocumentInlineMarkupOffset(projection, range.end.offset, 'after')
+  const endOffset = projectDocumentInlineMarkupOffset(
+    projection,
+    range.end.offset
+  )
   return sourceRangeForOffsets(
     projection.projectedSource,
     projection.filePath,
@@ -200,14 +208,26 @@ export function restoreDocumentInlineMarkupSourceRange({
   range: SourceRange
 }): SourceRange | null {
   if (range.filePath !== projection.filePath) return null
-  const startOffset = restoreDocumentInlineMarkupOffset(
+  const collapsed = range.start.offset === range.end.offset
+  let startOffset = restoreProjectedOffset(
     projection,
-    range.start.offset
+    range.start.offset,
+    collapsed ? 'caret' : 'start'
   )
-  const endOffset = restoreDocumentInlineMarkupOffset(
+  let endOffset = restoreProjectedOffset(
     projection,
-    range.end.offset
+    range.end.offset,
+    collapsed ? 'caret' : 'end'
   )
+  if (!collapsed) {
+    const expandedSelection = expandExactInlineMarkupContentSelection(
+      projection.markups,
+      Math.min(startOffset, endOffset),
+      Math.max(startOffset, endOffset)
+    )
+    startOffset = expandedSelection[0]
+    endOffset = expandedSelection[1]
+  }
   return sourceRangeForOffsets(
     canonicalSource,
     projection.filePath,
@@ -240,85 +260,48 @@ export function restoreDocumentInlineMarkupTarget({
       })
     : null
   if (target.textEditRange && !textEditRange) return null
-  const inlineMarkups = target.inlineMarkups?.map((markup) => {
-    const markupRange = restoreDocumentInlineMarkupSemanticRange({
-      projection,
-      canonicalSource,
-      range: markup.range
-    })
-    const openingMarkerRange = restoreDocumentInlineMarkupSemanticRange({
-      projection,
-      canonicalSource,
-      range: markup.openingMarkerRange
-    })
-    const contentRange = restoreDocumentInlineMarkupSemanticRange({
-      projection,
-      canonicalSource,
-      range: markup.contentRange
-    })
-    const closingMarkerRange = restoreDocumentInlineMarkupSemanticRange({
-      projection,
-      canonicalSource,
-      range: markup.closingMarkerRange
-    })
-    return markupRange && openingMarkerRange && contentRange && closingMarkerRange
-      ? {
-          ...markup,
-          range: markupRange,
-          openingMarkerRange,
-          contentRange,
-          closingMarkerRange
-        }
-      : null
-  })
-  if (inlineMarkups?.some((markup) => markup === null)) return null
+  const inlineMarkups = target.kind === 'text'
+    ? projection.markups
+        .filter((markup) => sourceRangeContains(markup.range, range))
+        .map(cloneInlineMarkup)
+    : []
   return {
     ...target,
     range,
     ...(textEditRange ? { textEditRange } : {}),
-    ...(inlineMarkups
-      ? { inlineMarkups: inlineMarkups as DocumentInlineMarkup[] }
-      : {})
+    inlineMarkups
   }
 }
 
 export function projectDocumentInlineMarkupOffset(
   projection: DocumentInlineMarkupSourceProjection,
-  canonicalOffset: number,
-  affinity: 'before' | 'after'
+  canonicalOffset: number
 ): number {
-  let projectedOffset = canonicalOffset
-  for (const insertion of projection.insertions) {
-    if (
-      insertion.canonicalOffset < canonicalOffset ||
-      (
-        insertion.canonicalOffset === canonicalOffset &&
-        affinity === 'after'
-      )
-    ) {
-      projectedOffset +=
-        insertion.projectedEndOffset - insertion.projectedStartOffset
+  let projectedDelta = 0
+  for (const segment of projection.segments) {
+    if (canonicalOffset < segment.canonicalStartOffset) {
+      break
     }
+    if (canonicalOffset <= segment.canonicalEndOffset) {
+      if (canonicalOffset === segment.canonicalStartOffset) {
+        return segment.projectedStartOffset
+      }
+      if (canonicalOffset === segment.canonicalEndOffset) {
+        return segment.projectedEndOffset
+      }
+      return segment.projectedVisibleStartOffset +
+        (canonicalOffset - segment.canonicalStartOffset) * 2
+    }
+    projectedDelta += projectionSegmentLengthDelta(segment)
   }
-  return projectedOffset
+  return canonicalOffset + projectedDelta
 }
 
 export function restoreDocumentInlineMarkupOffset(
   projection: DocumentInlineMarkupSourceProjection,
   projectedOffset: number
 ): number {
-  let insertedLength = 0
-  for (const insertion of projection.insertions) {
-    if (projectedOffset < insertion.projectedStartOffset) {
-      break
-    }
-    if (projectedOffset <= insertion.projectedEndOffset) {
-      return insertion.contentBoundaryOffset
-    }
-    insertedLength +=
-      insertion.projectedEndOffset - insertion.projectedStartOffset
-  }
-  return projectedOffset - insertedLength
+  return restoreProjectedOffset(projection, projectedOffset, 'caret')
 }
 
 function restoreDocumentInlineMarkupSemanticRange({
@@ -331,13 +314,16 @@ function restoreDocumentInlineMarkupSemanticRange({
   range: SourceRange
 }): SourceRange | null {
   if (range.filePath !== projection.filePath) return range
-  const startOffset = restoreDocumentInlineMarkupSemanticOffset(
+  const collapsed = range.start.offset === range.end.offset
+  const startOffset = restoreProjectedOffset(
     projection,
-    range.start.offset
+    range.start.offset,
+    collapsed ? 'caret' : 'start'
   )
-  const endOffset = restoreDocumentInlineMarkupSemanticOffset(
+  const endOffset = restoreProjectedOffset(
     projection,
-    range.end.offset
+    range.end.offset,
+    collapsed ? 'caret' : 'end'
   )
   return sourceRangeForOffsets(
     canonicalSource,
@@ -347,26 +333,41 @@ function restoreDocumentInlineMarkupSemanticRange({
   )
 }
 
-function restoreDocumentInlineMarkupSemanticOffset(
+function restoreProjectedOffset(
   projection: DocumentInlineMarkupSourceProjection,
-  projectedOffset: number
+  projectedOffset: number,
+  affinity: 'start' | 'end' | 'caret'
 ): number {
-  let insertedLength = 0
-  for (const insertion of projection.insertions) {
-    if (projectedOffset < insertion.projectedStartOffset) break
-    if (
-      projectedOffset === insertion.projectedStartOffset ||
-      projectedOffset === insertion.projectedEndOffset
-    ) {
-      return insertion.canonicalOffset
+  let projectedDelta = 0
+  for (const segment of projection.segments) {
+    if (projectedOffset < segment.projectedStartOffset) break
+    if (projectedOffset <= segment.projectedEndOffset) {
+      if (projectedOffset === segment.projectedStartOffset) {
+        return segment.canonicalStartOffset
+      }
+      if (projectedOffset === segment.projectedEndOffset) {
+        return segment.canonicalEndOffset
+      }
+      if (projectedOffset <= segment.projectedVisibleStartOffset) {
+        return segment.canonicalStartOffset
+      }
+      if (projectedOffset >= segment.projectedVisibleEndOffset) {
+        return segment.canonicalEndOffset
+      }
+
+      const markerOffset = projectedOffset -
+        segment.projectedVisibleStartOffset
+      const canonicalMarkerOffset = affinity === 'end'
+        ? Math.ceil(markerOffset / 2)
+        : Math.floor(markerOffset / 2)
+      return Math.min(
+        segment.canonicalStartOffset + canonicalMarkerOffset,
+        segment.canonicalEndOffset
+      )
     }
-    if (projectedOffset < insertion.projectedEndOffset) {
-      return insertion.contentBoundaryOffset
-    }
-    insertedLength +=
-      insertion.projectedEndOffset - insertion.projectedStartOffset
+    projectedDelta += projectionSegmentLengthDelta(segment)
   }
-  return projectedOffset - insertedLength
+  return projectedOffset - projectedDelta
 }
 
 export function rebaseDocumentInlineMarkupSourceProjection({
@@ -475,6 +476,23 @@ function normalizeInlineMarkups({
   return normalized
 }
 
+function resolveProjectionMarkupsForTarget(
+  state: EditorState,
+  target: DocumentTarget | null
+): readonly DocumentInlineMarkup[] {
+  if (target?.kind !== 'text') return []
+  if (target.inlineMarkups?.length) return target.inlineMarkups
+
+  const activeProjection =
+    readActiveDocumentInlineMarkupSourceProjection(state)
+  if (!activeProjection || target.range.filePath !== activeProjection.filePath) {
+    return []
+  }
+  return activeProjection.markups.filter((markup) =>
+    sourceRangeContains(markup.range, target.range)
+  )
+}
+
 function canPresentDocumentInlineMarkupProjection(state: EditorState): boolean {
   return (
     (state.mode === 'document' || state.mode === 'split') &&
@@ -556,21 +574,40 @@ function escapeConfirmedMarker(marker: string): string {
   return [...marker].map((character) => `\\${character}`).join('')
 }
 
-function projectionInsertionRoleRank(
-  role: DocumentInlineMarkupProjectionInsertion['role']
+function projectionSegmentLengthDelta(
+  segment: DocumentInlineMarkupProjectionSegment
 ): number {
-  return role === 'closing' ? 0 : 1
+  return (
+    segment.projectedEndOffset - segment.projectedStartOffset -
+    (segment.canonicalEndOffset - segment.canonicalStartOffset)
+  )
 }
 
-function documentInlineMarkupCaretAffinity(
-  projection: DocumentInlineMarkupSourceProjection,
-  offset: number
-): 'before' | 'after' {
-  return projection.markups.some((markup) =>
-    markup.range.start.offset === offset
+function expandExactInlineMarkupContentSelection(
+  markups: readonly DocumentInlineMarkup[],
+  initialStartOffset: number,
+  initialEndOffset: number
+): [number, number] {
+  let startOffset = initialStartOffset
+  let endOffset = initialEndOffset
+  for (const markup of markups) {
+    if (
+      startOffset === markup.contentRange.start.offset &&
+      endOffset === markup.contentRange.end.offset
+    ) {
+      startOffset = markup.range.start.offset
+      endOffset = markup.range.end.offset
+    }
+  }
+  return [startOffset, endOffset]
+}
+
+function sourceRangeContains(outer: SourceRange, inner: SourceRange): boolean {
+  return (
+    outer.filePath === inner.filePath &&
+    outer.start.offset <= inner.start.offset &&
+    inner.end.offset <= outer.end.offset
   )
-    ? 'before'
-    : 'after'
 }
 
 function sourceRangeForOffsets(

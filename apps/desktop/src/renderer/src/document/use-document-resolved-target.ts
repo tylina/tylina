@@ -46,9 +46,11 @@ export function useDocumentResolvedTarget({
           }
         : null
     noteDocumentTarget(target)
-    setEditorState((currentState) =>
-      applyDocumentInlineMarkupTargetProjection(currentState, target)
-    )
+    const nextState = applyDocumentInlineMarkupTargetProjection(state, target)
+    if (nextState !== state) {
+      editorStateRef.current = nextState
+      setEditorState(nextState)
+    }
   }, [editorStateRef, noteDocumentTarget, setEditorState])
 
   return {

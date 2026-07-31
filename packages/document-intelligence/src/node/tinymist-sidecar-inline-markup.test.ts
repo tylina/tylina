@@ -57,6 +57,47 @@ test('returns exact inline markup delimiters for explicit boundary deletion', as
     expect(closing?.kind).toBe('text')
     expect(source.slice(closing?.range.start.offset, closing?.range.end.offset)).toBe('*')
 
+    const outerOpening = await client.documentTargetForSourceOffset({
+      workspace,
+      filePath: mainFilePath,
+      offset: strongStart,
+      context: {
+        selectedStartOffset: strongStart - 1,
+        selectedEndOffset: strongStart - 1,
+        originStartOffset: null,
+        originEndOffset: null,
+        direction: 'right',
+        intent: 'delete'
+      }
+    })
+    const outerClosing = await client.documentTargetForSourceOffset({
+      workspace,
+      filePath: mainFilePath,
+      offset: strongEnd,
+      context: {
+        selectedStartOffset: strongEnd + 1,
+        selectedEndOffset: strongEnd + 1,
+        originStartOffset: null,
+        originEndOffset: null,
+        direction: 'left',
+        intent: 'delete'
+      }
+    })
+    expect(outerOpening).toMatchObject({
+      kind: 'text',
+      range: {
+        start: { offset: strongStart - 1 },
+        end: { offset: strongStart }
+      }
+    })
+    expect(outerClosing).toMatchObject({
+      kind: 'text',
+      range: {
+        start: { offset: strongEnd },
+        end: { offset: strongEnd + 1 }
+      }
+    })
+
     const openingPlan = await client.prepareSourceEdit({
       workspace,
       filePath: mainFilePath,
@@ -84,6 +125,102 @@ test('returns exact inline markup delimiters for explicit boundary deletion', as
       replaceEndOffset: strongEnd + 1,
       selectionOffset: '\\*strong'.length
     })
+
+    const detachedSource = '\\*中strong\\*'
+    const detachedWorkspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: { [mainFilePath]: detachedSource }
+    })
+    const repairedPair = await client.prepareSourceEdit({
+      workspace: detachedWorkspace,
+      filePath: mainFilePath,
+      startOffset: detachedSource.length - 2,
+      endOffset: detachedSource.length,
+      replacement: '*',
+      documentInput: { kind: 'strong', typedText: '*' }
+    })
+    expect(repairedPair).toMatchObject({
+      replacement: '*中strong*',
+      replaceStartOffset: 0,
+      replaceEndOffset: detachedSource.length,
+      selectionOffset: '*中strong*'.length,
+      documentInputState: 'complete'
+    })
+    const repairedOpening = await client.prepareSourceEdit({
+      workspace: detachedWorkspace,
+      filePath: mainFilePath,
+      startOffset: 0,
+      endOffset: 2,
+      replacement: '*',
+      documentInput: { kind: 'strong', typedText: '*' }
+    })
+    expect(repairedOpening).toMatchObject({
+      replacement: '*中strong*',
+      replaceStartOffset: 0,
+      replaceEndOffset: detachedSource.length,
+      selectionOffset: 1,
+      documentInputState: 'complete'
+    })
+
+    const closingTailSource = '\\*中strong\\*文'
+    const closingTailStart = closingTailSource.lastIndexOf('\\*')
+    const repairedClosingTail = await client.prepareSourceEdit({
+      workspace: createWorkspaceState({
+        rootPath: '/workspace',
+        mainFilePath,
+        files: { [mainFilePath]: closingTailSource }
+      }),
+      filePath: mainFilePath,
+      startOffset: closingTailStart,
+      endOffset: closingTailSource.length,
+      replacement: '*文',
+      documentInput: { kind: 'strong', typedText: '*文' }
+    })
+    expect(repairedClosingTail).toMatchObject({
+      replacement: '*中strong*文',
+      replaceStartOffset: 0,
+      replaceEndOffset: closingTailSource.length,
+      selectionOffset: '*中strong*文'.length,
+      documentInputState: 'complete'
+    })
+
+    const openingTailSource = '\\*文中strong\\*'
+    const repairedOpeningTail = await client.prepareSourceEdit({
+      workspace: createWorkspaceState({
+        rootPath: '/workspace',
+        mainFilePath,
+        files: { [mainFilePath]: openingTailSource }
+      }),
+      filePath: mainFilePath,
+      startOffset: 0,
+      endOffset: '\\*文'.length,
+      replacement: '*文',
+      documentInput: { kind: 'strong', typedText: '*文' }
+    })
+    expect(repairedOpeningTail).toMatchObject({
+      replacement: '*文中strong*',
+      replaceStartOffset: 0,
+      replaceEndOffset: openingTailSource.length,
+      selectionOffset: '*文'.length,
+      documentInputState: 'complete'
+    })
+
+    const projectedEmph = '\\__emphasis_\\_'
+    const projectedWorkspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: { [mainFilePath]: projectedEmph }
+    })
+    for (const offset of [0, projectedEmph.length]) {
+      const positions = await client.renderedPositionsForSourceOffset({
+        workspace: projectedWorkspace,
+        filePath: mainFilePath,
+        offset
+      })
+      expect(positions.length).toBeGreaterThan(0)
+      expect(positions.every((position) => position.kind === 'text')).toBe(true)
+    }
 
     const nestedSource = 'Before *_中_* after.'
     const nestedStart = nestedSource.indexOf('*')

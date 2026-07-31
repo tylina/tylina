@@ -1,6 +1,71 @@
 use super::*;
 
 #[test]
+fn source_backed_inline_marker_projection_has_carets_at_marker_boundaries() {
+    for (source, offsets) in [
+        (r"\**strong*\*", [0, 3, 9, 12]),
+        (r"\__emph_\_", [0, 3, 7, 10]),
+        (r"\``raw`\`", [0, 3, 6, 9]),
+    ] {
+        let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+        let snapshot = TinymistSourceMapper::compile(workspace).expect("projection should compile");
+
+        for offset in offsets {
+            let positions = snapshot
+                .rendered_positions_for_source_offset(MAIN_FILE, offset)
+                .expect("projected marker caret mapping should run");
+            assert!(
+                !positions.is_empty(),
+                "{source:?} marker boundary {offset} should have rendered caret geometry"
+            );
+            assert!(
+                positions
+                    .iter()
+                    .all(|position| position.kind == RenderedPositionKind::Text),
+                "{source:?} marker boundary {offset} should be an editable text caret"
+            );
+        }
+    }
+}
+
+#[test]
+fn nested_source_backed_inline_marker_projection_has_a_caret_after_inner_pair() {
+    for source in [
+        r"\**strong with \__emphasis target_\_ inside*\*",
+        r#"#set page(width: 12cm, height: 8cm, margin: 1cm)
+
+= Inline markup editing
+
+Normal text before *Strong editable target* after.
+
+Nested \**strong with \__emphasis target_\_ inside*\*.
+
+Raw `inline raw target`.
+"#,
+    ] {
+        let inner_pair_end = source
+            .find(" inside")
+            .expect("fixture should have text after the inner pair");
+        let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+        let snapshot = TinymistSourceMapper::compile(workspace).expect("projection should compile");
+
+        let positions = snapshot
+            .rendered_positions_for_source_offset(MAIN_FILE, inner_pair_end)
+            .expect("nested projected marker caret mapping should run");
+        assert!(
+            !positions.is_empty(),
+            "{source:?} inner marker exit should have rendered caret geometry"
+        );
+        assert!(
+            positions
+                .iter()
+                .all(|position| position.kind == RenderedPositionKind::Text),
+            "{source:?} inner marker exit should be an editable text caret"
+        );
+    }
+}
+
+#[test]
 fn maps_page_point_inside_repeated_text_back_to_the_clicked_source_instance() {
     let source = "#set page(margin: 20pt)\nAlpha repeat repeat omega.\n";
     let first_repeat_offset = source.find("repeat").expect("fixture has first repeat");

@@ -307,7 +307,7 @@ export function assertImeTransition(draft, commit) {
   }
 }
 
-async function waitForPersistedSource(
+export async function waitForPersistedSource(
   readPersistedSource,
   expectedSource,
   description

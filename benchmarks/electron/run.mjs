@@ -67,6 +67,7 @@ import { formatElectronFailureOutput } from './failure-output.mjs'
 import { readElectronTraceMetrics } from './trace-analysis.mjs'
 import { measureMultiPageViewport } from './viewport.mjs'
 import { launchBenchmarkElectron } from './launch-electron.mjs'
+import { verifyInlineMarkupBoundaryCycle } from './inline-markup-interactions.mjs'
 import {
   assertPointerDragWorkIsBounded,
   assertTextInputWorkIsBounded,
@@ -262,6 +263,15 @@ async function measureFixture(fixture) {
         client,
         fixture.expectedCompileInputVariant
       )
+    }
+    if (fixture.id === 'inline-markup') {
+      const cycle = await verifyInlineMarkupBoundaryCycle(client, {
+        source: fixture.source, workspaceRootPath: workspacePath, mainFilePath,
+        initialMarkerOffset: fixture.editOffset,
+        initialMarkerLength: fixture.editMarker.length,
+        readPersistedSource: () => readFileSync(mainFilePath, 'utf8')
+      })
+      console.log(`[electron:${fixture.id}] marker boundary cycle ${JSON.stringify(cycle)}`)
     }
     console.log(`[electron:${fixture.id}] edit target focused`)
     child.clearLog()

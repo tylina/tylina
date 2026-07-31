@@ -66,6 +66,55 @@ export interface DocumentPlannedInputController {
   cancel(): void
 }
 
+function resolvePlannedReplacementRange({
+  plan,
+  requestedWorkspaceSource,
+  ownedStartOffset,
+  requestedOwnedSource,
+  currentOwnedSource
+}: {
+  plan: SourceEditPlan
+  requestedWorkspaceSource: string
+  ownedStartOffset: number
+  requestedOwnedSource: string
+  currentOwnedSource: string
+}): {
+  startOffset: number
+  endOffset: number
+  expectedSource: string
+} | null {
+  const ownedEndOffset = ownedStartOffset + requestedOwnedSource.length
+  const startOffset = plan.replaceStartOffset ?? ownedStartOffset
+  const endOffset = plan.replaceEndOffset ?? ownedEndOffset
+  if (
+    !Number.isSafeInteger(startOffset) ||
+    !Number.isSafeInteger(endOffset) ||
+    startOffset < 0 ||
+    endOffset < startOffset ||
+    startOffset > ownedStartOffset ||
+    endOffset < ownedEndOffset ||
+    endOffset > requestedWorkspaceSource.length ||
+    requestedWorkspaceSource.slice(ownedStartOffset, ownedEndOffset) !==
+      requestedOwnedSource
+  ) {
+    return null
+  }
+  return {
+    startOffset,
+    endOffset,
+    expectedSource:
+      requestedWorkspaceSource.slice(startOffset, ownedStartOffset) +
+      currentOwnedSource +
+      requestedWorkspaceSource.slice(ownedEndOffset, endOffset)
+  }
+}
+
+function isInlineMarkupProgressiveInput(
+  kind: DocumentProgressiveInputKind
+): boolean {
+  return kind === 'strong' || kind === 'emph' || kind === 'raw'
+}
+
 /**
  * Keeps character input synchronous while a provider prepares a richer source edit.
  *
@@ -469,31 +518,29 @@ export function useDocumentPlannedInput({
     }
 
     const tail = session.expectedSource.slice(session.initialSource.length)
-    const replaceStartOffset = plan.replaceStartOffset ?? session.startOffset
-    const requestedEndOffset = session.startOffset + session.initialSource.length
-    const replaceEndOffset = plan.replaceEndOffset ?? requestedEndOffset
-    if (
-      replaceStartOffset > session.startOffset ||
-      replaceEndOffset < requestedEndOffset ||
-      replaceEndOffset > session.requestedWorkspaceSource.length
-    ) {
+    const replacementRange = resolvePlannedReplacementRange({
+      plan,
+      requestedWorkspaceSource: session.requestedWorkspaceSource,
+      ownedStartOffset: session.startOffset,
+      requestedOwnedSource: session.initialSource,
+      currentOwnedSource: session.expectedSource
+    })
+    if (!replacementRange) {
       abandonPlannedInputSession(session)
       return
     }
-    const expectedSource =
-      session.requestedWorkspaceSource.slice(replaceStartOffset, session.startOffset) +
-      session.expectedSource +
-      session.requestedWorkspaceSource.slice(requestedEndOffset, replaceEndOffset)
     const replacement =
       plan.replacement.slice(0, plan.selectionOffset) +
       tail +
       plan.replacement.slice(plan.selectionOffset)
     const result = sourceCommands.applyPlannedInput({
       filePath: session.filePath,
-      startOffset: replaceStartOffset,
-      expectedSource,
+      startOffset: replacementRange.startOffset,
+      expectedSource: replacementRange.expectedSource,
       replacement,
       selectionOffset: plan.selectionOffset + tail.length,
+      expectedCaretOffset:
+        session.startOffset + session.expectedSource.length,
       historyGroup: session.historyGroup
     })
     sessionRef.current = null
@@ -513,6 +560,8 @@ export function useDocumentPlannedInput({
     }
     const requestId = ++session.requestId
     const state = editorStateRef.current
+    const requestedWorkspaceSource =
+      state.workspace.files[session.filePath]?.contents ?? ''
     void documentIntelligence.prepareSourceEdit({
       workspace: createWorkspaceProviderInput(state.workspace),
       filePath: session.filePath,
@@ -528,7 +577,7 @@ export function useDocumentPlannedInput({
         progressiveInputRef.current?.id !== session.id ||
         session.requestId !== requestId
       ) return
-      applyProgressiveInputPlan(session, plan)
+      applyProgressiveInputPlan(session, requestedWorkspaceSource, plan)
     }).catch(() => {
       if (
         progressiveInputRef.current?.id === session.id &&
@@ -541,6 +590,7 @@ export function useDocumentPlannedInput({
 
   function applyProgressiveInputPlan(
     session: ProgressiveInputSession,
+    requestedWorkspaceSource: string,
     plan: SourceEditPlan
   ): void {
     const inputState = plan.documentInputState
@@ -548,8 +598,6 @@ export function useDocumentPlannedInput({
     if (
       !inputState ||
       selectionOffset === undefined ||
-      plan.replaceStartOffset !== undefined ||
-      plan.replaceEndOffset !== undefined ||
       editorStateRef.current.documentComposition ||
       !progressiveSessionOwnsCurrentState(session, editorStateRef.current)
     ) {
@@ -559,16 +607,38 @@ export function useDocumentPlannedInput({
       return
     }
 
+    const replacementRange = resolvePlannedReplacementRange({
+      plan,
+      requestedWorkspaceSource,
+      ownedStartOffset: session.startOffset,
+      requestedOwnedSource: session.expectedSource,
+      currentOwnedSource: session.expectedSource
+    })
+    if (!replacementRange) {
+      progressiveInputRef.current = null
+      return
+    }
+    const requestedEndOffset =
+      session.startOffset + session.expectedSource.length
+    const expandedRange =
+      replacementRange.startOffset !== session.startOffset ||
+      replacementRange.endOffset !== requestedEndOffset
     if (
+      expandedRange ||
       plan.replacement !== session.expectedSource ||
       selectionOffset !== session.expectedSource.length
     ) {
       const result = sourceCommands.applyPlannedInput({
         filePath: session.filePath,
-        startOffset: session.startOffset,
-        expectedSource: session.expectedSource,
+        startOffset: replacementRange.startOffset,
+        expectedSource: replacementRange.expectedSource,
         replacement: plan.replacement,
-        selectionOffset
+        selectionOffset,
+        expectedCaretOffset:
+          session.startOffset + session.expectedSource.length,
+        usePlaceholderAnchor:
+          inputState !== 'complete' ||
+          !isInlineMarkupProgressiveInput(session.kind)
       })
       if (!isAppliedSourceEdit(result)) {
         progressiveInputRef.current = null
@@ -577,8 +647,12 @@ export function useDocumentPlannedInput({
     }
 
     if (inputState === 'continue') {
-      session.expectedSource = plan.replacement
-      progressiveInputRef.current = session
+      if (!expandedRange) {
+        session.expectedSource = plan.replacement
+        progressiveInputRef.current = session
+      } else {
+        progressiveInputRef.current = null
+      }
     } else {
       progressiveInputRef.current = null
     }

@@ -28,7 +28,7 @@ afterEach(() => {
 })
 
 describe('Document inline markup page interactions', () => {
-  test('maps projected source markers back to canonical content boundaries', async () => {
+  test('maps a projected marker hit through its canonical source range', async () => {
     const source = '*strong*'
     const canonicalState = renderState(createInitialEditorState(source))
     const inlineMarkup = {

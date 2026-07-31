@@ -45,7 +45,13 @@ pub(crate) fn rendered_caret_positions_for_source_offset(
             return positions;
         }
 
-        return rendered_element_positions_for_source_offset(document, source, cursor);
+        let mut positions = rendered_element_positions_for_source_offset(document, source, cursor);
+        if is_markup_escape_caret(source, cursor) {
+            for position in &mut positions {
+                position.kind = RenderedPositionKind::Text;
+            }
+        }
+        return positions;
     };
 
     let span = node.span();
@@ -106,6 +112,33 @@ pub(crate) fn rendered_caret_positions_for_source_offset(
     }
 
     positions
+}
+
+fn is_markup_escape_caret(source: &Source, cursor: usize) -> bool {
+    let root = LinkedNode::new(source.root());
+    [
+        root.leaf_at(cursor, Side::Before),
+        root.leaf_at(cursor, Side::After),
+    ]
+    .into_iter()
+    .flatten()
+    .any(|node| {
+        node.kind() == SyntaxKind::Escape
+            && node.range().start <= cursor
+            && cursor <= node.range().end
+            && node_ancestor_has_kind(&node, SyntaxKind::Markup)
+    })
+}
+
+fn node_ancestor_has_kind(node: &LinkedNode, kind: SyntaxKind) -> bool {
+    let mut current = node.parent();
+    while let Some(candidate) = current {
+        if candidate.kind() == kind {
+            return true;
+        }
+        current = candidate.parent();
+    }
+    false
 }
 
 pub(crate) fn has_exact_rendered_text_caret_for_source_offset(

@@ -50,12 +50,16 @@ export interface EditorState {
   preview: PreviewState
 }
 
-export interface DocumentInlineMarkupProjectionInsertion {
+export interface DocumentInlineMarkupProjectionSegment {
   role: 'opening' | 'closing'
-  canonicalOffset: number
+  canonicalStartOffset: number
+  canonicalEndOffset: number
+  /** Whole compile-only replacement, including the non-editable control delimiter. */
   projectedStartOffset: number
   projectedEndOffset: number
-  contentBoundaryOffset: number
+  /** Escaped visible source range that carries the canonical marker identity. */
+  projectedVisibleStartOffset: number
+  projectedVisibleEndOffset: number
 }
 
 export interface DocumentInlineMarkupSourceProjection {
@@ -63,7 +67,7 @@ export interface DocumentInlineMarkupSourceProjection {
   filePath: string
   sourceRevision: number
   markups: DocumentInlineMarkup[]
-  insertions: DocumentInlineMarkupProjectionInsertion[]
+  segments: DocumentInlineMarkupProjectionSegment[]
   projectedSource: string
 }
 

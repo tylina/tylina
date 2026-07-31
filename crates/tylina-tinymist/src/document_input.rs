@@ -66,6 +66,11 @@ fn prepare_delimited_input(
     {
         return input_plan(promoted, DocumentProgressiveInputState::Complete);
     }
+    if let Some(plan) =
+        repair_detached_inline_pair(source, range.clone(), typed_text, delimiter, syntax_kind)
+    {
+        return plan;
+    }
 
     let escaped = escape_document_literal_input(typed_text);
     if !first_marker_is_markup_escape(source, range.clone(), &escaped) {
@@ -104,6 +109,11 @@ fn prepare_raw_input(source: &str, range: Range<usize>, typed_text: &str) -> Sou
             typed_text.to_owned(),
             DocumentProgressiveInputState::Complete,
         );
+    }
+    if let Some(plan) =
+        repair_detached_inline_pair(source, range.clone(), typed_text, '`', SyntaxKind::Raw)
+    {
+        return plan;
     }
 
     if typed_text.ends_with('\n') {
@@ -152,6 +162,150 @@ fn prepare_raw_input(source: &str, range: Range<usize>, typed_text: &str) -> Sou
             DocumentProgressiveInputState::Cancel
         },
     )
+}
+
+fn repair_detached_inline_pair(
+    source: &str,
+    range: Range<usize>,
+    typed_text: &str,
+    delimiter: char,
+    syntax_kind: SyntaxKind,
+) -> Option<SourceEditPlan> {
+    if typed_text.chars().next() != Some(delimiter)
+        || source.get(range.clone())? != escape_document_literal_input(typed_text)
+    {
+        return None;
+    }
+
+    let escaped_marker = format!("\\{delimiter}");
+    let marker_range = range.start..range.start + escaped_marker.len();
+    if source.get(marker_range.clone())? != escaped_marker {
+        return None;
+    }
+
+    let parsed = Source::detached(source);
+    let root = LinkedNode::new(parsed.root());
+    let current = root.leaf_at(marker_range.end, Side::Before)?;
+    if current.kind() != SyntaxKind::Escape
+        || current.range() != marker_range
+        || ancestor_of_kind(&current, SyntaxKind::Markup).is_none()
+    {
+        return None;
+    }
+
+    let left_candidates =
+        markup_escape_ranges(current.prev_leaf(), source, &escaped_marker, |node| {
+            node.prev_leaf()
+        });
+    let right_candidates =
+        markup_escape_ranges(current.next_leaf(), source, &escaped_marker, |node| {
+            node.next_leaf()
+        });
+    let candidates = left_candidates
+        .into_iter()
+        .map(|opening| (opening, marker_range.clone()))
+        .chain(
+            right_candidates
+                .into_iter()
+                .map(|closing| (marker_range.clone(), closing)),
+        );
+    // Detached source does not retain pair identity. Never choose between two
+    // independently valid AST reconstructions by source distance.
+    let mut unique_plan = None;
+    for (opening, closing) in candidates {
+        let Some(plan) = detached_inline_pair_repair_plan(
+            source,
+            opening,
+            closing,
+            range.clone(),
+            delimiter,
+            syntax_kind,
+        ) else {
+            continue;
+        };
+        if unique_plan.is_some() {
+            return None;
+        }
+        unique_plan = Some(plan);
+    }
+    unique_plan
+}
+
+fn detached_inline_pair_repair_plan(
+    source: &str,
+    opening: Range<usize>,
+    closing: Range<usize>,
+    requested_range: Range<usize>,
+    delimiter: char,
+    syntax_kind: SyntaxKind,
+) -> Option<SourceEditPlan> {
+    let pair = opening.start..closing.end;
+    let content = source.get(opening.end..closing.start)?;
+    let pair_replacement = format!("{delimiter}{content}{delimiter}");
+    let replacement_end = pair.end.max(requested_range.end);
+    let trailing_source = source.get(pair.end..replacement_end)?;
+    let replacement = format!("{pair_replacement}{trailing_source}");
+    let replacement_range = pair.start..replacement_end;
+    let candidate = replace_range(source, replacement_range.clone(), &replacement);
+    let candidate_range = pair.start..pair.start + pair_replacement.len();
+    let content_range = match syntax_kind {
+        SyntaxKind::Strong | SyntaxKind::Emph => {
+            exact_paired_content_range(&candidate, candidate_range, syntax_kind)
+        }
+        SyntaxKind::Raw => exact_inline_raw_content_range(&candidate, candidate_range),
+        _ => None,
+    };
+    if !content_range.is_some_and(|content| has_promotable_content(&candidate, content)) {
+        return None;
+    }
+
+    let removed_before_caret =
+        [&opening, &closing]
+            .into_iter()
+            .try_fold(0usize, |removed, marker| {
+                if marker.end > requested_range.end {
+                    return Some(removed);
+                }
+                removed.checked_add(marker.len().checked_sub(delimiter.len_utf8())?)
+            })?;
+    let selection_offset = requested_range
+        .end
+        .checked_sub(replacement_range.start)?
+        .checked_sub(removed_before_caret)?;
+    if selection_offset > replacement.len() {
+        return None;
+    }
+
+    Some(SourceEditPlan {
+        selection_offset: Some(selection_offset),
+        replacement,
+        blank_preview_source: None,
+        trailing_separator: None,
+        replace_start_offset: Some(replacement_range.start),
+        replace_end_offset: Some(replacement_range.end),
+        document_input_state: Some(DocumentProgressiveInputState::Complete),
+    })
+}
+
+fn markup_escape_ranges<'a>(
+    mut candidate: Option<LinkedNode<'a>>,
+    source: &str,
+    escaped_marker: &str,
+    advance: impl Fn(&LinkedNode<'a>) -> Option<LinkedNode<'a>>,
+) -> Vec<Range<usize>> {
+    let mut ranges = Vec::new();
+    while let Some(node) = candidate {
+        if node.kind() == SyntaxKind::Escape
+            && source
+                .get(node.range())
+                .is_some_and(|text| text == escaped_marker)
+            && ancestor_of_kind(&node, SyntaxKind::Markup).is_some()
+        {
+            ranges.push(node.range());
+        }
+        candidate = advance(&node);
+    }
+    ranges
 }
 
 fn prepare_escape_input(source: &str, range: Range<usize>, typed_text: &str) -> SourceEditPlan {

@@ -270,24 +270,33 @@ export class DocumentSourceCommands {
     expectedSource,
     replacement,
     selectionOffset,
-    historyGroup
+    expectedCaretOffset,
+    historyGroup,
+    usePlaceholderAnchor = true
   }: {
     filePath: string
     startOffset: number
     expectedSource: string
     replacement: string
     selectionOffset: number
+    expectedCaretOffset?: number
     historyGroup?: DocumentHistoryGroup
+    usePlaceholderAnchor?: boolean
   }): WorkspaceSourceEditResult | null {
     const context = this.#createContext()
     const endOffset = startOffset + expectedSource.length
+    const ownedCaretOffset = expectedCaretOffset ?? endOffset
     const ownsCollapsedCaret =
-      context?.selection.start === endOffset && context.selection.end === endOffset
+      context?.selection.start === ownedCaretOffset &&
+      context.selection.end === ownedCaretOffset
     const ownsExactRange =
       context?.selection.start === startOffset && context.selection.end === endOffset
     if (
       !context ||
       context.filePath !== filePath ||
+      !Number.isSafeInteger(ownedCaretOffset) ||
+      ownedCaretOffset < startOffset ||
+      ownedCaretOffset > endOffset ||
       (!ownsCollapsedCaret && !ownsExactRange) ||
       context.source.slice(startOffset, endOffset) !== expectedSource ||
       selectionOffset < 0 ||
@@ -309,7 +318,7 @@ export class DocumentSourceCommands {
         start: startOffset + selectionOffset,
         end: startOffset + selectionOffset
       },
-      usePlaceholderAnchor: true
+      usePlaceholderAnchor
     })
   }
 

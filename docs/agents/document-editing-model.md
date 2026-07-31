@@ -561,20 +561,43 @@ Right 的下一步可以是 `[|English]`；越出全部内部 text 后才进入�
 
 ### 成对 structure
 
-Strong、emph 与 inline raw 的 opening/closing marker 由 provider 返回完整 pair range 与 content range。
-Document 不扫描 `*`、`_` 或 backtick，也不允许 marker 的半边 selection：扩选一旦越过任一 marker，完整 pair 作为原子 range 并入 selection；
-恰好选中 strong/emph content 或完整 pair 时，style toggle 都作用于 provider 确认的同一 pair。
+Strong、emph 与 inline raw 的 opening/closing marker 由 provider 返回完整 pair、marker 与 content range。
+Document 不扫描 `*`、`_` 或 backtick。Marker 编辑态中的可见 marker 是 canonical marker 的
+source-backed segment，可以拥有 caret、selection、Backspace、Delete、Copy 与 Paste；
+额外的 Typst 排版控制 delimiter 不可成为 caret 或 selection stop。
+Selection 不能切开一个 marker segment；恰好选中完整 content 时规范化为完整 pair。
+Strong/emph 的 style toggle 只作用于 provider 确认的同一 pair。
 Inline raw content 仍是可直接点击、移动和输入的 text editing slot。
 
-Collapsed caret 输入 `*`、`_` 或 inline backtick 时先以同步 source action 写入安全转义，并由后文的 progressive input session 跟踪用户实际输入；
-只有 provider 用真实 Typst AST 确认形成完整、非空且可提升的 pair 后，才把该 session 原子收口为 strong/emph/raw。单个 marker、opening 后空白或无效上下文始终保留为字面输入。
-非折叠 selection 的 marker 输入仍是对应 strong/emph/raw 的 provider-confirmed toggle，第一次包裹后保持完整 pair 被选中，
-再输入同一 marker 则解包并选回 content，不能重复套入同类 marker。已提升 pair 的 content 仍可 direct edit，caret 从 pair 右边界进入时回到 closing marker 内侧。
+Collapsed caret 输入 `*`、`_` 或 inline backtick 时先以同步 source action 写入安全转义，
+并由后文的 progressive input session 跟踪用户实际输入。
+只有 provider 用真实 Typst AST 确认形成完整、非空且可提升的 pair 后，
+才把该 session 原子收口为 strong/emph/raw。
+单个 marker、opening 后空白或无效上下文始终保留为字面输入。
+非折叠 selection 的 marker 输入仍是对应 strong/emph/raw 的 provider-confirmed toggle；
+第一次包裹后保持完整 pair 被选中，再输入同一 marker 则解包并选回 content，
+不能重复套入同类 marker。
 
-Pair content caret 到达 content 起点后继续 Left，或到达 content 终点后继续 Right，先选择完整 pair；
-从 selection 沿同方向继续则离开到 pair 外侧 anchor，沿反方向则回到进入前的 content caret。
-Backspace 位于非空 content 起点、Delete 位于非空 content 终点时同样先退出到 pair 外侧，不能删除单个 opening/closing marker；
-只有 provider 确认 content range 为空时才一次删除整对。
+Marker 编辑态按 canonical source 顺序移动。Content 终点 Right 穿过 closing marker 到 pair 右边界，
+Left 必须准确返回 closing marker 内侧；opening 侧对称。
+到达 pair 边界不会触发 structure selection 或 Lens；
+下一次移动到 pair 外的 target 才清除 marker segment，并恢复普通编译显示。
+Backspace 或 Delete 直接删除命中的真实 marker。
+Provider 必须用一次 expanded edit 删除该 marker，并转义另一端，
+使每个 canonical revision 都可编译。
+在残留 escaped marker 的另一端输入匹配字符时，provider 用真实 AST 确认并原子恢复 pair。
+provider pending 时继续输入的文字按真实输入顺序 rebase 到 opening 内侧或 closing 外侧，
+不能因响应时序而错过恢复。
+若多个 escaped marker 都能组成合法 pair，
+provider 必须保持安全字面 source，不能按距离猜测配对。
+
+```text
+\**|strong*\* --Backspace--> strong\*
+\**strong|*\* --Right-->     \**strong*\*|
+\**strong*\*| --Backspace--> \*strong|
+\*strong|     --Type *-->    \**strong*\*|
+\**strong*\*| --Left-->      \**strong|*\*
+```
 
 ### Invisible source
 
@@ -653,8 +676,10 @@ Typst 编译失败时 canonical source/history 不变，并打开受影响 sourc
 若原本是 caret，Lens 光标停在原删除位置。
 Provider/sidecar 最终不可用时同样不能删除，并显示错误。
 
-只改变反馈状态、不移除 source 的第一步不编译。例如 caret 紧邻 visible structure 时，第一次 Backspace/Delete 只选中结构；
+只改变反馈状态、不移除 source 的第一步不编译。
+例如 caret 紧邻普通 visible structure 时，第一次 Backspace/Delete 只选中结构；
 下一次删除该 selection 时才走上述 draft compile。
+Provider-confirmed inline marker 是 text target，不走该 selection-first 路径。
 
 ### Text caret
 
@@ -676,13 +701,16 @@ pending 期间只可保留 last-known geometry 作为视觉反馈，不能把它
 
 ### 邻接结构
 
-Caret 紧邻 visible structure 时，第一次 Backspace/Delete 先选中结构，第二次才删除完整 source-backed range。例如:
+Caret 紧邻普通 visible structure 时，
+第一次 Backspace/Delete 先选中结构，第二次才删除完整 source-backed range。例如:
 
 ```typ
 A #rect() |B
 ```
 
 Backspace 先选中完整 `#rect()`，不能直接删一个 `)` 或整个对象而没有确认反馈。
+Strong、emph 与 inline raw marker 不属于本节的普通 visible structure；
+其 marker 直接按“成对 structure”中的安全 expanded edit 删除。
 
 ### Structure selection
 
@@ -695,7 +723,9 @@ Backspace 先选中完整 `#rect()`，不能直接删一个 `)` 或整个对象�
 Strong/emph/inline raw 只剩一个内容字符时，
 在内容末尾 Backspace 或内容起点 Delete 一次删除完整 pair，
 不能先留下 `**`、`__` 或空 raw marker。
-多个相邻 pair 从末尾连续 Backspace 时，每个 pair 独立经历选中与删除；
+多个相邻 pair 从末尾连续 Backspace 时，
+命中的 closing marker 直接执行安全 expanded edit，不先选择 pair；
+只有删除最后一个 content 字符会按本节一次移除完整 pair。
 排队的后续按键必须在最新 source revision 上继续，不能合并 marker 或跳过 pair。
 空 heading/list/enum 与完全空 term 的 Backspace 退化由 provider 确认 AST node 与空 Markup slot。
 删除范围包含完整 marker 与 slot，但保留 node 外的缩进；
@@ -823,11 +853,15 @@ Renderer 不扫描已有 source 来寻找 delimiter，也不能因为 provider p
 当 caret 或 selection 位于 provider 确认的 strong、emph 或 inline raw pair 内，
 Document 可以使用 preview-only inline source projection 把真实 marker 放回同一条 Typst 排版流。
 例如 canonical `*strong*` 的 compile-only source 可为 `\**strong*\*`：
-外层转义 marker 负责显示字符，内层真实 pair 继续提供 strong 样式。
+每个 canonical marker 被 source-backed segment 替换；
+其中 escaped marker range 是 canonical marker 的可见、可编辑身份，
+额外 delimiter 只维持 strong 样式，不能拥有 caret、selection 或 clipboard 身份。
 Canonical source、history、Monaco、clipboard 与磁盘始终保持 `*strong*`；
 marker 不能由 DOM overlay、SVG text 或独立绝对定位字符伪造。
 Projection 绑定 exact file、source revision 与 provider pair/content ranges；
-普通 edit 用 repository 的 exact source changes 重基，Escape 或 stale identity 清除。
+激活与清除 projection 不进入 history；pair 内普通 edit 用 repository 的 exact source changes 重基。
+Caret 或 selection 离开全部 active pair、Escape 或 stale identity 时清除 projection，
+并恢复 canonical source 的普通编译显示。
 IME preedit 暂停 projection 但保存其 identity；
 cancel 原样恢复，commit 与 canonical edit 同步重基，不能闪过一次隐藏 marker 的 canonical preview。
 

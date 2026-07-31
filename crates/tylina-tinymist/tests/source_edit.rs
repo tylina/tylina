@@ -242,6 +242,227 @@ fn document_delimiters_stay_escaped_until_typst_confirms_a_complete_pair() {
 }
 
 #[test]
+fn typing_a_matching_marker_repairs_an_atomically_broken_inline_pair() {
+    for (kind, marker, content) in [
+        (DocumentProgressiveInputKind::Strong, "*", "strong"),
+        (DocumentProgressiveInputKind::Emph, "_", "emph"),
+        (DocumentProgressiveInputKind::Raw, "`", "raw"),
+    ] {
+        let canonical = format!("\\{marker}{content}\\{marker}");
+        let promoted = format!("{marker}{content}{marker}");
+        assert_compiles(&canonical);
+
+        let closing_start = canonical.len() - marker.len() - 1;
+        let closing_plan = prepare_document_progressive_input(
+            &canonical,
+            closing_start,
+            canonical.len(),
+            &DocumentProgressiveInput {
+                kind,
+                typed_text: marker.into(),
+            },
+        )
+        .expect("closing marker repair plan");
+        assert_eq!(
+            closing_plan.replace_start_offset,
+            Some(0),
+            "closing {kind:?}"
+        );
+        assert_eq!(
+            closing_plan.replace_end_offset,
+            Some(canonical.len()),
+            "closing {kind:?}"
+        );
+        assert_eq!(closing_plan.replacement, promoted, "closing {kind:?}");
+        assert_eq!(
+            closing_plan.selection_offset,
+            Some(closing_plan.replacement.len()),
+            "closing {kind:?}"
+        );
+        assert_eq!(
+            closing_plan.document_input_state,
+            Some(DocumentProgressiveInputState::Complete),
+            "closing {kind:?}"
+        );
+        assert_compiles(&apply_plan(&canonical, &closing_plan));
+
+        let opening_plan = prepare_document_progressive_input(
+            &canonical,
+            0,
+            marker.len() + 1,
+            &DocumentProgressiveInput {
+                kind,
+                typed_text: marker.into(),
+            },
+        )
+        .expect("opening marker repair plan");
+        assert_eq!(
+            opening_plan.replace_start_offset,
+            Some(0),
+            "opening {kind:?}"
+        );
+        assert_eq!(
+            opening_plan.replace_end_offset,
+            Some(canonical.len()),
+            "opening {kind:?}"
+        );
+        assert_eq!(opening_plan.replacement, promoted, "opening {kind:?}");
+        assert_eq!(
+            opening_plan.selection_offset,
+            Some(marker.len()),
+            "opening {kind:?}"
+        );
+        assert_eq!(
+            opening_plan.document_input_state,
+            Some(DocumentProgressiveInputState::Complete),
+            "opening {kind:?}"
+        );
+        assert_compiles(&apply_plan(&canonical, &opening_plan));
+    }
+}
+
+#[test]
+fn inline_marker_delete_and_retype_cycle_keeps_every_revision_compilable() {
+    let original = "*strong*";
+    let mut source = original.to_owned();
+    assert_compiles(&source);
+
+    let closing = prepare_source_edit(&source, 7, 8, "").expect("closing deletion plan");
+    source = apply_plan(&source, &closing);
+    assert_eq!(source, "\\*strong");
+    assert_compiles(&source);
+
+    source.push_str("\\*");
+    assert_eq!(source, "\\*strong\\*");
+    assert_compiles(&source);
+    let closing_repair = prepare_document_progressive_input(
+        &source,
+        source.len() - 2,
+        source.len(),
+        &DocumentProgressiveInput {
+            kind: DocumentProgressiveInputKind::Strong,
+            typed_text: "*".into(),
+        },
+    )
+    .expect("closing repair plan");
+    source = apply_plan(&source, &closing_repair);
+    assert_eq!(source, original);
+    assert_compiles(&source);
+
+    let opening = prepare_source_edit(&source, 0, 1, "").expect("opening deletion plan");
+    source = apply_plan(&source, &opening);
+    assert_eq!(source, "strong\\*");
+    assert_compiles(&source);
+
+    source.insert_str(0, "\\*");
+    assert_eq!(source, "\\*strong\\*");
+    assert_compiles(&source);
+    let opening_repair = prepare_document_progressive_input(
+        &source,
+        0,
+        2,
+        &DocumentProgressiveInput {
+            kind: DocumentProgressiveInputKind::Strong,
+            typed_text: "*".into(),
+        },
+    )
+    .expect("opening repair plan");
+    source = apply_plan(&source, &opening_repair);
+    assert_eq!(source, original);
+    assert_compiles(&source);
+}
+
+#[test]
+fn inline_marker_repair_rebases_text_typed_before_the_provider_returns() {
+    for (kind, marker, content) in [
+        (DocumentProgressiveInputKind::Strong, "*", "strong"),
+        (DocumentProgressiveInputKind::Emph, "_", "emph"),
+        (DocumentProgressiveInputKind::Raw, "`", "raw"),
+    ] {
+        let escaped_marker = format!("\\{marker}");
+        let typed_text = format!("{marker}中");
+        for (source, range, expected, selection_offset) in [
+            {
+                let source = format!("{escaped_marker}{content}{escaped_marker}中");
+                let start = escaped_marker.len() + content.len();
+                let end = source.len();
+                let expected = format!("{marker}{content}{marker}中");
+                let selection_offset = expected.len();
+                (source, start..end, expected, selection_offset)
+            },
+            {
+                let source = format!("{escaped_marker}中{content}{escaped_marker}");
+                let end = escaped_marker.len() + "中".len();
+                let expected = format!("{marker}中{content}{marker}");
+                let selection_offset = format!("{marker}中").len();
+                (source, 0..end, expected, selection_offset)
+            },
+        ] {
+            assert_compiles(&source);
+            let plan = prepare_document_progressive_input(
+                &source,
+                range.start,
+                range.end,
+                &DocumentProgressiveInput {
+                    kind,
+                    typed_text: typed_text.clone(),
+                },
+            )
+            .expect("rapid-tail repair plan");
+
+            assert_eq!(plan.replace_start_offset, Some(0), "{kind:?}");
+            assert_eq!(plan.replace_end_offset, Some(source.len()), "{kind:?}");
+            assert_eq!(plan.replacement, expected, "{kind:?}");
+            assert_eq!(plan.selection_offset, Some(selection_offset), "{kind:?}");
+            assert_eq!(
+                plan.document_input_state,
+                Some(DocumentProgressiveInputState::Complete),
+                "{kind:?}"
+            );
+            assert_compiles(&apply_plan(&source, &plan));
+        }
+    }
+}
+
+#[test]
+fn ambiguous_escaped_markers_never_repair_the_wrong_inline_pair() {
+    let source = "\\*outer \\*inner\\*";
+    let marker_start = source.len() - 2;
+    let plan = prepare_document_progressive_input(
+        source,
+        marker_start,
+        source.len(),
+        &DocumentProgressiveInput {
+            kind: DocumentProgressiveInputKind::Strong,
+            typed_text: "*".into(),
+        },
+    )
+    .expect("ambiguous marker plan");
+
+    assert_eq!(plan.replacement, "\\*");
+    assert_eq!(plan.replace_start_offset, None);
+    assert_eq!(plan.replace_end_offset, None);
+    assert_eq!(
+        plan.document_input_state,
+        Some(DocumentProgressiveInputState::Continue)
+    );
+    assert_compiles(source);
+}
+
+#[test]
+fn source_backed_inline_marker_projection_forms_compile() {
+    for source in [
+        r"\**strong*\*",
+        r"\__emph_\_",
+        r"\``raw`\`",
+        r"\**\__both_\_*\*",
+        r"\`\```a`b``\`\`",
+    ] {
+        assert_compiles(source);
+    }
+}
+
+#[test]
 fn whitespace_after_an_opening_delimiter_remains_literal_text() {
     for (kind, marker) in [
         (DocumentProgressiveInputKind::Strong, "*"),

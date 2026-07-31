@@ -168,18 +168,22 @@ fn document_inline_markup_marker_at_deletion_boundary<'a>(
         }
     }
 
-    let content_range = document_inline_markup_ranges(node)?.content;
+    let markup = document_inline_markup_ranges(node)?;
     let delimiter = match direction {
         DocumentTargetDirection::Left | DocumentTargetDirection::Up => {
-            if caret_offset == content_range.start {
-                node.leftmost_leaf().map(|leaf| leaf.range())
+            if caret_offset == markup.opening.end {
+                Some(markup.opening)
+            } else if caret_offset == markup.closing.end {
+                Some(markup.closing)
             } else {
                 None
             }
         }
         DocumentTargetDirection::Right | DocumentTargetDirection::Down => {
-            if caret_offset == content_range.end {
-                node.rightmost_leaf().map(|leaf| leaf.range())
+            if caret_offset == markup.opening.start {
+                Some(markup.opening)
+            } else if caret_offset == markup.closing.start {
+                Some(markup.closing)
             } else {
                 None
             }

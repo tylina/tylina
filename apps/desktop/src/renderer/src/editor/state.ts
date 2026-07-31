@@ -46,7 +46,7 @@ export type {
   DocumentAnchorPreviewPatch,
   DocumentArrowDirection,
   DocumentCompositionPreviewPatch,
-  DocumentInlineMarkupProjectionInsertion,
+  DocumentInlineMarkupProjectionSegment,
   DocumentInlineMarkupSourceProjection,
   DocumentNodeDragPreviewPatch,
   DocumentDeletionGranularity,
