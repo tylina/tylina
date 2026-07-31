@@ -3,7 +3,6 @@ import type { CSSProperties, JSX } from 'react'
 
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 
-import { createMonacoDiagnosticMarkerData } from '../../source-editor/monaco/diagnostics'
 import {
   configureMonaco,
   getTylinaMonacoTheme,
@@ -14,10 +13,7 @@ import {
 import type { DocumentArrowDirection } from '../../editor/state'
 import type { SourceEditorDiagnosticMarker } from '../../source-editor/language-service/bridge'
 import type { SourceEditorLanguageServiceSession } from '../../source-editor/language-service/session'
-import {
-  localizeSourceLensDiagnosticMarkers,
-  type SourceLensLanguageContext
-} from '../language-context'
+import type { SourceLensLanguageContext } from '../language-context'
 import { bindSourceLensMonacoLanguageProviders } from './language-provider-registry'
 import { MonacoCompositionGate } from '../../source-editor/monaco/composition-gate'
 import {
@@ -42,11 +38,13 @@ import {
 import { registerMonacoCommandTarget } from '../../source-editor/monaco/active-editor-command'
 import { registerTypstEditingCommands } from '../../source-editor/monaco/typst-editing-commands'
 import { seedSourceLensInitialHistory } from './initial-history'
+import { applyLocalizedSourceDiagnosticMarkers } from './diagnostics'
 
 export interface SourceLensMonacoEditorProps {
   value: string
   historyRequest: SourceLensHistoryRequest | null
   rowCount: number
+  heightPx?: number
   initialSelection?: SourceLensTextSelection
   initialHistoryValue?: string
   initialHistorySelection?: SourceLensTextSelection
@@ -68,6 +66,7 @@ export function SourceLensMonacoEditor({
   value,
   historyRequest,
   rowCount,
+  heightPx,
   initialSelection,
   initialHistoryValue,
   initialHistorySelection,
@@ -531,10 +530,11 @@ export function SourceLensMonacoEditor({
       return
     }
 
-    applySourceLensDiagnosticMarkers({
+    applyLocalizedSourceDiagnosticMarkers({
       model,
       context: languageContext,
-      diagnosticMarkers
+      markers: diagnosticMarkers,
+      owner: SOURCE_LENS_DIAGNOSTIC_MARKER_OWNER
     })
   }, [diagnosticMarkers, languageContext])
 
@@ -562,53 +562,15 @@ export function SourceLensMonacoEditor({
       ref={containerRef}
       style={{
         '--source-lens-rows': String(rowCount),
-        height: `min(var(--source-lens-max-height, 360px), ${createSourceLensEditorViewportHeight(rowCount)}px)`
+        height: heightPx === undefined
+          ? `min(var(--source-lens-max-height, 360px), ${createSourceLensEditorViewportHeight(rowCount)}px)`
+          : `min(var(--source-lens-max-height, 360px), ${heightPx}px)`
       } as CSSProperties}
     />
   )
 }
 
 const SOURCE_LENS_DIAGNOSTIC_MARKER_OWNER = 'tylina-source-lens-lsp'
-
-function applySourceLensDiagnosticMarkers({
-  model,
-  context,
-  diagnosticMarkers
-}: {
-  model: monaco.editor.ITextModel
-  context: SourceLensLanguageContext | null
-  diagnosticMarkers: SourceEditorDiagnosticMarker[]
-}): void {
-  if (!context) {
-    monaco.editor.setModelMarkers(model, SOURCE_LENS_DIAGNOSTIC_MARKER_OWNER, [])
-    return
-  }
-
-  const markers = localizeSourceLensDiagnosticMarkers({
-    context,
-    lensUri: model.uri.toString(),
-    markers: diagnosticMarkers
-  })
-
-  monaco.editor.setModelMarkers(
-    model,
-    SOURCE_LENS_DIAGNOSTIC_MARKER_OWNER,
-    createMonacoDiagnosticMarkerData({
-      model,
-      markers,
-      severity: {
-        error: monaco.MarkerSeverity.Error,
-        warning: monaco.MarkerSeverity.Warning,
-        information: monaco.MarkerSeverity.Info,
-        hint: monaco.MarkerSeverity.Hint
-      },
-      uri: model.uri.toString()
-    }).map((marker) => ({
-      ...marker,
-      code: marker.code === undefined ? undefined : String(marker.code)
-    }))
-  )
-}
 
 function createSourceLensSelectionFromMonacoSelection(
   model: monaco.editor.ITextModel,

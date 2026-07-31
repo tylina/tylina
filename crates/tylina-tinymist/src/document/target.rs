@@ -25,7 +25,7 @@ use crate::{
     source::{
         has_blank_line_between, nearest_char_boundary, next_char_boundary, position_for_offset,
         previous_char_boundary, source_line_bounds, source_range_contains_cursor,
-        source_range_contains_cursor_or_end, source_ranges_touch,
+        source_range_contains_cursor_or_end,
     },
     source_edit::source_edit_requires_text_input_planning,
     types::{
@@ -139,6 +139,7 @@ pub(crate) fn document_deletion_target_for_context(
             text_edit_range: None,
             inline_markups: document_inline_markups_for_node(source, file_path, &leaf)?,
             open_ended: false,
+            placeholder_anchor: false,
             text_input_planning: source_edit_requires_text_input_planning(
                 source,
                 root,
@@ -251,6 +252,7 @@ pub(crate) fn document_selection_target_for_context(
             text_edit_range: None,
             inline_markups,
             open_ended: false,
+            placeholder_anchor: false,
             text_input_planning: source_edit_requires_text_input_planning(
                 source,
                 root,
@@ -312,6 +314,7 @@ pub(crate) fn document_selection_target_for_context(
                 text_edit_range: None,
                 inline_markups: document_inline_markups_for_node(source, file_path, &target_node)?,
                 open_ended: false,
+                placeholder_anchor: false,
                 text_input_planning: source_edit_requires_text_input_planning(
                     source,
                     root,
@@ -387,6 +390,7 @@ pub(crate) fn document_selection_target_for_context(
         text_edit_range: None,
         inline_markups: Vec::new(),
         open_ended: false,
+        placeholder_anchor: false,
         text_input_planning: source_edit_requires_text_input_planning(source, root, boundary),
     }))
 }
@@ -417,6 +421,7 @@ pub(crate) fn document_point_target_for_source_offset(
             }),
             inline_markups: document_inline_markups_for_node(source, file_path, &leaf)?,
             open_ended: false,
+            placeholder_anchor: false,
             text_input_planning: source_edit_requires_text_input_planning(
                 source,
                 root,
@@ -506,6 +511,7 @@ pub(crate) fn document_target_for_semantic_node(
         text_edit_range: None,
         inline_markups: document_inline_markups_for_node(source, file_path, target_node)?,
         open_ended: is_open_ended_document_target_node(target_node),
+        placeholder_anchor: false,
         text_input_planning,
     }))
 }
@@ -625,107 +631,6 @@ fn adjacent_invisible_document_target_node<'a>(
     }
 }
 
-pub(crate) fn document_structure_entry_target_for_context(
-    source: &Source,
-    file_path: &str,
-    root: &LinkedNode,
-    context: DocumentTargetContext,
-) -> Result<Option<DocumentTarget>, SourceMappingError> {
-    let selected_range = nearest_char_boundary(source.text(), context.selected_start_offset)
-        ..nearest_char_boundary(source.text(), context.selected_end_offset);
-    if selected_range.start >= selected_range.end {
-        return Ok(None);
-    }
-
-    let Some(target_node) = document_target_node_for_source_range(root, &selected_range) else {
-        return Ok(None);
-    };
-    let origin_range = document_target_context_origin_range(source.text(), context);
-    let Some(entry_offset) =
-        document_text_entry_offset_for_node(&target_node, context.direction, origin_range)
-    else {
-        return Ok(None);
-    };
-
-    Ok(Some(DocumentTarget {
-        kind: DocumentTargetKind::Text,
-        range: collapsed_source_range(source, file_path, entry_offset)?,
-        text_edit_range: None,
-        inline_markups: document_inline_markups_for_node(source, file_path, &target_node)?,
-        open_ended: false,
-        text_input_planning: source_edit_requires_text_input_planning(source, root, entry_offset),
-    }))
-}
-
-fn document_target_node_for_source_range<'a>(
-    node: &LinkedNode<'a>,
-    selected_range: &Range<usize>,
-) -> Option<LinkedNode<'a>> {
-    if should_use_document_target_node(node.kind()) {
-        let range = document_target_source_range(node);
-        if range.start == selected_range.start && range.end == selected_range.end {
-            return Some(node.clone());
-        }
-    }
-
-    for child in node.children() {
-        if let Some(found) = document_target_node_for_source_range(&child, selected_range) {
-            return Some(found);
-        }
-    }
-
-    None
-}
-
-fn document_text_entry_offset_for_node(
-    node: &LinkedNode,
-    direction: DocumentTargetDirection,
-    origin_range: Option<Range<usize>>,
-) -> Option<usize> {
-    if !should_enter_document_structure_text(node.kind()) {
-        return None;
-    }
-
-    let text_entries = document_text_entry_ranges_in_node(node);
-    if let Some(origin_range) = origin_range {
-        return match direction {
-            DocumentTargetDirection::Left | DocumentTargetDirection::Up => text_entries
-                .iter()
-                .rev()
-                .find(|leaf_range| {
-                    leaf_range.end <= origin_range.start
-                        && !source_ranges_touch(leaf_range, &origin_range)
-                })
-                .map(|leaf_range| leaf_range.end),
-            DocumentTargetDirection::Right | DocumentTargetDirection::Down => text_entries
-                .iter()
-                .find(|leaf_range| {
-                    leaf_range.start >= origin_range.end
-                        && !source_ranges_touch(leaf_range, &origin_range)
-                })
-                .map(|leaf_range| leaf_range.start),
-        };
-    }
-
-    match direction {
-        DocumentTargetDirection::Left | DocumentTargetDirection::Up => {
-            text_entries.last().map(|entry_range| entry_range.end)
-        }
-        DocumentTargetDirection::Right | DocumentTargetDirection::Down => {
-            text_entries.first().map(|entry_range| entry_range.start)
-        }
-    }
-}
-
-fn document_target_context_origin_range(
-    source: &str,
-    context: DocumentTargetContext,
-) -> Option<Range<usize>> {
-    let start = nearest_char_boundary(source, context.origin_start_offset?);
-    let end = nearest_char_boundary(source, context.origin_end_offset?);
-    Some(start.min(end)..start.max(end))
-}
-
 pub(crate) fn label_attach_target_node_before_offset<'a>(
     source: &str,
     root: &'a LinkedNode<'a>,
@@ -752,7 +657,7 @@ pub(crate) fn label_attach_target_node_before_offset<'a>(
     Some(target_node)
 }
 
-fn document_text_entry_ranges_in_node(node: &LinkedNode) -> Vec<Range<usize>> {
+pub(super) fn document_text_entry_ranges_in_node(node: &LinkedNode) -> Vec<Range<usize>> {
     let mut ranges = Vec::new();
     collect_document_text_entry_ranges(node, &mut ranges);
     ranges
@@ -780,7 +685,7 @@ fn collect_document_text_entry_ranges(node: &LinkedNode, ranges: &mut Vec<Range<
     }
 }
 
-fn should_enter_document_structure_text(kind: SyntaxKind) -> bool {
+pub(super) fn should_enter_document_structure_text(kind: SyntaxKind) -> bool {
     !matches!(kind, SyntaxKind::Equation | SyntaxKind::MathCall)
 }
 
@@ -821,7 +726,7 @@ pub(crate) fn document_target_leaf_at<'a>(
     Some(leaf)
 }
 
-fn document_target_boundary_node_for_deletion<'a>(
+pub(super) fn document_target_boundary_node_for_deletion<'a>(
     root: &'a LinkedNode<'a>,
     cursor: usize,
     direction: DocumentTargetDirection,
@@ -931,7 +836,7 @@ fn attached_document_target_head_before<'a>(node: &LinkedNode<'a>) -> Option<Lin
     Some(candidate)
 }
 
-fn should_use_document_target_node(kind: SyntaxKind) -> bool {
+pub(super) fn should_use_document_target_node(kind: SyntaxKind) -> bool {
     matches!(
         kind,
         SyntaxKind::Escape

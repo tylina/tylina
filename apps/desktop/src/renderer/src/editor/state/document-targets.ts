@@ -182,6 +182,12 @@ export function createDocumentTargetMoveIntent({
   }
 
   if (target.kind === 'text') {
+    if (target.placeholderAnchor) {
+      return {
+        kind: 'placeholder-anchor',
+        range: target.range
+      }
+    }
     return {
       kind: 'text-caret',
       range: target.range

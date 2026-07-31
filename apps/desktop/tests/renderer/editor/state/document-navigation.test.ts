@@ -266,6 +266,29 @@ describe('desktop editor document navigation state', () => {
     })
   })
 
+  test('uses a preview-only anchor for provider-confirmed empty text slots', () => {
+    const state = createInitialEditorState('#rect[]\n')
+    const emptyOffset = '#rect['.length
+    const emptyRange = createSourceRangeForOffsets(state, emptyOffset)
+    const intent = createDocumentTargetMoveIntent({
+      candidateRange: emptyRange,
+      direction: 'left',
+      target: {
+        kind: 'text',
+        range: emptyRange,
+        placeholderAnchor: true
+      }
+    })
+    const next = applyDocumentTargetMoveIntent(state, intent)
+
+    expect(intent.kind).toBe('placeholder-anchor')
+    expect(next?.documentAnchor?.selectedSourceRange).toEqual(emptyRange)
+    expect(next?.workspace.files[state.workspace.mainFilePath]?.contents).toBe('#rect[]\n')
+    expect(createEditorCompileWorkspace(next ?? state).files[
+      state.workspace.mainFilePath
+    ]?.contents).toBe('#rect[\u00A0]\n')
+  })
+
   test('extends and shrinks a document text selection with Shift+Arrow by source offsets', () => {
     const source = 'Hello world.\n'
     const rendered = applyRenderedSvgPages(createInitialEditorState(source), [

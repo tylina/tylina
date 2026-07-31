@@ -56,6 +56,7 @@ pub(crate) fn document_text_selection_target(
         text_edit_range: None,
         inline_markups: document_inline_markups_for_node(source, file_path, text_leaf)?,
         open_ended: false,
+        placeholder_anchor: false,
         text_input_planning: source_edit_requires_text_input_planning(source, root, offset),
     }))
 }

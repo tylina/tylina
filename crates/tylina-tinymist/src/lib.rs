@@ -452,6 +452,7 @@ impl CompiledMappingSnapshot {
                             text_edit_range: None,
                             inline_markups: Vec::new(),
                             open_ended: false,
+                            placeholder_anchor: false,
                             text_input_planning:
                                 source_edit::source_edit_requires_text_input_planning(
                                     &source,
@@ -569,6 +570,7 @@ impl CompiledMappingSnapshot {
                 text_edit_range: None,
                 inline_markups: document_inline_markups_for_node(&source, &file_path, &leaf)?,
                 open_ended: false,
+                placeholder_anchor: false,
                 text_input_planning: source_edit::source_edit_requires_text_input_planning(
                     &source,
                     &root,

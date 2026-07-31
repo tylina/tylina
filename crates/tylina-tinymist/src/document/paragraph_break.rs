@@ -205,6 +205,7 @@ pub(crate) fn document_paragraph_break_deletion_target(
         text_edit_range: None,
         inline_markups: Vec::new(),
         open_ended: false,
+        placeholder_anchor: false,
         text_input_planning: false,
     }))
 }

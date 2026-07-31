@@ -636,6 +636,7 @@ fn resolves_an_empty_attached_content_block_as_an_editable_structure_slot() {
             .expect("empty content should resolve as a text entry");
 
         assert_eq!(target.kind, DocumentTargetKind::Text);
+        assert!(target.placeholder_anchor);
         assert_eq!(target.range.start.offset, empty_body_offset);
         assert_eq!(target.range.end.offset, empty_body_offset);
     }

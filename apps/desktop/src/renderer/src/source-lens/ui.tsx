@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { CSSProperties, JSX } from 'react'
+import type { CSSProperties, JSX, PointerEvent as ReactPointerEvent } from 'react'
 
 import {
   createSourceLensOverlayAnchor,
@@ -14,11 +14,14 @@ import {
 } from './model'
 import {
   createSourceLensEditorLayout,
+  createSourceLensResizedFrame,
   createSourceLensEditorSizing,
   SOURCE_LENS_ACTION_GAP_PX,
   SOURCE_LENS_DOCUMENT_GAP_PX,
   SOURCE_LENS_DOCUMENT_MARGIN_PX,
   SOURCE_LENS_MAX_HEIGHT_PX,
+  type SourceLensResizeCorner,
+  type SourceLensResizeFrame,
   type SourceLensEditorLayout
 } from './layout'
 import { SourceLensMonacoEditor } from './monaco/editor-ui'
@@ -86,16 +89,21 @@ export function SourceLensEditor({
       .join('|') ?? ''
   const [sourceLensLayout, setSourceLensLayout] =
     useState<SourceLensEditorLayout | null>(null)
+  const [manualFrame, setManualFrame] = useState<SourceLensResizeFrame | null>(null)
   const sourceLensSizing = createSourceLensEditorSizing({ value })
   const sourceLensStyle: CSSProperties & {
     '--source-lens-width-ch': string
     '--source-lens-max-width': string
     '--source-lens-max-height': string
   } = {
-    left: sourceLensLayout
+    left: manualFrame
+      ? `${manualFrame.leftPx}px`
+      : sourceLensLayout
       ? `${sourceLensLayout.leftPx}px`
       : `${SOURCE_LENS_DOCUMENT_MARGIN_PX}px`,
-    top: sourceLensLayout
+    top: manualFrame
+      ? `${manualFrame.topPx}px`
+      : sourceLensLayout
       ? `${sourceLensLayout.topPx}px`
       : `${SOURCE_LENS_DOCUMENT_MARGIN_PX}px`,
     opacity: sourceLensLayout ? undefined : 0,
@@ -104,9 +112,78 @@ export function SourceLensEditor({
     '--source-lens-max-width': sourceLensLayout
       ? `${sourceLensLayout.maxWidthPx}px`
       : `calc(100% - ${SOURCE_LENS_DOCUMENT_MARGIN_PX * 2}px)`,
-    '--source-lens-max-height': sourceLensLayout
-      ? `${sourceLensLayout.maxHeightPx}px`
-      : `${SOURCE_LENS_MAX_HEIGHT_PX}px`
+    '--source-lens-max-height': manualFrame
+      ? `${manualFrame.editorHeightPx}px`
+      : sourceLensLayout
+        ? `${sourceLensLayout.maxHeightPx}px`
+        : `${SOURCE_LENS_MAX_HEIGHT_PX}px`,
+    width: manualFrame ? `${manualFrame.widthPx}px` : undefined
+  }
+
+  const startResize = (
+    corner: SourceLensResizeCorner,
+    event: ReactPointerEvent<HTMLButtonElement>
+  ): void => {
+    if (event.button !== 0) return
+    const sourceLens = sourceLensRef.current
+    const editor = sourceLens?.querySelector<HTMLElement>('.sourceLensMonacoEditor')
+    const pageElement = sourceLens?.parentElement
+    if (!sourceLens || !editor || !pageElement) return
+
+    event.preventDefault()
+    event.stopPropagation()
+    event.currentTarget.setPointerCapture(event.pointerId)
+    const startX = event.clientX
+    const startY = event.clientY
+    const sourceLensRect = sourceLens.getBoundingClientRect()
+    const editorRect = editor.getBoundingClientRect()
+    const pageRect = pageElement.getBoundingClientRect()
+    const documentSurfaceRect =
+      pageElement.closest('.documentSurface')?.getBoundingClientRect() ?? pageRect
+    const sourceLensActionsRect = sourceLensActionsRef.current?.getBoundingClientRect()
+    const nonEditorHeight = Math.max(0, sourceLensRect.height - editorRect.height)
+    const actionRailWidth = sourceLensActionsRect?.width ?? 0
+    const actionGap = actionRailWidth > 0 ? SOURCE_LENS_ACTION_GAP_PX : 0
+    const startFrame: SourceLensResizeFrame = {
+      leftPx: sourceLensRect.left - pageRect.left,
+      topPx: sourceLensRect.top - pageRect.top,
+      widthPx: sourceLensRect.width,
+      editorHeightPx: editorRect.height
+    }
+    const bounds = {
+      leftPx: documentSurfaceRect.left - pageRect.left + SOURCE_LENS_DOCUMENT_MARGIN_PX,
+      topPx: documentSurfaceRect.top - pageRect.top + SOURCE_LENS_DOCUMENT_MARGIN_PX,
+      rightPx: documentSurfaceRect.right - pageRect.left -
+        SOURCE_LENS_DOCUMENT_MARGIN_PX - actionRailWidth - actionGap,
+      bottomPx: documentSurfaceRect.bottom - pageRect.top -
+        SOURCE_LENS_DOCUMENT_MARGIN_PX
+    }
+    const resizeTarget = event.currentTarget
+
+    const handlePointerMove = (pointerEvent: PointerEvent): void => {
+      if (pointerEvent.pointerId !== event.pointerId) return
+      setManualFrame(createSourceLensResizedFrame({
+        corner,
+        startFrame,
+        deltaX: pointerEvent.clientX - startX,
+        deltaY: pointerEvent.clientY - startY,
+        bounds,
+        nonEditorHeightPx: nonEditorHeight
+      }))
+    }
+    const finishResize = (pointerEvent: PointerEvent): void => {
+      if (pointerEvent.pointerId !== event.pointerId) return
+      resizeTarget.removeEventListener('pointermove', handlePointerMove)
+      resizeTarget.removeEventListener('pointerup', finishResize)
+      resizeTarget.removeEventListener('pointercancel', finishResize)
+      if (resizeTarget.hasPointerCapture(event.pointerId)) {
+        resizeTarget.releasePointerCapture(event.pointerId)
+      }
+    }
+
+    resizeTarget.addEventListener('pointermove', handlePointerMove)
+    resizeTarget.addEventListener('pointerup', finishResize)
+    resizeTarget.addEventListener('pointercancel', finishResize)
   }
 
   useLayoutEffect(() => {
@@ -275,6 +352,7 @@ export function SourceLensEditor({
         value={value}
         historyRequest={historyRequest}
         rowCount={sourceLensSizing.rowCount}
+        heightPx={manualFrame?.editorHeightPx}
         initialSelection={initialSelection}
         initialHistoryValue={initialHistoryValue}
         initialHistorySelection={initialHistorySelection}
@@ -289,6 +367,19 @@ export function SourceLensEditor({
         onCancel={onCancel}
         onRequestFinish={onRequestFinish}
       />
+      {(['north-west', 'north-east', 'south-west', 'south-east'] as const).map(
+        (corner) => (
+          <button
+            aria-label={t('sourceLens.resize')}
+            className="sourceLensResizeHandle"
+            data-source-lens-resize-corner={corner}
+            key={corner}
+            tabIndex={-1}
+            type="button"
+            onPointerDown={(event) => startResize(corner, event)}
+          />
+        )
+      )}
       {planningFailed ? (
         <div className="sourceLensIssue" role="status" aria-live="polite">
           {t('sourceLens.planFailed')}

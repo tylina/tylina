@@ -9,7 +9,31 @@ export const SOURCE_LENS_MAX_HEIGHT_PX = 560
 export const SOURCE_LENS_EDITOR_LINE_HEIGHT_PX = 18
 export const SOURCE_LENS_EDITOR_VERTICAL_PADDING_PX = 3
 const SOURCE_LENS_EDITOR_HEIGHT_SLACK_PX = 2
-const SOURCE_LENS_EDITOR_MIN_HEIGHT_PX = 26
+export const SOURCE_LENS_EDITOR_MIN_HEIGHT_PX = 26
+export const SOURCE_LENS_MIN_WIDTH_PX = 180
+
+export type SourceLensResizeCorner =
+  | 'north-west'
+  | 'north-east'
+  | 'south-west'
+  | 'south-east'
+
+export interface SourceLensResizedSize {
+  widthPx: number
+  editorHeightPx: number
+}
+
+export interface SourceLensResizeFrame extends SourceLensResizedSize {
+  leftPx: number
+  topPx: number
+}
+
+export interface SourceLensResizeBounds {
+  leftPx: number
+  topPx: number
+  rightPx: number
+  bottomPx: number
+}
 
 export interface SourceLensEditorLayoutInput {
   pageRect: { width: number; height: number }
@@ -151,6 +175,85 @@ export function createSourceLensEditorViewportHeight(rowCount: number): number {
       SOURCE_LENS_EDITOR_VERTICAL_PADDING_PX * 2 +
       SOURCE_LENS_EDITOR_HEIGHT_SLACK_PX
   )
+}
+
+export function createSourceLensResizedSize({
+  corner,
+  startWidthPx,
+  startEditorHeightPx,
+  deltaX,
+  deltaY,
+  maxWidthPx,
+  maxEditorHeightPx
+}: {
+  corner: SourceLensResizeCorner
+  startWidthPx: number
+  startEditorHeightPx: number
+  deltaX: number
+  deltaY: number
+  maxWidthPx: number
+  maxEditorHeightPx: number
+}): SourceLensResizedSize {
+  const horizontalDirection = corner.endsWith('west') ? -1 : 1
+  const verticalDirection = corner.startsWith('north') ? -1 : 1
+
+  return {
+    widthPx: clamp(
+      startWidthPx + deltaX * horizontalDirection,
+      Math.min(SOURCE_LENS_MIN_WIDTH_PX, maxWidthPx),
+      Math.max(1, maxWidthPx)
+    ),
+    editorHeightPx: clamp(
+      startEditorHeightPx + deltaY * verticalDirection,
+      Math.min(SOURCE_LENS_EDITOR_MIN_HEIGHT_PX, maxEditorHeightPx),
+      Math.max(1, maxEditorHeightPx)
+    )
+  }
+}
+
+export function createSourceLensResizedFrame({
+  corner,
+  startFrame,
+  deltaX,
+  deltaY,
+  bounds,
+  nonEditorHeightPx
+}: {
+  corner: SourceLensResizeCorner
+  startFrame: SourceLensResizeFrame
+  deltaX: number
+  deltaY: number
+  bounds: SourceLensResizeBounds
+  nonEditorHeightPx: number
+}): SourceLensResizeFrame {
+  const fixedRightPx = startFrame.leftPx + startFrame.widthPx
+  const fixedBottomPx = startFrame.topPx +
+    startFrame.editorHeightPx + Math.max(0, nonEditorHeightPx)
+  const maxWidthPx = corner.endsWith('west')
+    ? fixedRightPx - bounds.leftPx
+    : bounds.rightPx - startFrame.leftPx
+  const maxEditorHeightPx = corner.startsWith('north')
+    ? fixedBottomPx - bounds.topPx - Math.max(0, nonEditorHeightPx)
+    : bounds.bottomPx - startFrame.topPx - Math.max(0, nonEditorHeightPx)
+  const resized = createSourceLensResizedSize({
+    corner,
+    startWidthPx: startFrame.widthPx,
+    startEditorHeightPx: startFrame.editorHeightPx,
+    deltaX,
+    deltaY,
+    maxWidthPx,
+    maxEditorHeightPx
+  })
+
+  return {
+    leftPx: corner.endsWith('west')
+      ? fixedRightPx - resized.widthPx
+      : startFrame.leftPx,
+    topPx: corner.startsWith('north')
+      ? fixedBottomPx - nonEditorHeightPx - resized.editorHeightPx
+      : startFrame.topPx,
+    ...resized
+  }
 }
 
 function chooseSourceLensVerticalCandidate({

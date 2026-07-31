@@ -28,7 +28,8 @@ describe('Tinymist sidecar response paths', () => {
           filePath: mainFilePath,
           start: { path: mainFilePath, line: 0, column: 2, offset: 2 },
           end: { path: mainFilePath, line: 0, column: 7, offset: 7 }
-        }
+        },
+        placeholderAnchor: true
       }
     })).toEqual({
       kind: 'text',
@@ -41,7 +42,8 @@ describe('Tinymist sidecar response paths', () => {
         filePath: mainFilePath,
         start: { path: mainFilePath, line: 0, column: 2, offset: 2 },
         end: { path: mainFilePath, line: 0, column: 7, offset: 7 }
-      }
+      },
+      placeholderAnchor: true
     })
   })
 

@@ -83,6 +83,33 @@ test('preserves provider-planned adjacent text boundaries through the real sidec
       }]
     })
 
+    const emptyBlockSource = '#rect[]\n'
+    const emptyBlockWorkspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: { [mainFilePath]: emptyBlockSource }
+    })
+    const emptyBlockTarget = await client.documentTargetForSourceOffset({
+      workspace: emptyBlockWorkspace,
+      filePath: mainFilePath,
+      offset: '#rect['.length,
+      context: {
+        selectedStartOffset: '#rect[]'.length,
+        selectedEndOffset: '#rect[]'.length,
+        originStartOffset: '#rect[]'.length,
+        originEndOffset: '#rect[]'.length,
+        direction: 'left'
+      }
+    })
+    expect(emptyBlockTarget).toMatchObject({
+      kind: 'text',
+      placeholderAnchor: true,
+      range: {
+        start: { offset: '#rect['.length },
+        end: { offset: '#rect['.length }
+      }
+    })
+
     const insertedSource = `${originalSource}中`
     const insertedWorkspace = createWorkspaceState({
       rootPath: '/workspace',

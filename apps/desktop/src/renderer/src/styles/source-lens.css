@@ -112,6 +112,41 @@
   background: transparent;
 }
 
+.sourceLensResizeHandle {
+  position: absolute;
+  z-index: 2;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  touch-action: none;
+}
+
+.sourceLensResizeHandle[data-source-lens-resize-corner='north-west'] {
+  top: -5px;
+  left: -5px;
+  cursor: nwse-resize;
+}
+
+.sourceLensResizeHandle[data-source-lens-resize-corner='north-east'] {
+  top: -5px;
+  right: -5px;
+  cursor: nesw-resize;
+}
+
+.sourceLensResizeHandle[data-source-lens-resize-corner='south-west'] {
+  bottom: -5px;
+  left: -5px;
+  cursor: nesw-resize;
+}
+
+.sourceLensResizeHandle[data-source-lens-resize-corner='south-east'] {
+  right: -5px;
+  bottom: -5px;
+  cursor: nwse-resize;
+}
+
 .sourceLensIssue {
   max-width: 44ch;
   color: var(--tylina-danger);

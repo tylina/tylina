@@ -531,6 +531,9 @@ pub struct DocumentTarget {
     pub inline_markups: Vec<DocumentInlineMarkup>,
     #[serde(skip_serializing_if = "is_false")]
     pub open_ended: bool,
+    /// This semantic text slot has no canonical glyph and needs a preview-only caret anchor.
+    #[serde(skip_serializing_if = "is_false")]
+    pub placeholder_anchor: bool,
     #[serde(skip_serializing_if = "is_false")]
     pub text_input_planning: bool,
 }

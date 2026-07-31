@@ -577,6 +577,7 @@ export function convertDocumentTargetResponse(
         }
       : {}),
     ...(target.openEnded ? { openEnded: true } : {}),
+    ...(target.placeholderAnchor ? { placeholderAnchor: true } : {}),
     ...(target.textInputPlanning ? { textInputPlanning: true } : {})
   }
 }

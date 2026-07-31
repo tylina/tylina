@@ -77,6 +77,7 @@ pub(crate) fn document_inline_markup_deletion_boundary_target(
             text_edit_range: None,
             inline_markups: document_inline_markups_for_node(source, file_path, &markup_node)?,
             open_ended: false,
+            placeholder_anchor: false,
             text_input_planning: false,
         }));
     }
@@ -97,6 +98,7 @@ pub(crate) fn document_inline_markup_deletion_boundary_target(
         text_edit_range: None,
         inline_markups: document_inline_markups_for_node(source, file_path, &markup_node)?,
         open_ended: false,
+        placeholder_anchor: false,
         text_input_planning: true,
     }))
 }
@@ -227,6 +229,7 @@ pub(crate) fn document_inline_markup_navigation_boundary_target(
         text_edit_range: None,
         inline_markups: document_inline_markups_for_node(source, file_path, &target_node)?,
         open_ended: false,
+        placeholder_anchor: false,
         text_input_planning: false,
     }))
 }
@@ -283,6 +286,7 @@ pub(crate) fn document_inline_markup_selection_target(
         text_edit_range: None,
         inline_markups: document_inline_markups_for_node(source, file_path, &target_node)?,
         open_ended: false,
+        placeholder_anchor: false,
         text_input_planning: false,
     }))
 }
@@ -311,6 +315,7 @@ pub(crate) fn document_inline_markup_text_entry_target_at_offset(
         text_edit_range: None,
         inline_markups: document_inline_markups_for_node(source, file_path, &target_node)?,
         open_ended: false,
+        placeholder_anchor: false,
         text_input_planning: false,
     }))
 }

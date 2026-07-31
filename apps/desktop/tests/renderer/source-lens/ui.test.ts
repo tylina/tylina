@@ -2,6 +2,8 @@ import { describe, expect, test } from 'vitest'
 
 import {
   createSourceLensEditorLayout,
+  createSourceLensResizedFrame,
+  createSourceLensResizedSize,
   createSourceLensEditorSizing,
   createSourceLensEditorViewportHeight
 } from '../../../src/renderer/src/source-lens/layout'
@@ -247,5 +249,110 @@ describe('source lens editor layout', () => {
 
     expect(sizing.rowCount).toBeGreaterThan(1)
     expect(sizing.size).toBe('block')
+  })
+
+  test.each([
+    ['north-west', -40, -30],
+    ['north-east', 40, -30],
+    ['south-west', -40, 30],
+    ['south-east', 40, 30]
+  ] as const)('resizes outward from the %s corner', (corner, deltaX, deltaY) => {
+    expect(createSourceLensResizedSize({
+      corner,
+      startWidthPx: 240,
+      startEditorHeightPx: 80,
+      deltaX,
+      deltaY,
+      maxWidthPx: 500,
+      maxEditorHeightPx: 300
+    })).toEqual({
+      widthPx: 280,
+      editorHeightPx: 110
+    })
+  })
+
+  test('clamps a manually resized lens to its viewport limits', () => {
+    expect(createSourceLensResizedSize({
+      corner: 'south-east',
+      startWidthPx: 240,
+      startEditorHeightPx: 80,
+      deltaX: 1000,
+      deltaY: 1000,
+      maxWidthPx: 420,
+      maxEditorHeightPx: 260
+    })).toEqual({
+      widthPx: 420,
+      editorHeightPx: 260
+    })
+  })
+
+  test.each([
+    ['north-west', -40, -30, 100, 70],
+    ['north-east', 40, -30, 140, 70],
+    ['south-west', -40, 30, 100, 100],
+    ['south-east', 40, 30, 140, 100]
+  ] as const)(
+    'keeps the opposite corner fixed while resizing from %s',
+    (corner, deltaX, deltaY, expectedLeft, expectedTop) => {
+      const frame = createSourceLensResizedFrame({
+        corner,
+        startFrame: {
+          leftPx: 140,
+          topPx: 100,
+          widthPx: 240,
+          editorHeightPx: 80
+        },
+        deltaX,
+        deltaY,
+        bounds: {
+          leftPx: 20,
+          topPx: 20,
+          rightPx: 600,
+          bottomPx: 500
+        },
+        nonEditorHeightPx: 20
+      })
+
+      expect(frame).toEqual({
+        leftPx: expectedLeft,
+        topPx: expectedTop,
+        widthPx: 280,
+        editorHeightPx: 110
+      })
+      if (corner.endsWith('west')) {
+        expect(frame.leftPx + frame.widthPx).toBe(380)
+      }
+      if (corner.startsWith('north')) {
+        expect(frame.topPx + frame.editorHeightPx).toBe(180)
+      }
+    }
+  )
+
+  test('clamps a north-west resize to the visible viewport while preserving fixed edges', () => {
+    const frame = createSourceLensResizedFrame({
+      corner: 'north-west',
+      startFrame: {
+        leftPx: 140,
+        topPx: 100,
+        widthPx: 240,
+        editorHeightPx: 80
+      },
+      deltaX: -1000,
+      deltaY: -1000,
+      bounds: {
+        leftPx: 20,
+        topPx: 30,
+        rightPx: 600,
+        bottomPx: 500
+      },
+      nonEditorHeightPx: 20
+    })
+
+    expect(frame).toEqual({
+      leftPx: 20,
+      topPx: 30,
+      widthPx: 360,
+      editorHeightPx: 150
+    })
   })
 })

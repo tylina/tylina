@@ -459,6 +459,8 @@ export interface DocumentTarget {
   /** Enclosing inline markup, ordered from the innermost node to the outermost node. */
   inlineMarkups?: DocumentInlineMarkup[]
   openEnded?: boolean
+  /** This semantic text slot needs a preview-only caret anchor because it has no glyph. */
+  placeholderAnchor?: boolean
   /** The provider must plan the first plain-text insertion at this caret boundary. */
   textInputPlanning?: boolean
 }
