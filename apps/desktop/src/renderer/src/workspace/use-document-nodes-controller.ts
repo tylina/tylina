@@ -29,7 +29,9 @@ import {
   canPreviewDocumentNode,
   useDocumentNodeHoverPreview
 } from './use-document-node-hover-preview'
-import { applyDocumentNodePlan } from './document-node-plan'
+import {
+  validateDocumentSourceCommandCandidate
+} from '../editor/source-repository/document-source-candidate'
 import { hasTransientDocumentNodeEditing } from './document-node-action-state'
 import {
   type DocumentNodeHierarchyRequest,
@@ -44,6 +46,7 @@ type DocumentNodesControllerApi = Pick<
   | 'prepareDocumentNodeMove'
   | 'prepareSourceCommand'
   | 'renderedSelectionBoxesForSourceRange'
+  | 'validateWorkspace'
 >
 
 export interface DocumentNodeMoveRequest {
@@ -312,10 +315,31 @@ export function useDocumentNodesController({
           allowedPreviewSessionId
         )
       ) return { status: 'stale' }
-      const nextSource = applyDocumentNodePlan(source, plan)
-      if (nextSource === null) {
+      const candidate = await validateDocumentSourceCommandCandidate({
+        provider: api,
+        workspace,
+        filePath: request.filePath,
+        expectedSource: source,
+        plan
+      })
+      if (!candidate) {
         return { status: 'failed', detail: 'Tinymist returned an invalid node move' }
       }
+      const validated = editorStateRef.current
+      const validatedSnapshot = repository.getSnapshot()
+      if (
+        sourceRepository() !== repository ||
+        validatedSnapshot.id !== snapshot.id ||
+        validatedSnapshot.revision !== snapshot.revision ||
+        validatedSnapshot.files.get(request.filePath)?.version !== file.version ||
+        hasTransientDocumentNodeEditing(
+          validated,
+          repository,
+          hasActiveSourceLens,
+          allowedPreviewSessionId
+        )
+      ) return { status: 'stale' }
+      const nextSource = candidate.source
       const selectedSourceRange = createSourceRangeForSelection({
         source: nextSource,
         mainFilePath: request.filePath,
@@ -686,10 +710,26 @@ export function useDocumentNodesController({
         hasTransientDocumentNodeEditing(current, repository, hasActiveSourceLens)
       ) return { status: 'stale' }
 
-      const nextSource = applyDocumentNodePlan(source, plan)
-      if (nextSource === null) {
+      const candidate = await validateDocumentSourceCommandCandidate({
+        provider: api,
+        workspace: projectWorkspaceSourceSnapshot(state, snapshot).workspace,
+        filePath: request.filePath,
+        expectedSource: source,
+        plan
+      })
+      if (!candidate) {
         return { status: 'failed', detail: 'Tinymist returned an invalid node insertion' }
       }
+      const nextSource = candidate.source
+      const validated = editorStateRef.current
+      const validatedSnapshot = repository.getSnapshot()
+      if (
+        sourceRepository() !== repository ||
+        validatedSnapshot.id !== snapshot.id ||
+        validatedSnapshot.revision !== snapshot.revision ||
+        validatedSnapshot.files.get(request.filePath)?.version !== file.version ||
+        hasTransientDocumentNodeEditing(validated, repository, hasActiveSourceLens)
+      ) return { status: 'stale' }
       const selectedSourceRange = createSourceRangeForSelection({
         source: nextSource,
         mainFilePath: request.filePath,
@@ -813,10 +853,26 @@ export function useDocumentNodesController({
         hasTransientDocumentNodeEditing(current, repository, hasActiveSourceLens)
       ) return { status: 'stale' }
 
-      const nextSource = applyDocumentNodePlan(source, plan)
-      if (nextSource === null) {
+      const candidate = await validateDocumentSourceCommandCandidate({
+        provider: api,
+        workspace: projectWorkspaceSourceSnapshot(state, snapshot).workspace,
+        filePath: request.filePath,
+        expectedSource: source,
+        plan
+      })
+      if (!candidate) {
         return { status: 'failed', detail: 'Tinymist returned an invalid node duplicate' }
       }
+      const nextSource = candidate.source
+      const validated = editorStateRef.current
+      const validatedSnapshot = repository.getSnapshot()
+      if (
+        sourceRepository() !== repository ||
+        validatedSnapshot.id !== snapshot.id ||
+        validatedSnapshot.revision !== snapshot.revision ||
+        validatedSnapshot.files.get(request.filePath)?.version !== file.version ||
+        hasTransientDocumentNodeEditing(validated, repository, hasActiveSourceLens)
+      ) return { status: 'stale' }
       const selectedSourceRange = createSourceRangeForSelection({
         source: nextSource,
         mainFilePath: request.filePath,

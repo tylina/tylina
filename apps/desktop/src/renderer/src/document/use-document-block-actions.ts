@@ -10,6 +10,9 @@ import type { DocumentContextChromeTarget } from './use-document-context-chrome'
 import type { EditorState } from '../editor/state'
 import { createSourceSelectionForRange } from '../editor/state'
 import type { DocumentSourceCommands } from '../editor/source-repository/document-source-commands'
+import {
+  validateDocumentSourceCommandCandidate
+} from '../editor/source-repository/document-source-candidate'
 import type { MonacoWorkspaceSourceRepository } from '../editor/source-repository/monaco-workspace-source-repository'
 import { executeSourceCommandAtRange } from '../editor/source-command'
 import type { QuickInsertInvocation } from '../quick-insert/model'
@@ -41,7 +44,7 @@ export function useDocumentBlockActions({
 }: {
   api: Pick<
     TylinaApi['documentIntelligence'],
-    'documentNodes' | 'prepareSourceCommand'
+    'documentNodes' | 'prepareSourceCommand' | 'validateWorkspace'
   > | undefined
   state: EditorState
   stateRef: RefObject<EditorState>
@@ -266,6 +269,7 @@ function captureBlockTarget({
   return {
     filePath,
     source,
+    workspace: state.workspace,
     selection,
     text: source.slice(selection.start, selection.end)
   }
@@ -279,7 +283,10 @@ async function applyBlockCommand({
   command,
   pendingQuickInsertRef
 }: {
-  api: Pick<TylinaApi['documentIntelligence'], 'prepareSourceCommand'> | undefined
+  api: Pick<
+    TylinaApi['documentIntelligence'],
+    'prepareSourceCommand' | 'validateWorkspace'
+  > | undefined
   target: DocumentContextChromeTarget
   captured: NonNullable<ReturnType<typeof captureBlockTarget>>
   documentCommands: DocumentSourceCommands
@@ -294,6 +301,14 @@ async function applyBlockCommand({
     command
   })
   if (!plan) return
+  const candidate = await validateDocumentSourceCommandCandidate({
+    provider: api,
+    workspace: captured.workspace,
+    filePath: captured.filePath,
+    expectedSource: captured.source,
+    plan
+  })
+  if (!candidate) return
   const result = documentCommands.applySourceCommandPlanAtCapturedRange({
     filePath: captured.filePath,
     expectedSource: captured.source,

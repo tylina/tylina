@@ -1,9 +1,15 @@
 use std::ops::Range;
 
-use typst::syntax::{LinkedNode, Side, Source, SyntaxKind};
+use typst::syntax::{LinkedNode, Side, Source, SyntaxKind, ast, ast::AstNode};
 
 use super::{ancestor_of_kind, single_edit_plan};
-use crate::SourceCommandPlan;
+use crate::{SourceCommandPlan, typst_string::escape_typst_string_contents};
+
+struct StyleRanges {
+    wrapper: Range<usize>,
+    content: Range<usize>,
+    decoded_content: Option<String>,
+}
 
 #[derive(Clone, Copy)]
 pub(super) enum PairedStyle {
@@ -34,11 +40,13 @@ pub(super) fn toggle_paired_style(
 ) -> Option<SourceCommandPlan> {
     let parsed = Source::detached(source);
     let root = LinkedNode::new(parsed.root());
-    if let Some((wrapper, content)) = enclosing_style_range(&root, &selection, style) {
-        let replacement = source[content.clone()].to_owned();
-        let selection_start = wrapper.start;
+    if let Some(ranges) = enclosing_style_range(&root, &selection, style) {
+        let replacement = ranges
+            .decoded_content
+            .unwrap_or_else(|| source[ranges.content].to_owned());
+        let selection_start = ranges.wrapper.start;
         return Some(single_edit_plan(
-            wrapper,
+            ranges.wrapper,
             replacement.clone(),
             selection_start,
             selection_start + replacement.len(),
@@ -53,16 +61,22 @@ pub(super) fn toggle_paired_style(
         selected
     };
     let mut replacement = format!("{open}{placeholder}{close}");
-    if let PairedStyle::Syntax {
-        kind,
-        fallback_function,
-        ..
-    } = style
-        && !creates_exact_syntax_wrapper(source, &selection, &replacement, kind)
-    {
-        open = format!("#{fallback_function}[");
-        close = "]".into();
-        replacement = format!("{open}{placeholder}{close}");
+    match style {
+        PairedStyle::Syntax {
+            kind,
+            fallback_function,
+            ..
+        } if !creates_exact_syntax_wrapper(source, &selection, &replacement, kind) => {
+            open = format!("#{fallback_function}[");
+            close = "]".into();
+            replacement = format!("{open}{placeholder}{close}");
+        }
+        PairedStyle::Raw if raw_content_requires_function(placeholder) => {
+            open = "#raw(\"".into();
+            close = "\")".into();
+            replacement = format!("{open}{}{close}", escape_typst_string_contents(placeholder));
+        }
+        _ => {}
     }
     let (selection_start, selection_end) = if selection.is_empty() {
         let start = selection.start + open.len();
@@ -103,7 +117,7 @@ fn enclosing_style_range(
     root: &LinkedNode,
     selection: &Range<usize>,
     style: PairedStyle,
-) -> Option<(Range<usize>, Range<usize>)> {
+) -> Option<StyleRanges> {
     let probe = if selection.start < selection.end {
         selection.end.saturating_sub(1)
     } else {
@@ -114,21 +128,17 @@ fn enclosing_style_range(
         .or_else(|| root.leaf_at(probe, Side::Before))?;
     let mut current = Some(leaf);
     while let Some(node) = current {
-        if let Some((wrapper, content)) = style_ranges(root, &node, style)
-            && (selection == &wrapper || selection == &content)
+        if let Some(ranges) = style_ranges(root, &node, style)
+            && (selection == &ranges.wrapper || selection == &ranges.content)
         {
-            return Some((wrapper, content));
+            return Some(ranges);
         }
         current = node.parent().cloned();
     }
     None
 }
 
-fn style_ranges(
-    root: &LinkedNode,
-    node: &LinkedNode,
-    style: PairedStyle,
-) -> Option<(Range<usize>, Range<usize>)> {
+fn style_ranges(root: &LinkedNode, node: &LinkedNode, style: PairedStyle) -> Option<StyleRanges> {
     match style {
         PairedStyle::Syntax {
             kind,
@@ -140,7 +150,7 @@ fn style_ranges(
                     .children()
                     .find(|child| child.kind() == SyntaxKind::Markup)?
                     .range();
-                Some((node.range(), content))
+                Some(source_backed_style_ranges(node.range(), content))
             } else if node.kind() == SyntaxKind::FuncCall {
                 function_style_ranges(root, node, fallback_function)
             } else {
@@ -156,7 +166,13 @@ fn style_ranges(
             if open.len() != 1 || close.len() != 1 {
                 return None;
             }
-            Some((node.range(), open.range().end..close.range().start))
+            Some(source_backed_style_ranges(
+                node.range(),
+                open.range().end..close.range().start,
+            ))
+        }
+        PairedStyle::Raw if node.kind() == SyntaxKind::FuncCall => {
+            raw_function_style_ranges(root, node)
         }
         PairedStyle::Function(name) if node.kind() == SyntaxKind::FuncCall => {
             function_style_ranges(root, node, name)
@@ -165,11 +181,7 @@ fn style_ranges(
     }
 }
 
-fn function_style_ranges(
-    root: &LinkedNode,
-    call: &LinkedNode,
-    name: &str,
-) -> Option<(Range<usize>, Range<usize>)> {
+fn function_style_ranges(root: &LinkedNode, call: &LinkedNode, name: &str) -> Option<StyleRanges> {
     let callee = call
         .children()
         .find(|child| child.kind() == SyntaxKind::Ident)?;
@@ -187,7 +199,55 @@ fn function_style_ranges(
     if hash.kind() != SyntaxKind::Hash || hash.range().end != call.range().start {
         return None;
     }
-    Some((hash.range().start..call.range().end, body.range()))
+    Some(source_backed_style_ranges(
+        hash.range().start..call.range().end,
+        body.range(),
+    ))
+}
+
+fn raw_function_style_ranges(root: &LinkedNode, call_node: &LinkedNode) -> Option<StyleRanges> {
+    let call = call_node.get().cast::<ast::FuncCall>()?;
+    let ast::Expr::Ident(callee) = call.callee() else {
+        return None;
+    };
+    if callee.as_str() != "raw" {
+        return None;
+    }
+    let mut arguments = call.args().items();
+    let ast::Arg::Pos(ast::Expr::Str(value)) = arguments.next()? else {
+        return None;
+    };
+    if arguments.next().is_some() {
+        return None;
+    }
+    let value_node = call_node.find(value.span())?;
+    let value_range = value_node.range();
+    if value_range.len() < 2 {
+        return None;
+    }
+    let hash = root.leaf_at(call_node.range().start, Side::Before)?;
+    if hash.kind() != SyntaxKind::Hash || hash.range().end != call_node.range().start {
+        return None;
+    }
+    Some(StyleRanges {
+        wrapper: hash.range().start..call_node.range().end,
+        content: value_range.start + 1..value_range.end - 1,
+        decoded_content: Some(value.get().to_string()),
+    })
+}
+
+fn source_backed_style_ranges(wrapper: Range<usize>, content: Range<usize>) -> StyleRanges {
+    StyleRanges {
+        wrapper,
+        content,
+        decoded_content: None,
+    }
+}
+
+fn raw_content_requires_function(content: &str) -> bool {
+    content
+        .chars()
+        .any(|character| character == '`' || matches!(character, '\r' | '\n'))
 }
 
 fn find_child_of_kind<'a>(node: &LinkedNode<'a>, kind: SyntaxKind) -> Option<LinkedNode<'a>> {

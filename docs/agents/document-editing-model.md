@@ -18,7 +18,7 @@ Document 编辑维护以下边界:
 - successful preview: 最近一次成功编译且带 revision/generation 的 artifact；
 - history: stable Monaco model/undo service 同步记录已接受的 source/resource action。
 
-折叠 text caret 的普通 Document 输入与 Enter 一旦接受就同步写 canonical source/history，
+折叠 text caret 的普通 Document 输入一旦接受就同步写 canonical source/history，
 编译失败不能回滚。
 非折叠 text selection 的 printable input、IME commit 与 cut，
 以及 provider 规划后的 Document paste，先在 exact candidate workspace 中校验。
@@ -33,7 +33,14 @@ provider 再对 exact 已输入 candidate 返回非渲染边界计划，并作�
 不能等待、丢失、重排或因连续相同字符取消计划。
 普通 text target 不声明该能力，也不发起额外 provider 请求。
 Renderer 不能按句点、函数名、括号或输入字符自行判断这类边界。
-普通 text caret 默认把 Enter 作为一次原子 `\n\n` edit；
+普通 text caret 的段落 Enter 不先写入可能破坏所在 AST 的 `\n\n`。
+它同步写入 Typst 原生且可编译的 `~`，作为 source-backed pending paragraph break；
+该字符属于 canonical source，不是 DOM 投影、placeholder 或隐藏 marker。
+Provider 捕获这个 exact range，并在同一 history group 中把它收口为普通 `\n\n`、
+list/enum/term continuation，或 term label split。
+pending 期间的后续输入按该 range 之后的真实 source 顺序 rebase；
+provider 失败或最终 candidate 无法通过 workspace validation 时保留可编译的 pending source，
+不能提交未经验证的换行结构。
 Shift+Enter 写入一个 `\` 与随后换行组成的 Typst `Line Break`；
 持久化偏好可以把 Enter 改为 `\n`。
 Source、Lens、Prefix 与 provider-owned progressive input 保留各自的 Enter 语义。
@@ -44,6 +51,14 @@ Backspace 把该节点起点到 caret 的 exact text range 作为一次删除；
 Document 删除、非折叠 text replacement 与 provider 规划后的 paste，
 先对 exact candidate workspace 做一次不更新 preview 的 draft compile；
 只有成功才接受为 canonical source/history，失败则保留原 source 并进入 Lens。
+异步 provider 规划并会改写现有 Document 结构的命令同样先 materialize 完整 plan，
+再校验 exact candidate workspace。
+这包括 style/block/link command、paragraph/list continuation、open-ended expression exit、
+Document reuse、function argument removal 与 Node move/insert/duplicate/hierarchy change。
+Provider 对 progressive marker 或 text-boundary 的最终收口也必须校验完整 candidate workspace；
+失败时保留已经同步写入且可编译的 escaped/pending source。
+校验等待期间 source revision、exact range 或 editing owner 变化时丢弃结果，不能改投新 selection。
+Source、Prefix 与 Lens 的自由源码编辑不套用 Document command gate。
 删除 target 的有效性绑定 compile input key、source revision 与 exact selection；
 相同 source revision 的成功 preview render 可以推进 render generation，不能因此丢弃 pending 删除。
 Transient draft 可以实时编译和更新 preview，但不能自动进入 history。
@@ -101,7 +116,10 @@ workspace switch 和正常 application close 必须保留当前窗口。
 
 Preview 编译调度是 single-flight 的“一个 active request + 一个 latest pending request”，不是基于时间的 debounce。
 active compile 期间到达的每次普通输入与其它 source edit 都必须立即、按顺序进入 canonical source/history；只有待编译快照可以被更新为最新 revision。
-Document Backspace/Delete intent 另行按输入顺序串行校验各自的 exact candidate，不能跳过、重排或拿较新的 selection 替代旧 intent。
+Document Backspace/Delete intent 另行按输入顺序串行校验各自的 exact candidate，
+不能跳过、重排或拿较新的 selection 替代旧 intent。
+每个 intent 只能 settle 一次；重复 callback 无效，同步异常也必须异步交棒给下一个 intent，
+不能在当前 command stack 内重入后续状态转换。
 等待 compile/remap 时必须保留同一个平台输入会话；last-known caret placement 只用于承接输入，不能用于 hit test、target classification 或 edit range。
 
 编译失败时保留最近成功 preview。旧 preview 不能对当前失败 source 执行 source mapping。
@@ -232,8 +250,9 @@ renderer 把节点行顶部和底部映射为 before/after，中部才映射为 
 Sibling-only target 使用上下半区；inside-only target 使用整行。
 拖动进入新的有效 sibling 候选时，renderer 只保留一个 active provider plan
 与最后一个 pending 候选；
-中间 drag-over intent 必须合并，不能并发轰炸 sidecar。plan 先应用到 preview-only source snapshot，
-用真实 Typst 编译更新 Document；canonical source、Monaco 和 history 在 drop 前不变。
+中间 drag-over intent 必须合并，不能并发轰炸 sidecar。
+plan 先 materialize 为完整 candidate workspace；validation 成功后才允许进入 preview-only source snapshot。
+preview 再用真实 Typst 编译更新 Document；canonical source、Monaco 和 history 在 drop 前不变。
 指针进入节点树上下边缘区时，renderer 在 animation frame 中连续调整该树的 scroll position；
 不能等待 hover timer，也不能因此新增 provider 请求。
 指针回到中间、离开树、drop、drag end、unmount 或 source node identity 更新时停止该循环。
@@ -249,7 +268,8 @@ Document 为新 caret 使用 preview-only placeholder，
 caret 必须位于上下两个真实 Paragraph Break 之间；后续文字输入仍是独立段落。
 “复制到下方”向 provider 提交同 revision 的 opaque node identity。
 Provider 必须在原 syntax container 中重新确认节点与 sibling separator，
-返回选中新副本的一次 source plan；renderer 不能复制 preview 或自行拼接源码。
+返回选中新副本的一次 source plan；insert、duplicate 与 hierarchy plan 都必须先通过完整
+candidate workspace validation，renderer 不能复制 preview 或自行拼接源码。
 节点右键菜单与行末“更多”入口共享同一操作模型。
 键盘打开菜单时聚焦首个可用操作；Escape 关闭后恢复原节点焦点。
 “复制节点源码”只读取同 file/revision 下 exact range 对应的 canonical source slice；
@@ -571,6 +591,8 @@ source-backed segment，可以拥有 caret、selection、Backspace、Delete、Co
 额外的 Typst 排版控制 delimiter 不可成为 caret 或 selection stop。
 Selection 不能切开一个 marker segment；恰好选中完整 content 时规范化为完整 pair。
 Strong/emph 的 style toggle 只作用于 provider 确认的同一 pair。
+Provider plan 只有在完整 candidate workspace 校验成功后才能提交；
+失败时 source、selection 与 marker 编辑态不变。
 Inline raw content 仍是可直接点击、移动和输入的 text editing slot。
 
 Collapsed caret 输入 `*`、`_` 或 inline backtick 时先以同步 source action 写入安全转义，
@@ -782,8 +804,9 @@ Escape 取消尚未执行的队列 intent 或 pending Lens activation。
 非折叠 text selection 的 Shift+Enter 使用 selection replacement gate；
 校验成功才把整个 selection 原子替换为 Typst Line Break，失败则进入 Lens。
 Source 与 Prefix 先执行 Monaco 原生换行和缩进；
-Document 先按偏好提交换行。默认段落 Enter 提交的 exact `\n\n` range 由 provider 用真实 Typst AST
-确认 list/enum/term 上下文，再收口为单换行、缩进和下一项 marker。
+Document 的默认段落 Enter 先同步提交可编译的 source-backed `~`；
+provider 用真实 Typst AST 把该 exact pending range 收口为 `\n\n`，
+或根据 list/enum/term 上下文生成单换行、缩进和下一项 marker。
 若 exact caret 位于 provider 确认的 strong/emph/inline raw content range，
 普通 Enter 在同一 edit 中先按 inner-to-outer 顺序闭合当前内容，
 写入段落分隔，再按 outer-to-inner 顺序重开相同标记。

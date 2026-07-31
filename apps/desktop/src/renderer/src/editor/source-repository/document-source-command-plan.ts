@@ -13,6 +13,8 @@ export function applySourceCommandEdits(
   let previousStart = source.length + 1
   for (const edit of edits) {
     if (
+      !Number.isSafeInteger(edit.startOffset) ||
+      !Number.isSafeInteger(edit.endOffset) ||
       edit.startOffset < 0 ||
       edit.endOffset < edit.startOffset ||
       edit.endOffset > source.length ||
@@ -27,6 +29,8 @@ export function applySourceCommandEdits(
     previousStart = edit.startOffset
   }
   if (
+    !Number.isSafeInteger(plan.selectionStartOffset) ||
+    !Number.isSafeInteger(plan.selectionEndOffset) ||
     plan.selectionStartOffset < 0 ||
     plan.selectionEndOffset < plan.selectionStartOffset ||
     plan.selectionEndOffset > nextSource.length

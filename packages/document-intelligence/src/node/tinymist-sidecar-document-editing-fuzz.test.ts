@@ -16,6 +16,7 @@ import { createTinymistSidecarClient } from './tinymist-sidecar-provider'
 
 const repoRootPath = fileURLToPath(new URL('../../../../', import.meta.url))
 const mainFilePath = '/workspace/main.typ'
+const pendingParagraphBreakSource = '~'
 const initialSource = [
   '#set page(width: 320pt, height: 480pt)',
   '',
@@ -42,24 +43,61 @@ test('keeps deterministic mixed Document edits compilable', async () => {
   })
 
   try {
-    for (const seed of [0x51f15e, 0xc0dec0de, 0x7a11a]) {
+    for (const seed of [
+      0x51f15e,
+      0xc0dec0de,
+      0x7a11a,
+      0x1ee7c0de,
+      0x5e1ec710,
+      0xbadc0ffe
+    ]) {
       let state = {
         source: initialSource,
         caret: initialSource.indexOf('bold') + 2
       }
       const random = xorshift32(seed)
-      await expectValid(client, state.source, seed, -1)
+      const trace: string[] = []
+      await expectValid(client, state.source, seed, -1, trace)
 
-      for (let step = 0; step < 36; step += 1) {
-        const roll = random() % 10
-        if (roll < 6) {
-          state = await insertRandomText(client, state, random)
-        } else if (roll < 9) {
-          state = await deleteBackward(client, state)
-        } else {
-          state = await deleteNearbySelection(client, state, random)
+      for (let step = 0; step < 72; step += 1) {
+        if (random() % 5 === 0) {
+          const previousCaret = state.caret
+          state = await moveToRandomTextCaret(client, state, random)
+          if (state.caret !== previousCaret) {
+            trace.push(`${step}.move ${previousCaret}->${state.caret}`)
+          }
         }
-        await expectValid(client, state.source, seed, step)
+
+        const before = state
+        const roll = random() % 16
+        let operation: string
+        if (roll < 7) {
+          state = await insertRandomText(client, state, random)
+          operation = 'insert'
+        } else if (roll < 10) {
+          state = await deleteAdjacent(client, state, 'left')
+          operation = 'backspace'
+        } else if (roll < 12) {
+          state = await deleteAdjacent(client, state, 'right')
+          operation = 'delete'
+        } else if (roll === 12) {
+          state = await deleteNearbySelection(client, state, random)
+          operation = 'selection-delete'
+        } else if (roll === 13) {
+          state = await replaceNearbyText(client, state, random)
+          operation = 'selection-replace'
+        } else if (roll === 14) {
+          state = await toggleNearbyStyle(client, state, random)
+          operation = 'style-toggle'
+        } else {
+          state = await insertParagraphBreak(client, state)
+          operation = 'enter'
+        }
+        trace.push(
+          `${step}.${operation} caret ${before.caret}->${state.caret} ` +
+          `length ${before.source.length}->${state.source.length}`
+        )
+        await expectValid(client, state.source, seed, step, trace)
       }
     }
   } finally {
@@ -88,9 +126,10 @@ async function insertRandomText(
     '*x*',
     '_文_',
     '`code`',
-    '\n\n'
+    '😀'
   ][random() % 16]!
   const target = await pointTarget(client, state)
+  if (target?.kind !== 'text') return state
   const inlineRaw = inlineRawAtCaret(target, state.caret)
   if (inlineRaw) {
     if (!typedText.includes('`') && !/[\r\n]/u.test(typedText)) {
@@ -113,21 +152,25 @@ async function insertRandomText(
     })
     return applyPlan(state, rawStart, rawEnd, plan)
   }
-  if (typedText === '\n\n') {
-    const plan = createDocumentInlineMarkupBreakPlan({
-      source: state.source,
-      filePath: mainFilePath,
-      offset: state.caret,
-      inlineMarkups: target?.inlineMarkups ?? [],
-      breakText: '\n\n'
-    })
-    if (plan) return applyCommandPlan(state, plan)
-  }
-
   const progressiveKind = progressiveKindForTypedText(typedText)
   const safeText = encodeDocumentLiteralInput(typedText)
   const safeState = insertAtCaret(state, safeText)
-  if (!progressiveKind) return safeState
+  if (!progressiveKind) {
+    if (!target?.textInputPlanning) return safeState
+    const plan = await client.prepareSourceEdit({
+      workspace: workspaceFor(safeState.source),
+      filePath: mainFilePath,
+      startOffset: state.caret,
+      endOffset: state.caret + safeText.length,
+      replacement: safeText
+    })
+    return applyPlan(
+      safeState,
+      state.caret,
+      state.caret + safeText.length,
+      plan
+    )
+  }
   const plan = await client.prepareSourceEdit({
     workspace: workspaceFor(safeState.source),
     filePath: mainFilePath,
@@ -142,12 +185,20 @@ async function insertRandomText(
   return applyPlan(safeState, state.caret, state.caret + safeText.length, plan)
 }
 
-async function deleteBackward(
+async function deleteAdjacent(
   client: ReturnType<typeof createTinymistSidecarClient>,
-  state: EditingState
+  state: EditingState,
+  direction: 'left' | 'right'
 ): Promise<EditingState> {
-  if (state.caret === 0) return state
-  const probe = previousCodePointOffset(state.source, state.caret)
+  if (
+    (direction === 'left' && state.caret === 0) ||
+    (direction === 'right' && state.caret === state.source.length)
+  ) {
+    return state
+  }
+  const probe = direction === 'left'
+    ? previousCodePointOffset(state.source, state.caret)
+    : nextCodePointOffset(state.source, state.caret)
   const target = await client.documentTargetForSourceOffset({
     workspace: workspaceFor(state.source),
     filePath: mainFilePath,
@@ -157,14 +208,14 @@ async function deleteBackward(
       selectedEndOffset: state.caret,
       originStartOffset: null,
       originEndOffset: null,
-      direction: 'left',
+      direction,
       intent: 'delete'
     }
   })
   const markerRange = inlineMarkupMarkerRangeForDeletion(
     target,
-    probe,
-    state.caret
+    Math.min(probe, state.caret),
+    Math.max(probe, state.caret)
   )
   if (markerRange) {
     const plan = await client.prepareSourceEdit({
@@ -174,19 +225,21 @@ async function deleteBackward(
       endOffset: markerRange.end.offset,
       replacement: ''
     })
-    return applyPlan(
+    const candidate = applyPlan(
       state,
       markerRange.start.offset,
       markerRange.end.offset,
       plan
     )
+    return keepCandidateIfValid(client, state, candidate)
   }
 
   if (
     target?.kind === 'text' &&
     target.range.start.offset < target.range.end.offset
   ) {
-    return removeRange(
+    return removeRangeIfValid(
+      client,
       state,
       target.range.start.offset,
       target.range.end.offset
@@ -194,7 +247,12 @@ async function deleteBackward(
   }
 
   if (target?.kind === 'text') {
-    return removeRange(state, probe, state.caret)
+    return removeRangeIfValid(
+      client,
+      state,
+      Math.min(probe, state.caret),
+      Math.max(probe, state.caret)
+    )
   }
   const range = target?.range ?? {
     start: { offset: probe },
@@ -206,6 +264,115 @@ async function deleteBackward(
     range.start.offset,
     range.end.offset
   )
+}
+
+async function moveToRandomTextCaret(
+  client: ReturnType<typeof createTinymistSidecarClient>,
+  state: EditingState,
+  random: () => number
+): Promise<EditingState> {
+  const codePointCount = [...state.source].length
+  const offset = walkCodePoints(
+    state.source,
+    0,
+    random() % (codePointCount + 1)
+  )
+  const target = await pointTarget(client, { ...state, caret: offset })
+  if (target?.kind !== 'text') return state
+  const start = target.range.start.offset
+  const end = target.range.end.offset
+  if (start < 0 || end < start || end > state.source.length) return state
+  return {
+    ...state,
+    caret: Math.max(start, Math.min(offset, end))
+  }
+}
+
+async function replaceNearbyText(
+  client: ReturnType<typeof createTinymistSidecarClient>,
+  state: EditingState,
+  random: () => number
+): Promise<EditingState> {
+  const target = await pointTarget(client, state)
+  if (
+    target?.kind !== 'text' ||
+    target.range.start.offset === target.range.end.offset
+  ) {
+    return state
+  }
+  const replacement = encodeDocumentLiteralInput(
+    ['R', '文', '😀', '*', '`', '\\'][random() % 6]!
+  )
+  const start = target.range.start.offset
+  const end = target.range.end.offset
+  const plan = await client.prepareSourceEdit({
+    workspace: workspaceFor(state.source),
+    filePath: mainFilePath,
+    startOffset: start,
+    endOffset: end,
+    replacement
+  })
+  return applyPlan(state, start, end, plan)
+}
+
+async function toggleNearbyStyle(
+  client: ReturnType<typeof createTinymistSidecarClient>,
+  state: EditingState,
+  random: () => number
+): Promise<EditingState> {
+  const target = await pointTarget(client, state)
+  if (
+    target?.kind !== 'text' ||
+    target.range.start.offset === target.range.end.offset
+  ) {
+    return state
+  }
+  const commands = [
+    'toggleStrong',
+    'toggleEmphasis',
+    'toggleRaw'
+  ] as const
+  const plan = await client.prepareSourceCommand({
+    workspace: workspaceFor(state.source),
+    source: state.source,
+    startOffset: target.range.start.offset,
+    endOffset: target.range.end.offset,
+    command: commands[random() % commands.length]!
+  })
+  return plan ? applyCommandPlan(state, plan) : state
+}
+
+async function insertParagraphBreak(
+  client: ReturnType<typeof createTinymistSidecarClient>,
+  state: EditingState
+): Promise<EditingState> {
+  const target = await pointTarget(client, state)
+  if (target?.kind !== 'text' || inlineRawAtCaret(target, state.caret)) {
+    return state
+  }
+  const inlinePlan = createDocumentInlineMarkupBreakPlan({
+    source: state.source,
+    filePath: mainFilePath,
+    offset: state.caret,
+    inlineMarkups: target.inlineMarkups ?? [],
+    breakText: '\n\n'
+  })
+  if (inlinePlan) return applyCommandPlan(state, inlinePlan)
+
+  const start = state.caret
+  const inserted = insertAtCaret(state, pendingParagraphBreakSource)
+  const pendingValidation = await client.validateWorkspace({
+    workspace: workspaceFor(inserted.source)
+  })
+  if (!pendingValidation.valid) return inserted
+  const continuation = await client.prepareSourceCommand({
+    workspace: workspaceFor(inserted.source),
+    source: inserted.source,
+    startOffset: start,
+    endOffset: start + pendingParagraphBreakSource.length,
+    command: 'finishDocumentParagraphBreak'
+  })
+  return continuation ? applyCommandPlan(inserted, continuation) : inserted
 }
 
 async function deleteNearbySelection(
@@ -232,6 +399,17 @@ async function removeRangeIfValid(
     workspace: workspaceFor(candidate.source)
   })
   return validation.valid ? candidate : state
+}
+
+async function keepCandidateIfValid(
+  client: ReturnType<typeof createTinymistSidecarClient>,
+  previous: EditingState,
+  candidate: EditingState
+): Promise<EditingState> {
+  const validation = await client.validateWorkspace({
+    workspace: workspaceFor(candidate.source)
+  })
+  return validation.valid ? candidate : previous
 }
 
 async function pointTarget(
@@ -362,6 +540,12 @@ function previousCodePointOffset(source: string, offset: number): number {
     : offset - 1
 }
 
+function nextCodePointOffset(source: string, offset: number): number {
+  if (offset >= source.length) return source.length
+  const point = source.codePointAt(offset)
+  return offset + (point !== undefined && point > 0xffff ? 2 : 1)
+}
+
 function walkCodePoints(source: string, offset: number, count: number): number {
   let current = offset
   for (let index = 0; index < Math.abs(count); index += 1) {
@@ -381,14 +565,16 @@ async function expectValid(
   client: ReturnType<typeof createTinymistSidecarClient>,
   source: string,
   seed: number,
-  step: number
+  step: number,
+  trace: readonly string[]
 ): Promise<void> {
   const validation = await client.validateWorkspace({
     workspace: workspaceFor(source)
   })
   expect(
     validation,
-    `invalid Document edit for seed ${seed.toString(16)} at step ${step}\n${source}`
+    `invalid Document edit for seed ${seed.toString(16)} at step ${step}\n` +
+    `${trace.join('\n')}\n--- source ---\n${source}`
   ).toEqual({ valid: true })
 }
 

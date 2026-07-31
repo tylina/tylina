@@ -8,6 +8,8 @@ import {
 
 import type { EditorState } from '../editor/state'
 
+export const DOCUMENT_PARAGRAPH_BREAK_PENDING_SOURCE = '~'
+
 export interface PlannedInputSession {
   id: number
   kind: 'marker' | 'textBoundary'
@@ -19,12 +21,14 @@ export interface PlannedInputSession {
   expectedSource: string
   requestedWorkspaceSource: string
   plan: import('@tylina/document-intelligence').SourceEditPlan | null
+  validationRequestId: number
 }
 
 export interface ListContinuationSession {
   id: number
   filePath: string
-  insertedText: '\n' | '\n\n'
+  pendingSource: string
+  paragraph: boolean
   insertionStartOffset: number
   insertionEndOffset: number
   requestStartOffset: number
@@ -178,7 +182,7 @@ export function readListContinuationState(
     range.start.offset !== range.end.offset ||
     range.end.offset < session.insertionEndOffset ||
     source.slice(session.insertionStartOffset, session.insertionEndOffset) !==
-      session.insertedText ||
+      session.pendingSource ||
     source.slice(session.insertionEndOffset, range.end.offset).includes('\n')
   ) return null
   return {

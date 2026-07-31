@@ -146,6 +146,47 @@ describe('useDocumentLinkEditor', () => {
     expect(harness.current.target).toBeNull()
   })
 
+  test('preserves the captured link when its whole-workspace candidate is invalid', async () => {
+    const source = '#link("https://example.com")[Example]'
+    const state = createLinkState(source, source.indexOf('Example'))
+    const range = sourceRange(state.workspace.mainFilePath, 0, source.length)
+    const applyCaptured = vi.fn()
+    const validateWorkspace = vi.fn(async () => ({ valid: false }))
+    const harness = await renderHarness({
+      state,
+      source,
+      api: {
+        inspectLink: vi.fn().mockResolvedValue({
+          model: {
+            destinationKind: 'url',
+            destination: 'https://example.com',
+            title: 'Example'
+          },
+          range
+        }),
+        renderedSelectionBoxesForSourceRange: vi.fn().mockResolvedValue([
+          { pageIndex: 0, x: 20, y: 30, width: 25, height: 8 }
+        ]),
+        prepareLinkEdit: vi.fn().mockResolvedValue({
+          replacement: '#link("broken")[Broken]'
+        }),
+        validateWorkspace
+      },
+      applyCaptured
+    })
+
+    await act(async () => {
+      expect(await harness.current.commit({
+        destinationKind: 'url',
+        destination: 'broken',
+        title: 'Broken'
+      })).toBe(false)
+    })
+
+    expect(validateWorkspace).toHaveBeenCalledOnce()
+    expect(applyCaptured).not.toHaveBeenCalled()
+  })
+
   test('does not send disk-only workspace entries through link inspection IPC', async () => {
     const source = '#link("https://example.com")[Example]'
     const base = createLinkState(source, source.indexOf('Example'))
@@ -193,7 +234,7 @@ async function renderHarness({
   api: Pick<
     TylinaApi['documentIntelligence'],
     'inspectLink' | 'renderedSelectionBoxesForSourceRange' | 'prepareLinkEdit'
-  >
+  > & Partial<Pick<TylinaApi['documentIntelligence'], 'validateWorkspace'>>
   applyCaptured: ReturnType<typeof vi.fn>
 }) {
   const snapshot = { revision: state.workspace.sourceRevision, source }
@@ -209,6 +250,16 @@ async function renderHarness({
   const documentCommands = {
     applySourceCommandPlanAtCapturedRange: applyCaptured
   } as unknown as DocumentSourceCommands
+  const provider = {
+    validateWorkspace: async () => ({ valid: true }),
+    ...api
+  } as Pick<
+    TylinaApi['documentIntelligence'],
+    | 'inspectLink'
+    | 'renderedSelectionBoxesForSourceRange'
+    | 'prepareLinkEdit'
+    | 'validateWorkspace'
+  >
   const current: { target: ReturnType<typeof useDocumentLinkEditor>['target']; commit: ReturnType<typeof useDocumentLinkEditor>['commit'] } = {
     target: null,
     commit: async () => false
@@ -221,7 +272,7 @@ async function renderHarness({
     const stateRef = useRef(value)
     stateRef.current = value
     const controller = useDocumentLinkEditor({
-      api,
+      api: provider,
       state: value,
       stateRef,
       repository,

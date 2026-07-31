@@ -13,6 +13,7 @@ import {
 } from '../../../src/renderer/src/editor/state'
 import { DocumentSourceCommands } from '../../../src/renderer/src/editor/source-repository/document-source-commands'
 import { EditorSourceRuntime } from '../../../src/renderer/src/editor/source-repository/editor-source-runtime'
+import { DOCUMENT_PARAGRAPH_BREAK_PENDING_SOURCE } from '../../../src/renderer/src/document/document-planned-input-model'
 import {
   useDocumentPlannedInput,
   type DocumentPlannedInputController
@@ -342,7 +343,7 @@ describe('Document provider-planned input', () => {
         replaceStartOffset: 0,
         replaceEndOffset: 4
       })
-      await Promise.resolve()
+      for (let index = 0; index < 4; index += 1) await Promise.resolve()
     })
 
     expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe('== Test\n')
@@ -426,7 +427,7 @@ describe('Document provider-planned input', () => {
 
     await act(async () => {
       resolvePlan?.({ replacement: '/ :', selectionOffset: 2 })
-      await Promise.resolve()
+      for (let index = 0; index < 4; index += 1) await Promise.resolve()
     })
 
     expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe('/ test:\n')
@@ -508,7 +509,7 @@ describe('Document provider-planned input', () => {
     expect(continueRequests).toBeGreaterThanOrEqual(2)
   })
 
-  test('continues a list when paragraph Enter synchronously inserts two newlines', async () => {
+  test('continues a list from compilable synchronous paragraph source', async () => {
     const source = '- item'
     const initial = applySelectedSourceRange(
       createInitialEditorState(source),
@@ -523,7 +524,7 @@ describe('Document provider-planned input', () => {
       startOffset: number
       endOffset: number
     }) => {
-      if (request.command !== 'continueList') return null
+      if (request.command !== 'finishDocumentParagraphBreak') return null
       return {
         edits: [{
           startOffset: request.startOffset,
@@ -541,10 +542,12 @@ describe('Document provider-planned input', () => {
     })
 
     input.insertText('\n\n')
-    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe('- item\n\n')
+    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe(
+      `${source}${DOCUMENT_PARAGRAPH_BREAK_PENDING_SOURCE}`
+    )
     for (const character of 'hello') input.insertText(character)
     expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe(
-      '- item\n\nhello'
+      `${source}${DOCUMENT_PARAGRAPH_BREAK_PENDING_SOURCE}hello`
     )
 
     await act(async () => {
@@ -552,16 +555,16 @@ describe('Document provider-planned input', () => {
     })
 
     expect(prepareSourceCommand).toHaveBeenCalledWith({
-      source: '- item\n\n',
+      source: `${source}${DOCUMENT_PARAGRAPH_BREAK_PENDING_SOURCE}`,
       startOffset: source.length,
-      endOffset: source.length + 2,
-      command: 'continueList'
+      endOffset: source.length + DOCUMENT_PARAGRAPH_BREAK_PENDING_SOURCE.length,
+      command: 'finishDocumentParagraphBreak'
     })
     expect(prepareSourceCommand).toHaveBeenLastCalledWith({
-      source: '- item\n\nhello',
+      source: `${source}${DOCUMENT_PARAGRAPH_BREAK_PENDING_SOURCE}hello`,
       startOffset: source.length,
-      endOffset: source.length + 2,
-      command: 'continueList'
+      endOffset: source.length + DOCUMENT_PARAGRAPH_BREAK_PENDING_SOURCE.length,
+      command: 'finishDocumentParagraphBreak'
     })
     expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe(
       '- item\n- hello'
@@ -585,7 +588,7 @@ describe('Document provider-planned input', () => {
     const prepareSourceCommand = vi.fn(async () => ({
       edits: [{
         startOffset: caretOffset,
-        endOffset: caretOffset + 2,
+        endOffset: caretOffset + DOCUMENT_PARAGRAPH_BREAK_PENDING_SOURCE.length,
         replacement: '\n- '
       }],
       selectionStartOffset: caretOffset + 3,
@@ -598,7 +601,9 @@ describe('Document provider-planned input', () => {
     })
 
     input.insertText('\n\n')
-    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe('- \n\nitem')
+    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe(
+      `- ${DOCUMENT_PARAGRAPH_BREAK_PENDING_SOURCE}item`
+    )
     await act(async () => {
       for (let index = 0; index < 4; index += 1) await Promise.resolve()
     })
@@ -699,7 +704,7 @@ describe('Document provider-planned input', () => {
       resolveFirstPlan?.({
         edits: [{
           startOffset: source.length,
-          endOffset: source.length + 2,
+          endOffset: source.length + DOCUMENT_PARAGRAPH_BREAK_PENDING_SOURCE.length,
           replacement: '\n- '
         }],
         selectionStartOffset: source.length + 3,
@@ -708,7 +713,9 @@ describe('Document provider-planned input', () => {
       for (let index = 0; index < 4; index += 1) await Promise.resolve()
     })
     expect(stateRef.current.documentComposition).not.toBeNull()
-    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe('- item\n\n')
+    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe(
+      `${source}${DOCUMENT_PARAGRAPH_BREAK_PENDING_SOURCE}`
+    )
 
     await act(async () => {
       input.commitComposition('中文')
@@ -723,7 +730,7 @@ describe('Document provider-planned input', () => {
     expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe(source)
   })
 
-  test('closes a plain paragraph Enter history group when the provider declines it', async () => {
+  test('keeps compilable paragraph source when the provider declines it', async () => {
     const source = 'paragraph'
     const initial = applySelectedSourceRange(
       createInitialEditorState(source),
@@ -744,12 +751,12 @@ describe('Document provider-planned input', () => {
     })
     input.insertText('next')
     expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe(
-      'paragraph\n\nnext'
+      `paragraph${DOCUMENT_PARAGRAPH_BREAK_PENDING_SOURCE}next`
     )
 
     await runtime.repository.undo('/untitled/main.typ')
     expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe(
-      'paragraph\n\n'
+      `paragraph${DOCUMENT_PARAGRAPH_BREAK_PENDING_SOURCE}`
     )
     await runtime.repository.undo('/untitled/main.typ')
     expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe(source)
@@ -960,9 +967,15 @@ function Harness({
   documentIntelligence: TylinaApi['documentIntelligence']
   onController(controller: DocumentPlannedInputController): void
 }): null {
+  const provider = typeof documentIntelligence.validateWorkspace === 'function'
+    ? documentIntelligence
+    : {
+        ...documentIntelligence,
+        validateWorkspace: async () => ({ valid: true })
+      } as TylinaApi['documentIntelligence']
   onController(
     useDocumentPlannedInput({
-      documentIntelligence,
+      documentIntelligence: provider,
       editorStateRef: stateRef,
       sourceCommands
     })

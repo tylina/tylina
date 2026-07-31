@@ -30,6 +30,7 @@ mod table;
 #[cfg(test)]
 mod tests;
 mod types;
+mod typst_string;
 mod workspace;
 mod world;
 

@@ -6,6 +6,8 @@ use crate::SourceCommandPlan;
 
 use super::{ancestor_of_any_kind, normalize_explicit_ordered_plan, single_edit_plan};
 
+const DOCUMENT_PARAGRAPH_BREAK_SOURCE: &str = "~";
+
 pub(super) fn continue_list(source: &str, selection: Range<usize>) -> Option<SourceCommandPlan> {
     let enter = EnterRange::new(source, selection)?;
     let parsed = Source::detached(source);
@@ -19,6 +21,90 @@ pub(super) fn continue_list(source: &str, selection: Range<usize>) -> Option<Sou
     }
 
     continue_plain_indentation(source, enter, false)
+}
+
+pub(super) fn finish_document_paragraph_break(
+    source: &str,
+    selection: Range<usize>,
+) -> Option<SourceCommandPlan> {
+    if source.get(selection.clone())? != DOCUMENT_PARAGRAPH_BREAK_SOURCE {
+        return None;
+    }
+
+    let mut candidate = source.to_owned();
+    candidate.replace_range(selection.clone(), "\n\n");
+    let break_range = selection.start..selection.start + 2;
+    let (result, selection_start, selection_end) =
+        if let Some(plan) = continue_list(&candidate, break_range) {
+            let result = apply_source_command_plan(&candidate, &plan)?;
+            (
+                result,
+                plan.selection_start_offset,
+                plan.selection_end_offset,
+            )
+        } else {
+            (candidate, selection.start + 2, selection.start + 2)
+        };
+    minimal_source_command_plan(source, &result, selection_start, selection_end)
+}
+
+fn apply_source_command_plan(source: &str, plan: &SourceCommandPlan) -> Option<String> {
+    let mut result = source.to_owned();
+    let mut edits = plan.edits.iter().collect::<Vec<_>>();
+    edits.sort_by(|left, right| right.start_offset.cmp(&left.start_offset));
+    let mut next_start = source.len();
+    for edit in edits {
+        if edit.start_offset > edit.end_offset
+            || edit.end_offset > next_start
+            || !result.is_char_boundary(edit.start_offset)
+            || !result.is_char_boundary(edit.end_offset)
+        {
+            return None;
+        }
+        result.replace_range(edit.start_offset..edit.end_offset, &edit.replacement);
+        next_start = edit.start_offset;
+    }
+    Some(result)
+}
+
+fn minimal_source_command_plan(
+    source: &str,
+    result: &str,
+    selection_start: usize,
+    selection_end: usize,
+) -> Option<SourceCommandPlan> {
+    if selection_start > selection_end || selection_end > result.len() {
+        return None;
+    }
+    let mut prefix = source
+        .bytes()
+        .zip(result.bytes())
+        .take_while(|(left, right)| left == right)
+        .count();
+    while !source.is_char_boundary(prefix) || !result.is_char_boundary(prefix) {
+        prefix = prefix.checked_sub(1)?;
+    }
+
+    let source_tail = &source[prefix..];
+    let result_tail = &result[prefix..];
+    let mut suffix = source_tail
+        .bytes()
+        .rev()
+        .zip(result_tail.bytes().rev())
+        .take_while(|(left, right)| left == right)
+        .count();
+    while !source.is_char_boundary(source.len() - suffix)
+        || !result.is_char_boundary(result.len() - suffix)
+    {
+        suffix = suffix.checked_sub(1)?;
+    }
+
+    Some(single_edit_plan(
+        prefix..source.len() - suffix,
+        result[prefix..result.len() - suffix].to_owned(),
+        selection_start,
+        selection_end,
+    ))
 }
 
 struct EnterRange {
@@ -139,7 +225,12 @@ fn continue_item(
         );
     }
 
-    let plan = if marker.kind() == SyntaxKind::TermMarker {
+    let plan = if marker.kind() == SyntaxKind::TermMarker
+        && enter.expanded
+        && term_label_contains_offset(&item, enter.edit.start)
+    {
+        split_term_label(&enter, indentation)
+    } else if marker.kind() == SyntaxKind::TermMarker {
         continue_term_item(&enter, indentation, current_text, current_line_end)
     } else {
         let replacement = format!(
@@ -224,6 +315,18 @@ fn continue_term_item(
     let replacement = format!("{}{indentation}/ {current_text}:", enter.prefix(),);
     let next = enter.edit.start + enter.prefix().len() + indentation.len() + "/ ".len();
     single_edit_plan(enter.edit.start..current_line_end, replacement, next, next)
+}
+
+fn term_label_contains_offset(item: &LinkedNode<'_>, offset: usize) -> bool {
+    item.children()
+        .find(|child| child.kind() == SyntaxKind::Markup)
+        .is_some_and(|label| label.range().start <= offset && offset <= label.range().end)
+}
+
+fn split_term_label(enter: &EnterRange, indentation: &str) -> SourceCommandPlan {
+    let replacement = format!(":{}{indentation}/ ", enter.prefix());
+    let next = enter.edit.start + replacement.len();
+    single_edit_plan(enter.edit.clone(), replacement, next, next)
 }
 
 fn exit_or_outdent_empty_item(

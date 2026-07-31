@@ -34,6 +34,7 @@ type DocumentReuseApi = Pick<
   TylinaApi['documentIntelligence'],
   | 'documentReuseItems'
   | 'prepareDocumentReuseInsertion'
+  | 'validateWorkspace'
 >
 
 let container: HTMLDivElement | null = null
@@ -161,6 +162,39 @@ describe('document reuse controller', () => {
     expect(applyPlan).not.toHaveBeenCalled()
   })
 
+  test('rejects an invalid whole-workspace Document insertion candidate', async () => {
+    const source = '#choices(1, 2)\n\nTarget'
+    const initial = createCaretState(source, source.length)
+    const item = createReuseItem(initial, source, 0)
+    const api = createApi([item], {
+      edits: [{
+        startOffset: source.length,
+        endOffset: source.length,
+        replacement: '#choices(1, 2)'
+      }],
+      selectionStartOffset: source.length + '#choices(1, 2)'.length,
+      selectionEndOffset: source.length + '#choices(1, 2)'.length
+    })
+    api.validateWorkspace.mockResolvedValue({ valid: false })
+    const applyPlan = vi.fn()
+    await renderHarness(initial, api.value, {
+      applySourceCommandPlanAtCapturedRange: applyPlan
+    })
+
+    act(() => harness?.controller.open())
+    await settleUntil(() => harness?.controller.state.stage === 'ready')
+    await act(async () => {
+      expect(await harness!.controller.insert(item.id)).toBe(false)
+    })
+
+    expect(harness?.controller.state).toMatchObject({
+      stage: 'error',
+      issue: 'failed'
+    })
+    expect(api.validateWorkspace).toHaveBeenCalledOnce()
+    expect(applyPlan).not.toHaveBeenCalled()
+  })
+
   test('captures and updates the active Source selection as one Monaco edit', async () => {
     let source = '#choices(1, 2) Target'
     const targetOffset = source.indexOf('Target')
@@ -241,6 +275,7 @@ describe('document reuse controller', () => {
     )
     expect(source).toBe('#choices(1, 2) #choices(1, 2)Target')
     expect(pushUndoStop).toHaveBeenCalledTimes(2)
+    expect(api.validateWorkspace).not.toHaveBeenCalled()
     expect(documentApply).not.toHaveBeenCalled()
   })
 
@@ -266,12 +301,15 @@ function createApi(
 ) {
   const documentReuseItems = vi.fn(async () => items)
   const prepareDocumentReuseInsertion = vi.fn(async () => plan)
+  const validateWorkspace = vi.fn(async () => ({ valid: true }))
   return {
     documentReuseItems,
     prepareDocumentReuseInsertion,
+    validateWorkspace,
     value: {
       documentReuseItems,
-      prepareDocumentReuseInsertion
+      prepareDocumentReuseInsertion,
+      validateWorkspace
     } as DocumentReuseApi
   }
 }

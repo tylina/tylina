@@ -1,5 +1,3 @@
-import type { WorkspaceState } from '@tylina/document-intelligence'
-
 import {
   createSourceRangeForSelection,
   type EditorState,
@@ -10,38 +8,6 @@ import type {
   DocumentSourceDeletionEdit
 } from '../editor/source-repository/document-source-deletion'
 import type { SourceLensDraft } from '../source-lens/model'
-
-export function createDocumentDeletionCandidateWorkspace({
-  workspace,
-  filePath,
-  edit
-}: {
-  workspace: WorkspaceState
-  filePath: string
-  edit: DocumentSourceDeletionEdit
-}): WorkspaceState | null {
-  const file = workspace.files[filePath]
-  if (
-    !file ||
-    edit.start < 0 ||
-    edit.end < edit.start ||
-    edit.end > file.contents.length
-  ) {
-    return null
-  }
-
-  return {
-    ...workspace,
-    files: {
-      ...workspace.files,
-      [filePath]: {
-        ...file,
-        contents: file.contents.slice(0, edit.start) + file.contents.slice(edit.end)
-      }
-    },
-    sourceRevision: workspace.sourceRevision + 1
-  }
-}
 
 export function createDocumentDeletionFailureLensDraft({
   state,

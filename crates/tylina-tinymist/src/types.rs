@@ -474,6 +474,7 @@ pub enum SourceCommandKind {
     SetTermList,
     DeleteBlock,
     InsertParagraphBelow,
+    FinishDocumentParagraphBreak,
     ContinueList,
     IndentList,
     OutdentList,

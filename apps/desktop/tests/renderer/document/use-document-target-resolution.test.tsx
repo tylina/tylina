@@ -40,19 +40,20 @@ afterEach(() => {
 })
 
 describe('document target resolution commands', () => {
-  test('unwraps only a provider-confirmed matching inline pair', async () => {
+  test('applies the provider command plan for an inline pair toggle', async () => {
     const state = selectedState('_emph_', 0, 6)
-    const pairRange = sourceRange(state, 0, 6)
-    const contentRange = sourceRange(state, 1, 5)
-    const documentTargetForSourceOffset = vi.fn().mockResolvedValue({
-      kind: 'visibleStructure',
-      range: pairRange,
-      inlineMarkups: [inlineMarkup(state, 'emph', 0, 1, 5, 6)]
-    })
+    const plan = {
+      edits: [{ startOffset: 0, endOffset: 6, replacement: 'emph' }],
+      selectionStartOffset: 0,
+      selectionEndOffset: 4
+    }
+    const documentTargetForSourceOffset = vi.fn()
+    const prepareSourceCommand = vi.fn().mockResolvedValue(plan)
     const sourceCommands = commandSpies()
     const { controller } = await renderController({
       state,
       documentTargetForSourceOffset,
+      prepareSourceCommand,
       sourceCommands
     })
 
@@ -61,23 +62,32 @@ describe('document target resolution commands', () => {
       await Promise.resolve()
     })
 
-    expect(sourceCommands.unwrapPair).toHaveBeenCalledWith(pairRange, contentRange)
-    expect(sourceCommands.unwrapPair).toHaveBeenCalledOnce()
-    expect(sourceCommands.wrapSelection).not.toHaveBeenCalled()
+    expect(documentTargetForSourceOffset).not.toHaveBeenCalled()
+    expect(prepareSourceCommand).toHaveBeenCalledWith({
+      source: '_emph_',
+      startOffset: 0,
+      endOffset: 6,
+      command: 'toggleEmphasis'
+    })
+    expect(sourceCommands.applySourceCommandPlan).toHaveBeenCalledWith({
+      expectedSource: '_emph_',
+      expectedSelection: { start: 0, end: 6 },
+      plan
+    })
   })
 
-  test('unwraps a provider-confirmed inline raw pair for marker toggle input', async () => {
+  test('applies the provider command plan for an inline raw toggle', async () => {
     const state = selectedState('`raw`', 0, 5)
-    const pairRange = sourceRange(state, 0, 5)
-    const contentRange = sourceRange(state, 1, 4)
+    const plan = {
+      edits: [{ startOffset: 0, endOffset: 5, replacement: 'raw' }],
+      selectionStartOffset: 0,
+      selectionEndOffset: 3
+    }
     const sourceCommands = commandSpies()
     const { controller } = await renderController({
       state,
-      documentTargetForSourceOffset: vi.fn().mockResolvedValue({
-        kind: 'visibleStructure',
-        range: pairRange,
-        inlineMarkups: [inlineMarkup(state, 'raw', 0, 1, 4, 5)]
-      }),
+      documentTargetForSourceOffset: vi.fn(),
+      prepareSourceCommand: vi.fn().mockResolvedValue(plan),
       sourceCommands
     })
 
@@ -86,9 +96,11 @@ describe('document target resolution commands', () => {
       await Promise.resolve()
     })
 
-    expect(sourceCommands.unwrapPair).toHaveBeenCalledWith(pairRange, contentRange)
-    expect(sourceCommands.unwrapPair).toHaveBeenCalledOnce()
-    expect(sourceCommands.wrapSelection).not.toHaveBeenCalled()
+    expect(sourceCommands.applySourceCommandPlan).toHaveBeenCalledWith({
+      expectedSource: '`raw`',
+      expectedSelection: { start: 0, end: 5 },
+      plan
+    })
   })
 
   test('exits a provider-confirmed inline style from its content end', async () => {
@@ -116,7 +128,7 @@ describe('document target resolution commands', () => {
       await Promise.resolve()
     })
 
-    expect(sourceCommands.wrapSelection).not.toHaveBeenCalled()
+    expect(sourceCommands.applySourceCommandPlan).not.toHaveBeenCalled()
     expect(getState().selectedSourceRange).toEqual(sourceRange(state, 6, 6))
     expect(getState().documentAnchor).toEqual(expect.objectContaining({
       kind: 'document-anchor-preview',
@@ -127,15 +139,20 @@ describe('document target resolution commands', () => {
       range: sourceRange(state, 6, 6),
       textInputPlanning: true
     })
-    expect(sourceCommands.unwrapPair).not.toHaveBeenCalled()
   })
 
-  test('wraps when the provider does not confirm the requested style', async () => {
+  test('uses a provider source command instead of renderer marker wrapping', async () => {
     const state = selectedState('text', 0, 4)
+    const plan = {
+      edits: [{ startOffset: 0, endOffset: 4, replacement: '*text*' }],
+      selectionStartOffset: 0,
+      selectionEndOffset: 6
+    }
     const sourceCommands = commandSpies()
     const { controller } = await renderController({
       state,
-      documentTargetForSourceOffset: vi.fn().mockResolvedValue(null),
+      documentTargetForSourceOffset: vi.fn(),
+      prepareSourceCommand: vi.fn().mockResolvedValue(plan),
       sourceCommands
     })
 
@@ -144,8 +161,62 @@ describe('document target resolution commands', () => {
       await Promise.resolve()
     })
 
-    expect(sourceCommands.wrapSelection).toHaveBeenCalledWith('*')
-    expect(sourceCommands.unwrapPair).not.toHaveBeenCalled()
+    expect(sourceCommands.applySourceCommandPlan).toHaveBeenCalledWith({
+      expectedSource: 'text',
+      expectedSelection: { start: 0, end: 4 },
+      plan
+    })
+  })
+
+  test('preserves source when the inline style provider fails', async () => {
+    const state = selectedState('text', 0, 4)
+    const sourceCommands = commandSpies()
+    const { controller } = await renderController({
+      state,
+      documentTargetForSourceOffset: vi.fn(),
+      prepareSourceCommand: vi.fn().mockRejectedValue(new Error('provider unavailable')),
+      sourceCommands
+    })
+
+    await act(async () => {
+      controller.toggleDocumentInlineStyle('strong')
+      await Promise.resolve()
+    })
+
+    expect(sourceCommands.applySourceCommandPlan).not.toHaveBeenCalled()
+  })
+
+  test('preserves source when an inline style plan fails workspace validation', async () => {
+    const state = selectedState('text', 0, 4)
+    const plan = {
+      edits: [{ startOffset: 0, endOffset: 4, replacement: '`text`' }],
+      selectionStartOffset: 0,
+      selectionEndOffset: 6
+    }
+    const validateWorkspace = vi.fn().mockResolvedValue({ valid: false })
+    const sourceCommands = commandSpies()
+    const { controller } = await renderController({
+      state,
+      documentTargetForSourceOffset: vi.fn(),
+      prepareSourceCommand: vi.fn().mockResolvedValue(plan),
+      validateWorkspace,
+      sourceCommands
+    })
+
+    await act(async () => {
+      await controller.toggleDocumentInlineStyle('raw')
+    })
+
+    expect(validateWorkspace).toHaveBeenCalledWith({
+      workspace: expect.objectContaining({
+        files: expect.objectContaining({
+          [state.workspace.mainFilePath]: expect.objectContaining({
+            contents: '`text`'
+          })
+        })
+      })
+    })
+    expect(sourceCommands.applySourceCommandPlan).not.toHaveBeenCalled()
   })
 
   test('deletes only the provider-confirmed opening marker of an empty pair', async () => {
@@ -223,10 +294,10 @@ describe('document target resolution commands', () => {
 
     await act(async () => {
       controller.resolveDocumentDeletion('backspace')
-      await Promise.resolve()
+      await vi.waitFor(() => {
+        expect(sourceCommands.delete).toHaveBeenCalledWith('backspace', 'character')
+      })
     })
-
-    expect(sourceCommands.delete).toHaveBeenCalledWith('backspace', 'character')
   })
 
   test('opens a Lens instead of committing an invalid expanded deletion', async () => {
@@ -265,7 +336,7 @@ describe('document target resolution commands', () => {
     expect(sourceCommands.delete).not.toHaveBeenCalled()
   })
 
-  test('commits a provider-confirmed text deletion without compile validation or Lens', async () => {
+  test('rejects a provider-confirmed text deletion when candidate compilation fails', async () => {
     const source = 'before\n#rect[test]\nafter'
     const caret = source.indexOf('\nafter')
     const state = selectedState(source, caret, caret)
@@ -286,12 +357,20 @@ describe('document target resolution commands', () => {
 
     await act(async () => {
       controller.resolveDocumentDeletion('backspace')
-      await vi.waitFor(() => expect(sourceCommands.deleteRange).toHaveBeenCalled())
+      await vi.waitFor(() => expect(openSourceLensDraft).toHaveBeenCalled())
     })
 
-    expect(sourceCommands.deleteRange).toHaveBeenCalledWith(deletionRange)
-    expect(validateWorkspace).not.toHaveBeenCalled()
-    expect(openSourceLensDraft).not.toHaveBeenCalled()
+    expect(validateWorkspace).toHaveBeenCalledWith({
+      workspace: expect.objectContaining({
+        files: expect.objectContaining({
+          [state.workspace.mainFilePath]: expect.objectContaining({
+            contents: source.slice(0, caret - 1) + source.slice(caret)
+          })
+        })
+      })
+    })
+    expect(sourceCommands.deleteRange).not.toHaveBeenCalled()
+    expect(openSourceLensDraft).toHaveBeenCalledOnce()
   })
 
   test('selects an adjacent structure without validating on the first Backspace', async () => {
@@ -458,77 +537,6 @@ describe('document target resolution commands', () => {
 
     expect(documentTargetForSourceOffset).toHaveBeenCalledOnce()
     expect(getState().selectedSourceRange).toEqual(state.selectedSourceRange)
-  })
-
-  test('atomically creates a provider-planned safe exit after an open-ended target at EOF', async () => {
-    const source = '#sym.AA'
-    const rendered = selectedState(source, 0, 0)
-    const state = applyDocumentTargetMoveIntent(rendered, {
-      kind: 'visible-structure',
-      range: sourceRange(rendered, 0, source.length),
-      returnRange: sourceRange(rendered, 0, 0),
-      fromDirection: 'right',
-      openEnded: true
-    })!
-    const prepareSourceEdit = vi.fn().mockResolvedValue({
-      replacement: '#sym.AA ',
-      trailingSeparator: ' '
-    })
-    const documentTargetForSourceOffset = vi.fn()
-    const sourceCommands = commandSpies()
-    const { controller } = await renderController({
-      state,
-      documentTargetForSourceOffset,
-      prepareSourceEdit,
-      sourceCommands
-    })
-
-    await act(async () => {
-      controller.resolveDocumentTargetMove('right')
-      await new Promise((resolve) => window.setTimeout(resolve, 20))
-    })
-
-    expect(prepareSourceEdit).toHaveBeenCalledWith({
-      workspace: state.workspace,
-      filePath: state.workspace.mainFilePath,
-      startOffset: 0,
-      endOffset: source.length,
-      replacement: source
-    })
-    expect(sourceCommands.replaceSelection).toHaveBeenCalledWith('#sym.AA ')
-    expect(documentTargetForSourceOffset).not.toHaveBeenCalled()
-  })
-
-  test('uses the normal boundary move when an open-ended target already has a separator', async () => {
-    const source = '#sym.AA '
-    const rendered = selectedState(source, 0, 0)
-    const state = applyDocumentTargetMoveIntent(rendered, {
-      kind: 'visible-structure',
-      range: sourceRange(rendered, 0, '#sym.AA'.length),
-      returnRange: sourceRange(rendered, 0, 0),
-      fromDirection: 'right',
-      openEnded: true
-    })!
-    const prepareSourceEdit = vi.fn().mockResolvedValue({ replacement: '#sym.AA' })
-    const documentTargetForSourceOffset = vi.fn().mockResolvedValue(null)
-    const sourceCommands = commandSpies()
-    const { controller, getState } = await renderController({
-      state,
-      documentTargetForSourceOffset,
-      prepareSourceEdit,
-      sourceCommands
-    })
-
-    await act(async () => {
-      controller.resolveDocumentTargetMove('right')
-      await new Promise((resolve) => window.setTimeout(resolve, 20))
-    })
-
-    expect(sourceCommands.replaceSelection).not.toHaveBeenCalled()
-    expect(documentTargetForSourceOffset).toHaveBeenCalledWith(
-      expect.objectContaining({ offset: source.length })
-    )
-    expect(getState().documentAnchor?.selectedSourceRange.start.offset).toBe(source.length)
   })
 
   test('exits a coarse target to its boundary anchor when Up cannot move before it', async () => {
@@ -774,6 +782,7 @@ async function renderController({
   state,
   documentTargetForSourceOffset,
   prepareSourceEdit = vi.fn().mockImplementation(({ replacement }) => ({ replacement })),
+  prepareSourceCommand = vi.fn().mockResolvedValue(null),
   validateWorkspace = vi.fn().mockResolvedValue({ valid: true }),
   renderedSelectionBoxesForSourceRange = vi.fn().mockResolvedValue([]),
   openSourceLensDraft = () => undefined,
@@ -786,6 +795,7 @@ async function renderController({
   state: EditorState
   documentTargetForSourceOffset: ReturnType<typeof vi.fn>
   prepareSourceEdit?: ReturnType<typeof vi.fn>
+  prepareSourceCommand?: ReturnType<typeof vi.fn>
   validateWorkspace?: ReturnType<typeof vi.fn>
   renderedSelectionBoxesForSourceRange?: ReturnType<typeof vi.fn>
   openSourceLensDraft?: (draft: SourceLensDraft) => void
@@ -818,6 +828,7 @@ async function renderController({
           documentTargetForSourceOffset,
           labelAttachTargetForSourceOffset: vi.fn(),
           prepareSourceEdit,
+          prepareSourceCommand,
           validateWorkspace,
           renderedSelectionBoxesForSourceRange
         } as unknown as TylinaApi['documentIntelligence']}
@@ -895,12 +906,11 @@ function ControllerHarness({
 
 function commandSpies() {
   return {
+    applySourceCommandPlan: vi.fn(),
     delete: vi.fn(),
     deleteRange: vi.fn(),
     insertText: vi.fn(),
-    replaceSelection: vi.fn(),
-    unwrapPair: vi.fn(),
-    wrapSelection: vi.fn()
+    replaceSelection: vi.fn()
   }
 }
 

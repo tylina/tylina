@@ -13,7 +13,9 @@ import {
 import { projectWorkspaceSourceSnapshot } from '../editor/source-repository/editor-state-projection'
 import type { MonacoWorkspaceSourceRepository } from '../editor/source-repository/monaco-workspace-source-repository'
 import { hasTransientDocumentNodeEditing } from './document-node-action-state'
-import { applyDocumentNodePlan } from './document-node-plan'
+import {
+  validateDocumentSourceCommandCandidate
+} from '../editor/source-repository/document-source-candidate'
 import type { DocumentNodeMoveOutcome } from './use-document-nodes-controller'
 
 export interface DocumentNodeHierarchyRequest {
@@ -35,7 +37,7 @@ export function useDocumentNodeHierarchyController({
 }: {
   api: Pick<
     TylinaApi['documentIntelligence'],
-    'prepareDocumentNodeHierarchyChange'
+    'prepareDocumentNodeHierarchyChange' | 'validateWorkspace'
   > | undefined
   editorStateRef: RefObject<EditorState>
   setEditorState: Dispatch<SetStateAction<EditorState>>
@@ -87,10 +89,30 @@ export function useDocumentNodeHierarchyController({
         hasTransientDocumentNodeEditing(current, repository, hasActiveSourceLens)
       ) return { status: 'stale' }
 
-      const nextSource = applyDocumentNodePlan(source, plan)
-      if (nextSource === null) {
+      const candidate = await validateDocumentSourceCommandCandidate({
+        provider: api,
+        workspace: projectWorkspaceSourceSnapshot(state, snapshot).workspace,
+        filePath: request.filePath,
+        expectedSource: source,
+        plan
+      })
+      if (!candidate) {
         return { status: 'failed', detail: 'Tinymist returned an invalid hierarchy change' }
       }
+      const nextSource = candidate.source
+      const validated = editorStateRef.current
+      const validatedSnapshot = repository.getSnapshot()
+      if (
+        sourceRepository() !== repository ||
+        validatedSnapshot.id !== snapshot.id ||
+        validatedSnapshot.revision !== snapshot.revision ||
+        validatedSnapshot.files.get(request.filePath)?.version !== file.version ||
+        hasTransientDocumentNodeEditing(
+          validated,
+          repository,
+          hasActiveSourceLens
+        )
+      ) return { status: 'stale' }
       const selectedSourceRange = createSourceRangeForSelection({
         source: nextSource,
         mainFilePath: request.filePath,

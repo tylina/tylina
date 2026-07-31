@@ -24,12 +24,14 @@ import {
 } from '../editor/state'
 import type { DocumentSourceCommands } from '../editor/source-repository/document-source-commands'
 import {
+  createDocumentSourceEditCandidate
+} from '../editor/source-repository/document-source-candidate'
+import {
   createDocumentSourceDeletionEdit,
   type DocumentSourceDeletionEdit
 } from '../editor/source-repository/document-source-deletion'
 import type { SourceLensDraft } from '../source-lens/model'
 import {
-  createDocumentDeletionCandidateWorkspace,
   createDocumentDeletionFailureLensDraft
 } from './document-deletion-safety'
 import {
@@ -40,6 +42,10 @@ type DocumentDeletionResolutionProvider = Pick<
   TylinaApi['documentIntelligence'],
   'documentTargetForSourceOffset' | 'prepareSourceEdit' | 'validateWorkspace'
 >
+
+type DocumentDeletionCandidateEdit = DocumentSourceDeletionEdit & {
+  replacement?: string
+}
 
 export function createDocumentDeletionResolver({
   documentIntelligence,
@@ -197,10 +203,23 @@ export function createDocumentDeletionResolver({
             cancelPendingDocumentCommands('dependency-failed')
             return
           }
-          sourceCommands.applySourceCommandPlan({
-            expectedSource: source,
-            expectedSelection,
-            plan: commandPlan
+          const [plannedEdit] = commandPlan.edits
+          if (!plannedEdit || commandPlan.edits.length !== 1) {
+            cancelPendingDocumentCommands('dependency-failed')
+            return
+          }
+          await validateAndApplyDocumentDeletion({
+            sourceState: currentState,
+            edit: {
+              start: plannedEdit.startOffset,
+              end: plannedEdit.endOffset,
+              replacement: plannedEdit.replacement
+            },
+            apply: () => sourceCommands.applySourceCommandPlan({
+              expectedSource: source,
+              expectedSelection,
+              plan: commandPlan
+            })
           })
           return
         }
@@ -216,18 +235,20 @@ export function createDocumentDeletionResolver({
         ) {
           const atomicTextEdit = createDeletionEditForRange(currentState, target.range)
           if (atomicTextEdit) {
-            sourceCommands.deleteRange(target.range)
+            await validateAndApplyDocumentDeletion({
+              sourceState: currentState,
+              edit: atomicTextEdit,
+              apply: () => sourceCommands.deleteRange(target.range)
+            })
           }
           return
         }
         if (!target || target.kind === 'text') {
-          return granularity === 'word' || !target
-            ? validateAndApplyDocumentDeletion({
-                sourceState: currentState,
-                edit: deletionEdit,
-                apply: () => sourceCommands.delete(direction, granularity)
-              })
-            : sourceCommands.delete(direction, granularity)
+          return validateAndApplyDocumentDeletion({
+            sourceState: currentState,
+            edit: deletionEdit,
+            apply: () => sourceCommands.delete(direction, granularity)
+          })
         }
 
         updateEditorStateSynchronously((currentState) => {
@@ -264,18 +285,26 @@ export function createDocumentDeletionResolver({
     apply
   }: {
     sourceState: EditorState
-    edit: DocumentSourceDeletionEdit
+    edit: DocumentDeletionCandidateEdit
     apply(): unknown
   }): Promise<void> {
     const selectedRange = sourceState.selectedSourceRange
     if (!documentIntelligence || !selectedRange) return
     const workspace = createDocumentTargetMoveWorkspace(sourceState)
-    const candidateWorkspace = createDocumentDeletionCandidateWorkspace({
+    const expectedSource = workspace.files[selectedRange.filePath]?.contents
+    if (expectedSource === undefined) {
+      cancelPendingDocumentCommands('dependency-failed')
+      return
+    }
+    const candidate = createDocumentSourceEditCandidate({
       workspace,
       filePath: selectedRange.filePath,
-      edit
+      expectedSource,
+      startOffset: edit.start,
+      endOffset: edit.end,
+      replacement: edit.replacement ?? ''
     })
-    if (!candidateWorkspace) {
+    if (!candidate) {
       cancelPendingDocumentCommands('dependency-failed')
       return
     }
@@ -284,7 +313,7 @@ export function createDocumentDeletionResolver({
       window.__tylinaDocumentInteractionPerformanceObserver,
       'deletion-safety-query',
       () => documentIntelligence.validateWorkspace({
-        workspace: candidateWorkspace
+        workspace: candidate.workspace
       })
     ).catch((error) => {
       reportDocumentDeletionProviderError({

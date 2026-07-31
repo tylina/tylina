@@ -94,6 +94,30 @@ describe('useDocumentBlockActions', () => {
     expect(harness.prepareSourceCommand).not.toHaveBeenCalled()
   })
 
+  test('rejects a block command whose whole-workspace candidate is invalid', async () => {
+    const harness = await renderActions()
+    harness.prepareSourceCommand.mockResolvedValue({
+      edits: [{ startOffset: 0, endOffset: 9, replacement: '' }],
+      selectionStartOffset: 0,
+      selectionEndOffset: 0
+    })
+    harness.validateWorkspace.mockResolvedValue({ valid: false })
+
+    await act(async () => {
+      harness.actions.current!.onAction('delete', harness.target)
+      for (let index = 0; index < 4; index += 1) await Promise.resolve()
+    })
+
+    expect(harness.validateWorkspace).toHaveBeenCalledWith({
+      workspace: expect.objectContaining({
+        files: expect.objectContaining({
+          '/workspace/main.typ': expect.objectContaining({ contents: '' })
+        })
+      })
+    })
+    expect(harness.applyCaptured).not.toHaveBeenCalled()
+  })
+
   test('waits for the inserted blank paragraph mapping before opening Quick Insert', async () => {
     const harness = await renderActions()
     harness.prepareSourceCommand.mockResolvedValue({
@@ -181,6 +205,7 @@ async function renderActions({ sourceRevision = 1 } = {}) {
   const prepareSourceCommand = vi.fn<(
     request: PrepareSourceCommandRequest
   ) => Promise<SourceCommandPlan | null>>()
+  const validateWorkspace = vi.fn(async () => ({ valid: true }))
   const documentNodes = vi.fn<() => Promise<DocumentNode[]>>(async () => [])
   const duplicateNodeBelow = vi.fn(async () => ({ status: 'applied' as const }))
   const copyText = vi.fn<(text: string) => void>()
@@ -204,6 +229,7 @@ async function renderActions({ sourceRevision = 1 } = {}) {
           repository={repository}
           documentCommands={documentCommands}
           prepareSourceCommand={prepareSourceCommand}
+          validateWorkspace={validateWorkspace}
           documentNodes={documentNodes}
           duplicateNodeBelow={duplicateNodeBelow}
           copyText={copyText}
@@ -223,6 +249,7 @@ async function renderActions({ sourceRevision = 1 } = {}) {
     snapshot,
     applyCaptured,
     prepareSourceCommand,
+    validateWorkspace,
     documentNodes,
     duplicateNodeBelow,
     copyText,
@@ -239,6 +266,7 @@ function Harness({
   repository,
   documentCommands,
   prepareSourceCommand,
+  validateWorkspace,
   documentNodes,
   duplicateNodeBelow,
   copyText,
@@ -253,6 +281,7 @@ function Harness({
   repository: MonacoWorkspaceSourceRepository
   documentCommands: DocumentSourceCommands
   prepareSourceCommand(request: PrepareSourceCommandRequest): Promise<SourceCommandPlan | null>
+  validateWorkspace: NonNullable<Parameters<typeof useDocumentBlockActions>[0]['api']>['validateWorkspace']
   documentNodes(): Promise<DocumentNode[]>
   duplicateNodeBelow: Parameters<typeof useDocumentBlockActions>[0]['duplicateNodeBelow']
   copyText(text: string): void
@@ -265,7 +294,7 @@ function Harness({
   const stateRef = useRef(state)
   stateRef.current = state
   actions.current = useDocumentBlockActions({
-    api: { prepareSourceCommand, documentNodes },
+    api: { prepareSourceCommand, validateWorkspace, documentNodes },
     state,
     stateRef,
     sourceRepository: () => repository,

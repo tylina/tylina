@@ -8,6 +8,9 @@ import type {
 import type { TylinaApi } from '../../../shared/document-intelligence'
 import type { EditorState } from '../editor/state'
 import type { DocumentSourceCommands } from '../editor/source-repository/document-source-commands'
+import {
+  validateDocumentSourceCommandCandidate
+} from '../editor/source-repository/document-source-candidate'
 import { projectWorkspaceSourceSnapshot } from '../editor/source-repository/editor-state-projection'
 import type {
   MonacoWorkspaceSourceRepository
@@ -22,6 +25,7 @@ type DocumentReuseApi = Pick<
   TylinaApi['documentIntelligence'],
   | 'documentReuseItems'
   | 'prepareDocumentReuseInsertion'
+  | 'validateWorkspace'
 >
 
 export type DocumentReuseIssue =
@@ -184,6 +188,18 @@ export function useDocumentReuseController({
       if (!plan) throw new Error('stale')
       if (requestIdRef.current !== requestId || sessionRef.current !== session) return false
       assertCurrentSession(sourceRepository(), session)
+      if (session.target.surface === 'document') {
+        const candidate = await validateDocumentSourceCommandCandidate({
+          provider: api,
+          workspace: session.workspace,
+          filePath: session.filePath,
+          expectedSource: session.target.source,
+          plan
+        })
+        if (!candidate) throw new Error('failed')
+        if (requestIdRef.current !== requestId || sessionRef.current !== session) return false
+        assertCurrentSession(sourceRepository(), session)
+      }
       const applied = applyDocumentReusePlan({
         session,
         plan,

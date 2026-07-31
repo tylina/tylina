@@ -3,7 +3,8 @@ import type {
   DocumentFunctionArgument,
   DocumentFunctionArgumentMutation,
   SourceCommandPlan,
-  SourceRange
+  SourceRange,
+  WorkspaceState
 } from '@tylina/document-intelligence'
 
 import type { TylinaApi } from '../../../shared/document-intelligence'
@@ -12,6 +13,9 @@ import {
   type EditorState
 } from '../editor/state'
 import type { DocumentSourceCommands } from '../editor/source-repository/document-source-commands'
+import {
+  validateDocumentSourceCommandCandidate
+} from '../editor/source-repository/document-source-candidate'
 import type { SourceLensDraft } from '../source-lens/model'
 
 const MAX_INLINE_FUNCTION_ARGUMENT_CHARS = 32
@@ -31,7 +35,7 @@ export function useDocumentFunctionArgumentEditor({
 }: {
   api: Pick<
     TylinaApi['documentIntelligence'],
-    'prepareFunctionArgumentMutation'
+    'prepareFunctionArgumentMutation' | 'validateWorkspace'
   > | undefined
   editorStateRef: MutableRefObject<EditorState>
   documentCommandsRef: MutableRefObject<DocumentSourceCommands | null>
@@ -57,8 +61,9 @@ export function useDocumentFunctionArgumentEditor({
     const source = state.workspace.files[ownerRange.filePath]?.contents
     if (source === undefined) return null
     const sourceRevision = state.workspace.sourceRevision
+    const workspace = createWorkspaceProviderInput(state.workspace)
     const plan = await api.prepareFunctionArgumentMutation({
-      workspace: createWorkspaceProviderInput(state.workspace),
+      workspace,
       filePath: ownerRange.filePath,
       callStartOffset: ownerRange.start.offset,
       callEndOffset: ownerRange.end.offset,
@@ -67,7 +72,7 @@ export function useDocumentFunctionArgumentEditor({
     if (!plan || !sameOwnerSelection(editorStateRef.current, ownerRange, sourceRevision)) {
       return null
     }
-    return { ownerRange, plan, source, sourceRevision }
+    return { ownerRange, plan, source, sourceRevision, workspace }
   }, [api, editorStateRef])
   const remove = useCallback(async (argument: DocumentFunctionArgument) => {
     if (argument.kind !== 'named') return false
@@ -76,8 +81,24 @@ export function useDocumentFunctionArgumentEditor({
       argumentStartOffset: argument.range.start.offset,
       argumentEndOffset: argument.range.end.offset
     })
+    if (!prepared || !api) return false
+    const candidate = await validateDocumentSourceCommandCandidate({
+      provider: api,
+      workspace: prepared.workspace,
+      filePath: prepared.ownerRange.filePath,
+      expectedSource: prepared.source,
+      plan: prepared.plan
+    })
+    if (!candidate) return false
     const commands = documentCommandsRef.current
-    if (!prepared || !commands) return false
+    if (
+      !commands ||
+      !sameOwnerSelection(
+        editorStateRef.current,
+        prepared.ownerRange,
+        prepared.sourceRevision
+      )
+    ) return false
     return commands.applySourceCommandPlanAtCapturedRange({
       filePath: prepared.ownerRange.filePath,
       expectedSource: prepared.source,
@@ -85,7 +106,7 @@ export function useDocumentFunctionArgumentEditor({
       plan: prepared.plan,
       usePlaceholderAnchor: true
     })?.status === 'applied'
-  }, [documentCommandsRef, prepareMutation])
+  }, [api, documentCommandsRef, editorStateRef, prepareMutation])
   const insertNamed = useCallback(async (name: string, value: string) => {
     const prepared = await prepareMutation({ kind: 'insertNamed', name, value })
     if (!prepared) return false
@@ -115,6 +136,7 @@ interface PreparedFunctionArgumentMutation {
   plan: SourceCommandPlan
   source: string
   sourceRevision: number
+  workspace: WorkspaceState
 }
 
 export function createDocumentFunctionArgumentInsertionDraft({

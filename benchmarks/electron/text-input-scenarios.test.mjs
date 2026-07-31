@@ -44,8 +44,8 @@ test('rejects a canonical preedit or a commit detached from its draft caret', ()
 
 test('accepts two rendered paragraph slots, deletion, restoration, and exact undo', () => {
   assert.doesNotThrow(() => assertConsecutiveParagraphTransitions({
-    first: editSample(8, 10),
-    second: editSample(10, 12),
+    first: editSample(8, 10, 1, 2),
+    second: editSample(10, 12, 1, 2),
     deletion: editSample(12, 10),
     restoreDeletion: editSample(10, 12),
     undoSecond: editSample(12, 10),
@@ -67,8 +67,8 @@ test('accepts two rendered paragraph slots, deletion, restoration, and exact und
 
 test('rejects a blank paragraph slot without rendered feedback or canonical cleanup', () => {
   assert.throws(() => assertConsecutiveParagraphTransitions({
-    first: editSample(8, 10, 0),
-    second: editSample(10, 12),
+    first: editSample(8, 10, 0, 2),
+    second: editSample(10, 12, 1, 2),
     deletion: editSample(12, 10),
     restoreDeletion: editSample(10, 12),
     undoSecond: editSample(12, 10),
@@ -88,8 +88,39 @@ test('rejects a blank paragraph slot without rendered feedback or canonical clea
   }), /rendered caret feedback|placeholder anchor/u)
 })
 
-function editSample(baseSelectionStartOffset, finalSelectionStartOffset, positions = 1) {
+test('rejects paragraph Enter without its safe pending and validated final revisions', () => {
+  assert.throws(() => assertConsecutiveParagraphTransitions({
+    first: editSample(8, 10),
+    second: editSample(10, 12, 1, 2),
+    deletion: editSample(12, 10),
+    restoreDeletion: editSample(10, 12),
+    undoSecond: editSample(12, 10),
+    undoFirst: editSample(10, 8),
+    persistedSources: [
+      'Before\n\n\n\nAfter',
+      'Before\n\nAfter',
+      'Before\n\n\n\nAfter',
+      'BeforeAfter'
+    ],
+    expectedSources: {
+      inserted: 'Before\n\n\n\nAfter',
+      deleted: 'Before\n\nAfter',
+      restored: 'Before\n\n\n\nAfter',
+      original: 'BeforeAfter'
+    }
+  }), /two canonical revisions/u)
+})
+
+function editSample(
+  baseSelectionStartOffset,
+  finalSelectionStartOffset,
+  positions = 1,
+  revisionDelta = 1
+) {
   return {
+    baseRevision: 10,
+    finalRevision: 10 + revisionDelta,
+    observedSourceRevisions: revisionDelta,
     baseSelectionStartOffset,
     baseSelectionEndOffset: baseSelectionStartOffset,
     finalSelectionStartOffset,

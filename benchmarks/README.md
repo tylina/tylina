@@ -32,9 +32,11 @@ state, rather than treating a DOM mutation as proof that an edit succeeded.
   exactly four new source revisions and the exact four-code-unit caret movement;
 - compilation may coalesce intermediate burst revisions, but canonical input may not be
   dropped, merged, or reordered;
-- the small fixture inserts two default paragraph breaks, requires a rendered caret after
-  each Enter, deletes and restores only the adjacent break, then undoes both Enter actions;
-  every persisted source snapshot must match the exact canonical newline sequence;
+- the small fixture inserts two default paragraph breaks. Each Enter first accepts a safe
+  canonical pending source, then publishes the validated exact newline source as a second
+  revision in the same Undo group. It requires a rendered caret after each Enter, deletes
+  and restores only the adjacent break, then undoes both Enter actions; every persisted
+  source snapshot must match the exact canonical newline sequence;
 - external `text/plain` paste dispatches the provider-planned Document clipboard path,
   requires one canonical revision, and verifies that the exact inserted UTF-16 range
   remains selected; every Document clipboard format uses the same final workspace

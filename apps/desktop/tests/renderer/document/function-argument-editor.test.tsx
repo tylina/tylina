@@ -210,6 +210,41 @@ describe('Document function argument editing', () => {
     )
   })
 
+  test('preserves a named argument when the removal candidate is invalid', async () => {
+    const source = '#stack(dir: ltr)[One]'
+    const state = createSelectedState(source)
+    const filePath = state.workspace.mainFilePath
+    const valueStart = source.indexOf('ltr')
+    const argument = functionArgument(filePath, {
+      name: 'dir',
+      value: 'ltr',
+      start: valueStart,
+      end: valueStart + 3
+    })
+    const applySourceCommandPlanAtCapturedRange = vi.fn()
+    const harness = await renderEditorHarness({
+      state,
+      api: {
+        prepareFunctionArgumentMutation: vi.fn().mockResolvedValue({
+          edits: [{
+            startOffset: argument.range.start.offset,
+            endOffset: argument.range.end.offset,
+            replacement: ''
+          }],
+          selectionStartOffset: 0,
+          selectionEndOffset: source.length - (
+            argument.range.end.offset - argument.range.start.offset
+          )
+        }),
+        validateWorkspace: vi.fn(async () => ({ valid: false }))
+      },
+      documentCommands: { applySourceCommandPlanAtCapturedRange }
+    })
+
+    await expect(harness.editor.current!.remove(argument)).resolves.toBe(false)
+    expect(applySourceCommandPlanAtCapturedRange).not.toHaveBeenCalled()
+  })
+
   test('rejects an insertion plan that edits outside the exact call', async () => {
     const prefix = 'Before '
     const call = '#stack[One]'
@@ -278,7 +313,8 @@ async function renderEditorHarness({
   documentCommands
 }: {
   state: EditorState
-  api: Pick<TylinaApi['documentIntelligence'], 'prepareFunctionArgumentMutation'>
+  api: Pick<TylinaApi['documentIntelligence'], 'prepareFunctionArgumentMutation'> &
+    Partial<Pick<TylinaApi['documentIntelligence'], 'validateWorkspace'>>
   documentCommands: Pick<
     DocumentSourceCommands,
     'applySourceCommandPlanAtCapturedRange'
@@ -293,13 +329,20 @@ async function renderEditorHarness({
   }
   const openSourceLensDraft = vi.fn<(draft: SourceLensDraft) => void>()
   const requestSourceLensFinish = vi.fn<() => void>()
+  const provider = {
+    validateWorkspace: async () => ({ valid: true }),
+    ...api
+  } as Pick<
+    TylinaApi['documentIntelligence'],
+    'prepareFunctionArgumentMutation' | 'validateWorkspace'
+  >
   container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
   await act(async () => {
     root?.render(
       <EditorHarness
-        api={api}
+        api={provider}
         commandsRef={commandsRef}
         editor={editor}
         openSourceLensDraft={openSourceLensDraft}
@@ -324,7 +367,10 @@ function EditorHarness({
   requestSourceLensFinish,
   stateRef
 }: {
-  api: Pick<TylinaApi['documentIntelligence'], 'prepareFunctionArgumentMutation'>
+  api: Pick<
+    TylinaApi['documentIntelligence'],
+    'prepareFunctionArgumentMutation' | 'validateWorkspace'
+  >
   commandsRef: MutableRefObject<DocumentSourceCommands | null>
   editor: MutableRefObject<DocumentFunctionArgumentEditor | null>
   openSourceLensDraft: (draft: SourceLensDraft) => void

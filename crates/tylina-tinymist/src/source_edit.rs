@@ -6,6 +6,7 @@ use crate::{
     DocumentInlineMarkupKind, DocumentProgressiveInputKind, SourceEditPlan, SourceMappingError,
     content_import::escape_plain_text_to_typst,
     document::{DocumentInlineMarkupSyntaxRanges, document_inline_markup_ranges},
+    typst_string::escape_typst_string_contents,
 };
 
 const TRAILING_SOURCE_SEPARATOR: &str = " ";
@@ -182,24 +183,6 @@ fn inline_markup_for_exact_range(
 
     let markup = document_inline_markup_ranges(node)?;
     (markup.opening.start == range.start && markup.closing.end == range.end).then_some(markup)
-}
-
-fn escape_typst_string_contents(value: &str) -> String {
-    let mut escaped = String::with_capacity(value.len());
-    for character in value.chars() {
-        match character {
-            '\\' => escaped.push_str("\\\\"),
-            '"' => escaped.push_str("\\\""),
-            '\n' => escaped.push_str("\\n"),
-            '\r' => escaped.push_str("\\r"),
-            '\t' => escaped.push_str("\\t"),
-            character if character.is_control() => {
-                escaped.push_str(&format!("\\u{{{:x}}}", character as u32));
-            }
-            character => escaped.push(character),
-        }
-    }
-    escaped
 }
 
 fn inline_markup_for_marker_range(

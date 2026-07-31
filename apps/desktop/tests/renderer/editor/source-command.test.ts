@@ -2,7 +2,10 @@
 
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
-import { executeSourceCommand } from '../../../src/renderer/src/editor/source-command'
+import {
+  executeSourceCommand,
+  executeSourceCommandAtRange
+} from '../../../src/renderer/src/editor/source-command'
 import {
   applySelectedSourceRange,
   createInitialEditorState,
@@ -16,6 +19,7 @@ import { registerMonacoCommandTarget } from '../../../src/renderer/src/source-ed
 const runtimes: EditorSourceRuntime[] = []
 
 afterEach(() => {
+  vi.restoreAllMocks()
   for (const runtime of runtimes.splice(0)) runtime.dispose()
 })
 
@@ -65,7 +69,10 @@ describe('source format commands', () => {
     const target = registerMonacoCommandTarget(editor, { surface: 'source' })
     target.activate()
     const common = {
-      api: { prepareSourceCommand },
+      api: {
+        prepareSourceCommand,
+        validateWorkspace: vi.fn(async () => ({ valid: false }))
+      },
       command: 'toggleUnderline' as const,
       state: { activeEditingSurface: 'source', sourceLensPreview: null } as never,
       repository: {} as never,
@@ -101,7 +108,10 @@ describe('source format commands', () => {
       })
     })
     const execution = executeSourceCommand({
-      api: { prepareSourceCommand } as never,
+      api: {
+        prepareSourceCommand,
+        validateWorkspace: vi.fn(async () => ({ valid: true }))
+      } as never,
       command: 'indentList',
       state: harness.stateRef.current,
       repository: harness.runtime.repository,
@@ -148,7 +158,10 @@ describe('source format commands', () => {
       })
     })
     const common = {
-      api: { prepareSourceCommand } as never,
+      api: {
+        prepareSourceCommand,
+        validateWorkspace: vi.fn(async () => ({ valid: true }))
+      } as never,
       state: harness.stateRef.current,
       repository: harness.runtime.repository,
       documentCommands: harness.commands
@@ -171,6 +184,35 @@ describe('source format commands', () => {
       .toBe('itemIO')
   })
 
+  test('aborts instead of spinning when the model and repository snapshot diverge', async () => {
+    const harness = createDocumentCommandHarness('item')
+    const snapshot = harness.runtime.repository.getSnapshot()
+    let snapshotReads = 0
+    vi.spyOn(harness.runtime.repository, 'getSnapshot').mockImplementation(() => {
+      snapshotReads += 1
+      if (snapshotReads === 1) return snapshot
+      if (snapshotReads < 4) {
+        return { ...snapshot, files: new Map() }
+      }
+      throw new Error('repository mismatch was retried without yielding')
+    })
+    const prepareSourceCommand = vi.fn()
+
+    await expect(executeSourceCommand({
+      api: {
+        prepareSourceCommand,
+        validateWorkspace: vi.fn()
+      } as never,
+      command: 'indentList',
+      state: harness.stateRef.current,
+      repository: harness.runtime.repository,
+      documentCommands: harness.commands
+    })).resolves.toBe(false)
+
+    expect(snapshotReads).toBe(2)
+    expect(prepareSourceCommand).not.toHaveBeenCalled()
+  })
+
   test('falls back from list Tab to native tab-stop indentation', async () => {
     const harness = createDocumentCommandHarness('Paragraph', 4)
     const prepareSourceCommand = vi.fn(async (request: {
@@ -185,7 +227,10 @@ describe('source format commands', () => {
       : null)
 
     const applied = await executeSourceCommand({
-      api: { prepareSourceCommand } as never,
+      api: {
+        prepareSourceCommand,
+        validateWorkspace: vi.fn(async () => ({ valid: true }))
+      } as never,
       command: 'indentList',
       fallback: { kind: 'tab', indent: true },
       state: harness.stateRef.current,
@@ -198,6 +243,73 @@ describe('source format commands', () => {
       .toEqual(['indentList'])
     expect(harness.runtime.repository.getModel('/untitled/main.typ').getValue())
       .toBe('Para  graph')
+  })
+
+  test('preserves Document source when the whole-workspace candidate is invalid', async () => {
+    const harness = createDocumentCommandHarness('Text')
+    const validateWorkspace = vi.fn(async () => ({
+      valid: false,
+      error: 'candidate does not compile'
+    }))
+
+    const applied = await executeSourceCommand({
+      api: {
+        prepareSourceCommand: vi.fn(async () => ({
+          edits: [{ startOffset: 0, endOffset: 4, replacement: '*Text*' }],
+          selectionStartOffset: 1,
+          selectionEndOffset: 5
+        })),
+        validateWorkspace
+      } as never,
+      command: 'toggleStrong',
+      state: harness.stateRef.current,
+      repository: harness.runtime.repository,
+      documentCommands: harness.commands
+    })
+
+    expect(applied).toBe(false)
+    expect(harness.runtime.repository.getModel('/untitled/main.typ').getValue())
+      .toBe('Text')
+    expect(validateWorkspace).toHaveBeenCalledOnce()
+    expect(validateWorkspace).toHaveBeenCalledWith({
+      workspace: expect.objectContaining({
+        files: expect.objectContaining({
+          '/untitled/main.typ': expect.objectContaining({ contents: '*Text*' })
+        })
+      })
+    })
+  })
+
+  test('preserves Document source for an invalid command at a captured block range', async () => {
+    const harness = createDocumentCommandHarness('= Heading')
+    const range = createSourceRangeForSelection({
+      source: '= Heading',
+      mainFilePath: '/untitled/main.typ',
+      selection: { start: 0, end: 9 }
+    })
+    expect(range).not.toBeNull()
+    const validateWorkspace = vi.fn(async () => ({ valid: false }))
+
+    const applied = await executeSourceCommandAtRange({
+      api: {
+        prepareSourceCommand: vi.fn(async () => ({
+          edits: [{ startOffset: 0, endOffset: 9, replacement: 'Heading' }],
+          selectionStartOffset: 0,
+          selectionEndOffset: 7
+        })),
+        validateWorkspace
+      } as never,
+      command: 'setParagraph',
+      range: range!,
+      state: harness.stateRef.current,
+      repository: harness.runtime.repository,
+      documentCommands: harness.commands
+    })
+
+    expect(applied).toBe(false)
+    expect(harness.runtime.repository.getModel('/untitled/main.typ').getValue())
+      .toBe('= Heading')
+    expect(validateWorkspace).toHaveBeenCalledOnce()
   })
 })
 

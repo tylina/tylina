@@ -87,6 +87,7 @@ describe('document nodes controller', () => {
       initial.workspace.mainFilePath
     ]?.contents).toBe(nextSource)
     expect(api.prepareDocumentNodeMove).toHaveBeenCalledOnce()
+    expect(api.validateWorkspace).toHaveBeenCalledOnce()
 
     act(() => harness?.setState((current) => applyRenderedSvgPages(current, [{
       pageIndex: 0,
@@ -462,6 +463,7 @@ describe('document nodes controller', () => {
       prepareDocumentNodeHierarchyChange: vi.fn(async () => null),
       prepareDocumentNodeMove: vi.fn(() => deferred.promise),
       prepareSourceCommand: vi.fn(async () => null),
+      validateWorkspace: vi.fn(async () => ({ valid: true })),
       renderedSelectionBoxesForSourceRange: vi.fn(async () => [])
     })
 
@@ -478,16 +480,18 @@ describe('document nodes controller', () => {
     })
     const snapshot = runtime!.repository.getSnapshot()
     const file = snapshot.files.get(snapshot.mainFilePath)!
-    runtime!.repository.applyWorkspaceTextEdit({
-      workspaceId: snapshot.id,
-      workspaceRevision: snapshot.revision,
-      label: 'Concurrent edit',
-      code: 'test.concurrent',
-      files: [{
-        filePath: snapshot.mainFilePath,
-        fileVersion: file.version,
-        edits: [{ start: source.length, end: source.length, insert: '!' }]
-      }]
+    act(() => {
+      runtime!.repository.applyWorkspaceTextEdit({
+        workspaceId: snapshot.id,
+        workspaceRevision: snapshot.revision,
+        label: 'Concurrent edit',
+        code: 'test.concurrent',
+        files: [{
+          filePath: snapshot.mainFilePath,
+          fileVersion: file.version,
+          edits: [{ start: source.length, end: source.length, insert: '!' }]
+        }]
+      })
     })
 
     await act(async () => {
@@ -904,6 +908,7 @@ async function renderHarness(
     | 'prepareSourceCommand'
     | 'documentTargetForSourceOffset'
     | 'renderedSelectionBoxesForSourceRange'
+    | 'validateWorkspace'
   >,
   callbacks: {
     requestDocumentFocus?: () => void
@@ -963,6 +968,7 @@ function createApi(
   | 'prepareSourceCommand'
   | 'documentTargetForSourceOffset'
   | 'renderedSelectionBoxesForSourceRange'
+  | 'validateWorkspace'
 > {
   return {
     documentTargetForSourceOffset: vi.fn(async (request) => {
@@ -982,6 +988,7 @@ function createApi(
     prepareDocumentNodeHierarchyChange: vi.fn(async () => sourceCommandPlan),
     prepareDocumentNodeDuplicate: vi.fn(async () => duplicatePlan),
     prepareSourceCommand: vi.fn(async () => sourceCommandPlan),
+    validateWorkspace: vi.fn(async () => ({ valid: true })),
     renderedSelectionBoxesForSourceRange: vi.fn(async () => boxes)
   }
 }

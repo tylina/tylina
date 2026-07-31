@@ -34,8 +34,11 @@ Typst/Tinymist syntax、semantic query 与标准 source/workspace edit 是唯一
   连续 positional arguments 和连续 trailing content arguments 只能在各自的 AST sibling group 中移动或复制；
   named、spread 与跨 delimiter group 操作必须拒绝。Renderer 不能扫描逗号、括号或函数名建立参数 scope。
 - Lens、Document marker 与插入工具提交 candidate replacement 前统一请求 Typst-aware source edit plan；
-  词法/语法边界、必要 separator、最终 replacement 与可选 AST-confirmed expanded edit range 由 provider 生成，边界层把 UTF-8 range 转为 UTF-16，
-  renderer 只校验当前 snapshot 并执行 plan。Draft preview 与 canonical commit 必须使用同一 plan，不能分别维护空格或 delimiter 规则。
+  词法/语法边界、必要 separator、最终 replacement 与可选 AST-confirmed expanded edit range 由 provider 生成，
+  边界层把 UTF-8 range 转为 UTF-16。Renderer 先校验当前 snapshot 和 plan range；
+  会改写现有 Document 结构的异步 command 还必须 materialize 完整 candidate workspace，
+  通过 sidecar validation 后才能执行。Draft preview 与 canonical commit 必须使用同一 plan，
+  不能分别维护空格或 delimiter 规则。
 - 带参数的格式命令只把经过窄类型校验的值交给 provider；例如文字颜色由 provider 生成或更新 `text(fill: …)`，renderer 不解析已有 wrapper、参数或 content range。
 - Unsupported 只表示某个可视化 surface 不能安全编辑该 target，不表示 source 或 workspace 不受支持。
 
@@ -488,6 +491,8 @@ input intent
 这不是时间延迟式 debounce。中间 compile request 可以合并，中间用户编辑不能合并丢失。
 
 Document navigation、selection、deletion 与依赖它们的 Enter/结构动作使用同一个 intent FIFO。
+每个 active command 获得 one-shot settle callback；重复 settle 必须无效。
+command 同步抛错时队列仍继续，下一项通过异步 scheduler 交棒，不能在当前 command stack 中重入。
 平台事件内先捕获普通字符、clipboard payload 与完整 IME session；
 前序 target 失败只取消依赖其结果的结构 intent，不能连带丢弃已捕获的普通输入。
 前序 intent 建立 trigger Lens 时，带文本 payload 的后续 intent 转交 Lens draft。
@@ -507,7 +512,10 @@ Lens、composition、inline markup source、anchor 等 compile-only workspace �
 Stale preview 检查必须同时匹配 variant、revision 与新的 render generation，
 不能把 compile-only revision 误报成超前 canonical artifact。
 
-Document 删除、非折叠 text replacement 与 provider 规划后的 Document paste 使用提交前 compile gate：
+Document 删除、非折叠 text replacement、provider 规划后的 Document paste、
+progressive input finalization，以及会改写现有结构的异步 Document command 使用提交前 compile gate。
+后者包括 format/block/link、paragraph/list continuation、open-ended expression exit、
+Document reuse、function argument removal 与 Node mutation。
 renderer 把 exact candidate 投影到 transient workspace，
 sidecar 只返回 valid/error，不生成 SVG；
 valid 后再把同一 range/replacement 作为一次 history edit 提交给 repository。
@@ -526,6 +534,8 @@ composition patch 保留原 projection identity。
 `prepareSourceEdit` 与 `prepareSourceCommand` 属于 input planning lane，
 使用独立的长期 sidecar transport，不能排在 compile/provider query 后面。
 它们仍调用真实 Typst syntax provider，不能用 renderer 字符串判断替代。
+普通段落 Enter 的同步 source 是 Typst 原生 `~`；provider 在同一 history group 中把 exact pending range
+收口为 paragraph/list/enum/term source。它不是 placeholder，不能用 DOM-only caret 或 history 外投影替代。
 
 输入中的换行必须先按当前 canonical Monaco model 的 EOL 归一化，
 再计算 edit、resulting selection 与 source range。

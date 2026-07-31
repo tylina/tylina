@@ -768,9 +768,7 @@ function commandSpies() {
     delete: vi.fn(),
     deleteRange: vi.fn(),
     insertText: vi.fn(),
-    replaceSelection: vi.fn(),
-    unwrapPair: vi.fn(),
-    wrapSelection: vi.fn()
+    replaceSelection: vi.fn()
   }
 }
 

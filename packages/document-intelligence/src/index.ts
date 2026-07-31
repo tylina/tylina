@@ -399,6 +399,7 @@ export type SourceCommandKind =
   | 'setTermList'
   | 'deleteBlock'
   | 'insertParagraphBelow'
+  | 'finishDocumentParagraphBreak'
   | 'continueList'
   | 'indentList'
   | 'outdentList'

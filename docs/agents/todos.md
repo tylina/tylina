@@ -9,11 +9,15 @@
 - [ ] 把 `text > visible/invisible/coarse > placeholder` 做成统一 target resolution pipeline，删除剩余 source-offset、
       空白和旧坐标 fallback。
 - [ ] 用真实 Electron 为 Document-only 与 Split-right 建立同一 click、arrow、input、delete、IME、Lens 状态矩阵；
+      每步同时断言 canonical revision、caret/selection、compile validity 与一次 Undo，
       只保留真实发现的模式分叉修复。
+- [ ] 把真实 sidecar 的固定 seed 混合编辑 trace 扩到多文件、跨结构/跨页 selection、clipboard、IME 与 undo/redo；
+      失败输出 seed、第一处失败步骤、最短操作前缀与 source，不为 fixture 写特例。
 
 ### Navigation 与 selection
 
-- [ ] 让 Up/Down 使用 rendered visual target，而不是 source line/column 近似；覆盖跨视觉行、分页和不同字号。
+- [ ] 在现有 provider-backed visual Up/Down 与单段落跨多条 source line 回归上，
+      补跨视觉行、分页、不同字号和不可见 source 边界。
 - [ ] 完整测试 nested/multi-content structure 的内外导航、return target 与方向边界，避免 structure/text 循环。
 - [ ] 覆盖 `#box[Text]`、多参数 content blocks、table cells、figure caption+label、
       theorem title/body 的 Left/Right/Up/Down sequence。
@@ -60,6 +64,8 @@
 - [ ] 验证 viewport rendering 不让 offscreen pages 空白，项目/模式切换不把 frame patch 到 detached root。
 - [ ] 量化大文档瓶颈后再决定 artifact、IPC 与 page update 优化，不把所有延迟归因于 compile。
 - [ ] 验证 packaged release sidecar、系统字体、package cache 与 dev release/debug profile 的性能差异。
+- [ ] 对常驻 `pnpm dev` 的 idle 与持续输入分别记录 Electron main/renderer、Vite、LSP、sidecar 的 CPU、RSS
+      与 event-loop delay；用相同 fixture 和采样窗口区分开发工具开销与 Tylina 自身泄漏，再决定优化位置。
 
 ## P1: Agent、Skills 与 MCP
 

@@ -60,7 +60,7 @@ describe('Document command queue', () => {
           stateRef.current = update(stateRef.current)
         }
       })
-      const validateWorkspace = vi.fn().mockResolvedValue({ valid: false })
+      const validateWorkspace = vi.fn().mockResolvedValue({ valid: true })
       let controller: DocumentTargetResolutionController | null = null
       const container = document.createElement('div')
       root = createRoot(container)
@@ -93,7 +93,15 @@ describe('Document command queue', () => {
       await vi.waitFor(() => {
         expect(runtime!.repository.getModel('/untitled/main.typ').getValue()).toBe('Alpha.Beta.')
       })
-      expect(validateWorkspace).not.toHaveBeenCalled()
+      expect(validateWorkspace).toHaveBeenCalledWith({
+        workspace: expect.objectContaining({
+          files: expect.objectContaining({
+            '/untitled/main.typ': expect.objectContaining({
+              contents: 'Alpha.Beta.'
+            })
+          })
+        })
+      })
 
       await runtime.repository.undo('/untitled/main.typ')
       expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe(source)
@@ -208,7 +216,7 @@ describe('Document command queue', () => {
       kind: 'text',
       range: markerRange
     })
-    const validateWorkspace = vi.fn().mockResolvedValue({ valid: false })
+    const validateWorkspace = vi.fn().mockResolvedValue({ valid: true })
     let controller: DocumentTargetResolutionController | null = null
     const container = document.createElement('div')
     root = createRoot(container)
@@ -248,7 +256,15 @@ describe('Document command queue', () => {
         intent: 'delete'
       })
     }))
-    expect(validateWorkspace).not.toHaveBeenCalled()
+    expect(validateWorkspace).toHaveBeenCalledWith({
+      workspace: expect.objectContaining({
+        files: expect.objectContaining({
+          '/untitled/main.typ': expect.objectContaining({
+            contents: source.slice(markerRange.end.offset)
+          })
+        })
+      })
+    })
     expect(stateRef.current.selectedSourceRange?.start.offset).toBe(0)
     expect(stateRef.current.selectedSourceRange?.end.offset).toBe(0)
 
@@ -319,7 +335,7 @@ describe('Document command queue', () => {
       replaceEndOffset: source.length,
       selectionOffset
     })
-    const validateWorkspace = vi.fn().mockResolvedValue({ valid: false })
+    const validateWorkspace = vi.fn().mockResolvedValue({ valid: true })
     let controller: DocumentTargetResolutionController | null = null
     const container = document.createElement('div')
     root = createRoot(container)
@@ -365,7 +381,15 @@ describe('Document command queue', () => {
       endOffset: markerRange.end.offset,
       replacement: ''
     }))
-    expect(validateWorkspace).not.toHaveBeenCalled()
+    expect(validateWorkspace).toHaveBeenCalledWith({
+      workspace: expect.objectContaining({
+        files: expect.objectContaining({
+          '/untitled/main.typ': expect.objectContaining({
+            contents: replacement
+          })
+        })
+      })
+    })
     expect(stateRef.current.selectedSourceRange?.start.offset).toBe(selectionOffset)
 
     await runtime.repository.undo('/untitled/main.typ')

@@ -13,6 +13,10 @@ import {
 } from '../editor/state'
 import { removeLastSourceGrapheme } from '../editor/source-text'
 import type { DocumentSourceCommands } from '../editor/source-repository/document-source-commands'
+import {
+  createDocumentSourceEditCandidate,
+  validateDocumentSourceCommandCandidate
+} from '../editor/source-repository/document-source-candidate'
 import type { SourceLensDraft } from '../source-lens/model'
 import {
   canInsertDocumentInlineRawTextDirectly,
@@ -26,6 +30,11 @@ import {
   type DocumentInlineMarkupBreakTarget
 } from './document-inline-markup-break-input'
 import {
+  isInlineMarkupProgressiveInput,
+  resolvePlannedReplacementRange
+} from './document-planned-input-plan'
+import {
+  DOCUMENT_PARAGRAPH_BREAK_PENDING_SOURCE,
   canonicalProgressiveText,
   createListContinuationStart,
   createPlannedInputStart,
@@ -64,55 +73,6 @@ export interface DocumentPlannedInputController {
   isProgressiveInputActive(): boolean
   deleteProgressiveInputBackward(): boolean
   cancel(): void
-}
-
-function resolvePlannedReplacementRange({
-  plan,
-  requestedWorkspaceSource,
-  ownedStartOffset,
-  requestedOwnedSource,
-  currentOwnedSource
-}: {
-  plan: SourceEditPlan
-  requestedWorkspaceSource: string
-  ownedStartOffset: number
-  requestedOwnedSource: string
-  currentOwnedSource: string
-}): {
-  startOffset: number
-  endOffset: number
-  expectedSource: string
-} | null {
-  const ownedEndOffset = ownedStartOffset + requestedOwnedSource.length
-  const startOffset = plan.replaceStartOffset ?? ownedStartOffset
-  const endOffset = plan.replaceEndOffset ?? ownedEndOffset
-  if (
-    !Number.isSafeInteger(startOffset) ||
-    !Number.isSafeInteger(endOffset) ||
-    startOffset < 0 ||
-    endOffset < startOffset ||
-    startOffset > ownedStartOffset ||
-    endOffset < ownedEndOffset ||
-    endOffset > requestedWorkspaceSource.length ||
-    requestedWorkspaceSource.slice(ownedStartOffset, ownedEndOffset) !==
-      requestedOwnedSource
-  ) {
-    return null
-  }
-  return {
-    startOffset,
-    endOffset,
-    expectedSource:
-      requestedWorkspaceSource.slice(startOffset, ownedStartOffset) +
-      currentOwnedSource +
-      requestedWorkspaceSource.slice(ownedEndOffset, endOffset)
-  }
-}
-
-function isInlineMarkupProgressiveInput(
-  kind: DocumentProgressiveInputKind
-): boolean {
-  return kind === 'strong' || kind === 'emph' || kind === 'raw'
 }
 
 /**
@@ -256,9 +216,11 @@ export function useDocumentPlannedInput({
     if (start?.usesTextInputTarget) {
       textInputPlanningTargetRef.current = null
     }
-    const synchronousText = continuingSession
-      ? encodeDocumentLiteralInput(text)
-      : start?.synchronousText ?? encodeDocumentLiteralInput(text)
+    const synchronousText = enterText === '\n\n' && startsListContinuation
+      ? DOCUMENT_PARAGRAPH_BREAK_PENDING_SOURCE
+      : continuingSession
+        ? encodeDocumentLiteralInput(text)
+        : start?.synchronousText ?? encodeDocumentLiteralInput(text)
     const result = sourceCommands.insertText(synchronousText, {
       historyGroup: startsListContinuation
         ? 'start'
@@ -280,12 +242,13 @@ export function useDocumentPlannedInput({
       enterText &&
       documentIntelligence
     ) {
-      const insertionEndOffset = listContinuationStart.offset + enterText.length
+      const insertionEndOffset = listContinuationStart.offset + synchronousText.length
       const expandedRequest = enterText === '\n\n'
       const session: ListContinuationSession = {
         id: ++nextSessionIdRef.current,
         filePath: listContinuationStart.filePath,
-        insertedText: enterText,
+        pendingSource: synchronousText,
+        paragraph: expandedRequest,
         insertionStartOffset: listContinuationStart.offset,
         insertionEndOffset,
         requestStartOffset: expandedRequest
@@ -296,7 +259,7 @@ export function useDocumentPlannedInput({
       listContinuationRef.current = session
       const source =
         listContinuationStart.source.slice(0, listContinuationStart.offset) +
-        enterText +
+        synchronousText +
         listContinuationStart.source.slice(listContinuationStart.offset)
       void continueList(session, {
         source,
@@ -352,7 +315,8 @@ export function useDocumentPlannedInput({
       expectedSource: initialSource,
       requestedWorkspaceSource:
         editorStateRef.current.workspace.files[start.filePath]?.contents ?? '',
-      plan: null
+      plan: null,
+      validationRequestId: 0
     }
     sessionRef.current = session
     const state = editorStateRef.current
@@ -505,8 +469,12 @@ export function useDocumentPlannedInput({
   }
 
   function tryApplyPlan(session: PlannedInputSession): void {
+    void validateAndApplyPlan(session)
+  }
+
+  async function validateAndApplyPlan(session: PlannedInputSession): Promise<void> {
     const plan = session.plan
-    if (!plan || plan.selectionOffset === undefined) {
+    if (!documentIntelligence || !plan || plan.selectionOffset === undefined) {
       return
     }
     if (editorStateRef.current.documentComposition) {
@@ -533,6 +501,48 @@ export function useDocumentPlannedInput({
       plan.replacement.slice(0, plan.selectionOffset) +
       tail +
       plan.replacement.slice(plan.selectionOffset)
+    const currentReplacementEndOffset =
+      replacementRange.startOffset + replacementRange.expectedSource.length
+    const currentSource = editorStateRef.current.workspace.files[session.filePath]?.contents
+    if (
+      currentSource === undefined ||
+      currentSource.slice(
+        replacementRange.startOffset,
+        currentReplacementEndOffset
+      ) !== replacementRange.expectedSource
+    ) {
+      abandonPlannedInputSession(session)
+      return
+    }
+    const candidate = createDocumentSourceEditCandidate({
+      workspace: editorStateRef.current.workspace,
+      filePath: session.filePath,
+      expectedSource: currentSource,
+      startOffset: replacementRange.startOffset,
+      endOffset: currentReplacementEndOffset,
+      replacement
+    })
+    if (!candidate) {
+      abandonPlannedInputSession(session)
+      return
+    }
+    const validationRequestId = ++session.validationRequestId
+    const validation = await documentIntelligence.validateWorkspace({
+      workspace: candidate.workspace
+    }).catch(() => null)
+    if (
+      sessionRef.current?.id !== session.id ||
+      session.validationRequestId !== validationRequestId
+    ) return
+    if (editorStateRef.current.documentComposition) return
+    if (
+      !validation?.valid ||
+      !sessionMatchesCurrentState(session, editorStateRef.current) ||
+      editorStateRef.current.workspace.files[session.filePath]?.contents !== currentSource
+    ) {
+      abandonPlannedInputSession(session)
+      return
+    }
     const result = sourceCommands.applyPlannedInput({
       filePath: session.filePath,
       startOffset: replacementRange.startOffset,
@@ -577,7 +587,12 @@ export function useDocumentPlannedInput({
         progressiveInputRef.current?.id !== session.id ||
         session.requestId !== requestId
       ) return
-      applyProgressiveInputPlan(session, requestedWorkspaceSource, plan)
+      void validateAndApplyProgressiveInputPlan(
+        session,
+        requestId,
+        requestedWorkspaceSource,
+        plan
+      )
     }).catch(() => {
       if (
         progressiveInputRef.current?.id === session.id &&
@@ -588,11 +603,16 @@ export function useDocumentPlannedInput({
     })
   }
 
-  function applyProgressiveInputPlan(
+  async function validateAndApplyProgressiveInputPlan(
     session: ProgressiveInputSession,
+    requestId: number,
     requestedWorkspaceSource: string,
     plan: SourceEditPlan
-  ): void {
+  ): Promise<void> {
+    if (!documentIntelligence) {
+      progressiveInputRef.current = null
+      return
+    }
     const inputState = plan.documentInputState
     const selectionOffset = plan.selectionOffset
     if (
@@ -628,6 +648,47 @@ export function useDocumentPlannedInput({
       plan.replacement !== session.expectedSource ||
       selectionOffset !== session.expectedSource.length
     ) {
+      const currentReplacementEndOffset =
+        replacementRange.startOffset + replacementRange.expectedSource.length
+      const currentSource = editorStateRef.current.workspace.files[session.filePath]?.contents
+      if (
+        currentSource === undefined ||
+        currentSource.slice(
+          replacementRange.startOffset,
+          currentReplacementEndOffset
+        ) !== replacementRange.expectedSource
+      ) {
+        progressiveInputRef.current = null
+        return
+      }
+      const candidate = createDocumentSourceEditCandidate({
+        workspace: editorStateRef.current.workspace,
+        filePath: session.filePath,
+        expectedSource: currentSource,
+        startOffset: replacementRange.startOffset,
+        endOffset: currentReplacementEndOffset,
+        replacement: plan.replacement
+      })
+      if (!candidate) {
+        progressiveInputRef.current = null
+        return
+      }
+      const validation = await documentIntelligence.validateWorkspace({
+        workspace: candidate.workspace
+      }).catch(() => null)
+      if (
+        progressiveInputRef.current?.id !== session.id ||
+        session.requestId !== requestId
+      ) return
+      if (editorStateRef.current.documentComposition) return
+      if (
+        !validation?.valid ||
+        !progressiveSessionOwnsCurrentState(session, editorStateRef.current) ||
+        editorStateRef.current.workspace.files[session.filePath]?.contents !== currentSource
+      ) {
+        progressiveInputRef.current = null
+        return
+      }
       const result = sourceCommands.applyPlannedInput({
         filePath: session.filePath,
         startOffset: replacementRange.startOffset,
@@ -672,7 +733,9 @@ export function useDocumentPlannedInput({
         source: request.source,
         startOffset: request.startOffset,
         endOffset: request.endOffset,
-        command: 'continueList'
+        command: session.paragraph
+          ? 'finishDocumentParagraphBreak'
+          : 'continueList'
       }).catch(() => null)
       if (listContinuationRef.current?.id !== session.id) return
       if (editorStateRef.current.documentComposition) return
@@ -695,7 +758,35 @@ export function useDocumentPlannedInput({
         finishListContinuation(session)
         return
       }
-      const result = session.insertedText === '\n\n'
+      const candidate = await validateDocumentSourceCommandCandidate({
+        provider: documentIntelligence,
+        workspace: editorStateRef.current.workspace,
+        filePath: session.filePath,
+        expectedSource: request.source,
+        plan
+      })
+      if (!candidate) {
+        finishListContinuation(session)
+        return
+      }
+      if (listContinuationRef.current?.id !== session.id) return
+      if (editorStateRef.current.documentComposition) return
+      const validated = readListContinuationState(session, editorStateRef.current)
+      if (!validated) {
+        finishListContinuation(session)
+        return
+      }
+      if (
+        validated.source !== request.source ||
+        validated.startOffset !== request.startOffset ||
+        validated.endOffset !== request.endOffset ||
+        validated.selection.start !== request.selection.start ||
+        validated.selection.end !== request.selection.end
+      ) {
+        request = validated
+        continue
+      }
+      const result = session.paragraph
         ? sourceCommands.applySourceCommandPlan({
             expectedSource: request.source,
             expectedSelection: request.selection,

@@ -6,6 +6,10 @@ import { createSourceSelectionForRange } from './source-pane'
 import type { EditorState } from './types'
 import type { SourceRange } from '@tylina/document-intelligence'
 import type { DocumentSourceCommands } from './source-repository/document-source-commands'
+import {
+  validateDocumentSourceCommandCandidate
+} from './source-repository/document-source-candidate'
+import { projectWorkspaceSourceSnapshot } from './source-repository/editor-state-projection'
 import type { MonacoWorkspaceSourceRepository } from './source-repository/monaco-workspace-source-repository'
 import {
   applySourceCommandPlanToActiveMonacoEditor,
@@ -15,6 +19,11 @@ import { createTabIndentPlan } from '../source-editor/monaco/tab-indent-plan'
 
 const documentSourceCommandQueues =
   new WeakMap<MonacoWorkspaceSourceRepository, Promise<void>>()
+
+type SourceCommandApi = Pick<
+  TylinaApi['documentIntelligence'],
+  'prepareSourceCommand' | 'validateWorkspace'
+>
 
 export interface SourceCommandFallback {
   kind: 'tab'
@@ -30,7 +39,7 @@ export async function executeSourceCommand({
   repository,
   documentCommands
 }: {
-  api: Pick<TylinaApi['documentIntelligence'], 'prepareSourceCommand'> | undefined
+  api: SourceCommandApi | undefined
   command: SourceCommandKind
   fallback?: SourceCommandFallback
   value?: string
@@ -80,7 +89,7 @@ export async function executeSourceCommandAtRange({
   repository,
   documentCommands
 }: {
-  api: Pick<TylinaApi['documentIntelligence'], 'prepareSourceCommand'> | undefined
+  api: SourceCommandApi | undefined
   command: SourceCommandKind
   range: SourceRange
   state: EditorState
@@ -109,6 +118,28 @@ export async function executeSourceCommandAtRange({
     command
   })
   if (!plan) return false
+  const currentSnapshot = repository.getSnapshot()
+  if (
+    currentSnapshot.revision !== snapshot.revision ||
+    currentSnapshot.files.get(range.filePath)?.text.getText() !== source
+  ) {
+    return false
+  }
+  const candidate = await validateDocumentSourceCommandCandidate({
+    provider: api,
+    workspace: projectWorkspaceSourceSnapshot(state, snapshot).workspace,
+    filePath: range.filePath,
+    expectedSource: source,
+    plan
+  })
+  const validatedSnapshot = repository.getSnapshot()
+  if (
+    !candidate ||
+    validatedSnapshot.revision !== snapshot.revision ||
+    validatedSnapshot.files.get(range.filePath)?.text.getText() !== source
+  ) {
+    return false
+  }
   return documentCommands.applySourceCommandPlanAtCapturedRange({
     filePath: range.filePath,
     expectedSource: source,
@@ -126,7 +157,7 @@ async function executeTrackedDocumentSourceCommand({
   repository,
   documentCommands
 }: {
-  api: Pick<TylinaApi['documentIntelligence'], 'prepareSourceCommand'>
+  api: SourceCommandApi
   command: SourceCommandKind
   fallback?: SourceCommandFallback
   value?: string
@@ -162,6 +193,13 @@ async function executeTrackedDocumentSourceCommand({
       const range = model.getDecorationRange(decorationId)
       if (!range) return false
       const requestSource = model.getValue()
+      const requestSnapshot = repository.getSnapshot()
+      if (
+        requestSnapshot.files.get(selectedRange.filePath)?.text.getText() !==
+        requestSource
+      ) {
+        return false
+      }
       const startOffset = model.getOffsetAt(range.getStartPosition())
       const endOffset = model.getOffsetAt(range.getEndPosition())
       const request = {
@@ -179,12 +217,31 @@ async function executeTrackedDocumentSourceCommand({
       if (!currentRange || model.isDisposed()) return false
       if (
         model.getValue() !== requestSource ||
+        repository.getSnapshot().revision !== requestSnapshot.revision ||
         model.getOffsetAt(currentRange.getStartPosition()) !== startOffset ||
         model.getOffsetAt(currentRange.getEndPosition()) !== endOffset
       ) {
         continue
       }
       if (!plan) return false
+      const candidate = await validateDocumentSourceCommandCandidate({
+        provider: api,
+        workspace: projectWorkspaceSourceSnapshot(state, requestSnapshot).workspace,
+        filePath: selectedRange.filePath,
+        expectedSource: requestSource,
+        plan
+      })
+      const validatedRange = model.getDecorationRange(decorationId)
+      if (!validatedRange || model.isDisposed()) return false
+      if (
+        model.getValue() !== requestSource ||
+        repository.getSnapshot().revision !== requestSnapshot.revision ||
+        model.getOffsetAt(validatedRange.getStartPosition()) !== startOffset ||
+        model.getOffsetAt(validatedRange.getEndPosition()) !== endOffset
+      ) {
+        continue
+      }
+      if (!candidate) return false
       return documentCommands.applySourceCommandPlanPreservingSelection({
         expectedSource: requestSource,
         plan

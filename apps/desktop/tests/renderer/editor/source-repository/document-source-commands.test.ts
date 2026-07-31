@@ -300,46 +300,6 @@ describe('DocumentSourceCommands', () => {
     expect(readWorkspaceMainSource(harness.flush().workspace)).toBe(source)
   })
 
-  test.each(['*', '_', '`'] as const)(
-    'inserts the %s pair as one atomic edit with a placeholder caret inside',
-    async (marker) => {
-    const harness = createHarness('Text')
-
-      expect(harness.commands.wrapSelection(marker)?.status).toBe('applied')
-
-      const state = harness.flush()
-      const pairedSource = `Text${marker}${marker}`
-      const caret = `Text${marker}`.length
-      expect(readWorkspaceMainSource(state.workspace)).toBe(pairedSource)
-      expect(state.selectedSourceRange?.start.offset).toBe(caret)
-      expect(state.selectedSourceRange?.end.offset).toBe(caret)
-      expect(state.documentAnchor?.selectedSourceRange).toEqual(state.selectedSourceRange)
-      expect(createEditorCompileWorkspace(state).files[
-        state.workspace.mainFilePath
-      ]?.contents).toBe(`Text${marker}\u00A0${marker}`)
-
-      await harness.runtime.repository.undo('/untitled/main.typ')
-      expect(readWorkspaceMainSource(harness.flush().workspace)).toBe('Text')
-    }
-  )
-
-  test('wraps a source-backed selection and keeps the complete paired structure selected', () => {
-    const source = 'emph'
-    const initial = applySelectedSourceRange(createInitialEditorState(source), {
-      filePath: '/untitled/main.typ',
-      start: { path: '/untitled/main.typ', offset: 0, line: 0, column: 0 },
-      end: { path: '/untitled/main.typ', offset: source.length, line: 0, column: source.length }
-    })
-    const harness = createHarnessFromState(initial)
-
-    expect(harness.commands.wrapSelection('_')?.status).toBe('applied')
-
-    const state = harness.flush()
-    expect(readWorkspaceMainSource(state.workspace)).toBe('_emph_')
-    expect(state.selectedSourceRange?.start.offset).toBe(0)
-    expect(state.selectedSourceRange?.end.offset).toBe('_emph_'.length)
-  })
-
   test('applies an Insert menu plan as one standalone Document source edit', async () => {
     const harness = createHarness('Text')
 
@@ -504,7 +464,7 @@ describe('DocumentSourceCommands', () => {
     expect(readWorkspaceMainSource(harness.flush().workspace)).toBe('/term')
   })
 
-  test('unwraps and deletes provider-confirmed pairs as standalone atomic edits', async () => {
+  test('deletes a provider-confirmed range as a standalone atomic edit', () => {
     const source = '_emph_'
     const initial = applySelectedSourceRange(createInitialEditorState(source), {
       filePath: '/untitled/main.typ',
@@ -513,24 +473,8 @@ describe('DocumentSourceCommands', () => {
     })
     const harness = createHarnessFromState(initial)
     const pairRange = initial.selectedSourceRange!
-    const contentRange = {
-      filePath: '/untitled/main.typ',
-      start: { path: '/untitled/main.typ', offset: 1, line: 0, column: 1 },
-      end: { path: '/untitled/main.typ', offset: 5, line: 0, column: 5 }
-    }
-
-    expect(harness.commands.unwrapPair(pairRange, contentRange)?.status).toBe('applied')
-    let state = harness.flush()
-    expect(readWorkspaceMainSource(state.workspace)).toBe('emph')
-    expect(state.selectedSourceRange?.start.offset).toBe(0)
-    expect(state.selectedSourceRange?.end.offset).toBe('emph'.length)
-
-    await harness.runtime.repository.undo('/untitled/main.typ')
-    state = harness.flush()
-    expect(readWorkspaceMainSource(state.workspace)).toBe(source)
-
     expect(harness.commands.deleteRange(pairRange)?.status).toBe('applied')
-    state = harness.flush()
+    const state = harness.flush()
     expect(readWorkspaceMainSource(state.workspace)).toBe('')
     expect(state.selectedSourceRange?.start.offset).toBe(0)
   })

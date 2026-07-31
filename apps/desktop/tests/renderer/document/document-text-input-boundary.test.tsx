@@ -323,7 +323,10 @@ async function renderController({
         stateRef={stateRef}
         sourceCommands={sourceCommands}
         documentIntelligence={
-          { prepareSourceEdit } as unknown as TylinaApi['documentIntelligence']
+          {
+            prepareSourceEdit,
+            validateWorkspace: vi.fn(async () => ({ valid: true }))
+          } as unknown as TylinaApi['documentIntelligence']
         }
         onController={(value) => {
           controller = value

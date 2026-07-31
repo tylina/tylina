@@ -10,7 +10,7 @@ mod list;
 mod paired_style;
 mod text_color;
 
-use list::{continue_list, list_item_at_enter_boundary};
+use list::{continue_list, finish_document_paragraph_break, list_item_at_enter_boundary};
 
 pub fn prepare_source_command(
     source: &str,
@@ -90,6 +90,9 @@ pub fn prepare_source_command_with_value(
         SourceCommandKind::SetTermList => set_block_kind(source, selection, BlockKind::TermList),
         SourceCommandKind::DeleteBlock => delete_block(source, selection),
         SourceCommandKind::InsertParagraphBelow => insert_paragraph_below(source, selection),
+        SourceCommandKind::FinishDocumentParagraphBreak => {
+            finish_document_paragraph_break(source, selection)
+        }
         SourceCommandKind::ContinueList => continue_list(source, selection),
         SourceCommandKind::IndentList => change_list_indent(source, selection, true),
         SourceCommandKind::OutdentList => change_list_indent(source, selection, false),

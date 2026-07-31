@@ -15,11 +15,17 @@ import {
   type EditorState
 } from '../editor/state'
 import type { DocumentSourceCommands } from '../editor/source-repository/document-source-commands'
+import {
+  validateDocumentSourceCommandCandidate
+} from '../editor/source-repository/document-source-candidate'
 import type { MonacoWorkspaceSourceRepository } from '../editor/source-repository/monaco-workspace-source-repository'
 
 type LinkEditorApi = Pick<
   TylinaApi['documentIntelligence'],
-  'inspectLink' | 'prepareLinkEdit' | 'renderedSelectionBoxesForSourceRange'
+  | 'inspectLink'
+  | 'prepareLinkEdit'
+  | 'renderedSelectionBoxesForSourceRange'
+  | 'validateWorkspace'
 >
 
 export interface DocumentLinkEditorTarget {
@@ -116,6 +122,17 @@ export function useDocumentLinkEditor({
     if (!isTargetCurrent(target, stateRef.current, repository)) return false
     const commandPlan = createLinkSourceCommandPlan(plan, range.start.offset, range.end.offset)
     if (!commandPlan) return false
+    const candidate = await validateDocumentSourceCommandCandidate({
+      provider: api,
+      workspace: target.workspace,
+      filePath: range.filePath,
+      expectedSource: target.expectedSource,
+      plan: commandPlan
+    })
+    if (!candidate) return false
+    if (!isTargetCurrent(target, stateRef.current, repository)) {
+      return false
+    }
     return documentCommands.applySourceCommandPlanAtCapturedRange({
       filePath: range.filePath,
       expectedSource: target.expectedSource,

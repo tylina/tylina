@@ -120,6 +120,36 @@ fn toggles_typst_markup_pairs_without_string_scanning() {
 }
 
 #[test]
+fn uses_a_compilable_raw_function_when_inline_delimiters_are_unsafe() {
+    for (source, expected) in [
+        ("line\nbreak", "#raw(\"line\\nbreak\")"),
+        ("a\\`b", "#raw(\"a\\\\`b\")"),
+    ] {
+        let wrapped = prepare_source_command(source, 0, source.len(), SourceCommandKind::ToggleRaw)
+            .unwrap()
+            .unwrap();
+        let wrapped_source = apply(source, &wrapped);
+        assert_eq!(wrapped_source, expected);
+
+        let workspace = crate::MemoryWorkspace::new("/workspace", "/workspace/main.typ")
+            .with_file("/workspace/main.typ", &wrapped_source);
+        crate::TinymistSourceMapper::compile(workspace).unwrap_or_else(|error| {
+            panic!("safe inline raw should compile: {error}\n{wrapped_source}")
+        });
+
+        let unwrapped = prepare_source_command(
+            &wrapped_source,
+            0,
+            wrapped_source.len(),
+            SourceCommandKind::ToggleRaw,
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(apply(&wrapped_source, &unwrapped), source);
+    }
+}
+
+#[test]
 fn uses_function_style_when_native_markup_markers_cannot_form_an_exact_node() {
     for (command, expected) in [
         (SourceCommandKind::ToggleStrong, "Nam#strong[e]"),
@@ -243,6 +273,71 @@ fn continues_structured_items_after_document_paragraph_enter() {
         assert_eq!(apply(source, &plan), expected);
         assert_eq!(plan.selection_start_offset, expected_caret);
         assert_eq!(plan.selection_end_offset, expected_caret);
+    }
+}
+
+#[test]
+fn splits_a_term_label_without_leaving_an_unclosed_term() {
+    let source = "/ te~rm: description";
+    let start = "/ te".len();
+    let pending_workspace = crate::MemoryWorkspace::new("/workspace", "/workspace/main.typ")
+        .with_file("/workspace/main.typ", source);
+    crate::TinymistSourceMapper::compile(pending_workspace).unwrap_or_else(|error| {
+        panic!("pending paragraph Enter source should compile: {error}\n{source}")
+    });
+    let plan = prepare_source_command(
+        source,
+        start,
+        start + 1,
+        SourceCommandKind::FinishDocumentParagraphBreak,
+    )
+    .unwrap()
+    .unwrap();
+    let result = apply(source, &plan);
+    assert_eq!(result, "/ te:\n/ rm: description");
+
+    let workspace = crate::MemoryWorkspace::new("/workspace", "/workspace/main.typ")
+        .with_file("/workspace/main.typ", &result);
+    crate::TinymistSourceMapper::compile(workspace)
+        .unwrap_or_else(|error| panic!("split term source should compile: {error}\n{result}"));
+}
+
+#[test]
+fn finishes_compilable_document_paragraph_breaks_for_plain_and_list_markup() {
+    for (source, expected, expected_caret) in [
+        ("段落~Next", "段落\n\nNext", "段落\n\n".len()),
+        ("- item~", "- item\n- ", "- item\n- ".len()),
+        (
+            "/ term: description~",
+            "/ term: description\n/ :",
+            "/ term: description\n/ ".len(),
+        ),
+    ] {
+        let start = source.find('~').unwrap();
+        let pending_workspace = crate::MemoryWorkspace::new("/workspace", "/workspace/main.typ")
+            .with_file("/workspace/main.typ", source);
+        crate::TinymistSourceMapper::compile(pending_workspace).unwrap_or_else(|error| {
+            panic!("pending paragraph Enter source should compile: {error}\n{source}")
+        });
+
+        let plan = prepare_source_command(
+            source,
+            start,
+            start + 1,
+            SourceCommandKind::FinishDocumentParagraphBreak,
+        )
+        .unwrap()
+        .unwrap();
+        let result = apply(source, &plan);
+        assert_eq!(result, expected);
+        assert_eq!(plan.selection_start_offset, expected_caret);
+        assert_eq!(plan.selection_end_offset, expected_caret);
+
+        let workspace = crate::MemoryWorkspace::new("/workspace", "/workspace/main.typ")
+            .with_file("/workspace/main.typ", &result);
+        crate::TinymistSourceMapper::compile(workspace).unwrap_or_else(|error| {
+            panic!("finished paragraph Enter source should compile: {error}\n{result}")
+        });
     }
 }
 

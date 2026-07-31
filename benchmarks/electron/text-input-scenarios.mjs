@@ -124,6 +124,7 @@ export async function verifyConsecutiveDocumentParagraphs(
     () => dispatchKey(client, ENTER_KEY),
     {
       expectedCaretDelta: 2,
+      expectedRevisionDelta: 2,
       traceLabel: 'consecutive-enter-first'
     }
   )
@@ -132,6 +133,7 @@ export async function verifyConsecutiveDocumentParagraphs(
     () => dispatchKey(client, ENTER_KEY),
     {
       expectedCaretDelta: 2,
+      expectedRevisionDelta: 2,
       traceLabel: 'consecutive-enter-second'
     }
   )
@@ -269,6 +271,27 @@ export function assertConsecutiveParagraphTransitions({
     }
     if (sample.renderedPositionCount < 1) {
       throw new Error(`${label} did not retain rendered caret feedback`)
+    }
+  }
+  const canonicalRevisionTransitions = [
+    ['first Enter', first, 2],
+    ['second Enter', second, 2],
+    ['Backspace', deletion, 1],
+    ['Backspace Undo', restoreDeletion, 1],
+    ['second Enter Undo', undoSecond, 1],
+    ['first Enter Undo', undoFirst, 1]
+  ]
+  for (const [label, sample, expectedRevisionDelta] of canonicalRevisionTransitions) {
+    const actualRevisionDelta = sample.finalRevision - sample.baseRevision
+    if (
+      actualRevisionDelta !== expectedRevisionDelta ||
+      sample.observedSourceRevisions !== expectedRevisionDelta
+    ) {
+      throw new Error(
+        expectedRevisionDelta === 2
+          ? `${label} must publish the safe pending and final source as two canonical revisions`
+          : `${label} must publish exactly one canonical revision`
+      )
     }
   }
   if (persistedSources.some((persistedSource) => persistedSource.includes('\u00A0'))) {
