@@ -1,13 +1,14 @@
 import { describe, expect, test } from 'vitest'
 
 import {
-  documentPrefixViewportEndOffset,
+  documentPreambleViewportEndOffset,
   isSourceRangeInsideDocumentPrefix,
   isSourceRangeWithinDocumentPrefixEditingRange,
+  shouldApplyDocumentPreambleSelection,
   shouldOpenDocumentPrefixForBoundaryMove,
   shouldOpenDocumentPrefixForTarget,
-  shouldRequestDocumentPrefixExitAfterDown
-} from '../../../src/renderer/src/document/prefix-area/model'
+  shouldRequestDocumentPreambleExitAfterDown
+} from '../../../src/renderer/src/document/preamble-area/model'
 
 const range = (start: number, end: number) => ({
   filePath: '/workspace/main.typ',
@@ -15,7 +16,18 @@ const range = (start: number, end: number) => ({
   end: { path: '/workspace/main.typ', offset: end, line: 0, column: end }
 })
 
-describe('Document Prefix Area model', () => {
+describe('Document Preamble Area model', () => {
+  test('preserves Monaco anchor direction while a backward drag keeps the same bounds', () => {
+    expect(shouldApplyDocumentPreambleSelection({
+      current: { start: 18, end: 4 },
+      requested: { start: 4, end: 18 }
+    })).toBe(false)
+    expect(shouldApplyDocumentPreambleSelection({
+      current: { start: 4, end: 17 },
+      requested: { start: 4, end: 18 }
+    })).toBe(true)
+  })
+
   test('only treats canonical ranges inside the same file prefix as prefix navigation', () => {
     expect(isSourceRangeInsideDocumentPrefix(range(12, 12), range(0, 24))).toBe(true)
     expect(isSourceRangeInsideDocumentPrefix(range(25, 25), range(0, 24))).toBe(false)
@@ -31,10 +43,10 @@ describe('Document Prefix Area model', () => {
   })
 
   test('keeps the first visual line outside the Prefix viewport', () => {
-    expect(documentPrefixViewportEndOffset('\n= Introduction', 1)).toBe(0)
-    expect(documentPrefixViewportEndOffset('\r\n= Introduction', 2)).toBe(0)
-    expect(documentPrefixViewportEndOffset('#let x = 1\n\n= Introduction', 12)).toBe(11)
-    expect(documentPrefixViewportEndOffset('#let x = 1\n', 11)).toBe(11)
+    expect(documentPreambleViewportEndOffset('\n= Introduction', 1)).toBe(0)
+    expect(documentPreambleViewportEndOffset('\r\n= Introduction', 2)).toBe(0)
+    expect(documentPreambleViewportEndOffset('#let x = 1\n\n= Introduction', 12)).toBe(11)
+    expect(documentPreambleViewportEndOffset('#let x = 1\n', 11)).toBe(11)
   })
 
   test('exits on Down only after Monaco cannot move within the last Prefix line', () => {
@@ -50,16 +62,16 @@ describe('Document Prefix Area model', () => {
       suggestWidgetVisible: false
     }
 
-    expect(shouldRequestDocumentPrefixExitAfterDown(boundary)).toBe(true)
-    expect(shouldRequestDocumentPrefixExitAfterDown({
+    expect(shouldRequestDocumentPreambleExitAfterDown(boundary)).toBe(true)
+    expect(shouldRequestDocumentPreambleExitAfterDown({
       ...boundary,
       suggestWidgetVisible: true
     })).toBe(false)
-    expect(shouldRequestDocumentPrefixExitAfterDown({
+    expect(shouldRequestDocumentPreambleExitAfterDown({
       ...boundary,
       afterSelection: { start: 20, end: 20 }
     })).toBe(false)
-    expect(shouldRequestDocumentPrefixExitAfterDown({
+    expect(shouldRequestDocumentPreambleExitAfterDown({
       ...boundary,
       selectionLine: 2
     })).toBe(false)

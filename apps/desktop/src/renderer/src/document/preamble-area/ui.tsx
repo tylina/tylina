@@ -8,20 +8,9 @@ import type { SourceSelection } from '../../editor/state'
 import { setMonacoHiddenAreas } from '../../editor/source-repository/monaco-private'
 import type { SourceEditorDiagnosticMarker } from '../../source-editor/language-service/bridge'
 import type { SourceEditorLanguageServiceSession } from '../../source-editor/language-service/session'
-import type { SourceEditorDocument } from '../../source-editor/model'
-import { isSameMonacoSourceEditorUri } from '../../source-editor/uri'
 import { MonacoCompositionGate } from '../../source-editor/monaco/composition-gate'
-import {
-  applyMonacoSourceDiagnosticMarkers,
-  retainMonacoSourceDiagnosticMarkers
-} from '../../source-editor/monaco/diagnostic-marker-registry'
-import { registerSourceEditorHistoryCommands } from '../../source-editor/monaco/history-commands'
 import { registerMonacoCommandTarget } from '../../source-editor/monaco/active-editor-command'
 import { registerTypstEditingCommands } from '../../source-editor/monaco/typst-editing-commands'
-import {
-  bindSourceEditorLanguageProviders,
-  type SourceEditorLanguageProviderHandle
-} from '../../source-editor/monaco/language-provider-registry'
 import {
   bindMonacoOverflowWidgetCommands,
   createMonacoOverflowWidgetsHost
@@ -30,21 +19,29 @@ import {
   configureMonaco,
   getTylinaMonacoTheme,
   TYLINA_MONACO_CARET_ANIMATION_OPTIONS,
-  TYLINA_MONACO_SCROLLBAR_SIZE_PX
+  TYLINA_MONACO_SCROLLBAR_SIZE_PX,
+  TYLINA_SOURCE_LENS_TYPST_LANGUAGE_ID
 } from '../../source-editor/monaco/typst-config'
-import { clearDocumentPrefixAreaDecorations } from './monaco-lifecycle'
+import type { SourceLensLanguageContext } from '../../source-lens/language-context'
+import { bindSourceLensMonacoLanguageProviders } from '../../source-lens/monaco/language-provider-registry'
+import { applyLocalizedSourceDiagnosticMarkers } from '../../source-lens/monaco/diagnostics'
+import { clearDocumentPreambleAreaDecorations } from './monaco-lifecycle'
 import {
-  documentPrefixViewportEndOffset,
-  shouldRequestDocumentPrefixExitAfterDown
+  documentPreambleViewportEndOffset,
+  shouldApplyDocumentPreambleSelection,
+  shouldRequestDocumentPreambleExitAfterDown
 } from './model'
 
-const PREFIX_LINE_HEIGHT_PX = 20
-const PREFIX_VERTICAL_PADDING_PX = 8
-const PREFIX_MIN_HEIGHT_PX = PREFIX_LINE_HEIGHT_PX + PREFIX_VERTICAL_PADDING_PX * 2
+const PREAMBLE_LINE_HEIGHT_PX = 20
+const PREAMBLE_VERTICAL_PADDING_PX = 8
+const PREAMBLE_MIN_HEIGHT_PX =
+  PREAMBLE_LINE_HEIGHT_PX + PREAMBLE_VERTICAL_PADDING_PX * 2
+const PREAMBLE_DIAGNOSTIC_MARKER_OWNER = 'tylina-preamble-lsp'
 
-export function DocumentPrefixArea({
-  model,
-  sourceDocument,
+export function DocumentPreambleArea({
+  value,
+  sessionId,
+  languageContext,
   range,
   sourceSelection,
   diagnosticMarkers,
@@ -52,83 +49,75 @@ export function DocumentPrefixArea({
   active,
   focusRequest,
   onActivate,
-  onTrackedEnd,
-  onCompositionStart,
-  onCompositionEnd,
-  onUndo,
-  onRedo,
+  onChange,
+  onCancel,
   onExitToDocument
 }: {
-  model: monaco.editor.ITextModel
-  sourceDocument: SourceEditorDocument
+  value: string
+  sessionId: number
+  languageContext: SourceLensLanguageContext
   range: SourceRange
   sourceSelection: SourceSelection | null
   diagnosticMarkers: SourceEditorDiagnosticMarker[]
   languageServiceSession: SourceEditorLanguageServiceSession | null
   active: boolean
   focusRequest: number
-  onActivate(source: string, selection: SourceSelection): void
-  onTrackedEnd(source: string, endOffset: number): void
-  onCompositionStart(): void
-  onCompositionEnd(): void
-  onUndo(): unknown
-  onRedo(): unknown
-  onExitToDocument(
-    direction: 'right' | 'down',
-    source: string,
-    prefixEndOffset: number
-  ): void
+  onActivate(selection: SourceSelection): void
+  onChange(source: string, endOffset: number, selection: SourceSelection): void
+  onCancel(): void
+  onExitToDocument(direction: 'right' | 'down'): void
 }): JSX.Element {
   const containerRef = useRef<HTMLDivElement>(null)
   const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null)
+  const modelRef = useRef<monaco.editor.ITextModel | null>(null)
   const applyProjectionRef = useRef<(() => void) | null>(null)
-  const revealPrefixCaretRef = useRef<(() => void) | null>(null)
+  const revealPreambleCaretRef = useRef<(() => void) | null>(null)
   const trackedRangeDecorationRef = useRef<string | null>(null)
   const hiddenSuffixDecorationsRef =
     useRef<monaco.editor.IEditorDecorationsCollection | null>(null)
-  const languageProviderHandleRef = useRef<SourceEditorLanguageProviderHandle | null>(null)
   const compositionGateRef = useRef(new MonacoCompositionGate())
   const compositionEndPendingRef = useRef(0)
   const applyingSelectionRef = useRef(false)
-  const sourceDocumentRef = useRef(sourceDocument)
+  const languageContextRef = useRef(languageContext)
   const diagnosticMarkersRef = useRef(diagnosticMarkers)
   const languageServiceSessionRef = useRef(languageServiceSession)
   const onActivateRef = useRef(onActivate)
-  const onTrackedEndRef = useRef(onTrackedEnd)
-  const onCompositionStartRef = useRef(onCompositionStart)
-  const onCompositionEndRef = useRef(onCompositionEnd)
-  const onUndoRef = useRef(onUndo)
-  const onRedoRef = useRef(onRedo)
+  const onChangeRef = useRef(onChange)
+  const onCancelRef = useRef(onCancel)
   const onExitToDocumentRef = useRef(onExitToDocument)
-  const [height, setHeight] = useState(PREFIX_MIN_HEIGHT_PX)
-  sourceDocumentRef.current = sourceDocument
+  const [height, setHeight] = useState(PREAMBLE_MIN_HEIGHT_PX)
+  languageContextRef.current = languageContext
   diagnosticMarkersRef.current = diagnosticMarkers
   languageServiceSessionRef.current = languageServiceSession
   onActivateRef.current = onActivate
-  onTrackedEndRef.current = onTrackedEnd
-  onCompositionStartRef.current = onCompositionStart
-  onCompositionEndRef.current = onCompositionEnd
-  onUndoRef.current = onUndo
-  onRedoRef.current = onRedo
+  onChangeRef.current = onChange
+  onCancelRef.current = onCancel
   onExitToDocumentRef.current = onExitToDocument
 
   useEffect(() => {
     configureMonaco()
     const container = containerRef.current
     if (!container) return
-    if (!isSameMonacoSourceEditorUri(model.uri.toString(), sourceDocument.uri)) {
-      throw new Error(`Document Prefix model URI does not match: ${sourceDocument.uri}`)
-    }
+    const model = monaco.editor.createModel(
+      value,
+      TYLINA_SOURCE_LENS_TYPST_LANGUAGE_ID,
+      monaco.Uri.parse(`inmemory://tylina/preamble/${sessionId}.typ`)
+    )
+    modelRef.current = model
 
     trackedRangeDecorationRef.current = model.deltaDecorations(
       [],
-      [createTrackedPrefixDecoration(model, range.end.offset)]
+      [createTrackedPreambleDecoration(model, range.end.offset)]
     )[0]
-    applyMonacoSourceDiagnosticMarkers({ model, sourceDocument, diagnosticMarkers })
-    const markerRetainer = retainMonacoSourceDiagnosticMarkers(model)
+    applyLocalizedSourceDiagnosticMarkers({
+      model,
+      context: languageContext,
+      markers: diagnosticMarkers,
+      owner: PREAMBLE_DIAGNOSTIC_MARKER_OWNER
+    })
     const overflowWidgetsHost = createMonacoOverflowWidgetsHost({
       parent: document.body,
-      owner: 'document-prefix'
+      owner: 'document-preamble'
     })
 
     let editor: monaco.editor.IStandaloneCodeEditor
@@ -145,7 +134,7 @@ export function DocumentPrefixArea({
         glyphMargin: false,
         inlayHints: { enabled: 'off' },
         lineDecorationsWidth: 10,
-        lineHeight: PREFIX_LINE_HEIGHT_PX,
+        lineHeight: PREAMBLE_LINE_HEIGHT_PX,
         lineNumbers: 'on',
         lineNumbersMinChars: 5,
         minimap: { enabled: false },
@@ -153,7 +142,10 @@ export function DocumentPrefixArea({
         occurrencesHighlight: 'off',
         overviewRulerLanes: 0,
         overflowWidgetsDomNode: overflowWidgetsHost.domNode,
-        padding: { top: PREFIX_VERTICAL_PADDING_PX, bottom: PREFIX_VERTICAL_PADDING_PX },
+        padding: {
+          top: PREAMBLE_VERTICAL_PADDING_PX,
+          bottom: PREAMBLE_VERTICAL_PADDING_PX
+        },
         quickSuggestions: { comments: false, other: true, strings: true },
         renderLineHighlight: 'none',
         scrollbar: {
@@ -174,8 +166,8 @@ export function DocumentPrefixArea({
         wordWrap: 'on'
       })
     } catch (error) {
-      markerRetainer.dispose()
       overflowWidgetsHost.dispose()
+      model.dispose()
       throw error
     }
     editorRef.current = editor
@@ -185,8 +177,17 @@ export function DocumentPrefixArea({
       domNode: overflowWidgetsHost.domNode
     })
     const commandTarget = registerMonacoCommandTarget(editor, {
-      surface: 'prefix',
-      getFilePath: () => sourceDocumentRef.current.filePath
+      surface: 'preamble',
+      getFilePath: () => languageContextRef.current.document.filePath
+    })
+    const languageBinding = bindSourceLensMonacoLanguageProviders({
+      languageId: TYLINA_SOURCE_LENS_TYPST_LANGUAGE_ID,
+      binding: {
+        modelRef,
+        languageContextRef,
+        languageServiceSessionRef,
+        diagnosticMarkersRef
+      }
     })
     let revealCaretFrame = 0
     let heightFrame = 0
@@ -203,16 +204,16 @@ export function DocumentPrefixArea({
       window.cancelAnimationFrame(heightFrame)
       heightFrame = window.requestAnimationFrame(() => {
         if (editorRef.current !== editor) return
-        setHeight(Math.max(PREFIX_MIN_HEIGHT_PX, Math.ceil(editor.getContentHeight())))
+        setHeight(Math.max(PREAMBLE_MIN_HEIGHT_PX, Math.ceil(editor.getContentHeight())))
       })
     }
     const readViewportEnd = (): number =>
-      documentPrefixViewportEndOffset(model.getValue(), readTrackedEnd())
+      documentPreambleViewportEndOffset(model.getValue(), readTrackedEnd())
     const isSuggestWidgetVisible = (): boolean => Boolean(
       container.querySelector('.suggest-widget.visible') ||
       overflowWidgetsHost.domNode.querySelector('.suggest-widget.visible')
     )
-    const revealPrefixCaret = (): void => {
+    const revealPreambleCaret = (): void => {
       window.cancelAnimationFrame(revealCaretFrame)
       revealCaretFrame = window.requestAnimationFrame(() => {
         if (editorRef.current !== editor) return
@@ -248,7 +249,7 @@ export function DocumentPrefixArea({
         }
       })
     }
-    revealPrefixCaretRef.current = revealPrefixCaret
+    revealPreambleCaretRef.current = revealPreambleCaret
     const applyProjection = (): void => {
       const endOffset = readViewportEnd()
       const end = model.getPositionAt(endOffset)
@@ -274,7 +275,7 @@ export function DocumentPrefixArea({
                 end.lineNumber,
                 maxColumn
               ),
-              options: { inlineClassName: 'documentPrefixHiddenSuffix' }
+              options: { inlineClassName: 'documentPreambleHiddenSuffix' }
             }]
           : []
       )
@@ -304,10 +305,12 @@ export function DocumentPrefixArea({
       }
     }
     const activate = (): void => {
-      languageProviderHandleRef.current?.activate()
       commandTarget.activate()
-      onActivateRef.current(model.getValue(), clampSelection())
-      revealPrefixCaret()
+      onActivateRef.current(clampSelection())
+      revealPreambleCaret()
+    }
+    const publishDraft = (): void => {
+      onChangeRef.current(model.getValue(), readTrackedEnd(), clampSelection())
     }
 
     applyProjection()
@@ -327,18 +330,12 @@ export function DocumentPrefixArea({
         model,
         prepareSourceCommand: window.tylina?.documentIntelligence.prepareSourceCommand
       }),
-      ...registerSourceEditorHistoryCommands({
-        editor,
-        undo: () => onUndoRef.current(),
-        redo: () => onRedoRef.current()
-      }),
       editor.onDidFocusEditorText(activate),
       editor.onMouseDown(activate),
       editor.onDidContentSizeChange(updateHeight),
       editor.onDidCompositionStart(() => {
         compositionEndPendingRef.current = 0
         compositionGateRef.current.begin(model.getVersionId())
-        onCompositionStartRef.current()
       }),
       editor.onDidCompositionEnd(() => {
         const completed = compositionGateRef.current.end()
@@ -350,7 +347,7 @@ export function DocumentPrefixArea({
             editorRef.current !== editor
           ) return
           compositionEndPendingRef.current = 0
-          onCompositionEndRef.current()
+          publishDraft()
           activate()
         })
       }),
@@ -364,6 +361,12 @@ export function DocumentPrefixArea({
         activate()
       }),
       editor.onKeyDown((event) => {
+        if (event.keyCode === monaco.KeyCode.Escape) {
+          event.preventDefault()
+          event.stopPropagation()
+          onCancelRef.current()
+          return
+        }
         const selection = clampSelection()
         const endOffset = readViewportEnd()
         const atCollapsedStart = selection.start === 0 && selection.end === 0
@@ -386,7 +389,7 @@ export function DocumentPrefixArea({
         ) {
           event.preventDefault()
           event.stopPropagation()
-          onExitToDocumentRef.current('right', model.getValue(), readTrackedEnd())
+          onExitToDocumentRef.current('right')
           return
         }
         if (
@@ -399,7 +402,7 @@ export function DocumentPrefixArea({
             if (editorRef.current !== editor) return
             const afterSelection = clampSelection()
             const currentEndOffset = readViewportEnd()
-            if (shouldRequestDocumentPrefixExitAfterDown({
+            if (shouldRequestDocumentPreambleExitAfterDown({
               beforeSelection: selection,
               afterSelection,
               selectionLine: model.getPositionAt(afterSelection.end).lineNumber,
@@ -410,139 +413,135 @@ export function DocumentPrefixArea({
               shiftKey: event.shiftKey,
               suggestWidgetVisible
             })) {
-              onExitToDocumentRef.current('down', model.getValue(), readTrackedEnd())
+              onExitToDocumentRef.current('down')
             }
           })
         }
       }),
       model.onDidChangeContent(() => {
         applyProjection()
-        const endOffset = readTrackedEnd()
-        onTrackedEndRef.current(model.getValue(), endOffset)
-        if (editor.hasTextFocus() && !compositionGateRef.current.isActive) activate()
+        if (!compositionGateRef.current.isActive) {
+          publishDraft()
+          if (editor.hasTextFocus()) activate()
+        }
       })
     ]
 
     return () => {
       for (const disposable of disposables) disposable.dispose()
       const id = trackedRangeDecorationRef.current
-      clearDocumentPrefixAreaDecorations({
+      clearDocumentPreambleAreaDecorations({
         model,
         trackedRangeDecorationId: id,
         hiddenSuffixDecorations: hiddenSuffixDecorationsRef.current
       })
       trackedRangeDecorationRef.current = null
       applyProjectionRef.current = null
-      revealPrefixCaretRef.current = null
+      revealPreambleCaretRef.current = null
       window.cancelAnimationFrame(revealCaretFrame)
       window.cancelAnimationFrame(heightFrame)
       window.cancelAnimationFrame(boundaryDownFrame)
       hiddenSuffixDecorationsRef.current = null
       overflowWidgetCommands.dispose()
       commandTarget.dispose()
+      languageBinding.dispose()
       editor.dispose()
       overflowWidgetsHost.dispose()
-      markerRetainer.dispose()
+      monaco.editor.setModelMarkers(model, PREAMBLE_DIAGNOSTIC_MARKER_OWNER, [])
+      model.dispose()
       compositionGateRef.current.cancel()
       compositionEndPendingRef.current = 0
       editorRef.current = null
+      modelRef.current = null
     }
-  }, [model, sourceDocument.uri])
+  }, [sessionId])
 
   useEffect(() => {
     const editor = editorRef.current
+    const model = modelRef.current
     const id = trackedRangeDecorationRef.current
-    if (!editor || !id) return
+    if (!editor || !model || !id) return
     const current = model.getDecorationRange(id)
     const currentEnd = current ? model.getOffsetAt(current.getEndPosition()) : -1
     if (currentEnd === range.end.offset) return
     trackedRangeDecorationRef.current = model.deltaDecorations(
       [id],
-      [createTrackedPrefixDecoration(model, range.end.offset)]
+      [createTrackedPreambleDecoration(model, range.end.offset)]
     )[0]
     applyProjectionRef.current?.()
-  }, [model, range.end.offset])
+  }, [range.end.offset])
 
   useEffect(() => {
     const editor = editorRef.current
-    if (!editor || !active || !sourceSelection) return
-    const viewportEnd = documentPrefixViewportEndOffset(
+    const model = modelRef.current
+    if (!editor || !model || !active || !sourceSelection) return
+    const viewportEnd = documentPreambleViewportEndOffset(
       model.getValue(),
       range.end.offset
     )
     const selection = clampSourceSelection(sourceSelection, viewportEnd)
     if (!selection) return
+    const currentSelection = createSourceSelectionFromMonacoSelection(model, editor.getSelection())
+    if (!shouldApplyDocumentPreambleSelection({
+      current: currentSelection,
+      requested: selection
+    })) return
     applyingSelectionRef.current = true
     editor.setSelection(createMonacoSelection(model, selection.start, selection.end))
     applyingSelectionRef.current = false
-  }, [active, model, range.end.offset, sourceSelection?.start, sourceSelection?.end])
+  }, [active, range.end.offset, sourceSelection?.start, sourceSelection?.end])
 
   useEffect(() => {
     const editor = editorRef.current
-    if (!editor || !active || focusRequest <= 0) return
-    languageProviderHandleRef.current?.activate()
+    const model = modelRef.current
+    if (!editor || !model || !active || focusRequest <= 0) return
     editor.focus()
-    const viewportEnd = documentPrefixViewportEndOffset(
+    const viewportEnd = documentPreambleViewportEndOffset(
       model.getValue(),
       range.end.offset
     )
     const selection = clampSourceSelection(sourceSelection, viewportEnd)
     const offset = selection?.end ?? viewportEnd
     editor.revealPosition(model.getPositionAt(offset))
-    revealPrefixCaretRef.current?.()
-  }, [active, focusRequest, model, range.end.offset])
+    revealPreambleCaretRef.current?.()
+  }, [active, focusRequest, range.end.offset])
 
   useEffect(() => {
-    const currentModel = editorRef.current?.getModel()
+    const currentModel = modelRef.current
     if (!currentModel) return
-    applyMonacoSourceDiagnosticMarkers({
+    applyLocalizedSourceDiagnosticMarkers({
       model: currentModel,
-      sourceDocument,
-      diagnosticMarkers
+      context: languageContext,
+      markers: diagnosticMarkers,
+      owner: PREAMBLE_DIAGNOSTIC_MARKER_OWNER
     })
-  }, [diagnosticMarkers, sourceDocument.uri])
+  }, [diagnosticMarkers, languageContext])
 
   useEffect(() => {
-    if (active) revealPrefixCaretRef.current?.()
+    if (active) revealPreambleCaretRef.current?.()
   }, [active, height])
-
-  useEffect(() => {
-    if (!languageServiceSession) return
-    const handle = bindSourceEditorLanguageProviders({
-      languageId: sourceDocument.languageId,
-      binding: { sourceDocumentRef, languageServiceSessionRef, diagnosticMarkersRef }
-    })
-    languageProviderHandleRef.current = handle
-    if (active && editorRef.current?.hasTextFocus()) handle.activate()
-    return () => {
-      handle.dispose()
-      if (languageProviderHandleRef.current === handle) {
-        languageProviderHandleRef.current = null
-      }
-    }
-  }, [languageServiceSession, sourceDocument.languageId])
 
   const style: CSSProperties = { height: `${height}px` }
   return (
     <section
-      className="documentPrefixArea"
+      className="documentPreambleArea"
       data-active={active ? 'true' : 'false'}
       data-document-interactive="true"
-      data-testid="document-prefix-area"
+      data-testid="document-preamble-area"
       style={style}
       onKeyDown={(event) => event.stopPropagation()}
       onPointerDown={(event) => event.stopPropagation()}
     >
       <div
-        className="documentPrefixMonaco"
-        data-testid="document-prefix-monaco"
+        className="documentPreambleMonaco"
+        data-testid="document-preamble-monaco"
         ref={containerRef}
       />
     </section>
   )
 }
 
-function createTrackedPrefixDecoration(
+function createTrackedPreambleDecoration(
   model: monaco.editor.ITextModel,
   endOffset: number
 ): monaco.editor.IModelDeltaDecoration {
@@ -582,6 +581,17 @@ function createMonacoSelection(
     headPosition.lineNumber,
     headPosition.column
   )
+}
+
+function createSourceSelectionFromMonacoSelection(
+  model: monaco.editor.ITextModel,
+  selection: monaco.Selection | null
+): SourceSelection | null {
+  if (!selection) return null
+  return {
+    start: model.getOffsetAt(selection.getStartPosition()),
+    end: model.getOffsetAt(selection.getEndPosition())
+  }
 }
 
 function clampSourceSelection(

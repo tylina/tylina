@@ -23,7 +23,7 @@ Tylina has two primary views:
 - **Document** is the default writing surface.
 - **Split** places the complete source editor beside the same Document surface.
 
-Use Source Lens for a short section near the current selection, the Prefix Area for imports and document settings, and Split for unrestricted source editing.
+Use Source Lens for a short section near the current selection, the Preamble Area for imports and document settings, and Split for unrestricted source editing.
 
 ## Development
 

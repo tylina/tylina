@@ -581,7 +581,7 @@ describe('Document visual-line navigation resolution', () => {
     expect(harness.getPreference()).toBeNull()
   })
 
-  test('preserves rendered feedback at the last visual line before offering Prefix', async () => {
+  test('preserves rendered feedback at the last visual line before offering Preamble', async () => {
     const position = {
       pageIndex: 0,
       x: 32,
@@ -590,14 +590,14 @@ describe('Document visual-line navigation resolution', () => {
       kind: 'text' as const
     }
     const state = renderedCaretState('Only line', 4, position)
-    const openDocumentPrefixForBoundaryMove = vi.fn().mockReturnValue(true)
+    const openDocumentPreambleForBoundaryMove = vi.fn().mockReturnValue(true)
     const documentTargetForVisualNavigation = vi.fn().mockResolvedValue(null)
     const documentTargetForSourceOffset = vi.fn()
     const harness = await renderController({
       state,
       documentTargetForVisualNavigation,
       documentTargetForSourceOffset,
-      openDocumentPrefixForBoundaryMove
+      openDocumentPreambleForBoundaryMove
     })
 
     await act(async () => {
@@ -607,7 +607,7 @@ describe('Document visual-line navigation resolution', () => {
 
     expect(documentTargetForVisualNavigation).toHaveBeenCalledOnce()
     expect(documentTargetForSourceOffset).not.toHaveBeenCalled()
-    expect(openDocumentPrefixForBoundaryMove).toHaveBeenCalledWith(
+    expect(openDocumentPreambleForBoundaryMove).toHaveBeenCalledWith(
       state.selectedSourceRange,
       'down'
     )
@@ -620,12 +620,12 @@ async function renderController({
   state,
   documentTargetForVisualNavigation,
   documentTargetForSourceOffset,
-  openDocumentPrefixForBoundaryMove
+  openDocumentPreambleForBoundaryMove
 }: {
   state: EditorState
   documentTargetForVisualNavigation: ReturnType<typeof vi.fn>
   documentTargetForSourceOffset: ReturnType<typeof vi.fn>
-  openDocumentPrefixForBoundaryMove?: (
+  openDocumentPreambleForBoundaryMove?: (
     range: SourceRange,
     direction: 'left' | 'right' | 'up' | 'down'
   ) => boolean
@@ -655,7 +655,7 @@ async function renderController({
           validateWorkspace: vi.fn().mockResolvedValue({ valid: true }),
           renderedSelectionBoxesForSourceRange: vi.fn().mockResolvedValue([])
         } as unknown as TylinaApi['documentIntelligence']}
-        openDocumentPrefixForBoundaryMove={openDocumentPrefixForBoundaryMove}
+        openDocumentPreambleForBoundaryMove={openDocumentPreambleForBoundaryMove}
         onController={(next) => {
           controller = next
         }}
@@ -686,7 +686,7 @@ async function renderController({
 function ControllerHarness({
   initialState,
   documentIntelligence,
-  openDocumentPrefixForBoundaryMove,
+  openDocumentPreambleForBoundaryMove,
   onController,
   onState,
   onPreference,
@@ -694,7 +694,7 @@ function ControllerHarness({
 }: {
   initialState: EditorState
   documentIntelligence: TylinaApi['documentIntelligence']
-  openDocumentPrefixForBoundaryMove?: (
+  openDocumentPreambleForBoundaryMove?: (
     range: SourceRange,
     direction: 'left' | 'right' | 'up' | 'down'
   ) => boolean
@@ -719,7 +719,7 @@ function ControllerHarness({
     sourceCommands: commandSpies() as unknown as DocumentSourceCommands,
     hasSourceLens: () => false,
     openSourceLensDraft: () => undefined,
-    openDocumentPrefixForBoundaryMove
+    openDocumentPreambleForBoundaryMove
   }))
   return null
 }

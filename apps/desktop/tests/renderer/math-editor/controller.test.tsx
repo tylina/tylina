@@ -7,6 +7,7 @@ import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 
 import type { TylinaApi } from '../../../src/shared/document-intelligence'
 import {
+  activatePreambleEditingSurface,
   applySelectedSourceRange,
   createInitialEditorState,
   createSourceRangeForSelection,
@@ -15,6 +16,7 @@ import {
 import { EditorSourceRuntime } from '../../../src/renderer/src/editor/source-repository/editor-source-runtime'
 import { initializeTylinaMonacoServices } from '../../../src/renderer/src/editor/source-repository/monaco-workspace-edit-bridge'
 import { useMathEditorController } from '../../../src/renderer/src/math-editor/use-math-editor-controller'
+import { registerMonacoCommandTarget } from '../../../src/renderer/src/source-editor/monaco/active-editor-command'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true
@@ -169,6 +171,27 @@ describe('Math editor controller', () => {
     expect(readSource()).toBe('A#mi(`x`)B')
     expect(harness?.controller.isOpen).toBe(false)
   })
+
+  test('inserts into the Preamble draft without touching canonical history', async () => {
+    vi.useFakeTimers()
+    const initial = activatePreambleEditingSurface(createCaretState('AB', 1))
+    const preamble = registerEditablePreamble(
+      initial.workspace.mainFilePath,
+      'AB',
+      { start: 1, end: 1 }
+    )
+    await renderHarness(initial, createApi())
+
+    act(() => harness?.controller.open())
+    act(() => harness?.controller.setLatex('x'))
+    await act(async () => vi.advanceTimersByTimeAsync(220))
+    act(() => harness?.controller.insert())
+
+    expect(preamble.getSource()).toBe('A#mi(`x`)B')
+    expect(readSource()).toBe('AB')
+    expect(runtime?.repository.getSnapshot().revision).toBe(initial.workspace.sourceRevision)
+    preamble.dispose()
+  })
 })
 
 async function renderHarness(
@@ -192,7 +215,7 @@ async function renderHarness(
       editorStateRef: stateRef,
       setEditorState: setState,
       sourceRepository: () => runtime!.repository,
-      restorePrefixFocus: () => undefined
+      restorePreambleFocus: () => undefined
     })
     harness = { controller, state }
     return null
@@ -254,4 +277,51 @@ function createDeferred<T>(): {
 function readSource(): string | undefined {
   const snapshot = runtime?.repository.getSnapshot()
   return snapshot?.files.get(snapshot.mainFilePath)?.text.getText()
+}
+
+function registerEditablePreamble(
+  filePath: string,
+  initialSource: string,
+  initialSelection: { start: number; end: number }
+): { getSource(): string; dispose(): void } {
+  let source = initialSource
+  let selection = initialSelection
+  const target = registerMonacoCommandTarget({
+    focus: () => undefined,
+    getAction: () => null,
+    getModel: () => ({
+      getValue: () => source,
+      getOffsetAt: (position: { column: number }) => position.column - 1,
+      getPositionAt: (offset: number) => ({ lineNumber: 1, column: offset + 1 })
+    }),
+    getSelection: () => ({
+      getStartPosition: () => ({ lineNumber: 1, column: selection.start + 1 }),
+      getEndPosition: () => ({ lineNumber: 1, column: selection.end + 1 })
+    }),
+    pushUndoStop: () => true,
+    executeEdits: (_owner, edits) => {
+      for (const edit of [...edits].sort(
+        (left, right) => right.range.startColumn - left.range.startColumn
+      )) {
+        const start = edit.range.startColumn - 1
+        const end = edit.range.endColumn - 1
+        source = source.slice(0, start) + edit.text + source.slice(end)
+      }
+      return true
+    },
+    setSelection: (next) => {
+      selection = {
+        start: next.startColumn - 1,
+        end: next.endColumn - 1
+      }
+    }
+  }, {
+    surface: 'preamble',
+    getFilePath: () => filePath
+  })
+  target.activate()
+  return {
+    getSource: () => source,
+    dispose: target.dispose
+  }
 }

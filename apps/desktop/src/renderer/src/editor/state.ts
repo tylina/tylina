@@ -181,12 +181,16 @@ export {
   cancelSourceLensPreviewDraft
 } from './state/source-lens'
 export {
+  applyPreamblePreviewDraft,
+  cancelPreamblePreviewDraft
+} from './state/preamble'
+export {
   openEditorSourceFile,
   switchEditorWorkspaceMainFile
 } from './state/source-file'
 export {
   activateDocumentEditingSurface,
-  activatePrefixEditingSurface,
+  activatePreambleEditingSurface,
   activateSourceEditingSurface,
   setEditorMode
 } from './state/mode'

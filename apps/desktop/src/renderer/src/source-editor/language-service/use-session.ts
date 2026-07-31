@@ -27,14 +27,14 @@ export interface SourceEditorLanguageServiceSyncState {
 export function useSourceEditorLanguageServiceSession({
   api,
   editorState,
-  sourceLensLanguageContext,
+  transientSourceLanguageContext,
   sourcePaneState,
   isWorkspaceSessionReady,
   isBrowsingWorkspaceWithoutMain
 }: {
   api: SourceEditorLanguageServiceApi | undefined
   editorState: EditorState
-  sourceLensLanguageContext: SourceLensLanguageContext | null
+  transientSourceLanguageContext: SourceLensLanguageContext | null
   sourcePaneState: SourcePaneState
   isWorkspaceSessionReady: boolean
   isBrowsingWorkspaceWithoutMain: boolean
@@ -89,7 +89,7 @@ export function useSourceEditorLanguageServiceSession({
     }
 
     if (
-      !sourceLensLanguageContext &&
+      !transientSourceLanguageContext &&
       (
         editorState.activeEditingSurface === 'document' ||
         isBrowsingWorkspaceWithoutMain ||
@@ -106,7 +106,7 @@ export function useSourceEditorLanguageServiceSession({
       return
     }
 
-    const document = sourceLensLanguageContext?.document ?? sourcePaneState.document
+    const document = transientSourceLanguageContext?.document ?? sourcePaneState.document
     let cancelled = false
 
     const syncSourceEditorDocument = async (): Promise<void> => {
@@ -141,9 +141,9 @@ export function useSourceEditorLanguageServiceSession({
     isWorkspaceSessionReady,
     isBrowsingWorkspaceWithoutMain,
     api,
-    sourceLensLanguageContext?.document.uri,
-    sourceLensLanguageContext?.document.version,
-    sourceLensLanguageContext?.document.text,
+    transientSourceLanguageContext?.document.uri,
+    transientSourceLanguageContext?.document.version,
+    transientSourceLanguageContext?.document.text,
     sourcePaneState.document.uri,
     sourcePaneState.document.version,
     sourcePaneState.document.text

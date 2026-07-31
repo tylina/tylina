@@ -82,6 +82,7 @@ export function canAcceptDocumentInput({
 export function shouldRetainDocumentInputBridgePlacement(state: EditorState): boolean {
   if (
     state.sourceLensPreview ||
+    state.preamblePreview ||
     state.documentNodeDragPreview ||
     !isDocumentEditingSurfaceActive(state)
   ) {

@@ -428,7 +428,7 @@ Electron 安装包必须在目标 OS/architecture 的原生 runner 上构建，�
 
 ### Tinymist LSP
 
-Tinymist LSP 是 Source、lens 和 Document Prefix Area 的共同语言服务。它提供或可提供:
+Tinymist LSP 是 Source、Lens 和 Document Preamble Area 的共同语言服务。它提供或可提供:
 
 开发和发行构建都通过 `scripts/prepare-tinymist-lsp.mjs` 从 sidecar Cargo manifest 的同一远端 commit 构建 LSP，
 并把当前平台二进制准备到 Electron runtime resources。运行时优先显式环境变量、安装包 resources、开发 resources，最后才查找 PATH；
@@ -552,7 +552,8 @@ composition patch 保留原 projection identity。
 sidecar suite 测真实长期编译与 provider query；
 renderer suite 用真实 sidecar 隔离增量 SVG DOM phases，并用合成大目录测 workspace/LSP/sidebar model；
 Electron suite 用真实窗口验收输入、paste、Chromium IME composition、反馈和 viewport。
-Source、Prefix、Lens 与 Import Content paste 必须校验一次 canonical revision 与 exact selected range。
+Source、Preamble、Lens 与 Import Content paste 必须校验 canonical revision、active session 与 exact
+selected range。
 Document 普通异步 paste 必须跟踪原始逻辑 source boundary，
 在等待期间有同步 Document edit 时用最新 canonical snapshot 重新规划；
 它不能跟随后来 caret，无法安全跟踪的重叠 edit 或 owner 变化必须拒绝。
@@ -737,40 +738,60 @@ tab 自己持有 raw text、MIME 与 format intent，active tab identity 必须�
 不能用另一个 representation 的 text 生成当前候选。Import Content 的 Plain/Markdown/Typst/HTML/TeX/MathML 解释格式始终可选；
 选中后由对应 parser 解释当前 tab 的 exact raw text，无法转换或编译时显示当前错误并禁止 Insert，而不是预先隐藏或禁用格式选项。
 工具打开时一次性捕获 active surface 的 exact insertion target：
-Document 使用 provider-backed range，Source/Prefix 使用当前 stable Monaco file/value/selection；
+Document 使用 provider-backed range，Source 使用 stable Monaco file/value/selection，
+Preamble 使用当前 session-local full-file Monaco value/selection；
 modal focus、tab 切换和异步 preview 都不能改投之后的 caret，提交时 repository 必须用捕获的 revision/source 拒绝 stale target。
-Preview 默认把候选投影到捕获时的 canonical workspace snapshot；用户也可选择只把 target file 临时替换为候选的空白文档预览。
+Preview 默认把候选投影到捕获时的 workspace snapshot；Preamble target 先用 local full-file draft
+覆盖 target file。用户也可选择只把 target file 临时替换为候选的空白文档预览。
 若 canonical plan 的 replacement 跨过必须保留的原文，provider 必须在同一 plan 返回 exact `blankPreviewSource`；
 renderer 只能使用该值，不能从 replacement 裁剪、匹配或猜测候选。
 两者都调用真实 Typst compile、保留同一 workspace resources 且不写 canonical source，空白预览不能改变最终 insertion target 或 transaction。
-只有当前 generation 编译成功才允许插入；取消、stale 或失败时清理工具下载但尚未提交的资源。Source/Prefix/Lens 的普通 paste 只取 Typst MIME 或 `text/plain`。
-Document paste/cut 走 `DocumentSourceCommands`，Source/Prefix 走 active stable Monaco model，
-Lens 走 transient model。
+只有当前 generation 编译成功才允许插入；取消、stale 或失败时，
+清理工具下载但尚未提交的资源。
+Source/Preamble/Lens 的普通 paste 只取 Typst MIME 或 `text/plain`。Document paste/cut 走
+`DocumentSourceCommands`，Source 走 active stable Monaco model，Preamble/Lens 走 transient model。
+Preamble 的 rich/Import Content 结果只能写 local text；图片保留 alt 或跳过，
+不能下载或提交 resource。
 任何异步转换都必须捕获 exact model snapshot 或 tracked logical boundary，
 拒绝把结果改投新 caret。
 
-Import Content 打开时若没有可捕获的 Document caret/selection 或有效的 Source/Prefix Monaco selection，确定性回退为主文件当时的 EOF 折叠范围
-`[source.length, source.length)`；提交只在该位置插入候选，绝不能用候选替换整份文件。该回退仍捕获 exact source revision/source，并遵循同样的 stale rejection。
+Import Content 打开时若没有可捕获的 Document caret/selection 或有效的 Source/Preamble Monaco
+selection，确定性回退为主文件当时的 EOF 折叠范围
+`[source.length, source.length)`；提交只在该位置
+插入候选，绝不能用候选替换整份文件。该回退仍捕获 exact source revision/source，
+并遵循同样的 stale rejection。
 
-Document Prefix Area 使用独立 provider query，
-在 exact workspace revision 上返回主文件从 offset 0 到首个 visible/coarse target 的连续 syntax-backed range。
-`DocumentTarget.kind === invisibleSource` 只回答单个 target，不能由前端反复 probe 后拼出 prefix；
-只有完整 target range 已由 Prefix provider range 持有时，原 Lens source-edit entry 才能切换为 Prefix。
-Prefix Area 直接 attach repository 持有的 canonical Monaco model，用 tracked full-file range 限制视图并共享 history/LSP；
-不能创建局部可写副本、扫描函数名或把 hidden-area view 当 canonical state。
-真实 leading blank 已属于非空 provider prefix，Up 直接打开并保持 canonical source 不变；
-只有非空文件的 provider range 为 `[0, 0)` 时，显式命令和第一行 Up 才通过 editor core 插入 leading line。
-core 用 opaque session 绑定插入后的精确 file version 与独立 Monaco history element，退出时只允许无后续 source edit、
-且该 element 仍位于当前 history boundary 的同一 session 抵消并移出 undo 边界，renderer 不能从首行文本形状推断所有权。
-Prefix 显隐、active surface 和同步导航 ref 必须在同一转换中更新，不能让 React commit 前的旧可见状态吞掉边界方向键。
-文件中段、页间与 suffix 的 invisible source 仍由 Lens 持有。
+Document Preamble Area 使用独立 provider query，在 exact canonical workspace revision 上返回主文件从
+offset 0 到首个 visible/coarse target 的连续 syntax-backed leading range。
+`DocumentTarget.kind === invisibleSource` 只回答单个 target，不能由前端反复 probe 后拼出 leading
+range；只有完整 target range 已由 provider range 持有时，原 Lens source-edit entry 才能切换为
+Preamble。
+
+Preamble 打开后创建 session-local full-file Monaco model；tracked leading range 限制可见和可编辑范围，
+隐藏 suffix 只提供 Typst/LSP 上下文。Draft content、selection 与 local undo stack 不进入 repository、
+canonical source revision 或 history。每个 draft revision 通过 `preamble-preview` compile-input owner 覆盖
+workspace target file，并复用 Source LSP 的 full-file document context。
+
+Controller 只把匹配 session/draft identity 的成功 preview 记为 `lastSuccessful`。正常 finish 在 current
+pending 时等待；current success 使用当前 draft，current failure 使用 `lastSuccessful`，
+然后至多提交一次
+canonical WorkspaceEdit。Escape 丢弃整个 session。Preamble active 时应用 Undo/Redo、format、paste、
+symbol、bibliography、Quiver 与其它纯文本工具都路由到 active transient Monaco，不能落入 repository。
+图片或其它 resource action 在 Preamble 具备联合 draft transaction 前必须拒绝。
+
+真实 leading blank 已属于非空 provider range，Up 直接打开。只有非空文件的 provider range 为
+`[0, 0)` 时，显式命令和第一行 Up 才在 local draft 中加入当前 Monaco EOL；未输入退出时 canonical
+source/history 从未改变。Preamble 显隐、active surface 和同步导航 ref 必须在同一转换中更新，
+不能让 React commit 前的旧状态吞掉边界方向键。
+文件中段、页间与 suffix invisible source 仍由 Lens
+持有。
 
 Symbol Palette 读取 Tinymist `/symbols` 的真实 symbol/glyph 资源，并用 `interactCodeContext(modeAt)` 决定插入形式。
 打开 Palette 时预取当前 exact offset 的 mode；
 每次 canonical insertion 后立即预取新 resulting offset，不能让下一次点击排队等待普通 provider/compile。
 结果网格在 source revision 更新时保持组件与 callback identity，不能重渲染全部 symbol cell。
 工具捕获当前 source snapshot/file/selection；
-Lens target 修改 session-local source，Source target 修改当前 Monaco selection，
+Lens 与 Preamble target 修改各自的 session-local source，Source target 修改 stable Monaco selection，
 Document target 才使用 provider-backed canonical source edit。
 Markup 中的 `#sym.name` 使用 inline source whitespace 结束 code expression，已有同行 whitespace 时不重复添加，换行不视为这个分隔符，
 不能让 `#sym.name文` 被解析成另一个字段名。连续插入后更新 resulting selection；stale target 刷新或拒绝，不回退到其它 surface/offset。
@@ -944,7 +965,8 @@ Undo history 记录 source/resource action，而不是 SVG、DOM、preview 或�
   final text 是否形成 action、cancel/no-op 与 redo 语义由 pinned Monaco characterization 固定；
 - Source 原生复用 Monaco 的字符/空格词段、Backspace/Delete、paste、completion/snippet 与 multi-cursor 分组；
   Document input bridge 只映射 input type/selection continuity 到相同 stack boundaries，不能退化成逐字撤销；
-- Lens 等 transient Monaco session 可以保留局部 history，commit 后在 canonical model 中只形成一个 undo element。
+- Lens 与 Preamble 等 transient Monaco session 可以保留局部 history，commit 后在 canonical model 中
+  只形成一个 undo element。
   commit WorkspaceEdit 必须携带 edit 前后的 selection；
   Undo 恢复 commit 前的 caret/selection，Redo 恢复 commit 后的 caret/selection；
 - undo/redo 由统一 command router 按 active owner/resource 分发。普通输入是 file-local；

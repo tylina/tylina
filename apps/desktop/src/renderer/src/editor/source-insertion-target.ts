@@ -15,14 +15,14 @@ export function createSourceInsertionTarget({
   sourceSelection,
   documentRange
 }: {
-  activeSurface: 'document' | 'source' | 'prefix'
+  activeSurface: 'document' | 'source' | 'preamble'
   hasActiveSourceLens?: boolean
   sourceFilePath: string
   sourceSelection: SourceEditorSelection | null
   documentRange: SourceRange | null
 }): SourceInsertionTarget | null {
   if (hasActiveSourceLens) return null
-  if (activeSurface === 'source') {
+  if (activeSurface === 'source' || activeSurface === 'preamble') {
     if (!sourceSelection) return null
     return {
       filePath: sourceFilePath,

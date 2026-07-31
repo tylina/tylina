@@ -59,7 +59,7 @@ export function useTableEditorController({
   editorStateRef,
   setEditorState,
   sourceRepository,
-  restorePrefixFocus,
+  restorePreambleFocus,
   selectionInspectionSuspended = false
 }: {
   showApi: Pick<EditorToolsApi, 'onShowTableEditor'> | undefined
@@ -75,7 +75,7 @@ export function useTableEditorController({
   editorStateRef: RefObject<EditorState>
   setEditorState: Dispatch<SetStateAction<EditorState>>
   sourceRepository(): MonacoWorkspaceSourceRepository
-  restorePrefixFocus(): void
+  restorePreambleFocus(): void
   selectionInspectionSuspended?: boolean
 }) {
   const selectedTableInspection = useSelectedTableInspection({
@@ -104,7 +104,7 @@ export function useTableEditorController({
     editorStateRef,
     setEditorState,
     sourceRepository,
-    restorePrefixFocus
+    restorePreambleFocus
   })
 
   const open = useCallback((): void => {

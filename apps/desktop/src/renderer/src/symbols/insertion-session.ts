@@ -6,25 +6,31 @@ interface SymbolInsertionSessionBase {
 }
 
 export interface CanonicalSymbolInsertionSession extends SymbolInsertionSessionBase {
-  activeSurface: 'document' | 'source' | 'prefix'
+  activeSurface: 'document' | 'source'
   target: SymbolInsertionTarget | null
 }
 
-export interface LensSymbolInsertionSession extends SymbolInsertionSessionBase {
-  activeSurface: 'lens'
-  lensSessionId: number
+export interface TransientSymbolInsertionSession extends SymbolInsertionSessionBase {
+  activeSurface: 'lens' | 'preamble'
+  transientSessionId: number
 }
 
 export type SymbolInsertionSession =
   | CanonicalSymbolInsertionSession
-  | LensSymbolInsertionSession
+  | TransientSymbolInsertionSession
+
+export function isTransientSymbolInsertionSession(
+  session: SymbolInsertionSession
+): session is TransientSymbolInsertionSession {
+  return session.activeSurface === 'lens' || session.activeSurface === 'preamble'
+}
 
 export function isCurrentSymbolInsertionSession(
   session: SymbolInsertionSession | null,
   workspace: { rootPath: string; revision: number }
 ): session is SymbolInsertionSession {
   return Boolean(
-      session &&
+    session &&
       session.rootPath === workspace.rootPath &&
       session.sourceRevision === workspace.revision
   )

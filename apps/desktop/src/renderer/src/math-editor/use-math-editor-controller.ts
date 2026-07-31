@@ -18,7 +18,7 @@ export function useMathEditorController({
   editorStateRef,
   setEditorState,
   sourceRepository,
-  restorePrefixFocus
+  restorePreambleFocus
 }: {
   showApi: Pick<EditorToolsApi, 'onShowMathEditor'> | undefined
   documentIntelligence: Pick<
@@ -32,7 +32,7 @@ export function useMathEditorController({
   editorStateRef: RefObject<EditorState>
   setEditorState: Dispatch<SetStateAction<EditorState>>
   sourceRepository(): MonacoWorkspaceSourceRepository
-  restorePrefixFocus(): void
+  restorePreambleFocus(): void
 }) {
   const [latex, setLatex] = useState('')
   const [placement, setPlacement] = useState<MathPlacement>('inline')
@@ -45,7 +45,7 @@ export function useMathEditorController({
     editorStateRef,
     setEditorState,
     sourceRepository,
-    restorePrefixFocus
+    restorePreambleFocus
   })
 
   const open = useCallback((): void => {

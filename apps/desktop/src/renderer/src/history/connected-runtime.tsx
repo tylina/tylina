@@ -43,10 +43,11 @@ export function ConnectedWorkspaceHistoryRuntime({
       canRestore={
         !sourceLensActive &&
         !state.sourceLensPreview &&
+        !state.preamblePreview &&
         !state.documentNodeDragPreview &&
         !state.documentComposition &&
         !state.documentAnchor &&
-        state.activeEditingSurface !== 'prefix'
+        state.activeEditingSurface !== 'preamble'
       }
       onRestoreApplied={() => {
         setState((current) => {

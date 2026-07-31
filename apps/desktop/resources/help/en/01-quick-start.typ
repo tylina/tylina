@@ -39,7 +39,7 @@ A blank line starts a new paragraph. Add more `=` characters for lower-level hea
 
 - *Document* — write and select text on the typeset page.
 - *Source Lens* — edit the source for the current part of the document.
-- *Prefix Area* — edit imports, `set` rules, and other source before the first visible content.
+- *Preamble Area* — edit imports, `set` rules, and other source before the first visible content.
 - *Split* — use the full source editor and the document together.
 
 == Useful shortcuts
@@ -50,7 +50,7 @@ A blank line starts a new paragraph. Add more `=` characters for lower-level hea
   stroke: 0.5pt + rgb("#c8d5df"),
   table.header([*Shortcut*], [*Action*]),
   [`Cmd/Ctrl + Shift + I`], [Open Quick Insert],
-  [`Cmd/Ctrl + P`], [Show or hide the Prefix Area],
+  [`Cmd/Ctrl + P`], [Show or hide the Preamble Area],
   [`Cmd/Ctrl + Enter`], [Add a paragraph below the current block],
   [`Cmd/Ctrl + Shift + Enter`], [Insert a page break],
   [`Cmd/Ctrl + F5`], [Turn Slides Mode on or off],

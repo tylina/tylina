@@ -88,7 +88,7 @@ export function createApplicationMenuTemplate({
   onOpenRecentEntry,
   onSaveWorkspace,
   onSaveWorkspaceAs,
-  onTogglePrefixArea,
+  onTogglePreambleArea,
   onSetSplitView,
   onSetSlidesMode,
   onSetSidebarVisible,
@@ -166,7 +166,7 @@ export function createApplicationMenuTemplate({
   onOpenRecentEntry: (entry: PersistedRecentEntry) => void
   onSaveWorkspace: () => void
   onSaveWorkspaceAs: () => void
-  onTogglePrefixArea: () => void
+  onTogglePreambleArea: () => void
   onSetSplitView: (visible: boolean) => void
   onSetSlidesMode: (visible: boolean) => void
   onSetSidebarVisible: (visible: boolean) => void
@@ -505,9 +505,9 @@ export function createApplicationMenuTemplate({
         },
         { type: 'separator' },
         {
-          label: translate(locale, 'menu.prefixArea'),
+          label: translate(locale, 'menu.preambleArea'),
           accelerator: 'CmdOrCtrl+P',
-          click: onTogglePrefixArea
+          click: onTogglePreambleArea
         },
         {
           id: DISPLAY_MENU_ITEM_IDS.slidesMode,

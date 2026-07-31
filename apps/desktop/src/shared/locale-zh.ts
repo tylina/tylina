@@ -50,7 +50,7 @@ export const zh: Record<TranslationKey, string> = {
   'externalEdit.adding': '正在加入新内容…',
   'externalEdit.typing': '正在输入新内容…',
   'slides.enterPresenter': '从当前页开始演示', 'slides.exit': '退出幻灯片模式',
-  'menu.prefixArea': '显示/隐藏前置源码区',
+  'menu.preambleArea': '显示/隐藏前导源码区',
   'menu.appearance': '外观',
   'menu.language': '语言', 'menu.whitespace': '空白提示',
   'menu.blockControls': '块控件',

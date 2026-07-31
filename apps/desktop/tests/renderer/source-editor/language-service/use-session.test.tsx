@@ -82,7 +82,7 @@ function SessionHarness({
   useSourceEditorLanguageServiceSession({
     api,
     editorState,
-    sourceLensLanguageContext: null,
+    transientSourceLanguageContext: null,
     sourcePaneState: createSourcePaneState(editorState),
     isWorkspaceSessionReady,
     isBrowsingWorkspaceWithoutMain: false

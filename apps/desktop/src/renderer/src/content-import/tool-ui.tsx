@@ -115,6 +115,7 @@ interface ContentImportCopy {
   unavailable: (format: string) => string
   insertAt: (path: string) => string
   noTarget: string
+  insertFailed: string
   cancel: string
   insert: string
 }
@@ -140,7 +141,8 @@ const COPY: Record<AppLocale, ContentImportCopy> = {
     compiling: 'Compiling Typst preview…',
     unavailable: (format) => `This source could not be interpreted as ${format}.`,
     insertAt: (path) => `Insert at ${path}`,
-    noTarget: 'Choose a Document, Source, or Prefix caret or selection first.',
+    noTarget: 'Choose a Document, Source, or Preamble caret or selection first.',
+    insertFailed: 'The captured target changed or cannot accept this imported result.',
     cancel: 'Cancel',
     insert: 'Insert'
   },
@@ -164,7 +166,8 @@ const COPY: Record<AppLocale, ContentImportCopy> = {
     compiling: '正在编译 Typst 预览…',
     unavailable: (format) => `无法将当前内容按 ${format} 解析。`,
     insertAt: (path) => `插入到 ${path}`,
-    noTarget: '请先在 Document、Source 或 Prefix 中选择光标或选区。',
+    noTarget: '请先在 Document、Source 或 Preamble 中选择光标或选区。',
+    insertFailed: '捕获的编辑位置已变化，或当前编辑面无法接收这个导入结果。',
     cancel: '取消',
     insert: '插入'
   }
@@ -635,7 +638,11 @@ export function ContentImportTool({
               className="contentImportPrimaryButton"
               disabled={!canInsert}
               onClick={() => {
-                if (!activeCandidateSource || !onInsert(activeCandidateSource, ownedImagesRef.current)) return
+                if (!activeCandidateSource) return
+                if (!onInsert(activeCandidateSource, ownedImagesRef.current)) {
+                  setStatus({ kind: 'error', message: copy.insertFailed })
+                  return
+                }
                 committedRef.current = true
                 ownedImagesRef.current = []
                 onClose()
@@ -730,7 +737,11 @@ async function prepareCandidates({
       : null
     if (preparedHtml?.fidelity === 'lossless') {
       const imagePaths: Array<string | null> = preparedHtml.images.map(() => null)
-      if (preparedHtml.images.length > 0 && workspacePersistence) {
+      if (
+        preparedHtml.images.length > 0 &&
+        workspacePersistence &&
+        target.surface !== 'preamble'
+      ) {
         const imported = await workspacePersistence.importRichPasteImages({
           rootPath: state.workspace.rootPath,
           sourceFilePath: target.filePath,

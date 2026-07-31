@@ -265,6 +265,7 @@ export function useExternalEditTransition({
         ...current,
         activeEditingSurface: 'document',
         sourceLensPreview: null,
+        preamblePreview: null,
         sourceComposition: null,
         documentNodeDragPreview: null,
         documentComposition: null,
@@ -498,6 +499,7 @@ function discardExternalRefreshTransientPreviews(state: EditorState): EditorStat
   return {
     ...state,
     sourceLensPreview: null,
+    preamblePreview: null,
     sourceComposition: null,
     documentNodeDragPreview: null,
     documentComposition: null,
@@ -510,6 +512,7 @@ function discardExternalRefreshTransientPreviews(state: EditorState): EditorStat
 function hasBlockingExternalEditTransientPreview(state: EditorState): boolean {
   return Boolean(
     state.sourceLensPreview ||
+    state.preamblePreview ||
     state.sourceComposition ||
     state.documentNodeDragPreview ||
     state.documentComposition

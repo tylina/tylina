@@ -95,6 +95,31 @@ describe('image paste controller', () => {
     expect(readSource()).toBe('Hello')
   })
 
+  test('does not mutate canonical source or resources while a Preamble draft is active', async () => {
+    const initial = {
+      ...createCaretState('Hello', 5),
+      activeEditingSurface: 'preamble' as const
+    }
+    const writePastedWorkspaceImage = vi.fn()
+    await renderHarness(initial, {
+      languageServiceSession: createLanguageSession([{ mode: 'markup' }]),
+      workspacePersistence: createWorkspacePersistence({ writePastedWorkspaceImage })
+    })
+
+    act(() => harness?.controller.insertImage({
+      kind: 'insert',
+      mimeType: 'image/png',
+      contentsBase64: 'AQID'
+    }))
+
+    expect(harness?.controller.notice).toEqual({
+      kind: 'error',
+      message: 'image.finishPreamble'
+    })
+    expect(writePastedWorkspaceImage).not.toHaveBeenCalled()
+    expect(readSource()).toBe('Hello')
+  })
+
   test('intercepts an image and publishes its resource with one source edit', async () => {
     const initial = createCaretState('Hello', 5)
     const image = new File([new Uint8Array([1, 2, 3])], 'diagram.png', { type: 'image/png' })
@@ -245,7 +270,7 @@ async function renderHarness(
       editorStateRef: stateRef,
       setEditorState: setState,
       sourceRepository: () => runtime!.repository,
-      restorePrefixFocus: () => undefined,
+      restorePreambleFocus: () => undefined,
       t: (key, values) => `${key}${values?.path ? `:${values.path}` : ''}`
     })
     harness = { controller, state }

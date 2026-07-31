@@ -35,10 +35,7 @@ import { useExportController } from './export/use-export-controller'
 import { QuickExportNotice } from './export/quick-notice'
 import { SymbolPalettePopover } from './symbols/ui'
 import { useSymbolPaletteController } from './symbols/use-symbol-palette-controller'
-import {
-  WorkspaceSidebar,
-  type WorkspaceSidebarFileRevealRequest
-} from './workspace/sidebar-ui'
+import { WorkspaceSidebar, type WorkspaceSidebarFileRevealRequest } from './workspace/sidebar-ui'
 import { useWorkspaceSidebarModel } from './workspace/use-sidebar-model'
 import { createActiveWorkspaceTitle } from './workspace/current-entry'
 import { useHelpDocumentOpen, useWorkspaceSession } from './workspace/session-hooks'
@@ -52,11 +49,7 @@ import { useDocumentBlockControlMode } from './app/document-block-controls'
 import { useDocumentEnterBehavior } from './app/document-enter-behavior'
 import { useSmoothCaretAnimation } from './app/smooth-caret-animation'
 import { useExternalEditAnimationMode } from './app/external-edit-animation'
-import {
-  useAppEditorRuntime,
-  useAppSourceCommandActions,
-  useQuickInsertRequest
-} from './app/use-app-editor-runtime'
+import { useAppEditorRuntime, useAppSourceCommandActions, useQuickInsertRequest } from './app/use-app-editor-runtime'
 import { useMathConversionPreference } from './app/math-conversion'
 import { EditorSourceRuntime } from './editor/source-repository/editor-source-runtime'
 import { useColorTheme } from './app/color-theme'
@@ -69,8 +62,8 @@ import { useApplicationLifecycle } from './workspace/use-application-lifecycle'
 import { useWindowEditorEffects } from './app/use-window-editor-effects'
 import { WorkspaceSaveNotice } from './workspace/save-notice'
 import { createWorkspaceSaveIssueMessage } from './workspace/save-issue-message'
-import { useDocumentPrefixArea } from './document/prefix-area/use-prefix-area'
-import { ConnectedDocumentPrefixArea } from './document/prefix-area/runtime'
+import { ConnectedDocumentPreambleArea } from './document/preamble-area/runtime'
+import { useDocumentPreambleAppSession } from './document/preamble-area/use-app-session'
 import { moveFindInActiveMonacoEditor, showFindInActiveMonacoEditor } from './source-editor/monaco/active-editor-command'
 import { ConnectedWorkspaceHistoryRuntime } from './history/connected-runtime'
 import { isWorkspaceHistoryAvailable as resolveWorkspaceHistoryAvailability } from './history/model'
@@ -122,7 +115,7 @@ export function App({ initialEditorState, editorSourceRuntime }: { initialEditor
       documentSourceCommandsRef
     })
   const resolveDocumentTargetMoveFromStateRef = useRef<SourceLensExitTargetResolver | null>(null)
-  const toggleDocumentPrefixAreaRef = useRef<() => void>(() => undefined)
+  const toggleDocumentPreambleAreaRef = useRef<() => void>(() => undefined)
   const documentTargetSourceSurfaceResolverRef = useRef<SourceEditSurfaceResolver | null>(null)
   const workspaceView = useWorkspaceViewCommands({ applicationMenu, setEditorState })
   const {
@@ -344,6 +337,19 @@ export function App({ initialEditorState, editorSourceRuntime }: { initialEditor
     )
   }
   const {
+    controller: documentPreambleArea,
+    languageContext: preambleLanguageContext
+  } = useDocumentPreambleAppSession({
+    api: documentIntelligence,
+    repository: sourceRepository,
+    state: editorState,
+    stateRef: editorStateRef,
+    setState: setEditorState,
+    hasLoadedWorkspaceSession,
+    isBrowsingWorkspaceWithoutMain,
+    hasActiveSourceLens: Boolean(sourceLensDraft)
+  })
+  const {
     diagnosticMarkers: sourceEditorDiagnosticMarkers,
     compileStatus: tinymistCompileStatus,
     session: sourceEditorLanguageServiceSession,
@@ -351,7 +357,8 @@ export function App({ initialEditorState, editorSourceRuntime }: { initialEditor
   } = useSourceEditorLanguageServiceSession({
     api: sourceEditorLanguageService,
     editorState,
-    sourceLensLanguageContext,
+    transientSourceLanguageContext:
+      sourceLensLanguageContext ?? preambleLanguageContext,
     sourcePaneState,
     isWorkspaceSessionReady: hasLoadedWorkspaceSession,
     isBrowsingWorkspaceWithoutMain
@@ -361,21 +368,8 @@ export function App({ initialEditorState, editorSourceRuntime }: { initialEditor
       syncedSourceEditorDocument?.uri === sourceLensLanguageContext.document.uri &&
       syncedSourceEditorDocument.version === sourceLensLanguageContext.document.version
   )
-  const documentPrefixArea = useDocumentPrefixArea({
-    api: documentIntelligence,
-    repository: sourceRepository,
-    state: editorState,
-    stateRef: editorStateRef,
-    setState: setEditorState,
-    available:
-      hasLoadedWorkspaceSession &&
-      !isBrowsingWorkspaceWithoutMain &&
-      !sourceLensDraft &&
-      (editorState.mode === 'document' || editorState.mode === 'split') &&
-      editorState.preview.kind === 'typst'
-  })
-  toggleDocumentPrefixAreaRef.current = documentPrefixArea.toggle
-  documentTargetSourceSurfaceResolverRef.current = documentPrefixArea.openForSourceEdit
+  toggleDocumentPreambleAreaRef.current = documentPreambleArea.toggle
+  documentTargetSourceSurfaceResolverRef.current = documentPreambleArea.openForSourceEdit
   const imagePasteController = useImagePasteController({
     workspacePersistence,
     languageServiceSession: sourceEditorLanguageServiceSession,
@@ -383,14 +377,15 @@ export function App({ initialEditorState, editorSourceRuntime }: { initialEditor
     editorStateRef,
     setEditorState,
     sourceRepository: () => editorSourceRuntimeRef.current!.repository,
-    restorePrefixFocus: documentPrefixArea.requestFocus,
+    restorePreambleFocus: documentPreambleArea.requestFocus,
     t
   })
   insertImageCommandRef.current = imagePasteController.insertImage
   const symbolPaletteController = useSymbolPaletteController({
     api: symbolPalette,
     hasActiveSourceLens: Boolean(sourceLensDraft),
-    sourceLensLanguageContext,
+    transientSourceLanguageContext:
+      sourceLensLanguageContext ?? preambleLanguageContext,
     languageServiceSession: sourceEditorLanguageServiceSession,
     editorStateRef,
     setEditorState,
@@ -420,7 +415,7 @@ export function App({ initialEditorState, editorSourceRuntime }: { initialEditor
     editorStateRef,
     setEditorState,
     sourceRepository: () => editorSourceRuntimeRef.current!.repository,
-    restorePrefixFocus: documentPrefixArea.requestFocus
+    restorePreambleFocus: documentPreambleArea.requestFocus
   })
   const {
     quiver: quiverController,
@@ -439,14 +434,14 @@ export function App({ initialEditorState, editorSourceRuntime }: { initialEditor
     editorStateRef,
     setEditorState,
     sourceRepository: () => editorSourceRuntimeRef.current!.repository,
-    restorePrefixFocus: documentPrefixArea.requestFocus
+    restorePreambleFocus: documentPreambleArea.requestFocus
   })
   const sidebarToolNavigation = useWorkspaceSidebarToolNavigation({
     documentIntelligence, editorState, editorStateRef, setEditorState,
     hasActiveSourceLens: () => Boolean(sourceLensDraftRef.current),
     sourceRepository: () => editorSourceRuntimeRef.current!.repository,
     requestQuickInsert,
-    openSourceEditSurface: documentPrefixArea.openForSourceEdit,
+    openSourceEditSurface: documentPreambleArea.openForSourceEdit,
     openSourceLensDraft
   })
   const workspaceSidebarTooling = createAppWorkspaceSidebarTooling({
@@ -614,8 +609,8 @@ export function App({ initialEditorState, editorSourceRuntime }: { initialEditor
       documentSelectionActivationRequestRef.current ||
       pendingAnchoredSourceLensTriggerRef.current),
     openSourceLensDraft,
-    openDocumentPrefixForBoundaryMove: documentPrefixArea.openForDocumentBoundaryMove,
-    openDocumentPrefixForMove: documentPrefixArea.openForDocumentMove,
+    openDocumentPreambleForBoundaryMove: documentPreambleArea.openForDocumentBoundaryMove,
+    openDocumentPreambleForMove: documentPreambleArea.openForDocumentMove,
     onDocumentTargetResolved: noteResolvedDocumentTarget
   })
   const {
@@ -696,7 +691,7 @@ export function App({ initialEditorState, editorSourceRuntime }: { initialEditor
     onExecuteSourceCommand: executeCurrentSourceCommand,
     onInsertMarkup: insertMarkup,
     onInsertImage: (command) => insertImageCommandRef.current(command),
-    onTogglePrefixArea: () => toggleDocumentPrefixAreaRef.current()
+    onTogglePreambleArea: () => toggleDocumentPreambleAreaRef.current()
   })
   const documentInputHandlers = useDocumentInputHandlers({
     sourceSelection,
@@ -728,11 +723,11 @@ export function App({ initialEditorState, editorSourceRuntime }: { initialEditor
       {surface}
     </DocumentChromeSurface>
   )
-  const documentPrefixAreaNode = (
-    <ConnectedDocumentPrefixArea
-      state={editorState} repository={sourceRepository} controller={documentPrefixArea}
-      diagnosticMarkers={sourceEditorDiagnosticMarkers} languageServiceSession={sourceEditorLanguageServiceSession}
-      onUndo={() => handleEditorHistory('undo')} onRedo={() => handleEditorHistory('redo')}
+  const documentPreambleAreaNode = (
+    <ConnectedDocumentPreambleArea
+      state={editorState} controller={documentPreambleArea}
+      diagnosticMarkers={sourceEditorDiagnosticMarkers}
+      languageServiceSession={sourceEditorLanguageServiceSession}
     />
   )
   const selectedVisualStructure = createSelectedVisualStructure({
@@ -756,7 +751,7 @@ export function App({ initialEditorState, editorSourceRuntime }: { initialEditor
       documentSelectionMappingPending={documentRenderedFeedback.selectionMappingPending}
       documentWhitespaceHint={documentWhitespaceHint} whitespaceHintDisplay={activeWhitespaceHintDisplay}
       documentBlankLineInsertionActive={documentBlankLineInsertionActive}
-      prefixArea={documentPrefixAreaNode} documentFind={documentFind}
+      preambleArea={documentPreambleAreaNode} documentFind={documentFind}
       sourceLensDraft={sourceLensDraft} sourceLensHistoryRequest={sourceLensHistoryRequest}
       sourceLensPendingFinish={sourceLensPendingFinish} sourceLensOwnedToolActive={symbolPaletteController.sourceLensOwned}
       contentPasteSession={contentPasteSession} documentLinkEditor={documentLinkEditor}
@@ -764,7 +759,7 @@ export function App({ initialEditorState, editorSourceRuntime }: { initialEditor
       documentFocusRequest={sourceLensFocusReturnRequest +
         symbolPaletteController.documentFocusRequest + visualSourceTools.documentFocusRequest +
         bibliographyController.documentFocusRequest + imagePasteController.documentFocusRequest +
-        documentPrefixArea.documentFocusRequest + sidebarToolNavigation.documentFocusRequest}
+        documentPreambleArea.documentFocusRequest + sidebarToolNavigation.documentFocusRequest}
       canCommitSourceLensDraft={canCommitSourceLensDraft} canOpenSourceLens={canOpenSourceLens}
       sourceLensLanguageContext={sourceLensLanguageContext}
       isSourceLensLanguageServiceDocumentSynced={isSourceLensLanguageServiceDocumentSynced}
@@ -787,7 +782,7 @@ export function App({ initialEditorState, editorSourceRuntime }: { initialEditor
       onCompositionEnd={documentInputHandlers.handleDocumentCompositionEnd}
       onInput={documentInputHandlers.handleDocumentInputBridgeInput}
       onContextMenu={handleDocumentContextMenu}
-      onActivateDocumentSurface={documentPrefixArea.activateDocument}
+      onActivateDocumentSurface={documentPreambleArea.activateDocument}
       onOpenSourceLens={handleOpenSourceLens}
       selectionContext={documentContextChrome.selectionContext}
       functionArgumentEditor={functionArgumentEditor}

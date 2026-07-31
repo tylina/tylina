@@ -82,7 +82,7 @@ interface UseAppEditorRoutingOptions {
   ): void
   onInsertMarkup(command: InsertMarkupCommand): void
   onInsertImage(command: InsertImageCommand): void
-  onTogglePrefixArea(): void
+  onTogglePreambleArea(): void
 }
 
 export function useAppEditorRouting(options: UseAppEditorRoutingOptions) {
@@ -109,7 +109,7 @@ export function useAppEditorRouting(options: UseAppEditorRoutingOptions) {
         selectionLadderController.selectAll
       )
     },
-    onTogglePrefixArea: options.onTogglePrefixArea,
+    onTogglePreambleArea: options.onTogglePreambleArea,
     onInsertMarkup: options.onInsertMarkup,
     onInsertImage: options.onInsertImage,
     onPaste: options.clipboardController.paste,
@@ -119,7 +119,7 @@ export function useAppEditorRouting(options: UseAppEditorRoutingOptions) {
       if (
         options.sourceLens.active() ||
         state.activeEditingSurface === 'source' ||
-        state.activeEditingSurface === 'prefix'
+        state.activeEditingSurface === 'preamble'
       ) {
         formatActiveMonacoEditor()
       }

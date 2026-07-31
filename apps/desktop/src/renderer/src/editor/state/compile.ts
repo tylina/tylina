@@ -13,6 +13,7 @@ const providerWorkspaceByCanonical = new WeakMap<WorkspaceState, WorkspaceState>
 export type EditorCompileInputVariant =
   | 'canonical'
   | 'source-lens'
+  | 'preamble'
   | 'source-composition'
   | 'node-drag'
   | 'document-composition'
@@ -38,6 +39,11 @@ export function createEditorCompileWorkspace(state: EditorState): WorkspaceState
     files[state.sourceLensPreview.filePath] = {
       path: state.sourceLensPreview.filePath,
       contents: state.sourceLensPreview.draftSource
+    }
+  } else if (variant === 'preamble' && state.preamblePreview) {
+    files[state.preamblePreview.filePath] = {
+      path: state.preamblePreview.filePath,
+      contents: state.preamblePreview.draftSource
     }
   } else if (variant === 'source-composition' && state.sourceComposition) {
     files[state.sourceComposition.filePath] = {
@@ -82,6 +88,7 @@ export function readEditorCompileInputVariant(
   state: EditorState
 ): EditorCompileInputVariant {
   if (state.externalEditTransition) return 'external-edit-transition'
+  if (state.preamblePreview) return 'preamble'
   if (state.sourceLensPreview) return 'source-lens'
   if (state.sourceComposition) return 'source-composition'
   if (state.documentNodeDragPreview) return 'node-drag'
@@ -141,6 +148,9 @@ export function createEditorCompileRequestKey(state: EditorState): string {
     state.sourceLensPreview?.sessionId ?? null,
     state.sourceLensPreview?.filePath ?? null,
     state.sourceLensPreview?.draftRevision ?? null,
+    state.preamblePreview?.sessionId ?? null,
+    state.preamblePreview?.filePath ?? null,
+    state.preamblePreview?.draftRevision ?? null,
     state.sourceComposition?.filePath ?? null,
     state.sourceComposition?.startModelVersion ?? null,
     state.sourceComposition?.currentModelVersion ?? null,

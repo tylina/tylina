@@ -8,7 +8,6 @@ import type {
   WorkspacePersistenceApi
 } from '../../../shared/workspace-persistence'
 import {
-  createSelectedWorkspaceSourceText,
   createWorkspaceProviderInput,
   type EditorState
 } from '../editor/state'
@@ -18,9 +17,7 @@ import { isSameSourceRange } from '../editor/source-range'
 import type { SourceLensLanguageContext } from '../source-lens/language-context'
 import {
   applyTextEditToActiveMonacoEditor,
-  readActiveMonacoCommandSelection,
-  selectActiveMonacoEditorRange,
-  type ActiveMonacoCommandSelection
+  selectActiveMonacoEditorRange
 } from '../source-editor/monaco/active-editor-command'
 import {
   createEditorClipboardPayload,
@@ -51,6 +48,13 @@ import { prepareDocumentPasteCandidates } from './document-paste-plan'
 import { discardWrittenRichPasteImages } from './rich-paste-resources'
 import { observeDocumentPaste } from './document-paste-observer'
 import {
+  activeClipboardSurface,
+  applyClipboardCut,
+  applyClipboardPaste,
+  clipboardSurfaceForTarget,
+  readClipboardSelection
+} from './surface'
+import {
   captureMarkdownPasteTarget,
   currentDocumentPasteTarget,
   disposeMarkdownPasteTarget,
@@ -59,13 +63,6 @@ import {
   type ClipboardPasteSurface as ClipboardSurface,
   type MarkdownPasteTarget
 } from './document-paste-target'
-
-interface EditorClipboardSelection {
-  surface: ClipboardSurface
-  text: string
-  plainText?: string
-  monaco?: ActiveMonacoCommandSelection
-}
 
 export interface EditorClipboardController {
   handleCopyCapture(event: ReactClipboardEvent<HTMLElement>): boolean
@@ -140,7 +137,7 @@ export function createEditorClipboardController({
     event.preventDefault()
     event.stopPropagation()
     writeTypstSourceToClipboard(event.clipboardData, selection.text, selection.plainText)
-    if (cut) applyCut(selection, cutDocumentSelection)
+    if (cut) applyClipboardCut(selection, cutDocumentSelection)
     return true
   }
 
@@ -260,7 +257,7 @@ export function createEditorClipboardController({
       ? resolveClipboardTextPaste(command)
       : resolveSourceSurfacePaste(command)
     if (!resolved?.text) return false
-    return applyPaste({
+    return applyClipboardPaste({
       surface,
       text: resolved.text,
       state: editorState(),
@@ -677,7 +674,12 @@ async function prepareAndApplyHtmlPaste({
   let written: WorkspacePastedImageWriteResult[] = []
   try {
     const imagePaths: Array<string | null> = prepared.images.map(() => null)
-    if (prepared.images.length > 0 && workspacePersistence && target.surface !== 'lens') {
+    if (
+      prepared.images.length > 0 &&
+      workspacePersistence &&
+      target.surface !== 'lens' &&
+      target.surface !== 'preamble'
+    ) {
       const imported = await workspacePersistence.importRichPasteImages({
         rootPath: target.workspace.rootPath,
         sourceFilePath: target.filePath,
@@ -804,7 +806,11 @@ async function prepareAndApplyMarkdownPaste({
     })
     if (!isMarkdownPasteTargetCurrent(target, editorState())) return false
     if (resources.length > 0) {
-      if (target.surface === 'lens' || !sourceRepository) return false
+      if (
+        target.surface === 'lens' ||
+        target.surface === 'preamble' ||
+        !sourceRepository
+      ) return false
       const repository = sourceRepository()
       const snapshot = repository.getSnapshot()
       const file = snapshot.files.get(target.filePath)
@@ -895,104 +901,4 @@ function resolveSourceSurfacePaste(
   return text ? { text, kind: command.payload.typstSource !== undefined
     ? 'typst-source'
     : 'plain-text' } : null
-}
-
-function clipboardSurfaceForTarget(target: EventTarget | null): ClipboardSurface | null {
-  if (!(target instanceof Element)) return null
-  if (target.closest('.sourceLens')) return 'lens'
-  if (target.closest('.documentPrefixArea')) return 'prefix'
-  if (target.closest('.sourcePaneShell')) return 'source'
-  if (target.closest('.documentSurface')) return 'document'
-  return null
-}
-
-function activeClipboardSurface({
-  state,
-  hasActiveSourceLens
-}: {
-  state: EditorState
-  hasActiveSourceLens: boolean
-}): ClipboardSurface {
-  const monaco = readActiveMonacoCommandSelection()
-  if (hasActiveSourceLens && monaco?.surface === 'lens') return 'lens'
-  if (state.activeEditingSurface === 'source' || state.activeEditingSurface === 'prefix') {
-    return state.activeEditingSurface
-  }
-  return 'document'
-}
-
-function readClipboardSelection({
-  surface,
-  state
-}: {
-  surface: ClipboardSurface
-  state: EditorState
-}): EditorClipboardSelection | null {
-  if (surface === 'document') {
-    const text = createSelectedWorkspaceSourceText({
-      workspace: state.workspace,
-      selectedSourceRange: state.selectedSourceRange
-    })
-    if (!text || !state.selectedSourceRange) return null
-    const plainText = state.selectedSourceRange.clipboardText
-    return {
-      surface,
-      text,
-      ...(plainText !== undefined ? { plainText } : {})
-    }
-  }
-
-  const monaco = readActiveMonacoCommandSelection()
-  if (!monaco || monaco.surface !== surface || monaco.start === monaco.end) return null
-  return {
-    surface,
-    text: monaco.value.slice(monaco.start, monaco.end),
-    monaco
-  }
-}
-
-function applyCut(
-  selection: EditorClipboardSelection,
-  cutDocumentSelection: () => boolean
-): boolean {
-  if (selection.surface === 'document') {
-    return cutDocumentSelection()
-  }
-  if (!selection.monaco) return false
-  return Boolean(applyTextEditToActiveMonacoEditor({
-    surface: selection.monaco.surface,
-    expectedValue: selection.monaco.value,
-    selection: { start: selection.monaco.start, end: selection.monaco.end },
-    text: '',
-    source: 'clipboard-cut',
-    focus: true
-  }))
-}
-
-function applyPaste({
-  surface,
-  text,
-  state,
-  sourceCommands
-}: {
-  surface: ClipboardSurface
-  text: string
-  state: EditorState
-  sourceCommands: DocumentSourceCommands
-}): boolean {
-  if (surface === 'document') {
-    return Boolean(state.selectedSourceRange && sourceCommands.paste(text))
-  }
-
-  const monaco = readActiveMonacoCommandSelection()
-  if (!monaco || monaco.surface !== surface) return false
-  return Boolean(applyTextEditToActiveMonacoEditor({
-    surface: monaco.surface,
-    expectedValue: monaco.value,
-    selection: { start: monaco.start, end: monaco.end },
-    text,
-    source: 'clipboard-paste',
-    afterSelection: { start: monaco.start, end: monaco.start + text.length },
-    focus: true
-  }))
 }

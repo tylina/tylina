@@ -3,6 +3,7 @@ import type { EditorState } from './types'
 export function hasTransientPreview(state: EditorState): boolean {
   return Boolean(
     state.sourceLensPreview ||
+    state.preamblePreview ||
     state.sourceComposition ||
     state.documentNodeDragPreview ||
     state.documentComposition ||

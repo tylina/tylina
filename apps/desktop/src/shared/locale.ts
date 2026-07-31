@@ -81,7 +81,7 @@ const en = {
   'externalEdit.typing': 'Typing new content…',
   'slides.enterPresenter': 'Present from this slide',
   'slides.exit': 'Exit Slides Mode',
-  'menu.prefixArea': 'Toggle Prefix Area',
+  'menu.preambleArea': 'Toggle Preamble Area',
   'menu.appearance': 'Appearance',
   'menu.language': 'Language',
   'menu.whitespace': 'Whitespace Hints',

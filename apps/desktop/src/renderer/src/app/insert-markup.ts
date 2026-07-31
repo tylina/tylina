@@ -19,7 +19,7 @@ export function useInsertMarkupAction({
     if (
       sourceLensDraftRef.current ||
       state.activeEditingSurface === 'source' ||
-      state.activeEditingSurface === 'prefix'
+      state.activeEditingSurface === 'preamble'
     ) {
       insertIntoActiveMonacoEditor(command)
       return

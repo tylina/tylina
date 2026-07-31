@@ -14,7 +14,7 @@
 
 - Added Document and Split views.
 - Added direct writing and selection on the typeset page.
-- Added Source Lens and the Prefix Area for editing Typst code near the document.
+- Added Source Lens and the Preamble Area for editing Typst code near the document.
 - Added Quick Insert, formatting commands, contextual tools, and Chinese input-method support.
 
 === Files and projects

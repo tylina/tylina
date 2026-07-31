@@ -28,7 +28,7 @@ export function useTheoremInsertionController({
   editorStateRef,
   setEditorState,
   sourceRepository,
-  restorePrefixFocus
+  restorePreambleFocus
 }: {
   showApi: Pick<EditorToolsApi, 'onShowTheoremInsertion'> | undefined
   documentIntelligence: Pick<
@@ -42,7 +42,7 @@ export function useTheoremInsertionController({
   editorStateRef: RefObject<EditorState>
   setEditorState: Dispatch<SetStateAction<EditorState>>
   sourceRepository(): MonacoWorkspaceSourceRepository
-  restorePrefixFocus(): void
+  restorePreambleFocus(): void
 }) {
   const [blockKind, setBlockKind] = useState<TheorionBlockKind>('theorem')
   const [numbered, setNumbered] = useState(true)
@@ -64,7 +64,7 @@ export function useTheoremInsertionController({
     editorStateRef,
     setEditorState,
     sourceRepository,
-    restorePrefixFocus
+    restorePreambleFocus
   })
 
   const preview = useCallback(({

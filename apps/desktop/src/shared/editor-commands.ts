@@ -11,7 +11,7 @@ export const EDITOR_COMMAND_CHANNELS = {
   insertMarkup: 'tylina:editor-command:insert-markup',
   insertImage: 'tylina:editor-command:insert-image',
   paste: 'tylina:editor-command:paste',
-  togglePrefixArea: 'tylina:editor-command:toggle-prefix-area',
+  togglePreambleArea: 'tylina:editor-command:toggle-preamble-area',
   showDocumentContextMenu: 'tylina:editor-command:show-document-context-menu'
 } as const
 
@@ -144,7 +144,7 @@ export interface EditorCommandsApi {
   onInsertMarkup(handler: (command: InsertMarkupCommand) => void): () => void
   onInsertImage(handler: (command: InsertImageCommand) => void): () => void
   onPaste(handler: (command: EditorPasteCommand) => void): () => void
-  onTogglePrefixArea(handler: () => void): () => void
+  onTogglePreambleArea(handler: () => void): () => void
   showDocumentContextMenu(
     request: DocumentContextMenuRequest
   ): Promise<DocumentContextMenuResult>

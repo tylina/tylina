@@ -30,7 +30,7 @@ export function useVisualSourceTools({
   editorStateRef,
   setEditorState,
   sourceRepository,
-  restorePrefixFocus,
+  restorePreambleFocus,
   selectionInspectionSuspended
 }: {
   showApi: EditorToolsApi | undefined
@@ -42,7 +42,7 @@ export function useVisualSourceTools({
   editorStateRef: RefObject<EditorState>
   setEditorState: Dispatch<SetStateAction<EditorState>>
   sourceRepository(): MonacoWorkspaceSourceRepository
-  restorePrefixFocus(): void
+  restorePreambleFocus(): void
   selectionInspectionSuspended: boolean
 }) {
   const shared = {
@@ -53,7 +53,7 @@ export function useVisualSourceTools({
     editorStateRef,
     setEditorState,
     sourceRepository,
-    restorePrefixFocus,
+    restorePreambleFocus,
     selectionInspectionSuspended
   }
   const quiver = useQuiverController(shared)

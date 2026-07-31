@@ -43,7 +43,7 @@ provider 失败或最终 candidate 无法通过 workspace validation 时保留�
 不能提交未经验证的换行结构。
 Shift+Enter 写入一个 `\` 与随后换行组成的 Typst `Line Break`；
 持久化偏好可以把 Enter 改为 `\n`。
-Source、Lens、Prefix 与 provider-owned progressive input 保留各自的 Enter 语义。
+Source、Lens、Preamble 与 provider-owned progressive input 保留各自的 Enter 语义。
 caret 位于真实 Typst AST 确认的 `Parbreak` 内部或末端时，
 Backspace 把该节点起点到 caret 的 exact text range 作为一次删除；
 节点在 caret 后的剩余范围继续保留。
@@ -58,11 +58,12 @@ Document reuse、function argument removal 与 Node move/insert/duplicate/hierar
 Provider 对 progressive marker 或 text-boundary 的最终收口也必须校验完整 candidate workspace；
 失败时保留已经同步写入且可编译的 escaped/pending source。
 校验等待期间 source revision、exact range 或 editing owner 变化时丢弃结果，不能改投新 selection。
-Source、Prefix 与 Lens 的自由源码编辑不套用 Document command gate。
+Source、Preamble 与 Lens 的自由源码编辑不套用 Document command gate。
 删除 target 的有效性绑定 compile input key、source revision 与 exact selection；
 相同 source revision 的成功 preview render 可以推进 render generation，不能因此丢弃 pending 删除。
 Transient draft 可以实时编译和更新 preview，但不能自动进入 history。
-Lens 只有确认才写 source；IME 只有最终 commit 才写一次 source；placeholder 永远不写 source。
+Lens 与 Preamble 只有成功 finish 才写 source；IME 只有最终 commit 才写一次 source；
+placeholder 永远不写 source。
 
 文件监听确认 File、Workspace 或已持久化 Draft 被外部工具改写时，
 最终磁盘 snapshot 立即成为 canonical source；
@@ -83,7 +84,7 @@ provider 识别到的修改量把总视觉预算映射到 2–5 秒，
 失败 checkpoint 不进入 canonical 或 history，
 而是成倍跳向后续 checkpoint；
 代码节点、超大变更和 frame-memory budget 超限时退回整节点。
-期间锁定 Document、Source、Lens 与 Prefix 的编辑交互，
+期间锁定 Document、Source、Lens 与 Preamble 的编辑交互，
 但 workspace terminal 保持可用；
 Document scroll reveal 只在当前变化范围完全离开视口时做最小量跟随，
 范围仍有部分可见时不能移动用户视口。
@@ -132,7 +133,7 @@ Lens 一旦取得输入所有权，尚未落地的 Document navigation、selecti
 
 1. text caret；
 2. visible structure selection；
-3. invisible source lens，或文件开头的 Prefix Area；
+3. invisible source lens，或文件开头的 Preamble Area；
 4. provider-coarse selection/lens；
 5. placeholder anchor。
 
@@ -202,10 +203,11 @@ Renderer 在一个 animation frame 内只提交最后一个 hover range；provid
 同 artifact、source revision、render generation 和 exact range 的成功或空 boxes 可以缓存；任一 identity 变化即全部失效。
 离开侧栏恢复当前节点时优先使用该缓存，迟到的旧 hover 不能覆盖当前 boxes。
 点击节点仍以 exact source range 建立 selection，并经过与其它 Document target 相同的 navigation policy：
-direct target 留在 Document；leading invisible 由 Prefix Area 接管；有真实输出几何的 coarse target 进入 Lens；
+direct target 留在 Document；leading invisible 由 Preamble Area 接管；
+有真实输出几何的 coarse target 进入 Lens；
 其它 invisible、无可靠几何或跨文件目标进入 Split Source。
 若用户显式选择 visible outer node，Document 保留 node exact selection，不能用 offset 处更深的 child target 覆盖；
-这不改变 invisible/coarse target 的 Prefix、Lens 或 Split policy。
+这不改变 invisible/coarse target 的 Preamble、Lens 或 Split policy。
 
 Document selection 反向同步 Nodes 时，只比较同 file/revision 的 provider ranges 与 hierarchy。
 Exact range 优先；否则选择包含当前 range 的最深节点。侧栏自动展开其 ancestors，并提供可点击的层级路径，
@@ -305,7 +307,7 @@ CeTZ/Fletcher 输出或没有 exact text target 的包输出。
 ### Invisible source
 
 没有 rendered boxes 的 `set`、`show`、`let`、`import`、comment、metadata、pagebreak 等不是假空白。
-文件开头连续 prefix 内的 invisible source 进入 Prefix Area；其它位置仍进入 source lens。
+文件开头连续 prefix 内的 invisible source 进入 Preamble Area；其它位置仍进入 source lens。
 
 连续 invisible nodes 之间只有普通换行或空白时可以归为一段；中间有空行时分段。这个分组来自 syntax/source ranges，不来自字符串正则。
 
@@ -352,7 +354,7 @@ provider 排除它并在允许文件的真实 rendered geometry 中继续求最�
   URL 交给系统打开，内部 `Position/Location` 使用编译产物解析出的 physical page position 滚动或切换 Slides page，不改变 canonical selection。
   链接命中必须遵守真实 group transform 与 clip，不能读取 SVG `<a>`、解析 `#link` 源码、匹配可见文字或让普通单击触发导航；
 - non-text visible hit: structure selection；
-- provider-confirmed invisible affordance: 普通位置打开 Lens，leading prefix 打开 Prefix Area；
+- provider-confirmed invisible affordance: 普通位置打开 Lens，leading prefix 打开 Preamble Area；
 - Document 空白: 普通单击请求同一 physical page 上最近的 provider-backed rendered target，不直接把坐标换算成任意 source offset。
   Provider 先按点击点到真实渲染边界的垂直距离选择最近 visual row，再在同一 row 内按二维距离选择 target；
   text glyph 落到最近 caret edge，带真实 span 的 shape/image 等非文本输出继续交给统一 semantic point target，因此可以选择完整 visible structure，
@@ -510,7 +512,7 @@ pointer movement 只做本地 boxes proximity 判断，不能触发 provider。
   空行列 0 的 Left 按 source adjacency 回到上一 raw 行行尾，不能先遍历外围缩进；
   无法由 AST 与 compiled baselines 共同证明的位置拒绝该路径并回退，renderer 不能扫描 fence、换行或空白推断；
 - collapsed caret 的 Up/Down 若相邻 source 行位于真实 Typst AST `Parbreak` 内，
-  且该 break 不属于 leading Prefix blank line 或 `ContentBlock` 的 leading/trailing 空位，
+  且该 break 不属于 leading Preamble blank line 或 `ContentBlock` 的 leading/trailing 空位，
   一次移动跨过完整 paragraph break，按 UTF-16 caret 列进入另一侧真实行；
   同一 `ContentBlock` body 严格包含的内部 `Parbreak` 使用相同语义，
   但直接查询空行仍进入 placeholder，不能升级为外层结构；
@@ -641,9 +643,10 @@ provider 必须保持安全字面 source，不能按距离猜测配对。
 
 ### Invisible source
 
-方向键从第一个 visible/coarse target 向左或向上进入 leading prefix 时打开 Prefix Area；其它 visible target 边界遇到 invisible segment 时打开 Lens。
+方向键从第一个 visible/coarse target 向左或向上进入 leading prefix 时打开 Preamble Area；
+其它 visible target 边界遇到 invisible segment 时打开 Lens。
 Lens 内方向键先编辑源码；到边界再次向外时执行 finish，并从 invisible range 外侧继续解析 Document target，不能立刻重开同一段。
-Prefix Area 在末端按 Right 或末行按 Down 回到第一个 Document target 并关闭。
+Preamble Area 在末端按 Right 或末行按 Down 回到第一个 Document target 并关闭。
 
 ### 文档边界
 
@@ -669,7 +672,7 @@ table cell 按「局部文字 → 完整 table/直接包裹它的 figure → 文
 文件层上的重复 Select All 是幂等的，不得清空该 history；
 Selection ladder 的缩小动作依次回到 structure、局部范围和原 caret/selection。
 provider 不可用或没有可证明的局部范围时，文件范围是唯一安全的 select-all 层。
-Source、Prefix 与 Lens 由所属 Monaco model 全选；普通输入框仍保留原生全选。
+Source、Preamble 与 Lens 由所属 Monaco model 全选；普通输入框仍保留原生全选。
 
 ### 文本扩选
 
@@ -789,7 +792,7 @@ description 为空且 caret 在末尾时，Backspace 同样先选择完整 `/ te
 | text selection | 打开 selection lens | 校验后用 Line Break 替换 | 按偏好在行末插入 | 在行末插入单换行 |
 | structure selection | 打开 selection lens | 不猜测结构替换 | 按偏好在结构所在行末插入 | 在结构所在行末插入单换行 |
 | lens | 确认当前 draft | lens 内换行 | source line below | source line above |
-| Prefix Area | 按 source 规则 | source 换行 | source line below | source line above |
+| Preamble Area | 按 local source draft 规则 | source 换行 | source line below | source line above |
 
 普通 Enter 在没有先行 Document command 时仍同步写入 canonical source/history。
 若 Enter 紧跟尚未完成的 navigation、selection 或 deletion intent，
@@ -820,7 +823,7 @@ Escape 取消尚未执行的队列 intent 或 pending Lens activation。
 折叠 caret 的 Enter 字符始终先同步进入 canonical source/Monaco。
 非折叠 text selection 的 Shift+Enter 使用 selection replacement gate；
 校验成功才把整个 selection 原子替换为 Typst Line Break，失败则进入 Lens。
-Source 与 Prefix 先执行 Monaco 原生换行和缩进；
+Source 与 Preamble 先执行 Monaco 原生换行和缩进；
 Document 的默认段落 Enter 先同步提交可编译的 source-backed `~`；
 provider 用真实 Typst AST 把该 exact pending range 收口为 `\n\n`，
 或根据 list/enum/term 上下文生成单换行、缩进和下一项 marker。
@@ -847,7 +850,8 @@ caret 已在列表后的独立空段落时继续产生普通段落；
 有缩进时先退一级且 caret 保留在退级后的空项，根级时才删除 marker 并退出列表；
 不能在 renderer 检查行首 marker、换行数量或反斜杠形状。
 
-Source、Lens 与 Prefix 的 Tab/Shift+Tab 只在实际按键时固定 exact source range 并请求 AST-confirmed list plan，不为每次输入预解析整篇 source；
+Source、Lens 与 Preamble 的 Tab/Shift+Tab 只在实际按键时固定 exact source range，
+并请求 AST-confirmed list plan，不为每次输入预解析整篇 source；
 provider 明确判定不是 list 时执行等价的 Monaco Tab/line indent。四个编辑 surface 都支持 `Cmd/Ctrl+[`、`Cmd/Ctrl+]` 这一通用 source-line 操作：
 它缩进或反缩进当前 source 行/选中行，不要求当前位置属于 list；provider 仅在 AST 证明受影响范围属于显式有序列表时追加当前列表树的编号归一化。
 Tab 的 list 层级语义与通用行缩进是两个独立命令，不能因为共享快捷键实现而把普通代码行误判成 list。结构缩进、反缩进和 Alt/Option 行重排只重排受影响的显式有序列表树，不能漏改同一列表的后续编号，也不能改动其它列表块。
@@ -855,7 +859,7 @@ Document 的 `Cmd/Ctrl+Enter` 在当前源码行末按持久化 Enter 偏好插�
 `Shift+Cmd/Ctrl+Enter` 固定插入 `\n`；
 两者都作为一次 source/history edit 把 caret 移到插入范围末端，
 不请求 provider，也不续写 list marker。
-Source、Lens 与 Prefix 保留 Monaco editing surface 的原生 line-below 和 line-above 命令。
+Source、Lens 与 Preamble 保留 Monaco editing surface 的原生 line-below 和 line-above 命令。
 `Shift+Cmd/Ctrl+Enter` 不再插入分页符。
 Page Break 从新行的 Quick Insert 明确选择，
 写入 `#pagebreak()` 与后续可达新行。
@@ -874,7 +878,7 @@ Page Break 从新行的 Quick Insert 明确选择，
 | `#` | 自动 code/script lens，初始 `#|` |
 | `@` | 自动 reference/citation lens，使用 completion |
 | attachable `<` | label lens/chip；普通文本 `<` 是字面输入 |
-| `//`, `/*` | provider 确认后进入 invisible Lens；若属于 leading prefix 则进入 Prefix Area |
+| `//`, `/*` | provider 确认后进入 invisible Lens；若属于 leading prefix 则进入 Preamble Area |
 | `\` | 先同步写成 `\\`；下一字符到达后由 provider 收口为对应 escape 或 linebreak |
 
 非折叠 selection 输入 `*`、`_`、backtick、`\`、`#` 或 `$` 时，
@@ -1062,52 +1066,67 @@ Lens 只对 exact draft range 调用 range formatting 并拒绝范围外 edits�
 
 Lens UI 规格见 `product-design.md`。
 
-## Prefix Area
+## Preamble Area
 
-Document 只为一个连续的 leading prefix 提供内嵌源码面。Prefix 的 provider 定义是当前主文件 `[0, firstVisualOrCoarseTarget.start)`；
-若整篇没有 visible/coarse target，则范围到文件末尾。
-Leading comments、空白与 invisible semantic nodes 都属于该连续范围，不能因空行分段，也不能在第一个 visible/coarse target 之后继续收集 invisible source。
+Document 只为一个连续的 leading prefix 提供内嵌源码面。Leading prefix 的 provider 定义是当前
+主文件 `[0, firstVisualOrCoarseTarget.start)`；若整篇没有 visible/coarse target，则范围到文件末尾。
+Leading comments、空白与 invisible semantic nodes 都属于该连续范围，不能因空行分段，
+也不能在第一个 visible/coarse target 之后继续收集 invisible source。
 
-Prefix 边界必须由 exact canonical snapshot 上的 Typst/Tinymist syntax、semantic target 与真实 compiled mapping 得出。前端不能扫描
-`set/show/let/import` 名称、行首、括号、注释或空白来猜 prefix。普通 `DocumentTarget.kind === invisibleSource` 仍只回答单次导航 target；
-Prefix 使用独立 provider query 返回完整 source range。该 query 始终读取 canonical workspace；
-anchor、IME 或其它 transient preview 的 snapshot revision 不得阻止真实 Prefix ownership 更新。
+Preamble 边界必须由 exact canonical snapshot 上的 Typst/Tinymist syntax、semantic target 与真实
+compiled mapping 得出。前端不能扫描 `set/show/let/import` 名称、行首、括号、注释或空白来猜
+leading prefix。普通 `DocumentTarget.kind === invisibleSource` 仍只回答单次导航 target；
+Preamble 使用独立 provider query 返回完整 source range。
 
-Prefix Area 直接 attach 主文件的 canonical Monaco model，以 tracked range 约束可见和可编辑范围；它不是 local draft、源码副本或独立 history。
-输入、IME、undo/redo、diagnostics、completion、rename 和 formatting 与 Split Source 共享同一 model、
-workspace history 和 Tinymist language session。Compile 可以 coalesce，但不能阻塞或吞掉 Prefix 输入。
+Preamble 会话持有隔离的 full-file Monaco model。Leading range 可见且可编辑，suffix 只作为完整
+Typst/LSP 上下文存在，并被隐藏和保护。会话期间 canonical repository model、source revision 与
+workspace history 始终不变；普通输入、IME、paste、source command、format、symbol 和视觉工具
+只修改 local model，并使用 local undo/redo。React 只同步规范化 selection bounds；同一 bounds
+不得重新调用 `setSelection`，因此向左或向上拖选仍由 Monaco 保留真实 anchor/head 方向。
 
-Prefix ownership 不能覆盖 Document target semantics。
-落在 prefix source range 内的 provider-backed text caret 仍是普通 Document 文本编辑，左右移动继续解析 text caret；
-visible structure 仍先显示完整 Document selection。只有该范围内的 invisible/coarse target 原本要进入 Lens 时，才改为展开 Prefix Area；
-visible structure selection 在用户按 Enter 请求源码编辑时也由 Prefix Area 接管。
-分流必须同时依据 provider target kind 与完整 target range，不能只因 candidate offset 落入 prefix 就截走 text 或 structure selection。
+每个 content change 生成带 session/draft identity 的完整 compile-only workspace；compile 可以
+coalesce，但不能阻塞、吞掉或重排本地输入。中文 IME preedit 保留在 Monaco，composition end 才
+发布一次 draft。当前 draft 成功编译后成为该会话的 `lastSuccessful`；失败时继续显示最近成功
+preview，并允许用户修复 local source。
 
-Prefix-owned caret 输入 `#`、`$`、`@` 等原本会生成 Lens trigger draft 的字符时，同一个 source-edit surface resolver 改由 Prefix Area 接管。
-Draft 的初始 replacement 与相对 selection 必须先作为同步 canonical Monaco edit 落入原 range，再聚焦 Prefix；例如空文档 `#` 得到 `#|`，`$` 得到 `$|$`。
-不能只切换 surface 而吞掉触发字符，也不能维护仅存在于 UI 的 draft 副本。
+Right、Down、再次 toggle、点击 Document 或工具正常关闭都请求 finish。当前 draft pending 时等待
+它的 exact 结果；成功时选择当前 draft，失败时选择 `lastSuccessful`。若选择结果不同于原文，
+只用一次 canonical WorkspaceEdit 替换原 leading range，并形成一个 undo element；若仍是原文，
+不产生 history。Escape 丢弃整个会话和 local history，不提交 `lastSuccessful`。
 
-从第一个 Document target 按 Left/Up 且 provider 解析到 prefix-owned invisible/coarse target 时，
-Prefix Area 自然展开并聚焦对应 source offset；第一条 source 行按 Up 总是与显式命令走同一条打开路径。
-Provider 已返回真实 leading blank range 时直接打开该 Prefix，只有 Prefix 为 `[0, 0)` 时才创建临时行。
-在 Prefix 末端按 Right，或在最后一行按 Down，
-关闭 Prefix 并从 prefix end 恢复正常 Document target resolution。
-Prefix 自己的 Monaco completion 可见时，Down 先交给 suggestion widget，不能提前关闭 Prefix。
-跨界结果仍由 provider 决定为 caret、structure selection、Prefix/Lens 或 anchor，切换期间不能出现无 feedback 的失焦状态。“显示 → 显示/隐藏前置源码区”与
-`Cmd/Ctrl+P` 使用同一个 renderer command，不占用 Option/Alt，也不建立设置项。
-点击 Document 会关闭 Prefix，点击 Prefix 内部不能被 Document input bridge 抢焦点。
+Preamble ownership 不能覆盖 Document target semantics。落在 leading range 内的 provider-backed
+text caret 仍是普通 Document 文本编辑；visible structure 仍先显示完整 Document selection。
+只有该范围内原本要进入 Lens 的 invisible/coarse target，或用户对完整 structure selection 请求
+source edit 时，才改为展开 Preamble。分流同时依据 provider target kind 与完整 target range，
+不能只因 candidate offset 落入 leading range 就截走 text 或 structure selection。
 
-Prefix Area 使用与 Source 一致宽度的行号 gutter、Source LSP 与自适应内容高度。普通 Document 中不显示自身滚动条，聚焦或移动 caret 时滚动外层 Document 到 caret 完整可见；
-Slides Mode 中高度最多为 Document 可用高度的一半，超出后由 Prefix Monaco 垂直滚动并保持 caret 可见。空文件的零宽 Prefix 可直接作为 offset 0 插入面；
-非空文件若首个 target 从 offset 0 开始、provider 因而返回空 Prefix，显式命令或第一条 source 行的 Up 先用 canonical Monaco edit 插入一个临时 leading line，
-再打开对应 Prefix。Editor core 返回该 edit 的 opaque ownership/history session；
-只有同一 session 的主文件版本完全未发生输入修改时，Right/Down、再次 toggle 或点击 Document 才删除这条临时行并丢弃它的临时 history，真实已有空行绝不能按源码形状猜测或删除。
-一旦有任何 source 输入，临时行就成为普通 canonical Prefix 内容，不再自动回收。
-输入若经成功 compile 被 provider 重新分类为首个 visible/coarse content，则旧 Prefix 投影关闭并把控制权交回 Document。
-文件切换或 provider range identity 变化时旧投影必须 detach，不能把上一文件的 range 复用到当前文件。
+Preamble-owned caret 输入 `#`、`$`、`@` 等 Lens trigger 时，同一个 source-edit surface resolver
+把初始 replacement 与相对 selection 写入 local draft，再聚焦 Preamble；例如空文档 `#` 得到
+`#|`，`$` 得到 `$|$`。不能吞掉触发字符，也不能提前写 canonical source/history。
 
-文件中段、页间与 suffix 的 invisible source 不建立 code area，统一沿用 Lens。
-未来若重新引入其它内嵌源码面，必须有独立的 provider ownership 证据与产品需求，不能从 Prefix 推广出启发式 segments。
+从第一个 Document target 按 Left/Up 且 provider 解析到 Preamble-owned invisible/coarse target 时，
+Preamble Area 展开并聚焦对应 source offset；第一条 source 行按 Up 与显式命令走同一条路径。
+Provider 已返回真实 leading blank range 时直接打开。若非空文件的 range 为 `[0, 0)`，只在 local
+draft 中加入当前 Monaco EOL 作为临时 leading line；未输入退出时原文和 history 从未改变。
+
+在 Preamble 末端按 Right，或在最后一行按 Down，从 canonical leading boundary 恢复正常 Document
+target resolution。Monaco completion 可见时，Down 先交给 suggestion widget。
+跨界结果仍由 provider 决定为 caret、structure selection、Preamble/Lens 或 anchor，不能出现无
+feedback 的状态。“显示 → 显示/隐藏前导源码区”与 `Cmd/Ctrl+P` 使用同一个 renderer command。
+点击 Preamble 内部不能被 Document input bridge 抢焦点。
+
+Preamble Area 使用 Source 行号 gutter、full-file Source LSP 与自适应内容高度。普通 Document 中
+不显示自身滚动条，并最小滚动外层 Document 使 caret 可见；Slides Mode 中高度最多占可用高度
+一半，超出后由 Preamble Monaco 垂直滚动。文件切换、canonical revision 或 provider ownership
+变化时旧 session 必须取消，不能把上一文件的 range 或 draft 复用到当前文件。
+
+纯文本工具结果可以写 local draft。图片和其它 resource 操作在 Preamble 尚未拥有可撤销的
+source/resource 联合 draft 前必须要求先 finish；显式 rich paste 或 Import Content 可保留文本和
+alt，但不能在 Preamble 会话中下载或提交 workspace resource。
+
+文件中段、页间与 suffix 的 invisible source 不建立 Preamble Area，统一沿用 Lens。
+未来若重新引入其它内嵌源码面，必须有独立 provider ownership 证据与产品需求，
+不能从 leading prefix 推广出启发式 segments。
 
 ## Source 与 Split
 
@@ -1170,7 +1189,7 @@ Anchor active、lens active、Split-right Document 和慢编译期间都要覆�
 
 ## Clipboard
 
-- Document、Source、Prefix 与 Lens 的普通 Copy/Cut 都复制 exact active source selection；
+- Document、Source、Preamble 与 Lens 的普通 Copy/Cut 都复制 exact active source selection；
   系统 `text/plain` 保证其它应用可用，Tylina 自定义 MIME 只用于无损识别自己的 Typst source。
   等待 anchor 的 Trigger Lens selection 同样优先于背后的 collapsed Document caret，
   cut 只修改 session-local draft。
@@ -1182,7 +1201,8 @@ Anchor active、lens active、Split-right Document 和慢编译期间都要覆�
   Collapsed Source caret 仍交给 Monaco 原生 copy-line 行为，Document collapsed caret 不伪造 selection。
 - Document 普通 Paste 的优先级固定为 Tylina Typst MIME、代码编辑器 MIME、可无损转换的语义化 HTML、`text/plain`。`vscode-editor-data` /
   `application/vnd.code.copymetadata` 明确表示源码复制并强制采用 plain source；单独的 `<br>` 或着色 `div/span` 也不构成 rich HTML。
-  Source、Prefix 与 Lens 的普通 Paste 始终采用 Typst MIME 或 `text/plain`，只有用户显式选择 rich/Markdown paste 才转换。
+  Source、Preamble 与 Lens 的普通 Paste 始终采用 Typst MIME 或 `text/plain`，
+  只有用户显式选择 rich/Markdown paste 才转换。
   HTML fidelity 为 degraded/unsupported 时 smart paste 回退整份 plain；
   lossless conversion 的异步 provider 若失败，也只能在原 target 仍 current 时回退 captured plain。
   显式 rich paste 同样只尝试 MathML/HTML，无法无损转换时回退 captured plain。系统或应用提供的其它富文本表示不进入 clipboard payload 或 Import Content。
@@ -1203,9 +1223,10 @@ Anchor active、lens active、Split-right Document 和慢编译期间都要覆�
   renderer 不解析或改写 TeX，两个模式的版本、语法校验和失败都由 provider policy 持有。
 - Rich HTML 图片先作为 MDAST image 节点参与结构转换，再由 Electron main 通过受限网络管线导入当前 workspace 的 `assets/`。每张图片独立下载；
   失败项降级为 alt text 或跳过，不得阻止其余可保真内容粘贴。成功下载的 resource 与最终 source replacement 必须作为同一 workspace edit 提交；
-  转换过期或 source edit 失败时清理本次新建文件。Source、Prefix 的显式 rich paste 可使用该事务，Lens 在具备 resource lifecycle 前只保留文本/alt，不落盘。
+  转换过期或 source edit 失败时清理本次新建文件。Source 的显式 rich paste 可使用该事务；
+  Preamble 与 Lens 在具备 resource lifecycle 前只保留文本/alt，不下载或提交 workspace resource。
 - Markdown/rich conversion 是异步 provider plan。
-  Source、Prefix、Lens 与 Import Content 固定 workspace source、file、range 或 transient Monaco model；
+  Source、Preamble、Lens 与 Import Content 固定 workspace source、file、range 或 transient Monaco model；
   返回后任何相关 revision、selection、session 或 model value 变化都使结果 stale。
   Document 普通 paste 固定的是原始逻辑 source boundary，不是后来 caret：
   repository 用 exact source changes 跟踪该 boundary；
@@ -1223,13 +1244,17 @@ Anchor active、lens active、Split-right Document 和慢编译期间都要覆�
   若异步 Document paste 完成前已有更新的同步输入或 selection，
   paste 必须保留该更新状态，不能为了显示格式切换器重新选中旧动作的 resulting range。
   Document structure selection 可被 paste/cut 原子替换；
-  Source/Prefix 继续写 stable Monaco model，Lens 只写 session-local draft。
+  Source 继续写 stable Monaco model；Preamble 与 Lens 只写各自的 session-local draft。
 
-图片插入只在 Document、Source 与 Prefix 的真实 caret/selection 上生效；普通 text paste 不被图片管线接管。“插入 → 图像”的剪贴板/本地文件入口与直接图片 paste 共享同一事务。
+图片插入只在 Document 与 Source 的真实 caret/selection 上生效；
+普通 text paste 不被图片管线接管。
+“插入 → 图像”的剪贴板/本地文件入口与直接图片 paste 共享同一事务。
 操作先固定 workspace revision、file version 与 selection，再用 Tinymist `modeAt` 决定 `#image(...)`、`image(...)` 或 string path，
 comment/raw 明确拒绝。Electron main 把 bytes 以不覆盖已有文件的名称写入 workspace 根目录 `assets/`，
 renderer 随后把相对路径 source edit 与 resource 放进同一次 canonical revision；任一异步阶段发现 stale target 都清理本次新建文件并拒绝，不允许改投其它 caret。
-Source Lens 是未提交草稿，在 resource lifecycle 能随 lens commit 原子提交前拒绝图片插入，不能因此关闭或污染当前 lens。
+Preamble 与 Source Lens 都是未提交草稿；
+在 resource lifecycle 能随 finish 原子提交前拒绝图片插入，
+不能因此关闭或污染当前 draft。
 
 ## 必须长期保留的回归场景
 
@@ -1239,7 +1264,9 @@ Source Lens 是未提交草稿，在 resource lifecycle 能随 lens commit 原�
 - 第一行 Up、最后一行 Down 不死循环或卡住应用；
 - 多个 leading blank lines 可以逐行到达，whitespace hint 计数正确；
 - `#box[Text]`、多 content block、nested structure 的内外导航不循环；
-- `$x + y$`、shape 与空 attached content 的两侧 visual boundary 是 anchor，内部是 selection，行首结构从空行进入是 selection；
+- `$x + y$` 与 shape 的两侧 visual boundary 是 anchor。对 `#rect[]|` 按 Left 时，provider-confirmed
+  空 attached content 在 `[` 与 `]` 之间建立 preview-only anchor；从上一空行按 Down 先选择完整
+  `#rect[]`，再按 Right 或 Down 进入同一内部 anchor。canonical source/history 始终不含 anchor；
   open-ended field access/ref 从终止符向内先选择完整 token，向外恢复到终止符之后；
 - strong/emph/inline raw 的 marker、content selection、边界删除与删空退化都只使用 provider-confirmed pair/content ranges，
   不出现半边 delimiter selection；strong/emph toggle 同样只消费该 provider contract；

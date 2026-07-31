@@ -13,14 +13,21 @@ import { createSourceInsertionTarget } from '../editor/source-insertion-target'
 import { createCollapsedSourceRange } from '../editor/source-text'
 import { projectWorkspaceSourceSnapshot } from '../editor/source-repository/editor-state-projection'
 import type { MonacoWorkspaceSourceRepository } from '../editor/source-repository/monaco-workspace-source-repository'
+import type { WorkspaceSourceSnapshot } from '../editor/source-repository/types'
 import {
   createSourceEditorDocument,
   type SourceEditorInsertionRequest
 } from '../source-editor/model'
 import {
+  applyTextEditToActiveMonacoEditor,
   focusActiveMonacoEditor,
   readActiveMonacoCommandSelection
 } from '../source-editor/monaco/active-editor-command'
+import {
+  applyPreambleSourceToWorkspace,
+  captureActivePreambleEditSession,
+  isCurrentActivePreambleEditSession
+} from './preamble-edit-session'
 import {
   createSourceToolPlannedEdit,
   createSourceToolPreviewWorkspace,
@@ -61,7 +68,7 @@ export function useSourceToolTransaction({
   editorStateRef,
   setEditorState,
   sourceRepository,
-  restorePrefixFocus,
+  restorePreambleFocus,
   onInserted
 }: {
   owner: SourceEditorInsertionRequest['owner']
@@ -76,7 +83,7 @@ export function useSourceToolTransaction({
   editorStateRef: RefObject<EditorState>
   setEditorState: Dispatch<SetStateAction<EditorState>>
   sourceRepository(): MonacoWorkspaceSourceRepository
-  restorePrefixFocus(): void
+  restorePreambleFocus(): void
   onInserted?(): void
 }) {
   const [isOpen, setIsOpen] = useState(false)
@@ -97,17 +104,17 @@ export function useSourceToolTransaction({
   const previewRequestRef = useRef(0)
   const insertRequestedRef = useRef(false)
   const sourceRepositoryRef = useRef(sourceRepository)
-  const restorePrefixFocusRef = useRef(restorePrefixFocus)
+  const restorePreambleFocusRef = useRef(restorePreambleFocus)
   const onInsertedRef = useRef(onInserted)
   sourceRepositoryRef.current = sourceRepository
-  restorePrefixFocusRef.current = restorePrefixFocus
+  restorePreambleFocusRef.current = restorePreambleFocus
   onInsertedRef.current = onInserted
 
   const restoreFocus = useCallback((surface: SourceToolInsertionSession['activeSurface']): void => {
     if (surface === 'document') {
       setDocumentFocusRequest((request) => request + 1)
-    } else if (surface === 'prefix') {
-      restorePrefixFocusRef.current()
+    } else if (surface === 'preamble') {
+      restorePreambleFocusRef.current()
     } else {
       window.setTimeout(focusActiveMonacoEditor, 0)
     }
@@ -127,40 +134,71 @@ export function useSourceToolTransaction({
     const activeSourceSelection =
       state.activeEditingSurface === 'source' &&
       activeMonacoSelection?.surface === 'source' &&
-      activeMonacoSelection.filePath === pane.filePath &&
-      activeMonacoSelection.value === snapshot.files.get(pane.filePath)?.text.getText()
+      Boolean(activeMonacoSelection.filePath) &&
+      activeMonacoSelection.value ===
+        snapshot.files.get(activeMonacoSelection.filePath ?? '')?.text.getText()
         ? {
+            filePath: activeMonacoSelection.filePath!,
+            value: activeMonacoSelection.value,
             start: activeMonacoSelection.start,
             end: activeMonacoSelection.end
           }
         : null
+    const activePreambleSelection = captureActivePreambleEditSession({
+      state: projectedState,
+      snapshot
+    })
+    const activeSurfaceSelection = activeSourceSelection ?? (
+      activePreambleSelection
+        ? {
+            filePath: activePreambleSelection.filePath,
+            value: activePreambleSelection.source,
+            ...activePreambleSelection.selection
+          }
+        : null
+    )
+    const sourceFilePath = activeSurfaceSelection?.filePath ?? pane.filePath
     const selectionTarget = createSourceInsertionTarget({
       activeSurface: state.activeEditingSurface,
       hasActiveSourceLens,
-      sourceFilePath: pane.filePath,
+      sourceFilePath,
       sourceSelection:
-        activeSourceSelection ?? (recordedSelection?.filePath === pane.filePath
-          ? recordedSelection.selection
-          : pane.sourceSelection),
+        activeSurfaceSelection
+          ? { start: activeSurfaceSelection.start, end: activeSurfaceSelection.end }
+          : state.activeEditingSurface === 'preamble'
+            ? null
+            : recordedSelection?.filePath === pane.filePath
+              ? recordedSelection.selection
+              : pane.sourceSelection,
       documentRange: options?.documentRange ?? state.selectedSourceRange
     })
     const target = selectionTarget ?? (
-      targetMode === 'file' && !hasActiveSourceLens
+      targetMode === 'file' && !hasActiveSourceLens &&
+        (state.activeEditingSurface !== 'preamble' || activeSurfaceSelection)
         ? {
-            filePath: pane.filePath,
-            startOffset: pane.sourceSelection?.start ?? 0,
-            endOffset: pane.sourceSelection?.end ?? 0
+            filePath: sourceFilePath,
+            startOffset: activeSurfaceSelection?.start ?? pane.sourceSelection?.start ?? 0,
+            endOffset: activeSurfaceSelection?.end ?? pane.sourceSelection?.end ?? 0
           }
         : null
     )
     const file = target ? snapshot.files.get(target.filePath) : null
-    const hasTarget = Boolean(target && file && target.filePath.endsWith('.typ'))
-    sessionRef.current = target && file && target.filePath.endsWith('.typ')
+    const expectedSource = target
+      ? state.activeEditingSurface === 'preamble'
+        ? activeSurfaceSelection?.value
+        : file?.text.getText()
+      : undefined
+    const hasTarget = Boolean(
+      target && file && expectedSource !== undefined && target.filePath.endsWith('.typ')
+    )
+    sessionRef.current = target && file && expectedSource !== undefined &&
+      target.filePath.endsWith('.typ')
       ? {
           activeSurface: state.activeEditingSurface,
           rootPath: snapshot.rootPath,
           sourceRevision: snapshot.revision,
           fileVersion: file.version,
+          expectedSource,
           target
         }
       : null
@@ -209,10 +247,11 @@ export function useSourceToolTransaction({
     const repository = sourceRepositoryRef.current()
     const snapshot = repository.getSnapshot()
     assertCurrentSession(repository, session)
-    const workspace = projectWorkspaceSourceSnapshot(
-      editorStateRef.current,
-      snapshot
-    ).workspace
+    const workspace = createSourceToolSessionWorkspace({
+      state: editorStateRef.current,
+      snapshot,
+      session
+    })
     const result = await query({ workspace, session })
     assertCurrentSession(repository, session)
     return result
@@ -250,9 +289,11 @@ export function useSourceToolTransaction({
       const repository = sourceRepositoryRef.current()
       const initialSnapshot = repository.getSnapshot()
       assertCurrentSession(repository, session)
-      const workspace = createWorkspaceProviderInput(
-        projectWorkspaceSourceSnapshot(editorStateRef.current, initialSnapshot).workspace
-      )
+      const workspace = createWorkspaceProviderInput(createSourceToolSessionWorkspace({
+        state: editorStateRef.current,
+        snapshot: initialSnapshot,
+        session
+      }))
       const plan = await prepare({ workspace, session })
       assertCurrentSession(repository, session)
       const edit = createSourceToolPlannedEdit({ workspace, session, plan })
@@ -311,19 +352,44 @@ export function useSourceToolTransaction({
     const repository = sourceRepositoryRef.current()
     const snapshot = repository.getSnapshot()
     const file = snapshot.files.get(session.target.filePath)
-    if (!file || !isCurrentSourceToolInsertionSession({
-      session,
-      rootPath: snapshot.rootPath,
-      sourceRevision: snapshot.revision,
-      fileVersion: file.version
-    })) {
+    try {
+      assertCurrentSession(repository, session)
+    } catch {
       setToolState((current) => ({
         ...current, stage: 'error', issue: { code: 'stale' }
       }))
       return
     }
+    if (!file) return
 
     setToolState((current) => ({ ...current, stage: 'inserting', issue: null }))
+    if (session.activeSurface === 'preamble') {
+      const afterOffset = edit.startOffset + edit.selectionOffset
+      const applied = applyTextEditToActiveMonacoEditor({
+        surface: 'preamble',
+        expectedValue: session.expectedSource,
+        selection: {
+          start: session.target.startOffset,
+          end: session.target.endOffset
+        },
+        editRange: { start: edit.startOffset, end: edit.endOffset },
+        text: edit.replacement,
+        source: owner,
+        afterSelection: { start: afterOffset, end: afterOffset }
+      })
+      if (!applied) {
+        setToolState((current) => ({
+          ...current, stage: 'error', issue: { code: 'stale' }
+        }))
+        return
+      }
+      sessionRef.current = null
+      setIsOpen(false)
+      setToolState({ stage: 'idle', issue: null, draft: null, pages: [] })
+      onInsertedRef.current?.()
+      restoreFocus('preamble')
+      return
+    }
     if (session.activeSurface === 'source') {
       const id = ++sourceInsertionRequestIdRef.current
       pendingSourceInsertionRef.current = {
@@ -429,9 +495,11 @@ export function useSourceToolTransaction({
       const repository = sourceRepositoryRef.current()
       const snapshot = repository.getSnapshot()
       assertCurrentSession(repository, session)
-      const workspace = createWorkspaceProviderInput(
-        projectWorkspaceSourceSnapshot(editorStateRef.current, snapshot).workspace
-      )
+      const workspace = createWorkspaceProviderInput(createSourceToolSessionWorkspace({
+        state: editorStateRef.current,
+        snapshot,
+        session
+      }))
       const plan = await prepare({ workspace, session })
       assertCurrentSession(repository, session)
       if (previewRequestRef.current !== requestId) return
@@ -534,4 +602,33 @@ function assertCurrentSession(
   })) {
     throw new Error('stale')
   }
+  if (session.activeSurface !== 'preamble') return
+  if (!isCurrentActivePreambleEditSession({
+    filePath: session.target.filePath,
+    source: session.expectedSource,
+    selection: {
+      start: session.target.startOffset,
+      end: session.target.endOffset
+    }
+  })) {
+    throw new Error('stale')
+  }
+}
+
+function createSourceToolSessionWorkspace({
+  state,
+  snapshot,
+  session
+}: {
+  state: EditorState
+  snapshot: WorkspaceSourceSnapshot
+  session: SourceToolInsertionSession
+}): WorkspaceState {
+  const workspace = projectWorkspaceSourceSnapshot(state, snapshot).workspace
+  if (session.activeSurface !== 'preamble') return workspace
+  return applyPreambleSourceToWorkspace({
+    workspace,
+    filePath: session.target.filePath,
+    source: session.expectedSource
+  })
 }

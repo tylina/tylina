@@ -58,7 +58,7 @@ interface MonacoCommandTarget {
 }
 
 export interface MonacoCommandTargetMetadata {
-  surface: 'source' | 'prefix' | 'lens'
+  surface: 'source' | 'preamble' | 'lens'
   getFilePath?(): string
 }
 
@@ -81,7 +81,10 @@ export interface ActiveMonacoCaretViewportRect {
 export interface ActiveMonacoTextEdit {
   surface: MonacoCommandTargetMetadata['surface']
   expectedValue: string
+  /** Captured editor selection used to reject stale tool actions. */
   selection: { start: number; end: number }
+  /** Actual provider-planned replacement; defaults to `selection`. */
+  editRange?: { start: number; end: number }
   text: string
   source: string
   afterSelection?: { start: number; end: number }
@@ -155,6 +158,10 @@ export function formatActiveMonacoEditor(): boolean {
   if (!action) return false
   void action.run()
   return true
+}
+
+export function runActiveMonacoEditorHistory(direction: 'undo' | 'redo'): boolean {
+  return runActiveMonacoEditorAction(direction)
 }
 
 export function showFindInActiveMonacoEditor(): boolean {
@@ -288,6 +295,7 @@ export function applyTextEditToActiveMonacoEditor({
   surface,
   expectedValue,
   selection,
+  editRange = selection,
   text,
   source,
   afterSelection,
@@ -318,10 +326,17 @@ export function applyTextEditToActiveMonacoEditor({
     return null
   }
 
-  const resultingLength = expectedValue.length - (selection.end - selection.start) + text.length
+  if (
+    editRange.start < 0 ||
+    editRange.end < editRange.start ||
+    editRange.end > expectedValue.length
+  ) {
+    return null
+  }
+  const resultingLength = expectedValue.length - (editRange.end - editRange.start) + text.length
   const nextSelection = afterSelection ?? {
-    start: selection.start + text.length,
-    end: selection.start + text.length
+    start: editRange.start + text.length,
+    end: editRange.start + text.length
   }
   if (
     nextSelection.start < 0 ||
@@ -331,8 +346,8 @@ export function applyTextEditToActiveMonacoEditor({
     return null
   }
 
-  const startPosition = model.getPositionAt(selection.start)
-  const endPosition = model.getPositionAt(selection.end)
+  const startPosition = model.getPositionAt(editRange.start)
+  const endPosition = model.getPositionAt(editRange.end)
   editor.pushUndoStop?.()
   const applied = editor.executeEdits(`tylina.${source}`, [{
     range: {
@@ -360,9 +375,9 @@ export function applyTextEditToActiveMonacoEditor({
   if (focus) editor.focus()
   return {
     value:
-      expectedValue.slice(0, selection.start) +
+      expectedValue.slice(0, editRange.start) +
       text +
-      expectedValue.slice(selection.end),
+      expectedValue.slice(editRange.end),
     selection: nextSelection
   }
 }

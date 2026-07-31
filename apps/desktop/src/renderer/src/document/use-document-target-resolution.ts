@@ -100,8 +100,8 @@ export function useDocumentTargetResolution({
   sourceCommands,
   hasSourceLens,
   openSourceLensDraft,
-  openDocumentPrefixForBoundaryMove,
-  openDocumentPrefixForMove,
+  openDocumentPreambleForBoundaryMove,
+  openDocumentPreambleForMove,
   onDocumentTargetResolved
 }: {
   documentIntelligence: DocumentTargetResolutionProvider | undefined
@@ -111,11 +111,11 @@ export function useDocumentTargetResolution({
   sourceCommands: DocumentSourceCommands
   hasSourceLens(): boolean
   openSourceLensDraft(triggerDraft: SourceLensDraft): void
-  openDocumentPrefixForBoundaryMove?: (
+  openDocumentPreambleForBoundaryMove?: (
     candidateRange: NonNullable<EditorState['selectedSourceRange']>,
     direction: DocumentArrowDirection
   ) => boolean
-  openDocumentPrefixForMove?: (
+  openDocumentPreambleForMove?: (
     candidateRange: NonNullable<EditorState['selectedSourceRange']>,
     target: DocumentTarget | null
   ) => boolean
@@ -372,7 +372,7 @@ export function useDocumentTargetResolution({
     )
     if (
       boundaryCandidateRange &&
-      openDocumentPrefixForBoundaryMove?.(boundaryCandidateRange, direction)
+      openDocumentPreambleForBoundaryMove?.(boundaryCandidateRange, direction)
     ) {
       onSettled?.()
       return
@@ -440,7 +440,7 @@ export function useDocumentTargetResolution({
           cancelPendingDocumentCommands('dependency-failed')
           return
         }
-        if (openDocumentPrefixForMove?.(candidateRange, target)) {
+        if (openDocumentPreambleForMove?.(candidateRange, target)) {
           return
         }
         onDocumentTargetResolved?.(target)
@@ -503,7 +503,7 @@ export function useDocumentTargetResolution({
           return
         }
         const canonicalResult = resolution.result
-        if (openDocumentPrefixForMove?.(
+        if (openDocumentPreambleForMove?.(
           canonicalResult.target.range,
           canonicalResult.target
         )) {

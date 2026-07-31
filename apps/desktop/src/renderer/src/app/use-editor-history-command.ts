@@ -7,6 +7,7 @@ import {
 import type {
   EditorSourceRuntime
 } from '../editor/source-repository/editor-source-runtime'
+import { runActiveMonacoEditorHistory } from '../source-editor/monaco/active-editor-command'
 
 export type EditorHistoryDirection = 'undo' | 'redo'
 
@@ -36,6 +37,10 @@ export function useEditorHistoryCommand({
     }
     if (sourceLensDraftRef.current) {
       requestSourceLensHistory(direction)
+      return
+    }
+    if (editorStateRef.current.activeEditingSurface === 'preamble') {
+      runActiveMonacoEditorHistory(direction)
       return
     }
     const repository = editorSourceRuntimeRef.current.repository

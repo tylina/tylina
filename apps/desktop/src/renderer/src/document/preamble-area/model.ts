@@ -1,6 +1,21 @@
 import type { DocumentTarget, SourceRange } from '@tylina/document-intelligence'
 
 import type { DocumentArrowDirection } from '../../editor/state'
+import type { SourceSelection } from '../../editor/state'
+
+export function shouldApplyDocumentPreambleSelection({
+  current,
+  requested
+}: {
+  current: SourceSelection | null
+  requested: SourceSelection
+}): boolean {
+  if (!current) return true
+  return (
+    Math.min(current.start, current.end) !== Math.min(requested.start, requested.end) ||
+    Math.max(current.start, current.end) !== Math.max(requested.start, requested.end)
+  )
+}
 
 export function isSourceRangeInsideDocumentPrefix(
   candidate: SourceRange,
@@ -59,7 +74,7 @@ export function shouldOpenDocumentPrefixForBoundaryMove({
   )
 }
 
-export function documentPrefixViewportEndOffset(
+export function documentPreambleViewportEndOffset(
   source: string,
   prefixEndOffset: number
 ): number {
@@ -68,7 +83,7 @@ export function documentPrefixViewportEndOffset(
   return end > 1 && source[end - 2] === '\r' ? end - 2 : end - 1
 }
 
-export function shouldRequestDocumentPrefixExitAfterDown({
+export function shouldRequestDocumentPreambleExitAfterDown({
   beforeSelection,
   afterSelection,
   selectionLine,

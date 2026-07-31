@@ -71,7 +71,7 @@ export function PreviewPane({
   documentWhitespaceHint,
   documentBlankLineInsertionActive = documentWhitespaceHint?.kind === 'blank-lines',
   whitespaceHintDisplay,
-  documentPrefixArea,
+  documentPreambleArea,
   documentFindPanel,
   documentFindOverlayBoxes = [],
   selectedRenderedPositions,
@@ -522,7 +522,7 @@ export function PreviewPane({
       tabIndex={previewKind === 'typst' ? 0 : undefined}
     >
       {documentFindPanel}
-      {documentPrefixArea}
+      {documentPreambleArea}
       <div className="documentPreviewStage">
       {shouldMountIncrementalSvgRoot ? (
         <div className="typstPreviewStack" style={typstPreviewStackStyle}>

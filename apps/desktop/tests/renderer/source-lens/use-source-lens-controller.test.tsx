@@ -44,7 +44,7 @@ let repository: MonacoWorkspaceSourceRepository | null = null
 let harness: SourceLensHarnessApi | null = null
 let exitResolver: SourceLensExitTargetResolver | null = null
 let insertDocumentLineBelow = vi.fn()
-let openDocumentPrefixForSourceEdit = vi.fn(() => false)
+let openDocumentPreambleForSourceEdit = vi.fn(() => false)
 let prepareSourceEdit = vi.fn(async (request: { replacement: string }) => ({
   replacement: request.replacement
 }))
@@ -68,7 +68,7 @@ afterEach(() => {
   harness = null
   exitResolver = null
   insertDocumentLineBelow = vi.fn()
-  openDocumentPrefixForSourceEdit = vi.fn(() => false)
+  openDocumentPreambleForSourceEdit = vi.fn(() => false)
   prepareSourceEdit = vi.fn(async (request: { replacement: string }) => ({
     replacement: request.replacement
   }))
@@ -597,11 +597,11 @@ describe('source lens controller finish lifecycle', () => {
     const source = '#set text(size: 12pt)\n\nBody\n'
     const end = source.indexOf('\n\n')
     const initialState = createInvisibleTargetState(source, 0, end)
-    openDocumentPrefixForSourceEdit = vi.fn(() => true)
+    openDocumentPreambleForSourceEdit = vi.fn(() => true)
 
     await renderHarness(initialState)
 
-    expect(openDocumentPrefixForSourceEdit).toHaveBeenCalledWith(
+    expect(openDocumentPreambleForSourceEdit).toHaveBeenCalledWith(
       { range: createSourceRangeForOffsets(initialState, 0, end) }
     )
     expect(harness?.controller.sourceLensDraft).toBeNull()
@@ -617,14 +617,14 @@ describe('source lens controller finish lifecycle', () => {
       applySelectedSourceRange(rendered, selectedRange),
       [{ pageIndex: 0, x: 72, y: 100, width: 48, height: 16 }]
     )
-    openDocumentPrefixForSourceEdit = vi.fn(() => true)
+    openDocumentPreambleForSourceEdit = vi.fn(() => true)
     await renderHarness(initialState)
 
     await act(async () => {
       harness?.controller.handleOpenSourceLens()
     })
 
-    expect(openDocumentPrefixForSourceEdit).toHaveBeenCalledWith({ range: selectedRange })
+    expect(openDocumentPreambleForSourceEdit).toHaveBeenCalledWith({ range: selectedRange })
     expect(harness?.controller.sourceLensDraft).toBeNull()
   })
 
@@ -632,14 +632,14 @@ describe('source lens controller finish lifecycle', () => {
     const initialState = createCodeCaretState('', 0)
     const draft = createCodeTriggerSourceLensDraft(initialState)
     expect(draft).not.toBeNull()
-    openDocumentPrefixForSourceEdit = vi.fn(() => true)
+    openDocumentPreambleForSourceEdit = vi.fn(() => true)
     await renderHarness(initialState)
 
     await act(async () => {
       harness?.controller.openSourceLensDraft(draft as SourceLensDraft)
     })
 
-    expect(openDocumentPrefixForSourceEdit).toHaveBeenCalledWith({
+    expect(openDocumentPreambleForSourceEdit).toHaveBeenCalledWith({
       range: createSourceRangeForOffsets(initialState, 0),
       initialEdit: {
         replacement: '#',
@@ -818,7 +818,7 @@ function SourceLensHarness({ initialState }: { initialState: EditorState }): nul
   const [editorState, setEditorState] = useState(initialState)
   const editorStateRef = useRef(editorState)
   const exitResolverRef = useRef<SourceLensExitTargetResolver | null>(exitResolver)
-  const prefixSourceEditResolverRef = useRef(openDocumentPrefixForSourceEdit)
+  const preambleSourceEditResolverRef = useRef(openDocumentPreambleForSourceEdit)
   editorStateRef.current = editorState
   const controller = useSourceLensController({
     editorState,
@@ -830,7 +830,7 @@ function SourceLensHarness({ initialState }: { initialState: EditorState }): nul
       selectedSourceRange: editorState.selectedSourceRange
     }),
     resolveDocumentTargetMoveFromStateRef: exitResolverRef,
-    documentTargetSourceSurfaceResolverRef: prefixSourceEditResolverRef,
+    documentTargetSourceSurfaceResolverRef: preambleSourceEditResolverRef,
     insertDocumentText: () => undefined,
     insertDocumentLineBelow,
     sourceRepository: () => requireRepository(),

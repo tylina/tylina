@@ -73,6 +73,7 @@ describe('Quiver insertion model', () => {
       rootPath: workspace.rootPath,
       sourceRevision: workspace.sourceRevision,
       fileVersion: 1,
+      expectedSource: '中正文',
       target: { filePath, startOffset: 1, endOffset: 1 }
     }
     const edit = createQuiverPlannedEdit({
@@ -108,6 +109,7 @@ describe('Quiver insertion model', () => {
       rootPath: '/workspace',
       sourceRevision: 4,
       fileVersion: 7,
+      expectedSource: 'source',
       target: { filePath, startOffset: 2, endOffset: 2 }
     }
 

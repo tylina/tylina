@@ -13,7 +13,7 @@ export function useFontPreambleController({
   editorStateRef,
   setEditorState,
   sourceRepository,
-  restorePrefixFocus
+  restorePreambleFocus
 }: {
   documentIntelligence: Pick<
     TylinaApi['documentIntelligence'],
@@ -23,7 +23,7 @@ export function useFontPreambleController({
   editorStateRef: RefObject<EditorState>
   setEditorState: Dispatch<SetStateAction<EditorState>>
   sourceRepository(): MonacoWorkspaceSourceRepository
-  restorePrefixFocus(): void
+  restorePreambleFocus(): void
 }) {
   const [browserOpenRequestId, setBrowserOpenRequestId] = useState(0)
   const [successfulInsertionCount, setSuccessfulInsertionCount] = useState(0)
@@ -37,7 +37,7 @@ export function useFontPreambleController({
     editorStateRef,
     setEditorState,
     sourceRepository,
-    restorePrefixFocus,
+    restorePreambleFocus,
     onInserted: () => setSuccessfulInsertionCount((count) => count + 1)
   })
 

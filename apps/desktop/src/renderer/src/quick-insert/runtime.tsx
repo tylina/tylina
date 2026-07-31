@@ -71,7 +71,7 @@ type VisualTools = Pick<
   | 'packagePrefix'
   | 'theorem'
 >
-type QuickInsertActiveSurface = 'document' | 'source' | 'prefix'
+type QuickInsertActiveSurface = 'document' | 'source' | 'preamble'
 
 const ICONS: Record<QuickInsertIcon, Icon> = {
   text: IconTypography,
@@ -544,7 +544,7 @@ function resolveQuickInsertAnchorRect({
   const monacoCaret = readActiveMonacoCaretViewportRect()
   if (
     monacoCaret &&
-    (sourceLensOwned || monacoCaret.surface === 'lens' || monacoCaret.surface === 'prefix' ||
+    (sourceLensOwned || monacoCaret.surface === 'lens' || monacoCaret.surface === 'preamble' ||
       activeSurface === 'source')
   ) return monacoCaret
 

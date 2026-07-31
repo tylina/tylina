@@ -569,12 +569,12 @@ describe('document target resolution commands', () => {
   })
 
   test.each(['left', 'up'] as const)(
-    'hands a %s move inside the leading prefix to the Prefix Area',
+    'hands a %s move inside the leading prefix to the Preamble Area',
     async (direction) => {
       const source = '#let x = 1\n\nVisible'
       const visibleStart = source.indexOf('Visible')
       const state = selectedState(source, visibleStart, visibleStart)
-      const openDocumentPrefixForMove = vi.fn().mockReturnValue(true)
+      const openDocumentPreambleForMove = vi.fn().mockReturnValue(true)
       const documentTargetForSourceOffset = vi.fn().mockResolvedValue({
         kind: 'invisibleSource',
         range: sourceRange(state, 0, source.indexOf('\n'))
@@ -582,7 +582,7 @@ describe('document target resolution commands', () => {
       const { controller, getState } = await renderController({
         state,
         documentTargetForSourceOffset,
-        openDocumentPrefixForMove,
+        openDocumentPreambleForMove,
         sourceCommands: commandSpies()
       })
 
@@ -591,7 +591,7 @@ describe('document target resolution commands', () => {
         await new Promise((resolve) => window.setTimeout(resolve, 20))
       })
 
-      expect(openDocumentPrefixForMove).toHaveBeenCalledWith(
+      expect(openDocumentPreambleForMove).toHaveBeenCalledWith(
         expect.objectContaining({ filePath: state.workspace.mainFilePath }),
         expect.objectContaining({ kind: 'invisibleSource' })
       )
@@ -602,12 +602,12 @@ describe('document target resolution commands', () => {
   test('offers first-line Up to the empty Prefix boundary before target fallback', async () => {
     const source = '= Introduction'
     const state = selectedState(source, 5, 5)
-    const openDocumentPrefixForBoundaryMove = vi.fn().mockReturnValue(true)
+    const openDocumentPreambleForBoundaryMove = vi.fn().mockReturnValue(true)
     const documentTargetForSourceOffset = vi.fn()
     const { controller } = await renderController({
       state,
       documentTargetForSourceOffset,
-      openDocumentPrefixForBoundaryMove,
+      openDocumentPreambleForBoundaryMove,
       sourceCommands: commandSpies()
     })
 
@@ -616,7 +616,7 @@ describe('document target resolution commands', () => {
       await new Promise((resolve) => window.setTimeout(resolve, 20))
     })
 
-    expect(openDocumentPrefixForBoundaryMove).toHaveBeenCalledWith(
+    expect(openDocumentPreambleForBoundaryMove).toHaveBeenCalledWith(
       expect.objectContaining({
         start: expect.objectContaining({ line: 0, offset: 5 })
       }),
@@ -634,12 +634,12 @@ describe('document target resolution commands', () => {
       selection: { start: 1, end: source.length }
     })!
     const state = applyDocumentStructureSelectionRange(rendered, structureRange)
-    const openDocumentPrefixForBoundaryMove = vi.fn().mockReturnValue(true)
+    const openDocumentPreambleForBoundaryMove = vi.fn().mockReturnValue(true)
     const documentTargetForSourceOffset = vi.fn()
     const { controller } = await renderController({
       state,
       documentTargetForSourceOffset,
-      openDocumentPrefixForBoundaryMove,
+      openDocumentPreambleForBoundaryMove,
       sourceCommands: commandSpies()
     })
 
@@ -648,7 +648,7 @@ describe('document target resolution commands', () => {
       await new Promise((resolve) => window.setTimeout(resolve, 20))
     })
 
-    expect(openDocumentPrefixForBoundaryMove).toHaveBeenCalledWith(
+    expect(openDocumentPreambleForBoundaryMove).toHaveBeenCalledWith(
       expect.objectContaining({
         start: expect.objectContaining({ line: 1, offset: 1 })
       }),
@@ -667,11 +667,11 @@ describe('document target resolution commands', () => {
       fromDirection: 'up',
       openEnded: true
     })!
-    const openDocumentPrefixForBoundaryMove = vi.fn().mockReturnValue(true)
+    const openDocumentPreambleForBoundaryMove = vi.fn().mockReturnValue(true)
     const { controller, getState } = await renderController({
       state,
       documentTargetForSourceOffset: vi.fn(),
-      openDocumentPrefixForBoundaryMove,
+      openDocumentPreambleForBoundaryMove,
       sourceCommands: commandSpies()
     })
 
@@ -680,7 +680,7 @@ describe('document target resolution commands', () => {
       await Promise.resolve()
     })
 
-    expect(openDocumentPrefixForBoundaryMove).toHaveBeenCalledWith(
+    expect(openDocumentPreambleForBoundaryMove).toHaveBeenCalledWith(
       expect.objectContaining({ start: expect.objectContaining({ offset: 0 }) }),
       'up'
     )
@@ -698,11 +698,11 @@ describe('document target resolution commands', () => {
         kind,
         range: sourceRange(state, start, kind === 'text' ? start : start + 5)
       }
-      const openDocumentPrefixForMove = vi.fn().mockReturnValue(false)
+      const openDocumentPreambleForMove = vi.fn().mockReturnValue(false)
       const { controller, getState } = await renderController({
         state,
         documentTargetForSourceOffset: vi.fn().mockResolvedValue(target),
-        openDocumentPrefixForMove,
+        openDocumentPreambleForMove,
         sourceCommands: commandSpies()
       })
 
@@ -711,7 +711,7 @@ describe('document target resolution commands', () => {
         await new Promise((resolve) => window.setTimeout(resolve, 20))
       })
 
-      expect(openDocumentPrefixForMove).toHaveBeenCalledWith(
+      expect(openDocumentPreambleForMove).toHaveBeenCalledWith(
         expect.any(Object),
         target
       )
@@ -787,8 +787,8 @@ async function renderController({
   renderedSelectionBoxesForSourceRange = vi.fn().mockResolvedValue([]),
   openSourceLensDraft = () => undefined,
   hasSourceLens = () => false,
-  openDocumentPrefixForBoundaryMove,
-  openDocumentPrefixForMove,
+  openDocumentPreambleForBoundaryMove,
+  openDocumentPreambleForMove,
   onDocumentTargetResolved,
   sourceCommands
 }: {
@@ -800,11 +800,11 @@ async function renderController({
   renderedSelectionBoxesForSourceRange?: ReturnType<typeof vi.fn>
   openSourceLensDraft?: (draft: SourceLensDraft) => void
   hasSourceLens?: () => boolean
-  openDocumentPrefixForBoundaryMove?: (
+  openDocumentPreambleForBoundaryMove?: (
     candidateRange: SourceRange,
     direction: 'left' | 'right' | 'up' | 'down'
   ) => boolean
-  openDocumentPrefixForMove?: (
+  openDocumentPreambleForMove?: (
     candidateRange: SourceRange,
     target: DocumentTarget | null
   ) => boolean
@@ -835,8 +835,8 @@ async function renderController({
         sourceCommands={sourceCommands as unknown as DocumentSourceCommands}
         hasSourceLens={hasSourceLens}
         openSourceLensDraft={openSourceLensDraft}
-        openDocumentPrefixForBoundaryMove={openDocumentPrefixForBoundaryMove}
-        openDocumentPrefixForMove={openDocumentPrefixForMove}
+        openDocumentPreambleForBoundaryMove={openDocumentPreambleForBoundaryMove}
+        openDocumentPreambleForMove={openDocumentPreambleForMove}
         onDocumentTargetResolved={onDocumentTargetResolved}
         onController={(next) => {
           controller = next
@@ -863,8 +863,8 @@ function ControllerHarness({
   sourceCommands,
   hasSourceLens,
   openSourceLensDraft,
-  openDocumentPrefixForBoundaryMove,
-  openDocumentPrefixForMove,
+  openDocumentPreambleForBoundaryMove,
+  openDocumentPreambleForMove,
   onDocumentTargetResolved,
   onController,
   onState
@@ -874,11 +874,11 @@ function ControllerHarness({
   sourceCommands: DocumentSourceCommands
   hasSourceLens: () => boolean
   openSourceLensDraft: (draft: SourceLensDraft) => void
-  openDocumentPrefixForBoundaryMove?: (
+  openDocumentPreambleForBoundaryMove?: (
     candidateRange: SourceRange,
     direction: 'left' | 'right' | 'up' | 'down'
   ) => boolean
-  openDocumentPrefixForMove?: (
+  openDocumentPreambleForMove?: (
     candidateRange: SourceRange,
     target: DocumentTarget | null
   ) => boolean
@@ -897,8 +897,8 @@ function ControllerHarness({
     sourceCommands,
     hasSourceLens,
     openSourceLensDraft,
-    openDocumentPrefixForBoundaryMove,
-    openDocumentPrefixForMove,
+    openDocumentPreambleForBoundaryMove,
+    openDocumentPreambleForMove,
     onDocumentTargetResolved
   }))
   return null

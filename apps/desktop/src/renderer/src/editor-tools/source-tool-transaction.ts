@@ -8,10 +8,11 @@ import {
 } from '../editor/source-line-endings'
 
 export interface SourceToolInsertionSession {
-  activeSurface: 'document' | 'source' | 'prefix'
+  activeSurface: 'document' | 'source' | 'preamble'
   rootPath: string
   sourceRevision: number
   fileVersion: number
+  expectedSource: string
   target: SourceInsertionTarget
 }
 
@@ -37,6 +38,7 @@ export function createSourceToolPlannedEdit({
   const source = workspace.files[session.target.filePath]?.contents
   if (
     source === undefined ||
+    source !== session.expectedSource ||
     workspace.rootPath !== session.rootPath ||
     workspace.sourceRevision !== session.sourceRevision
   ) {

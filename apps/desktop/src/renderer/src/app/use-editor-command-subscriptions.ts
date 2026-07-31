@@ -17,7 +17,7 @@ interface EditorCommandHandlers {
   onInsertMarkup(command: InsertMarkupCommand): void
   onInsertImage(command: InsertImageCommand): void
   onPaste(command: EditorPasteCommand): void
-  onTogglePrefixArea(): void
+  onTogglePreambleArea(): void
 }
 
 export function useEditorCommandSubscriptions(
@@ -39,7 +39,7 @@ export function useEditorCommandSubscriptions(
       commands.onInsertMarkup((command) => handlersRef.current.onInsertMarkup(command)),
       commands.onInsertImage((command) => handlersRef.current.onInsertImage(command)),
       commands.onPaste((command) => handlersRef.current.onPaste(command)),
-      commands.onTogglePrefixArea(() => handlersRef.current.onTogglePrefixArea())
+      commands.onTogglePreambleArea(() => handlersRef.current.onTogglePreambleArea())
     ]
 
     return () => disposers.forEach((dispose) => dispose())

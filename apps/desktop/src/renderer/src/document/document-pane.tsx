@@ -75,7 +75,7 @@ export interface DocumentPaneProps {
   documentWhitespaceHint: DocumentWhitespaceHint | null
   documentBlankLineInsertionActive: boolean
   whitespaceHintDisplay: ActiveWhitespaceHintDisplay | null
-  prefixArea: ReactNode
+  preambleArea: ReactNode
   documentFind: DocumentFindController
   sourceLensDraft: SourceLensDraft | null
   sourceLensHistoryRequest: SourceLensHistoryRequest | null
@@ -178,7 +178,7 @@ export function DocumentPane({
   documentWhitespaceHint,
   documentBlankLineInsertionActive,
   whitespaceHintDisplay,
-  prefixArea,
+  preambleArea,
   documentFind,
   sourceLensDraft,
   sourceLensHistoryRequest,
@@ -276,7 +276,7 @@ export function DocumentPane({
       documentWhitespaceHint={documentWhitespaceHint}
       documentBlankLineInsertionActive={documentBlankLineInsertionActive}
       whitespaceHintDisplay={whitespaceHintDisplay}
-      documentPrefixArea={prefixArea}
+      documentPreambleArea={preambleArea}
       documentFindPanel={<DocumentFindPanel controller={documentFind} />}
       documentFindOverlayBoxes={documentFind.overlayBoxes}
       selectedRenderedPositions={

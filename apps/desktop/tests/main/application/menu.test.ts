@@ -46,7 +46,7 @@ describe('application menu', () => {
     const onOpenFonts = vi.fn()
     const onOpenProfiling = vi.fn()
     const onOpenStatistics = vi.fn()
-    const onTogglePrefixArea = vi.fn()
+    const onTogglePreambleArea = vi.fn()
     const onUndo = vi.fn()
     const onRedo = vi.fn()
     const onSelectAll = vi.fn()
@@ -143,7 +143,7 @@ describe('application menu', () => {
       onOpenFonts,
       onOpenProfiling,
       onOpenStatistics,
-      onTogglePrefixArea,
+      onTogglePreambleArea,
       onSetSplitView,
       onSetSlidesMode,
       onSetSidebarVisible,
@@ -379,7 +379,7 @@ describe('application menu', () => {
 
     expect(displayItems[6].accelerator).toBe('CmdOrCtrl+P')
     displayItems[6].click?.({} as never, undefined as never, {} as never)
-    expect(onTogglePrefixArea).toHaveBeenCalledOnce()
+    expect(onTogglePreambleArea).toHaveBeenCalledOnce()
     expect(displayItems[7]).toMatchObject({
       label: 'Slides Mode',
       type: 'checkbox',

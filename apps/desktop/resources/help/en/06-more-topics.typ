@@ -10,7 +10,7 @@
 
 == Working with source
 
-Use Source Lens for a short section near the current selection. Use the Prefix Area for imports and settings before the first visible part of the document. Open Split for larger changes, search and replace, or work across several files.
+Use Source Lens for a short section near the current selection. Use the Preamble Area for imports and settings before the first visible part of the document. Open Split for larger changes, search and replace, or work across several files.
 
 Split also provides completion, error messages, formatting, navigation, and other editing help from Tinymist.
 

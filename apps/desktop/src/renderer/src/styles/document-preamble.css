@@ -1,4 +1,4 @@
-.documentPrefixArea {
+.documentPreambleArea {
   position: relative;
   z-index: 4;
   box-sizing: border-box;
@@ -10,11 +10,11 @@
   line-height: normal;
 }
 
-.documentPrefixArea[data-active='true'] {
+.documentPreambleArea[data-active='true'] {
   border-bottom-color: var(--tylina-border);
 }
 
-.documentPrefixMonaco {
+.documentPreambleMonaco {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -22,19 +22,19 @@
   overflow: hidden;
 }
 
-.documentPrefixMonaco .monaco-editor,
-.documentPrefixMonaco .monaco-editor-background,
-.documentPrefixMonaco .margin {
+.documentPreambleMonaco .monaco-editor,
+.documentPreambleMonaco .monaco-editor-background,
+.documentPreambleMonaco .margin {
   background: var(--tylina-surface);
 }
 
 .documentSurface:not([data-slides-mode='true'])
-  .documentPrefixMonaco
+  .documentPreambleMonaco
   .monaco-scrollable-element
   > .scrollbar {
   display: none !important;
 }
 
-.documentPrefixMonaco .documentPrefixHiddenSuffix {
+.documentPreambleMonaco .documentPreambleHiddenSuffix {
   display: none !important;
 }

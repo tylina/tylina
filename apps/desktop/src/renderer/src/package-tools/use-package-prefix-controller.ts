@@ -18,7 +18,7 @@ export function usePackagePrefixController({
   editorStateRef,
   setEditorState,
   sourceRepository,
-  restorePrefixFocus
+  restorePreambleFocus
 }: {
   showApi: Pick<EditorToolsApi, 'onShowPackagePrefix'> | undefined
   documentIntelligence: Pick<
@@ -29,7 +29,7 @@ export function usePackagePrefixController({
   editorStateRef: RefObject<EditorState>
   setEditorState: Dispatch<SetStateAction<EditorState>>
   sourceRepository(): MonacoWorkspaceSourceRepository
-  restorePrefixFocus(): void
+  restorePreambleFocus(): void
 }) {
   const [model, setModel] = useState<PackagePrefixModel>(createDefaultPackagePrefixModel)
   const transaction = useSourceToolTransaction({
@@ -42,7 +42,7 @@ export function usePackagePrefixController({
     editorStateRef,
     setEditorState,
     sourceRepository,
-    restorePrefixFocus
+    restorePreambleFocus
   })
 
   const open = useCallback((): void => {

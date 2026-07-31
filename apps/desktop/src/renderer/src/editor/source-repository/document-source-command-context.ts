@@ -41,6 +41,7 @@ export function resolveDocumentSourceCommandContext({
     (!allowSemanticTarget &&
       (state.documentInvisibleSourceTarget || state.documentProviderCoarseTarget)) ||
     state.sourceLensPreview ||
+    state.preamblePreview ||
     state.sourceComposition ||
     state.documentNodeDragPreview ||
     !(

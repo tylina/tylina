@@ -35,6 +35,7 @@ export function projectWorkspaceSourceSnapshot(
     snapshot.revision !== state.workspace.sourceRevision
   const hadTransientEditing = Boolean(
     state.sourceLensPreview ||
+    state.preamblePreview ||
     state.sourceComposition ||
     state.documentNodeDragPreview ||
     state.documentComposition ||
@@ -68,6 +69,7 @@ export function projectWorkspaceSourceSnapshot(
       sourceRevision: snapshot.revision
     },
     sourceLensPreview: invalidatesTransientEditing ? null : state.sourceLensPreview,
+    preamblePreview: invalidatesTransientEditing ? null : state.preamblePreview,
     sourceComposition: invalidatesTransientEditing ? null : state.sourceComposition,
     documentNodeDragPreview: invalidatesTransientEditing
       ? null
@@ -167,6 +169,7 @@ export function projectWorkspaceSourceChange(
       : state.documentInlineMarkupProjection
   const hadTransientEditing = Boolean(
     state.sourceLensPreview ||
+    state.preamblePreview ||
     state.sourceComposition ||
     state.documentNodeDragPreview ||
     state.documentComposition ||
@@ -191,6 +194,7 @@ export function projectWorkspaceSourceChange(
       sourceRevision: change.workspaceRevision
     },
     sourceLensPreview: invalidatesTransientEditing ? null : state.sourceLensPreview,
+    preamblePreview: invalidatesTransientEditing ? null : state.preamblePreview,
     sourceComposition: invalidatesTransientEditing ? null : state.sourceComposition,
     documentNodeDragPreview: invalidatesTransientEditing
       ? null

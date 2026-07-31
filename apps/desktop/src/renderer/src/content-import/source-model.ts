@@ -32,7 +32,7 @@ export type ContentImportSourceFormat =
   (typeof CONTENT_IMPORT_SOURCE_FORMATS)[number]
 
 export interface ContentImportTarget {
-  surface: 'document' | 'source' | 'prefix'
+  surface: 'document' | 'source' | 'preamble'
   filePath: string
   startOffset: number
   endOffset: number

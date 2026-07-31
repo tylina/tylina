@@ -10,7 +10,7 @@ export interface DocumentWhitespaceHint {
 
 export interface DocumentWhitespaceHintState {
   mode: 'document' | 'source' | 'split'
-  activeEditingSurface: 'document' | 'source' | 'prefix'
+  activeEditingSurface: 'document' | 'source' | 'preamble'
   workspace: {
     mainFilePath: string
     files: Record<string, { contents: string }>

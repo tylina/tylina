@@ -18,7 +18,7 @@ import {
 } from '../source-editor/monaco/active-editor-command'
 import type { DocumentPasteTargetSnapshot } from './document-paste-plan'
 
-export type ClipboardPasteSurface = 'document' | 'source' | 'prefix' | 'lens'
+export type ClipboardPasteSurface = 'document' | 'source' | 'preamble' | 'lens'
 
 export type MarkdownPasteTarget =
   | (DocumentPasteTargetSnapshot & {
@@ -27,7 +27,7 @@ export type MarkdownPasteTarget =
       trackedTarget: TrackedDocumentPasteTarget | null
     })
   | {
-      surface: 'source' | 'prefix' | 'lens'
+      surface: 'source' | 'preamble' | 'lens'
       workspace: WorkspaceState
       filePath: string
       start: number
@@ -240,6 +240,7 @@ function createTrackedDocumentPasteTarget({
         currentState.workspace.sourceRevision !== currentSnapshot.revision ||
         currentState.activeEditingSurface !== 'document' ||
         currentState.sourceLensPreview ||
+        currentState.preamblePreview ||
         currentState.sourceComposition ||
         currentState.documentNodeDragPreview ||
         !currentFile ||

@@ -17,6 +17,7 @@ import type { SourceLensLanguageContext } from '../source-lens/language-context'
 import {
   applyTextEditToActiveMonacoEditor,
   focusActiveMonacoEditor,
+  readActiveMonacoCaretViewportRect,
   readActiveMonacoCommandSelection
 } from '../source-editor/monaco/active-editor-command'
 import type {
@@ -30,6 +31,7 @@ import { createSymbolInsertionTarget } from './insertion-target'
 import {
   advanceSymbolInsertionSession,
   isCurrentSymbolInsertionSession,
+  isTransientSymbolInsertionSession,
   type CanonicalSymbolInsertionSession,
   type SymbolInsertionSession
 } from './insertion-session'
@@ -67,7 +69,7 @@ interface PrefetchedSymbolSyntaxMode {
 export function useSymbolPaletteController({
   api,
   hasActiveSourceLens,
-  sourceLensLanguageContext,
+  transientSourceLanguageContext,
   languageServiceSession,
   editorStateRef,
   setEditorState,
@@ -76,7 +78,7 @@ export function useSymbolPaletteController({
 }: {
   api: SymbolPaletteShowApi | undefined
   hasActiveSourceLens: boolean
-  sourceLensLanguageContext: SourceLensLanguageContext | null
+  transientSourceLanguageContext: SourceLensLanguageContext | null
   languageServiceSession: SourceEditorLanguageServiceSession | null
   editorStateRef: RefObject<EditorState>
   setEditorState: Dispatch<SetStateAction<EditorState>>
@@ -97,10 +99,10 @@ export function useSymbolPaletteController({
   const insertionSessionRef = useRef<SymbolInsertionSession | null>(null)
   const prefetchedSyntaxModeRef = useRef<PrefetchedSymbolSyntaxMode | null>(null)
   const pendingSourceInsertionRef = useRef<PendingSourceSymbolInsertion | null>(null)
-  const sourceLensLanguageContextRef = useRef(sourceLensLanguageContext)
+  const transientSourceLanguageContextRef = useRef(transientSourceLanguageContext)
   const sourceRepositoryRef = useRef(sourceRepository)
   const documentIntelligenceRef = useRef(documentIntelligence)
-  sourceLensLanguageContextRef.current = sourceLensLanguageContext
+  transientSourceLanguageContextRef.current = transientSourceLanguageContext
   sourceRepositoryRef.current = sourceRepository
   documentIntelligenceRef.current = documentIntelligence
 
@@ -179,19 +181,22 @@ export function useSymbolPaletteController({
     if (!isCurrentSymbolInsertionSession(insertionSession, snapshot)) {
       throw new Error('The document changed after opening the symbol palette')
     }
-    if (insertionSession.activeSurface === 'lens') {
-      const context = sourceLensLanguageContextRef.current
-      const activeLens = readActiveMonacoCommandSelection()
+    if (isTransientSymbolInsertionSession(insertionSession)) {
+      const context = transientSourceLanguageContextRef.current
+      const activeTransientEditor = readActiveMonacoCommandSelection()
       if (
         !context ||
-        context.sessionId !== insertionSession.lensSessionId ||
-        activeLens?.surface !== 'lens' ||
-        context.localText !== activeLens.value
+        context.sessionId !== insertionSession.transientSessionId ||
+        activeTransientEditor?.surface !== insertionSession.activeSurface ||
+        context.localText !== activeTransientEditor.value
       ) {
-        throw new Error('The source lens changed after opening the symbol palette')
+        throw new Error('The transient source editor changed after opening the symbol palette')
       }
-      const lensSelection = { start: activeLens.start, end: activeLens.end }
-      const sourceSelection = context.toSourceSelection(lensSelection)
+      const localSelection = {
+        start: activeTransientEditor.start,
+        end: activeTransientEditor.end
+      }
+      const sourceSelection = context.toSourceSelection(localSelection)
       const syntaxMode = readPrefetchedSyntaxMode({
         prefetched: prefetchedSyntaxModeRef.current,
         session: insertionSession,
@@ -206,38 +211,40 @@ export function useSymbolPaletteController({
         symbol,
         syntaxMode
       })
-      const currentContext = sourceLensLanguageContextRef.current
-      const currentActiveLens = readActiveMonacoCommandSelection()
+      const currentContext = transientSourceLanguageContextRef.current
+      const currentActiveEditor = readActiveMonacoCommandSelection()
       if (
         insertionSessionRef.current !== insertionSession ||
         !currentContext ||
-        currentContext.sessionId !== insertionSession.lensSessionId ||
-        currentActiveLens?.surface !== 'lens' ||
-        currentActiveLens.value !== activeLens.value ||
-        currentActiveLens.start !== activeLens.start ||
-        currentActiveLens.end !== activeLens.end ||
-        currentContext.localText !== currentActiveLens.value
+        currentContext.sessionId !== insertionSession.transientSessionId ||
+        currentActiveEditor?.surface !== insertionSession.activeSurface ||
+        currentActiveEditor.value !== activeTransientEditor.value ||
+        currentActiveEditor.start !== activeTransientEditor.start ||
+        currentActiveEditor.end !== activeTransientEditor.end ||
+        currentContext.localText !== currentActiveEditor.value
       ) {
-        throw new Error('The source lens changed while resolving the symbol insertion')
+        throw new Error('The transient source editor changed while resolving the symbol insertion')
       }
       const result = applyTextEditToActiveMonacoEditor({
-        surface: 'lens',
-        expectedValue: activeLens.value,
-        selection: lensSelection,
+        surface: insertionSession.activeSurface,
+        expectedValue: activeTransientEditor.value,
+        selection: localSelection,
         text: insertionText,
         source: 'symbol-palette'
       })
       if (!result) {
-        throw new Error('The source lens is not ready for the symbol insertion')
+        throw new Error('The transient source editor is not ready for the symbol insertion')
       }
       return
     }
+
+    const canonicalSession = insertionSession
 
     const sourceEditPlanner = documentIntelligenceRef.current
     if (!sourceEditPlanner) {
       throw new Error('Tinymist is not ready')
     }
-    const target = insertionSession.target
+    const target = canonicalSession.target
     if (!target) {
       throw new Error('Choose an editable position before inserting a symbol')
     }
@@ -260,7 +267,7 @@ export function useSymbolPaletteController({
       symbol,
       syntaxMode: readPrefetchedSyntaxMode({
         prefetched: prefetchedSyntaxModeRef.current,
-        session: insertionSession,
+        session: canonicalSession,
         offset: target.startOffset
       }),
       prepareSourceEdit: (request) => sourceEditPlanner.prepareSourceEdit(request)
@@ -275,7 +282,7 @@ export function useSymbolPaletteController({
       throw new Error('The document changed while resolving the symbol insertion')
     }
 
-    if (insertionSession.activeSurface === 'source') {
+    if (canonicalSession.activeSurface === 'source') {
       if (pendingSourceInsertionRef.current) {
         throw new Error('The previous symbol insertion is still being applied')
       }
@@ -292,7 +299,7 @@ export function useSymbolPaletteController({
       await new Promise<void>((resolve, reject) => {
         pendingSourceInsertionRef.current = {
           id: requestId,
-          session: insertionSession,
+          session: canonicalSession,
           insertionText,
           expectedSource,
           resolve,
@@ -310,7 +317,8 @@ export function useSymbolPaletteController({
     }
 
     if (
-      currentState.selectedSourceRange?.filePath !== target.filePath ||
+      !currentState.selectedSourceRange ||
+      currentState.selectedSourceRange.filePath !== target.filePath ||
       currentState.selectedSourceRange.start.offset !== target.startOffset ||
       currentState.selectedSourceRange.end.offset !== target.endOffset
     ) {
@@ -339,7 +347,7 @@ export function useSymbolPaletteController({
       throw new Error('The source is not ready for an atomic symbol edit')
     }
     const nextInsertionSession = advanceSymbolInsertionSession({
-      session: insertionSession,
+      session: canonicalSession,
       sourceRevision: result.snapshot.revision,
       insertionText
     })
@@ -381,18 +389,33 @@ export function useSymbolPaletteController({
     const snapshot = sourceRepositoryRef.current().getSnapshot()
     const paneState = createSourcePaneState(state)
     const sourceSelectionState = sourceSelectionRef.current
-    const lensContext = sourceLensLanguageContextRef.current
+    const transientContext = transientSourceLanguageContextRef.current
+    if (
+      (hasActiveSourceLens || state.activeEditingSurface === 'preamble') &&
+      !transientContext
+    ) {
+      return
+    }
+    const canonicalSurface =
+      state.activeEditingSurface === 'source' ? 'source' : 'document'
     const insertionSession: SymbolInsertionSession =
       hasActiveSourceLens &&
-      lensContext
+      transientContext
         ? {
             activeSurface: 'lens',
             rootPath: snapshot.rootPath,
             sourceRevision: snapshot.revision,
-            lensSessionId: lensContext.sessionId
+            transientSessionId: transientContext.sessionId
           }
+        : state.activeEditingSurface === 'preamble' && transientContext
+          ? {
+              activeSurface: 'preamble',
+              rootPath: snapshot.rootPath,
+              sourceRevision: snapshot.revision,
+              transientSessionId: transientContext.sessionId
+            }
         : {
-            activeSurface: state.activeEditingSurface,
+            activeSurface: canonicalSurface,
             rootPath: snapshot.rootPath,
             sourceRevision: snapshot.revision,
             target:
@@ -400,7 +423,7 @@ export function useSymbolPaletteController({
               state.workspace.sourceRevision !== snapshot.revision
                 ? null
                 : createSymbolInsertionTarget({
-                    activeSurface: state.activeEditingSurface,
+                    activeSurface: canonicalSurface,
                     hasActiveSourceLens,
                     sourceFilePath: paneState.filePath,
                     sourceSelection:
@@ -412,25 +435,29 @@ export function useSymbolPaletteController({
           }
     insertionSessionRef.current = insertionSession
     prefetchedSyntaxModeRef.current = null
-    if (insertionSession.activeSurface === 'lens' && lensContext) {
-      const activeLens = readActiveMonacoCommandSelection()
+    if (
+      (insertionSession.activeSurface === 'lens' ||
+        insertionSession.activeSurface === 'preamble') &&
+      transientContext
+    ) {
+      const activeTransientEditor = readActiveMonacoCommandSelection()
       if (
-        activeLens?.surface === 'lens' &&
-        activeLens.value === lensContext.localText
+        activeTransientEditor?.surface === insertionSession.activeSurface &&
+        activeTransientEditor.value === transientContext.localText
       ) {
-        const sourceSelection = lensContext.toSourceSelection({
-          start: activeLens.start,
-          end: activeLens.end
+        const sourceSelection = transientContext.toSourceSelection({
+          start: activeTransientEditor.start,
+          end: activeTransientEditor.end
         })
         prefetchSyntaxMode({
           session: insertionSession,
           workspace: createWorkspaceProviderInput(state.workspace),
-          document: lensContext.document,
+          document: transientContext.document,
           offset: sourceSelection.start
         })
       }
     } else if (
-      insertionSession.activeSurface !== 'lens' &&
+      !isTransientSymbolInsertionSession(insertionSession) &&
       insertionSession.target
     ) {
       const insertionState =
@@ -449,8 +476,9 @@ export function useSymbolPaletteController({
       })
     }
     setAnchorRect(
-      state.activeEditingSurface === 'source'
-        ? sourceCaretViewportRectRef.current
+      state.activeEditingSurface === 'source' ||
+      state.activeEditingSurface === 'preamble'
+        ? readActiveMonacoCaretViewportRect() ?? sourceCaretViewportRectRef.current
         : createSymbolPaletteAnchorRect(
             queryDocumentScrollTargetRects(
               document.querySelector<HTMLElement>('.documentSurface') ?? document.body
@@ -474,7 +502,7 @@ export function useSymbolPaletteController({
     setIsOpen(false)
     insertionSessionRef.current = null
     prefetchedSyntaxModeRef.current = null
-    if (session?.activeSurface === 'lens') {
+    if (session?.activeSurface === 'lens' || session?.activeSurface === 'preamble') {
       window.setTimeout(() => focusActiveMonacoEditor(), 0)
     } else if (editorStateRef.current.activeEditingSurface === 'document') {
       setDocumentFocusRequest((request) => request + 1)

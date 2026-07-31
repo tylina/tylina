@@ -8,13 +8,17 @@ import {
 } from 'react'
 import type { TylinaApi } from '../../../shared/document-intelligence'
 import type { ContentImportApi } from '../../../shared/content-import'
-import type { WorkspacePersistenceApi } from '../../../shared/workspace-persistence'
+import type {
+  WorkspacePastedImageWriteResult,
+  WorkspacePersistenceApi
+} from '../../../shared/workspace-persistence'
 import type { AppLocale } from '../../../shared/locale'
 import type { MathConversionMode } from '@tylina/document-intelligence'
 import type { EditorState } from '../editor/state'
 import type { DocumentSourceCommands } from '../editor/source-repository/document-source-commands'
 import type { ContentPasteSession } from '../clipboard/content-import-model'
 import {
+  applyTextEditToActiveMonacoEditor,
   readActiveMonacoCommandSelection,
   selectActiveMonacoEditorRange,
   type ActiveMonacoCommandSelection
@@ -130,35 +134,70 @@ export function ConnectedContentImportTool({
       }}
       onInsert={(source, resources) => {
         if (!target) return false
-        const result = sourceCommands.pasteAtCapturedRange({
-          text: source,
-          filePath: target.filePath,
-          start: target.startOffset,
-          end: target.endOffset,
-          expectedSource: target.expectedSource,
-          expectedRevision: target.expectedRevision,
-          resources: resources.map(({ resource }) => resource)
+        return applyCapturedContentImport({
+          target,
+          source,
+          resources,
+          sourceCommands
         })
-        if (result?.status !== 'applied') return false
-        if (target.surface !== 'document') {
-          const nextSource =
-            target.expectedSource.slice(0, target.startOffset) +
-            source +
-            target.expectedSource.slice(target.endOffset)
-          selectActiveMonacoEditorRange({
-            surface: target.surface,
-            expectedValue: nextSource,
-            selection: {
-              start: target.startOffset,
-              end: target.startOffset + source.length
-            },
-            focus: true
-          })
-        }
-        return true
       }}
     />
   )
+}
+
+export function applyCapturedContentImport({
+  target,
+  source,
+  resources,
+  sourceCommands
+}: {
+  target: ContentImportTarget
+  source: string
+  resources: readonly WorkspacePastedImageWriteResult[]
+  sourceCommands: Pick<DocumentSourceCommands, 'pasteAtCapturedRange'>
+}): boolean {
+  if (target.surface === 'preamble') {
+    if (resources.length > 0) return false
+    return Boolean(applyTextEditToActiveMonacoEditor({
+      surface: 'preamble',
+      expectedValue: target.expectedSource,
+      selection: { start: target.startOffset, end: target.endOffset },
+      text: source,
+      source: 'content-import',
+      afterSelection: {
+        start: target.startOffset,
+        end: target.startOffset + source.length
+      },
+      focus: true
+    }))
+  }
+
+  const result = sourceCommands.pasteAtCapturedRange({
+    text: source,
+    filePath: target.filePath,
+    start: target.startOffset,
+    end: target.endOffset,
+    expectedSource: target.expectedSource,
+    expectedRevision: target.expectedRevision,
+    resources: resources.map(({ resource }) => resource)
+  })
+  if (result?.status !== 'applied') return false
+  if (target.surface === 'source') {
+    const nextSource =
+      target.expectedSource.slice(0, target.startOffset) +
+      source +
+      target.expectedSource.slice(target.endOffset)
+    selectActiveMonacoEditorRange({
+      surface: 'source',
+      expectedValue: nextSource,
+      selection: {
+        start: target.startOffset,
+        end: target.startOffset + source.length
+      },
+      focus: true
+    })
+  }
+  return true
 }
 
 export function captureContentImportTarget({
@@ -169,7 +208,7 @@ export function captureContentImportTarget({
   activeMonaco: ActiveMonacoCommandSelection | null
 }): ContentImportTarget | null {
   if (
-    (state.activeEditingSurface === 'source' || state.activeEditingSurface === 'prefix') &&
+    (state.activeEditingSurface === 'source' || state.activeEditingSurface === 'preamble') &&
     activeMonaco?.surface === state.activeEditingSurface &&
     activeMonaco.filePath &&
     state.workspace.files[activeMonaco.filePath]

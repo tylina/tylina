@@ -10,6 +10,7 @@ export function hasTransientDocumentNodeEditing(
   return Boolean(
     hasActiveSourceLens() ||
     state.sourceLensPreview ||
+    state.preamblePreview ||
     state.sourceComposition ||
     (state.documentNodeDragPreview &&
       state.documentNodeDragPreview.sessionId !== allowedDocumentNodeDragPreviewSessionId) ||

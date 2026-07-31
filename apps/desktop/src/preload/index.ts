@@ -235,11 +235,11 @@ const api: TylinaApi = {
       ipcRenderer.on(EDITOR_COMMAND_CHANNELS.paste, listener)
       return () => ipcRenderer.removeListener(EDITOR_COMMAND_CHANNELS.paste, listener)
     },
-    onTogglePrefixArea(handler) {
+    onTogglePreambleArea(handler) {
       const listener = (): void => handler()
-      ipcRenderer.on(EDITOR_COMMAND_CHANNELS.togglePrefixArea, listener)
+      ipcRenderer.on(EDITOR_COMMAND_CHANNELS.togglePreambleArea, listener)
       return () => ipcRenderer.removeListener(
-        EDITOR_COMMAND_CHANNELS.togglePrefixArea,
+        EDITOR_COMMAND_CHANNELS.togglePreambleArea,
         listener
       )
     },

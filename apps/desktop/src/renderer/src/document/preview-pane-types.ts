@@ -69,7 +69,7 @@ export interface PreviewPaneProps {
   documentWhitespaceHint: DocumentWhitespaceHint | null
   documentBlankLineInsertionActive?: boolean
   whitespaceHintDisplay: ActiveWhitespaceHintDisplay | null
-  documentPrefixArea?: ReactNode
+  documentPreambleArea?: ReactNode
   documentFindPanel?: ReactNode
   documentFindOverlayBoxes?: DocumentFindOverlayBox[]
   selectedRenderedPositions: EditorState['selectedRenderedPositions']

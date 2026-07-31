@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 
 import { act, useRef, useState } from 'react'
+import type { Dispatch, SetStateAction } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
@@ -15,9 +16,9 @@ import {
 } from '../../../src/renderer/src/editor/state'
 import { EditorSourceRuntime } from '../../../src/renderer/src/editor/source-repository/editor-source-runtime'
 import {
-  useDocumentPrefixArea,
-  type DocumentPrefixAreaController
-} from '../../../src/renderer/src/document/prefix-area/use-prefix-area'
+  useDocumentPreambleArea,
+  type DocumentPreambleAreaController
+} from '../../../src/renderer/src/document/preamble-area/use-preamble-area'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true
@@ -37,7 +38,104 @@ afterEach(() => {
   runtime = null
 })
 
-describe('Document Prefix Area controller', () => {
+describe('Document Preamble Area controller', () => {
+  test('keeps edits out of canonical history until a successful draft is finished', async () => {
+    const prefixSource = '#set text(size: 10pt)\n'
+    const source = `${prefixSource}= Introduction\n`
+    const initial = applyRenderedSvgPages(createInitialEditorState(source), [{
+      pageIndex: 0,
+      pageSize: { width: 595, height: 842 },
+      svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>'
+    }])
+    const prefix = createSourceRangeForSelection({
+      source,
+      mainFilePath: initial.workspace.mainFilePath,
+      selection: { start: 0, end: prefixSource.length }
+    })!
+    runtime = new EditorSourceRuntime({ workspace: initial.workspace })
+    const rendered = await renderController({ state: initial, prefix })
+    await act(async () => { await Promise.resolve() })
+
+    act(() => rendered.getController().toggle())
+    const nextPrefix = '#set text(size: 12pt)\n'
+    const nextSource = `${nextPrefix}= Introduction\n`
+    act(() => rendered.getController().changeDraft(
+      nextSource,
+      nextPrefix.length,
+      { start: nextPrefix.length, end: nextPrefix.length }
+    ))
+
+    expect(runtime.repository.getModel(initial.workspace.mainFilePath).getValue()).toBe(source)
+    expect(rendered.getState().preamblePreview?.draftSource).toBe(nextSource)
+
+    act(() => rendered.setState((state) => applyRenderedSvgPages(state, [{
+      pageIndex: 0,
+      pageSize: { width: 595, height: 842 },
+      svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>'
+    }])))
+    await act(async () => { await Promise.resolve() })
+    act(() => rendered.getController().activateDocument())
+
+    expect(runtime.repository.getModel(initial.workspace.mainFilePath).getValue()).toBe(nextSource)
+    expect(rendered.getState().preamblePreview).toBeNull()
+    expect(rendered.getState().activeEditingSurface).toBe('document')
+    await act(async () => {
+      await runtime?.repository.undo(initial.workspace.mainFilePath)
+    })
+    expect(runtime.repository.getModel(initial.workspace.mainFilePath).getValue()).toBe(source)
+  })
+
+  test('finishes a failed draft at the last successfully compiled preamble', async () => {
+    const prefixSource = '#set text(size: 10pt)\n'
+    const source = `${prefixSource}= Introduction\n`
+    const initial = applyRenderedSvgPages(createInitialEditorState(source), [{
+      pageIndex: 0,
+      pageSize: { width: 595, height: 842 },
+      svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>'
+    }])
+    const prefix = createSourceRangeForSelection({
+      source,
+      mainFilePath: initial.workspace.mainFilePath,
+      selection: { start: 0, end: prefixSource.length }
+    })!
+    runtime = new EditorSourceRuntime({ workspace: initial.workspace })
+    const rendered = await renderController({ state: initial, prefix })
+    await act(async () => { await Promise.resolve() })
+    act(() => rendered.getController().toggle())
+
+    const successfulPrefix = '#set text(size: 12pt)\n'
+    const successfulSource = `${successfulPrefix}= Introduction\n`
+    act(() => rendered.getController().changeDraft(
+      successfulSource,
+      successfulPrefix.length,
+      { start: successfulPrefix.length, end: successfulPrefix.length }
+    ))
+    act(() => rendered.setState((state) => applyRenderedSvgPages(state, [{
+      pageIndex: 0,
+      pageSize: { width: 595, height: 842 },
+      svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>'
+    }])))
+    await act(async () => { await Promise.resolve() })
+
+    const failedPrefix = '#set text(size: '
+    const failedSource = `${failedPrefix}= Introduction\n`
+    act(() => rendered.getController().changeDraft(
+      failedSource,
+      failedPrefix.length,
+      { start: failedPrefix.length, end: failedPrefix.length }
+    ))
+    act(() => rendered.setState((state) => ({
+      ...state,
+      compileStatus: 'failed',
+      compileError: 'expected expression'
+    })))
+    act(() => rendered.getController().activateDocument())
+
+    expect(runtime.repository.getModel(initial.workspace.mainFilePath).getValue())
+      .toBe(successfulSource)
+    expect(rendered.getState().activeEditingSurface).toBe('document')
+  })
+
   test('queries the canonical Prefix while a leading blank uses an anchor preview', async () => {
     const source = '\n= Introduction\n'
     const rendered = applyRenderedSvgPages(createInitialEditorState(source), [{
@@ -80,7 +178,7 @@ describe('Document Prefix Area controller', () => {
     await act(async () => {
       await Promise.resolve()
     })
-    expect(controller.getState().activeEditingSurface).toBe('prefix')
+    expect(controller.getState().activeEditingSurface).toBe('preamble')
     expect(controller.getController().visible).toBe(true)
     expect(runtime.repository.getModel(state.workspace.mainFilePath).getValue()).toBe(source)
   })
@@ -183,7 +281,7 @@ describe('Document Prefix Area controller', () => {
     await act(async () => {
       await Promise.resolve()
     })
-    expect(rendered.getState().activeEditingSurface).toBe('prefix')
+    expect(rendered.getState().activeEditingSurface).toBe('preamble')
     expect(rendered.getController().visible).toBe(true)
     expect(runtime.repository.getModel(state.workspace.mainFilePath).getValue()).toBe(source)
 
@@ -192,7 +290,7 @@ describe('Document Prefix Area controller', () => {
       expect(rendered.getController().openForDocumentBoundaryMove(boundary, 'up')).toBe(true)
     })
 
-    expect(rendered.getState().activeEditingSurface).toBe('prefix')
+    expect(rendered.getState().activeEditingSurface).toBe('preamble')
     expect(rendered.getController().visible).toBe(true)
     expect(runtime.repository.getModel(state.workspace.mainFilePath).getValue()).toBe(source)
   })
@@ -207,12 +305,14 @@ async function renderController({
   prefix: NonNullable<EditorState['selectedSourceRange']>
   documentPrefixRange?: ReturnType<typeof vi.fn>
 }): Promise<{
-  controller: DocumentPrefixAreaController
-  getController(): DocumentPrefixAreaController
+  controller: DocumentPreambleAreaController
+  getController(): DocumentPreambleAreaController
   getState(): EditorState
+  setState(update: SetStateAction<EditorState>): void
 }> {
-  let controller: DocumentPrefixAreaController | null = null
+  let controller: DocumentPreambleAreaController | null = null
   let latestState = state
+  let updateState: Dispatch<SetStateAction<EditorState>> | null = null
   container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
@@ -230,6 +330,9 @@ async function renderController({
         onState={(next) => {
           latestState = next
         }}
+        onSetState={(next) => {
+          updateState = next
+        }}
       />
     )
   })
@@ -238,7 +341,8 @@ async function renderController({
   return {
     controller,
     getController: () => controller!,
-    getState: () => latestState
+    getState: () => latestState,
+    setState: (update) => updateState?.(update)
   }
 }
 
@@ -246,18 +350,21 @@ function ControllerHarness({
   initialState,
   api,
   onController,
-  onState
+  onState,
+  onSetState
 }: {
   initialState: EditorState
   api: TylinaApi['documentIntelligence']
-  onController(controller: DocumentPrefixAreaController): void
+  onController(controller: DocumentPreambleAreaController): void
   onState(state: EditorState): void
+  onSetState(setState: Dispatch<SetStateAction<EditorState>>): void
 }): null {
   const [state, setState] = useState(initialState)
   const stateRef = useRef(state)
   stateRef.current = state
   onState(state)
-  onController(useDocumentPrefixArea({
+  onSetState(setState)
+  onController(useDocumentPreambleArea({
     api,
     repository: runtime!.repository,
     state,

@@ -53,7 +53,7 @@ export async function executeSourceCommand({
     activeMonaco &&
     (state.sourceLensPreview ||
       state.activeEditingSurface === 'source' ||
-      state.activeEditingSurface === 'prefix')
+      state.activeEditingSurface === 'preamble')
   ) {
     const request = {
       source: activeMonaco.value,

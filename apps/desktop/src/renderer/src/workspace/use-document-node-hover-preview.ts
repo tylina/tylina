@@ -156,6 +156,7 @@ export function useDocumentNodeHoverPreview({
     editorState.workspace.renderGeneration,
     editorState.preview.kind,
     editorState.sourceLensPreview,
+    editorState.preamblePreview,
     editorState.documentNodeDragPreview,
     editorState.documentComposition,
     editorState.documentAnchor,
@@ -251,6 +252,7 @@ export function canPreviewDocumentNode(
     state.preview.snapshot.sourceRevision === state.workspace.sourceRevision &&
     state.preview.snapshot.renderGeneration === state.workspace.renderGeneration &&
     !state.sourceLensPreview &&
+    !state.preamblePreview &&
     !state.documentNodeDragPreview &&
     !state.documentComposition &&
     !state.documentAnchor &&

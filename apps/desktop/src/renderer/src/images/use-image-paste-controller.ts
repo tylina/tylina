@@ -27,7 +27,7 @@ export interface ImagePasteNoticeState {
 }
 
 interface ImagePasteSession {
-  activeSurface: EditorState['activeEditingSurface']
+  activeSurface: Exclude<EditorState['activeEditingSurface'], 'preamble'>
   workspaceId: string
   rootPath: string
   sourceRevision: number
@@ -46,7 +46,7 @@ export function useImagePasteController({
   editorStateRef,
   setEditorState,
   sourceRepository,
-  restorePrefixFocus,
+  restorePreambleFocus,
   t
 }: {
   workspacePersistence: WorkspacePersistenceApi | undefined
@@ -55,7 +55,7 @@ export function useImagePasteController({
   editorStateRef: MutableRefObject<EditorState>
   setEditorState: Dispatch<SetStateAction<EditorState>>
   sourceRepository(): MonacoWorkspaceSourceRepository
-  restorePrefixFocus(): void
+  restorePreambleFocus(): void
   t(key: TranslationKey, values?: Record<string, string | number>): string
 }) {
   const [notice, setNotice] = useState<ImagePasteNoticeState | null>(null)
@@ -82,6 +82,10 @@ export function useImagePasteController({
       showNotice({ kind: 'error', message: t('image.finishLens') })
       return
     }
+    if (editorStateRef.current.activeEditingSurface === 'preamble') {
+      showNotice({ kind: 'error', message: t('image.finishPreamble') })
+      return
+    }
     if (!workspacePersistence || !languageServiceSession) {
       showNotice({ kind: 'error', message: t('image.notReady') })
       return
@@ -105,7 +109,7 @@ export function useImagePasteController({
       editorStateRef,
       setEditorState,
       repository,
-      restorePrefixFocus,
+      restorePreambleFocus,
       requestDocumentFocus: () => setDocumentFocusRequest((request) => request + 1),
       showNotice,
       t
@@ -114,7 +118,7 @@ export function useImagePasteController({
     editorStateRef,
     hasActiveSourceLens,
     languageServiceSession,
-    restorePrefixFocus,
+    restorePreambleFocus,
     setEditorState,
     showNotice,
     sourceRepository,
@@ -155,7 +159,7 @@ export function useImagePasteController({
 
 function isImagePasteEditorTarget(target: EventTarget | null): boolean {
   return target instanceof Element && Boolean(target.closest(
-    '.documentSurface, .sourcePaneShell, .documentPrefixArea, .sourceLens'
+    '.documentSurface, .sourcePaneShell, .documentPreambleArea, .sourceLens'
   ))
 }
 
@@ -167,7 +171,7 @@ async function applyImagePaste({
   editorStateRef,
   setEditorState,
   repository,
-  restorePrefixFocus,
+  restorePreambleFocus,
   requestDocumentFocus,
   showNotice,
   t
@@ -179,7 +183,7 @@ async function applyImagePaste({
   editorStateRef: MutableRefObject<EditorState>
   setEditorState: Dispatch<SetStateAction<EditorState>>
   repository: MonacoWorkspaceSourceRepository
-  restorePrefixFocus(): void
+  restorePreambleFocus(): void
   requestDocumentFocus(): void
   showNotice(notice: ImagePasteNoticeState): void
   t(key: TranslationKey, values?: Record<string, string | number>): string
@@ -253,7 +257,7 @@ async function applyImagePaste({
     const insertedPath = written.relativePath
     written = null
     restoreImagePasteFocus(session.activeSurface, {
-      restorePrefixFocus,
+      restorePreambleFocus,
       requestDocumentFocus
     })
     showNotice({ kind: 'success', message: t('image.pasted', { path: insertedPath }) })
@@ -297,15 +301,17 @@ function captureImagePasteSession({
   repository: MonacoWorkspaceSourceRepository
 }): ImagePasteSession | null {
   const snapshot = repository.getSnapshot()
+  const activeSurface = state.activeEditingSurface
+  if (activeSurface === 'preamble') return null
   let filePath: string | null = null
   let startOffset = -1
   let endOffset = -1
 
-  if (state.activeEditingSurface === 'source' || state.activeEditingSurface === 'prefix') {
+  if (activeSurface === 'source') {
     const active = readActiveMonacoCommandSelection()
     if (
       !active ||
-      active.surface !== state.activeEditingSurface ||
+      active.surface !== activeSurface ||
       !active.filePath
     ) return null
     filePath = active.filePath
@@ -327,7 +333,7 @@ function captureImagePasteSession({
     endOffset > file.text.getText().length
   ) return null
   return {
-    activeSurface: state.activeEditingSurface,
+    activeSurface,
     workspaceId: snapshot.id,
     rootPath: snapshot.rootPath,
     sourceRevision: snapshot.revision,
@@ -356,7 +362,7 @@ function assertCurrentImagePasteSession({
     state.activeEditingSurface !== session.activeSurface
   ) throw new Error('stale')
 
-  if (session.activeSurface === 'source' || session.activeSurface === 'prefix') {
+  if (session.activeSurface === 'source') {
     const active = readActiveMonacoCommandSelection()
     if (
       active?.surface !== session.activeSurface ||
@@ -375,10 +381,9 @@ function assertCurrentImagePasteSession({
 }
 
 function restoreImagePasteFocus(
-  surface: EditorState['activeEditingSurface'],
-  actions: { restorePrefixFocus(): void; requestDocumentFocus(): void }
+  surface: ImagePasteSession['activeSurface'],
+  actions: { restorePreambleFocus(): void; requestDocumentFocus(): void }
 ): void {
   if (surface === 'document') actions.requestDocumentFocus()
-  else if (surface === 'prefix') actions.restorePrefixFocus()
   else window.setTimeout(focusActiveMonacoEditor, 0)
 }

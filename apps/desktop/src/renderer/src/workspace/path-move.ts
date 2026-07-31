@@ -43,6 +43,7 @@ export function remapEditorWorkspacePaths(
       pathMove
     ),
     sourceLensPreview: remapSourceLensPreviewPatch(state.sourceLensPreview, pathMove),
+    preamblePreview: null,
     documentNodeDragPreview: null,
     documentComposition: remapDocumentCompositionPreviewPatch(
       state.documentComposition,

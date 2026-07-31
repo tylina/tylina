@@ -12,7 +12,14 @@ import { createSourceInsertionTarget, type SourceInsertionTarget } from '../edit
 import { createCollapsedSourceRange } from '../editor/source-text'
 import { projectWorkspaceSourceSnapshot } from '../editor/source-repository/editor-state-projection'
 import type { MonacoWorkspaceSourceRepository } from '../editor/source-repository/monaco-workspace-source-repository'
-import { focusActiveMonacoEditor } from '../source-editor/monaco/active-editor-command'
+import {
+  applyTextEditToActiveMonacoEditor,
+  focusActiveMonacoEditor
+} from '../source-editor/monaco/active-editor-command'
+import {
+  applyPreambleSourceToWorkspace,
+  captureActivePreambleEditSession
+} from '../editor-tools/preamble-edit-session'
 
 export type BibliographyInsertionState =
   | { stage: 'idle' | 'planning' | 'inserting' }
@@ -30,6 +37,7 @@ interface BibliographyInsertionSession {
   rootPath: string
   sourceRevision: number
   fileVersion: number
+  expectedSource: string
   target: SourceInsertionTarget
 }
 
@@ -39,14 +47,14 @@ export function useBibliographyController({
   editorStateRef,
   setEditorState,
   sourceRepository,
-  restorePrefixFocus
+  restorePreambleFocus
 }: {
   api: Pick<TylinaApi['documentIntelligence'], 'prepareSourceEdit'> | undefined
   hasActiveSourceLens: boolean
   editorStateRef: MutableRefObject<EditorState>
   setEditorState: Dispatch<SetStateAction<EditorState>>
   sourceRepository(): MonacoWorkspaceSourceRepository
-  restorePrefixFocus(): void
+  restorePreambleFocus(): void
 }) {
   const [insertionState, setInsertionState] = useState<BibliographyInsertionState>({
     stage: 'idle'
@@ -66,12 +74,12 @@ export function useBibliographyController({
   const restoreFocus = useCallback((surface: EditorState['activeEditingSurface']): void => {
     if (surface === 'document') {
       setDocumentFocusRequest((request) => request + 1)
-    } else if (surface === 'prefix') {
-      restorePrefixFocus()
+    } else if (surface === 'preamble') {
+      restorePreambleFocus()
     } else {
       window.setTimeout(focusActiveMonacoEditor, 0)
     }
-  }, [restorePrefixFocus])
+  }, [restorePreambleFocus])
 
   const insertCitation = useCallback(async (entry: BibliographyEntry): Promise<void> => {
     const requestId = ++requestIdRef.current
@@ -101,10 +109,17 @@ export function useBibliographyController({
 
     try {
       const snapshot = repository.getSnapshot()
-      const workspace = projectWorkspaceSourceSnapshot(
+      const canonicalWorkspace = projectWorkspaceSourceSnapshot(
         editorStateRef.current,
         snapshot
       ).workspace
+      const workspace = session.activeSurface === 'preamble'
+        ? applyPreambleSourceToWorkspace({
+            workspace: canonicalWorkspace,
+            filePath: session.target.filePath,
+            source: session.expectedSource
+          })
+        : canonicalWorkspace
       const plan = await api.prepareSourceEdit({
         workspace,
         filePath: session.target.filePath,
@@ -124,7 +139,9 @@ export function useBibliographyController({
       const currentSnapshot = repository.getSnapshot()
       const file = currentSnapshot.files.get(session.target.filePath)
       if (!file) throw new Error('stale')
-      const source = file.text.getText()
+      const source = session.activeSurface === 'preamble'
+        ? session.expectedSource
+        : file.text.getText()
       const start = plan.replaceStartOffset ?? session.target.startOffset
       const end = plan.replaceEndOffset ?? session.target.endOffset
       if (
@@ -138,6 +155,29 @@ export function useBibliographyController({
       }
 
       setInsertionState({ stage: 'inserting' })
+      if (session.activeSurface === 'preamble') {
+        const caretOffset = start + (plan.selectionOffset ?? plan.replacement.length)
+        const applied = applyTextEditToActiveMonacoEditor({
+          surface: 'preamble',
+          expectedValue: session.expectedSource,
+          selection: {
+            start: session.target.startOffset,
+            end: session.target.endOffset
+          },
+          editRange: { start, end },
+          text: plan.replacement,
+          source: 'bibliography',
+          afterSelection: { start: caretOffset, end: caretOffset }
+        })
+        if (!applied) throw new Error('stale')
+        setInsertionState({ stage: 'success', key: entry.key })
+        restoreFocus('preamble')
+        successTimerRef.current = window.setTimeout(() => {
+          successTimerRef.current = null
+          setInsertionState({ stage: 'idle' })
+        }, 1800)
+        return
+      }
       const result = repository.applyWorkspaceTextEdit({
         workspaceId: currentSnapshot.id,
         workspaceRevision: currentSnapshot.revision,
@@ -232,22 +272,35 @@ function captureInsertionSession({
       ? state
       : projectWorkspaceSourceSnapshot(state, snapshot)
   const pane = createSourcePaneState(projectedState)
+  const activePreamble = captureActivePreambleEditSession({
+    state: projectedState,
+    snapshot
+  })
   const target = createSourceInsertionTarget({
     activeSurface: projectedState.activeEditingSurface,
     hasActiveSourceLens,
-    sourceFilePath: pane.filePath,
-    sourceSelection: sourceSelection?.filePath === pane.filePath
-      ? sourceSelection.selection
-      : pane.sourceSelection,
+    sourceFilePath: activePreamble?.filePath ?? pane.filePath,
+    sourceSelection: activePreamble?.selection ?? (
+      sourceSelection?.filePath === pane.filePath
+        ? sourceSelection.selection
+        : pane.sourceSelection
+    ),
     documentRange: projectedState.selectedSourceRange
   })
   const file = target ? snapshot.files.get(target.filePath) : null
-  if (!target || !file || !target.filePath.endsWith('.typ')) return null
+  const expectedSource = target
+    ? projectedState.activeEditingSurface === 'preamble'
+      ? activePreamble?.source
+      : file?.text.getText()
+    : undefined
+  if (!target || !file || expectedSource === undefined ||
+      !target.filePath.endsWith('.typ')) return null
   return {
     activeSurface: projectedState.activeEditingSurface,
     rootPath: snapshot.rootPath,
     sourceRevision: snapshot.revision,
     fileVersion: file.version,
+    expectedSource,
     target
   }
 }
@@ -277,6 +330,7 @@ function assertCurrentTarget({
     current.rootPath !== session.rootPath ||
     current.sourceRevision !== session.sourceRevision ||
     current.fileVersion !== session.fileVersion ||
+    current.expectedSource !== session.expectedSource ||
     current.target.filePath !== session.target.filePath ||
     current.target.startOffset !== session.target.startOffset ||
     current.target.endOffset !== session.target.endOffset

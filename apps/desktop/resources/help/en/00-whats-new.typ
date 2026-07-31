@@ -16,7 +16,7 @@ This is the first preview of Tylina. It includes the main writing, project, and 
 
 - Write directly on the typeset page in Document view.
 - Open Split view whenever you want the complete Typst source beside the document.
-- Use Source Lens for a short piece of source, or the Prefix Area for imports and document settings.
+- Use Source Lens for a short piece of source, or the Preamble Area for imports and document settings.
 - Insert headings, lists, links, references, math, images, tables, quotes, and footnotes from the menus or Quick Insert.
 
 == Files and projects

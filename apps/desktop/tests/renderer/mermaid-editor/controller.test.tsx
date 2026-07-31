@@ -128,7 +128,7 @@ async function renderHarness(
       editorStateRef: stateRef,
       setEditorState: setState,
       sourceRepository: () => runtime!.repository,
-      restorePrefixFocus: () => undefined
+      restorePreambleFocus: () => undefined
     })
     harness = { controller, state }
     return null

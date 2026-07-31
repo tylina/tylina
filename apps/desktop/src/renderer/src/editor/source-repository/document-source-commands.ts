@@ -216,6 +216,7 @@ export class DocumentSourceCommands {
     const state = this.#getState()
     if (
       state.sourceLensPreview ||
+      state.preamblePreview ||
       state.sourceComposition ||
       state.documentNodeDragPreview ||
       state.activeEditingSurface !== 'document' ||

@@ -32,7 +32,7 @@ export function useMermaidEditorController({
   editorStateRef,
   setEditorState,
   sourceRepository,
-  restorePrefixFocus,
+  restorePreambleFocus,
   selectionInspectionSuspended = false
 }: {
   showApi: Pick<EditorToolsApi, 'onShowMermaidEditor'> | undefined
@@ -48,7 +48,7 @@ export function useMermaidEditorController({
   editorStateRef: RefObject<EditorState>
   setEditorState: Dispatch<SetStateAction<EditorState>>
   sourceRepository(): MonacoWorkspaceSourceRepository
-  restorePrefixFocus(): void
+  restorePreambleFocus(): void
   selectionInspectionSuspended?: boolean
 }) {
   const selectedMermaidInspection = useSelectedSourceStructureInspection({
@@ -71,7 +71,7 @@ export function useMermaidEditorController({
     editorStateRef,
     setEditorState,
     sourceRepository,
-    restorePrefixFocus
+    restorePreambleFocus
   })
 
   const open = useCallback((): void => {

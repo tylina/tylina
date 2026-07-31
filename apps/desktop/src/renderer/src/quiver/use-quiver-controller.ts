@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Dispatch, RefObject, SetStateAction } from 'react'
+import type { WorkspaceState } from '@tylina/document-intelligence'
 
 import type { RenderedSvgPage, TylinaApi } from '../../../shared/document-intelligence'
 import type { EditorToolsApi } from '../../../shared/editor-tools'
@@ -13,11 +14,20 @@ import { createSourceInsertionTarget } from '../editor/source-insertion-target'
 import { createCollapsedSourceRange } from '../editor/source-text'
 import { projectWorkspaceSourceSnapshot } from '../editor/source-repository/editor-state-projection'
 import type { MonacoWorkspaceSourceRepository } from '../editor/source-repository/monaco-workspace-source-repository'
+import type { WorkspaceSourceSnapshot } from '../editor/source-repository/types'
 import {
   createSourceEditorDocument,
   type SourceEditorInsertionRequest
 } from '../source-editor/model'
-import { focusActiveMonacoEditor } from '../source-editor/monaco/active-editor-command'
+import {
+  applyTextEditToActiveMonacoEditor,
+  focusActiveMonacoEditor
+} from '../source-editor/monaco/active-editor-command'
+import {
+  applyPreambleSourceToWorkspace,
+  captureActivePreambleEditSession,
+  isCurrentActivePreambleEditSession
+} from '../editor-tools/preamble-edit-session'
 import {
   createQuiverInsertionSource,
   createQuiverPlannedEdit,
@@ -57,7 +67,7 @@ export function useQuiverController({
   editorStateRef,
   setEditorState,
   sourceRepository,
-  restorePrefixFocus
+  restorePreambleFocus
 }: {
   showApi: Pick<EditorToolsApi, 'onShowQuiver'> | undefined
   documentIntelligence: Pick<
@@ -68,7 +78,7 @@ export function useQuiverController({
   editorStateRef: RefObject<EditorState>
   setEditorState: Dispatch<SetStateAction<EditorState>>
   sourceRepository(): MonacoWorkspaceSourceRepository
-  restorePrefixFocus(): void
+  restorePreambleFocus(): void
 }) {
   const [isOpen, setIsOpen] = useState(false)
   const [documentFocusRequest, setDocumentFocusRequest] = useState(0)
@@ -89,15 +99,15 @@ export function useQuiverController({
   const insertRequestedRef = useRef(false)
   const lastExportResultRef = useRef<QuiverExportResult | null>(null)
   const sourceRepositoryRef = useRef(sourceRepository)
-  const restorePrefixFocusRef = useRef(restorePrefixFocus)
+  const restorePreambleFocusRef = useRef(restorePreambleFocus)
   sourceRepositoryRef.current = sourceRepository
-  restorePrefixFocusRef.current = restorePrefixFocus
+  restorePreambleFocusRef.current = restorePreambleFocus
 
   const restoreFocus = useCallback((surface: QuiverInsertionSession['activeSurface']): void => {
     if (surface === 'document') {
       setDocumentFocusRequest((request) => request + 1)
-    } else if (surface === 'prefix') {
-      restorePrefixFocusRef.current()
+    } else if (surface === 'preamble') {
+      restorePreambleFocusRef.current()
     } else {
       window.setTimeout(focusActiveMonacoEditor, 0)
     }
@@ -113,24 +123,39 @@ export function useQuiverController({
         : projectWorkspaceSourceSnapshot(state, snapshot)
     const pane = createSourcePaneState(projectedState)
     const recordedSelection = sourceSelectionRef.current
+    const activePreamble = captureActivePreambleEditSession({
+      state: projectedState,
+      snapshot
+    })
     const target = createSourceInsertionTarget({
       activeSurface: state.activeEditingSurface,
       hasActiveSourceLens,
-      sourceFilePath: pane.filePath,
+      sourceFilePath: activePreamble?.filePath ?? pane.filePath,
       sourceSelection:
-        recordedSelection?.filePath === pane.filePath
-          ? recordedSelection.selection
-          : pane.sourceSelection,
+        activePreamble?.selection ?? (
+          recordedSelection?.filePath === pane.filePath
+            ? recordedSelection.selection
+            : pane.sourceSelection
+        ),
       documentRange: state.selectedSourceRange
     })
     const file = target ? snapshot.files.get(target.filePath) : null
-    const hasTarget = Boolean(target && file && target.filePath.endsWith('.typ'))
-    sessionRef.current = target && file && target.filePath.endsWith('.typ')
+    const expectedSource = target
+      ? state.activeEditingSurface === 'preamble'
+        ? activePreamble?.source
+        : file?.text.getText()
+      : undefined
+    const hasTarget = Boolean(
+      target && file && expectedSource !== undefined && target.filePath.endsWith('.typ')
+    )
+    sessionRef.current = target && file && expectedSource !== undefined &&
+      target.filePath.endsWith('.typ')
       ? {
           activeSurface: state.activeEditingSurface,
           rootPath: snapshot.rootPath,
           sourceRevision: snapshot.revision,
           fileVersion: file.version,
+          expectedSource,
           target
         }
       : null
@@ -188,9 +213,11 @@ export function useQuiverController({
       const repository = sourceRepositoryRef.current()
       const initialSnapshot = repository.getSnapshot()
       assertCurrentSession(repository, session)
-      const workspace = createWorkspaceProviderInput(
-        projectWorkspaceSourceSnapshot(editorStateRef.current, initialSnapshot).workspace
-      )
+      const workspace = createWorkspaceProviderInput(createQuiverSessionWorkspace({
+        state: editorStateRef.current,
+        snapshot: initialSnapshot,
+        session
+      }))
       const insertionSource = createQuiverInsertionSource(result.source)
       const plan = await documentIntelligence.prepareSourceEdit({
         workspace,
@@ -276,19 +303,46 @@ export function useQuiverController({
     const repository = sourceRepositoryRef.current()
     const snapshot = repository.getSnapshot()
     const file = snapshot.files.get(session.target.filePath)
-    if (!file || !isCurrentQuiverInsertionSession({
-      session,
-      rootPath: snapshot.rootPath,
-      sourceRevision: snapshot.revision,
-      fileVersion: file.version
-    })) {
+    try {
+      assertCurrentSession(repository, session)
+    } catch {
       setToolState((current) => ({
         ...current, stage: 'error', issue: { code: 'stale' }
       }))
       return
     }
+    if (!file) return
 
     setToolState((current) => ({ ...current, stage: 'inserting', issue: null }))
+    if (session.activeSurface === 'preamble') {
+      const caretOffset = draft.edit.startOffset + draft.edit.replacement.length
+      const applied = applyTextEditToActiveMonacoEditor({
+        surface: 'preamble',
+        expectedValue: session.expectedSource,
+        selection: {
+          start: session.target.startOffset,
+          end: session.target.endOffset
+        },
+        editRange: {
+          start: draft.edit.startOffset,
+          end: draft.edit.endOffset
+        },
+        text: draft.edit.replacement,
+        source: 'quiver',
+        afterSelection: { start: caretOffset, end: caretOffset }
+      })
+      if (!applied) {
+        setToolState((current) => ({
+          ...current, stage: 'error', issue: { code: 'stale' }
+        }))
+        return
+      }
+      sessionRef.current = null
+      setIsOpen(false)
+      setToolState({ stage: 'idle', issue: null, draft: null, pages: [] })
+      restoreFocus('preamble')
+      return
+    }
     if (session.activeSurface === 'source') {
       sourceInsertionRequestIdRef.current += 1
       const id = sourceInsertionRequestIdRef.current
@@ -429,4 +483,33 @@ function assertCurrentSession(
   })) {
     throw new Error('stale')
   }
+  if (session.activeSurface !== 'preamble') return
+  if (!isCurrentActivePreambleEditSession({
+    filePath: session.target.filePath,
+    source: session.expectedSource,
+    selection: {
+      start: session.target.startOffset,
+      end: session.target.endOffset
+    }
+  })) {
+    throw new Error('stale')
+  }
+}
+
+function createQuiverSessionWorkspace({
+  state,
+  snapshot,
+  session
+}: {
+  state: EditorState
+  snapshot: WorkspaceSourceSnapshot
+  session: QuiverInsertionSession
+}): WorkspaceState {
+  const workspace = projectWorkspaceSourceSnapshot(state, snapshot).workspace
+  if (session.activeSurface !== 'preamble') return workspace
+  return applyPreambleSourceToWorkspace({
+    workspace,
+    filePath: session.target.filePath,
+    source: session.expectedSource
+  })
 }

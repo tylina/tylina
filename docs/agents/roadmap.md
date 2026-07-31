@@ -87,9 +87,10 @@ Tylina 要成为“Typst 版本的 Typora”: 用户主要编辑排版后的文�
 
 ### 4. Invisible Parts 与 Lens 完整性
 
-- 用真实窗口完成 Prefix Area 的长内容、Split、IME、LSP、undo/redo 与边界重分类验收；
+- 用真实窗口完成 Preamble Area 的长内容、Split、IME、LSP、local undo/redo、成功 finish、
+  失败回退与边界重分类验收；
 - 文件中段、页间与 suffix invisible source 保持统一 Lens lifecycle；
-- Lens 自适应布局、焦点、LSP、错误和 rendered/source 同步；
+- Lens 自适应布局、四角缩放、焦点、LSP、错误和 rendered/source 同步；
 - 方向键/点击离开后继续进入正确 Document target。
 
 ### 5. Split 与语言工具

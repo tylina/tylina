@@ -8,7 +8,7 @@ export interface MonacoOverflowWidgetsHost {
 export type MonacoOverflowWidgetsOwner =
   | 'source-editor'
   | 'source-lens'
-  | 'document-prefix'
+  | 'document-preamble'
 
 export function createMonacoOverflowWidgetsHost({
   parent,

@@ -9,10 +9,11 @@ export const QUIVER_BRIDGE_VERSION = 1
 export const QUIVER_SOURCE_LIMIT = 2_000_000
 
 export interface QuiverInsertionSession {
-  activeSurface: 'document' | 'source' | 'prefix'
+  activeSurface: 'document' | 'source' | 'preamble'
   rootPath: string
   sourceRevision: number
   fileVersion: number
+  expectedSource: string
   target: SourceInsertionTarget
 }
 
@@ -99,6 +100,7 @@ export function createQuiverPlannedEdit({
   const source = workspace.files[session.target.filePath]?.contents
   if (
     source === undefined ||
+    source !== session.expectedSource ||
     workspace.rootPath !== session.rootPath ||
     workspace.sourceRevision !== session.sourceRevision
   ) {

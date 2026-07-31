@@ -11,7 +11,7 @@ import type { RenderedSelectionBox } from './rendered-overlay'
 import type { PreviewState } from './preview-state'
 
 export type Mode = 'document' | 'source' | 'split'
-export type EditingSurface = 'document' | 'source' | 'prefix'
+export type EditingSurface = 'document' | 'source' | 'preamble'
 export type DocumentInteractionScope = 'entry' | 'workspace'
 export type CompileStatus =
   | 'scaffold'
@@ -30,6 +30,7 @@ export interface EditorState {
   activeSourceFilePath: string
   workspace: WorkspaceState
   sourceLensPreview: SourceLensPreviewPatch | null
+  preamblePreview: PreamblePreviewPatch | null
   sourceComposition: SourceCompositionPreviewPatch | null
   documentNodeDragPreview: DocumentNodeDragPreviewPatch | null
   documentComposition: DocumentCompositionPreviewPatch | null
@@ -99,6 +100,17 @@ export interface SourceLensPreviewPatch {
   selectedSourceRange: SourceRange | null
   originalSelectedRenderedPositions: RenderedPosition[]
   originalSelectedRenderedSelectionBoxes: RenderedSelectionBox[]
+}
+
+export interface PreamblePreviewPatch {
+  kind: 'preamble-preview'
+  sessionId: number
+  draftRevision: number
+  filePath: string
+  originalSource: string
+  draftSource: string
+  sourceRange: SourceRange
+  selectedSourceRange: SourceRange | null
 }
 
 export interface SourceCompositionPreviewPatch {

@@ -45,7 +45,7 @@ export function useDocumentSetupController({
   editorStateRef,
   setEditorState,
   sourceRepository,
-  restorePrefixFocus
+  restorePreambleFocus
 }: {
   showApi: Pick<EditorToolsApi, 'onShowDocumentSetup'> | undefined
   documentIntelligence: Pick<
@@ -56,7 +56,7 @@ export function useDocumentSetupController({
   editorStateRef: RefObject<EditorState>
   setEditorState: Dispatch<SetStateAction<EditorState>>
   sourceRepository(): MonacoWorkspaceSourceRepository
-  restorePrefixFocus(): void
+  restorePreambleFocus(): void
 }) {
   const [model, setModel] = useState<DocumentSetupModel>(createDefaultDocumentSetupModel)
   const transaction = useSourceToolTransaction({
@@ -68,7 +68,7 @@ export function useDocumentSetupController({
     editorStateRef,
     setEditorState,
     sourceRepository,
-    restorePrefixFocus
+    restorePreambleFocus
   })
 
   const open = useCallback((): void => {

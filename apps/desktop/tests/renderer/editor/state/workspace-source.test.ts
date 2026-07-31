@@ -418,7 +418,7 @@ describe('desktop editor workspace source state', () => {
     )
     const prefixActive = {
       ...selected,
-      activeEditingSurface: 'prefix' as const
+      activeEditingSurface: 'preamble' as const
     }
 
     expect(canResolveSelectedRenderedCaret(prefixActive)).toBe(false)

@@ -657,6 +657,48 @@ describe('editor clipboard controller', () => {
     })
   })
 
+  test('keeps rich image paste inside a Preamble draft without writing resources', async () => {
+    const model = createMonacoModel('ab')
+    const editor = createMonacoEditor(model, { start: 1, end: 1 })
+    const target = registerMonacoCommandTarget(editor, {
+      surface: 'preamble',
+      getFilePath: () => '/untitled/main.typ'
+    })
+    target.activate()
+    const state = {
+      ...createInitialEditorState('ab'),
+      activeEditingSurface: 'preamble' as const
+    }
+    const importRichPasteImages = vi.fn()
+    const controller = createEditorClipboardController({
+      editorState: () => state,
+      sourceCommands: {} as DocumentSourceCommands,
+      hasActiveSourceLens: () => false,
+      documentIntelligence: pasteProvider({
+        prepareMarkdownPaste: vi.fn().mockResolvedValue({
+          source: 'Diagram',
+          importedMath: { inline: false, display: false }
+        })
+      }),
+      workspacePersistence: {
+        importRichPasteImages,
+        discardPastedWorkspaceImage: vi.fn()
+      } as unknown as NonNullable<Parameters<
+        typeof createEditorClipboardController
+      >[0]['workspacePersistence']>
+    })
+    const event = createClipboardEvent('documentPreambleArea', new Map([
+      ['text/plain', 'Diagram'],
+      ['text/html', '<img src="https://example.com/diagram.png" alt="Diagram">']
+    ]))
+
+    expect(controller.handlePasteCapture(event)).toBe(true)
+    await vi.waitFor(() => expect(model.value).toBe('aDiagramb'))
+    expect(importRichPasteImages).not.toHaveBeenCalled()
+    expect(editor.selection).toEqual({ start: 1, end: 8 })
+    target.dispose()
+  })
+
   test('keeps an applied Source resource edit when restoring the Monaco selection is no longer possible', async () => {
     const model = createMonacoModel('ab')
     const editor = createMonacoEditor(model, { start: 1, end: 1 })

@@ -7,7 +7,8 @@ import {
   insertIntoActiveMonacoEditor,
   readActiveMonacoCaretViewportRect,
   readActiveMonacoCommandSelection,
-  registerMonacoCommandTarget
+  registerMonacoCommandTarget,
+  runActiveMonacoEditorHistory
 } from '../../../../src/renderer/src/source-editor/monaco/active-editor-command'
 
 describe('active Monaco menu commands', () => {
@@ -31,6 +32,24 @@ describe('active Monaco menu commands', () => {
 
   test('does nothing without a registered Monaco editor', () => {
     expect(formatActiveMonacoEditor()).toBe(false)
+  })
+
+  test('routes Preamble menu history through its local Monaco undo stack', () => {
+    const undo = vi.fn()
+    const redo = vi.fn()
+    const target = registerMonacoCommandTarget({
+      focus: () => undefined,
+      getAction: (id: string) => id === 'undo'
+        ? { run: undo }
+        : id === 'redo' ? { run: redo } : null
+    }, { surface: 'preamble' })
+    target.activate()
+
+    expect(runActiveMonacoEditorHistory('undo')).toBe(true)
+    expect(runActiveMonacoEditorHistory('redo')).toBe(true)
+    expect(undo).toHaveBeenCalledOnce()
+    expect(redo).toHaveBeenCalledOnce()
+    target.dispose()
   })
 
   test('applies an Insert menu edit to the active Monaco selection as one undo unit', () => {
@@ -94,13 +113,13 @@ describe('active Monaco menu commands', () => {
       })
     }
     const target = registerMonacoCommandTarget(editor, {
-      surface: 'prefix',
+      surface: 'preamble',
       getFilePath: () => '/project/main.typ'
     })
     target.activate()
 
     expect(readActiveMonacoCommandSelection()).toEqual({
-      surface: 'prefix',
+      surface: 'preamble',
       filePath: '/project/main.typ',
       value: 'source',
       start: 1,

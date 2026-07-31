@@ -123,6 +123,53 @@ describe('Symbol Palette controller', () => {
     expect(readCanonicalSource()).toBe('中\n')
   })
 
+  test('inserts into the Preamble draft without touching canonical source', async () => {
+    const source = '#set text(size: 10pt)\n'
+    const initialState = {
+      ...createInitialEditorState(source),
+      activeEditingSurface: 'preamble' as const
+    }
+    const document = createSourceEditorDocument({
+      workspace: initialState.workspace,
+      filePath: initialState.workspace.mainFilePath
+    })
+    const languageContext = createSourceLensLanguageContext({
+      document,
+      replaceRange: { start: 0, end: source.length },
+      value: source,
+      selection: { start: source.length, end: source.length },
+      version: document.version + 1,
+      sessionId: 19
+    })
+    const preamble = createLensEditor(source, {
+      start: source.length,
+      end: source.length
+    })
+    commandTarget = registerMonacoCommandTarget(preamble.editor, {
+      surface: 'preamble',
+      getFilePath: () => initialState.workspace.mainFilePath
+    })
+    commandTarget.activate()
+    await renderHarness(
+      initialState,
+      languageContext,
+      createLanguageSession('markup'),
+      'preamble'
+    )
+
+    act(() => harness?.controller.open())
+    await act(async () => {
+      await harness?.controller.insertSymbol({
+        id: 'sym.alpha',
+        category: 'greek',
+        value: 'α'
+      })
+    })
+
+    expect(preamble.readValue()).toBe(`${source}#sym.alpha;`)
+    expect(readCanonicalSource()).toBe(source)
+  })
+
   test('prefetches exact syntax modes without changing the insertion callback', async () => {
     const source = '$  $'
     const baseState = createInitialEditorState(source)
@@ -173,7 +220,8 @@ describe('Symbol Palette controller', () => {
 async function renderHarness(
   initialState: EditorState,
   languageContext: SourceLensLanguageContext,
-  languageServiceSession: SourceEditorLanguageServiceSession
+  languageServiceSession: SourceEditorLanguageServiceSession,
+  surface: 'lens' | 'preamble' = 'lens'
 ): Promise<void> {
   runtime = new EditorSourceRuntime({ workspace: initialState.workspace })
   container = document.createElement('div')
@@ -186,8 +234,8 @@ async function renderHarness(
     stateRef.current = state
     const controller = useSymbolPaletteController({
       api: undefined,
-      hasActiveSourceLens: true,
-      sourceLensLanguageContext: languageContext,
+      hasActiveSourceLens: surface === 'lens',
+      transientSourceLanguageContext: languageContext,
       languageServiceSession,
       editorStateRef: stateRef,
       setEditorState: setState,
@@ -220,7 +268,7 @@ async function renderDocumentHarness(
     const controller = useSymbolPaletteController({
       api: undefined,
       hasActiveSourceLens: false,
-      sourceLensLanguageContext: null,
+      transientSourceLanguageContext: null,
       languageServiceSession,
       editorStateRef: stateRef,
       setEditorState: setState,

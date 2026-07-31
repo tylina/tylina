@@ -3,9 +3,9 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 
-import { clearDocumentPrefixAreaDecorations } from '../../../../src/renderer/src/document/prefix-area/monaco-lifecycle'
+import { clearDocumentPreambleAreaDecorations } from '../../../../src/renderer/src/document/preamble-area/monaco-lifecycle'
 
-describe('Document Prefix Monaco lifecycle', () => {
+describe('Document Preamble Monaco lifecycle', () => {
   afterEach(() => {
     for (const model of monaco.editor.getModels()) model.dispose()
   })
@@ -23,7 +23,7 @@ describe('Document Prefix Monaco lifecycle', () => {
     const hiddenSuffixDecorations = { clear: vi.fn() }
     model.dispose()
 
-    expect(() => clearDocumentPrefixAreaDecorations({
+    expect(() => clearDocumentPreambleAreaDecorations({
       model,
       trackedRangeDecorationId: decorationId,
       hiddenSuffixDecorations: hiddenSuffixDecorations as unknown as

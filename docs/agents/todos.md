@@ -40,13 +40,17 @@
 
 ### Lens UI 与语言能力
 
-- [ ] 用真实 inline math、code、reference、label、figure、Theorion 和 CeTZ 样例验收 lens viewport placement、尺寸、焦点和浮动按钮。
+- [ ] 用真实 inline math、code、reference、label、figure、Theorion 和 CeTZ 样例验收 lens viewport
+      placement、四角缩放、对角固定、视口夹取、焦点和浮动按钮。
 - [ ] 完成 lens source caret/selection 与 rendered preview 的双向 provider mapping。
 - [ ] 设计跨文件 definition/references/rename 的 lens UX；默认不允许不可审计的外部 edit。
 
 ### Invisible Parts
 
-- [ ] 用真实 Electron 窗口验收长 Prefix、空 Prefix、Split 双 Monaco、中文 IME、completion/rename、undo/redo 与成功 compile 后的边界重分类。
+- [ ] 用真实 Electron 窗口验收长 Preamble、空 Preamble、反向/向上拖选、Split 双 Monaco、
+      中文 IME、completion/rename、local undo/redo、成功 finish、失败回退与边界重分类。
+- [ ] 为 Preamble 与 Lens 设计可撤销的 source/resource 联合 draft transaction；完成前图片和其它
+      resource action 必须明确拒绝，不能写 canonical source、history 或遗留文件。
 
 ## P1: 文件、Draft 与 Workspace
 
@@ -87,7 +91,8 @@
 - [ ] 验收并补齐 Source/Document active range、scroll、errors 与跨文件跳转的剩余路径。
 - [ ] 稳定 inlay hints refresh/cache，提供用户开关；新结果前不闪烁，真实空结果能清空。
 - [ ] 完善 Symbol Palette 的键盘导航、Lens 持续插入和 packaged 离线手写验收。
-- [ ] 用 packaged Electron 验收离线 Quiver insert-only 实验的绘制、真实 Fletcher preview、Source/Document/Prefix 目标、一次 Undo、暗色模式与键盘焦点；
+- [ ] 用 packaged Electron 验收离线 Quiver insert-only 实验的绘制、真实 Fletcher preview、
+      Source/Document/Preamble 目标、一次 Undo、暗色模式与键盘焦点；
       通过使用频率和生成源码质量验收后再决定产品化或 round-trip reopen。
 - [ ] 继续参考 Tinymist 完成 on-enter、lint、resource drop 与文件选择导入，避免前端复制 Typst 语义。
 - [ ] 为 Import Content 增加真实 TeX parser/converter 与 Word/PowerPoint/Excel 二进制文件解析；未接入前对应格式必须明确 unavailable，不能用正则或纯文本冒充转换。

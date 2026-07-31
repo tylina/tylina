@@ -602,8 +602,8 @@ async function refreshApplicationMenu(): Promise<void> {
         onSaveWorkspaceAs: () => showRendererAction(
           APPLICATION_MENU_CHANNELS.saveWorkspaceAs
         ),
-        onTogglePrefixArea: () => showRendererAction(
-          EDITOR_COMMAND_CHANNELS.togglePrefixArea
+        onTogglePreambleArea: () => showRendererAction(
+          EDITOR_COMMAND_CHANNELS.togglePreambleArea
         ),
         onSetSplitView: (visible) => showRendererAction(
           APPLICATION_MENU_CHANNELS.setSplitView,

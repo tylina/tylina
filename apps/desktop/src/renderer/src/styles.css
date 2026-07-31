@@ -7,7 +7,7 @@
 @import './styles/chrome.css';
 @import './styles/document-preview.css';
 @import './styles/document-find.css';
-@import './styles/document-prefix.css';
+@import './styles/document-preamble.css';
 @import './styles/source-lens.css';
 @import './styles/document-context-chrome.css';
 @import './styles/content-import.css';

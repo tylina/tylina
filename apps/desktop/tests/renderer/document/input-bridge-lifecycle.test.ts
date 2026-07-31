@@ -52,7 +52,7 @@ describe('Document input bridge lifecycle', () => {
     expect(
       shouldRetainDocumentInputBridgePlacement({
         ...waitingForMapping,
-        activeEditingSurface: 'prefix'
+        activeEditingSurface: 'preamble'
       })
     ).toBe(false)
   })

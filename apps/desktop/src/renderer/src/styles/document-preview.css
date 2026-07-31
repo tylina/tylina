@@ -43,7 +43,7 @@
   flex-direction: column;
 }
 
-.documentSurface[data-slides-mode='true'] .documentPrefixArea {
+.documentSurface[data-slides-mode='true'] .documentPreambleArea {
   flex: none;
   max-height: 50%;
 }

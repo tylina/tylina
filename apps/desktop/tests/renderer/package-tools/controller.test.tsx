@@ -379,7 +379,7 @@ async function renderHarness(
       editorStateRef: stateRef,
       setEditorState: setState,
       sourceRepository: () => runtime!.repository,
-      restorePrefixFocus: () => undefined
+      restorePreambleFocus: () => undefined
     }
     const packagePrefix = usePackagePrefixController(shared)
     const fontPreamble = useFontPreambleController(shared)

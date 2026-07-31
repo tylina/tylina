@@ -404,7 +404,7 @@ async function readSlidesPageIndexWithFocusedDocument(client) {
         )
         const active = document.activeElement
         const sourceSurface = active instanceof Element
-          ? active.closest('.documentPrefixArea, .sourceLens')
+          ? active.closest('.documentPreambleArea, .sourceLens')
           : null
         const sourceSurfaceVisible =
           sourceSurface?.checkVisibility({ contentVisibilityAuto: true }) === true
@@ -429,7 +429,7 @@ async function readSlidesPageIndexWithFocusedDocument(client) {
         'textarea[data-testid="document-input-bridge"]'
       )]
       const sourceSurface = active instanceof Element
-        ? active.closest('.documentPrefixArea, .sourceLens')
+        ? active.closest('.documentPreambleArea, .sourceLens')
         : null
       return {
         activeTag: active?.tagName ?? null,

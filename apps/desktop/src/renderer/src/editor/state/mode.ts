@@ -42,18 +42,18 @@ export function activateSourceEditingSurface(state: EditorState): EditorState {
   }
 }
 
-export function activatePrefixEditingSurface(state: EditorState): EditorState {
+export function activatePreambleEditingSurface(state: EditorState): EditorState {
   if (state.mode !== 'document' && state.mode !== 'split') {
     return state
   }
 
-  if (state.activeEditingSurface === 'prefix') {
+  if (state.activeEditingSurface === 'preamble') {
     return state
   }
 
   return {
     ...clearDocumentInlineMarkupSourceProjection(state),
-    activeEditingSurface: 'prefix'
+    activeEditingSurface: 'preamble'
   }
 }
 

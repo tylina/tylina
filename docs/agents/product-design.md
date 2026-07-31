@@ -107,7 +107,8 @@ MCP 与 Skills 分类固定显示始终启用的 Tylina 文档工具，
 - Document: 默认写作面，只显示排版文档和极少量 chrome。
 - Split: 左侧 Monaco Source，右侧与 Document 完全相同的文档面。
 
-Source 不是单独的产品模式。源码编辑是 Split 左侧、source lens、文件开头的 Prefix Area 等明确 editing surface。这样既保留自由源码编辑，也避免把用户从文档直接抛进纯 IDE 页面。
+Source 不是单独的产品模式。源码编辑是 Split 左侧、source lens、文件开头的 Preamble Area 等
+明确 editing surface。这样既保留自由源码编辑，也避免把用户从文档直接抛进纯 IDE 页面。
 
 Document-only 与 Split 右侧必须共享同一套点击、输入、IME、方向键、selection、lens、错误和滚动行为。Split 只增加 Source 面板，不产生第二套 Document 实现。
 
@@ -120,15 +121,22 @@ Document-only 与 Split 右侧必须共享同一套点击、输入、IME、方�
    Enter 或对 provider-confirmed 非文本结构双击，都通过同一个 activation 打开 source lens。
    对已有 source-backed selection 再双击时，同样用该 exact selection 打开 Lens。
    普通未选文本的第一次双击仍只选择单词，不把正文强制升级为外层结构。
-3. 目标是不可见源码，就打开局部 Lens；只有完整落在文件开头连续 prefix 内的 Lens edit entry 改由 Prefix Area 持有。
-   Prefix 内仍可映射的 text caret 和 structure selection 保持正常 Document 交互，structure selection 仅在 Enter 进入源码编辑时切换到 Prefix。
+3. 目标是不可见源码，就打开局部 Lens；只有完整落在文件开头连续 prefix 内的 Lens edit entry
+   改由 Preamble Area 持有。Preamble 内仍可映射的 text caret 和 structure selection 保持正常
+   Document 交互，structure selection 仅在 Enter 进入源码编辑时切换到 Preamble。
 4. 范围太长、跨文件或需要自由源码操作时，进入 Split 并定位到对应 source range。
 
-Prefix Area 面向中文用户称为“前置源码区”；显式入口位于“显示 → 显示/隐藏前置源码区”，快捷键为 `Cmd/Ctrl+P`。
-若非空文档第一行从 offset 0 就是 visual/coarse content，显式入口或第一行 Up 先插入一条由本次 Prefix 会话拥有的临时 leading blank line，再打开 Prefix；
-未输入就退出时自动恢复原文，输入后则保留为普通 canonical source。不能凭“源码以空行开头”删除用户原本存在的空行，也不显示无法稳定编辑的零宽浮层。
+Preamble Area 面向中文用户称为“前导源码区”；
+显式入口位于“显示 → 显示/隐藏前导源码区”，
+快捷键为 `Cmd/Ctrl+P`。若非空文档第一行从 offset 0 就是 visual/coarse content，显式入口或
+第一行 Up 只在本次 Preamble local draft 中加入临时 leading line；未输入就退出时 canonical source
+和 history 始终不变。编辑期间持续编译完整 draft 并保留最近成功版本；
+正常离开只把最近成功版本
+作为一次 canonical transaction，当前失败版本自动丢弃，Escape 丢弃整个会话。
+不能凭“源码以空行开头”删除用户原本存在的空行，也不显示无法稳定编辑的零宽浮层。
 
-空文档或其它 Prefix-owned caret 输入 `#`、`$`、`@` 时，不弹出悬浮 Lens，而是保留所输入的触发符并自然进入前置源码区；数学触发仍保留成对 marker 与中间 caret。
+空文档或其它 Preamble-owned caret 输入 `#`、`$`、`@` 时，不弹出悬浮 Lens；触发字符与 selection
+先进入 Preamble local draft，数学触发仍保留成对 marker 与中间 caret。
 该行为来自 Lens source-edit entry 的统一 ownership 分流，不为单个字符建立 UI 特判。
 
 不能可靠完成时，应保留反馈并明确限制，不用假 caret、假 selection、常驻按钮或自动切模式伪装成可用。
@@ -137,14 +145,14 @@ Prefix Area 面向中文用户称为“前置源码区”；显式入口位于�
 例如 Heading、Bullet List、Numbered List、Term List、Paragraph Break、Line Break、Page Break、
 Strong Emphasis、Emphasis、Raw Text、Math、Label 与 Reference；
 不使用 Markdown 或其它编辑器的近似术语替代。
-Insert 命令只描述确定的 source insertion/包裹操作，并在 Document、Source、Lens 与 Prefix 上
+Insert 命令只描述确定的 source insertion/包裹操作，并在 Document、Source、Lens 与 Preamble 上
 复用同一份 exact range/replacement 计划；
 它不承担需要 Typst 语义判断的 toggle、结构修复或自动改写。
 「编辑 → 文档中的回车键」持久化普通 Document text caret 的 Enter 行为；
 默认 Enter 原子写入两个换行以开始新段落；
 Shift+Enter 写入一个 `\` 与随后换行组成的 Typst Line Break。
 用户可以把 Enter 改为一个换行；
-Source、Lens、Prefix 和 provider-owned progressive input 不受该偏好影响。
+Source、Lens、Preamble 和 provider-owned progressive input 不受该偏好影响。
 Document 的 `Cmd/Ctrl+Enter` 在当前行末使用同一偏好，
 `Shift+Cmd/Ctrl+Enter` 在行末固定插入一个换行；
 两者都作为一次 edit，并且不再承担 Page Break。
@@ -153,7 +161,7 @@ Page Break 位于新行“+”打开的 Quick Insert，
 「插入 → 复用本文内容…」直接打开当前 active Typst 文件的复用选择器；
 普通 Quick Insert 只显示一个「复用本文内容…」入口，
 未进入该入口时不查询候选，也不改变原有默认选中项。
-选择器在搜索框接管焦点前捕获 Document、Source、Lens 或 Prefix 的 exact insertion target。
+选择器在搜索框接管焦点前捕获 Document、Source、Lens 或 Preamble 的 exact insertion target。
 候选由 provider 从同 revision 的真实 Typst AST 得到，
 包括可见的独立函数调用，以及包含多个 positional content arguments 的可复用容器调用；
 定义、规则、导入、注释和普通行内样式不作为复用候选。
@@ -172,7 +180,7 @@ caret 后已有的文件尾换行等剩余范围继续保留。
 「编辑 → 查找」在 Document surface 打开紧凑的页内查找条，支持大小写开关、Enter/Shift+Enter、`Cmd/Ctrl+G` 与循环的上一个/下一个。
 候选从当前 Document interaction policy 允许的 canonical text 得到，只有经当前 Tinymist artifact 批量映射出 rendered boxes 的候选才计数和高亮；
 当前项使用更深的高亮并滚入视口。查找不改 canonical selection、source history 或文档内容，也不从 SVG text、DOM 顺序或 visible-text matching 反推 source。
-Source、Lens 与 Prefix 获焦时，`Cmd/Ctrl+F` 继续使用当前 Monaco editing surface 的原生查找。
+Source、Lens 与 Preamble 获焦时，`Cmd/Ctrl+F` 继续使用当前 Monaco editing surface 的原生查找。
 
 Help 菜单提供克制的内置 Typst 文档入口，包括新功能、快速开始、Typst 语法、工作区与文件、图像与资源、可视化工具和更多主题；下方单独保留产品级的鸣谢、更新日志、隐私条款、网站与反馈，其中前三项同样是内置文档；
 “网站”固定打开 `https://tylina.github.io/`，“反馈”固定打开 `https://github.com/tylina/tylina-issues`。文案随应用语言选择 English 或简体中文；
@@ -193,7 +201,7 @@ collapsed caret 位于同类 inline pair 的 content 末端时，再触发只把
 退出后紧接的普通文字仍显示为相邻正文；
 若 Typst 会把它重新吸收到前一个结构，provider 在同一 typing history 中补入非渲染边界，
 不能要求用户输入可见空格或打开源码修复。
-Document、Source、Lens 与 Prefix 复用同一 source command 计划并形成一次可撤销 edit。
+Document、Source、Lens 与 Preamble 复用同一 source command 计划并形成一次可撤销 edit。
 Raw Text 使用 `Cmd/Ctrl+R`，不得抢占已用于终端的 `Control+\``；
 面向用户的「显示」菜单不暴露 Reload 或 Developer Tools。
 
@@ -288,7 +296,8 @@ hover hit 也绑定同一 artifact，迟到结果不能迁移到新位置。
 菜单、Import Content 和视觉公式都能修改它，并默认使用 Tylax 生成原生 Typst。
 应用菜单保留完整的解释性名称，并将 Tylax 排在 MiTeX 前；工具 panel 使用带可访问名称的紧凑下拉框，不重复显示「公式转换」label，选项仅写作 `Tylax` 与 `MiTeX`。
 
-「插入 → 数学 → 可视化公式」打开按需 MathLive 工具，打开时固定当前 Document、Source 或 Prefix caret/selection，提供行内/块级选择、
+「插入 → 数学 → 可视化公式」打开按需 MathLive 工具，打开时固定当前 Document、Source 或
+Preamble caret/selection，提供行内/块级选择、
 可同步修改的 MathLive 与 LaTeX source，以及真实 Typst 编译预览和生成源码。MiTeX 模式由 provider 在 exact insertion scope 复用可见绑定，缺失时使用局部 import；
 Tylax 模式生成原生 Typst math。只有最新公式对应的 provider plan 编译成功且 target snapshot 未变化时才允许插入，确认形成一次 canonical source transaction；
 modal、MathLive state 和 preview 都不是文档状态。
@@ -332,7 +341,8 @@ typed graph 单向确定性生成普通 Mermaid source。任意手写或既有 M
 内容文字、函数名或渲染结果都不能被用来猜测 Mermaid。插入和更新都固定 exact source snapshot，通过一次 canonical source transaction 完成；
 源自旧 revision 的预览或结构检查不能落地。
 
-「插入 → 快速插入」或 `Cmd/Ctrl+Shift+I` 打开锚定当前 Document、Source、Prefix 或 Lens caret/selection 的紧凑可搜索 popover，空段落 `+` 复用同一个面板。
+「插入 → 快速插入」或 `Cmd/Ctrl+Shift+I` 打开锚定当前 Document、Source、Preamble 或 Lens
+caret/selection 的紧凑可搜索 popover，空段落 `+` 复用同一个面板。
 它像 Lens 一样先放在当前输入行正下方，空间不足时翻到正上方，水平限制在 viewport 内，不能覆盖触发它的输入行；打开时按自然内容和可用空间一次确定并锁定本次会话的宽高，空间不足时让列表内部滚动，搜索过滤不能让外框反复缩小或漂移。
 如果当前 focus 不是可用的输入 target，popover 使用稳定的 viewport fallback；
 `body`、document root 或覆盖整个 viewport 的容器不能冒充 caret anchor，把面板推到视野外。
@@ -365,7 +375,7 @@ provider 负责在真实 semantic prefix 生成 import/setup plan，modal 展示
 以及 default cosmos 提供的 emph、quote、note、tip、important、warning、caution 和 remark block。
 选择环境后，provider 在 exact workspace 中真实编译探测该环境对应的 binding；
 不能用 `theorem` 的可用性代替其它环境，也不能由 renderer 拼接函数名或源码。
-binding 已存在时，为当前捕获的 Document、Source、Prefix 或 Lens target 规划所选环境；
+binding 已存在时，为当前捕获的 Document、Source、Preamble 或 Lens target 规划所选环境；
 binding 不存在时，额外展示 Theorion 的 simple、fancy、rainbow 与 clouds 四种配置及真实编译预览。
 确认后把固定版本 import、所选配置、`show-theorion` 与所选环境调用放在同一个 source plan 中，
 一次 Undo 同时撤销 bootstrap 与环境。
@@ -415,7 +425,8 @@ Quick Insert 把定理环境、字体设置与 Package Preamble 放在「可视�
 
 「显示 → 幻灯片模式」与右上角的投影幕按钮控制同一个开关，默认关闭；它只改变 Document 的分页呈现，不进入 Presenter，也不替换 Document 编辑面。
 开启后，Document 或 Split 右侧一次只显示一个真实物理页面，并在剩余空间内按页面宽高比完整自适应；画布使用中性浅灰，页面没有 fill 时以白纸呈现，并使用轻量纸张投影。
-Prefix Area 最多占 Document 可用高度的一半，内容更长时在 Prefix 内垂直滚动，幻灯片区域始终保留至少一半高度。底部只保留紧凑的上一页、页码跳转和下一页控制条。
+Preamble Area 最多占 Document 可用高度的一半，内容更长时在 Preamble 内垂直滚动，
+幻灯片区域始终保留至少一半高度。底部只保留紧凑的上一页、页码跳转和下一页控制条。
 只有控制条持有焦点时，左右/上下、Page Up/Down、Space、Enter、Home、End 与 G 使用 Presenter 的翻页语义；
 正文持有焦点时继续执行完整 Document caret、selection、输入、IME、Lens 和 pointer 编辑语义。Document 或 Source 的真实反馈移动到另一物理页时，当前页随之切换；
 用户只通过控制条翻页时，未变化的旧反馈不能立即把页面拉回。
@@ -424,7 +435,8 @@ Caret 必须清晰但不突兀。默认从实色开始，短暂停留后连续�
 新的 source-backed feedback 立即从实色重新开始，不能用实色与透明的离散交替模拟闪烁。
 等待新 compile/mapping 时保留 last-known caret 的连续视觉反馈，新位置返回后才替换或移动；
 旧位置不能参与 hit test、navigation、target classification 或工具锚定。
-「显示 → 平滑光标动画」默认开启并持久化，控制 Document、Source、Lens 与 Prefix 的 caret 位移过渡；
+「显示 → 平滑光标动画」默认开启并持久化，控制 Document、Source、Lens 与 Preamble 的 caret
+位移过渡；
 关闭时直接移动，系统请求减少动态效果时同时停用位移与闪烁动画。
 颜色应根据背景保持对比，深色内容上可变亮，浅色内容上保持深色。
 Caret 可以随背景反色，但中英文字形边界和复杂背景上，整条笔画仍须连续。
@@ -466,6 +478,9 @@ Lens 是贴近当前范围的临时源码编辑面，不是 modal、属性检查
 - 宽高随内容增长。短内容保持单行和短宽；多行内容尽量利用可视空间，达到最大高度后才出现内部滚动。
 - Lens 不覆盖正在编辑的 selection；必要时在上、下候选区继续移动。
 - 用户可以临时拖动 lens，位置只属于当前会话。
+- 四个角都可直接拖动并同时改变宽高；拖动时保持对角位置固定，
+  最小尺寸与最大范围都夹取在
+  当前 Document 可见区域内。手动尺寸只属于当前 Lens 会话。
 
 视觉原则:
 
@@ -559,7 +574,7 @@ Visual Diff 禁用并锁定 Source Diff，不能从 SVG、DOM 或可见文字猜
 用户明确点击 Restore 才修改 canonical source。
 短时输入合并为可阅读的一次版本，不把每个字符做成时间线节点；
 切换 Main 或 active file 不产生版本，正文无变化时不显示空版本。
-恢复成功后保留窗口并明确提示仍可 Undo；正在输入 IME、编辑 Lens 或 Prefix 时禁用恢复。
+恢复成功后保留窗口并明确提示仍可 Undo；正在输入 IME、编辑 Lens 或 Preamble 时禁用恢复。
 历史只存在 Tylina app data，不能在真实项目中写 `.tylina` 一类 metadata，
 也不复制 binary resource 或未打开文件。
 帮助文档与普通 workspace 一样编辑、自动保存和记录版本；
@@ -833,13 +848,19 @@ Tinymist、Typesetter 和 Hilbert 证明 Typst 写作还需要一组高价值工
 - document summary: page/word/character、fonts、resources 与 compile inputs；
 - font browser: 搜索、复制 Typst family name、生成 `#set text`；
 - Source/workspace find+replace 与 Document find；Files 已有的名称/内容过滤保持轻量导航职责；
-- 图片可在 Document、Source 或 Prefix 的当前 caret/selection 通过 `Cmd/Ctrl+V` 粘贴，或从“插入 → 图像”粘贴剪贴板图片、选择本地图片；
-  入口共享同一插入事务，默认保存到 workspace `assets/` 并插入相对路径。resource drop 与数据/字体文件选择导入继续作为同一工具族扩展；
+- 图片可在 Document 或 Source 的当前 caret/selection 通过 `Cmd/Ctrl+V` 粘贴，或从
+  “插入 → 图像”粘贴剪贴板图片、选择本地图片；入口共享同一插入事务，
+  默认保存到 workspace
+  `assets/` 并插入相对路径。Preamble local draft 尚未拥有可撤销的 source/resource 联合事务，
+  因此图片入口要求先完成当前 Preamble 会话；resource drop 与数据/字体文件选择导入继续作为
+  同一工具族扩展；
 - Copy/Cut 保留 exact Typst source 并附带 Tylina MIME；
   Document Paste 默认无损保留 Typst/Markdown/代码纯文本，只在富文本→Markdown fidelity 为 lossless 时转换浏览器或 Office 内容。
   Word/PowerPoint 正文只使用语义 HTML，Excel 单元格区域只使用 HTML table，缺失可保留语义时回退 exact `text/plain`；
   其它系统富文本表示不采集、不转换，也不进入 Import Content。Office 公式优先使用独立的 Presentation MathML。
-  Source、Prefix 与 Lens 的普通 Paste 永远是 plain source。Edit 菜单同时提供 plain text、rich text → Typst 与 Markdown → Typst 三种明确入口；
+  Source、Preamble 与 Lens 的普通 Paste 永远是 plain source。Edit 菜单同时提供 plain text、
+  rich text → Typst 与 Markdown → Typst 三种明确入口；Preamble 中显式富文本转换只写 local draft，
+  可下载图片保留 alt text 或跳过，不创建 workspace resource；
   VS Code/Monaco 的 clipboard metadata 优先于其着色 HTML。
   Rich HTML 的标准 MathML TeX annotation、Office Presentation MathML 与 cmarker math 节点遵循同一个全局 MiTeX/Tylax 转换偏好；
   只有视觉 KaTeX DOM、无语义的样式布局或其它缺失等价项的内容必须明确降级或拒绝。HTML 中可下载的图片保存到 workspace `assets/` 并改写为相对路径，单张失败只保留 alt text 或跳过，不取消其余内容。
@@ -859,11 +880,14 @@ Tinymist、Typesetter 和 Hilbert 证明 Typst 写作还需要一组高价值工
   中央 Source 工具栏右侧单独选择当前 tab 的 Auto、Plain、Markdown、Typst、HTML、TeX 或 MathML format；
   所有格式始终可选，选中后再由对应 parser 解释当前 raw Source，无法转换或编译时在 Preview 显示错误并禁用 Insert。
   Auto 显示 provider 当前识别结果，format 下拉使用稳定宽度，切换时不推动工具栏，且切换 format 不偷换 raw representation。
-  工具打开时固定捕获 Document、Source 或 Prefix 当前 caret/selection，之后 modal 获焦不使 Insert 失效。
+  工具打开时固定捕获 Document、Source 或 Preamble 当前 caret/selection，之后 modal 获焦不使
+  Insert 失效。Preamble 的无资源结果只写 local draft；
+  带资源的结果不得绕过 Preamble 会话提交；
   右侧结果区左侧为默认打开的 Preview，右侧为 Source，两者切换显示且不同时挤出第三个内容栏；
   默认 Preview 把候选投影到原 workspace，也可勾选 Blank document 只替换临时 preview workspace 的 target file，不能改变最终插入位置或内容。
   编译失败时显示错误并禁用 Insert。导入和 paste 共用转换、全局公式转换偏好、图片下载、stale rejection 与原子 source/resource transaction；
-- Import Content 打开时如果没有 Document caret/selection，也没有有效的 Source/Prefix caret/selection，则默认把插入点固定在主文件末尾；
+- Import Content 打开时如果没有 Document caret/selection，也没有有效的 Source/Preamble
+  caret/selection，则默认把插入点固定在主文件末尾；
   这是 EOF 处的零长度插入，不替换原文件内容，并继续使用打开时捕获的 source/revision 拒绝过期提交；
 - package 浏览、文档、安装与本地 package 管理；
 - profiling、lint、format 与可解释的 performance report；
@@ -900,7 +924,8 @@ Nodes 明确回答源码中的结构与顺序，不把页面几何、SVG DOM 或
 没有可靠 mapping 时仍可按 exact range 导航。
 同一 animation frame 内的 node hover 只解析最后一个 range；同 artifact、revision、generation 和 exact range 的
 成功或空 mapping 都可以复用。离开侧栏恢复当前节点时不能重复请求 provider，迟到 hover 也不能覆盖恢复结果。
-点击 direct 主文档节点把 input ownership 交还 Document；leading invisible 进入 Prefix，真实 coarse target 进入 Lens；
+点击 direct 主文档节点把 input ownership 交还 Document；leading invisible 进入 Preamble，
+真实 coarse target 进入 Lens；
 其它 invisible、无可靠几何或跨文件结果进入 Split Source。
 Document 选区按同 file/revision 的 exact range 或最深 containing range 反向同步 Nodes；
 节点层级路径可以选择任意 outer parent，并自动展开到当前节点。
@@ -962,7 +987,7 @@ Node box 使用均匀的细边界与轻底色，不能用左侧粗强调线伪�
 在 provider 能消除页面多重映射与非线性布局歧义前，不提供直接按 page-space 拖动文档块。
 
 字符 Symbol Picker 是独立插入工具，不属于侧栏 Nodes；从 Insert 菜单或 `Shift+Cmd/Ctrl+P` 打开，
-作为 non-modal 小浮框保持并写入当前 Document、Source、Prefix 或 Lens caret/selection，
+作为 non-modal 小浮框保持并写入当前 Document、Source、Preamble 或 Lens caret/selection，
 markup 插入使用无可见间距的 `#sym.name;`。Sidebar 的 Outline 导航使用 `DocumentSymbol.range`
 对应的完整定义/结构范围；`selectionRange` 只标识名称 token，供 Source/Lens 的 Tinymist rename 使用，
 不能作为 Document selection 映射后把所有引用输出一起高亮。
