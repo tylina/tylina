@@ -8,20 +8,22 @@ const desktopPackagePath = fileURLToPath(
 )
 
 describe('desktop development startup', () => {
-  test('builds the release sidecar before electron-vite can open a window', () => {
+  test('builds the release sidecar with bounded jobs before opening a window', () => {
     const scripts = readDesktopScripts()
 
     expect(scripts.predev).toBe(
-      'pnpm --dir ../.. prepare:tinymist && cargo build --locked --release -p tylina-tinymist'
+      'pnpm --dir ../.. prepare:tinymist && ' +
+      'cargo build --locked --release --jobs 2 -p tylina-tinymist'
     )
     expect(scripts.dev).toBe('electron-vite dev')
   })
 
-  test('builds the debug sidecar before starting Rust debug mode', () => {
+  test('builds the debug sidecar with bounded jobs before Rust debug mode', () => {
     const scripts = readDesktopScripts()
 
     expect(scripts['predev:rust-debug']).toBe(
-      'pnpm --dir ../.. prepare:tinymist && cargo build --locked -p tylina-tinymist'
+      'pnpm --dir ../.. prepare:tinymist && ' +
+      'cargo build --locked --jobs 2 -p tylina-tinymist'
     )
     expect(scripts['dev:rust-debug']).toContain('electron-vite dev')
   })

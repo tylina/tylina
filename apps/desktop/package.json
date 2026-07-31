@@ -12,9 +12,9 @@
   "type": "module",
   "main": "out/main/index.js",
   "scripts": {
-    "predev": "pnpm --dir ../.. prepare:tinymist && cargo build --locked --release -p tylina-tinymist",
+    "predev": "pnpm --dir ../.. prepare:tinymist && cargo build --locked --release --jobs 2 -p tylina-tinymist",
     "dev": "electron-vite dev",
-    "predev:rust-debug": "pnpm --dir ../.. prepare:tinymist && cargo build --locked -p tylina-tinymist",
+    "predev:rust-debug": "pnpm --dir ../.. prepare:tinymist && cargo build --locked --jobs 2 -p tylina-tinymist",
     "dev:rust-debug": "cross-env TYLINA_TINYMIST_PROFILE=debug electron-vite dev",
     "prebuild": "pnpm --dir ../.. prepare:tinymist",
     "build": "tsc --noEmit && electron-vite build",

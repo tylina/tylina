@@ -535,6 +535,7 @@ composition patch 保留原 projection identity。
 慢编译时 input bridge 与当前 editing surface 不能被卸载。
 
 开发模式默认使用 release sidecar，以免 Rust debug 性能掩盖真实交互；
+`predev` 的 Cargo 构建限制为两个并行 job，避免 sidecar 重编译占满开发机 CPU；
 需要调试 Rust 时使用显式 debug 命令。性能报告必须注明 profile。
 
 仓库根目录的 `benchmarks/` 是性能测量边界：
