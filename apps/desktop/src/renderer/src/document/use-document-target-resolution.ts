@@ -2,8 +2,7 @@ import { useRef } from 'react'
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
 import {
   encodeDocumentLiteralInput,
-  type DocumentTarget,
-  type DocumentVisualTarget
+  type DocumentTarget
 } from '@tylina/document-intelligence'
 
 import type { TylinaApi } from '../../../shared/document-intelligence'
@@ -24,7 +23,6 @@ import {
   createDocumentTargetMoveIntent,
   createDocumentTargetMoveWorkspace,
   createEditorCompileRequestKey,
-  restoreDocumentInlineMarkupTarget,
   type DocumentArrowDirection,
   type DocumentDeletionGranularity,
   type DocumentDeletionDirection,
@@ -41,6 +39,7 @@ import { createDocumentDeletionResolver } from './document-deletion-resolution'
 import {
   createDocumentVisualNavigationPreference,
   createDocumentVisualNavigationRequest,
+  resolveDocumentVisualNavigationResult,
   type DocumentVisualNavigationRequest
 } from './document-visual-navigation'
 import type { DocumentRenderedPositionPreference } from './use-rendered-source-feedback'
@@ -497,9 +496,17 @@ export function useDocumentTargetResolution({
     const { request, request: { workspace }, previousRange } = visualRequest
     const requestKey = createEditorCompileRequestKey(editorStateRef.current)
 
-    void documentIntelligence
-      .documentTargetForVisualNavigation(request)
-      .then((result) => {
+    void resolveDocumentVisualNavigationResult({
+      state: editorStateRef.current,
+      visualRequest,
+      direction,
+      preference: visualPositionPreferenceRef.current,
+      granularity,
+      extendSelection: false,
+      query: (nextRequest) =>
+        documentIntelligence.documentTargetForVisualNavigation(nextRequest)
+    })
+      .then((resolution) => {
         if (cancelDocumentCommandForSourceLens(onSettled)) return
         const currentState = editorStateRef.current
         if (!canApplyDocumentTargetMoveResolution(currentState, {
@@ -511,12 +518,7 @@ export function useDocumentTargetResolution({
           onSettled?.()
           return
         }
-        const canonicalResult = restoreVisualNavigationResult(
-          visualRequest,
-          currentState,
-          result
-        )
-        if (!canonicalResult) {
+        if (!resolution) {
           resolveDocumentSemanticTargetMove(
             currentState,
             direction,
@@ -525,6 +527,7 @@ export function useDocumentTargetResolution({
           )
           return
         }
+        const canonicalResult = resolution.result
         if (openDocumentPrefixForMove?.(
           canonicalResult.target.range,
           canonicalResult.target
@@ -547,7 +550,7 @@ export function useDocumentTargetResolution({
             visualPositionPreferenceRef.current =
               createDocumentVisualNavigationPreference({
                 state: nextState,
-                workspace,
+                workspace: resolution.workspace,
                 result: canonicalResult
               })
           }
@@ -638,9 +641,17 @@ export function useDocumentTargetResolution({
     const { request, request: { workspace }, previousRange } = visualRequest
     const requestKey = createEditorCompileRequestKey(editorStateRef.current)
 
-    void documentIntelligence
-      .documentTargetForVisualNavigation(request)
-      .then((result) => {
+    void resolveDocumentVisualNavigationResult({
+      state: editorStateRef.current,
+      visualRequest,
+      direction,
+      preference: visualPositionPreferenceRef.current,
+      granularity,
+      extendSelection: true,
+      query: (nextRequest) =>
+        documentIntelligence.documentTargetForVisualNavigation(nextRequest)
+    })
+      .then((resolution) => {
         if (cancelDocumentCommandForSourceLens(onSettled)) return
         const currentState = editorStateRef.current
         if (!canApplyDocumentTargetMoveResolution(currentState, {
@@ -652,12 +663,7 @@ export function useDocumentTargetResolution({
           onSettled()
           return
         }
-        const canonicalResult = restoreVisualNavigationResult(
-          visualRequest,
-          currentState,
-          result
-        )
-        if (!canonicalResult) {
+        if (!resolution) {
           resolveDocumentSemanticSelectionMove(
             currentState,
             direction,
@@ -666,6 +672,7 @@ export function useDocumentTargetResolution({
           )
           return
         }
+        const canonicalResult = resolution.result
 
         onDocumentTargetResolved?.(canonicalResult.target)
         updateEditorStateSynchronously((currentState) => {
@@ -678,7 +685,7 @@ export function useDocumentTargetResolution({
             visualPositionPreferenceRef.current =
               createDocumentVisualNavigationPreference({
                 state: nextState,
-                workspace,
+                workspace: resolution.workspace,
                 result: canonicalResult
               })
           }
@@ -945,21 +952,4 @@ export function useDocumentTargetResolution({
     toggleDocumentInlineStyle,
     resolveLabelAttachTrigger
   }
-}
-
-function restoreVisualNavigationResult(
-  request: DocumentVisualNavigationRequest,
-  state: EditorState,
-  result: DocumentVisualTarget | null
-): DocumentVisualTarget | null {
-  if (!result || !request.projection) return result
-  const canonicalSource =
-    state.workspace.files[request.projection.filePath]?.contents
-  if (canonicalSource === undefined) return null
-  const target = restoreDocumentInlineMarkupTarget({
-    projection: request.projection,
-    canonicalSource,
-    target: result.target
-  })
-  return target ? { ...result, target } : null
 }

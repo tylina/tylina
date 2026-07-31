@@ -136,6 +136,7 @@ describe('workspace sidebar model hook', () => {
       isCollapsed,
       locale: 'en',
       documentFileNavigationPolicy,
+      activeRecentEntryKind: 'workspace',
       activeWorkspaceHasUnsavedChanges
     })
     return null

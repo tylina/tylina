@@ -504,7 +504,10 @@ Workspaces:
 
 - 最近项显示名称、路径和当前 main 文档的轻量摘要；workspace 也持久化该摘要，使搜索可以按工作区内容描述命中。
 - 行本身就是打开入口，不再放一个“打开”按钮。
-- 当前项不可重复打开，避免重入 loading。
+- recent identity 必须包含 kind；单 `.typ` 文件与其父目录 workspace 即使共享 runtime root，
+  仍是两个可分别打开的 session。
+- 当前项不可重复打开，避免重入 loading；打开 workspace 后立即进入 Files，
+  没有 main 时用 workspace empty surface 替换旧 Draft 或单文件 preview。
 - 删除 Draft 表示删除 Tylina 持久化草稿，需要明确确认；移除文件或 workspace 只从 Recents 删除，不碰用户磁盘。
 - 列表末尾保留无边框、默认空白的操作位；鼠标靠近后在中间显示新建 Draft 和统一打开文件/文件夹图标。
 

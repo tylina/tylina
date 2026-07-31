@@ -351,6 +351,32 @@ pub(crate) fn document_inline_markup_ranges(
     })
 }
 
+pub(super) fn document_inline_markup_leaf_is_transparent(leaf: &LinkedNode) -> bool {
+    if !matches!(
+        leaf.kind(),
+        SyntaxKind::Star | SyntaxKind::Underscore | SyntaxKind::RawDelim | SyntaxKind::RawTrimmed
+    ) {
+        return false;
+    }
+
+    let leaf_range = leaf.range();
+    let mut ancestor = leaf.parent().cloned();
+    while let Some(node) = ancestor {
+        if let Some(markup) = document_inline_markup_ranges(&node) {
+            return match leaf.kind() {
+                SyntaxKind::RawTrimmed => {
+                    markup.kind == DocumentInlineMarkupKind::Raw
+                        && markup.content.start <= leaf_range.start
+                        && leaf_range.end <= markup.content.end
+                }
+                _ => leaf_range == markup.opening || leaf_range == markup.closing,
+            };
+        }
+        ancestor = node.parent().cloned();
+    }
+    false
+}
+
 fn document_inline_markup_node_for_selection<'a>(
     node: &LinkedNode<'a>,
     selected_range: &Range<usize>,
@@ -449,4 +475,36 @@ fn document_inline_markup_text_entry_node_at_offset<'a>(
     }
 
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_inline_raw_trimmed_text_is_visual_navigation_transparent() {
+        for (text, expected) in [("`alpha\nbeta`", true), ("```\nalpha\nbeta\n```", false)] {
+            let source = Source::detached(text);
+            let root = LinkedNode::new(source.root());
+            let leaf = find_first_node_with_kind(&root, SyntaxKind::RawTrimmed)
+                .expect("raw fixture should contain trimmed text");
+
+            assert_eq!(
+                document_inline_markup_leaf_is_transparent(&leaf),
+                expected,
+                "{text:?}"
+            );
+        }
+    }
+
+    fn find_first_node_with_kind<'a>(
+        node: &LinkedNode<'a>,
+        kind: SyntaxKind,
+    ) -> Option<LinkedNode<'a>> {
+        if node.kind() == kind {
+            return Some(node.clone());
+        }
+        node.children()
+            .find_map(|child| find_first_node_with_kind(&child, kind))
+    }
 }

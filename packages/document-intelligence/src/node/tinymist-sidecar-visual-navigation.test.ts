@@ -56,6 +56,63 @@ describe('Tinymist sidecar visual navigation', () => {
       expect(result?.position.y).toBeGreaterThan(origin!.y)
       expect(result?.preferredX).toBe(origin!.x)
 
+      for (const inlineMarkup of ['*bravo*', '\\**bravo*\\*']) {
+        const multilineSource =
+          '#set page(width: 150pt, height: 220pt, margin: 12pt)\n' +
+          '#set text(size: 12pt)\n' +
+          'Alpha\n' +
+          `${inlineMarkup}\n` +
+          'charlie\n' +
+          'delta\n' +
+          'echo\n' +
+          'foxtrot\n' +
+          'golf\n' +
+          'hotel.\n'
+        const multilineStart = multilineSource.indexOf('Alpha') + 2
+        const inlineMarkupStart = multilineSource.indexOf(inlineMarkup)
+        const inlineMarkupEnd = inlineMarkupStart + inlineMarkup.length
+        const multilineWorkspace = createWorkspaceState({
+          rootPath: '/workspace',
+          mainFilePath,
+          files: { [mainFilePath]: multilineSource }
+        })
+        const [multilineOrigin] = await client.renderedPositionsForSourceOffset({
+          workspace: multilineWorkspace,
+          filePath: mainFilePath,
+          offset: multilineStart
+        })
+        expect(multilineOrigin).toBeDefined()
+        const multilineDown = await client.documentTargetForVisualNavigation({
+          workspace: multilineWorkspace,
+          filePath: mainFilePath,
+          offset: multilineStart,
+          direction: 'down',
+          granularity: 'character',
+          origin: multilineOrigin,
+          preferredX: multilineOrigin!.x,
+          allowedFilePaths: [mainFilePath]
+        })
+
+        expect(multilineDown?.target.kind).toBe('text')
+        expect(multilineDown?.target.range.start.offset).toBeGreaterThan(inlineMarkupEnd)
+        expect(multilineDown?.position.y).toBeGreaterThan(multilineOrigin!.y)
+
+        const multilineUp = await client.documentTargetForVisualNavigation({
+          workspace: multilineWorkspace,
+          filePath: mainFilePath,
+          offset: multilineDown!.target.range.start.offset,
+          direction: 'up',
+          granularity: 'character',
+          origin: multilineDown!.position,
+          preferredX: multilineOrigin!.x,
+          allowedFilePaths: [mainFilePath]
+        })
+
+        expect(multilineUp?.target.kind).toBe('text')
+        expect(multilineUp?.target.range.start.offset).toBeLessThan(inlineMarkupStart)
+        expect(multilineUp?.position.y).toBeLessThan(multilineDown!.position.y)
+      }
+
       const guardedSource = '#set page(width: 260pt, height: 260pt, margin: 12pt)\n' +
         'First visible line.\n' +
         '#set text(size: 18pt)\n' +

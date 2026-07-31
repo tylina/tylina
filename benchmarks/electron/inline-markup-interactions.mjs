@@ -18,6 +18,11 @@ const ARROW_RIGHT_KEY = {
   code: 'ArrowRight',
   windowsVirtualKeyCode: 39
 }
+const ARROW_LEFT_KEY = {
+  key: 'ArrowLeft',
+  code: 'ArrowLeft',
+  windowsVirtualKeyCode: 37
+}
 const BACKSPACE_KEY = {
   key: 'Backspace',
   code: 'Backspace',
@@ -139,6 +144,12 @@ export async function verifyInlineMarkupBoundaryCycle(
   const retypeState = await readActionState(client, retypeBase.eventCount)
   assertCollapsedAction('closing marker retype', retypeState)
 
+  const nestedOpeningCaret = await verifyNestedOpeningMarkerCaret(client, {
+    source,
+    workspaceRootPath,
+    mainFilePath
+  })
+
   await focusFixtureEditTarget(client, {
     markerOffset: initialMarkerOffset,
     markerLength: initialMarkerLength,
@@ -155,7 +166,54 @@ export async function verifyInlineMarkupBoundaryCycle(
       deletion.finalRevision - deletion.baseRevision,
     retypeRevisionDelta:
       retypeState.finalRevision - retypeBase.sourceRevision,
-    visibleCaret
+    visibleCaret,
+    nestedOpeningCaret
+  }
+}
+
+async function verifyNestedOpeningMarkerCaret(
+  client,
+  { source, workspaceRootPath, mainFilePath }
+) {
+  const content = 'Block 关键词：'
+  const contentStart = uniqueSourceOffset(source, content)
+  const openingOffset = contentStart - 1
+  if (source[openingOffset] !== '*') {
+    throw new Error('Inline-markup fixture has no nested strong opening marker')
+  }
+
+  await focusFixtureEditTarget(client, {
+    markerOffset: contentStart,
+    markerLength: content.length,
+    workspaceRootPath,
+    mainFilePath,
+    source
+  })
+  await verifyCompileInputVariant(client, 'inline-markup-source')
+  const contentCaret = await waitForVisibleDocumentCaret(client)
+  const boundaryBase = await readLatestEditorState(client)
+
+  await dispatchKey(client, ARROW_LEFT_KEY)
+  await waitForCollapsedCaret(client, contentStart)
+  await dispatchKey(client, ARROW_LEFT_KEY)
+  await waitForCollapsedCaret(client, openingOffset)
+  await verifyCompileInputVariant(client, 'inline-markup-source')
+  const markerCaret = await waitForVisibleDocumentCaret(client)
+  const boundaryState = await readActionState(client, boundaryBase.eventCount)
+  assertCollapsedAction('nested opening marker Left', boundaryState)
+
+  if (markerCaret.height > contentCaret.height * 1.5) {
+    throw new Error(
+      'Nested opening marker caret inherited outer block geometry: ' +
+      JSON.stringify({ contentCaret, markerCaret })
+    )
+  }
+
+  return {
+    contentOffset: contentStart,
+    markerOffset: openingOffset,
+    contentCaretHeight: contentCaret.height,
+    markerCaretHeight: markerCaret.height
   }
 }
 

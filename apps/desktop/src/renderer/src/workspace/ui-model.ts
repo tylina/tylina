@@ -97,6 +97,7 @@ export function createWorkspaceSidebarModel({
   workspaces,
   browsingWorkspace,
   activeWorkspaceRootPath,
+  activeRecentEntryKind,
   activeFilePath,
   recentEntries,
   workspaceFolderPaths,
@@ -108,6 +109,7 @@ export function createWorkspaceSidebarModel({
   workspaces: WorkspaceState[]
   browsingWorkspace?: PersistedWorkspaceRecord | null
   activeWorkspaceRootPath?: string
+  activeRecentEntryKind?: PersistedRecentEntry['kind']
   activeFilePath?: string
   recentEntries?: PersistedRecentEntry[]
   workspaceFolderPaths?: string[]
@@ -170,6 +172,7 @@ export function createWorkspaceSidebarModel({
       sourceWorkspaces: workspaces,
       workspaces: sidebarWorkspaces,
       activeRootPath,
+      activeRecentEntryKind,
       locale
     }),
     workspaces: sidebarWorkspaces
@@ -469,12 +472,14 @@ function createWorkspaceSidebarRecentEntries({
   sourceWorkspaces,
   workspaces,
   activeRootPath,
+  activeRecentEntryKind,
   locale
 }: {
   recentEntries: PersistedRecentEntry[] | undefined
   sourceWorkspaces: WorkspaceState[]
   workspaces: WorkspaceSidebarWorkspace[]
   activeRootPath: string | undefined
+  activeRecentEntryKind: PersistedRecentEntry['kind'] | undefined
   locale: string
 }): WorkspaceSidebarRecentEntry[] {
   const usesPersistedRecentEntries = recentEntries !== undefined
@@ -488,7 +493,17 @@ function createWorkspaceSidebarRecentEntries({
         updatedAt: 0
       }))
 
-  const activeMainFilePath = workspaces.find((workspace) => workspace.isActive)?.mainFilePath
+  const activeWorkspace = workspaces.find((workspace) => workspace.isActive)
+  const activeMainFilePath = activeWorkspace?.mainFilePath
+  const resolvedActiveRecentEntryKind =
+    activeRecentEntryKind ??
+    (
+      usesPersistedRecentEntries
+        ? undefined
+        : activeWorkspace?.kind === 'untitled'
+          ? 'untitled'
+          : 'workspace'
+    )
   const entries = sourceEntries.map((entry) =>
     createWorkspaceSidebarRecentEntry({
       entry,
@@ -499,10 +514,12 @@ function createWorkspaceSidebarRecentEntries({
           entry,
           workspaces: sourceWorkspaces
         }),
-        isActive: isPersistedRecentEntryActive(entry, {
-          rootPath: activeRootPath,
-          mainFilePath: activeMainFilePath
-      }),
+        isActive: resolvedActiveRecentEntryKind !== undefined &&
+          isPersistedRecentEntryActive(entry, {
+            kind: resolvedActiveRecentEntryKind,
+            rootPath: activeRootPath,
+            mainFilePath: activeMainFilePath
+          }),
       locale
     })
   )

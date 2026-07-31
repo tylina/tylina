@@ -72,7 +72,10 @@ describe('workspace persistence service', () => {
     try {
       await service.saveSession(sessionFixture)
 
-      await expect(service.loadSession()).resolves.toEqual(sessionFixture)
+      await expect(service.loadSession()).resolves.toEqual({
+        ...sessionFixture,
+        currentRecentEntryKind: 'untitled'
+      })
       await expect(readFile(settingsFilePath, 'utf8')).resolves.toContain('"mode": "split"')
       await expect(readFile(recentFilePath, 'utf8')).resolves.toContain(draftMainFilePath)
       await expect(readFile(join(draftsDirPath, draftId, 'main.typ'), 'utf8')).resolves.toBe(
@@ -937,7 +940,10 @@ describe('workspace persistence service', () => {
       const metadata = await readFile(join(draftsDirPath, draftId, 'metadata.json'), 'utf8')
       expect(metadata).toContain('"label": "论文草稿"')
       expect(metadata).toContain('"title": "论文草稿"')
-      await expect(service.loadSession()).resolves.toEqual(titledSession)
+      await expect(service.loadSession()).resolves.toEqual({
+        ...titledSession,
+        currentRecentEntryKind: 'untitled'
+      })
     } finally {
       await rm(dir, { recursive: true, force: true })
     }

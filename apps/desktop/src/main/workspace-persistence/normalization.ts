@@ -130,6 +130,10 @@ export function normalizeWorkspaceSessionSaveRequest(
     ) ?? session.workspaces[0]
   const entry = currentWorkspace
     ? session.recentEntries.find((candidate) =>
+        (
+          !session.currentRecentEntryKind ||
+          candidate.kind === session.currentRecentEntryKind
+        ) &&
         isRecentEntryForWorkspace(candidate, currentWorkspace)
       )
     : null
@@ -214,6 +218,7 @@ export function normalizePersistedWorkspaceSession(
     updatedAt: asFiniteNumber(value.updatedAt) ?? Date.now(),
     sidebarCollapsed: typeof value.sidebarCollapsed === 'boolean' ? value.sidebarCollapsed : true,
     currentWorkspaceRootPath: currentWorkspace.rootPath,
+    ...normalizeRecentEntryKind(value.currentRecentEntryKind),
     activeSourceFilePath,
     mode: value.mode === 'split' ? 'split' : 'document',
     workspaces,
@@ -223,6 +228,14 @@ export function normalizePersistedWorkspaceSession(
       .sort((left, right) => right.updatedAt - left.updatedAt)
       .slice(0, WORKSPACE_RECENT_ENTRY_LIMIT)
   }
+}
+
+function normalizeRecentEntryKind(
+  value: unknown
+): { currentRecentEntryKind: PersistedRecentEntry['kind'] } | Record<string, never> {
+  return value === 'untitled' || value === 'workspace' || value === 'file'
+    ? { currentRecentEntryKind: value }
+    : {}
 }
 
 export function normalizeWorkspaceRecord(value: unknown): PersistedWorkspaceRecord | null {

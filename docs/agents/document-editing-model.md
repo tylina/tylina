@@ -468,6 +468,10 @@ pointer movement 只做本地 boxes proximity 判断，不能触发 provider。
 - Up/Down 以 rendered visual position 为目标，provider 决定最近文本或结构 target；
 - collapsed caret 的视觉行查询只处理 provider 能证明的 source-monotonic 直接文本路径。
   普通 `Space` 与非 content-boundary `Parbreak` 可以透明跨越；
+  真实 `Strong`、`Emph`、inline `Raw` 的 AST-confirmed 定界符与 raw text，
+  以及 `Markup` 直属的 `Escape`、`Shorthand`、`SmartQuote` 标量文本也可以透明跨越。
+  这包括 inline marker 的 source-backed compile projection；
+  任意同形定界符、block raw 或不属于 `Markup` 的 escape 不能据此放行；
   路径包含 invisible、visible structure、provider coarse、content boundary、跨文件，
   或 Frame/source occurrence 表明中间还有未经过的 rendered row 时，必须拒绝视觉快路径，
   并继续现有 Document target 导航。查询失败同样回退，不能吞掉方向键；
@@ -858,6 +862,8 @@ Document 可以使用 preview-only inline source projection 把真实 marker 放
 额外 delimiter 只维持 strong 样式，不能拥有 caret、selection 或 clipboard 身份。
 Canonical source、history、Monaco、clipboard 与磁盘始终保持 `*strong*`；
 marker 不能由 DOM overlay、SVG text 或独立绝对定位字符伪造。
+Projection marker 的 caret geometry 必须来自 escaped marker 的真实编译 text glyph，
+不能回退到祖先 element 的边界或高度。
 Projection 绑定 exact file、source revision 与 provider pair/content ranges；
 激活与清除 projection 不进入 history；pair 内普通 edit 用 repository 的 exact source changes 重基。
 Caret 或 selection 离开全部 active pair、Escape 或 stale identity 时清除 projection，

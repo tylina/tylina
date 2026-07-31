@@ -9,12 +9,14 @@ import type {
   RenderedPosition
 } from '../../../shared/document-intelligence'
 import {
+  applyDocumentInlineMarkupTargetProjection,
   createDocumentInteractableFilePaths,
   createEditorCompileWorkspace,
   createDocumentTargetMoveContext,
   createDocumentTargetMoveWorkspace,
   projectDocumentInlineMarkupSourceRange,
   readActiveDocumentInlineMarkupSourceProjection,
+  restoreDocumentInlineMarkupTarget,
   type DocumentArrowDirection,
   type DocumentInlineMarkupSourceProjection,
   type DocumentMoveGranularity,
@@ -27,6 +29,74 @@ export interface DocumentVisualNavigationRequest {
   request: DocumentTargetForVisualNavigationRequest
   previousRange: SourceRange
   projection: DocumentInlineMarkupSourceProjection | null
+}
+
+export interface ResolvedDocumentVisualNavigation {
+  result: DocumentVisualTarget
+  workspace: WorkspaceState
+}
+
+export async function resolveDocumentVisualNavigationResult({
+  state,
+  visualRequest,
+  direction,
+  preference,
+  granularity,
+  extendSelection,
+  query
+}: {
+  state: EditorState
+  visualRequest: DocumentVisualNavigationRequest
+  direction: DocumentArrowDirection
+  preference: DocumentRenderedPositionPreference | null
+  granularity: DocumentMoveGranularity
+  extendSelection: boolean
+  query(
+    request: DocumentTargetForVisualNavigationRequest
+  ): Promise<DocumentVisualTarget | null>
+}): Promise<ResolvedDocumentVisualNavigation | null> {
+  const result = restoreDocumentVisualNavigationResult(
+    visualRequest,
+    state,
+    await query(visualRequest.request)
+  )
+  if (!result) return null
+  if (visualRequest.projection || !result.target.inlineMarkups?.length) {
+    return { result, workspace: visualRequest.workspace }
+  }
+
+  const projectedState =
+    applyDocumentInlineMarkupTargetProjection(state, result.target)
+  const baseProjectedRequest = createDocumentVisualNavigationRequest(
+    projectedState,
+    direction,
+    preference,
+    granularity,
+    extendSelection
+  )
+  if (!baseProjectedRequest?.projection) {
+    return { result, workspace: visualRequest.workspace }
+  }
+  const projectedRequest =
+    baseProjectedRequest.request.preferredX === undefined &&
+    visualRequest.request.preferredX !== undefined
+      ? {
+          ...baseProjectedRequest,
+          request: {
+            ...baseProjectedRequest.request,
+            preferredX: visualRequest.request.preferredX
+          }
+        }
+      : baseProjectedRequest
+
+  const projectedResult = restoreDocumentVisualNavigationResult(
+    projectedRequest,
+    state,
+    await query(projectedRequest.request)
+  )
+  return projectedResult
+    ? { result: projectedResult, workspace: projectedRequest.workspace }
+    : null
 }
 
 export function createDocumentVisualNavigationRequest(
@@ -156,6 +226,23 @@ export function createDocumentVisualNavigationRequest(
         : canonicalContext
     }
   }
+}
+
+function restoreDocumentVisualNavigationResult(
+  request: DocumentVisualNavigationRequest,
+  state: EditorState,
+  result: DocumentVisualTarget | null
+): DocumentVisualTarget | null {
+  if (!result || !request.projection) return result
+  const canonicalSource =
+    state.workspace.files[request.projection.filePath]?.contents
+  if (canonicalSource === undefined) return null
+  const target = restoreDocumentInlineMarkupTarget({
+    projection: request.projection,
+    canonicalSource,
+    target: result.target
+  })
+  return target ? { ...result, target } : null
 }
 
 export function createDocumentVisualNavigationPreference({

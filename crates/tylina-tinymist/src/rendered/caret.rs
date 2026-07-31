@@ -31,6 +31,8 @@ pub(crate) fn rendered_caret_positions_for_source_offset(
 ) -> Vec<PagePoint> {
     fn is_jumpable_text(node: &LinkedNode) -> bool {
         matches!(node.kind(), SyntaxKind::Text | SyntaxKind::MathText)
+            || (node.kind() == SyntaxKind::Escape
+                && node_ancestor_has_kind(node, SyntaxKind::Markup))
     }
 
     let root = LinkedNode::new(source.root());

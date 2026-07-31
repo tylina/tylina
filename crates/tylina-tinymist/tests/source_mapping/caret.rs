@@ -29,6 +29,50 @@ fn source_backed_inline_marker_projection_has_carets_at_marker_boundaries() {
 }
 
 #[test]
+fn projected_inline_marker_caret_keeps_text_geometry_inside_a_content_block() {
+    let source = r##"#block(
+  width: 100%,
+  inset: 12pt,
+  radius: 6pt,
+  fill: rgb("#f3f4f6"),
+)[
+  \**关键词：*\* 简洁、清晰、可持续
+
+  每天推进一点点，让零散的想法逐渐变成完整的作品。
+]
+"##;
+    let marker_start = source
+        .find(r"\**关键词")
+        .expect("fixture has projected strong marker");
+    let content_start = source.find("关键词").expect("fixture has strong content");
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("projection should compile");
+
+    let marker_positions = snapshot
+        .rendered_positions_for_source_offset(MAIN_FILE, marker_start)
+        .expect("projected marker caret mapping should run");
+    let content_positions = snapshot
+        .rendered_positions_for_source_offset(MAIN_FILE, content_start)
+        .expect("content caret mapping should run");
+    let marker = marker_positions
+        .first()
+        .expect("projected marker should have caret geometry");
+    let content = content_positions
+        .first()
+        .expect("strong content should have caret geometry");
+
+    assert_eq!(marker.kind, RenderedPositionKind::Text);
+    assert!(
+        (marker.height - content.height).abs() < 0.5,
+        "marker caret must use adjacent text metrics: marker={marker:?}, content={content:?}",
+    );
+    assert!(
+        (marker.y - content.y).abs() < content.height / 2.0,
+        "marker caret must stay on the adjacent text row: marker={marker:?}, content={content:?}",
+    );
+}
+
+#[test]
 fn nested_source_backed_inline_marker_projection_has_a_caret_after_inner_pair() {
     for source in [
         r"\**strong with \__emphasis target_\_ inside*\*",

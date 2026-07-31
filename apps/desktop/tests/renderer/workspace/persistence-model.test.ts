@@ -315,6 +315,7 @@ describe('workspace persistence model', () => {
       updatedAt: 456,
       sidebarCollapsed: false,
       currentWorkspaceRootPath: draftRootPath,
+      currentRecentEntryKind: 'untitled',
       activeSourceFilePath: draftNotesFilePath,
       mode: 'split',
       workspaces: [
@@ -411,7 +412,7 @@ describe('workspace persistence model', () => {
         '/Users/example/Desktop/scratch.typ': '= Scratch\n'
       }
     })
-    const state = createInitialEditorStateFromWorkspace(workspace)
+    const state = createInitialEditorStateFromWorkspace(workspace, 'entry')
 
     const session = createPersistedWorkspaceSessionFromEditorState({
       state,
@@ -452,6 +453,51 @@ describe('workspace persistence model', () => {
         updatedAt: 20
       }
     ])
+  })
+
+  test('preserves standalone-file identity beside a newer recent for its parent folder', () => {
+    const rootPath = '/Users/example/Desktop'
+    const mainFilePath = `${rootPath}/scratch.typ`
+    const state = createInitialEditorStateFromWorkspace(
+      createWorkspaceState({
+        rootPath,
+        mainFilePath,
+        files: {
+          [mainFilePath]: '= Scratch\n'
+        }
+      }),
+      'entry'
+    )
+    const session = createPersistedWorkspaceSessionFromEditorState({
+      state,
+      sidebarCollapsed: false,
+      now: 50,
+      recentEntries: [
+        {
+          kind: 'workspace',
+          rootPath,
+          mainFilePath: null,
+          label: 'Desktop',
+          updatedAt: 100
+        },
+        {
+          kind: 'file',
+          rootPath: mainFilePath,
+          mainFilePath,
+          label: 'scratch.typ',
+          updatedAt: 40
+        }
+      ]
+    })
+
+    expect(session.currentRecentEntryKind).toBe('file')
+    expect(session.recentEntries.find((entry) => entry.kind === 'file')?.updatedAt).toBe(50)
+    expect(createWorkspaceSessionSaveRequest(session).currentWorkspace.entry.kind).toBe('file')
+    expect(
+      createEditorStateFromPersistedWorkspaceSession(session, {
+        hasDocumentIntelligence: false
+      }).documentInteractionScope
+    ).toBe('entry')
   })
 
   test('uses Untitled as the visible draft title instead of the stable draft id', () => {
@@ -737,6 +783,7 @@ describe('workspace persistence model', () => {
       updatedAt: 80,
       sidebarCollapsed: false,
       currentWorkspaceRootPath: workspaceRecord.rootPath,
+      currentRecentEntryKind: 'workspace',
       activeSourceFilePath: null,
       mode: 'document',
       workspaces: [workspaceRecord],

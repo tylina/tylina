@@ -17,6 +17,10 @@ import {
 } from '../../../src/renderer/src/editor/state'
 import type { DocumentSourceCommands } from '../../../src/renderer/src/editor/source-repository/document-source-commands'
 import {
+  createDocumentVisualNavigationRequest,
+  resolveDocumentVisualNavigationResult
+} from '../../../src/renderer/src/document/document-visual-navigation'
+import {
   useDocumentTargetResolution,
   type DocumentTargetResolutionController
 } from '../../../src/renderer/src/document/use-document-target-resolution'
@@ -38,6 +42,112 @@ afterEach(() => {
 })
 
 describe('Document visual-line navigation resolution', () => {
+  test('re-queries the destination marker projection before committing a vertical caret', async () => {
+    const source = '*strong*\nnext'
+    const state = renderedCaretState(source, 9, {
+      pageIndex: 0,
+      x: 54,
+      y: 42,
+      height: 10,
+      kind: 'text'
+    })
+    const canonicalMarkup = {
+      kind: 'strong' as const,
+      range: sourceRangeBetween(state, 0, 8),
+      openingMarkerRange: sourceRangeBetween(state, 0, 1),
+      contentRange: sourceRangeBetween(state, 1, 7),
+      closingMarkerRange: sourceRangeBetween(state, 7, 8)
+    }
+    const preference: DocumentRenderedPositionPreference = {
+      workspaceRootPath: state.workspace.rootPath,
+      filePath: state.workspace.mainFilePath,
+      offset: 9,
+      pageIndex: 0,
+      pagePoint: { x: 54, y: 47 },
+      renderGeneration: state.workspace.renderGeneration,
+      sourceRevision: state.workspace.sourceRevision + 1,
+      verticalNavigation: {
+        origin: { pageIndex: 0, x: 54, y: 42, height: 10 },
+        preferredX: 50
+      }
+    }
+    const visualRequest = createDocumentVisualNavigationRequest(
+      state,
+      'up',
+      preference
+    )!
+    const projectedSource = '\\**strong*\\*\nnext'
+    const projectedMarkup = {
+      kind: 'strong' as const,
+      range: sourceRangeBetween(state, 2, 10),
+      openingMarkerRange: sourceRangeBetween(state, 2, 3),
+      contentRange: sourceRangeBetween(state, 3, 9),
+      closingMarkerRange: sourceRangeBetween(state, 9, 10)
+    }
+    const query = vi.fn()
+      .mockResolvedValueOnce({
+        target: {
+          kind: 'text',
+          range: sourceRange(state, 4),
+          inlineMarkups: [canonicalMarkup]
+        },
+        position: { pageIndex: 0, x: 58, y: 24, height: 10, kind: 'text' },
+        preferredX: 54
+      })
+      .mockResolvedValueOnce({
+        target: {
+          kind: 'text',
+          range: sourceRange(state, 6),
+          inlineMarkups: [projectedMarkup]
+        },
+        position: { pageIndex: 0, x: 50, y: 24, height: 10, kind: 'text' },
+        preferredX: 50
+      })
+
+    const resolved = await resolveDocumentVisualNavigationResult({
+      state,
+      visualRequest,
+      direction: 'up',
+      preference,
+      granularity: 'character',
+      extendSelection: false,
+      query
+    })
+
+    expect(query).toHaveBeenCalledTimes(2)
+    expect(query.mock.calls[0]?.[0]).toEqual(
+      expect.objectContaining({
+        offset: 9,
+        preferredX: 54,
+        workspace: expect.objectContaining({
+          files: expect.objectContaining({
+            [state.workspace.mainFilePath]: expect.objectContaining({
+              contents: source
+            })
+          })
+        })
+      })
+    )
+    expect(query.mock.calls[1]?.[0]).toEqual(
+      expect.objectContaining({
+        offset: 13,
+        origin: { pageIndex: 0, x: 54, y: 42, height: 10 },
+        preferredX: 50,
+        workspace: expect.objectContaining({
+          files: expect.objectContaining({
+            [state.workspace.mainFilePath]: expect.objectContaining({
+              contents: projectedSource
+            })
+          })
+        })
+      })
+    )
+    expect(resolved?.result.target.range).toEqual(sourceRange(state, 4))
+    expect(resolved?.workspace.sourceRevision).toBe(
+      state.workspace.sourceRevision + 1
+    )
+  })
+
   test('navigates projected layout but commits the returned canonical source caret', async () => {
     const source = '*strong*\nnext'
     const canonicalState = renderedCaretState(source, 4, {

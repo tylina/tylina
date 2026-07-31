@@ -169,6 +169,7 @@ describe('workspace UI model', () => {
     const model = createWorkspaceSidebarModel({
       workspaces: [workspace],
       activeWorkspaceRootPath: workspace.rootPath,
+      activeRecentEntryKind: 'workspace',
       recentEntries: [
         {
           kind: 'file',
@@ -237,6 +238,45 @@ describe('workspace UI model', () => {
     ])
   })
 
+  test('keeps a same-directory Folder entry clickable while a standalone file is active', () => {
+    const rootPath = '/Users/example/workspace/paper'
+    const mainFilePath = `${rootPath}/main.typ`
+    const workspace = createWorkspaceState({
+      rootPath,
+      mainFilePath,
+      files: {
+        [mainFilePath]: '= Paper\n'
+      }
+    })
+
+    const model = createWorkspaceSidebarModel({
+      workspaces: [workspace],
+      activeWorkspaceRootPath: rootPath,
+      activeRecentEntryKind: 'file',
+      recentEntries: [
+        {
+          kind: 'file',
+          rootPath: mainFilePath,
+          mainFilePath,
+          label: 'main.typ',
+          updatedAt: 20
+        },
+        {
+          kind: 'workspace',
+          rootPath,
+          mainFilePath,
+          label: 'paper',
+          updatedAt: 10
+        }
+      ]
+    })
+
+    expect(model.recentEntries.map(({ kind, isActive }) => ({ kind, isActive }))).toEqual([
+      { kind: 'file', isActive: true },
+      { kind: 'workspace', isActive: false }
+    ])
+  })
+
   test('keeps a renamed Draft active after switching to its virtual root', () => {
     const firstDraftRootPath = '/drafts/20260710-101010'
     const firstDraftMainFilePath = `${firstDraftRootPath}/main.typ`
@@ -253,6 +293,7 @@ describe('workspace UI model', () => {
     const model = createWorkspaceSidebarModel({
       workspaces: [workspace],
       activeWorkspaceRootPath: secondDraftRootPath,
+      activeRecentEntryKind: 'untitled',
       recentEntries: [
         {
           kind: 'untitled',
@@ -353,6 +394,7 @@ describe('workspace UI model', () => {
         resources: {}
       },
       activeWorkspaceRootPath: '/Users/example/workspace/book',
+      activeRecentEntryKind: 'workspace',
       recentEntries: [
         {
           kind: 'workspace',

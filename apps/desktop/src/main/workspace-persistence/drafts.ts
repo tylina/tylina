@@ -294,6 +294,9 @@ export async function createPersistedWorkspaceSessionFromSplitFiles({
       updatedAt: Math.max(settings.updatedAt, recent.updatedAt),
       sidebarCollapsed: settings.sidebarCollapsed,
       currentWorkspaceRootPath: currentWorkspace.rootPath,
+      ...(requestedWorkspace
+        ? { currentRecentEntryKind: settings.currentWorkspace.entry.kind }
+        : {}),
       activeSourceFilePath: currentWorkspace.activeSourceFilePath,
       mode: settings.mode,
       workspaces,

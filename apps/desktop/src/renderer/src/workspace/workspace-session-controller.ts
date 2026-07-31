@@ -14,6 +14,7 @@ import type { WorkspaceSaveIssue } from './use-workspace-durability'
 export interface WorkspaceSessionController {
   workspaceRecentEntries: PersistedRecentEntry[]
   browsingWorkspaceRecord: PersistedWorkspaceRecord | null
+  activeRecentEntryKind: PersistedRecentEntry['kind']
   workspaceFolderPaths: string[]
   hasLoadedWorkspaceSession: boolean
   hasUnsavedChanges: boolean

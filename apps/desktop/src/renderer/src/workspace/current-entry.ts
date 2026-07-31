@@ -1,8 +1,10 @@
 import type { PersistedRecentEntry } from '../../../shared/workspace-persistence'
 import { isVirtualWorkspaceRootPath } from '../../../shared/virtual-workspace-path'
 import { createWorkspacePathBasename } from '../../../shared/workspace-path'
+import type { DocumentInteractionScope } from '../editor/types'
 
 export interface ActiveWorkspaceIdentity {
+  kind: PersistedRecentEntry['kind']
   rootPath: string | undefined
   mainFilePath: string | null | undefined
 }
@@ -11,6 +13,10 @@ export function isPersistedRecentEntryActive(
   entry: PersistedRecentEntry,
   identity: ActiveWorkspaceIdentity
 ): boolean {
+  if (entry.kind !== identity.kind) {
+    return false
+  }
+
   if (entry.kind === 'file') {
     return (
       Boolean(identity.mainFilePath) &&
@@ -20,6 +26,25 @@ export function isPersistedRecentEntryActive(
   }
 
   return entry.rootPath === identity.rootPath
+}
+
+export function resolveActiveRecentEntryKind({
+  rootPath,
+  documentInteractionScope,
+  isBrowsingWorkspace
+}: {
+  rootPath: string
+  documentInteractionScope: DocumentInteractionScope
+  isBrowsingWorkspace: boolean
+}): PersistedRecentEntry['kind'] {
+  if (isVirtualWorkspaceRootPath(rootPath)) {
+    return 'untitled'
+  }
+  if (isBrowsingWorkspace || documentInteractionScope === 'workspace') {
+    return 'workspace'
+  }
+
+  return 'file'
 }
 
 export function createActiveWorkspaceTitle({

@@ -845,7 +845,10 @@ main missing 且 canonical text 已在缺失期间改变时同样拒绝静默关
 应用退出获批后，Electron 随后的窗口关闭属于同一次 quit，不能再次进入普通窗口关闭握手。
 renderer 已崩溃或销毁时，main 不等待无法返回的握手，直接完成对应的窗口关闭或应用退出。
 
-File/Workspace session 只保存 root、main、active file、recent 与 view state，不保存 source、resource bytes 或目录快照；恢复时从原路径重新读取。
+File/Workspace session 只保存 root、main、active file、recent 与 view state，
+不保存 source、resource bytes 或目录快照；恢复时从原路径重新读取。
+当前 recent identity 显式包含 kind；单文件与其父目录 workspace 共享 runtime root 时，
+保存、恢复和切换都不能按 root 或 recent 排序推断当前 session。
 Draft 内容单独写入 `drafts/`，不塞进 settings/recent JSON。显式 workspace 的文件树记录路径和轻量磁盘 revision；
 `.typ` 与已打开文本进入内存，其余文本在打开 Source 时读取，binary resource 由编译器在选定 root 内按需读取。单文件入口不递归扫描父目录。
 任何 session、compile 或 recent IPC 都不能携带未 materialize 的文件内容或 Base64 目录副本。

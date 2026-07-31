@@ -73,6 +73,7 @@ export interface PersistedWorkspaceSession {
   updatedAt: number
   sidebarCollapsed: boolean
   currentWorkspaceRootPath: string
+  currentRecentEntryKind?: PersistedRecentEntryKind
   activeSourceFilePath: string | null
   mode: PersistedEditorMode
   workspaces: PersistedWorkspaceRecord[]

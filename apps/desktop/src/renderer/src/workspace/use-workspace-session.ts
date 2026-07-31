@@ -47,7 +47,10 @@ import {
   togglePersistedDocumentFileNavigationPolicy,
   updateRecentDocumentFileNavigationPolicy as createUpdatedRecentDocumentFileNavigationPolicy
 } from './document-file-navigation'
-import { isPersistedRecentEntryActive } from './current-entry'
+import {
+  isPersistedRecentEntryActive,
+  resolveActiveRecentEntryKind
+} from './current-entry'
 import { useWorkspaceDurability } from './use-workspace-durability'
 import {
   useInitializeWorkspaceDiskBaseline,
@@ -126,14 +129,25 @@ export function useWorkspaceSession({
       workspaceFolderPaths
     ]
   )
+  const activeRecentEntryKind = resolveActiveRecentEntryKind({
+    rootPath: currentWorkspaceRecord.rootPath,
+    documentInteractionScope: editorState.documentInteractionScope,
+    isBrowsingWorkspace: browsingWorkspaceRecord !== null
+  })
   const currentRecentEntry = useMemo(
     () => workspaceRecentEntries.find((entry) =>
       isPersistedRecentEntryActive(entry, {
+        kind: activeRecentEntryKind,
         rootPath: currentWorkspaceRecord.rootPath,
         mainFilePath: currentWorkspaceRecord.mainFilePath
       })
     ) ?? null,
-    [workspaceRecentEntries, currentWorkspaceRecord.rootPath, currentWorkspaceRecord.mainFilePath]
+    [
+      activeRecentEntryKind,
+      currentWorkspaceRecord.rootPath,
+      currentWorkspaceRecord.mainFilePath,
+      workspaceRecentEntries
+    ]
   )
   const sessionPersistenceChangeToken = useMemo(() => ({
     workspace: editorState.workspace,
@@ -936,6 +950,7 @@ export function useWorkspaceSession({
   return {
     workspaceRecentEntries,
     browsingWorkspaceRecord,
+    activeRecentEntryKind,
     workspaceFolderPaths,
     hasLoadedWorkspaceSession,
     hasUnsavedChanges: workspaceDurability.hasUnsavedChanges,

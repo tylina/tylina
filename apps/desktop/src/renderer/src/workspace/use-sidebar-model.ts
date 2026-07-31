@@ -26,6 +26,7 @@ export function useWorkspaceSidebarModel({
   isCollapsed,
   locale,
   documentFileNavigationPolicy,
+  activeRecentEntryKind,
   activeWorkspaceHasUnsavedChanges
 }: {
   hasLoadedWorkspaceSession: boolean
@@ -37,6 +38,7 @@ export function useWorkspaceSidebarModel({
   isCollapsed: boolean
   locale: string
   documentFileNavigationPolicy: DocumentFileNavigationPolicy
+  activeRecentEntryKind: PersistedRecentEntry['kind']
   activeWorkspaceHasUnsavedChanges: boolean
 }): {
   model: WorkspaceSidebarModel
@@ -70,6 +72,9 @@ export function useWorkspaceSidebarModel({
         workspaces: hasLoadedWorkspaceSession ? [workspace] : [],
         browsingWorkspace: hasLoadedWorkspaceSession ? browsingWorkspace : null,
         activeWorkspaceRootPath,
+        activeRecentEntryKind: hasLoadedWorkspaceSession
+          ? activeRecentEntryKind
+          : undefined,
         activeFilePath: hasLoadedWorkspaceSession ? activeFilePath : undefined,
         recentEntries,
         workspaceFolderPaths,
@@ -80,6 +85,7 @@ export function useWorkspaceSidebarModel({
       }),
     [
       activeFilePath,
+      activeRecentEntryKind,
       activeWorkspaceRootPath,
       browsingWorkspace,
       documentFileNavigationPolicy,

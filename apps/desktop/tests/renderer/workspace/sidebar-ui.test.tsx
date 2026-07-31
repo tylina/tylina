@@ -4,7 +4,10 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
+import { createWorkspaceState } from '@tylina/document-intelligence'
+
 import { WorkspaceSidebar } from '../../../src/renderer/src/workspace/sidebar-ui'
+import { createWorkspaceSidebarModel } from '../../../src/renderer/src/workspace/ui-model'
 import type {
   WorkspaceSidebarModel,
   WorkspaceSidebarRecentEntry
@@ -548,6 +551,70 @@ describe('WorkspaceSidebar', () => {
     click(container, '[data-recent-kind="workspace"]')
     expect(onOpenRecentEntry).not.toHaveBeenCalled()
     expect(screenText(container)).toContain('Workspaces')
+  })
+
+  test('opens a same-directory Folder while its standalone file is active', () => {
+    const rootPath = '/Users/example/workspace/paper'
+    const mainFilePath = `${rootPath}/main.typ`
+    const workspace = createWorkspaceState({
+      rootPath,
+      mainFilePath,
+      files: { [mainFilePath]: '= Paper\n' }
+    })
+    const onOpenRecentEntry = vi.fn()
+    const container = document.createElement('div')
+    document.body.append(container)
+
+    act(() => {
+      const root = createRoot(container)
+      mountedRoots.push(() => {
+        root.unmount()
+        container.remove()
+      })
+      root.render(
+        <WorkspaceSidebar
+          model={createWorkspaceSidebarModel({
+            workspaces: [workspace],
+            activeWorkspaceRootPath: rootPath,
+            activeRecentEntryKind: 'file',
+            recentEntries: [
+              {
+                kind: 'file',
+                rootPath: mainFilePath,
+                mainFilePath,
+                label: 'main.typ',
+                updatedAt: 20
+              },
+              {
+                kind: 'workspace',
+                rootPath,
+                mainFilePath,
+                label: 'paper',
+                updatedAt: 10
+              }
+            ]
+          })}
+          onRequestOpenItem={vi.fn()}
+          onCreateDraft={vi.fn()}
+          onOpenRecentEntry={onOpenRecentEntry}
+          onDeleteRecentEntry={vi.fn()}
+          onOpenSourceFile={vi.fn()}
+          onSwitchMainFile={vi.fn()}
+        />
+      )
+    })
+
+    const fileButton = container.querySelector<HTMLButtonElement>('[data-recent-kind="file"]')
+    const folderButton = container.querySelector<HTMLButtonElement>(
+      '[data-recent-kind="workspace"]'
+    )
+    expect(fileButton?.disabled).toBe(true)
+    expect(folderButton?.disabled).toBe(false)
+
+    click(container, '[data-recent-kind="workspace"]')
+    expect(onOpenRecentEntry).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'workspace', rootPath })
+    )
   })
 
   test('opens a compact file-or-folder menu from the recent tail slot', async () => {

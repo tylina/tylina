@@ -1,5 +1,6 @@
 use typst::syntax::{LinkedNode, Side, Source, SyntaxKind};
 
+use super::inline_markup::document_inline_markup_leaf_is_transparent;
 use super::paragraph_break::document_paragraph_break_is_at_content_block_boundary;
 use crate::{source::nearest_char_boundary, types::DocumentTargetDirection};
 
@@ -51,6 +52,9 @@ fn is_transparent_visual_text_path_leaf(leaf: &LinkedNode) -> bool {
     match leaf.kind() {
         SyntaxKind::Text | SyntaxKind::Space => true,
         SyntaxKind::Parbreak => !document_paragraph_break_is_at_content_block_boundary(leaf),
-        _ => false,
+        SyntaxKind::Escape | SyntaxKind::Shorthand | SyntaxKind::SmartQuote => leaf
+            .parent()
+            .is_some_and(|parent| parent.kind() == SyntaxKind::Markup),
+        _ => document_inline_markup_leaf_is_transparent(leaf),
     }
 }

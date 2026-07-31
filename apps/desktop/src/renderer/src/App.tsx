@@ -150,6 +150,7 @@ export function App({ initialEditorState, editorSourceRuntime }: { initialEditor
   const {
     workspaceRecentEntries,
     browsingWorkspaceRecord,
+    activeRecentEntryKind,
     workspaceFolderPaths,
     hasLoadedWorkspaceSession,
     hasUnsavedChanges,
@@ -502,6 +503,7 @@ export function App({ initialEditorState, editorSourceRuntime }: { initialEditor
     isCollapsed: isWorkspaceSidebarCollapsed,
     locale,
     documentFileNavigationPolicy: editorState.documentFileNavigationPolicy,
+    activeRecentEntryKind,
     activeWorkspaceHasUnsavedChanges: hasUnsavedChanges
   })
   const workspaceAgentContext = useWorkspaceAgentAppContext({
@@ -536,6 +538,7 @@ export function App({ initialEditorState, editorSourceRuntime }: { initialEditor
     ? createActiveWorkspaceTitle({
         recentEntries: workspaceRecentEntries,
         identity: {
+          kind: activeRecentEntryKind,
           rootPath: browsingWorkspaceRecord?.rootPath ?? editorState.workspace.rootPath,
           mainFilePath:
             browsingWorkspaceRecord?.mainFilePath ?? editorState.workspace.mainFilePath

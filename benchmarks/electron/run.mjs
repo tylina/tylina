@@ -17,10 +17,7 @@ import {
   readBenchmarkCatalog
 } from '../lib/catalog.mjs'
 import { BENCHMARK_RESULT_PREFIX } from '../lib/report.mjs'
-import {
-  createDurationSummary,
-  parseSampleCount
-} from '../lib/statistics.mjs'
+import { createDurationSummary, parseSampleCount } from '../lib/statistics.mjs'
 import {
   connectCdp,
   delay,
@@ -34,9 +31,7 @@ import {
   measureAgentEditPerformance
 } from './agent-edit-performance.mjs'
 import {
-  createLensPerformanceResult,
-  formatLensPerformanceSummary,
-  measureLensPerformance
+  createLensPerformanceResult, formatLensPerformanceSummary, measureLensPerformance
 } from './lens-performance.mjs'
 import { verifyDocumentChromeLayout } from './chrome-layout.mjs'
 import {
@@ -68,6 +63,7 @@ import { readElectronTraceMetrics } from './trace-analysis.mjs'
 import { measureMultiPageViewport } from './viewport.mjs'
 import { launchBenchmarkElectron } from './launch-electron.mjs'
 import { verifyInlineMarkupBoundaryCycle } from './inline-markup-interactions.mjs'
+import { verifyMultilineParagraphVisualNavigation } from './visual-navigation-interactions.mjs'
 import {
   assertPointerDragWorkIsBounded,
   assertTextInputWorkIsBounded,
@@ -91,6 +87,11 @@ import {
 } from './symbol-palette-performance.mjs'
 import { verifyDocumentCursorSemantics } from './tool-interactions.mjs'
 import { materializeElectronFixtureWorkspace } from './workspace-fixture.mjs'
+import { verifySameDirectoryRecentEntrySwitch } from './workspace-recent-interactions.mjs'
+import {
+  seedElectronWorkspaceSession,
+  seedSameDirectoryRecentEntries
+} from './workspace-session-fixture.mjs'
 
 const repoRootPath = getBenchmarkRepoRootPath()
 const sampleCount = parseSampleCount(process.env.TYLINA_BENCH_SAMPLES, {
@@ -165,7 +166,15 @@ async function measureFixture(fixture) {
     fixture,
     workspacePath
   })
-  if (fixture.workspaceRoot) {
+  const verifiesSameDirectoryRecentEntrySwitch = fixture.id === 'inline-markup'
+  if (verifiesSameDirectoryRecentEntrySwitch) {
+    seedSameDirectoryRecentEntries({
+      fixture,
+      mainFilePath,
+      userDataPath,
+      workspacePath
+    })
+  } else if (fixture.workspaceRoot) {
     seedElectronWorkspaceSession({
       fixture,
       mainFilePath,
@@ -181,7 +190,10 @@ async function measureFixture(fixture) {
     electronMode,
     repoRootPath,
     sidecarPath,
-    mainFilePath: fixture.workspaceRoot ? null : mainFilePath,
+    mainFilePath:
+      fixture.workspaceRoot || verifiesSameDirectoryRecentEntrySwitch
+        ? null
+        : mainFilePath,
     userDataPath,
     remoteDebuggingPort
   })
@@ -250,6 +262,13 @@ async function measureFixture(fixture) {
       `[electron:${fixture.id}] Document chrome layout ` +
       JSON.stringify(chromeLayout)
     )
+    if (verifiesSameDirectoryRecentEntrySwitch) {
+      const workspaceSwitch = await verifySameDirectoryRecentEntrySwitch(client)
+      console.log(
+        `[electron:${fixture.id}] same-directory recent switch ` +
+        JSON.stringify(workspaceSwitch)
+      )
+    }
     await installInstrumentation(client)
     await focusFixtureEditTarget(client, {
       markerOffset: fixture.editOffset,
@@ -272,6 +291,26 @@ async function measureFixture(fixture) {
         readPersistedSource: () => readFileSync(mainFilePath, 'utf8')
       })
       console.log(`[electron:${fixture.id}] marker boundary cycle ${JSON.stringify(cycle)}`)
+      child.clearLog()
+      const visualNavigation = await verifyMultilineParagraphVisualNavigation(client, {
+        source: fixture.source,
+        marker: 'crosses inline markup',
+        workspaceRootPath: workspacePath,
+        mainFilePath
+      })
+      assertVisualLineNavigationUsed(drainSidecarPerformanceSamples(child))
+      console.log(
+        `[electron:${fixture.id}] multiline visual navigation ` +
+        JSON.stringify(visualNavigation)
+      )
+      await focusFixtureEditTarget(client, {
+        markerOffset: fixture.editOffset,
+        markerLength: fixture.editMarker.length,
+        workspaceRootPath: workspacePath,
+        mainFilePath,
+        source: fixture.source
+      })
+      await verifyCompileInputVariant(client, 'inline-markup-source')
     }
     console.log(`[electron:${fixture.id}] edit target focused`)
     child.clearLog()
@@ -868,45 +907,6 @@ async function installInstrumentation(client) {
     })
     return true
   })()`)
-}
-
-function seedElectronWorkspaceSession({
-  fixture,
-  mainFilePath,
-  userDataPath,
-  workspacePath
-}) {
-  const versionPath = join(userDataPath, 'v1')
-  mkdirSync(versionPath)
-  const updatedAt = Date.now()
-  const entry = {
-    kind: 'workspace',
-    rootPath: workspacePath,
-    mainFilePath,
-    label: fixture.name,
-    contentSummary: fixture.source.slice(0, 160),
-    updatedAt
-  }
-  const currentWorkspace = {
-    workspaceRootPath: workspacePath,
-    activeSourceFilePath: mainFilePath,
-    entry
-  }
-  writeFileSync(join(versionPath, 'settings.json'), JSON.stringify({
-    version: 2,
-    updatedAt,
-    sidebarCollapsed: false,
-    currentWorkspaceRootPath: workspacePath,
-    activeSourceFilePath: mainFilePath,
-    mode: 'document',
-    currentWorkspace
-  }))
-  writeFileSync(join(versionPath, 'recent.json'), JSON.stringify({
-    version: 2,
-    updatedAt,
-    recentEntries: [entry],
-    workspaces: []
-  }))
 }
 
 function seedPerformanceAgent(userDataPath) {

@@ -214,6 +214,49 @@ fn reveals_inline_markup_while_crossing_its_content_edges() {
 }
 
 #[test]
+fn reveals_inline_markup_at_a_function_content_block_boundary() {
+    let source = r##"#block(
+  width: 100%,
+  inset: 12pt,
+  radius: 6pt,
+  fill: rgb("#f3f4f6"),
+)[
+  *关键词：* 简洁、清晰、可持续
+
+  每天推进一点点，让零散的想法逐渐变成完整的作品。
+]
+"##;
+    let pair_start = source.find("*关键词：*").expect("fixture has strong text");
+    let content_start = pair_start + 1;
+    let pair_end = pair_start + "*关键词：*".len();
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let target = snapshot
+        .document_target_for_source_offset_with_context(
+            MAIN_FILE,
+            pair_start,
+            Some(DocumentTargetContext {
+                selected_start_offset: content_start,
+                selected_end_offset: content_start,
+                origin_start_offset: Some(content_start),
+                origin_end_offset: Some(content_start),
+                direction: DocumentTargetDirection::Left,
+                intent: None,
+            }),
+        )
+        .expect("nested inline markup boundary query should run")
+        .expect("nested inline markup boundary should stay text-editable");
+
+    assert_eq!(target.kind, DocumentTargetKind::Text);
+    assert_eq!(target.range.start.offset, pair_start);
+    assert_eq!(target.range.end.offset, pair_start);
+    assert_eq!(target.inline_markups.len(), 1);
+    assert_eq!(target.inline_markups[0].range.start.offset, pair_start);
+    assert_eq!(target.inline_markups[0].range.end.offset, pair_end);
+}
+
+#[test]
 fn leaves_a_selected_inline_style_pair_instead_of_reentering_its_text_end() {
     for expression in ["_emph_", "*strong*", "`raw`"] {
         let source = format!("{expression}\n");

@@ -23,6 +23,7 @@ import {
   type DocumentInteractionScope,
   type EditorState
 } from '../editor/state'
+import { resolveActiveRecentEntryKind } from './current-entry'
 
 export function createPersistedWorkspaceSessionFromEditorState({
   state,
@@ -43,9 +44,15 @@ export function createPersistedWorkspaceSessionFromEditorState({
     documentFileNavigationPolicy: state.documentFileNavigationPolicy,
     folders
   })
+  const currentRecentEntryKind = resolveActiveRecentEntryKind({
+    rootPath: state.workspace.rootPath,
+    documentInteractionScope: state.documentInteractionScope,
+    isBrowsingWorkspace: false
+  })
   const currentRecentEntry = createCurrentRecentEntry({
     record: workspaceRecord,
     recentEntries,
+    kind: currentRecentEntryKind,
     updatedAt: now
   })
 
@@ -54,6 +61,7 @@ export function createPersistedWorkspaceSessionFromEditorState({
     updatedAt: now,
     sidebarCollapsed,
     currentWorkspaceRootPath: state.workspace.rootPath,
+    currentRecentEntryKind,
     activeSourceFilePath: state.activeSourceFilePath,
     mode: createPersistedEditorMode(state.mode),
     workspaces: [workspaceRecord],
@@ -79,8 +87,16 @@ export function createWorkspaceSessionSaveRequest(
   }
   const entry =
     session.recentEntries.find((candidate) =>
-      isRecentEntryForWorkspaceRecord(candidate, currentWorkspace)
-    ) ?? createRecentEntryFromWorkspaceRecord(currentWorkspace, session.updatedAt)
+      isRecentEntryForWorkspaceRecord(
+        candidate,
+        currentWorkspace,
+        session.currentRecentEntryKind
+      )
+    ) ?? createRecentEntryFromWorkspaceRecord(
+      currentWorkspace,
+      session.updatedAt,
+      session.currentRecentEntryKind
+    )
 
   return {
     version: 2,
@@ -120,6 +136,7 @@ export function createPersistedWorkspaceSessionFromBrowsingWorkspaceRecord({
   const currentRecentEntry = createCurrentRecentEntry({
     record,
     recentEntries,
+    kind: 'workspace',
     updatedAt: now
   })
 
@@ -128,6 +145,7 @@ export function createPersistedWorkspaceSessionFromBrowsingWorkspaceRecord({
     updatedAt: now,
     sidebarCollapsed,
     currentWorkspaceRootPath: record.rootPath,
+    currentRecentEntryKind: 'workspace',
     activeSourceFilePath: record.activeSourceFilePath,
     mode,
     workspaces: [record],
@@ -368,7 +386,8 @@ export function createEditorStateFromPersistedWorkspaceSession(
 
   const documentInteractionScope = createDocumentInteractionScope({
     record,
-    recentEntries: session.recentEntries
+    recentEntries: session.recentEntries,
+    currentRecentEntryKind: session.currentRecentEntryKind
   })
   const restoredState = hasDocumentIntelligence
     ? createInitialLoadingEditorStateFromWorkspace(workspace, documentInteractionScope)
@@ -429,6 +448,7 @@ export function applyPersistedWorkspaceOpenResultToState({
     updatedAt: result.recentEntry.updatedAt,
     sidebarCollapsed,
     currentWorkspaceRootPath: workspaceRecord.rootPath,
+    currentRecentEntryKind: result.recentEntry.kind,
     activeSourceFilePath: workspaceRecord.activeSourceFilePath,
     mode: shouldKeepCurrentState
       ? createPersistedEditorMode(currentState.mode)
@@ -579,18 +599,26 @@ function createWorkspaceFromPersistedRecord(
 
 function createRecentEntryFromWorkspaceRecord(
   record: PersistedWorkspaceRecord,
-  updatedAt: number
+  updatedAt: number,
+  requestedKind?: PersistedRecentEntry['kind']
 ): PersistedRecentEntry {
   const isUntitled = isVirtualWorkspaceRootPath(record.rootPath)
+  const kind =
+    requestedKind === 'file' && record.mainFilePath
+      ? 'file'
+      : isUntitled
+        ? 'untitled'
+        : 'workspace'
+  const entryPath = kind === 'file' ? record.mainFilePath! : record.rootPath
 
   return {
-    kind: isUntitled ? 'untitled' : 'workspace',
-    rootPath: record.rootPath,
+    kind,
+    rootPath: entryPath,
     mainFilePath: record.mainFilePath,
     ...(record.documentFileNavigationPolicy
       ? { documentFileNavigationPolicy: record.documentFileNavigationPolicy }
       : {}),
-    label: isUntitled ? 'Untitled' : createWorkspacePathBasename(record.rootPath),
+    label: kind === 'untitled' ? 'Untitled' : createWorkspacePathBasename(entryPath),
     contentSummary: createTypstSourceSummary(
       record.mainFilePath ? record.files[record.mainFilePath]?.contents : undefined
     ),
@@ -601,14 +629,16 @@ function createRecentEntryFromWorkspaceRecord(
 function createCurrentRecentEntry({
   record,
   recentEntries,
+  kind,
   updatedAt
 }: {
   record: PersistedWorkspaceRecord
   recentEntries: PersistedRecentEntry[]
+  kind: PersistedRecentEntry['kind']
   updatedAt: number
 }): PersistedRecentEntry {
   const existingEntry = recentEntries.find((entry) =>
-    isRecentEntryForWorkspaceRecord(entry, record)
+    isRecentEntryForWorkspaceRecord(entry, record, kind)
   )
 
   if (existingEntry) {
@@ -628,13 +658,17 @@ function createCurrentRecentEntry({
       updatedAt
     }
   }
-  return createRecentEntryFromWorkspaceRecord(record, updatedAt)
+  return createRecentEntryFromWorkspaceRecord(record, updatedAt, kind)
 }
 
 function isRecentEntryForWorkspaceRecord(
   entry: PersistedRecentEntry,
-  record: PersistedWorkspaceRecord
+  record: PersistedWorkspaceRecord,
+  kind?: PersistedRecentEntry['kind']
 ): boolean {
+  if (kind && entry.kind !== kind) {
+    return false
+  }
   if (entry.mainFilePath !== record.mainFilePath) {
     if (entry.kind === 'workspace') {
       return entry.rootPath === record.rootPath
@@ -651,11 +685,16 @@ function isRecentEntryForWorkspaceRecord(
 
 function createDocumentInteractionScope({
   record,
-  recentEntries
+  recentEntries,
+  currentRecentEntryKind
 }: {
   record: PersistedWorkspaceRecord
   recentEntries: PersistedRecentEntry[]
+  currentRecentEntryKind?: PersistedRecentEntry['kind']
 }): DocumentInteractionScope {
+  if (currentRecentEntryKind) {
+    return currentRecentEntryKind === 'workspace' ? 'workspace' : 'entry'
+  }
   const currentEntry = recentEntries.find((entry) =>
     isRecentEntryForWorkspaceRecord(entry, record)
   )
