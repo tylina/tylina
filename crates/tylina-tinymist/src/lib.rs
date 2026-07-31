@@ -79,10 +79,10 @@ use document::{
     document_deletion_target_for_context, document_inline_markup_navigation_boundary_target,
     document_inline_markup_target_for_context, document_inline_markup_text_entry_target_at_offset,
     document_inline_markups_for_node, document_open_ended_navigation_boundary_target_for_context,
-    document_paragraph_break_navigation_offset, document_point_target_for_source_offset,
-    document_prefix_range, document_selection_target_for_context,
-    document_structure_entry_target_for_context, document_target_for_semantic_node,
-    document_target_leaf_at, document_target_semantic_node_for_node,
+    document_point_target_for_source_offset, document_prefix_range,
+    document_selection_target_for_context, document_structure_entry_target_for_context,
+    document_target_for_semantic_node, document_target_leaf_at,
+    document_target_semantic_node_for_node, document_vertical_navigation_offset,
     label_attach_target_node_before_offset, non_text_document_target_range_for_node,
 };
 use rendered::{
@@ -433,22 +433,22 @@ impl CompiledMappingSnapshot {
         let source_offset = nearest_char_boundary(source.text(), source_offset);
         let root = LinkedNode::new(source.root());
         if let Some(context) = context {
-            if let Some(paragraph_offset) =
-                document_paragraph_break_navigation_offset(&source, &root, source_offset, context)
+            if let Some(vertical_offset) =
+                document_vertical_navigation_offset(&source, &root, source_offset, context)
             {
                 let target = self.document_target_for_source_offset_with_context(
                     &file_path,
-                    paragraph_offset,
+                    vertical_offset,
                     Some(context),
                 )?;
                 if target.is_some() {
                     return Ok(target);
                 }
-                return (paragraph_offset == source.text().len())
+                return (vertical_offset == source.text().len())
                     .then(|| {
                         Ok(DocumentTarget {
                             kind: DocumentTargetKind::Text,
-                            range: collapsed_source_range(&source, &file_path, paragraph_offset)?,
+                            range: collapsed_source_range(&source, &file_path, vertical_offset)?,
                             text_edit_range: None,
                             inline_markups: Vec::new(),
                             open_ended: false,
@@ -456,7 +456,7 @@ impl CompiledMappingSnapshot {
                                 source_edit::source_edit_requires_text_input_planning(
                                     &source,
                                     &root,
-                                    paragraph_offset,
+                                    vertical_offset,
                                 ),
                         })
                     })

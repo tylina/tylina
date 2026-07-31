@@ -189,6 +189,93 @@ fn vertical_paragraph_navigation_keeps_the_destination_semantic_target() {
 }
 
 #[test]
+fn vertical_navigation_from_empty_paragraph_skips_destination_indentation() {
+    let source = "#let cols(left, right) = grid(columns: (1fr, 1fr), left, right)\n\
+#cols[\n  #v(0.4em)\n\n  #rect[Target.]\n][\n  Other.\n]\n";
+    let blank_line = source.find("\n\n").expect("fixture has an empty paragraph") + 1;
+    let next_line_start = blank_line + 1;
+    let structure_start = source
+        .find("#rect")
+        .expect("fixture has a visible structure");
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let target = snapshot
+        .document_target_for_source_offset_with_context(
+            MAIN_FILE,
+            next_line_start,
+            Some(DocumentTargetContext {
+                selected_start_offset: blank_line,
+                selected_end_offset: blank_line,
+                origin_start_offset: Some(blank_line),
+                origin_end_offset: Some(blank_line),
+                direction: DocumentTargetDirection::Down,
+                intent: None,
+            }),
+        )
+        .expect("empty paragraph navigation query should run")
+        .expect("Down should enter the adjacent visible structure");
+
+    assert_eq!(target.kind, DocumentTargetKind::VisibleStructure);
+    assert_eq!(target.range.start.offset, structure_start);
+
+    let previous_line_start = source
+        .find("  #v")
+        .expect("fixture has an indented structure");
+    let previous_structure_start = source.find("#v").expect("fixture has a previous structure");
+    let target = snapshot
+        .document_target_for_source_offset_with_context(
+            MAIN_FILE,
+            previous_line_start,
+            Some(DocumentTargetContext {
+                selected_start_offset: blank_line,
+                selected_end_offset: blank_line,
+                origin_start_offset: Some(blank_line),
+                origin_end_offset: Some(blank_line),
+                direction: DocumentTargetDirection::Up,
+                intent: None,
+            }),
+        )
+        .expect("reverse empty paragraph navigation query should run")
+        .expect("Up should enter the adjacent semantic structure");
+
+    assert_eq!(target.kind, DocumentTargetKind::InvisibleSource);
+    assert_eq!(target.range.start.offset, previous_structure_start);
+}
+
+#[test]
+fn vertical_navigation_keeps_an_indented_content_block_closing_boundary_as_an_anchor() {
+    let source = "#rect[\n  Body.\n\n  ]\n";
+    let blank_line = source
+        .find("\n\n")
+        .expect("fixture has a trailing empty paragraph")
+        + 1;
+    let closing_line_start = blank_line + 1;
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let target = snapshot
+        .document_target_for_source_offset_with_context(
+            MAIN_FILE,
+            closing_line_start,
+            Some(DocumentTargetContext {
+                selected_start_offset: blank_line,
+                selected_end_offset: blank_line,
+                origin_start_offset: Some(blank_line),
+                origin_end_offset: Some(blank_line),
+                direction: DocumentTargetDirection::Down,
+                intent: None,
+            }),
+        )
+        .expect("closing boundary navigation query should run");
+
+    assert!(
+        target.is_none(),
+        "an indented closing delimiter stays on the placeholder path: {target:?}"
+    );
+}
+
+#[test]
 fn vertical_navigation_enters_indented_paragraph_text_from_trailing_paragraph() {
     let source = "\
 #set page(width: 520pt, height: 680pt, margin: 38pt)

@@ -9,7 +9,7 @@ use crate::{
     },
 };
 
-pub(crate) fn document_paragraph_break_navigation_offset(
+pub(crate) fn document_vertical_navigation_offset(
     source: &Source,
     root: &LinkedNode,
     candidate_offset: usize,
@@ -23,6 +23,19 @@ pub(crate) fn document_paragraph_break_navigation_offset(
         )
     {
         return None;
+    }
+
+    let origin_offset = nearest_char_boundary(source.text(), context.selected_start_offset);
+    let (candidate_line_start, candidate_line_end) =
+        source_line_bounds(source.text(), candidate_offset);
+    let candidate_content_start =
+        source_line_content_start(root, candidate_line_start, candidate_line_end);
+    // A source-line probe can land before AST-owned indentation when the
+    // origin is an empty paragraph. Resolve from the line's semantic start.
+    if candidate_offset < candidate_content_start
+        && vertical_offset_advances(origin_offset, candidate_content_start, context.direction)
+    {
+        return Some(candidate_content_start);
     }
 
     let paragraph_break = [Side::Before, Side::After]
@@ -41,7 +54,6 @@ pub(crate) fn document_paragraph_break_navigation_offset(
         return None;
     }
 
-    let origin_offset = nearest_char_boundary(source.text(), context.selected_start_offset);
     let crosses_break = match context.direction {
         DocumentTargetDirection::Up => origin_offset >= range.end,
         DocumentTargetDirection::Down => origin_offset <= range.start,
@@ -74,6 +86,18 @@ pub(crate) fn document_paragraph_break_navigation_offset(
     );
 
     (destination_offset != candidate_offset).then_some(destination_offset)
+}
+
+fn vertical_offset_advances(
+    origin_offset: usize,
+    destination_offset: usize,
+    direction: DocumentTargetDirection,
+) -> bool {
+    match direction {
+        DocumentTargetDirection::Up => destination_offset < origin_offset,
+        DocumentTargetDirection::Down => destination_offset > origin_offset,
+        DocumentTargetDirection::Left | DocumentTargetDirection::Right => false,
+    }
 }
 
 fn source_line_content_start(root: &LinkedNode, line_start: usize, line_end: usize) -> usize {

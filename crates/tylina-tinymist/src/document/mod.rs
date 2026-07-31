@@ -15,7 +15,7 @@ pub(crate) use inline_markup::{
     document_inline_markup_ranges, document_inline_markup_target_for_context,
     document_inline_markup_text_entry_target_at_offset, document_inline_markups_for_node,
 };
-pub(crate) use paragraph_break::document_paragraph_break_navigation_offset;
+pub(crate) use paragraph_break::document_vertical_navigation_offset;
 pub(crate) use prefix::document_prefix_range;
 pub(crate) use target::{
     block_equation_target_range_for_node, collapsed_source_range,

@@ -228,6 +228,9 @@ describe('desktop editor document navigation state', () => {
 
     const visibleState = applyDocumentTargetMoveIntent(selected, visibleIntent)
     const placeholderState = applyDocumentTargetMoveIntent(selected, placeholderIntent)
+    const visibleFromPlaceholderState = placeholderState
+      ? applyDocumentTargetMoveIntent(placeholderState, visibleIntent)
+      : null
 
     expect(createDocumentCaretMoveTargetRange(selected, 'down')).toEqual(
       createSourceRangeForOffsets(rendered, source.indexOf('#rect') + alphaOffset)
@@ -255,6 +258,12 @@ describe('desktop editor document navigation state', () => {
     expect(placeholderIntent.kind).toBe('placeholder-anchor')
     expect(placeholderState?.selectedSourceRange).toEqual(emptyCandidate)
     expect(placeholderState?.documentAnchor?.kind).toBe('document-anchor-preview')
+    expect(visibleFromPlaceholderState?.selectedSourceRange).toEqual(rectTargetRange)
+    expect(visibleFromPlaceholderState?.documentStructureSelectionReturnTarget).toEqual({
+      enteredByDirection: 'down',
+      originKind: 'placeholder-anchor',
+      originRange: emptyCandidate
+    })
   })
 
   test('extends and shrinks a document text selection with Shift+Arrow by source offsets', () => {
