@@ -47,6 +47,8 @@ state, rather than treating a DOM mutation as proof that an edit succeeded.
 - the inline-markup fixture requires the provider-confirmed `inline-markup-source`
   compile input, a preview revision exactly one above canonical, and real in-flow marker
   rendering while the canonical fixture source remains unchanged;
+- its marker boundary cycle also requires exact external File autosave after a same-directory
+  File/Folder switch, with no conflict, missing, read-only, or generic save notice;
 - the focused Source Lens suite measures real layout and Monaco focus, successful draft
   preview, cancel restoration, commit, focus return, and one canonical Undo;
 - Lens open must not compile or change canonical source; each draft, cancel, commit, and
@@ -143,8 +145,9 @@ Monaco-owned focus, Document focus return, exact revision and caret deltas,
 bounded compile requests, and no late stale preview. Lens draft preview does
 not require a Document feedback query because the active Lens owns the caret.
 
-Verify that a persisted empty Draft accepts an external delete-and-rewrite
-without a click, stale overwrite, or stalled transition:
+Verify that a persisted empty Draft survives repeated autosave windows without
+a false save issue, then accepts an external delete-and-rewrite without a click,
+stale overwrite, or stalled transition:
 
 ```sh
 pnpm test:electron:external-edit

@@ -67,11 +67,15 @@ describe('Draft persistence conflicts', () => {
       await service.watchWorkspaceFolder(draftRootPath, changed)
       await writeFile(physicalMainFilePath, '= Changed by Codex\n', 'utf8')
 
-      await service.saveSession(createDraftSaveRequest({
+      const saveResult = await service.saveSession(createDraftSaveRequest({
         workspace: sessionFixture.workspaces[0]!,
         baseline: baselineResult.workspace
       }))
 
+      expect(saveResult).toEqual({
+        status: 'conflict',
+        rootPath: draftRootPath
+      })
       await expect(readFile(physicalMainFilePath, 'utf8')).resolves.toBe(
         '= Changed by Codex\n'
       )
@@ -110,11 +114,12 @@ describe('Draft persistence conflicts', () => {
         }
       }
 
-      await service.saveSession(createDraftSaveRequest({
+      const saveResult = await service.saveSession(createDraftSaveRequest({
         workspace,
         baseline: baselineResult.workspace
       }))
 
+      expect(saveResult).toEqual({ status: 'saved', workspace })
       await expect(readFile(physicalMainFilePath, 'utf8')).resolves.toBe(
         '= Edited in Tylina\n'
       )

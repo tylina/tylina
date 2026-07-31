@@ -13,6 +13,7 @@ import {
   isWorkspaceContentDirty,
   listWorkspaceContentDifferences
 } from './durability-model'
+import type { WorkspaceWriteQueue } from './workspace-write-queue'
 
 export interface WorkspaceSaveIssue {
   kind: 'conflict' | 'read-only' | 'missing' | 'parent-missing' | 'error'
@@ -42,6 +43,7 @@ export function useWorkspaceDurability({
   workspace,
   recentEntry,
   diskWorkspaceRef,
+  writeQueue,
   onSaveAsSuccess,
   onMainFileRestored
 }: {
@@ -50,6 +52,7 @@ export function useWorkspaceDurability({
   workspace: PersistedWorkspaceRecord
   recentEntry: PersistedRecentEntry | null
   diskWorkspaceRef: MutableRefObject<PersistedWorkspaceRecord | null>
+  writeQueue: WorkspaceWriteQueue
   onSaveAsSuccess(
     result: PersistedWorkspaceOpenResult,
     previousEntry: PersistedRecentEntry | null
@@ -68,7 +71,6 @@ export function useWorkspaceDurability({
   const issueRef = useRef(issue)
   issueRef.current = issue
   const [baselineGeneration, setBaselineGeneration] = useState(0)
-  const saveQueueRef = useRef<Promise<void>>(Promise.resolve())
 
   const isDraft = recentEntry?.kind === 'untitled'
   const hasUnsavedChanges = Boolean(
@@ -115,170 +117,154 @@ export function useWorkspaceDurability({
 
   const saveExternal = useCallback((snapshot: PersistedWorkspaceRecord): Promise<boolean> => {
     if (!api) return Promise.resolve(false)
-    let resolveResult: (saved: boolean) => void = () => undefined
-    const resultPromise = new Promise<boolean>((resolve) => {
-      resolveResult = resolve
-    })
-    saveQueueRef.current = saveQueueRef.current
-      .catch(() => undefined)
-      .then(async () => {
+    return writeQueue.run(async () => {
+      if (
+        issueRef.current?.kind === 'missing' ||
+        issueRef.current?.kind === 'parent-missing'
+      ) {
+        return false
+      }
+      const baseline = diskWorkspaceRef.current
+      if (!baseline || baseline.rootPath !== snapshot.rootPath) {
+        return false
+      }
+      try {
+        const workspaceToSave = createWorkspaceSaveRecord(snapshot)
+        const baselineToSave = createWorkspaceSaveRecord(baseline)
+        const result = await api.saveWorkspace({
+          workspace: workspaceToSave,
+          baseline: baselineToSave,
+          scope: recentEntryRef.current?.kind === 'file' ? 'file' : 'workspace'
+        })
+        if (
+          result.status !== 'saved' &&
+          isMissingWorkspaceSaveIssue(issueRef.current)
+        ) {
+          return false
+        }
+        if (result.status === 'conflict') {
+          const nextIssue: WorkspaceSaveIssue = {
+            kind: 'conflict',
+            paths: result.paths
+          }
+          issueRef.current = nextIssue
+          setIssue(nextIssue)
+          return false
+        }
+        if (result.status === 'read-only') {
+          const nextIssue: WorkspaceSaveIssue = {
+            kind: 'read-only',
+            paths: result.paths
+          }
+          issueRef.current = nextIssue
+          setIssue(nextIssue)
+          return false
+        }
+        updateBaseline(result.workspace)
+        issueRef.current = null
+        setIssue(null)
+        return true
+      } catch (error) {
         if (
           issueRef.current?.kind === 'missing' ||
           issueRef.current?.kind === 'parent-missing'
         ) {
-          resolveResult(false)
-          return
+          return false
         }
-        const baseline = diskWorkspaceRef.current
-        if (!baseline || baseline.rootPath !== snapshot.rootPath) {
-          resolveResult(false)
-          return
+        const nextIssue: WorkspaceSaveIssue = {
+          kind: 'error',
+          paths: [],
+          detail: error instanceof Error ? error.message : String(error)
         }
-        try {
-          const result = await api.saveWorkspace({
-            workspace: createWorkspaceSaveRecord(snapshot),
-            baseline: createWorkspaceSaveRecord(baseline),
-            scope: recentEntryRef.current?.kind === 'file' ? 'file' : 'workspace'
-          })
-          if (
-            result.status !== 'saved' &&
-            isMissingWorkspaceSaveIssue(issueRef.current)
-          ) {
-            resolveResult(false)
-            return
-          }
-          if (result.status === 'conflict') {
-            const nextIssue: WorkspaceSaveIssue = {
-              kind: 'conflict',
-              paths: result.paths
-            }
-            issueRef.current = nextIssue
-            setIssue(nextIssue)
-            resolveResult(false)
-            return
-          }
-          if (result.status === 'read-only') {
-            const nextIssue: WorkspaceSaveIssue = {
-              kind: 'read-only',
-              paths: result.paths
-            }
-            issueRef.current = nextIssue
-            setIssue(nextIssue)
-            resolveResult(false)
-            return
-          }
-          updateBaseline(result.workspace)
-          issueRef.current = null
-          setIssue(null)
-          resolveResult(true)
-        } catch (error) {
-          if (
-            issueRef.current?.kind === 'missing' ||
-            issueRef.current?.kind === 'parent-missing'
-          ) {
-            resolveResult(false)
-            return
-          }
-          const nextIssue: WorkspaceSaveIssue = {
-            kind: 'error',
-            paths: [],
-            detail: error instanceof Error ? error.message : String(error)
-          }
-          issueRef.current = nextIssue
-          setIssue(nextIssue)
-          resolveResult(false)
-        }
-      })
-    return resultPromise
-  }, [api, diskWorkspaceRef, updateBaseline])
+        issueRef.current = nextIssue
+        setIssue(nextIssue)
+        return false
+      }
+    })
+  }, [api, diskWorkspaceRef, updateBaseline, writeQueue])
 
   const restoreMissingMainFile = useCallback((
     snapshot: PersistedWorkspaceRecord
   ): Promise<boolean> => {
     if (!api) return Promise.resolve(false)
-    let resolveResult: (saved: boolean) => void = () => undefined
-    const resultPromise = new Promise<boolean>((resolve) => {
-      resolveResult = resolve
-    })
-    saveQueueRef.current = saveQueueRef.current
-      .catch(() => undefined)
-      .then(async () => {
-        const baseline = diskWorkspaceRef.current
-        if (!baseline || baseline.rootPath !== snapshot.rootPath) {
-          resolveResult(false)
-          return
-        }
-        try {
-          const result = await api.restoreWorkspaceMainFile({
-            workspace: createWorkspaceSaveRecord(snapshot),
-            baseline: createWorkspaceSaveRecord(baseline),
-            scope: recentEntryRef.current?.kind === 'file' ? 'file' : 'workspace'
-          })
-          if (result.status !== 'restored') {
-            const nextIssue: WorkspaceSaveIssue = {
-              kind: result.status,
-              paths: result.paths
-            }
-            issueRef.current = nextIssue
-            setIssue(nextIssue)
-            resolveResult(false)
-            return
-          }
-          updateBaseline(result.workspace)
-          issueRef.current = null
-          setIssue(null)
-          onMainFileRestoredRef.current(snapshot.rootPath)
-          resolveResult(true)
-        } catch (error) {
+    return writeQueue.run(async () => {
+      const baseline = diskWorkspaceRef.current
+      if (!baseline || baseline.rootPath !== snapshot.rootPath) {
+        return false
+      }
+      try {
+        const workspaceToRestore = createWorkspaceSaveRecord(snapshot)
+        const baselineToRestore = createWorkspaceSaveRecord(baseline)
+        const result = await api.restoreWorkspaceMainFile({
+          workspace: workspaceToRestore,
+          baseline: baselineToRestore,
+          scope: recentEntryRef.current?.kind === 'file' ? 'file' : 'workspace'
+        })
+        if (result.status !== 'restored') {
           const nextIssue: WorkspaceSaveIssue = {
-            kind: 'error',
-            paths: [],
-            detail: error instanceof Error ? error.message : String(error)
+            kind: result.status,
+            paths: result.paths
           }
           issueRef.current = nextIssue
           setIssue(nextIssue)
-          resolveResult(false)
+          return false
         }
-      })
-    return resultPromise
-  }, [api, diskWorkspaceRef, updateBaseline])
-
-  const saveAs = useCallback(async (): Promise<boolean> => {
-    if (!api) return false
-    const currentWorkspace = workspaceRef.current
-    const currentEntry = recentEntryRef.current
-    const mainFilePath = currentWorkspace.mainFilePath
-    if (!mainFilePath) return false
-    const currentName = currentEntry?.label?.trim()
-    const suggestedName = currentName && currentName.toLowerCase().endsWith('.typ')
-      ? currentName
-      : `${currentName && currentName !== 'Untitled' ? currentName : 'Untitled'}.typ`
-    try {
-      const result = await api.saveWorkspaceAs({
-        workspace: currentWorkspace,
-        suggestedName
-      })
-      if (result.status === 'cancelled') return false
-      if (result.status === 'conflict') {
-        const nextIssue: WorkspaceSaveIssue = { kind: 'conflict', paths: result.paths }
+        updateBaseline(result.workspace)
+        issueRef.current = null
+        setIssue(null)
+        onMainFileRestoredRef.current(snapshot.rootPath)
+        return true
+      } catch (error) {
+        const nextIssue: WorkspaceSaveIssue = {
+          kind: 'error',
+          paths: [],
+          detail: error instanceof Error ? error.message : String(error)
+        }
         issueRef.current = nextIssue
         setIssue(nextIssue)
         return false
       }
-      acceptOpenedWorkspace(result.result)
-      onSaveAsSuccessRef.current(result.result, currentEntry)
-      return true
-    } catch (error) {
-      const nextIssue: WorkspaceSaveIssue = {
-        kind: 'error',
-        paths: [],
-        detail: error instanceof Error ? error.message : String(error)
+    })
+  }, [api, diskWorkspaceRef, updateBaseline, writeQueue])
+
+  const saveAs = useCallback((): Promise<boolean> => {
+    if (!api) return Promise.resolve(false)
+    return writeQueue.run(async () => {
+      const currentWorkspace = workspaceRef.current
+      const currentEntry = recentEntryRef.current
+      const mainFilePath = currentWorkspace.mainFilePath
+      if (!mainFilePath) return false
+      const currentName = currentEntry?.label?.trim()
+      const suggestedName = currentName && currentName.toLowerCase().endsWith('.typ')
+        ? currentName
+        : `${currentName && currentName !== 'Untitled' ? currentName : 'Untitled'}.typ`
+      try {
+        const result = await api.saveWorkspaceAs({
+          workspace: currentWorkspace,
+          suggestedName
+        })
+        if (result.status === 'cancelled') return false
+        if (result.status === 'conflict') {
+          const nextIssue: WorkspaceSaveIssue = { kind: 'conflict', paths: result.paths }
+          issueRef.current = nextIssue
+          setIssue(nextIssue)
+          return false
+        }
+        acceptOpenedWorkspace(result.result)
+        onSaveAsSuccessRef.current(result.result, currentEntry)
+        return true
+      } catch (error) {
+        const nextIssue: WorkspaceSaveIssue = {
+          kind: 'error',
+          paths: [],
+          detail: error instanceof Error ? error.message : String(error)
+        }
+        issueRef.current = nextIssue
+        setIssue(nextIssue)
+        return false
       }
-      issueRef.current = nextIssue
-      setIssue(nextIssue)
-      return false
-    }
-  }, [api, acceptOpenedWorkspace])
+    })
+  }, [api, acceptOpenedWorkspace, writeQueue])
 
   const reportError = useCallback((error: unknown): void => {
     const nextIssue: WorkspaceSaveIssue = {
@@ -352,7 +338,7 @@ export function useWorkspaceDurability({
   ): Promise<boolean> => {
     try {
       const entry = recentEntryRef.current
-      await saveQueueRef.current.catch(() => undefined)
+      await writeQueue.waitForIdle()
       if (
         issueRef.current?.kind === 'missing' ||
         issueRef.current?.kind === 'parent-missing'
@@ -380,7 +366,7 @@ export function useWorkspaceDurability({
       reportError(error)
       return false
     }
-  }, [diskWorkspaceRef, reportError, saveExternal])
+  }, [diskWorkspaceRef, reportError, saveExternal, writeQueue])
 
   useEffect(() => {
     if (

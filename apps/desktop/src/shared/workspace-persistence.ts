@@ -97,6 +97,11 @@ export interface WorkspaceSessionSaveRequest {
   recentEntries: PersistedRecentEntry[]
 }
 
+export type WorkspaceSessionSaveResult =
+  | { status: 'metadata-only' }
+  | { status: 'saved'; workspace: PersistedWorkspaceRecord }
+  | { status: 'conflict'; rootPath: string }
+
 export interface PersistedWorkspaceOpenResult {
   workspace: PersistedWorkspaceRecord
   recentEntry: PersistedRecentEntry
@@ -278,7 +283,7 @@ export interface WorkspaceFolderChangedEvent {
 
 export interface WorkspacePersistenceApi {
   loadSession(): Promise<PersistedWorkspaceSession | null>
-  saveSession(request: WorkspaceSessionSaveRequest): Promise<void>
+  saveSession(request: WorkspaceSessionSaveRequest): Promise<WorkspaceSessionSaveResult>
   saveWorkspace(request: WorkspaceSaveRequest): Promise<WorkspaceSaveResult>
   saveWorkspaceAs(request: WorkspaceSaveAsRequest): Promise<WorkspaceSaveAsResult>
   openWorkspaceItem(): Promise<PersistedWorkspaceOpenResult | null>

@@ -103,6 +103,7 @@ export async function verifyInlineMarkupBoundaryCycle(
     expectedBrokenSource,
     'the direct closing emphasis marker deletion'
   )
+  await assertNoWorkspaceSaveIssue(client, 'closing marker deletion')
   const deletionState = await readActionState(client)
   assertCollapsedAction('closing marker Backspace', deletionState)
 
@@ -113,6 +114,7 @@ export async function verifyInlineMarkupBoundaryCycle(
     source,
     'the reformed emphasis pair'
   )
+  await assertNoWorkspaceSaveIssue(client, 'closing marker retype')
   await waitForCdpValue(
     client,
     `(() => {
@@ -167,7 +169,18 @@ export async function verifyInlineMarkupBoundaryCycle(
     retypeRevisionDelta:
       retypeState.finalRevision - retypeBase.sourceRevision,
     visibleCaret,
-    nestedOpeningCaret
+    nestedOpeningCaret,
+    autosaveConflictFree: true
+  }
+}
+
+async function assertNoWorkspaceSaveIssue(client, action) {
+  const issueKind = await evaluateCdp(
+    client,
+    `document.querySelector('.workspaceSaveNotice')?.dataset.kind ?? null`
+  )
+  if (issueKind) {
+    throw new Error(`${action} left autosave paused by ${issueKind}`)
   }
 }
 

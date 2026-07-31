@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect } from 'react'
 import type { MutableRefObject } from 'react'
 
 import type { EditorState } from '../editor/state'
@@ -16,6 +16,7 @@ import {
   filterPersistedRecentEntriesByRemovedIds
 } from './persistence-model'
 import { isPersistedDraftWorkspaceRootPath } from '../../../shared/virtual-workspace-path'
+import type { WorkspaceWriteQueue } from './workspace-write-queue'
 
 export function useInitializeWorkspaceDiskBaseline({
   api,
@@ -26,6 +27,7 @@ export function useInitializeWorkspaceDiskBaseline({
   browsingWorkspaceRef,
   editorStateRef,
   workspaceFolderPathsRef,
+  waitForPendingWrites,
   acceptDiskSnapshot,
   persistDraftWorkspace,
   onMainFileMissing
@@ -38,6 +40,7 @@ export function useInitializeWorkspaceDiskBaseline({
   browsingWorkspaceRef: MutableRefObject<PersistedWorkspaceRecord | null>
   editorStateRef: MutableRefObject<EditorState>
   workspaceFolderPathsRef: MutableRefObject<string[]>
+  waitForPendingWrites(): Promise<void>
   acceptDiskSnapshot(
     current: PersistedWorkspaceRecord,
     nextDisk: PersistedWorkspaceRecord
@@ -71,35 +74,48 @@ export function useInitializeWorkspaceDiskBaseline({
       })
     let cancelled = false
     void (async () => {
-      let refreshResult = await refreshDiskSnapshot()
-      if (refreshResult.status === 'main-missing' && isPersistedDraft) {
-        await persistDraftWorkspace()
+      let attemptedDraftPersistence = false
+      while (!cancelled) {
+        await waitForPendingWrites()
         if (cancelled) return
-        refreshResult = await refreshDiskSnapshot()
-      }
-      if (cancelled) return
-      if (refreshResult.status === 'main-missing') {
-        onMainFileMissing({
-          rootPath,
-          mainFilePath: refreshResult.mainFilePath
-        })
+        const diskAtRead = diskWorkspaceRef.current
+        const refreshResult = await refreshDiskSnapshot()
+        await waitForPendingWrites()
+        if (cancelled) return
+        if (diskWorkspaceRef.current !== diskAtRead) continue
+        if (
+          refreshResult.status === 'main-missing' &&
+          isPersistedDraft &&
+          !attemptedDraftPersistence
+        ) {
+          attemptedDraftPersistence = true
+          await persistDraftWorkspace()
+          continue
+        }
+        if (refreshResult.status === 'main-missing') {
+          onMainFileMissing({
+            rootPath,
+            mainFilePath: refreshResult.mainFilePath
+          })
+          return
+        }
+        if (refreshResult.status !== 'available') return
+        const nextDisk = refreshResult.workspace
+        const latestBrowsingWorkspace = browsingWorkspaceRef.current
+        const latestState = editorStateRef.current
+        const latestRecord = latestBrowsingWorkspace?.rootPath === rootPath
+          ? latestBrowsingWorkspace
+          : latestState.workspace.rootPath === rootPath
+            ? createPersistedWorkspaceRecord({
+                workspace: latestState.workspace,
+                activeSourceFilePath: latestState.activeSourceFilePath,
+                documentFileNavigationPolicy: latestState.documentFileNavigationPolicy,
+                folders: workspaceFolderPathsRef.current
+              })
+            : null
+        if (latestRecord) acceptDiskSnapshot(latestRecord, nextDisk)
         return
       }
-      if (refreshResult.status !== 'available') return
-      const nextDisk = refreshResult.workspace
-      const latestBrowsingWorkspace = browsingWorkspaceRef.current
-      const latestState = editorStateRef.current
-      const latestRecord = latestBrowsingWorkspace?.rootPath === rootPath
-        ? latestBrowsingWorkspace
-        : latestState.workspace.rootPath === rootPath
-          ? createPersistedWorkspaceRecord({
-              workspace: latestState.workspace,
-              activeSourceFilePath: latestState.activeSourceFilePath,
-              documentFileNavigationPolicy: latestState.documentFileNavigationPolicy,
-              folders: workspaceFolderPathsRef.current
-            })
-          : null
-      if (latestRecord) acceptDiskSnapshot(latestRecord, nextDisk)
     })().catch((error) => console.error('Read initial workspace disk snapshot failed', error))
     return () => {
       cancelled = true
@@ -114,6 +130,7 @@ export function useInitializeWorkspaceDiskBaseline({
     browsingWorkspaceRef,
     editorStateRef,
     workspaceFolderPathsRef,
+    waitForPendingWrites,
     acceptDiskSnapshot,
     persistDraftWorkspace,
     onMainFileMissing
@@ -126,6 +143,7 @@ export function usePersistWorkspaceSession({
   editorStateRef,
   browsingWorkspaceRef,
   diskWorkspaceRef,
+  writeQueue,
   canPersistDraftContents,
   workspaceRecentEntriesRef,
   workspaceFolderPathsRef,
@@ -138,6 +156,7 @@ export function usePersistWorkspaceSession({
   editorStateRef: MutableRefObject<EditorState>
   browsingWorkspaceRef: MutableRefObject<PersistedWorkspaceRecord | null>
   diskWorkspaceRef: MutableRefObject<PersistedWorkspaceRecord | null>
+  writeQueue: WorkspaceWriteQueue
   canPersistDraftContents(rootPath: string): boolean
   workspaceRecentEntriesRef: MutableRefObject<PersistedRecentEntry[]>
   workspaceFolderPathsRef: MutableRefObject<string[]>
@@ -145,7 +164,6 @@ export function usePersistWorkspaceSession({
   sidebarCollapsed: boolean
   changeToken: unknown
 }): () => Promise<void> {
-  const saveQueueRef = useRef<Promise<void>>(Promise.resolve())
   const persistNow = useCallback((): Promise<void> => {
     if (!api || !enabled) return Promise.resolve()
     const browsingWorkspace = browsingWorkspaceRef.current
@@ -178,11 +196,16 @@ export function usePersistWorkspaceSession({
         )
       }
     )
-    const pending = saveQueueRef.current
-      .catch(() => undefined)
-      .then(() => api.saveSession(request))
-    saveQueueRef.current = pending
-    return pending
+    return writeQueue.run(async () => {
+      const result = await api.saveSession(request)
+      if (result.status !== 'saved') return
+      const activeRootPath =
+        browsingWorkspaceRef.current?.rootPath ??
+        editorStateRef.current.workspace.rootPath
+      if (activeRootPath === result.workspace.rootPath) {
+        diskWorkspaceRef.current = result.workspace
+      }
+    })
   }, [
     api,
     enabled,
@@ -190,6 +213,7 @@ export function usePersistWorkspaceSession({
     editorStateRef,
     browsingWorkspaceRef,
     diskWorkspaceRef,
+    writeQueue,
     canPersistDraftContents,
     workspaceRecentEntriesRef,
     workspaceFolderPathsRef,

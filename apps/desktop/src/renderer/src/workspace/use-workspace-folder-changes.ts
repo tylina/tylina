@@ -23,6 +23,7 @@ export function useWorkspaceFolderChanges({
   diskWorkspaceRef,
   refreshGenerationRef,
   scope,
+  waitForPendingWrites,
   onChange,
   onMainFileMissing
 }: {
@@ -32,71 +33,86 @@ export function useWorkspaceFolderChanges({
   diskWorkspaceRef: MutableRefObject<PersistedWorkspaceRecord | null>
   refreshGenerationRef: MutableRefObject<number>
   scope: 'file' | 'workspace'
+  waitForPendingWrites(): Promise<void>
   onChange(change: WorkspaceFolderDiskChange): void
   onMainFileMissing(change: { rootPath: string; mainFilePath: string }): void
 }): void {
   useEffect(() => {
     if (!api) return
-    return api.onWorkspaceFolderChanged(({ rootPath, changedPaths }) => {
-      const browsingWorkspace = browsingWorkspaceRef.current
-      const state = editorStateRef.current
-      const current = browsingWorkspace?.rootPath === rootPath
-        ? browsingWorkspace
-        : state.workspace.rootPath === rootPath
-          ? createPersistedWorkspaceRecord({
-              workspace: state.workspace,
-              activeSourceFilePath: state.activeSourceFilePath,
-              documentFileNavigationPolicy: state.documentFileNavigationPolicy
-            })
-          : null
-      const previousDisk = diskWorkspaceRef.current
-      if (!current || !previousDisk || previousDisk.rootPath !== rootPath) return
+    let cancelled = false
+    const unsubscribe = api.onWorkspaceFolderChanged(({ rootPath, changedPaths }) => {
+      const current = readCurrentWorkspace({
+        rootPath,
+        browsingWorkspaceRef,
+        editorStateRef
+      })
+      if (!current || diskWorkspaceRef.current?.rootPath !== rootPath) return
 
       const refreshGeneration = refreshGenerationRef.current + 1
       refreshGenerationRef.current = refreshGeneration
-      void api.refreshWorkspaceFolder({
-        rootPath,
-        currentMainFilePath: current.mainFilePath,
-        scope,
-        loadedFilePaths: Object.keys(current.files)
-      }).then((result) => {
-        if (
-          refreshGenerationRef.current !== refreshGeneration ||
-          diskWorkspaceRef.current?.rootPath !== rootPath
-        ) return
-        if (result.status === 'main-missing') {
-          onMainFileMissing({
-            rootPath,
-            mainFilePath: result.mainFilePath
-          })
-          return
-        }
-        if (result.status !== 'available') return
-        const nextDisk = result.workspace
+      void (async () => {
+        while (!cancelled && refreshGenerationRef.current === refreshGeneration) {
+          await waitForPendingWrites()
+          if (cancelled || refreshGenerationRef.current !== refreshGeneration) return
 
-        const latestBrowsingWorkspace = browsingWorkspaceRef.current
-        const latestState = editorStateRef.current
-        const latestCurrent = latestBrowsingWorkspace?.rootPath === rootPath
-          ? latestBrowsingWorkspace
-          : latestState.workspace.rootPath === rootPath
-            ? createPersistedWorkspaceRecord({
-                workspace: latestState.workspace,
-                activeSourceFilePath: latestState.activeSourceFilePath,
-                documentFileNavigationPolicy: latestState.documentFileNavigationPolicy
-              })
-            : null
-        const latestPreviousDisk = diskWorkspaceRef.current
-        if (latestCurrent && latestPreviousDisk) {
+          const workspaceAtRead = readCurrentWorkspace({
+            rootPath,
+            browsingWorkspaceRef,
+            editorStateRef
+          })
+          const diskAtRead = diskWorkspaceRef.current
+          if (!workspaceAtRead || diskAtRead?.rootPath !== rootPath) return
+
+          const result = await api.refreshWorkspaceFolder({
+            rootPath,
+            currentMainFilePath: workspaceAtRead.mainFilePath,
+            scope,
+            loadedFilePaths: Object.keys(workspaceAtRead.files)
+          })
+          await waitForPendingWrites()
+          if (
+            cancelled ||
+            refreshGenerationRef.current !== refreshGeneration ||
+            diskWorkspaceRef.current?.rootPath !== rootPath
+          ) return
+
+          // A local save or another accepted disk operation advanced the
+          // baseline while this read was in flight. Its result may describe
+          // the disk before that operation, so read again against the new
+          // baseline instead of letting an older snapshot move time backwards.
+          if (diskWorkspaceRef.current !== diskAtRead) continue
+
+          if (result.status === 'main-missing') {
+            onMainFileMissing({
+              rootPath,
+              mainFilePath: result.mainFilePath
+            })
+            return
+          }
+          if (result.status !== 'available') return
+          const nextDisk = result.workspace
+
+          const latestCurrent = readCurrentWorkspace({
+            rootPath,
+            browsingWorkspaceRef,
+            editorStateRef
+          })
+          if (!latestCurrent) return
           onChange({
             rootPath,
             changedPaths: changedPaths ?? null,
             current: latestCurrent,
-            previousDisk: latestPreviousDisk,
+            previousDisk: diskAtRead,
             nextDisk
           })
+          return
         }
-      }).catch((error) => console.error('Workspace folder refresh failed', error))
+      })().catch((error) => console.error('Workspace folder refresh failed', error))
     })
+    return () => {
+      cancelled = true
+      unsubscribe()
+    }
   }, [
     api,
     browsingWorkspaceRef,
@@ -104,7 +120,30 @@ export function useWorkspaceFolderChanges({
     diskWorkspaceRef,
     refreshGenerationRef,
     scope,
+    waitForPendingWrites,
     onChange,
     onMainFileMissing
   ])
+}
+
+function readCurrentWorkspace({
+  rootPath,
+  browsingWorkspaceRef,
+  editorStateRef
+}: {
+  rootPath: string
+  browsingWorkspaceRef: MutableRefObject<PersistedWorkspaceRecord | null>
+  editorStateRef: MutableRefObject<EditorState>
+}): PersistedWorkspaceRecord | null {
+  const browsingWorkspace = browsingWorkspaceRef.current
+  if (browsingWorkspace?.rootPath === rootPath) return browsingWorkspace
+
+  const state = editorStateRef.current
+  return state.workspace.rootPath === rootPath
+    ? createPersistedWorkspaceRecord({
+        workspace: state.workspace,
+        activeSourceFilePath: state.activeSourceFilePath,
+        documentFileNavigationPolicy: state.documentFileNavigationPolicy
+      })
+    : null
 }

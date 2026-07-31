@@ -66,6 +66,7 @@ try {
   )
 
   const physicalMainFilePath = await waitForDraftMainFile(userDataPath)
+  const draftAutosave = await verifyDraftAutosave(client, physicalMainFilePath)
   const missingFileRecovery = await verifyMissingFileRecovery(
     client,
     physicalMainFilePath
@@ -129,7 +130,11 @@ try {
   })()`)
   const persistedSource = await readFile(physicalMainFilePath, 'utf8')
   assertExternalEditResult({ result, persistedSource, replacementSource })
-  console.log(JSON.stringify({ missingFileRecovery, externalEdit: result }, null, 2))
+  console.log(JSON.stringify({
+    draftAutosave,
+    missingFileRecovery,
+    externalEdit: result
+  }, null, 2))
 } catch (error) {
   throw new Error(
     `${error instanceof Error ? error.message : String(error)}\n` +
@@ -181,6 +186,53 @@ function assertExternalEditResult({
     result.durationMs > 6_000
   ) {
     throw new Error(`Unexpected external edit result: ${JSON.stringify(result)}`)
+  }
+}
+
+async function verifyDraftAutosave(client, physicalMainFilePath) {
+  await evaluateCdp(client, `(() => {
+    const state = { issueKinds: [] }
+    const sample = () => {
+      const kind = document.querySelector('.workspaceSaveNotice')?.dataset.kind
+      if (kind && state.issueKinds.at(-1) !== kind) state.issueKinds.push(kind)
+    }
+    new MutationObserver(sample).observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true
+    })
+    sample()
+    window.__tylinaDraftAutosaveSmoke = state
+  })()`)
+  const focused = await evaluateCdp(client, `(() => {
+    const input = document.querySelector('[data-testid="document-input-bridge"]')
+    input?.focus()
+    return document.activeElement === input
+  })()`)
+  if (!focused) {
+    throw new Error('The empty Draft input bridge could not receive autosave input')
+  }
+
+  const expectedSource = 'autosave'
+  for (const character of expectedSource) {
+    await client.send('Input.insertText', { text: character })
+    await delay(260)
+  }
+  await waitForExactFileText(physicalMainFilePath, expectedSource, {
+    timeoutMs: 5_000
+  })
+  const result = await evaluateCdp(client, `(() => ({
+    issueKinds: window.__tylinaDraftAutosaveSmoke.issueKinds,
+    visibleIssue:
+      document.querySelector('.workspaceSaveNotice')?.dataset.kind ?? null
+  }))()`)
+  if (result.issueKinds.length > 0 || result.visibleIssue !== null) {
+    throw new Error(`Ordinary Draft autosave raised a save issue: ${JSON.stringify(result)}`)
+  }
+  return {
+    edits: expectedSource.length,
+    persistedSource: expectedSource,
+    issueKinds: result.issueKinds
   }
 }
 
@@ -253,6 +305,20 @@ async function waitForFileText(path, { timeoutMs }) {
     await delay(25)
   }
   throw new Error(`Timed out waiting for restored file: ${path}`)
+}
+
+async function waitForExactFileText(path, expected, { timeoutMs }) {
+  const deadline = Date.now() + timeoutMs
+  let source = null
+  while (Date.now() < deadline) {
+    source = await readFile(path, 'utf8').catch(() => null)
+    if (source === expected) return
+    await delay(25)
+  }
+  throw new Error(
+    `Timed out waiting for exact Draft autosave; expected ${JSON.stringify(expected)}, ` +
+    `received ${JSON.stringify(source)}`
+  )
 }
 
 async function waitForDraftMainFile(userDataPath) {

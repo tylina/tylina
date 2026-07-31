@@ -9,6 +9,7 @@ import { useWorkspaceFolderChanges } from '../../../src/renderer/src/workspace/u
 import type {
   PersistedWorkspaceRecord,
   WorkspaceFolderChangedEvent,
+  WorkspaceFolderRefreshResult,
   WorkspacePersistenceApi
 } from '../../../src/shared/workspace-persistence'
 
@@ -22,6 +23,152 @@ afterEach(() => {
 })
 
 describe('workspace folder changes', () => {
+  test('cancels an in-flight File refresh when the same root switches to Folder', async () => {
+    const fileBaseline = createWorkspace('File baseline')
+    const folderBaseline = {
+      ...createWorkspace('Folder baseline'),
+      diskRevision: 'folder'
+    }
+    const state = createInitialEditorState('Folder baseline')
+    state.workspace = {
+      ...state.workspace,
+      rootPath: folderBaseline.rootPath,
+      mainFilePath: folderBaseline.mainFilePath!,
+      files: folderBaseline.files
+    }
+    state.activeSourceFilePath = folderBaseline.mainFilePath!
+    let listener: ((event: WorkspaceFolderChangedEvent) => void) | null = null
+    let resolveFileRefresh:
+      ((result: WorkspaceFolderRefreshResult) => void) | null = null
+    const refreshWorkspaceFolder = vi.fn()
+      .mockImplementationOnce(() => new Promise<WorkspaceFolderRefreshResult>((resolve) => {
+        resolveFileRefresh = resolve
+      }))
+      .mockResolvedValue({ status: 'available', workspace: fileBaseline })
+    const api = {
+      onWorkspaceFolderChanged: vi.fn((nextListener) => {
+        listener = nextListener
+        return () => undefined
+      }),
+      refreshWorkspaceFolder
+    } as unknown as WorkspacePersistenceApi
+    const diskWorkspaceRef = React.createRef<PersistedWorkspaceRecord>()
+    diskWorkspaceRef.current = fileBaseline
+    const onChange = vi.fn()
+    const root = createRoot(document.createElement('div'))
+    roots.push(root)
+
+    function Harness({ scope }: { scope: 'file' | 'workspace' }): null {
+      useWorkspaceFolderChanges({
+        api,
+        browsingWorkspaceRef: React.useRef(null),
+        editorStateRef: React.useRef(state),
+        diskWorkspaceRef,
+        refreshGenerationRef: React.useRef(0),
+        scope,
+        waitForPendingWrites: () => Promise.resolve(),
+        onChange,
+        onMainFileMissing: vi.fn()
+      })
+      return null
+    }
+
+    await act(async () => root.render(<Harness scope="file" />))
+    await act(async () => {
+      listener?.({
+        rootPath: fileBaseline.rootPath,
+        changedPaths: [fileBaseline.mainFilePath!]
+      })
+      await Promise.resolve()
+    })
+
+    await act(async () => {
+      diskWorkspaceRef.current = folderBaseline
+      root.render(<Harness scope="workspace" />)
+      await Promise.resolve()
+    })
+    await act(async () => {
+      resolveFileRefresh?.({ status: 'available', workspace: fileBaseline })
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    expect(refreshWorkspaceFolder).toHaveBeenCalledOnce()
+    expect(onChange).not.toHaveBeenCalled()
+  })
+
+  test('retries a watcher read when a local save advances the disk baseline', async () => {
+    const before = createWorkspace('Before')
+    const saved = createWorkspace('Saved locally')
+    const current = createWorkspace('Edited again')
+    const state = createInitialEditorState('Edited again')
+    state.workspace = {
+      ...state.workspace,
+      rootPath: current.rootPath,
+      mainFilePath: current.mainFilePath!,
+      files: current.files
+    }
+    state.activeSourceFilePath = current.mainFilePath!
+    let listener: ((event: WorkspaceFolderChangedEvent) => void) | null = null
+    let resolveFirstRefresh:
+      ((result: WorkspaceFolderRefreshResult) => void) | null = null
+    const refreshWorkspaceFolder = vi.fn()
+      .mockImplementationOnce(() => new Promise<WorkspaceFolderRefreshResult>((resolve) => {
+        resolveFirstRefresh = resolve
+      }))
+      .mockResolvedValueOnce({ status: 'available', workspace: saved })
+    const api = {
+      onWorkspaceFolderChanged: vi.fn((nextListener) => {
+        listener = nextListener
+        return () => undefined
+      }),
+      refreshWorkspaceFolder
+    } as unknown as WorkspacePersistenceApi
+    const diskWorkspaceRef = React.createRef<PersistedWorkspaceRecord>()
+    diskWorkspaceRef.current = before
+    const waitForPendingWrites = vi.fn().mockResolvedValue(undefined)
+    const onChange = vi.fn()
+    const root = createRoot(document.createElement('div'))
+    roots.push(root)
+
+    function Harness(): null {
+      useWorkspaceFolderChanges({
+        api,
+        browsingWorkspaceRef: React.useRef(null),
+        editorStateRef: React.useRef(state),
+        diskWorkspaceRef,
+        refreshGenerationRef: React.useRef(0),
+        scope: 'workspace',
+        waitForPendingWrites,
+        onChange,
+        onMainFileMissing: vi.fn()
+      })
+      return null
+    }
+
+    await act(async () => root.render(<Harness />))
+    await act(async () => {
+      listener?.({ rootPath: before.rootPath, changedPaths: [before.mainFilePath!] })
+      await Promise.resolve()
+    })
+    expect(refreshWorkspaceFolder).toHaveBeenCalledOnce()
+
+    await act(async () => {
+      diskWorkspaceRef.current = saved
+      resolveFirstRefresh?.({ status: 'available', workspace: before })
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    expect(refreshWorkspaceFolder).toHaveBeenCalledTimes(2)
+    expect(waitForPendingWrites).toHaveBeenCalled()
+    expect(onChange).toHaveBeenCalledOnce()
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({
+      previousDisk: saved,
+      nextDisk: saved
+    }))
+  })
+
   test('reports a missing main file without replacing the accepted disk baseline', async () => {
     const workspace = createWorkspace('Before')
     const state = createInitialEditorState('Before')
@@ -58,6 +205,7 @@ describe('workspace folder changes', () => {
         diskWorkspaceRef,
         refreshGenerationRef: React.useRef(0),
         scope: 'workspace',
+        waitForPendingWrites: () => Promise.resolve(),
         onChange,
         onMainFileMissing
       })

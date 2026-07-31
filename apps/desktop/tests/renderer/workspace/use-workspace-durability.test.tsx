@@ -13,6 +13,8 @@ import {
   useWorkspaceDurability,
   type WorkspaceDurabilityController
 } from '../../../src/renderer/src/workspace/use-workspace-durability'
+import { createWorkspaceWriteQueue } from
+  '../../../src/renderer/src/workspace/workspace-write-queue'
 
 ;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean })
   .IS_REACT_ACT_ENVIRONMENT = true
@@ -25,6 +27,72 @@ afterEach(() => {
 })
 
 describe('workspace durability', () => {
+  test('does not report a local write confirmation as an external conflict', async () => {
+    vi.useFakeTimers()
+    const before = createWorkspace('Before', 'Original note')
+    const firstEdit = createWorkspace('First edit', 'Original note')
+    const secondEdit = createWorkspace('Second edit', 'Original note')
+    const watcherSnapshot = createWorkspace('First edit', 'External note')
+    let resolveSave:
+      ((result: { status: 'saved'; workspace: PersistedWorkspaceRecord }) => void) | null = null
+    const saveWorkspace = vi.fn(() => new Promise((resolve) => {
+      resolveSave = resolve
+    }))
+    const api = { saveWorkspace } as unknown as WorkspacePersistenceApi
+    const diskWorkspaceRef = { current: before }
+    const writeQueue = createWorkspaceWriteQueue()
+    const controllerRef: { current: WorkspaceDurabilityController | null } = {
+      current: null
+    }
+    const root = createRoot(document.createElement('div'))
+    roots.push(root)
+
+    function Harness({ workspace }: { workspace: PersistedWorkspaceRecord }): null {
+      controllerRef.current = useWorkspaceDurability({
+        api,
+        enabled: true,
+        workspace,
+        recentEntry: createRecentEntry(),
+        diskWorkspaceRef,
+        writeQueue,
+        onSaveAsSuccess: () => undefined,
+        onMainFileRestored: () => undefined
+      })
+      return null
+    }
+
+    await act(async () => root.render(<Harness workspace={firstEdit} />))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(500)
+    })
+    expect(saveWorkspace).toHaveBeenCalledOnce()
+
+    await act(async () => root.render(<Harness workspace={secondEdit} />))
+    const pendingWrites = writeQueue.waitForIdle()
+    let writesSettled = false
+    void pendingWrites.then(() => {
+      writesSettled = true
+    })
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(writesSettled).toBe(false)
+
+    await act(async () => {
+      resolveSave?.({ status: 'saved', workspace: watcherSnapshot })
+      await pendingWrites
+    })
+
+    let conflicts: string[] = []
+    await act(async () => {
+      conflicts = controllerRef.current?.acceptDiskSnapshot(secondEdit, watcherSnapshot) ?? []
+    })
+
+    expect(conflicts).toEqual([])
+    expect(controllerRef.current?.issue).toBeNull()
+    expect(diskWorkspaceRef.current).toBe(watcherSnapshot)
+  })
+
   test('suspends autosave while missing and restores only through explicit Save', async () => {
     vi.useFakeTimers()
     const baseline = createWorkspace('Before')
@@ -40,6 +108,7 @@ describe('workspace durability', () => {
       saveWorkspace
     } as unknown as WorkspacePersistenceApi
     const diskWorkspaceRef = { current: baseline }
+    const writeQueue = createWorkspaceWriteQueue()
     const controllerRef: { current: WorkspaceDurabilityController | null } = {
       current: null
     }
@@ -53,6 +122,7 @@ describe('workspace durability', () => {
         workspace: current,
         recentEntry: createRecentEntry(),
         diskWorkspaceRef,
+        writeQueue,
         onSaveAsSuccess: () => undefined,
         onMainFileRestored
       })
@@ -101,6 +171,7 @@ describe('workspace durability', () => {
     const api = {
       saveWorkspace
     } as unknown as WorkspacePersistenceApi
+    const writeQueue = createWorkspaceWriteQueue()
     const controllerRef: { current: WorkspaceDurabilityController | null } = {
       current: null
     }
@@ -114,6 +185,7 @@ describe('workspace durability', () => {
         workspace: current,
         recentEntry: createRecentEntry(),
         diskWorkspaceRef: { current: baseline },
+        writeQueue,
         onSaveAsSuccess: () => undefined,
         onMainFileRestored: () => undefined
       })
@@ -147,6 +219,7 @@ describe('workspace durability', () => {
     const diskWorkspaceRef: { current: PersistedWorkspaceRecord | null } = {
       current: null
     }
+    const writeQueue = createWorkspaceWriteQueue()
     const controllerRef: { current: WorkspaceDurabilityController | null } = {
       current: null
     }
@@ -160,6 +233,7 @@ describe('workspace durability', () => {
         workspace: current,
         recentEntry: createRecentEntry(),
         diskWorkspaceRef,
+        writeQueue,
         onSaveAsSuccess: () => undefined,
         onMainFileRestored: () => undefined
       })
@@ -176,15 +250,19 @@ describe('workspace durability', () => {
   })
 })
 
-function createWorkspace(contents: string): PersistedWorkspaceRecord {
+function createWorkspace(contents: string, noteContents?: string): PersistedWorkspaceRecord {
   const rootPath = '/workspace'
   const mainFilePath = `${rootPath}/main.typ`
+  const noteFilePath = `${rootPath}/note.typ`
   return {
     rootPath,
     mainFilePath,
     activeSourceFilePath: mainFilePath,
     files: {
-      [mainFilePath]: { path: mainFilePath, contents }
+      [mainFilePath]: { path: mainFilePath, contents },
+      ...(noteContents === undefined
+        ? {}
+        : { [noteFilePath]: { path: noteFilePath, contents: noteContents } })
     },
     resources: {}
   }

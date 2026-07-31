@@ -18,6 +18,7 @@ import {
   type WorkspaceRichPasteImagesImportRequest,
   type WorkspaceSaveAsRequest,
   type WorkspaceSaveRequest,
+  type WorkspaceSessionSaveResult,
   type WorkspaceTextFileReadRequest,
   type WorkspacePathMove,
   type WorkspaceRecentEntryRenameRequest,
@@ -113,7 +114,9 @@ export interface WorkspacePersistenceService
     WorkspacePersistenceApi,
     'saveSession' | 'setWorkspaceFolderWatch' | 'onWorkspaceFolderChanged' | 'resolveDroppedFilePath'
   > {
-  saveSession(request: WorkspaceSessionSaveRequest | PersistedWorkspaceSession): Promise<void>
+  saveSession(
+    request: WorkspaceSessionSaveRequest | PersistedWorkspaceSession
+  ): Promise<WorkspaceSessionSaveResult>
   watchWorkspaceFolder(
     rootPath: string | null,
     onChanged: (event: WorkspaceFolderChangedEvent) => void
@@ -235,6 +238,7 @@ export function createWorkspacePersistenceService({
       })
       await writeJsonFile(settingsFilePath, splitState.settings)
       await writeJsonFile(recentFilePath, splitState.recent)
+      let saveResult: WorkspaceSessionSaveResult = { status: 'metadata-only' }
       for (const draft of splitState.drafts) {
         const workspace = request.draftWorkspace
         if (!workspace) continue
@@ -246,10 +250,13 @@ export function createWorkspacePersistenceService({
         })
         if (result.status === 'conflict') {
           workspaceWatchController.invalidate(workspace.rootPath)
+          saveResult = { status: 'conflict', rootPath: workspace.rootPath }
         } else {
           serviceDraftBaselines.set(workspace.rootPath, workspace)
+          saveResult = { status: 'saved', workspace }
         }
       }
+      return saveResult
     },
     async saveWorkspace(request) {
       const workspace = normalizeWorkspaceRecord(request.workspace)

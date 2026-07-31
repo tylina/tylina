@@ -799,6 +799,14 @@ watch burst 合并为一次 invalidation，
 原子保存临时路径归一化到最终目标，
 无法确定具体路径时请求完整 refresh；
 Draft 的物理 app-data path 映射回稳定的虚拟 workspace path。
+renderer 的 File/Workspace Save/Restore 与 Draft session 内容写入共用一条 workspace 写队列。
+main 对 Draft 内容写入返回 `saved` 或 `conflict`；
+renderer 只在 `saved` 后推进 Draft disk baseline，再让写队列进入 idle。
+初始化 disk refresh 与 watcher refresh 在读盘前后都等待这条写队列进入 idle；
+若读盘期间 disk baseline 已推进，必须基于新 baseline 重读，
+不能接受旧快照或把本地写入确认判成外部冲突。
+File、Workspace 或 Draft scope 改变时取消旧 scope 的未完成 refresh；
+相同 rootPath 不能被当成相同持久化身份。
 AI 工具常用的 unlink/create 或 atomic replace 属于一次文件替换。
 当前主文件短暂不存在时，refresh 返回空结果但 watcher 继续监听父目录；
 main 和 renderer 保留已接受的 disk baseline、canonical source 与最后成功 preview，

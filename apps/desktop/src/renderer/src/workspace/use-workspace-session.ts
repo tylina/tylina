@@ -64,6 +64,7 @@ import { openWorkspaceSourceFile } from './workspace-source-file-opening'
 import { applyWorkspaceFolderRefreshToEditorState } from './workspace-folder-refresh'
 import { isPersistedDraftWorkspaceRootPath } from '../../../shared/virtual-workspace-path'
 import { createDraftContentPersistenceGate, resolveDraftPersistenceRecord } from './draft-content-persistence'
+import { createWorkspaceWriteQueue } from './workspace-write-queue'
 import type { WorkspaceSessionController } from './workspace-session-controller'
 export type { WorkspaceSessionController } from './workspace-session-controller'
 
@@ -92,6 +93,7 @@ export function useWorkspaceSession({
     changedPaths: readonly string[] | null
   ) => void
 }): WorkspaceSessionController {
+  const [workspaceWriteQueue] = useState(createWorkspaceWriteQueue)
   const [workspaceRecentEntries, setWorkspaceRecentEntries] = useState<
     PersistedRecentEntry[]
   >([])
@@ -172,6 +174,7 @@ export function useWorkspaceSession({
     workspace: currentWorkspaceRecord,
     recentEntry: currentRecentEntry,
     diskWorkspaceRef: diskWorkspaceRecordRef,
+    writeQueue: workspaceWriteQueue,
     onSaveAsSuccess: handleSaveAsSuccess,
     onMainFileRestored: (rootPath) => {
       draftContentPersistenceGateRef.current.observeMainFileRestored(rootPath)
@@ -207,6 +210,7 @@ export function useWorkspaceSession({
     editorStateRef,
     browsingWorkspaceRef: browsingWorkspaceRecordRef,
     diskWorkspaceRef: diskWorkspaceRecordRef,
+    writeQueue: workspaceWriteQueue,
     canPersistDraftContents,
     workspaceRecentEntriesRef,
     workspaceFolderPathsRef,
@@ -223,6 +227,7 @@ export function useWorkspaceSession({
     browsingWorkspaceRef: browsingWorkspaceRecordRef,
     editorStateRef,
     workspaceFolderPathsRef,
+    waitForPendingWrites: workspaceWriteQueue.waitForIdle,
     acceptDiskSnapshot: workspaceDurability.acceptDiskSnapshot,
     persistDraftWorkspace: persistWorkspaceSessionNow,
     onMainFileMissing: handleMainFileMissing
@@ -277,6 +282,7 @@ export function useWorkspaceSession({
     diskWorkspaceRef: diskWorkspaceRecordRef,
     refreshGenerationRef: workspaceRefreshGenerationRef,
     scope: currentRecentEntry?.kind === 'file' ? 'file' : 'workspace',
+    waitForPendingWrites: workspaceWriteQueue.waitForIdle,
     onChange: applyWorkspaceFolderDiskChange,
     onMainFileMissing: handleMainFileMissing
   })
@@ -288,7 +294,6 @@ export function useWorkspaceSession({
     }
 
     let cancelled = false
-
     void workspacePersistence
       .loadSession()
       .then((session) => {
