@@ -501,6 +501,10 @@ pointer movement 只做本地 boxes proximity 判断，不能触发 provider。
   没有 glyph 的空 raw 行仍对应 canonical source 中的零长度 Text range；
   其 caret geometry 只用于当前 mapping query，不插入缩进、placeholder 或其它 source bytes，
   也不进入 history、Monaco 或 clipboard。
+  Syntax-highlighted raw 行可以被 Typst 拆成多个相邻 `TextItem` run；
+  provider 必须在同一 AST `Text` 行和 compiled geometry 内归并 run-local span offset，
+  让每个 source slot 在每个真实 visual occurrence 只产生一个 caret，不能显示相邻重复 caret。
+  Raw 行的 preferred-x 命中复用同一归并 geometry，不能再经通用 reverse span hit 退回 token 起点。
   Up/Down 在相邻 raw 正文行间保留 preferred x；落到空行时 caret 显示在 raw text inset，
   不能进入外围 content block 的 source 缩进。
   空行列 0 的 Left 按 source adjacency 回到上一 raw 行行尾，不能先遍历外围缩进；

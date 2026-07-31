@@ -35,10 +35,9 @@ pub(crate) fn rendered_caret_positions_for_source_offset(
                 && node_ancestor_has_kind(node, SyntaxKind::Markup))
     }
 
-    let blank_raw_positions =
-        super::raw::rendered_block_raw_blank_caret_positions(document, source, cursor);
-    if !blank_raw_positions.is_empty() {
-        return blank_raw_positions;
+    let raw_positions = super::raw::rendered_block_raw_caret_positions(document, source, cursor);
+    if !raw_positions.is_empty() {
+        return raw_positions;
     }
 
     let root = LinkedNode::new(source.root());
@@ -158,7 +157,7 @@ pub(crate) fn has_exact_rendered_text_caret_for_source_offset(
         matches!(node.kind(), SyntaxKind::Text | SyntaxKind::MathText)
     }
 
-    if super::raw::has_rendered_block_raw_blank_caret_for_source_offset(document, source, cursor) {
+    if !super::raw::rendered_block_raw_caret_positions(document, source, cursor).is_empty() {
         return true;
     }
 

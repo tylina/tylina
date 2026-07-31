@@ -1,16 +1,13 @@
 use std::{collections::HashSet, path::Path};
 
 use tinymist_std::typst::TypstDocument;
-use typst::{
-    layout::{Abs, Point},
-    syntax::{FileId, LinkedNode},
-};
+use typst::syntax::{FileId, LinkedNode};
 
 use crate::{
     CompiledMappingSnapshot, SourceMappingError,
     document::document_visual_text_path_is_transparent,
     rendered::{
-        nearest_source_span_offsets, rendered_block_raw_adjacent_line,
+        nearest_rendered_block_raw_line_caret, rendered_block_raw_adjacent_line,
         rendered_caret_positions_for_source_offset, rendered_text_path_stays_on_adjacent_rows,
         visual_navigation_hit,
     },
@@ -68,7 +65,6 @@ impl CompiledMappingSnapshot {
                 direction,
                 origin,
                 preferred_x,
-                allowed_source_ids.as_ref(),
                 context,
             )?
         {
@@ -153,7 +149,6 @@ impl CompiledMappingSnapshot {
         direction: DocumentTargetDirection,
         origin: RenderedVisualNavigationOrigin,
         preferred_x: Option<f64>,
-        allowed_source_ids: Option<&HashSet<FileId>>,
         context: Option<DocumentTargetContext>,
     ) -> Result<Option<DocumentVisualTarget>, SourceMappingError> {
         let Some(line) =
@@ -163,38 +158,9 @@ impl CompiledMappingSnapshot {
         };
         let retained_x = preferred_x.filter(|x| x.is_finite()).unwrap_or(origin.x);
         let file_path = self.path_for_id(source.id())?;
-        let target_offset = if line.source_range.is_empty() {
-            line.source_range.start
-        } else {
-            let TypstDocument::Paged(paged) = document else {
-                return Ok(None);
-            };
-            let Some(page) = paged.pages().get(line.position.page_index) else {
-                return Ok(None);
-            };
-            let click = Point::new(
-                Abs::pt(retained_x),
-                Abs::pt(line.position.y - line.position.height / 2.0),
-            );
-            let mapped_offset = nearest_source_span_offsets(
-                self.artifact.world(),
-                &page.frame,
-                click,
-                allowed_source_ids,
-            )
-            .and_then(|(start, end)| {
-                self.source_range_for_span_offsets(start, end)
-                    .ok()
-                    .flatten()
-            })
-            .filter(|range| range.file_path == file_path)
-            .map(|range| range.start.offset);
-            mapped_offset
-                .filter(|offset| {
-                    line.source_range.contains(offset) || *offset == line.source_range.end
-                })
-                .unwrap_or(line.source_range.start)
-        };
+        let (target_offset, raw_position) =
+            nearest_rendered_block_raw_line_caret(document, source, &line, retained_x)
+                .unwrap_or((line.source_range.start, line.position));
         let Some(target) = self.document_target_for_source_offset_with_context(
             &file_path,
             target_offset,
@@ -211,7 +177,7 @@ impl CompiledMappingSnapshot {
             line.position,
             retained_x,
         )
-        .unwrap_or(line.position);
+        .unwrap_or(raw_position);
 
         Ok(Some(DocumentVisualTarget {
             target,

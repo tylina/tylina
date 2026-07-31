@@ -109,7 +109,10 @@ fn moves_through_a_blank_block_raw_line_at_the_raw_text_inset() {
         )
         .expect("second visual navigation query should run")
         .expect("Down should leave the blank raw line for the final raw line");
-    assert_eq!(final_line.target.range.start.offset, final_end);
+    assert_eq!(
+        final_line.target.range.start.offset, final_end,
+        "Down should retain the raw text column: origin={document:?}, blank={blank:?}, final={final_line:?}",
+    );
     assert_eq!(final_line.target.range.end.offset, final_end);
 
     let blank_from_below = snapshot
@@ -146,6 +149,61 @@ fn moves_through_a_blank_block_raw_line_at_the_raw_text_inset() {
         .expect("Up should leave the blank raw line for the first raw line");
     assert_eq!(first_line.target.range.start.offset, first_end);
     assert_eq!(first_line.target.range.end.offset, first_end);
+}
+
+#[test]
+fn highlighted_block_raw_navigation_preserves_the_source_column() {
+    let source = "#set page(width: 260pt, height: 180pt, margin: 12pt)\n```typ\n= Foundations\n= Architecture\n```\n";
+    let first_start = source
+        .find("= Foundations")
+        .expect("fixture has the first raw line");
+    let second_start = source
+        .find("= Architecture")
+        .expect("fixture has the second raw line");
+    let first_caret = first_start + "= ".len();
+    let second_caret = second_start + "= ".len();
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let origin = snapshot
+        .rendered_positions_for_source_offset(MAIN_FILE, first_caret)
+        .expect("first raw caret mapping should run")
+        .into_iter()
+        .next()
+        .expect("the first raw caret should have rendered geometry");
+
+    let down = snapshot
+        .document_target_for_visual_navigation(
+            MAIN_FILE,
+            first_caret,
+            DocumentTargetDirection::Down,
+            DocumentVisualNavigationGranularity::Character,
+            Some(RenderedVisualNavigationOrigin::from(origin)),
+            Some(origin.x),
+            None,
+            None,
+        )
+        .expect("highlighted raw Down query should run")
+        .expect("Down should stay inside highlighted raw text");
+    assert_eq!(down.target.kind, DocumentTargetKind::Text);
+    assert_eq!(down.target.range.start.offset, second_caret);
+    assert!((down.position.x - origin.x).abs() < 0.5);
+
+    let up = snapshot
+        .document_target_for_visual_navigation(
+            MAIN_FILE,
+            second_caret,
+            DocumentTargetDirection::Up,
+            DocumentVisualNavigationGranularity::Character,
+            Some(RenderedVisualNavigationOrigin::from(down.position)),
+            Some(down.preferred_x),
+            None,
+            None,
+        )
+        .expect("highlighted raw Up query should run")
+        .expect("Up should return to the original raw source slot");
+    assert_eq!(up.target.kind, DocumentTargetKind::Text);
+    assert_eq!(up.target.range.start.offset, first_caret);
+    assert!((up.position.x - origin.x).abs() < 0.5);
 }
 
 #[test]

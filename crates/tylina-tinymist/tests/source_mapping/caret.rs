@@ -214,6 +214,45 @@ fn maps_source_offset_to_every_rendered_occurrence_on_the_same_page() {
 }
 
 #[test]
+fn maps_a_syntax_highlighted_raw_caret_once_per_visual_location() {
+    let source = "#set page(width: 420pt, height: 320pt, margin: 20pt)\n```typ\n= Foundations\n\n== Why source-first?\n\nThe slide body is ordinary Typst.\n```\n";
+    let line_start = source
+        .find("= Foundations")
+        .expect("fixture has highlighted raw text");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let mut carets = Vec::new();
+    for caret_offset in line_start..=line_start + "= Foundations".len() {
+        let positions = snapshot
+            .rendered_positions_for_source_offset(MAIN_FILE, caret_offset)
+            .expect("raw caret mapping should run");
+
+        assert_eq!(
+            positions.len(),
+            1,
+            "raw source slot {caret_offset} must not paint duplicate carets at adjacent token frames: {positions:?}",
+        );
+        assert_eq!(positions[0].kind, RenderedPositionKind::Text);
+        carets.push(positions[0]);
+    }
+
+    assert!(
+        carets.windows(2).all(|pair| pair[0].x < pair[1].x),
+        "each successive ASCII source slot should advance through the highlighted raw line: {carets:?}",
+    );
+
+    let line_end = line_start + "= Foundations".len();
+    let target = snapshot
+        .document_target_for_source_offset(MAIN_FILE, line_end)
+        .expect("raw line-end target mapping should run")
+        .expect("the rendered raw line end should remain directly editable");
+    assert_eq!(target.kind, DocumentTargetKind::Text);
+    assert_eq!(target.range.start.offset, line_end);
+    assert_eq!(target.range.end.offset, line_end);
+}
+
+#[test]
 fn maps_caret_offsets_to_text_glyph_edges() {
     let source = "#set page(margin: 20pt)\n#set text(size: 16pt)\nAlpha.\n";
     let alpha_start = source.find("Alpha").expect("fixture has text");

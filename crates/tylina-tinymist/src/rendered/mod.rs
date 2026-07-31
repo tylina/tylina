@@ -14,7 +14,8 @@ pub(crate) use coverage::RenderedSourceCoverage;
 pub(crate) use hit::nearest_source_span_offsets;
 pub(crate) use link::document_link_target_at_point;
 pub(crate) use raw::{
-    has_rendered_block_raw_blank_caret_for_source_offset, rendered_block_raw_adjacent_line,
+    has_rendered_block_raw_blank_caret_for_source_offset, nearest_rendered_block_raw_line_caret,
+    rendered_block_raw_adjacent_line,
 };
 pub(crate) use selection::{
     find_source_range_bounds_in_frame, rendered_selection_boxes_for_source_range,

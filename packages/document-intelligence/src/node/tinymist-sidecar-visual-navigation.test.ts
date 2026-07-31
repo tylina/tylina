@@ -74,6 +74,50 @@ describe('Tinymist sidecar visual navigation', () => {
         mainFilePath,
         files: { [mainFilePath]: rawSource }
       })
+
+      const highlightedRawSource =
+        '#set page(width: 260pt, height: 180pt, margin: 12pt)\n' +
+        '```typ\n' +
+        '= Foundations\n' +
+        '\n' +
+        '== Why source-first?\n' +
+        '```\n'
+      const highlightedLineStart = highlightedRawSource.indexOf('= Foundations')
+      const highlightedLineEnd = highlightedLineStart + '= Foundations'.length
+      const highlightedRawWorkspace = createWorkspaceState({
+        rootPath: '/workspace',
+        mainFilePath,
+        files: { [mainFilePath]: highlightedRawSource }
+      })
+      const highlightedCarets: Array<{ x: number }> = []
+      for (const offset of [
+        highlightedLineStart,
+        highlightedLineStart + 1,
+        highlightedLineStart + 2,
+        highlightedLineEnd
+      ]) {
+        const positions = await client.renderedPositionsForSourceOffset({
+          workspace: highlightedRawWorkspace,
+          filePath: mainFilePath,
+          offset
+        })
+        expect(positions).toHaveLength(1)
+        highlightedCarets.push(positions[0]!)
+      }
+      expect(
+        highlightedCarets.every(
+          (caret, index) => index === 0 || highlightedCarets[index - 1]!.x < caret.x
+        )
+      ).toBe(true)
+
+      const highlightedLineEndTarget = await client.documentTargetForSourceOffset({
+        workspace: highlightedRawWorkspace,
+        filePath: mainFilePath,
+        offset: highlightedLineEnd
+      })
+      expect(highlightedLineEndTarget?.kind).toBe('text')
+      expect(highlightedLineEndTarget?.range.start.offset).toBe(highlightedLineEnd)
+
       const [rawOrigin] = await client.renderedPositionsForSourceOffset({
         workspace: rawWorkspace,
         filePath: mainFilePath,
