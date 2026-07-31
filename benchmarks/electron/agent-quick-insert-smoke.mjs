@@ -424,6 +424,7 @@ try {
       '.workspaceHistoryChanges nav button[data-active="true"]'
     )
     const diff = history?.querySelector('.workspaceHistoryDiff')
+    const bounds = history?.getBoundingClientRect()
     return {
       activeVersionCount: history?.querySelectorAll(
         '.workspaceHistoryVersions > button[data-active="true"]'
@@ -431,6 +432,10 @@ try {
       activeVersionText: activeVersion?.textContent?.trim() ?? '',
       activeFileText: activeFile?.textContent?.trim() ?? '',
       diffText: diff?.textContent?.trim() ?? '',
+      leftInset: bounds?.left ?? null,
+      rightInset: bounds ? window.innerWidth - bounds.right : null,
+      topInset: bounds?.top ?? null,
+      bottomInset: bounds ? window.innerHeight - bounds.bottom : null,
       overflowX: history ? history.scrollWidth - history.clientWidth : null
     }
   })()`)
@@ -791,6 +796,18 @@ function assertHistoryLayout(layout) {
     !layout.activeFileText.includes('main.typ') ||
     !layout.diffText.includes('Agent review fixture') ||
     !layout.diffText.includes('First checkpoint.') ||
+    typeof layout.leftInset !== 'number' ||
+    typeof layout.rightInset !== 'number' ||
+    typeof layout.topInset !== 'number' ||
+    typeof layout.bottomInset !== 'number' ||
+    Math.abs(layout.leftInset - layout.rightInset) > 1 ||
+    Math.abs(layout.topInset - layout.bottomInset) > 1 ||
+    Math.min(
+      layout.leftInset,
+      layout.rightInset,
+      layout.topInset,
+      layout.bottomInset
+    ) < 27 ||
     layout.overflowX > 1
   ) {
     throw new Error(

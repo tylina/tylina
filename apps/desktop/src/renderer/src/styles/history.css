@@ -1,6 +1,6 @@
 .workspaceHistoryTool {
-  width: min(1480px, calc(100vw - 32px));
-  height: min(900px, calc(100vh - 32px));
+  width: min(1480px, 100%);
+  height: min(900px, 100%);
   max-height: none;
 }
 
