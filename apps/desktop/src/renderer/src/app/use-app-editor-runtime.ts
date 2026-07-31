@@ -44,10 +44,17 @@ export function useAppEditorRuntime({
   initialEditorState: EditorState
   editorSourceRuntime: EditorSourceRuntime
 }): AppEditorRuntime {
-  const [editorState, setEditorState] = useState<EditorState>(initialEditorState)
+  const [editorState, setRenderedEditorState] = useState<EditorState>(initialEditorState)
   const editorStateRef = useRef(editorState)
   editorStateRef.current = editorState
   const editorSourceRuntimeRef = useRef(editorSourceRuntime)
+  const setEditorState = useCallback<Dispatch<SetStateAction<EditorState>>>((update) => {
+    const nextState = typeof update === 'function'
+      ? update(editorStateRef.current)
+      : update
+    editorStateRef.current = nextState
+    setRenderedEditorState(nextState)
+  }, [])
 
   useEffect(() => {
     editorSourceRuntime.setChangeHandler((change) => {

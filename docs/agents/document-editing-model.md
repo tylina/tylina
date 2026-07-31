@@ -495,6 +495,16 @@ pointer movement 只做本地 boxes proximity 判断，不能触发 provider。
   路径包含 invisible、visible structure、provider coarse、content boundary、跨文件，
   或 Frame/source occurrence 表明中间还有未经过的 rendered row 时，必须拒绝视觉快路径，
   并继续现有 Document target 导航。查询失败同样回退，不能吞掉方向键；
+- provider-confirmed fenced block `Raw` 不走上述通用 transparent path，而走独立 raw-line navigation。
+  Provider 从真实 `ast::Raw` 的 `Text` children 得到正文行与 exact source range，
+  并用非空行的 compiled caret baseline 确认 raw 内部的行距和 text inset。
+  没有 glyph 的空 raw 行仍对应 canonical source 中的零长度 Text range；
+  其 caret geometry 只用于当前 mapping query，不插入缩进、placeholder 或其它 source bytes，
+  也不进入 history、Monaco 或 clipboard。
+  Up/Down 在相邻 raw 正文行间保留 preferred x；落到空行时 caret 显示在 raw text inset，
+  不能进入外围 content block 的 source 缩进。
+  空行列 0 的 Left 按 source adjacency 回到上一 raw 行行尾，不能先遍历外围缩进；
+  无法由 AST 与 compiled baselines 共同证明的位置拒绝该路径并回退，renderer 不能扫描 fence、换行或空白推断；
 - collapsed caret 的 Up/Down 若相邻 source 行位于真实 Typst AST `Parbreak` 内，
   且该 break 不属于 leading Prefix blank line 或 `ContentBlock` 的 leading/trailing 空位，
   一次移动跨过完整 paragraph break，按 UTF-16 caret 列进入另一侧真实行；
@@ -669,7 +679,10 @@ Source、Prefix 与 Lens 由所属 Monaco model 全选；普通输入框仍保�
 之后继续 Shift+方向键从当前 structure 外边缘扩展，而不是重新进入内部或停在 delimiter。
 若原 anchor 本来就在 structure 外部，则保留原 anchor，只把完整 structure 并入连续 selection。
 
-Provider 确认的可见 text-editing slot 内，普通空格、缩进、换行与空行仍属于正文。它们没有 glyph caret 时使用 placeholder anchor；
+Provider 确认的可见 text-editing slot 内，普通空格、缩进、换行与空行仍属于正文。
+普通无 glyph 位置使用 placeholder anchor；
+fenced block Raw 的空正文行若满足上述 raw-line contract，则保持 source-backed Text caret，
+并使用 provider 返回的 query-only caret geometry；
 Shift 扩选时作为 text source boundary 继续，不能仅因 geometry 为空就升级成外层 structure selection。
 这条规则同时覆盖嵌套 content block 与直接渲染的 raw/code 文本区；若 raw 已被 provider 归为 coarse 输出，则仍按 coarse target 处理。
 判定来自 syntax leaf/ancestry 与 compiled mapping，不从换行、括号、fence 或语言名猜测。

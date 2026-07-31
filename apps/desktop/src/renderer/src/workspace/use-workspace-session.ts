@@ -172,7 +172,7 @@ export function useWorkspaceSession({
     api: workspacePersistence,
     enabled: hasLoadedWorkspaceSession,
     workspace: currentWorkspaceRecord,
-    recentEntry: currentRecentEntry,
+    activeRecentEntryKind, recentEntry: currentRecentEntry,
     diskWorkspaceRef: diskWorkspaceRecordRef,
     writeQueue: workspaceWriteQueue,
     onSaveAsSuccess: handleSaveAsSuccess,

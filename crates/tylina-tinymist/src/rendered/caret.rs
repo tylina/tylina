@@ -35,6 +35,12 @@ pub(crate) fn rendered_caret_positions_for_source_offset(
                 && node_ancestor_has_kind(node, SyntaxKind::Markup))
     }
 
+    let blank_raw_positions =
+        super::raw::rendered_block_raw_blank_caret_positions(document, source, cursor);
+    if !blank_raw_positions.is_empty() {
+        return blank_raw_positions;
+    }
+
     let root = LinkedNode::new(source.root());
     let Some(node) = root
         .leaf_at(cursor, Side::Before)
@@ -152,6 +158,10 @@ pub(crate) fn has_exact_rendered_text_caret_for_source_offset(
         matches!(node.kind(), SyntaxKind::Text | SyntaxKind::MathText)
     }
 
+    if super::raw::has_rendered_block_raw_blank_caret_for_source_offset(document, source, cursor) {
+        return true;
+    }
+
     let root = LinkedNode::new(source.root());
     let Some(node) = root
         .leaf_at(cursor, Side::Before)
@@ -173,7 +183,11 @@ pub(crate) fn has_exact_rendered_text_caret_for_source_offset(
         .any(|page| find_exact_caret_in_frame(&page.frame, span, offset).is_some())
 }
 
-fn find_exact_caret_in_frame(frame: &Frame, span: Span, offset: usize) -> Option<(Point, Abs)> {
+pub(super) fn find_exact_caret_in_frame(
+    frame: &Frame,
+    span: Span,
+    offset: usize,
+) -> Option<(Point, Abs)> {
     for &(mut pos, ref item) in frame.items() {
         match item {
             FrameItem::Group(group) => {

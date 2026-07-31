@@ -31,6 +31,7 @@ mod table;
 mod tests;
 mod types;
 mod typst_string;
+mod visual_navigation_query;
 mod workspace;
 mod world;
 
@@ -82,15 +83,14 @@ use document::{
     document_prefix_range, document_selection_target_for_context,
     document_structure_entry_target_for_context, document_target_for_semantic_node,
     document_target_leaf_at, document_target_semantic_node_for_node,
-    document_visual_text_path_is_transparent, label_attach_target_node_before_offset,
-    non_text_document_target_range_for_node,
+    label_attach_target_node_before_offset, non_text_document_target_range_for_node,
 };
 use rendered::{
     collect_font_families_for_source_offset, document_link_target_at_point,
-    has_exact_rendered_text_caret_for_source_offset, nearest_source_span_offsets,
+    has_exact_rendered_text_caret_for_source_offset,
+    has_rendered_block_raw_blank_caret_for_source_offset, nearest_source_span_offsets,
     probe_frame_for_source_offset, rendered_caret_positions_for_source_offset,
-    rendered_selection_boxes_for_source_range, rendered_text_path_stays_on_adjacent_rows,
-    visual_navigation_hit,
+    rendered_selection_boxes_for_source_range,
 };
 use source::*;
 use tinymist_query::jump_from_click;
@@ -364,110 +364,6 @@ impl CompiledMappingSnapshot {
         self.document_target_for_source_offset_with_context(file_path, source_offset, None)
     }
 
-    pub fn document_target_for_visual_navigation(
-        &self,
-        file_path: impl AsRef<Path>,
-        source_offset: usize,
-        direction: DocumentTargetDirection,
-        granularity: DocumentVisualNavigationGranularity,
-        origin: Option<RenderedVisualNavigationOrigin>,
-        preferred_x: Option<f64>,
-        allowed_file_paths: Option<&[String]>,
-        context: Option<DocumentTargetContext>,
-    ) -> Result<Option<DocumentVisualTarget>, SourceMappingError> {
-        let world = self.artifact.world();
-        let source = world
-            .source_by_path(file_path.as_ref())
-            .map_err(|err| SourceMappingError::new(format!("failed to resolve source: {err}")))?;
-        let document = self.paged_document()?;
-        let origin = origin
-            .or_else(|| {
-                rendered_caret_positions_for_source_offset(
-                    &TypstDocument::Paged(document.clone()),
-                    &source,
-                    source_offset,
-                )
-                .into_iter()
-                .next()
-                .map(RenderedVisualNavigationOrigin::from)
-            })
-            .ok_or_else(|| SourceMappingError::new("source offset has no rendered origin"))?;
-        let allowed_source_ids = allowed_file_paths.map(|paths| {
-            paths
-                .iter()
-                .filter_map(|path| world.source_by_path(Path::new(path)).ok())
-                .map(|source| source.id())
-                .collect::<HashSet<FileId>>()
-        });
-        let hit = visual_navigation_hit(
-            world,
-            &TypstDocument::Paged(document.clone()),
-            origin,
-            preferred_x,
-            direction,
-            granularity,
-            allowed_source_ids.as_ref(),
-        );
-        let Some(hit) = hit else {
-            return Ok(None);
-        };
-        let Some(range) = self.source_range_for_span_offsets(hit.start, hit.end)? else {
-            return Ok(None);
-        };
-        let target_offset = if hit.use_end {
-            range.end.offset
-        } else {
-            range.start.offset
-        };
-        let source_file_path = self.path_for_id(source.id())?;
-        if range.file_path != source_file_path {
-            return Ok(None);
-        }
-        let root = LinkedNode::new(source.root());
-        if granularity == DocumentVisualNavigationGranularity::Character {
-            if !document_visual_text_path_is_transparent(
-                &source,
-                &root,
-                source_offset,
-                target_offset,
-                direction,
-            ) {
-                return Ok(None);
-            }
-            if !rendered_text_path_stays_on_adjacent_rows(
-                &TypstDocument::Paged(document.clone()),
-                &source,
-                source_offset,
-                target_offset,
-                hit.origin_position,
-                hit.position,
-            ) {
-                return Ok(None);
-            }
-        }
-        let Some(target) = self.document_target_for_source_offset_with_context(
-            &range.file_path,
-            target_offset,
-            context,
-        )?
-        else {
-            return Ok(None);
-        };
-        if granularity == DocumentVisualNavigationGranularity::Character
-            && target.kind != DocumentTargetKind::Text
-        {
-            return Ok(None);
-        }
-        let mut position = hit.position;
-        position.kind = RenderedPositionKind::Text;
-
-        Ok(Some(DocumentVisualTarget {
-            target,
-            position,
-            preferred_x: hit.preferred_x,
-        }))
-    }
-
     pub fn inspect_document_context(
         &self,
         file_path: impl AsRef<Path>,
@@ -657,9 +553,16 @@ impl CompiledMappingSnapshot {
             return Ok(None);
         };
 
-        if leaf.kind() == SyntaxKind::Text
-            && has_exact_rendered_text_caret_for_source_offset(&doc, &source, source_offset)
-        {
+        let has_text_caret = match leaf.kind() {
+            SyntaxKind::Text => {
+                has_exact_rendered_text_caret_for_source_offset(&doc, &source, source_offset)
+            }
+            SyntaxKind::RawTrimmed => {
+                has_rendered_block_raw_blank_caret_for_source_offset(&doc, &source, source_offset)
+            }
+            _ => false,
+        };
+        if has_text_caret {
             return Ok(Some(DocumentTarget {
                 kind: DocumentTargetKind::Text,
                 range: collapsed_source_range(&source, &file_path, source_offset)?,

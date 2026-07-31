@@ -56,6 +56,78 @@ describe('Tinymist sidecar visual navigation', () => {
       expect(result?.position.y).toBeGreaterThan(origin!.y)
       expect(result?.preferredX).toBe(origin!.x)
 
+      const rawSource = '#set page(width: 260pt, height: 260pt, margin: 12pt)\n' +
+        '#show raw.where(block: true): block.with(inset: 12pt)\n' +
+        '#block[\n' +
+        '  ```md\n' +
+        '  something\n' +
+        '\n' +
+        '  something\n' +
+        '  ```\n' +
+        ']\n'
+      const rawFirstStart = rawSource.indexOf('something\n\n')
+      const rawFirstEnd = rawFirstStart + 'something'.length
+      const rawBlankStart = rawFirstEnd + 1
+      const rawFinalEnd = rawSource.lastIndexOf('something') + 'something'.length
+      const rawWorkspace = createWorkspaceState({
+        rootPath: '/workspace',
+        mainFilePath,
+        files: { [mainFilePath]: rawSource }
+      })
+      const [rawOrigin] = await client.renderedPositionsForSourceOffset({
+        workspace: rawWorkspace,
+        filePath: mainFilePath,
+        offset: rawFirstEnd
+      })
+      expect(rawOrigin).toBeDefined()
+      const rawBlank = await client.documentTargetForVisualNavigation({
+        workspace: rawWorkspace,
+        filePath: mainFilePath,
+        offset: rawFirstEnd,
+        direction: 'down',
+        granularity: 'character',
+        origin: rawOrigin,
+        preferredX: rawOrigin!.x,
+        allowedFilePaths: [mainFilePath]
+      })
+      expect(rawBlank?.target.kind).toBe('text')
+      expect(rawBlank?.target.range.start.offset).toBe(rawBlankStart)
+      expect(rawBlank?.position.x).toBeLessThan(rawOrigin!.x)
+
+      const rawBlankPositions = await client.renderedPositionsForSourceOffset({
+        workspace: rawWorkspace,
+        filePath: mainFilePath,
+        offset: rawBlankStart
+      })
+      expect(rawBlankPositions).toContainEqual(rawBlank!.position)
+
+      const rawFinal = await client.documentTargetForVisualNavigation({
+        workspace: rawWorkspace,
+        filePath: mainFilePath,
+        offset: rawBlankStart,
+        direction: 'down',
+        granularity: 'character',
+        origin: rawBlank!.position,
+        preferredX: rawBlank!.preferredX,
+        allowedFilePaths: [mainFilePath]
+      })
+      expect(rawFinal?.target.kind).toBe('text')
+      expect(rawFinal?.target.range.start.offset).toBe(rawFinalEnd)
+
+      const rawBlankFromBelow = await client.documentTargetForVisualNavigation({
+        workspace: rawWorkspace,
+        filePath: mainFilePath,
+        offset: rawFinalEnd,
+        direction: 'up',
+        granularity: 'character',
+        origin: rawFinal!.position,
+        preferredX: rawFinal!.preferredX,
+        allowedFilePaths: [mainFilePath]
+      })
+      expect(rawBlankFromBelow?.target.kind).toBe('text')
+      expect(rawBlankFromBelow?.target.range.start.offset).toBe(rawBlankStart)
+      expect(rawBlankFromBelow?.position).toEqual(rawBlank!.position)
+
       for (const inlineMarkup of ['*bravo*', '\\**bravo*\\*']) {
         const multilineSource =
           '#set page(width: 150pt, height: 220pt, margin: 12pt)\n' +

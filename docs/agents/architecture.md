@@ -867,6 +867,11 @@ File/Workspace session 只保存 root、main、active file、recent 与 view sta
 不保存 source、resource bytes 或目录快照；恢复时从原路径重新读取。
 当前 recent identity 显式包含 kind；单文件与其父目录 workspace 共享 runtime root 时，
 保存、恢复和切换都不能按 root 或 recent 排序推断当前 session。
+当前 durability scope 必须来自 canonical active session identity，不能来自 optional recent-list lookup；
+recent 元数据缺失或暂时落后时，仍须按 Draft/File/Workspace 的真实 kind 执行保存 gate，不能静默吞掉 workspace switch。
+应用成功的 workspace open result 必须同步发布 repository 与 renderer state ref，
+使同一事件循环内的 compile、persistence 和 workspace consumer 都只读取新 workspace；
+React render 可以随后提交，但旧 state ref 不能继续驱动上一项目的 preview。
 Draft 内容单独写入 `drafts/`，不塞进 settings/recent JSON。显式 workspace 的文件树记录路径和轻量磁盘 revision；
 `.typ` 与已打开文本进入内存，其余文本在打开 Source 时读取，binary resource 由编译器在选定 root 内按需读取。单文件入口不递归扫描父目录。
 任何 session、compile 或 recent IPC 都不能携带未 materialize 的文件内容或 Base64 目录副本。

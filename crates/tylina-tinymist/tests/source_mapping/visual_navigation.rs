@@ -1,6 +1,154 @@
 use super::*;
 
 #[test]
+fn moves_through_a_blank_block_raw_line_at_the_raw_text_inset() {
+    let source = "#set page(width: 260pt, height: 260pt, margin: 12pt)\n\
+#show raw.where(block: true): block.with(inset: 12pt, fill: luma(240))\n\
+#block[\n\
+  ```md\n\
+  something\n\
+\n\
+  something\n\
+  ```\n\
+]\n";
+    let first_start = source
+        .find("something\n\n")
+        .expect("fixture has the first raw line");
+    let first_end = first_start + "something".len();
+    let blank_start = first_end + 1;
+    let final_end = source
+        .rfind("something")
+        .expect("fixture has the final raw line")
+        + "something".len();
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let document = snapshot
+        .rendered_positions_for_source_offset(MAIN_FILE, first_end)
+        .expect("origin mapping should run")
+        .into_iter()
+        .find(|position| position.kind == RenderedPositionKind::Text)
+        .expect("the first raw line should have rendered text geometry");
+    let raw_start = snapshot
+        .rendered_positions_for_source_offset(MAIN_FILE, first_start)
+        .expect("raw line start mapping should run")
+        .into_iter()
+        .find(|position| position.kind == RenderedPositionKind::Text)
+        .expect("the raw line start should have rendered text geometry");
+
+    let blank = snapshot
+        .document_target_for_visual_navigation(
+            MAIN_FILE,
+            first_end,
+            DocumentTargetDirection::Down,
+            DocumentVisualNavigationGranularity::Character,
+            Some(RenderedVisualNavigationOrigin::from(document)),
+            Some(document.x),
+            None,
+            None,
+        )
+        .expect("visual navigation query should run")
+        .expect("Down should enter the blank raw line");
+
+    assert_eq!(blank.target.kind, DocumentTargetKind::Text);
+    assert_eq!(blank.target.range.start.offset, blank_start);
+    assert_eq!(blank.target.range.end.offset, blank_start);
+    assert_eq!(blank.position.kind, RenderedPositionKind::Text);
+    assert!(
+        (blank.position.x - raw_start.x).abs() < 0.5,
+        "the blank raw caret should use the raw text inset: {blank:?}, start={raw_start:?}",
+    );
+
+    let blank_target = snapshot
+        .document_target_for_source_offset(MAIN_FILE, blank_start)
+        .expect("blank raw target mapping should run")
+        .expect("the blank raw line should remain a direct text caret");
+    assert_eq!(blank_target.kind, DocumentTargetKind::Text);
+    assert_eq!(blank_target.range.start.offset, blank_start);
+
+    let left = snapshot
+        .document_target_for_source_offset_with_context(
+            MAIN_FILE,
+            first_end,
+            Some(DocumentTargetContext {
+                selected_start_offset: blank_start,
+                selected_end_offset: blank_start,
+                origin_start_offset: Some(blank_start),
+                origin_end_offset: Some(blank_start),
+                direction: DocumentTargetDirection::Left,
+                intent: None,
+            }),
+        )
+        .expect("Left target mapping should run")
+        .expect("Left should return to the previous raw line");
+    assert_eq!(left.kind, DocumentTargetKind::Text);
+    assert_eq!(left.range.start.offset, first_end);
+    assert_eq!(left.range.end.offset, first_end);
+
+    let blank_positions = snapshot
+        .rendered_positions_for_source_offset(MAIN_FILE, blank_start)
+        .expect("blank raw caret mapping should run");
+    assert!(
+        blank_positions.iter().any(|position| {
+            position.kind == RenderedPositionKind::Text
+                && (position.x - raw_start.x).abs() < 0.5
+                && (position.y - blank.position.y).abs() < 0.5
+        }),
+        "the collapsed caret feedback should preserve the blank raw position: {blank_positions:?}",
+    );
+
+    let final_line = snapshot
+        .document_target_for_visual_navigation(
+            MAIN_FILE,
+            blank_start,
+            DocumentTargetDirection::Down,
+            DocumentVisualNavigationGranularity::Character,
+            Some(RenderedVisualNavigationOrigin::from(blank.position)),
+            Some(blank.preferred_x),
+            None,
+            None,
+        )
+        .expect("second visual navigation query should run")
+        .expect("Down should leave the blank raw line for the final raw line");
+    assert_eq!(final_line.target.range.start.offset, final_end);
+    assert_eq!(final_line.target.range.end.offset, final_end);
+
+    let blank_from_below = snapshot
+        .document_target_for_visual_navigation(
+            MAIN_FILE,
+            final_end,
+            DocumentTargetDirection::Up,
+            DocumentVisualNavigationGranularity::Character,
+            Some(RenderedVisualNavigationOrigin::from(final_line.position)),
+            Some(final_line.preferred_x),
+            None,
+            None,
+        )
+        .expect("reverse visual navigation query should run")
+        .expect("Up should return to the blank raw line");
+    assert_eq!(blank_from_below.target.range.start.offset, blank_start);
+    assert_eq!(blank_from_below.target.range.end.offset, blank_start);
+    assert!((blank_from_below.position.x - raw_start.x).abs() < 0.5);
+
+    let first_line = snapshot
+        .document_target_for_visual_navigation(
+            MAIN_FILE,
+            blank_start,
+            DocumentTargetDirection::Up,
+            DocumentVisualNavigationGranularity::Character,
+            Some(RenderedVisualNavigationOrigin::from(
+                blank_from_below.position,
+            )),
+            Some(blank_from_below.preferred_x),
+            None,
+            None,
+        )
+        .expect("second reverse visual navigation query should run")
+        .expect("Up should leave the blank raw line for the first raw line");
+    assert_eq!(first_line.target.range.start.offset, first_end);
+    assert_eq!(first_line.target.range.end.offset, first_end);
+}
+
+#[test]
 fn moves_between_wrapped_visual_lines_without_changing_source_lines() {
     let source = "#set page(width: 150pt, height: 220pt, margin: 12pt)\n\
 #set text(size: 12pt)\n\

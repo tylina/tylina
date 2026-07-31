@@ -875,7 +875,7 @@ fn does_not_upgrade_a_nested_content_block_blank_line_to_structure_selection() {
 }
 
 #[test]
-fn does_not_upgrade_a_raw_block_blank_line_to_outer_structure_selection() {
+fn keeps_a_raw_block_blank_line_as_a_local_text_caret() {
     let source = "```py\n\ndef hello():\n  print('hello world')\n```\nAfter.\n";
     let blank_line_offset = source.find("\n\n").expect("fixture has raw blank line") + 1;
     let raw_text_start = source.find("def hello").expect("fixture has raw text");
@@ -900,14 +900,16 @@ fn does_not_upgrade_a_raw_block_blank_line_to_outer_structure_selection() {
         )
         .expect("raw blank line navigation target query should run");
 
-    assert!(
-        direct_target.is_none(),
-        "a raw content blank line should fall through to an anchor: {direct_target:?}"
-    );
-    assert!(
-        navigation_target.is_none(),
-        "navigation into a raw content blank line should fall through to an anchor: {navigation_target:?}"
-    );
+    let direct_target = direct_target.expect("a rendered raw blank line should own a text caret");
+    assert_eq!(direct_target.kind, DocumentTargetKind::Text);
+    assert_eq!(direct_target.range.start.offset, blank_line_offset);
+    assert_eq!(direct_target.range.end.offset, blank_line_offset);
+
+    let navigation_target =
+        navigation_target.expect("navigation should remain inside the raw text surface");
+    assert_eq!(navigation_target.kind, DocumentTargetKind::Text);
+    assert_eq!(navigation_target.range.start.offset, blank_line_offset);
+    assert_eq!(navigation_target.range.end.offset, blank_line_offset);
 }
 
 #[test]

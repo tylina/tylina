@@ -41,6 +41,7 @@ export function useWorkspaceDurability({
   api,
   enabled,
   workspace,
+  activeRecentEntryKind,
   recentEntry,
   diskWorkspaceRef,
   writeQueue,
@@ -50,6 +51,7 @@ export function useWorkspaceDurability({
   api: WorkspacePersistenceApi | undefined
   enabled: boolean
   workspace: PersistedWorkspaceRecord
+  activeRecentEntryKind: PersistedRecentEntry['kind']
   recentEntry: PersistedRecentEntry | null
   diskWorkspaceRef: MutableRefObject<PersistedWorkspaceRecord | null>
   writeQueue: WorkspaceWriteQueue
@@ -63,6 +65,8 @@ export function useWorkspaceDurability({
   workspaceRef.current = workspace
   const recentEntryRef = useRef(recentEntry)
   recentEntryRef.current = recentEntry
+  const activeRecentEntryKindRef = useRef(activeRecentEntryKind)
+  activeRecentEntryKindRef.current = activeRecentEntryKind
   const onSaveAsSuccessRef = useRef(onSaveAsSuccess)
   onSaveAsSuccessRef.current = onSaveAsSuccess
   const onMainFileRestoredRef = useRef(onMainFileRestored)
@@ -72,7 +76,7 @@ export function useWorkspaceDurability({
   issueRef.current = issue
   const [baselineGeneration, setBaselineGeneration] = useState(0)
 
-  const isDraft = recentEntry?.kind === 'untitled'
+  const isDraft = activeRecentEntryKind === 'untitled'
   const hasUnsavedChanges = Boolean(
     workspace.mainFilePath &&
       (isDraft ||
@@ -134,7 +138,7 @@ export function useWorkspaceDurability({
         const result = await api.saveWorkspace({
           workspace: workspaceToSave,
           baseline: baselineToSave,
-          scope: recentEntryRef.current?.kind === 'file' ? 'file' : 'workspace'
+          scope: activeRecentEntryKindRef.current === 'file' ? 'file' : 'workspace'
         })
         if (
           result.status !== 'saved' &&
@@ -198,7 +202,7 @@ export function useWorkspaceDurability({
         const result = await api.restoreWorkspaceMainFile({
           workspace: workspaceToRestore,
           baseline: baselineToRestore,
-          scope: recentEntryRef.current?.kind === 'file' ? 'file' : 'workspace'
+          scope: activeRecentEntryKindRef.current === 'file' ? 'file' : 'workspace'
         })
         if (result.status !== 'restored') {
           const nextIssue: WorkspaceSaveIssue = {
@@ -289,12 +293,11 @@ export function useWorkspaceDurability({
   }, [diskWorkspaceRef, updateBaseline])
 
   const save = useCallback(async (): Promise<boolean> => {
-    const entry = recentEntryRef.current
     if (issueRef.current?.kind === 'missing') {
       return restoreMissingMainFile(workspaceRef.current)
     }
     if (
-      entry?.kind === 'untitled' ||
+      activeRecentEntryKindRef.current === 'untitled' ||
       issueRef.current?.kind === 'read-only' ||
       issueRef.current?.kind === 'parent-missing'
     ) {
@@ -308,7 +311,6 @@ export function useWorkspaceDurability({
     persistSession: () => Promise<void>
   ): Promise<boolean> => {
     try {
-      const entry = recentEntryRef.current
       if (
         issueRef.current?.kind === 'missing' ||
         issueRef.current?.kind === 'parent-missing'
@@ -321,7 +323,7 @@ export function useWorkspaceDurability({
         await persistSession()
         return true
       }
-      if (hasUnsavedChanges && entry?.kind !== 'untitled') {
+      if (hasUnsavedChanges && activeRecentEntryKindRef.current !== 'untitled') {
         const saved = await save()
         if (!saved) return false
       }
@@ -337,7 +339,6 @@ export function useWorkspaceDurability({
     persistSession: () => Promise<void>
   ): Promise<boolean> => {
     try {
-      const entry = recentEntryRef.current
       await writeQueue.waitForIdle()
       if (
         issueRef.current?.kind === 'missing' ||
@@ -351,7 +352,7 @@ export function useWorkspaceDurability({
         await persistSession()
         return true
       }
-      if (entry?.kind !== 'untitled') {
+      if (activeRecentEntryKindRef.current !== 'untitled') {
         if (issueRef.current) return false
         const baseline = diskWorkspaceRef.current
         const current = workspaceRef.current

@@ -27,6 +27,78 @@ afterEach(() => {
 })
 
 describe('workspace durability', () => {
+  test('does not block leaving a Draft when its optional recent metadata is missing', async () => {
+    const draft = createWorkspace('Draft contents', undefined, '/drafts/current')
+    const persistSession = vi.fn().mockResolvedValue(undefined)
+    const saveWorkspace = vi.fn()
+    const controllerRef: { current: WorkspaceDurabilityController | null } = {
+      current: null
+    }
+    const root = createRoot(document.createElement('div'))
+    roots.push(root)
+
+    function Harness(): null {
+      controllerRef.current = useWorkspaceDurability({
+        api: { saveWorkspace } as unknown as WorkspacePersistenceApi,
+        enabled: true,
+        workspace: draft,
+        activeRecentEntryKind: 'untitled',
+        recentEntry: null,
+        diskWorkspaceRef: { current: null },
+        writeQueue: createWorkspaceWriteQueue(),
+        onSaveAsSuccess: () => undefined,
+        onMainFileRestored: () => undefined
+      })
+      return null
+    }
+
+    await act(async () => root.render(<Harness />))
+    await act(async () => {
+      expect(await controllerRef.current?.prepareWorkspaceSwitch(persistSession)).toBe(true)
+    })
+
+    expect(persistSession).toHaveBeenCalledOnce()
+    expect(saveWorkspace).not.toHaveBeenCalled()
+  })
+
+  test('saves a dirty standalone File when its optional recent metadata is missing', async () => {
+    const baseline = createWorkspace('Before')
+    const current = createWorkspace('After')
+    const persistSession = vi.fn().mockResolvedValue(undefined)
+    const saveWorkspace = vi.fn().mockResolvedValue({
+      status: 'saved',
+      workspace: current
+    })
+    const controllerRef: { current: WorkspaceDurabilityController | null } = {
+      current: null
+    }
+    const root = createRoot(document.createElement('div'))
+    roots.push(root)
+
+    function Harness(): null {
+      controllerRef.current = useWorkspaceDurability({
+        api: { saveWorkspace } as unknown as WorkspacePersistenceApi,
+        enabled: true,
+        workspace: current,
+        activeRecentEntryKind: 'file',
+        recentEntry: null,
+        diskWorkspaceRef: { current: baseline },
+        writeQueue: createWorkspaceWriteQueue(),
+        onSaveAsSuccess: () => undefined,
+        onMainFileRestored: () => undefined
+      })
+      return null
+    }
+
+    await act(async () => root.render(<Harness />))
+    await act(async () => {
+      expect(await controllerRef.current?.prepareWorkspaceSwitch(persistSession)).toBe(true)
+    })
+
+    expect(saveWorkspace).toHaveBeenCalledWith(expect.objectContaining({ scope: 'file' }))
+    expect(persistSession).toHaveBeenCalledOnce()
+  })
+
   test('does not report a local write confirmation as an external conflict', async () => {
     vi.useFakeTimers()
     const before = createWorkspace('Before', 'Original note')
@@ -52,6 +124,7 @@ describe('workspace durability', () => {
         api,
         enabled: true,
         workspace,
+        activeRecentEntryKind: 'file',
         recentEntry: createRecentEntry(),
         diskWorkspaceRef,
         writeQueue,
@@ -120,6 +193,7 @@ describe('workspace durability', () => {
         api,
         enabled: true,
         workspace: current,
+        activeRecentEntryKind: 'file',
         recentEntry: createRecentEntry(),
         diskWorkspaceRef,
         writeQueue,
@@ -183,6 +257,7 @@ describe('workspace durability', () => {
         api,
         enabled: true,
         workspace: current,
+        activeRecentEntryKind: 'file',
         recentEntry: createRecentEntry(),
         diskWorkspaceRef: { current: baseline },
         writeQueue,
@@ -231,6 +306,7 @@ describe('workspace durability', () => {
         api: {} as WorkspacePersistenceApi,
         enabled: true,
         workspace: current,
+        activeRecentEntryKind: 'file',
         recentEntry: createRecentEntry(),
         diskWorkspaceRef,
         writeQueue,
@@ -250,8 +326,11 @@ describe('workspace durability', () => {
   })
 })
 
-function createWorkspace(contents: string, noteContents?: string): PersistedWorkspaceRecord {
-  const rootPath = '/workspace'
+function createWorkspace(
+  contents: string,
+  noteContents?: string,
+  rootPath = '/workspace'
+): PersistedWorkspaceRecord {
   const mainFilePath = `${rootPath}/main.typ`
   const noteFilePath = `${rootPath}/note.typ`
   return {
