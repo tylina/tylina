@@ -31,6 +31,7 @@ import type {
   SourceCommandKind
 } from '@tylina/document-intelligence'
 import { useI18n } from '../app/locale'
+import { selectionLadderShortcutLabel } from './keyboard-shortcuts'
 import { createDocumentSelectionActionModel } from './selection-action-model'
 import { DocumentSelectionAgentControl } from './selection-agent-menu'
 import { DocumentSelectionOverflowMenu } from './selection-overflow-menu'
@@ -165,10 +166,10 @@ export function DocumentSelectionToolbar({
         </>
       ) : null}
       {actionModel.visualTool || showFormatting ? <ToolbarDivider /> : null}
-      <ToolbarButton action="shrinkSelection" disabled={!canShrinkSelection} label={t('selection.shrink')} onPointerDown={retainSelection} onClick={onShrinkSelection}>
+      <ToolbarButton action="shrinkSelection" disabled={!canShrinkSelection} label={t('selection.shrink')} shortcut={selectionLadderShortcutLabel('shrink')} onPointerDown={retainSelection} onClick={onShrinkSelection}>
         <IconArrowsMinimize size={15} stroke={1.7} />
       </ToolbarButton>
-      <ToolbarButton action="expandSelection" label={t('selection.expand')} onPointerDown={retainSelection} onClick={onExpandSelection}>
+      <ToolbarButton action="expandSelection" label={t('selection.expand')} shortcut={selectionLadderShortcutLabel('expand')} onPointerDown={retainSelection} onClick={onExpandSelection}>
         <IconArrowsMaximize size={15} stroke={1.7} />
       </ToolbarButton>
       <ToolbarDivider />
@@ -846,6 +847,7 @@ function ToolbarButton({
   disabled,
   testId,
   label,
+  shortcut,
   children,
   onPointerDown,
   onClick
@@ -856,6 +858,7 @@ function ToolbarButton({
   disabled?: boolean
   testId?: string
   label: string
+  shortcut?: string
   children: JSX.Element
   onPointerDown: (event: PointerEvent<HTMLButtonElement>) => void
   onClick: () => void
@@ -868,7 +871,7 @@ function ToolbarButton({
       data-active={active ? 'true' : undefined}
       aria-pressed={active}
       data-testid={testId}
-      title={label}
+      title={shortcut ? `${label} · ${shortcut}` : label}
       aria-label={label}
       onPointerDown={onPointerDown}
       onClick={onClick}

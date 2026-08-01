@@ -139,6 +139,9 @@ export function loadBenchmarkFixture(fixture) {
     }
     return { ...target, startOffset, endOffset }
   })
+  const selectionLadder = fixture.selectionLadder === undefined
+    ? undefined
+    : loadSelectionLadder(source, fixture.id, fixture.selectionLadder)
 
   return {
     ...fixture,
@@ -151,6 +154,7 @@ export function loadBenchmarkFixture(fixture) {
     semanticInteractionTargets,
     standaloneCopyOffset,
     documentCopyTargets,
+    selectionLadder,
     sourceBytes: Buffer.byteLength(source, 'utf8'),
     sourceSha256: createHash('sha256').update(source).digest('hex')
   }
@@ -194,6 +198,7 @@ function validateCatalog(catalog) {
       ) ||
       !validSemanticInteractionTargets(fixture.semanticInteractionTargets) ||
       !validDocumentCopyTargets(fixture.documentCopyTargets) ||
+      !validSelectionLadder(fixture.selectionLadder) ||
       (
         (fixture.customTableCellMarker === undefined) !==
         (fixture.customTableCellReplacement === undefined)
@@ -242,6 +247,69 @@ function validateCatalog(catalog) {
       throw new Error(`Benchmark fixture catalog contains duplicate id: ${fixture.id}`)
     }
     ids.add(fixture.id)
+  }
+}
+
+function validSelectionLadder(ladder) {
+  if (ladder === undefined) return true
+  if (
+    !ladder ||
+    typeof ladder.marker !== 'string' ||
+    ladder.marker.length === 0 ||
+    !Array.isArray(ladder.ranges) ||
+    ladder.ranges.length === 0
+  ) {
+    return false
+  }
+  return ladder.ranges.every((range) => {
+    if (!range) return false
+    if (range.file === true) {
+      return Object.keys(range).length === 1
+    }
+    return (
+      range.file === undefined &&
+      typeof range.startMarker === 'string' &&
+      range.startMarker.length > 0 &&
+      typeof range.endMarker === 'string' &&
+      range.endMarker.length > 0
+    )
+  })
+}
+
+function loadSelectionLadder(source, fixtureId, ladder) {
+  const markerOffset = uniqueMarkerOffset(
+    source,
+    fixtureId,
+    'selection ladder caret',
+    ladder.marker
+  )
+  const ranges = ladder.ranges.map((range, index) => {
+    if (range.file === true) {
+      return { startOffset: 0, endOffset: source.length }
+    }
+    const startOffset = uniqueMarkerOffset(
+      source,
+      fixtureId,
+      `selection ladder ${index + 1} start`,
+      range.startMarker
+    )
+    const endOffset = uniqueMarkerOffset(
+      source,
+      fixtureId,
+      `selection ladder ${index + 1} end`,
+      range.endMarker
+    )
+    if (startOffset >= endOffset) {
+      throw new Error(
+        `${fixtureId} has an invalid selection ladder range at ${index + 1}`
+      )
+    }
+    return { startOffset, endOffset }
+  })
+  return {
+    markerOffset,
+    markerLength: ladder.marker.length,
+    ranges
   }
 }
 

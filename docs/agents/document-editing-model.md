@@ -762,12 +762,30 @@ Shift 扩选时作为 text source boundary 继续，不能仅因 geometry 为空
 
 ### Selection ladder
 
-Selection ladder 使用 provider parent ranges 扩大/缩小语义范围。当前快捷键约定:
+Selection ladder 使用 provider semantic ranges 扩大/缩小范围。
+显式扩大按「当前 exact text/inline → 完整 inline owner → paragraph 或显式 block → 当前 content slot 正文
+→ 完整 structure owner → active file」前进；不存在的层级直接跳过。
+同一 source line 还是多个 source line 只由 Typst `Markup` 与 `Parbreak` ownership 决定，
+不能把换行形状当作 paragraph 边界。
 
-- macOS: `Ctrl+Cmd+Shift+Right` 扩大，`Ctrl+Cmd+Shift+Left` 缩小；
+`ContentBlock` 的方括号、`Args`、delimiter token 和其它只增加不可见语法壳、
+却不增加独立可编辑语义或 rendered coverage 的 parser node，不得成为 ladder 层级。
+multi-content structure 可以保留当前 content slot 的无 delimiter 正文层，
+但下一层必须是完整 semantic owner，不能暴露 `(...)[]` 之类无法独立理解的 source fragment。
+Strong、Emphasis 等 inline owner 内部的 `Markup` 不是独立 content slot；
+从内部扩大时必须直接得到含真实 delimiter 的完整 inline owner。
+
+`Cmd/Ctrl+A` 与显式扩大共享同一 provider ladder，但只消费 scoped 层级：
+先进入最小 `content`，再进入 provider-confirmed `structure`，最后进入 active file；
+因此不会先停在 Strong 等 inline 层，也不会逐个经过嵌套 content slot。
+
+当前显式扩大/缩小快捷键约定:
+
+- macOS: `Ctrl+Cmd+Up` 扩大，`Ctrl+Cmd+Down` 缩小；
 - 其它平台: `Ctrl+Alt+Shift+Right` 扩大，`Ctrl+Alt+Shift+Left` 缩小。
 
-它还需要鼠标或菜单中的可发现入口。Ladder history 保存 provider range chain，不从 source 字符串重算。
+Selection toolbar 的扩大/缩小按钮 tooltip 同时显示当前平台快捷键。
+Ladder history 保存实际经过的 provider range chain，缩小严格反向返回，不从 source 字符串重算。
 
 Copy、Cut、Delete、Lens 和 Split 定位都作用于当前 source-backed range。
 Clipboard 不读 SVG DOM selection。普通 selection 的 `text/plain` 与 Tylina Typst MIME 都来自 exact source range。

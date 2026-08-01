@@ -89,6 +89,56 @@ describe('Document selection ladder controller', () => {
     expect(api.selectionLadderForSourceRange).toHaveBeenCalledOnce()
   })
 
+  test('scoped Select All skips inline ladder steps and starts at content', async () => {
+    const source = '#block[*Keyword:* concise and clear.]\n'
+    const caretOffset = source.indexOf('Keyword') + 2
+    const caret = createSourceRangeForSelection({
+      source,
+      mainFilePath: '/untitled/main.typ',
+      selection: { start: caretOffset, end: caretOffset }
+    })!
+    const strong = createSourceRangeForSelection({
+      source,
+      mainFilePath: '/untitled/main.typ',
+      selection: {
+        start: source.indexOf('*Keyword'),
+        end: source.indexOf(':*') + 2
+      }
+    })!
+    const paragraph = {
+      ...createSourceRangeForSelection({
+        source,
+        mainFilePath: '/untitled/main.typ',
+        selection: {
+          start: source.indexOf('*Keyword'),
+          end: source.indexOf(']')
+        }
+      })!,
+      selectAllScope: 'content' as const
+    }
+    let state = applySelectedSourceRange(createInitialEditorState(source), caret)
+    const api = {
+      selectionLadderForSourceRange: vi.fn().mockResolvedValue([
+        strong,
+        paragraph
+      ])
+    } as unknown as TylinaApi['documentIntelligence']
+    const controller = createDocumentSelectionLadderController({
+      api,
+      getState: () => state,
+      setState(update) {
+        state = typeof update === 'function'
+          ? (update as (current: EditorState) => EditorState)(state)
+          : update
+      }
+    })
+
+    await controller.selectAll()
+
+    expect(state.selectedSourceRange).toEqual(paragraph)
+    expect(state.selectionLadderStack).toEqual([caret])
+  })
+
   test('coalesces two rapid select-all intents into the complete source', async () => {
     const source = 'First paragraph.\n\nSecond paragraph.\n'
     const caret = createSourceRangeForSelection({

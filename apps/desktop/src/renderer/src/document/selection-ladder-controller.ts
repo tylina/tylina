@@ -218,9 +218,16 @@ function applySelectAllIntents(
         range.selectAllScope === 'structure' &&
         isSameSourceRange(range, currentRange)
     )
-    const candidates =
-      next.selectionLadderStack.length > 0 || currentIsStructure
-        ? ranges.filter((range) => range.selectAllScope === 'structure')
+    const structureCandidates = ranges.filter(
+      (range) => range.selectAllScope === 'structure'
+    )
+    const contentCandidates = ranges.filter(
+      (range) => range.selectAllScope === 'content'
+    )
+    const candidates = next.selectionLadderStack.length > 0 || currentIsStructure
+      ? structureCandidates
+      : contentCandidates.length > 0
+        ? contentCandidates
         : ranges
     const expandedRange = pickNextSelectionLadderRange(currentRange, candidates)
     next = expandedRange

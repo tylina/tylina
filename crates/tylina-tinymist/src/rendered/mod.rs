@@ -23,7 +23,6 @@ pub(crate) use raw::{
 };
 pub(crate) use selection::{
     find_source_range_bounds_in_frame, rendered_selection_boxes_for_source_range,
-    selection_ladder_ranges_for_source_range,
 };
 pub(crate) use semantic::{SemanticSourceIndex, traced_content_fingerprints_for_source_range};
 pub(crate) use tagged::{

@@ -4,7 +4,8 @@ import test from 'node:test'
 import {
   firstSelectableFixtureMarkerOffset,
   focusCurrentDocumentEditTarget,
-  fixtureMarkerProbeOffsets
+  fixtureMarkerProbeOffsets,
+  selectionCollapseDirection
 } from './edit-target.mjs'
 
 test('places the selection probe after the first marker character', () => {
@@ -21,6 +22,17 @@ test('rejects an empty fixture marker because Shift+Left could only select outsi
 test('queries provider-backed positions within the explicit fixture marker', () => {
   assert.deepEqual(fixtureMarkerProbeOffsets(218, 20), [219, 218, 237])
   assert.deepEqual(fixtureMarkerProbeOffsets(218, 1), [219, 218])
+})
+
+test('collapses a containing selection toward its nearest marker edge', () => {
+  assert.equal(
+    selectionCollapseDirection({ start: 128, end: 262 }, 227),
+    'ArrowRight'
+  )
+  assert.equal(
+    selectionCollapseDirection({ start: 128, end: 262 }, 160),
+    'ArrowLeft'
+  )
 })
 
 test('refocuses the existing Document input without remapping the caret', async () => {

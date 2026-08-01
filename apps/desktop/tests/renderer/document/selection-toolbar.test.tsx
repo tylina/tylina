@@ -65,6 +65,8 @@ describe('Document selection toolbar', () => {
       '[data-selection-action="expandSelection"]'
     )!
     expect(shrink.disabled).toBe(true)
+    expect(shrink.title).toMatch(/←/u)
+    expect(expand.title).toMatch(/→/u)
     await click(expand)
     expect(onExpandSelection).toHaveBeenCalledTimes(1)
 

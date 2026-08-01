@@ -7,8 +7,8 @@ use crate::{
     DocumentFunctionArgument, DocumentFunctionArgumentKind, DocumentSemanticSelection,
     SourceMappingError, SourceRange,
     document::{
-        attached_label_source_owner_node, document_target_semantic_node_for_node,
-        document_target_source_range,
+        attached_label_source_owner_node, document_paragraph_range_for_node,
+        document_target_semantic_node_for_node, document_target_source_range,
     },
     document_nodes::document_node_action_capabilities,
     source::{nearest_char_boundary, position_for_offset, previous_char_boundary},
@@ -255,40 +255,11 @@ fn explicit_block_kind(kind: SyntaxKind) -> Option<DocumentContextKind> {
 }
 
 fn paragraph_context(leaf: &LinkedNode) -> Option<BlockContext> {
-    let mut child = leaf.clone();
-    let markup = loop {
-        let parent = child.parent()?;
-        if parent.kind() == SyntaxKind::Markup {
-            break parent;
-        }
-        child = parent.clone();
-    };
-    let children = markup.children().collect::<Vec<_>>();
-    let index = children.iter().position(|candidate| {
-        candidate.kind() == child.kind() && candidate.range() == child.range()
-    })?;
-    if is_block_boundary(children[index].kind()) {
-        return None;
-    }
-
-    let mut start = index;
-    while start > 0 && !is_block_boundary(children[start - 1].kind()) {
-        start -= 1;
-    }
-    let mut end = index + 1;
-    while end < children.len() && !is_block_boundary(children[end].kind()) {
-        end += 1;
-    }
-    let range = children[start].range().start..children[end - 1].range().end;
     Some(BlockContext {
         kind: DocumentContextKind::Paragraph,
-        range,
+        range: document_paragraph_range_for_node(leaf)?,
         heading_level: None,
     })
-}
-
-fn is_block_boundary(kind: SyntaxKind) -> bool {
-    kind == SyntaxKind::Parbreak || explicit_block_kind(kind).is_some()
 }
 
 fn range_has_enclosing_node(root: &LinkedNode, range: &Range<usize>, kind: SyntaxKind) -> bool {

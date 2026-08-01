@@ -16,6 +16,7 @@ import {
   isRedoShortcut,
   isShrinkSelectionShortcut,
   isSourceLensKeyboardEventTarget,
+  selectionLadderShortcutLabel,
   isUndoShortcut,
   type KeyboardShortcutEvent
 } from '../../../src/renderer/src/document/keyboard-shortcuts'
@@ -40,13 +41,13 @@ describe('document keyboard shortcuts', () => {
   test('recognizes document selection and line insertion shortcuts', () => {
     expect(
       isExpandSelectionShortcut(
-        event({ key: 'ArrowRight', ctrlKey: true, metaKey: true, shiftKey: true }),
+        event({ key: 'ArrowUp', ctrlKey: true, metaKey: true }),
         'mac'
       )
     ).toBe(true)
     expect(
       isShrinkSelectionShortcut(
-        event({ key: 'ArrowLeft', ctrlKey: true, metaKey: true, shiftKey: true }),
+        event({ key: 'ArrowDown', ctrlKey: true, metaKey: true }),
         'mac'
       )
     ).toBe(true)
@@ -64,13 +65,13 @@ describe('document keyboard shortcuts', () => {
     ).toBe(true)
     expect(
       isExpandSelectionShortcut(
-        event({ key: 'ArrowUp', metaKey: true, shiftKey: true }),
+        event({ key: 'ArrowRight', ctrlKey: true, metaKey: true, shiftKey: true }),
         'mac'
       )
     ).toBe(false)
     expect(
       isShrinkSelectionShortcut(
-        event({ key: 'ArrowDown', metaKey: true, shiftKey: true }),
+        event({ key: 'ArrowLeft', ctrlKey: true, metaKey: true, shiftKey: true }),
         'mac'
       )
     ).toBe(false)
@@ -84,6 +85,17 @@ describe('document keyboard shortcuts', () => {
         'mac'
       )
     ).toBe(true)
+  })
+
+  test('formats discoverable selection ladder shortcut labels', () => {
+    expect(selectionLadderShortcutLabel('expand', 'mac')).toBe('⌃⌘↑')
+    expect(selectionLadderShortcutLabel('shrink', 'mac')).toBe('⌃⌘↓')
+    expect(selectionLadderShortcutLabel('expand', 'other')).toBe(
+      'Ctrl+Alt+Shift+→'
+    )
+    expect(selectionLadderShortcutLabel('shrink', 'other')).toBe(
+      'Ctrl+Alt+Shift+←'
+    )
   })
 
   test('maps document arrow keys to movement directions', () => {

@@ -267,7 +267,7 @@ async function collapseCaretIntoMarker(
   if (range.start !== range.end) {
     await dispatchArrow(
       client,
-      firstSelectableOffset >= range.end ? 'ArrowRight' : 'ArrowLeft'
+      selectionCollapseDirection(range, firstSelectableOffset)
     )
     range = await readLatestRange(client)
   }
@@ -339,6 +339,14 @@ export function fixtureMarkerProbeOffsets(markerOffset, markerLength) {
     markerOffset,
     markerOffset + markerLength - 1
   ])]
+}
+
+export function selectionCollapseDirection(range, targetOffset) {
+  if (targetOffset <= range.start) return 'ArrowLeft'
+  if (targetOffset >= range.end) return 'ArrowRight'
+  return targetOffset - range.start <= range.end - targetOffset
+    ? 'ArrowLeft'
+    : 'ArrowRight'
 }
 
 function readLatestRange(client) {

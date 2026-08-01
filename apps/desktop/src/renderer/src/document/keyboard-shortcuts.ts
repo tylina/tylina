@@ -98,14 +98,24 @@ export function isExpandSelectionShortcut(
   event: KeyboardShortcutEvent,
   platform: KeyboardShortcutPlatform = createKeyboardShortcutPlatform()
 ): boolean {
-  return isSelectionLadderShortcut(event, platform, 'ArrowRight')
+  return isSelectionLadderShortcut(event, platform, 'expand')
 }
 
 export function isShrinkSelectionShortcut(
   event: KeyboardShortcutEvent,
   platform: KeyboardShortcutPlatform = createKeyboardShortcutPlatform()
 ): boolean {
-  return isSelectionLadderShortcut(event, platform, 'ArrowLeft')
+  return isSelectionLadderShortcut(event, platform, 'shrink')
+}
+
+export function selectionLadderShortcutLabel(
+  action: 'expand' | 'shrink',
+  platform: KeyboardShortcutPlatform = createKeyboardShortcutPlatform()
+): string {
+  if (platform === 'mac') {
+    return action === 'expand' ? '⌃⌘↑' : '⌃⌘↓'
+  }
+  return `Ctrl+Alt+Shift+${action === 'expand' ? '→' : '←'}`
 }
 
 export function createDocumentNavigationShortcut(
@@ -249,13 +259,16 @@ export function createKeyboardShortcutPlatform(): KeyboardShortcutPlatform {
 function isSelectionLadderShortcut(
   event: KeyboardShortcutEvent,
   platform: KeyboardShortcutPlatform,
-  key: 'ArrowLeft' | 'ArrowRight'
+  action: 'expand' | 'shrink'
 ): boolean {
-  if (event.key !== key || !event.shiftKey) {
+  const key = platform === 'mac'
+    ? action === 'expand' ? 'ArrowUp' : 'ArrowDown'
+    : action === 'expand' ? 'ArrowRight' : 'ArrowLeft'
+  if (event.key !== key) {
     return false
   }
 
   return platform === 'mac'
-    ? event.ctrlKey && event.metaKey && !event.altKey
-    : event.ctrlKey && event.altKey && !event.metaKey
+    ? event.ctrlKey && event.metaKey && !event.altKey && !event.shiftKey
+    : event.ctrlKey && event.altKey && !event.metaKey && event.shiftKey
 }

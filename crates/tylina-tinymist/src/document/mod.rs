@@ -1,6 +1,7 @@
 mod attachment;
 mod empty_marker;
 mod inline_markup;
+mod paragraph;
 mod paragraph_break;
 mod prefix;
 mod structure_entry;
@@ -21,6 +22,7 @@ pub(crate) use inline_markup::{
     document_inline_markup_ranges, document_inline_markup_target_for_context,
     document_inline_markup_text_entry_target_at_offset, document_inline_markups_for_node,
 };
+pub(crate) use paragraph::{document_paragraph_range_for_node, is_document_content_markup};
 pub(crate) use paragraph_break::document_vertical_navigation_offset;
 pub(crate) use prefix::document_prefix_range;
 pub(crate) use structure_entry::document_structure_entry_target_for_context;

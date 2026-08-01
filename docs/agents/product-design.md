@@ -257,8 +257,11 @@ Enter 立即请求 exact draft 真实编译，成功才写 canonical source，
 其余复杂表格参数继续通过可视化表格工具编辑，不能把外层 figure 参数误当作 table 参数。
 普通选区显示 provider-confirmed block/style 状态，提供 Strong Emphasis、Emphasis、Underline、Raw Text、
 Highlight、Strikethrough、Text Color、扩大/缩小选区与打开 Lens；
-扩大选区只使用 provider selection ladder 返回的下一层范围，
+扩大选区只使用 provider selection ladder 返回的下一层用户可理解语义范围，
+不能显示 `ContentBlock` delimiter、`Args` 或其它仅属于 parser 的中间语法壳；
+Strong、Emphasis 等 inline markup 必须连同真实 delimiter 作为一个完整层级；
 缩小选区回到本次 ladder 的上一层，没有上一层时按钮禁用。
+扩大/缩小按钮的 tooltip 显示当前平台快捷键。
 文字颜色按钮只提交六位十六进制颜色，provider 负责生成或更新真实 `text(fill: …)` source command。
 选区的更多菜单始终只复制或剪切 canonical source；
 也可展开侧栏，把同一 source-backed selection 显示在 Nodes；

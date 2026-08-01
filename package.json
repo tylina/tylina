@@ -30,6 +30,8 @@
     "bench:electron:dev": "node benchmarks/run.mjs --suites=electron --electron-mode=dev",
     "pretest:electron:external-edit": "cargo build --locked --release -p tylina-tinymist && pnpm --filter @tylina/desktop build",
     "test:electron:external-edit": "node benchmarks/electron/external-edit-smoke.mjs",
+    "pretest:electron:selection-ladder": "cargo build --locked --release -p tylina-tinymist && pnpm --filter @tylina/desktop build",
+    "test:electron:selection-ladder": "node benchmarks/electron/selection-ladder-smoke.mjs",
     "pretest:electron:agent-settings": "cargo build --locked --release -p tylina-tinymist && pnpm --filter @tylina/desktop build",
     "test:electron:agent-settings": "node benchmarks/electron/agent-settings-smoke.mjs",
     "pretest:electron:agent-quick-insert": "cargo build --locked --release -p tylina-tinymist && pnpm --filter @tylina/desktop build",

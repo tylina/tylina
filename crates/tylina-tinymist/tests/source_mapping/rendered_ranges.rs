@@ -192,6 +192,135 @@ fn suggests_selection_ladder_from_code_expression_caret_to_call_range() {
 }
 
 #[test]
+fn selection_ladder_skips_parser_shells_between_content_and_its_call() {
+    let source = "Before.\n\n#block(\n  width: 100%,\n  inset: 12pt,\n  radius: 6pt,\n  fill: rgb(\"#f3f4f6\"),\n)[\n  *关键词：* 简洁、清晰、可持续\n\n  每天推进一点点，让零散的想法逐渐变成完整的作品。\n]\n\nAfter.\n";
+    let body_start = source.find(")[\n").expect("fixture has block opening") + 2;
+    let body_end = source
+        .find("\n]\n\nAfter")
+        .expect("fixture has block body end")
+        + 1;
+    let call_start = source.find("#block").expect("fixture has block call");
+    let call_end = source.find("\n\nAfter").expect("fixture has call end");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let ranges = snapshot
+        .selection_ladder_for_source_range(MAIN_FILE, body_start, body_end)
+        .expect("selection ladder request should run");
+    let offsets = ranges
+        .iter()
+        .map(|range| (range.start.offset, range.end.offset))
+        .collect::<Vec<_>>();
+
+    assert_eq!(
+        offsets,
+        vec![(call_start, call_end), (0, source.len())],
+        "content should expand to its complete semantic owner and then the file, without delimiter-only ContentBlock or Args shells: {ranges:?}",
+    );
+}
+
+#[test]
+fn selection_ladder_expands_plain_text_through_paragraph_and_content_slot() {
+    let source = "Before.\n\n#block(\n  width: 100%,\n  inset: 12pt,\n)[\n  *关键词：* 简洁、清晰、可持续\n\n  每天推进一点点，让零散的想法逐渐变成完整的作品。\n]\n\nAfter.\n";
+    let caret = source
+        .find("清晰")
+        .expect("fixture has first paragraph text");
+    let paragraph_start = source.find(")[\n").expect("fixture has content opening") + 2;
+    let paragraph_end = source
+        .find("\n\n  每天")
+        .expect("fixture has paragraph end");
+    let content_end = source
+        .find("\n]\n\nAfter")
+        .expect("fixture has content end")
+        + 1;
+    let call_start = source.find("#block").expect("fixture has block call");
+    let call_end = source.find("\n\nAfter").expect("fixture has call end");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let ranges = snapshot
+        .selection_ladder_for_source_range(MAIN_FILE, caret, caret)
+        .expect("selection ladder request should run");
+    let offsets = ranges
+        .iter()
+        .map(|range| (range.start.offset, range.end.offset))
+        .collect::<Vec<_>>();
+
+    assert_eq!(
+        offsets,
+        vec![
+            (paragraph_start, paragraph_end),
+            (paragraph_start, content_end),
+            (call_start, call_end),
+            (0, source.len()),
+        ],
+        "plain text should expand through visible semantic scopes, not lexer fragments or delimiter shells: {ranges:?}",
+    );
+}
+
+#[test]
+fn selection_ladder_keeps_inline_markup_delimiters_atomic() {
+    let source = "#block[\n  *Keyword:* concise.\n\n  Second paragraph.\n]\n";
+    let caret = source.find("Keyword").expect("fixture has strong text") + 2;
+    let strong_start = source.find("*Keyword").expect("fixture has strong opening");
+    let strong_end = source.find(":*").expect("fixture has strong closing") + 2;
+    let paragraph_start = source.find("[\n").expect("fixture has content opening") + 1;
+    let paragraph_end = source
+        .find("\n\n  Second")
+        .expect("fixture has paragraph end");
+    let content_end = source.find("\n]\n").expect("fixture has content end") + 1;
+    let call_end = source.find("\n]\n").expect("fixture has call end") + 2;
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let ranges = snapshot
+        .selection_ladder_for_source_range(MAIN_FILE, caret, caret)
+        .expect("selection ladder request should run");
+    let offsets = ranges
+        .iter()
+        .map(|range| (range.start.offset, range.end.offset))
+        .collect::<Vec<_>>();
+
+    assert_eq!(
+        offsets,
+        vec![
+            (strong_start, strong_end),
+            (paragraph_start, paragraph_end),
+            (paragraph_start, content_end),
+            (0, call_end),
+            (0, source.len()),
+        ],
+        "inline content without its delimiters must not become an independent ladder level: {ranges:?}",
+    );
+}
+
+#[test]
+fn selection_ladder_keeps_emphasis_delimiters_atomic() {
+    let source = "Before _emphasis_ after.\n";
+    let caret = source.find("emphasis").expect("fixture has emphasis text") + 2;
+    let emphasis_start = source
+        .find("_emphasis")
+        .expect("fixture has emphasis opening");
+    let emphasis_end = emphasis_start + "_emphasis_".len();
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let ranges = snapshot
+        .selection_ladder_for_source_range(MAIN_FILE, caret, caret)
+        .expect("selection ladder request should run");
+    let offsets = ranges
+        .iter()
+        .map(|range| (range.start.offset, range.end.offset))
+        .collect::<Vec<_>>();
+
+    assert_eq!(
+        offsets,
+        vec![(emphasis_start, emphasis_end), (0, source.len()),],
+        "emphasis content without its underscores must not become an independent ladder level: {ranges:?}",
+    );
+}
+
+#[test]
 fn heading_selection_ladder_keeps_the_attached_label_with_its_owner() {
     let source = "=== Topics <topics>\nBody\n";
     let caret = source.find("Topics").unwrap() + 2;
@@ -239,6 +368,14 @@ fn heading_selection_ladder_does_not_expose_its_label_as_a_detached_step() {
         !ranges
             .iter()
             .any(|range| { range.start.offset == label_start && range.end.offset == label_end })
+    );
+    assert_eq!(
+        ranges
+            .iter()
+            .map(|range| (range.start.offset, range.end.offset))
+            .collect::<Vec<_>>(),
+        vec![(0, heading_end), (0, source.len())],
+        "a heading label should expand through its attached heading and file only: {ranges:?}",
     );
 }
 

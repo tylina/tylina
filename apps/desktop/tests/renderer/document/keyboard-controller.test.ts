@@ -76,6 +76,23 @@ describe('document keyboard controller', () => {
     )
   })
 
+  test('routes macOS Ctrl+Cmd Up and Down through the selection ladder', () => {
+    const controls = createControls()
+    const expand = keyboardEvent('ArrowUp', { ctrlKey: true, metaKey: true })
+    const shrink = keyboardEvent('ArrowDown', { ctrlKey: true, metaKey: true })
+
+    routeDocumentKeyboardEvent(expand, controls)
+    routeDocumentKeyboardEvent(shrink, controls)
+
+    expect(expand.preventDefault).toHaveBeenCalledOnce()
+    expect(shrink.preventDefault).toHaveBeenCalledOnce()
+    expect(controls.expandSelection).toHaveBeenCalledOnce()
+    expect(controls.shrinkSelection).toHaveBeenCalledOnce()
+    expect(
+      controls.targetResolution.resolveDocumentTargetMove
+    ).not.toHaveBeenCalled()
+  })
+
   test('routes macOS and Windows word, visual-line, and document moves distinctly', () => {
     const mac = createControls('mac')
     const other = createControls('other')

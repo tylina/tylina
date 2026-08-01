@@ -298,6 +298,48 @@ fn sidecar_returns_selection_ladder_ranges_for_mixed_chinese_english_text() {
 }
 
 #[test]
+fn sidecar_selection_ladder_omits_content_and_argument_parser_shells() {
+    let source = "Before.\n\n#block(\n  width: 100%,\n  inset: 12pt,\n)[\n  First paragraph.\n\n  Second paragraph.\n]\n\nAfter.\n";
+    let content_start = source.find(")[\n").expect("fixture has content opening") + 2;
+    let content_end = source
+        .find("\n]\n\nAfter")
+        .expect("fixture has content end")
+        + 1;
+    let call_start = source.find("#block").expect("fixture has block call");
+    let call_end = source.find("\n\nAfter").expect("fixture has call end");
+
+    let rendered = run_sidecar(json!({
+        "workspace": {
+            "rootPath": "/workspace",
+            "mainFilePath": MAIN_FILE,
+            "files": [
+                { "path": MAIN_FILE, "contents": source }
+            ]
+        },
+        "query": {
+            "kind": "selectionLadderForSourceRange",
+            "filePath": MAIN_FILE,
+            "startOffset": content_start,
+            "endOffset": content_end
+        }
+    }));
+
+    let offsets = rendered["ranges"]
+        .as_array()
+        .expect("sidecar should return selection ladder ranges")
+        .iter()
+        .map(|range| {
+            (
+                range["start"]["offset"].as_u64().unwrap() as usize,
+                range["end"]["offset"].as_u64().unwrap() as usize,
+            )
+        })
+        .collect::<Vec<_>>();
+
+    assert_eq!(offsets, vec![(call_start, call_end), (0, source.len())]);
+}
+
+#[test]
 fn sidecar_returns_a_complete_copy_candidate_for_an_unbalanced_table_fragment() {
     let source = "Before\n\n#table(columns: 2, [test], [text])\n\nAfter\n";
     let selection_start = source.find("test").expect("fixture has first cell text");
