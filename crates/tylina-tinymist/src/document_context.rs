@@ -6,7 +6,10 @@ use crate::{
     DocumentContext, DocumentContextKind, DocumentContextStructuralActions, DocumentContextStyle,
     DocumentFunctionArgument, DocumentFunctionArgumentKind, DocumentSemanticSelection,
     SourceMappingError, SourceRange,
-    document::document_target_source_range,
+    document::{
+        attached_label_source_owner_node, document_target_semantic_node_for_node,
+        document_target_source_range,
+    },
     document_nodes::document_node_action_capabilities,
     source::{nearest_char_boundary, position_for_offset, previous_char_boundary},
 };
@@ -208,24 +211,35 @@ fn block_at_offset(root: &LinkedNode, offset: usize) -> Option<BlockContext> {
         return None;
     }
 
+    if let Some(owner) = document_target_semantic_node_for_node(&leaf)
+        && let Some(context) = explicit_block_context(&owner)
+    {
+        return Some(context);
+    }
+
     let mut current = Some(leaf.clone());
     while let Some(node) = current {
-        if let Some(kind) = explicit_block_kind(node.kind()) {
-            let heading_level = (node.kind() == SyntaxKind::Heading).then(|| {
-                node.children()
-                    .find(|child| child.kind() == SyntaxKind::HeadingMarker)
-                    .map_or(1, |marker| marker.len())
-            });
-            return Some(BlockContext {
-                kind,
-                range: node.range(),
-                heading_level,
-            });
+        if let Some(context) = explicit_block_context(&node) {
+            return Some(context);
         }
         current = node.parent().cloned();
     }
 
     paragraph_context(&leaf)
+}
+
+fn explicit_block_context(node: &LinkedNode) -> Option<BlockContext> {
+    let kind = explicit_block_kind(node.kind())?;
+    let heading_level = (node.kind() == SyntaxKind::Heading).then(|| {
+        node.children()
+            .find(|child| child.kind() == SyntaxKind::HeadingMarker)
+            .map_or(1, |marker| marker.len())
+    });
+    Some(BlockContext {
+        kind,
+        range: document_target_source_range(node),
+        heading_level,
+    })
 }
 
 fn explicit_block_kind(kind: SyntaxKind) -> Option<DocumentContextKind> {
@@ -285,9 +299,9 @@ fn range_has_enclosing_node(root: &LinkedNode, range: &Range<usize>, kind: Synta
     else {
         return false;
     };
-    let mut current = Some(leaf);
+    let mut current = attached_label_source_owner_node(&leaf).or(Some(leaf));
     while let Some(node) = current {
-        let node_range = node.range();
+        let node_range = document_target_source_range(&node);
         if node.kind() == kind && node_range.start <= range.start && range.end <= node_range.end {
             return true;
         }
@@ -353,6 +367,69 @@ mod tests {
                 expected
             );
         }
+    }
+
+    #[test]
+    fn treats_an_attached_label_as_part_of_its_heading_context() {
+        let text = "=== Topics <topics>\nBody\n";
+        let source = Source::detached(text);
+        let heading_end = text.find('\n').unwrap();
+
+        let heading = inspect_document_context(&source, FILE, 0, heading_end)
+            .unwrap()
+            .unwrap();
+
+        assert_eq!(heading.kind, DocumentContextKind::Heading);
+        assert_eq!(heading.heading_level, Some(3));
+        assert_eq!(
+            &text[heading.range.start.offset..heading.range.end.offset],
+            "=== Topics <topics>"
+        );
+
+        let structural =
+            inspect_document_context_with_structural_actions(&source, FILE, 0, heading_end, true)
+                .unwrap()
+                .unwrap();
+        assert_eq!(
+            structural.structural_actions.as_ref().map(|actions| (
+                actions.range.start.offset,
+                actions.range.end.offset,
+                actions.duplicate_below,
+            )),
+            Some((0, heading_end, true))
+        );
+    }
+
+    #[test]
+    fn keeps_labels_attached_to_other_ast_owned_blocks() {
+        for (text, expected_kind) in [
+            ("Paragraph <paragraph>", DocumentContextKind::Paragraph),
+            ("$ x + y $ <equation>\n", DocumentContextKind::Math),
+            ("- Item <item>\n", DocumentContextKind::BulletList),
+            ("```typ\nvalue\n``` <raw>\n", DocumentContextKind::Raw),
+        ] {
+            let source = Source::detached(text);
+            let end = text.trim_end().len();
+            let context = inspect_document_context(&source, FILE, 0, end)
+                .unwrap()
+                .unwrap();
+
+            assert_eq!(context.kind, expected_kind, "source: {text:?}");
+            assert_eq!(context.range.start.offset, 0, "source: {text:?}");
+            assert_eq!(context.range.end.offset, end, "source: {text:?}");
+        }
+    }
+
+    #[test]
+    fn keeps_style_state_on_a_labeled_inline_owner() {
+        let text = "*Strong* <strong>";
+        let source = Source::detached(text);
+        let context = inspect_document_context(&source, FILE, 0, text.len())
+            .unwrap()
+            .unwrap();
+
+        assert_eq!(context.kind, DocumentContextKind::Paragraph);
+        assert_eq!(context.styles, vec![DocumentContextStyle::Strong]);
     }
 
     #[test]

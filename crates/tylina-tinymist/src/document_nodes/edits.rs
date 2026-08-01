@@ -1,8 +1,10 @@
 use std::collections::BTreeMap;
 
+use typst::syntax::Source;
+
 use crate::{
     DocumentNodeKind, DocumentNodeMovePosition, SourceCommandEdit, SourceCommandPlan,
-    SourceMappingError,
+    SourceMappingError, document::source_without_attached_label_definitions,
 };
 
 use super::{BuiltNode, NodeContainerKind};
@@ -56,13 +58,13 @@ pub(super) fn create_move_plan(
 
     let changed_start = order
         .iter()
-        .zip(0..order.len())
-        .position(|(actual, expected)| *actual != expected)
+        .enumerate()
+        .position(|(expected, actual)| *actual != expected)
         .unwrap_or(0);
     let changed_end = order
         .iter()
-        .zip(0..order.len())
-        .rposition(|(actual, expected)| *actual != expected)
+        .enumerate()
+        .rposition(|(expected, actual)| *actual != expected)
         .unwrap_or(changed_start);
     let affected = &siblings[changed_start..=changed_end];
     let edit_start = affected[0].range.start;
@@ -171,9 +173,8 @@ pub(super) fn create_duplicate_plan(
     node_index: usize,
 ) -> Result<Option<SourceCommandPlan>, SourceMappingError> {
     let node = siblings[node_index];
-    let node_source = source
-        .get(node.range.clone())
-        .ok_or_else(|| SourceMappingError::new("document node range is invalid"))?;
+    let parsed = Source::detached(source);
+    let node_source = source_without_attached_label_definitions(&parsed, &node.range)?;
     let sibling_separator = if let Some(next) = siblings.get(node_index + 1) {
         source.get(node.range.end..next.range.start)
     } else if node_index > 0 {

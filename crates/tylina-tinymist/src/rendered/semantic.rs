@@ -7,8 +7,9 @@ use typst::{
 };
 
 use crate::{
+    document::document_target_source_range,
     rendered::{SemanticContentFingerprint, semantic_content_fingerprint},
-    source::{normalize_source_range, source_range_with_leading_code_marker},
+    source::normalize_source_range,
 };
 
 pub(crate) fn traced_content_fingerprints_for_source_range<W: World>(
@@ -29,7 +30,7 @@ pub(crate) fn traced_content_fingerprints_for_source_range<W: World>(
         .or_else(|| root.leaf_at(probe, Side::Before))?;
 
     loop {
-        let node_range = source_range_with_leading_code_marker(source.text(), node.range());
+        let node_range = document_target_source_range(&node);
         if node.kind() == SyntaxKind::FuncCall && node_range == selection {
             let fingerprints = typst::trace::<typst_layout::PagedDocument>(world, node.span())
                 .into_iter()
@@ -61,12 +62,11 @@ impl SemanticSourceIndex {
     pub(crate) fn new<W: World>(world: &W, source: &Source) -> Self {
         fn visit<W: World>(
             world: &W,
-            source: &Source,
             node: LinkedNode<'_>,
             entries: &mut Vec<(SemanticContentFingerprint, Range<usize>)>,
         ) {
             if node.kind() == SyntaxKind::FuncCall {
-                let range = source_range_with_leading_code_marker(source.text(), node.range());
+                let range = document_target_source_range(&node);
                 for fingerprint in typst::trace::<typst_layout::PagedDocument>(world, node.span())
                     .into_iter()
                     .filter_map(|(value, _)| match value {
@@ -80,12 +80,12 @@ impl SemanticSourceIndex {
             }
 
             for child in node.children() {
-                visit(world, source, child, entries);
+                visit(world, child, entries);
             }
         }
 
         let mut entries = Vec::new();
-        visit(world, source, LinkedNode::new(source.root()), &mut entries);
+        visit(world, LinkedNode::new(source.root()), &mut entries);
         entries.sort_by_key(|(_, range)| (range.start, range.end));
         entries.dedup();
         Self { entries }

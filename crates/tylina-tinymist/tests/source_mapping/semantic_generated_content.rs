@@ -8,7 +8,7 @@ fn prefers_generated_content_over_its_source_backed_layout_wrapper() {
 #set text(size: 10pt)
 
 #cols[
-  #mitex(`\int_0^1 x^2 \, dx = \frac{1}{3}`)
+  #mitex(`\int_0^1 x^2 \, dx = \frac{1}{3}`) <formula:integral>
 
   #v(0.25em)
 

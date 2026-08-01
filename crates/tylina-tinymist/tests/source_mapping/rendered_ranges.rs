@@ -192,6 +192,103 @@ fn suggests_selection_ladder_from_code_expression_caret_to_call_range() {
 }
 
 #[test]
+fn heading_selection_ladder_keeps_the_attached_label_with_its_owner() {
+    let source = "=== Topics <topics>\nBody\n";
+    let caret = source.find("Topics").unwrap() + 2;
+    let heading_end = source.find('\n').unwrap();
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let ranges = snapshot
+        .selection_ladder_for_source_range(MAIN_FILE, caret, caret)
+        .expect("selection ladder request should run");
+
+    assert!(
+        ranges
+            .iter()
+            .any(|range| { range.start.offset == 0 && range.end.offset == heading_end }),
+        "selection ladder should include the complete labeled heading: {ranges:?}"
+    );
+    assert!(
+        !ranges
+            .iter()
+            .any(|range| { range.start.offset == 0 && range.end.offset < heading_end }),
+        "selection ladder must not expose an unlabeled partial heading: {ranges:?}"
+    );
+}
+
+#[test]
+fn heading_selection_ladder_does_not_expose_its_label_as_a_detached_step() {
+    let source = "=== Topics <topics>\nBody\n";
+    let label_start = source.find("<topics>").expect("fixture has a label");
+    let label_end = label_start + "<topics>".len();
+    let heading_end = source.find('\n').expect("fixture has a heading");
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let ranges = snapshot
+        .selection_ladder_for_source_range(MAIN_FILE, label_start + 2, label_start + 2)
+        .expect("selection ladder request should run");
+
+    assert!(
+        ranges
+            .iter()
+            .any(|range| { range.start.offset == 0 && range.end.offset == heading_end })
+    );
+    assert!(
+        !ranges
+            .iter()
+            .any(|range| { range.start.offset == label_start && range.end.offset == label_end })
+    );
+}
+
+#[test]
+fn paragraph_selection_ladder_keeps_its_label_with_the_text_owner() {
+    let source = "Paragraph <paragraph>\nNext\n";
+    let label_start = source.find("<paragraph>").expect("fixture has a label");
+    let label_end = label_start + "<paragraph>".len();
+    let paragraph_end = source.find('\n').expect("fixture has a paragraph");
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let ranges = snapshot
+        .selection_ladder_for_source_range(MAIN_FILE, label_start + 2, label_start + 2)
+        .expect("selection ladder request should run");
+
+    assert!(
+        ranges
+            .iter()
+            .any(|range| { range.start.offset == 0 && range.end.offset == paragraph_end })
+    );
+    assert!(
+        !ranges
+            .iter()
+            .any(|range| { range.start.offset == label_start && range.end.offset == label_end })
+    );
+}
+
+#[test]
+fn selection_ladder_keeps_a_code_label_value_as_an_independent_expression() {
+    let source = "= Destination <destination>\n\n#link(<destination>)[Text]\n";
+    let label_start = source
+        .rfind("<destination>")
+        .expect("fixture has a label value");
+    let label_end = label_start + "<destination>".len();
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let ranges = snapshot
+        .selection_ladder_for_source_range(MAIN_FILE, label_start + 2, label_start + 2)
+        .expect("selection ladder request should run");
+
+    assert!(
+        ranges
+            .iter()
+            .any(|range| { range.start.offset == label_start && range.end.offset == label_end })
+    );
+}
+
+#[test]
 fn raw_block_selection_starts_with_dedented_content_without_fences() {
     let source = "#box[\n  ```typ\n  let value = 1\n    value + 1\n  ```\n]\n";
     let caret = source.find("value = 1").expect("fixture has raw content");
@@ -368,6 +465,30 @@ fn copy_closes_both_boundary_structures_across_heading_and_quote() {
 
     assert_eq!(candidate.start.offset, heading_start);
     assert_eq!(candidate.end.offset, quote_end);
+}
+
+#[test]
+fn copy_keeps_the_label_on_a_completed_boundary_structure() {
+    let source = "#quote[Quoted content]\n\n=== Topics <topics>\n\nAfter\n";
+    let selection_start = source.find("Quoted").expect("fixture has quote text");
+    let selection_end = source.find("Topics").expect("fixture has heading text") + 3;
+    let label_end = source
+        .find("\n\nAfter")
+        .expect("fixture has text after heading");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let candidate = snapshot
+        .standalone_copy_candidate_for_source_range(MAIN_FILE, selection_start, selection_end)
+        .expect("copy candidate request should run")
+        .expect("partial boundary structures should have a complete candidate");
+
+    assert_eq!(candidate.start.offset, 0);
+    assert_eq!(candidate.end.offset, label_end);
+    assert!(
+        source[candidate.start.offset..candidate.end.offset].ends_with("<topics>"),
+        "complete copy candidate must retain the heading label"
+    );
 }
 
 #[test]

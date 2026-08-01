@@ -36,6 +36,8 @@ mod document_empty_content_navigation;
 mod document_empty_marker_deletion;
 #[path = "source_mapping/document_inline_markup.rs"]
 mod document_inline_markup;
+#[path = "source_mapping/document_labels.rs"]
+mod document_labels;
 #[path = "source_mapping/document_links.rs"]
 mod document_links;
 #[path = "source_mapping/document_navigation.rs"]

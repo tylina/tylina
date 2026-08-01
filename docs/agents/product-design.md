@@ -171,7 +171,8 @@ Page Break 位于新行“+”打开的 Quick Insert，
 不请求渲染缩略图，也不为缺失预览保留空白区域。
 相同 exact source 只显示一次并标注出现次数。
 插入前 provider 重新验证 opaque item identity，并生成一次可撤销的 source command plan；
-附着 label 不随示例复制，当前文档复用也不推断或新增 preamble。
+AST 确认的附着 literal label，包括示例内部 content 的 label，不随示例复制；
+代码 label value 与 reference 保留，当前文档复用也不推断或新增 preamble。
 当普通 Document caret 位于 provider 确认的 Paragraph Break 内部或末端时，
 Backspace 原子删除该分隔起点到 caret 的范围，并由一次 Undo 恢复；
 caret 后已有的文件尾换行等剩余范围继续保留。

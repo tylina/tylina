@@ -327,6 +327,21 @@ Target kind 由视觉几何所有权决定，不能由 Raw、FuncCall 等 syntax
 
 外层 structure range 包含 `#figure(...) <fig:demo>`，但 provider 仍可返回 caption 内部的 text caret。
 
+Markup 中由 Typst AST 确认的 literal label 是前一 source owner 的附着后缀；
+连续多个 label 仍属于同一个 owner。
+Heading、paragraph、list、math、raw、figure/table、用户函数和生成内容
+都使用同一完整 target range。
+Context、Nodes、selection ladder、semantic hit、完整结构 copy、move、delete、Lens
+与 style 状态不能把 label 投影成独立段落或无主 selection。
+Style 包装命令只修改 owner core，附着 label 留在 wrapper 外。
+
+代码表达式中的 label value，
+例如 `#link(<destination>)[Text]` 的 `<destination>`，仍是可独立编辑的表达式，
+不能当成附着定义删除。
+Move、cut、delete 与 exact copy 对完整 owner 保留或一同处理附着 label；
+Nodes duplicate 和当前文档复用会从克隆 source 中移除 AST 确认的全部附着 literal label，
+包括嵌套 content 中的定义，但保留 label value 与 reference，避免制造重复定义。
+
 ### Invisible source
 
 没有 rendered boxes 的 `set`、`show`、`let`、`import`、comment、metadata、pagebreak 等不是假空白。

@@ -120,6 +120,72 @@ fn toggles_typst_markup_pairs_without_string_scanning() {
 }
 
 #[test]
+fn style_commands_preserve_attached_labels() {
+    let strong = "*strong* <strong>";
+    let unwrapped =
+        prepare_source_command(strong, 0, strong.len(), SourceCommandKind::ToggleStrong)
+            .unwrap()
+            .unwrap();
+    assert_eq!(apply(strong, &unwrapped), "strong <strong>");
+    assert_eq!(unwrapped.selection_start_offset, 0);
+    assert_eq!(unwrapped.selection_end_offset, "strong <strong>".len());
+
+    let colored = "#text(fill: rgb(\"#d73a49\"))[Text] <colored>";
+    let updated = prepare_source_command_with_value(
+        colored,
+        0,
+        colored.len(),
+        SourceCommandKind::SetTextColor,
+        Some("#0969da"),
+    )
+    .unwrap()
+    .unwrap();
+    assert_eq!(
+        apply(colored, &updated),
+        "#text(fill: rgb(\"#0969da\"))[Text] <colored>"
+    );
+
+    for (command, expected) in [
+        (SourceCommandKind::ToggleStrong, "*Text* <text>"),
+        (SourceCommandKind::ToggleEmphasis, "_Text_ <text>"),
+        (SourceCommandKind::ToggleRaw, "`Text` <text>"),
+    ] {
+        let source = "Text <text>";
+        let plan = prepare_source_command(source, 0, source.len(), command)
+            .unwrap()
+            .unwrap();
+        assert_eq!(apply(source, &plan), expected);
+        assert_eq!(plan.selection_start_offset, 0);
+        assert_eq!(plan.selection_end_offset, expected.len());
+    }
+
+    let source = "Text <first> <second>";
+    let wrapped = prepare_source_command(source, 0, source.len(), SourceCommandKind::ToggleStrong)
+        .unwrap()
+        .unwrap();
+    assert_eq!(apply(source, &wrapped), "*Text* <first> <second>");
+    assert_eq!(
+        wrapped.selection_end_offset,
+        "*Text* <first> <second>".len()
+    );
+
+    let source = "Text <text>";
+    let colored = prepare_source_command_with_value(
+        source,
+        0,
+        source.len(),
+        SourceCommandKind::SetTextColor,
+        Some("#0969da"),
+    )
+    .unwrap()
+    .unwrap();
+    assert_eq!(
+        apply(source, &colored),
+        "#text(fill: rgb(\"#0969da\"))[Text] <text>"
+    );
+}
+
+#[test]
 fn uses_a_compilable_raw_function_when_inline_delimiters_are_unsafe() {
     for (source, expected) in [
         ("line\nbreak", "#raw(\"line\\nbreak\")"),
@@ -792,6 +858,16 @@ fn sets_provider_confirmed_block_heading_levels_without_text_guessing() {
 }
 
 #[test]
+fn changes_a_labeled_heading_without_detaching_its_label() {
+    let source = "=== Topics <topics>";
+    let plan = prepare_source_command(source, 0, source.len(), SourceCommandKind::SetHeading2)
+        .expect("labeled heading command should be valid")
+        .expect("labeled heading should accept a provider block command");
+
+    assert_eq!(apply(source, &plan), "== Topics <topics>");
+}
+
+#[test]
 fn converts_provider_confirmed_typst_block_markers() {
     for (source, command, expected) in [
         ("Paragraph", SourceCommandKind::SetBulletList, "- Paragraph"),
@@ -872,6 +948,13 @@ fn deletes_a_provider_confirmed_block_with_its_adjacent_paragraph_break() {
         ("Alpha\n\nBeta", 0, 5, "Beta", 0),
         ("Alpha\n\nBeta", 7, 11, "Alpha", 5),
         ("= Heading\n\nBody", 0, 9, "Body", 0),
+        (
+            "=== Topics <topics>\n\nBody",
+            0,
+            "=== Topics <topics>".len(),
+            "Body",
+            0,
+        ),
         ("Before\n\n- item\n\nAfter", 8, 14, "Before\n\nAfter", 8),
         ("Only", 0, 4, "", 0),
     ] {

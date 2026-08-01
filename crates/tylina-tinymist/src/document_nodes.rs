@@ -11,6 +11,8 @@ mod actions;
 mod arguments;
 mod capabilities;
 mod edits;
+#[cfg(test)]
+mod label_tests;
 mod projection;
 
 pub use actions::{

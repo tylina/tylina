@@ -7,6 +7,10 @@ use typst::{
 };
 
 use crate::{
+    document::{
+        attached_label_source_owner_node, document_target_semantic_node_for_node,
+        document_target_source_range,
+    },
     rendered::{
         RenderedBounds, RenderedClip, RenderedSourceCoverage, SemanticContentFingerprint,
         TaggedDocumentIndex, tagged_region_bounds_for_source_range_in_frame,
@@ -14,7 +18,6 @@ use crate::{
     },
     source::{
         normalize_source_range, range_contains_range, range_intersects, selection_probe_offset,
-        source_range_with_leading_code_marker,
     },
     types::{DocumentSelectAllScope, RenderedSelectionBox},
 };
@@ -82,9 +85,21 @@ pub(crate) fn selection_ladder_ranges_for_source_range(
         ranges.push(content);
     }
 
-    let mut current = raw_block.or(Some(node));
+    let attached_label_owner = attached_label_source_owner_node(&node);
+    if let Some(owner) = document_target_semantic_node_for_node(&node) {
+        let range = document_target_source_range(&owner);
+        if should_include_selection_ladder_range(&range, &selection) {
+            ranges.push(SourceSelectionLadderRange {
+                range,
+                select_all_scope: None,
+                clipboard_text: None,
+            });
+        }
+    }
+
+    let mut current = raw_block.or(attached_label_owner).or(Some(node));
     while let Some(current_node) = current {
-        let range = source_range_with_leading_code_marker(source.text(), current_node.range());
+        let range = document_target_source_range(&current_node);
         if should_include_selection_ladder_range(&range, &selection) {
             ranges.push(SourceSelectionLadderRange {
                 range,
@@ -102,6 +117,12 @@ pub(crate) fn selection_ladder_ranges_for_source_range(
             .cmp(&right.range.len())
             .then_with(|| left.range.start.cmp(&right.range.start))
             .then_with(|| left.range.end.cmp(&right.range.end))
+            .then_with(|| {
+                right
+                    .select_all_scope
+                    .is_some()
+                    .cmp(&left.select_all_scope.is_some())
+            })
     });
     ranges.dedup_by(|left, right| {
         left.range.start == right.range.start && left.range.end == right.range.end

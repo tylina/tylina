@@ -67,6 +67,10 @@ fn extend_open_ended_document_target_semicolon(node: &LinkedNode, range: &mut Ra
 fn extend_document_target_suffix_range(node: &LinkedNode, range: &mut Range<usize>) {
     let current = extend_attached_content_blocks(node, range);
 
+    if node.parent_kind() != Some(SyntaxKind::Markup) {
+        return;
+    }
+
     let mut current = current;
     while let Some(next) = current.next_sibling() {
         if next.kind().is_trivia() {
@@ -76,6 +80,8 @@ fn extend_document_target_suffix_range(node: &LinkedNode, range: &mut Range<usiz
 
         if next.kind() == SyntaxKind::Label {
             range.end = next.range().end;
+            current = next;
+            continue;
         }
 
         break;

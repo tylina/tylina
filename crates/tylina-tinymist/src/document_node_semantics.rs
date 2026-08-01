@@ -8,8 +8,8 @@ use typst::{
 
 use crate::{
     CompiledMappingSnapshot, DocumentNode, DocumentNodeKind, SourceMappingError,
+    document::document_target_source_range,
     document_nodes::{SemanticDocumentNodeRange, document_nodes_with_semantics},
-    source_range_with_leading_code_marker,
 };
 
 impl CompiledMappingSnapshot {
@@ -74,7 +74,7 @@ fn insert_element_range(
     let Some(node) = source.find(span) else {
         return;
     };
-    let range = source_range_with_leading_code_marker(source.text(), node.range());
+    let range = document_target_source_range(&node);
     if range.start >= range.end || range.end > source.text().len() {
         return;
     }

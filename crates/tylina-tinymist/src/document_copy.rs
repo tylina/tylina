@@ -4,9 +4,9 @@ use typst::syntax::{LinkedNode, Side, Source, SyntaxKind, SyntaxMode, ast, parse
 
 use crate::{
     CompiledMappingSnapshot, DocumentStandaloneCopyCandidate, SourceMappingError,
+    document::document_target_source_range,
     source::{
         normalize_source_range, position_for_offset, range_contains_range, selection_probe_offset,
-        source_range_with_leading_code_marker,
     },
 };
 
@@ -59,7 +59,7 @@ fn smallest_standalone_boundary_expansion(
     selection: &Range<usize>,
 ) -> Option<Range<usize>> {
     let root = LinkedNode::new(source.root());
-    if let Some(range) = sibling_closed_range(source, &root, selection)
+    if let Some(range) = sibling_closed_range(&root, selection)
         && is_standalone_source_range(source, &range)
     {
         return Some(range);
@@ -71,7 +71,7 @@ fn smallest_standalone_boundary_expansion(
         .leaf_at(selection.start, Side::After)
         .or_else(|| root.leaf_at(selection.start, Side::Before));
     while let Some(node) = current {
-        let range = source_range_with_leading_code_marker(source.text(), node.range());
+        let range = document_target_source_range(&node);
         if node.get().cast::<ast::Expr>().is_some()
             && range.start <= selection.start
             && selection.start < range.end
@@ -85,7 +85,7 @@ fn smallest_standalone_boundary_expansion(
         .leaf_at(selection.end, Side::Before)
         .or_else(|| root.leaf_at(selection.end, Side::After));
     while let Some(node) = current {
-        let range = source_range_with_leading_code_marker(source.text(), node.range());
+        let range = document_target_source_range(&node);
         if node.get().cast::<ast::Expr>().is_some()
             && range.start < selection.end
             && selection.end <= range.end
@@ -110,11 +110,7 @@ fn smallest_standalone_boundary_expansion(
         .min_by_key(|range| range.len() - selection.len())
 }
 
-fn sibling_closed_range(
-    source: &Source,
-    root: &LinkedNode<'_>,
-    selection: &Range<usize>,
-) -> Option<Range<usize>> {
+fn sibling_closed_range(root: &LinkedNode<'_>, selection: &Range<usize>) -> Option<Range<usize>> {
     let start_leaf = root
         .leaf_at(selection.start, Side::After)
         .or_else(|| root.leaf_at(selection.start, Side::Before))?;
@@ -135,8 +131,8 @@ fn sibling_closed_range(
     {
         return None;
     }
-    let start = source_range_with_leading_code_marker(source.text(), start_branch.range()).start;
-    let end = source_range_with_leading_code_marker(source.text(), end_branch.range()).end;
+    let start = document_target_source_range(&start_branch).start;
+    let end = document_target_source_range(&end_branch).end;
     (start <= selection.start && selection.end <= end && (start..end) != *selection)
         .then_some(start..end)
 }
@@ -174,7 +170,7 @@ fn smallest_standalone_expression_range(
         .or_else(|| root.leaf_at(probe_offset, Side::After));
 
     while let Some(node) = current {
-        let range = source_range_with_leading_code_marker(source.text(), node.range());
+        let range = document_target_source_range(&node);
         if range_contains_range(&range, selection)
             && (range.start < selection.start || selection.end < range.end)
             && node.get().cast::<ast::Expr>().is_some()
@@ -196,9 +192,8 @@ fn is_standalone_source_range(source: &Source, range: &Range<usize>) -> bool {
 
     let original_root = LinkedNode::new(source.root());
     let parsed_root = LinkedNode::new(&parsed);
-    let original_expression = exact_expression_for_range(&original_root, source.text(), range);
-    let parsed_expression =
-        exact_expression_for_range(&parsed_root, fragment, &(0..fragment.len()));
+    let original_expression = exact_expression_for_range(&original_root, range);
+    let parsed_expression = exact_expression_for_range(&parsed_root, &(0..fragment.len()));
     match (original_expression, parsed_expression) {
         (Some(original), Some(standalone)) => original.kind() == standalone.kind(),
         (Some(_), None) => false,
@@ -208,21 +203,19 @@ fn is_standalone_source_range(source: &Source, range: &Range<usize>) -> bool {
 
 fn exact_expression_for_range<'a>(
     node: &LinkedNode<'a>,
-    source_text: &str,
     range: &Range<usize>,
 ) -> Option<LinkedNode<'a>> {
     for child in node.children() {
-        let child_range = source_range_with_leading_code_marker(source_text, child.range());
+        let child_range = document_target_source_range(&child);
         if range_contains_range(&child_range, range)
-            && let Some(expression) = exact_expression_for_range(&child, source_text, range)
+            && let Some(expression) = exact_expression_for_range(&child, range)
         {
             return Some(expression);
         }
     }
 
-    (source_range_with_leading_code_marker(source_text, node.range()) == *range
-        && node.get().cast::<ast::Expr>().is_some())
-    .then(|| node.clone())
+    (document_target_source_range(node) == *range && node.get().cast::<ast::Expr>().is_some())
+        .then(|| node.clone())
 }
 
 fn selection_starts_in_markup(root: &LinkedNode<'_>, range: &Range<usize>) -> bool {

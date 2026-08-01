@@ -1,3 +1,4 @@
+mod attachment;
 mod empty_marker;
 mod inline_markup;
 mod paragraph_break;
@@ -11,6 +12,10 @@ mod text_selection;
 mod text_slot;
 mod visual_navigation;
 
+pub(crate) use attachment::{
+    attached_label_source_owner_node, document_owner_core_range_for_attached_label_selection,
+    source_without_attached_label_definitions,
+};
 pub(crate) use inline_markup::{
     DocumentInlineMarkupSyntaxRanges, document_inline_markup_navigation_boundary_target,
     document_inline_markup_ranges, document_inline_markup_target_for_context,

@@ -7,7 +7,10 @@ use typst::syntax::{LinkedNode, Source, SyntaxKind, ast, ast::AstNode};
 
 use crate::{
     DocumentNodeKind, DocumentReuseItem, SourceCommandEdit, SourceCommandPlan, SourceMappingError,
-    document::{document_reusable_call_source_range, document_target_source_range},
+    document::{
+        document_reusable_call_source_range, document_target_source_range,
+        source_without_attached_label_definitions,
+    },
     document_nodes::projected_document_node_ranges,
     source::position_for_offset,
     source_edit::prepare_source_edit,
@@ -87,12 +90,12 @@ pub fn prepare_document_reuse_insertion(
     let Some(item) = items.iter().find(|item| item.id == item_id) else {
         return Ok(None);
     };
-    let Some(replacement) = source_text.get(item.range.start.offset..item.range.end.offset) else {
-        return Err(SourceMappingError::new(
-            "document reuse item range is outside the source",
-        ));
-    };
-    let edit_plan = prepare_source_edit(target_source, start_offset, end_offset, replacement)?;
+    let source = Source::detached(source_text);
+    let replacement = source_without_attached_label_definitions(
+        &source,
+        &(item.range.start.offset..item.range.end.offset),
+    )?;
+    let edit_plan = prepare_source_edit(target_source, start_offset, end_offset, &replacement)?;
     let edit_start = edit_plan.replace_start_offset.unwrap_or(start_offset);
     let edit_end = edit_plan.replace_end_offset.unwrap_or(end_offset);
     let selection = edit_start + edit_plan.replacement.len();
@@ -154,7 +157,7 @@ fn reuse_candidate(
 
     let callee_node = node.find(call.callee().span())?;
     let callee = source.text().get(callee_node.range())?.to_owned();
-    let call_source = source.text().get(range.clone())?.to_owned();
+    let call_source = source_without_attached_label_definitions(source, &range).ok()?;
     let summary = reuse_candidate_summary(source, node, &arguments)
         .unwrap_or_else(|| compact_text_preview(&call_source, SUMMARY_CHARACTER_LIMIT));
     Some(ReuseCandidate {
@@ -357,8 +360,7 @@ Inline #mi(`x + y`) and #strong[important] text.
 
     #[test]
     fn omits_an_attached_label_and_inserts_the_exact_provider_item() {
-        let source =
-            "#choices(1, 2) <choice:source>\n\n#theorem[Title][Body] <thm:source>\n\nTarget";
+        let source = "#choices(1, 2) <choice:source>\n\n#theorem[Title <title:source>][Body] <thm:source>\n\nTarget";
         let items = document_reuse_items(source, FILE, REVISION).unwrap();
         let choices = items.iter().find(|item| item.callee == "choices").unwrap();
         assert_eq!(
@@ -368,7 +370,7 @@ Inline #mi(`x + y`) and #strong[important] text.
         let theorem = items.iter().find(|item| item.callee == "theorem").unwrap();
         assert_eq!(
             &source[theorem.range.start.offset..theorem.range.end.offset],
-            "#theorem[Title][Body]"
+            "#theorem[Title <title:source>][Body]"
         );
 
         let target = source.find("Target").unwrap();

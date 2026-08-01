@@ -3,6 +3,7 @@ use std::ops::Range;
 use tinymist_std::typst::TypstDocument;
 use typst::syntax::{LinkedNode, Side, Source, SyntaxKind, ast};
 
+use super::attachment::{attached_document_source_head_before, attached_label_source_owner_node};
 use super::empty_marker::document_empty_marker_deletion_target;
 use super::inline_markup::{
     document_inline_markup_deletion_boundary_target, document_inline_markup_selection_target,
@@ -217,7 +218,7 @@ pub(crate) fn document_selection_target_for_context(
         (Some(start), Some(end)) if start == end => Some(nearest_char_boundary(source.text(), end)),
         _ => None,
     };
-    let focus_offset = explicit_focus.unwrap_or_else(|| match context.direction {
+    let focus_offset = explicit_focus.unwrap_or(match context.direction {
         DocumentTargetDirection::Left | DocumentTargetDirection::Up => current_range.start,
         DocumentTargetDirection::Right | DocumentTargetDirection::Down => current_range.end,
     });
@@ -347,33 +348,19 @@ pub(crate) fn document_selection_target_for_context(
             );
         }
 
-        if !current.kind().is_trivia() && current.kind() != SyntaxKind::Hash {
-            if let Some(target_node) = document_target_semantic_node_for_node(&current) {
-                let range = document_target_source_range(&target_node);
-                let kind =
-                    document_target_kind_for_node_range(&target_node, &range, rendered_coverage);
-                if kind == DocumentTargetKind::InvisibleSource {
-                    return document_target_for_semantic_node(
-                        source,
-                        file_path,
-                        rendered_coverage,
-                        &target_node,
-                        candidate_offset,
-                        true,
-                        false,
-                    );
-                }
-
-                return document_target_for_semantic_node(
-                    source,
-                    file_path,
-                    rendered_coverage,
-                    &target_node,
-                    candidate_offset,
-                    true,
-                    false,
-                );
-            }
+        if !current.kind().is_trivia()
+            && current.kind() != SyntaxKind::Hash
+            && let Some(target_node) = document_target_semantic_node_for_node(&current)
+        {
+            return document_target_for_semantic_node(
+                source,
+                file_path,
+                rendered_coverage,
+                &target_node,
+                candidate_offset,
+                true,
+                false,
+            );
         }
 
         leaf = match context.direction {
@@ -876,7 +863,7 @@ pub(crate) fn document_target_semantic_node_for_node<'a>(
 }
 
 fn labeled_document_target_node_for_label<'a>(label: &LinkedNode<'a>) -> Option<LinkedNode<'a>> {
-    let candidate = attached_document_target_head_before(label)?;
+    let candidate = attached_label_source_owner_node(label)?;
     if should_use_document_target_node(candidate.kind()) {
         return Some(candidate);
     }
@@ -887,21 +874,12 @@ fn labeled_document_target_node_for_label<'a>(label: &LinkedNode<'a>) -> Option<
 fn attached_content_document_target_node_for_content_block<'a>(
     content_block: &LinkedNode<'a>,
 ) -> Option<LinkedNode<'a>> {
-    let candidate = attached_document_target_head_before(content_block)?;
+    let candidate = attached_document_source_head_before(content_block)?;
     if should_use_document_target_node(candidate.kind()) {
         return Some(candidate);
     }
 
     document_target_semantic_node_for_node(&candidate)
-}
-
-fn attached_document_target_head_before<'a>(node: &LinkedNode<'a>) -> Option<LinkedNode<'a>> {
-    let mut candidate = node.prev_sibling()?;
-    while candidate.kind() == SyntaxKind::ContentBlock {
-        candidate = candidate.prev_sibling()?;
-    }
-
-    Some(candidate)
 }
 
 pub(super) fn should_use_document_target_node(kind: SyntaxKind) -> bool {

@@ -97,8 +97,7 @@ fn encode_resource(contents: &str) -> String {
 }
 
 fn run_sidecar_server(requests: Vec<Value>) -> Vec<Value> {
-    let binary = option_env!("CARGO_BIN_EXE_tylina-tinymist")
-        .expect("cargo should build the tylina-tinymist sidecar binary for integration tests");
+    let binary = env!("CARGO_BIN_EXE_tylina-tinymist");
     let mut child = Command::new(binary)
         .arg("--serve")
         .stdin(Stdio::piped())
@@ -160,8 +159,7 @@ fn run_sidecar_server(requests: Vec<Value>) -> Vec<Value> {
 }
 
 fn run_sidecar(request: Value) -> Value {
-    let binary = option_env!("CARGO_BIN_EXE_tylina-tinymist")
-        .expect("cargo should build the tylina-tinymist sidecar binary for integration tests");
+    let binary = env!("CARGO_BIN_EXE_tylina-tinymist");
     let mut child = Command::new(binary)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -191,6 +189,8 @@ fn run_sidecar(request: Value) -> Value {
 mod compile_resources;
 #[path = "sidecar_cli/document_setup.rs"]
 mod document_setup;
+#[path = "sidecar_cli/labels.rs"]
+mod labels;
 #[path = "sidecar_cli/markdown.rs"]
 mod markdown;
 #[path = "sidecar_cli/math.rs"]

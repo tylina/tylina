@@ -5,7 +5,7 @@ use typst::syntax::{
     ast::{self, AstNode},
 };
 
-use crate::DocumentNodeKind;
+use crate::{DocumentNodeKind, document::document_target_source_range};
 
 use super::{BuiltHeading, NodeCandidate};
 
@@ -17,6 +17,15 @@ pub(super) fn collect_markup_candidates<'a>(markup: &LinkedNode<'a>) -> Vec<Node
     let mut pending = Vec::new();
 
     for child in markup.children() {
+        if candidates
+            .last()
+            .is_some_and(|candidate: &NodeCandidate<'_>| {
+                candidate.range.start <= child.range().start
+                    && child.range().end <= candidate.range.end
+            })
+        {
+            continue;
+        }
         if child.kind() == SyntaxKind::Parbreak {
             flush_pending(&mut candidates, &mut pending);
             continue;
@@ -36,13 +45,11 @@ pub(super) fn collect_markup_candidates<'a>(markup: &LinkedNode<'a>) -> Vec<Node
             pending.pop();
         }
         flush_pending(&mut candidates, &mut pending);
-        let start = leading_hash
-            .as_ref()
-            .map_or(child.range().start, |hash| hash.range().start);
+        let range = document_target_source_range(&child);
         candidates.push(NodeCandidate {
             kind,
             heading: heading_metadata(&child),
-            range: start..child.range().end,
+            range,
             roots: vec![child],
         });
     }

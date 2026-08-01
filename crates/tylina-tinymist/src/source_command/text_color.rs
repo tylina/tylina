@@ -2,9 +2,15 @@ use std::ops::Range;
 
 use typst::syntax::{LinkedNode, Side, Source, SyntaxKind, ast, ast::AstNode};
 
-use crate::{SourceCommandEdit, SourceCommandPlan, SourceMappingError};
+use crate::{
+    SourceCommandEdit, SourceCommandPlan, SourceMappingError,
+    document::{
+        attached_label_source_owner_node, document_owner_core_range_for_attached_label_selection,
+        document_target_source_range,
+    },
+};
 
-use super::{single_edit_plan, transform_selection_for_edits};
+use super::transform_selection_for_edits;
 
 pub(super) fn set_text_color(
     source: &str,
@@ -33,15 +39,21 @@ pub(super) fn set_text_color(
         }));
     }
 
-    let selected = &source[selection.clone()];
+    let edit_range = document_owner_core_range_for_attached_label_selection(&parsed, &selection)
+        .unwrap_or_else(|| selection.clone());
+    let selected = &source[edit_range.clone()];
     let replacement = format!("#text(fill: {replacement_fill})[{selected}]");
-    let selection_start = selection.start;
-    Ok(Some(single_edit_plan(
-        selection,
-        replacement.clone(),
-        selection_start,
-        selection_start + replacement.len(),
-    )))
+    let edits = vec![SourceCommandEdit {
+        start_offset: edit_range.start,
+        end_offset: edit_range.end,
+        replacement,
+    }];
+    let (start, end) = transform_selection_for_edits(selection, &edits);
+    Ok(Some(SourceCommandPlan {
+        edits,
+        selection_start_offset: start,
+        selection_end_offset: end,
+    }))
 }
 
 fn normalize_text_color(value: &str) -> Result<String, SourceMappingError> {
@@ -59,7 +71,7 @@ fn enclosing_text_fill_range(root: &LinkedNode, selection: &Range<usize>) -> Opt
     let leaf = root
         .leaf_at(probe, Side::After)
         .or_else(|| root.leaf_at(probe, Side::Before))?;
-    let mut current = Some(leaf);
+    let mut current = attached_label_source_owner_node(&leaf).or(Some(leaf));
     while let Some(node) = current {
         if let Some((wrapper, content, fill)) = text_fill_ranges(root, &node)
             && (selection == &wrapper || selection == &content)
@@ -103,7 +115,7 @@ fn text_fill_ranges(
     if hash.kind() != SyntaxKind::Hash || hash.range().end != node.range().start {
         return None;
     }
-    Some((hash.range().start..node.range().end, content, fill))
+    Some((document_target_source_range(node), content, fill))
 }
 
 fn find_descendant_of_kind<'a>(node: &LinkedNode<'a>, kind: SyntaxKind) -> Option<LinkedNode<'a>> {
