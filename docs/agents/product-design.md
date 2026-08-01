@@ -309,6 +309,8 @@ modal、MathLive state 和 preview 都不是文档状态。
 它在确定的 24 列/200 行上限内扩展 typed draft，单个普通文本 paste 仍留在当前 cell。
 普通点击选择当前 cell，直接拖过多个 cell 或 Shift+点击扩展为矩形 selection；合并生成原生
 `table.cell(colspan: ..., rowspan: ...)[...]`，拆分保留 anchor cell 内容。
+从文字编辑态按下时，同一 cell 内拖动继续使用原生文字 selection；pointer 越过真实 cell 边界后，
+切换为以起始 cell 为 anchor 的矩形 selection，合并按钮必须立即跟随该范围启用。
 网格提供 spreadsheet 式行号、列标、左上角全选、A1 range 状态和独立 active-cell 编辑栏；
 点击行号或列标选择整行或整列，Shift 继续扩展当前矩形。
 cell 未进入文字编辑时，方向键、Tab、Enter、Home 和 End 在单元格间移动；
@@ -330,7 +332,18 @@ provider 从 compiled `TableCell` 及其真实 body span 恢复 cells 和 spans�
 figure caption 必须有稳定 source range。
 编辑既有 table figure 时，provider 只替换真实 table 与 caption 子范围，
 保留 placement、label 及其它 surrounding figure source。
-不能安全映射的动态 cell、gutter、style 或 caption 继续进入 Lens/Split；
+自定义 `columns`、`rows`、`align`、`inset`、`gutter`、`fill`、`stroke` 或 cell style
+只要每个可见 cell 与 caption 都有稳定 provider source range，就进入“当前源样式”模式。
+内容编辑只替换变化 cell/caption 的 exact source-backed body。
+若 compiled cells 还能唯一映射到连续的 AST cell argument sequence，
+行列、合并与拆分直接重写该序列；列数变化只更新 provider 确认的 `columns` expression。
+tuple `columns` 的既有轨道由 provider 在当前表格 draft 中携带来源身份；
+保留列逐字复用原轨道，新列使用 `auto`，删除列只移除对应轨道。
+该身份只属于表格编辑会话，不进入 canonical source、系统 clipboard 或提交后的 source history。
+其余 table options 与 surrounding figure source 逐字保留，不要求转换预设。
+表头或 figure 包装等尚无无损映射的能力单独禁用；
+用户仍可明确选择标准预设来转换源码。
+动态生成、重复 cell 或不稳定 caption 继续进入 Lens/Split；
 renderer 不按 `table`/`figure` 函数名、参数名、括号、SVG 或可见文字识别。
 
 「插入 → Mermaid 图表」打开源码驱动的 Mermaid 工具，提供常用图表模板、Mermaid source、生成的 Typst source 与真实编译预览。新建流程图还提供结构化节点画布：
@@ -478,9 +491,9 @@ Lens 是贴近当前范围的临时源码编辑面，不是 modal、属性检查
 - 宽高随内容增长。短内容保持单行和短宽；多行内容尽量利用可视空间，达到最大高度后才出现内部滚动。
 - Lens 不覆盖正在编辑的 selection；必要时在上、下候选区继续移动。
 - 用户可以临时拖动 lens，位置只属于当前会话。
-- 四个角都可直接拖动并同时改变宽高；拖动时保持对角位置固定，
-  最小尺寸与最大范围都夹取在
-  当前 Document 可见区域内。手动尺寸只属于当前 Lens 会话。
+- 四条边都可直接拖动：左/右边只改变宽度，上/下边只改变编辑区高度；
+  拖动时保持相对边固定，最小尺寸与最大范围都夹取在当前 Document 可见区域内。
+  四角不是独立 resize target，手动尺寸只属于当前 Lens 会话。
 
 视觉原则:
 

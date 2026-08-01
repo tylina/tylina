@@ -330,6 +330,47 @@ fn copy_offers_the_complete_table_for_a_cross_cell_source_fragment() {
 }
 
 #[test]
+fn copy_keeps_complete_siblings_while_closing_a_partially_selected_quote() {
+    let source = "== 随手记\n\n#quote(block: true)[\n  好的内容\n]\n\nAfter\n";
+    let selection_start = source.find("== 随手记").expect("fixture has heading");
+    let selection_end = source.find("好的内").expect("fixture has quote text") + "好的内".len();
+    let quote_end = source.find("\n]\n\nAfter").expect("fixture has quote end") + 2;
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let candidate = snapshot
+        .standalone_copy_candidate_for_source_range(MAIN_FILE, selection_start, selection_end)
+        .expect("copy candidate request should run")
+        .expect("partial quote should have a complete structural candidate");
+
+    assert_eq!(candidate.start.offset, selection_start);
+    assert_eq!(candidate.end.offset, quote_end);
+    assert_eq!(
+        &source[candidate.start.offset..candidate.end.offset],
+        "== 随手记\n\n#quote(block: true)[\n  好的内容\n]",
+    );
+}
+
+#[test]
+fn copy_closes_both_boundary_structures_across_heading_and_quote() {
+    let source = "== 随手记\n\n#quote(block: true)[\n  好的内容\n]\n\nAfter\n";
+    let selection_start = source.find("随手记").expect("fixture has heading text");
+    let selection_end = source.find("好的内").expect("fixture has quote text") + "好的内".len();
+    let heading_start = source.find("== 随手记").expect("fixture has heading");
+    let quote_end = source.find("\n]\n\nAfter").expect("fixture has quote end") + 2;
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let candidate = snapshot
+        .standalone_copy_candidate_for_source_range(MAIN_FILE, selection_start, selection_end)
+        .expect("copy candidate request should run")
+        .expect("both partial boundaries should have a complete candidate");
+
+    assert_eq!(candidate.start.offset, heading_start);
+    assert_eq!(candidate.end.offset, quote_end);
+}
+
+#[test]
 fn copy_does_not_offer_a_structure_when_the_exact_fragment_is_standalone() {
     let source = "Before\n\n#table(columns: 2, [test], [text])\n\nAfter\n";
     let selection_start = source.find("test").expect("fixture has cell text");

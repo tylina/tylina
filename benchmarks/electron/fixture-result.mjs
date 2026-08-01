@@ -350,7 +350,11 @@ export function createFixtureResult({
   }
 }
 
-function createInteractionObservationMetrics({ generatedSemantic, documentCopy }) {
+export function createInteractionObservationMetrics({
+  generatedSemantic,
+  documentCopy,
+  customTable
+}) {
   return {
     ...(generatedSemantic?.length > 0
       ? {
@@ -372,30 +376,68 @@ function createInteractionObservationMetrics({ generatedSemantic, documentCopy }
           )
         }
       : {}),
-    ...(documentCopy
+    ...(documentCopy?.length > 0
       ? {
+          documentCopyInteractions: createValueSummary(
+            [documentCopy.length],
+            'count'
+          ),
           documentCopyExactBytes: createValueSummary(
-            [documentCopy.exactBytes],
+            documentCopy.map((interaction) => interaction.exactBytes),
             'bytes'
           ),
           documentCopyCompleteBytes: createValueSummary(
-            [documentCopy.completeBytes],
+            documentCopy.map((interaction) => interaction.completeBytes),
             'bytes'
           ),
           documentCopySourceRevisionDelta: createValueSummary(
-            [documentCopy.sourceRevisionDelta],
+            documentCopy.map((interaction) => interaction.sourceRevisionDelta),
             'revision'
           ),
           documentCopyClipboardChoicesVerified: createValueSummary(
-            [documentCopy.clipboardChoicesVerified],
+            documentCopy.map(
+              (interaction) => interaction.clipboardChoicesVerified
+            ),
             'count'
           ),
           documentCopyReverseSelectionVerified: createValueSummary(
-            [documentCopy.reverseSelectionVerified ? 1 : 0],
+            documentCopy.map(
+              (interaction) => interaction.reverseSelectionVerified ? 1 : 0
+            ),
             'boolean'
           ),
           documentCopyFocusReturned: createValueSummary(
-            [documentCopy.returnedFocus === 'document-preview' ? 1 : 0],
+            documentCopy.map(
+              (interaction) => interaction.returnedFocus === 'document-preview' ? 1 : 0
+            ),
+            'boolean'
+          )
+        }
+      : {}),
+    ...(customTable
+      ? {
+          customTableSourceRevisionDelta: createValueSummary(
+            [customTable.sourceRevisionDelta],
+            'revision'
+          ),
+          customTableUndoRevisionDelta: createValueSummary(
+            [customTable.undoRevisionDelta],
+            'revision'
+          ),
+          customTableSourcePreserved: createValueSummary(
+            [customTable.sourcePreserved ? 1 : 0],
+            'boolean'
+          ),
+          customTableRowColumnControlsEnabled: createValueSummary(
+            [customTable.rowColumnControlsEnabled ? 1 : 0],
+            'boolean'
+          ),
+          customTableStructuralEditsVerified: createValueSummary(
+            [customTable.structuralEditsVerified.length],
+            'count'
+          ),
+          customTableStandardPresetConversionAvailable: createValueSummary(
+            [customTable.standardPresetConversionAvailable ? 1 : 0],
             'boolean'
           )
         }

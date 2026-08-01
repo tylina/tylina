@@ -925,6 +925,35 @@ fn keeps_character_selection_collapsed_at_an_ordinary_text_leaf_boundary() {
 }
 
 #[test]
+fn keeps_drag_selection_exact_when_it_ends_in_directly_rendered_quote_text() {
+    let source = "== 随手记\n\n#quote(block: true)[\n  好的内容\n]\n";
+    let selection_start = source.find("随手记").expect("fixture has heading text");
+    let selection_end = source.find("好的内").expect("fixture has quote text") + "好的内".len();
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let target = snapshot
+        .document_target_for_source_offset_with_context(
+            MAIN_FILE,
+            selection_end,
+            Some(DocumentTargetContext {
+                selected_start_offset: selection_start,
+                selected_end_offset: selection_start,
+                origin_start_offset: Some(selection_start),
+                origin_end_offset: Some(selection_start),
+                direction: DocumentTargetDirection::Right,
+                intent: Some(DocumentTargetIntent::Select),
+            }),
+        )
+        .expect("quote text selection query should run")
+        .expect("directly rendered quote text should resolve");
+
+    assert_eq!(target.kind, DocumentTargetKind::Text);
+    assert_eq!(target.range.start.offset, selection_end);
+    assert_eq!(target.range.end.offset, selection_end);
+}
+
+#[test]
 fn expands_selection_from_attached_content_to_the_complete_outer_structure() {
     let source = "#rect[text sel]\nAfter.\n";
     let selection_start = source.find("sel").expect("fixture has selected text");
@@ -954,10 +983,8 @@ fn expands_selection_from_attached_content_to_the_complete_outer_structure() {
 }
 
 #[test]
-fn expands_selection_from_outer_text_to_a_complete_attached_structure() {
+fn keeps_selection_exact_when_crossing_into_directly_rendered_attached_text() {
     let source = "Alpha #box[Beta] Omega\n";
-    let structure_start = source.find("#box").expect("fixture has attached structure");
-    let structure_end = source.find(" Omega").expect("fixture has following text");
     let inner_text_offset = source.find("Beta").expect("fixture has inner text") + 2;
     let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
     let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
@@ -976,9 +1003,9 @@ fn expands_selection_from_outer_text_to_a_complete_attached_structure() {
             }),
         )
         .expect("cross-structure pointer selection query should run")
-        .expect("crossing into attached content should resolve the outer structure");
+        .expect("crossing into directly rendered content should resolve its text caret");
 
-    assert_eq!(target.kind, DocumentTargetKind::VisibleStructure);
-    assert_eq!(target.range.start.offset, structure_start);
-    assert_eq!(target.range.end.offset, structure_end);
+    assert_eq!(target.kind, DocumentTargetKind::Text);
+    assert_eq!(target.range.start.offset, inner_text_offset);
+    assert_eq!(target.range.end.offset, inner_text_offset);
 }

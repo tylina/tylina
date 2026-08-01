@@ -20,11 +20,14 @@ import {
 
 describe('Table editor model', () => {
   test('inserts and deletes rows and columns at the selected cell', () => {
-    const initial = table([
-      ['Name', 'Value'],
-      ['Alpha', '1'],
-      ['Beta', '2']
-    ])
+    const initial = {
+      ...table([
+        ['Name', 'Value'],
+        ['Alpha', '1'],
+        ['Beta', '2']
+      ]),
+      columnTrackOrigins: [0, 1]
+    }
     const withRow = insertTableRow(initial, 2)
     const withColumn = insertTableColumn(withRow, 1)
 
@@ -40,6 +43,7 @@ describe('Table editor model', () => {
       ['', '', ''],
       ['Beta', '', '2']
     ])
+    expect(withColumn.columnTrackOrigins).toEqual([0, null, 1])
     expect(removeTableRow(removeTableColumn(withColumn, 1), 2)).toEqual(initial)
   })
 
@@ -52,7 +56,10 @@ describe('Table editor model', () => {
   })
 
   test('pastes a spreadsheet rectangle and expands the grid without a trailing blank row', () => {
-    const initial = table([['Name', 'Value'], ['Alpha', '1']])
+    const initial = {
+      ...table([['Name', 'Value'], ['Alpha', '1']]),
+      columnTrackOrigins: [0, 1]
+    }
     const pasted = pasteTableCells(initial, 1, 1, '10\tReady\n20\tDone\n')
 
     expect(parseTabularClipboardText('10\tReady\r\n20\tDone\r\n')).toEqual([
@@ -63,10 +70,22 @@ describe('Table editor model', () => {
       ['line 1\nline 2', 'He said "yes"']
     ])
     expect(pasted.columns).toBe(3)
+    expect(pasted.columnTrackOrigins).toEqual([0, 1, null])
     expect(pasted.rows).toEqual([
       ['Name', 'Value', ''],
       ['Alpha', '10', 'Ready'],
       ['', '20', 'Done']
+    ])
+  })
+
+  test('clips a paste to existing cells when the provider forbids structural expansion', () => {
+    const initial = table([['Name', 'Value'], ['Alpha', '1']])
+    const pasted = pasteTableCells(initial, 1, 1, '10\tReady\n20\tDone', undefined, false)
+
+    expect(pasted.columns).toBe(2)
+    expect(pasted.rows).toEqual([
+      ['Name', 'Value'],
+      ['Alpha', '10']
     ])
   })
 

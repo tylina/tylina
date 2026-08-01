@@ -145,8 +145,18 @@ function createLifecycleSample(durationMs) {
     lateStalePreviewStateEvents: 0,
     enqueuedCompileRequests: 1
   }
+  const resize = {
+    verifiedEdges: ['east', 'west', 'south', 'north'],
+    state: {
+      revision: open.finalRevision,
+      selectionStart: open.finalSelectionStartOffset,
+      selectionEnd: open.finalSelectionEndOffset,
+      ownedFocus: true
+    }
+  }
   return {
     cancelOpen: { ...open },
+    resize,
     cancelDraft: { ...draft },
     cancel,
     commitOpen: { ...open },

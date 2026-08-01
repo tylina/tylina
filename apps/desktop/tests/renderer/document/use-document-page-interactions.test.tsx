@@ -549,6 +549,7 @@ describe('Document page interactions', () => {
     const structureRange = sourceRange(state, 0, 7)
     const stateRef = { current: state }
     let controller: DocumentPageInteractions | null = null
+    let readRenderedPositionPreference = (): unknown => null
     const container = document.createElement('div')
     root = createRoot(container)
 
@@ -565,6 +566,8 @@ describe('Document page interactions', () => {
           } as unknown as TylinaApi['documentIntelligence']}
           onController={(nextController) => {
             controller = nextController
+            readRenderedPositionPreference = () =>
+              nextController.renderedPositionPreferenceRef.current
           }}
         />
       )
@@ -582,6 +585,15 @@ describe('Document page interactions', () => {
     expect(stateRef.current.documentStructureSelectionReturnTarget).toBeNull()
     expect(stateRef.current.documentInvisibleSourceTarget).toBeNull()
     expect(stateRef.current.documentProviderCoarseTarget).toBeNull()
+    expect(readRenderedPositionPreference()).toEqual({
+      workspaceRootPath: state.workspace.rootPath,
+      filePath: pointRange.filePath,
+      offset: pointRange.start.offset,
+      pageIndex: 0,
+      pagePoint: { x: 12, y: 16 },
+      renderGeneration: state.workspace.renderGeneration,
+      sourceRevision: state.workspace.sourceRevision
+    })
   })
 
   test('keeps provider-confirmed raw content as a direct text caret', async () => {

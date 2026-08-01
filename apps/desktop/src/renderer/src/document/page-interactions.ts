@@ -655,16 +655,14 @@ export function useDocumentPageInteractions({
         onDocumentTargetResolved?.(
           resolution && !resolution.blocked ? resolution.target : null
         )
-        if (resolution && !resolution.blocked && resolution.target?.kind === 'text') {
-          renderedPositionPreferenceRef.current = {
-            workspaceRootPath: sourceState.workspace.rootPath,
-            filePath: resolution.target.range.filePath,
-            offset: resolution.target.range.start.offset,
-            pageIndex: point.pageIndex,
-            pagePoint: { ...point.pagePoint },
-            renderGeneration: sourceState.workspace.renderGeneration,
-            sourceRevision: sourceState.workspace.sourceRevision
-          }
+        if (resolution && !resolution.blocked && resolution.target) {
+          recordRenderedOccurrencePreference(
+            sourceState,
+            resolution.target.kind === 'text'
+              ? resolution.target.range
+              : resolution.range,
+            point
+          )
         }
         setEditorState((currentState) => {
           if (

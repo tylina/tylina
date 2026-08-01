@@ -16,6 +16,22 @@ export async function verifyGeneratedSemanticInteraction(
     client,
     'window.__tylinaBenchmark.events.at(-1)?.detail?.sourceRevision'
   )
+  const target = await readSemanticDocumentTarget(client, {
+    startOffset,
+    endOffset,
+    workspaceRootPath,
+    mainFilePath,
+    source
+  })
+  if (
+    target?.kind !== 'visibleStructure' ||
+    target.startOffset !== startOffset ||
+    target.endOffset !== endOffset
+  ) {
+    throw new Error(
+      `Generated semantic range is not an exact visible structure: ${JSON.stringify(target)}`
+    )
+  }
   const candidates = await readSemanticSelectionCandidates(client, {
     startOffset,
     endOffset,
@@ -94,9 +110,20 @@ export async function verifyGeneratedSemanticInteraction(
   }
   await onSelectionVerified?.()
 
-  await dispatchMouseClick(client, selectedPoint, 1)
+  const activationCandidates = await readSemanticSelectionCandidates(client, {
+    startOffset,
+    endOffset,
+    workspaceRootPath,
+    mainFilePath,
+    source
+  })
+  const activationPoint = activationCandidates[0]
+  if (!activationPoint) {
+    throw new Error('Generated semantic selection moved outside its rendered geometry')
+  }
+  await dispatchMouseClick(client, activationPoint, 1)
   await delay(24)
-  await dispatchMouseClick(client, selectedPoint, 2)
+  await dispatchMouseClick(client, activationPoint, 2)
   await waitForCdpValue(
     client,
     `(() => {
@@ -165,6 +192,51 @@ export async function verifyGeneratedSemanticInteraction(
   }
 }
 
+async function readSemanticDocumentTarget(
+  client,
+  { startOffset, endOffset, workspaceRootPath, mainFilePath, source }
+) {
+  return evaluateCdp(client, `(async () => {
+    const api = window.tylina?.documentIntelligence
+    const detail = window.__tylinaBenchmark.events.at(-1)?.detail
+    if (!api || !detail) return null
+    const mainFilePath = ${JSON.stringify(mainFilePath)}
+    const workspace = {
+      rootPath: ${JSON.stringify(workspaceRootPath)},
+      mainFilePath,
+      rootAccess: 'filesystem',
+      filePaths: [mainFilePath],
+      files: {
+        [mainFilePath]: {
+          path: mainFilePath,
+          contents: ${JSON.stringify(source)}
+        }
+      },
+      resources: {},
+      sourceRevision: detail.sourceRevision,
+      renderGeneration: detail.renderGeneration
+    }
+    const target = await api.documentTargetForSourceOffset({
+      workspace,
+      filePath: mainFilePath,
+      offset: ${startOffset + 1},
+      context: {
+        selectedStartOffset: ${startOffset},
+        selectedEndOffset: ${endOffset},
+        originStartOffset: null,
+        originEndOffset: null,
+        direction: 'right',
+        intent: 'point'
+      }
+    })
+    return target && {
+      kind: target.kind,
+      startOffset: target.range.start.offset,
+      endOffset: target.range.end.offset
+    }
+  })()`)
+}
+
 async function readSemanticSelectionCandidates(
   client,
   { startOffset, endOffset, workspaceRootPath, mainFilePath, source }
@@ -195,7 +267,31 @@ async function readSemanticSelectionCandidates(
       startOffset: ${startOffset},
       endOffset: ${endOffset}
     })
-    const xRatios = [0.01, 0.99, 0.5, 0.25, 0.75, 0.1, 0.9]
+    const firstBox = boxes[0]
+    const firstPage = firstBox && detail.pageMetadata.find(
+      (candidate) => candidate.pageIndex === firstBox.pageIndex
+    )
+    const firstElement = firstBox && document.querySelector(
+      \`.typstPage[data-page-index="\${firstBox.pageIndex}"]\`
+    )
+    const surface = document.querySelector('[data-testid="document-preview"]')
+    if (
+      firstBox &&
+      firstPage &&
+      firstElement instanceof HTMLElement &&
+      surface instanceof HTMLElement
+    ) {
+      const rect = firstElement.getBoundingClientRect()
+      const surfaceRect = surface.getBoundingClientRect()
+      const targetY = rect.top +
+        ((firstBox.y - firstBox.height / 2) / firstPage.pageSize.height) *
+          rect.height
+      surface.scrollTop += targetY - (surfaceRect.top + surface.clientHeight / 2)
+      await new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve))
+      )
+    }
+    const xRatios = [0.5, 0.25, 0.75, 0.1, 0.9, 0.01, 0.99]
     const yRatios = [0.5, 0.01, 0.99, 0.25, 0.75]
     const candidates = []
     for (const box of boxes) {
@@ -210,11 +306,16 @@ async function readSemanticSelectionCandidates(
       if (!rect.width || !rect.height) continue
       for (const yRatio of yRatios) {
         for (const xRatio of xRatios) {
+          const hit = {
+            pageIndex: box.pageIndex,
+            x: box.x + box.width * xRatio,
+            y: box.y - box.height * yRatio
+          }
           candidates.push({
             x: rect.left +
-              ((box.x + box.width * xRatio) / page.pageSize.width) * rect.width,
+              (hit.x / page.pageSize.width) * rect.width,
             y: rect.top +
-              ((box.y - box.height * yRatio) / page.pageSize.height) * rect.height
+              (hit.y / page.pageSize.height) * rect.height
           })
         }
       }

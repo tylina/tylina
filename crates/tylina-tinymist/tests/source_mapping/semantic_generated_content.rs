@@ -1,6 +1,163 @@
 use super::*;
 
 #[test]
+fn prefers_generated_content_over_its_source_backed_layout_wrapper() {
+    let source = r#"#import "@preview/mitex:0.2.7": mitex
+#import "@preview/touying:0.7.4": cols
+#set page(width: 420pt, height: 520pt, margin: 18pt)
+#set text(size: 10pt)
+
+#cols[
+  #mitex(`\int_0^1 x^2 \, dx = \frac{1}{3}`)
+
+  #v(0.25em)
+
+  Left-column generated formula.
+][
+  #block(width: 100%, inset: 10pt, stroke: 0.5pt)[
+    *Disjoint semantic surface*
+
+    The right column must not absorb a click on the left formula.
+  ]
+]
+"#;
+    let start = source.find("#mitex(").unwrap();
+    let end = source.find("\n\n  #v(0.25em)").unwrap();
+    let snapshot = TinymistSourceMapper::compile(
+        MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source),
+    )
+    .unwrap();
+    let boxes = snapshot
+        .rendered_selection_boxes_for_source_range(MAIN_FILE, start, end)
+        .unwrap();
+    let box_ = boxes
+        .iter()
+        .max_by(|left, right| (left.width * left.height).total_cmp(&(right.width * right.height)))
+        .expect("the MiTeX call should have generated geometry");
+    let resolved = snapshot
+        .resolve_source_range_at_point_in_files(
+            PageHit {
+                page_index: box_.page_index,
+                x: box_.x + box_.width / 2.0,
+                y: box_.y - box_.height / 2.0,
+            },
+            Some(&[MAIN_FILE.to_string()]),
+        )
+        .expect("generated content hit mapping should run")
+        .expect("the generated formula should map to source");
+
+    assert_eq!(resolved.start.offset, start, "{resolved:?}");
+    assert_eq!(resolved.end.offset, end, "{resolved:?}");
+}
+
+#[test]
+fn prefers_the_clicked_generated_column_over_a_disjoint_semantic_surface() {
+    let source = r#"#import "@preview/touying:0.7.4": *
+#import themes.simple: *
+#import "@preview/mitex:0.2.7": *
+#show: simple-theme.with(
+  aspect-ratio: "16-9",
+  config-page(width: 640pt, height: 360pt),
+)
+#let prism-card(title, body) = {
+  block(width: 100%, stroke: 0.5pt, inset: 10pt)[
+    #stack(spacing: 8pt,
+      text(weight: "bold", title),
+      [#body #lazy-v(1fr)],
+    )
+  ]
+}
+#let beam-tag(label) = box(fill: blue, inset: 4pt)[#text(fill: white, label)]
+
+= Generated Content
+
+== Forward Diffusion Process
+
+#cols[
+  The forward process adds Gaussian noise progressively:
+
+  #mitex(`\mathbf{x}_t = \sqrt{\bar{\alpha}_t}\,\mathbf{x}_0 + \sqrt{1-\bar{\alpha}_t}\,\boldsymbol{\epsilon}, \quad \boldsymbol{\epsilon}\sim\mathcal{N}(0,\mathbf{I})`)
+
+  #v(0.5em)
+
+  As $t arrow.r T$, the distribution approaches $cal(N)(0, I)$.
+
+  #v(0.4em)
+
+  #beam-tag[Markov Chain] #h(4pt) #beam-tag[Gaussian Kernel] #h(4pt) #beam-tag[Variance Schedule]
+][
+  #prism-card([SDE Formulation], [
+    The continuous-time forward SDE:
+
+    $d x = -1/2 beta(t) x d t + sqrt(beta(t)) d w$
+
+    This unifies several variants into a single framework.
+  ])
+]
+
+= Another generated formula
+
+#mitex(`\mathcal{L}_{\text{DSM}} = \mathbb{E}_{t,\mathbf{x}_0,\boldsymbol{\epsilon}}\left[\lambda(t)\left\|s_\theta(\mathbf{x}_t,t) + \frac{\boldsymbol{\epsilon}}{\sqrt{1-\bar{\alpha}_t}}\right\|^2\right]`)
+"#;
+    let mitex_start = source.find("#mitex").expect("fixture has MiTeX call");
+    let mitex_end = source[mitex_start..]
+        .find('\n')
+        .map(|offset| mitex_start + offset)
+        .expect("fixture has source after MiTeX call");
+    let card_start = source
+        .find("#prism-card([SDE")
+        .expect("fixture has right card call");
+    let snapshot = TinymistSourceMapper::compile(
+        MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source),
+    )
+    .expect("two-column generated-content fixture should compile");
+    let boxes = snapshot
+        .rendered_selection_boxes_for_source_range(MAIN_FILE, mitex_start, mitex_end)
+        .expect("MiTeX source range should resolve to its rendered geometry");
+    let box_ = boxes
+        .iter()
+        .max_by(|left, right| (left.width * left.height).total_cmp(&(right.width * right.height)))
+        .expect("MiTeX call should have visible geometry");
+
+    let resolved = snapshot
+        .resolve_source_range_at_point(PageHit {
+            page_index: box_.page_index,
+            x: box_.x + box_.width / 2.0,
+            y: box_.y - box_.height / 2.0,
+        })
+        .expect("generated column hit should resolve")
+        .expect("clicked MiTeX output should map to source");
+
+    assert_eq!(resolved.file_path, MAIN_FILE);
+    assert_eq!(resolved.start.offset, mitex_start, "{resolved:?}");
+    assert_eq!(resolved.end.offset, mitex_end, "{resolved:?}");
+    assert_ne!(resolved.start.offset, card_start, "{resolved:?}");
+
+    let target = snapshot
+        .document_target_for_source_offset_with_context(
+            MAIN_FILE,
+            mitex_start + 1,
+            Some(DocumentTargetContext {
+                selected_start_offset: mitex_start,
+                selected_end_offset: mitex_end,
+                origin_start_offset: None,
+                origin_end_offset: None,
+                direction: DocumentTargetDirection::Right,
+                intent: Some(DocumentTargetIntent::Point),
+            }),
+        )
+        .expect("generated point target mapping should run")
+        .expect("the complete MiTeX call should be a point target");
+    assert_eq!(
+        target.kind,
+        DocumentTargetKind::VisibleStructure,
+        "generated output with sibling package calls should remain visible: {target:?}",
+    );
+    assert_eq!(target.range.start.offset, mitex_start);
+    assert_eq!(target.range.end.offset, mitex_end);
+}
+
+#[test]
 fn maps_package_output_through_a_workspace_template_to_the_main_call() {
     const TEMPLATE_FILE: &str = "/workspace/template.typ";
     let source = "#import \"@preview/mitex:0.2.7\": mitex\n#import \"template.typ\": panel\n#set page(width: 360pt, height: 220pt, margin: 20pt)\n#panel[\n  #mitex(`\\mathcal{L} = \\mathbb{E}[x^2 + y^2]`)\n]\nAfter equation.\n";

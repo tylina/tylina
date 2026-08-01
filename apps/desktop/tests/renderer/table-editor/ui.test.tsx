@@ -14,6 +14,7 @@ const mountedRoots: Array<() => void> = []
 afterEach(() => {
   act(() => { for (const unmount of mountedRoots.splice(0)) unmount() })
   document.body.replaceChildren()
+  vi.restoreAllMocks()
 })
 
 describe('Table editor UI', () => {
@@ -51,6 +52,7 @@ describe('Table editor UI', () => {
           },
           existing: true,
           editable: true,
+          structureEditable: true,
           captionEditable: true
         }
       }}
@@ -142,9 +144,10 @@ describe('Table editor UI', () => {
       'pointerdown',
       { bubbles: true, button: 0, buttons: 1, pointerId: 4 }
     )))
-    act(() => selectedCell.dispatchEvent(new PointerEvent(
-      'pointerover',
-      { bubbles: true, buttons: 1, pointerId: 4 }
+    vi.spyOn(document, 'elementFromPoint').mockReturnValue(selectedCell)
+    act(() => window.dispatchEvent(new PointerEvent(
+      'pointermove',
+      { bubbles: true, buttons: 1, pointerId: 4, clientX: 80, clientY: 60 }
     )))
     act(() => window.dispatchEvent(new PointerEvent(
       'pointerup',
@@ -200,6 +203,7 @@ describe('Table editor UI', () => {
           },
           existing: false,
           editable: true,
+          structureEditable: true,
           captionEditable: true
         }
       },
@@ -260,13 +264,22 @@ describe('Table editor UI', () => {
       '.tableEditorGrid textarea[data-selected="true"]'
     )).toHaveLength(4)
 
-    act(() => first.dispatchEvent(new PointerEvent(
+    const dragStart = new PointerEvent(
       'pointerdown',
-      { bubbles: true, button: 0, buttons: 1, pointerId: 7 }
-    )))
-    act(() => last.dispatchEvent(new PointerEvent(
-      'pointerover',
-      { bubbles: true, buttons: 1, pointerId: 7 }
+      { bubbles: true, cancelable: true, button: 0, buttons: 1, pointerId: 7 }
+    )
+    act(() => first.focus())
+    expect(container.querySelectorAll(
+      '.tableEditorGrid textarea[data-selected="true"]'
+    )).toHaveLength(1)
+    act(() => first.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })))
+    expect(first.dataset.editing).toBe('true')
+    act(() => first.dispatchEvent(dragStart))
+    expect(dragStart.defaultPrevented).toBe(false)
+    vi.spyOn(document, 'elementFromPoint').mockReturnValue(last)
+    act(() => window.dispatchEvent(new PointerEvent(
+      'pointermove',
+      { bubbles: true, buttons: 1, pointerId: 7, clientX: 80, clientY: 60 }
     )))
     act(() => window.dispatchEvent(new PointerEvent(
       'pointerup',
@@ -333,6 +346,7 @@ describe('Table editor UI', () => {
           model,
           existing: false,
           editable: true,
+          structureEditable: true,
           captionEditable: true
         }
       }}
@@ -491,8 +505,89 @@ describe('Table editor UI', () => {
     expect(clear).not.toBeNull()
     act(() => clear.click())
     expect(onClearCells).toHaveBeenCalledTimes(2)
+    })
   })
-})
+
+  test('keeps losslessly mapped custom source styles structurally editable', () => {
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    mountedRoots.push(() => root.unmount())
+    const onCellChange = vi.fn()
+    const onPresetChange = vi.fn()
+    const customModel = {
+      columns: 2,
+      rows: [['Name', 'Value'], ['Alpha', '1']],
+      headerRows: 0,
+      preset: 'custom' as const,
+      figure: false,
+      caption: ''
+    }
+    act(() => root.render(<TableEditorModal
+      isOpen
+      model={customModel}
+      inspectionState={{
+        stage: 'ready',
+        inspection: {
+          model: customModel,
+          existing: true,
+          editable: true,
+          structureEditable: true,
+          captionEditable: true
+        }
+      }}
+      state={readyState()}
+      previewOnBlankDocument={false}
+      canUndo={false}
+      canRedo={false}
+      onCellChange={onCellChange}
+      onAddRow={vi.fn()}
+      onRemoveRow={vi.fn()}
+      onAddColumn={vi.fn()}
+      onRemoveColumn={vi.fn()}
+      onHeaderChange={vi.fn()}
+      onPresetChange={onPresetChange}
+      onFigureChange={vi.fn()}
+      onCaptionChange={vi.fn()}
+      onPasteCells={vi.fn()}
+      onClearCells={vi.fn()}
+      onFillCells={vi.fn()}
+      onMergeCells={vi.fn()}
+      onSplitCell={vi.fn()}
+      onUndo={vi.fn()}
+      onRedo={vi.fn()}
+      onCompositionChange={vi.fn()}
+      onPreviewOnBlankDocumentChange={vi.fn()}
+      onClose={vi.fn()}
+      onInsert={vi.fn()}
+    />))
+
+    const sourceStyle = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('.tableEditorPresetList button')
+    ).find((button) => button.textContent?.includes('Current source style'))!
+    expect(sourceStyle.disabled).toBe(true)
+    expect(sourceStyle.getAttribute('aria-pressed')).toBe('true')
+    expect(container.querySelector('.tableEditorSourceStyleHint')?.textContent)
+      .toContain('unchanged')
+    const cell = container.querySelector<HTMLTextAreaElement>('.tableEditorGrid textarea')!
+    expect(cell.disabled).toBe(false)
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set
+      ?.call(cell, 'Changed')
+    act(() => cell.dispatchEvent(new Event('input', { bubbles: true })))
+    expect(onCellChange).toHaveBeenCalledWith(0, 0, 'Changed')
+    expect(container.querySelector<HTMLInputElement>(
+      '.tableEditorGridToolbar input[type="checkbox"]'
+    )?.disabled).toBe(true)
+    expect(container.querySelector<HTMLButtonElement>(
+      '[title="Insert row above"]'
+    )?.disabled).toBe(false)
+    const plain = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('.tableEditorPresetList button')
+    ).find((button) => button.textContent?.includes('Plain'))!
+    expect(plain.disabled).toBe(false)
+    act(() => plain.click())
+    expect(onPresetChange).toHaveBeenCalledWith('plain')
+  })
 
 function readyState(): SourceToolState {
   return {

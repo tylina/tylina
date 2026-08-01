@@ -112,6 +112,12 @@ function tableEditorModelsEqual(
   }
   const leftSpans = left.spans ?? []
   const rightSpans = right.spans ?? []
+  const leftOrigins = left.columnTrackOrigins ?? []
+  const rightOrigins = right.columnTrackOrigins ?? []
+  if (
+    leftOrigins.length !== rightOrigins.length ||
+    leftOrigins.some((origin, index) => origin !== rightOrigins[index])
+  ) return false
   if (leftSpans.length !== rightSpans.length) return false
   return leftSpans.every((span, index) => {
     const other = rightSpans[index]

@@ -94,6 +94,8 @@ export function useTableEditorController({
   const model = history.present
   const compositionActiveRef = useRef(false)
   const [inspectionState, setInspectionState] = useState<TableInspectionState>({ stage: 'idle' })
+  const structureEditable = inspectionState.stage === 'ready' &&
+    inspectionState.inspection.structureEditable
   const [openGeneration, setOpenGeneration] = useState(0)
   const transaction = useSourceToolTransaction({
     owner: 'table-editor',
@@ -248,9 +250,16 @@ export function useTableEditorController({
     dispatchHistory({
       type: 'edit',
       timestamp: Date.now(),
-      update: (current) => pasteTableCells(current, row, column, value, range)
+      update: (current) => pasteTableCells(
+        current,
+        row,
+        column,
+        value,
+        range,
+        structureEditable
+      )
     })
-  }, [])
+  }, [structureEditable])
 
   const clearCells = useCallback((range: TableCellRange): void => {
     dispatchHistory({

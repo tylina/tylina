@@ -20,7 +20,7 @@ import type { TableInspectionState } from './use-table-editor-controller'
 import type { TableCellRange, TableFillDirection } from './model'
 import { TableSpreadsheetGrid } from './spreadsheet-grid'
 
-const PRESETS: TablePreset[] = ['plain', 'header', 'threeLine', 'striped']
+const STANDARD_PRESETS: TablePreset[] = ['plain', 'header', 'threeLine', 'striped']
 
 export function TableEditorModal({
   isOpen,
@@ -132,6 +132,9 @@ export function TableEditorModal({
     inspectionState.inspection.captionEditable
   const existingFigure = existing && inspectionState.stage === 'ready' &&
     inspectionState.inspection.model.figure
+  const sourceStylePreserved = model.preset === 'custom'
+  const structureEditable = editable && inspectionState.stage === 'ready' &&
+    inspectionState.inspection.structureEditable
   return (
     <div className="editorToolOverlay tableEditorOverlay" role="presentation">
       <section
@@ -156,20 +159,36 @@ export function TableEditorModal({
         <div className="tableEditorBody">
           <section className="tableEditorDesignPane">
             <div className="tableEditorPresetList" role="group" aria-label={t('tableEditor.styles')}>
-              {PRESETS.map((preset) => (
+              {sourceStylePreserved ? (
+                <button
+                  type="button"
+                  data-active="true"
+                  aria-pressed="true"
+                  disabled
+                >
+                  <span className="tablePresetSwatch is-custom" aria-hidden="true"><i /><i /><i /><i /><i /><i /></span>
+                  {t('tableEditor.preset.custom')}
+                </button>
+              ) : null}
+              {STANDARD_PRESETS.map((preset) => (
                 <button key={preset} type="button" data-active={model.preset === preset ? 'true' : undefined} aria-pressed={model.preset === preset} onClick={() => onPresetChange(preset)} disabled={!editable}>
                   <span className={`tablePresetSwatch is-${preset}`} aria-hidden="true"><i /><i /><i /><i /><i /><i /></span>
                   {t(`tableEditor.preset.${preset}`)}
                 </button>
               ))}
             </div>
+            {sourceStylePreserved ? (
+              <p className="tableEditorSourceStyleHint">
+                {t('tableEditor.sourceStyleHint')}
+              </p>
+            ) : null}
 
             <div className="tableEditorFigureOptions">
               <label>
                 <input
                   type="checkbox"
                   checked={model.figure}
-                  disabled={!editable || existingFigure}
+                  disabled={!editable || sourceStylePreserved || existingFigure}
                   onChange={(event) => onFigureChange(event.currentTarget.checked)}
                 />
                 {t('tableEditor.figureCaption')}
@@ -194,6 +213,8 @@ export function TableEditorModal({
             <TableSpreadsheetGrid
               model={model}
               editable={editable}
+              structureEditable={structureEditable}
+              headerEditable={structureEditable && !sourceStylePreserved}
               closeDisabled={state.stage === 'inserting'}
               onCellChange={onCellChange}
               onAddRow={onAddRow}

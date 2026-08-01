@@ -25,6 +25,7 @@ export interface TableGridContextMenuState {
 export function TableGridContextMenu({
   state,
   editable,
+  structureEditable,
   canMerge,
   canSplit,
   canRemoveRow,
@@ -48,6 +49,7 @@ export function TableGridContextMenu({
 }: {
   state: TableGridContextMenuState
   editable: boolean
+  structureEditable: boolean
   canMerge: boolean
   canSplit: boolean
   canRemoveRow: boolean
@@ -141,14 +143,14 @@ export function TableGridContextMenu({
           action="merge"
           icon={<IconArrowMerge size={15} stroke={1.8} />}
           label={t('tableEditor.merge')}
-          disabled={!editable || !canMerge}
+          disabled={!structureEditable || !canMerge}
           onClick={onMerge}
         />
         <TableGridMenuButton
           action="split"
           icon={<IconArrowsSplit size={15} stroke={1.8} />}
           label={t('tableEditor.split')}
-          disabled={!editable || !canSplit}
+          disabled={!structureEditable || !canSplit}
           onClick={onSplit}
         />
       </div>
@@ -158,28 +160,28 @@ export function TableGridContextMenu({
           action="insert-row"
           icon={<IconLayoutRows size={15} stroke={1.8} />}
           label={t('tableEditor.insertRowShort')}
-          disabled={!editable || !canAddRow}
+          disabled={!structureEditable || !canAddRow}
           onClick={onAddRow}
         />
         <TableGridMenuButton
           action="delete-row"
           icon={<IconTrash size={15} stroke={1.8} />}
           label={t('tableEditor.deleteRowShort')}
-          disabled={!editable || !canRemoveRow}
+          disabled={!structureEditable || !canRemoveRow}
           onClick={onRemoveRow}
         />
         <TableGridMenuButton
           action="insert-column"
           icon={<IconColumns3 size={15} stroke={1.8} />}
           label={t('tableEditor.insertColumnShort')}
-          disabled={!editable || !canAddColumn}
+          disabled={!structureEditable || !canAddColumn}
           onClick={onAddColumn}
         />
         <TableGridMenuButton
           action="delete-column"
           icon={<IconTrash size={15} stroke={1.8} />}
           label={t('tableEditor.deleteColumnShort')}
-          disabled={!editable || !canRemoveColumn}
+          disabled={!structureEditable || !canRemoveColumn}
           onClick={onRemoveColumn}
         />
       </div>

@@ -48,6 +48,8 @@ import {
 export function TableSpreadsheetGrid({
   model,
   editable,
+  structureEditable,
+  headerEditable,
   closeDisabled,
   onCellChange,
   onAddRow,
@@ -64,6 +66,8 @@ export function TableSpreadsheetGrid({
 }: {
   model: TableEditorModel
   editable: boolean
+  structureEditable: boolean
+  headerEditable: boolean
   closeDisabled: boolean
   onCellChange(row: number, column: number, value: string): void
   onAddRow(index?: number): void
@@ -95,9 +99,15 @@ export function TableSpreadsheetGrid({
   const dragSelection = useRef<{
     pointerId: number
     anchor: TableCellPosition
+    focus: TableCellPosition
     moved: boolean
   } | null>(null)
+  const completedDragSelection = useRef(false)
+  const gridRef = useRef<HTMLDivElement>(null)
   const cellRefs = useRef(new Map<string, HTMLTextAreaElement>())
+  const cellPositions = useRef(
+    new WeakMap<HTMLTextAreaElement, TableCellPosition>()
+  )
 
   const activePosition = resolveSpreadsheetCell(model, activeCell)
   const resolvedSelectionAnchor = resolveSpreadsheetCell(model, selectionAnchor)
@@ -144,16 +154,50 @@ export function TableSpreadsheetGrid({
   ])
 
   useEffect(() => {
-    const finishDragSelection = (): void => {
+    const extendDragSelection = (event: PointerEvent): void => {
+      const drag = dragSelection.current
+      if (
+        !drag ||
+        drag.pointerId !== event.pointerId ||
+        (event.buttons & 1) === 0
+      ) {
+        return
+      }
+      const grid = gridRef.current
+      const hit = document.elementFromPoint(event.clientX, event.clientY)
+      let cell: HTMLTextAreaElement | null = null
+      if (hit instanceof HTMLTextAreaElement) cell = hit
+      else if (hit instanceof Element) {
+        cell = hit.closest<HTMLTextAreaElement>('textarea')
+      }
+      if (!grid || !cell || !grid.contains(cell)) return
+      const position = cellPositions.current.get(cell)
+      if (!position) return
+      const target = resolveSpreadsheetCell(model, position)
+      if (sameTableCell(target, drag.focus)) return
+      event.preventDefault()
+      drag.focus = target
+      drag.moved = true
+      setSelectionAnchor(drag.anchor)
+      setActiveCell(target)
+      setEditingCell(null)
+    }
+    const finishDragSelection = (event: PointerEvent): void => {
+      const drag = dragSelection.current
+      if (drag && drag.pointerId === event.pointerId) {
+        completedDragSelection.current = drag.moved
+      }
       dragSelection.current = null
     }
+    window.addEventListener('pointermove', extendDragSelection, true)
     window.addEventListener('pointerup', finishDragSelection, true)
     window.addEventListener('pointercancel', finishDragSelection, true)
     return () => {
+      window.removeEventListener('pointermove', extendDragSelection, true)
       window.removeEventListener('pointerup', finishDragSelection, true)
       window.removeEventListener('pointercancel', finishDragSelection, true)
     }
-  }, [])
+  }, [model])
 
   useEffect(() => {
     if (!contextMenu) return
@@ -353,7 +397,7 @@ export function TableSpreadsheetGrid({
           <input
             type="checkbox"
             checked={model.headerRows > 0}
-            disabled={!editable}
+            disabled={!headerEditable}
             onChange={(event) => {
               const enabled = event.currentTarget.checked
               if (!enabled && selectionCrossesHeader) focusCell(activePosition)
@@ -364,14 +408,14 @@ export function TableSpreadsheetGrid({
         </label>
         <span className="tableEditorGridActions">
           <span role="group" aria-label={t('tableEditor.rowActions')}>
-            <button type="button" title={t('tableEditor.insertRowAbove')} disabled={!editable || model.rows.length >= TABLE_EDITOR_MAX_ROWS} onClick={() => onAddRow(activeRow)}><IconLayoutRows size={15} /><IconArrowUp size={11} /></button>
-            <button type="button" title={t('tableEditor.insertRowBelow')} disabled={!editable || model.rows.length >= TABLE_EDITOR_MAX_ROWS} onClick={() => onAddRow(activeRow + 1)}><IconLayoutRows size={15} /><IconArrowDown size={11} /></button>
-            <button type="button" title={t('tableEditor.removeRow')} disabled={!editable || model.rows.length <= 1} onClick={() => onRemoveRow(activeRow)}><IconLayoutRows size={15} /><IconTrash size={11} /></button>
+            <button type="button" title={t('tableEditor.insertRowAbove')} disabled={!structureEditable || model.rows.length >= TABLE_EDITOR_MAX_ROWS} onClick={() => onAddRow(activeRow)}><IconLayoutRows size={15} /><IconArrowUp size={11} /></button>
+            <button type="button" title={t('tableEditor.insertRowBelow')} disabled={!structureEditable || model.rows.length >= TABLE_EDITOR_MAX_ROWS} onClick={() => onAddRow(activeRow + 1)}><IconLayoutRows size={15} /><IconArrowDown size={11} /></button>
+            <button type="button" title={t('tableEditor.removeRow')} disabled={!structureEditable || model.rows.length <= 1} onClick={() => onRemoveRow(activeRow)}><IconLayoutRows size={15} /><IconTrash size={11} /></button>
           </span>
           <span role="group" aria-label={t('tableEditor.columnActions')}>
-            <button type="button" title={t('tableEditor.insertColumnLeft')} disabled={!editable || model.columns >= TABLE_EDITOR_MAX_COLUMNS} onClick={() => onAddColumn(activeColumn)}><IconColumns3 size={15} /><IconArrowLeft size={11} /></button>
-            <button type="button" title={t('tableEditor.insertColumnRight')} disabled={!editable || model.columns >= TABLE_EDITOR_MAX_COLUMNS} onClick={() => onAddColumn(activeColumn + 1)}><IconColumns3 size={15} /><IconArrowRight size={11} /></button>
-            <button type="button" title={t('tableEditor.removeColumn')} disabled={!editable || model.columns <= 1} onClick={() => onRemoveColumn(activeColumn)}><IconColumns3 size={15} /><IconTrash size={11} /></button>
+            <button type="button" title={t('tableEditor.insertColumnLeft')} disabled={!structureEditable || model.columns >= TABLE_EDITOR_MAX_COLUMNS} onClick={() => onAddColumn(activeColumn)}><IconColumns3 size={15} /><IconArrowLeft size={11} /></button>
+            <button type="button" title={t('tableEditor.insertColumnRight')} disabled={!structureEditable || model.columns >= TABLE_EDITOR_MAX_COLUMNS} onClick={() => onAddColumn(activeColumn + 1)}><IconColumns3 size={15} /><IconArrowRight size={11} /></button>
+            <button type="button" title={t('tableEditor.removeColumn')} disabled={!structureEditable || model.columns <= 1} onClick={() => onRemoveColumn(activeColumn)}><IconColumns3 size={15} /><IconTrash size={11} /></button>
           </span>
           <span
             className="tableEditorCellActions"
@@ -386,7 +430,7 @@ export function TableSpreadsheetGrid({
               aria-label={selectionCrossesHeader
                 ? t('tableEditor.mergeHeaderBoundary')
                 : t('tableEditor.mergeCells')}
-              disabled={!editable || !mergeEnabled}
+              disabled={!structureEditable || !mergeEnabled}
               onClick={() => {
                 onMergeCells(selectionRange)
                 focusCell({
@@ -402,7 +446,7 @@ export function TableSpreadsheetGrid({
               type="button"
               title={t('tableEditor.splitCell')}
               aria-label={t('tableEditor.splitCell')}
-              disabled={!editable || !activeSpan}
+              disabled={!structureEditable || !activeSpan}
               onClick={() => {
                 onSplitCell(activeRow, activeColumn)
                 focusCell(activePosition)
@@ -456,6 +500,7 @@ export function TableSpreadsheetGrid({
 
       <div className="tableEditorGridViewport">
         <div
+          ref={gridRef}
           className="tableEditorGrid"
           role="grid"
           aria-rowcount={model.rows.length}
@@ -540,8 +585,12 @@ export function TableSpreadsheetGrid({
               <textarea
                 key={key}
                 ref={(node) => {
-                  if (node) cellRefs.current.set(key, node)
-                  else cellRefs.current.delete(key)
+                  if (node) {
+                    cellRefs.current.set(key, node)
+                    cellPositions.current.set(node, position)
+                  } else {
+                    cellRefs.current.delete(key)
+                  }
                 }}
                 aria-label={t('tableEditor.cell', {
                   row: rowIndex + 1,
@@ -571,6 +620,7 @@ export function TableSpreadsheetGrid({
                 onPointerDown={(event) => {
                   if (event.button !== 0) return
                   setContextMenu(null)
+                  completedDragSelection.current = false
                   if (event.shiftKey) {
                     event.preventDefault()
                     focusCell(position, { extend: true })
@@ -579,30 +629,25 @@ export function TableSpreadsheetGrid({
                   dragSelection.current = {
                     pointerId: event.pointerId,
                     anchor: position,
+                    focus: position,
                     moved: false
                   }
+                  if (editingCell === key) return
+                  event.preventDefault()
                   setSelectionAnchor(position)
                   setActiveCell(position)
                   setEditingCell(null)
-                }}
-                onPointerEnter={(event) => {
-                  const drag = dragSelection.current
-                  if (
-                    !drag ||
-                    drag.pointerId !== event.pointerId ||
-                    (event.buttons & 1) === 0
-                  ) {
-                    return
-                  }
-                  event.preventDefault()
-                  drag.moved = true
-                  setSelectionAnchor(drag.anchor)
-                  setActiveCell(position)
-                  setEditingCell(null)
+                  preserveSelectionAnchorOnFocus.current = true
+                  event.currentTarget.focus({ preventScroll: true })
+                  preserveSelectionAnchorOnFocus.current = false
                 }}
                 onClick={(event) => {
                   if (event.shiftKey) return
-                  if (!dragSelection.current?.moved) event.currentTarget.select()
+                  if (completedDragSelection.current) {
+                    completedDragSelection.current = false
+                    return
+                  }
+                  event.currentTarget.select()
                 }}
                 onDoubleClick={(event) => {
                   setEditingCell(key)
@@ -650,6 +695,7 @@ export function TableSpreadsheetGrid({
         <TableGridContextMenu
           state={contextMenu}
           editable={editable}
+          structureEditable={structureEditable}
           canMerge={mergeEnabled}
           canSplit={Boolean(activeSpan)}
           canRemoveRow={model.rows.length > 1}
@@ -710,6 +756,13 @@ function hasSelectedCellText(
 
 function cellKey(position: TableCellPosition): string {
   return `${position.row}:${position.column}`
+}
+
+function sameTableCell(
+  left: TableCellPosition,
+  right: TableCellPosition
+): boolean {
+  return left.row === right.row && left.column === right.column
 }
 
 async function writeClipboardText(value: string): Promise<boolean> {

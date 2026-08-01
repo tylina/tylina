@@ -310,10 +310,24 @@ Theorion 环境工具维护上游 0.6.0 的 frame、proof/result 与 callout cat
 
 - MathLive 视觉公式工具只持有临时 LaTeX input，通过统一 MiTeX/Tylax provider policy、真实 Typst preview 与 canonical source transaction 插入；
   第一版是 insert-only，不把 MathLive state 写入文档；
-- Table builder 同时覆盖新建和 provider 能稳定识别的已有原生 table，以及 compiled `FigureElem` 直接包裹同一个 `TableElem` 的 captioned table figure；
-  输出普通可维护 Typst source，并提供常用表格与三线表等预设、所选 cell 相对行列操作和矩形 spreadsheet paste。
-  既有 figure 更新只替换 provider 证明的 table/caption 子范围并保留 placement、label 与其它 surrounding source；
-  任意动态 cell/style/caption 无法无损 round-trip 时保留 Lens/Split，不用隐藏 metadata 猜测。
+- Table builder 同时覆盖新建和 provider 能稳定识别的已有原生 table，
+  以及 compiled `FigureElem` 直接包裹同一个 `TableElem` 的 captioned table figure；
+  输出普通可维护 Typst source，并提供常用表格与三线表等预设、
+  所选 cell 相对行列操作和矩形 spreadsheet paste。
+  既有 figure 更新只替换 provider 证明的 table/caption 子范围，
+  并保留 placement、label 与其它 surrounding source；
+  provider 能为每个 cell 与 caption 提供稳定 source range 时，
+  任意自定义 table options 使用“当前源样式”模式，
+  内容修改只替换 cell/caption body。
+  compiled cells 若还能唯一映射到连续 AST cell arguments，
+  行列、合并与拆分直接修改原结构，只在列数变化时更新 provider 确认的 `columns` expression；
+  tuple `columns` 的原轨道身份只在当前 draft 中传递，
+  多列增删或矩形 paste 后仍逐字保留既有轨道，新列使用 `auto`；
+  该身份不进入 canonical source、系统 clipboard 或提交后的 source history。
+  其余 table/figure source 逐字保留，不要求先转换预设。
+  表头或 figure 包装等不能无损映射的能力单独禁用，标准预设转换仍是显式可选动作。
+  动态或重复 cell、不稳定 caption 无法无损 round-trip 时保留 Lens/Split，
+  不用隐藏 metadata 猜测。
 - Mermaid builder 使用局部 merman import 生成普通 Typst source；
   新流程图用离线 node canvas 编辑 typed graph，画布几何是 session-only view state，只有 graph 语义进入 Mermaid source。
   existing edit 只对 AST 确认的 `mermaid` block raw 开放，并只替换该 raw node。

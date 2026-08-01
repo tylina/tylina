@@ -2,6 +2,7 @@
 #import "@preview/theorion:0.4.0": *
 #import "@preview/fletcher:0.5.8" as fletcher: diagram, node, edge
 #import "@preview/merman:0.1.0": mermaid
+#import "@preview/touying:0.7.4": cols
 
 #show: show-theorion
 #show raw.where(lang: "mermaid"): mermaid
@@ -12,7 +13,19 @@
 
 Generated semantics edit target for repeatable warm input measurement.
 
-#mitex(`\int_0^1 x^2 \, dx = \frac{1}{3}`)
+#cols[
+  #mitex(`\int_0^1 x^2 \, dx = \frac{1}{3}`)
+
+  #v(0.25em)
+
+  Left-column generated formula.
+][
+  #block(width: 100%, inset: 10pt, stroke: 0.5pt)[
+    *Disjoint semantic surface*
+
+    The right column must not absorb a click on the left formula.
+  ]
+]
 
 #theorem(title: "Generated theorem surface")[
   The theorem frame, title, and body remain one source-backed structure.
@@ -37,4 +50,23 @@ flowchart TD
   fill: rgb("#E8EAF6"),
 )[Copy structure]
 
-#table(columns: 2, [copy-test], [copy-text])
+== Copy heading
+
+#quote(block: true)[
+  Copy quote completion
+]
+
+#figure(
+  table(
+    columns: (2fr, 1fr, 1fr, 1.5fr),
+    align: (left, center, center, left),
+    inset: 7pt,
+    stroke: rgb("#e5e7eb"),
+    fill: (x, y) => if y == 0 { rgb("#eef2ff") },
+    [*Stage*], [*Tasks*], [*Progress*], [*Status*],
+    [copy-test], [copy-text], [100%], [Done],
+    [Writing], [12], [75%], [In progress],
+    [Review], [4], [25%], [Not started],
+  ),
+  caption: [Custom source-style table interaction],
+)

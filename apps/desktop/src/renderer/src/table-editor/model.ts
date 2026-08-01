@@ -21,6 +21,14 @@ export function tableSpans(model: TableEditorModel): readonly TableEditorSpan[] 
   return model.spans ?? []
 }
 
+function tableColumnTrackOrigins(
+  model: TableEditorModel
+): Array<number | null> | undefined {
+  return model.columnTrackOrigins?.length === model.columns
+    ? [...model.columnTrackOrigins]
+    : undefined
+}
+
 export function findTableCellSpan(
   model: TableEditorModel,
   row: number,
@@ -206,7 +214,15 @@ export function insertTableColumn(model: TableEditorModel, index: number): Table
     }
     return { ...span }
   })
-  return normalizeCoveredCells({ ...model, columns: model.columns + 1, rows, spans })
+  const columnTrackOrigins = tableColumnTrackOrigins(model)
+  columnTrackOrigins?.splice(insertionIndex, 0, null)
+  return normalizeCoveredCells({
+    ...model,
+    columns: model.columns + 1,
+    rows,
+    spans,
+    ...(columnTrackOrigins ? { columnTrackOrigins } : {})
+  })
 }
 
 export function removeTableColumn(model: TableEditorModel, index: number): TableEditorModel {
@@ -226,11 +242,14 @@ export function removeTableColumn(model: TableEditorModel, index: number): Table
     const resized = { ...span, colspan: span.colspan - 1 }
     return resized.rowspan === 1 && resized.colspan === 1 ? [] : [resized]
   })
+  const columnTrackOrigins = tableColumnTrackOrigins(model)
+  columnTrackOrigins?.splice(removalIndex, 1)
   return normalizeCoveredCells({
     ...model,
     columns: model.columns - 1,
     rows,
-    spans
+    spans,
+    ...(columnTrackOrigins ? { columnTrackOrigins } : {})
   })
 }
 
@@ -328,7 +347,8 @@ export function pasteTableCells(
   startRow: number,
   startColumn: number,
   clipboardText: string,
-  selectionRange?: TableCellRange
+  selectionRange?: TableCellRange,
+  allowExpansion = true
 ): TableEditorModel {
   const pastedRows = parseTabularClipboardText(clipboardText)
   if (pastedRows.length === 0) return model
@@ -365,8 +385,12 @@ export function pasteTableCells(
     }
   }
   const pastedColumnCount = Math.max(...pastedRows.map((cells) => cells.length))
-  const requiredRows = Math.min(TABLE_EDITOR_MAX_ROWS, row + pastedRows.length)
-  const requiredColumns = Math.min(TABLE_EDITOR_MAX_COLUMNS, column + pastedColumnCount)
+  const requiredRows = allowExpansion
+    ? Math.min(TABLE_EDITOR_MAX_ROWS, row + pastedRows.length)
+    : model.rows.length
+  const requiredColumns = allowExpansion
+    ? Math.min(TABLE_EDITOR_MAX_COLUMNS, column + pastedColumnCount)
+    : model.columns
   const rows = Array.from({ length: Math.max(model.rows.length, requiredRows) }, (_, rowIndex) =>
     Array.from({ length: Math.max(model.columns, requiredColumns) }, (_, columnIndex) =>
       model.rows[rowIndex]?.[columnIndex] ?? ''
@@ -381,19 +405,26 @@ export function pasteTableCells(
 
   for (let pastedRow = 0; pastedRow < pastedRows.length; pastedRow += 1) {
     const targetRow = row + pastedRow
-    if (targetRow >= TABLE_EDITOR_MAX_ROWS) break
+    if (targetRow >= requiredRows) break
     for (let pastedColumn = 0; pastedColumn < pastedRows[pastedRow].length; pastedColumn += 1) {
       const targetColumn = column + pastedColumn
-      if (targetColumn >= TABLE_EDITOR_MAX_COLUMNS) break
+      if (targetColumn >= requiredColumns) break
       rows[targetRow][targetColumn] = pastedRows[pastedRow][pastedColumn]
     }
   }
 
+  const columns = rows[0]?.length ?? model.columns
+  const columnTrackOrigins = tableColumnTrackOrigins(model)
+  while (columnTrackOrigins && columnTrackOrigins.length < columns) {
+    columnTrackOrigins.push(null)
+  }
+
   return normalizeCoveredCells({
     ...model,
-    columns: rows[0]?.length ?? model.columns,
+    columns,
     rows,
-    spans: tableSpans(model).filter((span) => !spanIntersectsRange(span, pastedRange))
+    spans: tableSpans(model).filter((span) => !spanIntersectsRange(span, pastedRange)),
+    ...(columnTrackOrigins ? { columnTrackOrigins } : {})
   })
 }
 

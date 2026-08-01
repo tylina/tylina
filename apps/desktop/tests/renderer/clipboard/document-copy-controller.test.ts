@@ -82,7 +82,77 @@ describe('document structural copy controller', () => {
       '#table(columns: 2, [test], [text])',
       'test\ttext'
     )
-    expect(session).toMatchObject({ activeChoice: 'complete' })
+    expect(session).toBeNull()
+  })
+
+  test('dismisses the picker after rewriting the exact representation', () => {
+    const state = selectedState()
+    let session: DocumentCopySession | null = {
+      filePath: mainFilePath,
+      start,
+      end,
+      sourceRevision: state.workspace.sourceRevision,
+      activeChoice: 'exact',
+      exact: { source: 'test], [text', plainText: 'test], [text' },
+      complete: {
+        source: '#table(columns: 2, [test], [text])',
+        plainText: 'test\ttext'
+      }
+    }
+    const writeSystemClipboard = vi.fn(() => true)
+    const controller = createEditorClipboardController({
+      editorState: () => state,
+      sourceCommands: {} as DocumentSourceCommands,
+      hasActiveSourceLens: () => false,
+      documentIntelligence: pasteProvider({}),
+      copySession: () => session,
+      onCopySessionChange: (next) => { session = next },
+      writeSystemClipboard
+    })
+
+    expect(controller.selectCopyChoice('exact')).toBe(true)
+    expect(writeSystemClipboard).toHaveBeenCalledWith(
+      'test], [text',
+      'test], [text'
+    )
+    expect(session).toBeNull()
+  })
+
+  test('offers a complete quote while retaining an already selected heading', async () => {
+    const quoteSource = '== 随手记\n\n#quote(block: true)[\n  好的内容\n]\n\nAfter\n'
+    const quoteStart = quoteSource.indexOf('== 随手记')
+    const quoteSelectionEnd = quoteSource.indexOf('好的内') + '好的内'.length
+    const quoteEnd = quoteSource.indexOf('\n]\n\nAfter') + 2
+    const quoteState = applySelectedSourceRange(
+      createInitialEditorState(quoteSource),
+      createSourceRangeForSelection({
+        source: quoteSource,
+        mainFilePath,
+        selection: { start: quoteStart, end: quoteSelectionEnd }
+      })
+    )
+    let session: DocumentCopySession | null = null
+    const controller = createEditorClipboardController({
+      editorState: () => quoteState,
+      sourceCommands: {} as DocumentSourceCommands,
+      hasActiveSourceLens: () => false,
+      documentIntelligence: pasteProvider({
+        standaloneCopyCandidateForSourceRange: vi.fn(async () =>
+          createSourceRangeForSelection({
+            source: quoteSource,
+            mainFilePath,
+            selection: { start: quoteStart, end: quoteEnd }
+          }))
+      }),
+      copySession: () => session,
+      onCopySessionChange: (next) => { session = next }
+    })
+
+    expect(controller.handleCopyCapture(createClipboardEvent('documentSurface'))).toBe(true)
+    await vi.waitFor(() => expect(session).toMatchObject({
+      exact: { source: '== 随手记\n\n#quote(block: true)[\n  好的内' },
+      complete: { source: '== 随手记\n\n#quote(block: true)[\n  好的内容\n]' }
+    }))
   })
 
   test('drops a delayed candidate after the source revision changes', async () => {

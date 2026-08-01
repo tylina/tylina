@@ -5,7 +5,9 @@ import {
   TEX_CLIPBOARD_MIMES,
   VSCODE_COPY_METADATA_MIME,
   VSCODE_EDITOR_DATA_MIME,
+  createTylinaTypstClipboardHtml,
   readCodeEditorLanguage,
+  readTylinaTypstSourceFromHtml,
   type ClipboardPasteMode,
   type EditorClipboardPayload
 } from '../../../shared/clipboard'
@@ -18,7 +20,9 @@ export interface ResolvedClipboardTextPaste {
 }
 
 export function createEditorClipboardPayload(data: DataTransfer): EditorClipboardPayload {
-  const typstSource = data.getData(TYLINA_TYPST_SOURCE_MIME)
+  const html = data.getData('text/html')
+  const typstSource = data.getData(TYLINA_TYPST_SOURCE_MIME) ||
+    readTylinaTypstSourceFromHtml(html)
   const markdownText = data.getData(MARKDOWN_CLIPBOARD_MIME)
   const texSource = TEX_CLIPBOARD_MIMES
     .map((mime) => data.getData(mime))
@@ -46,7 +50,7 @@ export function createEditorClipboardPayload(data: DataTransfer): EditorClipboar
   })
   return {
     plainText: data.getData('text/plain'),
-    html: data.getData('text/html'),
+    html,
     ...(typstSource || types.includes(TYLINA_TYPST_SOURCE_MIME) ? { typstSource } : {}),
     ...(markdownText || types.includes(MARKDOWN_CLIPBOARD_MIME) ? { markdownText } : {}),
     ...(texSource ? { texSource } : {}),
@@ -63,6 +67,7 @@ export function writeTypstSourceToClipboard(
   plainText = source
 ): void {
   data.setData('text/plain', plainText)
+  data.setData('text/html', createTylinaTypstClipboardHtml(source, plainText))
   try {
     data.setData(TYLINA_TYPST_SOURCE_MIME, source)
   } catch {

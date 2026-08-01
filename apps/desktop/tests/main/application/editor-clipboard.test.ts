@@ -1,8 +1,26 @@
 import { describe, expect, test } from 'vitest'
 
 import { readEditorClipboardPayload } from '../../../src/main/application/editor-clipboard'
+import { createTylinaTypstClipboardHtml } from '../../../src/shared/clipboard'
 
 describe('desktop clipboard capture', () => {
+  test('recovers internal Typst source from the standard HTML fallback', () => {
+    const source = 'Paragraph\n\n= Heading'
+    const html = createTylinaTypstClipboardHtml(source, source)
+    const clipboard = {
+      readText: () => source,
+      readHTML: () => html,
+      has: (mimeType: string) => mimeType === 'text/plain' || mimeType === 'text/html',
+      readBuffer: () => Buffer.alloc(0)
+    }
+
+    expect(readEditorClipboardPayload(clipboard)).toMatchObject({
+      plainText: source,
+      html,
+      typstSource: source
+    })
+  })
+
   test('decodes Microsoft 365 MathML as UTF-16LE', () => {
     const mathml = '<math><mi>x</mi></math>'
     const values = new Map<string, Buffer>([

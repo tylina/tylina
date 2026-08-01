@@ -86,7 +86,14 @@ describe('Tinymist sidecar editing tools', () => {
       expect(inspection).toMatchObject({
         existing: true,
         editable: true,
-        model: { columns: 2, rows: [['A', 'B']], headerRows: 0, preset: 'plain' },
+        structureEditable: true,
+        model: {
+          columns: 2,
+          rows: [['A', 'B']],
+          columnTrackOrigins: [0, 1],
+          headerRows: 0,
+          preset: 'custom'
+        },
         clipboardText: 'A\tB'
       })
       expect(inspection.range?.start.offset).toBe(tableOffset)
@@ -117,6 +124,29 @@ describe('Tinymist sidecar editing tools', () => {
         end: { offset: source.indexOf('\n', tableOffset) },
         clipboardText: 'A\tB'
       })
+
+      const quoteSource = '== 随手记\n\n#quote(block: true)[\n  好的内容\n]\n\nAfter\n'
+      const quoteWorkspace = createWorkspaceState({
+        rootPath: '/workspace',
+        mainFilePath,
+        files: { [mainFilePath]: quoteSource }
+      })
+      const quoteSelectionEnd = quoteSource.indexOf('好的内') + '好的内'.length
+      const quoteCandidate = await client.standaloneCopyCandidateForSourceRange({
+        workspace: quoteWorkspace,
+        filePath: mainFilePath,
+        startOffset: quoteSource.indexOf('== 随手记'),
+        endOffset: quoteSelectionEnd
+      })
+      expect(quoteCandidate).toMatchObject({
+        filePath: mainFilePath,
+        start: { offset: quoteSource.indexOf('== 随手记') },
+        end: { offset: quoteSource.indexOf('\n]\n\nAfter') + 2 }
+      })
+      expect(quoteSource.slice(
+        quoteCandidate?.start.offset,
+        quoteCandidate?.end.offset
+      )).toBe('== 随手记\n\n#quote(block: true)[\n  好的内容\n]')
 
       const plan = await client.prepareTableEdit({
         workspace,
@@ -185,6 +215,7 @@ describe('Tinymist sidecar editing tools', () => {
       expect(figureInspection).toMatchObject({
         existing: true,
         editable: true,
+        structureEditable: true,
         captionEditable: true,
         model: {
           columns: 2,
@@ -208,6 +239,68 @@ describe('Tinymist sidecar editing tools', () => {
       expect(figurePlan.replacement).toContain('caption: [Updated]')
       expect(figurePlan.replacement).toContain('[Changed]')
       expect(figureSource.slice(figurePlan.replaceEndOffset)).toBe(' <results>')
+
+      const customSource = `#table(
+  columns: (2fr, 1fr),
+  align: (left, center),
+  inset: 7pt,
+  stroke: rgb("#e5e7eb"),
+  fill: (_, y) => if y == 0 { rgb("#eef2ff") },
+  [*阶段*], [*状态*],
+  [内容编写], [进行中],
+)`
+      const customWorkspace = createWorkspaceState({
+        rootPath: '/workspace',
+        mainFilePath,
+        files: { [mainFilePath]: customSource }
+      })
+      const customInspection = await client.inspectTable({
+        workspace: customWorkspace,
+        filePath: mainFilePath,
+        startOffset: customSource.indexOf('进行中'),
+        endOffset: customSource.indexOf('进行中')
+      })
+      expect(customInspection).toMatchObject({
+        existing: true,
+        editable: true,
+        model: {
+          preset: 'custom',
+          rows: [['*阶段*', '*状态*'], ['内容编写', '进行中']],
+          columnTrackOrigins: [0, 1]
+        }
+      })
+      const customPlan = await client.prepareTableEdit({
+        workspace: customWorkspace,
+        filePath: mainFilePath,
+        startOffset: customSource.indexOf('进行中'),
+        endOffset: customSource.indexOf('进行中'),
+        model: {
+          ...customInspection.model,
+          rows: [['*阶段*', '*状态*'], ['内容编写', '已完成']]
+        }
+      })
+      expect(customPlan.replacement).toBe(
+        customSource.replace('[进行中]', '[已完成]')
+      )
+      const expandedPlan = await client.prepareTableEdit({
+        workspace: customWorkspace,
+        filePath: mainFilePath,
+        startOffset: customSource.indexOf('进行中'),
+        endOffset: customSource.indexOf('进行中'),
+        model: {
+          ...customInspection.model,
+          columns: 4,
+          rows: [
+            ['*阶段*', '*状态*', '负责人', '备注'],
+            ['内容编写', '已完成', '甲', '校对']
+          ],
+          columnTrackOrigins: [0, 1, null, null]
+        }
+      })
+      expect(expandedPlan.replacement).toContain(
+        'columns: (2fr, 1fr, auto, auto)'
+      )
+      expect(expandedPlan.replacement).toContain('[负责人]')
     } finally {
       client.dispose()
     }

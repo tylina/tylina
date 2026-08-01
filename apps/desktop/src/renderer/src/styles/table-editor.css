@@ -31,7 +31,7 @@
 
 .tableEditorPresetList {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
   gap: 8px;
 }
 
@@ -71,6 +71,18 @@
 .tablePresetSwatch.is-threeLine i { border-left: 0; border-right: 0; }
 .tablePresetSwatch.is-striped i:nth-child(3),
 .tablePresetSwatch.is-striped i:nth-child(4) { background: color-mix(in srgb, var(--tylina-text) 10%, var(--tylina-surface-raised)); }
+.tablePresetSwatch.is-custom i:nth-child(1),
+.tablePresetSwatch.is-custom i:nth-child(4),
+.tablePresetSwatch.is-custom i:nth-child(5) {
+  background: color-mix(in srgb, var(--tylina-accent) 18%, var(--tylina-surface-raised));
+}
+
+.tableEditorSourceStyleHint {
+  margin: -4px 2px 0;
+  color: var(--tylina-text-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
 
 .tableEditorFigureOptions {
   display: flex;

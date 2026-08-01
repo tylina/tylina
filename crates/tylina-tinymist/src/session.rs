@@ -403,20 +403,17 @@ impl CompiledMappingSnapshot {
             let Ok(source) = world.source(*source_id) else {
                 continue;
             };
-            for (distance, range) in
-                self.source_matches_for_semantic_content_fingerprint(&source, fingerprint)
+            for range in self
+                .semantic_source_index(&source)
+                .exact_source_ranges_for(fingerprint)
             {
-                if !matches.contains(&(distance, *source_id, range.clone())) {
-                    matches.push((distance, *source_id, range));
+                if !matches.contains(&(*source_id, range.clone())) {
+                    matches.push((*source_id, range));
                 }
             }
         }
 
-        let Some(best_distance) = matches.iter().map(|(distance, _, _)| *distance).min() else {
-            return false;
-        };
-        matches.retain(|(distance, _, _)| *distance == best_distance);
-        let [(_, source_id, range)] = matches.as_slice() else {
+        let [(source_id, range)] = matches.as_slice() else {
             return false;
         };
         *source_id == selected_source.id() && *range == *selected_range

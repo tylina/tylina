@@ -336,9 +336,11 @@ export function expectTableEditorInspection(
     !model.rows.every((row) => Array.isArray(row) &&
       row.length === model.columns &&
       row.every((cell) => typeof cell === 'string')) ||
+    !hasValidTableColumnTrackOrigins(model) ||
     !hasValidTableEditorSpans(model) ||
     typeof inspection.existing !== 'boolean' ||
     typeof inspection.editable !== 'boolean' ||
+    typeof inspection.structureEditable !== 'boolean' ||
     typeof inspection.captionEditable !== 'boolean' ||
     (inspection.clipboardText !== undefined &&
       typeof inspection.clipboardText !== 'string') ||
@@ -354,6 +356,7 @@ export function expectTableEditorInspection(
     model: model as unknown as TableEditorInspection['model'],
     existing: inspection.existing,
     editable: inspection.editable,
+    structureEditable: inspection.structureEditable,
     captionEditable: inspection.captionEditable,
     ...(typeof inspection.clipboardText === 'string'
       ? { clipboardText: inspection.clipboardText }
@@ -988,6 +991,17 @@ function hasValidTableEditorSpans(model: Record<string, unknown>): boolean {
     }
   }
   return true
+}
+
+function hasValidTableColumnTrackOrigins(model: Record<string, unknown>): boolean {
+  const origins = model.columnTrackOrigins
+  return origins === undefined || (
+    Array.isArray(origins) &&
+    origins.length === model.columns &&
+    origins.every((origin) => origin === null || (
+      Number.isInteger(origin) && (origin as number) >= 0
+    ))
+  )
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

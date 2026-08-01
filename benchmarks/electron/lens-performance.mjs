@@ -14,6 +14,7 @@ import {
   measureSourceDraft,
   measureSourceEdit
 } from './source-interactions.mjs'
+import { verifySourceLensEdgeResize } from './lens-resize-interactions.mjs'
 
 const CODE_TRIGGER_KEY = {
   key: '#',
@@ -45,6 +46,7 @@ export async function measureLensPerformance({
 
     await focusEditTarget()
     const cancelOpen = await openCodeSourceLens(client)
+    const resize = await verifySourceLensEdgeResize(client)
     const cancelDraft = await editCodeSourceLens(
       client,
       `lens-cancel-draft-${index + 1}`
@@ -68,6 +70,7 @@ export async function measureLensPerformance({
 
     const sample = {
       cancelOpen,
+      resize,
       cancelDraft,
       cancel,
       commitOpen,
@@ -208,6 +211,17 @@ export function formatLensPerformanceSummary(result) {
 
 function assertLensLifecycleSample(sample, index = 0) {
   const label = `Source Lens sample ${index + 1}`
+  const verifiedEdges = [...new Set(sample.resize?.verifiedEdges ?? [])].sort()
+  if (verifiedEdges.join(',') !== 'east,north,south,west') {
+    throw new Error(`${label} did not verify all four Source Lens resize edges`)
+  }
+  if (
+    sample.resize.state.revision !== sample.cancelOpen.finalRevision ||
+    sample.resize.state.selectionStart !== sample.cancelOpen.finalSelectionStartOffset ||
+    sample.resize.state.selectionEnd !== sample.cancelOpen.finalSelectionEndOffset
+  ) {
+    throw new Error(`${label} Source Lens resize changed canonical editor state`)
+  }
   for (const [phase, open] of [
     ['cancel open', sample.cancelOpen],
     ['commit open', sample.commitOpen]

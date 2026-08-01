@@ -124,4 +124,24 @@ impl SemanticSourceIndex {
         });
         matches
     }
+
+    pub(crate) fn exact_source_ranges_for(
+        &self,
+        target: &SemanticContentFingerprint,
+    ) -> Vec<Range<usize>> {
+        let mut ranges = self
+            .entries
+            .iter()
+            .filter_map(|(fingerprint, range)| (fingerprint == target).then_some(range.clone()))
+            .collect::<Vec<_>>();
+        ranges.sort_by_key(|range| (range.start, range.end));
+        ranges.dedup();
+        let all_ranges = ranges.clone();
+        ranges.retain(|candidate| {
+            !all_ranges.iter().any(|other| {
+                other != candidate && candidate.start <= other.start && other.end <= candidate.end
+            })
+        });
+        ranges
+    }
 }

@@ -289,7 +289,11 @@ rendered boxes 后才能把 node exact range 交给 Lens；invisible、无几何
 
 Provider 能证明当前位置属于可直接编辑文本，并返回 exact rendered position。Caret 位置与高度来自真实 glyph/text geometry。
 
-Styled container 内的普通文本仍是 text caret，例如 table cell、figure caption、theorem body 或 showybox body。容器存在不等于整块只能 selection。
+Styled container 内的普通文本仍是 text caret，
+例如 table cell、figure caption、theorem body 或 showybox body。
+容器存在不等于整块只能 selection。
+拖选或 Shift-click 的端点落在有 exact rendered caret 的正文时，必须保留用户选择的字符边界，
+即使 selection 从容器外跨入正文；只有没有真实 text caret 的可见结构才作为原子范围吸收。
 
 ### Visible structure
 
@@ -379,13 +383,21 @@ provider 排除它并在允许文件的真实 rendered geometry 中继续求最�
   Provider 先按点击点到真实渲染边界的垂直距离选择最近 visual row，再在同一 row 内按二维距离选择 target；
   text glyph 落到最近 caret edge，带真实 span 的 shape/image 等非文本输出继续交给统一 semantic point target，因此可以选择完整 visible structure，
   但不得按 figure、函数名、SVG DOM 或示例结构分支；
-- 同一个 source caret 因 outline、引用或其它 Typst 布局在多个位置渲染时，forward mapping 保留并显示全部真实 caret positions；
-  本次 pointer hit 建立当前 Document feedback 的 physical occurrence affinity，在同 workspace/file 内的后续输入、selection、
-  source revision 与 render generation 中持续把最接近该 page-space occurrence 的真实位置排为 primary，直到 pointer 重新定位、
-  离开 Document 编辑面或切换文件。方向键跨过 visible structure、invisible source 或 provider coarse target 时，中间的结构选区不得清除该 affinity；
-  返回文本后仍以原页面位置附近的 occurrence 为 primary。每次成功 forward mapping 都用新的真实 primary position 更新 affinity，不复用旧坐标作为 caret。
+- package/show 生成的可见内容使用 compiled semantic fingerprint 反向映射。
+  realized fingerprint 可以在保持 source atom 顺序的前提下包含包装层插入的 atom；
+  实际包含点击点的 visual region 优先于只用较大 semantic surface 包围该点的候选，
+  因此相邻栏或不相交结构不能抢走当前点击；
+- 同一个 source range 或 caret 因 outline、引用或其它 Typst 布局在多个位置渲染时，forward mapping
+  保留并显示全部真实 positions；本次 pointer hit 建立当前 Document feedback 的 physical occurrence affinity。
+  text hit 使用 caret target range，non-text visible hit 使用 exact hit range，不能只为 text caret 建立 affinity。
+  在同 workspace/file 内的后续输入、selection、source revision 与 render generation 中，
+  持续把最接近该 page-space occurrence 的真实位置排为 primary，直到 pointer 重新定位、
+  离开 Document 编辑面或切换文件。方向键跨过 visible structure、invisible source 或 provider coarse target 时，
+  中间的结构选区不得清除该 affinity；返回文本后仍以原页面位置附近的 occurrence 为 primary。
+  每次成功 forward mapping 都用新的真实 primary position 更新 affinity，不复用旧坐标作为 caret。
   非折叠 selection 也保留全部真实 boxes，但只有 pointer 所在 occurrence 的首个 box 是 primary；
   滚动、selection toolbar、Lens anchor 与 Slides page follow 只跟随 primary，目录或引用中的其它 occurrence 仍显示次要高亮。
+  单击重复渲染的 visible structure 后，scroll reveal 不能跳到另一个 occurrence。
   排序只比较真实 page index 与 rendered geometry 距离，不按 outline、heading、页码、DOM 顺序或可见文字识别；
 - nearest 属于普通单击，也可以在拖动超过 click tolerance 后分别解析 drag anchor/focus；
   因此从页面空白按下并拖过正文时，两个端点仍吸附到同一 physical page 上真实 provider-backed caret/semantic range，并形成 source-backed selection。
@@ -451,13 +463,27 @@ pointer movement 只做本地 boxes proximity 判断，不能触发 provider。
   编译失败时恢复原调用、原 selection 与 rendered boxes。
   完整 table selection 的列数与行数来自 table inspection；
   外层 figure 的 function arguments 不能冒充 table arguments；
-- 复制先在同一个同步 clipboard event 中写入当前 canonical range：自定义 Typst MIME 保存 exact source，
-  `text/plain` 保存 provider 已有的语义文本，否则也使用 exact source。若 provider 证明该片段独立解析会失败或改变
-  Typst expression kind，可以异步提供包含它的最小完整 AST expression；小型选择器保留“当前片段”和“完整结构”两项，
-  不扩大 selection、不改 canonical source、不进入 history。选择完整结构时一次改写 plain/custom 两种 clipboard representation；
-  session 必须绑定 exact file、source revision、range 与 source slice，任一变化立即失效。Cut 始终只剪切并复制 exact range，
-  不能异步扩大删除范围。选择器出现时不主动夺走 Document 输入焦点；Tab 可以进入，左右键切换，Escape 关闭并恢复原焦点；
-  “在节点中显示”展开侧栏，再按同 file/revision 的 exact 或最深 containing provider range 反向同步；
+- 复制先在同一个同步 clipboard event 中写入当前 canonical range：
+  自定义 Typst MIME 保存 exact source，标准 `text/html` transport fallback 保存同一 versioned source，
+  避免平台剪贴板丢弃 custom MIME 后把内部复制误判为外部文本；
+  fallback 的可见正文仍是已转义的 plain projection，不能作为 rich HTML 重新转换。
+  `text/plain` 保存 provider 已有的语义文本，否则也使用 exact source。
+  若 provider 证明该片段独立解析会失败或改变
+  Typst expression kind，可以异步提供 AST 确认的最小完整 source range。
+  同一个 expression 能包含 selection 时优先使用它；selection 横跨 sibling expressions 时，
+  保留中间已完整选中的 source，只闭合被首尾边界截断的 expressions。
+  例如从 heading 正文拖到 quote 的部分正文，exact copy 保留原字符范围，
+  “完整结构”候选同时补全 heading marker 与整个 quote call/content block。
+  小型选择器保留“当前片段”和“完整结构”两项，
+  不扩大 selection、不改 canonical source、不进入 history。
+  选择任一项时一次改写全部 clipboard representations，
+  随即关闭选择器并恢复 Document 输入焦点；
+  session 必须绑定 exact file、source revision、range 与 source slice，任一变化立即失效。
+  Cut 始终只剪切并复制 exact range，不能异步扩大删除范围。
+  选择器出现时不主动夺走 Document 输入焦点；
+  Tab 可以进入，左右键切换，Escape 关闭并恢复原焦点；
+  “在节点中显示”展开侧栏，
+  再按同 file/revision 的 exact 或最深 containing provider range 反向同步；
   列表层级操作来自 provider context。
   selection 与 provider 投影的 exact syntax node range 相等且仍有当前 rendered boxes 时，
   按 provider 对该节点逐项返回的能力显示复制到下方、整块删除或下方新增。
@@ -1215,7 +1241,8 @@ Anchor active、lens active、Split-right Document 和慢编译期间都要覆�
 ## Clipboard
 
 - Document、Source、Preamble 与 Lens 的普通 Copy/Cut 都复制 exact active source selection；
-  系统 `text/plain` 保证其它应用可用，Tylina 自定义 MIME 只用于无损识别自己的 Typst source。
+  系统 `text/plain` 保证其它应用可用，Tylina 自定义 MIME 与 versioned HTML transport fallback
+  只用于无损识别自己的 Typst source。
   等待 anchor 的 Trigger Lens selection 同样优先于背后的 collapsed Document caret，
   cut 只修改 session-local draft。
   provider-backed fenced Raw 内容层和完整静态 table selection 可以提供显示投影：
@@ -1224,7 +1251,8 @@ Anchor active、lens active、Split-right Document 和慢编译期间都要覆�
   两者的自定义 Typst MIME 都仍写 exact source selection。
   局部 table 文字 selection 不扩大，也不读取整表 projection。
   Collapsed Source caret 仍交给 Monaco 原生 copy-line 行为，Document collapsed caret 不伪造 selection。
-- Document 普通 Paste 的优先级固定为 Tylina Typst MIME、代码编辑器 MIME、可无损转换的语义化 HTML、`text/plain`。`vscode-editor-data` /
+- Document 普通 Paste 的优先级固定为 Tylina Typst MIME、Tylina HTML transport fallback、
+  代码编辑器 MIME、可无损转换的语义化 HTML、`text/plain`。`vscode-editor-data` /
   `application/vnd.code.copymetadata` 明确表示源码复制并强制采用 plain source；单独的 `<br>` 或着色 `div/span` 也不构成 rich HTML。
   Source、Preamble 与 Lens 的普通 Paste 始终采用 Typst MIME 或 `text/plain`，
   只有用户显式选择 rich/Markdown paste 才转换。

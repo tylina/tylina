@@ -30,6 +30,7 @@ impl CompiledMappingSnapshot {
         }
 
         let Some(candidate_range) = smallest_standalone_expression_range(&source, &selection)
+            .or_else(|| smallest_standalone_boundary_expansion(&source, &selection))
         else {
             return Ok(None);
         };
@@ -50,6 +51,115 @@ impl CompiledMappingSnapshot {
             end: position_for_offset(&source, &protocol_path, candidate_range.end)?,
             clipboard_text,
         }))
+    }
+}
+
+fn smallest_standalone_boundary_expansion(
+    source: &Source,
+    selection: &Range<usize>,
+) -> Option<Range<usize>> {
+    let root = LinkedNode::new(source.root());
+    if let Some(range) = sibling_closed_range(source, &root, selection)
+        && is_standalone_source_range(source, &range)
+    {
+        return Some(range);
+    }
+    let mut starts = vec![selection.start];
+    let mut ends = vec![selection.end];
+
+    let mut current = root
+        .leaf_at(selection.start, Side::After)
+        .or_else(|| root.leaf_at(selection.start, Side::Before));
+    while let Some(node) = current {
+        let range = source_range_with_leading_code_marker(source.text(), node.range());
+        if node.get().cast::<ast::Expr>().is_some()
+            && range.start <= selection.start
+            && selection.start < range.end
+        {
+            starts.push(range.start);
+        }
+        current = node.parent().cloned();
+    }
+
+    let mut current = root
+        .leaf_at(selection.end, Side::Before)
+        .or_else(|| root.leaf_at(selection.end, Side::After));
+    while let Some(node) = current {
+        let range = source_range_with_leading_code_marker(source.text(), node.range());
+        if node.get().cast::<ast::Expr>().is_some()
+            && range.start < selection.end
+            && selection.end <= range.end
+        {
+            ends.push(range.end);
+        }
+        current = node.parent().cloned();
+    }
+
+    starts.sort_unstable();
+    starts.dedup();
+    ends.sort_unstable();
+    ends.dedup();
+    starts
+        .into_iter()
+        .flat_map(|start| ends.iter().copied().map(move |end| start..end))
+        .filter(|range| {
+            range_contains_range(range, selection)
+                && *range != *selection
+                && is_standalone_source_range(source, range)
+        })
+        .min_by_key(|range| range.len() - selection.len())
+}
+
+fn sibling_closed_range(
+    source: &Source,
+    root: &LinkedNode<'_>,
+    selection: &Range<usize>,
+) -> Option<Range<usize>> {
+    let start_leaf = root
+        .leaf_at(selection.start, Side::After)
+        .or_else(|| root.leaf_at(selection.start, Side::Before))?;
+    let end_leaf = root
+        .leaf_at(selection.end, Side::Before)
+        .or_else(|| root.leaf_at(selection.end, Side::After))?;
+    let start_ancestors = ancestors(start_leaf.clone());
+    let end_ancestors = ancestors(end_leaf.clone());
+    let common = start_ancestors.iter().find(|start| {
+        end_ancestors
+            .iter()
+            .any(|end| std::ptr::eq(start.get(), end.get()))
+    })?;
+    let start_branch = direct_child_under(start_leaf, common)?;
+    let end_branch = direct_child_under(end_leaf, common)?;
+    if start_branch.get().cast::<ast::Expr>().is_none()
+        || end_branch.get().cast::<ast::Expr>().is_none()
+    {
+        return None;
+    }
+    let start = source_range_with_leading_code_marker(source.text(), start_branch.range()).start;
+    let end = source_range_with_leading_code_marker(source.text(), end_branch.range()).end;
+    (start <= selection.start && selection.end <= end && (start..end) != *selection)
+        .then_some(start..end)
+}
+
+fn ancestors(mut node: LinkedNode<'_>) -> Vec<LinkedNode<'_>> {
+    let mut nodes = vec![node.clone()];
+    while let Some(parent) = node.parent().cloned() {
+        nodes.push(parent.clone());
+        node = parent;
+    }
+    nodes
+}
+
+fn direct_child_under<'a>(
+    mut node: LinkedNode<'a>,
+    ancestor: &LinkedNode<'a>,
+) -> Option<LinkedNode<'a>> {
+    loop {
+        let parent = node.parent()?;
+        if std::ptr::eq(parent.get(), ancestor.get()) {
+            return Some(node);
+        }
+        node = parent.clone();
     }
 }
 

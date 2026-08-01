@@ -20,6 +20,8 @@ export function readBenchmarkCatalog({
   externalFixturePath,
   externalFixtureName,
   externalEditMarker,
+  externalSemanticHitStartMarker,
+  externalSemanticHitEndMarker,
   externalWorkspaceRoot,
   externalProjectRoot
 } = {}) {
@@ -27,12 +29,24 @@ export function readBenchmarkCatalog({
     if (!externalEditMarker) {
       throw new Error('An external benchmark fixture requires an explicit edit marker')
     }
+    if (
+      Boolean(externalSemanticHitStartMarker) !==
+      Boolean(externalSemanticHitEndMarker)
+    ) {
+      throw new Error('An external semantic hit requires both range markers')
+    }
     const path = resolve(externalFixturePath)
     return [{
       id: 'external',
       name: externalFixtureName ?? (basename(path) || 'External fixture'),
       path,
       editMarker: externalEditMarker,
+      ...(externalSemanticHitStartMarker && externalSemanticHitEndMarker
+        ? {
+            semanticHitStartMarker: externalSemanticHitStartMarker,
+            semanticHitEndMarker: externalSemanticHitEndMarker
+          }
+        : {}),
       minimumPages: 1,
       mappingKind: 'unspecified',
       workspaceRoot: externalWorkspaceRoot ? resolve(externalWorkspaceRoot) : undefined,
@@ -107,29 +121,24 @@ export function loadBenchmarkFixture(fixture) {
     }
     return { ...target, startOffset, endOffset }
   })
-  const documentCopyStartOffset = fixture.documentCopyStartMarker === undefined
-    ? undefined
-    : uniqueMarkerOffset(
-        source,
-        fixture.id,
-        'Document copy start',
-        fixture.documentCopyStartMarker
-      )
-  const documentCopyEndOffset = fixture.documentCopyEndMarker === undefined
-    ? undefined
-    : uniqueMarkerOffset(
-        source,
-        fixture.id,
-        'Document copy end',
-        fixture.documentCopyEndMarker
-      ) + fixture.documentCopyEndMarker.length
-  if (
-    documentCopyStartOffset !== undefined &&
-    documentCopyEndOffset !== undefined &&
-    documentCopyStartOffset >= documentCopyEndOffset
-  ) {
-    throw new Error(`${fixture.id} has an invalid Document copy range`)
-  }
+  const documentCopyTargets = (fixture.documentCopyTargets ?? []).map((target) => {
+    const startOffset = uniqueMarkerOffset(
+      source,
+      fixture.id,
+      `${target.id} Document copy start`,
+      target.startMarker
+    )
+    const endOffset = uniqueMarkerOffset(
+      source,
+      fixture.id,
+      `${target.id} Document copy end`,
+      target.endMarker
+    ) + target.endMarker.length
+    if (startOffset >= endOffset) {
+      throw new Error(`${fixture.id} has an invalid ${target.id} Document copy range`)
+    }
+    return { ...target, startOffset, endOffset }
+  })
 
   return {
     ...fixture,
@@ -141,8 +150,7 @@ export function loadBenchmarkFixture(fixture) {
     semanticHitEndOffset,
     semanticInteractionTargets,
     standaloneCopyOffset,
-    documentCopyStartOffset,
-    documentCopyEndOffset,
+    documentCopyTargets,
     sourceBytes: Buffer.byteLength(source, 'utf8'),
     sourceSha256: createHash('sha256').update(source).digest('hex')
   }
@@ -185,16 +193,41 @@ function validateCatalog(catalog) {
         typeof fixture.standaloneCopyMarker !== 'string'
       ) ||
       !validSemanticInteractionTargets(fixture.semanticInteractionTargets) ||
+      !validDocumentCopyTargets(fixture.documentCopyTargets) ||
       (
-        (fixture.documentCopyStartMarker === undefined) !==
-        (fixture.documentCopyEndMarker === undefined)
+        (fixture.customTableCellMarker === undefined) !==
+        (fixture.customTableCellReplacement === undefined)
       ) ||
       (
-        fixture.documentCopyStartMarker !== undefined &&
+        fixture.customTableCellMarker !== undefined &&
         (
-          typeof fixture.documentCopyStartMarker !== 'string' ||
-          typeof fixture.documentCopyEndMarker !== 'string'
+          typeof fixture.customTableCellMarker !== 'string' ||
+          fixture.customTableCellMarker.length === 0 ||
+          typeof fixture.customTableCellReplacement !== 'string' ||
+          fixture.customTableCellMarker === fixture.customTableCellReplacement
         )
+      ) ||
+      (
+        fixture.customTablePreservedMarkers !== undefined &&
+        (
+          fixture.customTableCellMarker === undefined ||
+          !Array.isArray(fixture.customTablePreservedMarkers) ||
+          fixture.customTablePreservedMarkers.length === 0 ||
+          fixture.customTablePreservedMarkers.some((marker) =>
+            typeof marker !== 'string' || marker.length === 0
+          )
+        )
+      ) ||
+      (
+        fixture.customTableCellMarker !== undefined &&
+        (
+          typeof fixture.customTableExpandedColumnsMarker !== 'string' ||
+          fixture.customTableExpandedColumnsMarker.length === 0
+        )
+      ) ||
+      (
+        fixture.customTableCellMarker === undefined &&
+        fixture.customTableExpandedColumnsMarker !== undefined
       ) ||
       (
         fixture.expectedCompileInputVariant !== undefined &&
@@ -248,6 +281,28 @@ function validSemanticInteractionTargets(targets) {
     if (target.memoryCheckpoint) {
       memoryCheckpoints.add(target.memoryCheckpoint)
     }
+  }
+  return true
+}
+
+function validDocumentCopyTargets(targets) {
+  if (targets === undefined) return true
+  if (!Array.isArray(targets)) return false
+  const ids = new Set()
+  for (const target of targets) {
+    if (
+      !target ||
+      typeof target.id !== 'string' ||
+      target.id.length === 0 ||
+      ids.has(target.id) ||
+      typeof target.startMarker !== 'string' ||
+      target.startMarker.length === 0 ||
+      typeof target.endMarker !== 'string' ||
+      target.endMarker.length === 0
+    ) {
+      return false
+    }
+    ids.add(target.id)
   }
   return true
 }

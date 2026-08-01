@@ -6,6 +6,7 @@ import {
   VSCODE_COPY_METADATA_MIME,
   VSCODE_EDITOR_DATA_MIME,
   readCodeEditorLanguage,
+  readTylinaTypstSourceFromHtml,
   type EditorClipboardPayload,
   type EditorClipboardRepresentation
 } from '../../shared/clipboard'
@@ -20,7 +21,8 @@ interface ClipboardReader {
 export function readEditorClipboardPayload(clipboard: ClipboardReader): EditorClipboardPayload {
   const plainText = clipboard.readText()
   const html = clipboard.readHTML()
-  const typstSource = readClipboardUtf8(clipboard, TYLINA_TYPST_SOURCE_MIME)
+  const typstSource = readClipboardUtf8(clipboard, TYLINA_TYPST_SOURCE_MIME) ??
+    readTylinaTypstSourceFromHtml(html)
   const markdownText = readClipboardUtf8(clipboard, MARKDOWN_CLIPBOARD_MIME)
   const texRepresentation = readFirstUtf8Representation(clipboard, TEX_CLIPBOARD_MIMES)
   const mathmlRepresentation = readFirstMathmlRepresentation(clipboard)

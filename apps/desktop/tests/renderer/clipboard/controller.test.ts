@@ -123,6 +123,7 @@ describe('editor clipboard controller', () => {
         },
         existing: true,
         editable: true,
+        structureEditable: true,
         captionEditable: true,
         clipboardText: 'A\tB\n1\t2',
         range

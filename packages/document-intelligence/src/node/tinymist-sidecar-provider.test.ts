@@ -514,7 +514,7 @@ $ x^2 + y^2 = z^2 $
     }
   }, 60_000)
 
-  test('resolves provider coarse raw targets through the real sidecar client', async () => {
+  test('promotes rendered raw targets to visible structures through the real sidecar client', async () => {
     const source =
       '中文 prefix\n#show raw.where(block: true): it => rect(width: 100pt, height: 20pt, fill: rgb("#ddeeff"))\n```mermaid\ngraph TD\nA-->B\n```\nAfter.\n'
     const rawStart = source.indexOf('```mermaid')
@@ -540,7 +540,7 @@ $ x^2 + y^2 = z^2 $
         offset: rawTextOffset
       })
 
-      expect(target?.kind).toBe('providerCoarse')
+      expect(target?.kind).toBe('visibleStructure')
       expect(source.slice(target?.range.start.offset, target?.range.end.offset)).toBe(
         source.slice(rawStart, rawEnd)
       )

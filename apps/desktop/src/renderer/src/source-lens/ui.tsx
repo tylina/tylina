@@ -20,7 +20,7 @@ import {
   SOURCE_LENS_DOCUMENT_GAP_PX,
   SOURCE_LENS_DOCUMENT_MARGIN_PX,
   SOURCE_LENS_MAX_HEIGHT_PX,
-  type SourceLensResizeCorner,
+  type SourceLensResizeEdge,
   type SourceLensResizeFrame,
   type SourceLensEditorLayout
 } from './layout'
@@ -121,7 +121,7 @@ export function SourceLensEditor({
   }
 
   const startResize = (
-    corner: SourceLensResizeCorner,
+    edge: SourceLensResizeEdge,
     event: ReactPointerEvent<HTMLButtonElement>
   ): void => {
     if (event.button !== 0) return
@@ -163,7 +163,7 @@ export function SourceLensEditor({
     const handlePointerMove = (pointerEvent: PointerEvent): void => {
       if (pointerEvent.pointerId !== event.pointerId) return
       setManualFrame(createSourceLensResizedFrame({
-        corner,
+        edge,
         startFrame,
         deltaX: pointerEvent.clientX - startX,
         deltaY: pointerEvent.clientY - startY,
@@ -367,16 +367,16 @@ export function SourceLensEditor({
         onCancel={onCancel}
         onRequestFinish={onRequestFinish}
       />
-      {(['north-west', 'north-east', 'south-west', 'south-east'] as const).map(
-        (corner) => (
+      {(['north', 'east', 'south', 'west'] as const).map(
+        (edge) => (
           <button
             aria-label={t('sourceLens.resize')}
             className="sourceLensResizeHandle"
-            data-source-lens-resize-corner={corner}
-            key={corner}
+            data-source-lens-resize-edge={edge}
+            key={edge}
             tabIndex={-1}
             type="button"
-            onPointerDown={(event) => startResize(corner, event)}
+            onPointerDown={(event) => startResize(edge, event)}
           />
         )
       )}

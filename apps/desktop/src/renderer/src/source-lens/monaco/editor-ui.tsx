@@ -196,8 +196,9 @@ export function SourceLensMonacoEditor({
       monaco.Uri.parse(modelUriRef.current)
     )
     modelRef.current = model
+    const sourceLens = container.closest<HTMLElement>('.sourceLens')
     const overflowWidgetsHost = createMonacoOverflowWidgetsHost({
-      parent: document.body,
+      parent: sourceLens ?? document.body,
       owner: 'source-lens'
     })
     let editor: monaco.editor.IStandaloneCodeEditor

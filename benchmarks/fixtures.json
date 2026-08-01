@@ -63,26 +63,26 @@
     "path": "apps/desktop/tests/fixtures/performance/generated-semantics.typ",
     "editMarker": "Generated semantics edit target",
     "semanticHitStartMarker": "#mitex(",
-    "semanticHitEndMarker": "\n\n#theorem(",
+    "semanticHitEndMarker": "\n\n  #v(0.25em)",
     "semanticInteractionTargets": [
       {
         "id": "generated-content-warm",
         "startMarker": "#mitex(",
-        "endMarker": "\n\n#theorem(",
+        "endMarker": "\n\n  #v(0.25em)",
         "repeatCount": 5,
         "memoryCheckpoint": "afterGeneratedLensWarmCycles"
       },
       {
         "id": "generated-content-steady",
         "startMarker": "#mitex(",
-        "endMarker": "\n\n#theorem(",
+        "endMarker": "\n\n  #v(0.25em)",
         "repeatCount": 5,
         "memoryCheckpoint": "afterGeneratedLensSteadyCycles"
       },
       {
         "id": "generated-content-long-run",
         "startMarker": "#mitex(",
-        "endMarker": "\n\n#theorem(",
+        "endMarker": "\n\n  #v(0.25em)",
         "repeatCount": 10,
         "memoryCheckpoint": "afterGeneratedLensLongRun"
       },
@@ -103,8 +103,28 @@
       }
     ],
     "standaloneCopyMarker": "rgb(\"#E8EAF6\")",
-    "documentCopyStartMarker": "copy-test",
-    "documentCopyEndMarker": "copy-text",
+    "documentCopyTargets": [
+      {
+        "id": "cross-table-cells",
+        "startMarker": "copy-test",
+        "endMarker": "copy-text"
+      },
+      {
+        "id": "heading-partial-quote",
+        "startMarker": "Copy heading",
+        "endMarker": "Copy quote comp"
+      }
+    ],
+    "customTableCellMarker": "75%",
+    "customTableCellReplacement": "80%",
+    "customTableExpandedColumnsMarker": "columns: (2fr, 1fr, 1fr, auto, 1.5fr)",
+    "customTablePreservedMarkers": [
+      "align: (left, center, center, left)",
+      "inset: 7pt",
+      "stroke: rgb(\"#e5e7eb\")",
+      "fill: (x, y) => if y == 0 { rgb(\"#eef2ff\") }",
+      "caption: [Custom source-style table interaction]"
+    ],
     "minimumPages": 1,
     "mappingKind": "package-generated-content"
   },

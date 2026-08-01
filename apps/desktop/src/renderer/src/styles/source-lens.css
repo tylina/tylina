@@ -114,37 +114,44 @@
 
 .sourceLensResizeHandle {
   position: absolute;
-  z-index: 2;
-  width: 14px;
-  height: 14px;
+  z-index: 110;
+  display: block;
   padding: 0;
   border: 0;
   background: transparent;
   touch-action: none;
 }
 
-.sourceLensResizeHandle[data-source-lens-resize-corner='north-west'] {
-  top: -5px;
-  left: -5px;
-  cursor: nwse-resize;
+.sourceLensResizeHandle[data-source-lens-resize-edge='north'],
+.sourceLensResizeHandle[data-source-lens-resize-edge='south'] {
+  right: 10px;
+  left: 10px;
+  height: 10px;
+  cursor: ns-resize;
 }
 
-.sourceLensResizeHandle[data-source-lens-resize-corner='north-east'] {
-  top: -5px;
-  right: -5px;
-  cursor: nesw-resize;
+.sourceLensResizeHandle[data-source-lens-resize-edge='north'] {
+  top: -2px;
 }
 
-.sourceLensResizeHandle[data-source-lens-resize-corner='south-west'] {
-  bottom: -5px;
-  left: -5px;
-  cursor: nesw-resize;
+.sourceLensResizeHandle[data-source-lens-resize-edge='south'] {
+  bottom: -2px;
 }
 
-.sourceLensResizeHandle[data-source-lens-resize-corner='south-east'] {
-  right: -5px;
-  bottom: -5px;
-  cursor: nwse-resize;
+.sourceLensResizeHandle[data-source-lens-resize-edge='east'],
+.sourceLensResizeHandle[data-source-lens-resize-edge='west'] {
+  top: 10px;
+  bottom: 10px;
+  width: 10px;
+  cursor: ew-resize;
+}
+
+.sourceLensResizeHandle[data-source-lens-resize-edge='east'] {
+  right: -2px;
+}
+
+.sourceLensResizeHandle[data-source-lens-resize-edge='west'] {
+  left: -2px;
 }
 
 .sourceLensIssue {

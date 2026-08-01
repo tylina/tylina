@@ -26,6 +26,7 @@ struct TaggedRegion {
     fingerprint: SemanticContentFingerprint,
     bounds: RenderedBounds,
     visual_bounds: Vec<RenderedBounds>,
+    has_owned_visual: bool,
     has_multiple_visual_rows: bool,
     has_non_text_visual: bool,
     depth: usize,
@@ -52,6 +53,7 @@ struct ActiveTag {
     fingerprint: SemanticContentFingerprint,
     bounds: Option<RenderedBounds>,
     visual_bounds: Vec<RenderedBounds>,
+    has_owned_visual: bool,
     has_non_text_visual: bool,
     depth: usize,
 }
@@ -97,9 +99,10 @@ impl TaggedDocumentIndex {
     ) -> bool {
         !fingerprints.is_empty()
             && self.pages.iter().flatten().any(|region| {
-                fingerprints
-                    .iter()
-                    .any(|fingerprint| fingerprint.encompasses_realized(&region.fingerprint))
+                region.has_owned_visual
+                    && fingerprints.iter().any(|fingerprint| {
+                        fingerprint.match_distance(&region.fingerprint).is_some()
+                    })
             })
     }
 
@@ -127,21 +130,33 @@ impl SemanticContentFingerprint {
         if self.is_empty() || realized.is_empty() {
             return None;
         }
-        (contains_atom_sequence(&realized.0, &self.0)
-            || contains_atom_sequence(&self.0, &realized.0))
+        if self.0.len() == 1 && realized.0.len() != 1 {
+            return None;
+        }
+        (contains_atom_subsequence(&realized.0, &self.0)
+            || contains_atom_subsequence(&self.0, &realized.0))
         .then_some(self.0.len().abs_diff(realized.0.len()))
-    }
-
-    fn encompasses_realized(&self, realized: &Self) -> bool {
-        !self.is_empty() && !realized.is_empty() && contains_atom_sequence(&self.0, &realized.0)
     }
 }
 
-fn contains_atom_sequence(haystack: &[u64], needle: &[u64]) -> bool {
-    !needle.is_empty()
-        && haystack
-            .windows(needle.len())
-            .any(|window| window == needle)
+fn contains_atom_subsequence(haystack: &[u64], needle: &[u64]) -> bool {
+    if needle.is_empty() {
+        return false;
+    }
+    let mut remaining = needle.iter();
+    let Some(mut expected) = remaining.next() else {
+        return false;
+    };
+    for atom in haystack {
+        if atom != expected {
+            continue;
+        }
+        let Some(next) = remaining.next() else {
+            return true;
+        };
+        expected = next;
+    }
+    false
 }
 
 pub(crate) fn semantic_content_fingerprint(content: &Content) -> SemanticContentFingerprint {
@@ -288,9 +303,10 @@ pub(crate) fn tagged_content_fingerprints_at_point(
         .filter(|region| region.contains_semantic_surface(point))
         .collect::<Vec<_>>();
     regions.sort_by(|left, right| {
-        left.bounds
-            .area()
-            .total_cmp(&right.bounds.area())
+        right
+            .contains_visual(point)
+            .cmp(&left.contains_visual(point))
+            .then_with(|| left.bounds.area().total_cmp(&right.bounds.area()))
             .then_with(|| right.depth.cmp(&left.depth))
     });
     let mut fingerprints = Vec::new();
@@ -333,39 +349,35 @@ fn tagged_region_bounds_for_source_range(
     source_range: &Range<usize>,
     semantic_fingerprints: &[SemanticContentFingerprint],
 ) -> Vec<RenderedBounds> {
-    let mut bounds = Vec::new();
-    let mut wrapper_matches = Vec::new();
+    let mut direct_bounds = Vec::new();
+    let mut semantic_matches = Vec::new();
     for region in regions {
         let direct_match =
             tagged_region_directly_matches_source_range(region, source, source_range);
-        let owned_match = semantic_fingerprints
-            .iter()
-            .any(|fingerprint| fingerprint.encompasses_realized(&region.fingerprint));
-        if direct_match || owned_match {
-            bounds.push(region.bounds);
+        if direct_match {
+            direct_bounds.push(region.bounds);
             continue;
         }
         if let Some(distance) = semantic_fingerprints
             .iter()
-            .filter(|fingerprint| region.fingerprint.encompasses_realized(fingerprint))
-            .map(|fingerprint| fingerprint.0.len().abs_diff(region.fingerprint.0.len()))
+            .filter_map(|fingerprint| fingerprint.match_distance(&region.fingerprint))
             .min()
         {
-            wrapper_matches.push((distance, region.bounds));
+            semantic_matches.push((distance, region.bounds));
         }
     }
-    if !bounds.is_empty() {
-        return bounds;
+    if !direct_bounds.is_empty() {
+        return direct_bounds;
     }
-    let Some(best_distance) = wrapper_matches.iter().map(|(distance, _)| *distance).min() else {
-        return bounds;
+    let Some(best_distance) = semantic_matches.iter().map(|(distance, _)| *distance).min() else {
+        return direct_bounds;
     };
-    bounds.extend(
-        wrapper_matches
+    direct_bounds.extend(
+        semantic_matches
             .into_iter()
             .filter_map(|(distance, bounds)| (distance == best_distance).then_some(bounds)),
     );
-    bounds
+    direct_bounds
 }
 
 fn tagged_region_directly_matches_source_range(
@@ -411,6 +423,7 @@ fn collect_tagged_regions(
                 fingerprint: semantic_content_fingerprint(content),
                 bounds: None,
                 visual_bounds: Vec::new(),
+                has_owned_visual: false,
                 has_non_text_visual: false,
                 depth: active.len(),
             }),
@@ -497,7 +510,8 @@ fn include_frame_visual_region(
     let Some((span, fingerprint)) = semantic_frame_visual_fingerprint(item) else {
         return;
     };
-    if let Some(region) = tagged_region(span, fingerprint, bounds, vec![bounds], true, depth) {
+    if let Some(region) = tagged_region(span, fingerprint, bounds, vec![bounds], true, true, depth)
+    {
         regions.push(region);
     }
 }
@@ -510,13 +524,15 @@ fn include_visual_bounds(
     let Some(bounds) = bounds else {
         return;
     };
-    for tag in active {
+    let owner_index = active.len().checked_sub(1);
+    for (index, tag) in active.iter_mut().enumerate() {
         if let Some(existing) = &mut tag.bounds {
             existing.include(bounds);
         } else {
             tag.bounds = Some(bounds);
         }
         tag.visual_bounds.push(bounds);
+        tag.has_owned_visual |= owner_index == Some(index);
         tag.has_non_text_visual |= is_non_text;
     }
 }
@@ -527,6 +543,7 @@ fn finish_active_tag(tag: ActiveTag) -> Option<TaggedRegion> {
         tag.fingerprint,
         tag.bounds?,
         tag.visual_bounds,
+        tag.has_owned_visual,
         tag.has_non_text_visual,
         tag.depth,
     )
@@ -538,6 +555,7 @@ fn take_active_tag_region(tag: &mut ActiveTag) -> Option<TaggedRegion> {
         tag.fingerprint.clone(),
         tag.bounds.take()?,
         std::mem::take(&mut tag.visual_bounds),
+        std::mem::take(&mut tag.has_owned_visual),
         std::mem::take(&mut tag.has_non_text_visual),
         tag.depth,
     )
@@ -548,6 +566,7 @@ fn tagged_region(
     fingerprint: SemanticContentFingerprint,
     bounds: RenderedBounds,
     visual_bounds: Vec<RenderedBounds>,
+    has_owned_visual: bool,
     has_non_text_visual: bool,
     depth: usize,
 ) -> Option<TaggedRegion> {
@@ -557,6 +576,7 @@ fn tagged_region(
         fingerprint,
         bounds,
         visual_bounds,
+        has_owned_visual,
         has_multiple_visual_rows,
         has_non_text_visual,
         depth,
@@ -622,9 +642,15 @@ mod tests {
             source.match_distance(&fingerprint(vec![1, 2, 3, 4])),
             Some(2),
         );
+        assert_eq!(
+            source.match_distance(&fingerprint(vec![1, 2, 9, 3, 4])),
+            Some(3),
+        );
         assert_eq!(source.match_distance(&fingerprint(vec![3])), Some(1),);
         assert_eq!(source.match_distance(&fingerprint(vec![2, 4])), None);
-        assert!(source.encompasses_realized(&fingerprint(vec![3])));
-        assert!(!source.encompasses_realized(&fingerprint(vec![1, 2, 3, 4])));
+        assert_eq!(
+            fingerprint(vec![2]).match_distance(&fingerprint(vec![1, 2, 3])),
+            None
+        );
     }
 }

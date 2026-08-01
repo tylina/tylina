@@ -175,4 +175,40 @@ describe('document copy picker', () => {
     expect(document.activeElement).toBe(surface)
     act(() => root.unmount())
   })
+
+  test('returns focus to Document when a focused choice dismisses the picker', () => {
+    const surface = document.createElement('div')
+    container = surface
+    surface.className = 'documentSurface'
+    surface.tabIndex = 0
+    const mount = document.createElement('div')
+    surface.append(mount)
+    document.body.append(surface)
+    const root = createRoot(mount)
+    function DismissablePicker() {
+      const [open, setOpen] = useState(true)
+      if (!open) return null
+      return (
+        <DocumentCopyPicker
+          session={session}
+          anchorBox={{ pageIndex: 0, x: 10, y: 20, width: 30, height: 12 }}
+          pageSize={{ width: 100, height: 100 }}
+          locale="en"
+          onSelect={() => setOpen(false)}
+          onDismiss={() => setOpen(false)}
+        />
+      )
+    }
+    act(() => {
+      root.render(<DismissablePicker />)
+    })
+
+    const choice = mount.querySelector('button')
+    act(() => choice?.focus())
+    act(() => choice?.click())
+
+    expect(mount.querySelector('[data-testid="document-copy-picker"]')).toBeNull()
+    expect(document.activeElement).toBe(surface)
+    act(() => root.unmount())
+  })
 })

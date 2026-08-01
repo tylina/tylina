@@ -61,6 +61,7 @@ describe('Table editor controller', () => {
         },
         existing: true,
         editable: true,
+        structureEditable: true,
         captionEditable: true
       }))
     })
@@ -99,6 +100,7 @@ describe('Table editor controller', () => {
       },
       existing: true,
       editable: true,
+      structureEditable: true,
       captionEditable: true
     }))
     await renderHarness(initial, createApi({ inspectTable }))
@@ -119,6 +121,7 @@ describe('Table editor controller', () => {
       },
       existing: true,
       editable: true,
+      structureEditable: true,
       captionEditable: true
     }))
     await renderHarness(initial, createApi({ inspectTable }), true)
@@ -150,6 +153,7 @@ describe('Table editor controller', () => {
       },
       existing: true,
       editable: true,
+      structureEditable: true,
       captionEditable: true,
       range: tableRange
     }))
@@ -179,6 +183,7 @@ describe('Table editor controller', () => {
         },
         existing: false,
         editable: true,
+        structureEditable: true,
         captionEditable: true
       })
     const initial = createRenderedSelectionState(source, 0, source.indexOf(' After'))
@@ -196,6 +201,7 @@ describe('Table editor controller', () => {
         },
         existing: true,
         editable: true,
+        structureEditable: true,
         captionEditable: true
       })
       await Promise.resolve()
@@ -302,6 +308,41 @@ describe('Table editor controller', () => {
       .toEqual([['A', 'B'], ['C', 'D']])
   })
 
+  test('lets provider-confirmed custom source tables expand from spreadsheet paste', async () => {
+    const initial = createCaretState('', 0)
+    const api = createApi({
+      inspectTable: vi.fn(async () => ({
+        model: {
+          columns: 2,
+          rows: [['Name', 'Value'], ['Alpha', '1']],
+          columnTrackOrigins: [0, 1],
+          headerRows: 0,
+          preset: 'custom' as const,
+          figure: false,
+          caption: ''
+        },
+        existing: true,
+        editable: true,
+        structureEditable: true,
+        captionEditable: true
+      }))
+    })
+    await renderHarness(initial, api)
+
+    act(() => harness?.controller.open())
+    await act(async () => { await Promise.resolve() })
+    act(() => harness?.controller.pasteCells(1, 1, '10\tReady\n20\tDone'))
+
+    expect(harness?.controller.model.preset).toBe('custom')
+    expect(harness?.controller.model.columns).toBe(3)
+    expect(harness?.controller.model.columnTrackOrigins).toEqual([0, 1, null])
+    expect(harness?.controller.model.rows).toEqual([
+      ['Name', 'Value', ''],
+      ['Alpha', '10', 'Ready'],
+      ['', '20', 'Done']
+    ])
+  })
+
   test('keeps undo and redo local to the table draft and groups continuous typing', async () => {
     vi.useFakeTimers()
     const initial = createCaretState('Before\n', 7)
@@ -349,6 +390,7 @@ describe('Table editor controller', () => {
         },
         existing: true,
         editable: true,
+        structureEditable: true,
         captionEditable: true,
         range: createSourceRangeForSelection({
           source,
@@ -458,6 +500,7 @@ function createApi(overrides: Partial<TylinaApi['documentIntelligence']> = {}): 
       },
       existing: false,
       editable: true,
+      structureEditable: true,
       captionEditable: true
     })),
     prepareTableEdit: vi.fn(async ({ model }) => {

@@ -5,6 +5,7 @@ import { describe, expect, test } from 'vitest'
 import {
   createEditorClipboardPayload,
   resolveClipboardTextPaste,
+  writeTypstSourceToClipboard,
   writeTypstSourceToSystemClipboard
 } from '../../../src/renderer/src/clipboard/conversion'
 import { TYLINA_TYPST_SOURCE_MIME } from '../../../src/shared/clipboard'
@@ -53,6 +54,26 @@ describe('clipboard conversion boundary', () => {
         html: '<strong>Typst</strong>'
       }
     })).toEqual({ text: '*Typst*', kind: 'typst-source' })
+  })
+
+  test('recovers Tylina Typst source when the platform keeps only standard HTML', () => {
+    const values = new Map<string, string>()
+    const copied = {
+      setData: (type: string, value: string) => values.set(type, value)
+    } as unknown as DataTransfer
+    const source = 'Paragraph\n\n= 标题 *strong*'
+
+    writeTypstSourceToClipboard(copied, source)
+    values.delete(TYLINA_TYPST_SOURCE_MIME)
+
+    const platformClipboard = {
+      types: Array.from(values.keys()),
+      getData: (type: string) => values.get(type) ?? ''
+    } as unknown as DataTransfer
+    expect(createEditorClipboardPayload(platformClipboard)).toMatchObject({
+      plainText: source,
+      typstSource: source
+    })
   })
 
   test('keeps code-editor HTML as exact plain source', () => {

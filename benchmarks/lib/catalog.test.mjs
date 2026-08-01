@@ -66,21 +66,21 @@ test('catalog fixtures have one explicit edit marker and stable metadata', () =>
       {
         id: 'generated-content-warm',
         startOffset: generated?.source.indexOf('#mitex('),
-        endOffset: generated?.source.indexOf('\n\n#theorem('),
+        endOffset: generated?.source.indexOf('\n\n  #v(0.25em)'),
         repeatCount: 5,
         memoryCheckpoint: 'afterGeneratedLensWarmCycles'
       },
       {
         id: 'generated-content-steady',
         startOffset: generated?.source.indexOf('#mitex('),
-        endOffset: generated?.source.indexOf('\n\n#theorem('),
+        endOffset: generated?.source.indexOf('\n\n  #v(0.25em)'),
         repeatCount: 5,
         memoryCheckpoint: 'afterGeneratedLensSteadyCycles'
       },
       {
         id: 'generated-content-long-run',
         startOffset: generated?.source.indexOf('#mitex('),
-        endOffset: generated?.source.indexOf('\n\n#theorem('),
+        endOffset: generated?.source.indexOf('\n\n  #v(0.25em)'),
         repeatCount: 10,
         memoryCheckpoint: 'afterGeneratedLensLongRun'
       },
@@ -107,13 +107,36 @@ test('catalog fixtures have one explicit edit marker and stable metadata', () =>
       }
     ]
   )
-  assert.equal(
-    generated?.documentCopyStartOffset,
-    generated?.source.indexOf('copy-test')
+  assert.deepEqual(
+    generated?.documentCopyTargets.map((target) => ({
+      id: target.id,
+      startOffset: target.startOffset,
+      endOffset: target.endOffset
+    })),
+    [
+      {
+        id: 'cross-table-cells',
+        startOffset: generated?.source.indexOf('copy-test'),
+        endOffset: generated?.source.indexOf('copy-text') + 'copy-text'.length
+      },
+      {
+        id: 'heading-partial-quote',
+        startOffset: generated?.source.indexOf('Copy heading'),
+        endOffset: generated?.source.indexOf('Copy quote comp') +
+          'Copy quote comp'.length
+      }
+    ]
   )
+  assert.equal(generated?.customTableCellMarker, '75%')
+  assert.equal(generated?.customTableCellReplacement, '80%')
   assert.equal(
-    generated?.documentCopyEndOffset,
-    generated?.source.indexOf('copy-text') + 'copy-text'.length
+    generated?.customTableExpandedColumnsMarker,
+    'columns: (2fr, 1fr, 1fr, auto, 1.5fr)'
+  )
+  assert.equal(generated?.customTablePreservedMarkers.length, 5)
+  assert.equal(
+    generated?.source.indexOf(generated.customTableCellMarker),
+    generated?.source.lastIndexOf(generated.customTableCellMarker)
   )
 })
 
@@ -121,5 +144,28 @@ test('external fixtures require an explicit marker', () => {
   assert.throws(
     () => readBenchmarkCatalog({ externalFixturePath: '/tmp/main.typ' }),
     /explicit edit marker/
+  )
+})
+
+test('external fixtures can define a generated semantic interaction range', () => {
+  const [fixture] = readBenchmarkCatalog({
+    externalFixturePath: '/tmp/main.typ',
+    externalEditMarker: 'editable',
+    externalSemanticHitStartMarker: '#mitex(',
+    externalSemanticHitEndMarker: '\n\nAfter'
+  })
+
+  assert.equal(fixture?.semanticHitStartMarker, '#mitex(')
+  assert.equal(fixture?.semanticHitEndMarker, '\n\nAfter')
+})
+
+test('external semantic ranges require both markers', () => {
+  assert.throws(
+    () => readBenchmarkCatalog({
+      externalFixturePath: '/tmp/main.typ',
+      externalEditMarker: 'editable',
+      externalSemanticHitStartMarker: '#mitex('
+    }),
+    /both range markers/
   )
 })

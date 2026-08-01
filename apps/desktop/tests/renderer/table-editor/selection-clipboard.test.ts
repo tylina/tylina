@@ -27,6 +27,7 @@ describe('Selected table clipboard projection', () => {
       },
       existing: true,
       editable: true,
+      structureEditable: true,
       captionEditable: true,
       clipboardText: 'A\tB',
       range: table

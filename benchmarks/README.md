@@ -18,8 +18,10 @@ silently regress into full rendered-page serialization.
 
 The generated-semantics sidecar fixture also measures the first and repeated exact hit on package-generated
 geometry. The first sample includes the lazy source semantic index; the warm sample must reuse it.
-It verifies the complete source call, not merely a non-empty hit. The same fixture times a nested
-code-fragment copy query and requires a strictly larger standalone Typst structure candidate.
+It verifies the complete source call, not merely a non-empty hit. Ordered source atoms must survive
+realized wrapper atoms, and a clicked column must not resolve to a disjoint semantic surface.
+The same fixture times a nested code-fragment copy query and requires a strictly larger standalone
+Typst structure candidate.
 
 Happy DOM does not model Chromium layout, style, paint, or compositing cost. Use it to
 isolate renderer algorithms, then use the Electron suite for user-visible conclusions.
@@ -69,6 +71,14 @@ state, rather than treating a DOM mutation as proof that an edit succeeded.
   without opening Lens or changing canonical source; only explicit double-click
   activation may open Lens. The driver scrolls provider geometry into view and then
   recomputes client coordinates before interacting;
+- Document copy must retain exact Typst source after a real system-clipboard round trip even when
+  the platform strips custom MIME. Cross-cell and heading-plus-partial-quote selections must both
+  offer a provider-complete structure. Choosing either representation rewrites the system clipboard,
+  immediately dismisses the temporary picker, and returns Document focus;
+- a partial selection inside a source-styled table must expose the visual table editor. Cell edits
+  preserve every surrounding figure/table option byte-for-byte; provider-confirmed row, column,
+  merge, and split operations stay available without preset conversion. Commit plus Undo each form
+  one successful source revision;
 - Slides Mode sends repeated arrows across physical pages. Direct rendered navigation
   must change the canonical range and cross a page while a visible input owner keeps
   keyboard focus. If semantic navigation reaches invisible source and opens Source Lens,
@@ -150,7 +160,9 @@ pnpm bench:electron:lens -- --fixtures=small --samples=10
 ```
 
 Each sample opens a code Lens twice. The first path compiles a transient draft
-and cancels it; the second compiles the same draft, commits one canonical
+and first drags all four resize edges, requiring horizontal and vertical axes
+to remain independent with the opposite edge fixed, then cancels it.
+The second compiles the same draft, commits one canonical
 WorkspaceEdit, and undoes it. The suite requires measured viewport placement,
 Monaco-owned focus, Document focus return, exact revision and caret deltas,
 bounded compile requests, and no late stale preview. Lens draft preview does

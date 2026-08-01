@@ -221,6 +221,7 @@ describe('desktop document intelligence service', () => {
         },
         existing: false,
         editable: true,
+        structureEditable: true,
         captionEditable: true
       })),
       prepareTableEdit: vi.fn(async () => ({ replacement: '#table(columns: 1, [])' })),

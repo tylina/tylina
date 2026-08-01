@@ -21,7 +21,8 @@
 - [ ] 完整测试 nested/multi-content structure 的内外导航、return target 与方向边界，避免 structure/text 循环。
 - [ ] 覆盖 `#box[Text]`、多参数 content blocks、table cells、figure caption+label、
       theorem title/body 的 Left/Right/Up/Down sequence。
-- [ ] 完成 Shift+Arrow、Primary+Shift+Arrow、Shift-click、drag 与 selection ladder 的跨结构语义；结构作为原子范围进入扩选。
+- [ ] 完成 Shift+Arrow、Primary+Shift+Arrow、Shift-click、drag 与 selection ladder 的跨结构语义；
+      exact rendered text 端点保留字符边界，非文本结构才作为原子范围进入扩选。
 - [ ] 完成跨页拖选、拖动自动滚动和 provider 明确允许时的跨文件 selection。
 
 ### Delete、Enter 与 history
@@ -41,7 +42,7 @@
 ### Lens UI 与语言能力
 
 - [ ] 用真实 inline math、code、reference、label、figure、Theorion 和 CeTZ 样例验收 lens viewport
-      placement、四角缩放、对角固定、视口夹取、焦点和浮动按钮。
+      placement、四边独立缩放、对边固定、视口夹取、焦点和浮动按钮。
 - [ ] 完成 lens source caret/selection 与 rendered preview 的双向 provider mapping。
 - [ ] 设计跨文件 definition/references/rename 的 lens UX；默认不允许不可审计的外部 edit。
 
@@ -105,8 +106,8 @@
 - [ ] 完成 fenced raw/code block surface，使语言 tag 与正文拥有正确的独立编辑边界。
 - [ ] 验证 Codly/Zebraw 装饰下的 raw mapping；无法定位时进入 raw lens/Split。
 - [ ] 完成 URL、reference、citation、attachable label、escape、linebreak 与 comment 的 source-context 行为。
-- [ ] 用 table/figure/theorem/container 验收内部文本 direct edit、外层 selection、ladder、
-      partial-copy 的 exact/完整结构双表示、delete 与 lens；补多结构交叉选区和反向 selection。
+- [ ] 用 table/figure/theorem/container 验收内部文本 direct edit、外层 selection、ladder、delete 与 lens；
+      partial-copy 继续补三层嵌套结构、跨文件不可扩展边界和反向 selection。
 
 ## P2: Package 与真实项目
 

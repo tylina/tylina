@@ -5,6 +5,10 @@ export const MARKDOWN_CLIPBOARD_MIME = 'text/markdown'
 export const TEX_CLIPBOARD_MIMES = ['text/x-tex', 'text/latex', 'application/x-tex'] as const
 export const OFFICE_MATHML_CLIPBOARD_MIMES = ['MathML', 'MathML Presentation'] as const
 
+const TYLINA_TYPST_HTML_META_PREFIX =
+  '<meta name="tylina-typst-source-v1" content="'
+const TYLINA_TYPST_HTML_META_SUFFIX = '">'
+
 export const CLIPBOARD_PASTE_MODES = [
   'smart',
   'plain-text',
@@ -34,6 +38,31 @@ export interface EditorClipboardPayload {
 export interface EditorPasteCommand {
   mode: ClipboardPasteMode
   payload: EditorClipboardPayload
+}
+
+export function createTylinaTypstClipboardHtml(source: string, plainText: string): string {
+  return (
+    '<meta charset="utf-8">' +
+    TYLINA_TYPST_HTML_META_PREFIX +
+    encodeURIComponent(source) +
+    TYLINA_TYPST_HTML_META_SUFFIX +
+    '<div style="white-space: pre-wrap">' +
+    escapeClipboardHtmlText(plainText) +
+    '</div>'
+  )
+}
+
+export function readTylinaTypstSourceFromHtml(html: string): string | undefined {
+  const prefixIndex = html.indexOf(TYLINA_TYPST_HTML_META_PREFIX)
+  if (prefixIndex < 0) return undefined
+  const encodedStart = prefixIndex + TYLINA_TYPST_HTML_META_PREFIX.length
+  const encodedEnd = html.indexOf(TYLINA_TYPST_HTML_META_SUFFIX, encodedStart)
+  if (encodedEnd < 0) return undefined
+  try {
+    return decodeURIComponent(html.slice(encodedStart, encodedEnd))
+  } catch {
+    return undefined
+  }
 }
 
 export function normalizeEditorClipboardPayload(value: unknown): EditorClipboardPayload | null {
@@ -98,6 +127,15 @@ export function normalizeEditorPasteCommand(value: unknown): EditorPasteCommand 
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
+}
+
+function escapeClipboardHtmlText(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;')
 }
 
 function normalizeClipboardRepresentations(

@@ -69,6 +69,7 @@ import {
 } from './instrumentation.mjs'
 import { verifyGeneratedSemanticInteraction } from './generated-semantic-interactions.mjs'
 import { verifyDocumentCopyInteraction } from './document-copy-interactions.mjs'
+import { verifyCustomTableInteraction } from './custom-table-interactions.mjs'
 import { verifyInlineMarkupBoundaryCycle } from './inline-markup-interactions.mjs'
 import { verifyMultilineParagraphVisualNavigation } from './visual-navigation-interactions.mjs'
 import {
@@ -142,6 +143,10 @@ const fixtures = readBenchmarkCatalog({
   externalFixturePath: process.env.TYLINA_BENCH_FIXTURE,
   externalFixtureName: process.env.TYLINA_BENCH_FIXTURE_NAME,
   externalEditMarker: process.env.TYLINA_BENCH_EDIT_MARKER,
+  externalSemanticHitStartMarker:
+    process.env.TYLINA_BENCH_SEMANTIC_HIT_START_MARKER,
+  externalSemanticHitEndMarker:
+    process.env.TYLINA_BENCH_SEMANTIC_HIT_END_MARKER,
   externalWorkspaceRoot: process.env.TYLINA_BENCH_WORKSPACE_ROOT,
   externalProjectRoot: process.env.TYLINA_BENCH_PROJECT_ROOT
 }).map(loadBenchmarkFixture)
@@ -358,19 +363,47 @@ async function measureFixture(fixture) {
         source: fixture.source
       })
     }
-    if (fixture.documentCopyStartOffset !== undefined) {
-      const copyInteraction = await verifyDocumentCopyInteraction(client, {
-        startOffset: fixture.documentCopyStartOffset,
-        endOffset: fixture.documentCopyEndOffset,
+    if (fixture.documentCopyTargets.length > 0) {
+      const copyInteractions = []
+      for (const target of fixture.documentCopyTargets) {
+        copyInteractions.push({
+          id: target.id,
+          ...await verifyDocumentCopyInteraction(client, {
+            startOffset: target.startOffset,
+            endOffset: target.endOffset,
+            workspaceRootPath: workspacePath,
+            mainFilePath,
+            source: fixture.source
+          })
+        })
+      }
+      interactionObservations.documentCopy = copyInteractions
+      console.log(
+        `[electron:${fixture.id}] Document structural copies ` +
+        JSON.stringify(copyInteractions)
+      )
+    }
+    if (fixture.customTableCellMarker !== undefined) {
+      const customTable = await verifyCustomTableInteraction(client, {
+        source: fixture.source,
+        cellMarker: fixture.customTableCellMarker,
+        cellReplacement: fixture.customTableCellReplacement,
+        expandedColumnsMarker: fixture.customTableExpandedColumnsMarker,
+        preservedMarkers: fixture.customTablePreservedMarkers,
         workspaceRootPath: workspacePath,
         mainFilePath,
-        source: fixture.source
+        readPersistedSource: () => readFileSync(mainFilePath, 'utf8')
       })
-      interactionObservations.documentCopy = copyInteraction
+      interactionObservations.customTable = customTable
       console.log(
-        `[electron:${fixture.id}] Document structural copy ` +
-        JSON.stringify(copyInteraction)
+        `[electron:${fixture.id}] custom table interaction ` +
+        JSON.stringify(customTable)
       )
+    }
+    if (
+      fixture.documentCopyTargets.length > 0 ||
+      fixture.customTableCellMarker !== undefined
+    ) {
       await focusFixtureEditTarget(client, {
         markerOffset: fixture.editOffset,
         markerLength: fixture.editMarker.length,

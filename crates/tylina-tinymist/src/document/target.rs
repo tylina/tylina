@@ -203,6 +203,7 @@ pub(crate) fn document_open_ended_navigation_boundary_target_for_context(
 pub(crate) fn document_selection_target_for_context(
     source: &Source,
     file_path: &str,
+    doc: &TypstDocument,
     rendered_coverage: &RenderedSourceCoverage,
     root: &LinkedNode,
     candidate_offset: usize,
@@ -336,6 +337,7 @@ pub(crate) fn document_selection_target_for_context(
             return document_text_selection_target(
                 source,
                 file_path,
+                doc,
                 rendered_coverage,
                 root,
                 &current,

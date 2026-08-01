@@ -178,7 +178,7 @@ export const MATH_PLACEMENTS = ['inline', 'display'] as const
 
 export type MathPlacement = (typeof MATH_PLACEMENTS)[number]
 
-export const TABLE_PRESETS = ['plain', 'header', 'threeLine', 'striped'] as const
+export const TABLE_PRESETS = ['plain', 'header', 'threeLine', 'striped', 'custom'] as const
 
 export type TablePreset = (typeof TABLE_PRESETS)[number]
 
@@ -186,12 +186,8 @@ export const TABLE_EDITOR_ISSUE_CODES = [
   'unsynthesized',
   'footer',
   'sizeLimit',
-  'gutters',
   'generatedCell',
   'repeatedCells',
-  'perCellFills',
-  'customFills',
-  'customStrokes',
   'generatedCaption'
 ] as const
 
@@ -207,6 +203,7 @@ export interface TableEditorSpan {
 export interface TableEditorModel {
   columns: number
   rows: string[][]
+  columnTrackOrigins?: Array<number | null>
   spans?: TableEditorSpan[]
   headerRows: number
   preset: TablePreset
@@ -218,6 +215,7 @@ export interface TableEditorInspection {
   model: TableEditorModel
   existing: boolean
   editable: boolean
+  structureEditable: boolean
   captionEditable: boolean
   clipboardText?: string
   issue?: TableEditorIssueCode

@@ -15,6 +15,11 @@ use crate::{
     source_range_with_leading_code_marker,
 };
 
+mod model;
+mod source_edit;
+
+use model::validate_model;
+
 const DEFAULT_COLUMNS: usize = 3;
 const DEFAULT_ROWS: usize = 3;
 const MAX_COLUMNS: usize = 24;
@@ -27,6 +32,7 @@ pub enum TablePreset {
     Header,
     ThreeLine,
     Striped,
+    Custom,
 }
 
 #[derive(Debug, Clone, Deserialize, Eq, PartialEq, Serialize)]
@@ -43,6 +49,8 @@ pub struct TableEditorSpan {
 pub struct TableEditorModel {
     pub columns: usize,
     pub rows: Vec<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub column_track_origins: Vec<Option<usize>>,
     #[serde(default)]
     pub spans: Vec<TableEditorSpan>,
     pub header_rows: usize,
@@ -59,12 +67,8 @@ pub enum TableEditorIssueCode {
     Unsynthesized,
     Footer,
     SizeLimit,
-    Gutters,
     GeneratedCell,
     RepeatedCells,
-    PerCellFills,
-    CustomFills,
-    CustomStrokes,
     GeneratedCaption,
 }
 
@@ -74,14 +78,10 @@ impl TableEditorIssueCode {
             Self::Unsynthesized => "the selected table has not been synthesized",
             Self::Footer => "tables with footers remain editable in Lens or Split view",
             Self::SizeLimit => "the selected table is outside the visual editor's size limits",
-            Self::Gutters => "tables with custom gutters remain editable in Lens or Split view",
             Self::GeneratedCell => "a table cell was generated dynamically",
             Self::RepeatedCells => {
                 "repeated or generated cells remain editable in Lens or Split view"
             }
-            Self::PerCellFills => "per-cell table fills remain editable in Lens or Split view",
-            Self::CustomFills => "custom table fills remain editable in Lens or Split view",
-            Self::CustomStrokes => "custom table strokes remain editable in Lens or Split view",
             Self::GeneratedCaption => {
                 "the figure caption does not have a stable source-backed content range"
             }
@@ -106,6 +106,7 @@ impl Default for TableEditorModel {
                         .collect()
                 })
                 .collect(),
+            column_track_origins: Vec::new(),
             spans: vec![],
             header_rows: 1,
             preset: TablePreset::Header,
@@ -121,6 +122,7 @@ pub struct TableEditorInspection {
     pub model: TableEditorModel,
     pub existing: bool,
     pub editable: bool,
+    pub structure_editable: bool,
     pub caption_editable: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub clipboard_text: Option<String>,
@@ -173,6 +175,7 @@ impl CompiledMappingSnapshot {
                 model: TableEditorModel::default(),
                 existing: false,
                 editable: true,
+                structure_editable: true,
                 caption_editable: true,
                 clipboard_text: None,
                 issue: None,
@@ -194,6 +197,7 @@ impl CompiledMappingSnapshot {
                 model: TableEditorModel::default(),
                 existing: true,
                 editable: false,
+                structure_editable: false,
                 caption_editable: false,
                 clipboard_text: None,
                 issue: Some(TableEditorIssueCode::GeneratedCaption),
@@ -202,7 +206,9 @@ impl CompiledMappingSnapshot {
         }
 
         match table_model_from_compiled(&source, &target.table) {
-            Ok(mut model) => {
+            Ok(mut source_model) => {
+                let structure_editable = source_model.source_layout.is_some();
+                let model = &mut source_model.model;
                 model.figure = target.figure.is_some();
                 model.caption = match &target.figure {
                     Some(figure) => figure
@@ -212,15 +218,20 @@ impl CompiledMappingSnapshot {
                         .unwrap_or_default(),
                     None => "Table caption".into(),
                 };
+                mark_noncanonical_table_as_custom(&source, &target, model);
+                if model.preset == TablePreset::Custom && structure_editable {
+                    model.column_track_origins = (0..model.columns).map(Some).collect();
+                }
                 let clipboard_text = table_clipboard_text(&model);
                 Ok(TableEditorInspection {
                     caption_editable: target
                         .figure
                         .as_ref()
                         .is_none_or(|figure| figure.caption.is_some()),
-                    model,
+                    model: model.clone(),
                     existing: true,
                     editable: true,
+                    structure_editable: model.preset != TablePreset::Custom || structure_editable,
                     clipboard_text: Some(clipboard_text),
                     issue: None,
                     range: Some(source_range),
@@ -230,6 +241,7 @@ impl CompiledMappingSnapshot {
                 model: TableEditorModel::default(),
                 existing: true,
                 editable: false,
+                structure_editable: false,
                 caption_editable: false,
                 clipboard_text: None,
                 issue: Some(issue),
@@ -263,7 +275,27 @@ impl CompiledMappingSnapshot {
                     .unwrap_or("the selected table cannot be edited visually"),
             ));
         }
-        let replacement = if let Some(target) = &target {
+        let replacement = if model.preset == TablePreset::Custom {
+            let target = target.as_ref().ok_or_else(|| {
+                SourceMappingError::new(
+                    "the current source style requires an existing source-backed table",
+                )
+            })?;
+            if inspection.model.preset != TablePreset::Custom {
+                return Err(SourceMappingError::new(
+                    "the current source style cannot be synthesized for a generated table",
+                ));
+            }
+            let source_model = table_model_from_compiled(&source, &target.table)
+                .map_err(|issue| SourceMappingError::new(issue.message()))?;
+            source_edit::rewrite_source_preserving_table(
+                &source,
+                target,
+                &inspection.model,
+                &source_model,
+                model,
+            )?
+        } else if let Some(target) = &target {
             if let Some(figure) = &target.figure {
                 rewrite_existing_figure(&source, target, figure, model)?
             } else {
@@ -414,6 +446,43 @@ fn rewrite_existing_figure(
     Ok(replacement)
 }
 
+fn mark_noncanonical_table_as_custom(
+    source: &Source,
+    target: &TableTarget,
+    model: &mut TableEditorModel,
+) {
+    if model.preset == TablePreset::Custom {
+        return;
+    }
+    let Ok(canonical_expression) = create_table_expression(model) else {
+        model.preset = TablePreset::Custom;
+        return;
+    };
+    let Some(table_source) = source.text().get(target.table_range.clone()) else {
+        model.preset = TablePreset::Custom;
+        return;
+    };
+    let line_start = source.text()[..target.table_range.start]
+        .rfind('\n')
+        .map_or(0, |index| index + 1);
+    let indentation = &source.text()[line_start..target.table_range.start];
+    let canonical_in_context = canonical_expression
+        .lines()
+        .enumerate()
+        .map(|(index, line)| {
+            if index == 0 {
+                line.to_owned()
+            } else {
+                format!("{indentation}{line}")
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    if table_source != canonical_in_context && table_source != format!("#{canonical_in_context}") {
+        model.preset = TablePreset::Custom;
+    }
+}
+
 pub fn create_table_source(model: &TableEditorModel) -> Result<String, SourceMappingError> {
     let table = create_table_expression(model)?;
     if !model.figure {
@@ -468,6 +537,11 @@ fn create_table_expression(model: &TableEditorModel) -> Result<String, SourceMap
         }
         TablePreset::Striped => {
             source.push_str("  fill: (_, y) => if calc.odd(y) { luma(245) },\n");
+        }
+        TablePreset::Custom => {
+            return Err(SourceMappingError::new(
+                "the current source style can only edit an existing source-backed table",
+            ));
         }
     }
 
@@ -557,19 +631,22 @@ fn append_cell(source: &mut String, cell: &str, span: Option<&TableEditorSpan>, 
     source.push_str("],\n");
 }
 
+struct SourceBackedTableModel {
+    model: TableEditorModel,
+    cell_ranges: Vec<Vec<Option<std::ops::Range<usize>>>>,
+    source_layout: Option<source_edit::SourcePreservingTableLayout>,
+}
+
 fn table_model_from_compiled(
     source: &typst::syntax::Source,
     table: &typst::foundations::Packed<TableElem>,
-) -> Result<TableEditorModel, TableEditorIssueCode> {
+) -> Result<SourceBackedTableModel, TableEditorIssueCode> {
     let grid = table
         .grid
         .as_ref()
         .ok_or(TableEditorIssueCode::Unsynthesized)?;
     if grid.footer.is_some() {
         return Err(TableEditorIssueCode::Footer);
-    }
-    if grid.has_gutter {
-        return Err(TableEditorIssueCode::Gutters);
     }
     let columns = grid.non_gutter_column_count();
     let row_count = grid.non_gutter_row_count();
@@ -579,9 +656,13 @@ fn table_model_from_compiled(
 
     let mut seen_ranges = BTreeSet::new();
     let mut rows = Vec::with_capacity(row_count);
+    let mut cell_ranges = Vec::with_capacity(row_count);
+    let mut cell_source_ranges = Vec::with_capacity(row_count);
     let mut spans = vec![];
     for y in 0..row_count {
         let mut row = Vec::with_capacity(columns);
+        let mut row_ranges = Vec::with_capacity(columns);
+        let mut row_source_ranges = Vec::with_capacity(columns);
         for x in 0..columns {
             let (grid_x, grid_y) = logical_grid_position(grid, x, y);
             let parent = grid
@@ -589,6 +670,8 @@ fn table_model_from_compiled(
                 .ok_or(TableEditorIssueCode::Unsynthesized)?;
             if parent.x != grid_x || parent.y != grid_y {
                 row.push(String::new());
+                row_ranges.push(None);
+                row_source_ranges.push(None);
                 continue;
             }
             let cell = grid
@@ -605,15 +688,13 @@ fn table_model_from_compiled(
             if !seen_ranges.insert((range.start, range.end)) {
                 return Err(TableEditorIssueCode::RepeatedCells);
             }
-            let cell_source = if node.kind() == SyntaxKind::ContentBlock {
-                source
-                    .text()
-                    .get(node.range().start + 1..node.range().end.saturating_sub(1))
-                    .unwrap_or_default()
-                    .trim()
-                    .to_owned()
+            let (cell_range, cell_source) = if node.kind() == SyntaxKind::ContentBlock {
+                source_edit::trimmed_source_range(
+                    source.text(),
+                    node.range().start + 1..node.range().end.saturating_sub(1),
+                )
             } else {
-                source.text()[range].trim().to_owned()
+                source_edit::trimmed_source_range(source.text(), range)
             };
             let colspan = cell.colspan.get();
             let rowspan = cell.rowspan.get();
@@ -626,8 +707,15 @@ fn table_model_from_compiled(
                 });
             }
             row.push(cell_source);
+            row_ranges.push(Some(cell_range));
+            row_source_ranges.push(source_edit::source_backed_cell_argument_range(
+                source,
+                &source_cell,
+            ));
         }
         rows.push(row);
+        cell_ranges.push(row_ranges);
+        cell_source_ranges.push(row_source_ranges);
     }
 
     let header_rows = grid
@@ -638,14 +726,22 @@ fn table_model_from_compiled(
         .unwrap_or(0)
         .min(row_count);
     let preset = classify_preset(grid, header_rows)?;
-    Ok(TableEditorModel {
+    let model = TableEditorModel {
         columns,
         rows,
+        column_track_origins: Vec::new(),
         spans,
         header_rows,
         preset,
         figure: false,
         caption: String::new(),
+    };
+    let source_layout =
+        source_edit::source_preserving_table_layout(source, table, &model, &cell_source_ranges);
+    Ok(SourceBackedTableModel {
+        model,
+        cell_ranges,
+        source_layout,
     })
 }
 
@@ -653,6 +749,9 @@ fn classify_preset(
     grid: &typst::layout::grid::resolve::CellGrid,
     header_rows: usize,
 ) -> Result<TablePreset, TableEditorIssueCode> {
+    if grid.has_gutter {
+        return Ok(TablePreset::Custom);
+    }
     let no_vertical_lines = grid.vlines.iter().all(Vec::is_empty);
     let no_explicit_lines = no_vertical_lines && grid.hlines.iter().all(Vec::is_empty);
     let default_stroke = Stroke::<Abs>::default();
@@ -701,8 +800,10 @@ fn classify_preset(
             let first = row.first().cloned().flatten();
             row.iter().all(|fill| *fill == first).then_some(first)
         })
-        .collect::<Option<Vec<_>>>()
-        .ok_or(TableEditorIssueCode::PerCellFills)?;
+        .collect::<Option<Vec<_>>>();
+    let Some(row_fill) = row_fill else {
+        return Ok(TablePreset::Custom);
+    };
     let has_fill = row_fill.iter().any(Option::is_some);
     if has_fill {
         let striped_fill = luma_paint(245);
@@ -715,7 +816,7 @@ fn classify_preset(
         });
         if striped {
             if !no_explicit_lines || !default_cell_strokes {
-                return Err(TableEditorIssueCode::CustomStrokes);
+                return Ok(TablePreset::Custom);
             }
             return Ok(TablePreset::Striped);
         }
@@ -729,15 +830,15 @@ fn classify_preset(
         });
         if header {
             if !no_explicit_lines || !default_cell_strokes {
-                return Err(TableEditorIssueCode::CustomStrokes);
+                return Ok(TablePreset::Custom);
             }
             return Ok(TablePreset::Header);
         }
-        return Err(TableEditorIssueCode::CustomFills);
+        return Ok(TablePreset::Custom);
     }
 
     if !no_explicit_lines || !default_cell_strokes {
-        return Err(TableEditorIssueCode::CustomStrokes);
+        return Ok(TablePreset::Custom);
     }
     Ok(TablePreset::Plain)
 }
@@ -803,65 +904,6 @@ fn logical_cell(
     let (grid_x, grid_y) = logical_grid_position(grid, x, y);
     let parent = grid.parent_cell_position(grid_x, grid_y)?;
     grid.cell(parent.x, parent.y)
-}
-
-fn validate_model(model: &TableEditorModel) -> Result<(), SourceMappingError> {
-    if model.columns == 0 || model.columns > MAX_COLUMNS {
-        return Err(SourceMappingError::new(format!(
-            "a table must have between 1 and {MAX_COLUMNS} columns"
-        )));
-    }
-    if model.rows.is_empty() || model.rows.len() > MAX_ROWS {
-        return Err(SourceMappingError::new(format!(
-            "a table must have between 1 and {MAX_ROWS} rows"
-        )));
-    }
-    if model.header_rows > model.rows.len() {
-        return Err(SourceMappingError::new(
-            "table header rows cannot exceed the table row count",
-        ));
-    }
-    if model.rows.iter().any(|row| row.len() != model.columns) {
-        return Err(SourceMappingError::new(
-            "every table row must match the table column count",
-        ));
-    }
-    let mut occupied = BTreeSet::new();
-    for span in &model.spans {
-        let row_end = span.row.checked_add(span.rowspan);
-        let column_end = span.column.checked_add(span.colspan);
-        if span.rowspan == 0
-            || span.colspan == 0
-            || (span.rowspan == 1 && span.colspan == 1)
-            || row_end.is_none_or(|end| end > model.rows.len())
-            || column_end.is_none_or(|end| end > model.columns)
-        {
-            return Err(SourceMappingError::new(
-                "a merged table cell must have a valid in-bounds span",
-            ));
-        }
-        let row_end = row_end.expect("validated merged cell row end");
-        let column_end = column_end.expect("validated merged cell column end");
-        if span.row < model.header_rows && row_end > model.header_rows {
-            return Err(SourceMappingError::new(
-                "a merged table cell cannot cross the table header boundary",
-            ));
-        }
-        for row in span.row..row_end {
-            for column in span.column..column_end {
-                if !occupied.insert((row, column)) {
-                    return Err(SourceMappingError::new("merged table cells cannot overlap"));
-                }
-                if (row != span.row || column != span.column) && !model.rows[row][column].is_empty()
-                {
-                    return Err(SourceMappingError::new(
-                        "covered table cells must not contain hidden source",
-                    ));
-                }
-            }
-        }
-    }
-    Ok(())
 }
 
 fn span_covers(span: &TableEditorSpan, row: usize, column: usize) -> bool {

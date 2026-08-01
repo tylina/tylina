@@ -151,7 +151,7 @@ export function createDocumentCopyController({
     if (!writeSystemClipboard(representation.source, representation.plainText)) {
       return false
     }
-    onCopySessionChange({ ...session, activeChoice: choice })
+    cancel()
     return true
   }
 

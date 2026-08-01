@@ -36,6 +36,7 @@ export function DocumentSelectionPickerSurface({
   const pickerRef = useRef<HTMLDivElement>(null)
   const returnFocusRef = useRef<HTMLElement | null>(null)
   const ownerDocumentSurfaceRef = useRef<HTMLElement | null>(null)
+  const restoreFocusAfterDismissRef = useRef(false)
   const [position, setPosition] = useState<{
     left: number
     top: number
@@ -73,6 +74,7 @@ export function DocumentSelectionPickerSurface({
       if (event.key === 'Escape') {
         event.preventDefault()
         event.stopPropagation()
+        restoreFocusAfterDismissRef.current = true
         onDismiss()
         restoreFocus()
         return
@@ -99,8 +101,13 @@ export function DocumentSelectionPickerSurface({
     document.addEventListener('pointerdown', handlePointerDown, true)
     document.addEventListener('keydown', handleKeyDown, true)
     return () => {
+      const shouldRestoreFocus = Boolean(
+        restoreFocusAfterDismissRef.current ||
+        (document.activeElement && pickerRef.current?.contains(document.activeElement))
+      )
       document.removeEventListener('pointerdown', handlePointerDown, true)
       document.removeEventListener('keydown', handleKeyDown, true)
+      if (shouldRestoreFocus) restoreFocus()
     }
   }, [onDismiss, restoreFocus])
 
@@ -180,11 +187,15 @@ export function DocumentSelectionPickerSurface({
         event.preventDefault()
         event.stopPropagation()
       }}
+      onClickCapture={() => {
+        restoreFocusAfterDismissRef.current = true
+      }}
       onClick={(event) => event.stopPropagation()}
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
           event.preventDefault()
           event.stopPropagation()
+          restoreFocusAfterDismissRef.current = true
           onDismiss()
           restoreFocus()
           return

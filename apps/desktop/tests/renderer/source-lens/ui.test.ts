@@ -252,28 +252,28 @@ describe('source lens editor layout', () => {
   })
 
   test.each([
-    ['north-west', -40, -30],
-    ['north-east', 40, -30],
-    ['south-west', -40, 30],
-    ['south-east', 40, 30]
-  ] as const)('resizes outward from the %s corner', (corner, deltaX, deltaY) => {
+    ['west', -40, 90, 280, 80],
+    ['east', 40, 90, 280, 80],
+    ['north', 90, -30, 240, 110],
+    ['south', 90, 30, 240, 110]
+  ] as const)(
+    'resizes only the axis controlled by the %s edge',
+    (edge, deltaX, deltaY, widthPx, editorHeightPx) => {
     expect(createSourceLensResizedSize({
-      corner,
+      edge,
       startWidthPx: 240,
       startEditorHeightPx: 80,
       deltaX,
       deltaY,
       maxWidthPx: 500,
       maxEditorHeightPx: 300
-    })).toEqual({
-      widthPx: 280,
-      editorHeightPx: 110
-    })
-  })
+    })).toEqual({ widthPx, editorHeightPx })
+    }
+  )
 
-  test('clamps a manually resized lens to its viewport limits', () => {
+  test('clamps a horizontal edge resize without changing the editor height', () => {
     expect(createSourceLensResizedSize({
-      corner: 'south-east',
+      edge: 'east',
       startWidthPx: 240,
       startEditorHeightPx: 80,
       deltaX: 1000,
@@ -282,20 +282,20 @@ describe('source lens editor layout', () => {
       maxEditorHeightPx: 260
     })).toEqual({
       widthPx: 420,
-      editorHeightPx: 260
+      editorHeightPx: 80
     })
   })
 
   test.each([
-    ['north-west', -40, -30, 100, 70],
-    ['north-east', 40, -30, 140, 70],
-    ['south-west', -40, 30, 100, 100],
-    ['south-east', 40, 30, 140, 100]
+    ['west', -40, 90, 100, 100, 280, 80],
+    ['east', 40, 90, 140, 100, 280, 80],
+    ['north', 90, -30, 140, 70, 240, 110],
+    ['south', 90, 30, 140, 100, 240, 110]
   ] as const)(
-    'keeps the opposite corner fixed while resizing from %s',
-    (corner, deltaX, deltaY, expectedLeft, expectedTop) => {
+    'keeps the opposite edge fixed while resizing from %s',
+    (edge, deltaX, deltaY, expectedLeft, expectedTop, widthPx, editorHeightPx) => {
       const frame = createSourceLensResizedFrame({
-        corner,
+        edge,
         startFrame: {
           leftPx: 140,
           topPx: 100,
@@ -316,21 +316,41 @@ describe('source lens editor layout', () => {
       expect(frame).toEqual({
         leftPx: expectedLeft,
         topPx: expectedTop,
-        widthPx: 280,
-        editorHeightPx: 110
+        widthPx,
+        editorHeightPx
       })
-      if (corner.endsWith('west')) {
+      if (edge === 'west') {
         expect(frame.leftPx + frame.widthPx).toBe(380)
       }
-      if (corner.startsWith('north')) {
+      if (edge === 'north') {
         expect(frame.topPx + frame.editorHeightPx).toBe(180)
       }
     }
   )
 
-  test('clamps a north-west resize to the visible viewport while preserving fixed edges', () => {
-    const frame = createSourceLensResizedFrame({
-      corner: 'north-west',
+  test('clamps independent north and west resizes to the visible viewport', () => {
+    const startFrame = {
+      leftPx: 140,
+      topPx: 100,
+      widthPx: 240,
+      editorHeightPx: 80
+    }
+    const bounds = {
+      leftPx: 20,
+      topPx: 30,
+      rightPx: 600,
+      bottomPx: 500
+    }
+    const west = createSourceLensResizedFrame({
+      edge: 'west',
+      startFrame,
+      deltaX: -1000,
+      deltaY: -1000,
+      bounds,
+      nonEditorHeightPx: 20
+    })
+    const north = createSourceLensResizedFrame({
+      edge: 'north',
       startFrame: {
         leftPx: 140,
         topPx: 100,
@@ -339,19 +359,20 @@ describe('source lens editor layout', () => {
       },
       deltaX: -1000,
       deltaY: -1000,
-      bounds: {
-        leftPx: 20,
-        topPx: 30,
-        rightPx: 600,
-        bottomPx: 500
-      },
+      bounds,
       nonEditorHeightPx: 20
     })
 
-    expect(frame).toEqual({
+    expect(west).toEqual({
       leftPx: 20,
-      topPx: 30,
+      topPx: 100,
       widthPx: 360,
+      editorHeightPx: 80
+    })
+    expect(north).toEqual({
+      leftPx: 140,
+      topPx: 30,
+      widthPx: 240,
       editorHeightPx: 150
     })
   })

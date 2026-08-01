@@ -12,11 +12,7 @@ const SOURCE_LENS_EDITOR_HEIGHT_SLACK_PX = 2
 export const SOURCE_LENS_EDITOR_MIN_HEIGHT_PX = 26
 export const SOURCE_LENS_MIN_WIDTH_PX = 180
 
-export type SourceLensResizeCorner =
-  | 'north-west'
-  | 'north-east'
-  | 'south-west'
-  | 'south-east'
+export type SourceLensResizeEdge = 'north' | 'east' | 'south' | 'west'
 
 export interface SourceLensResizedSize {
   widthPx: number
@@ -178,7 +174,7 @@ export function createSourceLensEditorViewportHeight(rowCount: number): number {
 }
 
 export function createSourceLensResizedSize({
-  corner,
+  edge,
   startWidthPx,
   startEditorHeightPx,
   deltaX,
@@ -186,7 +182,7 @@ export function createSourceLensResizedSize({
   maxWidthPx,
   maxEditorHeightPx
 }: {
-  corner: SourceLensResizeCorner
+  edge: SourceLensResizeEdge
   startWidthPx: number
   startEditorHeightPx: number
   deltaX: number
@@ -194,32 +190,38 @@ export function createSourceLensResizedSize({
   maxWidthPx: number
   maxEditorHeightPx: number
 }): SourceLensResizedSize {
-  const horizontalDirection = corner.endsWith('west') ? -1 : 1
-  const verticalDirection = corner.startsWith('north') ? -1 : 1
+  const resizesWidth = edge === 'east' || edge === 'west'
+  const resizesHeight = edge === 'north' || edge === 'south'
+  const horizontalDirection = edge === 'west' ? -1 : 1
+  const verticalDirection = edge === 'north' ? -1 : 1
 
   return {
-    widthPx: clamp(
-      startWidthPx + deltaX * horizontalDirection,
-      Math.min(SOURCE_LENS_MIN_WIDTH_PX, maxWidthPx),
-      Math.max(1, maxWidthPx)
-    ),
-    editorHeightPx: clamp(
-      startEditorHeightPx + deltaY * verticalDirection,
-      Math.min(SOURCE_LENS_EDITOR_MIN_HEIGHT_PX, maxEditorHeightPx),
-      Math.max(1, maxEditorHeightPx)
-    )
+    widthPx: resizesWidth
+      ? clamp(
+          startWidthPx + deltaX * horizontalDirection,
+          Math.min(SOURCE_LENS_MIN_WIDTH_PX, maxWidthPx),
+          Math.max(1, maxWidthPx)
+        )
+      : startWidthPx,
+    editorHeightPx: resizesHeight
+      ? clamp(
+          startEditorHeightPx + deltaY * verticalDirection,
+          Math.min(SOURCE_LENS_EDITOR_MIN_HEIGHT_PX, maxEditorHeightPx),
+          Math.max(1, maxEditorHeightPx)
+        )
+      : startEditorHeightPx
   }
 }
 
 export function createSourceLensResizedFrame({
-  corner,
+  edge,
   startFrame,
   deltaX,
   deltaY,
   bounds,
   nonEditorHeightPx
 }: {
-  corner: SourceLensResizeCorner
+  edge: SourceLensResizeEdge
   startFrame: SourceLensResizeFrame
   deltaX: number
   deltaY: number
@@ -229,14 +231,14 @@ export function createSourceLensResizedFrame({
   const fixedRightPx = startFrame.leftPx + startFrame.widthPx
   const fixedBottomPx = startFrame.topPx +
     startFrame.editorHeightPx + Math.max(0, nonEditorHeightPx)
-  const maxWidthPx = corner.endsWith('west')
+  const maxWidthPx = edge === 'west'
     ? fixedRightPx - bounds.leftPx
     : bounds.rightPx - startFrame.leftPx
-  const maxEditorHeightPx = corner.startsWith('north')
+  const maxEditorHeightPx = edge === 'north'
     ? fixedBottomPx - bounds.topPx - Math.max(0, nonEditorHeightPx)
     : bounds.bottomPx - startFrame.topPx - Math.max(0, nonEditorHeightPx)
   const resized = createSourceLensResizedSize({
-    corner,
+    edge,
     startWidthPx: startFrame.widthPx,
     startEditorHeightPx: startFrame.editorHeightPx,
     deltaX,
@@ -246,10 +248,10 @@ export function createSourceLensResizedFrame({
   })
 
   return {
-    leftPx: corner.endsWith('west')
+    leftPx: edge === 'west'
       ? fixedRightPx - resized.widthPx
       : startFrame.leftPx,
-    topPx: corner.startsWith('north')
+    topPx: edge === 'north'
       ? fixedBottomPx - nonEditorHeightPx - resized.editorHeightPx
       : startFrame.topPx,
     ...resized

@@ -395,6 +395,10 @@ semantic target、syntax node projection 和增量 render artifact。
 生成内容的反向映射先读取编译 Frame 中的真实 Tag/span/geometry；
 没有 Tag 的 Frame image 使用 item span 与已加载的 image identity
 对接 `typst::trace` Content identity，不能解析 SVG。
+source semantic fingerprint 与 realized Frame fingerprint 按有序子序列匹配：
+渲染包装层可以插入额外 atom，但不能重排或丢失原 source atom。
+命中点真实落在 visual bounds 内的 region 先于只由 semantic surface 包围该点的 region，
+之后才比较面积与深度；不能让另一栏或不相交容器的粗 surface 抢走点击。
 Provider 在全部 workspace source 的 markup
 与 code mode AST FuncCall 中按包含距离寻找唯一最小调用。模板包装层必须让位于更近的调用；
 同距的独立调用保守 miss，不能用 Main 身份消歧。
@@ -713,9 +717,14 @@ Electron main 是 `assets/` 路径分配、collision-free 写入与失败清理�
 真实 workspace 写绝不能通过 folder refresh/baseline replace 冒充 source edit，否则会重置 Monaco history；
 repository 必须在一个 revision snapshot 中同时发布新 resource 与 image reference。
 
-系统剪贴板经过受限的 `EditorClipboardPayload` IPC/DOM boundary，只暴露 plain text、HTML、Microsoft 365 的 `MathML`/`MathML Presentation`、
+系统剪贴板经过受限的 `EditorClipboardPayload` IPC/DOM boundary，
+只暴露 plain text、HTML、Microsoft 365 的 `MathML`/`MathML Presentation`、
 显式 Markdown/TeX MIME、Tylina Typst MIME 与代码编辑器 metadata；
 Import Content 可额外保留这些获准 text MIME 的有序原始 representations，但不能枚举或传递任意 binary/system clipboard flavor。
+Tylina 内部 Copy 同时写 versioned custom MIME 与标准 `text/html` transport fallback；
+后者只在系统剪贴板丢弃 custom MIME 时恢复同一 exact Typst source，
+正文仍是已转义的 plain projection。
+Main 与 Renderer 只解析精确的 versioned metadata，不从任意 HTML、样式或显示文字猜 Typst source。
 Office MathML 按其 clipboard contract 解码为 UTF-16LE；HTML 是 Word/PowerPoint 正文和 Excel 表格的唯一富文本来源；
 HTML 缺失、degraded、unsupported 或不含可保留语义时自动回退 exact `text/plain`。
 格式优先级先看明确 MIME，再看 VS Code/Monaco language metadata，最后才由 provider 使用真实 Typst AST、
@@ -1038,9 +1047,16 @@ Undo history 记录 source/resource action，而不是 SVG、DOM、preview 或�
 Document Find 等一次需要映射多个 exact source range 的 UI 通过单个 provider/IPC/sidecar batch query 共享同一 workspace snapshot 和
 artifact；不能按匹配项重复发送完整 workspace，也不能转而从 SVG/DOM 查找可见文字。
 
-Document copy 的首次写入必须同步保存 exact canonical slice。Provider 只负责判断该 slice 是否能独立保持 Typst AST expression
-kind，并在必要时返回最小 containing expression 与可选语义 plain text。Renderer 的候选 session 绑定 file、revision、range 和
-source slice；选择其它 representation 只重写系统 clipboard，不改变 selection、source 或 history。
+Document copy 的首次写入必须同步保存 exact canonical slice。
+Provider 判断该 slice 是否能独立保持 Typst AST expression kind；
+必要时优先返回最小 containing expression。
+若 selection 横跨 sibling expressions，则只扩展被首尾边界截断的 AST expressions，
+保留中间 source，并返回可选语义 plain text。
+Document pointer selection 仍保留拥有 exact rendered text caret 的端点；
+不能为了生成 copy candidate 而先把 canonical selection 扩成外层容器。
+Renderer 的候选 session 绑定 file、revision、range 和 source slice；
+选择任一 representation 只重写系统 clipboard，不改变 selection、source 或 history，
+并立即关闭临时选择器、恢复 Document 输入焦点。
 
 ## 容易回归的边界
 

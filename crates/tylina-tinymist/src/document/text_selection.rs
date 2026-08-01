@@ -1,5 +1,6 @@
 use std::ops::Range;
 
+use tinymist_std::typst::TypstDocument;
 use typst::syntax::{LinkedNode, Source};
 
 use super::{
@@ -11,7 +12,7 @@ use super::{
 };
 use crate::{
     SourceMappingError,
-    rendered::RenderedSourceCoverage,
+    rendered::{RenderedSourceCoverage, has_exact_rendered_text_caret_for_source_offset},
     source_edit::source_edit_requires_text_input_planning,
     types::{DocumentTarget, DocumentTargetDirection, DocumentTargetKind},
 };
@@ -19,6 +20,7 @@ use crate::{
 pub(crate) fn document_text_selection_target(
     source: &Source,
     file_path: &str,
+    doc: &TypstDocument,
     rendered_coverage: &RenderedSourceCoverage,
     root: &LinkedNode,
     text_leaf: &LinkedNode,
@@ -27,7 +29,11 @@ pub(crate) fn document_text_selection_target(
     direction: DocumentTargetDirection,
 ) -> Result<Option<DocumentTarget>, SourceMappingError> {
     let text_range = text_leaf.range();
-    if let Some(target_node) = document_target_semantic_node_for_node(text_leaf) {
+    let has_direct_text_caret =
+        has_exact_rendered_text_caret_for_source_offset(doc, source, candidate_offset);
+    if !has_direct_text_caret
+        && let Some(target_node) = document_target_semantic_node_for_node(text_leaf)
+    {
         let target_range = document_target_source_range(&target_node);
         if proposed_range.start < target_range.start || target_range.end < proposed_range.end {
             return document_target_for_semantic_node(

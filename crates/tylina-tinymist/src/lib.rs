@@ -528,6 +528,7 @@ impl CompiledMappingSnapshot {
                 return document_selection_target_for_context(
                     &source,
                     &file_path,
+                    &doc,
                     &rendered_coverage,
                     &root,
                     source_offset,
@@ -771,16 +772,6 @@ impl CompiledMappingSnapshot {
             return Ok(Some(range));
         }
 
-        if let Some(span) = tagged_source_span_offset_at_point(
-            world,
-            &tagged_document,
-            hit.page_index,
-            click,
-            Some(&interaction_source_ids),
-        ) {
-            return self.source_range_for_span_offsets(span, span);
-        }
-
         for fingerprint in
             tagged_content_fingerprints_at_point(&tagged_document, hit.page_index, click)
         {
@@ -811,6 +802,16 @@ impl CompiledMappingSnapshot {
                     .source_range_for_offsets(&source, range.clone())
                     .map(Some);
             }
+        }
+
+        if let Some(span) = tagged_source_span_offset_at_point(
+            world,
+            &tagged_document,
+            hit.page_index,
+            click,
+            Some(&interaction_source_ids),
+        ) {
+            return self.source_range_for_span_offsets(span, span);
         }
 
         Ok(None)

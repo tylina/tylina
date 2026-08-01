@@ -18,16 +18,13 @@ export async function verifyDocumentCopyInteraction(
     'window.__tylinaBenchmark.events.at(-1)?.detail?.sourceRevision'
   )
   await installCopyRecorder(client)
-  const dragPoints = await readSelectionDragPoints(client, {
+  const dragPoints = await selectDocumentSourceRange(client, {
     startOffset,
     endOffset,
     workspaceRootPath,
     mainFilePath,
     source
   })
-  await dispatchSelectionDrag(client, dragPoints)
-  await waitForExactRange(client, startOffset, endOffset)
-  await waitForVisibleSelection(client)
 
   const candidate = await readStandaloneCandidate(client, {
     startOffset,
@@ -50,32 +47,28 @@ export async function verifyDocumentCopyInteraction(
 
   const firstRecord = await executeCopyAndWait(client, 0)
   assertClipboardSource(firstRecord, exactSource, 'initial exact copy')
+  await assertSystemClipboardSource(client, exactSource, 'initial exact copy')
   await waitForPickerChoice(client, 'exact')
 
   await clickPickerChoice(client, 1)
   const completeRecord = await waitForCopyRecord(client, 2)
   assertClipboardSource(completeRecord, completeSource, 'complete structure copy')
+  await assertSystemClipboardSource(client, completeSource, 'complete structure copy')
   if (
     candidate.clipboardText &&
     completeRecord.plainText !== candidate.clipboardText
   ) {
     throw new Error('Complete structure copy lost its semantic plain-text projection')
   }
-  await waitForPickerChoice(client, 'complete')
-
-  await clickPickerChoice(client, 0)
-  const restoredRecord = await waitForCopyRecord(client, 3)
-  assertClipboardSource(restoredRecord, exactSource, 'restored exact copy')
+  await waitForPickerDismissal(client)
+  const repeatedExactRecord = await executeCopyAndWait(client, 2)
+  assertClipboardSource(repeatedExactRecord, exactSource, 'repeated exact copy')
   await waitForPickerChoice(client, 'exact')
-  await dispatchEscape(client)
-  await waitForCdpValue(
-    client,
-    `!document.querySelector('[data-testid="document-copy-picker"]')`,
-    {
-      timeoutMs: 3_000,
-      description: 'Document copy picker dismissal'
-    }
-  )
+  await clickPickerChoice(client, 0)
+  const chosenExactRecord = await waitForCopyRecord(client, 4)
+  assertClipboardSource(chosenExactRecord, exactSource, 'chosen exact copy')
+  await assertSystemClipboardSource(client, exactSource, 'chosen exact copy')
+  await waitForPickerDismissal(client)
   const dismissedState = await evaluateCdp(client, `(() => {
     const detail = window.__tylinaBenchmark.events.at(-1)?.detail
     const range = detail?.selectedSourceRange
@@ -111,8 +104,44 @@ export async function verifyDocumentCopyInteraction(
     completeBytes: Buffer.byteLength(completeSource, 'utf8'),
     sourceRevisionDelta: dismissedState.sourceRevision - baseRevision,
     returnedFocus: dismissedState.activeTestId,
-    clipboardChoicesVerified: 3,
+    clipboardChoicesVerified: 4,
     reverseSelectionVerified: true
+  }
+}
+
+export async function selectDocumentSourceRange(
+  client,
+  {
+    startOffset,
+    endOffset,
+    workspaceRootPath,
+    mainFilePath,
+    source
+  }
+) {
+  const dragPoints = await readSelectionDragPoints(client, {
+    startOffset,
+    endOffset,
+    workspaceRootPath,
+    mainFilePath,
+    source
+  })
+  await dispatchSelectionDrag(client, dragPoints)
+  await waitForExactRange(client, startOffset, endOffset)
+  await waitForVisibleSelection(client)
+  return dragPoints
+}
+
+async function assertSystemClipboardSource(client, expected, label) {
+  const payload = await evaluateCdp(
+    client,
+    'window.tylina?.contentImport?.readClipboard?.()'
+  )
+  if (payload?.typstSource !== expected) {
+    throw new Error(
+      `${label} was not retained by the system clipboard: ` +
+      JSON.stringify(payload)
+    )
   }
 }
 
@@ -181,6 +210,17 @@ function waitForPickerChoice(client, choice) {
         : null
     })()`,
     { timeoutMs: 3_000, description: `${choice} Document copy picker choice` }
+  )
+}
+
+function waitForPickerDismissal(client) {
+  return waitForCdpValue(
+    client,
+    `!document.querySelector('[data-testid="document-copy-picker"]')`,
+    {
+      timeoutMs: 3_000,
+      description: 'Document copy picker dismissal'
+    }
   )
 }
 
@@ -364,16 +404,4 @@ function waitForExactRange(client, startOffset, endOffset) {
     })()`,
     { timeoutMs: 2_000, description: `Document range [${startOffset}, ${endOffset}]` }
   )
-}
-
-async function dispatchEscape(client) {
-  for (const type of ['rawKeyDown', 'keyUp']) {
-    await client.send('Input.dispatchKeyEvent', {
-      type,
-      key: 'Escape',
-      code: 'Escape',
-      windowsVirtualKeyCode: 27,
-      nativeVirtualKeyCode: 27
-    })
-  }
 }
