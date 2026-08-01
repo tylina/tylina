@@ -362,20 +362,23 @@ Slides 是 Document 内的显式 presentation toggle，不取代 Document/Split�
 - 进入时 sidebar 默认切换为缩略图大纲，退出后恢复先前 sidebar view；
   缩略图按 viewport 惰性创建 URL；
 - thumbnail、控制条、内部链接和 source-backed feedback 共享一份有界页导航状态；
-- Touying subslide 与 Polylux overlay 以 physical page 呈现，并按 PDFPC logical slide metadata 分组；
+- Touying subslide 与 Polylux overlay 以 physical page 呈现；Touying 以 `touying-new-slide` metadata
+  确定逻辑页边界，Polylux 按 PDFPC logical slide metadata 分组；
 - provider 只用编译 metadata、真实 Heading 元素与 source coverage
   判定 deck、页组、标题和 source owner；
   不扫描函数名、源码行、SVG 文本或 DOM；
-- 新建、复制、删除由 provider 生成 source plan，
+- 新建、复制、删除与重排由 provider 生成 source plan，
   并在进入 canonical history 前用真实 Typst 编译候选；
+- 缩略图支持 drag reorder 和右键上移、下移；移动完整逻辑页 owner 与其唯一 speaker note，
+  provider 无法证明连续 owner 时禁用操作，一次成功移动对应一次可撤销 history edit；
 - Touying speaker notes 默认展开，可收起、调高、编辑或新增；
   只有 source owner 唯一时提供内联编辑，
   歧义结构保持只读并交给 Lens/Split；
 - 普通 paged document 仍可浏览 physical pages；
   provider 未确认 deck adapter 时不显示源码结构动作。
 
-后续继续完成 provider-backed drag reorder、语义探测出的 custom slide constructors、
-复杂多 note/subslide 的精确 source owner，以及真实 macOS/Windows/Linux 窗口验收。
+后续继续完成语义探测出的 custom slide constructors、复杂多 note/subslide 的精确 source owner，
+以及真实 macOS/Windows/Linux 窗口验收。
 不能用 `xxx-slide` 后缀扫描或复制当前调用冒充 constructor discovery。
 
 ### D13: Presenter Mode

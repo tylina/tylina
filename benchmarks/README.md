@@ -86,6 +86,9 @@ state, rather than treating a DOM mutation as proof that an edit succeeded.
   must change the canonical range and cross a page while a visible input owner keeps
   keyboard focus. If semantic navigation reaches invisible source and opens Source Lens,
   the focused Lens is a valid terminal handoff;
+- the Touying Slides smoke opens the real thumbnail context menu, moves one provider-owned
+  logical slide, waits for canonical compile and thumbnail-order convergence, then uses
+  Undo and requires the original source-backed order to return;
 - pointer cleanup happens after the measured action and its sidecar samples are discarded.
 
 The CDP IME scenario exercises Chromium's real composition event boundary and Tylina's

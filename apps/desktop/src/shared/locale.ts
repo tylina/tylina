@@ -96,6 +96,8 @@ const en = {
   'slides.insert.slide': 'New slide',
   'slides.context.new': 'New slide after this',
   'slides.context.duplicate': 'Duplicate slide',
+  'slides.context.moveEarlier': 'Move slide earlier',
+  'slides.context.moveLater': 'Move slide later',
   'slides.context.delete': 'Delete slide',
   'slides.notes.title': 'Speaker notes',
   'slides.notes.add': 'Add notes',

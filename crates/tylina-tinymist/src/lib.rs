@@ -67,7 +67,7 @@ pub use package_tools::{
 pub use session::{CompiledMappingSnapshot, TinymistSourceMapper, TinymistSourceSession};
 pub use slides::{
     SlideDeckInspection, SlideDeckKind, SlideEditAction, SlideInsertionKind,
-    SlideLogicalInspection, SlidePageInspection,
+    SlideLogicalInspection, SlideMovePosition, SlidePageInspection,
 };
 pub use source_command::{prepare_source_command, prepare_source_command_with_value};
 pub use source_edit::prepare_source_edit;

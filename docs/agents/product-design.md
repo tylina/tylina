@@ -444,6 +444,10 @@ Quick Insert 把定理环境、字体设置与 Package Preamble 放在「可视�
 开启后，Document 或 Split 右侧一次只显示一个真实物理页面，并在剩余空间内按页面宽高比完整自适应；画布使用中性浅灰，页面没有 fill 时以白纸呈现，并使用轻量纸张投影。
 Preamble Area 最多占 Document 可用高度的一半，内容更长时在 Preamble 内垂直滚动，
 幻灯片区域始终保留至少一半高度。底部只保留紧凑的上一页、页码跳转和下一页控制条。
+左侧缩略图支持直接拖动重排和右键上移、下移；
+只有 provider 已证明完整 source owner 的逻辑页可以移动。
+结构操作等待候选编译时，相关按钮、拖动与 speaker-note 保存暂时禁用；
+不能提交并发动作。
 只有控制条持有焦点时，左右/上下、Page Up/Down、Space、Enter、Home、End 与 G 使用 Presenter 的翻页语义；
 正文持有焦点时继续执行完整 Document caret、selection、输入、IME、Lens 和 pointer 编辑语义。Document 或 Source 的真实反馈移动到另一物理页时，当前页随之切换；
 用户只通过控制条翻页时，未变化的旧反馈不能立即把页面拉回。

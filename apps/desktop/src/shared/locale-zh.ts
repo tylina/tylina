@@ -65,6 +65,8 @@ export const zh: Record<TranslationKey, string> = {
   'slides.insert.slide': '新建幻灯片',
   'slides.context.new': '在此页后新建',
   'slides.context.duplicate': '复制幻灯片',
+  'slides.context.moveEarlier': '向前移动幻灯片',
+  'slides.context.moveLater': '向后移动幻灯片',
   'slides.context.delete': '删除幻灯片',
   'slides.notes.title': '演讲者备注',
   'slides.notes.add': '添加备注',

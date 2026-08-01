@@ -1234,13 +1234,18 @@ Slides Mode 只把现有 Document view 限定为当前真实物理页。当前�
 Slides sidebar 与主区必须共享同一个 page controller。
 filmstrip 只把 SVG 字符串按 viewport 惰性转换为 thumbnail URL，
 不为长 deck 同时挂载全部页面 DOM，也不触发第二次编译。
-Touying/Polylux logical slide、overlay、标题和 source owner 来自编译 metadata、
-真实 Heading 元素与 provider coverage；普通 paged document 可以浏览，
-但不能因此获得未经证明的结构动作。
+Touying logical slide 以编译产物中的 `touying-new-slide` 边界分组，
+overflow physical pages 保持在同一组；
+Polylux overlay 使用 PDFPC logical slide metadata。标题和 source owner 来自真实 Heading 元素与
+provider coverage；普通 paged document 可以浏览，但不能因此获得未经证明的结构动作。
 
-新建、复制、删除和 speaker-note 修改必须先生成精确 `SourceCommandPlan`，
+新建、复制、删除、重排和 speaker-note 修改必须先生成精确 `SourceCommandPlan`，
 再对候选 workspace 做真实编译。
 验证失败时 canonical source、history 与 last-successful preview 都不改变。
+重排移动完整 logical-slide owner，包括唯一归属的 speaker note，
+并保留 owner 之间的原始源码间隙；
+一次只允许一个 slide structure action 在途，
+成功后作为一次 canonical history edit，可由 Undo 恢复。
 speaker note 的显示文本来自 PDFPC metadata；
 可编辑 source range 只能来自唯一的 AST/provider owner，
 不能用 note 文本、`speaker-note` 名称或 bracket scan 回找。

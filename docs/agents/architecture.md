@@ -640,12 +640,16 @@ renderer 按当前物理页的 offset/size 裁切并缩放共享 SVG，只挂载
 切页是 renderer-local view state；canonical source、history、workspace active file、mapping identity 与 input state 都不改变。
 来自 Document/Source feedback 的新 page index 可以切换当前页，控制条单独切页则不伪造 caret 或 selection。
 
-Slides provider 从最终文档中的 Touying/PDFPC 与 Polylux/PDFPC metadata 建立 physical page 和 logical slide
-关系，从真实 Heading 元素取得标题，并把 rendered source coverage 收敛到 workspace source owner。
+Slides provider 从最终文档中的 Touying `touying-new-slide` metadata 建立 logical slide 边界，
+将连续 overflow physical pages 归入同一逻辑页；Polylux 使用 PDFPC logical slide metadata。
+provider 从真实 Heading 元素取得标题，并把 rendered source coverage 收敛到 workspace source owner。
 page inspection 与 thumbnail 导航可以复用当前成功 snapshot；
 结构 edit 必须返回 source plan，
 并由 renderer 在应用前对 candidate workspace 做一次真实 compile validation。
 validation 不是新的 preview source，也不能越过 revision/source identity guard。
+slide reorder 对受影响的连续 owner 区间生成一次替换，移动完整 owner 并逐字保留区间间隙；
+provider 不证明每个受影响 owner 时拒绝计划。renderer 用同步 busy gate 串行化结构动作，
+避免同一 source revision 上的异步计划互相覆盖。
 
 speaker notes 的 plain metadata 与 editable source range 是两种证据。前者可以显示；
 后者只有在当前 logical slide 的 AST owner 唯一时才可直接修改。

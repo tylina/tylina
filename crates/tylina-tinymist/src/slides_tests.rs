@@ -32,7 +32,7 @@ Beta], 3)
         .expect("slide inspection should run");
 
     assert_eq!(inspection.kind, SlideDeckKind::Touying);
-    assert_eq!(inspection.logical_slides.len(), 3);
+    assert_eq!(inspection.logical_slides.len(), 3, "{inspection:#?}");
     assert_eq!(inspection.pages.len(), 3);
     assert_eq!(
         inspection.logical_slides[1].title.as_deref(),
@@ -51,6 +51,54 @@ Beta], 3)
         ]
     );
     assert!(inspection.supports_speaker_notes);
+}
+
+#[test]
+fn finds_reorderable_owners_in_the_real_touying_performance_deck() {
+    let source = include_str!("../../../apps/desktop/tests/fixtures/performance/touying.typ");
+    let snapshot = compile(source);
+    let inspection = snapshot
+        .inspect_slide_deck(MAIN_FILE)
+        .expect("real Touying deck inspection");
+    let owned = inspection
+        .logical_slides
+        .iter()
+        .filter(|slide| slide.range.is_some())
+        .collect::<Vec<_>>();
+    assert!(owned.len() >= 2, "{inspection:#?}");
+
+    let first_slide = inspection
+        .logical_slides
+        .iter()
+        .position(|slide| slide.title.as_deref() == Some("Slide 1"))
+        .expect("Slide 1 owner");
+    let second_slide = inspection
+        .logical_slides
+        .iter()
+        .position(|slide| slide.title.as_deref() == Some("Slide 2"))
+        .expect("Slide 2 owner");
+    let move_plan = snapshot
+        .prepare_slide_edit(
+            MAIN_FILE,
+            &SlideEditAction::Move {
+                logical_slide_index: first_slide,
+                target_logical_slide_index: second_slide,
+                position: SlideMovePosition::After,
+            },
+        )
+        .expect("real Touying move planning")
+        .unwrap_or_else(|| panic!("real Touying move plan for {inspection:#?}"));
+    let moved = compile(&apply_plan(source, &move_plan))
+        .inspect_slide_deck(MAIN_FILE)
+        .expect("moved real Touying inspection");
+    let titles = moved
+        .logical_slides
+        .iter()
+        .filter_map(|slide| slide.title.as_deref())
+        .collect::<Vec<_>>();
+    let moved_first = titles.iter().position(|title| *title == "Slide 1").unwrap();
+    let moved_second = titles.iter().position(|title| *title == "Slide 2").unwrap();
+    assert!(moved_second < moved_first, "{titles:#?}");
 }
 
 #[test]
@@ -223,6 +271,73 @@ fn duplicates_and_deletes_a_touying_logical_slide_with_its_note() {
             .logical_slides
             .len(),
         inspection.logical_slides.len() - 1
+    );
+}
+
+#[test]
+fn moves_a_touying_logical_slide_with_its_speaker_note() {
+    let source = include_str!("../tests/fixtures/touying-skill.typ");
+    let snapshot = compile(source);
+    let inspection = snapshot.inspect_slide_deck(MAIN_FILE).expect("inspection");
+    let first_slide_index = inspection
+        .logical_slides
+        .iter()
+        .position(|slide| slide.title.as_deref() == Some("中文 First English Slide"))
+        .expect("first content slide");
+    let second_slide_index = inspection
+        .logical_slides
+        .iter()
+        .position(|slide| slide.title.as_deref() == Some("Second Slide"))
+        .expect("second content slide");
+
+    let plan = snapshot
+        .prepare_slide_edit(
+            MAIN_FILE,
+            &SlideEditAction::Move {
+                logical_slide_index: first_slide_index,
+                target_logical_slide_index: second_slide_index,
+                position: SlideMovePosition::After,
+            },
+        )
+        .expect("move planning")
+        .unwrap_or_else(|| panic!("move plan for {inspection:#?}"));
+    let moved_source = apply_plan(source, &plan);
+    let first_heading = moved_source.find("== 中文 First English Slide").unwrap();
+    let first_note = moved_source
+        .find("#speaker-note[Explain the first slide.]")
+        .unwrap();
+    let second_heading = moved_source.find("== Second Slide").unwrap();
+    let second_note = moved_source
+        .find("#speaker-note[Explain the reveal.]")
+        .unwrap();
+    assert!(second_heading < second_note);
+    assert!(second_note < first_heading);
+    assert!(first_heading < first_note);
+
+    let moved = compile(&moved_source)
+        .inspect_slide_deck(MAIN_FILE)
+        .expect("moved inspection");
+    let titles = moved
+        .logical_slides
+        .iter()
+        .filter_map(|slide| slide.title.as_deref())
+        .collect::<Vec<_>>();
+    assert_eq!(
+        titles,
+        vec![
+            "中文 Touying English Deck",
+            "Second Slide",
+            "中文 First English Slide"
+        ]
+    );
+    let moved_note_page = moved
+        .pages
+        .iter()
+        .find(|page| page.title.as_deref() == Some("中文 First English Slide"))
+        .expect("moved page");
+    assert_eq!(
+        moved_note_page.speaker_note.as_deref(),
+        Some("Explain the first slide.")
     );
 }
 

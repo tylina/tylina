@@ -11,8 +11,15 @@ use typst::{
 };
 
 use crate::{
-    CompiledMappingSnapshot, DocumentNodeKind, SourceCommandEdit, SourceCommandPlan,
-    SourceMappingError, SourceRange, rendered::RenderedSourceCoverage, source::position_for_offset,
+    CompiledMappingSnapshot, DocumentNodeKind, SourceCommandPlan, SourceMappingError, SourceRange,
+    rendered::RenderedSourceCoverage, source::position_for_offset,
+};
+
+mod edits;
+
+use edits::{
+    prepare_slide_delete, prepare_slide_duplicate, prepare_slide_insertion, prepare_slide_move,
+    prepare_speaker_note_edit,
 };
 
 #[derive(Debug, Clone, Copy, Eq, PartialEq, Serialize)]
@@ -31,6 +38,13 @@ pub enum SlideInsertionKind {
     Slide,
 }
 
+#[derive(Debug, Clone, Copy, Eq, PartialEq, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SlideMovePosition {
+    Before,
+    After,
+}
+
 #[derive(Debug, Clone, Eq, PartialEq, Deserialize, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum SlideEditAction {
@@ -47,6 +61,13 @@ pub enum SlideEditAction {
     Delete {
         #[serde(rename = "logicalSlideIndex")]
         logical_slide_index: usize,
+    },
+    Move {
+        #[serde(rename = "logicalSlideIndex")]
+        logical_slide_index: usize,
+        #[serde(rename = "targetLogicalSlideIndex")]
+        target_logical_slide_index: usize,
+        position: SlideMovePosition,
     },
     SetSpeakerNote {
         #[serde(rename = "pageIndex")]
@@ -141,7 +162,7 @@ impl CompiledMappingSnapshot {
             SlideDeckKind::Generic
         };
         let logical_groups =
-            create_logical_page_groups(page_count, &pdfpc_markers, &touying_markers);
+            create_logical_page_groups(page_count, kind, &pdfpc_markers, &touying_markers);
         let titles = heading_titles_by_page(introspector);
         let coverage = RenderedSourceCoverage::new(&document, &source);
         let root_nodes = self.document_nodes_for_file(file_path, 0)?;
@@ -158,6 +179,16 @@ impl CompiledMappingSnapshot {
             &logical_groups,
             &source_ranges,
         )?;
+        if kind == SlideDeckKind::Touying {
+            attach_native_touying_heading_owners(
+                &source,
+                &resolved_path,
+                introspector,
+                &root_nodes,
+                &logical_groups,
+                &mut source_ranges,
+            )?;
+        }
         attach_slide_local_nonrendering_nodes(&source, &root_nodes, &mut source_ranges)?;
 
         let mut logical_slides = Vec::with_capacity(logical_groups.len());
@@ -234,6 +265,17 @@ impl CompiledMappingSnapshot {
             SlideEditAction::Delete {
                 logical_slide_index,
             } => prepare_slide_delete(&inspection, *logical_slide_index),
+            SlideEditAction::Move {
+                logical_slide_index,
+                target_logical_slide_index,
+                position,
+            } => prepare_slide_move(
+                source.text(),
+                &inspection,
+                *logical_slide_index,
+                *target_logical_slide_index,
+                *position,
+            ),
             SlideEditAction::SetSpeakerNote {
                 page_index,
                 source: note_source,
@@ -246,174 +288,6 @@ impl CompiledMappingSnapshot {
 struct EditableSpeakerNote {
     source: String,
     range: SourceRange,
-}
-
-fn prepare_slide_insertion(
-    source: &str,
-    inspection: &SlideDeckInspection,
-    insertion_kind: SlideInsertionKind,
-    after_logical_slide_index: Option<usize>,
-) -> Result<Option<SourceCommandPlan>, SourceMappingError> {
-    if !inspection.insertions.contains(&insertion_kind) {
-        return Ok(None);
-    }
-    let insertion_offset = match after_logical_slide_index {
-        Some(index) => inspection
-            .logical_slides
-            .get(index)
-            .and_then(|slide| slide.range.as_ref())
-            .map(|range| range.end.offset),
-        None => inspection
-            .logical_slides
-            .last()
-            .and_then(|slide| slide.range.as_ref())
-            .map(|range| range.end.offset)
-            .or(Some(source.len())),
-    };
-    let Some(insertion_offset) = insertion_offset.filter(|offset| *offset <= source.len()) else {
-        return Ok(None);
-    };
-    let (template, selection_in_template) = slide_insertion_template(insertion_kind);
-    let prefix = source_insertion_prefix(source, insertion_offset);
-    let replacement = format!("{prefix}{template}");
-    let selection_start_offset = insertion_offset + prefix.len() + selection_in_template.start;
-    let selection_end_offset = insertion_offset + prefix.len() + selection_in_template.end;
-    Ok(Some(SourceCommandPlan {
-        edits: vec![SourceCommandEdit {
-            start_offset: insertion_offset,
-            end_offset: insertion_offset,
-            replacement,
-        }],
-        selection_start_offset,
-        selection_end_offset,
-    }))
-}
-
-fn prepare_slide_duplicate(
-    source: &str,
-    inspection: &SlideDeckInspection,
-    logical_slide_index: usize,
-) -> Result<Option<SourceCommandPlan>, SourceMappingError> {
-    let Some(range) = inspection
-        .logical_slides
-        .get(logical_slide_index)
-        .and_then(|slide| slide.range.as_ref())
-    else {
-        return Ok(None);
-    };
-    let Some(original) = source.get(range.start.offset..range.end.offset) else {
-        return Err(SourceMappingError::new("slide source range is invalid"));
-    };
-    let prefix = source_insertion_prefix(source, range.end.offset);
-    let replacement = format!("{prefix}{original}");
-    let selection_start_offset = range.end.offset + prefix.len();
-    Ok(Some(SourceCommandPlan {
-        edits: vec![SourceCommandEdit {
-            start_offset: range.end.offset,
-            end_offset: range.end.offset,
-            replacement,
-        }],
-        selection_start_offset,
-        selection_end_offset: selection_start_offset + original.len(),
-    }))
-}
-
-fn prepare_slide_delete(
-    inspection: &SlideDeckInspection,
-    logical_slide_index: usize,
-) -> Result<Option<SourceCommandPlan>, SourceMappingError> {
-    let Some(range) = inspection
-        .logical_slides
-        .get(logical_slide_index)
-        .and_then(|slide| slide.range.as_ref())
-    else {
-        return Ok(None);
-    };
-    Ok(Some(SourceCommandPlan {
-        edits: vec![SourceCommandEdit {
-            start_offset: range.start.offset,
-            end_offset: range.end.offset,
-            replacement: String::new(),
-        }],
-        selection_start_offset: range.start.offset,
-        selection_end_offset: range.start.offset,
-    }))
-}
-
-fn prepare_speaker_note_edit(
-    source: &str,
-    inspection: &SlideDeckInspection,
-    page_index: usize,
-    note_source: &str,
-) -> Result<Option<SourceCommandPlan>, SourceMappingError> {
-    let Some(page) = inspection
-        .pages
-        .iter()
-        .find(|page| page.page_index == page_index)
-    else {
-        return Ok(None);
-    };
-    if let Some(range) = page.speaker_note_range.as_ref() {
-        if range.end.offset > source.len() {
-            return Err(SourceMappingError::new(
-                "speaker note source range is invalid",
-            ));
-        }
-        return Ok(Some(SourceCommandPlan {
-            edits: vec![SourceCommandEdit {
-                start_offset: range.start.offset,
-                end_offset: range.end.offset,
-                replacement: note_source.to_owned(),
-            }],
-            selection_start_offset: range.start.offset,
-            selection_end_offset: range.start.offset + note_source.len(),
-        }));
-    }
-    if inspection.kind != SlideDeckKind::Touying || page.speaker_note.is_some() {
-        return Ok(None);
-    }
-    let Some(slide_range) = inspection
-        .logical_slides
-        .get(page.logical_slide_index)
-        .and_then(|slide| slide.range.as_ref())
-    else {
-        return Ok(None);
-    };
-    let insertion_offset = slide_range.end.offset;
-    if insertion_offset > source.len() {
-        return Err(SourceMappingError::new("slide source range is invalid"));
-    }
-    let prefix = source_insertion_prefix(source, insertion_offset);
-    let opening = "#speaker-note(subslide: none)[";
-    let replacement = format!("{prefix}{opening}{note_source}]");
-    let selection_start_offset = insertion_offset + prefix.len() + opening.len();
-    Ok(Some(SourceCommandPlan {
-        edits: vec![SourceCommandEdit {
-            start_offset: insertion_offset,
-            end_offset: insertion_offset,
-            replacement,
-        }],
-        selection_start_offset,
-        selection_end_offset: selection_start_offset + note_source.len(),
-    }))
-}
-
-fn source_insertion_prefix(source: &str, offset: usize) -> &'static str {
-    if offset == 0 || source[..offset].ends_with("\n\n") {
-        ""
-    } else if source[..offset].ends_with('\n') {
-        "\n"
-    } else {
-        "\n\n"
-    }
-}
-
-fn slide_insertion_template(kind: SlideInsertionKind) -> (&'static str, Range<usize>) {
-    match kind {
-        SlideInsertionKind::Section => ("= Section", 2..9),
-        SlideInsertionKind::Heading => ("== Slide title\n\nWrite here", 3..14),
-        SlideInsertionKind::Slide => ("#slide[\n  Write here\n]", 10..20),
-    }
 }
 
 #[derive(Debug, Clone)]
@@ -500,15 +374,30 @@ fn metadata_usize_field(value: &JsonValue, field: &str) -> Option<usize> {
 
 fn create_logical_page_groups(
     page_count: usize,
+    kind: SlideDeckKind,
     pdfpc_markers: &[PhysicalSlideMarker],
     touying_markers: &[LabeledMetadata],
 ) -> Vec<LogicalPageGroup> {
     if page_count == 0 {
         return Vec::new();
     }
-    if !pdfpc_markers.is_empty() {
-        return groups_from_pdfpc_markers(page_count, pdfpc_markers);
+    match kind {
+        SlideDeckKind::Touying => {
+            return groups_from_touying_markers(page_count, touying_markers, pdfpc_markers);
+        }
+        SlideDeckKind::Polylux if !pdfpc_markers.is_empty() => {
+            return groups_from_pdfpc_markers(page_count, pdfpc_markers);
+        }
+        SlideDeckKind::Polylux | SlideDeckKind::Generic => {}
     }
+    physical_page_groups(page_count)
+}
+
+fn groups_from_touying_markers(
+    page_count: usize,
+    touying_markers: &[LabeledMetadata],
+    pdfpc_markers: &[PhysicalSlideMarker],
+) -> Vec<LogicalPageGroup> {
     let mut starts = touying_markers
         .iter()
         .filter(|entry| {
@@ -520,25 +409,41 @@ fn create_logical_page_groups(
     starts.sort_unstable();
     starts.dedup();
     if starts.is_empty() {
-        return (0..page_count)
-            .map(|page_index| LogicalPageGroup {
-                first_page_index: page_index,
-                last_page_index: page_index,
-                note_by_page: BTreeMap::new(),
-            })
-            .collect();
+        return physical_page_groups(page_count);
     }
-    starts
+    if starts[0] != 0 {
+        starts.insert(0, 0);
+    }
+    let last_marked_page_index = touying_markers
+        .iter()
+        .filter_map(|entry| entry.page_index)
+        .chain(pdfpc_markers.iter().map(|marker| marker.page_index))
+        .filter(|page_index| *page_index < page_count)
+        .max()
+        .unwrap_or(page_count - 1);
+    let mut groups = starts
         .iter()
         .enumerate()
         .map(|(index, start)| LogicalPageGroup {
             first_page_index: *start,
             last_page_index: starts
                 .get(index + 1)
-                .map_or(page_count - 1, |next| next.saturating_sub(1)),
+                .map_or(last_marked_page_index, |next| next.saturating_sub(1)),
             note_by_page: BTreeMap::new(),
         })
-        .collect()
+        .collect::<Vec<_>>();
+    for marker in pdfpc_markers {
+        let Some(note) = marker.note.as_ref() else {
+            continue;
+        };
+        if let Some(group) = groups.iter_mut().find(|group| {
+            group.first_page_index <= marker.page_index
+                && marker.page_index <= group.last_page_index
+        }) {
+            group.note_by_page.insert(marker.page_index, note.clone());
+        }
+    }
+    groups
 }
 
 fn groups_from_pdfpc_markers(
@@ -569,15 +474,19 @@ fn groups_from_pdfpc_markers(
         previous_label = marker.logical_label;
     }
     if groups.is_empty() {
-        return (0..page_count)
-            .map(|page_index| LogicalPageGroup {
-                first_page_index: page_index,
-                last_page_index: page_index,
-                note_by_page: BTreeMap::new(),
-            })
-            .collect();
+        return physical_page_groups(page_count);
     }
     groups
+}
+
+fn physical_page_groups(page_count: usize) -> Vec<LogicalPageGroup> {
+    (0..page_count)
+        .map(|page_index| LogicalPageGroup {
+            first_page_index: page_index,
+            last_page_index: page_index,
+            note_by_page: BTreeMap::new(),
+        })
+        .collect()
 }
 
 fn heading_titles_by_page(
@@ -626,17 +535,7 @@ fn source_range_for_page_group(
     let root = LinkedNode::new(source.root());
     let mut ranges = Vec::new();
     for document_node in root_nodes {
-        let range = document_node.range.start.offset..document_node.range.end.offset;
-        let Some((first_page, last_page)) = coverage.page_filter(&range) else {
-            continue;
-        };
-        if first_page >= group.first_page_index && last_page <= group.last_page_index {
-            ranges.push(range);
-            continue;
-        }
-        if first_page <= group.last_page_index && last_page >= group.first_page_index {
-            collect_group_local_syntax_ranges(&root, &range, coverage, group, &mut ranges);
-        }
+        collect_group_local_document_ranges(document_node, &root, coverage, group, &mut ranges);
     }
     let Some(range) = enclosing_range(&ranges) else {
         return Ok(None);
@@ -646,6 +545,109 @@ fn source_range_for_page_group(
         start: position_for_offset(source, file_path, range.start)?,
         end: position_for_offset(source, file_path, range.end)?,
     }))
+}
+
+fn attach_native_touying_heading_owners(
+    source: &Source,
+    file_path: &str,
+    introspector: &dyn typst::introspection::Introspector,
+    root_nodes: &[crate::DocumentNode],
+    groups: &[LogicalPageGroup],
+    ranges: &mut [Option<SourceRange>],
+) -> Result<(), SourceMappingError> {
+    let compiled_pages = introspector
+        .query(&HeadingElem::ELEM.select())
+        .iter()
+        .filter_map(Content::to_packed::<HeadingElem>)
+        .filter_map(|heading| {
+            if heading.span().id() != Some(source.id()) {
+                return None;
+            }
+            let node = source.find(heading.span())?;
+            let page_index = heading
+                .location()
+                .and_then(|location| introspector.page(location))?
+                .get()
+                - 1;
+            let range = node.range();
+            Some(((range.start, range.end), page_index))
+        })
+        .collect::<BTreeMap<_, _>>();
+    let structural_headings = root_nodes
+        .iter()
+        .filter(|node| {
+            node.kind == DocumentNodeKind::Heading
+                && node
+                    .heading
+                    .as_ref()
+                    .is_some_and(|heading| heading.level <= 2)
+        })
+        .collect::<Vec<_>>();
+    for (heading_index, heading_node) in structural_headings.iter().enumerate() {
+        if heading_node.heading.as_ref().map(|heading| heading.level) != Some(2) {
+            continue;
+        }
+        let source_range = heading_node.range.start.offset..heading_node.range.end.offset;
+        let Some(page_index) = compiled_pages
+            .get(&(source_range.start, source_range.end))
+            .copied()
+        else {
+            continue;
+        };
+        let matching_groups = groups
+            .iter()
+            .enumerate()
+            .filter(|(_, group)| {
+                group.first_page_index <= page_index && page_index <= group.last_page_index
+            })
+            .map(|(index, _)| index)
+            .collect::<Vec<_>>();
+        let [group_index] = matching_groups.as_slice() else {
+            continue;
+        };
+        let owner_end = structural_headings
+            .iter()
+            .skip(heading_index + 1)
+            .map(|node| node.range.start.offset)
+            .next()
+            .unwrap_or(source.text().len());
+        if owner_end <= source_range.start {
+            continue;
+        }
+        ranges[*group_index] = Some(SourceRange {
+            file_path: file_path.to_owned(),
+            start: position_for_offset(source, file_path, source_range.start)?,
+            end: position_for_offset(source, file_path, owner_end)?,
+        });
+    }
+    Ok(())
+}
+
+fn collect_group_local_document_ranges(
+    document_node: &crate::DocumentNode,
+    syntax_root: &LinkedNode,
+    coverage: &RenderedSourceCoverage,
+    group: &LogicalPageGroup,
+    ranges: &mut Vec<Range<usize>>,
+) {
+    let range = document_node.range.start.offset..document_node.range.end.offset;
+    let Some((first_page, last_page)) = coverage.page_filter(&range) else {
+        return;
+    };
+    if first_page >= group.first_page_index && last_page <= group.last_page_index {
+        ranges.push(range);
+        return;
+    }
+    if first_page > group.last_page_index || last_page < group.first_page_index {
+        return;
+    }
+    let range_count = ranges.len();
+    for child in &document_node.children {
+        collect_group_local_document_ranges(child, syntax_root, coverage, group, ranges);
+    }
+    if ranges.len() == range_count {
+        collect_group_local_syntax_ranges(syntax_root, &range, coverage, group, ranges);
+    }
 }
 
 fn editable_speaker_note_sources(

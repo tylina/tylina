@@ -235,10 +235,12 @@ describe('Slides Mode document navigation', () => {
 
   test('offers slide-level actions from the thumbnail context menu', async () => {
     const duplicate = vi.fn()
+    const move = vi.fn()
     const actions: SlidesWorkspaceActions = {
       insert: vi.fn(),
       duplicate,
       delete: vi.fn(),
+      move,
       setSpeakerNote: vi.fn(async () => false)
     }
     container = document.createElement('div')
@@ -262,6 +264,66 @@ describe('Slides Mode document navigation', () => {
     )).find((button) => button.textContent?.includes('Duplicate slide'))
     await act(async () => duplicateButton?.click())
     expect(duplicate).toHaveBeenCalledWith(0)
+
+    await act(async () => {
+      thumbnail.dispatchEvent(new MouseEvent('contextmenu', {
+        bubbles: true,
+        cancelable: true,
+        clientX: 40,
+        clientY: 60
+      }))
+    })
+    const moveLaterButton = Array.from(container.querySelectorAll<HTMLButtonElement>(
+      '.slidesSidebarContextMenu button'
+    )).find((button) => button.textContent?.includes('Move slide later'))
+    await act(async () => moveLaterButton?.click())
+    expect(move).toHaveBeenCalledWith(0, 1, 'after')
+  })
+
+  test('uses the thumbnail midpoint as the semantic drag reorder boundary', async () => {
+    const move = vi.fn()
+    const actions: SlidesWorkspaceActions = {
+      insert: vi.fn(),
+      duplicate: vi.fn(),
+      delete: vi.fn(),
+      move,
+      setSpeakerNote: vi.fn(async () => false)
+    }
+    container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+    await act(async () => {
+      root?.render(<SharedSlidesWorkspaceHarness actions={actions} />)
+    })
+
+    const thumbnails = container.querySelectorAll<HTMLButtonElement>(
+      '.slidesSidebarThumbnail'
+    )
+    vi.spyOn(thumbnails[1], 'getBoundingClientRect').mockReturnValue({
+      top: 10,
+      bottom: 110,
+      height: 100,
+      left: 0,
+      right: 160,
+      width: 160,
+      x: 0,
+      y: 10,
+      toJSON: () => ({})
+    })
+    const dataTransfer = {
+      dropEffect: 'none',
+      effectAllowed: 'none',
+      setData: vi.fn()
+    }
+    await act(async () => {
+      thumbnails[0].dispatchEvent(createDragEvent('dragstart', dataTransfer, 30))
+      thumbnails[1].dispatchEvent(createDragEvent('dragover', dataTransfer, 85))
+    })
+    expect(thumbnails[1].getAttribute('data-drop-position')).toBe('after')
+    await act(async () => {
+      thumbnails[1].dispatchEvent(createDragEvent('drop', dataTransfer, 85))
+    })
+    expect(move).toHaveBeenCalledWith(0, 1, 'after')
   })
 
   test('shows existing Touying speaker notes by default and saves an edited draft', async () => {
@@ -270,6 +332,7 @@ describe('Slides Mode document navigation', () => {
       insert: vi.fn(),
       duplicate: vi.fn(),
       delete: vi.fn(),
+      move: vi.fn(),
       setSpeakerNote
     }
     container = document.createElement('div')
@@ -372,6 +435,7 @@ function SharedSlidesWorkspaceHarness({
     },
     stage: 'ready' as const,
     issue: null,
+    busy: false,
     ...(actions ? { actions } : {})
   }
   return (
@@ -417,6 +481,19 @@ function sourceRange(startOffset: number, endOffset: number) {
       offset: endOffset
     }
   }
+}
+
+function createDragEvent(
+  type: 'dragstart' | 'dragover' | 'drop',
+  dataTransfer: object,
+  clientY: number
+): Event {
+  const event = new Event(type, { bubbles: true, cancelable: true })
+  Object.defineProperties(event, {
+    clientY: { value: clientY },
+    dataTransfer: { value: dataTransfer }
+  })
+  return event
 }
 
 async function renderHarness(feedbackPageIndex: number | null): Promise<void> {

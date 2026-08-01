@@ -63,7 +63,7 @@ export function SlidesSpeakerNotes({
     }
   }
   const saveDraft = async (): Promise<void> => {
-    if (!model.actions || saving || !editable || !dirty) return
+    if (!model.actions || model.busy || saving || !editable || !dirty) return
     setSaving(true)
     const applied = await model.actions.setSpeakerNote(page.pageIndex, draft)
     setSaving(false)
@@ -129,7 +129,7 @@ export function SlidesSpeakerNotes({
         <span className="slidesSpeakerNotesActions">
           {!hasNote && !creating ? (
             <button
-              disabled={!model.actions}
+              disabled={!model.actions || model.busy}
               onClick={() => {
                 setCreating(true)
                 setExpanded(true)
@@ -165,6 +165,7 @@ export function SlidesSpeakerNotes({
               onChange={(event) => setDraft(event.currentTarget.value)}
               onKeyDown={handleEditorKeyDown}
               placeholder={t('slides.notes.placeholder')}
+              readOnly={model.busy}
               spellCheck
               value={draft}
             />
@@ -178,7 +179,11 @@ export function SlidesSpeakerNotes({
                 <IconX aria-hidden="true" size={14} stroke={1.8} />
                 {t('common.cancel')}
               </button>
-              <button disabled={saving} onClick={() => void saveDraft()} type="button">
+              <button
+                disabled={saving || model.busy}
+                onClick={() => void saveDraft()}
+                type="button"
+              >
                 <IconDeviceFloppy aria-hidden="true" size={14} stroke={1.8} />
                 {saving ? t('slides.notes.saving') : t('common.save')}
               </button>

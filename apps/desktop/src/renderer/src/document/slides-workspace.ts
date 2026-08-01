@@ -19,6 +19,7 @@ export interface SlidesWorkspaceModel {
   inspection: SlideDeckInspection | null
   stage: 'idle' | 'loading' | 'ready' | 'error'
   issue: string | null
+  busy: boolean
   actions?: SlidesWorkspaceActions
 }
 
@@ -26,6 +27,11 @@ export interface SlidesWorkspaceActions {
   insert(kind: SlideInsertionKind, afterLogicalSlideIndex: number | null): void
   duplicate(logicalSlideIndex: number): void
   delete(logicalSlideIndex: number): void
+  move(
+    logicalSlideIndex: number,
+    targetLogicalSlideIndex: number,
+    position: 'before' | 'after'
+  ): void
   setSpeakerNote(pageIndex: number, source: string): Promise<boolean>
 }
 
@@ -53,7 +59,10 @@ export function useSlidesWorkspace({
   const [inspection, setInspection] = useState<SlideDeckInspection | null>(null)
   const [stage, setStage] = useState<SlidesWorkspaceModel['stage']>('idle')
   const [issue, setIssue] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
   const requestRef = useRef(0)
+  const actionRequestRef = useRef(0)
+  const actionBusyRef = useRef(false)
   const stateRef = useRef(state)
   stateRef.current = state
   const documentIdentity = `${state.workspace.rootPath}\u0000${state.workspace.mainFilePath}`
@@ -72,6 +81,9 @@ export function useSlidesWorkspace({
     setInspection(null)
     setIssue(null)
     setStage(enabled ? 'loading' : 'idle')
+    actionRequestRef.current += 1
+    actionBusyRef.current = false
+    setBusy(false)
   }, [documentIdentity, enabled])
 
   useEffect(() => {
@@ -100,13 +112,17 @@ export function useSlidesWorkspace({
   ])
 
   const applyAction = useCallback(async (action: SlideEditAction): Promise<boolean> => {
-    if (!documentIntelligence || !sourceCommands) return false
+    if (!documentIntelligence || !sourceCommands || actionBusyRef.current) return false
     const captured = stateRef.current
     const filePath = captured.workspace.mainFilePath
     const source = captured.workspace.files[filePath]?.contents
     if (!filePath || source === undefined) return false
     const sourceRevision = captured.workspace.sourceRevision
     const capturedWorkspace = createWorkspaceProviderInput(captured.workspace)
+    const actionRequest = ++actionRequestRef.current
+    actionBusyRef.current = true
+    setBusy(true)
+    setIssue(null)
     try {
       const plan = await documentIntelligence.prepareSlideEdit({
         workspace: capturedWorkspace,
@@ -142,6 +158,11 @@ export function useSlidesWorkspace({
     } catch (error) {
       setIssue(error instanceof Error ? error.message : String(error))
       return false
+    } finally {
+      if (actionRequestRef.current === actionRequest) {
+        actionBusyRef.current = false
+        setBusy(false)
+      }
     }
   }, [documentIntelligence, sourceCommands])
   const actions = useMemo<SlidesWorkspaceActions | undefined>(() => {
@@ -149,14 +170,22 @@ export function useSlidesWorkspace({
       return undefined
     }
     return {
-      insert: (kind, afterLogicalSlideIndex) => { void applyAction({
-        kind: 'insert', insertionKind: kind, afterLogicalSlideIndex
-      }) },
+      insert: (kind, afterLogicalSlideIndex) => {
+        void applyAction({ kind: 'insert', insertionKind: kind, afterLogicalSlideIndex })
+      },
       duplicate: (logicalSlideIndex) => {
         void applyAction({ kind: 'duplicate', logicalSlideIndex })
       },
       delete: (logicalSlideIndex) => {
         void applyAction({ kind: 'delete', logicalSlideIndex })
+      },
+      move: (logicalSlideIndex, targetLogicalSlideIndex, position) => {
+        void applyAction({
+          kind: 'move',
+          logicalSlideIndex,
+          targetLogicalSlideIndex,
+          position
+        })
       },
       setSpeakerNote: (pageIndex, source) => applyAction({
         kind: 'setSpeakerNote',
@@ -166,5 +195,5 @@ export function useSlidesWorkspace({
     }
   }, [applyAction, documentIntelligence, inspection?.kind, sourceCommands])
 
-  return { navigation, inspection, stage, issue, ...(actions ? { actions } : {}) }
+  return { navigation, inspection, stage, issue, busy, ...(actions ? { actions } : {}) }
 }

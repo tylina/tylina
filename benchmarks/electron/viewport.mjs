@@ -163,6 +163,9 @@ async function measureSlidesMode(
       `${fixtureId ?? 'fixture'}-slides-mode.png`
     )
   }
+  if (fixtureId === 'touying') {
+    await verifySlideReorderAndUndo(client)
+  }
   await toggleSlidesMode(client)
   await waitForCdpValue(
     client,
@@ -174,6 +177,141 @@ async function measureSlidesMode(
     slidesModePageVisible: currentPageVisible,
     ...arrowNavigation
   }
+}
+
+async function verifySlideReorderAndUndo(client) {
+  const initial = await waitForCdpValue(
+    client,
+    `(() => {
+      const detail = window.__tylinaBenchmark.events.at(-1)?.detail
+      const thumbnails = [...document.querySelectorAll(
+        '.slidesSidebarThumbnail[data-movable="true"]'
+      )]
+      const distinct = thumbnails.filter((thumbnail, index) =>
+        thumbnails.findIndex((candidate) =>
+          candidate.dataset.logicalSlideIndex ===
+            thumbnail.dataset.logicalSlideIndex
+        ) === index
+      )
+      if (!detail || distinct.length < 2) return null
+      const bounds = distinct[0].getBoundingClientRect()
+      return {
+        baseRevision: detail.sourceRevision,
+        firstTitle: distinct[0].querySelector(
+          '.slidesSidebarThumbnailTitle'
+        )?.textContent?.trim() ?? '',
+        secondTitle: distinct[1].querySelector(
+          '.slidesSidebarThumbnailTitle'
+        )?.textContent?.trim() ?? '',
+        x: bounds.left + bounds.width / 2,
+        y: bounds.top + bounds.height / 2
+      }
+    })()`,
+    { timeoutMs: 5_000, description: 'two provider-owned slides for reorder' }
+  )
+  await client.send('Input.dispatchMouseEvent', {
+    type: 'mousePressed',
+    x: initial.x,
+    y: initial.y,
+    button: 'right',
+    buttons: 2,
+    clickCount: 1
+  })
+  await client.send('Input.dispatchMouseEvent', {
+    type: 'mouseReleased',
+    x: initial.x,
+    y: initial.y,
+    button: 'right',
+    buttons: 0,
+    clickCount: 1
+  })
+  const moveButton = await waitForCdpValue(
+    client,
+    `(() => {
+      const button = document.querySelector(
+        '.slidesSidebarContextMenu button[data-action="move-later"]'
+      )
+      if (!(button instanceof HTMLButtonElement) || button.disabled) return null
+      const bounds = button.getBoundingClientRect()
+      return {
+        x: bounds.left + bounds.width / 2,
+        y: bounds.top + bounds.height / 2
+      }
+    })()`,
+    { timeoutMs: 3_000, description: 'enabled move-later slide action' }
+  )
+  await client.send('Input.dispatchMouseEvent', {
+    type: 'mousePressed',
+    x: moveButton.x,
+    y: moveButton.y,
+    button: 'left',
+    buttons: 1,
+    clickCount: 1
+  })
+  await client.send('Input.dispatchMouseEvent', {
+    type: 'mouseReleased',
+    x: moveButton.x,
+    y: moveButton.y,
+    button: 'left',
+    buttons: 0,
+    clickCount: 1
+  })
+  await waitForSlideOrder(client, {
+    revision: initial.baseRevision + 1,
+    firstTitle: initial.secondTitle,
+    secondTitle: initial.firstTitle,
+    description: 'slide reorder to compile and update thumbnails'
+  })
+  await evaluateCdp(client, `(() => {
+    const input = document.querySelector(
+      'textarea[data-testid="document-input-bridge"]'
+    )
+    if (input instanceof HTMLTextAreaElement) input.focus({ preventScroll: true })
+  })()`)
+  await dispatchKey(client, {
+    key: 'z',
+    code: 'KeyZ',
+    windowsVirtualKeyCode: 90,
+    modifiers: process.platform === 'darwin' ? 4 : 2
+  })
+  await waitForSlideOrder(client, {
+    revision: initial.baseRevision + 2,
+    firstTitle: initial.firstTitle,
+    secondTitle: initial.secondTitle,
+    description: 'slide reorder Undo to restore the original deck'
+  })
+}
+
+function waitForSlideOrder(
+  client,
+  { revision, firstTitle, secondTitle, description }
+) {
+  return waitForCdpValue(
+    client,
+    `(() => {
+      const detail = window.__tylinaBenchmark.events.at(-1)?.detail
+      const thumbnails = [...document.querySelectorAll(
+        '.slidesSidebarThumbnail[data-movable="true"]'
+      )]
+      const distinct = thumbnails.filter((thumbnail, index) =>
+        thumbnails.findIndex((candidate) =>
+          candidate.dataset.logicalSlideIndex ===
+            thumbnail.dataset.logicalSlideIndex
+        ) === index
+      )
+      const titles = distinct.map((thumbnail) =>
+        thumbnail.querySelector('.slidesSidebarThumbnailTitle')
+          ?.textContent?.trim() ?? ''
+      )
+      return detail?.sourceRevision === ${revision} &&
+        detail.compileStatus === 'success' &&
+        detail.previewSourceRevision === detail.sourceRevision +
+          (detail.compileInputVariant === 'canonical' ? 0 : 1) &&
+        titles[0] === ${JSON.stringify(firstTitle)} &&
+        titles[1] === ${JSON.stringify(secondTitle)}
+    })()`,
+    { timeoutMs: 20_000, description }
+  )
 }
 
 async function verifySlidesWorkspace(client, { fixtureId, pageCount }) {

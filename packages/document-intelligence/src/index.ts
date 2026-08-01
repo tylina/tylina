@@ -234,6 +234,7 @@ export interface MermaidEditorInspection {
 
 export type SlideDeckKind = 'touying' | 'polylux' | 'generic'
 export type SlideInsertionKind = 'section' | 'heading' | 'slide'
+export type SlideMovePosition = 'before' | 'after'
 export type SlideEditAction =
   | {
       kind: 'insert'
@@ -242,6 +243,12 @@ export type SlideEditAction =
     }
   | { kind: 'duplicate'; logicalSlideIndex: number }
   | { kind: 'delete'; logicalSlideIndex: number }
+  | {
+      kind: 'move'
+      logicalSlideIndex: number
+      targetLogicalSlideIndex: number
+      position: SlideMovePosition
+    }
   | { kind: 'setSpeakerNote'; pageIndex: number; source: string }
 
 export interface SlidePageInspection {
