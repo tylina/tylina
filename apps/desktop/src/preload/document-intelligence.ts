@@ -90,6 +90,12 @@ export function createDocumentIntelligencePreloadApi(
     inspectSlideDeck(request) {
       return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.inspectSlideDeck, request)
     },
+    discoverSlideConstructors(request) {
+      return ipcRenderer.invoke(
+        DOCUMENT_INTELLIGENCE_CHANNELS.discoverSlideConstructors,
+        request
+      )
+    },
     prepareSlideEdit(request) {
       return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.prepareSlideEdit, request)
     },

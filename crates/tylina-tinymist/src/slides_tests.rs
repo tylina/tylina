@@ -35,6 +35,14 @@ Beta], 3)
     assert_eq!(inspection.logical_slides.len(), 3, "{inspection:#?}");
     assert_eq!(inspection.pages.len(), 3);
     assert_eq!(
+        inspection.logical_slides[0].outline_kind,
+        SlideOutlineKind::Section
+    );
+    assert_eq!(
+        inspection.logical_slides[1].outline_kind,
+        SlideOutlineKind::Slide
+    );
+    assert_eq!(
         inspection.logical_slides[1].title.as_deref(),
         Some("First slide")
     );
@@ -66,6 +74,10 @@ fn finds_reorderable_owners_in_the_real_touying_performance_deck() {
         .filter(|slide| slide.range.is_some())
         .collect::<Vec<_>>();
     assert!(owned.len() >= 2, "{inspection:#?}");
+    assert!(
+        inspection.logical_slides[0].range.is_some(),
+        "{inspection:#?}"
+    );
 
     let first_slide = inspection
         .logical_slides
@@ -99,6 +111,43 @@ fn finds_reorderable_owners_in_the_real_touying_performance_deck() {
     let moved_first = titles.iter().position(|title| *title == "Slide 1").unwrap();
     let moved_second = titles.iter().position(|title| *title == "Slide 2").unwrap();
     assert!(moved_second < moved_first, "{titles:#?}");
+}
+
+#[test]
+fn discovers_a_custom_constructor_at_real_touying_insertion_boundaries() {
+    let source = include_str!("../../../apps/desktop/tests/fixtures/performance/touying.typ");
+    let snapshot = compile(source);
+    let inspection = snapshot
+        .inspect_slide_deck(MAIN_FILE)
+        .expect("real Touying deck inspection");
+    let candidate = SlideConstructorCandidate {
+        label: "canvas".to_owned(),
+        insert_text: "canvas(${1:})".to_owned(),
+        insert_text_format: SlideConstructorTextFormat::Snippet,
+    };
+    let indices = [
+        0,
+        inspection.logical_slides.len() / 2,
+        inspection.logical_slides.len() - 1,
+    ];
+
+    for index in indices {
+        let constructors = discover_slide_constructors(
+            MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source),
+            MAIN_FILE,
+            std::slice::from_ref(&candidate),
+            Some(index),
+        )
+        .expect("real Touying constructor discovery");
+        assert_eq!(
+            constructors
+                .iter()
+                .map(|constructor| constructor.label.as_str())
+                .collect::<Vec<_>>(),
+            vec!["canvas"],
+            "insertion boundary {index}: {constructors:#?}"
+        );
+    }
 }
 
 #[test]
@@ -456,6 +505,142 @@ fn edits_and_adds_touying_speaker_notes_without_matching_note_text() {
             .pages
             .iter()
             .any(|page| page.speaker_note.as_deref() == Some("New note."))
+    );
+}
+
+#[test]
+fn discovers_custom_slide_constructors_by_compiled_effect_not_by_name() {
+    let source = r#"
+#set page(width: 320pt, height: 180pt, margin: 20pt)
+#let frame(body, logical) = [
+  #metadata((kind: "touying-new-slide")) <touying-metadata>
+  #metadata((t: "NewSlide")) <pdfpc>
+  #metadata((t: "Idx", v: logical - 1)) <pdfpc>
+  #metadata((t: "LogicalSlide", v: logical)) <pdfpc>
+  #body
+  #pagebreak()
+]
+#let canvas(body) = frame(body, 2)
+#let fake-slide(body) = block(body)
+
+#frame([== Existing slide], 1)
+#frame([== Later slide], 3)
+"#;
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let candidates = vec![
+        SlideConstructorCandidate {
+            label: "canvas.bracket".to_owned(),
+            insert_text: "canvas[${}]".to_owned(),
+            insert_text_format: SlideConstructorTextFormat::Snippet,
+        },
+        SlideConstructorCandidate {
+            label: "fake-slide.bracket".to_owned(),
+            insert_text: "fake-slide[${}]".to_owned(),
+            insert_text_format: SlideConstructorTextFormat::Snippet,
+        },
+        SlideConstructorCandidate {
+            label: "canvas".to_owned(),
+            insert_text: "canvas(${})".to_owned(),
+            insert_text_format: SlideConstructorTextFormat::Snippet,
+        },
+        SlideConstructorCandidate {
+            label: "canvas.bracket".to_owned(),
+            insert_text: "canvas[body]".to_owned(),
+            insert_text_format: SlideConstructorTextFormat::PlainText,
+        },
+    ];
+
+    let constructors = discover_slide_constructors(workspace, MAIN_FILE, &candidates, Some(0))
+        .expect("semantic constructor discovery should run");
+
+    assert_eq!(constructors.len(), 1, "{constructors:#?}");
+    let constructor = &constructors[0];
+    assert_eq!(constructor.label, "canvas");
+    assert_eq!(constructor.source, "#canvas[Write here]");
+    assert_eq!(
+        &constructor.source[constructor.selection_start_offset..constructor.selection_end_offset],
+        "Write here"
+    );
+
+    let snapshot = compile(source);
+    let before = snapshot
+        .inspect_slide_deck(MAIN_FILE)
+        .expect("base inspection");
+    let plan = snapshot
+        .prepare_slide_edit(
+            MAIN_FILE,
+            &SlideEditAction::InsertConstructor {
+                constructor: constructor.clone(),
+                after_logical_slide_index: Some(0),
+            },
+        )
+        .expect("custom insertion planning")
+        .expect("validated custom constructor insertion");
+    let edited_source = apply_plan(source, &plan);
+    assert!(
+        edited_source.contains("#canvas[Write here]\n\n#frame([== Later slide]"),
+        "{edited_source}"
+    );
+    let after = compile(&edited_source)
+        .inspect_slide_deck(MAIN_FILE)
+        .expect("custom insertion should compile");
+    assert_eq!(after.logical_slides.len(), before.logical_slides.len() + 1);
+}
+
+#[test]
+fn discovers_a_constructor_among_invalid_and_non_slide_function_completions() {
+    let source = r#"
+#set page(width: 320pt, height: 180pt, margin: 20pt)
+#let frame(body, logical) = [
+  #metadata((kind: "touying-new-slide")) <touying-metadata>
+  #metadata((t: "NewSlide")) <pdfpc>
+  #metadata((t: "Idx", v: logical - 1)) <pdfpc>
+  #metadata((t: "LogicalSlide", v: logical)) <pdfpc>
+  #body
+  #pagebreak()
+]
+#let canvas(body) = frame(body, 2)
+
+#frame([== Existing slide], 1)
+#frame([== Later slide], 3)
+"#;
+    let labels = [
+        "block",
+        "box",
+        "missing-one",
+        "rect",
+        "quote",
+        "strong",
+        "canvas",
+        "emph",
+        "hide",
+        "missing-two",
+        "text",
+        "missing-three",
+    ];
+    let candidates = labels
+        .into_iter()
+        .map(|label| SlideConstructorCandidate {
+            label: label.to_owned(),
+            insert_text: format!("{label}(${{1:}})"),
+            insert_text_format: SlideConstructorTextFormat::Snippet,
+        })
+        .collect::<Vec<_>>();
+
+    let constructors = discover_slide_constructors(
+        MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source),
+        MAIN_FILE,
+        &candidates,
+        Some(0),
+    )
+    .expect("mixed semantic constructor discovery should run");
+
+    assert_eq!(
+        constructors
+            .iter()
+            .map(|constructor| constructor.label.as_str())
+            .collect::<Vec<_>>(),
+        vec!["canvas"]
     );
 }
 

@@ -2,7 +2,11 @@ use std::ops::Range;
 
 use crate::{SourceCommandEdit, SourceCommandPlan, SourceMappingError};
 
-use super::{SlideDeckInspection, SlideDeckKind, SlideInsertionKind, SlideMovePosition};
+use super::constructors::validate_slide_constructor_insertion;
+use super::{
+    SlideConstructorInsertion, SlideDeckInspection, SlideDeckKind, SlideInsertionKind,
+    SlideMovePosition,
+};
 
 pub(super) fn prepare_slide_insertion(
     source: &str,
@@ -13,6 +17,43 @@ pub(super) fn prepare_slide_insertion(
     if !inspection.insertions.contains(&insertion_kind) {
         return Ok(None);
     }
+    let (template, selection_in_template) = slide_insertion_template(insertion_kind);
+    prepare_insertion_source(
+        source,
+        inspection,
+        template,
+        selection_in_template,
+        after_logical_slide_index,
+    )
+}
+
+pub(super) fn prepare_slide_custom_insertion(
+    source: &str,
+    inspection: &SlideDeckInspection,
+    constructor: &SlideConstructorInsertion,
+    after_logical_slide_index: Option<usize>,
+) -> Result<Option<SourceCommandPlan>, SourceMappingError> {
+    if inspection.kind == SlideDeckKind::Generic
+        || !validate_slide_constructor_insertion(constructor)
+    {
+        return Ok(None);
+    }
+    prepare_insertion_source(
+        source,
+        inspection,
+        &constructor.source,
+        constructor.selection_start_offset..constructor.selection_end_offset,
+        after_logical_slide_index,
+    )
+}
+
+fn prepare_insertion_source(
+    source: &str,
+    inspection: &SlideDeckInspection,
+    insertion_source: &str,
+    selection_in_source: Range<usize>,
+    after_logical_slide_index: Option<usize>,
+) -> Result<Option<SourceCommandPlan>, SourceMappingError> {
     let insertion_offset = match after_logical_slide_index {
         Some(index) => inspection
             .logical_slides
@@ -29,11 +70,16 @@ pub(super) fn prepare_slide_insertion(
     let Some(insertion_offset) = insertion_offset.filter(|offset| *offset <= source.len()) else {
         return Ok(None);
     };
-    let (template, selection_in_template) = slide_insertion_template(insertion_kind);
+    if selection_in_source.start > selection_in_source.end
+        || selection_in_source.end > insertion_source.len()
+    {
+        return Ok(None);
+    }
     let prefix = source_insertion_prefix(source, insertion_offset);
-    let replacement = format!("{prefix}{template}");
-    let selection_start_offset = insertion_offset + prefix.len() + selection_in_template.start;
-    let selection_end_offset = insertion_offset + prefix.len() + selection_in_template.end;
+    let suffix = source_insertion_suffix(source, insertion_offset, insertion_source);
+    let replacement = format!("{prefix}{insertion_source}{suffix}");
+    let selection_start_offset = insertion_offset + prefix.len() + selection_in_source.start;
+    let selection_end_offset = insertion_offset + prefix.len() + selection_in_source.end;
     Ok(Some(SourceCommandPlan {
         edits: vec![SourceCommandEdit {
             start_offset: insertion_offset,
@@ -242,7 +288,9 @@ pub(super) fn prepare_speaker_note_edit(
     }
     let prefix = source_insertion_prefix(source, insertion_offset);
     let opening = "#speaker-note(subslide: none)[";
-    let replacement = format!("{prefix}{opening}{note_source}]");
+    let inserted = format!("{opening}{note_source}]");
+    let suffix = source_insertion_suffix(source, insertion_offset, &inserted);
+    let replacement = format!("{prefix}{inserted}{suffix}");
     let selection_start_offset = insertion_offset + prefix.len() + opening.len();
     Ok(Some(SourceCommandPlan {
         edits: vec![SourceCommandEdit {
@@ -256,13 +304,44 @@ pub(super) fn prepare_speaker_note_edit(
 }
 
 fn source_insertion_prefix(source: &str, offset: usize) -> &'static str {
-    if offset == 0 || source[..offset].ends_with("\n\n") {
-        ""
-    } else if source[..offset].ends_with('\n') {
-        "\n"
-    } else {
-        "\n\n"
+    if offset == 0 {
+        return "";
     }
+    source_boundary_separator(&source[..offset], "")
+}
+
+fn source_insertion_suffix(source: &str, offset: usize, inserted: &str) -> &'static str {
+    if offset == source.len() {
+        return "";
+    }
+    source_boundary_separator(inserted, &source[offset..])
+}
+
+fn source_boundary_separator(left: &str, right: &str) -> &'static str {
+    match trailing_newline_count(left) + leading_newline_count(right) {
+        0 => "\n\n",
+        1 => "\n",
+        _ => "",
+    }
+}
+
+fn trailing_newline_count(value: &str) -> usize {
+    value
+        .chars()
+        .rev()
+        .take_while(|character| matches!(character, '\n' | '\r'))
+        .filter(|character| *character == '\n')
+        .take(2)
+        .count()
+}
+
+fn leading_newline_count(value: &str) -> usize {
+    value
+        .chars()
+        .take_while(|character| matches!(character, '\n' | '\r'))
+        .filter(|character| *character == '\n')
+        .take(2)
+        .count()
 }
 
 fn slide_insertion_template(kind: SlideInsertionKind) -> (&'static str, Range<usize>) {

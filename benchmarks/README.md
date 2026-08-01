@@ -89,6 +89,11 @@ state, rather than treating a DOM mutation as proof that an edit succeeded.
 - the Touying Slides smoke opens the real thumbnail context menu, moves one provider-owned
   logical slide, waits for canonical compile and thumbnail-order convergence, then uses
   Undo and requires the original source-backed order to return;
+- the same smoke opens the new-slide menu synchronously, waits for a document-defined
+  custom constructor to pass LSP discovery and real compile probing, inserts one physical
+  page, then uses Undo and requires the original page count to return;
+- the Touying smoke records renderer heap and process-tree RSS before Slides Mode, after opening,
+  after structure actions, and after exit so thumbnail, LSP, sidecar, and SVG retention are visible;
 - pointer cleanup happens after the measured action and its sidecar samples are discarded.
 
 The CDP IME scenario exercises Chromium's real composition event boundary and Tylina's

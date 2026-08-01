@@ -4,6 +4,7 @@ import { SKILLS_EN } from './locale-skills'
 import { THEOREM_EN } from './locale-theorem'
 import { SOURCE_LENS_EN } from './locale-source-lens'
 import { EDITING_EN } from './locale-editing'
+import { SLIDES_EN } from './locale-slides'
 
 export type LocalePreference = 'system' | 'en' | 'zh-CN'
 export type AppLocale = 'en' | 'zh-CN'
@@ -79,36 +80,7 @@ const en = {
   'externalEdit.removing': 'Removing changed blocks…',
   'externalEdit.adding': 'Adding changed blocks…',
   'externalEdit.typing': 'Typing new content…',
-  'slides.enterPresenter': 'Present from this slide',
-  'slides.exit': 'Exit Slides Mode',
-  'slides.outline': 'Slides',
-  'slides.analyzing': 'Analyzing slides…',
-  'slides.noPages': 'No slides found',
-  'slides.add': 'New slide',
-  'slides.addUnavailable': 'This document does not expose a safe slide insertion yet',
-  'slides.pageCount': '{current} of {total}',
-  'slides.zeroPages': '0 slides',
-  'slides.thumbnail': 'Slide {number}',
-  'slides.thumbnailWithTitle': 'Slide {number}: {title}',
-  'slides.untitled': 'Slide {number}',
-  'slides.insert.section': 'New section',
-  'slides.insert.heading': 'New titled slide',
-  'slides.insert.slide': 'New slide',
-  'slides.context.new': 'New slide after this',
-  'slides.context.duplicate': 'Duplicate slide',
-  'slides.context.moveEarlier': 'Move slide earlier',
-  'slides.context.moveLater': 'Move slide later',
-  'slides.context.delete': 'Delete slide',
-  'slides.notes.title': 'Speaker notes',
-  'slides.notes.add': 'Add notes',
-  'slides.notes.hide': 'Hide speaker notes',
-  'slides.notes.show': 'Show speaker notes',
-  'slides.notes.resize': 'Resize speaker notes',
-  'slides.notes.editor': 'Speaker notes source',
-  'slides.notes.placeholder': 'Add notes for this slide…',
-  'slides.notes.shortcut': '⌘/Ctrl + Enter to save · Esc to cancel',
-  'slides.notes.saving': 'Saving…',
-  'slides.notes.readOnly': 'This note can be viewed here; use the source lens to edit its complex structure.',
+  ...SLIDES_EN,
   'menu.preambleArea': 'Toggle Preamble Area',
   'menu.appearance': 'Appearance',
   'menu.language': 'Language',

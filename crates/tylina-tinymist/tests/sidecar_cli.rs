@@ -205,5 +205,7 @@ mod page_summary;
 mod rendered_mapping;
 #[path = "sidecar_cli/serve.rs"]
 mod serve;
+#[path = "sidecar_cli/slides.rs"]
+mod slides;
 #[path = "sidecar_cli/table.rs"]
 mod table;

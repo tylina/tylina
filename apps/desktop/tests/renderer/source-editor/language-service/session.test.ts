@@ -8,7 +8,10 @@ import type {
 } from '../../../../src/shared/source-editor-language-service'
 import { createSourceEditorTextDocumentChange } from '../../../../src/renderer/src/source-editor/language-service/bridge'
 import { createSourceEditorLanguageServiceSession } from '../../../../src/renderer/src/source-editor/language-service/session'
-import { createSourceEditorDocument } from '../../../../src/renderer/src/source-editor/model'
+import {
+  createSourceEditorDocument,
+  createSourceEditorUri
+} from '../../../../src/renderer/src/source-editor/model'
 
 describe('source editor language service session', () => {
   test('initializes once before syncing source editor documents through IPC', async () => {
@@ -112,6 +115,109 @@ describe('source editor language service session', () => {
     })
 
     expect(session.supportsCompletionItemResolve()).toBe(true)
+  })
+
+  test('requests completion from an isolated document and closes only that document', async () => {
+    const api = createLanguageServiceApi()
+    vi.mocked(api.request).mockImplementation(async (message) => {
+      if (message.method === 'initialize') return { capabilities: {} }
+      if (message.method === 'textDocument/completion') {
+        return [{ label: 'canvas.bracket', kind: 3 }]
+      }
+      return null
+    })
+    const workspace = createWorkspaceState({
+      rootPath: '/untitled',
+      mainFilePath: '/untitled/main.typ',
+      files: {
+        '/untitled/main.typ': '#let canvas(body) = body\n'
+      }
+    })
+    const filePath = '/untitled/.tylina-slide-completion.typ'
+    const text = `${workspace.files[workspace.mainFilePath].contents}\n#none`
+    const document = {
+      filePath,
+      uri: createSourceEditorUri({ workspace, filePath }),
+      languageId: 'typst',
+      version: workspace.sourceRevision + 1,
+      text
+    }
+    const session = createSourceEditorLanguageServiceSession({ api })
+
+    const response = await session.requestEphemeralCompletion<unknown[]>({
+      workspace,
+      document,
+      offset: text.length - 'none'.length,
+      context: { triggerKind: 2, triggerCharacter: '#' }
+    })
+
+    expect(response).toEqual([{ label: 'canvas.bracket', kind: 3 }])
+    const completionRequest = vi.mocked(api.request).mock.calls
+      .map(([message]) => message)
+      .find((message) => message.method === 'textDocument/completion')
+    expect(completionRequest).toMatchObject({
+      params: {
+        textDocument: { uri: 'untitled:///.tylina-slide-completion.typ' },
+        position: { line: 2, character: 1 },
+        context: { triggerKind: 2, triggerCharacter: '#' }
+      }
+    })
+    expect(vi.mocked(api.notify).mock.calls.map(([message]) => message.method)).toEqual([
+      'initialized',
+      'textDocument/didOpen',
+      'textDocument/didOpen',
+      'textDocument/didClose'
+    ])
+    expect(vi.mocked(api.notify).mock.calls.at(-1)?.[0]).toMatchObject({
+      params: { textDocument: { uri: 'untitled:///.tylina-slide-completion.typ' } }
+    })
+  })
+
+  test('serializes completion probes that reuse an ephemeral document URI', async () => {
+    const api = createLanguageServiceApi()
+    const firstCompletion = createDeferred<unknown>()
+    let completionRequests = 0
+    vi.mocked(api.request).mockImplementation(async (message) => {
+      if (message.method === 'initialize') return { capabilities: {} }
+      if (message.method !== 'textDocument/completion') return null
+      completionRequests += 1
+      return completionRequests === 1 ? firstCompletion.promise : [{ label: 'second' }]
+    })
+    const workspace = createWorkspaceState({
+      rootPath: '/untitled',
+      mainFilePath: '/untitled/main.typ',
+      files: { '/untitled/main.typ': '#let canvas(body) = body\n' }
+    })
+    const filePath = '/untitled/.tylina-slide-completion.typ'
+    const document = {
+      filePath,
+      uri: createSourceEditorUri({ workspace, filePath }),
+      languageId: 'typst',
+      version: 1,
+      text: '#none'
+    }
+    const session = createSourceEditorLanguageServiceSession({ api })
+
+    const first = session.requestEphemeralCompletion({
+      workspace,
+      document,
+      offset: 1
+    })
+    await vi.waitFor(() => expect(completionRequests).toBe(1))
+    const second = session.requestEphemeralCompletion<unknown[]>({
+      workspace,
+      document: { ...document, version: 2, text: '#page' },
+      offset: 1
+    })
+    await Promise.resolve()
+    expect(completionRequests).toBe(1)
+
+    firstCompletion.resolve([{ label: 'first' }])
+    await expect(first).resolves.toEqual([{ label: 'first' }])
+    await expect(second).resolves.toEqual([{ label: 'second' }])
+    expect(completionRequests).toBe(2)
+    expect(vi.mocked(api.notify).mock.calls
+      .filter(([message]) => message.method === 'textDocument/didClose')).toHaveLength(2)
   })
 
   test('syncs imported workspace Typst files alongside the active source document', async () => {

@@ -22,6 +22,12 @@ interface NoteResizeGesture {
   startHeight: number
 }
 
+interface SpeakerNoteDraft {
+  source: string
+  savedSource: string
+  creating: boolean
+}
+
 export function SlidesSpeakerNotes({
   model
 }: {
@@ -32,10 +38,15 @@ export function SlidesSpeakerNotes({
   const page = model.inspection?.pages.find(
     (candidate) => candidate.pageIndex === currentPage?.pageIndex
   )
+  const logicalSlide = page
+    ? model.inspection?.logicalSlides[page.logicalSlideIndex]
+    : undefined
   const supported = model.inspection?.supportsSpeakerNotes === true
   const hasNote = page?.speakerNote !== undefined
   const noteSource = page?.speakerNoteSource ?? ''
   const canEditExisting = Boolean(page?.speakerNoteRange && page.speakerNoteSource !== undefined)
+  const canCreate = Boolean(!hasNote && logicalSlide?.range && model.actions)
+  const draftKey = speakerNoteDraftKey(page?.speakerNoteRange ?? logicalSlide?.range, hasNote)
   const [expanded, setExpanded] = useState(hasNote)
   const [creating, setCreating] = useState(false)
   const [draft, setDraft] = useState(noteSource)
@@ -43,19 +54,32 @@ export function SlidesSpeakerNotes({
   const [saving, setSaving] = useState(false)
   const [height, setHeight] = useState(142)
   const resizeRef = useRef<NoteResizeGesture | null>(null)
+  const draftsRef = useRef(new Map<string, SpeakerNoteDraft>())
+  const activeDraftKeyRef = useRef(draftKey)
+  activeDraftKeyRef.current = draftKey
 
   useEffect(() => {
-    setExpanded(hasNote)
-    setCreating(false)
-    setDraft(noteSource)
-    setSavedSource(noteSource)
+    const retained = draftKey ? draftsRef.current.get(draftKey) : undefined
+    if (retained && retained.savedSource === noteSource) {
+      setExpanded(true)
+      setCreating(retained.creating)
+      setDraft(retained.source)
+      setSavedSource(retained.savedSource)
+    } else {
+      if (draftKey) draftsRef.current.delete(draftKey)
+      setExpanded(hasNote)
+      setCreating(false)
+      setDraft(noteSource)
+      setSavedSource(noteSource)
+    }
     setSaving(false)
-  }, [page?.pageIndex, noteSource, hasNote])
+  }, [draftKey, hasNote, noteSource, page?.pageIndex])
 
   if (!supported || !page) return null
   const editable = creating || canEditExisting
   const dirty = editable && draft !== savedSource
   const cancelDraft = (): void => {
+    if (draftKey) draftsRef.current.delete(draftKey)
     setDraft(savedSource)
     if (creating && !hasNote) {
       setCreating(false)
@@ -64,11 +88,15 @@ export function SlidesSpeakerNotes({
   }
   const saveDraft = async (): Promise<void> => {
     if (!model.actions || model.busy || saving || !editable || !dirty) return
+    const savedDraftKey = draftKey
+    const savedDraft = draft
     setSaving(true)
-    const applied = await model.actions.setSpeakerNote(page.pageIndex, draft)
+    const applied = await model.actions.setSpeakerNote(page.pageIndex, savedDraft)
+    if (applied && savedDraftKey) draftsRef.current.delete(savedDraftKey)
+    if (activeDraftKeyRef.current !== savedDraftKey) return
     setSaving(false)
     if (applied) {
-      setSavedSource(draft)
+      setSavedSource(savedDraft)
       setCreating(false)
     }
   }
@@ -94,13 +122,25 @@ export function SlidesSpeakerNotes({
   const handleResizeMove = (event: PointerEvent<HTMLDivElement>): void => {
     const gesture = resizeRef.current
     if (!gesture || gesture.pointerId !== event.pointerId) return
-    setHeight(Math.max(104, Math.min(window.innerHeight * 0.42,
-      gesture.startHeight + gesture.startY - event.clientY)))
+    setHeight(clampSpeakerNoteHeight(gesture.startHeight + gesture.startY - event.clientY))
   }
   const finishResize = (event: PointerEvent<HTMLDivElement>): void => {
     if (resizeRef.current?.pointerId !== event.pointerId) return
     resizeRef.current = null
-    event.currentTarget.releasePointerCapture(event.pointerId)
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId)
+    }
+  }
+  const handleResizeKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
+    let nextHeight: number | null = null
+    const step = event.shiftKey ? 24 : 8
+    if (event.key === 'ArrowUp') nextHeight = height + step
+    if (event.key === 'ArrowDown') nextHeight = height - step
+    if (event.key === 'Home') nextHeight = 104
+    if (event.key === 'End') nextHeight = window.innerHeight * 0.42
+    if (nextHeight === null) return
+    event.preventDefault()
+    setHeight(clampSpeakerNoteHeight(nextHeight))
   }
 
   return (
@@ -113,12 +153,18 @@ export function SlidesSpeakerNotes({
       {expanded ? (
         <div
           aria-label={t('slides.notes.resize')}
+          aria-orientation="horizontal"
+          aria-valuemax={Math.round(window.innerHeight * 0.42)}
+          aria-valuemin={104}
+          aria-valuenow={Math.round(height)}
           className="slidesSpeakerNotesResizeHandle"
+          onKeyDown={handleResizeKeyDown}
           onPointerCancel={finishResize}
           onPointerDown={handleResizeStart}
           onPointerMove={handleResizeMove}
           onPointerUp={finishResize}
           role="separator"
+          tabIndex={0}
         />
       ) : null}
       <header className="slidesSpeakerNotesHeader">
@@ -129,12 +175,19 @@ export function SlidesSpeakerNotes({
         <span className="slidesSpeakerNotesActions">
           {!hasNote && !creating ? (
             <button
-              disabled={!model.actions || model.busy}
+              disabled={!canCreate || model.busy}
               onClick={() => {
                 setCreating(true)
                 setExpanded(true)
                 setDraft('')
                 setSavedSource('')
+                if (draftKey) {
+                  draftsRef.current.set(draftKey, {
+                    source: '',
+                    savedSource: '',
+                    creating: true
+                  })
+                }
               }}
               type="button"
             >
@@ -162,7 +215,13 @@ export function SlidesSpeakerNotes({
             <textarea
               aria-label={t('slides.notes.editor')}
               autoFocus={creating}
-              onChange={(event) => setDraft(event.currentTarget.value)}
+              onChange={(event) => {
+                const source = event.currentTarget.value
+                setDraft(source)
+                if (draftKey) {
+                  draftsRef.current.set(draftKey, { source, savedSource, creating })
+                }
+              }}
               onKeyDown={handleEditorKeyDown}
               placeholder={t('slides.notes.placeholder')}
               readOnly={model.busy}
@@ -197,4 +256,17 @@ export function SlidesSpeakerNotes({
       ) : null}
     </section>
   )
+}
+
+function speakerNoteDraftKey(
+  range: { filePath: string; start: { offset: number }; end: { offset: number } } | undefined,
+  hasNote: boolean
+): string | null {
+  if (!range) return null
+  return `${hasNote ? 'note' : 'slide'}\u0000${range.filePath}\u0000` +
+    `${range.start.offset}\u0000${range.end.offset}`
+}
+
+function clampSpeakerNoteHeight(height: number): number {
+  return Math.max(104, Math.min(window.innerHeight * 0.42, height))
 }

@@ -1,5 +1,6 @@
 #import "@preview/touying:0.7.3": *
 #import themes.simple: *
+#let canvas(body) = slide(body)
 
 #show: simple-theme.with(
   aspect-ratio: "16-9",

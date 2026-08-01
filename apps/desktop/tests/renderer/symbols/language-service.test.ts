@@ -183,6 +183,7 @@ function createSession(response: unknown): SourceEditorLanguageServiceSession {
     client: {} as never,
     supportsCompletionItemResolve: () => false,
     syncDocument: vi.fn(),
+    requestEphemeralCompletion: vi.fn(),
     exportDocument: vi.fn(),
     executeSyncedCommand,
     requestSyncedDocumentSymbols: vi.fn(),

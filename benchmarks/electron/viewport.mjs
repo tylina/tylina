@@ -7,7 +7,7 @@ import { dispatchKey } from './source-interactions.mjs'
 export async function measureMultiPageViewport(
   client,
   sampleCount,
-  { fixtureId, screenshotDirectory } = {}
+  { fixtureId, onSlidesModeCheckpoint, screenshotDirectory } = {}
 ) {
   const pageCount = await evaluateCdp(
     client,
@@ -16,6 +16,7 @@ export async function measureMultiPageViewport(
   if (pageCount < 2) {
     const slidesMode = await measureSlidesMode(client, {
       fixtureId,
+      onSlidesModeCheckpoint,
       pageCount,
       screenshotDirectory
     })
@@ -78,6 +79,7 @@ export async function measureMultiPageViewport(
   }
   const slidesMode = await measureSlidesMode(client, {
     fixtureId,
+    onSlidesModeCheckpoint,
     pageCount,
     screenshotDirectory
   })
@@ -136,7 +138,7 @@ async function captureViewportScreenshot(client, directory, filename) {
 
 async function measureSlidesMode(
   client,
-  { fixtureId, pageCount, screenshotDirectory }
+  { fixtureId, onSlidesModeCheckpoint, pageCount, screenshotDirectory }
 ) {
   const startedAt = await evaluateCdp(client, 'performance.now()')
   await toggleSlidesMode(client)
@@ -156,6 +158,7 @@ async function measureSlidesMode(
   })()`)
   const arrowNavigation = await exerciseSlidesArrowNavigation(client, pageCount)
   const openedAt = await evaluateCdp(client, 'performance.now()')
+  await onSlidesModeCheckpoint?.('afterOpen')
   if (screenshotDirectory) {
     await captureViewportScreenshot(
       client,
@@ -163,19 +166,121 @@ async function measureSlidesMode(
       `${fixtureId ?? 'fixture'}-slides-mode.png`
     )
   }
+  const customConstructor = fixtureId === 'touying'
+    ? await verifyCustomSlideConstructorAndUndo(client)
+    : {}
   if (fixtureId === 'touying') {
     await verifySlideReorderAndUndo(client)
   }
+  await onSlidesModeCheckpoint?.('afterActions')
   await toggleSlidesMode(client)
   await waitForCdpValue(
     client,
     `document.querySelector('.documentSurface')?.dataset.slidesMode === 'false'`,
     { timeoutMs: 3_000, description: 'Slides Mode to close' }
   )
+  await onSlidesModeCheckpoint?.('afterExit')
   return {
     slidesModeOpenMs: openedAt - startedAt,
     slidesModePageVisible: currentPageVisible,
+    ...customConstructor,
     ...arrowNavigation
+  }
+}
+
+async function verifyCustomSlideConstructorAndUndo(client) {
+  const initial = await waitForCdpValue(
+    client,
+    `(() => {
+      const detail = window.__tylinaBenchmark.events.at(-1)?.detail
+      const add = document.querySelector('.slidesSidebarAdd')
+      const thumbnails = document.querySelectorAll(
+        '.slidesSidebarThumbnail[data-page-index]'
+      )
+      if (!detail || !(add instanceof HTMLButtonElement) || add.disabled) return null
+      return {
+        baseRevision: detail.sourceRevision,
+        pageCount: thumbnails.length
+      }
+    })()`,
+    { timeoutMs: 5_000, description: 'custom slide constructor entry point' }
+  )
+  const startedAt = await evaluateCdp(client, `(() => {
+    const add = document.querySelector('.slidesSidebarAdd')
+    if (!(add instanceof HTMLButtonElement)) throw new Error('Missing new-slide button')
+    const startedAt = performance.now()
+    add.click()
+    return startedAt
+  })()`)
+  await waitForCdpValue(
+    client,
+    `(() => {
+      const first = document.querySelector(
+        '.slidesSidebarInsertMenu button[role="menuitem"]:not(:disabled)'
+      )
+      return first instanceof HTMLButtonElement
+    })()`,
+    { timeoutMs: 1_000, description: 'immediate fixed new-slide actions' }
+  )
+  const readyAt = await waitForCdpValue(
+    client,
+    `(() => {
+      const button = [...document.querySelectorAll(
+        '.slidesSidebarInsertMenu button[role="menuitem"]'
+      )].find((candidate) => candidate.textContent?.trim() === 'canvas')
+      return button instanceof HTMLButtonElement && !button.disabled
+        ? performance.now()
+        : null
+    })()`,
+    { timeoutMs: 20_000, description: 'compiled custom slide constructor' }
+  )
+  await evaluateCdp(client, `(() => {
+    const button = [...document.querySelectorAll(
+      '.slidesSidebarInsertMenu button[role="menuitem"]'
+    )].find((candidate) => candidate.textContent?.trim() === 'canvas')
+    if (!(button instanceof HTMLButtonElement)) {
+      throw new Error('Missing compiled canvas constructor')
+    }
+    button.click()
+  })()`)
+  await waitForCdpValue(
+    client,
+    `(() => {
+      const detail = window.__tylinaBenchmark.events.at(-1)?.detail
+      return detail?.sourceRevision === ${initial.baseRevision + 1} &&
+        detail.compileStatus === 'success' &&
+        detail.previewSourceRevision === detail.sourceRevision +
+          (detail.compileInputVariant === 'canonical' ? 0 : 1) &&
+        document.querySelectorAll(
+          '.slidesSidebarThumbnail[data-page-index]'
+        ).length === ${initial.pageCount + 1}
+    })()`,
+    { timeoutMs: 20_000, description: 'custom slide insertion to compile' }
+  )
+  await focusDocumentHistoryOwner(client)
+  await dispatchKey(client, {
+    key: 'z',
+    code: 'KeyZ',
+    windowsVirtualKeyCode: 90,
+    modifiers: process.platform === 'darwin' ? 4 : 2
+  })
+  await waitForCdpValue(
+    client,
+    `(() => {
+      const detail = window.__tylinaBenchmark.events.at(-1)?.detail
+      return detail?.sourceRevision === ${initial.baseRevision + 2} &&
+        detail.compileStatus === 'success' &&
+        detail.previewSourceRevision === detail.sourceRevision +
+          (detail.compileInputVariant === 'canonical' ? 0 : 1) &&
+        document.querySelectorAll(
+          '.slidesSidebarThumbnail[data-page-index]'
+        ).length === ${initial.pageCount}
+    })()`,
+    { timeoutMs: 20_000, description: 'custom slide insertion Undo' }
+  )
+  return {
+    slidesCustomConstructorDiscoveryMs: readyAt - startedAt,
+    slidesCustomConstructorRoundTrip: true
   }
 }
 
@@ -262,12 +367,7 @@ async function verifySlideReorderAndUndo(client) {
     secondTitle: initial.firstTitle,
     description: 'slide reorder to compile and update thumbnails'
   })
-  await evaluateCdp(client, `(() => {
-    const input = document.querySelector(
-      'textarea[data-testid="document-input-bridge"]'
-    )
-    if (input instanceof HTMLTextAreaElement) input.focus({ preventScroll: true })
-  })()`)
+  await focusDocumentHistoryOwner(client)
   await dispatchKey(client, {
     key: 'z',
     code: 'KeyZ',
@@ -280,6 +380,27 @@ async function verifySlideReorderAndUndo(client) {
     secondTitle: initial.secondTitle,
     description: 'slide reorder Undo to restore the original deck'
   })
+}
+
+async function focusDocumentHistoryOwner(client) {
+  await evaluateCdp(client, `(() => {
+    const owner = document.querySelector(
+      'textarea[data-testid="document-input-bridge"]'
+    ) ?? document.querySelector('[data-testid="document-preview"]')
+    if (!(owner instanceof HTMLElement)) {
+      throw new Error('Missing Document history owner')
+    }
+    owner.focus({ preventScroll: true })
+  })()`)
+  await waitForCdpValue(
+    client,
+    `document.activeElement === document.querySelector(
+      'textarea[data-testid="document-input-bridge"]'
+    ) || document.activeElement === document.querySelector(
+      '[data-testid="document-preview"]'
+    )`,
+    { timeoutMs: 3_000, description: 'Document history owner focus' }
+  )
 }
 
 function waitForSlideOrder(

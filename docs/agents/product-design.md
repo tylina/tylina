@@ -446,8 +446,17 @@ Preamble Area 最多占 Document 可用高度的一半，内容更长时在 Prea
 幻灯片区域始终保留至少一半高度。底部只保留紧凑的上一页、页码跳转和下一页控制条。
 左侧缩略图支持直接拖动重排和右键上移、下移；
 只有 provider 已证明完整 source owner 的逻辑页可以移动。
+Touying 一级 Heading 由 provider 标为节，并在 filmstrip 中显示节分隔；
+备注页显示紧凑的 notes 标记，不能从源码前缀或标题文本猜测这两种状态。
+缩略图列表使用 roving focus；方向键只切换当前页，`Option/Alt + ↑/↓` 重排逻辑页，
+`⌘/Ctrl + D` 复制，Delete/Backspace 删除，`Shift + F10` 打开当前缩略图菜单。
+菜单支持方向键、Home/End、Escape 与按标题键入定位，并在关闭后恢复触发点焦点。
+底部「新建幻灯片」先同步显示 deck adapter 的固定入口，再异步加入当前文档中经真实编译证明的 custom constructors；
+分析期间不能阻塞固定入口，也不能把临时 completion 文档、probe source 或 placeholder 写入 canonical source。
 结构操作等待候选编译时，相关按钮、拖动与 speaker-note 保存暂时禁用；
-不能提交并发动作。
+不能提交并发动作；filmstrip 必须显示正在更新或失败状态，不能只静默禁用。
+Touying speaker notes 默认展开；横向分隔条支持 pointer 与键盘调高、调低。
+尚未保存的 note draft 在普通切页时保留，保存仍须先通过候选编译；取消才明确丢弃本页 draft。
 只有控制条持有焦点时，左右/上下、Page Up/Down、Space、Enter、Home、End 与 G 使用 Presenter 的翻页语义；
 正文持有焦点时继续执行完整 Document caret、selection、输入、IME、Lens 和 pointer 编辑语义。Document 或 Source 的真实反馈移动到另一物理页时，当前页随之切换；
 用户只通过控制条翻页时，未变化的旧反馈不能立即把页面拉回。

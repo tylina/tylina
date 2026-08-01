@@ -3,6 +3,7 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
+import type { SlideConstructorInsertion } from '@tylina/document-intelligence'
 
 import {
   SlidesModeControls,
@@ -11,6 +12,7 @@ import {
 import { PreviewPane } from '../../../src/renderer/src/document/preview-pane'
 import { SlidesSidebar } from '../../../src/renderer/src/document/slides-sidebar'
 import type { SlidesWorkspaceActions } from '../../../src/renderer/src/document/slides-workspace'
+import { createDeferred } from '../test-support/deferred'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true
@@ -27,6 +29,7 @@ let container: HTMLDivElement | null = null
 afterEach(() => {
   act(() => root?.unmount())
   container?.remove()
+  vi.unstubAllGlobals()
   root = null
   container = null
 })
@@ -233,11 +236,137 @@ describe('Slides Mode document navigation', () => {
     expect(thumbnails[1].getAttribute('aria-current')).toBe('page')
   })
 
+  test('uses roving focus for slide navigation and semantic keyboard reordering', async () => {
+    const move = vi.fn()
+    const duplicate = vi.fn()
+    const deleteSlide = vi.fn()
+    const actions = createSlidesActions({ move, duplicate, delete: deleteSlide })
+    container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+    await act(async () => {
+      root?.render(<SharedSlidesWorkspaceHarness actions={actions} />)
+    })
+
+    const thumbnails = container.querySelectorAll<HTMLButtonElement>(
+      '.slidesSidebarThumbnail'
+    )
+    expect(Array.from(thumbnails).map((thumbnail) => thumbnail.tabIndex)).toEqual([0, -1])
+    expect(Array.from(thumbnails).map((thumbnail) => thumbnail.getAttribute('aria-selected')))
+      .toEqual(['true', 'false'])
+    thumbnails[0].focus()
+    await pressKey(thumbnails[0], 'ArrowDown')
+    expect(document.activeElement).toBe(thumbnails[1])
+    expect(thumbnails[1].getAttribute('aria-current')).toBe('page')
+
+    await act(async () => {
+      thumbnails[1].dispatchEvent(new KeyboardEvent('keydown', {
+        altKey: true,
+        bubbles: true,
+        key: 'ArrowUp'
+      }))
+    })
+    expect(move).toHaveBeenCalledWith(1, 0, 'before')
+
+    await pressKey(thumbnails[1], 'd', false, { metaKey: true })
+    expect(duplicate).toHaveBeenCalledWith(1)
+    await pressKey(thumbnails[1], 'Delete')
+    expect(deleteSlide).toHaveBeenCalledWith(1)
+  })
+
+  test('shows semantic Touying sections and speaker-note state in the filmstrip', async () => {
+    container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+    await act(async () => {
+      root?.render(<SharedSlidesWorkspaceHarness actions={createSlidesActions()} withNote />)
+    })
+
+    expect(container.querySelector('.slidesSidebarSectionLabel')?.textContent).toContain('One')
+    const first = container.querySelector<HTMLButtonElement>('.slidesSidebarThumbnail')!
+    expect(first.getAttribute('data-outline-kind')).toBe('section')
+    expect(first.getAttribute('aria-label')).toContain('Has speaker notes')
+    expect(first.querySelector('.slidesSidebarNotesBadge')).not.toBeNull()
+  })
+
+  test('shares one viewport observer across every lazy slide thumbnail', async () => {
+    const observe = vi.fn()
+    const disconnect = vi.fn()
+    let observerCount = 0
+    let observerRoot: Element | Document | null = null
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(
+        _callback: IntersectionObserverCallback,
+        options?: IntersectionObserverInit
+      ) {
+        observerCount += 1
+        observerRoot = options?.root ?? null
+      }
+
+      observe = observe
+      disconnect = disconnect
+    })
+    container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+    await act(async () => {
+      root?.render(<SharedSlidesWorkspaceHarness actions={createSlidesActions()} />)
+    })
+
+    expect(observerCount).toBe(1)
+    expect(observerRoot).toBe(container.querySelector('.slidesSidebarList'))
+    expect(observe).toHaveBeenCalledTimes(2)
+    expect(container.querySelectorAll('.slidesSidebarPageFrame img')).toHaveLength(1)
+
+    await act(async () => root?.unmount())
+    root = null
+    expect(disconnect).toHaveBeenCalledOnce()
+  })
+
+  test('discovers semantic document layouts after opening the immediate insert menu', async () => {
+    const constructor: SlideConstructorInsertion = {
+      label: 'canvas',
+      source: '#canvas[Write here]',
+      selectionStartOffset: '#canvas['.length,
+      selectionEndOffset: '#canvas[Write here'.length
+    }
+    const discoverConstructors = vi.fn()
+    const insertConstructor = vi.fn()
+    const actions = createSlidesActions({ discoverConstructors, insertConstructor })
+    container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+    await act(async () => {
+      root?.render(
+        <SharedSlidesWorkspaceHarness
+          actions={actions}
+          constructors={{ stage: 'ready', items: [constructor] }}
+        />
+      )
+    })
+
+    await act(async () => {
+      container!.querySelector<HTMLButtonElement>('.slidesSidebarAdd')?.click()
+    })
+    expect(discoverConstructors).toHaveBeenCalledWith(0)
+    expect(container.querySelector('.slidesSidebarInsertMenu')).not.toBeNull()
+    const customButton = Array.from(container.querySelectorAll<HTMLButtonElement>(
+      '.slidesSidebarInsertMenu button'
+    )).find((button) => button.textContent === 'canvas')
+    await act(async () => customButton?.click())
+    expect(insertConstructor).toHaveBeenCalledWith(constructor, 0)
+    expect(document.activeElement).toBe(
+      container.querySelector<HTMLButtonElement>('.slidesSidebarAdd')
+    )
+  })
+
   test('offers slide-level actions from the thumbnail context menu', async () => {
     const duplicate = vi.fn()
     const move = vi.fn()
     const actions: SlidesWorkspaceActions = {
+      discoverConstructors: vi.fn(),
       insert: vi.fn(),
+      insertConstructor: vi.fn(),
       duplicate,
       delete: vi.fn(),
       move,
@@ -262,8 +391,12 @@ describe('Slides Mode document navigation', () => {
     const duplicateButton = Array.from(container.querySelectorAll<HTMLButtonElement>(
       '.slidesSidebarContextMenu button'
     )).find((button) => button.textContent?.includes('Duplicate slide'))
+    expect(document.activeElement).toBe(
+      container.querySelector<HTMLButtonElement>('.slidesSidebarContextMenu button:not(:disabled)')
+    )
     await act(async () => duplicateButton?.click())
     expect(duplicate).toHaveBeenCalledWith(0)
+    expect(document.activeElement).toBe(thumbnail)
 
     await act(async () => {
       thumbnail.dispatchEvent(new MouseEvent('contextmenu', {
@@ -276,14 +409,25 @@ describe('Slides Mode document navigation', () => {
     const moveLaterButton = Array.from(container.querySelectorAll<HTMLButtonElement>(
       '.slidesSidebarContextMenu button'
     )).find((button) => button.textContent?.includes('Move slide later'))
+    await pressKey(document.activeElement!, 'm')
+    expect(document.activeElement).toBe(moveLaterButton)
     await act(async () => moveLaterButton?.click())
     expect(move).toHaveBeenCalledWith(0, 1, 'after')
+
+    thumbnail.focus()
+    await pressKey(thumbnail, 'F10', false, { shiftKey: true })
+    expect(container.querySelector('.slidesSidebarContextMenu')).not.toBeNull()
+    await pressKey(document.activeElement!, 'Escape')
+    expect(container.querySelector('.slidesSidebarContextMenu')).toBeNull()
+    expect(document.activeElement).toBe(thumbnail)
   })
 
   test('uses the thumbnail midpoint as the semantic drag reorder boundary', async () => {
     const move = vi.fn()
     const actions: SlidesWorkspaceActions = {
+      discoverConstructors: vi.fn(),
       insert: vi.fn(),
+      insertConstructor: vi.fn(),
       duplicate: vi.fn(),
       delete: vi.fn(),
       move,
@@ -329,7 +473,9 @@ describe('Slides Mode document navigation', () => {
   test('shows existing Touying speaker notes by default and saves an edited draft', async () => {
     const setSpeakerNote = vi.fn(async () => true)
     const actions: SlidesWorkspaceActions = {
+      discoverConstructors: vi.fn(),
       insert: vi.fn(),
+      insertConstructor: vi.fn(),
       duplicate: vi.fn(),
       delete: vi.fn(),
       move: vi.fn(),
@@ -361,6 +507,93 @@ describe('Slides Mode document navigation', () => {
     })
     expect(panel.getAttribute('data-expanded')).toBe('false')
   })
+
+  test('retains an unsaved speaker-note draft across slide navigation', async () => {
+    container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+    await act(async () => {
+      root?.render(<SharedSlidesWorkspaceHarness actions={createSlidesActions()} withNote />)
+    })
+
+    const editor = container.querySelector<HTMLTextAreaElement>(
+      '[data-testid="slides-speaker-notes"] textarea'
+    )!
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')
+        ?.set?.call(editor, 'Unsaved note draft.')
+      editor.dispatchEvent(new InputEvent('input', { bubbles: true }))
+    })
+    const thumbnails = container.querySelectorAll<HTMLButtonElement>(
+      '.slidesSidebarThumbnail'
+    )
+    await act(async () => thumbnails[1].click())
+    await act(async () => thumbnails[0].click())
+
+    expect(container.querySelector<HTMLTextAreaElement>(
+      '[data-testid="slides-speaker-notes"] textarea'
+    )?.value).toBe('Unsaved note draft.')
+  })
+
+  test('does not apply a completed note save to a newly active slide draft', async () => {
+    const pendingSave = createDeferred<boolean>()
+    const actions = createSlidesActions({
+      setSpeakerNote: vi.fn(() => pendingSave.promise)
+    })
+    container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+    await act(async () => {
+      root?.render(<SharedSlidesWorkspaceHarness actions={actions} withNote />)
+    })
+
+    const firstEditor = container.querySelector<HTMLTextAreaElement>(
+      '[data-testid="slides-speaker-notes"] textarea'
+    )!
+    await changeTextarea(firstEditor, 'Saving first note.')
+    const save = Array.from(container.querySelectorAll<HTMLButtonElement>(
+      '[data-testid="slides-speaker-notes"] button'
+    )).find((button) => button.textContent?.includes('Save'))!
+    await act(async () => save.click())
+
+    const thumbnails = container.querySelectorAll<HTMLButtonElement>(
+      '.slidesSidebarThumbnail'
+    )
+    await act(async () => thumbnails[1].click())
+    const add = Array.from(container.querySelectorAll<HTMLButtonElement>(
+      '[data-testid="slides-speaker-notes"] button'
+    )).find((button) => button.textContent?.includes('Add notes'))!
+    await act(async () => add.click())
+    const secondEditor = container.querySelector<HTMLTextAreaElement>(
+      '[data-testid="slides-speaker-notes"] textarea'
+    )!
+    await changeTextarea(secondEditor, 'Second slide draft.')
+
+    await act(async () => {
+      pendingSave.resolve(true)
+      await pendingSave.promise
+    })
+
+    expect(container.querySelector<HTMLTextAreaElement>(
+      '[data-testid="slides-speaker-notes"] textarea'
+    )?.value).toBe('Second slide draft.')
+  })
+
+  test('resizes the speaker-note pane with the keyboard', async () => {
+    container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+    await act(async () => {
+      root?.render(<SharedSlidesWorkspaceHarness actions={createSlidesActions()} withNote />)
+    })
+
+    const panel = container.querySelector<HTMLElement>('[data-testid="slides-speaker-notes"]')!
+    const separator = panel.querySelector<HTMLElement>('[role="separator"]')!
+    expect(separator.getAttribute('aria-valuenow')).toBe('142')
+    await pressKey(separator, 'ArrowUp')
+    expect(panel.style.height).toBe('150px')
+    expect(separator.getAttribute('aria-valuenow')).toBe('150')
+  })
 })
 
 const workspacePages = [
@@ -380,9 +613,14 @@ const workspacePages = [
 
 function SharedSlidesWorkspaceHarness({
   actions,
+  constructors = { stage: 'idle', items: [] },
   withNote = false
 }: {
   actions?: SlidesWorkspaceActions
+  constructors?: {
+    stage: 'idle' | 'loading' | 'ready' | 'error'
+    items: SlideConstructorInsertion[]
+  }
   withNote?: boolean
 }) {
   const controller = useSlidesModeController({
@@ -417,6 +655,7 @@ function SharedSlidesWorkspaceHarness({
           logicalSlideIndex: 0,
           firstPageIndex: 0,
           lastPageIndex: 0,
+          outlineKind: 'section' as const,
           title: 'One',
           range: sourceRange(0, 40)
         },
@@ -424,6 +663,7 @@ function SharedSlidesWorkspaceHarness({
           logicalSlideIndex: 1,
           firstPageIndex: 1,
           lastPageIndex: 1,
+          outlineKind: 'slide' as const,
           title: 'Two',
           range: sourceRange(40, 80)
         }
@@ -436,6 +676,7 @@ function SharedSlidesWorkspaceHarness({
     stage: 'ready' as const,
     issue: null,
     busy: false,
+    constructors,
     ...(actions ? { actions } : {})
   }
   return (
@@ -463,6 +704,21 @@ function SharedSlidesWorkspaceHarness({
       />
     </>
   )
+}
+
+function createSlidesActions(
+  overrides: Partial<SlidesWorkspaceActions> = {}
+): SlidesWorkspaceActions {
+  return {
+    discoverConstructors: vi.fn(),
+    insert: vi.fn(),
+    insertConstructor: vi.fn(),
+    duplicate: vi.fn(),
+    delete: vi.fn(),
+    move: vi.fn(),
+    setSpeakerNote: vi.fn(async () => false),
+    ...overrides
+  }
 }
 
 function sourceRange(startOffset: number, endOffset: number) {
@@ -535,9 +791,27 @@ function Harness({
   )
 }
 
-async function pressKey(target: Element, key: string, repeat = false): Promise<void> {
+async function pressKey(
+  target: Element,
+  key: string,
+  repeat = false,
+  options: KeyboardEventInit = {}
+): Promise<void> {
   await act(async () => {
-    target.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key, repeat }))
+    target.dispatchEvent(new KeyboardEvent('keydown', {
+      bubbles: true,
+      key,
+      repeat,
+      ...options
+    }))
+  })
+}
+
+async function changeTextarea(editor: HTMLTextAreaElement, value: string): Promise<void> {
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')
+      ?.set?.call(editor, value)
+    editor.dispatchEvent(new InputEvent('input', { bubbles: true }))
   })
 }
 

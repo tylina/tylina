@@ -642,7 +642,11 @@ renderer 按当前物理页的 offset/size 裁切并缩放共享 SVG，只挂载
 
 Slides provider 从最终文档中的 Touying `touying-new-slide` metadata 建立 logical slide 边界，
 将连续 overflow physical pages 归入同一逻辑页；Polylux 使用 PDFPC logical slide metadata。
-provider 从真实 Heading 元素取得标题，并把 rendered source coverage 收敛到 workspace source owner。
+provider 从真实 Heading 元素取得标题和 outline role；Touying 一级 Heading 是 section，其他 logical page 是 slide。
+renderer 不能从源码标记或标题字符串恢复这个 role。
+provider 把 rendered source coverage 收敛到 workspace source owner。
+当核心 rendered range 位于函数调用内部时，只能沿 Typst AST 扩展到 compiled coverage 仍完全属于该 logical slide
+的最外层调用；不能把插入点留在 content argument 内，也不能越过映射到其它页的外层容器。
 page inspection 与 thumbnail 导航可以复用当前成功 snapshot；
 结构 edit 必须返回 source plan，
 并由 renderer 在应用前对 candidate workspace 做一次真实 compile validation。
@@ -654,6 +658,13 @@ provider 不证明每个受影响 owner 时拒绝计划。renderer 用同步 bus
 speaker notes 的 plain metadata 与 editable source range 是两种证据。前者可以显示；
 后者只有在当前 logical slide 的 AST owner 唯一时才可直接修改。
 provider 无法证明唯一性时返回只读 note，不得按内容或函数名匹配。
+
+custom constructor discovery 的 LSP 阶段使用同目录、非 workspace 成员的 ephemeral document；
+同一 language-service session 串行执行 probe，并在 `finally` 关闭临时 URI，普通 source sync 不得提前关闭在途 probe。
+completion 只提供候选。sidecar 在私有 compile session 中解析 snippet 与 Typst AST，
+对参数调用 completion 由 AST 提取 callee 并派生 content-body probe，
+再以 diagnostic-guided batch/bisect compile 证明每个插入 source 唯一增加一个 logical slide。
+私有 probe 不更新 long-lived preview session、canonical revision、history 或 last-successful document。
 
 下一阶段性能工作应对照 Tinymist preview 与 typst.ts 实现 page cache、worker queue、generation guard、idle prefetch 和 cleanup。
 是否采用 viewport partial rendering 必须由多页滚动测试证明，不先写兼容 fallback。

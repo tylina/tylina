@@ -10,6 +10,7 @@ import type {
   MathConversionMode,
   RenderedPosition,
   RenderedHit,
+  SlideConstructorCandidate,
   SlideEditAction,
   SourceCommandKind,
   WorkspaceState
@@ -125,6 +126,12 @@ export interface PrepareSlideEditRequest {
   action: SlideEditAction
 }
 
+export interface DiscoverSlideConstructorsRequest {
+  filePath: string
+  candidates: SlideConstructorCandidate[]
+  afterLogicalSlideIndex: number | null
+}
+
 export type SidecarQuery =
   | { kind: 'validateWorkspace' }
   | { kind: 'compileToSvgPages' }
@@ -166,6 +173,7 @@ export type SidecarQuery =
   | ({ kind: 'prepareMermaidEdit' } & PrepareMermaidEditRequest)
   | { kind: 'inspectSlideDeck'; filePath: string }
   | ({ kind: 'prepareSlideEdit' } & PrepareSlideEditRequest)
+  | ({ kind: 'discoverSlideConstructors' } & DiscoverSlideConstructorsRequest)
   | ({ kind: 'prepareDocumentSetup' } & PrepareDocumentSetupRequest)
   | ({ kind: 'preparePreambleInsertion' } & PreparePreambleInsertionRequest)
   | ({ kind: 'preparePackagePrefix' } & PreparePackagePrefixRequest)
@@ -309,6 +317,27 @@ function createRustSidecarQuery(workspace: WorkspaceState, query: SidecarQuery):
         startOffset: utf16OffsetToUtf8Offset(query.source, query.startOffset),
         endOffset: utf16OffsetToUtf8Offset(query.source, query.endOffset)
       }
+    case 'prepareSlideEdit': {
+      if (query.action.kind !== 'insertConstructor') return query
+      const constructor = query.action.constructor
+      return {
+        ...query,
+        action: {
+          ...query.action,
+          constructor: {
+            ...constructor,
+            selectionStartOffset: utf16OffsetToUtf8Offset(
+              constructor.source,
+              constructor.selectionStartOffset
+            ),
+            selectionEndOffset: utf16OffsetToUtf8Offset(
+              constructor.source,
+              constructor.selectionEndOffset
+            )
+          }
+        }
+      }
+    }
     case 'prepareDocumentReuseInsertion':
       return {
         ...query,

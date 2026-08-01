@@ -480,7 +480,7 @@ export function App({ initialEditorState, editorSourceRuntime }: { initialEditor
     locale
   })
   const isPresenterAvailable = Boolean(presenterApi && editorState.preview.kind === 'typst' && hasPresenterPages(editorState.preview.svgPages))
-  const slidesWorkspace = useSlidesWorkspace({ enabled: isSlidesModeEnabled, documentIntelligence, feedbackPageIndex: sourceLensDraft?.anchorBoxes[0]?.pageIndex ?? editorState.selectedRenderedPositions[0]?.pageIndex ?? editorState.selectedRenderedSelectionBoxes[0]?.pageIndex ?? null, sourceCommands: documentSourceCommandsRef.current, state: editorState })
+  const slidesWorkspace = useSlidesWorkspace({ enabled: isSlidesModeEnabled, documentIntelligence, feedbackPageIndex: sourceLensDraft?.anchorBoxes[0]?.pageIndex ?? editorState.selectedRenderedPositions[0]?.pageIndex ?? editorState.selectedRenderedSelectionBoxes[0]?.pageIndex ?? null, languageServiceSession: sourceEditorLanguageServiceSession, sourceCommands: documentSourceCommandsRef.current, state: editorState })
   const {
     model: workspaceSidebarModel,
     resolveFileSearchContent

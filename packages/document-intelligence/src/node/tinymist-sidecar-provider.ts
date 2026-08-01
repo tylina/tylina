@@ -34,6 +34,7 @@ import {
   expectRenderedPngOverview,
   expectRenderedPageSummary,
   expectRenderedSvgPages,
+  expectSlideConstructors,
   expectSlideDeckInspection,
   expectTableEditorInspection,
   expectTheoremInsertionInspection,
@@ -57,6 +58,7 @@ export type {
   PrepareDocumentReuseInsertionRequest,
   PrepareFunctionArgumentMutationRequest,
   PrepareDocumentNodeMoveRequest,
+  DiscoverSlideConstructorsRequest,
   SourceOffsetRequest,
   SourceRangeRequest
 } from './sidecar-request'
@@ -248,6 +250,11 @@ export function createTinymistSidecarProvider(
     async inspectSlideDeck(request) {
       const response = await runQuery({ kind: 'inspectSlideDeck', ...request })
       return expectSlideDeckInspection(options.workspace, response)
+    },
+
+    async discoverSlideConstructors(request) {
+      const response = await runQuery({ kind: 'discoverSlideConstructors', ...request })
+      return expectSlideConstructors(response)
     },
 
     async prepareSlideEdit(request) {
@@ -584,6 +591,14 @@ export function createTinymistSidecarClient(
     async inspectSlideDeck({ workspace, ...request }) {
       const response = await runQuery(workspace, { kind: 'inspectSlideDeck', ...request })
       return expectSlideDeckInspection(workspace, response)
+    },
+
+    async discoverSlideConstructors({ workspace, ...request }) {
+      const response = await runQuery(workspace, {
+        kind: 'discoverSlideConstructors',
+        ...request
+      })
+      return expectSlideConstructors(response)
     },
 
     async prepareSlideEdit({ workspace, ...request }) {

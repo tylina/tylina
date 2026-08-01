@@ -2,13 +2,13 @@ use std::error::Error;
 
 use tylina_tinymist::{
     CompiledMappingSnapshot, DocumentFunctionArgumentMutation, DocumentProgressiveInput,
-    MarkdownMathBindings, MathConversionMode, MathPlacement, PageHit, SourceCommandKind,
-    TheorionBlockKind, TinymistSourceMapper, WorkspaceValidation,
-    convert_markdown_to_typst_with_mode, document_nodes, document_reuse_items, plan_markdown_paste,
-    prepare_content_paste_with_mode, prepare_document_node_duplicate,
-    prepare_document_node_hierarchy_change, prepare_document_node_move,
-    prepare_document_reuse_insertion, prepare_function_argument_mutation,
-    prepare_source_command_with_value, prepare_source_edit,
+    MarkdownMathBindings, MathConversionMode, MathPlacement, PageHit, SlideConstructorCandidate,
+    SourceCommandKind, TheorionBlockKind, TinymistSourceMapper, WorkspaceValidation,
+    convert_markdown_to_typst_with_mode, discover_slide_constructors, document_nodes,
+    document_reuse_items, plan_markdown_paste, prepare_content_paste_with_mode,
+    prepare_document_node_duplicate, prepare_document_node_hierarchy_change,
+    prepare_document_node_move, prepare_document_reuse_insertion,
+    prepare_function_argument_mutation, prepare_source_command_with_value, prepare_source_edit,
 };
 
 use super::{
@@ -25,6 +25,190 @@ pub(super) fn workspace_validation_response(
     SidecarResponse::WorkspaceValidation {
         workspace_validation,
     }
+}
+
+pub(super) fn source_only_query_response(
+    workspace: &WorkspaceInput,
+    query: &QueryInput,
+) -> Option<Result<SidecarResponse, Box<dyn Error>>> {
+    if let Some(response) = document_reuse_query_response(workspace, query) {
+        return Some(response);
+    }
+    let response = match query {
+        QueryInput::PrepareSourceEdit {
+            file_path,
+            start_offset,
+            end_offset,
+            replacement,
+            document_input,
+        } => with_workspace_source(workspace, file_path, |source| {
+            prepare_source_edit_response(
+                source,
+                *start_offset,
+                *end_offset,
+                replacement,
+                document_input.as_ref(),
+            )
+        }),
+        QueryInput::PrepareSourceCommand {
+            source,
+            start_offset,
+            end_offset,
+            command,
+            value,
+        } => prepare_source_command_response(
+            source,
+            *start_offset,
+            *end_offset,
+            *command,
+            value.as_deref(),
+        ),
+        QueryInput::PrepareDocumentNodeMove {
+            file_path,
+            node_id,
+            target_id,
+            position,
+        } => with_workspace_source(workspace, file_path, |source| {
+            prepare_document_node_move_response(
+                source,
+                file_path,
+                workspace.source_revision,
+                node_id,
+                target_id,
+                *position,
+            )
+        }),
+        QueryInput::PrepareDocumentNodeHierarchyChange {
+            file_path,
+            node_id,
+            direction,
+        } => with_workspace_source(workspace, file_path, |source| {
+            prepare_document_node_hierarchy_change_response(
+                source,
+                file_path,
+                workspace.source_revision,
+                node_id,
+                *direction,
+            )
+        }),
+        QueryInput::PrepareDocumentNodeDuplicate { file_path, node_id } => {
+            with_workspace_source(workspace, file_path, |source| {
+                prepare_document_node_duplicate_response(
+                    source,
+                    file_path,
+                    workspace.source_revision,
+                    node_id,
+                )
+            })
+        }
+        QueryInput::PrepareFunctionArgumentMutation {
+            file_path,
+            call_start_offset,
+            call_end_offset,
+            mutation,
+        } => with_workspace_source(workspace, file_path, |source| {
+            prepare_function_argument_mutation_response(
+                source,
+                *call_start_offset,
+                *call_end_offset,
+                mutation,
+            )
+        }),
+        QueryInput::PrepareMarkdownPaste {
+            file_path,
+            start_offset,
+            end_offset,
+            markdown,
+            math_conversion_mode,
+        } => prepare_markdown_paste_response(
+            workspace,
+            file_path,
+            *start_offset,
+            *end_offset,
+            markdown,
+            *math_conversion_mode,
+        ),
+        QueryInput::PrepareContentPaste {
+            file_path,
+            start_offset,
+            end_offset,
+            text,
+            math_conversion_mode,
+        } => prepare_content_paste_response(
+            workspace,
+            file_path,
+            *start_offset,
+            *end_offset,
+            text,
+            *math_conversion_mode,
+        ),
+        QueryInput::PrepareMathInsertion {
+            file_path,
+            start_offset,
+            end_offset,
+            latex,
+            placement,
+            math_conversion_mode,
+        } => prepare_math_insertion_response(
+            workspace,
+            file_path,
+            *start_offset,
+            *end_offset,
+            latex,
+            *placement,
+            *math_conversion_mode,
+        ),
+        QueryInput::InspectTheoremInsertion {
+            file_path,
+            start_offset,
+            end_offset,
+            block_kind,
+            numbered,
+        } => inspect_theorem_insertion_response(
+            workspace,
+            file_path,
+            *start_offset,
+            *end_offset,
+            *block_kind,
+            *numbered,
+        ),
+        QueryInput::PrepareTheoremInsertion {
+            file_path,
+            start_offset,
+            end_offset,
+            block_kind,
+            numbered,
+            variant,
+        } => prepare_theorem_insertion_response(
+            workspace,
+            file_path,
+            *start_offset,
+            *end_offset,
+            *block_kind,
+            *numbered,
+            *variant,
+        ),
+        QueryInput::DiscoverSlideConstructors {
+            file_path,
+            candidates,
+            after_logical_slide_index,
+        } => discover_slide_constructors_response(
+            workspace,
+            file_path,
+            candidates,
+            *after_logical_slide_index,
+        ),
+        _ => return None,
+    };
+    Some(response)
+}
+
+fn with_workspace_source(
+    workspace: &WorkspaceInput,
+    file_path: &str,
+    operation: impl FnOnce(&str) -> Result<SidecarResponse, Box<dyn Error>>,
+) -> Result<SidecarResponse, Box<dyn Error>> {
+    operation(workspace_source(workspace, file_path)?)
 }
 
 pub(super) fn rendered_svg_pages_response(
@@ -61,6 +245,22 @@ pub(super) fn rendered_png_overview_response(
 ) -> Result<SidecarResponse, Box<dyn Error>> {
     Ok(SidecarResponse::RenderedPngOverview {
         png_overview: snapshot.render_png_overview(start_page_index, page_count, ppi)?,
+    })
+}
+
+pub(super) fn discover_slide_constructors_response(
+    workspace: &WorkspaceInput,
+    file_path: &str,
+    candidates: &[SlideConstructorCandidate],
+    after_logical_slide_index: Option<usize>,
+) -> Result<SidecarResponse, Box<dyn Error>> {
+    Ok(SidecarResponse::SlideConstructors {
+        slide_constructors: discover_slide_constructors(
+            create_memory_workspace(workspace.clone())?,
+            file_path,
+            candidates,
+            after_logical_slide_index,
+        )?,
     })
 }
 

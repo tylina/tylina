@@ -5,7 +5,7 @@ use serde_json::Value as JsonValue;
 use typst::{
     foundations::{Content, Label, NativeElement, Selector},
     introspection::MetadataElem,
-    model::HeadingElem,
+    model::{HeadingElem, Outlinable},
     syntax::{LinkedNode, Source, SyntaxKind},
     utils::PicoStr,
 };
@@ -15,11 +15,17 @@ use crate::{
     rendered::RenderedSourceCoverage, source::position_for_offset,
 };
 
+mod constructors;
 mod edits;
 
 use edits::{
-    prepare_slide_delete, prepare_slide_duplicate, prepare_slide_insertion, prepare_slide_move,
-    prepare_speaker_note_edit,
+    prepare_slide_custom_insertion, prepare_slide_delete, prepare_slide_duplicate,
+    prepare_slide_insertion, prepare_slide_move, prepare_speaker_note_edit,
+};
+
+pub use constructors::{
+    SlideConstructorCandidate, SlideConstructorInsertion, SlideConstructorTextFormat,
+    discover_slide_constructors,
 };
 
 #[derive(Debug, Clone, Copy, Eq, PartialEq, Serialize)]
@@ -38,6 +44,13 @@ pub enum SlideInsertionKind {
     Slide,
 }
 
+#[derive(Debug, Clone, Copy, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SlideOutlineKind {
+    Section,
+    Slide,
+}
+
 #[derive(Debug, Clone, Copy, Eq, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum SlideMovePosition {
@@ -51,6 +64,11 @@ pub enum SlideEditAction {
     Insert {
         #[serde(rename = "insertionKind")]
         insertion_kind: SlideInsertionKind,
+        #[serde(rename = "afterLogicalSlideIndex")]
+        after_logical_slide_index: Option<usize>,
+    },
+    InsertConstructor {
+        constructor: SlideConstructorInsertion,
         #[serde(rename = "afterLogicalSlideIndex")]
         after_logical_slide_index: Option<usize>,
     },
@@ -98,6 +116,7 @@ pub struct SlideLogicalInspection {
     pub logical_slide_index: usize,
     pub first_page_index: usize,
     pub last_page_index: usize,
+    pub outline_kind: SlideOutlineKind,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -163,7 +182,7 @@ impl CompiledMappingSnapshot {
         };
         let logical_groups =
             create_logical_page_groups(page_count, kind, &pdfpc_markers, &touying_markers);
-        let titles = heading_titles_by_page(introspector);
+        let headings = headings_by_page(introspector);
         let coverage = RenderedSourceCoverage::new(&document, &source);
         let root_nodes = self.document_nodes_for_file(file_path, 0)?;
         let mut source_ranges = logical_groups
@@ -194,11 +213,20 @@ impl CompiledMappingSnapshot {
         let mut logical_slides = Vec::with_capacity(logical_groups.len());
         let mut pages = Vec::with_capacity(page_count);
         for (logical_slide_index, group) in logical_groups.iter().enumerate() {
-            let title = title_for_page_group(&titles, group);
+            let heading = heading_for_page_group(&headings, group);
+            let title = heading.map(|heading| heading.title.clone());
+            let outline_kind = if kind == SlideDeckKind::Touying
+                && heading.is_some_and(|heading| heading.level == 1)
+            {
+                SlideOutlineKind::Section
+            } else {
+                SlideOutlineKind::Slide
+            };
             logical_slides.push(SlideLogicalInspection {
                 logical_slide_index,
                 first_page_index: group.first_page_index,
                 last_page_index: group.last_page_index,
+                outline_kind,
                 title: title.clone(),
                 range: source_ranges[logical_slide_index].clone(),
             });
@@ -257,6 +285,15 @@ impl CompiledMappingSnapshot {
                 source.text(),
                 &inspection,
                 *insertion_kind,
+                *after_logical_slide_index,
+            ),
+            SlideEditAction::InsertConstructor {
+                constructor,
+                after_logical_slide_index,
+            } => prepare_slide_custom_insertion(
+                source.text(),
+                &inspection,
+                constructor,
                 *after_logical_slide_index,
             ),
             SlideEditAction::Duplicate {
@@ -489,10 +526,16 @@ fn physical_page_groups(page_count: usize) -> Vec<LogicalPageGroup> {
         .collect()
 }
 
-fn heading_titles_by_page(
+#[derive(Debug, Clone)]
+struct SlideHeading {
+    level: usize,
+    title: String,
+}
+
+fn headings_by_page(
     introspector: &dyn typst::introspection::Introspector,
-) -> BTreeMap<usize, Vec<String>> {
-    let mut titles = BTreeMap::<usize, Vec<String>>::new();
+) -> BTreeMap<usize, Vec<SlideHeading>> {
+    let mut headings = BTreeMap::<usize, Vec<SlideHeading>>::new();
     for heading in introspector
         .query(&HeadingElem::ELEM.select())
         .iter()
@@ -507,22 +550,21 @@ fn heading_titles_by_page(
         };
         let title = heading.body.plain_text().trim().to_owned();
         if !title.is_empty() {
-            titles.entry(page_index).or_default().push(title);
+            headings.entry(page_index).or_default().push(SlideHeading {
+                level: heading.level().get(),
+                title,
+            });
         }
     }
-    titles
+    headings
 }
 
-fn title_for_page_group(
-    titles: &BTreeMap<usize, Vec<String>>,
+fn heading_for_page_group<'a>(
+    headings: &'a BTreeMap<usize, Vec<SlideHeading>>,
     group: &LogicalPageGroup,
-) -> Option<String> {
-    (group.first_page_index..=group.last_page_index).find_map(|page_index| {
-        titles
-            .get(&page_index)
-            .and_then(|items| items.first())
-            .cloned()
-    })
+) -> Option<&'a SlideHeading> {
+    (group.first_page_index..=group.last_page_index)
+        .find_map(|page_index| headings.get(&page_index).and_then(|items| items.first()))
 }
 
 fn source_range_for_page_group(
@@ -540,11 +582,40 @@ fn source_range_for_page_group(
     let Some(range) = enclosing_range(&ranges) else {
         return Ok(None);
     };
+    let range = expand_slide_range_to_compiled_call_owner(&root, coverage, group, range);
     Ok(Some(SourceRange {
         file_path: file_path.to_owned(),
         start: position_for_offset(source, file_path, range.start)?,
         end: position_for_offset(source, file_path, range.end)?,
     }))
+}
+
+fn expand_slide_range_to_compiled_call_owner(
+    syntax_root: &LinkedNode,
+    coverage: &RenderedSourceCoverage,
+    group: &LogicalPageGroup,
+    range: Range<usize>,
+) -> Range<usize> {
+    let Some(mut current) = find_syntax_node_by_range(syntax_root, &range) else {
+        return range;
+    };
+    let mut owner = range;
+    loop {
+        if current.kind() == SyntaxKind::FuncCall
+            && coverage
+                .page_filter(&current.range())
+                .is_some_and(|(first_page, last_page)| {
+                    first_page >= group.first_page_index && last_page <= group.last_page_index
+                })
+        {
+            owner = current.range();
+        }
+        let Some(parent) = current.parent().cloned() else {
+            break;
+        };
+        current = parent;
+    }
+    owner
 }
 
 fn attach_native_touying_heading_owners(
@@ -584,9 +655,6 @@ fn attach_native_touying_heading_owners(
         })
         .collect::<Vec<_>>();
     for (heading_index, heading_node) in structural_headings.iter().enumerate() {
-        if heading_node.heading.as_ref().map(|heading| heading.level) != Some(2) {
-            continue;
-        }
         let source_range = heading_node.range.start.offset..heading_node.range.end.offset;
         let Some(page_index) = compiled_pages
             .get(&(source_range.start, source_range.end))
@@ -610,6 +678,17 @@ fn attach_native_touying_heading_owners(
             .skip(heading_index + 1)
             .map(|node| node.range.start.offset)
             .next()
+            .into_iter()
+            .chain(
+                ranges
+                    .iter()
+                    .enumerate()
+                    .filter(|(index, _)| *index != *group_index)
+                    .filter_map(|(_, range)| range.as_ref())
+                    .map(|range| range.start.offset)
+                    .filter(|start| *start > source_range.start),
+            )
+            .min()
             .unwrap_or(source.text().len());
         if owner_end <= source_range.start {
             continue;

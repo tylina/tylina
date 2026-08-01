@@ -73,37 +73,8 @@ fn run_server() -> Result<(), Box<dyn Error>> {
 
 fn run_request(request: SidecarRequest) -> Result<SidecarResponse, Box<dyn Error>> {
     let source_revision = request.workspace.source_revision;
-    if let QueryInput::PrepareSourceEdit {
-        file_path,
-        start_offset,
-        end_offset,
-        replacement,
-        document_input,
-    } = &request.query
-    {
-        return prepare_source_edit_response(
-            workspace_source(&request.workspace, file_path)?,
-            *start_offset,
-            *end_offset,
-            replacement,
-            document_input.as_ref(),
-        );
-    }
-    if let QueryInput::PrepareSourceCommand {
-        source,
-        start_offset,
-        end_offset,
-        command,
-        value,
-    } = &request.query
-    {
-        return prepare_source_command_response(
-            source,
-            *start_offset,
-            *end_offset,
-            *command,
-            value.as_deref(),
-        );
+    if let Some(response) = source_only_query_response(&request.workspace, &request.query) {
+        return response;
     }
     if let QueryInput::DocumentNodes { file_path } = &request.query {
         let source = workspace_source(&request.workspace, file_path)?.to_owned();
@@ -115,150 +86,6 @@ fn run_request(request: SidecarRequest) -> Result<SidecarResponse, Box<dyn Error
             file_path,
             request.workspace.source_revision,
             snapshot.as_ref(),
-        );
-    }
-    if let Some(response) = document_reuse_query_response(&request.workspace, &request.query) {
-        return response;
-    }
-    if let QueryInput::PrepareDocumentNodeMove {
-        file_path,
-        node_id,
-        target_id,
-        position,
-    } = &request.query
-    {
-        return prepare_document_node_move_response(
-            workspace_source(&request.workspace, file_path)?,
-            file_path,
-            request.workspace.source_revision,
-            node_id,
-            target_id,
-            *position,
-        );
-    }
-    if let QueryInput::PrepareDocumentNodeHierarchyChange {
-        file_path,
-        node_id,
-        direction,
-    } = &request.query
-    {
-        return prepare_document_node_hierarchy_change_response(
-            workspace_source(&request.workspace, file_path)?,
-            file_path,
-            request.workspace.source_revision,
-            node_id,
-            *direction,
-        );
-    }
-    if let QueryInput::PrepareDocumentNodeDuplicate { file_path, node_id } = &request.query {
-        return prepare_document_node_duplicate_response(
-            workspace_source(&request.workspace, file_path)?,
-            file_path,
-            request.workspace.source_revision,
-            node_id,
-        );
-    }
-    if let QueryInput::PrepareFunctionArgumentMutation {
-        file_path,
-        call_start_offset,
-        call_end_offset,
-        mutation,
-    } = &request.query
-    {
-        return prepare_function_argument_mutation_response(
-            workspace_source(&request.workspace, file_path)?,
-            *call_start_offset,
-            *call_end_offset,
-            mutation,
-        );
-    }
-    if let QueryInput::PrepareMarkdownPaste {
-        file_path,
-        start_offset,
-        end_offset,
-        markdown,
-        math_conversion_mode,
-    } = &request.query
-    {
-        return prepare_markdown_paste_response(
-            &request.workspace,
-            file_path,
-            *start_offset,
-            *end_offset,
-            markdown,
-            *math_conversion_mode,
-        );
-    }
-    if let QueryInput::PrepareContentPaste {
-        file_path,
-        start_offset,
-        end_offset,
-        text,
-        math_conversion_mode,
-    } = &request.query
-    {
-        return prepare_content_paste_response(
-            &request.workspace,
-            file_path,
-            *start_offset,
-            *end_offset,
-            text,
-            *math_conversion_mode,
-        );
-    }
-    if let QueryInput::PrepareMathInsertion {
-        file_path,
-        start_offset,
-        end_offset,
-        latex,
-        placement,
-        math_conversion_mode,
-    } = &request.query
-    {
-        return prepare_math_insertion_response(
-            &request.workspace,
-            file_path,
-            *start_offset,
-            *end_offset,
-            latex,
-            *placement,
-            *math_conversion_mode,
-        );
-    }
-    if let QueryInput::InspectTheoremInsertion {
-        file_path,
-        start_offset,
-        end_offset,
-        block_kind,
-        numbered,
-    } = &request.query
-    {
-        return inspect_theorem_insertion_response(
-            &request.workspace,
-            file_path,
-            *start_offset,
-            *end_offset,
-            *block_kind,
-            *numbered,
-        );
-    }
-    if let QueryInput::PrepareTheoremInsertion {
-        file_path,
-        start_offset,
-        end_offset,
-        block_kind,
-        numbered,
-        variant,
-    } = &request.query
-    {
-        return prepare_theorem_insertion_response(
-            &request.workspace,
-            file_path,
-            *start_offset,
-            *end_offset,
-            *block_kind,
-            *numbered,
-            *variant,
         );
     }
     let workspace = create_memory_workspace(request.workspace)?;
@@ -365,6 +192,9 @@ fn run_query(
         }
         QueryInput::PrepareTheoremInsertion { .. } => {
             Err("prepareTheoremInsertion must be resolved before compiling the workspace".into())
+        }
+        QueryInput::DiscoverSlideConstructors { .. } => {
+            Err("discoverSlideConstructors must be resolved before compiling the workspace".into())
         }
         QueryInput::InspectTable {
             file_path,
@@ -583,37 +413,8 @@ impl ServeSession {
         workspace: WorkspaceInput,
         query: QueryInput,
     ) -> Result<SidecarResponse, Box<dyn Error>> {
-        if let QueryInput::PrepareSourceEdit {
-            file_path,
-            start_offset,
-            end_offset,
-            replacement,
-            document_input,
-        } = &query
-        {
-            return prepare_source_edit_response(
-                workspace_source(&workspace, file_path)?,
-                *start_offset,
-                *end_offset,
-                replacement,
-                document_input.as_ref(),
-            );
-        }
-        if let QueryInput::PrepareSourceCommand {
-            source,
-            start_offset,
-            end_offset,
-            command,
-            value,
-        } = &query
-        {
-            return prepare_source_command_response(
-                source,
-                *start_offset,
-                *end_offset,
-                *command,
-                value.as_deref(),
-            );
+        if let Some(response) = source_only_query_response(&workspace, &query) {
+            return response;
         }
         if let QueryInput::DocumentNodes { file_path } = &query {
             let source = workspace_source(&workspace, file_path)?.to_owned();
@@ -629,150 +430,6 @@ impl ServeSession {
                 }
             }
             return document_nodes_response(&source, file_path, source_revision, None);
-        }
-        if let Some(response) = document_reuse_query_response(&workspace, &query) {
-            return response;
-        }
-        if let QueryInput::PrepareDocumentNodeMove {
-            file_path,
-            node_id,
-            target_id,
-            position,
-        } = &query
-        {
-            return prepare_document_node_move_response(
-                workspace_source(&workspace, file_path)?,
-                file_path,
-                workspace.source_revision,
-                node_id,
-                target_id,
-                *position,
-            );
-        }
-        if let QueryInput::PrepareDocumentNodeHierarchyChange {
-            file_path,
-            node_id,
-            direction,
-        } = &query
-        {
-            return prepare_document_node_hierarchy_change_response(
-                workspace_source(&workspace, file_path)?,
-                file_path,
-                workspace.source_revision,
-                node_id,
-                *direction,
-            );
-        }
-        if let QueryInput::PrepareDocumentNodeDuplicate { file_path, node_id } = &query {
-            return prepare_document_node_duplicate_response(
-                workspace_source(&workspace, file_path)?,
-                file_path,
-                workspace.source_revision,
-                node_id,
-            );
-        }
-        if let QueryInput::PrepareFunctionArgumentMutation {
-            file_path,
-            call_start_offset,
-            call_end_offset,
-            mutation,
-        } = &query
-        {
-            return prepare_function_argument_mutation_response(
-                workspace_source(&workspace, file_path)?,
-                *call_start_offset,
-                *call_end_offset,
-                mutation,
-            );
-        }
-        if let QueryInput::PrepareMarkdownPaste {
-            file_path,
-            start_offset,
-            end_offset,
-            markdown,
-            math_conversion_mode,
-        } = &query
-        {
-            return prepare_markdown_paste_response(
-                &workspace,
-                file_path,
-                *start_offset,
-                *end_offset,
-                markdown,
-                *math_conversion_mode,
-            );
-        }
-        if let QueryInput::PrepareContentPaste {
-            file_path,
-            start_offset,
-            end_offset,
-            text,
-            math_conversion_mode,
-        } = &query
-        {
-            return prepare_content_paste_response(
-                &workspace,
-                file_path,
-                *start_offset,
-                *end_offset,
-                text,
-                *math_conversion_mode,
-            );
-        }
-        if let QueryInput::PrepareMathInsertion {
-            file_path,
-            start_offset,
-            end_offset,
-            latex,
-            placement,
-            math_conversion_mode,
-        } = &query
-        {
-            return prepare_math_insertion_response(
-                &workspace,
-                file_path,
-                *start_offset,
-                *end_offset,
-                latex,
-                *placement,
-                *math_conversion_mode,
-            );
-        }
-        if let QueryInput::InspectTheoremInsertion {
-            file_path,
-            start_offset,
-            end_offset,
-            block_kind,
-            numbered,
-        } = &query
-        {
-            return inspect_theorem_insertion_response(
-                &workspace,
-                file_path,
-                *start_offset,
-                *end_offset,
-                *block_kind,
-                *numbered,
-            );
-        }
-        if let QueryInput::PrepareTheoremInsertion {
-            file_path,
-            start_offset,
-            end_offset,
-            block_kind,
-            numbered,
-            variant,
-        } = &query
-        {
-            return prepare_theorem_insertion_response(
-                &workspace,
-                file_path,
-                *start_offset,
-                *end_offset,
-                *block_kind,
-                *numbered,
-                *variant,
-            );
         }
         if matches!(&query, QueryInput::ValidateWorkspace) {
             let validation = match self.sync_workspace(workspace) {
@@ -864,6 +521,9 @@ impl ServeSession {
             }
             QueryInput::PrepareTheoremInsertion { .. } => {
                 unreachable!("theorem insertion is resolved before workspace synchronization")
+            }
+            QueryInput::DiscoverSlideConstructors { .. } => {
+                unreachable!("slide constructor discovery owns a private compilation session")
             }
             other_query => {
                 let source_revision = self.source_revision;

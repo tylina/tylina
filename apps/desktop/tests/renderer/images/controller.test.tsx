@@ -294,6 +294,7 @@ function createLanguageSession(response: unknown): SourceEditorLanguageServiceSe
     client: {} as never,
     supportsCompletionItemResolve: () => false,
     syncDocument: vi.fn(),
+    requestEphemeralCompletion: vi.fn(),
     exportDocument: vi.fn(),
     executeSyncedCommand: vi.fn(async () => await response) as never,
     requestSyncedDocumentSymbols: vi.fn(),

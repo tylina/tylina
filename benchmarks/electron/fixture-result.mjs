@@ -313,6 +313,17 @@ export function createFixtureResult({
         [viewportSamples.slidesModeArrowSourceLensReached ? 1 : 0],
         'boolean'
       ),
+      ...(viewportSamples.slidesCustomConstructorDiscoveryMs === undefined
+        ? {}
+        : {
+            slidesCustomConstructorDiscovery: createDurationSummary(
+              [viewportSamples.slidesCustomConstructorDiscoveryMs]
+            ),
+            slidesCustomConstructorRoundTrip: createValueSummary(
+              [viewportSamples.slidesCustomConstructorRoundTrip ? 1 : 0],
+              'boolean'
+            )
+          }),
       inputEditorStateEvents: createValueSummary(
         insertSamples.map((sample) => sample.editorStateEvents),
         'count'

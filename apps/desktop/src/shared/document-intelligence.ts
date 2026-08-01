@@ -31,6 +31,8 @@ import type {
   SourceCommandPlan,
   SourceEditPlan,
   SourceRange,
+  SlideConstructorCandidate,
+  SlideConstructorInsertion,
   SlideDeckInspection,
   SlideEditAction,
   TableEditorInspection,
@@ -86,6 +88,8 @@ export const DOCUMENT_INTELLIGENCE_CHANNELS = {
   inspectMermaid: 'tylina:document-intelligence:inspect-mermaid',
   prepareMermaidEdit: 'tylina:document-intelligence:prepare-mermaid-edit',
   inspectSlideDeck: 'tylina:document-intelligence:inspect-slide-deck',
+  discoverSlideConstructors:
+    'tylina:document-intelligence:discover-slide-constructors',
   prepareSlideEdit: 'tylina:document-intelligence:prepare-slide-edit',
   inspectLink: 'tylina:document-intelligence:inspect-link',
   prepareLinkEdit: 'tylina:document-intelligence:prepare-link-edit',
@@ -273,6 +277,11 @@ export interface PrepareSlideEditRequest extends InspectSlideDeckRequest {
   action: SlideEditAction
 }
 
+export interface DiscoverSlideConstructorsRequest extends InspectSlideDeckRequest {
+  candidates: SlideConstructorCandidate[]
+  afterLogicalSlideIndex: number | null
+}
+
 export type InspectLinkRequest = InspectTableRequest
 
 export interface PrepareLinkEditRequest extends InspectLinkRequest {
@@ -440,6 +449,9 @@ export interface TylinaApi {
     inspectMermaid(request: InspectMermaidRequest): Promise<MermaidEditorInspection>
     prepareMermaidEdit(request: PrepareMermaidEditRequest): Promise<SourceEditPlan>
     inspectSlideDeck(request: InspectSlideDeckRequest): Promise<SlideDeckInspection>
+    discoverSlideConstructors(
+      request: DiscoverSlideConstructorsRequest
+    ): Promise<SlideConstructorInsertion[]>
     prepareSlideEdit(request: PrepareSlideEditRequest): Promise<SourceCommandPlan | null>
     inspectLink(request: InspectLinkRequest): Promise<LinkEditorInspection | null>
     prepareLinkEdit(request: PrepareLinkEditRequest): Promise<SourceEditPlan>

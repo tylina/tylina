@@ -37,7 +37,8 @@ Tylina 要成为“Typst 版本的 Typora”: 用户主要编辑排版后的文�
 - 生产代码与测试已按 document/editor/source-lens/source-editor/workspace/templates 等域拆分。
 - Slides Mode 已有真实 physical-page 单页画布、惰性 thumbnail sidebar、Touying/Polylux metadata 分组、
   compile-validated page actions、provider-backed drag reorder、Undo 与唯一 owner 下的 Touying
-  speaker-note 编辑基础。
+  speaker-note 编辑基础、compiled Heading section 分隔与完整 filmstrip 键盘操作，
+  以及由 LSP 候选、Typst AST 与真实编译共同证明的 custom constructor 菜单。
 
 这些只是基础，不代表相应用户流程已经完整。容易回归的边界写在 `architecture.md` 与 `document-editing-model.md`，完成历史由 git 和测试承担。
 

@@ -1,7 +1,6 @@
 import { posix, win32 } from 'node:path'
 
 import type {
-  BibliographyEntry,
   ContentPastePlan,
   DocumentContext,
   DocumentFunctionArgumentKind,
@@ -17,7 +16,6 @@ import type {
   PageSize,
   SourceCommandPlan,
   SourceRange,
-  SlideDeckInspection,
   TableEditorInspection,
   TheoremInsertionInspection,
   WorkspaceDiagnostic,
@@ -39,6 +37,8 @@ import {
 import { convertSourceRangeFromUtf8Offsets } from './source-range-response'
 
 export { convertSelectionLadderRangesResponse } from './selection-ladder-response'
+export { expectBibliographyEntries } from './sidecar-response-bibliography'
+export { expectSlideConstructors, expectSlideDeckInspection } from './sidecar-response-slides'
 
 export interface RenderedPositionResponseItem extends PagePoint {
   pageIndex: number
@@ -392,117 +392,6 @@ export function expectMermaidEditorInspection(
     existing: inspection.existing,
     ...(range ? { range } : {})
   }
-}
-
-const SLIDE_DECK_KINDS = ['touying', 'polylux', 'generic'] as const
-const SLIDE_INSERTION_KINDS = ['section', 'heading', 'slide'] as const
-
-export function expectSlideDeckInspection(
-  workspace: WorkspaceState,
-  response: unknown
-): SlideDeckInspection {
-  if (!isRecord(response) || !isRecord(response.slideDeckInspection)) {
-    throw new Error('Tinymist sidecar response did not include a slide deck inspection')
-  }
-  const inspection = response.slideDeckInspection
-  if (
-    !SLIDE_DECK_KINDS.includes(inspection.kind as (typeof SLIDE_DECK_KINDS)[number]) ||
-    typeof inspection.supportsSpeakerNotes !== 'boolean' ||
-    !Array.isArray(inspection.insertions) ||
-    !inspection.insertions.every((kind) =>
-      SLIDE_INSERTION_KINDS.includes(kind as (typeof SLIDE_INSERTION_KINDS)[number])) ||
-    !Array.isArray(inspection.pages) ||
-    !inspection.pages.every(isSlidePageInspection) ||
-    !Array.isArray(inspection.logicalSlides) ||
-    !inspection.logicalSlides.every(isSlideLogicalInspection)
-  ) {
-    throw new Error('Tinymist sidecar returned an invalid slide deck inspection')
-  }
-  return {
-    kind: inspection.kind as SlideDeckInspection['kind'],
-    supportsSpeakerNotes: inspection.supportsSpeakerNotes,
-    insertions: inspection.insertions as SlideDeckInspection['insertions'],
-    pages: inspection.pages.map((page) => {
-      const item = page as Record<string, unknown>
-      return {
-        pageIndex: item.pageIndex as number,
-        logicalSlideIndex: item.logicalSlideIndex as number,
-        overlayIndex: item.overlayIndex as number,
-        ...(typeof item.title === 'string' ? { title: item.title } : {}),
-        ...(typeof item.speakerNote === 'string'
-          ? { speakerNote: item.speakerNote }
-          : {}),
-        ...(typeof item.speakerNoteSource === 'string'
-          ? { speakerNoteSource: item.speakerNoteSource }
-          : {}),
-        ...(item.speakerNoteRange
-          ? {
-              speakerNoteRange: convertSourceRangeFromUtf8Offsets(
-                workspace,
-                item.speakerNoteRange as SourceRange
-              )
-            }
-          : {})
-      }
-    }),
-    logicalSlides: inspection.logicalSlides.map((slide) => {
-      const item = slide as Record<string, unknown>
-      return {
-        logicalSlideIndex: item.logicalSlideIndex as number,
-        firstPageIndex: item.firstPageIndex as number,
-        lastPageIndex: item.lastPageIndex as number,
-        ...(typeof item.title === 'string' ? { title: item.title } : {}),
-        ...(item.range
-          ? {
-              range: convertSourceRangeFromUtf8Offsets(
-                workspace,
-                item.range as SourceRange
-              )
-            }
-          : {})
-      }
-    })
-  }
-}
-
-function isSlidePageInspection(value: unknown): boolean {
-  return isRecord(value) &&
-    isNonNegativeInteger(value.pageIndex) &&
-    isNonNegativeInteger(value.logicalSlideIndex) &&
-    isNonNegativeInteger(value.overlayIndex) &&
-    (value.title === undefined || typeof value.title === 'string') &&
-    (value.speakerNote === undefined || typeof value.speakerNote === 'string')
-}
-
-function isSlideLogicalInspection(value: unknown): boolean {
-  return isRecord(value) &&
-    isNonNegativeInteger(value.logicalSlideIndex) &&
-    isNonNegativeInteger(value.firstPageIndex) &&
-    isNonNegativeInteger(value.lastPageIndex) &&
-    value.firstPageIndex <= value.lastPageIndex &&
-    (value.title === undefined || typeof value.title === 'string') &&
-    (value.range === undefined || isRecord(value.range))
-}
-
-function isNonNegativeInteger(value: unknown): value is number {
-  return Number.isInteger(value) && (value as number) >= 0
-}
-
-export function expectBibliographyEntries(response: unknown): BibliographyEntry[] {
-  if (!isRecord(response) || !Array.isArray(response.bibliographyEntries)) {
-    throw new Error('Tinymist sidecar response did not include bibliography entries')
-  }
-  for (const entry of response.bibliographyEntries) {
-    if (
-      !isRecord(entry) ||
-      typeof entry.key !== 'string' ||
-      typeof entry.citationSource !== 'string' ||
-      (entry.title !== undefined && typeof entry.title !== 'string')
-    ) {
-      throw new Error('Tinymist sidecar returned an invalid bibliography entry')
-    }
-  }
-  return response.bibliographyEntries as BibliographyEntry[]
 }
 
 export function expectDocumentNodes(

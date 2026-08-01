@@ -4,6 +4,7 @@ import type { SourceEditorLanguageServiceApi } from '../../../../shared/source-e
 import {
   createSourceEditorLanguageServiceWorkspace,
   createTinymistSourcePath,
+  type SourceEditorCompletionContext,
   type SourceEditorDiagnosticMarker,
   type SourceEditorFileChange,
   type SourceEditorMemoryResource,
@@ -33,6 +34,17 @@ export interface SourceEditorLanguageServiceSession {
     document: SourceEditorDocument
     contentChanges?: SourceEditorTextDocumentContentChange[]
   }): Promise<void>
+  requestEphemeralCompletion<TResponse = unknown>({
+    workspace,
+    document,
+    offset,
+    context
+  }: {
+    workspace: WorkspaceState
+    document: SourceEditorDocument
+    offset: number
+    context?: SourceEditorCompletionContext
+  }): Promise<TResponse>
   exportDocument({
     workspace,
     command,
@@ -97,6 +109,8 @@ export function createSourceEditorLanguageServiceSession({
   const syncedResourceContentsByUri: SyncedResourceContentsByUri = new Map()
   let pinnedMainFilePath: string | null = null
   let supportsCompletionItemResolve = false
+  const protectedEphemeralUris = new Set<string>()
+  let ephemeralCompletionQueue: Promise<void> = Promise.resolve()
 
   async function syncCurrentDocument({
     workspace,
@@ -121,7 +135,8 @@ export function createSourceEditorLanguageServiceSession({
     }
     await closeStaleWorkspaceDocuments({
       client,
-      documents: createWorkspaceSyncDocuments({ workspace, activeDocument: document })
+      documents: createWorkspaceSyncDocuments({ workspace, activeDocument: document }),
+      protectedUris: protectedEphemeralUris
     })
     if (!isCurrentWorkspaceSession(sessionToken)) {
       return false
@@ -217,6 +232,56 @@ export function createSourceEditorLanguageServiceSession({
 
     async syncDocument({ workspace, document, contentChanges }) {
       await syncCurrentDocument({ workspace, document, contentChanges })
+    },
+
+    async requestEphemeralCompletion<TResponse>({
+      workspace,
+      document,
+      offset,
+      context
+    }: {
+      workspace: WorkspaceState
+      document: SourceEditorDocument
+      offset: number
+      context?: SourceEditorCompletionContext
+    }) {
+      const completion = ephemeralCompletionQueue.then(async (): Promise<TResponse> => {
+        const sessionToken = await ensureInitialized(workspace)
+        if (!sessionToken) {
+          throw new Error('Tinymist workspace changed while preparing completion')
+        }
+        protectedEphemeralUris.add(document.uri)
+        try {
+          await syncWorkspaceResources({
+            client,
+            workspace,
+            syncedResourceContentsByUri
+          })
+          if (!isCurrentWorkspaceSession(sessionToken)) {
+            throw new Error('Tinymist workspace changed while preparing completion')
+          }
+          await syncWorkspaceDocuments({ client, workspace, activeDocument: document })
+          if (!isCurrentWorkspaceSession(sessionToken)) {
+            throw new Error('Tinymist workspace changed while preparing completion')
+          }
+          await pinWorkspaceMainFile({
+            client,
+            workspace,
+            pinnedMainFilePathRef: {
+              get: () => pinnedMainFilePath,
+              set: (filePath) => {
+                pinnedMainFilePath = filePath
+              }
+            }
+          })
+          return await client.requestCompletion<TResponse>({ document, offset, context })
+        } finally {
+          protectedEphemeralUris.delete(document.uri)
+          await client.closeDocument({ document })
+        }
+      })
+      ephemeralCompletionQueue = completion.then(() => undefined, () => undefined)
+      return completion
     },
 
     async exportDocument({ workspace, command, options }) {
@@ -514,15 +579,17 @@ async function syncWorkspaceDocuments({
 
 async function closeStaleWorkspaceDocuments({
   client,
-  documents
+  documents,
+  protectedUris = new Set()
 }: {
   client: SourceEditorLanguageServiceClient
   documents: SourceEditorDocument[]
+  protectedUris?: ReadonlySet<string>
 }): Promise<void> {
   const nextUris = new Set(documents.map((document) => document.uri))
 
   for (const uri of Object.keys(client.getState().openDocuments)) {
-    if (!nextUris.has(uri)) {
+    if (!nextUris.has(uri) && !protectedUris.has(uri)) {
       await client.closeDocument({ document: { uri } })
     }
   }

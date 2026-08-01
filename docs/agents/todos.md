@@ -120,8 +120,8 @@
 ## P3: 产品化
 
 - [x] 完成 Slides Mode 的 provider-backed drag reorder、候选编译与 Undo 真实 Electron 验收。
-- [ ] 完成 Slides Mode 的 custom constructor compile probe、复杂多 note/subslide source owner、
-      缩略图 accessibility 与真实大 deck 内存验收。
+- [x] 完成 Slides Mode 的 custom constructor compile probe、compiled section 分隔、完整 filmstrip 键盘操作与草稿 note 切页保留。
+- [ ] 完成 Slides Mode 的复杂多 note/subslide source owner、真实窗口 accessibility 与真实大 deck 内存验收。
 - [ ] 用真实 Touying/Polylux workspace 验收新建/复制/删除、overlay 分组、sidebar view 恢复、
       speaker notes edit/add/cancel、候选编译失败不落 history，
       以及 Document caret/selection/Lens 保持同一状态机。

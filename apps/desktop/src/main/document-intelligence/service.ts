@@ -18,6 +18,7 @@ import type {
   SourceCommandPlan,
   SourceEditPlan,
   SourceRange,
+  SlideConstructorInsertion,
   SlideDeckInspection,
   TableEditorInspection,
   TheoremInsertionInspection,
@@ -51,6 +52,7 @@ import {
   type PrepareTableEditRequest,
   type InspectMermaidRequest,
   type InspectSlideDeckRequest,
+  type DiscoverSlideConstructorsRequest,
   type PrepareSlideEditRequest,
   type PrepareMermaidEditRequest,
   type InspectLinkRequest,
@@ -144,6 +146,9 @@ export interface DocumentIntelligenceService {
   inspectMermaid(request: InspectMermaidRequest): Promise<MermaidEditorInspection>
   prepareMermaidEdit(request: PrepareMermaidEditRequest): Promise<SourceEditPlan>
   inspectSlideDeck(request: InspectSlideDeckRequest): Promise<SlideDeckInspection>
+  discoverSlideConstructors(
+    request: DiscoverSlideConstructorsRequest
+  ): Promise<SlideConstructorInsertion[]>
   prepareSlideEdit(request: PrepareSlideEditRequest): Promise<SourceCommandPlan | null>
   inspectLink(request: InspectLinkRequest): Promise<LinkEditorInspection | null>
   prepareLinkEdit(request: PrepareLinkEditRequest): Promise<SourceEditPlan>
@@ -326,6 +331,10 @@ export function createDocumentIntelligenceService(
 
     async inspectSlideDeck(request) {
       return client.inspectSlideDeck(request)
+    },
+
+    async discoverSlideConstructors(request) {
+      return client.discoverSlideConstructors(request)
     },
 
     async prepareSlideEdit(request) {
@@ -553,6 +562,9 @@ export function registerDocumentIntelligenceIpc(
   )
   ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.inspectSlideDeck, (_event, request) =>
     service.inspectSlideDeck(request as InspectSlideDeckRequest)
+  )
+  ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.discoverSlideConstructors, (_event, request) =>
+    service.discoverSlideConstructors(request as DiscoverSlideConstructorsRequest)
   )
   ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.prepareSlideEdit, (_event, request) =>
     service.prepareSlideEdit(request as PrepareSlideEditRequest)

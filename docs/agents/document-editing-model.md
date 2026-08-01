@@ -1232,12 +1232,31 @@ Slides Mode 只把现有 Document view 限定为当前真实物理页。当前�
 正文键盘事件不得被控制条的 Presenter 风格快捷键接管。控制条获得焦点后，即使连续翻页抵达首尾边界也必须保持键盘控制权，反向翻页不能要求重新点击。
 
 Slides sidebar 与主区必须共享同一个 page controller。
-filmstrip 只把 SVG 字符串按 viewport 惰性转换为 thumbnail URL，
+filmstrip 使用一个 sidebar-scoped observer 判断 viewport 邻域，
+只把邻域和 active page 的 SVG 字符串转换为 thumbnail URL；不能为每个缩略图建立独立 observer，
 不为长 deck 同时挂载全部页面 DOM，也不触发第二次编译。
+filmstrip 是单选 listbox：active physical page 是唯一 tab stop，方向键移动页面和焦点；
+Touying 一级 Heading 由 compiled element 标为 section，filmstrip 只消费这个 provider role；
+不能检查源码行首或标题字符串。
+`Option/Alt + ↑/↓` 只请求 provider-backed logical-slide reorder；
+`⌘/Ctrl + D`、Delete/Backspace 分别请求 duplicate 与 delete，`Shift + F10` 打开当前页菜单。
+菜单支持按可见标题键入定位。
+菜单关闭后焦点返回原缩略图或新建按钮，不能落到 Document body 或消失。
 Touying logical slide 以编译产物中的 `touying-new-slide` 边界分组，
 overflow physical pages 保持在同一组；
 Polylux overlay 使用 PDFPC logical slide metadata。标题和 source owner 来自真实 Heading 元素与
 provider coverage；普通 paged document 可以浏览，但不能因此获得未经证明的结构动作。
+
+custom slide constructor discovery 分两段：renderer 在隔离的同目录临时 LSP document 中请求函数 completion；
+provider 用 Typst AST 保留 completion 中的 content body 调用；
+对只提供参数调用的 function completion，AST 只提取 callee，再构造 content-body compile probe。
+任何 probe 都必须再由私有 Tinymist session 真实编译。
+只有插入后恰好多出一个 logical slide，且 placeholder 的 compiled owner 唯一时，候选才进入菜单。
+候选按批次探测；编译诊断精确剔除其 source range 内的失败候选，compiled owner 批量淘汰普通内容函数，
+仅对仍无法证明的分组二分收敛。不能按函数名、`slide` 后缀、源码括号或 completion detail 猜测。
+临时 document、probe source 与 placeholder 不进入 workspace、history、Monaco、clipboard 或 user file。
+同一 document revision 与 insertion point 的 discovery 必须 single-flight；
+结果 cache 只活在当前 revision，revision 变化时清理，不能沿编辑历史无限累积。
 
 新建、复制、删除、重排和 speaker-note 修改必须先生成精确 `SourceCommandPlan`，
 再对候选 workspace 做真实编译。
@@ -1250,6 +1269,7 @@ speaker note 的显示文本来自 PDFPC metadata；
 可编辑 source range 只能来自唯一的 AST/provider owner，
 不能用 note 文本、`speaker-note` 名称或 bracket scan 回找。
 多 note 或其它歧义结构只读，并继续通过 Lens/Split 可达。
+未保存的单页 note draft 可以跨 physical-page navigation 保留；owner identity 改变时不能把旧 draft 套到新页。
 
 ## IME
 

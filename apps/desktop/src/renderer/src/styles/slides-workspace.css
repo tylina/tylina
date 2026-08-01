@@ -38,6 +38,40 @@
   text-align: left;
 }
 
+.slidesSidebarSectionLabel {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 5px;
+  margin: 7px 3px -5px 25px;
+  color: var(--tylina-text-muted);
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+}
+
+.slidesSidebarSectionLabel:first-child {
+  margin-top: 0;
+}
+
+.slidesSidebarSectionLabel svg {
+  flex: none;
+}
+
+.slidesSidebarSectionLabel span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.slidesSidebarSectionLabel::after {
+  min-width: 12px;
+  height: 1px;
+  flex: 1;
+  background: var(--tylina-border-subtle);
+  content: '';
+}
+
 .slidesSidebarThumbnail[data-movable='true'] {
   cursor: grab;
 }
@@ -124,6 +158,20 @@
   line-height: 1.2;
 }
 
+.slidesSidebarNotesBadge {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: grid;
+  width: 18px;
+  height: 18px;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.66);
+  border-radius: 50%;
+  color: #fff;
+  background: rgba(15, 23, 42, 0.7);
+}
+
 .slidesSidebarThumbnailTitle {
   grid-column: 2;
   overflow: hidden;
@@ -147,6 +195,27 @@
   color: var(--tylina-text-muted);
   font-size: 12px;
   text-align: center;
+}
+
+.slidesSidebarStatus {
+  display: flex;
+  min-height: 29px;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+  overflow: hidden;
+  padding: 5px 10px;
+  border-top: 1px solid var(--tylina-border-subtle);
+  color: var(--tylina-text-muted);
+  background: color-mix(in srgb, var(--tylina-surface-raised) 88%, transparent);
+  font-size: 10px;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.slidesSidebarStatus.isError {
+  color: var(--tylina-danger, #c43d35);
 }
 
 .slidesSidebarFooter {
@@ -197,6 +266,8 @@
 .slidesSidebarMenu {
   z-index: 30;
   min-width: 174px;
+  max-height: min(420px, calc(100vh - 24px));
+  overflow-y: auto;
   padding: 5px;
   border: 1px solid var(--tylina-border-subtle);
   border-radius: 9px;
@@ -227,6 +298,26 @@
 
 .slidesSidebarMenu button:disabled {
   opacity: 0.45;
+}
+
+.slidesSidebarMenu button.isLoading {
+  cursor: progress;
+}
+
+.slidesSidebarMenuSpinner {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  border: 1.5px solid color-mix(in srgb, currentColor 24%, transparent);
+  border-top-color: currentColor;
+  border-radius: 50%;
+  animation: slidesSidebarSpin 800ms linear infinite;
+}
+
+@keyframes slidesSidebarSpin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .slidesSidebarMenu button.isDestructive {
@@ -293,6 +384,15 @@
 
 .slidesSpeakerNotesResizeHandle:hover::after {
   background: color-mix(in srgb, var(--tylina-accent) 52%, transparent);
+}
+
+.slidesSpeakerNotesResizeHandle:focus-visible {
+  outline: none;
+}
+
+.slidesSpeakerNotesResizeHandle:focus-visible::after {
+  background: var(--tylina-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--tylina-accent) 18%, transparent);
 }
 
 .slidesSpeakerNotesHeader {

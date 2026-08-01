@@ -234,11 +234,32 @@ export interface MermaidEditorInspection {
 
 export type SlideDeckKind = 'touying' | 'polylux' | 'generic'
 export type SlideInsertionKind = 'section' | 'heading' | 'slide'
+export type SlideOutlineKind = 'section' | 'slide'
 export type SlideMovePosition = 'before' | 'after'
+export type SlideConstructorTextFormat = 'plainText' | 'snippet'
+
+export interface SlideConstructorCandidate {
+  label: string
+  insertText: string
+  insertTextFormat: SlideConstructorTextFormat
+}
+
+export interface SlideConstructorInsertion {
+  label: string
+  source: string
+  selectionStartOffset: number
+  selectionEndOffset: number
+}
+
 export type SlideEditAction =
   | {
       kind: 'insert'
       insertionKind: SlideInsertionKind
+      afterLogicalSlideIndex: number | null
+    }
+  | {
+      kind: 'insertConstructor'
+      constructor: SlideConstructorInsertion
       afterLogicalSlideIndex: number | null
     }
   | { kind: 'duplicate'; logicalSlideIndex: number }
@@ -265,6 +286,7 @@ export interface SlideLogicalInspection {
   logicalSlideIndex: number
   firstPageIndex: number
   lastPageIndex: number
+  outlineKind: SlideOutlineKind
   title?: string
   range?: SourceRange
 }

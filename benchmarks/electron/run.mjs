@@ -694,8 +694,14 @@ async function measureFixture(fixture) {
       mainFilePath,
       source: fixture.source
     })
+    if (fixture.id === 'touying') {
+      await recordSemanticMemoryCheckpoint('slidesBeforeOpen')
+    }
     const viewportSamples = await measureMultiPageViewport(client, sampleCount, {
       fixtureId: fixture.id,
+      onSlidesModeCheckpoint: fixture.id === 'touying'
+        ? (name) => recordSemanticMemoryCheckpoint(`slides${name[0].toUpperCase()}${name.slice(1)}`)
+        : undefined,
       screenshotDirectory
     })
     const viewportSidecarSamples = drainSidecarPerformanceSamples(child)

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type {
+  SlideConstructorInsertion,
   SlideDeckInspection,
   SlideEditAction,
   SlideInsertionKind
@@ -9,6 +10,8 @@ import type { TylinaApi } from '../../../shared/document-intelligence'
 import { createWorkspaceProviderInput, type EditorState } from '../editor/state'
 import type { DocumentSourceCommands } from '../editor/source-repository/document-source-commands'
 import { validateDocumentSourceCommandCandidate } from '../editor/source-repository/document-source-candidate'
+import type { SourceEditorLanguageServiceSession } from '../source-editor/language-service/session'
+import { requestSlideConstructorCandidates } from './slides-constructor-discovery'
 import {
   useSlidesModeController,
   type SlidesModeController
@@ -20,11 +23,20 @@ export interface SlidesWorkspaceModel {
   stage: 'idle' | 'loading' | 'ready' | 'error'
   issue: string | null
   busy: boolean
+  constructors: {
+    stage: 'idle' | 'loading' | 'ready' | 'error'
+    items: SlideConstructorInsertion[]
+  }
   actions?: SlidesWorkspaceActions
 }
 
 export interface SlidesWorkspaceActions {
+  discoverConstructors(afterLogicalSlideIndex: number | null): void
   insert(kind: SlideInsertionKind, afterLogicalSlideIndex: number | null): void
+  insertConstructor(
+    constructor: SlideConstructorInsertion,
+    afterLogicalSlideIndex: number | null
+  ): void
   duplicate(logicalSlideIndex: number): void
   delete(logicalSlideIndex: number): void
   move(
@@ -39,15 +51,20 @@ export function useSlidesWorkspace({
   enabled,
   documentIntelligence,
   feedbackPageIndex,
+  languageServiceSession,
   sourceCommands,
   state
 }: {
   enabled: boolean
   documentIntelligence: Pick<
     TylinaApi['documentIntelligence'],
-    'inspectSlideDeck' | 'prepareSlideEdit' | 'validateWorkspace'
+    | 'discoverSlideConstructors'
+    | 'inspectSlideDeck'
+    | 'prepareSlideEdit'
+    | 'validateWorkspace'
   > | undefined
   feedbackPageIndex: number | null
+  languageServiceSession: SourceEditorLanguageServiceSession | null
   sourceCommands: DocumentSourceCommands | null
   state: EditorState
 }): SlidesWorkspaceModel {
@@ -60,7 +77,17 @@ export function useSlidesWorkspace({
   const [stage, setStage] = useState<SlidesWorkspaceModel['stage']>('idle')
   const [issue, setIssue] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [constructors, setConstructors] = useState<SlidesWorkspaceModel['constructors']>({
+    stage: 'idle',
+    items: []
+  })
   const requestRef = useRef(0)
+  const constructorRequestRef = useRef(0)
+  const constructorCacheRef = useRef(new Map<string, SlideConstructorInsertion[]>())
+  const pendingConstructorRequestRef = useRef<{
+    cacheKey: string
+    requestId: number
+  } | null>(null)
   const actionRequestRef = useRef(0)
   const actionBusyRef = useRef(false)
   const stateRef = useRef(state)
@@ -73,7 +100,7 @@ export function useSlidesWorkspace({
     state.compileStatus !== 'failed'
   const workspace = useMemo(
     () => canInspect ? createWorkspaceProviderInput(state.workspace) : null,
-    [canInspect, state]
+    [canInspect, state.workspace]
   )
 
   useEffect(() => {
@@ -84,7 +111,16 @@ export function useSlidesWorkspace({
     actionRequestRef.current += 1
     actionBusyRef.current = false
     setBusy(false)
+    constructorRequestRef.current += 1
+    constructorCacheRef.current.clear()
+    setConstructors({ stage: 'idle', items: [] })
   }, [documentIdentity, enabled])
+
+  useEffect(() => {
+    constructorRequestRef.current += 1
+    constructorCacheRef.current.clear()
+    setConstructors({ stage: 'idle', items: [] })
+  }, [documentIdentity, state.workspace.sourceRevision])
 
   useEffect(() => {
     if (!canInspect || !documentIntelligence || !workspace) return
@@ -165,13 +201,70 @@ export function useSlidesWorkspace({
       }
     }
   }, [documentIntelligence, sourceCommands])
+
+  const discoverConstructors = useCallback((afterLogicalSlideIndex: number | null): void => {
+    if (!documentIntelligence || !languageServiceSession || inspection?.kind === 'generic') {
+      return
+    }
+    const captured = stateRef.current
+    const filePath = captured.workspace.mainFilePath
+    const source = captured.workspace.files[filePath]?.contents
+    if (!filePath || source === undefined || captured.compileStatus === 'failed') return
+    const sourceRevision = captured.workspace.sourceRevision
+    if (captured.preview.snapshot.sourceRevision !== sourceRevision) return
+    const cacheKey = `${documentIdentity}\u0000${sourceRevision}\u0000${afterLogicalSlideIndex ?? -1}`
+    const cached = constructorCacheRef.current.get(cacheKey)
+    if (cached) {
+      setConstructors({ stage: 'ready', items: cached })
+      return
+    }
+    if (pendingConstructorRequestRef.current?.cacheKey === cacheKey) return
+    const requestId = ++constructorRequestRef.current
+    pendingConstructorRequestRef.current = { cacheKey, requestId }
+    const capturedWorkspace = createWorkspaceProviderInput(captured.workspace)
+    setConstructors({ stage: 'loading', items: [] })
+    void requestSlideConstructorCandidates({
+      session: languageServiceSession,
+      workspace: capturedWorkspace
+    }).then((candidates) => documentIntelligence.discoverSlideConstructors({
+      workspace: capturedWorkspace,
+      filePath,
+      candidates,
+      afterLogicalSlideIndex
+    })).then((items) => {
+      const latest = stateRef.current
+      if (
+        constructorRequestRef.current !== requestId ||
+        latest.workspace.sourceRevision !== sourceRevision ||
+        latest.workspace.mainFilePath !== filePath ||
+        latest.workspace.files[filePath]?.contents !== source
+      ) return
+      constructorCacheRef.current.set(cacheKey, items)
+      setConstructors({ stage: 'ready', items })
+    }).catch(() => {
+      if (constructorRequestRef.current !== requestId) return
+      setConstructors({ stage: 'error', items: [] })
+    }).finally(() => {
+      if (pendingConstructorRequestRef.current?.requestId === requestId) {
+        pendingConstructorRequestRef.current = null
+      }
+    })
+  }, [documentIdentity, documentIntelligence, inspection?.kind, languageServiceSession])
   const actions = useMemo<SlidesWorkspaceActions | undefined>(() => {
     if (!documentIntelligence || !sourceCommands || inspection?.kind === 'generic') {
       return undefined
     }
     return {
+      discoverConstructors,
       insert: (kind, afterLogicalSlideIndex) => {
         void applyAction({ kind: 'insert', insertionKind: kind, afterLogicalSlideIndex })
+      },
+      insertConstructor: (constructor, afterLogicalSlideIndex) => {
+        void applyAction({
+          kind: 'insertConstructor',
+          constructor,
+          afterLogicalSlideIndex
+        })
       },
       duplicate: (logicalSlideIndex) => {
         void applyAction({ kind: 'duplicate', logicalSlideIndex })
@@ -193,7 +286,15 @@ export function useSlidesWorkspace({
         source
       })
     }
-  }, [applyAction, documentIntelligence, inspection?.kind, sourceCommands])
+  }, [applyAction, discoverConstructors, documentIntelligence, inspection?.kind, sourceCommands])
 
-  return { navigation, inspection, stage, issue, busy, ...(actions ? { actions } : {}) }
+  return {
+    navigation,
+    inspection,
+    stage,
+    issue,
+    busy,
+    constructors,
+    ...(actions ? { actions } : {})
+  }
 }

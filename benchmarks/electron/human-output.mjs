@@ -14,6 +14,7 @@ const SUMMARY_DURATION_METRICS = [
   'selectionRange',
   'selectionBoxes',
   'pointerDragSettledRangeAfterLastMove',
+  'slidesCustomConstructorDiscovery',
   'symbolPaletteReady',
   'symbolInsertionCanonicalAccept',
   'symbolInsertionPreview',
