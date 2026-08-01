@@ -10,6 +10,7 @@ import type {
   DocumentProgressiveInput,
   DocumentReuseItem,
   DocumentSelectionLadderRange,
+  DocumentStandaloneCopyCandidate,
   DocumentSetupModel,
   PackagePrefixModel,
   DocumentTarget,
@@ -101,6 +102,8 @@ export const DOCUMENT_INTELLIGENCE_CHANNELS = {
     'tylina:document-intelligence:rendered-selection-boxes-for-source-ranges',
   selectionLadderForSourceRange:
     'tylina:document-intelligence:selection-ladder-for-source-range',
+  standaloneCopyCandidateForSourceRange:
+    'tylina:document-intelligence:standalone-copy-candidate-for-source-range',
   documentTargetForSourceOffset:
     'tylina:document-intelligence:document-target-for-source-offset',
   documentTargetForVisualNavigation:
@@ -329,6 +332,13 @@ export interface SelectionLadderForSourceRangeRequest {
   endOffset: number
 }
 
+export interface StandaloneCopyCandidateForSourceRangeRequest {
+  workspace: WorkspaceState
+  filePath: string
+  startOffset: number
+  endOffset: number
+}
+
 export interface DocumentTargetForSourceOffsetRequest {
   workspace: WorkspaceState
   filePath: string
@@ -445,6 +455,9 @@ export interface TylinaApi {
     selectionLadderForSourceRange(
       request: SelectionLadderForSourceRangeRequest
     ): Promise<DocumentSelectionLadderRange[]>
+    standaloneCopyCandidateForSourceRange(
+      request: StandaloneCopyCandidateForSourceRangeRequest
+    ): Promise<DocumentStandaloneCopyCandidate | null>
     documentTargetForSourceOffset(
       request: DocumentTargetForSourceOffsetRequest
     ): Promise<DocumentTarget | null>

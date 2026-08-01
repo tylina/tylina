@@ -1,6 +1,6 @@
 use std::ops::Range;
 
-use crate::{CompiledMappingSnapshot, SourceMappingError, SourcePosition};
+use crate::{CompiledMappingSnapshot, SourceMappingError, SourcePosition, SourceRange};
 use typst::syntax::Source;
 
 impl CompiledMappingSnapshot {
@@ -23,6 +23,19 @@ impl CompiledMappingSnapshot {
                 SourceMappingError::new(format!("source path is not physical: {err}"))
             })?;
         Ok(path.to_string_lossy().into_owned())
+    }
+
+    pub(crate) fn source_range_for_offsets(
+        &self,
+        source: &Source,
+        range: Range<usize>,
+    ) -> Result<SourceRange, SourceMappingError> {
+        let file_path = self.path_for_id(source.id())?;
+        Ok(SourceRange {
+            file_path: file_path.clone(),
+            start: position_for_offset(source, &file_path, range.start)?,
+            end: position_for_offset(source, &file_path, range.end)?,
+        })
     }
 }
 

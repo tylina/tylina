@@ -130,7 +130,7 @@ describe('content import picker', () => {
     })
 
     const picker = container.querySelector('[data-testid="content-import-picker"]') as HTMLElement
-    expect(picker.dataset.contentImportVertical).toBe('above')
+    expect(picker.dataset.documentPickerVertical).toBe('above')
     expect(picker.style.left).toBe('70px')
     expect(picker.style.top).toBe('52px')
 

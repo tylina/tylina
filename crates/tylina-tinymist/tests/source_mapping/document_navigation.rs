@@ -712,7 +712,7 @@ fn invisible_source_boundaries_resolve_semantically_from_both_sides() {
 }
 
 #[test]
-fn provider_coarse_boundaries_resolve_semantically_from_both_sides() {
+fn show_transformed_raw_boundaries_resolve_as_visible_structure_from_both_sides() {
     let source = "#show raw.where(block: true): it => rect(width: 100pt, height: 20pt, fill: rgb(\"#ddeeff\"))\n```mermaid\ngraph TD\nA-->B\n```\nAfter.\n";
     let target_start = source.find("```mermaid").expect("fixture has raw block");
     let target_end = source.find("\nAfter.").expect("fixture has following text");
@@ -740,10 +740,10 @@ fn provider_coarse_boundaries_resolve_semantically_from_both_sides() {
                     intent: None,
                 }),
             )
-            .expect("coarse boundary target query should run")
-            .expect("coarse boundary should resolve");
+            .expect("show-transformed boundary target query should run")
+            .expect("show-transformed boundary should resolve");
 
-        assert_eq!(target.kind.as_str(), "providerCoarse");
+        assert_eq!(target.kind.as_str(), "visibleStructure");
         assert_eq!(target.range.start.offset, target_start);
         assert_eq!(target.range.end.offset, target_end);
     }

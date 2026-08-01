@@ -23,7 +23,8 @@ Tylina 要成为“Typst 版本的 Typora”: 用户主要编辑排版后的文�
 - Electron 应用、React renderer、Monaco、main/preload 边界已经存在；
 - long-lived Typst/Tinymist sidecar、memory workspace 与真实 source mapping 已接通；
 - typst.ts incremental SVG session、分页 DOM 和 stale-result 防护已接入；
-- Document 已有真实 caret/selection、placeholder、draft compile、history、IME input bridge 与 source lens 基础；
+- Document 已有真实 caret/selection、placeholder、draft compile、history、IME input bridge、source lens、
+  generated-content semantic mapping 与结构复制候选基础；
 - Source/Lens 已接真实 Tinymist LSP、TextMate syntax 与 semantic tokens；
 - Draft、recent、workspace file tree、main/active file、Template Gallery 与第一版持久化已经存在；
 - 快速 PDF 与 Tinymist-backed Export Tool 已接入，Draft 使用真实持久化路径导出；

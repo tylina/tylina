@@ -4,11 +4,46 @@ import { describe, expect, test } from 'vitest'
 
 import {
   createEditorClipboardPayload,
-  resolveClipboardTextPaste
+  resolveClipboardTextPaste,
+  writeTypstSourceToSystemClipboard
 } from '../../../src/renderer/src/clipboard/conversion'
 import { TYLINA_TYPST_SOURCE_MIME } from '../../../src/shared/clipboard'
 
 describe('clipboard conversion boundary', () => {
+  test('rewrites plain text and Typst MIME in one browser copy transaction', () => {
+    const values = new Map<string, string>()
+    let copyListener: EventListener | null = null
+    const target = {
+      addEventListener(_type: string, listener: EventListenerOrEventListenerObject) {
+        copyListener = typeof listener === 'function'
+          ? listener
+          : (event) => listener.handleEvent(event)
+      },
+      removeEventListener() {
+        copyListener = null
+      },
+      execCommand(command: string) {
+        expect(command).toBe('copy')
+        copyListener?.({
+          clipboardData: {
+            setData(type: string, value: string) { values.set(type, value) }
+          },
+          preventDefault() {},
+          stopImmediatePropagation() {}
+        } as unknown as Event)
+        return true
+      }
+    }
+
+    expect(writeTypstSourceToSystemClipboard(
+      '#table([A], [B])',
+      'A\tB',
+      target as unknown as Parameters<typeof writeTypstSourceToSystemClipboard>[2]
+    )).toBe(true)
+    expect(values.get('text/plain')).toBe('A\tB')
+    expect(values.get(TYLINA_TYPST_SOURCE_MIME)).toBe('#table([A], [B])')
+  })
+
   test('round-trips Tylina Typst source ahead of other clipboard representations', () => {
     expect(resolveClipboardTextPaste({
       mode: 'smart',

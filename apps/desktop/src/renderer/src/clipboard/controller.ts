@@ -7,10 +7,7 @@ import type {
   WorkspacePastedImageWriteResult,
   WorkspacePersistenceApi
 } from '../../../shared/workspace-persistence'
-import {
-  createWorkspaceProviderInput,
-  type EditorState
-} from '../editor/state'
+import type { EditorState } from '../editor/state'
 import type { DocumentSourceCommands } from '../editor/source-repository/document-source-commands'
 import type { MonacoWorkspaceSourceRepository } from '../editor/source-repository/monaco-workspace-source-repository'
 import { isSameSourceRange } from '../editor/source-range'
@@ -22,8 +19,11 @@ import {
 import {
   createEditorClipboardPayload,
   resolveClipboardTextPaste,
-  writeTypstSourceToClipboard
+  writeTypstSourceToClipboard,
+  writeTypstSourceToSystemClipboard
 } from './conversion'
+import { createDocumentCopyController } from './document-copy-controller'
+import type { DocumentCopyChoice, DocumentCopySession } from './document-copy-model'
 import {
   finishHtmlToMarkdown,
   prepareHtmlToMarkdown,
@@ -70,6 +70,9 @@ export interface EditorClipboardController {
   handlePasteCapture(event: ReactClipboardEvent<HTMLElement>): boolean
   paste(command: EditorPasteCommand): boolean
   selectPasteFormat(format: ContentInputFormat): boolean
+  copyDocumentSelection(): boolean
+  cutDocumentSelection(): boolean
+  selectCopyChoice(choice: DocumentCopyChoice): boolean
 }
 
 export function createEditorClipboardController({
@@ -83,6 +86,9 @@ export function createEditorClipboardController({
   mathConversionMode = () => 'native-typst',
   pasteSession = () => null,
   onPasteSessionChange = () => undefined,
+  copySession = () => null,
+  onCopySessionChange = () => undefined,
+  writeSystemClipboard = writeTypstSourceToSystemClipboard,
   insertSourceLensText = () => false,
   queuePendingSourceLensAction = () => false,
   readPendingSourceLensSelection = () => null,
@@ -102,6 +108,9 @@ export function createEditorClipboardController({
   mathConversionMode?(): MathConversionMode
   pasteSession?(): ContentPasteSession | null
   onPasteSessionChange?(session: ContentPasteSession | null): void
+  copySession?(): DocumentCopySession | null
+  onCopySessionChange?(session: DocumentCopySession | null): void
+  writeSystemClipboard?(source: string, plainText: string): boolean
   insertSourceLensText?(text: string): boolean
   queuePendingSourceLensAction?(action: () => unknown): boolean
   readPendingSourceLensSelection?(): string | null
@@ -114,6 +123,15 @@ export function createEditorClipboardController({
     onSourceLens?: () => unknown
   ): void
 }): EditorClipboardController {
+  const documentCopy = createDocumentCopyController({
+    editorState,
+    hasActiveSourceLens,
+    documentIntelligence,
+    copySession,
+    onCopySessionChange,
+    writeSystemClipboard,
+    cutDocumentSelection
+  })
   const copyOrCut = (
     event: ReactClipboardEvent<HTMLElement>,
     cut: boolean
@@ -122,6 +140,7 @@ export function createEditorClipboardController({
     if (!surface) return false
     const pendingSourceLensText = readPendingSourceLensSelection()
     if (pendingSourceLensText) {
+      documentCopy.cancel()
       event.preventDefault()
       event.stopPropagation()
       writeTypstSourceToClipboard(event.clipboardData, pendingSourceLensText)
@@ -134,10 +153,16 @@ export function createEditorClipboardController({
     })
     if (!selection?.text) return false
 
+    onPasteSessionChange(null)
     event.preventDefault()
     event.stopPropagation()
     writeTypstSourceToClipboard(event.clipboardData, selection.text, selection.plainText)
-    if (cut) applyClipboardCut(selection, cutDocumentSelection)
+    if (cut) {
+      documentCopy.cancel()
+      applyClipboardCut(selection, cutDocumentSelection)
+    } else {
+      documentCopy.noteExactCopy(selection)
+    }
     return true
   }
 
@@ -288,11 +313,13 @@ export function createEditorClipboardController({
     )
     return completed ? applied : true
   }
-  const pasteCommand = (command: EditorPasteCommand): boolean =>
-    dispatchPastePayload(command, activeClipboardSurface({
+  const pasteCommand = (command: EditorPasteCommand): boolean => {
+    documentCopy.cancel()
+    return dispatchPastePayload(command, activeClipboardSurface({
       state: editorState(),
       hasActiveSourceLens: hasActiveSourceLens()
     }))
+  }
 
   return {
     handleCopyCapture: (event) => copyOrCut(event, false),
@@ -304,12 +331,22 @@ export function createEditorClipboardController({
         mode: 'smart',
         payload: createEditorClipboardPayload(event.clipboardData)
       }
+      documentCopy.cancel()
       if (!dispatchPastePayload(command, surface)) return false
       event.preventDefault()
       event.stopPropagation()
       return true
     },
     paste: pasteCommand,
+    copyDocumentSelection() {
+      onPasteSessionChange(null)
+      return documentCopy.copyCurrentSelection()
+    },
+    cutDocumentSelection() {
+      onPasteSessionChange(null)
+      return documentCopy.cutCurrentSelection()
+    },
+    selectCopyChoice: documentCopy.selectChoice,
     selectPasteFormat(format) {
       const session = pasteSession()
       if (!session || session.activeFormat === format) return false

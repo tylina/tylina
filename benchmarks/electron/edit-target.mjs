@@ -211,7 +211,7 @@ async function readMappedMarkerCandidates(
       sourceRevision: detail.sourceRevision,
       renderGeneration: detail.renderGeneration
     }
-    const candidates = []
+    const mappedPositions = []
     for (const offset of ${JSON.stringify(offsets)}) {
       const positions = await api.renderedPositionsForSourceOffset({
         workspace,
@@ -219,24 +219,37 @@ async function readMappedMarkerCandidates(
         offset
       })
       for (const position of positions) {
-        const page = detail.pageMetadata.find(
-          (candidate) => candidate.pageIndex === position.pageIndex
-        )
-        const element = document.querySelector(
-          \`.typstPage[data-page-index="\${position.pageIndex}"]\`
-        )
-        if (!page || !element) continue
-        const rect = element.getBoundingClientRect()
-        if (!rect.width || !rect.height) continue
-        candidates.push({
-          x: rect.left + (position.x / page.pageSize.width) * rect.width,
-          y: rect.top +
-            ((position.y + position.height / 2) / page.pageSize.height) *
-              rect.height
-        })
+        mappedPositions.push(position)
       }
     }
-    return candidates
+    const pointForPosition = (position) => {
+      const page = detail.pageMetadata.find(
+        (candidate) => candidate.pageIndex === position.pageIndex
+      )
+      const element = document.querySelector(
+        \`.typstPage[data-page-index="\${position.pageIndex}"]\`
+      )
+      if (!page || !element) return null
+      const rect = element.getBoundingClientRect()
+      if (!rect.width || !rect.height) return null
+      return {
+        x: rect.left + (position.x / page.pageSize.width) * rect.width,
+        y: rect.top +
+          ((position.y + position.height / 2) / page.pageSize.height) *
+            rect.height
+      }
+    }
+    const initial = mappedPositions.map(pointForPosition).filter(Boolean)
+    const surface = document.querySelector('[data-testid="document-preview"]')
+    if (initial.length > 0 && surface instanceof HTMLElement) {
+      const surfaceRect = surface.getBoundingClientRect()
+      surface.scrollTop +=
+        initial[0].y - (surfaceRect.top + surface.clientHeight / 2)
+      await new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve))
+      )
+    }
+    return mappedPositions.map(pointForPosition).filter(Boolean)
   })()`)
 }
 

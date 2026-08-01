@@ -141,6 +141,12 @@ export function createDocumentIntelligencePreloadApi(
         request
       )
     },
+    standaloneCopyCandidateForSourceRange(request) {
+      return ipcRenderer.invoke(
+        DOCUMENT_INTELLIGENCE_CHANNELS.standaloneCopyCandidateForSourceRange,
+        request
+      )
+    },
     documentTargetForSourceOffset(request) {
       return ipcRenderer.invoke(
         DOCUMENT_INTELLIGENCE_CHANNELS.documentTargetForSourceOffset,

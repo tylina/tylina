@@ -252,7 +252,12 @@ describe('Document page interactions', () => {
     })
 
     expect(resolveSourceRangeForHit).toHaveBeenCalledWith(
-      expect.objectContaining({ mode: 'exact' })
+      expect.objectContaining({
+        mode: 'exact'
+      })
+    )
+    expect(resolveSourceRangeForHit.mock.calls[0]?.[0]).not.toHaveProperty(
+      'allowedFilePaths'
     )
     expect(readRenderedPositionPreference()).toEqual({
       workspaceRootPath: state.workspace.rootPath,
@@ -575,6 +580,8 @@ describe('Document page interactions', () => {
 
     expect(stateRef.current.selectedSourceRange).toEqual(structureRange)
     expect(stateRef.current.documentStructureSelectionReturnTarget).toBeNull()
+    expect(stateRef.current.documentInvisibleSourceTarget).toBeNull()
+    expect(stateRef.current.documentProviderCoarseTarget).toBeNull()
   })
 
   test('keeps provider-confirmed raw content as a direct text caret', async () => {

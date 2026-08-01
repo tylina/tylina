@@ -62,6 +62,13 @@ import { formatElectronFailureOutput } from './failure-output.mjs'
 import { readElectronTraceMetrics } from './trace-analysis.mjs'
 import { measureMultiPageViewport } from './viewport.mjs'
 import { launchBenchmarkElectron } from './launch-electron.mjs'
+import {
+  compactRenderedEventHistory,
+  installInstrumentation,
+  waitForEditorReady
+} from './instrumentation.mjs'
+import { verifyGeneratedSemanticInteraction } from './generated-semantic-interactions.mjs'
+import { verifyDocumentCopyInteraction } from './document-copy-interactions.mjs'
 import { verifyInlineMarkupBoundaryCycle } from './inline-markup-interactions.mjs'
 import { verifyMultilineParagraphVisualNavigation } from './visual-navigation-interactions.mjs'
 import {
@@ -74,6 +81,7 @@ import {
 } from './metrics.mjs'
 import { createFixtureResult } from './fixture-result.mjs'
 import { sampleElectronProcessMemory } from './process-memory.mjs'
+import { sampleRendererHeapAfterGc } from './renderer-memory.mjs'
 import {
   measureDocumentImeComposition,
   measureDocumentPaste,
@@ -277,11 +285,99 @@ async function measureFixture(fixture) {
       mainFilePath,
       source: fixture.source
     })
+    const processMemoryCheckpoints = {}
+    const rendererHeapCheckpoints = {}
+    const interactionObservations = {}
+    const recordSemanticMemoryCheckpoint = async (name) => {
+      await compactRenderedEventHistory(client)
+      rendererHeapCheckpoints[name] = await sampleRendererHeapAfterGc(client)
+      processMemoryCheckpoints[name] =
+        sampleElectronProcessMemory(child.process.pid)
+    }
     if (fixture.expectedCompileInputVariant) {
       await verifyCompileInputVariant(
         client,
         fixture.expectedCompileInputVariant
       )
+    }
+    const semanticInteractionTargets = [
+      ...(fixture.semanticHitStartOffset === undefined
+        ? []
+        : [{
+            id: 'generated-content',
+            startOffset: fixture.semanticHitStartOffset,
+            endOffset: fixture.semanticHitEndOffset
+          }]),
+      ...fixture.semanticInteractionTargets
+    ]
+    if (semanticInteractionTargets.length > 0) {
+      await recordSemanticMemoryCheckpoint('beforeGeneratedSemantic')
+      const semanticInteractions = []
+      for (const target of semanticInteractionTargets) {
+        const repeatCount = target.repeatCount ?? 1
+        for (let repeatIndex = 0; repeatIndex < repeatCount; repeatIndex += 1) {
+          const isFirstTarget = semanticInteractions.length === 0
+          const interaction = {
+            id: repeatCount === 1
+              ? target.id
+              : `${target.id}-${repeatIndex + 1}`,
+            ...await verifyGeneratedSemanticInteraction(client, {
+              startOffset: target.startOffset,
+              endOffset: target.endOffset,
+              workspaceRootPath: workspacePath,
+              mainFilePath,
+              source: fixture.source,
+              ...(isFirstTarget
+                ? {
+                    onSelectionVerified: () =>
+                      recordSemanticMemoryCheckpoint('afterGeneratedSelection'),
+                    onLensClosed: () =>
+                      recordSemanticMemoryCheckpoint('afterGeneratedLens')
+                  }
+                : {})
+            })
+          }
+          semanticInteractions.push(interaction)
+          await compactRenderedEventHistory(client)
+        }
+        if (target.memoryCheckpoint) {
+          await recordSemanticMemoryCheckpoint(target.memoryCheckpoint)
+        }
+      }
+      await recordSemanticMemoryCheckpoint('afterGeneratedSemantic')
+      interactionObservations.generatedSemantic = semanticInteractions
+      console.log(
+        `[electron:${fixture.id}] generated semantic interactions ` +
+        JSON.stringify(semanticInteractions)
+      )
+      await focusFixtureEditTarget(client, {
+        markerOffset: fixture.editOffset,
+        markerLength: fixture.editMarker.length,
+        workspaceRootPath: workspacePath,
+        mainFilePath,
+        source: fixture.source
+      })
+    }
+    if (fixture.documentCopyStartOffset !== undefined) {
+      const copyInteraction = await verifyDocumentCopyInteraction(client, {
+        startOffset: fixture.documentCopyStartOffset,
+        endOffset: fixture.documentCopyEndOffset,
+        workspaceRootPath: workspacePath,
+        mainFilePath,
+        source: fixture.source
+      })
+      interactionObservations.documentCopy = copyInteraction
+      console.log(
+        `[electron:${fixture.id}] Document structural copy ` +
+        JSON.stringify(copyInteraction)
+      )
+      await focusFixtureEditTarget(client, {
+        markerOffset: fixture.editOffset,
+        markerLength: fixture.editMarker.length,
+        workspaceRootPath: workspacePath,
+        mainFilePath,
+        source: fixture.source
+      })
     }
     if (fixture.id === 'inline-markup') {
       const cycle = await verifyInlineMarkupBoundaryCycle(client, {
@@ -603,6 +699,9 @@ async function measureFixture(fixture) {
       viewportSamples,
       mainSidecarSamples,
       processMemorySamples,
+      processMemoryCheckpoints,
+      rendererHeapCheckpoints,
+      interactionObservations,
       tracePath,
       traceMetrics,
       environment: {
@@ -740,173 +839,6 @@ async function capturePointerDragSample(client, child, options) {
   await delay(25)
   drainSidecarPerformanceSamples(child)
   return { pointerDrag, actionSidecarSamples }
-}
-
-async function waitForEditorReady(client) {
-  try {
-    await waitForCdpValue(
-      client,
-      `(() => {
-        const root = document.querySelector('[data-testid="tylina-root"]')
-        return Boolean(
-          root?.dataset.compileStatus === 'success' &&
-          document.querySelector('.typstIncrementalSvgRoot svg') &&
-          document.querySelector('.typst-page-inner[data-page-number="0"]')
-        )
-      })()`,
-      { timeoutMs: 60_000, description: 'the real Electron document preview' }
-    )
-  } catch (error) {
-    const rendererState = await evaluateCdp(client, `(() => {
-      const root = document.querySelector('[data-testid="tylina-root"]')
-      return {
-        rootPresent: Boolean(root),
-        compileStatus: root?.dataset.compileStatus ?? null,
-        previewKind: root?.dataset.previewKind ?? null,
-        recoveryText:
-          document.querySelector('.rootErrorRecovery')?.textContent?.trim() ?? null,
-        compileError:
-          document.querySelector('[data-testid="preview-first-render-error"]')
-            ?.textContent?.trim() ??
-          document.querySelector('[data-testid="compile-notice"]')
-            ?.textContent?.trim() ??
-          null,
-        bodyText: document.body?.innerText?.slice(0, 800) ?? null
-      }
-    })()`).catch(() => null)
-    throw new Error(
-      `${error instanceof Error ? error.message : String(error)}; ` +
-      `renderer state: ${JSON.stringify(rendererState)}`
-    )
-  }
-}
-
-async function installInstrumentation(client) {
-  await evaluateCdp(client, `(() => {
-    const state = {
-      events: [],
-      mutations: [],
-      pointerEvents: [],
-      collectPointerEvents: false,
-      pointerActionId: 0,
-      pointerActionLabel: 'unassigned',
-      pointerEventSequence: 0,
-      activePointerEventIds: {},
-      sourceActionId: 0,
-      activeSourceAction: null,
-      actionStartedAt: 0,
-      baseRevision: 0,
-      baseGeneration: 0,
-      eventSequence: 0,
-      lastEvent: null,
-      errors: []
-    }
-    window.__tylinaBenchmark = state
-    window.addEventListener('tylina:rendered', (event) => {
-      const t = performance.now()
-      state.eventSequence += 1
-      state.lastEvent = {
-        sequence: state.eventSequence,
-        t,
-        detail: event.detail
-      }
-      state.events.push({ t, detail: event.detail })
-      const action = state.activeSourceAction
-      if (!action) return
-      const { detail } = event
-      const markStage = (stage) => {
-        if (action.markedStages[stage]) return
-        action.markedStages[stage] = true
-        performance.mark(
-          \`tylina:source:\${action.label}:\${action.id}:stage:\${stage}\`
-        )
-      }
-      if (
-        action.trackCanonicalStages &&
-        detail.sourceRevision > state.baseRevision
-      ) {
-        markStage('first-canonical')
-      }
-      if (
-        action.trackCanonicalStages &&
-        detail.sourceRevision >= action.targetRevision
-      ) {
-        markStage('final-canonical')
-      }
-      if (
-        detail.sourceRevision >= action.targetRevision &&
-        detail.previewSourceRevision ===
-          detail.sourceRevision +
-            (detail.compileInputVariant === 'canonical' ? 0 : 1) &&
-        detail.previewRenderGeneration > state.baseGeneration &&
-        detail.compileStatus === 'success'
-      ) {
-        markStage('preview')
-        if (detail.selectedRenderedPositions.length > 0) {
-          markStage('feedback')
-        }
-      }
-    })
-    window.addEventListener('error', (event) => {
-      state.errors.push({
-        type: 'error',
-        message: event.message,
-        stack: event.error?.stack ?? null
-      })
-    })
-    window.addEventListener('unhandledrejection', (event) => {
-      state.errors.push({
-        type: 'unhandledrejection',
-        message: event.reason instanceof Error
-          ? event.reason.message
-          : String(event.reason),
-        stack: event.reason instanceof Error ? event.reason.stack ?? null : null
-      })
-    })
-    for (const type of ['pointerdown', 'pointermove', 'pointerup']) {
-      const recordPointerEvent = (phase) => {
-        if (!state.collectPointerEvents) return
-        const eventId = phase === 'start'
-          ? ++state.pointerEventSequence
-          : state.activePointerEventIds[type]
-        if (!eventId) return
-        if (phase === 'start') {
-          state.activePointerEventIds[type] = eventId
-        } else {
-          delete state.activePointerEventIds[type]
-        }
-        const t = performance.now()
-        state.pointerEvents.push({ type, phase, t })
-        performance.mark(
-          \`tylina:pointer:\${state.pointerActionLabel}:\${state.pointerActionId}:\` +
-          \`\${eventId}:\${type}:\${phase}\`
-        )
-      }
-      document.addEventListener(type, () => recordPointerEvent('start'), true)
-      document.addEventListener(type, () => recordPointerEvent('end'))
-    }
-    const root = document.querySelector('.typstIncrementalSvgRoot')
-    state.observer = new MutationObserver((records) => {
-      const touchesSvg = records.some((record) => {
-        if (record.target instanceof SVGElement) return true
-        return [...record.addedNodes, ...record.removedNodes].some(
-          (node) => node instanceof SVGElement || node?.querySelector?.('svg')
-        )
-      })
-      state.mutations.push({
-        t: performance.now(),
-        records: records.length,
-        touchesSvg
-      })
-    })
-    state.observer.observe(root, {
-      subtree: true,
-      childList: true,
-      attributes: true,
-      characterData: true
-    })
-    return true
-  })()`)
 }
 
 function seedPerformanceAgent(userDataPath) {

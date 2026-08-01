@@ -105,6 +105,19 @@ describe('Tinymist sidecar editing tools', () => {
         clipboardText: 'A\tB'
       }))
 
+      const copyCandidate = await client.standaloneCopyCandidateForSourceRange({
+        workspace,
+        filePath: mainFilePath,
+        startOffset: source.indexOf('A'),
+        endOffset: source.indexOf('B') + 1
+      })
+      expect(copyCandidate).toMatchObject({
+        filePath: mainFilePath,
+        start: { offset: tableOffset },
+        end: { offset: source.indexOf('\n', tableOffset) },
+        clipboardText: 'A\tB'
+      })
+
       const plan = await client.prepareTableEdit({
         workspace,
         filePath: mainFilePath,

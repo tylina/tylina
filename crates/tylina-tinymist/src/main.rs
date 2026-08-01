@@ -19,8 +19,8 @@ mod workspace_input;
 use incremental_svg_frame::{create_full_current_frame_from_delta, create_incremental_svg_frame};
 use query_responses::*;
 use sidecar_protocol::{
-    IncrementalSvgFrame, QueryInput, RenderedHitResolutionMode, ServeRequest, ServeResponse,
-    SidecarRequest, SidecarResponse, WorkspaceInput,
+    IncrementalSvgFrame, QueryInput, ServeRequest, ServeResponse, SidecarRequest, SidecarResponse,
+    WorkspaceInput,
 };
 use workspace_input::{create_memory_workspace, decode_resource_bytes, workspace_source};
 
@@ -468,6 +468,17 @@ fn run_query(
                 snapshot.selection_ladder_for_source_range(file_path, start_offset, end_offset)?;
             Ok(SidecarResponse::SourceRanges { ranges })
         }
+        QueryInput::StandaloneCopyCandidateForSourceRange {
+            file_path,
+            start_offset,
+            end_offset,
+        } => Ok(SidecarResponse::StandaloneCopyCandidate {
+            standalone_copy_candidate: snapshot.standalone_copy_candidate_for_source_range(
+                file_path,
+                start_offset,
+                end_offset,
+            )?,
+        }),
         QueryInput::DocumentTargetForSourceOffset {
             file_path,
             offset,
@@ -505,22 +516,7 @@ fn run_query(
             hit,
             mode,
             allowed_file_paths,
-        } => {
-            let hit = PageHit {
-                page_index: hit.page_index,
-                x: hit.page_point.x,
-                y: hit.page_point.y,
-            };
-            let range = match mode {
-                RenderedHitResolutionMode::Exact => snapshot.resolve_source_range_at_point(hit),
-                RenderedHitResolutionMode::Nearest => snapshot
-                    .resolve_nearest_source_range_at_point_in_files(
-                        hit,
-                        allowed_file_paths.as_deref(),
-                    ),
-            }?;
-            Ok(SidecarResponse::SourceRange { range })
-        }
+        } => source_range_for_rendered_hit_response(snapshot, hit, mode, allowed_file_paths),
         QueryInput::DocumentLinkTargetForHit { hit } => {
             let document_link_target = snapshot.document_link_target_at_point(PageHit {
                 page_index: hit.page_index,

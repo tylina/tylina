@@ -7,7 +7,11 @@ use std::{
 use crate::{
     MemoryWorkspace, SourceMappingError, WorkspaceDiagnostic, WorkspaceDiagnosticPosition,
     WorkspaceDiagnosticRange, WorkspaceDiagnosticSeverity, WorkspaceValidation,
-    rendered::RenderedSourceCoverage,
+    rendered::{
+        RenderedSourceCoverage, SemanticContentFingerprint, SemanticSourceIndex,
+        TaggedDocumentIndex, traced_content_fingerprints_for_source_range,
+    },
+    source::normalize_source_range,
     world,
     world::{TylinaCompilerFeat, TylinaUniverse},
 };
@@ -45,6 +49,10 @@ pub struct CompiledMappingSnapshot {
     pub(crate) artifact: CompiledArtifact<TylinaCompilerFeat>,
     pub(crate) protocol_source_paths: HashMap<FileId, String>,
     rendered_source_coverage: Mutex<HashMap<FileId, Arc<OnceLock<Arc<RenderedSourceCoverage>>>>>,
+    semantic_content_fingerprints:
+        Mutex<HashMap<(FileId, usize, usize), Vec<SemanticContentFingerprint>>>,
+    semantic_source_indexes: Mutex<HashMap<FileId, Arc<OnceLock<Arc<SemanticSourceIndex>>>>>,
+    tagged_document_index: OnceLock<Arc<TaggedDocumentIndex>>,
 }
 
 impl TinymistSourceMapper {
@@ -176,6 +184,9 @@ impl TinymistSourceSession {
                 artifact,
                 protocol_source_paths,
                 rendered_source_coverage: Mutex::new(HashMap::new()),
+                semantic_content_fingerprints: Mutex::new(HashMap::new()),
+                semantic_source_indexes: Mutex::new(HashMap::new()),
+                tagged_document_index: OnceLock::new(),
             }),
         )
     }
@@ -304,6 +315,113 @@ fn bounded_text(value: &str, max_bytes: usize) -> String {
 }
 
 impl CompiledMappingSnapshot {
+    pub(crate) fn tagged_document_index(
+        &self,
+        document: &TypstDocument,
+    ) -> Arc<TaggedDocumentIndex> {
+        self.tagged_document_index
+            .get_or_init(|| Arc::new(TaggedDocumentIndex::new(document)))
+            .clone()
+    }
+
+    pub(crate) fn tagged_paged_document_index(
+        &self,
+        document: &typst_layout::PagedDocument,
+    ) -> Arc<TaggedDocumentIndex> {
+        self.tagged_document_index
+            .get_or_init(|| Arc::new(TaggedDocumentIndex::new_paged(document)))
+            .clone()
+    }
+
+    pub(crate) fn source_matches_for_semantic_content_fingerprint(
+        &self,
+        source: &Source,
+        fingerprint: &SemanticContentFingerprint,
+    ) -> Vec<(usize, std::ops::Range<usize>)> {
+        self.semantic_source_index(source)
+            .source_range_matches_for(fingerprint)
+    }
+
+    fn semantic_source_index(&self, source: &Source) -> Arc<SemanticSourceIndex> {
+        let index = self
+            .semantic_source_indexes
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .entry(source.id())
+            .or_insert_with(|| Arc::new(OnceLock::new()))
+            .clone();
+        index
+            .get_or_init(|| Arc::new(SemanticSourceIndex::new(self.artifact.world(), source)))
+            .clone()
+    }
+
+    pub(crate) fn semantic_content_fingerprints_for_source_range(
+        &self,
+        source: &Source,
+        start_offset: usize,
+        end_offset: usize,
+    ) -> Vec<SemanticContentFingerprint> {
+        let key = (source.id(), start_offset, end_offset);
+        if let Some(cached) = self
+            .semantic_content_fingerprints
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .get(&key)
+            .cloned()
+        {
+            return cached;
+        }
+
+        let Some(mut fingerprints) = traced_content_fingerprints_for_source_range(
+            self.artifact.world(),
+            source,
+            start_offset,
+            end_offset,
+        ) else {
+            return Vec::new();
+        };
+        let selection = normalize_source_range(start_offset, end_offset, source.text().len());
+        fingerprints.retain(|fingerprint| {
+            self.semantic_fingerprint_uniquely_maps_to_range(source, &selection, fingerprint)
+        });
+        self.semantic_content_fingerprints
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .insert(key, fingerprints.clone());
+        fingerprints
+    }
+
+    fn semantic_fingerprint_uniquely_maps_to_range(
+        &self,
+        selected_source: &Source,
+        selected_range: &std::ops::Range<usize>,
+        fingerprint: &SemanticContentFingerprint,
+    ) -> bool {
+        let world = self.artifact.world();
+        let mut matches = Vec::new();
+        for source_id in self.protocol_source_paths.keys() {
+            let Ok(source) = world.source(*source_id) else {
+                continue;
+            };
+            for (distance, range) in
+                self.source_matches_for_semantic_content_fingerprint(&source, fingerprint)
+            {
+                if !matches.contains(&(distance, *source_id, range.clone())) {
+                    matches.push((distance, *source_id, range));
+                }
+            }
+        }
+
+        let Some(best_distance) = matches.iter().map(|(distance, _, _)| *distance).min() else {
+            return false;
+        };
+        matches.retain(|(distance, _, _)| *distance == best_distance);
+        let [(_, source_id, range)] = matches.as_slice() else {
+            return false;
+        };
+        *source_id == selected_source.id() && *range == *selected_range
+    }
+
     pub(crate) fn rendered_source_coverage(
         &self,
         document: &TypstDocument,
@@ -350,6 +468,89 @@ mod tests {
 
         let first = snapshot.rendered_source_coverage(&document, &source);
         let second = snapshot.rendered_source_coverage(&document, &source);
+
+        assert!(Arc::ptr_eq(&first, &second));
+    }
+
+    #[test]
+    fn builds_one_semantic_source_index_per_file_and_snapshot() {
+        let snapshot = TinymistSourceMapper::compile(
+            MemoryWorkspace::new("/workspace", MAIN_FILE)
+                .with_file(MAIN_FILE, "#let card(body) = box(body)\n#card[Body]\n"),
+        )
+        .expect("fixture should compile");
+        let source = snapshot
+            .artifact
+            .world()
+            .source_by_path(Path::new(MAIN_FILE))
+            .expect("fixture source should resolve");
+
+        let first = snapshot.semantic_source_index(&source);
+        let second = snapshot.semantic_source_index(&source);
+
+        assert!(Arc::ptr_eq(&first, &second));
+    }
+
+    #[test]
+    fn caches_semantic_fingerprints_only_for_exact_function_calls() {
+        let text = "#let card(body) = box(body)\nPlain text.\n#card[Body]\n";
+        let snapshot = TinymistSourceMapper::compile(
+            MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, text),
+        )
+        .expect("fixture should compile");
+        let source = snapshot
+            .artifact
+            .world()
+            .source_by_path(Path::new(MAIN_FILE))
+            .expect("fixture source should resolve");
+        let plain_start = text.find("Plain").expect("fixture has plain text");
+
+        for offset in plain_start..plain_start + "Plain text.".len() {
+            let _ = snapshot.semantic_content_fingerprints_for_source_range(
+                &source,
+                plain_start,
+                offset,
+            );
+        }
+        assert!(
+            snapshot
+                .semantic_content_fingerprints
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner())
+                .is_empty(),
+            "ordinary selections must not grow the semantic trace cache",
+        );
+
+        let call_start = text.rfind("#card").expect("fixture has card call");
+        let call_end = text.len() - 1;
+        let _ =
+            snapshot.semantic_content_fingerprints_for_source_range(&source, call_start, call_end);
+        let _ =
+            snapshot.semantic_content_fingerprints_for_source_range(&source, call_start, call_end);
+        assert_eq!(
+            snapshot
+                .semantic_content_fingerprints
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner())
+                .len(),
+            1,
+        );
+    }
+
+    #[test]
+    fn builds_one_tagged_document_index_per_snapshot() {
+        let snapshot = TinymistSourceMapper::compile(
+            MemoryWorkspace::new("/workspace", MAIN_FILE)
+                .with_file(MAIN_FILE, "#let card(body) = box(body)\n#card[Body]\n"),
+        )
+        .expect("fixture should compile");
+        let document = snapshot
+            .artifact
+            .success_doc()
+            .expect("fixture should have a document");
+
+        let first = snapshot.tagged_document_index(&document);
+        let second = snapshot.tagged_document_index(&document);
 
         assert!(Arc::ptr_eq(&first, &second));
     }

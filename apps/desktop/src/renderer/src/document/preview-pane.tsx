@@ -10,6 +10,7 @@ import {
 } from './use-document-context-pointer'
 import { isDocumentDragPastClickTolerance } from './pointer-interaction'
 import { ContentImportPicker } from '../clipboard/content-import-picker'
+import { DocumentCopyPicker } from '../clipboard/document-copy-picker'
 import { createDocumentInputBridgePlacement, type DocumentInputBridgePlacement } from './input-bridge'
 import {
   createTypstPageOverlayStyle,
@@ -93,6 +94,7 @@ export function PreviewPane({
   sourceLensPendingFinish = false,
   sourceLensOwnedToolActive = false,
   contentPasteSession = null,
+  documentCopySession = null,
   locale = 'en',
   preserveInputBridgePlacement = false,
   documentFocusRequest = 0,
@@ -157,7 +159,9 @@ export function PreviewPane({
   onDismissSourceLens,
   onRequestSourceLensFinish,
   onSelectContentPasteFormat,
-  onDismissContentPaste
+  onDismissContentPaste,
+  onSelectDocumentCopyChoice,
+  onDismissDocumentCopy
 }: PreviewPaneProps): JSX.Element {
   const documentSurfaceRef = useRef<HTMLElement>(null)
   const pagePointerSequenceRef = useRef<PreviewPagePointerSequence | null>(null)
@@ -853,6 +857,20 @@ export function PreviewPane({
                     locale={locale}
                     onSelect={onSelectContentPasteFormat}
                     onDismiss={onDismissContentPaste}
+                  />
+                ) : null}
+                {documentCopySession &&
+                !sourceLensDraft &&
+                sourceLensAnchorBox &&
+                onSelectDocumentCopyChoice &&
+                onDismissDocumentCopy ? (
+                  <DocumentCopyPicker
+                    session={documentCopySession}
+                    anchorBox={sourceLensAnchorBox}
+                    pageSize={page.pageSize}
+                    locale={locale}
+                    onSelect={onSelectDocumentCopyChoice}
+                    onDismiss={onDismissDocumentCopy}
                   />
                 ) : null}
                 {sourceLensDraft &&

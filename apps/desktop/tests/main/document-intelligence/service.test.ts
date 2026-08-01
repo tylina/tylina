@@ -270,7 +270,8 @@ describe('desktop document intelligence service', () => {
       renderedSelectionBoxesForSourceRanges: vi.fn(async () => [[
         { pageIndex: 0, x: 10, y: 20, width: 30, height: 12 }
       ]]),
-      selectionLadderForSourceRange: vi.fn(async () => [range])
+      selectionLadderForSourceRange: vi.fn(async () => [range]),
+      standaloneCopyCandidateForSourceRange: vi.fn(async () => range)
     }
     const handlers = new Map<string, (event: unknown, request: unknown) => unknown>()
 
@@ -624,6 +625,23 @@ describe('desktop document intelligence service', () => {
       filePath: mainFilePath,
       startOffset: 0,
       endOffset: 5
+    })
+
+    await expect(
+      handlers.get(
+        DOCUMENT_INTELLIGENCE_CHANNELS.standaloneCopyCandidateForSourceRange
+      )?.({}, {
+        workspace,
+        filePath: mainFilePath,
+        startOffset: 2,
+        endOffset: 8
+      })
+    ).resolves.toEqual(range)
+    expect(service.standaloneCopyCandidateForSourceRange).toHaveBeenCalledWith({
+      workspace,
+      filePath: mainFilePath,
+      startOffset: 2,
+      endOffset: 8
     })
 
     await expect(

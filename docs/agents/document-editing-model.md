@@ -296,6 +296,25 @@ Styled container 内的普通文本仍是 text caret，例如 table cell、figur
 非文本但可见的原子或块对象显示 provider-backed selection，例如 display math、shape、image、figure 非文本主体、
 CeTZ/Fletcher 输出或没有 exact text target 的包输出。
 
+包、show rule 或用户函数生成的视觉内容通过当前编译产物中的真实 Frame Tag、Content trace
+与 source span 建立映射。
+没有 Tag 的真实 Frame image 使用 item span 与已加载的 image identity 对接同一次 Content trace；
+不能读取 SVG、DOM 或可见文字补造 identity。
+Markup 与 `#{...}` code mode 中 AST-confirmed FuncCall 都可以成为回映调用。
+直接属于 workspace source 的 exact span 优先；
+视觉 span 属于 package 或其它生成层时，provider 在全部 workspace source 中
+按 Content identity 包含距离选择唯一最小调用，并回映该完整调用。
+模板包装层必须让位于更近的调用；
+零个候选或多个同距候选都保守 miss，
+不能由 Main 身份、函数名、可见文字、SVG 或 DOM 消歧。
+
+生成结构的 selection boxes 来自同一编译 Frame 中经过 transform 与 clip 的 text、shape 和 image geometry，
+可以覆盖图形和跨页块。选择嵌套生成结构时，只包含该 source range 自身的视觉内容；不能因为外层 shape 的 span
+与选区相交就把外层容器一起高亮。生成结构内部仍有 exact workspace text span 时，text caret 继续优先。
+Target kind 由视觉几何所有权决定，不能由 Raw、FuncCall 等 syntax kind 固定决定。
+若 show rule 把完整 fenced Raw 变换为图表或图片，且 Frame Tag/span 能证明该 Raw range 直接拥有输出，
+它就是 visible structure：单击只选择，Enter 或双击才打开 Lens。
+
 外层 code expression range 必须包含完整 mode switch 与 trailing label，例如:
 
 ```typ
@@ -313,8 +332,9 @@ CeTZ/Fletcher 输出或没有 exact text target 的包输出。
 
 ### Provider coarse
 
-Provider 能证明一个粗 source range 与当前输出相关，但不能给出 exact text/structure geometry。它可以显示诚实的粗 selection，并进入 lens 或 Split；
-前端不能把它细化成假 caret。
+Provider 能证明一个粗 source range 与当前输出相关，但不能证明该 range 直接或通过唯一 Content identity
+拥有 exact text/structure geometry。它可以显示诚实的粗 selection，并进入 Lens 或 Split；
+前端不能把它细化成假 caret，也不能仅因某个 syntax kind 就把已有 owned geometry 的 target 降级为 coarse。
 
 ### Placeholder anchor
 
@@ -431,7 +451,12 @@ pointer movement 只做本地 boxes proximity 判断，不能触发 provider。
   编译失败时恢复原调用、原 selection 与 rendered boxes。
   完整 table selection 的列数与行数来自 table inspection；
   外层 figure 的 function arguments 不能冒充 table arguments；
-- 选区更多菜单的复制、剪切只读取当前 canonical range；
+- 复制先在同一个同步 clipboard event 中写入当前 canonical range：自定义 Typst MIME 保存 exact source，
+  `text/plain` 保存 provider 已有的语义文本，否则也使用 exact source。若 provider 证明该片段独立解析会失败或改变
+  Typst expression kind，可以异步提供包含它的最小完整 AST expression；小型选择器保留“当前片段”和“完整结构”两项，
+  不扩大 selection、不改 canonical source、不进入 history。选择完整结构时一次改写 plain/custom 两种 clipboard representation；
+  session 必须绑定 exact file、source revision、range 与 source slice，任一变化立即失效。Cut 始终只剪切并复制 exact range，
+  不能异步扩大删除范围。选择器出现时不主动夺走 Document 输入焦点；Tab 可以进入，左右键切换，Escape 关闭并恢复原焦点；
   “在节点中显示”展开侧栏，再按同 file/revision 的 exact 或最深 containing provider range 反向同步；
   列表层级操作来自 provider context。
   selection 与 provider 投影的 exact syntax node range 相等且仍有当前 rendered boxes 时，

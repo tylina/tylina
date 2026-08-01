@@ -3,9 +3,9 @@ use std::collections::HashSet;
 use tinymist_world::debug_loc::SourceSpanOffset;
 use typst::{
     World,
-    layout::{Frame, FrameItem, Point, Size, Transform},
+    layout::{Frame, FrameItem, Point, Rect, Size, Transform},
     syntax::{FileId, SyntaxKind},
-    visualize::{FillRule, Geometry},
+    visualize::FillRule,
 };
 
 use crate::rendered::text_caret_bottom_y;
@@ -54,6 +54,166 @@ pub(crate) fn nearest_source_span_offsets<W: World>(
         &mut nearest,
     );
     nearest.map(|hit| (hit.start, hit.end))
+}
+
+pub(crate) fn exact_source_span_offsets<W: World>(
+    world: &W,
+    frame: &Frame,
+    click: Point,
+    allowed_source_ids: Option<&HashSet<FileId>>,
+) -> Option<(SourceSpanOffset, SourceSpanOffset)> {
+    if !click.x.to_pt().is_finite() || !click.y.to_pt().is_finite() {
+        return None;
+    }
+
+    find_exact_in_frame(
+        world,
+        frame,
+        click,
+        PhysicalPoint::from_typst(click),
+        Transform::identity(),
+        allowed_source_ids,
+    )
+}
+
+fn find_exact_in_frame<W: World>(
+    world: &W,
+    frame: &Frame,
+    local_click: Point,
+    physical_click: PhysicalPoint,
+    transform: Transform,
+    allowed_source_ids: Option<&HashSet<FileId>>,
+) -> Option<(SourceSpanOffset, SourceSpanOffset)> {
+    for &(mut pos, ref item) in frame.items().rev() {
+        match item {
+            FrameItem::Group(group) => {
+                let relative_click = local_click - pos;
+                if group
+                    .clip
+                    .as_ref()
+                    .is_some_and(|clip| !clip.contains(FillRule::NonZero, relative_click))
+                {
+                    continue;
+                }
+                let Some(inverse) = group.transform.invert() else {
+                    continue;
+                };
+                let child_click = relative_click.transform_inf(inverse);
+                let child_transform = transform
+                    .pre_concat(Transform::translate(pos.x, pos.y))
+                    .pre_concat(group.transform);
+                if let Some(hit) = find_exact_in_frame(
+                    world,
+                    &group.frame,
+                    child_click,
+                    physical_click,
+                    child_transform,
+                    allowed_source_ids,
+                ) {
+                    return Some(hit);
+                }
+            }
+            FrameItem::Text(text) => {
+                let caret_bottom = text_caret_bottom_y(text, pos.y);
+                for glyph in &text.glyphs {
+                    let width = glyph.x_advance.at(text.size);
+                    let rect = transformed_rect(
+                        Point::new(pos.x, caret_bottom - text.size),
+                        Size::new(width, text.size),
+                        transform,
+                    );
+                    if point_is_inside_convex_quad(physical_click, rect) {
+                        let (span, span_offset) = glyph.span;
+                        let Some(id) = span.id() else {
+                            pos.x += width;
+                            continue;
+                        };
+                        if allowed_source_ids.is_some_and(|allowed| !allowed.contains(&id)) {
+                            pos.x += width;
+                            continue;
+                        }
+                        let source = world.source(id).ok()?;
+                        let node = source.find(span)?;
+                        let is_text =
+                            matches!(node.kind(), SyntaxKind::Text | SyntaxKind::MathText);
+                        let start_offset = if is_text { usize::from(span_offset) } else { 0 };
+                        let end_offset = if is_text {
+                            start_offset + glyph.range().len()
+                        } else {
+                            0
+                        };
+                        let start_edge = transformed_segment(
+                            Point::new(pos.x, caret_bottom - text.size),
+                            Point::new(pos.x, caret_bottom),
+                            transform,
+                        );
+                        let end_x = pos.x + width;
+                        let end_edge = transformed_segment(
+                            Point::new(end_x, caret_bottom - text.size),
+                            Point::new(end_x, caret_bottom),
+                            transform,
+                        );
+                        let start_distance =
+                            distance_squared_to_segment(physical_click, start_edge.0, start_edge.1);
+                        let end_distance =
+                            distance_squared_to_segment(physical_click, end_edge.0, end_edge.1);
+                        let offset = if end_distance < start_distance {
+                            end_offset
+                        } else {
+                            start_offset
+                        };
+                        let hit = SourceSpanOffset { span, offset };
+                        return Some((hit, hit));
+                    }
+                    pos.x += width;
+                }
+            }
+            FrameItem::Shape(shape, span) => {
+                if point_is_inside_convex_quad(
+                    physical_click,
+                    transformed_layout_rect(pos, shape.bbox(true), transform),
+                ) && span_is_allowed_and_resolved(world, *span, allowed_source_ids)
+                {
+                    let hit = SourceSpanOffset {
+                        span: *span,
+                        offset: 0,
+                    };
+                    return Some((hit, hit));
+                }
+            }
+            FrameItem::Image(_, size, span) => {
+                if point_is_inside_convex_quad(
+                    physical_click,
+                    transformed_rect(pos, *size, transform),
+                ) && span_is_allowed_and_resolved(world, *span, allowed_source_ids)
+                {
+                    let hit = SourceSpanOffset {
+                        span: *span,
+                        offset: 0,
+                    };
+                    return Some((hit, hit));
+                }
+            }
+            FrameItem::Link(..) | FrameItem::Tag(..) => {}
+        }
+    }
+    None
+}
+
+fn span_is_allowed_and_resolved<W: World>(
+    world: &W,
+    span: typst::syntax::Span,
+    allowed_source_ids: Option<&HashSet<FileId>>,
+) -> bool {
+    let Some(id) = span.id() else {
+        return false;
+    };
+    if allowed_source_ids.is_some_and(|allowed| !allowed.contains(&id)) {
+        return false;
+    }
+    world
+        .source(id)
+        .is_ok_and(|source| source.find(span).is_some())
 }
 
 fn find_nearest_in_frame<W: World>(
@@ -164,28 +324,23 @@ fn find_nearest_in_frame<W: World>(
                 }
             }
             FrameItem::Shape(shape, span) => {
-                let Geometry::Rect(size) = shape.geometry else {
-                    continue;
-                };
+                let bounds = transformed_layout_rect(pos, shape.bbox(true), transform);
                 consider_non_text_hit(
                     world,
                     *span,
-                    pos,
-                    size,
+                    bounds,
                     physical_click,
-                    transform,
                     allowed_source_ids,
                     nearest,
                 );
             }
             FrameItem::Image(_, size, span) => {
+                let bounds = transformed_rect(pos, *size, transform);
                 consider_non_text_hit(
                     world,
                     *span,
-                    pos,
-                    *size,
+                    bounds,
                     physical_click,
-                    transform,
                     allowed_source_ids,
                     nearest,
                 );
@@ -198,10 +353,8 @@ fn find_nearest_in_frame<W: World>(
 fn consider_non_text_hit<W: World>(
     world: &W,
     span: typst::syntax::Span,
-    origin: Point,
-    size: Size,
+    bounds: [PhysicalPoint; 4],
     physical_click: PhysicalPoint,
-    transform: Transform,
     allowed_source_ids: Option<&HashSet<FileId>>,
     nearest: &mut Option<NearestHit>,
 ) {
@@ -218,12 +371,11 @@ fn consider_non_text_hit<W: World>(
         return;
     }
 
-    let rect = transformed_rect(origin, size, transform);
     consider_hit(
         nearest,
         NearestHit {
-            vertical_distance_squared: vertical_distance_squared_to_quad(physical_click, rect),
-            distance_squared: distance_squared_to_quad(physical_click, rect),
+            vertical_distance_squared: vertical_distance_squared_to_quad(physical_click, bounds),
+            distance_squared: distance_squared_to_quad(physical_click, bounds),
             start: SourceSpanOffset { span, offset: 0 },
             end: SourceSpanOffset { span, offset: 0 },
         },
@@ -250,12 +402,17 @@ fn consider_hit(nearest: &mut Option<NearestHit>, candidate: NearestHit) {
 }
 
 fn transformed_rect(origin: Point, size: Size, transform: Transform) -> [PhysicalPoint; 4] {
-    let end = Point::new(origin.x + size.x, origin.y + size.y);
+    transformed_layout_rect(origin, Rect::from_pos_size(Point::zero(), size), transform)
+}
+
+fn transformed_layout_rect(origin: Point, rect: Rect, transform: Transform) -> [PhysicalPoint; 4] {
+    let start = origin + rect.min;
+    let end = origin + rect.max;
     [
-        Point::new(origin.x, origin.y),
-        Point::new(end.x, origin.y),
+        Point::new(start.x, start.y),
+        Point::new(end.x, start.y),
         Point::new(end.x, end.y),
-        Point::new(origin.x, end.y),
+        Point::new(start.x, end.y),
     ]
     .map(|point| PhysicalPoint::from_typst(point.transform(transform)))
 }

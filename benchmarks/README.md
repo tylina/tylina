@@ -8,13 +8,18 @@ responsive, so changes that affect visible interaction should use all relevant l
 
 | Suite | Environment | What it measures |
 | --- | --- | --- |
-| `sidecar` | Real long-lived Rust sidecar | Cold/warm compile + IPC, mapping, target, prefix, context, selection boxes, and select-all ladder queries |
+| `sidecar` | Real long-lived Rust sidecar | Cold/warm compile + IPC, mapping, target, prefix, context, selection boxes, generated semantic hits, structural copy, and select-all ladder queries |
 | `renderer` | Real sidecar + production renderer/Node models | Incremental frame/DOM phases and large workspace/LSP/sidebar models |
 | `electron` | Real Electron window driven through CDP | Canonical input acceptance, visible preview, selection, viewport behavior, renderer phases, and sidecar phases |
 
 The sidecar suite records page-summary duration, response bytes, and page count after
 an edit. It rejects summary items that contain SVG, so a metadata-only MCP path cannot
 silently regress into full rendered-page serialization.
+
+The generated-semantics sidecar fixture also measures the first and repeated exact hit on package-generated
+geometry. The first sample includes the lazy source semantic index; the warm sample must reuse it.
+It verifies the complete source call, not merely a non-empty hit. The same fixture times a nested
+code-fragment copy query and requires a strictly larger standalone Typst structure candidate.
 
 Happy DOM does not model Chromium layout, style, paint, or compositing cost. Use it to
 isolate renderer algorithms, then use the Electron suite for user-visible conclusions.
@@ -60,6 +65,10 @@ state, rather than treating a DOM mutation as proof that an edit succeeded.
   matching uses compile input variant, source revision, and a newer render generation;
 - pointer drag has burst, single-move, and paced variants; every variant requires bounded
   hit and selection-box requests, with settled semantic inspection at most once;
+- generated semantic targets must keep an exact visible selection after a single click,
+  without opening Lens or changing canonical source; only explicit double-click
+  activation may open Lens. The driver scrolls provider geometry into view and then
+  recomputes client coordinates before interacting;
 - Slides Mode sends repeated arrows across physical pages. Direct rendered navigation
   must change the canonical range and cross a page while a visible input owner keeps
   keyboard focus. If semantic navigation reaches invisible source and opens Source Lens,
@@ -243,9 +252,13 @@ baseline is always explicit. A report records:
 
 The real Electron result also samples the launched process tree before editing and after
 input, paste/IME, pointer, and viewport phases. It reports process count, total tree RSS,
-and RSS grouped into launcher/dev-server, Electron main, renderer, GPU, utility, sidecar,
+and RSS grouped into launcher/dev-server, Electron main, renderer, GPU, utility, sidecar, LSP,
 and other roles. These are repeatable p50/p95 snapshots of resident memory, not heap-only
 estimates and not the host machine's total-memory field.
+Generated-content fixtures also record named before/after semantic-interaction checkpoints,
+so their query cost is not conflated with the later sustained-edit phase. These checkpoints
+collect renderer garbage first, then record both live renderer heap fields and role-specific
+process RSS; repeated Lens cycles distinguish one-time Monaco/LSP loading from retained state.
 Preview runs consume the production output built by the matching `prebench` command and
 start Electron with `--skipBuild`, so a retained Vite/Rollup build graph is not mislabeled
 as editing memory. Dev-mode runs intentionally retain the real Vite module graph and

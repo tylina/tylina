@@ -1,9 +1,53 @@
-use std::ops::Range;
+use std::{ops::Range, path::Path};
 
 use typst::syntax::{LinkedNode, SyntaxKind};
 
 use super::target_range::{document_target_core_source_range, is_open_ended_document_target_node};
-use crate::{rendered::RenderedSourceCoverage, types::DocumentTargetKind};
+use crate::{
+    CompiledMappingSnapshot, SourceMappingError,
+    rendered::RenderedSourceCoverage,
+    types::{DocumentTarget, DocumentTargetKind},
+};
+
+impl CompiledMappingSnapshot {
+    pub(crate) fn promote_semantically_rendered_document_target(
+        &self,
+        mut target: DocumentTarget,
+    ) -> Result<DocumentTarget, SourceMappingError> {
+        if matches!(
+            target.kind,
+            DocumentTargetKind::Text | DocumentTargetKind::VisibleStructure
+        ) {
+            return Ok(target);
+        }
+
+        let world = self.artifact.world();
+        let source = world
+            .source_by_path(Path::new(&target.range.file_path))
+            .map_err(|err| SourceMappingError::new(format!("failed to resolve source: {err}")))?;
+        let Some(document) = self.artifact.success_doc() else {
+            return Err(SourceMappingError::new("compiled artifact has no document"));
+        };
+        let document_index = self.tagged_document_index(&document);
+        let target_range = target.range.start.offset..target.range.end.offset;
+        if target.kind == DocumentTargetKind::ProviderCoarse
+            && document_index.has_direct_output_for_source_range(&source, &target_range)
+        {
+            target.kind = DocumentTargetKind::VisibleStructure;
+            return Ok(target);
+        }
+        let fingerprints = self.semantic_content_fingerprints_for_source_range(
+            &source,
+            target.range.start.offset,
+            target.range.end.offset,
+        );
+        if document_index.has_semantic_output_for(&fingerprints) {
+            target.kind = DocumentTargetKind::VisibleStructure;
+        }
+
+        Ok(target)
+    }
+}
 
 pub(crate) fn document_target_kind_for_node_range(
     target_node: &LinkedNode,

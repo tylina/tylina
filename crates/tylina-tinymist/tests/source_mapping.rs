@@ -58,6 +58,8 @@ mod nearest_hit;
 mod package_fixtures;
 #[path = "source_mapping/rendered_ranges.rs"]
 mod rendered_ranges;
+#[path = "source_mapping/semantic_generated_content.rs"]
+mod semantic_generated_content;
 #[path = "source_mapping/session.rs"]
 mod session;
 #[path = "source_mapping/visual_navigation.rs"]

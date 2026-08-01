@@ -17,6 +17,10 @@ import type {
   WorkspaceAgentSkillId
 } from '../../../shared/workspace-agent-skills'
 import type { ContentInputFormat, ContentPasteSession } from '../clipboard/content-import-model'
+import type {
+  DocumentCopyChoice,
+  DocumentCopySession
+} from '../clipboard/document-copy-model'
 import type { EditorCompileQueueRequest } from '../compile/flow'
 import type {
   DocumentArrowDirection,
@@ -91,6 +95,7 @@ export interface PreviewPaneProps {
   sourceLensPendingFinish?: boolean
   sourceLensOwnedToolActive?: boolean
   contentPasteSession?: ContentPasteSession | null
+  documentCopySession?: DocumentCopySession | null
   locale?: AppLocale
   preserveInputBridgePlacement?: boolean
   documentFocusRequest?: number
@@ -170,4 +175,6 @@ export interface PreviewPaneProps {
   onRequestSourceLensFinish?: (direction?: DocumentArrowDirection) => void
   onSelectContentPasteFormat?: (format: ContentInputFormat) => void
   onDismissContentPaste?: () => void
+  onSelectDocumentCopyChoice?: (choice: DocumentCopyChoice) => void
+  onDismissDocumentCopy?: () => void
 }

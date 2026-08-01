@@ -9,6 +9,7 @@ import type {
   DocumentNode,
   DocumentReuseItem,
   DocumentSelectionLadderRange,
+  DocumentStandaloneCopyCandidate,
   DocumentTarget,
   DocumentVisualTarget,
   LinkEditorInspection,
@@ -72,6 +73,7 @@ import {
   type RenderedSvgPage,
   type ResolveSourceRangeForHitRequest,
   type SelectionLadderForSourceRangeRequest,
+  type StandaloneCopyCandidateForSourceRangeRequest,
   type ValidateWorkspaceRequest
 } from '../../shared/document-intelligence'
 
@@ -165,6 +167,9 @@ export interface DocumentIntelligenceService {
   selectionLadderForSourceRange(
     request: SelectionLadderForSourceRangeRequest
   ): Promise<DocumentSelectionLadderRange[]>
+  standaloneCopyCandidateForSourceRange(
+    request: StandaloneCopyCandidateForSourceRangeRequest
+  ): Promise<DocumentStandaloneCopyCandidate | null>
   documentTargetForSourceOffset(
     request: DocumentTargetForSourceOffsetRequest
   ): Promise<DocumentTarget | null>
@@ -390,6 +395,15 @@ export function createDocumentIntelligenceService(
       })
     },
 
+    async standaloneCopyCandidateForSourceRange(request) {
+      return client.standaloneCopyCandidateForSourceRange({
+        workspace: request.workspace,
+        filePath: request.filePath,
+        startOffset: request.startOffset,
+        endOffset: request.endOffset
+      })
+    },
+
     async documentTargetForSourceOffset(request) {
       return client.documentTargetForSourceOffset({
         workspace: request.workspace,
@@ -575,6 +589,12 @@ export function registerDocumentIntelligenceIpc(
     DOCUMENT_INTELLIGENCE_CHANNELS.selectionLadderForSourceRange,
     (_event, request) =>
       service.selectionLadderForSourceRange(request as SelectionLadderForSourceRangeRequest)
+  )
+  ipcMain.handle(
+    DOCUMENT_INTELLIGENCE_CHANNELS.standaloneCopyCandidateForSourceRange,
+    (_event, request) => service.standaloneCopyCandidateForSourceRange(
+      request as StandaloneCopyCandidateForSourceRangeRequest
+    )
   )
   ipcMain.handle(
     DOCUMENT_INTELLIGENCE_CHANNELS.documentTargetForSourceOffset,

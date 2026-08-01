@@ -48,6 +48,7 @@ export function pasteProvider(
   return {
     prepareSourceEdit: passthroughSourceEdit,
     validateWorkspace: async () => ({ valid: true }),
+    standaloneCopyCandidateForSourceRange: async () => null,
     ...overrides
   } as ClipboardProvider
 }

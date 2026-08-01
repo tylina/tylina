@@ -31,6 +31,10 @@ import type {
   ContentInputFormat,
   ContentPasteSession
 } from '../clipboard/content-import-model'
+import type {
+  DocumentCopyChoice,
+  DocumentCopySession
+} from '../clipboard/document-copy-model'
 import type { AppLocale } from '../../../shared/locale'
 import type {
   WorkspaceAgentSkillId
@@ -82,6 +86,7 @@ export interface DocumentPaneProps {
   sourceLensPendingFinish: boolean
   sourceLensOwnedToolActive: boolean
   contentPasteSession: ContentPasteSession | null
+  documentCopySession: DocumentCopySession | null
   locale: AppLocale
   documentFocusRequest: number
   canCommitSourceLensDraft: boolean
@@ -156,6 +161,8 @@ export interface DocumentPaneProps {
   onRequestSourceLensFinish: (direction?: DocumentArrowDirection) => void
   onSelectContentPasteFormat: (format: ContentInputFormat) => void
   onDismissContentPaste: () => void
+  onSelectDocumentCopyChoice: (choice: DocumentCopyChoice) => void
+  onDismissDocumentCopy: () => void
 }
 
 export function DocumentPane({
@@ -185,6 +192,7 @@ export function DocumentPane({
   sourceLensPendingFinish,
   sourceLensOwnedToolActive,
   contentPasteSession,
+  documentCopySession,
   locale,
   documentFocusRequest,
   canCommitSourceLensDraft,
@@ -246,7 +254,9 @@ export function DocumentPane({
   onDismissSourceLens,
   onRequestSourceLensFinish,
   onSelectContentPasteFormat,
-  onDismissContentPaste
+  onDismissContentPaste,
+  onSelectDocumentCopyChoice,
+  onDismissDocumentCopy
 }: DocumentPaneProps): JSX.Element {
   const isSourceMirrorActive = state.activeEditingSurface === 'source'
   const renderedFeedbackRevealKey = isSourceMirrorActive
@@ -325,6 +335,7 @@ export function DocumentPane({
       sourceLensPendingFinish={sourceLensPendingFinish}
       sourceLensOwnedToolActive={sourceLensOwnedToolActive}
       contentPasteSession={contentPasteSession}
+      documentCopySession={documentCopySession}
       locale={locale}
       preserveInputBridgePlacement={
         !sourceLensDraft && shouldRetainDocumentInputBridgePlacement(state)
@@ -392,6 +403,8 @@ export function DocumentPane({
       onRequestSourceLensFinish={onRequestSourceLensFinish}
       onSelectContentPasteFormat={onSelectContentPasteFormat}
       onDismissContentPaste={onDismissContentPaste}
+      onSelectDocumentCopyChoice={onSelectDocumentCopyChoice}
+      onDismissDocumentCopy={onDismissDocumentCopy}
     />
   )
 }

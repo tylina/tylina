@@ -372,6 +372,8 @@ main 映射 Draft 的真实存储路径、显示原生 dialog、写入导出数�
 - 不生成 SVG frame 的完整 workspace compile validation；
 - workspace files/resources 请求；
 - rendered hit、source range、target、caret 和 selection box 映射；
+- 编译 Frame Tag 与 traced Content identity 支持的生成内容 hit/selection 映射，
+  以及 exact selection 的可选 standalone structure copy candidate；
 - 当前成功编译文档中的 bibliography keys/titles，以及 Typst-valid citation source 表达；
 - 不依赖成功编译的 Typst syntax node projection，
   以及 provider 证明的 syntax container 或 argument group 内 sibling move/duplicate plan；
@@ -390,6 +392,19 @@ Long-lived sidecar client 把进程退出、stdin 管道失败和无效 JSON/pro
 
 `crates/tylina-tinymist` 负责真实 Typst/Tinymist world、长期 compile session、source mapping、
 semantic target、syntax node projection 和增量 render artifact。
+生成内容的反向映射先读取编译 Frame 中的真实 Tag/span/geometry；
+没有 Tag 的 Frame image 使用 item span 与已加载的 image identity
+对接 `typst::trace` Content identity，不能解析 SVG。
+Provider 在全部 workspace source 的 markup
+与 code mode AST FuncCall 中按包含距离寻找唯一最小调用。模板包装层必须让位于更近的调用；
+同距的独立调用保守 miss，不能用 Main 身份消歧。
+Workspace source range 若通过真实 Frame Tag/span 直接拥有渲染区域，同样属于 exact semantic ownership；
+target kind 必须按 ownership 区分 visible 与 coarse，不能按 Raw 或函数名固定分类。
+直接 span、semantic reverse mapping 与产品文件 gate 分层；
+sidecar 不解释 Main、Focus 或 Ignore，也不能用 package/function 名、可见文字或 SVG/DOM 补候选。
+同一 compiled snapshot 的 Frame Tag index 与逐 source semantic index 按需构建并复用；
+selection trace cache 只以 exact function-call range 为键，
+普通随机 text selection 不能让缓存无界增长。
 Node projection 直接读取 parser AST，因此 compile-invalid source 仍可导航；
 move planning 必须重新解析 exact snapshot、验证 opaque identities 属于同一 sibling scope，
 duplicate planning 也必须按 opaque identity 找回节点，
@@ -1022,6 +1037,10 @@ Undo history 记录 source/resource action，而不是 SVG、DOM、preview 或�
 
 Document Find 等一次需要映射多个 exact source range 的 UI 通过单个 provider/IPC/sidecar batch query 共享同一 workspace snapshot 和
 artifact；不能按匹配项重复发送完整 workspace，也不能转而从 SVG/DOM 查找可见文字。
+
+Document copy 的首次写入必须同步保存 exact canonical slice。Provider 只负责判断该 slice 是否能独立保持 Typst AST expression
+kind，并在必要时返回最小 containing expression 与可选语义 plain text。Renderer 的候选 session 绑定 file、revision、range 和
+source slice；选择其它 representation 只重写系统 clipboard，不改变 selection、source 或 history。
 
 ## 容易回归的边界
 

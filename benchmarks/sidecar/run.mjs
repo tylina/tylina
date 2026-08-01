@@ -150,6 +150,34 @@ async function measureFixtureSample(fixture, workspaceMode) {
       utf16OffsetToUtf8Offset(insertedSource, fixture.editOffset + 1),
       workspaceMode
     )
+    const semanticHit = fixture.semanticHitStartOffset === undefined
+      ? null
+      : await generatedSemanticHit(
+          sidecar,
+          fixture,
+          insertedSource,
+          1,
+          mainFilePath,
+          insertedOffset(fixture.semanticHitStartOffset, fixture.editOffset, 1),
+          insertedOffset(fixture.semanticHitEndOffset, fixture.editOffset, 1),
+          workspaceMode
+        )
+    const standaloneCopy = fixture.standaloneCopyOffset === undefined
+      ? null
+      : await standaloneCopyCandidate(
+          sidecar,
+          fixture,
+          insertedSource,
+          1,
+          mainFilePath,
+          insertedOffset(fixture.standaloneCopyOffset, fixture.editOffset, 1),
+          insertedOffset(
+            fixture.standaloneCopyOffset + fixture.standaloneCopyMarker.length,
+            fixture.editOffset,
+            1
+          ),
+          workspaceMode
+        )
     const selectionLadder = await sourceSelectionLadder(
       sidecar,
       fixture,
@@ -200,6 +228,10 @@ async function measureFixtureSample(fixture, workspaceMode) {
       prefixAfterInsertMs: prefix.durationMs,
       stressSelectionAfterInsertMs: stressSelection?.durationMs,
       selectionAfterInsertMs: selection.durationMs,
+      generatedSemanticHitSelectionAfterInsertMs: semanticHit?.selectionDurationMs,
+      generatedSemanticHitColdAfterInsertMs: semanticHit?.coldDurationMs,
+      generatedSemanticHitWarmAfterInsertMs: semanticHit?.warmDurationMs,
+      standaloneCopyAfterInsertMs: standaloneCopy?.durationMs,
       selectionLadderAfterInsertMs: selectionLadder.durationMs,
       contextAfterInsertMs: context.durationMs,
       selectionContextAfterInsertMs: selectionContext.durationMs,
@@ -211,6 +243,9 @@ async function measureFixtureSample(fixture, workspaceMode) {
       mappedPositions: mapping.positionCount,
       resolvedTargets: target.targetCount,
       selectionBoxes: selection.boxCount,
+      generatedSemanticHitBoxes: semanticHit?.boxCount,
+      generatedSemanticHitResolved: semanticHit?.resolvedCount,
+      standaloneCopyCandidates: standaloneCopy?.candidateCount,
       selectionLadderRanges: selectionLadder.rangeCount,
       stressSelectionBoxes: stressSelection?.boxCount,
       workspaceRequestBytes: cold.requestBytes
@@ -265,6 +300,26 @@ function createFixtureResult(fixture, workspaceMode, samples) {
       selectionAfterInsert: createDurationSummary(
         samples.map((sample) => sample.selectionAfterInsertMs)
       ),
+      ...(fixture.semanticHitStartOffset === undefined
+        ? {}
+        : {
+            generatedSemanticHitSelectionAfterInsert: createDurationSummary(
+              samples.map((sample) => sample.generatedSemanticHitSelectionAfterInsertMs)
+            ),
+            generatedSemanticHitColdAfterInsert: createDurationSummary(
+              samples.map((sample) => sample.generatedSemanticHitColdAfterInsertMs)
+            ),
+            generatedSemanticHitWarmAfterInsert: createDurationSummary(
+              samples.map((sample) => sample.generatedSemanticHitWarmAfterInsertMs)
+            )
+          }),
+      ...(fixture.standaloneCopyOffset === undefined
+        ? {}
+        : {
+            standaloneCopyAfterInsert: createDurationSummary(
+              samples.map((sample) => sample.standaloneCopyAfterInsertMs)
+            )
+          }),
       selectionLadderAfterInsert: createDurationSummary(
         samples.map((sample) => sample.selectionLadderAfterInsertMs)
       ),
@@ -305,6 +360,26 @@ function createFixtureResult(fixture, workspaceMode, samples) {
         samples.map((sample) => sample.selectionBoxes),
         'count'
       ),
+      ...(fixture.semanticHitStartOffset === undefined
+        ? {}
+        : {
+            generatedSemanticHitBoxes: createValueSummary(
+              samples.map((sample) => sample.generatedSemanticHitBoxes),
+              'count'
+            ),
+            generatedSemanticHitResolved: createValueSummary(
+              samples.map((sample) => sample.generatedSemanticHitResolved),
+              'count'
+            )
+          }),
+      ...(fixture.standaloneCopyOffset === undefined
+        ? {}
+        : {
+            standaloneCopyCandidates: createValueSummary(
+              samples.map((sample) => sample.standaloneCopyCandidates),
+              'count'
+            )
+          }),
       selectionLadderRanges: createValueSummary(
         samples.map((sample) => sample.selectionLadderRanges),
         'count'
@@ -448,8 +523,148 @@ async function sourceSelectionBoxes(
   })
   return {
     durationMs: response.durationMs,
-    boxCount: response.result.boxes?.length ?? 0
+    boxCount: response.result.boxes?.length ?? 0,
+    boxes: response.result.boxes ?? []
   }
+}
+
+async function generatedSemanticHit(
+  sidecar,
+  fixture,
+  source,
+  sourceRevision,
+  mainFilePath,
+  startOffset,
+  endOffset,
+  workspaceMode
+) {
+  const startByteOffset = utf16OffsetToUtf8Offset(source, startOffset)
+  const endByteOffset = utf16OffsetToUtf8Offset(source, endOffset)
+  const selection = await sourceSelectionBoxes(
+    sidecar,
+    fixture,
+    source,
+    sourceRevision,
+    mainFilePath,
+    startByteOffset,
+    endByteOffset,
+    workspaceMode
+  )
+  const anchor = selection.boxes.reduce((largest, box) =>
+    !largest || box.width * box.height > largest.width * largest.height
+      ? box
+      : largest,
+  null)
+  if (!anchor) {
+    throw new Error(`Sidecar returned no generated semantic hit box for ${fixture.id}`)
+  }
+  const hit = {
+    pageIndex: anchor.pageIndex,
+    pagePoint: {
+      x: anchor.x + anchor.width / 2,
+      y: anchor.y - anchor.height / 2
+    }
+  }
+  const cold = await resolveSourceRangeForHit(
+    sidecar,
+    fixture,
+    source,
+    sourceRevision,
+    mainFilePath,
+    hit,
+    workspaceMode
+  )
+  const warm = await resolveSourceRangeForHit(
+    sidecar,
+    fixture,
+    source,
+    sourceRevision,
+    mainFilePath,
+    hit,
+    workspaceMode
+  )
+  for (const result of [cold, warm]) {
+    if (
+      result.range?.filePath !== mainFilePath ||
+      result.range.start?.offset !== startByteOffset ||
+      result.range.end?.offset !== endByteOffset
+    ) {
+      throw new Error(
+        `Sidecar resolved an invalid generated semantic hit for ${fixture.id}: ` +
+        `expected ${mainFilePath}:${startByteOffset}-${endByteOffset}, ` +
+        `received ${JSON.stringify(result.range)}, anchor=${JSON.stringify(anchor)}, ` +
+        `boxes=${JSON.stringify(selection.boxes)}`
+      )
+    }
+  }
+  return {
+    selectionDurationMs: selection.durationMs,
+    coldDurationMs: cold.durationMs,
+    warmDurationMs: warm.durationMs,
+    boxCount: selection.boxCount,
+    resolvedCount: 1
+  }
+}
+
+async function resolveSourceRangeForHit(
+  sidecar,
+  fixture,
+  source,
+  sourceRevision,
+  mainFilePath,
+  hit,
+  workspaceMode
+) {
+  const response = await sidecar.run({
+    workspace: createWorkspace(fixture, source, sourceRevision, workspaceMode),
+    query: {
+      kind: 'resolveSourceRangeForHit',
+      hit,
+      mode: 'exact',
+      allowedFilePaths: [mainFilePath]
+    }
+  })
+  return {
+    durationMs: response.durationMs,
+    range: response.result.range
+  }
+}
+
+async function standaloneCopyCandidate(
+  sidecar,
+  fixture,
+  source,
+  sourceRevision,
+  mainFilePath,
+  startOffset,
+  endOffset,
+  workspaceMode
+) {
+  const startByteOffset = utf16OffsetToUtf8Offset(source, startOffset)
+  const endByteOffset = utf16OffsetToUtf8Offset(source, endOffset)
+  const response = await sidecar.run({
+    workspace: createWorkspace(fixture, source, sourceRevision, workspaceMode),
+    query: {
+      kind: 'standaloneCopyCandidateForSourceRange',
+      filePath: mainFilePath,
+      startOffset: startByteOffset,
+      endOffset: endByteOffset
+    }
+  })
+  const candidate = response.result.standaloneCopyCandidate
+  if (
+    !candidate ||
+    candidate.filePath !== mainFilePath ||
+    candidate.start?.offset > startByteOffset ||
+    candidate.end?.offset < endByteOffset ||
+    (
+      candidate.start?.offset === startByteOffset &&
+      candidate.end?.offset === endByteOffset
+    )
+  ) {
+    throw new Error(`Sidecar returned an invalid standalone copy candidate for ${fixture.id}`)
+  }
+  return { durationMs: response.durationMs, candidateCount: 1 }
 }
 
 async function sourceSelectionLadder(

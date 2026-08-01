@@ -298,6 +298,36 @@ fn sidecar_returns_selection_ladder_ranges_for_mixed_chinese_english_text() {
 }
 
 #[test]
+fn sidecar_returns_a_complete_copy_candidate_for_an_unbalanced_table_fragment() {
+    let source = "Before\n\n#table(columns: 2, [test], [text])\n\nAfter\n";
+    let selection_start = source.find("test").expect("fixture has first cell text");
+    let selection_end = source.rfind("text").expect("fixture has second cell text") + 4;
+    let table_start = source.find("#table").expect("fixture has table call");
+    let table_end = source.find("\n\nAfter").expect("fixture has table end");
+
+    let rendered = run_sidecar(json!({
+        "workspace": {
+            "rootPath": "/workspace",
+            "mainFilePath": MAIN_FILE,
+            "files": [
+                { "path": MAIN_FILE, "contents": source }
+            ]
+        },
+        "query": {
+            "kind": "standaloneCopyCandidateForSourceRange",
+            "filePath": MAIN_FILE,
+            "startOffset": selection_start,
+            "endOffset": selection_end
+        }
+    }));
+
+    let candidate = &rendered["standaloneCopyCandidate"];
+    assert_eq!(candidate["filePath"], MAIN_FILE);
+    assert_eq!(candidate["start"]["offset"], table_start);
+    assert_eq!(candidate["end"]["offset"], table_end);
+}
+
+#[test]
 fn sidecar_returns_selection_ladder_ranges_from_caption_text_to_figure_call() {
     let source = "#set page(width: 260pt, height: 180pt, margin: 20pt)\n#figure(\n  rect(width: 40pt, height: 20pt),\n  caption: [图注 English mixed],\n)\nAfter figure.\n";
     let selection_start = source.find("English").expect("fixture has English text");

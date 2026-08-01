@@ -266,3 +266,118 @@ fn table_selection_ladder_exposes_an_explicit_structural_copy_scope() {
         "table selection should retain a smaller cell/content scope before the table: {ranges:?}",
     );
 }
+
+#[test]
+fn maps_table_cell_text_point_to_cell_text_instead_of_the_complete_table() {
+    let source = "#set page(width: 260pt, height: 160pt, margin: 16pt)\n#table(columns: 2, [copy-test], [copy-text])\n";
+    let cell_start = source.find("copy-test").expect("fixture has first cell");
+    let cell_end = cell_start + "copy-test".len();
+    let table_start = source.find("#table").expect("fixture has table");
+    let table_end = source.trim_end().len();
+    let snapshot = TinymistSourceMapper::compile(
+        MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source),
+    )
+    .expect("table fixture should compile");
+    let positions = snapshot
+        .rendered_positions_for_source_offset(MAIN_FILE, cell_start + 1)
+        .expect("table cell source offset should map to rendered text");
+    let position = positions
+        .iter()
+        .find(|position| position.kind == RenderedPositionKind::Text)
+        .expect("table cell should expose a text caret position");
+    let resolved = snapshot
+        .resolve_source_range_at_point(PageHit {
+            page_index: position.page_index,
+            x: position.x,
+            y: caret_hit_y(position),
+        })
+        .expect("table cell reverse mapping should run")
+        .expect("table cell rendered text should resolve to source");
+
+    assert_eq!(resolved.file_path, MAIN_FILE);
+    assert!(
+        cell_start <= resolved.start.offset && resolved.end.offset <= cell_end,
+        "table cell text must win over the enclosing table target: {resolved:?}",
+    );
+    assert_ne!(
+        (resolved.start.offset, resolved.end.offset),
+        (table_start, table_end),
+    );
+}
+
+#[test]
+fn copy_offers_the_complete_table_for_a_cross_cell_source_fragment() {
+    let source = "Before\n\n#table(columns: 2, [test], [text])\n\nAfter\n";
+    let selection_start = source.find("test").expect("fixture has first cell text");
+    let selection_end = source.rfind("text").expect("fixture has second cell text") + 4;
+    let table_start = source.find("#table").expect("fixture has table call");
+    let table_end = source.find("\n\nAfter").expect("fixture has table end");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let candidate = snapshot
+        .standalone_copy_candidate_for_source_range(MAIN_FILE, selection_start, selection_end)
+        .expect("copy candidate request should run")
+        .expect("cross-cell fragment should have a complete structural candidate");
+
+    assert_eq!(candidate.file_path, MAIN_FILE);
+    assert_eq!(candidate.start.offset, table_start);
+    assert_eq!(candidate.end.offset, table_end);
+    assert_eq!(
+        &source[candidate.start.offset..candidate.end.offset],
+        "#table(columns: 2, [test], [text])",
+    );
+}
+
+#[test]
+fn copy_does_not_offer_a_structure_when_the_exact_fragment_is_standalone() {
+    let source = "Before\n\n#table(columns: 2, [test], [text])\n\nAfter\n";
+    let selection_start = source.find("test").expect("fixture has cell text");
+    let selection_end = selection_start + 4;
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let candidate = snapshot
+        .standalone_copy_candidate_for_source_range(MAIN_FILE, selection_start, selection_end)
+        .expect("copy candidate request should run");
+
+    assert_eq!(candidate, None);
+}
+
+#[test]
+fn copy_offers_the_outer_markup_call_for_a_nested_code_expression() {
+    let source = "Before\n\n#rect(fill: rgb(\"#ff0000\"), width: 20pt, height: 10pt)\n\nAfter\n";
+    let selection_start = source.find("rgb(").expect("fixture has nested RGB call");
+    let selection_end = source.find("), width").expect("fixture has RGB call end") + 1;
+    let rect_start = source.find("#rect").expect("fixture has rect call");
+    let rect_end = source.find("\n\nAfter").expect("fixture has rect end");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let candidate = snapshot
+        .standalone_copy_candidate_for_source_range(MAIN_FILE, selection_start, selection_end)
+        .expect("copy candidate request should run")
+        .expect("nested code should have a standalone outer markup call");
+
+    assert_eq!(candidate.start.offset, rect_start);
+    assert_eq!(candidate.end.offset, rect_end);
+}
+
+#[test]
+fn copy_offers_the_complete_equation_for_an_inner_math_fragment() {
+    let source = "Before $x + y$ after.\n";
+    let selection_start = source.find("x + y").expect("fixture has math body");
+    let selection_end = selection_start + "x + y".len();
+    let equation_start = source.find('$').expect("fixture has equation start");
+    let equation_end = source.rfind('$').expect("fixture has equation end") + 1;
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let candidate = snapshot
+        .standalone_copy_candidate_for_source_range(MAIN_FILE, selection_start, selection_end)
+        .expect("copy candidate request should run")
+        .expect("inner math should have a standalone complete equation");
+
+    assert_eq!(candidate.start.offset, equation_start);
+    assert_eq!(candidate.end.offset, equation_end);
+}

@@ -22,6 +22,9 @@ export function createFixtureResult({
   viewportSamples,
   mainSidecarSamples,
   processMemorySamples,
+  processMemoryCheckpoints = {},
+  rendererHeapCheckpoints = {},
+  interactionObservations = {},
   tracePath,
   traceMetrics,
   environment
@@ -339,9 +342,118 @@ export function createFixtureResult({
       ...sourceInteractionMetrics,
       ...createMainSidecarMetrics(mainSidecarSamples),
       ...createProcessMemoryMetrics(processMemorySamples),
+      ...createProcessMemoryCheckpointMetrics(processMemoryCheckpoints),
+      ...createRendererHeapCheckpointMetrics(rendererHeapCheckpoints),
+      ...createInteractionObservationMetrics(interactionObservations),
       ...traceMetrics
     }
   }
+}
+
+function createInteractionObservationMetrics({ generatedSemantic, documentCopy }) {
+  return {
+    ...(generatedSemantic?.length > 0
+      ? {
+          generatedSemanticInteractions: createValueSummary(
+            [generatedSemantic.length],
+            'count'
+          ),
+          generatedSemanticSelectionBoxes: createValueSummary(
+            generatedSemantic.map((interaction) => interaction.selectionBoxes),
+            'count'
+          ),
+          generatedSemanticLensMeasured: createValueSummary(
+            generatedSemantic.map((interaction) => interaction.lensMeasured ? 1 : 0),
+            'boolean'
+          ),
+          generatedSemanticSourceRevisionDelta: createValueSummary(
+            generatedSemantic.map((interaction) => interaction.sourceRevisionDelta),
+            'revision'
+          )
+        }
+      : {}),
+    ...(documentCopy
+      ? {
+          documentCopyExactBytes: createValueSummary(
+            [documentCopy.exactBytes],
+            'bytes'
+          ),
+          documentCopyCompleteBytes: createValueSummary(
+            [documentCopy.completeBytes],
+            'bytes'
+          ),
+          documentCopySourceRevisionDelta: createValueSummary(
+            [documentCopy.sourceRevisionDelta],
+            'revision'
+          ),
+          documentCopyClipboardChoicesVerified: createValueSummary(
+            [documentCopy.clipboardChoicesVerified],
+            'count'
+          ),
+          documentCopyReverseSelectionVerified: createValueSummary(
+            [documentCopy.reverseSelectionVerified ? 1 : 0],
+            'boolean'
+          ),
+          documentCopyFocusReturned: createValueSummary(
+            [documentCopy.returnedFocus === 'document-preview' ? 1 : 0],
+            'boolean'
+          )
+        }
+      : {})
+  }
+}
+
+function createRendererHeapCheckpointMetrics(checkpoints) {
+  const fields = [
+    'usedSize',
+    'totalSize',
+    'embedderHeapUsedSize',
+    'backingStorageSize',
+    'documents',
+    'nodes',
+    'jsEventListeners'
+  ]
+  return Object.fromEntries(
+    Object.entries(checkpoints).flatMap(([name, checkpoint]) =>
+      fields.map((field) => [
+        `rendererHeapAfterGc:${name}:${field}`,
+        createValueSummary(
+          [checkpoint[field]],
+          field === 'documents' || field === 'nodes' || field === 'jsEventListeners'
+            ? 'count'
+            : 'bytes'
+        )
+      ])
+    )
+  )
+}
+
+function createProcessMemoryCheckpointMetrics(checkpoints) {
+  const roles = [
+    'launcher',
+    'dev-server',
+    'electron-main',
+    'renderer',
+    'gpu',
+    'utility',
+    'sidecar',
+    'lsp',
+    'other'
+  ]
+  const metrics = {}
+  for (const [name, sample] of Object.entries(checkpoints)) {
+    metrics[`processTreeRssCheckpoint:${name}`] = createValueSummary(
+      [sample.totalRssBytes],
+      'bytes'
+    )
+    for (const role of roles) {
+      metrics[`processTreeRssCheckpoint:${name}:${role}`] = createValueSummary(
+        [sample.rssBytesByRole[role] ?? 0],
+        'bytes'
+      )
+    }
+  }
+  return metrics
 }
 
 function createProcessMemoryMetrics(samples) {
@@ -353,6 +465,7 @@ function createProcessMemoryMetrics(samples) {
     'gpu',
     'utility',
     'sidecar',
+    'lsp',
     'other'
   ]
   return {

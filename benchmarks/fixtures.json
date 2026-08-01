@@ -58,6 +58,57 @@
     "mappingKind": "unique"
   },
   {
+    "id": "generated-semantics",
+    "name": "Generated semantic interaction",
+    "path": "apps/desktop/tests/fixtures/performance/generated-semantics.typ",
+    "editMarker": "Generated semantics edit target",
+    "semanticHitStartMarker": "#mitex(",
+    "semanticHitEndMarker": "\n\n#theorem(",
+    "semanticInteractionTargets": [
+      {
+        "id": "generated-content-warm",
+        "startMarker": "#mitex(",
+        "endMarker": "\n\n#theorem(",
+        "repeatCount": 5,
+        "memoryCheckpoint": "afterGeneratedLensWarmCycles"
+      },
+      {
+        "id": "generated-content-steady",
+        "startMarker": "#mitex(",
+        "endMarker": "\n\n#theorem(",
+        "repeatCount": 5,
+        "memoryCheckpoint": "afterGeneratedLensSteadyCycles"
+      },
+      {
+        "id": "generated-content-long-run",
+        "startMarker": "#mitex(",
+        "endMarker": "\n\n#theorem(",
+        "repeatCount": 10,
+        "memoryCheckpoint": "afterGeneratedLensLongRun"
+      },
+      {
+        "id": "theorem-frame",
+        "startMarker": "#theorem(",
+        "endMarker": "\n\n#diagram("
+      },
+      {
+        "id": "diagram-surface",
+        "startMarker": "#diagram(",
+        "endMarker": "\n\n```mermaid"
+      },
+      {
+        "id": "show-transformed-raw",
+        "startMarker": "```mermaid",
+        "endMarker": "\n\n#rect("
+      }
+    ],
+    "standaloneCopyMarker": "rgb(\"#E8EAF6\")",
+    "documentCopyStartMarker": "copy-test",
+    "documentCopyEndMarker": "copy-text",
+    "minimumPages": 1,
+    "mappingKind": "package-generated-content"
+  },
+  {
     "id": "fletcher",
     "name": "Fletcher diagram document",
     "path": "apps/desktop/tests/fixtures/performance/fletcher.typ",

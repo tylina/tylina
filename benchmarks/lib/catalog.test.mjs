@@ -18,6 +18,7 @@ test('catalog fixtures have one explicit edit marker and stable metadata', () =>
       'paper-generated',
       'touying',
       'lilaq',
+      'generated-semantics',
       'fletcher'
     ]
   )
@@ -39,6 +40,80 @@ test('catalog fixtures have one explicit edit marker and stable metadata', () =>
     fixtures.find((fixture) => fixture.id === 'inline-markup')
       ?.expectedCompileInputVariant,
     'inline-markup-source'
+  )
+  const generated = fixtures.find((fixture) => fixture.id === 'generated-semantics')
+  assert.equal(
+    generated?.source.indexOf(generated.semanticHitStartMarker),
+    generated?.semanticHitStartOffset
+  )
+  assert.equal(
+    generated?.source.indexOf(generated.semanticHitEndMarker),
+    generated?.semanticHitEndOffset
+  )
+  assert.equal(
+    generated?.source.indexOf(generated.standaloneCopyMarker),
+    generated?.standaloneCopyOffset
+  )
+  assert.deepEqual(
+    generated?.semanticInteractionTargets.map((target) => ({
+      id: target.id,
+      startOffset: target.startOffset,
+      endOffset: target.endOffset,
+      repeatCount: target.repeatCount,
+      memoryCheckpoint: target.memoryCheckpoint
+    })),
+    [
+      {
+        id: 'generated-content-warm',
+        startOffset: generated?.source.indexOf('#mitex('),
+        endOffset: generated?.source.indexOf('\n\n#theorem('),
+        repeatCount: 5,
+        memoryCheckpoint: 'afterGeneratedLensWarmCycles'
+      },
+      {
+        id: 'generated-content-steady',
+        startOffset: generated?.source.indexOf('#mitex('),
+        endOffset: generated?.source.indexOf('\n\n#theorem('),
+        repeatCount: 5,
+        memoryCheckpoint: 'afterGeneratedLensSteadyCycles'
+      },
+      {
+        id: 'generated-content-long-run',
+        startOffset: generated?.source.indexOf('#mitex('),
+        endOffset: generated?.source.indexOf('\n\n#theorem('),
+        repeatCount: 10,
+        memoryCheckpoint: 'afterGeneratedLensLongRun'
+      },
+      {
+        id: 'theorem-frame',
+        startOffset: generated?.source.indexOf('#theorem('),
+        endOffset: generated?.source.indexOf('\n\n#diagram('),
+        repeatCount: undefined,
+        memoryCheckpoint: undefined
+      },
+      {
+        id: 'diagram-surface',
+        startOffset: generated?.source.indexOf('#diagram('),
+        endOffset: generated?.source.indexOf('\n\n```mermaid'),
+        repeatCount: undefined,
+        memoryCheckpoint: undefined
+      },
+      {
+        id: 'show-transformed-raw',
+        startOffset: generated?.source.indexOf('```mermaid'),
+        endOffset: generated?.source.indexOf('\n\n#rect('),
+        repeatCount: undefined,
+        memoryCheckpoint: undefined
+      }
+    ]
+  )
+  assert.equal(
+    generated?.documentCopyStartOffset,
+    generated?.source.indexOf('copy-test')
+  )
+  assert.equal(
+    generated?.documentCopyEndOffset,
+    generated?.source.indexOf('copy-text') + 'copy-text'.length
   )
 })
 

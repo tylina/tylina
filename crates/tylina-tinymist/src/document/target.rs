@@ -23,9 +23,9 @@ use crate::{
     SourceMappingError,
     rendered::{RenderedSourceCoverage, has_exact_rendered_text_caret_for_source_offset},
     source::{
-        has_blank_line_between, nearest_char_boundary, next_char_boundary, position_for_offset,
-        previous_char_boundary, source_line_bounds, source_range_contains_cursor,
-        source_range_contains_cursor_or_end,
+        has_blank_line_between, nearest_char_boundary, next_char_boundary, normalize_source_range,
+        position_for_offset, previous_char_boundary, source_line_bounds,
+        source_range_contains_cursor, source_range_contains_cursor_or_end,
     },
     source_edit::source_edit_requires_text_input_planning,
     types::{
@@ -402,6 +402,7 @@ pub(crate) fn document_point_target_for_source_offset(
     rendered_coverage: &RenderedSourceCoverage,
     root: &LinkedNode,
     source_offset: usize,
+    selected_range: Range<usize>,
 ) -> Result<Option<DocumentTarget>, SourceMappingError> {
     let source_offset = nearest_char_boundary(source.text(), source_offset);
     let Some(leaf) = document_target_leaf_at(root, source_offset) else {
@@ -430,6 +431,26 @@ pub(crate) fn document_point_target_for_source_offset(
         }));
     }
 
+    let point_range = normalize_source_range(
+        selected_range.start,
+        selected_range.end,
+        source.text().len(),
+    );
+    if let Some(target_node) = exact_compiled_point_function_call(&leaf, &point_range) {
+        return document_target_for_semantic_node_impl(
+            source,
+            file_path,
+            rendered_coverage,
+            &target_node,
+            source_offset,
+            SemanticTargetOptions {
+                allow_visible_boundary: true,
+                allow_text_slot_placeholder: false,
+                expand_invisible: false,
+            },
+        );
+    }
+
     let Some(target_node) = document_target_semantic_node_for_node(&leaf) else {
         return Ok(None);
     };
@@ -445,11 +466,34 @@ pub(crate) fn document_point_target_for_source_offset(
     )
 }
 
+fn exact_compiled_point_function_call<'a>(
+    leaf: &LinkedNode<'a>,
+    point_range: &Range<usize>,
+) -> Option<LinkedNode<'a>> {
+    let mut current = Some(leaf.clone());
+    while let Some(node) = current {
+        if node.kind() == SyntaxKind::FuncCall
+            && document_target_source_range(&node) == *point_range
+        {
+            return Some(node);
+        }
+        current = node.parent().cloned();
+    }
+    None
+}
+
 fn opposite_side(side: Side) -> Side {
     match side {
         Side::Before => Side::After,
         Side::After => Side::Before,
     }
+}
+
+#[derive(Debug, Clone, Copy)]
+struct SemanticTargetOptions {
+    allow_visible_boundary: bool,
+    allow_text_slot_placeholder: bool,
+    expand_invisible: bool,
 }
 
 pub(crate) fn document_target_for_semantic_node(
@@ -461,13 +505,35 @@ pub(crate) fn document_target_for_semantic_node(
     allow_visible_boundary: bool,
     allow_text_slot_placeholder: bool,
 ) -> Result<Option<DocumentTarget>, SourceMappingError> {
+    document_target_for_semantic_node_impl(
+        source,
+        file_path,
+        rendered_coverage,
+        target_node,
+        source_offset,
+        SemanticTargetOptions {
+            allow_visible_boundary,
+            allow_text_slot_placeholder,
+            expand_invisible: true,
+        },
+    )
+}
+
+fn document_target_for_semantic_node_impl(
+    source: &Source,
+    file_path: &str,
+    rendered_coverage: &RenderedSourceCoverage,
+    target_node: &LinkedNode,
+    source_offset: usize,
+    options: SemanticTargetOptions,
+) -> Result<Option<DocumentTarget>, SourceMappingError> {
     let mut range = document_target_source_range(target_node);
     if range.start == range.end {
         return Ok(None);
     }
 
     let kind = document_target_kind_for_node_range(target_node, &range, rendered_coverage);
-    if !allow_visible_boundary
+    if !options.allow_visible_boundary
         && kind == DocumentTargetKind::VisibleStructure
         && (source_offset == range.start || source_offset == range.end)
         && !is_line_start_document_target_boundary(source.text(), source_offset, &range, kind)
@@ -475,14 +541,14 @@ pub(crate) fn document_target_for_semantic_node(
         return Ok(None);
     }
 
-    if allow_text_slot_placeholder
+    if options.allow_text_slot_placeholder
         && kind == DocumentTargetKind::VisibleStructure
         && is_visible_text_slot_without_rendered_caret(source.text(), target_node, source_offset)
     {
         return Ok(None);
     }
 
-    if kind == DocumentTargetKind::InvisibleSource {
+    if kind == DocumentTargetKind::InvisibleSource && options.expand_invisible {
         range = expand_contiguous_invisible_document_target_range(
             source,
             rendered_coverage,

@@ -56,6 +56,11 @@ export interface DocumentSelectionLadderRange extends SourceRange {
   clipboardText?: string
 }
 
+export interface DocumentStandaloneCopyCandidate extends SourceRange {
+  /** Semantic plain text for external apps; Typst source remains the rich clipboard form. */
+  clipboardText?: string
+}
+
 export const DOCUMENT_NODE_KINDS = [
   'heading',
   'paragraph',

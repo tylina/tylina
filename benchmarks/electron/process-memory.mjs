@@ -76,6 +76,7 @@ export function collectProcessTree(records, rootPid) {
 export function classifyElectronProcess(record, rootPid) {
   const command = record.command ?? ''
   if (command.includes('tylina-tinymist')) return 'sidecar'
+  if (/(?:^|[\\/])tinymist(?:\.exe)?(?:\s|$)/iu.test(command)) return 'lsp'
   if (command.includes('--type=renderer')) return 'renderer'
   if (command.includes('--type=gpu-process')) return 'gpu'
   if (command.includes('--type=utility')) return 'utility'

@@ -6,6 +6,7 @@ use std::{
 mod content_import;
 mod document;
 mod document_context;
+mod document_copy;
 mod document_input;
 mod document_node_semantics;
 mod document_nodes;
@@ -87,13 +88,13 @@ use document::{
 };
 use rendered::{
     collect_font_families_for_source_offset, document_link_target_at_point,
-    has_exact_rendered_text_caret_for_source_offset,
+    exact_source_span_offsets, has_exact_rendered_text_caret_for_source_offset,
     has_rendered_block_raw_blank_caret_for_source_offset, nearest_source_span_offsets,
     probe_frame_for_source_offset, rendered_caret_positions_for_source_offset,
-    rendered_selection_boxes_for_source_range,
+    rendered_selection_boxes_for_source_range, tagged_content_fingerprints_at_point,
+    tagged_source_span_offset_at_point,
 };
 use source::*;
-use tinymist_query::jump_from_click;
 use tinymist_std::typst::TypstDocument;
 use tinymist_world::debug_loc::SourceSpanOffset;
 use typst::{
@@ -344,11 +345,16 @@ impl CompiledMappingSnapshot {
             return Err(SourceMappingError::new("compiled artifact has no document"));
         };
         let rendered_coverage = self.rendered_source_coverage(&doc, &source);
+        let tagged_document = self.tagged_document_index(&doc);
+        let semantic_fingerprints =
+            self.semantic_content_fingerprints_for_source_range(&source, start_offset, end_offset);
 
         let boxes = rendered_selection_boxes_for_source_range(
             &doc,
             &source,
             &rendered_coverage,
+            &tagged_document,
+            &semantic_fingerprints,
             start_offset,
             end_offset,
         );
@@ -422,6 +428,25 @@ impl CompiledMappingSnapshot {
         source_offset: usize,
         context: Option<DocumentTargetContext>,
     ) -> Result<Option<DocumentTarget>, SourceMappingError> {
+        let Some(target) = self.resolve_document_target_for_source_offset_with_context(
+            file_path,
+            source_offset,
+            context,
+        )?
+        else {
+            return Ok(None);
+        };
+
+        self.promote_semantically_rendered_document_target(target)
+            .map(Some)
+    }
+
+    fn resolve_document_target_for_source_offset_with_context(
+        &self,
+        file_path: impl AsRef<Path>,
+        source_offset: usize,
+        context: Option<DocumentTargetContext>,
+    ) -> Result<Option<DocumentTarget>, SourceMappingError> {
         let world = self.artifact.world();
         let source = world
             .source_by_path(file_path.as_ref())
@@ -436,7 +461,7 @@ impl CompiledMappingSnapshot {
             if let Some(vertical_offset) =
                 document_vertical_navigation_offset(&source, &root, source_offset, context)
             {
-                let target = self.document_target_for_source_offset_with_context(
+                let target = self.resolve_document_target_for_source_offset_with_context(
                     &file_path,
                     vertical_offset,
                     Some(context),
@@ -483,6 +508,7 @@ impl CompiledMappingSnapshot {
                     &rendered_coverage,
                     &root,
                     source_offset,
+                    context.selected_start_offset..context.selected_end_offset,
                 );
             }
 
@@ -698,6 +724,14 @@ impl CompiledMappingSnapshot {
         &self,
         hit: PageHit,
     ) -> Result<Option<SourceRange>, SourceMappingError> {
+        self.resolve_source_range_at_point_in_files(hit, None)
+    }
+
+    pub fn resolve_source_range_at_point_in_files(
+        &self,
+        hit: PageHit,
+        allowed_file_paths: Option<&[String]>,
+    ) -> Result<Option<SourceRange>, SourceMappingError> {
         let world = self.artifact.world();
         let doc = self.paged_document()?;
         let Some(page) = doc.pages().get(hit.page_index) else {
@@ -705,11 +739,81 @@ impl CompiledMappingSnapshot {
         };
 
         let click = Point::new(Abs::pt(hit.x), Abs::pt(hit.y));
-        let Some((start, end)) = jump_from_click(world, &page.frame, click) else {
-            return Ok(None);
-        };
+        let tagged_document = self.tagged_paged_document_index(&doc);
+        let interaction_sources = allowed_file_paths.map_or_else(
+            || {
+                self.protocol_source_paths
+                    .keys()
+                    .filter_map(|id| world.source(*id).ok())
+                    .collect::<Vec<_>>()
+            },
+            |paths| {
+                paths
+                    .iter()
+                    .filter_map(|path| world.source_by_path(Path::new(path)).ok())
+                    .collect::<Vec<_>>()
+            },
+        );
+        let interaction_source_ids = interaction_sources
+            .iter()
+            .map(|source| source.id())
+            .collect::<HashSet<FileId>>();
+        let raw_exact = exact_source_span_offsets(world, &page.frame, click, None);
+        let interaction_exact = raw_exact.filter(|(start, _)| {
+            start
+                .span
+                .id()
+                .is_some_and(|id| interaction_source_ids.contains(&id))
+        });
+        if let Some((start, end)) = interaction_exact
+            && let Ok(Some(range)) = self.source_range_for_span_offsets(start, end)
+        {
+            return Ok(Some(range));
+        }
 
-        self.source_range_for_span_offsets(start, end)
+        if let Some(span) = tagged_source_span_offset_at_point(
+            world,
+            &tagged_document,
+            hit.page_index,
+            click,
+            Some(&interaction_source_ids),
+        ) {
+            return self.source_range_for_span_offsets(span, span);
+        }
+
+        for fingerprint in
+            tagged_content_fingerprints_at_point(&tagged_document, hit.page_index, click)
+        {
+            let mut matches = Vec::new();
+            for source in &interaction_sources {
+                matches.extend(
+                    self.source_matches_for_semantic_content_fingerprint(source, &fingerprint)
+                        .into_iter()
+                        .map(|(distance, range)| (distance, source.id(), range)),
+                );
+            }
+            let Some(best_distance) = matches.iter().map(|(distance, _, _)| *distance).min() else {
+                continue;
+            };
+            matches.retain(|(distance, _, _)| *distance == best_distance);
+            let mut unique_matches = Vec::new();
+            for candidate in matches {
+                if !unique_matches.contains(&candidate) {
+                    unique_matches.push(candidate);
+                }
+            }
+            let matches = unique_matches;
+            if let [(_, source_id, range)] = matches.as_slice() {
+                let source = world.source(*source_id).map_err(|error| {
+                    SourceMappingError::new(format!("failed to resolve semantic source: {error}"))
+                })?;
+                return self
+                    .source_range_for_offsets(&source, range.clone())
+                    .map(Some);
+            }
+        }
+
+        Ok(None)
     }
 
     pub fn document_link_target_at_point(
@@ -740,9 +844,8 @@ impl CompiledMappingSnapshot {
         hit: PageHit,
         allowed_file_paths: Option<&[String]>,
     ) -> Result<Option<SourceRange>, SourceMappingError> {
-        if let Some(allowed_file_paths) = allowed_file_paths
-            && let Some(exact_range) = self.resolve_source_range_at_point(hit)?
-            && allowed_file_paths.contains(&exact_range.file_path)
+        if let Some(exact_range) =
+            self.resolve_source_range_at_point_in_files(hit, allowed_file_paths)?
         {
             return Ok(Some(exact_range));
         }
@@ -752,16 +855,19 @@ impl CompiledMappingSnapshot {
         let Some(page) = doc.pages().get(hit.page_index) else {
             return Ok(None);
         };
-        let allowed_source_ids = allowed_file_paths.map(|paths| {
-            paths
-                .iter()
-                .filter_map(|path| world.source_by_path(Path::new(path)).ok())
-                .map(|source| source.id())
-                .collect::<HashSet<FileId>>()
-        });
+        let allowed_source_ids = allowed_file_paths.map_or_else(
+            || self.protocol_source_paths.keys().copied().collect(),
+            |paths| {
+                paths
+                    .iter()
+                    .filter_map(|path| world.source_by_path(Path::new(path)).ok())
+                    .map(|source| source.id())
+                    .collect::<HashSet<FileId>>()
+            },
+        );
         let click = Point::new(Abs::pt(hit.x), Abs::pt(hit.y));
         let Some((start, end)) =
-            nearest_source_span_offsets(world, &page.frame, click, allowed_source_ids.as_ref())
+            nearest_source_span_offsets(world, &page.frame, click, Some(&allowed_source_ids))
         else {
             return Ok(None);
         };

@@ -197,6 +197,12 @@ export type SidecarQuery =
       endOffset: number
     }
   | {
+      kind: 'standaloneCopyCandidateForSourceRange'
+      filePath: string
+      startOffset: number
+      endOffset: number
+    }
+  | {
       kind: 'resolveSourceRangeForHit'
       hit: RenderedHit
       mode?: 'exact' | 'nearest'
@@ -390,7 +396,8 @@ function createRustSidecarQuery(workspace: WorkspaceState, query: SidecarQuery):
     }
     case 'inspectDocumentContext':
     case 'sourceRangeToRenderedSelectionBoxes':
-    case 'selectionLadderForSourceRange': {
+    case 'selectionLadderForSourceRange':
+    case 'standaloneCopyCandidateForSourceRange': {
       const source = sourceContentsForPath(workspace, query.filePath)
       return {
         ...query,

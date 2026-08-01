@@ -749,7 +749,7 @@ fn resolves_math_offsets_as_structure_targets_not_text_carets() {
 }
 
 #[test]
-fn resolves_text_leaf_without_exact_rendered_caret_as_provider_coarse_target() {
+fn resolves_text_leaf_transformed_into_owned_visual_as_visible_structure() {
     let source = "#show raw.where(block: true): it => rect(width: 100pt, height: 20pt, fill: rgb(\"#ddeeff\"))\n```mermaid\ngraph TD\nA-->B\n```\nAfter.\n";
     let raw_start = source.find("```mermaid").expect("fixture has raw block");
     let raw_end = source
@@ -765,7 +765,7 @@ fn resolves_text_leaf_without_exact_rendered_caret_as_provider_coarse_target() {
         .expect("document target query should run")
         .expect("raw block target should resolve");
 
-    assert_eq!(target.kind.as_str(), "providerCoarse");
+    assert_eq!(target.kind.as_str(), "visibleStructure");
     assert_eq!(target.range.start.offset, raw_start);
     assert_eq!(target.range.end.offset, raw_end);
 }

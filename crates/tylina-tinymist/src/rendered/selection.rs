@@ -2,13 +2,16 @@ use std::ops::Range;
 
 use tinymist_std::typst::TypstDocument;
 use typst::{
-    layout::{Abs, Frame, FrameItem, Point, Size},
+    layout::{Frame, FrameItem, Point, Rect, Size, Transform},
     syntax::{FileId, LinkedNode, Side, Source, Span, SyntaxKind, ast},
-    visualize::Geometry,
 };
 
 use crate::{
-    rendered::{RenderedSourceCoverage, text_caret_bottom_y},
+    rendered::{
+        RenderedBounds, RenderedClip, RenderedSourceCoverage, SemanticContentFingerprint,
+        TaggedDocumentIndex, tagged_region_bounds_for_source_range_in_frame,
+        tagged_region_bounds_for_source_range_in_page, text_caret_bottom_y,
+    },
     source::{
         normalize_source_range, range_contains_range, range_intersects, selection_probe_offset,
         source_range_with_leading_code_marker,
@@ -16,50 +19,11 @@ use crate::{
     types::{DocumentSelectAllScope, RenderedSelectionBox},
 };
 
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct RenderedBounds {
-    pub(crate) min_x: f64,
-    pub(crate) min_y: f64,
-    pub(crate) max_x: f64,
-    pub(crate) max_y: f64,
-}
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct SourceSelectionLadderRange {
     pub(crate) range: Range<usize>,
     pub(crate) select_all_scope: Option<DocumentSelectAllScope>,
     pub(crate) clipboard_text: Option<String>,
-}
-
-impl RenderedBounds {
-    fn from_rect(origin: Point, size: Size) -> Self {
-        let min_x = origin.x.to_pt();
-        let min_y = origin.y.to_pt();
-        let max_x = (origin.x + size.x).to_pt();
-        let max_y = (origin.y + size.y).to_pt();
-
-        Self {
-            min_x,
-            min_y,
-            max_x,
-            max_y,
-        }
-    }
-
-    fn include(&mut self, other: Self) {
-        self.min_x = self.min_x.min(other.min_x);
-        self.min_y = self.min_y.min(other.min_y);
-        self.max_x = self.max_x.max(other.max_x);
-        self.max_y = self.max_y.max(other.max_y);
-    }
-
-    pub(crate) fn height(self) -> f64 {
-        self.max_y - self.min_y
-    }
-
-    fn width(self) -> f64 {
-        self.max_x - self.min_x
-    }
 }
 
 pub(crate) fn find_source_range_bounds_in_frame(
@@ -69,84 +33,29 @@ pub(crate) fn find_source_range_bounds_in_frame(
     source_range: &Range<usize>,
     origin: Point,
 ) -> Option<RenderedBounds> {
-    let mut bounds: Option<RenderedBounds> = None;
-
-    for &(pos, ref item) in frame.items() {
-        let item_origin = origin + pos;
-        let item_bounds = match item {
-            FrameItem::Group(group) => find_source_range_bounds_in_frame(
-                &group.frame,
-                source_id,
-                source,
-                source_range,
-                item_origin,
-            ),
-            FrameItem::Shape(shape, span) => {
-                let Geometry::Rect(size) = shape.geometry else {
-                    continue;
-                };
-                rendered_bounds_for_span(*span, size, item_origin, source_id, source, source_range)
-            }
-            FrameItem::Image(_, size, span) => {
-                rendered_bounds_for_span(*span, *size, item_origin, source_id, source, source_range)
-            }
-            FrameItem::Text(text) => {
-                let mut text_bounds: Option<RenderedBounds> = None;
-                let mut cursor = item_origin;
-                for glyph in &text.glyphs {
-                    let width = glyph.x_advance.at(text.size);
-                    let (span, _) = glyph.span;
-                    if span.id() == Some(source_id)
-                        && let Some(node) = source.find(span)
-                        && range_contains_range(source_range, &node.range())
-                    {
-                        let glyph_bounds = RenderedBounds::from_rect(
-                            Point::new(cursor.x, cursor.y - text.size),
-                            Size::new(width, text.size),
-                        );
-                        if let Some(existing_bounds) = &mut text_bounds {
-                            existing_bounds.include(glyph_bounds);
-                        } else {
-                            text_bounds = Some(glyph_bounds);
-                        }
-                    }
-                    cursor.x += width;
-                }
-                text_bounds
-            }
-            _ => None,
-        };
-
-        if let Some(item_bounds) = item_bounds {
-            if let Some(existing_bounds) = &mut bounds {
-                existing_bounds.include(item_bounds);
-            } else {
-                bounds = Some(item_bounds);
-            }
-        }
-    }
-
-    bounds
-}
-
-fn rendered_bounds_for_span(
-    span: Span,
-    size: Size,
-    origin: Point,
-    source_id: FileId,
-    source: &Source,
-    source_range: &Range<usize>,
-) -> Option<RenderedBounds> {
-    if span.id() != Some(source_id) {
-        return None;
-    }
-
-    let node = source.find(span)?;
-    if !range_contains_range(source_range, &node.range()) {
-        return None;
-    }
-
-    Some(RenderedBounds::from_rect(origin, size))
+    let mut item_bounds = Vec::new();
+    collect_source_range_bounds_in_frame(
+        frame,
+        SourceRangeBoundsQuery {
+            source_id,
+            source,
+            source_range,
+            mode: SourceRangeBoundsMode::Exact,
+        },
+        Transform::translate(origin.x, origin.y),
+        RenderedClip::Unbounded,
+        &mut item_bounds,
+    );
+    item_bounds.extend(tagged_region_bounds_for_source_range_in_frame(
+        frame,
+        source,
+        source_range,
+        &[],
+    ));
+    item_bounds.into_iter().reduce(|mut combined, bounds| {
+        combined.include(bounds);
+        combined
+    })
 }
 
 pub(crate) fn selection_ladder_ranges_for_source_range(
@@ -197,39 +106,6 @@ pub(crate) fn selection_ladder_ranges_for_source_range(
     ranges.dedup_by(|left, right| {
         left.range.start == right.range.start && left.range.end == right.range.end
     });
-    ranges
-}
-
-fn selection_fallback_ranges_for_source_range(
-    source: &Source,
-    start_offset: usize,
-    end_offset: usize,
-) -> Vec<Range<usize>> {
-    let selection = normalize_source_range(start_offset, end_offset, source.text().len());
-    let root = LinkedNode::new(source.root());
-    let probe_offset = selection_probe_offset(source.text(), &selection);
-    let Some(node) =
-        selection_ladder_leaf_at(&root, probe_offset, selection.start == selection.end)
-    else {
-        return Vec::new();
-    };
-
-    let mut ranges = Vec::new();
-    let mut current = Some(node);
-    while let Some(candidate) = current {
-        let range = source_range_with_leading_code_marker(source.text(), candidate.range());
-        if should_include_selection_ladder_range(&range, &selection) {
-            ranges.push(range);
-        }
-        current = candidate.parent().cloned();
-    }
-    ranges.sort_by(|left, right| {
-        left.len()
-            .cmp(&right.len())
-            .then_with(|| left.start.cmp(&right.start))
-            .then_with(|| left.end.cmp(&right.end))
-    });
-    ranges.dedup();
     ranges
 }
 
@@ -294,6 +170,8 @@ pub(crate) fn rendered_selection_boxes_for_source_range(
     document: &TypstDocument,
     source: &Source,
     rendered_coverage: &RenderedSourceCoverage,
+    tagged_document: &TaggedDocumentIndex,
+    semantic_fingerprints: &[SemanticContentFingerprint],
     start_offset: usize,
     end_offset: usize,
 ) -> Vec<RenderedSelectionBox> {
@@ -309,21 +187,25 @@ pub(crate) fn rendered_selection_boxes_for_source_range(
     if range.start == range.end {
         return Vec::new();
     }
-    let fallback_ranges =
-        selection_fallback_ranges_for_source_range(source, range.start, range.end);
     let page_filter = rendered_coverage.page_filter(&range);
     let pages = paged_doc.pages();
 
     let mut boxes = Vec::new();
     if let Some((start_page, end_page)) = page_filter {
         let end_page = end_page.min(pages.len().saturating_sub(1));
-        for page_index in start_page..=end_page {
+        for (page_index, page) in pages
+            .iter()
+            .enumerate()
+            .take(end_page.saturating_add(1))
+            .skip(start_page)
+        {
             boxes.extend(selection_boxes_for_page(
                 page_index,
-                &pages[page_index].frame,
+                &page.frame,
                 source,
                 &range,
-                &fallback_ranges,
+                tagged_document,
+                semantic_fingerprints,
             ));
         }
         if !boxes.is_empty() {
@@ -340,7 +222,8 @@ pub(crate) fn rendered_selection_boxes_for_source_range(
                 &page.frame,
                 source,
                 &range,
-                &fallback_ranges,
+                tagged_document,
+                semantic_fingerprints,
             ));
         }
     } else {
@@ -350,7 +233,8 @@ pub(crate) fn rendered_selection_boxes_for_source_range(
                 &page.frame,
                 source,
                 &range,
-                &fallback_ranges,
+                tagged_document,
+                semantic_fingerprints,
             ));
         }
     }
@@ -364,7 +248,8 @@ fn selection_boxes_for_page(
     frame: &Frame,
     source: &Source,
     range: &Range<usize>,
-    fallback_ranges: &[Range<usize>],
+    tagged_document: &TaggedDocumentIndex,
+    semantic_fingerprints: &[SemanticContentFingerprint],
 ) -> Vec<RenderedSelectionBox> {
     let mut item_bounds = source_range_bounds_in_frame(
         frame,
@@ -373,6 +258,13 @@ fn selection_boxes_for_page(
         range,
         SourceRangeBoundsMode::Exact,
     );
+    item_bounds.extend(tagged_region_bounds_for_source_range_in_page(
+        tagged_document,
+        page_index,
+        source,
+        range,
+        semantic_fingerprints,
+    ));
     if item_bounds.is_empty() {
         item_bounds = source_range_bounds_in_frame(
             frame,
@@ -381,29 +273,6 @@ fn selection_boxes_for_page(
             range,
             SourceRangeBoundsMode::ContainingSpanFallback,
         );
-    }
-    if item_bounds.is_empty() {
-        for fallback_range in fallback_ranges {
-            item_bounds = source_range_bounds_in_frame(
-                frame,
-                source.id(),
-                source,
-                fallback_range,
-                SourceRangeBoundsMode::Exact,
-            );
-            if item_bounds.is_empty() {
-                item_bounds = source_range_bounds_in_frame(
-                    frame,
-                    source.id(),
-                    source,
-                    fallback_range,
-                    SourceRangeBoundsMode::ContainingSpanFallback,
-                );
-            }
-            if !item_bounds.is_empty() {
-                break;
-            }
-        }
     }
 
     group_bounds_into_selection_boxes(page_index, item_bounds)
@@ -428,85 +297,99 @@ fn source_range_bounds_in_frame(
     let mut bounds = Vec::new();
     collect_source_range_bounds_in_frame(
         frame,
-        source_id,
-        source,
-        source_range,
-        Point::new(Abs::zero(), Abs::zero()),
-        mode,
+        SourceRangeBoundsQuery {
+            source_id,
+            source,
+            source_range,
+            mode,
+        },
+        Transform::identity(),
+        RenderedClip::Unbounded,
         &mut bounds,
     );
     bounds
 }
 
+#[derive(Clone, Copy)]
+struct SourceRangeBoundsQuery<'a> {
+    source_id: FileId,
+    source: &'a Source,
+    source_range: &'a Range<usize>,
+    mode: SourceRangeBoundsMode,
+}
+
 fn collect_source_range_bounds_in_frame(
     frame: &Frame,
-    source_id: FileId,
-    source: &Source,
-    source_range: &Range<usize>,
-    origin: Point,
-    mode: SourceRangeBoundsMode,
+    query: SourceRangeBoundsQuery<'_>,
+    transform: Transform,
+    clip: RenderedClip,
     bounds: &mut Vec<RenderedBounds>,
 ) {
     for &(pos, ref item) in frame.items() {
-        let item_origin = origin + pos;
         match item {
             FrameItem::Group(group) => {
+                let child_transform = transform
+                    .pre_concat(Transform::translate(pos.x, pos.y))
+                    .pre_concat(group.transform);
+                let child_clip = group.clip.as_ref().map_or(clip, |curve| {
+                    clip.intersect(RenderedBounds::from_transformed_rect(
+                        Point::zero(),
+                        curve.bbox(None),
+                        child_transform,
+                    ))
+                });
                 collect_source_range_bounds_in_frame(
                     &group.frame,
-                    source_id,
-                    source,
-                    source_range,
-                    item_origin,
-                    mode,
+                    query,
+                    child_transform,
+                    child_clip,
                     bounds,
                 );
             }
             FrameItem::Shape(shape, span) => {
-                let Geometry::Rect(size) = shape.geometry else {
-                    continue;
-                };
-                collect_box_bounds_for_span(
-                    *span,
-                    size,
-                    item_origin,
-                    source_id,
-                    source,
-                    source_range,
-                    mode,
-                    bounds,
-                );
+                if let Some(rendered_bounds) = clip.apply(RenderedBounds::from_transformed_rect(
+                    pos,
+                    shape.bbox(true),
+                    transform,
+                )) {
+                    collect_box_bounds_for_span(*span, rendered_bounds, query, bounds);
+                }
             }
             FrameItem::Image(_, size, span) => {
-                collect_box_bounds_for_span(
-                    *span,
-                    *size,
-                    item_origin,
-                    source_id,
-                    source,
-                    source_range,
-                    mode,
-                    bounds,
-                );
+                if let Some(rendered_bounds) = clip.apply(RenderedBounds::from_transformed_rect(
+                    pos,
+                    Rect::from_pos_size(Point::zero(), *size),
+                    transform,
+                )) {
+                    collect_box_bounds_for_span(*span, rendered_bounds, query, bounds);
+                }
             }
             FrameItem::Text(text) => {
-                let mut cursor = item_origin;
+                let mut cursor = pos;
                 for glyph in &text.glyphs {
                     let width = glyph.x_advance.at(text.size);
                     let (span, span_offset) = glyph.span;
-                    if span.id() == Some(source_id)
-                        && let Some(node) = source.find(span)
+                    if span.id() == Some(query.source_id)
+                        && let Some(node) = query.source.find(span)
                     {
                         let node_range = node.range();
                         let glyph_start = node_range.start + usize::from(span_offset);
                         let glyph_end = glyph_start + glyph.range().len();
-                        if range_intersects(source_range, &(glyph_start..glyph_end))
-                            || mode.matches_containing_span(&node_range, source_range)
+                        if range_intersects(query.source_range, &(glyph_start..glyph_end))
+                            || query
+                                .mode
+                                .matches_containing_span(&node_range, query.source_range)
                         {
                             let bottom_y = text_caret_bottom_y(text, cursor.y);
-                            bounds.push(RenderedBounds::from_rect(
-                                Point::new(cursor.x, bottom_y - text.size),
-                                Size::new(width, text.size),
-                            ));
+                            if let Some(rendered_bounds) =
+                                clip.apply(RenderedBounds::from_transformed_rect(
+                                    Point::new(cursor.x, bottom_y - text.size),
+                                    Rect::from_pos_size(Point::zero(), Size::new(width, text.size)),
+                                    transform,
+                                ))
+                            {
+                                bounds.push(rendered_bounds);
+                            }
                         }
                     }
                     cursor.x += width;
@@ -519,26 +402,24 @@ fn collect_source_range_bounds_in_frame(
 
 fn collect_box_bounds_for_span(
     span: Span,
-    size: Size,
-    origin: Point,
-    source_id: FileId,
-    source: &Source,
-    source_range: &Range<usize>,
-    mode: SourceRangeBoundsMode,
+    rendered_bounds: RenderedBounds,
+    query: SourceRangeBoundsQuery<'_>,
     bounds: &mut Vec<RenderedBounds>,
 ) {
-    if span.id() != Some(source_id) {
+    if span.id() != Some(query.source_id) {
         return;
     }
 
-    let Some(node) = source.find(span) else {
+    let Some(node) = query.source.find(span) else {
         return;
     };
     let node_range = node.range();
-    if range_intersects(source_range, &node_range)
-        || mode.matches_containing_span(&node_range, source_range)
+    if range_contains_range(query.source_range, &node_range)
+        || query
+            .mode
+            .matches_containing_span(&node_range, query.source_range)
     {
-        bounds.push(RenderedBounds::from_rect(origin, size));
+        bounds.push(rendered_bounds);
     }
 }
 

@@ -105,12 +105,14 @@
 - [ ] 完成 fenced raw/code block surface，使语言 tag 与正文拥有正确的独立编辑边界。
 - [ ] 验证 Codly/Zebraw 装饰下的 raw mapping；无法定位时进入 raw lens/Split。
 - [ ] 完成 URL、reference、citation、attachable label、escape、linebreak 与 comment 的 source-context 行为。
-- [ ] 完成 table/figure/theorem/container 的内部文本 direct edit、外层 selection、ladder、copy/delete 与 lens。
+- [ ] 用 table/figure/theorem/container 验收内部文本 direct edit、外层 selection、ladder、
+      partial-copy 的 exact/完整结构双表示、delete 与 lens；补多结构交叉选区和反向 selection。
 
 ## P2: Package 与真实项目
 
 - [ ] 为 native、CeTZ、Fletcher、Lilaq、Theorion/showybox、Touying 建立统一 Level 0-4 验收表，不按包写前端特判。
-- [ ] 每个优先 package 至少覆盖 compile、hit/target、selection、text/lens edit、commit/cancel、undo、error 与多页/跨文件。
+- [ ] 每个优先 package 至少覆盖 compile、生成内容的唯一 semantic hit、嵌套/跨页 selection、text/lens edit、
+      commit/cancel、undo、error 与多文件歧义；不能让内层视觉结构吸收外层 shape/container。
 - [ ] 用 `local/github/compiled` 选择真实 fixture，并记录必要资源/字体/package；不复制整批语料。
 - [ ] 以大型论文/模板验证 imports、show/set、outline、bibliography、pagebreak、figure/table/math 与 multi-file lifecycle。
 

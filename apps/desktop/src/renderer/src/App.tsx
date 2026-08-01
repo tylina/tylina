@@ -81,7 +81,8 @@ import { hasPresenterPages } from './presenter/model'
 import { useAppEditorRouting } from './app/use-app-editor-routing'
 import { useInsertMarkupAction } from './app/insert-markup'
 import { createEditorClipboardController } from './clipboard/controller'
-import { ConnectedContentImportTool, useContentPasteSession } from './content-import/runtime'
+import { ConnectedContentImportTool } from './content-import/runtime'
+import { useClipboardSessions } from './clipboard/use-clipboard-sessions'
 import { ConnectedQuickInsertRuntime } from './quick-insert/connected-runtime'
 import { useDocumentFind } from './document/find/use-document-find'
 import { useExternalEditTransition } from './workspace/use-external-edit-transition'
@@ -298,10 +299,9 @@ export function App({ initialEditorState, editorSourceRuntime }: { initialEditor
     moveSourceFind: moveFindInActiveMonacoEditor
   })
   const {
-    session: contentPasteSession,
-    sessionRef: contentPasteSessionRef,
-    updateSession: updateContentPasteSession
-  } = useContentPasteSession({
+    contentPasteSession, contentPasteSessionRef, updateContentPasteSession,
+    documentCopySession, documentCopySessionRef, updateDocumentCopySession
+  } = useClipboardSessions({
     state: editorState,
     hasSourceLens: Boolean(sourceLensDraft)
   })
@@ -632,6 +632,8 @@ export function App({ initialEditorState, editorSourceRuntime }: { initialEditor
     mathConversionMode: () => mathConversionMode,
     pasteSession: () => contentPasteSessionRef.current,
     onPasteSessionChange: updateContentPasteSession,
+    copySession: () => documentCopySessionRef.current,
+    onCopySessionChange: updateDocumentCopySession,
     insertSourceLensText: insertQueuedSourceLensText, queuePendingSourceLensAction, readPendingSourceLensSelection, cutPendingSourceLensSelection,
     cutDocumentSelection: () => {
       resolveDocumentDeletion('delete')
@@ -754,7 +756,8 @@ export function App({ initialEditorState, editorSourceRuntime }: { initialEditor
       preambleArea={documentPreambleAreaNode} documentFind={documentFind}
       sourceLensDraft={sourceLensDraft} sourceLensHistoryRequest={sourceLensHistoryRequest}
       sourceLensPendingFinish={sourceLensPendingFinish} sourceLensOwnedToolActive={symbolPaletteController.sourceLensOwned}
-      contentPasteSession={contentPasteSession} documentLinkEditor={documentLinkEditor}
+      contentPasteSession={contentPasteSession} documentCopySession={documentCopySession}
+      documentLinkEditor={documentLinkEditor}
       locale={locale}
       documentFocusRequest={sourceLensFocusReturnRequest +
         symbolPaletteController.documentFocusRequest + visualSourceTools.documentFocusRequest +
@@ -798,13 +801,10 @@ export function App({ initialEditorState, editorSourceRuntime }: { initialEditor
         ? workspaceAgentSelection.requestOpenWithSelection
         : undefined}
       onCopySelection={isDocumentEditingSurfaceActive && selectedWorkspaceSourceText
-        ? () => handleCopyWorkspaceText(selectedWorkspaceSourceText)
+        ? clipboardController.copyDocumentSelection
         : undefined}
       onCutSelection={canEditDocument && selectedWorkspaceSourceText
-        ? () => {
-            handleCopyWorkspaceText(selectedWorkspaceSourceText)
-            resolveDocumentDeletion('delete')
-          }
+        ? clipboardController.cutDocumentSelection
         : undefined}
       onShowSelectionInNodes={showNodes}
       onChangeSourceLensDraft={handleChangeSourceLensDraft} onCommitSourceLens={handleCommitSourceLens}
@@ -812,6 +812,8 @@ export function App({ initialEditorState, editorSourceRuntime }: { initialEditor
       onRequestSourceLensFinish={requestSourceLensFinish}
       onSelectContentPasteFormat={clipboardController.selectPasteFormat}
       onDismissContentPaste={() => updateContentPasteSession(null)}
+      onSelectDocumentCopyChoice={clipboardController.selectCopyChoice}
+      onDismissDocumentCopy={() => updateDocumentCopySession(null)}
     />
   )
   return (

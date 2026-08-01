@@ -1,44 +1,4 @@
-import type {
-  BibliographyEntry,
-  ContentPastePlan,
-  DocumentContext,
-  DocumentLinkTarget,
-  DocumentNode,
-  DocumentReuseItem,
-  DocumentSelectionLadderRange,
-  DocumentTarget,
-  DocumentTargetContext,
-  DocumentVisualTarget,
-  DocumentIntelligenceProvider,
-  IncrementalSvgFrame,
-  LinkEditorInspection,
-  MarkdownPastePlan,
-  MermaidEditorInspection,
-  RenderedPosition,
-  RenderedSelectionBox,
-  RenderedHit,
-  SourceCommandPlan,
-  SourceEditPlan,
-  SourceRange,
-  TableEditorInspection,
-  TheoremInsertionInspection,
-  WorkspaceState,
-  WorkspaceValidation
-} from '../index'
-import type {
-  MermaidEditorRangeRequest,
-  InspectTheoremInsertionRequest,
-  LinkEditorRangeRequest,
-  PrepareLinkEditRequest,
-  PrepareDocumentSetupRequest,
-  PreparePreambleInsertionRequest,
-  PreparePackagePrefixRequest,
-  PrepareMathInsertionRequest,
-  PrepareMermaidEditRequest,
-  PrepareTableEditRequest,
-  PrepareTheoremInsertionRequest,
-  TableEditorRangeRequest
-} from './visual-source-tool-requests'
+import type { WorkspaceState } from '../index'
 export type {
   MermaidEditorRangeRequest,
   InspectTheoremInsertionRequest,
@@ -57,7 +17,6 @@ import {
   convertDocumentContextResponse,
   convertDocumentTargetResponse,
   convertSourceCommandPlanResponse,
-  convertSourceRangeResponse,
   convertSelectionLadderRangesResponse,
   expectBibliographyEntries,
   expectContentPastePlan,
@@ -80,24 +39,11 @@ import {
   expectWorkspaceValidation,
   requireSourceRange
 } from './sidecar-response'
+import { convertHitSourceRangeResponse } from './hit-source-range-response'
+import { convertStandaloneCopyCandidateResponse } from './standalone-copy-candidate-response'
 import {
   createSidecarRequest,
-  type DocumentNodesRequest,
-  type DocumentVisualTargetRequest,
-  type DocumentReuseItemsRequest,
-  type PrepareContentPasteRequest,
-  type PrepareMarkdownPasteRequest,
-  type PrepareSourceCommandRequest,
-  type PrepareSourceEditRequest,
-  type PrepareDocumentNodeDuplicateRequest,
-  type PrepareDocumentReuseInsertionRequest,
-  type PrepareFunctionArgumentMutationRequest,
-  type PrepareDocumentNodeHierarchyChangeRequest,
-  type PrepareDocumentNodeMoveRequest,
-  type SidecarQuery,
-  type SidecarRequest,
-  type SourceOffsetRequest,
-  type SourceRangeRequest
+  type SidecarQuery
 } from './sidecar-request'
 export type {
   PrepareContentPasteRequest,
@@ -125,233 +71,20 @@ export type {
   TinymistSidecarClientOptions,
   TinymistSidecarProviderOptions
 } from './tinymist-sidecar-options'
-import type {
-  RenderedPageSummary,
-  RenderedPngOverview,
-  RenderedPngPage,
-  RenderedSvgPage
-} from './sidecar-rendering'
 export type {
   RenderedPageSummary,
   RenderedPngOverview,
   RenderedPngPage,
   RenderedSvgPage
 } from './sidecar-rendering'
-
-export interface TinymistSidecarProvider extends DocumentIntelligenceProvider {
-  compileToSvgPages(): Promise<RenderedSvgPage[]>
-  renderPngPage(request: { pageIndex: number; ppi: number }): Promise<RenderedPngPage>
-  renderPngOverview(request: {
-    startPageIndex: number
-    pageCount: number
-    ppi: number
-  }): Promise<RenderedPngOverview>
-  bibliographyEntries(): Promise<BibliographyEntry[]>
-  documentNodes(request: DocumentNodesRequest): Promise<DocumentNode[]>
-  documentReuseItems(request: DocumentReuseItemsRequest): Promise<DocumentReuseItem[]>
-  prepareDocumentReuseInsertion(
-    request: PrepareDocumentReuseInsertionRequest
-  ): Promise<SourceCommandPlan | null>
-  prepareDocumentNodeMove(
-    request: PrepareDocumentNodeMoveRequest
-  ): Promise<SourceCommandPlan | null>
-  prepareDocumentNodeHierarchyChange(
-    request: PrepareDocumentNodeHierarchyChangeRequest
-  ): Promise<SourceCommandPlan | null>
-  prepareDocumentNodeDuplicate(
-    request: PrepareDocumentNodeDuplicateRequest
-  ): Promise<SourceCommandPlan | null>
-  prepareFunctionArgumentMutation(
-    request: PrepareFunctionArgumentMutationRequest
-  ): Promise<SourceCommandPlan | null>
-  prepareSourceEdit(request: PrepareSourceEditRequest): Promise<SourceEditPlan>
-  prepareSourceCommand(request: PrepareSourceCommandRequest): Promise<SourceCommandPlan | null>
-  prepareMarkdownPaste(request: PrepareMarkdownPasteRequest): Promise<MarkdownPastePlan>
-  prepareContentPaste(request: PrepareContentPasteRequest): Promise<ContentPastePlan>
-  prepareMathInsertion(request: PrepareMathInsertionRequest): Promise<SourceEditPlan>
-  inspectTable(request: TableEditorRangeRequest): Promise<TableEditorInspection>
-  prepareTableEdit(request: PrepareTableEditRequest): Promise<SourceEditPlan>
-  inspectMermaid(request: MermaidEditorRangeRequest): Promise<MermaidEditorInspection>
-  prepareMermaidEdit(request: PrepareMermaidEditRequest): Promise<SourceEditPlan>
-  prepareDocumentSetup(request: PrepareDocumentSetupRequest): Promise<SourceEditPlan>
-  preparePreambleInsertion(request: PreparePreambleInsertionRequest): Promise<SourceEditPlan>
-  preparePackagePrefix(request: PreparePackagePrefixRequest): Promise<SourceEditPlan>
-  inspectTheoremInsertion(
-    request: InspectTheoremInsertionRequest
-  ): Promise<TheoremInsertionInspection>
-  prepareTheoremInsertion(request: PrepareTheoremInsertionRequest): Promise<SourceEditPlan>
-  inspectLink(request: LinkEditorRangeRequest): Promise<LinkEditorInspection | null>
-  prepareLinkEdit(request: PrepareLinkEditRequest): Promise<SourceEditPlan>
-  documentLinkTargetForHit(hit: RenderedHit): Promise<DocumentLinkTarget | null>
-  documentTargetForSourceOffset(request: SourceOffsetRequest): Promise<DocumentTarget | null>
-  /** `null` delegates the move to semantic Document navigation. */
-  documentTargetForVisualNavigation(
-    request: DocumentVisualTargetRequest
-  ): Promise<DocumentVisualTarget | null>
-  inspectDocumentContext(
-    request: SourceRangeRequest & { includeStructuralActions?: boolean }
-  ): Promise<DocumentContext | null>
-  documentPrefixRange(request: { filePath: string }): Promise<SourceRange>
-  labelAttachTargetForSourceOffset(request: SourceOffsetRequest): Promise<DocumentTarget | null>
-  renderedPositionsForSourceOffset(request: SourceOffsetRequest): Promise<RenderedPosition[]>
-  renderedSelectionBoxesForSourceRange(
-    request: SourceRangeRequest
-  ): Promise<RenderedSelectionBox[]>
-  renderedSelectionBoxesForSourceRanges(request: {
-    ranges: SourceRangeRequest[]
-  }): Promise<RenderedSelectionBox[][]>
-  selectionLadderForSourceRange(
-    request: SourceRangeRequest
-  ): Promise<DocumentSelectionLadderRange[]>
-}
-
-export interface TinymistSidecarClient {
-  validateWorkspace(request: { workspace: WorkspaceState }): Promise<WorkspaceValidation>
-  compileToSvgPages(request: { workspace: WorkspaceState }): Promise<RenderedSvgPage[]>
-  renderPageSummary(request: { workspace: WorkspaceState }): Promise<RenderedPageSummary>
-  renderPngPage(request: {
-    workspace: WorkspaceState
-    pageIndex: number
-    ppi: number
-  }): Promise<RenderedPngPage>
-  renderPngOverview(request: {
-    workspace: WorkspaceState
-    startPageIndex: number
-    pageCount: number
-    ppi: number
-  }): Promise<RenderedPngOverview>
-  bibliographyEntries(request: { workspace: WorkspaceState }): Promise<BibliographyEntry[]>
-  documentNodes(request: {
-    workspace: WorkspaceState
-  } & DocumentNodesRequest): Promise<DocumentNode[]>
-  documentReuseItems(request: {
-    workspace: WorkspaceState
-  } & DocumentReuseItemsRequest): Promise<DocumentReuseItem[]>
-  prepareDocumentReuseInsertion(request: {
-    workspace: WorkspaceState
-  } & PrepareDocumentReuseInsertionRequest): Promise<SourceCommandPlan | null>
-  prepareDocumentNodeMove(request: {
-    workspace: WorkspaceState
-  } & PrepareDocumentNodeMoveRequest): Promise<SourceCommandPlan | null>
-  prepareDocumentNodeHierarchyChange(request: {
-    workspace: WorkspaceState
-  } & PrepareDocumentNodeHierarchyChangeRequest): Promise<SourceCommandPlan | null>
-  prepareDocumentNodeDuplicate(request: {
-    workspace: WorkspaceState
-  } & PrepareDocumentNodeDuplicateRequest): Promise<SourceCommandPlan | null>
-  prepareFunctionArgumentMutation(request: {
-    workspace: WorkspaceState
-  } & PrepareFunctionArgumentMutationRequest): Promise<SourceCommandPlan | null>
-  prepareSourceEdit(request: {
-    workspace: WorkspaceState
-  } & PrepareSourceEditRequest): Promise<SourceEditPlan>
-  prepareSourceCommand(request: {
-    workspace: WorkspaceState
-  } & PrepareSourceCommandRequest): Promise<SourceCommandPlan | null>
-  prepareMarkdownPaste(request: {
-    workspace: WorkspaceState
-  } & PrepareMarkdownPasteRequest): Promise<MarkdownPastePlan>
-  prepareContentPaste(request: {
-    workspace: WorkspaceState
-  } & PrepareContentPasteRequest): Promise<ContentPastePlan>
-  prepareMathInsertion(request: {
-    workspace: WorkspaceState
-  } & PrepareMathInsertionRequest): Promise<SourceEditPlan>
-  inspectTable(request: {
-    workspace: WorkspaceState
-  } & TableEditorRangeRequest): Promise<TableEditorInspection>
-  prepareTableEdit(request: {
-    workspace: WorkspaceState
-  } & PrepareTableEditRequest): Promise<SourceEditPlan>
-  inspectMermaid(request: {
-    workspace: WorkspaceState
-  } & MermaidEditorRangeRequest): Promise<MermaidEditorInspection>
-  prepareMermaidEdit(request: {
-    workspace: WorkspaceState
-  } & PrepareMermaidEditRequest): Promise<SourceEditPlan>
-  prepareDocumentSetup(request: {
-    workspace: WorkspaceState
-  } & PrepareDocumentSetupRequest): Promise<SourceEditPlan>
-  preparePreambleInsertion(
-    request: { workspace: WorkspaceState } & PreparePreambleInsertionRequest
-  ): Promise<SourceEditPlan>
-  preparePackagePrefix(request: {
-    workspace: WorkspaceState
-  } & PreparePackagePrefixRequest): Promise<SourceEditPlan>
-  inspectTheoremInsertion(request: {
-    workspace: WorkspaceState
-  } & InspectTheoremInsertionRequest): Promise<TheoremInsertionInspection>
-  prepareTheoremInsertion(request: {
-    workspace: WorkspaceState
-  } & PrepareTheoremInsertionRequest): Promise<SourceEditPlan>
-  inspectLink(request: {
-    workspace: WorkspaceState
-  } & LinkEditorRangeRequest): Promise<LinkEditorInspection | null>
-  prepareLinkEdit(request: {
-    workspace: WorkspaceState
-  } & PrepareLinkEditRequest): Promise<SourceEditPlan>
-  compileToIncrementalSvgFrame(request: {
-    workspace: WorkspaceState
-    full: boolean
-    documentTargetProbe?: SourceOffsetRequest
-  }): Promise<IncrementalSvgFrame>
-  resolveSourceRangeForHit(request: {
-    workspace: WorkspaceState
-    hit: RenderedHit
-    mode?: 'exact' | 'nearest'
-    allowedFilePaths?: string[]
-  }): Promise<SourceRange | null>
-  documentLinkTargetForHit(request: {
-    workspace: WorkspaceState
-    hit: RenderedHit
-  }): Promise<DocumentLinkTarget | null>
-  renderedPositionsForSourceOffset(request: {
-    workspace: WorkspaceState
-    filePath: string
-    offset: number
-  }): Promise<RenderedPosition[]>
-  documentTargetForSourceOffset(request: {
-    workspace: WorkspaceState
-    filePath: string
-    offset: number
-    context?: DocumentTargetContext
-  }): Promise<DocumentTarget | null>
-  /** `null` delegates the move to semantic Document navigation. */
-  documentTargetForVisualNavigation(
-    request: { workspace: WorkspaceState } & DocumentVisualTargetRequest
-  ): Promise<DocumentVisualTarget | null>
-  inspectDocumentContext(request: {
-    workspace: WorkspaceState
-  } & SourceRangeRequest & {
-    includeStructuralActions?: boolean
-  }): Promise<DocumentContext | null>
-  documentPrefixRange(request: {
-    workspace: WorkspaceState
-    filePath: string
-  }): Promise<SourceRange>
-  labelAttachTargetForSourceOffset(request: {
-    workspace: WorkspaceState
-    filePath: string
-    offset: number
-  }): Promise<DocumentTarget | null>
-  renderedSelectionBoxesForSourceRange(request: {
-    workspace: WorkspaceState
-    filePath: string
-    startOffset: number
-    endOffset: number
-  }): Promise<RenderedSelectionBox[]>
-  renderedSelectionBoxesForSourceRanges(request: {
-    workspace: WorkspaceState
-    ranges: Array<{ filePath: string; startOffset: number; endOffset: number }>
-  }): Promise<RenderedSelectionBox[][]>
-  selectionLadderForSourceRange(request: {
-    workspace: WorkspaceState
-    filePath: string
-    startOffset: number
-    endOffset: number
-  }): Promise<DocumentSelectionLadderRange[]>
-  dispose(): void
-}
+import type {
+  TinymistSidecarClient,
+  TinymistSidecarProvider
+} from './tinymist-sidecar-contract'
+export type {
+  TinymistSidecarClient,
+  TinymistSidecarProvider
+} from './tinymist-sidecar-contract'
 
 export function createTinymistSidecarProvider(
   options: TinymistSidecarProviderOptions
@@ -554,7 +287,7 @@ export function createTinymistSidecarProvider(
         ...(allowedFilePaths ? { allowedFilePaths: [...allowedFilePaths] } : {})
       })
 
-      return convertSourceRangeResponse(options.workspace, response)
+      return convertHitSourceRangeResponse(options.workspace, response)
     },
 
     async documentLinkTargetForHit(hit) {
@@ -639,6 +372,16 @@ export function createTinymistSidecarProvider(
       })
 
       return convertSelectionLadderRangesResponse(options.workspace, response)
+    },
+
+    async standaloneCopyCandidateForSourceRange(request) {
+      const response = await runQuery({
+        kind: 'standaloneCopyCandidateForSourceRange',
+        filePath: request.filePath,
+        startOffset: request.startOffset,
+        endOffset: request.endOffset
+      })
+      return convertStandaloneCopyCandidateResponse(options.workspace, response)
     }
   }
 }
@@ -878,7 +621,7 @@ export function createTinymistSidecarClient(
         ...(allowedFilePaths ? { allowedFilePaths } : {})
       })
 
-      return convertSourceRangeResponse(workspace, response)
+      return convertHitSourceRangeResponse(workspace, response)
     },
 
     async documentLinkTargetForHit({ workspace, hit }) {
@@ -989,6 +732,21 @@ export function createTinymistSidecarClient(
       })
 
       return convertSelectionLadderRangesResponse(workspace, response)
+    },
+
+    async standaloneCopyCandidateForSourceRange({
+      workspace,
+      filePath,
+      startOffset,
+      endOffset
+    }) {
+      const response = await runQuery(workspace, {
+        kind: 'standaloneCopyCandidateForSourceRange',
+        filePath,
+        startOffset,
+        endOffset
+      })
+      return convertStandaloneCopyCandidateResponse(workspace, response)
     },
 
     dispose() {

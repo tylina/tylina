@@ -368,6 +368,38 @@ fn compiles_cached_preview_package_fletcher_fixture_with_mixed_text() {
 }
 
 #[test]
+fn maps_cached_fletcher_graphical_surface_to_the_complete_diagram_call() {
+    let source = "#import \"@preview/fletcher:0.5.8\" as fletcher: diagram, node, edge\n#set page(width: 260pt, height: 160pt, margin: 16pt)\n#diagram(\n  node-stroke: 1pt,\n  spacing: (2cm, 1.2cm),\n  node((0, 0), [Start], shape: rect, fill: rgb(\"#E3F2FD\")),\n  node((1, 0), [Target], shape: rect, fill: rgb(\"#C8E6C9\")),\n  edge((0, 0), (1, 0), \"->\", label: [flow]),\n)\n";
+    let call_start = source.find("#diagram").expect("fixture has diagram call");
+    let call_end = source.trim_end().len();
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace)
+        .expect("cached Fletcher graphical fixture should compile");
+    let boxes = snapshot
+        .rendered_selection_boxes_for_source_range(MAIN_FILE, call_start, call_end)
+        .expect("complete Fletcher diagram should have selection geometry");
+    let diagram_box = boxes
+        .iter()
+        .max_by(|left, right| (left.width * left.height).total_cmp(&(right.width * right.height)))
+        .expect("Fletcher diagram should have rendered geometry");
+    let resolved = snapshot
+        .resolve_source_range_at_point_in_files(
+            PageHit {
+                page_index: diagram_box.page_index,
+                x: diagram_box.x + diagram_box.width * 0.35,
+                y: diagram_box.y - diagram_box.height * 0.5,
+            },
+            Some(&[MAIN_FILE.to_string()]),
+        )
+        .expect("Fletcher graphical hit should run")
+        .expect("Fletcher graphical surface should map to source");
+
+    assert_eq!(resolved.file_path, MAIN_FILE);
+    assert_eq!(resolved.start.offset, call_start);
+    assert_eq!(resolved.end.offset, call_end);
+}
+
+#[test]
 fn suggests_selection_ladder_from_fletcher_label_to_bounded_diagram_call() {
     let source = "#import \"@preview/fletcher:0.5.8\" as fletcher: diagram, node, edge\n#set page(width: 260pt, height: 180pt, margin: 16pt)\n#diagram(\n  node-stroke: 1pt,\n  spacing: (2cm, 1.2cm),\n  node((0, 0), [中文 Fletcher English node], shape: rect, fill: rgb(\"#E3F2FD\")),\n  node((1, 0), [Target], shape: rect, fill: rgb(\"#C8E6C9\")),\n  edge((0, 0), (1, 0), \"->\", label: [flow]),\n)\nAfter diagram.\n";
     let label_offset = source.find("English").expect("fixture has English text");
@@ -433,6 +465,32 @@ fn compiles_cached_preview_package_theorion_fixture_with_mixed_body() {
             .any(|box_| box_.width > 0.0 && box_.height > 0.0),
         "Theorion body range should produce visible selection boxes: {boxes:?}",
     );
+    let theorem_boxes = snapshot
+        .rendered_selection_boxes_for_source_range(MAIN_FILE, theorem_start - 1, theorem_end)
+        .expect("complete Theorion call should map to its generated frame");
+    let theorem_box = theorem_boxes
+        .iter()
+        .max_by(|left, right| (left.width * left.height).total_cmp(&(right.width * right.height)))
+        .expect("complete Theorion call should have generated selection geometry");
+    let widest_body = boxes.iter().map(|box_| box_.width).fold(0.0, f64::max);
+    assert!(
+        theorem_box.width > widest_body && theorem_box.height > boxes[0].height,
+        "whole-call selection should cover the theorem frame, not only body glyphs: {theorem_boxes:?} {boxes:?}",
+    );
+    let frame_hit = snapshot
+        .resolve_source_range_at_point_in_files(
+            PageHit {
+                page_index: theorem_box.page_index,
+                x: theorem_box.x + 2.0,
+                y: theorem_box.y - theorem_box.height / 2.0,
+            },
+            Some(&[MAIN_FILE.to_string()]),
+        )
+        .expect("Theorion frame hit mapping should run")
+        .expect("Theorion frame should map to its source call");
+    assert_eq!(frame_hit.file_path, MAIN_FILE);
+    assert_eq!(frame_hit.start.offset, theorem_start - 1);
+    assert_eq!(frame_hit.end.offset, theorem_end);
 
     let probe = snapshot
         .probe_point_for_source_offset(MAIN_FILE, body_offset)
@@ -471,6 +529,205 @@ fn compiles_cached_preview_package_theorion_fixture_with_mixed_body() {
         }),
         "Theorion selection ladder should include the bounded theorem call: {ranges:?}",
     );
+}
+
+#[test]
+fn maps_each_page_of_a_breakable_generated_block_to_the_complete_call() {
+    let source = "#import \"@preview/theorion:0.4.0\": *\n#show: show-theorion\n#set page(width: 220pt, height: 110pt, margin: 12pt)\n#theorem(title: \"Long generated theorem\")[\n  First generated paragraph fills the theorem surface.\n\n  Second generated paragraph continues the same theorem.\n\n  Third generated paragraph continues the same theorem.\n\n  Fourth generated paragraph continues the same theorem.\n\n  Fifth generated paragraph closes the theorem.\n]\nAfter theorem.\n";
+    let call_start = source.find("#theorem").expect("fixture has theorem call");
+    let call_end = source
+        .find("\nAfter theorem.")
+        .expect("fixture has text after theorem");
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace)
+        .expect("breakable generated theorem fixture should compile");
+
+    let boxes = snapshot
+        .rendered_selection_boxes_for_source_range(MAIN_FILE, call_start, call_end)
+        .expect("generated theorem range mapping should run");
+    let last_page = boxes
+        .iter()
+        .map(|box_| box_.page_index)
+        .max()
+        .expect("generated theorem should have selection geometry");
+    assert!(
+        last_page > 0,
+        "fixture should span physical pages: {boxes:?}"
+    );
+    let last_page_box = boxes
+        .iter()
+        .filter(|box_| box_.page_index == last_page)
+        .max_by(|left, right| (left.width * left.height).total_cmp(&(right.width * right.height)))
+        .expect("last theorem page should have selection geometry");
+
+    let resolved = snapshot
+        .resolve_source_range_at_point_in_files(
+            PageHit {
+                page_index: last_page,
+                x: last_page_box.x + 2.0,
+                y: last_page_box.y - last_page_box.height / 2.0,
+            },
+            Some(&[MAIN_FILE.to_string()]),
+        )
+        .expect("last-page generated surface hit should run")
+        .expect("last-page generated surface should map to its source call");
+
+    assert_eq!(resolved.file_path, MAIN_FILE);
+    assert_eq!(resolved.start.offset, call_start);
+    assert_eq!(resolved.end.offset, call_end);
+
+    let target = snapshot
+        .document_target_for_source_offset_with_context(
+            MAIN_FILE,
+            call_start + 1,
+            Some(DocumentTargetContext {
+                selected_start_offset: call_start,
+                selected_end_offset: call_end,
+                origin_start_offset: None,
+                origin_end_offset: None,
+                direction: DocumentTargetDirection::Right,
+                intent: Some(DocumentTargetIntent::Point),
+            }),
+        )
+        .expect("MiTeX call target mapping should run")
+        .expect("MiTeX call should be a document target");
+    assert_eq!(target.kind, DocumentTargetKind::VisibleStructure);
+    assert_eq!(target.range.start.offset, call_start);
+    assert_eq!(target.range.end.offset, call_end);
+}
+
+#[test]
+fn maps_cached_mitex_output_to_the_complete_call_geometry_and_source() {
+    let source = "#import \"@preview/mitex:0.2.7\": mitex\n#set page(width: 260pt, height: 180pt, margin: 20pt)\n#mitex(`x^2 + y^2`)\nAfter equation.\n";
+    let call_start = source.find("#mitex").expect("fixture has MiTeX call");
+    let call_end = source
+        .find("\nAfter equation.")
+        .expect("fixture has text after MiTeX call");
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace)
+        .expect("cached MiTeX preview package fixture should compile");
+
+    let boxes = snapshot
+        .rendered_selection_boxes_for_source_range(MAIN_FILE, call_start, call_end)
+        .expect("MiTeX call selection box mapping should run");
+    let box_ = boxes
+        .iter()
+        .max_by(|left, right| (left.width * left.height).total_cmp(&(right.width * right.height)))
+        .expect("MiTeX call should have rendered selection geometry");
+    assert!(box_.width > 0.0 && box_.height > 0.0);
+    let after_start = source
+        .find("After equation.")
+        .expect("fixture has trailing text");
+    let after_boxes = snapshot
+        .rendered_selection_boxes_for_source_range(
+            MAIN_FILE,
+            after_start,
+            after_start + "After equation.".len(),
+        )
+        .expect("trailing text selection box mapping should run");
+    assert!(
+        after_boxes.iter().all(|after| box_.y < after.y),
+        "MiTeX call geometry must stay above the following paragraph: {boxes:?} {after_boxes:?}",
+    );
+
+    let resolved = snapshot
+        .resolve_source_range_at_point(PageHit {
+            page_index: box_.page_index,
+            x: box_.x + box_.width / 2.0,
+            y: box_.y - box_.height / 2.0,
+        })
+        .expect("MiTeX output hit mapping should run")
+        .expect("MiTeX output should map to source");
+
+    assert_eq!(resolved.file_path, MAIN_FILE);
+    assert_eq!(resolved.start.offset, call_start);
+    assert_eq!(resolved.end.offset, call_end);
+}
+
+#[test]
+fn keeps_nested_generated_selection_geometry_inside_its_source_structure() {
+    let source = "#import \"@preview/mitex:0.2.7\": mitex\n#set page(width: 280pt, height: 180pt, margin: 20pt)\n#rect(width: 180pt, height: 64pt, inset: 12pt, stroke: 1pt)[\n  #mitex(`x^2 + y^2`)\n]\nAfter equation.\n";
+    let outer_start = source.find("#rect").expect("fixture has outer rect");
+    let outer_end = source
+        .find("\nAfter equation.")
+        .expect("fixture has text after outer rect");
+    let inner_start = source
+        .find("#mitex")
+        .expect("fixture has nested MiTeX call");
+    let inner_end = source
+        .find("\n]\nAfter equation.")
+        .expect("fixture has outer content close");
+    let snapshot = TinymistSourceMapper::compile(
+        MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source),
+    )
+    .expect("nested MiTeX fixture should compile");
+
+    let outer_boxes = snapshot
+        .rendered_selection_boxes_for_source_range(MAIN_FILE, outer_start, outer_end)
+        .expect("outer rect should have selection geometry");
+    let inner_boxes = snapshot
+        .rendered_selection_boxes_for_source_range(MAIN_FILE, inner_start, inner_end)
+        .expect("nested MiTeX call should have selection geometry");
+    let outer_width = outer_boxes
+        .iter()
+        .map(|box_| box_.width)
+        .fold(0.0, f64::max);
+    let inner_width = inner_boxes
+        .iter()
+        .map(|box_| box_.width)
+        .fold(0.0, f64::max);
+
+    assert!(
+        inner_width > 0.0,
+        "nested MiTeX selection must remain visible"
+    );
+    assert!(
+        inner_width + 20.0 < outer_width,
+        "nested MiTeX selection must not absorb the outer rect: {inner_boxes:?} {outer_boxes:?}",
+    );
+
+    let inner_box = inner_boxes
+        .iter()
+        .max_by(|left, right| (left.width * left.height).total_cmp(&(right.width * right.height)))
+        .expect("nested MiTeX call should have rendered selection geometry");
+    let resolved = snapshot
+        .resolve_source_range_at_point(PageHit {
+            page_index: inner_box.page_index,
+            x: inner_box.x + inner_box.width / 2.0,
+            y: inner_box.y - inner_box.height / 2.0,
+        })
+        .expect("nested MiTeX output hit mapping should run")
+        .expect("nested MiTeX output should map to source");
+    assert_eq!(resolved.file_path, MAIN_FILE);
+    assert_eq!(resolved.start.offset, inner_start);
+    assert_eq!(resolved.end.offset, inner_end);
+}
+
+#[test]
+fn does_not_conflate_repeated_generated_calls_without_unique_semantic_provenance() {
+    let source = "#import \"@preview/mitex:0.2.7\": mitex\n#set page(width: 260pt, height: 180pt, margin: 20pt)\n#mitex(`x^2 + y^2`)\n#v(24pt)\n#mitex(`x^2 + y^2`)\nAfter equations.\n";
+    let first_start = source.find("#mitex").expect("fixture has first MiTeX call");
+    let first_end = source.find("\n#v").expect("fixture has spacer");
+    let second_start = source
+        .rfind("#mitex")
+        .expect("fixture has second MiTeX call");
+    let second_end = source
+        .find("\nAfter equations.")
+        .expect("fixture has trailing text");
+    let snapshot = TinymistSourceMapper::compile(
+        MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source),
+    )
+    .expect("repeated MiTeX fixture should compile");
+
+    for (start, end) in [(first_start, first_end), (second_start, second_end)] {
+        let boxes = snapshot
+            .rendered_selection_boxes_for_source_range(MAIN_FILE, start, end)
+            .expect("ambiguous MiTeX selection mapping should run");
+        assert!(
+            boxes.is_empty(),
+            "identical generated calls must not highlight both visual occurrences: {boxes:?}",
+        );
+    }
 }
 
 #[test]

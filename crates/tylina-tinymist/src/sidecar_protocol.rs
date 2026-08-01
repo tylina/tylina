@@ -4,13 +4,14 @@ use tylina_tinymist::{
     BibliographyEntry, ContentPastePlan, DocumentContext, DocumentFunctionArgumentMutation,
     DocumentLinkTarget, DocumentNode, DocumentNodeHierarchyDirection, DocumentNodeMovePosition,
     DocumentProgressiveInput, DocumentReuseItem, DocumentSelectionLadderRange, DocumentSetupModel,
-    DocumentTarget, DocumentTargetContext, DocumentTargetDirection,
-    DocumentVisualNavigationGranularity, DocumentVisualTarget, LinkEditorInspection,
-    LinkEditorModel, MarkdownPastePlan, MathConversionMode, MathPlacement, MermaidEditorInspection,
-    MermaidEditorModel, PackagePrefixModel, PagePoint, RenderedPageSummary, RenderedPngOverview,
-    RenderedPngPage, RenderedSelectionBox, RenderedSvgPage, RenderedVisualNavigationOrigin,
-    SourceCommandKind, SourceCommandPlan, SourceEditPlan, SourceRange, TableEditorInspection,
-    TableEditorModel, TheorionBlockKind, TheorionVariant, WorkspaceValidation,
+    DocumentStandaloneCopyCandidate, DocumentTarget, DocumentTargetContext,
+    DocumentTargetDirection, DocumentVisualNavigationGranularity, DocumentVisualTarget,
+    LinkEditorInspection, LinkEditorModel, MarkdownPastePlan, MathConversionMode, MathPlacement,
+    MermaidEditorInspection, MermaidEditorModel, PackagePrefixModel, PagePoint,
+    RenderedPageSummary, RenderedPngOverview, RenderedPngPage, RenderedSelectionBox,
+    RenderedSvgPage, RenderedVisualNavigationOrigin, SourceCommandKind, SourceCommandPlan,
+    SourceEditPlan, SourceRange, TableEditorInspection, TableEditorModel, TheorionBlockKind,
+    TheorionVariant, WorkspaceValidation,
 };
 
 #[derive(Debug, Deserialize)]
@@ -322,6 +323,15 @@ pub(crate) enum QueryInput {
         #[serde(rename = "endOffset")]
         end_offset: usize,
     },
+    #[serde(rename = "standaloneCopyCandidateForSourceRange")]
+    StandaloneCopyCandidateForSourceRange {
+        #[serde(rename = "filePath")]
+        file_path: String,
+        #[serde(rename = "startOffset")]
+        start_offset: usize,
+        #[serde(rename = "endOffset")]
+        end_offset: usize,
+    },
     #[serde(rename = "documentTargetForSourceOffset")]
     DocumentTargetForSourceOffset {
         #[serde(rename = "filePath")]
@@ -498,6 +508,10 @@ pub(crate) enum SidecarResponse {
     },
     SourceRanges {
         ranges: Vec<DocumentSelectionLadderRange>,
+    },
+    StandaloneCopyCandidate {
+        #[serde(rename = "standaloneCopyCandidate")]
+        standalone_copy_candidate: Option<DocumentStandaloneCopyCandidate>,
     },
     SourceRange {
         range: Option<SourceRange>,

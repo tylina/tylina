@@ -200,3 +200,32 @@ fn nearest_hit_returns_a_generic_source_backed_non_text_structure() {
     assert!(target.range.start.offset <= structure_start);
     assert!(structure_end <= target.range.end.offset);
 }
+
+#[test]
+fn exact_hit_maps_source_backed_line_geometry_instead_of_ignoring_non_rect_shapes() {
+    let source =
+        "#set page(width: 160pt, height: 120pt, margin: 20pt)\n#line(length: 48pt, stroke: 4pt)\n";
+    let structure_start = source.find("#line").expect("fixture has line");
+    let structure_end = source.trim_end().len();
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let line = snapshot
+        .rendered_selection_boxes_for_source_range(MAIN_FILE, structure_start, structure_end)
+        .expect("line mapping should run")
+        .into_iter()
+        .max_by(|left, right| left.width.total_cmp(&right.width))
+        .expect("line should have rendered geometry");
+
+    let resolved = snapshot
+        .resolve_source_range_at_point(PageHit {
+            page_index: line.page_index,
+            x: line.x + line.width / 2.0,
+            y: line.y - line.height / 2.0,
+        })
+        .expect("exact line mapping should run")
+        .expect("source-backed line should be exactly clickable");
+
+    assert_eq!(resolved.file_path, MAIN_FILE);
+    assert!(resolved.start.offset <= structure_start);
+    assert!(structure_end <= resolved.end.offset);
+}

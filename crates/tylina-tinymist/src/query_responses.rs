@@ -2,16 +2,20 @@ use std::error::Error;
 
 use tylina_tinymist::{
     CompiledMappingSnapshot, DocumentFunctionArgumentMutation, DocumentProgressiveInput,
-    MarkdownMathBindings, MathConversionMode, MathPlacement, SourceCommandKind, TheorionBlockKind,
-    TinymistSourceMapper, WorkspaceValidation, convert_markdown_to_typst_with_mode, document_nodes,
-    document_reuse_items, plan_markdown_paste, prepare_content_paste_with_mode,
-    prepare_document_node_duplicate, prepare_document_node_hierarchy_change,
-    prepare_document_node_move, prepare_document_reuse_insertion,
-    prepare_function_argument_mutation, prepare_source_command_with_value, prepare_source_edit,
+    MarkdownMathBindings, MathConversionMode, MathPlacement, PageHit, SourceCommandKind,
+    TheorionBlockKind, TinymistSourceMapper, WorkspaceValidation,
+    convert_markdown_to_typst_with_mode, document_nodes, document_reuse_items, plan_markdown_paste,
+    prepare_content_paste_with_mode, prepare_document_node_duplicate,
+    prepare_document_node_hierarchy_change, prepare_document_node_move,
+    prepare_document_reuse_insertion, prepare_function_argument_mutation,
+    prepare_source_command_with_value, prepare_source_edit,
 };
 
 use super::{
-    sidecar_protocol::{QueryInput, SidecarResponse, TheoremInsertionInspection, WorkspaceInput},
+    sidecar_protocol::{
+        QueryInput, RenderedHitInput, RenderedHitResolutionMode, SidecarResponse,
+        TheoremInsertionInspection, WorkspaceInput,
+    },
     workspace_input::{create_memory_workspace, workspace_source},
 };
 
@@ -89,6 +93,27 @@ pub(super) fn document_visual_target_response(
             context,
         )?,
     })
+}
+
+pub(super) fn source_range_for_rendered_hit_response(
+    snapshot: &CompiledMappingSnapshot,
+    hit: RenderedHitInput,
+    mode: RenderedHitResolutionMode,
+    allowed_file_paths: Option<Vec<String>>,
+) -> Result<SidecarResponse, Box<dyn Error>> {
+    let hit = PageHit {
+        page_index: hit.page_index,
+        x: hit.page_point.x,
+        y: hit.page_point.y,
+    };
+    let range = match mode {
+        RenderedHitResolutionMode::Exact => {
+            snapshot.resolve_source_range_at_point_in_files(hit, allowed_file_paths.as_deref())
+        }
+        RenderedHitResolutionMode::Nearest => snapshot
+            .resolve_nearest_source_range_at_point_in_files(hit, allowed_file_paths.as_deref()),
+    }?;
+    Ok(SidecarResponse::SourceRange { range })
 }
 
 pub(super) fn prepare_source_edit_response(

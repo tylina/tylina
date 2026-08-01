@@ -70,6 +70,31 @@ export function writeTypstSourceToClipboard(
   }
 }
 
+export function writeTypstSourceToSystemClipboard(
+  source: string,
+  plainText = source,
+  documentTarget: Pick<Document, 'addEventListener' | 'removeEventListener' | 'execCommand'> =
+    document
+): boolean {
+  let handled = false
+  const handleCopy = (event: Event): void => {
+    const clipboardEvent = event as ClipboardEvent
+    if (!clipboardEvent.clipboardData) return
+    handled = true
+    clipboardEvent.preventDefault()
+    clipboardEvent.stopImmediatePropagation()
+    writeTypstSourceToClipboard(clipboardEvent.clipboardData, source, plainText)
+  }
+
+  documentTarget.addEventListener('copy', handleCopy, { capture: true, once: true })
+  try {
+    documentTarget.execCommand('copy')
+  } finally {
+    documentTarget.removeEventListener('copy', handleCopy, true)
+  }
+  return handled
+}
+
 export function resolveClipboardTextPaste({
   mode,
   payload
