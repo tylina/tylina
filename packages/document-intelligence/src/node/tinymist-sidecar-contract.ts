@@ -18,6 +18,7 @@ import type {
   RenderedHit,
   RenderedPosition,
   RenderedSelectionBox,
+  SlideDeckInspection,
   SourceCommandPlan,
   SourceEditPlan,
   SourceRange,
@@ -37,6 +38,7 @@ import type {
   PrepareDocumentReuseInsertionRequest,
   PrepareFunctionArgumentMutationRequest,
   PrepareMarkdownPasteRequest,
+  PrepareSlideEditRequest,
   PrepareSourceCommandRequest,
   PrepareSourceEditRequest,
   SourceOffsetRequest,
@@ -98,6 +100,8 @@ export interface TinymistSidecarProvider extends DocumentIntelligenceProvider {
   prepareTableEdit(request: PrepareTableEditRequest): Promise<SourceEditPlan>
   inspectMermaid(request: MermaidEditorRangeRequest): Promise<MermaidEditorInspection>
   prepareMermaidEdit(request: PrepareMermaidEditRequest): Promise<SourceEditPlan>
+  inspectSlideDeck(request: { filePath: string }): Promise<SlideDeckInspection>
+  prepareSlideEdit(request: PrepareSlideEditRequest): Promise<SourceCommandPlan | null>
   prepareDocumentSetup(request: PrepareDocumentSetupRequest): Promise<SourceEditPlan>
   preparePreambleInsertion(request: PreparePreambleInsertionRequest): Promise<SourceEditPlan>
   preparePackagePrefix(request: PreparePackagePrefixRequest): Promise<SourceEditPlan>
@@ -197,6 +201,13 @@ export interface TinymistSidecarClient {
   prepareMermaidEdit(request: {
     workspace: WorkspaceState
   } & PrepareMermaidEditRequest): Promise<SourceEditPlan>
+  inspectSlideDeck(request: {
+    workspace: WorkspaceState
+    filePath: string
+  }): Promise<SlideDeckInspection>
+  prepareSlideEdit(request: {
+    workspace: WorkspaceState
+  } & PrepareSlideEditRequest): Promise<SourceCommandPlan | null>
   prepareDocumentSetup(request: {
     workspace: WorkspaceState
   } & PrepareDocumentSetupRequest): Promise<SourceEditPlan>

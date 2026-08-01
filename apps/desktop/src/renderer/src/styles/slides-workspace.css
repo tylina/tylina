@@ -1,0 +1,387 @@
+.workspaceSidebarBody[data-sidebar-view='slides'] {
+  overflow: hidden;
+  padding-bottom: 0;
+}
+
+.slidesSidebar {
+  position: relative;
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  background: color-mix(in srgb, var(--tylina-surface-subtle) 82%, #dfe4ea);
+}
+
+.slidesSidebarList {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 14px 10px 18px 6px;
+  outline: none;
+}
+
+.slidesSidebarThumbnail {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 4px 7px;
+  padding: 3px;
+  border: 0;
+  color: var(--tylina-text);
+  background: transparent;
+  font: inherit;
+  text-align: left;
+}
+
+.slidesSidebarThumbnail:focus-visible {
+  border-radius: 6px;
+  outline: 2px solid color-mix(in srgb, var(--tylina-accent) 42%, transparent);
+  outline-offset: 1px;
+}
+
+.slidesSidebarOrdinal {
+  align-self: start;
+  padding-top: 4px;
+  color: var(--tylina-text-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.slidesSidebarPageFrame {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  overflow: hidden;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--tylina-border) 86%, #87909a);
+  border-radius: 3px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.13);
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.slidesSidebarThumbnail[data-active='true'] .slidesSidebarPageFrame {
+  border-color: color-mix(in srgb, var(--tylina-accent) 78%, #d94c37);
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--tylina-accent) 68%, #e34b32),
+    0 2px 6px rgba(15, 23, 42, 0.17);
+}
+
+.slidesSidebarPageFrame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.slidesSidebarOverlayBadge {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  padding: 2px 5px;
+  border-radius: 999px;
+  color: #fff;
+  background: rgba(15, 23, 42, 0.72);
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.slidesSidebarThumbnailTitle {
+  grid-column: 2;
+  overflow: hidden;
+  color: var(--tylina-text-muted);
+  font-size: 11px;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.slidesSidebarThumbnail[data-active='true'] .slidesSidebarThumbnailTitle {
+  color: var(--tylina-text);
+  font-weight: 600;
+}
+
+.slidesSidebarEmpty {
+  display: grid;
+  min-height: 150px;
+  place-items: center;
+  padding: 24px;
+  color: var(--tylina-text-muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+.slidesSidebarFooter {
+  position: relative;
+  display: flex;
+  min-height: 40px;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 8px;
+  border-top: 1px solid var(--tylina-border-subtle);
+  background: color-mix(in srgb, var(--tylina-surface-raised) 94%, transparent);
+}
+
+.slidesSidebarAdd {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 7px;
+  border: 0;
+  border-radius: 6px;
+  color: var(--tylina-text);
+  background: transparent;
+  font: inherit;
+  font-size: 11px;
+}
+
+.slidesSidebarAdd:hover:not(:disabled),
+.slidesSidebarAdd:focus-visible {
+  background: var(--tylina-surface-hover);
+  outline: none;
+}
+
+.slidesSidebarAdd:disabled {
+  color: var(--tylina-text-muted);
+  opacity: 0.55;
+}
+
+.slidesSidebarCount {
+  color: var(--tylina-text-muted);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.slidesSidebarMenu {
+  z-index: 30;
+  min-width: 174px;
+  padding: 5px;
+  border: 1px solid var(--tylina-border-subtle);
+  border-radius: 9px;
+  background: var(--tylina-surface-raised);
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.18);
+}
+
+.slidesSidebarMenu button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 6px;
+  color: var(--tylina-text);
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+}
+
+.slidesSidebarMenu button:hover:not(:disabled),
+.slidesSidebarMenu button:focus-visible {
+  background: var(--tylina-surface-hover);
+  outline: none;
+}
+
+.slidesSidebarMenu button:disabled {
+  opacity: 0.45;
+}
+
+.slidesSidebarMenu button.isDestructive {
+  color: var(--tylina-danger, #c43d35);
+}
+
+.slidesSidebarMenuSeparator {
+  display: block;
+  height: 1px;
+  margin: 4px 3px;
+  background: var(--tylina-border-subtle);
+}
+
+.slidesSidebarInsertMenu {
+  position: absolute;
+  bottom: calc(100% + 5px);
+  left: 7px;
+}
+
+.slidesSidebarContextMenu {
+  position: fixed;
+}
+
+.slidesSpeakerNotes {
+  position: relative;
+  display: flex;
+  min-height: 34px;
+  max-height: 42vh;
+  flex: none;
+  flex-direction: column;
+  border-top: 1px solid var(--tylina-border-subtle);
+  background: var(--tylina-surface-raised);
+  font-family:
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
+}
+
+.slidesSpeakerNotesResizeHandle {
+  position: absolute;
+  top: -4px;
+  right: 0;
+  left: 0;
+  z-index: 2;
+  height: 8px;
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+.slidesSpeakerNotesResizeHandle::after {
+  position: absolute;
+  top: 3px;
+  right: calc(50% - 18px);
+  width: 36px;
+  height: 2px;
+  border-radius: 999px;
+  background: transparent;
+  content: '';
+  transition: background 120ms ease;
+}
+
+.slidesSpeakerNotesResizeHandle:hover::after {
+  background: color-mix(in srgb, var(--tylina-accent) 52%, transparent);
+}
+
+.slidesSpeakerNotesHeader {
+  display: flex;
+  min-height: 34px;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 10px;
+}
+
+.slidesSpeakerNotesTitle,
+.slidesSpeakerNotesActions,
+.slidesSpeakerNotesActions button,
+.slidesSpeakerNotesCommitBar button {
+  display: flex;
+  align-items: center;
+}
+
+.slidesSpeakerNotesTitle {
+  gap: 6px;
+  color: var(--tylina-text-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.slidesSpeakerNotesActions {
+  gap: 3px;
+}
+
+.slidesSpeakerNotesActions button,
+.slidesSpeakerNotesCommitBar button {
+  gap: 5px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 6px;
+  color: var(--tylina-text-muted);
+  background: transparent;
+  font: inherit;
+  font-size: 10px;
+}
+
+.slidesSpeakerNotesActions button:hover:not(:disabled),
+.slidesSpeakerNotesActions button:focus-visible,
+.slidesSpeakerNotesCommitBar button:hover:not(:disabled),
+.slidesSpeakerNotesCommitBar button:focus-visible {
+  color: var(--tylina-text);
+  background: var(--tylina-surface-hover);
+  outline: none;
+}
+
+.slidesSpeakerNotesBody {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 5px;
+  padding: 0 10px 8px;
+}
+
+.slidesSpeakerNotesBody textarea {
+  min-height: 0;
+  flex: 1;
+  box-sizing: border-box;
+  resize: none;
+  padding: 8px 9px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  color: var(--tylina-text);
+  background: color-mix(in srgb, var(--tylina-surface-subtle) 72%, transparent);
+  font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  outline: none;
+}
+
+.slidesSpeakerNotesBody textarea:focus {
+  border-color: color-mix(in srgb, var(--tylina-accent) 48%, transparent);
+  background: var(--tylina-surface);
+}
+
+.slidesSpeakerNotesReadOnly {
+  min-height: 0;
+  flex: 1;
+  margin: 0;
+  overflow: auto;
+  padding: 8px 9px;
+  border-radius: 7px;
+  color: var(--tylina-text);
+  background: color-mix(in srgb, var(--tylina-surface-subtle) 72%, transparent);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+.slidesSpeakerNotesCommitBar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+  color: var(--tylina-text-muted);
+  font-size: 9px;
+}
+
+.slidesSpeakerNotesCommitBar > span {
+  margin-right: auto;
+}
+
+.slidesSpeakerNotesHint,
+.slidesSpeakerNotesIssue {
+  margin: 0;
+  color: var(--tylina-text-muted);
+  font-size: 9px;
+  line-height: 1.35;
+}
+
+.slidesSpeakerNotesIssue {
+  color: var(--tylina-danger, #c43d35);
+}
+
+.documentSurface[data-slides-mode='true']:has(.slidesSpeakerNotes) .slidesModeControls {
+  margin-top: 7px;
+}

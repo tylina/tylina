@@ -232,6 +232,44 @@ export interface MermaidEditorInspection {
   range?: SourceRange
 }
 
+export type SlideDeckKind = 'touying' | 'polylux' | 'generic'
+export type SlideInsertionKind = 'section' | 'heading' | 'slide'
+export type SlideEditAction =
+  | {
+      kind: 'insert'
+      insertionKind: SlideInsertionKind
+      afterLogicalSlideIndex: number | null
+    }
+  | { kind: 'duplicate'; logicalSlideIndex: number }
+  | { kind: 'delete'; logicalSlideIndex: number }
+  | { kind: 'setSpeakerNote'; pageIndex: number; source: string }
+
+export interface SlidePageInspection {
+  pageIndex: number
+  logicalSlideIndex: number
+  overlayIndex: number
+  title?: string
+  speakerNote?: string
+  speakerNoteSource?: string
+  speakerNoteRange?: SourceRange
+}
+
+export interface SlideLogicalInspection {
+  logicalSlideIndex: number
+  firstPageIndex: number
+  lastPageIndex: number
+  title?: string
+  range?: SourceRange
+}
+
+export interface SlideDeckInspection {
+  kind: SlideDeckKind
+  pages: SlidePageInspection[]
+  logicalSlides: SlideLogicalInspection[]
+  insertions: SlideInsertionKind[]
+  supportsSpeakerNotes: boolean
+}
+
 export type LinkEditorDestinationKind = 'url' | 'label'
 
 export interface LinkEditorModel {

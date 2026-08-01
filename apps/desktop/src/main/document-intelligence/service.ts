@@ -18,6 +18,7 @@ import type {
   SourceCommandPlan,
   SourceEditPlan,
   SourceRange,
+  SlideDeckInspection,
   TableEditorInspection,
   TheoremInsertionInspection,
   WorkspaceState,
@@ -49,6 +50,8 @@ import {
   type PrepareMathInsertionRequest,
   type PrepareTableEditRequest,
   type InspectMermaidRequest,
+  type InspectSlideDeckRequest,
+  type PrepareSlideEditRequest,
   type PrepareMermaidEditRequest,
   type InspectLinkRequest,
   type PrepareLinkEditRequest,
@@ -140,6 +143,8 @@ export interface DocumentIntelligenceService {
   prepareTableEdit(request: PrepareTableEditRequest): Promise<SourceEditPlan>
   inspectMermaid(request: InspectMermaidRequest): Promise<MermaidEditorInspection>
   prepareMermaidEdit(request: PrepareMermaidEditRequest): Promise<SourceEditPlan>
+  inspectSlideDeck(request: InspectSlideDeckRequest): Promise<SlideDeckInspection>
+  prepareSlideEdit(request: PrepareSlideEditRequest): Promise<SourceCommandPlan | null>
   inspectLink(request: InspectLinkRequest): Promise<LinkEditorInspection | null>
   prepareLinkEdit(request: PrepareLinkEditRequest): Promise<SourceEditPlan>
   prepareDocumentSetup(request: PrepareDocumentSetupRequest): Promise<SourceEditPlan>
@@ -317,6 +322,14 @@ export function createDocumentIntelligenceService(
 
     async prepareMermaidEdit(request) {
       return client.prepareMermaidEdit(request)
+    },
+
+    async inspectSlideDeck(request) {
+      return client.inspectSlideDeck(request)
+    },
+
+    async prepareSlideEdit(request) {
+      return client.prepareSlideEdit(request)
     },
 
     async inspectLink(request) {
@@ -537,6 +550,12 @@ export function registerDocumentIntelligenceIpc(
   )
   ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.prepareMermaidEdit, (_event, request) =>
     service.prepareMermaidEdit(request as PrepareMermaidEditRequest)
+  )
+  ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.inspectSlideDeck, (_event, request) =>
+    service.inspectSlideDeck(request as InspectSlideDeckRequest)
+  )
+  ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.prepareSlideEdit, (_event, request) =>
+    service.prepareSlideEdit(request as PrepareSlideEditRequest)
   )
   ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.inspectLink, (_event, request) =>
     service.inspectLink(request as InspectLinkRequest)

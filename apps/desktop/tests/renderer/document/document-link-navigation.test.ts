@@ -31,6 +31,7 @@ describe('Document link navigation', () => {
       ],
       slidesModeController: {
         enabled: true,
+        pages: [],
         currentOrdinal: 0,
         currentPage: null,
         pageCount: 2,

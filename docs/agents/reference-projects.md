@@ -154,8 +154,11 @@ diverged resource 必须在调用 service 前返回 conflict，不能进入 spli
 - Mermaid Chart Visual Editor 支持图形与源码同步，但属于需要账户的在线商业平台，不作为 Tylina 离线编辑依赖。
 - draw.io 能把 Mermaid 转为原生图形并保留 source container，但手工几何变化会在重新生成时被覆盖，ungroup 又会删除 Mermaid source；
   不满足 canonical Mermaid round-trip。
-- React Flow 是 MIT 的可嵌入 node editor 基础，提供拖拽、连接、selection、pan/zoom、Minimap 与 keyboard delete。Tylina 只让它持有临时画布几何；
-  typed graph 语义确定性生成普通 Mermaid source，不能让 React Flow state 或坐标进入 canonical document。
+- [OpenFlowKit](https://github.com/Vrun-design/openflowkit) 是 MIT 的 Mermaid visual editor 层，覆盖多类 Mermaid
+  diagram，并在内部使用 React Flow/XYFlow。Tylina 参考或提取它的 parser/editor/serializer 边界，
+  不再从裸 React Flow 重做整套交互；仍需逐类验证任意 Mermaid source 的 lossless round-trip。
+- React Flow 只作为 OpenFlowKit 内部画布依赖或局部基础；临时几何不能进入 canonical document。
+  typed graph 必须确定性生成普通 Mermaid source，unsupported source 保留原文并回到 source Lens。
 
 ### Slides 与 PPTX 导出
 

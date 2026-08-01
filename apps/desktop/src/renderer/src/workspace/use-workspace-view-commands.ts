@@ -34,6 +34,10 @@ export function useWorkspaceViewCommands({
     setIsWorkspaceSidebarCollapsed(isCollapsed)
     persistWorkspaceSidebarCollapsedState(isCollapsed)
   }, [])
+  const setSlidesModeEnabled = useCallback((isEnabled: boolean) => {
+    setIsSlidesModeEnabled(isEnabled)
+    if (isEnabled) setWorkspaceSidebarCollapsed(false)
+  }, [setWorkspaceSidebarCollapsed])
   const openSplitViewForRecovery = useCallback(() => {
     setEditorState((currentState) => setEditorMode(currentState, 'split'))
   }, [setEditorState])
@@ -57,7 +61,7 @@ export function useWorkspaceViewCommands({
         visible ? 'split' : 'document'
       ))
     })
-    const disposeSlidesMode = applicationMenu.onSetSlidesMode(setIsSlidesModeEnabled)
+    const disposeSlidesMode = applicationMenu.onSetSlidesMode(setSlidesModeEnabled)
     const disposeSidebar = applicationMenu.onSetSidebarVisible((visible) => {
       setWorkspaceSidebarCollapsed(!visible)
     })
@@ -68,13 +72,13 @@ export function useWorkspaceViewCommands({
       disposeSidebar()
       disposeShowNodes()
     }
-  }, [applicationMenu, setEditorState, setWorkspaceSidebarCollapsed, showNodes])
+  }, [applicationMenu, setEditorState, setSlidesModeEnabled, setWorkspaceSidebarCollapsed, showNodes])
 
   return {
     isWorkspaceSidebarCollapsed,
     isSlidesModeEnabled,
     nodesOpenRequestId,
-    setSlidesModeEnabled: setIsSlidesModeEnabled,
+    setSlidesModeEnabled,
     setWorkspaceSidebarCollapsed,
     openSplitViewForRecovery,
     showNodes,

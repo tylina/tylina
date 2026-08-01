@@ -337,6 +337,26 @@ describe('Tinymist sidecar rendered mapping and packages', () => {
         )
       ).toBe(true)
       expect(boxes.every((box) => box.pageIndex === firstPositions[0].pageIndex)).toBe(true)
+
+      const deck = await client.inspectSlideDeck({ workspace, filePath: mainFilePath })
+      expect(deck.kind).toBe('touying')
+      const firstLogicalSlide = deck.logicalSlides.find(
+        (slide) => slide.title === '中文 First English Slide'
+      )
+      expect(firstLogicalSlide?.range).toBeDefined()
+      const duplicatePlan = await client.prepareSlideEdit({
+        workspace,
+        filePath: mainFilePath,
+        action: {
+          kind: 'duplicate',
+          logicalSlideIndex: firstLogicalSlide!.logicalSlideIndex
+        }
+      })
+      expect(duplicatePlan?.edits).toHaveLength(1)
+      const duplicateEdit = duplicatePlan!.edits[0]
+      const duplicatedSource = source.slice(0, duplicateEdit.startOffset) +
+        duplicateEdit.replacement + source.slice(duplicateEdit.endOffset)
+      expect(duplicatedSource.match(/中文 First English Slide/gu)).toHaveLength(2)
     } finally {
       client.dispose()
     }

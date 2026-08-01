@@ -24,6 +24,7 @@ mod package_tools;
 mod rendered;
 mod selection_ladder;
 mod session;
+mod slides;
 mod source;
 mod source_command;
 mod source_edit;
@@ -64,6 +65,10 @@ pub use package_tools::{
     ZebrawTheme, create_package_prefix_source, create_theorem_source, create_theorion_block_source,
 };
 pub use session::{CompiledMappingSnapshot, TinymistSourceMapper, TinymistSourceSession};
+pub use slides::{
+    SlideDeckInspection, SlideDeckKind, SlideEditAction, SlideInsertionKind,
+    SlideLogicalInspection, SlidePageInspection,
+};
 pub use source_command::{prepare_source_command, prepare_source_command_with_value};
 pub use source_edit::prepare_source_edit;
 pub use table::{

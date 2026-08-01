@@ -5,6 +5,7 @@ import IconFolder from '@tabler/icons-react/dist/esm/icons/IconFolder.mjs'
 import IconHistory from '@tabler/icons-react/dist/esm/icons/IconHistory.mjs'
 import IconListTree from '@tabler/icons-react/dist/esm/icons/IconListTree.mjs'
 import IconPlus from '@tabler/icons-react/dist/esm/icons/IconPlus.mjs'
+import IconPresentation from '@tabler/icons-react/dist/esm/icons/IconPresentation.mjs'
 import IconSearch from '@tabler/icons-react/dist/esm/icons/IconSearch.mjs'
 import IconX from '@tabler/icons-react/dist/esm/icons/IconX.mjs'
 
@@ -45,8 +46,12 @@ import { useI18n } from '../app/locale'
 import { WorkspaceFileTree } from './file-tree'
 import type { WorkspaceTreeEditRequest } from './file-tree-model'
 import { WorkspaceSidebarResizeHandle } from './sidebar-resize-handle'
+import {
+  SlidesSidebar,
+  type SlidesSidebarModel
+} from '../document/slides-sidebar'
 
-type WorkspaceSidebarView = 'workspaces' | 'files'
+type WorkspaceSidebarView = 'workspaces' | 'files' | 'slides'
 export interface WorkspaceSidebarFileRevealRequest {
   id: number
   path: string
@@ -82,7 +87,8 @@ export function WorkspaceSidebar({
   onCopyWorkspaceText = () => undefined,
   fileRevealRequest = null,
   nodesOpenRequestId = 0,
-  tooling
+  tooling,
+  slides
 }: {
   model: WorkspaceSidebarModel
   onRequestOpenItem: (kind: 'file' | 'workspace') => Promise<'file' | 'workspace' | null>
@@ -113,6 +119,7 @@ export function WorkspaceSidebar({
   fileRevealRequest?: WorkspaceSidebarFileRevealRequest | null
   nodesOpenRequestId?: number
   tooling?: WorkspaceSidebarTooling
+  slides?: SlidesSidebarModel
 }): JSX.Element {
   const { t } = useI18n()
   const activeWorkspaces = useMemo(
@@ -130,6 +137,9 @@ export function WorkspaceSidebar({
     useState<WorkspaceSidebarView>(() =>
       shouldAutoShowFiles ? 'files' : 'workspaces'
     )
+  const lastNonSlidesViewRef = useRef<Exclude<WorkspaceSidebarView, 'slides'>>(
+    shouldAutoShowFiles ? 'files' : 'workspaces'
+  )
   const [isWorkspaceSidebarChromeRevealed, setIsWorkspaceSidebarChromeRevealed] =
     useState(false)
   const [isWorkspaceSidebarToolDockRevealed, setIsWorkspaceSidebarToolDockRevealed] =
@@ -168,13 +178,24 @@ export function WorkspaceSidebar({
   )
 
   useEffect(() => {
+    if (slides?.navigation.enabled) return
     if (activeRecentEntry?.kind === 'workspace' && canShowFiles) {
       setWorkspaceSidebarView('files')
       return
     }
 
     setWorkspaceSidebarView('workspaces')
-  }, [activeRecentEntry?.id, activeRecentEntry?.kind, canShowFiles])
+  }, [activeRecentEntry?.id, activeRecentEntry?.kind, canShowFiles, slides?.navigation.enabled])
+
+  useEffect(() => {
+    setWorkspaceSidebarView((currentView) => {
+      if (slides?.navigation.enabled) {
+        if (currentView !== 'slides') lastNonSlidesViewRef.current = currentView
+        return 'slides'
+      }
+      return currentView === 'slides' ? lastNonSlidesViewRef.current : currentView
+    })
+  }, [slides?.navigation.enabled])
 
   useEffect(() => {
     setContextMenu(null)
@@ -255,7 +276,7 @@ export function WorkspaceSidebar({
       data-collapsed={model.isCollapsed ? 'true' : 'false'}
       data-chrome-revealed={isWorkspaceSidebarChromeRevealed ? 'true' : 'false'}
       data-tool-dock-revealed={isWorkspaceSidebarToolDockRevealed ? 'true' : 'false'}
-      aria-label={t('workspace.workspaces')}
+      aria-label={createWorkspaceSidebarTitle(workspaceSidebarView, t)}
       onPointerMove={(event) => {
         const rect = event.currentTarget.getBoundingClientRect()
         setIsWorkspaceSidebarChromeRevealed(
@@ -272,7 +293,7 @@ export function WorkspaceSidebar({
     >
       {model.isCollapsed ? null : (
         <>
-          <div className="workspaceSidebarBody">
+          <div className="workspaceSidebarBody" data-sidebar-view={workspaceSidebarView}>
           <div className="workspaceSidebarHeader">
             <button
               className="workspaceSidebarViewToggle"
@@ -281,9 +302,11 @@ export function WorkspaceSidebar({
               title={createWorkspaceSidebarTitle(workspaceSidebarView, t)}
               aria-label={createWorkspaceSidebarTitle(workspaceSidebarView, t)}
               onClick={() =>
-                setWorkspaceSidebarView((currentView) =>
-                  createNextWorkspaceSidebarView(currentView, { canShowFiles })
-                )
+                setWorkspaceSidebarView((currentView) => {
+                  const nextView = createNextWorkspaceSidebarView(currentView, { canShowFiles })
+                  if (nextView !== 'slides') lastNonSlidesViewRef.current = nextView
+                  return nextView
+                })
               }
             >
               <ViewIcon size={16} stroke={1.8} aria-hidden="true" />
@@ -291,7 +314,7 @@ export function WorkspaceSidebar({
             <span className="workspaceSidebarTitle">
               {createWorkspaceSidebarTitle(workspaceSidebarView, t)}
             </span>
-            <button
+            {workspaceSidebarView === 'slides' ? null : <button
               className="workspaceSidebarChromeIcon"
               data-sidebar-icon="search"
               data-search-open={isSearchOpen ? 'true' : 'false'}
@@ -301,9 +324,9 @@ export function WorkspaceSidebar({
               onClick={() => setIsSearchOpen((isOpen) => !isOpen)}
             >
               <IconSearch size={16} stroke={1.8} />
-            </button>
+            </button>}
           </div>
-          {isSearchOpen ? (
+          {isSearchOpen && workspaceSidebarView !== 'slides' ? (
             workspaceSidebarView === 'workspaces' ? (
               <WorkspaceSidebarSearchField
                 value={workspaceSearchQuery}
@@ -336,7 +359,9 @@ export function WorkspaceSidebar({
               </div>
             )
           ) : null}
-          {workspaceSidebarView === 'workspaces' ? (
+          {workspaceSidebarView === 'slides' && slides ? (
+            <SlidesSidebar model={slides} />
+          ) : workspaceSidebarView === 'workspaces' ? (
             <section className="workspaceSidebarRecent" aria-label={t('workspace.recent')}>
               <div className="workspaceRecentList">
                 {filteredRecentEntries.map((entry) => (
@@ -570,7 +595,7 @@ export function WorkspaceSidebar({
             />
           ) : null}
           </div>
-          {tooling ? (
+          {tooling && workspaceSidebarView !== 'slides' ? (
             <WorkspaceSidebarTools
               tooling={tooling}
               nodesOpenRequestId={forwardedNodesOpenRequestId}
@@ -815,6 +840,9 @@ function createWorkspaceSidebarTitle(
   if (view === 'files') {
     return t('workspace.files')
   }
+  if (view === 'slides') {
+    return t('slides.outline')
+  }
 
   return t('workspace.workspaces')
 }
@@ -826,6 +854,9 @@ function createNextWorkspaceSidebarView(
   if (currentView === 'workspaces') {
     return canShowFiles ? 'files' : 'workspaces'
   }
+  if (currentView === 'slides') {
+    return canShowFiles ? 'files' : 'workspaces'
+  }
 
   return 'workspaces'
 }
@@ -833,6 +864,9 @@ function createNextWorkspaceSidebarView(
 function createWorkspaceSidebarViewIcon(view: WorkspaceSidebarView): typeof IconHistory {
   if (view === 'files') {
     return IconListTree
+  }
+  if (view === 'slides') {
+    return IconPresentation
   }
 
   return IconHistory

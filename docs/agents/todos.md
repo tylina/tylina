@@ -119,6 +119,11 @@
 
 ## P3: 产品化
 
+- [ ] 完成 Slides Mode 的 provider-backed drag reorder、custom constructor compile probe、复杂多 note/subslide
+      source owner、缩略图 accessibility 与真实大 deck 内存验收。
+- [ ] 用真实 Touying/Polylux workspace 验收新建/复制/删除、overlay 分组、sidebar view 恢复、
+      speaker notes edit/add/cancel、候选编译失败不落 history，
+      以及 Document caret/selection/Lens 保持同一状态机。
 - [ ] 用真实 macOS/Windows/Linux 窗口和单/双显示器验收 Presenter 的 audience 全屏、speaker controls、全部快捷键、PDFPC notes、
       关闭/崩溃清理与 packaged preload。
 - [ ] 收敛原生 titlebar、Zen chrome、键盘可发现性、focus-visible 与 accessibility。

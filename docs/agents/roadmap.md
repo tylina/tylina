@@ -35,6 +35,8 @@ Tylina 要成为“Typst 版本的 Typora”: 用户主要编辑排版后的文�
   可移除 selection/Nodes draft context、
   History/Visual Diff 审阅、Agent interaction 与 Source Lens lifecycle benchmark 已接入；
 - 生产代码与测试已按 document/editor/source-lens/source-editor/workspace/templates 等域拆分。
+- Slides Mode 已有真实 physical-page 单页画布、惰性 thumbnail sidebar、Touying/Polylux metadata 分组、
+  compile-validated page actions 与唯一 owner 下的 Touying speaker-note 编辑基础。
 
 这些只是基础，不代表相应用户流程已经完整。容易回归的边界写在 `architecture.md` 与 `document-editing-model.md`，完成历史由 git 和测试承担。
 

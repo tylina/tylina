@@ -34,6 +34,7 @@ import {
   expectRenderedPngOverview,
   expectRenderedPageSummary,
   expectRenderedSvgPages,
+  expectSlideDeckInspection,
   expectTableEditorInspection,
   expectTheoremInsertionInspection,
   expectWorkspaceValidation,
@@ -242,6 +243,18 @@ export function createTinymistSidecarProvider(
     async prepareMermaidEdit(request) {
       const response = await runQuery({ kind: 'prepareMermaidEdit', ...request })
       return convertSourceEditPlanResponse(options.workspace, request.filePath, response)
+    },
+
+    async inspectSlideDeck(request) {
+      const response = await runQuery({ kind: 'inspectSlideDeck', ...request })
+      return expectSlideDeckInspection(options.workspace, response)
+    },
+
+    async prepareSlideEdit(request) {
+      const response = await runQuery({ kind: 'prepareSlideEdit', ...request })
+      const source = options.workspace.files[request.filePath]?.contents
+      if (source === undefined) throw new Error('Slide source file is unavailable')
+      return convertSourceCommandPlanResponse(source, response)
     },
 
     async prepareDocumentSetup(request) {
@@ -566,6 +579,18 @@ export function createTinymistSidecarClient(
     async prepareMermaidEdit({ workspace, ...request }) {
       const response = await runQuery(workspace, { kind: 'prepareMermaidEdit', ...request })
       return convertSourceEditPlanResponse(workspace, request.filePath, response)
+    },
+
+    async inspectSlideDeck({ workspace, ...request }) {
+      const response = await runQuery(workspace, { kind: 'inspectSlideDeck', ...request })
+      return expectSlideDeckInspection(workspace, response)
+    },
+
+    async prepareSlideEdit({ workspace, ...request }) {
+      const response = await runQuery(workspace, { kind: 'prepareSlideEdit', ...request })
+      const source = workspace.files[request.filePath]?.contents
+      if (source === undefined) throw new Error('Slide source file is unavailable')
+      return convertSourceCommandPlanResponse(source, response)
     },
 
     async prepareDocumentSetup({ workspace, ...request }) {

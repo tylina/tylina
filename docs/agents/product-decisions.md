@@ -38,7 +38,7 @@
 | D9 | 阅读与无障碍工具 | 后置 | 待决定 |
 | D10 | Quiver 交换图编辑器 | 实验 | 已进入离线实验 |
 | D11 | 公式、表格与其它 visual builders | 分项决定 | 已采纳公式、表格与文档设置，其他待决定 |
-| D12 | Slides 编辑视图 | 实验后采纳 | 待决定 |
+| D12 | Slides 编辑视图 | Document 内编辑视图 | 已采纳基础版 |
 | D13 | Presenter Mode | 独立于 Slides 编辑视图采纳 | 已采纳基础版 |
 | D14 | HTML/PDFPC/PPTX 导出组合 | 分阶段采纳 | 待决定 |
 | D15 | Profiling 与性能解释工具 | 分阶段采纳 | 已采纳 Tinymist trace，解释层待决定 |
@@ -351,24 +351,32 @@ Round-trip existing-source editing 可以按工具后置，但不能用隐藏 me
 
 ### D12: Slides 编辑视图
 
-来源: Tinymist preview 已有 `PreviewMode::Slide`；Content View 适合 slide thumbnails；Touying 是主要真实 fixture。
+来源: Tinymist preview 的真实 physical pages、Touying/PDFPC metadata、Polylux PDFPC metadata，
+以及 PowerPoint 的 filmstrip 与 speaker notes 工作区。
 
-Slides 不应取代 Document/Split。建议把它定义为当前 workspace 的可选 presentation view:
+Slides 是 Document 内的显式 presentation toggle，不取代 Document/Split，也不建立第二份文档模型。
+基础版已采纳:
 
-- 单页居中显示，方向键/PageUp/PageDown 切换页面；
-- 可收起的 thumbnail filmstrip；
-- 当前页、总页数和编译状态只在交互时出现；
-- 编辑仍回到 Document 或 Split，并保持当前 slide/source context；
-- mode 由用户明确切换并按 workspace 记忆，不通过 source regex 自动判断 Touying；
-- 任何产生真实 physical page 的 paged document 都可手动开启，不按页面横竖比筛选；
-- 普通 Typst presentation 与 Touying 都能使用，Touying subslide/pause/only 另行验证。
+- 主区单页居中显示，仍使用同一个 incremental SVG root、Document overlay、mapping、caret、selection
+  与 Lens；
+- 进入时 sidebar 默认切换为缩略图大纲，退出后恢复先前 sidebar view；
+  缩略图按 viewport 惰性创建 URL；
+- thumbnail、控制条、内部链接和 source-backed feedback 共享一份有界页导航状态；
+- Touying subslide 与 Polylux overlay 以 physical page 呈现，并按 PDFPC logical slide metadata 分组；
+- provider 只用编译 metadata、真实 Heading 元素与 source coverage
+  判定 deck、页组、标题和 source owner；
+  不扫描函数名、源码行、SVG 文本或 DOM；
+- 新建、复制、删除由 provider 生成 source plan，
+  并在进入 canonical history 前用真实 Typst 编译候选；
+- Touying speaker notes 默认展开，可收起、调高、编辑或新增；
+  只有 source owner 唯一时提供内联编辑，
+  歧义结构保持只读并交给 Lens/Split；
+- 普通 paged document 仍可浏览 physical pages；
+  provider 未确认 deck adapter 时不显示源码结构动作。
 
-初步建议: 先复用 Tinymist slide preview 做纵向实验，再决定是否成为稳定产品视图。
-
-待决定:
-
-- Slides 是 titlebar 的第三种 view，还是 Document 内临时 presentation toggle；
-- filmstrip 默认隐藏还是在 Slides 中默认显示；
+后续继续完成 provider-backed drag reorder、语义探测出的 custom slide constructors、
+复杂多 note/subslide 的精确 source owner，以及真实 macOS/Windows/Linux 窗口验收。
+不能用 `xxx-slide` 后缀扫描或复制当前调用冒充 constructor discovery。
 
 ### D13: Presenter Mode
 

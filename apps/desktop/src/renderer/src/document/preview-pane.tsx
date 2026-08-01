@@ -31,6 +31,7 @@ import {
 } from './preview-overlays'
 import { isInteractiveDocumentControl, PreviewFallback } from './preview-fallback'
 import { SlidesModeControls, useSlidesModeController } from './slides-mode'
+import { SlidesSpeakerNotes } from './slides-speaker-notes'
 import { useDocumentInputFocus } from './use-document-input-focus'
 import { useDocumentLinkNavigation } from './use-document-link-navigation'
 import { useDocumentScrollReveal } from './use-document-scroll-reveal'
@@ -65,6 +66,8 @@ interface PreviewPagePointerSequence {
 
 export function PreviewPane({
   svgPages,
+  slidesModeController: externalSlidesModeController,
+  slidesWorkspace,
   slidesModeEnabled = false,
   slidesModePresenterAvailable = false,
   onEnterSlidesPresenter,
@@ -258,7 +261,7 @@ export function PreviewPane({
       ? null
       : (selectedRenderedPositions[0] ?? null)
   const typstPreviewDocumentSize = createTypstPreviewDocumentSize(svgPages)
-  const slidesModeController = useSlidesModeController({
+  const localSlidesModeController = useSlidesModeController({
     enabled: slidesModeEnabled && previewKind === 'typst',
     pages: svgPages,
     feedbackPageIndex:
@@ -268,6 +271,7 @@ export function PreviewPane({
       selectedRenderedSelectionBoxes[0]?.pageIndex ??
       null
   })
+  const slidesModeController = externalSlidesModeController ?? localSlidesModeController
   const documentLinkNavigation = useDocumentLinkNavigation({
     documentSurfaceRef,
     pages: svgPages,
@@ -946,6 +950,9 @@ export function PreviewPane({
         </div>
       ) : null}
       </div>
+      {slidesWorkspace && slidesModeController.enabled
+        ? <SlidesSpeakerNotes model={slidesWorkspace} />
+        : null}
       <SlidesModeControls
         controller={slidesModeController}
         presenterAvailable={slidesModePresenterAvailable}

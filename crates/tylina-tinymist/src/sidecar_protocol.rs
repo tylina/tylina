@@ -9,9 +9,9 @@ use tylina_tinymist::{
     LinkEditorInspection, LinkEditorModel, MarkdownPastePlan, MathConversionMode, MathPlacement,
     MermaidEditorInspection, MermaidEditorModel, PackagePrefixModel, PagePoint,
     RenderedPageSummary, RenderedPngOverview, RenderedPngPage, RenderedSelectionBox,
-    RenderedSvgPage, RenderedVisualNavigationOrigin, SourceCommandKind, SourceCommandPlan,
-    SourceEditPlan, SourceRange, TableEditorInspection, TableEditorModel, TheorionBlockKind,
-    TheorionVariant, WorkspaceValidation,
+    RenderedSvgPage, RenderedVisualNavigationOrigin, SlideDeckInspection, SlideEditAction,
+    SourceCommandKind, SourceCommandPlan, SourceEditPlan, SourceRange, TableEditorInspection,
+    TableEditorModel, TheorionBlockKind, TheorionVariant, WorkspaceValidation,
 };
 
 #[derive(Debug, Deserialize)]
@@ -242,6 +242,17 @@ pub(crate) enum QueryInput {
         start_offset: usize,
         #[serde(rename = "endOffset")]
         end_offset: usize,
+    },
+    #[serde(rename = "inspectSlideDeck")]
+    InspectSlideDeck {
+        #[serde(rename = "filePath")]
+        file_path: String,
+    },
+    #[serde(rename = "prepareSlideEdit")]
+    PrepareSlideEdit {
+        #[serde(rename = "filePath")]
+        file_path: String,
+        action: SlideEditAction,
     },
     #[serde(rename = "prepareMermaidEdit")]
     PrepareMermaidEdit {
@@ -491,6 +502,10 @@ pub(crate) enum SidecarResponse {
     MermaidEditorInspection {
         #[serde(rename = "mermaidEditorInspection")]
         mermaid_editor_inspection: MermaidEditorInspection,
+    },
+    SlideDeckInspection {
+        #[serde(rename = "slideDeckInspection")]
+        slide_deck_inspection: SlideDeckInspection,
     },
     TheoremInsertionInspection {
         #[serde(rename = "theoremInsertionInspection")]

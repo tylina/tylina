@@ -58,9 +58,11 @@ import type {
 import type {
   DocumentFunctionArgumentEditor
 } from './use-document-function-argument-editor'
+import type { SlidesWorkspaceModel } from './slides-workspace'
 
 export interface DocumentPaneProps {
   state: EditorState
+  slidesWorkspace: SlidesWorkspaceModel
   slidesModeEnabled: boolean
   slidesModePresenterAvailable: boolean
   onEnterSlidesPresenter: (pageOrdinal: number) => void
@@ -167,6 +169,7 @@ export interface DocumentPaneProps {
 
 export function DocumentPane({
   state,
+  slidesWorkspace,
   slidesModeEnabled,
   slidesModePresenterAvailable,
   onEnterSlidesPresenter,
@@ -279,6 +282,8 @@ export function DocumentPane({
   return (
     <PreviewPane
       svgPages={state.preview.svgPages}
+      slidesModeController={slidesWorkspace.navigation}
+      slidesWorkspace={slidesWorkspace}
       slidesModeEnabled={slidesModeEnabled}
       slidesModePresenterAvailable={slidesModePresenterAvailable}
       onEnterSlidesPresenter={onEnterSlidesPresenter}

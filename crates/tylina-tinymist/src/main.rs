@@ -414,6 +414,14 @@ fn run_query(
                 &model,
             )?,
         }),
+        QueryInput::InspectSlideDeck { file_path } => Ok(SidecarResponse::SlideDeckInspection {
+            slide_deck_inspection: snapshot.inspect_slide_deck(file_path)?,
+        }),
+        QueryInput::PrepareSlideEdit { file_path, action } => {
+            Ok(SidecarResponse::SourceCommandPlan {
+                source_command_plan: snapshot.prepare_slide_edit(file_path, &action)?,
+            })
+        }
         QueryInput::PrepareDocumentSetup { file_path, model } => {
             Ok(SidecarResponse::SourceEditPlan {
                 source_edit_plan: snapshot.prepare_document_setup(file_path, &model)?,

@@ -44,6 +44,8 @@ import type { QuickInsertInvocation } from '../quick-insert/model'
 import type {
   DocumentFunctionArgumentEditor
 } from './use-document-function-argument-editor'
+import type { SlidesModeController } from './slides-mode'
+import type { SlidesWorkspaceModel } from './slides-workspace'
 
 export interface PreviewPagePoint extends DocumentPointerPagePoint {}
 
@@ -66,6 +68,8 @@ export class IncrementalSvgRenderInterruptedError extends Error {
 
 export interface PreviewPaneProps {
   svgPages: EditorState['preview']['svgPages']
+  slidesModeController?: SlidesModeController<EditorState['preview']['svgPages'][number]>
+  slidesWorkspace?: SlidesWorkspaceModel
   slidesModeEnabled?: boolean
   slidesModePresenterAvailable?: boolean
   onEnterSlidesPresenter?: (pageOrdinal: number) => void

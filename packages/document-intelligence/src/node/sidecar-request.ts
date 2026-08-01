@@ -10,6 +10,7 @@ import type {
   MathConversionMode,
   RenderedPosition,
   RenderedHit,
+  SlideEditAction,
   SourceCommandKind,
   WorkspaceState
 } from '../index'
@@ -119,6 +120,11 @@ export interface PrepareContentPasteRequest {
   mathConversionMode?: MathConversionMode
 }
 
+export interface PrepareSlideEditRequest {
+  filePath: string
+  action: SlideEditAction
+}
+
 export type SidecarQuery =
   | { kind: 'validateWorkspace' }
   | { kind: 'compileToSvgPages' }
@@ -158,6 +164,8 @@ export type SidecarQuery =
   | ({ kind: 'prepareTableEdit' } & PrepareTableEditRequest)
   | ({ kind: 'inspectMermaid' } & MermaidEditorRangeRequest)
   | ({ kind: 'prepareMermaidEdit' } & PrepareMermaidEditRequest)
+  | { kind: 'inspectSlideDeck'; filePath: string }
+  | ({ kind: 'prepareSlideEdit' } & PrepareSlideEditRequest)
   | ({ kind: 'prepareDocumentSetup' } & PrepareDocumentSetupRequest)
   | ({ kind: 'preparePreambleInsertion' } & PreparePreambleInsertionRequest)
   | ({ kind: 'preparePackagePrefix' } & PreparePackagePrefixRequest)

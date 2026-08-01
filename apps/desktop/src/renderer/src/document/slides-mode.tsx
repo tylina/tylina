@@ -27,6 +27,7 @@ export interface SlidesModePage {
 
 export interface SlidesModeController<T extends SlidesModePage> {
   enabled: boolean
+  pages: readonly T[]
   currentOrdinal: number
   currentPage: T | null
   pageCount: number
@@ -72,6 +73,7 @@ export function useSlidesModeController<T extends SlidesModePage>({
 
   return {
     enabled,
+    pages,
     currentOrdinal: activeOrdinal,
     currentPage: pages[activeOrdinal] ?? null,
     pageCount: pages.length,

@@ -94,6 +94,7 @@ import { AppSettingsSurface } from './settings/surface'
 import { createAppHostServices } from './app/host-services'
 import { createAppWorkspaceSidebarTooling } from './app/workspace-sidebar-tooling'
 import { useEditorHistoryCommand } from './app/use-editor-history-command'
+import { useSlidesWorkspace } from './document/slides-workspace'
 export function App({ initialEditorState, editorSourceRuntime }: { initialEditorState: EditorState; editorSourceRuntime: EditorSourceRuntime }): JSX.Element {
   const {
     documentIntelligence, sourceEditorLanguageService, editorSettings,
@@ -478,11 +479,8 @@ export function App({ initialEditorState, editorSourceRuntime }: { initialEditor
     hasTransientEditor: hasTransientPresenterEditor,
     locale
   })
-  const isPresenterAvailable = Boolean(
-    presenterApi &&
-    editorState.preview.kind === 'typst' &&
-    hasPresenterPages(editorState.preview.svgPages)
-  )
+  const isPresenterAvailable = Boolean(presenterApi && editorState.preview.kind === 'typst' && hasPresenterPages(editorState.preview.svgPages))
+  const slidesWorkspace = useSlidesWorkspace({ enabled: isSlidesModeEnabled, documentIntelligence, feedbackPageIndex: sourceLensDraft?.anchorBoxes[0]?.pageIndex ?? editorState.selectedRenderedPositions[0]?.pageIndex ?? editorState.selectedRenderedSelectionBoxes[0]?.pageIndex ?? null, sourceCommands: documentSourceCommandsRef.current, state: editorState })
   const {
     model: workspaceSidebarModel,
     resolveFileSearchContent
@@ -740,6 +738,7 @@ export function App({ initialEditorState, editorSourceRuntime }: { initialEditor
   const documentPane = renderDocumentChromeSurface(
     <DocumentPane
       state={editorState}
+      slidesWorkspace={slidesWorkspace}
       slidesModeEnabled={isSlidesModeEnabled} slidesModePresenterAvailable={isPresenterAvailable}
       onEnterSlidesPresenter={(page) => void presenterController.start(page)} onExitSlidesMode={() => setSlidesModeEnabled(false)}
       sourceMirrorFeedback={sourceDocumentMirror.feedback} sourceMirrorRevealKey={sourceDocumentMirror.revealKey}
@@ -849,6 +848,7 @@ export function App({ initialEditorState, editorSourceRuntime }: { initialEditor
         onOpenWorkspacePath={handleOpenWorkspacePath}
         onCopyWorkspaceText={handleCopyWorkspaceText}
         tooling={workspaceSidebarTooling}
+        slides={slidesWorkspace}
       />
       <EditorInteractionShell
         terminalApi={workspaceTerminal} agentApi={workspaceAgent}

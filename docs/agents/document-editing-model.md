@@ -1231,6 +1231,21 @@ Slides Mode 只把现有 Document view 限定为当前真实物理页。当前�
 不能改用图片、替代 DOM、可见文字匹配或页面特例。反馈首次出现或实际移动到另一页时切换页面；控制条改变页面而 source-backed feedback identity 未变化时保持用户选择的页面。
 正文键盘事件不得被控制条的 Presenter 风格快捷键接管。控制条获得焦点后，即使连续翻页抵达首尾边界也必须保持键盘控制权，反向翻页不能要求重新点击。
 
+Slides sidebar 与主区必须共享同一个 page controller。
+filmstrip 只把 SVG 字符串按 viewport 惰性转换为 thumbnail URL，
+不为长 deck 同时挂载全部页面 DOM，也不触发第二次编译。
+Touying/Polylux logical slide、overlay、标题和 source owner 来自编译 metadata、
+真实 Heading 元素与 provider coverage；普通 paged document 可以浏览，
+但不能因此获得未经证明的结构动作。
+
+新建、复制、删除和 speaker-note 修改必须先生成精确 `SourceCommandPlan`，
+再对候选 workspace 做真实编译。
+验证失败时 canonical source、history 与 last-successful preview 都不改变。
+speaker note 的显示文本来自 PDFPC metadata；
+可编辑 source range 只能来自唯一的 AST/provider owner，
+不能用 note 文本、`speaker-note` 名称或 bracket scan 回找。
+多 note 或其它歧义结构只读，并继续通过 Lens/Split 可达。
+
 ## IME
 
 IME 是带 unique session identity 和 target file 的独立 transient state:

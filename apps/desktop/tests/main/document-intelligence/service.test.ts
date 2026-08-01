@@ -230,6 +230,19 @@ describe('desktop document intelligence service', () => {
         existing: false
       })),
       prepareMermaidEdit: vi.fn(async () => ({ replacement: '```mermaid\nA --> B\n```' })),
+      inspectSlideDeck: vi.fn(async () => ({
+        kind: 'touying' as const,
+        pages: [{ pageIndex: 0, logicalSlideIndex: 0, overlayIndex: 0 }],
+        logicalSlides: [{
+          logicalSlideIndex: 0,
+          firstPageIndex: 0,
+          lastPageIndex: 0,
+          range
+        }],
+        insertions: ['section' as const, 'heading' as const, 'slide' as const],
+        supportsSpeakerNotes: true
+      })),
+      prepareSlideEdit: vi.fn(async () => null),
       inspectLink: vi.fn(async () => ({
         model: {
           destinationKind: 'url' as const,
@@ -566,6 +579,24 @@ describe('desktop document intelligence service', () => {
       )
     ).resolves.toEqual({ replacement: '```mermaid\nA --> B\n```' })
     expect(service.prepareMermaidEdit).toHaveBeenCalledWith(mermaidEditRequest)
+
+    const slideRequest = { workspace, filePath: mainFilePath }
+    await expect(
+      handlers.get(DOCUMENT_INTELLIGENCE_CHANNELS.inspectSlideDeck)?.({}, slideRequest)
+    ).resolves.toMatchObject({ kind: 'touying', supportsSpeakerNotes: true })
+    expect(service.inspectSlideDeck).toHaveBeenCalledWith(slideRequest)
+
+    const slideEditRequest = {
+      ...slideRequest,
+      action: { kind: 'duplicate' as const, logicalSlideIndex: 0 }
+    }
+    await expect(
+      handlers.get(DOCUMENT_INTELLIGENCE_CHANNELS.prepareSlideEdit)?.(
+        {},
+        slideEditRequest
+      )
+    ).resolves.toBeNull()
+    expect(service.prepareSlideEdit).toHaveBeenCalledWith(slideEditRequest)
 
     const linkRequest = {
       workspace,

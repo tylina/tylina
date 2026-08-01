@@ -87,6 +87,12 @@ export function createDocumentIntelligencePreloadApi(
     prepareMermaidEdit(request) {
       return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.prepareMermaidEdit, request)
     },
+    inspectSlideDeck(request) {
+      return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.inspectSlideDeck, request)
+    },
+    prepareSlideEdit(request) {
+      return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.prepareSlideEdit, request)
+    },
     inspectLink(request) {
       return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.inspectLink, request)
     },
