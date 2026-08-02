@@ -301,6 +301,60 @@ describe('Tinymist sidecar editing tools', () => {
         'columns: (2fr, 1fr, auto, auto)'
       )
       expect(expandedPlan.replacement).toContain('[负责人]')
+
+      const wrappedSource = `#let project-table(..args) = table(fill: red, ..args)
+
+#figure(
+  project-table(columns: 2, [A], [B], [C], [D]),
+  caption: [Wrapped table],
+)`
+      const wrappedWorkspace = createWorkspaceState({
+        rootPath: '/workspace',
+        mainFilePath,
+        files: { [mainFilePath]: wrappedSource }
+      })
+      const wrappedInspection = await client.inspectTable({
+        workspace: wrappedWorkspace,
+        filePath: mainFilePath,
+        startOffset: wrappedSource.indexOf('[D]') + 1,
+        endOffset: wrappedSource.indexOf('[D]') + 1
+      })
+      expect(wrappedInspection).toMatchObject({
+        existing: true,
+        editable: true,
+        structureEditable: true,
+        captionEditable: true,
+        model: {
+          columns: 2,
+          rows: [['A', 'B'], ['C', 'D']],
+          preset: 'custom',
+          figure: true,
+          caption: 'Wrapped table'
+        }
+      })
+      const wrappedPlan = await client.prepareTableEdit({
+        workspace: wrappedWorkspace,
+        filePath: mainFilePath,
+        startOffset: wrappedSource.indexOf('[D]') + 1,
+        endOffset: wrappedSource.indexOf('[D]') + 1,
+        model: {
+          ...wrappedInspection.model,
+          columns: 3,
+          columnTrackOrigins: [0, 1, null],
+          rows: [['A', 'B', 'E'], ['C', 'D', 'F']],
+          caption: 'Updated wrapped table'
+        }
+      })
+      expect(wrappedPlan.replacement).toContain(
+        'project-table(columns: 3'
+      )
+      expect(wrappedPlan.replacement).toContain('[F]')
+      expect(wrappedPlan.replacement).toContain(
+        'caption: [Updated wrapped table]'
+      )
+      expect(wrappedSource.slice(0, wrappedPlan.replaceStartOffset)).toContain(
+        '#let project-table(..args) = table(fill: red, ..args)'
+      )
     } finally {
       client.dispose()
     }

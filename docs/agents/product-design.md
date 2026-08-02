@@ -332,6 +332,11 @@ modal draft 自己持有撤销/重做历史；连续单元格或 caption 输入�
 结构和样式动作各自成步。`Cmd/Ctrl+Z`、`Shift+Cmd/Ctrl+Z` 与「编辑」菜单只操作 draft；
 确认插入或更新时仍只形成一次 canonical source transaction。
 既有目标只在 compiled `TableElem` 或 compiled `FigureElem` 的直接 body 是同一个 `TableElem` 时识别；
+`table` 与 `std.table` 都沿用这条 native element 语义，不按 callee 文本分叉。
+对自定义 wrapper，exact AST `FuncCall` 的真实 trace 必须只产生一个 `TableElem`，
+且 compiled cells 必须唯一归属该调用中的 source-backed arguments；
+这时 provider 以外层调用作为 table source scope，并可继续识别直接包含它的 source-backed figure。
+函数名或 `-table` 后缀只用于用户命名，不构成表格证据；一次产生多个 table 时保持普通结构编辑。
 provider 从 compiled `TableCell` 及其真实 body span 恢复 cells 和 spans，
 figure caption 必须有稳定 source range。
 编辑既有 table figure 时，provider 只替换真实 table 与 caption 子范围，

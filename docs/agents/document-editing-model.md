@@ -522,6 +522,9 @@ pointer movement 只做本地 boxes proximity 判断，不能触发 provider。
   等待期间的 anchor 只属于 compile view，不能进入 canonical source、history、Monaco 或 clipboard；
 - 空段落 `+` 复用 provider/placeholder 已建立的空行 caret，不能从鼠标坐标猜 source insertion offset；
 - provider-confirmed table inspection 同时返回完整结构 range；
+  原生 `table`、`std.table` 与 trace 唯一证明为单个 compiled table 的自定义 call 共用该边界；
+  自定义 call 的 compiled cells 还必须唯一回到调用内的 source-backed arguments，
+  名称后缀和 renderer 内容不能补足缺失的语义证据；
   局部 table 文字选区保留普通格式 action，表格入口先选择该完整 range 再打开工具，完整 table selection 才只显示结构 action。
   Mermaid 等非普通文字结构可以替换格式 action，但 renderer 不能按名称或文本识别；
 - 上下文 chrome 与 Whitespace Hints 互斥；chrome 隐藏后 hint 才可按原设置恢复。

@@ -2,8 +2,8 @@ use std::ops::Range;
 
 use typst::{
     foundations::Packed,
-    model::{TableCell, TableElem},
-    syntax::{Source, ast, ast::AstNode},
+    model::TableCell,
+    syntax::{Source, Span, ast, ast::AstNode},
 };
 
 use super::{
@@ -152,11 +152,11 @@ pub(super) fn source_backed_cell_argument_range(
 
 pub(super) fn source_preserving_table_layout(
     source: &Source,
-    table: &Packed<TableElem>,
+    source_call_span: Span,
     model: &TableEditorModel,
     cell_source_ranges: &[Vec<Option<Range<usize>>>],
 ) -> Option<SourcePreservingTableLayout> {
-    let table_node = source.find(table.span())?;
+    let table_node = source.find(source_call_span)?;
     let call = table_node.get().cast::<ast::FuncCall>()?;
     let positional_ranges = call
         .args()

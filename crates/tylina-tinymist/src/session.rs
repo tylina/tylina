@@ -51,6 +51,8 @@ pub struct CompiledMappingSnapshot {
     rendered_source_coverage: Mutex<HashMap<FileId, Arc<OnceLock<Arc<RenderedSourceCoverage>>>>>,
     semantic_content_fingerprints:
         Mutex<HashMap<(FileId, usize, usize), Vec<SemanticContentFingerprint>>>,
+    pub(crate) semantic_table_fingerprints:
+        Mutex<HashMap<(FileId, usize, usize), Vec<SemanticContentFingerprint>>>,
     semantic_source_indexes: Mutex<HashMap<FileId, Arc<OnceLock<Arc<SemanticSourceIndex>>>>>,
     tagged_document_index: OnceLock<Arc<TaggedDocumentIndex>>,
 }
@@ -185,6 +187,7 @@ impl TinymistSourceSession {
                 protocol_source_paths,
                 rendered_source_coverage: Mutex::new(HashMap::new()),
                 semantic_content_fingerprints: Mutex::new(HashMap::new()),
+                semantic_table_fingerprints: Mutex::new(HashMap::new()),
                 semantic_source_indexes: Mutex::new(HashMap::new()),
                 tagged_document_index: OnceLock::new(),
             }),

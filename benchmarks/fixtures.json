@@ -149,6 +149,21 @@
     "mappingKind": "package-generated-content"
   },
   {
+    "id": "custom-table-wrapper",
+    "name": "Custom table wrapper",
+    "path": "apps/desktop/tests/fixtures/performance/custom-table-wrapper.typ",
+    "editMarker": "Custom table wrapper edit target",
+    "customTableCellMarker": "75%",
+    "customTableCellReplacement": "80%",
+    "customTableExpandedColumnsMarker": "columns: (2fr, 1fr, 1fr, auto, 1.5fr)",
+    "customTablePreservedMarkers": [
+      "project-table(",
+      "caption: [Custom wrapper table interaction]"
+    ],
+    "minimumPages": 1,
+    "mappingKind": "unique"
+  },
+  {
     "id": "fletcher",
     "name": "Fletcher diagram document",
     "path": "apps/desktop/tests/fixtures/performance/fletcher.typ",

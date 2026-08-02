@@ -294,7 +294,7 @@ fn adds_rows_to_custom_tables_without_rewriting_their_options() {
     let inspection = snapshot
         .inspect_table_for_source_range(MAIN_FILE, 1, source.len())
         .expect("custom table inspection should run");
-    assert!(inspection.structure_editable);
+    assert!(inspection.structure_editable, "{inspection:?}");
     let mut edited = inspection.model;
     edited.rows.push(vec!["C".into(), "D".into()]);
 
@@ -475,4 +475,222 @@ fn merges_and_splits_custom_table_cells_without_rewriting_options() {
         .expect("split custom table inspection should run");
     assert!(inspection.editable, "{:?}", inspection.issue);
     assert!(inspection.structure_editable);
+}
+
+#[test]
+fn treats_the_explicit_std_table_path_as_the_native_table_constructor() {
+    let source = "#std.table(columns: 2, [A], [B], [C], [D])";
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let inspection = snapshot
+        .inspect_table_for_source_range(MAIN_FILE, 1, source.len())
+        .expect("std.table inspection should run");
+
+    assert!(inspection.existing);
+    assert!(inspection.editable, "{:?}", inspection.issue);
+    assert!(inspection.structure_editable);
+    assert_eq!(inspection.model.columns, 2);
+    assert_eq!(inspection.model.rows[1][1], "D");
+}
+
+#[test]
+fn edits_a_semantically_compiled_custom_table_call_without_rewriting_its_wrapper() {
+    let source = r#"#let project-table(..args) = table(fill: red, ..args)
+
+#project-table(columns: 2, [A], [B], [C], [D])"#;
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let selected_offset = source.rfind("project-table").expect("custom table call");
+    let inspection = snapshot
+        .inspect_table_for_source_range(MAIN_FILE, selected_offset, source.len())
+        .expect("custom table inspection should run");
+
+    assert!(inspection.existing);
+    assert!(inspection.editable, "{:?}", inspection.issue);
+    assert!(inspection.structure_editable);
+    assert_eq!(inspection.model.preset, TablePreset::Custom);
+    assert_eq!(inspection.model.rows[1][1], "D");
+
+    let mut edited = inspection.model;
+    edited.rows[1][1] = "Changed".into();
+    let plan = snapshot
+        .prepare_table_edit(MAIN_FILE, selected_offset, source.len(), &edited)
+        .expect("custom table cell edit should be planned");
+    let start = plan.replace_start_offset.expect("replacement start");
+    let end = plan.replace_end_offset.expect("replacement end");
+    let next = format!("{}{}{}", &source[..start], plan.replacement, &source[end..]);
+
+    assert!(next.contains("#project-table(columns: 2"), "{next}");
+    assert!(next.contains("[Changed]"), "{next}");
+    assert_eq!(next.matches("fill: red").count(), 1, "{next}");
+    assert_eq!(
+        snapshot
+            .semantic_table_fingerprints
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .len(),
+        1,
+        "inspection and preview planning must reuse one semantic table trace",
+    );
+    TinymistSourceMapper::compile(
+        MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, &next),
+    )
+    .unwrap_or_else(|error| panic!("edited custom table should compile: {error}\n{next}"));
+}
+
+#[test]
+fn structurally_edits_a_semantically_compiled_custom_table_call() {
+    let source = r#"#let project-table(..args) = table(fill: red, ..args)
+
+#project-table(columns: 2, [A], [B], [C], [D])"#;
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let selected_offset = source.rfind("project-table").expect("custom table call");
+    let inspection = snapshot
+        .inspect_table_for_source_range(MAIN_FILE, selected_offset, source.len())
+        .expect("custom table inspection should run");
+    assert!(inspection.structure_editable);
+
+    let mut edited = inspection.model;
+    edited.columns = 3;
+    edited.column_track_origins.push(None);
+    edited.rows[0].push("E".into());
+    edited.rows[1].push("F".into());
+    let plan = snapshot
+        .prepare_table_edit(MAIN_FILE, selected_offset, source.len(), &edited)
+        .expect("custom table structure edit should be planned");
+    let start = plan.replace_start_offset.expect("replacement start");
+    let end = plan.replace_end_offset.expect("replacement end");
+    let next = format!("{}{}{}", &source[..start], plan.replacement, &source[end..]);
+
+    assert!(next.contains("#project-table(columns: 3"), "{next}");
+    assert!(next.contains("[E]"), "{next}");
+    assert!(next.contains("[F]"), "{next}");
+    assert_eq!(next.matches("fill: red").count(), 1, "{next}");
+    let next_snapshot = TinymistSourceMapper::compile(
+        MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, &next),
+    )
+    .unwrap_or_else(|error| panic!("edited custom table should compile: {error}\n{next}"));
+    let next_offset = next.rfind("project-table").expect("custom table call");
+    let next_inspection = next_snapshot
+        .inspect_table_for_source_range(MAIN_FILE, next_offset, next.len())
+        .expect("edited custom table inspection should run");
+    assert_eq!(next_inspection.model.columns, 3);
+    assert_eq!(next_inspection.model.rows[1][2], "F");
+}
+
+#[test]
+fn edits_the_selected_custom_table_figure_without_capturing_a_sibling() {
+    let source = r#"#let project-table(..args) = table(fill: red, ..args)
+
+#figure(
+  project-table(columns: 2, [First A], [First B]),
+  caption: [First caption],
+)
+
+#figure(
+  project-table(columns: 2, [Second A], [Second B]),
+  caption: [Second caption],
+)"#;
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let selected_offset = source.find("Second B").expect("second table cell");
+    let second_figure_start = source.rfind("#figure(").expect("second figure");
+    let inspection = snapshot
+        .inspect_table_for_source_range(MAIN_FILE, selected_offset, selected_offset)
+        .expect("custom table figure inspection should run");
+
+    assert!(inspection.existing);
+    assert!(inspection.editable, "{:?}", inspection.issue);
+    assert!(inspection.structure_editable, "{inspection:?}");
+    assert!(inspection.caption_editable);
+    assert!(inspection.model.figure);
+    assert_eq!(inspection.model.rows[0], ["Second A", "Second B"]);
+    assert_eq!(inspection.model.caption, "Second caption");
+    assert_eq!(
+        inspection.range.as_ref().map(|range| range.start.offset),
+        Some(second_figure_start),
+    );
+    let figure_inspection = snapshot
+        .inspect_table_for_source_range(MAIN_FILE, second_figure_start, source.len())
+        .expect("whole custom table figure inspection should run");
+    assert!(
+        figure_inspection.structure_editable,
+        "the complete figure selection must resolve its inner source-backed table call",
+    );
+    assert_eq!(figure_inspection.model.rows[0], ["Second A", "Second B"],);
+
+    let mut edited = inspection.model;
+    edited.rows[0][1] = "Changed".into();
+    edited.caption = "Updated caption".into();
+    let plan = snapshot
+        .prepare_table_edit(MAIN_FILE, selected_offset, selected_offset, &edited)
+        .expect("custom table figure edit should be planned");
+    let start = plan.replace_start_offset.expect("replacement start");
+    let end = plan.replace_end_offset.expect("replacement end");
+    let next = format!("{}{}{}", &source[..start], plan.replacement, &source[end..]);
+
+    assert!(next.contains("[First B]"), "{next}");
+    assert!(next.contains("caption: [First caption]"), "{next}");
+    assert!(next.contains("[Changed]"), "{next}");
+    assert!(next.contains("caption: [Updated caption]"), "{next}");
+    TinymistSourceMapper::compile(
+        MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, &next),
+    )
+    .unwrap_or_else(|error| panic!("edited custom table figure should compile: {error}\n{next}"));
+}
+
+#[test]
+fn keeps_cell_edits_available_when_a_custom_wrapper_owns_the_column_tracks() {
+    let source = r#"#let fixed-table(..cells) = table(columns: 2, fill: red, ..cells)
+
+#fixed-table([A], [B], [C], [D])"#;
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let selected_offset = source.rfind("fixed-table").expect("custom table call");
+    let inspection = snapshot
+        .inspect_table_for_source_range(MAIN_FILE, selected_offset, source.len())
+        .expect("custom table inspection should run");
+
+    assert!(inspection.existing);
+    assert!(inspection.editable, "{:?}", inspection.issue);
+    assert!(!inspection.structure_editable);
+    let mut edited = inspection.model;
+    edited.rows[1][1] = "Changed".into();
+    let plan = snapshot
+        .prepare_table_edit(MAIN_FILE, selected_offset, source.len(), &edited)
+        .expect("custom table cell edit should be planned");
+    assert!(plan.replacement.contains("#fixed-table("));
+    assert!(plan.replacement.contains("[Changed]"));
+}
+
+#[test]
+fn does_not_treat_a_table_suffixed_text_function_as_a_table() {
+    let source = "#let fake-table(body) = emph(body)\n\n#fake-table[Not a table]";
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let selected_offset = source.rfind("fake-table").expect("text call");
+    let inspection = snapshot
+        .inspect_table_for_source_range(MAIN_FILE, selected_offset, source.len())
+        .expect("table inspection should run");
+
+    assert!(!inspection.existing);
+}
+
+#[test]
+fn rejects_a_custom_call_that_produces_multiple_tables() {
+    let source = r#"#let dashboard-table(..cells) = [
+  #table(columns: 2, ..cells)
+  #table(columns: 2, ..cells)
+]
+
+#dashboard-table([A], [B], [C], [D])"#;
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let selected_offset = source.rfind("dashboard-table").expect("multi-table call");
+    let inspection = snapshot
+        .inspect_table_for_source_range(MAIN_FILE, selected_offset, source.len())
+        .expect("table inspection should run");
+
+    assert!(!inspection.existing);
 }

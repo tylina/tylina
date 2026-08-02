@@ -312,6 +312,11 @@ Theorion 环境工具维护上游 0.6.0 的 frame、proof/result 与 callout cat
   第一版是 insert-only，不把 MathLive state 写入文档；
 - Table builder 同时覆盖新建和 provider 能稳定识别的已有原生 table，
   以及 compiled `FigureElem` 直接包裹同一个 `TableElem` 的 captioned table figure；
+  `std.table` 沿用相同 native element 语义。
+  自定义 wrapper 只有在 exact AST call 的真实 trace 只产生一个 compiled `TableElem`，
+  且其 cells 唯一归属该调用的 source-backed arguments 时才进入 Table builder；
+  外层 call 作为保留 wrapper 的编辑范围，直接包含它的 source-backed figure 仍可编辑 caption。
+  callee 名称或 `-table` 后缀不提供语义证明，一次生成多个 table 的调用不进入该工具；
   输出普通可维护 Typst source，并提供常用表格与三线表等预设、
   所选 cell 相对行列操作和矩形 spreadsheet paste。
   既有 figure 更新只替换 provider 证明的 table/caption 子范围，

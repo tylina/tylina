@@ -19,6 +19,7 @@ test('catalog fixtures have one explicit edit marker and stable metadata', () =>
       'touying',
       'lilaq',
       'generated-semantics',
+      'custom-table-wrapper',
       'fletcher'
     ]
   )
@@ -138,6 +139,18 @@ test('catalog fixtures have one explicit edit marker and stable metadata', () =>
     generated?.source.indexOf(generated.customTableCellMarker),
     generated?.source.lastIndexOf(generated.customTableCellMarker)
   )
+  const customWrapper = fixtures.find((fixture) =>
+    fixture.id === 'custom-table-wrapper'
+  )
+  assert.equal(customWrapper?.customTableCellMarker, '75%')
+  assert.equal(customWrapper?.customTableCellReplacement, '80%')
+  assert.equal(
+    customWrapper?.customTableExpandedColumnsMarker,
+    'columns: (2fr, 1fr, 1fr, auto, 1.5fr)'
+  )
+  assert.ok(customWrapper?.customTablePreservedMarkers.includes(
+    'project-table('
+  ))
 })
 
 test('external fixtures require an explicit marker', () => {

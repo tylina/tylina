@@ -2,11 +2,10 @@ use std::{collections::BTreeSet, path::Path};
 
 use serde::{Deserialize, Serialize};
 use typst::{
-    foundations::{Content, NativeElement, Packed, Smart, StyleChain},
-    introspection::Introspector,
+    foundations::{Packed, Smart},
     layout::Abs,
-    model::{FigureElem, TableCell, TableElem},
-    syntax::{Source, SyntaxKind},
+    model::{TableCell, TableElem},
+    syntax::{Source, Span, SyntaxKind},
     visualize::{Color, Luma, Paint, ProcessColor, Stroke},
 };
 
@@ -17,6 +16,7 @@ use crate::{
 
 mod model;
 mod source_edit;
+mod targets;
 
 use model::validate_model;
 
@@ -135,6 +135,7 @@ pub struct TableEditorInspection {
 #[derive(Clone)]
 struct TableTarget {
     table: Packed<TableElem>,
+    source_call_span: Span,
     table_range: std::ops::Range<usize>,
     replacement_range: std::ops::Range<usize>,
     figure: Option<FigureTableTarget>,
@@ -168,9 +169,14 @@ impl CompiledMappingSnapshot {
         validate_range(source.text(), start_offset, end_offset)?;
         let resolved_path = self.path_for_id(source.id())?;
         let document = self.success_document()?;
-        let Some(target) =
-            find_table_target(&source, document.introspector(), start_offset, end_offset)
-        else {
+        let Some(target) = targets::find_table_target(
+            world,
+            &source,
+            document.introspector(),
+            start_offset,
+            end_offset,
+            &self.semantic_table_fingerprints,
+        ) else {
             return Ok(TableEditorInspection {
                 model: TableEditorModel::default(),
                 existing: false,
@@ -205,7 +211,7 @@ impl CompiledMappingSnapshot {
             });
         }
 
-        match table_model_from_compiled(&source, &target.table) {
+        match table_model_from_compiled(&source, &target) {
             Ok(mut source_model) => {
                 let structure_editable = source_model.source_layout.is_some();
                 let model = &mut source_model.model;
@@ -264,7 +270,14 @@ impl CompiledMappingSnapshot {
             .map_err(|err| SourceMappingError::new(format!("failed to resolve source: {err}")))?;
         validate_range(source.text(), start_offset, end_offset)?;
         let document = self.success_document()?;
-        let target = find_table_target(&source, document.introspector(), start_offset, end_offset);
+        let target = targets::find_table_target(
+            world,
+            &source,
+            document.introspector(),
+            start_offset,
+            end_offset,
+            &self.semantic_table_fingerprints,
+        );
         let inspection =
             self.inspect_table_for_source_range(file_path, start_offset, end_offset)?;
         if inspection.existing && !inspection.editable {
@@ -286,7 +299,7 @@ impl CompiledMappingSnapshot {
                     "the current source style cannot be synthesized for a generated table",
                 ));
             }
-            let source_model = table_model_from_compiled(&source, &target.table)
+            let source_model = table_model_from_compiled(&source, target)
                 .map_err(|issue| SourceMappingError::new(issue.message()))?;
             source_edit::rewrite_source_preserving_table(
                 &source,
@@ -322,86 +335,6 @@ impl CompiledMappingSnapshot {
             document_input_state: None,
         })
     }
-}
-
-fn find_table_target(
-    source: &Source,
-    introspector: &dyn Introspector,
-    start_offset: usize,
-    end_offset: usize,
-) -> Option<TableTarget> {
-    let figure_contents = introspector.query(&FigureElem::ELEM.select());
-    let table_contents = introspector.query(&TableElem::ELEM.select());
-    let mut candidates = table_contents
-        .iter()
-        .filter_map(Content::to_packed::<TableElem>)
-        .filter_map(|table| {
-            if table.span().id() != Some(source.id()) {
-                return None;
-            }
-            let node = source.find(table.span())?;
-            let table_range = source_range_with_leading_code_marker(source.text(), node.range());
-            let figure = direct_figure_for_table(source, &figure_contents, table);
-            let replacement_range = figure
-                .as_ref()
-                .map(|(range, _)| range.clone())
-                .unwrap_or_else(|| table_range.clone());
-            if !range_matches_selection(&replacement_range, start_offset, end_offset) {
-                return None;
-            }
-            Some(TableTarget {
-                table: table.clone(),
-                table_range,
-                replacement_range,
-                figure: figure.map(|(_, figure)| figure),
-            })
-        })
-        .collect::<Vec<_>>();
-    candidates.sort_by_key(|target| target.replacement_range.end - target.replacement_range.start);
-    candidates.into_iter().next()
-}
-
-fn direct_figure_for_table(
-    source: &Source,
-    figure_contents: &[Content],
-    table: &Packed<TableElem>,
-) -> Option<(std::ops::Range<usize>, FigureTableTarget)> {
-    let figure = figure_contents
-        .iter()
-        .filter_map(Content::to_packed::<FigureElem>)
-        .find(|figure| {
-            figure.span().id() == Some(source.id())
-                && figure
-                    .body
-                    .to_packed::<TableElem>()
-                    .is_some_and(|body| body.span() == table.span())
-        })?;
-    let node = source.find(figure.span())?;
-    let range = source_range_with_leading_code_marker(source.text(), node.range());
-    let compiled_caption = figure.caption.get_cloned(StyleChain::default());
-    let has_caption = compiled_caption.is_some();
-    let caption = compiled_caption.as_ref().and_then(|caption| {
-        let node = source.find(caption.body.span())?;
-        let content_block = node.kind() == SyntaxKind::ContentBlock;
-        let range = node.range();
-        let source_range = if content_block {
-            range.start + 1..range.end.saturating_sub(1)
-        } else {
-            range.clone()
-        };
-        Some(FigureCaptionTarget {
-            range,
-            source: source.text().get(source_range)?.trim().to_owned(),
-            content_block,
-        })
-    });
-    Some((
-        range,
-        FigureTableTarget {
-            caption,
-            has_caption,
-        },
-    ))
 }
 
 fn rewrite_existing_figure(
@@ -639,8 +572,9 @@ struct SourceBackedTableModel {
 
 fn table_model_from_compiled(
     source: &typst::syntax::Source,
-    table: &typst::foundations::Packed<TableElem>,
+    target: &TableTarget,
 ) -> Result<SourceBackedTableModel, TableEditorIssueCode> {
+    let table = &target.table;
     let grid = table
         .grid
         .as_ref()
@@ -736,8 +670,12 @@ fn table_model_from_compiled(
         figure: false,
         caption: String::new(),
     };
-    let source_layout =
-        source_edit::source_preserving_table_layout(source, table, &model, &cell_source_ranges);
+    let source_layout = source_edit::source_preserving_table_layout(
+        source,
+        target.source_call_span,
+        &model,
+        &cell_source_ranges,
+    );
     Ok(SourceBackedTableModel {
         model,
         cell_ranges,
@@ -924,18 +862,6 @@ fn validate_range(source: &str, start: usize, end: usize) -> Result<(), SourceMa
         ));
     }
     Ok(())
-}
-
-fn range_matches_selection(
-    range: &std::ops::Range<usize>,
-    selection_start: usize,
-    selection_end: usize,
-) -> bool {
-    if selection_start == selection_end {
-        selection_start >= range.start && selection_start <= range.end
-    } else {
-        selection_start < range.end && selection_end > range.start
-    }
 }
 
 #[cfg(test)]
