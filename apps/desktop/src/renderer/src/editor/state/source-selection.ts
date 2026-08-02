@@ -21,7 +21,8 @@ export function applySelectedSourceRange(
 
   if (
     isSameSourceRange(state.selectedSourceRange, selectedSourceRange) &&
-    state.documentAnchor === null
+    state.documentAnchor === null &&
+    state.documentAnchorPageCountRecovery === null
   ) {
     return state
   }
@@ -33,6 +34,7 @@ export function applySelectedSourceRange(
         ? selectedSourceRange.filePath
         : state.activeSourceFilePath,
     documentAnchor: null,
+    documentAnchorPageCountRecovery: null,
     selectedSourceRange,
     selectionLadderStack: [],
     documentStructureSelectionReturnTarget: null,
@@ -66,7 +68,8 @@ export function applySourceEditorSelection(
     state.selectedRenderedPositions.length === 0 &&
     state.selectedRenderedSelectionBoxes.length === 0 &&
     state.activeSourceFilePath === nextActiveSourceFilePath &&
-    state.documentAnchor === null
+    state.documentAnchor === null &&
+    state.documentAnchorPageCountRecovery === null
   ) {
     return state
   }
@@ -77,6 +80,7 @@ export function applySourceEditorSelection(
     activeSourceFilePath: nextActiveSourceFilePath,
     documentInlineMarkupProjection: null,
     documentAnchor: null,
+    documentAnchorPageCountRecovery: null,
     selectedSourceRange: null,
     selectionLadderStack: [],
     documentStructureSelectionReturnTarget: null,

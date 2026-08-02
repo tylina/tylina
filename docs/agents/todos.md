@@ -143,8 +143,9 @@
 - [x] 完成 Outline 大纲/缩略图的分 mode nullable 偏好、provider `entryCaret`、
       native heading/continuation/call source slots，以及由实际 planner 产生的结构操作 capability；
       Document 缩略图使用独立居中 page reveal，不再借 caret 导航滚页；
-      Slides 缩略图入口先经 provider target 确认，临时 anchor frame 在写入 DOM 前保持 physical page 数；
-      视图重挂载也不复用已撤销图片 URL。
+      Slides 缩略图入口先经 provider target 确认并采用 latest-wins；
+      导航 anchor 在写入 DOM 前保持 physical page 数，拒绝后恢复或跳过 unsafe range；
+      结构焦点跨安全 anchor frame 保持，视图重挂载也不复用已撤销图片 URL。
 - [ ] 完成 Slides Mode 的复杂多 note/subslide source owner、真实窗口 accessibility 与真实大 deck 内存验收。
 - [ ] 为 Slides 的 sidecar/LSP 常驻内存和多轮 open/exit RSS 建立 packaged budget；
       renderer heap、DOM nodes 与 listeners 已通过 25 页三轮真实 Electron 有界验收。

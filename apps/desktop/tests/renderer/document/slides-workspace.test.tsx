@@ -298,10 +298,12 @@ describe('Slides workspace orchestration', () => {
       action: { kind: 'insertSubslide', logicalSlideIndex: 0 }
     }))
     expect(inspectSlideDeck).toHaveBeenCalledTimes(2)
-    expect(applySourceCommandPlanAtCapturedRange).toHaveBeenCalledOnce()
+    expect(applySourceCommandPlanAtCapturedRange).toHaveBeenCalledWith(
+      expect.objectContaining({ expectedAnchorPageCount: 2 })
+    )
   })
 
-  test('keeps the pre-move physical page instead of following heading feedback', async () => {
+  test('keeps structural focus when a page-count guard clears its temporary caret', async () => {
     const rendered = createTwoPageRenderedState()
     const nextRevision = rendered.workspace.sourceRevision + 1
     const prepareSlideEdit = vi.fn(async () => ({
@@ -329,9 +331,12 @@ describe('Slides workspace orchestration', () => {
 
     await act(async () => harness.moveButton().click())
     expect(inspectSlideDeck).toHaveBeenCalledTimes(2)
+    expect(applySourceCommandPlanAtCapturedRange).toHaveBeenCalledWith(
+      expect.objectContaining({ expectedAnchorPageCount: 2 })
+    )
 
     const filePath = rendered.workspace.mainFilePath
-    const moved = applyRenderedSvgPages({
+    const movedCanonical = applyRenderedSvgPages({
       ...rendered,
       workspace: {
         ...rendered.workspace,
@@ -350,6 +355,10 @@ describe('Slides workspace orchestration', () => {
         end: { path: filePath, line: 0, column: 5, offset: 5 }
       }
     }, rendered.preview.svgPages)
+    const moved: EditorState = {
+      ...movedCanonical,
+      selectedSourceRange: null
+    }
     await harness.render(moved)
 
     await vi.waitFor(() => expect(harness.currentPage()).toBe('1'))
@@ -384,10 +393,13 @@ describe('Slides workspace orchestration', () => {
 
     await act(async () => harness.insertButton().click())
     expect(inspectSlideDeck).toHaveBeenCalledTimes(2)
+    expect(applySourceCommandPlanAtCapturedRange).toHaveBeenCalledWith(
+      expect.objectContaining({ expectedAnchorPageCount: 2 })
+    )
 
     const filePath = rendered.workspace.mainFilePath
     const source = `${rendered.workspace.files[filePath]!.contents}${replacement}`
-    const inserted = applyRenderedSvgPages({
+    const insertedCanonical = applyRenderedSvgPages({
       ...rendered,
       workspace: {
         ...rendered.workspace,
@@ -413,6 +425,22 @@ describe('Slides workspace orchestration', () => {
         }
       }
     }, createTwoPageRenderedState().preview.svgPages)
+    const inserted: EditorState = {
+      ...insertedCanonical,
+      documentAnchor: {
+        kind: 'document-anchor-preview',
+        selectedSourceRange: insertedCanonical.selectedSourceRange!,
+        anchorSource: insertedCanonical.workspace.files[filePath]!.contents,
+        expectedPageCount: 2
+      },
+      preview: {
+        ...insertedCanonical.preview,
+        snapshot: {
+          ...insertedCanonical.preview.snapshot,
+          sourceRevision: nextRevision + 1
+        }
+      }
+    }
     await harness.render(inserted)
 
     await vi.waitFor(() => expect(harness.currentPage()).toBe('1'))

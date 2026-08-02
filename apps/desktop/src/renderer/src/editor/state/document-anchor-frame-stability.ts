@@ -29,14 +29,26 @@ export type DocumentAnchorFramePresentationDecision =
 
 export function guardDocumentAnchorPageCount(
   state: EditorState,
-  expectedPageCount: number
+  expectedPageCount: number,
+  {
+    pageCountMismatchFallbackRange
+  }: {
+    pageCountMismatchFallbackRange?: SourceRange | null
+  } = {}
 ): EditorState {
   if (!state.documentAnchor || expectedPageCount < 0) return state
   return {
     ...state,
     documentAnchor: {
       ...state.documentAnchor,
-      expectedPageCount
+      expectedPageCount,
+      ...(pageCountMismatchFallbackRange === undefined
+        ? {}
+        : {
+            pageCountMismatchFallbackRange: pageCountMismatchFallbackRange
+              ? cloneSourceRange(pageCountMismatchFallbackRange)
+              : null
+          })
     }
   }
 }
@@ -45,14 +57,29 @@ export function rejectDocumentAnchorPageCountChange(
   state: EditorState,
   renderedPageCount: number
 ): EditorState | null {
-  const expectedPageCount = state.documentAnchor?.expectedPageCount
-  if (expectedPageCount === undefined || expectedPageCount === renderedPageCount) {
+  const anchor = state.documentAnchor
+  if (
+    !anchor ||
+    anchor.expectedPageCount === undefined ||
+    anchor.expectedPageCount === renderedPageCount
+  ) {
     return null
   }
+  const fallbackRange = anchor.pageCountMismatchFallbackRange ?? null
+  const direction = anchor.pageCountMismatchDirection
   return {
     ...state,
     documentAnchor: null,
-    selectedSourceRange: null,
+    documentAnchorPageCountRecovery: fallbackRange && direction
+      ? {
+          direction,
+          skippedRange: cloneSourceRange(anchor.selectedSourceRange),
+          stableRange: cloneSourceRange(fallbackRange)
+        }
+      : null,
+    selectedSourceRange: fallbackRange
+      ? cloneSourceRange(fallbackRange)
+      : null,
     selectionLadderStack: [],
     documentStructureSelectionReturnTarget: null,
     documentInvisibleSourceTarget: null,

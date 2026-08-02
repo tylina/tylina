@@ -691,6 +691,9 @@ page inspection 与 thumbnail 导航可以复用当前成功 snapshot；
 结构 edit 必须返回 source plan，
 并由 renderer 在应用前对 candidate workspace 做一次真实 compile validation。
 validation 不是新的 preview source，也不能越过 revision/source identity guard。
+candidate inspection 的 physical page 数随结构 plan 传给 focus anchor；
+provider 已确认的 page-focus request 可跨 canonical frame 与其后一个安全 anchor frame 保持所有权，
+不能因 caret guard 或 outline feedback 改选其它页。
 slide reorder 对受影响的连续 owner 区间生成一次替换，移动完整 owner 并逐字保留区间间隙；
 provider 不证明每个受影响 owner 时拒绝计划。renderer 用同步 busy gate 串行化结构动作，
 避免同一 source revision 上的异步计划互相覆盖。
@@ -704,6 +707,10 @@ renderer 延迟提交该 range，直到 provider 返回可留在 Document 的 ta
 incremental frame 必须携带 provider 编译所得的 physical page 数；
 placeholder anchor frame 若改变上一成功 artifact 的页数，必须在写入 DOM 前清除 anchor 与本次 caret，
 再恢复 canonical render，不能让 filmstrip 因导航临时增页。
+普通方向导航同时保存上一处稳定 caret 与被拒绝的 range；页数保护恢复 caret 后，
+下一次同方向动作跳过该 range 并重新进入 provider/source target resolution，保证继续前进。
+filmstrip 导航显式禁用旧 caret fallback，并以 request generation 拒绝迟到 target 和 geometry；
+因此用户点击的新页不被旧请求覆盖，unsafe entry caret 也不会把视图拉回旧页。
 Document filmstrip 激活使用独立 page-reveal request，Preview 只把对应 `.typstPage` 垂直居中，
 不能借 source navigation 间接滚页，也不能改变 source selection 或触发 invisible/coarse surface policy。
 空 content body 的 placeholder anchor 仍属于 preview compiler，绝不进入 source plan 或 history。

@@ -29,7 +29,8 @@ export function navigateFromWorkspaceSidebarTool({
   preserveExactSelection = false,
   preserveDocumentPageCount = false,
   requestDocumentFocus,
-  openSourceEditSurface
+  openSourceEditSurface,
+  isCurrentRequest = () => true
 }: {
   documentIntelligence: SidebarNavigationProvider | undefined
   editorStateRef: MutableRefObject<EditorState>
@@ -40,6 +41,7 @@ export function navigateFromWorkspaceSidebarTool({
   preserveDocumentPageCount?: boolean
   requestDocumentFocus: () => void
   openSourceEditSurface?: SourceEditSurfaceResolver
+  isCurrentRequest?: () => boolean
 }): void {
   const sourceState = editorStateRef.current
   const source = sourceState.workspace.files[filePath]?.contents
@@ -78,9 +80,9 @@ export function navigateFromWorkspaceSidebarTool({
         direction: 'right',
         intent: 'select'
       }
-    }).then(async (target) => ({
-      target,
-      boxes: target?.kind === 'providerCoarse'
+    }).then(async (target) => {
+      if (!isCurrentRequest()) return null
+      const boxes = target?.kind === 'providerCoarse'
         ? await documentIntelligence.renderedSelectionBoxesForSourceRange({
             workspace,
             filePath: target.range.filePath,
@@ -88,7 +90,10 @@ export function navigateFromWorkspaceSidebarTool({
             endOffset: target.range.end.offset
           }).catch(() => [])
         : []
-    })).then(({ target, boxes }) => {
+      return isCurrentRequest() ? { target, boxes } : null
+    }).then((resolved) => {
+      if (!resolved || !isCurrentRequest()) return
+      const { target, boxes } = resolved
       if (
         createEditorCompileRequestKey(editorStateRef.current) !== requestKey ||
         editorStateRef.current.workspace.mainFilePath !== filePath
@@ -109,6 +114,7 @@ export function navigateFromWorkspaceSidebarTool({
       ) return
       setEditorState((currentState) => {
         if (
+          !isCurrentRequest() ||
           createEditorCompileRequestKey(currentState) !== requestKey ||
           currentState.workspace.mainFilePath !== filePath
         ) {
@@ -146,7 +152,8 @@ export function navigateFromWorkspaceSidebarTool({
           targetIntent?.kind === 'placeholder-anchor'
           ? guardDocumentAnchorPageCount(
               targetedState,
-              currentState.preview.svgPages.length
+              currentState.preview.svgPages.length,
+              { pageCountMismatchFallbackRange: null }
             )
           : targetedState
         return {
@@ -157,7 +164,7 @@ export function navigateFromWorkspaceSidebarTool({
           activeEditingSurface: 'document'
         }
       })
-      if (preserveDocumentPageCount) requestDocumentFocus()
+      if (preserveDocumentPageCount && isCurrentRequest()) requestDocumentFocus()
     }).catch(() => undefined)
     return
   }

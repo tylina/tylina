@@ -1282,6 +1282,11 @@ filmstrip 边缘自动滚动只改变 viewport，不能在 dragover 中编辑 ca
 激活 physical page 时，renderer 使用 logical slide 的 provider `entryCaret` 导航源码。
 Heading owner 的入口位于页体末尾；content-call owner 位于 content body 末尾；空 body 使用
 preview-only placeholder anchor 把 caret 显示在括号内，不能改写 canonical source。
+所有只为导航建立的 placeholder anchor 继承当前 canonical artifact 的 physical page 数。
+方向键 anchor 改变页数时，先恢复上一处可见 caret；下一次同方向移动从被拒绝的 source range
+继续经过统一 target pipeline，不能困在同一空白边界或让 caret 消失。
+缩略图入口的页数保护不恢复旧 caret，只保留用户刚激活的 physical page；
+连续缩略图导航采用 latest-wins，请求过期后不得提交 target、selection boxes 或焦点。
 列表末尾的新建按钮属于滚动内容，不占用固定底栏。
 它使用最后一个 provider-owned logical slide 作为 insertion index；
 右键「在此页后新建」使用所选 logical slide，不能复用当前 physical page 或 caret 的隐式位置。

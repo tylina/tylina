@@ -374,13 +374,15 @@ describe('DocumentSourceCommands', () => {
         selectionStartOffset: source.length + 1,
         selectionEndOffset: source.length + 1
       },
-      usePlaceholderAnchor: true
+      usePlaceholderAnchor: true,
+      expectedAnchorPageCount: 2
     })?.status).toBe('applied')
 
     const state = harness.flush()
     expect(readWorkspaceMainSource(state.workspace)).toBe('Paragraph\n\n')
     expect(readWorkspaceMainSource(state.workspace)).not.toContain('\u00A0')
     expect(state.documentAnchor?.selectedSourceRange).toEqual(state.selectedSourceRange)
+    expect(state.documentAnchor?.expectedPageCount).toBe(2)
     expect(createEditorCompileWorkspace(state).files['/untitled/main.typ']?.contents)
       .toBe('Paragraph\n\u00A0\n')
 

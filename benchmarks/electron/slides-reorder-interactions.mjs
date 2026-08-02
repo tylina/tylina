@@ -45,6 +45,60 @@ export async function verifySlideReorderAndUndo(client) {
   await verifyPointerDragReorderAndUndo(client, 'up')
 }
 
+export async function verifySlideDuplicateDeleteRoundTrip(client) {
+  const target = await readReorderTarget(client)
+  const initial = await readSlideActionState(client, target)
+  const targetCenter = await readVisibleThumbnailCenter(
+    client,
+    target.logicalSlideIndex,
+    target.activePageIndex
+  )
+  await dispatchPrimaryClick(client, targetCenter)
+  await waitForCdpValue(
+    client,
+    `document.querySelector(
+      '.slidesSidebarThumbnail[data-page-index="${target.activePageIndex}"]'
+    )?.getAttribute('aria-current') === 'page'`,
+    { timeoutMs: 3_000, description: 'slide selected before duplicate' }
+  )
+
+  await dispatchContextMenu(client, targetCenter)
+  await dispatchPrimaryClick(
+    client,
+    await readContextActionPoint(client, 'duplicate', 'enabled duplicate slide action')
+  )
+  const duplicateLogicalSlideIndex = Number(target.logicalSlideIndex) + 1
+  const duplicated = await waitForSlideActionState(client, {
+    revision: target.baseRevision + 1,
+    logicalSlideCount: initial.logicalSlideCount + 1,
+    activeLogicalSlideIndex: duplicateLogicalSlideIndex,
+    activePhysicalOrdinal: target.activePhysicalOrdinal,
+    physicalPageCount: initial.physicalPageCount + initial.targetPhysicalPageCount,
+    description: 'slide duplicate to focus the matching page in the copied group'
+  })
+
+  const duplicateCenter = await readVisibleThumbnailCenter(
+    client,
+    String(duplicateLogicalSlideIndex),
+    duplicated.activePageIndex
+  )
+  await dispatchContextMenu(client, duplicateCenter)
+  await dispatchPrimaryClick(
+    client,
+    await readContextActionPoint(client, 'delete', 'enabled delete slide action')
+  )
+  await waitForSlideActionState(client, {
+    revision: target.baseRevision + 2,
+    logicalSlideCount: initial.logicalSlideCount,
+    activeLogicalSlideIndex: Number(target.logicalSlideIndex),
+    activePhysicalOrdinal: initial.targetPhysicalPageCount - 1,
+    physicalPageCount: initial.physicalPageCount,
+    description: 'slide delete to focus the preceding logical slide'
+  })
+
+  return { slidesDuplicateDeleteRoundTrip: true }
+}
+
 async function verifyPointerDragReorderAndUndo(client, direction) {
   const target = await readReorderTarget(client)
   const dragTarget = await waitForCdpValue(
@@ -196,6 +250,136 @@ async function verifyPointerDragReorderAndUndo(client, direction) {
     firstTitle: target.firstTitle,
     secondTitle: target.secondTitle,
     description: `slide pointer ${direction} reorder Undo to restore the original deck`
+  })
+}
+
+function readSlideActionState(client, target) {
+  return waitForCdpValue(
+    client,
+    `(() => {
+      const sidebar = document.querySelector('.slidesSidebarList')
+      const thumbnails = [...document.querySelectorAll(
+        '.slidesSidebarThumbnail[data-logical-slide-index]'
+      )]
+      const logicalSlideCount = new Set(thumbnails.map((thumbnail) =>
+        thumbnail.dataset.logicalSlideIndex
+      )).size
+      const targetPhysicalPageCount = thumbnails.filter((thumbnail) =>
+        thumbnail.dataset.logicalSlideIndex === ${JSON.stringify(target.logicalSlideIndex)}
+      ).length
+      if (
+        sidebar?.getAttribute('aria-busy') !== 'false' ||
+        logicalSlideCount < 2 || targetPhysicalPageCount < 1
+      ) return null
+      return {
+        logicalSlideCount,
+        physicalPageCount: thumbnails.length,
+        targetPhysicalPageCount
+      }
+    })()`,
+    { timeoutMs: 5_000, description: 'settled slide action baseline' }
+  )
+}
+
+function waitForSlideActionState(
+  client,
+  {
+    revision,
+    logicalSlideCount,
+    activeLogicalSlideIndex,
+    activePhysicalOrdinal,
+    physicalPageCount,
+    description
+  }
+) {
+  const expression = `(() => {
+      const detail = window.__tylinaBenchmark.events.at(-1)?.detail
+      const sidebar = document.querySelector('.slidesSidebarList')
+      const thumbnails = [...document.querySelectorAll(
+        '.slidesSidebarThumbnail[data-logical-slide-index]'
+      )]
+      const active = document.querySelector(
+        '.slidesSidebarThumbnail[aria-current="page"]'
+      )
+      if (!(active instanceof HTMLElement)) return null
+      const activeGroup = thumbnails.filter((thumbnail) =>
+        thumbnail.dataset.logicalSlideIndex === active.dataset.logicalSlideIndex
+      )
+      const activeOrdinal = activeGroup.indexOf(active)
+      const distinctLogicalSlides = new Set(thumbnails.map((thumbnail) =>
+        thumbnail.dataset.logicalSlideIndex
+      )).size
+      const surface = document.querySelector('.documentSurface')
+      const settled = detail?.sourceRevision === ${revision} &&
+        detail.compileStatus === 'success' &&
+        detail.previewSourceRevision === detail.sourceRevision +
+          (detail.compileInputVariant === 'canonical' ? 0 : 1) &&
+        sidebar?.getAttribute('aria-busy') === 'false' &&
+        thumbnails.length === ${physicalPageCount} &&
+        distinctLogicalSlides === ${logicalSlideCount} &&
+        Number(active.dataset.logicalSlideIndex) === ${activeLogicalSlideIndex} &&
+        activeOrdinal === ${activePhysicalOrdinal} &&
+        surface?.dataset.slidesPageIndex === active.dataset.pageIndex
+      return settled ? {
+        activePageIndex: active.dataset.pageIndex,
+        activePhysicalOrdinal: activeOrdinal
+      } : null
+    })()`
+  return waitForCdpValue(
+    client,
+    expression,
+    { timeoutMs: 20_000, description }
+  ).catch(async (error) => {
+    const diagnostic = await evaluateCdp(client, `(() => {
+      const detail = window.__tylinaBenchmark.events.at(-1)?.detail
+      const sidebar = document.querySelector('.slidesSidebarList')
+      const thumbnails = [...document.querySelectorAll(
+        '.slidesSidebarThumbnail[data-logical-slide-index]'
+      )]
+      const active = document.querySelector(
+        '.slidesSidebarThumbnail[aria-current="page"]'
+      )
+      const activeGroup = active instanceof HTMLElement
+        ? thumbnails.filter((thumbnail) =>
+            thumbnail.dataset.logicalSlideIndex === active.dataset.logicalSlideIndex
+          )
+        : []
+      return {
+        expected: {
+          revision: ${revision},
+          logicalSlideCount: ${logicalSlideCount},
+          activeLogicalSlideIndex: ${activeLogicalSlideIndex},
+          activePhysicalOrdinal: ${activePhysicalOrdinal},
+          physicalPageCount: ${physicalPageCount}
+        },
+        actual: {
+          revision: detail?.sourceRevision ?? null,
+          previewRevision: detail?.previewSourceRevision ?? null,
+          compileInputVariant: detail?.compileInputVariant ?? null,
+          compileStatus: detail?.compileStatus ?? null,
+          sidebarBusy: sidebar?.getAttribute('aria-busy') ?? null,
+          logicalSlideCount: new Set(thumbnails.map((thumbnail) =>
+            thumbnail.dataset.logicalSlideIndex
+          )).size,
+          physicalPageCount: thumbnails.length,
+          activeLogicalSlideIndex: active instanceof HTMLElement
+            ? Number(active.dataset.logicalSlideIndex)
+            : null,
+          activePhysicalOrdinal: active instanceof HTMLElement
+            ? activeGroup.indexOf(active)
+            : null,
+          activePageIndex: active instanceof HTMLElement
+            ? active.dataset.pageIndex
+            : null,
+          surfacePageIndex: document.querySelector('.documentSurface')
+            ?.getAttribute('data-slides-page-index') ?? null
+        }
+      }
+    })()`)
+    throw new Error(
+      `${error instanceof Error ? error.message : String(error)}; ` +
+      `slideAction=${JSON.stringify(diagnostic)}`
+    )
   })
 }
 
@@ -365,6 +549,24 @@ async function dispatchContextMenu(client, point) {
     client,
     `document.querySelector('.slidesSidebarContextMenu') instanceof HTMLElement`,
     { timeoutMs: 3_000, description: 'slide context menu for reorder' }
+  )
+}
+
+function readContextActionPoint(client, action, description) {
+  return waitForCdpValue(
+    client,
+    `(() => {
+      const button = document.querySelector(
+        '.slidesSidebarContextMenu button[data-action="${action}"]'
+      )
+      if (!(button instanceof HTMLButtonElement) || button.disabled) return null
+      const bounds = button.getBoundingClientRect()
+      return {
+        x: bounds.left + bounds.width / 2,
+        y: bounds.top + bounds.height / 2
+      }
+    })()`,
+    { timeoutMs: 5_000, description }
   )
 }
 

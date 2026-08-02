@@ -79,6 +79,9 @@ export function projectWorkspaceSourceSnapshot(
       ? null
       : state.documentInlineMarkupProjection,
     documentAnchor: invalidatesTransientEditing ? null : state.documentAnchor,
+    documentAnchorPageCountRecovery: invalidatesTransientEditing
+      ? null
+      : state.documentAnchorPageCountRecovery,
     externalEditTransition: invalidatesTransientEditing
       ? null
       : state.externalEditTransition,

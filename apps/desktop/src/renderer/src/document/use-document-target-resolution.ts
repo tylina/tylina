@@ -386,7 +386,8 @@ export function useDocumentTargetResolution({
       updateEditorStateSynchronously((currentState) =>
         applyDocumentTargetMoveIntent(currentState, {
           kind: 'placeholder-anchor',
-          range: boundaryAnchorRange
+          range: boundaryAnchorRange,
+          fromDirection: direction
         }) ?? currentState
       )
       onSettled?.()

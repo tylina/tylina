@@ -107,6 +107,7 @@ export function createDocumentVisualNavigationRequest(
   extendSelection = false
 ): DocumentVisualNavigationRequest | null {
   const selectedRange = state.selectedSourceRange
+  const pageCountRecovery = state.documentAnchorPageCountRecovery
   const visualGranularity = createProviderVisualGranularity(
     direction,
     granularity
@@ -117,6 +118,12 @@ export function createDocumentVisualNavigationRequest(
     (
       !extendSelection &&
       selectedRange.start.offset !== selectedRange.end.offset
+    ) ||
+    (
+      pageCountRecovery?.direction === direction &&
+      pageCountRecovery.stableRange.filePath === selectedRange.filePath &&
+      pageCountRecovery.stableRange.start.offset === selectedRange.start.offset &&
+      pageCountRecovery.stableRange.end.offset === selectedRange.end.offset
     ) ||
     state.activeEditingSurface !== 'document' ||
     state.documentAnchor ||

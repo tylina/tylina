@@ -205,13 +205,15 @@ export class DocumentSourceCommands {
     expectedSource,
     expectedRevision,
     plan,
-    usePlaceholderAnchor = false
+    usePlaceholderAnchor = false,
+    expectedAnchorPageCount
   }: {
     filePath: string
     expectedSource: string
     expectedRevision: number
     plan: SourceCommandPlan
     usePlaceholderAnchor?: boolean
+    expectedAnchorPageCount?: number
   }): WorkspaceSourceEditResult | null {
     const state = this.#getState()
     if (
@@ -261,7 +263,8 @@ export class DocumentSourceCommands {
         end: plan.selectionEndOffset
       },
       nextSource,
-      usePlaceholderAnchor
+      usePlaceholderAnchor,
+      expectedAnchorPageCount
     })
   }
 
@@ -670,6 +673,7 @@ export class DocumentSourceCommands {
         documentComposition,
         documentInlineMarkupProjection: null,
         documentAnchor: null,
+        documentAnchorPageCountRecovery: null,
         compileError: null,
         selectedSourceRange,
         selectionLadderStack: [],
@@ -775,6 +779,7 @@ export class DocumentSourceCommands {
       afterSelection: SourceSelection
       nextSource: string
       usePlaceholderAnchor?: boolean
+      expectedAnchorPageCount?: number
     }
   ): WorkspaceSourceEditResult {
     const result = context.repository.applyDocumentTextEdit({
@@ -805,7 +810,8 @@ export class DocumentSourceCommands {
       edits: edit.edits,
       nextSource: edit.nextSource,
       afterSelection: edit.afterSelection,
-      usePlaceholderAnchor: edit.usePlaceholderAnchor
+      usePlaceholderAnchor: edit.usePlaceholderAnchor,
+      expectedAnchorPageCount: edit.expectedAnchorPageCount
     })
     return result
   }
@@ -816,7 +822,8 @@ export class DocumentSourceCommands {
     edits,
     nextSource,
     afterSelection,
-    usePlaceholderAnchor
+    usePlaceholderAnchor,
+    expectedAnchorPageCount
   }: {
     context: DocumentSourceCommandContext
     result: Extract<WorkspaceSourceEditResult, { snapshot: unknown }>
@@ -824,6 +831,7 @@ export class DocumentSourceCommands {
     nextSource: string
     afterSelection: SourceSelection
     usePlaceholderAnchor?: boolean
+    expectedAnchorPageCount?: number
   }): void {
     this.#acceptedSelection = {
       workspaceId: result.snapshot.id,
@@ -881,7 +889,9 @@ export class DocumentSourceCommands {
         selectedRenderedSelectionBoxes: []
       }
       return usePlaceholderAnchor
-        ? applyDocumentPlaceholderAnchorRange(nextState, selectedSourceRange)
+        ? applyDocumentPlaceholderAnchorRange(nextState, selectedSourceRange, {
+            expectedPageCount: expectedAnchorPageCount
+          })
         : nextState
     })
   }

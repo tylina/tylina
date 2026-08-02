@@ -1,8 +1,11 @@
 import { describe, expect, test } from 'vitest'
 
 import {
+  applyDocumentPlaceholderAnchorRange,
+  applyRenderedSvgPages,
   applySelectedSourceRange,
   createDocumentAnchorFrameProbe,
+  createDocumentCaretMoveTargetRange,
   createEditorCompileRequestKey,
   createEditorCompileWorkspace,
   createInitialEditorState,
@@ -155,7 +158,87 @@ describe('document anchor frame stability', () => {
       selectedRenderedSelectionBoxes: []
     })
   })
+
+  test('inherits the canonical physical page count for navigation-only anchors', () => {
+    const source = 'Paragraph\n\n'
+    const initial = createInitialEditorState(source)
+    const rendered = applyRenderedSvgPages(initial, [renderedPage(0), renderedPage(1)])
+    const firstRange = createSourceRangeForOffsets(rendered, source.length)
+    const firstAnchor = applyDocumentPlaceholderAnchorRange(rendered, firstRange)
+
+    expect(firstAnchor.documentAnchor?.expectedPageCount).toBe(2)
+
+    const secondRange = createSourceRangeForOffsets(firstAnchor, 0)
+    const secondAnchor = applyDocumentPlaceholderAnchorRange({
+      ...firstAnchor,
+      preview: {
+        ...firstAnchor.preview,
+        snapshot: {
+          ...firstAnchor.preview.snapshot,
+          sourceRevision: firstAnchor.workspace.sourceRevision + 1
+        }
+      }
+    }, secondRange)
+
+    expect(secondAnchor.documentAnchor?.expectedPageCount).toBe(2)
+  })
+
+  test('does not inherit stale preview page counts after a canonical source edit', () => {
+    const source = 'Paragraph\n\n'
+    const rendered = applyRenderedSvgPages(
+      createInitialEditorState(source),
+      [renderedPage(0), renderedPage(1)]
+    )
+    const edited = {
+      ...rendered,
+      workspace: {
+        ...rendered.workspace,
+        sourceRevision: rendered.workspace.sourceRevision + 1
+      }
+    }
+    const anchored = applyDocumentPlaceholderAnchorRange(
+      edited,
+      createSourceRangeForOffsets(edited, source.length)
+    )
+
+    expect(anchored.documentAnchor?.expectedPageCount).toBeUndefined()
+  })
+
+  test('restores the previous stable caret when a guarded arrow anchor changes pages', () => {
+    const source = 'First\n\nSecond\n\n'
+    const initial = createInitialEditorState(source)
+    const rendered = applyRenderedSvgPages(initial, [renderedPage(0)])
+    const previousRange = createSourceRangeForOffsets(rendered, 'First'.length)
+    const selected = applySelectedSourceRange(rendered, previousRange)
+    const targetRange = createSourceRangeForOffsets(selected, 'First\n'.length)
+    const anchored = applyDocumentPlaceholderAnchorRange(selected, targetRange, {
+      pageCountMismatchDirection: 'down'
+    })
+    const rejected = rejectDocumentAnchorPageCountChange(anchored, 2)!
+
+    expect(anchored.documentAnchor?.pageCountMismatchFallbackRange).toEqual(previousRange)
+    expect(rejected).toMatchObject({
+      documentAnchor: null,
+      selectedSourceRange: previousRange,
+      documentAnchorPageCountRecovery: {
+        direction: 'down',
+        skippedRange: targetRange,
+        stableRange: previousRange
+      }
+    })
+    expect(createDocumentCaretMoveTargetRange(rejected, 'down')?.start.offset)
+      .toBe(source.indexOf('Second'))
+  })
 })
+
+function renderedPage(pageIndex: number) {
+  return {
+    pageIndex,
+    pageSize: { width: 160, height: 90 },
+    pageOffset: { x: 0, y: pageIndex * 95 },
+    svg: '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90" />'
+  }
+}
 
 function createPendingCaretState(source: string, offset: number) {
   const initial = createInitialEditorState(source)

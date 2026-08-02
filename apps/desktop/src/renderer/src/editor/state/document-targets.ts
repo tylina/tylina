@@ -79,9 +79,19 @@ export function createDocumentCaretMoveTargetRange(
     return null
   }
   const { filePath, source, selection } = context
+  const recovery = state.documentAnchorPageCountRecovery
+  const moveSelection = recovery &&
+      recovery.direction === direction &&
+      isSameSourceRange(state.selectedSourceRange, recovery.stableRange) &&
+      recovery.skippedRange.filePath === filePath
+    ? {
+        start: recovery.skippedRange.start.offset,
+        end: recovery.skippedRange.end.offset
+      }
+    : selection
 
   if (
-    selection.start !== selection.end &&
+    moveSelection.start !== moveSelection.end &&
     state.documentStructureSelectionReturnTarget &&
     isOppositeDocumentArrowDirection(
       direction,
@@ -93,7 +103,7 @@ export function createDocumentCaretMoveTargetRange(
 
   const offset = createDocumentCaretMoveOffset(
     source,
-    selection,
+    moveSelection,
     direction,
     granularity
   )
@@ -177,7 +187,8 @@ export function createDocumentTargetMoveIntent({
   if (!target) {
     return {
       kind: 'placeholder-anchor',
-      range: candidateRange
+      range: candidateRange,
+      fromDirection: direction
     }
   }
 
@@ -185,7 +196,8 @@ export function createDocumentTargetMoveIntent({
     if (target.placeholderAnchor) {
       return {
         kind: 'placeholder-anchor',
-        range: target.range
+        range: target.range,
+        fromDirection: direction
       }
     }
     return {
@@ -372,7 +384,9 @@ export function applyDocumentTargetMoveIntent(
         return state
       }
 
-      return applyDocumentPlaceholderAnchorRange(state, intent.range)
+      return applyDocumentPlaceholderAnchorRange(state, intent.range, {
+        pageCountMismatchDirection: intent.fromDirection
+      })
     case 'visible-structure':
       if (isSameSourceRange(state.selectedSourceRange, intent.range)) {
         const origin = state.documentStructureSelectionReturnTarget
@@ -513,6 +527,7 @@ export function applyDocumentStructureSelectionRange(
         ? selectedSourceRange.filePath
         : state.activeSourceFilePath,
     documentAnchor: null,
+    documentAnchorPageCountRecovery: null,
     selectedSourceRange,
     selectionLadderStack: [],
     documentStructureSelectionReturnTarget: returnTarget
@@ -585,6 +600,7 @@ function applyDocumentInvisibleSourceRange(
         ? selectedSourceRange.filePath
         : state.activeSourceFilePath,
     documentAnchor: null,
+    documentAnchorPageCountRecovery: null,
     compileError: null,
     selectedSourceRange,
     selectionLadderStack: [],
@@ -620,6 +636,7 @@ function applyDocumentProviderCoarseRange(
         ? selectedSourceRange.filePath
         : state.activeSourceFilePath,
     documentAnchor: null,
+    documentAnchorPageCountRecovery: null,
     compileError: null,
     selectedSourceRange,
     selectionLadderStack: [],
@@ -861,6 +878,7 @@ function applyDocumentTextCaretRange(
     ...state,
     activeSourceFilePath: selectedSourceRange.filePath,
     documentAnchor: null,
+    documentAnchorPageCountRecovery: null,
     compileError: null,
     selectedSourceRange,
     selectionLadderStack: [],
@@ -876,7 +894,16 @@ function applyDocumentTextCaretRange(
 
 export function applyDocumentPlaceholderAnchorRange(
   state: EditorState,
-  selectedSourceRange: SourceRange
+  selectedSourceRange: SourceRange,
+  {
+    expectedPageCount,
+    pageCountMismatchFallbackRange,
+    pageCountMismatchDirection
+  }: {
+    expectedPageCount?: number
+    pageCountMismatchFallbackRange?: SourceRange | null
+    pageCountMismatchDirection?: DocumentArrowDirection
+  } = {}
 ): EditorState {
   if (!canDocumentInteractWithSourceRange(state, selectedSourceRange)) {
     return state
@@ -887,9 +914,38 @@ export function applyDocumentPlaceholderAnchorRange(
     source ?? '',
     selectedSourceRange
   )
+  const inheritedExpectedPageCount =
+    expectedPageCount ??
+    state.documentAnchor?.expectedPageCount ??
+    (
+      state.preview.kind === 'typst' &&
+      state.preview.snapshot.sourceRevision === state.workspace.sourceRevision &&
+      state.preview.svgPages.length > 0
+        ? state.preview.svgPages.length
+        : undefined
+    )
+  const inheritedPageCountMismatchFallbackRange =
+    pageCountMismatchFallbackRange !== undefined
+      ? pageCountMismatchFallbackRange
+        ? cloneSourceRange(pageCountMismatchFallbackRange)
+        : null
+      : state.documentAnchor?.pageCountMismatchFallbackRange !== undefined
+        ? state.documentAnchor.pageCountMismatchFallbackRange
+          ? cloneSourceRange(state.documentAnchor.pageCountMismatchFallbackRange)
+          : null
+        : state.selectedSourceRange &&
+            !isSameSourceRange(state.selectedSourceRange, selectedSourceRange)
+          ? cloneSourceRange(state.selectedSourceRange)
+          : null
   if (
     !state.documentInlineMarkupProjection &&
     state.documentAnchor?.anchorSource === anchorSource &&
+    state.documentAnchor.expectedPageCount === inheritedExpectedPageCount &&
+    state.documentAnchor.pageCountMismatchDirection === pageCountMismatchDirection &&
+    isSameSourceRange(
+      state.documentAnchor.pageCountMismatchFallbackRange ?? null,
+      inheritedPageCountMismatchFallbackRange
+    ) &&
     isSameSourceRange(state.documentAnchor.selectedSourceRange, selectedSourceRange) &&
     isSameSourceRange(state.selectedSourceRange, selectedSourceRange)
   ) {
@@ -899,11 +955,19 @@ export function applyDocumentPlaceholderAnchorRange(
   return {
     ...state,
     documentInlineMarkupProjection: null,
+    documentAnchorPageCountRecovery: null,
     documentAnchor: anchorSource
       ? {
           kind: 'document-anchor-preview',
           selectedSourceRange,
-          anchorSource
+          anchorSource,
+          ...(inheritedExpectedPageCount === undefined
+            ? {}
+            : { expectedPageCount: inheritedExpectedPageCount }),
+          pageCountMismatchFallbackRange: inheritedPageCountMismatchFallbackRange,
+          ...(pageCountMismatchDirection
+            ? { pageCountMismatchDirection }
+            : {})
         }
       : null,
     compileError: null,

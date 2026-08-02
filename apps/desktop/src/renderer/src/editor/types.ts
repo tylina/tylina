@@ -36,6 +36,7 @@ export interface EditorState {
   documentComposition: DocumentCompositionPreviewPatch | null
   documentInlineMarkupProjection: DocumentInlineMarkupSourceProjection | null
   documentAnchor: DocumentAnchorPreviewPatch | null
+  documentAnchorPageCountRecovery: DocumentAnchorPageCountRecovery | null
   externalEditTransition: ExternalEditTransitionPreviewPatch | null
   compileStatus: CompileStatus
   compileError: string | null
@@ -156,6 +157,16 @@ export interface DocumentAnchorPreviewPatch {
   anchorSource: string
   /** Reject this preview if its rendered physical-page count changes. */
   expectedPageCount?: number
+  /** Restore this stable caret if a page-count guard rejects the preview. */
+  pageCountMismatchFallbackRange?: SourceRange | null
+  /** Resume source navigation beyond the rejected anchor in this direction. */
+  pageCountMismatchDirection?: DocumentArrowDirection
+}
+
+export interface DocumentAnchorPageCountRecovery {
+  direction: DocumentArrowDirection
+  skippedRange: SourceRange
+  stableRange: SourceRange
 }
 
 export type DocumentStructureSelectionOriginKind =
@@ -224,4 +235,5 @@ export type DocumentTargetMoveIntent =
   | {
       kind: 'placeholder-anchor'
       range: SourceRange
+      fromDirection?: DocumentArrowDirection
     }

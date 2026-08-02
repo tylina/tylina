@@ -42,6 +42,32 @@ afterEach(() => {
 })
 
 describe('Document visual-line navigation resolution', () => {
+  test('falls back to source navigation past a rejected page-changing anchor', () => {
+    const source = 'First\n\nSecond'
+    const state = renderedCaretState(source, 'First'.length, {
+      pageIndex: 0,
+      x: 40,
+      y: 20,
+      height: 10,
+      kind: 'text'
+    })
+    const recoveredState: EditorState = {
+      ...state,
+      documentAnchorPageCountRecovery: {
+        direction: 'down',
+        skippedRange: sourceRange(state, 'First\n'.length),
+        stableRange: sourceRange(state, 'First'.length)
+      }
+    }
+
+    expect(
+      createDocumentVisualNavigationRequest(recoveredState, 'down', null)
+    ).toBeNull()
+    expect(
+      createDocumentVisualNavigationRequest(recoveredState, 'up', null)
+    ).not.toBeNull()
+  })
+
   test('re-queries the destination marker projection before committing a vertical caret', async () => {
     const source = '*strong*\nnext'
     const state = renderedCaretState(source, 9, {

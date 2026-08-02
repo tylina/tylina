@@ -512,6 +512,8 @@ Heading 页落到页体末尾；content-call 页落到 content body 末尾，空
 入口 target 未被 provider 证明前不提交 source caret，也不能退到 Split/Lens；
 空 body anchor 若改变 physical page 数，在 frame 写入 DOM 前丢弃本次 caret，
 保留已激活页面与 canonical source。
+连续点击不同缩略图时，只有最后一次 provider target 请求可以提交；
+迟到的几何或 target 不能把页面、caret 或焦点拉回旧缩略图。
 空 body 所需 anchor 只能进入 preview，不得进入 canonical source、history、Monaco 或 clipboard。
 菜单支持方向键、Home/End、Escape 与按标题键入定位，并在关闭后恢复触发点焦点。
 新建按钮是 filmstrip 滚动内容的最后一项，
@@ -551,6 +553,8 @@ renderer 不能仅凭存在 source range、相邻索引或 outline role 自行�
 的最后一张 physical page，没有上一页时才聚焦下一 logical slide 的第一张。
 新增动画步骤后聚焦新 subslide 的第一张 physical page；这些落点都来自 candidate inspection，
 不能用源码位置、页数差或 Heading 顺序猜测。
+结构动作的 page focus 在 canonical frame 或紧随其后的安全 anchor frame 到达时都保持有效；
+临时 caret 被页数保护拒绝，不能让 outline feedback 抢走 provider 已确认的目标页。
 Touying 当前页没有 note 时不显示空白备注面板。
 底部控制条分别提供「新建演讲者备注」与「常态显示/隐藏备注」按钮；
 新建会显示并聚焦编辑器，

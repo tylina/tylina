@@ -138,7 +138,7 @@ async function verifyTouyingDividedSlideEntry(client, source) {
   if (headingOffset < 0 || visibleTextOffset < 0 || dividerOffset < 0) return false
   const expectedCaretOffset = visibleTextOffset + visibleText.length
 
-  const targetPageIndex = await evaluateCdp(client, `(() => {
+  const target = await evaluateCdp(client, `(() => {
     const thumbnail = [...document.querySelectorAll(
       '.slidesSidebarThumbnail[data-page-index]'
     )].find((candidate) =>
@@ -149,31 +149,46 @@ async function verifyTouyingDividedSlideEntry(client, source) {
       throw new Error('Missing Prime numbers Slides thumbnail')
     }
     thumbnail.click()
-    return thumbnail.dataset.pageIndex
+    return {
+      pageIndex: thumbnail.dataset.pageIndex,
+      pageCount: document.querySelectorAll(
+        '.slidesSidebarThumbnail[data-page-index]'
+      ).length
+    }
   })()`)
 
-  await waitForCdpValue(
+  return await waitForCdpValue(
     client,
     `(() => {
       const detail = window.__tylinaBenchmark.events.at(-1)?.detail
       const range = detail?.selectedSourceRange
-      return document.querySelector('.documentSurface')?.dataset.slidesMode === 'true' &&
+      const stableWorkspace =
+        document.querySelector('.documentSurface')?.dataset.slidesMode === 'true' &&
         document.querySelector('.documentSurface')?.dataset.slidesPageIndex ===
-          ${JSON.stringify(targetPageIndex)} &&
+          ${JSON.stringify(target.pageIndex)} &&
+        document.querySelectorAll(
+          '.slidesSidebarThumbnail[data-page-index]'
+        ).length === ${target.pageCount} &&
         !document.querySelector('[data-testid="source-lens"]') &&
         !document.querySelector('.sourcePaneShell') &&
         detail?.activeEditingSurface === 'document' &&
+        detail.compileError === null
+      if (!stableWorkspace) return null
+      const exactBodyCaret =
         range?.start.offset === ${expectedCaretOffset} &&
         range?.end.offset === ${expectedCaretOffset} &&
         range.start.offset > ${headingOffset} &&
         range.end.offset < ${dividerOffset}
+      if (exactBodyCaret) return true
+      return range === null && detail.compileStatus === 'success'
+        ? true
+        : null
     })()`,
     {
       timeoutMs: 5_000,
-      description: 'Touying divided slide to focus its last visible body content'
+      description: 'Touying divided slide to retain its page without unsafe caret'
     }
   )
-  return true
 }
 
 export async function verifyDocumentFilmstripNavigation(client, { pageCount }) {

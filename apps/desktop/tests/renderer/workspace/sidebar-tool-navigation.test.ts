@@ -1,5 +1,6 @@
 import { describe, expect, test, vi } from 'vitest'
 import type { SetStateAction } from 'react'
+import type { DocumentTarget } from '@tylina/document-intelligence'
 
 import {
   createInitialEditorState,
@@ -241,6 +242,69 @@ describe('workspace sidebar tool navigation', () => {
     await vi.waitFor(() => expect(stateRef.current.documentAnchor).not.toBeNull())
     expect(stateRef.current.documentAnchor?.expectedPageCount).toBe(1)
     expect(stateRef.current.selectedSourceRange).toEqual(caretRange)
+    expect(requestDocumentFocus).toHaveBeenCalledOnce()
+  })
+
+  test('ignores a superseded stable Document navigation response', async () => {
+    const source = 'First\n\nSecond'
+    const initialState = createInitialEditorState(source)
+    const filePath = initialState.workspace.mainFilePath
+    const stateRef: { current: EditorState } = { current: initialState }
+    const requestDocumentFocus = vi.fn()
+    let resolveFirst = (_target: DocumentTarget): void => undefined
+    let resolveSecond = (_target: DocumentTarget): void => undefined
+    const firstTarget = new Promise<DocumentTarget>((resolve) => {
+      resolveFirst = resolve
+    })
+    const secondTarget = new Promise<DocumentTarget>((resolve) => {
+      resolveSecond = resolve
+    })
+    let latestRequest = 0
+    const navigate = (
+      selection: { start: number; end: number },
+      targetPromise: Promise<DocumentTarget>
+    ) => {
+      const request = ++latestRequest
+      navigateFromWorkspaceSidebarTool({
+        documentIntelligence: {
+          documentTargetForSourceOffset: vi.fn(() => targetPromise),
+          renderedSelectionBoxesForSourceRange: vi.fn(async () => [])
+        },
+        editorStateRef: stateRef,
+        setEditorState(update) {
+          stateRef.current = typeof update === 'function' ? update(stateRef.current) : update
+        },
+        filePath,
+        selection,
+        preserveExactSelection: true,
+        preserveDocumentPageCount: true,
+        requestDocumentFocus,
+        isCurrentRequest: () => latestRequest === request
+      })
+    }
+    const firstRange = createSourceRangeForSelection({
+      source,
+      mainFilePath: filePath,
+      selection: { start: 0, end: 0 }
+    })!
+    const secondRange = createSourceRangeForSelection({
+      source,
+      mainFilePath: filePath,
+      selection: { start: source.length, end: source.length }
+    })!
+
+    navigate({ start: 0, end: 0 }, firstTarget)
+    navigate({ start: source.length, end: source.length }, secondTarget)
+    resolveFirst({ kind: 'text', range: firstRange })
+    await firstTarget
+    await Promise.resolve()
+    expect(stateRef.current.selectedSourceRange).toBeNull()
+
+    resolveSecond({ kind: 'text', range: secondRange })
+    await secondTarget
+    await vi.waitFor(() => expect(stateRef.current.selectedSourceRange).toEqual(secondRange))
+
+    expect(stateRef.current.selectedSourceRange).toEqual(secondRange)
     expect(requestDocumentFocus).toHaveBeenCalledOnce()
   })
 

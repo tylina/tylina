@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { evaluateCdp, waitForCdpValue } from './cdp-client.mjs'
 import {
   focusDocumentHistoryOwner,
+  verifySlideDuplicateDeleteRoundTrip,
   verifySlideReorderAndUndo
 } from './slides-reorder-interactions.mjs'
 import {
@@ -172,6 +173,7 @@ export async function measureSlidesMode(
     `document.querySelector('.documentSurface')?.dataset.slidesMode === 'true'`,
     { timeoutMs: 3_000, description: 'Slides Mode to open' }
   )
+  const arrowNavigation = await exerciseSlidesArrowNavigation(client, pageCount)
   const workspaceVerification = await verifySlidesWorkspace(client, {
     fixtureId,
     fixtureSource,
@@ -185,7 +187,6 @@ export async function measureSlidesMode(
     )
     return page?.checkVisibility({ contentVisibilityAuto: true }) === true
   })()`)
-  const arrowNavigation = await exerciseSlidesArrowNavigation(client, pageCount)
   const openedAt = await evaluateCdp(client, 'performance.now()')
   await onSlidesModeCheckpoint?.('afterOpen')
   if (screenshotDirectory) {
@@ -201,8 +202,10 @@ export async function measureSlidesMode(
         screenshotDirectory
       })
     : {}
+  let slideActions = {}
   if (fixtureId === 'touying') {
     await verifyContextInsertMenuAnchor(client)
+    slideActions = await verifySlideDuplicateDeleteRoundTrip(client)
     await verifySlideReorderAndUndo(client)
   }
   await onSlidesModeCheckpoint?.('afterActions')
@@ -234,6 +237,7 @@ export async function measureSlidesMode(
     ...documentFilmstrip,
     ...workspaceVerification,
     ...customConstructor,
+    ...slideActions,
     ...arrowNavigation
   }
 }

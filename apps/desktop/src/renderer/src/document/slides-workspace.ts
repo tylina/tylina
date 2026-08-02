@@ -119,12 +119,22 @@ export function useSlidesWorkspace({
     selectedRange.start.offset === structuralPageFocus.selectionStartOffset &&
     selectedRange.end.offset === structuralPageFocus.selectionEndOffset
   )
+  const structuralFocusPreviewReady = Boolean(
+    structuralPageFocus &&
+    (
+      successfulRevision === structuralPageFocus.sourceRevision ||
+      (
+        state.documentAnchor &&
+        successfulRevision === structuralPageFocus.sourceRevision + 1
+      )
+    )
+  )
   const navigation = useSlidesModeController({
     enabled: navigationEnabled && state.preview.kind === 'typst',
     pages: state.preview.svgPages,
     feedbackPageIndex: structuralFocusOwnsFeedback ? null : feedbackPageIndex,
     pageFocusRequest:
-      structuralPageFocus && successfulRevision === structuralPageFocus.sourceRevision
+      structuralPageFocus && structuralFocusPreviewReady
         ? structuralPageFocus
         : externalEditPageFocus
   })
@@ -322,7 +332,10 @@ export function useSlidesWorkspace({
         expectedSource: source,
         expectedRevision: sourceRevision,
         plan,
-        usePlaceholderAnchor: true
+        usePlaceholderAnchor: true,
+        ...(candidateInspection
+          ? { expectedAnchorPageCount: candidateInspection.pages.length }
+          : {})
       })
       const applied = result?.status === 'applied'
       if (applied && isStructuralSlideAction(action)) {

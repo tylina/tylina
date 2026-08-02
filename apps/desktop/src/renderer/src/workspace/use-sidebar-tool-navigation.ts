@@ -51,6 +51,7 @@ export function useWorkspaceSidebarToolNavigation({
   documentNodes: ReturnType<typeof useDocumentNodesController>
 } {
   const [documentFocusRequest, setDocumentFocusRequest] = useState(0)
+  const navigationRequestRef = useRef(0)
   const hasActiveSourceLensRef = useRef(hasActiveSourceLens)
   const sourceRepositoryRef = useRef(sourceRepository)
   const requestQuickInsertRef = useRef(requestQuickInsert)
@@ -80,6 +81,7 @@ export function useWorkspaceSidebarToolNavigation({
       preserveDocumentPageCount?: boolean
     }
   ) => {
+    const navigationRequest = ++navigationRequestRef.current
     navigateFromWorkspaceSidebarTool({
       documentIntelligence,
       editorStateRef,
@@ -89,7 +91,8 @@ export function useWorkspaceSidebarToolNavigation({
       preserveExactSelection: options?.preserveExactSelection,
       preserveDocumentPageCount: options?.preserveDocumentPageCount,
       requestDocumentFocus,
-      openSourceEditSurface
+      openSourceEditSurface,
+      isCurrentRequest: () => navigationRequestRef.current === navigationRequest
     })
   }, [
     documentIntelligence,
