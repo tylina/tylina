@@ -104,6 +104,7 @@ describe('WorkspaceSidebar context menus', () => {
     const onRevealWorkspacePath = vi.fn()
     const onShowWorkspacePathInfo = vi.fn()
     const onOpenWorkspacePath = vi.fn()
+    const onCopyWorkspacePath = vi.fn()
     const onCopyWorkspaceText = vi.fn()
     const container = document.createElement('div')
     document.body.append(container)
@@ -129,6 +130,7 @@ describe('WorkspaceSidebar context menus', () => {
           onRevealWorkspacePath={onRevealWorkspacePath}
           onShowWorkspacePathInfo={onShowWorkspacePathInfo}
           onOpenWorkspacePath={onOpenWorkspacePath}
+          onCopyWorkspacePath={onCopyWorkspacePath}
           onCopyWorkspaceText={onCopyWorkspaceText}
         />
       )
@@ -183,21 +185,24 @@ describe('WorkspaceSidebar context menus', () => {
 
     contextMenu(container, '[title="chapters/intro.typ"]')
     clickByText(container, 'Show info')
-    expect(onShowWorkspacePathInfo).toHaveBeenCalledWith(
-      '/Users/example/workspace/paper/chapters/intro.typ'
-    )
+    expect(onShowWorkspacePathInfo).toHaveBeenCalledWith({
+      rootPath: '/Users/example/workspace/paper',
+      path: '/Users/example/workspace/paper/chapters/intro.typ'
+    })
 
     contextMenu(container, '[title="chapters/intro.typ"]')
     clickByText(container, 'Open with default application')
-    expect(onOpenWorkspacePath).toHaveBeenCalledWith(
-      '/Users/example/workspace/paper/chapters/intro.typ'
-    )
+    expect(onOpenWorkspacePath).toHaveBeenCalledWith({
+      rootPath: '/Users/example/workspace/paper',
+      path: '/Users/example/workspace/paper/chapters/intro.typ'
+    })
 
     contextMenu(container, '[title="chapters/intro.typ"]')
     clickByText(container, 'Copy full path')
-    expect(onCopyWorkspaceText).toHaveBeenCalledWith(
-      '/Users/example/workspace/paper/chapters/intro.typ'
-    )
+    expect(onCopyWorkspacePath).toHaveBeenCalledWith({
+      rootPath: '/Users/example/workspace/paper',
+      path: '/Users/example/workspace/paper/chapters/intro.typ'
+    })
 
     contextMenu(container, '[title="chapters/intro.typ"]')
     clickByText(container, 'Copy relative path')
@@ -205,10 +210,74 @@ describe('WorkspaceSidebar context menus', () => {
 
     contextMenu(container, '[title="chapters/intro.typ"]')
     clickByText(container, 'Reveal in File Manager')
-    expect(onRevealWorkspacePath).toHaveBeenCalledWith(
-      '/Users/example/workspace/paper/chapters/intro.typ'
-    )
+    expect(onRevealWorkspacePath).toHaveBeenCalledWith({
+      rootPath: '/Users/example/workspace/paper',
+      path: '/Users/example/workspace/paper/chapters/intro.typ'
+    })
 
+  })
+
+  test('exposes persisted Draft files through the same host path actions', () => {
+    const entry = createRecentEntry({
+      kind: 'untitled',
+      label: 'notes',
+      updatedAt: 20,
+      isActive: true
+    })
+    const onShowWorkspacePathInfo = vi.fn()
+    const onOpenWorkspacePath = vi.fn()
+    const onCopyWorkspacePath = vi.fn()
+    const onRevealWorkspacePath = vi.fn()
+    const container = document.createElement('div')
+    document.body.append(container)
+
+    act(() => {
+      const root = createRoot(container)
+      mountedRoots.push(() => {
+        root.unmount()
+        container.remove()
+      })
+      root.render(
+        <WorkspaceSidebar
+          model={createSidebarModel([entry])}
+          onRequestOpenItem={vi.fn()}
+          onCreateDraft={vi.fn()}
+          onOpenRecentEntry={vi.fn()}
+          onDeleteRecentEntry={vi.fn()}
+          onOpenSourceFile={vi.fn()}
+          onSwitchMainFile={vi.fn()}
+          onShowWorkspacePathInfo={onShowWorkspacePathInfo}
+          onOpenWorkspacePath={onOpenWorkspacePath}
+          onCopyWorkspacePath={onCopyWorkspacePath}
+          onRevealWorkspacePath={onRevealWorkspacePath}
+        />
+      )
+    })
+
+    const selector = '[data-recent-kind="untitled"]'
+    contextMenu(container, selector)
+    expect(screenText(container)).toContain('Rename')
+    expect(screenText(container)).toContain('Show info')
+    expect(screenText(container)).toContain('Open with default application')
+    expect(screenText(container)).toContain('Copy full path')
+    expect(screenText(container)).toContain('Reveal in File Manager')
+    expect(screenText(container)).toContain('Delete Draft')
+
+    const request = {
+      rootPath: '/drafts/20260706-154530',
+      path: '/drafts/20260706-154530/main.typ'
+    }
+    clickByText(container, 'Show info')
+    expect(onShowWorkspacePathInfo).toHaveBeenCalledWith(request)
+    contextMenu(container, selector)
+    clickByText(container, 'Open with default application')
+    expect(onOpenWorkspacePath).toHaveBeenCalledWith(request)
+    contextMenu(container, selector)
+    clickByText(container, 'Copy full path')
+    expect(onCopyWorkspacePath).toHaveBeenCalledWith(request)
+    contextMenu(container, selector)
+    clickByText(container, 'Reveal in File Manager')
+    expect(onRevealWorkspacePath).toHaveBeenCalledWith(request)
   })
 
   test('opens the root context menu from file-tree whitespace', () => {

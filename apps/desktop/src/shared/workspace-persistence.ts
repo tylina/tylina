@@ -23,6 +23,7 @@ export const WORKSPACE_PERSISTENCE_CHANNELS = {
   revealWorkspacePath: 'tylina:workspace-persistence:reveal-workspace-path',
   showWorkspacePathInfo: 'tylina:workspace-persistence:show-workspace-path-info',
   openWorkspacePath: 'tylina:workspace-persistence:open-workspace-path',
+  copyWorkspacePath: 'tylina:workspace-persistence:copy-workspace-path',
   copyWorkspaceText: 'tylina:workspace-persistence:copy-workspace-text',
   refreshWorkspaceFolder: 'tylina:workspace-persistence:refresh-workspace-folder',
   restoreWorkspaceMainFile: 'tylina:workspace-persistence:restore-workspace-main-file',
@@ -281,6 +282,11 @@ export interface WorkspaceFolderChangedEvent {
   changedPaths?: string[]
 }
 
+export interface WorkspacePathActionRequest {
+  rootPath: string
+  path: string
+}
+
 export interface WorkspacePersistenceApi {
   loadSession(): Promise<PersistedWorkspaceSession | null>
   saveSession(request: WorkspaceSessionSaveRequest): Promise<WorkspaceSessionSaveResult>
@@ -318,9 +324,10 @@ export interface WorkspacePersistenceApi {
     request: WorkspaceDeleteEntryRequest
   ): Promise<PersistedWorkspaceRecord | null>
   resolveDroppedFilePath(file: File): string
-  revealWorkspacePath(path: string): Promise<void>
-  showWorkspacePathInfo(path: string): Promise<void>
-  openWorkspacePath(path: string): Promise<void>
+  revealWorkspacePath(request: WorkspacePathActionRequest): Promise<void>
+  showWorkspacePathInfo(request: WorkspacePathActionRequest): Promise<void>
+  openWorkspacePath(request: WorkspacePathActionRequest): Promise<void>
+  copyWorkspacePath(request: WorkspacePathActionRequest): Promise<void>
   copyWorkspaceText(text: string): Promise<void>
   refreshWorkspaceFolder(
     request: WorkspaceFolderRefreshRequest

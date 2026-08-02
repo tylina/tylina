@@ -6,6 +6,7 @@ import type {
   WorkspaceDeleteEntryRequest,
   WorkspaceImportEntriesRequest,
   WorkspaceMoveEntryRequest,
+  WorkspacePathActionRequest,
   WorkspaceRenameEntryRequest
 } from '../../../shared/workspace-persistence'
 import type { WorkspaceSidebarRecentEntry } from './ui-model'
@@ -39,8 +40,9 @@ export interface WorkspaceSessionController {
   handleMoveWorkspaceEntry(request: WorkspaceMoveEntryRequest): void
   handleImportWorkspaceEntries(request: WorkspaceImportEntriesRequest): void
   handleDeleteWorkspaceEntry(request: WorkspaceDeleteEntryRequest): void
-  handleRevealWorkspacePath(path: string): void
-  handleShowWorkspacePathInfo(path: string): void
-  handleOpenWorkspacePath(path: string): void
+  handleRevealWorkspacePath(request: WorkspacePathActionRequest): void
+  handleShowWorkspacePathInfo(request: WorkspacePathActionRequest): void
+  handleOpenWorkspacePath(request: WorkspacePathActionRequest): void
+  handleCopyWorkspacePath(request: WorkspacePathActionRequest): void
   handleCopyWorkspaceText(text: string): void
 }

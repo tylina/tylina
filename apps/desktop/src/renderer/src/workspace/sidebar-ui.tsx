@@ -35,6 +35,7 @@ import type {
   WorkspaceDeleteEntryRequest,
   WorkspaceImportEntriesRequest,
   WorkspaceMoveEntryRequest,
+  WorkspacePathActionRequest,
   WorkspaceRenameEntryRequest
 } from '../../../shared/workspace-persistence'
 import {
@@ -81,6 +82,7 @@ export function WorkspaceSidebar({
   onRevealWorkspacePath = () => undefined,
   onShowWorkspacePathInfo = () => undefined,
   onOpenWorkspacePath = () => undefined,
+  onCopyWorkspacePath = () => undefined,
   onCopyWorkspaceText = () => undefined,
   fileRevealRequest = null,
   nodesOpenRequestId = 0,
@@ -111,9 +113,10 @@ export function WorkspaceSidebar({
     workspaceRootPath: string,
     filePath: string
   ) => string | undefined
-  onRevealWorkspacePath?: (path: string) => void
-  onShowWorkspacePathInfo?: (path: string) => void
-  onOpenWorkspacePath?: (path: string) => void
+  onRevealWorkspacePath?: (request: WorkspacePathActionRequest) => void
+  onShowWorkspacePathInfo?: (request: WorkspacePathActionRequest) => void
+  onOpenWorkspacePath?: (request: WorkspacePathActionRequest) => void
+  onCopyWorkspacePath?: (request: WorkspacePathActionRequest) => void
   onCopyWorkspaceText?: (text: string) => void
   fileRevealRequest?: WorkspaceSidebarFileRevealRequest | null
   nodesOpenRequestId?: number
@@ -485,8 +488,9 @@ export function WorkspaceSidebar({
                 setContextMenu(null)
               }}
               onRevealWorkspacePath={onRevealWorkspacePath}
-              onShowInfo={(item) => onShowWorkspacePathInfo(item.item?.path ?? item.workspace.rootPath)}
+              onShowInfo={onShowWorkspacePathInfo}
               onOpenPath={onOpenWorkspacePath}
+              onCopyPath={onCopyWorkspacePath}
               onCopyText={onCopyWorkspaceText}
               onSearch={(query) => {
                 setWorkspaceSidebarView('files')
@@ -553,7 +557,7 @@ export function WorkspaceSidebar({
               onRequestDelete={(entry) => setPendingDeleteRecentEntryId(entry.id)}
               onShowInfo={onShowWorkspacePathInfo}
               onOpenPath={onOpenWorkspacePath}
-              onCopyText={onCopyWorkspaceText}
+              onCopyPath={onCopyWorkspacePath}
               onReveal={onRevealWorkspacePath}
             />
           ) : null}

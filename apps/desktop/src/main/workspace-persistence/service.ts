@@ -27,6 +27,7 @@ import {
   type WorkspaceCreateEntryRequest,
   type WorkspaceDeleteEntryRequest,
   type WorkspaceItemSelection,
+  type WorkspacePathActionRequest,
   type WorkspacePersistenceApi,
   type WorkspaceRenameEntryRequest
 } from '../../shared/workspace-persistence'
@@ -73,6 +74,7 @@ import { writeAtomicBufferFile, writeAtomicTextFile } from './atomic-file'
 import { writeExternalWorkspaceChanges, writeWorkspaceAs } from './durability'
 import { createWorkspaceDiskController } from './workspace-disk-controller'
 import { openRecentWorkspaceEntry } from './recent-entry-opening'
+import { requireWorkspacePathActionTarget } from './path-actions'
 
 const WORKSPACE_SETTINGS_FILE_LIMIT_BYTES = 1024 * 1024
 const WORKSPACE_RECENT_FILE_LIMIT_BYTES = 1024 * 1024
@@ -513,14 +515,17 @@ export function createWorkspacePersistenceService({
         }
       })
     },
-    async revealWorkspacePath(path) {
-      await revealPathInFinder(path)
+    async revealWorkspacePath(request) {
+      await revealPathInFinder(requireWorkspacePathActionTarget({ request, draftsDirPath }))
     },
-    async showWorkspacePathInfo(path) {
-      await showPathInfo(path)
+    async showWorkspacePathInfo(request) {
+      await showPathInfo(requireWorkspacePathActionTarget({ request, draftsDirPath }))
     },
-    async openWorkspacePath(path) {
-      await openPath(path)
+    async openWorkspacePath(request) {
+      await openPath(requireWorkspacePathActionTarget({ request, draftsDirPath }))
+    },
+    async copyWorkspacePath(request) {
+      await copyText(requireWorkspacePathActionTarget({ request, draftsDirPath }))
     },
     async copyWorkspaceText(text) {
       await copyText(text)
@@ -682,14 +687,17 @@ export function registerWorkspacePersistenceIpc(
   ipcMain.handle(WORKSPACE_PERSISTENCE_CHANNELS.deleteWorkspaceEntry, (_event, request: unknown) =>
     service.deleteWorkspaceEntry(request as WorkspaceDeleteEntryRequest)
   )
-  ipcMain.handle(WORKSPACE_PERSISTENCE_CHANNELS.revealWorkspacePath, (_event, path: unknown) =>
-    service.revealWorkspacePath(typeof path === 'string' ? path : '')
+  ipcMain.handle(WORKSPACE_PERSISTENCE_CHANNELS.revealWorkspacePath, (_event, request: unknown) =>
+    service.revealWorkspacePath(requireWorkspacePathActionRequest(request))
   )
-  ipcMain.handle(WORKSPACE_PERSISTENCE_CHANNELS.showWorkspacePathInfo, (_event, path: unknown) =>
-    service.showWorkspacePathInfo(typeof path === 'string' ? path : '')
+  ipcMain.handle(WORKSPACE_PERSISTENCE_CHANNELS.showWorkspacePathInfo, (_event, request: unknown) =>
+    service.showWorkspacePathInfo(requireWorkspacePathActionRequest(request))
   )
-  ipcMain.handle(WORKSPACE_PERSISTENCE_CHANNELS.openWorkspacePath, (_event, path: unknown) =>
-    service.openWorkspacePath(typeof path === 'string' ? path : '')
+  ipcMain.handle(WORKSPACE_PERSISTENCE_CHANNELS.openWorkspacePath, (_event, request: unknown) =>
+    service.openWorkspacePath(requireWorkspacePathActionRequest(request))
+  )
+  ipcMain.handle(WORKSPACE_PERSISTENCE_CHANNELS.copyWorkspacePath, (_event, request: unknown) =>
+    service.copyWorkspacePath(requireWorkspacePathActionRequest(request))
   )
   ipcMain.handle(WORKSPACE_PERSISTENCE_CHANNELS.copyWorkspaceText, (_event, text: unknown) =>
     service.copyWorkspaceText(typeof text === 'string' ? text : '')
@@ -718,6 +726,20 @@ export function registerWorkspacePersistenceIpc(
         }
       })
   )
+}
+
+function requireWorkspacePathActionRequest(value: unknown): WorkspacePathActionRequest {
+  if (
+    typeof value !== 'object' ||
+    value === null ||
+    !('rootPath' in value) ||
+    typeof value.rootPath !== 'string' ||
+    !('path' in value) ||
+    typeof value.path !== 'string'
+  ) {
+    throw new Error('Invalid workspace path action request')
+  }
+  return { rootPath: value.rootPath, path: value.path }
 }
 
 function normalizeWorkspaceFolderRefreshRequest(value: unknown): WorkspaceFolderRefreshRequest {

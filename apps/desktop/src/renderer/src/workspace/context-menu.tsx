@@ -11,7 +11,8 @@ import IconSearch from '@tabler/icons-react/dist/esm/icons/IconSearch.mjs'
 import IconTrash from '@tabler/icons-react/dist/esm/icons/IconTrash.mjs'
 
 import type {
-  WorkspaceDeleteEntryRequest
+  WorkspaceDeleteEntryRequest,
+  WorkspacePathActionRequest
 } from '../../../shared/workspace-persistence'
 import type {
   WorkspaceSidebarRecentEntry,
@@ -62,6 +63,7 @@ export function WorkspaceTreeContextMenu({
   onRevealWorkspacePath,
   onShowInfo,
   onOpenPath,
+  onCopyPath,
   onCopyText,
   onSearch,
   canMutateEntries = true,
@@ -74,9 +76,10 @@ export function WorkspaceTreeContextMenu({
   onClose: () => void
   onRequestTreeEdit: (request: WorkspaceTreeEditRequest) => void
   onRequestDelete: (request: WorkspaceDeleteEntryRequest, name: string) => void
-  onRevealWorkspacePath: (path: string) => void
-  onShowInfo: (item: WorkspaceTreeContextItem) => void
-  onOpenPath: (path: string) => void
+  onRevealWorkspacePath: (request: WorkspacePathActionRequest) => void
+  onShowInfo: (request: WorkspacePathActionRequest) => void
+  onOpenPath: (request: WorkspacePathActionRequest) => void
+  onCopyPath: (request: WorkspacePathActionRequest) => void
   onCopyText: (text: string) => void
   onSearch: (query: string) => void
   canMutateEntries?: boolean
@@ -87,6 +90,7 @@ export function WorkspaceTreeContextMenu({
   const { t } = useI18n()
   const { workspace, item } = state.item
   const path = item?.path ?? workspace.rootPath
+  const pathRequest = { rootPath: workspace.rootPath, path }
   const createRequestBase = {
     rootPath: workspace.rootPath,
     currentMainFilePath: workspace.mainFilePath
@@ -176,6 +180,7 @@ export function WorkspaceTreeContextMenu({
         <>
           <WorkspaceContextMenuSeparator />
           <WorkspaceContextMenuButton
+            action="rename"
             icon={<IconPencil size={15} stroke={1.8} />}
             label={t('workspace.rename')}
             onClick={() => {
@@ -192,18 +197,20 @@ export function WorkspaceTreeContextMenu({
         </>
       ) : <WorkspaceContextMenuSeparator />}
       <WorkspaceContextMenuButton
+        action="show-info"
         icon={<IconInfoCircle size={15} stroke={1.8} />}
         label={t('workspace.showInfo')}
         onClick={() => {
-          onShowInfo(state.item)
+          onShowInfo(pathRequest)
           onClose()
         }}
       />
       <WorkspaceContextMenuButton
+        action="open-default"
         icon={<IconExternalLink size={15} stroke={1.8} />}
         label={t('workspace.openDefault')}
         onClick={() => {
-          onOpenPath(path)
+          onOpenPath(pathRequest)
           onClose()
         }}
       />
@@ -220,10 +227,11 @@ export function WorkspaceTreeContextMenu({
       ) : null}
       <WorkspaceContextMenuSeparator />
       <WorkspaceContextMenuButton
+        action="copy-full-path"
         icon={<IconCopy size={15} stroke={1.8} />}
         label={t('workspace.copyFullPath')}
         onClick={() => {
-          onCopyText(path)
+          onCopyPath(pathRequest)
           onClose()
         }}
       />
@@ -238,10 +246,11 @@ export function WorkspaceTreeContextMenu({
         />
       ) : null}
       <WorkspaceContextMenuButton
+        action="reveal"
         icon={<IconExternalLink size={15} stroke={1.8} />}
         label={t('workspace.reveal')}
         onClick={() => {
-          onRevealWorkspacePath(path)
+          onRevealWorkspacePath(pathRequest)
           onClose()
         }}
       />
@@ -258,7 +267,7 @@ export function WorkspaceRecentContextMenu({
   onRequestDelete,
   onShowInfo,
   onOpenPath,
-  onCopyText,
+  onCopyPath,
   onReveal
 }: {
   menuRef: RefObject<HTMLDivElement | null>
@@ -267,15 +276,17 @@ export function WorkspaceRecentContextMenu({
   onOpen: (entry: WorkspaceSidebarRecentEntry) => void
   onRequestRename: (entry: WorkspaceSidebarRecentEntry) => void
   onRequestDelete: (entry: WorkspaceSidebarRecentEntry) => void
-  onShowInfo: (path: string) => void
-  onOpenPath: (path: string) => void
-  onCopyText: (text: string) => void
-  onReveal: (path: string) => void
+  onShowInfo: (request: WorkspacePathActionRequest) => void
+  onOpenPath: (request: WorkspacePathActionRequest) => void
+  onCopyPath: (request: WorkspacePathActionRequest) => void
+  onReveal: (request: WorkspacePathActionRequest) => void
 }): JSX.Element {
   const { t } = useI18n()
   const { entry } = state
-  const path = entry.kind === 'file' ? entry.mainFilePath ?? entry.rootPath : entry.rootPath
-  const hasExternalPath = entry.kind !== 'untitled'
+  const path = entry.kind === 'workspace'
+    ? entry.rootPath
+    : entry.mainFilePath ?? entry.rootPath
+  const pathRequest = { rootPath: entry.rootPath, path }
 
   return (
     <div
@@ -296,6 +307,7 @@ export function WorkspaceRecentContextMenu({
         />
       ) : null}
       <WorkspaceContextMenuButton
+        action="rename"
         icon={<IconPencil size={15} stroke={1.8} />}
         label={t('workspace.rename')}
         onClick={() => {
@@ -303,43 +315,43 @@ export function WorkspaceRecentContextMenu({
           onClose()
         }}
       />
-      {hasExternalPath ? (
-        <>
-          <WorkspaceContextMenuSeparator />
-          <WorkspaceContextMenuButton
-            icon={<IconInfoCircle size={15} stroke={1.8} />}
-            label={t('workspace.showInfo')}
-            onClick={() => {
-              onShowInfo(path)
-              onClose()
-            }}
-          />
-          <WorkspaceContextMenuButton
-            icon={<IconExternalLink size={15} stroke={1.8} />}
-            label={t('workspace.openDefault')}
-            onClick={() => {
-              onOpenPath(path)
-              onClose()
-            }}
-          />
-          <WorkspaceContextMenuButton
-            icon={<IconCopy size={15} stroke={1.8} />}
-            label={t('workspace.copyFullPath')}
-            onClick={() => {
-              onCopyText(path)
-              onClose()
-            }}
-          />
-          <WorkspaceContextMenuButton
-            icon={<IconExternalLink size={15} stroke={1.8} />}
-            label={t('workspace.reveal')}
-            onClick={() => {
-              onReveal(path)
-              onClose()
-            }}
-          />
-        </>
-      ) : null}
+      <WorkspaceContextMenuSeparator />
+      <WorkspaceContextMenuButton
+        action="show-info"
+        icon={<IconInfoCircle size={15} stroke={1.8} />}
+        label={t('workspace.showInfo')}
+        onClick={() => {
+          onShowInfo(pathRequest)
+          onClose()
+        }}
+      />
+      <WorkspaceContextMenuButton
+        action="open-default"
+        icon={<IconExternalLink size={15} stroke={1.8} />}
+        label={t('workspace.openDefault')}
+        onClick={() => {
+          onOpenPath(pathRequest)
+          onClose()
+        }}
+      />
+      <WorkspaceContextMenuButton
+        action="copy-full-path"
+        icon={<IconCopy size={15} stroke={1.8} />}
+        label={t('workspace.copyFullPath')}
+        onClick={() => {
+          onCopyPath(pathRequest)
+          onClose()
+        }}
+      />
+      <WorkspaceContextMenuButton
+        action="reveal"
+        icon={<IconExternalLink size={15} stroke={1.8} />}
+        label={t('workspace.reveal')}
+        onClick={() => {
+          onReveal(pathRequest)
+          onClose()
+        }}
+      />
       <WorkspaceContextMenuSeparator />
       <WorkspaceContextMenuButton
         icon={<IconTrash size={15} stroke={1.8} />}
@@ -489,12 +501,14 @@ export function WorkspaceDeleteDialog({
 }
 
 export function WorkspaceContextMenuButton({
+  action,
   icon,
   label,
   checked,
   destructive = false,
   onClick
 }: {
+  action?: string
   icon?: JSX.Element
   label: string
   checked?: boolean
@@ -505,6 +519,7 @@ export function WorkspaceContextMenuButton({
     <button
       className="workspaceContextMenuButton"
       aria-checked={checked === undefined ? undefined : checked}
+      data-workspace-action={action}
       data-checked={checked === undefined ? undefined : checked ? 'true' : 'false'}
       data-destructive={destructive ? 'true' : 'false'}
       role={checked === undefined ? 'menuitem' : 'menuitemcheckbox'}

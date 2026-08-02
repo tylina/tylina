@@ -14,6 +14,7 @@ import type {
   WorkspaceDeleteEntryRequest,
   WorkspaceImportEntriesRequest,
   WorkspaceMoveEntryRequest,
+  WorkspacePathActionRequest,
   WorkspacePersistenceApi,
   WorkspaceRenameEntryResult,
   WorkspaceRenameEntryRequest
@@ -812,34 +813,44 @@ export function useWorkspaceSession({
       .catch((error) => console.error('Delete workspace entry failed', error))
   }
 
-  function handleRevealWorkspacePath(path: string): void {
+  function handleRevealWorkspacePath(request: WorkspacePathActionRequest): void {
     if (!workspacePersistence) {
       return
     }
 
     void workspacePersistence
-      .revealWorkspacePath(path)
+      .revealWorkspacePath(request)
       .catch((error) => console.error('Reveal workspace path failed', error))
   }
 
-  function handleShowWorkspacePathInfo(path: string): void {
+  function handleShowWorkspacePathInfo(request: WorkspacePathActionRequest): void {
     if (!workspacePersistence) {
       return
     }
 
     void workspacePersistence
-      .showWorkspacePathInfo(path)
+      .showWorkspacePathInfo(request)
       .catch((error) => console.error('Show workspace path info failed', error))
   }
 
-  function handleOpenWorkspacePath(path: string): void {
+  function handleOpenWorkspacePath(request: WorkspacePathActionRequest): void {
     if (!workspacePersistence) {
       return
     }
 
     void workspacePersistence
-      .openWorkspacePath(path)
+      .openWorkspacePath(request)
       .catch((error) => console.error('Open workspace path failed', error))
+  }
+
+  function handleCopyWorkspacePath(request: WorkspacePathActionRequest): void {
+    if (!workspacePersistence) {
+      return
+    }
+
+    void workspacePersistence
+      .copyWorkspacePath(request)
+      .catch((error) => console.error('Copy workspace path failed', error))
   }
 
   function handleCopyWorkspaceText(text: string): void {
@@ -983,6 +994,7 @@ export function useWorkspaceSession({
     handleRevealWorkspacePath,
     handleShowWorkspacePathInfo,
     handleOpenWorkspacePath,
+    handleCopyWorkspacePath,
     handleCopyWorkspaceText
   }
 }

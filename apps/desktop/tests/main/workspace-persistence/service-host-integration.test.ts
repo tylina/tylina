@@ -350,6 +350,7 @@ describe('workspace persistence host integration', () => {
     const showPathInfo = vi.fn(async () => undefined)
     const openPath = vi.fn(async () => undefined)
     const copyText = vi.fn(async () => undefined)
+    const request = { rootPath: path, path }
     const service = createWorkspacePersistenceService({
       settingsFilePath: join(dir, 'v1', 'settings.json'),
       recentFilePath: join(dir, 'v1', 'recent.json'),
@@ -359,13 +360,50 @@ describe('workspace persistence host integration', () => {
       copyText
     })
 
-    await service.showWorkspacePathInfo(path)
-    await service.openWorkspacePath(path)
+    await service.showWorkspacePathInfo(request)
+    await service.openWorkspacePath(request)
+    await service.copyWorkspacePath(request)
     await service.copyWorkspaceText('main.typ')
 
     expect(showPathInfo).toHaveBeenCalledWith(path)
     expect(openPath).toHaveBeenCalledWith(path)
-    expect(copyText).toHaveBeenCalledWith('main.typ')
+    expect(copyText).toHaveBeenNthCalledWith(1, path)
+    expect(copyText).toHaveBeenNthCalledWith(2, 'main.typ')
+  })
+
+  test('maps Draft virtual path actions to the persisted host file', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'tylina-draft-shell-'))
+    const draftsDirPath = join(dir, 'v1', 'drafts')
+    const persistedMainFilePath = join(draftsDirPath, draftId, 'main.typ')
+    const revealPathInFinder = vi.fn(async () => undefined)
+    const showPathInfo = vi.fn(async () => undefined)
+    const openPath = vi.fn(async () => undefined)
+    const copyText = vi.fn(async () => undefined)
+    const service = createWorkspacePersistenceService({
+      settingsFilePath: join(dir, 'v1', 'settings.json'),
+      recentFilePath: join(dir, 'v1', 'recent.json'),
+      draftsDirPath,
+      revealPathInFinder,
+      showPathInfo,
+      openPath,
+      copyText
+    })
+    const request = { rootPath: draftRootPath, path: draftMainFilePath }
+
+    try {
+      await service.revealWorkspacePath(request)
+      await service.showWorkspacePathInfo(request)
+      await service.openWorkspacePath(request)
+      await service.copyWorkspacePath(request)
+
+      expect(revealPathInFinder).toHaveBeenCalledWith(persistedMainFilePath)
+      expect(showPathInfo).toHaveBeenCalledWith(persistedMainFilePath)
+      expect(openPath).toHaveBeenCalledWith(persistedMainFilePath)
+      expect(copyText).toHaveBeenCalledWith(persistedMainFilePath)
+    } finally {
+      service.dispose()
+      await rm(dir, { recursive: true, force: true })
+    }
   })
 
   test('renames Draft labels and moves standalone files or workspace folders on disk', async () => {

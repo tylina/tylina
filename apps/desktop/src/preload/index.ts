@@ -569,14 +569,17 @@ const api: TylinaApi = {
     resolveDroppedFilePath(file) {
       return webUtils.getPathForFile(file)
     },
-    revealWorkspacePath(path) {
-      return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.revealWorkspacePath, path)
+    revealWorkspacePath(request) {
+      return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.revealWorkspacePath, request)
     },
-    showWorkspacePathInfo(path) {
-      return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.showWorkspacePathInfo, path)
+    showWorkspacePathInfo(request) {
+      return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.showWorkspacePathInfo, request)
     },
-    openWorkspacePath(path) {
-      return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.openWorkspacePath, path)
+    openWorkspacePath(request) {
+      return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.openWorkspacePath, request)
+    },
+    copyWorkspacePath(request) {
+      return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.copyWorkspacePath, request)
     },
     copyWorkspaceText(text) {
       return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.copyWorkspaceText, text)

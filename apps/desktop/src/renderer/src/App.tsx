@@ -175,6 +175,7 @@ export function App({ initialEditorState, editorSourceRuntime }: { initialEditor
     handleRevealWorkspacePath,
     handleShowWorkspacePathInfo,
     handleOpenWorkspacePath,
+    handleCopyWorkspacePath,
     handleCopyWorkspaceText
   } = useWorkspaceSession({
     workspacePersistence,
@@ -873,6 +874,7 @@ export function App({ initialEditorState, editorSourceRuntime }: { initialEditor
         onDeleteWorkspaceEntry={handleDeleteWorkspaceEntry}
         onRevealWorkspacePath={handleRevealWorkspacePath} onShowWorkspacePathInfo={handleShowWorkspacePathInfo}
         onOpenWorkspacePath={handleOpenWorkspacePath}
+        onCopyWorkspacePath={handleCopyWorkspacePath}
         onCopyWorkspaceText={handleCopyWorkspaceText}
         tooling={workspaceSidebarTooling}
         slides={slidesWorkspace}
