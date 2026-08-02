@@ -59,15 +59,17 @@ try {
       const root = document.querySelector('[data-testid="tylina-root"]')
       return Boolean(
         root?.dataset.compileStatus === 'success' &&
-        document.querySelector('.typstIncrementalSvgRoot svg')
+        document.querySelector('.typstIncrementalSvgRoot svg') &&
+        document.querySelector('[data-testid="document-input-bridge"]') &&
+        document.querySelector('[data-testid="source-caret"][data-primary="true"]')
       )
     })()`,
-    { timeoutMs: 60_000, description: 'the empty persisted Draft preview' }
+    { timeoutMs: 60_000, description: 'the editable empty persisted Draft preview' }
   )
 
   const physicalMainFilePath = await waitForDraftMainFile(userDataPath)
   const webTypstPaste = await verifyWebTypstPaste(client, physicalMainFilePath)
-  const draftPathMenu = await verifyDraftPathMenu(client)
+  const draftPathMenu = await verifyDraftPathMenu(client, physicalMainFilePath)
   const draftAutosave = await verifyDraftAutosave(client, physicalMainFilePath)
   const missingFileRecovery = await verifyMissingFileRecovery(
     client,
@@ -163,7 +165,7 @@ try {
   await removeTemporaryRoot(temporaryRootPath)
 }
 
-async function verifyDraftPathMenu(client) {
+async function verifyDraftPathMenu(client, physicalMainFilePath) {
   await evaluateCdp(client, `(() => {
     const sidebar = document.querySelector('[data-testid="workspace-sidebar"]')
     if (sidebar?.getAttribute('data-collapsed') === 'true') {
@@ -195,6 +197,50 @@ async function verifyDraftPathMenu(client) {
     })()`,
     { timeoutMs: 5_000, description: 'the persisted Draft recent item' }
   )
+  await openContextMenuAt(client, point)
+  const menu = await waitForWorkspaceContextMenu(client)
+  const required = ['rename', 'show-info', 'open-default', 'copy-full-path', 'reveal']
+  if (!menu.insideViewport || required.some((action) => !menu.actions.includes(action))) {
+    throw new Error(`Draft path menu is incomplete: ${JSON.stringify(menu)}`)
+  }
+  await clickWorkspaceAction(client, 'copy-full-path')
+  const recentCopiedPath = await waitForClipboardPlainText(
+    client,
+    physicalMainFilePath,
+    'the Draft recent real path'
+  )
+
+  await evaluateCdp(client, `(() => {
+    document.querySelector('[data-sidebar-view-toggle]')?.click()
+  })()`)
+  const treePoint = await waitForCdpValue(
+    client,
+    `(() => {
+      const button = document.querySelector(
+        '[data-workspace-file-path][data-main="true"]'
+      )
+      const bounds = button?.getBoundingClientRect()
+      return bounds?.width && bounds.height
+        ? { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 }
+        : null
+    })()`,
+    { timeoutMs: 5_000, description: 'the Draft main file tree item' }
+  )
+  await openContextMenuAt(client, treePoint)
+  const treeMenu = await waitForWorkspaceContextMenu(client)
+  if (!treeMenu.insideViewport || required.some((action) => !treeMenu.actions.includes(action))) {
+    throw new Error(`Draft file-tree path menu is incomplete: ${JSON.stringify(treeMenu)}`)
+  }
+  await clickWorkspaceAction(client, 'copy-full-path')
+  const treeCopiedPath = await waitForClipboardPlainText(
+    client,
+    physicalMainFilePath,
+    'the Draft file-tree real path'
+  )
+  return { ...menu, recentCopiedPath, tree: { ...treeMenu, treeCopiedPath } }
+}
+
+async function openContextMenuAt(client, point) {
   await client.send('Input.dispatchMouseEvent', {
     type: 'mousePressed',
     x: point.x,
@@ -211,7 +257,10 @@ async function verifyDraftPathMenu(client) {
     buttons: 0,
     clickCount: 1
   })
-  const menu = await waitForCdpValue(
+}
+
+async function waitForWorkspaceContextMenu(client) {
+  return waitForCdpValue(
     client,
     `(() => {
       const menu = document.querySelector('.workspaceContextMenu')
@@ -225,14 +274,31 @@ async function verifyDraftPathMenu(client) {
           bounds.right <= window.innerWidth && bounds.bottom <= window.innerHeight
       }
     })()`,
-    { timeoutMs: 5_000, description: 'the Draft host-path context menu' }
+    { timeoutMs: 5_000, description: 'the workspace context menu' }
   )
-  const required = ['rename', 'show-info', 'open-default', 'copy-full-path', 'reveal']
-  if (!menu.insideViewport || required.some((action) => !menu.actions.includes(action))) {
-    throw new Error(`Draft path menu is incomplete: ${JSON.stringify(menu)}`)
-  }
-  await evaluateCdp(client, 'document.body.click()')
-  return menu
+}
+
+async function clickWorkspaceAction(client, action) {
+  const clicked = await evaluateCdp(client, `(() => {
+    const button = document.querySelector(
+      '[data-workspace-action=${JSON.stringify(action)}]'
+    )
+    if (!(button instanceof HTMLButtonElement)) return false
+    button.click()
+    return true
+  })()`)
+  if (!clicked) throw new Error(`Could not click workspace action ${action}`)
+}
+
+async function waitForClipboardPlainText(client, expected, description) {
+  return waitForCdpValue(
+    client,
+    `(async () => {
+      const payload = await window.tylina?.contentImport?.readClipboard?.()
+      return payload?.plainText === ${JSON.stringify(expected)} ? payload.plainText : null
+    })()`,
+    { timeoutMs: 5_000, description }
+  )
 }
 
 async function verifyWebTypstPaste(client, physicalMainFilePath) {
@@ -251,9 +317,11 @@ async function verifyWebTypstPaste(client, physicalMainFilePath) {
     ''
   ].join('\n')
   const html = `<pre><code class="language-typst">${escapeHtml(source)}</code></pre>`
-  const accepted = await evaluateCdp(client, `(() => {
+  const pasteDispatch = await evaluateCdp(client, `(() => {
     const bridge = document.querySelector('[data-testid="document-input-bridge"]')
-    if (!(bridge instanceof HTMLTextAreaElement)) return false
+    if (!(bridge instanceof HTMLTextAreaElement)) {
+      return { accepted: false, reason: 'missing-input-bridge' }
+    }
     bridge.focus()
     const clipboard = new DataTransfer()
     clipboard.setData('text/plain', ${JSON.stringify(source)})
@@ -264,9 +332,22 @@ async function verifyWebTypstPaste(client, physicalMainFilePath) {
       cancelable: true,
       clipboardData: clipboard
     })
-    return !bridge.dispatchEvent(event) && event.defaultPrevented
+    const dispatchReturned = bridge.dispatchEvent(event)
+    return {
+      accepted: !dispatchReturned && event.defaultPrevented,
+      activeTestId: document.activeElement?.getAttribute('data-testid') ?? null,
+      clipboardTypes: [...clipboard.types],
+      defaultPrevented: event.defaultPrevented,
+      dispatchReturned,
+      insideDocument: Boolean(bridge.closest('.documentSurface')),
+      insideEditorShell: Boolean(bridge.closest('.editorShell'))
+    }
   })()`)
-  if (!accepted) throw new Error('The web Typst clipboard event was not accepted')
+  if (!pasteDispatch.accepted) {
+    throw new Error(
+      `The web Typst clipboard event was not accepted: ${JSON.stringify(pasteDispatch)}`
+    )
+  }
 
   await waitForExactFileText(physicalMainFilePath, source, { timeoutMs: 20_000 })
   const rendered = await waitForCdpValue(

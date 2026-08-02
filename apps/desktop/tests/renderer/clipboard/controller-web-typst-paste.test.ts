@@ -52,7 +52,7 @@ describe('web Typst source paste', () => {
     const event = createClipboardEvent('documentSurface', new Map([
       ['text/plain', touyingExample],
       ['text/markdown', touyingExample],
-      ['text/html', sourceCodeHtml(touyingExample)]
+      ['text/html', githubSourceCodeHtml(touyingExample)]
     ]))
 
     expect(controller.handlePasteCapture(event)).toBe(true)
@@ -102,6 +102,21 @@ describe('web Typst source paste', () => {
 
 function sourceCodeHtml(source: string): string {
   return `<pre><code class="language-typst">${escapeHtml(source)}</code></pre>`
+}
+
+function githubSourceCodeHtml(source: string): string {
+  const highlighted = escapeHtml(source)
+    .replaceAll('#', '<span class="pl-k">#</span>')
+  return [
+    '<div class="highlight highlight-source-typst notranslate position-relative overflow-auto"',
+    ` data-snippet-clipboard-copy-content="${escapeHtmlAttribute(source)}">`,
+    `<pre>${highlighted}</pre>`,
+    '</div>'
+  ].join('')
+}
+
+function escapeHtmlAttribute(source: string): string {
+  return escapeHtml(source).replaceAll('"', '&quot;')
 }
 
 function escapeHtml(source: string): string {

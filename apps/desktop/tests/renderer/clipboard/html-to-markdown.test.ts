@@ -168,6 +168,20 @@ describe('semantic HTML to Markdown conversion', () => {
     expect(mixed.sourceCodeOnly).toBe(false)
   })
 
+  test('recognizes GitHub highlighted source without depending on its language class', () => {
+    const result = convertHtmlToMarkdown(`
+      <div class="highlight highlight-source-typst notranslate position-relative overflow-auto"
+        data-snippet-clipboard-copy-content="#let x = 1">
+        <pre><span class="pl-k">#</span><span class="pl-k">let</span> x = 1
+<span class="pl-k">#</span>x</pre>
+      </div>
+    `)
+
+    expect(result.sourceCodeOnly).toBe(true)
+    expect(result.markdown).toContain('#let x = 1')
+    expect(result.markdown).toContain('#x')
+  })
+
   test('rewrites imported images and skips failed images while keeping alt text', () => {
     const prepared = prepareHtmlToMarkdown(`
       <p>Before <img src="https://example.com/one.png" alt="Diagram"> middle <img src="https://example.com/two.png" alt="Missing"> after.</p>
