@@ -280,6 +280,58 @@ describe('WorkspaceSidebar context menus', () => {
     expect(onRevealWorkspacePath).toHaveBeenCalledWith(request)
   })
 
+  test('routes Draft file-tree path actions through its virtual workspace identity', () => {
+    const onShowWorkspacePathInfo = vi.fn()
+    const onOpenWorkspacePath = vi.fn()
+    const onCopyWorkspacePath = vi.fn()
+    const onRevealWorkspacePath = vi.fn()
+    const container = document.createElement('div')
+    document.body.append(container)
+
+    act(() => {
+      const root = createRoot(container)
+      mountedRoots.push(() => {
+        root.unmount()
+        container.remove()
+      })
+      root.render(
+        <WorkspaceSidebar
+          model={createDraftFileTreeSidebarModel()}
+          onRequestOpenItem={vi.fn()}
+          onCreateDraft={vi.fn()}
+          onOpenRecentEntry={vi.fn()}
+          onDeleteRecentEntry={vi.fn()}
+          onOpenSourceFile={vi.fn()}
+          onSwitchMainFile={vi.fn()}
+          onShowWorkspacePathInfo={onShowWorkspacePathInfo}
+          onOpenWorkspacePath={onOpenWorkspacePath}
+          onCopyWorkspacePath={onCopyWorkspacePath}
+          onRevealWorkspacePath={onRevealWorkspacePath}
+        />
+      )
+    })
+
+    click(container, '[data-sidebar-view-toggle]')
+    const selector = '[title="notes.typ"]'
+    const request = {
+      rootPath: '/drafts/20260706-154530',
+      path: '/drafts/20260706-154530/notes.typ'
+    }
+
+    contextMenu(container, selector)
+    clickByText(container, 'Show info')
+    expect(onShowWorkspacePathInfo).toHaveBeenCalledWith(request)
+    contextMenu(container, selector)
+    clickByText(container, 'Open with default application')
+    expect(onOpenWorkspacePath).toHaveBeenCalledWith(request)
+    contextMenu(container, selector)
+    clickByText(container, 'Copy full path')
+    expect(onCopyWorkspacePath).toHaveBeenCalledWith(request)
+    contextMenu(container, selector)
+    clickByText(container, 'Reveal in File Manager')
+    expect(onRevealWorkspacePath).toHaveBeenCalledWith(request)
+  })
+
   test('opens the root context menu from file-tree whitespace', () => {
     const container = document.createElement('div')
     document.body.append(container)
@@ -698,6 +750,62 @@ function createFileTreeSidebarModel(): WorkspaceSidebarModel {
         ]
       }
     ]
+  }
+}
+
+function createDraftFileTreeSidebarModel(): WorkspaceSidebarModel {
+  const rootPath = '/drafts/20260706-154530'
+  const mainFilePath = `${rootPath}/main.typ`
+  return {
+    isCollapsed: false,
+    recentEntries: [
+      createRecentEntry({
+        kind: 'untitled',
+        label: 'notes',
+        updatedAt: 20,
+        isActive: true
+      })
+    ],
+    workspaces: [{
+      id: rootPath,
+      kind: 'untitled',
+      label: 'notes',
+      rootPath,
+      isActive: true,
+      isVirtual: true,
+      hasUnsavedChanges: false,
+      sourceFileCount: 2,
+      resourceCount: 0,
+      entryCount: 2,
+      mainFilePath,
+      files: [],
+      treeItems: [
+        {
+          kind: 'file',
+          path: mainFilePath,
+          name: 'main.typ',
+          relativePath: 'main.typ',
+          depth: 0,
+          isMain: true,
+          isActive: true,
+          canOpenAsSource: true,
+          canOpenAsMain: true,
+          fileKind: 'typst'
+        },
+        {
+          kind: 'file',
+          path: `${rootPath}/notes.typ`,
+          name: 'notes.typ',
+          relativePath: 'notes.typ',
+          depth: 0,
+          isMain: false,
+          isActive: false,
+          canOpenAsSource: true,
+          canOpenAsMain: true,
+          fileKind: 'typst'
+        }
+      ]
+    }]
   }
 }
 
