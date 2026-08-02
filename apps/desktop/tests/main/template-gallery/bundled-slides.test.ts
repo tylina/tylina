@@ -1,6 +1,7 @@
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import { describe, expect, test } from 'vitest'
 
@@ -14,20 +15,35 @@ import type { TemplateCatalogPackage } from '../../../src/shared/template-galler
 describe('bundled slide themes', () => {
   test('ships a rendered preview for every complete built-in theme', async () => {
     const desktopRootPath = resolve(process.cwd())
+    const publicRootPath = join(desktopRootPath, 'src', 'renderer', 'public')
+    const previewRootPath = join(
+      publicRootPath,
+      'template-previews',
+      'slides'
+    )
+    const publicRootUrl = pathToFileURL(`${publicRootPath}${sep}`)
     const catalog = await loadBundledSlideThemeCatalog({
       skillsRootPath: join(desktopRootPath, 'resources', 'skills'),
-      previewRootPath: join(
-        desktopRootPath,
-        'src',
-        'renderer',
-        'public',
-        'template-previews',
-        'slides'
-      )
+      previewRootPath
     })
 
     expect(catalog).toHaveLength(134)
     expect(catalog.every((template) => template.thumbnailUrl !== null)).toBe(true)
+    await Promise.all(catalog.map(async (template) => {
+      if (!template.thumbnailUrl) throw new Error(`Missing preview for ${template.spec}`)
+      const previewPath = fileURLToPath(new URL(template.thumbnailUrl, publicRootUrl))
+      const previewRelativePath = relative(previewRootPath, previewPath)
+      expect(isAbsolute(previewRelativePath)).toBe(false)
+      expect(previewRelativePath.startsWith(`..${sep}`)).toBe(false)
+      const preview = await readFile(previewPath)
+
+      expect(preview.subarray(0, 8)).toEqual(
+        Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+      )
+      expect(preview.subarray(12, 16).toString('ascii')).toBe('IHDR')
+      expect(preview.readUInt32BE(16)).toBeGreaterThan(0)
+      expect(preview.readUInt32BE(20)).toBeGreaterThan(0)
+    }))
   })
 
   test('loads only complete packaged themes and attaches local lazy preview URLs', async () => {

@@ -331,14 +331,34 @@ async function verifyFilmstripViewRestart(client) {
   await waitForCdpValue(
     client,
     `(() => {
+      const sidebar = document.querySelector('[data-testid="slides-sidebar"]')
+      const list = document.querySelector('.slidesSidebarList')
       const active = document.querySelector(
         '.slidesSidebarThumbnail[aria-current="page"]'
       )
-      const image = active?.querySelector('.slidesSidebarPageFrame img')
-      return image instanceof HTMLImageElement && image.complete &&
-        image.naturalWidth > 0 && image.naturalHeight > 0
+      if (
+        !(sidebar instanceof HTMLElement) || !(list instanceof HTMLElement) ||
+        !(active instanceof HTMLButtonElement) ||
+        sidebar.getAttribute('data-thumbnail-error')
+      ) return false
+      const listBounds = list.getBoundingClientRect()
+      const visible = [...document.querySelectorAll(
+        '.slidesSidebarThumbnail[data-page-index]'
+      )].filter((thumbnail) => {
+        const bounds = thumbnail.getBoundingClientRect()
+        return bounds.bottom > listBounds.top && bounds.top < listBounds.bottom
+      })
+      return visible.length > 0 && visible.includes(active) &&
+        visible.every((thumbnail) => {
+          const image = thumbnail.querySelector('.slidesSidebarPageFrame img')
+          return image instanceof HTMLImageElement && image.complete &&
+            image.naturalWidth > 0 && image.naturalHeight > 0
+        })
     })()`,
-    { timeoutMs: 10_000, description: 'decoded filmstrip after Outline view restart' }
+    {
+      timeoutMs: 10_000,
+      description: 'all visible filmstrip thumbnails after Outline view restart'
+    }
   )
 }
 

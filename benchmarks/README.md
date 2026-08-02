@@ -101,8 +101,9 @@ state, rather than treating a DOM mutation as proof that an edit succeeded.
 - its bottom add action appends after the final provider-owned logical slide, while the context
   action inserts after the selected slide. Constructor discovery is single-flight per insertion
   point, and the smoke rejects extra requests across both paths;
-- the smoke scrolls between independently rasterized physical pages, requires visible thumbnails
-  to decode, records scroll-end readiness, and checks per-page dimensions and discrete PPI metadata;
+- the smoke scrolls between independently rasterized physical pages, requires every visible thumbnail
+  to decode before and after an Outline/filmstrip remount, records scroll-end readiness,
+  and checks per-page dimensions and discrete PPI metadata;
 - when a provider-owned animated logical slide has one speaker note, the real-window smoke visits
   every physical page in the group and requires the same editable or read-only note on each page;
 - the external-edit smoke enters Slides Mode and requires successive source-backed reveal ranges
