@@ -76,6 +76,7 @@ test('preserves provider-planned adjacent text boundaries through the real sidec
       },
       inlineMarkups: [{
         kind: 'strong',
+        markerProjection: 'escapedMarkup',
         contentRange: {
           start: { offset: wordStart },
           end: { offset: wordStart + 'can’t'.length }
@@ -153,6 +154,7 @@ test('preserves provider-planned adjacent text boundaries through the real sidec
     expect(pairTarget).toMatchObject({
       inlineMarkups: [{
         kind: 'strong',
+        markerProjection: 'escapedMarkup',
         range: { start: { offset: 0 }, end: { offset: pairSource.length } },
         openingMarkerRange: { start: { offset: 0 }, end: { offset: 1 } },
         contentRange: {
@@ -166,6 +168,29 @@ test('preserves provider-planned adjacent text boundaries through the real sidec
         exitTextInputPlanning: true
       }]
     })
+
+    const codeRawSource = '#let f(value) = value\n#f(`read()`)'
+    const rawContentStart = codeRawSource.indexOf('read()')
+    const codeRawTarget = await client.documentTargetForSourceOffset({
+      workspace: createWorkspaceState({
+        rootPath: '/workspace',
+        mainFilePath,
+        files: { [mainFilePath]: codeRawSource }
+      }),
+      filePath: mainFilePath,
+      offset: rawContentStart + 2
+    })
+    expect(codeRawTarget).toMatchObject({
+      kind: 'text',
+      inlineMarkups: [{
+        kind: 'raw',
+        contentRange: {
+          start: { offset: rawContentStart },
+          end: { offset: rawContentStart + 'read()'.length }
+        }
+      }]
+    })
+    expect(codeRawTarget?.inlineMarkups?.[0]?.markerProjection).toBeUndefined()
 
     const pairInsertedSource = `${pairSource}a`
     const pairPlan = await client.prepareSourceEdit({

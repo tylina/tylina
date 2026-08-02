@@ -775,7 +775,21 @@ async function exerciseSlidesArrowNavigation(client, pageCount) {
     currentSelection = move.selection
     const pageIndex = await readSlidesPageIndexWithFocusedDocument(client)
     visitedPages.add(pageIndex)
+    if (move.atBoundary) break
     if (visitedPages.size > 1 && index >= 5) break
+  }
+  for (let index = 0; visitedPages.size < 2 && index < 24; index += 1) {
+    const move = await moveSlidesCaret(
+      client,
+      'ArrowUp',
+      currentSelection
+    )
+    if (move.sourceLensReached) {
+      return createSlidesArrowNavigationResult(visitedPages, true)
+    }
+    currentSelection = move.selection
+    visitedPages.add(await readSlidesPageIndexWithFocusedDocument(client))
+    if (move.atBoundary) break
   }
   if (visitedPages.size < 2) {
     throw new Error('Slides arrow navigation did not cross a rendered page')
@@ -846,9 +860,17 @@ async function moveSlidesCaret(client, key, selection) {
       ? { selection, sourceLensReached: true }
       : {
           selection: { start: result.start, end: result.end },
-          sourceLensReached: false
+          sourceLensReached: false,
+          atBoundary: false
         }
   } catch (error) {
+    if (await hasStableSlidesBoundaryFeedback(client, selection)) {
+      return {
+        selection,
+        sourceLensReached: false,
+        atBoundary: true
+      }
+    }
     const diagnostic = await evaluateCdp(client, `(() => ({
       activeTag: document.activeElement?.tagName ?? null,
       activeTestId:
@@ -888,6 +910,40 @@ async function moveSlidesCaret(client, key, selection) {
       JSON.stringify(diagnostic)
     )
   }
+}
+
+function hasStableSlidesBoundaryFeedback(client, selection) {
+  return evaluateCdp(client, `(() => {
+    const detail = window.__tylinaBenchmark.events.at(-1)?.detail
+    const range = detail?.selectedSourceRange
+    const caret = document.querySelector(
+      '[data-testid="source-caret"][data-primary="true"]'
+    )
+    const caretPulse = caret?.querySelector('.sourceCaretPulse')
+    const selectionBox = document.querySelector(
+      '[data-testid="source-selection-box"][data-primary="true"]'
+    )
+    const caretRect = caret?.getBoundingClientRect()
+    const pulseRect = caretPulse?.getBoundingClientRect()
+    const selectionRect = selectionBox?.getBoundingClientRect()
+    const visibleFeedback = Boolean(
+      (
+        caretRect && pulseRect &&
+        caretRect.height > 0 && pulseRect.width > 0
+      ) ||
+      (
+        selectionRect &&
+        selectionRect.width > 0 && selectionRect.height > 0
+      )
+    )
+    return Boolean(
+      detail?.activeEditingSurface === 'document' &&
+      detail.compileError === null &&
+      range?.start.offset === ${selection.start} &&
+      range.end.offset === ${selection.end} &&
+      visibleFeedback
+    )
+  })()`)
 }
 
 function sourceLensIsOpen(client) {

@@ -45,6 +45,7 @@ describe('Document rendered position mapping', () => {
     })!
     const inlineMarkup = {
       kind: 'strong' as const,
+      markerProjection: 'escapedMarkup' as const,
       range: createSourceRangeForSelection({
         source,
         mainFilePath: filePath,
@@ -359,6 +360,103 @@ describe('Document rendered position mapping', () => {
     })
     expect(controlRef.current?.selectionMappingPending).toBe(false)
     expect(controlRef.current?.presentedSelectionBoxes).toEqual([expandedBox])
+  })
+
+  test('keeps one visible feedback kind while arrow navigation maps the other', async () => {
+    const source = 'Alpha #rect[]'
+    const rendered = renderState(createInitialEditorState(source))
+    const caretRange = createSourceRangeForSelection({
+      source,
+      mainFilePath: rendered.workspace.mainFilePath,
+      selection: { start: 5, end: 5 }
+    })!
+    const structureRange = createSourceRangeForSelection({
+      source,
+      mainFilePath: rendered.workspace.mainFilePath,
+      selection: { start: 6, end: source.length }
+    })!
+    const caretPosition = {
+      pageIndex: 0,
+      x: 50,
+      y: 40,
+      height: 14,
+      kind: 'text' as const
+    }
+    const structureBox = {
+      pageIndex: 0,
+      x: 58,
+      y: 32,
+      width: 28,
+      height: 20
+    }
+    let resolveStructureBoxes:
+      ((boxes: typeof structureBox[]) => void) | null = null
+    let resolveCaretPositions:
+      ((positions: typeof caretPosition[]) => void) | null = null
+    const documentIntelligence = {
+      documentTargetForSourceOffset: vi.fn().mockResolvedValue({
+        kind: 'text',
+        range: caretRange
+      }),
+      renderedPositionsForSourceOffset: vi.fn(() =>
+        new Promise<typeof caretPosition[]>((resolve) => {
+          resolveCaretPositions = resolve
+        })
+      ),
+      renderedSelectionBoxesForSourceRange: vi.fn(() =>
+        new Promise<typeof structureBox[]>((resolve) => {
+          resolveStructureBoxes = resolve
+        })
+      )
+    } as unknown as TylinaApi['documentIntelligence']
+    const controlRef: { current: MappingHarnessControl | null } = { current: null }
+    root = createRoot(document.createElement('div'))
+
+    await act(async () => {
+      root?.render(
+        <MappingHarness
+          controlRef={controlRef}
+          documentIntelligence={documentIntelligence}
+          initialState={applySelectedRenderedPositions(
+            applySelectedSourceRange(rendered, caretRange),
+            [caretPosition]
+          )}
+          range={caretRange}
+        />
+      )
+      await Promise.resolve()
+    })
+
+    await act(async () => {
+      controlRef.current?.selectStructure(structureRange, caretRange)
+    })
+    expect(controlRef.current?.selectionMappingPending).toBe(true)
+    expect(controlRef.current?.presentedCaretPositions).toEqual([caretPosition])
+    expect(controlRef.current?.presentedSelectionBoxes).toEqual([])
+
+    await act(async () => {
+      resolveStructureBoxes?.([structureBox])
+      await Promise.resolve()
+    })
+    expect(controlRef.current?.selectionMappingPending).toBe(false)
+    expect(controlRef.current?.presentedCaretPositions).toEqual([])
+    expect(controlRef.current?.presentedSelectionBoxes).toEqual([structureBox])
+
+    await act(async () => {
+      controlRef.current?.selectRange(caretRange)
+      await Promise.resolve()
+    })
+    expect(controlRef.current?.caretMappingPending).toBe(true)
+    expect(controlRef.current?.presentedCaretPositions).toEqual([])
+    expect(controlRef.current?.presentedSelectionBoxes).toEqual([structureBox])
+
+    await act(async () => {
+      resolveCaretPositions?.([caretPosition])
+      await Promise.resolve()
+    })
+    expect(controlRef.current?.caretMappingPending).toBe(false)
+    expect(controlRef.current?.presentedCaretPositions).toEqual([caretPosition])
+    expect(controlRef.current?.presentedSelectionBoxes).toEqual([])
   })
 
   test('restarts same-range selection mapping when its focus direction changes', async () => {

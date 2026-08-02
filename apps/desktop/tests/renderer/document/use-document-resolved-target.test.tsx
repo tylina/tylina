@@ -39,6 +39,7 @@ describe('resolved Document targets', () => {
     const filePath = initialState.workspace.mainFilePath
     const inlineMarkup: DocumentInlineMarkup = {
       kind: 'strong',
+      markerProjection: 'escapedMarkup',
       range: sourceRange(filePath, 0, 8),
       openingMarkerRange: sourceRange(filePath, 0, 1),
       contentRange: sourceRange(filePath, 1, 7),

@@ -1,4 +1,5 @@
 #import "@preview/fletcher:0.5.8" as fletcher: diagram, node, edge
+#let navigation-label(value) = value
 
 #set page(width: 320pt, height: 220pt, margin: 16pt)
 #set text(size: 9pt)
@@ -6,6 +7,8 @@
 = Fletcher performance fixture
 
 Fletcher edit target for repeatable warm input measurement.
+
+#navigation-label(`Fletcher raw navigation`)
 
 #for page-index in range(4) [
   #diagram(

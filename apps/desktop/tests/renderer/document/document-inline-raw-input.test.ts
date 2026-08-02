@@ -126,6 +126,7 @@ function inlineRawState(source: string, caret: number): {
   )
   const markup: DocumentInlineMarkup = {
     kind: 'raw',
+    markerProjection: 'escapedMarkup',
     range: sourceRange(state.workspace.mainFilePath, pairStart, pairEnd),
     openingMarkerRange: sourceRange(
       state.workspace.mainFilePath,

@@ -49,7 +49,32 @@ fn exposes_complete_inline_markup_boundaries() {
         assert_eq!(markup.content_range.end.offset, content_end);
         assert_eq!(markup.closing_marker_range.start.offset, content_end);
         assert_eq!(markup.closing_marker_range.end.offset, pair_end);
+        assert_eq!(
+            markup.marker_projection,
+            Some(DocumentInlineMarkupMarkerProjection::EscapedMarkup)
+        );
     }
+}
+
+#[test]
+fn does_not_offer_markup_marker_projection_for_code_mode_raw() {
+    let source = "#let f(value) = value\n#f(`read()`)";
+    let content_start = source.find("read()").expect("fixture has raw content");
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let target = snapshot
+        .document_target_for_source_offset(MAIN_FILE, content_start + 2)
+        .expect("code-mode raw target query should run")
+        .expect("code-mode raw content should resolve");
+    let markup = target
+        .inline_markups
+        .first()
+        .expect("raw target should retain semantic boundary metadata");
+
+    assert_eq!(target.kind, DocumentTargetKind::Text);
+    assert_eq!(markup.kind, DocumentInlineMarkupKind::Raw);
+    assert_eq!(markup.marker_projection, None);
 }
 
 #[test]

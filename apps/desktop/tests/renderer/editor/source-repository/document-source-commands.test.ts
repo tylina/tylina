@@ -787,6 +787,7 @@ describe('DocumentSourceCommands', () => {
     const contentRange = sourceRange(filePath, 1, 5)
     const markup: DocumentInlineMarkup = {
       kind: 'strong',
+      markerProjection: 'escapedMarkup',
       range: sourceRange(filePath, 0, 6),
       openingMarkerRange: sourceRange(filePath, 0, 1),
       contentRange,

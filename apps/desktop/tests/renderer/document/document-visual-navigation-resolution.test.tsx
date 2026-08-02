@@ -53,6 +53,7 @@ describe('Document visual-line navigation resolution', () => {
     })
     const canonicalMarkup = {
       kind: 'strong' as const,
+      markerProjection: 'escapedMarkup' as const,
       range: sourceRangeBetween(state, 0, 8),
       openingMarkerRange: sourceRangeBetween(state, 0, 1),
       contentRange: sourceRangeBetween(state, 1, 7),
@@ -79,6 +80,7 @@ describe('Document visual-line navigation resolution', () => {
     const projectedSource = '\\**strong*\\*\nnext'
     const projectedMarkup = {
       kind: 'strong' as const,
+      markerProjection: 'escapedMarkup' as const,
       range: sourceRangeBetween(state, 2, 10),
       openingMarkerRange: sourceRangeBetween(state, 2, 3),
       contentRange: sourceRangeBetween(state, 3, 9),
@@ -148,6 +150,61 @@ describe('Document visual-line navigation resolution', () => {
     )
   })
 
+  test('keeps code-mode raw navigation on the canonical compiled source', async () => {
+    const source = '#let f(value) = value\n#f(`read()`)'
+    const rawStart = source.indexOf('`')
+    const contentStart = rawStart + 1
+    const state = renderedCaretState(source, 8, {
+      pageIndex: 0,
+      x: 48,
+      y: 20,
+      height: 10,
+      kind: 'text'
+    })
+    const visualRequest = createDocumentVisualNavigationRequest(
+      state,
+      'down',
+      null
+    )!
+    const targetRange = sourceRange(state, contentStart + 2)
+    const codeRawMarkup = {
+      kind: 'raw' as const,
+      range: sourceRangeBetween(state, rawStart, rawStart + 8),
+      openingMarkerRange: sourceRangeBetween(state, rawStart, contentStart),
+      contentRange: sourceRangeBetween(state, contentStart, rawStart + 7),
+      closingMarkerRange: sourceRangeBetween(state, rawStart + 7, rawStart + 8)
+    }
+    const query = vi.fn().mockResolvedValue({
+      target: {
+        kind: 'text',
+        range: targetRange,
+        inlineMarkups: [codeRawMarkup]
+      },
+      position: { pageIndex: 0, x: 48, y: 36, height: 10, kind: 'text' },
+      preferredX: 48
+    })
+
+    const resolved = await resolveDocumentVisualNavigationResult({
+      state,
+      visualRequest,
+      direction: 'down',
+      preference: null,
+      granularity: 'character',
+      extendSelection: false,
+      query
+    })
+
+    expect(query).toHaveBeenCalledOnce()
+    expect(resolved?.result.target.range).toEqual(targetRange)
+    expect(resolved?.workspace.files[state.workspace.mainFilePath]?.contents)
+      .toBe(source)
+    expect(resolved?.workspace.sourceRevision).toBe(state.workspace.sourceRevision)
+    expect(
+      applyDocumentInlineMarkupTargetProjection(state, resolved!.result.target)
+        .documentInlineMarkupProjection
+    ).toBeNull()
+  })
+
   test('navigates projected layout but commits the returned canonical source caret', async () => {
     const source = '*strong*\nnext'
     const canonicalState = renderedCaretState(source, 4, {
@@ -159,6 +216,7 @@ describe('Document visual-line navigation resolution', () => {
     })
     const inlineMarkup = {
       kind: 'strong' as const,
+      markerProjection: 'escapedMarkup' as const,
       range: sourceRangeBetween(canonicalState, 0, 8),
       openingMarkerRange: sourceRangeBetween(canonicalState, 0, 1),
       contentRange: sourceRangeBetween(canonicalState, 1, 7),

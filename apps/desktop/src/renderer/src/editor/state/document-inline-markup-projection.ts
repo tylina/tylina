@@ -450,6 +450,7 @@ function normalizeInlineMarkups({
       markup.openingMarkerRange.filePath !== filePath ||
       markup.contentRange.filePath !== filePath ||
       markup.closingMarkerRange.filePath !== filePath ||
+      markup.markerProjection !== 'escapedMarkup' ||
       !hasValidMarkupOffsets(source, markup) ||
       !markerMatchesSemanticKind(source, markup)
     ) {

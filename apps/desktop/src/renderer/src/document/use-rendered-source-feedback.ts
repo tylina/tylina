@@ -83,38 +83,80 @@ export function useDocumentRenderedFeedbackMapping({
   )
   const presentedCaretMappingIdentity =
     createPresentedDocumentCaretMappingIdentity(editorState)
-  const caretMappingPending = Boolean(
-    presentedCaretMappingIdentity &&
-    editorState.selectedRenderedPositions.length === 0 &&
-    presentedCaretMappingIdentity !== resolvedCaretMappingIdentity
-  )
-  if (editorState.selectedRenderedPositions.length > 0) {
-    retainedCaretPositionsRef.current = editorState.selectedRenderedPositions
-  } else if (!caretMappingPending) {
-    retainedCaretPositionsRef.current = []
-  }
-  const presentedCaretPositions = editorState.selectedRenderedPositions.length > 0
-    ? editorState.selectedRenderedPositions
-    : caretMappingPending
-      ? retainedCaretPositionsRef.current
-      : []
   const selectionMappingIdentity = canResolveSelectedRenderedSelection(editorState)
     ? createDocumentSelectionMappingIdentity(editorState)
     : null
+  const feedbackMappingIdentity = presentedCaretMappingIdentity
+    ? `caret:${presentedCaretMappingIdentity}`
+    : selectionMappingIdentity
+      ? `selection:${selectionMappingIdentity}`
+      : null
+  const previousFeedbackMappingIdentityRef = useRef(feedbackMappingIdentity)
+  const invalidatedCaretMappingIdentityRef = useRef<string | null>(null)
+  const invalidatedSelectionMappingIdentityRef = useRef<string | null>(null)
+  if (previousFeedbackMappingIdentityRef.current !== feedbackMappingIdentity) {
+    if (
+      presentedCaretMappingIdentity &&
+      editorState.selectedRenderedPositions.length === 0
+    ) {
+      invalidatedCaretMappingIdentityRef.current = presentedCaretMappingIdentity
+    }
+    if (
+      selectionMappingIdentity &&
+      editorState.selectedRenderedSelectionBoxes.length === 0
+    ) {
+      invalidatedSelectionMappingIdentityRef.current = selectionMappingIdentity
+    }
+    previousFeedbackMappingIdentityRef.current = feedbackMappingIdentity
+  }
+  if (editorState.selectedRenderedPositions.length > 0) {
+    invalidatedCaretMappingIdentityRef.current = null
+  }
+  if (editorState.selectedRenderedSelectionBoxes.length > 0) {
+    invalidatedSelectionMappingIdentityRef.current = null
+  }
+  const caretMappingPending = Boolean(
+    presentedCaretMappingIdentity &&
+    editorState.selectedRenderedPositions.length === 0 &&
+    (
+      presentedCaretMappingIdentity !== resolvedCaretMappingIdentity ||
+      invalidatedCaretMappingIdentityRef.current === presentedCaretMappingIdentity
+    )
+  )
   const selectionMappingPending = Boolean(
     selectionMappingIdentity &&
-    selectionMappingIdentity !== resolvedSelectionMappingIdentity
+    (
+      selectionMappingIdentity !== resolvedSelectionMappingIdentity ||
+      invalidatedSelectionMappingIdentityRef.current === selectionMappingIdentity
+    )
   )
+  const feedbackMappingPending = caretMappingPending || selectionMappingPending
+  if (editorState.selectedRenderedPositions.length > 0) {
+    retainedCaretPositionsRef.current = editorState.selectedRenderedPositions
+  } else if (!feedbackMappingPending) {
+    retainedCaretPositionsRef.current = []
+  }
   if (editorState.selectedRenderedSelectionBoxes.length > 0) {
     retainedSelectionBoxesRef.current = editorState.selectedRenderedSelectionBoxes
-  } else if (!selectionMappingPending) {
+  } else if (!feedbackMappingPending) {
     retainedSelectionBoxesRef.current = []
   }
-  const presentedSelectionBoxes = editorState.selectedRenderedSelectionBoxes.length > 0
-    ? editorState.selectedRenderedSelectionBoxes
-    : selectionMappingPending
+  const pendingCaretPositions = caretMappingPending
+    ? retainedCaretPositionsRef.current
+    : selectionMappingPending && retainedSelectionBoxesRef.current.length === 0
+      ? retainedCaretPositionsRef.current
+      : []
+  const presentedCaretPositions = editorState.selectedRenderedPositions.length > 0
+    ? editorState.selectedRenderedPositions
+    : pendingCaretPositions
+  const pendingSelectionBoxes = selectionMappingPending
+    ? retainedSelectionBoxesRef.current
+    : caretMappingPending && retainedCaretPositionsRef.current.length === 0
       ? retainedSelectionBoxesRef.current
       : []
+  const presentedSelectionBoxes = editorState.selectedRenderedSelectionBoxes.length > 0
+    ? editorState.selectedRenderedSelectionBoxes
+    : pendingSelectionBoxes
   onDocumentFeedbackTargetRef.current = onDocumentFeedbackTarget
 
   useEffect(() => {

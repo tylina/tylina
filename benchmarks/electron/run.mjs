@@ -72,7 +72,10 @@ import {
 import { verifyGeneratedSemanticInteraction } from './generated-semantic-interactions.mjs'
 import { verifyDocumentCopyInteraction } from './document-copy-interactions.mjs'
 import { verifyCustomTableInteraction } from './custom-table-interactions.mjs'
-import { verifyInlineMarkupBoundaryCycle } from './inline-markup-interactions.mjs'
+import {
+  verifyCodeModeRawNavigation,
+  verifyInlineMarkupBoundaryCycle
+} from './inline-markup-interactions.mjs'
 import { verifyMultilineParagraphVisualNavigation } from './visual-navigation-interactions.mjs'
 import {
   assertPointerDragWorkIsBounded,
@@ -445,6 +448,38 @@ async function measureFixture(fixture) {
         source: fixture.source
       })
       await verifyCompileInputVariant(client, 'inline-markup-source')
+    }
+    if (fixture.id === 'fletcher') {
+      child.clearLog()
+      const rawNavigation = await verifyCodeModeRawNavigation(client, {
+        source: fixture.source,
+        workspaceRootPath: workspacePath,
+        mainFilePath,
+        readPersistedSource: () => readFileSync(mainFilePath, 'utf8')
+      })
+      const navigationLog = child.readLog()
+      if (
+        navigationLog.includes(
+          "Error occurred in handler for 'tylina:document-intelligence:"
+        )
+      ) {
+        throw new Error(
+          'Code-mode raw arrow navigation emitted an IPC handler error: ' +
+          navigationLog
+        )
+      }
+      child.clearLog()
+      console.log(
+        `[electron:${fixture.id}] code-mode raw navigation ` +
+        JSON.stringify(rawNavigation)
+      )
+      await focusFixtureEditTarget(client, {
+        markerOffset: fixture.editOffset,
+        markerLength: fixture.editMarker.length,
+        workspaceRootPath: workspacePath,
+        mainFilePath,
+        source: fixture.source
+      })
     }
     console.log(`[electron:${fixture.id}] edit target focused`)
     child.clearLog()

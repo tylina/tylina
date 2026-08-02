@@ -568,6 +568,12 @@ pub enum DocumentInlineMarkupKind {
     Raw,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum DocumentInlineMarkupMarkerProjection {
+    EscapedMarkup,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DocumentInlineMarkup {
@@ -576,6 +582,8 @@ pub struct DocumentInlineMarkup {
     pub opening_marker_range: SourceRange,
     pub content_range: SourceRange,
     pub closing_marker_range: SourceRange,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub marker_projection: Option<DocumentInlineMarkupMarkerProjection>,
     #[serde(skip_serializing_if = "is_false")]
     pub exit_text_input_planning: bool,
 }

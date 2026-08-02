@@ -504,6 +504,7 @@ export type DocumentTargetDirection = 'left' | 'right' | 'up' | 'down'
 export type DocumentTargetIntent = 'delete' | 'select' | 'inspectPair' | 'point'
 
 export type DocumentInlineMarkupKind = 'strong' | 'emph' | 'raw'
+export type DocumentInlineMarkupMarkerProjection = 'escapedMarkup'
 
 export interface DocumentInlineMarkup {
   kind: DocumentInlineMarkupKind
@@ -511,6 +512,8 @@ export interface DocumentInlineMarkup {
   openingMarkerRange: SourceRange
   contentRange: SourceRange
   closingMarkerRange: SourceRange
+  /** Provider-confirmed strategy for making the canonical markers renderable. */
+  markerProjection?: DocumentInlineMarkupMarkerProjection
   /** The first plain-text insertion after the closing marker needs provider planning. */
   exitTextInputPlanning?: boolean
 }

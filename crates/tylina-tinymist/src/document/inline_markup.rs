@@ -1,6 +1,6 @@
 use std::ops::Range;
 
-use typst::syntax::{LinkedNode, Source, SyntaxKind, ast};
+use typst::syntax::{LinkedNode, Source, SyntaxKind, SyntaxMode, ast};
 
 use super::target::{
     collapsed_source_range, document_target_for_semantic_node, document_target_source_range,
@@ -11,8 +11,9 @@ use crate::{
     source::{nearest_char_boundary, position_for_offset},
     source_edit::source_edit_requires_text_input_planning,
     types::{
-        DocumentInlineMarkup, DocumentInlineMarkupKind, DocumentTarget, DocumentTargetContext,
-        DocumentTargetDirection, DocumentTargetKind, SourceRange,
+        DocumentInlineMarkup, DocumentInlineMarkupKind, DocumentInlineMarkupMarkerProjection,
+        DocumentTarget, DocumentTargetContext, DocumentTargetDirection, DocumentTargetKind,
+        SourceRange,
     },
 };
 
@@ -49,6 +50,8 @@ pub(crate) fn document_inline_markups_for_node(
                 opening_marker_range: source_range(source, file_path, markup.opening)?,
                 content_range: source_range(source, file_path, markup.content)?,
                 closing_marker_range: source_range(source, file_path, markup.closing)?,
+                marker_projection: (current.parent_mode() == Some(SyntaxMode::Markup))
+                    .then_some(DocumentInlineMarkupMarkerProjection::EscapedMarkup),
                 exit_text_input_planning: source_edit_requires_text_input_planning(
                     source, &root, range.end,
                 ),

@@ -1,4 +1,5 @@
 import {
+  delay,
   evaluateCdp,
   waitForCdpValue
 } from './cdp-client.mjs'
@@ -22,6 +23,16 @@ const ARROW_LEFT_KEY = {
   key: 'ArrowLeft',
   code: 'ArrowLeft',
   windowsVirtualKeyCode: 37
+}
+const ARROW_UP_KEY = {
+  key: 'ArrowUp',
+  code: 'ArrowUp',
+  windowsVirtualKeyCode: 38
+}
+const ARROW_DOWN_KEY = {
+  key: 'ArrowDown',
+  code: 'ArrowDown',
+  windowsVirtualKeyCode: 40
 }
 const BACKSPACE_KEY = {
   key: 'Backspace',
@@ -172,6 +183,188 @@ export async function verifyInlineMarkupBoundaryCycle(
     nestedOpeningCaret,
     autosaveConflictFree: true
   }
+}
+
+export async function verifyCodeModeRawNavigation(
+  client,
+  {
+    source,
+    workspaceRootPath,
+    mainFilePath,
+    readPersistedSource
+  }
+) {
+  const content = 'Fletcher raw navigation'
+  const contentStart = uniqueSourceOffset(source, content)
+  await focusFixtureEditTarget(client, {
+    markerOffset: contentStart,
+    markerLength: content.length,
+    workspaceRootPath,
+    mainFilePath,
+    source
+  })
+  await verifyCompileInputVariant(client, 'canonical')
+  await waitForVisibleDocumentFeedback(client)
+  await startDocumentFeedbackMonitor(client)
+  const baseline = await evaluateCdp(client, `(() => ({
+    eventCount: window.__tylinaBenchmark.events.length,
+    errorCount: window.__tylinaBenchmark.errors.length,
+    sourceRevision:
+      window.__tylinaBenchmark.events.at(-1)?.detail?.sourceRevision ?? null
+  }))()`)
+  const keys = [
+    ARROW_RIGHT_KEY,
+    ARROW_LEFT_KEY,
+    ARROW_UP_KEY,
+    ARROW_DOWN_KEY
+  ]
+  for (let cycle = 0; cycle < 8; cycle += 1) {
+    for (const key of keys) {
+      await dispatchKey(client, key)
+      await delay(20)
+      await waitForDocumentCaretOrSelection(client)
+      await waitForVisibleDocumentFeedback(client)
+    }
+  }
+  await verifyCompileInputVariant(client, 'canonical')
+  const state = await evaluateCdp(client, `(() => {
+    const benchmark = window.__tylinaBenchmark
+    const events = benchmark.events.slice(${baseline.eventCount})
+    const feedbackMonitor = window.__tylinaRawNavigationFeedbackMonitor
+    if (feedbackMonitor) feedbackMonitor.active = false
+    return {
+      missingSourceRange: events.filter(
+        ({ detail }) =>
+          detail.activeEditingSurface === 'document' &&
+          !detail.selectedSourceRange
+      ).length,
+      missingFeedbackFrames: feedbackMonitor?.missingFrames ?? -1,
+      feedbackFrames: feedbackMonitor?.frames ?? 0,
+      compileErrors: events
+        .map(({ detail }) => detail.compileError)
+        .filter(Boolean),
+      nonCanonicalCompileInputs: events.filter(
+        ({ detail }) => detail.compileInputVariant !== 'canonical'
+      ).length,
+      revisionChanged: events.some(
+        ({ detail }) => detail.sourceRevision !== ${baseline.sourceRevision}
+      ),
+      runtimeErrors: benchmark.errors.slice(${baseline.errorCount})
+    }
+  })()`)
+  const persistedSource = await readPersistedSource()
+  if (
+    state.missingSourceRange > 0 ||
+    state.missingFeedbackFrames !== 0 ||
+    state.feedbackFrames === 0 ||
+    state.compileErrors.length > 0 ||
+    state.nonCanonicalCompileInputs > 0 ||
+    state.revisionChanged ||
+    state.runtimeErrors.length > 0 ||
+    persistedSource !== source
+  ) {
+    throw new Error(
+      'Code-mode raw arrow navigation lost feedback or changed source: ' +
+      JSON.stringify({ ...state, persistedSourceMatches: persistedSource === source })
+    )
+  }
+  return {
+    arrows: keys.length * 8,
+    sourceRevision: baseline.sourceRevision,
+    feedbackFrames: state.feedbackFrames,
+    feedbackStable: true,
+    compileErrorFree: true
+  }
+}
+
+async function waitForDocumentCaretOrSelection(client) {
+  await waitForCdpValue(
+    client,
+    `(() => {
+      const detail = window.__tylinaBenchmark.events.at(-1)?.detail
+      return Boolean(
+        detail?.activeEditingSurface === 'document' &&
+        detail.selectedSourceRange &&
+        detail.compileError === null &&
+        (
+          detail.selectedRenderedPositions.length > 0 ||
+          detail.selectedRenderedSelectionBoxes.length > 0
+        )
+      )
+    })()`,
+    {
+      timeoutMs: 3_000,
+      description: 'a source-backed caret or selection after an arrow key'
+    }
+  )
+}
+
+async function waitForVisibleDocumentFeedback(client) {
+  await waitForCdpValue(
+    client,
+    `(() => {
+      const caret = document.querySelector(
+        '[data-testid="source-caret"][data-primary="true"]'
+      )
+      const caretPulse = caret?.querySelector('.sourceCaretPulse')
+      const selection = document.querySelector(
+        '[data-testid="source-selection-box"][data-primary="true"]'
+      )
+      const caretRect = caret?.getBoundingClientRect()
+      const pulseRect = caretPulse?.getBoundingClientRect()
+      const selectionRect = selection?.getBoundingClientRect()
+      return Boolean(
+        (
+          caretRect && pulseRect &&
+          caretRect.height > 0 && pulseRect.width > 0
+        ) ||
+        (
+          selectionRect &&
+          selectionRect.width > 0 && selectionRect.height > 0
+        )
+      )
+    })()`,
+    {
+      timeoutMs: 3_000,
+      description: 'visible Document caret or selection DOM after an arrow key'
+    }
+  )
+}
+
+async function startDocumentFeedbackMonitor(client) {
+  await evaluateCdp(client, `(() => {
+    const monitor = { active: true, frames: 0, missingFrames: 0 }
+    window.__tylinaRawNavigationFeedbackMonitor = monitor
+    const hasFeedback = () => {
+      const caret = document.querySelector(
+        '[data-testid="source-caret"][data-primary="true"]'
+      )
+      const caretPulse = caret?.querySelector('.sourceCaretPulse')
+      const selection = document.querySelector(
+        '[data-testid="source-selection-box"][data-primary="true"]'
+      )
+      const caretRect = caret?.getBoundingClientRect()
+      const pulseRect = caretPulse?.getBoundingClientRect()
+      const selectionRect = selection?.getBoundingClientRect()
+      return Boolean(
+        (
+          caretRect && pulseRect &&
+          caretRect.height > 0 && pulseRect.width > 0
+        ) ||
+        (
+          selectionRect &&
+          selectionRect.width > 0 && selectionRect.height > 0
+        )
+      )
+    }
+    const sample = () => {
+      if (!monitor.active) return
+      monitor.frames += 1
+      if (!hasFeedback()) monitor.missingFrames += 1
+      requestAnimationFrame(sample)
+    }
+    requestAnimationFrame(sample)
+  })()`)
 }
 
 async function assertNoWorkspaceSaveIssue(client, action) {

@@ -439,6 +439,7 @@ function inlineRawMarkup(source: string): DocumentInlineMarkup {
   const end = source.lastIndexOf('`') + 1
   return {
     kind: 'raw',
+    markerProjection: 'escapedMarkup',
     range: sourceRange(start, end),
     openingMarkerRange: sourceRange(start, start + 1),
     contentRange: sourceRange(start + 1, end - 1),

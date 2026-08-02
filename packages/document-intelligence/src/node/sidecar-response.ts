@@ -557,6 +557,9 @@ export function convertDocumentTargetResponse(
               workspace,
               markup.closingMarkerRange
             ),
+            ...(markup.markerProjection
+              ? { markerProjection: markup.markerProjection }
+              : {}),
             ...(markup.exitTextInputPlanning
               ? { exitTextInputPlanning: true }
               : {})

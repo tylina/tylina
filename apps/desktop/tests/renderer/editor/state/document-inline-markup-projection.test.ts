@@ -106,6 +106,30 @@ describe('document inline markup source projection', () => {
     }
   })
 
+  test('refuses raw marker escaping without a provider-confirmed markup projection', () => {
+    const source = '#let f(value) = value\n#f(`read()`)'
+    const pairStart = source.indexOf('`')
+    const projection = createDocumentInlineMarkupSourceProjection({
+      source,
+      filePath: FILE_PATH,
+      sourceRevision: 1,
+      inlineMarkups: [
+        inlineMarkup(
+          source,
+          'raw',
+          pairStart,
+          pairStart + 1,
+          pairStart + 7,
+          pairStart + 8,
+          FILE_PATH,
+          false
+        )
+      ]
+    })
+
+    expect(projection).toBeNull()
+  })
+
   test('maps visible marker glyphs back to their canonical source markers', () => {
     const source = '*strong*'
     const markup = inlineMarkup(source, 'strong', 0, 1, 7, 8)
@@ -423,14 +447,16 @@ function inlineMarkup(
   contentStart: number,
   contentEnd: number,
   end: number,
-  filePath = FILE_PATH
+  filePath = FILE_PATH,
+  projectable = true
 ): DocumentInlineMarkup {
   return {
     kind,
     range: sourceRange(source, start, end, filePath),
     openingMarkerRange: sourceRange(source, start, contentStart, filePath),
     contentRange: sourceRange(source, contentStart, contentEnd, filePath),
-    closingMarkerRange: sourceRange(source, contentEnd, end, filePath)
+    closingMarkerRange: sourceRange(source, contentEnd, end, filePath),
+    ...(projectable ? { markerProjection: 'escapedMarkup' as const } : {})
   }
 }
 

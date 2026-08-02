@@ -33,6 +33,7 @@ describe('Document inline markup page interactions', () => {
     const canonicalState = renderState(createInitialEditorState(source))
     const inlineMarkup = {
       kind: 'strong' as const,
+      markerProjection: 'escapedMarkup' as const,
       range: sourceRange(canonicalState, 0, source.length),
       openingMarkerRange: sourceRange(canonicalState, 0, 1),
       contentRange: sourceRange(canonicalState, 1, source.length - 1),

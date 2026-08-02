@@ -987,6 +987,11 @@ Renderer 不扫描已有 source 来寻找 delimiter，也不能因为 provider p
 
 当 caret 或 selection 位于 provider 确认的 strong、emph 或 inline raw pair 内，
 Document 可以使用 preview-only inline source projection 把真实 marker 放回同一条 Typst 排版流。
+Provider 必须同时返回可空的 marker projection strategy；
+renderer 不能只按 pair kind 或 delimiter 推断。
+`escapedMarkup` 只允许用于 Typst parser 证明处于 `Markup` mode 的 pair。
+Code mode 的 inline `Raw` 仍返回 pair/content ranges 以支持 caret、selection、输入与 Lens，
+但不授权反斜杠 marker projection；方向键与点击继续使用 canonical compile 的真实反馈。
 例如 canonical `*strong*` 的 compile-only source 可为 `\**strong*\*`：
 每个 canonical marker 被 source-backed segment 替换；
 其中 escaped marker range 是 canonical marker 的可见、可编辑身份，
@@ -997,6 +1002,8 @@ Projection marker 的 caret geometry 必须来自 escaped marker 的真实编译
 不能回退到祖先 element 的边界或高度。
 Projection 绑定 exact file、source revision 与 provider pair/content ranges；
 激活与清除 projection 不进入 history；pair 内普通 edit 用 repository 的 exact source changes 重基。
+Projection query 或 compile 失败时必须原子退回 canonical compile，保留原 source-backed caret/selection，
+不能发布 compile error、清空反馈或把失败 workspace 写入 canonical source/history。
 Caret 或 selection 离开全部 active pair、Escape 或 stale identity 时清除 projection，
 并恢复 canonical source 的普通编译显示。
 IME preedit 暂停 projection 但保存其 identity；

@@ -5,11 +5,11 @@ use std::{
 };
 
 use tylina_tinymist::{
-    CompiledMappingSnapshot, DocumentInlineMarkupKind, DocumentLinkTarget, DocumentTargetContext,
-    DocumentTargetDirection, DocumentTargetIntent, DocumentTargetKind,
-    DocumentVisualNavigationGranularity, MemoryWorkspace, PageHit, PagePoint, RenderedPositionKind,
-    RenderedSelectionBox, RenderedVisualNavigationOrigin, TinymistSourceMapper,
-    TinymistSourceSession,
+    CompiledMappingSnapshot, DocumentInlineMarkupKind, DocumentInlineMarkupMarkerProjection,
+    DocumentLinkTarget, DocumentTargetContext, DocumentTargetDirection, DocumentTargetIntent,
+    DocumentTargetKind, DocumentVisualNavigationGranularity, MemoryWorkspace, PageHit, PagePoint,
+    RenderedPositionKind, RenderedSelectionBox, RenderedVisualNavigationOrigin,
+    TinymistSourceMapper, TinymistSourceSession,
 };
 
 const MAIN_FILE: &str = "/workspace/main.typ";
