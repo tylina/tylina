@@ -84,7 +84,10 @@ import {
 } from './metrics.mjs'
 import { createFixtureResult } from './fixture-result.mjs'
 import { sampleElectronProcessMemory } from './process-memory.mjs'
-import { sampleRendererHeapAfterGc } from './renderer-memory.mjs'
+import {
+  assertRendererMemoryCyclesBounded,
+  sampleRendererHeapAfterGc
+} from './renderer-memory.mjs'
 import {
   measureDocumentImeComposition,
   measureDocumentPaste,
@@ -699,11 +702,15 @@ async function measureFixture(fixture) {
     }
     const viewportSamples = await measureMultiPageViewport(client, sampleCount, {
       fixtureId: fixture.id,
+      slidesMemoryCycleCount: fixture.id === 'touying' ? 3 : 1,
       onSlidesModeCheckpoint: fixture.id === 'touying'
         ? (name) => recordSemanticMemoryCheckpoint(`slides${name[0].toUpperCase()}${name.slice(1)}`)
         : undefined,
       screenshotDirectory
     })
+    if (fixture.id === 'touying') {
+      assertRendererMemoryCyclesBounded(rendererHeapCheckpoints)
+    }
     const viewportSidecarSamples = drainSidecarPerformanceSamples(child)
     assertVisualLineNavigationUsed(viewportSidecarSamples)
     mainSidecarSamples.push(...viewportSidecarSamples)

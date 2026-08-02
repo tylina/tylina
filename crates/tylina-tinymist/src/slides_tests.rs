@@ -120,11 +120,22 @@ fn discovers_a_custom_constructor_at_real_touying_insertion_boundaries() {
     let inspection = snapshot
         .inspect_slide_deck(MAIN_FILE)
         .expect("real Touying deck inspection");
-    let candidate = SlideConstructorCandidate {
-        label: "canvas".to_owned(),
-        insert_text: "canvas(${1:})".to_owned(),
+    let candidates = [
+        ("alert", "alert(${1:})"),
+        ("align", "align(${1:})"),
+        ("block", "block(${1:})"),
+        ("box", "box(${1:})"),
+        ("canvas", "canvas(${1:})"),
+        ("canvas-slide", "canvas-slide(${1:})"),
+        ("columns", "columns(${1:})"),
+    ]
+    .into_iter()
+    .map(|(label, insert_text)| SlideConstructorCandidate {
+        label: label.to_owned(),
+        insert_text: insert_text.to_owned(),
         insert_text_format: SlideConstructorTextFormat::Snippet,
-    };
+    })
+    .collect::<Vec<_>>();
     let indices = [
         0,
         inspection.logical_slides.len() / 2,
@@ -135,7 +146,7 @@ fn discovers_a_custom_constructor_at_real_touying_insertion_boundaries() {
         let constructors = discover_slide_constructors(
             MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source),
             MAIN_FILE,
-            std::slice::from_ref(&candidate),
+            &candidates,
             Some(index),
         )
         .expect("real Touying constructor discovery");
@@ -144,8 +155,57 @@ fn discovers_a_custom_constructor_at_real_touying_insertion_boundaries() {
                 .iter()
                 .map(|constructor| constructor.label.as_str())
                 .collect::<Vec<_>>(),
-            vec!["canvas"],
+            vec!["canvas-slide"],
             "insertion boundary {index}: {constructors:#?}"
+        );
+    }
+}
+
+#[test]
+fn discovers_real_touying_slide_completions_as_a_batch() {
+    let source = include_str!("../../../apps/desktop/tests/fixtures/performance/touying.typ");
+    let inspection = compile(source)
+        .inspect_slide_deck(MAIN_FILE)
+        .expect("real Touying deck inspection");
+    let candidates = [
+        ("canvas-slide", "canvas-slide(${1:})"),
+        ("centered-slide", "centered-slide(${1:})"),
+        ("empty-slide", "empty-slide(${1:})"),
+        ("focus-slide", "focus-slide(${1:})"),
+        ("focus-slide.bracket", "focus-slide[${1:}]"),
+        ("new-section-slide", "new-section-slide(${1:})"),
+        ("slide", "slide(${1:})"),
+        ("title-slide", "title-slide(${1:})"),
+        ("touying-slide", "touying-slide(${1:})"),
+    ]
+    .into_iter()
+    .map(|(label, insert_text)| SlideConstructorCandidate {
+        label: label.to_owned(),
+        insert_text: insert_text.to_owned(),
+        insert_text_format: SlideConstructorTextFormat::Snippet,
+    })
+    .collect::<Vec<_>>();
+
+    for after_logical_slide_index in [
+        None,
+        Some(0),
+        Some(inspection.logical_slides.len() / 2),
+        Some(inspection.logical_slides.len() - 1),
+    ] {
+        let constructors = discover_slide_constructors(
+            MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source),
+            MAIN_FILE,
+            &candidates,
+            after_logical_slide_index,
+        )
+        .expect("real Touying completion batch discovery should run");
+
+        assert!(
+            constructors.iter().any(|constructor| {
+                constructor.label == "canvas-slide"
+                    && constructor.source == "#canvas-slide[Write here]"
+            }),
+            "insertion boundary {after_logical_slide_index:?}: {constructors:#?}"
         );
     }
 }
@@ -178,10 +238,110 @@ fn groups_polylux_overlays_by_compiled_logical_slide_metadata() {
     assert_eq!(inspection.logical_slides.len(), 2);
     assert_eq!(inspection.logical_slides[0].first_page_index, 0);
     assert_eq!(inspection.logical_slides[0].last_page_index, 1);
+    assert_eq!(inspection.logical_slides[0].subslide_count, 2);
+    assert_eq!(inspection.pages[0].overlay_index, 0);
     assert_eq!(inspection.pages[1].overlay_index, 1);
     assert_eq!(inspection.pages[2].logical_slide_index, 1);
     assert_eq!(inspection.insertions, vec![SlideInsertionKind::Slide]);
     assert!(!inspection.supports_speaker_notes);
+}
+
+#[test]
+fn keeps_physical_overflow_pages_in_the_same_compiled_subslide() {
+    let source = r#"
+#set page(width: 320pt, height: 180pt, margin: 20pt)
+#metadata((t: "NewSlide")) <pdfpc>
+#metadata((t: "Idx", v: 0)) <pdfpc>
+#metadata((t: "Overlay", v: 0)) <pdfpc>
+#metadata((t: "LogicalSlide", v: 1)) <pdfpc>
+== Overflowing slide
+
+First physical page.
+#pagebreak()
+Continuation of the same subslide.
+#pagebreak()
+#metadata((t: "NewSlide")) <pdfpc>
+#metadata((t: "Idx", v: 2)) <pdfpc>
+#metadata((t: "Overlay", v: 0)) <pdfpc>
+#metadata((t: "LogicalSlide", v: 2)) <pdfpc>
+== Next slide
+"#;
+    let inspection = compile(source)
+        .inspect_slide_deck(MAIN_FILE)
+        .expect("overflow inspection should run");
+
+    assert_eq!(inspection.logical_slides.len(), 2, "{inspection:#?}");
+    assert_eq!(inspection.logical_slides[0].first_page_index, 0);
+    assert_eq!(inspection.logical_slides[0].last_page_index, 1);
+    assert_eq!(inspection.logical_slides[0].subslide_count, 1);
+    assert_eq!(inspection.pages[0].overlay_index, 0);
+    assert_eq!(inspection.pages[1].overlay_index, 0);
+}
+
+#[test]
+fn falls_back_to_touying_subslide_markers_without_pdfpc_metadata() {
+    let source = r#"
+#set page(width: 320pt, height: 180pt, margin: 20pt)
+#metadata((kind: "touying-new-slide")) <touying-metadata>
+#metadata((kind: "touying-new-subslide")) <touying-metadata>
+== Animated slide
+
+First step.
+#pagebreak()
+#metadata((kind: "touying-new-subslide")) <touying-metadata>
+Second step.
+"#;
+    let inspection = compile(source)
+        .inspect_slide_deck(MAIN_FILE)
+        .expect("Touying fallback inspection should run");
+
+    assert_eq!(inspection.kind, SlideDeckKind::Touying);
+    assert_eq!(inspection.logical_slides.len(), 1, "{inspection:#?}");
+    assert_eq!(inspection.logical_slides[0].subslide_count, 2);
+    assert_eq!(inspection.pages[0].overlay_index, 0);
+    assert_eq!(inspection.pages[1].overlay_index, 1);
+}
+
+#[test]
+fn separates_animation_subslides_from_overflow_in_the_complex_touying_example() {
+    let source =
+        include_str!("../../../apps/desktop/tests/fixtures/performance/touying-complex.typ");
+    let inspection = compile(source)
+        .inspect_slide_deck(MAIN_FILE)
+        .expect("complex Touying inspection should run");
+
+    let simple = inspection
+        .logical_slides
+        .iter()
+        .find(|slide| slide.title.as_deref() == Some("Simple Animation"))
+        .expect("simple animation slide");
+    assert_eq!(simple.subslide_count, 3, "{simple:#?}");
+    assert!(simple.can_add_subslide, "{simple:#?}");
+
+    let callback = inspection
+        .logical_slides
+        .iter()
+        .find(|slide| slide.title.as_deref() == Some("Callback Style Animation"))
+        .expect("callback animation slide");
+    assert_eq!(callback.subslide_count, 3, "{callback:#?}");
+    assert!(!callback.can_add_subslide, "{callback:#?}");
+
+    let overflow = inspection
+        .logical_slides
+        .iter()
+        .find(|slide| slide.title.as_deref() == Some("Multiple Pages"))
+        .expect("multiple pages slide");
+    assert!(
+        overflow.last_page_index > overflow.first_page_index,
+        "fixture must contain a physical overflow: {overflow:#?}"
+    );
+    assert_eq!(overflow.subslide_count, 1, "{overflow:#?}");
+    assert!(
+        inspection.pages[overflow.first_page_index..=overflow.last_page_index]
+            .iter()
+            .all(|page| page.overlay_index == 0),
+        "overflow pages must remain in one subslide: {inspection:#?}"
+    );
 }
 
 #[test]
@@ -425,6 +585,74 @@ fn inserts_only_deck_supported_touying_sources_that_still_compile() {
 }
 
 #[test]
+fn adds_one_compiled_animation_step_to_a_touying_heading_slide() {
+    let source = include_str!("../tests/fixtures/touying-skill.typ");
+    let snapshot = compile(source);
+    let before = snapshot.inspect_slide_deck(MAIN_FILE).expect("inspection");
+    let target = before
+        .logical_slides
+        .iter()
+        .position(|slide| slide.title.as_deref() == Some("中文 First English Slide"))
+        .expect("source-owned Touying slide");
+    assert!(before.logical_slides[target].can_add_subslide);
+
+    let plan = snapshot
+        .prepare_slide_edit(
+            MAIN_FILE,
+            &SlideEditAction::InsertSubslide {
+                logical_slide_index: target,
+            },
+        )
+        .expect("subslide planning")
+        .expect("Touying subslide plan");
+    assert_eq!(
+        &apply_plan(source, &plan)[plan.selection_start_offset..plan.selection_end_offset],
+        "Write here"
+    );
+    let after = compile(&apply_plan(source, &plan))
+        .inspect_slide_deck(MAIN_FILE)
+        .expect("edited Touying inspection");
+    assert_eq!(after.logical_slides.len(), before.logical_slides.len());
+    assert_eq!(
+        after.logical_slides[target].subslide_count,
+        before.logical_slides[target].subslide_count + 1
+    );
+}
+
+#[test]
+fn adds_one_compiled_animation_step_to_a_polylux_content_slide() {
+    let source = include_str!("../tests/fixtures/polylux-duplicate.typ");
+    let snapshot = compile(source);
+    let before = snapshot.inspect_slide_deck(MAIN_FILE).expect("inspection");
+    let target = before
+        .logical_slides
+        .iter()
+        .position(|slide| slide.title.as_deref() == Some("Static slide"))
+        .expect("source-owned Polylux slide");
+    assert!(before.logical_slides[target].can_add_subslide);
+
+    let plan = snapshot
+        .prepare_slide_edit(
+            MAIN_FILE,
+            &SlideEditAction::InsertSubslide {
+                logical_slide_index: target,
+            },
+        )
+        .expect("subslide planning")
+        .expect("Polylux subslide plan");
+    let edited = apply_plan(source, &plan);
+    assert!(edited.contains("#show: later\n\nWrite here"));
+    let after = compile(&edited)
+        .inspect_slide_deck(MAIN_FILE)
+        .expect("edited Polylux inspection");
+    assert_eq!(after.logical_slides.len(), before.logical_slides.len());
+    assert_eq!(
+        after.logical_slides[target].subslide_count,
+        before.logical_slides[target].subslide_count + 1
+    );
+}
+
+#[test]
 fn rejects_slide_insertions_for_an_unrecognized_paged_document() {
     let source = "#set page(width: 320pt, height: 180pt)\nOne";
     let snapshot = compile(source);
@@ -509,7 +737,7 @@ fn edits_and_adds_touying_speaker_notes_without_matching_note_text() {
 }
 
 #[test]
-fn discovers_custom_slide_constructors_by_compiled_effect_not_by_name() {
+fn discovers_and_inserts_a_zero_argument_slide_constructor() {
     let source = r#"
 #set page(width: 320pt, height: 180pt, margin: 20pt)
 #let frame(body, logical) = [
@@ -520,46 +748,32 @@ fn discovers_custom_slide_constructors_by_compiled_effect_not_by_name() {
   #body
   #pagebreak()
 ]
-#let canvas(body) = frame(body, 2)
-#let fake-slide(body) = block(body)
+#let title-slide() = frame([Title], 2)
 
 #frame([== Existing slide], 1)
 #frame([== Later slide], 3)
 "#;
-    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
-    let candidates = vec![
-        SlideConstructorCandidate {
-            label: "canvas.bracket".to_owned(),
-            insert_text: "canvas[${}]".to_owned(),
-            insert_text_format: SlideConstructorTextFormat::Snippet,
-        },
-        SlideConstructorCandidate {
-            label: "fake-slide.bracket".to_owned(),
-            insert_text: "fake-slide[${}]".to_owned(),
-            insert_text_format: SlideConstructorTextFormat::Snippet,
-        },
-        SlideConstructorCandidate {
-            label: "canvas".to_owned(),
-            insert_text: "canvas(${})".to_owned(),
-            insert_text_format: SlideConstructorTextFormat::Snippet,
-        },
-        SlideConstructorCandidate {
-            label: "canvas.bracket".to_owned(),
-            insert_text: "canvas[body]".to_owned(),
-            insert_text_format: SlideConstructorTextFormat::PlainText,
-        },
-    ];
-
-    let constructors = discover_slide_constructors(workspace, MAIN_FILE, &candidates, Some(0))
-        .expect("semantic constructor discovery should run");
+    let candidate = SlideConstructorCandidate {
+        label: "title-slide".to_owned(),
+        insert_text: "title-slide()".to_owned(),
+        insert_text_format: SlideConstructorTextFormat::Snippet,
+    };
+    let constructors = discover_slide_constructors(
+        MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source),
+        MAIN_FILE,
+        &[candidate],
+        Some(0),
+    )
+    .expect("zero-argument constructor discovery should run");
 
     assert_eq!(constructors.len(), 1, "{constructors:#?}");
     let constructor = &constructors[0];
-    assert_eq!(constructor.label, "canvas");
-    assert_eq!(constructor.source, "#canvas[Write here]");
+    assert_eq!(constructor.label, "title-slide");
+    assert_eq!(constructor.source, "#title-slide()");
+    assert_eq!(constructor.selection_start_offset, "#title-slide(".len());
     assert_eq!(
-        &constructor.source[constructor.selection_start_offset..constructor.selection_end_offset],
-        "Write here"
+        constructor.selection_end_offset,
+        constructor.selection_start_offset
     );
 
     let snapshot = compile(source);
@@ -574,17 +788,90 @@ fn discovers_custom_slide_constructors_by_compiled_effect_not_by_name() {
                 after_logical_slide_index: Some(0),
             },
         )
-        .expect("custom insertion planning")
-        .expect("validated custom constructor insertion");
+        .expect("zero-argument insertion planning")
+        .expect("validated zero-argument insertion");
+    assert_eq!(plan.selection_start_offset, plan.selection_end_offset);
     let edited_source = apply_plan(source, &plan);
     assert!(
-        edited_source.contains("#canvas[Write here]\n\n#frame([== Later slide]"),
+        edited_source.contains("#title-slide()\n\n#frame([== Later slide]"),
         "{edited_source}"
     );
     let after = compile(&edited_source)
         .inspect_slide_deck(MAIN_FILE)
-        .expect("custom insertion should compile");
+        .expect("zero-argument constructor insertion should compile");
     assert_eq!(after.logical_slides.len(), before.logical_slides.len() + 1);
+}
+
+#[test]
+fn discovers_the_zero_argument_title_slide_in_the_complex_touying_example() {
+    let source =
+        include_str!("../../../apps/desktop/tests/fixtures/performance/touying-complex.typ");
+    let candidate = SlideConstructorCandidate {
+        label: "title-slide".to_owned(),
+        insert_text: "title-slide(${1:})".to_owned(),
+        insert_text_format: SlideConstructorTextFormat::Snippet,
+    };
+
+    let constructors = discover_slide_constructors(
+        MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source),
+        MAIN_FILE,
+        &[candidate],
+        Some(0),
+    )
+    .expect("complex Touying title-slide discovery should run");
+
+    assert_eq!(constructors.len(), 1, "{constructors:#?}");
+    assert_eq!(constructors[0].label, "title-slide");
+    assert_eq!(constructors[0].source, "#title-slide()");
+    assert_eq!(
+        constructors[0].selection_start_offset,
+        constructors[0].selection_end_offset
+    );
+}
+
+#[test]
+fn discovers_a_constructor_that_adds_one_logical_slide_with_overflow_pages() {
+    let source = r#"
+#set page(width: 320pt, height: 180pt, margin: 20pt)
+#let frame(body, page-index, logical) = [
+  #metadata((kind: "touying-new-slide")) <touying-metadata>
+  #metadata((t: "NewSlide")) <pdfpc>
+  #metadata((t: "Idx", v: page-index)) <pdfpc>
+  #metadata((t: "Overlay", v: 0)) <pdfpc>
+  #metadata((t: "LogicalSlide", v: logical)) <pdfpc>
+  #body
+  #pagebreak()
+]
+#let overflow-slide(body) = [
+  #metadata((kind: "touying-new-slide")) <touying-metadata>
+  #metadata((t: "NewSlide")) <pdfpc>
+  #metadata((t: "Idx", v: 2)) <pdfpc>
+  #metadata((t: "Overlay", v: 0)) <pdfpc>
+  #metadata((t: "LogicalSlide", v: 3)) <pdfpc>
+  #body
+  #pagebreak()
+  Continuation of the same compiled subslide.
+  #pagebreak()
+]
+
+#frame([== Existing], 0, 1)
+#frame([== Later], 1, 2)
+"#;
+    let candidate = SlideConstructorCandidate {
+        label: "overflow-slide".to_owned(),
+        insert_text: "overflow-slide(${1:})".to_owned(),
+        insert_text_format: SlideConstructorTextFormat::Snippet,
+    };
+    let constructors = discover_slide_constructors(
+        MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source),
+        MAIN_FILE,
+        &[candidate],
+        Some(1),
+    )
+    .expect("overflow constructor discovery should run");
+
+    assert_eq!(constructors.len(), 1, "{constructors:#?}");
+    assert_eq!(constructors[0].label, "overflow-slide");
 }
 
 #[test]
@@ -599,7 +886,7 @@ fn discovers_a_constructor_among_invalid_and_non_slide_function_completions() {
   #body
   #pagebreak()
 ]
-#let canvas(body) = frame(body, 2)
+#let canvas-slide(body) = frame(body, 2)
 
 #frame([== Existing slide], 1)
 #frame([== Later slide], 3)
@@ -611,7 +898,7 @@ fn discovers_a_constructor_among_invalid_and_non_slide_function_completions() {
         "rect",
         "quote",
         "strong",
-        "canvas",
+        "canvas-slide",
         "emph",
         "hide",
         "missing-two",
@@ -640,7 +927,7 @@ fn discovers_a_constructor_among_invalid_and_non_slide_function_completions() {
             .iter()
             .map(|constructor| constructor.label.as_str())
             .collect::<Vec<_>>(),
-        vec!["canvas"]
+        vec!["canvas-slide"]
     );
 }
 

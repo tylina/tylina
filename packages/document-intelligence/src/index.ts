@@ -262,6 +262,7 @@ export type SlideEditAction =
       constructor: SlideConstructorInsertion
       afterLogicalSlideIndex: number | null
     }
+  | { kind: 'insertSubslide'; logicalSlideIndex: number }
   | { kind: 'duplicate'; logicalSlideIndex: number }
   | { kind: 'delete'; logicalSlideIndex: number }
   | {
@@ -286,6 +287,8 @@ export interface SlideLogicalInspection {
   logicalSlideIndex: number
   firstPageIndex: number
   lastPageIndex: number
+  subslideCount: number
+  canAddSubslide: boolean
   outlineKind: SlideOutlineKind
   title?: string
   range?: SourceRange

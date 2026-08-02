@@ -56,6 +56,8 @@ import type { SourceEditorLanguageServiceSession } from '../../source-editor/lan
 import {
   TINYMIST_SEMANTIC_TOKEN_MODIFIERS,
   TINYMIST_SEMANTIC_TOKEN_TYPES,
+  captureSemanticTokensModelSnapshot,
+  isSemanticTokensModelSnapshotCurrent,
   createMonacoSemanticTokens
 } from '../../source-editor/semantic-tokens'
 import {
@@ -835,6 +837,8 @@ export function registerSourceLensMonacoLanguageProviders({
         ) {
           return null
         }
+        const modelSnapshot = captureSemanticTokensModelSnapshot(model)
+        if (!modelSnapshot) return null
 
         try {
           const response = await requestSourceLensSemanticTokens({
@@ -843,13 +847,19 @@ export function registerSourceLensMonacoLanguageProviders({
             session,
             sourceSemanticTokensCache
           })
+          if (
+            model !== modelRef.current ||
+            context !== languageContextRef.current ||
+            session !== languageServiceSessionRef.current ||
+            !isSemanticTokensModelSnapshotCurrent(model, modelSnapshot)
+          ) return null
           sourceSemanticTokensCache = createSourceSemanticTokensCacheEntry(response)
           const localizedResponse = localizeSourceLensSemanticTokensResponse({
             context,
             response
           })
           return createMonacoSemanticTokens(localizedResponse, {
-            source: model.getValue()
+            source: modelSnapshot.source
           })
         } catch (error) {
           console.error('Source lens semantic tokens failed', error)

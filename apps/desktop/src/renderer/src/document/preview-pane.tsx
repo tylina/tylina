@@ -34,6 +34,7 @@ import { SlidesModeControls, useSlidesModeController } from './slides-mode'
 import { SlidesSpeakerNotes } from './slides-speaker-notes'
 import { useDocumentInputFocus } from './use-document-input-focus'
 import { useDocumentLinkNavigation } from './use-document-link-navigation'
+import { useSlidesSpeakerNotesPreview } from './use-slides-speaker-notes-preview'
 import { useDocumentScrollReveal } from './use-document-scroll-reveal'
 import {
   createDocumentCaretTrackKey,
@@ -272,6 +273,7 @@ export function PreviewPane({
       null
   })
   const slidesModeController = externalSlidesModeController ?? localSlidesModeController
+  const attachSlidesThumbnailRenderer = slidesWorkspace?.thumbnails.attachRenderer
   const documentLinkNavigation = useDocumentLinkNavigation({
     documentSurfaceRef,
     pages: svgPages,
@@ -281,6 +283,10 @@ export function PreviewPane({
   const slidesModePage = slidesModeController.enabled
     ? slidesModeController.currentPage
     : null
+  const speakerNotes = useSlidesSpeakerNotesPreview({
+    model: slidesWorkspace,
+    pageIndex: slidesModePage?.pageIndex
+  })
   const visibleSvgPages = slidesModePage ? [slidesModePage] : svgPages
   const typstPreviewStackStyle = slidesModePage
     ? createTypstSlidesPreviewStackStyle(slidesModePage)
@@ -319,6 +325,7 @@ export function PreviewPane({
   }: {
     clearRoot?: boolean
   } = {}): void => {
+    attachSlidesThumbnailRenderer?.(null)
     incrementalSvgRendererRef.current?.dispose({ clearRoot })
     incrementalSvgRendererRef.current = null
     incrementalSvgRenderJobKeyRef.current = null
@@ -331,6 +338,13 @@ export function PreviewPane({
       resetIncrementalSvgDomRenderer()
     }
   }, [])
+
+  useEffect(() => {
+    attachSlidesThumbnailRenderer?.(
+      slidesModeController.enabled ? incrementalSvgRendererRef.current : null
+    )
+    return () => attachSlidesThumbnailRenderer?.(null)
+  }, [attachSlidesThumbnailRenderer, slidesModeController.enabled])
 
   useEffect(() => {
     if (
@@ -382,6 +396,7 @@ export function PreviewPane({
         return
       }
 
+      if (slidesModeController.enabled) attachSlidesThumbnailRenderer?.(renderer)
       settled = true
       incrementalSvgRenderJobKeyRef.current = jobKey
       incrementalSvgRehydrateRequestKeyRef.current = null
@@ -410,9 +425,11 @@ export function PreviewPane({
     }
   }, [
     incrementalSvgRenderJob,
+    attachSlidesThumbnailRenderer,
     onIncrementalSvgRenderResult,
     onIncrementalSvgRenderError,
-    onIncrementalSvgRendererReset
+    onIncrementalSvgRendererReset,
+    slidesModeController.enabled
   ])
 
   useEffect(() => {
@@ -951,11 +968,18 @@ export function PreviewPane({
       ) : null}
       </div>
       {slidesWorkspace && slidesModeController.enabled
-        ? <SlidesSpeakerNotes model={slidesWorkspace} />
+        ? (
+            <SlidesSpeakerNotes
+              createRequest={speakerNotes.createRequest}
+              model={slidesWorkspace}
+              visible={speakerNotes.visible}
+            />
+          )
         : null}
       <SlidesModeControls
         controller={slidesModeController}
         presenterAvailable={slidesModePresenterAvailable}
+        speakerNotes={speakerNotes.controls}
         onEnterPresenter={onEnterSlidesPresenter}
         onExit={onExitSlidesMode}
       />

@@ -60,7 +60,9 @@ import type { SourceEditorDiagnosticMarker } from '../language-service/bridge'
 import type { SourceEditorLanguageServiceSession } from '../language-service/session'
 import type { SourceEditorDocument } from '../model'
 import {
+  captureSemanticTokensModelSnapshot,
   createMonacoSemanticTokens,
+  isSemanticTokensModelSnapshotCurrent,
   TINYMIST_SEMANTIC_TOKEN_MODIFIERS,
   TINYMIST_SEMANTIC_TOKEN_TYPES
 } from '../semantic-tokens'
@@ -727,6 +729,8 @@ export function registerMonacoSourceEditorLanguageProviders({
         if (!request) {
           return null
         }
+        const modelSnapshot = captureSemanticTokensModelSnapshot(model)
+        if (!modelSnapshot) return null
 
         try {
           const response =
@@ -738,7 +742,12 @@ export function registerMonacoSourceEditorLanguageProviders({
               : await request.languageServiceSession.client.requestSemanticTokens({
                   document: request.sourceDocument
                 })
-          return createMonacoSemanticTokens(response, { source: model.getValue() })
+          if (
+            request.sourceDocument !== sourceDocumentRef.current ||
+            request.languageServiceSession !== languageServiceSessionRef.current ||
+            !isSemanticTokensModelSnapshotCurrent(model, modelSnapshot)
+          ) return null
+          return createMonacoSemanticTokens(response, { source: modelSnapshot.source })
         } catch (error) {
           console.error('Source editor semantic tokens failed', error)
           return null

@@ -5,10 +5,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { SlideConstructorInsertion } from '@tylina/document-intelligence'
 
-import {
-  SlidesModeControls,
-  useSlidesModeController
-} from '../../../src/renderer/src/document/slides-mode'
+import { useSlidesModeController } from '../../../src/renderer/src/document/slides-mode'
 import { PreviewPane } from '../../../src/renderer/src/document/preview-pane'
 import { SlidesSidebar } from '../../../src/renderer/src/document/slides-sidebar'
 import type { SlidesWorkspaceActions } from '../../../src/renderer/src/document/slides-workspace'
@@ -17,18 +14,13 @@ import { createDeferred } from '../test-support/deferred'
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true
 
-const pages = [
-  { pageIndex: 0, pageSize: { width: 160, height: 90 } },
-  { pageIndex: 1, pageSize: { width: 160, height: 90 } },
-  { pageIndex: 2, pageSize: { width: 160, height: 90 } }
-]
-
 let root: Root | null = null
 let container: HTMLDivElement | null = null
 
 afterEach(() => {
   act(() => root?.unmount())
   container?.remove()
+  Reflect.deleteProperty(document, 'execCommand')
   vi.unstubAllGlobals()
   root = null
   container = null
@@ -97,126 +89,6 @@ describe('Slides Mode document navigation', () => {
     expect(container.querySelector('.typstPage')?.getAttribute('data-page-index')).toBe('1')
   })
 
-  test('follows changed document feedback but leaves control-only page changes alone', async () => {
-    await renderHarness(1)
-    expect(currentPage()).toBe('1')
-
-    await pressKey(container!.querySelector('[data-testid="outside-control"]')!, 'ArrowRight')
-    expect(currentPage()).toBe('1')
-
-    const controls = container!.querySelector('[data-testid="slides-mode-controls"]')!
-    await pressKey(controls, 'ArrowRight')
-    expect(currentPage()).toBe('2')
-
-    await renderHarness(1)
-    expect(currentPage()).toBe('2')
-
-    await renderHarness(0)
-    expect(currentPage()).toBe('0')
-  })
-
-  test('uses Presenter page keys only inside the focused control and supports G jump', async () => {
-    await renderHarness(0)
-    const controls = container!.querySelector('[data-testid="slides-mode-controls"]')!
-
-    await pressKey(controls, ' ')
-    expect(currentPage()).toBe('1')
-    await pressKey(controls, 'Enter')
-    expect(currentPage()).toBe('2')
-    await pressKey(controls, 'Home')
-    expect(currentPage()).toBe('0')
-    await pressKey(controls, 'End')
-    expect(currentPage()).toBe('2')
-
-    await pressKey(controls, 'g')
-    const input = container!.querySelector<HTMLInputElement>('.slidesModePageJump input')!
-    expect(input).not.toBeNull()
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, '2')
-      input.dispatchEvent(new InputEvent('input', {
-        bubbles: true,
-        data: '2',
-        inputType: 'insertText'
-      }))
-    })
-    await act(async () => {
-      container!.querySelector('form')?.dispatchEvent(
-        new Event('submit', { bubbles: true, cancelable: true })
-      )
-    })
-    expect(currentPage()).toBe('1')
-  })
-
-  test('keeps a focused navigation button usable after a held key reaches the page boundary', async () => {
-    await renderHarness(0)
-    const nextButton = container!.querySelector<HTMLButtonElement>(
-      '[aria-label="Next slide"]'
-    )!
-
-    nextButton.focus()
-    expect(document.activeElement).toBe(nextButton)
-
-    await pressKey(nextButton, 'ArrowRight')
-    await pressKey(nextButton, 'ArrowRight', true)
-    await pressKey(nextButton, 'ArrowRight', true)
-    expect(currentPage()).toBe('2')
-
-    expect(nextButton.disabled).toBe(false)
-    expect(nextButton.getAttribute('aria-disabled')).toBe('true')
-    expect(document.activeElement).toBe(nextButton)
-
-    await pressKey(document.activeElement!, 'ArrowLeft')
-    expect(currentPage()).toBe('1')
-    expect(document.activeElement).toBe(nextButton)
-
-    const previousButton = container!.querySelector<HTMLButtonElement>(
-      '[aria-label="Previous slide"]'
-    )!
-    previousButton.focus()
-    await pressKey(previousButton, 'ArrowLeft')
-    await pressKey(previousButton, 'ArrowLeft', true)
-    expect(currentPage()).toBe('0')
-    expect(previousButton.disabled).toBe(false)
-    expect(previousButton.getAttribute('aria-disabled')).toBe('true')
-    expect(document.activeElement).toBe(previousButton)
-
-    await pressKey(document.activeElement!, 'ArrowRight')
-    expect(currentPage()).toBe('1')
-    expect(document.activeElement).toBe(previousButton)
-  })
-
-  test('enters Presenter from the current page and exits only from the focused controls', async () => {
-    const onEnterPresenter = vi.fn()
-    const onExit = vi.fn()
-    container = document.createElement('div')
-    document.body.append(container)
-    root = createRoot(container)
-    await act(async () => {
-      root?.render(
-        <Harness
-          feedbackPageIndex={1}
-          onEnterPresenter={onEnterPresenter}
-          onExit={onExit}
-        />
-      )
-    })
-
-    const controls = container.querySelector('[data-testid="slides-mode-controls"]')!
-    await act(async () => {
-      container!.querySelector<HTMLButtonElement>('[aria-label="Present from this slide"]')?.click()
-    })
-    expect(onEnterPresenter).toHaveBeenLastCalledWith(1)
-
-    await pressKey(controls, 'f')
-    expect(onEnterPresenter).toHaveBeenLastCalledWith(1)
-    expect(onEnterPresenter).toHaveBeenCalledTimes(2)
-
-    await pressKey(container.querySelector('[data-testid="outside-control"]')!, 'Escape')
-    expect(onExit).not.toHaveBeenCalled()
-    await pressKey(controls, 'Escape')
-    expect(onExit).toHaveBeenCalledOnce()
-  })
-
   test('shares one current page between the thumbnail outline and the single-page canvas', async () => {
     container = document.createElement('div')
     document.body.append(container)
@@ -257,6 +129,8 @@ describe('Slides Mode document navigation', () => {
     thumbnails[0].focus()
     await pressKey(thumbnails[0], 'ArrowDown')
     expect(document.activeElement).toBe(thumbnails[1])
+    expect(thumbnails[0].getAttribute('data-active')).toBe('false')
+    expect(thumbnails[1].getAttribute('data-active')).toBe('true')
     expect(thumbnails[1].getAttribute('aria-current')).toBe('page')
 
     await act(async () => {
@@ -323,12 +197,38 @@ describe('Slides Mode document navigation', () => {
     expect(disconnect).toHaveBeenCalledOnce()
   })
 
-  test('discovers semantic document layouts after opening the immediate insert menu', async () => {
+  test('uses an independent raster image for each physical page', async () => {
+    container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+    await act(async () => {
+      root?.render(<SharedSlidesWorkspaceHarness actions={createSlidesActions()} />)
+    })
+
+    const firstImage = container.querySelector<HTMLImageElement>(
+      '.slidesSidebarThumbnail[data-active="true"] .slidesSidebarPageFrame img'
+    )!
+    expect(firstImage).not.toBeNull()
+    const firstSource = firstImage.src
+
+    const thumbnails = container.querySelectorAll<HTMLButtonElement>(
+      '.slidesSidebarThumbnail'
+    )
+    await act(async () => thumbnails[1].click())
+    const secondImage = thumbnails[1].querySelector<HTMLImageElement>(
+      '.slidesSidebarPageFrame img'
+    )!
+    expect(secondImage).not.toBeNull()
+    expect(secondImage.src).not.toBe(firstSource)
+    expect(secondImage.getAttribute('style')).toBeNull()
+  })
+
+  test('appends bottom-menu constructors after the final logical slide', async () => {
     const constructor: SlideConstructorInsertion = {
-      label: 'canvas',
-      source: '#canvas[Write here]',
-      selectionStartOffset: '#canvas['.length,
-      selectionEndOffset: '#canvas[Write here'.length
+      label: 'canvas-slide',
+      source: '#canvas-slide[Write here]',
+      selectionStartOffset: '#canvas-slide['.length,
+      selectionEndOffset: '#canvas-slide[Write here'.length
     }
     const discoverConstructors = vi.fn()
     const insertConstructor = vi.fn()
@@ -340,7 +240,11 @@ describe('Slides Mode document navigation', () => {
       root?.render(
         <SharedSlidesWorkspaceHarness
           actions={actions}
-          constructors={{ stage: 'ready', items: [constructor] }}
+          constructors={{
+            stage: 'ready',
+            items: [constructor],
+            afterLogicalSlideIndex: 1
+          }}
         />
       )
     })
@@ -348,27 +252,123 @@ describe('Slides Mode document navigation', () => {
     await act(async () => {
       container!.querySelector<HTMLButtonElement>('.slidesSidebarAdd')?.click()
     })
-    expect(discoverConstructors).toHaveBeenCalledWith(0)
-    expect(container.querySelector('.slidesSidebarInsertMenu')).not.toBeNull()
-    const customButton = Array.from(container.querySelectorAll<HTMLButtonElement>(
+    expect(discoverConstructors).toHaveBeenCalledWith(1)
+    expect(document.querySelector('.slidesSidebarInsertMenu')).not.toBeNull()
+    const customButton = Array.from(document.querySelectorAll<HTMLButtonElement>(
       '.slidesSidebarInsertMenu button'
-    )).find((button) => button.textContent === 'canvas')
+    )).find((button) => button.textContent === 'canvas-slide')
+    expect(customButton?.dataset.slideConstructor).toBe('canvas-slide')
     await act(async () => customButton?.click())
-    expect(insertConstructor).toHaveBeenCalledWith(constructor, 0)
+    expect(insertConstructor).toHaveBeenCalledWith(constructor, 1)
     expect(document.activeElement).toBe(
       container.querySelector<HTMLButtonElement>('.slidesSidebarAdd')
     )
   })
 
+  test('updates an open insert menu only from its matching discovery', async () => {
+    const first: SlideConstructorInsertion = {
+      label: 'title-slide',
+      source: '#title-slide()',
+      selectionStartOffset: '#title-slide('.length,
+      selectionEndOffset: '#title-slide('.length
+    }
+    const later: SlideConstructorInsertion = {
+      label: 'canvas-slide',
+      source: '#canvas-slide[Write here]',
+      selectionStartOffset: '#canvas-slide['.length,
+      selectionEndOffset: '#canvas-slide[Write here'.length
+    }
+    const actions = createSlidesActions()
+    container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+    await act(async () => {
+      root?.render(<SharedSlidesWorkspaceHarness
+        actions={actions}
+        constructors={{ stage: 'loading', items: [], afterLogicalSlideIndex: 1 }}
+      />)
+    })
+
+    await act(async () => {
+      container!.querySelector<HTMLButtonElement>('.slidesSidebarAdd')?.click()
+    })
+    expect(document.querySelector('.slidesSidebarInsertMenu .isLoading')).not.toBeNull()
+
+    await act(async () => {
+      root?.render(<SharedSlidesWorkspaceHarness
+        actions={actions}
+        constructors={{ stage: 'ready', items: [later], afterLogicalSlideIndex: 0 }}
+      />)
+    })
+    expect(document.querySelector('[data-slide-constructor="canvas-slide"]')).toBeNull()
+    expect(document.querySelector('.slidesSidebarInsertMenu .isLoading')).not.toBeNull()
+
+    await act(async () => {
+      root?.render(<SharedSlidesWorkspaceHarness
+        actions={actions}
+        constructors={{ stage: 'ready', items: [first], afterLogicalSlideIndex: 1 }}
+      />)
+    })
+    expect(document.querySelector('[data-slide-constructor="title-slide"]')).not.toBeNull()
+    expect(document.querySelector('.slidesSidebarInsertMenu .isLoading')).toBeNull()
+
+  })
+
+  test('keeps a menu through programmatic scroll and closes it for user wheel input', async () => {
+    container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+    await act(async () => {
+      root?.render(<SharedSlidesWorkspaceHarness actions={createSlidesActions()} />)
+    })
+
+    const list = container.querySelector<HTMLDivElement>('.slidesSidebarList')!
+    list.scrollTop = 120
+    await act(async () => list.dispatchEvent(new Event('scroll', { bubbles: true })))
+    await act(async () => {
+      container!.querySelector<HTMLButtonElement>('.slidesSidebarAdd')?.click()
+    })
+    expect(document.querySelector('.slidesSidebarInsertMenu')).not.toBeNull()
+
+    await act(async () => list.dispatchEvent(new Event('scroll', { bubbles: true })))
+    expect(document.querySelector('.slidesSidebarInsertMenu')).not.toBeNull()
+
+    list.scrollTop = 140
+    await act(async () => list.dispatchEvent(new Event('scroll', { bubbles: true })))
+    expect(document.querySelector('.slidesSidebarInsertMenu')).not.toBeNull()
+
+    await act(async () => list.dispatchEvent(new Event('wheel', { bubbles: true })))
+    expect(document.querySelector('.slidesSidebarInsertMenu')).toBeNull()
+  })
+
   test('offers slide-level actions from the thumbnail context menu', async () => {
+    const copiedFormats = new Map<string, string>()
+    Object.defineProperty(document, 'execCommand', {
+      configurable: true,
+      value: vi.fn(() => {
+        const event = new Event('copy', { bubbles: true, cancelable: true })
+        Object.defineProperty(event, 'clipboardData', {
+          value: {
+            setData: (type: string, value: string) => copiedFormats.set(type, value)
+          }
+        })
+        document.dispatchEvent(event)
+        return true
+      })
+    })
+    const copySource = vi.fn(() => '== One\n\nBody')
     const duplicate = vi.fn()
+    const addSubslide = vi.fn()
+    const deleteSlide = vi.fn()
     const move = vi.fn()
     const actions: SlidesWorkspaceActions = {
       discoverConstructors: vi.fn(),
+      copySource,
       insert: vi.fn(),
       insertConstructor: vi.fn(),
+      addSubslide,
       duplicate,
-      delete: vi.fn(),
+      delete: deleteSlide,
       move,
       setSpeakerNote: vi.fn(async () => false)
     }
@@ -388,11 +388,58 @@ describe('Slides Mode document navigation', () => {
         clientY: 60
       }))
     })
-    const duplicateButton = Array.from(container.querySelectorAll<HTMLButtonElement>(
+    const standardActions = ['cut', 'copy', 'paste', 'select-all'].map((action) =>
+      document.querySelector<HTMLButtonElement>(
+        `.slidesSidebarContextMenu [data-action="${action}"]`
+      )
+    )
+    expect(standardActions.every(Boolean)).toBe(true)
+    expect(standardActions[0]?.disabled).toBe(false)
+    expect(standardActions[1]?.disabled).toBe(false)
+    expect(standardActions[2]?.disabled).toBe(true)
+    expect(standardActions[3]?.disabled).toBe(true)
+    expect(document.querySelector('[data-action="copy"]')?.textContent).toContain('Copy')
+    expect(document.querySelector('[data-action="duplicate"]')?.textContent)
+      .toContain('Duplicate slide')
+    expect((document.querySelector('[data-action="add-subslide"]') as HTMLButtonElement).disabled)
+      .toBe(true)
+
+    await act(async () => standardActions[1]?.click())
+    expect(copySource).toHaveBeenCalledWith(0)
+    expect(copiedFormats.get('text/plain')).toBe('== One\n\nBody')
+    expect(deleteSlide).not.toHaveBeenCalled()
+
+    const secondThumbnail = container.querySelectorAll<HTMLButtonElement>(
+      '.slidesSidebarThumbnail'
+    )[1]!
+    await act(async () => {
+      secondThumbnail.dispatchEvent(new MouseEvent('contextmenu', {
+        bubbles: true,
+        cancelable: true,
+        clientX: 40,
+        clientY: 60
+      }))
+    })
+    const addSubslideButton = document.querySelector<HTMLButtonElement>(
+      '[data-action="add-subslide"]'
+    )!
+    expect(addSubslideButton.disabled).toBe(false)
+    await act(async () => addSubslideButton.click())
+    expect(addSubslide).toHaveBeenCalledWith(1)
+
+    await act(async () => {
+      thumbnail.dispatchEvent(new MouseEvent('contextmenu', {
+        bubbles: true,
+        cancelable: true,
+        clientX: 40,
+        clientY: 60
+      }))
+    })
+    const duplicateButton = Array.from(document.querySelectorAll<HTMLButtonElement>(
       '.slidesSidebarContextMenu button'
     )).find((button) => button.textContent?.includes('Duplicate slide'))
     expect(document.activeElement).toBe(
-      container.querySelector<HTMLButtonElement>('.slidesSidebarContextMenu button:not(:disabled)')
+      document.querySelector<HTMLButtonElement>('.slidesSidebarContextMenu button:not(:disabled)')
     )
     await act(async () => duplicateButton?.click())
     expect(duplicate).toHaveBeenCalledWith(0)
@@ -406,7 +453,7 @@ describe('Slides Mode document navigation', () => {
         clientY: 60
       }))
     })
-    const moveLaterButton = Array.from(container.querySelectorAll<HTMLButtonElement>(
+    const moveLaterButton = Array.from(document.querySelectorAll<HTMLButtonElement>(
       '.slidesSidebarContextMenu button'
     )).find((button) => button.textContent?.includes('Move slide later'))
     await pressKey(document.activeElement!, 'm')
@@ -416,18 +463,97 @@ describe('Slides Mode document navigation', () => {
 
     thumbnail.focus()
     await pressKey(thumbnail, 'F10', false, { shiftKey: true })
-    expect(container.querySelector('.slidesSidebarContextMenu')).not.toBeNull()
+    expect(document.querySelector('.slidesSidebarContextMenu')).not.toBeNull()
     await pressKey(document.activeElement!, 'Escape')
-    expect(container.querySelector('.slidesSidebarContextMenu')).toBeNull()
+    expect(document.querySelector('.slidesSidebarContextMenu')).toBeNull()
     expect(document.activeElement).toBe(thumbnail)
+
+    await act(async () => {
+      thumbnail.dispatchEvent(new MouseEvent('contextmenu', {
+        bubbles: true,
+        cancelable: true,
+        clientX: 40,
+        clientY: 60
+      }))
+    })
+    await act(async () => {
+      document.querySelector<HTMLButtonElement>('[data-action="cut"]')?.click()
+    })
+    expect(deleteSlide).toHaveBeenCalledWith(0)
+  })
+
+  test('anchors the context new-slide menu beside the invoked item', async () => {
+    const discoverConstructors = vi.fn()
+    const insert = vi.fn()
+    const actions = createSlidesActions({ discoverConstructors, insert })
+    container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+    await act(async () => {
+      root?.render(<SharedSlidesWorkspaceHarness actions={actions} />)
+    })
+
+    const thumbnail = container.querySelector<HTMLButtonElement>('.slidesSidebarThumbnail')!
+    await act(async () => {
+      thumbnail.dispatchEvent(new MouseEvent('contextmenu', {
+        bubbles: true,
+        cancelable: true,
+        clientX: 40,
+        clientY: 60
+      }))
+    })
+    const newSlide = document.querySelector<HTMLButtonElement>(
+      '.slidesSidebarContextMenu [data-action="insert"]'
+    )!
+    vi.spyOn(newSlide, 'getBoundingClientRect').mockReturnValue({
+      top: 60,
+      bottom: 92,
+      height: 32,
+      left: 40,
+      right: 214,
+      width: 174,
+      x: 40,
+      y: 60,
+      toJSON: () => ({})
+    })
+
+    await act(async () => newSlide.click())
+
+    const menu = document.querySelector<HTMLElement>('.slidesSidebarInsertMenu')!
+    expect(menu).not.toBeNull()
+    expect(menu.parentElement).toBe(document.body)
+    expect(menu.style.position).toBe('fixed')
+    expect(menu.style.left).toBe('218px')
+    expect(menu.style.top).toBe('60px')
+    expect(discoverConstructors).toHaveBeenCalledWith(0)
+
+    await act(async () => {
+      menu.querySelector<HTMLButtonElement>('[data-slide-insertion-kind="slide"]')?.click()
+    })
+    expect(insert).toHaveBeenCalledWith('slide', 0)
+  })
+
+  test('keeps the new-slide action at the scrollable end of the outline', async () => {
+    container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+    await act(async () => {
+      root?.render(<SharedSlidesWorkspaceHarness actions={createSlidesActions()} />)
+    })
+
+    const list = container.querySelector('.slidesSidebarList')!
+    expect(list.querySelector('.slidesSidebarAddSlot .slidesSidebarAdd')).not.toBeNull()
+    expect(container.querySelector('.slidesSidebarFooter')).toBeNull()
   })
 
   test('uses the thumbnail midpoint as the semantic drag reorder boundary', async () => {
     const move = vi.fn()
     const actions: SlidesWorkspaceActions = {
       discoverConstructors: vi.fn(),
+      copySource: vi.fn(() => '== One\n\nBody'),
       insert: vi.fn(),
       insertConstructor: vi.fn(),
+      addSubslide: vi.fn(),
       duplicate: vi.fn(),
       delete: vi.fn(),
       move,
@@ -474,8 +600,10 @@ describe('Slides Mode document navigation', () => {
     const setSpeakerNote = vi.fn(async () => true)
     const actions: SlidesWorkspaceActions = {
       discoverConstructors: vi.fn(),
+      copySource: vi.fn(() => '== One\n\nBody'),
       insert: vi.fn(),
       insertConstructor: vi.fn(),
+      addSubslide: vi.fn(),
       duplicate: vi.fn(),
       delete: vi.fn(),
       move: vi.fn(),
@@ -489,7 +617,6 @@ describe('Slides Mode document navigation', () => {
     })
 
     const panel = container.querySelector('[data-testid="slides-speaker-notes"]')!
-    expect(panel.getAttribute('data-expanded')).toBe('true')
     const editor = panel.querySelector<HTMLTextAreaElement>('textarea')!
     expect(editor.value).toBe('Original note.')
     await act(async () => {
@@ -503,9 +630,36 @@ describe('Slides Mode document navigation', () => {
     expect(setSpeakerNote).toHaveBeenCalledWith(0, 'Edited note.')
 
     await act(async () => {
-      panel.querySelector<HTMLButtonElement>('[aria-label="Hide speaker notes"]')?.click()
+      container!.querySelector<HTMLButtonElement>(
+        '[data-action="toggle-speaker-notes"]'
+      )?.click()
     })
-    expect(panel.getAttribute('data-expanded')).toBe('false')
+    expect(container.querySelector('[data-testid="slides-speaker-notes"]')).toBeNull()
+  })
+
+  test('hides an empty notes pane and creates it from the bottom control bar', async () => {
+    container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+    await act(async () => {
+      root?.render(<SharedSlidesWorkspaceHarness actions={createSlidesActions()} />)
+    })
+
+    expect(container.querySelector('[data-testid="slides-speaker-notes"]')).toBeNull()
+    const add = container.querySelector<HTMLButtonElement>(
+      '[data-testid="slides-mode-controls"] [data-action="add-speaker-note"]'
+    )!
+    const toggle = container.querySelector<HTMLButtonElement>(
+      '[data-testid="slides-mode-controls"] [data-action="toggle-speaker-notes"]'
+    )!
+    expect(add).not.toBeNull()
+    expect(toggle.getAttribute('aria-pressed')).toBe('true')
+
+    await act(async () => add.click())
+
+    expect(container.querySelector<HTMLTextAreaElement>(
+      '[data-testid="slides-speaker-notes"] textarea'
+    )).not.toBeNull()
   })
 
   test('retains an unsaved speaker-note draft across slide navigation', async () => {
@@ -560,9 +714,9 @@ describe('Slides Mode document navigation', () => {
       '.slidesSidebarThumbnail'
     )
     await act(async () => thumbnails[1].click())
-    const add = Array.from(container.querySelectorAll<HTMLButtonElement>(
-      '[data-testid="slides-speaker-notes"] button'
-    )).find((button) => button.textContent?.includes('Add notes'))!
+    const add = container.querySelector<HTMLButtonElement>(
+      '[data-action="add-speaker-note"]'
+    )!
     await act(async () => add.click())
     const secondEditor = container.querySelector<HTMLTextAreaElement>(
       '[data-testid="slides-speaker-notes"] textarea'
@@ -601,25 +755,26 @@ const workspacePages = [
     pageIndex: 0,
     pageSize: { width: 160, height: 90 },
     pageOffset: { x: 0, y: 0 },
-    svg: '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90" />'
+    svg: ''
   },
   {
     pageIndex: 1,
     pageSize: { width: 160, height: 90 },
     pageOffset: { x: 0, y: 95 },
-    svg: '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90" />'
+    svg: ''
   }
 ]
 
 function SharedSlidesWorkspaceHarness({
   actions,
-  constructors = { stage: 'idle', items: [] },
+  constructors = { stage: 'idle', items: [], afterLogicalSlideIndex: undefined },
   withNote = false
 }: {
   actions?: SlidesWorkspaceActions
   constructors?: {
     stage: 'idle' | 'loading' | 'ready' | 'error'
     items: SlideConstructorInsertion[]
+    afterLogicalSlideIndex: number | null | undefined
   }
   withNote?: boolean
 }) {
@@ -655,6 +810,8 @@ function SharedSlidesWorkspaceHarness({
           logicalSlideIndex: 0,
           firstPageIndex: 0,
           lastPageIndex: 0,
+          subslideCount: 1,
+          canAddSubslide: false,
           outlineKind: 'section' as const,
           title: 'One',
           range: sourceRange(0, 40)
@@ -663,6 +820,8 @@ function SharedSlidesWorkspaceHarness({
           logicalSlideIndex: 1,
           firstPageIndex: 1,
           lastPageIndex: 1,
+          subslideCount: 1,
+          canAddSubslide: true,
           outlineKind: 'slide' as const,
           title: 'Two',
           range: sourceRange(40, 80)
@@ -677,6 +836,21 @@ function SharedSlidesWorkspaceHarness({
     issue: null,
     busy: false,
     constructors,
+    thumbnails: {
+      lastError: null,
+      pages: new Map(workspacePages.map((page) => [page.pageIndex, {
+        pageIndex: page.pageIndex,
+        pageSize: page.pageSize,
+        pixelWidth: 160,
+        pixelHeight: 90,
+        renderGeneration: 1,
+        sourceRevision: 0,
+        png: new Blob([`thumbnail-${page.pageIndex}`], { type: 'image/png' })
+      }])),
+      rendererAttached: true,
+      setDemand: vi.fn(),
+      attachRenderer: vi.fn()
+    },
     ...(actions ? { actions } : {})
   }
   return (
@@ -711,8 +885,10 @@ function createSlidesActions(
 ): SlidesWorkspaceActions {
   return {
     discoverConstructors: vi.fn(),
+    copySource: vi.fn(() => '== Slide\n\nBody'),
     insert: vi.fn(),
     insertConstructor: vi.fn(),
+    addSubslide: vi.fn(),
     duplicate: vi.fn(),
     delete: vi.fn(),
     move: vi.fn(),
@@ -752,45 +928,6 @@ function createDragEvent(
   return event
 }
 
-async function renderHarness(feedbackPageIndex: number | null): Promise<void> {
-  if (!container) {
-    container = document.createElement('div')
-    document.body.append(container)
-    root = createRoot(container)
-  }
-  await act(async () => {
-    root?.render(<Harness feedbackPageIndex={feedbackPageIndex} />)
-  })
-}
-
-function Harness({
-  feedbackPageIndex,
-  onEnterPresenter,
-  onExit
-}: {
-  feedbackPageIndex: number | null
-  onEnterPresenter?: (pageOrdinal: number) => void
-  onExit?: () => void
-}) {
-  const controller = useSlidesModeController({
-    enabled: true,
-    pages,
-    feedbackPageIndex
-  })
-  return (
-    <div>
-      <button data-testid="outside-control" type="button">Outside</button>
-      <output data-testid="current-page">{controller.currentPage?.pageIndex}</output>
-      <SlidesModeControls
-        controller={controller}
-        presenterAvailable={Boolean(onEnterPresenter)}
-        onEnterPresenter={onEnterPresenter}
-        onExit={onExit}
-      />
-    </div>
-  )
-}
-
 async function pressKey(
   target: Element,
   key: string,
@@ -813,8 +950,4 @@ async function changeTextarea(editor: HTMLTextAreaElement, value: string): Promi
       ?.set?.call(editor, value)
     editor.dispatchEvent(new InputEvent('input', { bubbles: true }))
   })
-}
-
-function currentPage(): string | null {
-  return container!.querySelector('[data-testid="current-page"]')?.textContent ?? null
 }

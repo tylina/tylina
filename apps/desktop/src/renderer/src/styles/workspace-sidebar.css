@@ -182,6 +182,12 @@
   padding: 0 8px 48px;
 }
 
+.workspaceSidebarToolContent[data-tool='outline'][data-slides-mode='true'] {
+  display: flex;
+  overflow: hidden;
+  padding: 0 0 38px;
+}
+
 .workspaceSidebarToolList {
   display: grid;
   gap: 1px;

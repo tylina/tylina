@@ -93,7 +93,8 @@ function createFakeRenderer() {
   return {
     create_session: () => session,
     manipulate_data: () => undefined,
-    render_svg_diff: () => createPatchableSvg()
+    render_svg_diff: () => createPatchableSvg(),
+    svg_data: () => createPatchableSvg()
   }
 }
 

@@ -1,0 +1,329 @@
+import { delay, evaluateCdp, waitForCdpValue } from './cdp-client.mjs'
+import { dispatchKey } from './source-interactions.mjs'
+
+export async function verifySlideReorderAndUndo(client) {
+  const target = await readReorderTarget(client)
+  const initial = await readVisibleThumbnailCenter(client, target.logicalSlideIndex)
+  await dispatchContextMenu(client, initial)
+  const moveButton = await waitForCdpValue(
+    client,
+    `(() => {
+      const button = document.querySelector(
+        '.slidesSidebarContextMenu button[data-action="move-later"]'
+      )
+      if (!(button instanceof HTMLButtonElement) || button.disabled) return null
+      const bounds = button.getBoundingClientRect()
+      return {
+        x: bounds.left + bounds.width / 2,
+        y: bounds.top + bounds.height / 2
+      }
+    })()`,
+    { timeoutMs: 5_000, description: 'enabled move-later slide action' }
+  )
+  await dispatchPrimaryClick(client, moveButton)
+  await waitForSlideOrder(client, {
+    revision: target.baseRevision + 1,
+    firstTitle: target.secondTitle,
+    secondTitle: target.firstTitle,
+    description: 'slide context-menu reorder to compile and update thumbnails'
+  })
+  await undoSlideEdit(client)
+  await waitForSlideOrder(client, {
+    revision: target.baseRevision + 2,
+    firstTitle: target.firstTitle,
+    secondTitle: target.secondTitle,
+    description: 'slide context-menu reorder Undo to restore the original deck'
+  })
+
+  await verifyPointerDragReorderAndUndo(client, 'down')
+  await verifyPointerDragReorderAndUndo(client, 'up')
+}
+
+async function verifyPointerDragReorderAndUndo(client, direction) {
+  const target = await readReorderTarget(client)
+  const points = await waitForCdpValue(
+    client,
+    `(() => {
+      const thumbnails = [...document.querySelectorAll(
+        '.slidesSidebarThumbnail[data-movable="true"]'
+      )].filter((thumbnail, index, all) =>
+        all.findIndex((candidate) =>
+          candidate.dataset.logicalSlideIndex === thumbnail.dataset.logicalSlideIndex
+        ) === index
+      )
+      const source = thumbnails[${direction === 'down' ? 0 : 1}]
+      const destination = thumbnails[${direction === 'down' ? 1 : 0}]
+      if (!(source instanceof HTMLElement) || !(destination instanceof HTMLElement)) return null
+      source.scrollIntoView({ block: 'center' })
+      const sourceBounds = source.getBoundingClientRect()
+      const destinationBounds = destination.getBoundingClientRect()
+      const sourcePoint = {
+        x: sourceBounds.left + sourceBounds.width / 2,
+        y: sourceBounds.top + sourceBounds.height / 2
+      }
+      const destinationPoint = {
+        x: destinationBounds.left + destinationBounds.width / 2,
+        y: ${direction === 'down'
+          ? 'destinationBounds.bottom - Math.min(8, destinationBounds.height / 4)'
+          : 'destinationBounds.top + Math.min(8, destinationBounds.height / 4)'}
+      }
+      const visible = [sourcePoint, destinationPoint].every(({ x, y }) =>
+        x >= 0 && y >= 0 && x < innerWidth && y < innerHeight
+      )
+      return visible ? {
+        sourcePoint,
+        destinationPoint,
+        dropPosition: '${direction === 'down' ? 'after' : 'before'}'
+      } : null
+    })()`,
+    { timeoutMs: 3_000, description: 'two visible slide thumbnails for pointer reorder' }
+  )
+  await dispatchNativeSlideDrag(client, points)
+  await waitForSlideOrder(client, {
+    revision: target.baseRevision + 1,
+    firstTitle: target.secondTitle,
+    secondTitle: target.firstTitle,
+    description: `slide pointer ${direction} reorder to compile and update thumbnails`
+  })
+  await undoSlideEdit(client)
+  await waitForSlideOrder(client, {
+    revision: target.baseRevision + 2,
+    firstTitle: target.firstTitle,
+    secondTitle: target.secondTitle,
+    description: `slide pointer ${direction} reorder Undo to restore the original deck`
+  })
+}
+
+async function dispatchNativeSlideDrag(
+  client,
+  { sourcePoint, destinationPoint, dropPosition }
+) {
+  await client.send('Input.setInterceptDrags', { enabled: true })
+  try {
+    const intercepted = waitForCdpEvent(client, 'Input.dragIntercepted', 3_000)
+    await client.send('Input.dispatchMouseEvent', {
+      type: 'mouseMoved',
+      ...sourcePoint,
+      button: 'none',
+      buttons: 0
+    })
+    await client.send('Input.dispatchMouseEvent', {
+      type: 'mousePressed',
+      ...sourcePoint,
+      button: 'left',
+      buttons: 1,
+      clickCount: 1
+    })
+    await client.send('Input.dispatchMouseEvent', {
+      type: 'mouseMoved',
+      x: sourcePoint.x + 8,
+      y: sourcePoint.y + 8,
+      button: 'left',
+      buttons: 1
+    })
+    const { data } = await intercepted
+    await client.send('Input.dispatchDragEvent', {
+      type: 'dragEnter',
+      ...destinationPoint,
+      data
+    })
+    await client.send('Input.dispatchDragEvent', {
+      type: 'dragOver',
+      ...destinationPoint,
+      data
+    })
+    await waitForCdpValue(
+      client,
+      `document.querySelector(
+        '.slidesSidebarThumbnail[data-drop-position="${dropPosition}"]'
+      ) instanceof HTMLElement`,
+      { timeoutMs: 3_000, description: 'slide pointer drag insertion line' }
+    )
+    await client.send('Input.dispatchDragEvent', {
+      type: 'drop',
+      ...destinationPoint,
+      data
+    })
+    await client.send('Input.dispatchMouseEvent', {
+      type: 'mouseReleased',
+      ...destinationPoint,
+      button: 'left',
+      buttons: 0,
+      clickCount: 1
+    })
+  } finally {
+    await client.send('Input.setInterceptDrags', { enabled: false })
+  }
+}
+
+async function waitForCdpEvent(client, method, timeoutMs) {
+  let dispose = () => undefined
+  const event = new Promise((resolve) => {
+    dispose = client.on(method, resolve)
+  })
+  try {
+    return await Promise.race([
+      event,
+      delay(timeoutMs).then(() => {
+        throw new Error(`Timed out waiting for ${method}`)
+      })
+    ])
+  } finally {
+    dispose()
+  }
+}
+
+function readReorderTarget(client) {
+  return waitForCdpValue(
+    client,
+    `(() => {
+      const detail = window.__tylinaBenchmark.events.at(-1)?.detail
+      const sidebar = document.querySelector('.slidesSidebarList')
+      const thumbnails = [...document.querySelectorAll(
+        '.slidesSidebarThumbnail[data-movable="true"]'
+      )]
+      const distinct = thumbnails.filter((thumbnail, index) =>
+        thumbnails.findIndex((candidate) =>
+          candidate.dataset.logicalSlideIndex === thumbnail.dataset.logicalSlideIndex
+        ) === index
+      )
+      if (
+        !detail || sidebar?.getAttribute('aria-busy') !== 'false' || distinct.length < 2
+      ) return null
+      distinct[0].scrollIntoView({ block: 'center' })
+      return {
+        baseRevision: detail.sourceRevision,
+        logicalSlideIndex: distinct[0].dataset.logicalSlideIndex,
+        firstTitle: distinct[0].querySelector(
+          '.slidesSidebarThumbnailTitle'
+        )?.textContent?.trim() ?? '',
+        secondTitle: distinct[1].querySelector(
+          '.slidesSidebarThumbnailTitle'
+        )?.textContent?.trim() ?? ''
+      }
+    })()`,
+    { timeoutMs: 5_000, description: 'two settled provider-owned slides for reorder' }
+  )
+}
+
+function readVisibleThumbnailCenter(client, logicalSlideIndex) {
+  return waitForCdpValue(
+    client,
+    `(() => {
+      const thumbnail = document.querySelector(
+        '.slidesSidebarThumbnail[data-logical-slide-index="${logicalSlideIndex}"]'
+      )
+      if (!(thumbnail instanceof HTMLElement)) return null
+      const bounds = thumbnail.getBoundingClientRect()
+      const x = bounds.left + bounds.width / 2
+      const y = bounds.top + bounds.height / 2
+      if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) return null
+      const hit = document.elementFromPoint(x, y)
+      return hit instanceof Element && thumbnail.contains(hit) ? { x, y } : null
+    })()`,
+    { timeoutMs: 3_000, description: 'visible slide thumbnail for reorder' }
+  )
+}
+
+async function dispatchContextMenu(client, point) {
+  await client.send('Input.dispatchMouseEvent', {
+    type: 'mousePressed',
+    ...point,
+    button: 'right',
+    buttons: 2,
+    clickCount: 1
+  })
+  await client.send('Input.dispatchMouseEvent', {
+    type: 'mouseReleased',
+    ...point,
+    button: 'right',
+    buttons: 0,
+    clickCount: 1
+  })
+  await waitForCdpValue(
+    client,
+    `document.querySelector('.slidesSidebarContextMenu') instanceof HTMLElement`,
+    { timeoutMs: 3_000, description: 'slide context menu for reorder' }
+  )
+}
+
+async function dispatchPrimaryClick(client, point) {
+  await client.send('Input.dispatchMouseEvent', {
+    type: 'mousePressed',
+    ...point,
+    button: 'left',
+    buttons: 1,
+    clickCount: 1
+  })
+  await client.send('Input.dispatchMouseEvent', {
+    type: 'mouseReleased',
+    ...point,
+    button: 'left',
+    buttons: 0,
+    clickCount: 1
+  })
+}
+
+async function undoSlideEdit(client) {
+  await focusDocumentHistoryOwner(client)
+  await dispatchKey(client, {
+    key: 'z',
+    code: 'KeyZ',
+    windowsVirtualKeyCode: 90,
+    modifiers: process.platform === 'darwin' ? 4 : 2
+  })
+}
+
+export async function focusDocumentHistoryOwner(client) {
+  await evaluateCdp(client, `(() => {
+    const owner = document.querySelector(
+      'textarea[data-testid="document-input-bridge"]'
+    ) ?? document.querySelector('[data-testid="document-preview"]')
+    if (!(owner instanceof HTMLElement)) {
+      throw new Error('Missing Document history owner')
+    }
+    owner.focus({ preventScroll: true })
+  })()`)
+  await waitForCdpValue(
+    client,
+    `document.activeElement === document.querySelector(
+      'textarea[data-testid="document-input-bridge"]'
+    ) || document.activeElement === document.querySelector(
+      '[data-testid="document-preview"]'
+    )`,
+    { timeoutMs: 3_000, description: 'Document history owner focus' }
+  )
+}
+
+function waitForSlideOrder(
+  client,
+  { revision, firstTitle, secondTitle, description }
+) {
+  return waitForCdpValue(
+    client,
+    `(() => {
+      const detail = window.__tylinaBenchmark.events.at(-1)?.detail
+      const sidebar = document.querySelector('.slidesSidebarList')
+      const thumbnails = [...document.querySelectorAll(
+        '.slidesSidebarThumbnail[data-movable="true"]'
+      )]
+      const distinct = thumbnails.filter((thumbnail, index) =>
+        thumbnails.findIndex((candidate) =>
+          candidate.dataset.logicalSlideIndex === thumbnail.dataset.logicalSlideIndex
+        ) === index
+      )
+      const titles = distinct.map((thumbnail) =>
+        thumbnail.querySelector('.slidesSidebarThumbnailTitle')
+          ?.textContent?.trim() ?? ''
+      )
+      return detail?.sourceRevision === ${revision} &&
+        detail.compileStatus === 'success' &&
+        detail.previewSourceRevision === detail.sourceRevision +
+          (detail.compileInputVariant === 'canonical' ? 0 : 1) &&
+        sidebar?.getAttribute('aria-busy') === 'false' &&
+        titles[0] === ${JSON.stringify(firstTitle)} &&
+        titles[1] === ${JSON.stringify(secondTitle)}
+    })()`,
+    { timeoutMs: 20_000, description }
+  )
+}

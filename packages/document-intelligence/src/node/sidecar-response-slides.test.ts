@@ -21,12 +21,44 @@ describe('slide constructor sidecar contract', () => {
           logicalSlideIndex: 0,
           firstPageIndex: 0,
           lastPageIndex: 0,
+          subslideCount: 1,
+          canAddSubslide: false,
           outlineKind: 'section'
         }],
         insertions: ['section', 'heading', 'slide'],
         supportsSpeakerNotes: true
       }
     }).logicalSlides[0]?.outlineKind).toBe('section')
+  })
+
+  test('requires explicit compiled subslide semantics and edit capability', () => {
+    const mainFilePath = '/workspace/main.typ'
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: { [mainFilePath]: '= Slide\n' }
+    })
+    const response = {
+      slideDeckInspection: {
+        kind: 'touying',
+        pages: [{ pageIndex: 0, logicalSlideIndex: 0, overlayIndex: 0 }],
+        logicalSlides: [{
+          logicalSlideIndex: 0,
+          firstPageIndex: 0,
+          lastPageIndex: 0,
+          subslideCount: 3,
+          canAddSubslide: true,
+          outlineKind: 'slide'
+        }],
+        insertions: ['heading'],
+        supportsSpeakerNotes: true
+      }
+    }
+
+    expect(expectSlideDeckInspection(workspace, response).logicalSlides[0]).toMatchObject({
+      subslideCount: 3,
+      canAddSubslide: true
+    })
   })
 
   test('converts constructor-local UTF-8 offsets into renderer UTF-16 offsets', () => {
@@ -45,6 +77,25 @@ describe('slide constructor sidecar contract', () => {
       source,
       selectionStartOffset: start,
       selectionEndOffset: end
+    }])
+  })
+
+  test('keeps a collapsed caret inside a compiled zero-argument constructor', () => {
+    const source = '#title-slide()'
+    const caret = source.indexOf(')')
+
+    expect(expectSlideConstructors({
+      slideConstructors: [{
+        label: 'title-slide',
+        source,
+        selectionStartOffset: caret,
+        selectionEndOffset: caret
+      }]
+    })).toEqual([{
+      label: 'title-slide',
+      source,
+      selectionStartOffset: caret,
+      selectionEndOffset: caret
     }])
   })
 

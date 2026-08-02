@@ -98,6 +98,8 @@ export function createDocumentIntelligenceServiceMock({
         logicalSlideIndex: 0,
         firstPageIndex: 0,
         lastPageIndex: 0,
+        subslideCount: 1,
+        canAddSubslide: false,
         outlineKind: 'slide' as const,
         range
       }],

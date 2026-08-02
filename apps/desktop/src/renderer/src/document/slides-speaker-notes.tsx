@@ -6,11 +6,7 @@ import {
   type KeyboardEvent,
   type PointerEvent
 } from 'react'
-import IconChevronDown from '@tabler/icons-react/dist/esm/icons/IconChevronDown.mjs'
-import IconChevronUp from '@tabler/icons-react/dist/esm/icons/IconChevronUp.mjs'
 import IconDeviceFloppy from '@tabler/icons-react/dist/esm/icons/IconDeviceFloppy.mjs'
-import IconNotes from '@tabler/icons-react/dist/esm/icons/IconNotes.mjs'
-import IconPlus from '@tabler/icons-react/dist/esm/icons/IconPlus.mjs'
 import IconX from '@tabler/icons-react/dist/esm/icons/IconX.mjs'
 
 import { useI18n } from '../app/locale'
@@ -29,9 +25,13 @@ interface SpeakerNoteDraft {
 }
 
 export function SlidesSpeakerNotes({
-  model
+  createRequest,
+  model,
+  visible
 }: {
+  createRequest: number
   model: SlidesWorkspaceModel
+  visible: boolean
 }): JSX.Element | null {
   const { t } = useI18n()
   const currentPage = model.navigation.currentPage
@@ -47,13 +47,13 @@ export function SlidesSpeakerNotes({
   const canEditExisting = Boolean(page?.speakerNoteRange && page.speakerNoteSource !== undefined)
   const canCreate = Boolean(!hasNote && logicalSlide?.range && model.actions)
   const draftKey = speakerNoteDraftKey(page?.speakerNoteRange ?? logicalSlide?.range, hasNote)
-  const [expanded, setExpanded] = useState(hasNote)
   const [creating, setCreating] = useState(false)
   const [draft, setDraft] = useState(noteSource)
   const [savedSource, setSavedSource] = useState(noteSource)
   const [saving, setSaving] = useState(false)
   const [height, setHeight] = useState(142)
   const resizeRef = useRef<NoteResizeGesture | null>(null)
+  const handledCreateRequestRef = useRef(createRequest)
   const draftsRef = useRef(new Map<string, SpeakerNoteDraft>())
   const activeDraftKeyRef = useRef(draftKey)
   activeDraftKeyRef.current = draftKey
@@ -61,13 +61,11 @@ export function SlidesSpeakerNotes({
   useEffect(() => {
     const retained = draftKey ? draftsRef.current.get(draftKey) : undefined
     if (retained && retained.savedSource === noteSource) {
-      setExpanded(true)
       setCreating(retained.creating)
       setDraft(retained.source)
       setSavedSource(retained.savedSource)
     } else {
       if (draftKey) draftsRef.current.delete(draftKey)
-      setExpanded(hasNote)
       setCreating(false)
       setDraft(noteSource)
       setSavedSource(noteSource)
@@ -75,7 +73,23 @@ export function SlidesSpeakerNotes({
     setSaving(false)
   }, [draftKey, hasNote, noteSource, page?.pageIndex])
 
-  if (!supported || !page) return null
+  useEffect(() => {
+    if (createRequest <= handledCreateRequestRef.current) return
+    handledCreateRequestRef.current = createRequest
+    if (!supported || !page || !canCreate) return
+    setCreating(true)
+    setDraft('')
+    setSavedSource('')
+    if (draftKey) {
+      draftsRef.current.set(draftKey, {
+        source: '',
+        savedSource: '',
+        creating: true
+      })
+    }
+  }, [canCreate, createRequest, draftKey, page, supported])
+
+  if (!supported || !page || !visible || (!hasNote && !creating)) return null
   const editable = creating || canEditExisting
   const dirty = editable && draft !== savedSource
   const cancelDraft = (): void => {
@@ -83,7 +97,6 @@ export function SlidesSpeakerNotes({
     setDraft(savedSource)
     if (creating && !hasNote) {
       setCreating(false)
-      setExpanded(false)
     }
   }
   const saveDraft = async (): Promise<void> => {
@@ -146,71 +159,25 @@ export function SlidesSpeakerNotes({
   return (
     <section
       className="slidesSpeakerNotes"
-      data-expanded={expanded ? 'true' : 'false'}
       data-testid="slides-speaker-notes"
-      style={expanded ? { height } : undefined}
+      style={{ height }}
     >
-      {expanded ? (
-        <div
-          aria-label={t('slides.notes.resize')}
-          aria-orientation="horizontal"
-          aria-valuemax={Math.round(window.innerHeight * 0.42)}
-          aria-valuemin={104}
-          aria-valuenow={Math.round(height)}
-          className="slidesSpeakerNotesResizeHandle"
-          onKeyDown={handleResizeKeyDown}
-          onPointerCancel={finishResize}
-          onPointerDown={handleResizeStart}
-          onPointerMove={handleResizeMove}
-          onPointerUp={finishResize}
-          role="separator"
-          tabIndex={0}
-        />
-      ) : null}
-      <header className="slidesSpeakerNotesHeader">
-        <span className="slidesSpeakerNotesTitle">
-          <IconNotes aria-hidden="true" size={15} stroke={1.8} />
-          {t('slides.notes.title')}
-        </span>
-        <span className="slidesSpeakerNotesActions">
-          {!hasNote && !creating ? (
-            <button
-              disabled={!canCreate || model.busy}
-              onClick={() => {
-                setCreating(true)
-                setExpanded(true)
-                setDraft('')
-                setSavedSource('')
-                if (draftKey) {
-                  draftsRef.current.set(draftKey, {
-                    source: '',
-                    savedSource: '',
-                    creating: true
-                  })
-                }
-              }}
-              type="button"
-            >
-              <IconPlus aria-hidden="true" size={14} stroke={1.9} />
-              {t('slides.notes.add')}
-            </button>
-          ) : null}
-          {hasNote || creating ? (
-            <button
-              aria-label={expanded ? t('slides.notes.hide') : t('slides.notes.show')}
-              onClick={() => setExpanded((value) => !value)}
-              title={expanded ? t('slides.notes.hide') : t('slides.notes.show')}
-              type="button"
-            >
-              {expanded
-                ? <IconChevronDown aria-hidden="true" size={15} stroke={1.8} />
-                : <IconChevronUp aria-hidden="true" size={15} stroke={1.8} />}
-            </button>
-          ) : null}
-        </span>
-      </header>
-      {expanded ? (
-        <div className="slidesSpeakerNotesBody">
+      <div
+        aria-label={t('slides.notes.resize')}
+        aria-orientation="horizontal"
+        aria-valuemax={Math.round(window.innerHeight * 0.42)}
+        aria-valuemin={104}
+        aria-valuenow={Math.round(height)}
+        className="slidesSpeakerNotesResizeHandle"
+        onKeyDown={handleResizeKeyDown}
+        onPointerCancel={finishResize}
+        onPointerDown={handleResizeStart}
+        onPointerMove={handleResizeMove}
+        onPointerUp={finishResize}
+        role="separator"
+        tabIndex={0}
+      />
+      <div className="slidesSpeakerNotesBody">
           {editable ? (
             <textarea
               aria-label={t('slides.notes.editor')}
@@ -252,8 +219,7 @@ export function SlidesSpeakerNotes({
             <p className="slidesSpeakerNotesHint">{t('slides.notes.readOnly')}</p>
           ) : null}
           {model.issue ? <p className="slidesSpeakerNotesIssue">{model.issue}</p> : null}
-        </div>
-      ) : null}
+      </div>
     </section>
   )
 }

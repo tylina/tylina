@@ -123,6 +123,7 @@ function createRenderer(): IncrementalSvgDomRenderer {
   return {
     applyFrame: vi.fn(),
     renderWindow: vi.fn(),
+    renderThumbnailPage: vi.fn(async () => null),
     dispose: vi.fn()
   }
 }

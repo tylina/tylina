@@ -63,6 +63,8 @@ export function expectSlideDeckInspection(
         logicalSlideIndex: item.logicalSlideIndex as number,
         firstPageIndex: item.firstPageIndex as number,
         lastPageIndex: item.lastPageIndex as number,
+        subslideCount: item.subslideCount as number,
+        canAddSubslide: item.canAddSubslide as boolean,
         outlineKind:
           item.outlineKind as SlideDeckInspection['logicalSlides'][number]['outlineKind'],
         ...(typeof item.title === 'string' ? { title: item.title } : {}),
@@ -91,7 +93,7 @@ export function expectSlideConstructors(response: unknown): SlideConstructorInse
       typeof value.source !== 'string' ||
       !isNonNegativeInteger(value.selectionStartOffset) ||
       !isNonNegativeInteger(value.selectionEndOffset) ||
-      value.selectionStartOffset >= value.selectionEndOffset ||
+      value.selectionStartOffset > value.selectionEndOffset ||
       value.selectionEndOffset > Buffer.byteLength(value.source, 'utf8')
     ) {
       throw new Error('Tinymist sidecar returned an invalid slide constructor')
@@ -104,8 +106,8 @@ export function expectSlideConstructors(response: unknown): SlideConstructorInse
       value.source,
       value.selectionEndOffset
     )
-    if (selectionStartOffset >= selectionEndOffset) {
-      throw new Error('Tinymist sidecar returned an empty slide constructor selection')
+    if (selectionStartOffset > selectionEndOffset) {
+      throw new Error('Tinymist sidecar returned a reversed slide constructor selection')
     }
     return {
       label: value.label,
@@ -131,6 +133,8 @@ function isSlideLogicalInspection(value: unknown): boolean {
     isNonNegativeInteger(value.firstPageIndex) &&
     isNonNegativeInteger(value.lastPageIndex) &&
     value.firstPageIndex <= value.lastPageIndex &&
+    isPositiveInteger(value.subslideCount) &&
+    typeof value.canAddSubslide === 'boolean' &&
     SLIDE_OUTLINE_KINDS.includes(
       value.outlineKind as (typeof SLIDE_OUTLINE_KINDS)[number]
     ) &&
@@ -140,6 +144,10 @@ function isSlideLogicalInspection(value: unknown): boolean {
 
 function isNonNegativeInteger(value: unknown): value is number {
   return Number.isInteger(value) && (value as number) >= 0
+}
+
+function isPositiveInteger(value: unknown): value is number {
+  return Number.isInteger(value) && (value as number) > 0
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

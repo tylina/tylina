@@ -7,15 +7,32 @@ import type {
 } from '@tylina/document-intelligence'
 
 import type { TylinaApi } from '../../../shared/document-intelligence'
-import { createWorkspaceProviderInput, type EditorState } from '../editor/state'
+import {
+  createEditorCompileWorkspace,
+  createWorkspaceProviderInput,
+  type EditorState
+} from '../editor/state'
 import type { DocumentSourceCommands } from '../editor/source-repository/document-source-commands'
 import { validateDocumentSourceCommandCandidate } from '../editor/source-repository/document-source-candidate'
 import type { SourceEditorLanguageServiceSession } from '../source-editor/language-service/session'
 import { requestSlideConstructorCandidates } from './slides-constructor-discovery'
+import { isSingleSubslideAddition } from './slides-animation'
+import { useSlidesThumbnailPages } from './use-slides-thumbnail-pages'
 import {
   useSlidesModeController,
   type SlidesModeController
 } from './slides-mode'
+
+export const slidesInspectionEditDebounceMs = 420
+export const slidesConstructorDiscoveryTimeoutMs = 5_000
+
+interface SlideConstructorCacheEntry {
+  items: SlideConstructorInsertion[]
+}
+
+interface PendingSlideConstructorRequest {
+  token: symbol
+}
 
 export interface SlidesWorkspaceModel {
   navigation: SlidesModeController<EditorState['preview']['svgPages'][number]>
@@ -26,17 +43,21 @@ export interface SlidesWorkspaceModel {
   constructors: {
     stage: 'idle' | 'loading' | 'ready' | 'error'
     items: SlideConstructorInsertion[]
+    afterLogicalSlideIndex: number | null | undefined
   }
+  thumbnails: ReturnType<typeof useSlidesThumbnailPages>
   actions?: SlidesWorkspaceActions
 }
 
 export interface SlidesWorkspaceActions {
   discoverConstructors(afterLogicalSlideIndex: number | null): void
+  copySource(logicalSlideIndex: number): string | null
   insert(kind: SlideInsertionKind, afterLogicalSlideIndex: number | null): void
   insertConstructor(
     constructor: SlideConstructorInsertion,
     afterLogicalSlideIndex: number | null
   ): void
+  addSubslide(logicalSlideIndex: number): void
   duplicate(logicalSlideIndex: number): void
   delete(logicalSlideIndex: number): void
   move(
@@ -79,72 +100,101 @@ export function useSlidesWorkspace({
   const [busy, setBusy] = useState(false)
   const [constructors, setConstructors] = useState<SlidesWorkspaceModel['constructors']>({
     stage: 'idle',
-    items: []
+    items: [],
+    afterLogicalSlideIndex: undefined
   })
+  const [structuralThumbnailRefreshAfterRevision, setStructuralThumbnailRefreshAfterRevision] =
+    useState<number | null>(null)
   const requestRef = useRef(0)
-  const constructorRequestRef = useRef(0)
-  const constructorCacheRef = useRef(new Map<string, SlideConstructorInsertion[]>())
-  const pendingConstructorRequestRef = useRef<{
-    cacheKey: string
-    requestId: number
-  } | null>(null)
+  const constructorGenerationRef = useRef(0)
+  const constructorCacheRef = useRef(new Map<string, SlideConstructorCacheEntry>())
+  const pendingConstructorRequestsRef = useRef(
+    new Map<string, PendingSlideConstructorRequest>()
+  )
   const actionRequestRef = useRef(0)
   const actionBusyRef = useRef(false)
+  const constructorPreanalysisKeyRef = useRef<string | null>(null)
   const stateRef = useRef(state)
+  const inspectionRef = useRef<SlideDeckInspection | null>(null)
+  const inspectionRevisionRef = useRef<number | null>(null)
   stateRef.current = state
+  inspectionRef.current = inspection
   const documentIdentity = `${state.workspace.rootPath}\u0000${state.workspace.mainFilePath}`
   const successfulRevision = state.preview.snapshot.sourceRevision
+  const activeCompileRevision = createEditorCompileWorkspace(state).sourceRevision
+  const canonicalRevision = state.workspace.sourceRevision
   const canInspect = enabled && Boolean(documentIntelligence) &&
     state.preview.kind === 'typst' && Boolean(state.workspace.mainFilePath) &&
-    successfulRevision === state.workspace.sourceRevision &&
+    successfulRevision === activeCompileRevision &&
     state.compileStatus !== 'failed'
-  const workspace = useMemo(
-    () => canInspect ? createWorkspaceProviderInput(state.workspace) : null,
-    [canInspect, state.workspace]
-  )
-
+  const thumbnails = useSlidesThumbnailPages({
+    enabled: enabled && state.preview.kind === 'typst',
+    pageInfos: navigation.pages,
+    state,
+    structuralRefreshAfterRevision: structuralThumbnailRefreshAfterRevision
+  })
   useEffect(() => {
     requestRef.current += 1
     setInspection(null)
+    inspectionRevisionRef.current = null
     setIssue(null)
     setStage(enabled ? 'loading' : 'idle')
     actionRequestRef.current += 1
     actionBusyRef.current = false
     setBusy(false)
-    constructorRequestRef.current += 1
+    constructorGenerationRef.current += 1
     constructorCacheRef.current.clear()
-    setConstructors({ stage: 'idle', items: [] })
+    pendingConstructorRequestsRef.current.clear()
+    setConstructors({ stage: 'idle', items: [], afterLogicalSlideIndex: undefined })
+    constructorPreanalysisKeyRef.current = null
+    setStructuralThumbnailRefreshAfterRevision(null)
   }, [documentIdentity, enabled])
 
   useEffect(() => {
-    constructorRequestRef.current += 1
+    constructorGenerationRef.current += 1
     constructorCacheRef.current.clear()
-    setConstructors({ stage: 'idle', items: [] })
+    pendingConstructorRequestsRef.current.clear()
+    setConstructors({ stage: 'idle', items: [], afterLogicalSlideIndex: undefined })
   }, [documentIdentity, state.workspace.sourceRevision])
 
   useEffect(() => {
-    if (!canInspect || !documentIntelligence || !workspace) return
     const requestId = ++requestRef.current
+    if (!canInspect || !documentIntelligence) {
+      if (enabled && inspectionRef.current) {
+        inspectionRevisionRef.current = null
+        setStage('loading')
+      }
+      return
+    }
+    inspectionRevisionRef.current = null
     setStage('loading')
     setIssue(null)
-    void documentIntelligence.inspectSlideDeck({
-      workspace,
-      filePath: state.workspace.mainFilePath
-    }).then((nextInspection) => {
-      if (requestRef.current !== requestId) return
-      setInspection(nextInspection)
-      setStage('ready')
-    }).catch((error) => {
-      if (requestRef.current !== requestId) return
-      setIssue(error instanceof Error ? error.message : String(error))
-      setStage('error')
-    })
+    const delay = inspectionRef.current ? slidesInspectionEditDebounceMs : 0
+    const timer = window.setTimeout(() => {
+      const workspace = createWorkspaceProviderInput(state.workspace)
+      void documentIntelligence.inspectSlideDeck({
+        workspace,
+        filePath: state.workspace.mainFilePath
+      }).then((nextInspection) => {
+        if (requestRef.current !== requestId) return
+        setInspection(nextInspection)
+        inspectionRevisionRef.current = canonicalRevision
+        setStage('ready')
+      }).catch((error) => {
+        if (requestRef.current !== requestId) return
+        setIssue(error instanceof Error ? error.message : String(error))
+        setStage('error')
+      })
+    }, delay)
+    return () => window.clearTimeout(timer)
   }, [
     canInspect,
+    canonicalRevision,
     documentIntelligence,
+    enabled,
     state.workspace.mainFilePath,
+    state.workspace,
     successfulRevision,
-    workspace
   ])
 
   const applyAction = useCallback(async (action: SlideEditAction): Promise<boolean> => {
@@ -177,6 +227,26 @@ export function useSlidesWorkspace({
         setIssue('The slide edit did not compile, so the document was left unchanged.')
         return false
       }
+      if (action.kind === 'insertSubslide') {
+        const before = inspectionRef.current
+        const candidateInspection = before &&
+          inspectionRevisionRef.current === sourceRevision
+          ? await documentIntelligence.inspectSlideDeck({
+              workspace: candidate.workspace,
+              filePath
+            }).catch(() => null)
+          : null
+        if (!candidateInspection || !before || !isSingleSubslideAddition({
+          before,
+          after: candidateInspection,
+          logicalSlideIndex: action.logicalSlideIndex
+        })) {
+          setIssue(
+            'The animation edit did not add exactly one subslide, so the document was left unchanged.'
+          )
+          return false
+        }
+      }
       const latest = stateRef.current
       if (
         latest.workspace.sourceRevision !== sourceRevision ||
@@ -190,7 +260,11 @@ export function useSlidesWorkspace({
         plan,
         usePlaceholderAnchor: true
       })
-      return result?.status === 'applied'
+      const applied = result?.status === 'applied'
+      if (applied && isStructuralSlideAction(action)) {
+        setStructuralThumbnailRefreshAfterRevision(sourceRevision)
+      }
+      return applied
     } catch (error) {
       setIssue(error instanceof Error ? error.message : String(error))
       return false
@@ -211,51 +285,129 @@ export function useSlidesWorkspace({
     const source = captured.workspace.files[filePath]?.contents
     if (!filePath || source === undefined || captured.compileStatus === 'failed') return
     const sourceRevision = captured.workspace.sourceRevision
-    if (captured.preview.snapshot.sourceRevision !== sourceRevision) return
+    if (
+      captured.preview.snapshot.sourceRevision !==
+      createEditorCompileWorkspace(captured).sourceRevision
+    ) return
     const cacheKey = `${documentIdentity}\u0000${sourceRevision}\u0000${afterLogicalSlideIndex ?? -1}`
     const cached = constructorCacheRef.current.get(cacheKey)
     if (cached) {
-      setConstructors({ stage: 'ready', items: cached })
+      setConstructors({
+        stage: 'ready',
+        items: cached.items,
+        afterLogicalSlideIndex
+      })
       return
     }
-    if (pendingConstructorRequestRef.current?.cacheKey === cacheKey) return
-    const requestId = ++constructorRequestRef.current
-    pendingConstructorRequestRef.current = { cacheKey, requestId }
+    const pending = pendingConstructorRequestsRef.current.get(cacheKey)
+    if (pending) {
+      setConstructors({
+        stage: 'loading',
+        items: [],
+        afterLogicalSlideIndex
+      })
+      return
+    }
+    const generation = constructorGenerationRef.current
+    const request: PendingSlideConstructorRequest = { token: Symbol(cacheKey) }
+    pendingConstructorRequestsRef.current.set(cacheKey, request)
     const capturedWorkspace = createWorkspaceProviderInput(captured.workspace)
-    setConstructors({ stage: 'loading', items: [] })
-    void requestSlideConstructorCandidates({
+    setConstructors({ stage: 'loading', items: [], afterLogicalSlideIndex })
+    const isCurrentRequest = (): boolean =>
+      constructorGenerationRef.current === generation &&
+      pendingConstructorRequestsRef.current.get(cacheKey)?.token === request.token
+    const discovery = requestSlideConstructorCandidates({
       session: languageServiceSession,
       workspace: capturedWorkspace
-    }).then((candidates) => documentIntelligence.discoverSlideConstructors({
-      workspace: capturedWorkspace,
-      filePath,
-      candidates,
-      afterLogicalSlideIndex
-    })).then((items) => {
+    }).then((candidates) => {
+      if (!isCurrentRequest()) return null
+      return documentIntelligence.discoverSlideConstructors({
+        workspace: capturedWorkspace,
+        filePath,
+        candidates,
+        afterLogicalSlideIndex
+      })
+    })
+    void withSlidesConstructorDiscoveryTimeout(discovery).then((result) => {
+      if (!result || !isCurrentRequest()) return
       const latest = stateRef.current
       if (
-        constructorRequestRef.current !== requestId ||
         latest.workspace.sourceRevision !== sourceRevision ||
         latest.workspace.mainFilePath !== filePath ||
         latest.workspace.files[filePath]?.contents !== source
       ) return
-      constructorCacheRef.current.set(cacheKey, items)
-      setConstructors({ stage: 'ready', items })
+      const entry: SlideConstructorCacheEntry = {
+        items: result
+      }
+      constructorCacheRef.current.set(cacheKey, entry)
+      setConstructors((current) => current.afterLogicalSlideIndex === afterLogicalSlideIndex
+        ? {
+            stage: 'ready',
+            items: entry.items,
+            afterLogicalSlideIndex
+          }
+        : current)
     }).catch(() => {
-      if (constructorRequestRef.current !== requestId) return
-      setConstructors({ stage: 'error', items: [] })
+      if (!isCurrentRequest()) return
+      setConstructors((current) => current.afterLogicalSlideIndex === afterLogicalSlideIndex
+        ? {
+            stage: 'error',
+            items: [],
+            afterLogicalSlideIndex
+          }
+        : current)
     }).finally(() => {
-      if (pendingConstructorRequestRef.current?.requestId === requestId) {
-        pendingConstructorRequestRef.current = null
+      if (pendingConstructorRequestsRef.current.get(cacheKey)?.token === request.token) {
+        pendingConstructorRequestsRef.current.delete(cacheKey)
       }
     })
   }, [documentIdentity, documentIntelligence, inspection?.kind, languageServiceSession])
+
+  useEffect(() => {
+    if (
+      !enabled ||
+      stage !== 'ready' ||
+      !inspection ||
+      inspection.kind === 'generic' ||
+      !languageServiceSession
+    ) return
+    const preanalysisKey = documentIdentity
+    if (constructorPreanalysisKeyRef.current === preanalysisKey) return
+    constructorPreanalysisKeyRef.current = preanalysisKey
+    const afterLogicalSlideIndex = inspection.logicalSlides[
+      inspection.logicalSlides.length - 1
+    ]?.logicalSlideIndex ?? null
+    discoverConstructors(afterLogicalSlideIndex)
+  }, [
+    discoverConstructors,
+    documentIdentity,
+    enabled,
+    inspection,
+    languageServiceSession,
+    stage,
+  ])
   const actions = useMemo<SlidesWorkspaceActions | undefined>(() => {
     if (!documentIntelligence || !sourceCommands || inspection?.kind === 'generic') {
       return undefined
     }
     return {
       discoverConstructors,
+      copySource: (logicalSlideIndex) => {
+        const captured = stateRef.current
+        const filePath = captured.workspace.mainFilePath
+        const source = captured.workspace.files[filePath]?.contents
+        const currentInspection = inspectionRef.current
+        if (
+          !filePath || source === undefined || !currentInspection ||
+          inspectionRevisionRef.current !== captured.workspace.sourceRevision
+        ) return null
+        const range = currentInspection.logicalSlides[logicalSlideIndex]?.range
+        if (
+          !range || range.filePath !== filePath || range.start.offset < 0 ||
+          range.end.offset < range.start.offset || range.end.offset > source.length
+        ) return null
+        return source.slice(range.start.offset, range.end.offset)
+      },
       insert: (kind, afterLogicalSlideIndex) => {
         void applyAction({ kind: 'insert', insertionKind: kind, afterLogicalSlideIndex })
       },
@@ -265,6 +417,9 @@ export function useSlidesWorkspace({
           constructor,
           afterLogicalSlideIndex
         })
+      },
+      addSubslide: (logicalSlideIndex) => {
+        void applyAction({ kind: 'insertSubslide', logicalSlideIndex })
       },
       duplicate: (logicalSlideIndex) => {
         void applyAction({ kind: 'duplicate', logicalSlideIndex })
@@ -295,6 +450,20 @@ export function useSlidesWorkspace({
     issue,
     busy,
     constructors,
+    thumbnails,
     ...(actions ? { actions } : {})
   }
+}
+
+function isStructuralSlideAction(action: SlideEditAction): boolean {
+  return action.kind !== 'setSpeakerNote'
+}
+
+function withSlidesConstructorDiscoveryTimeout<T>(promise: Promise<T>): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timeout = window.setTimeout(() => {
+      reject(new Error('Slide constructor discovery timed out'))
+    }, slidesConstructorDiscoveryTimeoutMs)
+    promise.then(resolve, reject).finally(() => window.clearTimeout(timeout))
+  })
 }

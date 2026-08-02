@@ -33,6 +33,26 @@ pub(crate) fn document_paragraph_range_for_node(node: &LinkedNode<'_>) -> Option
         end += 1;
     }
 
+    let mut starts_after_statement = false;
+    while start < end
+        && children[start].kind() == SyntaxKind::Space
+        && start > 0
+        && children[start - 1].kind().is_stmt()
+    {
+        starts_after_statement = true;
+        start += 1;
+    }
+    let ends_before_statement = end < children.len() && children[end].kind().is_stmt();
+    while start < end
+        && children[end - 1].kind() == SyntaxKind::Space
+        && (starts_after_statement || ends_before_statement)
+    {
+        end -= 1;
+    }
+    if start == end {
+        return None;
+    }
+
     Some(children[start].range().start..children[end - 1].range().end)
 }
 
@@ -45,6 +65,7 @@ pub(crate) fn is_document_content_markup(node: &LinkedNode<'_>) -> bool {
 
 fn is_paragraph_boundary(kind: SyntaxKind) -> bool {
     kind == SyntaxKind::Parbreak
+        || kind.is_stmt()
         || matches!(
             kind,
             SyntaxKind::Heading
@@ -73,6 +94,20 @@ mod tests {
         let range = document_paragraph_range_for_node(&leaf).unwrap();
 
         assert_eq!(&text[range], "First source line\ncontinues here");
+    }
+
+    #[test]
+    fn starts_plain_text_after_top_level_code_statements() {
+        let text =
+            "#set page(width: 260pt)\n#set text(size: 14pt)\n中文段落 English mixed words.\n";
+        let source = Source::detached(text);
+        let root = LinkedNode::new(source.root());
+        let caret = text.find("English").unwrap();
+        let leaf = root.leaf_at(caret, Side::After).unwrap();
+
+        let range = document_paragraph_range_for_node(&leaf).unwrap();
+
+        assert_eq!(&text[range], "中文段落 English mixed words.");
     }
 
     #[test]

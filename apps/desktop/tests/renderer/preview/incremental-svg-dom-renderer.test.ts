@@ -72,6 +72,7 @@ describe('incremental SVG DOM renderer', () => {
     for (const sidecar of sidecars.splice(0)) {
       sidecar.dispose()
     }
+    vi.restoreAllMocks()
   })
 
   test('merges real Tinymist frames and patches existing SVG DOM with typst.ts patchRoot', async () => {

@@ -22,6 +22,17 @@ import {
   scopeTypstSvgStyles,
   typstSvgStyleScopeClass
 } from './typst-svg-style-scope'
+import {
+  encodeIncrementalSvgThumbnail,
+  renderIncrementalSvgThumbnailToCanvas,
+  type IncrementalSvgThumbnailPage,
+  type IncrementalSvgThumbnailRequest
+} from './incremental-svg-thumbnail-renderer'
+
+export type {
+  IncrementalSvgThumbnailPage,
+  IncrementalSvgThumbnailRequest
+} from './incremental-svg-thumbnail-renderer'
 
 const frameSeparator = ','.charCodeAt(0)
 const fullRenderWindow = {
@@ -98,6 +109,9 @@ export interface IncrementalSvgDomRenderer {
   renderWindow(
     renderWindow?: IncrementalSvgRenderWindow
   ): Promise<IncrementalSvgDomRenderResult>
+  renderThumbnailPage(
+    request: IncrementalSvgThumbnailRequest
+  ): Promise<IncrementalSvgThumbnailPage | null>
   dispose(options?: IncrementalSvgDomRendererDisposeOptions): void
 }
 
@@ -347,6 +361,29 @@ export async function createIncrementalSvgDomRenderer({
           lastFrameKind,
           readIncrementalSvgDocumentLayout(session)
         )
+      })
+    },
+
+    async renderThumbnailPage({ sourceRevision, pageIndex, pixelPerPt }) {
+      const rendered = await enqueueRendererOperation(async () => {
+        if (
+          disposed || !session || !initialized ||
+          lastSourceRevision !== sourceRevision || !Number.isInteger(pageIndex) ||
+          pageIndex < 0 || !Number.isFinite(pixelPerPt) || pixelPerPt <= 0
+        ) return null
+
+        return renderIncrementalSvgThumbnailToCanvas({
+          pageIndex,
+          pixelPerPt,
+          renderer: typstRenderer,
+          session
+        })
+      })
+      if (!rendered) return null
+      return encodeIncrementalSvgThumbnail({
+        pageIndex,
+        prepared: rendered,
+        sourceRevision
       })
     },
 

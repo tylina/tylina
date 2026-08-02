@@ -9,7 +9,11 @@ import {
   createInitialEditorState,
   type EditorState
 } from '../../../src/renderer/src/editor/state'
-import { useSlidesWorkspace } from '../../../src/renderer/src/document/slides-workspace'
+import {
+  slidesConstructorDiscoveryTimeoutMs,
+  slidesInspectionEditDebounceMs,
+  useSlidesWorkspace
+} from '../../../src/renderer/src/document/slides-workspace'
 import type { SourceEditorLanguageServiceSession } from '../../../src/renderer/src/source-editor/language-service/session'
 import { createDeferred } from '../test-support/deferred'
 
@@ -24,9 +28,29 @@ afterEach(() => {
   container?.remove()
   root = null
   container = null
+  vi.useRealTimers()
 })
 
 describe('Slides workspace orchestration', () => {
+  test('starts semantic constructor discovery when deck inspection settles', async () => {
+    const requestEphemeralCompletion = vi.fn(async () => ({ items: [] }))
+    const discoverSlideConstructors = vi.fn(async () => [])
+    const harness = createHarness({
+      discoverSlideConstructors,
+      inspectSlideDeck: vi.fn(async () => twoSlideInspection()),
+      requestEphemeralCompletion
+    })
+
+    await harness.render(createRenderedState())
+
+    await vi.waitFor(() => expect(requestEphemeralCompletion).toHaveBeenCalledOnce())
+    await vi.waitFor(() => expect(discoverSlideConstructors).toHaveBeenCalledOnce())
+    expect(discoverSlideConstructors).toHaveBeenCalledWith(expect.objectContaining({
+      afterLogicalSlideIndex: 1
+    }))
+    expect(harness.stage()).toBe('ready')
+  })
+
   test('shares one in-flight constructor discovery and reuses its revision cache', async () => {
     const completion = createDeferred<unknown>()
     const requestEphemeralCompletion = vi.fn(() => completion.promise)
@@ -42,7 +66,12 @@ describe('Slides workspace orchestration', () => {
 
     await act(async () => {
       completion.resolve({
-        items: [{ label: 'canvas', kind: 3, insertTextFormat: 2, insertText: 'canvas(${1:})' }]
+        items: [{
+          label: 'canvas-slide',
+          kind: 3,
+          insertTextFormat: 2,
+          insertText: 'canvas-slide(${1:})'
+        }]
       })
       await completion.promise
     })
@@ -52,6 +81,81 @@ describe('Slides workspace orchestration', () => {
     await act(async () => harness.discoverButton().click())
     expect(requestEphemeralCompletion).toHaveBeenCalledOnce()
     expect(discoverSlideConstructors).toHaveBeenCalledOnce()
+  })
+
+  test('keeps constructor discoveries for different insertion points independent', async () => {
+    const firstCompletion = createDeferred<unknown>()
+    const secondCompletion = createDeferred<unknown>()
+    const requestEphemeralCompletion = vi.fn()
+      .mockReturnValueOnce(firstCompletion.promise)
+      .mockReturnValueOnce(secondCompletion.promise)
+    const discoverSlideConstructors = vi.fn(async ({ afterLogicalSlideIndex }) => [{
+      label: `slide-after-${afterLogicalSlideIndex}`,
+      source: '#slide()',
+      selectionStartOffset: '#slide('.length,
+      selectionEndOffset: '#slide('.length
+    }])
+    const harness = createHarness({
+      discoverSlideConstructors,
+      requestEphemeralCompletion
+    })
+    await harness.render(createRenderedState())
+    await vi.waitFor(() => expect(requestEphemeralCompletion).toHaveBeenCalledOnce())
+
+    await act(async () => harness.discoverAfterButton().click())
+    expect(requestEphemeralCompletion).toHaveBeenCalledTimes(2)
+
+    await act(async () => {
+      secondCompletion.resolve({ items: [] })
+      await secondCompletion.promise
+    })
+    await vi.waitFor(() => expect(harness.stage()).toBe('ready'))
+    expect(harness.constructorAfter()).toBe('1')
+    expect(harness.constructorLabels()).toBe('slide-after-1')
+
+    await act(async () => {
+      firstCompletion.resolve({ items: [] })
+      await firstCompletion.promise
+    })
+    await vi.waitFor(() => expect(discoverSlideConstructors).toHaveBeenCalledTimes(2))
+    expect(harness.constructorAfter()).toBe('1')
+    expect(harness.constructorLabels()).toBe('slide-after-1')
+
+    await act(async () => harness.discoverButton().click())
+    expect(requestEphemeralCompletion).toHaveBeenCalledTimes(2)
+    expect(harness.constructorAfter()).toBe('0')
+    expect(harness.constructorLabels()).toBe('slide-after-0')
+  })
+
+  test('times out constructor discovery and ignores its late result', async () => {
+    vi.useFakeTimers()
+    const completion = createDeferred<unknown>()
+    const requestEphemeralCompletion = vi.fn(() => completion.promise)
+    const discoverSlideConstructors = vi.fn(async () => [{
+      label: 'late-slide',
+      source: '#late-slide()',
+      selectionStartOffset: '#late-slide('.length,
+      selectionEndOffset: '#late-slide('.length
+    }])
+    const harness = createHarness({
+      discoverSlideConstructors,
+      requestEphemeralCompletion
+    })
+    await harness.render(createRenderedState())
+    await flushScheduledWork(0)
+    expect(harness.stage()).toBe('loading')
+
+    await flushScheduledWork(slidesConstructorDiscoveryTimeoutMs)
+    expect(harness.stage()).toBe('error')
+
+    await act(async () => {
+      completion.resolve({ items: [] })
+      await completion.promise
+      await Promise.resolve()
+    })
+    expect(discoverSlideConstructors).not.toHaveBeenCalled()
+    expect(harness.stage()).toBe('error')
+    expect(harness.constructorLabels()).toBe('')
   })
 
   test('does not reinspect the deck for unrelated editor-state changes', async () => {
@@ -66,15 +170,149 @@ describe('Slides workspace orchestration', () => {
 
     expect(inspectSlideDeck).toHaveBeenCalledOnce()
   })
+
+  test('coalesces successful edit revisions before reinspecting the deck', async () => {
+    vi.useFakeTimers()
+    const inspectSlideDeck = vi.fn(async () => slideInspection())
+    const harness = createHarness({ inspectSlideDeck })
+    let state = createRenderedState()
+    await harness.render(state)
+    await flushScheduledWork(0)
+    expect(inspectSlideDeck).toHaveBeenCalledOnce()
+
+    for (let revision = 2; revision <= 5; revision += 1) {
+      state = createSuccessfulEditState(state, revision)
+      await harness.render(state)
+      await flushScheduledWork(slidesInspectionEditDebounceMs - 1)
+    }
+    expect(inspectSlideDeck).toHaveBeenCalledOnce()
+
+    await flushScheduledWork(1)
+    expect(inspectSlideDeck).toHaveBeenCalledTimes(2)
+  })
+
+  test('preanalyzes constructors once per Slides Mode document identity', async () => {
+    vi.useFakeTimers()
+    const inspectSlideDeck = vi.fn(async () => slideInspection())
+    const requestEphemeralCompletion = vi.fn(async () => ({ items: [] }))
+    const discoverSlideConstructors = vi.fn(async () => [])
+    const harness = createHarness({
+      discoverSlideConstructors,
+      inspectSlideDeck,
+      requestEphemeralCompletion
+    })
+    const rendered = createRenderedState()
+    await harness.render(rendered)
+    await flushScheduledWork(0)
+    expect(requestEphemeralCompletion).toHaveBeenCalledOnce()
+    expect(discoverSlideConstructors).toHaveBeenCalledOnce()
+
+    await harness.render(createSuccessfulEditState(rendered, 2))
+    await flushScheduledWork(slidesInspectionEditDebounceMs)
+    expect(inspectSlideDeck).toHaveBeenCalledTimes(2)
+    expect(requestEphemeralCompletion).toHaveBeenCalledOnce()
+    expect(discoverSlideConstructors).toHaveBeenCalledOnce()
+  })
+
+  test('keeps canonical slide ownership ready under a successful anchor preview', async () => {
+    vi.useFakeTimers()
+    const inspectSlideDeck = vi.fn(async () => slideInspection())
+    const harness = createHarness({ inspectSlideDeck })
+    const rendered = createRenderedState()
+    await harness.render(rendered)
+    await flushScheduledWork(0)
+    expect(harness.workspaceStage()).toBe('ready')
+
+    const canonical = createSuccessfulEditState(rendered, 2)
+    const selectedSourceRange = slideInspection().logicalSlides[0].range
+    const projected: EditorState = {
+      ...canonical,
+      documentAnchor: {
+        kind: 'document-anchor-preview',
+        selectedSourceRange,
+        anchorSource: canonical.workspace.files[canonical.workspace.mainFilePath]!.contents
+      },
+      preview: {
+        ...canonical.preview,
+        snapshot: {
+          ...canonical.preview.snapshot,
+          sourceRevision: canonical.workspace.sourceRevision + 1
+        }
+      }
+    }
+    await harness.render(projected)
+    await flushScheduledWork(slidesInspectionEditDebounceMs)
+
+    expect(inspectSlideDeck).toHaveBeenCalledTimes(2)
+    expect(harness.workspaceStage()).toBe('ready')
+    await act(async () => harness.copyButton().click())
+    expect(harness.copyButton().dataset.source).toBe('= Section\n== Slide')
+  })
+
+  test('copies only the provider-owned source from the matching successful revision', async () => {
+    const harness = createHarness({})
+    const rendered = createRenderedState()
+    await harness.render(rendered)
+    await vi.waitFor(() => expect(harness.workspaceStage()).toBe('ready'))
+
+    await act(async () => harness.copyButton().click())
+    expect(harness.copyButton().dataset.source).toBe('= Section\n== Slide')
+
+    await harness.render({
+      ...rendered,
+      workspace: {
+        ...rendered.workspace,
+        sourceRevision: rendered.workspace.sourceRevision + 1
+      }
+    })
+    await act(async () => harness.copyButton().click())
+    expect(harness.copyButton().dataset.source).toBe('')
+  })
+
+  test('applies an animation action only after the compiled deck gains one subslide', async () => {
+    const applySourceCommandPlanAtCapturedRange = vi.fn(() => ({ status: 'applied' }))
+    const prepareSlideEdit = vi.fn(async () => ({
+      edits: [{
+        startOffset: 19,
+        endOffset: 19,
+        replacement: '\n#pause\n\nWrite here'
+      }],
+      selectionStartOffset: 28,
+      selectionEndOffset: 38
+    }))
+    const inspectSlideDeck = vi.fn(async ({ workspace }) => {
+      const source = workspace.files['/untitled/main.typ']?.contents ?? ''
+      return source.includes('#pause') ? slideInspection(2) : slideInspection()
+    })
+    const harness = createHarness({
+      applySourceCommandPlanAtCapturedRange,
+      inspectSlideDeck,
+      prepareSlideEdit
+    })
+    await harness.render(createRenderedState())
+    await vi.waitFor(() => expect(harness.workspaceStage()).toBe('ready'))
+
+    await act(async () => harness.addSubslideButton().click())
+
+    expect(prepareSlideEdit).toHaveBeenCalledWith(expect.objectContaining({
+      action: { kind: 'insertSubslide', logicalSlideIndex: 0 }
+    }))
+    expect(inspectSlideDeck).toHaveBeenCalledTimes(2)
+    expect(applySourceCommandPlanAtCapturedRange).toHaveBeenCalledOnce()
+  })
 })
 
 function createHarness({
+  applySourceCommandPlanAtCapturedRange = vi.fn(() => ({ status: 'applied' })),
   discoverSlideConstructors = vi.fn(async () => []),
   inspectSlideDeck = vi.fn(async () => slideInspection()),
+  prepareSlideEdit = vi.fn(async () => null),
   requestEphemeralCompletion = vi.fn(async () => ({ items: [] }))
 }: {
+  applySourceCommandPlanAtCapturedRange?: ReturnType<typeof vi.fn>
   discoverSlideConstructors?: ReturnType<typeof vi.fn>
   inspectSlideDeck?: ReturnType<typeof vi.fn>
+  prepareSlideEdit?: ReturnType<typeof vi.fn>
   requestEphemeralCompletion?: ReturnType<typeof vi.fn>
 }) {
   container = document.createElement('div')
@@ -83,13 +321,14 @@ function createHarness({
   const documentIntelligence = {
     discoverSlideConstructors,
     inspectSlideDeck,
-    prepareSlideEdit: vi.fn(async () => null),
+    prepareSlideEdit,
+    renderPngOverview: vi.fn(),
     validateWorkspace: vi.fn(async () => ({ valid: true, diagnostics: [] }))
   } as NonNullable<Parameters<typeof useSlidesWorkspace>[0]['documentIntelligence']>
   const languageServiceSession = {
     requestEphemeralCompletion
   } as unknown as SourceEditorLanguageServiceSession
-  const sourceCommands = {} as NonNullable<
+  const sourceCommands = { applySourceCommandPlanAtCapturedRange } as unknown as NonNullable<
     Parameters<typeof useSlidesWorkspace>[0]['sourceCommands']
   >
 
@@ -109,8 +348,26 @@ function createHarness({
     discoverButton(): HTMLButtonElement {
       return container!.querySelector<HTMLButtonElement>('[data-testid="discover"]')!
     },
+    discoverAfterButton(): HTMLButtonElement {
+      return container!.querySelector<HTMLButtonElement>('[data-testid="discover-after"]')!
+    },
+    copyButton(): HTMLButtonElement {
+      return container!.querySelector<HTMLButtonElement>('[data-testid="copy-source"]')!
+    },
+    addSubslideButton(): HTMLButtonElement {
+      return container!.querySelector<HTMLButtonElement>('[data-testid="add-subslide"]')!
+    },
+    workspaceStage(): string | null {
+      return container!.querySelector('[data-testid="workspace-stage"]')?.textContent ?? null
+    },
     stage(): string | null {
       return container!.querySelector('[data-testid="constructor-stage"]')?.textContent ?? null
+    },
+    constructorAfter(): string | null {
+      return container!.querySelector('[data-testid="constructor-after"]')?.textContent ?? null
+    },
+    constructorLabels(): string | null {
+      return container!.querySelector('[data-testid="constructor-labels"]')?.textContent ?? null
     }
   }
 }
@@ -149,7 +406,38 @@ function Harness({
       >
         Discover
       </button>
+      <button
+        data-testid="discover-after"
+        disabled={!model.actions}
+        onClick={() => model.actions?.discoverConstructors(1)}
+        type="button"
+      >
+        Discover after
+      </button>
       <output data-testid="constructor-stage">{model.constructors.stage}</output>
+      <output data-testid="constructor-after">
+        {model.constructors.afterLogicalSlideIndex}
+      </output>
+      <output data-testid="constructor-labels">
+        {model.constructors.items.map((item) => item.label).join(',')}
+      </output>
+      <output data-testid="workspace-stage">{model.stage}</output>
+      <button
+        data-testid="copy-source"
+        onClick={(event) => {
+          event.currentTarget.dataset.source = model.actions?.copySource(0) ?? ''
+        }}
+        type="button"
+      >
+        Copy source
+      </button>
+      <button
+        data-testid="add-subslide"
+        onClick={() => model.actions?.addSubslide(0)}
+        type="button"
+      >
+        Add animation step
+      </button>
     </>
   )
 }
@@ -163,14 +451,49 @@ function createRenderedState(): EditorState {
   }])
 }
 
-function slideInspection() {
+function createSuccessfulEditState(state: EditorState, sourceRevision: number): EditorState {
+  const filePath = state.workspace.mainFilePath
+  const sourceFile = state.workspace.files[filePath]!
+  return applyRenderedSvgPages({
+    ...state,
+    workspace: {
+      ...state.workspace,
+      sourceRevision,
+      files: {
+        ...state.workspace.files,
+        [filePath]: {
+          ...sourceFile,
+          contents: `${sourceFile.contents}\nEdit ${sourceRevision}`
+        }
+      }
+    }
+  }, state.preview.svgPages)
+}
+
+async function flushScheduledWork(durationMs: number): Promise<void> {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(durationMs)
+    await Promise.resolve()
+    await Promise.resolve()
+  })
+}
+
+function slideInspection(subslideCount = 1) {
+  const pages = Array.from({ length: subslideCount }, (_, pageIndex) => ({
+    pageIndex,
+    logicalSlideIndex: 0,
+    overlayIndex: pageIndex,
+    title: 'Slide'
+  }))
   return {
     kind: 'touying' as const,
-    pages: [{ pageIndex: 0, logicalSlideIndex: 0, overlayIndex: 0, title: 'Slide' }],
+    pages,
     logicalSlides: [{
       logicalSlideIndex: 0,
       firstPageIndex: 0,
-      lastPageIndex: 0,
+      lastPageIndex: pages.length - 1,
+      subslideCount,
+      canAddSubslide: true,
       outlineKind: 'slide' as const,
       title: 'Slide',
       range: {
@@ -181,5 +504,26 @@ function slideInspection() {
     }],
     insertions: ['section', 'heading', 'slide'] as const,
     supportsSpeakerNotes: true
+  }
+}
+
+function twoSlideInspection() {
+  const first = slideInspection()
+  return {
+    ...first,
+    pages: [
+      ...first.pages,
+      { pageIndex: 1, logicalSlideIndex: 1, overlayIndex: 0, title: 'Second slide' }
+    ],
+    logicalSlides: [
+      ...first.logicalSlides,
+      {
+        ...first.logicalSlides[0],
+        logicalSlideIndex: 1,
+        firstPageIndex: 1,
+        lastPageIndex: 1,
+        title: 'Second slide'
+      }
+    ]
   }
 }

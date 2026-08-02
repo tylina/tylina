@@ -61,6 +61,7 @@ pub fn discover_slide_constructors(
         .iter()
         .take(MAX_CONSTRUCTOR_CANDIDATES)
         .flat_map(normalize_slide_constructor_candidate)
+        .filter(|constructor| has_slide_constructor_suffix(&constructor.label))
         .filter(|constructor| seen_sources.insert(constructor.source.clone()))
         .collect::<Vec<_>>();
     let mut constructors = Vec::new();
@@ -74,8 +75,17 @@ pub fn discover_slide_constructors(
         after_logical_slide_index,
         &mut constructors,
     )?;
+    Ok(prefer_one_constructor_per_callee(constructors))
+}
 
-    Ok(constructors)
+fn prefer_one_constructor_per_callee(
+    constructors: Vec<SlideConstructorInsertion>,
+) -> Vec<SlideConstructorInsertion> {
+    let mut seen = BTreeSet::new();
+    constructors
+        .into_iter()
+        .filter(|constructor| seen.insert(constructor.label.clone()))
+        .collect()
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -107,12 +117,7 @@ fn probe_constructor_group(
     session.update_file(file_path, base_source.to_owned())?;
 
     if let Ok(Some(inspection)) = &inspection {
-        if constructors.len() == 1
-            && is_single_owned_slide_addition(
-                base_inspection,
-                inspection,
-                &probe.inserted[0].selection,
-            )
+        if constructors.len() == 1 && is_single_semantic_slide_addition(base_inspection, inspection)
         {
             accepted.push(constructors[0].clone());
             return Ok(());
@@ -402,32 +407,65 @@ fn byte_offset_at_utf16(source: &str, target: usize) -> Option<usize> {
     (utf16_offset == target).then_some(source.len())
 }
 
-fn is_single_owned_slide_addition(
+fn is_single_semantic_slide_addition(
     base: &SlideDeckInspection,
     candidate: &SlideDeckInspection,
-    selection: &Range<usize>,
 ) -> bool {
-    candidate.kind == base.kind
-        && candidate.logical_slides.len() == base.logical_slides.len() + 1
-        && candidate
-            .logical_slides
+    if candidate.kind != base.kind
+        || candidate.logical_slides.len() != base.logical_slides.len() + 1
+    {
+        return false;
+    }
+    (0..candidate.logical_slides.len()).any(|added_index| {
+        base.logical_slides
             .iter()
-            .filter(|slide| {
-                slide.range.as_ref().is_some_and(|range| {
-                    range.start.offset <= selection.start && selection.end <= range.end.offset
-                })
+            .enumerate()
+            .all(|(base_index, _)| {
+                let candidate_index = if base_index < added_index {
+                    base_index
+                } else {
+                    base_index + 1
+                };
+                logical_slides_are_equivalent(base, base_index, candidate, candidate_index)
             })
-            .count()
-            == 1
+    })
+}
+
+fn logical_slides_are_equivalent(
+    left: &SlideDeckInspection,
+    left_index: usize,
+    right: &SlideDeckInspection,
+    right_index: usize,
+) -> bool {
+    let Some(left_slide) = left.logical_slides.get(left_index) else {
+        return false;
+    };
+    let Some(right_slide) = right.logical_slides.get(right_index) else {
+        return false;
+    };
+    left_slide.outline_kind == right_slide.outline_kind
+        && left_slide.title == right_slide.title
+        && left_slide.subslide_count == right_slide.subslide_count
+        && logical_slide_notes(left, left_index) == logical_slide_notes(right, right_index)
+}
+
+fn logical_slide_notes(inspection: &SlideDeckInspection, logical_slide_index: usize) -> Vec<&str> {
+    inspection
+        .pages
+        .iter()
+        .filter(|page| page.logical_slide_index == logical_slide_index)
+        .filter_map(|page| page.speaker_note.as_deref())
+        .collect()
 }
 
 pub(super) fn validate_slide_constructor_insertion(
     constructor: &SlideConstructorInsertion,
 ) -> bool {
     if constructor.label.is_empty()
+        || !has_slide_constructor_suffix(&constructor.label)
         || constructor.label.len() > MAX_CONSTRUCTOR_LABEL_BYTES
         || constructor.source.len() > MAX_CONSTRUCTOR_INSERT_TEXT_BYTES
-        || constructor.selection_start_offset >= constructor.selection_end_offset
+        || constructor.selection_start_offset > constructor.selection_end_offset
         || constructor.selection_end_offset > constructor.source.len()
     {
         return false;
@@ -435,6 +473,10 @@ pub(super) fn validate_slide_constructor_insertion(
     let selection = constructor.selection_start_offset..constructor.selection_end_offset;
     validated_constructor_call(&constructor.source, &selection)
         .is_some_and(|label| label == constructor.label)
+}
+
+fn has_slide_constructor_suffix(label: &str) -> bool {
+    label.ends_with("slide")
 }
 
 fn normalize_slide_constructor_candidate(
@@ -452,6 +494,9 @@ fn normalize_slide_constructor_candidate(
         return Vec::new();
     };
     let mut constructors = Vec::new();
+    if let Some(constructor) = derive_zero_argument_constructor_probe(&candidate.insert_text) {
+        constructors.push(constructor);
+    }
     for placeholder in &expanded.placeholders {
         let source = format!("#{}", expanded.text);
         let selection = placeholder.start + 1..placeholder.end + 1;
@@ -469,6 +514,32 @@ fn normalize_slide_constructor_candidate(
         constructors.push(constructor);
     }
     constructors
+}
+
+fn derive_zero_argument_constructor_probe(snippet: &str) -> Option<SlideConstructorInsertion> {
+    let expanded = expand_lsp_snippet(snippet, "none")?;
+    let completion_source = format!("#{}", expanded.text);
+    let parsed = Source::detached(&completion_source);
+    let root = LinkedNode::new(parsed.root());
+    if contains_syntax_kind(&root, SyntaxKind::Error) {
+        return None;
+    }
+    let call_node = widest_function_call(&root)?;
+    let call = call_node.get().cast::<ast::FuncCall>()?;
+    let callee_node = call_node.find(call.callee().span())?;
+    let label = completion_source.get(callee_node.range())?.to_owned();
+    let source = format!("#{label}()");
+    if source.len() > MAX_CONSTRUCTOR_INSERT_TEXT_BYTES {
+        return None;
+    }
+    let caret = source.len().checked_sub(1)?;
+    (validated_constructor_call(&source, &(caret..caret)).as_deref() == Some(label.as_str()))
+        .then_some(SlideConstructorInsertion {
+            label,
+            source,
+            selection_start_offset: caret,
+            selection_end_offset: caret,
+        })
 }
 
 fn derive_content_constructor_probe(snippet: &str) -> Option<SlideConstructorInsertion> {
@@ -516,10 +587,13 @@ fn collect_function_calls<'a>(node: &LinkedNode<'a>, calls: &mut Vec<LinkedNode<
 }
 
 fn validated_constructor_call(source: &str, selection: &Range<usize>) -> Option<String> {
-    if selection.start >= selection.end
-        || selection.end > source.len()
-        || source.get(selection.clone()) != Some(BODY_PLACEHOLDER)
-    {
+    if selection.start > selection.end || selection.end > source.len() {
+        return None;
+    }
+    if selection.is_empty() {
+        return validated_zero_argument_constructor_call(source, selection.start);
+    }
+    if source.get(selection.clone()) != Some(BODY_PLACEHOLDER) {
         return None;
     }
     let parsed = Source::detached(source);
@@ -535,6 +609,27 @@ fn validated_constructor_call(source: &str, selection: &Range<usize>) -> Option<
     let call = call_node.get().cast::<ast::FuncCall>()?;
     let callee_node = call_node.find(call.callee().span())?;
     source.get(callee_node.range()).map(str::to_owned)
+}
+
+fn validated_zero_argument_constructor_call(source: &str, caret: usize) -> Option<String> {
+    let parsed = Source::detached(source);
+    let root = LinkedNode::new(parsed.root());
+    if contains_syntax_kind(&root, SyntaxKind::Error) {
+        return None;
+    }
+    let mut calls = Vec::new();
+    collect_function_calls(&root, &mut calls);
+    let [call_node] = calls.as_slice() else {
+        return None;
+    };
+    let call = call_node.get().cast::<ast::FuncCall>()?;
+    if call.args().items().next().is_some() {
+        return None;
+    }
+    let callee_node = call_node.find(call.callee().span())?;
+    let label = source.get(callee_node.range())?.to_owned();
+    let expected = format!("#{label}()");
+    (source == expected && caret + 1 == source.len()).then_some(label)
 }
 
 fn collect_constructor_calls<'a>(

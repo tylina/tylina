@@ -4,7 +4,9 @@ import {
   TINYMIST_SEMANTIC_TOKEN_MODIFIERS,
   TINYMIST_SEMANTIC_TOKEN_TYPES,
   applySemanticTokenDeltaResponse,
-  createMonacoSemanticTokens
+  captureSemanticTokensModelSnapshot,
+  createMonacoSemanticTokens,
+  isSemanticTokensModelSnapshotCurrent
 } from '../../../src/renderer/src/source-editor/semantic-tokens'
 
 describe('source editor semantic tokens', () => {
@@ -42,6 +44,32 @@ describe('source editor semantic tokens', () => {
       'static',
       'defaultLibrary'
     ])
+  })
+
+  test('rejects a semantic-token response after its Monaco model is disposed', () => {
+    let disposed = false
+    let versionId = 1
+    const model = {
+      getValue: () => {
+        if (disposed) throw new Error('Model is disposed')
+        return '= Slide'
+      },
+      getVersionId: () => {
+        if (disposed) throw new Error('Model is disposed')
+        return versionId
+      },
+      isDisposed: () => disposed
+    }
+
+    const snapshot = captureSemanticTokensModelSnapshot(model)
+    expect(snapshot).toEqual({ source: '= Slide', versionId: 1 })
+
+    disposed = true
+    expect(isSemanticTokensModelSnapshotCurrent(model, snapshot!)).toBe(false)
+
+    disposed = false
+    versionId = 2
+    expect(isSemanticTokensModelSnapshotCurrent(model, snapshot!)).toBe(false)
   })
 
   test('maps LSP semantic tokens to Monaco Uint32Array tokens without inventing data', () => {

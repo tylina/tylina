@@ -1,12 +1,25 @@
 use std::ops::Range;
 
-use crate::{SourceCommandEdit, SourceCommandPlan, SourceMappingError};
+use typst::syntax::{LinkedNode, Source, SyntaxKind, ast, ast::AstNode};
+
+use crate::{
+    SourceCommandEdit, SourceCommandPlan, SourceMappingError,
+    document::source_without_attached_label_definitions,
+};
 
 use super::constructors::validate_slide_constructor_insertion;
 use super::{
     SlideConstructorInsertion, SlideDeckInspection, SlideDeckKind, SlideInsertionKind,
-    SlideMovePosition,
+    SlideLogicalInspection, SlideMovePosition, SlideOutlineKind,
 };
+
+const SUBSLIDE_PLACEHOLDER: &str = "Write here";
+
+#[derive(Debug, Clone, Copy)]
+enum SubslideInsertionTarget {
+    ContentBlock { offset: usize, empty: bool },
+    HeadingOwner { offset: usize },
+}
 
 pub(super) fn prepare_slide_insertion(
     source: &str,
@@ -45,6 +58,186 @@ pub(super) fn prepare_slide_custom_insertion(
         constructor.selection_start_offset..constructor.selection_end_offset,
         after_logical_slide_index,
     )
+}
+
+pub(super) fn can_add_subslide(
+    source: &str,
+    inspection: &SlideDeckInspection,
+    logical_slide_index: usize,
+) -> bool {
+    subslide_insertion_target(source, inspection, logical_slide_index).is_some()
+}
+
+pub(super) fn prepare_slide_subslide_insertion(
+    source: &str,
+    inspection: &SlideDeckInspection,
+    logical_slide_index: usize,
+) -> Result<Option<SourceCommandPlan>, SourceMappingError> {
+    let Some(target) = subslide_insertion_target(source, inspection, logical_slide_index) else {
+        return Ok(None);
+    };
+    let inserted = match inspection.kind {
+        SlideDeckKind::Touying => format!("#pause\n\n{SUBSLIDE_PLACEHOLDER}"),
+        SlideDeckKind::Polylux => format!("#show: later\n\n{SUBSLIDE_PLACEHOLDER}"),
+        SlideDeckKind::Generic => return Ok(None),
+    };
+    let (insertion_offset, prefix, suffix) = match target {
+        SubslideInsertionTarget::ContentBlock { offset, empty } => {
+            let prefix = if empty {
+                "\n"
+            } else {
+                source_insertion_prefix(source, offset)
+            };
+            (offset, prefix, "\n")
+        }
+        SubslideInsertionTarget::HeadingOwner { offset } => (
+            offset,
+            source_insertion_prefix(source, offset),
+            source_insertion_suffix(source, offset, &inserted),
+        ),
+    };
+    let replacement = format!("{prefix}{inserted}{suffix}");
+    let placeholder_start = inserted
+        .find(SUBSLIDE_PLACEHOLDER)
+        .expect("subslide template contains its placeholder");
+    let selection_start_offset = insertion_offset + prefix.len() + placeholder_start;
+    Ok(Some(SourceCommandPlan {
+        edits: vec![SourceCommandEdit {
+            start_offset: insertion_offset,
+            end_offset: insertion_offset,
+            replacement,
+        }],
+        selection_start_offset,
+        selection_end_offset: selection_start_offset + SUBSLIDE_PLACEHOLDER.len(),
+    }))
+}
+
+fn subslide_insertion_target(
+    source: &str,
+    inspection: &SlideDeckInspection,
+    logical_slide_index: usize,
+) -> Option<SubslideInsertionTarget> {
+    if inspection.kind == SlideDeckKind::Generic {
+        return None;
+    }
+    let slide = inspection.logical_slides.get(logical_slide_index)?;
+    let range = slide.range.as_ref()?;
+    let owner = range.start.offset..range.end.offset;
+    if owner.start >= owner.end || owner.end > source.len() {
+        return None;
+    }
+
+    let parsed = Source::detached(source);
+    let root = LinkedNode::new(parsed.root());
+    if let Some(target) = top_level_slide_call_content_target(&root, slide, &owner) {
+        return Some(target);
+    }
+    native_heading_slide_target(&root, slide, &owner)
+}
+
+fn top_level_slide_call_content_target(
+    root: &LinkedNode,
+    slide: &SlideLogicalInspection,
+    owner: &Range<usize>,
+) -> Option<SubslideInsertionTarget> {
+    if slide.outline_kind == SlideOutlineKind::Section {
+        return None;
+    }
+    let mut calls = Vec::new();
+    collect_owner_root_calls(root, owner, &mut calls);
+    let call_node = calls.into_iter().find(|node| {
+        node.range().start == owner.start
+            || node.prev_sibling().is_some_and(|marker| {
+                marker.kind() == SyntaxKind::Hash && marker.range().start == owner.start
+            })
+    })?;
+    call_content_target(&call_node, owner)
+}
+
+fn call_content_target(
+    call_node: &LinkedNode,
+    owner: &Range<usize>,
+) -> Option<SubslideInsertionTarget> {
+    let call = call_node.get().cast::<ast::FuncCall>()?;
+    let mut content_blocks = call.args().items().filter_map(|argument| match argument {
+        ast::Arg::Pos(ast::Expr::ContentBlock(block)) => Some(block),
+        ast::Arg::Pos(_) | ast::Arg::Named(_) | ast::Arg::Spread(_) => None,
+    });
+    let content = content_blocks.next()?;
+    if content_blocks.next().is_some() {
+        return None;
+    }
+    let content_node = call_node.find(content.span())?;
+    let content_range = content_node.range();
+    if content_node.kind() != SyntaxKind::ContentBlock
+        || content_range.len() < 2
+        || !contains_range(owner, &content_range)
+    {
+        return None;
+    }
+    let body_range = content_range.start + 1..content_range.end - 1;
+    Some(SubslideInsertionTarget::ContentBlock {
+        offset: body_range.end,
+        empty: body_range.is_empty(),
+    })
+}
+
+fn collect_owner_root_calls<'a>(
+    node: &LinkedNode<'a>,
+    owner: &Range<usize>,
+    calls: &mut Vec<LinkedNode<'a>>,
+) {
+    if node.kind() == SyntaxKind::FuncCall
+        && node.parent_kind() == Some(SyntaxKind::Markup)
+        && contains_range(owner, &node.range())
+    {
+        calls.push(node.clone());
+    }
+    for child in node.children() {
+        if child.range().end < owner.start || owner.end < child.range().start {
+            continue;
+        }
+        collect_owner_root_calls(&child, owner, calls);
+    }
+}
+
+fn native_heading_slide_target(
+    root: &LinkedNode,
+    slide: &SlideLogicalInspection,
+    owner: &Range<usize>,
+) -> Option<SubslideInsertionTarget> {
+    if slide.outline_kind != SlideOutlineKind::Slide {
+        return None;
+    }
+    let heading_node = root
+        .children()
+        .find(|node| node.kind() == SyntaxKind::Heading && node.range().start == owner.start)?;
+    let heading = heading_node.get().cast::<ast::Heading>()?;
+    if heading.depth().get() != 2 {
+        return None;
+    }
+
+    let significant_body = root
+        .children()
+        .filter(|node| {
+            node.range().start >= heading_node.range().end
+                && node.range().end <= owner.end
+                && !node.kind().is_trivia()
+        })
+        .collect::<Vec<_>>();
+    if let [hash, call] = significant_body.as_slice()
+        && hash.kind() == SyntaxKind::Hash
+        && call.kind() == SyntaxKind::FuncCall
+        && hash.range().end == call.range().start
+    {
+        return call_content_target(call, owner);
+    }
+
+    Some(SubslideInsertionTarget::HeadingOwner { offset: owner.end })
+}
+
+fn contains_range(container: &Range<usize>, range: &Range<usize>) -> bool {
+    container.start <= range.start && range.end <= container.end
 }
 
 fn prepare_insertion_source(
@@ -103,9 +296,12 @@ pub(super) fn prepare_slide_duplicate(
     else {
         return Ok(None);
     };
-    let Some(original) = source.get(range.start.offset..range.end.offset) else {
+    let owner_range = range.start.offset..range.end.offset;
+    if source.get(owner_range.clone()).is_none() {
         return Err(SourceMappingError::new("slide source range is invalid"));
-    };
+    }
+    let parsed = Source::detached(source);
+    let original = source_without_attached_label_definitions(&parsed, &owner_range)?;
     let prefix = source_insertion_prefix(source, range.end.offset);
     let replacement = format!("{prefix}{original}");
     let selection_start_offset = range.end.offset + prefix.len();

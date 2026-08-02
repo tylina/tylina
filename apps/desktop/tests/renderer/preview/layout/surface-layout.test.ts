@@ -51,7 +51,9 @@ describe('Typst preview layout CSS: surface layout', () => {
     expect(styles).not.toContain('.typstPage:not(:last-child)')
     expect(styles).not.toContain('margin-bottom: calc(100% * var(--typst-page-gap-width-ratio, 0));')
     expect(styles).not.toContain(".typstPage:not(:last-child)::after")
-    expect(styles).not.toContain('height: 8px;')
+    expect(styles).not.toMatch(
+      /\.typst(?:Page|Preview)[^{]*\{[^}]*height: 8px;/
+    )
     expect(styles).not.toContain('max-width: calc(100vw - 32px);')
     expect(styles).not.toContain('width: 100vw;')
     expect(styles).not.toContain('margin: 0 auto 12px;')

@@ -767,6 +767,9 @@ Selection ladder 使用 provider semantic ranges 扩大/缩小范围。
 → 完整 structure owner → active file」前进；不存在的层级直接跳过。
 同一 source line 还是多个 source line 只由 Typst `Markup` 与 `Parbreak` ownership 决定，
 不能把换行形状当作 paragraph 边界。
+Root `Markup` 中由 `SyntaxKind::is_stmt()` 确认的控制语句属于语义边界；
+它们与正文之间的 separator `Space` 不能被并入后续 paragraph。
+没有控制语句或外层 structure 的全文单段落，不能仅因文件末尾换行多出一个 ladder 层级。
 
 `ContentBlock` 的方括号、`Args`、delimiter token 和其它只增加不可见语法壳、
 却不增加独立可编辑语义或 rendered coverage 的 parser node，不得成为 ladder 层级。
@@ -1227,48 +1230,98 @@ Document preview 可以被动镜像 Source caret/range。镜像失败不阻塞 S
 
 Split 右侧 Document 获焦时，完整使用本文件规则。模式判断必须基于 active editing surface，而不是简单 `mode === 'document'`。
 
-Slides Mode 只把现有 Document view 限定为当前真实物理页。当前页仍使用同一 compiled mapping、target、input bridge、selection、Lens 与 pointer 状态机；
-不能改用图片、替代 DOM、可见文字匹配或页面特例。反馈首次出现或实际移动到另一页时切换页面；控制条改变页面而 source-backed feedback identity 未变化时保持用户选择的页面。
-正文键盘事件不得被控制条的 Presenter 风格快捷键接管。控制条获得焦点后，即使连续翻页抵达首尾边界也必须保持键盘控制权，反向翻页不能要求重新点击。
+Slides Mode 只把现有 Document view 限定为当前真实物理页。
+当前页仍使用同一 compiled mapping、target、input bridge、selection、Lens 与 pointer 状态机；
+不能改用图片、替代 DOM、可见文字匹配或页面特例。
+反馈首次出现或实际移动到另一页时切换页面；
+控制条改变页面而 source-backed feedback identity 未变化时保持用户选择的页面。
+正文键盘事件不得被控制条的 Presenter 风格快捷键接管。
+控制条获得焦点后，即使连续翻页抵达首尾边界也必须保持键盘控制权，
+反向翻页不能要求重新点击。
 
-Slides sidebar 与主区必须共享同一个 page controller。
-filmstrip 使用一个 sidebar-scoped observer 判断 viewport 邻域，
-只把邻域和 active page 的 SVG 字符串转换为 thumbnail URL；不能为每个缩略图建立独立 observer，
-不为长 deck 同时挂载全部页面 DOM，也不触发第二次编译。
+Slides filmstrip 是既有 Outline 工具在 Slides Mode 中的内容变体，
+与主区共享同一个 page controller；不能增加平行的 sidebar primary view。
+进入时暂存当前工具并激活 Outline，退出时恢复原工具状态。
+filmstrip 使用一个 sidebar-scoped observer 判断 viewport 邻域。
+renderer 从当前成功 incremental render session 按 physical page 直接生成 PNG；
+不能把完整 SVG 复制到每页、从 long image 裁切、挂载全部页面 DOM 或触发第二次编译。
+active page 与 viewport 邻域提出 demand；分辨率量化到 48/72/96/120 PPI，缓存最多保留 24 页。
+每页沿用真实 page size，因此同一文档允许混合宽高比，不能假定 deck 全部页面同尺寸。
+同一文档内已经取得的较高 PPI 不因细小侧栏 resize 降级或 cache miss。
+普通内容 revision 可以短暂 debounce；结构 edit 必须先同步更新卡片身份、顺序和宽高比，
+再从匹配的新成功 artifact 优先生成可见页 PNG。
+canonical edit 等待或编译失败时保留上一份成功缩略图；
+只有 document/revision identity 一致的页面结果可以替换它。
 filmstrip 是单选 listbox：active physical page 是唯一 tab stop，方向键移动页面和焦点；
 Touying 一级 Heading 由 compiled element 标为 section，filmstrip 只消费这个 provider role；
 不能检查源码行首或标题字符串。
 `Option/Alt + ↑/↓` 只请求 provider-backed logical-slide reorder；
 `⌘/Ctrl + D`、Delete/Backspace 分别请求 duplicate 与 delete，`Shift + F10` 打开当前页菜单。
+pointer drag 也只请求同一个 provider move；目标中线决定 before/after，
+filmstrip 边缘自动滚动只改变 viewport，不能在 dragover 中编辑 canonical source。
 菜单支持按可见标题键入定位。
 菜单关闭后焦点返回原缩略图或新建按钮，不能落到 Document body 或消失。
-Touying logical slide 以编译产物中的 `touying-new-slide` 边界分组，
-overflow physical pages 保持在同一组；
-Polylux overlay 使用 PDFPC logical slide metadata。标题和 source owner 来自真实 Heading 元素与
-provider coverage；普通 paged document 可以浏览，但不能因此获得未经证明的结构动作。
+列表末尾的新建按钮属于滚动内容，不占用固定底栏。
+它使用最后一个 provider-owned logical slide 作为 insertion index；
+右键「在此页后新建」使用所选 logical slide，不能复用当前 physical page 或 caret 的隐式位置。
+所有新建与右键菜单以实际触发点的 viewport rect 定位，并在 viewport 内夹紧或翻转；
+结构 insertion index 与视觉 anchor 分离，滚动不能把菜单送到默认角落。
+菜单必须脱离 Outline panel 的局部 stacking context，
+并把底部 sidebar tool dock 顶边作为可见区域下界；任何菜单项都不能被 dock 或 overflow 裁掉。
+Slides provider 明确区分 logical slide、subslide/overlay 与 physical PDF page 三层身份。
+Touying logical slide 以编译产物中的 `touying-new-slide` 边界分组；
+Polylux 优先使用 PDFPC logical-slide metadata。
+PDFPC `Overlay` 或 Touying subslide metadata 决定动画步骤；同一步自然溢出的后续 physical pages
+继承最近的 compiled overlay identity，不能因页数增加而伪造 subslide。
+PDFPC 缺失或不完整时不得报错：provider 按现有 compiled marker 降级；
+完全无 deck metadata 时仍可按 physical page 浏览，降级结果不能获得未经证明的结构动作。
+标题和 source owner 来自真实 Heading 元素与 provider coverage。
 
-custom slide constructor discovery 分两段：renderer 在隔离的同目录临时 LSP document 中请求函数 completion；
+custom slide constructor discovery 分两段：
+renderer 在隔离的同目录临时 LSP document 中请求函数 completion；
 provider 用 Typst AST 保留 completion 中的 content body 调用；
 对只提供参数调用的 function completion，AST 只提取 callee，再构造 content-body compile probe。
+custom constructor 的产品发现范围只包括 callee 名称以 `slide` 结尾的函数；
+后缀只缩小候选集合，不能证明该函数拥有 slide 语义。
 任何 probe 都必须再由私有 Tinymist session 真实编译。
-只有插入后恰好多出一个 logical slide，且 placeholder 的 compiled owner 唯一时，候选才进入菜单。
-候选按批次探测；编译诊断精确剔除其 source range 内的失败候选，compiled owner 批量淘汰普通内容函数，
-仅对仍无法证明的分组二分收敛。不能按函数名、`slide` 后缀、源码括号或 completion detail 猜测。
+只有插入后恰好多出一个 logical slide，且原有 logical slide 的 role、title、subslide 与 notes
+语义保持不变时，候选才进入菜单。
+新增 logical slide 可以包含任意数量的 subslides 与自然溢出 physical pages；
+构造器证明不能要求“只新增一张物理页”，也不能比较无关的 physical page count。
+候选按批次探测；编译诊断精确剔除其 source range 内的失败候选，
+compiled owner 批量淘汰普通内容函数，
+仅对仍无法证明的分组二分收敛。
+不能把 `slide` 后缀、源码括号或 completion detail 当成结构证明。
 临时 document、probe source 与 placeholder 不进入 workspace、history、Monaco、clipboard 或 user file。
 同一 document revision 与 insertion point 的 discovery 必须 single-flight；
 结果 cache 只活在当前 revision，revision 变化时清理，不能沿编辑历史无限累积。
+Slides inspection 就绪后立即预取 deck 末尾 insertion point 的 discovery；
+底部菜单复用这份在途请求或缓存，右键菜单为所选 insertion point 建立独立请求。
+请求最多等待 5 秒；超时、revision 变化或菜单切换位置后，迟到结果不能覆盖当前状态。
+菜单必须直接呈现 workspace 中与 insertion point 匹配的 discovery state，
+不能把 loading 与 items 复制进只在打开时初始化的局部快照。
 
-新建、复制、删除、重排和 speaker-note 修改必须先生成精确 `SourceCommandPlan`，
-再对候选 workspace 做真实编译。
+新建、复制、删除、重排、新增动画步骤和 speaker-note 修改，
+必须先生成精确 `SourceCommandPlan`，再对候选 workspace 做真实编译。
 验证失败时 canonical source、history 与 last-successful preview 都不改变。
 重排移动完整 logical-slide owner，包括唯一归属的 speaker note，
 并保留 owner 之间的原始源码间隙；
 一次只允许一个 slide structure action 在途，
 成功后作为一次 canonical history edit，可由 Undo 恢复。
+复制作用于完整 logical-slide owner，必须保留该页全部 subslides、自然溢出页语义与 notes；
+不能把复制当前 physical page 当作复制幻灯片。
+新增动画步骤是独立操作。provider 只在 AST 证明 implicit level-2 Heading owner，
+或唯一直接 content-body owner 时开放；callback closure、section、零参数 title slide、多 content body
+与歧义 owner 保持禁用。
+Touying 与 Polylux adapter 分别生成其原生 reveal boundary，renderer 编译并重新 inspection 候选；
+只有 logical slide 数量不变且目标 `subslideCount` 恰好增加一时才提交。
+新增 physical overflow page 但 subslide 数不变不满足此后验条件。
 speaker note 的显示文本来自 PDFPC metadata；
 可编辑 source range 只能来自唯一的 AST/provider owner，
 不能用 note 文本、`speaker-note` 名称或 bracket scan 回找。
 多 note 或其它歧义结构只读，并继续通过 Lens/Split 可达。
+当前页没有 note 时不挂载空白 note panel；底部控制条拥有独立的 create 与 visibility toggle。
+create 只在 provider 已证明当前 logical slide owner 时可用，并作为 compile-validated source plan 提交。
 未保存的单页 note draft 可以跨 physical-page navigation 保留；owner identity 改变时不能把旧 draft 套到新页。
 
 ## IME

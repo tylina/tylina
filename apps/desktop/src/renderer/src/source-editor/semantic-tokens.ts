@@ -57,6 +57,44 @@ export interface MonacoSemanticTokensOptions {
   source?: string
 }
 
+interface SemanticTokensTextModel {
+  getValue(): string
+  getVersionId(): number
+  isDisposed(): boolean
+}
+
+export interface SemanticTokensModelSnapshot {
+  source: string
+  versionId: number
+}
+
+export function captureSemanticTokensModelSnapshot(
+  model: SemanticTokensTextModel
+): SemanticTokensModelSnapshot | null {
+  if (model.isDisposed()) return null
+  try {
+    const versionId = model.getVersionId()
+    const source = model.getValue()
+    return model.isDisposed() || model.getVersionId() !== versionId
+      ? null
+      : { source, versionId }
+  } catch {
+    return null
+  }
+}
+
+export function isSemanticTokensModelSnapshotCurrent(
+  model: SemanticTokensTextModel,
+  snapshot: SemanticTokensModelSnapshot
+): boolean {
+  if (model.isDisposed()) return false
+  try {
+    return model.getVersionId() === snapshot.versionId
+  } catch {
+    return false
+  }
+}
+
 export function createMonacoSemanticTokens(
   response: unknown,
   options: MonacoSemanticTokensOptions = {}

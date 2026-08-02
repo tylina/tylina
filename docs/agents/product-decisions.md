@@ -359,31 +359,45 @@ Slides 是 Document 内的显式 presentation toggle，不取代 Document/Split�
 
 - 主区单页居中显示，仍使用同一个 incremental SVG root、Document overlay、mapping、caret、selection
   与 Lens；
-- 进入时 sidebar 默认切换为缩略图大纲，退出后恢复先前 sidebar view；
-  缩略图按 viewport 惰性创建 URL；
+- 进入时既有 Outline 工具面切换为缩略图大纲，退出后恢复先前工具；
+  Workspaces/Files 不增加第三种 Slides view；
+  一份当前成功 render-session SVG 对应一个对象 URL，缩略图按 viewport 邻域裁切并惰性挂载；
 - thumbnail、控制条、内部链接和 source-backed feedback 共享一份有界页导航状态；
-- Touying subslide 与 Polylux overlay 以 physical page 呈现；Touying 以 `touying-new-slide` metadata
-  确定逻辑页边界，Polylux 按 PDFPC logical slide metadata 分组；
+- Touying subslide 与 Polylux overlay 以 physical page 呈现，但 logical slide、subslide 与 physical page
+  是三层不同身份；Touying 以 `touying-new-slide` metadata 确定逻辑页边界，
+  Polylux 按 PDFPC logical-slide metadata 分组；
+- PDFPC `Overlay` 或 Touying subslide metadata 决定动画步骤；自然溢出页继承当前 overlay，
+  PDFPC 缺失时安全降级而不阻断普通 physical-page 浏览；
 - provider 只用编译 metadata、真实 Heading 元素与 source coverage
   判定 deck、页组、标题和 source owner；
   不扫描函数名、源码行、SVG 文本或 DOM；
 - 新建、复制、删除与重排由 provider 生成 source plan，
   并在进入 canonical history 前用真实 Typst 编译候选；
-- 新建菜单立即提供 adapter 固定入口；当前文档的 custom constructors 来自隔离的 LSP function completion，
-  只有 Typst AST 与私有 compile session 证明其唯一新增一个 logical slide 后才加入菜单；
+- filmstrip 的新建按钮位于滚动内容末尾；
+  所有新建与右键菜单跟随实际触发点并在 viewport 内夹紧；
+- deck inspection 就绪后立即预取 custom constructors；新建菜单立即提供 adapter 固定入口；
+  当前文档的候选来自隔离的 LSP function completion，
+  先只保留 callee 名称以 `slide` 结尾的函数，再由 Typst AST 与私有 compile session
+  证明其唯一新增一个 logical slide 后才加入菜单；
+  新增页可以拥有多个 subslides 或自然溢出页，不能要求只增加一个 physical page；
 - 缩略图支持 drag reorder 和右键上移、下移；移动完整逻辑页 owner 与其唯一 speaker note，
   provider 无法证明连续 owner 时禁用操作，一次成功移动对应一次可撤销 history edit；
+- 复制幻灯片复制完整 logical owner 与全部 subslides；「新增动画步骤」是独立菜单项，
+  仅在 AST 证明安全页体且候选编译后的目标 `subslideCount` 恰好增加一时提交；
 - Touying 一级 compiled Heading 在 filmstrip 中形成节分隔；有 speaker note 的 physical page 显示 notes 标记；
 - 缩略图使用 roving listbox focus，并支持方向键、`Option/Alt + ↑/↓`、`⌘/Ctrl + D`、Delete/Backspace、
   `Shift + F10` 与可恢复焦点、可键入定位的菜单；
-- Touying speaker notes 默认展开，可收起、调高、编辑或新增；
+- Touying 无 note 的当前页默认不显示空面板；
+  底部控制条分别提供新建与常态显示/隐藏按钮；
+  已有 note 可收起、调高、编辑或新增；
   只有 source owner 唯一时提供内联编辑，
   歧义结构保持只读并交给 Lens/Split；未保存 draft 在普通切页时保留；
 - 普通 paged document 仍可浏览 physical pages；
   provider 未确认 deck adapter 时不显示源码结构动作。
 
 后续继续完成复杂多 note/subslide 的精确 source owner，以及真实 macOS/Windows/Linux 窗口验收。
-不能用 `xxx-slide` 后缀扫描或复制当前调用冒充 constructor discovery。
+`xxx-slide` 后缀只定义菜单的产品发现范围；
+不能用它或复制当前调用冒充 constructor 语义证明。
 
 ### D13: Presenter Mode
 

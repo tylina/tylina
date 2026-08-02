@@ -86,14 +86,20 @@ state, rather than treating a DOM mutation as proof that an edit succeeded.
   must change the canonical range and cross a page while a visible input owner keeps
   keyboard focus. If semantic navigation reaches invisible source and opens Source Lens,
   the focused Lens is a valid terminal handoff;
-- the Touying Slides smoke opens the real thumbnail context menu, moves one provider-owned
-  logical slide, waits for canonical compile and thumbnail-order convergence, then uses
-  Undo and requires the original source-backed order to return;
+- the Touying Slides smoke opens the real thumbnail context menu and also drives Chromium's
+  native drag pipeline. Both paths move one provider-owned logical slide, wait for canonical
+  compile and thumbnail-order convergence, then Undo to the original source-backed order;
 - the same smoke opens the new-slide menu synchronously, waits for a document-defined
   custom constructor to pass LSP discovery and real compile probing, inserts one physical
   page, then uses Undo and requires the original page count to return;
-- the Touying smoke records renderer heap and process-tree RSS before Slides Mode, after opening,
-  after structure actions, and after exit so thumbnail, LSP, sidecar, and SVG retention are visible;
+- its bottom add action appends after the final provider-owned logical slide, while the context
+  action inserts after the selected slide. Constructor discovery is single-flight per insertion
+  point, and the smoke rejects extra requests across both paths;
+- the smoke scrolls between independently rasterized physical pages, requires visible thumbnails
+  to decode, records scroll-end readiness, and checks per-page dimensions and discrete PPI metadata;
+- the Touying Electron suite records renderer heap and process-tree RSS before Slides Mode,
+  after opening, after structure actions, and after each of three settled open/exit cycles.
+  Forced-GC checkpoints distinguish bounded thumbnail/LSP initialization from monotonic retention;
 - pointer cleanup happens after the measured action and its sidecar samples are discarded.
 
 The CDP IME scenario exercises Chromium's real composition event boundary and Tylina's

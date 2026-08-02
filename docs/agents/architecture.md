@@ -636,16 +636,35 @@ Full frame 的 DOM 渲染失败只允许有上限的 fresh-session 重试；重�
 不能因为只渲染 viewport 而让视窗外页面永久空白。
 
 Slides Mode 复用同一个 long-lived incremental SVG root、真实 page metadata 与 Document overlay 管线：
-renderer 按当前物理页的 offset/size 裁切并缩放共享 SVG，只挂载当前页的 interaction overlay，而不是编译第二份 preview、生成页面图片或从可见 DOM 猜页。
-切页是 renderer-local view state；canonical source、history、workspace active file、mapping identity 与 input state 都不改变。
-来自 Document/Source feedback 的新 page index 可以切换当前页，控制条单独切页则不伪造 caret 或 selection。
+renderer 按当前物理页的 offset/size 裁切并缩放共享 SVG，只挂载当前页的 interaction overlay，
+而不是编译第二份 preview、生成页面图片或从可见 DOM 猜页。
+切页是 renderer-local view state；canonical source、history、workspace active file、
+mapping identity 与 input state 都不改变。
+来自 Document/Source feedback 的新 page index 可以切换当前页，
+控制条单独切页则不伪造 caret 或 selection。
+filmstrip 是现有 Outline 工具面的 Slides 变体，不是 workspace/files 的第三种 primary sidebar view；
+进入和退出仅切换并恢复 renderer sidebar tool state。
+thumbnail renderer 直接从同一成功 render session 按 physical page 光栅化 PNG；
+不能复制完整 SVG、裁切 long image 或为 filmstrip 启动第二次编译。
+每页请求携带真实 page index、source revision 与离散 PPI 档；
+active/near-viewport demand、24 页 LRU、document/revision identity guard 共同限制 CPU 与内存。
+普通内容 revision 延迟合并；结构 action 后的新 page metadata 立即改变卡片顺序和宽高比，
+对应 PNG 在同一成功 artifact 到达后优先补齐。
+失败或 pending edit 不能清空上一份成功缩略图；切换文档或退出 Slides 释放缓存与对象 URL。
 
-Slides provider 从最终文档中的 Touying `touying-new-slide` metadata 建立 logical slide 边界，
-将连续 overflow physical pages 归入同一逻辑页；Polylux 使用 PDFPC logical slide metadata。
-provider 从真实 Heading 元素取得标题和 outline role；Touying 一级 Heading 是 section，其他 logical page 是 slide。
+Slides provider 暴露 logical slide、subslide/overlay 与 physical PDF page 三层模型。
+Touying `touying-new-slide` metadata 建立 logical slide 边界；
+Polylux 优先使用 PDFPC logical-slide metadata。
+PDFPC `Overlay` 或 Touying subslide metadata 建立动画 identity；marker 之后的自然溢出 physical pages
+继承当前 overlay，绝不能用 logical group 内的物理页偏移生成 `overlayIndex`。
+PDFPC 缺失或不完整时 provider 按剩余 compiled markers 降级；完全无 deck metadata 时保留
+generic physical-page navigation，不得抛错或伪造结构动作。
+provider 从真实 Heading 元素取得标题和 outline role；
+Touying 一级 Heading 是 section，其他 logical page 是 slide。
 renderer 不能从源码标记或标题字符串恢复这个 role。
 provider 把 rendered source coverage 收敛到 workspace source owner。
-当核心 rendered range 位于函数调用内部时，只能沿 Typst AST 扩展到 compiled coverage 仍完全属于该 logical slide
+当核心 rendered range 位于函数调用内部时，
+只能沿 Typst AST 扩展到 compiled coverage 仍完全属于该 logical slide
 的最外层调用；不能把插入点留在 content argument 内，也不能越过映射到其它页的外层容器。
 page inspection 与 thumbnail 导航可以复用当前成功 snapshot；
 结构 edit 必须返回 source plan，
@@ -654,19 +673,38 @@ validation 不是新的 preview source，也不能越过 revision/source identit
 slide reorder 对受影响的连续 owner 区间生成一次替换，移动完整 owner 并逐字保留区间间隙；
 provider 不证明每个受影响 owner 时拒绝计划。renderer 用同步 busy gate 串行化结构动作，
 避免同一 source revision 上的异步计划互相覆盖。
+duplicate 复制完整 logical-slide owner；
+真实 fixture 必须分别断言 `subslideCount`、每张 physical page 的 `overlayIndex`、
+notes 与源码 owner 保持，不能只断言物理页数。
+新增动画步骤由 provider adapter 生成页体内 source plan。
+目标只能来自 level-2 Heading owner 或具有唯一直接 content body 的顶层调用 AST；
+callback closure、section、零参数 title slide、多 content body 与歧义 owner 不提供计划。
+renderer 在普通 compile validation 后再次 inspection 候选，要求 logical slide 数不变、
+目标 `subslideCount` 恰好加一、其它 logical slide 语义不变，才允许进入 canonical history。
 
 speaker notes 的 plain metadata 与 editable source range 是两种证据。前者可以显示；
 后者只有在当前 logical slide 的 AST owner 唯一时才可直接修改。
 provider 无法证明唯一性时返回只读 note，不得按内容或函数名匹配。
 
 custom constructor discovery 的 LSP 阶段使用同目录、非 workspace 成员的 ephemeral document；
-同一 language-service session 串行执行 probe，并在 `finally` 关闭临时 URI，普通 source sync 不得提前关闭在途 probe。
+同一 language-service session 串行执行 probe，并在 `finally` 关闭临时 URI，
+普通 source sync 不得提前关闭在途 probe。
 completion 只提供候选。sidecar 在私有 compile session 中解析 snippet 与 Typst AST，
 对参数调用 completion 由 AST 提取 callee 并派生 content-body probe，
-再以 diagnostic-guided batch/bisect compile 证明每个插入 source 唯一增加一个 logical slide。
+只保留 callee 名称以 `slide` 结尾的候选作为产品发现范围；
+这个后缀不是结构证据，不能跳过后续语义验证。
+sidecar 以 diagnostic-guided batch/bisect compile 证明每个插入 source 唯一增加一个 logical slide，
+并验证原有 logical role、title、subslide 与 notes 语义不变。
+新增 logical slide 的 physical page 数和 subslide 数不受一页限制；自然溢出不能误杀合法候选。
 私有 probe 不更新 long-lived preview session、canonical revision、history 或 last-successful document。
+renderer 在 slide inspection 就绪后按 revision/insertion point single-flight 预取 discovery，
+菜单只消费固定 adapter 入口、在途结果或当前 revision cache。
+初始预取以最后一个 logical slide 为 insertion point；右键菜单按所选 logical slide 单独请求。
+同一 document/revision/insertion point 必须共享 pending request 与 cache；
+请求超时或 revision 变化后，迟到结果不能重新发布到菜单。
 
-下一阶段性能工作应对照 Tinymist preview 与 typst.ts 实现 page cache、worker queue、generation guard、idle prefetch 和 cleanup。
+下一阶段性能工作应对照 Tinymist preview 与 typst.ts 实现 page cache、worker queue、
+generation guard、idle prefetch 和 cleanup。
 是否采用 viewport partial rendering 必须由多页滚动测试证明，不先写兼容 fallback。
 
 ## Source Mapping 与 Document Target

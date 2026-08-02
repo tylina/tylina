@@ -120,10 +120,21 @@
 ## P3: 产品化
 
 - [x] 完成 Slides Mode 的 provider-backed drag reorder、候选编译与 Undo 真实 Electron 验收。
-- [x] 完成 Slides Mode 的 custom constructor compile probe、compiled section 分隔、完整 filmstrip 键盘操作与草稿 note 切页保留。
+- [x] 完成 Slides Mode 的 custom constructor compile probe、compiled section 分隔、
+      完整 filmstrip 键盘操作与草稿 note 切页保留。
+- [x] 完成 Slides Mode 的 Outline 工具面 filmstrip、按页惰性 raster 缩略图、跟手菜单、
+      滚动末尾追加入口、provider-backed 双向 pointer/keyboard 重排、
+      constructor 预分析与底部 speaker-note 控制；
+      25 页真实 Electron deck 的三轮开关保持 heap、DOM nodes 与 listeners 有界。
+- [x] 用 Touying notes/overlay、大型 section、title/implicit/explicit/focus/callback
+      与 Polylux overlay fixtures，
+      对每个 provider-owned logical slide 验证逐字复制、重新编译、标题、subslide、physical pages、
+      overlay identity 与 speaker notes 保持。
+- [x] 区分 logical slide、subslide 与 physical page；用 Touying 自然溢出、callback repeat、
+      缺失 PDFPC 和 Polylux overlay fixture 验证降级分组，并完成 compile-validated 新增动画步骤。
 - [ ] 完成 Slides Mode 的复杂多 note/subslide source owner、真实窗口 accessibility 与真实大 deck 内存验收。
-- [ ] 用真实 Touying/Polylux workspace 验收新建/复制/删除、overlay 分组、sidebar view 恢复、
-      speaker notes edit/add/cancel、候选编译失败不落 history，
+- [ ] 用真实 Touying/Polylux workspace 继续验收新建/删除、overlay 分组、跨平台 Outline 工具恢复、
+      animation step、speaker notes edit/add/cancel、候选编译失败不落 history，
       以及 Document caret/selection/Lens 保持同一状态机。
 - [ ] 用真实 macOS/Windows/Linux 窗口和单/双显示器验收 Presenter 的 audience 全屏、speaker controls、全部快捷键、PDFPC notes、
       关闭/崩溃清理与 packaged preload。

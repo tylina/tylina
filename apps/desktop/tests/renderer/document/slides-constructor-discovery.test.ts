@@ -63,5 +63,14 @@ describe('slide constructor completion candidates', () => {
       viewportWidth: 1000,
       viewportHeight: 800
     })).toEqual({ left: 8, top: 8 })
+    expect(createClampedMenuPosition({
+      x: 270,
+      y: 1050,
+      width: 180,
+      height: 260,
+      viewportWidth: 2000,
+      viewportHeight: 1200,
+      viewportBottom: 1150
+    })).toEqual({ left: 270, top: 882 })
   })
 })

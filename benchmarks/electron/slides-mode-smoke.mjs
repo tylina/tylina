@@ -1,0 +1,206 @@
+#!/usr/bin/env node
+
+import {
+  existsSync,
+  mkdtempSync,
+  mkdirSync,
+  rmSync,
+  writeFileSync
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+
+import {
+  getBenchmarkRepoRootPath,
+  loadBenchmarkFixture,
+  readBenchmarkCatalog
+} from '../lib/catalog.mjs'
+import { connectCdp, evaluateCdp } from './cdp-client.mjs'
+import { reserveLoopbackPort, waitForDevtoolsTarget } from './devtools-target.mjs'
+import { focusFixtureEditTarget } from './edit-target.mjs'
+import { launchBenchmarkElectron } from './launch-electron.mjs'
+import { installInstrumentation, waitForEditorReady } from './instrumentation.mjs'
+import { measureSlidesMode } from './viewport.mjs'
+import {
+  drainSidecarPerformanceSamples,
+  summarizeSidecarRequestCounts
+} from './metrics.mjs'
+import { materializeElectronFixtureWorkspace } from './workspace-fixture.mjs'
+import { seedElectronWorkspaceSession } from './workspace-session-fixture.mjs'
+
+const repoRootPath = getBenchmarkRepoRootPath()
+const screenshotDirectory = process.env.TYLINA_BENCH_SCREENSHOT_DIR?.trim()
+  ? resolve(process.env.TYLINA_BENCH_SCREENSHOT_DIR)
+  : null
+const sidecarPath = process.env.TYLINA_TINYMIST_SIDECAR?.trim() || resolve(
+  repoRootPath,
+  'target/release',
+  process.platform === 'win32' ? 'tylina-tinymist.exe' : 'tylina-tinymist'
+)
+if (!existsSync(sidecarPath)) {
+  throw new Error(`Missing release sidecar at ${sidecarPath}`)
+}
+const externalFixturePath = process.env.TYLINA_BENCH_FIXTURE?.trim()
+const fixtureDefinition = readBenchmarkCatalog(externalFixturePath
+  ? {
+      externalFixturePath,
+      externalFixtureName: process.env.TYLINA_BENCH_FIXTURE_NAME,
+      externalEditMarker: process.env.TYLINA_BENCH_EDIT_MARKER
+    }
+  : { fixtureIds: ['touying'] })[0]
+if (!fixtureDefinition) throw new Error('Missing Slides benchmark fixture')
+const fixture = loadBenchmarkFixture(fixtureDefinition)
+const temporaryRootPath = mkdtempSync(join(tmpdir(), 'tylina-electron-slides-'))
+const workspacePath = join(temporaryRootPath, 'workspace')
+const userDataPath = join(temporaryRootPath, 'user-data')
+mkdirSync(workspacePath)
+mkdirSync(userDataPath)
+const mainFilePath = materializeElectronFixtureWorkspace({ fixture, workspacePath })
+if (fixture.workspaceRoot) {
+  seedElectronWorkspaceSession({ fixture, mainFilePath, userDataPath, workspacePath })
+}
+const remoteDebuggingPort = await reserveLoopbackPort()
+const child = launchBenchmarkElectron({
+  electronMode: 'preview',
+  repoRootPath,
+  sidecarPath,
+  mainFilePath: fixture.workspaceRoot ? null : mainFilePath,
+  userDataPath,
+  remoteDebuggingPort
+})
+let client
+
+try {
+  const target = await waitForDevtoolsTarget(remoteDebuggingPort, child)
+  client = await connectCdp(target.webSocketDebuggerUrl)
+  await client.send('Runtime.enable')
+  await client.send('Page.enable')
+  await client.send('Page.bringToFront')
+  client.on('Runtime.consoleAPICalled', ({ args, type }) => {
+    if (type !== 'error' && type !== 'warning') return
+    const message = args.map((argument) =>
+      argument.value ?? argument.description ?? argument.type
+    ).join(' ')
+    process.stderr.write(`[renderer:${type}] ${message}\n`)
+  })
+  await waitForEditorReady(client)
+  await installInstrumentation(client)
+  await focusFixtureEditTarget(client, {
+    mainFilePath,
+    markerLength: fixture.editMarker.length,
+    markerOffset: fixture.editOffset,
+    source: fixture.source,
+    workspaceRootPath: workspacePath
+  })
+  child.clearLog()
+  const pageCount = await evaluateCdp(
+    client,
+    "document.querySelectorAll('.typst-page').length"
+  )
+  const result = await measureSlidesMode(client, {
+    fixtureId: fixture.id,
+    pageCount,
+    screenshotDirectory
+  })
+  const requestCounts = summarizeSidecarRequestCounts(
+    drainSidecarPerformanceSamples(child)
+  )
+  const constructorRequests = requestCounts.discoverSlideConstructors ?? 0
+  if (constructorRequests !== 2) {
+    throw new Error(
+      `Slides Mode issued ${constructorRequests} constructor discovery requests; expected 2`
+    )
+  }
+  process.stdout.write(`${JSON.stringify({
+    ...result,
+    slidesConstructorDiscoveryRequests: constructorRequests
+  }, null, 2)}\n`)
+} catch (error) {
+  const message = error instanceof Error ? error.message : String(error)
+  const diagnostic = client
+    ? await evaluateCdp(client, `(() => {
+        const sidebar = document.querySelector('[data-testid="slides-sidebar"]')
+        const latest = window.__tylinaBenchmark?.events?.at(-1)?.detail
+        return {
+          sidebarDataset: sidebar instanceof HTMLElement ? { ...sidebar.dataset } : null,
+          thumbnailCount: document.querySelectorAll(
+            '.slidesSidebarThumbnail[data-page-index]'
+          ).length,
+          imageCount: document.querySelectorAll(
+            '.slidesSidebarPageFrame img'
+          ).length,
+          constructors: [...document.querySelectorAll(
+            '.slidesSidebarInsertMenu button[data-slide-constructor]'
+          )].map((button) => ({
+            disabled: button instanceof HTMLButtonElement ? button.disabled : null,
+            label: button.getAttribute('data-slide-constructor'),
+            text: button.textContent?.trim() ?? ''
+          })),
+          insertMenu: (() => {
+            const menu = document.querySelector('.slidesSidebarInsertMenu')
+            return menu instanceof HTMLElement ? {
+              buttonCount: menu.querySelectorAll('button').length,
+              loading: menu.querySelector('.isLoading') !== null,
+              text: menu.textContent?.trim() ?? ''
+            } : null
+          })(),
+          thumbnailPixels: [...document.querySelectorAll(
+            '.slidesSidebarThumbnail[data-page-index]'
+          )].slice(0, 8).map((card) => {
+            const frame = card.querySelector('.slidesSidebarPageFrame')
+            const image = frame?.querySelector('img')
+            return {
+              pageIndex: card.getAttribute('data-page-index'),
+              ppi: card.getAttribute('data-thumbnail-ppi'),
+              rasterWidth: card.getAttribute('data-thumbnail-pixel-width'),
+              rasterHeight: card.getAttribute('data-thumbnail-pixel-height'),
+              displayWidth: frame instanceof HTMLElement
+                ? Math.round(frame.getBoundingClientRect().width * 10) / 10
+                : null,
+              naturalWidth: image instanceof HTMLImageElement ? image.naturalWidth : null,
+              naturalHeight: image instanceof HTMLImageElement ? image.naturalHeight : null
+            }
+          }),
+          addSlot: document.querySelector(
+            '.slidesSidebarList > .slidesSidebarAddSlot:last-child'
+          ) instanceof HTMLElement,
+          latest: latest ? {
+            compileInputVariant: latest.compileInputVariant,
+            compileStatus: latest.compileStatus,
+            previewSourceRevision: latest.previewSourceRevision,
+            renderGeneration: latest.renderGeneration,
+            sourceRevision: latest.sourceRevision
+          } : null
+        }
+      })()`).catch(() => null)
+    : null
+  if (client && screenshotDirectory) {
+    mkdirSync(screenshotDirectory, { recursive: true })
+    const screenshot = await client.send('Page.captureScreenshot', {
+      captureBeyondViewport: false,
+      format: 'png',
+      fromSurface: true
+    }).catch(() => null)
+    if (screenshot?.data) {
+      writeFileSync(
+        join(screenshotDirectory, `${fixture.id}-slides-failure.png`),
+        Buffer.from(screenshot.data, 'base64')
+      )
+    }
+  }
+  throw new Error(
+    `${message}\nDiagnostic: ${JSON.stringify(diagnostic)}\n` +
+    `Electron output:\n${child.readLog()}`
+  )
+} finally {
+  if (client) {
+    await client.send('Browser.close').catch(() => undefined)
+    client.close()
+  }
+  await child.dispose()
+  const expectedPrefix = join(tmpdir(), 'tylina-electron-slides-')
+  if (!temporaryRootPath.startsWith(expectedPrefix)) {
+    throw new Error(`Refusing to remove unexpected path: ${temporaryRootPath}`)
+  }
+  rmSync(temporaryRootPath, { recursive: true, force: true })
+}

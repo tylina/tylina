@@ -34,7 +34,7 @@ export type TypstSlidesPreviewStackStyle = CSSProperties & {
 }
 
 export function createTypstPreviewDocumentSize(
-  svgPages: PreviewGeometryPage[]
+  svgPages: readonly PreviewGeometryPage[]
 ): TypstPreviewDocumentSize | null {
   if (svgPages.length === 0) {
     return null

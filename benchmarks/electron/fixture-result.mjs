@@ -297,6 +297,10 @@ export function createFixtureResult({
         'boolean'
       ),
       slidesModeOpen: createDurationSummary([viewportSamples.slidesModeOpenMs]),
+      slidesModeMemoryCycles: createValueSummary(
+        [viewportSamples.slidesModeMemoryCycles],
+        'count'
+      ),
       slidesModePageVisible: createValueSummary(
         [viewportSamples.slidesModePageVisible ? 1 : 0],
         'boolean'
@@ -316,6 +320,9 @@ export function createFixtureResult({
       ...(viewportSamples.slidesCustomConstructorDiscoveryMs === undefined
         ? {}
         : {
+            slidesBottomThumbnailReady: createDurationSummary(
+              [viewportSamples.slidesBottomThumbnailReadyMs]
+            ),
             slidesCustomConstructorDiscovery: createDurationSummary(
               [viewportSamples.slidesCustomConstructorDiscoveryMs]
             ),

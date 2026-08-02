@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useMemo,
   useRef,
   useState,
   type FormEvent,
@@ -8,6 +9,9 @@ import {
 } from 'react'
 import IconChevronLeft from '@tabler/icons-react/dist/esm/icons/IconChevronLeft.mjs'
 import IconChevronRight from '@tabler/icons-react/dist/esm/icons/IconChevronRight.mjs'
+import IconEye from '@tabler/icons-react/dist/esm/icons/IconEye.mjs'
+import IconEyeOff from '@tabler/icons-react/dist/esm/icons/IconEyeOff.mjs'
+import IconNotes from '@tabler/icons-react/dist/esm/icons/IconNotes.mjs'
 import IconPresentation from '@tabler/icons-react/dist/esm/icons/IconPresentation.mjs'
 import IconX from '@tabler/icons-react/dist/esm/icons/IconX.mjs'
 
@@ -35,6 +39,14 @@ export interface SlidesModeController<T extends SlidesModePage> {
   jumpToOrdinal(ordinal: number): void
 }
 
+export interface SlidesModeSpeakerNotesControls {
+  supported: boolean
+  canCreate: boolean
+  visible: boolean
+  onCreate: () => void
+  onToggle: () => void
+}
+
 export function useSlidesModeController<T extends SlidesModePage>({
   enabled,
   pages,
@@ -47,7 +59,10 @@ export function useSlidesModeController<T extends SlidesModePage>({
   const [currentOrdinal, setCurrentOrdinal] = useState(0)
   const wasEnabledRef = useRef(false)
   const lastFeedbackPageIndexRef = useRef<number | null>(feedbackPageIndex)
-  const pageKey = pages.map((page) => page.pageIndex).join(':')
+  const pageKey = useMemo(
+    () => pages.map((page) => page.pageIndex).join(':'),
+    [pages]
+  )
   const activeOrdinal = clampPresenterPageOrdinal(currentOrdinal, pages.length)
 
   useEffect(() => {
@@ -93,11 +108,13 @@ export function useSlidesModeController<T extends SlidesModePage>({
 export function SlidesModeControls({
   controller,
   presenterAvailable = false,
+  speakerNotes,
   onEnterPresenter,
   onExit
 }: {
   controller: SlidesModeController<SlidesModePage>
   presenterAvailable?: boolean
+  speakerNotes?: SlidesModeSpeakerNotesControls
   onEnterPresenter?: (pageOrdinal: number) => void
   onExit?: () => void
 }): JSX.Element | null {
@@ -227,7 +244,40 @@ export function SlidesModeControls({
       >
         <IconChevronRight aria-hidden="true" size={16} stroke={1.8} />
       </button>
-      {onEnterPresenter || onExit ? <span aria-hidden="true" className="slidesModeControlsSeparator" /> : null}
+      {speakerNotes?.supported ? (
+        <>
+          <span aria-hidden="true" className="slidesModeControlsSeparator" />
+          <button
+            aria-label={t('slides.notes.add')}
+            data-action="add-speaker-note"
+            disabled={!speakerNotes.canCreate}
+            onClick={speakerNotes.onCreate}
+            title={t('slides.notes.add')}
+            type="button"
+          >
+            <IconNotes aria-hidden="true" size={15} stroke={1.8} />
+          </button>
+          <button
+            aria-label={speakerNotes.visible
+              ? t('slides.notes.hide')
+              : t('slides.notes.show')}
+            aria-pressed={speakerNotes.visible}
+            data-action="toggle-speaker-notes"
+            onClick={speakerNotes.onToggle}
+            title={speakerNotes.visible
+              ? t('slides.notes.hide')
+              : t('slides.notes.show')}
+            type="button"
+          >
+            {speakerNotes.visible
+              ? <IconEye aria-hidden="true" size={15} stroke={1.8} />
+              : <IconEyeOff aria-hidden="true" size={15} stroke={1.8} />}
+          </button>
+        </>
+      ) : null}
+      {onEnterPresenter || onExit ? (
+        <span aria-hidden="true" className="slidesModeControlsSeparator" />
+      ) : null}
       {onEnterPresenter ? (
         <button
           aria-label={t('slides.enterPresenter')}

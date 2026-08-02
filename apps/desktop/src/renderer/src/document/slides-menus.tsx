@@ -8,13 +8,19 @@ import {
   type KeyboardEvent,
   type RefObject
 } from 'react'
+import { createPortal } from 'react-dom'
 import IconArrowDown from '@tabler/icons-react/dist/esm/icons/IconArrowDown.mjs'
 import IconArrowUp from '@tabler/icons-react/dist/esm/icons/IconArrowUp.mjs'
+import IconClipboard from '@tabler/icons-react/dist/esm/icons/IconClipboard.mjs'
 import IconCopy from '@tabler/icons-react/dist/esm/icons/IconCopy.mjs'
+import IconCopyPlus from '@tabler/icons-react/dist/esm/icons/IconCopyPlus.mjs'
+import IconCut from '@tabler/icons-react/dist/esm/icons/IconCut.mjs'
 import IconFilePlus from '@tabler/icons-react/dist/esm/icons/IconFilePlus.mjs'
 import IconHeading from '@tabler/icons-react/dist/esm/icons/IconHeading.mjs'
 import IconSection from '@tabler/icons-react/dist/esm/icons/IconSection.mjs'
+import IconSelectAll from '@tabler/icons-react/dist/esm/icons/IconSelectAll.mjs'
 import IconTrash from '@tabler/icons-react/dist/esm/icons/IconTrash.mjs'
+import IconTimelineEventPlus from '@tabler/icons-react/dist/esm/icons/IconTimelineEventPlus.mjs'
 import type {
   SlideConstructorInsertion,
   SlideInsertionKind
@@ -23,37 +29,51 @@ import type {
 import { useI18n } from '../app/locale'
 
 export function SlidesInsertMenu({
+  anchor,
   constructors,
   constructorStage,
   kinds,
   menuRef,
   restoreFocusTo,
+  visibleBoundaryRef,
   onChoose,
   onChooseConstructor,
   onClose
 }: {
+  anchor: { x: number; y: number }
   constructors: SlideConstructorInsertion[]
   constructorStage: 'idle' | 'loading' | 'ready' | 'error'
   kinds: SlideInsertionKind[]
   menuRef: RefObject<HTMLDivElement | null>
   restoreFocusTo: RefObject<HTMLElement | null>
+  visibleBoundaryRef: RefObject<HTMLElement | null>
   onChoose: (kind: SlideInsertionKind) => void
   onChooseConstructor: (constructor: SlideConstructorInsertion) => void
   onClose: () => void
 }): JSX.Element {
   const { t } = useI18n()
+  const position = useClampedContextMenuPosition({
+    contentKey: `${constructorStage}\u0000${kinds.join('\u0000')}\u0000${constructors
+      .map((constructor) => constructor.label)
+      .join('\u0000')}`,
+    menuRef,
+    visibleBoundaryRef,
+    x: anchor.x,
+    y: anchor.y
+  })
   const handleKeyDown = useMenuKeyboard({ menuRef, restoreFocusTo, onClose })
   const closeAndRestore = (): void => {
     onClose()
     restoreFocusTo.current?.focus()
   }
-  return (
+  return createPortal(
     <div
       aria-label={t('slides.add')}
       className="slidesSidebarMenu slidesSidebarInsertMenu"
       onKeyDown={handleKeyDown}
       ref={menuRef}
       role="menu"
+      style={{ position: 'fixed', ...position }}
     >
       {kinds.map((kind) => {
         const Icon = kind === 'section'
@@ -63,6 +83,7 @@ export function SlidesInsertMenu({
             : IconFilePlus
         return (
           <button
+            data-slide-insertion-kind={kind}
             key={kind}
             onClick={() => { onChoose(kind); closeAndRestore() }}
             role="menuitem"
@@ -91,6 +112,7 @@ export function SlidesInsertMenu({
       ) : null}
       {constructors.map((constructor) => (
         <button
+          data-slide-constructor={constructor.label}
           key={`${constructor.label}\u0000${constructor.source}`}
           onClick={() => { onChooseConstructor(constructor); closeAndRestore() }}
           role="menuitem"
@@ -100,7 +122,8 @@ export function SlidesInsertMenu({
           <span>{constructor.label}</span>
         </button>
       ))}
-    </div>
+    </div>,
+    document.body
   )
 }
 
@@ -121,44 +144,71 @@ export interface SlideContextMenuState {
 }
 
 export function SlidesContextMenu({
+  canCopy,
+  canCut,
+  canAddSubslide,
   canDelete,
   canDuplicate,
   canInsert,
   canMoveEarlier,
   canMoveLater,
+  canPaste,
+  canSelectAll,
   menuRef,
   restoreFocusTo,
   state,
+  visibleBoundaryRef,
   onClose,
+  onCopy,
+  onCut,
+  onAddSubslide,
   onDuplicate,
   onDelete,
   onInsert,
   onMoveEarlier,
-  onMoveLater
+  onMoveLater,
+  onPaste,
+  onSelectAll
 }: {
+  canCopy: boolean
+  canCut: boolean
+  canAddSubslide: boolean
   canDelete: boolean
   canDuplicate: boolean
   canInsert: boolean
   canMoveEarlier: boolean
   canMoveLater: boolean
+  canPaste: boolean
+  canSelectAll: boolean
   menuRef: RefObject<HTMLDivElement | null>
   restoreFocusTo: RefObject<HTMLElement | null>
   state: SlideContextMenuState
+  visibleBoundaryRef: RefObject<HTMLElement | null>
   onClose: () => void
+  onCopy: () => void
+  onCut: () => void
+  onAddSubslide: () => void
   onDuplicate: () => void
   onDelete: () => void
-  onInsert: () => void
+  onInsert: (anchor: { x: number; y: number }) => void
   onMoveEarlier: () => void
   onMoveLater: () => void
+  onPaste: () => void
+  onSelectAll: () => void
 }): JSX.Element {
   const { t } = useI18n()
-  const style = useClampedContextMenuPosition({ menuRef, x: state.x, y: state.y })
+  const style = useClampedContextMenuPosition({
+    menuRef,
+    visibleBoundaryRef,
+    x: state.x,
+    y: state.y
+  })
   const handleKeyDown = useMenuKeyboard({ menuRef, restoreFocusTo, onClose })
   const closeAndRestore = (): void => {
     onClose()
     restoreFocusTo.current?.focus()
   }
-  return (
+  return createPortal(
     <div
       aria-label={state.label}
       className="slidesSidebarMenu slidesSidebarContextMenu"
@@ -168,9 +218,57 @@ export function SlidesContextMenu({
       style={style}
     >
       <button
+        data-action="cut"
+        disabled={!canCut}
+        onClick={() => { onCut(); closeAndRestore() }}
+        role="menuitem"
+        type="button"
+      >
+        <IconCut aria-hidden="true" size={16} stroke={1.8} />
+        <span>{t('slides.context.cut')}</span>
+        <span aria-hidden="true" className="slidesSidebarMenuShortcut">⌘X</span>
+      </button>
+      <button
+        data-action="copy"
+        disabled={!canCopy}
+        onClick={() => { onCopy(); closeAndRestore() }}
+        role="menuitem"
+        type="button"
+      >
+        <IconCopy aria-hidden="true" size={16} stroke={1.8} />
+        <span>{t('slides.context.copy')}</span>
+        <span aria-hidden="true" className="slidesSidebarMenuShortcut">⌘C</span>
+      </button>
+      <button
+        data-action="paste"
+        disabled={!canPaste}
+        onClick={() => { onPaste(); closeAndRestore() }}
+        role="menuitem"
+        type="button"
+      >
+        <IconClipboard aria-hidden="true" size={16} stroke={1.8} />
+        <span>{t('slides.context.paste')}</span>
+        <span aria-hidden="true" className="slidesSidebarMenuShortcut">⌘V</span>
+      </button>
+      <button
+        data-action="select-all"
+        disabled={!canSelectAll}
+        onClick={() => { onSelectAll(); closeAndRestore() }}
+        role="menuitem"
+        type="button"
+      >
+        <IconSelectAll aria-hidden="true" size={16} stroke={1.8} />
+        <span>{t('slides.context.selectAll')}</span>
+        <span aria-hidden="true" className="slidesSidebarMenuShortcut">⌘A</span>
+      </button>
+      <span aria-hidden="true" className="slidesSidebarMenuSeparator" />
+      <button
         data-action="insert"
         disabled={!canInsert}
-        onClick={onInsert}
+        onClick={(event) => {
+          const bounds = event.currentTarget.getBoundingClientRect()
+          onInsert({ x: bounds.right + 4, y: bounds.top })
+        }}
         role="menuitem"
         type="button"
       >
@@ -184,8 +282,18 @@ export function SlidesContextMenu({
         role="menuitem"
         type="button"
       >
-        <IconCopy aria-hidden="true" size={16} stroke={1.8} />
+        <IconCopyPlus aria-hidden="true" size={16} stroke={1.8} />
         <span>{t('slides.context.duplicate')}</span>
+      </button>
+      <button
+        data-action="add-subslide"
+        disabled={!canAddSubslide}
+        onClick={() => { onAddSubslide(); closeAndRestore() }}
+        role="menuitem"
+        type="button"
+      >
+        <IconTimelineEventPlus aria-hidden="true" size={16} stroke={1.8} />
+        <span>{t('slides.context.addSubslide')}</span>
       </button>
       <span aria-hidden="true" className="slidesSidebarMenuSeparator" />
       <button
@@ -220,7 +328,8 @@ export function SlidesContextMenu({
         <IconTrash aria-hidden="true" size={16} stroke={1.8} />
         <span>{t('slides.context.delete')}</span>
       </button>
-    </div>
+    </div>,
+    document.body
   )
 }
 
@@ -302,27 +411,66 @@ function enabledMenuItems(menu: HTMLDivElement | null): HTMLButtonElement[] {
 }
 
 function useClampedContextMenuPosition({
+  contentKey,
   menuRef,
+  visibleBoundaryRef,
   x,
   y
 }: {
+  contentKey?: string
   menuRef: RefObject<HTMLDivElement | null>
+  visibleBoundaryRef: RefObject<HTMLElement | null>
   x: number
   y: number
 }): { left: number; top: number } {
-  const [size, setSize] = useState({ width: 0, height: 0 })
+  const [layout, setLayout] = useState({
+    width: 0,
+    height: 0,
+    viewportBottom: window.innerHeight
+  })
   useLayoutEffect(() => {
-    const bounds = menuRef.current?.getBoundingClientRect()
-    if (bounds) setSize({ width: bounds.width, height: bounds.height })
-  }, [menuRef, x, y])
+    const measure = (): void => {
+      const bounds = menuRef.current?.getBoundingClientRect()
+      if (!bounds) return
+      const visibleBounds = visibleBoundaryRef.current?.getBoundingClientRect()
+      const next = {
+        width: bounds.width,
+        height: bounds.height,
+        viewportBottom: Math.min(
+          window.innerHeight,
+          visibleBounds && visibleBounds.bottom > 0
+            ? visibleBounds.bottom
+            : window.innerHeight
+        )
+      }
+      setLayout((current) =>
+        current.width === next.width &&
+        current.height === next.height &&
+        current.viewportBottom === next.viewportBottom
+          ? current
+          : next
+      )
+    }
+    measure()
+    const resizeObserver = typeof ResizeObserver === 'undefined'
+      ? null
+      : new ResizeObserver(measure)
+    if (menuRef.current) resizeObserver?.observe(menuRef.current)
+    window.addEventListener('resize', measure)
+    return () => {
+      resizeObserver?.disconnect()
+      window.removeEventListener('resize', measure)
+    }
+  }, [contentKey, menuRef, visibleBoundaryRef, x, y])
   return useMemo(() => createClampedMenuPosition({
     x,
     y,
-    width: size.width,
-    height: size.height,
+    width: layout.width,
+    height: layout.height,
     viewportWidth: window.innerWidth,
-    viewportHeight: window.innerHeight
-  }), [size.height, size.width, x, y])
+    viewportHeight: window.innerHeight,
+    viewportBottom: layout.viewportBottom
+  }), [layout.height, layout.viewportBottom, layout.width, x, y])
 }
 
 export function createClampedMenuPosition({
@@ -331,7 +479,8 @@ export function createClampedMenuPosition({
   width,
   height,
   viewportWidth,
-  viewportHeight
+  viewportHeight,
+  viewportBottom = viewportHeight
 }: {
   x: number
   y: number
@@ -339,10 +488,12 @@ export function createClampedMenuPosition({
   height: number
   viewportWidth: number
   viewportHeight: number
+  viewportBottom?: number
 }): { left: number; top: number } {
   const margin = 8
+  const safeBottom = Math.min(viewportHeight, viewportBottom)
   return {
     left: Math.max(margin, Math.min(x, viewportWidth - width - margin)),
-    top: Math.max(margin, Math.min(y, viewportHeight - height - margin))
+    top: Math.max(margin, Math.min(y, safeBottom - height - margin))
   }
 }

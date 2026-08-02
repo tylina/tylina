@@ -37,6 +37,7 @@ import {
   type SidebarSourceItem
 } from './sidebar-tools-model'
 import { DocumentNodesTree } from './document-nodes'
+import { SlidesSidebar, type SlidesSidebarModel } from '../document/slides-sidebar'
 import type {
   DocumentNodeDuplicateRequest,
   DocumentNodeInsertRequest,
@@ -85,12 +86,20 @@ export interface WorkspaceSidebarTooling {
   ) => Promise<DocumentNodeLensOutcome>
 }
 
-export function WorkspaceSidebarTools({ tooling, nodesOpenRequestId = 0 }: {
+export function WorkspaceSidebarTools({ tooling, nodesOpenRequestId = 0, slides }: {
   tooling: WorkspaceSidebarTooling
   nodesOpenRequestId?: number
+  slides?: SlidesSidebarModel
 }): JSX.Element {
   const { t } = useI18n()
-  const [activeTool, setActiveTool] = useState<SidebarTool | null>(null)
+  const slidesEnabled = slides?.navigation.enabled === true
+  const [activeTool, setActiveTool] = useState<SidebarTool | null>(
+    slidesEnabled ? 'outline' : null
+  )
+  const activeToolRef = useRef(activeTool)
+  activeToolRef.current = activeTool
+  const slidesEnabledRef = useRef(slidesEnabled)
+  const toolBeforeSlidesRef = useRef<SidebarTool | null>(null)
   const [items, setItems] = useState<SidebarSourceItem[]>([])
   const [documentNodes, setDocumentNodes] = useState<DocumentNode[]>([])
   const [documentNodesSourceRevision, setDocumentNodesSourceRevision] = useState<number | null>(null)
@@ -107,12 +116,35 @@ export function WorkspaceSidebarTools({ tooling, nodesOpenRequestId = 0 }: {
   }, [nodesOpenRequestId])
 
   useEffect(() => {
+    const wasEnabled = slidesEnabledRef.current
+    slidesEnabledRef.current = slidesEnabled
+    if (slidesEnabled && !wasEnabled) {
+      toolBeforeSlidesRef.current = activeToolRef.current
+      setActiveTool('outline')
+      return
+    }
+    if (!slidesEnabled && wasEnabled) {
+      setActiveTool(toolBeforeSlidesRef.current)
+      toolBeforeSlidesRef.current = null
+    }
+  }, [slidesEnabled])
+
+  useEffect(() => {
     if (!activeTool) {
       setItems([])
       setBibliographyEntries([])
       setDocumentNodes([])
       setDocumentNodesSourceRevision(null)
       setStatus('idle')
+      return
+    }
+    if (activeTool === 'outline' && slidesEnabled) {
+      setItems([])
+      setBibliographyEntries([])
+      setDocumentNodes([])
+      setDocumentNodesSourceRevision(null)
+      setStatus('ready')
+      setError('')
       return
     }
     let cancelled = false
@@ -222,6 +254,7 @@ export function WorkspaceSidebarTools({ tooling, nodesOpenRequestId = 0 }: {
     tooling.document.uri,
     tooling.bibliographyApi,
     tooling.documentNodesApi,
+    slidesEnabled,
     t
   ])
 
@@ -238,6 +271,7 @@ export function WorkspaceSidebarTools({ tooling, nodesOpenRequestId = 0 }: {
     () => filterBibliographyEntries(bibliographyEntries, bibliographyQuery),
     [bibliographyEntries, bibliographyQuery]
   )
+  const showingSlidesOutline = activeTool === 'outline' && slidesEnabled && Boolean(slides)
 
   const copyBibliographyKey = (key: string): void => {
     tooling.onCopy(key)
@@ -252,9 +286,12 @@ export function WorkspaceSidebarTools({ tooling, nodesOpenRequestId = 0 }: {
   return (
     <div className="workspaceSidebarTools" data-active={activeTool ? 'true' : 'false'}>
       {activeTool ? (
-        <section className="workspaceSidebarToolPanel" aria-label={toolTitle(activeTool, t)}>
+        <section
+          className="workspaceSidebarToolPanel"
+          aria-label={showingSlidesOutline ? t('slides.outline') : toolTitle(activeTool, t)}
+        >
           <header>
-            <span>{toolTitle(activeTool, t)}</span>
+            <span>{showingSlidesOutline ? t('slides.outline') : toolTitle(activeTool, t)}</span>
             <button type="button" aria-label={`${t('common.close')} ${toolTitle(activeTool, t)}`} onClick={() => setActiveTool(null)}>
               <IconX size={14} stroke={1.9} />
             </button>
@@ -262,9 +299,11 @@ export function WorkspaceSidebarTools({ tooling, nodesOpenRequestId = 0 }: {
           <div
             className="workspaceSidebarToolContent"
             data-tool={activeTool}
+            data-slides-mode={showingSlidesOutline ? 'true' : 'false'}
           >
-            {status === 'loading' ? <p className="workspaceSidebarToolState">{t('tool.loading')}</p> : null}
-            {status === 'failed' ? <p className="workspaceSidebarToolState isError">{error}</p> : null}
+            {showingSlidesOutline && slides ? <SlidesSidebar model={slides} /> : null}
+            {!showingSlidesOutline && status === 'loading' ? <p className="workspaceSidebarToolState">{t('tool.loading')}</p> : null}
+            {!showingSlidesOutline && status === 'failed' ? <p className="workspaceSidebarToolState isError">{error}</p> : null}
             {activeTool === 'bibliography' && status === 'ready' ? (
               <>
                 <label className="workspaceSidebarBibliographySearch">
@@ -321,11 +360,11 @@ export function WorkspaceSidebarTools({ tooling, nodesOpenRequestId = 0 }: {
                 onInsertBelow={tooling.onInsertDocumentNodeBelow}
               />
             ) : null}
-            {activeTool !== 'bibliography' && activeTool !== 'nodes' &&
+            {!showingSlidesOutline && activeTool !== 'bibliography' && activeTool !== 'nodes' &&
             status === 'ready' && items.length === 0 ? (
               <p className="workspaceSidebarToolState">{t('tool.none', { name: toolTitle(activeTool, t) })}</p>
             ) : null}
-            {activeTool !== 'bibliography' && activeTool !== 'nodes' ? (
+            {!showingSlidesOutline && activeTool !== 'bibliography' && activeTool !== 'nodes' ? (
               <div className="workspaceSidebarToolList" role="tree">
                 <SidebarToolTree
                   items={items}

@@ -440,25 +440,73 @@ Quick Insert 把定理环境、字体设置与 Package Preamble 放在「可视�
 - SVG 内部的 Typst 页面边距属于文档本身，Tylina 不裁掉。
 - 语义文本层、`foreignObject` 或调试层不得可见、可选或可交互。
 
-「显示 → 幻灯片模式」与右上角的投影幕按钮控制同一个开关，默认关闭；它只改变 Document 的分页呈现，不进入 Presenter，也不替换 Document 编辑面。
-开启后，Document 或 Split 右侧一次只显示一个真实物理页面，并在剩余空间内按页面宽高比完整自适应；画布使用中性浅灰，页面没有 fill 时以白纸呈现，并使用轻量纸张投影。
+「显示 → 幻灯片模式」与右上角的投影幕按钮控制同一个开关，默认关闭；
+它只改变 Document 的分页呈现，不进入 Presenter，也不替换 Document 编辑面。
+开启后，Document 或 Split 右侧一次只显示一个真实物理页面，
+并在剩余空间内按页面宽高比完整自适应；画布使用中性浅灰，
+页面没有 fill 时以白纸呈现，
+并使用轻量纸张投影。
 Preamble Area 最多占 Document 可用高度的一半，内容更长时在 Preamble 内垂直滚动，
-幻灯片区域始终保留至少一半高度。底部只保留紧凑的上一页、页码跳转和下一页控制条。
+幻灯片区域始终保留至少一半高度。
+底部只保留紧凑的页导航、演讲者备注、Presenter 与退出控制。
+进入 Slides 时，既有侧栏工具覆盖层立即切换到 Outline；Outline 内容变为 filmstrip，
+Workspaces/Files 主视图不增加第三种 Slides view。
+退出后恢复进入前的 Outline、Labels、Bib、Nodes 或关闭状态。
+缩略图复用当前成功的 long-lived render session，按 physical page 直接生成独立 PNG；
+不能序列化整份长 SVG 后按 offset 裁切，也不能启动第二次编译。
+active page 与 filmstrip viewport 邻域才提出 raster demand；每页使用自己的真实宽高比，
+分辨率只取 48/72/96/120 PPI 四档，页面缓存上限为 24。
+侧栏宽度在同一档内变化不能反复重绘；已经取得的较高清晰度在当前文档内保持 sticky。
+普通内容更新延迟合并，新增、删除、复制和重排造成的页结构变化优先刷新；
+新 physical page 的卡片与宽高比必须先同步出现，PNG 可以随后安静补齐。
+pending edit 或编译失败保留上一份成功图片；离开 Slides 或切换文档必须释放 PNG 与对象 URL。
 左侧缩略图支持直接拖动重排和右键上移、下移；
 只有 provider 已证明完整 source owner 的逻辑页可以移动。
+拖动以目标缩略图中线区分 before/after，显示唯一插入线；
+指针靠近 filmstrip 上下边缘时连续自动滚动，drop 后仍只提交一次 provider move。
 Touying 一级 Heading 由 provider 标为节，并在 filmstrip 中显示节分隔；
 备注页显示紧凑的 notes 标记，不能从源码前缀或标题文本猜测这两种状态。
+filmstrip 仍逐张呈现 physical pages，但动画角标显示 provider 的真实 `overlayIndex/subslideCount`。
+同一 subslide 的自然溢出页共享角标；只有一个 subslide 时不因溢出页数显示虚假的 `1/N`。
 缩略图列表使用 roving focus；方向键只切换当前页，`Option/Alt + ↑/↓` 重排逻辑页，
 `⌘/Ctrl + D` 复制，Delete/Backspace 删除，`Shift + F10` 打开当前缩略图菜单。
 菜单支持方向键、Home/End、Escape 与按标题键入定位，并在关闭后恢复触发点焦点。
-底部「新建幻灯片」先同步显示 deck adapter 的固定入口，再异步加入当前文档中经真实编译证明的 custom constructors；
-分析期间不能阻塞固定入口，也不能把临时 completion 文档、probe source 或 placeholder 写入 canonical source。
+新建按钮是 filmstrip 滚动内容的最后一项，
+仅在滚动到底部时出现，不能占用侧栏固定底栏。
+这个入口总是追加到 provider 返回的最后一个 logical slide 之后；
+缩略图右键的「在此页后新建」才使用当前所选 logical slide。
+缩略图右键的「在此页后新建」与列表末尾的新建菜单都锚定各自触发点，
+使用 viewport-fixed 定位、边缘夹紧与垂直翻转，不能跳到侧栏左下角。
+菜单挂到全局 overlay 层，并以 filmstrip 可见底边而不是窗口底边夹紧；
+不能被侧栏工具 dock 或局部 overflow 遮挡。
+deck inspection 就绪后立即预分析 custom constructors；
+初始预分析使用 deck 末尾 insertion point，使底部新建菜单直接复用结果。
+右键菜单使用自己的 insertion point；不同位置可以有不同结果，
+同一 revision 与位置必须 single-flight，5 秒未完成则进入稳定失败状态并忽略迟到结果。
+新建菜单先同步显示 adapter 固定入口，再加入当前 revision 中经真实编译证明的候选；
+custom candidate 的 callee 名称必须以 `slide` 结尾，且后缀不能替代编译证明；
+候选只需唯一新增一个 logical slide，可以同时生成多个动画步骤或自然溢出页；
+菜单筛选不能要求新增 physical page 数等于一。
+分析期间不能阻塞固定入口，也不能把临时 completion 文档、probe source 或
+placeholder 写入 canonical source。
+打开菜单直接读取 workspace 的 discovery state，不能复制一份会过期的 loading/items 局部状态。
+异步结果只允许让菜单从 loading 变化一次；程序化 `scrollIntoView` 不能关闭菜单，
+滚轮、触摸/滚动条指针或菜单外点击才关闭并恢复触发点焦点。
 结构操作等待候选编译时，相关按钮、拖动与 speaker-note 保存暂时禁用；
 不能提交并发动作；filmstrip 必须显示正在更新或失败状态，不能只静默禁用。
-Touying speaker notes 默认展开；横向分隔条支持 pointer 与键盘调高、调低。
-尚未保存的 note draft 在普通切页时保留，保存仍须先通过候选编译；取消才明确丢弃本页 draft。
-只有控制条持有焦点时，左右/上下、Page Up/Down、Space、Enter、Home、End 与 G 使用 Presenter 的翻页语义；
-正文持有焦点时继续执行完整 Document caret、selection、输入、IME、Lens 和 pointer 编辑语义。Document 或 Source 的真实反馈移动到另一物理页时，当前页随之切换；
+缩略图右键菜单把「复制幻灯片」与「新增动画步骤」分开。
+复制保留整个 logical slide 的全部 subslides；新增动画步骤只在 provider 标明安全页体时启用，
+并须在候选编译后证明目标 subslide 数恰好增加一。
+Touying 当前页没有 note 时不显示空白备注面板。
+底部控制条分别提供「新建演讲者备注」与「常态显示/隐藏备注」按钮；
+新建会显示并聚焦编辑器，
+已有 note 根据显示状态呈现，横向分隔条支持 pointer 与键盘调高、调低。
+尚未保存的 note draft 在普通切页时保留，保存仍须先通过候选编译；
+取消才明确丢弃本页 draft。
+只有控制条持有焦点时，左右/上下、Page Up/Down、Space、Enter、Home、End 与 G
+使用 Presenter 的翻页语义；
+正文持有焦点时继续执行完整 Document caret、selection、输入、IME、Lens 和 pointer 编辑语义。
+Document 或 Source 的真实反馈移动到另一物理页时，当前页随之切换；
 用户只通过控制条翻页时，未变化的旧反馈不能立即把页面拉回。
 
 Caret 必须清晰但不突兀。默认从实色开始，短暂停留后连续淡出到透明；
@@ -937,6 +985,8 @@ Outline、Labels、Bib 与 Nodes 按此顺序使用侧边栏底部的低干扰�
 
 - Outline 只显示 Tinymist `textDocument/documentSymbol` 中的 heading，
   并保留 provider hierarchy 形成可折叠章节树；
+  Slides Mode 中同一 Outline 工具面改为 provider-backed physical-page filmstrip，
+  不请求 LSP heading outline，退出后恢复进入前的工具状态；
 - Labels 合并当前文档 label 与 `tinymist.getWorkspaceLabels`，同名多位置形成可折叠节点；
 - Bib 从当前成功编译文档读取 bibliography keys 与 titles，支持搜索、复制 key，
   并在当前 caret/selection 原子插入 provider 生成的 citation source；renderer 不解析 `.bib`；
