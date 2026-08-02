@@ -9,6 +9,7 @@ describe('template gallery menu', () => {
     const submenu = createTemplateGallerySubmenu({
       favoriteTemplates: [
         {
+          source: 'typst-universe',
           spec: '@preview/thesis:2.0.0',
           name: 'thesis',
           version: '2.0.0',
@@ -20,6 +21,7 @@ describe('template gallery menu', () => {
       ],
       recentTemplates: [
         {
+          source: 'typst-universe',
           spec: '@preview/resume:1.0.0',
           name: 'resume',
           version: '1.0.0',
@@ -75,6 +77,7 @@ describe('template gallery menu', () => {
   test('limits large favorite and recent groups without mixing their order', () => {
     const submenu = createTemplateGallerySubmenu({
       favoriteTemplates: Array.from({ length: 20 }, (_value, index) => ({
+        source: 'typst-universe' as const,
         spec: `@preview/favorite-${index}:1.0.0`,
         name: `favorite-${index}`,
         version: '1.0.0',
@@ -84,6 +87,7 @@ describe('template gallery menu', () => {
         updatedAt: 100 - index
       })),
       recentTemplates: Array.from({ length: 20 }, (_value, index) => ({
+        source: 'typst-universe' as const,
         spec: `@preview/recent-${index}:1.0.0`,
         name: `recent-${index}`,
         version: '1.0.0',

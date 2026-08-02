@@ -10,6 +10,7 @@ import {
 } from '../../../src/main/template-gallery/service'
 
 const templatePackage: TemplateCatalogPackage = {
+  source: 'typst-universe',
   spec: '@preview/example-paper:1.2.0',
   namespace: 'preview',
   name: 'example-paper',
@@ -29,6 +30,22 @@ const templatePackage: TemplateCatalogPackage = {
   },
   thumbnailUrl:
     'https://packages.typst.org/preview/thumbnails/example-paper-1.2.0-small.webp'
+}
+
+const bundledSlideTheme: TemplateCatalogPackage = {
+  ...templatePackage,
+  source: 'tylina-slides',
+  spec: 'tylina:slides/plain/aurora@4.0',
+  namespace: 'tylina',
+  name: 'Aurora',
+  version: '4.0',
+  description: 'Built-in slide theme.',
+  categories: ['presentation', 'plain'],
+  template: {
+    path: 'custom-plain/aurora',
+    entrypoint: 'demo.typ'
+  },
+  thumbnailUrl: './template-previews/slides/plain/aurora.png'
 }
 
 describe('template gallery service', () => {
@@ -77,6 +94,17 @@ describe('template gallery service', () => {
     })
 
     await expect(service.loadCatalog()).resolves.toEqual([templatePackage])
+  })
+
+  test('keeps packaged slide themes available when the Universe catalog is offline', async () => {
+    const service = createTemplateGalleryService({
+      fetchPackageIndex: async () => {
+        throw new Error('offline')
+      },
+      loadBundledCatalog: async () => [bundledSlideTheme]
+    })
+
+    await expect(service.loadCatalog()).resolves.toEqual([bundledSlideTheme])
   })
 
   test('initializes a template as an untitled draft by copying the whole template directory', async () => {

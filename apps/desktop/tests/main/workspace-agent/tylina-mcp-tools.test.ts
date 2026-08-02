@@ -14,6 +14,7 @@ import {
 describe('Tylina MCP tools', () => {
   test('lists cached official templates without reading the workspace', async () => {
     const loadTemplateCatalog = vi.fn(async () => [{
+      source: 'typst-universe' as const,
       spec: '@preview/clean-paper:1.0.0',
       namespace: 'preview',
       name: 'clean-paper',

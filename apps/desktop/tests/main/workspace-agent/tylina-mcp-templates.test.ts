@@ -11,6 +11,7 @@ function createTemplate(
   overrides: Partial<TemplateCatalogPackage> = {}
 ): TemplateCatalogPackage {
   return {
+    source: 'typst-universe',
     spec: `@preview/${name}:1.0.0`,
     namespace: 'preview',
     name,

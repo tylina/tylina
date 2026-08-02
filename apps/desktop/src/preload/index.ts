@@ -795,6 +795,9 @@ const api: TylinaApi = {
     loadCatalog() {
       return ipcRenderer.invoke(TEMPLATE_GALLERY_CHANNELS.loadCatalog)
     },
+    loadBundledCatalog() {
+      return ipcRenderer.invoke(TEMPLATE_GALLERY_CHANNELS.loadBundledCatalog)
+    },
     loadState() {
       return ipcRenderer.invoke(TEMPLATE_GALLERY_CHANNELS.loadState)
     },

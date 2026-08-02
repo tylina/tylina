@@ -24,6 +24,7 @@
     "bench:document-renderer": "cross-env TYLINA_RENDER_BENCHMARK=1 vitest run --disableConsoleIntercept benchmarks/incremental-svg-dom-renderer.test.ts",
     "pretest:lsp-smoke": "pnpm --dir ../.. prepare:tinymist",
     "test:lsp-smoke": "cross-env TYLINA_REAL_TINYMIST_LSP_SMOKE=1 vitest run tests/main/source-editor/real-tinymist-lsp",
+    "generate:theme-previews": "node scripts/generate-bundled-slide-theme-previews.mjs",
     "preview": "electron-vite preview",
     "prepackage": "pnpm --dir ../.. prepare:desktop-runtime",
     "package": "pnpm run build && electron-builder --publish never",

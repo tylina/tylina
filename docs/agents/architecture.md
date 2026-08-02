@@ -1063,7 +1063,7 @@ rename/move 通过 path remap 保留 selection/history identity，不能把 muta
 
 ## Template 初始化
 
-Template Gallery 使用真实 Typst Universe/Tinymist metadata 和 package 解析能力。
+Template Gallery 同时提供真实 Typst Universe package 与随应用安装的 Tylina Slides 主题。
 
 - `[template].path` 决定复制的完整模板目录；
 - `[template].entrypoint` 只决定初始 active/main file；
@@ -1075,6 +1075,15 @@ Template Gallery 使用真实 Typst Universe/Tinymist metadata 和 package 解�
 - `Open as Draft` 初始化到 Tylina drafts；
 - `Open with Folder` 初始化到用户选择目录；
 - 普通用户目录不写 Tylina template metadata。
+
+内置 Slides 主题只从 packaged Skills root 下固定的 Canvas、Plain 与 Rich index 读取。
+Catalog 忽略缺少 `demo.typ`、`template.typ` 或 `theme.md` 的不完整条目；初始化时 main 按
+catalog spec 重新取得可信目录，不能使用 renderer 回传的 path。
+Universe 与内置主题复用同一套受限目录复制器和空目标检查；远端 catalog 失败时，内置主题仍可离线使用。
+
+内置主题缩略图由真实 Typst 以固定 creation timestamp 预生成首个 physical page，作为 renderer
+静态资源随应用发布。Renderer 只传递轻量 catalog metadata，并以 `loading="lazy"` 按需解码本地 PNG；
+不能通过 IPC 传输图片 bytes，也不能在打开图库或滚动列表时运行 Typst 编译。
 
 缩略图和 catalog 后续可以缓存，但缓存必须有版本、失效、失败和离线策略。不要把临时 HTTP workaround 变成永久内容协议。
 

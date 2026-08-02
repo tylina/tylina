@@ -35,6 +35,7 @@ export interface TemplateGalleryServiceOptions {
   draftsDirPath?: string
   now?: () => number
   fetchPackageIndex?: () => Promise<unknown[]>
+  loadBundledCatalog?: () => Promise<TemplateCatalogPackage[]>
   initializeTemplatePackage?: InitializeTemplatePackage
   selectTemplateProjectFolder?: () => Promise<string | null>
 }
@@ -44,6 +45,7 @@ export function createTemplateGalleryService({
   draftsDirPath = '',
   now = Date.now,
   fetchPackageIndex = fetchTypstPreviewPackageIndex,
+  loadBundledCatalog = async () => [],
   initializeTemplatePackage = async () => {
     throw new Error('Tinymist template initialization is unavailable')
   },
@@ -52,6 +54,20 @@ export function createTemplateGalleryService({
   recordTemplateRecent(template: TemplateCatalogPackage): Promise<TemplateGalleryState>
   loadMenuState(): Promise<TemplateGalleryState>
 } {
+  async function loadCatalog(): Promise<TemplateCatalogPackage[]> {
+    const [universeResult, bundledResult] = await Promise.allSettled([
+      fetchPackageIndex().then(createTemplateCatalog),
+      loadBundledCatalog()
+    ])
+    const universeCatalog = universeResult.status === 'fulfilled' ? universeResult.value : []
+    const bundledCatalog = bundledResult.status === 'fulfilled' ? bundledResult.value : []
+    if (universeCatalog.length === 0 && bundledCatalog.length === 0) {
+      if (universeResult.status === 'rejected') throw universeResult.reason
+      if (bundledResult.status === 'rejected') throw bundledResult.reason
+    }
+    return mergeTemplateCatalogs(universeCatalog, bundledCatalog)
+  }
+
   async function loadState(): Promise<TemplateGalleryState> {
     if (!templateStateFilePath) {
       return createDefaultTemplateGalleryState(now())
@@ -96,13 +112,13 @@ export function createTemplateGalleryService({
       return state
     }
 
-    const catalog = await fetchPackageIndex().catch(() => null)
+    const catalog = await loadCatalog().catch(() => null)
     if (!catalog) {
       return state
     }
 
     const catalogBySpec = new Map(
-      createTemplateCatalog(catalog).map((template) => [template.spec, template])
+      catalog.map((template) => [template.spec, template])
     )
     const hydratedFavoriteEntries = missingFavoriteSpecs
       .map((spec) => catalogBySpec.get(spec))
@@ -123,10 +139,8 @@ export function createTemplateGalleryService({
   }
 
   return {
-    async loadCatalog() {
-      const rawIndex = await fetchPackageIndex()
-      return createTemplateCatalog(rawIndex)
-    },
+    loadCatalog,
+    loadBundledCatalog,
     loadState,
     loadMenuState,
     async setFavorite(template, isFavorite) {
@@ -191,6 +205,40 @@ export function createTemplateGalleryService({
   }
 }
 
+export function createTemplatePackageInitializer({
+  typstUniverse,
+  tylinaSlides
+}: {
+  typstUniverse: InitializeTemplatePackage
+  tylinaSlides: InitializeTemplatePackage
+}): InitializeTemplatePackage {
+  return (template, targetDirPath) => {
+    if (template.source === 'tylina-slides') {
+      return tylinaSlides(template, targetDirPath)
+    }
+    return typstUniverse(template, targetDirPath)
+  }
+}
+
+function mergeTemplateCatalogs(
+  universeCatalog: TemplateCatalogPackage[],
+  bundledCatalog: TemplateCatalogPackage[]
+): TemplateCatalogPackage[] {
+  const bySpec = new Map<string, TemplateCatalogPackage>()
+  for (const template of [...universeCatalog, ...bundledCatalog]) {
+    bySpec.set(template.spec, template)
+  }
+  return [...bySpec.values()].sort((left, right) =>
+    templateSourceRank(left) - templateSourceRank(right) ||
+    left.name.localeCompare(right.name, 'en') ||
+    left.spec.localeCompare(right.spec, 'en')
+  )
+}
+
+function templateSourceRank(template: TemplateCatalogPackage): number {
+  return template.source === 'tylina-slides' ? 0 : 1
+}
+
 export function registerTemplateGalleryIpc(
   ipcMain: Pick<IpcMain, 'handle'>,
   service: TemplateGalleryApi & {
@@ -199,6 +247,10 @@ export function registerTemplateGalleryIpc(
   onStateChanged: () => void | Promise<void> = () => undefined
 ): void {
   ipcMain.handle(TEMPLATE_GALLERY_CHANNELS.loadCatalog, () => service.loadCatalog())
+  ipcMain.handle(
+    TEMPLATE_GALLERY_CHANNELS.loadBundledCatalog,
+    () => service.loadBundledCatalog()
+  )
   ipcMain.handle(TEMPLATE_GALLERY_CHANNELS.loadState, () => service.loadState())
   ipcMain.handle(
     TEMPLATE_GALLERY_CHANNELS.setFavorite,

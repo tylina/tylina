@@ -27,6 +27,7 @@ const shouldRunRealSmoke = process.env.TYLINA_REAL_TINYMIST_LSP_SMOKE === '1'
 const smoke = shouldRunRealSmoke ? describe : describe.skip
 
 const presentationTemplate: TemplateCatalogPackage = {
+  source: 'typst-universe',
   spec: '@preview/gqe-lemoulon-presentation:0.0.4',
   namespace: 'preview',
   name: 'gqe-lemoulon-presentation',

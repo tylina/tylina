@@ -1,9 +1,16 @@
-import type { TemplateCatalogPackage, TemplateGalleryState } from '../../../../shared/template-gallery'
+import type {
+  TemplateCatalogPackage,
+  TemplateCatalogSource,
+  TemplateGalleryState
+} from '../../../../shared/template-gallery'
+
+export type TemplateCatalogSourceFilter = TemplateCatalogSource | 'all'
 
 export interface TemplateCatalogFilterInput {
   catalog: TemplateCatalogPackage[]
   state: TemplateGalleryState
   search: string
+  source: TemplateCatalogSourceFilter
   category: string
   discipline: string
   favoritesOnly: boolean
@@ -13,6 +20,7 @@ export function filterTemplateCatalog({
   catalog,
   state,
   search,
+  source,
   category,
   discipline,
   favoritesOnly
@@ -21,6 +29,9 @@ export function filterTemplateCatalog({
   const normalizedSearch = search.trim().toLowerCase()
 
   return catalog.filter((template) => {
+    if (source !== 'all' && template.source !== source) {
+      return false
+    }
     if (favoritesOnly && !favoriteSpecs.has(template.spec)) {
       return false
     }

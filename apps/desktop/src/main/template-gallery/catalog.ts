@@ -1,4 +1,5 @@
 import type { TemplateCatalogPackage } from '../../shared/template-gallery'
+import type { TemplateCatalogSource } from '../../shared/template-gallery'
 import {
   asFiniteNumber,
   asNullableString,
@@ -59,6 +60,7 @@ export function normalizeTemplateCatalogPackage(value: unknown): TemplateCatalog
   }
 
   return {
+    source: normalizeTemplateCatalogSource(value.source),
     spec,
     namespace,
     name,
@@ -92,6 +94,7 @@ function normalizeTemplateCatalogPackageFromIndex(
   const namespace = asString(raw.namespace) ?? 'preview'
 
   return {
+    source: 'typst-universe',
     spec: `@${namespace}/${name}:${version}`,
     namespace,
     name,
@@ -107,6 +110,13 @@ function normalizeTemplateCatalogPackageFromIndex(
     template,
     thumbnailUrl: `https://packages.typst.org/${namespace}/thumbnails/${name}-${version}-small.webp`
   }
+}
+
+function normalizeTemplateCatalogSource(value: unknown): TemplateCatalogSource {
+  if (value === 'tylina-slides') {
+    return value
+  }
+  return 'typst-universe'
 }
 
 function normalizeTemplateInfo(value: unknown): TemplateCatalogPackage['template'] | null {

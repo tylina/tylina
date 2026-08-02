@@ -17,7 +17,8 @@ import type { PersistedWorkspaceOpenResult } from '../../../../shared/workspace-
 import {
   createTemplateFilterOptions,
   filterTemplateCatalog,
-  selectTemplateForGallery
+  selectTemplateForGallery,
+  type TemplateCatalogSourceFilter
 } from './model'
 import { useI18n } from '../../app/locale'
 
@@ -47,24 +48,35 @@ export function TemplateGalleryModal({
   const [state, setState] = useState<TemplateGalleryState>(defaultTemplateGalleryState)
   const [selectedSpec, setSelectedSpec] = useState<string | null>(initialSelectedSpec)
   const [search, setSearch] = useState('')
+  const [source, setSource] = useState<TemplateCatalogSourceFilter>('all')
   const [category, setCategory] = useState('all')
   const [discipline, setDiscipline] = useState('all')
   const [favoritesOnly, setFavoritesOnly] = useState(false)
   const [status, setStatus] = useState<'idle' | 'loading' | 'ready' | 'failed'>('idle')
   const [error, setError] = useState<string | null>(null)
   const [pendingAction, setPendingAction] = useState<'draft' | 'folder' | null>(null)
-  const filterOptions = useMemo(() => createTemplateFilterOptions(catalog), [catalog])
+  const sourceCatalog = useMemo(
+    () => source === 'all'
+      ? catalog
+      : catalog.filter((template) => template.source === source),
+    [catalog, source]
+  )
+  const filterOptions = useMemo(
+    () => createTemplateFilterOptions(sourceCatalog),
+    [sourceCatalog]
+  )
   const filteredCatalog = useMemo(
     () =>
       filterTemplateCatalog({
         catalog,
         state,
         search,
+        source,
         category,
         discipline,
         favoritesOnly
       }),
-    [catalog, state, search, category, discipline, favoritesOnly]
+    [catalog, state, search, source, category, discipline, favoritesOnly]
   )
   const selectedTemplate = useMemo(
     () =>
@@ -84,23 +96,40 @@ export function TemplateGalleryModal({
     }
 
     let cancelled = false
+    let completeCatalogReady = false
+    let bundledCatalogReady = false
+    setCatalog([])
     setStatus('loading')
     setError(null)
     setSelectedSpec(initialSelectedSpec)
 
-    void Promise.all([api.loadCatalog(), api.loadState()])
-      .then(([nextCatalog, nextState]) => {
-        if (cancelled) {
-          return
-        }
+    void api.loadState().then((nextState) => {
+      if (!cancelled) setState(nextState)
+    }).catch((nextError) => {
+      if (!cancelled) {
+        setError(nextError instanceof Error ? nextError.message : String(nextError))
+      }
+    })
+
+    void api.loadBundledCatalog()
+      .then((bundledCatalog) => {
+        if (cancelled || completeCatalogReady || bundledCatalog.length === 0) return
+        bundledCatalogReady = true
+        setCatalog(bundledCatalog)
+        setStatus('ready')
+      })
+      .catch(() => undefined)
+
+    void api.loadCatalog()
+      .then((nextCatalog) => {
+        if (cancelled) return
+        completeCatalogReady = true
         setCatalog(nextCatalog)
-        setState(nextState)
         setStatus('ready')
       })
       .catch((nextError) => {
-        if (cancelled) {
-          return
-        }
+        if (cancelled) return
+        if (bundledCatalogReady) return
         setStatus('failed')
         setError(nextError instanceof Error ? nextError.message : String(nextError))
       })
@@ -186,6 +215,24 @@ export function TemplateGalleryModal({
               <span>{t('template.collections')}</span>
             </div>
             <div className="templateGalleryCategoryList">
+              {(['all', 'tylina-slides', 'typst-universe'] as const).map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  data-template-source={option}
+                  data-active={source === option ? 'true' : 'false'}
+                  onClick={() => {
+                    setSource(option)
+                    setCategory('all')
+                  }}
+                >
+                  <span>{formatTemplateSource(option, t)}</span>
+                  <span>{countTemplatesInSource(catalog, option)}</span>
+                </button>
+              ))}
+              <div className="templateGalleryLibrarySectionLabel">
+                {t('template.categories')}
+              </div>
               {filterOptions.categories.map((option) => (
                 <button
                   key={option}
@@ -194,7 +241,7 @@ export function TemplateGalleryModal({
                   onClick={() => setCategory(option)}
                 >
                   <span>{formatTemplateOption(option, t('template.all'))}</span>
-                  <span>{countTemplatesInCategory(catalog, option)}</span>
+                  <span>{countTemplatesInCategory(sourceCatalog, option)}</span>
                 </button>
               ))}
             </div>
@@ -238,7 +285,11 @@ export function TemplateGalleryModal({
             </div>
             <div className="templateGalleryResultsHeader">
               <span>{t('template.count', { count: filteredCatalog.length })}</span>
-              <span>{formatTemplateOption(category, t('template.all'))}</span>
+              <span>
+                {source === 'all'
+                  ? formatTemplateOption(category, t('template.all'))
+                  : formatTemplateSource(source, t)}
+              </span>
             </div>
             <div className="templateGalleryList" data-status={status}>
               {status === 'loading' ? <div className="templateGalleryStateText">{t('template.loading')}</div> : null}
@@ -262,6 +313,7 @@ export function TemplateGalleryModal({
                       >
                         <button
                           className="templateGalleryCardMain"
+                          data-source={template.source}
                           type="button"
                           onClick={() => setSelectedSpec(template.spec)}
                         >
@@ -272,7 +324,7 @@ export function TemplateGalleryModal({
                               {template.description || t('template.descriptionFallback')}
                             </span>
                             <span className="templateGalleryCardMeta">
-                              <span>v{template.version}</span>
+                              <span>{formatTemplateSource(template.source, t)}</span>
                               <span>{template.categories[0] ?? 'template'}</span>
                             </span>
                           </span>
@@ -316,7 +368,7 @@ export function TemplateGalleryModal({
                   <div className="templateGalleryDetailTitleRow">
                     <div>
                       <h2>{selectedTemplate.name}</h2>
-                      <span>v{selectedTemplate.version}</span>
+                      <span>{formatTemplateSource(selectedTemplate.source, t)}</span>
                     </div>
                     <button
                       className="templateGalleryFavoriteButton"
@@ -339,6 +391,10 @@ export function TemplateGalleryModal({
                   </div>
                   <p className="templateGalleryDescription">{selectedTemplate.description}</p>
                   <dl className="templateGalleryMeta">
+                    <div>
+                      <dt>{t('template.source')}</dt>
+                      <dd>{formatTemplateSource(selectedTemplate.source, t)}</dd>
+                    </div>
                     <div>
                       <dt>{t('template.authors')}</dt>
                       <dd>{selectedTemplate.authors.join(', ') || t('template.unknown')}</dd>
@@ -397,9 +453,19 @@ function TemplateThumbnail({
   large?: boolean
 }): JSX.Element {
   return (
-    <span className="templateGalleryThumbnail" data-large={large ? 'true' : 'false'}>
+    <span
+      className="templateGalleryThumbnail"
+      data-large={large ? 'true' : 'false'}
+      data-source={template.source}
+    >
       {template.thumbnailUrl ? (
-        <img src={template.thumbnailUrl} alt="" draggable={false} loading="lazy" />
+        <img
+          src={template.thumbnailUrl}
+          alt=""
+          decoding="async"
+          draggable={false}
+          loading="lazy"
+        />
       ) : (
         <span className="templateGalleryThumbnailFallback" aria-hidden="true">
           <span />
@@ -410,6 +476,15 @@ function TemplateThumbnail({
       )}
     </span>
   )
+}
+
+function formatTemplateSource(
+  source: TemplateCatalogSourceFilter,
+  t: ReturnType<typeof useI18n>['t']
+): string {
+  if (source === 'tylina-slides') return t('template.sourceTylinaSlides')
+  if (source === 'typst-universe') return t('template.sourceUniverse')
+  return t('template.all')
 }
 
 function formatTemplateOption(value: string, allLabel: string): string {
@@ -427,4 +502,12 @@ function countTemplatesInCategory(catalog: TemplateCatalogPackage[], category: s
     return catalog.length
   }
   return catalog.filter((template) => template.categories.includes(category)).length
+}
+
+function countTemplatesInSource(
+  catalog: TemplateCatalogPackage[],
+  source: TemplateCatalogSourceFilter
+): number {
+  if (source === 'all') return catalog.length
+  return catalog.filter((template) => template.source === source).length
 }

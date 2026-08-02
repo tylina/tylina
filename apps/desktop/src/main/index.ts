@@ -20,11 +20,17 @@ import {
   createWorkspacePersistencePaths
 } from './workspace-persistence/paths'
 import {
+  createTemplatePackageInitializer,
   createTemplateGalleryService,
   registerTemplateGalleryIpc
 } from './template-gallery/service'
 import { createTemplateTinymistCommandExecutor } from './template-gallery/tinymist-command'
 import { createTinymistTemplatePackageInitializer } from './template-gallery/package-scaffold'
+import {
+  createBundledSlideThemeCatalogLoader,
+  createBundledSlideThemeInitializer,
+  resolveBundledSlideThemePreviewRootPath
+} from './template-gallery/bundled-slides'
 import { createApplicationMenuTemplate } from './application/menu'
 import { EDITOR_COMMAND_CHANNELS } from '../shared/editor-commands'
 import type {
@@ -160,6 +166,11 @@ const workspacePersistencePaths = createWorkspacePersistencePaths(
     overridePath: process.env.TYLINA_USER_DATA_DIR
   })
 )
+const builtInSkillsRootPath = resolveBuiltInSkillsRootPath({
+  isPackaged: app.isPackaged,
+  appPath: app.getAppPath(),
+  resourcesPath: process.resourcesPath
+})
 const hostPathActions = createHostPathActions({
   platform: process.platform,
   revealPath: (path) => shell.showItemInFolder(path),
@@ -209,11 +220,7 @@ const workspaceAgentService = createWorkspaceAgentService({
   draftsDirPath: workspacePersistencePaths.draftsDirPath,
   defaultAgentId: BUNDLED_CODEX_AGENT_ID,
   loadSkillResources: createWorkspaceAgentSkillResourceLoader({
-    skillsRootPath: resolveBuiltInSkillsRootPath({
-      isPackaged: app.isPackaged,
-      appPath: app.getAppPath(),
-      resourcesPath: process.resourcesPath
-    })
+    skillsRootPath: builtInSkillsRootPath
   }),
   listAgents: () => workspaceAgentCatalogService.listAgents(),
   createRuntime: async (options) => workspaceAgentCatalogService.createRuntime({
@@ -334,12 +341,26 @@ const executeTemplateTinymistCommand = createTemplateTinymistCommandExecutor({
   service: templateLanguageService,
   rootPath: workspacePersistencePaths.versionDir
 })
+const loadBundledSlideThemeCatalog = createBundledSlideThemeCatalogLoader({
+  skillsRootPath: builtInSkillsRootPath,
+  previewRootPath: resolveBundledSlideThemePreviewRootPath({
+    isPackaged: app.isPackaged,
+    appPath: app.getAppPath()
+  })
+})
 const templateGalleryService = createTemplateGalleryService({
   templateStateFilePath: workspacePersistencePaths.templateStateFilePath,
   draftsDirPath: workspacePersistencePaths.draftsDirPath,
   selectTemplateProjectFolder,
-  initializeTemplatePackage: createTinymistTemplatePackageInitializer({
-    executeTinymistCommand: executeTemplateTinymistCommand
+  loadBundledCatalog: loadBundledSlideThemeCatalog,
+  initializeTemplatePackage: createTemplatePackageInitializer({
+    typstUniverse: createTinymistTemplatePackageInitializer({
+      executeTinymistCommand: executeTemplateTinymistCommand
+    }),
+    tylinaSlides: createBundledSlideThemeInitializer({
+      skillsRootPath: builtInSkillsRootPath,
+      loadCatalog: loadBundledSlideThemeCatalog
+    })
   })
 })
 registerTemplateGalleryIpc(ipcMain, templateGalleryService, () => refreshApplicationMenu())

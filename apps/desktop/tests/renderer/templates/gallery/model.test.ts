@@ -21,6 +21,14 @@ const slideTemplate = createTemplate({
   categories: ['presentation'],
   disciplines: ['design']
 })
+const bundledSlideTemplate = createTemplate({
+  source: 'tylina-slides',
+  spec: 'tylina:slides/rich/aurora-prism@4.0',
+  name: 'Aurora Prism',
+  description: 'Built-in presentation theme',
+  categories: ['presentation', 'rich'],
+  disciplines: []
+})
 
 describe('template gallery model', () => {
   test('filters templates by search, category, discipline, and favorite state', () => {
@@ -31,6 +39,7 @@ describe('template gallery model', () => {
         catalog: [paperTemplate, slideTemplate],
         state,
         search: 'deck',
+        source: 'all',
         category: 'all',
         discipline: 'all',
         favoritesOnly: false
@@ -42,6 +51,7 @@ describe('template gallery model', () => {
         catalog: [paperTemplate, slideTemplate],
         state,
         search: '',
+        source: 'all',
         category: 'presentation',
         discipline: 'design',
         favoritesOnly: true
@@ -54,6 +64,18 @@ describe('template gallery model', () => {
       categories: ['all', 'paper', 'presentation'],
       disciplines: ['all', 'computer-science', 'design']
     })
+  })
+
+  test('filters the dedicated Tylina Slides collection independently from categories', () => {
+    expect(filterTemplateCatalog({
+      catalog: [paperTemplate, slideTemplate, bundledSlideTemplate],
+      state: createState([]),
+      search: '',
+      source: 'tylina-slides',
+      category: 'all',
+      discipline: 'all',
+      favoritesOnly: false
+    })).toEqual([bundledSlideTemplate])
   })
 
   test('selects a menu-requested template when present and falls back to filtered results', () => {
@@ -78,12 +100,14 @@ describe('template gallery model', () => {
 })
 
 function createTemplate({
+  source = 'typst-universe',
   spec,
   name,
   description,
   categories,
   disciplines
 }: {
+  source?: TemplateCatalogPackage['source']
   spec: string
   name: string
   description: string
@@ -91,6 +115,7 @@ function createTemplate({
   disciplines: string[]
 }): TemplateCatalogPackage {
   return {
+    source,
     spec,
     namespace: 'preview',
     name,

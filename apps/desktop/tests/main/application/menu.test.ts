@@ -88,6 +88,7 @@ describe('application menu', () => {
         favoriteTemplates: [],
         recentTemplates: [
           {
+            source: 'typst-universe',
             spec: '@preview/resume:1.0.0',
             name: 'resume',
             version: '1.0.0',

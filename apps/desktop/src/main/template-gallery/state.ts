@@ -59,6 +59,7 @@ export function createTemplateRecentEntry(
   updatedAt: number
 ): TemplateRecentEntry {
   return {
+    source: template.source,
     spec: template.spec,
     name: template.name,
     version: template.version,
@@ -100,6 +101,7 @@ function normalizeTemplateRecentEntry(value: unknown): TemplateRecentEntry | nul
     return null
   }
   return {
+    source: value.source === 'tylina-slides' ? value.source : 'typst-universe',
     spec,
     name,
     version,

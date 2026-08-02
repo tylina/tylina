@@ -16,6 +16,7 @@ import {
 import type { TemplateCatalogPackage } from '../../../src/shared/template-gallery'
 
 const templatePackage: TemplateCatalogPackage = {
+  source: 'typst-universe',
   spec: '@preview/example-slides:1.2.0',
   namespace: 'preview',
   name: 'example-slides',

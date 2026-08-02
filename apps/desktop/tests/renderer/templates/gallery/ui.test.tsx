@@ -57,6 +57,7 @@ describe('TemplateGalleryModal', () => {
     })
 
     expect(api.loadCatalog).toHaveBeenCalledTimes(1)
+    expect(api.loadBundledCatalog).toHaveBeenCalledTimes(1)
     expect(screenText(container)).toContain('Templates')
     expect(screenText(container)).toContain('slides')
     expect(screenText(container)).toContain('Presentation deck')
@@ -127,20 +128,112 @@ describe('TemplateGalleryModal', () => {
     expect(onOpenResult).not.toHaveBeenCalled()
     expect(onClose).not.toHaveBeenCalled()
   })
+
+  test('shows bundled slide themes as a dedicated collection with lazy local previews', async () => {
+    const paper = createTemplate({ spec: '@preview/paper:1.0.0', name: 'paper' })
+    const aurora = createTemplate({
+      source: 'tylina-slides',
+      spec: 'tylina:slides/plain/aurora@4.0',
+      name: 'Aurora',
+      categories: ['presentation', 'plain'],
+      description: 'Built-in slide theme',
+      thumbnailUrl: './template-previews/slides/plain/aurora.png'
+    })
+    const container = document.createElement('div')
+    document.body.append(container)
+
+    await act(async () => {
+      const root = createRoot(container)
+      mountedRoots.push(() => {
+        root.unmount()
+        container.remove()
+      })
+      root.render(
+        <TemplateGalleryModal
+          api={createApi([paper, aurora], createState([]))}
+          initialSelectedSpec={null}
+          isOpen
+          onClose={vi.fn()}
+          onOpenResult={vi.fn()}
+        />
+      )
+    })
+
+    await act(async () => {
+      click(container, '[data-template-source="tylina-slides"]')
+    })
+
+    expect(screenText(container)).toContain('Aurora')
+    expect(screenText(container)).not.toContain('Academic paper template')
+    const preview = container.querySelector<HTMLImageElement>(
+      'img[src="./template-previews/slides/plain/aurora.png"]'
+    )
+    expect(preview?.loading).toBe('lazy')
+    expect(preview?.decoding).toBe('async')
+  })
+
+  test('shows bundled themes before a slower Universe catalog finishes loading', async () => {
+    const paper = createTemplate({ spec: '@preview/paper:1.0.0', name: 'paper' })
+    const aurora = createTemplate({
+      source: 'tylina-slides',
+      spec: 'tylina:slides/plain/aurora@4.0',
+      name: 'Aurora',
+      description: 'Built-in slide theme'
+    })
+    let resolveCompleteCatalog: (catalog: TemplateCatalogPackage[]) => void = () => undefined
+    const completeCatalog = new Promise<TemplateCatalogPackage[]>((resolveCatalog) => {
+      resolveCompleteCatalog = resolveCatalog
+    })
+    const api = createApi([paper, aurora], createState([]))
+    vi.mocked(api.loadCatalog).mockReturnValue(completeCatalog)
+    const container = document.createElement('div')
+    document.body.append(container)
+
+    await act(async () => {
+      const root = createRoot(container)
+      mountedRoots.push(() => {
+        root.unmount()
+        container.remove()
+      })
+      root.render(
+        <TemplateGalleryModal
+          api={api}
+          initialSelectedSpec={null}
+          isOpen
+          onClose={vi.fn()}
+          onOpenResult={vi.fn()}
+        />
+      )
+    })
+
+    expect(screenText(container)).toContain('Aurora')
+    expect(screenText(container)).not.toContain('Academic paper template')
+
+    await act(async () => {
+      resolveCompleteCatalog([aurora, paper])
+      await completeCatalog
+    })
+    expect(screenText(container)).toContain('Academic paper template')
+  })
 })
 
 function createTemplate({
+  source = 'typst-universe',
   spec,
   name,
   categories = ['paper'],
-  description = 'Academic paper template'
+  description = 'Academic paper template',
+  thumbnailUrl = null
 }: {
+  source?: TemplateCatalogPackage['source']
   spec: string
   name: string
   categories?: string[]
   description?: string
+  thumbnailUrl?: string | null
 }): TemplateCatalogPackage {
   return {
+    source,
     spec,
     namespace: 'preview',
     name,
@@ -154,7 +247,7 @@ function createTemplate({
     disciplines: [],
     updatedAt: null,
     template: { path: 'template', entrypoint: 'main.typ' },
-    thumbnailUrl: null
+    thumbnailUrl
   }
 }
 
@@ -174,6 +267,9 @@ function createApi(
 ): TemplateGalleryApi {
   return {
     loadCatalog: vi.fn(async () => catalog),
+    loadBundledCatalog: vi.fn(async () =>
+      catalog.filter((template) => template.source === 'tylina-slides')
+    ),
     loadState: vi.fn(async () => state),
     setFavorite: vi.fn(async (_template, isFavorite) => ({
       ...state,
