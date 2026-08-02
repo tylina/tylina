@@ -302,21 +302,19 @@ async function waitForClipboardPlainText(client, expected, description) {
 }
 
 async function verifyWebTypstPaste(client, physicalMainFilePath) {
-  const source = [
-    '#set page(width: 300pt, height: 180pt)',
-    '',
-    '#let speaker-note(body) = none',
-    '',
-    '= Web Typst paste',
-    '',
-    '#speaker-note[',
-    '  + This is a speaker note.',
-    ']',
-    '',
-    'Rendered as real source.',
-    ''
-  ].join('\n')
-  const html = `<pre><code class="language-typst">${escapeHtml(source)}</code></pre>`
+  const source = await readFile(join(
+    repoRootPath,
+    'apps/desktop/tests/fixtures/performance/touying-complex.typ'
+  ), 'utf8')
+  const highlighted = escapeHtml(source).replaceAll(
+    '#',
+    '<span class="pl-k">#</span>'
+  )
+  const html = [
+    '<div class="highlight highlight-source-typst notranslate position-relative overflow-auto">',
+    `<pre>${highlighted}</pre>`,
+    '</div>'
+  ].join('')
   const pasteDispatch = await evaluateCdp(client, `(() => {
     const bridge = document.querySelector('[data-testid="document-input-bridge"]')
     if (!(bridge instanceof HTMLTextAreaElement)) {
@@ -355,11 +353,11 @@ async function verifyWebTypstPaste(client, physicalMainFilePath) {
     `(() => {
       const root = document.querySelector('[data-testid="tylina-root"]')
       const text = document.querySelector('.typstIncrementalSvgRoot')?.textContent ?? ''
-      return root?.dataset.compileStatus === 'success' && text.includes('Web Typst paste')
-        ? { compileStatus: root.dataset.compileStatus, renderedHeading: true }
+      return root?.dataset.compileStatus === 'success' && text.includes('Simple Animation')
+        ? { compileStatus: root.dataset.compileStatus, renderedSlides: true }
         : null
     })()`,
-    { timeoutMs: 20_000, description: 'the compiled web Typst source paste' }
+    { timeoutMs: 30_000, description: 'the compiled GitHub Touying Full Example paste' }
   )
   const modifiers = process.platform === 'darwin' ? 4 : 2
   await client.send('Input.dispatchKeyEvent', {
