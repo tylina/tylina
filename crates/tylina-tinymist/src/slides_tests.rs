@@ -54,7 +54,8 @@ Beta], 3)
         inspection.insertions,
         vec![
             SlideInsertionKind::Section,
-            SlideInsertionKind::Heading,
+            SlideInsertionKind::Subsection,
+            SlideInsertionKind::DividedSlide,
             SlideInsertionKind::Slide,
         ]
     );
@@ -78,6 +79,10 @@ fn finds_reorderable_owners_in_the_real_touying_performance_deck() {
         inspection.logical_slides[0].range.is_some(),
         "{inspection:#?}"
     );
+    assert!(
+        !inspection.logical_slides[0].can_move_later,
+        "the compiled section anchor must not advertise a move that planning rejects"
+    );
 
     let first_slide = inspection
         .logical_slides
@@ -89,6 +94,8 @@ fn finds_reorderable_owners_in_the_real_touying_performance_deck() {
         .iter()
         .position(|slide| slide.title.as_deref() == Some("Slide 2"))
         .expect("Slide 2 owner");
+    assert!(inspection.logical_slides[first_slide].can_move_later);
+    assert!(inspection.logical_slides[second_slide].can_move_earlier);
     let move_plan = snapshot
         .prepare_slide_edit(
             MAIN_FILE,
@@ -590,7 +597,8 @@ fn inserts_only_deck_supported_touying_sources_that_still_compile() {
 
     for insertion_kind in [
         SlideInsertionKind::Section,
-        SlideInsertionKind::Heading,
+        SlideInsertionKind::Subsection,
+        SlideInsertionKind::DividedSlide,
         SlideInsertionKind::Slide,
     ] {
         let plan = snapshot

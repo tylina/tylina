@@ -8,7 +8,12 @@ import { utf8OffsetToUtf16Offset } from './source-offset'
 import { convertSourceRangeFromUtf8Offsets } from './source-range-response'
 
 const SLIDE_DECK_KINDS = ['touying', 'polylux', 'generic'] as const
-const SLIDE_INSERTION_KINDS = ['section', 'heading', 'slide'] as const
+const SLIDE_INSERTION_KINDS = [
+  'section',
+  'subsection',
+  'dividedSlide',
+  'slide'
+] as const
 const SLIDE_OUTLINE_KINDS = ['section', 'slide'] as const
 
 export function expectSlideDeckInspection(
@@ -65,6 +70,10 @@ export function expectSlideDeckInspection(
         lastPageIndex: item.lastPageIndex as number,
         subslideCount: item.subslideCount as number,
         canAddSubslide: item.canAddSubslide as boolean,
+        canDuplicate: item.canDuplicate as boolean,
+        canDelete: item.canDelete as boolean,
+        canMoveEarlier: item.canMoveEarlier as boolean,
+        canMoveLater: item.canMoveLater as boolean,
         outlineKind:
           item.outlineKind as SlideDeckInspection['logicalSlides'][number]['outlineKind'],
         ...(typeof item.title === 'string' ? { title: item.title } : {}),
@@ -73,6 +82,14 @@ export function expectSlideDeckInspection(
               range: convertSourceRangeFromUtf8Offsets(
                 workspace,
                 item.range as SourceRange
+              )
+            }
+          : {}),
+        ...(item.entryCaret
+          ? {
+              entryCaret: convertSourceRangeFromUtf8Offsets(
+                workspace,
+                item.entryCaret as SourceRange
               )
             }
           : {})
@@ -135,11 +152,16 @@ function isSlideLogicalInspection(value: unknown): boolean {
     value.firstPageIndex <= value.lastPageIndex &&
     isPositiveInteger(value.subslideCount) &&
     typeof value.canAddSubslide === 'boolean' &&
+    typeof value.canDuplicate === 'boolean' &&
+    typeof value.canDelete === 'boolean' &&
+    typeof value.canMoveEarlier === 'boolean' &&
+    typeof value.canMoveLater === 'boolean' &&
     SLIDE_OUTLINE_KINDS.includes(
       value.outlineKind as (typeof SLIDE_OUTLINE_KINDS)[number]
     ) &&
     (value.title === undefined || typeof value.title === 'string') &&
-    (value.range === undefined || isRecord(value.range))
+    (value.range === undefined || isRecord(value.range)) &&
+    (value.entryCaret === undefined || isRecord(value.entryCaret))
 }
 
 function isNonNegativeInteger(value: unknown): value is number {

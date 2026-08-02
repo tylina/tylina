@@ -23,12 +23,60 @@ describe('slide constructor sidecar contract', () => {
           lastPageIndex: 0,
           subslideCount: 1,
           canAddSubslide: false,
+          canDuplicate: true,
+          canDelete: true,
+          canMoveEarlier: false,
+          canMoveLater: false,
           outlineKind: 'section'
         }],
-        insertions: ['section', 'heading', 'slide'],
+        insertions: ['section', 'subsection', 'dividedSlide', 'slide'],
         supportsSpeakerNotes: true
       }
     }).logicalSlides[0]?.outlineKind).toBe('section')
+  })
+
+  test('converts the provider-backed slide entry caret to renderer offsets', () => {
+    const mainFilePath = '/workspace/main.typ'
+    const source = '= 中文\n\n#empty-slide[]'
+    const caret = source.indexOf(']')
+    const byteCaret = Buffer.byteLength(source.slice(0, caret), 'utf8')
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: { [mainFilePath]: source }
+    })
+
+    const inspection = expectSlideDeckInspection(workspace, {
+      slideDeckInspection: {
+        kind: 'touying',
+        pages: [{ pageIndex: 0, logicalSlideIndex: 0, overlayIndex: 0 }],
+        logicalSlides: [{
+          logicalSlideIndex: 0,
+          firstPageIndex: 0,
+          lastPageIndex: 0,
+          subslideCount: 1,
+          canAddSubslide: false,
+          canDuplicate: true,
+          canDelete: true,
+          canMoveEarlier: false,
+          canMoveLater: false,
+          outlineKind: 'slide',
+          entryCaret: {
+            filePath: mainFilePath,
+            start: { path: mainFilePath, line: 2, column: 13, offset: byteCaret },
+            end: { path: mainFilePath, line: 2, column: 13, offset: byteCaret }
+          }
+        }],
+        insertions: ['slide'],
+        supportsSpeakerNotes: true
+      }
+    })
+
+    expect(inspection.logicalSlides[0]?.entryCaret).toMatchObject({
+      filePath: mainFilePath,
+      start: { offset: caret, line: 2, column: 13 },
+      end: { offset: caret, line: 2, column: 13 }
+    })
   })
 
   test('requires explicit compiled subslide semantics and edit capability', () => {
@@ -48,16 +96,21 @@ describe('slide constructor sidecar contract', () => {
           lastPageIndex: 0,
           subslideCount: 3,
           canAddSubslide: true,
+          canDuplicate: true,
+          canDelete: true,
+          canMoveEarlier: false,
+          canMoveLater: true,
           outlineKind: 'slide'
         }],
-        insertions: ['heading'],
+        insertions: ['subsection'],
         supportsSpeakerNotes: true
       }
     }
 
     expect(expectSlideDeckInspection(workspace, response).logicalSlides[0]).toMatchObject({
       subslideCount: 3,
-      canAddSubslide: true
+      canAddSubslide: true,
+      canMoveLater: true
     })
   })
 

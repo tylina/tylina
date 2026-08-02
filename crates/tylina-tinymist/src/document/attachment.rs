@@ -100,6 +100,30 @@ pub(crate) fn source_without_attached_label_definitions(
     Ok(output)
 }
 
+pub(crate) fn attached_label_definitions_source(
+    source: &Source,
+    owner_range: &Range<usize>,
+) -> Result<String, SourceMappingError> {
+    let root = LinkedNode::new(source.root());
+    let mut ranges = Vec::new();
+    collect_attached_label_removals(&root, owner_range, &mut ranges);
+    ranges.sort_by_key(|range| (range.start, range.end));
+    ranges.dedup();
+    let mut output = String::new();
+    for range in ranges {
+        if range.start < owner_range.start || owner_range.end < range.end {
+            continue;
+        }
+        output.push_str(
+            source
+                .text()
+                .get(range)
+                .ok_or_else(|| SourceMappingError::new("document label range is invalid"))?,
+        );
+    }
+    Ok(output)
+}
+
 fn collect_attached_label_removals(
     node: &LinkedNode<'_>,
     owner_range: &Range<usize>,

@@ -18,6 +18,7 @@ import IconCut from '@tabler/icons-react/dist/esm/icons/IconCut.mjs'
 import IconFilePlus from '@tabler/icons-react/dist/esm/icons/IconFilePlus.mjs'
 import IconHeading from '@tabler/icons-react/dist/esm/icons/IconHeading.mjs'
 import IconSection from '@tabler/icons-react/dist/esm/icons/IconSection.mjs'
+import IconSeparatorHorizontal from '@tabler/icons-react/dist/esm/icons/IconSeparatorHorizontal.mjs'
 import IconSelectAll from '@tabler/icons-react/dist/esm/icons/IconSelectAll.mjs'
 import IconTrash from '@tabler/icons-react/dist/esm/icons/IconTrash.mjs'
 import IconTimelineEventPlus from '@tabler/icons-react/dist/esm/icons/IconTimelineEventPlus.mjs'
@@ -78,9 +79,11 @@ export function SlidesInsertMenu({
       {kinds.map((kind) => {
         const Icon = kind === 'section'
           ? IconSection
-          : kind === 'heading'
+          : kind === 'subsection'
             ? IconHeading
-            : IconFilePlus
+            : kind === 'dividedSlide'
+              ? IconSeparatorHorizontal
+              : IconFilePlus
         return (
           <button
             data-slide-insertion-kind={kind}
@@ -129,9 +132,14 @@ export function SlidesInsertMenu({
 
 function slideInsertionLabelKey(
   kind: SlideInsertionKind
-): 'slides.insert.section' | 'slides.insert.heading' | 'slides.insert.slide' {
+):
+  | 'slides.insert.section'
+  | 'slides.insert.subsection'
+  | 'slides.insert.dividedSlide'
+  | 'slides.insert.slide' {
   if (kind === 'section') return 'slides.insert.section'
-  if (kind === 'heading') return 'slides.insert.heading'
+  if (kind === 'subsection') return 'slides.insert.subsection'
+  if (kind === 'dividedSlide') return 'slides.insert.dividedSlide'
   return 'slides.insert.slide'
 }
 

@@ -1249,6 +1249,8 @@ Slides Mode 只把现有 Document view 限定为当前真实物理页。
 Slides filmstrip 是既有 Outline 工具在 Slides Mode 中的内容变体，
 与主区共享同一个 page controller；不能增加平行的 sidebar primary view。
 进入时暂存当前工具并激活 Outline，退出时恢复原工具状态。
+Outline 标题栏允许切换大纲与缩略图；Document/Slides 各有 nullable 偏好。
+`null` 使用 Document 大纲、Slides 缩略图的模式默认值，显式偏好只由用户操作写入。
 filmstrip 使用一个 sidebar-scoped observer 判断 viewport 邻域。
 renderer 从当前成功 incremental render session 按 physical page 直接生成 PNG；
 不能把完整 SVG 复制到每页、从 long image 裁切、挂载全部页面 DOM 或触发第二次编译。
@@ -1259,15 +1261,24 @@ active page 与 viewport 邻域提出 demand；分辨率量化到 48/72/96/120 P
 再从匹配的新成功 artifact 优先生成可见页 PNG。
 canonical edit 等待或编译失败时保留上一份成功缩略图；
 只有 document/revision identity 一致的页面结果可以替换它。
+preview-only anchor 或 inline-markup revision 不改变 canonical source identity，
+不得使已就绪的 canonical deck inspection 失效或重复请求 provider。
 filmstrip 是单选 listbox：active physical page 是唯一 tab stop，方向键移动页面和焦点；
+Document feedback 可更新 active physical page；filmstrip 发生手动滚动后，迟到反馈只更新选中态，
+不能立即把用户正在浏览的 viewport 拉回旧 active page。
 Touying 一级 Heading 由 compiled element 标为 section，filmstrip 只消费这个 provider role；
 不能检查源码行首或标题字符串。
 `Option/Alt + ↑/↓` 只请求 provider-backed logical-slide reorder；
 `⌘/Ctrl + D`、Delete/Backspace 分别请求 duplicate 与 delete，`Shift + F10` 打开当前页菜单。
+每项结构操作是否可用由 provider 对同一 revision 实际生成计划的能力位决定；
+缺少 source range 或计划失败只禁用该操作，不能让整个 deck inspection 失败。
 pointer drag 也只请求同一个 provider move；目标中线决定 before/after，
 filmstrip 边缘自动滚动只改变 viewport，不能在 dragover 中编辑 canonical source。
 菜单支持按可见标题键入定位。
 菜单关闭后焦点返回原缩略图或新建按钮，不能落到 Document body 或消失。
+激活 physical page 时，renderer 使用 logical slide 的 provider `entryCaret` 导航源码。
+Heading owner 的入口位于页体末尾；content-call owner 位于 content body 末尾；空 body 使用
+preview-only placeholder anchor 把 caret 显示在括号内，不能改写 canonical source。
 列表末尾的新建按钮属于滚动内容，不占用固定底栏。
 它使用最后一个 provider-owned logical slide 作为 insertion index；
 右键「在此页后新建」使用所选 logical slide，不能复用当前 physical page 或 caret 的隐式位置。
@@ -1285,6 +1296,9 @@ renderer 为同一 overlay 内的多张 physical pages 计算独立 natural-over
 PDFPC 缺失或不完整时不得报错：provider 按现有 compiled marker 降级；
 完全无 deck metadata 时仍可按 physical page 浏览，降级结果不能获得未经证明的结构动作。
 标题和 source owner 来自真实 Heading 元素与 provider coverage。
+Touying native source slot 由 Typst AST owner 建立：一级/二级 Heading 开始新的 native family；
+compiled `#pagebreak()` 或 `---` 建立延续前一 subsection 的 divided-slide slot；
+compiled call wrapper 拥有自己的 slot。renderer 不重建这些边界。
 
 custom slide constructor discovery 分两段：
 renderer 在隔离的同目录临时 LSP document 中请求函数 completion；
@@ -1320,6 +1334,8 @@ Slides inspection 就绪后立即预取 deck 末尾 insertion point 的 discover
 renderer 在候选 inspection 中按 logical identity 重定位操作前 active physical page，
 并保留其组内物理页序号；
 这个结构操作意图优先于同一 Heading 映射到 outline 页的歧义反馈。
+pointer、键盘和菜单动作把被操作 physical page 作为显式 focus identity；
+若普通 rendered feedback 已漂移到相邻页，仍回到被操作 logical slide 的合法页。
 一次只允许一个 slide structure action 在途，
 成功后作为一次 canonical history edit，可由 Undo 恢复。
 复制作用于完整 logical-slide owner，必须保留该页全部 subslides、自然溢出页语义与 notes；

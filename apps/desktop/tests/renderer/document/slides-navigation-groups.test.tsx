@@ -83,7 +83,7 @@ describe('Slides page identity and logical groups', () => {
 
     await act(async () => thumbnails[2].click())
     await pressKey(thumbnails[2], 'd', { metaKey: true })
-    expect(duplicate).toHaveBeenCalledWith(1)
+    expect(duplicate).toHaveBeenCalledWith(1, 2)
 
     vi.spyOn(thumbnails[0], 'getBoundingClientRect').mockReturnValue({
       top: 10,
@@ -111,7 +111,7 @@ describe('Slides page identity and logical groups', () => {
       thumbnails[0].dispatchEvent(createDragEvent('dragover', dataTransfer, 20))
       thumbnails[0].dispatchEvent(createDragEvent('drop', dataTransfer, 20))
     })
-    expect(move).toHaveBeenCalledWith(1, 0, 'before')
+    expect(move).toHaveBeenCalledWith(1, 0, 'before', 2)
   })
 })
 
@@ -177,6 +177,10 @@ function GroupedSlidesSidebarHarness({
           lastPageIndex: 0,
           subslideCount: 1,
           canAddSubslide: false,
+          canDuplicate: true,
+          canDelete: true,
+          canMoveEarlier: false,
+          canMoveLater: true,
           outlineKind: 'slide',
           title: 'First',
           range: sourceRange(0, 20)
@@ -187,12 +191,16 @@ function GroupedSlidesSidebarHarness({
           lastPageIndex: 2,
           subslideCount: 1,
           canAddSubslide: true,
+          canDuplicate: true,
+          canDelete: true,
+          canMoveEarlier: true,
+          canMoveLater: false,
           outlineKind: 'slide',
           title: 'Overflow',
           range: sourceRange(20, 50)
         }
       ],
-      insertions: ['section', 'heading', 'slide'],
+      insertions: ['section', 'subsection', 'dividedSlide', 'slide'],
       supportsSpeakerNotes: true
     },
     stage: 'ready',

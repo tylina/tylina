@@ -100,10 +100,19 @@ export function createDocumentIntelligenceServiceMock({
         lastPageIndex: 0,
         subslideCount: 1,
         canAddSubslide: false,
+        canDuplicate: true,
+        canDelete: true,
+        canMoveEarlier: false,
+        canMoveLater: false,
         outlineKind: 'slide' as const,
         range
       }],
-      insertions: ['section' as const, 'heading' as const, 'slide' as const],
+      insertions: [
+        'section' as const,
+        'subsection' as const,
+        'dividedSlide' as const,
+        'slide' as const
+      ],
       supportsSpeakerNotes: true
     })),
     discoverSlideConstructors: vi.fn(async () => []),

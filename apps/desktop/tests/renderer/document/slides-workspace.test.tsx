@@ -223,7 +223,7 @@ describe('Slides workspace orchestration', () => {
     await flushScheduledWork(0)
     expect(harness.workspaceStage()).toBe('ready')
 
-    const canonical = createSuccessfulEditState(rendered, 2)
+    const canonical = rendered
     const selectedSourceRange = slideInspection().logicalSlides[0].range
     const projected: EditorState = {
       ...canonical,
@@ -243,7 +243,7 @@ describe('Slides workspace orchestration', () => {
     await harness.render(projected)
     await flushScheduledWork(slidesInspectionEditDebounceMs)
 
-    expect(inspectSlideDeck).toHaveBeenCalledTimes(2)
+    expect(inspectSlideDeck).toHaveBeenCalledOnce()
     expect(harness.workspaceStage()).toBe('ready')
     await act(async () => harness.copyButton().click())
     expect(harness.copyButton().dataset.source).toBe('= Section\n== Slide')
@@ -587,7 +587,7 @@ function slideInspection(subslideCount = 1) {
         end: { path: '/untitled/main.typ', line: 1, column: 8, offset: 18 }
       }
     }],
-    insertions: ['section', 'heading', 'slide'] as const,
+    insertions: ['section', 'subsection', 'dividedSlide', 'slide'] as const,
     supportsSpeakerNotes: true
   }
 }

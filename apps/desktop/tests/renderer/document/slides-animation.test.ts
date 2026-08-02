@@ -65,6 +65,10 @@ function inspection({
         lastPageIndex: Math.max(0, targetPages.length - 1),
         subslideCount: targetSubslides,
         canAddSubslide: true,
+        canDuplicate: true,
+        canDelete: true,
+        canMoveEarlier: false,
+        canMoveLater: true,
         outlineKind: 'slide',
         title: 'Animated'
       },
@@ -74,11 +78,15 @@ function inspection({
         lastPageIndex: otherStart + Math.max(0, otherPages.length - 1),
         subslideCount: otherSubslides,
         canAddSubslide: true,
+        canDuplicate: true,
+        canDelete: true,
+        canMoveEarlier: true,
+        canMoveLater: false,
         outlineKind: 'slide',
         title: 'Other'
       }
     ],
-    insertions: ['heading', 'slide'],
+    insertions: ['subsection', 'slide'],
     supportsSpeakerNotes: true
   }
 }

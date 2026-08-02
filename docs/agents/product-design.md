@@ -452,6 +452,10 @@ Preamble Area 最多占 Document 可用高度的一半，内容更长时在 Prea
 进入 Slides 时，既有侧栏工具覆盖层立即切换到 Outline；Outline 内容变为 filmstrip，
 Workspaces/Files 主视图不增加第三种 Slides view。
 退出后恢复进入前的 Outline、Labels、Bib、Nodes 或关闭状态。
+Outline 标题栏在关闭按钮左侧提供大纲/缩略图切换；Document 与 Slides 各自保存 nullable 偏好。
+`null` 分别解析为 Document 大纲和 Slides 缩略图；只有用户主动切换才写入对应模式偏好。
+因此进入 Slides 默认看到 filmstrip；用户仍可在 Slides 使用普通大纲，
+也可在 Document 使用缩略图。
 缩略图复用当前成功的 long-lived render session，按 physical page 直接生成独立 PNG；
 不能序列化整份长 SVG 后按 offset 裁切，也不能启动第二次编译。
 active page 与 filmstrip viewport 邻域才提出 raster demand；每页使用自己的真实宽高比，
@@ -460,6 +464,8 @@ active page 与 filmstrip viewport 邻域才提出 raster demand；每页使用�
 普通内容更新延迟合并，新增、删除、复制和重排造成的页结构变化优先刷新；
 新 physical page 的卡片与宽高比必须先同步出现，PNG 可以随后安静补齐。
 pending edit 或编译失败保留上一份成功图片；离开 Slides 或切换文档必须释放 PNG 与对象 URL。
+同一 canonical revision 上的 anchor、inline-markup 或其它 preview-only 编译不能让 deck inspection
+回到 loading，也不能触发重复分析或清空结构动作。
 左侧缩略图支持直接拖动重排和右键上移、下移；
 只有 provider 已证明完整 source owner 的逻辑页可以移动。
 拖动以目标缩略图中线区分 before/after，显示唯一插入线；
@@ -470,8 +476,13 @@ filmstrip 仍逐张呈现 physical pages，但动画角标显示 provider 的真
 同一 subslide 的自然溢出页共享角标；只有一个 subslide 时不因溢出页数显示虚假的 `1/N`。
 同一 subslide 包含多张 natural-overflow physical pages 时，另显示独立的溢出页序号；
 它不能改变或冒充动画序号。
+右侧编辑反馈更新 active highlight；用户手动浏览 filmstrip 后，迟到的 feedback 不能抢回滚动位置。
+显式激活缩略图或结构操作仍可把新的 active page 带入 viewport。
 缩略图列表使用 roving focus；方向键只切换当前页，`Option/Alt + ↑/↓` 重排逻辑页，
 `⌘/Ctrl + D` 复制，Delete/Backspace 删除，`Shift + F10` 打开当前缩略图菜单。
+点击、方向键或右键激活缩略图时，源码入口使用 provider 返回的 `entryCaret`。
+Heading 页落到页体末尾；content-call 页落到 content body 末尾，空 `#xxx-slide[]` 落在 `[]` 内。
+空 body 所需 anchor 只能进入 preview，不得进入 canonical source、history、Monaco 或 clipboard。
 菜单支持方向键、Home/End、Escape 与按标题键入定位，并在关闭后恢复触发点焦点。
 新建按钮是 filmstrip 滚动内容的最后一项，
 仅在滚动到底部时出现，不能占用侧栏固定底栏。
@@ -499,6 +510,8 @@ placeholder 写入 canonical source。
 滚轮、触摸/滚动条指针或菜单外点击才关闭并恢复触发点焦点。
 结构操作等待候选编译时，相关按钮、拖动与 speaker-note 保存暂时禁用；
 不能提交并发动作；filmstrip 必须显示正在更新或失败状态，不能只静默禁用。
+duplicate/delete/move 的启用状态直接消费 provider 由同一 source-plan planner 计算的 capability；
+renderer 不能仅凭存在 source range、相邻索引或 outline role 自行推断可操作。
 缩略图右键菜单把「复制幻灯片」与「新增动画步骤」分开。
 复制保留整个 logical slide 的全部 subslides；新增动画步骤只在 provider 标明安全页体时启用，
 并须在候选编译后证明目标 subslide 数恰好增加一。

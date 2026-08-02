@@ -46,6 +46,7 @@ import { WorkspaceFileTree } from './file-tree'
 import type { WorkspaceTreeEditRequest } from './file-tree-model'
 import { WorkspaceSidebarResizeHandle } from './sidebar-resize-handle'
 import type { SlidesSidebarModel } from '../document/slides-sidebar'
+import type { OutlineSidebarView } from './outline-view-preference'
 
 type WorkspaceSidebarView = 'workspaces' | 'files'
 export interface WorkspaceSidebarFileRevealRequest {
@@ -84,7 +85,9 @@ export function WorkspaceSidebar({
   fileRevealRequest = null,
   nodesOpenRequestId = 0,
   tooling,
-  slides
+  slides,
+  outlineView,
+  onOutlineViewChange
 }: {
   model: WorkspaceSidebarModel
   onRequestOpenItem: (kind: 'file' | 'workspace') => Promise<'file' | 'workspace' | null>
@@ -116,6 +119,8 @@ export function WorkspaceSidebar({
   nodesOpenRequestId?: number
   tooling?: WorkspaceSidebarTooling
   slides?: SlidesSidebarModel
+  outlineView?: OutlineSidebarView
+  onOutlineViewChange?: (view: OutlineSidebarView) => void
 }): JSX.Element {
   const { t } = useI18n()
   const activeWorkspaces = useMemo(
@@ -578,6 +583,8 @@ export function WorkspaceSidebar({
               tooling={tooling}
               nodesOpenRequestId={forwardedNodesOpenRequestId}
               slides={slides}
+              outlineView={outlineView}
+              onOutlineViewChange={onOutlineViewChange}
             />
           ) : null}
           <WorkspaceSidebarResizeHandle />

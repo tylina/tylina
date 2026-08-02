@@ -135,7 +135,11 @@
       并完成 compile-validated 新增动画步骤。
 - [x] Slides 结构重排保留 active logical/physical page identity；唯一 speaker-note owner 覆盖组内
       subslides/overflow pages；外部 AI transition 跨页时逐个跟随 mapped focus。
+- [x] 完成 Outline 大纲/缩略图的分 mode nullable 偏好、provider `entryCaret`、
+      native heading/continuation/call source slots，以及由实际 planner 产生的结构操作 capability。
 - [ ] 完成 Slides Mode 的复杂多 note/subslide source owner、真实窗口 accessibility 与真实大 deck 内存验收。
+- [ ] 为 Slides 的 sidecar/LSP 常驻内存和多轮 open/exit RSS 建立 packaged budget；
+      renderer heap、DOM nodes 与 listeners 已通过 25 页三轮真实 Electron 有界验收。
 - [ ] 用真实 Touying/Polylux workspace 继续验收新建/删除、overlay 分组、跨平台 Outline 工具恢复、
       animation step、speaker notes edit/add/cancel、候选编译失败不落 history，
       以及 Document caret/selection/Lens 保持同一状态机。

@@ -164,6 +164,32 @@ try {
           addSlot: document.querySelector(
             '.slidesSidebarList > .slidesSidebarAddSlot:last-child'
           ) instanceof HTMLElement,
+          filmstripLayout: (() => {
+            const list = document.querySelector('.slidesSidebarList')
+            const add = document.querySelector('.slidesSidebarAdd')
+            const active = document.querySelector(
+              '.slidesSidebarThumbnail[aria-current="page"]'
+            )
+            if (!(list instanceof HTMLElement) || !(add instanceof HTMLElement)) return null
+            const listBounds = list.getBoundingClientRect()
+            const addBounds = add.getBoundingClientRect()
+            const activeBounds = active?.getBoundingClientRect()
+            const hit = document.elementFromPoint(
+              addBounds.left + addBounds.width / 2,
+              addBounds.top + addBounds.height / 2
+            )
+            return {
+              scrollTop: list.scrollTop,
+              scrollHeight: list.scrollHeight,
+              clientHeight: list.clientHeight,
+              list: { top: listBounds.top, bottom: listBounds.bottom },
+              add: { top: addBounds.top, bottom: addBounds.bottom },
+              active: activeBounds
+                ? { top: activeBounds.top, bottom: activeBounds.bottom }
+                : null,
+              hit: hit instanceof Element ? hit.className || hit.tagName : null
+            }
+          })(),
           latest: latest ? {
             compileInputVariant: latest.compileInputVariant,
             compileStatus: latest.compileStatus,

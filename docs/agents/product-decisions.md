@@ -361,7 +361,9 @@ Slides 是 Document 内的显式 presentation toggle，不取代 Document/Split�
   与 Lens；
 - 进入时既有 Outline 工具面切换为缩略图大纲，退出后恢复先前工具；
   Workspaces/Files 不增加第三种 Slides view；
-  一份当前成功 render-session SVG 对应一个对象 URL，缩略图按 viewport 邻域裁切并惰性挂载；
+  Outline 标题栏允许切换大纲/缩略图，Document 与 Slides 分别保存 nullable 显式偏好；
+  缩略图从当前成功 render session 按 physical page 生成独立 PNG，按 viewport 邻域惰性请求；
+  不复制完整 SVG、不裁切 long image，也不启动第二次编译；
 - thumbnail、控制条、内部链接和 source-backed feedback 共享一份有界页导航状态；
 - Touying subslide 与 Polylux overlay 以 physical page 呈现，但 logical slide、subslide 与 physical page
   是三层不同身份；Touying 以 `touying-new-slide` metadata 确定逻辑页边界，
@@ -373,6 +375,8 @@ Slides 是 Document 内的显式 presentation toggle，不取代 Document/Split�
   不扫描函数名、源码行、SVG 文本或 DOM；
 - 新建、复制、删除与重排由 provider 生成 source plan，
   并在进入 canonical history 前用真实 Typst 编译候选；
+  菜单与拖动只消费 provider 通过同一 planner 返回的 capability；
+  缩略图源码跳转只消费 provider `entryCaret`，空 body anchor 仅存在于 preview；
 - filmstrip 的新建按钮位于滚动内容末尾；
   所有新建与右键菜单跟随实际触发点并在 viewport 内夹紧；
 - deck inspection 就绪后立即预取 custom constructors；新建菜单立即提供 adapter 固定入口；

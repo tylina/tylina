@@ -252,6 +252,33 @@ async function verifyCustomSlideConstructorAndUndo(
   client,
   { fixtureId, screenshotDirectory }
 ) {
+  await waitForCdpValue(
+    client,
+    `(() => {
+      const detail = window.__tylinaBenchmark.events.at(-1)?.detail
+      const list = document.querySelector('.slidesSidebarList')
+      if (
+        !detail || list?.getAttribute('aria-busy') !== 'false' ||
+        detail.compileStatus !== 'success'
+      ) {
+        window.__tylinaSlidesSettledRevision = null
+        return false
+      }
+      const key = [
+        detail.sourceRevision,
+        detail.previewSourceRevision,
+        detail.renderGeneration,
+        detail.compileInputVariant
+      ].join(':')
+      const current = window.__tylinaSlidesSettledRevision
+      if (!current || current.key !== key) {
+        window.__tylinaSlidesSettledRevision = { key, since: performance.now() }
+        return false
+      }
+      return performance.now() - current.since >= 120
+    })()`,
+    { timeoutMs: 5_000, description: 'settled Slides interaction revision' }
+  )
   const initial = await waitForCdpValue(
     client,
     `(() => {

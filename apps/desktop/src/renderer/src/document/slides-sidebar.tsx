@@ -12,7 +12,7 @@ import {
 import IconNotes from '@tabler/icons-react/dist/esm/icons/IconNotes.mjs'
 import IconPlus from '@tabler/icons-react/dist/esm/icons/IconPlus.mjs'
 import IconSection from '@tabler/icons-react/dist/esm/icons/IconSection.mjs'
-import type { SlideInsertionKind } from '@tylina/document-intelligence'
+import type { SlideInsertionKind, SourceRange } from '@tylina/document-intelligence'
 
 import { useI18n } from '../app/locale'
 import { writeTypstSourceToSystemClipboard } from '../clipboard/conversion'
@@ -47,7 +47,13 @@ interface SlideInsertMenuState {
   kinds: SlideInsertionKind[]
 }
 
-export function SlidesSidebar({ model }: { model: SlidesSidebarModel }): JSX.Element {
+export function SlidesSidebar({
+  model,
+  onNavigateToSource
+}: {
+  model: SlidesSidebarModel
+  onNavigateToSource?: (range: SourceRange) => void
+}): JSX.Element {
   const { t } = useI18n()
   const { navigation, inspection } = model
   const thumbnailPages = model.thumbnails.pages
@@ -57,6 +63,7 @@ export function SlidesSidebar({ model }: { model: SlidesSidebarModel }): JSX.Ele
   const [draggingLogicalSlide, setDraggingLogicalSlide] = useState<number | null>(null)
   const [dropTarget, setDropTarget] = useState<SlideDropState | null>(null)
   const draggingLogicalSlideRef = useRef<number | null>(null)
+  const draggingPageIndexRef = useRef<number | null>(null)
   const menuRef = useRef<HTMLDivElement | null>(null)
   const addButtonRef = useRef<HTMLButtonElement | null>(null)
   const insertMenuTriggerRef = useRef<HTMLElement | null>(null)
@@ -65,6 +72,8 @@ export function SlidesSidebar({ model }: { model: SlidesSidebarModel }): JSX.Ele
   const contextTriggerRef = useRef<HTMLElement | null>(null)
   const dragAutoScrollerRef = useRef<SlidesDragAutoScroller | null>(null)
   const pendingDeleteFocusOrdinalRef = useRef<number | null>(null)
+  const manualFilmstripScrollUntilRef = useRef(0)
+  const revealingActiveThumbnailRef = useRef(false)
   const thumbnailRefs = useRef(new Map<number, HTMLButtonElement>())
   const [nearViewportPages, setNearViewportPages] = useState<ReadonlySet<number>>(
     () => new Set()
@@ -143,6 +152,19 @@ export function SlidesSidebar({ model }: { model: SlidesSidebarModel }): JSX.Ele
   }, [model.busy, navigation.currentOrdinal, navigation.pageCount, pageKey])
 
   useEffect(() => {
+    if (performance.now() < manualFilmstripScrollUntilRef.current) return
+    const page = navigation.currentPage
+    const thumbnail = page ? thumbnailRefs.current.get(page.pageIndex) : null
+    if (!thumbnail) return
+    revealingActiveThumbnailRef.current = true
+    thumbnail.scrollIntoView({ block: 'nearest' })
+    const reset = window.requestAnimationFrame(() => {
+      revealingActiveThumbnailRef.current = false
+    })
+    return () => window.cancelAnimationFrame(reset)
+  }, [navigation.currentPage?.pageIndex, pageKey])
+
+  useEffect(() => {
     if (typeof IntersectionObserver === 'undefined') return
     const observer = new IntersectionObserver((entries) => {
       setNearViewportPages((current) => {
@@ -207,6 +229,21 @@ export function SlidesSidebar({ model }: { model: SlidesSidebarModel }): JSX.Ele
     thumbnailLayoutEpoch
   ])
 
+  const activateOrdinal = (ordinal: number): void => {
+    if (navigation.pageCount === 0) return
+    const nextOrdinal = Math.max(0, Math.min(ordinal, navigation.pageCount - 1))
+    const page = navigation.pages[nextOrdinal]
+    navigation.jumpToOrdinal(nextOrdinal)
+    if (!page || !onNavigateToSource) return
+    const pageInspection = pageInspectionByIndex.get(page.pageIndex)
+    const entryCaret = pageInspection
+      ? inspection?.logicalSlides[pageInspection.logicalSlideIndex]?.entryCaret
+      : undefined
+    if (!entryCaret) return
+    model.focusSourceEntry?.(page.pageIndex, entryCaret)
+    onNavigateToSource(entryCaret)
+  }
+
   const handleListKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (!(event.target instanceof HTMLButtonElement)) return
     const pageIndex = Number(event.target.dataset.pageIndex)
@@ -214,10 +251,13 @@ export function SlidesSidebar({ model }: { model: SlidesSidebarModel }): JSX.Ele
     if (ordinal < 0) return
     const pageInspection = inspection?.pages.find((page) => page.pageIndex === pageIndex)
     const logicalSlideIndex = pageInspection?.logicalSlideIndex
+    const logicalSlide = logicalSlideIndex === undefined
+      ? undefined
+      : inspection?.logicalSlides[logicalSlideIndex]
     const hasOwnedLogicalSlide = logicalSlideIndex !== undefined && Boolean(
-      inspection?.logicalSlides[logicalSlideIndex]?.range
+      logicalSlide?.range
     )
-    const canEditLogicalSlide = hasOwnedLogicalSlide && model.stage === 'ready' &&
+    const canCopyLogicalSlide = hasOwnedLogicalSlide && model.stage === 'ready' &&
       Boolean(model.actions) && !model.busy
     if (
       pageInspection &&
@@ -243,16 +283,18 @@ export function SlidesSidebar({ model }: { model: SlidesSidebarModel }): JSX.Ele
     }
     if (
       (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey &&
-      event.key.toLowerCase() === 'd' && canEditLogicalSlide
+      event.key.toLowerCase() === 'd' && canCopyLogicalSlide &&
+      logicalSlide?.canDuplicate
     ) {
       event.preventDefault()
-      model.actions?.duplicate(logicalSlideIndex)
+      model.actions?.duplicate(logicalSlideIndex, pageIndex)
       return
     }
     if (
       (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey &&
       (event.key.toLowerCase() === 'c' || event.key.toLowerCase() === 'x') &&
-      canEditLogicalSlide
+      canCopyLogicalSlide &&
+      (event.key.toLowerCase() !== 'x' || logicalSlide?.canDelete)
     ) {
       event.preventDefault()
       const copied = model.actions?.copySource(logicalSlideIndex)
@@ -265,7 +307,7 @@ export function SlidesSidebar({ model }: { model: SlidesSidebarModel }): JSX.Ele
     }
     if (
       (event.key === 'Backspace' || event.key === 'Delete') &&
-      canEditLogicalSlide
+      canCopyLogicalSlide && logicalSlide?.canDelete
     ) {
       event.preventDefault()
       pendingDeleteFocusOrdinalRef.current = ordinal
@@ -278,14 +320,17 @@ export function SlidesSidebar({ model }: { model: SlidesSidebarModel }): JSX.Ele
         ? -1
         : logicalSlideIndex + direction
       const movable = logicalSlideIndex !== undefined && targetLogicalSlideIndex >= 0 &&
-        Boolean(inspection?.logicalSlides[logicalSlideIndex]?.range) &&
-        Boolean(inspection?.logicalSlides[targetLogicalSlideIndex]?.range)
+        (direction < 0
+          ? logicalSlide?.canMoveEarlier === true
+          : logicalSlide?.canMoveLater === true)
       if (!movable || !model.actions || model.busy) return
+      if (logicalSlideIndex === undefined) return
       event.preventDefault()
       model.actions.move(
         logicalSlideIndex,
         targetLogicalSlideIndex,
-        direction < 0 ? 'before' : 'after'
+        direction < 0 ? 'before' : 'after',
+        pageIndex
       )
       return
     }
@@ -296,7 +341,7 @@ export function SlidesSidebar({ model }: { model: SlidesSidebarModel }): JSX.Ele
     if (event.key === 'End') nextOrdinal = navigation.pageCount - 1
     if (nextOrdinal === null) return
     event.preventDefault()
-    navigation.jumpToOrdinal(nextOrdinal)
+    activateOrdinal(nextOrdinal)
     const nextPage = navigation.pages[Math.max(0, Math.min(nextOrdinal, navigation.pageCount - 1))]
     if (nextPage) thumbnailRefs.current.get(nextPage.pageIndex)?.focus()
   }
@@ -332,6 +377,10 @@ export function SlidesSidebar({ model }: { model: SlidesSidebarModel }): JSX.Ele
         }}
         onDrop={() => dragAutoScrollerRef.current?.stop()}
         onKeyDown={handleListKeyDown}
+        onScroll={() => {
+          if (revealingActiveThumbnailRef.current) return
+          manualFilmstripScrollUntilRef.current = performance.now() + 1_000
+        }}
         onWheel={() => {
           if (!insertMenu && !slideMenu) return
           setInsertMenu(null)
@@ -346,7 +395,10 @@ export function SlidesSidebar({ model }: { model: SlidesSidebarModel }): JSX.Ele
             ? inspection?.logicalSlides[pageInspection.logicalSlideIndex]
             : undefined
           const sequence = inspectSlidePageSequence(inspection, page.pageIndex)
-          const movable = Boolean(model.actions && !model.busy && logicalSlide?.range)
+          const movable = Boolean(
+            model.actions && !model.busy &&
+            (logicalSlide?.canMoveEarlier || logicalSlide?.canMoveLater)
+          )
           const dropPosition = dropTarget && dropTarget.logicalSlideIndex ===
             pageInspection?.logicalSlideIndex
             ? dropTarget.position
@@ -386,10 +438,11 @@ export function SlidesSidebar({ model }: { model: SlidesSidebarModel }): JSX.Ele
                   if (element) thumbnailRefs.current.set(page.pageIndex, element)
                   else thumbnailRefs.current.delete(page.pageIndex)
                 }}
-                onActivate={() => navigation.jumpToOrdinal(ordinal)}
+                onActivate={() => activateOrdinal(ordinal)}
                 onDragEnd={() => {
                   dragAutoScrollerRef.current?.stop()
                   draggingLogicalSlideRef.current = null
+                  draggingPageIndexRef.current = null
                   setDraggingLogicalSlide(null)
                   setDropTarget(null)
                 }}
@@ -420,6 +473,8 @@ export function SlidesSidebar({ model }: { model: SlidesSidebarModel }): JSX.Ele
                     return
                   }
                   draggingLogicalSlideRef.current = source
+                  draggingPageIndexRef.current = page.pageIndex
+                  navigation.jumpToOrdinal(ordinal)
                   setDraggingLogicalSlide(source)
                   setDropTarget(null)
                   event.dataTransfer.effectAllowed = 'move'
@@ -427,12 +482,19 @@ export function SlidesSidebar({ model }: { model: SlidesSidebarModel }): JSX.Ele
                 }}
                 onDrop={(event) => {
                   const from = draggingLogicalSlideRef.current
+                  const focusPageIndex = draggingPageIndexRef.current
                   const target = pageInspection?.logicalSlideIndex
                   if (from === null || target === undefined || from === target || !movable) return
                   event.preventDefault()
                   dragAutoScrollerRef.current?.stop()
-                  model.actions?.move(from, target, slideDropPosition(event))
+                  model.actions?.move(
+                    from,
+                    target,
+                    slideDropPosition(event),
+                    focusPageIndex ?? undefined
+                  )
                   draggingLogicalSlideRef.current = null
+                  draggingPageIndexRef.current = null
                   setDraggingLogicalSlide(null)
                   setDropTarget(null)
                 }}
@@ -540,15 +602,15 @@ export function SlidesSidebar({ model }: { model: SlidesSidebarModel }): JSX.Ele
           )}
           canCut={Boolean(
             model.actions && model.stage === 'ready' && !model.busy &&
-            inspection?.logicalSlides[slideMenu.logicalSlideIndex]?.range
+            inspection?.logicalSlides[slideMenu.logicalSlideIndex]?.canDelete
           )}
           canDelete={Boolean(
             model.actions && model.stage === 'ready' && !model.busy &&
-            inspection?.logicalSlides[slideMenu.logicalSlideIndex]?.range
+            inspection?.logicalSlides[slideMenu.logicalSlideIndex]?.canDelete
           )}
           canDuplicate={Boolean(
             model.actions && model.stage === 'ready' && !model.busy &&
-            inspection?.logicalSlides[slideMenu.logicalSlideIndex]?.range
+            inspection?.logicalSlides[slideMenu.logicalSlideIndex]?.canDuplicate
           )}
           canInsert={Boolean(
             model.actions && model.stage === 'ready' && !model.busy &&
@@ -556,14 +618,11 @@ export function SlidesSidebar({ model }: { model: SlidesSidebarModel }): JSX.Ele
           )}
           canMoveEarlier={Boolean(
             model.actions && model.stage === 'ready' && !model.busy &&
-            slideMenu.logicalSlideIndex > 0 &&
-            inspection?.logicalSlides[slideMenu.logicalSlideIndex]?.range &&
-            inspection.logicalSlides[slideMenu.logicalSlideIndex - 1]?.range
+            inspection?.logicalSlides[slideMenu.logicalSlideIndex]?.canMoveEarlier
           )}
           canMoveLater={Boolean(
             model.actions && model.stage === 'ready' && !model.busy &&
-            inspection?.logicalSlides[slideMenu.logicalSlideIndex]?.range &&
-            inspection.logicalSlides[slideMenu.logicalSlideIndex + 1]?.range
+            inspection?.logicalSlides[slideMenu.logicalSlideIndex]?.canMoveLater
           )}
           canPaste={false}
           canSelectAll={false}
@@ -583,7 +642,10 @@ export function SlidesSidebar({ model }: { model: SlidesSidebarModel }): JSX.Ele
             pendingDeleteFocusOrdinalRef.current = slideMenu.pageOrdinal
             model.actions?.delete(slideMenu.logicalSlideIndex)
           }}
-          onDuplicate={() => model.actions?.duplicate(slideMenu.logicalSlideIndex)}
+          onDuplicate={() => model.actions?.duplicate(
+            slideMenu.logicalSlideIndex,
+            navigation.pages[slideMenu.pageOrdinal]?.pageIndex
+          )}
           onDelete={() => {
             pendingDeleteFocusOrdinalRef.current = slideMenu.pageOrdinal
             model.actions?.delete(slideMenu.logicalSlideIndex)
@@ -602,12 +664,14 @@ export function SlidesSidebar({ model }: { model: SlidesSidebarModel }): JSX.Ele
           onMoveEarlier={() => model.actions?.move(
             slideMenu.logicalSlideIndex,
             slideMenu.logicalSlideIndex - 1,
-            'before'
+            'before',
+            navigation.pages[slideMenu.pageOrdinal]?.pageIndex
           )}
           onMoveLater={() => model.actions?.move(
             slideMenu.logicalSlideIndex,
             slideMenu.logicalSlideIndex + 1,
-            'after'
+            'after',
+            navigation.pages[slideMenu.pageOrdinal]?.pageIndex
           )}
           onPaste={() => undefined}
           onSelectAll={() => undefined}
@@ -671,16 +735,11 @@ function SlideThumbnail({
   onDrop: (event: DragEvent<HTMLButtonElement>) => void
 }): JSX.Element {
   const { t } = useI18n()
-  const buttonRef = useRef<HTMLButtonElement | null>(null)
   const thumbnailSource = useDecodedImageSource(
     (nearViewport || active) && thumbnail
       ? thumbnail.png
       : null
   )
-
-  useEffect(() => {
-    if (active) buttonRef.current?.scrollIntoView({ block: 'nearest' })
-  }, [active])
 
   const label = outlineKind === 'section'
     ? title
@@ -745,7 +804,6 @@ function SlideThumbnail({
       onDragStart={onDragStart}
       onDrop={onDrop}
       ref={(element) => {
-        buttonRef.current = element
         onElement(element)
       }}
       role="option"

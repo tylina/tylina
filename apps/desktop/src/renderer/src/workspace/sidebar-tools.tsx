@@ -7,6 +7,7 @@ import IconFunction from '@tabler/icons-react/dist/esm/icons/IconFunction.mjs'
 import IconHierarchy3 from '@tabler/icons-react/dist/esm/icons/IconHierarchy3.mjs'
 import IconListTree from '@tabler/icons-react/dist/esm/icons/IconListTree.mjs'
 import IconMapPin from '@tabler/icons-react/dist/esm/icons/IconMapPin.mjs'
+import IconPresentation from '@tabler/icons-react/dist/esm/icons/IconPresentation.mjs'
 import IconCopy from '@tabler/icons-react/dist/esm/icons/IconCopy.mjs'
 import IconQuote from '@tabler/icons-react/dist/esm/icons/IconQuote.mjs'
 import IconSearch from '@tabler/icons-react/dist/esm/icons/IconSearch.mjs'
@@ -47,6 +48,7 @@ import type {
   DocumentNodeMoveRequest
 } from './use-document-nodes-controller'
 import type { DocumentNodeHierarchyRequest } from './use-document-node-hierarchy-controller'
+import type { OutlineSidebarView } from './outline-view-preference'
 
 type SidebarTool = 'outline' | 'labels' | 'bibliography' | 'nodes'
 
@@ -86,13 +88,24 @@ export interface WorkspaceSidebarTooling {
   ) => Promise<DocumentNodeLensOutcome>
 }
 
-export function WorkspaceSidebarTools({ tooling, nodesOpenRequestId = 0, slides }: {
+export function WorkspaceSidebarTools({
+  tooling,
+  nodesOpenRequestId = 0,
+  slides,
+  outlineView,
+  onOutlineViewChange
+}: {
   tooling: WorkspaceSidebarTooling
   nodesOpenRequestId?: number
   slides?: SlidesSidebarModel
+  outlineView?: OutlineSidebarView
+  onOutlineViewChange?: (view: OutlineSidebarView) => void
 }): JSX.Element {
   const { t } = useI18n()
   const slidesEnabled = slides?.navigation.enabled === true
+  const slidesAvailable = Boolean(slides)
+  const resolvedOutlineView = outlineView ??
+    (slidesEnabled ? 'thumbnails' : 'outline')
   const [activeTool, setActiveTool] = useState<SidebarTool | null>(
     slidesEnabled ? 'outline' : null
   )
@@ -138,7 +151,7 @@ export function WorkspaceSidebarTools({ tooling, nodesOpenRequestId = 0, slides 
       setStatus('idle')
       return
     }
-    if (activeTool === 'outline' && slidesEnabled) {
+    if (activeTool === 'outline' && resolvedOutlineView === 'thumbnails' && slidesAvailable) {
       setItems([])
       setBibliographyEntries([])
       setDocumentNodes([])
@@ -254,7 +267,8 @@ export function WorkspaceSidebarTools({ tooling, nodesOpenRequestId = 0, slides 
     tooling.document.uri,
     tooling.bibliographyApi,
     tooling.documentNodesApi,
-    slidesEnabled,
+    resolvedOutlineView,
+    slidesAvailable,
     t
   ])
 
@@ -271,7 +285,8 @@ export function WorkspaceSidebarTools({ tooling, nodesOpenRequestId = 0, slides 
     () => filterBibliographyEntries(bibliographyEntries, bibliographyQuery),
     [bibliographyEntries, bibliographyQuery]
   )
-  const showingSlidesOutline = activeTool === 'outline' && slidesEnabled && Boolean(slides)
+  const showingSlideThumbnails = activeTool === 'outline' &&
+    resolvedOutlineView === 'thumbnails' && Boolean(slides)
 
   const copyBibliographyKey = (key: string): void => {
     tooling.onCopy(key)
@@ -288,22 +303,56 @@ export function WorkspaceSidebarTools({ tooling, nodesOpenRequestId = 0, slides 
       {activeTool ? (
         <section
           className="workspaceSidebarToolPanel"
-          aria-label={showingSlidesOutline ? t('slides.outline') : toolTitle(activeTool, t)}
+          aria-label={showingSlideThumbnails ? t('slides.outline') : toolTitle(activeTool, t)}
         >
           <header>
-            <span>{showingSlidesOutline ? t('slides.outline') : toolTitle(activeTool, t)}</span>
-            <button type="button" aria-label={`${t('common.close')} ${toolTitle(activeTool, t)}`} onClick={() => setActiveTool(null)}>
-              <IconX size={14} stroke={1.9} />
-            </button>
+            <span>{showingSlideThumbnails ? t('slides.outline') : toolTitle(activeTool, t)}</span>
+            <div className="workspaceSidebarToolHeaderActions">
+              {activeTool === 'outline' && slides && onOutlineViewChange ? (
+                <button
+                  aria-label={resolvedOutlineView === 'thumbnails'
+                    ? t('slides.showDocumentOutline')
+                    : t('slides.showThumbnails')}
+                  onClick={() => onOutlineViewChange(
+                    resolvedOutlineView === 'thumbnails' ? 'outline' : 'thumbnails'
+                  )}
+                  title={resolvedOutlineView === 'thumbnails'
+                    ? t('slides.showDocumentOutline')
+                    : t('slides.showThumbnails')}
+                  type="button"
+                >
+                  {resolvedOutlineView === 'thumbnails'
+                    ? <IconHierarchy3 size={14} stroke={1.9} />
+                    : <IconPresentation size={14} stroke={1.9} />}
+                </button>
+              ) : null}
+              <button
+                aria-label={`${t('common.close')} ${toolTitle(activeTool, t)}`}
+                onClick={() => setActiveTool(null)}
+                type="button"
+              >
+                <IconX size={14} stroke={1.9} />
+              </button>
+            </div>
           </header>
           <div
             className="workspaceSidebarToolContent"
             data-tool={activeTool}
-            data-slides-mode={showingSlidesOutline ? 'true' : 'false'}
+            data-outline-view={activeTool === 'outline' ? resolvedOutlineView : undefined}
+            data-slides-mode={showingSlideThumbnails ? 'true' : 'false'}
           >
-            {showingSlidesOutline && slides ? <SlidesSidebar model={slides} /> : null}
-            {!showingSlidesOutline && status === 'loading' ? <p className="workspaceSidebarToolState">{t('tool.loading')}</p> : null}
-            {!showingSlidesOutline && status === 'failed' ? <p className="workspaceSidebarToolState isError">{error}</p> : null}
+            {showingSlideThumbnails && slides ? (
+              <SlidesSidebar
+                model={slides}
+                onNavigateToSource={(range) => tooling.onNavigate(
+                  range.filePath,
+                  { start: range.start.offset, end: range.end.offset },
+                  { preserveExactSelection: true }
+                )}
+              />
+            ) : null}
+            {!showingSlideThumbnails && status === 'loading' ? <p className="workspaceSidebarToolState">{t('tool.loading')}</p> : null}
+            {!showingSlideThumbnails && status === 'failed' ? <p className="workspaceSidebarToolState isError">{error}</p> : null}
             {activeTool === 'bibliography' && status === 'ready' ? (
               <>
                 <label className="workspaceSidebarBibliographySearch">
@@ -360,11 +409,11 @@ export function WorkspaceSidebarTools({ tooling, nodesOpenRequestId = 0, slides 
                 onInsertBelow={tooling.onInsertDocumentNodeBelow}
               />
             ) : null}
-            {!showingSlidesOutline && activeTool !== 'bibliography' && activeTool !== 'nodes' &&
+            {!showingSlideThumbnails && activeTool !== 'bibliography' && activeTool !== 'nodes' &&
             status === 'ready' && items.length === 0 ? (
               <p className="workspaceSidebarToolState">{t('tool.none', { name: toolTitle(activeTool, t) })}</p>
             ) : null}
-            {!showingSlidesOutline && activeTool !== 'bibliography' && activeTool !== 'nodes' ? (
+            {!showingSlideThumbnails && activeTool !== 'bibliography' && activeTool !== 'nodes' ? (
               <div className="workspaceSidebarToolList" role="tree">
                 <SidebarToolTree
                   items={items}

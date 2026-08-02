@@ -34,10 +34,6 @@ fn safely_deletes_and_reorders_every_owned_slide_in_the_complex_touying_example(
         include_str!("../../../apps/desktop/tests/fixtures/performance/touying-complex.typ");
     assert_every_owned_slide_deletes(source, "Touying complex official example fixture");
     assert_every_adjacent_owned_slide_moves(source, "Touying complex official example fixture");
-    assert_unowned_slide_actions_are_unavailable(
-        source,
-        "Touying complex official example fixture",
-    );
 }
 
 #[test]
@@ -100,7 +96,7 @@ fn assert_every_owned_slide_duplicates(source: &str, fixture: &str) {
         .logical_slides
         .iter()
         .enumerate()
-        .filter_map(|(index, slide)| slide.range.as_ref().map(|_| index))
+        .filter_map(|(index, slide)| slide.can_duplicate.then_some(index))
         .collect::<Vec<_>>();
     assert!(
         !owned_indices.is_empty(),
@@ -205,7 +201,7 @@ fn assert_every_owned_slide_deletes(source: &str, fixture: &str) {
         .logical_slides
         .iter()
         .enumerate()
-        .filter_map(|(index, slide)| slide.range.as_ref().map(|_| index))
+        .filter_map(|(index, slide)| slide.can_delete.then_some(index))
         .collect::<Vec<_>>();
     assert!(
         !owned_indices.is_empty(),
@@ -249,7 +245,7 @@ fn assert_every_adjacent_owned_slide_moves(source: &str, fixture: &str) {
         .windows(2)
         .enumerate()
         .filter_map(|(index, pair)| {
-            (pair[0].range.is_some() && pair[1].range.is_some()).then_some(index)
+            (pair[0].can_move_later || pair[1].can_move_earlier).then_some(index)
         })
         .collect::<Vec<_>>();
     assert!(
@@ -257,28 +253,39 @@ fn assert_every_adjacent_owned_slide_moves(source: &str, fixture: &str) {
         "{fixture} has no adjacent source-owned slides"
     );
 
+    let mut verified_moves = 0;
     for earlier in adjacent_owned {
-        assert_slide_move(
-            source,
-            fixture,
-            &snapshot,
-            &before,
-            &signatures,
-            earlier,
-            earlier + 1,
-            SlideMovePosition::After,
-        );
-        assert_slide_move(
-            source,
-            fixture,
-            &snapshot,
-            &before,
-            &signatures,
-            earlier + 1,
-            earlier,
-            SlideMovePosition::Before,
-        );
+        if before.logical_slides[earlier].can_move_later {
+            assert_slide_move(
+                source,
+                fixture,
+                &snapshot,
+                &before,
+                &signatures,
+                earlier,
+                earlier + 1,
+                SlideMovePosition::After,
+            );
+            verified_moves += 1;
+        }
+        if before.logical_slides[earlier + 1].can_move_earlier {
+            assert_slide_move(
+                source,
+                fixture,
+                &snapshot,
+                &before,
+                &signatures,
+                earlier + 1,
+                earlier,
+                SlideMovePosition::Before,
+            );
+            verified_moves += 1;
+        }
     }
+    assert!(
+        verified_moves > 0,
+        "{fixture} exposed no safe adjacent moves"
+    );
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -307,7 +314,9 @@ fn assert_slide_move(
             )
         })
         .unwrap_or_else(|| {
-            panic!("{fixture} slide {logical_slide_index} has no move {position:?} plan")
+            panic!(
+                "{fixture} slide {logical_slide_index} advertised move {position:?} without a plan"
+            )
         });
     let moved_source = apply_plan(source, &plan);
     let moved = compile(&moved_source)
@@ -338,65 +347,6 @@ fn assert_slide_move(
         expected,
         "{fixture} slide {logical_slide_index} move {position:?} changed slide semantics",
     );
-}
-
-fn assert_unowned_slide_actions_are_unavailable(source: &str, fixture: &str) {
-    let snapshot = compile(source);
-    let inspection = snapshot
-        .inspect_slide_deck(MAIN_FILE)
-        .unwrap_or_else(|error| panic!("{fixture} inspection failed: {error}"));
-    let unowned_indices = inspection
-        .logical_slides
-        .iter()
-        .enumerate()
-        .filter_map(|(index, slide)| slide.range.is_none().then_some(index))
-        .collect::<Vec<_>>();
-    assert!(
-        !unowned_indices.is_empty(),
-        "{fixture} should exercise ambiguous logical pages"
-    );
-
-    for logical_slide_index in unowned_indices {
-        for action in [
-            SlideEditAction::Duplicate {
-                logical_slide_index,
-            },
-            SlideEditAction::Delete {
-                logical_slide_index,
-            },
-            SlideEditAction::InsertSubslide {
-                logical_slide_index,
-            },
-        ] {
-            assert!(
-                snapshot
-                    .prepare_slide_edit(MAIN_FILE, &action)
-                    .unwrap_or_else(|error| {
-                        panic!(
-                            "{fixture} slide {logical_slide_index} unavailable action failed: {error}"
-                        )
-                    })
-                    .is_none(),
-                "{fixture} slide {logical_slide_index} exposed an unsafe action",
-            );
-        }
-        if logical_slide_index > 0 {
-            assert!(
-                snapshot
-                    .prepare_slide_edit(
-                        MAIN_FILE,
-                        &SlideEditAction::Move {
-                            logical_slide_index,
-                            target_logical_slide_index: logical_slide_index - 1,
-                            position: SlideMovePosition::Before,
-                        },
-                    )
-                    .expect("unavailable move planning")
-                    .is_none(),
-                "{fixture} slide {logical_slide_index} exposed an unsafe move",
-            );
-        }
-    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

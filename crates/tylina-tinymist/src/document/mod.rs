@@ -14,7 +14,8 @@ mod text_slot;
 mod visual_navigation;
 
 pub(crate) use attachment::{
-    attached_label_source_owner_node, document_owner_core_range_for_attached_label_selection,
+    attached_label_definitions_source, attached_label_source_owner_node,
+    document_owner_core_range_for_attached_label_selection,
     source_without_attached_label_definitions,
 };
 pub(crate) use inline_markup::{

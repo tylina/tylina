@@ -78,6 +78,63 @@ describe('Slides Mode outline sidebar', () => {
       '.workspaceSidebarToolContent[data-slides-mode="true"] .slidesSidebar'
     )).not.toBeNull()
   })
+
+  test('lets each mode explicitly switch the Outline tool presentation', async () => {
+    const container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+    const onOutlineViewChange = vi.fn()
+    const tooling = createTooling()
+
+    await act(async () => root?.render(
+      <WorkspaceSidebarTools
+        tooling={tooling}
+        slides={createSlidesModel(true)}
+        outlineView="outline"
+        onOutlineViewChange={onOutlineViewChange}
+      />
+    ))
+    expect(container.querySelector('[data-testid="slides-sidebar"]')).toBeNull()
+    const showThumbnails = container.querySelector<HTMLButtonElement>(
+      '[aria-label="Show slide thumbnails"]'
+    )!
+    await act(async () => showThumbnails.click())
+    expect(onOutlineViewChange).toHaveBeenCalledWith('thumbnails')
+
+    await act(async () => root?.render(
+      <WorkspaceSidebarTools
+        tooling={tooling}
+        slides={createSlidesModel(true)}
+        outlineView="thumbnails"
+        onOutlineViewChange={onOutlineViewChange}
+      />
+    ))
+    expect(container.querySelector('[data-testid="slides-sidebar"]')).not.toBeNull()
+    expect(container.querySelector('[aria-label="Show document outline"]')).not.toBeNull()
+  })
+
+  test('can show slide thumbnails from the normal Document mode Outline tool', async () => {
+    const container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+
+    await act(async () => root?.render(
+      <WorkspaceSidebarTools
+        tooling={createTooling()}
+        slides={createSlidesModel(false)}
+        outlineView="thumbnails"
+        onOutlineViewChange={vi.fn()}
+      />
+    ))
+    const outline = Array.from(container.querySelectorAll<HTMLButtonElement>(
+      '.workspaceSidebarToolDock button'
+    )).find((button) => button.textContent === 'Outline')!
+    await act(async () => outline.click())
+
+    expect(container.querySelector('[data-testid="slides-sidebar"]')).not.toBeNull()
+    expect(container.querySelector('.workspaceSidebarToolContent')
+      ?.getAttribute('data-outline-view')).toBe('thumbnails')
+  })
 })
 
 function activeTool(container: HTMLElement): string | null {
@@ -135,10 +192,14 @@ function createSlidesModel(enabled: boolean): SlidesSidebarModel {
         lastPageIndex: 0,
         subslideCount: 1,
         canAddSubslide: false,
+        canDuplicate: false,
+        canDelete: false,
+        canMoveEarlier: false,
+        canMoveLater: false,
         outlineKind: 'slide',
         title: 'Slide'
       }],
-      insertions: ['section', 'heading', 'slide'],
+      insertions: ['section', 'subsection', 'dividedSlide', 'slide'],
       supportsSpeakerNotes: true
     },
     stage: 'ready',

@@ -140,10 +140,10 @@ describe('Slides Mode document navigation', () => {
         key: 'ArrowUp'
       }))
     })
-    expect(move).toHaveBeenCalledWith(1, 0, 'before')
+    expect(move).toHaveBeenCalledWith(1, 0, 'before', 1)
 
     await pressKey(thumbnails[1], 'd', false, { metaKey: true })
-    expect(duplicate).toHaveBeenCalledWith(1)
+    expect(duplicate).toHaveBeenCalledWith(1, 1)
     await pressKey(thumbnails[1], 'Delete')
     expect(deleteSlide).toHaveBeenCalledWith(1)
   })
@@ -442,7 +442,7 @@ describe('Slides Mode document navigation', () => {
       document.querySelector<HTMLButtonElement>('.slidesSidebarContextMenu button:not(:disabled)')
     )
     await act(async () => duplicateButton?.click())
-    expect(duplicate).toHaveBeenCalledWith(0)
+    expect(duplicate).toHaveBeenCalledWith(0, 0)
     expect(document.activeElement).toBe(thumbnail)
 
     await act(async () => {
@@ -459,7 +459,7 @@ describe('Slides Mode document navigation', () => {
     await pressKey(document.activeElement!, 'm')
     expect(document.activeElement).toBe(moveLaterButton)
     await act(async () => moveLaterButton?.click())
-    expect(move).toHaveBeenCalledWith(0, 1, 'after')
+    expect(move).toHaveBeenCalledWith(0, 1, 'after', 0)
 
     thumbnail.focus()
     await pressKey(thumbnail, 'F10', false, { shiftKey: true })
@@ -593,7 +593,7 @@ describe('Slides Mode document navigation', () => {
     await act(async () => {
       thumbnails[1].dispatchEvent(createDragEvent('drop', dataTransfer, 85))
     })
-    expect(move).toHaveBeenCalledWith(0, 1, 'after')
+    expect(move).toHaveBeenCalledWith(0, 1, 'after', 0)
   })
 
   test('shows existing Touying speaker notes by default and saves an edited draft', async () => {
@@ -812,6 +812,10 @@ function SharedSlidesWorkspaceHarness({
           lastPageIndex: 0,
           subslideCount: 1,
           canAddSubslide: false,
+          canDuplicate: true,
+          canDelete: true,
+          canMoveEarlier: false,
+          canMoveLater: true,
           outlineKind: 'section' as const,
           title: 'One',
           range: sourceRange(0, 40)
@@ -822,13 +826,17 @@ function SharedSlidesWorkspaceHarness({
           lastPageIndex: 1,
           subslideCount: 1,
           canAddSubslide: true,
+          canDuplicate: true,
+          canDelete: true,
+          canMoveEarlier: true,
+          canMoveLater: false,
           outlineKind: 'slide' as const,
           title: 'Two',
           range: sourceRange(40, 80)
         }
       ],
-      insertions: ['section', 'heading', 'slide'] as Array<
-        'section' | 'heading' | 'slide'
+      insertions: ['section', 'subsection', 'dividedSlide', 'slide'] as Array<
+        'section' | 'subsection' | 'dividedSlide' | 'slide'
       >,
       supportsSpeakerNotes: true
     },

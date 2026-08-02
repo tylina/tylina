@@ -95,6 +95,7 @@ import { createAppHostServices } from './app/host-services'
 import { createAppWorkspaceSidebarTooling } from './app/workspace-sidebar-tooling'
 import { useEditorHistoryCommand } from './app/use-editor-history-command'
 import { useSlidesWorkspace } from './document/slides-workspace'
+import { useOutlineSidebarViewPreference } from './workspace/outline-view-preference'
 export function App({ initialEditorState, editorSourceRuntime }: { initialEditorState: EditorState; editorSourceRuntime: EditorSourceRuntime }): JSX.Element {
   const {
     documentIntelligence, sourceEditorLanguageService, editorSettings,
@@ -127,6 +128,7 @@ export function App({ initialEditorState, editorSourceRuntime }: { initialEditor
     openSplitViewForRecovery, showNodes,
     toggleWorkspaceSidebar
   } = workspaceView
+  const outlineSidebarView = useOutlineSidebarViewPreference(isSlidesModeEnabled)
   const whitespaceHintDisplay = useWhitespaceHintDisplay(editorSettings)
   const documentBlockControlMode = useDocumentBlockControlMode(editorSettings)
   const documentEnterBehavior = useDocumentEnterBehavior(editorSettings)
@@ -480,6 +482,10 @@ export function App({ initialEditorState, editorSourceRuntime }: { initialEditor
     locale
   })
   const isPresenterAvailable = Boolean(presenterApi && editorState.preview.kind === 'typst' && hasPresenterPages(editorState.preview.svgPages))
+  const sourceDocumentMirror = useSourceDocumentMirrorFeedback({
+    documentIntelligence,
+    editorState
+  })
   const externalEditPageFocus =
     externalEditTransition.revealKey && externalEditTransition.focusBoxes[0]
       ? {
@@ -488,11 +494,14 @@ export function App({ initialEditorState, editorSourceRuntime }: { initialEditor
         }
       : null
   const slidesWorkspace = useSlidesWorkspace({
-    enabled: isSlidesModeEnabled,
+    enabled: isSlidesModeEnabled || outlineSidebarView.view === 'thumbnails',
+    navigationEnabled: isSlidesModeEnabled,
     documentIntelligence,
     externalEditPageFocus,
     feedbackPageIndex:
       sourceLensDraft?.anchorBoxes[0]?.pageIndex ??
+      sourceDocumentMirror.feedback.positions[0]?.pageIndex ??
+      sourceDocumentMirror.feedback.selectionBoxes[0]?.pageIndex ??
       editorState.selectedRenderedPositions[0]?.pageIndex ??
       editorState.selectedRenderedSelectionBoxes[0]?.pageIndex ??
       null,
@@ -678,7 +687,6 @@ export function App({ initialEditorState, editorSourceRuntime }: { initialEditor
       handleDocumentFeedbackTarget(currentState, target)
     }
   })
-  const sourceDocumentMirror = useSourceDocumentMirrorFeedback({ documentIntelligence, editorState })
   const {
     handleDocumentContextMenu,
     handleDocumentKeyDown,
@@ -868,6 +876,8 @@ export function App({ initialEditorState, editorSourceRuntime }: { initialEditor
         onCopyWorkspaceText={handleCopyWorkspaceText}
         tooling={workspaceSidebarTooling}
         slides={slidesWorkspace}
+        outlineView={outlineSidebarView.view}
+        onOutlineViewChange={outlineSidebarView.setView}
       />
       <EditorInteractionShell
         terminalApi={workspaceTerminal} agentApi={workspaceAgent}

@@ -29,6 +29,29 @@ describe('Slides structural action navigation', () => {
     })).toEqual({ pageIndex: 1 })
   })
 
+  test('focuses the moved slide when stale rendered feedback points at its neighbor', () => {
+    const before = inspection([
+      { overlays: [0], title: 'First' },
+      { overlays: [0], title: 'Second' }
+    ])
+    const after = inspection([
+      { overlays: [0], title: 'Second' },
+      { overlays: [0], title: 'First' }
+    ])
+
+    expect(resolveSlideActionPageFocus({
+      action: {
+        kind: 'move',
+        logicalSlideIndex: 0,
+        targetLogicalSlideIndex: 1,
+        position: 'after'
+      },
+      before,
+      after,
+      currentPageIndex: 1
+    })).toEqual({ pageIndex: 1 })
+  })
+
   test('focuses the matching subslide in a duplicated logical slide', () => {
     const before = inspection([
       { overlays: [0, 1], title: 'Animated' },
@@ -70,6 +93,10 @@ function inspection(
       lastPageIndex: pages.length - 1,
       subslideCount: Math.max(...slide.overlays) + 1,
       canAddSubslide: true,
+      canDuplicate: true,
+      canDelete: true,
+      canMoveEarlier: logicalSlideIndex > 0,
+      canMoveLater: logicalSlideIndex + 1 < slides.length,
       outlineKind: 'slide',
       title: slide.title,
       range: sourceRange(logicalSlideIndex * 20, logicalSlideIndex * 20 + 19)
@@ -79,7 +106,7 @@ function inspection(
     kind: 'touying',
     pages,
     logicalSlides,
-    insertions: ['section', 'heading', 'slide'],
+    insertions: ['section', 'subsection', 'dividedSlide', 'slide'],
     supportsSpeakerNotes: true
   }
 }

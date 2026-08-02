@@ -116,15 +116,17 @@ export function navigateFromWorkspaceSidebarTool({
               boxes
             )
           : currentState
-        const targetedState = target && !preserveExactSelection
-          ? applyDocumentTargetMoveIntent(
-              targetBase,
-              createDocumentTargetMoveIntent({
-                candidateRange: range,
-                direction: 'right',
-                target
-              })
-            ) ?? currentState
+        const targetIntent = target
+          ? createDocumentTargetMoveIntent({
+              candidateRange: range,
+              direction: 'right',
+              target
+            })
+          : null
+        const targetedState = targetIntent && (
+          !preserveExactSelection || targetIntent.kind === 'placeholder-anchor'
+        )
+          ? applyDocumentTargetMoveIntent(targetBase, targetIntent) ?? currentState
           : applySelectedSourceRange(targetBase, range)
         return { ...targetedState, activeEditingSurface: 'document' }
       })

@@ -233,7 +233,7 @@ export interface MermaidEditorInspection {
 }
 
 export type SlideDeckKind = 'touying' | 'polylux' | 'generic'
-export type SlideInsertionKind = 'section' | 'heading' | 'slide'
+export type SlideInsertionKind = 'section' | 'subsection' | 'dividedSlide' | 'slide'
 export type SlideOutlineKind = 'section' | 'slide'
 export type SlideMovePosition = 'before' | 'after'
 export type SlideConstructorTextFormat = 'plainText' | 'snippet'
@@ -289,9 +289,14 @@ export interface SlideLogicalInspection {
   lastPageIndex: number
   subslideCount: number
   canAddSubslide: boolean
+  canDuplicate: boolean
+  canDelete: boolean
+  canMoveEarlier: boolean
+  canMoveLater: boolean
   outlineKind: SlideOutlineKind
   title?: string
   range?: SourceRange
+  entryCaret?: SourceRange
 }
 
 export interface SlideDeckInspection {

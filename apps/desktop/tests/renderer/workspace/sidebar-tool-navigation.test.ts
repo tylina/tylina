@@ -96,6 +96,42 @@ describe('workspace sidebar tool navigation', () => {
     expect(stateRef.current.activeEditingSurface).toBe('document')
   })
 
+  test('preserves a provider-confirmed placeholder anchor for an exact caret', async () => {
+    const source = '#rect[]'
+    const initialState = createInitialEditorState(source)
+    const filePath = initialState.workspace.mainFilePath
+    const caretOffset = '#rect['.length
+    const caretRange = createSourceRangeForSelection({
+      source,
+      mainFilePath: filePath,
+      selection: { start: caretOffset, end: caretOffset }
+    })!
+    const stateRef: { current: EditorState } = { current: initialState }
+
+    navigateFromWorkspaceSidebarTool({
+      documentIntelligence: {
+        documentTargetForSourceOffset: vi.fn(async () => ({
+          kind: 'text' as const,
+          range: caretRange,
+          placeholderAnchor: true
+        })),
+        renderedSelectionBoxesForSourceRange: vi.fn(async () => [])
+      },
+      editorStateRef: stateRef,
+      setEditorState(update) {
+        stateRef.current = typeof update === 'function' ? update(stateRef.current) : update
+      },
+      filePath,
+      selection: { start: caretOffset, end: caretOffset },
+      preserveExactSelection: true,
+      requestDocumentFocus: vi.fn()
+    })
+
+    await vi.waitFor(() => expect(stateRef.current.documentAnchor).not.toBeNull())
+    expect(stateRef.current.documentAnchor?.selectedSourceRange).toEqual(caretRange)
+    expect(stateRef.current.selectedSourceRange).toEqual(caretRange)
+  })
+
   test('keeps cross-file items in Split Source without requesting Document focus', () => {
     const initialState = createInitialEditorState('= Main')
     const filePath = '/untitled/chapter.typ'

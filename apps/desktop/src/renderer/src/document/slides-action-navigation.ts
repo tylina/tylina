@@ -21,8 +21,10 @@ export function resolveSlideActionPageFocus({
   if (before.kind !== after.kind) return null
   if (action.kind === 'move') {
     if (before.logicalSlides.length !== after.logicalSlides.length) return null
-    const currentPage = pageAt(before, currentPageIndex) ??
-      firstPageOf(before, action.logicalSlideIndex)
+    const selectedPage = pageAt(before, currentPageIndex)
+    const currentPage = selectedPage?.logicalSlideIndex === action.logicalSlideIndex
+      ? selectedPage
+      : firstPageOf(before, action.logicalSlideIndex)
     if (!currentPage) return null
     const order = reorderedLogicalSlideIndices({
       count: before.logicalSlides.length,

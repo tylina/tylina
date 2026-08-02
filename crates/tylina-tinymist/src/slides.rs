@@ -16,15 +16,23 @@ use crate::{
 mod constructors;
 mod edits;
 mod semantics;
+mod source_owners;
+mod source_slots;
 
 use edits::{
-    can_add_subslide, prepare_slide_custom_insertion, prepare_slide_delete,
-    prepare_slide_duplicate, prepare_slide_insertion, prepare_slide_move,
-    prepare_slide_subslide_insertion, prepare_speaker_note_edit,
+    prepare_slide_custom_insertion, prepare_slide_delete, prepare_slide_duplicate,
+    prepare_slide_insertion, prepare_slide_move, prepare_slide_subslide_insertion,
+    prepare_speaker_note_edit, slide_edit_capabilities,
 };
 use semantics::{
     LogicalPageGroup, create_logical_page_groups, labeled_metadata, metadata_string_field,
     overlay_indices_for_page_group, pdfpc_slide_markers,
+};
+use source_owners::{
+    attach_reserved_touying_call_source_owners, reserve_touying_call_source_owners,
+};
+use source_slots::{
+    NativeSlideSlotKind, SlideSourceOwnerKind, attach_slide_entry_carets, native_slide_slots,
 };
 
 pub use constructors::{
@@ -44,7 +52,8 @@ pub enum SlideDeckKind {
 #[serde(rename_all = "camelCase")]
 pub enum SlideInsertionKind {
     Section,
-    Heading,
+    Subsection,
+    DividedSlide,
     Slide,
 }
 
@@ -126,11 +135,19 @@ pub struct SlideLogicalInspection {
     pub last_page_index: usize,
     pub subslide_count: usize,
     pub can_add_subslide: bool,
+    pub can_duplicate: bool,
+    pub can_delete: bool,
+    pub can_move_earlier: bool,
+    pub can_move_later: bool,
     pub outline_kind: SlideOutlineKind,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub range: Option<SourceRange>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub entry_caret: Option<SourceRange>,
+    #[serde(skip)]
+    source_owner_kind: Option<SlideSourceOwnerKind>,
 }
 
 #[derive(Debug, Clone, Eq, PartialEq, Serialize)]
@@ -202,6 +219,23 @@ impl CompiledMappingSnapshot {
             &logical_groups,
             &source_ranges,
         )?;
+        let reserved_call_owners = if kind == SlideDeckKind::Touying {
+            reserve_touying_call_source_owners(world, &source, &root_nodes, &mut source_ranges)
+        } else {
+            Vec::new()
+        };
+        let mut source_owner_kinds = source_ranges
+            .iter()
+            .map(|range| {
+                range.as_ref().map(|range| {
+                    if is_exact_root_code_owner(&root_nodes, range) {
+                        SlideSourceOwnerKind::Call
+                    } else {
+                        SlideSourceOwnerKind::Content
+                    }
+                })
+            })
+            .collect::<Vec<_>>();
         if kind == SlideDeckKind::Touying {
             attach_native_touying_heading_owners(
                 &source,
@@ -209,7 +243,16 @@ impl CompiledMappingSnapshot {
                 introspector,
                 &root_nodes,
                 &logical_groups,
+                &reserved_call_owners,
                 &mut source_ranges,
+                &mut source_owner_kinds,
+            )?;
+            attach_reserved_touying_call_source_owners(
+                &source,
+                &resolved_path,
+                &reserved_call_owners,
+                &mut source_ranges,
+                &mut source_owner_kinds,
             )?;
         }
         attach_slide_local_nonrendering_nodes(&source, &coverage, &root_nodes, &mut source_ranges)?;
@@ -239,9 +282,15 @@ impl CompiledMappingSnapshot {
                 last_page_index: group.last_page_index,
                 subslide_count,
                 can_add_subslide: false,
+                can_duplicate: false,
+                can_delete: false,
+                can_move_earlier: false,
+                can_move_later: false,
                 outline_kind,
                 title: title.clone(),
                 range: source_ranges[logical_slide_index].clone(),
+                entry_caret: None,
+                source_owner_kind: source_owner_kinds[logical_slide_index],
             });
             let shared_note_page_index = if group.note_by_page.len() == 1 {
                 group.note_by_page.keys().next().copied()
@@ -269,7 +318,8 @@ impl CompiledMappingSnapshot {
         let insertions = match kind {
             SlideDeckKind::Touying => vec![
                 SlideInsertionKind::Section,
-                SlideInsertionKind::Heading,
+                SlideInsertionKind::Subsection,
+                SlideInsertionKind::DividedSlide,
                 SlideInsertionKind::Slide,
             ],
             SlideDeckKind::Polylux => vec![SlideInsertionKind::Slide],
@@ -282,11 +332,15 @@ impl CompiledMappingSnapshot {
             insertions,
             supports_speaker_notes: kind == SlideDeckKind::Touying,
         };
-        let capabilities = (0..inspection.logical_slides.len())
-            .map(|index| can_add_subslide(source.text(), &inspection, index))
-            .collect::<Vec<_>>();
+        attach_native_continuation_titles(source.text(), &mut inspection)?;
+        attach_slide_entry_carets(&source, &resolved_path, &mut inspection)?;
+        let capabilities = slide_edit_capabilities(source.text(), &inspection)?;
         for (slide, capability) in inspection.logical_slides.iter_mut().zip(capabilities) {
-            slide.can_add_subslide = capability;
+            slide.can_add_subslide = capability.can_add_subslide;
+            slide.can_duplicate = capability.can_duplicate;
+            slide.can_delete = capability.can_delete;
+            slide.can_move_earlier = capability.can_move_earlier;
+            slide.can_move_later = capability.can_move_later;
         }
         Ok(inspection)
     }
@@ -330,7 +384,7 @@ impl CompiledMappingSnapshot {
             } => prepare_slide_duplicate(source.text(), &inspection, *logical_slide_index),
             SlideEditAction::Delete {
                 logical_slide_index,
-            } => prepare_slide_delete(&inspection, *logical_slide_index),
+            } => prepare_slide_delete(source.text(), &inspection, *logical_slide_index),
             SlideEditAction::Move {
                 logical_slide_index,
                 target_logical_slide_index,
@@ -348,6 +402,38 @@ impl CompiledMappingSnapshot {
             } => prepare_speaker_note_edit(source.text(), &inspection, *page_index, note_source),
         }
     }
+}
+
+fn attach_native_continuation_titles(
+    source: &str,
+    inspection: &mut SlideDeckInspection,
+) -> Result<(), SourceMappingError> {
+    if inspection.kind != SlideDeckKind::Touying {
+        return Ok(());
+    }
+    let slots = native_slide_slots(source, inspection)?;
+    let mut context_title = None;
+    for (index, slot) in slots.iter().enumerate() {
+        if let Some(title) = inspection.logical_slides[index].title.clone() {
+            context_title = Some(title);
+            continue;
+        }
+        if !slot
+            .as_ref()
+            .is_some_and(|slot| slot.kind == NativeSlideSlotKind::Continuation)
+        {
+            continue;
+        }
+        inspection.logical_slides[index].title = context_title.clone();
+        for page in inspection
+            .pages
+            .iter_mut()
+            .filter(|page| page.logical_slide_index == index)
+        {
+            page.title = context_title.clone();
+        }
+    }
+    Ok(())
 }
 
 #[derive(Debug)]
@@ -409,15 +495,54 @@ fn source_range_for_page_group(
     for document_node in root_nodes {
         collect_group_local_document_ranges(document_node, &root, coverage, group, &mut ranges);
     }
-    let Some(range) = enclosing_range(&ranges) else {
+    let range = enclosing_range(&ranges)
+        .or_else(|| root_code_tail_range_for_page_group(coverage, root_nodes, group));
+    let Some(range) = range else {
         return Ok(None);
     };
     let range = expand_slide_range_to_compiled_call_owner(&root, coverage, group, range);
+    let range = expand_slide_range_to_root_code_owner(root_nodes, range);
     Ok(Some(SourceRange {
         file_path: file_path.to_owned(),
         start: position_for_offset(source, file_path, range.start)?,
         end: position_for_offset(source, file_path, range.end)?,
     }))
+}
+
+fn root_code_tail_range_for_page_group(
+    coverage: &RenderedSourceCoverage,
+    root_nodes: &[crate::DocumentNode],
+    group: &LogicalPageGroup,
+) -> Option<Range<usize>> {
+    let ranges = root_nodes
+        .iter()
+        .filter(|node| node.kind == DocumentNodeKind::Code)
+        .filter_map(|node| {
+            let range = node.range.start.offset..node.range.end.offset;
+            let (_, last_page_index) = coverage.page_filter(&range)?;
+            (group.first_page_index <= last_page_index && last_page_index <= group.last_page_index)
+                .then_some(range)
+        })
+        .collect::<Vec<_>>();
+    enclosing_range(&ranges)
+}
+
+fn expand_slide_range_to_root_code_owner(
+    root_nodes: &[crate::DocumentNode],
+    range: Range<usize>,
+) -> Range<usize> {
+    let mut owners = root_nodes.iter().filter(|node| {
+        node.kind == DocumentNodeKind::Code
+            && node.range.start.offset <= range.start
+            && range.end <= node.range.end.offset
+    });
+    let Some(owner) = owners.next() else {
+        return range;
+    };
+    if owners.next().is_some() {
+        return range;
+    }
+    owner.range.start.offset..owner.range.end.offset
 }
 
 fn expand_slide_range_to_compiled_call_owner(
@@ -454,7 +579,9 @@ fn attach_native_touying_heading_owners(
     introspector: &dyn typst::introspection::Introspector,
     root_nodes: &[crate::DocumentNode],
     groups: &[LogicalPageGroup],
+    reserved_call_owners: &[Range<usize>],
     ranges: &mut [Option<SourceRange>],
+    owner_kinds: &mut [Option<SlideSourceOwnerKind>],
 ) -> Result<(), SourceMappingError> {
     let compiled_pages = introspector
         .query(&HeadingElem::ELEM.select())
@@ -484,51 +611,6 @@ fn attach_native_touying_heading_owners(
                     .is_some_and(|heading| heading.level <= 2)
         })
         .collect::<Vec<_>>();
-    for (heading_index, heading_node) in structural_headings.iter().enumerate() {
-        let source_range = heading_node.range.start.offset..heading_node.range.end.offset;
-        let Some(page_index) = compiled_pages
-            .get(&(source_range.start, source_range.end))
-            .copied()
-        else {
-            continue;
-        };
-        let matching_groups = groups
-            .iter()
-            .enumerate()
-            .filter(|(_, group)| {
-                group.first_page_index <= page_index && page_index <= group.last_page_index
-            })
-            .map(|(index, _)| index)
-            .collect::<Vec<_>>();
-        let [group_index] = matching_groups.as_slice() else {
-            continue;
-        };
-        let owner_end = structural_headings
-            .iter()
-            .skip(heading_index + 1)
-            .map(|node| node.range.start.offset)
-            .next()
-            .into_iter()
-            .chain(
-                ranges
-                    .iter()
-                    .enumerate()
-                    .filter(|(index, _)| *index != *group_index)
-                    .filter_map(|(_, range)| range.as_ref())
-                    .map(|range| range.start.offset)
-                    .filter(|start| *start > source_range.start),
-            )
-            .min()
-            .unwrap_or(source.text().len());
-        if owner_end <= source_range.start {
-            continue;
-        }
-        ranges[*group_index] = Some(SourceRange {
-            file_path: file_path.to_owned(),
-            start: position_for_offset(source, file_path, source_range.start)?,
-            end: position_for_offset(source, file_path, owner_end)?,
-        });
-    }
     let heading_groups = structural_headings
         .iter()
         .map(|heading_node| {
@@ -539,34 +621,143 @@ fn attach_native_touying_heading_owners(
             })
         })
         .collect::<Vec<_>>();
+    let core_ranges = ranges.to_vec();
     for (heading_index, current_group) in heading_groups.iter().copied().enumerate() {
         let Some(current_group) = current_group else {
             continue;
         };
-        let next_group = heading_groups
+        let heading = structural_headings[heading_index];
+        let heading_start = heading.range.start.offset;
+        let heading_end = heading.range.end.offset;
+        let next_heading_start = structural_headings
+            .get(heading_index + 1)
+            .map_or(source.text().len(), |node| node.range.start.offset);
+        let next_heading_group = heading_groups
             .iter()
             .skip(heading_index + 1)
             .flatten()
             .copied()
             .find(|next_group| *next_group > current_group)
             .unwrap_or(groups.len());
-        if next_group <= current_group + 1 {
-            continue;
+        let mut family_groups = vec![current_group];
+        let mut family_starts = vec![heading_start];
+        let mut boundary_search_start = heading_end;
+        let mut owner_end = reserved_call_owners
+            .iter()
+            .filter(|owner| heading_start < owner.start && owner.start < next_heading_start)
+            .map(|owner| owner.start)
+            .min()
+            .unwrap_or(next_heading_start);
+        for group_index in current_group + 1..next_heading_group {
+            let Some(core) = core_ranges[group_index].as_ref() else {
+                break;
+            };
+            let payload_start = core.start.offset;
+            if reserved_call_owners
+                .iter()
+                .any(|owner| owner.start <= payload_start && payload_start < owner.end)
+            {
+                owner_end = owner_end.min(payload_start);
+                break;
+            }
+            let Some(divider_start) = slide_boundary_start(
+                &LinkedNode::new(source.root()),
+                boundary_search_start..payload_start,
+            ) else {
+                owner_end = owner_end.min(payload_start);
+                break;
+            };
+            family_groups.push(group_index);
+            family_starts.push(divider_start);
+            boundary_search_start = divider_start.saturating_add(1);
         }
-        for range in &mut ranges[current_group..next_group] {
-            let is_exact_root_code = range.as_ref().is_some_and(|range| {
-                root_nodes.iter().any(|node| {
-                    node.kind == DocumentNodeKind::Code
-                        && node.range.start.offset == range.start.offset
-                        && node.range.end.offset == range.end.offset
-                })
-            });
-            if !is_exact_root_code {
-                *range = None;
+        for (slot_index, group_index) in family_groups.into_iter().enumerate() {
+            let start = family_starts[slot_index];
+            let end = family_starts
+                .get(slot_index + 1)
+                .copied()
+                .unwrap_or(owner_end);
+            if start < end {
+                ranges[group_index] = Some(SourceRange {
+                    file_path: file_path.to_owned(),
+                    start: position_for_offset(source, file_path, start)?,
+                    end: position_for_offset(source, file_path, end)?,
+                });
+                owner_kinds[group_index] = Some(if slot_index == 0 {
+                    SlideSourceOwnerKind::Heading
+                } else {
+                    SlideSourceOwnerKind::Continuation
+                });
             }
         }
     }
     Ok(())
+}
+
+fn is_exact_root_code_owner(root_nodes: &[crate::DocumentNode], range: &SourceRange) -> bool {
+    root_nodes.iter().any(|node| {
+        node.kind == DocumentNodeKind::Code
+            && node.range.start.offset == range.start.offset
+            && node.range.end.offset == range.end.offset
+    })
+}
+
+fn slide_boundary_start(syntax_root: &LinkedNode, gap: Range<usize>) -> Option<usize> {
+    if let Some(boundary) = slide_boundary_starting_at(syntax_root, gap.end) {
+        return Some(boundary);
+    }
+    if gap.start >= gap.end {
+        return None;
+    }
+    let mut candidates = Vec::new();
+    collect_slide_boundary_candidates(syntax_root, &gap, &mut candidates);
+    candidates
+        .into_iter()
+        .max_by(|left, right| {
+            left.range()
+                .end
+                .cmp(&right.range().end)
+                .then_with(|| right.range().start.cmp(&left.range().start))
+        })
+        .map(|node| document_target_source_range(&node).start)
+}
+
+fn slide_boundary_starting_at(node: &LinkedNode, offset: usize) -> Option<usize> {
+    let range = node.range();
+    if range.end < offset || range.start > offset {
+        return None;
+    }
+    let mut boundary = None;
+    if matches!(node.kind(), SyntaxKind::FuncCall | SyntaxKind::Shorthand) {
+        let target = document_target_source_range(node);
+        if target.start == offset {
+            boundary = Some(target.start);
+        }
+    }
+    for child in node.children() {
+        boundary = boundary.or_else(|| slide_boundary_starting_at(&child, offset));
+    }
+    boundary
+}
+
+fn collect_slide_boundary_candidates<'a>(
+    node: &LinkedNode<'a>,
+    gap: &Range<usize>,
+    candidates: &mut Vec<LinkedNode<'a>>,
+) {
+    let range = node.range();
+    if range.end <= gap.start || range.start >= gap.end {
+        return;
+    }
+    if gap.start <= range.start
+        && range.end <= gap.end
+        && matches!(node.kind(), SyntaxKind::FuncCall | SyntaxKind::Shorthand)
+    {
+        candidates.push(node.clone());
+    }
+    for child in node.children() {
+        collect_slide_boundary_candidates(&child, gap, candidates);
+    }
 }
 
 fn collect_group_local_document_ranges(
@@ -780,6 +971,10 @@ fn enclosing_range(ranges: &[Range<usize>]) -> Option<Range<usize>> {
 #[cfg(test)]
 #[path = "slides_action_tests.rs"]
 mod action_tests;
+
+#[cfg(test)]
+#[path = "slides_boundary_tests.rs"]
+mod boundary_tests;
 
 #[cfg(test)]
 #[path = "slides_fallback_tests.rs"]

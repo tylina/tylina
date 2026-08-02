@@ -2,7 +2,8 @@
 
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, describe, expect, test } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vitest'
+import type { SourceRange } from '@tylina/document-intelligence'
 
 import { useSlidesModeController } from '../../../src/renderer/src/document/slides-mode'
 import {
@@ -18,6 +19,7 @@ let container: HTMLDivElement | null = null
 
 afterEach(() => {
   act(() => root?.unmount())
+  vi.restoreAllMocks()
   container?.remove()
   root = null
   container = null
@@ -38,23 +40,87 @@ describe('Slides filmstrip subslide badges', () => {
       (badge) => badge.textContent
     )).toEqual(['1/2', '1/2', '2/2'])
   })
+
+  test('places the source caret at the provider-owned slide entry when activated', async () => {
+    const onNavigateToSource = vi.fn()
+    const focusSourceEntry = vi.fn()
+    await renderSidebar([0], 1, { focusSourceEntry, onNavigateToSource })
+
+    await act(async () => {
+      container!.querySelector<HTMLButtonElement>('.slidesSidebarThumbnail')?.click()
+    })
+
+    expect(focusSourceEntry).toHaveBeenCalledWith(0, slideEntryCaret)
+    expect(onNavigateToSource).toHaveBeenCalledWith(slideEntryCaret)
+  })
+
+  test('does not let delayed document feedback steal a manually browsed filmstrip', async () => {
+    const scrollIntoView = vi
+      .spyOn(HTMLElement.prototype, 'scrollIntoView')
+      .mockImplementation(() => undefined)
+    await renderSidebar([0, 0], 1, undefined, 0)
+    scrollIntoView.mockClear()
+
+    await act(async () => {
+      container!.querySelector('.slidesSidebarList')?.dispatchEvent(
+        new Event('scroll', { bubbles: true })
+      )
+      root?.render(
+        <Harness overlayIndices={[0, 0]} subslideCount={1} feedbackPageIndex={1} />
+      )
+    })
+
+    expect(scrollIntoView).not.toHaveBeenCalled()
+    expect(
+      container!.querySelector('.slidesSidebarThumbnail[aria-current="page"]')
+        ?.getAttribute('data-page-index')
+    ).toBe('1')
+  })
 })
 
-async function renderSidebar(overlayIndices: number[], subslideCount: number): Promise<void> {
+const slideEntryCaret: SourceRange = {
+  filePath: '/workspace/main.typ',
+  start: { path: '/workspace/main.typ', line: 2, column: 7, offset: 27 },
+  end: { path: '/workspace/main.typ', line: 2, column: 7, offset: 27 }
+}
+
+async function renderSidebar(
+  overlayIndices: number[],
+  subslideCount: number,
+  navigation?: {
+    focusSourceEntry: (pageIndex: number, range: SourceRange) => void
+    onNavigateToSource: (range: SourceRange) => void
+  },
+  feedbackPageIndex: number | null = null
+): Promise<void> {
   container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
   await act(async () => {
-    root?.render(<Harness overlayIndices={overlayIndices} subslideCount={subslideCount} />)
+    root?.render(
+      <Harness
+        overlayIndices={overlayIndices}
+        subslideCount={subslideCount}
+        sourceNavigation={navigation}
+        feedbackPageIndex={feedbackPageIndex}
+      />
+    )
   })
 }
 
 function Harness({
   overlayIndices,
-  subslideCount
+  subslideCount,
+  sourceNavigation,
+  feedbackPageIndex = null
 }: {
   overlayIndices: number[]
   subslideCount: number
+  sourceNavigation?: {
+    focusSourceEntry: (pageIndex: number, range: SourceRange) => void
+    onNavigateToSource: (range: SourceRange) => void
+  }
+  feedbackPageIndex?: number | null
 }) {
   const pages = overlayIndices.map((_, pageIndex) => ({
     pageIndex,
@@ -65,7 +131,7 @@ function Harness({
   const navigation = useSlidesModeController({
     enabled: true,
     pages,
-    feedbackPageIndex: null
+    feedbackPageIndex
   })
   const model: SlidesSidebarModel = {
     navigation,
@@ -83,10 +149,15 @@ function Harness({
         lastPageIndex: pages.length - 1,
         subslideCount,
         canAddSubslide: false,
+        canDuplicate: false,
+        canDelete: false,
+        canMoveEarlier: false,
+        canMoveLater: false,
         outlineKind: 'slide',
-        title: 'Animated slide'
+        title: 'Animated slide',
+        entryCaret: slideEntryCaret
       }],
-      insertions: ['heading'],
+      insertions: ['subsection'],
       supportsSpeakerNotes: true
     },
     stage: 'ready',
@@ -99,7 +170,15 @@ function Harness({
       rendererAttached: false,
       setDemand: () => undefined,
       attachRenderer: () => undefined
-    }
+    },
+    ...(sourceNavigation
+      ? { focusSourceEntry: sourceNavigation.focusSourceEntry }
+      : {})
   }
-  return <SlidesSidebar model={model} />
+  return (
+    <SlidesSidebar
+      model={model}
+      onNavigateToSource={sourceNavigation?.onNavigateToSource}
+    />
+  )
 }

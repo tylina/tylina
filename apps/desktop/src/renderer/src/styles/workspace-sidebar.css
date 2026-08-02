@@ -136,12 +136,18 @@
 
 .workspaceSidebarToolPanel > header {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 28px;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   padding: 0 3px 0 16px;
   border-bottom: 1px solid var(--tylina-border-subtle);
   font-size: 13px;
   font-weight: 650;
+}
+
+.workspaceSidebarToolHeaderActions {
+  display: flex;
+  align-items: center;
+  gap: 1px;
 }
 
 .workspaceSidebarToolPanel > header button {

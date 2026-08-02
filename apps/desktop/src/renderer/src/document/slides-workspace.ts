@@ -3,7 +3,8 @@ import type {
   SlideConstructorInsertion,
   SlideDeckInspection,
   SlideEditAction,
-  SlideInsertionKind
+  SlideInsertionKind,
+  SourceRange
 } from '@tylina/document-intelligence'
 
 import type { TylinaApi } from '../../../shared/document-intelligence'
@@ -56,6 +57,7 @@ export interface SlidesWorkspaceModel {
     afterLogicalSlideIndex: number | null | undefined
   }
   thumbnails: ReturnType<typeof useSlidesThumbnailPages>
+  focusSourceEntry?(pageIndex: number, range: SourceRange): void
   actions?: SlidesWorkspaceActions
 }
 
@@ -68,18 +70,20 @@ export interface SlidesWorkspaceActions {
     afterLogicalSlideIndex: number | null
   ): void
   addSubslide(logicalSlideIndex: number): void
-  duplicate(logicalSlideIndex: number): void
+  duplicate(logicalSlideIndex: number, focusPageIndex?: number): void
   delete(logicalSlideIndex: number): void
   move(
     logicalSlideIndex: number,
     targetLogicalSlideIndex: number,
-    position: 'before' | 'after'
+    position: 'before' | 'after',
+    focusPageIndex?: number
   ): void
   setSpeakerNote(pageIndex: number, source: string): Promise<boolean>
 }
 
 export function useSlidesWorkspace({
   enabled,
+  navigationEnabled = enabled,
   documentIntelligence,
   externalEditPageFocus = null,
   feedbackPageIndex,
@@ -88,6 +92,7 @@ export function useSlidesWorkspace({
   state
 }: {
   enabled: boolean
+  navigationEnabled?: boolean
   documentIntelligence: Pick<
     TylinaApi['documentIntelligence'],
     | 'discoverSlideConstructors'
@@ -115,7 +120,7 @@ export function useSlidesWorkspace({
     selectedRange.end.offset === structuralPageFocus.selectionEndOffset
   )
   const navigation = useSlidesModeController({
-    enabled: enabled && state.preview.kind === 'typst',
+    enabled: navigationEnabled && state.preview.kind === 'typst',
     pages: state.preview.svgPages,
     feedbackPageIndex: structuralFocusOwnsFeedback ? null : feedbackPageIndex,
     pageFocusRequest:
@@ -147,6 +152,7 @@ export function useSlidesWorkspace({
   const inspectionRef = useRef<SlideDeckInspection | null>(null)
   const inspectionRevisionRef = useRef<number | null>(null)
   const navigationPageIndexRef = useRef<number | undefined>(undefined)
+  const sourceEntryFocusRequestRef = useRef(0)
   stateRef.current = state
   inspectionRef.current = inspection
   navigationPageIndexRef.current = navigation.currentPage?.pageIndex
@@ -187,10 +193,13 @@ export function useSlidesWorkspace({
   }, [documentIdentity, state.workspace.sourceRevision])
 
   useEffect(() => {
+    const hasCanonicalInspection = Boolean(
+      inspectionRef.current && inspectionRevisionRef.current === canonicalRevision
+    )
+    if (hasCanonicalInspection) return
     const requestId = ++requestRef.current
     if (!canInspect || !documentIntelligence) {
       if (enabled && inspectionRef.current) {
-        inspectionRevisionRef.current = null
         setStage('loading')
       }
       return
@@ -223,10 +232,33 @@ export function useSlidesWorkspace({
     enabled,
     state.workspace.mainFilePath,
     state.workspace,
-    successfulRevision,
   ])
 
-  const applyAction = useCallback(async (action: SlideEditAction): Promise<boolean> => {
+  const focusSourceEntry = useCallback((pageIndex: number, range: SourceRange): void => {
+    const captured = stateRef.current
+    if (
+      range.filePath !== captured.workspace.mainFilePath ||
+      inspectionRevisionRef.current !== captured.workspace.sourceRevision
+    ) return
+    sourceEntryFocusRequestRef.current += 1
+    setStructuralPageFocus({
+      key: [
+        range.filePath,
+        captured.workspace.sourceRevision,
+        'entry',
+        sourceEntryFocusRequestRef.current
+      ].join(':'),
+      pageIndex,
+      sourceRevision: captured.workspace.sourceRevision,
+      selectionStartOffset: range.start.offset,
+      selectionEndOffset: range.end.offset
+    })
+  }, [])
+
+  const applyAction = useCallback(async (
+    action: SlideEditAction,
+    focusPageIndex?: number
+  ): Promise<boolean> => {
     if (!documentIntelligence || !sourceCommands || actionBusyRef.current) return false
     const captured = stateRef.current
     const filePath = captured.workspace.mainFilePath
@@ -237,7 +269,7 @@ export function useSlidesWorkspace({
     const beforeInspection = inspectionRevisionRef.current === sourceRevision
       ? inspectionRef.current
       : null
-    const currentPageIndex = navigationPageIndexRef.current
+    const currentPageIndex = focusPageIndex ?? navigationPageIndexRef.current
     const actionRequest = ++actionRequestRef.current
     actionBusyRef.current = true
     setBusy(true)
@@ -474,19 +506,24 @@ export function useSlidesWorkspace({
       addSubslide: (logicalSlideIndex) => {
         void applyAction({ kind: 'insertSubslide', logicalSlideIndex })
       },
-      duplicate: (logicalSlideIndex) => {
-        void applyAction({ kind: 'duplicate', logicalSlideIndex })
+      duplicate: (logicalSlideIndex, focusPageIndex) => {
+        void applyAction({ kind: 'duplicate', logicalSlideIndex }, focusPageIndex)
       },
       delete: (logicalSlideIndex) => {
         void applyAction({ kind: 'delete', logicalSlideIndex })
       },
-      move: (logicalSlideIndex, targetLogicalSlideIndex, position) => {
+      move: (
+        logicalSlideIndex,
+        targetLogicalSlideIndex,
+        position,
+        focusPageIndex
+      ) => {
         void applyAction({
           kind: 'move',
           logicalSlideIndex,
           targetLogicalSlideIndex,
           position
-        })
+        }, focusPageIndex)
       },
       setSpeakerNote: (pageIndex, source) => applyAction({
         kind: 'setSpeakerNote',
@@ -504,6 +541,7 @@ export function useSlidesWorkspace({
     busy,
     constructors,
     thumbnails,
+    focusSourceEntry,
     ...(actions ? { actions } : {})
   }
 }

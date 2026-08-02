@@ -4,10 +4,11 @@ use typst::syntax::{LinkedNode, Source, SyntaxKind, ast, ast::AstNode};
 
 use crate::{
     SourceCommandEdit, SourceCommandPlan, SourceMappingError,
-    document::source_without_attached_label_definitions,
+    document::{attached_label_definitions_source, source_without_attached_label_definitions},
 };
 
 use super::constructors::validate_slide_constructor_insertion;
+use super::source_slots::{NativeSlideSlot, NativeSlideSlotKind, native_slide_slots};
 use super::{
     SlideConstructorInsertion, SlideDeckInspection, SlideDeckKind, SlideInsertionKind,
     SlideLogicalInspection, SlideMovePosition, SlideOutlineKind,
@@ -19,6 +20,69 @@ const SUBSLIDE_PLACEHOLDER: &str = "Write here";
 enum SubslideInsertionTarget {
     ContentBlock { offset: usize, empty: bool },
     HeadingOwner { offset: usize },
+}
+
+pub(super) struct SlideEditCapabilities {
+    pub(super) can_add_subslide: bool,
+    pub(super) can_duplicate: bool,
+    pub(super) can_delete: bool,
+    pub(super) can_move_earlier: bool,
+    pub(super) can_move_later: bool,
+}
+
+pub(super) fn slide_edit_capabilities(
+    source: &str,
+    inspection: &SlideDeckInspection,
+) -> Result<Vec<SlideEditCapabilities>, SourceMappingError> {
+    let slots = native_slide_slots(source, inspection)?;
+    (0..inspection.logical_slides.len())
+        .map(|index| {
+            Ok(SlideEditCapabilities {
+                can_add_subslide: can_add_subslide(source, inspection, index),
+                can_duplicate: prepare_slide_duplicate(source, inspection, index)
+                    .is_ok_and(|plan| plan.is_some()),
+                can_delete: prepare_slide_delete(source, inspection, index)
+                    .is_ok_and(|plan| plan.is_some()),
+                can_move_earlier: index > 0
+                    && slide_move_is_available(
+                        source,
+                        inspection,
+                        &slots,
+                        index,
+                        index - 1,
+                        SlideMovePosition::Before,
+                    ),
+                can_move_later: index + 1 < inspection.logical_slides.len()
+                    && slide_move_is_available(
+                        source,
+                        inspection,
+                        &slots,
+                        index,
+                        index + 1,
+                        SlideMovePosition::After,
+                    ),
+            })
+        })
+        .collect()
+}
+
+fn slide_move_is_available(
+    source: &str,
+    inspection: &SlideDeckInspection,
+    slots: &[Option<NativeSlideSlot>],
+    logical_slide_index: usize,
+    target_logical_slide_index: usize,
+    position: SlideMovePosition,
+) -> bool {
+    prepare_slide_move_with_slots(
+        source,
+        inspection,
+        slots,
+        logical_slide_index,
+        target_logical_slide_index,
+        position,
+    )
+    .is_ok_and(|plan| plan.is_some())
 }
 
 pub(super) fn prepare_slide_insertion(
@@ -131,6 +195,14 @@ fn subslide_insertion_target(
     let root = LinkedNode::new(parsed.root());
     if let Some(target) = top_level_slide_call_content_target(&root, slide, &owner) {
         return Some(target);
+    }
+    if native_slide_slots(source, inspection)
+        .ok()?
+        .get(logical_slide_index)
+        .and_then(Option::as_ref)
+        .is_some_and(|slot| slot.kind == NativeSlideSlotKind::Continuation)
+    {
+        return Some(SubslideInsertionTarget::HeadingOwner { offset: owner.end });
     }
     native_heading_slide_target(&root, slide, &owner)
 }
@@ -317,6 +389,7 @@ pub(super) fn prepare_slide_duplicate(
 }
 
 pub(super) fn prepare_slide_delete(
+    source: &str,
     inspection: &SlideDeckInspection,
     logical_slide_index: usize,
 ) -> Result<Option<SourceCommandPlan>, SourceMappingError> {
@@ -327,15 +400,64 @@ pub(super) fn prepare_slide_delete(
     else {
         return Ok(None);
     };
+    let slots = native_slide_slots(source, inspection)?;
+    if let Some(slot) = slots
+        .get(logical_slide_index)
+        .and_then(Option::as_ref)
+        .filter(|slot| slot.kind == NativeSlideSlotKind::Heading)
+        .filter(|_| {
+            inspection.logical_slides[logical_slide_index].outline_kind == SlideOutlineKind::Slide
+        })
+        && let Some(next) = slots
+            .get(logical_slide_index + 1)
+            .and_then(Option::as_ref)
+            .filter(|slot| slot.kind == NativeSlideSlotKind::Continuation)
+    {
+        let deleted_range = slot.payload.start..next.payload.start;
+        let parsed = Source::detached(source);
+        let replacement = slide_deletion_replacement(source, &parsed, &deleted_range)?;
+        return Ok(Some(SourceCommandPlan {
+            edits: vec![SourceCommandEdit {
+                start_offset: deleted_range.start,
+                end_offset: deleted_range.end,
+                replacement: replacement.clone(),
+            }],
+            selection_start_offset: slot.payload.start,
+            selection_end_offset: slot.payload.start + replacement.len(),
+        }));
+    }
+    let deleted_range = range.start.offset..range.end.offset;
+    let parsed = Source::detached(source);
+    let replacement = slide_deletion_replacement(source, &parsed, &deleted_range)?;
     Ok(Some(SourceCommandPlan {
         edits: vec![SourceCommandEdit {
-            start_offset: range.start.offset,
-            end_offset: range.end.offset,
-            replacement: String::new(),
+            start_offset: deleted_range.start,
+            end_offset: deleted_range.end,
+            replacement: replacement.clone(),
         }],
         selection_start_offset: range.start.offset,
-        selection_end_offset: range.start.offset,
+        selection_end_offset: range.start.offset + replacement.len(),
     }))
+}
+
+fn slide_deletion_replacement(
+    source: &str,
+    parsed: &Source,
+    deleted_range: &Range<usize>,
+) -> Result<String, SourceMappingError> {
+    let mut replacement = attached_label_definitions_source(parsed, deleted_range)?;
+    let right = source
+        .get(deleted_range.end..)
+        .ok_or_else(|| SourceMappingError::new("slide deletion range is invalid"))?;
+    let left = if replacement.is_empty() {
+        source
+            .get(..deleted_range.start)
+            .ok_or_else(|| SourceMappingError::new("slide deletion range is invalid"))?
+    } else {
+        &replacement
+    };
+    replacement.push_str(source_boundary_separator(left, right));
+    Ok(replacement)
 }
 
 pub(super) fn prepare_slide_move(
@@ -345,11 +467,45 @@ pub(super) fn prepare_slide_move(
     target_logical_slide_index: usize,
     position: SlideMovePosition,
 ) -> Result<Option<SourceCommandPlan>, SourceMappingError> {
+    let slots = native_slide_slots(source, inspection)?;
+    prepare_slide_move_with_slots(
+        source,
+        inspection,
+        &slots,
+        logical_slide_index,
+        target_logical_slide_index,
+        position,
+    )
+}
+
+fn prepare_slide_move_with_slots(
+    source: &str,
+    inspection: &SlideDeckInspection,
+    slots: &[Option<NativeSlideSlot>],
+    logical_slide_index: usize,
+    target_logical_slide_index: usize,
+    position: SlideMovePosition,
+) -> Result<Option<SourceCommandPlan>, SourceMappingError> {
     if logical_slide_index == target_logical_slide_index {
         return Ok(None);
     }
     if logical_slide_index >= inspection.logical_slides.len()
         || target_logical_slide_index >= inspection.logical_slides.len()
+    {
+        return Ok(None);
+    }
+    let moved_family = native_slot_family_bounds(slots, logical_slide_index);
+    let target_family = native_slot_family_bounds(slots, target_logical_slide_index);
+    if moved_family != target_family
+        && native_move_crosses_structural_anchor(
+            inspection,
+            slots,
+            logical_slide_index,
+            target_logical_slide_index,
+            position,
+            moved_family,
+            target_family,
+        )
     {
         return Ok(None);
     }
@@ -381,6 +537,20 @@ pub(super) fn prepare_slide_move(
         .enumerate()
         .rposition(|(expected, actual)| expected != *actual)
         .unwrap_or(changed_start);
+    if let (Some((moved_family_start, moved_family_end)), Some(target_family)) =
+        (moved_family, target_family)
+        && target_family == (moved_family_start, moved_family_end)
+        && moved_family_start <= changed_start
+        && changed_end <= moved_family_end
+    {
+        return prepare_native_slot_move(
+            source,
+            slots,
+            &order,
+            logical_slide_index,
+            changed_start..changed_end + 1,
+        );
+    }
     let affected = inspection.logical_slides[changed_start..=changed_end]
         .iter()
         .map(|slide| slide.range.as_ref())
@@ -428,6 +598,117 @@ pub(super) fn prepare_slide_move(
     }
     let moved_selection = moved_selection
         .ok_or_else(|| SourceMappingError::new("moved logical slide was not retained"))?;
+    Ok(Some(SourceCommandPlan {
+        edits: vec![SourceCommandEdit {
+            start_offset: edit_start,
+            end_offset: edit_end,
+            replacement,
+        }],
+        selection_start_offset: moved_selection.start,
+        selection_end_offset: moved_selection.end,
+    }))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn native_move_crosses_structural_anchor(
+    inspection: &SlideDeckInspection,
+    slots: &[Option<NativeSlideSlot>],
+    moved_index: usize,
+    target_index: usize,
+    position: SlideMovePosition,
+    moved_family: Option<(usize, usize)>,
+    target_family: Option<(usize, usize)>,
+) -> bool {
+    if inspection.logical_slides[moved_index].outline_kind == SlideOutlineKind::Section
+        || inspection.logical_slides[target_index].outline_kind == SlideOutlineKind::Section
+    {
+        return true;
+    }
+    if slots
+        .get(moved_index)
+        .and_then(Option::as_ref)
+        .is_some_and(|slot| slot.kind == NativeSlideSlotKind::Continuation)
+        || slots
+            .get(target_index)
+            .and_then(Option::as_ref)
+            .is_some_and(|slot| slot.kind == NativeSlideSlotKind::Continuation)
+    {
+        return true;
+    }
+    if moved_family.is_some_and(|(start, end)| moved_index == start && start < end) {
+        return true;
+    }
+    target_family.is_some_and(|(start, end)| {
+        target_index == start && start < end && position == SlideMovePosition::After
+    })
+}
+
+fn native_slot_family_bounds(
+    slots: &[Option<NativeSlideSlot>],
+    logical_slide_index: usize,
+) -> Option<(usize, usize)> {
+    let mut start = logical_slide_index;
+    while slots.get(start).and_then(Option::as_ref)?.kind == NativeSlideSlotKind::Continuation {
+        start = start.checked_sub(1)?;
+    }
+    if slots.get(start).and_then(Option::as_ref)?.kind != NativeSlideSlotKind::Heading {
+        return None;
+    }
+    let mut end = start;
+    while slots
+        .get(end + 1)
+        .and_then(Option::as_ref)
+        .is_some_and(|slot| slot.kind == NativeSlideSlotKind::Continuation)
+    {
+        end += 1;
+    }
+    (logical_slide_index <= end).then_some((start, end))
+}
+
+fn prepare_native_slot_move(
+    source: &str,
+    slots: &[Option<NativeSlideSlot>],
+    order: &[usize],
+    moved_logical_slide_index: usize,
+    changed: Range<usize>,
+) -> Result<Option<SourceCommandPlan>, SourceMappingError> {
+    let affected = slots[changed.clone()]
+        .iter()
+        .map(Option::as_ref)
+        .collect::<Option<Vec<_>>>();
+    let Some(affected) = affected else {
+        return Ok(None);
+    };
+    if affected
+        .windows(2)
+        .any(|pair| pair[0].owner.end != pair[1].owner.start)
+    {
+        return Ok(None);
+    }
+    let edit_start = affected[0].owner.start;
+    let edit_end = affected.last().expect("non-empty slots").owner.end;
+    let mut replacement = String::new();
+    let mut moved_selection = None;
+    for (destination_index, original_index) in order[changed.clone()].iter().copied().enumerate() {
+        let destination = affected[destination_index];
+        let Some(original) = slots.get(original_index).and_then(Option::as_ref) else {
+            return Ok(None);
+        };
+        let prefix = source
+            .get(destination.prefix.clone())
+            .ok_or_else(|| SourceMappingError::new("native slide prefix range is invalid"))?;
+        let payload = source
+            .get(original.payload.clone())
+            .ok_or_else(|| SourceMappingError::new("native slide payload range is invalid"))?;
+        replacement.push_str(prefix);
+        let payload_start = edit_start + replacement.len();
+        replacement.push_str(payload);
+        if original_index == moved_logical_slide_index {
+            moved_selection = Some(payload_start..payload_start + payload.len());
+        }
+    }
+    let moved_selection = moved_selection
+        .ok_or_else(|| SourceMappingError::new("moved native slide payload was not retained"))?;
     Ok(Some(SourceCommandPlan {
         edits: vec![SourceCommandEdit {
             start_offset: edit_start,
@@ -543,7 +824,8 @@ fn leading_newline_count(value: &str) -> usize {
 fn slide_insertion_template(kind: SlideInsertionKind) -> (&'static str, Range<usize>) {
     match kind {
         SlideInsertionKind::Section => ("= Section", 2..9),
-        SlideInsertionKind::Heading => ("== Slide title\n\nWrite here", 3..14),
-        SlideInsertionKind::Slide => ("#slide[\n  Write here\n]", 10..20),
+        SlideInsertionKind::Subsection => ("== Subsection\n\nSlide content", 3..13),
+        SlideInsertionKind::DividedSlide => ("---\n\nSlide content", 5..18),
+        SlideInsertionKind::Slide => ("#slide[\n  Slide content\n]", 10..23),
     }
 }

@@ -110,7 +110,18 @@ async function verifyPointerDragReorderAndUndo(client, direction) {
       const source = document.querySelector(
         '.slidesSidebarThumbnail[data-page-index="${dragTarget.activePageIndex}"]'
       )
-      const destination = distinct[${direction === 'down' ? 1 : 0}]
+      const destinationOwner = distinct[${direction === 'down' ? 1 : 0}]
+      const destinationGroup = destinationOwner instanceof HTMLElement
+        ? [...document.querySelectorAll(
+            '.slidesSidebarThumbnail[data-movable="true"]'
+          )].filter((thumbnail) =>
+            thumbnail.dataset.logicalSlideIndex ===
+              destinationOwner.dataset.logicalSlideIndex
+          )
+        : []
+      const destination = ${direction === 'down'
+        ? 'destinationGroup[0]'
+        : 'destinationGroup.at(-1)'}
       const list = document.querySelector('.slidesSidebarList')
       if (
         !(source instanceof HTMLElement) || !(destination instanceof HTMLElement) ||
@@ -405,7 +416,7 @@ export async function focusDocumentHistoryOwner(client) {
   )
 }
 
-function waitForSlideOrder(
+async function waitForSlideOrder(
   client,
   {
     revision,
@@ -416,7 +427,8 @@ function waitForSlideOrder(
     description
   }
 ) {
-  return waitForCdpValue(
+  try {
+    return await waitForCdpValue(
     client,
     `(() => {
       const detail = window.__tylinaBenchmark.events.at(-1)?.detail
@@ -456,6 +468,65 @@ function waitForSlideOrder(
         titles[1] === ${JSON.stringify(secondTitle)} &&
         currentIdentityMatches
     })()`,
-    { timeoutMs: 20_000, description }
-  )
+      { timeoutMs: 20_000, description }
+    )
+  } catch (error) {
+    const diagnostic = await evaluateCdp(client, `(() => {
+      const detail = window.__tylinaBenchmark.events.at(-1)?.detail
+      const thumbnails = [...document.querySelectorAll(
+        '.slidesSidebarThumbnail[data-logical-slide-index]'
+      )]
+      const distinct = thumbnails.filter((thumbnail, index) =>
+        thumbnails.findIndex((candidate) =>
+          candidate.dataset.logicalSlideIndex === thumbnail.dataset.logicalSlideIndex
+        ) === index
+      )
+      const active = document.querySelector(
+        '.slidesSidebarThumbnail[aria-current="page"]'
+      )
+      const activeGroup = active instanceof HTMLElement
+        ? thumbnails.filter((thumbnail) =>
+            thumbnail.dataset.logicalSlideIndex === active.dataset.logicalSlideIndex
+          )
+        : []
+      return {
+        revision: detail?.sourceRevision ?? null,
+        compileStatus: detail?.compileStatus ?? null,
+        titles: distinct.slice(0, 5).map((thumbnail) => ({
+          title: thumbnail.querySelector('.slidesSidebarThumbnailTitle')
+            ?.textContent?.trim() ?? '',
+          logicalSlideIndex: thumbnail.dataset.logicalSlideIndex,
+          movable: thumbnail.dataset.movable
+        })),
+        activeTitle: active?.querySelector('.slidesSidebarThumbnailTitle')
+          ?.textContent?.trim() ?? null,
+        activeLogicalSlideIndex: active instanceof HTMLElement
+          ? active.dataset.logicalSlideIndex
+          : null,
+        activePhysicalOrdinal: active instanceof HTMLElement
+          ? activeGroup.indexOf(active)
+          : null,
+        selectedRange: detail?.selectedSourceRange
+          ? [
+              detail.selectedSourceRange.start.offset,
+              detail.selectedSourceRange.end.offset
+            ]
+          : null,
+        recentSelections: window.__tylinaBenchmark.events.slice(-8).map(({ detail }) => ({
+          revision: detail.sourceRevision,
+          previewRevision: detail.previewSourceRevision,
+          range: detail.selectedSourceRange
+            ? [
+                detail.selectedSourceRange.start.offset,
+                detail.selectedSourceRange.end.offset
+              ]
+            : null
+        }))
+      }
+    })()`)
+    throw new Error(
+      `${error instanceof Error ? error.message : String(error)}; ` +
+      `filmstrip=${JSON.stringify(diagnostic)}`
+    )
+  }
 }
