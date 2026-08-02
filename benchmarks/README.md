@@ -88,7 +88,8 @@ state, rather than treating a DOM mutation as proof that an edit succeeded.
   the focused Lens is a valid terminal handoff;
 - the Touying Slides smoke opens the real thumbnail context menu and also drives Chromium's
   native drag pipeline. Both paths move one provider-owned logical slide, wait for canonical
-  compile and thumbnail-order convergence, then Undo to the original source-backed order;
+  compile and thumbnail-order convergence, retain the active physical ordinal inside an animated
+  or overflow group, then Undo to the original source-backed order;
 - the same smoke opens the new-slide menu synchronously, waits for a document-defined
   custom constructor to pass LSP discovery and real compile probing, inserts one physical
   page, then uses Undo and requires the original page count to return;
@@ -97,6 +98,10 @@ state, rather than treating a DOM mutation as proof that an edit succeeded.
   point, and the smoke rejects extra requests across both paths;
 - the smoke scrolls between independently rasterized physical pages, requires visible thumbnails
   to decode, records scroll-end readiness, and checks per-page dimensions and discrete PPI metadata;
+- when a provider-owned animated logical slide has one speaker note, the real-window smoke visits
+  every physical page in the group and requires the same editable or read-only note on each page;
+- the external-edit smoke enters Slides Mode and requires successive source-backed reveal ranges
+  to visit distinct physical pages instead of leaving the viewport on the original slide;
 - the Touying Electron suite records renderer heap and process-tree RSS before Slides Mode,
   after opening, after structure actions, and after each of three settled open/exit cycles.
   Forced-GC checkpoints distinguish bounded thumbnail/LSP initialization from monotonic retention;

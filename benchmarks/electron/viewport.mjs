@@ -6,6 +6,7 @@ import {
   focusDocumentHistoryOwner,
   verifySlideReorderAndUndo
 } from './slides-reorder-interactions.mjs'
+import { verifySlidesWorkspace } from './slides-workspace-interactions.mjs'
 import { dispatchKey } from './source-interactions.mjs'
 
 export async function measureMultiPageViewport(
@@ -164,7 +165,10 @@ export async function measureSlidesMode(
     `document.querySelector('.documentSurface')?.dataset.slidesMode === 'true'`,
     { timeoutMs: 3_000, description: 'Slides Mode to open' }
   )
-  await verifySlidesWorkspace(client, { fixtureId, pageCount })
+  const workspaceVerification = await verifySlidesWorkspace(client, {
+    fixtureId,
+    pageCount
+  })
   const currentPageVisible = await evaluateCdp(client, `(() => {
     const surface = document.querySelector('.documentSurface')
     const pageIndex = surface?.dataset.slidesPageIndex
@@ -209,6 +213,7 @@ export async function measureSlidesMode(
     slidesModeOpenMs: openedAt - startedAt,
     slidesModeMemoryCycles: slidesMemoryCycleCount,
     slidesModePageVisible: currentPageVisible,
+    ...workspaceVerification,
     ...customConstructor,
     ...arrowNavigation
   }
@@ -481,146 +486,6 @@ async function verifyCustomSlideConstructorAndUndo(
     slidesCustomConstructorDiscoveryMs: readyAt - startedAt,
     slidesCustomConstructorRoundTrip: true
   }
-}
-
-async function verifySlidesWorkspace(client, { fixtureId, pageCount }) {
-  const initial = await waitForCdpValue(
-    client,
-    `(() => {
-      const surface = document.querySelector('.documentSurface')
-      const sidebar = document.querySelector('[data-testid="slides-sidebar"]')
-      const outline = document.querySelector(
-        '.workspaceSidebarToolContent[data-tool="outline"][data-slides-mode="true"]'
-      )
-      const primarySidebarView = document.querySelector(
-        '.workspaceSidebarBody'
-      )?.dataset.sidebarView
-      const thumbnails = [...document.querySelectorAll(
-        '.slidesSidebarThumbnail[data-page-index]'
-      )]
-      const currentPageIndex = surface?.dataset.slidesPageIndex
-      const active = thumbnails.find(
-        (thumbnail) => thumbnail.getAttribute('aria-current') === 'page'
-      )
-      if (
-        !(sidebar instanceof HTMLElement) ||
-        !(outline instanceof HTMLElement) ||
-        !outline.contains(sidebar) ||
-        !['workspaces', 'files'].includes(primarySidebarView) ||
-        thumbnails.length !== ${pageCount} ||
-        !currentPageIndex ||
-        active?.dataset.pageIndex !== currentPageIndex
-      ) return null
-      return {
-        currentPageIndex,
-        pageIndices: thumbnails.map((thumbnail) => thumbnail.dataset.pageIndex)
-      }
-    })()`,
-    {
-      timeoutMs: 5_000,
-      description: 'Slides thumbnail workspace to match the active page'
-    }
-  )
-
-  await waitForCdpValue(
-    client,
-    `(() => {
-      const sidebar = document.querySelector('[data-testid="slides-sidebar"]')
-      const active = document.querySelector(
-        '.slidesSidebarThumbnail[aria-current="page"]'
-      )
-      const image = active?.querySelector('.slidesSidebarPageFrame img')
-      const addSlot = document.querySelector(
-        '.slidesSidebarList > .slidesSidebarAddSlot:last-child'
-      )
-      if (sidebar?.getAttribute('data-thumbnail-error')) {
-        throw new Error(
-          'Slides thumbnail failed: ' + sidebar.getAttribute('data-thumbnail-error')
-        )
-      }
-      return sidebar?.getAttribute('data-thumbnail-ready') === 'true' &&
-        image instanceof HTMLImageElement && image.src.length > 0 &&
-        addSlot instanceof HTMLElement
-    })()`,
-    { timeoutMs: 10_000, description: 'published per-page thumbnail and end add slot' }
-  )
-  await waitForCdpValue(
-    client,
-    `(() => {
-      const image = document.querySelector(
-        '.slidesSidebarThumbnail[aria-current="page"] .slidesSidebarPageFrame img'
-      )
-      return image instanceof HTMLImageElement && image.complete &&
-        image.naturalWidth > 0 && image.naturalHeight > 0
-    })()`,
-    { timeoutMs: 10_000, description: 'decoded per-page thumbnail pixels' }
-  )
-
-  if (fixtureId === 'touying') {
-    await waitForCdpValue(
-      client,
-      `(() => {
-        const notes = document.querySelector(
-          '[data-testid="slides-speaker-notes"]'
-        )
-        const add = document.querySelector('.slidesSidebarAdd')
-        const addNote = document.querySelector(
-          '.slidesModeControls [data-action="add-speaker-note"]'
-        )
-        const toggleNotes = document.querySelector(
-          '.slidesModeControls [data-action="toggle-speaker-notes"]'
-        )
-        return notes === null &&
-          add instanceof HTMLButtonElement && !add.disabled &&
-          addNote instanceof HTMLButtonElement && !addNote.disabled &&
-          toggleNotes instanceof HTMLButtonElement &&
-          toggleNotes.getAttribute('aria-pressed') === 'true'
-      })()`,
-      {
-        timeoutMs: 10_000,
-        description: 'Touying slide and bottom speaker-note actions to become available'
-      }
-    )
-  }
-
-  const targetPageIndex = initial.pageIndices.find(
-    (pageIndex) => pageIndex !== initial.currentPageIndex
-  )
-  if (!targetPageIndex) return
-  await evaluateCdp(client, `(() => {
-    const target = [...document.querySelectorAll(
-      '.slidesSidebarThumbnail[data-page-index]'
-    )].find((thumbnail) =>
-      thumbnail.dataset.pageIndex === ${JSON.stringify(targetPageIndex)}
-    )
-    if (!(target instanceof HTMLButtonElement)) {
-      throw new Error('Missing target Slides thumbnail')
-    }
-    target.click()
-  })()`)
-  await waitForCdpValue(
-    client,
-    `document.querySelector('.documentSurface')?.dataset.slidesPageIndex === ` +
-      `${JSON.stringify(targetPageIndex)}`,
-    { timeoutMs: 3_000, description: 'thumbnail click to switch the main slide' }
-  )
-  await evaluateCdp(client, `(() => {
-    const target = [...document.querySelectorAll(
-      '.slidesSidebarThumbnail[data-page-index]'
-    )].find((thumbnail) =>
-      thumbnail.dataset.pageIndex === ${JSON.stringify(initial.currentPageIndex)}
-    )
-    if (!(target instanceof HTMLButtonElement)) {
-      throw new Error('Missing original Slides thumbnail')
-    }
-    target.click()
-  })()`)
-  await waitForCdpValue(
-    client,
-    `document.querySelector('.documentSurface')?.dataset.slidesPageIndex === ` +
-      `${JSON.stringify(initial.currentPageIndex)}`,
-    { timeoutMs: 3_000, description: 'thumbnail click to restore the active slide' }
-  )
 }
 
 async function verifyContextInsertMenuAnchor(client) {

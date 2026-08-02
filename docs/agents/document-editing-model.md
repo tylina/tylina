@@ -1280,6 +1280,8 @@ Touying logical slide 以编译产物中的 `touying-new-slide` 边界分组；
 Polylux 优先使用 PDFPC logical-slide metadata。
 PDFPC `Overlay` 或 Touying subslide metadata 决定动画步骤；同一步自然溢出的后续 physical pages
 继承最近的 compiled overlay identity，不能因页数增加而伪造 subslide。
+renderer 为同一 overlay 内的多张 physical pages 计算独立 natural-overflow 序号，
+只用于 filmstrip 提示，不参与 logical slide 或 subslide identity。
 PDFPC 缺失或不完整时不得报错：provider 按现有 compiled marker 降级；
 完全无 deck metadata 时仍可按 physical page 浏览，降级结果不能获得未经证明的结构动作。
 标题和 source owner 来自真实 Heading 元素与 provider coverage。
@@ -1293,6 +1295,8 @@ custom constructor 的产品发现范围只包括 callee 名称以 `slide` 结�
 任何 probe 都必须再由私有 Tinymist session 真实编译。
 只有插入后恰好多出一个 logical slide，且原有 logical slide 的 role、title、subslide 与 notes
 语义保持不变时，候选才进入菜单。
+若同一 callee 的零参数与 content-body probe 都成立，content body 还必须有新增页内的真实 rendered
+mapping 才能优先；ignored placeholder 不能仅凭编译成功成为插入形式。
 新增 logical slide 可以包含任意数量的 subslides 与自然溢出 physical pages；
 构造器证明不能要求“只新增一张物理页”，也不能比较无关的 physical page count。
 候选按批次探测；编译诊断精确剔除其 source range 内的失败候选，
@@ -1313,6 +1317,9 @@ Slides inspection 就绪后立即预取 deck 末尾 insertion point 的 discover
 验证失败时 canonical source、history 与 last-successful preview 都不改变。
 重排移动完整 logical-slide owner，包括唯一归属的 speaker note，
 并保留 owner 之间的原始源码间隙；
+renderer 在候选 inspection 中按 logical identity 重定位操作前 active physical page，
+并保留其组内物理页序号；
+这个结构操作意图优先于同一 Heading 映射到 outline 页的歧义反馈。
 一次只允许一个 slide structure action 在途，
 成功后作为一次 canonical history edit，可由 Undo 恢复。
 复制作用于完整 logical-slide owner，必须保留该页全部 subslides、自然溢出页语义与 notes；
@@ -1326,6 +1333,8 @@ Touying 与 Polylux adapter 分别生成其原生 reveal boundary，renderer 编
 speaker note 的显示文本来自 PDFPC metadata；
 可编辑 source range 只能来自唯一的 AST/provider owner，
 不能用 note 文本、`speaker-note` 名称或 bracket scan 回找。
+同一 logical slide 只有一个 metadata note 和唯一 editable owner 时，provider 把它投影到该组全部
+subslides 与 natural-overflow pages；任一物理页保存时仍只修改这一份 source owner。
 多 note 或其它歧义结构只读，并继续通过 Lens/Split 可达。
 当前页没有 note 时不挂载空白 note panel；底部控制条拥有独立的 create 与 visibility toggle。
 create 只在 provider 已证明当前 logical slide owner 时可用，并作为 compile-validated source plan 提交。

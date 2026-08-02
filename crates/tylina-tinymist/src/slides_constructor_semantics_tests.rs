@@ -57,10 +57,10 @@ fn requires_a_slide_suffix_and_a_compiled_slide_effect_for_custom_constructors()
     assert_eq!(constructors.len(), 1, "{constructors:#?}");
     let constructor = &constructors[0];
     assert_eq!(constructor.label, "canvas-slide");
-    assert_eq!(constructor.source, "#canvas-slide[Write here]");
+    assert_eq!(constructor.source, "#canvas-slide[Slide content]");
     assert_eq!(
         &constructor.source[constructor.selection_start_offset..constructor.selection_end_offset],
-        "Write here"
+        "Slide content"
     );
 
     let snapshot = compile(source);
@@ -79,7 +79,7 @@ fn requires_a_slide_suffix_and_a_compiled_slide_effect_for_custom_constructors()
         .expect("validated custom constructor insertion");
     let edited_source = apply_plan(source, &plan);
     assert!(
-        edited_source.contains("#canvas-slide[Write here]\n\n#frame([== Later slide]"),
+        edited_source.contains("#canvas-slide[Slide content]\n\n#frame([== Later slide]"),
         "{edited_source}"
     );
     let after = compile(&edited_source)

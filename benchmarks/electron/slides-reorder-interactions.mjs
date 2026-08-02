@@ -3,7 +3,11 @@ import { dispatchKey } from './source-interactions.mjs'
 
 export async function verifySlideReorderAndUndo(client) {
   const target = await readReorderTarget(client)
-  const initial = await readVisibleThumbnailCenter(client, target.logicalSlideIndex)
+  const initial = await readVisibleThumbnailCenter(
+    client,
+    target.logicalSlideIndex,
+    target.activePageIndex
+  )
   await dispatchContextMenu(client, initial)
   const moveButton = await waitForCdpValue(
     client,
@@ -25,6 +29,8 @@ export async function verifySlideReorderAndUndo(client) {
     revision: target.baseRevision + 1,
     firstTitle: target.secondTitle,
     secondTitle: target.firstTitle,
+    activeTitle: target.firstTitle,
+    activePhysicalOrdinal: target.activePhysicalOrdinal,
     description: 'slide context-menu reorder to compile and update thumbnails'
   })
   await undoSlideEdit(client)
@@ -41,7 +47,7 @@ export async function verifySlideReorderAndUndo(client) {
 
 async function verifyPointerDragReorderAndUndo(client, direction) {
   const target = await readReorderTarget(client)
-  const points = await waitForCdpValue(
+  const dragTarget = await waitForCdpValue(
     client,
     `(() => {
       const thumbnails = [...document.querySelectorAll(
@@ -51,12 +57,69 @@ async function verifyPointerDragReorderAndUndo(client, direction) {
           candidate.dataset.logicalSlideIndex === thumbnail.dataset.logicalSlideIndex
         ) === index
       )
-      const source = thumbnails[${direction === 'down' ? 0 : 1}]
+      const sourceOwner = thumbnails[${direction === 'down' ? 0 : 1}]
       const destination = thumbnails[${direction === 'down' ? 1 : 0}]
-      if (!(source instanceof HTMLElement) || !(destination instanceof HTMLElement)) return null
+      if (!(sourceOwner instanceof HTMLElement) || !(destination instanceof HTMLElement)) {
+        return null
+      }
+      const sourceGroup = [...document.querySelectorAll(
+        '.slidesSidebarThumbnail[data-movable="true"]'
+      )].filter((thumbnail) =>
+        thumbnail.dataset.logicalSlideIndex === sourceOwner.dataset.logicalSlideIndex
+      )
+      const source = sourceGroup.at(-1)
+      if (!(source instanceof HTMLButtonElement)) return null
+      source.scrollIntoView({ block: 'center' })
+      return {
+        activePageIndex: source.dataset.pageIndex,
+        activePhysicalOrdinal: sourceGroup.indexOf(source),
+        activeTitle: source.querySelector(
+          '.slidesSidebarThumbnailTitle'
+        )?.textContent?.trim() ?? '',
+        dropPosition: '${direction === 'down' ? 'after' : 'before'}'
+      }
+    })()`,
+    { timeoutMs: 3_000, description: 'provider-owned slide page for pointer reorder' }
+  )
+  await evaluateCdp(client, `(() => {
+    const source = document.querySelector(
+      '.slidesSidebarThumbnail[data-page-index="${dragTarget.activePageIndex}"]'
+    )
+    if (!(source instanceof HTMLButtonElement)) {
+      throw new Error('Missing pointer-reorder source thumbnail')
+    }
+    source.click()
+  })()`)
+  await waitForCdpValue(
+    client,
+    `document.querySelector(
+      '.slidesSidebarThumbnail[data-page-index="${dragTarget.activePageIndex}"]'
+    )?.getAttribute('aria-current') === 'page'`,
+    { timeoutMs: 3_000, description: 'pointer-reorder source page to become active' }
+  )
+  const points = await waitForCdpValue(
+    client,
+    `(() => {
+      const distinct = [...document.querySelectorAll(
+        '.slidesSidebarThumbnail[data-movable="true"]'
+      )].filter((thumbnail, index, all) =>
+        all.findIndex((candidate) =>
+          candidate.dataset.logicalSlideIndex === thumbnail.dataset.logicalSlideIndex
+        ) === index
+      )
+      const source = document.querySelector(
+        '.slidesSidebarThumbnail[data-page-index="${dragTarget.activePageIndex}"]'
+      )
+      const destination = distinct[${direction === 'down' ? 1 : 0}]
+      const list = document.querySelector('.slidesSidebarList')
+      if (
+        !(source instanceof HTMLElement) || !(destination instanceof HTMLElement) ||
+        !(list instanceof HTMLElement)
+      ) return null
       source.scrollIntoView({ block: 'center' })
       const sourceBounds = source.getBoundingClientRect()
       const destinationBounds = destination.getBoundingClientRect()
+      const listBounds = list.getBoundingClientRect()
       const sourcePoint = {
         x: sourceBounds.left + sourceBounds.width / 2,
         y: sourceBounds.top + sourceBounds.height / 2
@@ -64,25 +127,56 @@ async function verifyPointerDragReorderAndUndo(client, direction) {
       const destinationPoint = {
         x: destinationBounds.left + destinationBounds.width / 2,
         y: ${direction === 'down'
-          ? 'destinationBounds.bottom - Math.min(8, destinationBounds.height / 4)'
-          : 'destinationBounds.top + Math.min(8, destinationBounds.height / 4)'}
+          ? `Math.min(
+              destinationBounds.bottom - Math.min(8, destinationBounds.height / 4),
+              listBounds.bottom - 8
+            )`
+          : `Math.max(
+              destinationBounds.top + Math.min(8, destinationBounds.height / 4),
+              listBounds.top + 8
+            )`}
       }
       const visible = [sourcePoint, destinationPoint].every(({ x, y }) =>
         x >= 0 && y >= 0 && x < innerWidth && y < innerHeight
       )
-      return visible ? {
+      const sourceHit = document.elementFromPoint(sourcePoint.x, sourcePoint.y)
+      const destinationHit = document.elementFromPoint(
+        destinationPoint.x,
+        destinationPoint.y
+      )
+      const hittable = sourceHit instanceof Element && source.contains(sourceHit) &&
+        destinationHit instanceof Element && destination.contains(destinationHit)
+      return {
         sourcePoint,
         destinationPoint,
+        visible,
+        hittable,
+        sourceHit: sourceHit instanceof Element ? sourceHit.className : null,
+        destinationHit:
+          destinationHit instanceof Element ? destinationHit.className : null,
+        sourceBounds: {
+          top: sourceBounds.top,
+          bottom: sourceBounds.bottom
+        },
+        destinationBounds: {
+          top: destinationBounds.top,
+          bottom: destinationBounds.bottom
+        },
         dropPosition: '${direction === 'down' ? 'after' : 'before'}'
-      } : null
+      }
     })()`,
-    { timeoutMs: 3_000, description: 'two visible slide thumbnails for pointer reorder' }
+    { timeoutMs: 3_000, description: 'stable pointer-reorder coordinates' }
   )
+  if (!points.visible || !points.hittable) {
+    throw new Error(`Pointer-reorder coordinates are occluded: ${JSON.stringify(points)}`)
+  }
   await dispatchNativeSlideDrag(client, points)
   await waitForSlideOrder(client, {
     revision: target.baseRevision + 1,
     firstTitle: target.secondTitle,
     secondTitle: target.firstTitle,
+    activeTitle: dragTarget.activeTitle,
+    activePhysicalOrdinal: dragTarget.activePhysicalOrdinal,
     description: `slide pointer ${direction} reorder to compile and update thumbnails`
   })
   await undoSlideEdit(client)
@@ -122,6 +216,13 @@ async function dispatchNativeSlideDrag(
       buttons: 1
     })
     const { data } = await intercepted
+    await waitForCdpValue(
+      client,
+      `document.querySelector(
+        '.slidesSidebarThumbnail[data-dragging="true"]'
+      ) instanceof HTMLElement`,
+      { timeoutMs: 3_000, description: 'logical slide drag state' }
+    )
     await client.send('Input.dispatchDragEvent', {
       type: 'dragEnter',
       ...destinationPoint,
@@ -191,9 +292,17 @@ function readReorderTarget(client) {
         !detail || sidebar?.getAttribute('aria-busy') !== 'false' || distinct.length < 2
       ) return null
       distinct[0].scrollIntoView({ block: 'center' })
+      const targetGroup = thumbnails.filter((thumbnail) =>
+        thumbnail.dataset.logicalSlideIndex === distinct[0].dataset.logicalSlideIndex
+      )
+      const activeTarget = targetGroup.at(-1)
+      if (!(activeTarget instanceof HTMLButtonElement)) return null
+      activeTarget.scrollIntoView({ block: 'center' })
       return {
         baseRevision: detail.sourceRevision,
         logicalSlideIndex: distinct[0].dataset.logicalSlideIndex,
+        activePageIndex: activeTarget.dataset.pageIndex,
+        activePhysicalOrdinal: targetGroup.indexOf(activeTarget),
         firstTitle: distinct[0].querySelector(
           '.slidesSidebarThumbnailTitle'
         )?.textContent?.trim() ?? '',
@@ -206,12 +315,13 @@ function readReorderTarget(client) {
   )
 }
 
-function readVisibleThumbnailCenter(client, logicalSlideIndex) {
+function readVisibleThumbnailCenter(client, logicalSlideIndex, pageIndex) {
   return waitForCdpValue(
     client,
     `(() => {
       const thumbnail = document.querySelector(
-        '.slidesSidebarThumbnail[data-logical-slide-index="${logicalSlideIndex}"]'
+        '.slidesSidebarThumbnail[data-logical-slide-index="${logicalSlideIndex}"]' +
+        '[data-page-index="${pageIndex}"]'
       )
       if (!(thumbnail instanceof HTMLElement)) return null
       const bounds = thumbnail.getBoundingClientRect()
@@ -297,7 +407,14 @@ export async function focusDocumentHistoryOwner(client) {
 
 function waitForSlideOrder(
   client,
-  { revision, firstTitle, secondTitle, description }
+  {
+    revision,
+    firstTitle,
+    secondTitle,
+    activeTitle,
+    activePhysicalOrdinal,
+    description
+  }
 ) {
   return waitForCdpValue(
     client,
@@ -316,13 +433,28 @@ function waitForSlideOrder(
         thumbnail.querySelector('.slidesSidebarThumbnailTitle')
           ?.textContent?.trim() ?? ''
       )
+      const active = document.querySelector(
+        '.slidesSidebarThumbnail[aria-current="page"]'
+      )
+      const activeGroup = active instanceof HTMLElement
+        ? thumbnails.filter((thumbnail) =>
+            thumbnail.dataset.logicalSlideIndex === active.dataset.logicalSlideIndex
+          )
+        : []
+      const currentIdentityMatches = ${JSON.stringify(activeTitle ?? null)} === null || (
+        active instanceof HTMLElement &&
+        active.querySelector('.slidesSidebarThumbnailTitle')
+          ?.textContent?.trim() === ${JSON.stringify(activeTitle ?? null)} &&
+        activeGroup.indexOf(active) === ${activePhysicalOrdinal ?? -1}
+      )
       return detail?.sourceRevision === ${revision} &&
         detail.compileStatus === 'success' &&
         detail.previewSourceRevision === detail.sourceRevision +
           (detail.compileInputVariant === 'canonical' ? 0 : 1) &&
         sidebar?.getAttribute('aria-busy') === 'false' &&
         titles[0] === ${JSON.stringify(firstTitle)} &&
-        titles[1] === ${JSON.stringify(secondTitle)}
+        titles[1] === ${JSON.stringify(secondTitle)} &&
+        currentIdentityMatches
     })()`,
     { timeoutMs: 20_000, description }
   )

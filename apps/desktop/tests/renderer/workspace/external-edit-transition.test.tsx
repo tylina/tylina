@@ -124,6 +124,7 @@ describe('external edit transition controller', () => {
     })
     expect(harness.controller().focusBoxes).toHaveLength(1)
     expect(harness.controller().phase).toBe('remove')
+    const firstRevealKey = harness.controller().revealKey
 
     await act(async () => {
       harness.controller().handleCompileSettled(
@@ -139,7 +140,7 @@ describe('external edit transition controller', () => {
 
     await act(async () => {
       nextBoxes.resolve([{
-        pageIndex: 0,
+        pageIndex: 2,
         x: 10,
         y: 42,
         width: 120,
@@ -148,8 +149,9 @@ describe('external edit transition controller', () => {
       await flushMicrotasks()
     })
     expect(harness.controller().focusBoxes).toEqual([
-      expect.objectContaining({ y: 42 })
+      expect.objectContaining({ pageIndex: 2, y: 42 })
     ])
+    expect(harness.controller().revealKey).not.toBe(firstRevealKey)
   })
 
   test('keeps complete feedback while a replacement transition is planning', async () => {

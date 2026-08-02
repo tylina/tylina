@@ -131,7 +131,10 @@
       对每个 provider-owned logical slide 验证逐字复制、重新编译、标题、subslide、physical pages、
       overlay identity 与 speaker notes 保持。
 - [x] 区分 logical slide、subslide 与 physical page；用 Touying 自然溢出、callback repeat、
-      缺失 PDFPC 和 Polylux overlay fixture 验证降级分组，并完成 compile-validated 新增动画步骤。
+      缺失 PDFPC 和 Polylux overlay fixture 验证降级分组，显示独立 overflow 序号，
+      并完成 compile-validated 新增动画步骤。
+- [x] Slides 结构重排保留 active logical/physical page identity；唯一 speaker-note owner 覆盖组内
+      subslides/overflow pages；外部 AI transition 跨页时逐个跟随 mapped focus。
 - [ ] 完成 Slides Mode 的复杂多 note/subslide source owner、真实窗口 accessibility 与真实大 deck 内存验收。
 - [ ] 用真实 Touying/Polylux workspace 继续验收新建/删除、overlay 分组、跨平台 Outline 工具恢复、
       animation step、speaker notes edit/add/cancel、候选编译失败不落 history，

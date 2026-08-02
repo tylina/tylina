@@ -86,7 +86,7 @@ smoke('real Tinymist slide constructor completion smoke', () => {
       const expected = expect.arrayContaining([
         expect.objectContaining({
           label: 'canvas-slide',
-          source: '#canvas-slide[Write here]'
+          source: '#canvas-slide[Slide content]'
         })
       ])
       await expect(provider.discoverSlideConstructors(request)).resolves.toEqual(expected)

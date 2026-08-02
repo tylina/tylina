@@ -29,6 +29,11 @@ export interface SlidesModePage {
   pageSize: { width: number; height: number }
 }
 
+export interface SlidesModePageFocusRequest {
+  key: string
+  pageIndex: number
+}
+
 export interface SlidesModeController<T extends SlidesModePage> {
   enabled: boolean
   pages: readonly T[]
@@ -50,19 +55,24 @@ export interface SlidesModeSpeakerNotesControls {
 export function useSlidesModeController<T extends SlidesModePage>({
   enabled,
   pages,
-  feedbackPageIndex
+  feedbackPageIndex,
+  pageFocusRequest = null
 }: {
   enabled: boolean
   pages: readonly T[]
   feedbackPageIndex: number | null
+  pageFocusRequest?: SlidesModePageFocusRequest | null
 }): SlidesModeController<T> {
   const [currentOrdinal, setCurrentOrdinal] = useState(0)
   const wasEnabledRef = useRef(false)
   const lastFeedbackPageIndexRef = useRef<number | null>(feedbackPageIndex)
+  const lastPageFocusRequestKeyRef = useRef<string | null>(null)
   const pageKey = useMemo(
     () => pages.map((page) => page.pageIndex).join(':'),
     [pages]
   )
+  const requestedPageFocusKey = pageFocusRequest?.key ?? null
+  const requestedPageIndex = pageFocusRequest?.pageIndex ?? null
   const activeOrdinal = clampPresenterPageOrdinal(currentOrdinal, pages.length)
 
   useEffect(() => {
@@ -75,6 +85,19 @@ export function useSlidesModeController<T extends SlidesModePage>({
       return
     }
 
+    const requestedOrdinal = pages.findIndex(
+      (page) => page.pageIndex === requestedPageIndex
+    )
+    if (
+      requestedPageFocusKey !== null &&
+      requestedPageFocusKey !== lastPageFocusRequestKeyRef.current &&
+      requestedOrdinal >= 0
+    ) {
+      lastPageFocusRequestKeyRef.current = requestedPageFocusKey
+      setCurrentOrdinal(requestedOrdinal)
+      return
+    }
+
     const feedbackOrdinal = pages.findIndex(
       (page) => page.pageIndex === feedbackPageIndex
     )
@@ -84,7 +107,14 @@ export function useSlidesModeController<T extends SlidesModePage>({
     }
 
     setCurrentOrdinal((ordinal) => clampPresenterPageOrdinal(ordinal, pages.length))
-  }, [enabled, feedbackPageIndex, pageKey])
+  }, [
+    enabled,
+    feedbackPageIndex,
+    pageKey,
+    pages,
+    requestedPageFocusKey,
+    requestedPageIndex
+  ])
 
   return {
     enabled,

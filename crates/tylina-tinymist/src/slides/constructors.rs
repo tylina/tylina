@@ -1,4 +1,8 @@
-use std::{collections::BTreeSet, ops::Range, path::Path};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    ops::Range,
+    path::Path,
+};
 
 use serde::{Deserialize, Serialize};
 use typst::syntax::{LinkedNode, Source, SyntaxKind, ast, ast::AstNode};
@@ -13,7 +17,7 @@ use super::{SlideDeckInspection, SlideEditAction};
 const MAX_CONSTRUCTOR_CANDIDATES: usize = 512;
 const MAX_CONSTRUCTOR_LABEL_BYTES: usize = 256;
 const MAX_CONSTRUCTOR_INSERT_TEXT_BYTES: usize = 2_048;
-const BODY_PLACEHOLDER: &str = "Write here";
+const BODY_PLACEHOLDER: &str = "Slide content";
 
 #[derive(Debug, Clone, Copy, Eq, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -81,11 +85,21 @@ pub fn discover_slide_constructors(
 fn prefer_one_constructor_per_callee(
     constructors: Vec<SlideConstructorInsertion>,
 ) -> Vec<SlideConstructorInsertion> {
-    let mut seen = BTreeSet::new();
-    constructors
-        .into_iter()
-        .filter(|constructor| seen.insert(constructor.label.clone()))
-        .collect()
+    let mut preferred = Vec::<SlideConstructorInsertion>::new();
+    let mut index_by_label = BTreeMap::<String, usize>::new();
+    for constructor in constructors {
+        let Some(index) = index_by_label.get(&constructor.label).copied() else {
+            index_by_label.insert(constructor.label.clone(), preferred.len());
+            preferred.push(constructor);
+            continue;
+        };
+        if preferred[index].selection_start_offset == preferred[index].selection_end_offset
+            && constructor.selection_start_offset < constructor.selection_end_offset
+        {
+            preferred[index] = constructor;
+        }
+    }
+    preferred
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -112,14 +126,17 @@ fn probe_constructor_group(
     session.update_file(file_path, probe.source.clone())?;
     let (validation, snapshot) = session.compile_with_validation();
     let inspection = snapshot
+        .as_ref()
         .map(|snapshot| snapshot.inspect_slide_deck(file_path))
         .transpose();
     session.update_file(file_path, base_source.to_owned())?;
 
-    if let Ok(Some(inspection)) = &inspection {
+    if let (Ok(Some(inspection)), Some(snapshot)) = (&inspection, snapshot.as_ref()) {
         if constructors.len() == 1 && is_single_semantic_slide_addition(base_inspection, inspection)
         {
-            accepted.push(constructors[0].clone());
+            if constructor_body_is_rendered(snapshot, file_path, &probe.inserted[0]) {
+                accepted.push(constructors[0].clone());
+            }
             return Ok(());
         }
         let Some(owned) =
@@ -137,7 +154,15 @@ fn probe_constructor_group(
             );
         };
         if owned.len() == constructors.len() {
-            accepted.extend_from_slice(constructors);
+            accepted.extend(
+                constructors
+                    .iter()
+                    .zip(&probe.inserted)
+                    .filter(|(_, inserted)| {
+                        constructor_body_is_rendered(snapshot, file_path, inserted)
+                    })
+                    .map(|(constructor, _)| constructor.clone()),
+            );
             return Ok(());
         }
         if owned.is_empty() {
@@ -197,6 +222,21 @@ fn probe_constructor_group(
         after_logical_slide_index,
         accepted,
     )
+}
+
+fn constructor_body_is_rendered(
+    snapshot: &crate::CompiledMappingSnapshot,
+    file_path: &Path,
+    inserted: &InsertedConstructorRange,
+) -> bool {
+    inserted.selection.is_empty()
+        || snapshot
+            .rendered_selection_boxes_for_source_range(
+                file_path,
+                inserted.selection.start,
+                inserted.selection.end,
+            )
+            .is_ok_and(|boxes| !boxes.is_empty())
 }
 
 #[allow(clippy::too_many_arguments)]

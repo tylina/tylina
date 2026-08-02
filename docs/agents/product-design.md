@@ -468,6 +468,8 @@ Touying 一级 Heading 由 provider 标为节，并在 filmstrip 中显示节分
 备注页显示紧凑的 notes 标记，不能从源码前缀或标题文本猜测这两种状态。
 filmstrip 仍逐张呈现 physical pages，但动画角标显示 provider 的真实 `overlayIndex/subslideCount`。
 同一 subslide 的自然溢出页共享角标；只有一个 subslide 时不因溢出页数显示虚假的 `1/N`。
+同一 subslide 包含多张 natural-overflow physical pages 时，另显示独立的溢出页序号；
+它不能改变或冒充动画序号。
 缩略图列表使用 roving focus；方向键只切换当前页，`Option/Alt + ↑/↓` 重排逻辑页，
 `⌘/Ctrl + D` 复制，Delete/Backspace 删除，`Shift + F10` 打开当前缩略图菜单。
 菜单支持方向键、Home/End、Escape 与按标题键入定位，并在关闭后恢复触发点焦点。
@@ -487,6 +489,9 @@ deck inspection 就绪后立即预分析 custom constructors；
 custom candidate 的 callee 名称必须以 `slide` 结尾，且后缀不能替代编译证明；
 候选只需唯一新增一个 logical slide，可以同时生成多个动画步骤或自然溢出页；
 菜单筛选不能要求新增 physical page 数等于一。
+同一 callee 的零参数与 content-body probe 都通过时，
+只有 placeholder 在新增 logical slide 中拥有真实 rendered mapping 才优先 content body；
+被函数忽略的 body 不能压过有效的零参数调用。
 分析期间不能阻塞固定入口，也不能把临时 completion 文档、probe source 或
 placeholder 写入 canonical source。
 打开菜单直接读取 workspace 的 discovery state，不能复制一份会过期的 loading/items 局部状态。
@@ -497,17 +502,24 @@ placeholder 写入 canonical source。
 缩略图右键菜单把「复制幻灯片」与「新增动画步骤」分开。
 复制保留整个 logical slide 的全部 subslides；新增动画步骤只在 provider 标明安全页体时启用，
 并须在候选编译后证明目标 subslide 数恰好增加一。
+重排与复制都以完整 logical slide 为操作单位；重排完成后保留操作前 active physical page 的
+逻辑页身份和组内物理页序号，不能由 Heading 在 outline 中的另一处渲染把页面拉走。
 Touying 当前页没有 note 时不显示空白备注面板。
 底部控制条分别提供「新建演讲者备注」与「常态显示/隐藏备注」按钮；
 新建会显示并聚焦编辑器，
 已有 note 根据显示状态呈现，横向分隔条支持 pointer 与键盘调高、调低。
 尚未保存的 note draft 在普通切页时保留，保存仍须先通过候选编译；
 取消才明确丢弃本页 draft。
+一个 logical slide 只有一个可编辑 note owner 时，
+全部 subslides 和同一步的自然溢出页显示并编辑同一 note；
+多 note 仍按 compiled metadata 显示，歧义 source owner 保持只读。
 只有控制条持有焦点时，左右/上下、Page Up/Down、Space、Enter、Home、End 与 G
 使用 Presenter 的翻页语义；
 正文持有焦点时继续执行完整 Document caret、selection、输入、IME、Lens 和 pointer 编辑语义。
 Document 或 Source 的真实反馈移动到另一物理页时，当前页随之切换；
 用户只通过控制条翻页时，未变化的旧反馈不能立即把页面拉回。
+外部编辑 transition 的每个新 mapped focus 也属于真实反馈；跨物理页的 AI 改动必须逐项切换到
+当前变更页，不能只停在第一次或最后一次改动。
 
 Caret 必须清晰但不突兀。默认从实色开始，短暂停留后连续淡出到透明；
 新的 source-backed feedback 立即从实色重新开始，不能用实色与透明的离散交替模拟闪烁。

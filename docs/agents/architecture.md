@@ -642,6 +642,10 @@ renderer 按当前物理页的 offset/size 裁切并缩放共享 SVG，只挂载
 mapping identity 与 input state 都不改变。
 来自 Document/Source feedback 的新 page index 可以切换当前页，
 控制条单独切页则不伪造 caret 或 selection。
+结构重排使用 candidate inspection 中的 logical identity 与组内 physical ordinal 产生一次 page-focus
+request；它优先于 moved Heading 在 outline 页上的歧义 feedback。
+外部编辑 transition 每次发布新的 mapped focus identity 时也产生 page-focus request，
+因此 Slides Mode 会随跨页 AI 改动逐项切换。
 filmstrip 是现有 Outline 工具面的 Slides 变体，不是 workspace/files 的第三种 primary sidebar view；
 进入和退出仅切换并恢复 renderer sidebar tool state。
 thumbnail renderer 直接从同一成功 render session 按 physical page 光栅化 PNG；
@@ -657,6 +661,8 @@ Touying `touying-new-slide` metadata 建立 logical slide 边界；
 Polylux 优先使用 PDFPC logical-slide metadata。
 PDFPC `Overlay` 或 Touying subslide metadata 建立动画 identity；marker 之后的自然溢出 physical pages
 继承当前 overlay，绝不能用 logical group 内的物理页偏移生成 `overlayIndex`。
+renderer 可以在同一 overlay 的 physical pages 内计算 display-only overflow ordinal，
+但这个序号不能回流 provider identity 或结构 edit。
 PDFPC 缺失或不完整时 provider 按剩余 compiled markers 降级；完全无 deck metadata 时保留
 generic physical-page navigation，不得抛错或伪造结构动作。
 provider 从真实 Heading 元素取得标题和 outline role；
@@ -684,6 +690,8 @@ renderer 在普通 compile validation 后再次 inspection 候选，要求 logic
 
 speaker notes 的 plain metadata 与 editable source range 是两种证据。前者可以显示；
 后者只有在当前 logical slide 的 AST owner 唯一时才可直接修改。
+一个 logical group 只有一个 metadata note 与 editable owner 时，inspection 为组内全部 physical pages
+复用同一显示文本和 source range；保存仍生成单 owner edit。
 provider 无法证明唯一性时返回只读 note，不得按内容或函数名匹配。
 
 custom constructor discovery 的 LSP 阶段使用同目录、非 workspace 成员的 ephemeral document；
@@ -695,6 +703,8 @@ completion 只提供候选。sidecar 在私有 compile session 中解析 snippet
 这个后缀不是结构证据，不能跳过后续语义验证。
 sidecar 以 diagnostic-guided batch/bisect compile 证明每个插入 source 唯一增加一个 logical slide，
 并验证原有 logical role、title、subslide 与 notes 语义不变。
+同一 callee 存在多个已编译形式时，content-body selection 必须在新增页产生真实 rendered mapping
+才能优先；否则保留有效的 zero-argument form。
 新增 logical slide 的 physical page 数和 subslide 数不受一页限制；自然溢出不能误杀合法候选。
 私有 probe 不更新 long-lived preview session、canonical revision、history 或 last-successful document。
 renderer 在 slide inspection 就绪后按 revision/insertion point single-flight 预取 discovery，

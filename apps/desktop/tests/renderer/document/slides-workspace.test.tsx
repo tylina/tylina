@@ -300,6 +300,60 @@ describe('Slides workspace orchestration', () => {
     expect(inspectSlideDeck).toHaveBeenCalledTimes(2)
     expect(applySourceCommandPlanAtCapturedRange).toHaveBeenCalledOnce()
   })
+
+  test('keeps the pre-move physical page instead of following heading feedback', async () => {
+    const rendered = createTwoPageRenderedState()
+    const nextRevision = rendered.workspace.sourceRevision + 1
+    const prepareSlideEdit = vi.fn(async () => ({
+      edits: [{ startOffset: 0, endOffset: 0, replacement: 'Moved' }],
+      selectionStartOffset: 0,
+      selectionEndOffset: 5
+    }))
+    const inspectSlideDeck = vi.fn(async ({ workspace }) => {
+      const source = workspace.files['/untitled/main.typ']?.contents ?? ''
+      return source.startsWith('Moved')
+        ? reorderedTwoSlideInspection()
+        : twoSlideInspection()
+    })
+    const applySourceCommandPlanAtCapturedRange = vi.fn(() => ({
+      status: 'applied',
+      snapshot: { revision: nextRevision }
+    }))
+    const harness = createHarness({
+      applySourceCommandPlanAtCapturedRange,
+      inspectSlideDeck,
+      prepareSlideEdit
+    })
+    await harness.render(rendered)
+    await vi.waitFor(() => expect(harness.workspaceStage()).toBe('ready'))
+
+    await act(async () => harness.moveButton().click())
+    expect(inspectSlideDeck).toHaveBeenCalledTimes(2)
+
+    const filePath = rendered.workspace.mainFilePath
+    const moved = applyRenderedSvgPages({
+      ...rendered,
+      workspace: {
+        ...rendered.workspace,
+        sourceRevision: nextRevision,
+        files: {
+          ...rendered.workspace.files,
+          [filePath]: {
+            ...rendered.workspace.files[filePath]!,
+            contents: `Moved${rendered.workspace.files[filePath]!.contents}`
+          }
+        }
+      },
+      selectedSourceRange: {
+        filePath,
+        start: { path: filePath, line: 0, column: 0, offset: 0 },
+        end: { path: filePath, line: 0, column: 5, offset: 5 }
+      }
+    }, rendered.preview.svgPages)
+    await harness.render(moved)
+
+    await vi.waitFor(() => expect(harness.currentPage()).toBe('1'))
+  })
 })
 
 function createHarness({
@@ -356,6 +410,12 @@ function createHarness({
     },
     addSubslideButton(): HTMLButtonElement {
       return container!.querySelector<HTMLButtonElement>('[data-testid="add-subslide"]')!
+    },
+    moveButton(): HTMLButtonElement {
+      return container!.querySelector<HTMLButtonElement>('[data-testid="move-slide"]')!
+    },
+    currentPage(): string | null {
+      return container!.querySelector('[data-testid="current-page"]')?.textContent ?? null
     },
     workspaceStage(): string | null {
       return container!.querySelector('[data-testid="workspace-stage"]')?.textContent ?? null
@@ -422,6 +482,7 @@ function Harness({
         {model.constructors.items.map((item) => item.label).join(',')}
       </output>
       <output data-testid="workspace-stage">{model.stage}</output>
+      <output data-testid="current-page">{model.navigation.currentPage?.pageIndex}</output>
       <button
         data-testid="copy-source"
         onClick={(event) => {
@@ -438,6 +499,13 @@ function Harness({
       >
         Add animation step
       </button>
+      <button
+        data-testid="move-slide"
+        onClick={() => model.actions?.move(0, 1, 'after')}
+        type="button"
+      >
+        Move slide
+      </button>
     </>
   )
 }
@@ -449,6 +517,23 @@ function createRenderedState(): EditorState {
     pageOffset: { x: 0, y: 0 },
     svg: '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90" />'
   }])
+}
+
+function createTwoPageRenderedState(): EditorState {
+  return applyRenderedSvgPages(createInitialEditorState('= Section\n== Slide\n'), [
+    {
+      pageIndex: 0,
+      pageSize: { width: 160, height: 90 },
+      pageOffset: { x: 0, y: 0 },
+      svg: '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90" />'
+    },
+    {
+      pageIndex: 1,
+      pageSize: { width: 160, height: 90 },
+      pageOffset: { x: 0, y: 95 },
+      svg: '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90" />'
+    }
+  ])
 }
 
 function createSuccessfulEditState(state: EditorState, sourceRevision: number): EditorState {
@@ -524,6 +609,23 @@ function twoSlideInspection() {
         lastPageIndex: 1,
         title: 'Second slide'
       }
+    ]
+  }
+}
+
+function reorderedTwoSlideInspection() {
+  const inspection = twoSlideInspection()
+  return {
+    ...inspection,
+    pages: [
+      { pageIndex: 0, logicalSlideIndex: 0, overlayIndex: 0, title: 'Second slide' },
+      { pageIndex: 1, logicalSlideIndex: 1, overlayIndex: 0, title: 'Slide' }
+    ],
+    logicalSlides: [
+      { ...inspection.logicalSlides[1], logicalSlideIndex: 0, firstPageIndex: 0,
+        lastPageIndex: 0 },
+      { ...inspection.logicalSlides[0], logicalSlideIndex: 1, firstPageIndex: 1,
+        lastPageIndex: 1 }
     ]
   }
 }

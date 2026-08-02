@@ -15,12 +15,14 @@ import {
 import type { DocumentSourceCommands } from '../editor/source-repository/document-source-commands'
 import { validateDocumentSourceCommandCandidate } from '../editor/source-repository/document-source-candidate'
 import type { SourceEditorLanguageServiceSession } from '../source-editor/language-service/session'
+import { resolveSlideActionPageFocus } from './slides-action-navigation'
 import { requestSlideConstructorCandidates } from './slides-constructor-discovery'
 import { isSingleSubslideAddition } from './slides-animation'
 import { useSlidesThumbnailPages } from './use-slides-thumbnail-pages'
 import {
   useSlidesModeController,
-  type SlidesModeController
+  type SlidesModeController,
+  type SlidesModePageFocusRequest
 } from './slides-mode'
 
 export const slidesInspectionEditDebounceMs = 420
@@ -32,6 +34,14 @@ interface SlideConstructorCacheEntry {
 
 interface PendingSlideConstructorRequest {
   token: symbol
+}
+
+interface StructuralPageFocus {
+  key: string
+  pageIndex: number
+  sourceRevision: number
+  selectionStartOffset: number
+  selectionEndOffset: number
 }
 
 export interface SlidesWorkspaceModel {
@@ -71,6 +81,7 @@ export interface SlidesWorkspaceActions {
 export function useSlidesWorkspace({
   enabled,
   documentIntelligence,
+  externalEditPageFocus = null,
   feedbackPageIndex,
   languageServiceSession,
   sourceCommands,
@@ -84,15 +95,33 @@ export function useSlidesWorkspace({
     | 'prepareSlideEdit'
     | 'validateWorkspace'
   > | undefined
+  externalEditPageFocus?: SlidesModePageFocusRequest | null
   feedbackPageIndex: number | null
   languageServiceSession: SourceEditorLanguageServiceSession | null
   sourceCommands: DocumentSourceCommands | null
   state: EditorState
 }): SlidesWorkspaceModel {
+  const successfulRevision = state.preview.snapshot.sourceRevision
+  const activeCompileRevision = createEditorCompileWorkspace(state).sourceRevision
+  const canonicalRevision = state.workspace.sourceRevision
+  const [structuralPageFocus, setStructuralPageFocus] =
+    useState<StructuralPageFocus | null>(null)
+  const selectedRange = state.selectedSourceRange
+  const structuralFocusOwnsFeedback = Boolean(
+    structuralPageFocus &&
+    canonicalRevision === structuralPageFocus.sourceRevision &&
+    selectedRange?.filePath === state.workspace.mainFilePath &&
+    selectedRange.start.offset === structuralPageFocus.selectionStartOffset &&
+    selectedRange.end.offset === structuralPageFocus.selectionEndOffset
+  )
   const navigation = useSlidesModeController({
     enabled: enabled && state.preview.kind === 'typst',
     pages: state.preview.svgPages,
-    feedbackPageIndex
+    feedbackPageIndex: structuralFocusOwnsFeedback ? null : feedbackPageIndex,
+    pageFocusRequest:
+      structuralPageFocus && successfulRevision === structuralPageFocus.sourceRevision
+        ? structuralPageFocus
+        : externalEditPageFocus
   })
   const [inspection, setInspection] = useState<SlideDeckInspection | null>(null)
   const [stage, setStage] = useState<SlidesWorkspaceModel['stage']>('idle')
@@ -117,12 +146,11 @@ export function useSlidesWorkspace({
   const stateRef = useRef(state)
   const inspectionRef = useRef<SlideDeckInspection | null>(null)
   const inspectionRevisionRef = useRef<number | null>(null)
+  const navigationPageIndexRef = useRef<number | undefined>(undefined)
   stateRef.current = state
   inspectionRef.current = inspection
+  navigationPageIndexRef.current = navigation.currentPage?.pageIndex
   const documentIdentity = `${state.workspace.rootPath}\u0000${state.workspace.mainFilePath}`
-  const successfulRevision = state.preview.snapshot.sourceRevision
-  const activeCompileRevision = createEditorCompileWorkspace(state).sourceRevision
-  const canonicalRevision = state.workspace.sourceRevision
   const canInspect = enabled && Boolean(documentIntelligence) &&
     state.preview.kind === 'typst' && Boolean(state.workspace.mainFilePath) &&
     successfulRevision === activeCompileRevision &&
@@ -148,6 +176,7 @@ export function useSlidesWorkspace({
     setConstructors({ stage: 'idle', items: [], afterLogicalSlideIndex: undefined })
     constructorPreanalysisKeyRef.current = null
     setStructuralThumbnailRefreshAfterRevision(null)
+    setStructuralPageFocus(null)
   }, [documentIdentity, enabled])
 
   useEffect(() => {
@@ -205,6 +234,10 @@ export function useSlidesWorkspace({
     if (!filePath || source === undefined) return false
     const sourceRevision = captured.workspace.sourceRevision
     const capturedWorkspace = createWorkspaceProviderInput(captured.workspace)
+    const beforeInspection = inspectionRevisionRef.current === sourceRevision
+      ? inspectionRef.current
+      : null
+    const currentPageIndex = navigationPageIndexRef.current
     const actionRequest = ++actionRequestRef.current
     actionBusyRef.current = true
     setBusy(true)
@@ -227,17 +260,17 @@ export function useSlidesWorkspace({
         setIssue('The slide edit did not compile, so the document was left unchanged.')
         return false
       }
+      const needsCandidateInspection = action.kind === 'insertSubslide' ||
+        action.kind === 'move' || action.kind === 'duplicate'
+      const candidateInspection = needsCandidateInspection && beforeInspection
+        ? await documentIntelligence.inspectSlideDeck({
+            workspace: candidate.workspace,
+            filePath
+          }).catch(() => null)
+        : null
       if (action.kind === 'insertSubslide') {
-        const before = inspectionRef.current
-        const candidateInspection = before &&
-          inspectionRevisionRef.current === sourceRevision
-          ? await documentIntelligence.inspectSlideDeck({
-              workspace: candidate.workspace,
-              filePath
-            }).catch(() => null)
-          : null
-        if (!candidateInspection || !before || !isSingleSubslideAddition({
-          before,
+        if (!candidateInspection || !beforeInspection || !isSingleSubslideAddition({
+          before: beforeInspection,
           after: candidateInspection,
           logicalSlideIndex: action.logicalSlideIndex
         })) {
@@ -263,6 +296,26 @@ export function useSlidesWorkspace({
       const applied = result?.status === 'applied'
       if (applied && isStructuralSlideAction(action)) {
         setStructuralThumbnailRefreshAfterRevision(sourceRevision)
+      }
+      if (applied && beforeInspection && candidateInspection) {
+        const focus = resolveSlideActionPageFocus({
+          action,
+          before: beforeInspection,
+          after: candidateInspection,
+          currentPageIndex
+        })
+        const resultRevision = 'snapshot' in result
+          ? result.snapshot.revision
+          : sourceRevision + 1
+        if (focus) {
+          setStructuralPageFocus({
+            key: `${filePath}:${resultRevision}:${actionRequest}`,
+            pageIndex: focus.pageIndex,
+            sourceRevision: resultRevision,
+            selectionStartOffset: plan.selectionStartOffset,
+            selectionEndOffset: plan.selectionEndOffset
+          })
+        }
       }
       return applied
     } catch (error) {

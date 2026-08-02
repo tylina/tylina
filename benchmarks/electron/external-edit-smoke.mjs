@@ -71,12 +71,14 @@ try {
     client,
     physicalMainFilePath
   )
+  await openSlidesMode(client)
   await evaluateCdp(client, `(() => {
     const state = {
       active: false,
       startedAt: null,
       completedAt: null,
-      phases: []
+      phases: [],
+      slidePages: []
     }
     const sample = () => {
       const status = document.querySelector(
@@ -89,6 +91,12 @@ try {
       if (status) {
         const phase = status.getAttribute('data-phase')
         if (phase && state.phases.at(-1) !== phase) state.phases.push(phase)
+        const pageIndex = document.querySelector(
+          '[data-testid="document-preview"]'
+        )?.getAttribute('data-slides-page-index')
+        if (pageIndex && state.slidePages.at(-1) !== pageIndex) {
+          state.slidePages.push(pageIndex)
+        }
       } else if (state.active) {
         state.active = false
         state.completedAt = performance.now()
@@ -125,7 +133,9 @@ try {
       transitionPresent: Boolean(
         document.querySelector('[data-testid="external-edit-transition"]')
       ),
-      pageCount: document.querySelectorAll('.typst-page-inner').length
+      pageCount: document.querySelectorAll(
+        '.slidesSidebarThumbnail[data-page-index]'
+      ).length
     }
   })()`)
   const persistedSource = await readFile(physicalMainFilePath, 'utf8')
@@ -182,11 +192,28 @@ function assertExternalEditResult({
     result.transitionPresent ||
     result.compileStatus !== 'success' ||
     result.pageCount < 1 ||
+    new Set(result.slidePages).size < 2 ||
     result.durationMs < 2_500 ||
     result.durationMs > 6_000
   ) {
     throw new Error(`Unexpected external edit result: ${JSON.stringify(result)}`)
   }
+}
+
+async function openSlidesMode(client) {
+  await evaluateCdp(client, `(() => {
+    const button = document.querySelector('.slidesModeButton')
+    if (!(button instanceof HTMLButtonElement)) {
+      throw new Error('Missing Slides Mode button before external edit')
+    }
+    button.click()
+  })()`)
+  await waitForCdpValue(
+    client,
+    `document.querySelector('[data-testid="document-preview"]')
+      ?.getAttribute('data-slides-mode') === 'true'`,
+    { timeoutMs: 5_000, description: 'Slides Mode before external edit' }
+  )
 }
 
 async function verifyDraftAutosave(client, physicalMainFilePath) {
@@ -204,14 +231,15 @@ async function verifyDraftAutosave(client, physicalMainFilePath) {
     sample()
     window.__tylinaDraftAutosaveSmoke = state
   })()`)
-  const focused = await evaluateCdp(client, `(() => {
-    const input = document.querySelector('[data-testid="document-input-bridge"]')
-    input?.focus()
-    return document.activeElement === input
-  })()`)
-  if (!focused) {
-    throw new Error('The empty Draft input bridge could not receive autosave input')
-  }
+  await waitForCdpValue(
+    client,
+    `(() => {
+      const input = document.querySelector('[data-testid="document-input-bridge"]')
+      input?.focus()
+      return document.activeElement === input
+    })()`,
+    { timeoutMs: 5_000, description: 'the empty Draft input bridge to receive autosave input' }
+  )
 
   const expectedSource = 'autosave'
   for (const character of expectedSource) {

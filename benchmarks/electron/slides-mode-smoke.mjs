@@ -106,7 +106,7 @@ try {
     drainSidecarPerformanceSamples(child)
   )
   const constructorRequests = requestCounts.discoverSlideConstructors ?? 0
-  if (constructorRequests !== 2) {
+  if (fixture.id === 'touying' && constructorRequests !== 2) {
     throw new Error(
       `Slides Mode issued ${constructorRequests} constructor discovery requests; expected 2`
     )

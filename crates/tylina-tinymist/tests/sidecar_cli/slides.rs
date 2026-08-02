@@ -48,5 +48,5 @@ fn discovers_semantic_custom_slide_constructors_in_a_private_session() {
         .expect("sidecar should return slide constructors");
     assert_eq!(constructors.len(), 1, "{response:#?}");
     assert_eq!(constructors[0]["label"], "canvas-slide");
-    assert_eq!(constructors[0]["source"], "#canvas-slide[Write here]");
+    assert_eq!(constructors[0]["source"], "#canvas-slide[Slide content]");
 }

@@ -25,6 +25,7 @@ import {
   createSlidesDragAutoScroller,
   type SlidesDragAutoScroller
 } from './slides-drag-auto-scroll'
+import { inspectSlidePageSequence } from './slides-page-semantics'
 import type { SlidesWorkspaceModel } from './slides-workspace'
 import { useDecodedImageSource } from './use-decoded-image-source'
 import {
@@ -344,9 +345,7 @@ export function SlidesSidebar({ model }: { model: SlidesSidebarModel }): JSX.Ele
           const logicalSlide = pageInspection
             ? inspection?.logicalSlides[pageInspection.logicalSlideIndex]
             : undefined
-          const overlayCount = logicalSlide
-            ? logicalSlide.subslideCount
-            : 1
+          const sequence = inspectSlidePageSequence(inspection, page.pageIndex)
           const movable = Boolean(model.actions && !model.busy && logicalSlide?.range)
           const dropPosition = dropTarget && dropTarget.logicalSlideIndex ===
             pageInspection?.logicalSlideIndex
@@ -371,8 +370,10 @@ export function SlidesSidebar({ model }: { model: SlidesSidebarModel }): JSX.Ele
                 movable={movable}
                 ordinal={ordinal}
                 outlineKind={logicalSlide?.outlineKind ?? 'slide'}
-                overlayIndex={pageInspection?.overlayIndex ?? 0}
-                overlayCount={overlayCount}
+                overflowCount={sequence.overflowCount}
+                overflowIndex={sequence.overflowIndex}
+                overlayIndex={sequence.subslideIndex}
+                overlayCount={sequence.subslideCount}
                 page={page}
                 thumbnail={thumbnailPages.get(page.pageIndex)}
                 nearViewport={
@@ -626,6 +627,8 @@ function SlideThumbnail({
   nearViewport,
   ordinal,
   outlineKind,
+  overflowCount,
+  overflowIndex,
   overlayIndex,
   overlayCount,
   page,
@@ -650,6 +653,8 @@ function SlideThumbnail({
   nearViewport: boolean
   ordinal: number
   outlineKind: 'section' | 'slide'
+  overflowCount: number
+  overflowIndex: number
   overlayIndex: number
   overlayCount: number
   page: SlidesWorkspaceModel['navigation']['pages'][number]
@@ -684,13 +689,31 @@ function SlideThumbnail({
     : title
       ? t('slides.thumbnailWithTitle', { number: ordinal + 1, title })
       : t('slides.thumbnail', { number: ordinal + 1 })
+  const semanticLabels = [
+    ...(overlayCount > 1
+      ? [t('slides.subslidePosition', {
+          current: overlayIndex + 1,
+          total: overlayCount
+        })]
+      : []),
+    ...(overflowCount > 1
+      ? [t('slides.overflowPosition', {
+          current: overflowIndex + 1,
+          total: overflowCount
+        })]
+      : []),
+    ...(hasSpeakerNote ? [t('slides.notes.available')] : [])
+  ]
+  const accessibleLabel = semanticLabels.length > 0
+    ? `${label}, ${semanticLabels.join(', ')}`
+    : label
 
   return (
     <button
       aria-current={active ? 'page' : undefined}
       aria-haspopup="menu"
       aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Shift+F10 Control+D Meta+D Delete Backspace"
-      aria-label={hasSpeakerNote ? `${label}, ${t('slides.notes.available')}` : label}
+      aria-label={accessibleLabel}
       className="slidesSidebarThumbnail"
       aria-posinset={ordinal + 1}
       aria-selected={active}
@@ -700,6 +723,10 @@ function SlideThumbnail({
       data-drop-position={dropPosition ?? undefined}
       data-movable={movable ? 'true' : 'false'}
       data-outline-kind={outlineKind}
+      data-overflow-count={overflowCount}
+      data-overflow-index={overflowIndex}
+      data-overlay-count={overlayCount}
+      data-overlay-index={overlayIndex}
       data-logical-slide-index={logicalSlideIndex}
       data-page-index={page.pageIndex}
       data-thumbnail-render-generation={thumbnail?.renderGeneration}
@@ -745,6 +772,17 @@ function SlideThumbnail({
         {overlayCount > 1 ? (
           <span className="slidesSidebarOverlayBadge">
             {overlayIndex + 1}/{overlayCount}
+          </span>
+        ) : null}
+        {overflowCount > 1 ? (
+          <span
+            className="slidesSidebarOverflowBadge"
+            title={t('slides.overflowPosition', {
+              current: overflowIndex + 1,
+              total: overflowCount
+            })}
+          >
+            ↳ {overflowIndex + 1}/{overflowCount}
           </span>
         ) : null}
       </span>

@@ -1,0 +1,199 @@
+import { evaluateCdp, waitForCdpValue } from './cdp-client.mjs'
+
+export async function verifySlidesWorkspace(client, { fixtureId, pageCount }) {
+  const initial = await waitForCdpValue(
+    client,
+    `(() => {
+      const surface = document.querySelector('.documentSurface')
+      const sidebar = document.querySelector('[data-testid="slides-sidebar"]')
+      const outline = document.querySelector(
+        '.workspaceSidebarToolContent[data-tool="outline"][data-slides-mode="true"]'
+      )
+      const primarySidebarView = document.querySelector(
+        '.workspaceSidebarBody'
+      )?.dataset.sidebarView
+      const thumbnails = [...document.querySelectorAll(
+        '.slidesSidebarThumbnail[data-page-index]'
+      )]
+      const currentPageIndex = surface?.dataset.slidesPageIndex
+      const active = thumbnails.find(
+        (thumbnail) => thumbnail.getAttribute('aria-current') === 'page'
+      )
+      if (
+        !(sidebar instanceof HTMLElement) ||
+        !(outline instanceof HTMLElement) ||
+        !outline.contains(sidebar) ||
+        !['workspaces', 'files'].includes(primarySidebarView) ||
+        thumbnails.length !== ${pageCount} ||
+        !currentPageIndex ||
+        active?.dataset.pageIndex !== currentPageIndex
+      ) return null
+      return {
+        currentPageIndex,
+        pageIndices: thumbnails.map((thumbnail) => thumbnail.dataset.pageIndex)
+      }
+    })()`,
+    {
+      timeoutMs: 5_000,
+      description: 'Slides thumbnail workspace to match the active page'
+    }
+  )
+
+  await waitForCdpValue(
+    client,
+    `(() => {
+      const sidebar = document.querySelector('[data-testid="slides-sidebar"]')
+      const active = document.querySelector(
+        '.slidesSidebarThumbnail[aria-current="page"]'
+      )
+      const image = active?.querySelector('.slidesSidebarPageFrame img')
+      const addSlot = document.querySelector(
+        '.slidesSidebarList > .slidesSidebarAddSlot:last-child'
+      )
+      if (sidebar?.getAttribute('data-thumbnail-error')) {
+        throw new Error(
+          'Slides thumbnail failed: ' + sidebar.getAttribute('data-thumbnail-error')
+        )
+      }
+      return sidebar?.getAttribute('data-thumbnail-ready') === 'true' &&
+        image instanceof HTMLImageElement && image.src.length > 0 &&
+        addSlot instanceof HTMLElement
+    })()`,
+    { timeoutMs: 10_000, description: 'published per-page thumbnail and end add slot' }
+  )
+  await waitForCdpValue(
+    client,
+    `(() => {
+      const image = document.querySelector(
+        '.slidesSidebarThumbnail[aria-current="page"] .slidesSidebarPageFrame img'
+      )
+      return image instanceof HTMLImageElement && image.complete &&
+        image.naturalWidth > 0 && image.naturalHeight > 0
+    })()`,
+    { timeoutMs: 10_000, description: 'decoded per-page thumbnail pixels' }
+  )
+
+  if (fixtureId === 'touying') {
+    await waitForCdpValue(
+      client,
+      `(() => {
+        const notes = document.querySelector(
+          '[data-testid="slides-speaker-notes"]'
+        )
+        const add = document.querySelector('.slidesSidebarAdd')
+        const addNote = document.querySelector(
+          '.slidesModeControls [data-action="add-speaker-note"]'
+        )
+        const toggleNotes = document.querySelector(
+          '.slidesModeControls [data-action="toggle-speaker-notes"]'
+        )
+        return notes === null &&
+          add instanceof HTMLButtonElement && !add.disabled &&
+          addNote instanceof HTMLButtonElement && !addNote.disabled &&
+          toggleNotes instanceof HTMLButtonElement &&
+          toggleNotes.getAttribute('aria-pressed') === 'true'
+      })()`,
+      {
+        timeoutMs: 10_000,
+        description: 'Touying slide and bottom speaker-note actions to become available'
+      }
+    )
+  }
+
+  const targetPageIndex = initial.pageIndices.find(
+    (pageIndex) => pageIndex !== initial.currentPageIndex
+  )
+  if (targetPageIndex) {
+    await activateSlidePage(client, targetPageIndex, 'thumbnail click to switch the main slide')
+    await activateSlidePage(
+      client,
+      initial.currentPageIndex,
+      'thumbnail click to restore the active slide'
+    )
+  }
+  return {
+    slidesModeSharedSpeakerNotePages:
+      await verifySharedSpeakerNoteAcrossSubslides(client, initial.currentPageIndex)
+  }
+}
+
+async function verifySharedSpeakerNoteAcrossSubslides(client, restorePageIndex) {
+  const noteGroup = await evaluateCdp(client, `(() => {
+    const thumbnails = [...document.querySelectorAll(
+      '.slidesSidebarThumbnail[data-page-index][data-logical-slide-index]'
+    )]
+    const logicalIndices = [...new Set(thumbnails.map((thumbnail) =>
+      thumbnail.dataset.logicalSlideIndex
+    ))]
+    for (const logicalSlideIndex of logicalIndices) {
+      const group = thumbnails.filter((thumbnail) =>
+        thumbnail.dataset.logicalSlideIndex === logicalSlideIndex
+      )
+      const animated = group.some((thumbnail) =>
+        Number(thumbnail.dataset.overlayCount) > 1
+      )
+      const noted = group.filter((thumbnail) =>
+        thumbnail.querySelector('.slidesSidebarNotesBadge')
+      )
+      if (!animated || noted.length === 0) continue
+      if (noted.length !== group.length) {
+        throw new Error(
+          'Speaker note was not projected to every physical page in its animated slide'
+        )
+      }
+      return group.map((thumbnail) => thumbnail.dataset.pageIndex)
+    }
+    return null
+  })()`)
+  if (!noteGroup) return 0
+
+  let expectedNote = null
+  for (const pageIndex of noteGroup) {
+    await activateSlidePage(
+      client,
+      pageIndex,
+      `speaker note subslide ${pageIndex} to become active`
+    )
+    const note = await waitForCdpValue(
+      client,
+      `(() => {
+        const panel = document.querySelector('[data-testid="slides-speaker-notes"]')
+        const editor = panel?.querySelector('textarea')
+        const readOnly = panel?.querySelector('.slidesSpeakerNotesReadOnly')
+        if (editor instanceof HTMLTextAreaElement) {
+          return { kind: 'editable', text: editor.value.trim() }
+        }
+        if (readOnly instanceof HTMLElement) {
+          return { kind: 'read-only', text: readOnly.textContent?.trim() ?? '' }
+        }
+        return null
+      })()`,
+      { timeoutMs: 3_000, description: 'shared speaker note to be visible' }
+    )
+    if (!note.text) throw new Error('Animated slide exposed an empty speaker note')
+    expectedNote ??= note
+    if (note.kind !== expectedNote.kind || note.text !== expectedNote.text) {
+      throw new Error('Subslides did not expose the same speaker note owner')
+    }
+  }
+  await activateSlidePage(client, restorePageIndex, 'restore page after speaker-note check')
+  return noteGroup.length
+}
+
+async function activateSlidePage(client, pageIndex, description) {
+  await evaluateCdp(client, `(() => {
+    const target = document.querySelector(
+      '.slidesSidebarThumbnail[data-page-index="${pageIndex}"]'
+    )
+    if (!(target instanceof HTMLButtonElement)) {
+      throw new Error('Missing Slides thumbnail for page ${pageIndex}')
+    }
+    target.click()
+  })()`)
+  await waitForCdpValue(
+    client,
+    `document.querySelector('.documentSurface')?.dataset.slidesPageIndex === ` +
+      `${JSON.stringify(pageIndex)}`,
+    { timeoutMs: 3_000, description }
+  )
+}

@@ -154,6 +154,20 @@
   line-height: 1.2;
 }
 
+.slidesSidebarOverflowBadge {
+  position: absolute;
+  bottom: 4px;
+  left: 4px;
+  padding: 2px 5px;
+  border: 1px solid rgba(255, 255, 255, 0.58);
+  border-radius: 999px;
+  color: #fff;
+  background: rgba(73, 82, 96, 0.76);
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
 .slidesSidebarNotesBadge {
   position: absolute;
   top: 4px;

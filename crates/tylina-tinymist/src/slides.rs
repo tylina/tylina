@@ -243,19 +243,25 @@ impl CompiledMappingSnapshot {
                 title: title.clone(),
                 range: source_ranges[logical_slide_index].clone(),
             });
+            let shared_note_page_index = if group.note_by_page.len() == 1 {
+                group.note_by_page.keys().next().copied()
+            } else {
+                None
+            };
+            let shared_note =
+                shared_note_page_index.and_then(|page_index| group.note_by_page.get(&page_index));
+            let shared_note_source =
+                shared_note_page_index.and_then(|page_index| speaker_note_sources.get(&page_index));
             for page_index in group.first_page_index..=group.last_page_index {
+                let note_source = speaker_note_sources.get(&page_index).or(shared_note_source);
                 pages.push(SlidePageInspection {
                     page_index,
                     logical_slide_index,
                     overlay_index: overlay_indices.get(&page_index).copied().unwrap_or(0),
                     title: title.clone(),
-                    speaker_note: group.note_by_page.get(&page_index).cloned(),
-                    speaker_note_source: speaker_note_sources
-                        .get(&page_index)
-                        .map(|note| note.source.clone()),
-                    speaker_note_range: speaker_note_sources
-                        .get(&page_index)
-                        .map(|note| note.range.clone()),
+                    speaker_note: group.note_by_page.get(&page_index).or(shared_note).cloned(),
+                    speaker_note_source: note_source.map(|note| note.source.clone()),
+                    speaker_note_range: note_source.map(|note| note.range.clone()),
                 });
             }
         }

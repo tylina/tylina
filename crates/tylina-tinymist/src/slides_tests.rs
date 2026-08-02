@@ -203,7 +203,15 @@ fn discovers_real_touying_slide_completions_as_a_batch() {
         assert!(
             constructors.iter().any(|constructor| {
                 constructor.label == "canvas-slide"
-                    && constructor.source == "#canvas-slide[Write here]"
+                    && constructor.source == "#canvas-slide[Slide content]"
+            }),
+            "insertion boundary {after_logical_slide_index:?}: {constructors:#?}"
+        );
+        assert!(
+            constructors.iter().any(|constructor| {
+                constructor.label == "empty-slide"
+                    && constructor.source == "#empty-slide[Slide content]"
+                    && constructor.selection_start_offset < constructor.selection_end_offset
             }),
             "insertion boundary {after_logical_slide_index:?}: {constructors:#?}"
         );
@@ -410,19 +418,42 @@ fn touying_logical_range_owns_its_nonrendering_speaker_note() {
     let note_page = inspection
         .pages
         .iter()
-        .find(|page| page.speaker_note.as_deref() == Some("Explain the first slide."))
+        .find(|page| page.speaker_note.as_deref() == Some("Explain the reveal."))
         .expect("compiled note page");
-    assert_eq!(
-        note_page.speaker_note_source.as_deref(),
-        Some("Explain the first slide.")
-    );
-    let note_range = note_page
+    let note_logical_slide_index = note_page.logical_slide_index;
+    let shared_note_range = note_page
         .speaker_note_range
         .as_ref()
-        .expect("the structurally unique trailing note should be editable");
+        .expect("the note should expose one editable source range")
+        .clone();
+    assert!(
+        inspection
+            .pages
+            .iter()
+            .filter(|page| page.logical_slide_index == note_logical_slide_index)
+            .count()
+            > 1,
+        "fixture should expose multiple subslides for the note"
+    );
+    assert!(
+        inspection
+            .pages
+            .iter()
+            .filter(|page| page.logical_slide_index == note_logical_slide_index)
+            .all(|page| {
+                page.speaker_note.as_deref() == Some("Explain the reveal.")
+                    && page.speaker_note_source.as_deref() == Some("Explain the reveal.")
+                    && page.speaker_note_range.as_ref() == Some(&shared_note_range)
+            }),
+        "a unique logical-slide note should be available from every subslide"
+    );
     assert_eq!(
-        &source[note_range.start.offset..note_range.end.offset],
-        "Explain the first slide."
+        note_page.speaker_note_source.as_deref(),
+        Some("Explain the reveal.")
+    );
+    assert_eq!(
+        &source[shared_note_range.start.offset..shared_note_range.end.offset],
+        "Explain the reveal."
     );
 }
 
