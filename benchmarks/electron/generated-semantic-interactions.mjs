@@ -16,6 +16,101 @@ export async function verifyGeneratedSemanticInteraction(
     client,
     'window.__tylinaBenchmark.events.at(-1)?.detail?.sourceRevision'
   )
+  const { selectionBoxes } = await selectGeneratedSemanticSourceRange(client, {
+    startOffset,
+    endOffset,
+    workspaceRootPath,
+    mainFilePath,
+    source
+  })
+  await onSelectionVerified?.()
+
+  const activationCandidates = await readSemanticSelectionCandidates(client, {
+    startOffset,
+    endOffset,
+    workspaceRootPath,
+    mainFilePath,
+    source
+  })
+  const activationPoint = activationCandidates[0]
+  if (!activationPoint) {
+    throw new Error('Generated semantic selection moved outside its rendered geometry')
+  }
+  await dispatchMouseClick(client, activationPoint, 1)
+  await delay(24)
+  await dispatchMouseClick(client, activationPoint, 2)
+  await waitForCdpValue(
+    client,
+    `(() => {
+      const lens = document.querySelector('[data-testid="source-lens"]')
+      const editor = document.querySelector(
+        '[data-testid="source-lens-monaco-editor"]'
+      )
+      const range = window.__tylinaBenchmark.events.at(-1)
+        ?.detail?.selectedSourceRange
+      return Boolean(
+        lens?.dataset.sourceLensMeasured === 'true' &&
+        editor?.contains(document.activeElement) &&
+        range?.start.offset === ${startOffset} &&
+        range?.end.offset === ${endOffset}
+      )
+    })()`,
+    {
+      timeoutMs: 8_000,
+      description: 'generated semantic double-click Source Lens'
+    }
+  )
+
+  const activated = await evaluateCdp(client, `(() => {
+    const detail = window.__tylinaBenchmark.events.at(-1)?.detail
+    return {
+      sourceRevision: detail?.sourceRevision ?? null,
+      selectionStart: detail?.selectedSourceRange?.start.offset ?? null,
+      selectionEnd: detail?.selectedSourceRange?.end.offset ?? null,
+      lensMeasured:
+        document.querySelector('[data-testid="source-lens"]')
+          ?.dataset.sourceLensMeasured === 'true'
+    }
+  })()`)
+  if (activated.sourceRevision !== baseRevision) {
+    throw new Error('Opening a generated semantic Lens changed canonical source')
+  }
+
+  await evaluateCdp(client, `(() => {
+    const cancel = document.querySelector('[data-testid="source-lens-cancel"]')
+    if (!(cancel instanceof HTMLButtonElement)) {
+      throw new Error('Generated semantic Lens has no cancel action')
+    }
+    cancel.click()
+    return true
+  })()`)
+  await waitForCdpValue(
+    client,
+    `(() => {
+      const detail = window.__tylinaBenchmark.events.at(-1)?.detail
+      return !document.querySelector('[data-testid="source-lens"]') &&
+        !document.querySelector('[data-monaco-overflow-owner="source-lens"]') &&
+        detail?.sourceRevision === ${baseRevision}
+    })()`,
+    {
+      timeoutMs: 5_000,
+      description: 'generated semantic Lens cancellation without a source edit'
+    }
+  )
+  await onLensClosed?.()
+
+  return {
+    selectionBoxes,
+    sourceRevision: activated.sourceRevision,
+    sourceRevisionDelta: activated.sourceRevision - baseRevision,
+    lensMeasured: activated.lensMeasured
+  }
+}
+
+export async function selectGeneratedSemanticSourceRange(
+  client,
+  { startOffset, endOffset, workspaceRootPath, mainFilePath, source }
+) {
   const target = await readSemanticDocumentTarget(client, {
     startOffset,
     endOffset,
@@ -108,88 +203,7 @@ export async function verifyGeneratedSemanticInteraction(
       `Generated semantic single click did not remain selected: ${JSON.stringify(stableSelection)}`
     )
   }
-  await onSelectionVerified?.()
-
-  const activationCandidates = await readSemanticSelectionCandidates(client, {
-    startOffset,
-    endOffset,
-    workspaceRootPath,
-    mainFilePath,
-    source
-  })
-  const activationPoint = activationCandidates[0]
-  if (!activationPoint) {
-    throw new Error('Generated semantic selection moved outside its rendered geometry')
-  }
-  await dispatchMouseClick(client, activationPoint, 1)
-  await delay(24)
-  await dispatchMouseClick(client, activationPoint, 2)
-  await waitForCdpValue(
-    client,
-    `(() => {
-      const lens = document.querySelector('[data-testid="source-lens"]')
-      const editor = document.querySelector(
-        '[data-testid="source-lens-monaco-editor"]'
-      )
-      const range = window.__tylinaBenchmark.events.at(-1)
-        ?.detail?.selectedSourceRange
-      return Boolean(
-        lens?.dataset.sourceLensMeasured === 'true' &&
-        editor?.contains(document.activeElement) &&
-        range?.start.offset === ${startOffset} &&
-        range?.end.offset === ${endOffset}
-      )
-    })()`,
-    {
-      timeoutMs: 8_000,
-      description: 'generated semantic double-click Source Lens'
-    }
-  )
-
-  const activated = await evaluateCdp(client, `(() => {
-    const detail = window.__tylinaBenchmark.events.at(-1)?.detail
-    return {
-      sourceRevision: detail?.sourceRevision ?? null,
-      selectionStart: detail?.selectedSourceRange?.start.offset ?? null,
-      selectionEnd: detail?.selectedSourceRange?.end.offset ?? null,
-      lensMeasured:
-        document.querySelector('[data-testid="source-lens"]')
-          ?.dataset.sourceLensMeasured === 'true'
-    }
-  })()`)
-  if (activated.sourceRevision !== baseRevision) {
-    throw new Error('Opening a generated semantic Lens changed canonical source')
-  }
-
-  await evaluateCdp(client, `(() => {
-    const cancel = document.querySelector('[data-testid="source-lens-cancel"]')
-    if (!(cancel instanceof HTMLButtonElement)) {
-      throw new Error('Generated semantic Lens has no cancel action')
-    }
-    cancel.click()
-    return true
-  })()`)
-  await waitForCdpValue(
-    client,
-    `(() => {
-      const detail = window.__tylinaBenchmark.events.at(-1)?.detail
-      return !document.querySelector('[data-testid="source-lens"]') &&
-        !document.querySelector('[data-monaco-overflow-owner="source-lens"]') &&
-        detail?.sourceRevision === ${baseRevision}
-    })()`,
-    {
-      timeoutMs: 5_000,
-      description: 'generated semantic Lens cancellation without a source edit'
-    }
-  )
-  await onLensClosed?.()
-
-  return {
-    selectionBoxes: highlight.count,
-    sourceRevision: activated.sourceRevision,
-    sourceRevisionDelta: activated.sourceRevision - baseRevision,
-    lensMeasured: activated.lensMeasured
-  }
+  return { selectedPoint, selectionBoxes: highlight.count }
 }
 
 async function readSemanticDocumentTarget(

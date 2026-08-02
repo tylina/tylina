@@ -155,7 +155,7 @@ function createApi(overrides: Partial<TylinaApi['documentIntelligence']> = {}): 
       existing: false
     })),
     prepareMermaidEdit: vi.fn(async ({ model }) => ({
-      replacement: `#{\n  import "@preview/merman:0.1.0": mermaid\n  mermaid(\n\`\`\`mermaid\n${model.source}\n\`\`\`\n  )\n}`
+      replacement: `#{\n  import "@preview/mmdr:0.2.2": mermaid\n  mermaid(\n(\`\`\`mermaid\n${model.source}\n\`\`\`).text\n  )\n}`
     })),
     compileToSvgPages: vi.fn(async () => [{
       pageIndex: 0,

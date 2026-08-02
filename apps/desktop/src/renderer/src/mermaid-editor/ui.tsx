@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type JSX } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type JSX } from 'react'
 import IconCheck from '@tabler/icons-react/dist/esm/icons/IconCheck.mjs'
 import IconSitemap from '@tabler/icons-react/dist/esm/icons/IconSitemap.mjs'
 import IconX from '@tabler/icons-react/dist/esm/icons/IconX.mjs'
@@ -10,21 +10,24 @@ import {
   BlankDocumentOption,
   EditorToolResultTabs
 } from '../editor-tools/preview-controls'
-import { MermaidFlowchartBuilder } from './flowchart-builder'
 import {
-  createDecisionMermaidFlowchart,
-  createDefaultMermaidFlowchart,
-  serializeMermaidFlowchart,
-  type MermaidFlowchartModel
-} from './flowchart-model'
+  convertOpenFlowKitDiagram,
+  parseOpenFlowKitMermaid,
+  serializeOpenFlowKitMermaid,
+  type OpenFlowKitDiagram
+} from './openflowkit/model'
+import {
+  DEFAULT_MERMAID_SOURCE,
+  OPENFLOWKIT_MERMAID_TEMPLATES,
+  type OpenFlowKitTemplate
+} from './openflowkit/templates'
 import type { MermaidInspectionState } from './use-mermaid-editor-controller'
 
-const MERMAID_TEMPLATES = [
-  { name: 'flowchart', flowchart: createDecisionMermaidFlowchart() },
-  { name: 'sequence', source: 'sequenceDiagram\n  participant A as Alice\n  participant B as Bob\n  A->>B: Hello\n  B-->>A: Hi' },
-  { name: 'class', source: 'classDiagram\n  class Document\n  class Editor\n  Editor --> Document' },
-  { name: 'state', source: 'stateDiagram-v2\n  [*] --> Editing\n  Editing --> Preview\n  Preview --> Editing' }
-] as const
+const SOURCE_PARSE_DELAY_MS = 100
+const OpenFlowKitCanvas = lazy(async () => {
+  const module = await import('./openflowkit/canvas')
+  return { default: module.OpenFlowKitCanvas }
+})
 
 export function MermaidEditorModal({
   isOpen,
@@ -50,8 +53,8 @@ export function MermaidEditorModal({
   const { t } = useI18n()
   const [resultView, setResultView] = useState<'preview' | 'source'>('preview')
   const [inputView, setInputView] = useState<'design' | 'source'>('design')
-  const [flowchart, setFlowchart] = useState<MermaidFlowchartModel>(
-    createDefaultMermaidFlowchart
+  const [diagram, setDiagram] = useState<OpenFlowKitDiagram>(() =>
+    parseOpenFlowKitMermaid(DEFAULT_MERMAID_SOURCE)
   )
   const sourceEditorRef = useRef<HTMLTextAreaElement | null>(null)
   const inspectedExisting = inspectionState.stage === 'ready' &&
@@ -60,12 +63,23 @@ export function MermaidEditorModal({
     if (!isOpen) return
     setResultView('preview')
     setInputView('design')
-    setFlowchart(createDefaultMermaidFlowchart())
+    setDiagram(parseOpenFlowKitMermaid(DEFAULT_MERMAID_SOURCE))
   }, [isOpen])
   useEffect(() => {
     if (!isOpen || inspectionState.stage !== 'ready') return
-    setInputView(inspectedExisting ? 'source' : 'design')
-  }, [inspectedExisting, inspectionState.stage, isOpen])
+    const inspected = parseOpenFlowKitMermaid(inspectionState.inspection.model.source)
+    setDiagram(inspected)
+    setInputView(canOpenVisualEditor(inspected) ? 'design' : 'source')
+  }, [inspectionState, isOpen])
+  useEffect(() => {
+    if (!isOpen || inspectionState.stage !== 'ready') return
+    const timer = window.setTimeout(() => {
+      setDiagram((current) => current.source === source
+        ? current
+        : parseOpenFlowKitMermaid(source))
+    }, SOURCE_PARSE_DELAY_MS)
+    return () => window.clearTimeout(timer)
+  }, [inspectionState.stage, isOpen, source])
   useEffect(() => {
     if (isOpen && inspectionState.stage === 'ready' && inputView === 'source') {
       sourceEditorRef.current?.focus({ preventScroll: true })
@@ -83,22 +97,18 @@ export function MermaidEditorModal({
   if (!isOpen) return null
   const existing = inspectedExisting
   const ready = inspectionState.stage === 'ready'
-  const flowchartSource = serializeMermaidFlowchart(flowchart)
-  const canUseVisualEditor = source === flowchartSource
+  const canUseVisualEditor = canOpenVisualEditor(diagram)
 
-  const applyFlowchart = (next: MermaidFlowchartModel): void => {
-    setFlowchart(next)
-    onSourceChange(serializeMermaidFlowchart(next))
+  const applyDiagram = (next: OpenFlowKitDiagram): void => {
+    const nextSource = serializeOpenFlowKitMermaid(next)
+    setDiagram(next)
+    onSourceChange(nextSource)
   }
 
-  const applyTemplate = (template: (typeof MERMAID_TEMPLATES)[number]): void => {
-    if ('flowchart' in template) {
-      applyFlowchart(template.flowchart)
-      setInputView('design')
-      return
-    }
+  const applyTemplate = (template: OpenFlowKitTemplate): void => {
+    setDiagram(parseOpenFlowKitMermaid(template.source))
     onSourceChange(template.source)
-    setInputView('source')
+    setInputView('design')
   }
 
   return (
@@ -118,7 +128,7 @@ export function MermaidEditorModal({
         <div className="mermaidEditorBody">
           <section className="mermaidEditorSourcePane">
             <div className="mermaidEditorTemplates" role="group" aria-label={t('mermaidEditor.templates')}>
-              {MERMAID_TEMPLATES.map((template) => (
+              {OPENFLOWKIT_MERMAID_TEMPLATES.map((template) => (
                 <button key={template.name} type="button" disabled={!ready} onClick={() => applyTemplate(template)}>
                   {t(`mermaidEditor.template.${template.name}`)}
                 </button>
@@ -148,10 +158,11 @@ export function MermaidEditorModal({
               </button>
             </div>
             {inputView === 'design' ? (
-              <MermaidFlowchartBuilder
-                model={flowchart}
+              <MermaidVisualEditor
+                diagram={diagram}
                 disabled={!ready}
-                onChange={applyFlowchart}
+                onChange={applyDiagram}
+                onUseSource={() => setInputView('source')}
               />
             ) : (
               <label className="mermaidEditorSourceEditor" htmlFor="mermaid-editor-source">
@@ -210,6 +221,63 @@ export function MermaidEditorModal({
         </footer>
       </section>
     </div>
+  )
+}
+
+function canOpenVisualEditor(diagram: OpenFlowKitDiagram): boolean {
+  return diagram.importState === 'editable_full' ||
+    diagram.importState === 'editable_partial'
+}
+
+function MermaidVisualEditor({
+  diagram,
+  disabled,
+  onChange,
+  onUseSource
+}: {
+  diagram: OpenFlowKitDiagram
+  disabled: boolean
+  onChange(diagram: OpenFlowKitDiagram): void
+  onUseSource(): void
+}): JSX.Element {
+  const { t } = useI18n()
+  if (diagram.importState === 'editable_full') {
+    return (
+      <Suspense fallback={<MermaidToolState text={t('mermaidEditor.loadingCanvas')} busy />}>
+        <OpenFlowKitCanvas diagram={diagram} disabled={disabled} onChange={onChange} />
+      </Suspense>
+    )
+  }
+  if (diagram.importState === 'editable_partial') {
+    return (
+      <section className="mermaidEditorImportNotice" data-state="partial">
+        <strong>{t('mermaidEditor.partialTitle')}</strong>
+        <p>{t('mermaidEditor.partialDescription')}</p>
+        {diagram.diagnostics.length > 0 ? (
+          <ul>{diagram.diagnostics.map((diagnostic) => <li key={diagnostic}>{diagnostic}</li>)}</ul>
+        ) : null}
+        <div>
+          <button type="button" disabled={disabled} onClick={onUseSource}>
+            {t('mermaidEditor.keepSource')}
+          </button>
+          <button
+            className="isPrimary"
+            type="button"
+            disabled={disabled}
+            onClick={() => onChange(convertOpenFlowKitDiagram(diagram))}
+          >
+            {t('mermaidEditor.convert')}
+          </button>
+        </div>
+      </section>
+    )
+  }
+  return (
+    <section className="mermaidEditorImportNotice" data-state="unavailable">
+      <strong>{t('mermaidEditor.visualUnavailableTitle')}</strong>
+      <p>{t('mermaidEditor.visualUnavailable')}</p>
+      <button type="button" onClick={onUseSource}>{t('mermaidEditor.useSource')}</button>
+    </section>
   )
 }
 

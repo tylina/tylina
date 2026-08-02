@@ -94,7 +94,7 @@
   box-shadow: 0 1px 2px color-mix(in srgb, var(--tylina-shadow) 18%, transparent);
 }
 
-.mermaidFlowchartBuilder {
+.openFlowKitBuilder {
   display: grid;
   grid-template-rows: auto minmax(250px, 1fr) auto;
   gap: 8px;
@@ -103,14 +103,31 @@
   overflow: hidden;
 }
 
-.mermaidFlowchartToolbar {
+.openFlowKitToolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
 }
 
-.mermaidFlowchartToolbar label {
+.openFlowKitFamily {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.openFlowKitFamily strong {
+  color: var(--tylina-text);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.openFlowKitFamily span {
+  color: var(--tylina-text-muted);
+  font-size: 10px;
+}
+
+.openFlowKitToolbar label {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -119,9 +136,9 @@
   font-weight: 600;
 }
 
-.mermaidFlowchartToolbar select,
-.mermaidFlowchartInspector input,
-.mermaidFlowchartInspector select {
+.openFlowKitToolbar select,
+.openFlowKitInspector input,
+.openFlowKitInspector select {
   min-width: 0;
   height: 30px;
   padding: 4px 7px;
@@ -132,14 +149,15 @@
   background: var(--tylina-surface-raised);
 }
 
-.mermaidFlowchartToolbarActions {
+.openFlowKitToolbarActions {
   display: flex;
   align-items: center;
   gap: 6px;
 }
 
-.mermaidFlowchartToolbar button,
-.mermaidFlowchartInspector button {
+.openFlowKitToolbar button,
+.openFlowKitInspector button,
+.mermaidEditorImportNotice button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -152,13 +170,14 @@
   background: var(--tylina-surface-raised);
 }
 
-.mermaidFlowchartToolbar button:hover:not(:disabled),
-.mermaidFlowchartInspector button:hover:not(:disabled) {
+.openFlowKitToolbar button:hover:not(:disabled),
+.openFlowKitInspector button:hover:not(:disabled),
+.mermaidEditorImportNotice button:hover:not(:disabled) {
   color: var(--tylina-text);
   background: var(--tylina-surface-hover);
 }
 
-.mermaidFlowchartCanvas {
+.openFlowKitCanvas {
   min-width: 0;
   min-height: 0;
   border: 1px solid var(--tylina-border-subtle);
@@ -167,7 +186,7 @@
   background: var(--tylina-surface-subtle);
 }
 
-.mermaidFlowchartCanvas .react-flow {
+.openFlowKitCanvas .react-flow {
   --xy-background-color: var(--tylina-surface-subtle);
   --xy-node-border-default: 0;
   --xy-node-background-color-default: transparent;
@@ -178,15 +197,15 @@
   --xy-handle-border-color-default: var(--tylina-accent);
 }
 
-.mermaidFlowchartCanvasNode {
-  display: flex;
+.openFlowKitNode {
+  display: grid;
   align-items: center;
   justify-content: center;
-  width: 126px;
-  min-height: 46px;
-  padding: 8px 13px;
+  width: 150px;
+  min-height: 58px;
+  padding: 9px 14px;
   border: 1.5px solid var(--tylina-border);
-  border-radius: 3px;
+  border-radius: 6px;
   color: var(--tylina-text);
   background: var(--tylina-surface-raised);
   box-shadow: 0 2px 7px color-mix(in srgb, var(--tylina-shadow) 12%, transparent);
@@ -196,45 +215,72 @@
   overflow-wrap: anywhere;
 }
 
-.mermaidFlowchartCanvasNode[data-selected='true'] {
+.openFlowKitNode small {
+  color: var(--tylina-text-muted);
+  font-size: 8px;
+  font-weight: 650;
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+}
+
+.openFlowKitNode > span {
+  margin-top: 2px;
+}
+
+.openFlowKitNode[data-selected='true'] {
   border-color: var(--tylina-accent);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--tylina-accent) 14%, transparent);
 }
 
-.mermaidFlowchartCanvasNode[data-shape='rounded'] { border-radius: 23px; }
-.mermaidFlowchartCanvasNode[data-shape='diamond'] {
+.openFlowKitNode[data-shape='rounded'],
+.openFlowKitNode[data-shape='capsule'] { border-radius: 30px; }
+.openFlowKitNode[data-shape='diamond'] {
   min-height: 74px;
   clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
   padding-inline: 25px;
 }
-.mermaidFlowchartCanvasNode[data-shape='circle'] {
+.openFlowKitNode[data-shape='hexagon'] {
+  clip-path: polygon(15% 0, 85% 0, 100% 50%, 85% 100%, 15% 100%, 0 50%);
+  padding-inline: 25px;
+}
+.openFlowKitNode[data-shape='parallelogram'] {
+  clip-path: polygon(12% 0, 100% 0, 88% 100%, 0 100%);
+  padding-inline: 25px;
+}
+.openFlowKitNode[data-shape='circle'] {
   width: 74px;
   min-height: 74px;
   border-radius: 50%;
   padding: 9px;
 }
+.openFlowKitNode[data-shape='ellipse'] {
+  border-radius: 50%;
+}
+.openFlowKitNode[data-shape='cylinder'] {
+  border-radius: 50% / 14%;
+}
 
-.mermaidFlowchartCanvas .react-flow__minimap {
+.openFlowKitCanvas .react-flow__minimap {
   border: 1px solid var(--tylina-border-subtle);
   border-radius: 5px;
   background: color-mix(in srgb, var(--tylina-surface-raised) 88%, transparent);
 }
 
-.mermaidFlowchartCanvas .react-flow__controls {
+.openFlowKitCanvas .react-flow__controls {
   overflow: hidden;
   border: 1px solid var(--tylina-border-subtle);
   border-radius: 6px;
   box-shadow: none;
 }
 
-.mermaidFlowchartCanvas .react-flow__controls-button {
+.openFlowKitCanvas .react-flow__controls-button {
   border: 0;
   border-bottom: 1px solid var(--tylina-border-subtle);
   color: var(--tylina-text-muted);
   background: var(--tylina-surface-raised);
 }
 
-.mermaidFlowchartInspector {
+.openFlowKitInspector {
   display: grid;
   grid-template-columns: auto minmax(90px, 1fr) minmax(90px, 0.7fr) auto;
   align-items: center;
@@ -246,22 +292,47 @@
   background: var(--tylina-surface-subtle);
 }
 
-.mermaidFlowchartInspector strong,
-.mermaidFlowchartInspector > span {
+.openFlowKitInspector strong,
+.openFlowKitInspector > span {
   color: var(--tylina-text-muted);
   font-size: 11px;
   font-weight: 650;
 }
 
-.mermaidFlowchartInspector > span { grid-column: 1 / 4; }
-.mermaidFlowchartInspector > button.isDelete {
+.openFlowKitInspector > span { grid-column: 1 / 4; }
+.openFlowKitInspector > button.isDelete {
   width: 30px;
   padding: 0;
 }
 
-.mermaidFlowchartBuilder :focus-visible:not(.react-flow__node) {
+.openFlowKitBuilder :focus-visible:not(.react-flow__node),
+.mermaidEditorImportNotice :focus-visible {
   border-color: color-mix(in srgb, var(--tylina-accent) 55%, var(--tylina-border));
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--tylina-accent) 12%, transparent);
+}
+
+.mermaidEditorImportNotice {
+  align-self: center;
+  display: grid;
+  gap: 10px;
+  max-width: 430px;
+  margin: auto;
+  padding: 20px;
+  border: 1px solid var(--tylina-border-subtle);
+  border-radius: 10px;
+  color: var(--tylina-text-muted);
+  background: var(--tylina-surface-subtle);
+}
+
+.mermaidEditorImportNotice strong { color: var(--tylina-text); }
+.mermaidEditorImportNotice p,
+.mermaidEditorImportNotice ul { margin: 0; font-size: 12px; line-height: 1.5; }
+.mermaidEditorImportNotice ul { max-height: 104px; overflow: auto; padding-left: 20px; }
+.mermaidEditorImportNotice > div { display: flex; justify-content: flex-end; gap: 7px; }
+.mermaidEditorImportNotice button.isPrimary {
+  border-color: var(--tylina-accent);
+  color: var(--tylina-accent-contrast, white);
+  background: var(--tylina-accent);
 }
 
 .mermaidEditorPreviewPane {

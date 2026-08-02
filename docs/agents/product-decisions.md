@@ -333,10 +333,14 @@ Theorion 环境工具维护上游 0.6.0 的 frame、proof/result 与 callout cat
   表头或 figure 包装等不能无损映射的能力单独禁用，标准预设转换仍是显式可选动作。
   动态或重复 cell、不稳定 caption 无法无损 round-trip 时保留 Lens/Split，
   不用隐藏 metadata 猜测。
-- Mermaid builder 使用局部 merman import 生成普通 Typst source；
-  新流程图用离线 node canvas 编辑 typed graph，画布几何是 session-only view state，只有 graph 语义进入 Mermaid source。
+- Mermaid builder 使用局部 `mmdr` import 生成普通 Typst source；
+  OpenFlowKit adapter 为八种图族提供 parser、typed graph、serializer 与 ELK worker layout。
+  画布几何是 session-only view state，只有 Mermaid 语义进入 canonical source。
+  existing source 在第一次语义修改前逐字保持；partial import 必须明确转换，
+  unsupported source 保持源码编辑，不能静默规范化。
   existing edit 只对 AST 确认的 `mermaid` block raw 开放，并只替换该 raw node。
-  它不从 renderer、函数名或 raw 内容猜测图表身份，预览和落地复用统一 visual source transaction。
+  它不从 renderer、Typst 函数名或可见内容猜测目标，
+  预览和落地复用统一 visual source transaction 与真实编译。
 - Document Setup 以绝对页面方向、纸张、边距、分栏、页码、文字与段落参数为临时表单状态，由 provider 转成普通 `#set page/text/par` 源码并插入真实语义 prefix 末尾；
   预览、确认与撤销复用统一 source-tool transaction，不维护隐藏配置。重复配置通过 prefix 中较后的普通规则覆盖较早规则，已有手写规则仍可在 Prefix/Lens/Split 中继续编辑。
 

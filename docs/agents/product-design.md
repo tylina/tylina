@@ -355,13 +355,26 @@ tuple `columns` 的既有轨道由 provider 在当前表格 draft 中携带来�
 动态生成、重复 cell 或不稳定 caption 继续进入 Lens/Split；
 renderer 不按 `table`/`figure` 函数名、参数名、括号、SVG 或可见文字识别。
 
-「插入 → Mermaid 图表」打开源码驱动的 Mermaid 工具，提供常用图表模板、Mermaid source、生成的 Typst source 与真实编译预览。新建流程图还提供结构化节点画布：
-节点可拖拽、缩放/平移/框选，从 handle 拖线连接，选中节点或连线后编辑 label、shape 与端点，并可按显式方向自动排列。画布位置只属于当前临时工具会话，不写入文档或隐藏 metadata；
-typed graph 单向确定性生成普通 Mermaid source。任意手写或既有 Mermaid 不做反向解析猜测，仍在完整源码模式编辑。
-只有当前 source 与该 typed draft 的确定性输出完全一致时才能返回设计面板，选择其它模板会明确进入源码模式。新图表使用局部 `@preview/merman:0.1.0` import，不修改全局 show rule；
-编辑既有图表只允许 provider 找到 AST 确认的 block raw 且其语言为 `mermaid`，并只替换该 raw node，保留用户周围的 show、layout 与 package 配置。
-内容文字、函数名或渲染结果都不能被用来猜测 Mermaid。插入和更新都固定 exact source snapshot，通过一次 canonical source transaction 完成；
-源自旧 revision 的预览或结构检查不能落地。
+「插入 → Mermaid 图表」打开 source-first Mermaid 工具，提供八种 OpenFlowKit 图族模板、
+Mermaid source、生成的 Typst source 与真实编译预览。
+flowchart、state、sequence、class、ER、mindmap、journey 与 architecture
+都可从既有 Mermaid source 导入结构化画布。
+节点可拖拽，画布可缩放、平移和框选；支持的图族可新增或删除节点、连接节点、
+编辑其语义字段，并通过 worker 中的 ELK 按显式方向排列。
+画布几何只属于当前工具会话，不写入文档、clipboard、history 或隐藏 metadata。
+
+既有 Mermaid source 是 canonical state；在第一次语义画布操作前必须逐字保持。
+完整导入的图表可以直接编辑；只恢复部分结构、包含不能保留的 directive，
+或使用 OpenFlowKit-only extension 时，必须先显示具体诊断并由用户明确确认转换。
+不支持的图族或结构保持完整源码模式，不能静默删除源码或伪装成可编辑画布。
+新图表使用局部 `@preview/mmdr:0.2.2` import，以覆盖八种可视图族，
+并且每种模板和画布序列化结果都必须通过真实 renderer 编译。
+
+编辑既有图表只允许 provider 找到 AST 确认的 block raw 且其语言为 `mermaid`，
+并只替换该 raw node，保留用户周围的 show、layout 与 package 配置。
+内容文字、函数名或渲染结果都不能被用来猜测 Mermaid。
+插入和更新固定 exact source snapshot，通过一次 canonical source transaction 完成；
+源自旧 revision 的预览、结构检查或 layout 结果不能落地。
 
 「插入 → 快速插入」或 `Cmd/Ctrl+Shift+I` 打开锚定当前 Document、Source、Preamble 或 Lens
 caret/selection 的紧凑可搜索 popover，空段落 `+` 复用同一个面板。

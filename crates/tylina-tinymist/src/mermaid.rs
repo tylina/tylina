@@ -7,7 +7,7 @@ use crate::{
     CompiledMappingSnapshot, SourceEditPlan, SourceMappingError, SourceRange, position_for_offset,
 };
 
-const MERMAN_PACKAGE: &str = "@preview/merman:0.1.0";
+const MERMAID_RENDERER_PACKAGE: &str = "@preview/mmdr:0.2.2";
 const DEFAULT_MERMAID_SOURCE: &str = "flowchart TD\n  N1(\"Start\")\n  N2[\"Finish\"]\n  N1 --> N2";
 const MAX_MERMAID_SOURCE_BYTES: usize = 1_000_000;
 
@@ -108,7 +108,9 @@ impl CompiledMappingSnapshot {
 pub fn create_mermaid_source(model: &MermaidEditorModel) -> Result<String, SourceMappingError> {
     validate_model(model)?;
     let raw = create_mermaid_raw_block(&model.source);
-    let source = format!("#{{\n  import \"{MERMAN_PACKAGE}\": mermaid\n  mermaid(\n{raw}\n  )\n}}");
+    let source = format!(
+        "#{{\n  import \"{MERMAID_RENDERER_PACKAGE}\": mermaid\n  mermaid(\n({raw}).text\n  )\n}}"
+    );
     let parsed = Source::detached(&source);
     let (errors, _) = parsed.root().errors_and_warnings();
     if let Some(error) = errors.first() {
@@ -228,22 +230,95 @@ mod tests {
         })
         .unwrap();
 
-        assert!(source.contains("@preview/merman:0.1.0"));
+        assert!(source.contains("@preview/mmdr:0.2.2"));
         assert!(source.contains("```mermaid\nflowchart TD\n  A --> B\n```"));
         let parsed = Source::detached(&source);
         assert!(parsed.root().errors_and_warnings().0.is_empty());
     }
 
     #[test]
-    fn generated_mermaid_source_compiles_with_real_merman() {
-        let source = create_mermaid_source(&MermaidEditorModel {
-            source: "flowchart TD\n  A[Write] --> B[Render]".into(),
-        })
-        .unwrap();
-        TinymistSourceMapper::compile(
-            MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, &source),
-        )
-        .unwrap_or_else(|error| panic!("generated Mermaid source should compile: {error}"));
+    fn supported_visual_families_compile_with_real_renderer() {
+        let diagrams = [
+            ("flowchart", "flowchart TD\n  A[Write] --> B[Render]"),
+            (
+                "state",
+                "stateDiagram-v2\n  [*] --> Editing\n  Editing --> Preview",
+            ),
+            (
+                "sequence",
+                "sequenceDiagram\n  participant A\n  participant B\n  A->>B: Hello",
+            ),
+            (
+                "class",
+                "classDiagram\n  class Document\n  class Editor\n  Editor --> Document",
+            ),
+            (
+                "entity relationship",
+                "erDiagram\n  AUTHOR ||--o{ DOCUMENT : writes",
+            ),
+            (
+                "mind map",
+                "mindmap\n  root((Idea))\n    Research\n    Draft",
+            ),
+            (
+                "journey",
+                "journey\n  title Writing\n  section Draft\n    Research: 5: Author",
+            ),
+            (
+                "architecture",
+                "architecture-beta\n  service api(server)[API]\n  service db(database)[Database]\n  api:R --> L:db",
+            ),
+            (
+                "edited flowchart",
+                "flowchart LR\n  Start([\"Start\"])\n  Decide{\"Ready?\"}\n  Finish(\"Finish\")\n  Node4(\"Node4\")\n  Start --> Decide\n  Decide -->|\"Yes\"| Finish\n  Decide -->|\"No\"| Start",
+            ),
+            (
+                "edited state",
+                "stateDiagram-v2\n  direction TB\n  state \"Editing\" as Editing\n  state \"Preview\" as Preview\n  state \"Node4\" as Node4\n  [*] --> Editing\n  Editing --> Preview\n  Preview --> Editing",
+            ),
+            (
+                "edited sequence",
+                "sequenceDiagram\n  participant A as Alice\n  participant B as Bob\n  participant Participant3\n  A->>B: Hello\n  B-->>A: Hi",
+            ),
+            (
+                "edited class",
+                "classDiagram\n  class Document\n  class Editor\n  class Class3\n  Editor --> Document",
+            ),
+            (
+                "edited entity relationship",
+                "erDiagram\n  AUTHOR {\n    string name\n  }\n  DOCUMENT {\n    string title\n  }\n  ENTITY3 {\n  }\n  AUTHOR ||--o{ DOCUMENT : writes",
+            ),
+            (
+                "edited mind map",
+                "mindmap\nroot((Idea))\n  Research\n  Draft\n  Review\nNode5",
+            ),
+            (
+                "edited journey",
+                "journey\n  title Writing flow\n  section Draft\n    Research: 5: Author\n    Write: 3: Author\n  section General\n    Node3: 3",
+            ),
+            (
+                "edited architecture",
+                "architecture-beta\n  group cloud[Cloud]\n  service api(server)[API] in cloud\n  service db(database)[Database] in cloud\n  service Node4(server)[Node4]\n  api:R --> L:db",
+            ),
+        ];
+
+        let mut failures = Vec::new();
+        for (name, diagram) in diagrams {
+            let source = create_mermaid_source(&MermaidEditorModel {
+                source: diagram.into(),
+            })
+            .unwrap();
+            if let Err(error) = TinymistSourceMapper::compile(
+                MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, &source),
+            ) {
+                failures.push(format!("{name}: {error}"));
+            }
+        }
+        assert!(
+            failures.is_empty(),
+            "visual Mermaid families must compile:\n{}",
+            failures.join("\n")
+        );
     }
 
     #[test]

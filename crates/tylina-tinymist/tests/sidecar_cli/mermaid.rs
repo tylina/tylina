@@ -3,7 +3,7 @@ use serde_json::json;
 use super::{MAIN_FILE, run_sidecar, serve_request};
 
 #[test]
-fn mermaid_editor_inserts_source_that_compiles_with_real_merman() {
+fn mermaid_editor_inserts_source_that_compiles_with_real_renderer() {
     let response = run_sidecar(serve_request(
         1,
         "",
@@ -18,7 +18,7 @@ fn mermaid_editor_inserts_source_that_compiles_with_real_merman() {
     let replacement = response["sourceEditPlan"]["replacement"]
         .as_str()
         .expect("Mermaid edit should return source");
-    assert!(replacement.contains("@preview/merman:0.1.0"));
+    assert!(replacement.contains("@preview/mmdr:0.2.2"));
     assert!(replacement.contains("```mermaid"));
 
     let compiled = run_sidecar(json!({

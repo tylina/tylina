@@ -34,6 +34,8 @@
     "test:electron:selection-ladder": "node benchmarks/electron/selection-ladder-smoke.mjs",
     "pretest:electron:slides": "cargo build --locked --release -p tylina-tinymist && pnpm --filter @tylina/desktop build",
     "test:electron:slides": "node benchmarks/electron/slides-mode-smoke.mjs",
+    "pretest:electron:mermaid": "cargo build --locked --release -p tylina-tinymist && pnpm --filter @tylina/desktop build",
+    "test:electron:mermaid": "node benchmarks/electron/mermaid-editor-smoke.mjs",
     "pretest:electron:agent-settings": "cargo build --locked --release -p tylina-tinymist && pnpm --filter @tylina/desktop build",
     "test:electron:agent-settings": "node benchmarks/electron/agent-settings-smoke.mjs",
     "pretest:electron:agent-quick-insert": "cargo build --locked --release -p tylina-tinymist && pnpm --filter @tylina/desktop build",

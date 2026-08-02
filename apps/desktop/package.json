@@ -50,6 +50,7 @@
     "@xyflow/react": "12.11.2",
     "data-uri-to-buffer": "8.0.0",
     "detypify-service": "0.2.4",
+    "elkjs": "0.11.0",
     "hast-util-from-html": "2.0.3",
     "hast-util-to-html": "9.0.5",
     "hast-util-to-mdast": "10.1.2",

@@ -8,10 +8,7 @@ import type { EditorState } from '../editor/state'
 import type { MonacoWorkspaceSourceRepository } from '../editor/source-repository/monaco-workspace-source-repository'
 import { useSourceToolTransaction } from '../editor-tools/use-source-tool-transaction'
 import { useSelectedSourceStructureInspection } from '../editor-tools/use-selected-source-structure-inspection'
-import {
-  createDefaultMermaidFlowchart,
-  serializeMermaidFlowchart
-} from './flowchart-model'
+import { DEFAULT_MERMAID_SOURCE } from './openflowkit/templates'
 
 const PREVIEW_DELAY_MS = 260
 
@@ -21,7 +18,7 @@ export type MermaidInspectionState =
   | { stage: 'error'; detail: string }
 
 export function createDefaultMermaidModel(): MermaidEditorModel {
-  return { source: serializeMermaidFlowchart(createDefaultMermaidFlowchart()) }
+  return { source: DEFAULT_MERMAID_SOURCE }
 }
 
 export function useMermaidEditorController({
