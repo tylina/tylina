@@ -15,10 +15,13 @@ import {
   type TylinaMcpToolService
 } from './workspace-agent/tylina-mcp-tools'
 import {
+  createTylinaMcpSkillResourceReader
+} from './workspace-agent/tylina-mcp-skills'
+import {
   installStdioServerLifecycle
 } from './workspace-agent/stdio-lifecycle'
 
-const SERVER_VERSION = '0.3.0'
+const SERVER_VERSION = '0.4.0'
 const activeTools = new Set<TylinaMcpToolService>()
 
 const handle = serveStdio(() => {
@@ -60,10 +63,18 @@ function createToolServiceFromEnvironment(
     'TYLINA_MCP_MAIN_FILE',
     false
   )
+  const skillsRootPath = readAbsoluteEnvironmentPath(
+    env,
+    'TYLINA_MCP_SKILLS_ROOT',
+    true
+  )
   const configuredSidecar = readSidecarOptions(env)
   return createTylinaMcpToolService({
     rootPath: rootPath as string,
     mainFilePath,
+    readSkillResource: createTylinaMcpSkillResourceReader({
+      skillsRootPath: skillsRootPath as string
+    }),
     intelligence: createDocumentIntelligenceService(
       configuredSidecar ?? createDefaultSidecarProcessOptions(rootPath as string)
     )

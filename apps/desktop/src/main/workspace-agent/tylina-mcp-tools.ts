@@ -21,6 +21,10 @@ import {
   type TylinaMcpTemplateListRequest,
   type TylinaMcpTemplateListResult
 } from './tylina-mcp-templates'
+import {
+  type ReadTylinaMcpSkillResource,
+  type TylinaMcpSkillResourceResult
+} from './tylina-mcp-skills'
 
 const MAX_WORKSPACE_FILES = 20_000
 const MAX_ERROR_LENGTH = 8_192
@@ -218,6 +222,7 @@ export interface TylinaMcpToolService {
   listTemplates(
     request: TylinaMcpTemplateListRequest
   ): Promise<TylinaMcpTemplateListResult>
+  readSkillResource(request: { path: string }): Promise<TylinaMcpSkillResourceResult>
   renderSummary(): Promise<TylinaMcpRenderSummary>
   renderOverview(request: {
     startPage: number
@@ -232,16 +237,23 @@ export function createTylinaMcpToolService({
   rootPath,
   mainFilePath,
   intelligence,
-  loadTemplateCatalog
+  loadTemplateCatalog,
+  readSkillResource
 }: {
   rootPath: string
   mainFilePath: string | null
   intelligence: DocumentIntelligenceService
   loadTemplateCatalog?: LoadTemplateCatalog
+  readSkillResource?: ReadTylinaMcpSkillResource
 }): TylinaMcpToolService {
   const cachedTemplateCatalog = createCachedTemplateCatalogLoader({
     ...(loadTemplateCatalog ? { loadCatalog: loadTemplateCatalog } : {})
   })
+  const loadSkillResource = readSkillResource ?? (async ({ path }) => ({
+    available: false as const,
+    path,
+    error: 'Packaged Skill resources are unavailable'
+  }))
   return {
     async workspaceInfo() {
       const snapshot = await loadWorkspaceSnapshot({
@@ -262,6 +274,10 @@ export function createTylinaMcpToolService({
         loadCatalog: cachedTemplateCatalog,
         request
       })
+    },
+
+    readSkillResource(request) {
+      return loadSkillResource(request)
     },
 
     async validateDocument() {

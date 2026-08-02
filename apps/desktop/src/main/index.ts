@@ -206,6 +206,7 @@ const workspaceAgentMcpService = createWorkspaceAgentMcpService({
       entrypointPath: join(import.meta.dirname, 'tylina-mcp.js'),
       rootPath: cwd,
       mainFilePath,
+      skillsRootPath: builtInSkillsRootPath,
       sidecar: sidecarProcessOptions
     }),
   resolveExecutable: (command) => resolveConfiguredExecutable(command, {

@@ -40,8 +40,19 @@ describe('workspace Agent bundled Skill resources', () => {
     expect(quickSlides[0]).toContain('Tylina bundled Skill resource: typst-authoring')
     expect(quickSlides[1]).toContain('Tylina bundled Skill resource: typst-slides-simple')
     expect(quickSlides[1]).toContain("read only that theme's `theme.md` and `demo.typ`")
-    expect(quickSlides[1]).toContain(`${skillsRootPath}/_shared/slides/themes`)
-    expect(quickSlides[1]).toContain('resolve ${SKILL_DIR} to that trusted Skill root')
+    expect(quickSlides[1]).toContain('tylina_read_skill_resource')
+    expect(quickSlides[1]).toContain(
+      '${TYLINA_SKILLS_ROOT}/_shared/slides/themes'
+    )
+    expect(quickSlides[1]).toContain(
+      '`${SKILL_DIR}/...` maps to `typst-slides-simple/...'
+    )
+    expect(quickSlides[1]).toContain(
+      '`${TYLINA_SKILLS_ROOT}/...` maps to the path after that prefix'
+    )
+    expect(quickSlides[1]).not.toContain(
+      `${skillsRootPath}/_shared/slides/themes`
+    )
 
     const complexSlides = await loadSkillResources('touying-slides')
     expect(complexSlides).toHaveLength(2)

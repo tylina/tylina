@@ -248,6 +248,10 @@ renderer 只拥有可发现的 catalog 与本地化展示，
 不能读取任意路径或把资源正文复制到前端状态。
 packaged build 把相同目录作为只读 resources 发布；
 开发态与发布态通过同一个 root resolver 定位，不能依赖被忽略的 `local/` checkout。
+选中 Skill 后，Agent 通过只读 `tylina_read_skill_resource` 按 portable relative path
+渐进读取需要的 text reference；main 不把整个 reference tree 塞进 prompt。
+该工具只读取受信 packaged root 内的 UTF-8 文本，拒绝绝对路径、越界、symlink、
+不支持的扩展名和超过 128 KiB 的单文件，并返回 byte count 与 SHA-256。
 
 Slides 明确提供两个入口：
 
@@ -423,6 +427,8 @@ Tylina MCP 的第一阶段提供：
 - 从官方 Typst Universe preview index 返回最新 template package metadata；
   支持有界 query、category、discipline、offset 和 limit，
   单次最多返回 50 项，并显式标记上游不可用或单项 metadata 截断。
+- 按 portable relative path 读取一个受信 packaged Skill UTF-8 text resource；
+  单文件最多 128 KiB，并返回 media type、byte count 与 SHA-256。
 - 按需返回页面数量与尺寸摘要；
   摘要只序列化 compiled snapshot 的页号与 point 尺寸，不生成或跨 IPC 传输 SVG。
 - 按一基起始页返回最多连续 8 页的 36–72 PPI PNG overview，
@@ -446,6 +452,9 @@ Templates 工具不维护 Tylina 私有静态目录；
 在 MCP 进程中缓存五分钟 catalog snapshot，避免分页重复联网或跨页漂移。
 Package metadata 和网络错误都视为不可信输入；
 结果必须有界，且该工具的 MCP annotation 必须声明 `openWorldHint`。
+Skill resource 工具只接受 canonical relative path，使用标准 host path ownership 检查
+限制在 packaged Skills root；它不读取 workspace、package cache 或任意宿主路径，
+也不返回二进制主题资产。
 Overview 必须在一个 sidecar snapshot 中渲染，限制总像素和编码字节；
 达到文档末尾可以少于请求页数，超预算不能静默降 PPI 或漏页。
 Tylina MCP 2.0 可以继续提供跨 include 的 compiled/exported outline 等只读工具。

@@ -88,6 +88,14 @@ describe('Tylina MCP server', () => {
           thumbnailUrl: null
         }]
       })),
+      readSkillResource: vi.fn(async () => ({
+        available: true as const,
+        path: 'typst-slides-simple/SKILL.md',
+        mediaType: 'text/markdown' as const,
+        bytes: 20,
+        sha256: 'skill-sha256',
+        content: '# Quick Typst Slides\n'
+      })),
       renderSummary: vi.fn(async () => ({
         valid: true,
         mainFile: 'main.typ',
@@ -150,6 +158,7 @@ describe('Tylina MCP server', () => {
       expect(listed.tools.map((tool) => tool.name)).toEqual([
         'tylina_workspace_info',
         'tylina_list_templates',
+        'tylina_read_skill_resource',
         'tylina_validate_document',
         'tylina_document_outline',
         'tylina_semantic_targets',
@@ -199,6 +208,26 @@ describe('Tylina MCP server', () => {
         category: 'paper',
         offset: 0,
         limit: 5
+      })
+      const skillResource = await client.callTool({
+        name: 'tylina_read_skill_resource',
+        arguments: {
+          path: 'typst-slides-simple/SKILL.md'
+        }
+      })
+      expect(skillResource).toMatchObject({
+        content: [{
+          type: 'text',
+          text: '# Quick Typst Slides\n'
+        }],
+        structuredContent: {
+          available: true,
+          path: 'typst-slides-simple/SKILL.md'
+        }
+      })
+      expect(skillResource.structuredContent).not.toHaveProperty('content')
+      expect(tools.readSkillResource).toHaveBeenCalledWith({
+        path: 'typst-slides-simple/SKILL.md'
       })
       await expect(client.callTool({
         name: 'tylina_validate_document',

@@ -67,17 +67,18 @@ async function loadSkillResource({
   }
 
   const source = await readFile(skillFilePath, 'utf8')
-  const resolvedSource = source
-    .replaceAll('${SKILL_DIR}', skillDirPath)
-    .replaceAll('${TYLINA_SKILLS_ROOT}', rootPath)
   return [
     `Tylina bundled Skill resource: ${resourceId}.`,
-    `Trusted Skill root: ${skillDirPath}`,
+    'Read referenced packaged text with the read-only tylina_read_skill_resource tool.',
     [
-      'In files referenced by this Skill, resolve ${SKILL_DIR} to that trusted Skill root',
-      `and resolve \${TYLINA_SKILLS_ROOT} to ${rootPath}.`
+      `For that tool, \`\${SKILL_DIR}/...\` maps to \`${resourceId}/...\`,`,
+      'and `${TYLINA_SKILLS_ROOT}/...` maps to the path after that prefix.'
     ].join(' '),
-    resolvedSource
+    [
+      `Direct host fallback only: Skill root is ${skillDirPath};`,
+      `catalog root is ${rootPath}.`
+    ].join(' '),
+    source
   ].join('\n')
 }
 

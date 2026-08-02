@@ -14,6 +14,7 @@ describe('Tylina MCP launch configuration', () => {
         '/Applications/Tylina.app/Contents/Resources/app.asar/out/main/tylina-mcp.js',
       rootPath: '/workspace',
       mainFilePath: '/workspace/paper.typ',
+      skillsRootPath: '/Applications/Tylina.app/Contents/Resources/skills',
       sidecar: {
         command:
           '/Applications/Tylina.app/Contents/Resources/runtime/tylina-tinymist',
@@ -29,7 +30,11 @@ describe('Tylina MCP launch configuration', () => {
       env: expect.arrayContaining([
         { name: 'ELECTRON_RUN_AS_NODE', value: '1' },
         { name: 'TYLINA_MCP_WORKSPACE_ROOT', value: '/workspace' },
-        { name: 'TYLINA_MCP_MAIN_FILE', value: '/workspace/paper.typ' }
+        { name: 'TYLINA_MCP_MAIN_FILE', value: '/workspace/paper.typ' },
+        {
+          name: 'TYLINA_MCP_SKILLS_ROOT',
+          value: '/Applications/Tylina.app/Contents/Resources/skills'
+        }
       ])
     })
   })

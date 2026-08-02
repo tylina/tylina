@@ -22,6 +22,7 @@ export interface TylinaMcpLaunchOptions {
   entrypointPath: string
   rootPath: string
   mainFilePath: string | null
+  skillsRootPath: string
   sidecar: SidecarProcessOptions
 }
 
@@ -30,6 +31,7 @@ export function createTylinaMcpServerDefinition({
   entrypointPath,
   rootPath,
   mainFilePath,
+  skillsRootPath,
   sidecar
 }: TylinaMcpLaunchOptions): McpServerStdio {
   return {
@@ -42,6 +44,7 @@ export function createTylinaMcpServerDefinition({
       ...(mainFilePath
         ? [{ name: 'TYLINA_MCP_MAIN_FILE', value: mainFilePath }]
         : []),
+      { name: 'TYLINA_MCP_SKILLS_ROOT', value: skillsRootPath },
       { name: 'TYLINA_MCP_SIDECAR_COMMAND', value: sidecar.command },
       {
         name: 'TYLINA_MCP_SIDECAR_ARGS',

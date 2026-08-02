@@ -35,8 +35,9 @@ export function createTylinaMcpServer({
     { name: 'tylina', version },
     {
       instructions:
-        'Use these read-only tools to inspect and verify the current Tylina document. ' +
-        'They always read the latest persisted workspace files.'
+        'Use these read-only tools to inspect and verify the current Tylina document ' +
+        'and to progressively read trusted packaged Skill references. Document tools ' +
+        'always read the latest persisted workspace files.'
     }
   )
   registerTool(
@@ -92,6 +93,39 @@ export function createTylinaMcpServer({
         text: JSON.stringify(result)
       }],
       structuredContent: result
+    }
+  })
+  server.registerTool('tylina_read_skill_resource', {
+    description:
+      'Read one bounded UTF-8 text resource from Tylina\'s packaged Skills catalog. ' +
+      'Use portable resource paths supplied by the selected bundled Skill.',
+    inputSchema: z.object({
+      path: z.string()
+        .min(1)
+        .max(4_096)
+        .describe('Portable path relative to the packaged Skills root.')
+    }),
+    annotations: readOnlyAnnotations(
+      'Read one trusted packaged Skill text resource.'
+    )
+  }, async ({ path }) => {
+    const result = await tools.readSkillResource({ path })
+    if (!result.available) {
+      return {
+        content: [{
+          type: 'text' as const,
+          text: JSON.stringify(result)
+        }],
+        structuredContent: result
+      }
+    }
+    const { content, ...metadata } = result
+    return {
+      content: [{
+        type: 'text' as const,
+        text: content
+      }],
+      structuredContent: metadata
     }
   })
   registerTool(

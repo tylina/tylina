@@ -170,14 +170,17 @@ Settings 通过独立的 typed management IPC 读取和修改配置。
 只完成真实 MCP initialize 和 tools/list 后关闭，不调用任何工具。
 配置变化不修改 live runtime；
 新建、恢复或重连会话时才重新取得内置与用户配置服务器的完整快照。
-Main 只把已验证的 session cwd、workspace-relative main file 和现有 sidecar launch
-转换为该内置 server 的进程环境。
+Main 只把已验证的 session cwd、workspace-relative main file、packaged Skills root
+和现有 sidecar launch 转换为该内置 server 的进程环境。
 没有 main file 时仍可查询 workspace，但 compile 与 render 明确返回 unavailable，
 不能猜测 `main.typ` 或其它候选。
 内置 MCP 提供 workspace info、真实 Tinymist validation、有界结构化 diagnostics、
 provider-backed main-file outline、source-file semantic targets、
 官方 Typst Universe templates 列表、rendered page summary、
-有界 PNG overview 与按 PPI 获取单页 PNG。
+有界 PNG overview、按 PPI 获取单页 PNG，
+以及按 portable relative path 读取受信 packaged Skill UTF-8 text resource。
+Skill resource 单文件最多 128 KiB；返回 media type、byte count 与 SHA-256，
+拒绝绝对路径、越界、symlink、二进制和不支持的扩展名。
 Templates 列表与 Template Gallery 共用官方 preview package index loader；
 MCP 单次最多返回 50 项有界 metadata，并在进程内缓存五分钟 catalog snapshot。
 该工具不读取或修改 workspace，远端不可用必须显式返回，
@@ -200,6 +203,8 @@ Overview 在同一次 sidecar query 和 compiled snapshot 中渲染连续页面�
 并通过现有 document-intelligence provider 调用 sidecar。
 内置 MCP 不返回 SVG bytes、不持有 canonical source，
 也不能修改文件、History 或 UI。
+Skill resource reader 只拥有 packaged Skills root，
+不能借 portable path 读取 workspace、package cache 或其它宿主文件。
 Preload 只暴露按 `WebContents` owner 校验的 typed session IPC；
 普通 session 请求不能选择任意 executable、传入环境变量或访问 stdio。
 默认 Agent 是 renderer 全局偏好；
