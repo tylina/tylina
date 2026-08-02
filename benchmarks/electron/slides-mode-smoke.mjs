@@ -99,6 +99,7 @@ try {
   )
   const result = await measureSlidesMode(client, {
     fixtureId: fixture.id,
+    fixtureSource: fixture.source,
     pageCount,
     screenshotDirectory
   })

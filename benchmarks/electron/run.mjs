@@ -737,6 +737,7 @@ async function measureFixture(fixture) {
     }
     const viewportSamples = await measureMultiPageViewport(client, sampleCount, {
       fixtureId: fixture.id,
+      fixtureSource: fixture.source,
       slidesMemoryCycleCount: fixture.id === 'touying' ? 3 : 1,
       onSlidesModeCheckpoint: fixture.id === 'touying'
         ? (name) => recordSemanticMemoryCheckpoint(`slides${name[0].toUpperCase()}${name.slice(1)}`)

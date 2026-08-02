@@ -1,6 +1,9 @@
 import { evaluateCdp, waitForCdpValue } from './cdp-client.mjs'
 
-export async function verifySlidesWorkspace(client, { fixtureId, pageCount }) {
+export async function verifySlidesWorkspace(
+  client,
+  { fixtureId, fixtureSource, pageCount }
+) {
   const initial = await waitForCdpValue(
     client,
     `(() => {
@@ -113,11 +116,64 @@ export async function verifySlidesWorkspace(client, { fixtureId, pageCount }) {
       'thumbnail click to restore the active slide'
     )
   }
+  const sharedSpeakerNotePages = await verifySharedSpeakerNoteAcrossSubslides(
+    client,
+    initial.currentPageIndex
+  )
+  const dividedSlideEntry = fixtureSource?.includes('== Prime numbers')
+    ? await verifyTouyingDividedSlideEntry(client, fixtureSource)
+    : false
   return {
+    slidesModeDividedSlideEntry: dividedSlideEntry,
     slidesFilmstripViewRestart: true,
-    slidesModeSharedSpeakerNotePages:
-      await verifySharedSpeakerNoteAcrossSubslides(client, initial.currentPageIndex)
+    slidesModeSharedSpeakerNotePages: sharedSpeakerNotePages
   }
+}
+
+async function verifyTouyingDividedSlideEntry(client, source) {
+  const headingOffset = source.indexOf('== Prime numbers')
+  const visibleText = 'There are infinitely many primes.'
+  const visibleTextOffset = source.indexOf(visibleText, headingOffset)
+  const dividerOffset = source.indexOf('#pagebreak(weak: true)', visibleTextOffset)
+  if (headingOffset < 0 || visibleTextOffset < 0 || dividerOffset < 0) return false
+  const expectedCaretOffset = visibleTextOffset + visibleText.length
+
+  const targetPageIndex = await evaluateCdp(client, `(() => {
+    const thumbnail = [...document.querySelectorAll(
+      '.slidesSidebarThumbnail[data-page-index]'
+    )].find((candidate) =>
+      candidate.querySelector('.slidesSidebarThumbnailTitle')
+        ?.textContent?.trim() === 'Prime numbers'
+    )
+    if (!(thumbnail instanceof HTMLButtonElement)) {
+      throw new Error('Missing Prime numbers Slides thumbnail')
+    }
+    thumbnail.click()
+    return thumbnail.dataset.pageIndex
+  })()`)
+
+  await waitForCdpValue(
+    client,
+    `(() => {
+      const detail = window.__tylinaBenchmark.events.at(-1)?.detail
+      const range = detail?.selectedSourceRange
+      return document.querySelector('.documentSurface')?.dataset.slidesMode === 'true' &&
+        document.querySelector('.documentSurface')?.dataset.slidesPageIndex ===
+          ${JSON.stringify(targetPageIndex)} &&
+        !document.querySelector('[data-testid="source-lens"]') &&
+        !document.querySelector('.sourcePaneShell') &&
+        detail?.activeEditingSurface === 'document' &&
+        range?.start.offset === ${expectedCaretOffset} &&
+        range?.end.offset === ${expectedCaretOffset} &&
+        range.start.offset > ${headingOffset} &&
+        range.end.offset < ${dividerOffset}
+    })()`,
+    {
+      timeoutMs: 5_000,
+      description: 'Touying divided slide to focus its last visible body content'
+    }
+  )
+  return true
 }
 
 export async function verifyDocumentFilmstripNavigation(client, { pageCount }) {
@@ -193,6 +249,29 @@ export async function verifyDocumentFilmstripNavigation(client, { pageCount }) {
         centerDelta <= 40
     })()`,
     { timeoutMs: 3_000, description: 'Document filmstrip page-centered navigation' }
+  )
+  await waitForCdpValue(
+    client,
+    `(() => {
+      const list = document.querySelector('.slidesSidebarList')
+      if (!(list instanceof HTMLElement)) return false
+      const listBounds = list.getBoundingClientRect()
+      const visible = [...document.querySelectorAll(
+        '.slidesSidebarThumbnail[data-page-index]'
+      )].filter((thumbnail) => {
+        const bounds = thumbnail.getBoundingClientRect()
+        return bounds.bottom > listBounds.top && bounds.top < listBounds.bottom
+      })
+      return visible.length > 0 && visible.every((thumbnail) => {
+        const image = thumbnail.querySelector('.slidesSidebarPageFrame img')
+        return image instanceof HTMLImageElement && image.complete &&
+          image.naturalWidth > 0 && image.naturalHeight > 0
+      })
+    })()`,
+    {
+      timeoutMs: 10_000,
+      description: 'all visible Document filmstrip thumbnails to decode'
+    }
   )
   const finalState = await evaluateCdp(client, `(() => {
     const detail = window.__tylinaBenchmark.events.at(-1)?.detail

@@ -17,6 +17,7 @@ export async function measureMultiPageViewport(
   sampleCount,
   {
     fixtureId,
+    fixtureSource,
     onSlidesModeCheckpoint,
     screenshotDirectory,
     slidesMemoryCycleCount = 1
@@ -29,6 +30,7 @@ export async function measureMultiPageViewport(
   if (pageCount < 2) {
     const slidesMode = await measureSlidesMode(client, {
       fixtureId,
+      fixtureSource,
       onSlidesModeCheckpoint,
       pageCount,
       screenshotDirectory,
@@ -93,6 +95,7 @@ export async function measureMultiPageViewport(
   }
   const slidesMode = await measureSlidesMode(client, {
     fixtureId,
+    fixtureSource,
     onSlidesModeCheckpoint,
     pageCount,
     screenshotDirectory,
@@ -155,6 +158,7 @@ export async function measureSlidesMode(
   client,
   {
     fixtureId,
+    fixtureSource,
     onSlidesModeCheckpoint,
     pageCount,
     screenshotDirectory,
@@ -170,6 +174,7 @@ export async function measureSlidesMode(
   )
   const workspaceVerification = await verifySlidesWorkspace(client, {
     fixtureId,
+    fixtureSource,
     pageCount
   })
   const currentPageVisible = await evaluateCdp(client, `(() => {
@@ -208,6 +213,10 @@ export async function measureSlidesMode(
     { timeoutMs: 3_000, description: 'Slides Mode to close' }
   )
   await onSlidesModeCheckpoint?.('afterExit')
+  await repeatSlidesModeMemoryCycles(client, {
+    count: slidesMemoryCycleCount,
+    onCheckpoint: onSlidesModeCheckpoint
+  })
   const documentFilmstrip = await verifyDocumentFilmstripNavigation(client, {
     pageCount
   })
@@ -218,10 +227,6 @@ export async function measureSlidesMode(
       `${fixtureId ?? 'fixture'}-document-filmstrip.png`
     )
   }
-  await repeatSlidesModeMemoryCycles(client, {
-    count: slidesMemoryCycleCount,
-    onCheckpoint: onSlidesModeCheckpoint
-  })
   return {
     slidesModeOpenMs: openedAt - startedAt,
     slidesModeMemoryCycles: slidesMemoryCycleCount,
