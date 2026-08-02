@@ -14,6 +14,7 @@ pub(crate) fn create_full_current_frame_from_delta(delta_frame: Vec<u8>) -> Vec<
 
 pub(crate) fn create_incremental_svg_frame(
     source_revision: usize,
+    page_count: usize,
     frame: Vec<u8>,
 ) -> IncrementalSvgFrame {
     let frame_kind = if frame.starts_with(NEW_PREFIX) {
@@ -25,6 +26,7 @@ pub(crate) fn create_incremental_svg_frame(
 
     IncrementalSvgFrame {
         source_revision,
+        page_count,
         frame_kind,
         byte_length,
         frame_base64: STANDARD.encode(frame),

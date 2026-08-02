@@ -238,6 +238,7 @@ describe('incremental SVG DOM renderer', () => {
 
     await renderer.applyFrame({
       sourceRevision: 1,
+      pageCount: 2,
       frameKind: 'new',
       frameBase64: btoa('new,first'),
       byteLength: 'new,first'.length
@@ -246,6 +247,7 @@ describe('incremental SVG DOM renderer', () => {
 
     await renderer.applyFrame({
       sourceRevision: 2,
+      pageCount: 2,
       frameKind: 'diff-v1',
       frameBase64: btoa('diff-v1,second'),
       byteLength: 'diff-v1,second'.length
@@ -289,12 +291,14 @@ describe('incremental SVG DOM renderer', () => {
 
     await renderer.applyFrame({
       sourceRevision: 1,
+      pageCount: 2,
       frameKind: 'new',
       frameBase64: btoa('new,first'),
       byteLength: 'new,first'.length
     })
     const result = await renderer.applyFrame({
       sourceRevision: 2,
+      pageCount: 2,
       frameKind: 'diff-v1',
       frameBase64: btoa('diff-v1,second'),
       byteLength: 'diff-v1,second'.length
@@ -336,6 +340,7 @@ describe('incremental SVG DOM renderer', () => {
 
     const result = await renderer.applyFrame({
       sourceRevision: 1,
+      pageCount: 0,
       frameKind: 'new',
       frameBase64: btoa('new,empty'),
       byteLength: 'new,empty'.length
@@ -493,6 +498,7 @@ describe('incremental SVG DOM renderer', () => {
 
     await renderer.applyFrame({
       sourceRevision: 1,
+      pageCount: 1,
       frameKind: 'new',
       frameBase64: btoa('new,frame'),
       byteLength: 'new,frame'.length
@@ -529,6 +535,7 @@ describe('incremental SVG DOM renderer', () => {
 
     const result = await renderer.applyFrame({
       sourceRevision: 1,
+      pageCount: 2,
       frameKind: 'new',
       frameBase64: btoa('new,frame'),
       byteLength: 'new,frame'.length
@@ -607,12 +614,14 @@ describe('incremental SVG DOM renderer', () => {
 
     await renderer.applyFrame({
       sourceRevision: 1,
+      pageCount: 1,
       frameKind: 'new',
       frameBase64: btoa('new,first'),
       byteLength: 'new,first'.length
     })
     await renderer.applyFrame({
       sourceRevision: 2,
+      pageCount: 1,
       frameKind: 'new',
       frameBase64: btoa('new,second'),
       byteLength: 'new,second'.length
@@ -667,6 +676,7 @@ describe('incremental SVG DOM renderer', () => {
     await renderer.applyFrame(
       {
         sourceRevision: 1,
+        pageCount: 1,
         frameKind: 'new',
         frameBase64: btoa('new,frame'),
         byteLength: 'new,frame'.length
@@ -722,6 +732,7 @@ describe('incremental SVG DOM renderer', () => {
 
     await renderer.applyFrame({
       sourceRevision: 1,
+      pageCount: 1,
       frameKind: 'new',
       frameBase64: btoa('new,frame'),
       byteLength: 'new,frame'.length
@@ -762,6 +773,7 @@ describe('incremental SVG DOM renderer', () => {
 
     await renderer.applyFrame({
       sourceRevision: 1,
+      pageCount: 1,
       frameKind: 'new',
       frameBase64: btoa('new,frame'),
       byteLength: 'new,frame'.length
@@ -812,12 +824,14 @@ describe('incremental SVG DOM renderer', () => {
 
     await renderer.applyFrame({
       sourceRevision: 1,
+      pageCount: 1,
       frameKind: 'new',
       frameBase64: btoa('new,first'),
       byteLength: 'new,first'.length
     })
     await renderer.applyFrame({
       sourceRevision: 2,
+      pageCount: 1,
       frameKind: 'new',
       frameBase64: btoa('new,second'),
       byteLength: 'new,second'.length
@@ -887,6 +901,7 @@ describe('incremental SVG DOM renderer', () => {
     await renderer.applyFrame(
       {
         sourceRevision: 1,
+        pageCount: 1,
         frameKind: 'new',
         frameBase64: btoa('new,one-page'),
         byteLength: 'new,one-page'.length
@@ -896,6 +911,7 @@ describe('incremental SVG DOM renderer', () => {
     await renderer.applyFrame(
       {
         sourceRevision: 2,
+        pageCount: 2,
         frameKind: 'diff-v1',
         frameBase64: btoa('diff-v1,two-pages'),
         byteLength: 'diff-v1,two-pages'.length
@@ -905,6 +921,7 @@ describe('incremental SVG DOM renderer', () => {
     await renderer.applyFrame(
       {
         sourceRevision: 3,
+        pageCount: 1,
         frameKind: 'diff-v1',
         frameBase64: btoa('diff-v1,one-page'),
         byteLength: 'diff-v1,one-page'.length

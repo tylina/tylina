@@ -509,6 +509,9 @@ Document 模式的缩略图激活只把对应 physical page 垂直居中并更�
 `⌘/Ctrl + D` 复制，Delete/Backspace 删除，`Shift + F10` 打开当前缩略图菜单。
 Slides 模式中点击或方向键激活缩略图时，源码入口使用 provider 返回的 `entryCaret`。
 Heading 页落到页体末尾；content-call 页落到 content body 末尾，空 `#xxx-slide[]` 落在 `[]` 内。
+入口 target 未被 provider 证明前不提交 source caret，也不能退到 Split/Lens；
+空 body anchor 若改变 physical page 数，在 frame 写入 DOM 前丢弃本次 caret，
+保留已激活页面与 canonical source。
 空 body 所需 anchor 只能进入 preview，不得进入 canonical source、history、Monaco 或 clipboard。
 菜单支持方向键、Home/End、Escape 与按标题键入定位，并在关闭后恢复触发点焦点。
 新建按钮是 filmstrip 滚动内容的最后一项，

@@ -235,6 +235,21 @@ fn last_non_trivia_boundary_in_range(
     {
         return None;
     }
+    if node.kind() == SyntaxKind::ContentBlock
+        && let Some(body) = node
+            .children()
+            .find(|candidate| candidate.kind() == SyntaxKind::Markup)
+    {
+        let body_range = body.range();
+        if range.start <= body_range.start && body_range.end <= range.end {
+            return last_non_trivia_boundary_in_range(&body, range, excluded).or_else(|| {
+                (!excluded
+                    .iter()
+                    .any(|excluded| ranges_overlap(excluded, &body_range)))
+                .then_some(body_range.end)
+            });
+        }
+    }
     let mut last = None;
     for child in node.children() {
         if let Some(boundary) = last_non_trivia_boundary_in_range(&child, range, excluded) {

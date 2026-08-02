@@ -49,7 +49,18 @@ fn touying_divided_slides_keep_separate_owners_under_one_subsection() {
         .expect("subsection slide should expose a natural entry caret");
     assert_eq!(first_entry.start.offset, first_entry.end.offset);
     assert!(first.start.offset < first_entry.start.offset);
-    assert!(first_entry.end.offset <= first.end.offset);
+    assert!(first_entry.end.offset < first.end.offset);
+    let expected_first_entry = source
+        .find("There are infinitely many primes.")
+        .expect("last visible content on the first divided page")
+        + "There are infinitely many primes.".len();
+    assert_eq!(first_entry.start.offset, expected_first_entry);
+    assert!(
+        !source[first_entry.start.offset..]
+            .trim_start()
+            .starts_with("#pagebreak"),
+        "first page entry caret must stay in its body"
+    );
     let continuation_entry = divided[1]
         .entry_caret
         .as_ref()

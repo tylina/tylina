@@ -11,6 +11,7 @@ import type {
 } from '../compile/use-compile-queue'
 import type { EditorCompileQueueRequest } from '../compile/flow'
 import {
+  rejectDocumentAnchorPageCountChange,
   resolveDocumentAnchorFramePresentation,
   type EditorState
 } from '../editor/state'
@@ -27,9 +28,18 @@ export function useDocumentAnchorFrameStability({
 ) => EditorCompileFramePresentation {
   return useCallback((request, frame) => {
     const input = request.documentAnchorFrameProbe
+    const currentState = editorStateRef.current
+    const rejectedAnchor = rejectDocumentAnchorPageCountChange(
+      currentState,
+      frame.pageCount
+    )
+    if (rejectedAnchor) {
+      editorStateRef.current = rejectedAnchor
+      setEditorState(rejectedAnchor)
+      return 'replace-with-full-render'
+    }
     if (!input || frame.probedDocumentTarget === undefined) return 'present'
 
-    const currentState = editorStateRef.current
     const decision = resolveDocumentAnchorFramePresentation(
       currentState,
       input,

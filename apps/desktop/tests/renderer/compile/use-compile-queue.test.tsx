@@ -10,9 +10,11 @@ import {
   type EditorCompileQueueController
 } from '../../../src/renderer/src/compile/use-compile-queue'
 import {
+  applyDocumentPlaceholderAnchorRange,
   applySelectedSourceRange,
   createInitialEditorState,
   createInitialLoadingEditorState,
+  guardDocumentAnchorPageCount,
   type EditorState
 } from '../../../src/renderer/src/editor/state'
 import { useDocumentAnchorFrameStability } from
@@ -134,6 +136,45 @@ describe('editor compile queue', () => {
     expect(requireHarness(mounted.harness).editorState.documentAnchor).toBeNull()
   })
 
+  test('rejects a page-count-changing anchor before creating a DOM render job', async () => {
+    const source = '#rect[]'
+    const initial = createInitialEditorState(source)
+    const filePath = initial.workspace.mainFilePath
+    const offset = '#rect['.length
+    const range = {
+      filePath,
+      start: { path: filePath, offset, line: 0, column: offset },
+      end: { path: filePath, offset, line: 0, column: offset }
+    }
+    const guarded = guardDocumentAnchorPageCount(
+      applyDocumentPlaceholderAnchorRange(
+        applySelectedSourceRange(initial, range),
+        range
+      ),
+      1
+    )
+    const mounted = await mountCompileHarness({
+      ...guarded,
+      compileStatus: 'compiling'
+    }, { anchorFrameStability: true })
+
+    await act(async () => {
+      mounted.compileRequests[0]?.deferred.resolve({
+        ...createFrame(1, 'diff-v1', 'anchor'),
+        pageCount: 2
+      })
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    expect(requireHarness(mounted.harness).controller.incrementalSvgRenderJob).toBeNull()
+    expect(requireHarness(mounted.harness).editorState.documentAnchor).toBeNull()
+    expect(requireHarness(mounted.harness).editorState.selectedSourceRange).toBeNull()
+    expect(mounted.compileRequests).toHaveLength(2)
+    expect(mounted.compileRequests[1]?.full).toBe(true)
+    expect(mounted.compileRequests[1]?.workspace.files[filePath]?.contents).toBe(source)
+  })
+
   test('does not recompile unchanged input when the provider adapter identity changes', async () => {
     const mounted = await mountCompileHarness(createInitialLoadingEditorState('Text'))
     const request = mounted.compileRequests[0]
@@ -197,6 +238,7 @@ describe('editor compile queue', () => {
     await act(async () => {
       compileRequests[0]?.deferred.resolve({
         sourceRevision: 0,
+        pageCount: 1,
         frameKind: 'new',
         frameBase64: btoa('new,first'),
         byteLength: 'new,first'.length
@@ -498,6 +540,7 @@ function createFrame(
   const framePayload = `${frameKind},${payload}`
   return {
     sourceRevision,
+    pageCount: 1,
     frameKind,
     frameBase64: btoa(framePayload),
     byteLength: framePayload.length

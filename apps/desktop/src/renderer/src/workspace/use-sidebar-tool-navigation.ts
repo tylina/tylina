@@ -39,7 +39,10 @@ export function useWorkspaceSidebarToolNavigation({
   navigate: (
     filePath: string,
     selection: SourceSelection,
-    options?: { preserveExactSelection?: boolean }
+    options?: {
+      preserveExactSelection?: boolean
+      preserveDocumentPageCount?: boolean
+    }
   ) => void
   selectDocumentNode(node: DocumentNode): void
   semanticNodeContext: ReturnType<
@@ -72,7 +75,10 @@ export function useWorkspaceSidebarToolNavigation({
   const navigate = useCallback((
     filePath: string,
     selection: SourceSelection,
-    options?: { preserveExactSelection?: boolean }
+    options?: {
+      preserveExactSelection?: boolean
+      preserveDocumentPageCount?: boolean
+    }
   ) => {
     navigateFromWorkspaceSidebarTool({
       documentIntelligence,
@@ -81,6 +87,7 @@ export function useWorkspaceSidebarToolNavigation({
       filePath,
       selection,
       preserveExactSelection: options?.preserveExactSelection,
+      preserveDocumentPageCount: options?.preserveDocumentPageCount,
       requestDocumentFocus,
       openSourceEditSurface
     })

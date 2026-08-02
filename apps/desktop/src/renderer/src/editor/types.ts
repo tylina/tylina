@@ -154,6 +154,8 @@ export interface DocumentAnchorPreviewPatch {
   kind: 'document-anchor-preview'
   selectedSourceRange: SourceRange
   anchorSource: string
+  /** Reject this preview if its rendered physical-page count changes. */
+  expectedPageCount?: number
 }
 
 export type DocumentStructureSelectionOriginKind =

@@ -138,6 +138,7 @@ fn run_query(
         } => {
             let mut renderer = IncrSvgDocServer::default();
             let document = snapshot.success_document()?;
+            let page_count = document.num_of_pages() as usize;
             let frame = create_full_current_frame_from_delta(renderer.pack_delta(&document));
             let probed_document_target = match document_target_probe {
                 Some(probe) => Some(
@@ -145,7 +146,8 @@ fn run_query(
                 ),
                 None => None,
             };
-            let mut incremental_svg_frame = create_incremental_svg_frame(source_revision, frame);
+            let mut incremental_svg_frame =
+                create_incremental_svg_frame(source_revision, page_count, frame);
             incremental_svg_frame.probed_document_target = probed_document_target;
             Ok(SidecarResponse::IncrementalSvgFrame {
                 incremental_svg_frame,
@@ -641,9 +643,11 @@ impl ServeSession {
         full: bool,
     ) -> Result<IncrementalSvgFrame, Box<dyn Error>> {
         let source_revision = self.source_revision;
-        let document = {
+        let (document, page_count) = {
             let snapshot = self.current_snapshot()?;
-            snapshot.success_document()?
+            let document = snapshot.success_document()?;
+            let page_count = document.num_of_pages() as usize;
+            (document, page_count)
         };
 
         let frame = if full || self.incremental_svg_renderer.is_none() {
@@ -658,6 +662,10 @@ impl ServeSession {
                 .pack_delta(&document)
         };
 
-        Ok(create_incremental_svg_frame(source_revision, frame))
+        Ok(create_incremental_svg_frame(
+            source_revision,
+            page_count,
+            frame,
+        ))
     }
 }

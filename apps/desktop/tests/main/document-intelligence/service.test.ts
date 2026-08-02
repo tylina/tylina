@@ -332,6 +332,7 @@ describe('desktop document intelligence service', () => {
       })
     ).resolves.toEqual({
       sourceRevision: workspace.sourceRevision,
+      pageCount: 1,
       frameKind: 'new',
       byteLength: 8,
       frameBase64: Buffer.from('new,test').toString('base64')

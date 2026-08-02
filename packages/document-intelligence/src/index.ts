@@ -669,6 +669,7 @@ export interface RenderSnapshot {
 
 export interface IncrementalSvgFrame {
   sourceRevision: number
+  pageCount: number
   frameKind: 'new' | 'diff-v1'
   byteLength: number
   frameBase64: string

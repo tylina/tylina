@@ -10,6 +10,7 @@ import {
   createEditorCompileRequestKey,
   createEditorCompileWorkspace,
   createSourceRangeForSelection,
+  guardDocumentAnchorPageCount,
   type EditorState,
   type SourceSelection
 } from '../editor/state'
@@ -26,6 +27,7 @@ export function navigateFromWorkspaceSidebarTool({
   filePath,
   selection,
   preserveExactSelection = false,
+  preserveDocumentPageCount = false,
   requestDocumentFocus,
   openSourceEditSurface
 }: {
@@ -35,6 +37,7 @@ export function navigateFromWorkspaceSidebarTool({
   filePath: string
   selection: SourceSelection
   preserveExactSelection?: boolean
+  preserveDocumentPageCount?: boolean
   requestDocumentFocus: () => void
   openSourceEditSurface?: SourceEditSurfaceResolver
 }): void {
@@ -49,15 +52,17 @@ export function navigateFromWorkspaceSidebarTool({
   if (!range) return
 
   if (documentIntelligence && filePath === sourceState.workspace.mainFilePath) {
-    setEditorState((currentState) => {
-      const selectedState = applySelectedSourceRange(currentState, range)
-      return {
-        ...selectedState,
-        mode: selectedState.mode === 'source' ? 'split' : selectedState.mode,
-        activeEditingSurface: 'document'
-      }
-    })
-    requestDocumentFocus()
+    if (!preserveDocumentPageCount) {
+      setEditorState((currentState) => {
+        const selectedState = applySelectedSourceRange(currentState, range)
+        return {
+          ...selectedState,
+          mode: selectedState.mode === 'source' ? 'split' : selectedState.mode,
+          activeEditingSurface: 'document'
+        }
+      })
+      requestDocumentFocus()
+    }
 
     const requestKey = createEditorCompileRequestKey(sourceState)
     const workspace = createEditorCompileWorkspace(sourceState)
@@ -89,6 +94,15 @@ export function navigateFromWorkspaceSidebarTool({
         editorStateRef.current.workspace.mainFilePath !== filePath
       ) return
       if (
+        preserveDocumentPageCount &&
+        (
+          !target ||
+          target.kind === 'invisibleSource' ||
+          (target.kind === 'providerCoarse' && boxes.length === 0)
+        )
+      ) return
+      if (
+        !preserveDocumentPageCount &&
         target &&
         (target.kind === 'invisibleSource' || target.kind === 'providerCoarse') &&
         openSourceEditSurface?.({ range: target.range })
@@ -128,8 +142,22 @@ export function navigateFromWorkspaceSidebarTool({
         )
           ? applyDocumentTargetMoveIntent(targetBase, targetIntent) ?? currentState
           : applySelectedSourceRange(targetBase, range)
-        return { ...targetedState, activeEditingSurface: 'document' }
+        const stableTargetedState = preserveDocumentPageCount &&
+          targetIntent?.kind === 'placeholder-anchor'
+          ? guardDocumentAnchorPageCount(
+              targetedState,
+              currentState.preview.svgPages.length
+            )
+          : targetedState
+        return {
+          ...stableTargetedState,
+          mode: stableTargetedState.mode === 'source'
+            ? 'split'
+            : stableTargetedState.mode,
+          activeEditingSurface: 'document'
+        }
       })
+      if (preserveDocumentPageCount) requestDocumentFocus()
     }).catch(() => undefined)
     return
   }

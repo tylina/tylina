@@ -132,6 +132,118 @@ describe('workspace sidebar tool navigation', () => {
     expect(stateRef.current.selectedSourceRange).toEqual(caretRange)
   })
 
+  test('defers a stable Document navigation until the provider confirms its target', async () => {
+    const source = 'First\n\nSecond'
+    const initialState = createInitialEditorState(source)
+    const filePath = initialState.workspace.mainFilePath
+    const originalRange = createSourceRangeForSelection({
+      source,
+      mainFilePath: filePath,
+      selection: { start: 0, end: 0 }
+    })!
+    const stateRef: { current: EditorState } = {
+      current: {
+        ...initialState,
+        selectedSourceRange: originalRange
+      }
+    }
+    let resolveTarget = (_target: null): void => undefined
+    const targetPromise = new Promise<null>((resolve) => {
+      resolveTarget = resolve
+    })
+    const requestDocumentFocus = vi.fn()
+
+    navigateFromWorkspaceSidebarTool({
+      documentIntelligence: {
+        documentTargetForSourceOffset: vi.fn(() => targetPromise),
+        renderedSelectionBoxesForSourceRange: vi.fn(async () => [])
+      },
+      editorStateRef: stateRef,
+      setEditorState(update) {
+        stateRef.current = typeof update === 'function' ? update(stateRef.current) : update
+      },
+      filePath,
+      selection: { start: source.length, end: source.length },
+      preserveExactSelection: true,
+      preserveDocumentPageCount: true,
+      requestDocumentFocus
+    })
+
+    expect(stateRef.current.selectedSourceRange).toEqual(originalRange)
+    expect(requestDocumentFocus).not.toHaveBeenCalled()
+
+    resolveTarget(null)
+    await targetPromise
+    await Promise.resolve()
+
+    expect(stateRef.current.selectedSourceRange).toEqual(originalRange)
+    expect(stateRef.current.mode).toBe('document')
+    expect(stateRef.current.activeEditingSurface).toBe('document')
+    expect(requestDocumentFocus).not.toHaveBeenCalled()
+  })
+
+  test('guards a slide-entry placeholder against changing the physical page count', async () => {
+    const source = '#rect[]'
+    const initialState = createInitialEditorState(source)
+    const filePath = initialState.workspace.mainFilePath
+    const caretOffset = '#rect['.length
+    const caretRange = createSourceRangeForSelection({
+      source,
+      mainFilePath: filePath,
+      selection: { start: caretOffset, end: caretOffset }
+    })!
+    const stateRef: { current: EditorState } = {
+      current: {
+        ...initialState,
+        compileStatus: 'success',
+        preview: {
+          ...initialState.preview,
+          kind: 'typst',
+          svgPages: [{
+            pageIndex: 0,
+            pageSize: { width: 160, height: 90 },
+            svg: ''
+          }],
+          snapshot: {
+            sourceRevision: 0,
+            renderGeneration: 0,
+            pages: [{
+              pageIndex: 0,
+              pageSize: { width: 160, height: 90 },
+              pageOffset: { x: 0, y: 0 }
+            }]
+          }
+        }
+      }
+    }
+    const requestDocumentFocus = vi.fn()
+
+    navigateFromWorkspaceSidebarTool({
+      documentIntelligence: {
+        documentTargetForSourceOffset: vi.fn(async () => ({
+          kind: 'text' as const,
+          range: caretRange,
+          placeholderAnchor: true
+        })),
+        renderedSelectionBoxesForSourceRange: vi.fn(async () => [])
+      },
+      editorStateRef: stateRef,
+      setEditorState(update) {
+        stateRef.current = typeof update === 'function' ? update(stateRef.current) : update
+      },
+      filePath,
+      selection: { start: caretOffset, end: caretOffset },
+      preserveExactSelection: true,
+      preserveDocumentPageCount: true,
+      requestDocumentFocus
+    })
+
+    await vi.waitFor(() => expect(stateRef.current.documentAnchor).not.toBeNull())
+    expect(stateRef.current.documentAnchor?.expectedPageCount).toBe(1)
+    expect(stateRef.current.selectedSourceRange).toEqual(caretRange)
+    expect(requestDocumentFocus).toHaveBeenCalledOnce()
+  })
+
   test('keeps cross-file items in Split Source without requesting Document focus', () => {
     const initialState = createInitialEditorState('= Main')
     const filePath = '/untitled/chapter.typ'

@@ -27,6 +27,44 @@ export type DocumentAnchorFramePresentationDecision =
   | { kind: 'present'; state: EditorState }
   | { kind: 'replace-with-anchor'; state: EditorState }
 
+export function guardDocumentAnchorPageCount(
+  state: EditorState,
+  expectedPageCount: number
+): EditorState {
+  if (!state.documentAnchor || expectedPageCount < 0) return state
+  return {
+    ...state,
+    documentAnchor: {
+      ...state.documentAnchor,
+      expectedPageCount
+    }
+  }
+}
+
+export function rejectDocumentAnchorPageCountChange(
+  state: EditorState,
+  renderedPageCount: number
+): EditorState | null {
+  const expectedPageCount = state.documentAnchor?.expectedPageCount
+  if (expectedPageCount === undefined || expectedPageCount === renderedPageCount) {
+    return null
+  }
+  return {
+    ...state,
+    documentAnchor: null,
+    selectedSourceRange: null,
+    selectionLadderStack: [],
+    documentStructureSelectionReturnTarget: null,
+    documentInvisibleSourceTarget: null,
+    documentProviderCoarseTarget: null,
+    documentSelectionAnchorOffset: null,
+    documentSelectionFocusOffset: null,
+    selectedRenderedPositions: [],
+    selectedRenderedSelectionBoxes: [],
+    compileError: null
+  }
+}
+
 export function createDocumentAnchorFrameProbe(
   state: EditorState,
   identity: Pick<DocumentAnchorFrameInput, 'requestKey' | 'sourceRevision'>

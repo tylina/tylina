@@ -575,6 +575,7 @@ pub(crate) struct TheoremInsertionInspection {
 #[serde(rename_all = "camelCase")]
 pub(crate) struct IncrementalSvgFrame {
     pub(crate) source_revision: usize,
+    pub(crate) page_count: usize,
     pub(crate) frame_kind: IncrementalSvgFrameKind,
     pub(crate) byte_length: usize,
     pub(crate) frame_base64: String,

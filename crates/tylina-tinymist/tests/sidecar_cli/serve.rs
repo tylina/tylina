@@ -59,6 +59,7 @@ fn sidecar_serve_returns_true_incremental_svg_frames() {
 
     let first_frame = &responses[0]["result"]["incrementalSvgFrame"];
     assert_eq!(first_frame["sourceRevision"], 0);
+    assert_eq!(first_frame["pageCount"], 2);
     assert_eq!(first_frame["frameKind"], "new");
     let first_bytes = STANDARD
         .decode(
@@ -74,6 +75,7 @@ fn sidecar_serve_returns_true_incremental_svg_frames() {
 
     let second_frame = &responses[1]["result"]["incrementalSvgFrame"];
     assert_eq!(second_frame["sourceRevision"], 1);
+    assert_eq!(second_frame["pageCount"], 2);
     assert_eq!(second_frame["frameKind"], "diff-v1");
     assert!(
         second_frame.get("changedPages").is_none(),

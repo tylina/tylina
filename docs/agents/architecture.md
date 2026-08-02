@@ -700,6 +700,10 @@ duplicate 复制完整 logical-slide owner；
 真实 fixture 必须分别断言 `subslideCount`、每张 physical page 的 `overlayIndex`、
 notes 与源码 owner 保持，不能只断言物理页数。
 provider 还返回 logical owner 的 `entryCaret`；Slides renderer 激活缩略图时只消费该 range。
+renderer 延迟提交该 range，直到 provider 返回可留在 Document 的 target；
+incremental frame 必须携带 provider 编译所得的 physical page 数；
+placeholder anchor frame 若改变上一成功 artifact 的页数，必须在写入 DOM 前清除 anchor 与本次 caret，
+再恢复 canonical render，不能让 filmstrip 因导航临时增页。
 Document filmstrip 激活使用独立 page-reveal request，Preview 只把对应 `.typstPage` 垂直居中，
 不能借 source navigation 间接滚页，也不能改变 source selection 或触发 invisible/coarse surface policy。
 空 content body 的 placeholder anchor 仍属于 preview compiler，绝不进入 source plan 或 history。

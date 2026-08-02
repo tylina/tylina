@@ -418,6 +418,7 @@ function frame(
   const contents = `${frameKind},${payload}`
   return {
     sourceRevision,
+    pageCount: 1,
     frameKind,
     frameBase64: btoa(contents),
     byteLength: contents.length

@@ -6,6 +6,8 @@ import {
   createEditorCompileRequestKey,
   createEditorCompileWorkspace,
   createInitialEditorState,
+  guardDocumentAnchorPageCount,
+  rejectDocumentAnchorPageCountChange,
   resolveDocumentAnchorFramePresentation,
   type EditorState
 } from '../../../../src/renderer/src/editor/state'
@@ -132,6 +134,26 @@ describe('document anchor frame stability', () => {
     )
 
     expect(decision).toEqual({ kind: 'present', state: movedState })
+  })
+
+  test('rejects only a guarded anchor that changes the physical page count', () => {
+    const source = 'Paragraph\n\n'
+    const pendingState = createPendingCaretState(source, source.length)
+    const anchorState = resolveDocumentAnchorFramePresentation(
+      pendingState,
+      compileInput(pendingState),
+      null
+    ).state
+    const guarded = guardDocumentAnchorPageCount(anchorState, 1)
+
+    expect(rejectDocumentAnchorPageCountChange(guarded, 1)).toBeNull()
+    expect(rejectDocumentAnchorPageCountChange(anchorState, 2)).toBeNull()
+    expect(rejectDocumentAnchorPageCountChange(guarded, 2)).toMatchObject({
+      documentAnchor: null,
+      selectedSourceRange: null,
+      selectedRenderedPositions: [],
+      selectedRenderedSelectionBoxes: []
+    })
   })
 })
 

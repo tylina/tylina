@@ -879,6 +879,7 @@ After.
         full: true
       })
       expect(firstFrame.sourceRevision).toBe(0)
+      expect(firstFrame.pageCount).toBe(2)
       expect(firstFrame.frameKind).toBe('new')
       expect(Buffer.from(firstFrame.frameBase64, 'base64').toString('utf8')).toMatch(/^new,/u)
 
@@ -887,6 +888,7 @@ After.
         full: false
       })
       expect(secondFrame.sourceRevision).toBe(1)
+      expect(secondFrame.pageCount).toBe(2)
       expect(secondFrame.frameKind).toBe('diff-v1')
       expect(Buffer.from(secondFrame.frameBase64, 'base64').toString('utf8')).toMatch(
         /^diff-v1,/u

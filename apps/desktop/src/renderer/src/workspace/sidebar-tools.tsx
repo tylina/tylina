@@ -63,7 +63,10 @@ export interface WorkspaceSidebarTooling {
   onNavigate: (
     filePath: string,
     selection: SourceEditorSelection,
-    options?: { preserveExactSelection?: boolean }
+    options?: {
+      preserveExactSelection?: boolean
+      preserveDocumentPageCount?: boolean
+    }
   ) => void
   onSelectDocumentNode?: (node: DocumentNode) => void
   onInsertCitation: (entry: BibliographyEntry) => Promise<void>
@@ -349,7 +352,10 @@ export function WorkspaceSidebarTools({
                 onNavigateToSource={(range) => tooling.onNavigate(
                   range.filePath,
                   { start: range.start.offset, end: range.end.offset },
-                  { preserveExactSelection: true }
+                  {
+                    preserveExactSelection: true,
+                    preserveDocumentPageCount: true
+                  }
                 )}
               />
             ) : null}

@@ -914,6 +914,8 @@ export function expectIncrementalSvgFrame(
   const frame = response.incrementalSvgFrame
   if (
     typeof frame.sourceRevision !== 'number' ||
+    !Number.isInteger(frame.pageCount) ||
+    (frame.pageCount as number) < 0 ||
     (frame.frameKind !== 'new' && frame.frameKind !== 'diff-v1') ||
     typeof frame.byteLength !== 'number' ||
     typeof frame.frameBase64 !== 'string' ||
@@ -925,6 +927,7 @@ export function expectIncrementalSvgFrame(
   }
   return {
     sourceRevision: frame.sourceRevision,
+    pageCount: frame.pageCount as number,
     frameKind: frame.frameKind,
     byteLength: frame.byteLength,
     frameBase64: frame.frameBase64,

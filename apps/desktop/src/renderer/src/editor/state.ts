@@ -162,6 +162,8 @@ export {
 export {
   canResolveDocumentAnchorFramePresentation,
   createDocumentAnchorFrameProbe,
+  guardDocumentAnchorPageCount,
+  rejectDocumentAnchorPageCountChange,
   resolveDocumentAnchorFramePresentation
 } from './state/document-anchor-frame-stability'
 export type {

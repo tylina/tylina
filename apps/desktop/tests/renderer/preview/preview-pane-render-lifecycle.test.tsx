@@ -11,6 +11,8 @@ import type { IncrementalSvgRenderStateResult } from
 import { PreviewPane } from '../../../src/renderer/src/document/preview-pane'
 import { IncrementalSvgRenderInterruptedError } from
   '../../../src/renderer/src/document/preview-pane-types'
+import type { IncrementalSvgRenderJob } from
+  '../../../src/renderer/src/document/preview-pane-types'
 import type { SlidesWorkspaceModel } from
   '../../../src/renderer/src/document/slides-workspace'
 import type { IncrementalSvgDomRenderer } from
@@ -138,6 +140,43 @@ describe('PreviewPane incremental renderer lifecycle', () => {
     expect(slidesWorkspace.navigation.enabled).toBe(false)
     expect(attachRenderer).toHaveBeenCalledWith(renderer)
   })
+
+  test('renders a distinct retry even when it has the same provider key', async () => {
+    const renderer = createRenderer()
+    vi.mocked(renderer.applyFrame).mockResolvedValue({
+      sourceRevision: 0,
+      frameKind: 'new',
+      pageCount: 0,
+      pages: [],
+      documentSize: { width: 0, height: 0 }
+    })
+    rendererModule.create.mockResolvedValue(renderer)
+    const onResult = vi.fn()
+    const onError = vi.fn()
+    const container = document.createElement('div')
+    const root = createRoot(container)
+    mountedRoots.push(root)
+    const firstJob = createRenderJob()
+
+    await act(async () => {
+      root.render(createPreviewPane(onResult, onError, undefined, firstJob))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(onResult).toHaveBeenCalledOnce()
+
+    const retryJob = createRenderJob()
+    await act(async () => {
+      root.render(createPreviewPane(onResult, onError, undefined, retryJob))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    expect(retryJob).not.toBe(firstJob)
+    expect(renderer.applyFrame).toHaveBeenCalledTimes(2)
+    expect(onResult).toHaveBeenCalledTimes(2)
+    expect(onError).not.toHaveBeenCalled()
+  })
 })
 
 function createRenderer(): IncrementalSvgDomRenderer {
@@ -155,7 +194,8 @@ function createPreviewPane(
     result: IncrementalSvgRenderStateResult
   ) => void,
   onError: (request: EditorCompileQueueRequest, error: unknown) => void,
-  slidesWorkspace?: SlidesWorkspaceModel
+  slidesWorkspace?: SlidesWorkspaceModel,
+  renderJob: IncrementalSvgRenderJob = createRenderJob()
 ): ReactElement {
   return (
     <PreviewPane
@@ -176,11 +216,15 @@ function createPreviewPane(
       previewKind="loading"
       compileStatus="first-render-pending"
       compileError={null}
-      incrementalSvgRenderJob={{ request, frame }}
+      incrementalSvgRenderJob={renderJob}
       onIncrementalSvgRenderResult={onResult}
       onIncrementalSvgRenderError={onError}
     />
   )
+}
+
+function createRenderJob(): IncrementalSvgRenderJob {
+  return { request: { ...request }, frame: { ...frame } }
 }
 
 function createSlidesWorkspace(
@@ -236,6 +280,7 @@ const request: EditorCompileQueueRequest = {
 const framePayload = 'new,frame'
 const frame: IncrementalSvgFrame = {
   sourceRevision: 0,
+  pageCount: 1,
   frameKind: 'new',
   frameBase64: btoa(framePayload),
   byteLength: framePayload.length

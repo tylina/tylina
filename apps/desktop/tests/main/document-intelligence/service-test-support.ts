@@ -53,6 +53,7 @@ export function createDocumentIntelligenceServiceMock({
     prepareFunctionArgumentMutation: vi.fn(async () => documentNodeMovePlan),
     compileToIncrementalSvgFrame: vi.fn(async () => ({
       sourceRevision: workspace.sourceRevision,
+      pageCount: 1,
       frameKind: 'new' as const,
       byteLength: 8,
       frameBase64: Buffer.from('new,test').toString('base64')

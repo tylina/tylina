@@ -90,6 +90,7 @@ describe('incremental SVG page thumbnail rendering', () => {
       byteLength: 'new,frame'.length,
       frameBase64: btoa('new,frame'),
       frameKind: 'new',
+      pageCount: 2,
       sourceRevision: 7
     })
     const stale = await renderer.renderThumbnailPage({

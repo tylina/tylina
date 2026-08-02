@@ -43,6 +43,7 @@ import {
 } from './caret-overlay'
 import {
   IncrementalSvgRenderInterruptedError,
+  type IncrementalSvgRenderJob,
   type PreviewPaneProps
 } from './preview-pane-types'
 import { translate } from '../../../shared/locale'
@@ -173,7 +174,7 @@ export function PreviewPane({
   const pageDragGestureActiveRef = useRef(false)
   const incrementalSvgRootRef = useRef<HTMLDivElement>(null)
   const incrementalSvgRendererRef = useRef<IncrementalSvgDomRenderer | null>(null)
-  const incrementalSvgRenderJobKeyRef = useRef<string | null>(null)
+  const handledIncrementalSvgRenderJobRef = useRef<IncrementalSvgRenderJob | null>(null)
   const incrementalSvgRehydrateRequestKeyRef = useRef<string | null>(null)
   const inputBridgeRef = useRef<HTMLTextAreaElement>(null)
   const handledDocumentFocusRequestRef = useRef(0)
@@ -333,7 +334,7 @@ export function PreviewPane({
     attachSlidesThumbnailRenderer?.(null)
     incrementalSvgRendererRef.current?.dispose({ clearRoot })
     incrementalSvgRendererRef.current = null
-    incrementalSvgRenderJobKeyRef.current = null
+    handledIncrementalSvgRenderJobRef.current = null
     incrementalSvgRehydrateRequestKeyRef.current = null
   }
 
@@ -374,8 +375,7 @@ export function PreviewPane({
       return
     }
 
-    const jobKey = `${incrementalSvgRenderJob.request.queueKey}:${incrementalSvgRenderJob.frame.sourceRevision}:${incrementalSvgRenderJob.frame.frameKind}`
-    if (incrementalSvgRenderJobKeyRef.current === jobKey) {
+    if (handledIncrementalSvgRenderJobRef.current === incrementalSvgRenderJob) {
       return
     }
 
@@ -401,7 +401,7 @@ export function PreviewPane({
 
       attachSlidesThumbnailRenderer?.(renderer)
       settled = true
-      incrementalSvgRenderJobKeyRef.current = jobKey
+      handledIncrementalSvgRenderJobRef.current = incrementalSvgRenderJob
       incrementalSvgRehydrateRequestKeyRef.current = null
       onIncrementalSvgRenderResult(
         incrementalSvgRenderJob.request,

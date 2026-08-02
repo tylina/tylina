@@ -87,6 +87,7 @@ describe('incremental SVG DOM renderer empty documents', () => {
 
     const result = await renderer.applyFrame({
       sourceRevision: 1,
+      pageCount: 1,
       frameKind: 'new',
       frameBase64: btoa('new,script-fallback'),
       byteLength: 'new,script-fallback'.length

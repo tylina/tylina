@@ -102,6 +102,7 @@ function createFrame(frameKind: 'new' | 'diff-v1', sourceRevision: number) {
   const payload = `${frameKind},frame-${sourceRevision}`
   return {
     sourceRevision,
+    pageCount: 1,
     frameKind,
     frameBase64: btoa(payload),
     byteLength: payload.length
