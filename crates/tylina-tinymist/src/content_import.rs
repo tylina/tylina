@@ -75,14 +75,14 @@ pub fn detect_content_input_format(text: &str) -> ContentInputFormat {
 
     let typst = typst_evidence(text);
     let tex = tex_evidence(text);
+    if tex.has_source_structure {
+        return ContentInputFormat::Tex;
+    }
     if typst.valid && typst.score > 0 && typst.score > markdown.markup {
         return ContentInputFormat::Typst;
     }
     if markdown.block_structure > 0 {
         return ContentInputFormat::Markdown;
-    }
-    if tex.has_source_structure {
-        return ContentInputFormat::Tex;
     }
     if typst.valid && typst.score > 0 && typst.score >= markdown.markup {
         return ContentInputFormat::Typst;
