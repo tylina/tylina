@@ -100,6 +100,8 @@ export async function verifySlidesWorkspace(client, { fixtureId, pageCount }) {
     )
   }
 
+  await verifyFilmstripViewRestart(client)
+
   const targetPageIndex = initial.pageIndices.find(
     (pageIndex) => pageIndex !== initial.currentPageIndex
   )
@@ -112,9 +114,138 @@ export async function verifySlidesWorkspace(client, { fixtureId, pageCount }) {
     )
   }
   return {
+    slidesFilmstripViewRestart: true,
     slidesModeSharedSpeakerNotePages:
       await verifySharedSpeakerNoteAcrossSubslides(client, initial.currentPageIndex)
   }
+}
+
+export async function verifyDocumentFilmstripNavigation(client, { pageCount }) {
+  if (pageCount < 3) return { documentFilmstripNavigation: false }
+  const initial = await evaluateCdp(client, `(() => {
+    const detail = window.__tylinaBenchmark.events.at(-1)?.detail
+    return {
+      sourceRevision: detail?.sourceRevision ?? null,
+      selectedSourceRange: detail?.selectedSourceRange ?? null
+    }
+  })()`)
+  await evaluateCdp(client, `(() => {
+    const openOutline = document.querySelector(
+      '.workspaceSidebarToolDock button:first-child'
+    )
+    if (!(openOutline instanceof HTMLButtonElement)) {
+      throw new Error('Missing Document Outline tool button')
+    }
+    if (!document.querySelector('.workspaceSidebarToolContent[data-tool="outline"]')) {
+      openOutline.click()
+    }
+  })()`)
+  await waitForCdpValue(
+    client,
+    `document.querySelector(
+      '.workspaceSidebarToolHeaderActions button[data-action="toggle-outline-view"]' +
+      '[data-outline-view="outline"]'
+    ) instanceof HTMLButtonElement`,
+    { timeoutMs: 3_000, description: 'Document Outline thumbnail switch' }
+  )
+  await evaluateCdp(client, `document.querySelector(
+    '.workspaceSidebarToolHeaderActions button[data-action="toggle-outline-view"]' +
+    '[data-outline-view="outline"]'
+  ).click()`)
+  const targetPageIndex = await waitForCdpValue(
+    client,
+    `(() => {
+      const thumbnails = [...document.querySelectorAll(
+        '.slidesSidebarThumbnail[data-page-index]'
+      )]
+      if (thumbnails.length !== ${pageCount}) return null
+      const target = thumbnails[Math.floor(thumbnails.length / 2)]
+      const image = target?.querySelector('.slidesSidebarPageFrame img')
+      if (!(target instanceof HTMLButtonElement)) return null
+      if (!(image instanceof HTMLImageElement) || !image.complete ||
+        image.naturalWidth <= 0 || image.naturalHeight <= 0) {
+        target.scrollIntoView({ block: 'center' })
+        return null
+      }
+      target.click()
+      return target.dataset.pageIndex
+    })()`,
+    { timeoutMs: 10_000, description: 'decoded Document filmstrip thumbnail' }
+  )
+  await waitForCdpValue(
+    client,
+    `(() => {
+      const surface = document.querySelector('.documentSurface')
+      const page = document.querySelector(
+        '.typstPage[data-page-index="${targetPageIndex}"]'
+      )
+      const active = document.querySelector(
+        '.slidesSidebarThumbnail[aria-current="page"]'
+      )
+      if (!(surface instanceof HTMLElement) || !(page instanceof HTMLElement)) return false
+      const surfaceBounds = surface.getBoundingClientRect()
+      const pageBounds = page.getBoundingClientRect()
+      const centerDelta = Math.abs(
+        (surfaceBounds.top + surfaceBounds.bottom) / 2 -
+        (pageBounds.top + pageBounds.bottom) / 2
+      )
+      return active?.getAttribute('data-page-index') === '${targetPageIndex}' &&
+        centerDelta <= 40
+    })()`,
+    { timeoutMs: 3_000, description: 'Document filmstrip page-centered navigation' }
+  )
+  const finalState = await evaluateCdp(client, `(() => {
+    const detail = window.__tylinaBenchmark.events.at(-1)?.detail
+    return {
+      sourceRevision: detail?.sourceRevision ?? null,
+      selectedSourceRange: detail?.selectedSourceRange ?? null
+    }
+  })()`)
+  if (JSON.stringify(finalState) !== JSON.stringify(initial)) {
+    throw new Error(
+      `Document filmstrip navigation changed source state: ` +
+      `${JSON.stringify({ initial, finalState })}`
+    )
+  }
+  return { documentFilmstripNavigation: true }
+}
+
+async function verifyFilmstripViewRestart(client) {
+  await evaluateCdp(client, `(() => {
+    const button = document.querySelector(
+      '.workspaceSidebarToolHeaderActions button[data-action="toggle-outline-view"]' +
+      '[data-outline-view="thumbnails"]'
+    )
+    if (!(button instanceof HTMLButtonElement)) {
+      throw new Error('Missing filmstrip-to-outline switch')
+    }
+    button.click()
+  })()`)
+  await waitForCdpValue(
+    client,
+    `document.querySelector('[data-testid="slides-sidebar"]') === null &&
+      document.querySelector(
+        '.workspaceSidebarToolHeaderActions button[data-action="toggle-outline-view"]' +
+        '[data-outline-view="outline"]'
+      ) instanceof HTMLButtonElement`,
+    { timeoutMs: 3_000, description: 'Slides Outline view after filmstrip' }
+  )
+  await evaluateCdp(client, `document.querySelector(
+    '.workspaceSidebarToolHeaderActions button[data-action="toggle-outline-view"]' +
+    '[data-outline-view="outline"]'
+  ).click()`)
+  await waitForCdpValue(
+    client,
+    `(() => {
+      const active = document.querySelector(
+        '.slidesSidebarThumbnail[aria-current="page"]'
+      )
+      const image = active?.querySelector('.slidesSidebarPageFrame img')
+      return image instanceof HTMLImageElement && image.complete &&
+        image.naturalWidth > 0 && image.naturalHeight > 0
+    })()`,
+    { timeoutMs: 10_000, description: 'decoded filmstrip after Outline view restart' }
+  )
 }
 
 async function verifySharedSpeakerNoteAcrossSubslides(client, restorePageIndex) {

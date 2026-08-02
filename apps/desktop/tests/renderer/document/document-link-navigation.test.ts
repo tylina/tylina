@@ -35,6 +35,7 @@ describe('Document link navigation', () => {
         currentOrdinal: 0,
         currentPage: null,
         pageCount: 2,
+        pageRevealRequest: null,
         applyPageAction: vi.fn(),
         jumpToOrdinal
       }

@@ -11,6 +11,8 @@ import type { IncrementalSvgRenderStateResult } from
 import { PreviewPane } from '../../../src/renderer/src/document/preview-pane'
 import { IncrementalSvgRenderInterruptedError } from
   '../../../src/renderer/src/document/preview-pane-types'
+import type { SlidesWorkspaceModel } from
+  '../../../src/renderer/src/document/slides-workspace'
 import type { IncrementalSvgDomRenderer } from
   '../../../src/renderer/src/preview/incremental-svg-dom-renderer'
 
@@ -117,6 +119,25 @@ describe('PreviewPane incremental renderer lifecycle', () => {
       performanceObserver
     }))
   })
+
+  test('shares the renderer with a Document-mode filmstrip', async () => {
+    const renderer = createRenderer()
+    rendererModule.create.mockResolvedValue(renderer)
+    const attachRenderer = vi.fn()
+    const slidesWorkspace = createSlidesWorkspace(attachRenderer)
+    const container = document.createElement('div')
+    const root = createRoot(container)
+    mountedRoots.push(root)
+
+    await act(async () => {
+      root.render(createPreviewPane(vi.fn(), vi.fn(), slidesWorkspace))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    expect(slidesWorkspace.navigation.enabled).toBe(false)
+    expect(attachRenderer).toHaveBeenCalledWith(renderer)
+  })
 })
 
 function createRenderer(): IncrementalSvgDomRenderer {
@@ -133,11 +154,14 @@ function createPreviewPane(
     request: EditorCompileQueueRequest,
     result: IncrementalSvgRenderStateResult
   ) => void,
-  onError: (request: EditorCompileQueueRequest, error: unknown) => void
+  onError: (request: EditorCompileQueueRequest, error: unknown) => void,
+  slidesWorkspace?: SlidesWorkspaceModel
 ): ReactElement {
   return (
     <PreviewPane
       svgPages={[]}
+      slidesModeController={slidesWorkspace?.navigation}
+      slidesWorkspace={slidesWorkspace}
       documentWhitespaceHint={null}
       whitespaceHintDisplay={null}
       selectedRenderedPositions={[]}
@@ -157,6 +181,35 @@ function createPreviewPane(
       onIncrementalSvgRenderError={onError}
     />
   )
+}
+
+function createSlidesWorkspace(
+  attachRenderer: SlidesWorkspaceModel['thumbnails']['attachRenderer']
+): SlidesWorkspaceModel {
+  return {
+    navigation: {
+      enabled: false,
+      pages: [],
+      currentOrdinal: 0,
+      currentPage: null,
+      pageCount: 0,
+      pageRevealRequest: null,
+      applyPageAction: vi.fn(),
+      jumpToOrdinal: vi.fn()
+    },
+    inspection: null,
+    stage: 'idle',
+    issue: null,
+    busy: false,
+    constructors: { stage: 'idle', items: [], afterLogicalSlideIndex: undefined },
+    thumbnails: {
+      lastError: null,
+      pages: new Map(),
+      rendererAttached: false,
+      setDemand: vi.fn(),
+      attachRenderer
+    }
+  }
 }
 
 const request: EditorCompileQueueRequest = {

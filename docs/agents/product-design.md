@@ -481,7 +481,9 @@ active page 与 filmstrip viewport 邻域才提出 raster demand；每页使用�
 侧栏宽度在同一档内变化不能反复重绘；已经取得的较高清晰度在当前文档内保持 sticky。
 普通内容更新延迟合并，新增、删除、复制和重排造成的页结构变化优先刷新；
 新 physical page 的卡片与宽高比必须先同步出现，PNG 可以随后安静补齐。
-pending edit 或编译失败保留上一份成功图片；离开 Slides 或切换文档必须释放 PNG 与对象 URL。
+pending edit 或编译失败保留上一份成功图片；
+离开缩略图视图或切换文档必须释放 PNG 与对象 URL。
+React effect 重启或视图重新挂载后，已撤销的对象 URL 不能被当作有效缓存复用。
 同一 canonical revision 上的 anchor、inline-markup 或其它 preview-only 编译不能让 deck inspection
 回到 loading，也不能触发重复分析或清空结构动作。
 左侧缩略图支持直接拖动重排和右键上移、下移；
@@ -496,9 +498,11 @@ filmstrip 仍逐张呈现 physical pages，但动画角标显示 provider 的真
 它不能改变或冒充动画序号。
 右侧编辑反馈更新 active highlight；用户手动浏览 filmstrip 后，迟到的 feedback 不能抢回滚动位置。
 显式激活缩略图或结构操作仍可把新的 active page 带入 viewport。
+Document 模式的缩略图激活只把对应 physical page 垂直居中并更新 filmstrip active page，
+不得修改 source caret/selection、compile revision、history 或打开 Split/Lens。
 缩略图列表使用 roving focus；方向键只切换当前页，`Option/Alt + ↑/↓` 重排逻辑页，
 `⌘/Ctrl + D` 复制，Delete/Backspace 删除，`Shift + F10` 打开当前缩略图菜单。
-点击、方向键或右键激活缩略图时，源码入口使用 provider 返回的 `entryCaret`。
+Slides 模式中点击或方向键激活缩略图时，源码入口使用 provider 返回的 `entryCaret`。
 Heading 页落到页体末尾；content-call 页落到 content body 末尾，空 `#xxx-slide[]` 落在 `[]` 内。
 空 body 所需 anchor 只能进入 preview，不得进入 canonical source、history、Monaco 或 clipboard。
 菜单支持方向键、Home/End、Escape 与按标题键入定位，并在关闭后恢复触发点焦点。
@@ -535,6 +539,10 @@ renderer 不能仅凭存在 source range、相邻索引或 outline role 自行�
 并须在候选编译后证明目标 subslide 数恰好增加一。
 重排与复制都以完整 logical slide 为操作单位；重排完成后保留操作前 active physical page 的
 逻辑页身份和组内物理页序号，不能由 Heading 在 outline 中的另一处渲染把页面拉走。
+新增或复制完成后聚焦新增 logical slide 的对应 physical page；删除后优先聚焦上一 logical slide
+的最后一张 physical page，没有上一页时才聚焦下一 logical slide 的第一张。
+新增动画步骤后聚焦新 subslide 的第一张 physical page；这些落点都来自 candidate inspection，
+不能用源码位置、页数差或 Heading 顺序猜测。
 Touying 当前页没有 note 时不显示空白备注面板。
 底部控制条分别提供「新建演讲者备注」与「常态显示/隐藏备注」按钮；
 新建会显示并聚焦编辑器，

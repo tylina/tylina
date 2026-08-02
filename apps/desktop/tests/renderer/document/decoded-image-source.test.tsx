@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 
-import { act } from 'react'
+import { act, StrictMode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
@@ -23,6 +23,28 @@ afterEach(() => {
 })
 
 describe('decoded thumbnail image source', () => {
+  test('recreates a revoked object URL when strict effects restart', async () => {
+    const createObjectURL = vi.fn()
+      .mockReturnValueOnce('blob:thumbnail-revoked')
+      .mockReturnValueOnce('blob:thumbnail-live')
+    const revokeObjectURL = vi.fn()
+    vi.stubGlobal('URL', { createObjectURL, revokeObjectURL })
+    container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+    const candidate = new Blob(['thumbnail'], { type: 'image/png' })
+
+    await act(async () => root?.render(
+      <StrictMode>
+        <Harness candidate={candidate} />
+      </StrictMode>
+    ))
+
+    expect(createObjectURL).toHaveBeenCalledTimes(2)
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:thumbnail-revoked')
+    expect(container.querySelector('img')?.src).toContain('thumbnail-live')
+  })
+
   test('keeps the same img and old pixels until a replacement has decoded', async () => {
     vi.stubGlobal('Image', FakeImage)
     const createObjectURL = vi.fn()

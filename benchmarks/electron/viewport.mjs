@@ -6,7 +6,10 @@ import {
   focusDocumentHistoryOwner,
   verifySlideReorderAndUndo
 } from './slides-reorder-interactions.mjs'
-import { verifySlidesWorkspace } from './slides-workspace-interactions.mjs'
+import {
+  verifyDocumentFilmstripNavigation,
+  verifySlidesWorkspace
+} from './slides-workspace-interactions.mjs'
 import { dispatchKey } from './source-interactions.mjs'
 
 export async function measureMultiPageViewport(
@@ -205,6 +208,16 @@ export async function measureSlidesMode(
     { timeoutMs: 3_000, description: 'Slides Mode to close' }
   )
   await onSlidesModeCheckpoint?.('afterExit')
+  const documentFilmstrip = await verifyDocumentFilmstripNavigation(client, {
+    pageCount
+  })
+  if (screenshotDirectory && documentFilmstrip.documentFilmstripNavigation) {
+    await captureViewportScreenshot(
+      client,
+      screenshotDirectory,
+      `${fixtureId ?? 'fixture'}-document-filmstrip.png`
+    )
+  }
   await repeatSlidesModeMemoryCycles(client, {
     count: slidesMemoryCycleCount,
     onCheckpoint: onSlidesModeCheckpoint
@@ -213,6 +226,7 @@ export async function measureSlidesMode(
     slidesModeOpenMs: openedAt - startedAt,
     slidesModeMemoryCycles: slidesMemoryCycleCount,
     slidesModePageVisible: currentPageVisible,
+    ...documentFilmstrip,
     ...workspaceVerification,
     ...customConstructor,
     ...arrowNavigation
@@ -476,13 +490,21 @@ async function verifyCustomSlideConstructorAndUndo(
     client,
     `(() => {
       const detail = window.__tylinaBenchmark.events.at(-1)?.detail
+      const thumbnails = [...document.querySelectorAll(
+        '.slidesSidebarThumbnail[data-page-index]'
+      )]
+      const inserted = thumbnails.at(-1)
+      const active = document.querySelector(
+        '.slidesSidebarThumbnail[aria-current="page"]'
+      )
+      const surface = document.querySelector('.documentSurface')
       return detail?.sourceRevision === ${initial.baseRevision + 1} &&
         detail.compileStatus === 'success' &&
         detail.previewSourceRevision === detail.sourceRevision +
           (detail.compileInputVariant === 'canonical' ? 0 : 1) &&
-        document.querySelectorAll(
-          '.slidesSidebarThumbnail[data-page-index]'
-        ).length === ${initial.pageCount + 1}
+        thumbnails.length === ${initial.pageCount + 1} &&
+        active === inserted &&
+        surface?.dataset.slidesPageIndex === inserted?.dataset.pageIndex
     })()`,
     { timeoutMs: 20_000, description: 'custom slide insertion to compile' }
   )

@@ -354,6 +354,69 @@ describe('Slides workspace orchestration', () => {
 
     await vi.waitFor(() => expect(harness.currentPage()).toBe('1'))
   })
+
+  test('focuses a newly inserted page after its compiled inspection arrives', async () => {
+    const rendered = createRenderedState()
+    const nextRevision = rendered.workspace.sourceRevision + 1
+    const replacement = '\n== New slide\n'
+    const insertOffset = rendered.workspace.files[rendered.workspace.mainFilePath]!
+      .contents.length
+    const prepareSlideEdit = vi.fn(async () => ({
+      edits: [{ startOffset: insertOffset, endOffset: insertOffset, replacement }],
+      selectionStartOffset: insertOffset + replacement.length,
+      selectionEndOffset: insertOffset + replacement.length
+    }))
+    const inspectSlideDeck = vi.fn(async ({ workspace }) => {
+      const source = workspace.files['/untitled/main.typ']?.contents ?? ''
+      return source.includes('New slide') ? twoSlideInspection() : slideInspection()
+    })
+    const applySourceCommandPlanAtCapturedRange = vi.fn(() => ({
+      status: 'applied',
+      snapshot: { revision: nextRevision }
+    }))
+    const harness = createHarness({
+      applySourceCommandPlanAtCapturedRange,
+      inspectSlideDeck,
+      prepareSlideEdit
+    })
+    await harness.render(rendered)
+    await vi.waitFor(() => expect(harness.workspaceStage()).toBe('ready'))
+
+    await act(async () => harness.insertButton().click())
+    expect(inspectSlideDeck).toHaveBeenCalledTimes(2)
+
+    const filePath = rendered.workspace.mainFilePath
+    const source = `${rendered.workspace.files[filePath]!.contents}${replacement}`
+    const inserted = applyRenderedSvgPages({
+      ...rendered,
+      workspace: {
+        ...rendered.workspace,
+        sourceRevision: nextRevision,
+        files: {
+          ...rendered.workspace.files,
+          [filePath]: { ...rendered.workspace.files[filePath]!, contents: source }
+        }
+      },
+      selectedSourceRange: {
+        filePath,
+        start: {
+          path: filePath,
+          line: 3,
+          column: 0,
+          offset: insertOffset + replacement.length
+        },
+        end: {
+          path: filePath,
+          line: 3,
+          column: 0,
+          offset: insertOffset + replacement.length
+        }
+      }
+    }, createTwoPageRenderedState().preview.svgPages)
+    await harness.render(inserted)
+
+    await vi.waitFor(() => expect(harness.currentPage()).toBe('1'))
+  })
 })
 
 function createHarness({
@@ -410,6 +473,9 @@ function createHarness({
     },
     addSubslideButton(): HTMLButtonElement {
       return container!.querySelector<HTMLButtonElement>('[data-testid="add-subslide"]')!
+    },
+    insertButton(): HTMLButtonElement {
+      return container!.querySelector<HTMLButtonElement>('[data-testid="insert-slide"]')!
     },
     moveButton(): HTMLButtonElement {
       return container!.querySelector<HTMLButtonElement>('[data-testid="move-slide"]')!
@@ -498,6 +564,13 @@ function Harness({
         type="button"
       >
         Add animation step
+      </button>
+      <button
+        data-testid="insert-slide"
+        onClick={() => model.actions?.insert('slide', 0)}
+        type="button"
+      >
+        Insert slide
       </button>
       <button
         data-testid="move-slide"

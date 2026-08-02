@@ -180,6 +180,7 @@ function createSlidesModel(enabled: boolean): SlidesSidebarModel {
       currentOrdinal: 0,
       currentPage: page,
       pageCount: 1,
+      pageRevealRequest: null,
       applyPageAction: vi.fn(),
       jumpToOrdinal: vi.fn()
     },

@@ -34,6 +34,7 @@ import { SlidesModeControls, useSlidesModeController } from './slides-mode'
 import { SlidesSpeakerNotes } from './slides-speaker-notes'
 import { useDocumentInputFocus } from './use-document-input-focus'
 import { useDocumentLinkNavigation } from './use-document-link-navigation'
+import { useFilmstripPageReveal } from './use-filmstrip-page-reveal'
 import { useSlidesSpeakerNotesPreview } from './use-slides-speaker-notes-preview'
 import { useDocumentScrollReveal } from './use-document-scroll-reveal'
 import {
@@ -273,6 +274,10 @@ export function PreviewPane({
       null
   })
   const slidesModeController = externalSlidesModeController ?? localSlidesModeController
+  useFilmstripPageReveal({
+    documentSurfaceRef,
+    navigation: slidesModeController
+  })
   const attachSlidesThumbnailRenderer = slidesWorkspace?.thumbnails.attachRenderer
   const documentLinkNavigation = useDocumentLinkNavigation({
     documentSurfaceRef,
@@ -340,11 +345,9 @@ export function PreviewPane({
   }, [])
 
   useEffect(() => {
-    attachSlidesThumbnailRenderer?.(
-      slidesModeController.enabled ? incrementalSvgRendererRef.current : null
-    )
+    attachSlidesThumbnailRenderer?.(incrementalSvgRendererRef.current)
     return () => attachSlidesThumbnailRenderer?.(null)
-  }, [attachSlidesThumbnailRenderer, slidesModeController.enabled])
+  }, [attachSlidesThumbnailRenderer])
 
   useEffect(() => {
     if (
@@ -396,7 +399,7 @@ export function PreviewPane({
         return
       }
 
-      if (slidesModeController.enabled) attachSlidesThumbnailRenderer?.(renderer)
+      attachSlidesThumbnailRenderer?.(renderer)
       settled = true
       incrementalSvgRenderJobKeyRef.current = jobKey
       incrementalSvgRehydrateRequestKeyRef.current = null

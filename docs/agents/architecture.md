@@ -646,8 +646,10 @@ mapping identity 与 input state 都不改变。
 request；它优先于 moved Heading 在 outline 页上的歧义 feedback。
 外部编辑 transition 每次发布新的 mapped focus identity 时也产生 page-focus request，
 因此 Slides Mode 会随跨页 AI 改动逐项切换。
-filmstrip 是现有 Outline 工具面的 Slides 变体，不是 workspace/files 的第三种 primary sidebar view；
-进入和退出仅切换并恢复 renderer sidebar tool state。
+filmstrip 是现有 Outline 工具面的 physical-page 变体，
+不是 workspace/files 的第三种 primary sidebar view；
+Slides 默认使用它，Document 也可由用户显式切换；
+进入和退出只切换并恢复 renderer sidebar tool state。
 Outline 大纲/缩略图显示偏好按 Document/Slides 两个 mode 独立保存 nullable 值；
 `null` 解析模式默认值，显式值只能来自用户切换，不能由进入/退出 Slides 覆盖。
 thumbnail renderer 直接从同一成功 render session 按 physical page 光栅化 PNG；
@@ -656,7 +658,10 @@ thumbnail renderer 直接从同一成功 render session 按 physical page 光栅
 active/near-viewport demand、24 页 LRU、document/revision identity guard 共同限制 CPU 与内存。
 普通内容 revision 延迟合并；结构 action 后的新 page metadata 立即改变卡片顺序和宽高比，
 对应 PNG 在同一成功 artifact 到达后优先补齐。
-失败或 pending edit 不能清空上一份成功缩略图；切换文档或退出 Slides 释放缓存与对象 URL。
+失败或 pending edit 不能清空上一份成功缩略图；
+切换文档或离开缩略图视图释放缓存与对象 URL。
+对象 URL 的拥有者必须在 effect cleanup 后清空自身有效引用，
+React strict-effect 重启不能复用已撤销 URL。
 deck inspection 以 canonical document identity/revision 为 key；preview-only compile revision 不能使它失效。
 
 Slides provider 暴露 logical slide、subslide/overlay 与 physical PDF page 三层模型。
@@ -689,7 +694,9 @@ inspection 中的 duplicate/delete/move capability 必须调用同一 planner �
 duplicate 复制完整 logical-slide owner；
 真实 fixture 必须分别断言 `subslideCount`、每张 physical page 的 `overlayIndex`、
 notes 与源码 owner 保持，不能只断言物理页数。
-provider 还返回 logical owner 的 `entryCaret`；renderer 点击缩略图时只消费该 range。
+provider 还返回 logical owner 的 `entryCaret`；Slides renderer 激活缩略图时只消费该 range。
+Document filmstrip 激活使用独立 page-reveal request，Preview 只把对应 `.typstPage` 垂直居中，
+不能借 source navigation 间接滚页，也不能改变 source selection 或触发 invisible/coarse surface policy。
 空 content body 的 placeholder anchor 仍属于 preview compiler，绝不进入 source plan 或 history。
 新增动画步骤由 provider adapter 生成页体内 source plan。
 目标只能来自 level-2 Heading owner 或具有唯一直接 content body 的顶层调用 AST；

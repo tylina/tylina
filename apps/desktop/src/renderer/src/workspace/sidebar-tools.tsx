@@ -313,6 +313,8 @@ export function WorkspaceSidebarTools({
                   aria-label={resolvedOutlineView === 'thumbnails'
                     ? t('slides.showDocumentOutline')
                     : t('slides.showThumbnails')}
+                  data-action="toggle-outline-view"
+                  data-outline-view={resolvedOutlineView}
                   onClick={() => onOutlineViewChange(
                     resolvedOutlineView === 'thumbnails' ? 'outline' : 'thumbnails'
                   )}

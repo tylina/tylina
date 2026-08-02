@@ -63,6 +63,7 @@ export function useDecodedImageSource(candidate: Blob | null): string | null {
   useEffect(() => () => {
     generationRef.current += 1
     releaseOwnedUrls(ownedUrlsRef.current)
+    sourceRef.current = null
   }, [])
 
   return source?.url ?? null

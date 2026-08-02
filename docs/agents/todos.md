@@ -136,7 +136,9 @@
 - [x] Slides 结构重排保留 active logical/physical page identity；唯一 speaker-note owner 覆盖组内
       subslides/overflow pages；外部 AI transition 跨页时逐个跟随 mapped focus。
 - [x] 完成 Outline 大纲/缩略图的分 mode nullable 偏好、provider `entryCaret`、
-      native heading/continuation/call source slots，以及由实际 planner 产生的结构操作 capability。
+      native heading/continuation/call source slots，以及由实际 planner 产生的结构操作 capability；
+      Document 缩略图使用独立居中 page reveal，不再借 caret 导航滚页；
+      视图重挂载也不复用已撤销图片 URL。
 - [ ] 完成 Slides Mode 的复杂多 note/subslide source owner、真实窗口 accessibility 与真实大 deck 内存验收。
 - [ ] 为 Slides 的 sidecar/LSP 常驻内存和多轮 open/exit RSS 建立 packaged budget；
       renderer heap、DOM nodes 与 listeners 已通过 25 页三轮真实 Electron 有界验收。

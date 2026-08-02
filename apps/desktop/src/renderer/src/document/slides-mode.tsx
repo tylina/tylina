@@ -34,12 +34,18 @@ export interface SlidesModePageFocusRequest {
   pageIndex: number
 }
 
+export interface SlidesModePageRevealRequest {
+  key: number
+  pageIndex: number
+}
+
 export interface SlidesModeController<T extends SlidesModePage> {
   enabled: boolean
   pages: readonly T[]
   currentOrdinal: number
   currentPage: T | null
   pageCount: number
+  pageRevealRequest: SlidesModePageRevealRequest | null
   applyPageAction(action: PresenterKeyboardAction): void
   jumpToOrdinal(ordinal: number): void
 }
@@ -64,6 +70,9 @@ export function useSlidesModeController<T extends SlidesModePage>({
   pageFocusRequest?: SlidesModePageFocusRequest | null
 }): SlidesModeController<T> {
   const [currentOrdinal, setCurrentOrdinal] = useState(0)
+  const [pageRevealRequest, setPageRevealRequest] =
+    useState<SlidesModePageRevealRequest | null>(null)
+  const pageRevealSequenceRef = useRef(0)
   const wasEnabledRef = useRef(false)
   const lastFeedbackPageIndexRef = useRef<number | null>(feedbackPageIndex)
   const lastPageFocusRequestKeyRef = useRef<string | null>(null)
@@ -81,10 +90,6 @@ export function useSlidesModeController<T extends SlidesModePage>({
     wasEnabledRef.current = enabled
     lastFeedbackPageIndexRef.current = feedbackPageIndex
 
-    if (!enabled) {
-      return
-    }
-
     const requestedOrdinal = pages.findIndex(
       (page) => page.pageIndex === requestedPageIndex
     )
@@ -95,8 +100,14 @@ export function useSlidesModeController<T extends SlidesModePage>({
     ) {
       lastPageFocusRequestKeyRef.current = requestedPageFocusKey
       setCurrentOrdinal(requestedOrdinal)
+      setPageRevealRequest({
+        key: ++pageRevealSequenceRef.current,
+        pageIndex: pages[requestedOrdinal]!.pageIndex
+      })
       return
     }
+
+    if (!enabled) return
 
     const feedbackOrdinal = pages.findIndex(
       (page) => page.pageIndex === feedbackPageIndex
@@ -122,6 +133,7 @@ export function useSlidesModeController<T extends SlidesModePage>({
     currentOrdinal: activeOrdinal,
     currentPage: pages[activeOrdinal] ?? null,
     pageCount: pages.length,
+    pageRevealRequest,
     applyPageAction(action) {
       setCurrentOrdinal((ordinal) => applyPresenterPageAction({
         currentOrdinal: ordinal,
@@ -130,7 +142,15 @@ export function useSlidesModeController<T extends SlidesModePage>({
       }))
     },
     jumpToOrdinal(ordinal) {
-      setCurrentOrdinal(clampPresenterPageOrdinal(ordinal, pages.length))
+      const nextOrdinal = clampPresenterPageOrdinal(ordinal, pages.length)
+      setCurrentOrdinal(nextOrdinal)
+      const page = pages[nextOrdinal]
+      if (page) {
+        setPageRevealRequest({
+          key: ++pageRevealSequenceRef.current,
+          pageIndex: page.pageIndex
+        })
+      }
     }
   }
 }

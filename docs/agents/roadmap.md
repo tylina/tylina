@@ -40,7 +40,7 @@ Tylina 要成为“Typst 版本的 Typora”: 用户主要编辑排版后的文�
   provider-backed drag reorder、active page identity 保留、独立 natural-overflow 标识与新增动画步骤、
   Undo 与唯一 owner 下的 Touying speaker-note 编辑、compiled Heading section 分隔、
   完整 filmstrip 键盘操作、按 mode 保存的大纲/缩略图偏好、
-  provider `entryCaret` 与 action capability，
+  Document 独立居中 page reveal、provider `entryCaret` 与 action capability，
   以及预取并由 LSP 候选、Typst AST 与真实编译共同证明的 custom constructor 菜单。
 
 这些只是基础，不代表相应用户流程已经完整。容易回归的边界写在 `architecture.md` 与 `document-editing-model.md`，完成历史由 git 和测试承担。

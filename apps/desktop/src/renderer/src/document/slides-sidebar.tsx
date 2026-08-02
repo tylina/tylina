@@ -234,7 +234,7 @@ export function SlidesSidebar({
     const nextOrdinal = Math.max(0, Math.min(ordinal, navigation.pageCount - 1))
     const page = navigation.pages[nextOrdinal]
     navigation.jumpToOrdinal(nextOrdinal)
-    if (!page || !onNavigateToSource) return
+    if (!navigation.enabled || !page || !onNavigateToSource) return
     const pageInspection = pageInspectionByIndex.get(page.pageIndex)
     const entryCaret = pageInspection
       ? inspection?.logicalSlides[pageInspection.logicalSlideIndex]?.entryCaret

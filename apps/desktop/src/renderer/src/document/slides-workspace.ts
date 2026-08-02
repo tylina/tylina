@@ -292,8 +292,7 @@ export function useSlidesWorkspace({
         setIssue('The slide edit did not compile, so the document was left unchanged.')
         return false
       }
-      const needsCandidateInspection = action.kind === 'insertSubslide' ||
-        action.kind === 'move' || action.kind === 'duplicate'
+      const needsCandidateInspection = isStructuralSlideAction(action)
       const candidateInspection = needsCandidateInspection && beforeInspection
         ? await documentIntelligence.inspectSlideDeck({
             workspace: candidate.workspace,

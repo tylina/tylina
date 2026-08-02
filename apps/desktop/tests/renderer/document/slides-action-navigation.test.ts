@@ -4,6 +4,79 @@ import type { SlideDeckInspection } from '@tylina/document-intelligence'
 import { resolveSlideActionPageFocus } from '../../../src/renderer/src/document/slides-action-navigation'
 
 describe('Slides structural action navigation', () => {
+  test('focuses a newly inserted logical slide', () => {
+    const before = inspection([
+      { overlays: [0], title: 'First' },
+      { overlays: [0], title: 'Later' }
+    ])
+    const after = inspection([
+      { overlays: [0], title: 'First' },
+      { overlays: [0], title: 'Inserted' },
+      { overlays: [0], title: 'Later' }
+    ])
+
+    expect(resolveSlideActionPageFocus({
+      action: {
+        kind: 'insert',
+        insertionKind: 'slide',
+        afterLogicalSlideIndex: 0
+      },
+      before,
+      after,
+      currentPageIndex: 0
+    })).toEqual({ pageIndex: 1 })
+  })
+
+  test('focuses the previous logical slide after deletion', () => {
+    const before = inspection([
+      { overlays: [0], title: 'First' },
+      { overlays: [0, 1], title: 'Deleted' },
+      { overlays: [0], title: 'Later' }
+    ])
+    const after = inspection([
+      { overlays: [0], title: 'First' },
+      { overlays: [0], title: 'Later' }
+    ])
+
+    expect(resolveSlideActionPageFocus({
+      action: { kind: 'delete', logicalSlideIndex: 1 },
+      before,
+      after,
+      currentPageIndex: 2
+    })).toEqual({ pageIndex: 0 })
+  })
+
+  test('focuses the next logical slide when deleting the first slide', () => {
+    const before = inspection([
+      { overlays: [0], title: 'Deleted' },
+      { overlays: [0], title: 'Next' }
+    ])
+    const after = inspection([{ overlays: [0], title: 'Next' }])
+
+    expect(resolveSlideActionPageFocus({
+      action: { kind: 'delete', logicalSlideIndex: 0 },
+      before,
+      after,
+      currentPageIndex: 0
+    })).toEqual({ pageIndex: 0 })
+  })
+
+  test('focuses the first physical page of a newly added subslide', () => {
+    const before = inspection([
+      { overlays: [0, 0], title: 'Animated overflow' }
+    ])
+    const after = inspection([
+      { overlays: [0, 0, 1, 1], title: 'Animated overflow' }
+    ])
+
+    expect(resolveSlideActionPageFocus({
+      action: { kind: 'insertSubslide', logicalSlideIndex: 0 },
+      before,
+      after,
+      currentPageIndex: 1
+    })).toEqual({ pageIndex: 2 })
+  })
+
   test('keeps the same overflow page while its whole logical slide moves', () => {
     const before = inspection([
       { overlays: [0, 1], title: 'Animated' },
