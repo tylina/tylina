@@ -11,17 +11,22 @@ import {
   createWorkspaceAgentSkillInstruction,
   type WorkspaceAgentSkillInvocation
 } from '../../shared/workspace-agent-skills'
+import type {
+  LoadWorkspaceAgentSkillResources
+} from './skill-resources'
 
 export async function createWorkspaceAgentPromptContent({
   cwd,
   prompt,
   skill,
-  attachments
+  attachments,
+  loadSkillResources = async () => []
 }: {
   cwd: string
   prompt: string
   skill: WorkspaceAgentSkillInvocation | null
   attachments: WorkspaceAgentPromptAttachment[]
+  loadSkillResources?: LoadWorkspaceAgentSkillResources
 }): Promise<ContentBlock[]> {
   const content: ContentBlock[] = []
   if (skill) {
@@ -29,6 +34,9 @@ export async function createWorkspaceAgentPromptContent({
       type: 'text',
       text: createWorkspaceAgentSkillInstruction(skill)
     })
+    for (const resource of await loadSkillResources(skill.id)) {
+      content.push({ type: 'text', text: resource })
+    }
   }
   content.push({ type: 'text', text: prompt })
   for (const attachment of attachments) {

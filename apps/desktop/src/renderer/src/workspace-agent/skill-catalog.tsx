@@ -1,10 +1,13 @@
 import IconBook2 from '@tabler/icons-react/dist/esm/icons/IconBook2.mjs'
 import IconBug from '@tabler/icons-react/dist/esm/icons/IconBug.mjs'
+import IconChartBar from '@tabler/icons-react/dist/esm/icons/IconChartBar.mjs'
+import IconCode from '@tabler/icons-react/dist/esm/icons/IconCode.mjs'
 import IconFileText from '@tabler/icons-react/dist/esm/icons/IconFileText.mjs'
 import IconListCheck from '@tabler/icons-react/dist/esm/icons/IconListCheck.mjs'
 import IconMathFunction from '@tabler/icons-react/dist/esm/icons/IconMathFunction.mjs'
 import IconNotes from '@tabler/icons-react/dist/esm/icons/IconNotes.mjs'
 import IconPresentation from '@tabler/icons-react/dist/esm/icons/IconPresentation.mjs'
+import IconSitemap from '@tabler/icons-react/dist/esm/icons/IconSitemap.mjs'
 import IconTable from '@tabler/icons-react/dist/esm/icons/IconTable.mjs'
 import IconWriting from '@tabler/icons-react/dist/esm/icons/IconWriting.mjs'
 import type { JSX } from 'react'
@@ -25,6 +28,9 @@ export type WorkspaceAgentSkillIconName =
   | 'academic'
   | 'math'
   | 'table'
+  | 'chart'
+  | 'diagram'
+  | 'code'
 
 export interface WorkspaceAgentSkillPresentation {
   id: WorkspaceAgentSkillId
@@ -92,12 +98,19 @@ export const WORKSPACE_AGENT_SKILLS: WorkspaceAgentSkillPresentation[] = [{
   promptKey: 'agent.skill.write-assignment.prompt',
   rank: { blank: 4, insertion: 4, selection: 7, document: 6 }
 }, {
+  id: 'quick-slides',
+  icon: 'slides',
+  titleKey: 'agent.skill.quick-slides.title',
+  descriptionKey: 'agent.skill.quick-slides.description',
+  promptKey: 'agent.skill.quick-slides.prompt',
+  rank: { blank: 2, insertion: 3, selection: 8, document: 8 }
+}, {
   id: 'touying-slides',
   icon: 'slides',
   titleKey: 'agent.skill.touying-slides.title',
   descriptionKey: 'agent.skill.touying-slides.description',
   promptKey: 'agent.skill.touying-slides.prompt',
-  rank: { blank: 2, insertion: 3, selection: 8, document: 8 }
+  rank: { blank: 3, insertion: 4, selection: 9, document: 9 }
 }, {
   id: 'typst-diagnostics',
   icon: 'diagnostics',
@@ -127,6 +140,13 @@ export const WORKSPACE_AGENT_SKILLS: WorkspaceAgentSkillPresentation[] = [{
   promptKey: 'agent.skill.review-math-proof.prompt',
   rank: { blank: 7, insertion: 4, selection: 4, document: 7 }
 }, {
+  id: 'write-theorem',
+  icon: 'math',
+  titleKey: 'agent.skill.write-theorem.title',
+  descriptionKey: 'agent.skill.write-theorem.description',
+  promptKey: 'agent.skill.write-theorem.prompt',
+  rank: { blank: 6, insertion: 4, selection: 4, document: 7 }
+}, {
   id: 'build-table',
   icon: 'table',
   titleKey: 'agent.skill.build-table.title',
@@ -140,6 +160,27 @@ export const WORKSPACE_AGENT_SKILLS: WorkspaceAgentSkillPresentation[] = [{
   descriptionKey: 'agent.skill.clarify-table.description',
   promptKey: 'agent.skill.clarify-table.prompt',
   rank: { blank: 3, insertion: 8, selection: 5, document: 6 }
+}, {
+  id: 'build-chart',
+  icon: 'chart',
+  titleKey: 'agent.skill.build-chart.title',
+  descriptionKey: 'agent.skill.build-chart.description',
+  promptKey: 'agent.skill.build-chart.prompt',
+  rank: { blank: 5, insertion: 5, selection: 5, document: 6 }
+}, {
+  id: 'build-diagram',
+  icon: 'diagram',
+  titleKey: 'agent.skill.build-diagram.title',
+  descriptionKey: 'agent.skill.build-diagram.description',
+  promptKey: 'agent.skill.build-diagram.prompt',
+  rank: { blank: 5, insertion: 5, selection: 5, document: 6 }
+}, {
+  id: 'write-pseudocode',
+  icon: 'code',
+  titleKey: 'agent.skill.write-pseudocode.title',
+  descriptionKey: 'agent.skill.write-pseudocode.description',
+  promptKey: 'agent.skill.write-pseudocode.prompt',
+  rank: { blank: 6, insertion: 4, selection: 4, document: 7 }
 }]
 
 export function getWorkspaceAgentSkill(
@@ -166,7 +207,7 @@ export function filterWorkspaceAgentSkills({
         translate(skill.titleKey),
         translate(skill.descriptionKey)
       ].join(' '))
-      return terms.every((term) => text.includes(term))
+      return terms.every((term) => skillSearchTextMatchesTerm(text, term))
     })
     .sort((left, right) => left.rank[target] - right.rank[target])
 }
@@ -198,9 +239,24 @@ export function WorkspaceAgentSkillIcon({
       return <IconMathFunction {...props} />
     case 'table':
       return <IconTable {...props} />
+    case 'chart':
+      return <IconChartBar {...props} />
+    case 'diagram':
+      return <IconSitemap {...props} />
+    case 'code':
+      return <IconCode {...props} />
   }
 }
 
 function normalizeSkillSearchText(value: string): string {
   return value.normalize('NFKC').trim().toLocaleLowerCase().replace(/\s+/g, ' ')
+}
+
+function skillSearchTextMatchesTerm(text: string, term: string): boolean {
+  if (!/^[a-z0-9][a-z0-9-]*$/u.test(term)) {
+    return text.includes(term)
+  }
+  return text
+    .match(/[\p{L}\p{N}]+/gu)
+    ?.some((token) => token.startsWith(term)) ?? false
 }

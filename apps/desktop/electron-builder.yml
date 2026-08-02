@@ -19,6 +19,10 @@ extraResources:
     to: help
     filter:
       - "**/*"
+  - from: resources/skills
+    to: skills
+    filter:
+      - "**/*"
 
 asarUnpack:
   - node_modules/node-pty/**/*

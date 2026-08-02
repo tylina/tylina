@@ -748,9 +748,9 @@ describe('workspace agent runtime', () => {
     act(() => slides?.click())
 
     const textarea = container.querySelector('textarea') as HTMLTextAreaElement
-    expect(textarea.value).toContain('Touying')
+    expect(textarea.value).toContain('polished Typst presentation')
     expect(container.querySelector('[data-agent-selected-skill]')?.textContent)
-      .toContain('Create Touying slides')
+      .toContain('Design polished slides')
     expect(container.textContent).toContain('New document')
     expect(fixture.api.prompt).not.toHaveBeenCalled()
 

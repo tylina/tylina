@@ -70,11 +70,16 @@ export const SKILLS_EN = {
     'Create clear coursework with explicit objectives, requirements, and structure.',
   'agent.skill.write-assignment.prompt':
     'Create or improve an assignment for these learners and objectives: ',
-  'agent.skill.touying-slides.title': 'Create Touying slides',
+  'agent.skill.quick-slides.title': 'Create slides quickly',
+  'agent.skill.quick-slides.description':
+    'Turn content into verified slides using one bundled theme with minimal planning.',
+  'agent.skill.quick-slides.prompt':
+    'Create a concise, compile-verified presentation quickly from: ',
+  'agent.skill.touying-slides.title': 'Design polished slides',
   'agent.skill.touying-slides.description':
-    'Build focused slides using the workspace theme and conventions.',
+    'Plan, theme, author, and visually review a polished Typst presentation.',
   'agent.skill.touying-slides.prompt':
-    'Create a clear Touying presentation about: ',
+    'Create a polished Typst presentation from this material: ',
   'agent.skill.typst-diagnostics.title': 'Typst diagnostics',
   'agent.skill.typst-diagnostics.description':
     'Find root causes with real compile evidence and verify safe fixes.',
@@ -95,6 +100,11 @@ export const SKILLS_EN = {
     'Check correctness, assumptions, notation, and explanatory clarity.',
   'agent.skill.review-math-proof.prompt':
     'Review the mathematical reasoning and improve any incorrect or unclear parts. ',
+  'agent.skill.write-theorem.title': 'Write theorem blocks',
+  'agent.skill.write-theorem.description':
+    'Create semantic definitions, theorems, examples, equations, and proofs.',
+  'agent.skill.write-theorem.prompt':
+    'Create or improve the semantic theorem and proof structure for: ',
   'agent.skill.build-table.title': 'Build a table',
   'agent.skill.build-table.description':
     'Turn supplied data into a semantic, accurate, and readable table.',
@@ -105,6 +115,21 @@ export const SKILLS_EN = {
     'Clean labels, grouping, alignment, and data presentation.',
   'agent.skill.clarify-table.prompt':
     'Clean and clarify the table while preserving its data and meaning. ',
+  'agent.skill.build-chart.title': 'Build a chart',
+  'agent.skill.build-chart.description':
+    'Choose and verify an accurate visual encoding for supplied data.',
+  'agent.skill.build-chart.prompt':
+    'Create an accurate, visually verified chart from this data: ',
+  'agent.skill.build-diagram.title': 'Build a diagram',
+  'agent.skill.build-diagram.description':
+    'Create an editable Mermaid, Fletcher, CeTZ, or native Typst diagram.',
+  'agent.skill.build-diagram.prompt':
+    'Create an editable diagram for these entities and relationships: ',
+  'agent.skill.write-pseudocode.title': 'Write pseudocode',
+  'agent.skill.write-pseudocode.description':
+    'Typeset a faithful, readable algorithm with verified layout.',
+  'agent.skill.write-pseudocode.prompt':
+    'Typeset this algorithm as faithful, readable pseudocode: ',
   'settings.builtInSkills': 'Built-in Skills',
   'settings.builtInSkillsDescription':
     'Task guidance available from Agent, document selections, and blank lines.',
@@ -172,9 +197,12 @@ export const SKILLS_ZH: Record<SkillsTranslationKey, string> = {
   'agent.skill.write-assignment.description':
     '围绕明确的学习目标、要求与结构设计课程作业。',
   'agent.skill.write-assignment.prompt': '为以下学习者与目标撰写或改进课程作业：',
-  'agent.skill.touying-slides.title': '创建 Touying 幻灯片',
-  'agent.skill.touying-slides.description': '沿用当前工作区的主题与约定制作聚焦的幻灯片。',
-  'agent.skill.touying-slides.prompt': '为以下主题创建一份清晰的 Touying 演示文稿：',
+  'agent.skill.quick-slides.title': '快速创建幻灯片',
+  'agent.skill.quick-slides.description': '用一个内置主题快速把内容变成经过验证的幻灯片。',
+  'agent.skill.quick-slides.prompt': '快速把以下内容制作成简洁且通过编译验证的演示文稿：',
+  'agent.skill.touying-slides.title': '制作精致幻灯片',
+  'agent.skill.touying-slides.description': '完成策划、选题、创作与逐页视觉检查的完整流程。',
+  'agent.skill.touying-slides.prompt': '根据以下材料制作一份完整且精致的 Typst 演示文稿：',
   'agent.skill.typst-diagnostics.title': 'Typst 问题诊断',
   'agent.skill.typst-diagnostics.description': '根据真实编译证据定位根因并验证安全修复。',
   'agent.skill.typst-diagnostics.prompt': '诊断相关 Typst 问题，并验证最小且安全的修复：',
@@ -188,12 +216,24 @@ export const SKILLS_ZH: Record<SkillsTranslationKey, string> = {
   'agent.skill.review-math-proof.title': '审阅数学与证明',
   'agent.skill.review-math-proof.description': '检查正确性、前提、记号一致性与解释清晰度。',
   'agent.skill.review-math-proof.prompt': '审阅这些数学推理，并改进不正确或不清楚的部分：',
+  'agent.skill.write-theorem.title': '撰写定理结构',
+  'agent.skill.write-theorem.description': '创建语义化的定义、定理、例子、公式与证明。',
+  'agent.skill.write-theorem.prompt': '为以下内容创建或改进语义化的定理与证明结构：',
   'agent.skill.build-table.title': '创建表格',
   'agent.skill.build-table.description': '把给定数据组织成语义清楚、准确且易读的表格。',
   'agent.skill.build-table.prompt': '根据这些数据和比较目标创建语义表格：',
   'agent.skill.clarify-table.title': '整理表格数据',
   'agent.skill.clarify-table.description': '改善标签、分组、对齐方式与数据呈现。',
   'agent.skill.clarify-table.prompt': '在保留数据与含义的前提下整理并澄清这个表格：',
+  'agent.skill.build-chart.title': '创建图表',
+  'agent.skill.build-chart.description': '为给定数据选择准确的视觉编码并验证渲染结果。',
+  'agent.skill.build-chart.prompt': '根据这些数据创建准确且经过视觉检查的图表：',
+  'agent.skill.build-diagram.title': '创建示意图',
+  'agent.skill.build-diagram.description': '创建可编辑的 Mermaid、Fletcher、CeTZ 或原生 Typst 图。',
+  'agent.skill.build-diagram.prompt': '根据这些实体与关系创建可编辑的示意图：',
+  'agent.skill.write-pseudocode.title': '撰写伪代码',
+  'agent.skill.write-pseudocode.description': '忠实地排版算法，并验证其可读性与版式。',
+  'agent.skill.write-pseudocode.prompt': '把这个算法忠实地排版成清晰易读的伪代码：',
   'settings.builtInSkills': '内置 Skills',
   'settings.builtInSkillsDescription': '可从 Agent、文档选区和空行使用的任务指导。',
   'settings.builtInSkillsCount': '内置 {count} 项 · Skill 不会自动发送。',

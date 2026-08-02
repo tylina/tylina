@@ -1,0 +1,120 @@
+---
+description: Select or create a Typst theme using task and capability checks
+---
+
+# Select Theme Workflow
+
+Select or create a theme, copy it into the project, learn its API, and continue to content design.
+
+## Contents
+
+- [Quick Routing](#quick-routing)
+- [Assess Task and Capability](#assess-task-and-execution-capability)
+- [Select from the Library](#select-from-the-library)
+- [Create a New Theme](#create-a-new-theme)
+- [Copy and Learn](#copy-and-learn)
+- [Continue to Content Design](#continue-to-content-design)
+- [File Reference](#file-reference)
+
+## Quick Routing
+
+```text
+User named a theme?       -> Use it and continue to Copy and Learn
+User requested a new one? -> Create New Theme
+Otherwise                 -> Assess task -> Select from Library -> Copy and Learn
+```
+
+## Assess Task and Execution Capability
+
+Choose complexity from the requested artifact and the executor's demonstrated ability, not from a model brand.
+
+| Level | Use when | Avoid when |
+|---|---|---|
+| Plain | The user explicitly wants minimal or undecorated slides | The user expects rich visual storytelling |
+| Rich | A dependable component-based deck satisfies the task | Bespoke free-form composition is essential |
+| Canvas | Custom composition materially improves the content and the executor can safely use Typst content/code modes | API handling or compile reliability is uncertain |
+
+Before selecting Canvas, verify all of the following:
+
+1. The content benefits from bespoke composition rather than existing Rich components.
+2. The executor can distinguish `[...]` content blocks from `{...}` code blocks.
+3. The executor can read and correctly call the selected theme's `theme.md` API.
+4. The task has enough time for a compile probe and visual correction.
+
+If any check is uncertain, select Rich. A stable Rich deck is preferable to a broken Canvas deck.
+
+## Select from the Library
+
+1. Read `${TYLINA_SKILLS_ROOT}/_shared/slides/themes/README.md`.
+2. Read only the relevant tier catalog:
+   - `${TYLINA_SKILLS_ROOT}/_shared/slides/themes/custom-rich/index.json`
+   - `${TYLINA_SKILLS_ROOT}/_shared/slides/themes/custom-canvas/index.json` when Canvas passed the capability check
+   - `${TYLINA_SKILLS_ROOT}/_shared/slides/themes/custom-plain/index.json` when Plain was requested
+3. Check `${TYLINA_SKILLS_ROOT}/_shared/slides/themes/user/` for user-created themes.
+4. Rank candidates using catalog `tags`, `best_for`, style, audience, projection/print needs, and content structure.
+5. Do not select builtin themes unless the user names one.
+6. Do not always map a topic to the same theme; prefer the theme whose visual grammar supports the current narrative.
+
+In normal mode, present up to five candidates with one-line rationales and wait. In unattended mode, choose the highest-ranked candidate; do not pick randomly.
+
+## Create a New Theme
+
+Create a theme only when the library does not adequately support the content and the task allows implementation plus review.
+
+1. Read `${TYLINA_SKILLS_ROOT}/_shared/slides/theme_design_spec_reference.md`.
+2. Present one bundle covering theme name, visual metaphor, complexity, colors, typography, optional decorations, components, and slide types.
+3. Write `theme_design_spec.md` after confirmation or unattended decision.
+4. Read `${SKILL_DIR}/references/seaslides/references/template-designer.md`.
+5. Create `template.typ`, `demo.typ`, and `theme.md`.
+6. Compile and visually review the demo, up to three rounds:
+
+```bash
+python3 ${SKILL_DIR}/scripts/typst_compiler.py <project_path> --format png --ppi 144 --entry demo.typ
+```
+
+Keep design choices outcome-oriented. Decorative SVG, asymmetry, and custom components are optional tools, not quotas. Preserve compilation, readability, content accuracy, and theme coherence.
+
+## Copy and Learn
+
+Copy the chosen theme:
+
+```bash
+python3 ${SKILL_DIR}/scripts/project_manager.py copy-theme <project_path> <name>
+```
+
+The command searches user, custom-canvas, custom-rich, custom-plain, builtin, and universe sources.
+
+Read:
+
+1. `theme.md` for the supported API and theme contract.
+2. `demo.typ` for working composition patterns.
+3. `template.typ` when using Canvas or modifying the theme.
+
+Use the demo as evidence of valid composition, not as a requirement to copy every component or match a numeric source-code density.
+
+When using a Canvas theme in Rich mode:
+
+- Call only documented pre-built components.
+- Use `#cols[...] [...]` for ordinary multi-column layouts.
+- Avoid bespoke `place()`, inline visual styling, and per-page configuration.
+- Use a theme-specific composer only when `theme.md` explicitly requires it.
+
+## Continue to Content Design
+
+1. Read `${TYLINA_SKILLS_ROOT}/_shared/slides/content_design_spec_reference.md`.
+2. Read `${SKILL_DIR}/references/seaslides/references/strategist.md` and shared standards.
+3. Complete the nine design decisions.
+4. Write `<project_path>/content_design_spec.md`.
+5. Continue with image acquisition and execution in `SKILL.md`.
+
+## File Reference
+
+| File | Purpose |
+|---|---|
+| `${TYLINA_SKILLS_ROOT}/_shared/slides/themes/README.md` | Tier dispatch |
+| `${TYLINA_SKILLS_ROOT}/_shared/slides/themes/<tier>/index.json` | Theme metadata |
+| `${TYLINA_SKILLS_ROOT}/_shared/slides/themes/user/` | User theme library |
+| `<theme>/theme.md` | Theme API |
+| `<theme>/demo.typ` | Working example |
+| `<theme>/template.typ` | Theme implementation |
+| `${SKILL_DIR}/references/seaslides/references/template-designer.md` | Theme implementation guide |

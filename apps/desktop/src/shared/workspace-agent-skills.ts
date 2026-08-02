@@ -1,8 +1,3 @@
-import {
-  createWorkspaceAgentSkillReferenceGuidance,
-  type WorkspaceAgentSkillReferenceId
-} from './workspace-agent-skill-guidance'
-
 export const WORKSPACE_AGENT_SKILL_IDS = [
   'continue-writing',
   'improve-writing',
@@ -12,17 +7,37 @@ export const WORKSPACE_AGENT_SKILL_IDS = [
   'write-report',
   'write-academic-paper',
   'write-assignment',
+  'quick-slides',
   'touying-slides',
   'typst-diagnostics',
   'review-academic',
   'write-math-proof',
   'review-math-proof',
+  'write-theorem',
   'build-table',
-  'clarify-table'
+  'clarify-table',
+  'build-chart',
+  'build-diagram',
+  'write-pseudocode'
+] as const
+
+export const WORKSPACE_AGENT_SKILL_RESOURCE_IDS = [
+  'typst-authoring',
+  'typst-academic',
+  'typst-slides-simple',
+  'typst-slides-complex',
+  'typst-theorems',
+  'typst-tables',
+  'typst-charts',
+  'typst-diagrams',
+  'typst-pseudocode'
 ] as const
 
 export type WorkspaceAgentSkillId =
   (typeof WORKSPACE_AGENT_SKILL_IDS)[number]
+
+export type WorkspaceAgentSkillResourceId =
+  (typeof WORKSPACE_AGENT_SKILL_RESOURCE_IDS)[number]
 
 export type WorkspaceAgentSkillTarget =
   | 'selection'
@@ -51,20 +66,11 @@ type WorkspaceAgentSkillWorkflow =
 
 interface WorkspaceAgentSkillDefinition {
   workflow: WorkspaceAgentSkillWorkflow
-  references: readonly WorkspaceAgentSkillReferenceId[]
+  resources: readonly WorkspaceAgentSkillResourceId[]
   task: string
 }
 
-const TYPST_CORE_GUIDANCE = [
-  'Use Tylina’s document-first Typst workflow.',
-  'Before acting, inspect the current persisted main file, nearby source, imports,',
-  'template or theme, and any bibliography, data, or resources relevant to the target.',
-  'Typst source and resources are canonical; keep unrelated source intact and make',
-  'reviewable changes through the normal workspace files and History.',
-  'Never invent a Typst or package API, and never silently replace or upgrade an import',
-  'version. Reuse the exact version and conventions already present in the workspace;',
-  'when none exist, verify current official documentation before adding a dependency.'
-].join(' ')
+const TYPST_CORE_RESOURCE = ['typst-authoring'] as const
 
 const WORKFLOW_GUIDANCE: Record<WorkspaceAgentSkillWorkflow, string> = {
   review: [
@@ -104,7 +110,7 @@ const SKILL_DEFINITIONS: Record<
 > = {
   'continue-writing': {
     workflow: 'source',
-    references: [],
+    resources: TYPST_CORE_RESOURCE,
     task: [
       'Continue writing from the user-selected insertion point.',
       'Match the surrounding document’s purpose, voice, terminology, and Typst structure,',
@@ -113,7 +119,7 @@ const SKILL_DEFINITIONS: Record<
   },
   'improve-writing': {
     workflow: 'source',
-    references: [],
+    resources: TYPST_CORE_RESOURCE,
     task: [
       'Improve the selected or current writing for clarity, flow, grammar, and tone.',
       'Preserve the author’s meaning, labels, references, and valid Typst structure,',
@@ -122,7 +128,7 @@ const SKILL_DEFINITIONS: Record<
   },
   'summarize-content': {
     workflow: 'review',
-    references: [],
+    resources: TYPST_CORE_RESOURCE,
     task: [
       'Summarize the target into a concise, accurate account of its main ideas,',
       'important evidence, decisions, and open questions.',
@@ -131,7 +137,7 @@ const SKILL_DEFINITIONS: Record<
   },
   'organize-notes': {
     workflow: 'source',
-    references: ['typst-authoring', 'notes'],
+    resources: TYPST_CORE_RESOURCE,
     task: [
       'Organize the material into concise, navigable notes.',
       'Preserve important facts, make the hierarchy explicit, and use native semantic',
@@ -140,7 +146,7 @@ const SKILL_DEFINITIONS: Record<
   },
   'typst-authoring': {
     workflow: 'visual',
-    references: ['template-discovery', 'typst-authoring'],
+    resources: TYPST_CORE_RESOURCE,
     task: [
       'Create or refactor a maintainable Typst document for the requested purpose.',
       'Preserve the workspace’s established document model and resources, and keep',
@@ -149,7 +155,7 @@ const SKILL_DEFINITIONS: Record<
   },
   'write-report': {
     workflow: 'visual',
-    references: ['template-discovery', 'typst-authoring', 'report-writing'],
+    resources: TYPST_CORE_RESOURCE,
     task: [
       'Create or improve a coherent report for the stated purpose and audience.',
       'Use an evidence-aware section structure, distinguish findings from interpretation,',
@@ -158,11 +164,7 @@ const SKILL_DEFINITIONS: Record<
   },
   'write-academic-paper': {
     workflow: 'visual',
-    references: [
-      'template-discovery',
-      'typst-authoring',
-      'academic-writing'
-    ],
+    resources: ['typst-authoring', 'typst-academic'],
     task: [
       'Create or improve an academic paper around the intended contribution and audience.',
       'Keep claims aligned with supplied evidence, preserve labels and references, and',
@@ -172,11 +174,7 @@ const SKILL_DEFINITIONS: Record<
   },
   'write-assignment': {
     workflow: 'visual',
-    references: [
-      'template-discovery',
-      'typst-authoring',
-      'assignment-writing'
-    ],
+    resources: TYPST_CORE_RESOURCE,
     task: [
       'Create or improve a course assignment for the stated learner level and objectives.',
       'Preserve required questions, constraints, rubrics, and provided facts; clearly',
@@ -184,20 +182,28 @@ const SKILL_DEFINITIONS: Record<
       'Do not fabricate solutions, grading criteria, sources, or experimental results.'
     ].join(' ')
   },
+  'quick-slides': {
+    workflow: 'visual',
+    resources: ['typst-authoring', 'typst-slides-simple'],
+    task: [
+      'Create a usable presentation quickly from the supplied content.',
+      'Use one selected bundled theme and learn it only from its theme.md and demo.typ.',
+      'Keep planning lightweight while still compiling and visually checking every page.'
+    ].join(' ')
+  },
   'touying-slides': {
     workflow: 'visual',
-    references: ['template-discovery', 'touying'],
+    resources: ['typst-authoring', 'typst-slides-complex'],
     task: [
-      'Create or improve a Touying presentation.',
-      'Inspect the existing Touying import, exact package version, theme, aspect ratio,',
-      'slide idiom, reveal behavior, and speaker-note conventions before editing.',
-      'Do not transplant APIs from another version. Keep each slide focused, preserve',
-      'intentional animation and notes, and visually inspect every affected page.'
+      'Create or materially improve a polished Typst presentation.',
+      'Inspect the existing framework, import versions, theme, aspect ratio, slide idiom,',
+      'animation, overflow, and speaker-note conventions before editing.',
+      'Use the complete bundled presentation workflow and visually inspect every page.'
     ].join(' ')
   },
   'typst-diagnostics': {
     workflow: 'diagnostic',
-    references: [],
+    resources: TYPST_CORE_RESOURCE,
     task: [
       'Diagnose the current document with real Typst or Tinymist evidence.',
       'Explain the provider or source boundary that owns each relevant failure and avoid',
@@ -206,7 +212,7 @@ const SKILL_DEFINITIONS: Record<
   },
   'review-academic': {
     workflow: 'review',
-    references: ['academic-writing'],
+    resources: ['typst-authoring', 'typst-academic'],
     task: [
       'Review academic writing for claim clarity, evidence, structure, terminology,',
       'citation support, and reader-facing presentation.',
@@ -216,7 +222,7 @@ const SKILL_DEFINITIONS: Record<
   },
   'write-math-proof': {
     workflow: 'visual',
-    references: ['math-proof', 'theorion'],
+    resources: ['typst-authoring', 'typst-theorems'],
     task: [
       'Draft or improve the requested mathematical statement, derivation, theorem,',
       'or proof while preserving the intended claim and established notation.',
@@ -225,7 +231,7 @@ const SKILL_DEFINITIONS: Record<
   },
   'review-math-proof': {
     workflow: 'review',
-    references: ['math-proof'],
+    resources: ['typst-authoring', 'typst-theorems'],
     task: [
       'Review mathematical statements, derivations, theorems, or proofs for correctness,',
       'missing assumptions, notation consistency, references, and explanatory clarity.',
@@ -233,9 +239,18 @@ const SKILL_DEFINITIONS: Record<
       'counterexample and distinguish mathematical corrections from typesetting changes.'
     ].join(' ')
   },
+  'write-theorem': {
+    workflow: 'visual',
+    resources: ['typst-authoring', 'typst-theorems'],
+    task: [
+      'Create or improve semantic theorem, lemma, definition, example, and proof blocks.',
+      'Reuse the workspace theorem system when present; otherwise choose a verified native',
+      'or package-backed structure without inventing package APIs.'
+    ].join(' ')
+  },
   'build-table': {
     workflow: 'visual',
-    references: ['tables'],
+    resources: ['typst-authoring', 'typst-tables'],
     task: [
       'Create a semantic table from the supplied data and the user’s intended comparison.',
       'Choose columns, grouping, headers, alignment, caption, and labels from the actual',
@@ -244,13 +259,38 @@ const SKILL_DEFINITIONS: Record<
   },
   'clarify-table': {
     workflow: 'visual',
-    references: ['tables'],
+    resources: ['typst-authoring', 'typst-tables'],
     task: [
-      'Clean and clarify tabular information while preserving its data and meaning.',
-      'Use a semantic table for related data rather than a layout grid, preserve headers,',
-      'units, labels, ordering, and source attribution, and keep key takeaways readable.',
-      'Do not invent missing values or silently reshape the data; explain any requested',
-      'transformation that changes rows, columns, grouping, or aggregation.'
+      'Clean and clarify a semantic table while preserving its data and meaning.',
+      'Preserve headers, units, labels, ordering, source attribution, and every value.',
+      'Do not invent missing values or silently reshape, group, or aggregate the data.'
+    ].join(' ')
+  },
+  'build-chart': {
+    workflow: 'visual',
+    resources: ['typst-authoring', 'typst-charts'],
+    task: [
+      'Create or improve a chart that answers the requested comparison or trend question.',
+      'Preserve the supplied data and choose a verified Typst recipe that remains legible',
+      'at the document’s actual output size.'
+    ].join(' ')
+  },
+  'build-diagram': {
+    workflow: 'visual',
+    resources: ['typst-authoring', 'typst-diagrams'],
+    task: [
+      'Create or improve a diagram whose structure matches the supplied relationships.',
+      'Prefer editable semantic source, preserve labels and edge meaning, and use a verified',
+      'Mermaid, Fletcher, CeTZ, or native Typst route appropriate to the workspace.'
+    ].join(' ')
+  },
+  'write-pseudocode': {
+    workflow: 'visual',
+    resources: ['typst-authoring', 'typst-pseudocode'],
+    task: [
+      'Create or improve readable pseudocode while preserving the algorithm’s semantics.',
+      'Keep names, inputs, outputs, invariants, and complexity claims grounded in the',
+      'supplied algorithm, and use a compile-verified Typst representation.'
     ].join(' ')
   }
 }
@@ -272,7 +312,8 @@ const TARGET_GUIDANCE: Record<WorkspaceAgentSkillTarget, string> = {
   ].join(' '),
   blank: [
     'The visible target is the current blank document.',
-    'Build on the existing workspace and preamble rather than replacing unrelated resources.'
+    'Build on the existing workspace and preamble rather than replacing unrelated resources.',
+    'For a creation task, use tylina_list_templates before claiming a template choice.'
   ].join(' ')
 }
 
@@ -295,6 +336,12 @@ export function normalizeWorkspaceAgentSkillInvocation(
   }
 }
 
+export function getWorkspaceAgentSkillResourceIds(
+  id: WorkspaceAgentSkillId
+): readonly WorkspaceAgentSkillResourceId[] {
+  return SKILL_DEFINITIONS[id].resources
+}
+
 export function createWorkspaceAgentSkillInstruction(
   invocation: WorkspaceAgentSkillInvocation
 ): string {
@@ -302,12 +349,7 @@ export function createWorkspaceAgentSkillInstruction(
   return [
     `Tylina built-in Skill explicitly selected by the user: ${invocation.id}.`,
     TARGET_GUIDANCE[invocation.target],
-    TYPST_CORE_GUIDANCE,
     WORKFLOW_GUIDANCE[definition.workflow],
-    ...createWorkspaceAgentSkillReferenceGuidance({
-      references: definition.references,
-      target: invocation.target
-    }),
     definition.task,
     [
       'The user-visible prompt remains authoritative.',

@@ -74,6 +74,9 @@
 
 ## P1: Agent、Skills 与 MCP
 
+- [x] 把内置 Skill 正文迁移到 packaged `resources/skills`，
+      由 main process 按 allowlist 渐进加载共享 Typst core 与单一 domain resource；
+      提供快速/复杂 Slides、图表、diagram、伪代码、定理和表格入口。
 - [ ] 在现有内置 catalog、共享 Typst core 和按需领域 references 上，
       为论文、定理与证明、表格、笔记、报告和作业补齐可复用 templates 与真实 fixtures；
       保持 Touying 当前 recipe 的 package-version fixture；

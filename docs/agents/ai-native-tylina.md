@@ -238,9 +238,26 @@ Skills 内容遵守以下边界：
 当前内置 catalog 显式区分创作与审阅：
 通用 Typst 创作、数学证明创作和语义表格创建不再由对应的 review/clarify 入口代替。
 选择 Skill 后，共享 composer 只组合当前 target、一个 validation workflow，
-以及该领域需要的 reference。
+以及该领域需要的 packaged Skill resource。
 空白文档的创作类 Skill 才加入只读 template discovery；
 不能把未初始化的模板描述成已经写入 workspace。
+
+内置 Skill 的详细内容位于 `apps/desktop/resources/skills`，
+main process 按显式 allowlist 读取对应 `SKILL.md`，缓存后注入当前 prompt。
+renderer 只拥有可发现的 catalog 与本地化展示，
+不能读取任意路径或把资源正文复制到前端状态。
+packaged build 把相同目录作为只读 resources 发布；
+开发态与发布态通过同一个 root resolver 定位，不能依赖被忽略的 `local/` checkout。
+
+Slides 明确提供两个入口：
+
+- 快速生成只选择一个内置主题，读取该主题的 `theme.md` 与 `demo.typ`，
+  然后直接创作、编译和逐页复核；
+- 复杂生成使用 SeaSlides-derived 的 source brief、主题、设计决策、
+  逐页计划、创作和视觉复核流程。
+
+图表、diagram、伪代码、定理与表格使用独立 domain Skill，
+并与共享 Typst core 组合；不会在每个入口重复整套语法说明。
 
 Touying 空白演示的当前 recipe 由真实 fixture 固定到 Typst 0.15 和
 `@preview/touying:0.7.4`，覆盖 heading slides、`#pause`、`#speaker-note`、

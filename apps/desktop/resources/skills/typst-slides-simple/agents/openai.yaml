@@ -1,0 +1,4 @@
+interface:
+  display_name: "Quick Typst Slides"
+  short_description: "Build verified slides from one bundled theme fast"
+  default_prompt: "Use $typst-slides-simple to turn this content into a concise, compile-verified presentation quickly."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Complex Typst Slides"
+  short_description: "Plan and visually verify a polished Typst deck"
+  default_prompt: "Use $typst-slides-complex to plan, author, and visually review a polished presentation from this material."

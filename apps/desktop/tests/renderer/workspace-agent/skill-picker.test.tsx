@@ -31,7 +31,7 @@ describe('workspace Agent Skill picker', () => {
     }).slice(0, 3).map((skill) => skill.id)).toEqual([
       'organize-notes',
       'write-report',
-      'touying-slides'
+      'quick-slides'
     ])
 
     expect(filterWorkspaceAgentSkills({
@@ -40,7 +40,8 @@ describe('workspace Agent Skill picker', () => {
       translate: (key) => translate('en', key)
     }).map((skill) => skill.id)).toEqual([
       'write-math-proof',
-      'review-math-proof'
+      'review-math-proof',
+      'write-theorem'
     ])
 
     expect(filterWorkspaceAgentSkills({
@@ -57,6 +58,12 @@ describe('workspace Agent Skill picker', () => {
       target: 'blank',
       translate: (key) => translate('en', key)
     }).map((skill) => skill.id)).toEqual(['write-assignment'])
+
+    expect(filterWorkspaceAgentSkills({
+      query: 'diagram',
+      target: 'insertion',
+      translate: (key) => translate('en', key)
+    }).map((skill) => skill.id)).toEqual(['build-diagram'])
   })
 
   test('selects one Skill by keyboard without starting a task', () => {

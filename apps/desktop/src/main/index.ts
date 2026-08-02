@@ -117,6 +117,10 @@ import {
   createConfiguredMcpServerStore
 } from './workspace-agent/configured-mcp-servers'
 import {
+  createWorkspaceAgentSkillResourceLoader,
+  resolveBuiltInSkillsRootPath
+} from './workspace-agent/skill-resources'
+import {
   createWorkspaceAgentMcpService
 } from './workspace-agent/mcp-service'
 import { WORKSPACE_AGENT_CHANNELS } from '../shared/workspace-agent'
@@ -204,6 +208,13 @@ const workspaceAgentMcpService = createWorkspaceAgentMcpService({
 const workspaceAgentService = createWorkspaceAgentService({
   draftsDirPath: workspacePersistencePaths.draftsDirPath,
   defaultAgentId: BUNDLED_CODEX_AGENT_ID,
+  loadSkillResources: createWorkspaceAgentSkillResourceLoader({
+    skillsRootPath: resolveBuiltInSkillsRootPath({
+      isPackaged: app.isPackaged,
+      appPath: app.getAppPath(),
+      resourcesPath: process.resourcesPath
+    })
+  }),
   listAgents: () => workspaceAgentCatalogService.listAgents(),
   createRuntime: async (options) => workspaceAgentCatalogService.createRuntime({
     ...options,

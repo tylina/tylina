@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "skills": [
+    {
+      "id": "typst-authoring",
+      "source": [
+        {
+          "url": "https://github.com/Myriad-Dreamin/tinymist/tree/66eaee47519037a09db5c18f69815bfe3e84b04a/.codex/skills/typst-writing-document",
+          "revision": "66eaee47519037a09db5c18f69815bfe3e84b04a"
+        },
+        {
+          "url": "https://github.com/lucifer1004/claude-skill-typst",
+          "revision": "8069963bb563f8354ac6a43aeb750f1753e37556"
+        }
+      ]
+    },
+    {
+      "id": "typst-academic",
+      "source": []
+    },
+    {
+      "id": "typst-slides-simple",
+      "source": [
+        {
+          "url": "https://github.com/touying-typ/seaslides",
+          "revision": "30a0d206758f1741faa82d8036913a094882ef61"
+        }
+      ]
+    },
+    {
+      "id": "typst-slides-complex",
+      "source": [
+        {
+          "url": "https://github.com/touying-typ/seaslides",
+          "revision": "30a0d206758f1741faa82d8036913a094882ef61"
+        }
+      ]
+    },
+    {
+      "id": "typst-theorems",
+      "source": []
+    },
+    {
+      "id": "typst-tables",
+      "source": []
+    },
+    {
+      "id": "typst-charts",
+      "source": [
+        {
+          "url": "https://github.com/touying-typ/seaslides",
+          "revision": "30a0d206758f1741faa82d8036913a094882ef61"
+        }
+      ]
+    },
+    {
+      "id": "typst-diagrams",
+      "source": [
+        {
+          "url": "https://github.com/touying-typ/seaslides",
+          "revision": "30a0d206758f1741faa82d8036913a094882ef61"
+        }
+      ]
+    },
+    {
+      "id": "typst-pseudocode",
+      "source": [
+        {
+          "url": "https://github.com/touying-typ/seaslides",
+          "revision": "30a0d206758f1741faa82d8036913a094882ef61"
+        }
+      ]
+    }
+  ]
+}

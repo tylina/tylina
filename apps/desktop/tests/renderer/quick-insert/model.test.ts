@@ -123,7 +123,7 @@ describe('quick insert model', () => {
       'agent-skill-continue-writing',
       'agent-skill-organize-notes',
       'agent-skill-write-report',
-      'agent-skill-touying-slides'
+      'agent-skill-quick-slides'
     ])
   })
 

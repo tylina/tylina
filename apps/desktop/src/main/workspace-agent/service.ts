@@ -58,6 +58,9 @@ import {
   createWorkspaceAgentPromptContent,
   summarizeWorkspaceAgentAttachment
 } from './prompt-content'
+import type {
+  LoadWorkspaceAgentSkillResources
+} from './skill-resources'
 import {
   deleteListedWorkspaceAgentSession
 } from './session-deletion'
@@ -161,13 +164,15 @@ export function createWorkspaceAgentService({
   listAgents,
   defaultAgentId,
   homePath = homedir(),
-  draftsDirPath
+  draftsDirPath,
+  loadSkillResources = async () => []
 }: {
   createRuntime: CreateWorkspaceAgentRuntime
   listAgents: () => Promise<WorkspaceAgentCatalog>
   defaultAgentId: string
   homePath?: string
   draftsDirPath?: string
+  loadSkillResources?: LoadWorkspaceAgentSkillResources
 }): WorkspaceAgentService {
   const sessions = new Map<string, OwnedAgentSession>()
   const deletingSessions = new Set<string>()
@@ -437,7 +442,8 @@ export function createWorkspaceAgentService({
           cwd: session.descriptor.cwd,
           prompt,
           skill,
-          attachments
+          attachments,
+          loadSkillResources
         })
       } catch (error) {
         session.isPromptRunning = false

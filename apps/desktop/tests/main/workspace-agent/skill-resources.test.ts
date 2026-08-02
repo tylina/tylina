@@ -1,0 +1,96 @@
+import { readFile } from 'node:fs/promises'
+import { fileURLToPath } from 'node:url'
+
+import { describe, expect, test } from 'vitest'
+
+import {
+  createWorkspaceAgentSkillResourceLoader,
+  resolveBuiltInSkillsRootPath
+} from '../../../src/main/workspace-agent/skill-resources'
+import {
+  createWorkspaceAgentPromptContent
+} from '../../../src/main/workspace-agent/prompt-content'
+import {
+  WORKSPACE_AGENT_SKILL_RESOURCE_IDS
+} from '../../../src/shared/workspace-agent-skills'
+
+const skillsRootPath = fileURLToPath(
+  new URL('../../../resources/skills', import.meta.url)
+)
+
+describe('workspace Agent bundled Skill resources', () => {
+  test('resolves development and packaged resource roots explicitly', () => {
+    expect(resolveBuiltInSkillsRootPath({
+      isPackaged: false,
+      appPath: '/repo/apps/desktop',
+      resourcesPath: '/Applications/Tylina.app/Contents/Resources'
+    })).toBe('/repo/apps/desktop/resources/skills')
+    expect(resolveBuiltInSkillsRootPath({
+      isPackaged: true,
+      appPath: '/Applications/Tylina.app/Contents/Resources/app.asar',
+      resourcesPath: '/Applications/Tylina.app/Contents/Resources'
+    })).toBe('/Applications/Tylina.app/Contents/Resources/skills')
+  })
+
+  test('loads only the core and domain resources selected by the visible Skill', async () => {
+    const loadSkillResources = createWorkspaceAgentSkillResourceLoader({ skillsRootPath })
+
+    const quickSlides = await loadSkillResources('quick-slides')
+    expect(quickSlides).toHaveLength(2)
+    expect(quickSlides[0]).toContain('Tylina bundled Skill resource: typst-authoring')
+    expect(quickSlides[1]).toContain('Tylina bundled Skill resource: typst-slides-simple')
+    expect(quickSlides[1]).toContain("read only that theme's `theme.md` and `demo.typ`")
+    expect(quickSlides[1]).toContain(`${skillsRootPath}/_shared/slides/themes`)
+    expect(quickSlides[1]).toContain('resolve ${SKILL_DIR} to that trusted Skill root')
+
+    const complexSlides = await loadSkillResources('touying-slides')
+    expect(complexSlides).toHaveLength(2)
+    expect(complexSlides[1]).toContain('complete SeaSlides-derived presentation process')
+    expect(complexSlides[1]).toContain('/references/seaslides')
+
+    const chart = await loadSkillResources('build-chart')
+    expect(chart).toHaveLength(2)
+    expect(chart[1]).toContain('Tylina bundled Skill resource: typst-charts')
+    expect(chart.join('\n')).not.toContain('typst-slides-complex')
+  })
+
+  test('injects trusted resource guidance before the editable user prompt', async () => {
+    const content = await createWorkspaceAgentPromptContent({
+      cwd: '/workspace',
+      prompt: 'Make a short deck about source mapping.',
+      skill: { id: 'quick-slides', target: 'blank' },
+      attachments: [],
+      loadSkillResources: createWorkspaceAgentSkillResourceLoader({ skillsRootPath })
+    })
+
+    expect(content).toHaveLength(4)
+    expect(content[0]).toMatchObject({ type: 'text' })
+    expect(content[1]).toMatchObject({
+      type: 'text',
+      text: expect.stringContaining('Tylina bundled Skill resource: typst-authoring')
+    })
+    expect(content[2]).toMatchObject({
+      type: 'text',
+      text: expect.stringContaining('Tylina bundled Skill resource: typst-slides-simple')
+    })
+    expect(content[3]).toEqual({
+      type: 'text',
+      text: 'Make a short deck about source mapping.'
+    })
+  })
+
+  test('keeps the checked-in resource catalog aligned with callable resources', async () => {
+    const catalog = JSON.parse(
+      await readFile(`${skillsRootPath}/catalog.json`, 'utf8')
+    ) as { skills: Array<{ id: string }> }
+
+    expect(catalog.skills.map((skill) => skill.id)).toEqual([
+      ...WORKSPACE_AGENT_SKILL_RESOURCE_IDS
+    ])
+    for (const id of WORKSPACE_AGENT_SKILL_RESOURCE_IDS) {
+      const skill = await readFile(`${skillsRootPath}/${id}/SKILL.md`, 'utf8')
+      expect(skill).toMatch(new RegExp(`^---\\nname: ${id}\\n`, 'u'))
+      expect(skill.length, id).toBeLessThanOrEqual(64 * 1024)
+    }
+  })
+})

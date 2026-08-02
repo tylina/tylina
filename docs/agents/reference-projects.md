@@ -192,6 +192,10 @@ selection 或 Document model。具体产品选择见 `product-decisions.md`。
 - [tempos-typst-slides-skill](https://github.com/OrangeX4/tempos-slides/tree/main/skills/tempos-typst-slides-skill)
   可参考 heading-driven slides、theme preservation、speaker notes 和逐页视觉复核；
   其中跨文件的 package 版本必须重新对照 Universe，不能直接复制。
+- [SeaSlides](https://github.com/touying-typ/seaslides)
+  可参考 source brief、主题分层、content design、executor 与逐页复核的完整演示工作流；
+  Tylina 只内置经过筛选的文档、主题与 recipe 快照，
+  不带入联网图片后端、密钥配置、Python 环境或本地 checkout 依赖。
 - Touying 或其它 package 的领域 Skill 必须再对照官方仓库、Typst Universe
   和 Tylina 的真实 sidecar fixture；
   参考 Skill 中的固定版本、CLI、文件布局和 Agent 专用脚本不能直接成为 Tylina contract。
