@@ -653,6 +653,10 @@ Workspaces:
 - 当前项不可重复打开，避免重入 loading；打开 workspace 后立即进入 Files，
   没有 main 时用 workspace empty surface 替换旧 Draft 或单文件 preview。
 - 删除 Draft 表示删除 Tylina 持久化草稿，需要明确确认；移除文件或 workspace 只从 Recents 删除，不碰用户磁盘。
+- Draft、单文件与 workspace recent 使用同一组路径操作：显示简介、默认应用打开、
+  复制完整路径和在系统文件管理器中显示。Draft recent 默认作用于 main 文件；
+  Files 中的 Draft 条目作用于所选条目。UI 只提交 workspace root 与虚拟/原生 path，
+  系统操作和复制结果必须使用 main 解析后的真实路径。
 - 列表末尾保留无边框、默认空白的操作位；鼠标靠近后在中间显示新建 Draft 和统一打开文件/文件夹图标。
 
 Files:
@@ -682,6 +686,8 @@ Files:
   Files 视图中条目之外的剩余侧栏区域也属于 workspace root drop target，文件夹和文件行只覆盖更具体的目标。
   文件树刷新、创建、导入和移动不能重开 workspace、重建 Monaco model 或丢失未保存 source/caret。
 - 文件图标、层级、搜索和右键操作保持轻量，不显示 IDE 式 badges 墙。
+- Files 的路径操作与 Workspaces recent 复用同一 main-owned path action；
+  Draft 子文件不能把 `/drafts/<id>/...` 虚拟路径直接交给 Finder、Shell 或系统剪贴板。
 
 Version History 从 File 菜单或右上角低干扰浮动按钮进入同一个独立 modal；
 该入口位于右上角浮动按钮组最左侧，即使 workspace 尚无 main file 也保留位置，
@@ -986,6 +992,10 @@ Tinymist、Typesetter 和 Hilbert 证明 Typst 写作还需要一组高价值工
 - Copy/Cut 保留 exact Typst source 并附带 Tylina MIME；
   Document Paste 默认无损保留 Typst/Markdown/代码纯文本，只在富文本→Markdown fidelity 为 lossless 时转换浏览器或 Office 内容。
   Word/PowerPoint 正文只使用语义 HTML，Excel 单元格区域只使用 HTML table，缺失可保留语义时回退 exact `text/plain`；
+  网页中只包含 source code 的语义 HTML 不作为 rich-text 默认项；当 provider 将原文识别为 Typst，
+  且该 exact candidate 在当前 workspace 编译成功时，直接插入真实 Typst，
+  并保留 Plain/Markdown/HTML 切换项。
+  编译失败则使用原有明确 MIME fallback；不根据 `language-typst` class、函数名或文本标记猜测。
   其它系统富文本表示不采集、不转换，也不进入 Import Content。Office 公式优先使用独立的 Presentation MathML。
   Source、Preamble 与 Lens 的普通 Paste 永远是 plain source。Edit 菜单同时提供 plain text、
   rich text → Typst 与 Markdown → Typst 三种明确入口；Preamble 中显式富文本转换只写 local draft，

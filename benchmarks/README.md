@@ -52,6 +52,11 @@ state, rather than treating a DOM mutation as proof that an edit succeeded.
   remains selected; every Document clipboard format uses the same final workspace
   validation instead of bypassing it through a trusted MIME fast path; invalid optional
   format candidates may not reject a separately validated plain candidate;
+- the persisted-Draft smoke copies a source-only web code block carrying plain, HTML,
+  and Markdown representations. Provider-detected Typst must persist byte-for-byte,
+  compile in the real window, render visibly, and return to the empty Draft with one Undo;
+- the same smoke opens the active Draft recent menu and requires rename, info, default-open,
+  copy-full-path, and reveal actions to remain inside the real viewport;
 - Chromium IME composition measures preedit preview and commit separately: preedit must
   keep the canonical revision unchanged, while commit advances it exactly once and keeps
   the rendered preedit caret; an active inline-markup projection must survive commit

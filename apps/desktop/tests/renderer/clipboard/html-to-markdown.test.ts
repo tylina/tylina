@@ -153,6 +153,19 @@ describe('semantic HTML to Markdown conversion', () => {
     expect(result.markdown).toContain('* First')
     expect(result.markdown).toContain('1. Nested')
     expect(result.markdown).toContain('```typst\n#let x = 1\n#x\n```')
+    expect(result.sourceCodeOnly).toBe(false)
+  })
+
+  test('distinguishes a copied source-code block from prose containing code', () => {
+    const sourceOnly = convertHtmlToMarkdown(`
+      <div><pre><code class="language-typst">#let x = 1\n#x</code></pre></div>
+    `)
+    const mixed = convertHtmlToMarkdown(`
+      <p>Example:</p><pre><code class="language-typst">#let x = 1\n#x</code></pre>
+    `)
+
+    expect(sourceOnly.sourceCodeOnly).toBe(true)
+    expect(mixed.sourceCodeOnly).toBe(false)
   })
 
   test('rewrites imported images and skips failed images while keeping alt text', () => {

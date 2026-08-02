@@ -503,7 +503,7 @@ async function prepareAndApplySmartContentPaste({
         plan,
         htmlSource: htmlPlan?.source || plan.plainSource
       })
-      const detectedFormat = resolveDetectedContentFormat({
+      const resolvedDetectedFormat = resolveDetectedContentFormat({
         plan,
         typstSource: command.payload.typstSource,
         formatHint: command.payload.markdownText !== undefined
@@ -520,19 +520,25 @@ async function prepareAndApplySmartContentPaste({
         target: attempt,
         candidates: rawCandidates
       })
-      const activeFormat = resolvePreferredContentFormat({
-        plan,
-        candidates: prepared.candidates,
-        typstSource: command.payload.typstSource,
-        formatHint: command.payload.markdownText !== undefined
-          ? 'markdown'
-          : command.payload.texSource !== undefined
-            ? 'tex'
-            : undefined,
-        codeEditorLanguage: command.payload.codeEditorLanguage,
-        codeEditor: Boolean(command.payload.codeEditor),
-        preferHtml: Boolean(richCandidate && htmlPlan)
-      })
+      const useValidatedWebTypst = plan.detectedFormat === 'typst' &&
+        Boolean(htmlCandidate?.prepared.sourceCodeOnly) &&
+        prepared.candidates.typst !== null
+      const detectedFormat = useValidatedWebTypst ? 'typst' : resolvedDetectedFormat
+      const activeFormat = useValidatedWebTypst
+        ? 'typst'
+        : resolvePreferredContentFormat({
+            plan,
+            candidates: prepared.candidates,
+            typstSource: command.payload.typstSource,
+            formatHint: command.payload.markdownText !== undefined
+              ? 'markdown'
+              : command.payload.texSource !== undefined
+                ? 'tex'
+                : undefined,
+            codeEditorLanguage: command.payload.codeEditorLanguage,
+            codeEditor: Boolean(command.payload.codeEditor),
+            preferHtml: Boolean(richCandidate && htmlPlan)
+          })
       observeDocumentPaste({
         stage: 'planned',
         sourceRevision: attempt.expectedRevision,

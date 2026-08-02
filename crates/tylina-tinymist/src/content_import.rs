@@ -75,6 +75,9 @@ pub fn detect_content_input_format(text: &str) -> ContentInputFormat {
 
     let typst = typst_evidence(text);
     let tex = tex_evidence(text);
+    if typst.valid && typst.score > 0 && typst.score > markdown.markup {
+        return ContentInputFormat::Typst;
+    }
     if markdown.block_structure > 0 {
         return ContentInputFormat::Markdown;
     }
@@ -335,6 +338,16 @@ mod tests {
         assert_eq!(
             detect_content_input_format(&latex_with_markdown_like_body),
             ContentInputFormat::Tex
+        );
+    }
+
+    #[test]
+    fn complete_touying_source_outranks_its_nested_list_markup() {
+        let source =
+            include_str!("../../../apps/desktop/tests/fixtures/performance/touying-complex.typ");
+        assert_eq!(
+            detect_content_input_format(source),
+            ContentInputFormat::Typst
         );
     }
 

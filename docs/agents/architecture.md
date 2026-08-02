@@ -344,7 +344,12 @@ Renderer 接受磁盘 snapshot 后继续使用既有外部编辑 transition；
 Renderer 不接收任意 Node API，也不把磁盘路径拼接、递归扫描或模板复制散落进 UI 组件。
 
 导出遵守同一边界: renderer 只提交当前 canonical workspace、格式参数与用户选择的 destination；
-main 映射 Draft 的真实存储路径、显示原生 dialog、写入导出数据并调用系统 reveal。普通文件与 workspace 不复制到临时目录，Draft 路径转换只存在于 main export/persistence 边界。
+main 映射 Draft 的真实存储路径、显示原生 dialog、写入导出数据并调用系统 reveal。
+普通文件与 workspace 不复制到临时目录，
+Draft 路径转换只存在于 main export/persistence 边界。
+Workspace recent 与 Files 的 info、default-open、copy-full-path 和 reveal 也遵守该边界：
+renderer 只发送 `{ rootPath, path }`，main 验证 containment 后把持久化 Draft 虚拟路径映射到
+应用数据目录；系统 API 与剪贴板永远不接收 `/drafts/<id>/...`。
 
 ### 跨平台路径与 URI
 
@@ -820,6 +825,11 @@ HTML 缺失、degraded、unsupported 或不含可保留语义时自动回退 exa
 格式优先级先看明确 MIME，再看 VS Code/Monaco language metadata，最后才由 provider 使用真实 Typst AST、
 CommonMark event stream 与 MiTeX parser tree 分类 plain/Markdown/Typst/HTML/TeX；不得从纯文本标记、函数名、CSS class、可见排版文本或正则猜内容语言。
 代码编辑器 metadata 必须压过语法着色 HTML。
+网页 clipboard 的 HAST 若证明全部有效内容都位于 `pre`/`code`，
+该 HTML 只提供 source-code provenance，
+不自动取得 rich-text 优先级；provider 以真实 Typst AST 识别原文，且 exact workspace candidate
+通过编译验证时，Typst 候选优先于浏览器附带的通用 HTML 或 Markdown representation。
+Typst candidate 验证失败时保留明确 MIME 对应的 fallback，不能凭代码块语言 class 放行。
 Renderer 的 clipboard adapter 决定 smart/plain/rich/Markdown intent，再把 resulting text 交给当前 surface owner。
 
 Rich HTML 先由 HTML/HAST parser 转成 MDAST/Markdown，Markdown 再由 sidecar 中固定版本的 cmarker 转成 Typst。

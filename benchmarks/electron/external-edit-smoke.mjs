@@ -66,6 +66,8 @@ try {
   )
 
   const physicalMainFilePath = await waitForDraftMainFile(userDataPath)
+  const webTypstPaste = await verifyWebTypstPaste(client, physicalMainFilePath)
+  const draftPathMenu = await verifyDraftPathMenu(client)
   const draftAutosave = await verifyDraftAutosave(client, physicalMainFilePath)
   const missingFileRecovery = await verifyMissingFileRecovery(
     client,
@@ -141,6 +143,8 @@ try {
   const persistedSource = await readFile(physicalMainFilePath, 'utf8')
   assertExternalEditResult({ result, persistedSource, replacementSource })
   console.log(JSON.stringify({
+    draftPathMenu,
+    webTypstPaste,
     draftAutosave,
     missingFileRecovery,
     externalEdit: result
@@ -157,6 +161,159 @@ try {
   }
   await child.dispose()
   await removeTemporaryRoot(temporaryRootPath)
+}
+
+async function verifyDraftPathMenu(client) {
+  await evaluateCdp(client, `(() => {
+    const sidebar = document.querySelector('[data-testid="workspace-sidebar"]')
+    if (sidebar?.getAttribute('data-collapsed') === 'true') {
+      document.querySelector('.workspaceSidebarTopToggle')?.click()
+    }
+  })()`)
+  await waitForCdpValue(
+    client,
+    `document.querySelector('[data-testid="workspace-sidebar"]')
+      ?.getAttribute('data-collapsed') === 'false'`,
+    { timeoutMs: 5_000, description: 'the expanded workspace sidebar' }
+  )
+  await evaluateCdp(client, `(() => {
+    const body = document.querySelector('.workspaceSidebarBody')
+    if (body?.getAttribute('data-sidebar-view') !== 'workspaces') {
+      document.querySelector('[data-sidebar-view-toggle]')?.click()
+    }
+  })()`)
+  const point = await waitForCdpValue(
+    client,
+    `(() => {
+      const button = document.querySelector(
+        '.workspaceRecentButton[data-recent-kind="untitled"]'
+      )
+      const bounds = button?.getBoundingClientRect()
+      return bounds?.width && bounds.height
+        ? { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 }
+        : null
+    })()`,
+    { timeoutMs: 5_000, description: 'the persisted Draft recent item' }
+  )
+  await client.send('Input.dispatchMouseEvent', {
+    type: 'mousePressed',
+    x: point.x,
+    y: point.y,
+    button: 'right',
+    buttons: 2,
+    clickCount: 1
+  })
+  await client.send('Input.dispatchMouseEvent', {
+    type: 'mouseReleased',
+    x: point.x,
+    y: point.y,
+    button: 'right',
+    buttons: 0,
+    clickCount: 1
+  })
+  const menu = await waitForCdpValue(
+    client,
+    `(() => {
+      const menu = document.querySelector('.workspaceContextMenu')
+      if (!(menu instanceof HTMLElement)) return null
+      const actions = [...menu.querySelectorAll('[data-workspace-action]')]
+        .map((button) => button.getAttribute('data-workspace-action'))
+      const bounds = menu.getBoundingClientRect()
+      return {
+        actions,
+        insideViewport: bounds.left >= 0 && bounds.top >= 0 &&
+          bounds.right <= window.innerWidth && bounds.bottom <= window.innerHeight
+      }
+    })()`,
+    { timeoutMs: 5_000, description: 'the Draft host-path context menu' }
+  )
+  const required = ['rename', 'show-info', 'open-default', 'copy-full-path', 'reveal']
+  if (!menu.insideViewport || required.some((action) => !menu.actions.includes(action))) {
+    throw new Error(`Draft path menu is incomplete: ${JSON.stringify(menu)}`)
+  }
+  await evaluateCdp(client, 'document.body.click()')
+  return menu
+}
+
+async function verifyWebTypstPaste(client, physicalMainFilePath) {
+  const source = [
+    '#set page(width: 300pt, height: 180pt)',
+    '',
+    '#let speaker-note(body) = none',
+    '',
+    '= Web Typst paste',
+    '',
+    '#speaker-note[',
+    '  + This is a speaker note.',
+    ']',
+    '',
+    'Rendered as real source.',
+    ''
+  ].join('\n')
+  const html = `<pre><code class="language-typst">${escapeHtml(source)}</code></pre>`
+  const accepted = await evaluateCdp(client, `(() => {
+    const bridge = document.querySelector('[data-testid="document-input-bridge"]')
+    if (!(bridge instanceof HTMLTextAreaElement)) return false
+    bridge.focus()
+    const clipboard = new DataTransfer()
+    clipboard.setData('text/plain', ${JSON.stringify(source)})
+    clipboard.setData('text/markdown', ${JSON.stringify(source)})
+    clipboard.setData('text/html', ${JSON.stringify(html)})
+    const event = new ClipboardEvent('paste', {
+      bubbles: true,
+      cancelable: true,
+      clipboardData: clipboard
+    })
+    return !bridge.dispatchEvent(event) && event.defaultPrevented
+  })()`)
+  if (!accepted) throw new Error('The web Typst clipboard event was not accepted')
+
+  await waitForExactFileText(physicalMainFilePath, source, { timeoutMs: 20_000 })
+  const rendered = await waitForCdpValue(
+    client,
+    `(() => {
+      const root = document.querySelector('[data-testid="tylina-root"]')
+      const text = document.querySelector('.typstIncrementalSvgRoot')?.textContent ?? ''
+      return root?.dataset.compileStatus === 'success' && text.includes('Web Typst paste')
+        ? { compileStatus: root.dataset.compileStatus, renderedHeading: true }
+        : null
+    })()`,
+    { timeoutMs: 20_000, description: 'the compiled web Typst source paste' }
+  )
+  const modifiers = process.platform === 'darwin' ? 4 : 2
+  await client.send('Input.dispatchKeyEvent', {
+    type: 'keyDown',
+    key: 'z',
+    code: 'KeyZ',
+    modifiers,
+    windowsVirtualKeyCode: 90
+  })
+  await client.send('Input.dispatchKeyEvent', {
+    type: 'keyUp',
+    key: 'z',
+    code: 'KeyZ',
+    modifiers,
+    windowsVirtualKeyCode: 90
+  })
+  await waitForExactFileText(physicalMainFilePath, '', { timeoutMs: 8_000 })
+  await waitForCdpValue(
+    client,
+    `document.querySelector('[data-testid="tylina-root"]')
+      ?.getAttribute('data-compile-status') === 'success'`,
+    { timeoutMs: 8_000, description: 'the empty Draft after undoing web Typst paste' }
+  )
+  return {
+    bytes: Buffer.byteLength(source),
+    ...rendered,
+    undoRestoredEmptyDraft: true
+  }
+}
+
+function escapeHtml(source) {
+  return source
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
 }
 
 function createReplacementSource() {

@@ -50,6 +50,7 @@ export interface PreparedHtmlToMarkdown {
   diagnostics: readonly HtmlToMarkdownDiagnostic[]
   extractedMathCount: number
   hasRichSemantics: boolean
+  sourceCodeOnly: boolean
   images: readonly HtmlMarkdownImage[]
   tree: MdastRoot
 }
@@ -60,6 +61,7 @@ export interface HtmlToMarkdownResult {
   diagnostics: readonly HtmlToMarkdownDiagnostic[]
   extractedMathCount: number
   hasRichSemantics: boolean
+  sourceCodeOnly: boolean
   images: readonly HtmlMarkdownImage[]
 }
 
@@ -91,6 +93,7 @@ export function prepareHtmlToMarkdown(html: string): PreparedHtmlToMarkdown {
     diagnostics,
     extractedMathCount,
     hasRichSemantics: inspection.hasRichSemantics || images.length > 0,
+    sourceCodeOnly: isSourceCodeOnly(tree),
     images,
     tree: markdownTree
   }
@@ -110,6 +113,7 @@ export function finishHtmlToMarkdown(
     diagnostics: prepared.diagnostics,
     extractedMathCount: prepared.extractedMathCount,
     hasRichSemantics: prepared.hasRichSemantics,
+    sourceCodeOnly: prepared.sourceCodeOnly,
     images: prepared.images
   }
 }
@@ -268,6 +272,26 @@ function hasMeaningfulContent(node: HastNode): boolean {
   if (node.type === 'text') return node.value.trim().length > 0
   if (node.type === 'element' && MEANINGFUL_EMPTY_ELEMENTS.has(node.tagName)) return true
   return 'children' in node && node.children.some((child) => hasMeaningfulContent(child))
+}
+
+function isSourceCodeOnly(root: HastParent): boolean {
+  let hasCode = false
+  let hasMeaningfulContentOutsideCode = false
+  const visit = (node: HastNode, insideCode: boolean): void => {
+    if (node.type === 'text') {
+      if (!insideCode && node.value.trim()) hasMeaningfulContentOutsideCode = true
+      return
+    }
+    if (node.type !== 'element') return
+    const nextInsideCode = insideCode || node.tagName === 'pre' || node.tagName === 'code'
+    if (nextInsideCode && !insideCode) hasCode = true
+    if (!nextInsideCode && MEANINGFUL_EMPTY_ELEMENTS.has(node.tagName)) {
+      hasMeaningfulContentOutsideCode = true
+    }
+    for (const child of node.children) visit(child, nextInsideCode)
+  }
+  for (const child of root.children) visit(child, false)
+  return hasCode && !hasMeaningfulContentOutsideCode
 }
 
 function isAriaHidden(element: HastElement): boolean {
