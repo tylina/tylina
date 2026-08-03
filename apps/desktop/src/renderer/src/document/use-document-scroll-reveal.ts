@@ -44,19 +44,58 @@ export function useDocumentScrollReveal({
   externalEditTransitionRevealKey?: string | null
 }): () => void {
   const handledRevealKeyRef = useRef<string | null>(null)
+  const feedbackRevealKeyRef = useRef<string | null>(feedbackRevealKey ?? null)
+  const pendingPointerRevealRef = useRef<{ feedbackRevealKey: string | null } | null>(null)
   const activeRevealKeyRef = useRef<string | null>(
     externalEditTransitionRevealKey ?? feedbackRevealKey ?? null
   )
+  feedbackRevealKeyRef.current = feedbackRevealKey ?? null
   activeRevealKeyRef.current =
     externalEditTransitionRevealKey ?? feedbackRevealKey ?? null
   const hasActiveFindMatch = documentFindOverlayBoxes.some(({ active }) => active)
 
   const handleDocumentScroll = useCallback((): void => {
+    pendingPointerRevealRef.current = null
     const activeRevealKey = activeRevealKeyRef.current
     if (activeRevealKey !== null) {
       handledRevealKeyRef.current = activeRevealKey
     }
   }, [])
+
+  useLayoutEffect(() => {
+    const documentSurface = documentSurfaceRef.current
+    if (!documentSurface) return
+
+    const clearPointerReveal = (): void => {
+      pendingPointerRevealRef.current = null
+    }
+    const handlePointerDown = (event: PointerEvent): void => {
+      if (!(event.target instanceof Node) || !documentSurface.contains(event.target)) {
+        clearPointerReveal()
+        return
+      }
+      pendingPointerRevealRef.current = {
+        feedbackRevealKey: feedbackRevealKeyRef.current
+      }
+    }
+
+    window.addEventListener('pointerdown', handlePointerDown, true)
+    window.addEventListener('pointercancel', clearPointerReveal, true)
+    window.addEventListener('keydown', clearPointerReveal, true)
+    window.addEventListener('beforeinput', clearPointerReveal, true)
+    window.addEventListener('compositionstart', clearPointerReveal, true)
+    window.addEventListener('paste', clearPointerReveal, true)
+    window.addEventListener('cut', clearPointerReveal, true)
+    return () => {
+      window.removeEventListener('pointerdown', handlePointerDown, true)
+      window.removeEventListener('pointercancel', clearPointerReveal, true)
+      window.removeEventListener('keydown', clearPointerReveal, true)
+      window.removeEventListener('beforeinput', clearPointerReveal, true)
+      window.removeEventListener('compositionstart', clearPointerReveal, true)
+      window.removeEventListener('paste', clearPointerReveal, true)
+      window.removeEventListener('cut', clearPointerReveal, true)
+    }
+  }, [documentSurfaceRef])
 
   useLayoutEffect(() => {
     if (previewKind !== 'typst' || slidesModeEnabled) return
@@ -104,6 +143,17 @@ export function useDocumentScrollReveal({
       clientHeight: documentSurface.clientHeight
     }
     const isExternalEditReveal = externalEditTransitionRevealKey !== null
+    const pendingPointerReveal = pendingPointerRevealRef.current
+    if (
+      !isExternalEditReveal &&
+      !sourceLensDraft &&
+      !hasActiveFindMatch &&
+      pendingPointerReveal &&
+      pendingPointerReveal.feedbackRevealKey !== feedbackRevealKey
+    ) {
+      pendingPointerRevealRef.current = null
+      return
+    }
     if (
       isExternalEditReveal &&
       doesDocumentScrollTargetIntersectViewport({ viewport, target })

@@ -33,6 +33,11 @@ Each action starts from an observed canonical revision and checks the resulting 
 state, rather than treating a DOM mutation as proof that an edit succeeded.
 
 - ordinary input, Backspace, and keyboard selection measure one user action at a time;
+- the fixed-seed WYSIWYG stress trace mixes click, double-click, four-way navigation,
+  pointer selection, input, Backspace/Delete, Enter, source-aware copy/paste, Chromium IME,
+  Source Lens, Preamble, Undo, and Redo in both Document-only and Split-right. Every step
+  requires visible feedback, an ordered canonical revision ledger, a successful matching
+  Document plan, and exact one-step Undo restoration for canonical edits;
 - rapid Shift+Arrow, Enter, and printable input must open the exact selection Lens
   without changing canonical source before target and rendered geometry settle;
 - the selection-ladder fixture expands through paragraph, content slot, complete structure,
@@ -218,6 +223,20 @@ visible boxes, and reverse shrink history:
 ```sh
 pnpm test:electron:selection-ladder
 ```
+
+Run the deterministic mixed-operation WYSIWYG stress trace in both Document-only
+and Split-right:
+
+```sh
+pnpm test:electron:document-stress
+```
+
+`TYLINA_DOCUMENT_STRESS_SEED` selects the unsigned 32-bit seed.
+`TYLINA_DOCUMENT_STRESS_MODES` accepts `document-only`, `split-right`, or both as a
+comma-separated value. `TYLINA_DOCUMENT_STRESS_PREFIX` replays only the first N
+operations. A trace failure prints one `TYLINA_DOCUMENT_STRESS_FAILURE` object with
+the first failing step, the shortest already-proven prefix, replay values, current
+canonical source, renderer state, and a bounded Electron log tail.
 
 Verify provider-backed Nodes argument editing in a real window, including
 single-click/double-click disambiguation, named and positional values, invalid

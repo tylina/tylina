@@ -82,17 +82,97 @@ describe('Document feedback reveal', () => {
 
     expect(scrollTo).not.toHaveBeenCalled()
   })
+
+  test('does not move a visible pointer target between the two clicks of a double click', async () => {
+    const scrollTo = vi.fn<(options: ScrollToOptions) => void>()
+    const container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+
+    await act(async () => root?.render(
+      <ScrollRevealHarness
+        revealKey="before-pointer"
+        caretMappingPending
+        initialScrollTop={100}
+        targetY={120}
+        scrollTo={scrollTo}
+      />
+    ))
+    const surface = container.querySelector<HTMLElement>('[data-scroll-surface]')!
+    surface.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+
+    await act(async () => root?.render(
+      <ScrollRevealHarness
+        revealKey="pointer-caret"
+        initialScrollTop={100}
+        targetY={120}
+        scrollTo={scrollTo}
+      />
+    ))
+
+    expect(scrollTo).not.toHaveBeenCalled()
+    expect(surface.scrollTop).toBe(100)
+
+    await act(async () => root?.render(
+      <ScrollRevealHarness
+        revealKey="keyboard-caret"
+        initialScrollTop={100}
+        targetY={120}
+        scrollTo={scrollTo}
+      />
+    ))
+    expect(scrollTo).toHaveBeenCalledOnce()
+    expect(surface.scrollTop).toBeLessThan(100)
+  })
+
+  test('does not retain pointer ownership after a pointer moves to other chrome', async () => {
+    const scrollTo = vi.fn<(options: ScrollToOptions) => void>()
+    const container = document.createElement('div')
+    const otherChrome = document.createElement('button')
+    document.body.append(container, otherChrome)
+    root = createRoot(container)
+
+    await act(async () => root?.render(
+      <ScrollRevealHarness
+        revealKey="before-pointer"
+        caretMappingPending
+        initialScrollTop={100}
+        targetY={120}
+        scrollTo={scrollTo}
+      />
+    ))
+    const surface = container.querySelector<HTMLElement>('[data-scroll-surface]')!
+    surface.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+    otherChrome.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+
+    await act(async () => root?.render(
+      <ScrollRevealHarness
+        revealKey="sidebar-request"
+        initialScrollTop={100}
+        targetY={120}
+        scrollTo={scrollTo}
+      />
+    ))
+
+    expect(scrollTo).toHaveBeenCalledOnce()
+  })
 })
 
 function ScrollRevealHarness({
   revealKey,
   externalRevealKey = null,
   externalTargetY = 800,
+  caretMappingPending = false,
+  initialScrollTop = 0,
+  targetY = externalTargetY,
   scrollTo
 }: {
   revealKey: string
   externalRevealKey?: string | null
   externalTargetY?: number
+  caretMappingPending?: boolean
+  initialScrollTop?: number
+  targetY?: number
   scrollTo: (options: ScrollToOptions) => void
 }): JSX.Element {
   const surfaceRef = useRef<HTMLElement | null>(null)
@@ -102,7 +182,7 @@ function ScrollRevealHarness({
     slidesModeEnabled: false,
     alignment: 'nearest',
     feedbackRevealKey: revealKey,
-    caretMappingPending: false,
+    caretMappingPending,
     selectionMappingPending: false,
     sourceLensDraft: null,
     selectedRenderedPositions: [],
@@ -124,6 +204,10 @@ function ScrollRevealHarness({
           clientWidth: { configurable: true, value: 640 },
           clientHeight: { configurable: true, value: 240 }
         })
+        if (element.dataset.scrollInitialized !== 'true') {
+          element.scrollTop = initialScrollTop
+          element.dataset.scrollInitialized = 'true'
+        }
         element.getBoundingClientRect = () => DOMRect.fromRect({
           x: 0,
           y: 0,
@@ -147,7 +231,7 @@ function ScrollRevealHarness({
           if (!element) return
           element.getBoundingClientRect = () => DOMRect.fromRect({
             x: 80,
-            y: externalTargetY - (surfaceRef.current?.scrollTop ?? 0),
+            y: targetY - (surfaceRef.current?.scrollTop ?? 0),
             width: 180,
             height: 24
           })

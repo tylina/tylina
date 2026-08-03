@@ -36,6 +36,7 @@ import {
 } from './overflow-widgets'
 import { registerMonacoCommandTarget } from './active-editor-command'
 import { registerTypstEditingCommands } from './typst-editing-commands'
+import { shouldReportMonacoSourceSelection } from './selection-ownership'
 
 export interface MonacoSourceEditorProps {
   sourceDocument: SourceEditorDocument
@@ -79,6 +80,7 @@ export function MonacoSourceEditor({
   const activeRangeDecorationsRef =
     useRef<monaco.editor.IEditorDecorationsCollection | null>(null)
   const applyingExternalChangeRef = useRef(false)
+  const isActiveRef = useRef(isActive)
   const handledInsertionRequestRef = useRef<string | null>(null)
   const compositionGateRef = useRef(new MonacoCompositionGate())
   const compositionEndPendingRef = useRef(0)
@@ -96,6 +98,7 @@ export function MonacoSourceEditor({
   onCaretViewportRectChangeRef.current = onCaretViewportRectChange
   onUndoRef.current = onUndo
   onRedoRef.current = onRedo
+  isActiveRef.current = isActive
 
   useEffect(() => {
     configureMonaco()
@@ -246,7 +249,11 @@ export function MonacoSourceEditor({
         if (
           applyingExternalChangeRef.current ||
           compositionGateRef.current.isActive ||
-          compositionEndPendingRef.current !== 0
+          compositionEndPendingRef.current !== 0 ||
+          !shouldReportMonacoSourceSelection({
+            isActive: isActiveRef.current,
+            hasTextFocus: editor.hasTextFocus()
+          })
         ) {
           return
         }

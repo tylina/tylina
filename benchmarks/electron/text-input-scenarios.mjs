@@ -348,7 +348,11 @@ export async function waitForPersistedSource(
   )
 }
 
-async function dispatchDocumentPaste(client, text) {
+export async function dispatchDocumentPaste(
+  client,
+  text,
+  { typstSource } = {}
+) {
   const result = await evaluateCdp(client, `(() => {
     const bridge = document.querySelector('[data-testid="document-input-bridge"]')
     if (!(bridge instanceof HTMLTextAreaElement)) {
@@ -358,6 +362,10 @@ async function dispatchDocumentPaste(client, text) {
     const clipboardData = new DataTransfer()
     const text = ${JSON.stringify(text)}
     clipboardData.setData('text/plain', text)
+    const typstSource = ${JSON.stringify(typstSource ?? null)}
+    if (typstSource !== null) {
+      clipboardData.setData('application/x-tylina-typst-source', typstSource)
+    }
     const event = new ClipboardEvent('paste', {
       bubbles: true,
       cancelable: true,

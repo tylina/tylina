@@ -29,7 +29,7 @@ export async function focusFixtureEditTarget(
       observedRanges
     })) {
       await waitForStableCompile(client)
-      return
+      return candidate
     }
   }
 
@@ -85,7 +85,7 @@ export async function focusFixtureEditTarget(
         markerLength
       )) {
         await waitForStableCompile(client)
-        return
+        return candidate
       }
     }
   }
@@ -97,7 +97,7 @@ export async function focusFixtureEditTarget(
       await collapseCaretIntoMarker(client, range, markerOffset, markerLength)
     ) {
       await waitForStableCompile(client)
-      return
+      return nearestCandidate
     }
   }
 
@@ -123,6 +123,16 @@ export async function focusCurrentDocumentEditTarget(client) {
       description: 'the current Document edit target focus'
     }
   )
+}
+
+export async function resolveFixtureEditTargetPoint(client, options) {
+  const candidates = await readMappedMarkerCandidates(client, options)
+  if (candidates.length === 0) {
+    throw new Error(
+      `Cannot map benchmark marker at ${options.markerOffset} to the Document`
+    )
+  }
+  return candidates[0]
 }
 
 export async function verifyCompileInputVariant(client, expectedVariant) {
@@ -211,13 +221,25 @@ async function readMappedMarkerCandidates(
       sourceRevision: detail.sourceRevision,
       renderGeneration: detail.renderGeneration
     }
+    const mappedBoxes = []
     const mappedPositions = []
     for (const offset of ${JSON.stringify(offsets)}) {
-      const positions = await api.renderedPositionsForSourceOffset({
-        workspace,
-        filePath: mainFilePath,
-        offset
-      })
+      const [boxes, positions] = await Promise.all([
+        api.renderedSelectionBoxesForSourceRange({
+          workspace,
+          filePath: mainFilePath,
+          startOffset: offset,
+          endOffset: Math.min(offset + 1, ${source.length})
+        }),
+        api.renderedPositionsForSourceOffset({
+          workspace,
+          filePath: mainFilePath,
+          offset
+        })
+      ])
+      for (const box of boxes) {
+        mappedBoxes.push(box)
+      }
       for (const position of positions) {
         mappedPositions.push(position)
       }
@@ -235,11 +257,40 @@ async function readMappedMarkerCandidates(
       return {
         x: rect.left + (position.x / page.pageSize.width) * rect.width,
         y: rect.top +
-          ((position.y + position.height / 2) / page.pageSize.height) *
-            rect.height
+          ((position.y - position.height / 2) / page.pageSize.height) *
+            rect.height,
+        pageIndex: position.pageIndex,
+        pagePoint: {
+          x: position.x,
+          y: position.y - position.height / 2
+        }
       }
     }
-    const initial = mappedPositions.map(pointForPosition).filter(Boolean)
+    const pointForBox = (box) => {
+      const page = detail.pageMetadata.find(
+        (candidate) => candidate.pageIndex === box.pageIndex
+      )
+      const element = document.querySelector(
+        \`.typstPage[data-page-index="\${box.pageIndex}"]\`
+      )
+      if (!page || !element) return null
+      const rect = element.getBoundingClientRect()
+      if (!rect.width || !rect.height) return null
+      return {
+        x: rect.left + ((box.x + box.width * 0.5) / page.pageSize.width) * rect.width,
+        y: rect.top + ((box.y - box.height / 2) / page.pageSize.height) * rect.height,
+        pageIndex: box.pageIndex,
+        pagePoint: {
+          x: box.x + box.width * 0.5,
+          y: box.y - box.height / 2
+        }
+      }
+    }
+    const mapped = [
+      ...mappedBoxes.map(pointForBox),
+      ...mappedPositions.map(pointForPosition)
+    ].filter(Boolean)
+    const initial = mapped
     const surface = document.querySelector('[data-testid="document-preview"]')
     if (initial.length > 0 && surface instanceof HTMLElement) {
       const surfaceRect = surface.getBoundingClientRect()
@@ -249,7 +300,10 @@ async function readMappedMarkerCandidates(
         requestAnimationFrame(() => requestAnimationFrame(resolve))
       )
     }
-    return mappedPositions.map(pointForPosition).filter(Boolean)
+    return [
+      ...mappedBoxes.map(pointForBox),
+      ...mappedPositions.map(pointForPosition)
+    ].filter(Boolean)
   })()`)
 }
 

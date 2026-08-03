@@ -1525,6 +1525,15 @@ Preamble 与 Source Lens 都是未提交草稿；
 - 中文 IME preedit、确认、取消和确认后的首字符都正确；
 - 慢编译下快速输入与连续 Backspace 最终 source 完整；
 - Document caret reveal 不跳到当前 SVG 页顶部；
+- pointer 放置的 caret/selection 已在可见视口内时，反馈映射不能在同一 click sequence 内自动滚动；
+  double click 的两次物理点击必须命中同一 rendered target；
+- Split 中未聚焦的 Source Monaco 只消费 repository 同步，不能因 Undo/Redo 的 cursor restore
+  抢走 Document active surface；
 - Source 获焦时完全不触发 Document target 规则。
+
+真实 Electron 固定 seed 混合 trace 同时覆盖 Document-only 与 Split-right。
+每一步都必须观察 visible feedback、非递减 canonical revision、匹配 revision 的成功 Document plan；
+每个 canonical edit 必须单独 Undo 回原 source，再 Redo 回已应用 source。
+失败协议保留第一处失败、到该操作为止的最短已证实 prefix、replay 参数和当前 canonical source。
 
 如果一个 bug 只能靠真实 UI 偶然复现，应先把它降解成可测试的 state transition。真实窗口用于验证浏览器、Electron、Monaco、IME、SVG 与布局的集成差异，不替代状态模型。
