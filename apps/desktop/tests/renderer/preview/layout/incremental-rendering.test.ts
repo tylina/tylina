@@ -58,13 +58,16 @@ describe('Typst preview layout CSS: incremental rendering', () => {
   test('rehydrates the incremental SVG DOM with a full frame after PreviewPane remounts', () => {
     const appSource = readFileSync(paths.appPath, 'utf8')
     const compileUseQueueSource = readFileSync(paths.compileUseQueuePath, 'utf8')
-    const previewPaneSource = readFileSync(paths.previewPanePath, 'utf8')
+    const rendererSource = readFileSync(
+      paths.incrementalSvgDocumentRendererPath,
+      'utf8'
+    )
     const compileQueueSource = `${appSource}\n${compileUseQueueSource}`
 
     expect(appSource).toContain('handleIncrementalSvgRendererReset')
     expect(compileQueueSource).toContain('forceFullRender: true')
-    expect(previewPaneSource).toContain("incrementalSvgRenderJob.frame.frameKind !== 'new'")
-    expect(previewPaneSource).toContain('rootElement.querySelector')
+    expect(rendererSource).toContain("incrementalSvgRenderJob.frame.frameKind !== 'new'")
+    expect(rendererSource).toContain('rootElement.querySelector')
     expect(appSource).toContain('onIncrementalSvgRendererReset={handleIncrementalSvgRendererReset}')
   })
 
@@ -91,23 +94,24 @@ describe('Typst preview layout CSS: incremental rendering', () => {
   })
 
   test('drops the incremental SVG DOM renderer before requesting full-frame recovery', () => {
-    const previewPaneSource = readFileSync(paths.previewPanePath, 'utf8')
-    const renderEffectCatchMatch = previewPaneSource.match(
+    const rendererSource = readFileSync(
+      paths.incrementalSvgDocumentRendererPath,
+      'utf8'
+    )
+    const renderEffectCatchMatch = rendererSource.match(
       /void applyFrame\(\)\.catch\(\(error\) => \{[\s\S]*?\n    \}\)/u
     )
     const renderEffectCatchSource = renderEffectCatchMatch?.[0] ?? ''
 
-    expect(previewPaneSource).toContain('const resetIncrementalSvgDomRenderer = ({')
-    expect(previewPaneSource).toContain('incrementalSvgRendererRef.current = null')
-    expect(previewPaneSource).toContain(
-      'incrementalSvgRendererRef.current?.dispose({ clearRoot })'
-    )
+    expect(rendererSource).toContain('const reset = useCallback(({')
+    expect(rendererSource).toContain('rendererRef.current = null')
+    expect(rendererSource).toContain('rendererRef.current?.dispose({ clearRoot })')
     expect(renderEffectCatchSource).toContain(
-      'resetIncrementalSvgDomRenderer({ clearRoot: false })'
+      'reset({ clearRoot: false })'
     )
     expect(
       renderEffectCatchSource.indexOf(
-        'resetIncrementalSvgDomRenderer({ clearRoot: false })'
+        'reset({ clearRoot: false })'
       )
     ).toBeLessThan(
       renderEffectCatchSource.indexOf('onIncrementalSvgRenderError')
@@ -115,12 +119,15 @@ describe('Typst preview layout CSS: incremental rendering', () => {
   })
 
   test('keeps the incremental SVG DOM renderer on full-window rendering until page cache exists', () => {
-    const previewPaneSource = readFileSync(paths.previewPanePath, 'utf8')
+    const rendererSource = readFileSync(
+      paths.incrementalSvgDocumentRendererPath,
+      'utf8'
+    )
 
-    expect(previewPaneSource).not.toContain('createPreviewIncrementalSvgRenderWindow')
-    expect(previewPaneSource).not.toContain('createIncrementalSvgRenderWindowForViewport')
-    expect(previewPaneSource).toContain('renderer.applyFrame(incrementalSvgRenderJob.frame)')
-    expect(previewPaneSource).not.toContain(
+    expect(rendererSource).not.toContain('createPreviewIncrementalSvgRenderWindow')
+    expect(rendererSource).not.toContain('createIncrementalSvgRenderWindowForViewport')
+    expect(rendererSource).toContain('renderer.applyFrame(incrementalSvgRenderJob.frame)')
+    expect(rendererSource).not.toContain(
       'renderer.applyFrame(incrementalSvgRenderJob.frame, renderWindow)'
     )
   })

@@ -21,16 +21,13 @@ import {
   createTypstSlidesSvgRootStyle
 } from '../preview/geometry'
 import {
-  createIncrementalSvgDomRenderer,
-  type IncrementalSvgDomRenderer
-} from '../preview/incremental-svg-dom-renderer'
-import {
-  createIncrementalSvgRenderStateResult,
   createSourceLensAvoidanceBoxes,
   DocumentWhitespaceHintOverlay
 } from './preview-overlays'
 import { isInteractiveDocumentControl, PreviewFallback } from './preview-fallback'
 import { SlidesModeControls, useSlidesModeController } from './slides-mode'
+import { useDocumentPreviewZoom } from './document-preview-zoom'
+import { useDocumentPreviewZoomChromeRegistration } from './document-preview-zoom-chrome'
 import { useSlidesWheelNavigation } from './slides-wheel-navigation'
 import { SlidesSpeakerNotes } from './slides-speaker-notes'
 import { useDocumentInputFocus } from './use-document-input-focus'
@@ -43,10 +40,10 @@ import {
   DocumentCaretOverlay
 } from './caret-overlay'
 import {
-  IncrementalSvgRenderInterruptedError,
   type IncrementalSvgRenderJob,
   type PreviewPaneProps
 } from './preview-pane-types'
+import { useIncrementalSvgDocumentRenderer } from './use-incremental-svg-document-renderer'
 import { translate } from '../../../shared/locale'
 import { DocumentPageRangeOverlays } from './preview-page-range-overlays'
 import {
@@ -171,12 +168,10 @@ export function PreviewPane({
   onDismissDocumentCopy
 }: PreviewPaneProps): JSX.Element {
   const documentSurfaceRef = useRef<HTMLElement>(null)
+  const documentPreviewStageRef = useRef<HTMLDivElement>(null)
+  const typstPreviewStackRef = useRef<HTMLDivElement>(null)
   const pagePointerSequenceRef = useRef<PreviewPagePointerSequence | null>(null)
   const pageDragGestureActiveRef = useRef(false)
-  const incrementalSvgRootRef = useRef<HTMLDivElement>(null)
-  const incrementalSvgRendererRef = useRef<IncrementalSvgDomRenderer | null>(null)
-  const handledIncrementalSvgRenderJobRef = useRef<IncrementalSvgRenderJob | null>(null)
-  const incrementalSvgRehydrateRequestKeyRef = useRef<string | null>(null)
   const inputBridgeRef = useRef<HTMLTextAreaElement>(null)
   const handledDocumentFocusRequestRef = useRef(0)
   const inputBridgeCompositionReleaseFrameRef = useRef<number | null>(null)
@@ -237,11 +232,6 @@ export function PreviewPane({
     linkEditorExpanded: isLinkEditorExpanded,
     onClearHoverTarget: onClearHoverContext
   })
-  const pageDragAutoScroll = usePreviewPageDragAutoScroll({
-    documentSurfaceRef,
-    pages: svgPages,
-    onDragMove: onPageDragMove
-  })
   const hideContextChrome = (): void => {
     setIsBlockMenuExpanded(false)
     setIsLinkEditorExpanded(false)
@@ -276,6 +266,14 @@ export function PreviewPane({
       null
   })
   const slidesModeController = externalSlidesModeController ?? localSlidesModeController
+  const pageDragAutoScroll = usePreviewPageDragAutoScroll({
+    documentSurfaceRef,
+    scrollViewportRef: slidesModeController.enabled
+      ? documentPreviewStageRef
+      : documentSurfaceRef,
+    pages: svgPages,
+    onDragMove: onPageDragMove
+  })
   const handleSlidesWheel = useSlidesWheelNavigation({
     enabled: slidesModeController.enabled,
     onAction: slidesModeController.applyPageAction
@@ -285,6 +283,16 @@ export function PreviewPane({
     navigation: slidesModeController
   })
   const attachSlidesThumbnailRenderer = slidesWorkspace?.thumbnails.attachRenderer
+  const incrementalSvgRootRef = useIncrementalSvgDocumentRenderer({
+    attachThumbnailRenderer: attachSlidesThumbnailRenderer,
+    incrementalSvgRenderJob,
+    onIncrementalSvgRenderResult,
+    onIncrementalSvgRenderError,
+    onIncrementalSvgRendererReset,
+    previewKind,
+    renderModeKey: slidesModeController.enabled,
+    svgPages
+  })
   const documentLinkNavigation = useDocumentLinkNavigation({
     documentSurfaceRef,
     pages: svgPages,
@@ -294,14 +302,29 @@ export function PreviewPane({
   const slidesModePage = slidesModeController.enabled
     ? slidesModeController.currentPage
     : null
+  const documentPreviewZoom = useDocumentPreviewZoom({
+    enabled: previewKind === 'typst',
+    slidesModeEnabled: slidesModeController.enabled,
+    slidesPageAspectRatio: slidesModePage
+      ? slidesModePage.pageSize.width / slidesModePage.pageSize.height
+      : null,
+    documentSurfaceRef,
+    slidesStageRef: documentPreviewStageRef,
+    stackRef: typstPreviewStackRef
+  })
+  useDocumentPreviewZoomChromeRegistration(documentPreviewZoom)
   const speakerNotes = useSlidesSpeakerNotesPreview({
     model: slidesWorkspace,
     pageIndex: slidesModePage?.pageIndex
   })
   const visibleSvgPages = slidesModePage ? [slidesModePage] : svgPages
-  const typstPreviewStackStyle = slidesModePage
+  const baseTypstPreviewStackStyle = slidesModePage
     ? createTypstSlidesPreviewStackStyle(slidesModePage)
     : createTypstPreviewStackStyle(typstPreviewDocumentSize)
+  const typstPreviewStackStyle = {
+    ...baseTypstPreviewStackStyle,
+    ...documentPreviewZoom.stackStyle
+  }
   const incrementalSvgRootStyle = slidesModePage && typstPreviewDocumentSize
     ? createTypstSlidesSvgRootStyle({
         page: slidesModePage,
@@ -331,148 +354,9 @@ export function PreviewPane({
     })
   }
 
-  const resetIncrementalSvgDomRenderer = ({
-    clearRoot = true
-  }: {
-    clearRoot?: boolean
-  } = {}): void => {
-    attachSlidesThumbnailRenderer?.(null)
-    incrementalSvgRendererRef.current?.dispose({ clearRoot })
-    incrementalSvgRendererRef.current = null
-    handledIncrementalSvgRenderJobRef.current = null
-    incrementalSvgRehydrateRequestKeyRef.current = null
-  }
-
   useEffect(() => {
-    return () => {
-      cancelInputBridgeCompositionRelease()
-      resetIncrementalSvgDomRenderer()
-    }
+    return () => cancelInputBridgeCompositionRelease()
   }, [])
-
-  useEffect(() => {
-    attachSlidesThumbnailRenderer?.(incrementalSvgRendererRef.current)
-    return () => attachSlidesThumbnailRenderer?.(null)
-  }, [attachSlidesThumbnailRenderer])
-
-  useEffect(() => {
-    if (
-      !incrementalSvgRenderJob ||
-      !onIncrementalSvgRenderResult ||
-      !onIncrementalSvgRenderError
-    ) {
-      return
-    }
-
-    const rootElement = incrementalSvgRootRef.current
-    if (!rootElement) {
-      return
-    }
-
-    if (
-      !incrementalSvgRendererRef.current &&
-      incrementalSvgRenderJob.frame.frameKind !== 'new'
-    ) {
-      onIncrementalSvgRenderError(
-        incrementalSvgRenderJob.request,
-        new Error('Cannot merge an incremental SVG frame without its render session')
-      )
-      return
-    }
-
-    if (handledIncrementalSvgRenderJobRef.current === incrementalSvgRenderJob) {
-      return
-    }
-
-    let cancelled = false
-    let settled = false
-    const applyFrame = async (): Promise<void> => {
-      const existingRenderer = incrementalSvgRendererRef.current
-      const renderer = existingRenderer ??
-        (await createIncrementalSvgDomRenderer({
-          rootElement,
-          performanceObserver: window.__tylinaIncrementalSvgPerformanceObserver
-        }))
-      if (cancelled) {
-        if (!existingRenderer) renderer.dispose()
-        return
-      }
-
-      incrementalSvgRendererRef.current = renderer
-      const renderResult = await renderer.applyFrame(incrementalSvgRenderJob.frame)
-      if (cancelled) {
-        return
-      }
-
-      attachSlidesThumbnailRenderer?.(renderer)
-      settled = true
-      handledIncrementalSvgRenderJobRef.current = incrementalSvgRenderJob
-      incrementalSvgRehydrateRequestKeyRef.current = null
-      onIncrementalSvgRenderResult(
-        incrementalSvgRenderJob.request,
-        createIncrementalSvgRenderStateResult(renderResult)
-      )
-    }
-
-    void applyFrame().catch((error) => {
-      if (!cancelled) {
-        settled = true
-        resetIncrementalSvgDomRenderer({ clearRoot: false })
-        onIncrementalSvgRenderError(incrementalSvgRenderJob.request, error)
-      }
-    })
-
-    return () => {
-      cancelled = true
-      if (!settled) {
-        onIncrementalSvgRenderError(
-          incrementalSvgRenderJob.request,
-          new IncrementalSvgRenderInterruptedError()
-        )
-      }
-    }
-  }, [
-    incrementalSvgRenderJob,
-    attachSlidesThumbnailRenderer,
-    onIncrementalSvgRenderResult,
-    onIncrementalSvgRenderError,
-    onIncrementalSvgRendererReset,
-    slidesModeController.enabled
-  ])
-
-  useEffect(() => {
-    if (
-      previewKind !== 'typst' ||
-      incrementalSvgRenderJob ||
-      !onIncrementalSvgRendererReset ||
-      svgPages.length === 0
-    ) {
-      return
-    }
-
-    const rootElement = incrementalSvgRootRef.current
-    if (!rootElement || rootElement.querySelector('svg')) {
-      return
-    }
-
-    const rehydrateKey = svgPages
-      .map(
-        (page) =>
-          `${page.pageIndex}:${page.pageSize.width}:${page.pageSize.height}`
-      )
-      .join('|')
-    if (incrementalSvgRehydrateRequestKeyRef.current === rehydrateKey) {
-      return
-    }
-
-    incrementalSvgRehydrateRequestKeyRef.current = rehydrateKey
-    onIncrementalSvgRendererReset()
-  }, [
-    previewKind,
-    incrementalSvgRenderJob,
-    onIncrementalSvgRendererReset,
-    svgPages
-  ])
 
   const handleDocumentScroll = useDocumentScrollReveal({
     documentSurfaceRef,
@@ -509,10 +393,14 @@ export function PreviewPane({
       aria-label={translate(locale, 'document.preview')}
       data-testid="document-preview"
       data-preview-kind={previewKind}
+      data-preview-zoom={documentPreviewZoom.ratio}
+      data-preview-zoomed={documentPreviewZoom.isZoomed ? 'true' : 'false'}
+      data-preview-zoom-overflow={documentPreviewZoom.ratio > 1 ? 'true' : 'false'}
       data-slides-mode={slidesModeController.enabled ? 'true' : 'false'}
       data-slides-page-index={slidesModePage?.pageIndex}
       onScroll={handleDocumentScroll}
       onWheel={(event) => {
+        if (documentPreviewZoom.handleWheel(event)) return
         if (isInteractiveDocumentControl(event.target)) return
         handleSlidesWheel(event)
       }}
@@ -560,9 +448,13 @@ export function PreviewPane({
     >
       {documentFindPanel}
       {documentPreambleArea}
-      <div className="documentPreviewStage">
+      <div className="documentPreviewStage" ref={documentPreviewStageRef}>
       {shouldMountIncrementalSvgRoot ? (
-        <div className="typstPreviewStack" style={typstPreviewStackStyle}>
+        <div
+          className="typstPreviewStack"
+          ref={typstPreviewStackRef}
+          style={typstPreviewStackStyle}
+        >
           {shouldMountIncrementalSvgRoot ? (
             <div
               className="typstIncrementalSvgRoot"

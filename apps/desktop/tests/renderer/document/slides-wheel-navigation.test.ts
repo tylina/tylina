@@ -54,28 +54,44 @@ describe('Slides Mode wheel navigation', () => {
     expect(reversed.action).toBe('previous-page')
   })
 
-  test('continues paging during a sustained wheel sequence after a bounded cooldown', () => {
+  test('ignores a long momentum tail but accepts the next deliberate touchpad impulse', () => {
     const firstPage = advanceSlidesWheelGesture(createSlidesWheelGestureState(), {
       deltaX: 0,
       deltaY: 80,
       deltaMode: 0,
       timeStamp: 100
     })
-    const inertia = advanceSlidesWheelGesture(firstPage.state, {
+    let state = firstPage.state
+    const momentumActions = []
+    for (const [timeStamp, deltaY] of [
+      [140, 30],
+      [180, 24],
+      [220, 20],
+      [260, 16],
+      [300, 14],
+      [340, 12],
+      [380, 10],
+      [420, 8],
+      [460, 6]
+    ]) {
+      const momentum = advanceSlidesWheelGesture(state, {
+        deltaX: 0,
+        deltaY,
+        deltaMode: 0,
+        timeStamp
+      })
+      state = momentum.state
+      momentumActions.push(momentum.action)
+    }
+    const secondPage = advanceSlidesWheelGesture(state, {
       deltaX: 0,
-      deltaY: 12,
+      deltaY: 60,
       deltaMode: 0,
-      timeStamp: 140
-    })
-    const secondPage = advanceSlidesWheelGesture(inertia.state, {
-      deltaX: 0,
-      deltaY: 80,
-      deltaMode: 0,
-      timeStamp: 300
+      timeStamp: 480
     })
 
     expect(firstPage.action).toBe('next-page')
-    expect(inertia.action).toBeNull()
+    expect(momentumActions).toEqual(Array.from({ length: 9 }, () => null))
     expect(secondPage.action).toBe('next-page')
   })
 

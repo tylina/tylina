@@ -5,8 +5,13 @@ import IconHistory from '@tabler/icons-react/dist/esm/icons/IconHistory.mjs'
 import IconLayoutSidebarLeftCollapse from '@tabler/icons-react/dist/esm/icons/IconLayoutSidebarLeftCollapse.mjs'
 import IconLayoutSidebarLeftExpand from '@tabler/icons-react/dist/esm/icons/IconLayoutSidebarLeftExpand.mjs'
 import IconPresentation from '@tabler/icons-react/dist/esm/icons/IconPresentation.mjs'
+import IconRestore from '@tabler/icons-react/dist/esm/icons/IconRestore.mjs'
 import IconSparkles from '@tabler/icons-react/dist/esm/icons/IconSparkles.mjs'
 
+import {
+  DocumentPreviewZoomChromeProvider,
+  useDocumentPreviewZoomChrome
+} from '../document/document-preview-zoom-chrome'
 import type { Mode } from '../editor/state'
 import { useI18n } from './locale'
 
@@ -124,6 +129,22 @@ export interface AppTitlebarProps {
 
 export function DocumentChromeSurface({
   children,
+  ...props
+}: Omit<AppTitlebarProps, 'dock'> & {
+  children: ReactNode
+  chromeEnabled: boolean
+}): JSX.Element {
+  return (
+    <DocumentPreviewZoomChromeProvider>
+      <DocumentChromeSurfaceContent {...props}>
+        {children}
+      </DocumentChromeSurfaceContent>
+    </DocumentPreviewZoomChromeProvider>
+  )
+}
+
+function DocumentChromeSurfaceContent({
+  children,
   chromeEnabled,
   ...titlebarProps
 }: Omit<AppTitlebarProps, 'dock'> & {
@@ -159,7 +180,21 @@ export function AppTitlebar({
   onSwitchMode
 }: AppTitlebarProps): JSX.Element {
   const { t } = useI18n()
+  const previewZoom = useDocumentPreviewZoomChrome()
   const controls = [
+    ...(previewZoom.isZoomed ? [
+      <button
+        aria-label={t('slides.zoom.reset')}
+        className="previewZoomResetButton"
+        data-action="reset-preview-zoom"
+        key="preview-zoom-reset"
+        onClick={previewZoom.reset}
+        title={`${t('slides.zoom.reset')} (${previewZoom.percentage}%)`}
+        type="button"
+      >
+        <IconRestore aria-hidden="true" size={17} stroke={1.8} />
+      </button>
+    ] : []),
     <button
       className="slidesModeButton"
       type="button"

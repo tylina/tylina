@@ -167,12 +167,17 @@ export async function measureSlidesMode(
   }
 ) {
   const startedAt = await evaluateCdp(client, 'performance.now()')
+  const documentZoom = await exerciseDocumentPreviewZoom(client, false)
   await toggleSlidesMode(client)
   await waitForCdpValue(
     client,
     `document.querySelector('.documentSurface')?.dataset.slidesMode === 'true'`,
     { timeoutMs: 3_000, description: 'Slides Mode to open' }
   )
+  const slidesZoom = await exerciseDocumentPreviewZoom(client, true, {
+    fixtureId,
+    screenshotDirectory
+  })
   const arrowNavigation = await exerciseSlidesArrowNavigation(client, pageCount)
   const wheelNavigation = await exerciseSlidesWheelNavigation(client, pageCount)
   const workspaceVerification = await verifySlidesWorkspace(client, {
@@ -235,6 +240,8 @@ export async function measureSlidesMode(
     slidesModeOpenMs: openedAt - startedAt,
     slidesModeMemoryCycles: slidesMemoryCycleCount,
     slidesModePageVisible: currentPageVisible,
+    ...documentZoom,
+    ...slidesZoom,
     ...documentFilmstrip,
     ...workspaceVerification,
     ...customConstructor,
@@ -242,6 +249,169 @@ export async function measureSlidesMode(
     ...wheelNavigation,
     ...arrowNavigation
   }
+}
+
+async function exerciseDocumentPreviewZoom(
+  client,
+  slidesMode,
+  { fixtureId, screenshotDirectory } = {}
+) {
+  const prefix = slidesMode ? 'slides' : 'document'
+  const before = await evaluateCdp(client, `(() => {
+    const surface = document.querySelector('.documentSurface')
+    const stack = surface?.querySelector('.typstPreviewStack')
+    const viewport = ${slidesMode
+      ? "surface?.querySelector('.documentPreviewStage')"
+      : 'surface'}
+    if (
+      !(surface instanceof HTMLElement) ||
+      !(stack instanceof HTMLElement) ||
+      !(viewport instanceof HTMLElement)
+    ) throw new Error('Missing ${prefix} zoom viewport')
+    const viewportBounds = viewport.getBoundingClientRect()
+    const stackBounds = stack.getBoundingClientRect()
+    const x = viewportBounds.left + viewportBounds.width * 0.55
+    const y = viewportBounds.top + viewportBounds.height * 0.45
+    return {
+      pageIndex: surface.dataset.slidesPageIndex ?? null,
+      ratio: Number(surface.dataset.previewZoom),
+      width: stackBounds.width,
+      anchorX: (x - stackBounds.left) / stackBounds.width,
+      anchorY: (y - stackBounds.top) / stackBounds.height,
+      x,
+      y
+    }
+  })()`)
+  await client.send('Input.dispatchMouseEvent', {
+    type: 'mouseWheel',
+    x: before.x,
+    y: before.y,
+    deltaX: 0,
+    deltaY: -19,
+    modifiers: 2
+  })
+  const partialRatio = await evaluateCdp(
+    client,
+    `document.querySelector('.documentSurface')?.dataset.previewZoom`
+  )
+  if (partialRatio !== '1') {
+    throw new Error(`${prefix} preview zoom reacted before the Tinymist wheel threshold`)
+  }
+  await client.send('Input.dispatchMouseEvent', {
+    type: 'mouseWheel',
+    x: before.x,
+    y: before.y,
+    deltaX: 0,
+    deltaY: -1,
+    modifiers: 2
+  })
+  const zoomed = await waitForCdpValue(
+    client,
+    `(() => {
+      const surface = document.querySelector('.documentSurface')
+      const stack = surface?.querySelector('.typstPreviewStack')
+      if (!(surface instanceof HTMLElement) || !(stack instanceof HTMLElement)) return null
+      if (surface.dataset.previewZoom !== '1.1') return null
+      const bounds = stack.getBoundingClientRect()
+      return {
+        pageIndex: surface.dataset.slidesPageIndex ?? null,
+        width: bounds.width,
+        projectedX: bounds.left + ${before.anchorX} * bounds.width,
+        projectedY: bounds.top + ${before.anchorY} * bounds.height,
+        reset: document.querySelector(
+          '.appTitlebar [data-action="reset-preview-zoom"]'
+        ) !== null
+      }
+    })()`,
+    { timeoutMs: 2_000, description: `${prefix} modified-wheel zoom` }
+  )
+  if (zoomed.width < before.width * 1.09) {
+    throw new Error(`${prefix} preview did not visibly zoom`)
+  }
+  if (
+    Math.abs(zoomed.projectedX - before.x) > 5 ||
+    Math.abs(zoomed.projectedY - before.y) > 5
+  ) {
+    throw new Error(
+      `${prefix} preview zoom did not preserve its pointer anchor: ` +
+      JSON.stringify({ before, zoomed })
+    )
+  }
+  if (slidesMode && zoomed.pageIndex !== before.pageIndex) {
+    throw new Error('Slides preview zoom also changed the current slide')
+  }
+  if (!zoomed.reset) {
+    throw new Error(`${prefix} preview did not expose reset in the titlebar chrome`)
+  }
+
+  const resetTarget = await evaluateCdp(client, `(() => {
+    const reset = document.querySelector(
+      '.appTitlebar [data-action="reset-preview-zoom"]'
+    )
+    const chromeSurface = document.querySelector('.documentChromeSurface')
+    if (!(reset instanceof HTMLElement)) {
+      throw new Error('Missing titlebar preview zoom reset control')
+    }
+    if (!(chromeSurface instanceof HTMLElement)) {
+      throw new Error('Missing document chrome surface')
+    }
+    const bounds = reset.getBoundingClientRect()
+    const surfaceBounds = chromeSurface.getBoundingClientRect()
+    return {
+      x: bounds.left + bounds.width / 2,
+      y: bounds.top + bounds.height / 2,
+      awayX: surfaceBounds.left + surfaceBounds.width / 2,
+      awayY: Math.min(surfaceBounds.bottom - 1, surfaceBounds.top + 160)
+    }
+  })()`)
+  await client.send('Input.dispatchMouseEvent', {
+    type: 'mouseMoved',
+    x: resetTarget.awayX,
+    y: resetTarget.awayY
+  })
+  await new Promise((resolve) => setTimeout(resolve, 500))
+  const hiddenOpacity = await evaluateCdp(
+    client,
+    `getComputedStyle(document.querySelector(
+      '.appTitlebar [data-action="reset-preview-zoom"]'
+    )).opacity`
+  )
+  await client.send('Input.dispatchMouseEvent', {
+    type: 'mouseMoved',
+    x: resetTarget.x,
+    y: resetTarget.y
+  })
+  await new Promise((resolve) => setTimeout(resolve, 180))
+  const visibleOpacity = await evaluateCdp(
+    client,
+    `getComputedStyle(document.querySelector(
+      '.appTitlebar [data-action="reset-preview-zoom"]'
+    )).opacity`
+  )
+  if (hiddenOpacity !== '0' || visibleOpacity !== '1') {
+    throw new Error(
+      'Preview zoom reset did not reveal with the titlebar chrome: ' +
+      JSON.stringify({ hiddenOpacity, visibleOpacity, resetTarget })
+    )
+  }
+  if (slidesMode && screenshotDirectory) {
+    await captureViewportScreenshot(
+      client,
+      screenshotDirectory,
+      `${fixtureId ?? 'fixture'}-slides-zoom.png`
+    )
+  }
+  await evaluateCdp(client, `document.querySelector(
+    '.appTitlebar [data-action="reset-preview-zoom"]'
+  )?.click()`)
+  await waitForCdpValue(
+    client,
+    `document.querySelector('.documentSurface')?.dataset.previewZoom === '1'`,
+    { timeoutMs: 2_000, description: `${prefix} zoom reset` }
+  )
+  return slidesMode
+    ? { slidesPreviewZoom: true, slidesPreviewZoomReset: true }
+    : { documentPreviewZoom: true }
 }
 
 async function repeatSlidesModeMemoryCycles(client, { count, onCheckpoint }) {

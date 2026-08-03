@@ -1253,9 +1253,18 @@ Slides Mode 只把现有 Document view 限定为当前真实物理页。
 反馈首次出现或实际移动到另一页时切换页面；
 控制条改变页面而 source-backed feedback identity 未变化时保持用户选择的页面。
 正文键盘事件不得被控制条的 Presenter 风格快捷键接管。
-Slides 主舞台的垂直 wheel gesture 经过位移阈值与短暂节流后切换 physical page；
-惯性余量不能瞬间连跳，持续滚动也不能永久锁死；
+Slides 主舞台的垂直 wheel gesture 经过位移阈值后切换一张 physical page；
+同一手势的 momentum tail 不能继续翻页；
+尾部衰减后的新 input impulse 立即开始下一次手势，不能要求用户等待 tail 完全静止；
 横向滚动、缩放与可编辑控件不进入翻页状态机。
+Preview zoom 是 renderer-local viewport state，不写 canonical source 或 history。
+触控板 pinch 与 Ctrl/Cmd+wheel 沿 Tinymist 的 10%–1000% 离散倍率调整真实 stack layout。
+细碎 delta 先累计到 Tinymist 同一阈值，每跨过一次阈值至多改变一个倍率；
+每个真实变更恢复手势点下的 normalized document anchor。
+Document 使用外层 viewport，Slides 使用主舞台 viewport。
+因此 page overlay、caret、selection、pointer mapping 和拖拽自动滚动共享缩放后的 geometry。
+Reset 只在倍率不是 100% 时存在于页面顶部 contextual chrome；
+点击后用当前 viewport 中心作为恢复锚点，不能进入 Slides 底部控制条。
 控制条获得焦点后，即使连续翻页抵达首尾边界也必须保持键盘控制权，
 反向翻页不能要求重新点击。
 

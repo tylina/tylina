@@ -155,7 +155,95 @@ describe('Document preview page drag', () => {
     act(() => frames.flush())
     expect(view.surface.scrollTop).toBe(18)
   })
+
+  test('scrolls the zoomable Slides stage while extending a page selection', async () => {
+    const frames = installAnimationFrameQueue()
+    const onPageDragMove = vi.fn()
+    const onPageDragEnd = vi.fn(async () => undefined)
+    const view = await mountSlidesPreview({ onPageDragMove, onPageDragEnd })
+    setSurfaceRect(view.surface, { top: 0, height: 500 })
+    setSurfaceRect(view.stage, { top: 100, height: 200 })
+    Object.defineProperties(view.stage, {
+      clientHeight: { configurable: true, value: 200 },
+      scrollHeight: { configurable: true, value: 800 }
+    })
+    setPageRects([view.page], () => [-view.stage.scrollTop + 100])
+
+    await act(async () => {
+      dispatchPointer(view.page, 'pointerdown', {
+        button: 0,
+        buttons: 1,
+        clientY: 150,
+        pointerId: 12
+      })
+      dispatchPointer(view.page, 'pointermove', {
+        buttons: 1,
+        clientY: 298,
+        pointerId: 12
+      })
+    })
+    expect(frames.pending()).toBe(1)
+
+    act(() => frames.flush())
+
+    expect(view.stage.scrollTop).toBe(18)
+    expect(view.surface.scrollTop).toBe(0)
+  })
 })
+
+async function mountSlidesPreview({
+  onPageDragMove,
+  onPageDragEnd
+}: {
+  onPageDragMove: (point: PreviewPagePointerPoint) => void
+  onPageDragEnd: (point: PreviewPagePointerPoint) => Promise<void>
+}): Promise<{
+  surface: HTMLElement
+  stage: HTMLElement
+  page: HTMLElement
+}> {
+  container = document.createElement('div')
+  document.body.append(container)
+  root = createRoot(container)
+  await act(async () => root?.render(
+    <PreviewPane
+      svgPages={[{
+        pageIndex: 0,
+        pageSize: { width: 160, height: 90 },
+        pageOffset: { x: 0, y: 0 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg" />'
+      }]}
+      slidesModeEnabled
+      documentWhitespaceHint={null}
+      whitespaceHintDisplay={null}
+      selectedRenderedPositions={[]}
+      selectedRenderedSelectionBoxes={[]}
+      sourceLensDraft={null}
+      canCommitSourceLensDraft={false}
+      canOpenSourceLens
+      sourceLensLanguageContext={null}
+      isSourceLensLanguageServiceDocumentSynced={false}
+      sourceEditorLanguageServiceSession={null}
+      sourceEditorDiagnosticMarkers={[]}
+      previewKind="typst"
+      compileStatus="success"
+      compileError={null}
+      onPageDragStart={() => undefined}
+      onPageDragMove={onPageDragMove}
+      onPageDragEnd={onPageDragEnd}
+    />
+  ))
+  const surface = container.querySelector<HTMLElement>('.documentSurface')!
+  const stage = container.querySelector<HTMLElement>('.documentPreviewStage')!
+  const page = container.querySelector<HTMLElement>('.typstPage')!
+  const capturedPointers = new Set<number>()
+  page.setPointerCapture = vi.fn((pointerId: number) => capturedPointers.add(pointerId))
+  page.hasPointerCapture = vi.fn((pointerId: number) => capturedPointers.has(pointerId))
+  page.releasePointerCapture = vi.fn((pointerId: number) => {
+    capturedPointers.delete(pointerId)
+  })
+  return { surface, stage, page }
+}
 
 async function mountTwoPagePreview({
   onPageDragMove,

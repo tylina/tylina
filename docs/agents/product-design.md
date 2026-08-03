@@ -578,8 +578,17 @@ Touying 当前页没有 note 时不显示空白备注面板。
 使用 Presenter 的翻页语义；
 正文持有焦点时继续执行完整 Document caret、selection、输入、IME、Lens 和 pointer 编辑语义。
 Slides 主舞台的垂直滚轮或触控板手势切换上一张或下一张 physical page；
-翻页必须经过位移阈值与短暂节流，惯性尾部不能瞬间连跳，持续滚动也不能永久锁死；
+一次触摸板手势只翻一页，惯性尾部不能继续翻页；
+尾部衰减后的新输入脉冲立即开始下一次翻页，不能要求用户等待惯性完全停止；
 横向滚动、缩放手势和可编辑控件保留自己的滚轮行为。
+Document 与 Slides 复用同一 preview zoom；触控板 pinch 直接缩放，鼠标滚轮只有配合
+Ctrl/Cmd 才缩放，普通 Document 滚动与 Slides 翻页语义保持不变。
+缩放使用 Tinymist 的 10%–1000% 离散倍率；细碎 wheel delta 累计到同一阈值才跨一档，
+不能把一次触控板手势中的每个事件都当成一次缩放。
+缩放尽量保持 pointer 下的文档点；SVG、caret、selection、Lens 与 hit target
+必须作为同一个布局整体变化，不能只 transform 可见图像。
+倍率偏离 100% 后才在页面顶部的 contextual chrome 挂载 Reset；
+按钮随该 chrome 显现，重置后立即移除，不能占用 Slides 底部控制条。
 Document 或 Source 的真实反馈移动到另一物理页时，当前页随之切换；
 用户只通过控制条翻页时，未变化的旧反馈不能立即把页面拉回。
 外部编辑 transition 的每个新 mapped focus 也属于真实反馈；跨物理页的 AI 改动必须逐项切换到

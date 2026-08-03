@@ -45,7 +45,7 @@ describe('Typst preview layout CSS: workspace split', () => {
     const workspaceFileTreeSource = readFileSync(paths.workspaceFileTreePath, 'utf8')
     const titlebarButtonStyles =
       styles.match(
-        /\.workspaceSidebarTopToggle,\n\.agentButton,\n\.historyButton,\n\.slidesModeButton,\n\.modeButton \{[\s\S]+?\n\}/
+        /\.workspaceSidebarTopToggle,\n\.agentButton,\n\.historyButton,\n\.previewZoomResetButton,\n\.slidesModeButton,\n\.modeButton \{[\s\S]+?\n\}/
       )?.[0] ??
       ''
 

@@ -673,8 +673,17 @@ request；它优先于 moved Heading 在 outline 页上的歧义 feedback。
 同一 source range 映射到多个 physical pages 时，page-focus request 使用最大 page index；
 这样 outline 或目录中的较早派生 occurrence 不会覆盖当前新增内容，完整 boxes 仍用于高亮。
 主舞台 wheel navigation 只更新同一个 renderer-local page controller；
-位移阈值和动作节流抑制惯性尾部连跳，同时允许持续滚动继续提交 previous/next action；
+一次手势提交 action 后锁定并吞掉衰减的 momentum tail；
+quiet period 或衰减后的新输入脉冲开始下一手势，不能把固定 cooldown 当成 gesture boundary；
 它不能写 source 或伪造 feedback。
+Document 与 Slides 的 zoom 由 renderer viewport controller 持有，并使用 Tinymist 同类的
+10%–1000% 离散倍率、wheel delta 累计阈值和 pointer anchor 恢复。
+普通 Document 调整完整 preview stack 的布局宽度；
+Slides 根据主舞台 content box 与当前页真实 aspect ratio 先计算 fit size，再乘 zoom ratio。
+缩放后的 Slides stage 是独立 scroll viewport；overlay 与 SVG 仍共享同一个 stack，
+selection drag auto-scroll 也必须滚动该 viewport。Ctrl/Cmd+wheel 在翻页状态机之前消费。
+renderer-local bridge 只向页面顶部 contextual chrome 报告当前倍率并注册 Reset；
+它不把 zoom 写进 App、editor state、source 或 Slides 底部控制条。
 filmstrip 是现有 Outline 工具面的 physical-page 变体，
 不是 workspace/files 的第三种 primary sidebar view；
 Slides 默认使用它，Document 也可由用户显式切换；

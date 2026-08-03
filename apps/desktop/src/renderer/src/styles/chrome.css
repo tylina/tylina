@@ -37,6 +37,7 @@
 .workspaceSidebarTopToggle,
 .agentButton,
 .historyButton,
+.previewZoomResetButton,
 .slidesModeButton,
 .modeButton {
   display: grid;
@@ -67,6 +68,9 @@
 .documentChromeSurface[data-titlebar-revealed='true'] .historyButton,
 .historyButton:hover,
 .historyButton:focus-visible,
+.documentChromeSurface[data-titlebar-revealed='true'] .previewZoomResetButton,
+.previewZoomResetButton:hover,
+.previewZoomResetButton:focus-visible,
 .documentChromeSurface[data-titlebar-revealed='true'] .slidesModeButton,
 .slidesModeButton:hover,
 .slidesModeButton:focus-visible,
@@ -112,6 +116,7 @@ html[data-theme='dark'] .providerNotice {
 .workspaceSidebarTopToggle svg,
 .agentButton svg,
 .historyButton svg,
+.previewZoomResetButton svg,
 .slidesModeButton svg,
 .modeButton svg {
   flex: 0 0 auto;

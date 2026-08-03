@@ -1,6 +1,7 @@
 export const SLIDES_EN = {
   'slides.enterPresenter': 'Present from this slide',
   'slides.exit': 'Exit Slides Mode',
+  'slides.zoom.reset': 'Reset zoom',
   'slides.outline': 'Slides',
   'slides.showDocumentOutline': 'Show document outline',
   'slides.showThumbnails': 'Show slide thumbnails',
@@ -50,6 +51,7 @@ export const SLIDES_EN = {
 export const SLIDES_ZH = {
   'slides.enterPresenter': '从当前页开始演示',
   'slides.exit': '退出幻灯片模式',
+  'slides.zoom.reset': '重置缩放',
   'slides.outline': '幻灯片',
   'slides.showDocumentOutline': '显示文档大纲',
   'slides.showThumbnails': '显示幻灯片缩略图',

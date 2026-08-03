@@ -138,10 +138,12 @@ export function documentPageDragScrollDelta({
 
 export function usePreviewPageDragAutoScroll({
   documentSurfaceRef,
+  scrollViewportRef = documentSurfaceRef,
   pages,
   onDragMove
 }: {
   documentSurfaceRef: RefObject<HTMLElement | null>
+  scrollViewportRef?: RefObject<HTMLElement | null>
   pages: readonly PreviewDragPage[]
   onDragMove?: (point: PreviewPagePointerPoint) => void
 }): {
@@ -172,19 +174,26 @@ export function usePreviewPageDragAutoScroll({
   const runFrame = useCallback(function runDragScrollFrame(): void {
     frameRef.current = null
     const surface = documentSurfaceRef.current
+    const scrollViewport = scrollViewportRef.current
     const pointer = pointerRef.current
-    if (!activeRef.current || !surface || !pointer || !onDragMoveRef.current) return
-    const bounds = surface.getBoundingClientRect()
+    if (
+      !activeRef.current ||
+      !surface ||
+      !scrollViewport ||
+      !pointer ||
+      !onDragMoveRef.current
+    ) return
+    const bounds = scrollViewport.getBoundingClientRect()
     const delta = documentPageDragScrollDelta({
       clientY: pointer.clientPoint.y,
       top: bounds.top,
       bottom: bounds.bottom
     })
-    const maximum = Math.max(0, surface.scrollHeight - surface.clientHeight)
-    const nextScrollTop = clamp(surface.scrollTop + delta, 0, maximum)
-    if (delta === 0 || nextScrollTop === surface.scrollTop) return
+    const maximum = Math.max(0, scrollViewport.scrollHeight - scrollViewport.clientHeight)
+    const nextScrollTop = clamp(scrollViewport.scrollTop + delta, 0, maximum)
+    if (delta === 0 || nextScrollTop === scrollViewport.scrollTop) return
 
-    surface.scrollTop = nextScrollTop
+    scrollViewport.scrollTop = nextScrollTop
     const hit = resolvePreviewPagePointerPoint({
       documentSurface: surface,
       pages: pagesRef.current,
@@ -195,16 +204,16 @@ export function usePreviewPageDragAutoScroll({
     if (activeRef.current) {
       frameRef.current = window.requestAnimationFrame(runDragScrollFrame)
     }
-  }, [documentSurfaceRef])
+  }, [documentSurfaceRef, scrollViewportRef])
 
   const scheduleForPointer = useCallback((pointer: PreviewDragPointer): void => {
     pointerRef.current = pointer
-    const surface = documentSurfaceRef.current
-    if (!activeRef.current || !surface || !onDragMoveRef.current) {
+    const scrollViewport = scrollViewportRef.current
+    if (!activeRef.current || !scrollViewport || !onDragMoveRef.current) {
       cancelFrame()
       return
     }
-    const bounds = surface.getBoundingClientRect()
+    const bounds = scrollViewport.getBoundingClientRect()
     const delta = documentPageDragScrollDelta({
       clientY: pointer.clientPoint.y,
       top: bounds.top,
@@ -217,7 +226,7 @@ export function usePreviewPageDragAutoScroll({
     if (frameRef.current === null) {
       frameRef.current = window.requestAnimationFrame(runFrame)
     }
-  }, [cancelFrame, documentSurfaceRef, runFrame])
+  }, [cancelFrame, runFrame, scrollViewportRef])
 
   const start = useCallback((pointer: PreviewDragPointer): void => {
     activeRef.current = true
