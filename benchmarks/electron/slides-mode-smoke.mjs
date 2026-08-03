@@ -165,6 +165,12 @@ try {
           addSlot: document.querySelector(
             '.slidesSidebarList > .slidesSidebarAddSlot:last-child'
           ) instanceof HTMLElement,
+          activeElement: document.activeElement instanceof HTMLElement ? {
+            className: document.activeElement.className,
+            pageIndex: document.activeElement.dataset.pageIndex ?? null,
+            testId: document.activeElement.dataset.testid ?? null
+          } : null,
+          selectedSourceRange: latest?.selectedSourceRange ?? null,
           filmstripLayout: (() => {
             const list = document.querySelector('.slidesSidebarList')
             const add = document.querySelector('.slidesSidebarAdd')

@@ -518,6 +518,8 @@ Document 模式的缩略图激活只把对应 physical page 垂直居中并更�
 缩略图列表使用 roving focus；方向键只切换当前页，`Option/Alt + ↑/↓` 重排逻辑页，
 `⌘/Ctrl + D` 复制，Delete/Backspace 删除，`Shift + F10` 打开当前缩略图菜单。
 Slides 模式中点击或方向键激活缩略图时，源码入口使用 provider 返回的 `entryCaret`。
+`entryCaret` 只更新右侧编辑反馈；filmstrip 继续持有 DOM focus，
+用户主动点击正文后才交给 Document。
 Heading 页落到页体末尾；content-call 页落到 content body 末尾，空 `#xxx-slide[]` 落在 `[]` 内。
 入口 target 未被 provider 证明前不提交 source caret，也不能退到 Split/Lens；
 空 body anchor 若改变 physical page 数，在 frame 写入 DOM 前丢弃本次 caret，

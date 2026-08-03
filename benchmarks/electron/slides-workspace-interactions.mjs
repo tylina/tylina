@@ -1,4 +1,5 @@
 import { evaluateCdp, waitForCdpValue } from './cdp-client.mjs'
+import { dispatchKey } from './source-interactions.mjs'
 
 export async function verifySlidesWorkspace(
   client,
@@ -108,6 +109,9 @@ export async function verifySlidesWorkspace(
   const targetPageIndex = initial.pageIndices.find(
     (pageIndex) => pageIndex !== initial.currentPageIndex
   )
+  const filmstripKeyboardOwnership = targetPageIndex
+    ? await verifyFilmstripKeyboardOwnership(client, targetPageIndex)
+    : false
   if (targetPageIndex) {
     await activateSlidePage(client, targetPageIndex, 'thumbnail click to switch the main slide')
     await activateSlidePage(
@@ -125,9 +129,96 @@ export async function verifySlidesWorkspace(
     : false
   return {
     slidesModeDividedSlideEntry: dividedSlideEntry,
+    slidesFilmstripKeyboardOwnership: filmstripKeyboardOwnership,
     slidesFilmstripViewRestart: true,
     slidesModeSharedSpeakerNotePages: sharedSpeakerNotePages
   }
+}
+
+async function verifyFilmstripKeyboardOwnership(client, targetPageIndex) {
+  const target = await evaluateCdp(client, `(() => {
+    const thumbnails = [...document.querySelectorAll(
+      '.slidesSidebarThumbnail[data-page-index]'
+    )]
+    const thumbnail = thumbnails.find(
+      (candidate) => candidate.dataset.pageIndex === ${JSON.stringify(targetPageIndex)}
+    )
+    if (!(thumbnail instanceof HTMLButtonElement)) {
+      throw new Error('Missing Slides thumbnail for keyboard ownership check')
+    }
+    const ordinal = thumbnails.indexOf(thumbnail)
+    const direction = ordinal < thumbnails.length - 1 ? 1 : -1
+    const adjacent = thumbnails[ordinal + direction]
+    if (!(adjacent instanceof HTMLButtonElement)) return null
+    thumbnail.focus({ preventScroll: true })
+    thumbnail.click()
+    return {
+      adjacentPageIndex: adjacent.dataset.pageIndex,
+      direction
+    }
+  })()`)
+  if (!target) return false
+
+  await waitForCdpValue(
+    client,
+    `(() => {
+      const active = document.activeElement
+      return active instanceof HTMLButtonElement &&
+        active.matches('.slidesSidebarThumbnail[data-page-index="${targetPageIndex}"]') &&
+        document.querySelector('.documentSurface')?.dataset.slidesPageIndex ===
+          ${JSON.stringify(targetPageIndex)}
+    })()`,
+    {
+      timeoutMs: 3_000,
+      description: 'Slides thumbnail activation without immediate focus transfer'
+    }
+  )
+  await evaluateCdp(client, `new Promise((resolve) => {
+    let remaining = 8
+    const settle = () => {
+      remaining -= 1
+      if (remaining <= 0) resolve(true)
+      else requestAnimationFrame(settle)
+    }
+    requestAnimationFrame(settle)
+  })`)
+  const settled = await evaluateCdp(client, `(() => {
+    const detail = window.__tylinaBenchmark.events.at(-1)?.detail
+    const active = document.activeElement
+    const range = detail?.selectedSourceRange
+    return active instanceof HTMLButtonElement &&
+      active.matches('.slidesSidebarThumbnail[data-page-index="${targetPageIndex}"]') &&
+      detail?.activeEditingSurface === 'document' &&
+      range?.start.offset === range?.end.offset
+  })()`)
+  if (!settled) {
+    throw new Error('Slides entry caret took keyboard focus from the filmstrip')
+  }
+
+  const key = target.direction > 0 ? 'ArrowDown' : 'ArrowUp'
+  await dispatchKey(client, {
+    key,
+    code: key,
+    windowsVirtualKeyCode: target.direction > 0 ? 40 : 38
+  })
+  await waitForCdpValue(
+    client,
+    `(() => {
+      const active = document.activeElement
+      return active instanceof HTMLButtonElement &&
+        active.matches(
+          '.slidesSidebarThumbnail[data-page-index="${target.adjacentPageIndex}"]'
+        ) &&
+        active.getAttribute('aria-current') === 'page' &&
+        document.querySelector('.documentSurface')?.dataset.slidesPageIndex ===
+          ${JSON.stringify(target.adjacentPageIndex)}
+    })()`,
+    {
+      timeoutMs: 5_000,
+      description: 'focused Slides filmstrip Arrow navigation'
+    }
+  )
+  return true
 }
 
 async function verifyTouyingDividedSlideEntry(client, source) {

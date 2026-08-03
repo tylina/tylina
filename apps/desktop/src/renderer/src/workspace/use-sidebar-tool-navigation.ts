@@ -46,6 +46,7 @@ export function useWorkspaceSidebarToolNavigation({
     options?: {
       preserveExactSelection?: boolean
       preserveDocumentPageCount?: boolean
+      focusDocument?: boolean
     }
   ) => void
   selectDocumentNode(node: DocumentNode): void
@@ -86,6 +87,7 @@ export function useWorkspaceSidebarToolNavigation({
     options?: {
       preserveExactSelection?: boolean
       preserveDocumentPageCount?: boolean
+      focusDocument?: boolean
     }
   ) => {
     const navigationRequest = ++navigationRequestRef.current
@@ -97,6 +99,7 @@ export function useWorkspaceSidebarToolNavigation({
       selection,
       preserveExactSelection: options?.preserveExactSelection,
       preserveDocumentPageCount: options?.preserveDocumentPageCount,
+      focusDocument: options?.focusDocument,
       requestDocumentFocus,
       openSourceEditSurface,
       isCurrentRequest: () => navigationRequestRef.current === navigationRequest

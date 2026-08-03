@@ -245,6 +245,46 @@ describe('workspace sidebar tool navigation', () => {
     expect(requestDocumentFocus).toHaveBeenCalledOnce()
   })
 
+  test('projects a slide entry caret without taking keyboard focus from the filmstrip', async () => {
+    const source = '#slide[]'
+    const initialState = createInitialEditorState(source)
+    const filePath = initialState.workspace.mainFilePath
+    const caretOffset = '#slide['.length
+    const caretRange = createSourceRangeForSelection({
+      source,
+      mainFilePath: filePath,
+      selection: { start: caretOffset, end: caretOffset }
+    })!
+    const stateRef: { current: EditorState } = { current: initialState }
+    const requestDocumentFocus = vi.fn()
+
+    navigateFromWorkspaceSidebarTool({
+      documentIntelligence: {
+        documentTargetForSourceOffset: vi.fn(async () => ({
+          kind: 'text' as const,
+          range: caretRange,
+          placeholderAnchor: true
+        })),
+        renderedSelectionBoxesForSourceRange: vi.fn(async () => [])
+      },
+      editorStateRef: stateRef,
+      setEditorState(update) {
+        stateRef.current = typeof update === 'function' ? update(stateRef.current) : update
+      },
+      filePath,
+      selection: { start: caretOffset, end: caretOffset },
+      preserveExactSelection: true,
+      preserveDocumentPageCount: true,
+      focusDocument: false,
+      requestDocumentFocus
+    })
+
+    await vi.waitFor(() => expect(stateRef.current.documentAnchor).not.toBeNull())
+    expect(stateRef.current.activeEditingSurface).toBe('document')
+    expect(stateRef.current.selectedSourceRange).toEqual(caretRange)
+    expect(requestDocumentFocus).not.toHaveBeenCalled()
+  })
+
   test('ignores a superseded stable Document navigation response', async () => {
     const source = 'First\n\nSecond'
     const initialState = createInitialEditorState(source)

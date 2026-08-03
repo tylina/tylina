@@ -135,6 +135,50 @@ describe('Slides Mode outline sidebar', () => {
     expect(container.querySelector('.workspaceSidebarToolContent')
       ?.getAttribute('data-outline-view')).toBe('thumbnails')
   })
+
+  test('keeps filmstrip keyboard ownership while projecting a Slides entry caret', async () => {
+    const container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+    const tooling = createTooling()
+    const slides = createSlidesModel(true)
+    const entryCaret = {
+      filePath: tooling.workspace.mainFilePath,
+      start: {
+        path: tooling.workspace.mainFilePath,
+        line: 1,
+        column: 0,
+        offset: 10
+      },
+      end: {
+        path: tooling.workspace.mainFilePath,
+        line: 1,
+        column: 0,
+        offset: 10
+      }
+    }
+    slides.inspection!.logicalSlides[0]!.entryCaret = entryCaret
+
+    await act(async () => root?.render(
+      <WorkspaceSidebarTools tooling={tooling} slides={slides} />
+    ))
+    const thumbnail = container.querySelector<HTMLButtonElement>(
+      '.slidesSidebarThumbnail'
+    )!
+    thumbnail.focus()
+    await act(async () => thumbnail.click())
+
+    expect(tooling.onNavigate).toHaveBeenCalledWith(
+      entryCaret.filePath,
+      { start: 10, end: 10 },
+      {
+        preserveExactSelection: true,
+        preserveDocumentPageCount: true,
+        focusDocument: false
+      }
+    )
+    expect(document.activeElement).toBe(thumbnail)
+  })
 })
 
 function activeTool(container: HTMLElement): string | null {

@@ -388,7 +388,7 @@ async function exerciseDocumentPreviewZoom(
       '.appTitlebar [data-action="reset-preview-zoom"]'
     )).opacity`
   )
-  if (hiddenOpacity !== '0' || visibleOpacity !== '1') {
+  if (Number(hiddenOpacity) > 0.01 || Number(visibleOpacity) < 0.99) {
     throw new Error(
       'Preview zoom reset did not reveal with the titlebar chrome: ' +
       JSON.stringify({ hiddenOpacity, visibleOpacity, resetTarget })

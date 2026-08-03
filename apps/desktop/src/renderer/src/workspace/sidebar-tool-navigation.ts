@@ -28,6 +28,7 @@ export function navigateFromWorkspaceSidebarTool({
   selection,
   preserveExactSelection = false,
   preserveDocumentPageCount = false,
+  focusDocument = true,
   requestDocumentFocus,
   openSourceEditSurface,
   isCurrentRequest = () => true
@@ -39,6 +40,7 @@ export function navigateFromWorkspaceSidebarTool({
   selection: SourceSelection
   preserveExactSelection?: boolean
   preserveDocumentPageCount?: boolean
+  focusDocument?: boolean
   requestDocumentFocus: () => void
   openSourceEditSurface?: SourceEditSurfaceResolver
   isCurrentRequest?: () => boolean
@@ -63,7 +65,7 @@ export function navigateFromWorkspaceSidebarTool({
           activeEditingSurface: 'document'
         }
       })
-      requestDocumentFocus()
+      if (focusDocument) requestDocumentFocus()
     }
 
     const requestKey = createEditorCompileRequestKey(sourceState)
@@ -164,7 +166,11 @@ export function navigateFromWorkspaceSidebarTool({
           activeEditingSurface: 'document'
         }
       })
-      if (preserveDocumentPageCount && isCurrentRequest()) requestDocumentFocus()
+      if (
+        preserveDocumentPageCount &&
+        focusDocument &&
+        isCurrentRequest()
+      ) requestDocumentFocus()
     }).catch(() => undefined)
     return
   }

@@ -1299,6 +1299,7 @@ filmstrip 边缘自动滚动只改变 viewport，不能在 dragover 中编辑 ca
 菜单支持按可见标题键入定位。
 菜单关闭后焦点返回原缩略图或新建按钮，不能落到 Document body 或消失。
 激活 physical page 时，renderer 使用 logical slide 的 provider `entryCaret` 导航源码。
+该导航被动投影右侧 caret，不转移 DOM focus；filmstrip 必须能继续接收下一次方向键。
 Heading owner 的入口位于页体末尾；content-call owner 位于 content body 末尾；空 body 使用
 preview-only placeholder anchor 把 caret 显示在括号内，不能改写 canonical source。
 所有只为导航建立的 placeholder anchor 继承当前 canonical artifact 的 physical page 数。

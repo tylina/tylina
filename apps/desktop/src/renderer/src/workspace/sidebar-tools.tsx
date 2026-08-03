@@ -68,6 +68,7 @@ export interface WorkspaceSidebarTooling {
     options?: {
       preserveExactSelection?: boolean
       preserveDocumentPageCount?: boolean
+      focusDocument?: boolean
     }
   ) => void
   onSelectDocumentNode?: (node: DocumentNode) => void
@@ -356,7 +357,8 @@ export function WorkspaceSidebarTools({
                   { start: range.start.offset, end: range.end.offset },
                   {
                     preserveExactSelection: true,
-                    preserveDocumentPageCount: true
+                    preserveDocumentPageCount: true,
+                    focusDocument: false
                   }
                 )}
               />
