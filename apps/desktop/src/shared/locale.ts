@@ -151,12 +151,6 @@ const en = {
     'Ask an Agent to inspect or change this document. File edits remain visible in Tylina history.',
   'agent.promptPlaceholder': 'Ask the Agent to work in this document…',
   'agent.selectionPromptPlaceholder': 'Tell the Agent what to do with this selection…',
-  'agent.selectionReadyTitle': 'Selection attached',
-  'agent.selectionReadyDescription':
-    '{location} is ready as context. Describe the result you want; nothing is sent until you submit.',
-  'agent.attachmentsReadyTitle': 'Context attached',
-  'agent.attachmentsReadyDescription':
-    '{count} workspace items are ready. Describe what the Agent should do with them.',
   'agent.currentDocumentContext': 'Current document',
   'agent.mainFile': 'Main file',
   'agent.activeFile': 'Active file',

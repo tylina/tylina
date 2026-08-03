@@ -20,9 +20,6 @@ export const SKILLS_EN = {
     'Attach this insertion point and describe any writing task.',
   'quickInsert.agentSearch': 'Chat with Agent or choose a Skill',
   'agent.insertionPromptPlaceholder': 'Describe what should be written here',
-  'agent.insertionReadyTitle': 'Ready to write here',
-  'agent.insertionReadyDescription':
-    'The Agent will use the exact source position at {location}.',
   'agent.insertionPointDetail': 'Current source insertion point',
   'agent.insertionLocationLine': '{file} · line {line}',
   'agent.starter.continueHere': 'Continue from this point',
@@ -160,8 +157,6 @@ export const SKILLS_ZH: Record<SkillsTranslationKey, string> = {
   'quickInsert.agentPromptDescription': '附上当前插入位置，自由描述希望完成的写作任务。',
   'quickInsert.agentSearch': '与 Agent 对话或选择 Skill',
   'agent.insertionPromptPlaceholder': '描述希望在这里写入的内容',
-  'agent.insertionReadyTitle': '已准备在这里写作',
-  'agent.insertionReadyDescription': 'Agent 将使用 {location} 的精确源码位置。',
   'agent.insertionPointDetail': '当前源码插入位置',
   'agent.insertionLocationLine': '{file} · 第 {line} 行',
   'agent.starter.continueHere': '从此处继续写',

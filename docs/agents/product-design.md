@@ -930,6 +930,8 @@ Source 中的真实 Monaco selection 则可通过 Agent 菜单或快捷键使用
 打开后只把 exact file/range 对应的 canonical source snapshot
 作为 composer 中可见、可移除的附件，不立即发送、不自动生成任务。
 附件显示 workspace-relative 文件、行范围和一行源码预览；
+选区 revision 变化只更新 composer chip 和选区任务示例，
+不能把空 transcript 的欢迎标题、图标或说明切换成大块附件状态；
 发送后的 transcript 只保留位置摘要，不重复保存整段选区。
 选区过大、collapsed、stale 或不能回到当前 workspace source 时不生成附件。
 

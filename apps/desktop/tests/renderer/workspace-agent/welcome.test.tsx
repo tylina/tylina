@@ -20,8 +20,7 @@ afterEach(() => {
 describe('workspace Agent prompt starters', () => {
   test('offers creation prompts for a blank document', () => {
     const { container, onUsePrompt } = renderWelcome({
-      documentState: 'blank',
-      selectionLocation: null
+      documentState: 'blank'
     })
 
     expect(container.querySelector(
@@ -43,12 +42,15 @@ describe('workspace Agent prompt starters', () => {
     )
   })
 
-  test('prioritizes selection prompts when a source-backed selection is attached', () => {
+  test('keeps the welcome stable while prioritizing selection prompts', () => {
     const { container, onUsePrompt } = renderWelcome({
       documentState: 'content',
-      selectionLocation: 'main.typ · lines 4–8'
+      hasSelection: true
     })
 
+    expect(container.textContent).toContain('Work with an agent')
+    expect(container.textContent).not.toContain('Selection attached')
+    expect(container.textContent).not.toContain('main.typ')
     expect(container.querySelector(
       '[data-agent-prompt-starter="improve-selection"]'
     )).not.toBeNull()
@@ -64,17 +66,18 @@ describe('workspace Agent prompt starters', () => {
     )
   })
 
-  test('explains an attached insertion point before offering writing prompts', () => {
+  test('keeps the welcome stable while offering insertion-point prompts', () => {
     const { container } = renderWelcome({
       documentState: 'content',
-      selectionLocation: null,
-      insertionLocation: 'main.typ · line 12'
+      hasSelection: false,
+      hasInsertion: true
     })
 
     expect(container.querySelector<HTMLElement>('.workspaceAgentWelcome')?.dataset.context)
-      .toBe('insertion')
-    expect(container.textContent).toContain('Ready to write here')
-    expect(container.textContent).toContain('main.typ · line 12')
+      .toBeUndefined()
+    expect(container.textContent).toContain('Work with an agent')
+    expect(container.textContent).not.toContain('Ready to write here')
+    expect(container.textContent).not.toContain('main.typ')
     expect(container.textContent).toContain('Continue from this point')
     expect(container.textContent).toContain('Organize the next ideas')
     expect(container.textContent).toContain('Draft the next section')
@@ -89,12 +92,12 @@ describe('workspace Agent prompt starters', () => {
 
 function renderWelcome({
   documentState,
-  selectionLocation,
-  insertionLocation = null
+  hasSelection = false,
+  hasInsertion = false
 }: {
   documentState: 'blank' | 'content' | 'unknown'
-  selectionLocation: string | null
-  insertionLocation?: string | null
+  hasSelection?: boolean
+  hasInsertion?: boolean
 }) {
   const container = document.createElement('div')
   document.body.append(container)
@@ -103,9 +106,8 @@ function renderWelcome({
   const onUsePrompt = vi.fn()
   act(() => root.render(
     <WorkspaceAgentWelcome
-      selectionLocation={selectionLocation}
-      insertionLocation={insertionLocation}
-      attachmentCount={selectionLocation || insertionLocation ? 1 : 0}
+      hasSelection={hasSelection}
+      hasInsertion={hasInsertion}
       documentState={documentState}
       disabled={false}
       onUsePrompt={onUsePrompt}

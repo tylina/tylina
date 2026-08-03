@@ -44,10 +44,6 @@ import { useWorkspaceAgentCatalog } from './agent-catalog'
 import { WorkspaceAgentPicker } from './agent-picker'
 import { WorkspaceAgentAttachmentPicker } from './attachment-picker'
 import {
-  formatInsertionLocation,
-  formatSelectionLocation
-} from './attachment-ui'
-import {
   areWorkspaceAgentDocumentContextsEquivalent,
   createWorkspaceAgentDocumentContextEntryKey,
   type WorkspaceAgentDocumentContext
@@ -721,13 +717,8 @@ export function WorkspaceAgentSurface({
         {view && view.transcript.length === 0 &&
         (status === 'ready' || status === 'running' || status === 'cancelling') ? (
           <WorkspaceAgentWelcome
-            selectionLocation={singleSelectionAttachment
-              ? formatSelectionLocation(singleSelectionAttachment, t)
-              : null}
-            insertionLocation={singleInsertionPointAttachment
-              ? formatInsertionLocation(singleInsertionPointAttachment, t)
-              : null}
-            attachmentCount={visiblePromptAttachments.length}
+            hasSelection={singleSelectionAttachment !== null}
+            hasInsertion={singleInsertionPointAttachment !== null}
             documentState={sessionDocumentContext?.documentState ?? 'unknown'}
             disabled={!canCompose}
             onUsePrompt={(nextPrompt, skillId) => {

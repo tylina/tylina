@@ -254,6 +254,10 @@ try {
       status: frame?.getAttribute('data-status') ?? null,
       context: dock?.querySelector('.workspaceAgentWelcome')
         ?.getAttribute('data-context') ?? null,
+      welcomeText: dock?.querySelector('.workspaceAgentWelcome')
+        ?.textContent?.trim() ?? '',
+      welcomeTitle: dock?.querySelector('.workspaceAgentWelcome > strong')
+        ?.textContent?.trim() ?? '',
       attachmentText: attachment?.textContent?.trim() ?? '',
       skillSelected: Boolean(dock?.querySelector(
         '[data-agent-selected-skill="continue-writing"]'
@@ -755,7 +759,10 @@ function assertAgentLayout(layout) {
     layout.frameOverflowX > 1 ||
     layout.dockOverflowX > 1 ||
     layout.composerOverflowX > 1 ||
-    layout.context !== 'insertion' ||
+    layout.context !== null ||
+    !['Work with an agent', '与 Agent 协作'].includes(layout.welcomeTitle) ||
+    layout.welcomeText.includes('Ready to write here') ||
+    layout.welcomeText.includes('已准备在这里写作') ||
     !layout.attachmentText.includes('main.typ') ||
     !layout.skillSelected ||
     !layout.prompt.trim() ||

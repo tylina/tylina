@@ -1,6 +1,3 @@
-import IconFilePlus from '@tabler/icons-react/dist/esm/icons/IconFilePlus.mjs'
-import IconFilePencil from '@tabler/icons-react/dist/esm/icons/IconFilePencil.mjs'
-import IconPaperclip from '@tabler/icons-react/dist/esm/icons/IconPaperclip.mjs'
 import IconSparkles from '@tabler/icons-react/dist/esm/icons/IconSparkles.mjs'
 import type { JSX } from 'react'
 
@@ -25,24 +22,19 @@ interface PromptStarter {
 }
 
 export function WorkspaceAgentWelcome({
-  selectionLocation,
-  insertionLocation,
-  attachmentCount,
+  hasSelection,
+  hasInsertion,
   documentState,
   disabled,
   onUsePrompt
 }: {
-  selectionLocation: string | null
-  insertionLocation: string | null
-  attachmentCount: number
+  hasSelection: boolean
+  hasInsertion: boolean
   documentState: WorkspaceAgentDocumentState
   disabled: boolean
   onUsePrompt(prompt: string, skillId: WorkspaceAgentSkillId): void
 }): JSX.Element {
   const { t } = useI18n()
-  const hasSelection = selectionLocation !== null
-  const hasInsertion = insertionLocation !== null
-  const hasAttachments = attachmentCount > 0
   const starters = createPromptStarters({
     hasSelection,
     hasInsertion,
@@ -50,51 +42,12 @@ export function WorkspaceAgentWelcome({
   })
 
   return (
-    <div
-      className="workspaceAgentWelcome"
-      data-context={
-        hasSelection
-          ? 'selection'
-          : hasInsertion
-            ? 'insertion'
-            : hasAttachments
-              ? 'attachment'
-              : undefined
-      }
-    >
+    <div className="workspaceAgentWelcome">
       <span className="workspaceAgentWelcomeIcon" aria-hidden="true">
-        {hasSelection
-          ? <IconFilePencil size={22} stroke={1.5} />
-          : hasInsertion
-            ? <IconFilePlus size={22} stroke={1.5} />
-          : hasAttachments
-            ? <IconPaperclip size={22} stroke={1.5} />
-            : <IconSparkles size={22} stroke={1.5} />}
+        <IconSparkles size={22} stroke={1.5} />
       </span>
-      <strong>
-        {hasSelection
-          ? t('agent.selectionReadyTitle')
-          : hasInsertion
-            ? t('agent.insertionReadyTitle')
-          : hasAttachments
-            ? t('agent.attachmentsReadyTitle')
-            : t('agent.emptyTitle')}
-      </strong>
-      <p>
-        {hasSelection
-          ? t('agent.selectionReadyDescription', {
-              location: selectionLocation
-            })
-          : hasInsertion
-            ? t('agent.insertionReadyDescription', {
-                location: insertionLocation
-              })
-          : hasAttachments
-            ? t('agent.attachmentsReadyDescription', {
-                count: attachmentCount
-              })
-            : t('agent.emptyDescription')}
-      </p>
+      <strong>{t('agent.emptyTitle')}</strong>
+      <p>{t('agent.emptyDescription')}</p>
       <div
         className="workspaceAgentPromptStarters"
         aria-label={t('agent.promptStarters')}

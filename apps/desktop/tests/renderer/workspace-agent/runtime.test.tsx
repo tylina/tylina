@@ -116,6 +116,8 @@ describe('workspace agent runtime', () => {
     await vi.waitFor(() => expect(fixture.api.create).toHaveBeenCalledOnce())
     expect(container.textContent).toContain('main.typ · line 1')
     expect(container.textContent).toContain('First')
+    expect(container.textContent).toContain('Work with an agent')
+    expect(container.textContent).not.toContain('Selection attached')
     expect(fixture.api.prompt).not.toHaveBeenCalled()
 
     act(() => container.querySelector<HTMLButtonElement>(
@@ -134,6 +136,8 @@ describe('workspace agent runtime', () => {
     }
     act(() => root.render(render(secondContext)))
     expect(container.textContent).toContain('Second')
+    expect(container.textContent).toContain('Work with an agent')
+    expect(container.textContent).not.toContain('Selection attached')
     expect(fixture.api.prompt).not.toHaveBeenCalled()
 
     const textarea = container.querySelector('textarea') as HTMLTextAreaElement
@@ -614,7 +618,8 @@ describe('workspace agent runtime', () => {
     )?.textContent).toContain('Continue writing')
     expect(container.textContent).toContain('Insertion point')
     expect(container.textContent).toContain('main.typ · line 12')
-    expect(container.textContent).toContain('Ready to write here')
+    expect(container.textContent).toContain('Work with an agent')
+    expect(container.textContent).not.toContain('Ready to write here')
     expect(fixture.api.prompt).not.toHaveBeenCalled()
 
     act(() => {
