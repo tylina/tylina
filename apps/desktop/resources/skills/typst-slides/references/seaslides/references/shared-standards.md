@@ -453,6 +453,33 @@ When defining component functions, prefer accepting `content` over `array`:
 // Usage: #data-card([Title], ([item1], [item2]))
 ```
 
+#### Rendered Content vs String Data
+
+For any argument whose semantic role is presentation copy—such as a title,
+label, value, caption, quote attribution, or body—prefer a Typst content block
+over a quoted string. This preserves markup, math, citations, styling, and inline
+components at the call site:
+
+```typst
+// ✅ PREFERRED — both arguments are renderable content
+#insight-card[Hanami Tradition][
+  _Hanami_ (花見) celebrates the beauty of cherry blossoms.
+]
+
+// ✅ PREFERRED — named configuration stays in parentheses; content follows
+#insight-card(accent: palette.gold)[Wabi-Sabi][Body content]
+
+// ⚠️ AVOID for presentation copy — needlessly narrows the API to plain text
+#insight-card("Hanami Tradition")[Body content]
+```
+
+Keep quoted strings when the value is semantically string data: file paths,
+URLs, font names, enum/config selectors such as `variant: "accent"`, dictionary
+keys, serialization input, or values intentionally processed with string-only
+operations such as `upper`, `lower`, `split`, `replace`, or regular expressions.
+Do not mechanically replace every string literal; classify the parameter by how
+the callee uses it.
+
 ### Preventing Content Overflow
 
 For a project-owned/custom Touying 0.7.4 entry:

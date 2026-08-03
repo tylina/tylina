@@ -35,7 +35,7 @@ Ideal for architecture, interior design, history, and premium brand presentation
 
 == Design Components
 
-#wood-card("Material Palette")[
+#wood-card[Material Palette][
   The Rosewood theme draws on natural materials: warm timber tones, aged leather browns, and the deep red heartwood of _Dalbergia_ species. Every element evokes craft and permanence.
 ]
 
@@ -57,9 +57,9 @@ Ideal for architecture, interior design, history, and premium brand presentation
 
 #stack(
   spacing: .8em,
-  chapter-heading(1, "Foundations"),
+  chapter-heading(1, [Foundations]),
   [The foundation of great design begins with understanding materials, proportion, and the interplay of light and shadow.],
-  chapter-heading(2, "Structure"),
+  chapter-heading(2, [Structure]),
   [From foundation to form — each layer adds meaning and strength to the final composition.],
 )
 
@@ -67,10 +67,10 @@ Ideal for architecture, interior design, history, and premium brand presentation
 
 #stack(
   spacing: .8em,
-  quote-block(author: "Frank Lloyd Wright")[
+  quote-block(author: [Frank Lloyd Wright])[
     Every great architect is — necessarily — a great poet. He must be a great original interpreter of his time, his day, his age.
   ],
-  quote-block(author: "Ludwig Mies van der Rohe")[
+  quote-block(author: [Ludwig Mies van der Rohe])[
     Architecture is the will of an epoch translated into space.
   ],
 )
@@ -79,10 +79,10 @@ Ideal for architecture, interior design, history, and premium brand presentation
 
 #stack(
   spacing: .8em,
-  wood-card("Historical Context", accent: palette.warm-red)[
+  wood-card(accent: palette.warm-red)[Historical Context][
     Rosewood has been prized since the 18th century for fine furniture, musical instruments, and architectural details. Its distinctive grain and rich color have made it a symbol of luxury.
   ],
-  wood-card("Modern Application", accent: palette.secondary)[
+  wood-card(accent: palette.secondary)[Modern Application][
     Contemporary designers continue to draw on rosewood's warmth, using its color palette in digital interfaces, presentation design, and brand identities.
   ],
 )
@@ -121,11 +121,11 @@ Clean code with a classic feel.
 == Two-Column Layout
 
 #cols(lazy-layout: true)[
-  #wood-card("Left Panel")[
+  #wood-card[Left Panel][
     Rosewood's grain patterns are unique — no two pieces are identical, much like every great presentation tells its own story.
   ]
 ][
-  #wood-card("Right Panel")[
+  #wood-card[Right Panel][
     The warm red-orange accent color draws attention to key points without overwhelming the natural, earthy palette.
   ]
 ]

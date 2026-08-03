@@ -35,10 +35,10 @@ The *Coral* theme brings energy and warmth to your presentations with its vibran
 
 #stack(
   spacing: 0.8em,
-  highlight-box("Key Insight")[
+  highlight-box[Key Insight][
     The Coral theme includes several reusable components that make building beautiful slides effortless.
   ],
-  highlight-box("Pro Tip", variant: "accent")[
+  highlight-box(variant: "accent")[Pro Tip][
     Use the *accent* variant for tips, and the *neutral* variant for secondary information.
   ],
 )
@@ -54,10 +54,10 @@ The *Coral* theme brings energy and warmth to your presentations with its vibran
     (label: "NPS", value: "92"),
   )),
   [Tags for categorization:
-   #tag("Marketing")
-   #tag("Q4 2024")
-   #tag("Growth", color: palette.accent)
-   #tag("Priority", color: palette.secondary)],
+   #tag[Marketing]
+   #tag[Q4 2024]
+   #tag(color: palette.accent)[Growth]
+   #tag(color: palette.secondary)[Priority]],
 )
 
 = Design & Layout
@@ -74,7 +74,7 @@ The *Coral* theme brings energy and warmth to your presentations with its vibran
   ][
     *Right Column*
 
-    #highlight-box("Note", variant: "neutral")[
+    #highlight-box(variant: "neutral")[Note][
       Columns can contain any content including components, images, and math.
     ]
   ]

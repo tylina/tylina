@@ -82,10 +82,10 @@
   #stack(
     spacing: 0.8em,
     console-card([Existing Solutions], [
-      #status-tag("Redis", status: "warning") #h(4pt) Fast but no versioning \
-      #status-tag("Feast", status: "warning") #h(4pt) Good API, slow serving \
-      #status-tag("Tecton", status: "healthy") #h(4pt) Great but \$500K/year \
-      #status-tag("Homebrew", status: "error") #h(4pt) Our current mess
+      #status-tag(status: "warning")[Redis] #h(4pt) Fast but no versioning \
+      #status-tag(status: "warning")[Feast] #h(4pt) Good API, slow serving \
+      #status-tag(status: "healthy")[Tecton] #h(4pt) Great but \$500K/year \
+      #status-tag(status: "error")[Homebrew] #h(4pt) Our current mess
     ], accent: palette.cyan),
     wire-divider(width: 100%),
     stdout-block[Decision: build in-house, optimized for our workload],
@@ -260,7 +260,7 @@
     perf-bar([Feast OSS], 45.2, max: 50, color: palette.red),
     perf-bar([Tecton Cloud], 8.3, max: 50, color: palette.amber),
     perf-bar([Ours (v2)], 2.1, max: 50, color: palette.green),
-    [#status-tag("4x faster than Redis", status: "healthy") #h(4pt) #status-tag("SLA met", status: "healthy")],
+    [#status-tag(status: "healthy")[4x faster than Redis] #h(4pt) #status-tag(status: "healthy")[SLA met]],
   )
 ]
 #speaker-note[Compare P99 values across systems and emphasize that the new service clears the latency target with margin.]
@@ -315,7 +315,7 @@
       + *Canary deployments* -- caught 3 regressions before prod
     ], accent: palette.green),
     wire-divider(width: 100%),
-    [#status-tag("Production since March", status: "healthy") #h(4pt) #status-tag("12 teams onboarded", status: "healthy") #h(4pt) #status-tag("Zero P0 incidents", status: "healthy")],
+    [#status-tag(status: "healthy")[Production since March] #h(4pt) #status-tag(status: "healthy")[12 teams onboarded] #h(4pt) #status-tag(status: "healthy")[Zero P0 incidents]],
   )
 ][
   #stack(

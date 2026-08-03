@@ -70,15 +70,15 @@ Colored callout box with left accent border. Supports three variants:
 - `"neutral"` — Gray
 
 ```typst
-#highlight-box("Key Insight")[
+#highlight-box[Key Insight][
   Important information here.
 ]
 
-#highlight-box("Pro Tip", variant: "accent")[
+#highlight-box(variant: "accent")[Pro Tip][
   A teal-accented tip.
 ]
 
-#highlight-box("Note", variant: "neutral")[
+#highlight-box(variant: "neutral")[Note][
   Secondary information.
 ]
 ```
@@ -111,9 +111,9 @@ Use Touying's native `cols` directly for semantic side-by-side content. Give the
 Inline tag/badge component. Defaults to coral primary color.
 
 ```typst
-#tag("Marketing")
-#tag("Growth", color: palette.accent)
-#tag("Priority", color: palette.secondary)
+#tag[Marketing]
+#tag(color: palette.accent)[Growth]
+#tag(color: palette.secondary)[Priority]
 ```
 
 ## Color Scheme

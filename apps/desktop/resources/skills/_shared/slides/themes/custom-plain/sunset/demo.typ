@@ -30,13 +30,13 @@ This is a demo of the *Sunset* custom theme — a warm, gradient-rich presentati
 
 == Components: Warm Cards
 
-#warm-card("Key Insight")[
+#warm-card[Key Insight][
   The Sunset theme uses warm orange-to-amber gradients and golden accents to create an inviting, energetic atmosphere for your presentations.
 ]
 
 #pause
 
-#warm-card("Purple Accent", accent: palette.tertiary)[
+#warm-card(accent: palette.tertiary)[Purple Accent][
   You can customize the accent color of cards — this one uses the deep purple tertiary color.
 ]
 
@@ -62,9 +62,9 @@ This is a demo of the *Sunset* custom theme — a warm, gradient-rich presentati
 
 #stack(
   spacing: .8em,
-  timeline-item("2023", "Project Kickoff", "Initial research and design phase began with stakeholder interviews."),
-  timeline-item("2024", "Development", "Core features built and tested with early adopters."),
-  timeline-item("2025", "Launch", "Public release with full documentation and support."),
+  timeline-item[2023][Project Kickoff][Initial research and design phase began with stakeholder interviews.],
+  timeline-item[2024][Development][Core features built and tested with early adopters.],
+  timeline-item[2025][Launch][Public release with full documentation and support.],
 )
 
 == Callout Box

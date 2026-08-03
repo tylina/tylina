@@ -108,11 +108,11 @@
       Along-wind response factor: 0.78
     ])
     v(0.5em)
-    blueprint-tag("VERIFIED")
+    blueprint-tag[VERIFIED]
     h(4pt)
-    blueprint-tag("PEER REVIEWED")
+    blueprint-tag[PEER REVIEWED]
     h(4pt)
-    blueprint-tag("REV C")
+    blueprint-tag[REV C]
   },
 )
 

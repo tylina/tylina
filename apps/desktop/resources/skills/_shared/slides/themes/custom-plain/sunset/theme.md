@@ -65,12 +65,12 @@ Closing slide with amber background and bold dark text.
 Highlighted information card with left accent border. Defaults to the accessible deep burnt-orange accent.
 
 ```typst
-#warm-card("Key Insight")[
+#warm-card[Key Insight][
   Important information here.
 ]
 
 // With a custom accent color:
-#warm-card("Purple Note", accent: palette.tertiary)[
+#warm-card(accent: palette.tertiary)[Purple Note][
   Uses the deep purple accent.
 ]
 ```
@@ -79,7 +79,7 @@ Highlighted information card with left accent border. Defaults to the accessible
 Timeline entry with a colored year badge and description block. Ideal for milestones and roadmaps.
 
 ```typst
-#timeline-item("2024", "Launch", "Product launched to the public.")
+#timeline-item[2024][Launch][Product launched to the public.]
 ```
 
 ### Multi-column layout

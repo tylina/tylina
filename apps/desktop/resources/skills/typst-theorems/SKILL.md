@@ -7,6 +7,9 @@ description: Create and review semantic theorem, definition, lemma, example, equ
 
 Compose this Skill with Typst Authoring.
 
+Before writing reader-visible text as a string, verify the API type. Prefer `[content]` when
+the parameter accepts content; keep strings only where the signature actually requires `str`.
+
 ## Entry Modes
 
 - `write-proof`: draft or improve a statement, derivation, or proof while preserving its

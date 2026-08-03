@@ -31,12 +31,12 @@ This is the *Cherry* theme — a Touying presentation theme inspired by Japanese
 
 == Sakura Card
 
-#sakura-card("Hanami Tradition")[
+#sakura-card[Hanami Tradition][
   _Hanami_ (花見) is the Japanese tradition of enjoying the beauty of cherry blossoms.
   Each spring, people gather under blooming sakura trees to celebrate the fleeting nature of life.
 ]
 
-#sakura-card("Wabi-Sabi", accent: palette.gold)[
+#sakura-card(accent: palette.gold)[Wabi-Sabi][
   The Japanese aesthetic of _wabi-sabi_ embraces imperfection and transience — much like the brief bloom of cherry blossoms.
 ]
 
@@ -54,9 +54,9 @@ A haiku captures a moment in nature:
 
 == Tags and Dividers
 
-Use #accent-tag("accent tags") to highlight key terms inline.
+Use #accent-tag[accent tags] to highlight key terms inline.
 
-Topics: #accent-tag("Art") #accent-tag("Culture") #accent-tag("Poetry") #accent-tag("Nature")
+Topics: #accent-tag[Art] #accent-tag[Culture] #accent-tag[Poetry] #accent-tag[Nature]
 
 #petal-divider()
 

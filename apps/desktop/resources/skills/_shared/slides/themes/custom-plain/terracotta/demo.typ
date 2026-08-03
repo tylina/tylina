@@ -32,11 +32,11 @@ The *Terracotta* theme draws inspiration from Mediterranean architecture:
 
 #stack(
   spacing: .8em,
-  clay-card("Key Insight")[
+  clay-card[Key Insight][
     Terracotta has been used in architecture for thousands of years,
     from ancient Roman tiles to modern Mediterranean villas.
   ],
-  [Tags: #olive-tag("Architecture") #h(6pt) #olive-tag("Culture") #h(6pt) #olive-tag("Design")],
+  [Tags: #olive-tag[Architecture] #h(6pt) #olive-tag[Culture] #h(6pt) #olive-tag[Design]],
 )
 
 == Two Columns

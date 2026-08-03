@@ -34,12 +34,12 @@ The *Slate* theme delivers a premium dark presentation experience:
 == Feature Cards
 
 #cols(columns: (1fr, 1fr), gutter: 1.5em, lazy-layout: true)[
-  #slate-card("Performance")[
+  #slate-card[Performance][
     Our platform processes 10M+ requests per second with sub-millisecond
     latency. Built on cutting-edge infrastructure for enterprise scale.
   ]
 ][
-  #slate-card("Security", accent: palette.accent2)[
+  #slate-card(accent: palette.accent2)[Security][
     End-to-end encryption, SOC 2 Type II certified, and GDPR compliant.
     Your data stays protected at every layer.
   ]
@@ -50,10 +50,10 @@ The *Slate* theme delivers a premium dark presentation experience:
 #stack(
   dir: ltr,
   spacing: 6pt,
-  badge("Rust"),
-  badge("PostgreSQL"),
-  badge("Kubernetes", color: palette.accent2),
-  badge("gRPC", color: palette.accent2),
+  badge[Rust],
+  badge[PostgreSQL],
+  badge(color: palette.accent2)[Kubernetes],
+  badge(color: palette.accent2)[gRPC],
 )
 
 #accent-line()

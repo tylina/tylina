@@ -105,7 +105,7 @@ Small red-bordered annotation box for emphasis.
 Decorative measurement line with end marks.
 
 ```typst
-#dimension-line("12,000 mm", width: 100pt)
+#dimension-line(width: 100pt)[12,000 mm]
 ```
 
 ### title-block(project, number:, date:, scale-text:)

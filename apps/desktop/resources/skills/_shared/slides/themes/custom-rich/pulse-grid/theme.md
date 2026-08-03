@@ -203,14 +203,14 @@ KPI display card with large value, optional trend description, and signal peak h
 Labeled data channel card with colored header band showing channel identifier.
 
 ```typst
-#channel-card("01", [Temperature], [
+#channel-card(accent: palette.primary)[01][Temperature][
   Current reading: 23.4 C with 0.1 C precision.
-], accent: palette.primary)
+]
 ```
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
-| `channel-id` | string | required | Channel identifier (shown as `CH:xx`) |
+| `channel-id` | content | required | Channel identifier (shown as `CH:xx`) |
 | `title` | content | required | Channel name |
 | `body` | content | required | Channel content |
 | `accent` | color | `palette.secondary` | Header band color |
@@ -263,12 +263,12 @@ Warning or critical content box with colored left border. Level determines color
 Timestamped observation record. Compact single-line format with optional detail.
 
 ```typst
-#log-entry("2026-03-15T10:30Z", [System Online], detail: [All sensors reporting nominal])
+#log-entry([2026-03-15T10:30Z], [System Online], detail: [All sensors reporting nominal])
 ```
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
-| `timestamp` | string | required | Time/date stamp (monospace) |
+| `timestamp` | content | required | Time/date stamp (monospace) |
 | `event` | content | required | Event description |
 | `detail` | content/none | `none` | Optional detail text |
 | `accent` | color | `palette.primary` | Left border and timestamp color |

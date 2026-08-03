@@ -17,6 +17,9 @@ Compose this Skill with the bundled Typst Authoring Skill.
 
 ## Contract
 
+Before writing reader-visible text as a string, verify the API type. Prefer `[content]` when
+the parameter accepts content; keep strings only where the signature actually requires `str`.
+
 1. Identify the intended contribution, audience, venue constraints, and supplied evidence.
 2. Keep claims aligned with evidence. Distinguish results, interpretation, limitations, and
    future work.

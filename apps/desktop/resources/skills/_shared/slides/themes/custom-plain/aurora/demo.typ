@@ -34,11 +34,11 @@ This is the *Aurora* theme -- a dark, vibrant presentation theme inspired by the
 
 == Aurora Card Component
 
-#aurora-card("Northern Lights")[
+#aurora-card[Northern Lights][
   The aurora borealis is a natural light display predominantly seen in high-latitude regions. This theme captures its ethereal beauty with gradient accents and glowing text effects.
 ]
 
-#aurora-card("Key Features", accent: palette.cyan)[
+#aurora-card(accent: palette.cyan)[Key Features][
   Cards feature a gradient left border transitioning from green to purple, set against a dark navy background with subtle borders.
 ]
 

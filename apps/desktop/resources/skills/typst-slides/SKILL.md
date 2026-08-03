@@ -7,6 +7,9 @@ description: Create, extend, or review Typst presentations in quick or complex m
 
 Compose this Skill with Typst Authoring. The catalog selects `quick` or `complex` mode.
 
+Before writing reader-visible text as a string, verify the API type. Prefer `[content]` when
+the parameter accepts content; keep strings only where the signature actually requires `str`.
+
 ## Mode Decision Gate
 
 If the user only asks to create slides and neither the selected entrypoint nor the request

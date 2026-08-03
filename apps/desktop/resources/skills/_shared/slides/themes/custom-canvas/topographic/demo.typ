@@ -39,7 +39,7 @@
   #v(0.6em)
   #coordinate-tag[LAT 71.2N | LON 156.8W | DATUM: WGS84]
 ][
-  #terrain-quote([The landscape is not merely changing -- it is transforming at rates unprecedented in the geological record.], cite: "USGS Terrain Report, 2025")
+  #terrain-quote([The landscape is not merely changing -- it is transforming at rates unprecedented in the geological record.], cite: [USGS Terrain Report, 2025])
   #v(0.8em)
   #survey-note([Field Observation], [
     Ground subsidence of 4--8cm annually observed at monitoring stations across the North Slope. Infrastructure stability compromised in 23% of surveyed zones.
@@ -152,7 +152,7 @@
 == Bathymetric Changes
 
 #cols(columns: (2fr, 1fr), align: top)[
-  #terrain-quote([Ocean floor mapping reveals submarine landslide scars that correlate with periods of rapid sea level change. The continental shelves bear witness to millennial-scale terrain transformation.], cite: "Marine Geology Review, 2025")
+  #terrain-quote([Ocean floor mapping reveals submarine landslide scars that correlate with periods of rapid sea level change. The continental shelves bear witness to millennial-scale terrain transformation.], cite: [Marine Geology Review, 2025])
   #v(0.6em)
   - Submarine canyon erosion rates doubled since 1980
   - Continental shelf sedimentation patterns disrupted

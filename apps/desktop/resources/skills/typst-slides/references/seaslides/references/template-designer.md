@@ -959,7 +959,10 @@ content relationship and vary it when the examples genuinely differ. Demonstrate
 contains exactly one direct stretchable component. Keep that component's terminal
 `lazy-v(1fr)` in its reusable definition; it is inert when lazy layout is off.
 Keep content concise enough for the chosen composition. Wrap
-tables in `#figure()`. Always set `config-common(breakable: false)`.
+tables in `#figure()`. Pass rendered demo copy through content blocks rather
+than quoted strings; retain strings for paths, URLs, enum/config selectors, font
+names, and parameters that deliberately use string operations. Always set
+`config-common(breakable: false)`.
 
 ---
 
@@ -978,6 +981,7 @@ tables in `#figure()`. Always set `config-common(breakable: false)`.
 - [ ] Reusable stretchable card components include terminal `#lazy-v(1fr)` for optional height equalization; fixed-height and intentionally intrinsic components document that exception
 - [ ] Reusable stretchable cards retain terminal `lazy-v(1fr)`; every `cols(lazy-layout: true)` demo has exactly one direct component per column
 - [ ] Duplicate box components consolidated with aliases (Convention 3)
+- [ ] Rendered component arguments in `demo.typ` use content blocks; strings are reserved for string-semantic data or string operations
 - [ ] Complete caller-side components use direct natural flow; no fixed `v()` or wrapper `stack()` exists solely for routine separation
 - [ ] Header uses vertical `stack(spacing: .8em)` or larger, not `v()` or `.3em` (Pitfall §1)
 - [ ] Footer three-part layout uses `grid`, not `h(1fr)` (Convention 7)

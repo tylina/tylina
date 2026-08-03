@@ -36,7 +36,7 @@ The *Monochrome* theme embraces the principles of Swiss/International design:
     Less is more. Every element on the slide serves a purpose.
     Remove anything that doesn't directly communicate your message.
   ],
-  quote-block(author: "Dieter Rams")[
+  quote-block(author: [Dieter Rams])[
     Good design is as little design as possible.
   ],
 )

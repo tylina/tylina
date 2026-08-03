@@ -102,12 +102,12 @@
 #v(0.5em)
 
 #cols(columns: (1fr, 1fr), gutter: 1.2em, lazy-layout: true,
-  channel-card("01", [Temperature Signal], [
+  channel-card(accent: palette.primary)[01][Temperature Signal][
     Dominant periodicity at annual cycle with emerging trend component. Signal-to-noise ratio exceeds 40 dB for primary harmonic. Phase coherence with solar forcing at 0.87.
-  ], accent: palette.primary),
-  channel-card("02", [Pressure Gradient], [
+  ],
+  channel-card(accent: palette.secondary)[02][Pressure Gradient][
     Quasi-biennial oscillation clearly resolved in stratospheric pressure data. Spectral leakage corrected using Hanning window. Cross-spectral density shows coupling to tropical circulation.
-  ], accent: palette.secondary),
+  ],
 )
 
 == Temporal Correlation Matrix
@@ -145,13 +145,13 @@
 
 #cols(columns: (1fr, 1fr), gutter: 1.2em,
   {
-    log-entry("2026-01-15", [Station ARC-47 Online], detail: [Methane sensor deployed at 72.4N], accent: palette.primary)
+    log-entry([2026-01-15], [Station ARC-47 Online], detail: [Methane sensor deployed at 72.4N], accent: palette.primary)
     v(0.4em)
-    log-entry("2026-02-03", [Buoy PAC-112 Serviced], detail: [Battery replaced; 0.02C drift corrected], accent: palette.secondary)
+    log-entry([2026-02-03], [Buoy PAC-112 Serviced], detail: [Battery replaced; 0.02C drift corrected], accent: palette.secondary)
     v(0.4em)
-    log-entry("2026-02-14", [Alert: Methane Event], detail: [Multi-station detection; field team dispatched], accent: palette.alert)
+    log-entry([2026-02-14], [Alert: Methane Event], detail: [Multi-station detection; field team dispatched], accent: palette.alert)
     v(0.4em)
-    log-entry("2026-03-22", [Array Expansion], detail: [12 new South Atlantic stations commissioned], accent: palette.primary)
+    log-entry([2026-03-22], [Array Expansion], detail: [12 new South Atlantic stations commissioned], accent: palette.primary)
   },
   {
     trace-box([Network Coverage Assessment], [
@@ -179,12 +179,12 @@
 #v(0.5em)
 
 #cols(columns: (1fr, 1fr), gutter: 1.2em, lazy-layout: true,
-  channel-card("SN", [Sensor Health], [
+  channel-card(accent: palette.primary)[SN][Sensor Health][
     All critical parameters within spec. Firmware v4.2 resolved ADC noise issue in cold environments.
-  ], accent: palette.primary),
-  channel-card("TX", [Telemetry Quality], [
+  ],
+  channel-card(accent: palette.secondary)[TX][Telemetry Quality][
     Satellite uplink at 99.3% success. Ground station redundancy provides seamless failover.
-  ], accent: palette.secondary),
+  ],
 )
 
 // ====================================

@@ -93,7 +93,7 @@ Building orientation is the single most impactful passive design decision. Prope
       text(size: 14pt, fill: white)[
         CLT core with glulam portal frames. Lateral stability via diaphragm action in floor plates. Foundation: raft on piles to minimize excavation.
       ],
-      dimension-line("12,000 mm span", width: 100pt, color: white),
+      dimension-line(width: 100pt, color: white)[12,000 mm span],
     )
   ][
     #stack(

@@ -68,11 +68,11 @@ Closing slide with dark brown background, decorative red lines, and centered bol
 Card with warm brown left border and cream background. Accepts optional `accent` color parameter.
 
 ```typst
-#wood-card("Key Insight")[
+#wood-card[Key Insight][
   Important information here.
 ]
 
-#wood-card("Warning", accent: palette.warm-red)[
+#wood-card(accent: palette.warm-red)[Warning][
   Highlighted with red accent.
 ]
 ```
@@ -81,7 +81,7 @@ Card with warm brown left border and cream background. Accepts optional `accent`
 Large chapter/section number in warm red with title beside it, separated by a thin accent line.
 
 ```typst
-#chapter-heading(1, "Foundations")
+#chapter-heading(1, [Foundations])
 ```
 
 ### Standard `#cols` layout
@@ -106,7 +106,7 @@ Decorative divider with centered diamond ornament (small rotated square in warm 
 Styled quote block with thick warm-red left border, italic text on cream background, and optional author attribution.
 
 ```typst
-#quote-block(author: "Frank Lloyd Wright")[
+#quote-block(author: [Frank Lloyd Wright])[
   Every great architect is — necessarily — a great poet.
 ]
 ```

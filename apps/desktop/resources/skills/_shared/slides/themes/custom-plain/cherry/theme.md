@@ -67,12 +67,12 @@ Closing slide with soft petal-pink background and cherry red bold text.
 Definite-width card with a pink left border and petal-pink background. Defaults to the cherry-secondary pink accent. Its terminal `lazy-v(1fr)` is inert in ordinary flow; use `cols(lazy-layout: true)` only for a row where every column contains exactly one direct `sakura-card`.
 
 ```typst
-#sakura-card("Key Insight")[
+#sakura-card[Key Insight][
   Important information displayed in a sakura-themed card.
 ]
 
 // With custom accent color:
-#sakura-card("Golden Note", accent: palette.gold)[
+#sakura-card(accent: palette.gold)[Golden Note][
   A card with a gold accent border.
 ]
 ```
@@ -92,7 +92,7 @@ A definite-width three-line text display box with elegant formatting. Lines are 
 Inline rounded tag/badge in cherry red with white text. Great for highlighting categories or keywords.
 
 ```typst
-#accent-tag("Art") #accent-tag("Culture") #accent-tag("Poetry")
+#accent-tag[Art] #accent-tag[Culture] #accent-tag[Poetry]
 ```
 
 ### `#petal-divider()`

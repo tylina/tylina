@@ -73,7 +73,7 @@ Card with thin black border, no fill, sharp corners (radius 0).
 Styled quote with thick left black border and italic text.
 
 ```typst
-#quote-block(author: "Author Name")[Quote text here.]
+#quote-block(author: [Author Name])[Quote text here.]
 ```
 
 ### `#divider()`

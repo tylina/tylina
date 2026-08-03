@@ -515,9 +515,9 @@
     place(top + right, dx: -30pt, dy: 20pt, compass-rose(size: 120pt))
     // Dimension marks as decoration
     place(bottom + left, dx: 40pt, dy: -50pt,
-      dimension-line("420 mm", width: 60pt, color: pal.ink))
+      dimension-line(width: 60pt, color: pal.ink)[420 mm])
     place(bottom + right, dx: -60pt, dy: -50pt,
-      dimension-line("297 mm", width: 50pt, color: pal.ink))
+      dimension-line(width: 50pt, color: pal.ink)[297 mm])
     // Small red accent mark
     place(top + left, dx: 30pt, dy: 25pt,
       text(size: 7pt, fill: pal.annotation, font: _mono-font)[REV.A])
@@ -660,9 +660,9 @@
     )
     // Dimension marks as decoration
     place(top + left, dx: 60pt, dy: 60pt,
-      dimension-line("841.89 pt", width: 80pt, color: pal.ink))
+      dimension-line(width: 80pt, color: pal.ink)[841.89 pt])
     place(bottom + right, dx: -80pt, dy: -60pt,
-      dimension-line("473.56 pt", width: 70pt, color: pal.ink))
+      dimension-line(width: 70pt, color: pal.ink)[473.56 pt])
     // Content
     set std.align(center + horizon)
     pad(x: 4em)[

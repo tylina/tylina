@@ -65,7 +65,7 @@ Dark slide with gradient line decorations above and below the closing message.
 Card with an accent-to-purple gradient left border on a dark background. The optional `accent` also colors the title.
 
 ```typst
-#aurora-card("Key Insight")[Important information here.]
+#aurora-card[Key Insight][Important information here.]
 ```
 
 ### `#feature-grid(items)`
