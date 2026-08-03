@@ -744,8 +744,14 @@ describe('workspace agent runtime', () => {
     const skillTrigger = container.querySelector<HTMLButtonElement>(
       '[data-agent-skill-trigger]'
     )
+    const moreSkills = container.querySelector<HTMLButtonElement>(
+      '[data-agent-more-skills]'
+    )
     expect(skillTrigger).not.toBeNull()
-    act(() => skillTrigger?.click())
+    expect(moreSkills).not.toBeNull()
+    act(() => moreSkills?.click())
+    expect(skillTrigger?.getAttribute('aria-expanded')).toBe('true')
+    expect(container.querySelector('[data-agent-skill-picker]')).not.toBeNull()
     const slides = container.querySelector<HTMLButtonElement>(
       '[data-agent-skill-id="complex-slides"]'
     )
@@ -946,12 +952,14 @@ describe('workspace agent runtime', () => {
     await vi.waitFor(() => expect(fixture.api.create).toHaveBeenCalledOnce())
 
     const starter = container.querySelector<HTMLButtonElement>(
-      '[data-agent-prompt-starter="summarize-document"]'
+      '[data-agent-prompt-starter="summarize-content"]'
     )
     const textarea = container.querySelector('textarea') as HTMLTextAreaElement
     act(() => starter?.click())
 
-    expect(textarea.value).toBe('Summarize this document and identify the key points.')
+    expect(textarea.value).toBe(
+      'Summarize the target accurately and keep its important details. '
+    )
     expect(document.activeElement).toBe(textarea)
     expect(fixture.api.prompt).not.toHaveBeenCalled()
   })

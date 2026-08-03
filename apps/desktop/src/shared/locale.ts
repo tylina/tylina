@@ -162,31 +162,6 @@ const en = {
   'agent.mainFileNotConfigured': 'No main file is configured',
   'agent.documentContextUnavailable': 'The main file is unavailable',
   'agent.promptStarters': 'Example prompts',
-  'agent.starter.improveSelection': 'Improve this selection',
-  'agent.starter.improveSelectionPrompt':
-    'Improve this selection while preserving its meaning and Typst structure.',
-  'agent.starter.summarizeSelection': 'Summarize this selection',
-  'agent.starter.summarizeSelectionPrompt':
-    'Summarize this selection and retain the important details.',
-  'agent.starter.structureSelection': 'Clarify its structure',
-  'agent.starter.structureSelectionPrompt':
-    'Restructure this selection so it is easier to read and understand.',
-  'agent.starter.draftNotes': 'Draft structured notes',
-  'agent.starter.draftNotesPrompt': 'Draft structured notes about: ',
-  'agent.starter.createReport': 'Create a report',
-  'agent.starter.createReportPrompt': 'Create a concise Typst report about: ',
-  'agent.starter.createSlides': 'Create complex slides',
-  'agent.starter.createSlidesPrompt':
-    'Use the complex workflow to create a polished Typst presentation about: ',
-  'agent.starter.summarizeDocument': 'Summarize this document',
-  'agent.starter.summarizeDocumentPrompt':
-    'Summarize this document and identify the key points.',
-  'agent.starter.reviewDocument': 'Review structure and writing',
-  'agent.starter.reviewDocumentPrompt':
-    'Review this document structure and writing, then suggest focused improvements.',
-  'agent.starter.checkTypst': 'Check Typst issues',
-  'agent.starter.checkTypstPrompt':
-    'Check this document for Typst compile issues and unclear writing.',
   'agent.selectionLocationLine': '{file} · line {line}',
   'agent.selectionLocationLines': '{file} · lines {start}–{end}',
   'agent.semanticNodeDetail': 'Semantic {kind}: {preview}',

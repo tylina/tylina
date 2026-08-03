@@ -159,6 +159,14 @@
   background: var(--tylina-surface-hover);
 }
 
+.workspaceAgentPromptStarters > .workspaceAgentMoreSkills {
+  border-color:
+    color-mix(in srgb, var(--tylina-accent) 22%, var(--tylina-border));
+  color: var(--tylina-text);
+  background:
+    color-mix(in srgb, var(--tylina-accent) 6%, var(--tylina-surface-raised));
+}
+
 .workspaceAgentPromptStarters > button:focus-visible {
   outline: 1px solid var(--tylina-border-focus);
   outline-offset: 1px;

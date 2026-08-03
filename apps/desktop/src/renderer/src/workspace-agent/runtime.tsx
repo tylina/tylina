@@ -717,10 +717,13 @@ export function WorkspaceAgentSurface({
         {view && view.transcript.length === 0 &&
         (status === 'ready' || status === 'running' || status === 'cancelling') ? (
           <WorkspaceAgentWelcome
-            hasSelection={singleSelectionAttachment !== null}
-            hasInsertion={singleInsertionPointAttachment !== null}
-            documentState={sessionDocumentContext?.documentState ?? 'unknown'}
             disabled={!canCompose}
+            onOpenSkills={() => {
+              commandPicker.trackPrompt(prompt)
+              composerAttachment.closePicker()
+              setActiveFooterPopover(null)
+              setIsSkillPickerOpen(true)
+            }}
             onUsePrompt={(nextPrompt, skillId) => {
               setPrompt(nextPrompt)
               setPromptSkillId(skillId)

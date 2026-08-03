@@ -258,6 +258,12 @@ try {
         ?.textContent?.trim() ?? '',
       welcomeTitle: dock?.querySelector('.workspaceAgentWelcome > strong')
         ?.textContent?.trim() ?? '',
+      starterIds: Array.from(dock?.querySelectorAll(
+        '[data-agent-prompt-starter]'
+      ) ?? []).map((element) => element.getAttribute(
+        'data-agent-prompt-starter'
+      )),
+      hasMoreSkills: Boolean(dock?.querySelector('[data-agent-more-skills]')),
       attachmentText: attachment?.textContent?.trim() ?? '',
       skillSelected: Boolean(dock?.querySelector(
         '[data-agent-selected-skill="continue-writing"]'
@@ -274,6 +280,39 @@ try {
   })()`)
   assertAgentLayout(agentLayout)
   await captureScreenshot(client, agentScreenshotPath)
+  await evaluateCdp(
+    client,
+    `document.querySelector('[data-agent-more-skills]')?.click()`
+  )
+  await waitForCdpValue(
+    client,
+    `Boolean(
+      document.querySelector('[data-agent-skill-picker]') &&
+      document.querySelector('[data-agent-skill-trigger]')
+        ?.getAttribute('aria-expanded') === 'true'
+    )`,
+    { timeoutMs: 3_000, description: 'the shared Agent Skill Picker' }
+  )
+  await client.send('Input.dispatchKeyEvent', {
+    type: 'keyDown',
+    key: 'Escape',
+    code: 'Escape'
+  })
+  await client.send('Input.dispatchKeyEvent', {
+    type: 'keyUp',
+    key: 'Escape',
+    code: 'Escape'
+  })
+  await waitForCdpValue(
+    client,
+    `Boolean(
+      !document.querySelector('[data-agent-skill-picker]') &&
+      document.activeElement === document.querySelector(
+        '.workspaceAgentComposer textarea'
+      )
+    )`,
+    { timeoutMs: 3_000, description: 'Agent prompt focus after closing Skills' }
+  )
   const agentPickerLayout = await reviewWorkspaceAgentPicker({
     client,
     screenshotPath: agentPickerScreenshotPath
@@ -763,6 +802,9 @@ function assertAgentLayout(layout) {
     !['Work with an agent', '与 Agent 协作'].includes(layout.welcomeTitle) ||
     layout.welcomeText.includes('Ready to write here') ||
     layout.welcomeText.includes('已准备在这里写作') ||
+    layout.starterIds.join(',') !==
+      'summarize-content,improve-writing,quick-slides' ||
+    !layout.hasMoreSkills ||
     !layout.attachmentText.includes('main.typ') ||
     !layout.skillSelected ||
     !layout.prompt.trim() ||

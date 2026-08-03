@@ -208,6 +208,10 @@ Skills 可以从以下入口使用：
 - 文档级 AI 操作。
 - Settings 中的 Skills 管理。
 
+空会话的 Agent 首页固定显示「总结内容」「改进写作」「快速创建幻灯片」；
+空文档、正文、caret、selection 和静默附加的上下文都不能替换这组入口，避免页面闪动。
+「更多 Skills」打开与 composer 底部按钮相同的完整 Skill Picker，不维护第二份列表。
+
 运行 Skill 前应显示它将处理的对象和主要目标。
 Agent 可以根据当前文档推荐 Skill，
 但不能在用户不知情时自动执行修改。

@@ -18,100 +18,69 @@ afterEach(() => {
 })
 
 describe('workspace Agent prompt starters', () => {
-  test('offers creation prompts for a blank document', () => {
-    const { container, onUsePrompt } = renderWelcome({
-      documentState: 'blank'
-    })
+  test('keeps the three primary tasks fixed on the Agent home page', () => {
+    const { container, onUsePrompt } = renderWelcome()
 
-    expect(container.querySelector(
-      '[data-agent-prompt-starter="draft-notes"]'
-    )).not.toBeNull()
-    expect(container.querySelector(
-      '[data-agent-prompt-starter="create-complex-slides"]'
-    )).not.toBeNull()
-    expect(container.querySelector(
-      '[data-agent-prompt-starter="summarize-document"]'
-    )).toBeNull()
+    expect(starterIds(container)).toEqual([
+      'summarize-content',
+      'improve-writing',
+      'quick-slides'
+    ])
+    expect(container.textContent).toContain('Summarize content')
+    expect(container.textContent).toContain('Improve writing')
+    expect(container.textContent).toContain('Create slides quickly')
 
     act(() => container.querySelector<HTMLButtonElement>(
-      '[data-agent-prompt-starter="draft-notes"]'
+      '[data-agent-prompt-starter="improve-writing"]'
     )?.click())
     expect(onUsePrompt).toHaveBeenCalledWith(
-      'Draft structured notes about: ',
-      'organize-notes'
-    )
-  })
-
-  test('keeps the welcome stable while prioritizing selection prompts', () => {
-    const { container, onUsePrompt } = renderWelcome({
-      documentState: 'content',
-      hasSelection: true
-    })
-
-    expect(container.textContent).toContain('Work with an agent')
-    expect(container.textContent).not.toContain('Selection attached')
-    expect(container.textContent).not.toContain('main.typ')
-    expect(container.querySelector(
-      '[data-agent-prompt-starter="improve-selection"]'
-    )).not.toBeNull()
-    expect(container.querySelector(
-      '[data-agent-prompt-starter="summarize-document"]'
-    )).toBeNull()
-    act(() => container.querySelector<HTMLButtonElement>(
-      '[data-agent-prompt-starter="improve-selection"]'
-    )?.click())
-    expect(onUsePrompt).toHaveBeenCalledWith(
-      'Improve this selection while preserving its meaning and Typst structure.',
+      'Improve this selection while preserving its meaning and Typst structure. ',
       'improve-writing'
     )
   })
 
-  test('keeps the welcome stable while offering insertion-point prompts', () => {
-    const { container } = renderWelcome({
-      documentState: 'content',
-      hasSelection: false,
-      hasInsertion: true
-    })
+  test('opens the same Skills picker used by the composer toolbar', () => {
+    const { container, onOpenSkills, onUsePrompt } = renderWelcome()
 
-    expect(container.querySelector<HTMLElement>('.workspaceAgentWelcome')?.dataset.context)
-      .toBeUndefined()
-    expect(container.textContent).toContain('Work with an agent')
-    expect(container.textContent).not.toContain('Ready to write here')
-    expect(container.textContent).not.toContain('main.typ')
-    expect(container.textContent).toContain('Continue from this point')
-    expect(container.textContent).toContain('Organize the next ideas')
-    expect(container.textContent).toContain('Draft the next section')
-    expect(container.querySelector(
-      '[data-agent-prompt-starter="continue-writing"]'
-    )).not.toBeNull()
-    expect(container.querySelector(
-      '[data-agent-prompt-starter="summarize-document"]'
-    )).toBeNull()
+    const moreSkills = container.querySelector<HTMLButtonElement>(
+      '[data-agent-more-skills]'
+    )
+    expect(moreSkills).not.toBeNull()
+    expect(moreSkills?.textContent).toContain('More Skills')
+
+    act(() => moreSkills?.click())
+    expect(onOpenSkills).toHaveBeenCalledOnce()
+    expect(onUsePrompt).not.toHaveBeenCalled()
+  })
+
+  test('disables task and Skills actions together', () => {
+    const { container } = renderWelcome(true)
+
+    expect(Array.from(container.querySelectorAll('button')).every(
+      (button) => button.disabled
+    )).toBe(true)
   })
 })
 
-function renderWelcome({
-  documentState,
-  hasSelection = false,
-  hasInsertion = false
-}: {
-  documentState: 'blank' | 'content' | 'unknown'
-  hasSelection?: boolean
-  hasInsertion?: boolean
-}) {
+function starterIds(container: HTMLElement): string[] {
+  return Array.from(container.querySelectorAll<HTMLElement>(
+    '[data-agent-prompt-starter]'
+  )).map((element) => element.dataset.agentPromptStarter ?? '')
+}
+
+function renderWelcome(disabled = false) {
   const container = document.createElement('div')
   document.body.append(container)
   const root = createRoot(container)
   roots.push(root)
   const onUsePrompt = vi.fn()
+  const onOpenSkills = vi.fn()
   act(() => root.render(
     <WorkspaceAgentWelcome
-      hasSelection={hasSelection}
-      hasInsertion={hasInsertion}
-      documentState={documentState}
-      disabled={false}
+      disabled={disabled}
+      onOpenSkills={onOpenSkills}
       onUsePrompt={onUsePrompt}
     />
   ))
-  return { container, onUsePrompt }
+  return { container, onOpenSkills, onUsePrompt }
 }
