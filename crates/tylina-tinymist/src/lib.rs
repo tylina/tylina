@@ -694,6 +694,8 @@ impl CompiledMappingSnapshot {
                     y,
                     height,
                     kind: RenderedPositionKind::Text,
+                    occurrence_id: None,
+                    caret_affinity: None,
                 });
             }
         }

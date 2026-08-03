@@ -512,9 +512,9 @@ Alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike.\n
 fn moves_to_the_first_and_last_rendered_document_boundaries() {
     let source = "#set page(width: 180pt, height: 100pt, margin: 12pt)\n\
 First paragraph.\n\
-\n\
+#pagebreak()\n\
 Middle paragraph.\n\
-\n\
+#pagebreak()\n\
 Last paragraph.\n";
     let start = source.find("Middle").expect("fixture has middle paragraph") + 3;
     let first_start = source.find("First").expect("fixture has first paragraph");
@@ -557,8 +557,9 @@ Last paragraph.\n";
 
     assert_eq!(first.target.kind, DocumentTargetKind::Text);
     assert_eq!(first.target.range.start.offset, first_start);
+    assert_eq!(first.position.page_index, 0);
     assert!(last.target.range.start.offset >= last_start);
-    assert!(last.position.page_index >= first.position.page_index);
+    assert_eq!(last.position.page_index, 2);
 }
 
 #[test]

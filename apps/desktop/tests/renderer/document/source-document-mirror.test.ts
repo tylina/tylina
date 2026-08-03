@@ -70,6 +70,65 @@ describe('Source to Document rendered feedback mirror', () => {
     expect(renderedPositionsForSourceOffset).not.toHaveBeenCalled()
   })
 
+  test('keeps Source caret and selection mirrors near the previous Document page', async () => {
+    const state = sourceActiveRenderedState('Heading')
+    const caretRequest = createSourceDocumentMirrorRequest({
+      workspaceRootPath: state.workspace.rootPath,
+      filePath: state.workspace.mainFilePath,
+      source: 'Heading',
+      selection: { start: 3, end: 3 }
+    })!
+    const selectionRequest = createSourceDocumentMirrorRequest({
+      workspaceRootPath: state.workspace.rootPath,
+      filePath: state.workspace.mainFilePath,
+      source: 'Heading',
+      selection: { start: 1, end: 5 }
+    })!
+    const outlinePosition = {
+      pageIndex: 0, x: 30, y: 50, height: 12, kind: 'text' as const
+    }
+    const bodyPosition = {
+      pageIndex: 3, x: 60, y: 90, height: 20, kind: 'text' as const
+    }
+    const outlineBox = { pageIndex: 0, x: 30, y: 50, width: 70, height: 12 }
+    const bodyBox = { pageIndex: 3, x: 60, y: 90, width: 100, height: 20 }
+    const preference = {
+      workspaceRootPath: state.workspace.rootPath,
+      filePath: state.workspace.mainFilePath,
+      offset: 3,
+      pageIndex: 3,
+      pagePoint: { x: 60, y: 80 },
+      renderGeneration: state.workspace.renderGeneration,
+      sourceRevision: state.workspace.sourceRevision
+    }
+    const provider = {
+      renderedPositionsForSourceOffset: vi.fn(async () => [
+        outlinePosition,
+        bodyPosition
+      ]),
+      renderedSelectionBoxesForSourceRange: vi.fn(async () => [outlineBox, bodyBox])
+    }
+
+    await expect(resolveSourceDocumentMirrorFeedback(
+      provider,
+      state,
+      caretRequest,
+      preference
+    )).resolves.toEqual({
+      positions: [bodyPosition, outlinePosition],
+      selectionBoxes: []
+    })
+    await expect(resolveSourceDocumentMirrorFeedback(
+      provider,
+      state,
+      selectionRequest,
+      preference
+    )).resolves.toEqual({
+      positions: [],
+      selectionBoxes: [bodyBox, outlineBox]
+    })
+  })
+
   test('does not map against a pending or stale preview', () => {
     const state = sourceActiveRenderedState('Alpha')
     const request = createSourceDocumentMirrorRequest({

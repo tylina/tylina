@@ -139,6 +139,8 @@ pub(crate) fn visual_navigation_hit<W: World>(
             } else {
                 RenderedPositionKind::Element
             },
+            occurrence_id: None,
+            caret_affinity: None,
         },
         position: PagePoint {
             page_index,
@@ -150,6 +152,8 @@ pub(crate) fn visual_navigation_hit<W: World>(
             } else {
                 RenderedPositionKind::Element
             },
+            occurrence_id: None,
+            caret_affinity: None,
         },
         preferred_x: retained_preferred_x,
     })

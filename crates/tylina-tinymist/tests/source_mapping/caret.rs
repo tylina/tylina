@@ -211,6 +211,75 @@ fn maps_source_offset_to_every_rendered_occurrence_on_the_same_page() {
             .any(|pair| (pair[0].y - pair[1].y).abs() > 1.0),
         "the returned positions should identify distinct rendered occurrences: {positions:?}",
     );
+    assert!(
+        positions
+            .windows(2)
+            .any(|pair| pair[0].occurrence_id != pair[1].occurrence_id),
+        "outline and body positions must not be collapsed as one soft-wrap occurrence: {positions:?}",
+    );
+}
+
+#[test]
+fn maps_a_soft_wrapped_source_slot_to_one_caret_per_rendered_occurrence() {
+    let source = "#set page(width: 360pt, height: 560pt, margin: 22pt)\n\
+#set text(size: 10pt)\n\
+#block(width: 80pt)[\n\
+  #set text(size: 20pt)\n\
+  Alpha beta\n\
+]\n";
+    let beta_start = source.find("beta").expect("fixture has wrapped text");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let alpha_box = snapshot
+        .rendered_selection_boxes_for_source_range(
+            MAIN_FILE,
+            source.find("Alpha").expect("fixture has first word"),
+            source.find("Alpha").expect("fixture has first word") + "Alpha".len(),
+        )
+        .expect("first word should map")
+        .into_iter()
+        .next()
+        .expect("first word should render");
+    let beta_box = snapshot
+        .rendered_selection_boxes_for_source_range(MAIN_FILE, beta_start, beta_start + "beta".len())
+        .expect("second word should map")
+        .into_iter()
+        .next()
+        .expect("second word should render");
+    let positions = snapshot
+        .rendered_positions_for_source_offset(MAIN_FILE, beta_start)
+        .expect("soft-wrap caret mapping should run");
+
+    assert!(
+        (alpha_box.y - beta_box.y).abs() > 1.0,
+        "the fixture must wrap beta onto another visual row: alpha={alpha_box:?}, beta={beta_box:?}",
+    );
+    assert_eq!(
+        positions.len(),
+        2,
+        "the provider should retain both true wrap edges"
+    );
+    assert_eq!(
+        positions[0].occurrence_id, positions[1].occurrence_id,
+        "both wrap edges must identify the same compiled occurrence: {positions:?}",
+    );
+    assert_eq!(
+        positions
+            .iter()
+            .map(|position| position.caret_affinity)
+            .collect::<Vec<_>>(),
+        vec![
+            Some(RenderedCaretAffinity::Upstream),
+            Some(RenderedCaretAffinity::Downstream),
+        ],
+        "the two edges must expose their logical caret affinity: {positions:?}",
+    );
+    assert!(
+        (positions[1].x - beta_box.x).abs() < 0.5 && (positions[1].y - beta_box.y).abs() < 0.5,
+        "the downstream caret should stay at the wrapped row start: position={:?}, box={beta_box:?}",
+        positions[1],
+    );
 }
 
 #[test]

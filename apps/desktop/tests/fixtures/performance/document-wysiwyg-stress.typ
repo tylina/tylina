@@ -32,6 +32,11 @@ Stress clipboard paste target remains valid after source-aware paste.
 
 Stress IME target remains valid after a composition commit.
 
+#block(width: 80pt)[
+  #set text(size: 20pt)
+  Alpha beta
+]
+
 #stress-card[
   Stress Lens target remains valid after a Source Lens transaction.
 ]

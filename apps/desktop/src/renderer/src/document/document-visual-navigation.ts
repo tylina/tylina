@@ -269,7 +269,7 @@ export function createDocumentVisualNavigationPreference({
     pageIndex: position.pageIndex,
     pagePoint: {
       x: position.x,
-      y: position.y + position.height / 2
+      y: position.y - position.height / 2
     },
     renderGeneration: workspace.renderGeneration,
     sourceRevision: workspace.sourceRevision,

@@ -222,6 +222,8 @@ fn exact_line_start_position(document: &TypstDocument, line: &LinkedNode<'_>) ->
                     y: point.y.to_pt(),
                     height: height.to_pt(),
                     kind: RenderedPositionKind::Text,
+                    occurrence_id: None,
+                    caret_affinity: None,
                 }
             })
         })
@@ -370,6 +372,8 @@ fn raw_visual_occurrence_caret(
                     y: point.y.to_pt(),
                     height: positioned.run.text.size.to_pt(),
                     kind: RenderedPositionKind::Text,
+                    occurrence_id: None,
+                    caret_affinity: None,
                 });
             }
         }
@@ -429,6 +433,8 @@ fn nearest_raw_visual_occurrence_caret(
                         y: candidate_point.y.to_pt(),
                         height: positioned.run.text.size.to_pt(),
                         kind: RenderedPositionKind::Text,
+                        occurrence_id: None,
+                        caret_affinity: None,
                     };
                     let distance = (candidate.x - preferred_x).abs();
                     if best
@@ -526,6 +532,8 @@ fn raw_line_position(origin: PagePoint, step: RawLineStep, count: isize) -> Opti
         y: origin.y + step.y * count,
         height: origin.height + step.height * count,
         kind: RenderedPositionKind::Text,
+        occurrence_id: None,
+        caret_affinity: None,
     };
     if position.x.is_finite()
         && position.y.is_finite()

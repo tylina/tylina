@@ -411,6 +411,9 @@ provider 排除它并在允许文件的真实 rendered geometry 中继续求最�
   因此相邻栏或不相交结构不能抢走当前点击；
 - 同一个 source range 或 caret 因 outline、引用或其它 Typst 布局在多个位置渲染时，forward mapping
   保留并显示全部真实 positions；本次 pointer hit 建立当前 Document feedback 的 physical occurrence affinity。
+  Provider 为每次 forward mapping 返回 query-local 的 compiled occurrence identity；同一 occurrence 在自动换行边界
+  同时拥有 upstream 与 downstream caret edge 时，renderer 只显示当前亲和的一侧。
+  不同 occurrence 即使位于同页也不能合并，因此 outline、引用和动画 subslide 仍保留各自的真实 caret。
   text hit 使用 caret target range，non-text visible hit 使用 exact hit range，不能只为 text caret 建立 affinity。
   在同 workspace/file 内的后续输入、selection、source revision 与 render generation 中，
   持续把最接近该 page-space occurrence 的真实位置排为 primary，直到 pointer 重新定位、

@@ -636,7 +636,7 @@ describe('Document rendered position mapping', () => {
         filePath: range.filePath,
         offset: range.start.offset,
         pageIndex: 0,
-        pagePoint: { x: 82, y: 120 },
+        pagePoint: { x: 82, y: 101 },
         renderGeneration: rendered.workspace.renderGeneration,
         sourceRevision: rendered.workspace.sourceRevision
       })
@@ -754,7 +754,7 @@ describe('Document rendered position mapping', () => {
         filePath: initialRange.filePath,
         offset: initialOffset,
         pageIndex: 0,
-        pagePoint: { x: rectPosition.x, y: rectPosition.y + rectPosition.height / 2 },
+        pagePoint: { x: rectPosition.x, y: rectPosition.y - rectPosition.height / 2 },
         renderGeneration: rendered.workspace.renderGeneration,
         sourceRevision: rendered.workspace.sourceRevision
       })
@@ -852,7 +852,7 @@ describe('Document rendered position mapping', () => {
         pageIndex: previousLinePosition.pageIndex,
         pagePoint: {
           x: previousLinePosition.x,
-          y: previousLinePosition.y + previousLinePosition.height / 2
+          y: previousLinePosition.y - previousLinePosition.height / 2
         },
         renderGeneration: rendered.workspace.renderGeneration,
         sourceRevision: rendered.workspace.sourceRevision

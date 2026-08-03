@@ -27,6 +27,7 @@ import {
   resolveDocumentCollapsedSourceFeedback,
   type DocumentCollapsedSourceFeedbackTargetHint
 } from './feedback-resolution'
+import { collapseRenderedCaretOccurrenceAliases } from './rendered-caret-occurrences'
 
 interface DocumentRenderedFeedbackMappingOptions {
   documentIntelligence: TylinaApi['documentIntelligence'] | undefined
@@ -526,27 +527,34 @@ export function prioritizeRenderedPositionsForPoint({
   renderGeneration: number
   sourceRevision: number
 }): RenderedPosition[] {
-  if (
-    !preference ||
-    preference.workspaceRootPath !== workspaceRootPath ||
-    preference.filePath !== selectedRange.filePath ||
-    selectedRange.start.offset !== selectedRange.end.offset
-  ) {
-    return positions
-  }
+  const hasPhysicalPreference = Boolean(
+    preference &&
+    preference.workspaceRootPath === workspaceRootPath &&
+    preference.filePath === selectedRange.filePath &&
+    selectedRange.start.offset === selectedRange.end.offset
+  )
+  const prioritized = hasPhysicalPreference && preference
+    ? positions
+        .map((position, index) => ({ position, index }))
+        .sort((left, right) => {
+          const leftPageRank = Math.abs(left.position.pageIndex - preference.pageIndex)
+          const rightPageRank = Math.abs(right.position.pageIndex - preference.pageIndex)
+          if (leftPageRank !== rightPageRank) return leftPageRank - rightPageRank
 
-  return positions
-    .map((position, index) => ({ position, index }))
-    .sort((left, right) => {
-      const leftPageRank = Math.abs(left.position.pageIndex - preference.pageIndex)
-      const rightPageRank = Math.abs(right.position.pageIndex - preference.pageIndex)
-      if (leftPageRank !== rightPageRank) return leftPageRank - rightPageRank
+          const leftDistance = renderedPositionDistanceSquared(
+            left.position,
+            preference.pagePoint
+          )
+          const rightDistance = renderedPositionDistanceSquared(
+            right.position,
+            preference.pagePoint
+          )
+          return leftDistance - rightDistance || left.index - right.index
+        })
+        .map(({ position }) => position)
+    : positions
 
-      const leftDistance = renderedPositionDistanceSquared(left.position, preference.pagePoint)
-      const rightDistance = renderedPositionDistanceSquared(right.position, preference.pagePoint)
-      return leftDistance - rightDistance || left.index - right.index
-    })
-    .map(({ position }) => position)
+  return collapseRenderedCaretOccurrenceAliases(prioritized, hasPhysicalPreference)
 }
 
 export function prioritizeRenderedSelectionBoxesForPoint({
@@ -627,7 +635,7 @@ function updateDocumentRenderedPositionPreference({
     pageIndex: primaryPosition.pageIndex,
     pagePoint: {
       x: primaryPosition.x,
-      y: primaryPosition.y + primaryPosition.height / 2
+      y: primaryPosition.y - primaryPosition.height / 2
     },
     renderGeneration,
     sourceRevision,
@@ -687,7 +695,7 @@ function updateDocumentRenderedSelectionPreference({
     pageIndex: primaryBox.pageIndex,
     pagePoint: {
       x: primaryBox.x + primaryBox.width / 2,
-      y: primaryBox.y + primaryBox.height / 2
+      y: primaryBox.y - primaryBox.height / 2
     },
     renderGeneration,
     sourceRevision
@@ -711,7 +719,7 @@ function renderedPositionDistanceSquared(
   point: { x: number; y: number }
 ): number {
   const deltaX = position.x - point.x
-  const deltaY = position.y + position.height / 2 - point.y
+  const deltaY = position.y - position.height / 2 - point.y
   return deltaX * deltaX + deltaY * deltaY
 }
 
@@ -720,7 +728,7 @@ function renderedSelectionBoxDistanceSquared(
   point: { x: number; y: number }
 ): number {
   const deltaX = box.x + box.width / 2 - point.x
-  const deltaY = box.y + box.height / 2 - point.y
+  const deltaY = box.y - box.height / 2 - point.y
   return deltaX * deltaX + deltaY * deltaY
 }
 
@@ -789,7 +797,8 @@ export function canResolveSourceDocumentMirror(
 export async function resolveSourceDocumentMirrorFeedback(
   provider: SourceDocumentMirrorProvider,
   state: EditorState,
-  request: SourceDocumentMirrorRequest
+  request: SourceDocumentMirrorRequest,
+  preference: DocumentRenderedPositionPreference | null = null
 ): Promise<SourceDocumentMirrorFeedback> {
   if (request.range.start.offset === request.range.end.offset) {
     const positions = await provider.renderedPositionsForSourceOffset({
@@ -798,7 +807,14 @@ export async function resolveSourceDocumentMirrorFeedback(
       offset: request.range.start.offset
     })
     return {
-      positions: positions.filter((position) => position.kind === 'text'),
+      positions: prioritizeRenderedPositionsForPoint({
+        positions: positions.filter((position) => position.kind === 'text'),
+        preference,
+        selectedRange: request.range,
+        workspaceRootPath: request.workspaceRootPath,
+        renderGeneration: state.workspace.renderGeneration,
+        sourceRevision: state.workspace.sourceRevision
+      }),
       selectionBoxes: []
     }
   }
@@ -809,7 +825,16 @@ export async function resolveSourceDocumentMirrorFeedback(
     startOffset: request.range.start.offset,
     endOffset: request.range.end.offset
   })
-  return { positions: [], selectionBoxes }
+  return {
+    positions: [],
+    selectionBoxes: prioritizeRenderedSelectionBoxesForPoint({
+      boxes: selectionBoxes,
+      preference,
+      selectedRange: request.range,
+      workspaceRootPath: request.workspaceRootPath,
+      allowRangeTransfer: true
+    })
+  }
 }
 
 export function useSourceDocumentMirrorFeedback({
@@ -827,7 +852,23 @@ export function useSourceDocumentMirrorFeedback({
   const [feedback, setFeedback] = useState<SourceDocumentMirrorFeedback>(
     EMPTY_SOURCE_DOCUMENT_MIRROR_FEEDBACK
   )
+  const retainedPhysicalPreferenceRef =
+    useRef<DocumentRenderedPositionPreference | null>(null)
   const workspaceRootPath = editorState.workspace.rootPath
+  const documentPrimaryPosition = editorState.selectedRenderedPositions[0]
+  const documentPrimaryBox = editorState.selectedRenderedSelectionBoxes[0]
+  if (
+    editorState.activeEditingSurface === 'document' &&
+    editorState.selectedSourceRange &&
+    (documentPrimaryPosition || documentPrimaryBox)
+  ) {
+    retainedPhysicalPreferenceRef.current = createDocumentFeedbackPreference({
+      state: editorState,
+      range: editorState.selectedSourceRange,
+      position: documentPrimaryPosition,
+      box: documentPrimaryBox
+    })
+  }
 
   const recordSourceSelection = useCallback((
     filePath: string,
@@ -858,9 +899,25 @@ export function useSourceDocumentMirrorFeedback({
 
     let cancelled = false
     setFeedback(EMPTY_SOURCE_DOCUMENT_MIRROR_FEEDBACK)
-    void resolveSourceDocumentMirrorFeedback(documentIntelligence, editorState, request)
+    void resolveSourceDocumentMirrorFeedback(
+      documentIntelligence,
+      editorState,
+      request,
+      retainedPhysicalPreferenceRef.current
+    )
       .then((nextFeedback) => {
-        if (!cancelled) setFeedback(nextFeedback)
+        if (cancelled) return
+        setFeedback(nextFeedback)
+        const position = nextFeedback.positions[0]
+        const box = nextFeedback.selectionBoxes[0]
+        if (position || box) {
+          retainedPhysicalPreferenceRef.current = createDocumentFeedbackPreference({
+            state: editorState,
+            range: request.range,
+            position,
+            box
+          })
+        }
       })
       .catch(() => {
         if (!cancelled) setFeedback(EMPTY_SOURCE_DOCUMENT_MIRROR_FEEDBACK)
@@ -888,6 +945,30 @@ export function useSourceDocumentMirrorFeedback({
     feedback,
     revealKey: request ? createSourceDocumentMirrorRevealKey(request) : null,
     recordSourceSelection
+  }
+}
+
+function createDocumentFeedbackPreference({
+  state,
+  range,
+  position,
+  box
+}: {
+  state: EditorState
+  range: SourceRange
+  position?: RenderedPosition
+  box?: RenderedSelectionBox
+}): DocumentRenderedPositionPreference {
+  return {
+    workspaceRootPath: state.workspace.rootPath,
+    filePath: range.filePath,
+    offset: range.start.offset,
+    pageIndex: position?.pageIndex ?? box!.pageIndex,
+    pagePoint: position
+      ? { x: position.x, y: position.y - position.height / 2 }
+      : { x: box!.x + box!.width / 2, y: box!.y - box!.height / 2 },
+    renderGeneration: state.workspace.renderGeneration,
+    sourceRevision: state.workspace.sourceRevision
   }
 }
 

@@ -8,8 +8,8 @@ use tylina_tinymist::{
     CompiledMappingSnapshot, DocumentInlineMarkupKind, DocumentInlineMarkupMarkerProjection,
     DocumentLinkTarget, DocumentTargetContext, DocumentTargetDirection, DocumentTargetIntent,
     DocumentTargetKind, DocumentVisualNavigationGranularity, MemoryWorkspace, PageHit, PagePoint,
-    RenderedPositionKind, RenderedSelectionBox, RenderedVisualNavigationOrigin,
-    TinymistSourceMapper, TinymistSourceSession,
+    RenderedCaretAffinity, RenderedPositionKind, RenderedSelectionBox,
+    RenderedVisualNavigationOrigin, TinymistSourceMapper, TinymistSourceSession,
 };
 
 const MAIN_FILE: &str = "/workspace/main.typ";
@@ -58,6 +58,8 @@ mod document_text_input;
 mod nearest_hit;
 #[path = "source_mapping/package_fixtures.rs"]
 mod package_fixtures;
+#[path = "source_mapping/rendered_occurrences.rs"]
+mod rendered_occurrences;
 #[path = "source_mapping/rendered_ranges.rs"]
 mod rendered_ranges;
 #[path = "source_mapping/semantic_generated_content.rs"]

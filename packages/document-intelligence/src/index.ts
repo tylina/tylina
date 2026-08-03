@@ -10,6 +10,10 @@ export interface RenderedPosition extends PagePoint {
   pageIndex: number
   height: number
   kind: 'text' | 'element'
+  /** Query-local compiled occurrence identity. Stable only within this mapping response. */
+  occurrenceId?: number
+  /** Logical side represented when one source slot has two soft-wrap caret positions. */
+  caretAffinity?: 'upstream' | 'downstream' | 'interior'
 }
 
 export interface RenderedSelectionBox extends PagePoint {

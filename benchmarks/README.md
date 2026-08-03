@@ -33,6 +33,9 @@ Each action starts from an observed canonical revision and checks the resulting 
 state, rather than treating a DOM mutation as proof that an edit succeeded.
 
 - ordinary input, Backspace, and keyboard selection measure one user action at a time;
+- a compiled soft-wrap boundary must expose both provider caret edges but paint exactly one caret
+  for that occurrence. Clicking the downstream row and returning with Left then Right must preserve
+  the canonical offset while changing physical affinity to the upstream row in Document and Split;
 - the fixed-seed WYSIWYG stress trace mixes click, double-click, four-way navigation,
   pointer selection, input, Backspace/Delete, Enter, source-aware copy/paste, Chromium IME,
   Source Lens, Preamble, Undo, and Redo in both Document-only and Split-right. Every step

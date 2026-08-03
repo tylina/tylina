@@ -16,6 +16,7 @@ import {
   evaluateCdp,
   waitForCdpValue
 } from './cdp-client.mjs'
+import { verifySoftWrapCaretOccurrence } from './caret-occurrence-interactions.mjs'
 import {
   createDocumentStressFailure,
   createDocumentStressTrace,
@@ -105,6 +106,7 @@ async function runMode(mode) {
   let client
   const stepResults = []
   const clipboardState = { text: '' }
+  let caretOccurrenceResult = null
 
   try {
     const target = await waitForDevtoolsTarget(remoteDebuggingPort, child)
@@ -122,6 +124,17 @@ async function runMode(mode) {
     if (mode === 'split-right') await activateSplitRight(client)
     await installInstrumentation(client)
     await installDocumentStressLedger(client)
+    await bootstrapDocumentFeedback({
+      client,
+      workspacePath,
+      mainFilePath
+    })
+    caretOccurrenceResult = await verifySoftWrapCaretOccurrence(client, {
+      source: fixtureSource,
+      marker: 'beta',
+      workspaceRootPath: workspacePath,
+      mainFilePath
+    })
     await bootstrapDocumentFeedback({
       client,
       workspacePath,
@@ -183,6 +196,7 @@ async function runMode(mode) {
     return {
       mode,
       operations: stepResults,
+      caretOccurrence: caretOccurrenceResult,
       finalSourceBytes: Buffer.byteLength(finalSource, 'utf8'),
       finalRevision: diagnostic.latest?.sourceRevision ?? null,
       renderedEvents: diagnostic.eventCount

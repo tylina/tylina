@@ -29,6 +29,14 @@ pub enum RenderedPositionKind {
     Element,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum RenderedCaretAffinity {
+    Upstream,
+    Downstream,
+    Interior,
+}
+
 #[derive(Debug, Clone, Copy, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PagePoint {
@@ -37,6 +45,10 @@ pub struct PagePoint {
     pub y: f64,
     pub height: f64,
     pub kind: RenderedPositionKind,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub occurrence_id: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub caret_affinity: Option<RenderedCaretAffinity>,
 }
 
 #[derive(Debug, Clone, Copy, Deserialize, Serialize)]

@@ -129,6 +129,8 @@ export interface RenderedPosition {
   y: number
   height: number
   kind: 'text' | 'element'
+  occurrenceId?: number
+  caretAffinity?: 'upstream' | 'downstream' | 'interior'
 }
 
 export interface RenderedSvgPage {

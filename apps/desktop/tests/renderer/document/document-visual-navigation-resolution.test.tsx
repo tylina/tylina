@@ -90,7 +90,7 @@ describe('Document visual-line navigation resolution', () => {
       filePath: state.workspace.mainFilePath,
       offset: 9,
       pageIndex: 0,
-      pagePoint: { x: 54, y: 47 },
+      pagePoint: { x: 54, y: 37 },
       renderGeneration: state.workspace.renderGeneration,
       sourceRevision: state.workspace.sourceRevision + 1,
       verticalNavigation: {

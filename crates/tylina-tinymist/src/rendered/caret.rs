@@ -15,13 +15,45 @@ use crate::{
         nearest_char_boundary, range_contains_offset, source_line_bounds,
         source_range_with_leading_code_marker,
     },
-    types::{PagePoint, RenderedPositionKind},
+    types::{PagePoint, RenderedCaretAffinity, RenderedPositionKind},
 };
 
 #[derive(Debug, Clone, Copy)]
 struct MarkupLineMarker {
     text_start: usize,
     has_text: bool,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct RenderedCaretCandidate {
+    point: Point,
+    height: Abs,
+    occurrence_id: usize,
+    affinity: RenderedCaretAffinity,
+}
+
+#[derive(Debug, Default)]
+struct CaretOccurrenceState {
+    occurrence_id: usize,
+    maximum_span_end: Option<usize>,
+}
+
+impl CaretOccurrenceState {
+    fn register_text_item(&mut self, minimum_start: usize, maximum_end: usize) -> usize {
+        if self
+            .maximum_span_end
+            .is_some_and(|previous_end| minimum_start < previous_end)
+        {
+            self.occurrence_id += 1;
+            self.maximum_span_end = Some(maximum_end);
+        } else {
+            self.maximum_span_end = Some(
+                self.maximum_span_end
+                    .map_or(maximum_end, |previous_end| previous_end.max(maximum_end)),
+            );
+        }
+        self.occurrence_id
+    }
 }
 
 pub(crate) fn rendered_caret_positions_for_source_offset(
@@ -78,21 +110,25 @@ pub(crate) fn rendered_caret_positions_for_source_offset(
         let mut page_distance = closest_distance;
         let mut page_closest_point = closest_point;
         let mut page_closest_height = closest_height;
+        let mut occurrence_state = CaretOccurrenceState::default();
 
-        for (point, height) in find_carets_in_frame(
+        for candidate in find_carets_in_frame(
             &page.frame,
             span,
             offset,
             &mut page_distance,
             &mut page_closest_point,
             &mut page_closest_height,
+            &mut occurrence_state,
         ) {
             positions.push(PagePoint {
                 page_index,
-                x: point.x.to_pt(),
-                y: point.y.to_pt(),
-                height: height.to_pt(),
+                x: candidate.point.x.to_pt(),
+                y: candidate.point.y.to_pt(),
+                height: candidate.height.to_pt(),
                 kind: RenderedPositionKind::Text,
+                occurrence_id: Some(candidate.occurrence_id),
+                caret_affinity: Some(candidate.affinity),
             });
         }
 
@@ -111,6 +147,8 @@ pub(crate) fn rendered_caret_positions_for_source_offset(
             y: closest_point.y.to_pt(),
             height: closest_height.to_pt(),
             kind: RenderedPositionKind::Text,
+            occurrence_id: None,
+            caret_affinity: None,
         });
     }
 
@@ -324,6 +362,8 @@ fn rendered_element_positions_for_source_offset(
                 y,
                 height,
                 kind: RenderedPositionKind::Element,
+                occurrence_id: None,
+                caret_affinity: None,
             });
         }
     }
@@ -370,6 +410,8 @@ fn rendered_document_target_edge_positions_for_source_offset(
                 y: bounds.max_y,
                 height: bounds.height(),
                 kind: RenderedPositionKind::Element,
+                occurrence_id: None,
+                caret_affinity: None,
             });
         }
     }
@@ -489,7 +531,8 @@ fn find_carets_in_frame(
     min_distance: &mut u64,
     closest_point: &mut Point,
     closest_height: &mut Abs,
-) -> Vec<(Point, Abs)> {
+    occurrence_state: &mut CaretOccurrenceState,
+) -> Vec<RenderedCaretCandidate> {
     let mut positions = Vec::new();
 
     for &(mut pos, ref item) in frame.items() {
@@ -506,9 +549,13 @@ fn find_carets_in_frame(
                         &mut group_distance,
                         &mut group_closest_point,
                         &mut group_closest_height,
+                        occurrence_state,
                     )
                     .into_iter()
-                    .map(|(point, height)| (point + pos, height)),
+                    .map(|candidate| RenderedCaretCandidate {
+                        point: candidate.point + pos,
+                        ..candidate
+                    }),
                 );
 
                 if group_distance < *min_distance {
@@ -518,6 +565,10 @@ fn find_carets_in_frame(
                 }
             }
             FrameItem::Text(text) => {
+                let occurrence_id =
+                    text_item_span_range(text, span).map(|(minimum_start, maximum_end)| {
+                        occurrence_state.register_text_item(minimum_start, maximum_end)
+                    });
                 let mut exact_position = None;
                 for glyph in &text.glyphs {
                     let width = glyph.x_advance.at(text.size);
@@ -528,7 +579,12 @@ fn find_carets_in_frame(
                             let mut point =
                                 cursor_point_for_glyph(pos, width, glyph_start, glyph_end, offset);
                             point.y = text_caret_bottom_y(text, pos.y);
-                            exact_position.get_or_insert((point, text.size));
+                            exact_position.get_or_insert(RenderedCaretCandidate {
+                                point,
+                                height: text.size,
+                                occurrence_id: occurrence_id.unwrap_or_default(),
+                                affinity: rendered_caret_affinity(glyph_start, glyph_end, offset),
+                            });
                         }
 
                         let distance = if offset < glyph_start {
@@ -571,6 +627,35 @@ fn find_carets_in_frame(
     }
 
     positions
+}
+
+fn text_item_span_range(text: &TextItem, span: Span) -> Option<(usize, usize)> {
+    text.glyphs
+        .iter()
+        .filter(|glyph| glyph.span.0 == span)
+        .map(|glyph| {
+            let start = glyph.span.1 as usize;
+            (start, start + glyph.range().len())
+        })
+        .fold(None, |range, (start, end)| {
+            Some(range.map_or((start, end), |(minimum_start, maximum_end)| {
+                (minimum_start.min(start), maximum_end.max(end))
+            }))
+        })
+}
+
+fn rendered_caret_affinity(
+    glyph_start: usize,
+    glyph_end: usize,
+    offset: usize,
+) -> RenderedCaretAffinity {
+    if glyph_start == glyph_end || (glyph_start < offset && offset < glyph_end) {
+        RenderedCaretAffinity::Interior
+    } else if offset <= glyph_start {
+        RenderedCaretAffinity::Downstream
+    } else {
+        RenderedCaretAffinity::Upstream
+    }
 }
 
 fn cursor_point_for_glyph(
