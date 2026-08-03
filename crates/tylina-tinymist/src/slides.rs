@@ -32,7 +32,8 @@ use source_owners::{
     attach_reserved_touying_call_source_owners, reserve_touying_call_source_owners,
 };
 use source_slots::{
-    NativeSlideSlotKind, SlideSourceOwnerKind, attach_slide_entry_carets, native_slide_slots,
+    SlideSourceOwnerKind, attach_native_continuation_titles, attach_slide_entry_carets,
+    final_occurrence_payload_start,
 };
 
 pub use constructors::{
@@ -241,6 +242,7 @@ impl CompiledMappingSnapshot {
                 &source,
                 &resolved_path,
                 introspector,
+                &coverage,
                 &root_nodes,
                 &logical_groups,
                 &reserved_call_owners,
@@ -404,38 +406,6 @@ impl CompiledMappingSnapshot {
     }
 }
 
-fn attach_native_continuation_titles(
-    source: &str,
-    inspection: &mut SlideDeckInspection,
-) -> Result<(), SourceMappingError> {
-    if inspection.kind != SlideDeckKind::Touying {
-        return Ok(());
-    }
-    let slots = native_slide_slots(source, inspection)?;
-    let mut context_title = None;
-    for (index, slot) in slots.iter().enumerate() {
-        if let Some(title) = inspection.logical_slides[index].title.clone() {
-            context_title = Some(title);
-            continue;
-        }
-        if !slot
-            .as_ref()
-            .is_some_and(|slot| slot.kind == NativeSlideSlotKind::Continuation)
-        {
-            continue;
-        }
-        inspection.logical_slides[index].title = context_title.clone();
-        for page in inspection
-            .pages
-            .iter_mut()
-            .filter(|page| page.logical_slide_index == index)
-        {
-            page.title = context_title.clone();
-        }
-    }
-    Ok(())
-}
-
 #[derive(Debug)]
 struct EditableSpeakerNote {
     source: String,
@@ -577,6 +547,7 @@ fn attach_native_touying_heading_owners(
     source: &Source,
     file_path: &str,
     introspector: &dyn typst::introspection::Introspector,
+    coverage: &RenderedSourceCoverage,
     root_nodes: &[crate::DocumentNode],
     groups: &[LogicalPageGroup],
     reserved_call_owners: &[Range<usize>],
@@ -649,10 +620,20 @@ fn attach_native_touying_heading_owners(
             .min()
             .unwrap_or(next_heading_start);
         for group_index in current_group + 1..next_heading_group {
-            let Some(core) = core_ranges[group_index].as_ref() else {
+            let payload_start = core_ranges[group_index]
+                .as_ref()
+                .map(|core| core.start.offset)
+                .or_else(|| {
+                    final_occurrence_payload_start(
+                        root_nodes,
+                        coverage,
+                        &groups[group_index],
+                        boundary_search_start..owner_end,
+                    )
+                });
+            let Some(payload_start) = payload_start else {
                 break;
             };
-            let payload_start = core.start.offset;
             if reserved_call_owners
                 .iter()
                 .any(|owner| owner.start <= payload_start && payload_start < owner.end)

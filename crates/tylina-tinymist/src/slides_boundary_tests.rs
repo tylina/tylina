@@ -170,6 +170,106 @@ fn touying_horizontal_rule_division_uses_the_same_source_slot_model() {
 }
 
 #[test]
+fn trailing_touying_divisions_keep_structure_actions() {
+    let fixture =
+        include_str!("../../../apps/desktop/tests/fixtures/performance/touying-complex.typ");
+
+    for boundary in ["---", "#pagebreak()", "#pagebreak(weak: true)"] {
+        let source = format!("{fixture}\n\n{boundary}\n\nSlide content\n");
+        let snapshot = compile(&source);
+        let inspection = snapshot
+            .inspect_slide_deck(MAIN_FILE)
+            .unwrap_or_else(|error| panic!("trailing {boundary} inspection failed: {error}"));
+        let logical_slide_index = inspection.logical_slides.len() - 1;
+        let slide = &inspection.logical_slides[logical_slide_index];
+        let range = slide
+            .range
+            .as_ref()
+            .unwrap_or_else(|| panic!("trailing {boundary} should own source"));
+        assert!(
+            source[range.start.offset..range.end.offset]
+                .trim_start()
+                .starts_with(boundary),
+            "trailing {boundary} owner was {:?}",
+            &source[range.start.offset..range.end.offset]
+        );
+        assert_eq!(slide.title.as_deref(), Some("Appendix"));
+        assert!(
+            slide.can_add_subslide,
+            "trailing {boundary} should add subslides"
+        );
+        assert!(slide.can_duplicate, "trailing {boundary} should duplicate");
+        assert!(slide.can_delete, "trailing {boundary} should delete");
+        assert!(
+            slide.can_move_earlier,
+            "trailing {boundary} should move earlier"
+        );
+        let logical_slide_count = inspection.logical_slides.len();
+        let subslide_count = slide.subslide_count;
+
+        for action in [
+            SlideEditAction::Duplicate {
+                logical_slide_index,
+            },
+            SlideEditAction::Delete {
+                logical_slide_index,
+            },
+            SlideEditAction::InsertSubslide {
+                logical_slide_index,
+            },
+            SlideEditAction::Move {
+                logical_slide_index,
+                target_logical_slide_index: logical_slide_index - 1,
+                position: SlideMovePosition::Before,
+            },
+        ] {
+            let plan = snapshot
+                .prepare_slide_edit(MAIN_FILE, &action)
+                .unwrap_or_else(|error| {
+                    panic!("trailing {boundary} failed to plan {action:?}: {error}")
+                })
+                .unwrap_or_else(|| panic!("trailing {boundary} should support {action:?}"));
+            let edited_source = apply_plan(&source, &plan);
+            let edited = compile(&edited_source)
+                .inspect_slide_deck(MAIN_FILE)
+                .unwrap_or_else(|error| {
+                    panic!("trailing {boundary} {action:?} did not recompile: {error}")
+                });
+            match action {
+                SlideEditAction::Duplicate { .. } => {
+                    assert_eq!(edited.logical_slides.len(), logical_slide_count + 1);
+                    assert_eq!(edited_source.matches("Slide content").count(), 2);
+                }
+                SlideEditAction::Delete { .. } => {
+                    assert_eq!(edited.logical_slides.len(), logical_slide_count - 1);
+                    assert!(!edited_source.contains("Slide content"));
+                }
+                SlideEditAction::InsertSubslide { .. } => {
+                    assert_eq!(edited.logical_slides.len(), logical_slide_count);
+                    assert_eq!(
+                        edited.logical_slides[logical_slide_index].subslide_count,
+                        subslide_count + 1
+                    );
+                }
+                SlideEditAction::Move { .. } => {
+                    assert_eq!(edited.logical_slides.len(), logical_slide_count);
+                    let heading = edited_source.rfind("== Appendix").expect("heading");
+                    let moved = edited_source.rfind("Slide content").expect("moved payload");
+                    let divider = edited_source.rfind(boundary).expect("divider");
+                    let original = edited_source
+                        .rfind("Please pay attention")
+                        .expect("original payload");
+                    assert!(heading < moved && moved < divider && divider < original);
+                }
+                SlideEditAction::Insert { .. }
+                | SlideEditAction::InsertConstructor { .. }
+                | SlideEditAction::SetSpeakerNote { .. } => unreachable!(),
+            }
+        }
+    }
+}
+
+#[test]
 fn appended_touying_empty_slide_keeps_all_structure_actions() {
     let fixture =
         include_str!("../../../apps/desktop/tests/fixtures/performance/touying-complex.typ");

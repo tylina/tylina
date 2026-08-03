@@ -1330,6 +1330,9 @@ PDFPC 缺失或不完整时不得报错：provider 按现有 compiled marker 降
 Touying native source slot 由 Typst AST owner 建立：一级/二级 Heading 开始新的 native family；
 compiled `#pagebreak()` 或 `---` 建立延续前一 subsection 的 divided-slide slot；
 compiled call wrapper 拥有自己的 slot。renderer 不重建这些边界。
+若 Touying show rule 让尾部分隔页的 source coverage 同时出现在更早页面，provider 可以在同一
+compiled logical group 与 native heading family 内使用最后一次 compiled occurrence 收口 owner；
+不能仅因缺少 exclusive page range 而禁用 continuation 的结构操作。
 
 custom slide constructor discovery 分两段：
 renderer 在隔离的同目录临时 LSP document 中请求函数 completion；

@@ -716,6 +716,8 @@ Touying 一级 Heading 是 section，其他 logical page 是 slide。
 renderer 不能从源码标记或标题字符串恢复这个 role。
 Touying adapter 通过 Typst AST 建立 native source slot：Heading family、compiled continuation boundary
 与 compiled call wrapper 分别拥有自己的 owner；`#pagebreak()` 和 `---` 只消费已编译边界证据。
+当 show rule 使尾部 continuation 的 source span 同时覆盖旧页时，adapter 在同一 compiled logical group
+与 heading family 内按最后一次 compiled occurrence 收口 owner，不能要求 source range 只映射到新页。
 provider 把 rendered source coverage 收敛到 workspace source owner。
 当核心 rendered range 位于函数调用内部时，
 只能沿 Typst AST 扩展到 compiled coverage 仍完全属于该 logical slide

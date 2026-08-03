@@ -3,11 +3,12 @@ use std::ops::Range;
 use typst::syntax::{LinkedNode, Source, SyntaxKind};
 
 use crate::{
-    DocumentNodeKind, SourceMappingError, SourceRange, document::document_target_source_range,
+    DocumentNode, DocumentNodeKind, SourceMappingError, SourceRange,
+    document::document_target_source_range, rendered::RenderedSourceCoverage,
     source::position_for_offset,
 };
 
-use super::{SlideDeckInspection, SlideDeckKind};
+use super::{SlideDeckInspection, SlideDeckKind, semantics::LogicalPageGroup};
 
 #[derive(Debug, Clone, Copy, Eq, PartialEq)]
 pub(super) enum SlideSourceOwnerKind {
@@ -29,6 +30,63 @@ pub(super) struct NativeSlideSlot {
     pub(super) owner: Range<usize>,
     pub(super) prefix: Range<usize>,
     pub(super) payload: Range<usize>,
+}
+
+/// Finds the first source node whose final compiled occurrence lands in the group.
+///
+/// Touying show rules can repeat one source span across earlier pages, so a range
+/// need not be exclusive to the final continuation page. Callers additionally
+/// constrain this lookup to a compiled logical group and one native heading family.
+pub(super) fn final_occurrence_payload_start(
+    root_nodes: &[DocumentNode],
+    coverage: &RenderedSourceCoverage,
+    group: &LogicalPageGroup,
+    search: Range<usize>,
+) -> Option<usize> {
+    root_nodes
+        .iter()
+        .filter(|node| {
+            search.start <= node.range.start.offset && node.range.end.offset <= search.end
+        })
+        .filter_map(|node| {
+            let range = node.range.start.offset..node.range.end.offset;
+            let (_, last_page_index) = coverage.page_filter(&range)?;
+            (group.first_page_index <= last_page_index && last_page_index <= group.last_page_index)
+                .then_some(range.start)
+        })
+        .min()
+}
+
+pub(super) fn attach_native_continuation_titles(
+    source: &str,
+    inspection: &mut SlideDeckInspection,
+) -> Result<(), SourceMappingError> {
+    if inspection.kind != SlideDeckKind::Touying {
+        return Ok(());
+    }
+    let slots = native_slide_slots(source, inspection)?;
+    let mut context_title = None;
+    for (index, slot) in slots.iter().enumerate() {
+        if let Some(title) = inspection.logical_slides[index].title.clone() {
+            context_title = Some(title);
+            continue;
+        }
+        if !slot
+            .as_ref()
+            .is_some_and(|slot| slot.kind == NativeSlideSlotKind::Continuation)
+        {
+            continue;
+        }
+        inspection.logical_slides[index].title = context_title.clone();
+        for page in inspection
+            .pages
+            .iter_mut()
+            .filter(|page| page.logical_slide_index == index)
+        {
+            page.title = context_title.clone();
+        }
+    }
+    Ok(())
 }
 
 pub(super) fn native_slide_slots(
