@@ -433,6 +433,8 @@ Agent 可以把 Skills 或其它能力暴露为 commands，
 Tylina MCP 的第一阶段提供：
 
 - 获取当前 workspace 与 main file 状态。
+- 编译候选 workspace-relative `.typ` 文件，成功后通过当前 Tylina 窗口切换 main file。
+- 通过既有 Tinymist export pipeline 导出 current main 的 PDF、PNG 或 SVG。
 - 使用真实 Typst/Tinymist compile。
 - 返回 error/warning、message、hints 和真实 source range 组成的有界结构化 diagnostics。
 - 返回 main source 中最多 256 个 provider-derived heading，
@@ -451,7 +453,8 @@ Tylina MCP 的第一阶段提供：
 - 按一基页号与 36–288 PPI 返回单页 PNG，
   同时返回 main file、页面 point/pixel 尺寸、main file SHA-256 与图像 SHA-256。
 
-文档能力只读最新的持久化文件；
+Inspection 能力只读最新的持久化文件，并在每次调用开始时查询 live current main；
+切换 main 不写 source，导出只写用户指定的 workspace output；
 全部工具随新建或恢复的 Agent session 一起启用。
 页号越界、PPI、单边尺寸、页面像素或编码字节预算超限必须拒绝；
 不能缩小后伪称用户请求的分辨率，也不能把旧页面图像用于修改后的视觉判断。
@@ -472,10 +475,11 @@ Skill resource 工具只接受 canonical relative path，使用标准 host path 
 也不返回二进制主题资产。
 Overview 必须在一个 sidecar snapshot 中渲染，限制总像素和编码字节；
 达到文档末尾可以少于请求页数，超预算不能静默降 PPI 或漏页。
+完整工具名、输入、路径、安全与失败契约见 `docs/agents/mcp-tools.md`。
 Tylina MCP 2.0 可以继续提供跨 include 的 compiled/exported outline 等只读工具。
 多页文档先通过有界 overview 找异常页，再按页获取图像，
 不能默认把整篇高分辨率页面塞入一次 tool result。
-未来的修改工具必须通过显式 permission、WorkspaceEdit、History 和 Visual Diff transaction，
+未来修改 source 的工具必须通过显式 permission、WorkspaceEdit、History 和 Visual Diff transaction，
 不能绕过编辑模型直接写 canonical source。
 
 ## 文档上下文与并发编辑

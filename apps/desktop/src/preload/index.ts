@@ -41,6 +41,10 @@ import {
   WORKSPACE_AGENT_CHANNELS,
   type WorkspaceAgentEvent
 } from '../shared/workspace-agent'
+import {
+  TYLINA_MCP_CONTROL_CHANNELS,
+  normalizeTylinaMcpRendererRequest
+} from '../shared/tylina-mcp-control'
 import { APPLICATION_MENU_CHANNELS } from '../shared/application-menu'
 import {
   PRESENTER_CHANNELS,
@@ -736,6 +740,31 @@ const api: TylinaApi = {
       return ipcRenderer.invoke(
         WORKSPACE_AGENT_CHANNELS.testMcpServerConnection,
         request
+      )
+    },
+    onMcpControlRequest(handler) {
+      const listener = (_event: IpcRendererEvent, value: unknown): void => {
+        const request = normalizeTylinaMcpRendererRequest(value)
+        if (!request) return
+        void handler(request).then(
+          (result) => ipcRenderer.send(TYLINA_MCP_CONTROL_CHANNELS.response, {
+            requestId: request.requestId,
+            ok: true,
+            result
+          }),
+          (error) => ipcRenderer.send(TYLINA_MCP_CONTROL_CHANNELS.response, {
+            requestId: request.requestId,
+            ok: false,
+            error: (
+              error instanceof Error ? error.message : String(error)
+            ).slice(0, 8_192) || 'Tylina renderer control failed'
+          })
+        )
+      }
+      ipcRenderer.on(TYLINA_MCP_CONTROL_CHANNELS.request, listener)
+      return () => ipcRenderer.removeListener(
+        TYLINA_MCP_CONTROL_CHANNELS.request,
+        listener
       )
     },
     create(request) {

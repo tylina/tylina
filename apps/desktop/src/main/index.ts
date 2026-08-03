@@ -129,6 +129,12 @@ import {
 import {
   createWorkspaceAgentMcpService
 } from './workspace-agent/mcp-service'
+import {
+  createTylinaMcpAppControlServer
+} from './workspace-agent/tylina-mcp-app-control'
+import {
+  createTylinaMcpRendererControl
+} from './workspace-agent/tylina-mcp-renderer-control'
 import { WORKSPACE_AGENT_CHANNELS } from '../shared/workspace-agent'
 import {
   APPLICATION_MENU_CHANNELS,
@@ -194,21 +200,35 @@ const workspaceAgentCatalogService = createWorkspaceAgentCatalogService({
   })
 })
 const sidecarProcessOptions = createDefaultSidecarProcessOptions()
+let editorWindow: BrowserWindow | null = null
+const tylinaMcpRendererControl = createTylinaMcpRendererControl({
+  ipcMain,
+  getWindow: () => editorWindow
+})
+const tylinaMcpAppControlServer = createTylinaMcpAppControlServer({
+  rendererControl: tylinaMcpRendererControl
+})
 const inspectWorkspaceAgentExecutable =
   createExecutableInspector(process.platform)
 const workspaceAgentMcpService = createWorkspaceAgentMcpService({
   configuredServerStore: createConfiguredMcpServerStore({
     filePath: workspacePersistencePaths.mcpServerConfigFilePath
   }),
-  createBuiltInServer: ({ cwd, mainFilePath }) =>
-    createTylinaMcpServerDefinition({
+  createBuiltInServer: async ({ cwd, workspaceIdentityPath, mainFilePath }) => {
+    const control = await tylinaMcpAppControlServer.createSession({
+      rootPath: cwd,
+      workspaceIdentityPath
+    })
+    return createTylinaMcpServerDefinition({
       executablePath: process.execPath,
       entrypointPath: join(import.meta.dirname, 'tylina-mcp.js'),
       rootPath: cwd,
       mainFilePath,
       skillsRootPath: builtInSkillsRootPath,
-      sidecar: sidecarProcessOptions
-    }),
+      sidecar: sidecarProcessOptions,
+      control
+    })
+  },
   resolveExecutable: (command) => resolveConfiguredExecutable(command, {
     env: process.env,
     platform: process.platform,
@@ -228,6 +248,7 @@ const workspaceAgentService = createWorkspaceAgentService({
     ...options,
     mcpServers: await workspaceAgentMcpService.createSessionServers({
       cwd: options.cwd,
+      workspaceIdentityPath: options.workspaceIdentityPath,
       mainFilePath: options.mainFilePath
     })
   })
@@ -238,7 +259,6 @@ const presenterService = createPresenterService({
   rendererHtmlPath: join(import.meta.dirname, '../renderer/presenter.html'),
   rendererUrl: process.env.ELECTRON_RENDERER_URL
 })
-let editorWindow: BrowserWindow | null = null
 let whitespaceHintDisplay: WhitespaceHintDisplay = 'symbol'
 let documentBlockControlMode: DocumentBlockControlMode = DEFAULT_DOCUMENT_BLOCK_CONTROL_MODE
 let documentEnterBehavior: DocumentEnterBehavior = DEFAULT_DOCUMENT_ENTER_BEHAVIOR
@@ -257,7 +277,14 @@ const applicationWindowLifecycle = new ApplicationWindowLifecycle({
   app,
   ipcMain,
   getWindow: () => editorWindow,
-  prepareToQuit: () => workspaceAgentService.dispose(),
+  prepareToQuit: async () => {
+    try {
+      await workspaceAgentService.dispose()
+    } finally {
+      await tylinaMcpAppControlServer.dispose()
+      tylinaMcpRendererControl.dispose()
+    }
+  },
   onQuitPreparationError: (error) => {
     console.error('Failed to close Agent sessions before app quit', error)
   }

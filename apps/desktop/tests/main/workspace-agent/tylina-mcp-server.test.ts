@@ -2,17 +2,31 @@ import {
   Client,
   InMemoryTransport
 } from '@modelcontextprotocol/client'
+import { readFile } from 'node:fs/promises'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, test, vi } from 'vitest'
 
 import {
-  createTylinaMcpServer
+  createTylinaMcpServer,
+  TYLINA_MCP_TOOL_NAMES
 } from '../../../src/main/workspace-agent/tylina-mcp-server'
 import type {
   TylinaMcpToolService
 } from '../../../src/main/workspace-agent/tylina-mcp-tools'
 
 describe('Tylina MCP server', () => {
-  test('advertises and executes bounded read-only document tools', async () => {
+  test('keeps the consolidated MCP contract aligned with every tool name', async () => {
+    const contractPath = fileURLToPath(new URL(
+      '../../../../../docs/agents/mcp-tools.md',
+      import.meta.url
+    ))
+    const contract = await readFile(contractPath, 'utf8')
+    for (const name of TYLINA_MCP_TOOL_NAMES) {
+      expect(contract).toContain(`\`${name}\``)
+    }
+  })
+
+  test('advertises read tools and bounded app-controlled actions', async () => {
     const tools = {
       workspaceInfo: vi.fn(async () => ({
         root: '/workspace',
@@ -20,6 +34,16 @@ describe('Tylina MCP server', () => {
         mainFileAvailable: true,
         sourceFileCount: 1,
         resourceFileCount: 0
+      })),
+      setMainFile: vi.fn(async () => ({
+        valid: true as const,
+        previousMainFile: 'main.typ',
+        mainFile: 'slides.typ'
+      })),
+      exportDocument: vi.fn(async () => ({
+        format: 'pdf' as const,
+        mainFile: 'slides.typ',
+        paths: ['exports/slides.pdf']
       })),
       validateDocument: vi.fn(async () => ({
         valid: true,
@@ -157,6 +181,8 @@ describe('Tylina MCP server', () => {
       const listed = await client.listTools()
       expect(listed.tools.map((tool) => tool.name)).toEqual([
         'tylina_workspace_info',
+        'tylina_set_main_file',
+        'tylina_export_document',
         'tylina_list_templates',
         'tylina_read_skill_resource',
         'tylina_validate_document',
@@ -202,6 +228,54 @@ describe('Tylina MCP server', () => {
             name: 'clean-paper'
           }]
         }
+      })
+      expect(listed.tools.find((tool) => tool.name === 'tylina_set_main_file'))
+        .toMatchObject({
+          annotations: {
+            readOnlyHint: false,
+            destructiveHint: false,
+            idempotentHint: true,
+            openWorldHint: false
+          }
+        })
+      expect(listed.tools.find((tool) => tool.name === 'tylina_export_document'))
+        .toMatchObject({
+          annotations: {
+            readOnlyHint: false,
+            destructiveHint: true,
+            idempotentHint: true,
+            openWorldHint: false
+          }
+        })
+      await expect(client.callTool({
+        name: 'tylina_set_main_file',
+        arguments: { file: 'slides.typ' }
+      })).resolves.toMatchObject({
+        structuredContent: {
+          valid: true,
+          previousMainFile: 'main.typ',
+          mainFile: 'slides.typ'
+        }
+      })
+      expect(tools.setMainFile).toHaveBeenCalledWith({ file: 'slides.typ' })
+      await expect(client.callTool({
+        name: 'tylina_export_document',
+        arguments: {
+          format: 'pdf',
+          destination: 'exports/slides.pdf'
+        }
+      })).resolves.toMatchObject({
+        structuredContent: {
+          format: 'pdf',
+          mainFile: 'slides.typ',
+          paths: ['exports/slides.pdf']
+        }
+      })
+      expect(tools.exportDocument).toHaveBeenCalledWith({
+        format: 'pdf',
+        destination: 'exports/slides.pdf',
+        overwrite: false,
+        ppi: 144
       })
       expect(tools.listTemplates).toHaveBeenCalledWith({
         query: 'paper',

@@ -28,6 +28,9 @@ SVG, DOM, Monaco, overlays, and lenses are views or editing surfaces.
 8. For layout changes, use `tylina_render_summary`, then an overview only to locate pages,
    then `tylina_render_page` for each affected page. Check overflow, clipping, collisions,
    contrast, missing content, and unexpected pagination.
+9. When the user requests a PDF, PNG, or SVG deliverable, use `tylina_export_document` only
+   after final validation. Keep the destination inside the workspace and authorize overwrite
+   only when replacement is explicit.
 
 ## Workflow
 

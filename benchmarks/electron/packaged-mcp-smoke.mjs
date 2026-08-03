@@ -4,6 +4,7 @@ import {
   writeFile
 } from 'node:fs/promises'
 import { createRequire } from 'node:module'
+import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import {
   join,
@@ -27,7 +28,11 @@ const temporaryRootPath = await mkdtemp(
   join(tmpdir(), 'tylina-packaged-mcp-smoke-')
 )
 const mainFilePath = join(temporaryRootPath, 'main.typ')
+const alternateMainFilePath = join(temporaryRootPath, 'alternate.typ')
 const packaged = resolvePackagedRuntime({ repoRootPath })
+const control = await createPackagedMcpControl({
+  initialMainFile: 'main.typ'
+})
 const transport = new StdioClientTransport({
   command: packaged.executablePath,
   args: [join(
@@ -43,6 +48,9 @@ const transport = new StdioClientTransport({
     ELECTRON_RUN_AS_NODE: '1',
     TYLINA_MCP_WORKSPACE_ROOT: temporaryRootPath,
     TYLINA_MCP_MAIN_FILE: mainFilePath,
+    TYLINA_MCP_SKILLS_ROOT: join(packaged.resourcesPath, 'skills'),
+    TYLINA_MCP_CONTROL_ENDPOINT: control.endpoint,
+    TYLINA_MCP_CONTROL_TOKEN: control.token,
     TYLINA_MCP_SIDECAR_COMMAND: join(
       packaged.resourcesPath,
       'runtime',
@@ -71,6 +79,7 @@ try {
       '#pagebreak()\n\nSecond overview page.\n',
     'utf8'
   )
+  await writeFile(alternateMainFilePath, '= Alternate packaged MCP\n', 'utf8')
   await withTimeout(
     client.connect(transport),
     20_000,
@@ -108,6 +117,21 @@ try {
     overview,
     pageImage
   })
+  const switchedMain = await callStructuredTool('tylina_set_main_file', {
+    file: 'alternate.typ'
+  })
+  const currentWorkspace = await callStructuredTool('tylina_workspace_info')
+  if (
+    switchedMain?.valid !== true ||
+    switchedMain.previousMainFile !== 'main.typ' ||
+    switchedMain.mainFile !== 'alternate.typ' ||
+    currentWorkspace?.mainFile !== 'alternate.typ'
+  ) {
+    throw new Error(
+      'Unexpected packaged MCP main switch: ' +
+      JSON.stringify({ switchedMain, currentWorkspace })
+    )
+  }
 
   await client.close()
   if (pid !== null) {
@@ -124,6 +148,8 @@ try {
     render,
     overview,
     pageImage,
+    switchedMain,
+    currentWorkspace,
     processExited: pid === null ? null : true
   }, null, 2))
 } catch (error) {
@@ -133,6 +159,7 @@ try {
   throw error
 } finally {
   await client.close().catch(() => undefined)
+  await control.close()
   await removeTemporaryRoot(temporaryRootPath)
 }
 
@@ -145,14 +172,17 @@ async function callTool(name, args = {}) {
   return response
 }
 
-async function callStructuredTool(name) {
-  return (await callTool(name)).structuredContent
+async function callStructuredTool(name, args = {}) {
+  return (await callTool(name, args)).structuredContent
 }
 
 function assertToolNames(names) {
   const expected = [
     'tylina_workspace_info',
+    'tylina_set_main_file',
+    'tylina_export_document',
     'tylina_list_templates',
+    'tylina_read_skill_resource',
     'tylina_validate_document',
     'tylina_document_outline',
     'tylina_semantic_targets',
@@ -166,6 +196,82 @@ function assertToolNames(names) {
   ) {
     throw new Error(`Unexpected packaged MCP tools: ${JSON.stringify(names)}`)
   }
+}
+
+async function createPackagedMcpControl({ initialMainFile }) {
+  const token = 'packaged-mcp-smoke-token'
+  let currentMainFile = initialMainFile
+  const server = createServer(async (request, response) => {
+    try {
+      if (
+        request.method !== 'POST' ||
+        request.headers.authorization !== `Bearer ${token}`
+      ) {
+        writeControlResponse(response, 401, {
+          ok: false,
+          error: 'Unauthorized'
+        })
+        return
+      }
+      const body = []
+      for await (const chunk of request) body.push(Buffer.from(chunk))
+      const controlRequest = JSON.parse(Buffer.concat(body).toString('utf8'))
+      if (controlRequest.kind === 'get-current-main-file') {
+        writeControlResponse(response, 200, {
+          ok: true,
+          result: {
+            kind: 'get-current-main-file',
+            mainFile: currentMainFile
+          }
+        })
+        return
+      }
+      if (controlRequest.kind === 'set-main-file') {
+        const previousMainFile = currentMainFile
+        currentMainFile = controlRequest.mainFile
+        writeControlResponse(response, 200, {
+          ok: true,
+          result: {
+            kind: 'set-main-file',
+            previousMainFile,
+            mainFile: currentMainFile
+          }
+        })
+        return
+      }
+      writeControlResponse(response, 409, {
+        ok: false,
+        error: 'Export is not part of this packaged smoke'
+      })
+    } catch (error) {
+      writeControlResponse(response, 400, {
+        ok: false,
+        error: error instanceof Error ? error.message : String(error)
+      })
+    }
+  })
+  await new Promise((resolveListen, rejectListen) => {
+    server.once('error', rejectListen)
+    server.listen(0, '127.0.0.1', resolveListen)
+  })
+  const address = server.address()
+  if (!address || typeof address === 'string') {
+    throw new Error('Packaged MCP control address is unavailable')
+  }
+  return {
+    endpoint: `http://127.0.0.1:${address.port}/v1/control`,
+    token,
+    close: () => new Promise((resolveClose, rejectClose) => {
+      server.close((error) => error ? rejectClose(error) : resolveClose())
+    })
+  }
+}
+
+function writeControlResponse(response, status, value) {
+  response.writeHead(status, {
+    'content-type': 'application/json; charset=utf-8'
+  })
+  response.end(JSON.stringify(value))
 }
 
 function assertPackagedMcpResult({

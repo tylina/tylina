@@ -15,6 +15,10 @@ describe('Tylina MCP launch configuration', () => {
       rootPath: '/workspace',
       mainFilePath: '/workspace/paper.typ',
       skillsRootPath: '/Applications/Tylina.app/Contents/Resources/skills',
+      control: {
+        endpoint: 'http://127.0.0.1:39123/v1/control',
+        token: 'session-token'
+      },
       sidecar: {
         command:
           '/Applications/Tylina.app/Contents/Resources/runtime/tylina-tinymist',
@@ -34,7 +38,12 @@ describe('Tylina MCP launch configuration', () => {
         {
           name: 'TYLINA_MCP_SKILLS_ROOT',
           value: '/Applications/Tylina.app/Contents/Resources/skills'
-        }
+        },
+        {
+          name: 'TYLINA_MCP_CONTROL_ENDPOINT',
+          value: 'http://127.0.0.1:39123/v1/control'
+        },
+        { name: 'TYLINA_MCP_CONTROL_TOKEN', value: 'session-token' }
       ])
     })
   })

@@ -149,6 +149,9 @@ Add meaningful speaker notes to every logical slide when supported.
 4. Use `tylina_render_page` at readable PPI for every page. Check overflow, clipping,
    collisions, contrast, missing assets, raw source leakage, and accidental blanks.
 5. Revalidate after every correction. Report any unavailable verification explicitly.
+6. When the user requests a PDF, PNG, or SVG deliverable, call
+   `tylina_export_document` only after final validation and visual review. Keep the destination
+   inside the workspace, and set `overwrite: true` only when replacement is explicit.
 
 ## Existing Decks
 

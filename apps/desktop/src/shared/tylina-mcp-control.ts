@@ -1,0 +1,193 @@
+import {
+  isCanonicalVirtualWorkspaceRelativePath
+} from './virtual-workspace-path'
+
+export const TYLINA_MCP_CONTROL_CHANNELS = {
+  request: 'tylina:mcp-control:request',
+  response: 'tylina:mcp-control:response'
+} as const
+
+export const TYLINA_MCP_EXPORT_FORMATS = ['pdf', 'png', 'svg'] as const
+export type TylinaMcpExportFormat =
+  (typeof TYLINA_MCP_EXPORT_FORMATS)[number]
+
+interface TylinaMcpRendererRequestBase {
+  requestId: string
+  /** Renderer workspace identity, including virtual draft roots. */
+  workspaceIdentityPath: string
+}
+
+interface TylinaMcpRendererMainRequestBase extends TylinaMcpRendererRequestBase {
+  mainFileRelativePath: string
+}
+
+export type TylinaMcpRendererRequest =
+  | (TylinaMcpRendererRequestBase & {
+      kind: 'get-current-main-file'
+    })
+  | (TylinaMcpRendererMainRequestBase & {
+      kind: 'set-main-file'
+    })
+  | (TylinaMcpRendererMainRequestBase & {
+      kind: 'export-document'
+      format: TylinaMcpExportFormat
+      destinationPath: string
+      destinationRelativePath: string
+      overwrite: boolean
+      ppi: number
+    })
+
+export type TylinaMcpRendererResult =
+  | {
+      kind: 'get-current-main-file'
+      mainFile: string | null
+    }
+  | {
+      kind: 'set-main-file'
+      previousMainFile: string | null
+      mainFile: string
+    }
+  | {
+      kind: 'export-document'
+      format: TylinaMcpExportFormat
+      paths: string[]
+    }
+
+export interface TylinaMcpRendererResponse {
+  requestId: string
+  ok: boolean
+  result?: TylinaMcpRendererResult
+  error?: string
+}
+
+export function normalizeTylinaMcpRendererRequest(
+  value: unknown
+): TylinaMcpRendererRequest | null {
+  if (!value || typeof value !== 'object') return null
+  const candidate = value as Record<string, unknown>
+  const requestId = boundedString(candidate.requestId, 256)
+  const workspaceIdentityPath = boundedString(candidate.workspaceIdentityPath, 8_192)
+  if (!requestId || !workspaceIdentityPath) return null
+  const base = { requestId, workspaceIdentityPath }
+  if (candidate.kind === 'get-current-main-file') {
+    return { ...base, kind: 'get-current-main-file' }
+  }
+
+  const mainFileRelativePath = candidate.mainFileRelativePath
+  if (
+    typeof mainFileRelativePath !== 'string' ||
+    !isCanonicalVirtualWorkspaceRelativePath(mainFileRelativePath)
+  ) {
+    return null
+  }
+  const mainBase = { ...base, mainFileRelativePath }
+  if (candidate.kind === 'set-main-file') {
+    return { ...mainBase, kind: 'set-main-file' }
+  }
+
+  const destinationPath = boundedString(candidate.destinationPath, 8_192)
+  const destinationRelativePath = candidate.destinationRelativePath
+  if (
+    candidate.kind !== 'export-document' ||
+    !isExportFormat(candidate.format) ||
+    !destinationPath ||
+    typeof destinationRelativePath !== 'string' ||
+    !isCanonicalVirtualWorkspaceRelativePath(destinationRelativePath) ||
+    typeof candidate.overwrite !== 'boolean' ||
+    !isExportPpi(candidate.ppi)
+  ) {
+    return null
+  }
+  return {
+    ...mainBase,
+    kind: 'export-document',
+    format: candidate.format,
+    destinationPath,
+    destinationRelativePath,
+    overwrite: candidate.overwrite,
+    ppi: candidate.ppi
+  }
+}
+
+export function normalizeTylinaMcpRendererResponse(
+  value: unknown
+): TylinaMcpRendererResponse | null {
+  if (!value || typeof value !== 'object') return null
+  const candidate = value as Record<string, unknown>
+  const requestId = boundedString(candidate.requestId, 256)
+  if (!requestId || typeof candidate.ok !== 'boolean') return null
+  if (!candidate.ok) {
+    const error = boundedString(candidate.error, 8_192)
+    return error ? { requestId, ok: false, error } : null
+  }
+  const result = normalizeRendererResult(candidate.result)
+  return result ? { requestId, ok: true, result } : null
+}
+
+function normalizeRendererResult(value: unknown): TylinaMcpRendererResult | null {
+  if (!value || typeof value !== 'object') return null
+  const candidate = value as Record<string, unknown>
+  if (candidate.kind === 'get-current-main-file') {
+    const mainFile = canonicalRelativePathOrNull(candidate.mainFile)
+    return mainFile === undefined
+      ? null
+      : { kind: 'get-current-main-file', mainFile }
+  }
+  if (candidate.kind === 'set-main-file') {
+    const previousMainFile = canonicalRelativePathOrNull(candidate.previousMainFile)
+    const mainFile = candidate.mainFile
+    if (
+      previousMainFile === undefined ||
+      typeof mainFile !== 'string' ||
+      !isCanonicalVirtualWorkspaceRelativePath(mainFile)
+    ) {
+      return null
+    }
+    return { kind: 'set-main-file', previousMainFile, mainFile }
+  }
+  if (
+    candidate.kind !== 'export-document' ||
+    !isExportFormat(candidate.format) ||
+    !Array.isArray(candidate.paths) ||
+    candidate.paths.length === 0 ||
+    candidate.paths.length > 10_000 ||
+    candidate.paths.some((path) =>
+      typeof path !== 'string' ||
+      !isCanonicalVirtualWorkspaceRelativePath(path)
+    )
+  ) {
+    return null
+  }
+  return {
+    kind: 'export-document',
+    format: candidate.format,
+    paths: [...candidate.paths] as string[]
+  }
+}
+
+function canonicalRelativePathOrNull(value: unknown): string | null | undefined {
+  if (value === null) return null
+  return typeof value === 'string' && isCanonicalVirtualWorkspaceRelativePath(value)
+    ? value
+    : undefined
+}
+
+function isExportFormat(value: unknown): value is TylinaMcpExportFormat {
+  return typeof value === 'string' &&
+    TYLINA_MCP_EXPORT_FORMATS.some((format) => format === value)
+}
+
+function isExportPpi(value: unknown): value is number {
+  return typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= 36 &&
+    value <= 288
+}
+
+function boundedString(value: unknown, maximumLength: number): string | null {
+  return typeof value === 'string' &&
+    value.length > 0 &&
+    value.length <= maximumLength
+    ? value
+    : null
+}

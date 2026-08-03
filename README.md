@@ -67,6 +67,8 @@ The durable product and implementation constraints are documented in:
 - [Product design](docs/agents/product-design.md)
 - [Document editing model](docs/agents/document-editing-model.md)
 - [Architecture](docs/agents/architecture.md)
+- [AI-native Tylina](docs/agents/ai-native-tylina.md)
+- [Tylina MCP tools](docs/agents/mcp-tools.md)
 - [Roadmap](docs/agents/roadmap.md)
 - [Current tasks](docs/agents/todos.md)
 

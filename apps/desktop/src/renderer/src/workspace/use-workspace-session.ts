@@ -607,8 +607,8 @@ export function useWorkspaceSession({
     replaceEditorState(applied.state)
   }
 
-  function handleSwitchWorkspaceMainFile(filePath: string): void {
-    openWorkspaceSourceFile({
+  function handleSwitchWorkspaceMainFile(filePath: string): Promise<boolean> {
+    return openWorkspaceSourceFile({
       filePath,
       editorFileTarget: 'main',
       workspacePersistence,
@@ -630,13 +630,13 @@ export function useWorkspaceSession({
   function handleToggleWorkspaceMainFile(filePath: string): void {
     const browsingWorkspace = browsingWorkspaceRecordRef.current
     if (browsingWorkspace) {
-      handleSwitchWorkspaceMainFile(filePath)
+      void handleSwitchWorkspaceMainFile(filePath)
       return
     }
 
     const currentState = editorStateRef.current
     if (currentState.workspace.mainFilePath !== filePath) {
-      handleSwitchWorkspaceMainFile(filePath)
+      void handleSwitchWorkspaceMainFile(filePath)
       return
     }
 
@@ -662,7 +662,7 @@ export function useWorkspaceSession({
   }
 
   function handleOpenWorkspaceSourceFile(filePath: string): void {
-    openWorkspaceSourceFile({
+    void openWorkspaceSourceFile({
       filePath,
       workspacePersistence,
       browsingWorkspaceRef: browsingWorkspaceRecordRef,

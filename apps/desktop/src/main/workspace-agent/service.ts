@@ -117,6 +117,7 @@ export type CreateWorkspaceAgentRuntime = (
   options: {
     agentId: string
     cwd: string
+    workspaceIdentityPath: string
     mainFilePath: string | null
     callbacks: AcpRuntimeCallbacks
   }
@@ -358,6 +359,7 @@ export function createWorkspaceAgentService({
         nextRuntime = await createRuntime({
           agentId: session.descriptor.agentId,
           cwd: session.descriptor.cwd,
+          workspaceIdentityPath: session.descriptor.workspaceRootPath,
           mainFilePath: session.mainFilePath,
           callbacks: createSessionRuntimeCallbacks(() => session, generation)
         })
@@ -579,6 +581,7 @@ export function createWorkspaceAgentService({
     const runtime = await createRuntime({
       agentId,
       cwd,
+      workspaceIdentityPath: requestedPath,
       mainFilePath,
       callbacks: createSessionRuntimeCallbacks(
         () => session,

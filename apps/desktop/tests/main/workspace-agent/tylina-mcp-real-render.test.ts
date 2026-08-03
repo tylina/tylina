@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 
 import {
   createDocumentIntelligenceService
@@ -60,6 +60,50 @@ test('reads compiled semantic targets from a materialized included source', asyn
     expect(result.targets.every(
       (target) => target.location.file === 'chapter.typ'
     )).toBe(true)
+  } finally {
+    service.dispose()
+    await rm(rootPath, { recursive: true, force: true })
+  }
+}, 60_000)
+
+test('compiles a candidate before asking Tylina to change the main file', async () => {
+  const rootPath = await mkdtemp(join(tmpdir(), 'tylina-mcp-real-main-'))
+  const mainFilePath = join(rootPath, 'main.typ')
+  await writeFile(mainFilePath, '= Main\n', 'utf8')
+  await writeFile(join(rootPath, 'slides.typ'), '= Slides\n', 'utf8')
+  await writeFile(join(rootPath, 'broken.typ'), '#unknown-function(', 'utf8')
+  const setMainFile = vi.fn(async () => ({
+    kind: 'set-main-file' as const,
+    previousMainFile: 'main.typ',
+    mainFile: 'slides.typ'
+  }))
+  const service = createTylinaMcpToolService({
+    rootPath,
+    mainFilePath,
+    appControl: {
+      getCurrentMainFile: vi.fn(async () => ({
+        kind: 'get-current-main-file' as const,
+        mainFile: 'main.typ'
+      })),
+      setMainFile,
+      exportDocument: vi.fn()
+    },
+    intelligence: createDocumentIntelligenceService({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+  })
+
+  try {
+    await expect(service.setMainFile({ file: 'slides.typ' })).resolves.toEqual({
+      valid: true,
+      previousMainFile: 'main.typ',
+      mainFile: 'slides.typ'
+    })
+    await expect(service.setMainFile({ file: 'broken.typ' }))
+      .rejects.toThrow()
+    expect(setMainFile).toHaveBeenCalledOnce()
   } finally {
     service.dispose()
     await rm(rootPath, { recursive: true, force: true })

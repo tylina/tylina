@@ -43,6 +43,7 @@ export interface WorkspaceAgentMcpService {
   ): Promise<WorkspaceAgentMcpConnectionTestResult>
   createSessionServers(options: {
     cwd: string
+    workspaceIdentityPath: string
     mainFilePath: string | null
   }): Promise<McpServer[]>
 }
@@ -59,8 +60,9 @@ export function createWorkspaceAgentMcpService({
   configuredServerStore: ConfiguredMcpServerStore
   createBuiltInServer(options: {
     cwd: string
+    workspaceIdentityPath: string
     mainFilePath: string | null
-  }): McpServerStdio
+  }): McpServerStdio | Promise<McpServerStdio>
   resolveExecutable(command: string): Promise<string | null>
   clientVersion: string
   testCwd: string
@@ -130,10 +132,10 @@ export function createWorkspaceAgentMcpService({
       })
     },
 
-    async createSessionServers({ cwd, mainFilePath }) {
+    async createSessionServers({ cwd, workspaceIdentityPath, mainFilePath }) {
       const { resolved } = await resolveDefinitions()
       return [
-        createBuiltInServer({ cwd, mainFilePath }),
+        await createBuiltInServer({ cwd, workspaceIdentityPath, mainFilePath }),
         ...resolved
           .filter(({ definition }) => definition.enabled)
           .map(({ definition, executablePath }): McpServerStdio => ({

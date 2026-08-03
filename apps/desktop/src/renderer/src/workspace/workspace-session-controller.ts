@@ -30,7 +30,7 @@ export interface WorkspaceSessionController {
   handleOpenRecentEntry(entry: PersistedRecentEntry): void
   handleDeleteRecentEntry(entry: WorkspaceSidebarRecentEntry): void
   handleRenameRecentEntry(entry: WorkspaceSidebarRecentEntry, name: string): void
-  handleSwitchWorkspaceMainFile(filePath: string): void
+  handleSwitchWorkspaceMainFile(filePath: string): Promise<boolean>
   handleToggleWorkspaceMainFile(filePath: string): void
   handleOpenWorkspaceSourceFile(filePath: string): void
   handleToggleDocumentFileInvisible(filePath: string): void

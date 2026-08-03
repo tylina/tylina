@@ -70,6 +70,7 @@ describe('workspace Agent MCP service', () => {
 
     const servers = await service.createSessionServers({
       cwd: '/workspace',
+      workspaceIdentityPath: '/drafts/paper',
       mainFilePath: '/workspace/main.typ'
     })
     expect(servers).toEqual([
@@ -123,6 +124,7 @@ describe('workspace Agent MCP service', () => {
     })
     await expect(service.createSessionServers({
       cwd: '/workspace',
+      workspaceIdentityPath: '/workspace',
       mainFilePath: null
     })).resolves.toHaveLength(1)
     await expect(service.testServerConnection({

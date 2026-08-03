@@ -90,6 +90,7 @@ import { EditorInteractionShell } from './workspace/editor-interaction-shell'
 import { createSelectedVisualStructure } from './document/selected-visual-structure'
 import { useWorkspaceAgentSelectionBridge } from './workspace-agent/selection-context'
 import { useWorkspaceAgentAppContext } from './workspace-agent/use-app-context'
+import { useWorkspaceAgentMcpControl } from './workspace-agent/use-mcp-control'
 import { AppSettingsSurface } from './settings/surface'
 import { createAppHostServices } from './app/host-services'
 import { createAppWorkspaceSidebarTooling } from './app/workspace-sidebar-tooling'
@@ -462,6 +463,20 @@ export function App({ initialEditorState, editorSourceRuntime }: { initialEditor
     session: sourceEditorLanguageServiceSession,
     workspace: editorState.workspace,
     canExport: !isBrowsingWorkspaceWithoutMain && editorState.preview.kind === 'typst'
+  })
+  useWorkspaceAgentMcpControl({
+    api: workspaceAgent,
+    activeWorkspace: {
+      rootPath: browsingWorkspaceRecord?.rootPath ?? editorState.workspace.rootPath,
+      mainFilePath:
+        browsingWorkspaceRecord
+          ? browsingWorkspaceRecord.mainFilePath
+          : editorState.workspace.mainFilePath
+    },
+    editorStateRef,
+    switchMainFile: handleSwitchWorkspaceMainFile,
+    exportApi,
+    languageServiceSession: sourceEditorLanguageServiceSession
   })
   const hasTransientPresenterEditor = useCallback(() => {
     const repository = editorSourceRuntimeRef.current!.repository

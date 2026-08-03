@@ -260,6 +260,15 @@ visual workflow 再按 summary、overview、目标页 PNG 的顺序复核，
 Package Skill 优先读取工作区现有 import、精确版本与约定；
 没有现有依赖时才查当前官方资料，不能静默升级或把参考 Skill 的固定版本写成产品契约。
 
+每个内置 MCP process 获得独立的高熵 token 与随机 `127.0.0.1` control endpoint。
+Main 保存 physical workspace root 与 renderer workspace identity；
+Draft 的 storage path 不作为 workspace identity 发送给 renderer。
+Live main query 与 main switch 只通过 typed IPC 发给当前 editor window，
+并校验 response sender、request id、canonical relative path 与 realpath ownership。
+切换 main 前由 MCP sidecar 真实编译候选文件，renderer 再复用既有 workspace session transaction。
+MCP export 复用既有 Tinymist export 与 main-process file writer；
+destination 必须位于该 session workspace，已有输出只有显式 overwrite 才能替换。
+
 `usage_update` 是当前 session 的 context window 与可选累计费用状态。
 Main 只接受有限、非负的安全整数 token count，并把有效 ISO currency 与 finite cost 投影为 typed state；
 无效更新被忽略，协议 metadata 不跨 renderer boundary。

@@ -18,10 +18,14 @@ import {
   createTylinaMcpSkillResourceReader
 } from './workspace-agent/tylina-mcp-skills'
 import {
+  TYLINA_MCP_CONTROL_ENV,
+  createTylinaMcpAppControlClient
+} from './workspace-agent/tylina-mcp-app-control'
+import {
   installStdioServerLifecycle
 } from './workspace-agent/stdio-lifecycle'
 
-const SERVER_VERSION = '0.4.0'
+const SERVER_VERSION = '0.5.0'
 const activeTools = new Set<TylinaMcpToolService>()
 
 const handle = serveStdio(() => {
@@ -69,16 +73,42 @@ function createToolServiceFromEnvironment(
     true
   )
   const configuredSidecar = readSidecarOptions(env)
+  const controlEndpoint = readLoopbackControlEndpoint(env)
+  const controlToken = readEnvironmentText(env, TYLINA_MCP_CONTROL_ENV.token)
   return createTylinaMcpToolService({
     rootPath: rootPath as string,
     mainFilePath,
     readSkillResource: createTylinaMcpSkillResourceReader({
       skillsRootPath: skillsRootPath as string
     }),
+    appControl: createTylinaMcpAppControlClient({
+      endpoint: controlEndpoint,
+      token: controlToken
+    }),
     intelligence: createDocumentIntelligenceService(
       configuredSidecar ?? createDefaultSidecarProcessOptions(rootPath as string)
     )
   })
+}
+
+function readLoopbackControlEndpoint(env: NodeJS.ProcessEnv): string {
+  const value = readEnvironmentText(env, TYLINA_MCP_CONTROL_ENV.endpoint)
+  const endpoint = new URL(value)
+  if (
+    endpoint.protocol !== 'http:' ||
+    endpoint.hostname !== '127.0.0.1' ||
+    endpoint.username ||
+    endpoint.password
+  ) {
+    throw new Error(`Invalid ${TYLINA_MCP_CONTROL_ENV.endpoint}`)
+  }
+  return endpoint.toString()
+}
+
+function readEnvironmentText(env: NodeJS.ProcessEnv, name: string): string {
+  const value = env[name]?.trim()
+  if (!value || value.length > 8_192) throw new Error(`Missing ${name}`)
+  return value
 }
 
 function readSidecarOptions(

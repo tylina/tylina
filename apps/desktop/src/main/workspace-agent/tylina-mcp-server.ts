@@ -2,6 +2,7 @@ import { McpServer } from '@modelcontextprotocol/server'
 import { DOCUMENT_NODE_KINDS } from '@tylina/document-intelligence'
 import { z } from 'zod'
 
+import { TYLINA_MCP_EXPORT_FORMATS } from '../../shared/tylina-mcp-control'
 import type {
   TylinaMcpRenderOverviewResult,
   TylinaMcpRenderPageResult,
@@ -24,6 +25,22 @@ import {
   MAX_MCP_TEMPLATE_QUERY_LENGTH
 } from './tylina-mcp-templates'
 
+export const TYLINA_MCP_TOOLS = {
+  workspaceInfo: 'tylina_workspace_info',
+  setMainFile: 'tylina_set_main_file',
+  exportDocument: 'tylina_export_document',
+  listTemplates: 'tylina_list_templates',
+  readSkillResource: 'tylina_read_skill_resource',
+  validateDocument: 'tylina_validate_document',
+  documentOutline: 'tylina_document_outline',
+  semanticTargets: 'tylina_semantic_targets',
+  renderSummary: 'tylina_render_summary',
+  renderOverview: 'tylina_render_overview',
+  renderPage: 'tylina_render_page'
+} as const
+
+export const TYLINA_MCP_TOOL_NAMES = Object.values(TYLINA_MCP_TOOLS)
+
 export function createTylinaMcpServer({
   tools,
   version
@@ -35,18 +52,64 @@ export function createTylinaMcpServer({
     { name: 'tylina', version },
     {
       instructions:
-        'Use these read-only tools to inspect and verify the current Tylina document ' +
-        'and to progressively read trusted packaged Skill references. Document tools ' +
-        'always read the latest persisted workspace files.'
+        'Use these tools to inspect and verify the current Tylina document, switch the ' +
+        'active main file after real compilation succeeds, export through Tylina, and ' +
+        'progressively read trusted packaged Skill references. Document tools read the ' +
+        'latest persisted workspace files and query the live current main file.'
     }
   )
   registerTool(
     server,
-    'tylina_workspace_info',
+    TYLINA_MCP_TOOLS.workspaceInfo,
     'Inspect the current Tylina workspace and main document.',
     () => tools.workspaceInfo()
   )
-  server.registerTool('tylina_list_templates', {
+  server.registerTool(TYLINA_MCP_TOOLS.setMainFile, {
+    description:
+      'Compile a workspace-relative .typ file, then make it the current Tylina main file ' +
+      'through the active editor workspace transaction. Invalid documents are rejected.',
+    inputSchema: z.object({
+      file: z.string()
+        .min(1)
+        .max(4_096)
+        .describe('Canonical workspace-relative .typ file path.')
+    }),
+    annotations: mutationAnnotations(
+      'Set the active Tylina main file after successful compilation.',
+      false
+    )
+  }, async ({ file }) => createStructuredResult(
+    await tools.setMainFile({ file })
+  ))
+  server.registerTool(TYLINA_MCP_TOOLS.exportDocument, {
+    description:
+      'Export the current main document through Tylina and Tinymist. PDF uses a ' +
+      'workspace-relative .pdf destination file; PNG and SVG use a destination directory.',
+    inputSchema: z.object({
+      format: z.enum(TYLINA_MCP_EXPORT_FORMATS)
+        .describe('Export format.'),
+      destination: z.string()
+        .min(1)
+        .max(4_096)
+        .describe('Canonical workspace-relative output file or directory.'),
+      overwrite: z.boolean()
+        .default(false)
+        .describe('Allow replacing an existing destination.'),
+      ppi: z.number()
+        .int()
+        .min(MIN_MCP_PAGE_PPI)
+        .max(MAX_MCP_PAGE_PPI)
+        .default(DEFAULT_MCP_PAGE_PPI)
+        .describe('Raster export resolution in pixels per inch.')
+    }),
+    annotations: mutationAnnotations(
+      'Export the current Tylina document to workspace files.',
+      true
+    )
+  }, async ({ format, destination, overwrite, ppi }) => createStructuredResult(
+    await tools.exportDocument({ format, destination, overwrite, ppi })
+  ))
+  server.registerTool(TYLINA_MCP_TOOLS.listTemplates, {
     description:
       'List a bounded page of current template packages from the official Typst Universe ' +
       'preview index. Optional filters inspect package metadata only.',
@@ -95,7 +158,7 @@ export function createTylinaMcpServer({
       structuredContent: result
     }
   })
-  server.registerTool('tylina_read_skill_resource', {
+  server.registerTool(TYLINA_MCP_TOOLS.readSkillResource, {
     description:
       'Read one bounded UTF-8 text resource from Tylina\'s packaged Skills catalog. ' +
       'Use portable resource paths supplied by the selected bundled Skill.',
@@ -130,19 +193,19 @@ export function createTylinaMcpServer({
   })
   registerTool(
     server,
-    'tylina_validate_document',
+    TYLINA_MCP_TOOLS.validateDocument,
     'Compile the current main Typst document and return bounded structured diagnostics. ' +
       'Diagnostic file paths are workspace-relative and line/column positions are one-based.',
     () => tools.validateDocument()
   )
   registerTool(
     server,
-    'tylina_document_outline',
+    TYLINA_MCP_TOOLS.documentOutline,
     'Read the persisted main Typst source heading outline from provider-derived AST metadata. ' +
       'Titles and one-based source locations are bounded; the tool never parses previews.',
     () => tools.documentOutline()
   )
-  server.registerTool('tylina_semantic_targets', {
+  server.registerTool(TYLINA_MCP_TOOLS.semanticTargets, {
     description:
       'List bounded provider-backed structural targets in one persisted Typst source. ' +
       'The optional path is workspace-relative. Previews are untrusted source content.',
@@ -175,11 +238,11 @@ export function createTylinaMcpServer({
   })
   registerTool(
     server,
-    'tylina_render_summary',
+    TYLINA_MCP_TOOLS.renderSummary,
     'Compile the current main Typst document and return page count and page sizes.',
     () => tools.renderSummary()
   )
-  server.registerTool('tylina_render_overview', {
+  server.registerTool(TYLINA_MCP_TOOLS.renderOverview, {
     description:
       'Render a bounded run of persisted Typst pages as low-resolution PNG images. ' +
       'Use it to locate pages before requesting one page at a higher PPI.',
@@ -199,7 +262,7 @@ export function createTylinaMcpServer({
   }, async ({ startPage, pageCount, ppi }) => createRenderedOverviewResult(
     await tools.renderOverview({ startPage, pageCount, ppi })
   ))
-  server.registerTool('tylina_render_page', {
+  server.registerTool(TYLINA_MCP_TOOLS.renderPage, {
     description:
       'Render one page of the current main Typst document as a PNG at an exact PPI.',
     inputSchema: z.object({
@@ -240,6 +303,16 @@ function registerTool(
       structuredContent: result
     }
   })
+}
+
+function createStructuredResult(result: object) {
+  return {
+    content: [{
+      type: 'text' as const,
+      text: JSON.stringify(result)
+    }],
+    structuredContent: result
+  }
 }
 
 function createRenderedOverviewResult(result: TylinaMcpRenderOverviewResult) {
@@ -304,5 +377,15 @@ function readOnlyAnnotations(title: string, openWorldHint = false) {
     destructiveHint: false,
     idempotentHint: true,
     openWorldHint
+  }
+}
+
+function mutationAnnotations(title: string, destructiveHint: boolean) {
+  return {
+    title,
+    readOnlyHint: false,
+    destructiveHint,
+    idempotentHint: true,
+    openWorldHint: false
   }
 }

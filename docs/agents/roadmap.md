@@ -28,7 +28,7 @@ Tylina 要成为“Typst 版本的 Typora”: 用户主要编辑排版后的文�
 - Source/Lens 已接真实 Tinymist LSP、TextMate syntax 与 semantic tokens；
 - Draft、recent、workspace file tree、main/active file、Template Gallery 与第一版持久化已经存在；
 - 快速 PDF 与 Tinymist-backed Export Tool 已接入，Draft 使用真实持久化路径导出；
-- 独立 Agent/Terminal dock、ACP sessions、Settings、内置 Skills、只读 Tylina MCP
+- 独立 Agent/Terminal dock、ACP sessions、Settings、内置 Skills、Tylina MCP
   workspace/结构化 diagnostics/provider-backed outline 与 targets/官方 templates 列表/
   metadata-only page summary/有界 overview/单页 PNG、
   可组合 Typst core/validation/视觉复核 workflow、按需领域 references、创作与审阅入口、

@@ -36,7 +36,7 @@ describe('workspace source file opening', () => {
     const setBrowsingWorkspace = vi.fn()
     const editorState = createInitialEditorState()
 
-    openWorkspaceSourceFile({
+    await expect(openWorkspaceSourceFile({
       filePath,
       workspacePersistence: {
         readWorkspaceTextFile
@@ -49,9 +49,9 @@ describe('workspace source file opening', () => {
       diskWorkspaceRef: { current: baseline },
       requestGenerationRef: { current: 0 },
       onBrowsingWorkspaceFileOpened
-    })
+    })).resolves.toBe(true)
 
-    await vi.waitFor(() => expect(onBrowsingWorkspaceFileOpened).toHaveBeenCalledOnce())
+    expect(onBrowsingWorkspaceFileOpened).toHaveBeenCalledOnce()
     expect(readWorkspaceTextFile).toHaveBeenCalledWith({ rootPath, path: filePath })
     expect(onBrowsingWorkspaceFileOpened).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -80,7 +80,7 @@ describe('workspace source file opening', () => {
     })
     const replaceEditorState = vi.fn()
 
-    openWorkspaceSourceFile({
+    await expect(openWorkspaceSourceFile({
       filePath,
       editorFileTarget: 'main',
       workspacePersistence: {
@@ -93,9 +93,9 @@ describe('workspace source file opening', () => {
       replaceEditorState,
       diskWorkspaceRef: { current: null },
       requestGenerationRef: { current: 0 }
-    })
+    })).resolves.toBe(true)
 
-    await vi.waitFor(() => expect(replaceEditorState).toHaveBeenCalledOnce())
+    expect(replaceEditorState).toHaveBeenCalledOnce()
     expect(replaceEditorState).toHaveBeenCalledWith(expect.objectContaining({
       activeSourceFilePath: filePath,
       workspace: expect.objectContaining({

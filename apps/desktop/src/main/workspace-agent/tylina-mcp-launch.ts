@@ -10,6 +10,10 @@ import {
 import type {
   SidecarProcessOptions
 } from '../document-intelligence/service'
+import {
+  TYLINA_MCP_CONTROL_ENV,
+  type TylinaMcpAppControlSession
+} from './tylina-mcp-app-control'
 
 const TYLINA_MCP_NAME = 'Tylina'
 type WorkspacePathImplementation = Pick<
@@ -24,6 +28,7 @@ export interface TylinaMcpLaunchOptions {
   mainFilePath: string | null
   skillsRootPath: string
   sidecar: SidecarProcessOptions
+  control: TylinaMcpAppControlSession
 }
 
 export function createTylinaMcpServerDefinition({
@@ -32,7 +37,8 @@ export function createTylinaMcpServerDefinition({
   rootPath,
   mainFilePath,
   skillsRootPath,
-  sidecar
+  sidecar,
+  control
 }: TylinaMcpLaunchOptions): McpServerStdio {
   return {
     name: TYLINA_MCP_NAME,
@@ -45,6 +51,8 @@ export function createTylinaMcpServerDefinition({
         ? [{ name: 'TYLINA_MCP_MAIN_FILE', value: mainFilePath }]
         : []),
       { name: 'TYLINA_MCP_SKILLS_ROOT', value: skillsRootPath },
+      { name: TYLINA_MCP_CONTROL_ENV.endpoint, value: control.endpoint },
+      { name: TYLINA_MCP_CONTROL_ENV.token, value: control.token },
       { name: 'TYLINA_MCP_SIDECAR_COMMAND', value: sidecar.command },
       {
         name: 'TYLINA_MCP_SIDECAR_ARGS',

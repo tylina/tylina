@@ -1,14 +1,11 @@
-import { createHash, randomUUID } from 'node:crypto'
-import { readdir, readFile, stat } from 'node:fs/promises'
-import { extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { createHash } from 'node:crypto'
+import { extname } from 'node:path'
 
 import {
   DOCUMENT_NODE_KINDS,
-  createWorkspaceState,
   type DocumentNode,
   type DocumentNodeKind,
-  type WorkspaceDiagnostic,
-  type WorkspaceState
+  type WorkspaceDiagnostic
 } from '@tylina/document-intelligence'
 
 import type {
@@ -25,8 +22,19 @@ import {
   type ReadTylinaMcpSkillResource,
   type TylinaMcpSkillResourceResult
 } from './tylina-mcp-skills'
+import type {
+  TylinaMcpAppControlClient
+} from './tylina-mcp-app-control'
+import type {
+  TylinaMcpExportFormat
+} from '../../shared/tylina-mcp-control'
+import {
+  createTylinaMcpDisplayRelativePath,
+  loadTylinaMcpWorkspaceSnapshot,
+  resolveTylinaMcpSourceFilePath,
+  resolveTylinaMcpWorkspaceRelativePath
+} from './tylina-mcp-workspace-snapshot'
 
-const MAX_WORKSPACE_FILES = 20_000
 const MAX_ERROR_LENGTH = 8_192
 const MAX_MCP_DIAGNOSTICS = 100
 const MAX_MCP_DIAGNOSTIC_MESSAGE_LENGTH = 4_096
@@ -36,7 +44,6 @@ const MAX_MCP_OUTLINE_HEADINGS = 256
 const MAX_MCP_OUTLINE_TITLE_LENGTH = 256
 const MAX_MCP_SEMANTIC_TARGETS = 256
 const MAX_MCP_SEMANTIC_TARGET_PREVIEW_LENGTH = 256
-const MAX_MCP_SOURCE_FILE_LENGTH = 4_096
 export const DEFAULT_MCP_SEMANTIC_TARGET_KINDS = [
   'heading',
   'bulletItem',
@@ -68,6 +75,18 @@ export interface TylinaMcpWorkspaceInfo {
   mainFileAvailable: boolean
   sourceFileCount: number
   resourceFileCount: number
+}
+
+export interface TylinaMcpSetMainFileResult {
+  valid: true
+  previousMainFile: string | null
+  mainFile: string
+}
+
+export interface TylinaMcpExportDocumentResult {
+  format: TylinaMcpExportFormat
+  mainFile: string
+  paths: string[]
 }
 
 export interface TylinaMcpValidationResult {
@@ -213,6 +232,13 @@ export type TylinaMcpRenderOverviewResult =
 
 export interface TylinaMcpToolService {
   workspaceInfo(): Promise<TylinaMcpWorkspaceInfo>
+  setMainFile(request: { file: string }): Promise<TylinaMcpSetMainFileResult>
+  exportDocument(request: {
+    format: TylinaMcpExportFormat
+    destination: string
+    overwrite: boolean
+    ppi: number
+  }): Promise<TylinaMcpExportDocumentResult>
   validateDocument(): Promise<TylinaMcpValidationResult>
   documentOutline(): Promise<TylinaMcpDocumentOutlineResult>
   semanticTargets(request: {
@@ -238,13 +264,15 @@ export function createTylinaMcpToolService({
   mainFilePath,
   intelligence,
   loadTemplateCatalog,
-  readSkillResource
+  readSkillResource,
+  appControl
 }: {
   rootPath: string
   mainFilePath: string | null
   intelligence: DocumentIntelligenceService
   loadTemplateCatalog?: LoadTemplateCatalog
   readSkillResource?: ReadTylinaMcpSkillResource
+  appControl?: TylinaMcpAppControlClient
 }): TylinaMcpToolService {
   const cachedTemplateCatalog = createCachedTemplateCatalogLoader({
     ...(loadTemplateCatalog ? { loadCatalog: loadTemplateCatalog } : {})
@@ -254,12 +282,23 @@ export function createTylinaMcpToolService({
     path,
     error: 'Packaged Skill resources are unavailable'
   }))
+  let selectedMainFilePath = mainFilePath
+  const readCurrentMainFilePath = async (): Promise<string | null> => {
+    if (!appControl) return selectedMainFilePath
+    const current = await appControl.getCurrentMainFile()
+    selectedMainFilePath = current.mainFile
+      ? resolveTylinaMcpWorkspaceRelativePath(rootPath, current.mainFile)
+      : null
+    return selectedMainFilePath
+  }
+  const loadCurrentSnapshot = async () => loadTylinaMcpWorkspaceSnapshot({
+    rootPath,
+    mainFilePath: await readCurrentMainFilePath(),
+    sha256
+  })
   return {
     async workspaceInfo() {
-      const snapshot = await loadWorkspaceSnapshot({
-        rootPath,
-        mainFilePath
-      })
+      const snapshot = await loadCurrentSnapshot()
       return {
         root: rootPath,
         mainFile: snapshot.mainFileRelativePath,
@@ -267,6 +306,69 @@ export function createTylinaMcpToolService({
         sourceFileCount: snapshot.sourceFileCount,
         resourceFileCount: snapshot.resourceFileCount
       }
+    },
+
+    async setMainFile({ file }) {
+      if (!appControl) {
+        throw new Error('Tylina app control is unavailable')
+      }
+      const candidateMainFilePath = resolveTylinaMcpWorkspaceRelativePath(
+        rootPath,
+        file
+      )
+      if (extname(candidateMainFilePath).toLocaleLowerCase() !== '.typ') {
+        throw new Error('Tylina main file must be a .typ file')
+      }
+      const snapshot = await loadTylinaMcpWorkspaceSnapshot({
+        rootPath,
+        mainFilePath: candidateMainFilePath,
+        sha256
+      })
+      if (!snapshot.workspace || !snapshot.mainFileRelativePath) {
+        throw new Error('The requested main Typst file is not available')
+      }
+      const validation = await intelligence.validateWorkspace({
+        workspace: snapshot.workspace
+      })
+      if (!validation.valid) {
+        const firstDiagnostic = validation.diagnostics?.[0]?.message
+        throw new Error(boundedText(
+          firstDiagnostic || validation.error ||
+            'The requested main Typst file does not compile',
+          MAX_ERROR_LENGTH
+        ))
+      }
+      const result = await appControl.setMainFile({
+        mainFile: snapshot.mainFileRelativePath
+      })
+      selectedMainFilePath = resolveTylinaMcpWorkspaceRelativePath(
+        rootPath,
+        result.mainFile
+      )
+      return {
+        valid: true,
+        previousMainFile: result.previousMainFile,
+        mainFile: result.mainFile
+      }
+    },
+
+    async exportDocument(request) {
+      if (!appControl) {
+        throw new Error('Tylina app control is unavailable')
+      }
+      const currentMainFilePath = await readCurrentMainFilePath()
+      if (!currentMainFilePath) {
+        throw new Error('This workspace does not have a main Typst file.')
+      }
+      const mainFile = createTylinaMcpDisplayRelativePath(
+        rootPath,
+        currentMainFilePath
+      )
+      const result = await appControl.exportDocument({
+        mainFile,
+        ...request
+      })
+      return { format: result.format, mainFile, paths: result.paths }
     },
 
     listTemplates(request) {
@@ -281,10 +383,7 @@ export function createTylinaMcpToolService({
     },
 
     async validateDocument() {
-      const snapshot = await loadWorkspaceSnapshot({
-        rootPath,
-        mainFilePath
-      })
+      const snapshot = await loadCurrentSnapshot()
       if (!snapshot.workspace) {
         return missingMainResult(snapshot.mainFileRelativePath)
       }
@@ -328,22 +427,24 @@ export function createTylinaMcpToolService({
     },
 
     async documentOutline() {
-      const snapshot = await loadWorkspaceSnapshot({
+      const currentMainFilePath = await readCurrentMainFilePath()
+      const snapshot = await loadTylinaMcpWorkspaceSnapshot({
         rootPath,
-        mainFilePath
+        mainFilePath: currentMainFilePath,
+        sha256
       })
       if (
         !snapshot.workspace ||
         !snapshot.mainFileRelativePath ||
         !snapshot.mainFileSha256 ||
-        !mainFilePath
+        !currentMainFilePath
       ) {
         return missingMainResult(snapshot.mainFileRelativePath)
       }
       try {
         const nodes = await intelligence.documentNodes({
           workspace: snapshot.workspace,
-          filePath: mainFilePath
+          filePath: currentMainFilePath
         })
         const { headingCount, headings } = createMcpOutlineHeadings(
           rootPath,
@@ -370,19 +471,21 @@ export function createTylinaMcpToolService({
     },
 
     async semanticTargets({ file, kinds }) {
-      const mainFileRelativePath = mainFilePath
-        ? createDisplayRelativePath(rootPath, mainFilePath)
+      const currentMainFilePath = await readCurrentMainFilePath()
+      const mainFileRelativePath = currentMainFilePath
+        ? createTylinaMcpDisplayRelativePath(rootPath, currentMainFilePath)
         : null
       try {
-        const sourceFilePath = resolveMcpSourceFilePath({
+        const sourceFilePath = resolveTylinaMcpSourceFilePath({
           rootPath,
-          mainFilePath,
+          mainFilePath: currentMainFilePath,
           file
         })
-        const snapshot = await loadWorkspaceSnapshot({
+        const snapshot = await loadTylinaMcpWorkspaceSnapshot({
           rootPath,
-          mainFilePath,
-          materializedSourceFilePath: sourceFilePath
+          mainFilePath: currentMainFilePath,
+          materializedSourceFilePath: sourceFilePath,
+          sha256
         })
         if (
           !snapshot.workspace ||
@@ -410,7 +513,7 @@ export function createTylinaMcpToolService({
           valid: true,
           mainFile: snapshot.mainFileRelativePath,
           mainFileSha256: snapshot.mainFileSha256,
-          sourceFile: createDisplayRelativePath(rootPath, sourceFilePath),
+          sourceFile: createTylinaMcpDisplayRelativePath(rootPath, sourceFilePath),
           sourceFileSha256: sha256(source),
           scope: 'source-file',
           targetCount,
@@ -429,10 +532,7 @@ export function createTylinaMcpToolService({
     },
 
     async renderSummary() {
-      const snapshot = await loadWorkspaceSnapshot({
-        rootPath,
-        mainFilePath
-      })
+      const snapshot = await loadCurrentSnapshot()
       if (!snapshot.workspace) {
         return missingMainResult(snapshot.mainFileRelativePath)
       }
@@ -461,10 +561,7 @@ export function createTylinaMcpToolService({
 
     async renderOverview({ startPage, pageCount, ppi }) {
       requireOverviewRequest({ startPage, pageCount, ppi })
-      const snapshot = await loadWorkspaceSnapshot({
-        rootPath,
-        mainFilePath
-      })
+      const snapshot = await loadCurrentSnapshot()
       if (
         !snapshot.workspace ||
         !snapshot.mainFileRelativePath ||
@@ -522,10 +619,7 @@ export function createTylinaMcpToolService({
 
     async renderPage({ page, ppi }) {
       requirePageRequest({ page, ppi })
-      const snapshot = await loadWorkspaceSnapshot({
-        rootPath,
-        mainFilePath
-      })
+      const snapshot = await loadCurrentSnapshot()
       if (
         !snapshot.workspace ||
         !snapshot.mainFileRelativePath ||
@@ -573,149 +667,55 @@ export function createTylinaMcpToolService({
   }
 }
 
-interface WorkspaceSnapshot {
-  workspace: WorkspaceState | null
-  mainFileRelativePath: string | null
-  mainFileSha256: string | null
-  sourceFileCount: number
-  resourceFileCount: number
-}
-
-async function loadWorkspaceSnapshot({
-  rootPath,
-  mainFilePath,
-  materializedSourceFilePath = mainFilePath
-}: {
-  rootPath: string
-  mainFilePath: string | null
-  materializedSourceFilePath?: string | null
-}): Promise<WorkspaceSnapshot> {
-  const filePaths = await collectWorkspaceFilePaths(rootPath)
-  const sourceFileCount = filePaths.filter(
-    (path) => extname(path).toLocaleLowerCase() === '.typ'
-  ).length
-  const mainFileRelativePath = mainFilePath
-    ? createDisplayRelativePath(rootPath, mainFilePath)
-    : null
-  if (!mainFilePath) {
-    return {
-      workspace: null,
-      mainFileRelativePath,
-      mainFileSha256: null,
-      sourceFileCount,
-      resourceFileCount: filePaths.length - sourceFileCount
-    }
-  }
-  const mainFileAvailable = filePaths.includes(mainFilePath)
-  if (!mainFileAvailable) {
-    return {
-      workspace: null,
-      mainFileRelativePath,
-      mainFileSha256: null,
-      sourceFileCount,
-      resourceFileCount: filePaths.length - sourceFileCount
-    }
-  }
-  if (
-    materializedSourceFilePath &&
-    (
-      extname(materializedSourceFilePath).toLocaleLowerCase() !== '.typ' ||
-      !filePaths.includes(materializedSourceFilePath)
-    )
-  ) {
-    throw new Error('The requested Typst source is not a workspace file')
-  }
-  const sourcePaths = [...new Set([
-    mainFilePath,
-    ...(materializedSourceFilePath ? [materializedSourceFilePath] : [])
-  ])]
-  const sourceEntries = await Promise.all(sourcePaths.map(async (path) => [
-    path,
-    await readFile(path, 'utf8')
-  ] as const))
-  const files = Object.fromEntries(sourceEntries)
-  const mainSource = files[mainFilePath]
-  return {
-    workspace: createWorkspaceState({
-      rootPath,
-      mainFilePath,
-      rootAccess: 'filesystem',
-      diskRevision: randomUUID(),
-      filePaths,
-      files
-    }),
-    mainFileRelativePath,
-    mainFileSha256: sha256(mainSource),
-    sourceFileCount,
-    resourceFileCount: filePaths.length - sourceFileCount
-  }
-}
-
-async function collectWorkspaceFilePaths(rootPath: string): Promise<string[]> {
-  const root = await stat(rootPath)
-  if (!root.isDirectory()) throw new Error('Tylina MCP workspace root is not a directory')
-  const paths: string[] = []
-  const pending = [rootPath]
-  while (pending.length > 0) {
-    const directoryPath = pending.pop()
-    if (!directoryPath) break
-    const entries = await readdir(directoryPath, { withFileTypes: true })
-    entries.sort((left, right) => left.name.localeCompare(right.name, 'en'))
-    for (const entry of entries) {
-      const path = join(directoryPath, entry.name)
-      if (entry.isDirectory()) {
-        pending.push(path)
-      } else if (entry.isFile()) {
-        paths.push(path)
-        if (paths.length > MAX_WORKSPACE_FILES) {
-          throw new Error(
-            `Tylina MCP workspace contains more than ${MAX_WORKSPACE_FILES} files`
-          )
-        }
-      }
-    }
-  }
-  return paths.sort((left, right) => left.localeCompare(right, 'en'))
-}
-
-function createDisplayRelativePath(rootPath: string, path: string): string {
-  const relativePath = relative(rootPath, path)
-  return sep === '/' ? relativePath : relativePath.split(sep).join('/')
-}
-
 function createMcpDiagnostics(
   rootPath: string,
   diagnostics: WorkspaceDiagnostic[]
 ): TylinaMcpDiagnostic[] {
-  return diagnostics.slice(0, MAX_MCP_DIAGNOSTICS).map((diagnostic) => ({
-    severity: diagnostic.severity,
-    message: boundedText(
-      diagnostic.message,
-      MAX_MCP_DIAGNOSTIC_MESSAGE_LENGTH
-    ),
-    ...(diagnostic.hints?.length
-      ? {
-          hints: diagnostic.hints
-            .slice(0, MAX_MCP_DIAGNOSTIC_HINTS)
-            .map((hint) => boundedText(hint, MAX_MCP_DIAGNOSTIC_HINT_LENGTH))
-        }
-      : {}),
-    ...(diagnostic.range
-      ? {
-          location: {
-            file: createDisplayRelativePath(rootPath, diagnostic.range.filePath),
-            start: {
-              line: diagnostic.range.start.line + 1,
-              column: diagnostic.range.start.column + 1
-            },
-            end: {
-              line: diagnostic.range.end.line + 1,
-              column: diagnostic.range.end.column + 1
-            }
+  return diagnostics.slice(0, MAX_MCP_DIAGNOSTICS).map((diagnostic) => {
+    const location = createMcpDiagnosticLocation(rootPath, diagnostic)
+    return {
+      severity: diagnostic.severity,
+      message: boundedText(
+        diagnostic.message,
+        MAX_MCP_DIAGNOSTIC_MESSAGE_LENGTH
+      ),
+      ...(diagnostic.hints?.length
+        ? {
+            hints: diagnostic.hints
+              .slice(0, MAX_MCP_DIAGNOSTIC_HINTS)
+              .map((hint) => boundedText(hint, MAX_MCP_DIAGNOSTIC_HINT_LENGTH))
           }
-        }
-      : {})
-  }))
+        : {}),
+      ...(location ? { location } : {})
+    }
+  })
+}
+
+function createMcpDiagnosticLocation(
+  rootPath: string,
+  diagnostic: WorkspaceDiagnostic
+): TylinaMcpDiagnostic['location'] | undefined {
+  if (!diagnostic.range) return undefined
+  let file: string
+  try {
+    file = createTylinaMcpDisplayRelativePath(
+      rootPath,
+      diagnostic.range.filePath
+    )
+  } catch {
+    return undefined
+  }
+  return {
+    file,
+    start: {
+      line: diagnostic.range.start.line + 1,
+      column: diagnostic.range.start.column + 1
+    },
+    end: {
+      line: diagnostic.range.end.line + 1,
+      column: diagnostic.range.end.column + 1
+    }
+  }
 }
 
 function createMcpOutlineHeadings(
@@ -744,7 +744,7 @@ function createMcpOutlineHeadings(
       level: node.heading.level,
       title: boundedText(node.heading.title, MAX_MCP_OUTLINE_TITLE_LENGTH),
       location: {
-        file: createDisplayRelativePath(rootPath, node.range.filePath),
+        file: createTylinaMcpDisplayRelativePath(rootPath, node.range.filePath),
         start: {
           line: node.range.start.line + 1,
           column: node.range.start.column + 1
@@ -806,7 +806,7 @@ function createMcpSemanticTargets({
           }
         : {}),
       location: {
-        file: createDisplayRelativePath(rootPath, node.range.filePath),
+        file: createTylinaMcpDisplayRelativePath(rootPath, node.range.filePath),
         start: {
           line: node.range.start.line + 1,
           column: node.range.start.column + 1
@@ -832,29 +832,6 @@ function normalizeSemanticTargetKinds(
     throw new Error('Tylina MCP semantic target kinds are invalid')
   }
   return new Set(requested)
-}
-
-function resolveMcpSourceFilePath({
-  rootPath,
-  mainFilePath,
-  file
-}: {
-  rootPath: string
-  mainFilePath: string | null
-  file: string | undefined
-}): string {
-  if (!mainFilePath) {
-    throw new Error('This workspace does not have a main Typst file.')
-  }
-  if (file === undefined) return mainFilePath
-  if (
-    file.length < 1 ||
-    file.length > MAX_MCP_SOURCE_FILE_LENGTH ||
-    isAbsolute(file)
-  ) {
-    throw new Error('Tylina MCP source file must be a workspace-relative path')
-  }
-  return resolve(rootPath, file)
 }
 
 function missingMainResult(

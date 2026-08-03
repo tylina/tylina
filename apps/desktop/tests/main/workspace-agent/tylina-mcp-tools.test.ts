@@ -59,6 +59,147 @@ describe('Tylina MCP tools', () => {
     expect(loadTemplateCatalog).toHaveBeenCalledOnce()
   })
 
+  test('reads the live Tylina main file instead of the launch snapshot', async () => {
+    const rootPath = await mkdtemp(join(tmpdir(), 'tylina-mcp-live-main-'))
+    const launchMainFilePath = join(rootPath, 'main.typ')
+    const currentMainFilePath = join(rootPath, 'slides.typ')
+    await writeFile(launchMainFilePath, '= Old main\n', 'utf8')
+    await writeFile(currentMainFilePath, '= Current main\n', 'utf8')
+    const validateWorkspace = vi.fn(async (): Promise<{
+      valid: boolean
+      diagnostics?: Array<{ severity: 'error'; message: string }>
+    }> => ({ valid: true }))
+    const appControl = {
+      getCurrentMainFile: vi.fn(async () => ({
+        kind: 'get-current-main-file' as const,
+        mainFile: 'slides.typ'
+      })),
+      setMainFile: vi.fn(),
+      exportDocument: vi.fn()
+    }
+    const service = createTylinaMcpToolService({
+      rootPath,
+      mainFilePath: launchMainFilePath,
+      intelligence: {
+        validateWorkspace
+      } as unknown as DocumentIntelligenceService,
+      appControl
+    })
+
+    await expect(service.workspaceInfo()).resolves.toMatchObject({
+      mainFile: 'slides.typ',
+      mainFileAvailable: true
+    })
+    await expect(service.validateDocument()).resolves.toMatchObject({
+      valid: true,
+      mainFile: 'slides.typ'
+    })
+    expect(validateWorkspace).toHaveBeenCalledWith({
+      workspace: expect.objectContaining({
+        mainFilePath: currentMainFilePath,
+        files: {
+          [currentMainFilePath]: {
+            path: currentMainFilePath,
+            contents: '= Current main\n'
+          }
+        }
+      })
+    })
+    expect(appControl.getCurrentMainFile).toHaveBeenCalledTimes(2)
+  })
+
+  test('validates before changing the live Tylina main file', async () => {
+    const rootPath = await mkdtemp(join(tmpdir(), 'tylina-mcp-set-main-'))
+    const mainFilePath = join(rootPath, 'main.typ')
+    const slidesFilePath = join(rootPath, 'slides.typ')
+    await writeFile(mainFilePath, '= Main\n', 'utf8')
+    await writeFile(slidesFilePath, '= Slides\n', 'utf8')
+    const validateWorkspace = vi.fn(async (): Promise<{
+      valid: boolean
+      diagnostics?: Array<{ severity: 'error'; message: string }>
+    }> => ({ valid: true }))
+    const setMainFile = vi.fn(async () => ({
+      kind: 'set-main-file' as const,
+      previousMainFile: 'main.typ',
+      mainFile: 'slides.typ'
+    }))
+    const service = createTylinaMcpToolService({
+      rootPath,
+      mainFilePath,
+      intelligence: {
+        validateWorkspace
+      } as unknown as DocumentIntelligenceService,
+      appControl: {
+        getCurrentMainFile: vi.fn(async () => ({
+          kind: 'get-current-main-file' as const,
+          mainFile: 'main.typ'
+        })),
+        setMainFile,
+        exportDocument: vi.fn()
+      }
+    })
+
+    await expect(service.setMainFile({ file: 'slides.typ' })).resolves.toEqual({
+      valid: true,
+      previousMainFile: 'main.typ',
+      mainFile: 'slides.typ'
+    })
+    expect(validateWorkspace).toHaveBeenCalledWith({
+      workspace: expect.objectContaining({ mainFilePath: slidesFilePath })
+    })
+    expect(setMainFile).toHaveBeenCalledWith({ mainFile: 'slides.typ' })
+
+    validateWorkspace.mockResolvedValueOnce({
+      valid: false,
+      diagnostics: [{ severity: 'error', message: 'broken candidate' }]
+    })
+    await expect(service.setMainFile({ file: 'main.typ' }))
+      .rejects.toThrow('broken candidate')
+    expect(setMainFile).toHaveBeenCalledOnce()
+  })
+
+  test('exports the live current main through Tylina app control', async () => {
+    const rootPath = await mkdtemp(join(tmpdir(), 'tylina-mcp-export-'))
+    const mainFilePath = join(rootPath, 'slides.typ')
+    await writeFile(mainFilePath, '= Slides\n', 'utf8')
+    const exportDocument = vi.fn(async () => ({
+      kind: 'export-document' as const,
+      format: 'pdf' as const,
+      paths: ['exports/slides.pdf']
+    }))
+    const service = createTylinaMcpToolService({
+      rootPath,
+      mainFilePath: null,
+      intelligence: {} as DocumentIntelligenceService,
+      appControl: {
+        getCurrentMainFile: vi.fn(async () => ({
+          kind: 'get-current-main-file' as const,
+          mainFile: 'slides.typ'
+        })),
+        setMainFile: vi.fn(),
+        exportDocument
+      }
+    })
+
+    await expect(service.exportDocument({
+      format: 'pdf',
+      destination: 'exports/slides.pdf',
+      overwrite: false,
+      ppi: 144
+    })).resolves.toEqual({
+      format: 'pdf',
+      mainFile: 'slides.typ',
+      paths: ['exports/slides.pdf']
+    })
+    expect(exportDocument).toHaveBeenCalledWith({
+      mainFile: 'slides.typ',
+      format: 'pdf',
+      destination: 'exports/slides.pdf',
+      overwrite: false,
+      ppi: 144
+    })
+  })
+
   test('reads bounded semantic targets from a requested workspace source', async () => {
     const rootPath = await mkdtemp(join(tmpdir(), 'tylina-mcp-targets-'))
     const mainFilePath = join(rootPath, 'main.typ')
@@ -153,7 +294,7 @@ describe('Tylina MCP tools', () => {
     })).resolves.toMatchObject({
       valid: false,
       mainFile: 'main.typ',
-      error: 'The requested Typst source is not a workspace file'
+      error: 'Tylina MCP path must be a canonical workspace-relative path'
     })
     expect(documentNodes).toHaveBeenCalledOnce()
   })

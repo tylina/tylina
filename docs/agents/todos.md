@@ -78,7 +78,7 @@
       领域能力使用统一命名的真实 Skill 包，界面入口通过 catalog 映射到 `skill + mode`，
       由 main process 渐进加载共享 Typst core 与单一 domain resource；
       提供快速/复杂 Slides、图表、diagram、伪代码、定理和表格模式，
-      并由只读 Tylina MCP 按 portable path 有界读取所需 packaged reference。
+      并由 Tylina MCP 的只读 Skill resource tool 按 portable path 有界读取所需 packaged reference。
 - [x] 把 SeaSlides Canvas、Plain 与 Rich 主题接入 Template Gallery；
       使用真实 Typst 预生成可复现的惰性本地预览，并支持离线 Draft/Folder 初始化。
 - [ ] 在现有内置 catalog、共享 Typst core 和按需领域 references 上，

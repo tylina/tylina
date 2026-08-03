@@ -1,0 +1,566 @@
+import { randomBytes, randomUUID } from 'node:crypto'
+import { lstat, realpath, stat } from 'node:fs/promises'
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
+import { dirname, extname, isAbsolute, relative, resolve, sep } from 'node:path'
+
+import {
+  isCanonicalVirtualWorkspaceRelativePath
+} from '../../shared/virtual-workspace-path'
+import {
+  TYLINA_MCP_EXPORT_FORMATS,
+  normalizeTylinaMcpRendererResponse,
+  type TylinaMcpExportFormat,
+  type TylinaMcpRendererRequest,
+  type TylinaMcpRendererResult
+} from '../../shared/tylina-mcp-control'
+import type {
+  TylinaMcpRendererControl
+} from './tylina-mcp-renderer-control'
+
+const CONTROL_PATH = '/v1/control'
+const MAX_CONTROL_BODY_BYTES = 16 * 1024
+const MAX_CONTROL_SESSIONS = 128
+const CONTROL_SESSION_TTL_MS = 12 * 60 * 60 * 1_000
+
+export const TYLINA_MCP_CONTROL_ENV = {
+  endpoint: 'TYLINA_MCP_CONTROL_ENDPOINT',
+  token: 'TYLINA_MCP_CONTROL_TOKEN'
+} as const
+
+export type TylinaMcpAppControlRequest =
+  | {
+      kind: 'get-current-main-file'
+    }
+  | {
+      kind: 'set-main-file'
+      mainFile: string
+    }
+  | {
+      kind: 'export-document'
+      mainFile: string
+      format: TylinaMcpExportFormat
+      destination: string
+      overwrite: boolean
+      ppi: number
+    }
+
+export interface TylinaMcpAppControlSession {
+  endpoint: string
+  token: string
+}
+
+export interface TylinaMcpAppControlServer {
+  createSession(options: {
+    rootPath: string
+    workspaceIdentityPath: string
+  }): Promise<TylinaMcpAppControlSession>
+  dispose(): Promise<void>
+}
+
+export interface TylinaMcpAppControlClient {
+  getCurrentMainFile(): Promise<Extract<
+    TylinaMcpRendererResult,
+    { kind: 'get-current-main-file' }
+  >>
+  setMainFile(request: { mainFile: string }): Promise<Extract<
+    TylinaMcpRendererResult,
+    { kind: 'set-main-file' }
+  >>
+  exportDocument(request: {
+    mainFile: string
+    format: TylinaMcpExportFormat
+    destination: string
+    overwrite: boolean
+    ppi: number
+  }): Promise<Extract<
+    TylinaMcpRendererResult,
+    { kind: 'export-document' }
+  >>
+}
+
+interface ControlSessionRecord {
+  rootPath: string
+  workspaceIdentityPath: string
+  expiresAt: number
+  mutationQueue: Promise<void>
+}
+
+export function createTylinaMcpAppControlServer({
+  rendererControl,
+  now = () => Date.now()
+}: {
+  rendererControl: TylinaMcpRendererControl
+  now?: () => number
+}): TylinaMcpAppControlServer {
+  const sessions = new Map<string, ControlSessionRecord>()
+  const server = createServer((request, response) => {
+    void handleHttpRequest(request, response).catch((error) => {
+      writeJson(response, 500, {
+        ok: false,
+        error: formatError(error)
+      })
+    })
+  })
+  let endpointPromise: Promise<string> | null = null
+
+  return {
+    async createSession({ rootPath, workspaceIdentityPath }) {
+      const canonicalRootPath = await realpath(rootPath)
+      if (!(await stat(canonicalRootPath)).isDirectory()) {
+        throw new Error('Tylina MCP control root is not a directory')
+      }
+      if (!workspaceIdentityPath || workspaceIdentityPath.length > 8_192) {
+        throw new Error('Tylina MCP workspace identity is invalid')
+      }
+      pruneSessions(now())
+      if (sessions.size >= MAX_CONTROL_SESSIONS) {
+        throw new Error('Tylina MCP control has too many active sessions')
+      }
+      const token = randomBytes(32).toString('base64url')
+      sessions.set(token, {
+        rootPath: canonicalRootPath,
+        workspaceIdentityPath,
+        expiresAt: now() + CONTROL_SESSION_TTL_MS,
+        mutationQueue: Promise.resolve()
+      })
+      return {
+        endpoint: await ensureEndpoint(),
+        token
+      }
+    },
+
+    async dispose() {
+      sessions.clear()
+      if (!server.listening) return
+      await new Promise<void>((resolveClose, rejectClose) => {
+        server.close((error) => error ? rejectClose(error) : resolveClose())
+      })
+    }
+  }
+
+  async function handleHttpRequest(
+    request: IncomingMessage,
+    response: ServerResponse
+  ): Promise<void> {
+    if (request.method !== 'POST' || request.url !== CONTROL_PATH) {
+      writeJson(response, 404, { ok: false, error: 'Not found' })
+      return
+    }
+    const token = readBearerToken(request)
+    const session = token ? sessions.get(token) : null
+    const currentTime = now()
+    if (!token || !session || session.expiresAt <= currentTime) {
+      if (token) sessions.delete(token)
+      writeJson(response, 401, { ok: false, error: 'Unauthorized' })
+      return
+    }
+    session.expiresAt = currentTime + CONTROL_SESSION_TTL_MS
+    let requestValue: unknown
+    try {
+      requestValue = JSON.parse(await readBoundedBody(request))
+    } catch {
+      writeJson(response, 400, { ok: false, error: 'Invalid JSON request' })
+      return
+    }
+    const controlRequest = normalizeControlRequest(requestValue)
+    if (!controlRequest) {
+      writeJson(response, 400, { ok: false, error: 'Invalid control request' })
+      return
+    }
+    try {
+      const result = controlRequest.kind === 'get-current-main-file'
+        ? await executeControlRequest(session, controlRequest)
+        : await executeSessionMutation(
+            session,
+            () => executeControlRequest(session, controlRequest)
+          )
+      writeJson(response, 200, { ok: true, result })
+    } catch (error) {
+      writeJson(response, 409, { ok: false, error: formatError(error) })
+    }
+  }
+
+  async function executeSessionMutation<T>(
+    session: ControlSessionRecord,
+    execute: () => Promise<T>
+  ): Promise<T> {
+    const result = session.mutationQueue.then(execute, execute)
+    session.mutationQueue = result.then(
+      () => undefined,
+      () => undefined
+    )
+    return result
+  }
+
+  async function executeControlRequest(
+    session: ControlSessionRecord,
+    request: TylinaMcpAppControlRequest
+  ): Promise<TylinaMcpRendererResult> {
+    const { rootPath, workspaceIdentityPath } = session
+    const requestBase = {
+      requestId: randomUUID(),
+      workspaceIdentityPath
+    }
+    if (request.kind === 'get-current-main-file') {
+      const result = await rendererControl.request({
+        ...requestBase,
+        kind: 'get-current-main-file'
+      })
+      if (result.kind !== 'get-current-main-file') {
+        throw new Error('Tylina did not return the current main file')
+      }
+      if (result.mainFile) {
+        const currentMainFilePath = await resolveOwnedPath({
+          rootPath,
+          relativePath: result.mainFile,
+          expectedKind: 'file'
+        })
+        if (extname(currentMainFilePath).toLocaleLowerCase() !== '.typ') {
+          throw new Error('The current Tylina main file is not a .typ file')
+        }
+      }
+      return result
+    }
+    const mainFilePath = await resolveOwnedPath({
+      rootPath,
+      relativePath: request.mainFile,
+      expectedKind: 'file'
+    })
+    if (extname(mainFilePath).toLocaleLowerCase() !== '.typ') {
+      throw new Error('Tylina main file must be a .typ file')
+    }
+    const base = {
+      ...requestBase,
+      mainFileRelativePath: request.mainFile
+    }
+    if (request.kind === 'set-main-file') {
+      const result = await rendererControl.request({
+        ...base,
+        kind: 'set-main-file'
+      })
+      if (result.kind !== 'set-main-file' || result.mainFile !== request.mainFile) {
+        throw new Error('Tylina did not confirm the requested main file')
+      }
+      return result
+    }
+
+    const destinationPath = await resolveExportDestination({
+      rootPath,
+      relativePath: request.destination,
+      format: request.format,
+      overwrite: request.overwrite
+    })
+    const rendererRequest: TylinaMcpRendererRequest = {
+      ...base,
+      kind: 'export-document',
+      format: request.format,
+      destinationPath,
+      destinationRelativePath: request.destination,
+      overwrite: request.overwrite,
+      ppi: request.ppi
+    }
+    const result = await rendererControl.request(rendererRequest)
+    if (result.kind !== 'export-document' || result.format !== request.format) {
+      throw new Error('Tylina did not confirm the requested export')
+    }
+    for (const path of result.paths) {
+      await resolveOwnedPath({
+        rootPath,
+        relativePath: path,
+        expectedKind: 'file'
+      })
+    }
+    return result
+  }
+
+  function ensureEndpoint(): Promise<string> {
+    endpointPromise ??= new Promise((resolveEndpoint, rejectEndpoint) => {
+      const handleError = (error: Error): void => rejectEndpoint(error)
+      server.once('error', handleError)
+      server.listen(0, '127.0.0.1', () => {
+        server.removeListener('error', handleError)
+        const address = server.address()
+        if (!address || typeof address === 'string') {
+          rejectEndpoint(new Error('Tylina MCP control address is unavailable'))
+          return
+        }
+        resolveEndpoint(`http://127.0.0.1:${address.port}${CONTROL_PATH}`)
+      })
+    })
+    return endpointPromise
+  }
+
+  function pruneSessions(currentTime: number): void {
+    for (const [token, session] of sessions) {
+      if (session.expiresAt <= currentTime) sessions.delete(token)
+    }
+  }
+}
+
+export function createTylinaMcpAppControlClient({
+  endpoint,
+  token,
+  timeoutMs = 120_000
+}: TylinaMcpAppControlSession & {
+  timeoutMs?: number
+}): TylinaMcpAppControlClient {
+  const execute = async (
+    request: TylinaMcpAppControlRequest
+  ): Promise<TylinaMcpRendererResult> => {
+    const controller = new AbortController()
+    const timeout = setTimeout(() => controller.abort(), timeoutMs)
+    try {
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${token}`,
+          'content-type': 'application/json'
+        },
+        body: JSON.stringify(request),
+        signal: controller.signal
+      })
+      const value: unknown = await response.json()
+      if (!value || typeof value !== 'object') {
+        throw new Error('Tylina MCP control returned an invalid response')
+      }
+      const envelope = value as {
+        ok?: unknown
+        result?: unknown
+        error?: unknown
+      }
+      if (envelope.ok !== true) {
+        throw new Error(
+          typeof envelope.error === 'string'
+            ? envelope.error
+            : 'Tylina MCP control request failed'
+        )
+      }
+      return requireControlResult(envelope.result)
+    } finally {
+      clearTimeout(timeout)
+    }
+  }
+
+  return {
+    async getCurrentMainFile() {
+      const result = await execute({ kind: 'get-current-main-file' })
+      if (result.kind !== 'get-current-main-file') {
+        throw new Error('Tylina MCP control returned the wrong result kind')
+      }
+      return result
+    },
+    async setMainFile({ mainFile }) {
+      const result = await execute({ kind: 'set-main-file', mainFile })
+      if (result.kind !== 'set-main-file') {
+        throw new Error('Tylina MCP control returned the wrong result kind')
+      }
+      return result
+    },
+    async exportDocument(request) {
+      const result = await execute({ kind: 'export-document', ...request })
+      if (result.kind !== 'export-document') {
+        throw new Error('Tylina MCP control returned the wrong result kind')
+      }
+      return result
+    }
+  }
+}
+
+function normalizeControlRequest(value: unknown): TylinaMcpAppControlRequest | null {
+  if (!value || typeof value !== 'object') return null
+  const candidate = value as Record<string, unknown>
+  if (candidate.kind === 'get-current-main-file') {
+    return { kind: 'get-current-main-file' }
+  }
+  const mainFile = candidate.mainFile
+  if (
+    typeof mainFile !== 'string' ||
+    !isCanonicalVirtualWorkspaceRelativePath(mainFile)
+  ) return null
+  if (candidate.kind === 'set-main-file') {
+    return { kind: 'set-main-file', mainFile }
+  }
+  if (
+    candidate.kind !== 'export-document' ||
+    !isExportFormat(candidate.format) ||
+    typeof candidate.destination !== 'string' ||
+    !isCanonicalVirtualWorkspaceRelativePath(candidate.destination) ||
+    typeof candidate.overwrite !== 'boolean' ||
+    typeof candidate.ppi !== 'number' ||
+    !Number.isInteger(candidate.ppi) ||
+    candidate.ppi < 36 ||
+    candidate.ppi > 288
+  ) {
+    return null
+  }
+  return {
+    kind: 'export-document',
+    mainFile,
+    format: candidate.format,
+    destination: candidate.destination,
+    overwrite: candidate.overwrite,
+    ppi: candidate.ppi
+  }
+}
+
+async function resolveExportDestination({
+  rootPath,
+  relativePath,
+  format,
+  overwrite
+}: {
+  rootPath: string
+  relativePath: string
+  format: TylinaMcpExportFormat
+  overwrite: boolean
+}): Promise<string> {
+  const destinationPath = resolveContainedPath(rootPath, relativePath)
+  if (format === 'pdf' && extname(destinationPath).toLocaleLowerCase() !== '.pdf') {
+    throw new Error('PDF export destination must end in .pdf')
+  }
+  const metadata = await lstat(destinationPath).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') return null
+    throw error
+  })
+  if (!metadata) {
+    await assertOwnedDestinationParent(rootPath, destinationPath)
+    return destinationPath
+  }
+  if (metadata.isSymbolicLink()) {
+    throw new Error('Export destination must not be a symbolic link')
+  }
+  assertContainedPath(rootPath, await realpath(destinationPath))
+  if (!overwrite) {
+    throw new Error('Export destination already exists; set overwrite to replace it')
+  }
+  if (format === 'pdf' ? !metadata.isFile() : !metadata.isDirectory()) {
+    throw new Error('Export destination has the wrong kind')
+  }
+  return destinationPath
+}
+
+async function resolveOwnedPath({
+  rootPath,
+  relativePath,
+  expectedKind
+}: {
+  rootPath: string
+  relativePath: string
+  expectedKind: 'file' | 'directory'
+}): Promise<string> {
+  const path = resolveContainedPath(rootPath, relativePath)
+  const metadata = await lstat(path)
+  if (metadata.isSymbolicLink()) {
+    throw new Error('Tylina MCP control paths must not be symbolic links')
+  }
+  if (expectedKind === 'file' ? !metadata.isFile() : !metadata.isDirectory()) {
+    throw new Error(`Tylina MCP control path is not a ${expectedKind}`)
+  }
+  const canonicalPath = await realpath(path)
+  assertContainedPath(rootPath, canonicalPath)
+  return canonicalPath
+}
+
+function resolveContainedPath(rootPath: string, relativePath: string): string {
+  if (!isCanonicalVirtualWorkspaceRelativePath(relativePath)) {
+    throw new Error('Tylina MCP control path is invalid')
+  }
+  const path = resolve(rootPath, ...relativePath.split('/'))
+  assertContainedPath(rootPath, path)
+  return path
+}
+
+function assertContainedPath(rootPath: string, path: string): void {
+  const relativePath = relative(rootPath, path)
+  if (
+    relativePath.length === 0 ||
+    isAbsolute(relativePath) ||
+    relativePath.split(sep).includes('..')
+  ) {
+    throw new Error('Tylina MCP control path is outside the workspace')
+  }
+}
+
+async function assertOwnedDestinationParent(
+  rootPath: string,
+  destinationPath: string
+): Promise<void> {
+  let candidate = dirname(destinationPath)
+  while (true) {
+    try {
+      assertPathAtOrInsideRoot(rootPath, await realpath(candidate))
+      return
+    } catch (error) {
+      if (!isMissingPathError(error)) throw error
+      const parent = dirname(candidate)
+      if (parent === candidate) {
+        throw new Error('Export destination parent is unavailable')
+      }
+      candidate = parent
+    }
+  }
+}
+
+function assertPathAtOrInsideRoot(rootPath: string, path: string): void {
+  const relativePath = relative(rootPath, path)
+  if (
+    isAbsolute(relativePath) ||
+    relativePath.split(sep).includes('..')
+  ) {
+    throw new Error('Tylina MCP control path is outside the workspace')
+  }
+}
+
+function isMissingPathError(error: unknown): boolean {
+  return error instanceof Error &&
+    'code' in error &&
+    (error as NodeJS.ErrnoException).code === 'ENOENT'
+}
+
+async function readBoundedBody(request: IncomingMessage): Promise<string> {
+  const chunks: Buffer[] = []
+  let byteLength = 0
+  for await (const chunk of request) {
+    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
+    byteLength += buffer.length
+    if (byteLength > MAX_CONTROL_BODY_BYTES) {
+      throw new Error('Tylina MCP control request is too large')
+    }
+    chunks.push(buffer)
+  }
+  return Buffer.concat(chunks).toString('utf8')
+}
+
+function readBearerToken(request: IncomingMessage): string | null {
+  const authorization = request.headers.authorization
+  if (typeof authorization !== 'string' || !authorization.startsWith('Bearer ')) {
+    return null
+  }
+  const token = authorization.slice('Bearer '.length)
+  return token.length > 0 && token.length <= 256 ? token : null
+}
+
+function requireControlResult(value: unknown): TylinaMcpRendererResult {
+  const response = normalizeTylinaMcpRendererResponse({
+    requestId: 'control-client',
+    ok: true,
+    result: value
+  })
+  if (response?.ok && response.result) return response.result
+  throw new Error('Tylina MCP control returned an invalid result')
+}
+
+function isExportFormat(value: unknown): value is TylinaMcpExportFormat {
+  return typeof value === 'string' &&
+    TYLINA_MCP_EXPORT_FORMATS.some((format) => format === value)
+}
+
+function writeJson(response: ServerResponse, status: number, value: object): void {
+  response.writeHead(status, { 'content-type': 'application/json; charset=utf-8' })
+  response.end(JSON.stringify(value))
+}
+
+function formatError(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error)
+  return message.slice(0, 8_192)
+}
