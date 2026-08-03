@@ -398,7 +398,7 @@ try {
         transcript?.querySelectorAll('[data-agent-tool-details]').length ?? -1,
       thoughtFontSizes: [...(
         transcript?.querySelectorAll(
-          '.workspaceAgentActivityThought .workspaceAgentMarkdown'
+          '.workspaceAgentActivityThought > summary > span'
         ) ?? []
       )].map((item) => getComputedStyle(item).fontSize),
       toolFontSizes: [...(
@@ -408,10 +408,13 @@ try {
       )].map((item) => getComputedStyle(item).fontSize),
       mutationToolCount:
         transcript?.querySelectorAll(
-          ':scope > .workspaceAgentToolCall[data-impact="mutation"]'
+          ':scope > .workspaceAgentTranscriptItems > ' +
+          '.workspaceAgentToolCall[data-impact="mutation"]'
         ).length ?? -1,
       standaloneThoughtCount:
-        transcript?.querySelectorAll(':scope > .workspaceAgentThought').length ?? -1,
+        transcript?.querySelectorAll(
+          ':scope > .workspaceAgentTranscriptItems > .workspaceAgentThought'
+        ).length ?? -1,
       markdownHeadingCount: markdown?.querySelectorAll('h2').length ?? -1,
       markdownListItemCount: markdown?.querySelectorAll('li').length ?? -1,
       markdownTableCount: markdown?.querySelectorAll('table').length ?? -1,
@@ -424,6 +427,65 @@ try {
     }
   })()`)
   assertTranscriptLayout(transcriptLayout)
+
+  await evaluateCdp(client, `(() => {
+    const response = document.querySelector(
+      '.workspaceAgentMessage[data-role="agent"] .workspaceAgentMarkdown'
+    )
+    const heading = response?.querySelector('h2')
+    const observedRoot = response?.parentElement
+    if (!response || !heading || !observedRoot) return false
+    const range = document.createRange()
+    range.selectNodeContents(heading)
+    const selection = window.getSelection()
+    selection?.removeAllRanges()
+    selection?.addRange(range)
+    const mutations = []
+    const observer = new MutationObserver((records) => mutations.push(...records))
+    observer.observe(observedRoot, {
+      childList: true,
+      characterData: true,
+      subtree: true
+    })
+    window.__tylinaAgentTranscriptStability = {
+      response,
+      observer,
+      mutations
+    }
+    document.querySelector('[data-agent-usage-trigger]')?.click()
+    return true
+  })()`)
+  await delay(250)
+  const transcriptStability = await evaluateCdp(client, `(() => {
+    const state = window.__tylinaAgentTranscriptStability
+    const currentResponse = document.querySelector(
+      '.workspaceAgentMessage[data-role="agent"] .workspaceAgentMarkdown'
+    )
+    const thoughtBodies = [...document.querySelectorAll(
+      '.workspaceAgentActivityThoughtBody'
+    )]
+    const result = {
+      sameResponseNode: state?.response === currentResponse,
+      selectedText: window.getSelection()?.toString() ?? '',
+      mutationCount: state?.mutations.length ?? -1,
+      copyActionCount: document.querySelectorAll(
+        '[data-agent-message-actions] button'
+      ).length,
+      literalThoughtCount: thoughtBodies.filter(
+        (body) => body.textContent?.includes('**文档结构**')
+      ).length,
+      renderedThoughtStrongCount: thoughtBodies.reduce(
+        (count, body) => count + body.querySelectorAll('strong').length,
+        0
+      )
+    }
+    state?.observer.disconnect()
+    delete window.__tylinaAgentTranscriptStability
+    document.querySelector('[data-agent-usage-trigger]')?.click()
+    window.getSelection()?.removeAllRanges()
+    return result
+  })()`)
+  assertTranscriptStability(transcriptStability)
 
   await evaluateCdp(client, `(() => {
     const activity = document.querySelector('.workspaceAgentActivity')
@@ -869,6 +931,21 @@ function assertTranscriptLayout(layout) {
   ) {
     throw new Error(
       `Unexpected compact Agent transcript: ${JSON.stringify(layout)}`
+    )
+  }
+}
+
+function assertTranscriptStability(stability) {
+  if (
+    !stability.sameResponseNode ||
+    stability.selectedText !== '检查结果' ||
+    stability.mutationCount !== 0 ||
+    stability.copyActionCount !== 1 ||
+    stability.literalThoughtCount !== 1 ||
+    stability.renderedThoughtStrongCount !== 0
+  ) {
+    throw new Error(
+      `Unexpected settled Agent transcript: ${JSON.stringify(stability)}`
     )
   }
 }

@@ -375,7 +375,10 @@ describe('Workspace History runtime', () => {
         '= Stable\n\nOne.\nTwo.\nThree.\nFour.\nNew body.\nTail.\n'
     })
     const api = createHistoryApi(version)
-    const documentIntelligence = createVisualHistoryProvider()
+    const documentIntelligence = createVisualHistoryProvider({
+      pageCount: 3,
+      boxPageIndex: 1
+    })
     const container = document.createElement('div')
     document.body.append(container)
     const root = createRoot(container)
@@ -400,6 +403,9 @@ describe('Workspace History runtime', () => {
     expect(document.querySelector('[data-testid="history-visual-diff"]')).not.toBeNull()
     expect(document.querySelectorAll('[data-testid^="history-visual-diff-page-"]'))
       .toHaveLength(2)
+    expect([...document.querySelectorAll(
+      '[data-testid^="history-visual-diff-page-"]'
+    )].every((page) => page.getAttribute('data-page-index') === '1')).toBe(true)
     expect(document.querySelector('[data-testid="history-visual-diff-box-before"]'))
       .not.toBeNull()
     expect(document.querySelector('[data-testid="history-visual-diff-box-after"]'))
@@ -408,6 +414,14 @@ describe('Workspace History runtime', () => {
     // Monaco's happy-dom clipboard listener rejects a cancelled deferred
     // promise when a later click reaches document.body.
     container.addEventListener('click', (event) => event.stopPropagation())
+    const showAllPagesButton = [...document.querySelectorAll('button')].find(
+      (button) => button.textContent === 'Show all pages'
+    )
+    act(() => showAllPagesButton?.click())
+    expect(document.querySelectorAll('[data-testid^="history-visual-diff-page-"]'))
+      .toHaveLength(6)
+    expect(showAllPagesButton?.textContent).toContain('Show changed pages only')
+
     const sourceDiffButton = [...document.querySelectorAll('button')].find(
       (button) => button.textContent === 'Source diff'
     )
@@ -537,22 +551,26 @@ type VisualHistoryProvider = Pick<
 
 function createVisualHistoryProvider({
   nodes = true,
-  boxes = true
+  boxes = true,
+  pageCount = 1,
+  boxPageIndex = 0
 }: {
   nodes?: boolean
   boxes?: boolean
+  pageCount?: number
+  boxPageIndex?: number
 } = {}): VisualHistoryProvider {
   return {
     compileToSvgPages: vi.fn(async ({ workspace }) => {
       const source = workspace.files[workspace.mainFilePath]?.contents ?? ''
-      return [{
-        pageIndex: 0,
+      return Array.from({ length: pageCount }, (_, pageIndex) => ({
+        pageIndex,
         pageSize: { width: 320, height: 220 },
-        pageOffset: { x: 0, y: 0 },
+        pageOffset: { x: 0, y: pageIndex * 220 },
         svg:
           '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="220">' +
-          `<text>${source}</text></svg>`
-      }]
+          `<text>${pageIndex}:${source}</text></svg>`
+      }))
     }),
     documentNodes: vi.fn(async ({ workspace, filePath }) => {
       if (!nodes) return []
@@ -567,7 +585,7 @@ function createVisualHistoryProvider({
     }) =>
       ranges.map((_, index) => boxes
         ? [{
-            pageIndex: 0,
+            pageIndex: boxPageIndex,
             x: 24,
             y: 28 + index * 36,
             width: 180,

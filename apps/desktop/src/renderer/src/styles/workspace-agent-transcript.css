@@ -83,13 +83,32 @@
 }
 
 .workspaceAgentActivityThought {
+  min-width: 0;
+  color: var(--tylina-text-muted);
+}
+
+.workspaceAgentActivityThought > summary {
   display: grid;
   min-width: 0;
-  grid-template-columns: 18px minmax(0, 1fr);
-  align-items: start;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  align-items: center;
   gap: 3px;
   padding: 6px 3px;
-  color: var(--tylina-text-muted);
+  list-style: none;
+  cursor: pointer;
+}
+
+.workspaceAgentActivityThought > summary::-webkit-details-marker {
+  display: none;
+}
+
+.workspaceAgentActivityThought > summary > span {
+  overflow: hidden;
+  font-size: 9px;
+  font-weight: 500;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .workspaceAgentActivityThought + .workspaceAgentActivityThought,
@@ -99,17 +118,18 @@
   border-top: 0.5px solid var(--tylina-border-subtle);
 }
 
-.workspaceAgentActivityThought > svg {
-  margin-top: 2px;
+.workspaceAgentActivityThought > summary > svg:first-child {
+  align-self: start;
+  margin-top: 1px;
 }
 
-.workspaceAgentActivityThought .workspaceAgentMarkdown {
+.workspaceAgentActivityThoughtBody {
+  margin: 0;
+  padding: 0 3px 7px 21px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
   font-size: 9px;
   line-height: 1.4;
-}
-
-.workspaceAgentActivityThought .workspaceAgentMarkdown strong {
-  font-weight: 570;
 }
 
 .workspaceAgentActivity .workspaceAgentToolCall[data-compact='true'] {

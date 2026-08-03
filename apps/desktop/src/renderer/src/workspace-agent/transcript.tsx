@@ -2,6 +2,7 @@ import IconArrowsMove from '@tabler/icons-react/dist/esm/icons/IconArrowsMove.mj
 import IconBrain from '@tabler/icons-react/dist/esm/icons/IconBrain.mjs'
 import IconCheck from '@tabler/icons-react/dist/esm/icons/IconCheck.mjs'
 import IconChevronDown from '@tabler/icons-react/dist/esm/icons/IconChevronDown.mjs'
+import IconCopy from '@tabler/icons-react/dist/esm/icons/IconCopy.mjs'
 import IconFilePencil from '@tabler/icons-react/dist/esm/icons/IconFilePencil.mjs'
 import IconFileSearch from '@tabler/icons-react/dist/esm/icons/IconFileSearch.mjs'
 import IconHistory from '@tabler/icons-react/dist/esm/icons/IconHistory.mjs'
@@ -12,7 +13,7 @@ import IconTerminal2 from '@tabler/icons-react/dist/esm/icons/IconTerminal2.mjs'
 import IconTool from '@tabler/icons-react/dist/esm/icons/IconTool.mjs'
 import IconTrash from '@tabler/icons-react/dist/esm/icons/IconTrash.mjs'
 import IconWorld from '@tabler/icons-react/dist/esm/icons/IconWorld.mjs'
-import { useMemo, type JSX } from 'react'
+import { useEffect, useMemo, useRef, useState, type JSX } from 'react'
 
 import { createWorkspacePathBasename } from '../../../shared/workspace-path'
 import type {
@@ -79,16 +80,50 @@ export function AgentTranscript({
   onRespondPermission(requestId: string, optionId: string | null): void
   onShowWorkspaceHistory?(target?: WorkspaceHistoryReviewTarget): void
 }): JSX.Element {
+  const [pointerSelectionActive, setPointerSelectionActive] = useState(false)
+  const snapshotRef = useRef({ items, status })
+  if (!pointerSelectionActive) snapshotRef.current = { items, status }
+  const visibleSnapshot = pointerSelectionActive
+    ? snapshotRef.current
+    : { items, status }
   const blocks = useMemo(
-    () => createWorkspaceAgentTranscriptBlocks(items),
-    [items]
+    () => createWorkspaceAgentTranscriptBlocks(visibleSnapshot.items),
+    [visibleSnapshot.items]
   )
-  const lastItemId = items.at(-1)?.id ?? null
+  const lastItemId = visibleSnapshot.items.at(-1)?.id ?? null
   const lastBlockId = blocks.at(-1)?.id ?? null
-  const turnIsRunning = status === 'running' || status === 'cancelling'
+  const turnIsRunning =
+    visibleSnapshot.status === 'running' ||
+    visibleSnapshot.status === 'cancelling'
+
+  useEffect(() => {
+    const finishPointerSelection = (): void => {
+      setPointerSelectionActive(false)
+    }
+    window.addEventListener('pointerup', finishPointerSelection, true)
+    window.addEventListener('pointercancel', finishPointerSelection, true)
+    window.addEventListener('blur', finishPointerSelection)
+    return () => {
+      window.removeEventListener('pointerup', finishPointerSelection, true)
+      window.removeEventListener('pointercancel', finishPointerSelection, true)
+      window.removeEventListener('blur', finishPointerSelection)
+    }
+  }, [])
 
   return (
-    <>
+    <div
+      className="workspaceAgentTranscriptItems"
+      data-agent-transcript-interaction-locked={
+        pointerSelectionActive ? 'true' : undefined
+      }
+      onPointerDownCapture={(event) => {
+        if (
+          event.button !== 0 ||
+          (status !== 'running' && status !== 'cancelling')
+        ) return
+        setPointerSelectionActive(true)
+      }}
+    >
       {blocks.map((block) =>
         block.type === 'activity' ? (
           <AgentActivity
@@ -102,7 +137,7 @@ export function AgentTranscript({
             }
             sessionId={sessionId}
             agentId={agentId}
-            renderingActive={renderingActive}
+            renderingActive={renderingActive && !pointerSelectionActive}
             historyReviewTargets={historyReviewTargets}
             linkNavigation={linkNavigation}
             onRespondPermission={onRespondPermission}
@@ -119,7 +154,7 @@ export function AgentTranscript({
                 block.item.role === 'thought') &&
               turnIsRunning
             }
-            renderingActive={renderingActive}
+            renderingActive={renderingActive && !pointerSelectionActive}
             historyReviewTarget={
               block.item.type === 'tool'
                 ? historyReviewTargets.get(createWorkspaceAgentToolHistoryKey(
@@ -135,7 +170,7 @@ export function AgentTranscript({
           />
         )
       )}
-    </>
+    </div>
   )
 }
 
@@ -207,12 +242,7 @@ export function AgentTranscriptItem({
               aria-hidden="true"
             />
           </summary>
-          <WorkspaceAgentMarkdown
-            text={item.text}
-            streaming={streaming}
-            renderingActive={renderingActive}
-            linkNavigation={linkNavigation}
-          />
+          <p className="workspaceAgentThoughtBody">{item.text}</p>
         </details>
       )
     }
@@ -250,12 +280,15 @@ export function AgentTranscriptItem({
             ) : null}
           </div>
         ) : (
-          <WorkspaceAgentMarkdown
-            text={item.text}
-            streaming={streaming}
-            renderingActive={renderingActive}
-            linkNavigation={linkNavigation}
-          />
+          <div className="workspaceAgentMessageResponse">
+            <WorkspaceAgentMarkdown
+              text={item.text}
+              streaming={streaming}
+              renderingActive={renderingActive}
+              linkNavigation={linkNavigation}
+            />
+            {!streaming ? <AgentMessageActions text={item.text} /> : null}
+          </div>
         )}
       </div>
     )
@@ -307,6 +340,53 @@ export function AgentTranscriptItem({
       )}
     </section>
   )
+}
+
+function AgentMessageActions({ text }: { text: string }): JSX.Element {
+  const { t } = useI18n()
+  const [copied, setCopied] = useState(false)
+  const resetTimeoutRef = useRef<number | null>(null)
+  useEffect(() => () => {
+    if (resetTimeoutRef.current !== null) {
+      window.clearTimeout(resetTimeoutRef.current)
+    }
+  }, [])
+  const label = t(copied ? 'agent.responseCopied' : 'agent.copyResponse')
+  return (
+    <div className="workspaceAgentMessageActions" data-agent-message-actions>
+      <button
+        type="button"
+        aria-label={label}
+        title={label}
+        onClick={() => {
+          void writeAgentResponseToClipboard(text).then((didCopy) => {
+            if (!didCopy) return
+            setCopied(true)
+            if (resetTimeoutRef.current !== null) {
+              window.clearTimeout(resetTimeoutRef.current)
+            }
+            resetTimeoutRef.current = window.setTimeout(() => {
+              resetTimeoutRef.current = null
+              setCopied(false)
+            }, 1600)
+          })
+        }}
+      >
+        {copied
+          ? <IconCheck size={13} stroke={2} aria-hidden="true" />
+          : <IconCopy size={13} stroke={1.8} aria-hidden="true" />}
+      </button>
+    </div>
+  )
+}
+
+async function writeAgentResponseToClipboard(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text)
+    return true
+  } catch {
+    return false
+  }
 }
 
 function AgentToolCall({
@@ -478,15 +558,11 @@ function AgentActivity({
       <div className="workspaceAgentActivityBody">
         {items.map((item) =>
           item.type === 'message' && item.role === 'thought' ? (
-            <div className="workspaceAgentActivityThought" key={item.id}>
-              <IconBrain size={12} stroke={1.6} aria-hidden="true" />
-              <WorkspaceAgentMarkdown
-                text={item.text}
-                streaming={item.id === streamingItemId}
-                renderingActive={renderingActive}
-                linkNavigation={linkNavigation}
-              />
-            </div>
+            <AgentActivityThought
+              key={item.id}
+              item={item}
+              streaming={item.id === streamingItemId}
+            />
           ) : (
             <AgentTranscriptItem
               key={item.id}
@@ -513,6 +589,43 @@ function AgentActivity({
   )
 }
 
+function AgentActivityThought({
+  item,
+  streaming
+}: {
+  item: Extract<WorkspaceAgentTranscriptItem, { type: 'message' }>
+  streaming: boolean
+}): JSX.Element {
+  const { t } = useI18n()
+  return (
+    <details
+      className="workspaceAgentActivityThought"
+      open={streaming || undefined}
+      onToggle={(event) => {
+        if (streaming && !event.currentTarget.open) {
+          event.currentTarget.open = true
+        }
+      }}
+    >
+      <summary>
+        <IconBrain size={12} stroke={1.6} aria-hidden="true" />
+        <span>{createAgentThoughtSummary(item.text, t('agent.thinking'))}</span>
+        <IconChevronDown
+          className="workspaceAgentDisclosure"
+          size={11}
+          stroke={1.8}
+          aria-hidden="true"
+        />
+      </summary>
+      <p className="workspaceAgentActivityThoughtBody">{item.text}</p>
+    </details>
+  )
+}
+
+function createAgentThoughtSummary(text: string, fallback: string): string {
+  return text.trim().replace(/\s+/g, ' ') || fallback
+}
+
 export function createWorkspaceAgentTranscriptBlocks(
   items: WorkspaceAgentTranscriptItem[]
 ): WorkspaceAgentTranscriptBlock[] {
@@ -521,7 +634,7 @@ export function createWorkspaceAgentTranscriptBlocks(
   const flushActivity = (): void => {
     if (activityItems.length === 0) return
     blocks.push({
-      id: `activity:${activityItems[0].id}:${activityItems.at(-1)?.id ?? ''}`,
+      id: `activity:${activityItems[0].id}`,
       type: 'activity',
       items: activityItems
     })

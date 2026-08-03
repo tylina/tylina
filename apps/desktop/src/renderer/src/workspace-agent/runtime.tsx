@@ -359,6 +359,7 @@ export function WorkspaceAgentSurface({
   useLayoutEffect(() => {
     const transcript = transcriptRef.current
     if (!isVisible || !isActive || !transcript || !activeSessionId) return
+    if (transcript.querySelector('[data-agent-transcript-interaction-locked]')) return
     const scrollState = transcriptScrollStateRef.current.get(activeSessionId) ?? {
       followLatest: true,
       scrollTop: 0

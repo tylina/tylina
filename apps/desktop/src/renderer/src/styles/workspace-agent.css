@@ -59,6 +59,11 @@
   overflow-anchor: auto;
 }
 
+.workspaceAgentTranscriptItems {
+  display: flow-root;
+  min-width: 0;
+}
+
 .workspaceAgentWelcome {
   display: grid;
   place-items: center;
@@ -402,6 +407,57 @@
 
 .workspaceAgentMessage[data-role='agent'] p {
   padding: 1px 3px;
+}
+
+.workspaceAgentMessageResponse {
+  display: grid;
+  min-width: 0;
+  max-width: 100%;
+  justify-items: start;
+}
+
+.workspaceAgentMessageActions {
+  display: flex;
+  min-height: 19px;
+  align-items: center;
+  padding: 1px 2px 0;
+  opacity: 0;
+  transition: opacity 90ms ease;
+}
+
+.workspaceAgentMessage[data-role='agent']:hover .workspaceAgentMessageActions,
+.workspaceAgentMessage[data-role='agent']:focus-within .workspaceAgentMessageActions {
+  opacity: 1;
+}
+
+.workspaceAgentMessageActions button {
+  display: inline-grid;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  color: var(--tylina-text-faint);
+  background: transparent;
+  cursor: pointer;
+  place-items: center;
+}
+
+.workspaceAgentMessageActions button:hover {
+  color: var(--tylina-text-secondary);
+  background: var(--tylina-surface-hover);
+}
+
+.workspaceAgentMessageActions button:focus-visible {
+  color: var(--tylina-text-secondary);
+  outline: 1px solid var(--tylina-border-focus);
+  outline-offset: 1px;
+}
+
+@media (hover: none) {
+  .workspaceAgentMessageActions {
+    opacity: 1;
+  }
 }
 
 .workspaceAgentThought,

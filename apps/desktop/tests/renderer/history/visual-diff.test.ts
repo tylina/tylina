@@ -10,8 +10,49 @@ import {
   localizeRenderedSelectionBoxes,
   loadWorkspaceHistoryVisualDiff
 } from '../../../src/renderer/src/history/visual-diff'
+import {
+  createVisibleVisualDiffPageIndices
+} from '../../../src/renderer/src/history/visual-diff-ui'
 
 describe('Workspace History rendered visual diff', () => {
+  test('uses provider-mapped changed pages until the user expands all pages', () => {
+    const page = (pageIndex: number) => ({
+      pageIndex,
+      pageSize: { width: 320, height: 220 },
+      pageOffset: { x: 0, y: pageIndex * 220 },
+      svg: `<svg data-page="${pageIndex}" />`
+    })
+    const diff = {
+      before: {
+        pages: [page(0), page(1), page(2)],
+        boxes: [{
+          pageIndex: 1,
+          x: 10,
+          y: 20,
+          width: 80,
+          height: 10
+        }],
+        absent: false
+      },
+      after: {
+        pages: [page(0), page(1), page(2)],
+        boxes: [{
+          pageIndex: 2,
+          x: 10,
+          y: 20,
+          width: 80,
+          height: 10
+        }],
+        absent: false
+      }
+    }
+
+    expect([...createVisibleVisualDiffPageIndices(diff, false)])
+      .toEqual([1, 2])
+    expect([...createVisibleVisualDiffPageIndices(diff, true)])
+      .toEqual([0, 1, 2])
+  })
+
   test('rejects selection boxes when either range anchor is unavailable', () => {
     expect(localizeRenderedSelectionBoxes({
       boxes: [{

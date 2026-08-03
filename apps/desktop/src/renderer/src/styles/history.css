@@ -213,7 +213,7 @@
   white-space: nowrap;
 }
 
-.workspaceHistorySourceExtent {
+.workspaceHistoryDiffExtent {
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
@@ -230,12 +230,12 @@
   white-space: nowrap;
 }
 
-.workspaceHistorySourceExtent:hover {
+.workspaceHistoryDiffExtent:hover {
   color: var(--tylina-text);
   background: var(--tylina-surface-hover);
 }
 
-.workspaceHistorySourceExtent:focus-visible {
+.workspaceHistoryDiffExtent:focus-visible {
   outline: 1px solid var(--tylina-border-focus);
   outline-offset: 1px;
 }

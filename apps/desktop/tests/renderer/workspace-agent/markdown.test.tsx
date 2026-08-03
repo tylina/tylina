@@ -80,6 +80,41 @@ describe('WorkspaceAgentMarkdown links', () => {
     }
   })
 
+  test('does not rewrite settled response DOM for unrelated navigation updates', () => {
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    mountedRoots.push(() => {
+      root.unmount()
+      container.remove()
+    })
+    const render = (navigationVersion: number): void => {
+      root.render(
+        <WorkspaceAgentMarkdown
+          text="Settled **response**"
+          linkNavigation={{
+            workspaceRootPath: '/workspace',
+            runtimeRootPath: null,
+            entries: [],
+            onLocateWorkspaceEntry: vi.fn(() => navigationVersion),
+            onOpenWorkspaceSource: vi.fn()
+          }}
+        />
+      )
+    }
+    act(() => render(1))
+    const paragraph = container.querySelector('p')
+    const range = document.createRange()
+    range.selectNodeContents(paragraph as Node)
+    window.getSelection()?.removeAllRanges()
+    window.getSelection()?.addRange(range)
+
+    act(() => render(2))
+
+    expect(container.querySelector('p')).toBe(paragraph)
+    expect(window.getSelection()?.toString()).toBe('Settled response')
+  })
+
   test('bounds a long rendered response while preserving its start and tail', () => {
     const container = renderMarkdown(
       '# Beginning\n\n' +

@@ -17,11 +17,17 @@ import type {
 const VISUAL_DIFF_BOX_OUTSET_PX = 2
 
 export function WorkspaceHistoryVisualDiffView({
-  diff
+  diff,
+  showAllPages = false
 }: {
   diff: WorkspaceHistoryVisualDiff
+  showAllPages?: boolean
 }): JSX.Element {
   const { t } = useI18n()
+  const visiblePageIndices = createVisibleVisualDiffPageIndices(
+    diff,
+    showAllPages
+  )
   return (
     <div
       className="workspaceHistoryVisualDiff"
@@ -35,6 +41,7 @@ export function WorkspaceHistoryVisualDiffView({
         changeLabel={t('history.visualRegions', { count: diff.before.boxes.length })}
         icon={<IconFileMinus size={15} stroke={1.8} aria-hidden="true" />}
         value={diff.before}
+        visiblePageIndices={visiblePageIndices}
       />
       <span className="workspaceHistoryVisualDirection" aria-hidden="true">
         <IconArrowRight size={16} stroke={1.8} />
@@ -47,6 +54,7 @@ export function WorkspaceHistoryVisualDiffView({
         changeLabel={t('history.visualRegions', { count: diff.after.boxes.length })}
         icon={<IconFilePlus size={15} stroke={1.8} aria-hidden="true" />}
         value={diff.after}
+        visiblePageIndices={visiblePageIndices}
       />
     </div>
   )
@@ -59,7 +67,8 @@ function VisualDiffPane({
   emptyLabel,
   changeLabel,
   icon,
-  value
+  value,
+  visiblePageIndices
 }: {
   side: 'before' | 'after'
   tone: 'removed' | 'added'
@@ -68,6 +77,7 @@ function VisualDiffPane({
   changeLabel: string
   icon: JSX.Element
   value: WorkspaceHistoryVisualDiffSide
+  visiblePageIndices: ReadonlySet<number>
 }): JSX.Element {
   return (
     <section
@@ -86,15 +96,17 @@ function VisualDiffPane({
         </div>
       ) : (
         <div className="workspaceHistoryVisualPages">
-          {value.pages.map((page) => (
-            <VisualDiffPage
-              key={page.pageIndex}
-              side={side}
-              tone={tone}
-              page={page}
-              boxes={value.boxes}
-            />
-          ))}
+          {value.pages
+            .filter((page) => visiblePageIndices.has(page.pageIndex))
+            .map((page) => (
+              <VisualDiffPage
+                key={page.pageIndex}
+                side={side}
+                tone={tone}
+                page={page}
+                boxes={value.boxes}
+              />
+            ))}
         </div>
       )}
     </section>
@@ -117,6 +129,7 @@ function VisualDiffPage({
     <div
       className="workspaceHistoryVisualPage"
       data-testid={`history-visual-diff-page-${side}`}
+      data-page-index={page.pageIndex}
       style={{ aspectRatio: `${page.pageSize.width} / ${page.pageSize.height}` }}
     >
       <img alt="" src={createSvgDataUri(page.svg)} />
@@ -143,6 +156,16 @@ function VisualDiffPage({
       })}
     </div>
   )
+}
+
+export function createVisibleVisualDiffPageIndices(
+  diff: WorkspaceHistoryVisualDiff,
+  showAllPages: boolean
+): ReadonlySet<number> {
+  const indices = showAllPages
+    ? [...diff.before.pages, ...diff.after.pages].map((page) => page.pageIndex)
+    : [...diff.before.boxes, ...diff.after.boxes].map((box) => box.pageIndex)
+  return new Set(indices)
 }
 
 function createSvgDataUri(svg: string): string {

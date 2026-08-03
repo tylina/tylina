@@ -714,7 +714,8 @@ Version History 从 File 菜单或右上角低干扰浮动按钮进入同一个�
 不能因内部侧栏或比较区变宽而向一侧偏移或裁掉边缘。
 左侧按时间列出持久化版本，右侧先列出变更文件。
 `.typ` 变更默认并排显示两份真实编译页面，旧页面用细红框标出删除区域，
-新页面用细绿框标出增加区域；用户可以随时切换到带上下文和行号的 source diff。
+新页面用细绿框标出增加区域；默认只显示任一侧存在 provider-mapped 变更框的页面，
+用户可以显式展开全部页面，或随时切换到带上下文和行号的 source diff。
 结构 provider 先确认合法的 changed nodes；
 当一个 coarse node 内只有部分 source 行变化时，框选继续收窄到该节点内的真实变更行，
 不能把整个调用在多页上的所有 provenance 当作变化。
@@ -913,6 +914,13 @@ workspace 外路径不能获得文件导航能力。
 用户向上阅读后不能被 token、工具状态或文件变化强制滚回底部。
 Renderer 每个 animation frame 至多合并一次流式事件，
 不能让 token 粒度的 React 更新拖慢 Document 输入或预览。
+完成的 Agent 回复必须保持稳定 DOM；
+workspace context、navigation 或其它侧栏状态更新不能重写相同回复，
+也不能清空浏览器文本选区或让 pointer 在文本与普通点击状态间闪烁。
+鼠标仍按住并拖选 transcript 文本时可以短暂延后流式投影，松手后立即追上最新内容；
+保留一个已完成选区本身不能暂停 Agent 输出。
+过程组中的每条思考使用一行纯文本摘要，展开后显示完整原始文本而不是 Markdown；
+完成的 Agent 回复在 hover 或键盘 focus 时提供低权重复制操作，并复制原始 Markdown 文本。
 
 权限请求只显示 Agent 提供的可选项，并允许取消；
 停止当前 turn 时也必须取消尚未回答的权限请求。

@@ -111,7 +111,7 @@ describe('AgentTranscriptItem', () => {
     )).toHaveLength(1)
   })
 
-  test('renders Markdown in the active streaming thought', () => {
+  test('renders the active streaming thought as literal text', () => {
     const container = renderElement(
       <AgentTranscript
         status="running"
@@ -126,12 +126,148 @@ describe('AgentTranscriptItem', () => {
     const activity = container.querySelector('.workspaceAgentActivity')
     expect(activity?.getAttribute('data-status')).toBe('running')
     expect(activity).toHaveProperty('open', true)
-    expect(activity?.querySelectorAll(
-      '.workspaceAgentMarkdown[data-streaming="true"]'
-    )).toHaveLength(1)
-    expect(activity?.querySelector(
-      '.workspaceAgentActivityBody strong'
-    )?.textContent).toBe('Partial reasoning')
+    const thoughtBodies = Array.from(activity?.querySelectorAll(
+      '.workspaceAgentActivityThoughtBody'
+    ) ?? [])
+    expect(thoughtBodies.at(-1)?.textContent)
+      .toBe('**Partial reasoning**')
+    expect(activity?.querySelector('.workspaceAgentActivityBody strong'))
+      .toBeNull()
+  })
+
+  test('keeps completed thoughts compact until their row is expanded', () => {
+    const container = renderElement(
+      <AgentTranscript
+        status="ready"
+        items={[
+          thought('thought-1', 'Inspecting\n\n**Full reasoning detail**')
+        ]}
+        onRespondPermission={vi.fn()}
+      />
+    )
+    const activity = container.querySelector<HTMLDetailsElement>(
+      '.workspaceAgentActivity'
+    )
+    const thoughtDisclosure = container.querySelector<HTMLDetailsElement>(
+      '.workspaceAgentActivityThought'
+    )
+
+    expect(activity?.open).toBe(false)
+    expect(thoughtDisclosure?.open).toBe(false)
+    act(() => {
+      if (activity) activity.open = true
+      thoughtDisclosure?.querySelector('summary')?.click()
+    })
+    expect(thoughtDisclosure?.open).toBe(true)
+    expect(thoughtDisclosure?.querySelector(
+      '.workspaceAgentActivityThoughtBody'
+    )?.textContent).toBe('Inspecting\n\n**Full reasoning detail**')
+    expect(thoughtDisclosure?.querySelector('strong')).toBeNull()
+  })
+
+  test('keeps an activity DOM node and browser selection while steps append', () => {
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    roots.push(root)
+    const renderItems = (items: WorkspaceAgentTranscriptItem[]): void => {
+      root.render(
+        <AgentTranscript
+          status="ready"
+          items={items}
+          onRespondPermission={vi.fn()}
+        />
+      )
+    }
+    act(() => renderItems([thought('thought-1', 'Stable reasoning')]))
+    const activity = container.querySelector<HTMLDetailsElement>(
+      '.workspaceAgentActivity'
+    )
+    const thoughtBody = container.querySelector(
+      '.workspaceAgentActivityThoughtBody'
+    )
+    const range = document.createRange()
+    range.selectNodeContents(thoughtBody as Node)
+    window.getSelection()?.removeAllRanges()
+    window.getSelection()?.addRange(range)
+
+    act(() => renderItems([
+      thought('thought-1', 'Stable reasoning'),
+      tool('tool-1', 'Compile main.typ')
+    ]))
+
+    expect(container.querySelector('.workspaceAgentActivity')).toBe(activity)
+    expect(window.getSelection()?.toString()).toBe('Stable reasoning')
+  })
+
+  test('freezes streamed message DOM while the user selects its text', async () => {
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    roots.push(root)
+    const renderText = (text: string): void => {
+      root.render(
+        <AgentTranscript
+          status="running"
+          items={[agentMessage('message-1', text)]}
+          onRespondPermission={vi.fn()}
+        />
+      )
+    }
+    act(() => renderText('Selectable response'))
+    const transcript = container.querySelector(
+      '.workspaceAgentTranscriptItems'
+    ) as HTMLElement
+    const response = container.querySelector(
+      '.workspaceAgentMarkdown'
+    ) as HTMLElement
+
+    act(() => {
+      transcript.dispatchEvent(new MouseEvent('pointerdown', {
+        bubbles: true,
+        button: 0
+      }))
+    })
+    const range = document.createRange()
+    range.selectNodeContents(response)
+    window.getSelection()?.removeAllRanges()
+    window.getSelection()?.addRange(range)
+    act(() => document.dispatchEvent(new Event('selectionchange')))
+    act(() => renderText('Selectable response with streamed suffix'))
+
+    expect(response.textContent).toBe('Selectable response')
+    expect(window.getSelection()?.toString()).toBe('Selectable response')
+
+    window.getSelection()?.removeAllRanges()
+    act(() => window.dispatchEvent(new Event('pointerup')))
+    await act(async () => {
+      await new Promise((resolve) => window.setTimeout(resolve, 70))
+    })
+    expect(container.querySelector('.workspaceAgentMarkdown')?.textContent)
+      .toBe('Selectable response with streamed suffix')
+  })
+
+  test('copies a completed Agent response as its raw Markdown', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText }
+    })
+    const source = '## Result\n\n**Keep the source syntax**'
+    const container = renderElement(
+      <AgentTranscriptItem
+        item={agentMessage('message-1', source)}
+        onRespondPermission={vi.fn()}
+      />
+    )
+    const copyButton = container.querySelector<HTMLButtonElement>(
+      '[data-agent-message-actions] button'
+    )
+
+    await act(async () => copyButton?.click())
+
+    expect(writeText).toHaveBeenCalledWith(source)
+    expect(copyButton?.getAttribute('aria-label')).toBe('Response copied')
   })
 
   test('closes an active process only after the Agent turn settles', () => {
@@ -302,6 +438,21 @@ function thought(id: string, text: string): WorkspaceAgentTranscriptItem {
     id,
     type: 'message',
     role: 'thought',
+    messageId: id,
+    text,
+    skill: null,
+    attachments: []
+  }
+}
+
+function agentMessage(
+  id: string,
+  text: string
+): WorkspaceAgentTranscriptItem {
+  return {
+    id,
+    type: 'message',
+    role: 'agent',
     messageId: id,
     text,
     skill: null,

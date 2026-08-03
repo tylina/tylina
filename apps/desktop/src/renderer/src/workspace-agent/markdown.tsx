@@ -73,6 +73,7 @@ export const WorkspaceAgentMarkdown = memo(function WorkspaceAgentMarkdown({
     ),
     [markdownWindow, t]
   )
+  const innerHtml = useMemo(() => ({ __html: html }), [html])
   const [linkPopover, setLinkPopover] =
     useState<WorkspaceAgentLinkPopoverState | null>(null)
   const popoverRef = useRef<HTMLDivElement | null>(null)
@@ -216,7 +217,7 @@ export const WorkspaceAgentMarkdown = memo(function WorkspaceAgentMarkdown({
         data-truncated={
           markdownWindow.omittedCharacters > 0 ? 'true' : undefined
         }
-        dangerouslySetInnerHTML={{ __html: html }}
+        dangerouslySetInnerHTML={innerHtml}
         onClick={handleLinkClick}
       />
       {linkPopover

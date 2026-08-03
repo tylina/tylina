@@ -52,6 +52,7 @@ export function WorkspaceHistoryModal({
 }): JSX.Element {
   const { t, locale } = useI18n()
   const [showFullSource, setShowFullSource] = useState(false)
+  const [showAllVisualPages, setShowAllVisualPages] = useState(false)
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') onClose()
@@ -61,6 +62,7 @@ export function WorkspaceHistoryModal({
   }, [onClose])
   useEffect(() => {
     setShowFullSource(false)
+    setShowAllVisualPages(false)
   }, [selectedEntryId, selectedFilePath])
 
   const selectedChange = version?.entry.changes.find(
@@ -196,7 +198,7 @@ export function WorkspaceHistoryModal({
                       ) : null}
                       {selectedChange && activeDiffView === 'source' ? (
                         <button
-                          className="workspaceHistorySourceExtent"
+                          className="workspaceHistoryDiffExtent"
                           type="button"
                           aria-pressed={showFullSource}
                           onClick={() => setShowFullSource((current) => !current)}
@@ -214,11 +216,38 @@ export function WorkspaceHistoryModal({
                             ? 'history.showChanges'
                             : 'history.showFullFile')}
                         </button>
+                      ) : selectedChange &&
+                      activeDiffView === 'visual' &&
+                      visualDiffState.status === 'available' ? (
+                        <button
+                          className="workspaceHistoryDiffExtent"
+                          type="button"
+                          aria-pressed={showAllVisualPages}
+                          onClick={() => setShowAllVisualPages(
+                            (current) => !current
+                          )}
+                        >
+                          {showAllVisualPages ? (
+                            <IconFocus2 size={14} stroke={1.8} aria-hidden="true" />
+                          ) : (
+                            <IconFileDescription
+                              size={14}
+                              stroke={1.8}
+                              aria-hidden="true"
+                            />
+                          )}
+                          {t(showAllVisualPages
+                            ? 'history.showChangedPages'
+                            : 'history.showAllPages')}
+                        </button>
                       ) : null}
                     </div>
                     {selectedChange && activeDiffView === 'visual' ? (
                       visualDiffState.status === 'available' ? (
-                        <WorkspaceHistoryVisualDiffView diff={visualDiffState.diff} />
+                        <WorkspaceHistoryVisualDiffView
+                          diff={visualDiffState.diff}
+                          showAllPages={showAllVisualPages}
+                        />
                       ) : (
                         <div className="workspaceHistoryVisualLoading" role="status">
                           <span />

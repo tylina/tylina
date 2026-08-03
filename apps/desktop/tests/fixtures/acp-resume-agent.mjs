@@ -76,7 +76,7 @@ agent({ name: 'tylina-resume-fixture' })
       sessionUpdate: 'agent_thought_chunk',
       content: {
         type: 'text',
-        text: '先检查文档结构与已有内容。'
+        text: '先检查 **文档结构** 与已有内容。'
       }
     })
     await notify({
