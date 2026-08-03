@@ -1,0 +1,4 @@
+interface:
+  display_name: "Organize Notes"
+  short_description: "Turn rough material into navigable semantic notes"
+  default_prompt: "Use $organize-notes to organize these notes without losing important information."

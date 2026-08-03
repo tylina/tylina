@@ -1,0 +1,4 @@
+interface:
+  display_name: "Write Pseudocode"
+  short_description: "Write readable pseudocode with preserved semantics"
+  default_prompt: "Use $write-pseudocode to create or improve this algorithm description."

@@ -75,7 +75,8 @@
 ## P1: Agent、Skills 与 MCP
 
 - [x] 把内置 Skill 正文迁移到 packaged `resources/skills`，
-      由 main process 按 allowlist 渐进加载共享 Typst core 与单一 domain resource；
+      每个可见任务入口和共享领域能力都使用真实 Skill 包，
+      由 main process 按统一 catalog 渐进加载任务、共享 Typst core 与单一 domain resource；
       提供快速/复杂 Slides、图表、diagram、伪代码、定理和表格入口，
       并由只读 Tylina MCP 按 portable path 有界读取所需 packaged reference。
 - [x] 把 SeaSlides Canvas、Plain 与 Rich 主题接入 Template Gallery；

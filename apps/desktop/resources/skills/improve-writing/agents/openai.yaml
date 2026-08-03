@@ -1,0 +1,4 @@
+interface:
+  display_name: "Improve Writing"
+  short_description: "Polish clarity and flow without changing meaning"
+  default_prompt: "Use $improve-writing to improve the attached writing while preserving its meaning."

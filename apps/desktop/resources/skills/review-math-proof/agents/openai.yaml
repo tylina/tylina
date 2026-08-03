@@ -1,0 +1,4 @@
+interface:
+  display_name: "Review Math Proof"
+  short_description: "Check correctness, assumptions, and explanatory clarity"
+  default_prompt: "Use $review-math-proof to review this proof without silently changing its claim."

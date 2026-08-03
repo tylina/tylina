@@ -1,8 +1,34 @@
 {
-  "version": 1,
+  "version": 2,
   "skills": [
     {
+      "id": "continue-writing",
+      "kind": "task",
+      "dependencies": ["typst-authoring"],
+      "source": []
+    },
+    {
+      "id": "improve-writing",
+      "kind": "task",
+      "dependencies": ["typst-authoring"],
+      "source": []
+    },
+    {
+      "id": "summarize-content",
+      "kind": "task",
+      "dependencies": ["typst-authoring"],
+      "source": []
+    },
+    {
+      "id": "organize-notes",
+      "kind": "task",
+      "dependencies": ["typst-authoring"],
+      "source": []
+    },
+    {
       "id": "typst-authoring",
+      "kind": "task",
+      "dependencies": [],
       "source": [
         {
           "url": "https://github.com/Myriad-Dreamin/tinymist/tree/66eaee47519037a09db5c18f69815bfe3e84b04a/.codex/skills/typst-writing-document",
@@ -15,11 +41,105 @@
       ]
     },
     {
+      "id": "write-report",
+      "kind": "task",
+      "dependencies": ["typst-authoring"],
+      "source": []
+    },
+    {
+      "id": "write-academic-paper",
+      "kind": "task",
+      "dependencies": ["typst-authoring", "typst-academic"],
+      "source": []
+    },
+    {
+      "id": "write-assignment",
+      "kind": "task",
+      "dependencies": ["typst-authoring"],
+      "source": []
+    },
+    {
+      "id": "quick-slides",
+      "kind": "task",
+      "dependencies": ["typst-authoring", "typst-slides-simple"],
+      "source": []
+    },
+    {
+      "id": "touying-slides",
+      "kind": "task",
+      "dependencies": ["typst-authoring", "typst-slides-complex"],
+      "source": []
+    },
+    {
+      "id": "typst-diagnostics",
+      "kind": "task",
+      "dependencies": ["typst-authoring"],
+      "source": []
+    },
+    {
+      "id": "review-academic",
+      "kind": "task",
+      "dependencies": ["typst-authoring", "typst-academic"],
+      "source": []
+    },
+    {
+      "id": "write-math-proof",
+      "kind": "task",
+      "dependencies": ["typst-authoring", "typst-theorems"],
+      "source": []
+    },
+    {
+      "id": "review-math-proof",
+      "kind": "task",
+      "dependencies": ["typst-authoring", "typst-theorems"],
+      "source": []
+    },
+    {
+      "id": "write-theorem",
+      "kind": "task",
+      "dependencies": ["typst-authoring", "typst-theorems"],
+      "source": []
+    },
+    {
+      "id": "build-table",
+      "kind": "task",
+      "dependencies": ["typst-authoring", "typst-tables"],
+      "source": []
+    },
+    {
+      "id": "clarify-table",
+      "kind": "task",
+      "dependencies": ["typst-authoring", "typst-tables"],
+      "source": []
+    },
+    {
+      "id": "build-chart",
+      "kind": "task",
+      "dependencies": ["typst-authoring", "typst-charts"],
+      "source": []
+    },
+    {
+      "id": "build-diagram",
+      "kind": "task",
+      "dependencies": ["typst-authoring", "typst-diagrams"],
+      "source": []
+    },
+    {
+      "id": "write-pseudocode",
+      "kind": "task",
+      "dependencies": ["typst-authoring", "typst-pseudocode"],
+      "source": []
+    },
+    {
       "id": "typst-academic",
+      "kind": "foundation",
+      "dependencies": [],
       "source": []
     },
     {
       "id": "typst-slides-simple",
+      "kind": "foundation",
+      "dependencies": [],
       "source": [
         {
           "url": "https://github.com/touying-typ/seaslides",
@@ -29,6 +149,8 @@
     },
     {
       "id": "typst-slides-complex",
+      "kind": "foundation",
+      "dependencies": [],
       "source": [
         {
           "url": "https://github.com/touying-typ/seaslides",
@@ -38,14 +160,20 @@
     },
     {
       "id": "typst-theorems",
+      "kind": "foundation",
+      "dependencies": [],
       "source": []
     },
     {
       "id": "typst-tables",
+      "kind": "foundation",
+      "dependencies": [],
       "source": []
     },
     {
       "id": "typst-charts",
+      "kind": "foundation",
+      "dependencies": [],
       "source": [
         {
           "url": "https://github.com/touying-typ/seaslides",
@@ -55,6 +183,8 @@
     },
     {
       "id": "typst-diagrams",
+      "kind": "foundation",
+      "dependencies": [],
       "source": [
         {
           "url": "https://github.com/touying-typ/seaslides",
@@ -64,6 +194,8 @@
     },
     {
       "id": "typst-pseudocode",
+      "kind": "foundation",
+      "dependencies": [],
       "source": [
         {
           "url": "https://github.com/touying-typ/seaslides",

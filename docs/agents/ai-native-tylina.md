@@ -214,6 +214,12 @@ Agent 可以根据当前文档推荐 Skill，
 
 用户自定义、团队共享、在线安装和复杂 Skill dependencies 属于后续能力。
 第一阶段先保证内置 Skills 可发现、可理解、可运行。
+每个内置任务入口与共享领域能力都必须是 `apps/desktop/resources/skills` 下的真实 Skill 包；
+顶层目录包含 `SKILL.md` 与 `agents/openai.yaml`，并全部登记在同一份 catalog。
+任务 Skill 只描述该任务的范围和 workflow，catalog 声明它需要的共享 Typst 与领域 Skill；
+main 先加载用户选择的任务 Skill，再按 catalog 顺序渐进加载依赖。
+TypeScript 只保留可序列化 id、target 和 UI presentation，不能再保存第二份任务正文或依赖表。
+
 内置 Skills 稳定后，再建设用户与 workspace 两级 Skills 管理，
 覆盖安装、启停、更新、来源与信任检查、配置和失败恢复。
 
@@ -243,7 +249,7 @@ Skills 内容遵守以下边界：
 不能把未初始化的模板描述成已经写入 workspace。
 
 内置 Skill 的详细内容位于 `apps/desktop/resources/skills`，
-main process 按显式 allowlist 读取对应 `SKILL.md`，缓存后注入当前 prompt。
+main process 按 catalog allowlist 读取任务与依赖的 `SKILL.md`，缓存后注入当前 prompt。
 renderer 只拥有可发现的 catalog 与本地化展示，
 不能读取任意路径或把资源正文复制到前端状态。
 packaged build 把相同目录作为只读 resources 发布；

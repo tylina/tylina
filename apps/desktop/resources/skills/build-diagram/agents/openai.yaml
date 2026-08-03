@@ -1,0 +1,4 @@
+interface:
+  display_name: "Build Diagram"
+  short_description: "Build an editable diagram with faithful relationships"
+  default_prompt: "Use $build-diagram to create an editable diagram from these relationships."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Build Chart"
+  short_description: "Build a legible chart from unchanged source data"
+  default_prompt: "Use $build-chart to create a chart that answers the stated comparison."

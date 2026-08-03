@@ -1,0 +1,4 @@
+interface:
+  display_name: "Clarify Table"
+  short_description: "Clarify table structure while preserving every value"
+  default_prompt: "Use $clarify-table to improve this table without changing its data."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Write Theorem"
+  short_description: "Create semantic theorem and proof structures"
+  default_prompt: "Use $write-theorem to create or improve this theorem content."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Continue Writing"
+  short_description: "Continue from the selected point in the existing voice"
+  default_prompt: "Use $continue-writing to continue this document from the attached point."

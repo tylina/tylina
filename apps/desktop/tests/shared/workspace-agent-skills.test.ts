@@ -76,7 +76,7 @@ describe('workspace Agent built-in Skills', () => {
 
     expect(instruction).toContain('explicitly selected')
     expect(instruction).toContain('source-backed selection')
-    expect(instruction).toContain('Summarize')
+    expect(instruction).toContain('bundled Skill package')
   })
 
   test('describes an exact insertion point without treating it as a blank document', () => {
@@ -86,42 +86,10 @@ describe('workspace Agent built-in Skills', () => {
     })
 
     expect(instruction).toContain('source-backed insertion point')
-    expect(instruction).toContain('Continue writing')
     expect(instruction).not.toContain('current blank document')
   })
 
-  test('composes source, diagnostic, and visual verification workflows', () => {
-    const sourceInstruction = createWorkspaceAgentSkillInstruction({
-      id: 'continue-writing',
-      target: 'insertion'
-    })
-    const diagnosticInstruction = createWorkspaceAgentSkillInstruction({
-      id: 'typst-diagnostics',
-      target: 'document'
-    })
-    const visualInstruction = createWorkspaceAgentSkillInstruction({
-      id: 'touying-slides',
-      target: 'blank'
-    })
-
-    expect(sourceInstruction).toContain('tylina_validate_document')
-    expect(sourceInstruction).not.toContain('tylina_render_overview')
-    expect(diagnosticInstruction).toContain('structured diagnostics')
-    expect(diagnosticInstruction).toContain('tylina_validate_document')
-    expect(visualInstruction).toContain('tylina_render_overview')
-    expect(visualInstruction).toContain('tylina_render_page')
-    expect(visualInstruction).toContain('existing framework')
-    expect(visualInstruction).not.toMatch(/touying:\\d/u)
-  })
-
-  test('keeps package, evidence, table, and assignment work grounded', () => {
-    const tableInstruction = createWorkspaceAgentSkillInstruction({
-      id: 'clarify-table',
-      target: 'selection'
-    })
-    expect(tableInstruction).toContain('Do not invent missing values')
-    expect(tableInstruction).toContain('semantic table')
-
+  test('accepts the creation and review task ids without embedding their bodies', () => {
     const paper = normalizeWorkspaceAgentSkillInvocation({
       id: 'write-academic-paper',
       target: 'document'
@@ -132,57 +100,59 @@ describe('workspace Agent built-in Skills', () => {
     })
     expect(paper).not.toBeNull()
     expect(assignment).not.toBeNull()
-    expect(createWorkspaceAgentSkillInstruction(paper!)).toContain(
-      'Never invent citations, evidence, or results'
+    expect(createWorkspaceAgentSkillInstruction(paper!)).not.toContain(
+      'Never invent citations'
     )
-    expect(createWorkspaceAgentSkillInstruction(assignment!)).toContain(
-      'distinguish the assignment prompt from the answer'
+    expect(createWorkspaceAgentSkillInstruction(assignment!)).not.toContain(
+      'assignment prompt from the answer'
     )
   })
 
-  test('loads only the selected bundled Skill resources', () => {
+  test('loads the selected bundled Skill package before shared dependencies', () => {
     const slides = createWorkspaceAgentSkillInstruction({
       id: 'touying-slides',
       target: 'blank'
     })
     expect(slides).toContain('tylina_list_templates')
     expect(getWorkspaceAgentSkillResourceIds('touying-slides')).toEqual([
+      'touying-slides',
       'typst-authoring',
       'typst-slides-complex'
     ])
     expect(getWorkspaceAgentSkillResourceIds('quick-slides')).toEqual([
+      'quick-slides',
       'typst-authoring',
       'typst-slides-simple'
     ])
     expect(getWorkspaceAgentSkillResourceIds('write-academic-paper')).toEqual([
+      'write-academic-paper',
       'typst-authoring',
       'typst-academic'
     ])
     expect(getWorkspaceAgentSkillResourceIds('typst-diagnostics')).toEqual([
+      'typst-diagnostics',
       'typst-authoring'
     ])
   })
 
-  test('grounds creation Skills in their target and validation workflow', () => {
+  test('grounds creation Skills in their selected target', () => {
     const authoring = createWorkspaceAgentSkillInstruction({
       id: 'typst-authoring',
       target: 'blank'
     })
     expect(authoring).toContain('tylina_list_templates')
-    expect(authoring).toContain('maintainable Typst document')
 
     const proof = createWorkspaceAgentSkillInstruction({
       id: 'write-math-proof',
       target: 'insertion'
     })
     expect(proof).toContain('source-backed insertion point')
-    expect(proof).toContain('intended claim')
 
-    const table = createWorkspaceAgentSkillInstruction({
+    expect(createWorkspaceAgentSkillInstruction({
       id: 'build-table',
       target: 'selection'
-    })
-    expect(table).toContain('preserving every value')
+    })).toContain('source-backed selection')
+    expect(getWorkspaceAgentSkillResourceIds('build-table')[0]).toBe('build-table')
     expect(getWorkspaceAgentSkillResourceIds('build-table')).toContain('typst-tables')
   })
 

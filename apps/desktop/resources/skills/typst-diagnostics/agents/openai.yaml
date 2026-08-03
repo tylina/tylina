@@ -1,0 +1,4 @@
+interface:
+  display_name: "Typst Diagnostics"
+  short_description: "Trace real structured diagnostics to their root cause"
+  default_prompt: "Use $typst-diagnostics to diagnose this document from real compiler evidence."

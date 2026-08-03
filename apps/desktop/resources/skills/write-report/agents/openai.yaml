@@ -1,0 +1,4 @@
+interface:
+  display_name: "Write Report"
+  short_description: "Create an evidence-aware, visually verified report"
+  default_prompt: "Use $write-report to create or improve this report for the stated audience."

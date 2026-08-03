@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 
 import { describe, expect, test } from 'vitest'
@@ -36,32 +36,36 @@ describe('workspace Agent bundled Skill resources', () => {
     const loadSkillResources = createWorkspaceAgentSkillResourceLoader({ skillsRootPath })
 
     const quickSlides = await loadSkillResources('quick-slides')
-    expect(quickSlides).toHaveLength(2)
-    expect(quickSlides[0]).toContain('Tylina bundled Skill resource: typst-authoring')
-    expect(quickSlides[1]).toContain('Tylina bundled Skill resource: typst-slides-simple')
-    expect(quickSlides[1]).toContain("read only that theme's `theme.md` and `demo.typ`")
-    expect(quickSlides[1]).toContain('tylina_read_skill_resource')
-    expect(quickSlides[1]).toContain(
+    expect(quickSlides).toHaveLength(3)
+    expect(quickSlides[0]).toContain('Tylina bundled Skill resource: quick-slides')
+    expect(quickSlides[0]).toContain('Quickly create a coherent Typst slide deck')
+    expect(quickSlides[1]).toContain('Tylina bundled Skill resource: typst-authoring')
+    expect(quickSlides[2]).toContain('Tylina bundled Skill resource: typst-slides-simple')
+    expect(quickSlides[2]).toContain("read only that theme's `theme.md` and `demo.typ`")
+    expect(quickSlides[2]).toContain('tylina_read_skill_resource')
+    expect(quickSlides[2]).toContain(
       '${TYLINA_SKILLS_ROOT}/_shared/slides/themes'
     )
-    expect(quickSlides[1]).toContain(
+    expect(quickSlides[2]).toContain(
       '`${SKILL_DIR}/...` maps to `typst-slides-simple/...'
     )
-    expect(quickSlides[1]).toContain(
+    expect(quickSlides[2]).toContain(
       '`${TYLINA_SKILLS_ROOT}/...` maps to the path after that prefix'
     )
-    expect(quickSlides[1]).not.toContain(
+    expect(quickSlides[2]).not.toContain(
       `${skillsRootPath}/_shared/slides/themes`
     )
 
     const complexSlides = await loadSkillResources('touying-slides')
-    expect(complexSlides).toHaveLength(2)
-    expect(complexSlides[1]).toContain('complete SeaSlides-derived presentation process')
-    expect(complexSlides[1]).toContain('/references/seaslides')
+    expect(complexSlides).toHaveLength(3)
+    expect(complexSlides[0]).toContain('Tylina bundled Skill resource: touying-slides')
+    expect(complexSlides[2]).toContain('complete SeaSlides-derived presentation process')
+    expect(complexSlides[2]).toContain('/references/seaslides')
 
     const chart = await loadSkillResources('build-chart')
-    expect(chart).toHaveLength(2)
-    expect(chart[1]).toContain('Tylina bundled Skill resource: typst-charts')
+    expect(chart).toHaveLength(3)
+    expect(chart[0]).toContain('Tylina bundled Skill resource: build-chart')
+    expect(chart[2]).toContain('Tylina bundled Skill resource: typst-charts')
     expect(chart.join('\n')).not.toContain('typst-slides-complex')
   })
 
@@ -74,34 +78,61 @@ describe('workspace Agent bundled Skill resources', () => {
       loadSkillResources: createWorkspaceAgentSkillResourceLoader({ skillsRootPath })
     })
 
-    expect(content).toHaveLength(4)
+    expect(content).toHaveLength(5)
     expect(content[0]).toMatchObject({ type: 'text' })
     expect(content[1]).toMatchObject({
       type: 'text',
-      text: expect.stringContaining('Tylina bundled Skill resource: typst-authoring')
+      text: expect.stringContaining('Tylina bundled Skill resource: quick-slides')
     })
     expect(content[2]).toMatchObject({
       type: 'text',
+      text: expect.stringContaining('Tylina bundled Skill resource: typst-authoring')
+    })
+    expect(content[3]).toMatchObject({
+      type: 'text',
       text: expect.stringContaining('Tylina bundled Skill resource: typst-slides-simple')
     })
-    expect(content[3]).toEqual({
+    expect(content[4]).toEqual({
       type: 'text',
       text: 'Make a short deck about source mapping.'
     })
   })
 
-  test('keeps the checked-in resource catalog aligned with callable resources', async () => {
+  test('keeps every checked-in Skill package aligned with the resource catalog', async () => {
     const catalog = JSON.parse(
       await readFile(`${skillsRootPath}/catalog.json`, 'utf8')
-    ) as { skills: Array<{ id: string }> }
+    ) as {
+      skills: Array<{
+        id: string
+        kind: 'task' | 'foundation'
+        dependencies: string[]
+      }>
+    }
 
-    expect(catalog.skills.map((skill) => skill.id)).toEqual([
-      ...WORKSPACE_AGENT_SKILL_RESOURCE_IDS
-    ])
+    const packageIds = (await readdir(skillsRootPath, { withFileTypes: true }))
+      .filter((entry) => entry.isDirectory() && !entry.name.startsWith('_'))
+      .map((entry) => entry.name)
+      .sort()
+    const catalogIds = catalog.skills.map((skill) => skill.id)
+
+    expect([...catalogIds].sort()).toEqual(packageIds)
+    expect([...WORKSPACE_AGENT_SKILL_RESOURCE_IDS].sort()).toEqual(packageIds)
     for (const id of WORKSPACE_AGENT_SKILL_RESOURCE_IDS) {
       const skill = await readFile(`${skillsRootPath}/${id}/SKILL.md`, 'utf8')
       expect(skill).toMatch(new RegExp(`^---\\nname: ${id}\\n`, 'u'))
       expect(skill.length, id).toBeLessThanOrEqual(64 * 1024)
+      expect(await readFile(
+        `${skillsRootPath}/${id}/agents/openai.yaml`,
+        'utf8'
+      )).toContain('interface:')
+    }
+    for (const skill of catalog.skills) {
+      expect(new Set(skill.dependencies).size, skill.id).toBe(
+        skill.dependencies.length
+      )
+      for (const dependency of skill.dependencies) {
+        expect(catalogIds, `${skill.id} -> ${dependency}`).toContain(dependency)
+      }
     }
   })
 })
