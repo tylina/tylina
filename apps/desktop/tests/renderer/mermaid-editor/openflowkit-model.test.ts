@@ -2,12 +2,21 @@ import { describe, expect, it } from 'vitest'
 
 import {
   appendOpenFlowKitNode,
+  appendOpenFlowKitConnectedNode,
+  copyOpenFlowKitSelection,
   connectOpenFlowKitNodes,
   convertOpenFlowKitDiagram,
+  duplicateOpenFlowKitSelection,
+  pasteOpenFlowKitSelection,
   parseOpenFlowKitMermaid,
   removeOpenFlowKitNode,
+  renameOpenFlowKitNode,
+  reverseOpenFlowKitEdge,
   serializeOpenFlowKitMermaid,
-  updateOpenFlowKitNodeLabel
+  updateOpenFlowKitEdge,
+  updateOpenFlowKitNode,
+  updateOpenFlowKitNodeLabel,
+  wrapOpenFlowKitSelectionInSection
 } from '../../../src/renderer/src/mermaid-editor/openflowkit/model'
 
 const FIXTURES = [
@@ -166,5 +175,114 @@ describe('OpenFlowKit Mermaid model', () => {
     expect(converted.importState).toBe('editable_full')
     expect(converted.source).not.toBe(parsed.source)
     expect(parseOpenFlowKitMermaid(converted.source).importState).toBe('editable_full')
+  })
+
+  it('duplicates a multi-node selection with its internal connections', () => {
+    const parsed = parseOpenFlowKitMermaid(`flowchart LR
+  A[One] --> B[Two]
+  B --> C[Three]`)
+    const duplicated = duplicateOpenFlowKitSelection(parsed, ['A', 'B'])
+    const reparsed = parseOpenFlowKitMermaid(duplicated.source)
+
+    expect(reparsed.nodes.map((node) => node.id)).toEqual([
+      'A', 'B', 'C', 'A_copy', 'B_copy'
+    ])
+    expect(reparsed.edges.map((edge) => [edge.source, edge.target])).toEqual([
+      ['A', 'B'],
+      ['B', 'C'],
+      ['A_copy', 'B_copy']
+    ])
+  })
+
+  it('copies a semantic fragment and pastes independent Mermaid nodes', () => {
+    const source = parseOpenFlowKitMermaid(`classDiagram
+  class User {
+    +id: UUID
+  }
+  class Team
+  User --> Team : belongs to`)
+    const clipboard = copyOpenFlowKitSelection(source, ['User', 'Team'])
+    const pasted = pasteOpenFlowKitSelection(source, clipboard)
+    const reparsed = parseOpenFlowKitMermaid(pasted.source)
+
+    expect(reparsed.nodes.map((node) => node.id)).toEqual([
+      'User', 'Team', 'User_copy', 'Team_copy'
+    ])
+    expect(reparsed.nodes.find((node) => node.id === 'User_copy')?.data.classAttributes)
+      .toEqual(['+id: UUID'])
+    expect(reparsed.edges.at(-1)).toMatchObject({
+      source: 'User_copy',
+      target: 'Team_copy',
+      label: 'belongs to'
+    })
+  })
+
+  it('updates family-specific node and edge properties through ordinary Mermaid', () => {
+    const source = parseOpenFlowKitMermaid(`erDiagram
+  USER {
+    uuid id PK
+  }
+  TEAM {
+    uuid id PK
+  }
+  USER ||--o{ TEAM : joins`)
+    const nodeEdited = updateOpenFlowKitNode(source, 'USER', {
+      erFields: [{
+        name: 'email',
+        dataType: 'string',
+        isPrimaryKey: false,
+        isForeignKey: false,
+        isUnique: true
+      }]
+    })
+    const edgeEdited = updateOpenFlowKitEdge(nodeEdited, nodeEdited.edges[0].id, {
+      label: 'owns',
+      data: { erRelation: '||--||' }
+    })
+    const reparsed = parseOpenFlowKitMermaid(edgeEdited.source)
+
+    expect(reparsed.nodes.find((node) => node.id === 'USER')?.data.erFields)
+      .toEqual([expect.objectContaining({ name: 'email', dataType: 'string', isUnique: true })])
+    expect(reparsed.edges[0]).toMatchObject({
+      label: 'owns',
+      data: expect.objectContaining({ erRelation: '||--||' })
+    })
+  })
+
+  it('reverses an edge while preserving its semantic properties', () => {
+    const source = parseOpenFlowKitMermaid('flowchart LR\n  A -->|review| B')
+    const reversed = reverseOpenFlowKitEdge(source, source.edges[0].id)
+    const reparsed = parseOpenFlowKitMermaid(reversed.source)
+
+    expect(reparsed.edges[0]).toMatchObject({ source: 'B', target: 'A', label: 'review' })
+  })
+
+  it('renames a node and every semantic reference to it', () => {
+    const source = parseOpenFlowKitMermaid('flowchart LR\n  A[One] --> B[Two]\n  B --> C[Three]')
+    const renamed = renameOpenFlowKitNode(source, 'B', 'Review')
+    const reparsed = parseOpenFlowKitMermaid(renamed.source)
+
+    expect(reparsed.nodes.map((node) => node.id)).toEqual(['A', 'Review', 'C'])
+    expect(reparsed.edges.map((edge) => [edge.source, edge.target])).toEqual([
+      ['A', 'Review'],
+      ['Review', 'C']
+    ])
+  })
+
+  it('adds a connected child and wraps flowchart selections in an ordinary subgraph', () => {
+    const mindmap = parseOpenFlowKitMermaid('mindmap\n  Root')
+    const child = appendOpenFlowKitConnectedNode(mindmap, mindmap.nodes[0].id)
+    const reparsedMindmap = parseOpenFlowKitMermaid(child.source)
+    expect(reparsedMindmap.nodes).toHaveLength(2)
+    expect(reparsedMindmap.edges).toHaveLength(1)
+
+    const flowchart = parseOpenFlowKitMermaid('flowchart LR\n  A --> B\n  B --> C')
+    const grouped = wrapOpenFlowKitSelectionInSection(flowchart, ['A', 'B'])
+    expect(grouped.source).toContain('subgraph Group')
+    const reparsedFlowchart = parseOpenFlowKitMermaid(grouped.source)
+    const section = reparsedFlowchart.nodes.find((node) => node.type === 'section')
+    expect(section).toBeDefined()
+    expect(reparsedFlowchart.nodes.filter((node) => node.parentId === section?.id)
+      .map((node) => node.id)).toEqual(['A', 'B'])
   })
 })

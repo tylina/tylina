@@ -157,7 +157,9 @@ diverged resource 必须在调用 service 前返回 conflict，不能进入 spli
 - [OpenFlowKit](https://github.com/Vrun-design/openflowkit) 是 MIT 的 Mermaid visual editor 层，覆盖多类 Mermaid
   diagram，并在内部使用 React Flow/XYFlow。
   当前适配固定参考 commit `b8faef1071d162a36c83baeba5e1f36fe7475ac9`，
-  提取其八种图族 parser/plugin/serializer 边界，而不引入上游全局 store 或应用 shell。
+  提取其八种图族 parser/plugin/serializer 边界，
+  并适配其画布工具栏、导航、右键菜单、选择和属性面板交互；
+  不引入上游全局 store、AI、导出或整套应用 shell。
   Tylina 仍逐类验证 import、mutation、serialize、reparse 与真实 Typst renderer；
   partial 或 unsupported source 不算 lossless round-trip。
 - React Flow 只作为 OpenFlowKit 内部画布依赖或局部基础；临时几何不能进入 canonical document。

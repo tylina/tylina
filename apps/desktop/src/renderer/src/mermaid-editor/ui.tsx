@@ -1,6 +1,9 @@
 import { lazy, Suspense, useEffect, useRef, useState, type JSX } from 'react'
 import IconCheck from '@tabler/icons-react/dist/esm/icons/IconCheck.mjs'
+import IconEye from '@tabler/icons-react/dist/esm/icons/IconEye.mjs'
+import IconEyeOff from '@tabler/icons-react/dist/esm/icons/IconEyeOff.mjs'
 import IconSitemap from '@tabler/icons-react/dist/esm/icons/IconSitemap.mjs'
+import IconTemplate from '@tabler/icons-react/dist/esm/icons/IconTemplate.mjs'
 import IconX from '@tabler/icons-react/dist/esm/icons/IconX.mjs'
 
 import { useI18n } from '../app/locale'
@@ -53,6 +56,7 @@ export function MermaidEditorModal({
   const { t } = useI18n()
   const [resultView, setResultView] = useState<'preview' | 'source'>('preview')
   const [inputView, setInputView] = useState<'design' | 'source'>('design')
+  const [previewVisible, setPreviewVisible] = useState(true)
   const [diagram, setDiagram] = useState<OpenFlowKitDiagram>(() =>
     parseOpenFlowKitMermaid(DEFAULT_MERMAID_SOURCE)
   )
@@ -63,6 +67,7 @@ export function MermaidEditorModal({
     if (!isOpen) return
     setResultView('preview')
     setInputView('design')
+    setPreviewVisible(true)
     setDiagram(parseOpenFlowKitMermaid(DEFAULT_MERMAID_SOURCE))
   }, [isOpen])
   useEffect(() => {
@@ -125,36 +130,66 @@ export function MermaidEditorModal({
           </button>
         </header>
 
-        <div className="mermaidEditorBody">
+        <div className="mermaidEditorBody" data-preview-visible={previewVisible ? 'true' : 'false'}>
           <section className="mermaidEditorSourcePane">
-            <div className="mermaidEditorTemplates" role="group" aria-label={t('mermaidEditor.templates')}>
-              {OPENFLOWKIT_MERMAID_TEMPLATES.map((template) => (
-                <button key={template.name} type="button" disabled={!ready} onClick={() => applyTemplate(template)}>
-                  {t(`mermaidEditor.template.${template.name}`)}
+            <div className="mermaidEditorWorkspaceHeader">
+              <label className="mermaidEditorTemplatePicker">
+                <IconTemplate size={16} stroke={1.75} />
+                <span>{t('mermaidEditor.templates')}</span>
+                <select
+                  aria-label={t('mermaidEditor.templates')}
+                  value={templateNameForDiagram(diagram)}
+                  disabled={!ready}
+                  onChange={(event) => {
+                    const template = OPENFLOWKIT_MERMAID_TEMPLATES.find(
+                      (candidate) => candidate.name === event.currentTarget.value
+                    )
+                    if (template) applyTemplate(template)
+                  }}
+                >
+                  {OPENFLOWKIT_MERMAID_TEMPLATES.map((template) => (
+                    <option key={template.name} value={template.name}>
+                      {t(`mermaidEditor.template.${template.name}`)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div className="mermaidEditorInputTabs" role="tablist" aria-label={t('mermaidEditor.editMode')}>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={inputView === 'design'}
+                  data-active={inputView === 'design' ? 'true' : undefined}
+                  disabled={!ready || !canUseVisualEditor}
+                  title={!canUseVisualEditor ? t('mermaidEditor.visualUnavailable') : undefined}
+                  onClick={() => setInputView('design')}
+                >
+                  {t('mermaidEditor.design')}
                 </button>
-              ))}
-            </div>
-            <div className="mermaidEditorInputTabs" role="tablist" aria-label={t('mermaidEditor.editMode')}>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={inputView === 'source'}
+                  data-active={inputView === 'source' ? 'true' : undefined}
+                  disabled={!ready}
+                  onClick={() => setInputView('source')}
+                >
+                  {t('mermaidEditor.source')}
+                </button>
+              </div>
               <button
+                className="mermaidEditorPreviewToggle"
                 type="button"
-                role="tab"
-                aria-selected={inputView === 'design'}
-                data-active={inputView === 'design' ? 'true' : undefined}
-                disabled={!ready || !canUseVisualEditor}
-                title={!canUseVisualEditor ? t('mermaidEditor.visualUnavailable') : undefined}
-                onClick={() => setInputView('design')}
+                aria-pressed={previewVisible}
+                title={previewVisible
+                  ? t('mermaidEditor.hidePreview')
+                  : t('mermaidEditor.showPreview')}
+                onClick={() => setPreviewVisible((value) => !value)}
               >
-                {t('mermaidEditor.design')}
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={inputView === 'source'}
-                data-active={inputView === 'source' ? 'true' : undefined}
-                disabled={!ready}
-                onClick={() => setInputView('source')}
-              >
-                {t('mermaidEditor.source')}
+                {previewVisible ? <IconEyeOff size={16} /> : <IconEye size={16} />}
+                <span>{previewVisible
+                  ? t('mermaidEditor.hidePreview')
+                  : t('mermaidEditor.showPreview')}</span>
               </button>
             </div>
             {inputView === 'design' ? (
@@ -179,7 +214,7 @@ export function MermaidEditorModal({
             )}
           </section>
 
-          <aside className="mermaidEditorPreviewPane editorToolResultPane">
+          <aside className="mermaidEditorPreviewPane editorToolResultPane" aria-hidden={!previewVisible}>
             <EditorToolResultTabs
               value={resultView}
               onChange={setResultView}
@@ -222,6 +257,17 @@ export function MermaidEditorModal({
       </section>
     </div>
   )
+}
+
+function templateNameForDiagram(diagram: OpenFlowKitDiagram): OpenFlowKitTemplate['name'] {
+  if (diagram.diagramType === 'sequence') return 'sequence'
+  if (diagram.diagramType === 'classDiagram') return 'class'
+  if (diagram.diagramType === 'stateDiagram') return 'state'
+  if (diagram.diagramType === 'erDiagram') return 'er'
+  if (diagram.diagramType === 'mindmap') return 'mindmap'
+  if (diagram.diagramType === 'journey') return 'journey'
+  if (diagram.diagramType === 'architecture') return 'architecture'
+  return 'flowchart'
 }
 
 function canOpenVisualEditor(diagram: OpenFlowKitDiagram): boolean {

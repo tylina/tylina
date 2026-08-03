@@ -95,6 +95,8 @@ try {
       const canvas = dialog?.querySelector('[data-testid="openflowkit-mermaid-canvas"]')
       const nodes = [...(dialog?.querySelectorAll('.react-flow__node') ?? [])]
       const preview = dialog?.querySelector('.mermaidEditorPreviewPages img')
+      const toolbar = dialog?.querySelector('.openFlowKitFloatingToolbar')
+      const inspector = dialog?.querySelector('.openFlowKitInspector')
       const canvasRect = canvas?.getBoundingClientRect()
       const nodeRects = nodes.map((node) => {
         const bounds = node.getBoundingClientRect()
@@ -118,6 +120,8 @@ try {
       if (
         !(dialog instanceof HTMLElement) ||
         !(canvas instanceof HTMLElement) ||
+        !(toolbar instanceof HTMLElement) ||
+        !(inspector instanceof HTMLElement) ||
         !(preview instanceof HTMLImageElement) ||
         !preview.complete ||
         nodes.length !== 2 ||
@@ -128,7 +132,9 @@ try {
         family: canvas.closest('[data-diagram-type]')?.getAttribute('data-diagram-type'),
         nodes: nodes.length,
         nodeRects,
-        templates: dialog.querySelectorAll('.mermaidEditorTemplates button').length,
+        templates: dialog.querySelectorAll('.mermaidEditorTemplatePicker option').length,
+        toolbarButtons: toolbar.querySelectorAll('button').length,
+        inspectorWidth: Math.round(inspector.getBoundingClientRect().width),
         canvasWidth: Math.round(canvas.getBoundingClientRect().width),
         canvasHeight: Math.round(canvas.getBoundingClientRect().height),
         previewWidth: preview.naturalWidth,
@@ -139,13 +145,67 @@ try {
   )
   const coldOpenMs = performance.now() - openStartedAt
   assertOpenedState(opened)
+  await delay(300)
   await captureRequestedScreenshot(client)
+
+  const firstNode = await waitForCdpValue(
+    client,
+    `(() => {
+      const node = document.querySelector(
+        '[aria-labelledby="mermaid-editor-title"] .react-flow__node'
+      )
+      if (!(node instanceof HTMLElement)) return null
+      const bounds = node.getBoundingClientRect()
+      return bounds.width > 0 && bounds.height > 0
+        ? {
+            left: bounds.left,
+            top: bounds.top,
+            width: bounds.width,
+            height: bounds.height
+          }
+        : null
+    })()`,
+    { timeoutMs: 5_000, description: 'a current OpenFlowKit node hit target' }
+  )
+  await client.send('Input.dispatchMouseEvent', {
+    type: 'mousePressed',
+    x: firstNode.left + firstNode.width / 2,
+    y: firstNode.top + firstNode.height / 2,
+    button: 'right',
+    buttons: 2,
+    clickCount: 1
+  })
+  await client.send('Input.dispatchMouseEvent', {
+    type: 'mouseReleased',
+    x: firstNode.left + firstNode.width / 2,
+    y: firstNode.top + firstNode.height / 2,
+    button: 'right',
+    buttons: 0,
+    clickCount: 1
+  })
+  const contextMenuItems = await waitForCdpValue(
+    client,
+    `(() => {
+      const menu = document.querySelector('.openFlowKitContextMenu')
+      if (!(menu instanceof HTMLElement)) return null
+      const bounds = menu.getBoundingClientRect()
+      const items = menu.querySelectorAll('button[role="menuitem"]').length
+      return items >= 5 && bounds.left >= 0 && bounds.top >= 0 &&
+        bounds.right <= window.innerWidth && bounds.bottom <= window.innerHeight
+        ? items
+        : null
+    })()`,
+    { timeoutMs: 5_000, description: 'the viewport-safe OpenFlowKit node context menu' }
+  )
+  await captureScreenshotFromEnvironment(client, 'TYLINA_BENCH_CONTEXT_SCREENSHOT')
+  await client.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape' })
+  await client.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape' })
 
   const baseRevision = await evaluateCdp(
     client,
     'window.__tylinaBenchmark.events.at(-1)?.detail?.sourceRevision'
   )
-  await clickVisibleButton(client, '.openFlowKitToolbarActions button:last-child')
+  await clickVisibleButton(client, '.openFlowKitFloatingToolbar [data-action="add"]')
   await clickVisibleButton(
     client,
     '.mermaidEditorInputTabs [role="tab"]:nth-child(2)'
@@ -194,6 +254,7 @@ try {
 
   process.stdout.write(`${JSON.stringify({
     ...opened,
+    contextMenuItems,
     coldOpenMs: Math.round(coldOpenMs * 10) / 10,
     committedRevisionDelta: 1,
     sourcePersisted: true
@@ -222,6 +283,8 @@ function assertOpenedState(state) {
     state.nodes !== 2 ||
     state.nodeRects.length !== 2 ||
     state.templates !== 8 ||
+    state.toolbarButtons < 7 ||
+    state.inspectorWidth < 200 ||
     state.canvasWidth < 300 ||
     state.canvasHeight < 240 ||
     state.previewWidth < 1 ||
@@ -263,7 +326,11 @@ async function clickVisibleButton(client, selector) {
 }
 
 async function captureRequestedScreenshot(client) {
-  const screenshotPath = process.env.TYLINA_BENCH_SCREENSHOT?.trim()
+  await captureScreenshotFromEnvironment(client, 'TYLINA_BENCH_SCREENSHOT')
+}
+
+async function captureScreenshotFromEnvironment(client, environmentKey) {
+  const screenshotPath = process.env[environmentKey]?.trim()
   if (!screenshotPath) return
   const outputPath = resolve(screenshotPath)
   mkdirSync(dirname(outputPath), { recursive: true })

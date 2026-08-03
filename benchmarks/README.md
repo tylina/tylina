@@ -87,6 +87,10 @@ state, rather than treating a DOM mutation as proof that an edit succeeded.
   preserve every surrounding figure/table option byte-for-byte; provider-confirmed row, column,
   merge, and split operations stay available without preset conversion. Commit plus Undo each form
   one successful source revision;
+- the Mermaid smoke opens a provider-confirmed raw block in the OpenFlowKit canvas, requires all
+  eight families, decoded real Typst preview, visible toolbar and property inspector, and a
+  viewport-safe node context menu. A semantic node insertion must produce compilable Mermaid,
+  commit exactly one canonical revision, and persist through the real workspace writer;
 - Slides Mode sends repeated arrows across physical pages. Direct rendered navigation
   must change the canonical range and cross a page while a visible input owner keeps
   keyboard focus. If semantic navigation reaches invisible source and opens Source Lens,

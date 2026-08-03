@@ -335,6 +335,8 @@ Theorion 环境工具维护上游 0.6.0 的 frame、proof/result 与 callout cat
   不用隐藏 metadata 猜测。
 - Mermaid builder 使用局部 `mmdr` import 生成普通 Typst source；
   OpenFlowKit adapter 为八种图族提供 parser、typed graph、serializer 与 ELK worker layout。
+  交互 surface 采用 OpenFlowKit 的画布 shell：选择/平移、浮动工具栏、缩放、右键菜单、
+  多选几何操作与族别属性面板；不引入其全局 store、AI、导出或应用级状态。
   画布几何是 session-only view state，只有 Mermaid 语义进入 canonical source。
   existing source 在第一次语义修改前逐字保持；partial import 必须明确转换，
   unsupported source 保持源码编辑，不能静默规范化。

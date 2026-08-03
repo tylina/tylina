@@ -366,7 +366,14 @@ flowchart、state、sequence、class、ER、mindmap、journey 与 architecture
 都可从既有 Mermaid source 导入结构化画布。
 节点可拖拽，画布可缩放、平移和框选；支持的图族可新增或删除节点、连接节点、
 编辑其语义字段，并通过 worker 中的 ELK 按显式方向排列。
+画布沿用 OpenFlowKit 的选择/平移模式、底部浮动工具栏、缩放控制、右键菜单和右侧属性面板。
+节点与连线支持双击编辑、复制、创建副本、粘贴、反向连接和键盘删除；
+多选支持对齐与等距分布，flowchart 可把选区显式包裹为普通 Mermaid subgraph。
+族别属性面板分别编辑 class、ER、journey、mindmap、architecture 与 sequence 的可序列化字段。
+工具内语义撤销/重做只操作当前 Mermaid draft；确认时仍通过一次 canonical source transaction 落地。
 画布几何只属于当前工具会话，不写入文档、clipboard、history 或隐藏 metadata。
+对齐、分布、固定位置和前后层级同样只影响该会话的画布几何；
+重命名、连接、复制结构、subgraph 和属性修改才会生成普通 Mermaid source。
 
 既有 Mermaid source 是 canonical state；在第一次语义画布操作前必须逐字保持。
 完整导入的图表可以直接编辑；只恢复部分结构、包含不能保留的 directive，

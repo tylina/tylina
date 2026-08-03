@@ -85,6 +85,7 @@ export interface NodeData extends Record<string, unknown> {
   seqMessageOrder?: number
   seqActivations?: Array<{ order: number; activate: boolean }>
   seqNoteTarget?: string
+  seqNoteTargets?: string[]
   seqNotePosition?: 'over' | 'left' | 'right'
   seqFragment?: {
     type: 'alt' | 'loop' | 'opt' | 'par' | 'break' | 'critical'

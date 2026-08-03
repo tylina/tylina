@@ -48,10 +48,13 @@ describe('Mermaid editor UI', () => {
     })
 
     expect(container.querySelector('[data-testid="openflowkit-mermaid-canvas"]')).not.toBeNull()
-    const addNode = [...container.querySelectorAll<HTMLButtonElement>('button')]
-      .find((button) => button.textContent?.includes('Add node'))!
+    expect(container.querySelector('.openFlowKitFloatingToolbar')).not.toBeNull()
+    expect(container.querySelector('.openFlowKitNavigationControls')).not.toBeNull()
+    const addNode = container.querySelector<HTMLButtonElement>('button[aria-label="Add node"]')!
     act(() => addNode.click())
-    const nodeLabel = container.querySelector<HTMLInputElement>('.openFlowKitInspector input')!
+    const nodeLabel = container.querySelector<HTMLInputElement>(
+      '.openFlowKitInspector input[aria-label="Label"]'
+    )!
     expect(nodeLabel?.value).toBe('Node3')
     act(() => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
@@ -90,7 +93,7 @@ describe('Mermaid editor UI', () => {
       await import('../../../src/renderer/src/mermaid-editor/openflowkit/canvas')
     })
 
-    expect(container.querySelectorAll('.mermaidEditorTemplates button')).toHaveLength(8)
+    expect(container.querySelectorAll('.mermaidEditorTemplatePicker option')).toHaveLength(8)
     expect(container.querySelector('[data-testid="openflowkit-mermaid-canvas"]')).not.toBeNull()
     expect(container.querySelector<HTMLButtonElement>('.mermaidEditorInputTabs button')?.disabled)
       .toBe(false)
@@ -103,7 +106,14 @@ describe('Mermaid editor UI', () => {
     expect(container.querySelector('.mermaidEditorPreviewPages')).toBeNull()
     expect(container.querySelector('.mermaidEditorGeneratedSource')?.textContent)
       .toContain('@preview/mmdr:0.2.2')
-    act(() => container.querySelectorAll<HTMLButtonElement>('.mermaidEditorTemplates button')[1].click())
+    const templatePicker = container.querySelector<HTMLSelectElement>(
+      '.mermaidEditorTemplatePicker select'
+    )!
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set
+        ?.call(templatePicker, 'sequence')
+      templatePicker.dispatchEvent(new Event('change', { bubbles: true }))
+    })
     expect(onSourceChange).toHaveBeenCalledWith(expect.stringContaining('sequenceDiagram'))
     act(() => container.querySelector<HTMLButtonElement>('.mermaidEditorFooter .isPrimary')!.click())
     expect(onInsert).toHaveBeenCalledOnce()
