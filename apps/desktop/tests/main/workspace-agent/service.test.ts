@@ -147,6 +147,7 @@ describe('workspace agent service', () => {
       { type: 'text', text: 'Make this clearer.' },
       {
         type: 'text',
+        annotations: { audience: ['assistant'] },
         text: expect.stringContaining('"source":"Selected source"')
       }
     ])
@@ -190,6 +191,7 @@ describe('workspace agent service', () => {
       { type: 'text', text: 'Continue here.' },
       {
         type: 'text',
+        annotations: { audience: ['assistant'] },
         text: expect.stringContaining('"kind":"insertion-point"')
       }
     ])
@@ -197,6 +199,7 @@ describe('workspace agent service', () => {
       { type: 'text', text: 'Continue here.' },
       {
         type: 'text',
+        annotations: { audience: ['assistant'] },
         text: expect.stringContaining('"line":8')
       }
     ])
@@ -243,6 +246,7 @@ describe('workspace agent service', () => {
       { type: 'text', text: 'Improve this table.' },
       {
         type: 'text',
+        annotations: { audience: ['assistant'] },
         text: expect.stringContaining('"nodeKind":"table"')
       }
     ])
@@ -250,6 +254,7 @@ describe('workspace agent service', () => {
       { type: 'text', text: 'Improve this table.' },
       {
         type: 'text',
+        annotations: { audience: ['assistant'] },
         text: expect.stringContaining('"source":"#table(columns: 2)[A][B]"')
       }
     ])
@@ -272,7 +277,7 @@ describe('workspace agent service', () => {
     expect(JSON.stringify(userEvent)).not.toContain(attachment.source)
   })
 
-  test('sends one validated built-in Skill as visible task guidance', async () => {
+  test('sends one validated built-in Skill as compact assistant routing', async () => {
     const fixture = createFixture()
     const descriptor = await fixture.service.create(fixture.owner, {
       workspaceRootPath
@@ -290,11 +295,12 @@ describe('workspace agent service', () => {
     expect(fixture.runtime.prompt).toHaveBeenCalledWith([
       {
         type: 'text',
-        text: expect.stringContaining('explicitly selected')
+        text: 'Keep the current visual style.'
       },
       {
         type: 'text',
-        text: 'Keep the current visual style.'
+        annotations: { audience: ['assistant'], priority: 0.8 },
+        text: expect.stringContaining('explicitly selected')
       }
     ])
     expect(readEvents(fixture.owner)).toEqual(expect.arrayContaining([
@@ -876,6 +882,37 @@ describe('workspace agent service', () => {
       'stored-session',
       workspaceRootPath
     )
+  })
+
+  test('does not duplicate the live user prompt from the ACP echo stream', async () => {
+    const fixture = createFixture()
+    const descriptor = await fixture.service.create(fixture.owner, {
+      workspaceRootPath
+    })
+    fixture.runtime.prompt.mockImplementation(async () => {
+      fixture.callbacks.onUpdate({
+        sessionUpdate: 'user_message_chunk',
+        messageId: 'echo-1',
+        content: {
+          type: 'text',
+          text: 'Internal context that must not become another user bubble.'
+        }
+      })
+      return 'end_turn'
+    })
+
+    await fixture.service.prompt(fixture.owner, {
+      sessionId: descriptor.id,
+      prompt: 'Add one paragraph.'
+    })
+    await vi.waitFor(() => expect(fixture.runtime.prompt).toHaveBeenCalledOnce())
+
+    const events = readEvents(fixture.owner)
+    expect(events.filter((event) => event.type === 'user-message'))
+      .toHaveLength(1)
+    expect(events.filter((event) =>
+      event.type === 'message-chunk' && event.role === 'user'
+    )).toHaveLength(0)
   })
 
   test('rejects restore requests that were not returned by session list', async () => {

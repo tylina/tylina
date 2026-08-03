@@ -310,6 +310,42 @@ describe('AgentTranscriptItem', () => {
       .toHaveProperty('open', false)
   })
 
+  test('preserves a user-expanded completed process across unrelated renders', () => {
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    roots.push(root)
+    const items = [thought('thought-1', 'Stable completed reasoning')]
+
+    act(() => {
+      root.render(
+        <AgentTranscript
+          status="ready"
+          items={items}
+          onRespondPermission={vi.fn()}
+        />
+      )
+    })
+    const activity = container.querySelector<HTMLDetailsElement>(
+      'details.workspaceAgentActivity'
+    )
+    act(() => activity?.querySelector('summary')?.click())
+    expect(activity?.open).toBe(true)
+
+    act(() => {
+      root.render(
+        <AgentTranscript
+          status="ready"
+          items={[...items]}
+          onRespondPermission={vi.fn()}
+        />
+      )
+    })
+    expect(container.querySelector('details.workspaceAgentActivity'))
+      .toBe(activity)
+    expect(activity?.open).toBe(true)
+  })
+
   test('reviews completed mutating tool calls through Workspace History', () => {
     const onShowWorkspaceHistory = vi.fn()
     const historyReviewTarget = {

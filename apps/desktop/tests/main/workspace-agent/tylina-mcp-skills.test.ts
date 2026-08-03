@@ -7,10 +7,24 @@ import { describe, expect, test } from 'vitest'
 
 import {
   createTylinaMcpSkillResourceReader,
+  loadTylinaMcpCoreSkillInstructions,
   MAX_MCP_SKILL_RESOURCE_BYTES
 } from '../../../src/main/workspace-agent/tylina-mcp-skills'
 
 describe('Tylina MCP packaged Skill resources', () => {
+  test('loads the Typst core once for MCP session instructions', async () => {
+    const skillsRootPath = fileURLToPath(
+      new URL('../../../resources/skills', import.meta.url)
+    )
+
+    const instructions = await loadTylinaMcpCoreSkillInstructions({
+      skillsRootPath
+    })
+
+    expect(instructions).toContain('# Typst Authoring')
+    expect(instructions).toContain('content, use `[content]`')
+  })
+
   test('reads the shipped progressive Slides indexes and references', async () => {
     const skillsRootPath = fileURLToPath(
       new URL('../../../resources/skills', import.meta.url)

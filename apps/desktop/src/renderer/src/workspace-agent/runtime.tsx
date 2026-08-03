@@ -502,6 +502,8 @@ export function WorkspaceAgentSurface({
     skillTarget,
     promptAttachments: visiblePromptAttachments,
     documentContextAttachments,
+    submittedDocumentContextKey:
+      activeSession?.submittedDocumentContextKey ?? null,
     updateSession,
     onSubmitStarted: handlePromptSubmitStarted,
     onRestoreDraftFocus: restorePromptFocus

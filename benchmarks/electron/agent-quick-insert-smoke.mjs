@@ -369,6 +369,7 @@ try {
     })()`,
     { timeoutMs: 10_000, description: 'the compact final Agent transcript' }
   )
+  await delay(180)
   const transcriptLayout = await evaluateCdp(client, `(() => {
     const transcript = document.querySelector('.workspaceAgentTranscript')
     const activities = [...(
@@ -377,6 +378,19 @@ try {
     const markdown = transcript?.querySelector(
       '.workspaceAgentMessage[data-role="agent"] .workspaceAgentMarkdown'
     )
+    const userMessage = transcript?.querySelector(
+      '.workspaceAgentMessage[data-role="user"]'
+    )
+    const disclosureRightEdges = [...(
+      transcript?.querySelectorAll('.workspaceAgentDisclosure') ?? []
+    )].map((item) => item.getBoundingClientRect().right)
+    const activityIconCenters = [...(transcript?.querySelectorAll(
+      '.workspaceAgentActivityRowIcon, ' +
+      '.workspaceAgentActivity .workspaceAgentToolIcon'
+    ) ?? [])].map((item) => {
+      const rect = item.getBoundingClientRect()
+      return rect.left + rect.width / 2
+    })
     return {
       activityCount: activities.length,
       activityOpen: activities.map((activity) => activity.open),
@@ -398,7 +412,7 @@ try {
         transcript?.querySelectorAll('[data-agent-tool-details]').length ?? -1,
       thoughtFontSizes: [...(
         transcript?.querySelectorAll(
-          '.workspaceAgentActivityThought > summary > span'
+          '.workspaceAgentActivityThoughtSummary'
         ) ?? []
       )].map((item) => getComputedStyle(item).fontSize),
       toolFontSizes: [...(
@@ -421,6 +435,16 @@ try {
       markdownStrikeCount: markdown?.querySelectorAll('del').length ?? -1,
       markdownCodeCount: markdown?.querySelectorAll('code').length ?? -1,
       markdownQuoteCount: markdown?.querySelectorAll('blockquote').length ?? -1,
+      userPrompt: userMessage?.querySelector(
+        '.workspaceAgentMessageBody > p'
+      )?.textContent ?? '',
+      userPromptLeaksInternalContext:
+        (userMessage?.textContent ?? '').includes('# Typst Authoring') ||
+        (userMessage?.textContent ?? '').includes(
+          'Tylina attached a source-backed'
+        ),
+      disclosureRightEdges,
+      activityIconCenters,
       transcriptOverflowX: transcript
         ? transcript.scrollWidth - transcript.clientWidth
         : null
@@ -911,6 +935,14 @@ function assertAgentLayout(layout) {
 }
 
 function assertTranscriptLayout(layout) {
+  const disclosureAlignment = layout.disclosureRightEdges.length > 0
+    ? Math.max(...layout.disclosureRightEdges) -
+      Math.min(...layout.disclosureRightEdges)
+    : Number.POSITIVE_INFINITY
+  const activityIconAlignment = layout.activityIconCenters.length > 0
+    ? Math.max(...layout.activityIconCenters) -
+      Math.min(...layout.activityIconCenters)
+    : Number.POSITIVE_INFINITY
   if (
     layout.activityCount !== 2 ||
     layout.activityOpen.some((open) => open !== false) ||
@@ -927,6 +959,10 @@ function assertTranscriptLayout(layout) {
     layout.markdownStrikeCount !== 1 ||
     layout.markdownCodeCount !== 1 ||
     layout.markdownQuoteCount !== 1 ||
+    !layout.userPrompt.endsWith('补充验收内容') ||
+    layout.userPromptLeaksInternalContext ||
+    disclosureAlignment > 1 ||
+    activityIconAlignment > 1 ||
     layout.transcriptOverflowX > 1
   ) {
     throw new Error(

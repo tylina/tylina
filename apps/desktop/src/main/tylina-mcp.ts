@@ -15,7 +15,8 @@ import {
   type TylinaMcpToolService
 } from './workspace-agent/tylina-mcp-tools'
 import {
-  createTylinaMcpSkillResourceReader
+  createTylinaMcpSkillResourceReader,
+  loadTylinaMcpCoreSkillInstructions
 } from './workspace-agent/tylina-mcp-skills'
 import {
   TYLINA_MCP_CONTROL_ENV,
@@ -27,13 +28,22 @@ import {
 
 const SERVER_VERSION = '0.5.0'
 const activeTools = new Set<TylinaMcpToolService>()
+const skillsRootPath = readAbsoluteEnvironmentPath(
+  process.env,
+  'TYLINA_MCP_SKILLS_ROOT',
+  true
+) as string
+const coreSkillInstructions = await loadTylinaMcpCoreSkillInstructions({
+  skillsRootPath
+})
 
 const handle = serveStdio(() => {
   const tools = createToolServiceFromEnvironment(process.env)
   activeTools.add(tools)
   return createTylinaMcpServer({
     tools,
-    version: SERVER_VERSION
+    version: SERVER_VERSION,
+    coreSkillInstructions
   })
 }, {
   onerror(error) {
@@ -67,11 +77,6 @@ function createToolServiceFromEnvironment(
     'TYLINA_MCP_MAIN_FILE',
     false
   )
-  const skillsRootPath = readAbsoluteEnvironmentPath(
-    env,
-    'TYLINA_MCP_SKILLS_ROOT',
-    true
-  )
   const configuredSidecar = readSidecarOptions(env)
   const controlEndpoint = readLoopbackControlEndpoint(env)
   const controlToken = readEnvironmentText(env, TYLINA_MCP_CONTROL_ENV.token)
@@ -79,7 +84,7 @@ function createToolServiceFromEnvironment(
     rootPath: rootPath as string,
     mainFilePath,
     readSkillResource: createTylinaMcpSkillResourceReader({
-      skillsRootPath: skillsRootPath as string
+      skillsRootPath
     }),
     appControl: createTylinaMcpAppControlClient({
       endpoint: controlEndpoint,

@@ -168,7 +168,14 @@ describe('Tylina MCP server', () => {
       })),
       dispose: vi.fn()
     } satisfies TylinaMcpToolService
-    const server = createTylinaMcpServer({ tools, version: 'test' })
+    const server = createTylinaMcpServer({
+      tools,
+      version: 'test',
+      coreSkillInstructions: [
+        '# Typst Authoring',
+        'Prefer reader-visible `[content]` when the API accepts content.'
+      ].join('\n')
+    })
     const client = new Client({ name: 'test-client', version: 'test' })
     const [clientTransport, serverTransport] =
       InMemoryTransport.createLinkedPair()
@@ -178,6 +185,11 @@ describe('Tylina MCP server', () => {
         server.connect(serverTransport),
         client.connect(clientTransport)
       ])
+      expect(client.getInstructions()).toContain(
+        'session-scoped Typst authoring contract'
+      )
+      expect(client.getInstructions()).toContain('# Typst Authoring')
+      expect(client.getInstructions()).toContain('[content]')
       const listed = await client.listTools()
       expect(listed.tools.map((tool) => tool.name)).toEqual([
         'tylina_workspace_info',

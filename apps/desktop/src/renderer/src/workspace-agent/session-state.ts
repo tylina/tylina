@@ -30,6 +30,7 @@ export interface WorkspaceAgentConversationState {
   automaticContextState: WorkspaceAgentAutomaticContextState
   documentContext: WorkspaceAgentDocumentContext | null
   dismissedDocumentContextEntryKeys: string[]
+  submittedDocumentContextKey: string | null
   pendingConfigOptionId: string | null
   isReconnecting: boolean
   localError: string | null
@@ -76,6 +77,7 @@ export function createWorkspaceAgentConversationState(
     automaticContextState: createWorkspaceAgentAutomaticContextState(),
     documentContext,
     dismissedDocumentContextEntryKeys: [],
+    submittedDocumentContextKey: null,
     pendingConfigOptionId: null,
     isReconnecting: false,
     localError: null

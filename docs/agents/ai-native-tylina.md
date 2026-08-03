@@ -222,10 +222,12 @@ Agent 可以根据当前文档推荐 Skill，
 第一阶段先保证内置 Skills 可发现、可理解、可运行。
 可复用领域能力是 `apps/desktop/resources/skills` 下的真实 Skill 包；
 顶层包统一命名为 `typst-<domain>`，并包含 `SKILL.md` 与 `agents/openai.yaml`。
-每条 Tylina Agent prompt 都先加载唯一的 `typst-authoring` core，
-即使用户没有显式选择 Skill，也必须遵守 canonical source、真实验证与 content/str 类型边界。
+内置 MCP server 在 session 初始化时加载一次唯一的 `typst-authoring` core，
+即使用户没有显式选择 Skill，Agent 也必须遵守 canonical source、真实验证与
+content/str 类型边界。普通 prompt 不能重复嵌入完整 core 或其他 Skill 正文。
 界面任务入口不是重复 Skill 包；catalog 用 `<verb>-<object>` id 把入口映射为一个
-领域 Skill 与一个 mode。main 按依赖图先加载共享 Typst core，再加载目标领域 Skill。
+领域 Skill 与一个 mode。显式选择领域 Skill 时，prompt 只发送短路由；
+Agent 在同一 session 首次需要该领域时，通过 MCP 读取对应 `SKILL.md` 并复用上下文。
 TypeScript 只保留可序列化 id、target、兼容别名和 UI presentation，
 不能再保存第二份任务正文或依赖表。旧入口名只允许在输入归一化边界存在，
 不能继续出现在 catalog、资源目录或新持久化状态中。
@@ -263,8 +265,8 @@ Skills 内容遵守以下边界：
 不能重新选主题，也不能把未初始化的模板描述成已经写入 workspace。
 
 内置 Skill 的详细内容位于 `apps/desktop/resources/skills`，
-main process 按 catalog allowlist 读取入口映射的领域 Skill 与依赖，
-缓存后注入当前 prompt。
+main process 只向 prompt 注入 catalog allowlist 生成的短路由，
+不能把完整 Skill 正文缓存后重复注入每条用户消息。
 renderer 只拥有可发现的 catalog 与本地化展示，
 不能读取任意路径或把资源正文复制到前端状态。
 packaged build 把相同目录作为只读 resources 发布；
@@ -273,6 +275,12 @@ packaged build 把相同目录作为只读 resources 发布；
 渐进读取需要的 text reference；main 不把整个 reference tree 塞进 prompt。
 该工具只读取受信 packaged root 内的 UTF-8 文本，拒绝绝对路径、越界、symlink、
 不支持的扩展名和超过 128 KiB 的单文件，并返回 byte count 与 SHA-256。
+
+main/active document context 是 session 上下文，不是每轮 prompt 模板。
+renderer 只在首次发送，或用户实际更换上下文条目后再次发送 workspace resource link；
+selection、insertion point 与 semantic node 仍是一次性 prompt attachment。
+Tylina 自己发出的结构化 `user-message` 负责界面中的用户气泡；
+ACP 对同一轮 prompt 的实时 `user_message_chunk` 回显不能再生成重复气泡。
 
 Slides 明确提供两个入口：
 
@@ -313,6 +321,10 @@ Agent 空状态使用前述三个固定任务入口和「更多 Skills」，
 Agent 过程默认保持紧凑；带 ACP `rawInput`、`content` 或 `rawOutput` 的工具步骤可逐项展开，
 展示经过有界投影的输入、详情和输出。
 不得把 `_meta`、无限长字符串、二进制或未经约束的原始对象复制到 renderer 状态。
+过程、思考与工具行共用固定宽度的右侧 status/disclosure rail，
+不能因某一行缺少 review action 而让展开箭头左右跳动。
+运行结束后，用户手动展开的过程保持展开；usage、popover 等无关状态更新
+不能替换已完成消息的 DOM，或破坏其中的文本 selection。
 
 ## P1：文档内 AI 编辑
 

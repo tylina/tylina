@@ -38,6 +38,20 @@ export type ReadTylinaMcpSkillResource = (request: {
   path: string
 }) => Promise<TylinaMcpSkillResourceResult>
 
+export async function loadTylinaMcpCoreSkillInstructions({
+  skillsRootPath
+}: {
+  skillsRootPath: string
+}): Promise<string> {
+  const result = await createTylinaMcpSkillResourceReader({ skillsRootPath })({
+    path: 'typst-authoring/SKILL.md'
+  })
+  if (!result.available) {
+    throw new Error(`Typst authoring core is unavailable: ${result.error}`)
+  }
+  return result.content
+}
+
 export function createTylinaMcpSkillResourceReader({
   skillsRootPath
 }: {

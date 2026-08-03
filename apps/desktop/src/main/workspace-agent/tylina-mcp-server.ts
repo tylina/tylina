@@ -43,19 +43,17 @@ export const TYLINA_MCP_TOOL_NAMES = Object.values(TYLINA_MCP_TOOLS)
 
 export function createTylinaMcpServer({
   tools,
-  version
+  version,
+  coreSkillInstructions
 }: {
   tools: TylinaMcpToolService
   version: string
+  coreSkillInstructions: string
 }): McpServer {
   const server = new McpServer(
     { name: 'tylina', version },
     {
-      instructions:
-        'Use these tools to inspect and verify the current Tylina document, switch the ' +
-        'active main file after real compilation succeeds, export through Tylina, and ' +
-        'progressively read trusted packaged Skill references. Document tools read the ' +
-        'latest persisted workspace files and query the live current main file.'
+      instructions: createTylinaMcpSessionInstructions(coreSkillInstructions)
     }
   )
   registerTool(
@@ -281,6 +279,25 @@ export function createTylinaMcpServer({
     await tools.renderPage({ page, ppi })
   ))
   return server
+}
+
+export function createTylinaMcpSessionInstructions(
+  coreSkillInstructions: string
+): string {
+  return [
+    [
+      'This is Tylina session context, not a user message.',
+      'Apply the following session-scoped Typst authoring contract throughout this ACP',
+      'session; do not ask Tylina to repeat it in every prompt.'
+    ].join(' '),
+    [
+      'Use Tylina tools to inspect and verify the current document, switch the active main',
+      'file only after real compilation succeeds, export through Tylina, and progressively',
+      'read selected domain Skill resources. Document tools read the latest persisted',
+      'workspace files and query the live current main file.'
+    ].join(' '),
+    coreSkillInstructions.trim()
+  ].join('\n\n')
 }
 
 function registerTool(

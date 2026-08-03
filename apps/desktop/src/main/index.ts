@@ -123,7 +123,6 @@ import {
   createConfiguredMcpServerStore
 } from './workspace-agent/configured-mcp-servers'
 import {
-  createWorkspaceAgentSkillResourceLoader,
   resolveBuiltInSkillsRootPath
 } from './workspace-agent/skill-resources'
 import {
@@ -240,9 +239,6 @@ const workspaceAgentMcpService = createWorkspaceAgentMcpService({
 const workspaceAgentService = createWorkspaceAgentService({
   draftsDirPath: workspacePersistencePaths.draftsDirPath,
   defaultAgentId: BUNDLED_CODEX_AGENT_ID,
-  loadSkillResources: createWorkspaceAgentSkillResourceLoader({
-    skillsRootPath: builtInSkillsRootPath
-  }),
   listAgents: () => workspaceAgentCatalogService.listAgents(),
   createRuntime: async (options) => workspaceAgentCatalogService.createRuntime({
     ...options,

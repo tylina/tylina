@@ -487,6 +487,9 @@
 }
 
 .workspaceAgentDisclosure {
+  width: 12px;
+  height: 12px;
+  flex: 0 0 12px;
   margin-left: auto;
   transition: transform 120ms ease;
 }
@@ -555,10 +558,22 @@ details:not([open]) > summary .workspaceAgentDisclosure {
 .workspaceAgentToolCall > summary {
   display: grid;
   min-width: 0;
-  grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+  grid-template-columns: auto minmax(0, 1fr) auto auto 12px;
   align-items: center;
   gap: 8px;
   padding: 7px 8px;
+}
+
+.workspaceAgentToolCall .workspaceAgentToolReview {
+  grid-column: 3;
+}
+
+.workspaceAgentToolCall .workspaceAgentToolStatus {
+  grid-column: 4;
+}
+
+.workspaceAgentToolCall .workspaceAgentDisclosure {
+  grid-column: 5;
 }
 
 .workspaceAgentToolCall > summary {

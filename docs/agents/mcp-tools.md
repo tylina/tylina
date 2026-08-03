@@ -6,6 +6,11 @@ Tylina 为每个新建或恢复的 Agent session 注入一个内置 stdio MCP se
 它读取该 session 对应 workspace 的最新持久化文件，
 同时通过受认证的主进程通道查询当前窗口的 live main file。
 
+MCP initialize instructions 同时加载一次 `typst-authoring/SKILL.md`，
+作为整个 ACP session 的 Typst authoring contract。
+普通用户 prompt 不重复携带该正文；显式选择领域 Skill 时，
+Agent 再通过 `tylina_read_skill_resource` 渐进读取对应资源。
+
 MCP 不直接修改 Typst source，也不建立第二份 workspace state。
 切换 main 复用 renderer 的 workspace session transaction；
 导出复用 renderer 的 Tinymist export pipeline 与 main process 文件写入边界。

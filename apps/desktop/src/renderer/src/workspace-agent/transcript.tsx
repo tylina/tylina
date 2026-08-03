@@ -13,7 +13,15 @@ import IconTerminal2 from '@tabler/icons-react/dist/esm/icons/IconTerminal2.mjs'
 import IconTool from '@tabler/icons-react/dist/esm/icons/IconTool.mjs'
 import IconTrash from '@tabler/icons-react/dist/esm/icons/IconTrash.mjs'
 import IconWorld from '@tabler/icons-react/dist/esm/icons/IconWorld.mjs'
-import { useEffect, useMemo, useRef, useState, type JSX } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type JSX,
+  type SyntheticEvent
+} from 'react'
 
 import { createWorkspacePathBasename } from '../../../shared/workspace-path'
 import type {
@@ -528,16 +536,13 @@ function AgentActivity({
         item.status === 'pending' ||
         item.status === 'in_progress')
   ) || active
+  const disclosure = useStableAgentDisclosure(isRunning)
   return (
     <details
       className="workspaceAgentActivity"
       data-status={isRunning ? 'running' : 'completed'}
-      open={isRunning || undefined}
-      onToggle={(event) => {
-        if (isRunning && !event.currentTarget.open) {
-          event.currentTarget.open = true
-        }
-      }}
+      open={disclosure.open}
+      onToggle={disclosure.onToggle}
     >
       <summary>
         <span className="workspaceAgentActivityIcon" aria-hidden="true">
@@ -597,19 +602,20 @@ function AgentActivityThought({
   streaming: boolean
 }): JSX.Element {
   const { t } = useI18n()
+  const disclosure = useStableAgentDisclosure(streaming)
   return (
     <details
       className="workspaceAgentActivityThought"
-      open={streaming || undefined}
-      onToggle={(event) => {
-        if (streaming && !event.currentTarget.open) {
-          event.currentTarget.open = true
-        }
-      }}
+      open={disclosure.open}
+      onToggle={disclosure.onToggle}
     >
       <summary>
-        <IconBrain size={12} stroke={1.6} aria-hidden="true" />
-        <span>{createAgentThoughtSummary(item.text, t('agent.thinking'))}</span>
+        <span className="workspaceAgentActivityRowIcon" aria-hidden="true">
+          <IconBrain size={14} stroke={1.7} />
+        </span>
+        <span className="workspaceAgentActivityThoughtSummary">
+          {createAgentThoughtSummary(item.text, t('agent.thinking'))}
+        </span>
         <IconChevronDown
           className="workspaceAgentDisclosure"
           size={11}
@@ -620,6 +626,29 @@ function AgentActivityThought({
       <p className="workspaceAgentActivityThoughtBody">{item.text}</p>
     </details>
   )
+}
+
+function useStableAgentDisclosure(forcedOpen: boolean): {
+  open: boolean
+  onToggle(event: SyntheticEvent<HTMLDetailsElement>): void
+} {
+  const [open, setOpen] = useState(forcedOpen)
+  const previousForcedOpenRef = useRef(forcedOpen)
+  useLayoutEffect(() => {
+    if (previousForcedOpenRef.current === forcedOpen) return
+    previousForcedOpenRef.current = forcedOpen
+    setOpen(forcedOpen)
+  }, [forcedOpen])
+  return {
+    open,
+    onToggle(event) {
+      if (forcedOpen && !event.currentTarget.open) {
+        setOpen(true)
+        return
+      }
+      setOpen(event.currentTarget.open)
+    }
+  }
 }
 
 function createAgentThoughtSummary(text: string, fallback: string): string {

@@ -4,7 +4,6 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, test } from 'vitest'
 
 import {
-  createWorkspaceAgentSkillResourceLoader,
   resolveBuiltInSkillsRootPath
 } from '../../../src/main/workspace-agent/skill-resources'
 import {
@@ -33,86 +32,40 @@ describe('workspace Agent bundled Skill resources', () => {
     })).toBe('/Applications/Tylina.app/Contents/Resources/skills')
   })
 
-  test('loads only the core and domain resources selected by the visible Skill', async () => {
-    const loadSkillResources = createWorkspaceAgentSkillResourceLoader({ skillsRootPath })
-
-    const quickSlides = await loadSkillResources('quick-slides')
-    expect(quickSlides).toHaveLength(2)
-    expect(quickSlides[0]).toContain('Tylina bundled Skill resource: typst-authoring')
-    expect(quickSlides[1]).toContain('Tylina bundled Skill resource: typst-slides')
-    expect(quickSlides[1]).toContain("read only that theme's `theme.md` and")
-    expect(quickSlides[1]).toContain('Mode Decision Gate')
-    expect(quickSlides[1]).toContain('tylina_read_skill_resource')
-    expect(quickSlides[1]).toContain(
-      '${TYLINA_SKILLS_ROOT}/_shared/slides/themes'
-    )
-    expect(quickSlides[1]).toContain(
-      '`${SKILL_DIR}/...` maps to `typst-slides/...'
-    )
-    expect(quickSlides[1]).toContain(
-      '`${TYLINA_SKILLS_ROOT}/...` maps to the path after that prefix'
-    )
-    expect(quickSlides[1]).not.toContain(
-      `${skillsRootPath}/_shared/slides/themes`
-    )
-
-    const complexSlides = await loadSkillResources('complex-slides')
-    expect(complexSlides).toHaveLength(2)
-    expect(complexSlides[1]).toContain('complete SeaSlides-derived presentation process')
-    expect(complexSlides[1]).toContain('/references/seaslides')
-
-    const chart = await loadSkillResources('build-chart')
-    expect(chart).toHaveLength(2)
-    expect(chart[0]).toContain('Tylina bundled Skill resource: typst-authoring')
-    expect(chart[1]).toContain('Tylina bundled Skill resource: typst-charts')
-    expect(chart.join('\n')).not.toContain('Tylina bundled Skill resource: typst-slides')
-  })
-
-  test('injects trusted resource guidance before the editable user prompt', async () => {
+  test('routes a selected Skill without copying packaged bodies into the user message', async () => {
     const content = await createWorkspaceAgentPromptContent({
       cwd: '/workspace',
       prompt: 'Make a short deck about source mapping.',
       skill: { id: 'quick-slides', target: 'blank' },
-      attachments: [],
-      loadSkillResources: createWorkspaceAgentSkillResourceLoader({ skillsRootPath })
+      attachments: []
     })
 
-    expect(content).toHaveLength(4)
-    expect(content[0]).toMatchObject({ type: 'text' })
-    expect(content[1]).toMatchObject({
-      type: 'text',
-      text: expect.stringContaining('Tylina bundled Skill resource: typst-authoring')
-    })
-    expect(content[2]).toMatchObject({
-      type: 'text',
-      text: expect.stringContaining('Tylina bundled Skill resource: typst-slides')
-    })
-    expect(content[3]).toEqual({
+    expect(content).toHaveLength(2)
+    expect(content[0]).toEqual({
       type: 'text',
       text: 'Make a short deck about source mapping.'
     })
+    expect(content[1]).toMatchObject({
+      type: 'text',
+      annotations: { audience: ['assistant'] },
+      text: expect.stringContaining('typst-slides/SKILL.md')
+    })
+    expect(content.map((block) => block.type === 'text' ? block.text : '')
+      .join('\n')).not.toContain('# Typst Authoring')
   })
 
-  test('always injects the shared Typst authoring contract without a selected Skill', async () => {
+  test('sends only editable user text when no task Skill is selected', async () => {
     const content = await createWorkspaceAgentPromptContent({
       cwd: '/workspace',
       prompt: 'Add a reader-visible title to the current component.',
       skill: null,
-      attachments: [],
-      loadSkillResources: createWorkspaceAgentSkillResourceLoader({ skillsRootPath })
+      attachments: []
     })
 
-    expect(content).toHaveLength(2)
-    expect(content[0]).toMatchObject({
-      type: 'text',
-      text: expect.stringContaining('Treat `content` and `str` as different APIs.')
-    })
-    expect(content[0]?.type === 'text' ? content[0].text : '')
-      .toContain('content, use `[content]`')
-    expect(content[1]).toEqual({
+    expect(content).toEqual([{
       type: 'text',
       text: 'Add a reader-visible title to the current component.'
-    })
+    }])
   })
 
   test('keeps every checked-in Skill package aligned with the resource catalog', async () => {

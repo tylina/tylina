@@ -84,8 +84,8 @@ describe('workspace Agent built-in Skills', () => {
 
     expect(instruction).toContain('explicitly selected')
     expect(instruction).toContain('source-backed selection')
-    expect(instruction).toContain('bundled Skill package')
-    expect(instruction).toContain('mode summarize')
+    expect(instruction).toContain('bundled typst-authoring Skill')
+    expect(instruction).toContain('Apply mode summarize')
   })
 
   test('describes an exact insertion point without treating it as a blank document', () => {
@@ -122,7 +122,8 @@ describe('workspace Agent built-in Skills', () => {
       id: 'complex-slides',
       target: 'blank'
     })
-    expect(slides).toContain('mode complex')
+    expect(slides).toContain('Apply mode complex')
+    expect(slides).toContain('typst-slides/SKILL.md')
     expect(slides).toContain('does not prove that the workspace is empty')
     expect(getWorkspaceAgentSkillResourceIds('complex-slides')).toEqual([
       'typst-authoring',

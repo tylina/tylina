@@ -16,7 +16,7 @@
   min-height: 30px;
   align-items: center;
   gap: 6px;
-  padding: 4px 7px;
+  padding: 4px 8px;
   list-style: none;
   cursor: pointer;
 }
@@ -78,7 +78,7 @@
 
 .workspaceAgentActivityBody {
   display: grid;
-  padding: 2px 6px 4px;
+  padding: 2px 5px 4px;
   border-top: 0.5px solid var(--tylina-border-subtle);
 }
 
@@ -102,7 +102,14 @@
   display: none;
 }
 
-.workspaceAgentActivityThought > summary > span {
+.workspaceAgentActivityRowIcon {
+  display: inline-grid;
+  width: 18px;
+  height: 18px;
+  place-items: center;
+}
+
+.workspaceAgentActivityThoughtSummary {
   overflow: hidden;
   font-size: 9px;
   font-weight: 500;
@@ -118,14 +125,9 @@
   border-top: 0.5px solid var(--tylina-border-subtle);
 }
 
-.workspaceAgentActivityThought > summary > svg:first-child {
-  align-self: start;
-  margin-top: 1px;
-}
-
 .workspaceAgentActivityThoughtBody {
   margin: 0;
-  padding: 0 3px 7px 21px;
+  padding: 0 3px 7px 24px;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
   font-size: 9px;
@@ -145,7 +147,7 @@
   .workspaceAgentToolCall[data-compact='true']:not(details),
 .workspaceAgentActivity
   .workspaceAgentToolCall[data-compact='true'] > summary {
-  grid-template-columns: 18px minmax(0, 1fr) auto auto auto;
+  grid-template-columns: 18px minmax(0, 1fr) auto auto 12px;
   gap: 5px;
   padding: 5px 3px;
 }

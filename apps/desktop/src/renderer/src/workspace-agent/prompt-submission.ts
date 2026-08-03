@@ -3,7 +3,8 @@ import { useCallback } from 'react'
 import type {
   WorkspaceAgentApi,
   WorkspaceAgentPromptAttachment,
-  WorkspaceAgentSessionStatus
+  WorkspaceAgentSessionStatus,
+  WorkspaceAgentWorkspaceEntryAttachment
 } from '../../../shared/workspace-agent'
 import type {
   WorkspaceAgentSkillId,
@@ -26,6 +27,7 @@ export function useWorkspaceAgentPromptSubmission({
   skillTarget,
   promptAttachments,
   documentContextAttachments,
+  submittedDocumentContextKey,
   updateSession,
   onSubmitStarted,
   onRestoreDraftFocus
@@ -37,7 +39,8 @@ export function useWorkspaceAgentPromptSubmission({
   promptSkillId: WorkspaceAgentSkillId | null
   skillTarget: WorkspaceAgentSkillTarget
   promptAttachments: WorkspaceAgentPromptAttachment[]
-  documentContextAttachments: WorkspaceAgentPromptAttachment[]
+  documentContextAttachments: WorkspaceAgentWorkspaceEntryAttachment[]
+  submittedDocumentContextKey: string | null
   updateSession(
     sessionId: string,
     update: (
@@ -56,8 +59,15 @@ export function useWorkspaceAgentPromptSubmission({
     const skill = oneShotSkillId
       ? { id: oneShotSkillId, target: skillTarget }
       : null
+    const documentContextKey = createDocumentContextSubmissionKey(
+      documentContextAttachments
+    )
+    const pendingDocumentContextAttachments =
+      documentContextKey === submittedDocumentContextKey
+        ? []
+        : documentContextAttachments
     const attachments = mergeWorkspaceAgentPromptAttachments(
-      documentContextAttachments,
+      pendingDocumentContextAttachments,
       oneShotAttachments
     )
     updateSession(sessionId, (session) => ({
@@ -75,6 +85,10 @@ export function useWorkspaceAgentPromptSubmission({
         ...(skill ? { skill } : {}),
         ...(attachments.length > 0 ? { attachments } : {})
       })
+      updateSession(sessionId, (session) => ({
+        ...session,
+        submittedDocumentContextKey: documentContextKey
+      }))
     } catch (error) {
       updateSession(sessionId, (session) => ({
         ...session,
@@ -101,7 +115,17 @@ export function useWorkspaceAgentPromptSubmission({
     sessionId,
     skillTarget,
     status,
+    submittedDocumentContextKey,
     t,
     updateSession
   ])
+}
+
+function createDocumentContextSubmissionKey(
+  attachments: WorkspaceAgentWorkspaceEntryAttachment[]
+): string {
+  return JSON.stringify(attachments.map((attachment) => [
+    attachment.entryKind,
+    attachment.path
+  ]))
 }

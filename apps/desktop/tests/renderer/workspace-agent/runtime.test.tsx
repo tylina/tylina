@@ -788,7 +788,7 @@ describe('workspace agent runtime', () => {
     expect(container.querySelector('[data-agent-selected-skill]')).toBeNull()
   })
 
-  test('keeps visible session document context across prompts and sends it explicitly', async () => {
+  test('keeps document context visible but sends unchanged context only once', async () => {
     const fixture = createAgentApiFixture()
     const container = document.createElement('div')
     document.body.append(container)
@@ -842,6 +842,18 @@ describe('workspace agent runtime', () => {
       '[data-agent-document-context-entry="main.typ"]'
     )).not.toBeNull()
 
+    act(() => {
+      setTextareaValue(textarea, 'Continue with the same document')
+      textarea.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'Enter',
+        bubbles: true
+      }))
+    })
+    await vi.waitFor(() => expect(fixture.api.prompt).toHaveBeenNthCalledWith(2, {
+      sessionId: 'agent-1',
+      prompt: 'Continue with the same document'
+    }))
+
     const remove = container.querySelector<HTMLButtonElement>(
       'button[aria-label="Remove main.typ from current document context"]'
     )
@@ -856,7 +868,7 @@ describe('workspace agent runtime', () => {
         bubbles: true
       }))
     })
-    await vi.waitFor(() => expect(fixture.api.prompt).toHaveBeenNthCalledWith(2, {
+    await vi.waitFor(() => expect(fixture.api.prompt).toHaveBeenNthCalledWith(3, {
       sessionId: 'agent-1',
       prompt: 'Answer without the document'
     }))
@@ -868,6 +880,22 @@ describe('workspace agent runtime', () => {
     expect(container.querySelector(
       '[data-agent-document-context-entry="main.typ"]'
     )).not.toBeNull()
+    act(() => {
+      setTextareaValue(textarea, 'Use the document again')
+      textarea.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'Enter',
+        bubbles: true
+      }))
+    })
+    await vi.waitFor(() => expect(fixture.api.prompt).toHaveBeenNthCalledWith(4, {
+      sessionId: 'agent-1',
+      prompt: 'Use the document again',
+      attachments: [{
+        kind: 'workspace-entry',
+        path: 'main.typ',
+        entryKind: 'file'
+      }]
+    }))
   })
 
   test('does not silently replace a session document context when the active file changes', async () => {

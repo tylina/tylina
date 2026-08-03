@@ -11,49 +11,44 @@ import {
   createWorkspaceAgentSkillInstruction,
   type WorkspaceAgentSkillInvocation
 } from '../../shared/workspace-agent-skills'
-import type {
-  LoadWorkspaceAgentSkillResources
-} from './skill-resources'
 
 export async function createWorkspaceAgentPromptContent({
   cwd,
   prompt,
   skill,
-  attachments,
-  loadSkillResources = async () => []
+  attachments
 }: {
   cwd: string
   prompt: string
   skill: WorkspaceAgentSkillInvocation | null
   attachments: WorkspaceAgentPromptAttachment[]
-  loadSkillResources?: LoadWorkspaceAgentSkillResources
 }): Promise<ContentBlock[]> {
-  const content: ContentBlock[] = []
+  const content: ContentBlock[] = [{ type: 'text', text: prompt }]
   if (skill) {
     content.push({
       type: 'text',
-      text: createWorkspaceAgentSkillInstruction(skill)
+      text: createWorkspaceAgentSkillInstruction(skill),
+      annotations: { audience: ['assistant'], priority: 0.8 }
     })
   }
-  for (const resource of await loadSkillResources(skill?.id ?? 'typst-authoring')) {
-    content.push({ type: 'text', text: resource })
-  }
-  content.push({ type: 'text', text: prompt })
   for (const attachment of attachments) {
     if (attachment.kind === 'selection') {
       content.push({
         type: 'text',
-        text: createSelectionAttachmentPrompt(attachment)
+        text: createSelectionAttachmentPrompt(attachment),
+        annotations: { audience: ['assistant'] }
       })
     } else if (attachment.kind === 'insertion-point') {
       content.push({
         type: 'text',
-        text: createInsertionPointAttachmentPrompt(attachment)
+        text: createInsertionPointAttachmentPrompt(attachment),
+        annotations: { audience: ['assistant'] }
       })
     } else if (attachment.kind === 'semantic-node') {
       content.push({
         type: 'text',
-        text: createSemanticNodeAttachmentPrompt(attachment)
+        text: createSemanticNodeAttachmentPrompt(attachment),
+        annotations: { audience: ['assistant'] }
       })
     } else {
       content.push(await createWorkspaceEntryResourceLink(cwd, attachment))
