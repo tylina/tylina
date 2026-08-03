@@ -134,9 +134,11 @@ export function useSlidesWorkspace({
     pages: state.preview.svgPages,
     feedbackPageIndex: structuralFocusOwnsFeedback ? null : feedbackPageIndex,
     pageFocusRequest:
-      structuralPageFocus && structuralFocusPreviewReady
-        ? structuralPageFocus
-        : externalEditPageFocus
+      externalEditPageFocus ?? (
+        structuralPageFocus && structuralFocusPreviewReady
+          ? structuralPageFocus
+          : null
+      )
   })
   const [inspection, setInspection] = useState<SlideDeckInspection | null>(null)
   const [stage, setStage] = useState<SlidesWorkspaceModel['stage']>('idle')

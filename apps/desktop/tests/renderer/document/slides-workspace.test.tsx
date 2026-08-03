@@ -32,6 +32,30 @@ afterEach(() => {
 })
 
 describe('Slides workspace orchestration', () => {
+  test('lets external edit frames supersede an older thumbnail focus', async () => {
+    const harness = createHarness({
+      inspectSlideDeck: vi.fn(async () => twoSlideInspection())
+    })
+    const rendered = createTwoPageRenderedState()
+    await harness.render(rendered)
+    await vi.waitFor(() => expect(harness.workspaceStage()).toBe('ready'))
+
+    await act(async () => harness.focusSecondPageButton().click())
+    await vi.waitFor(() => expect(harness.currentPage()).toBe('1'))
+
+    await harness.render(rendered, {
+      key: 'external-edit:1:0:1',
+      pageIndex: 0
+    })
+    await vi.waitFor(() => expect(harness.currentPage()).toBe('0'))
+
+    await harness.render(rendered, {
+      key: 'external-edit:1:1:2',
+      pageIndex: 1
+    })
+    await vi.waitFor(() => expect(harness.currentPage()).toBe('1'))
+  })
+
   test('starts semantic constructor discovery when deck inspection settles', async () => {
     const requestEphemeralCompletion = vi.fn(async () => ({ items: [] }))
     const discoverSlideConstructors = vi.fn(async () => [])
@@ -478,11 +502,15 @@ function createHarness({
   >
 
   return {
-    async render(state: EditorState): Promise<void> {
+    async render(
+      state: EditorState,
+      externalEditPageFocus: { key: string; pageIndex: number } | null = null
+    ): Promise<void> {
       await act(async () => {
         root?.render(
           <Harness
             documentIntelligence={documentIntelligence}
+            externalEditPageFocus={externalEditPageFocus}
             languageServiceSession={languageServiceSession}
             sourceCommands={sourceCommands}
             state={state}
@@ -508,6 +536,9 @@ function createHarness({
     moveButton(): HTMLButtonElement {
       return container!.querySelector<HTMLButtonElement>('[data-testid="move-slide"]')!
     },
+    focusSecondPageButton(): HTMLButtonElement {
+      return container!.querySelector<HTMLButtonElement>('[data-testid="focus-second-page"]')!
+    },
     currentPage(): string | null {
       return container!.querySelector('[data-testid="current-page"]')?.textContent ?? null
     },
@@ -528,6 +559,7 @@ function createHarness({
 
 function Harness({
   documentIntelligence,
+  externalEditPageFocus,
   languageServiceSession,
   sourceCommands,
   state
@@ -535,6 +567,7 @@ function Harness({
   documentIntelligence: NonNullable<
     Parameters<typeof useSlidesWorkspace>[0]['documentIntelligence']
   >
+  externalEditPageFocus: { key: string; pageIndex: number } | null
   languageServiceSession: SourceEditorLanguageServiceSession
   sourceCommands: NonNullable<Parameters<typeof useSlidesWorkspace>[0]['sourceCommands']>
   state: EditorState
@@ -542,6 +575,7 @@ function Harness({
   const model = useSlidesWorkspace({
     enabled: true,
     documentIntelligence,
+    externalEditPageFocus,
     feedbackPageIndex: null,
     languageServiceSession,
     sourceCommands,
@@ -606,6 +640,16 @@ function Harness({
         type="button"
       >
         Move slide
+      </button>
+      <button
+        data-testid="focus-second-page"
+        onClick={() => model.focusSourceEntry?.(
+          1,
+          twoSlideInspection().logicalSlides[1]!.range
+        )}
+        type="button"
+      >
+        Focus second page
       </button>
     </>
   )
