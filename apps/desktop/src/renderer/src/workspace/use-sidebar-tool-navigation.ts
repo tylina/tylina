@@ -9,6 +9,10 @@ import type { SourceEditSurfaceResolver } from '../editor/source-edit-surface'
 import type { QuickInsertInvocation } from '../quick-insert/model'
 import type { SourceLensDraft } from '../source-lens/model'
 import { navigateFromWorkspaceSidebarTool } from './sidebar-tool-navigation'
+import {
+  useDocumentNodeArgumentEditor,
+  type DocumentNodeArgumentEditor
+} from './use-document-node-argument-editor'
 import { useDocumentNodesController } from './use-document-nodes-controller'
 import {
   useWorkspaceAgentSemanticNodeContext
@@ -48,7 +52,7 @@ export function useWorkspaceSidebarToolNavigation({
   semanticNodeContext: ReturnType<
     typeof useWorkspaceAgentSemanticNodeContext
   >['context']
-  documentNodes: ReturnType<typeof useDocumentNodesController>
+  documentNodes: ReturnType<typeof useDocumentNodesController> & DocumentNodeArgumentEditor
 } {
   const [documentFocusRequest, setDocumentFocusRequest] = useState(0)
   const navigationRequestRef = useRef(0)
@@ -72,6 +76,9 @@ export function useWorkspaceSidebarToolNavigation({
   )
   const requestDocumentFocus = useCallback(() => {
     setDocumentFocusRequest((request) => request + 1)
+  }, [])
+  const invalidatePendingNavigation = useCallback(() => {
+    navigationRequestRef.current += 1
   }, [])
   const navigate = useCallback((
     filePath: string,
@@ -101,7 +108,7 @@ export function useWorkspaceSidebarToolNavigation({
     requestDocumentFocus,
     setEditorState
   ])
-  const documentNodes = useDocumentNodesController({
+  const documentNodesController = useDocumentNodesController({
     api: documentIntelligence,
     hasActiveSourceLens: readHasActiveSourceLens,
     editorState,
@@ -110,6 +117,14 @@ export function useWorkspaceSidebarToolNavigation({
     sourceRepository: readSourceRepository,
     requestDocumentFocus,
     requestQuickInsert: openQuickInsert,
+    openSourceLensDraft
+  })
+  const documentNodeArgumentEditor = useDocumentNodeArgumentEditor({
+    editorStateRef,
+    setEditorState,
+    hasActiveSourceLens: readHasActiveSourceLens,
+    sourceRepository: readSourceRepository,
+    onBeforeOpen: invalidatePendingNavigation,
     openSourceLensDraft
   })
   const semanticNode = useWorkspaceAgentSemanticNodeContext({
@@ -122,6 +137,9 @@ export function useWorkspaceSidebarToolNavigation({
     navigate,
     selectDocumentNode: semanticNode.selectNode,
     semanticNodeContext: semanticNode.context,
-    documentNodes
+    documentNodes: {
+      ...documentNodesController,
+      ...documentNodeArgumentEditor
+    }
   }
 }

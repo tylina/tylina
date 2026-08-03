@@ -32,6 +32,8 @@
     "test:electron:external-edit": "node benchmarks/electron/external-edit-smoke.mjs",
     "pretest:electron:selection-ladder": "cargo build --locked --release -p tylina-tinymist && pnpm --filter @tylina/desktop build",
     "test:electron:selection-ladder": "node benchmarks/electron/selection-ladder-smoke.mjs",
+    "pretest:electron:nodes": "cargo build --locked --release -p tylina-tinymist && pnpm --filter @tylina/desktop build",
+    "test:electron:nodes": "node benchmarks/electron/nodes-inline-argument-smoke.mjs",
     "pretest:electron:slides": "cargo build --locked --release -p tylina-tinymist && pnpm --filter @tylina/desktop build",
     "test:electron:slides": "node benchmarks/electron/slides-mode-smoke.mjs",
     "pretest:electron:mermaid": "cargo build --locked --release -p tylina-tinymist && pnpm --filter @tylina/desktop build",

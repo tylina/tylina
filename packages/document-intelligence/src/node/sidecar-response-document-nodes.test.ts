@@ -44,6 +44,59 @@ describe('Tinymist document-node responses', () => {
     })
   })
 
+  test('converts exact provider-derived function argument metadata', () => {
+    const mainFilePath = '/workspace/main.typ'
+    const source = '#stack(spacing: 0.5em)'
+    const argumentStart = source.indexOf('spacing')
+    const valueStart = source.indexOf('0.5em')
+    const workspace = {
+      ...createWorkspaceState({
+        rootPath: '/workspace',
+        mainFilePath,
+        files: { [mainFilePath]: source }
+      }),
+      sourceRevision: 3
+    }
+    const range = responseRange(mainFilePath, argumentStart, source.indexOf(')'))
+    const valueRange = responseRange(mainFilePath, valueStart, valueStart + 5)
+
+    const [argument] = expectDocumentNodes(workspace, {
+      documentNodes: [{
+        id: 'revision:3:file:19:/workspace/main.typ:root.0.arg0',
+        sourceRevision: 3,
+        moveScope: 'revision:3:file:19:/workspace/main.typ:root.0.args',
+        kind: 'argument',
+        preview: 'spacing: 0.5em',
+        argument: {
+          kind: 'named',
+          name: 'spacing',
+          preview: 'spacing: 0.5em',
+          truncated: false,
+          valuePreview: '0.5em',
+          valueTruncated: false,
+          range,
+          valueRange
+        },
+        range,
+        movable: false,
+        duplicable: false,
+        insertableBelow: false,
+        children: []
+      }]
+    })
+
+    expect(argument.argument).toMatchObject({
+      kind: 'named',
+      name: 'spacing',
+      preview: 'spacing: 0.5em',
+      valuePreview: '0.5em'
+    })
+    expect(source.slice(
+      argument.argument!.valueRange.start.offset,
+      argument.argument!.valueRange.end.offset
+    )).toBe('0.5em')
+  })
+
   test('rejects a node projection from a different canonical source revision', () => {
     const mainFilePath = '/workspace/main.typ'
     const workspace = {
@@ -73,3 +126,11 @@ describe('Tinymist document-node responses', () => {
     })).toThrow('Tinymist sidecar returned an invalid document node')
   })
 })
+
+function responseRange(filePath: string, start: number, end: number) {
+  return {
+    filePath,
+    start: { path: filePath, line: 0, column: start, offset: start },
+    end: { path: filePath, line: 0, column: end, offset: end }
+  }
+}

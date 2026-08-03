@@ -159,6 +159,27 @@ describe('Tinymist sidecar document nodes', () => {
       expect(movableArguments.every(
         (node) => node.duplicable && !node.insertableBelow
       )).toBe(true)
+      expect(movableArguments[0].argument).toMatchObject({
+        kind: 'positional',
+        valuePreview: 'lesson-tag([Planar])'
+      })
+      expect(source.slice(
+        movableArguments[0].argument!.valueRange.start.offset,
+        movableArguments[0].argument!.valueRange.end.offset
+      )).toBe('lesson-tag([Planar])')
+
+      const spacing = flattenNodes(nodes).find(
+        (node) => node.preview === 'spacing: 0.5em'
+      )!
+      expect(spacing.argument).toMatchObject({
+        kind: 'named',
+        name: 'spacing',
+        valuePreview: '0.5em'
+      })
+      expect(source.slice(
+        spacing.argument!.valueRange.start.offset,
+        spacing.argument!.valueRange.end.offset
+      )).toBe('0.5em')
 
       const movePlan = await client.prepareDocumentNodeMove({
         workspace,

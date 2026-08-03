@@ -456,6 +456,12 @@ export function App({ initialEditorState, editorSourceRuntime }: { initialEditor
     documentIntelligence,
     bibliography: bibliographyController,
     navigation: sidebarToolNavigation,
+    sourceLens: {
+      draft: sourceLensDraft,
+      change: handleChangeSourceLensDraft,
+      finish: requestSourceLensFinish,
+      cancel: handleCancelSourceLens
+    },
     copyText: handleCopyWorkspaceText
   })
   const exportController = useExportController({

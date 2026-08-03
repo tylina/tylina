@@ -672,6 +672,52 @@
   text-align: left;
 }
 
+button.documentNodeSelect[data-node-argument-editable='true'] {
+  cursor: text;
+}
+
+.documentNodeArgumentEdit {
+  cursor: text;
+}
+
+.documentNodeArgumentField {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 3px;
+}
+
+.documentNodeArgumentName {
+  flex: 0 1 44%;
+  overflow: hidden;
+  color: var(--tylina-text-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 9px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.documentNodeArgumentField input {
+  flex: 1 1 0;
+  min-width: 0;
+  width: 0;
+  height: 20px;
+  padding: 1px 4px;
+  border: 1px solid color-mix(in srgb, var(--tylina-accent) 24%, var(--tylina-border));
+  border-radius: 4px;
+  outline: 0;
+  color: var(--tylina-text);
+  background: var(--tylina-surface-raised);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 10px;
+  line-height: 1.25;
+}
+
+.documentNodeArgumentField input:focus {
+  border-color: color-mix(in srgb, var(--tylina-accent) 66%, var(--tylina-border));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--tylina-accent) 14%, transparent);
+}
+
 .documentNodeSelect > svg {
   color: var(--tylina-text-faint);
 }

@@ -2,7 +2,7 @@ use std::ops::Range;
 
 use typst::syntax::{LinkedNode, SyntaxKind, ast};
 
-use crate::{DocumentNodeKind, SourceMappingError};
+use crate::{DocumentFunctionArgument, DocumentNodeKind, SourceMappingError};
 
 use super::{BuiltNode, NodeContainerKind, NodeTreeBuilder};
 
@@ -15,6 +15,7 @@ enum ArgumentClass {
 
 struct ArgumentItem<'a> {
     node: LinkedNode<'a>,
+    argument: Option<DocumentFunctionArgument>,
     class: ArgumentClass,
     content_block: bool,
     run: Option<(usize, usize)>,
@@ -88,29 +89,35 @@ fn build_argument_nodes<'a>(
             .find(|node| node.kind() == SyntaxKind::RightParen)
             .map_or(args.range().end, |node| node.range().start)
     });
-    let mut items = args
-        .children()
-        .filter_map(|node| {
-            let argument = node.get().cast::<ast::Arg>()?;
-            let content_block = matches!(argument, ast::Arg::Pos(ast::Expr::ContentBlock(_)));
-            let class = match argument {
-                ast::Arg::Pos(_)
-                    if parenthesized_end.is_some_and(|end| node.range().end <= end) =>
-                {
-                    ArgumentClass::Parenthesized
-                }
-                ast::Arg::Pos(ast::Expr::ContentBlock(_)) => ArgumentClass::Content,
-                ast::Arg::Pos(_) => ArgumentClass::Fixed,
-                ast::Arg::Named(_) | ast::Arg::Spread(_) => ArgumentClass::Fixed,
-            };
-            Some(ArgumentItem {
-                node,
-                class,
-                content_block,
-                run: None,
-            })
-        })
-        .collect::<Vec<_>>();
+    let mut items = Vec::new();
+    for node in args.children() {
+        let Some(argument) = node.get().cast::<ast::Arg>() else {
+            continue;
+        };
+        let content_block = matches!(&argument, ast::Arg::Pos(ast::Expr::ContentBlock(_)));
+        let class = match &argument {
+            ast::Arg::Pos(_) if parenthesized_end.is_some_and(|end| node.range().end <= end) => {
+                ArgumentClass::Parenthesized
+            }
+            ast::Arg::Pos(ast::Expr::ContentBlock(_)) => ArgumentClass::Content,
+            ast::Arg::Pos(_) => ArgumentClass::Fixed,
+            ast::Arg::Named(_) | ast::Arg::Spread(_) => ArgumentClass::Fixed,
+        };
+        let argument = crate::document_context::document_function_argument_for_ast(
+            builder.source,
+            builder.file_path,
+            args,
+            &node,
+            argument,
+        )?;
+        items.push(ArgumentItem {
+            node,
+            argument,
+            class,
+            content_block,
+            run: None,
+        });
+    }
     assign_movable_runs(&mut items);
 
     items
@@ -166,6 +173,7 @@ fn build_argument_nodes<'a>(
                         move_scope,
                         kind: DocumentNodeKind::Argument,
                         heading: None,
+                        argument: item.argument,
                         range,
                         movable,
                         duplicable: item.class == ArgumentClass::Parenthesized,
@@ -241,6 +249,7 @@ fn build_content_node<'a>(
         move_scope: move_scope.to_owned(),
         kind: DocumentNodeKind::Content,
         heading: None,
+        argument: None,
         range,
         movable,
         duplicable,
@@ -254,12 +263,49 @@ fn build_content_node<'a>(
 #[cfg(test)]
 mod tests {
     use crate::{
-        DocumentNodeKind, DocumentNodeMovePosition, document_nodes,
+        DocumentFunctionArgumentKind, DocumentNodeKind, DocumentNodeMovePosition, document_nodes,
         prepare_document_node_duplicate, prepare_document_node_move,
     };
 
     const FILE_PATH: &str = "/workspace/main.typ";
     const REVISION: usize = 8;
+
+    #[test]
+    fn projects_exact_named_and_positional_argument_metadata() {
+        let source = "#stack(dir: ltr, 42, ..items)";
+        let nodes = document_nodes(source, FILE_PATH, REVISION).unwrap();
+        let arguments = &nodes[0].children;
+
+        assert_eq!(arguments.len(), 3);
+        assert_eq!(
+            arguments[0].argument.as_ref().map(|argument| (
+                argument.kind,
+                argument.name.as_deref(),
+                argument.value_preview.as_str(),
+                argument.value_range.start.offset,
+                argument.value_range.end.offset,
+            )),
+            Some((
+                DocumentFunctionArgumentKind::Named,
+                Some("dir"),
+                "ltr",
+                source.find("ltr").unwrap(),
+                source.find("ltr").unwrap() + 3,
+            ))
+        );
+        assert_eq!(
+            arguments[1].argument.as_ref().map(|argument| (
+                argument.kind,
+                argument.name.as_deref(),
+                argument.value_preview.as_str(),
+            )),
+            Some((DocumentFunctionArgumentKind::Positional, None, "42"))
+        );
+        assert_eq!(
+            arguments[2].argument.as_ref().map(|argument| argument.kind),
+            Some(DocumentFunctionArgumentKind::Spread)
+        );
+    }
 
     #[test]
     fn moves_and_duplicates_contiguous_parenthesized_positional_arguments() {

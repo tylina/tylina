@@ -228,22 +228,25 @@ function applySourceCommandPlanInsideRange({
 
 export function createDocumentFunctionArgumentDraft({
   state,
-  argument
+  argument,
+  ownerRange: explicitOwnerRange,
+  anchorBoxes: explicitAnchorBoxes
 }: {
   state: EditorState
   argument: DocumentFunctionArgument
+  ownerRange?: SourceRange
+  anchorBoxes?: EditorState['selectedRenderedSelectionBoxes']
 }): SourceLensDraft | null {
-  const ownerRange = functionCallOwnerRange(state)
+  const ownerRange = explicitOwnerRange ?? functionCallOwnerRange(state)
+  const anchorBoxes = explicitAnchorBoxes ?? state.selectedRenderedSelectionBoxes
   const value = argument.valuePreview
   if (
-    argument.kind !== 'named' ||
-    argument.valueTruncated ||
-    !argument.name ||
-    !value ||
-    value.length > MAX_INLINE_FUNCTION_ARGUMENT_CHARS ||
-    value.includes('\n') ||
+    !isDocumentFunctionArgumentInlineEditable(argument) ||
     !ownerRange ||
+    ownerRange.filePath !== argument.range.filePath ||
     ownerRange.filePath !== argument.valueRange.filePath ||
+    ownerRange.start.offset > argument.range.start.offset ||
+    argument.range.end.offset > ownerRange.end.offset ||
     ownerRange.start.offset > argument.valueRange.start.offset ||
     argument.valueRange.end.offset > ownerRange.end.offset
   ) return null
@@ -262,10 +265,25 @@ export function createDocumentFunctionArgumentDraft({
     ownerRange,
     value,
     originalValue: value,
-    anchorBoxes: state.selectedRenderedSelectionBoxes.map((box) => ({ ...box })),
+    anchorBoxes: anchorBoxes.map((box) => ({ ...box })),
     sourceRevision: state.workspace.sourceRevision,
     presentation: 'inline-function-argument'
   }
+}
+
+export function isDocumentFunctionArgumentInlineEditable(
+  argument: DocumentFunctionArgument
+): boolean {
+  const value = argument.valuePreview
+  return (
+    (argument.kind === 'named' || argument.kind === 'positional') &&
+    (argument.kind !== 'named' || Boolean(argument.name)) &&
+    !argument.truncated &&
+    !argument.valueTruncated &&
+    value.length > 0 &&
+    value.length <= MAX_INLINE_FUNCTION_ARGUMENT_CHARS &&
+    !value.includes('\n')
+  )
 }
 
 function functionCallOwnerRange(state: EditorState): SourceRange | null {

@@ -71,6 +71,37 @@ describe('Document function argument editing', () => {
     })
   })
 
+  test('creates a node-owned draft for a short positional value', () => {
+    const source = '#stack(42)'
+    const state = createInitialEditorState(source)
+    const filePath = state.workspace.mainFilePath
+    const start = source.indexOf('42')
+    const range = sourceRange(filePath, start, start + 2)
+    const argument: DocumentFunctionArgument = {
+      kind: 'positional',
+      preview: '42',
+      truncated: false,
+      valuePreview: '42',
+      valueTruncated: false,
+      range,
+      valueRange: range
+    }
+
+    expect(createDocumentFunctionArgumentDraft({
+      state,
+      argument,
+      ownerRange: range,
+      anchorBoxes: []
+    })).toMatchObject({
+      range,
+      ownerRange: range,
+      value: '42',
+      originalValue: '42',
+      anchorBoxes: [],
+      presentation: 'inline-function-argument'
+    })
+  })
+
   test('rejects content, truncated, stale, multiline, long, and unrendered values', () => {
     const source = '#stack(dir: ltr, [One])'
     const selected = applyDocumentStructureSelectionRange(
@@ -97,6 +128,7 @@ describe('Document function argument editing', () => {
     })
 
     expect(create({ ...argument, kind: 'content' })).toBeNull()
+    expect(create({ ...argument, kind: 'spread' })).toBeNull()
     expect(create({ ...argument, valueTruncated: true })).toBeNull()
     expect(create({ ...argument, valuePreview: 'stale' })).toBeNull()
     expect(create({ ...argument, valuePreview: 'rt\nl' })).toBeNull()

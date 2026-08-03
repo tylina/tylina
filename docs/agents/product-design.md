@@ -1102,8 +1102,14 @@ renderer 校验未过期后作为一次 undo action 提交。
 真实 AST argument 也可以成为紧凑的子节点：
 同一圆括号 `Args` 中连续 positional arguments 共用一个逗号分隔的 move scope，
 同一调用尾部连续 `[]` content arguments 共用另一个无分隔符的 move scope。
-named 与 spread argument 固定；圆括号 content 与尾部 `[]`、或其它 delimiter group 之间不能互相移动。
-这类 argument 支持组内上移、下移、拖动和复制到下方，调用节点首次展示时默认收起这些投影。
+named 与 spread argument 固定；圆括号 content 与尾部 `[]`、
+或其它 delimiter group 之间不能互相移动。
+这类 argument 支持组内上移、下移、拖动和复制到下方；
+调用节点首次展示时默认收起这些投影。
+短 named 与 positional argument 显示为普通紧凑节点，双击后在原行切换为 value 输入框；
+第一次单击仍选择节点，双击不能因层级路径出现而落到相邻行。
+输入框使用 Source Lens 的真实编译草稿；Enter 或失焦只确认成功编译的当前值，
+Escape 或编译失败恢复原值。content、spread、截断、多行与较长 value 不显示伪编辑入口。
 列表项额外支持 Alt/Option+右缩进到前一个同级项之下，Alt/Option+左提升一级；
 它们提交独立的 provider hierarchy intent，必须连同当前列表子树一起变换。
 普通方向键只负责树内 focus 与展开/收起，不改变文档源码。

@@ -13,6 +13,10 @@ import {
   type DocumentNodeContextMenuState
 } from './document-node-context-menu'
 import {
+  DocumentNodeSelectControl,
+  type DocumentNodeArgumentEditing
+} from './document-node-argument-control'
+import {
   createDuplicateNotice,
   createHierarchyNotice,
   createInsertNotice,
@@ -27,7 +31,6 @@ import {
   collectNodeIds,
   collectVisibleNodeIds,
   documentNodeDropPosition,
-  documentNodeIcon,
   documentNodeKindLabel,
   fileBasename,
   findDocumentNode,
@@ -73,7 +76,8 @@ export function DocumentNodesTree({
   onMove,
   onChangeHierarchy,
   onDuplicateBelow,
-  onInsertBelow
+  onInsertBelow,
+  argumentEditing
 }: {
   nodes: DocumentNode[]
   filePath: string
@@ -94,6 +98,7 @@ export function DocumentNodesTree({
     request: DocumentNodeDuplicateRequest
   ) => Promise<DocumentNodeMoveOutcome>
   onInsertBelow: (request: DocumentNodeInsertRequest) => Promise<DocumentNodeMoveOutcome>
+  argumentEditing?: DocumentNodeArgumentEditing
 }): JSX.Element {
   const { t } = useI18n()
   const [expandedNodes, setExpandedNodes] = useState<Set<string>>(
@@ -133,7 +138,7 @@ export function DocumentNodesTree({
   )
   const focusNode = (nodeId: string): void => {
     nodeElementsRef.current.get(nodeId)
-      ?.querySelector<HTMLButtonElement>('.documentNodeSelect')
+      ?.querySelector<HTMLElement>('[data-node-argument-input], button.documentNodeSelect')
       ?.focus()
   }
   const focusRelativeNode = (nodeId: string, offset: number): void => {
@@ -539,6 +544,7 @@ export function DocumentNodesTree({
             if (source && position) void requestMove(source, target, position, true)
             else onCancelMovePreview()
           }}
+          argumentEditing={argumentEditing}
         />
       </div>
       {contextMenu ? (
@@ -593,7 +599,8 @@ function DocumentNodeLevel({
   onDragStart,
   onDragOver,
   onDragLeave,
-  onDrop
+  onDrop,
+  argumentEditing
 }: {
   nodes: DocumentNode[]
   depth: number
@@ -627,6 +634,7 @@ function DocumentNodeLevel({
   onDragOver: (event: DragEvent<HTMLElement>, node: DocumentNode) => void
   onDragLeave: (event: DragEvent<HTMLElement>, node: DocumentNode) => void
   onDrop: (event: DragEvent<HTMLElement>, node: DocumentNode) => void
+  argumentEditing?: DocumentNodeArgumentEditing
 }): JSX.Element {
   const { t } = useI18n()
   return (
@@ -649,7 +657,6 @@ function DocumentNodeLevel({
         const canOutdent = Boolean(
           node.movable && isListDocumentNode(node) && parentNode && isListDocumentNode(parentNode)
         )
-        const NodeIcon = documentNodeIcon(node.kind)
         const nodeName = node.preview || documentNodeKindLabel(node.kind, t)
         const isMoving = movingNodeId === node.id
         const isSelected = selectedNodeId === node.id
@@ -757,22 +764,12 @@ function DocumentNodeLevel({
               >
                 {node.movable ? <IconGripVertical size={13} stroke={1.7} /> : null}
               </span>
-              <button
-                className="documentNodeSelect"
-                type="button"
-                title={node.preview}
-                onClick={() => onNavigate(node)}
-              >
-                <NodeIcon size={14} stroke={1.7} aria-hidden="true" />
-                <span>
-                  <strong>{nodeName}</strong>
-                  <small>
-                    {documentNodeKindLabel(node.kind, t)}
-                    <span aria-hidden="true"> · </span>
-                    {t('nodes.line', { line: node.range.start.line + 1 })}
-                  </small>
-                </span>
-              </button>
+              <DocumentNodeSelectControl
+                node={node}
+                nodeName={nodeName}
+                editing={argumentEditing}
+                onNavigate={onNavigate}
+              />
               <button
                 className="documentNodeMenuTrigger"
                 type="button"
@@ -816,6 +813,7 @@ function DocumentNodeLevel({
                   onDragOver={onDragOver}
                   onDragLeave={onDragLeave}
                   onDrop={onDrop}
+                  argumentEditing={argumentEditing}
                 />
               </div>
             ) : null}

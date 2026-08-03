@@ -96,6 +96,7 @@ export interface DocumentNode {
   moveScope: string
   kind: DocumentNodeKind
   preview: string
+  argument?: DocumentFunctionArgument
   heading?: DocumentHeading
   range: SourceRange
   movable: boolean

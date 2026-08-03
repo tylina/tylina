@@ -3,7 +3,6 @@ import { posix, win32 } from 'node:path'
 import type {
   ContentPastePlan,
   DocumentContext,
-  DocumentFunctionArgumentKind,
   DocumentNode,
   DocumentReuseItem,
   DocumentLinkTarget,
@@ -35,6 +34,7 @@ import {
   utf8OffsetToUtf16Offset
 } from './source-offset'
 import { convertSourceRangeFromUtf8Offsets } from './source-range-response'
+import { convertDocumentFunctionArgument } from './sidecar-response-function-argument'
 
 export { convertSelectionLadderRangesResponse } from './selection-ladder-response'
 export { expectBibliographyEntries } from './sidecar-response-bibliography'
@@ -468,6 +468,9 @@ function convertDocumentNode(workspace: WorkspaceState, value: unknown): Documen
     moveScope: value.moveScope,
     kind: value.kind as DocumentNode['kind'],
     preview: value.preview,
+    ...(value.argument === undefined
+      ? {}
+      : { argument: convertDocumentFunctionArgument(workspace, value.argument) }),
     ...(value.heading === undefined
       ? {}
       : {
@@ -717,39 +720,9 @@ function convertDocumentSemanticSelection(
   ) {
     throw new Error('Tinymist sidecar returned an invalid semantic selection')
   }
-  const arguments_ = value.arguments.map((argument) => {
-    if (
-      !isRecord(argument) ||
-      !DOCUMENT_FUNCTION_ARGUMENT_KINDS.has(
-        argument.kind as DocumentFunctionArgumentKind
-      ) ||
-      (argument.name !== undefined && typeof argument.name !== 'string') ||
-      typeof argument.preview !== 'string' ||
-      typeof argument.truncated !== 'boolean' ||
-      typeof argument.valuePreview !== 'string' ||
-      typeof argument.valueTruncated !== 'boolean' ||
-      !isRecord(argument.range) ||
-      !isRecord(argument.valueRange)
-    ) {
-      throw new Error('Tinymist sidecar returned an invalid function argument')
-    }
-    return {
-      kind: argument.kind as DocumentFunctionArgumentKind,
-      ...(typeof argument.name === 'string' ? { name: argument.name } : {}),
-      preview: argument.preview,
-      truncated: argument.truncated,
-      valuePreview: argument.valuePreview,
-      valueTruncated: argument.valueTruncated,
-      range: convertSourceRangeFromUtf8Offsets(
-        workspace,
-        argument.range as unknown as SourceRange
-      ),
-      valueRange: convertSourceRangeFromUtf8Offsets(
-        workspace,
-        argument.valueRange as unknown as SourceRange
-      )
-    }
-  })
+  const arguments_ = value.arguments.map(
+    (argument) => convertDocumentFunctionArgument(workspace, argument)
+  )
   return {
     kind: 'functionCall',
     callee: value.callee,
@@ -772,13 +745,6 @@ const DOCUMENT_CONTEXT_STYLES = new Set<DocumentContext['styles'][number]>([
   'strong',
   'emphasis',
   'raw'
-])
-
-const DOCUMENT_FUNCTION_ARGUMENT_KINDS = new Set<DocumentFunctionArgumentKind>([
-  'positional',
-  'named',
-  'spread',
-  'content'
 ])
 
 export function expectRenderedSvgPages(response: unknown): RenderedSvgPage[] {

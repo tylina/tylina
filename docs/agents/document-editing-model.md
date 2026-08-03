@@ -233,6 +233,13 @@ Named 与 spread arguments 固定；parenthesized content 与 trailing content �
 renderer 不能按逗号、括号、函数名或 source preview 重建 scope。
 可移动 argument 支持同 scope 的 before/after、键盘移动与 duplicate-below；
 调用节点初始保持收起，用户展开后才显示这些投影。
+Provider 可以在同一个 argument node 上返回 typed kind、可选 name、exact argument range、
+exact value range 与有界预览。短 named 或 positional value 可以在 Nodes 中双击原地编辑；
+content、spread、截断、多行或较长 value 继续保持普通节点。
+Renderer 必须同时验证 node revision、repository snapshot、argument source slice 与 value source slice，
+再建立 owner 为 argument range 的 inline Source Lens draft，不能从节点标题或 preview 解析结构。
+输入变化只更新真实编译的 transient preview；Enter 或失焦按 Source Lens 生命周期确认，
+Escape 取消，编译失败时恢复打开前的 canonical source。
 Provider 必须重新在捕获的 exact source snapshot 中验证两者是可移动 sibling，
 并生成一个 source edit plan；renderer 在 canonical revision、IME、Lens 与 placeholder gate 通过后，
 把该 plan 作为一次 undoable source action 应用。

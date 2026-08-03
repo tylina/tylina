@@ -8,6 +8,7 @@ import type {
 import type {
   WorkspaceSidebarTooling
 } from '../workspace/sidebar-tools'
+import type { SourceLensDraft } from '../source-lens/model'
 import type {
   useWorkspaceSidebarToolNavigation
 } from '../workspace/use-sidebar-tool-navigation'
@@ -22,6 +23,7 @@ export function createAppWorkspaceSidebarTooling({
   documentIntelligence,
   bibliography,
   navigation,
+  sourceLens,
   copyText
 }: {
   session: SourceEditorLanguageServiceSession | null
@@ -33,6 +35,12 @@ export function createAppWorkspaceSidebarTooling({
     'insertionState' | 'insertCitation'
   >
   navigation: ReturnType<typeof useWorkspaceSidebarToolNavigation>
+  sourceLens: {
+    draft: SourceLensDraft | null
+    change(value: string): void
+    finish(): void
+    cancel(): void
+  }
   copyText(text: string): void
 }): WorkspaceSidebarTooling {
   return {
@@ -44,6 +52,13 @@ export function createAppWorkspaceSidebarTooling({
     bibliographyInsertionState: bibliography.insertionState,
     selectedDocumentSourceRange:
       navigation.documentNodes.selectedDocumentSourceRange,
+    documentNodeArgumentEditing: {
+      draft: sourceLens.draft,
+      open: navigation.documentNodes.editArgument,
+      change: sourceLens.change,
+      finish: sourceLens.finish,
+      cancel: sourceLens.cancel
+    },
     onNavigate: navigation.navigate,
     onSelectDocumentNode: navigation.selectDocumentNode,
     onInsertCitation: bibliography.insertCitation,

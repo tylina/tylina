@@ -284,6 +284,8 @@ pub struct DocumentNode {
     pub kind: DocumentNodeKind,
     pub preview: String,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub argument: Option<DocumentFunctionArgument>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub heading: Option<DocumentHeading>,
     pub range: SourceRange,
     pub movable: bool,

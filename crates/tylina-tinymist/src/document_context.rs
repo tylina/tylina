@@ -128,51 +128,65 @@ fn semantic_selection_for_range(
     };
     let mut arguments = Vec::new();
     for argument in call.args().items() {
-        let (kind, name, value_span) = match argument {
-            ast::Arg::Pos(ast::Expr::ContentBlock(value)) => {
-                (DocumentFunctionArgumentKind::Content, None, value.span())
-            }
-            ast::Arg::Pos(value) => (DocumentFunctionArgumentKind::Positional, None, value.span()),
-            ast::Arg::Named(named) => (
-                DocumentFunctionArgumentKind::Named,
-                Some(named.name().as_str().to_owned()),
-                named.expr().span(),
-            ),
-            ast::Arg::Spread(spread) => (
-                DocumentFunctionArgumentKind::Spread,
-                None,
-                spread.expr().span(),
-            ),
-        };
         let Some(argument_node) = node.find(argument.span()) else {
             continue;
         };
-        let Some(value_node) = node.find(value_span) else {
-            continue;
-        };
-        let Some(argument_source) = source.text().get(argument_node.range()) else {
-            continue;
-        };
-        let Some(value_source) = source.text().get(value_node.range()) else {
-            continue;
-        };
-        let (preview, truncated) = compact_source_preview(argument_source);
-        let (value_preview, value_truncated) = compact_source_preview(value_source);
-        arguments.push(DocumentFunctionArgument {
-            kind,
-            name,
-            preview,
-            truncated,
-            value_preview,
-            value_truncated,
-            range: source_range(source, file_path, argument_node.range())?,
-            value_range: source_range(source, file_path, value_node.range())?,
-        });
+        if let Some(argument) =
+            document_function_argument_for_ast(source, file_path, &node, &argument_node, argument)?
+        {
+            arguments.push(argument);
+        }
     }
 
     Ok(Some(DocumentSemanticSelection::FunctionCall {
         callee: callee.to_owned(),
         arguments,
+    }))
+}
+
+pub(crate) fn document_function_argument_for_ast(
+    source: &Source,
+    file_path: &str,
+    owner_node: &LinkedNode,
+    argument_node: &LinkedNode,
+    argument: ast::Arg,
+) -> Result<Option<DocumentFunctionArgument>, SourceMappingError> {
+    let (kind, name, value_span) = match argument {
+        ast::Arg::Pos(ast::Expr::ContentBlock(value)) => {
+            (DocumentFunctionArgumentKind::Content, None, value.span())
+        }
+        ast::Arg::Pos(value) => (DocumentFunctionArgumentKind::Positional, None, value.span()),
+        ast::Arg::Named(named) => (
+            DocumentFunctionArgumentKind::Named,
+            Some(named.name().as_str().to_owned()),
+            named.expr().span(),
+        ),
+        ast::Arg::Spread(spread) => (
+            DocumentFunctionArgumentKind::Spread,
+            None,
+            spread.expr().span(),
+        ),
+    };
+    let Some(value_node) = owner_node.find(value_span) else {
+        return Ok(None);
+    };
+    let Some(argument_source) = source.text().get(argument_node.range()) else {
+        return Ok(None);
+    };
+    let Some(value_source) = source.text().get(value_node.range()) else {
+        return Ok(None);
+    };
+    let (preview, truncated) = compact_source_preview(argument_source);
+    let (value_preview, value_truncated) = compact_source_preview(value_source);
+    Ok(Some(DocumentFunctionArgument {
+        kind,
+        name,
+        preview,
+        truncated,
+        value_preview,
+        value_truncated,
+        range: source_range(source, file_path, argument_node.range())?,
+        value_range: source_range(source, file_path, value_node.range())?,
     }))
 }
 

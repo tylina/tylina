@@ -141,7 +141,9 @@ Hover 和当前块边界只显示 provider 证明有真实几何的 target；Doc
 真实 AST argument 采用窄投影：
 同一 parenthesized `Args` 中连续 positional arguments 可以按逗号组内移动和复制，
 同一调用尾部连续 bracketed content arguments 可以按零分隔符组内移动和复制。
-Named、spread 与跨 delimiter group 操作固定拒绝，调用的 argument children 初始收起。
+Named、spread 与跨 delimiter group 的移动操作固定拒绝，调用的 argument children 初始收起。
+Provider 返回 exact value range 的短 named 或 positional value 可以在节点行双击编辑，
+并复用 Source Lens 的真实编译草稿、成功确认与失败回退；其它 argument 不显示编辑入口。
 列表项可以通过独立的 provider hierarchy plan 缩进到前一个同级项下，或提升到外层列表；
 层级变化包含完整子树，不能扩展成普通 content 或参数节点的任意换父级。
 普通 movable block 可以通过 provider 的 `inside` move plan 追加到真实 AST Content container；

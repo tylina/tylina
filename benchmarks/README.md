@@ -216,6 +216,15 @@ visible boxes, and reverse shrink history:
 pnpm test:electron:selection-ladder
 ```
 
+Verify provider-backed Nodes argument editing in a real window, including
+single-click/double-click disambiguation, named and positional values, invalid
+draft rollback, successful commit, Escape cancellation, and no duplicate
+Document input:
+
+```sh
+pnpm test:electron:nodes
+```
+
 Verify configured ACP connection management, a real handshake, and the
 minimum-size Settings layout:
 

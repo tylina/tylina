@@ -38,6 +38,7 @@ import {
   type SidebarSourceItem
 } from './sidebar-tools-model'
 import { DocumentNodesTree } from './document-nodes'
+import type { DocumentNodeArgumentEditing } from './document-node-argument-control'
 import { SlidesSidebar, type SlidesSidebarModel } from '../document/slides-sidebar'
 import type {
   DocumentNodeDuplicateRequest,
@@ -60,6 +61,7 @@ export interface WorkspaceSidebarTooling {
   documentNodesApi: Pick<TylinaApi['documentIntelligence'], 'documentNodes'> | undefined
   bibliographyInsertionState: BibliographyInsertionState
   selectedDocumentSourceRange: SourceRange | null
+  documentNodeArgumentEditing?: DocumentNodeArgumentEditing
   onNavigate: (
     filePath: string,
     selection: SourceEditorSelection,
@@ -415,6 +417,7 @@ export function WorkspaceSidebarTools({
                 onChangeHierarchy={tooling.onChangeDocumentNodeHierarchy}
                 onDuplicateBelow={tooling.onDuplicateDocumentNodeBelow}
                 onInsertBelow={tooling.onInsertDocumentNodeBelow}
+                argumentEditing={tooling.documentNodeArgumentEditing}
               />
             ) : null}
             {!showingSlideThumbnails && activeTool !== 'bibliography' && activeTool !== 'nodes' &&
@@ -529,6 +532,7 @@ function ToolButton({ tool, activeTool, icon: ToolIcon, onToggle }: {
   return (
     <button
       type="button"
+      data-sidebar-tool={tool}
       data-active={activeTool === tool ? 'true' : 'false'}
       title={title}
       aria-label={title}

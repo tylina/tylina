@@ -31,8 +31,13 @@ Typst/Tinymist syntax、semantic query 与标准 source/workspace edit 是唯一
   Heading 的 level 与 title 分别来自 `ast::Heading.depth()` 和 body 的 exact AST range；
   outline、Agent 与 Nodes 不能从整行 preview 删除 marker 后推断它们。
 - Argument projection 直接读取真实 `ast::Arg` 与 delimiter token。
-  连续 positional arguments 和连续 trailing content arguments 只能在各自的 AST sibling group 中移动或复制；
-  named、spread 与跨 delimiter group 操作必须拒绝。Renderer 不能扫描逗号、括号或函数名建立参数 scope。
+  连续 positional arguments 和连续 trailing content arguments
+  只能在各自的 AST sibling group 中移动或复制；
+  named、spread 与跨 delimiter group 操作必须拒绝。
+  每个 argument node 可以携带 provider 从同一 AST node 得到的 typed kind、name、exact argument range、
+  exact value range 与有界预览。Renderer 只能在 revision、range 和 canonical source slice 全部匹配时，
+  把短 named 或 positional value 打开为 Source Lens draft；不能扫描逗号、括号、函数名或 preview
+  建立参数 scope、恢复 value range 或判断可编辑性。
 - Lens、Document marker 与插入工具提交 candidate replacement 前统一请求 Typst-aware source edit plan；
   词法/语法边界、必要 separator、最终 replacement 与可选 AST-confirmed expanded edit range 由 provider 生成，
   边界层把 UTF-8 range 转为 UTF-16。Renderer 先校验当前 snapshot 和 plan range；
