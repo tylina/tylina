@@ -394,6 +394,18 @@ try {
             count + activity.querySelectorAll('.workspaceAgentToolCall').length,
           0
         ),
+      toolDetailCount:
+        transcript?.querySelectorAll('[data-agent-tool-details]').length ?? -1,
+      thoughtFontSizes: [...(
+        transcript?.querySelectorAll(
+          '.workspaceAgentActivityThought .workspaceAgentMarkdown'
+        ) ?? []
+      )].map((item) => getComputedStyle(item).fontSize),
+      toolFontSizes: [...(
+        transcript?.querySelectorAll(
+          '.workspaceAgentActivity .workspaceAgentToolText strong'
+        ) ?? []
+      )].map((item) => getComputedStyle(item).fontSize),
       mutationToolCount:
         transcript?.querySelectorAll(
           ':scope > .workspaceAgentToolCall[data-impact="mutation"]'
@@ -412,6 +424,26 @@ try {
     }
   })()`)
   assertTranscriptLayout(transcriptLayout)
+
+  await evaluateCdp(client, `(() => {
+    const activity = document.querySelector('.workspaceAgentActivity')
+    if (activity) activity.open = true
+    const tool = activity?.querySelector('[data-agent-tool-details]')
+    if (tool) tool.open = true
+  })()`)
+  await waitForCdpValue(
+    client,
+    `(() => {
+      const tool = document.querySelector(
+        '.workspaceAgentActivity [data-agent-tool-details][open]'
+      )
+      return Boolean(
+        tool?.textContent?.includes('main.typ') &&
+        tool.textContent.includes('读取完成')
+      )
+    })()`,
+    { timeoutMs: 3_000, description: 'expanded Agent tool details' }
+  )
 
   await waitForCdpValue(
     client,
@@ -822,6 +854,9 @@ function assertTranscriptLayout(layout) {
     layout.activityOpen.some((open) => open !== false) ||
     layout.activityThoughtCount !== 2 ||
     layout.activityToolCount !== 2 ||
+    layout.toolDetailCount !== 2 ||
+    layout.thoughtFontSizes.some((size) => size !== '9px') ||
+    layout.toolFontSizes.some((size) => size !== '9px') ||
     layout.mutationToolCount !== 1 ||
     layout.standaloneThoughtCount !== 0 ||
     layout.markdownHeadingCount !== 1 ||

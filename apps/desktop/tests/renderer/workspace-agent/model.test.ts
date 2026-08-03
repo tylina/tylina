@@ -62,7 +62,8 @@ describe('workspace agent view model', () => {
       title: 'Read main.typ',
       kind: 'read',
       status: 'pending',
-      locations: [{ path: '/workspace/main.typ', line: 4 }]
+      locations: [{ path: '/workspace/main.typ', line: 4 }],
+      details: { input: '{"path":"main.typ"}' }
     }, 3)
     state = apply(state, {
       type: 'tool-call',
@@ -70,7 +71,8 @@ describe('workspace agent view model', () => {
       title: null,
       kind: null,
       status: 'completed',
-      locations: null
+      locations: null,
+      details: { output: '{"status":"ok"}' }
     }, 4)
 
     expect(state.transcript).toEqual([
@@ -79,7 +81,11 @@ describe('workspace agent view model', () => {
         type: 'tool',
         title: 'Read main.typ',
         status: 'completed',
-        locations: [{ path: '/workspace/main.typ', line: 4 }]
+        locations: [{ path: '/workspace/main.typ', line: 4 }],
+        details: {
+          input: '{"path":"main.typ"}',
+          output: '{"status":"ok"}'
+        }
       })
     ])
   })

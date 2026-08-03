@@ -159,14 +159,6 @@
   background: var(--tylina-surface-hover);
 }
 
-.workspaceAgentPromptStarters > .workspaceAgentMoreSkills {
-  border-color:
-    color-mix(in srgb, var(--tylina-accent) 22%, var(--tylina-border));
-  color: var(--tylina-text);
-  background:
-    color-mix(in srgb, var(--tylina-accent) 6%, var(--tylina-surface-raised));
-}
-
 .workspaceAgentPromptStarters > button:focus-visible {
   outline: 1px solid var(--tylina-border-focus);
   outline-offset: 1px;
@@ -496,26 +488,45 @@ details:not([open]) > summary .workspaceAgentDisclosure {
 }
 
 .workspaceAgentToolCall {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: 8px;
   margin-top: 6px;
   margin-bottom: 6px;
-  padding: 7px 8px;
   border: 0.5px solid var(--tylina-border-subtle);
   border-radius: 8px;
   background: var(--tylina-surface-subtle);
 }
 
+.workspaceAgentToolCall:not(details),
+.workspaceAgentToolCall > summary {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+}
+
+.workspaceAgentToolCall > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.workspaceAgentToolCall > summary::-webkit-details-marker {
+  display: none;
+}
+
 .workspaceAgentToolCall[data-impact='mutation']:not([data-compact='true']) {
   margin-top: 9px;
   margin-bottom: 9px;
-  padding: 8px;
   border-color:
     color-mix(in srgb, var(--tylina-accent) 24%, var(--tylina-border-subtle));
   background:
     color-mix(in srgb, var(--tylina-accent) 4%, var(--tylina-surface));
+}
+
+.workspaceAgentToolCall[data-impact='mutation']:not([data-compact='true'])
+  > summary,
+.workspaceAgentToolCall[data-impact='mutation']:not([data-compact='true']):not(details) {
+  padding: 8px;
 }
 
 .workspaceAgentToolCall[data-impact='mutation']:not([data-compact='true'])
@@ -600,6 +611,37 @@ details:not([open]) > summary .workspaceAgentDisclosure {
 
 .workspaceAgentToolCall[data-status='failed'] .workspaceAgentToolStatus {
   background: var(--tylina-danger, #b42318);
+}
+
+.workspaceAgentToolDetails {
+  display: grid;
+  gap: 7px;
+  margin: 0 8px 8px 40px;
+  padding-top: 7px;
+  border-top: 0.5px solid var(--tylina-border-subtle);
+}
+
+.workspaceAgentToolDetail {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.workspaceAgentToolDetail > strong {
+  color: var(--tylina-text-faint);
+  font-size: 8px;
+  font-weight: 560;
+}
+
+.workspaceAgentToolDetail > pre {
+  max-height: 190px;
+  margin: 0;
+  overflow: auto;
+  color: var(--tylina-text-secondary);
+  font: 8px/1.45 var(--tylina-mono-font, ui-monospace, monospace);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
 }
 
 .workspaceAgentPermission {

@@ -152,6 +152,8 @@ export const zh: Record<TranslationKey, string> = {
   'agent.send': '发送', 'agent.working': 'Agent 正在处理',
   'agent.plan': '计划', 'agent.thinking': '思考过程',
   'agent.activity': 'Agent 过程', 'agent.activitySteps': '{count} 个步骤',
+  'agent.toolInput': '输入', 'agent.toolContent': '详情',
+  'agent.toolOutput': '输出',
   'agent.permissionRequired': '需要权限', 'agent.permissionCancel': '取消',
   'agent.permissionResolved': '已响应',
   'agent.reviewChanges': '审阅变更',

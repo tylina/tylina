@@ -381,6 +381,12 @@ export interface WorkspaceAgentLocation {
   line: number | null
 }
 
+export interface WorkspaceAgentToolDetails {
+  input?: string | null
+  content?: string | null
+  output?: string | null
+}
+
 export interface WorkspaceAgentPlanEntry {
   content: string
   priority: 'high' | 'medium' | 'low'
@@ -436,6 +442,7 @@ export type WorkspaceAgentEvent =
       kind: WorkspaceAgentToolKind | null
       status: WorkspaceAgentToolStatus | null
       locations: WorkspaceAgentLocation[] | null
+      details?: WorkspaceAgentToolDetails
     })
   | (WorkspaceAgentEventBase & {
       type: 'plan'

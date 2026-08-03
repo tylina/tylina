@@ -47,6 +47,7 @@ describe('workspace Agent prompt starters', () => {
     )
     expect(moreSkills).not.toBeNull()
     expect(moreSkills?.textContent).toContain('More Skills')
+    expect(moreSkills?.className).toBe('')
 
     act(() => moreSkills?.click())
     expect(onOpenSkills).toHaveBeenCalledOnce()

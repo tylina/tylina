@@ -615,6 +615,12 @@ export function WorkspaceAgentSurface({
     transcriptScrollStateRef.current.delete(sessionId)
     closeSession(sessionId)
   }, [closeSession])
+  const handleLoadSessionHistory = useCallback((
+    sessionId: string,
+    cursor?: string | null
+  ): void => {
+    void loadSessionHistory(sessionId, cursor)
+  }, [loadSessionHistory])
 
   return (
     <div
@@ -638,9 +644,7 @@ export function WorkspaceAgentSurface({
           onSelect={selectSession}
           onClose={handleCloseSession}
           onNewConversation={() => setIsAgentPickerOpen(true)}
-          onLoadSessionHistory={(sessionId, cursor) => {
-            void loadSessionHistory(sessionId, cursor)
-          }}
+          onLoadSessionHistory={handleLoadSessionHistory}
           onRestoreConversation={restoreConversation}
           onDeleteConversation={deleteConversation}
         />

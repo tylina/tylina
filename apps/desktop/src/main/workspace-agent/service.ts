@@ -52,6 +52,10 @@ import {
   type WorkspaceAgentReplayBuffer
 } from './session-history'
 import {
+  createWorkspaceAgentSessionListCoordinator,
+  type WorkspaceAgentSessionListCoordinator
+} from './session-list-coordinator'
+import {
   copyWorkspaceAgentSessionDescriptor
 } from './session-descriptor'
 import {
@@ -105,7 +109,7 @@ interface OwnedAgentSession {
   isClosed: boolean
   isPromptRunning: boolean
   isConfigUpdating: boolean
-  isListingSessions: boolean
+  sessionListCoordinator: WorkspaceAgentSessionListCoordinator
   configOptions: WorkspaceAgentSessionConfigOption[]
   listedSessions: Map<string, { cwd: string }>
   replayBuffer: WorkspaceAgentReplayBuffer | null
@@ -222,15 +226,20 @@ export function createWorkspaceAgentService({
         throw new Error('ACP session list cursor is invalid')
       }
       const cursor = normalizedCursor ?? undefined
-      if (session.isListingSessions) {
-        throw new Error('ACP sessions are already being listed')
-      }
-      session.isListingSessions = true
-      try {
-        const response = await session.runtime.listSessions(
+      const runtime = session.runtime
+      const runtimeGeneration = session.runtimeGeneration
+      return session.sessionListCoordinator.run(cursor ?? '', async () => {
+        const response = await runtime.listSessions(
           session.descriptor.cwd,
           cursor
         )
+        if (
+          session.isClosed ||
+          session.runtime !== runtime ||
+          session.runtimeGeneration !== runtimeGeneration
+        ) {
+          throw new Error('Workspace agent session is unavailable')
+        }
         const openSessionIds = new Map(
           [...sessions.values()]
             .filter((candidate) =>
@@ -264,9 +273,7 @@ export function createWorkspaceAgentService({
           restoresHistory: session.runtime.sessionCapabilities.loadSession,
           canDelete: session.runtime.sessionCapabilities.deleteSession
         }
-      } finally {
-        session.isListingSessions = false
-      }
+      })
     },
 
     async restoreSession(owner, request) {
@@ -349,7 +356,8 @@ export function createWorkspaceAgentService({
       session.openTarget = { kind: 'resume', agentSessionId }
       session.isPromptRunning = false
       session.isConfigUpdating = false
-      session.isListingSessions = false
+      session.sessionListCoordinator =
+        createWorkspaceAgentSessionListCoordinator()
       cancelPendingPermissions(session)
       updateSessionState(session, 'connecting')
       resetSessionCapabilities(session)
@@ -620,7 +628,7 @@ export function createWorkspaceAgentService({
       isClosed: false,
       isPromptRunning: false,
       isConfigUpdating: false,
-      isListingSessions: false,
+      sessionListCoordinator: createWorkspaceAgentSessionListCoordinator(),
       configOptions: [],
       listedSessions: new Map(),
       replayBuffer: captureReplay
@@ -686,7 +694,8 @@ export function createWorkspaceAgentService({
         if (!session) return
         session.isPromptRunning = false
         session.isConfigUpdating = false
-        session.isListingSessions = false
+        session.sessionListCoordinator =
+          createWorkspaceAgentSessionListCoordinator()
         cancelPendingPermissions(session)
         updateSessionState(
           session,

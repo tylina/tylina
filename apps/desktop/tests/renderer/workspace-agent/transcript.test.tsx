@@ -20,6 +20,27 @@ afterEach(() => {
 })
 
 describe('AgentTranscriptItem', () => {
+  test('expands one tool call to reveal its bounded protocol details', () => {
+    const container = renderTool({
+      title: 'mcp.Tylina.tylina_render_page',
+      details: {
+        input: '{\n  "page": 2\n}',
+        output: '{\n  "status": "ok"\n}'
+      }
+    }, vi.fn())
+    const disclosure = container.querySelector<HTMLDetailsElement>(
+      '[data-agent-tool-details]'
+    )
+
+    expect(disclosure).not.toBeNull()
+    expect(disclosure?.open).toBe(false)
+    expect(disclosure?.textContent).toContain('Input')
+    expect(disclosure?.textContent).toContain('"page": 2')
+
+    act(() => disclosure?.querySelector('summary')?.click())
+    expect(disclosure?.open).toBe(true)
+  })
+
   test('renders agent messages as safe GFM instead of visible Markdown syntax', () => {
     const container = renderElement(
       <AgentTranscriptItem

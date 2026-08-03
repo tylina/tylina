@@ -10,6 +10,7 @@ import type {
   WorkspaceAgentSessionDescriptor,
   WorkspaceAgentSessionRestoration,
   WorkspaceAgentSessionStatus,
+  WorkspaceAgentToolDetails,
   WorkspaceAgentToolKind,
   WorkspaceAgentToolStatus
 } from '../../../shared/workspace-agent'
@@ -37,6 +38,7 @@ export type WorkspaceAgentTranscriptItem =
       kind: WorkspaceAgentToolKind | null
       status: WorkspaceAgentToolStatus | null
       locations: WorkspaceAgentLocation[]
+      details?: WorkspaceAgentToolDetails
     }
   | {
       id: string
@@ -242,7 +244,8 @@ function updateToolCall(
         title: event.title?.trim() || 'Agent action',
         kind: event.kind,
         status: event.status,
-        locations: event.locations ?? []
+        locations: event.locations ?? [],
+        details: mergeToolDetails(undefined, event.details)
       }
     ]
   }
@@ -254,7 +257,23 @@ function updateToolCall(
     title: event.title?.trim() || current.title,
     kind: event.kind ?? current.kind,
     status: event.status ?? current.status,
-    locations: event.locations ?? current.locations
+    locations: event.locations ?? current.locations,
+    details: mergeToolDetails(current.details, event.details)
   }
   return next
+}
+
+function mergeToolDetails(
+  current: WorkspaceAgentToolDetails | undefined,
+  update: WorkspaceAgentToolDetails | undefined
+): WorkspaceAgentToolDetails | undefined {
+  if (!update) return current
+  const next = { ...current }
+  for (const key of ['input', 'content', 'output'] as const) {
+    if (!Object.hasOwn(update, key)) continue
+    const value = update[key]
+    if (value) next[key] = value
+    else delete next[key]
+  }
+  return Object.keys(next).length > 0 ? next : undefined
 }

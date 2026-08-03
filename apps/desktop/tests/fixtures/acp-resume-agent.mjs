@@ -85,6 +85,7 @@ agent({ name: 'tylina-resume-fixture' })
       title: '读取当前文档',
       kind: 'read',
       status: 'pending',
+      rawInput: { path: 'main.typ' },
       locations: [{ path: '/workspace/main.typ' }]
     })
     if (process.env.TYLINA_ACP_FIXTURE_EDIT === '1') {
@@ -93,7 +94,8 @@ agent({ name: 'tylina-resume-fixture' })
     await notify({
       sessionUpdate: 'tool_call_update',
       toolCallId: 'fixture-read',
-      status: 'completed'
+      status: 'completed',
+      rawOutput: { result: '读取完成' }
     })
     if (process.env.TYLINA_ACP_FIXTURE_EDIT === '1' && sessionCwd) {
       const mainFilePath = resolve(sessionCwd, 'main.typ')
@@ -131,12 +133,14 @@ agent({ name: 'tylina-resume-fixture' })
       title: '验证 Typst 文档',
       kind: 'execute',
       status: 'pending',
+      rawInput: { command: 'validate', path: 'main.typ' },
       locations: [{ path: '/workspace/main.typ', line: 1 }]
     })
     await notify({
       sessionUpdate: 'tool_call_update',
       toolCallId: 'fixture-validate',
-      status: 'completed'
+      status: 'completed',
+      rawOutput: { status: 'success', diagnostics: [] }
     })
     await notify({
       sessionUpdate: 'usage_update',

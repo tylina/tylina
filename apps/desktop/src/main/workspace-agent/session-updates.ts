@@ -20,6 +20,9 @@ import {
   type WorkspaceAgentToolLocationContext
 } from './tool-locations'
 import {
+  projectWorkspaceAgentToolDetails
+} from './tool-details'
+import {
   projectWorkspaceAgentUsage
 } from './usage'
 
@@ -75,7 +78,8 @@ export function handleWorkspaceAgentSessionUpdate(
           update.locations,
           update.content,
           toolLocationContext
-        )
+        ),
+        details: projectWorkspaceAgentToolDetails(update)
       })
       return
     case 'plan':

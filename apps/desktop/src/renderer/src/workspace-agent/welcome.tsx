@@ -58,7 +58,6 @@ export function WorkspaceAgentWelcome({
         ))}
         <button
           type="button"
-          className="workspaceAgentMoreSkills"
           data-agent-more-skills
           disabled={disabled}
           onClick={onOpenSkills}

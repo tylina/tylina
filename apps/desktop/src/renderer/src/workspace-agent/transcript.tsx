@@ -261,47 +261,13 @@ export function AgentTranscriptItem({
     )
   }
   if (item.type === 'tool') {
-    const canReviewChanges =
-      item.status === 'completed' &&
-      isWorkspaceAgentMutatingToolKind(item.kind) &&
-      historyReviewTarget &&
-      onShowWorkspaceHistory
     return (
-      <div
-        className="workspaceAgentToolCall"
-        data-compact={compact ? 'true' : undefined}
-        data-impact={
-          isWorkspaceAgentMutatingToolKind(item.kind) ? 'mutation' : undefined
-        }
-        data-status={item.status ?? 'pending'}
-      >
-        <span className="workspaceAgentToolIcon" aria-hidden="true">
-          <AgentToolIcon kind={item.kind} />
-        </span>
-        <span className="workspaceAgentToolText">
-          <strong>{item.title}</strong>
-          {item.locations.length ? (
-            <small>
-              {item.locations.map((location) =>
-                `${createWorkspacePathBasename(location.path) || location.path}${
-                  location.line === null ? '' : `:${location.line}`
-                }`
-              ).join(', ')}
-            </small>
-          ) : null}
-        </span>
-        {canReviewChanges ? (
-          <button
-            type="button"
-            className="workspaceAgentToolReview"
-            onClick={() => onShowWorkspaceHistory(historyReviewTarget)}
-          >
-            <IconHistory size={12} stroke={1.8} aria-hidden="true" />
-            {t('agent.reviewChanges')}
-          </button>
-        ) : null}
-        <span className="workspaceAgentToolStatus" aria-hidden="true" />
-      </div>
+      <AgentToolCall
+        item={item}
+        compact={compact}
+        historyReviewTarget={historyReviewTarget}
+        onShowWorkspaceHistory={onShowWorkspaceHistory}
+      />
     )
   }
   return (
@@ -339,6 +305,114 @@ export function AgentTranscriptItem({
           {t('agent.permissionResolved')}
         </small>
       )}
+    </section>
+  )
+}
+
+function AgentToolCall({
+  item,
+  compact,
+  historyReviewTarget,
+  onShowWorkspaceHistory
+}: {
+  item: Extract<WorkspaceAgentTranscriptItem, { type: 'tool' }>
+  compact: boolean
+  historyReviewTarget?: WorkspaceHistoryReviewTarget
+  onShowWorkspaceHistory?(target?: WorkspaceHistoryReviewTarget): void
+}): JSX.Element {
+  const { t } = useI18n()
+  const hasDetails = Boolean(
+    item.details?.input || item.details?.content || item.details?.output
+  )
+  const canReviewChanges = Boolean(
+    item.status === 'completed' &&
+    isWorkspaceAgentMutatingToolKind(item.kind) &&
+    historyReviewTarget &&
+    onShowWorkspaceHistory
+  )
+  const attributes = {
+    className: 'workspaceAgentToolCall',
+    'data-compact': compact ? 'true' : undefined,
+    'data-impact': isWorkspaceAgentMutatingToolKind(item.kind)
+      ? 'mutation'
+      : undefined,
+    'data-status': item.status ?? 'pending'
+  }
+  const header = (
+    <>
+      <span className="workspaceAgentToolIcon" aria-hidden="true">
+        <AgentToolIcon kind={item.kind} />
+      </span>
+      <span className="workspaceAgentToolText">
+        <strong>{item.title}</strong>
+        {item.locations.length ? (
+          <small>
+            {item.locations.map((location) =>
+              `${createWorkspacePathBasename(location.path) || location.path}${
+                location.line === null ? '' : `:${location.line}`
+              }`
+            ).join(', ')}
+          </small>
+        ) : null}
+      </span>
+      {canReviewChanges ? (
+        <button
+          type="button"
+          className="workspaceAgentToolReview"
+          onClick={(event) => {
+            event.stopPropagation()
+            onShowWorkspaceHistory?.(historyReviewTarget)
+          }}
+        >
+          <IconHistory size={12} stroke={1.8} aria-hidden="true" />
+          {t('agent.reviewChanges')}
+        </button>
+      ) : null}
+      <span className="workspaceAgentToolStatus" aria-hidden="true" />
+      {hasDetails ? (
+        <IconChevronDown
+          className="workspaceAgentDisclosure"
+          size={12}
+          stroke={1.8}
+          aria-hidden="true"
+        />
+      ) : null}
+    </>
+  )
+
+  if (!hasDetails) return <div {...attributes}>{header}</div>
+  return (
+    <details {...attributes} data-agent-tool-details>
+      <summary>{header}</summary>
+      <div className="workspaceAgentToolDetails">
+        {item.details?.input ? (
+          <AgentToolDetail label={t('agent.toolInput')} text={item.details.input} />
+        ) : null}
+        {item.details?.content ? (
+          <AgentToolDetail
+            label={t('agent.toolContent')}
+            text={item.details.content}
+          />
+        ) : null}
+        {item.details?.output ? (
+          <AgentToolDetail label={t('agent.toolOutput')} text={item.details.output} />
+        ) : null}
+      </div>
+    </details>
+  )
+}
+
+function AgentToolDetail({
+  label,
+  text
+}: {
+  label: string
+  text: string
+}): JSX.Element {
+  return (
+    <section className="workspaceAgentToolDetail">
+      <strong>{label}</strong>
+      <pre>{text}</pre>
     </section>
   )
 }
