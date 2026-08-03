@@ -174,6 +174,7 @@ export async function measureSlidesMode(
     { timeoutMs: 3_000, description: 'Slides Mode to open' }
   )
   const arrowNavigation = await exerciseSlidesArrowNavigation(client, pageCount)
+  const wheelNavigation = await exerciseSlidesWheelNavigation(client, pageCount)
   const workspaceVerification = await verifySlidesWorkspace(client, {
     fixtureId,
     fixtureSource,
@@ -238,6 +239,7 @@ export async function measureSlidesMode(
     ...workspaceVerification,
     ...customConstructor,
     ...slideActions,
+    ...wheelNavigation,
     ...arrowNavigation
   }
 }
@@ -719,6 +721,56 @@ async function exerciseSlidesArrowNavigation(client, pageCount) {
   }
 
   return createSlidesArrowNavigationResult(visitedPages, false)
+}
+
+async function exerciseSlidesWheelNavigation(client, pageCount) {
+  if (pageCount < 3) {
+    return { slidesWheelNavigation: false }
+  }
+  const target = await evaluateCdp(client, `(() => {
+    const surface = document.querySelector('.documentSurface')
+    if (!(surface instanceof HTMLElement)) {
+      throw new Error('Missing Slides document surface before wheel navigation')
+    }
+    const pageIndex = Number(surface.dataset.slidesPageIndex)
+    const bounds = surface.getBoundingClientRect()
+    const direction = pageIndex <= ${pageCount - 3} ? 1 : -1
+    return {
+      direction,
+      pageIndex,
+      x: bounds.left + bounds.width * 0.6,
+      y: bounds.top + bounds.height * 0.5
+    }
+  })()`)
+  const dispatchWheel = (deltaY) => client.send('Input.dispatchMouseEvent', {
+    type: 'mouseWheel',
+    x: target.x,
+    y: target.y,
+    deltaX: 0,
+    deltaY
+  })
+
+  await dispatchWheel(target.direction * 80)
+  await new Promise((resolve) => setTimeout(resolve, 40))
+  await dispatchWheel(target.direction * 12)
+  await new Promise((resolve) => setTimeout(resolve, 150))
+  await dispatchWheel(target.direction * 80)
+
+  const expectedPageIndex = target.pageIndex + target.direction * 2
+  await waitForCdpValue(
+    client,
+    `Number(document.querySelector('.documentSurface')
+      ?.getAttribute('data-slides-page-index')) === ${expectedPageIndex}`,
+    {
+      timeoutMs: 2_000,
+      description: 'two rate-limited Slides wheel page actions'
+    }
+  )
+  return {
+    slidesWheelNavigation: true,
+    slidesWheelStartPageIndex: target.pageIndex,
+    slidesWheelEndPageIndex: expectedPageIndex
+  }
 }
 
 function createSlidesArrowNavigationResult(visitedPages, sourceLensReached) {

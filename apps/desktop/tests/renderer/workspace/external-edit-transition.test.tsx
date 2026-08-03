@@ -154,6 +154,51 @@ describe('external edit transition controller', () => {
     expect(harness.controller().revealKey).not.toBe(firstRevealKey)
   })
 
+  test('focuses the terminal mapped page when generated output repeats the edited source', async () => {
+    const provider = createProvider()
+    provider.renderedSelectionBoxesForSourceRange.mockResolvedValueOnce([
+      {
+        pageIndex: 0,
+        x: 24,
+        y: 70,
+        width: 120,
+        height: 14
+      },
+      {
+        pageIndex: 7,
+        x: 38,
+        y: 52,
+        width: 180,
+        height: 28
+      }
+    ])
+    const harness = renderHarness({
+      root,
+      initialState: createRenderedState('= Existing\n'),
+      provider,
+      mode: 'nodes'
+    })
+
+    await act(async () => {
+      harness.controller().applyExternalRefresh(
+        harness.state(),
+        createRefreshedState(harness.state(), '= Existing\n\n= Added\n')
+      )
+      await flushMicrotasks()
+    })
+    await act(async () => {
+      harness.controller().handleCompileSettled(
+        createEditorCompileQueueRequest(harness.state()),
+        'presented'
+      )
+      await flushMicrotasks()
+    })
+
+    expect(harness.controller().focusBoxes.map(({ pageIndex }) => pageIndex))
+      .toEqual([0, 7])
+    expect(harness.controller().focusPageIndex).toBe(7)
+  })
+
   test('keeps complete feedback while a replacement transition is planning', async () => {
     const provider = createProvider()
     const harness = renderHarness({

@@ -396,20 +396,18 @@ function escapeHtml(source) {
 }
 
 function createReplacementSource() {
-  const paragraphs = Array.from({ length: 18 }, (_, index) => [
-    `== AI section ${index + 1}`,
-    '',
-    `This paragraph was rewritten by an external AI tool. ${index + 1}`,
-    '',
-    `- First external point ${index + 1}`,
-    `- Second external point ${index + 1}`
-  ].join('\n')).join('\n\n')
+  const pages = Array.from({ length: 8 }, (_, index) => [
+    index === 0 ? '' : '#pagebreak()',
+    `= AI page ${index + 1}`
+  ].filter(Boolean).join('\n\n')).join('\n\n')
   return [
     '#set page(width: 420pt, height: 300pt, margin: 24pt)',
     '',
-    '= External edit smoke test',
+    '#outline()',
     '',
-    paragraphs,
+    '#pagebreak()',
+    '',
+    pages,
     ''
   ].join('\n')
 }
@@ -422,6 +420,10 @@ function assertExternalEditResult({
   if (persistedSource !== replacementSource) {
     throw new Error('Tylina overwrote the external replacement source')
   }
+  const visitedPages = result.slidePages
+    .map((pageIndex) => Number(pageIndex))
+    .filter(Number.isFinite)
+  const terminalPageIndex = result.pageCount - 1
   if (
     result.startedAt === null ||
     result.completedAt === null ||
@@ -429,8 +431,9 @@ function assertExternalEditResult({
     result.compileStatus !== 'success' ||
     result.pageCount < 1 ||
     new Set(result.slidePages).size < 2 ||
-    result.durationMs < 2_500 ||
-    result.durationMs > 6_000
+    !visitedPages.includes(terminalPageIndex) ||
+    result.durationMs < 2_900 ||
+    result.durationMs > 7_500
   ) {
     throw new Error(`Unexpected external edit result: ${JSON.stringify(result)}`)
   }

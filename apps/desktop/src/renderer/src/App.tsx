@@ -509,10 +509,11 @@ export function App({ initialEditorState, editorSourceRuntime }: { initialEditor
     editorState
   })
   const externalEditPageFocus =
-    externalEditTransition.revealKey && externalEditTransition.focusBoxes[0]
+    externalEditTransition.revealKey &&
+    externalEditTransition.focusPageIndex !== null
       ? {
           key: externalEditTransition.revealKey,
-          pageIndex: externalEditTransition.focusBoxes[0].pageIndex
+          pageIndex: externalEditTransition.focusPageIndex
         }
       : null
   const slidesWorkspace = useSlidesWorkspace({

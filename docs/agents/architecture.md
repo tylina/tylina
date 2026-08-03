@@ -670,6 +670,11 @@ mapping identity 与 input state 都不改变。
 request；它优先于 moved Heading 在 outline 页上的歧义 feedback。
 外部编辑 transition 每次发布新的 mapped focus identity 时也产生 page-focus request，
 因此 Slides Mode 会随跨页 AI 改动逐项切换。
+同一 source range 映射到多个 physical pages 时，page-focus request 使用最大 page index；
+这样 outline 或目录中的较早派生 occurrence 不会覆盖当前新增内容，完整 boxes 仍用于高亮。
+主舞台 wheel navigation 只更新同一个 renderer-local page controller；
+位移阈值和动作节流抑制惯性尾部连跳，同时允许持续滚动继续提交 previous/next action；
+它不能写 source 或伪造 feedback。
 filmstrip 是现有 Outline 工具面的 physical-page 变体，
 不是 workspace/files 的第三种 primary sidebar view；
 Slides 默认使用它，Document 也可由用户显式切换；

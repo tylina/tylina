@@ -108,10 +108,13 @@ state, rather than treating a DOM mutation as proof that an edit succeeded.
 - the smoke scrolls between independently rasterized physical pages, requires every visible thumbnail
   to decode before and after an Outline/filmstrip remount, records scroll-end readiness,
   and checks per-page dimensions and discrete PPI metadata;
+- the Slides real-window smoke sends a wheel step, an inertia tail, and another deliberate step;
+  the stage must advance two physical pages without turning one tail into an immediate extra page;
 - when a provider-owned animated logical slide has one speaker note, the real-window smoke visits
   every physical page in the group and requires the same editable or read-only note on each page;
-- the external-edit smoke enters Slides Mode and requires successive source-backed reveal ranges
-  to visit distinct physical pages instead of leaving the viewport on the original slide;
+- the external-edit smoke enters Slides Mode with outline-generated duplicate mappings and requires
+  successive source-backed reveal ranges to visit distinct physical pages, including the terminal page,
+  instead of leaving the viewport on an earlier generated occurrence;
 - the Touying Electron suite records renderer heap and process-tree RSS before Slides Mode,
   after opening, after structure actions, and after each of three settled open/exit cycles.
   Forced-GC checkpoints distinguish bounded thumbnail/LSP initialization from monotonic retention;

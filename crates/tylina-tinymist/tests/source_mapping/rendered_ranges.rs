@@ -2,6 +2,32 @@ use super::*;
 use tylina_tinymist::DocumentSelectAllScope;
 
 #[test]
+fn maps_an_outline_heading_to_its_generated_and_body_pages() {
+    let source = "#set page(width: 420pt, height: 300pt, margin: 24pt)\n#outline()\n#pagebreak()\n= First\n#pagebreak()\n= Final\n";
+    let heading_start = source.find("Final").expect("fixture has final heading");
+    let heading_end = heading_start + "Final".len();
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let boxes = snapshot
+        .rendered_selection_boxes_for_source_range(MAIN_FILE, heading_start, heading_end)
+        .expect("heading range mapping should run");
+    let mapped_pages = boxes
+        .iter()
+        .map(|selection_box| selection_box.page_index)
+        .collect::<Vec<_>>();
+
+    assert!(
+        mapped_pages.contains(&0),
+        "outline should render the heading on the generated first page: {mapped_pages:?}",
+    );
+    assert!(
+        mapped_pages.contains(&2),
+        "the same heading should map to its authored body page: {mapped_pages:?}",
+    );
+}
+
+#[test]
 fn maps_inline_math_text_start_offset_to_rendered_position() {
     let source = "#set page(margin: 20pt)\nInline math $x + y$ continues.\n";
     let math_offset = source.find("x + y").expect("fixture has inline math text");

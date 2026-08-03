@@ -78,8 +78,8 @@ transition 先按 source 顺序从后向前移除不再匹配的 nodes，
 「自适应打字」只在 provider 已确认的文本节点内部按 Unicode 字素生成 transient checkpoints；
 controller 同时只允许一个 frame compile，
 按真实 compile、SVG DOM acknowledgement 与 focus query 的总耗时放大下一批字素。
-provider 识别到的修改量把总视觉预算映射到 2–5 秒，
-超过阈值后保持 5 秒；
+provider 识别到的修改量把总视觉预算映射到 3–6 秒，
+超过阈值后保持 6 秒；
 单帧真实编译与呈现较慢时允许超过预算，不能跳过有效页面确认。
 失败 checkpoint 不进入 canonical 或 history，
 而是成倍跳向后续 checkpoint；
@@ -1253,6 +1253,9 @@ Slides Mode 只把现有 Document view 限定为当前真实物理页。
 反馈首次出现或实际移动到另一页时切换页面；
 控制条改变页面而 source-backed feedback identity 未变化时保持用户选择的页面。
 正文键盘事件不得被控制条的 Presenter 风格快捷键接管。
+Slides 主舞台的垂直 wheel gesture 经过位移阈值与短暂节流后切换 physical page；
+惯性余量不能瞬间连跳，持续滚动也不能永久锁死；
+横向滚动、缩放与可编辑控件不进入翻页状态机。
 控制条获得焦点后，即使连续翻页抵达首尾边界也必须保持键盘控制权，
 反向翻页不能要求重新点击。
 
@@ -1349,6 +1352,9 @@ Slides inspection 就绪后立即预取 deck 末尾 insertion point 的 discover
 renderer 在候选 inspection 中按 logical identity 重定位操作前 active physical page，
 并保留其组内物理页序号；
 这个结构操作意图优先于同一 Heading 映射到 outline 页的歧义反馈。
+外部 transition 的 range mapping 同时命中 outline 与正文时，
+renderer 选择最大 physical page index 作为 page-focus identity；
+selection boxes 仍完整显示，不能把这个展示策略伪装成新的 source target。
 pointer、键盘和菜单动作把被操作 physical page 作为显式 focus identity；
 若普通 rendered feedback 已漂移到相邻页，仍回到被操作 logical slide 的合法页。
 一次只允许一个 slide structure action 在途，

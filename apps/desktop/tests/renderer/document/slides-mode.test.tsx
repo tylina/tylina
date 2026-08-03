@@ -89,6 +89,72 @@ describe('Slides Mode document navigation', () => {
     expect(container.querySelector('.typstPage')?.getAttribute('data-page-index')).toBe('1')
   })
 
+  test('uses a vertical wheel gesture on the document stage to advance one slide', async () => {
+    container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+    await act(async () => {
+      root?.render(
+        <PreviewPane
+          svgPages={[
+            {
+              pageIndex: 0,
+              pageSize: { width: 160, height: 90 },
+              pageOffset: { x: 0, y: 0 },
+              svg: ''
+            },
+            {
+              pageIndex: 1,
+              pageSize: { width: 160, height: 90 },
+              pageOffset: { x: 0, y: 95 },
+              svg: ''
+            },
+            {
+              pageIndex: 2,
+              pageSize: { width: 160, height: 90 },
+              pageOffset: { x: 0, y: 190 },
+              svg: ''
+            }
+          ]}
+          slidesModeEnabled
+          documentWhitespaceHint={null}
+          whitespaceHintDisplay={null}
+          selectedRenderedPositions={[]}
+          selectedRenderedSelectionBoxes={[]}
+          sourceLensDraft={null}
+          canCommitSourceLensDraft={false}
+          canOpenSourceLens={false}
+          sourceLensLanguageContext={null}
+          isSourceLensLanguageServiceDocumentSynced={false}
+          sourceEditorLanguageServiceSession={null}
+          sourceEditorDiagnosticMarkers={[]}
+          previewKind="typst"
+          compileStatus="success"
+          compileError={null}
+        />
+      )
+    })
+
+    const surface = container.querySelector<HTMLElement>('[data-testid="document-preview"]')!
+    const firstWheel = new WheelEvent('wheel', {
+      bubbles: true,
+      cancelable: true,
+      deltaY: 60
+    })
+    await act(async () => surface.dispatchEvent(firstWheel))
+    expect(firstWheel.defaultPrevented).toBe(true)
+    expect(surface.getAttribute('data-slides-page-index')).toBe('1')
+
+    await act(async () => {
+      surface.dispatchEvent(new WheelEvent('wheel', {
+        bubbles: true,
+        cancelable: true,
+        deltaY: 120
+      }))
+    })
+    expect(surface.getAttribute('data-slides-page-index')).toBe('1')
+  })
+
   test('shares one current page between the thumbnail outline and the single-page canvas', async () => {
     container = document.createElement('div')
     document.body.append(container)

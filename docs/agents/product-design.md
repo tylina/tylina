@@ -39,6 +39,9 @@ Tylina 的视觉关键词是克制、清晰、轻、原生感和内容优先。
   只要仍有部分可见就保持用户当前视口。
   过渡期间页面顶部只显示一个轻量阶段与进度提示，
   编辑 surface 暂时锁定，但 workspace terminal 保持可用。
+  provider 识别到的修改量把一次更新的视觉预算映射到 3–6 秒；
+  单帧真实编译较慢时允许超过预算，不能跳过有效页面确认，
+  也不能阻塞 canonical source 或输入队列。
   「显示 → 外部编辑动画」提供「自适应打字」「按节点」「关闭」；
   系统请求减少动态效果时也直接显示最终文档。
   Tylina 失去窗口焦点时仍须接收并呈现 watcher 刷新，
@@ -574,10 +577,15 @@ Touying 当前页没有 note 时不显示空白备注面板。
 只有控制条持有焦点时，左右/上下、Page Up/Down、Space、Enter、Home、End 与 G
 使用 Presenter 的翻页语义；
 正文持有焦点时继续执行完整 Document caret、selection、输入、IME、Lens 和 pointer 编辑语义。
+Slides 主舞台的垂直滚轮或触控板手势切换上一张或下一张 physical page；
+翻页必须经过位移阈值与短暂节流，惯性尾部不能瞬间连跳，持续滚动也不能永久锁死；
+横向滚动、缩放手势和可编辑控件保留自己的滚轮行为。
 Document 或 Source 的真实反馈移动到另一物理页时，当前页随之切换；
 用户只通过控制条翻页时，未变化的旧反馈不能立即把页面拉回。
 外部编辑 transition 的每个新 mapped focus 也属于真实反馈；跨物理页的 AI 改动必须逐项切换到
 当前变更页，不能只停在第一次或最后一次改动。
+同一 source range 在 outline、目录或其它生成内容中重复渲染时，Slides 跟随 provider 返回的
+最末 physical-page occurrence，不能让较早的派生副本长期占有 active page。
 
 Caret 必须清晰但不突兀。默认从实色开始，短暂停留后连续淡出到透明；
 新的 source-backed feedback 立即从实色重新开始，不能用实色与透明的离散交替模拟闪烁。

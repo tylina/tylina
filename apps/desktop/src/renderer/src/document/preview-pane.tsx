@@ -31,6 +31,7 @@ import {
 } from './preview-overlays'
 import { isInteractiveDocumentControl, PreviewFallback } from './preview-fallback'
 import { SlidesModeControls, useSlidesModeController } from './slides-mode'
+import { useSlidesWheelNavigation } from './slides-wheel-navigation'
 import { SlidesSpeakerNotes } from './slides-speaker-notes'
 import { useDocumentInputFocus } from './use-document-input-focus'
 import { useDocumentLinkNavigation } from './use-document-link-navigation'
@@ -275,6 +276,10 @@ export function PreviewPane({
       null
   })
   const slidesModeController = externalSlidesModeController ?? localSlidesModeController
+  const handleSlidesWheel = useSlidesWheelNavigation({
+    enabled: slidesModeController.enabled,
+    onAction: slidesModeController.applyPageAction
+  })
   useFilmstripPageReveal({
     documentSurfaceRef,
     navigation: slidesModeController
@@ -507,6 +512,10 @@ export function PreviewPane({
       data-slides-mode={slidesModeController.enabled ? 'true' : 'false'}
       data-slides-page-index={slidesModePage?.pageIndex}
       onScroll={handleDocumentScroll}
+      onWheel={(event) => {
+        if (isInteractiveDocumentControl(event.target)) return
+        handleSlidesWheel(event)
+      }}
       onKeyDown={(event) => {
         hideContextChrome()
         onKeyDown?.(event)

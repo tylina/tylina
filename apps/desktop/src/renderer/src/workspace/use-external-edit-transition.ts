@@ -70,6 +70,7 @@ export interface ExternalEditTransitionController {
   active: boolean
   phase: ExternalEditTransitionPreviewPatch['phase'] | null
   focusBoxes: RenderedSelectionBox[]
+  focusPageIndex: number | null
   revealKey: string | null
   applyExternalRefresh(
     currentState: EditorState,
@@ -489,10 +490,23 @@ export function useExternalEditTransition({
       ? presentedFeedback.phase
       : editorState.externalEditTransition?.phase ?? null,
     focusBoxes: presentedFeedback.boxes,
+    focusPageIndex: resolveExternalEditFocusPageIndex(presentedFeedback.boxes),
     revealKey: presentedFeedback.revealKey,
     applyExternalRefresh,
     handleCompileSettled
   }
+}
+
+export function resolveExternalEditFocusPageIndex(
+  boxes: readonly RenderedSelectionBox[]
+): number | null {
+  let pageIndex: number | null = null
+  for (const box of boxes) {
+    pageIndex = pageIndex === null
+      ? box.pageIndex
+      : Math.max(pageIndex, box.pageIndex)
+  }
+  return pageIndex
 }
 
 function discardExternalRefreshTransientPreviews(state: EditorState): EditorState {
