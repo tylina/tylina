@@ -10,7 +10,7 @@ export const WORKSPACE_AGENT_SKILL_IDS = [
   'write-academic-paper',
   'write-assignment',
   'quick-slides',
-  'touying-slides',
+  'complex-slides',
   'typst-diagnostics',
   'review-academic',
   'write-math-proof',
@@ -24,10 +24,9 @@ export const WORKSPACE_AGENT_SKILL_IDS = [
 ] as const
 
 export const WORKSPACE_AGENT_SKILL_RESOURCE_IDS = [
-  ...WORKSPACE_AGENT_SKILL_IDS,
+  'typst-authoring',
   'typst-academic',
-  'typst-slides-simple',
-  'typst-slides-complex',
+  'typst-slides',
   'typst-theorems',
   'typst-tables',
   'typst-charts',
@@ -65,10 +64,25 @@ interface BuiltInSkillCatalogEntry {
   dependencies: string[]
 }
 
+interface BuiltInSkillCatalogEntrypoint {
+  id: string
+  skill: string
+  mode: string
+}
+
 const CATALOG_SKILLS = new Map(
   (bundledSkillsCatalog.skills as BuiltInSkillCatalogEntry[])
     .map((skill) => [skill.id, skill] as const)
 )
+
+const CATALOG_ENTRYPOINTS = new Map(
+  (bundledSkillsCatalog.entrypoints as BuiltInSkillCatalogEntrypoint[])
+    .map((entrypoint) => [entrypoint.id, entrypoint] as const)
+)
+
+const LEGACY_SKILL_ID_ALIASES = new Map<string, WorkspaceAgentSkillId>([
+  ['touying-slides', 'complex-slides']
+])
 
 const TARGET_GUIDANCE: Record<WorkspaceAgentSkillTarget, string> = {
   selection: [
@@ -86,9 +100,9 @@ const TARGET_GUIDANCE: Record<WorkspaceAgentSkillTarget, string> = {
     'Inspect the current workspace files before editing and keep unrelated content intact.'
   ].join(' '),
   blank: [
-    'The visible target is the current blank document.',
-    'Build on the existing workspace and preamble rather than replacing unrelated resources.',
-    'For a creation task, use tylina_list_templates before claiming a template choice.'
+    'The visible target is a document-level blank insertion context.',
+    'It does not prove that the workspace is empty or that no template was already selected.',
+    'Run the selected Skill workspace-intent gate before choosing a creation workflow.'
   ].join(' ')
 }
 
@@ -97,16 +111,19 @@ export function normalizeWorkspaceAgentSkillInvocation(
 ): WorkspaceAgentSkillInvocation | null {
   if (!value || typeof value !== 'object') return null
   const candidate = value as Partial<WorkspaceAgentSkillInvocation>
+  const normalizedId = typeof candidate.id === 'string'
+    ? LEGACY_SKILL_ID_ALIASES.get(candidate.id) ?? candidate.id
+    : null
   if (
-    typeof candidate.id !== 'string' ||
-    !SKILL_IDS.has(candidate.id) ||
+    typeof normalizedId !== 'string' ||
+    !SKILL_IDS.has(normalizedId) ||
     typeof candidate.target !== 'string' ||
     !SKILL_TARGETS.has(candidate.target)
   ) {
     return null
   }
   return {
-    id: candidate.id as WorkspaceAgentSkillId,
+    id: normalizedId as WorkspaceAgentSkillId,
     target: candidate.target as WorkspaceAgentSkillTarget
   }
 }
@@ -114,16 +131,48 @@ export function normalizeWorkspaceAgentSkillInvocation(
 export function getWorkspaceAgentSkillResourceIds(
   id: WorkspaceAgentSkillId
 ): readonly WorkspaceAgentSkillResourceId[] {
-  const skill = CATALOG_SKILLS.get(id)
-  if (!skill) throw new Error(`Built-in Skill is missing from catalog: ${id}`)
-  return [id, ...skill.dependencies] as WorkspaceAgentSkillResourceId[]
+  const entrypoint = getWorkspaceAgentSkillEntrypoint(id)
+  const ordered: string[] = []
+  const visited = new Set<string>()
+  const visiting = new Set<string>()
+
+  const visit = (skillId: string): void => {
+    if (visited.has(skillId)) return
+    if (visiting.has(skillId)) {
+      throw new Error(`Built-in Skill dependency cycle: ${skillId}`)
+    }
+    const skill = CATALOG_SKILLS.get(skillId)
+    if (!skill) {
+      throw new Error(`Built-in Skill is missing from catalog: ${skillId}`)
+    }
+    visiting.add(skillId)
+    for (const dependency of skill.dependencies) visit(dependency)
+    visiting.delete(skillId)
+    visited.add(skillId)
+    ordered.push(skillId)
+  }
+
+  visit(entrypoint.skill)
+  return ordered as WorkspaceAgentSkillResourceId[]
+}
+
+export function getWorkspaceAgentSkillEntrypoint(
+  id: WorkspaceAgentSkillId
+): Readonly<BuiltInSkillCatalogEntrypoint> {
+  const entrypoint = CATALOG_ENTRYPOINTS.get(id)
+  if (!entrypoint) {
+    throw new Error(`Built-in Skill entrypoint is missing from catalog: ${id}`)
+  }
+  return entrypoint
 }
 
 export function createWorkspaceAgentSkillInstruction(
   invocation: WorkspaceAgentSkillInvocation
 ): string {
+  const entrypoint = getWorkspaceAgentSkillEntrypoint(invocation.id)
   return [
     `Tylina built-in Skill explicitly selected by the user: ${invocation.id}.`,
+    `Use mode ${entrypoint.mode} from the bundled ${entrypoint.skill} Skill.`,
     TARGET_GUIDANCE[invocation.target],
     [
       'Follow the selected bundled Skill package and its catalog dependencies.',

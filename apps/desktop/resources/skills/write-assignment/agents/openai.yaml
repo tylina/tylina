@@ -1,4 +1,0 @@
-interface:
-  display_name: "Write Assignment"
-  short_description: "Create a clear assignment for the intended learners"
-  default_prompt: "Use $write-assignment to create or improve this course assignment."

@@ -90,7 +90,7 @@ describe('Tylina MCP server', () => {
       })),
       readSkillResource: vi.fn(async () => ({
         available: true as const,
-        path: 'typst-slides-simple/SKILL.md',
+        path: 'typst-slides/SKILL.md',
         mediaType: 'text/markdown' as const,
         bytes: 20,
         sha256: 'skill-sha256',
@@ -212,7 +212,7 @@ describe('Tylina MCP server', () => {
       const skillResource = await client.callTool({
         name: 'tylina_read_skill_resource',
         arguments: {
-          path: 'typst-slides-simple/SKILL.md'
+          path: 'typst-slides/SKILL.md'
         }
       })
       expect(skillResource).toMatchObject({
@@ -222,12 +222,12 @@ describe('Tylina MCP server', () => {
         }],
         structuredContent: {
           available: true,
-          path: 'typst-slides-simple/SKILL.md'
+          path: 'typst-slides/SKILL.md'
         }
       })
       expect(skillResource.structuredContent).not.toHaveProperty('content')
       expect(tools.readSkillResource).toHaveBeenCalledWith({
-        path: 'typst-slides-simple/SKILL.md'
+        path: 'typst-slides/SKILL.md'
       })
       await expect(client.callTool({
         name: 'tylina_validate_document',

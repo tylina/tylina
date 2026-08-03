@@ -1,4 +1,0 @@
-interface:
-  display_name: "Write Academic Paper"
-  short_description: "Write a grounded, reviewer-facing academic paper"
-  default_prompt: "Use $write-academic-paper to create or improve this academic paper without inventing evidence."

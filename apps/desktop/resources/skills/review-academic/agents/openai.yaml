@@ -1,4 +1,0 @@
-interface:
-  display_name: "Review Academic Writing"
-  short_description: "Review claims, evidence, structure, and presentation"
-  default_prompt: "Use $review-academic to review this academic writing without silently editing it."

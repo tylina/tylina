@@ -33,7 +33,7 @@ describe('Tylina MCP packaged Skill resources', () => {
 
     await expect(readSkillResource({
       path: [
-        'typst-slides-complex',
+        'typst-slides',
         'references',
         'seaslides',
         'references',

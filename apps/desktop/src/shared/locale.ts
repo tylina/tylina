@@ -181,8 +181,9 @@ const en = {
   'agent.starter.draftNotesPrompt': 'Draft structured notes about: ',
   'agent.starter.createReport': 'Create a report',
   'agent.starter.createReportPrompt': 'Create a concise Typst report about: ',
-  'agent.starter.createSlides': 'Create Touying slides',
-  'agent.starter.createSlidesPrompt': 'Create a clear Touying presentation about: ',
+  'agent.starter.createSlides': 'Create complex slides',
+  'agent.starter.createSlidesPrompt':
+    'Use the complex workflow to create a polished Typst presentation about: ',
   'agent.starter.summarizeDocument': 'Summarize this document',
   'agent.starter.summarizeDocumentPrompt':
     'Summarize this document and identify the key points.',

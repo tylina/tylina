@@ -7,6 +7,14 @@ description: Create or review evidence-aligned academic Typst documents with gro
 
 Compose this Skill with the bundled Typst Authoring Skill.
 
+## Entry Modes
+
+- `write`: create or revise the paper around its intended contribution and audience. Run the
+  Typst Authoring workspace intent gate before whole-document creation or replacement.
+- `review`: inspect claim clarity, evidence, structure, terminology, citation support,
+  limitations, and presentation. Separate factual gaps from stylistic suggestions and do not
+  edit unless requested.
+
 ## Contract
 
 1. Identify the intended contribution, audience, venue constraints, and supplied evidence.
@@ -17,7 +25,7 @@ Compose this Skill with the bundled Typst Authoring Skill.
 4. Preserve stable labels for headings, equations, figures, tables, theorems, and appendices.
 5. Use semantic Typst structures before custom layout. Follow an existing venue template
    rather than recreating its appearance.
-6. For review tasks, separate correctness or support gaps from prose and presentation advice.
+6. In `review` mode, separate correctness or support gaps from prose and presentation advice.
    Do not edit unless requested.
 
 ## Workflow

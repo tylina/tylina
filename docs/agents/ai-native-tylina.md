@@ -214,11 +214,13 @@ Agent 可以根据当前文档推荐 Skill，
 
 用户自定义、团队共享、在线安装和复杂 Skill dependencies 属于后续能力。
 第一阶段先保证内置 Skills 可发现、可理解、可运行。
-每个内置任务入口与共享领域能力都必须是 `apps/desktop/resources/skills` 下的真实 Skill 包；
-顶层目录包含 `SKILL.md` 与 `agents/openai.yaml`，并全部登记在同一份 catalog。
-任务 Skill 只描述该任务的范围和 workflow，catalog 声明它需要的共享 Typst 与领域 Skill；
-main 先加载用户选择的任务 Skill，再按 catalog 顺序渐进加载依赖。
-TypeScript 只保留可序列化 id、target 和 UI presentation，不能再保存第二份任务正文或依赖表。
+可复用领域能力是 `apps/desktop/resources/skills` 下的真实 Skill 包；
+顶层包统一命名为 `typst-<domain>`，并包含 `SKILL.md` 与 `agents/openai.yaml`。
+界面任务入口不是重复 Skill 包；catalog 用 `<verb>-<object>` id 把入口映射为一个
+领域 Skill 与一个 mode。main 按依赖图先加载共享 Typst core，再加载目标领域 Skill。
+TypeScript 只保留可序列化 id、target、兼容别名和 UI presentation，
+不能再保存第二份任务正文或依赖表。旧入口名只允许在输入归一化边界存在，
+不能继续出现在 catalog、资源目录或新持久化状态中。
 
 内置 Skills 稳定后，再建设用户与 workspace 两级 Skills 管理，
 覆盖安装、启停、更新、来源与信任检查、配置和失败恢复。
@@ -245,11 +247,14 @@ Skills 内容遵守以下边界：
 通用 Typst 创作、数学证明创作和语义表格创建不再由对应的 review/clarify 入口代替。
 选择 Skill 后，共享 composer 只组合当前 target、一个 validation workflow，
 以及该领域需要的 packaged Skill resource。
-空白文档的创作类 Skill 才加入只读 template discovery；
-不能把未初始化的模板描述成已经写入 workspace。
+只有 workspace intent gate 证明当前是全空工作区时，
+创作类 Skill 才把 template discovery 当作候选流程。
+已有 `demo.typ`、`theme.md` 或模板资源表示主题已经选定，
+不能重新选主题，也不能把未初始化的模板描述成已经写入 workspace。
 
 内置 Skill 的详细内容位于 `apps/desktop/resources/skills`，
-main process 按 catalog allowlist 读取任务与依赖的 `SKILL.md`，缓存后注入当前 prompt。
+main process 按 catalog allowlist 读取入口映射的领域 Skill 与依赖，
+缓存后注入当前 prompt。
 renderer 只拥有可发现的 catalog 与本地化展示，
 不能读取任意路径或把资源正文复制到前端状态。
 packaged build 把相同目录作为只读 resources 发布；
@@ -265,6 +270,10 @@ Slides 明确提供两个入口：
   然后直接创作、编译和逐页复核；
 - 复杂生成使用 SeaSlides-derived 的 source brief、主题、设计决策、
   逐页计划、创作和视觉复核流程。
+
+用户只说“创建 slides”，且入口、提示和上下文都没有选定模式时，
+Agent 必须先询问使用快速创建还是复杂创建。
+用户已经点击对应入口或明确给出模式时，不重复询问。
 
 图表、diagram、伪代码、定理与表格使用独立 domain Skill，
 并与共享 Typst core 组合；不会在每个入口重复整套语法说明。

@@ -1,4 +1,0 @@
-interface:
-  display_name: "Quick Slides"
-  short_description: "Create a polished deck quickly from one bundled theme"
-  default_prompt: "Use $quick-slides to turn this content into a concise, visually verified slide deck."

@@ -7,6 +7,9 @@ description: Choose, author, and visually verify a Typst chart from supplied dat
 
 Compose this Skill with Typst Authoring.
 
+The catalog `build` mode creates or improves a chart for the user's actual comparison or
+trend question. Run the Typst Authoring workspace intent gate before creating a whole document.
+
 ## Workflow
 
 1. State the question the chart must answer and inspect the complete supplied dataset.

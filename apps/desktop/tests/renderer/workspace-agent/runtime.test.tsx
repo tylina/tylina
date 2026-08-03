@@ -742,7 +742,7 @@ describe('workspace agent runtime', () => {
     expect(skillTrigger).not.toBeNull()
     act(() => skillTrigger?.click())
     const slides = container.querySelector<HTMLButtonElement>(
-      '[data-agent-skill-id="touying-slides"]'
+      '[data-agent-skill-id="complex-slides"]'
     )
     expect(slides).not.toBeNull()
     act(() => slides?.click())
@@ -750,7 +750,7 @@ describe('workspace agent runtime', () => {
     const textarea = container.querySelector('textarea') as HTMLTextAreaElement
     expect(textarea.value).toContain('polished Typst presentation')
     expect(container.querySelector('[data-agent-selected-skill]')?.textContent)
-      .toContain('Design polished slides')
+      .toContain('Create complex slides')
     expect(container.textContent).toContain('New document')
     expect(fixture.api.prompt).not.toHaveBeenCalled()
 
@@ -765,7 +765,7 @@ describe('workspace agent runtime', () => {
       sessionId: 'agent-1',
       prompt: skillPrompt.trim(),
       skill: {
-        id: 'touying-slides',
+        id: 'complex-slides',
         target: 'blank'
       },
       attachments: [{

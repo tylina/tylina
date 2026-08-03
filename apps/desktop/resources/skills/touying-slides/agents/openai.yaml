@@ -1,4 +1,0 @@
-interface:
-  display_name: "Touying Slides"
-  short_description: "Build framework-aware slides with animation and notes"
-  default_prompt: "Use $touying-slides to create or improve this complete Typst presentation."

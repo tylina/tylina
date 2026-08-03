@@ -1,14 +1,68 @@
 ---
-name: typst-slides-complex
-description: Plan, author, and visually review a polished Typst presentation with theme selection, narrative design, animation, notes, assets, and page-by-page verification.
+name: typst-slides
+description: Create, extend, or review Typst presentations in quick or complex mode while honoring the current workspace, selected theme, framework, animation, notes, and canonical main file.
 ---
 
-# Complex Typst Slides
+# Typst Slides
 
-Follow the complete SeaSlides-derived presentation process, adapted to Tylina's canonical
-workspace and real provider tools.
+Compose this Skill with Typst Authoring. The catalog selects `quick` or `complex` mode.
 
-## Pipeline
+## Mode Decision Gate
+
+If the user only asks to create slides and neither the selected entrypoint nor the request
+chooses a mode, stop before modifying files and ask one concise question: should this be a
+quick creation or a complex creation?
+
+- Explain **quick** as immediate generation from one already selected or bundled Tylina
+  theme, using its `theme.md` and `demo.typ`, followed by compile and visual verification.
+- Explain **complex** as the complete SeaSlides process with source analysis, narrative
+  planning, visual direction, asset work, and page-by-page review.
+
+Do not ask again when the user explicitly selected a quick or complex entrypoint, named the
+mode, or gave requirements that unambiguously require one mode. Never silently interpret a
+generic "create slides" request as complex merely because complex mode can do more.
+
+## Workspace Intent Gate
+
+Call `tylina_workspace_info`, then inspect the persisted files and current main before writing.
+Classify the workspace from evidence, not from a filename guess or the absence of a selection:
+
+1. **Truly blank draft**: no authored deck and no selected template scaffold exist. Create a
+   new deck; choose a bundled theme only when the user has not already named one.
+2. **Selected Tylina template**: `demo.typ`, `theme.md`, a template entry point, and/or theme
+   assets show that the user already chose a theme. Read the existing `theme.md` and `demo.typ`;
+   do not select another theme. Create or use `main.typ` as appropriate, preserve required
+   theme files, validate it, then call `tylina_set_main_file` to make it Tylina's main.
+3. **Populated main document**: determine from the request whether to edit the current deck,
+   replace it, create a new main, or build a multi-file deck. Preserve content by default.
+   Replacing source requires explicit intent; ask when materially different choices remain.
+
+Do not call a newly written deck complete until the intended main is selected, validates, and
+is the document used by render and export tools.
+
+## Modes
+
+### Quick Mode
+
+Create a usable deck without a separate design specification or the full SeaSlides strategy.
+For a new deck, select exactly one bundled theme from
+`${TYLINA_SKILLS_ROOT}/_shared/slides/themes`, then read only that theme's `theme.md` and
+`demo.typ`. Copy required theme files into the workspace, write a concise narrative, validate,
+and visually inspect every page. Do not load the SeaSlides executor references in this mode.
+
+Honor a named, scaffolded, or existing theme without offering alternatives. Otherwise use the
+three tier indexes to shortlist at most five candidates by `best_for`, style, and tags, then
+choose one. Prefer Rich unless the user requests Plain or Canvas composition materially helps.
+Copy its `template.typ` and required assets; never import bundled Skill resources at runtime.
+Do not create a separate design specification, research a new theme, or generate images unless
+the user switches to complex mode. Do not shrink an entire slide merely to conceal overflow.
+
+### Complex Mode
+
+Use the complete SeaSlides-derived presentation process below for a polished deck, major
+redesign, bespoke theme work, research-heavy narrative, or complex assets and animation.
+
+## Complex-Mode Pipeline
 
 `Sources -> brief -> theme -> design decisions -> slide plan -> author -> compile -> review`
 
@@ -32,10 +86,10 @@ change the result. In unattended mode, make a documented choice and continue.
    per-slide speaker notes. Do not infer logical slides from physical page count alone.
 7. Validate, render, and visually inspect every page before claiming completion.
 
-## Progressive References
+## Complex-Mode Progressive References
 
 Read only the files required for the current phase. The SeaSlides reference snapshot is at
-`${SKILL_DIR}/references/seaslides`.
+`${SKILL_DIR}/references/seaslides`. Do not load these references in quick mode.
 
 | Phase | Read |
 |---|---|
@@ -51,7 +105,7 @@ Read only the files required for the current phase. The SeaSlides reference snap
 Upstream references may mention SeaSlides Python scripts. Those scripts are not bundled and
 must not be invoked. Use Tylina workspace files and the real `tylina_*` tools instead.
 
-## Workflow
+## Complex-Mode Workflow
 
 ### 1. Understand Sources
 
@@ -60,7 +114,7 @@ and missing evidence. Do not proceed from an unread PDF, document, or web page.
 
 ### 2. Select a Theme
 
-Honor a named or existing theme. Otherwise use the bundled tier indexes and choose by
+Honor a named, scaffolded, or existing theme. Otherwise use the bundled tier indexes and choose by
 audience, delivery setting, content structure, and visual character. Rich is the dependable
 default; use Plain when requested and Canvas only when bespoke composition materially helps.
 

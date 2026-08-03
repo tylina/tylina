@@ -17,27 +17,74 @@ SVG, DOM, Monaco, overlays, and lenses are views or editing surfaces.
    conventions. If a new dependency is necessary, verify its current official API first.
 4. Keep markup, math, and code modes distinct. Prefer semantic headings, lists, equations,
    tables, figures, labels, and references over visual imitation.
-5. Make the smallest reviewable source change. Do not normalize whitespace or restructure
+5. Before using a string for reader-visible text, verify the function signature or an existing
+   compiled pattern. When the API accepts content, prefer `[content]` so markup, styling, and
+   semantic structure remain available. Keep strings for paths, identifiers, enum-like values,
+   raw data, and parameters that actually require `str`; never convert by appearance alone.
+6. Make the smallest reviewable source change. Do not normalize whitespace or restructure
    working code unless the request requires it.
-6. Validate every changed document with `tylina_validate_document`. Treat compilation failure
+7. Validate every changed document with `tylina_validate_document`. Treat compilation failure
    as blocking and resolve structured diagnostics at their source ranges.
-7. For layout changes, use `tylina_render_summary`, then an overview only to locate pages,
+8. For layout changes, use `tylina_render_summary`, then an overview only to locate pages,
    then `tylina_render_page` for each affected page. Check overflow, clipping, collisions,
    contrast, missing content, and unexpected pagination.
 
 ## Workflow
 
-1. Establish the target from the attached selection, insertion point, semantic node, or
+1. Run the workspace intent gate below before a whole-document creation or replacement task.
+2. Establish the target from the attached selection, insertion point, semantic node, or
    document context. Reread the current file because captured context can be stale.
-2. Inspect the workspace's existing syntax and reusable definitions before introducing a
+3. Inspect the workspace's existing syntax and reusable definitions before introducing a
    new pattern.
-3. When syntax is uncertain, read `${SKILL_DIR}/references/syntax-patterns.md`, then verify
+4. When syntax is uncertain, read `${SKILL_DIR}/references/syntax-patterns.md`, then verify
    against the official Typst reference or an existing compile-verified workspace example.
-4. For a blank creation task, use the read-only `tylina_list_templates` tool to present
-   relevant choices. Do not claim a template was initialized until workspace files prove it.
 5. Apply the source edit through normal workspace files so Tylina History can review it.
 6. Validate and visually inspect in proportion to the change. Report any verification that
    could not be completed.
+
+## Workspace Intent Gate
+
+Use `tylina_workspace_info`, then inspect the persisted workspace files and current main.
+Do not equate a missing attachment, an empty selection, or an untitled name with an empty
+document.
+
+Classify the task before writing:
+
+1. **Truly blank draft**: the current draft contains no authored document or selected template
+   scaffold. A whole-document creation task may start from scratch and use
+   `tylina_list_templates` when a template choice is relevant.
+2. **Selected template scaffold**: files such as `demo.typ`, `theme.md`, a template entry point,
+   or bundled assets prove that the user already selected a template. Read those files and
+   preserve that theme. Do not run theme selection again. Create or use the intended authored
+   main file, then call `tylina_set_main_file` after that file exists and is compile-ready.
+3. **Populated document**: infer from the explicit request whether to edit the current main,
+   replace its contents, create a new file and make it main, or build a multi-file document.
+   Preserve current content by default. Replacing it requires clear user intent; if two choices
+   would materially change the result, ask before writing.
+
+Creating a new file does not itself authorize changing main. Changing main does not authorize
+deleting the old document. Keep both actions visible in the result and verify the newly selected
+main before continuing layout or export work.
+
+## Entry Modes
+
+The catalog selects one mode; apply only that mode's task semantics:
+
+- `author`: create or refactor a maintainable semantic Typst document.
+- `continue`: reread the persisted target, then continue in the surrounding purpose, voice,
+  terminology, tense, hierarchy, labels, and reference style. Add only requested content.
+- `improve`: improve clarity, flow, grammar, concision, and tone while preserving claims,
+  terminology, labels, references, facts, structure, and unrelated source.
+- `summarize`: report supported ideas, evidence, decisions, qualifications, attribution, and
+  open questions. Do not invent conclusions or edit unless requested.
+- `organize-notes`: make the hierarchy navigable while preserving facts, attribution, tasks,
+  decisions, unresolved questions, and all non-duplicate material.
+- `report`: establish purpose, audience, scope, and evidence; separate observations, findings,
+  interpretation, recommendations, unresolved questions, and supported conclusions.
+- `assignment`: establish learner level and objectives, preserve requirements and supplied
+  facts, and clearly separate prompts, solutions, hints, rubrics, and instructor notes.
+- `diagnose`: call `tylina_validate_document`, use structured diagnostics and real ranges,
+  explain the owning boundary, and make only the smallest requested fix.
 
 ## Package and Template Rules
 

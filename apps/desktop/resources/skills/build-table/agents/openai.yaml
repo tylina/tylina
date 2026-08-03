@@ -1,4 +1,0 @@
-interface:
-  display_name: "Build Table"
-  short_description: "Build a semantic table without changing the data"
-  default_prompt: "Use $build-table to turn this data into a clear semantic Typst table."

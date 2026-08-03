@@ -171,10 +171,10 @@ function createPromptStarters({
       promptKey: 'agent.starter.createReportPrompt',
       skillId: 'write-report'
     }, {
-      id: 'create-slides',
+      id: 'create-complex-slides',
       labelKey: 'agent.starter.createSlides',
       promptKey: 'agent.starter.createSlidesPrompt',
-      skillId: 'touying-slides'
+      skillId: 'complex-slides'
     }]
   }
 

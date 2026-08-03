@@ -1,33 +1,8 @@
 {
-  "version": 2,
+  "version": 3,
   "skills": [
     {
-      "id": "continue-writing",
-      "kind": "task",
-      "dependencies": ["typst-authoring"],
-      "source": []
-    },
-    {
-      "id": "improve-writing",
-      "kind": "task",
-      "dependencies": ["typst-authoring"],
-      "source": []
-    },
-    {
-      "id": "summarize-content",
-      "kind": "task",
-      "dependencies": ["typst-authoring"],
-      "source": []
-    },
-    {
-      "id": "organize-notes",
-      "kind": "task",
-      "dependencies": ["typst-authoring"],
-      "source": []
-    },
-    {
       "id": "typst-authoring",
-      "kind": "task",
       "dependencies": [],
       "source": [
         {
@@ -41,116 +16,13 @@
       ]
     },
     {
-      "id": "write-report",
-      "kind": "task",
-      "dependencies": ["typst-authoring"],
-      "source": []
-    },
-    {
-      "id": "write-academic-paper",
-      "kind": "task",
-      "dependencies": ["typst-authoring", "typst-academic"],
-      "source": []
-    },
-    {
-      "id": "write-assignment",
-      "kind": "task",
-      "dependencies": ["typst-authoring"],
-      "source": []
-    },
-    {
-      "id": "quick-slides",
-      "kind": "task",
-      "dependencies": ["typst-authoring", "typst-slides-simple"],
-      "source": []
-    },
-    {
-      "id": "touying-slides",
-      "kind": "task",
-      "dependencies": ["typst-authoring", "typst-slides-complex"],
-      "source": []
-    },
-    {
-      "id": "typst-diagnostics",
-      "kind": "task",
-      "dependencies": ["typst-authoring"],
-      "source": []
-    },
-    {
-      "id": "review-academic",
-      "kind": "task",
-      "dependencies": ["typst-authoring", "typst-academic"],
-      "source": []
-    },
-    {
-      "id": "write-math-proof",
-      "kind": "task",
-      "dependencies": ["typst-authoring", "typst-theorems"],
-      "source": []
-    },
-    {
-      "id": "review-math-proof",
-      "kind": "task",
-      "dependencies": ["typst-authoring", "typst-theorems"],
-      "source": []
-    },
-    {
-      "id": "write-theorem",
-      "kind": "task",
-      "dependencies": ["typst-authoring", "typst-theorems"],
-      "source": []
-    },
-    {
-      "id": "build-table",
-      "kind": "task",
-      "dependencies": ["typst-authoring", "typst-tables"],
-      "source": []
-    },
-    {
-      "id": "clarify-table",
-      "kind": "task",
-      "dependencies": ["typst-authoring", "typst-tables"],
-      "source": []
-    },
-    {
-      "id": "build-chart",
-      "kind": "task",
-      "dependencies": ["typst-authoring", "typst-charts"],
-      "source": []
-    },
-    {
-      "id": "build-diagram",
-      "kind": "task",
-      "dependencies": ["typst-authoring", "typst-diagrams"],
-      "source": []
-    },
-    {
-      "id": "write-pseudocode",
-      "kind": "task",
-      "dependencies": ["typst-authoring", "typst-pseudocode"],
-      "source": []
-    },
-    {
       "id": "typst-academic",
-      "kind": "foundation",
-      "dependencies": [],
+      "dependencies": ["typst-authoring"],
       "source": []
     },
     {
-      "id": "typst-slides-simple",
-      "kind": "foundation",
-      "dependencies": [],
-      "source": [
-        {
-          "url": "https://github.com/touying-typ/seaslides",
-          "revision": "30a0d206758f1741faa82d8036913a094882ef61"
-        }
-      ]
-    },
-    {
-      "id": "typst-slides-complex",
-      "kind": "foundation",
-      "dependencies": [],
+      "id": "typst-slides",
+      "dependencies": ["typst-authoring"],
       "source": [
         {
           "url": "https://github.com/touying-typ/seaslides",
@@ -160,20 +32,17 @@
     },
     {
       "id": "typst-theorems",
-      "kind": "foundation",
-      "dependencies": [],
+      "dependencies": ["typst-authoring"],
       "source": []
     },
     {
       "id": "typst-tables",
-      "kind": "foundation",
-      "dependencies": [],
+      "dependencies": ["typst-authoring"],
       "source": []
     },
     {
       "id": "typst-charts",
-      "kind": "foundation",
-      "dependencies": [],
+      "dependencies": ["typst-authoring"],
       "source": [
         {
           "url": "https://github.com/touying-typ/seaslides",
@@ -183,8 +52,7 @@
     },
     {
       "id": "typst-diagrams",
-      "kind": "foundation",
-      "dependencies": [],
+      "dependencies": ["typst-authoring"],
       "source": [
         {
           "url": "https://github.com/touying-typ/seaslides",
@@ -194,8 +62,7 @@
     },
     {
       "id": "typst-pseudocode",
-      "kind": "foundation",
-      "dependencies": [],
+      "dependencies": ["typst-authoring"],
       "source": [
         {
           "url": "https://github.com/touying-typ/seaslides",
@@ -203,5 +70,27 @@
         }
       ]
     }
+  ],
+  "entrypoints": [
+    { "id": "continue-writing", "skill": "typst-authoring", "mode": "continue" },
+    { "id": "improve-writing", "skill": "typst-authoring", "mode": "improve" },
+    { "id": "summarize-content", "skill": "typst-authoring", "mode": "summarize" },
+    { "id": "organize-notes", "skill": "typst-authoring", "mode": "organize-notes" },
+    { "id": "typst-authoring", "skill": "typst-authoring", "mode": "author" },
+    { "id": "write-report", "skill": "typst-authoring", "mode": "report" },
+    { "id": "write-academic-paper", "skill": "typst-academic", "mode": "write" },
+    { "id": "write-assignment", "skill": "typst-authoring", "mode": "assignment" },
+    { "id": "quick-slides", "skill": "typst-slides", "mode": "quick" },
+    { "id": "complex-slides", "skill": "typst-slides", "mode": "complex" },
+    { "id": "typst-diagnostics", "skill": "typst-authoring", "mode": "diagnose" },
+    { "id": "review-academic", "skill": "typst-academic", "mode": "review" },
+    { "id": "write-math-proof", "skill": "typst-theorems", "mode": "write-proof" },
+    { "id": "review-math-proof", "skill": "typst-theorems", "mode": "review-proof" },
+    { "id": "write-theorem", "skill": "typst-theorems", "mode": "write-theorem" },
+    { "id": "build-table", "skill": "typst-tables", "mode": "build" },
+    { "id": "clarify-table", "skill": "typst-tables", "mode": "clarify" },
+    { "id": "build-chart", "skill": "typst-charts", "mode": "build" },
+    { "id": "build-diagram", "skill": "typst-diagrams", "mode": "build" },
+    { "id": "write-pseudocode", "skill": "typst-pseudocode", "mode": "write" }
   ]
 }

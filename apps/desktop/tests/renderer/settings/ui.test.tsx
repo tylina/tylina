@@ -110,7 +110,7 @@ describe('AppSettingsModal', () => {
     expect(text(container)).toContain('Tylina document tools')
     expect(text(container)).toContain('Typst diagnostics')
     expect(text(container)).toContain('Create slides quickly')
-    expect(text(container)).toContain('Design polished slides')
+    expect(text(container)).toContain('Create complex slides')
     expect(text(container)).toContain('Build a diagram')
     expect(container.querySelectorAll('[data-settings-built-in-skill]'))
       .toHaveLength(WORKSPACE_AGENT_SKILL_IDS.length)

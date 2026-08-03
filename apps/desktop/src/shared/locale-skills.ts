@@ -75,11 +75,11 @@ export const SKILLS_EN = {
     'Turn content into verified slides using one bundled theme with minimal planning.',
   'agent.skill.quick-slides.prompt':
     'Create a concise, compile-verified presentation quickly from: ',
-  'agent.skill.touying-slides.title': 'Design polished slides',
-  'agent.skill.touying-slides.description':
+  'agent.skill.complex-slides.title': 'Create complex slides',
+  'agent.skill.complex-slides.description':
     'Plan, theme, author, and visually review a polished Typst presentation.',
-  'agent.skill.touying-slides.prompt':
-    'Create a polished Typst presentation from this material: ',
+  'agent.skill.complex-slides.prompt':
+    'Use the complex workflow to create a polished Typst presentation from: ',
   'agent.skill.typst-diagnostics.title': 'Typst diagnostics',
   'agent.skill.typst-diagnostics.description':
     'Find root causes with real compile evidence and verify safe fixes.',
@@ -200,9 +200,9 @@ export const SKILLS_ZH: Record<SkillsTranslationKey, string> = {
   'agent.skill.quick-slides.title': '快速创建幻灯片',
   'agent.skill.quick-slides.description': '用一个内置主题快速把内容变成经过验证的幻灯片。',
   'agent.skill.quick-slides.prompt': '快速把以下内容制作成简洁且通过编译验证的演示文稿：',
-  'agent.skill.touying-slides.title': '制作精致幻灯片',
-  'agent.skill.touying-slides.description': '完成策划、选题、创作与逐页视觉检查的完整流程。',
-  'agent.skill.touying-slides.prompt': '根据以下材料制作一份完整且精致的 Typst 演示文稿：',
+  'agent.skill.complex-slides.title': '复杂创建幻灯片',
+  'agent.skill.complex-slides.description': '完成策划、选题、创作与逐页视觉检查的完整流程。',
+  'agent.skill.complex-slides.prompt': '用复杂流程把以下材料制作成完整且精致的 Typst 演示文稿：',
   'agent.skill.typst-diagnostics.title': 'Typst 问题诊断',
   'agent.skill.typst-diagnostics.description': '根据真实编译证据定位根因并验证安全修复。',
   'agent.skill.typst-diagnostics.prompt': '诊断相关 Typst 问题，并验证最小且安全的修复：',

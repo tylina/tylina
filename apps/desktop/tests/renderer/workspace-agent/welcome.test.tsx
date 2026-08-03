@@ -28,7 +28,7 @@ describe('workspace Agent prompt starters', () => {
       '[data-agent-prompt-starter="draft-notes"]'
     )).not.toBeNull()
     expect(container.querySelector(
-      '[data-agent-prompt-starter="create-slides"]'
+      '[data-agent-prompt-starter="create-complex-slides"]'
     )).not.toBeNull()
     expect(container.querySelector(
       '[data-agent-prompt-starter="summarize-document"]'

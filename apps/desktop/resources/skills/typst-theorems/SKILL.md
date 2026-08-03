@@ -7,6 +7,15 @@ description: Create and review semantic theorem, definition, lemma, example, equ
 
 Compose this Skill with Typst Authoring.
 
+## Entry Modes
+
+- `write-proof`: draft or improve a statement, derivation, or proof while preserving its
+  intended claim and established notation.
+- `review-proof`: check assumptions, quantifiers, cases, inference steps, notation, and
+  references. Do not silently change a statement to make its proof work.
+- `write-theorem`: create or improve semantic definition, lemma, theorem, corollary, example,
+  and proof blocks while reusing the workspace's theorem system.
+
 ## Workflow
 
 1. Identify the precise statement, assumptions, notation, dependencies, and intended proof.
@@ -24,7 +33,7 @@ Compose this Skill with Typst Authoring.
 
 - Do not invent a missing argument, silently strengthen an assumption, weaken a claim, or
   present an unverified derivation as a proof.
-- For review, identify gaps and counterexamples separately from typesetting changes.
+- In `review-proof` mode, identify gaps and counterexamples separately from typesetting changes.
 - Preserve established notation. Distinguish inline and display math using actual Typst mode.
 - Use the workspace's math approach. Do not add MiTeX merely because the source resembles
   LaTeX, and do not rewrite valid native Typst math without a reason.

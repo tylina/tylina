@@ -282,7 +282,7 @@ describe('workspace agent service', () => {
       sessionId: descriptor.id,
       prompt: 'Keep the current visual style.',
       skill: {
-        id: 'touying-slides',
+        id: 'complex-slides',
         target: 'document'
       }
     })
@@ -302,7 +302,7 @@ describe('workspace agent service', () => {
         type: 'user-message',
         text: 'Keep the current visual style.',
         skill: {
-          id: 'touying-slides',
+          id: 'complex-slides',
           target: 'document'
         }
       })

@@ -1,4 +1,0 @@
-interface:
-  display_name: "Summarize Content"
-  short_description: "Summarize supported ideas, evidence, and decisions"
-  default_prompt: "Use $summarize-content to summarize the attached content accurately and concisely."

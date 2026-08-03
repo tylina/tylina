@@ -105,11 +105,11 @@ export const WORKSPACE_AGENT_SKILLS: WorkspaceAgentSkillPresentation[] = [{
   promptKey: 'agent.skill.quick-slides.prompt',
   rank: { blank: 2, insertion: 3, selection: 8, document: 8 }
 }, {
-  id: 'touying-slides',
+  id: 'complex-slides',
   icon: 'slides',
-  titleKey: 'agent.skill.touying-slides.title',
-  descriptionKey: 'agent.skill.touying-slides.description',
-  promptKey: 'agent.skill.touying-slides.prompt',
+  titleKey: 'agent.skill.complex-slides.title',
+  descriptionKey: 'agent.skill.complex-slides.description',
+  promptKey: 'agent.skill.complex-slides.prompt',
   rank: { blank: 3, insertion: 4, selection: 9, document: 9 }
 }, {
   id: 'typst-diagnostics',

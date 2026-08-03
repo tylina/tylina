@@ -7,6 +7,13 @@ description: Build and clarify semantic Typst tables while preserving every supp
 
 Compose this Skill with Typst Authoring.
 
+## Entry Modes
+
+- `build`: create a semantic table from supplied data and the intended comparison. Choose
+  headers, grouping, alignment, caption, labels, and spans without changing data meaning.
+- `clarify`: improve an existing table's hierarchy, scan path, wrapping, and presentation.
+  Preserve every value, unit, ordering constraint, missing-value meaning, and attribution.
+
 ## Contract
 
 1. Use `table` for related data and `grid` only for layout.

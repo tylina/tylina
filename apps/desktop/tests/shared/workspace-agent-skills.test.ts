@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest'
 import {
   WORKSPACE_AGENT_SKILL_IDS,
   createWorkspaceAgentSkillInstruction,
+  getWorkspaceAgentSkillEntrypoint,
   getWorkspaceAgentSkillResourceIds,
   normalizeWorkspaceAgentSkillInvocation
 } from '../../src/shared/workspace-agent-skills'
@@ -17,11 +18,18 @@ describe('workspace Agent built-in Skills', () => {
       target: 'selection'
     })
     expect(normalizeWorkspaceAgentSkillInvocation({
-      id: 'touying-slides',
+      id: 'complex-slides',
       target: 'insertion'
     })).toEqual({
-      id: 'touying-slides',
+      id: 'complex-slides',
       target: 'insertion'
+    })
+    expect(normalizeWorkspaceAgentSkillInvocation({
+      id: 'touying-slides',
+      target: 'document'
+    })).toEqual({
+      id: 'complex-slides',
+      target: 'document'
     })
     expect(normalizeWorkspaceAgentSkillInvocation({
       id: 'unknown-skill',
@@ -77,6 +85,7 @@ describe('workspace Agent built-in Skills', () => {
     expect(instruction).toContain('explicitly selected')
     expect(instruction).toContain('source-backed selection')
     expect(instruction).toContain('bundled Skill package')
+    expect(instruction).toContain('mode summarize')
   })
 
   test('describes an exact insertion point without treating it as a blank document', () => {
@@ -108,31 +117,32 @@ describe('workspace Agent built-in Skills', () => {
     )
   })
 
-  test('loads the selected bundled Skill package before shared dependencies', () => {
+  test('resolves each entrypoint to one domain Skill and dependency-first resources', () => {
     const slides = createWorkspaceAgentSkillInstruction({
-      id: 'touying-slides',
+      id: 'complex-slides',
       target: 'blank'
     })
-    expect(slides).toContain('tylina_list_templates')
-    expect(getWorkspaceAgentSkillResourceIds('touying-slides')).toEqual([
-      'touying-slides',
+    expect(slides).toContain('mode complex')
+    expect(slides).toContain('does not prove that the workspace is empty')
+    expect(getWorkspaceAgentSkillResourceIds('complex-slides')).toEqual([
       'typst-authoring',
-      'typst-slides-complex'
+      'typst-slides'
     ])
     expect(getWorkspaceAgentSkillResourceIds('quick-slides')).toEqual([
-      'quick-slides',
       'typst-authoring',
-      'typst-slides-simple'
+      'typst-slides'
     ])
     expect(getWorkspaceAgentSkillResourceIds('write-academic-paper')).toEqual([
-      'write-academic-paper',
       'typst-authoring',
       'typst-academic'
     ])
     expect(getWorkspaceAgentSkillResourceIds('typst-diagnostics')).toEqual([
-      'typst-diagnostics',
       'typst-authoring'
     ])
+    expect(getWorkspaceAgentSkillEntrypoint('quick-slides')).toMatchObject({
+      skill: 'typst-slides',
+      mode: 'quick'
+    })
   })
 
   test('grounds creation Skills in their selected target', () => {
@@ -140,7 +150,7 @@ describe('workspace Agent built-in Skills', () => {
       id: 'typst-authoring',
       target: 'blank'
     })
-    expect(authoring).toContain('tylina_list_templates')
+    expect(authoring).toContain('workspace-intent gate')
 
     const proof = createWorkspaceAgentSkillInstruction({
       id: 'write-math-proof',
@@ -152,8 +162,10 @@ describe('workspace Agent built-in Skills', () => {
       id: 'build-table',
       target: 'selection'
     })).toContain('source-backed selection')
-    expect(getWorkspaceAgentSkillResourceIds('build-table')[0]).toBe('build-table')
-    expect(getWorkspaceAgentSkillResourceIds('build-table')).toContain('typst-tables')
+    expect(getWorkspaceAgentSkillResourceIds('build-table')).toEqual([
+      'typst-authoring',
+      'typst-tables'
+    ])
   })
 
   test('keeps every target-specific instruction bounded', () => {

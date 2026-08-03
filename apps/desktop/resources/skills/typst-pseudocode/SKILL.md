@@ -7,6 +7,9 @@ description: Typeset and review readable pseudocode in Typst while preserving th
 
 Compose this Skill with Typst Authoring.
 
+The catalog `write` mode creates or improves pseudocode while preserving algorithm semantics.
+Run the Typst Authoring workspace intent gate before creating a whole document.
+
 ## Workflow
 
 1. Read the complete algorithm and identify inputs, outputs, state, loops, branches,

@@ -7,6 +7,9 @@ description: Create and refine editable Typst diagrams with Mermaid, Fletcher, C
 
 Compose this Skill with Typst Authoring.
 
+The catalog `build` mode creates or improves a diagram from supplied relationships. Run the
+Typst Authoring workspace intent gate before creating a whole document.
+
 ## Workflow
 
 1. Extract the actual entities, relationships, direction, grouping, and labels from the
