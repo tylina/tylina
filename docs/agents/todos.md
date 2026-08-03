@@ -2,6 +2,38 @@
 
 这里只保留未完成且已经确认有产品价值的任务。完成后删除条目；历史由 git 和测试保存。行为契约分别见 `product-design.md`、`document-editing-model.md` 与 `architecture.md`。
 
+## 建议下一轮顺序（暂不执行）
+
+本节只记录下一轮的建议顺序。没有新的明确指令时，不据此自动开始实现。
+详细任务与验收仍以本文后续条目、`roadmap.md` 和各行为契约为准。
+
+1. 建立 Document WYSIWYG 混合操作压力测试。
+   在真实 Electron 的 Document-only 与 Split-right 中，混合执行 click、double click、方向键、
+   selection、输入、删除、Enter、clipboard、IME、Lens、Preamble 和 Undo/Redo。
+   每一步断言 feedback 可见、canonical revision 有序、Document 计划可编译且一次 Undo 正确；
+   固定 seed 失败必须输出第一处失败、最短操作前缀和 source。
+2. 收口统一 target resolution pipeline。
+   统一 text、visible、invisible、coarse 与 placeholder 的优先级，
+   删除剩余 source-offset、空白坐标和 DOM fallback，避免错误 selection、Lens 与 caret 消失。
+3. 系统完成 navigation、selection、Delete、Backspace 与 Enter 矩阵。
+   覆盖多源码行段落、嵌套和 multi-content structure、table、figure、caption、label、theorem、
+   跨页拖选、selection ladder、partial copy，以及 Document-only 与 Split-right 一致性。
+4. 收口 Workspace 与自动保存生命周期。
+   独立验证 active file、main file、Tinymist pin 与 preview lifecycle，
+   并覆盖 Folder、Draft、File 切换、外部修改、rename、move、delete、
+   resource transaction 与重启恢复。
+5. 完成一次可归因的性能基线。
+   分别记录 `pnpm dev` 空闲和持续输入时 Electron main、renderer、Vite、LSP、sidecar 的 CPU、RSS
+   与 event-loop delay；再用 release 大文档量化 compile、IPC、SVG merge、DOM patch 和 mapping，
+   根据数据决定 page cache、worker queue、idle prefetch 与 cleanup。
+6. 最后收口 Slides Mode。
+   重点处理复杂多 speaker-note/subslide owner、真实 Touying/Polylux 大工程、
+   animation/overflow group 操作、packaged 内存预算、accessibility 与 Presenter 跨平台验收。
+
+在前三项完成前，默认不继续扩张 Matrix、Plot 或其它 visual builder。
+既有 Table 与 Mermaid 应先进入同一 selection、transaction、compile-validity 和压力测试体系，
+不能继续形成各自独立的编辑规则。
+
 ## P0: Document 可靠性
 
 ### Target invariant
