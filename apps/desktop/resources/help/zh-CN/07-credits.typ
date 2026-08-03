@@ -45,6 +45,15 @@ Tylina 使用了以下软件。感谢它们的作者与贡献者。
 
 *许可证：* #link("https://github.com/serde-rs/serde#license")[MIT OR Apache-2.0]
 
+== Agent Skills 与演示资源
+
+=== #link("https://github.com/touying-typ/seaslides")[SeaSlides]
+
+Tylina 的复杂幻灯片 Skill 与内置主题资源派生自 SeaSlides。当前同步基线为
+`e17f6dbc6d8304ccb42312a481dec62e5e831938`。
+
+*许可证：* #link("https://github.com/touying-typ/seaslides/blob/e17f6dbc6d8304ccb42312a481dec62e5e831938/README.md#license")[MIT]
+
 == 桌面界面与编辑器
 
 === #link("https://github.com/electron/electron")[Electron 43]

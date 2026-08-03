@@ -45,6 +45,15 @@ Created by David Tolnay and contributors. These libraries handle data serializat
 
 *License:* #link("https://github.com/serde-rs/serde#license")[MIT OR Apache-2.0]
 
+== Agent Skills and presentation resources
+
+=== #link("https://github.com/touying-typ/seaslides")[SeaSlides]
+
+Tylina's complex slides Skill and bundled theme resources are derived from SeaSlides. The
+current synchronized baseline is `e17f6dbc6d8304ccb42312a481dec62e5e831938`.
+
+*License:* #link("https://github.com/touying-typ/seaslides/blob/e17f6dbc6d8304ccb42312a481dec62e5e831938/README.md#license")[MIT]
+
 == Desktop interface and editing
 
 === #link("https://github.com/electron/electron")[Electron 43]
