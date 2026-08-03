@@ -17,10 +17,11 @@ SVG, DOM, Monaco, overlays, and lenses are views or editing surfaces.
    conventions. If a new dependency is necessary, verify its current official API first.
 4. Keep markup, math, and code modes distinct. Prefer semantic headings, lists, equations,
    tables, figures, labels, and references over visual imitation.
-5. Before using a string for reader-visible text, verify the function signature or an existing
-   compiled pattern. When the API accepts content, prefer `[content]` so markup, styling, and
-   semantic structure remain available. Keep strings for paths, identifiers, enum-like values,
-   raw data, and parameters that actually require `str`; never convert by appearance alone.
+5. Treat `content` and `str` as different APIs. Before writing any reader-visible positional or
+   named argument, verify the function signature or an existing compiled call. When it accepts
+   content, use `[content]` so markup, styling, and semantic structure remain available. Use
+   strings only for parameters that actually require `str`, such as paths, identifiers,
+   enum-like values, and raw data; never choose a string merely because the text is short.
 6. Make the smallest reviewable source change. Do not normalize whitespace or restructure
    working code unless the request requires it.
 7. Validate every changed document with `tylina_validate_document`. Treat compilation failure

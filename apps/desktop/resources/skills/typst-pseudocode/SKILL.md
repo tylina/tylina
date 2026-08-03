@@ -10,9 +10,6 @@ Compose this Skill with Typst Authoring.
 The catalog `write` mode creates or improves pseudocode while preserving algorithm semantics.
 Run the Typst Authoring workspace intent gate before creating a whole document.
 
-Before writing reader-visible text as a string, verify the API type. Prefer `[content]` when
-the parameter accepts content; keep strings only where the signature actually requires `str`.
-
 ## Workflow
 
 1. Read the complete algorithm and identify inputs, outputs, state, loops, branches,

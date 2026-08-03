@@ -7,9 +7,6 @@ description: Build and clarify semantic Typst tables while preserving every supp
 
 Compose this Skill with Typst Authoring.
 
-Before writing reader-visible text as a string, verify the API type. Prefer `[content]` when
-the parameter accepts content; keep strings only where the signature actually requires `str`.
-
 ## Entry Modes
 
 - `build`: create a semantic table from supplied data and the intended comparison. Choose

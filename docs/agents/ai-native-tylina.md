@@ -222,6 +222,8 @@ Agent 可以根据当前文档推荐 Skill，
 第一阶段先保证内置 Skills 可发现、可理解、可运行。
 可复用领域能力是 `apps/desktop/resources/skills` 下的真实 Skill 包；
 顶层包统一命名为 `typst-<domain>`，并包含 `SKILL.md` 与 `agents/openai.yaml`。
+每条 Tylina Agent prompt 都先加载唯一的 `typst-authoring` core，
+即使用户没有显式选择 Skill，也必须遵守 canonical source、真实验证与 content/str 类型边界。
 界面任务入口不是重复 Skill 包；catalog 用 `<verb>-<object>` id 把入口映射为一个
 领域 Skill 与一个 mode。main 按依赖图先加载共享 Typst core，再加载目标领域 Skill。
 TypeScript 只保留可序列化 id、target、兼容别名和 UI presentation，
@@ -236,7 +238,9 @@ Skills 内容遵守以下边界：
 - 一个可复用的 Typst 核心 Skill 提供语法、样式、表格、论文、转换、package、
   调试和性能参考；
   Touying、论文、定理证明、表格、报告和作业等领域 Skill 组合核心能力，
-  不复制互相漂移的 Typst 基础说明。
+  不复制互相漂移的 Typst 基础说明；
+  reader-visible 参数在真实 API 接受 `content` 时使用 `[content]`，
+  只有真实类型要求 `str` 时才使用字符串。
 - 内置任务入口组合共享 Typst core、目标类型与一种 workflow；
   review 不默认修改，source 修改后做真实 validation，
   visual 再按 summary、overview、目标页 PNG 复核，diagnostic 只使用结构化 diagnostics。

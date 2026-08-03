@@ -10,9 +10,6 @@ Compose this Skill with Typst Authoring.
 The catalog `build` mode creates or improves a diagram from supplied relationships. Run the
 Typst Authoring workspace intent gate before creating a whole document.
 
-Before writing reader-visible text as a string, verify the API type. Prefer `[content]` when
-the parameter accepts content; keep strings only where the signature actually requires `str`.
-
 ## Workflow
 
 1. Extract the actual entities, relationships, direction, grouping, and labels from the

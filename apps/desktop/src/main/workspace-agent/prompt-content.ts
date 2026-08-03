@@ -34,9 +34,9 @@ export async function createWorkspaceAgentPromptContent({
       type: 'text',
       text: createWorkspaceAgentSkillInstruction(skill)
     })
-    for (const resource of await loadSkillResources(skill.id)) {
-      content.push({ type: 'text', text: resource })
-    }
+  }
+  for (const resource of await loadSkillResources(skill?.id ?? 'typst-authoring')) {
+    content.push({ type: 'text', text: resource })
   }
   content.push({ type: 'text', text: prompt })
   for (const attachment of attachments) {

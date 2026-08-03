@@ -93,6 +93,28 @@ describe('workspace Agent bundled Skill resources', () => {
     })
   })
 
+  test('always injects the shared Typst authoring contract without a selected Skill', async () => {
+    const content = await createWorkspaceAgentPromptContent({
+      cwd: '/workspace',
+      prompt: 'Add a reader-visible title to the current component.',
+      skill: null,
+      attachments: [],
+      loadSkillResources: createWorkspaceAgentSkillResourceLoader({ skillsRootPath })
+    })
+
+    expect(content).toHaveLength(2)
+    expect(content[0]).toMatchObject({
+      type: 'text',
+      text: expect.stringContaining('Treat `content` and `str` as different APIs.')
+    })
+    expect(content[0]?.type === 'text' ? content[0].text : '')
+      .toContain('content, use `[content]`')
+    expect(content[1]).toEqual({
+      type: 'text',
+      text: 'Add a reader-visible title to the current component.'
+    })
+  })
+
   test('keeps every checked-in Skill package aligned with the resource catalog', async () => {
     const catalog = JSON.parse(
       await readFile(`${skillsRootPath}/catalog.json`, 'utf8')
