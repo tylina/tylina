@@ -42,6 +42,16 @@ pub fn prepare_source_edit(
     candidate.push_str(replacement);
     candidate.push_str(&source[end_offset..]);
 
+    if let Some(plan) = inline_markup_separator_deletion_plan(
+        source,
+        &candidate,
+        start_offset,
+        end_offset,
+        replacement,
+    ) {
+        return Ok(plan);
+    }
+
     let replacement_end = start_offset + replacement.len();
     if let Some(plan) = document_marker_source_edit_plan(
         &candidate,
@@ -86,6 +96,52 @@ pub fn prepare_source_edit(
     })
 }
 
+fn inline_markup_separator_deletion_plan(
+    source: &str,
+    candidate: &str,
+    start_offset: usize,
+    end_offset: usize,
+    replacement: &str,
+) -> Option<SourceEditPlan> {
+    if !replacement.is_empty() || start_offset == end_offset {
+        return None;
+    }
+
+    let parsed = Source::detached(source);
+    let root = LinkedNode::new(parsed.root());
+    let deletion_range = start_offset..end_offset;
+    let deletes_space = [
+        root.leaf_at(start_offset, Side::After),
+        root.leaf_at(end_offset, Side::Before),
+    ]
+    .into_iter()
+    .flatten()
+    .any(|leaf| {
+        let range = leaf.range();
+        leaf.kind() == SyntaxKind::Space
+            && range.start <= deletion_range.start
+            && deletion_range.end <= range.end
+    });
+    if !deletes_space {
+        return None;
+    }
+
+    let pair = adjacent_closed_markup_pair(&root, start_offset)?;
+    if candidate_preserves_markup_pair(candidate, &pair) {
+        return None;
+    }
+
+    Some(SourceEditPlan {
+        replacement: NON_RENDERING_CONTENT_BOUNDARY.to_owned(),
+        blank_preview_source: None,
+        trailing_separator: None,
+        selection_offset: Some(NON_RENDERING_CONTENT_BOUNDARY.len()),
+        replace_start_offset: Some(start_offset),
+        replace_end_offset: Some(end_offset),
+        document_input_state: None,
+    })
+}
+
 fn inline_markup_marker_deletion_plan(
     source: &str,
     start_offset: usize,
@@ -104,7 +160,7 @@ fn inline_markup_marker_deletion_plan(
     let opening_marker = &source[markup.opening.clone()];
     let closing_marker = &source[markup.closing.clone()];
     let opening_deleted = marker_range == markup.opening;
-    let replacement = if markup.kind == DocumentInlineMarkupKind::Raw {
+    let mut replacement = if markup.kind == DocumentInlineMarkupKind::Raw {
         let visible_text = if opening_deleted {
             format!("{content}{closing_marker}")
         } else {
@@ -117,9 +173,40 @@ fn inline_markup_marker_deletion_plan(
         format!("{}{content}", escape_plain_text_to_typst(opening_marker))
     };
 
+    let left_pair = adjacent_closed_markup_pair(&root, markup.opening.start);
+    let right_pair = adjacent_opening_markup_pair(&root, markup.closing.end);
+    if left_pair.as_ref().is_some_and(|pair| {
+        let candidate = format!(
+            "{}{}{}",
+            &source[..markup.opening.start],
+            replacement,
+            &source[markup.closing.end..]
+        );
+        !candidate_preserves_markup_pair(&candidate, pair)
+    }) {
+        replacement.insert_str(0, NON_RENDERING_CONTENT_BOUNDARY);
+    }
+    if right_pair.as_ref().is_some_and(|pair| {
+        let candidate = format!(
+            "{}{}{}",
+            &source[..markup.opening.start],
+            replacement,
+            &source[markup.closing.end..]
+        );
+        let shifted_start = markup.opening.start + replacement.len();
+        let shifted_pair = AdjacentMarkupPair {
+            kind: pair.kind,
+            range: shifted_start..shifted_start + pair.range.len(),
+        };
+        !candidate_preserves_markup_pair(&candidate, &shifted_pair)
+    }) {
+        replacement.push_str(NON_RENDERING_CONTENT_BOUNDARY);
+    }
+
     Some(SourceEditPlan {
         selection_offset: Some(if opening_deleted {
-            0
+            usize::from(replacement.starts_with(NON_RENDERING_CONTENT_BOUNDARY))
+                * NON_RENDERING_CONTENT_BOUNDARY.len()
         } else {
             replacement.len()
         }),
@@ -248,6 +335,24 @@ fn adjacent_closed_markup_pair(
     let mut current = Some(leaf);
     while let Some(node) = current {
         if node.range().end == source_offset && is_inline_markup_pair(&node) {
+            return Some(AdjacentMarkupPair {
+                kind: node.kind(),
+                range: node.range(),
+            });
+        }
+        current = node.parent().cloned();
+    }
+    None
+}
+
+fn adjacent_opening_markup_pair(
+    root: &LinkedNode,
+    source_offset: usize,
+) -> Option<AdjacentMarkupPair> {
+    let leaf = root.leaf_at(source_offset, Side::After)?;
+    let mut current = Some(leaf);
+    while let Some(node) = current {
+        if node.range().start == source_offset && is_inline_markup_pair(&node) {
             return Some(AdjacentMarkupPair {
                 kind: node.kind(),
                 range: node.range(),
@@ -788,6 +893,39 @@ mod tests {
             apply_source_edit_plan(source, &prepare_source_edit(source, 1, 2, "").unwrap()),
             "*both\\_*"
         );
+    }
+
+    #[test]
+    fn replaces_a_deleted_separator_after_inline_markup_with_a_safe_content_boundary() {
+        for source in ["_emphasis_ of text", "*strong* of text"] {
+            let separator = source.find(" of text").expect("separator");
+            let plan = prepare_source_edit(source, separator, separator + 1, "").unwrap();
+            let edited = apply_source_edit_plan(source, &plan);
+
+            assert_eq!(
+                edited,
+                format!("{}#[]{}", &source[..separator], &source[separator + 1..])
+            );
+            assert_eq!(
+                plan.selection_offset,
+                Some(NON_RENDERING_CONTENT_BOUNDARY.len())
+            );
+            assert_eq!(plan.replace_start_offset, Some(separator));
+            assert_eq!(plan.replace_end_offset, Some(separator + 1));
+            assert_compiles(&edited);
+        }
+    }
+
+    #[test]
+    fn deletes_a_marker_between_adjacent_inline_pairs_without_stalling() {
+        let source = "*strong*_emph_";
+        let caret = "*strong*".len();
+        let plan = prepare_source_edit(source, caret - 1, caret, "").unwrap();
+        let edited = apply_source_edit_plan(source, &plan);
+
+        assert_eq!(edited, "\\*strong#[]_emph_");
+        assert_eq!(plan.selection_offset, Some("\\*strong#[]".len()));
+        assert_compiles(&edited);
     }
 
     fn apply_source_edit_plan(source: &str, plan: &SourceEditPlan) -> String {

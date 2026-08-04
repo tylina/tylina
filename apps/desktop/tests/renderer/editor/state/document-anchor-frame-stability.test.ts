@@ -2,10 +2,12 @@ import { describe, expect, test } from 'vitest'
 
 import {
   applyDocumentPlaceholderAnchorRange,
+  applyDocumentPointTargetResolution,
   applyRenderedSvgPages,
   applySelectedSourceRange,
   createDocumentAnchorFrameProbe,
   createDocumentCaretMoveTargetRange,
+  createDocumentTargetMoveContext,
   createEditorCompileRequestKey,
   createEditorCompileWorkspace,
   createInitialEditorState,
@@ -228,6 +230,90 @@ describe('document anchor frame stability', () => {
     })
     expect(createDocumentCaretMoveTargetRange(rejected, 'down')?.start.offset)
       .toBe(source.indexOf('Second'))
+    expect(createDocumentTargetMoveContext(rejected, 'down')).toEqual({
+      selectedStartOffset: previousRange.start.offset,
+      selectedEndOffset: previousRange.end.offset,
+      originStartOffset: targetRange.start.offset,
+      originEndOffset: targetRange.end.offset,
+      direction: 'down'
+    })
+  })
+
+  test('retains a rejected source caret for the next user-directed move', () => {
+    const source = 'Paragraph\n\n#rect()[test]\n'
+    const rendered = applyRenderedSvgPages(
+      createInitialEditorState(source),
+      [renderedPage(0)]
+    )
+    const caretRange = createSourceRangeForOffsets(rendered, source.indexOf('#rect'))
+    const anchored = applyDocumentPlaceholderAnchorRange(
+      applySelectedSourceRange(rendered, caretRange),
+      caretRange,
+      { pageCountMismatchFallbackRange: caretRange }
+    )
+    const rejected = rejectDocumentAnchorPageCountChange(anchored, 2)!
+
+    expect(rejected.documentAnchorPageCountRecovery).toEqual({
+      skippedRange: caretRange,
+      stableRange: caretRange
+    })
+    expect(createDocumentCaretMoveTargetRange(rejected, 'left')?.start.offset)
+      .toBe(caretRange.start.offset - 1)
+    expect(createDocumentTargetMoveContext(rejected, 'left')).toEqual({
+      selectedStartOffset: caretRange.start.offset,
+      selectedEndOffset: caretRange.end.offset,
+      originStartOffset: caretRange.start.offset,
+      originEndOffset: caretRange.end.offset,
+      direction: 'left'
+    })
+  })
+
+  test('restores provider-owned invisible feedback while skipping a rejected anchor', () => {
+    const source = '#pagebreak(weak: true)\nNext'
+    const rendered = applyRenderedSvgPages(
+      createInitialEditorState(source),
+      [renderedPage(0)]
+    )
+    const invisibleRange = createSourceRangeForOffsets(
+      rendered,
+      0,
+      '#pagebreak(weak: true)'.length
+    )
+    const returnRange = createSourceRangeForOffsets(rendered, 0)
+    const invisible = applyDocumentPointTargetResolution(
+      rendered,
+      returnRange,
+      { kind: 'invisibleSource', range: invisibleRange }
+    )
+    const anchored = applyDocumentPlaceholderAnchorRange(
+      {
+        ...invisible,
+        documentInvisibleSourceTarget: {
+          ...invisible.documentInvisibleSourceTarget!,
+          enteredByDirection: 'up',
+          returnRange,
+          anchorBoxes: [
+            { pageIndex: 0, x: 20, y: 30, width: 2, height: 12 }
+          ]
+        }
+      },
+      createSourceRangeForOffsets(rendered, source.length),
+      { pageCountMismatchDirection: 'up' }
+    )
+    const rejected = rejectDocumentAnchorPageCountChange(anchored, 2)!
+
+    expect(rejected.documentInvisibleSourceTarget).toMatchObject({
+      range: invisibleRange,
+      returnRange,
+      anchorBoxes: [{ pageIndex: 0, x: 20, y: 30, width: 2, height: 12 }]
+    })
+    expect(rejected.selectedSourceRange).toEqual(invisibleRange)
+    expect(createDocumentCaretMoveTargetRange(rejected, 'up')?.start.offset)
+      .toBe('Next'.length)
+    expect(createDocumentCaretMoveTargetRange({
+      ...rejected,
+      documentAnchorPageCountRecovery: null
+    }, 'up')?.start.offset).toBe(0)
   })
 })
 

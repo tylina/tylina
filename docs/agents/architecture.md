@@ -463,8 +463,12 @@ Sidecar 不承担产品 UI 或前端输入策略。若普通 Tinymist 已提供�
 JavaScript/WASM 依赖必须来自 `package.json` 与 lockfile 固定的发布包，Rust 依赖必须来自 Cargo lockfile 固定的 crates.io/git source；
 默认 fixture 必须随 Tylina 仓库提交。没有任何 `local/` checkout 时，CI、开发构建和发行构建仍应完整工作。
 
-发行构建在目标系统原生编译 release sidecar，并与同平台 Tinymist LSP 一起放入 Electron runtime resources；安装后的应用不调用 Cargo，也不读取仓库 checkout。
-开发模式仍默认用 Cargo release sidecar，显式 debug 命令才使用 debug profile。
+发行构建在目标系统原生编译 release sidecar，
+并与同平台 Tinymist LSP 一起放入 Electron runtime resources；
+安装后的应用不调用 Cargo，也不读取仓库 checkout。
+开发模式默认直接启动已构建的 release sidecar；
+仅在二进制不存在时才通过 Cargo 构建并启动。
+显式 debug 命令才使用 debug profile。
 
 Electron 安装包必须在目标 OS/architecture 的原生 runner 上构建，因为 sidecar、LSP 和 `node-pty` 都是原生二进制。发行矩阵、产物格式、version/tag 约束与签名入口以
 `docs/releasing.md` 为准。
@@ -587,7 +591,8 @@ composition patch 保留原 projection identity。
 必须覆盖普通输入、连续 Backspace/Delete、paste、IME preedit/commit、Source 编辑和 lens draft。
 慢编译时 input bridge 与当前 editing surface 不能被卸载。
 
-开发模式默认使用 release sidecar，以免 Rust debug 性能掩盖真实交互；
+开发模式默认直接启动已构建的 release sidecar，
+以免 Cargo 进程常驻或 Rust debug 性能掩盖真实交互；
 `predev` 的 Cargo 构建限制为两个并行 job，避免 sidecar 重编译占满开发机 CPU；
 需要调试 Rust 时使用显式 debug 命令。性能报告必须注明 profile。
 
@@ -764,6 +769,12 @@ provider 无法证明唯一性时返回只读 note，不得按内容或函数名
 custom constructor discovery 的 LSP 阶段使用同目录、非 workspace 成员的 ephemeral document；
 同一 language-service session 串行执行 probe，并在 `finally` 关闭临时 URI，
 普通 source sync 不得提前关闭在途 probe。
+`discoverSlideConstructors` 使用单并发、短生命周期的独立 sidecar client；
+完成、失败、超时或 service dispose 都必须结束该进程，
+不能让私有 compile session、进程级 memo 或 allocator 高水位进入长期交互 sidecar。
+新的 discovery request 取代尚未完成的旧 request，不能排成长队或同时保留多个私有编译进程。
+普通 provider、compile 和 incremental frame 请求继续复用长期主 client；
+input planning 继续使用独立长期 transport。
 completion 只提供候选。sidecar 在私有 compile session 中解析 snippet 与 Typst AST，
 对参数调用 completion 由 AST 提取 callee 并派生 content-body probe，
 只保留 callee 名称以 `slide` 结尾的候选作为产品发现范围；
@@ -795,6 +806,11 @@ Rendered hit 至少绑定:
 
 Provider 返回 file path、source range、target kind 和 rendered geometry。
 Target kind 至少区分 text、visible structure、invisible source、provider coarse 与 no exact target。
+Pointer target 由一次 sidecar query 在同一 compiled snapshot 内原子返回 `hitRange + target`。
+`hitRange` 只承载 rendered occurrence affinity，`target` 才驱动 Document 状态机。
+Renderer 不能先调用 hit-to-range，再选 range 内 offset 发起第二次 target query。
+Compile-only source projection 必须在 target boundary 统一反投影；
+frame 与 compile input 不一致时拒绝查询。
 Target move request 的语义有效性由 request key、source revision 与 selection 决定。
 同一 compile input 在请求期间完成新 render generation，不能单独使结果失效。
 

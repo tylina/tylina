@@ -304,7 +304,7 @@ fn leaves_a_selected_inline_style_pair_instead_of_reentering_its_text_end() {
             )
             .expect("selected pair exit query should run");
 
-        assert!(target.is_none());
+        assert_placeholder_target(target, expression.len());
     }
 }
 
@@ -448,6 +448,68 @@ fn exposes_adjacent_inline_pair_closing_markers_as_independent_backspace_targets
         assert_eq!(markup.kind, kind);
         assert_eq!(markup.range.start.offset, start);
         assert_eq!(markup.range.end.offset, end);
+    }
+}
+
+#[test]
+fn keeps_backspace_after_inline_markup_trailing_space_on_the_text_path() {
+    for expression in ["_emphasis_ ", "*strong* ", "`raw` "] {
+        let caret = expression.len();
+        let space_start = caret - 1;
+        let workspace =
+            MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, expression);
+        let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+        let target = snapshot
+            .document_target_for_source_offset_with_context(
+                MAIN_FILE,
+                space_start,
+                Some(DocumentTargetContext {
+                    selected_start_offset: caret,
+                    selected_end_offset: caret,
+                    origin_start_offset: None,
+                    origin_end_offset: None,
+                    direction: DocumentTargetDirection::Left,
+                    intent: Some(DocumentTargetIntent::Delete),
+                }),
+            )
+            .expect("trailing-space deletion query should run")
+            .expect("the trailing space should resolve as ordinary text");
+
+        assert_eq!(target.kind, DocumentTargetKind::Text);
+        assert_eq!(target.range.start.offset, space_start);
+        assert_eq!(target.range.end.offset, space_start);
+    }
+}
+
+#[test]
+fn keeps_backspace_after_inline_markup_before_following_text_on_the_text_path() {
+    for expression in ["_emphasis_ of text", "*strong* of text", "`raw` of text"] {
+        let caret = expression.find("of text").expect("following text");
+        let space_start = caret - 1;
+        let workspace =
+            MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, expression);
+        let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+        let target = snapshot
+            .document_target_for_source_offset_with_context(
+                MAIN_FILE,
+                space_start,
+                Some(DocumentTargetContext {
+                    selected_start_offset: caret,
+                    selected_end_offset: caret,
+                    origin_start_offset: None,
+                    origin_end_offset: None,
+                    direction: DocumentTargetDirection::Left,
+                    intent: Some(DocumentTargetIntent::Delete),
+                }),
+            )
+            .expect("interstitial-space deletion query should run")
+            .expect("the space before following text should resolve as ordinary text");
+
+        assert_eq!(target.kind, DocumentTargetKind::Text);
+        assert_eq!(target.range.start.offset, space_start);
+        assert_eq!(target.range.end.offset, space_start);
     }
 }
 

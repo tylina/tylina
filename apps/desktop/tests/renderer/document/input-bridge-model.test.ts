@@ -4,6 +4,7 @@ import { describe, expect, test } from 'vitest'
 
 import {
   createDocumentInputBridgePlacement,
+  createDocumentInputBridgeStackStyle,
   createDocumentInputBridgeStyle,
   extractDocumentCompositionEndText,
   extractDocumentInputBridgeText,
@@ -165,5 +166,26 @@ describe('document input bridge', () => {
         top: '20%'
       }
     })
+  })
+
+  test('projects one stable input bridge between physical pages', () => {
+    const placement = {
+      pageIndex: 1,
+      style: { height: '10%', left: '50%', top: '20%' }
+    }
+    const style = createDocumentInputBridgeStackStyle({
+      placement,
+      svgPages: [{
+        pageIndex: 1,
+        pageSize: { width: 100, height: 100 },
+        pageOffset: { x: 0, y: 105 }
+      }],
+      documentSize: { width: 100, height: 205 },
+      slidesMode: false
+    })
+
+    expect(Number.parseFloat(style?.left ?? '')).toBeCloseTo(50)
+    expect(Number.parseFloat(style?.top ?? '')).toBeCloseTo(60.9756)
+    expect(Number.parseFloat(style?.height ?? '')).toBeCloseTo(4.878)
   })
 })

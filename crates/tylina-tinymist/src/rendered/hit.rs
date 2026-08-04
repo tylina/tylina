@@ -29,6 +29,7 @@ impl PhysicalPoint {
 struct NearestHit {
     vertical_distance_squared: f64,
     distance_squared: f64,
+    kind_priority: u8,
     start: SourceSpanOffset,
     end: SourceSpanOffset,
 }
@@ -66,14 +67,33 @@ pub(crate) fn exact_source_span_offsets<W: World>(
         return None;
     }
 
+    let physical_click = PhysicalPoint::from_typst(click);
     find_exact_in_frame(
         world,
         frame,
         click,
-        PhysicalPoint::from_typst(click),
+        physical_click,
         Transform::identity(),
         allowed_source_ids,
+        ExactHitKind::Text,
     )
+    .or_else(|| {
+        find_exact_in_frame(
+            world,
+            frame,
+            click,
+            physical_click,
+            Transform::identity(),
+            allowed_source_ids,
+            ExactHitKind::NonText,
+        )
+    })
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ExactHitKind {
+    Text,
+    NonText,
 }
 
 fn find_exact_in_frame<W: World>(
@@ -83,6 +103,7 @@ fn find_exact_in_frame<W: World>(
     physical_click: PhysicalPoint,
     transform: Transform,
     allowed_source_ids: Option<&HashSet<FileId>>,
+    hit_kind: ExactHitKind,
 ) -> Option<(SourceSpanOffset, SourceSpanOffset)> {
     for &(mut pos, ref item) in frame.items().rev() {
         match item {
@@ -109,11 +130,15 @@ fn find_exact_in_frame<W: World>(
                     physical_click,
                     child_transform,
                     allowed_source_ids,
+                    hit_kind,
                 ) {
                     return Some(hit);
                 }
             }
             FrameItem::Text(text) => {
+                if hit_kind != ExactHitKind::Text {
+                    continue;
+                }
                 let caret_bottom = text_caret_bottom_y(text, pos.y);
                 for glyph in &text.glyphs {
                     let width = glyph.x_advance.at(text.size);
@@ -169,6 +194,9 @@ fn find_exact_in_frame<W: World>(
                 }
             }
             FrameItem::Shape(shape, span) => {
+                if hit_kind != ExactHitKind::NonText {
+                    continue;
+                }
                 if point_is_inside_convex_quad(
                     physical_click,
                     transformed_layout_rect(pos, shape.bbox(true), transform),
@@ -182,6 +210,9 @@ fn find_exact_in_frame<W: World>(
                 }
             }
             FrameItem::Image(_, size, span) => {
+                if hit_kind != ExactHitKind::NonText {
+                    continue;
+                }
                 if point_is_inside_convex_quad(
                     physical_click,
                     transformed_rect(pos, *size, transform),
@@ -316,6 +347,7 @@ fn find_nearest_in_frame<W: World>(
                                 rect,
                             ),
                             distance_squared,
+                            kind_priority: 0,
                             start: SourceSpanOffset { span, offset },
                             end: SourceSpanOffset { span, offset },
                         },
@@ -376,6 +408,7 @@ fn consider_non_text_hit<W: World>(
         NearestHit {
             vertical_distance_squared: vertical_distance_squared_to_quad(physical_click, bounds),
             distance_squared: distance_squared_to_quad(physical_click, bounds),
+            kind_priority: 1,
             start: SourceSpanOffset { span, offset: 0 },
             end: SourceSpanOffset { span, offset: 0 },
         },
@@ -395,6 +428,7 @@ fn consider_hit(nearest: &mut Option<NearestHit>, candidate: NearestHit) {
                     .distance_squared
                     .total_cmp(&current.distance_squared)
             })
+            .then_with(|| candidate.kind_priority.cmp(&current.kind_priority))
             .is_lt()
     }) {
         *nearest = Some(candidate);

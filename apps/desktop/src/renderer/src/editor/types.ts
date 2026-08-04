@@ -159,12 +159,21 @@ export interface DocumentAnchorPreviewPatch {
   expectedPageCount?: number
   /** Restore this stable caret if a page-count guard rejects the preview. */
   pageCountMismatchFallbackRange?: SourceRange | null
+  /** Restore the exact feedback owned by the last presented frame. */
+  pageCountMismatchFallbackFeedback?: DocumentAnchorFallbackFeedback | null
   /** Resume source navigation beyond the rejected anchor in this direction. */
   pageCountMismatchDirection?: DocumentArrowDirection
 }
 
+export interface DocumentAnchorFallbackFeedback {
+  selectedRenderedPositions: RenderedPosition[]
+  selectedRenderedSelectionBoxes: RenderedSelectionBox[]
+  documentInvisibleSourceTarget: DocumentInvisibleSourceTarget | null
+  documentProviderCoarseTarget: DocumentProviderCoarseTarget | null
+}
+
 export interface DocumentAnchorPageCountRecovery {
-  direction: DocumentArrowDirection
+  direction?: DocumentArrowDirection
   skippedRange: SourceRange
   stableRange: SourceRange
 }

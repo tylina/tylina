@@ -91,7 +91,7 @@ describe('document inline markup source projection', () => {
       [2, 6],
       [5, 9],
       [6, 13],
-      [7, 15]
+      [7, 14]
     ] as const) {
       const projected = projectDocumentInlineMarkupSourceRange({
         projection,
@@ -185,7 +185,7 @@ describe('document inline markup source projection', () => {
       [0, 0],
       [1, 3],
       [7, 9],
-      [8, 12]
+      [8, 11]
     ] as const) {
       const canonicalCaret = sourceRange(
         source,
@@ -209,6 +209,32 @@ describe('document inline markup source projection', () => {
         range: projectedCaret!
       })).toEqual(canonicalCaret)
     }
+  })
+
+  test('maps the visible side of each escaped marker back to the matching source boundary', () => {
+    const source = '*strong*'
+    const markup = inlineMarkup(source, 'strong', 0, 1, 7, 8)
+    const projection = createDocumentInlineMarkupSourceProjection({
+      source,
+      filePath: FILE_PATH,
+      sourceRevision: 1,
+      inlineMarkups: [markup]
+    })!
+
+    expect(restoreDocumentInlineMarkupSourceRange({
+      projection,
+      canonicalSource: source,
+      range: sourceRange(projection.projectedSource, 1, 1)
+    })).toEqual(sourceRange(source, 1, 1))
+    expect(restoreDocumentInlineMarkupSourceRange({
+      projection,
+      canonicalSource: source,
+      range: sourceRange(
+        projection.projectedSource,
+        projection.projectedSource.length - 1,
+        projection.projectedSource.length - 1
+      )
+    })).toEqual(sourceRange(source, source.length, source.length))
   })
 
   test('normalizes a whole content selection to its semantic marker pair', () => {
@@ -407,6 +433,90 @@ describe('document inline markup source projection', () => {
     expect(
       createEditorCompileWorkspace(outside).files[filePath]?.contents
     ).toBe(source)
+  })
+
+  test('switches from an active projection to a different nested markup target', () => {
+    const source = 'First *one*, then *outer _two_ end*.'
+    const state = createInitialEditorState(source)
+    const filePath = state.workspace.mainFilePath
+    const firstStart = source.indexOf('*')
+    const firstEnd = source.indexOf('*', firstStart + 1)
+    const outerStart = source.indexOf('*', firstEnd + 1)
+    const outerEnd = source.indexOf('*', outerStart + 1) + 1
+    const innerStart = source.indexOf('_')
+    const innerEnd = source.indexOf('_', innerStart + 1) + 1
+    const firstMarkup = inlineMarkup(
+      source,
+      'strong',
+      firstStart,
+      firstStart + 1,
+      firstStart + 4,
+      firstStart + 5,
+      filePath
+    )
+    const active = applyDocumentInlineMarkupTargetProjection(state, {
+      kind: 'text',
+      range: firstMarkup.contentRange,
+      inlineMarkups: [firstMarkup]
+    })
+    const projection = active.documentInlineMarkupProjection!
+    const canonicalInner = inlineMarkup(
+      source,
+      'emph',
+      innerStart,
+      innerStart + 1,
+      innerEnd - 1,
+      innerEnd,
+      filePath
+    )
+    const canonicalOuter = inlineMarkup(
+      source,
+      'strong',
+      outerStart,
+      outerStart + 1,
+      outerEnd - 1,
+      outerEnd,
+      filePath
+    )
+    const projectMarkup = (markup: DocumentInlineMarkup): DocumentInlineMarkup => ({
+      ...markup,
+      range: projectDocumentInlineMarkupSourceRange({ projection, range: markup.range })!,
+      openingMarkerRange: projectDocumentInlineMarkupSourceRange({
+        projection,
+        range: markup.openingMarkerRange
+      })!,
+      contentRange: projectDocumentInlineMarkupSourceRange({
+        projection,
+        range: markup.contentRange
+      })!,
+      closingMarkerRange: projectDocumentInlineMarkupSourceRange({
+        projection,
+        range: markup.closingMarkerRange
+      })!
+    })
+    const projectedInner = projectMarkup(canonicalInner)
+    const restoredTarget = restoreDocumentInlineMarkupTarget({
+      projection,
+      canonicalSource: source,
+      target: {
+        kind: 'text',
+        range: projectedInner.contentRange,
+        inlineMarkups: [projectedInner, projectMarkup(canonicalOuter)]
+      }
+    })!
+    const switched = applyDocumentInlineMarkupTargetProjection(active, restoredTarget)
+
+    expect(restoredTarget.inlineMarkups).toEqual([
+      canonicalInner,
+      canonicalOuter
+    ])
+    expect(switched.documentInlineMarkupProjection?.markups).toEqual([
+      canonicalInner,
+      canonicalOuter
+    ])
+    expect(switched.documentInlineMarkupProjection?.projectedSource).toBe(
+      'First *one*, then \\**outer \\__two_\\_ end*\\*.'
+    )
   })
 
   test('never keeps an inline projection behind a placeholder anchor', () => {

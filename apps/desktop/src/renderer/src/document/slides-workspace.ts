@@ -7,7 +7,10 @@ import type {
   SourceRange
 } from '@tylina/document-intelligence'
 
-import type { TylinaApi } from '../../../shared/document-intelligence'
+import {
+  SLIDE_CONSTRUCTOR_DISCOVERY_TIMEOUT_MS,
+  type TylinaApi
+} from '../../../shared/document-intelligence'
 import {
   createEditorCompileWorkspace,
   createWorkspaceProviderInput,
@@ -27,7 +30,8 @@ import {
 } from './slides-mode'
 
 export const slidesInspectionEditDebounceMs = 420
-export const slidesConstructorDiscoveryTimeoutMs = 5_000
+export const slidesConstructorDiscoveryTimeoutMs =
+  SLIDE_CONSTRUCTOR_DISCOVERY_TIMEOUT_MS
 
 interface SlideConstructorCacheEntry {
   items: SlideConstructorInsertion[]

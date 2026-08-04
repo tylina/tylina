@@ -67,6 +67,7 @@ import { launchBenchmarkElectron } from './launch-electron.mjs'
 import {
   compactRenderedEventHistory,
   installInstrumentation,
+  requestCurrentRenderedSnapshot,
   waitForEditorReady
 } from './instrumentation.mjs'
 import { verifyGeneratedSemanticInteraction } from './generated-semantic-interactions.mjs'
@@ -188,7 +189,15 @@ async function measureFixture(fixture) {
     workspacePath
   })
   const verifiesSameDirectoryRecentEntrySwitch = fixture.id === 'inline-markup'
+  const alternateMainFilePath = verifiesSameDirectoryRecentEntrySwitch
+    ? join(workspacePath, 'alternate.typ')
+    : null
   if (verifiesSameDirectoryRecentEntrySwitch) {
+    writeFileSync(alternateMainFilePath, [
+      '#set page(width: 12cm, height: 16cm, margin: 1cm)',
+      '= Alternate main',
+      '#lorem(1200)'
+    ].join('\n'))
     seedSameDirectoryRecentEntries({
       fixture,
       mainFilePath,
@@ -284,14 +293,18 @@ async function measureFixture(fixture) {
       JSON.stringify(chromeLayout)
     )
     if (verifiesSameDirectoryRecentEntrySwitch) {
-      const workspaceSwitch = await verifySameDirectoryRecentEntrySwitch(client)
+      const workspaceSwitch = await verifySameDirectoryRecentEntrySwitch(client, {
+        alternateMainFilePath,
+        mainFilePath
+      })
       console.log(
         `[electron:${fixture.id}] same-directory recent switch ` +
         JSON.stringify(workspaceSwitch)
       )
     }
     await installInstrumentation(client)
-    await focusFixtureEditTarget(client, {
+    await requestCurrentRenderedSnapshot(client)
+    const initialEditTarget = await focusFixtureEditTarget(client, {
       markerOffset: fixture.editOffset,
       markerLength: fixture.editMarker.length,
       workspaceRootPath: workspacePath,
@@ -300,7 +313,11 @@ async function measureFixture(fixture) {
     })
     const processMemoryCheckpoints = {}
     const rendererHeapCheckpoints = {}
-    const interactionObservations = {}
+    const interactionObservations = {
+      initialDocumentPoint: {
+        feedbackMs: initialEditTarget.initialFeedbackMs
+      }
+    }
     const recordSemanticMemoryCheckpoint = async (name) => {
       await compactRenderedEventHistory(client)
       rendererHeapCheckpoints[name] = await sampleRendererHeapAfterGc(client)
@@ -398,6 +415,9 @@ async function measureFixture(fixture) {
         cellReplacement: fixture.customTableCellReplacement,
         expandedColumnsMarker: fixture.customTableExpandedColumnsMarker,
         preservedMarkers: fixture.customTablePreservedMarkers,
+        replacementStartMarker: fixture.customTableReplacementStartMarker,
+        replacementEndMarker: fixture.customTableReplacementEndMarker,
+        captionEditable: fixture.customTableCaptionEditable,
         workspaceRootPath: workspacePath,
         mainFilePath,
         readPersistedSource: () => readFileSync(mainFilePath, 'utf8')

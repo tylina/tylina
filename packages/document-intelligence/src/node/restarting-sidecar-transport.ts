@@ -26,6 +26,8 @@ export interface SidecarTransportPerformanceSample {
   documentTargetIntent?: string | null
   documentTargetDirection?: string | null
   documentTargetOffset?: number
+  documentTargetResultKind?: string | null
+  documentTargetResultOffset?: number | null
   full?: boolean
   hasDocumentTargetProbe?: boolean
   startedAtMs: number
@@ -219,8 +221,9 @@ export function createRestartingSidecarTransport({
     const sequence = nextPerformanceSequence++
     const startedAt = performance.now()
     let succeeded = false
+    let response: unknown
     try {
-      const response = await requestWithRestart(request)
+      response = await requestWithRestart(request)
       succeeded = true
       return response
     } finally {
@@ -230,11 +233,13 @@ export function createRestartingSidecarTransport({
           sequence,
           queryKind: request.query.kind,
           sourceRevision: request.workspace.sourceRevision,
-          ...(request.query.kind === 'documentTargetForSourceOffset'
+          ...(request.query.kind === 'documentTargetForSourceOffset' ||
+              request.query.kind === 'documentTargetForVisualNavigation'
             ? {
                 documentTargetIntent: request.query.context?.intent ?? null,
                 documentTargetDirection: request.query.context?.direction ?? null,
-                documentTargetOffset: request.query.offset
+                documentTargetOffset: request.query.offset,
+                ...documentTargetPerformanceResult(response)
               }
             : {}),
           ...(request.query.kind === 'compileToIncrementalSvgFrame'
@@ -267,6 +272,34 @@ export function createRestartingSidecarTransport({
       process.child.stdin.end()
       process.child.kill()
     }
+  }
+}
+
+function documentTargetPerformanceResult(response: unknown): {
+  documentTargetResultKind: string | null
+  documentTargetResultOffset: number | null
+} {
+  const record = isRecord(response) ? response : null
+  if (!record) {
+    return {
+      documentTargetResultKind: null,
+      documentTargetResultOffset: null
+    }
+  }
+  const target = isRecord(record.target) ? record.target : record
+  const range = isRecord(target.range)
+    ? target.range
+    : null
+  const start = range && isRecord(range.start)
+    ? range.start
+    : null
+  return {
+    documentTargetResultKind:
+      typeof target.kind === 'string' ? target.kind : null,
+    documentTargetResultOffset:
+      start && typeof start.offset === 'number'
+        ? start.offset
+        : null
   }
 }
 

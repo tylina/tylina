@@ -25,15 +25,8 @@ impl RenderedSourceCoverage {
         let mut pages = Vec::new();
         if let TypstDocument::Paged(paged_doc) = document {
             for page in paged_doc.pages() {
-                let mut page_exact_ranges = Vec::new();
-                let mut page_containing_ranges = Vec::new();
-                collect_frame_source_ranges(
-                    &page.frame,
-                    source.id(),
-                    source,
-                    &mut page_exact_ranges,
-                    &mut page_containing_ranges,
-                );
+                let (page_exact_ranges, page_containing_ranges) =
+                    collect_page_source_ranges(&page.frame, source);
                 exact_ranges.extend(page_exact_ranges.iter().cloned());
                 containing_ranges.extend(page_containing_ranges.iter().cloned());
                 pages.push(PageSourceCoverage::new(
@@ -47,6 +40,29 @@ impl RenderedSourceCoverage {
             exact: SourceRangeCoverage::new(exact_ranges),
             containing: SourceRangeCoverage::new(containing_ranges),
             pages,
+        }
+    }
+
+    pub(crate) fn new_for_page(
+        document: &TypstDocument,
+        source: &Source,
+        page_index: usize,
+    ) -> Self {
+        let Some(page) = (match document {
+            TypstDocument::Paged(paged_doc) => paged_doc.pages().get(page_index),
+            _ => None,
+        }) else {
+            return Self {
+                exact: SourceRangeCoverage::new(Vec::new()),
+                containing: SourceRangeCoverage::new(Vec::new()),
+                pages: Vec::new(),
+            };
+        };
+        let (exact_ranges, containing_ranges) = collect_page_source_ranges(&page.frame, source);
+        Self {
+            exact: SourceRangeCoverage::new(exact_ranges.clone()),
+            containing: SourceRangeCoverage::new(containing_ranges.clone()),
+            pages: vec![PageSourceCoverage::new(exact_ranges, containing_ranges)],
         }
     }
 
@@ -70,6 +86,22 @@ impl RenderedSourceCoverage {
         let last_page = matching_pages.last().unwrap_or(first_page);
         Some((first_page, last_page))
     }
+}
+
+fn collect_page_source_ranges(
+    frame: &Frame,
+    source: &Source,
+) -> (Vec<Range<usize>>, Vec<Range<usize>>) {
+    let mut exact_ranges = Vec::new();
+    let mut containing_ranges = Vec::new();
+    collect_frame_source_ranges(
+        frame,
+        source.id(),
+        source,
+        &mut exact_ranges,
+        &mut containing_ranges,
+    );
+    (exact_ranges, containing_ranges)
 }
 
 struct PageSourceCoverage {

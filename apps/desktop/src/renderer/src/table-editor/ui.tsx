@@ -1,6 +1,7 @@
 import { useEffect, useState, type JSX } from 'react'
 import {
   TABLE_EDITOR_ISSUE_CODES,
+  type TableCellContentMode,
   type TableEditorIssueCode,
   type TableEditorModel,
   type TablePreset
@@ -31,6 +32,7 @@ export function TableEditorModal({
   canUndo,
   canRedo,
   onCellChange,
+  onCellModeChange,
   onAddRow,
   onRemoveRow,
   onAddColumn,
@@ -59,6 +61,7 @@ export function TableEditorModal({
   canUndo: boolean
   canRedo: boolean
   onCellChange(row: number, column: number, value: string): void
+  onCellModeChange?(row: number, column: number, mode: TableCellContentMode): void
   onAddRow(index?: number): void
   onRemoveRow(index?: number): void
   onAddColumn(index?: number): void
@@ -162,6 +165,7 @@ export function TableEditorModal({
               {sourceStylePreserved ? (
                 <button
                   type="button"
+                  data-table-preset="custom"
                   data-active="true"
                   aria-pressed="true"
                   disabled
@@ -171,7 +175,7 @@ export function TableEditorModal({
                 </button>
               ) : null}
               {STANDARD_PRESETS.map((preset) => (
-                <button key={preset} type="button" data-active={model.preset === preset ? 'true' : undefined} aria-pressed={model.preset === preset} onClick={() => onPresetChange(preset)} disabled={!editable}>
+                <button key={preset} type="button" data-table-preset={preset} data-active={model.preset === preset ? 'true' : undefined} aria-pressed={model.preset === preset} onClick={() => onPresetChange(preset)} disabled={!editable}>
                   <span className={`tablePresetSwatch is-${preset}`} aria-hidden="true"><i /><i /><i /><i /><i /><i /></span>
                   {t(`tableEditor.preset.${preset}`)}
                 </button>
@@ -217,6 +221,9 @@ export function TableEditorModal({
               headerEditable={structureEditable && !sourceStylePreserved}
               closeDisabled={state.stage === 'inserting'}
               onCellChange={onCellChange}
+              onCellModeChange={(row, column, mode) => {
+                onCellModeChange?.(row, column, mode)
+              }}
               onAddRow={onAddRow}
               onRemoveRow={onRemoveRow}
               onAddColumn={onAddColumn}

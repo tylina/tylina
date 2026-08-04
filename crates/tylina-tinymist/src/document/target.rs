@@ -10,6 +10,7 @@ use super::inline_markup::{
     document_inline_markups_for_node,
 };
 use super::paragraph_break::document_paragraph_break_deletion_target;
+use super::target_candidate::document_target_leaf_at;
 use super::target_range::{document_target_core_source_range, is_open_ended_document_target_node};
 use super::target_visibility::document_target_kind_for_node_range;
 use super::term::document_term_item_at_deletion_boundary;
@@ -26,7 +27,6 @@ use crate::{
     source::{
         has_blank_line_between, nearest_char_boundary, next_char_boundary, normalize_source_range,
         position_for_offset, previous_char_boundary, source_line_bounds,
-        source_range_contains_cursor, source_range_contains_cursor_or_end,
     },
     source_edit::source_edit_requires_text_input_planning,
     types::{
@@ -103,6 +103,12 @@ pub(crate) fn document_deletion_target_for_context(
         );
     }
 
+    if let Some(target) =
+        document_space_deletion_target(source, file_path, root, caret_offset, context.direction)?
+    {
+        return Ok(Some(target));
+    }
+
     if let Some(target_node) =
         document_target_boundary_node_for_deletion(root, caret_offset, context.direction)
     {
@@ -133,7 +139,10 @@ pub(crate) fn document_deletion_target_for_context(
         return Ok(None);
     };
 
-    if matches!(leaf.kind(), SyntaxKind::Text | SyntaxKind::RawTrimmed) {
+    if matches!(
+        leaf.kind(),
+        SyntaxKind::Text | SyntaxKind::Link | SyntaxKind::RawTrimmed
+    ) {
         return Ok(Some(DocumentTarget {
             kind: DocumentTargetKind::Text,
             range: collapsed_source_range(source, file_path, probe_offset)?,
@@ -162,6 +171,51 @@ pub(crate) fn document_deletion_target_for_context(
         false,
         true,
     )
+}
+
+fn document_space_deletion_target(
+    source: &Source,
+    file_path: &str,
+    root: &LinkedNode,
+    caret_offset: usize,
+    direction: DocumentTargetDirection,
+) -> Result<Option<DocumentTarget>, SourceMappingError> {
+    let probe_offset = match direction {
+        DocumentTargetDirection::Left | DocumentTargetDirection::Up => {
+            previous_char_boundary(source.text(), caret_offset)
+        }
+        DocumentTargetDirection::Right | DocumentTargetDirection::Down => {
+            next_char_boundary(source.text(), caret_offset)
+        }
+    };
+    if probe_offset == caret_offset {
+        return Ok(None);
+    }
+
+    let leaf = match direction {
+        DocumentTargetDirection::Left | DocumentTargetDirection::Up => {
+            root.leaf_at(probe_offset, Side::After)
+        }
+        DocumentTargetDirection::Right | DocumentTargetDirection::Down => {
+            root.leaf_at(caret_offset, Side::After)
+        }
+    };
+    let Some(space) = leaf.filter(|leaf| {
+        let range = leaf.range();
+        leaf.kind() == SyntaxKind::Space && range.start <= probe_offset && probe_offset < range.end
+    }) else {
+        return Ok(None);
+    };
+
+    Ok(Some(DocumentTarget {
+        kind: DocumentTargetKind::Text,
+        range: collapsed_source_range(source, file_path, probe_offset)?,
+        text_edit_range: None,
+        inline_markups: document_inline_markups_for_node(source, file_path, &space)?,
+        open_ended: false,
+        placeholder_anchor: false,
+        text_input_planning: false,
+    }))
 }
 
 pub(crate) fn document_open_ended_navigation_boundary_target_for_context(
@@ -398,8 +452,10 @@ pub(crate) fn document_point_target_for_source_offset(
         return Ok(None);
     };
 
-    if matches!(leaf.kind(), SyntaxKind::Text | SyntaxKind::RawTrimmed)
-        && has_exact_rendered_text_caret_for_source_offset(doc, source, source_offset)
+    if matches!(
+        leaf.kind(),
+        SyntaxKind::Text | SyntaxKind::Link | SyntaxKind::RawTrimmed
+    ) && has_exact_rendered_text_caret_for_source_offset(doc, source, source_offset)
     {
         return Ok(Some(DocumentTarget {
             kind: DocumentTargetKind::Text,
@@ -453,6 +509,91 @@ pub(crate) fn document_point_target_for_source_offset(
         true,
         false,
     )
+}
+
+pub(crate) fn document_point_target_for_source_range(
+    source: &Source,
+    file_path: &str,
+    doc: &TypstDocument,
+    rendered_coverage: &RenderedSourceCoverage,
+    root: &LinkedNode,
+    point_range: Range<usize>,
+) -> Result<Option<DocumentTarget>, SourceMappingError> {
+    let point_range =
+        normalize_source_range(point_range.start, point_range.end, source.text().len());
+    if point_range.is_empty() {
+        return document_point_target_for_source_offset(
+            source,
+            file_path,
+            doc,
+            rendered_coverage,
+            root,
+            point_range.start,
+            point_range,
+        );
+    }
+
+    let Some(target_node) = exact_document_point_target_node(root, &point_range) else {
+        return Ok(None);
+    };
+    document_target_for_semantic_node_impl(
+        source,
+        file_path,
+        rendered_coverage,
+        &target_node,
+        point_range.start,
+        SemanticTargetOptions {
+            allow_visible_boundary: true,
+            allow_text_slot_placeholder: false,
+            expand_invisible: false,
+        },
+    )
+}
+
+fn exact_document_point_target_node<'a>(
+    root: &LinkedNode<'a>,
+    point_range: &Range<usize>,
+) -> Option<LinkedNode<'a>> {
+    let mut best: Option<LinkedNode<'a>> = None;
+    for (offset, side) in [
+        (point_range.start, Side::After),
+        (point_range.start, Side::Before),
+        (point_range.end, Side::Before),
+        (point_range.end, Side::After),
+    ] {
+        let mut current = root.leaf_at(offset, side);
+        while let Some(node) = current {
+            if let Some(target) = exact_document_point_target_for_node(&node, point_range) {
+                let replace = best.as_ref().is_none_or(|candidate| {
+                    let candidate_range = document_target_source_range(candidate);
+                    let target_range = document_target_source_range(&target);
+                    target_range.end.saturating_sub(target_range.start)
+                        < candidate_range.end.saturating_sub(candidate_range.start)
+                });
+                if replace {
+                    best = Some(target);
+                }
+                break;
+            }
+            current = node.parent().cloned();
+        }
+    }
+
+    best
+}
+
+fn exact_document_point_target_for_node<'a>(
+    node: &LinkedNode<'a>,
+    point_range: &Range<usize>,
+) -> Option<LinkedNode<'a>> {
+    if should_use_document_target_node(node.kind())
+        && document_target_source_range(node) == *point_range
+    {
+        return Some(node.clone());
+    }
+
+    let target = document_target_semantic_node_for_node(node)?;
+    (document_target_source_range(&target) == *point_range).then_some(target)
 }
 
 fn exact_compiled_point_function_call<'a>(
@@ -745,40 +886,10 @@ pub(super) fn should_enter_document_structure_text(kind: SyntaxKind) -> bool {
 }
 
 fn is_document_text_leaf(node: &LinkedNode) -> bool {
-    matches!(node.kind(), SyntaxKind::Text | SyntaxKind::MathText)
-}
-
-pub(crate) fn document_target_leaf_at<'a>(
-    root: &'a LinkedNode<'a>,
-    cursor: usize,
-) -> Option<LinkedNode<'a>> {
-    if let Some(text_leaf) = root.leaf_at(cursor, Side::Before).filter(|node| {
-        node.range().end == cursor && matches!(node.kind(), SyntaxKind::Text | SyntaxKind::MathText)
-    }) {
-        return Some(text_leaf);
-    }
-
-    let leaf = root
-        .leaf_at(cursor, Side::After)
-        .filter(|node| source_range_contains_cursor(&node.range(), cursor))
-        .or_else(|| {
-            root.leaf_at(cursor, Side::Before)
-                .filter(|node| source_range_contains_cursor_or_end(&node.range(), cursor))
-        })?;
-    let leaf = if leaf.kind().is_trivia()
-        && !should_use_document_target_node(leaf.kind())
-        && leaf.range().start == cursor
-    {
-        leaf.prev_leaf().unwrap_or(leaf)
-    } else {
-        leaf
-    };
-
-    if leaf.kind() == SyntaxKind::Hash {
-        return leaf.next_leaf();
-    }
-
-    Some(leaf)
+    matches!(
+        node.kind(),
+        SyntaxKind::Text | SyntaxKind::MathText | SyntaxKind::Link
+    )
 }
 
 pub(super) fn document_target_boundary_node_for_deletion<'a>(

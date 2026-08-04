@@ -5,6 +5,7 @@ import type {
   BibliographyEntry,
   ContentPastePlan,
   DocumentContext,
+  DocumentHitTarget,
   DocumentLinkTarget,
   DocumentNode,
   DocumentReuseItem,
@@ -34,10 +35,12 @@ import {
 
 import {
   DOCUMENT_INTELLIGENCE_CHANNELS,
+  SLIDE_CONSTRUCTOR_DISCOVERY_TIMEOUT_MS,
   type BibliographyEntriesRequest,
   type CompileToIncrementalSvgFrameRequest,
   type CompileToSvgPagesRequest,
   type DocumentLinkTargetForHitRequest,
+  type DocumentTargetForHitRequest,
   type DocumentNodesRequest,
   type DocumentReuseItemsRequest,
   type DocumentTargetForSourceOffsetRequest,
@@ -162,6 +165,9 @@ export interface DocumentIntelligenceService {
   resolveSourceRangeForHit(
     request: ResolveSourceRangeForHitRequest
   ): Promise<SourceRange | null>
+  documentTargetForHit(
+    request: DocumentTargetForHitRequest
+  ): Promise<DocumentHitTarget | null>
   documentLinkTargetForHit(
     request: DocumentLinkTargetForHitRequest
   ): Promise<DocumentLinkTarget | null>
@@ -217,6 +223,36 @@ export function createDocumentIntelligenceService(
     })
   const client = createClient()
   const sourceEditClient = createClient()
+  let disposed = false
+  let activeSlideAnalysisClient: ReturnType<typeof createClient> | null = null
+
+  async function discoverSlideConstructors(
+    request: DiscoverSlideConstructorsRequest
+  ): Promise<SlideConstructorInsertion[]> {
+    if (disposed) throw new Error('Document intelligence service disposed')
+    activeSlideAnalysisClient?.dispose()
+    const analysisClient = createClient()
+    activeSlideAnalysisClient = analysisClient
+    let timeout: ReturnType<typeof setTimeout> | null = null
+    const timeoutPromise = new Promise<never>((_resolve, reject) => {
+      timeout = setTimeout(() => {
+        analysisClient.dispose()
+        reject(new Error('Slide constructor discovery timed out'))
+      }, SLIDE_CONSTRUCTOR_DISCOVERY_TIMEOUT_MS)
+    })
+    try {
+      return await Promise.race([
+        analysisClient.discoverSlideConstructors(request),
+        timeoutPromise
+      ])
+    } finally {
+      if (timeout) clearTimeout(timeout)
+      if (activeSlideAnalysisClient === analysisClient) {
+        activeSlideAnalysisClient = null
+      }
+      analysisClient.dispose()
+    }
+  }
 
   return {
     async validateWorkspace(request) {
@@ -333,9 +369,7 @@ export function createDocumentIntelligenceService(
       return client.inspectSlideDeck(request)
     },
 
-    async discoverSlideConstructors(request) {
-      return client.discoverSlideConstructors(request)
-    },
+    discoverSlideConstructors,
 
     async prepareSlideEdit(request) {
       return client.prepareSlideEdit(request)
@@ -371,6 +405,17 @@ export function createDocumentIntelligenceService(
 
     async resolveSourceRangeForHit(request) {
       return client.resolveSourceRangeForHit({
+        workspace: request.workspace,
+        hit: request.hit,
+        mode: request.mode,
+        ...(request.allowedFilePaths
+          ? { allowedFilePaths: request.allowedFilePaths }
+          : {})
+      })
+    },
+
+    async documentTargetForHit(request) {
+      return client.documentTargetForHit({
         workspace: request.workspace,
         hit: request.hit,
         mode: request.mode,
@@ -475,6 +520,9 @@ export function createDocumentIntelligenceService(
     },
 
     dispose() {
+      disposed = true
+      activeSlideAnalysisClient?.dispose()
+      activeSlideAnalysisClient = null
       client.dispose()
       sourceEditClient.dispose()
     }
@@ -595,6 +643,9 @@ export function registerDocumentIntelligenceIpc(
   ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.resolveSourceRangeForHit, (_event, request) =>
     service.resolveSourceRangeForHit(request as ResolveSourceRangeForHitRequest)
   )
+  ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.documentTargetForHit, (_event, request) =>
+    service.documentTargetForHit(request as DocumentTargetForHitRequest)
+  )
   ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.documentLinkTargetForHit, (_event, request) =>
     service.documentLinkTargetForHit(request as DocumentLinkTargetForHitRequest)
   )
@@ -690,6 +741,14 @@ export function createDefaultSidecarProcessOptions(
   }
 
   const profile = env.TYLINA_TINYMIST_PROFILE === 'debug' ? 'debug' : 'release'
+  const builtBinaryPath = join(repoRoot, 'target', profile, executable)
+  if (profile === 'release' && existsSync(builtBinaryPath)) {
+    return {
+      command: builtBinaryPath,
+      args: ['--serve'],
+      cwd: repoRoot
+    }
+  }
   const profileArgs = profile === 'release' ? ['--release'] : []
   return {
     command: 'cargo',

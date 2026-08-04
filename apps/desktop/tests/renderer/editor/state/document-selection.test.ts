@@ -6,7 +6,7 @@ import {
   applyDocumentDoubleClickSelection,
   applyDocumentSelectAll,
   applyDocumentSelectAllExpansion,
-  applyDocumentBlankPointPlaceholderAnchor,
+  applyDocumentEmptySourcePlaceholderAnchor,
   applyDocumentCaretMove,
   applyDocumentStructureSelectionRange,
   applyDocumentTargetMoveIntent,

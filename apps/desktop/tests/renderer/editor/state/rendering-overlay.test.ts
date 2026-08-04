@@ -4,7 +4,7 @@ import {
   TYLINA_RENDERED_EVENT,
   applyDocumentDragSelection,
   applyDocumentDoubleClickSelection,
-  applyDocumentBlankPointPlaceholderAnchor,
+  applyDocumentEmptySourcePlaceholderAnchor,
   applyDocumentCaretMove,
   applyDocumentStructureSelectionRange,
   applyDocumentTargetMoveIntent,
@@ -276,7 +276,11 @@ describe('desktop editor overlay rendering state', () => {
     const placeholderIntent = createDocumentTargetMoveIntent({
       candidateRange: whitespaceCandidate,
       direction: 'right',
-      target: null
+      target: {
+        kind: 'text',
+        range: whitespaceCandidate,
+        placeholderAnchor: true
+      }
     })
 
     const placeholderState = applyDocumentTargetMoveIntent(selected, placeholderIntent)

@@ -9,16 +9,18 @@ import type { SourceRange } from '@tylina/document-intelligence'
 import type { TylinaApi } from '../../../src/shared/document-intelligence'
 import {
   applyDocumentInlineMarkupTargetProjection,
+  applyDocumentPlaceholderAnchorRange,
+  applyDocumentStructureSelectionRange,
   applyRenderedSvgPages,
   applySelectedRenderedPositions,
   applySelectedSourceRange,
   createInitialEditorState,
+  rejectDocumentAnchorPageCountChange,
   type EditorState
 } from '../../../src/renderer/src/editor/state'
 import type { DocumentSourceCommands } from '../../../src/renderer/src/editor/source-repository/document-source-commands'
 import {
-  createDocumentVisualNavigationRequest,
-  resolveDocumentVisualNavigationResult
+  createDocumentVisualNavigationRequest
 } from '../../../src/renderer/src/document/document-visual-navigation'
 import {
   useDocumentTargetResolution,
@@ -68,167 +70,56 @@ describe('Document visual-line navigation resolution', () => {
     ).not.toBeNull()
   })
 
-  test('re-queries the destination marker projection before committing a vertical caret', async () => {
-    const source = '*strong*\nnext'
-    const state = renderedCaretState(source, 9, {
+  test('does not reapply a rejected anchor from a late provider response', async () => {
+    const source = 'Before\n\n#theorem[Body]'
+    const rendered = renderedCaretState(source, 2, {
       pageIndex: 0,
-      x: 54,
-      y: 42,
-      height: 10,
-      kind: 'text'
-    })
-    const canonicalMarkup = {
-      kind: 'strong' as const,
-      markerProjection: 'escapedMarkup' as const,
-      range: sourceRangeBetween(state, 0, 8),
-      openingMarkerRange: sourceRangeBetween(state, 0, 1),
-      contentRange: sourceRangeBetween(state, 1, 7),
-      closingMarkerRange: sourceRangeBetween(state, 7, 8)
-    }
-    const preference: DocumentRenderedPositionPreference = {
-      workspaceRootPath: state.workspace.rootPath,
-      filePath: state.workspace.mainFilePath,
-      offset: 9,
-      pageIndex: 0,
-      pagePoint: { x: 54, y: 37 },
-      renderGeneration: state.workspace.renderGeneration,
-      sourceRevision: state.workspace.sourceRevision + 1,
-      verticalNavigation: {
-        origin: { pageIndex: 0, x: 54, y: 42, height: 10 },
-        preferredX: 50
-      }
-    }
-    const visualRequest = createDocumentVisualNavigationRequest(
-      state,
-      'up',
-      preference
-    )!
-    const projectedSource = '\\**strong*\\*\nnext'
-    const projectedMarkup = {
-      kind: 'strong' as const,
-      markerProjection: 'escapedMarkup' as const,
-      range: sourceRangeBetween(state, 2, 10),
-      openingMarkerRange: sourceRangeBetween(state, 2, 3),
-      contentRange: sourceRangeBetween(state, 3, 9),
-      closingMarkerRange: sourceRangeBetween(state, 9, 10)
-    }
-    const query = vi.fn()
-      .mockResolvedValueOnce({
-        target: {
-          kind: 'text',
-          range: sourceRange(state, 4),
-          inlineMarkups: [canonicalMarkup]
-        },
-        position: { pageIndex: 0, x: 58, y: 24, height: 10, kind: 'text' },
-        preferredX: 54
-      })
-      .mockResolvedValueOnce({
-        target: {
-          kind: 'text',
-          range: sourceRange(state, 6),
-          inlineMarkups: [projectedMarkup]
-        },
-        position: { pageIndex: 0, x: 50, y: 24, height: 10, kind: 'text' },
-        preferredX: 50
-      })
-
-    const resolved = await resolveDocumentVisualNavigationResult({
-      state,
-      visualRequest,
-      direction: 'up',
-      preference,
-      granularity: 'character',
-      extendSelection: false,
-      query
-    })
-
-    expect(query).toHaveBeenCalledTimes(2)
-    expect(query.mock.calls[0]?.[0]).toEqual(
-      expect.objectContaining({
-        offset: 9,
-        preferredX: 54,
-        workspace: expect.objectContaining({
-          files: expect.objectContaining({
-            [state.workspace.mainFilePath]: expect.objectContaining({
-              contents: source
-            })
-          })
-        })
-      })
-    )
-    expect(query.mock.calls[1]?.[0]).toEqual(
-      expect.objectContaining({
-        offset: 13,
-        origin: { pageIndex: 0, x: 54, y: 42, height: 10 },
-        preferredX: 50,
-        workspace: expect.objectContaining({
-          files: expect.objectContaining({
-            [state.workspace.mainFilePath]: expect.objectContaining({
-              contents: projectedSource
-            })
-          })
-        })
-      })
-    )
-    expect(resolved?.result.target.range).toEqual(sourceRange(state, 4))
-    expect(resolved?.workspace.sourceRevision).toBe(
-      state.workspace.sourceRevision + 1
-    )
-  })
-
-  test('keeps code-mode raw navigation on the canonical compiled source', async () => {
-    const source = '#let f(value) = value\n#f(`read()`)'
-    const rawStart = source.indexOf('`')
-    const contentStart = rawStart + 1
-    const state = renderedCaretState(source, 8, {
-      pageIndex: 0,
-      x: 48,
+      x: 40,
       y: 20,
       height: 10,
       kind: 'text'
     })
-    const visualRequest = createDocumentVisualNavigationRequest(
-      state,
-      'down',
-      null
-    )!
-    const targetRange = sourceRange(state, contentStart + 2)
-    const codeRawMarkup = {
-      kind: 'raw' as const,
-      range: sourceRangeBetween(state, rawStart, rawStart + 8),
-      openingMarkerRange: sourceRangeBetween(state, rawStart, contentStart),
-      contentRange: sourceRangeBetween(state, contentStart, rawStart + 7),
-      closingMarkerRange: sourceRangeBetween(state, rawStart + 7, rawStart + 8)
-    }
-    const query = vi.fn().mockResolvedValue({
-      target: {
-        kind: 'text',
-        range: targetRange,
-        inlineMarkups: [codeRawMarkup]
-      },
-      position: { pageIndex: 0, x: 48, y: 36, height: 10, kind: 'text' },
-      preferredX: 48
+    const structureRange = sourceRangeBetween(
+      rendered,
+      source.indexOf('#theorem'),
+      source.length
+    )
+    const stable = applyDocumentStructureSelectionRange(rendered, structureRange)
+    const unsafeRange = sourceRange(rendered, structureRange.start.offset - 1)
+    const anchored = applyDocumentPlaceholderAnchorRange(stable, unsafeRange, {
+      pageCountMismatchDirection: 'up'
+    })
+    const recovered = rejectDocumentAnchorPageCountChange(anchored, 2)!
+    let resolveFirst!: (value: unknown) => void
+    const first = new Promise((resolve) => {
+      resolveFirst = resolve
+    })
+    const targetRange = sourceRange(rendered, source.indexOf('Before') + 3)
+    const documentTargetForSourceOffset = vi.fn()
+      .mockImplementationOnce(() => first)
+      .mockResolvedValueOnce({ kind: 'text', range: targetRange })
+    const harness = await renderController({
+      state: stable,
+      documentTargetForVisualNavigation: vi.fn(),
+      documentTargetForSourceOffset
     })
 
-    const resolved = await resolveDocumentVisualNavigationResult({
-      state,
-      visualRequest,
-      direction: 'down',
-      preference: null,
-      granularity: 'character',
-      extendSelection: false,
-      query
+    await act(async () => {
+      harness.controller.resolveDocumentTargetMove('up')
+      await Promise.resolve()
+    })
+    await act(async () => {
+      harness.updateState(recovered)
+      await Promise.resolve()
+    })
+    await act(async () => {
+      resolveFirst({ kind: 'text', range: unsafeRange, placeholderAnchor: true })
+      await settleCommands()
     })
 
-    expect(query).toHaveBeenCalledOnce()
-    expect(resolved?.result.target.range).toEqual(targetRange)
-    expect(resolved?.workspace.files[state.workspace.mainFilePath]?.contents)
-      .toBe(source)
-    expect(resolved?.workspace.sourceRevision).toBe(state.workspace.sourceRevision)
-    expect(
-      applyDocumentInlineMarkupTargetProjection(state, resolved!.result.target)
-        .documentInlineMarkupProjection
-    ).toBeNull()
+    expect(documentTargetForSourceOffset).toHaveBeenCalledTimes(2)
+    expect(harness.getState().selectedSourceRange).toEqual(targetRange)
+    expect(harness.getState().documentAnchorPageCountRecovery).toBeNull()
   })
 
   test('navigates projected layout but commits the returned canonical source caret', async () => {
@@ -394,6 +285,88 @@ describe('Document visual-line navigation resolution', () => {
         preferredX: 88
       }
     }))
+  })
+
+  test('advances through two rendered occurrences that share one source offset', async () => {
+    const outlinePosition = {
+      pageIndex: 0, x: 42, y: 20, height: 10,
+      kind: 'text' as const,
+      occurrenceId: 1,
+      caretAffinity: 'interior' as const
+    }
+    const firstBodyPosition = {
+      pageIndex: 1, x: 88, y: 40, height: 14,
+      kind: 'text' as const,
+      occurrenceId: 0,
+      caretAffinity: 'upstream' as const
+    }
+    const secondBodyPosition = {
+      ...firstBodyPosition, y: 60,
+      caretAffinity: 'downstream' as const
+    }
+    const state = renderedCaretState('One two three four', 2, firstBodyPosition)
+    const stateWithOccurrences = applySelectedRenderedPositions(state, [
+      firstBodyPosition,
+      outlinePosition
+    ])
+    const nextRange = sourceRange(state, 7)
+    const documentTargetForVisualNavigation = vi.fn()
+      .mockResolvedValueOnce({
+        target: { kind: 'text', range: state.selectedSourceRange! },
+        position: secondBodyPosition,
+        preferredX: 88
+      })
+      .mockResolvedValueOnce({
+        target: { kind: 'text', range: nextRange },
+        position: {
+          ...secondBodyPosition, y: 80,
+          caretAffinity: 'interior'
+        },
+        preferredX: 88
+      })
+    const harness = await renderController({
+      state: stateWithOccurrences,
+      documentTargetForVisualNavigation,
+      documentTargetForSourceOffset: vi.fn()
+    })
+
+    await act(async () => {
+      harness.controller.resolveDocumentTargetMove('down')
+      await settleCommands()
+    })
+
+    expect(harness.getState().selectedSourceRange).toEqual(state.selectedSourceRange)
+    expect(harness.getState().selectedRenderedPositions)
+      .toEqual([secondBodyPosition, outlinePosition])
+    expect(harness.getPreference()).toEqual(expect.objectContaining({
+      offset: state.selectedSourceRange!.start.offset,
+      verticalNavigation: {
+        origin: {
+          pageIndex: secondBodyPosition.pageIndex,
+          x: secondBodyPosition.x,
+          y: secondBodyPosition.y,
+          height: secondBodyPosition.height
+        },
+        preferredX: 88
+      }
+    }))
+    await act(async () => {
+      harness.controller.resolveDocumentTargetMove('down')
+      await settleCommands()
+    })
+
+    expect(documentTargetForVisualNavigation.mock.calls[1]?.[0]).toEqual(
+      expect.objectContaining({
+        offset: state.selectedSourceRange!.start.offset,
+        origin: {
+          pageIndex: secondBodyPosition.pageIndex, x: secondBodyPosition.x,
+          y: secondBodyPosition.y,
+          height: secondBodyPosition.height
+        },
+        preferredX: 88
+      })
+    )
+    expect(harness.getState().selectedSourceRange).toEqual(nextRange)
   })
 
   test('queries the exact workspace while the visible preview is still stale', async () => {
@@ -737,6 +710,7 @@ async function renderController({
           labelAttachTargetForSourceOffset: vi.fn(),
           prepareSourceEdit: vi.fn(({ replacement }) => ({ replacement })),
           validateWorkspace: vi.fn().mockResolvedValue({ valid: true }),
+          renderedPositionsForSourceOffset: vi.fn().mockResolvedValue([]),
           renderedSelectionBoxesForSourceRange: vi.fn().mockResolvedValue([])
         } as unknown as TylinaApi['documentIntelligence']}
         openDocumentPreambleForBoundaryMove={openDocumentPreambleForBoundaryMove}

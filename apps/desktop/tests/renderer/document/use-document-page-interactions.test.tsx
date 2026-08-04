@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 
-import { act, useRef } from 'react'
+import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { createWorkspaceState } from '@tylina/document-intelligence'
@@ -15,10 +15,8 @@ import {
   toggleDocumentFileInvisible,
   type EditorState
 } from '../../../src/renderer/src/editor/state'
-import {
-  useDocumentPageInteractions,
-  type DocumentPageInteractions
-} from '../../../src/renderer/src/document/page-interactions'
+import type { DocumentPageInteractions } from '../../../src/renderer/src/document/page-interactions'
+import { PageInteractionHarness } from './page-interaction-test-harness'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true
@@ -73,9 +71,11 @@ describe('Document page interactions', () => {
 
   test('keeps the current feedback when a nearest source range has no semantic point target', async () => {
     const source = 'Alpha\nOmega'
-    const state = renderState(createInitialEditorState(source))
-    const nearestRange = sourceRange(state, 0, 0)
+    const rendered = renderState(createInitialEditorState(source))
+    const selectedRange = sourceRange(rendered, 2, 2)
+    const state = applySelectedSourceRange(rendered, selectedRange)
     const stateRef = { current: state }
+    const onDocumentTargetResolved = vi.fn()
     let controller: DocumentPageInteractions | null = null
     const container = document.createElement('div')
     root = createRoot(container)
@@ -85,12 +85,14 @@ describe('Document page interactions', () => {
         <PageInteractionHarness
           stateRef={stateRef}
           documentIntelligence={{
-            resolveSourceRangeForHit: vi.fn().mockResolvedValue(nearestRange),
-            documentTargetForSourceOffset: vi.fn().mockResolvedValue(null)
+            documentTargetForHit: vi.fn().mockResolvedValue(null),
+            resolveSourceRangeForHit: vi.fn(),
+            documentTargetForSourceOffset: vi.fn()
           } as unknown as TylinaApi['documentIntelligence']}
           onController={(nextController) => {
             controller = nextController
           }}
+          onDocumentTargetResolved={onDocumentTargetResolved}
         />
       )
     })
@@ -104,7 +106,8 @@ describe('Document page interactions', () => {
     })
 
     expect(stateRef.current.documentAnchor).toBeNull()
-    expect(stateRef.current.selectedSourceRange).toBeNull()
+    expect(stateRef.current.selectedSourceRange).toEqual(selectedRange)
+    expect(onDocumentTargetResolved).not.toHaveBeenCalled()
   })
 
   test('restores the empty-document anchor after Backspace left only an internal range', async () => {
@@ -120,7 +123,8 @@ describe('Document page interactions', () => {
         <PageInteractionHarness
           stateRef={stateRef}
           documentIntelligence={{
-            resolveSourceRangeForHit: vi.fn().mockResolvedValue(null),
+            documentTargetForHit: vi.fn().mockResolvedValue(null),
+            resolveSourceRangeForHit: vi.fn(),
             documentTargetForSourceOffset: vi.fn()
           } as unknown as TylinaApi['documentIntelligence']}
           onController={(nextController) => {
@@ -160,7 +164,10 @@ describe('Document page interactions', () => {
         column: 0
       }
     }
-    const resolveSourceRangeForHit = vi.fn().mockResolvedValue(resolvedRange)
+    const documentTargetForHit = vi.fn().mockResolvedValue({
+      hitRange: resolvedRange,
+      target: { kind: 'text', range: resolvedRange }
+    })
     const stateRef = { current: firstRender }
     let controller: DocumentPageInteractions | null = null
     let readRenderedPositionPreference = (): unknown => null
@@ -172,11 +179,9 @@ describe('Document page interactions', () => {
         <PageInteractionHarness
           stateRef={stateRef}
           documentIntelligence={{
-            resolveSourceRangeForHit,
-            documentTargetForSourceOffset: vi.fn().mockResolvedValue({
-              kind: 'text',
-              range: resolvedRange
-            })
+            documentTargetForHit,
+            resolveSourceRangeForHit: vi.fn(),
+            documentTargetForSourceOffset: vi.fn()
           } as unknown as TylinaApi['documentIntelligence']}
           onController={(nextController) => {
             controller = nextController
@@ -196,7 +201,7 @@ describe('Document page interactions', () => {
       await new Promise((resolve) => window.setTimeout(resolve, 0))
     })
 
-    expect(resolveSourceRangeForHit).toHaveBeenCalledWith(
+    expect(documentTargetForHit).toHaveBeenCalledWith(
       expect.objectContaining({
         mode: 'nearest',
         workspace: expect.objectContaining({
@@ -219,7 +224,10 @@ describe('Document page interactions', () => {
   test('keeps double-click range resolution in exact-hit mode', async () => {
     const state = renderState(createInitialEditorState('alpha beta'))
     const resolvedRange = sourceRange(state, 2, 2)
-    const resolveSourceRangeForHit = vi.fn().mockResolvedValue(resolvedRange)
+    const documentTargetForHit = vi.fn().mockResolvedValue({
+      hitRange: resolvedRange,
+      target: { kind: 'text', range: resolvedRange }
+    })
     const stateRef = { current: state }
     let controller: DocumentPageInteractions | null = null
     let readRenderedPositionPreference = (): unknown => null
@@ -231,8 +239,9 @@ describe('Document page interactions', () => {
         <PageInteractionHarness
           stateRef={stateRef}
           documentIntelligence={{
-            resolveSourceRangeForHit,
-            documentTargetForSourceOffset: createTextSelectionTargetResolver(state)
+            documentTargetForHit,
+            resolveSourceRangeForHit: vi.fn(),
+            documentTargetForSourceOffset: vi.fn()
           } as unknown as TylinaApi['documentIntelligence']}
           onController={(nextController) => {
             controller = nextController
@@ -251,12 +260,12 @@ describe('Document page interactions', () => {
       await Promise.resolve()
     })
 
-    expect(resolveSourceRangeForHit).toHaveBeenCalledWith(
+    expect(documentTargetForHit).toHaveBeenCalledWith(
       expect.objectContaining({
         mode: 'exact'
       })
     )
-    expect(resolveSourceRangeForHit.mock.calls[0]?.[0]).not.toHaveProperty(
+    expect(documentTargetForHit.mock.calls[0]?.[0]).not.toHaveProperty(
       'allowedFilePaths'
     )
     expect(readRenderedPositionPreference()).toEqual({
@@ -550,6 +559,15 @@ describe('Document page interactions', () => {
     const stateRef = { current: state }
     let controller: DocumentPageInteractions | null = null
     let readRenderedPositionPreference = (): unknown => null
+    const documentTargetForHit = vi.fn().mockResolvedValue({
+      hitRange: pointRange,
+      target: {
+        kind: 'visibleStructure',
+        range: structureRange
+      }
+    })
+    const resolveSourceRangeForHit = vi.fn()
+    const documentTargetForSourceOffset = vi.fn()
     const container = document.createElement('div')
     root = createRoot(container)
 
@@ -558,11 +576,9 @@ describe('Document page interactions', () => {
         <PageInteractionHarness
           stateRef={stateRef}
           documentIntelligence={{
-            resolveSourceRangeForHit: vi.fn().mockResolvedValue(pointRange),
-            documentTargetForSourceOffset: vi.fn().mockResolvedValue({
-              kind: 'visibleStructure',
-              range: structureRange
-            })
+            documentTargetForHit,
+            resolveSourceRangeForHit,
+            documentTargetForSourceOffset
           } as unknown as TylinaApi['documentIntelligence']}
           onController={(nextController) => {
             controller = nextController
@@ -585,6 +601,12 @@ describe('Document page interactions', () => {
     expect(stateRef.current.documentStructureSelectionReturnTarget).toBeNull()
     expect(stateRef.current.documentInvisibleSourceTarget).toBeNull()
     expect(stateRef.current.documentProviderCoarseTarget).toBeNull()
+    expect(documentTargetForHit).toHaveBeenCalledWith(expect.objectContaining({
+      mode: 'nearest',
+      allowedFilePaths: [state.workspace.mainFilePath]
+    }))
+    expect(resolveSourceRangeForHit).not.toHaveBeenCalled()
+    expect(documentTargetForSourceOffset).not.toHaveBeenCalled()
     expect(readRenderedPositionPreference()).toEqual({
       workspaceRootPath: state.workspace.rootPath,
       filePath: pointRange.filePath,
@@ -609,11 +631,12 @@ describe('Document page interactions', () => {
         <PageInteractionHarness
           stateRef={stateRef}
           documentIntelligence={{
-            resolveSourceRangeForHit: vi.fn().mockResolvedValue(textRange),
-            documentTargetForSourceOffset: vi.fn().mockResolvedValue({
-              kind: 'text',
-              range: textRange
-            })
+            documentTargetForHit: vi.fn().mockResolvedValue({
+              hitRange: textRange,
+              target: { kind: 'text', range: textRange }
+            }),
+            resolveSourceRangeForHit: vi.fn(),
+            documentTargetForSourceOffset: vi.fn()
           } as unknown as TylinaApi['documentIntelligence']}
           onController={(nextController) => {
             controller = nextController
@@ -648,7 +671,6 @@ describe('Document page interactions', () => {
     const rendered = renderState(createInitialEditorStateFromWorkspace(workspace, 'entry'))
     const mainRange = fileRange(mainFilePath, 0, 0)
     const state = applySelectedSourceRange(rendered, mainRange)
-    const dependencyRange = fileRange(dependencyFilePath, 22, 22)
     const documentTargetForSourceOffset = vi.fn()
     const stateRef = { current: state }
     let controller: DocumentPageInteractions | null = null
@@ -660,7 +682,7 @@ describe('Document page interactions', () => {
         <PageInteractionHarness
           stateRef={stateRef}
           documentIntelligence={{
-            resolveSourceRangeForHit: vi.fn().mockResolvedValue(dependencyRange),
+            documentTargetForHit: vi.fn().mockResolvedValue(null),
             documentTargetForSourceOffset
           } as unknown as TylinaApi['documentIntelligence']}
           onController={(nextController) => {
@@ -706,11 +728,12 @@ describe('Document page interactions', () => {
         <PageInteractionHarness
           stateRef={stateRef}
           documentIntelligence={{
-            resolveSourceRangeForHit: vi.fn().mockResolvedValue(dependencyRange),
-            documentTargetForSourceOffset: vi.fn().mockResolvedValue({
-              kind: 'text',
-              range: dependencyRange
-            })
+            documentTargetForHit: vi.fn().mockResolvedValue({
+              hitRange: dependencyRange,
+              target: { kind: 'text', range: dependencyRange }
+            }),
+            resolveSourceRangeForHit: vi.fn(),
+            documentTargetForSourceOffset: vi.fn()
           } as unknown as TylinaApi['documentIntelligence']}
           onController={(nextController) => {
             controller = nextController
@@ -755,9 +778,7 @@ describe('Document page interactions', () => {
         <PageInteractionHarness
           stateRef={stateRef}
           documentIntelligence={{
-            resolveSourceRangeForHit: vi.fn().mockResolvedValue(
-              fileRange(templateFilePath, 4, 4)
-            ),
+            documentTargetForHit: vi.fn().mockResolvedValue(null),
             documentTargetForSourceOffset
           } as unknown as TylinaApi['documentIntelligence']}
           onController={(nextController) => {
@@ -796,10 +817,12 @@ describe('Document page interactions', () => {
       mainFilePath
     ))
     const mainRange = fileRange(mainFilePath, 2, 2)
-    const resolveSourceRangeForHit = vi.fn().mockImplementation((request) =>
-      request.mode === 'nearest' && request.allowedFilePaths?.includes(mainFilePath)
-        ? Promise.resolve(mainRange)
-        : Promise.resolve(fileRange(templateFilePath, 2, 2))
+    const documentTargetForHit = vi.fn().mockImplementation((request) =>
+      Promise.resolve(
+        request.mode === 'nearest' && request.allowedFilePaths?.includes(mainFilePath)
+          ? { hitRange: mainRange, target: { kind: 'text', range: mainRange } }
+          : null
+      )
     )
     const stateRef = { current: state }
     let controller: DocumentPageInteractions | null = null
@@ -811,11 +834,9 @@ describe('Document page interactions', () => {
         <PageInteractionHarness
           stateRef={stateRef}
           documentIntelligence={{
-            resolveSourceRangeForHit,
-            documentTargetForSourceOffset: vi.fn().mockResolvedValue({
-              kind: 'text',
-              range: mainRange
-            })
+            documentTargetForHit,
+            resolveSourceRangeForHit: vi.fn(),
+            documentTargetForSourceOffset: vi.fn()
           } as unknown as TylinaApi['documentIntelligence']}
           onController={(nextController) => {
             controller = nextController
@@ -832,7 +853,7 @@ describe('Document page interactions', () => {
       await Promise.resolve()
     })
 
-    expect(resolveSourceRangeForHit).toHaveBeenCalledWith(expect.objectContaining({
+    expect(documentTargetForHit).toHaveBeenCalledWith(expect.objectContaining({
       mode: 'nearest',
       allowedFilePaths: [mainFilePath]
     }))
@@ -863,9 +884,12 @@ describe('Document page interactions', () => {
     ))
     const templateRange = fileRange(templateFilePath, 2, 2)
     const stateRef = { current: focusedTemplate }
-    const resolveSourceRangeForHit = vi.fn()
-      .mockResolvedValueOnce(fileRange(chapterFilePath, 2, 2))
-      .mockResolvedValueOnce(templateRange)
+    const documentTargetForHit = vi.fn()
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({
+        hitRange: templateRange,
+        target: { kind: 'text', range: templateRange }
+      })
     let controller: DocumentPageInteractions | null = null
     const container = document.createElement('div')
     root = createRoot(container)
@@ -875,11 +899,9 @@ describe('Document page interactions', () => {
         <PageInteractionHarness
           stateRef={stateRef}
           documentIntelligence={{
-            resolveSourceRangeForHit,
-            documentTargetForSourceOffset: vi.fn().mockResolvedValue({
-              kind: 'text',
-              range: templateRange
-            })
+            documentTargetForHit,
+            resolveSourceRangeForHit: vi.fn(),
+            documentTargetForSourceOffset: vi.fn()
           } as unknown as TylinaApi['documentIntelligence']}
           onController={(nextController) => {
             controller = nextController
@@ -902,28 +924,6 @@ describe('Document page interactions', () => {
     expect(stateRef.current.selectedSourceRange).toEqual(templateRange)
   })
 })
-
-function PageInteractionHarness({
-  stateRef,
-  documentIntelligence,
-  onController
-}: {
-  stateRef: { current: EditorState }
-  documentIntelligence: TylinaApi['documentIntelligence']
-  onController(controller: DocumentPageInteractions): void
-}): null {
-  const sourceLensDraftRef = useRef(null)
-  const controller = useDocumentPageInteractions({
-    documentIntelligence,
-    editorStateRef: stateRef,
-    setEditorState(update) {
-      stateRef.current = typeof update === 'function' ? update(stateRef.current) : update
-    },
-    sourceLensDraftRef
-  })
-  onController(controller)
-  return null
-}
 
 function renderState(state: EditorState): EditorState {
   return applyRenderedSvgPages(state, [

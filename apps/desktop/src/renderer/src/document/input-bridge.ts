@@ -14,6 +14,10 @@ export interface DocumentInputBridgeRenderedPage {
     width: number
     height: number
   }
+  pageOffset?: {
+    x: number
+    y: number
+  } | null
 }
 
 export interface DocumentInputBridgePlacement {
@@ -202,6 +206,43 @@ export function createDocumentInputBridgePlacement({
   })
 
   return style ? { pageIndex: selectedRenderedPosition.pageIndex, style } : null
+}
+
+export function createDocumentInputBridgeStackStyle({
+  placement,
+  svgPages,
+  documentSize,
+  slidesMode
+}: {
+  placement: DocumentInputBridgePlacement
+  svgPages: readonly DocumentInputBridgeRenderedPage[]
+  documentSize: { width: number; height: number }
+  slidesMode: boolean
+}): DocumentInputBridgePlacement['style'] | undefined {
+  if (slidesMode) return { ...placement.style }
+
+  const page = svgPages.find(
+    (candidate) => candidate.pageIndex === placement.pageIndex
+  )
+  if (!page || documentSize.width <= 0 || documentSize.height <= 0) {
+    return undefined
+  }
+
+  const pageOffset = page.pageOffset ?? { x: 0, y: 0 }
+  const pageLeft = percentageValue(placement.style.left) * page.pageSize.width
+  const pageTop = percentageValue(placement.style.top) * page.pageSize.height
+  const caretHeight = percentageValue(placement.style.height) * page.pageSize.height
+
+  return {
+    left: `${((pageOffset.x + pageLeft) / documentSize.width) * 100}%`,
+    top: `${((pageOffset.y + pageTop) / documentSize.height) * 100}%`,
+    height: `${(caretHeight / documentSize.height) * 100}%`
+  }
+}
+
+function percentageValue(value: string): number {
+  const numeric = Number.parseFloat(value)
+  return Number.isFinite(numeric) ? numeric / 100 : 0
 }
 
 function stripStaleCompositionCommitPrefix({

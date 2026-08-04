@@ -253,6 +253,7 @@ describe('Document preview pointer ownership', () => {
   test('routes Cmd/Ctrl-click to link following without starting caret interaction', async () => {
     const onPageFollowLink = vi.fn().mockResolvedValue(null)
     const resolveSourceRangeForHit = vi.fn()
+    const documentTargetForHit = vi.fn()
     const documentTargetForSourceOffset = vi.fn()
     container = document.createElement('div')
     document.body.append(container)
@@ -263,6 +264,7 @@ describe('Document preview pointer ownership', () => {
         <SelectionLensButtonHarness
           documentIntelligence={{
             resolveSourceRangeForHit,
+            documentTargetForHit,
             documentTargetForSourceOffset
           } as unknown as TylinaApi['documentIntelligence']}
           onOpenSourceLens={() => undefined}
@@ -299,12 +301,14 @@ describe('Document preview pointer ownership', () => {
 
     expect(onPageFollowLink).toHaveBeenCalledOnce()
     expect(resolveSourceRangeForHit).not.toHaveBeenCalled()
+    expect(documentTargetForHit).not.toHaveBeenCalled()
     expect(documentTargetForSourceOffset).not.toHaveBeenCalled()
   })
 
   test('opens the selection lens without routing the button pointer up back into the page', async () => {
     const onOpenSourceLens = vi.fn()
     const resolveSourceRangeForHit = vi.fn()
+    const documentTargetForHit = vi.fn()
     const documentTargetForSourceOffset = vi.fn()
     container = document.createElement('div')
     document.body.append(container)
@@ -315,6 +319,7 @@ describe('Document preview pointer ownership', () => {
         <SelectionLensButtonHarness
           documentIntelligence={{
             resolveSourceRangeForHit,
+            documentTargetForHit,
             documentTargetForSourceOffset
           } as unknown as TylinaApi['documentIntelligence']}
           onOpenSourceLens={onOpenSourceLens}
@@ -352,6 +357,7 @@ describe('Document preview pointer ownership', () => {
 
     expect(onOpenSourceLens).toHaveBeenCalledTimes(1)
     expect(resolveSourceRangeForHit).not.toHaveBeenCalled()
+    expect(documentTargetForHit).not.toHaveBeenCalled()
     expect(documentTargetForSourceOffset).not.toHaveBeenCalled()
   })
 

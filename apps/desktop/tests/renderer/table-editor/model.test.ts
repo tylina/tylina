@@ -26,7 +26,8 @@ describe('Table editor model', () => {
         ['Alpha', '1'],
         ['Beta', '2']
       ]),
-      columnTrackOrigins: [0, 1]
+      columnTrackOrigins: [0, 1],
+      cellSourceOrigins: [[0, 1], [2, 3], [4, 5]]
     }
     const withRow = insertTableRow(initial, 2)
     const withColumn = insertTableColumn(withRow, 1)
@@ -44,6 +45,12 @@ describe('Table editor model', () => {
       ['Beta', '', '2']
     ])
     expect(withColumn.columnTrackOrigins).toEqual([0, null, 1])
+    expect(withColumn.cellSourceOrigins).toEqual([
+      [0, null, 1],
+      [2, null, 3],
+      [null, null, null],
+      [4, null, 5]
+    ])
     expect(removeTableRow(removeTableColumn(withColumn, 1), 2)).toEqual(initial)
   })
 
@@ -169,7 +176,10 @@ describe('Table editor model', () => {
   })
 
   test('merges and splits a rectangular selection without hiding cell content', () => {
-    const initial = table([['A', 'B'], ['C', 'D']])
+    const initial = {
+      ...table([['A', 'B'], ['C', 'D']]),
+      cellSourceOrigins: [[0, 1], [2, 3]]
+    }
     initial.headerRows = 0
     const range = createTableCellRange(
       initial,
@@ -185,8 +195,29 @@ describe('Table editor model', () => {
       rowspan: 2,
       colspan: 2
     }])
-    expect(merged.rows).toEqual([['A\nB\nC\nD', ''], ['', '']])
+    expect(merged.rows).toEqual([['A \\\nB \\\nC \\\nD', ''], ['', '']])
+    expect(merged.cellSourceOrigins).toEqual([[null, null], [null, null]])
     expect(splitTableCell(merged, 1, 1)).toEqual({ ...merged, spans: [] })
+  })
+
+  test('merges script and math cells through explicit Typst content mode transitions', () => {
+    const initial: TableEditorModel = {
+      ...table([['qty(1, "kV")', 'qty(3, "kV")', '$x + y$']]),
+      cellModes: [['script', 'script', 'math']],
+      headerRows: 0
+    }
+    const range = createTableCellRange(
+      initial,
+      { row: 0, column: 0 },
+      { row: 0, column: 2 }
+    )
+
+    const merged = mergeTableCells(initial, range)
+
+    expect(merged.rows[0][0]).toBe(
+      '#(qty(1, "kV")) \\\n#(qty(3, "kV")) \\\n$x + y$'
+    )
+    expect(merged.cellModes).toEqual([['markup', 'markup', 'markup']])
   })
 
   test('rebases merged cells across structure edits and unmerges before rectangle paste', () => {

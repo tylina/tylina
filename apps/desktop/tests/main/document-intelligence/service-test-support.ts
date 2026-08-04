@@ -153,6 +153,10 @@ export function createDocumentIntelligenceServiceMock({
       range
     })),
     resolveSourceRangeForHit: vi.fn(async () => range),
+    documentTargetForHit: vi.fn(async () => ({
+      hitRange: range,
+      target: { kind: 'text' as const, range }
+    })),
     documentLinkTargetForHit: vi.fn(async () => null),
     renderedPositionsForSourceOffset: vi.fn(),
     renderedSelectionBoxesForSourceRange: vi.fn(async () => [

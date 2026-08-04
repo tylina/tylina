@@ -7,7 +7,7 @@ import {
   type KeyboardEvent,
   type MouseEvent
 } from 'react'
-import type { TableEditorModel } from '@tylina/document-intelligence'
+import type { TableCellContentMode, TableEditorModel } from '@tylina/document-intelligence'
 import IconArrowDown from '@tabler/icons-react/dist/esm/icons/IconArrowDown.mjs'
 import IconArrowLeft from '@tabler/icons-react/dist/esm/icons/IconArrowLeft.mjs'
 import IconArrowMerge from '@tabler/icons-react/dist/esm/icons/IconArrowMerge.mjs'
@@ -28,6 +28,7 @@ import {
   findTableCellSpan,
   isTableCellInRange,
   serializeTableCells,
+  tableCellContentMode,
   type TableCellPosition,
   type TableCellRange,
   type TableFillDirection
@@ -52,6 +53,7 @@ export function TableSpreadsheetGrid({
   headerEditable,
   closeDisabled,
   onCellChange,
+  onCellModeChange,
   onAddRow,
   onRemoveRow,
   onAddColumn,
@@ -70,6 +72,7 @@ export function TableSpreadsheetGrid({
   headerEditable: boolean
   closeDisabled: boolean
   onCellChange(row: number, column: number, value: string): void
+  onCellModeChange(row: number, column: number, mode: TableCellContentMode): void
   onAddRow(index?: number): void
   onRemoveRow(index?: number): void
   onAddColumn(index?: number): void
@@ -461,6 +464,21 @@ export function TableSpreadsheetGrid({
 
       <div className="tableEditorCellEditor">
         <span className="tableEditorSelectionCoordinate">{activeCoordinate}</span>
+        <select
+          className="tableEditorCellMode"
+          value={tableCellContentMode(model, activeRow, activeColumn)}
+          aria-label={t('tableEditor.cellMode')}
+          disabled={!editable}
+          onChange={(event) => onCellModeChange(
+            activeRow,
+            activeColumn,
+            event.currentTarget.value as TableCellContentMode
+          )}
+        >
+          <option value="markup">{t('tableEditor.cellMode.markup')}</option>
+          <option value="script">{t('tableEditor.cellMode.script')}</option>
+          <option value="math">{t('tableEditor.cellMode.math')}</option>
+        </select>
         <textarea
           rows={1}
           value={model.rows[activeRow][activeColumn]}
@@ -598,6 +616,7 @@ export function TableSpreadsheetGrid({
                 })}
                 data-header={rowIndex < model.headerRows ? 'true' : undefined}
                 data-merged={span ? 'true' : undefined}
+                data-content-mode={tableCellContentMode(model, rowIndex, columnIndex)}
                 data-selected={isTableCellInRange(
                   selectionRange,
                   rowIndex,

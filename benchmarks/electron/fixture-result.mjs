@@ -369,11 +369,19 @@ export function createFixtureResult({
 }
 
 export function createInteractionObservationMetrics({
+  initialDocumentPoint,
   generatedSemantic,
   documentCopy,
   customTable
 }) {
   return {
+    ...(initialDocumentPoint
+      ? {
+          initialDocumentPointFeedback: createDurationSummary([
+            initialDocumentPoint.feedbackMs
+          ])
+        }
+      : {}),
     ...(generatedSemantic?.length > 0
       ? {
           generatedSemanticInteractions: createValueSummary(

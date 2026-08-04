@@ -164,6 +164,25 @@
     "mappingKind": "unique"
   },
   {
+    "id": "jacow-table",
+    "name": "JACoW package table",
+    "path": "apps/desktop/tests/fixtures/performance/jacow-table.typ",
+    "editMarker": "JACoW table edit target",
+    "customTableCellMarker": "2.5",
+    "customTableCellReplacement": "2.75",
+    "customTableExpandedColumnsMarker": "jacow-table(\"lccrl\"",
+    "customTableReplacementStartMarker": "jacow-table(\"lcrl\"",
+    "customTableReplacementEndMarker": ",\n  caption: [JACoW source-preserving table interaction]",
+    "customTableCaptionEditable": false,
+    "customTablePreservedMarkers": [
+      "qty(70, \"cm\")",
+      "qty(3, \"dm\")",
+      "qty(1.5, \"m\")"
+    ],
+    "minimumPages": 1,
+    "mappingKind": "package-generated-content"
+  },
+  {
     "id": "fletcher",
     "name": "Fletcher diagram document",
     "path": "apps/desktop/tests/fixtures/performance/fletcher.typ",

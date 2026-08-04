@@ -8,7 +8,6 @@ import type {
 
 import type { TylinaApi } from '../../../shared/document-intelligence'
 import {
-  applyDocumentDeletionBoundaryAnchor,
   applyDocumentDeletionTargetResolution,
   canApplyDocumentEditTargetResolution,
   createCompileErrorSummary,
@@ -16,6 +15,7 @@ import {
   createDocumentDeletionTargetProbeRange,
   createDocumentTargetMoveWorkspace,
   createEditorCompileRequestKey,
+  createSourceRangeForSelection,
   createSourceSelectionForRange,
   markEditorCompileFailed,
   type DocumentDeletionDirection,
@@ -37,10 +37,15 @@ import {
 import {
   measureDocumentInteractionPromise
 } from './document-interaction-performance'
+import { resolveDocumentTargetAnchorBoxes } from './document-target-anchor-resolution'
 
 type DocumentDeletionResolutionProvider = Pick<
   TylinaApi['documentIntelligence'],
-  'documentTargetForSourceOffset' | 'prepareSourceEdit' | 'validateWorkspace'
+  | 'documentTargetForSourceOffset'
+  | 'prepareSourceEdit'
+  | 'renderedPositionsForSourceOffset'
+  | 'renderedSelectionBoxesForSourceRange'
+  | 'validateWorkspace'
 >
 
 type DocumentDeletionCandidateEdit = DocumentSourceDeletionEdit & {
@@ -50,6 +55,7 @@ type DocumentDeletionCandidateEdit = DocumentSourceDeletionEdit & {
 export function createDocumentDeletionResolver({
   documentIntelligence,
   editorStateRef,
+  presentedDocumentFeedbackRef,
   sourceCommands,
   hasSourceLens,
   openSourceLensDraft,
@@ -60,6 +66,10 @@ export function createDocumentDeletionResolver({
 }: {
   documentIntelligence: DocumentDeletionResolutionProvider | undefined
   editorStateRef: MutableRefObject<EditorState>
+  presentedDocumentFeedbackRef?: MutableRefObject<{
+    positions: EditorState['selectedRenderedPositions']
+    selectionBoxes: EditorState['selectedRenderedSelectionBoxes']
+  }>
   sourceCommands: DocumentSourceCommands
   hasSourceLens(): boolean
   openSourceLensDraft(triggerDraft: SourceLensDraft): void
@@ -94,12 +104,6 @@ export function createDocumentDeletionResolver({
     const sourceState = editorStateRef.current
     const deletionEdit = createDeletionEditForState(sourceState, direction, granularity)
     if (!deletionEdit) {
-      const boundaryState = applyDocumentDeletionBoundaryAnchor(sourceState, direction)
-      if (boundaryState) {
-        updateEditorStateSynchronously((currentState) =>
-          applyDocumentDeletionBoundaryAnchor(currentState, direction) ?? currentState
-        )
-      }
       onSettled()
       return
     }
@@ -251,6 +255,23 @@ export function createDocumentDeletionResolver({
           })
         }
 
+        const anchorBoxes = await resolveDocumentTargetAnchorBoxes({
+          provider: documentIntelligence,
+          workspace,
+          state: currentState,
+          target,
+          returnRange: previousRange,
+          presentedFeedback: presentedDocumentFeedbackRef?.current
+        })
+        if (!canApplyDocumentEditTargetResolution(editorStateRef.current, {
+          requestKey,
+          workspace,
+          previousRange
+        })) {
+          cancelPendingDocumentCommands('dependency-failed')
+          return
+        }
+
         updateEditorStateSynchronously((currentState) => {
           if (!canApplyDocumentEditTargetResolution(currentState, {
             requestKey,
@@ -264,7 +285,8 @@ export function createDocumentDeletionResolver({
             currentState,
             direction,
             target,
-            granularity
+            granularity,
+            anchorBoxes
           )
         })
       })
@@ -338,6 +360,15 @@ export function createDocumentDeletionResolver({
       return
     }
 
+    const safeFallback = await prepareAndApplySafeDocumentDeletion({
+      edit,
+      workspace,
+      expectedSource,
+      selectedRange,
+      requestKey
+    })
+    if (safeFallback !== 'unavailable') return
+
     const draft = createDocumentDeletionFailureLensDraft({
       state: sourceState,
       edit
@@ -348,6 +379,129 @@ export function createDocumentDeletionResolver({
     }
     cancelPendingDocumentCommands('source-lens')
     openSourceLensDraft(draft)
+  }
+
+  async function prepareAndApplySafeDocumentDeletion({
+    edit,
+    workspace,
+    expectedSource,
+    selectedRange,
+    requestKey
+  }: {
+    edit: DocumentDeletionCandidateEdit
+    workspace: ReturnType<typeof createDocumentTargetMoveWorkspace>
+    expectedSource: string
+    selectedRange: NonNullable<EditorState['selectedSourceRange']>
+    requestKey: string
+  }): Promise<'applied' | 'unavailable' | 'stale'> {
+    if (!documentIntelligence) return 'unavailable'
+    const requestedRange = createSourceRangeForSelection({
+      source: expectedSource,
+      mainFilePath: selectedRange.filePath,
+      selection: { start: edit.start, end: edit.end }
+    })
+    const expectedSelection = createSourceSelectionForRange({
+      source: expectedSource,
+      mainFilePath: selectedRange.filePath,
+      selectedSourceRange: selectedRange
+    })
+    if (!requestedRange || !expectedSelection) return 'unavailable'
+
+    const plan = await measureDocumentInteractionPromise(
+      window.__tylinaDocumentInteractionPerformanceObserver,
+      'deletion-edit-plan-query',
+      () => documentIntelligence.prepareSourceEdit({
+        workspace,
+        filePath: selectedRange.filePath,
+        startOffset: edit.start,
+        endOffset: edit.end,
+        replacement: edit.replacement ?? ''
+      })
+    ).catch((error) => {
+      reportDocumentDeletionProviderError({
+        error,
+        requestKey,
+        workspace,
+        previousRange: selectedRange
+      })
+      return null
+    })
+    if (!plan) return 'stale'
+    if (
+      cancelDocumentCommandForSourceLens() ||
+      !canApplyDocumentEditTargetResolution(editorStateRef.current, {
+        requestKey,
+        workspace,
+        previousRange: selectedRange
+      })
+    ) {
+      cancelPendingDocumentCommands('dependency-failed')
+      return 'stale'
+    }
+
+    const commandPlan = createSourceCommandPlanForPreparedDeletion({
+      source: expectedSource,
+      requestedRange,
+      plan
+    })
+    const [plannedEdit] = commandPlan?.edits ?? []
+    if (
+      !commandPlan ||
+      !plannedEdit ||
+      commandPlan.edits.length !== 1 ||
+      (
+        plannedEdit.startOffset === edit.start &&
+        plannedEdit.endOffset === edit.end &&
+        plannedEdit.replacement === (edit.replacement ?? '')
+      )
+    ) {
+      return 'unavailable'
+    }
+
+    const candidate = createDocumentSourceEditCandidate({
+      workspace,
+      filePath: selectedRange.filePath,
+      expectedSource,
+      startOffset: plannedEdit.startOffset,
+      endOffset: plannedEdit.endOffset,
+      replacement: plannedEdit.replacement
+    })
+    if (!candidate) return 'unavailable'
+    const validation = await measureDocumentInteractionPromise(
+      window.__tylinaDocumentInteractionPerformanceObserver,
+      'deletion-safety-query',
+      () => documentIntelligence.validateWorkspace({
+        workspace: candidate.workspace
+      })
+    ).catch((error) => {
+      reportDocumentDeletionProviderError({
+        error,
+        requestKey,
+        workspace,
+        previousRange: selectedRange
+      })
+      return null
+    })
+    if (!validation) return 'stale'
+    if (
+      cancelDocumentCommandForSourceLens() ||
+      !canApplyDocumentEditTargetResolution(editorStateRef.current, {
+        requestKey,
+        workspace,
+        previousRange: selectedRange
+      })
+    ) {
+      cancelPendingDocumentCommands('dependency-failed')
+      return 'stale'
+    }
+    if (!validation.valid) return 'unavailable'
+
+    sourceCommands.applySourceCommandPlan({
+      expectedSource,
+      expectedSelection,
+      plan: commandPlan
+    })
+    return 'applied'
   }
 
   function reportDocumentDeletionProviderError({

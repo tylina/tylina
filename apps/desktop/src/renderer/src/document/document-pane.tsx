@@ -13,6 +13,7 @@ import type { SourceLensLanguageContext } from '../source-lens/language-context'
 import type { SourceLensDraft, SourceLensHistoryRequest } from '../source-lens/model'
 import type { EditorCompileQueueRequest } from '../compile/flow'
 import {
+  createDocumentTargetAnchorCaretPositions,
   shouldRetainDocumentInputBridgePlacement,
   type DocumentArrowDirection,
   type DocumentWhitespaceHint,
@@ -262,6 +263,13 @@ export function DocumentPane({
   onDismissDocumentCopy
 }: DocumentPaneProps): JSX.Element {
   const isSourceMirrorActive = state.activeEditingSurface === 'source'
+  const documentTargetCaretPositions = createDocumentTargetAnchorCaretPositions(state)
+  const selectedDocumentCaretPositions = documentTargetCaretPositions.length > 0
+    ? documentTargetCaretPositions
+    : state.selectedRenderedPositions
+  const presentedDocumentCaretFeedback = documentTargetCaretPositions.length > 0
+    ? documentTargetCaretPositions
+    : presentedDocumentCaretPositions
   const renderedFeedbackRevealKey = isSourceMirrorActive
     ? sourceMirrorRevealKey
     : createDocumentFeedbackRevealKey({
@@ -279,8 +287,13 @@ export function DocumentPane({
         sourceRevision: state.workspace.sourceRevision,
         renderGeneration: state.workspace.renderGeneration
       })
+  const previewSessionKey = [
+    state.workspace.rootPath,
+    state.workspace.mainFilePath
+  ].join('\u001f')
   return (
     <PreviewPane
+      key={previewSessionKey}
       svgPages={state.preview.svgPages}
       slidesModeController={slidesWorkspace.navigation}
       slidesWorkspace={slidesWorkspace}
@@ -295,12 +308,12 @@ export function DocumentPane({
       documentFindPanel={<DocumentFindPanel controller={documentFind} />}
       documentFindOverlayBoxes={documentFind.overlayBoxes}
       selectedRenderedPositions={
-        isSourceMirrorActive ? sourceMirrorFeedback.positions : state.selectedRenderedPositions
+        isSourceMirrorActive ? sourceMirrorFeedback.positions : selectedDocumentCaretPositions
       }
       presentedRenderedPositions={
         isSourceMirrorActive
           ? sourceMirrorFeedback.positions
-          : presentedDocumentCaretPositions
+          : presentedDocumentCaretFeedback
       }
       selectedRenderedSelectionBoxes={
         isSourceMirrorActive
@@ -414,7 +427,7 @@ export function DocumentPane({
   )
 }
 
-function createDocumentFeedbackRevealKey({
+export function createDocumentFeedbackRevealKey({
   state,
   sourceLensDraft,
   documentFind,
@@ -450,12 +463,16 @@ function createDocumentFeedbackRevealKey({
 
   const range = state.selectedSourceRange
   if (!range) return null
+  const recovery = state.documentAnchorPageCountRecovery
   return JSON.stringify([
     'document',
     state.workspace.rootPath,
     range.filePath,
     range.start.offset,
     range.end.offset,
+    recovery?.direction ?? null,
+    recovery?.skippedRange.start.offset ?? null,
+    recovery?.skippedRange.end.offset ?? null,
     documentFocusRequest
   ])
 }

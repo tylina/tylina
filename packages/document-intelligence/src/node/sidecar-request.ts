@@ -224,6 +224,12 @@ export type SidecarQuery =
       mode?: 'exact' | 'nearest'
       allowedFilePaths?: string[]
     }
+  | {
+      kind: 'documentTargetForHit'
+      hit: RenderedHit
+      mode?: 'exact' | 'nearest'
+      allowedFilePaths?: string[]
+    }
   | { kind: 'documentLinkTargetForHit'; hit: RenderedHit }
   | {
       kind: 'inspectLink'

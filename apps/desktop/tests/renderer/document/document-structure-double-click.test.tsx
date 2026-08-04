@@ -150,7 +150,7 @@ describe('Document structure double click', () => {
     expect(stateRef.current.selectedSourceRange).toEqual(selectedRange)
     expect(stateRef.current.selectedRenderedSelectionBoxes).toEqual(selectionBoxes)
     expect(requestActivation).toHaveBeenCalledWith(selectedRange)
-    expect(documentIntelligence.resolveSourceRangeForHit).toHaveBeenCalledTimes(2)
+    expect(documentIntelligence.documentTargetForHit).toHaveBeenCalledTimes(2)
   })
 
   test('does not reuse a selection from an expired pointer sequence', async () => {
@@ -239,20 +239,27 @@ describe('Document structure double click', () => {
     const structureRange = sourceRange(state, 0, '#rect[Text]'.length)
     const stateRef = { current: state }
     const requestActivation = vi.fn()
-    let resolveFirstHit!: (range: SourceRange) => void
-    const resolveSourceRangeForHit = vi.fn()
-      .mockImplementationOnce(() => new Promise<SourceRange>((resolve) => {
+    let resolveFirstHit!: (result: {
+      hitRange: SourceRange
+      target: DocumentTarget
+    }) => void
+    const pointTarget = {
+      hitRange,
+      target: { kind: 'visibleStructure' as const, range: structureRange }
+    }
+    const documentTargetForHit = vi.fn()
+      .mockImplementationOnce(() => new Promise<{
+        hitRange: SourceRange
+        target: DocumentTarget
+      }>((resolve) => {
         resolveFirstHit = resolve
       }))
-      .mockResolvedValueOnce(hitRange)
-    const documentTargetForSourceOffset = vi.fn().mockResolvedValue({
-      kind: 'visibleStructure',
-      range: structureRange
-    })
+      .mockResolvedValueOnce(pointTarget)
+    const documentTargetForSourceOffset = vi.fn()
     const controller = await renderController({
       stateRef,
       documentIntelligence: {
-        resolveSourceRangeForHit,
+        documentTargetForHit,
         documentTargetForSourceOffset
       } as unknown as TylinaApi['documentIntelligence'],
       requestActivation
@@ -273,13 +280,14 @@ describe('Document structure double click', () => {
     expect(stateRef.current.selectedSourceRange).toEqual(structureRange)
 
     await act(async () => {
-      resolveFirstHit(hitRange)
+      resolveFirstHit(pointTarget)
       await Promise.resolve()
       await Promise.resolve()
     })
 
     expect(stateRef.current.selectedSourceRange).toEqual(structureRange)
-    expect(documentTargetForSourceOffset).toHaveBeenCalledTimes(1)
+    expect(documentTargetForHit).toHaveBeenCalledTimes(2)
+    expect(documentTargetForSourceOffset).not.toHaveBeenCalled()
     expect(requestActivation).toHaveBeenCalledTimes(1)
     expect(requestActivation).toHaveBeenCalledWith(structureRange)
   })
@@ -291,7 +299,7 @@ describe('Document structure double click', () => {
     const controller = await renderController({
       stateRef,
       documentIntelligence: {
-        resolveSourceRangeForHit: vi.fn().mockRejectedValue(new Error('mapping failed')),
+        documentTargetForHit: vi.fn().mockRejectedValue(new Error('mapping failed')),
         documentTargetForSourceOffset: vi.fn()
       } as unknown as TylinaApi['documentIntelligence'],
       requestActivation
@@ -375,8 +383,10 @@ function provider({
   target: DocumentTarget | null
 }): TylinaApi['documentIntelligence'] {
   return {
-    resolveSourceRangeForHit: vi.fn().mockResolvedValue(range),
-    documentTargetForSourceOffset: vi.fn().mockResolvedValue(target)
+    documentTargetForHit: vi.fn().mockResolvedValue(
+      target ? { hitRange: range, target } : null
+    ),
+    documentTargetForSourceOffset: vi.fn()
   } as unknown as TylinaApi['documentIntelligence']
 }
 

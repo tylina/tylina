@@ -6,11 +6,12 @@ import type { TylinaApi, RenderedSelectionBox } from '../../../shared/document-i
 import type { DocumentBlockControlMode } from '../../../shared/editor-settings'
 import {
   canDocumentInteractWithSourceRange,
-  createRenderedHitForPagePoint,
+  createEditorCompileRequestKey,
   createWorkspaceProviderInput,
   type EditorState
 } from '../editor/state'
 import type { PreviewPagePoint } from './preview-pane'
+import { resolveDocumentPointTarget } from './document-point-target-resolution'
 
 const HOVER_DWELL_MS = 500
 
@@ -27,7 +28,7 @@ export type DocumentSelectionInspectionSuspension = 'drag' | 'inline-edit'
 
 type ContextApi = Pick<
   TylinaApi['documentIntelligence'],
-  | 'resolveSourceRangeForHit'
+  | 'documentTargetForHit'
   | 'inspectDocumentContext'
   | 'renderedSelectionBoxesForSourceRange'
 >
@@ -83,14 +84,22 @@ export function useDocumentContextChrome({
       return
     }
     const workspace = createWorkspaceProviderInput(snapshot.workspace)
+    const compileRequestKey = createEditorCompileRequestKey(snapshot)
     try {
-      const triggerRange = await api.resolveSourceRangeForHit({
-        workspace,
-        hit: createRenderedHitForPagePoint(snapshot, hit)
+      const resolution = await resolveDocumentPointTarget({
+        provider: api,
+        state: snapshot,
+        point: hit,
+        mode: 'exact',
+        shouldContinue: () =>
+          hoverRequestIdRef.current === requestId &&
+          createEditorCompileRequestKey(stateRef.current) === compileRequestKey
       })
+      if (!resolution || resolution.blocked) return
+      const triggerRange = resolution.target.range
       if (
-        !triggerRange ||
-        !canDocumentInteractWithSourceRange(snapshot, triggerRange) ||
+        resolution.target.kind === 'invisibleSource' ||
+        resolution.target.kind === 'providerCoarse' ||
         hoverRequestIdRef.current !== requestId
       ) return
       const retainedTarget = hoverTargetRef.current
@@ -116,6 +125,7 @@ export function useDocumentContextChrome({
         hoverRequestIdRef.current !== requestId ||
         current.workspace.sourceRevision !== workspace.sourceRevision ||
         current.workspace.renderGeneration !== workspace.renderGeneration ||
+        createEditorCompileRequestKey(current) !== compileRequestKey ||
         !isDocumentContextAvailable(current) ||
         !canDocumentInteractWithSourceRange(current, context.range) ||
         boxes.length === 0

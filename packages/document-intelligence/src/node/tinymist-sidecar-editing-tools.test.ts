@@ -8,6 +8,117 @@ const repoRootPath = fileURLToPath(new URL('../../../../', import.meta.url))
 const mainFilePath = '/workspace/main.typ'
 
 describe('Tinymist sidecar editing tools', () => {
+  test('inspects a package-defined JACoW table through compiled semantics', async () => {
+    const source = `#import "@preview/accelerated-jacow:0.14.1": jacow-table
+#import "@preview/unify:0.8.1": qty
+
+#figure(
+  jacow-table("lcrl",
+    [No.], [$x$ / mm], [$y$], [Note],
+    [1], [0.32], qty(70, "cm"), [Small],
+    [2], [2.5], qty(3, "dm"), [Medium],
+    [3], [18], qty(1.5, "m"), [*Large*],
+  ),
+  caption: [Dimensions],
+) <table:xydata>
+`
+    const tableOffset = source.indexOf('jacow-table("')
+    const selectedCellOffset = source.indexOf('[2.5]') + 1
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: { [mainFilePath]: source }
+    })
+    const client = createTinymistSidecarClient({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const inspection = await client.inspectTable({
+        workspace,
+        filePath: mainFilePath,
+        startOffset: selectedCellOffset,
+        endOffset: selectedCellOffset + 3
+      })
+      expect(inspection).toMatchObject({
+        existing: true,
+        editable: true,
+        model: {
+          columns: 4,
+          rows: [
+            ['No.', '$x$ / mm', '$y$', 'Note'],
+            ['1', '0.32', 'qty(70, "cm")', 'Small'],
+            ['2', '2.5', 'qty(3, "dm")', 'Medium'],
+            ['3', '18', 'qty(1.5, "m")', '*Large*']
+          ]
+        }
+      })
+      expect(inspection.range?.start.offset).toBe(tableOffset)
+      expect(inspection.structureEditable).toBe(true)
+      expect(inspection.model.columnTrackOrigins).toEqual([0, 1, 2, 3])
+
+      const editedRows = inspection.model.rows.map((row) => [...row])
+      editedRows[0]![0] = 'No. / $x$ / mm'
+      editedRows[0]![1] = ''
+      editedRows[3]![3] = '*Larger*'
+      for (const row of editedRows) row.push('')
+      editedRows.push(['4', '24', 'qty(2, "m")', 'Extra large', ''])
+      const editedCellOrigins = inspection.model.cellSourceOrigins?.map((row) => [
+        ...row,
+        null
+      ]) ?? []
+      const editedCellModes = inspection.model.cellModes?.map((row) => [
+        ...row,
+        'markup' as const
+      ]) ?? []
+      editedCellOrigins[0]![0] = null
+      editedCellOrigins[0]![1] = null
+      editedCellOrigins[3]![3] = null
+      editedCellOrigins.push([null, null, null, null, null])
+      editedCellModes[0]![0] = 'markup'
+      editedCellModes[0]![1] = 'markup'
+      editedCellModes[3]![3] = 'markup'
+      editedCellModes.push(['markup', 'markup', 'script', 'markup', 'markup'])
+      const plan = await client.prepareTableEdit({
+        workspace,
+        filePath: mainFilePath,
+        startOffset: selectedCellOffset,
+        endOffset: selectedCellOffset + 3,
+        model: {
+          ...inspection.model,
+          columns: 5,
+          columnTrackOrigins: [0, 1, 2, 3, null],
+          cellSourceOrigins: editedCellOrigins,
+          cellModes: editedCellModes,
+          rows: editedRows,
+          spans: [{ row: 0, column: 0, rowspan: 1, colspan: 2 }]
+        }
+      })
+      expect(plan.replacement).toContain('jacow-table("lcrll"')
+      expect(plan.replacement).toContain(
+        'table.cell(colspan: 2)[No. / $x$ / mm]'
+      )
+      expect(plan.replacement).toContain('[*Larger*]')
+      expect(plan.replacement).toContain('[Extra large]')
+      expect(plan.replacement).not.toContain('#table(')
+      const editedSource =
+        source.slice(0, plan.replaceStartOffset ?? source.length) +
+        plan.replacement +
+        source.slice(plan.replaceEndOffset ?? source.length)
+      const editedWorkspace = createWorkspaceState({
+        rootPath: '/workspace',
+        mainFilePath,
+        files: { [mainFilePath]: editedSource }
+      })
+      expect(await client.compileToSvgPages({ workspace: editedWorkspace }))
+        .not.toHaveLength(0)
+    } finally {
+      client.dispose()
+    }
+  }, 60_000)
+
   test('inspects and rewrites a compiled link through stable source ranges', async () => {
     const source = '😀\n#link("https://example.com")[\\ github.com\\/aburousan\\/hilbert\\-editor]\n'
     const linkOffset = source.indexOf('#link')
@@ -294,7 +405,15 @@ describe('Tinymist sidecar editing tools', () => {
             ['*阶段*', '*状态*', '负责人', '备注'],
             ['内容编写', '已完成', '甲', '校对']
           ],
-          columnTrackOrigins: [0, 1, null, null]
+          columnTrackOrigins: [0, 1, null, null],
+          cellModes: [
+            ['markup', 'markup', 'markup', 'markup'],
+            ['markup', 'markup', 'markup', 'markup']
+          ],
+          cellSourceOrigins: [
+            [0, 1, null, null],
+            [2, 3, null, null]
+          ]
         }
       })
       expect(expandedPlan.replacement).toContain(
@@ -341,6 +460,14 @@ describe('Tinymist sidecar editing tools', () => {
           ...wrappedInspection.model,
           columns: 3,
           columnTrackOrigins: [0, 1, null],
+          cellModes: [
+            ['markup', 'markup', 'markup'],
+            ['markup', 'markup', 'markup']
+          ],
+          cellSourceOrigins: [
+            [0, 1, null],
+            [2, 3, null]
+          ],
           rows: [['A', 'B', 'E'], ['C', 'D', 'F']],
           caption: 'Updated wrapped table'
         }

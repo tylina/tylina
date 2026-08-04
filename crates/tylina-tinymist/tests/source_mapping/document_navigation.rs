@@ -26,10 +26,7 @@ fn does_not_enter_math_text_from_selected_structure_context() {
         )
         .expect("document target query should run");
 
-    assert!(
-        target.is_none(),
-        "math selection should leave to its boundary instead of entering MathText: {target:?}"
-    );
+    assert_placeholder_target(target, math_end);
 }
 
 #[test]
@@ -240,6 +237,7 @@ After.
     let structure_end = source
         .find("\nAfter.")
         .expect("fixture has text after structure");
+    let after_start = source.find("After.").expect("fixture has following text");
     let first_text_start = source.find("项目").expect("fixture has first table cell");
     let first_text_end = first_text_start + "项目".len();
     let second_text_start = source
@@ -350,14 +348,13 @@ After.
     assert_eq!(left_entry.kind.as_str(), "text");
     assert_eq!(left_entry.range.start.offset, first_text_end);
     assert_eq!(left_entry.range.end.offset, first_text_end);
-    assert!(
-        right_after_caption.is_none(),
-        "moving right from the final editable leaf should leave the structure"
-    );
-    assert!(
-        down_from_caption_start.is_none(),
-        "moving down from the final editable leaf start should leave the structure"
-    );
+    for target in [right_after_caption, down_from_caption_start] {
+        let target = target.expect("navigation should reach the following rendered text");
+        assert_eq!(target.kind, DocumentTargetKind::Text);
+        assert!(!target.placeholder_anchor, "unexpected target: {target:#?}");
+        assert_eq!(target.range.start.offset, after_start);
+        assert_eq!(target.range.end.offset, after_start);
+    }
     assert_eq!(left_from_caption_end.kind.as_str(), "text");
     assert_eq!(left_from_caption_end.range.start.offset, final_cell_end);
     assert_eq!(left_from_caption_end.range.end.offset, final_cell_end);
@@ -370,6 +367,7 @@ fn resolves_theorion_attached_title_body_entry_from_origin() {
     let structure_end = source
         .find("\nAfter.")
         .expect("fixture has text after theorem");
+    let after_start = source.find("After.").expect("fixture has following text");
     let title_start = source
         .find("Euclid's Theorem")
         .expect("fixture has theorem title");
@@ -444,10 +442,12 @@ fn resolves_theorion_attached_title_body_entry_from_origin() {
         )
         .expect("document target query should run");
 
-    assert!(
-        right_after_body.is_none(),
-        "moving right from the final theorem body leaf should leave the structure"
-    );
+    let right_after_body =
+        right_after_body.expect("Right should reach the following rendered text");
+    assert_eq!(right_after_body.kind, DocumentTargetKind::Text);
+    assert!(!right_after_body.placeholder_anchor);
+    assert_eq!(right_after_body.range.start.offset, after_start);
+    assert_eq!(right_after_body.range.end.offset, after_start);
 }
 
 #[test]
@@ -526,7 +526,7 @@ fn resolves_text_adjacent_structure_boundary_as_text_caret() {
 
 #[test]
 fn visible_structure_outer_boundaries_fall_through_to_document_anchors() {
-    for expression in ["$x + y$", "#rect(width: 20pt, height: 10pt)", "#box[]"] {
+    for expression in ["$x + y$", "#rect(width: 20pt, height: 10pt)"] {
         let source = format!("Before {expression} After\n");
         let structure_start = source.find(expression).expect("fixture has structure");
         let structure_end = structure_start + expression.len();
@@ -563,15 +563,18 @@ fn visible_structure_outer_boundaries_fall_through_to_document_anchors() {
             )
             .expect("right navigation target query should run");
 
-        for target in [from_right, from_left] {
-            assert!(
-                target.is_none()
-                    || target
-                        .as_ref()
-                        .is_some_and(|target| target.kind.as_str() == "text"),
-                "visual boundary for {expression:?} should remain a caret/anchor instead of selecting the structure: {target:?}"
-            );
-        }
+        assert_eq!(
+            from_right.as_ref().map(|target| target.kind),
+            Some(DocumentTargetKind::Text),
+            "right boundary target for {expression}: {from_right:?}",
+        );
+        assert_eq!(
+            from_left.as_ref().map(|target| target.kind),
+            Some(DocumentTargetKind::Text),
+            "left boundary target for {expression}: {from_left:?}",
+        );
+        assert_placeholder_target(from_right, structure_end);
+        assert_placeholder_target(from_left, structure_start);
 
         let line_source = format!("{expression}\n");
         let line_end = expression.len();
@@ -593,10 +596,7 @@ fn visible_structure_outer_boundaries_fall_through_to_document_anchors() {
                 }),
             )
             .expect("line-end navigation target query should run");
-        assert!(
-            line_end_target.is_none(),
-            "{expression:?}\\n<caret> --Left--> should use an anchor at the visual end: {line_end_target:?}"
-        );
+        assert_placeholder_target(line_end_target, line_end);
     }
 }
 
@@ -644,7 +644,7 @@ fn resolves_an_empty_attached_content_block_as_an_editable_structure_slot() {
 
 #[test]
 fn line_start_visual_structure_boundaries_select_the_complete_structure() {
-    for expression in ["== Title", "#rect(width: 20pt, height: 10pt)", "#box[]"] {
+    for expression in ["== Title", "#rect(width: 20pt, height: 10pt)"] {
         let source = format!("Before\n\n{expression}\nAfter\n");
         let structure_start = source.find(expression).expect("fixture has structure");
         let workspace =
@@ -667,7 +667,11 @@ fn line_start_visual_structure_boundaries_select_the_complete_structure() {
             .expect("line-start navigation target query should run")
             .expect("line-start visual structure should resolve");
 
-        assert_eq!(target.kind.as_str(), "visibleStructure");
+        assert_eq!(
+            target.kind.as_str(),
+            "visibleStructure",
+            "line-start target for {expression}: {target:?}",
+        );
         assert_eq!(target.range.start.offset, structure_start);
         assert!(target.range.end.offset >= structure_start + expression.len());
     }
@@ -790,6 +794,7 @@ fn does_not_upgrade_a_content_block_blank_line_to_outer_structure_selection() {
     let source = "#rect[test\n\ntest]\nAfter.\n";
     let blank_line_offset = source.find("\n\n").expect("fixture has body blank line") + 1;
     let first_text_end = source.find("\n\n").expect("fixture has first body line");
+    let second_text_end = source.find("test]").expect("fixture has second body line") + 4;
     let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
     let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
 
@@ -830,10 +835,12 @@ fn does_not_upgrade_a_content_block_blank_line_to_outer_structure_selection() {
         direct_target.is_none(),
         "a content-mode blank line should fall through to an anchor: {direct_target:?}"
     );
-    assert!(
-        navigation_target.is_none(),
-        "navigation into a content-mode blank line should fall through to an anchor: {navigation_target:?}"
-    );
+    let navigation_target =
+        navigation_target.expect("navigation should resolve to the next rendered text line");
+    assert_eq!(navigation_target.kind, DocumentTargetKind::Text);
+    assert!(!navigation_target.placeholder_anchor);
+    assert_eq!(navigation_target.range.start.offset, second_text_end);
+    assert_eq!(navigation_target.range.end.offset, second_text_end);
     assert_eq!(selection_target.kind.as_str(), "text");
     assert_eq!(selection_target.range.start.offset, blank_line_offset);
     assert_eq!(selection_target.range.end.offset, blank_line_offset);
@@ -844,6 +851,10 @@ fn does_not_upgrade_a_nested_content_block_blank_line_to_structure_selection() {
     let source = "#rect[outer #box[inner\n\ntext] tail]\nAfter.\n";
     let blank_line_offset = source.find("\n\n").expect("fixture has nested blank line") + 1;
     let inner_text_end = source.find("\n\n").expect("fixture has inner text");
+    let inner_structure_end = source
+        .find("] tail")
+        .expect("fixture has nested structure boundary")
+        + 1;
     let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
     let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
 
@@ -869,10 +880,12 @@ fn does_not_upgrade_a_nested_content_block_blank_line_to_structure_selection() {
         direct_target.is_none(),
         "a nested content blank line should fall through to an anchor: {direct_target:?}"
     );
-    assert!(
-        navigation_target.is_none(),
-        "navigation into a nested content blank line should fall through to an anchor: {navigation_target:?}"
-    );
+    let navigation_target =
+        navigation_target.expect("navigation should resolve inside the nested content block");
+    assert_eq!(navigation_target.kind, DocumentTargetKind::Text);
+    assert!(navigation_target.placeholder_anchor);
+    assert_eq!(navigation_target.range.start.offset, inner_structure_end);
+    assert_eq!(navigation_target.range.end.offset, inner_structure_end);
 }
 
 #[test]

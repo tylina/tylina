@@ -79,6 +79,21 @@ export function canAcceptDocumentInput({
   )
 }
 
+export function createDocumentTargetAnchorCaretPositions(
+  state: EditorState
+): EditorState['selectedRenderedPositions'] {
+  const target = state.documentInvisibleSourceTarget ?? state.documentProviderCoarseTarget
+  if (!target) return []
+
+  return target.anchorBoxes.map((box) => ({
+    pageIndex: box.pageIndex,
+    x: box.x,
+    y: box.y,
+    height: box.height,
+    kind: 'text'
+  }))
+}
+
 export function shouldRetainDocumentInputBridgePlacement(state: EditorState): boolean {
   if (
     state.sourceLensPreview ||
@@ -90,6 +105,12 @@ export function shouldRetainDocumentInputBridgePlacement(state: EditorState): bo
   }
 
   if (state.documentComposition || state.documentAnchor) {
+    return true
+  }
+
+  const sourceTarget =
+    state.documentInvisibleSourceTarget ?? state.documentProviderCoarseTarget
+  if (sourceTarget?.anchorBoxes.length) {
     return true
   }
 

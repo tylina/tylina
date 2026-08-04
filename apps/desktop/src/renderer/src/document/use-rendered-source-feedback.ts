@@ -41,7 +41,7 @@ interface DocumentRenderedFeedbackMappingOptions {
   onDocumentFeedbackTarget: (
     state: EditorState,
     target: Awaited<ReturnType<TylinaApi['documentIntelligence']['documentTargetForSourceOffset']>>
-  ) => void
+  ) => boolean | void
 }
 
 export interface DocumentRenderedFeedbackPresentation {
@@ -368,12 +368,14 @@ export function useDocumentRenderedFeedbackMapping({
           }
         }
 
-        if (
+        const documentFeedbackTargetHandled = Boolean(
           canApplyMappingToCurrentState &&
-          preferredResult.kind !== 'selection'
-        ) {
-          onDocumentFeedbackTargetRef.current(currentStateBeforeMapping, preferredResult.target)
-        }
+          preferredResult.kind !== 'selection' &&
+          onDocumentFeedbackTargetRef.current(
+            currentStateBeforeMapping,
+            preferredResult.target
+          )
+        )
 
         setEditorState((currentState) => {
           const hasCurrentSelectionMappingIdentity =
@@ -394,6 +396,7 @@ export function useDocumentRenderedFeedbackMapping({
           ) {
             return currentState
           }
+          if (documentFeedbackTargetHandled) return currentState
 
           return preferredResult.kind === 'selection'
             ? applySelectedRenderedSelectionBoxes(currentState, preferredResult.boxes)

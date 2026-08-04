@@ -16,11 +16,20 @@ import {
   type EditorState
 } from '../editor/state'
 
+export type RejectedDocumentAnchorMoveResolver = (
+  direction: 'left' | 'right' | 'up' | 'down',
+  granularity: 'character'
+) => void
+
 export function useDocumentAnchorFrameStability({
   editorStateRef,
+  resolveDocumentTargetMoveRef,
   setEditorState
 }: {
   editorStateRef: MutableRefObject<EditorState>
+  resolveDocumentTargetMoveRef?: MutableRefObject<
+    RejectedDocumentAnchorMoveResolver | null
+  >
   setEditorState: Dispatch<SetStateAction<EditorState>>
 }): (
   request: EditorCompileQueueRequest,
@@ -36,6 +45,13 @@ export function useDocumentAnchorFrameStability({
     if (rejectedAnchor) {
       editorStateRef.current = rejectedAnchor
       setEditorState(rejectedAnchor)
+      const recovery = rejectedAnchor.documentAnchorPageCountRecovery
+      if (recovery?.direction) {
+        resolveDocumentTargetMoveRef?.current?.(
+          recovery.direction,
+          'character'
+        )
+      }
       return 'replace-with-full-render'
     }
     if (!input || frame.probedDocumentTarget === undefined) return 'present'
@@ -52,5 +68,5 @@ export function useDocumentAnchorFrameStability({
     editorStateRef.current = decision.state
     setEditorState(decision.state)
     return 'replace-with-full-render'
-  }, [editorStateRef, setEditorState])
+  }, [editorStateRef, resolveDocumentTargetMoveRef, setEditorState])
 }

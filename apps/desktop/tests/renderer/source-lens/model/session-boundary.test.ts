@@ -444,23 +444,40 @@ describe('source lens session boundary', () => {
     ).toBeNull()
   })
 
-  test('treats Backspace on an empty lens as a left-boundary finish', () => {
+  test('treats Backspace at a collapsed left boundary as a finish', () => {
     expect(
       createSourceLensBackspaceKeyIntent({
         key: 'Backspace',
-        value: ''
+        value: '',
+        selection: { start: 0, end: 0 }
       })
     ).toBe('finish-left')
     expect(
       createSourceLensBackspaceKeyIntent({
         key: 'Backspace',
-        value: '$x$'
+        value: '$x$',
+        selection: { start: 0, end: 0 }
+      })
+    ).toBe('finish-left')
+    expect(
+      createSourceLensBackspaceKeyIntent({
+        key: 'Backspace',
+        value: '$x$',
+        selection: { start: 0, end: 3 }
+      })
+    ).toBeNull()
+    expect(
+      createSourceLensBackspaceKeyIntent({
+        key: 'Backspace',
+        value: '$x$',
+        selection: { start: 1, end: 1 }
       })
     ).toBeNull()
     expect(
       createSourceLensBackspaceKeyIntent({
         key: 'Delete',
-        value: ''
+        value: '',
+        selection: { start: 0, end: 0 }
       })
     ).toBeNull()
   })

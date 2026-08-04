@@ -6,10 +6,11 @@ use std::{
 
 use tylina_tinymist::{
     CompiledMappingSnapshot, DocumentInlineMarkupKind, DocumentInlineMarkupMarkerProjection,
-    DocumentLinkTarget, DocumentTargetContext, DocumentTargetDirection, DocumentTargetIntent,
-    DocumentTargetKind, DocumentVisualNavigationGranularity, MemoryWorkspace, PageHit, PagePoint,
-    RenderedCaretAffinity, RenderedPositionKind, RenderedSelectionBox,
-    RenderedVisualNavigationOrigin, TinymistSourceMapper, TinymistSourceSession,
+    DocumentLinkTarget, DocumentTarget, DocumentTargetContext, DocumentTargetDirection,
+    DocumentTargetIntent, DocumentTargetKind, DocumentVisualNavigationGranularity, MemoryWorkspace,
+    PageHit, PagePoint, RenderedCaretAffinity, RenderedHitResolutionMode, RenderedPositionKind,
+    RenderedSelectionBox, RenderedVisualNavigationOrigin, TinymistSourceMapper,
+    TinymistSourceSession,
 };
 
 const MAIN_FILE: &str = "/workspace/main.typ";
@@ -26,8 +27,25 @@ fn caret_hit_y(position: &PagePoint) -> f64 {
     position.y - position.height / 2.0
 }
 
+fn assert_placeholder_target(target: Option<DocumentTarget>, offset: usize) {
+    let target = target.expect("provider should confirm the placeholder target");
+    assert_eq!(
+        target.kind,
+        DocumentTargetKind::Text,
+        "unexpected placeholder target: {target:#?}",
+    );
+    assert!(
+        target.placeholder_anchor,
+        "expected a placeholder anchor: {target:#?}",
+    );
+    assert_eq!(target.range.start.offset, offset, "target: {target:#?}");
+    assert_eq!(target.range.end.offset, offset, "target: {target:#?}");
+}
+
 #[path = "source_mapping/caret.rs"]
 mod caret;
+#[path = "source_mapping/document_caption_navigation.rs"]
+mod document_caption_navigation;
 #[path = "source_mapping/document_comments.rs"]
 mod document_comments;
 #[path = "source_mapping/document_empty_content_navigation.rs"]
@@ -50,6 +68,12 @@ mod document_paragraph_deletion;
 mod document_paragraph_navigation;
 #[path = "source_mapping/document_prefix.rs"]
 mod document_prefix;
+#[path = "source_mapping/document_raw_navigation.rs"]
+mod document_raw_navigation;
+#[path = "source_mapping/document_structure_boundary_navigation.rs"]
+mod document_structure_boundary_navigation;
+#[path = "source_mapping/document_target_priority.rs"]
+mod document_target_priority;
 #[path = "source_mapping/document_targets.rs"]
 mod document_targets;
 #[path = "source_mapping/document_text_input.rs"]

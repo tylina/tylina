@@ -39,6 +39,12 @@ const BACKSPACE_KEY = {
   code: 'Backspace',
   windowsVirtualKeyCode: 8
 }
+const UNDO_KEY = {
+  key: 'z',
+  code: 'KeyZ',
+  windowsVirtualKeyCode: 90,
+  modifiers: process.platform === 'darwin' ? 4 : 2
+}
 
 export async function verifyInlineMarkupBoundaryCycle(
   client,
@@ -70,6 +76,8 @@ export async function verifyInlineMarkupBoundaryCycle(
   })
   await verifyCompileInputVariant(client, 'inline-markup-source')
   await waitForCollapsedCaret(client, contentEnd)
+  await delay(50)
+  const contentBoundaryCaret = await waitForVisibleDocumentCaret(client)
 
   const rightBase = await readLatestEditorState(client)
   await dispatchKey(client, ARROW_RIGHT_KEY)
@@ -94,7 +102,18 @@ export async function verifyInlineMarkupBoundaryCycle(
       description: 'the visible caret outside the emphasis closing marker'
     }
   )
+  await delay(50)
   const visibleCaret = await waitForVisibleDocumentCaret(client)
+  if (visibleCaret.left <= contentBoundaryCaret.left + 1) {
+    const diagnostic = await readInlineMarkupDiagnostic(
+      client,
+      rightBase.eventCount
+    )
+    throw new Error(
+      'The caret after the closing emphasis marker did not move past its visible glyph: ' +
+      JSON.stringify({ contentBoundaryCaret, visibleCaret, diagnostic })
+    )
+  }
 
   const deletion = await measureSourceEdit(
     client,
@@ -157,6 +176,101 @@ export async function verifyInlineMarkupBoundaryCycle(
   const retypeState = await readActionState(client, retypeBase.eventCount)
   assertCollapsedAction('closing marker retype', retypeState)
 
+  const trailingContent = 'standalone emphasis'
+  const trailingContentStart = uniqueSourceOffset(source, trailingContent)
+  const trailingContentEnd = trailingContentStart + trailingContent.length
+  const trailingPairEnd = trailingContentEnd + 1
+  await focusFixtureEditTarget(client, {
+    markerOffset: trailingContentEnd - 1,
+    markerLength: 1,
+    workspaceRootPath,
+    mainFilePath,
+    source
+  })
+  await verifyCompileInputVariant(client, 'inline-markup-source')
+  await waitForCollapsedCaret(client, trailingContentEnd)
+  await dispatchKey(client, ARROW_RIGHT_KEY)
+  await waitForCollapsedCaret(client, trailingPairEnd)
+
+  const trailingSpaceBase = await readLatestEditorState(client)
+  await dispatchKey(client, ARROW_RIGHT_KEY)
+  await waitForCollapsedCaret(client, trailingPairEnd + 1)
+  await dispatchKey(client, BACKSPACE_KEY)
+  const sourceWithoutTrailingSpace =
+    source.slice(0, trailingPairEnd) + '#[]' + source.slice(trailingPairEnd + 1)
+  await waitForPersistedSource(
+    readPersistedSource,
+    sourceWithoutTrailingSpace,
+    'the safe zero-width boundary after emphasis Backspace'
+  ).catch(async (error) => {
+    const diagnostic = await readInlineMarkupDiagnostic(
+      client,
+      trailingSpaceBase.eventCount
+    )
+    throw new Error(
+      `${error instanceof Error ? error.message : String(error)}; ` +
+      `trailing-space trace=${JSON.stringify(diagnostic)}`
+    )
+  })
+  const trailingSpaceState = await readActionState(
+    client,
+    trailingSpaceBase.eventCount
+  )
+  assertCollapsedAction('ordinary space after emphasis Backspace', trailingSpaceState)
+
+  await dispatchKey(client, UNDO_KEY)
+  await waitForPersistedSource(
+    readPersistedSource,
+    source,
+    'the restored ordinary space after emphasis Undo'
+  )
+
+  const adjacentContent = 'adjacent strong'
+  const adjacentContentStart = uniqueSourceOffset(source, adjacentContent)
+  const adjacentContentEnd = adjacentContentStart + adjacentContent.length
+  const adjacentOpeningOffset = adjacentContentStart - 1
+  const adjacentPairEnd = adjacentContentEnd + 1
+  await focusFixtureEditTarget(client, {
+    markerOffset: adjacentContentEnd - 1,
+    markerLength: 1,
+    workspaceRootPath,
+    mainFilePath,
+    source
+  })
+  await verifyCompileInputVariant(client, 'inline-markup-source')
+  await waitForCollapsedCaret(client, adjacentContentEnd)
+  await dispatchKey(client, ARROW_RIGHT_KEY)
+  await waitForCollapsedCaret(client, adjacentPairEnd)
+
+  const adjacentBase = await readLatestEditorState(client)
+  await dispatchKey(client, BACKSPACE_KEY)
+  const sourceWithoutAdjacentClosingMarker =
+    source.slice(0, adjacentOpeningOffset) +
+    `\\*${adjacentContent}#[]` +
+    source.slice(adjacentPairEnd)
+  await waitForPersistedSource(
+    readPersistedSource,
+    sourceWithoutAdjacentClosingMarker,
+    'the safe closing marker deletion before an adjacent emphasis pair'
+  ).catch(async (error) => {
+    const diagnostic = await readInlineMarkupDiagnostic(
+      client,
+      adjacentBase.eventCount
+    )
+    throw new Error(
+      `${error instanceof Error ? error.message : String(error)}; ` +
+      `adjacent-pair trace=${JSON.stringify(diagnostic)}`
+    )
+  })
+  const adjacentState = await readActionState(client, adjacentBase.eventCount)
+  assertCollapsedAction('adjacent inline-pair Backspace', adjacentState)
+  await dispatchKey(client, UNDO_KEY)
+  await waitForPersistedSource(
+    readPersistedSource,
+    source,
+    'the restored adjacent inline pair Undo'
+  )
+
   const nestedOpeningCaret = await verifyNestedOpeningMarkerCaret(client, {
     source,
     workspaceRootPath,
@@ -180,6 +294,8 @@ export async function verifyInlineMarkupBoundaryCycle(
     retypeRevisionDelta:
       retypeState.finalRevision - retypeBase.sourceRevision,
     visibleCaret,
+    trailingSpaceBackspace: true,
+    adjacentPairBackspace: true,
     nestedOpeningCaret,
     autosaveConflictFree: true
   }
@@ -462,6 +578,7 @@ async function waitForVisibleDocumentCaret(client) {
       const pulseRect = pulse.getBoundingClientRect()
       if (caretRect.height <= 0 || pulseRect.width <= 0) return null
       return {
+        left: caretRect.left,
         height: caretRect.height,
         pulseWidth: pulseRect.width,
         mappingPending: caret.dataset.mappingPending
@@ -518,7 +635,14 @@ function readInlineMarkupDiagnostic(client, startIndex) {
           detail.selectedSourceRange.start.offset,
           detail.selectedSourceRange.end.offset
         ],
-        renderedPositions: detail.selectedRenderedPositions.length
+        renderedPositions: detail.selectedRenderedPositions.map((position) => ({
+          pageIndex: position.pageIndex,
+          x: position.x,
+          y: position.y,
+          height: position.height,
+          occurrenceId: position.occurrenceId,
+          caretAffinity: position.caretAffinity
+        }))
       })
     ),
     caretCount: document.querySelectorAll(

@@ -73,6 +73,25 @@ async function measureFixtureSample(fixture, workspaceMode) {
       false,
       workspaceMode
     )
+    const initialMapping = await sourcePosition(
+      sidecar,
+      fixture,
+      fixture.source,
+      0,
+      mainFilePath,
+      utf16OffsetToUtf8Offset(fixture.source, fixture.editOffset + 1),
+      workspaceMode
+    )
+    const initialHitTarget = initialMapping.position
+      ? await documentTargetForHit(
+          sidecar,
+          fixture,
+          fixture.source,
+          0,
+          initialMapping.position,
+          workspaceMode
+        )
+      : null
     const insert = await compileFrame(
       sidecar,
       fixture,
@@ -97,6 +116,16 @@ async function measureFixtureSample(fixture, workspaceMode) {
       utf16OffsetToUtf8Offset(insertedSource, fixture.editOffset + 1),
       workspaceMode
     )
+    const hitTarget = mapping.position
+      ? await documentTargetForHit(
+          sidecar,
+          fixture,
+          insertedSource,
+          1,
+          mapping.position,
+          workspaceMode
+        )
+      : null
     const target = await documentTarget(
       sidecar,
       fixture,
@@ -221,9 +250,12 @@ async function measureFixtureSample(fixture, workspaceMode) {
     return {
       coldCompileAndIpcMs: cold.durationMs,
       warmUnchangedCompileAndIpcMs: warmUnchanged.durationMs,
+      initialMappingMs: initialMapping.durationMs,
+      initialHitTargetMs: initialHitTarget?.durationMs,
       warmInsertCompileAndIpcMs: insert.durationMs,
       pageSummaryAfterInsertMs: pageSummary.durationMs,
       mappingAfterInsertMs: mapping.durationMs,
+      hitTargetAfterInsertMs: hitTarget?.durationMs,
       targetAfterInsertMs: target.durationMs,
       prefixAfterInsertMs: prefix.durationMs,
       stressSelectionAfterInsertMs: stressSelection?.durationMs,
@@ -240,7 +272,10 @@ async function measureFixtureSample(fixture, workspaceMode) {
       removeFrameBytes: remove.frame.byteLength,
       pageSummaryResponseBytes: pageSummary.responseBytes,
       pageSummaryPages: pageSummary.pageCount,
+      initialMappedPositions: initialMapping.positionCount,
+      initialResolvedHitTargets: initialHitTarget?.targetCount ?? 0,
       mappedPositions: mapping.positionCount,
+      resolvedHitTargets: hitTarget?.targetCount ?? 0,
       resolvedTargets: target.targetCount,
       selectionBoxes: selection.boxCount,
       generatedSemanticHitBoxes: semanticHit?.boxCount,
@@ -275,6 +310,12 @@ function createFixtureResult(fixture, workspaceMode, samples) {
       warmUnchangedCompileAndIpc: createDurationSummary(
         samples.map((sample) => sample.warmUnchangedCompileAndIpcMs)
       ),
+      initialMapping: createDurationSummary(
+        samples.map((sample) => sample.initialMappingMs)
+      ),
+      initialHitTarget: createDurationSummary(
+        samples.map((sample) => sample.initialHitTargetMs)
+      ),
       warmInsertCompileAndIpc: createDurationSummary(
         samples.map((sample) => sample.warmInsertCompileAndIpcMs)
       ),
@@ -283,6 +324,9 @@ function createFixtureResult(fixture, workspaceMode, samples) {
       ),
       mappingAfterInsert: createDurationSummary(
         samples.map((sample) => sample.mappingAfterInsertMs)
+      ),
+      hitTargetAfterInsert: createDurationSummary(
+        samples.map((sample) => sample.hitTargetAfterInsertMs)
       ),
       targetAfterInsert: createDurationSummary(
         samples.map((sample) => sample.targetAfterInsertMs)
@@ -348,8 +392,20 @@ function createFixtureResult(fixture, workspaceMode, samples) {
         samples.map((sample) => sample.pageSummaryPages),
         'count'
       ),
+      initialMappedPositions: createValueSummary(
+        samples.map((sample) => sample.initialMappedPositions),
+        'count'
+      ),
+      initialResolvedHitTargets: createValueSummary(
+        samples.map((sample) => sample.initialResolvedHitTargets),
+        'count'
+      ),
       mappedPositions: createValueSummary(
         samples.map((sample) => sample.mappedPositions),
+        'count'
+      ),
+      resolvedHitTargets: createValueSummary(
+        samples.map((sample) => sample.resolvedHitTargets),
         'count'
       ),
       resolvedTargets: createValueSummary(
@@ -475,7 +531,36 @@ async function sourcePosition(
   })
   return {
     durationMs: response.durationMs,
-    positionCount: response.result.positions?.length ?? 0
+    positionCount: response.result.positions?.length ?? 0,
+    position: response.result.positions?.[0] ?? null
+  }
+}
+
+async function documentTargetForHit(
+  sidecar,
+  fixture,
+  source,
+  sourceRevision,
+  position,
+  workspaceMode
+) {
+  const response = await sidecar.run({
+    workspace: createWorkspace(fixture, source, sourceRevision, workspaceMode),
+    query: {
+      kind: 'documentTargetForHit',
+      hit: {
+        pageIndex: position.pageIndex,
+        pagePoint: {
+          x: position.x,
+          y: position.y - position.height / 2
+        }
+      },
+      mode: 'exact'
+    }
+  })
+  return {
+    durationMs: response.durationMs,
+    targetCount: response.result.documentHitTarget ? 1 : 0
   }
 }
 

@@ -24,6 +24,7 @@ describe('Table editor UI', () => {
     const root = createRoot(container)
     mountedRoots.push(() => root.unmount())
     const onCellChange = vi.fn()
+    const onCellModeChange = vi.fn()
     const onPresetChange = vi.fn()
     const onCaptionChange = vi.fn()
     const onAddRow = vi.fn()
@@ -41,6 +42,7 @@ describe('Table editor UI', () => {
       isOpen
       model={{
         columns: 2, rows: [['Name', 'Value'], ['A', '1']], headerRows: 1,
+        cellModes: [['markup', 'markup'], ['markup', 'script']],
         preset: 'threeLine', figure: true, caption: 'Results'
       }}
       inspectionState={{
@@ -48,6 +50,7 @@ describe('Table editor UI', () => {
         inspection: {
           model: {
             columns: 2, rows: [['Name', 'Value'], ['A', '1']], headerRows: 1,
+            cellModes: [['markup', 'markup'], ['markup', 'script']],
             preset: 'threeLine', figure: true, caption: 'Results'
           },
           existing: true,
@@ -61,6 +64,7 @@ describe('Table editor UI', () => {
       canUndo
       canRedo
       onCellChange={onCellChange}
+      onCellModeChange={onCellModeChange}
       onAddRow={onAddRow}
       onRemoveRow={onRemoveRow}
       onAddColumn={onAddColumn}
@@ -115,6 +119,12 @@ describe('Table editor UI', () => {
       '[aria-label="Row 2, column 2"]'
     )!
     act(() => selectedCell.focus())
+    const mode = container.querySelector<HTMLSelectElement>('.tableEditorCellMode')!
+    expect(mode.value).toBe('script')
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set
+      ?.call(mode, 'math')
+    act(() => mode.dispatchEvent(new Event('change', { bubbles: true })))
+    expect(onCellModeChange).toHaveBeenCalledWith(1, 1, 'math')
     act(() => container.querySelector<HTMLButtonElement>(
       '[title="Insert row above"]'
     )!.click())

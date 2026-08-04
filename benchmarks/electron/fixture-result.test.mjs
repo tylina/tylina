@@ -5,6 +5,9 @@ import { createInteractionObservationMetrics } from './fixture-result.mjs'
 
 test('summarizes every structural copy and the custom table interaction', () => {
   const metrics = createInteractionObservationMetrics({
+    initialDocumentPoint: {
+      feedbackMs: 12.5
+    },
     documentCopy: [
       copyInteraction({ exactBytes: 22, completeBytes: 430 }),
       copyInteraction({ exactBytes: 52, completeBytes: 63 })
@@ -24,6 +27,7 @@ test('summarizes every structural copy and the custom table interaction', () => 
     }
   })
 
+  assert.equal(metrics.initialDocumentPointFeedback.p50, 12.5)
   assert.equal(metrics.documentCopyInteractions.p50, 2)
   assert.equal(metrics.documentCopyExactBytes.min, 22)
   assert.equal(metrics.documentCopyExactBytes.max, 52)

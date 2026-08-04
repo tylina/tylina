@@ -179,6 +179,7 @@ function ScrollRevealHarness({
   useDocumentScrollReveal({
     documentSurfaceRef: surfaceRef,
     previewKind: 'typst',
+    previewLayoutKey: 'page:0',
     slidesModeEnabled: false,
     alignment: 'nearest',
     feedbackRevealKey: revealKey,

@@ -1,5 +1,4 @@
 import {
-  delay,
   evaluateCdp,
   waitForCdpValue
 } from './cdp-client.mjs'
@@ -23,13 +22,17 @@ export async function focusFixtureEditTarget(
     source
   })
   for (const candidate of mappedCandidates) {
-    if (await focusCandidate(client, candidate, {
+    const focusedRange = await focusCandidate(client, candidate, {
       markerOffset,
       markerLength,
       observedRanges
-    })) {
+    })
+    if (focusedRange) {
       await waitForStableCompile(client)
-      return candidate
+      return {
+        ...candidate,
+        initialFeedbackMs: focusedRange.feedbackMs
+      }
     }
   }
 
@@ -78,14 +81,21 @@ export async function focusFixtureEditTarget(
       if (!nearestCandidate || distance < nearestCandidate.distance) {
         nearestCandidate = { ...candidate, range, distance }
       }
-      if (distance === 0 && await collapseCaretIntoMarker(
+      if (canReachFixtureMarkerWithArrows(
+        range,
+        markerOffset,
+        markerLength
+      ) && await collapseCaretIntoMarker(
         client,
         range,
         markerOffset,
         markerLength
       )) {
         await waitForStableCompile(client)
-        return candidate
+        return {
+          ...candidate,
+          initialFeedbackMs: range.feedbackMs
+        }
       }
     }
   }
@@ -97,12 +107,16 @@ export async function focusFixtureEditTarget(
       await collapseCaretIntoMarker(client, range, markerOffset, markerLength)
     ) {
       await waitForStableCompile(client)
-      return nearestCandidate
+      return {
+        ...nearestCandidate,
+        initialFeedbackMs: range.feedbackMs
+      }
     }
   }
 
   throw new Error(
     `Could not focus benchmark marker at ${markerOffset}; ` +
+    `mapped candidates: ${JSON.stringify(mappedCandidates.slice(0, 8))}; ` +
     `observed source ranges: ${JSON.stringify(observedRanges)}`
   )
 }
@@ -160,18 +174,25 @@ async function clickAndReadRange(client, point) {
     client,
     'window.__tylinaBenchmark.events.length'
   )
+  const startedAt = performance.now()
   await dispatchClick(client, point.x, point.y)
-  await delay(45)
-  const range = await evaluateCdp(client, `(() => {
+  const range = await waitForCdpValue(client, `(() => {
     const events = window.__tylinaBenchmark.events
+    if (events.length <= ${previousEventCount}) return null
     const range = events.at(-1)?.detail?.selectedSourceRange
     return range && {
       eventCount: events.length,
       start: range.start.offset,
       end: range.end.offset
     }
-  })()`)
-  return range?.eventCount > previousEventCount ? range : null
+  })()`, {
+    timeoutMs: 3_000,
+    pollIntervalMs: 2,
+    description: 'Document point feedback after click'
+  }).catch(() => null)
+  return range
+    ? { ...range, feedbackMs: performance.now() - startedAt }
+    : null
 }
 
 async function focusCandidate(
@@ -184,10 +205,11 @@ async function focusCandidate(
   }
 ) {
   const range = await clickAndReadRange(client, candidate)
-  if (!range) return false
+  if (!range) return null
   observedRanges.push([range.start, range.end])
-  return distanceFromMarker(range, markerOffset, markerLength) === 0 &&
-    collapseCaretIntoMarker(client, range, markerOffset, markerLength)
+  const focused = distanceFromMarker(range, markerOffset, markerLength) === 0 &&
+    await collapseCaretIntoMarker(client, range, markerOffset, markerLength)
+  return focused ? range : null
 }
 
 async function readMappedMarkerCandidates(
@@ -221,27 +243,80 @@ async function readMappedMarkerCandidates(
       sourceRevision: detail.sourceRevision,
       renderGeneration: detail.renderGeneration
     }
-    const mappedBoxes = []
     const mappedPositions = []
     for (const offset of ${JSON.stringify(offsets)}) {
-      const [boxes, positions] = await Promise.all([
-        api.renderedSelectionBoxesForSourceRange({
+      const positions = await api.renderedPositionsForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset
+      })
+      for (const position of positions) {
+        mappedPositions.push(position)
+      }
+    }
+    const mappedBoxes = []
+    if (mappedPositions.length === 0) {
+      for (const offset of ${JSON.stringify(offsets)}) {
+        const boxes = await api.renderedSelectionBoxesForSourceRange({
           workspace,
           filePath: mainFilePath,
           startOffset: offset,
           endOffset: Math.min(offset + 1, ${source.length})
-        }),
-        api.renderedPositionsForSourceOffset({
-          workspace,
-          filePath: mainFilePath,
-          offset
         })
-      ])
-      for (const box of boxes) {
-        mappedBoxes.push(box)
+        for (const box of boxes) {
+          mappedBoxes.push(box)
+        }
       }
-      for (const position of positions) {
-        mappedPositions.push(position)
+    }
+    window.__tylinaBenchmark.markerMappingDiagnostic = {
+      offsets: ${JSON.stringify(offsets)},
+      positions: mappedPositions.map((position) => ({
+        pageIndex: position.pageIndex,
+        x: position.x,
+        y: position.y,
+        height: position.height,
+        kind: position.kind
+      })),
+      boxes: mappedBoxes.map((box) => ({
+        pageIndex: box.pageIndex,
+        x: box.x,
+        y: box.y,
+        width: box.width,
+        height: box.height
+      })),
+      mountedPageIndexes: [...document.querySelectorAll(
+        '.typstPage[data-page-index]'
+      )].map((page) => page.getAttribute('data-page-index')),
+      thumbnailPageIndexes: [...document.querySelectorAll(
+        '.slidesSidebarThumbnail[data-page-index]'
+      )].map((thumbnail) => thumbnail.getAttribute('data-page-index'))
+    }
+    const firstMappedPageIndex = (
+      mappedPositions[0]?.pageIndex ?? mappedBoxes[0]?.pageIndex
+    )
+    if (
+      Number.isInteger(firstMappedPageIndex) &&
+      !document.querySelector(
+        \`.typstPage[data-page-index="\${firstMappedPageIndex}"]\`
+      )
+    ) {
+      const thumbnail = document.querySelector(
+        \`.slidesSidebarThumbnail[data-page-index="\${firstMappedPageIndex}"]\`
+      )
+      if (thumbnail instanceof HTMLElement) {
+        thumbnail.click()
+        const deadline = performance.now() + 3_000
+        while (
+          performance.now() < deadline &&
+          !document.querySelector(
+            \`.typstPage[data-page-index="\${firstMappedPageIndex}"]\`
+          )
+        ) {
+          await new Promise((resolve) => requestAnimationFrame(resolve))
+        }
+        await new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve))
+        )
       }
     }
     const pointForPosition = (position) => {
@@ -403,6 +478,22 @@ export function selectionCollapseDirection(range, targetOffset) {
     : 'ArrowRight'
 }
 
+export function canReachFixtureMarkerWithArrows(
+  range,
+  markerOffset,
+  markerLength,
+  maximumSteps = 64
+) {
+  const targetOffset = firstSelectableFixtureMarkerOffset(
+    markerOffset,
+    markerLength
+  )
+  if (range.start !== range.end) {
+    return distanceFromMarker(range, markerOffset, markerLength) === 0
+  }
+  return Math.abs(range.start - targetOffset) <= maximumSteps
+}
+
 function readLatestRange(client) {
   return evaluateCdp(client, `(() => {
     const events = window.__tylinaBenchmark.events
@@ -427,9 +518,27 @@ async function waitForStableCompile(client) {
     client,
     `(() => {
       const detail = window.__tylinaBenchmark.events.at(-1)?.detail
-      return detail?.compileStatus === 'success'
+      const bridge = document.querySelector(
+        '[data-testid="document-input-bridge"]'
+      )
+      const hasRenderedFeedback =
+        detail?.selectedRenderedPositions?.length > 0 ||
+        detail?.selectedRenderedSelectionBoxes?.length > 0
+      return detail?.compileStatus === 'success' &&
+        detail.selectedSourceRange &&
+        hasRenderedFeedback &&
+        bridge instanceof HTMLTextAreaElement &&
+        (
+          document.activeElement === bridge ||
+          document.activeElement?.getAttribute?.('data-testid') ===
+            'document-preview'
+        )
     })()`,
-    { timeoutMs: 15_000, description: 'stable compile before sampling' }
+    {
+      timeoutMs: 15_000,
+      pollIntervalMs: 2,
+      description: 'settled source-backed Document focus before sampling'
+    }
   )
 }
 

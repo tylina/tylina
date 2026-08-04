@@ -20,6 +20,7 @@ test('catalog fixtures have one explicit edit marker and stable metadata', () =>
       'lilaq',
       'generated-semantics',
       'custom-table-wrapper',
+      'jacow-table',
       'fletcher'
     ]
   )

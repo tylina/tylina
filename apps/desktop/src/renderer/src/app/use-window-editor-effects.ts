@@ -5,6 +5,7 @@ import type { TemplateGalleryApi } from '../../../shared/template-gallery'
 import {
   createRenderedEventDetail,
   emitRenderedEvent,
+  subscribeRenderedSnapshotRequests,
   type EditorState
 } from '../editor/state'
 import { createWindowDocumentTitle } from './chrome'
@@ -41,4 +42,9 @@ export function useWindowEditorEffects({
   useEffect(() => {
     emitRenderedEvent(window, createRenderedEventDetail(editorState))
   }, [editorState])
+
+  useEffect(() => subscribeRenderedSnapshotRequests(
+    window,
+    () => createRenderedEventDetail(editorState)
+  ), [editorState])
 }

@@ -13,10 +13,19 @@ import {
 } from './scroll'
 
 const DOCUMENT_SCROLL_REVEAL_MARGIN_PX = 48
+const DOCUMENT_MANUAL_SCROLL_INTENT_WINDOW_MS = 250
+const DOCUMENT_SCROLL_KEYS = new Set([
+  'PageUp',
+  'PageDown',
+  'Home',
+  'End',
+  ' '
+])
 
 export function useDocumentScrollReveal({
   documentSurfaceRef,
   previewKind,
+  previewLayoutKey,
   slidesModeEnabled,
   alignment,
   feedbackRevealKey,
@@ -31,6 +40,7 @@ export function useDocumentScrollReveal({
 }: {
   documentSurfaceRef: RefObject<HTMLElement | null>
   previewKind: EditorState['preview']['kind']
+  previewLayoutKey: string
   slidesModeEnabled: boolean
   alignment: DocumentScrollAlignment
   feedbackRevealKey?: string | null
@@ -46,6 +56,7 @@ export function useDocumentScrollReveal({
   const handledRevealKeyRef = useRef<string | null>(null)
   const feedbackRevealKeyRef = useRef<string | null>(feedbackRevealKey ?? null)
   const pendingPointerRevealRef = useRef<{ feedbackRevealKey: string | null } | null>(null)
+  const manualScrollIntentAtRef = useRef<number | null>(null)
   const activeRevealKeyRef = useRef<string | null>(
     externalEditTransitionRevealKey ?? feedbackRevealKey ?? null
   )
@@ -55,6 +66,14 @@ export function useDocumentScrollReveal({
   const hasActiveFindMatch = documentFindOverlayBoxes.some(({ active }) => active)
 
   const handleDocumentScroll = useCallback((): void => {
+    const manualScrollIntentAt = manualScrollIntentAtRef.current
+    if (
+      manualScrollIntentAt === null ||
+      performance.now() - manualScrollIntentAt >
+        DOCUMENT_MANUAL_SCROLL_INTENT_WINDOW_MS
+    ) {
+      return
+    }
     pendingPointerRevealRef.current = null
     const activeRevealKey = activeRevealKeyRef.current
     if (activeRevealKey !== null) {
@@ -69,6 +88,9 @@ export function useDocumentScrollReveal({
     const clearPointerReveal = (): void => {
       pendingPointerRevealRef.current = null
     }
+    const markManualScrollIntent = (): void => {
+      manualScrollIntentAtRef.current = performance.now()
+    }
     const handlePointerDown = (event: PointerEvent): void => {
       if (!(event.target instanceof Node) || !documentSurface.contains(event.target)) {
         clearPointerReveal()
@@ -78,6 +100,12 @@ export function useDocumentScrollReveal({
         feedbackRevealKey: feedbackRevealKeyRef.current
       }
     }
+    const handlePointerMove = (event: PointerEvent): void => {
+      if (event.buttons !== 0) markManualScrollIntent()
+    }
+    const handleScrollKey = (event: KeyboardEvent): void => {
+      if (DOCUMENT_SCROLL_KEYS.has(event.key)) markManualScrollIntent()
+    }
 
     window.addEventListener('pointerdown', handlePointerDown, true)
     window.addEventListener('pointercancel', clearPointerReveal, true)
@@ -86,6 +114,14 @@ export function useDocumentScrollReveal({
     window.addEventListener('compositionstart', clearPointerReveal, true)
     window.addEventListener('paste', clearPointerReveal, true)
     window.addEventListener('cut', clearPointerReveal, true)
+    documentSurface.addEventListener('wheel', markManualScrollIntent, {
+      passive: true
+    })
+    documentSurface.addEventListener('touchmove', markManualScrollIntent, {
+      passive: true
+    })
+    documentSurface.addEventListener('pointermove', handlePointerMove, true)
+    documentSurface.addEventListener('keydown', handleScrollKey, true)
     return () => {
       window.removeEventListener('pointerdown', handlePointerDown, true)
       window.removeEventListener('pointercancel', clearPointerReveal, true)
@@ -94,6 +130,10 @@ export function useDocumentScrollReveal({
       window.removeEventListener('compositionstart', clearPointerReveal, true)
       window.removeEventListener('paste', clearPointerReveal, true)
       window.removeEventListener('cut', clearPointerReveal, true)
+      documentSurface.removeEventListener('wheel', markManualScrollIntent)
+      documentSurface.removeEventListener('touchmove', markManualScrollIntent)
+      documentSurface.removeEventListener('pointermove', handlePointerMove, true)
+      documentSurface.removeEventListener('keydown', handleScrollKey, true)
     }
   }, [documentSurfaceRef])
 
@@ -128,10 +168,13 @@ export function useDocumentScrollReveal({
     })
     if (!target) return
 
-    const revealKey =
+    const baseRevealKey =
       externalEditTransitionRevealKey ??
       feedbackRevealKey ??
       createRenderedTargetRevealKey(target, alignment)
+    const revealKey = sourceLensDraft
+      ? [baseRevealKey, previewLayoutKey].join('\u001f')
+      : baseRevealKey
     activeRevealKeyRef.current = revealKey
     if (handledRevealKeyRef.current === revealKey) return
     handledRevealKeyRef.current = revealKey
@@ -183,6 +226,7 @@ export function useDocumentScrollReveal({
     feedbackRevealKey,
     hasActiveFindMatch,
     previewKind,
+    previewLayoutKey,
     selectedRenderedPositions,
     selectedRenderedSelectionBoxes,
     selectionMappingPending,

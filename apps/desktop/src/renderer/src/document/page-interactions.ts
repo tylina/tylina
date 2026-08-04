@@ -10,21 +10,20 @@ import {
 import type { TylinaApi } from '../../../shared/document-intelligence'
 import {
   applyDocumentDoubleClickSelection,
-  applyDocumentBlankPointPlaceholderAnchor,
+  applyDocumentEmptySourcePlaceholderAnchor,
   applyDocumentPointTargetResolution,
   applySelectedRenderedSelectionBoxes,
   applySelectedSourceRange,
   canDocumentInteractWithSourceRange,
   canApplyResolvedDocumentDragSelection,
+  canResolveDocumentCompileTarget,
   createDocumentInteractableFilePaths,
+  createEditorCompileRequestKey,
   createEditorCompileWorkspace,
   createRenderedHitForPagePoint,
-  readActiveDocumentInlineMarkupSourceProjection,
-  restoreDocumentInlineMarkupSourceRange,
-  createWorkspaceProviderInput,
+  restoreDocumentCompileSourceRange,
   type EditorState
 } from '../editor/state'
-import { nextSourceOffset } from '../editor/source-text'
 import {
   createDocumentPointerEndAction,
   isDocumentDragPastClickTolerance
@@ -43,15 +42,20 @@ import {
 } from './document-pointer-selection'
 import type { PreviewPagePoint, PreviewPagePointerPoint } from './preview-pane'
 import type { DocumentRenderedPositionPreference } from './use-rendered-source-feedback'
+import { resolveDocumentPointTarget } from './document-point-target-resolution'
 
 type DocumentPageHitProvider = Pick<
   TylinaApi['documentIntelligence'],
-  'resolveSourceRangeForHit' | 'documentLinkTargetForHit' | 'documentTargetForSourceOffset'
+  | 'resolveSourceRangeForHit'
+  | 'documentLinkTargetForHit'
+  | 'documentTargetForHit'
+  | 'documentTargetForSourceOffset'
 >
 
 interface DocumentDragAnchor extends PreviewPagePointerPoint {
   renderGeneration: number
   sourceRevision: number
+  compileRequestKey: string
 }
 
 interface DocumentSelectionDoubleClickCandidate {
@@ -155,7 +159,10 @@ export function useDocumentPageInteractions({
     clientPoint,
     shiftKey
   }: PreviewPagePointerPoint): void {
-    if (sourceLensDraftRef.current) {
+    if (
+      sourceLensDraftRef.current ||
+      !canResolveDocumentCompileTarget(editorStateRef.current)
+    ) {
       selectionDoubleClickCandidateRef.current = null
       return
     }
@@ -180,14 +187,19 @@ export function useDocumentPageInteractions({
       clientPoint,
       shiftKey,
       renderGeneration: editorStateRef.current.workspace.renderGeneration,
-      sourceRevision: editorStateRef.current.workspace.sourceRevision
+      sourceRevision: editorStateRef.current.workspace.sourceRevision,
+      compileRequestKey: createEditorCompileRequestKey(editorStateRef.current)
     }
     documentDragAnchorRef.current = anchor
     documentDragResolutionQueueRef.current = createDocumentDragResolutionQueue(anchor)
   }
 
   function handlePreviewPageDragMove(point: PreviewPagePointerPoint): void {
-    if (sourceLensDraftRef.current || !documentIntelligence) {
+    if (
+      sourceLensDraftRef.current ||
+      !documentIntelligence ||
+      !canResolveDocumentCompileTarget(editorStateRef.current)
+    ) {
       return
     }
 
@@ -199,7 +211,8 @@ export function useDocumentPageInteractions({
     const sourceState = editorStateRef.current
     if (
       sourceState.workspace.renderGeneration !== anchor.renderGeneration ||
-      sourceState.workspace.sourceRevision !== anchor.sourceRevision
+      sourceState.workspace.sourceRevision !== anchor.sourceRevision ||
+      createEditorCompileRequestKey(sourceState) !== anchor.compileRequestKey
     ) {
       return
     }
@@ -222,7 +235,11 @@ export function useDocumentPageInteractions({
   }
 
   function handlePreviewPageDragEnd(point: PreviewPagePointerPoint): Promise<void> {
-    if (sourceLensDraftRef.current || !documentIntelligence) {
+    if (
+      sourceLensDraftRef.current ||
+      !documentIntelligence ||
+      !canResolveDocumentCompileTarget(editorStateRef.current)
+    ) {
       documentDragAnchorRef.current = null
       setIsDocumentDragSelectionActive(false)
       return Promise.resolve()
@@ -233,6 +250,15 @@ export function useDocumentPageInteractions({
     const requestId = ++documentDragRequestIdRef.current
     documentDragAnchorRef.current = null
     const sourceState = editorStateRef.current
+    if (
+      anchor &&
+      createEditorCompileRequestKey(sourceState) !== anchor.compileRequestKey
+    ) {
+      selectionDoubleClickCandidateRef.current = null
+      stopDocumentDragResolutionQueue(queue)
+      setIsDocumentDragSelectionActive(false)
+      return Promise.resolve()
+    }
     const pointerEndAction = createDocumentPointerEndAction({
       anchor,
       point,
@@ -467,6 +493,8 @@ export function useDocumentPageInteractions({
             sourceState.workspace.renderGeneration ||
           currentState.workspace.sourceRevision !==
             sourceState.workspace.sourceRevision ||
+          createEditorCompileRequestKey(currentState) !==
+            createEditorCompileRequestKey(sourceState) ||
           documentDragLastAppliedRequestIdRef.current !== requestId ||
           (
             requireActiveDrag &&
@@ -487,6 +515,7 @@ export function useDocumentPageInteractions({
   function handlePreviewPageShiftClick(point: PreviewPagePoint): void {
     const requestId = ++documentPointRequestIdRef.current
     const sourceState = editorStateRef.current
+    const sourceRequestKey = createEditorCompileRequestKey(sourceState)
 
     void resolveSourceRangeForPagePoint(sourceState, point)
       .then(async (focusRange) => {
@@ -519,7 +548,8 @@ export function useDocumentPageInteractions({
           if (
             documentPointRequestIdRef.current !== requestId ||
             currentState.workspace.renderGeneration !== sourceState.workspace.renderGeneration ||
-            currentState.workspace.sourceRevision !== sourceState.workspace.sourceRevision
+            currentState.workspace.sourceRevision !== sourceState.workspace.sourceRevision ||
+            createEditorCompileRequestKey(currentState) !== sourceRequestKey
           ) {
             return currentState
           }
@@ -575,19 +605,22 @@ export function useDocumentPageInteractions({
 
     const requestId = ++documentPointRequestIdRef.current
     const sourceState = editorStateRef.current
+    const sourceRequestKey = createEditorCompileRequestKey(sourceState)
 
-    void resolveDocumentPointForPagePoint(
-      sourceState,
+    void resolveDocumentPointTarget({
+      provider: documentIntelligence,
+      state: sourceState,
       point,
-      'exact',
-      () => documentPointRequestIdRef.current === requestId
-    )
+      mode: 'exact',
+      shouldContinue: () => documentPointRequestIdRef.current === requestId
+    })
       .then((resolution) => {
         const currentState = editorStateRef.current
         if (
           documentPointRequestIdRef.current !== requestId ||
           currentState.workspace.renderGeneration !== sourceState.workspace.renderGeneration ||
-          currentState.workspace.sourceRevision !== sourceState.workspace.sourceRevision
+          currentState.workspace.sourceRevision !== sourceState.workspace.sourceRevision ||
+          createEditorCompileRequestKey(currentState) !== sourceRequestKey
         ) {
           return
         }
@@ -596,7 +629,7 @@ export function useDocumentPageInteractions({
           return
         }
 
-        const focusRange = resolution.range
+        const focusRange = resolution.hitRange
         const target = resolution.target
         recordRenderedOccurrencePreference(sourceState, focusRange, point)
         onDocumentTargetResolved?.(target)
@@ -608,7 +641,7 @@ export function useDocumentPageInteractions({
             return currentState
           }
 
-          if (target && target.kind !== 'text') {
+          if (target.kind !== 'text') {
             return applyDocumentPointTargetResolution(currentState, focusRange, target)
           }
           return applyDocumentDoubleClickSelection(
@@ -618,7 +651,7 @@ export function useDocumentPageInteractions({
           )
         })
         onRequestDocumentSelectionActivation?.(
-          target && target.kind !== 'text' ? target.range : null
+          target.kind !== 'text' ? target.range : null
         )
       })
       .catch(() => {
@@ -636,31 +669,34 @@ export function useDocumentPageInteractions({
 
     const requestId = ++documentPointRequestIdRef.current
     const sourceState = editorStateRef.current
+    const sourceRequestKey = createEditorCompileRequestKey(sourceState)
 
-    void resolveDocumentPointForPagePoint(
-      sourceState,
+    void resolveDocumentPointTarget({
+      provider: documentIntelligence,
+      state: sourceState,
       point,
-      'nearest',
-      () => documentPointRequestIdRef.current === requestId
-    )
+      mode: 'nearest',
+      shouldContinue: () => documentPointRequestIdRef.current === requestId
+    })
       .then((resolution) => {
         const resolvedState = editorStateRef.current
         if (
           documentPointRequestIdRef.current !== requestId ||
           resolvedState.workspace.renderGeneration !== sourceState.workspace.renderGeneration ||
-          resolvedState.workspace.sourceRevision !== sourceState.workspace.sourceRevision
+          resolvedState.workspace.sourceRevision !== sourceState.workspace.sourceRevision ||
+          createEditorCompileRequestKey(resolvedState) !== sourceRequestKey
         ) {
           return
         }
-        onDocumentTargetResolved?.(
-          resolution && !resolution.blocked ? resolution.target : null
-        )
-        if (resolution && !resolution.blocked && resolution.target) {
+        if (resolution && !resolution.blocked) {
+          onDocumentTargetResolved?.(resolution.target)
+        }
+        if (resolution && !resolution.blocked) {
           recordRenderedOccurrencePreference(
             sourceState,
             resolution.target.kind === 'text'
               ? resolution.target.range
-              : resolution.range,
+              : resolution.hitRange,
             point
           )
         }
@@ -680,17 +716,13 @@ export function useDocumentPageInteractions({
             const source =
               currentState.workspace.files[currentState.activeSourceFilePath]?.contents
             return source === ''
-              ? applyDocumentBlankPointPlaceholderAnchor(currentState)
+              ? applyDocumentEmptySourcePlaceholderAnchor(currentState)
               : currentState
-          }
-
-          if (!resolution.target) {
-            return currentState
           }
 
           return applyDocumentPointTargetResolution(
             currentState,
-            resolution.range,
+            resolution.hitRange,
             resolution.target
           )
         })
@@ -706,7 +738,9 @@ export function useDocumentPageInteractions({
     const currentState = editorStateRef.current
     if (
       currentState.workspace.renderGeneration !== sourceState.workspace.renderGeneration ||
-      currentState.workspace.sourceRevision !== sourceState.workspace.sourceRevision
+      currentState.workspace.sourceRevision !== sourceState.workspace.sourceRevision ||
+      createEditorCompileRequestKey(currentState) !==
+        createEditorCompileRequestKey(sourceState)
     ) {
       return
     }
@@ -723,18 +757,32 @@ export function useDocumentPageInteractions({
   }
 
   async function handlePreviewPageFollowLink(point: PreviewPagePoint) {
-    if (sourceLensDraftRef.current || !documentIntelligence) {
+    if (
+      sourceLensDraftRef.current ||
+      !documentIntelligence ||
+      !canResolveDocumentCompileTarget(editorStateRef.current)
+    ) {
       return null
     }
     const sourceState = editorStateRef.current
+    const sourceRequestKey = createEditorCompileRequestKey(sourceState)
+    const workspace = createEditorCompileWorkspace(sourceState)
+    const hit = createRenderedHitForPagePoint(sourceState, point)
+    if (
+      hit.renderGeneration !== workspace.renderGeneration ||
+      hit.sourceRevision !== workspace.sourceRevision
+    ) {
+      return null
+    }
     const target = await documentIntelligence.documentLinkTargetForHit({
-      workspace: createEditorCompileWorkspace(sourceState),
-      hit: createRenderedHitForPagePoint(sourceState, point)
+      workspace,
+      hit
     })
     const currentState = editorStateRef.current
     if (
       currentState.workspace.renderGeneration !== sourceState.workspace.renderGeneration ||
-      currentState.workspace.sourceRevision !== sourceState.workspace.sourceRevision
+      currentState.workspace.sourceRevision !== sourceState.workspace.sourceRevision ||
+      createEditorCompileRequestKey(currentState) !== sourceRequestKey
     ) {
       return null
     }
@@ -746,7 +794,7 @@ export function useDocumentPageInteractions({
     point: PreviewPagePoint,
     mode: RenderedHitResolutionMode = 'exact'
   ): Promise<SourceRange | null> {
-    if (!documentIntelligence) {
+    if (!documentIntelligence || !canResolveDocumentCompileTarget(sourceState)) {
       return Promise.resolve(null)
     }
 
@@ -757,12 +805,13 @@ export function useDocumentPageInteractions({
     const allowedFilePaths = mode === 'nearest'
       ? createDocumentInteractableFilePaths(sourceState)
       : undefined
+    const workspace = createEditorCompileWorkspace(sourceState)
 
     return resolveHitWithProvider({
       provider: {
         resolveSourceRangeForHit(providerHit, resolutionMode, providerAllowedFilePaths) {
           return documentIntelligence.resolveSourceRangeForHit({
-            workspace: createEditorCompileWorkspace(sourceState),
+            workspace,
             hit: providerHit,
             mode: resolutionMode,
             ...(providerAllowedFilePaths
@@ -774,66 +823,12 @@ export function useDocumentPageInteractions({
       hit,
       mode,
       allowedFilePaths,
-      currentRenderGeneration: sourceState.preview.snapshot.renderGeneration,
-      currentSourceRevision: sourceState.preview.snapshot.sourceRevision
+      currentRenderGeneration: workspace.renderGeneration,
+      currentSourceRevision: workspace.sourceRevision
     }).then((resolution) => {
       if (resolution.status !== 'resolved') return null
-      const projection =
-        readActiveDocumentInlineMarkupSourceProjection(sourceState)
-      if (!projection) return resolution.range
-      const canonicalSource =
-        sourceState.workspace.files[resolution.range.filePath]?.contents
-      return canonicalSource === undefined
-        ? null
-        : restoreDocumentInlineMarkupSourceRange({
-            projection,
-            canonicalSource,
-            range: resolution.range
-          })
+      return restoreDocumentCompileSourceRange(sourceState, resolution.range)
     })
-  }
-
-  async function resolveDocumentPointForPagePoint(
-    sourceState: EditorState,
-    point: PreviewPagePoint,
-    mode: RenderedHitResolutionMode = 'nearest',
-    shouldContinue: () => boolean = () => true
-  ): Promise<
-    | { blocked: true }
-    | { blocked: false; range: SourceRange; target: DocumentTarget | null }
-    | null
-  > {
-    const range = await resolveSourceRangeForPagePoint(sourceState, point, mode)
-    if (!shouldContinue() || !range || !documentIntelligence) {
-      return null
-    }
-
-    if (!canDocumentInteractWithSourceRange(sourceState, range)) {
-      return { blocked: true }
-    }
-
-    const source = sourceState.workspace.files[range.filePath]?.contents
-    if (source === undefined) {
-      return null
-    }
-    const offset = range.start.offset < range.end.offset
-      ? nextSourceOffset(source, range.start.offset)
-      : range.start.offset
-    const target = await documentIntelligence.documentTargetForSourceOffset({
-      workspace: createWorkspaceProviderInput(sourceState.workspace),
-      filePath: range.filePath,
-      offset,
-      context: {
-        selectedStartOffset: range.start.offset,
-        selectedEndOffset: range.end.offset,
-        originStartOffset: null,
-        originEndOffset: null,
-        direction: 'right',
-        intent: 'point'
-      }
-    })
-
-    return shouldContinue() ? { blocked: false, range, target } : null
   }
 
   return {

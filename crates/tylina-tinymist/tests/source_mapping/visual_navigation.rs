@@ -378,6 +378,89 @@ fn visual_navigation_crosses_source_projected_inline_markers() {
 }
 
 #[test]
+fn visual_navigation_rebases_after_source_projected_markers_close() {
+    let canonical_source = "#set page(width: 12cm, height: 16cm, margin: 1cm)\n\
+Visual\n\
+navigation\n\
+origin\n\
+*crosses inline markup*\n\
+through\n\
+many\n\
+physical\n\
+source\n\
+lines\n\
+inside\n\
+one\n\
+rendered\n\
+paragraph\n\
+without\n\
+losing\n\
+the\n\
+caret.\n";
+    let projected_source =
+        canonical_source.replace("*crosses inline markup*", r"\**crosses inline markup*\*");
+    let canonical_origin_offset = canonical_source.find("crosses").unwrap() + 1;
+    let projected_origin_offset = projected_source.find("crosses").unwrap() + 1;
+    let projected = TinymistSourceMapper::compile(
+        MemoryWorkspace::new("/workspace", MAIN_FILE)
+            .with_file(MAIN_FILE, projected_source.clone()),
+    )
+    .expect("projection should compile");
+    let projected_origin = projected
+        .rendered_positions_for_source_offset(MAIN_FILE, projected_origin_offset)
+        .unwrap()
+        .into_iter()
+        .find(|position| position.kind == RenderedPositionKind::Text)
+        .unwrap();
+    let down = projected
+        .document_target_for_visual_navigation(
+            MAIN_FILE,
+            projected_origin_offset,
+            DocumentTargetDirection::Down,
+            DocumentVisualNavigationGranularity::Character,
+            Some(RenderedVisualNavigationOrigin::from(projected_origin)),
+            Some(projected_origin.x),
+            None,
+            None,
+        )
+        .unwrap()
+        .expect("projected Down should resolve");
+    let canonical_down_offset =
+        down.target.range.start.offset - (projected_source.len() - canonical_source.len());
+    let canonical = TinymistSourceMapper::compile(
+        MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, canonical_source),
+    )
+    .expect("canonical source should compile");
+    let canonical_origin = canonical
+        .rendered_positions_for_source_offset(MAIN_FILE, canonical_origin_offset)
+        .unwrap()
+        .into_iter()
+        .find(|position| position.kind == RenderedPositionKind::Text)
+        .unwrap();
+    let canonical_down = canonical
+        .rendered_positions_for_source_offset(MAIN_FILE, canonical_down_offset)
+        .unwrap()
+        .into_iter()
+        .find(|position| position.kind == RenderedPositionKind::Text)
+        .unwrap();
+    let up = canonical
+        .document_target_for_visual_navigation(
+            MAIN_FILE,
+            canonical_down_offset,
+            DocumentTargetDirection::Up,
+            DocumentVisualNavigationGranularity::Character,
+            Some(RenderedVisualNavigationOrigin::from(canonical_down)),
+            Some(canonical_origin.x),
+            None,
+            None,
+        )
+        .expect("canonical Up should run")
+        .expect("canonical Up should resolve");
+
+    assert_eq!(up.target.range.start.offset, canonical_origin_offset);
+}
+
+#[test]
 fn visual_navigation_crosses_scalar_markup_in_a_multiline_source_paragraph() {
     for markup in [r"\#", "...", "\"bravo\""] {
         assert_visual_navigation_crosses_transparent_markup(markup);

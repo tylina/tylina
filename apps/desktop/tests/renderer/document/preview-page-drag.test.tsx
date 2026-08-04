@@ -100,6 +100,55 @@ describe('Document preview page drag', () => {
     })
   })
 
+  test('cancels a captured drag when no current page geometry can own the point', async () => {
+    const onPageDragMove = vi.fn()
+    const onPageDragEnd = vi.fn(async () => undefined)
+    const onPageDragCancel = vi.fn()
+    const view = await mountTwoPagePreview({
+      onPageDragMove,
+      onPageDragEnd,
+      onPageDragCancel
+    })
+    setSurfaceRect(view.surface, { top: 0, height: 300 })
+    setPageRects(view.pages, () => [0, 120])
+
+    await act(async () => {
+      dispatchPointer(view.pages[0]!, 'pointerdown', {
+        button: 0,
+        buttons: 1,
+        clientY: 50,
+        pointerId: 8
+      })
+    })
+    for (const page of view.pages) {
+      page.getBoundingClientRect = () => DOMRect.fromRect({
+        x: 0,
+        y: 0,
+        width: 0,
+        height: 0
+      })
+    }
+
+    await act(async () => {
+      dispatchPointer(view.pages[0]!, 'pointermove', {
+        buttons: 1,
+        clientY: 150,
+        pointerId: 8
+      })
+      dispatchPointer(view.pages[0]!, 'pointerup', {
+        button: 0,
+        buttons: 0,
+        clientY: 160,
+        pointerId: 8
+      })
+      await Promise.resolve()
+    })
+
+    expect(onPageDragMove).not.toHaveBeenCalled()
+    expect(onPageDragEnd).not.toHaveBeenCalled()
+    expect(onPageDragCancel).toHaveBeenCalledOnce()
+  })
+
   test('re-resolves the stationary pointer while edge scrolling and stops on release', async () => {
     const frames = installAnimationFrameQueue()
     const onPageDragMove = vi.fn()
@@ -247,10 +296,12 @@ async function mountSlidesPreview({
 
 async function mountTwoPagePreview({
   onPageDragMove,
-  onPageDragEnd
+  onPageDragEnd,
+  onPageDragCancel
 }: {
   onPageDragMove: (point: PreviewPagePointerPoint) => void
   onPageDragEnd: (point: PreviewPagePointerPoint) => Promise<void>
+  onPageDragCancel?: () => void
 }): Promise<{
   surface: HTMLElement
   pages: HTMLElement[]
@@ -291,6 +342,7 @@ async function mountTwoPagePreview({
       onPageDragStart={() => undefined}
       onPageDragMove={onPageDragMove}
       onPageDragEnd={onPageDragEnd}
+      onPageDragCancel={onPageDragCancel}
     />
   ))
   const surface = container.querySelector<HTMLElement>('.documentSurface')!

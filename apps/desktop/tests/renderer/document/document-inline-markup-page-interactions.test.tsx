@@ -52,10 +52,13 @@ describe('Document inline markup page interactions', () => {
       applyDocumentInlineMarkupTargetProjection(canonicalState, target),
       canonicalState.preview.svgPages
     )
-    const resolveSourceRangeForHit = vi.fn().mockResolvedValue(
-      sourceRange(projectedState, 0, 2)
-    )
-    const documentTargetForSourceOffset = vi.fn().mockResolvedValue(target)
+    const documentTargetForHit = vi.fn().mockResolvedValue({
+      hitRange: sourceRange(projectedState, 0, 2),
+      target: {
+        kind: 'text',
+        range: sourceRange(projectedState, 2, 2)
+      }
+    })
     const stateRef = { current: projectedState }
     let controller: DocumentPageInteractions | null = null
     root = createRoot(document.createElement('div'))
@@ -65,8 +68,7 @@ describe('Document inline markup page interactions', () => {
         <PageInteractionHarness
           stateRef={stateRef}
           documentIntelligence={{
-            resolveSourceRangeForHit,
-            documentTargetForSourceOffset
+            documentTargetForHit
           } as unknown as TylinaApi['documentIntelligence']}
           onController={(nextController) => {
             controller = nextController
@@ -82,24 +84,12 @@ describe('Document inline markup page interactions', () => {
       await new Promise((resolve) => window.setTimeout(resolve, 0))
     })
 
-    expect(resolveSourceRangeForHit).toHaveBeenCalledWith(
+    expect(documentTargetForHit).toHaveBeenCalledWith(
       expect.objectContaining({
         workspace: expect.objectContaining({
           files: expect.objectContaining({
             [projectedState.workspace.mainFilePath]: expect.objectContaining({
               contents: '\\**strong*\\*'
-            })
-          })
-        })
-      })
-    )
-    expect(documentTargetForSourceOffset).toHaveBeenCalledWith(
-      expect.objectContaining({
-        offset: 1,
-        workspace: expect.objectContaining({
-          files: expect.objectContaining({
-            [projectedState.workspace.mainFilePath]: expect.objectContaining({
-              contents: source
             })
           })
         })

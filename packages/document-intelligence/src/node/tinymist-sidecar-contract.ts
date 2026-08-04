@@ -2,6 +2,8 @@ import type {
   BibliographyEntry,
   ContentPastePlan,
   DocumentContext,
+  DocumentHitTarget,
+  DocumentHitTargetProvider,
   DocumentIntelligenceProvider,
   DocumentLinkTarget,
   DocumentNode,
@@ -67,7 +69,8 @@ import type {
   TableEditorRangeRequest
 } from './visual-source-tool-requests'
 
-export interface TinymistSidecarProvider extends DocumentIntelligenceProvider {
+export interface TinymistSidecarProvider
+  extends DocumentIntelligenceProvider, DocumentHitTargetProvider {
   compileToSvgPages(): Promise<RenderedSvgPage[]>
   renderPngPage(request: { pageIndex: number; ppi: number }): Promise<RenderedPngPage>
   renderPngOverview(request: {
@@ -117,6 +120,11 @@ export interface TinymistSidecarProvider extends DocumentIntelligenceProvider {
   inspectLink(request: LinkEditorRangeRequest): Promise<LinkEditorInspection | null>
   prepareLinkEdit(request: PrepareLinkEditRequest): Promise<SourceEditPlan>
   documentLinkTargetForHit(hit: RenderedHit): Promise<DocumentLinkTarget | null>
+  documentTargetForHit(
+    hit: RenderedHit,
+    mode?: 'exact' | 'nearest',
+    allowedFilePaths?: readonly string[]
+  ): Promise<DocumentHitTarget | null>
   documentTargetForSourceOffset(request: SourceOffsetRequest): Promise<DocumentTarget | null>
   /** `null` delegates the move to semantic Document navigation. */
   documentTargetForVisualNavigation(
@@ -248,6 +256,12 @@ export interface TinymistSidecarClient {
     mode?: 'exact' | 'nearest'
     allowedFilePaths?: string[]
   }): Promise<SourceRange | null>
+  documentTargetForHit(request: {
+    workspace: WorkspaceState
+    hit: RenderedHit
+    mode?: 'exact' | 'nearest'
+    allowedFilePaths?: string[]
+  }): Promise<DocumentHitTarget | null>
   documentLinkTargetForHit(request: {
     workspace: WorkspaceState
     hit: RenderedHit

@@ -187,6 +187,10 @@ export const TABLE_PRESETS = ['plain', 'header', 'threeLine', 'striped', 'custom
 
 export type TablePreset = (typeof TABLE_PRESETS)[number]
 
+export const TABLE_CELL_CONTENT_MODES = ['markup', 'script', 'math'] as const
+
+export type TableCellContentMode = (typeof TABLE_CELL_CONTENT_MODES)[number]
+
 export const TABLE_EDITOR_ISSUE_CODES = [
   'unsynthesized',
   'footer',
@@ -208,7 +212,10 @@ export interface TableEditorSpan {
 export interface TableEditorModel {
   columns: number
   rows: string[][]
+  cellModes?: TableCellContentMode[][]
   columnTrackOrigins?: Array<number | null>
+  /** Session-local identities for preserving exact source cell expressions. */
+  cellSourceOrigins?: Array<Array<number | null>>
   spans?: TableEditorSpan[]
   headerRows: number
   preset: TablePreset
@@ -551,6 +558,12 @@ export interface DocumentTarget {
   textInputPlanning?: boolean
 }
 
+export interface DocumentHitTarget {
+  /** Exact or nearest rendered source owner before semantic target expansion. */
+  hitRange: SourceRange
+  target: DocumentTarget
+}
+
 export interface DocumentVisualTarget {
   target: DocumentTarget
   position: RenderedPosition
@@ -635,6 +648,14 @@ export interface DocumentIntelligenceProvider {
   ): Promise<SourceRange | null> | SourceRange | null
 }
 
+export interface DocumentHitTargetProvider {
+  documentTargetForHit(
+    hit: RenderedHit,
+    mode?: RenderedHitResolutionMode,
+    allowedFilePaths?: readonly string[]
+  ): Promise<DocumentHitTarget | null> | DocumentHitTarget | null
+}
+
 export type RenderedHitResolutionMode = 'exact' | 'nearest'
 
 export interface WorkspaceFile {
@@ -715,6 +736,18 @@ export interface WorkspaceDiagnostic {
 
 export type SourceRangeResolution =
   | { status: 'resolved'; range: SourceRange }
+  | { status: 'no-hit' }
+  | { status: 'provider-unavailable' }
+  | {
+      status: 'stale-render'
+      hitRenderGeneration: number
+      currentRenderGeneration: number
+      hitSourceRevision: number
+      currentSourceRevision: number
+    }
+
+export type DocumentHitTargetResolution =
+  | { status: 'resolved'; result: DocumentHitTarget }
   | { status: 'no-hit' }
   | { status: 'provider-unavailable' }
   | {
@@ -875,4 +908,42 @@ export async function resolveSourceRangeForHit({
   }
 
   return { status: 'resolved', range }
+}
+
+export async function resolveDocumentTargetForHit({
+  provider,
+  hit,
+  mode = 'exact',
+  allowedFilePaths,
+  currentRenderGeneration,
+  currentSourceRevision
+}: {
+  provider: DocumentHitTargetProvider | null
+  hit: RenderedHit
+  mode?: RenderedHitResolutionMode
+  allowedFilePaths?: readonly string[]
+  currentRenderGeneration: number
+  currentSourceRevision: number
+}): Promise<DocumentHitTargetResolution> {
+  if (
+    hit.renderGeneration !== currentRenderGeneration ||
+    hit.sourceRevision !== currentSourceRevision
+  ) {
+    return {
+      status: 'stale-render',
+      hitRenderGeneration: hit.renderGeneration,
+      currentRenderGeneration,
+      hitSourceRevision: hit.sourceRevision,
+      currentSourceRevision
+    }
+  }
+
+  if (!provider) {
+    return { status: 'provider-unavailable' }
+  }
+
+  const result = allowedFilePaths
+    ? await provider.documentTargetForHit(hit, mode, allowedFilePaths)
+    : await provider.documentTargetForHit(hit, mode)
+  return result ? { status: 'resolved', result } : { status: 'no-hit' }
 }

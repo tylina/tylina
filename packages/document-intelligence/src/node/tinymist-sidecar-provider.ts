@@ -15,6 +15,7 @@ export type {
 } from './visual-source-tool-requests'
 import {
   convertDocumentContextResponse,
+  convertDocumentHitTargetResponse,
   convertDocumentTargetResponse,
   convertSourceCommandPlanResponse,
   convertSelectionLadderRangesResponse,
@@ -313,6 +314,16 @@ export function createTinymistSidecarProvider(
     async documentLinkTargetForHit(hit) {
       const response = await runQuery({ kind: 'documentLinkTargetForHit', hit })
       return expectDocumentLinkTarget(response)
+    },
+
+    async documentTargetForHit(hit, mode, allowedFilePaths) {
+      const response = await runQuery({
+        kind: 'documentTargetForHit',
+        hit,
+        mode,
+        ...(allowedFilePaths ? { allowedFilePaths: [...allowedFilePaths] } : {})
+      })
+      return convertDocumentHitTargetResponse(options.workspace, response)
     },
 
     async renderedPositionsForSourceOffset(request) {
@@ -667,6 +678,16 @@ export function createTinymistSidecarClient(
     async documentLinkTargetForHit({ workspace, hit }) {
       const response = await runQuery(workspace, { kind: 'documentLinkTargetForHit', hit })
       return expectDocumentLinkTarget(response)
+    },
+
+    async documentTargetForHit({ workspace, hit, mode, allowedFilePaths }) {
+      const response = await runQuery(workspace, {
+        kind: 'documentTargetForHit',
+        hit,
+        mode,
+        ...(allowedFilePaths ? { allowedFilePaths } : {})
+      })
+      return convertDocumentHitTargetResponse(workspace, response)
     },
 
     async renderedPositionsForSourceOffset({ workspace, filePath, offset }) {

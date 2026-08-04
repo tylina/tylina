@@ -137,6 +137,7 @@ export function VisualSourceToolModals({
         canUndo={table.canUndo}
         canRedo={table.canRedo}
         onCellChange={table.updateCell}
+        onCellModeChange={table.updateCellMode}
         onAddRow={table.addRow}
         onRemoveRow={table.removeRow}
         onAddColumn={table.addColumn}

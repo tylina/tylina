@@ -34,7 +34,7 @@ describe('document target boundary matrix', () => {
       createDocumentTargetMoveIntent({
         candidateRange,
         direction: 'left',
-        target: null
+        target: placeholderTarget(candidateRange)
       })
     )
 
@@ -57,12 +57,13 @@ describe('document target boundary matrix', () => {
       [start - 1, start, 'right'],
       [end + 1, end, 'left']
     ] as const) {
+      const boundaryRange = sourceRange(rendered, offset)
       const anchored = applyDocumentTargetMoveIntent(
         selectCaret(rendered, previousOffset),
         createDocumentTargetMoveIntent({
-          candidateRange: sourceRange(rendered, offset),
+          candidateRange: boundaryRange,
           direction,
-          target: null
+          target: placeholderTarget(boundaryRange)
         })
       )
 
@@ -105,12 +106,13 @@ describe('document target boundary matrix', () => {
     const rendered = renderSource(source)
     const start = source.indexOf(expression)
     const end = start + expression.length
+    const startRange = sourceRange(rendered, start)
     const boundaryAnchor = applyDocumentTargetMoveIntent(
       selectCaret(rendered, start - 1),
       createDocumentTargetMoveIntent({
-        candidateRange: sourceRange(rendered, start),
+        candidateRange: startRange,
         direction: 'right',
-        target: null
+        target: placeholderTarget(startRange)
       })
     ) ?? rendered
     const selected = applyDocumentTargetMoveIntent(
@@ -128,12 +130,13 @@ describe('document target boundary matrix', () => {
     expectFeedback(boundaryAnchor, 'anchor')
     expectFeedback(selected, 'visible-selection')
 
+    const endRange = sourceRange(rendered, end)
     const exterior = selected && applyDocumentTargetMoveIntent(
       selected,
       createDocumentTargetMoveIntent({
-        candidateRange: sourceRange(rendered, end),
+        candidateRange: endRange,
         direction: 'right',
-        target: null
+        target: placeholderTarget(endRange)
       })
     )
     expectFeedback(exterior, 'anchor')
@@ -173,7 +176,7 @@ describe('document target boundary matrix', () => {
         createDocumentTargetMoveIntent({
           candidateRange: exitCandidate,
           direction: 'right',
-          target: null
+          target: placeholderTarget(exitCandidate)
         })
       )
       expectFeedback(exited, 'anchor')
@@ -240,6 +243,47 @@ describe('document target boundary matrix', () => {
     expect(restored?.selectedSourceRange).toEqual(originRange)
     expect(restored?.documentAnchor).toBeNull()
     expect(restored?.documentStructureSelectionReturnTarget).toBeNull()
+  })
+
+  test('continues Left past a structure selected from its right exterior', () => {
+    const expression = '#sym.arrow.t'
+    const source = `trend: [${expression} 5x YoY]`
+    const rendered = renderSource(source)
+    const start = source.indexOf(expression)
+    const end = start + expression.length
+    const selected = applyDocumentTargetMoveIntent(
+      selectCaret(rendered, end + 1),
+      createDocumentTargetMoveIntent({
+        candidateRange: sourceRange(rendered, end),
+        direction: 'left',
+        target: {
+          kind: 'visibleStructure',
+          range: sourceRange(rendered, start, end)
+        }
+      })
+    )!
+
+    expect(createDocumentCaretMoveTargetRange(selected, 'left')).toEqual(
+      sourceRange(rendered, start)
+    )
+  })
+
+  test('retains the exit direction when a restored structure has no return metadata', () => {
+    const source = 'Before\n= Theorems\nAfter'
+    const rendered = renderSource(source)
+    const start = source.indexOf('= Theorems')
+    const structureRange = sourceRange(rendered, start, start + '= Theorems'.length)
+    const restored = applySelectedSourceRange(rendered, structureRange)
+    const candidateRange = sourceRange(rendered, start)
+    const exited = applyDocumentTargetMoveIntent(restored, {
+      kind: 'visible-structure',
+      range: structureRange,
+      returnRange: candidateRange,
+      fromDirection: 'left'
+    })
+
+    expect(exited?.documentAnchor?.selectedSourceRange).toEqual(candidateRange)
+    expect(exited?.documentAnchor?.pageCountMismatchDirection).toBe('left')
   })
 
   test('coarse Lens exit probes outside the complete source target instead of reopening it', () => {
@@ -318,6 +362,7 @@ describe('document target boundary matrix', () => {
     expect(exitCandidate).toEqual(sourceRange(rendered, source.length))
     expectFeedback(exited, 'anchor')
     expect(exited?.selectedSourceRange).toEqual(sourceRange(rendered, source.length))
+    expect(exited?.documentAnchor?.pageCountMismatchDirection).toBe('down')
   })
 
   test('coarse boundaries select the semantic source and open a coarse Lens', () => {
@@ -349,16 +394,17 @@ describe('document target boundary matrix', () => {
     }
   })
 
-  test('provider miss uses the final anchor fallback without creating a Lens', () => {
+  test('provider-confirmed blank line uses an anchor without creating a Lens', () => {
     const source = 'Alpha\n\nBeta\n'
     const rendered = renderSource(source)
     const blankLine = source.indexOf('\n\n') + 1
+    const blankLineRange = sourceRange(rendered, blankLine)
     const resolved = applyDocumentTargetMoveIntent(
       selectCaret(rendered, source.indexOf('Alpha') + 'Alpha'.length),
       createDocumentTargetMoveIntent({
-        candidateRange: sourceRange(rendered, blankLine),
+        candidateRange: blankLineRange,
         direction: 'down',
-        target: null
+        target: placeholderTarget(blankLineRange)
       })
     )
 
@@ -373,6 +419,12 @@ type ExpectedFeedback =
   | 'visible-selection'
   | 'invisible-lens'
   | 'coarse-lens'
+
+function placeholderTarget(
+  range: NonNullable<EditorState['selectedSourceRange']>
+) {
+  return { kind: 'text' as const, range, placeholderAnchor: true }
+}
 
 function expectFeedback(state: EditorState | null, expected: ExpectedFeedback): void {
   expect({

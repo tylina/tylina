@@ -62,9 +62,10 @@ pub(crate) fn rendered_caret_positions_for_source_offset(
     cursor: usize,
 ) -> Vec<PagePoint> {
     fn is_jumpable_text(node: &LinkedNode) -> bool {
-        matches!(node.kind(), SyntaxKind::Text | SyntaxKind::MathText)
-            || (node.kind() == SyntaxKind::Escape
-                && node_ancestor_has_kind(node, SyntaxKind::Markup))
+        matches!(
+            node.kind(),
+            SyntaxKind::Text | SyntaxKind::MathText | SyntaxKind::Link
+        ) || (node.kind() == SyntaxKind::Escape && node_ancestor_has_kind(node, SyntaxKind::Markup))
     }
 
     let raw_positions = super::raw::rendered_block_raw_caret_positions(document, source, cursor);
@@ -192,7 +193,10 @@ pub(crate) fn has_exact_rendered_text_caret_for_source_offset(
     cursor: usize,
 ) -> bool {
     fn is_jumpable_text(node: &LinkedNode) -> bool {
-        matches!(node.kind(), SyntaxKind::Text | SyntaxKind::MathText)
+        matches!(
+            node.kind(),
+            SyntaxKind::Text | SyntaxKind::MathText | SyntaxKind::Link
+        )
     }
 
     if !super::raw::rendered_block_raw_caret_positions(document, source, cursor).is_empty() {

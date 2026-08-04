@@ -73,6 +73,13 @@ describe('Tinymist sidecar provider', () => {
     expect(resolution.range.end.path).toBe(mainFilePath)
     expect(resolution.range.start.offset).toBeGreaterThanOrEqual(firstRepeatOffset)
     expect(resolution.range.end.offset).toBeLessThan(secondRepeatOffset)
+
+    const targetResolution = await provider.documentTargetForHit(hit, 'exact')
+    expect(targetResolution?.hitRange.filePath).toBe(mainFilePath)
+    expect(targetResolution?.target.kind).toBe('text')
+    expect(targetResolution?.target.range.start.offset).toBe(
+      targetResolution?.target.range.end.offset
+    )
   }, 60_000)
 
   test('resolves a compiled link target while keeping its label source-mappable', async () => {
@@ -655,7 +662,10 @@ $ x^2 + y^2 = z^2 $
         }
       })
 
-      expect(forwardEntry).toBeNull()
+      expect(forwardEntry?.kind).toBe('text')
+      expect(forwardEntry?.placeholderAnchor).toBe(true)
+      expect(forwardEntry?.range.start.offset).toBe(mathEnd)
+      expect(forwardEntry?.range.end.offset).toBe(mathEnd)
     } finally {
       client.dispose()
     }
@@ -678,6 +688,7 @@ After.
     const firstCellEnd = source.indexOf('项目') + '项目'.length
     const secondCellStart = source.indexOf('English')
     const captionStart = source.indexOf('中英文 table caption')
+    const afterStart = source.indexOf('After.')
     const workspace = createWorkspaceState({
       rootPath: '/workspace',
       mainFilePath,
@@ -722,7 +733,10 @@ After.
         }
       })
 
-      expect(afterCaptionStart).toBeNull()
+      expect(afterCaptionStart?.kind).toBe('text')
+      expect(afterCaptionStart?.placeholderAnchor).toBeUndefined()
+      expect(afterCaptionStart?.range.start.offset).toBe(afterStart)
+      expect(afterCaptionStart?.range.end.offset).toBe(afterStart)
     } finally {
       client.dispose()
     }

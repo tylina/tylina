@@ -9,7 +9,6 @@ export function useDocumentInputFocus({
   handledDocumentFocusRequestRef,
   documentFocusRequest,
   hasDocumentInputBridge,
-  hasDocumentSelectionFeedback,
   hasSourceLensDraft,
   inputBridgePageIndex,
   visibleDocumentPageIndex,
@@ -20,7 +19,6 @@ export function useDocumentInputFocus({
   handledDocumentFocusRequestRef: MutableRefObject<number>
   documentFocusRequest: number
   hasDocumentInputBridge: boolean
-  hasDocumentSelectionFeedback: boolean
   hasSourceLensDraft: boolean
   inputBridgePageIndex: number | undefined
   visibleDocumentPageIndex: number | undefined
@@ -39,8 +37,6 @@ export function useDocumentInputFocus({
         documentSurfaceRef.current?.focus({ preventScroll: true })
         return
       }
-      if (!hasDocumentSelectionFeedback) return
-
       const documentSurface = documentSurfaceRef.current
       if (!documentSurface) return
 
@@ -80,7 +76,6 @@ export function useDocumentInputFocus({
     documentSurfaceRef,
     handledDocumentFocusRequestRef,
     hasDocumentInputBridge,
-    hasDocumentSelectionFeedback,
     hasSourceLensDraft,
     inputBridgePageIndex,
     inputBridgeRef,

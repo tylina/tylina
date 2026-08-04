@@ -507,7 +507,13 @@ export function useDocumentPreambleArea({
       if (sessionRef.current) setFocusRequest((request) => request + 1)
     },
     exitToDocument() { requestFinish() },
-    activateDocument() { requestFinish() },
+    activateDocument() {
+      if (sessionRef.current) {
+        requestFinish()
+        return
+      }
+      updateState(activateDocumentEditingSurface)
+    },
     cancel
   }
 }

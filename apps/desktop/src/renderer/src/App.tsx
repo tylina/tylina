@@ -118,7 +118,7 @@ export function App({ initialEditorState, editorSourceRuntime }: { initialEditor
       editorSourceRuntimeRef,
       documentSourceCommandsRef
     })
-  const resolveDocumentTargetMoveFromStateRef = useRef<SourceLensExitTargetResolver | null>(null)
+  const resolveDocumentTargetMoveRef = useRef<SourceLensExitTargetResolver | null>(null)
   const toggleDocumentPreambleAreaRef = useRef<() => void>(() => undefined)
   const documentTargetSourceSurfaceResolverRef = useRef<SourceEditSurfaceResolver | null>(null)
   const workspaceView = useWorkspaceViewCommands({ applicationMenu, setEditorState })
@@ -274,7 +274,7 @@ export function App({ initialEditorState, editorSourceRuntime }: { initialEditor
     setEditorState,
     isDocumentEditingSurfaceActive,
     selectedWorkspaceSourceText,
-    resolveDocumentTargetMoveFromStateRef,
+    resolveDocumentTargetMoveRef,
     documentTargetSourceSurfaceResolverRef,
     insertDocumentText: (text) => {
       documentSourceCommandsRef.current?.insertText(text)
@@ -408,6 +408,13 @@ export function App({ initialEditorState, editorSourceRuntime }: { initialEditor
     sourceLensDraftRef,
     onDocumentTargetResolved: noteResolvedDocumentTarget,
     onRequestDocumentSelectionActivation: requestDocumentSelectionActivation
+  })
+  const presentedDocumentFeedbackRef = useRef<{
+    positions: EditorState['selectedRenderedPositions']
+    selectionBoxes: EditorState['selectedRenderedSelectionBoxes']
+  }>({
+    positions: editorState.selectedRenderedPositions,
+    selectionBoxes: editorState.selectedRenderedSelectionBoxes
   })
   const visualSourceTools = useVisualSourceTools({
     showApi: editorTools,
@@ -617,6 +624,7 @@ export function App({ initialEditorState, editorSourceRuntime }: { initialEditor
     documentIntelligence,
     editorState,
     editorStateRef,
+    resolveDocumentTargetMoveRef,
     setEditorState,
     hasLoadedWorkspaceSession,
     isBrowsingWorkspaceWithoutMain,
@@ -653,6 +661,7 @@ export function App({ initialEditorState, editorSourceRuntime }: { initialEditor
     editorStateRef,
     setEditorState,
     renderedPositionPreferenceRef,
+    presentedDocumentFeedbackRef,
     sourceCommands: documentSourceCommandsRef.current,
     hasSourceLens: () => Boolean(sourceLensDraftRef.current ||
       documentSelectionActivationRequestRef.current ||
@@ -664,13 +673,12 @@ export function App({ initialEditorState, editorSourceRuntime }: { initialEditor
   })
   const {
     resolveDocumentTargetMove,
-    resolveDocumentTargetMoveFromState,
     resolveDocumentSelectionMove,
     resolveDocumentDeletion,
     toggleDocumentInlineStyle,
     resolveLabelAttachTrigger
   } = documentTargetResolution
-  resolveDocumentTargetMoveFromStateRef.current = resolveDocumentTargetMoveFromState
+  resolveDocumentTargetMoveRef.current = resolveDocumentTargetMove
   const clipboardController = createEditorClipboardController({
     editorState: () => editorStateRef.current,
     sourceCommands: documentSourceCommandsRef.current,
@@ -707,9 +715,13 @@ export function App({ initialEditorState, editorSourceRuntime }: { initialEditor
     resolvedDocumentTargetRef,
     onDocumentFeedbackTarget: (currentState, target) => {
       noteResolvedDocumentTarget(target)
-      handleDocumentFeedbackTarget(currentState, target)
+      return handleDocumentFeedbackTarget(currentState, target)
     }
   })
+  presentedDocumentFeedbackRef.current = {
+    positions: documentRenderedFeedback.positions,
+    selectionBoxes: documentRenderedFeedback.selectionBoxes
+  }
   const {
     handleDocumentContextMenu,
     handleDocumentKeyDown,

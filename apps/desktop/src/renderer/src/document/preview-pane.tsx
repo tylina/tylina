@@ -1,7 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { JSX, KeyboardEvent, MouseEvent as ReactMouseEvent } from 'react'
-import { createSourceLensDraftSessionKey } from '../source-lens/model'
-import { SourceLensEditor } from '../source-lens/ui'
 import { DocumentContextChromeLayer } from './context-chrome-layer'
 import {
   createDocumentPointerPagePoint,
@@ -11,7 +9,11 @@ import {
 import { isDocumentDragPastClickTolerance } from './pointer-interaction'
 import { ContentImportPicker } from '../clipboard/content-import-picker'
 import { DocumentCopyPicker } from '../clipboard/document-copy-picker'
-import { createDocumentInputBridgePlacement, type DocumentInputBridgePlacement } from './input-bridge'
+import {
+  createDocumentInputBridgePlacement,
+  createDocumentInputBridgeStackStyle,
+  type DocumentInputBridgePlacement
+} from './input-bridge'
 import {
   createTypstPageOverlayStyle,
   createTypstPreviewDocumentSize,
@@ -50,6 +52,7 @@ import {
   resolvePreviewPagePointerPoint,
   usePreviewPageDragAutoScroll
 } from './preview-page-drag'
+import { SourceLensOverlayHost } from './source-lens-overlay-host'
 
 export { WorkspaceNoMainDocumentSurface } from './preview-overlays'
 export type { ActiveWhitespaceHintDisplay } from './preview-overlays'
@@ -255,6 +258,15 @@ export function PreviewPane({
       ? null
       : (selectedRenderedPositions[0] ?? null)
   const typstPreviewDocumentSize = createTypstPreviewDocumentSize(svgPages)
+  const previewLayoutKey = svgPages
+    .map((page) => [
+      page.pageIndex,
+      page.pageSize.width,
+      page.pageSize.height,
+      page.pageOffset?.x ?? 0,
+      page.pageOffset?.y ?? 0
+    ].join(':'))
+    .join('|')
   const localSlidesModeController = useSlidesModeController({
     enabled: slidesModeEnabled && previewKind === 'typst',
     pages: svgPages,
@@ -325,6 +337,17 @@ export function PreviewPane({
     ...baseTypstPreviewStackStyle,
     ...documentPreviewZoom.stackStyle
   }
+  const documentInputBridgeStyle =
+    activeInputBridgePlacement && typstPreviewDocumentSize
+      ? createDocumentInputBridgeStackStyle({
+          placement: activeInputBridgePlacement,
+          svgPages,
+          documentSize: typstPreviewDocumentSize,
+          slidesMode: slidesModeController.enabled
+        })
+      : undefined
+  const shouldRenderDocumentInputBridge =
+    hasDocumentInputBridge && Boolean(documentInputBridgeStyle)
   const incrementalSvgRootStyle = slidesModePage && typstPreviewDocumentSize
     ? createTypstSlidesSvgRootStyle({
         page: slidesModePage,
@@ -361,6 +384,7 @@ export function PreviewPane({
   const handleDocumentScroll = useDocumentScrollReveal({
     documentSurfaceRef,
     previewKind,
+    previewLayoutKey,
     slidesModeEnabled: slidesModeController.enabled,
     alignment: renderedFeedbackScrollAlignment,
     feedbackRevealKey: renderedFeedbackRevealKey,
@@ -380,7 +404,6 @@ export function PreviewPane({
     handledDocumentFocusRequestRef,
     documentFocusRequest,
     hasDocumentInputBridge,
-    hasDocumentSelectionFeedback,
     hasSourceLensDraft,
     inputBridgePageIndex,
     visibleDocumentPageIndex: slidesModePage?.pageIndex,
@@ -463,6 +486,67 @@ export function PreviewPane({
               style={incrementalSvgRootStyle}
             />
           ) : null}
+          {shouldRenderDocumentInputBridge ? (
+            <textarea
+              className="documentInputBridge"
+              data-testid="document-input-bridge"
+              data-composing={isInputBridgeComposing ? 'true' : undefined}
+              ref={inputBridgeRef}
+              aria-label={translate(locale, 'document.textInput')}
+              spellCheck={false}
+              autoCapitalize="off"
+              autoCorrect="off"
+              style={documentInputBridgeStyle}
+              onKeyDown={(event) => {
+                event.stopPropagation()
+                hideContextChrome()
+                onKeyDown?.(event)
+              }}
+              onCopy={(event) => {
+                event.stopPropagation()
+                onCopy?.(event)
+              }}
+              onCut={(event) => {
+                event.stopPropagation()
+                onCut?.(event)
+              }}
+              onPaste={(event) => {
+                event.stopPropagation()
+                hideContextChrome()
+                onPaste?.(event)
+              }}
+              onCompositionStart={(event) => {
+                event.stopPropagation()
+                hideContextChrome()
+                cancelInputBridgeCompositionRelease()
+                event.currentTarget.value = ''
+                setCompositionInputBridgePlacement(activeInputBridgePlacement)
+                setIsInputBridgeComposing(true)
+                onCompositionStart?.(event)
+              }}
+              onCompositionEnd={(event) => {
+                event.stopPropagation()
+                scheduleInputBridgeCompositionRelease()
+                onCompositionEnd?.(event)
+              }}
+              onCompositionUpdate={(event) => {
+                event.stopPropagation()
+                onCompositionUpdate?.(event)
+              }}
+              onInput={(event) => {
+                event.stopPropagation()
+                hideContextChrome()
+                const isComposingInput = (event.nativeEvent as InputEvent).isComposing
+                onInput?.(event)
+                if (!isComposingInput) {
+                  releaseInputBridgeCompositionPlacement()
+                }
+                if (!onInput && !isComposingInput) {
+                  event.currentTarget.value = ''
+                }
+              }}
+            />
+          ) : null}
           {previewKind === 'typst' && typstPreviewDocumentSize
             ? visibleSvgPages.map((page) => {
             const overlaySelectionBoxes =
@@ -485,12 +569,6 @@ export function PreviewPane({
                   pages: svgPages
                 })
               : []
-            const documentInputBridgeStyle =
-              activeInputBridgePlacement?.pageIndex === page.pageIndex
-                ? activeInputBridgePlacement.style
-                : undefined
-            const shouldRenderDocumentInputBridge =
-              hasDocumentInputBridge && Boolean(documentInputBridgeStyle)
             const typstPageStyle = slidesModePage
               ? createTypstSlidesPageOverlayStyle()
               : createTypstPageOverlayStyle({
@@ -571,10 +649,7 @@ export function PreviewPane({
                     documentSurface: documentSurfaceRef.current,
                     pages: svgPages,
                     ...pointer
-                  }) ?? {
-                    ...hit,
-                    ...pointer
-                  }
+                  })
                   if (
                     pointerSequence?.pointerId === event.pointerId &&
                     !pageDragGestureActiveRef.current &&
@@ -591,7 +666,7 @@ export function PreviewPane({
                     pointerContext.show()
                   }
 
-                  onPageDragMove?.(dragHit)
+                  if (dragHit) onPageDragMove?.(dragHit)
                 }}
                 onPointerUp={(event) => {
                   if (documentLinkNavigation.end(event, page.pageIndex, page.pageSize)) return
@@ -603,9 +678,6 @@ export function PreviewPane({
                     event.currentTarget.releasePointerCapture(event.pointerId)
                   }
 
-                  const fallbackHit = createDocumentPointerPagePoint(
-                    event, page.pageIndex, page.pageSize
-                  )
                   const pointer = {
                     clientPoint: { x: event.clientX, y: event.clientY },
                     shiftKey: event.shiftKey
@@ -614,9 +686,14 @@ export function PreviewPane({
                     documentSurface: documentSurfaceRef.current,
                     pages: svgPages,
                     ...pointer
-                  }) ?? {
-                    ...fallbackHit,
-                    ...pointer
+                  })
+                  if (!hit) {
+                    pageDragAutoScroll.stop()
+                    const hadDragGesture = pageDragGestureActiveRef.current
+                    finishPageDragGesture()
+                    if (hadDragGesture) onPageDragCancel?.()
+                    pointerContext.hide()
+                    return
                   }
                   if (!onPageDragEnd) {
                     finishPageDragGesture()
@@ -650,67 +727,6 @@ export function PreviewPane({
                   ))
                 }}
               >
-                {shouldRenderDocumentInputBridge ? (
-                  <textarea
-                    className="documentInputBridge"
-                    data-testid="document-input-bridge"
-                    data-composing={isInputBridgeComposing ? 'true' : undefined}
-                    ref={inputBridgeRef}
-                    aria-label={translate(locale, 'document.textInput')}
-                    spellCheck={false}
-                    autoCapitalize="off"
-                    autoCorrect="off"
-                    style={documentInputBridgeStyle}
-                    onKeyDown={(event) => {
-                      event.stopPropagation()
-                      hideContextChrome()
-                      onKeyDown?.(event)
-                    }}
-                    onCopy={(event) => {
-                      event.stopPropagation()
-                      onCopy?.(event)
-                    }}
-                    onCut={(event) => {
-                      event.stopPropagation()
-                      onCut?.(event)
-                    }}
-                    onPaste={(event) => {
-                      event.stopPropagation()
-                      hideContextChrome()
-                      onPaste?.(event)
-                    }}
-                    onCompositionStart={(event) => {
-                      event.stopPropagation()
-                      hideContextChrome()
-                      cancelInputBridgeCompositionRelease()
-                      event.currentTarget.value = ''
-                      setCompositionInputBridgePlacement(activeInputBridgePlacement)
-                      setIsInputBridgeComposing(true)
-                      onCompositionStart?.(event)
-                    }}
-                    onCompositionEnd={(event) => {
-                      event.stopPropagation()
-                      scheduleInputBridgeCompositionRelease()
-                      onCompositionEnd?.(event)
-                    }}
-                    onCompositionUpdate={(event) => {
-                      event.stopPropagation()
-                      onCompositionUpdate?.(event)
-                    }}
-                    onInput={(event) => {
-                      event.stopPropagation()
-                      hideContextChrome()
-                      const isComposingInput = (event.nativeEvent as InputEvent).isComposing
-                      onInput?.(event)
-                      if (!isComposingInput) {
-                        releaseInputBridgeCompositionPlacement()
-                      }
-                      if (!onInput && !isComposingInput) {
-                        event.currentTarget.value = ''
-                      }
-                    }}
-                  />
-                ) : null}
                 <DocumentPageRangeOverlays
                   pageIndex={page.pageIndex}
                   pageSize={page.pageSize}
@@ -798,42 +814,6 @@ export function PreviewPane({
                     onDismiss={onDismissDocumentCopy}
                   />
                 ) : null}
-                {sourceLensDraft &&
-                sourceLensDraft.presentation !== 'inline-function-argument' &&
-                sourceLensAnchorBox &&
-                onChangeSourceLensDraft &&
-                onCommitSourceLens &&
-                onCancelSourceLens &&
-                onDismissSourceLens &&
-                onRequestSourceLensFinish ? (
-                  <SourceLensEditor
-                    key={createSourceLensDraftSessionKey(sourceLensDraft)}
-                    anchorBox={sourceLensAnchorBox}
-                    selectionBoxes={sourceLensAvoidanceBoxes}
-                    pageSize={page.pageSize}
-                    value={sourceLensDraft.value}
-                    historyRequest={sourceLensHistoryRequest ?? null}
-                    pendingFinish={sourceLensPendingFinish}
-                    planningFailed={sourceLensDraft.planningFailure === true}
-                    hasOwnedToolFocus={sourceLensOwnedToolActive}
-                    initialSelection={sourceLensDraft.initialSelection}
-                    initialHistoryValue={sourceLensDraft.initialHistoryValue}
-                    initialHistorySelection={sourceLensDraft.initialHistorySelection}
-                    triggerKind={sourceLensDraft.triggerKind}
-                    canCommit={canCommitSourceLensDraft}
-                    languageContext={sourceLensLanguageContext}
-                    isLanguageServiceDocumentSynced={
-                      isSourceLensLanguageServiceDocumentSynced
-                    }
-                    languageServiceSession={sourceEditorLanguageServiceSession}
-                    diagnosticMarkers={sourceEditorDiagnosticMarkers}
-                    onChange={onChangeSourceLensDraft}
-                    onCommit={onCommitSourceLens}
-                    onCancel={onCancelSourceLens}
-                    onDismiss={onDismissSourceLens}
-                    onRequestFinish={onRequestSourceLensFinish}
-                  />
-                ) : null}
                 {documentWhitespaceHint &&
                 whitespaceHintDisplay &&
                 whitespaceHintPosition?.pageIndex === page.pageIndex ? (
@@ -868,6 +848,29 @@ export function PreviewPane({
             )
           })
             : null}
+          {sourceLensDraft && typstPreviewDocumentSize ? (
+            <SourceLensOverlayHost
+              sourceLensDraft={sourceLensDraft}
+              sourceLensHistoryRequest={sourceLensHistoryRequest}
+              sourceLensPendingFinish={sourceLensPendingFinish}
+              sourceLensOwnedToolActive={sourceLensOwnedToolActive}
+              canCommitSourceLensDraft={canCommitSourceLensDraft}
+              sourceLensLanguageContext={sourceLensLanguageContext}
+              isSourceLensLanguageServiceDocumentSynced={
+                isSourceLensLanguageServiceDocumentSynced
+              }
+              sourceEditorLanguageServiceSession={sourceEditorLanguageServiceSession}
+              sourceEditorDiagnosticMarkers={sourceEditorDiagnosticMarkers}
+              pages={svgPages}
+              documentSize={typstPreviewDocumentSize}
+              slidesPage={slidesModePage}
+              onChangeSourceLensDraft={onChangeSourceLensDraft}
+              onCommitSourceLens={onCommitSourceLens}
+              onCancelSourceLens={onCancelSourceLens}
+              onDismissSourceLens={onDismissSourceLens}
+              onRequestSourceLensFinish={onRequestSourceLensFinish}
+            />
+          ) : null}
         </div>
       ) : null}
       </div>

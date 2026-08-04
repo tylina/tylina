@@ -3,6 +3,7 @@ import { posix, win32 } from 'node:path'
 import type {
   ContentPastePlan,
   DocumentContext,
+  DocumentHitTarget,
   DocumentNode,
   DocumentReuseItem,
   DocumentLinkTarget,
@@ -23,7 +24,12 @@ import type {
   WorkspaceState,
   WorkspaceValidation
 } from '../index'
-import { DOCUMENT_NODE_KINDS, TABLE_EDITOR_ISSUE_CODES, TABLE_PRESETS } from '../index'
+import {
+  DOCUMENT_NODE_KINDS,
+  TABLE_CELL_CONTENT_MODES,
+  TABLE_EDITOR_ISSUE_CODES,
+  TABLE_PRESETS
+} from '../index'
 import type {
   RenderedPageSummary,
   RenderedPngOverview,
@@ -337,7 +343,9 @@ export function expectTableEditorInspection(
     !model.rows.every((row) => Array.isArray(row) &&
       row.length === model.columns &&
       row.every((cell) => typeof cell === 'string')) ||
+    !hasValidTableCellModes(model) ||
     !hasValidTableColumnTrackOrigins(model) ||
+    !hasValidTableCellSourceOrigins(model) ||
     !hasValidTableEditorSpans(model) ||
     typeof inspection.existing !== 'boolean' ||
     typeof inspection.editable !== 'boolean' ||
@@ -535,6 +543,37 @@ export function convertDocumentTargetResponse(
   }
   const target = response.target as DocumentTarget | null
   if (!target) return null
+  return convertDocumentTargetValue(workspace, target)
+}
+
+export function convertDocumentHitTargetResponse(
+  workspace: WorkspaceState,
+  response: unknown
+): DocumentHitTarget | null {
+  if (!isRecord(response) || !('documentHitTarget' in response)) {
+    throw new Error('Tinymist sidecar response did not include a document hit target')
+  }
+  const value = response.documentHitTarget
+  if (value === null) return null
+  if (!isRecord(value) || !isRecord(value.hitRange) || !isRecord(value.target)) {
+    throw new Error('Tinymist sidecar returned an invalid document hit target')
+  }
+  return {
+    hitRange: convertSourceRangeFromUtf8Offsets(
+      workspace,
+      value.hitRange as unknown as SourceRange
+    ),
+    target: convertDocumentTargetValue(
+      workspace,
+      value.target as unknown as DocumentTarget
+    )
+  }
+}
+
+function convertDocumentTargetValue(
+  workspace: WorkspaceState,
+  target: DocumentTarget
+): DocumentTarget {
   return {
     kind: target.kind,
     range: convertSourceRangeFromUtf8Offsets(workspace, target.range),
@@ -957,6 +996,34 @@ function hasValidTableColumnTrackOrigins(model: Record<string, unknown>): boolea
     origins.every((origin) => origin === null || (
       Number.isInteger(origin) && (origin as number) >= 0
     ))
+  )
+}
+
+function hasValidTableCellModes(model: Record<string, unknown>): boolean {
+  const modes = model.cellModes
+  return modes === undefined || (
+    Array.isArray(modes) &&
+    Array.isArray(model.rows) &&
+    modes.length === model.rows.length &&
+    modes.every((row) => Array.isArray(row) &&
+      row.length === model.columns &&
+      row.every((mode) => TABLE_CELL_CONTENT_MODES.includes(
+        mode as (typeof TABLE_CELL_CONTENT_MODES)[number]
+      )))
+  )
+}
+
+function hasValidTableCellSourceOrigins(model: Record<string, unknown>): boolean {
+  const origins = model.cellSourceOrigins
+  return origins === undefined || (
+    Array.isArray(origins) &&
+    Array.isArray(model.rows) &&
+    origins.length === model.rows.length &&
+    origins.every((row) => Array.isArray(row) &&
+      row.length === model.columns &&
+      row.every((origin) => origin === null || (
+        Number.isInteger(origin) && (origin as number) >= 0
+      )))
   )
 }
 

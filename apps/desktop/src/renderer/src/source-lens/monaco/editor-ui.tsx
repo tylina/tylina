@@ -337,7 +337,11 @@ export function SourceLensMonacoEditor({
 
         const backspaceIntent = createSourceLensBackspaceKeyIntent({
           key,
-          value: model.getValue()
+          value: model.getValue(),
+          selection: createSourceLensSelectionFromMonacoSelection(
+            model,
+            editor.getSelection()
+          )
         })
         if (backspaceIntent === 'finish-left') {
           event.preventDefault()

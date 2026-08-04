@@ -357,6 +357,11 @@ fn run_query(
             mode,
             allowed_file_paths,
         } => source_range_for_rendered_hit_response(snapshot, hit, mode, allowed_file_paths),
+        QueryInput::DocumentTargetForHit {
+            hit,
+            mode,
+            allowed_file_paths,
+        } => document_target_for_rendered_hit_response(snapshot, hit, mode, allowed_file_paths),
         QueryInput::DocumentLinkTargetForHit { hit } => {
             let document_link_target = snapshot.document_link_target_at_point(PageHit {
                 page_index: hit.page_index,

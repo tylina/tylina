@@ -8,6 +8,14 @@ pub struct PageHit {
     pub y: f64,
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum RenderedHitResolutionMode {
+    #[default]
+    Exact,
+    Nearest,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "kind")]
 pub enum DocumentLinkTarget {
@@ -560,6 +568,14 @@ pub struct DocumentTarget {
     pub placeholder_anchor: bool,
     #[serde(skip_serializing_if = "is_false")]
     pub text_input_planning: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DocumentHitTarget {
+    /// The exact or nearest rendered source owner before semantic target expansion.
+    pub hit_range: SourceRange,
+    pub target: DocumentTarget,
 }
 
 #[derive(Debug, Clone, Serialize)]

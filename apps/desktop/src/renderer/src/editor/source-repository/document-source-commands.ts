@@ -527,7 +527,12 @@ export class DocumentSourceCommands {
     direction: DocumentDeletionDirection,
     granularity: DocumentDeletionGranularity = 'character'
   ): WorkspaceSourceEditResult | null {
-    const context = this.#createContext()
+    // Deletion reaches this command only after the Document deletion resolver has
+    // classified the target and validated the exact candidate edit. A caret on
+    // whitespace or another non-rendering source position can still retain an
+    // invisible/coarse target while that validation is pending, so rejecting all
+    // semantic targets here would silently drop the already-authorized deletion.
+    const context = this.#createContext({ allowSemanticTarget: true })
     if (!context) {
       return null
     }

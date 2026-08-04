@@ -39,6 +39,16 @@ fn nearest_hit_places_the_caret_at_the_end_of_a_line_from_its_right_margin() {
     assert_eq!(resolved.file_path, MAIN_FILE);
     assert_eq!(resolved.start.offset, alpha_end);
     assert_eq!(resolved.end.offset, alpha_end);
+
+    let resolved_target = snapshot
+        .document_target_for_hit(hit, RenderedHitResolutionMode::Nearest, None)
+        .expect("nearest target mapping should run")
+        .expect("same-page text should provide a nearest target");
+    assert_eq!(resolved_target.hit_range.start.offset, alpha_end);
+    assert_eq!(resolved_target.hit_range.end.offset, alpha_end);
+    assert_eq!(resolved_target.target.kind, DocumentTargetKind::Text);
+    assert_eq!(resolved_target.target.range.start.offset, alpha_end);
+    assert_eq!(resolved_target.target.range.end.offset, alpha_end);
 }
 
 #[test]
@@ -180,25 +190,53 @@ fn nearest_hit_returns_a_generic_source_backed_non_text_structure() {
     assert!(resolved.start.offset <= structure_start);
     assert!(structure_end <= resolved.end.offset);
 
-    let probe = resolved.start.offset + 1;
     let target = snapshot
-        .document_target_for_source_offset_with_context(
-            MAIN_FILE,
-            probe,
-            Some(DocumentTargetContext {
-                selected_start_offset: resolved.start.offset,
-                selected_end_offset: resolved.end.offset,
-                origin_start_offset: None,
-                origin_end_offset: None,
-                direction: DocumentTargetDirection::Right,
-                intent: Some(DocumentTargetIntent::Point),
-            }),
-        )
-        .expect("point target query should run")
+        .document_target_for_hit(hit, RenderedHitResolutionMode::Nearest, None)
+        .expect("nearest target query should run")
         .expect("non-text hit should resolve to a semantic point target");
-    assert_eq!(target.kind, DocumentTargetKind::VisibleStructure);
-    assert!(target.range.start.offset <= structure_start);
-    assert!(structure_end <= target.range.end.offset);
+    assert_eq!(target.hit_range, resolved);
+    assert_eq!(target.target.kind, DocumentTargetKind::VisibleStructure);
+    assert!(target.target.range.start.offset <= structure_start);
+    assert!(structure_end <= target.target.range.end.offset);
+}
+
+#[test]
+fn rendered_hit_prefers_text_over_its_enclosing_shape() {
+    let source = "#set page(width: 180pt, height: 120pt, margin: 20pt)\n#rect(fill: luma(230), inset: 8pt)[Editable]\n";
+    let editable_start = source.find("Editable").expect("fixture has text");
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let editable = text_box(&snapshot, source, "Editable");
+    let hit = PageHit {
+        page_index: editable.page_index,
+        x: editable.x + editable.width / 2.0,
+        y: editable.y - editable.height / 2.0,
+    };
+
+    for mode in [
+        RenderedHitResolutionMode::Exact,
+        RenderedHitResolutionMode::Nearest,
+    ] {
+        let resolved = snapshot
+            .document_target_for_hit(hit, mode, None)
+            .expect("target query should run")
+            .expect("rendered text should resolve to a point target");
+
+        assert_eq!(resolved.target.kind, DocumentTargetKind::Text, "{mode:?}");
+        assert_eq!(
+            resolved.hit_range.start.offset, resolved.hit_range.end.offset,
+            "{mode:?}"
+        );
+        assert!(
+            (editable_start..=editable_start + "Editable".len())
+                .contains(&resolved.target.range.start.offset),
+            "{mode:?}"
+        );
+        assert_eq!(
+            resolved.target.range.start, resolved.target.range.end,
+            "{mode:?}"
+        );
+    }
 }
 
 #[test]

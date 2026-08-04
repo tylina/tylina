@@ -60,16 +60,16 @@ describe('document target feedback', () => {
     )
     const candidateRange = createDocumentCaretMoveTargetRange(selected, 'up')
 
-    const nextState =
-      candidateRange &&
-      applyDocumentTargetMoveIntent(
-        selected,
-        createDocumentTargetMoveIntent({
+    const intent = candidateRange
+      ? createDocumentTargetMoveIntent({
           candidateRange,
           direction: 'up',
           target: null
         })
-      )
+      : null
+    const nextState = intent
+      ? applyDocumentTargetMoveIntent(selected, intent)
+      : selected
 
     expect(candidateRange).toEqual(selected.selectedSourceRange)
     expect(nextState).toBe(selected)
@@ -94,7 +94,7 @@ describe('document target feedback', () => {
         createDocumentTargetMoveIntent({
           candidateRange: firstUpRange,
           direction: 'up',
-          target: null
+          target: placeholderTarget(firstUpRange)
         })
       )
     const secondUpRange = firstUp && createDocumentCaretMoveTargetRange(firstUp, 'up')
@@ -106,7 +106,7 @@ describe('document target feedback', () => {
         createDocumentTargetMoveIntent({
           candidateRange: secondUpRange,
           direction: 'up',
-          target: null
+          target: placeholderTarget(secondUpRange)
         })
       )
 
@@ -128,6 +128,7 @@ describe('document target feedback', () => {
     const rendered = renderSource(source)
     const offset = source.indexOf('Alpha') + 'Al'.length
     const anchorOffset = offset + 1
+    const anchorRange = sourceRange(rendered, anchorOffset)
     const selected = applySelectedRenderedPositions(
       applySelectedSourceRange(rendered, sourceRange(rendered, offset)),
       [{ pageIndex: 0, x: 90, y: 96, height: 16, kind: 'text' }]
@@ -136,9 +137,9 @@ describe('document target feedback', () => {
       applyDocumentTargetMoveIntent(
         selected,
         createDocumentTargetMoveIntent({
-          candidateRange: sourceRange(rendered, anchorOffset),
+          candidateRange: anchorRange,
           direction: 'right',
-          target: null
+          target: placeholderTarget(anchorRange)
         })
       ) ?? selected
 
@@ -147,6 +148,28 @@ describe('document target feedback', () => {
     expect(anchorState.documentAnchor?.kind).toBe('document-anchor-preview')
     expect(clickedState.documentAnchor).toBeNull()
     expect(clickedState.selectedSourceRange).toEqual(sourceRange(rendered, anchorOffset))
+  })
+
+  test('keeps a collapsed source caret when feedback finds an adjacent structure', () => {
+    const source = 'Paragraph\n\n#rect()[test]\n'
+    const rendered = renderSource(source)
+    const structureStart = source.indexOf('#rect')
+    const structureEnd = source.indexOf('\n', structureStart)
+    const caretRange = sourceRange(rendered, structureStart)
+    const selected = applySelectedSourceRange(rendered, caretRange)
+
+    const mapped = applyDocumentCaretMappingResult(selected, {
+      kind: 'target',
+      target: {
+        kind: 'visibleStructure',
+        range: sourceRange(rendered, structureStart, structureEnd)
+      }
+    })
+
+    expect(mapped.selectedSourceRange).toEqual(caretRange)
+    expect(mapped.documentAnchor?.selectedSourceRange).toEqual(caretRange)
+    expect(mapped.documentAnchor?.pageCountMismatchFallbackRange).toEqual(caretRange)
+    expect(mapped.documentStructureSelectionReturnTarget).toBeNull()
   })
 
 
@@ -184,13 +207,14 @@ describe('document target feedback', () => {
     const rendered = renderSource(source)
     const structureStart = source.indexOf('#rect')
     const structureEnd = source.indexOf('\n')
+    const structureStartRange = sourceRange(rendered, structureStart)
     const boundaryState =
       applyDocumentTargetMoveIntent(
-        applySelectedSourceRange(rendered, sourceRange(rendered, structureStart)),
+        applySelectedSourceRange(rendered, structureStartRange),
         createDocumentTargetMoveIntent({
-          candidateRange: sourceRange(rendered, structureStart),
+          candidateRange: structureStartRange,
           direction: 'left',
-          target: null
+          target: placeholderTarget(structureStartRange)
         })
       ) ?? rendered
     const structureRange = sourceRange(rendered, structureStart, structureEnd)
@@ -248,7 +272,7 @@ describe('document target feedback', () => {
           createDocumentTargetMoveIntent({
             candidateRange,
             direction,
-            target: null
+            target: placeholderTarget(candidateRange)
           })
         )
 
@@ -468,7 +492,7 @@ After figure.
         createDocumentTargetMoveIntent({
           candidateRange,
           direction: 'down',
-          target: null
+          target: placeholderTarget(candidateRange)
         })
       )
 
@@ -492,13 +516,14 @@ After figure.
     const rendered = renderSource(source)
     const emptyLineOffset = source.indexOf('\n\n') + 1
     const structureStart = source.indexOf('#rect')
+    const emptyLineRange = sourceRange(rendered, emptyLineOffset)
     const emptyLineAnchor =
       applyDocumentTargetMoveIntent(
         applySelectedSourceRange(rendered, sourceRange(rendered, source.indexOf('对象'))),
         createDocumentTargetMoveIntent({
-          candidateRange: sourceRange(rendered, emptyLineOffset),
+          candidateRange: emptyLineRange,
           direction: 'down',
-          target: null
+          target: placeholderTarget(emptyLineRange)
         })
       ) ?? rendered
     const candidateRange = sourceRange(rendered, structureStart)
@@ -508,7 +533,7 @@ After figure.
         createDocumentTargetMoveIntent({
           candidateRange,
           direction: 'down',
-          target: null
+          target: placeholderTarget(candidateRange)
         })
       ) ?? emptyLineAnchor
 
@@ -523,13 +548,14 @@ After figure.
     const source = '== 结构对象\n\n#rect(fill: blue)[test]\n'
     const rendered = renderSource(source)
     const emptyLineOffset = source.indexOf('\n\n') + 1
+    const emptyLineRange = sourceRange(rendered, emptyLineOffset)
     const emptyLineAnchor =
       applyDocumentTargetMoveIntent(
         applySelectedSourceRange(rendered, sourceRange(rendered, source.indexOf('对象'))),
         createDocumentTargetMoveIntent({
-          candidateRange: sourceRange(rendered, emptyLineOffset),
+          candidateRange: emptyLineRange,
           direction: 'down',
-          target: null
+          target: placeholderTarget(emptyLineRange)
         })
       ) ?? rendered
     const compilingAnchor = markEditorCompiling(emptyLineAnchor)
@@ -608,7 +634,7 @@ After figure.
         createDocumentTargetMoveIntent({
           candidateRange: firstDownRange,
           direction: 'down',
-          target: null
+          target: placeholderTarget(firstDownRange)
         })
       )
     const compilingFirstDown = firstDown ? markEditorCompiling(firstDown) : null
@@ -622,7 +648,7 @@ After figure.
         createDocumentTargetMoveIntent({
           candidateRange: secondDownRange,
           direction: 'down',
-          target: null
+          target: placeholderTarget(secondDownRange)
         })
       )
 
@@ -641,20 +667,22 @@ After figure.
     const rendered = renderSource(source)
     const emptyLineOffset = source.indexOf('\n\n') + 1
     const structureStart = source.indexOf('#rect')
+    const emptyLineRange = sourceRange(rendered, emptyLineOffset)
     const emptyLineAnchor =
       applyDocumentTargetMoveIntent(
         applySelectedSourceRange(rendered, sourceRange(rendered, source.indexOf('对象'))),
         createDocumentTargetMoveIntent({
-          candidateRange: sourceRange(rendered, emptyLineOffset),
+          candidateRange: emptyLineRange,
           direction: 'down',
-          target: null
+          target: placeholderTarget(emptyLineRange)
         })
       ) ?? rendered
     const compilingAnchor = markEditorCompiling(emptyLineAnchor)
+    const structureRange = sourceRange(rendered, structureStart)
     const structureBoundaryIntent = createDocumentTargetMoveIntent({
-      candidateRange: sourceRange(rendered, structureStart),
+      candidateRange: structureRange,
       direction: 'down',
-      target: null
+      target: placeholderTarget(structureRange)
     })
 
     const nextState = applyDocumentTargetMoveIntent(
@@ -673,13 +701,14 @@ After figure.
     const source = '== 结构对象\n\n#rect(fill: blue)[test]\n'
     const rendered = renderSource(source)
     const structureStart = source.indexOf('#rect')
+    const structureRange = sourceRange(rendered, structureStart)
     const anchorState =
       applyDocumentTargetMoveIntent(
-        applySelectedSourceRange(rendered, sourceRange(rendered, structureStart)),
+        applySelectedSourceRange(rendered, structureRange),
         createDocumentTargetMoveIntent({
-          candidateRange: sourceRange(rendered, structureStart),
+          candidateRange: structureRange,
           direction: 'down',
-          target: null
+          target: placeholderTarget(structureRange)
         })
       ) ?? rendered
     const previewedAnchor = applyRenderedSvgPages(markEditorCompiling(anchorState), [
@@ -881,6 +910,13 @@ After figure.
         })
       ) ?? selected
 
+    expect(createDocumentTargetMoveContext(invisibleState, 'down')).toEqual({
+      selectedStartOffset: setStart,
+      selectedEndOffset: setEnd,
+      originStartOffset: setStart,
+      originEndOffset: setStart,
+      direction: 'down'
+    })
     const candidateRange = createDocumentCaretMoveTargetRange(invisibleState, 'down')
     const movedOut =
       candidateRange &&
@@ -889,7 +925,7 @@ After figure.
         createDocumentTargetMoveIntent({
           candidateRange,
           direction: 'down',
-          target: null
+          target: placeholderTarget(candidateRange)
         })
       )
 
@@ -958,4 +994,10 @@ function sourceRange(
   }
 
   return range
+}
+
+function placeholderTarget(
+  range: NonNullable<EditorState['selectedSourceRange']>
+) {
+  return { kind: 'text' as const, range, placeholderAnchor: true }
 }

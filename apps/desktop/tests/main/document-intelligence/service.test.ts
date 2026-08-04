@@ -23,13 +23,27 @@ const caretHitPoint = (position: { x: number; y: number; height: number }): { x:
 })
 
 describe('desktop document intelligence service', () => {
-  test('uses an optimized Rust sidecar by default for dev', () => {
+  test('starts the already-built optimized Rust sidecar directly for dev', () => {
     const options = createDefaultSidecarProcessOptions(repoRootPath, {})
+    const executable = process.platform === 'win32'
+      ? 'tylina-tinymist.exe'
+      : 'tylina-tinymist'
 
     expect(options).toEqual({
+      command: join(repoRootPath, 'target', 'release', executable),
+      args: ['--serve'],
+      cwd: repoRootPath
+    })
+  })
+
+  test('falls back to cargo when the optimized sidecar has not been built', () => {
+    const rootPath = mkdtempSync(join(tmpdir(), 'tylina-sidecar-fallback-'))
+    writeFileSync(join(rootPath, 'Cargo.toml'), '[workspace]\n')
+
+    expect(createDefaultSidecarProcessOptions(rootPath, {})).toEqual({
       command: 'cargo',
       args: ['run', '--quiet', '--release', '-p', 'tylina-tinymist', '--', '--serve'],
-      cwd: repoRootPath
+      cwd: rootPath
     })
   })
 
@@ -309,6 +323,23 @@ describe('desktop document intelligence service', () => {
       })
     ).resolves.toEqual(range)
     expect(service.resolveSourceRangeForHit).toHaveBeenCalledWith({ workspace, hit })
+
+    const pointTargetRequest = {
+      workspace,
+      hit,
+      mode: 'nearest' as const,
+      allowedFilePaths: [mainFilePath]
+    }
+    await expect(
+      handlers.get(DOCUMENT_INTELLIGENCE_CHANNELS.documentTargetForHit)?.(
+        {},
+        pointTargetRequest
+      )
+    ).resolves.toEqual({
+      hitRange: range,
+      target: { kind: 'text', range }
+    })
+    expect(service.documentTargetForHit).toHaveBeenCalledWith(pointTargetRequest)
 
     const contextRequest = {
       workspace,

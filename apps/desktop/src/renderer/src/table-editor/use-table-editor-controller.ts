@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import type { Dispatch, RefObject, SetStateAction } from 'react'
-import type { TableEditorInspection, TableEditorModel, TablePreset } from '@tylina/document-intelligence'
+import type {
+  TableCellContentMode,
+  TableEditorInspection,
+  TableEditorModel,
+  TablePreset
+} from '@tylina/document-intelligence'
 
 import type { TylinaApi } from '../../../shared/document-intelligence'
 import type { EditorToolsApi } from '../../../shared/editor-tools'
@@ -42,6 +47,11 @@ export function createDefaultTableModel(): TableEditorModel {
       ['Column 1', 'Column 2', 'Column 3'],
       ['', '', ''],
       ['', '', '']
+    ],
+    cellModes: [
+      ['markup', 'markup', 'markup'],
+      ['markup', 'markup', 'markup'],
+      ['markup', 'markup', 'markup']
     ],
     spans: [],
     headerRows: 1,
@@ -198,14 +208,43 @@ export function useTableEditorController({
       type: 'edit',
       groupKey: `cell:${row}:${column}`,
       timestamp: Date.now(),
-      update: (current) => ({
-        ...current,
-        rows: current.rows.map((cells, rowIndex) =>
-          rowIndex === row
-            ? cells.map((cell, columnIndex) => columnIndex === column ? value : cell)
-            : cells
+      update: (current) => {
+        const cellSourceOrigins = current.cellSourceOrigins?.map((origins) => [...origins])
+        if (cellSourceOrigins?.[row]) cellSourceOrigins[row][column] = null
+        return {
+          ...current,
+          rows: current.rows.map((cells, rowIndex) =>
+            rowIndex === row
+              ? cells.map((cell, columnIndex) => columnIndex === column ? value : cell)
+              : cells
+          ),
+          ...(cellSourceOrigins ? { cellSourceOrigins } : {})
+        }
+      }
+    })
+  }, [])
+
+  const updateCellMode = useCallback((
+    row: number,
+    column: number,
+    mode: TableCellContentMode
+  ): void => {
+    dispatchHistory({
+      type: 'edit',
+      timestamp: Date.now(),
+      update: (current) => {
+        const cellModes = current.rows.map((cells, rowIndex) =>
+          cells.map((_, columnIndex) => current.cellModes?.[rowIndex]?.[columnIndex] ?? 'markup')
         )
-      })
+        const cellSourceOrigins = current.cellSourceOrigins?.map((origins) => [...origins])
+        cellModes[row][column] = mode
+        if (cellSourceOrigins?.[row]) cellSourceOrigins[row][column] = null
+        return {
+          ...current,
+          cellModes,
+          ...(cellSourceOrigins ? { cellSourceOrigins } : {})
+        }
+      }
     })
   }, [])
 
@@ -363,6 +402,7 @@ export function useTableEditorController({
     open,
     openSelectedTable,
     updateCell,
+    updateCellMode,
     addRow,
     removeRow,
     addColumn,

@@ -24,6 +24,10 @@ export function createLayoutTestPaths() {
     documentTargetResolutionPath: join(rendererSrcPath, 'document/use-document-target-resolution.ts'),
     renderedSourceFeedbackPath: join(rendererSrcPath, 'document/use-rendered-source-feedback.ts'),
     previewPanePath: join(rendererSrcPath, 'document/preview-pane.tsx'),
+    sourceLensOverlayHostPath: join(
+      rendererSrcPath,
+      'document/source-lens-overlay-host.tsx'
+    ),
     incrementalSvgDocumentRendererPath: join(
       rendererSrcPath,
       'document/use-incremental-svg-document-renderer.ts'

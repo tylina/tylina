@@ -39,6 +39,27 @@ afterEach(() => {
 })
 
 describe('Document Preamble Area controller', () => {
+  test('activates Document from a restored Split source surface without a Preamble draft', async () => {
+    const source = '= Introduction\n'
+    const initial = createInitialEditorState(source)
+    const prefix = createSourceRangeForSelection({
+      source,
+      mainFilePath: initial.workspace.mainFilePath,
+      selection: { start: 0, end: 0 }
+    })!
+    const state: EditorState = {
+      ...initial,
+      mode: 'split',
+      activeEditingSurface: 'source'
+    }
+    runtime = new EditorSourceRuntime({ workspace: state.workspace })
+    const rendered = await renderController({ state, prefix })
+
+    act(() => rendered.getController().activateDocument())
+
+    expect(rendered.getState().activeEditingSurface).toBe('document')
+  })
+
   test('keeps edits out of canonical history until a successful draft is finished', async () => {
     const prefixSource = '#set text(size: 10pt)\n'
     const source = `${prefixSource}= Introduction\n`

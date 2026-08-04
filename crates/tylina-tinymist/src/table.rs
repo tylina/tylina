@@ -4,14 +4,13 @@ use serde::{Deserialize, Serialize};
 use typst::{
     foundations::{Packed, Smart},
     layout::Abs,
-    model::{TableCell, TableElem},
-    syntax::{Source, Span, SyntaxKind},
+    model::TableElem,
+    syntax::{Source, Span},
     visualize::{Color, Luma, Paint, ProcessColor, Stroke},
 };
 
 use crate::{
     CompiledMappingSnapshot, SourceEditPlan, SourceMappingError, SourceRange, position_for_offset,
-    source_range_with_leading_code_marker,
 };
 
 mod model;
@@ -44,13 +43,25 @@ pub struct TableEditorSpan {
     pub colspan: usize,
 }
 
+#[derive(Debug, Clone, Copy, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TableCellContentMode {
+    Markup,
+    Script,
+    Math,
+}
+
 #[derive(Debug, Clone, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TableEditorModel {
     pub columns: usize,
     pub rows: Vec<Vec<String>>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cell_modes: Vec<Vec<TableCellContentMode>>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub column_track_origins: Vec<Option<usize>>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cell_source_origins: Vec<Vec<Option<usize>>>,
     #[serde(default)]
     pub spans: Vec<TableEditorSpan>,
     pub header_rows: usize,
@@ -106,7 +117,11 @@ impl Default for TableEditorModel {
                         .collect()
                 })
                 .collect(),
+            cell_modes: (0..DEFAULT_ROWS)
+                .map(|_| vec![TableCellContentMode::Markup; DEFAULT_COLUMNS])
+                .collect(),
             column_track_origins: Vec::new(),
+            cell_source_origins: Vec::new(),
             spans: vec![],
             header_rows: 1,
             preset: TablePreset::Header,
@@ -152,6 +167,12 @@ struct FigureCaptionTarget {
     range: std::ops::Range<usize>,
     source: String,
     content_block: bool,
+}
+
+#[derive(Clone, Copy)]
+enum TableExpressionContext {
+    Markup,
+    Code,
 }
 
 impl CompiledMappingSnapshot {
@@ -211,7 +232,7 @@ impl CompiledMappingSnapshot {
             });
         }
 
-        match table_model_from_compiled(&source, &target) {
+        match table_model_from_compiled(world, &source, &target) {
             Ok(mut source_model) => {
                 let structure_editable = source_model.source_layout.is_some();
                 let model = &mut source_model.model;
@@ -299,7 +320,7 @@ impl CompiledMappingSnapshot {
                     "the current source style cannot be synthesized for a generated table",
                 ));
             }
-            let source_model = table_model_from_compiled(&source, target)
+            let source_model = table_model_from_compiled(world, &source, target)
                 .map_err(|issue| SourceMappingError::new(issue.message()))?;
             source_edit::rewrite_source_preserving_table(
                 &source,
@@ -312,7 +333,7 @@ impl CompiledMappingSnapshot {
             if let Some(figure) = &target.figure {
                 rewrite_existing_figure(&source, target, figure, model)?
             } else {
-                create_table_source(model)?
+                create_table_source_in_context(model, table_expression_context(&source, target)?)?
             }
         } else {
             create_table_source(model)?
@@ -335,6 +356,20 @@ impl CompiledMappingSnapshot {
             document_input_state: None,
         })
     }
+}
+
+fn table_expression_context(
+    source: &Source,
+    target: &TableTarget,
+) -> Result<TableExpressionContext, SourceMappingError> {
+    let call = source.find(target.source_call_span).ok_or_else(|| {
+        SourceMappingError::new("the table call does not have a stable source expression")
+    })?;
+    Ok(if target.table_range.start < call.range().start {
+        TableExpressionContext::Markup
+    } else {
+        TableExpressionContext::Code
+    })
 }
 
 fn rewrite_existing_figure(
@@ -417,12 +452,29 @@ fn mark_noncanonical_table_as_custom(
 }
 
 pub fn create_table_source(model: &TableEditorModel) -> Result<String, SourceMappingError> {
+    create_table_source_in_context(model, TableExpressionContext::Markup)
+}
+
+fn create_table_source_in_context(
+    model: &TableEditorModel,
+    context: TableExpressionContext,
+) -> Result<String, SourceMappingError> {
+    let expression = create_table_or_figure_expression(model)?;
+    Ok(match context {
+        TableExpressionContext::Markup => format!("#{expression}"),
+        TableExpressionContext::Code => expression,
+    })
+}
+
+fn create_table_or_figure_expression(
+    model: &TableEditorModel,
+) -> Result<String, SourceMappingError> {
     let table = create_table_expression(model)?;
     if !model.figure {
-        return Ok(format!("#{table}"));
+        return Ok(table);
     }
     Ok(format!(
-        "#figure(\n{},\n  caption: {},\n)",
+        "figure(\n{},\n  caption: {},\n)",
         indent_source(&table, 2),
         create_content_block(&model.caption)
     ))
@@ -530,38 +582,33 @@ fn append_table_rows(
             if span.is_some_and(|span| span.row != row || span.column != column) {
                 continue;
             }
-            append_cell(source, &model.rows[row][column], span, indent);
+            append_cell(
+                source,
+                &model.rows[row][column],
+                source_edit::table_cell_mode(model, row, column),
+                span,
+                indent,
+            );
         }
     }
 }
 
-fn append_cell(source: &mut String, cell: &str, span: Option<&TableEditorSpan>, indent: usize) {
+fn append_cell(
+    source: &mut String,
+    cell: &str,
+    mode: TableCellContentMode,
+    span: Option<&TableEditorSpan>,
+    indent: usize,
+) {
     let indentation = " ".repeat(indent);
     source.push_str(&indentation);
-    if let Some(span) = span {
-        let mut arguments = vec![];
-        if span.colspan > 1 {
-            arguments.push(format!("colspan: {}", span.colspan));
-        }
-        if span.rowspan > 1 {
-            arguments.push(format!("rowspan: {}", span.rowspan));
-        }
-        source.push_str(&format!("table.cell({})", arguments.join(", ")));
-    }
-    source.push('[');
-    if cell.contains('\n') {
-        source.push('\n');
-        for line in cell.lines() {
-            source.push_str(&indentation);
-            source.push_str("  ");
-            source.push_str(line);
-            source.push('\n');
-        }
-        source.push_str(&indentation);
-    } else {
-        source.push_str(cell);
-    }
-    source.push_str("],\n");
+    source.push_str(&source_edit::render_cell_expression(
+        cell,
+        mode,
+        span,
+        &indentation,
+    ));
+    source.push_str(",\n");
 }
 
 struct SourceBackedTableModel {
@@ -571,6 +618,7 @@ struct SourceBackedTableModel {
 }
 
 fn table_model_from_compiled(
+    world: &dyn typst::World,
     source: &typst::syntax::Source,
     target: &TableTarget,
 ) -> Result<SourceBackedTableModel, TableEditorIssueCode> {
@@ -587,14 +635,19 @@ fn table_model_from_compiled(
     if columns == 0 || row_count == 0 || columns > MAX_COLUMNS || row_count > MAX_ROWS {
         return Err(TableEditorIssueCode::SizeLimit);
     }
+    let source_cell_arguments =
+        targets::source_backed_table_cell_arguments(world, source, table, target.source_call_span);
 
     let mut seen_ranges = BTreeSet::new();
     let mut rows = Vec::with_capacity(row_count);
+    let mut cell_modes = Vec::with_capacity(row_count);
     let mut cell_ranges = Vec::with_capacity(row_count);
     let mut cell_source_ranges = Vec::with_capacity(row_count);
     let mut spans = vec![];
+    let mut parent_cell_index = 0;
     for y in 0..row_count {
         let mut row = Vec::with_capacity(columns);
+        let mut row_modes = Vec::with_capacity(columns);
         let mut row_ranges = Vec::with_capacity(columns);
         let mut row_source_ranges = Vec::with_capacity(columns);
         for x in 0..columns {
@@ -604,6 +657,7 @@ fn table_model_from_compiled(
                 .ok_or(TableEditorIssueCode::Unsynthesized)?;
             if parent.x != grid_x || parent.y != grid_y {
                 row.push(String::new());
+                row_modes.push(TableCellContentMode::Markup);
                 row_ranges.push(None);
                 row_source_ranges.push(None);
                 continue;
@@ -613,23 +667,27 @@ fn table_model_from_compiled(
                 .ok_or(TableEditorIssueCode::Unsynthesized)?;
             let source_cell = cell
                 .body
-                .to_packed::<TableCell>()
+                .to_packed::<typst::model::TableCell>()
                 .ok_or(TableEditorIssueCode::Unsynthesized)?;
-            let node = source
-                .find(source_cell.body.span())
+            let source_argument = source_cell_arguments
+                .as_ref()
+                .and_then(|arguments| arguments.get(parent_cell_index));
+            let (range, value, mode) = source_argument
+                .map(|argument| {
+                    (
+                        argument.value_range.clone(),
+                        argument.value.clone(),
+                        argument.mode,
+                    )
+                })
+                .or_else(|| targets::source_backed_table_cell_value(source, &source_cell))
                 .ok_or(TableEditorIssueCode::GeneratedCell)?;
-            let range = source_range_with_leading_code_marker(source.text(), node.range());
+            let source_argument_range =
+                source_argument.map(|argument| argument.argument_range.clone());
+            parent_cell_index += 1;
             if !seen_ranges.insert((range.start, range.end)) {
                 return Err(TableEditorIssueCode::RepeatedCells);
             }
-            let (cell_range, cell_source) = if node.kind() == SyntaxKind::ContentBlock {
-                source_edit::trimmed_source_range(
-                    source.text(),
-                    node.range().start + 1..node.range().end.saturating_sub(1),
-                )
-            } else {
-                source_edit::trimmed_source_range(source.text(), range)
-            };
             let colspan = cell.colspan.get();
             let rowspan = cell.rowspan.get();
             if colspan > 1 || rowspan > 1 {
@@ -640,14 +698,13 @@ fn table_model_from_compiled(
                     colspan,
                 });
             }
-            row.push(cell_source);
-            row_ranges.push(Some(cell_range));
-            row_source_ranges.push(source_edit::source_backed_cell_argument_range(
-                source,
-                &source_cell,
-            ));
+            row.push(value);
+            row_modes.push(mode);
+            row_ranges.push(Some(range));
+            row_source_ranges.push(source_argument_range);
         }
         rows.push(row);
+        cell_modes.push(row_modes);
         cell_ranges.push(row_ranges);
         cell_source_ranges.push(row_source_ranges);
     }
@@ -663,7 +720,9 @@ fn table_model_from_compiled(
     let model = TableEditorModel {
         columns,
         rows,
+        cell_modes,
         column_track_origins: Vec::new(),
+        cell_source_origins: Vec::new(),
         spans,
         header_rows,
         preset,
@@ -676,6 +735,10 @@ fn table_model_from_compiled(
         &model,
         &cell_source_ranges,
     );
+    let mut model = model;
+    if let Some(layout) = &source_layout {
+        model.cell_source_origins = layout.cell_source_origins().to_vec();
+    }
     Ok(SourceBackedTableModel {
         model,
         cell_ranges,

@@ -126,6 +126,9 @@ export function createDocumentIntelligencePreloadApi(
     resolveSourceRangeForHit(request) {
       return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.resolveSourceRangeForHit, request)
     },
+    documentTargetForHit(request) {
+      return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.documentTargetForHit, request)
+    },
     documentLinkTargetForHit(request) {
       return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.documentLinkTargetForHit, request)
     },

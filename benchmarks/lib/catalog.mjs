@@ -235,6 +235,23 @@ function validateCatalog(catalog) {
         fixture.customTableExpandedColumnsMarker !== undefined
       ) ||
       (
+        (fixture.customTableReplacementStartMarker === undefined) !==
+        (fixture.customTableReplacementEndMarker === undefined)
+      ) ||
+      (
+        fixture.customTableReplacementStartMarker !== undefined &&
+        (
+          typeof fixture.customTableReplacementStartMarker !== 'string' ||
+          fixture.customTableReplacementStartMarker.length === 0 ||
+          typeof fixture.customTableReplacementEndMarker !== 'string' ||
+          fixture.customTableReplacementEndMarker.length === 0
+        )
+      ) ||
+      (
+        fixture.customTableCaptionEditable !== undefined &&
+        typeof fixture.customTableCaptionEditable !== 'boolean'
+      ) ||
+      (
         fixture.expectedCompileInputVariant !== undefined &&
         !compileInputVariants.has(fixture.expectedCompileInputVariant)
       ) ||

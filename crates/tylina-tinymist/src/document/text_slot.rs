@@ -14,8 +14,10 @@ pub(crate) fn is_document_selection_within_text_leaf(
         .into_iter()
         .filter_map(|side| root.leaf_at(candidate_offset, side))
         .any(|leaf| {
-            matches!(leaf.kind(), SyntaxKind::Text | SyntaxKind::MathText)
-                && leaf.range().start <= proposed_range.start
+            matches!(
+                leaf.kind(),
+                SyntaxKind::Text | SyntaxKind::MathText | SyntaxKind::Link
+            ) && leaf.range().start <= proposed_range.start
                 && proposed_range.end <= leaf.range().end
         })
 }
@@ -110,7 +112,9 @@ fn is_same_line_text_slot_space(
 }
 
 fn is_text_slot_leaf_inside_range(leaf: &LinkedNode, range: &Range<usize>) -> bool {
-    matches!(leaf.kind(), SyntaxKind::Text | SyntaxKind::RawTrimmed)
-        && range.start <= leaf.range().start
+    matches!(
+        leaf.kind(),
+        SyntaxKind::Text | SyntaxKind::Link | SyntaxKind::RawTrimmed
+    ) && range.start <= leaf.range().start
         && leaf.range().end <= range.end
 }

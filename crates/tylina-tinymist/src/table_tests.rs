@@ -11,13 +11,24 @@ fn model(preset: TablePreset) -> TableEditorModel {
             vec!["Alpha".into(), "*One*".into()],
             vec!["Beta".into(), "$2$".into()],
         ],
+        cell_modes: vec![vec![TableCellContentMode::Markup; 2]; 3],
         column_track_origins: Vec::new(),
+        cell_source_origins: Vec::new(),
         spans: vec![],
         header_rows: 1,
         preset,
         figure: false,
         caption: "Table caption".into(),
     }
+}
+
+fn assert_model_without_source_origins_eq(
+    mut actual: TableEditorModel,
+    mut expected: TableEditorModel,
+) {
+    actual.cell_source_origins.clear();
+    expected.cell_source_origins.clear();
+    assert_eq!(actual, expected);
 }
 
 #[test]
@@ -68,7 +79,7 @@ fn reopens_generated_tables_from_compiled_semantics() {
             .expect("table inspection should run");
         assert!(inspection.existing);
         assert!(inspection.editable, "{preset:?}: {:?}", inspection.issue);
-        assert_eq!(inspection.model, expected);
+        assert_model_without_source_origins_eq(inspection.model, expected);
         assert_eq!(inspection.range.unwrap().start.offset, 0);
     }
 }
@@ -81,7 +92,9 @@ fn generates_and_reopens_merged_cells_from_compiled_semantics() {
             vec!["Combined".into(), String::new(), "Right".into()],
             vec![String::new(), String::new(), "Below".into()],
         ],
+        cell_modes: vec![vec![TableCellContentMode::Markup; 3]; 2],
         column_track_origins: Vec::new(),
+        cell_source_origins: Vec::new(),
         spans: vec![TableEditorSpan {
             row: 0,
             column: 0,
@@ -102,7 +115,89 @@ fn generates_and_reopens_merged_cells_from_compiled_semantics() {
         .inspect_table_for_source_range(MAIN_FILE, 1, source.len())
         .expect("merged table inspection should run");
     assert!(inspection.editable, "{:?}", inspection.issue);
-    assert_eq!(inspection.model, expected);
+    assert_model_without_source_origins_eq(inspection.model, expected);
+}
+
+#[test]
+fn exposes_table_cell_body_without_structural_wrapper_source() {
+    let source = r#"#let qty(value, unit) = [#value #unit]
+#table(
+  columns: 4,
+  [Frequency], table.cell(qty(1234567.89, "Hz"), colspan: 3, align: center),
+  [Voltage], qty(1, "kV"), qty(3, "kV"), qty(3, "kV"),
+  "literal", $x + y$, { [Block] }, [Markup],
+)"#;
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let inspection = snapshot
+        .inspect_table_for_source_range(MAIN_FILE, source.find("Frequency").unwrap(), source.len())
+        .expect("table inspection should run");
+
+    assert!(inspection.editable, "{:?}", inspection.issue);
+    assert_eq!(inspection.model.rows[0][1], "qty(1234567.89, \"Hz\")");
+    assert_eq!(inspection.model.rows[1][1], "qty(1, \"kV\")");
+    assert_eq!(
+        inspection.model.cell_modes[0][1],
+        TableCellContentMode::Script
+    );
+    assert_eq!(
+        inspection.model.cell_modes[1][1],
+        TableCellContentMode::Script
+    );
+    assert_eq!(
+        inspection.model.rows[2],
+        vec!["\"literal\"", "$x + y$", "{ [Block] }", "Markup",]
+    );
+    assert_eq!(
+        inspection.model.cell_modes[2],
+        vec![
+            TableCellContentMode::Script,
+            TableCellContentMode::Math,
+            TableCellContentMode::Script,
+            TableCellContentMode::Markup,
+        ]
+    );
+    assert_eq!(
+        inspection.model.spans,
+        vec![TableEditorSpan {
+            row: 0,
+            column: 1,
+            rowspan: 1,
+            colspan: 3,
+        }]
+    );
+
+    let mut edited = inspection.model;
+    edited.rows[1][1] = "#(qty(1, \"kV\")) \\\n#(qty(3, \"kV\"))".into();
+    edited.rows[1][2].clear();
+    edited.cell_modes[1][1] = TableCellContentMode::Markup;
+    edited.cell_modes[1][2] = TableCellContentMode::Markup;
+    edited.cell_source_origins[1][1] = None;
+    edited.cell_source_origins[1][2] = None;
+    edited.spans.push(TableEditorSpan {
+        row: 1,
+        column: 1,
+        rowspan: 1,
+        colspan: 2,
+    });
+    let plan = snapshot
+        .prepare_table_edit(
+            MAIN_FILE,
+            source.find("Frequency").unwrap(),
+            source.len(),
+            &edited,
+        )
+        .expect("merged code cells should produce a source edit");
+    assert!(plan.replacement.contains("table.cell(colspan: 2)["));
+    assert!(plan.replacement.contains(r#"#(qty(1, "kV")) \"#));
+    assert!(plan.replacement.contains("#(qty(3, \"kV\"))"));
+    assert!(!plan.replacement.contains("\"\"kV\"\""));
+    let start = plan.replace_start_offset.expect("replacement start");
+    let end = plan.replace_end_offset.expect("replacement end");
+    let next = format!("{}{}{}", &source[..start], plan.replacement, &source[end..]);
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, &next);
+    TinymistSourceMapper::compile(workspace)
+        .unwrap_or_else(|error| panic!("merged code cells should compile: {error}\n{next}"));
 }
 
 #[test]
@@ -129,7 +224,7 @@ fn reopens_a_merged_header_cell_for_each_table_preset() {
             .inspect_table_for_source_range(MAIN_FILE, 1, source.len())
             .expect("merged header inspection should run");
         assert!(inspection.editable, "{preset:?}: {:?}", inspection.issue);
-        assert_eq!(inspection.model, expected);
+        assert_model_without_source_origins_eq(inspection.model, expected);
     }
 }
 
@@ -172,7 +267,7 @@ fn generates_and_reopens_a_source_backed_table_figure_with_caption() {
     assert!(inspection.existing);
     assert!(inspection.editable, "{:?}", inspection.issue);
     assert!(inspection.caption_editable);
-    assert_eq!(inspection.model, expected);
+    assert_model_without_source_origins_eq(inspection.model, expected);
     let range = inspection.range.unwrap();
     assert_eq!(range.start.offset, 0);
     assert_eq!(range.end.offset, source.len());
@@ -287,6 +382,43 @@ fn edits_custom_figure_cells_while_preserving_every_table_option() {
 }
 
 #[test]
+fn converts_a_table_preset_without_inserting_a_markup_marker_in_code() {
+    let source = r#"#let qty(value, unit) = [#value #unit]
+
+#block(
+  table(columns: 2, fill: red, qty(1, "kV"), [Ready]),
+)"#;
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let selected_offset = source.find("qty(1").expect("script cell");
+    let inspection = snapshot
+        .inspect_table_for_source_range(MAIN_FILE, selected_offset, selected_offset)
+        .expect("nested table inspection should run");
+    assert!(inspection.editable, "{:?}", inspection.issue);
+    assert_eq!(inspection.model.preset, TablePreset::Custom);
+    assert_eq!(
+        inspection.model.cell_modes[0][0],
+        TableCellContentMode::Script
+    );
+
+    let mut edited = inspection.model;
+    edited.preset = TablePreset::ThreeLine;
+    let plan = snapshot
+        .prepare_table_edit(MAIN_FILE, selected_offset, selected_offset, &edited)
+        .expect("nested table preset conversion should be planned");
+    let start = plan.replace_start_offset.expect("replacement start");
+    let end = plan.replace_end_offset.expect("replacement end");
+    let next = format!("{}{}{}", &source[..start], plan.replacement, &source[end..]);
+
+    assert!(next.contains("#block(\n  table("), "{next}");
+    assert!(!next.contains("#block(\n  #table("), "{next}");
+    TinymistSourceMapper::compile(
+        MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, &next),
+    )
+    .unwrap_or_else(|error| panic!("code-context table preset should compile: {error}\n{next}"));
+}
+
+#[test]
 fn adds_rows_to_custom_tables_without_rewriting_their_options() {
     let source = "#table(columns: (2fr, 1fr), fill: red, [A], [B])";
     let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
@@ -297,6 +429,10 @@ fn adds_rows_to_custom_tables_without_rewriting_their_options() {
     assert!(inspection.structure_editable, "{inspection:?}");
     let mut edited = inspection.model;
     edited.rows.push(vec!["C".into(), "D".into()]);
+    edited
+        .cell_modes
+        .push(vec![TableCellContentMode::Markup; 2]);
+    edited.cell_source_origins.push(vec![None; 2]);
 
     let plan = snapshot
         .prepare_table_edit(MAIN_FILE, 1, source.len(), &edited)
@@ -344,6 +480,10 @@ fn inserts_a_custom_table_column_without_rewriting_existing_tracks() {
     edited.columns = 3;
     edited.rows[0].insert(1, String::new());
     edited.rows[1].insert(1, String::new());
+    edited.cell_modes[0].insert(1, TableCellContentMode::Markup);
+    edited.cell_modes[1].insert(1, TableCellContentMode::Markup);
+    edited.cell_source_origins[0].insert(1, None);
+    edited.cell_source_origins[1].insert(1, None);
     edited.column_track_origins.insert(1, None);
 
     let plan = snapshot
@@ -378,6 +518,11 @@ fn expands_multiple_custom_table_columns_while_editing_existing_cells() {
         vec!["A".into(), "Replaced B".into(), "E".into(), "F".into()],
         vec!["C".into(), "Replaced D".into(), "G".into(), "H".into()],
     ];
+    edited.cell_modes = vec![vec![TableCellContentMode::Markup; 4]; 2];
+    edited.cell_source_origins = vec![
+        vec![Some(0), None, None, None],
+        vec![Some(2), None, None, None],
+    ];
     edited.column_track_origins = vec![Some(0), Some(1), None, None];
 
     let plan = snapshot
@@ -405,6 +550,8 @@ fn removes_multiple_custom_table_columns_without_reassigning_tracks() {
     let mut edited = inspection.model;
     edited.columns = 2;
     edited.rows = vec![vec!["A".into(), "D".into()]];
+    edited.cell_modes = vec![vec![TableCellContentMode::Markup; 2]];
+    edited.cell_source_origins = vec![vec![Some(0), Some(3)]];
     edited.column_track_origins = vec![Some(0), Some(3)];
 
     let plan = snapshot
@@ -556,6 +703,10 @@ fn structurally_edits_a_semantically_compiled_custom_table_call() {
     edited.column_track_origins.push(None);
     edited.rows[0].push("E".into());
     edited.rows[1].push("F".into());
+    edited.cell_modes[0].push(TableCellContentMode::Markup);
+    edited.cell_modes[1].push(TableCellContentMode::Markup);
+    edited.cell_source_origins[0].push(None);
+    edited.cell_source_origins[1].push(None);
     let plan = snapshot
         .prepare_table_edit(MAIN_FILE, selected_offset, source.len(), &edited)
         .expect("custom table structure edit should be planned");

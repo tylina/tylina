@@ -2,7 +2,9 @@ import { describe, expect, test, vi } from 'vitest'
 
 import {
   createRenderedHit,
+  resolveDocumentTargetForHit,
   resolveSourceRangeForHit,
+  type DocumentHitTargetProvider,
   type DocumentIntelligenceProvider,
   type RenderedHit,
   type SourceRange
@@ -160,5 +162,60 @@ describe('source range resolution', () => {
       currentSourceRevision: 6
     })
     expect(provider.resolveSourceRangeForHit).not.toHaveBeenCalled()
+  })
+})
+
+describe('document point target resolution', () => {
+  const currentHit: RenderedHit = {
+    pageIndex: 0,
+    pagePoint: { x: 20, y: 30 },
+    pageSize: { width: 100, height: 100 },
+    pageOffset: { x: 0, y: 0 },
+    renderGeneration: 3,
+    sourceRevision: 5
+  }
+  const range: SourceRange = {
+    filePath: '/workspace/main.typ',
+    start: { path: '/workspace/main.typ', line: 0, column: 5, offset: 5 },
+    end: { path: '/workspace/main.typ', line: 0, column: 5, offset: 5 }
+  }
+
+  test('returns one provider-classified target for the rendered hit', async () => {
+    const result = {
+      hitRange: range,
+      target: { kind: 'text' as const, range }
+    }
+    const provider: DocumentHitTargetProvider = {
+      documentTargetForHit: vi.fn().mockResolvedValue(result)
+    }
+    const allowedFilePaths = ['/workspace/main.typ']
+
+    await expect(resolveDocumentTargetForHit({
+      provider,
+      hit: currentHit,
+      mode: 'nearest',
+      allowedFilePaths,
+      currentRenderGeneration: 3,
+      currentSourceRevision: 5
+    })).resolves.toEqual({ status: 'resolved', result })
+    expect(provider.documentTargetForHit).toHaveBeenCalledWith(
+      currentHit,
+      'nearest',
+      allowedFilePaths
+    )
+  })
+
+  test('does not query a target after rendered identity becomes stale', async () => {
+    const provider: DocumentHitTargetProvider = {
+      documentTargetForHit: vi.fn()
+    }
+
+    await expect(resolveDocumentTargetForHit({
+      provider,
+      hit: currentHit,
+      currentRenderGeneration: 4,
+      currentSourceRevision: 5
+    })).resolves.toMatchObject({ status: 'stale-render' })
+    expect(provider.documentTargetForHit).not.toHaveBeenCalled()
   })
 })

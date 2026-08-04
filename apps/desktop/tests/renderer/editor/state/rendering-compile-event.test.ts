@@ -2,9 +2,10 @@ import { describe, expect, test, vi } from 'vitest'
 
 import {
   TYLINA_RENDERED_EVENT,
+  TYLINA_RENDERED_SNAPSHOT_REQUEST_EVENT,
   applyDocumentDragSelection,
   applyDocumentDoubleClickSelection,
-  applyDocumentBlankPointPlaceholderAnchor,
+  applyDocumentEmptySourcePlaceholderAnchor,
   applyDocumentCaretMove,
   applyDocumentStructureSelectionRange,
   applyDocumentTargetMoveIntent,
@@ -55,6 +56,7 @@ import {
   applySelectionLadderShrink,
   setEditorMode,
   switchEditorWorkspaceMainFile,
+  subscribeRenderedSnapshotRequests,
 } from '../../../../src/renderer/src/editor/state'
 import type { EditorState } from '../../../../src/renderer/src/editor/state'
 
@@ -123,6 +125,10 @@ describe('desktop editor compile and rendered event state', () => {
       selectedSourceRange: null,
       selectedRenderedPositions: [],
       selectedRenderedSelectionBoxes: [],
+      documentTargetKind: null,
+      documentTargetAnchorBoxes: [],
+      documentAnchorPageCountRecovery: null,
+      documentStructureSelectionReturnTarget: null,
       mainFilePath: '/untitled/main.typ',
       pageMetadata: [
         {
@@ -143,6 +149,24 @@ describe('desktop editor compile and rendered event state', () => {
 
     expect(dispatchEvent).toHaveBeenCalledTimes(1)
     expect(dispatchEvent.mock.calls[0]?.[0]).toMatchObject({
+      type: TYLINA_RENDERED_EVENT,
+      detail
+    })
+  })
+
+  test('re-emits the current rendered snapshot when instrumentation requests it', () => {
+    const target = new EventTarget()
+    const detail = createRenderedEventDetail(createInitialEditorState())
+    const listener = vi.fn()
+    target.addEventListener(TYLINA_RENDERED_EVENT, listener)
+    const unsubscribe = subscribeRenderedSnapshotRequests(target, () => detail)
+
+    target.dispatchEvent(new Event(TYLINA_RENDERED_SNAPSHOT_REQUEST_EVENT))
+    unsubscribe()
+    target.dispatchEvent(new Event(TYLINA_RENDERED_SNAPSHOT_REQUEST_EVENT))
+
+    expect(listener).toHaveBeenCalledTimes(1)
+    expect(listener.mock.calls[0]?.[0]).toMatchObject({
       type: TYLINA_RENDERED_EVENT,
       detail
     })

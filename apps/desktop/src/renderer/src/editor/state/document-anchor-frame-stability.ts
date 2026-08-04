@@ -16,6 +16,9 @@ import {
 } from './compile'
 import { isDocumentEditingSurfaceActive } from './document-editing'
 import { applyDocumentPlaceholderAnchorRange } from './document-targets'
+import {
+  cloneDocumentAnchorFallbackFeedback
+} from './document-anchor-recovery'
 
 export interface DocumentAnchorFrameInput {
   requestKey: string
@@ -47,7 +50,16 @@ export function guardDocumentAnchorPageCount(
         : {
             pageCountMismatchFallbackRange: pageCountMismatchFallbackRange
               ? cloneSourceRange(pageCountMismatchFallbackRange)
-              : null
+              : null,
+            pageCountMismatchFallbackFeedback:
+              isSameSourceRange(
+                state.documentAnchor.pageCountMismatchFallbackRange ?? null,
+                pageCountMismatchFallbackRange ?? null
+              )
+                ? cloneDocumentAnchorFallbackFeedback(
+                    state.documentAnchor.pageCountMismatchFallbackFeedback
+                  )
+                : null
           })
     }
   }
@@ -66,13 +78,16 @@ export function rejectDocumentAnchorPageCountChange(
     return null
   }
   const fallbackRange = anchor.pageCountMismatchFallbackRange ?? null
+  const fallbackFeedback = cloneDocumentAnchorFallbackFeedback(
+    anchor.pageCountMismatchFallbackFeedback
+  )
   const direction = anchor.pageCountMismatchDirection
   return {
     ...state,
     documentAnchor: null,
-    documentAnchorPageCountRecovery: fallbackRange && direction
+    documentAnchorPageCountRecovery: fallbackRange
       ? {
-          direction,
+          ...(direction ? { direction } : {}),
           skippedRange: cloneSourceRange(anchor.selectedSourceRange),
           stableRange: cloneSourceRange(fallbackRange)
         }
@@ -82,12 +97,16 @@ export function rejectDocumentAnchorPageCountChange(
       : null,
     selectionLadderStack: [],
     documentStructureSelectionReturnTarget: null,
-    documentInvisibleSourceTarget: null,
-    documentProviderCoarseTarget: null,
+    documentInvisibleSourceTarget:
+      fallbackFeedback?.documentInvisibleSourceTarget ?? null,
+    documentProviderCoarseTarget:
+      fallbackFeedback?.documentProviderCoarseTarget ?? null,
     documentSelectionAnchorOffset: null,
     documentSelectionFocusOffset: null,
-    selectedRenderedPositions: [],
-    selectedRenderedSelectionBoxes: [],
+    selectedRenderedPositions:
+      fallbackFeedback?.selectedRenderedPositions ?? [],
+    selectedRenderedSelectionBoxes:
+      fallbackFeedback?.selectedRenderedSelectionBoxes ?? [],
     compileError: null
   }
 }

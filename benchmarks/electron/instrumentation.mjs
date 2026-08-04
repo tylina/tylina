@@ -167,6 +167,22 @@ export async function installInstrumentation(client) {
   })()`)
 }
 
+export async function requestCurrentRenderedSnapshot(client) {
+  const previousEventCount = await evaluateCdp(
+    client,
+    'window.__tylinaBenchmark?.events?.length ?? 0'
+  )
+  await evaluateCdp(client, `(() => {
+    window.dispatchEvent(new Event('tylina:request-rendered-snapshot'))
+    return true
+  })()`)
+  await waitForCdpValue(
+    client,
+    `window.__tylinaBenchmark.events.length > ${previousEventCount}`,
+    { timeoutMs: 3_000, description: 'the current rendered editor snapshot' }
+  )
+}
+
 export function compactRenderedEventHistory(client) {
   return evaluateCdp(client, `(() => {
     const events = window.__tylinaBenchmark?.events

@@ -34,7 +34,10 @@ import type {
   DocumentTargetMoveIntent,
   EditorState
 } from '../types'
-import { createDocumentTargetBoundaryMoveRange } from './document-target-boundaries'
+import {
+  createDocumentTargetBoundaryMoveRange,
+  createSelectedDocumentStructureBoundaryMoveRange
+} from './document-target-boundaries'
 import { canDocumentInteractWithSourceRange } from './document-interaction-scope'
 import { hasActiveDocumentFeedback } from './document-feedback-invariant'
 import { hasSameResolvedDocumentStructureSelection } from './document-selection'
@@ -43,12 +46,25 @@ import {
   createDocumentSelectionMoveFocusOffset,
   isBackwardDocumentArrowDirection
 } from './document-text-navigation'
+import {
+  createDocumentAnchorRecoveryMoveRange,
+  hasSameDocumentAnchorFallbackFeedback,
+  resolveDocumentAnchorFallbackFeedback
+} from './document-anchor-recovery'
+import { createDocumentTargetAnchorBoxes } from './document-target-feedback'
 
 export function createDocumentCaretMoveTargetRange(
   state: EditorState,
   direction: DocumentArrowDirection,
   granularity: DocumentMoveGranularity = 'character'
 ): SourceRange | null {
+  const recoveryRange = createDocumentAnchorRecoveryMoveRange(
+    state,
+    direction,
+    granularity
+  )
+  if (recoveryRange) return recoveryRange
+
   const sourceTarget =
     state.documentInvisibleSourceTarget ?? state.documentProviderCoarseTarget
   if (sourceTarget && isDocumentEditingSurfaceActive(state)) {
@@ -59,39 +75,17 @@ export function createDocumentCaretMoveTargetRange(
     )
   }
 
-  const structureTarget = state.documentStructureSelectionReturnTarget
-  if (
-    structureTarget?.openEnded &&
-    structureTarget.enteredByDirection === direction &&
-    state.selectedSourceRange &&
-    !isCollapsedSourceRange(state.selectedSourceRange) &&
-    isDocumentEditingSurfaceActive(state)
-  ) {
-    return createDocumentTargetBoundaryMoveRange(
-      state,
-      state.selectedSourceRange,
-      direction
-    )
-  }
+  const structureBoundary =
+    createSelectedDocumentStructureBoundaryMoveRange(state, direction)
+  if (structureBoundary) return structureBoundary
 
   const context = createEditableDocumentSourceContext(state)
   if (!context) {
     return null
   }
   const { filePath, source, selection } = context
-  const recovery = state.documentAnchorPageCountRecovery
-  const moveSelection = recovery &&
-      recovery.direction === direction &&
-      isSameSourceRange(state.selectedSourceRange, recovery.stableRange) &&
-      recovery.skippedRange.filePath === filePath
-    ? {
-        start: recovery.skippedRange.start.offset,
-        end: recovery.skippedRange.end.offset
-      }
-    : selection
-
   if (
-    moveSelection.start !== moveSelection.end &&
+    selection.start !== selection.end &&
     state.documentStructureSelectionReturnTarget &&
     isOppositeDocumentArrowDirection(
       direction,
@@ -103,7 +97,7 @@ export function createDocumentCaretMoveTargetRange(
 
   const offset = createDocumentCaretMoveOffset(
     source,
-    moveSelection,
+    selection,
     direction,
     granularity
   )
@@ -137,6 +131,37 @@ export function createDocumentTargetMoveContext(
   state: EditorState,
   direction: DocumentArrowDirection
 ): DocumentTargetContext | undefined {
+  const recovery = state.documentAnchorPageCountRecovery
+  if (
+    recovery &&
+    (recovery.direction === undefined || recovery.direction === direction) &&
+    isSameSourceRange(state.selectedSourceRange, recovery.stableRange)
+  ) {
+    return {
+      selectedStartOffset: recovery.stableRange.start.offset,
+      selectedEndOffset: recovery.stableRange.end.offset,
+      originStartOffset: recovery.skippedRange.start.offset,
+      originEndOffset: recovery.skippedRange.end.offset,
+      direction
+    }
+  }
+
+  const sourceTarget =
+    state.documentInvisibleSourceTarget ?? state.documentProviderCoarseTarget
+  if (
+    sourceTarget &&
+    sourceTarget.enteredByDirection === direction &&
+    isSameSourceRange(state.selectedSourceRange, sourceTarget.range)
+  ) {
+    return {
+      selectedStartOffset: sourceTarget.range.start.offset,
+      selectedEndOffset: sourceTarget.range.end.offset,
+      originStartOffset: sourceTarget.returnRange.start.offset,
+      originEndOffset: sourceTarget.returnRange.end.offset,
+      direction
+    }
+  }
+
   const selection = createEditableDocumentSelection(state)
   const returnTarget = state.documentStructureSelectionReturnTarget
   if (!selection) {
@@ -175,22 +200,28 @@ export function createDocumentTargetMoveContext(
   }
 }
 
+interface DocumentTargetMoveIntentInput {
+  candidateRange: SourceRange
+  direction: DocumentArrowDirection
+}
+
+export function createDocumentTargetMoveIntent(
+  input: DocumentTargetMoveIntentInput & { target: null }
+): null
+export function createDocumentTargetMoveIntent(
+  input: DocumentTargetMoveIntentInput & { target: DocumentTarget }
+): DocumentTargetMoveIntent
+export function createDocumentTargetMoveIntent(
+  input: DocumentTargetMoveIntentInput & { target: DocumentTarget | null }
+): DocumentTargetMoveIntent | null
 export function createDocumentTargetMoveIntent({
   candidateRange,
   direction,
   target
-}: {
-  candidateRange: SourceRange
-  direction: DocumentArrowDirection
+}: DocumentTargetMoveIntentInput & {
   target: DocumentTarget | null
-}): DocumentTargetMoveIntent {
-  if (!target) {
-    return {
-      kind: 'placeholder-anchor',
-      range: candidateRange,
-      fromDirection: direction
-    }
-  }
+}): DocumentTargetMoveIntent | null {
+  if (!target) return null
 
   if (target.kind === 'text') {
     if (target.placeholderAnchor) {
@@ -288,39 +319,12 @@ export function createDocumentDeletionTargetContext(
   }
 }
 
-export function applyDocumentDeletionBoundaryAnchor(
-  state: EditorState,
-  direction: DocumentDeletionDirection
-): EditorState | null {
-  const context = createEditableDocumentSourceContext(state)
-  const selection = context?.selection
-  if (!context || !selection || selection.start !== selection.end) {
-    return null
-  }
-
-  const isAtSourceBoundary =
-    direction === 'backspace'
-      ? selection.start === 0
-      : selection.end === context.source.length
-  if (!isAtSourceBoundary) {
-    return null
-  }
-
-  return applyDocumentPlaceholderAnchorRange(
-    state,
-    createCollapsedSourceRange({
-      source: context.source,
-      mainFilePath: context.filePath,
-      offset: selection.start
-    })
-  )
-}
-
 export function applyDocumentDeletionTargetResolution(
   state: EditorState,
   direction: DocumentDeletionDirection,
   target: DocumentTarget | null,
-  granularity: DocumentDeletionGranularity = 'character'
+  granularity: DocumentDeletionGranularity = 'character',
+  resolvedAnchorBoxes?: RenderedSelectionBox[]
 ): EditorState {
   const context = createEditableDocumentSourceContext(state)
   const selection = context?.selection
@@ -350,7 +354,7 @@ export function applyDocumentDeletionTargetResolution(
       range: target.range,
       returnRange: selectedSourceRange,
       ...(target.openEnded ? { openEnded: true } : {})
-    })
+    }, resolvedAnchorBoxes)
   }
 
   return applyDocumentStructureSelectionRange(
@@ -367,7 +371,8 @@ export function applyDocumentDeletionTargetResolution(
 
 export function applyDocumentTargetMoveIntent(
   state: EditorState,
-  intent: DocumentTargetMoveIntent
+  intent: DocumentTargetMoveIntent,
+  resolvedAnchorBoxes?: RenderedSelectionBox[]
 ): EditorState | null {
   switch (intent.kind) {
     case 'text-caret':
@@ -397,7 +402,9 @@ export function applyDocumentTargetMoveIntent(
           return applyDocumentSelectionOriginRange(state, origin)
         }
 
-        return applyDocumentPlaceholderAnchorRange(state, intent.returnRange)
+        return applyDocumentPlaceholderAnchorRange(state, intent.returnRange, {
+          pageCountMismatchDirection: intent.fromDirection
+        })
       }
 
       return applyDocumentStructureSelectionRange(
@@ -415,27 +422,31 @@ export function applyDocumentTargetMoveIntent(
         state.documentInvisibleSourceTarget &&
         isSameSourceRange(state.documentInvisibleSourceTarget.range, intent.range)
       ) {
-        return applyDocumentPlaceholderAnchorRange(state, intent.returnRange)
+        return applyDocumentPlaceholderAnchorRange(state, intent.returnRange, {
+          pageCountMismatchDirection: intent.fromDirection
+        })
       }
       return applyDocumentInvisibleSourceRange(state, intent.range, {
         enteredByDirection: intent.fromDirection,
         range: intent.range,
         returnRange: intent.returnRange,
         ...(intent.openEnded ? { openEnded: true } : {})
-      })
+      }, resolvedAnchorBoxes)
     case 'provider-coarse':
       if (
         state.documentProviderCoarseTarget &&
         isSameSourceRange(state.documentProviderCoarseTarget.range, intent.range)
       ) {
-        return applyDocumentPlaceholderAnchorRange(state, intent.returnRange)
+        return applyDocumentPlaceholderAnchorRange(state, intent.returnRange, {
+          pageCountMismatchDirection: intent.fromDirection
+        })
       }
       return applyDocumentProviderCoarseRange(state, intent.range, {
         enteredByDirection: intent.fromDirection,
         range: intent.range,
         returnRange: intent.returnRange,
         ...(intent.openEnded ? { openEnded: true } : {})
-      })
+      }, resolvedAnchorBoxes)
   }
 }
 
@@ -550,17 +561,19 @@ export function applyDocumentStructureSelectionRange(
 export function applyDocumentPointTargetResolution(
   state: EditorState,
   pointRange: SourceRange,
-  target: DocumentTarget | null
+  target: DocumentTarget
 ): EditorState {
   if (
     !canDocumentInteractWithSourceRange(state, pointRange) ||
-    (target && !canDocumentInteractWithSourceRange(state, target.range))
+    !canDocumentInteractWithSourceRange(state, target.range)
   ) {
     return state
   }
 
-  if (!target || target.kind === 'text') {
-    return applyDocumentTextCaretRange(state, target?.range ?? pointRange)
+  if (target.kind === 'text') {
+    return target.placeholderAnchor
+      ? applyDocumentPlaceholderAnchorRange(state, target.range)
+      : applyDocumentTextCaretRange(state, target.range)
   }
 
   if (target.kind === 'visibleStructure') {
@@ -587,7 +600,8 @@ export function applyDocumentPointTargetResolution(
 function applyDocumentInvisibleSourceRange(
   state: EditorState,
   selectedSourceRange: SourceRange,
-  target: Omit<DocumentInvisibleSourceTarget, 'anchorBoxes'>
+  target: Omit<DocumentInvisibleSourceTarget, 'anchorBoxes'>,
+  resolvedAnchorBoxes?: RenderedSelectionBox[]
 ): EditorState {
   if (!canDocumentInteractWithSourceRange(state, selectedSourceRange)) {
     return state
@@ -609,7 +623,7 @@ function applyDocumentInvisibleSourceRange(
       enteredByDirection: target.enteredByDirection,
       range: cloneSourceRange(target.range),
       returnRange: cloneSourceRange(target.returnRange),
-      anchorBoxes: createDocumentTargetAnchorBoxes(state),
+      anchorBoxes: createDocumentTargetAnchorBoxes(state, resolvedAnchorBoxes),
       ...(target.openEnded ? { openEnded: true } : {})
     },
     documentProviderCoarseTarget: null,
@@ -623,7 +637,8 @@ function applyDocumentInvisibleSourceRange(
 function applyDocumentProviderCoarseRange(
   state: EditorState,
   selectedSourceRange: SourceRange,
-  target: Omit<DocumentProviderCoarseTarget, 'anchorBoxes'>
+  target: Omit<DocumentProviderCoarseTarget, 'anchorBoxes'>,
+  resolvedAnchorBoxes?: RenderedSelectionBox[]
 ): EditorState {
   if (!canDocumentInteractWithSourceRange(state, selectedSourceRange)) {
     return state
@@ -646,7 +661,7 @@ function applyDocumentProviderCoarseRange(
       enteredByDirection: target.enteredByDirection,
       range: cloneSourceRange(target.range),
       returnRange: cloneSourceRange(target.returnRange),
-      anchorBoxes: createDocumentTargetAnchorBoxes(state),
+      anchorBoxes: createDocumentTargetAnchorBoxes(state, resolvedAnchorBoxes),
       ...(target.openEnded ? { openEnded: true } : {})
     },
     documentSelectionAnchorOffset: null,
@@ -654,20 +669,6 @@ function applyDocumentProviderCoarseRange(
     selectedRenderedPositions: [],
     selectedRenderedSelectionBoxes: []
   }
-}
-
-function createDocumentTargetAnchorBoxes(state: EditorState): RenderedSelectionBox[] {
-  if (state.selectedRenderedSelectionBoxes.length > 0) {
-    return state.selectedRenderedSelectionBoxes.map((box) => ({ ...box }))
-  }
-
-  return state.selectedRenderedPositions.map((position) => ({
-    pageIndex: position.pageIndex,
-    x: position.x,
-    y: position.y,
-    width: 2,
-    height: position.height
-  }))
 }
 
 export function applyDocumentSelectionMove(
@@ -835,16 +836,19 @@ export function applyDocumentCaretMappingResult(
     return state
   }
 
-  return (
-    applyDocumentTargetMoveIntent(
-      state,
-      createDocumentTargetMoveIntent({
-        candidateRange: state.selectedSourceRange,
-        direction: 'right',
-        target: result.target
-      })
-    ) ?? state
-  )
+  if (result.target && result.target.kind !== 'text') {
+    if (state.documentAnchorPageCountRecovery) return state
+    return applyDocumentPlaceholderAnchorRange(state, state.selectedSourceRange, {
+      pageCountMismatchFallbackRange: state.selectedSourceRange
+    })
+  }
+
+  const intent = createDocumentTargetMoveIntent({
+    candidateRange: state.selectedSourceRange,
+    direction: 'right',
+    target: result.target
+  })
+  return intent ? applyDocumentTargetMoveIntent(state, intent) ?? state : state
 }
 
 export function applySelectedRenderedSelectionBoxes(
@@ -937,6 +941,11 @@ export function applyDocumentPlaceholderAnchorRange(
             !isSameSourceRange(state.selectedSourceRange, selectedSourceRange)
           ? cloneSourceRange(state.selectedSourceRange)
           : null
+  const inheritedPageCountMismatchFallbackFeedback =
+    resolveDocumentAnchorFallbackFeedback(
+      state,
+      inheritedPageCountMismatchFallbackRange
+    )
   if (
     !state.documentInlineMarkupProjection &&
     state.documentAnchor?.anchorSource === anchorSource &&
@@ -945,6 +954,10 @@ export function applyDocumentPlaceholderAnchorRange(
     isSameSourceRange(
       state.documentAnchor.pageCountMismatchFallbackRange ?? null,
       inheritedPageCountMismatchFallbackRange
+    ) &&
+    hasSameDocumentAnchorFallbackFeedback(
+      state.documentAnchor.pageCountMismatchFallbackFeedback,
+      inheritedPageCountMismatchFallbackFeedback
     ) &&
     isSameSourceRange(state.documentAnchor.selectedSourceRange, selectedSourceRange) &&
     isSameSourceRange(state.selectedSourceRange, selectedSourceRange)
@@ -965,6 +978,8 @@ export function applyDocumentPlaceholderAnchorRange(
             ? {}
             : { expectedPageCount: inheritedExpectedPageCount }),
           pageCountMismatchFallbackRange: inheritedPageCountMismatchFallbackRange,
+          pageCountMismatchFallbackFeedback:
+            inheritedPageCountMismatchFallbackFeedback,
           ...(pageCountMismatchDirection
             ? { pageCountMismatchDirection }
             : {})

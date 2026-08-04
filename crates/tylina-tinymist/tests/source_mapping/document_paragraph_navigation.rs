@@ -109,10 +109,11 @@ fn vertical_navigation_keeps_leading_blank_lines_as_placeholder_anchors() {
         )
         .expect("leading blank line navigation query should run");
 
-    assert!(
-        target.is_none(),
-        "leading blank lines belong to the Prefix/placeholder path: {target:?}"
-    );
+    let target = target.expect("provider should confirm the blank-line placeholder");
+    assert_eq!(target.kind, DocumentTargetKind::Text);
+    assert!(target.placeholder_anchor);
+    assert_eq!(target.range.start.offset, blank_line);
+    assert_eq!(target.range.end.offset, blank_line);
 }
 
 #[test]
@@ -251,6 +252,7 @@ fn vertical_navigation_keeps_an_indented_content_block_closing_boundary_as_an_an
         .expect("fixture has a trailing empty paragraph")
         + 1;
     let closing_line_start = blank_line + 1;
+    let closing_boundary = source.find(']').expect("fixture has a closing boundary");
     let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
     let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
 
@@ -269,10 +271,7 @@ fn vertical_navigation_keeps_an_indented_content_block_closing_boundary_as_an_an
         )
         .expect("closing boundary navigation query should run");
 
-    assert!(
-        target.is_none(),
-        "an indented closing delimiter stays on the placeholder path: {target:?}"
-    );
+    assert_placeholder_target(target, closing_boundary);
 }
 
 #[test]
@@ -449,9 +448,121 @@ fn vertical_navigation_keeps_content_block_boundary_paragraphs_as_anchors() {
             )
             .expect("content block boundary navigation query should run");
 
-        assert!(
-            target.is_none(),
-            "leading and trailing content slots stay on the placeholder path: {target:?}"
-        );
+        assert_placeholder_target(target, blank_line);
     }
+}
+
+#[test]
+fn vertical_navigation_keeps_block_raw_delimiters_as_anchors() {
+    let source = "#let code-block(title, body) = body\n\
+#code-block([API Request])[\n\
+  ```http\n\
+  {\n\
+    \"content\": \"Explain...\"\n\
+  }\n\
+  ```\n\
+]\n\
+\n\
+Next paragraph.\n";
+    let last_line = source.rfind('}').expect("fixture has final raw line");
+    let closing_delimiter = source.rfind("```").expect("fixture has closing delimiter");
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let target = snapshot
+        .document_target_for_source_offset_with_context(
+            MAIN_FILE,
+            closing_delimiter,
+            Some(DocumentTargetContext {
+                selected_start_offset: last_line,
+                selected_end_offset: last_line,
+                origin_start_offset: Some(last_line),
+                origin_end_offset: Some(last_line),
+                direction: DocumentTargetDirection::Down,
+                intent: None,
+            }),
+        )
+        .expect("raw delimiter navigation query should run");
+
+    assert_placeholder_target(target, closing_delimiter);
+}
+
+#[test]
+fn vertical_navigation_reaches_a_transformed_block_raw_closing_delimiter() {
+    let source = "#import \"@preview/codly:1.3.0\": *\n\
+#import \"@preview/codly-languages:0.1.1\": *\n\
+#show: codly-init.with()\n\
+#codly(languages: codly-languages)\n\
+#let code-block(title, body) = body\n\
+#code-block([API Request])[\n\
+  ```http\n\
+  {\n\
+    \"content\": \"Explain...\"\n\
+  }\n\
+  ```\n\
+]\n\
+\n\
+Next paragraph.\n";
+    let next_paragraph = source
+        .find("Next paragraph")
+        .expect("fixture has following paragraph");
+    let closing_delimiter = source.rfind("```").expect("fixture has closing delimiter");
+    let indentation = source[..closing_delimiter]
+        .rfind('\n')
+        .map_or(0, |offset| offset + 1);
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let target = snapshot
+        .document_target_for_source_offset_with_context(
+            MAIN_FILE,
+            indentation,
+            Some(DocumentTargetContext {
+                selected_start_offset: next_paragraph,
+                selected_end_offset: next_paragraph,
+                origin_start_offset: Some(next_paragraph),
+                origin_end_offset: Some(next_paragraph),
+                direction: DocumentTargetDirection::Up,
+                intent: None,
+            }),
+        )
+        .expect("transformed raw delimiter navigation query should run");
+
+    let target = target.expect("closing raw delimiter must remain reachable");
+    assert_eq!(target.range.start.offset, closing_delimiter);
+}
+
+#[test]
+fn vertical_navigation_selects_an_inline_visible_structure_at_its_boundary() {
+    let source = "#let stat-row(..items) = grid(..items.pos().map(item => item.at(\"value\")))\n\
+#stat-row(\n\
+  (value: [98.7%]),\n\
+  (value: [#sym.lt 0.1%]),\n\
+)\n";
+    let origin = source.find("98.7%").expect("fixture has origin text");
+    let candidate = source
+        .find("#sym.lt")
+        .expect("fixture has inline structure");
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let target = snapshot
+        .document_target_for_source_offset_with_context(
+            MAIN_FILE,
+            candidate,
+            Some(DocumentTargetContext {
+                selected_start_offset: origin,
+                selected_end_offset: origin,
+                origin_start_offset: Some(origin),
+                origin_end_offset: Some(origin),
+                direction: DocumentTargetDirection::Down,
+                intent: None,
+            }),
+        )
+        .expect("inline structure navigation query should run")
+        .expect("vertical navigation must not stall on an inline structure boundary");
+
+    assert_eq!(target.kind, DocumentTargetKind::VisibleStructure);
+    assert_eq!(target.range.start.offset, candidate);
+    assert_eq!(target.range.end.offset, candidate + "#sym.lt".len());
 }

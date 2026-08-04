@@ -2,12 +2,13 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tylina_tinymist::{
     BibliographyEntry, ContentPastePlan, DocumentContext, DocumentFunctionArgumentMutation,
-    DocumentLinkTarget, DocumentNode, DocumentNodeHierarchyDirection, DocumentNodeMovePosition,
-    DocumentProgressiveInput, DocumentReuseItem, DocumentSelectionLadderRange, DocumentSetupModel,
-    DocumentStandaloneCopyCandidate, DocumentTarget, DocumentTargetContext,
-    DocumentTargetDirection, DocumentVisualNavigationGranularity, DocumentVisualTarget,
-    LinkEditorInspection, LinkEditorModel, MarkdownPastePlan, MathConversionMode, MathPlacement,
-    MermaidEditorInspection, MermaidEditorModel, PackagePrefixModel, PagePoint,
+    DocumentHitTarget, DocumentLinkTarget, DocumentNode, DocumentNodeHierarchyDirection,
+    DocumentNodeMovePosition, DocumentProgressiveInput, DocumentReuseItem,
+    DocumentSelectionLadderRange, DocumentSetupModel, DocumentStandaloneCopyCandidate,
+    DocumentTarget, DocumentTargetContext, DocumentTargetDirection,
+    DocumentVisualNavigationGranularity, DocumentVisualTarget, LinkEditorInspection,
+    LinkEditorModel, MarkdownPastePlan, MathConversionMode, MathPlacement, MermaidEditorInspection,
+    MermaidEditorModel, PackagePrefixModel, PagePoint, RenderedHitResolutionMode,
     RenderedPageSummary, RenderedPngOverview, RenderedPngPage, RenderedSelectionBox,
     RenderedSvgPage, RenderedVisualNavigationOrigin, SlideConstructorCandidate,
     SlideConstructorInsertion, SlideDeckInspection, SlideEditAction, SourceCommandKind,
@@ -406,6 +407,14 @@ pub(crate) enum QueryInput {
         #[serde(rename = "allowedFilePaths", default)]
         allowed_file_paths: Option<Vec<String>>,
     },
+    #[serde(rename = "documentTargetForHit")]
+    DocumentTargetForHit {
+        hit: RenderedHitInput,
+        #[serde(default)]
+        mode: RenderedHitResolutionMode,
+        #[serde(rename = "allowedFilePaths", default)]
+        allowed_file_paths: Option<Vec<String>>,
+    },
     #[serde(rename = "documentLinkTargetForHit")]
     DocumentLinkTargetForHit { hit: RenderedHitInput },
     #[serde(rename = "inspectLink")]
@@ -427,14 +436,6 @@ pub(crate) enum QueryInput {
         end_offset: usize,
         model: LinkEditorModel,
     },
-}
-
-#[derive(Debug, Default, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) enum RenderedHitResolutionMode {
-    #[default]
-    Exact,
-    Nearest,
 }
 
 #[derive(Debug, Deserialize)]
@@ -546,6 +547,10 @@ pub(crate) enum SidecarResponse {
     },
     DocumentTarget {
         target: Option<DocumentTarget>,
+    },
+    DocumentHitTarget {
+        #[serde(rename = "documentHitTarget")]
+        document_hit_target: Option<DocumentHitTarget>,
     },
     DocumentVisualTarget {
         #[serde(rename = "documentVisualTarget")]

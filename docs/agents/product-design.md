@@ -342,10 +342,13 @@ modal draft 自己持有撤销/重做历史；连续单元格或 caption 输入�
 既有目标只在 compiled `TableElem` 或 compiled `FigureElem` 的直接 body 是同一个 `TableElem` 时识别；
 `table` 与 `std.table` 都沿用这条 native element 语义，不按 callee 文本分叉。
 对自定义 wrapper，exact AST `FuncCall` 的真实 trace 必须只产生一个 `TableElem`，
-且 compiled cells 必须唯一归属该调用中的 source-backed arguments；
+且 compiled logical cell sequence 必须与调用末尾连续的 source-backed positional arguments 一一对齐；
+任何可直接映射的 compiled cell body span 都必须落在同槽 argument 内；
 这时 provider 以外层调用作为 table source scope，并可继续识别直接包含它的 source-backed figure。
 函数名或 `-table` 后缀只用于用户命名，不构成表格证据；一次产生多个 table 时保持普通结构编辑。
-provider 从 compiled `TableCell` 及其真实 body span 恢复 cells 和 spans，
+provider 优先从 compiled `TableCell` 的真实 body span 恢复 cell；
+wrapper 改写 body span 时，从已验证的一一对应 source argument 恢复原 cell expression，
+因此 content block、函数调用和其它稳定 source expression 都能逐格编辑；
 figure caption 必须有稳定 source range。
 编辑既有 table figure 时，provider 只替换真实 table 与 caption 子范围，
 保留 placement、label 及其它 surrounding figure source。
@@ -356,7 +359,11 @@ figure caption 必须有稳定 source range。
 行列、合并与拆分直接重写该序列；列数变化只更新 provider 确认的 `columns` expression。
 tuple `columns` 的既有轨道由 provider 在当前表格 draft 中携带来源身份；
 保留列逐字复用原轨道，新列使用 `auto`，删除列只移除对应轨道。
-该身份只属于表格编辑会话，不进入 canonical source、系统 clipboard 或提交后的 source history。
+wrapper 的唯一前置 string 轨道序列若与 compiled columns 一一对应，也由 provider 保留为不透明轨道；
+插入列复用相邻轨道，删除列只删除对应轨道，不按函数名解释其含义。
+每个可稳定映射的 cell 同样携带 provider source identity；结构操作移动该身份，
+未改 expression 逐字复用，新增、改写或改变 span 的 cell 才重新生成 content expression。
+这些身份只属于表格编辑会话，不进入 canonical source、系统 clipboard 或提交后的 source history。
 其余 table options 与 surrounding figure source 逐字保留，不要求转换预设。
 表头或 figure 包装等尚无无损映射的能力单独禁用；
 用户仍可明确选择标准预设来转换源码。

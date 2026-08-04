@@ -50,7 +50,7 @@ pub(crate) fn document_visual_text_path_is_transparent(
 
 fn is_transparent_visual_text_path_leaf(leaf: &LinkedNode) -> bool {
     match leaf.kind() {
-        SyntaxKind::Text | SyntaxKind::Space => true,
+        SyntaxKind::Text | SyntaxKind::Link | SyntaxKind::Space => true,
         SyntaxKind::Parbreak => !document_paragraph_break_is_at_content_block_boundary(leaf),
         SyntaxKind::Escape | SyntaxKind::Shorthand | SyntaxKind::SmartQuote => leaf
             .parent()

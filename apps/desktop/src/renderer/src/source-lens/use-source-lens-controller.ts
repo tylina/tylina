@@ -83,7 +83,6 @@ import {
 import { useSourceLensEditPlanner } from './use-source-lens-edit-planner'
 
 export type SourceLensExitTargetResolver = (
-  sourceState: EditorState,
   direction: DocumentArrowDirection,
   granularity?: DocumentMoveGranularity,
   onSettled?: () => void
@@ -122,7 +121,7 @@ export interface SourceLensController {
   handleDismissSourceLens(): void
   requestSourceLensFinish(direction?: DocumentArrowDirection): void
   requestSourceLensHistory(direction: SourceLensHistoryRequest['direction']): void
-  handleDocumentFeedbackTarget(currentState: EditorState, target: DocumentTarget | null): void
+  handleDocumentFeedbackTarget(currentState: EditorState, target: DocumentTarget | null): boolean
 }
 
 export function useSourceLensController({
@@ -131,7 +130,7 @@ export function useSourceLensController({
   setEditorState,
   isDocumentEditingSurfaceActive,
   selectedWorkspaceSourceText,
-  resolveDocumentTargetMoveFromStateRef,
+  resolveDocumentTargetMoveRef,
   documentTargetSourceSurfaceResolverRef,
   insertDocumentText,
   insertDocumentLineBelow,
@@ -143,7 +142,7 @@ export function useSourceLensController({
   setEditorState: Dispatch<SetStateAction<EditorState>>
   isDocumentEditingSurfaceActive: boolean
   selectedWorkspaceSourceText: string | null
-  resolveDocumentTargetMoveFromStateRef: MutableRefObject<SourceLensExitTargetResolver | null>
+  resolveDocumentTargetMoveRef: MutableRefObject<SourceLensExitTargetResolver | null>
   documentTargetSourceSurfaceResolverRef: MutableRefObject<
     SourceEditSurfaceResolver | null
   >
@@ -377,8 +376,8 @@ export function useSourceLensController({
 
   useEffect(() => {
     const direction = sourceLensExitMoveDirectionRef.current
-    const resolveDocumentTargetMoveFromState = resolveDocumentTargetMoveFromStateRef.current
-    if (!direction || sourceLensDraft || !resolveDocumentTargetMoveFromState) {
+    const resolveDocumentTargetMove = resolveDocumentTargetMoveRef.current
+    if (!direction || sourceLensDraft || !resolveDocumentTargetMove) {
       return
     }
 
@@ -395,7 +394,7 @@ export function useSourceLensController({
     }
     const requestId = sourceLensExitMoveRequestRef.current + 1
     sourceLensExitMoveRequestRef.current = requestId
-    resolveDocumentTargetMoveFromState(editorStateRef.current, direction, 'character', () => {
+    resolveDocumentTargetMove(direction, 'character', () => {
       if (sourceLensExitMoveRequestRef.current === requestId) {
         sourceLensExitMoveRequestRef.current = 0
         closedSourceLensCommitTargetRef.current = null
@@ -539,15 +538,16 @@ export function useSourceLensController({
   }
 
   function openDocumentTargetSourceLensDraft(): boolean {
+    const sourceState = editorStateRef.current
     if (
       sourceLensDraftRef.current ||
       sourceLensExitMoveDirectionRef.current !== null ||
-      sourceLensExitMoveRequestRef.current !== 0
+      sourceLensExitMoveRequestRef.current !== 0 ||
+      sourceState.documentAnchorPageCountRecovery !== null
     ) {
       return false
     }
 
-    const sourceState = editorStateRef.current
     const lineInsertionRevision = sourceLensExitLineInsertionRevisionRef.current
     if (lineInsertionRevision !== null) {
       if (lineInsertionRevision === sourceState.workspace.sourceRevision) {
@@ -653,20 +653,19 @@ export function useSourceLensController({
     if (!draft) {
       return
     }
-
     const exitDirection = requestedExitDirection ?? sourceLensExitMoveDirectionRef.current ??
       (shouldUseDocumentTargetSourceLensExitMove(draft.triggerKind) ? 'right' : null)
     if (shouldUseDocumentTargetSourceLensExitMove(draft.triggerKind)) {
-      closedSourceLensCommitTargetRef.current = {
-        filePath: draft.range.filePath,
-        offset: draft.range.end.offset,
-        sourceRevision: editorStateRef.current.workspace.sourceRevision
-      }
+      closedSourceLensCommitTargetRef.current = createClosedSourceLensCommitTarget({
+        draft, replacement: draft.value,
+        sourceRevision: editorStateRef.current.workspace.sourceRevision,
+        exitDirection: exitDirection ?? 'right'
+      })
     }
     scheduleSourceLensExitMove(exitDirection ?? undefined)
 
     if (draft.value === draft.originalValue) {
-      setEditorState((currentState) => restoreSourceLensAnchorSelection(currentState, draft))
+      setEditorState((state) => restoreSourceLensAnchorSelection(state, draft, exitDirection ?? undefined))
       sourceLensEditPlanner.discardPending()
       sourceLensDraftRef.current = null
       setSourceLensDraft(null)
@@ -756,7 +755,8 @@ export function useSourceLensController({
           draft,
           editRange,
           replacement,
-          sourceRevision: result.snapshot.revision
+          sourceRevision: result.snapshot.revision,
+          exitDirection: exitDirection ?? 'right'
         })
     setEditorState((state) => ({
       ...projectWorkspaceSourceSnapshot(state, result.snapshot),
@@ -795,11 +795,10 @@ export function useSourceLensController({
       draft?.triggerKind
     )
     if (draft && shouldExitDocumentTarget) {
-      closedSourceLensCommitTargetRef.current = {
-        filePath: draft.range.filePath,
-        offset: draft.range.end.offset,
+      closedSourceLensCommitTargetRef.current = createClosedSourceLensCommitTarget({
+        draft, replacement: draft.value,
         sourceRevision: editorStateRef.current.workspace.sourceRevision
-      }
+      })
       scheduleSourceLensExitMove('right')
     }
     cancelSourceLens(shouldExitDocumentTarget)
@@ -812,10 +811,11 @@ export function useSourceLensController({
 
   function cancelSourceLens(preserveExitMove: boolean): void {
     const draft = sourceLensDraftRef.current
+    const exitDirection = preserveExitMove ? sourceLensExitMoveDirectionRef.current ?? undefined : undefined
     if (!preserveExitMove) {
       sourceLensExitMoveDirectionRef.current = null
     }
-    setEditorState((currentState) => restoreSourceLensAnchorSelection(currentState, draft))
+    setEditorState((state) => restoreSourceLensAnchorSelection(state, draft, exitDirection))
     sourceLensEditPlanner.discardPending()
     sourceLensDraftRef.current = null
     setSourceLensDraft(null)
@@ -834,8 +834,9 @@ export function useSourceLensController({
     if (shouldUseDocumentTargetSourceLensExitMove(draft.triggerKind)) {
       closedSourceLensCommitTargetRef.current = {
         filePath: draft.range.filePath,
-        offset: draft.range.end.offset,
-        sourceRevision: editorStateRef.current.workspace.sourceRevision
+        offset: exitDirection === 'left' || exitDirection === 'up'
+          ? draft.range.start.offset : draft.range.end.offset,
+        sourceRevision: editorStateRef.current.workspace.sourceRevision, exitDirection: exitDirection ?? 'right'
       }
     }
     scheduleSourceLensExitMove(exitDirection)
@@ -891,7 +892,7 @@ export function useSourceLensController({
   function handleDocumentFeedbackTarget(
     currentState: EditorState,
     target: DocumentTarget | null
-  ): void {
+  ): boolean {
     const closedSourceLensCommitTarget = closedSourceLensCommitTargetRef.current
     if (
       shouldExitClosedSourceLensTarget({
@@ -901,11 +902,12 @@ export function useSourceLensController({
         target
       })
     ) {
-      closedSourceLensCommitTargetRef.current = null
-      sourceLensExitMoveDirectionRef.current = 'right'
-      return
+      const exitDirection = closedSourceLensCommitTarget?.exitDirection ?? 'right'
+      if (sourceLensExitMoveRequestRef.current === 0) {
+        scheduleSourceLensExitMove(exitDirection)
+      }
+      return true
     }
-
     if (
       matchesClosedSourceLensCommitTarget({
         commitTarget: closedSourceLensCommitTarget,
@@ -915,6 +917,7 @@ export function useSourceLensController({
     ) {
       closedSourceLensCommitTargetRef.current = null
     }
+    return false
   }
 
   function scheduleSourceLensExitMove(direction?: DocumentArrowDirection): void {

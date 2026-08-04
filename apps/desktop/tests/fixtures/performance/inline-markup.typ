@@ -17,6 +17,10 @@ Normal text before *Strong editable target* after.
 
 Nested *strong with _emphasis target_ inside*.
 
+Adjacent *preceding strong* _standalone emphasis_ following text.
+
+Adjacent pair *adjacent strong*_adjacent emphasis_ remains editable.
+
 Raw `inline raw target`.
 
 Visual

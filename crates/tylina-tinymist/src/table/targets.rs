@@ -5,16 +5,30 @@ use typst::{
     foundations::{Content, NativeElement, Packed, StyleChain, Value},
     introspection::Introspector,
     model::{FigureElem, TableCell, TableElem},
-    syntax::{FileId, LinkedNode, Source, SyntaxKind},
+    syntax::{FileId, LinkedNode, Source, Span, SyntaxKind, ast, ast::AstNode},
 };
 
-use super::{FigureCaptionTarget, FigureTableTarget, TableTarget, logical_grid_position};
+use super::{
+    FigureCaptionTarget, FigureTableTarget, TableCellContentMode, TableTarget,
+    logical_grid_position,
+};
 use crate::{
     document::document_target_source_range,
     range_contains_range,
-    rendered::{SemanticContentFingerprint, semantic_content_fingerprint},
+    rendered::{
+        SemanticContentFingerprint, semantic_content_fingerprint,
+        traced_content_fingerprints_for_source_range,
+    },
     source_range_with_leading_code_marker,
 };
+
+#[derive(Clone)]
+pub(super) struct SourceBackedTableCellArgument {
+    pub(super) argument_range: Range<usize>,
+    pub(super) value_range: Range<usize>,
+    pub(super) value: String,
+    pub(super) mode: TableCellContentMode,
+}
 
 pub(super) fn find_table_target(
     world: &dyn World,
@@ -86,11 +100,10 @@ fn traced_table_wrapper_target(
     let mut owners = calls
         .into_iter()
         .filter(|call| {
-            let range = document_target_source_range(call);
             table_contents.iter().any(|content| {
-                content
-                    .to_packed::<TableElem>()
-                    .is_some_and(|table| compiled_table_cells_belong_to_call(source, table, &range))
+                content.to_packed::<TableElem>().is_some_and(|table| {
+                    source_backed_table_cell_arguments(world, source, table, call.span()).is_some()
+                })
             })
         })
         .collect::<Vec<_>>();
@@ -132,7 +145,9 @@ fn traced_table_wrapper_target(
         (semantic_content_fingerprint(content) == *fingerprint)
             .then(|| content.to_packed::<TableElem>())
             .flatten()
-            .filter(|table| compiled_table_cells_belong_to_call(source, table, &range))
+            .filter(|table| {
+                source_backed_table_cell_arguments(world, source, table, call.span()).is_some()
+            })
     })?;
     let figure = direct_figure_for_table(
         source,
@@ -154,20 +169,53 @@ fn traced_table_wrapper_target(
     })
 }
 
-fn compiled_table_cells_belong_to_call(
+pub(super) fn source_backed_table_cell_arguments(
+    world: &dyn World,
     source: &Source,
     table: &Packed<TableElem>,
-    call_range: &Range<usize>,
-) -> bool {
+    source_call_span: Span,
+) -> Option<Vec<SourceBackedTableCellArgument>> {
     let Some(grid) = table.grid.as_ref() else {
-        return false;
+        return None;
     };
-    let mut source_cell_count = 0;
+    let table_node = source.find(source_call_span)?;
+    let call = table_node.get().cast::<ast::FuncCall>()?;
+    let positional_arguments = call
+        .args()
+        .items()
+        .filter_map(|argument| match argument {
+            ast::Arg::Pos(expression) => {
+                let node = table_node.find(expression.span())?;
+                let range = source_range_with_leading_code_marker(source.text(), node.range());
+                let fingerprints = traced_content_fingerprints_for_source_range(
+                    world,
+                    source,
+                    range.start,
+                    range.end,
+                )
+                .unwrap_or_default();
+                Some((node, range, fingerprints))
+            }
+            ast::Arg::Named(_) | ast::Arg::Spread(_) => None,
+        })
+        .collect::<Vec<_>>();
+    let parent_cell_count = (0..grid.non_gutter_row_count())
+        .flat_map(|y| (0..grid.non_gutter_column_count()).map(move |x| (x, y)))
+        .filter(|&(x, y)| {
+            let (grid_x, grid_y) = logical_grid_position(grid, x, y);
+            grid.parent_cell_position(grid_x, grid_y)
+                .is_some_and(|parent| parent.x == grid_x && parent.y == grid_y)
+        })
+        .count();
+    if parent_cell_count == 0 || positional_arguments.len() < parent_cell_count {
+        return None;
+    }
+    let mut source_cells = Vec::with_capacity(parent_cell_count);
     for y in 0..grid.non_gutter_row_count() {
         for x in 0..grid.non_gutter_column_count() {
             let (grid_x, grid_y) = logical_grid_position(grid, x, y);
             let Some(parent) = grid.parent_cell_position(grid_x, grid_y) else {
-                return false;
+                return None;
             };
             if parent.x != grid_x || parent.y != grid_y {
                 continue;
@@ -176,19 +224,207 @@ fn compiled_table_cells_belong_to_call(
                 .cell(grid_x, grid_y)
                 .and_then(|cell| cell.body.to_packed::<TableCell>())
             else {
-                return false;
+                return None;
             };
-            let Some(node) = source.find(source_cell.body.span()) else {
-                return false;
-            };
-            let cell_range = source_range_with_leading_code_marker(source.text(), node.range());
-            if !range_contains_range(call_range, &cell_range) {
-                return false;
-            }
-            source_cell_count += 1;
+            source_cells.push(source_cell);
         }
     }
-    source_cell_count > 0
+    if source_cells.len() != parent_cell_count {
+        return None;
+    }
+
+    let cell_candidates = source_cells
+        .iter()
+        .map(|source_cell| {
+            let direct_node = direct_source_backed_table_cell_value_node(source, source_cell);
+            let direct_range = direct_node
+                .as_ref()
+                .map(|node| source_range_with_leading_code_marker(source.text(), node.range()));
+            let realized_fingerprint = semantic_content_fingerprint(&source_cell.body);
+            let mut scored = positional_arguments
+                .iter()
+                .enumerate()
+                .filter_map(|(index, (_, argument_range, fingerprints))| {
+                    if direct_range
+                        .as_ref()
+                        .is_some_and(|range| range_contains_range(argument_range, range))
+                    {
+                        return Some((index, 0));
+                    }
+                    fingerprints
+                        .iter()
+                        .filter_map(|fingerprint| fingerprint.match_distance(&realized_fingerprint))
+                        .min()
+                        .map(|distance| (index, distance.saturating_add(1)))
+                })
+                .collect::<Vec<_>>();
+            if let Some(best_score) = scored.iter().map(|(_, score)| *score).min() {
+                scored.retain(|(_, score)| *score == best_score);
+            }
+            Some((
+                direct_node,
+                scored
+                    .into_iter()
+                    .map(|(index, _)| index)
+                    .collect::<Vec<_>>(),
+            ))
+        })
+        .collect::<Option<Vec<_>>>()?;
+    let candidate_indexes = cell_candidates
+        .iter()
+        .map(|(_, candidates)| candidates.clone())
+        .collect::<Vec<_>>();
+    let assignment =
+        unique_contiguous_argument_assignment(positional_arguments.len(), &candidate_indexes)
+            .or_else(|| unique_monotonic_argument_assignment(&candidate_indexes))?;
+
+    assignment
+        .into_iter()
+        .zip(cell_candidates)
+        .map(|(argument_index, (direct_node, _))| {
+            let (argument_node, argument_range, _) = &positional_arguments[argument_index];
+            let value_node = direct_node
+                .filter(|node| {
+                    let range = source_range_with_leading_code_marker(source.text(), node.range());
+                    range_contains_range(argument_range, &range)
+                })
+                .unwrap_or_else(|| argument_node.clone());
+            let (value_range, value, mode) =
+                source_backed_table_value_from_node(source, &value_node)?;
+            Some(SourceBackedTableCellArgument {
+                argument_range: argument_range.clone(),
+                value_range,
+                value,
+                mode,
+            })
+        })
+        .collect()
+}
+
+pub(super) fn source_backed_table_cell_value(
+    source: &Source,
+    source_cell: &Packed<TableCell>,
+) -> Option<(Range<usize>, String, TableCellContentMode)> {
+    let node = direct_source_backed_table_cell_value_node(source, source_cell)?;
+    source_backed_table_value_from_node(source, &node)
+}
+
+fn direct_source_backed_table_cell_value_node<'a>(
+    source: &'a Source,
+    source_cell: &Packed<TableCell>,
+) -> Option<LinkedNode<'a>> {
+    if source_cell.span() != source_cell.body.span() {
+        return explicit_table_cell_value_expression(source, source_cell);
+    }
+    nearest_positional_value_expression(source.find(source_cell.body.span())?)
+}
+
+fn source_backed_table_value_from_node(
+    source: &Source,
+    node: &LinkedNode<'_>,
+) -> Option<(Range<usize>, String, TableCellContentMode)> {
+    let expression = node.get().cast::<ast::Expr>()?;
+    let expression_range = source_range_with_leading_code_marker(source.text(), node.range());
+    let (value_range, value, mode) = match expression {
+        ast::Expr::ContentBlock(_) => {
+            let inner = node.range().start + 1..node.range().end.saturating_sub(1);
+            let (range, value) = super::source_edit::trimmed_source_range(source.text(), inner);
+            (range, value, TableCellContentMode::Markup)
+        }
+        ast::Expr::Equation(_) => {
+            let (range, value) =
+                super::source_edit::trimmed_source_range(source.text(), expression_range);
+            (range, value, TableCellContentMode::Math)
+        }
+        _ => {
+            let (range, value) =
+                super::source_edit::trimmed_source_range(source.text(), expression_range);
+            (range, value, TableCellContentMode::Script)
+        }
+    };
+    Some((value_range, value, mode))
+}
+
+fn unique_monotonic_argument_assignment(candidates: &[Vec<usize>]) -> Option<Vec<usize>> {
+    if candidates.iter().any(Vec::is_empty) {
+        return None;
+    }
+    let mut earliest = Vec::with_capacity(candidates.len());
+    let mut previous = None;
+    for cell_candidates in candidates {
+        let candidate = cell_candidates
+            .iter()
+            .copied()
+            .find(|candidate| previous.is_none_or(|previous| *candidate > previous))?;
+        earliest.push(candidate);
+        previous = Some(candidate);
+    }
+
+    let mut latest = Vec::with_capacity(candidates.len());
+    let mut next = None;
+    for cell_candidates in candidates.iter().rev() {
+        let candidate = cell_candidates
+            .iter()
+            .rev()
+            .copied()
+            .find(|candidate| next.is_none_or(|next| *candidate < next))?;
+        latest.push(candidate);
+        next = Some(candidate);
+    }
+    latest.reverse();
+    (earliest == latest).then_some(earliest)
+}
+
+fn unique_contiguous_argument_assignment(
+    argument_count: usize,
+    candidates: &[Vec<usize>],
+) -> Option<Vec<usize>> {
+    if candidates.is_empty() || candidates.len() > argument_count {
+        return None;
+    }
+    let mut starts = (0..=argument_count - candidates.len()).filter(|start| {
+        candidates
+            .iter()
+            .enumerate()
+            .all(|(cell_index, cell_candidates)| {
+                cell_candidates.is_empty() || cell_candidates.contains(&(start + cell_index))
+            })
+    });
+    let start = starts.next()?;
+    starts
+        .next()
+        .is_none()
+        .then(|| (start..start + candidates.len()).collect())
+}
+
+fn explicit_table_cell_value_expression<'a>(
+    source: &'a Source,
+    source_cell: &Packed<TableCell>,
+) -> Option<LinkedNode<'a>> {
+    let cell_node = source.find(source_cell.span())?;
+    let call = cell_node.get().cast::<ast::FuncCall>()?;
+    let mut positional = call.args().items().filter_map(|argument| match argument {
+        ast::Arg::Pos(expression) => Some(expression),
+        ast::Arg::Named(_) | ast::Arg::Spread(_) => None,
+    });
+    let value = positional.next()?;
+    if positional.next().is_some() {
+        return None;
+    }
+    cell_node.find(value.span())
+}
+
+fn nearest_positional_value_expression<'a>(mut node: LinkedNode<'a>) -> Option<LinkedNode<'a>> {
+    loop {
+        if node.get().cast::<ast::Expr>().is_some()
+            && node
+                .parent()
+                .is_some_and(|parent| parent.kind() == SyntaxKind::Args)
+        {
+            return Some(node);
+        }
+        node = node.parent()?.clone();
+    }
 }
 
 fn selected_function_calls(

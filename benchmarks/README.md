@@ -234,6 +234,35 @@ and Split-right:
 pnpm test:electron:document-stress
 ```
 
+Run the complete navigation, selection, Delete, Backspace, and Enter matrix in
+both Document-only and Split-right:
+
+```sh
+pnpm test:electron:document-matrix
+```
+
+The matrix covers a paragraph spanning multiple source lines, nested and
+multi-content structures, table cells, a figure caption and label, and a theorem.
+It also verifies cross-page pointer selection, provider selection ladders, partial
+structural copy, one-step Undo, and an identical result fingerprint in both modes.
+
+For a cold first-click and high-frequency direction-key check against a complex
+external document, provide the complete workspace and a unique rendered marker:
+
+```sh
+TYLINA_BENCH_FIXTURE=/path/to/workspace/demo.typ \
+TYLINA_BENCH_WORKSPACE_ROOT=/path/to/workspace \
+TYLINA_BENCH_PROJECT_ROOT=/path/to/workspace \
+TYLINA_BENCH_EDIT_MARKER='Unique rendered text' \
+TYLINA_BENCH_SAMPLES=5 \
+pnpm test:electron:document-navigation
+```
+
+Each isolated launch measures the first Document point feedback before any hit-target
+coverage is warm. It then checks settled and burst Up/Down/Left/Right navigation without
+allowing a source change, compile error, Lens takeover, missing feedback, or primary
+caret/selection jump to another rendered page.
+
 `TYLINA_DOCUMENT_STRESS_SEED` selects the unsigned 32-bit seed.
 `TYLINA_DOCUMENT_STRESS_MODES` accepts `document-only`, `split-right`, or both as a
 comma-separated value. `TYLINA_DOCUMENT_STRESS_PREFIX` replays only the first N

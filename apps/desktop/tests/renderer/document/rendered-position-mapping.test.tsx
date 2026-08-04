@@ -170,6 +170,51 @@ describe('Document rendered position mapping', () => {
     )
   })
 
+  test('does not reapply a provider target consumed by its owning surface', async () => {
+    const source = 'Before\n#pagebreak(weak: true)\nAfter'
+    const rendered = renderState(createInitialEditorState(source))
+    const offset = source.indexOf('#pagebreak')
+    const range = createSourceRangeForSelection({
+      source,
+      mainFilePath: rendered.workspace.mainFilePath,
+      selection: { start: offset, end: offset }
+    })!
+    const targetRange = createSourceRangeForSelection({
+      source,
+      mainFilePath: rendered.workspace.mainFilePath,
+      selection: {
+        start: offset,
+        end: source.indexOf('\nAfter')
+      }
+    })!
+    const controlRef: { current: MappingHarnessControl | null } = { current: null }
+    root = createRoot(document.createElement('div'))
+
+    await act(async () => {
+      root?.render(
+        <MappingHarness
+          controlRef={controlRef}
+          documentIntelligence={{
+            documentTargetForSourceOffset: vi.fn().mockResolvedValue({
+              kind: 'invisibleSource',
+              range: targetRange
+            }),
+            renderedPositionsForSourceOffset: vi.fn(),
+            renderedSelectionBoxesForSourceRange: vi.fn()
+          } as unknown as TylinaApi['documentIntelligence']}
+          initialState={applySelectedSourceRange(rendered, range)}
+          range={range}
+          onDocumentFeedbackTarget={() => true}
+        />
+      )
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    expect(controlRef.current?.state.selectedSourceRange).toEqual(range)
+    expect(controlRef.current?.state.documentInvisibleSourceTarget).toBeNull()
+  })
+
   test('does not re-query a caret whose current rendered positions committed first', async () => {
     const source = 'Alpha'
     const rendered = renderState(createInitialEditorState(source))
@@ -907,7 +952,10 @@ function MappingHarness({
   documentIntelligence: TylinaApi['documentIntelligence']
   range: NonNullable<EditorState['selectedSourceRange']>
   controlRef: { current: MappingHarnessControl | null }
-  onDocumentFeedbackTarget?: (state: EditorState, target: DocumentTarget | null) => void
+  onDocumentFeedbackTarget?: (
+    state: EditorState,
+    target: DocumentTarget | null
+  ) => boolean | void
 }): null {
   const [state, setState] = useState(initialState)
   const stateRef = useRef(state)

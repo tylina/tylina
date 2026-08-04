@@ -10,10 +10,14 @@ import type {
 } from '../../../shared/document-intelligence'
 import {
   applyDocumentInlineMarkupTargetProjection,
+  applyDocumentTargetMoveIntent,
+  applySelectedRenderedPositions,
   createDocumentInteractableFilePaths,
   createEditorCompileWorkspace,
   createDocumentTargetMoveContext,
+  createDocumentTargetMoveIntent,
   createDocumentTargetMoveWorkspace,
+  projectDocumentInlineMarkupCaretOffset,
   projectDocumentInlineMarkupSourceRange,
   readActiveDocumentInlineMarkupSourceProjection,
   restoreDocumentInlineMarkupTarget,
@@ -22,12 +26,15 @@ import {
   type DocumentMoveGranularity,
   type EditorState
 } from '../editor/state'
+import { isSameSourceRange } from '../editor/source-range'
 import type { DocumentRenderedPositionPreference } from './use-rendered-source-feedback'
+import { collapseRenderedCaretOccurrenceAliases } from './rendered-caret-occurrences'
 
 export interface DocumentVisualNavigationRequest {
   workspace: WorkspaceState
   request: DocumentTargetForVisualNavigationRequest
   previousRange: SourceRange
+  focusOffset: number
   projection: DocumentInlineMarkupSourceProjection | null
 }
 
@@ -36,67 +43,195 @@ export interface ResolvedDocumentVisualNavigation {
   workspace: WorkspaceState
 }
 
+export function applyResolvedDocumentVisualNavigation({
+  state,
+  previousRange,
+  resolution,
+  direction
+}: {
+  state: EditorState
+  previousRange: SourceRange
+  resolution: ResolvedDocumentVisualNavigation
+  direction: DocumentArrowDirection
+}): {
+  state: EditorState
+  preference: DocumentRenderedPositionPreference
+} {
+  const { result } = resolution
+  const nextState = applyDocumentTargetMoveIntent(
+    state,
+    createDocumentTargetMoveIntent({
+      candidateRange: previousRange,
+      direction,
+      target: result.target
+    })
+  ) ?? state
+  const preference = createDocumentVisualNavigationPreference({
+    state: nextState,
+    workspace: resolution.workspace,
+    result
+  })
+  if (result.target.kind !== 'text') return { state: nextState, preference }
+
+  return {
+    state: applySelectedRenderedPositions(
+      nextState,
+      isSameSourceRange(previousRange, result.target.range)
+        ? prioritizeVisualNavigationOccurrence(
+            result.position,
+            state.selectedRenderedPositions
+          )
+        : [result.position]
+    ),
+    preference
+  }
+}
+
 export async function resolveDocumentVisualNavigationResult({
   state,
   visualRequest,
-  direction,
-  preference,
-  granularity,
-  extendSelection,
-  query
+  query,
+  queryPositions
 }: {
   state: EditorState
   visualRequest: DocumentVisualNavigationRequest
-  direction: DocumentArrowDirection
-  preference: DocumentRenderedPositionPreference | null
-  granularity: DocumentMoveGranularity
-  extendSelection: boolean
   query(
     request: DocumentTargetForVisualNavigationRequest
   ): Promise<DocumentVisualTarget | null>
+  queryPositions?(request: {
+    workspace: WorkspaceState
+    filePath: string
+    offset: number
+  }): Promise<RenderedPosition[]>
 }): Promise<ResolvedDocumentVisualNavigation | null> {
-  const result = restoreDocumentVisualNavigationResult(
+  const initialResult = restoreDocumentVisualNavigationResult(
     visualRequest,
     state,
     await query(visualRequest.request)
   )
-  if (!result) return null
-  if (visualRequest.projection || !result.target.inlineMarkups?.length) {
-    return { result, workspace: visualRequest.workspace }
+  if (!initialResult) return null
+
+  const resolved = {
+    result: initialResult,
+    workspace: visualRequest.workspace,
+    projection: visualRequest.projection
   }
 
-  const projectedState =
-    applyDocumentInlineMarkupTargetProjection(state, result.target)
-  const baseProjectedRequest = createDocumentVisualNavigationRequest(
-    projectedState,
-    direction,
-    preference,
-    granularity,
-    extendSelection
-  )
-  if (!baseProjectedRequest?.projection) {
-    return { result, workspace: visualRequest.workspace }
-  }
-  const projectedRequest =
-    baseProjectedRequest.request.preferredX === undefined &&
-    visualRequest.request.preferredX !== undefined
-      ? {
-          ...baseProjectedRequest,
-          request: {
-            ...baseProjectedRequest.request,
-            preferredX: visualRequest.request.preferredX
-          }
-        }
-      : baseProjectedRequest
+  return queryPositions
+    ? rebaseVisualNavigationForProjectionTransition({
+        state,
+        visualRequest,
+        resolved,
+        queryPositions
+      })
+    : { result: resolved.result, workspace: resolved.workspace }
+}
 
-  const projectedResult = restoreDocumentVisualNavigationResult(
-    projectedRequest,
+async function rebaseVisualNavigationForProjectionTransition({
+  state,
+  visualRequest,
+  resolved,
+  queryPositions
+}: {
+  state: EditorState
+  visualRequest: DocumentVisualNavigationRequest
+  resolved: {
+    result: DocumentVisualTarget
+    workspace: WorkspaceState
+    projection: DocumentInlineMarkupSourceProjection | null
+  }
+  queryPositions(request: {
+    workspace: WorkspaceState
+    filePath: string
+    offset: number
+  }): Promise<RenderedPosition[]>
+}): Promise<ResolvedDocumentVisualNavigation> {
+  const nextProjectionState = applyDocumentInlineMarkupTargetProjection(
     state,
-    await query(projectedRequest.request)
+    resolved.result.target
   )
-  return projectedResult
-    ? { result: projectedResult, workspace: projectedRequest.workspace }
-    : null
+  const nextProjection = readActiveDocumentInlineMarkupSourceProjection(
+    nextProjectionState
+  )
+  if (isSameInlineMarkupProjection(resolved.projection, nextProjection)) {
+    return { result: resolved.result, workspace: resolved.workspace }
+  }
+
+  const filePath = resolved.result.target.range.filePath
+  if (filePath !== visualRequest.previousRange.filePath) {
+    return { result: resolved.result, workspace: resolved.workspace }
+  }
+  const nextWorkspace = createEditorCompileWorkspace(nextProjectionState)
+  const originOffset = nextProjection
+    ? projectDocumentInlineMarkupCaretOffset(nextProjection, visualRequest.focusOffset)
+    : visualRequest.focusOffset
+  const destinationOffset = nextProjection
+    ? projectDocumentInlineMarkupCaretOffset(
+        nextProjection,
+        resolved.result.target.range.start.offset
+      )
+    : resolved.result.target.range.start.offset
+  const [originPositions, destinationPositions] = await Promise.all([
+    queryPositions({ workspace: nextWorkspace, filePath, offset: originOffset }),
+    queryPositions({ workspace: nextWorkspace, filePath, offset: destinationOffset })
+  ])
+  const originPosition = closestRenderedTextPosition(
+    originPositions,
+    state.selectedRenderedPositions[0] ?? resolved.result.position
+  )
+  const destinationPosition = closestRenderedTextPosition(
+    destinationPositions,
+    resolved.result.position
+  )
+  if (!originPosition || !destinationPosition) {
+    return { result: resolved.result, workspace: resolved.workspace }
+  }
+
+  return {
+    workspace: nextWorkspace,
+    result: {
+      ...resolved.result,
+      position: destinationPosition,
+      preferredX: originPosition.x
+    }
+  }
+}
+
+function isSameInlineMarkupProjection(
+  left: DocumentInlineMarkupSourceProjection | null,
+  right: DocumentInlineMarkupSourceProjection | null
+): boolean {
+  return left === right || Boolean(
+    left &&
+    right &&
+    left.filePath === right.filePath &&
+    left.sourceRevision === right.sourceRevision &&
+    left.projectedSource === right.projectedSource
+  )
+}
+
+function closestRenderedTextPosition(
+  positions: RenderedPosition[],
+  reference: RenderedPosition
+): RenderedPosition | null {
+  return positions
+    .filter((position) => position.kind === 'text')
+    .sort((left, right) =>
+      renderedPositionDistance(left, reference) -
+      renderedPositionDistance(right, reference)
+    )[0] ?? null
+}
+
+function renderedPositionDistance(
+  position: RenderedPosition,
+  reference: RenderedPosition
+): number {
+  const pageDistance = position.pageIndex - reference.pageIndex
+  const verticalDistance = position.y - reference.y
+  const horizontalDistance = position.x - reference.x
+  return pageDistance * pageDistance * 1_000_000_000 +
+    verticalDistance * verticalDistance * 1_000 +
+    horizontalDistance * horizontalDistance
 }
 
 export function createDocumentVisualNavigationRequest(
@@ -120,7 +255,9 @@ export function createDocumentVisualNavigationRequest(
       selectedRange.start.offset !== selectedRange.end.offset
     ) ||
     (
-      pageCountRecovery?.direction === direction &&
+      pageCountRecovery &&
+      (pageCountRecovery.direction === undefined ||
+        pageCountRecovery.direction === direction) &&
       pageCountRecovery.stableRange.filePath === selectedRange.filePath &&
       pageCountRecovery.stableRange.start.offset === selectedRange.start.offset &&
       pageCountRecovery.stableRange.end.offset === selectedRange.end.offset
@@ -196,6 +333,7 @@ export function createDocumentVisualNavigationRequest(
   return {
     workspace,
     previousRange: selectedRange,
+    focusOffset,
     projection,
     request: {
       workspace,
@@ -346,4 +484,30 @@ function originForRenderedPosition(
     y: position.y,
     height: position.height
   }
+}
+
+function prioritizeVisualNavigationOccurrence(
+  position: RenderedPosition,
+  currentPositions: RenderedPosition[]
+): RenderedPosition[] {
+  const positions = [
+    position,
+    ...currentPositions.filter(
+      (candidate) => !isSameRenderedPosition(candidate, position)
+    )
+  ]
+  return collapseRenderedCaretOccurrenceAliases(positions, true)
+}
+
+function isSameRenderedPosition(
+  left: RenderedPosition,
+  right: RenderedPosition
+): boolean {
+  return left.pageIndex === right.pageIndex &&
+    left.x === right.x &&
+    left.y === right.y &&
+    left.height === right.height &&
+    left.kind === right.kind &&
+    left.occurrenceId === right.occurrenceId &&
+    left.caretAffinity === right.caretAffinity
 }

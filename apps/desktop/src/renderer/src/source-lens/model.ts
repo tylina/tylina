@@ -5,7 +5,11 @@ import type {
 } from '@tylina/document-intelligence'
 
 import { createSourceRangeForSelection, createSourceSelectionForRange } from '../editor/state'
-import type { EditorState, RenderedSelectionBox } from '../editor/state'
+import type {
+  DocumentArrowDirection,
+  EditorState,
+  RenderedSelectionBox
+} from '../editor/state'
 import { isSameSourceRange } from '../editor/source-range'
 import {
   createKeyboardShortcutPlatform,
@@ -60,6 +64,7 @@ export interface ClosedSourceLensCommitTarget {
   filePath: string
   offset: number
   sourceRevision: number
+  exitDirection: DocumentArrowDirection
 }
 
 export type SourceLensBoundaryArrowKey =
@@ -89,12 +94,21 @@ export function shouldAutoTriggerSourceLensSuggest(
 
 export function createSourceLensBackspaceKeyIntent({
   key,
-  value
+  value,
+  selection
 }: {
   key: string
   value: string
+  selection: SourceLensTextSelection
 }): SourceLensBackspaceKeyIntent | null {
-  return key === 'Backspace' && value.length === 0 ? 'finish-left' : null
+  if (key !== 'Backspace') return null
+  const normalizedSelection = normalizeSourceLensTextSelection(
+    selection,
+    value.length
+  )
+  return normalizedSelection.start === 0 && normalizedSelection.end === 0
+    ? 'finish-left'
+    : null
 }
 
 export function shouldApplySourceLensExternalValue({
@@ -290,17 +304,24 @@ export function createClosedSourceLensCommitTarget({
   draft,
   editRange = draft.range,
   replacement,
-  sourceRevision
+  sourceRevision,
+  exitDirection = 'right'
 }: {
   draft: SourceLensDraft
   editRange?: SourceRange
   replacement: string
   sourceRevision: number
+  exitDirection?: DocumentArrowDirection
 }): ClosedSourceLensCommitTarget {
   return {
     filePath: draft.range.filePath,
-    offset: editRange.start.offset + replacement.length,
-    sourceRevision
+    offset: editRange.start.offset + (
+      exitDirection === 'left' || exitDirection === 'up'
+        ? 0
+        : replacement.length
+    ),
+    sourceRevision,
+    exitDirection
   }
 }
 
@@ -334,13 +355,27 @@ export function shouldExitClosedSourceLensTarget({
   selectedSourceRange: SourceRange | null
   target: DocumentTarget | null
 }): boolean {
+  if (
+    !commitTarget ||
+    !selectedSourceRange ||
+    !isCollapsedSourceRange(selectedSourceRange) ||
+    commitTarget.sourceRevision !== sourceRevision ||
+    commitTarget.filePath !== selectedSourceRange.filePath ||
+    (target?.kind !== 'invisibleSource' && target?.kind !== 'providerCoarse') ||
+    target.range.filePath !== commitTarget.filePath
+  ) {
+    return false
+  }
+
+  const selectedOffset = selectedSourceRange.start.offset
   return (
-    (target?.kind === 'invisibleSource' || target?.kind === 'providerCoarse') &&
-    matchesClosedSourceLensCommitTarget({
-      commitTarget,
-      sourceRevision,
-      selectedSourceRange
-    })
+    selectedOffset === commitTarget.offset ||
+    (
+      selectedOffset > target.range.start.offset &&
+      selectedOffset < target.range.end.offset &&
+      commitTarget.offset >= target.range.start.offset &&
+      commitTarget.offset <= target.range.end.offset
+    )
   )
 }
 

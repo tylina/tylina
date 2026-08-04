@@ -1,6 +1,160 @@
 use super::*;
 
 #[test]
+fn maps_a_touying_reference_source_range_to_its_rendered_label() {
+    let source = "#import \"@preview/touying:0.7.4\": *\n#import themes.simple: *\n#import \"@preview/theorion:0.6.0\": *\n#show: show-theorion\n#show: simple-theme\n#set heading(numbering: \"1.1\")\n= Section\n== First\n@cor_largest_prime shows the result.\n#corollary[There is no largest prime.] <cor_largest_prime>\n";
+    let start = source
+        .find("@cor_largest_prime")
+        .expect("fixture has reference");
+    let end = start + "@cor_largest_prime".len();
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot =
+        TinymistSourceMapper::compile(workspace).expect("Touying reference fixture should compile");
+
+    let boxes = snapshot
+        .rendered_selection_boxes_for_source_range(MAIN_FILE, start, end)
+        .expect("Touying reference mapping should run");
+
+    assert!(
+        boxes
+            .iter()
+            .any(|box_| box_.width > 0.0 && box_.height > 0.0),
+        "Touying reference source range should produce visible boxes: {boxes:?}",
+    );
+}
+
+#[test]
+fn maps_the_touying_complex_reference_source_range_to_rendered_output() {
+    let source =
+        include_str!("../../../../apps/desktop/tests/fixtures/performance/touying-complex.typ");
+    let start = source
+        .find("@cor_largest_prime")
+        .expect("fixture has reference");
+    let end = start + "@cor_largest_prime".len();
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot =
+        TinymistSourceMapper::compile(workspace).expect("complex Touying fixture should compile");
+
+    let boxes = snapshot
+        .rendered_selection_boxes_for_source_range(MAIN_FILE, start, end)
+        .expect("complex Touying reference mapping should run");
+
+    assert!(
+        boxes
+            .iter()
+            .any(|box_| box_.width > 0.0 && box_.height > 0.0),
+        "complex Touying reference should produce visible boxes: {boxes:?}",
+    );
+}
+
+#[test]
+fn keeps_touying_animation_controls_presentable_during_document_navigation() {
+    let source =
+        include_str!("../../../../apps/desktop/tests/fixtures/performance/touying-complex.typ");
+    let math_start = source
+        .find("$\n  f(x) &= pause")
+        .expect("fixture has animated math");
+    let math_end = source[math_start..]
+        .find("\n$\n")
+        .map(|offset| math_start + offset + "\n$".len())
+        .expect("fixture has animated math end");
+    let control_start = source
+        .find("#meanwhile\n\nHere")
+        .expect("fixture has animation control");
+    let control_end = control_start + "#meanwhile".len();
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot =
+        TinymistSourceMapper::compile(workspace).expect("complex Touying fixture should compile");
+
+    let mut resolved_control = false;
+    for candidate_offset in math_end..=control_start {
+        let Some(target) = snapshot
+            .document_target_for_source_offset_with_context(
+                MAIN_FILE,
+                candidate_offset,
+                Some(DocumentTargetContext {
+                    selected_start_offset: math_start,
+                    selected_end_offset: math_end,
+                    origin_start_offset: Some(math_end),
+                    origin_end_offset: Some(math_end),
+                    direction: DocumentTargetDirection::Down,
+                    intent: None,
+                }),
+            )
+            .expect("navigation target query should run")
+        else {
+            continue;
+        };
+        resolved_control |=
+            target.range.start.offset == control_start && target.range.end.offset == control_end;
+        if target.range.start.offset == control_start && target.range.end.offset == control_end {
+            assert_eq!(target.kind, DocumentTargetKind::InvisibleSource);
+        }
+        let boxes = snapshot
+            .rendered_selection_boxes_for_source_range(
+                MAIN_FILE,
+                target.range.start.offset,
+                target.range.end.offset,
+            )
+            .expect("animation control selection mapping should run");
+        assert!(
+            target.kind != DocumentTargetKind::VisibleStructure || !boxes.is_empty(),
+            "a visible structure target must have presentable geometry: candidate={candidate_offset}, target={target:?}, boxes={boxes:?}",
+        );
+    }
+    assert!(
+        resolved_control,
+        "navigation should resolve the animation control"
+    );
+}
+
+#[test]
+fn keeps_non_rendered_touying_content_invisible_during_document_navigation() {
+    let source =
+        include_str!("../../../../apps/desktop/tests/fixtures/performance/touying-complex.typ");
+    let speaker_start = source
+        .find("#speaker-note[")
+        .expect("fixture has a speaker note");
+    let speaker_end = source
+        .find("\n\n\n== Complex Animation")
+        .expect("fixture has content after the speaker note");
+    let selected_offset = speaker_start + 17;
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot =
+        TinymistSourceMapper::compile(workspace).expect("complex Touying fixture should compile");
+    let target = snapshot
+        .document_target_for_source_offset_with_context(
+            MAIN_FILE,
+            speaker_start + 2,
+            Some(DocumentTargetContext {
+                selected_start_offset: selected_offset,
+                selected_end_offset: selected_offset,
+                origin_start_offset: Some(selected_offset),
+                origin_end_offset: Some(selected_offset),
+                direction: DocumentTargetDirection::Up,
+                intent: None,
+            }),
+        )
+        .expect("speaker-note navigation target query should run")
+        .expect("speaker-note navigation should resolve a target");
+    let boxes = snapshot
+        .rendered_selection_boxes_for_source_range(
+            MAIN_FILE,
+            target.range.start.offset,
+            target.range.end.offset,
+        )
+        .expect("speaker-note selection mapping should run");
+
+    assert_eq!(target.range.start.offset, speaker_start);
+    assert_eq!(target.range.end.offset, speaker_end);
+    assert_eq!(target.kind, DocumentTargetKind::InvisibleSource);
+    assert!(
+        boxes.is_empty(),
+        "speaker notes should not own rendered output: {boxes:?}"
+    );
+}
+
+#[test]
 fn maps_click_inside_figure_body_to_a_non_collapsed_figure_source_range_with_mixed_text() {
     let source = "#set page(width: 260pt, height: 180pt, margin: 20pt)\n#set text(size: 14pt)\n#figure(\n  rect(width: 60pt, height: 24pt),\n  caption: [Figure caption 图注 mixed 中文 English],\n)\nAfter figure 后续 English.\n";
     let figure_start = source.find("#figure(").expect("fixture has figure call");

@@ -11,7 +11,10 @@ import {
 } from '../compile/use-compile-queue'
 import type { EditorCompileQueueRequest } from '../compile/flow'
 import type { EditorState } from '../editor/state'
-import { useDocumentAnchorFrameStability } from './use-document-anchor-frame-stability'
+import {
+  useDocumentAnchorFrameStability,
+  type RejectedDocumentAnchorMoveResolver
+} from './use-document-anchor-frame-stability'
 
 type DocumentCompileProvider = Pick<
   TylinaApi['documentIntelligence'],
@@ -22,6 +25,7 @@ export function useDocumentCompileQueue({
   documentIntelligence,
   editorState,
   editorStateRef,
+  resolveDocumentTargetMoveRef,
   setEditorState,
   hasLoadedWorkspaceSession,
   isBrowsingWorkspaceWithoutMain,
@@ -30,6 +34,9 @@ export function useDocumentCompileQueue({
   documentIntelligence: DocumentCompileProvider | undefined
   editorState: EditorState
   editorStateRef: MutableRefObject<EditorState>
+  resolveDocumentTargetMoveRef?: MutableRefObject<
+    RejectedDocumentAnchorMoveResolver | null
+  >
   setEditorState: Dispatch<SetStateAction<EditorState>>
   hasLoadedWorkspaceSession: boolean
   isBrowsingWorkspaceWithoutMain: boolean
@@ -40,6 +47,7 @@ export function useDocumentCompileQueue({
 }): EditorCompileQueueController {
   const resolveFramePresentation = useDocumentAnchorFrameStability({
     editorStateRef,
+    resolveDocumentTargetMoveRef,
     setEditorState
   })
   return useEditorCompileQueue({

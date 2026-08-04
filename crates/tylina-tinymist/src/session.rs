@@ -49,6 +49,8 @@ pub struct CompiledMappingSnapshot {
     pub(crate) artifact: CompiledArtifact<TylinaCompilerFeat>,
     pub(crate) protocol_source_paths: HashMap<FileId, String>,
     rendered_source_coverage: Mutex<HashMap<FileId, Arc<OnceLock<Arc<RenderedSourceCoverage>>>>>,
+    rendered_page_source_coverage:
+        Mutex<HashMap<(FileId, usize), Arc<OnceLock<Arc<RenderedSourceCoverage>>>>>,
     semantic_content_fingerprints:
         Mutex<HashMap<(FileId, usize, usize), Vec<SemanticContentFingerprint>>>,
     pub(crate) semantic_table_fingerprints:
@@ -186,6 +188,7 @@ impl TinymistSourceSession {
                 artifact,
                 protocol_source_paths,
                 rendered_source_coverage: Mutex::new(HashMap::new()),
+                rendered_page_source_coverage: Mutex::new(HashMap::new()),
                 semantic_content_fingerprints: Mutex::new(HashMap::new()),
                 semantic_table_fingerprints: Mutex::new(HashMap::new()),
                 semantic_source_indexes: Mutex::new(HashMap::new()),
@@ -439,6 +442,29 @@ impl CompiledMappingSnapshot {
             .get_or_init(|| Arc::new(RenderedSourceCoverage::new(document, source)))
             .clone()
     }
+
+    pub(crate) fn rendered_source_coverage_for_page(
+        &self,
+        document: &TypstDocument,
+        source: &Source,
+        page_index: usize,
+    ) -> Arc<RenderedSourceCoverage> {
+        let key = (source.id(), page_index);
+        let coverage = self
+            .rendered_page_source_coverage
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .entry(key)
+            .or_insert_with(|| Arc::new(OnceLock::new()))
+            .clone();
+        coverage
+            .get_or_init(|| {
+                Arc::new(RenderedSourceCoverage::new_for_page(
+                    document, source, page_index,
+                ))
+            })
+            .clone()
+    }
 }
 
 #[cfg(test)]
@@ -468,6 +494,29 @@ mod tests {
 
         let first = snapshot.rendered_source_coverage(&document, &source);
         let second = snapshot.rendered_source_coverage(&document, &source);
+
+        assert!(Arc::ptr_eq(&first, &second));
+    }
+
+    #[test]
+    fn reuses_page_local_rendered_source_coverage_within_one_compiled_snapshot() {
+        let snapshot = TinymistSourceMapper::compile(
+            MemoryWorkspace::new("/workspace", MAIN_FILE)
+                .with_file(MAIN_FILE, "First page.\n#pagebreak()\nSecond page.\n"),
+        )
+        .expect("fixture should compile");
+        let document = snapshot
+            .artifact
+            .success_doc()
+            .expect("fixture should have a document");
+        let source = snapshot
+            .artifact
+            .world()
+            .source_by_path(Path::new(MAIN_FILE))
+            .expect("fixture source should resolve");
+
+        let first = snapshot.rendered_source_coverage_for_page(&document, &source, 1);
+        let second = snapshot.rendered_source_coverage_for_page(&document, &source, 1);
 
         assert!(Arc::ptr_eq(&first, &second));
     }

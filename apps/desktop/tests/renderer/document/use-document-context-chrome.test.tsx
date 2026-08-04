@@ -47,7 +47,7 @@ describe('useDocumentContextChrome', () => {
       applySelectedSourceRange(base, caretRange),
       [{ pageIndex: 0, x: 20, y: 24, height: 12, kind: 'text' }]
     )
-    const resolveSourceRangeForHit = vi.fn()
+    const documentTargetForHit = vi.fn()
     const inspectDocumentContext = vi.fn().mockResolvedValue({
       kind: 'paragraph',
       range: contextRange,
@@ -57,7 +57,7 @@ describe('useDocumentContextChrome', () => {
       { pageIndex: 0, x: 10, y: 20, width: 50, height: 12 }
     ])
     await renderHarness(state, {
-      resolveSourceRangeForHit,
+      documentTargetForHit,
       inspectDocumentContext,
       renderedSelectionBoxesForSourceRange
     })
@@ -74,7 +74,7 @@ describe('useDocumentContextChrome', () => {
       endOffset: 2
     })
     expect(renderedSelectionBoxesForSourceRange).toHaveBeenCalledTimes(1)
-    expect(resolveSourceRangeForHit).not.toHaveBeenCalled()
+    expect(documentTargetForHit).not.toHaveBeenCalled()
 
     await clickWithoutDwell('[data-testid="probe-one"]')
     await clickWithoutDwell('[data-testid="probe-two"]')
@@ -82,7 +82,7 @@ describe('useDocumentContextChrome', () => {
 
     expect(inspectDocumentContext).toHaveBeenCalledTimes(1)
     expect(renderedSelectionBoxesForSourceRange).toHaveBeenCalledTimes(1)
-    expect(resolveSourceRangeForHit).not.toHaveBeenCalled()
+    expect(documentTargetForHit).not.toHaveBeenCalled()
   })
 
   test('keeps disk-only workspace metadata out of automatic caret inspection requests', async () => {
@@ -107,7 +107,7 @@ describe('useDocumentContextChrome', () => {
     }
     const inspectDocumentContext = vi.fn().mockResolvedValue(null)
     await renderHarness(state, {
-      resolveSourceRangeForHit: vi.fn(),
+      documentTargetForHit: vi.fn(),
       inspectDocumentContext,
       renderedSelectionBoxesForSourceRange: vi.fn()
     })
@@ -125,11 +125,11 @@ describe('useDocumentContextChrome', () => {
       applySelectedSourceRange(base, caretRange),
       [{ pageIndex: 0, x: 20, y: 24, height: 12, kind: 'text' }]
     )
-    const resolveSourceRangeForHit = vi.fn()
+    const documentTargetForHit = vi.fn()
     const inspectDocumentContext = vi.fn()
     const renderedSelectionBoxesForSourceRange = vi.fn()
     await renderHarness(state, {
-      resolveSourceRangeForHit,
+      documentTargetForHit,
       inspectDocumentContext,
       renderedSelectionBoxesForSourceRange
     }, 'off')
@@ -138,42 +138,42 @@ describe('useDocumentContextChrome', () => {
     await advanceHoverTime(500)
 
     expect(container!.querySelector('[data-testid="hover-kind"]')?.textContent).toBe('')
-    expect(resolveSourceRangeForHit).not.toHaveBeenCalled()
+    expect(documentTargetForHit).not.toHaveBeenCalled()
     expect(inspectDocumentContext).not.toHaveBeenCalled()
     expect(renderedSelectionBoxesForSourceRange).not.toHaveBeenCalled()
   })
 
   test('starts delayed hover provider work only after 500ms without pointer movement', async () => {
     const state = createCompiledState('Paragraph')
-    const resolveSourceRangeForHit = vi.fn().mockResolvedValue(null)
+    const documentTargetForHit = vi.fn().mockResolvedValue(null)
     await renderHarness(state, {
-      resolveSourceRangeForHit,
+      documentTargetForHit,
       inspectDocumentContext: vi.fn(),
       renderedSelectionBoxesForSourceRange: vi.fn()
     }, 'hover-delayed')
 
     await clickWithoutDwell('[data-testid="probe-one"]')
     await advanceHoverTime(499)
-    expect(resolveSourceRangeForHit).not.toHaveBeenCalled()
+    expect(documentTargetForHit).not.toHaveBeenCalled()
 
     await clickWithoutDwell('[data-testid="probe-two"]')
     await advanceHoverTime(499)
-    expect(resolveSourceRangeForHit).not.toHaveBeenCalled()
+    expect(documentTargetForHit).not.toHaveBeenCalled()
 
     await advanceHoverTime(1)
-    expect(resolveSourceRangeForHit).toHaveBeenCalledTimes(1)
-    expect(resolveSourceRangeForHit.mock.calls[0][0].hit.pagePoint).toEqual({ x: 20, y: 1 })
+    expect(documentTargetForHit).toHaveBeenCalledTimes(1)
+    expect(documentTargetForHit.mock.calls[0][0].hit.pagePoint).toEqual({ x: 20, y: 1 })
   })
 
   test('coalesces rapid immediate hover probes to the latest pointer position', async () => {
     const state = createCompiledState('Paragraph')
-    const firstProbe = createDeferredSourceRange()
-    const latestProbe = createDeferredSourceRange()
-    const resolveSourceRangeForHit = vi.fn()
+    const firstProbe = createDeferredDocumentHitTarget()
+    const latestProbe = createDeferredDocumentHitTarget()
+    const documentTargetForHit = vi.fn()
       .mockReturnValueOnce(firstProbe.promise)
       .mockReturnValueOnce(latestProbe.promise)
     await renderHarness(state, {
-      resolveSourceRangeForHit,
+      documentTargetForHit,
       inspectDocumentContext: vi.fn(),
       renderedSelectionBoxesForSourceRange: vi.fn()
     }, 'hover')
@@ -185,7 +185,7 @@ describe('useDocumentContextChrome', () => {
       await Promise.resolve()
     })
 
-    expect(resolveSourceRangeForHit).toHaveBeenCalledTimes(1)
+    expect(documentTargetForHit).toHaveBeenCalledTimes(1)
 
     await act(async () => {
       firstProbe.resolve(null)
@@ -193,8 +193,8 @@ describe('useDocumentContextChrome', () => {
       await Promise.resolve()
     })
 
-    expect(resolveSourceRangeForHit).toHaveBeenCalledTimes(2)
-    expect(resolveSourceRangeForHit).toHaveBeenLastCalledWith(
+    expect(documentTargetForHit).toHaveBeenCalledTimes(2)
+    expect(documentTargetForHit).toHaveBeenLastCalledWith(
       expect.objectContaining({
         hit: expect.objectContaining({
           pagePoint: { x: 40, y: 1 }
@@ -213,7 +213,7 @@ describe('useDocumentContextChrome', () => {
     const filePath = state.workspace.mainFilePath
     const triggerRange = sourceRange(filePath, 1, 2)
     const contextRange = sourceRange(filePath, 0, 9)
-    const resolveSourceRangeForHit = vi.fn().mockResolvedValue(triggerRange)
+    const documentTargetForHit = vi.fn().mockResolvedValue(textHitTarget(triggerRange))
     const inspectDocumentContext = vi.fn().mockResolvedValue({
       kind: 'paragraph',
       range: contextRange,
@@ -223,14 +223,14 @@ describe('useDocumentContextChrome', () => {
       { pageIndex: 0, x: 10, y: 20, width: 50, height: 12 }
     ])
     await renderHarness(state, {
-      resolveSourceRangeForHit,
+      documentTargetForHit,
       inspectDocumentContext,
       renderedSelectionBoxesForSourceRange
     }, 'hover')
 
     await clickWithoutDwell('[data-testid="probe-one"]')
     expect(container!.querySelector('[data-testid="hover-kind"]')?.textContent).toBe('paragraph')
-    expect(resolveSourceRangeForHit.mock.calls[0][0].hit).toMatchObject({
+    expect(documentTargetForHit.mock.calls[0][0].hit).toMatchObject({
       pageIndex: 0,
       pageSize: { width: 100, height: 100 },
       renderGeneration: state.workspace.renderGeneration,
@@ -238,7 +238,7 @@ describe('useDocumentContextChrome', () => {
     })
 
     await clickWithoutDwell('[data-testid="probe-two"]')
-    expect(resolveSourceRangeForHit).toHaveBeenCalledTimes(2)
+    expect(documentTargetForHit).toHaveBeenCalledTimes(2)
     expect(inspectDocumentContext).toHaveBeenCalledTimes(1)
     expect(inspectDocumentContext).toHaveBeenCalledWith({
       workspace: state.workspace,
@@ -263,7 +263,7 @@ describe('useDocumentContextChrome', () => {
       styles: ['strong']
     })
     await renderHarness(state, {
-      resolveSourceRangeForHit: vi.fn(),
+      documentTargetForHit: vi.fn(),
       inspectDocumentContext,
       renderedSelectionBoxesForSourceRange: vi.fn()
     })
@@ -297,7 +297,7 @@ describe('useDocumentContextChrome', () => {
       styles: []
     })
     const api = {
-      resolveSourceRangeForHit: vi.fn(),
+      documentTargetForHit: vi.fn(),
       inspectDocumentContext,
       renderedSelectionBoxesForSourceRange: vi.fn()
     }
@@ -376,7 +376,7 @@ describe('useDocumentContextChrome', () => {
       .mockResolvedValueOnce({ kind: 'paragraph', range, styles: ['strong'] })
       .mockReturnValueOnce(refresh)
     const api = {
-      resolveSourceRangeForHit: vi.fn(),
+      documentTargetForHit: vi.fn(),
       inspectDocumentContext,
       renderedSelectionBoxesForSourceRange: vi.fn()
     }
@@ -427,7 +427,7 @@ describe('useDocumentContextChrome', () => {
       styles: ['strong']
     })
     const api = {
-      resolveSourceRangeForHit: vi.fn(),
+      documentTargetForHit: vi.fn(),
       inspectDocumentContext,
       renderedSelectionBoxesForSourceRange: vi.fn()
     }
@@ -454,8 +454,8 @@ describe('useDocumentContextChrome', () => {
     const filePath = state.workspace.mainFilePath
     const firstTrigger = sourceRange(filePath, 1, 2)
     const firstContext = sourceRange(filePath, 0, 9)
-    const resolveSourceRangeForHit = vi.fn()
-      .mockResolvedValueOnce(firstTrigger)
+    const documentTargetForHit = vi.fn()
+      .mockResolvedValueOnce(textHitTarget(firstTrigger))
       .mockResolvedValueOnce(null)
     const inspectDocumentContext = vi.fn().mockResolvedValue({
       kind: 'paragraph',
@@ -463,7 +463,7 @@ describe('useDocumentContextChrome', () => {
       styles: []
     })
     await renderHarness(state, {
-      resolveSourceRangeForHit,
+      documentTargetForHit,
       inspectDocumentContext,
       renderedSelectionBoxesForSourceRange: vi.fn().mockResolvedValue([
         { pageIndex: 0, x: 10, y: 20, width: 50, height: 12 }
@@ -473,7 +473,7 @@ describe('useDocumentContextChrome', () => {
     await clickWithoutDwell('[data-testid="probe-one"]')
     await clickWithoutDwell('[data-testid="probe-two"]')
 
-    expect(resolveSourceRangeForHit).toHaveBeenCalledTimes(2)
+    expect(documentTargetForHit).toHaveBeenCalledTimes(2)
     expect(container!.querySelector('[data-testid="hover-kind"]')?.textContent)
       .toBe('paragraph')
   })
@@ -497,8 +497,8 @@ describe('useDocumentContextChrome', () => {
     }])
     const inspectDocumentContext = vi.fn()
     await renderHarness(state, {
-      resolveSourceRangeForHit: vi.fn().mockResolvedValue(
-        sourceRange(templateFilePath, 1, 1)
+      documentTargetForHit: vi.fn().mockResolvedValue(
+        textHitTarget(sourceRange(templateFilePath, 1, 1))
       ),
       inspectDocumentContext,
       renderedSelectionBoxesForSourceRange: vi.fn()
@@ -509,14 +509,33 @@ describe('useDocumentContextChrome', () => {
     expect(inspectDocumentContext).not.toHaveBeenCalled()
     expect(container!.querySelector('[data-testid="hover-kind"]')?.textContent).toBe('')
   })
+
+  test.each(['invisibleSource', 'providerCoarse'] as const)(
+    'does not inspect a provider-classified %s point target',
+    async (kind) => {
+      const state = createCompiledState('Paragraph')
+      const range = sourceRange(state.workspace.mainFilePath, 1, 2)
+      const inspectDocumentContext = vi.fn()
+      await renderHarness(state, {
+        documentTargetForHit: vi.fn().mockResolvedValue({
+          hitRange: range,
+          target: { kind, range }
+        }),
+        inspectDocumentContext,
+        renderedSelectionBoxesForSourceRange: vi.fn()
+      }, 'hover')
+
+      await clickWithoutDwell('[data-testid="probe-one"]')
+
+      expect(inspectDocumentContext).not.toHaveBeenCalled()
+      expect(container!.querySelector('[data-testid="hover-kind"]')?.textContent).toBe('')
+    }
+  )
 })
 
 async function renderHarness(
   state: EditorState,
-  api: Pick<
-    TylinaApi['documentIntelligence'],
-    'resolveSourceRangeForHit' | 'inspectDocumentContext' | 'renderedSelectionBoxesForSourceRange'
-  >,
+  api: ContextTestApi,
   mode: DocumentBlockControlMode = 'caret'
 ): Promise<void> {
   container = document.createElement('div')
@@ -536,10 +555,7 @@ function Harness({
   selectionInspectionSuspension = null
 }: {
   state: EditorState
-  api: Pick<
-    TylinaApi['documentIntelligence'],
-    'resolveSourceRangeForHit' | 'inspectDocumentContext' | 'renderedSelectionBoxesForSourceRange'
-  >
+  api: ContextTestApi
   mode: DocumentBlockControlMode
   selectionInspectionSuspension?: 'drag' | 'inline-edit' | null
 }) {
@@ -573,6 +589,13 @@ function Harness({
   )
 }
 
+type ContextTestApi = Pick<
+  TylinaApi['documentIntelligence'],
+  | 'documentTargetForHit'
+  | 'inspectDocumentContext'
+  | 'renderedSelectionBoxesForSourceRange'
+>
+
 async function clickWithoutDwell(selector: string): Promise<void> {
   await act(async () => {
     container!.querySelector<HTMLButtonElement>(selector)?.click()
@@ -598,12 +621,16 @@ function createCompiledState(source: string): EditorState {
   }])
 }
 
-function createDeferredSourceRange() {
-  let resolve!: (range: ReturnType<typeof sourceRange> | null) => void
-  const promise = new Promise<ReturnType<typeof sourceRange> | null>((resolvePromise) => {
+function createDeferredDocumentHitTarget() {
+  let resolve!: (target: ReturnType<typeof textHitTarget> | null) => void
+  const promise = new Promise<ReturnType<typeof textHitTarget> | null>((resolvePromise) => {
     resolve = resolvePromise
   })
   return { promise, resolve }
+}
+
+function textHitTarget(range: ReturnType<typeof sourceRange>) {
+  return { hitRange: range, target: { kind: 'text' as const, range } }
 }
 
 function sourceRange(filePath: string, start: number, end: number) {

@@ -17,6 +17,9 @@ export async function verifyCustomTableInteraction(
     cellReplacement,
     expandedColumnsMarker,
     preservedMarkers = [],
+    replacementStartMarker,
+    replacementEndMarker,
+    captionEditable = true,
     workspaceRootPath,
     mainFilePath,
     readPersistedSource
@@ -32,10 +35,18 @@ export async function verifyCustomTableInteraction(
   if (typeof expandedColumnsMarker !== 'string' || expandedColumnsMarker.length === 0) {
     throw new Error('Custom table benchmark requires the expanded columns source')
   }
-  const figureStart = source.lastIndexOf('#figure(')
-  const figureEnd = source.endsWith('\n') ? source.length - 1 : source.length
-  if (figureStart < 0 || figureStart >= markerOffset) {
-    throw new Error('Custom table benchmark requires a containing figure')
+  const replacementStart = replacementStartMarker === undefined
+    ? source.lastIndexOf('#figure(')
+    : uniqueSourceMarkerOffset(source, replacementStartMarker)
+  const replacementEnd = replacementEndMarker === undefined
+    ? (source.endsWith('\n') ? source.length - 1 : source.length)
+    : uniqueSourceMarkerOffset(source, replacementEndMarker)
+  if (
+    replacementStart < 0 ||
+    replacementStart >= markerOffset ||
+    replacementEnd <= markerOffset
+  ) {
+    throw new Error('Custom table benchmark has an invalid replacement range')
   }
   const baseRevision = await evaluateCdp(
     client,
@@ -126,7 +137,9 @@ export async function verifyCustomTableInteraction(
       description: 'the source-preserving custom table editor'
     }
   )
-  assertCustomTableModalState(modalState)
+  assertCustomTableModalState(modalState, captionEditable)
+
+  await verifyPresetConversionInSourceContext(client)
 
   await waitForCdpValue(
     client,
@@ -349,7 +362,7 @@ export async function verifyCustomTableInteraction(
     }
   }
   const expectedSource =
-    source.slice(0, figureStart) + expectedDraft + source.slice(figureEnd)
+    source.slice(0, replacementStart) + expectedDraft + source.slice(replacementEnd)
 
   await evaluateCdp(client, `(() => {
     const commit = document.querySelector('.tableEditorFooter .isPrimary')
@@ -396,15 +409,67 @@ export async function verifyCustomTableInteraction(
   }
 }
 
-function assertCustomTableModalState(state) {
-  const failed = Object.entries(state).filter(([key, value]) =>
-    !['cellCount', 'columnCount', 'rowCount'].includes(key) && value !== true
+async function verifyPresetConversionInSourceContext(client) {
+  await evaluateCdp(client, `(() => {
+    const preset = document.querySelector('[data-table-preset="threeLine"]')
+    if (!(preset instanceof HTMLButtonElement) || preset.disabled) {
+      throw new Error('Three-line preset is not available')
+    }
+    preset.click()
+    return true
+  })()`)
+  await waitForCdpValue(
+    client,
+    `(() => {
+      const preset = document.querySelector(
+        '[data-table-preset="threeLine"][data-active="true"]'
+      )
+      const pages = document.querySelectorAll('.tableEditorPreviewPages img')
+      const issue = document.querySelector('.tableEditorIssue')
+      return preset instanceof HTMLButtonElement && pages.length > 0 && !issue
+        ? true
+        : null
+    })()`,
+    { timeoutMs: 20_000, description: 'a compiled three-line preset in source context' }
   )
+
+  await dispatchKey(client, UNDO_KEY)
+  await waitForCdpValue(
+    client,
+    `(() => {
+      const preset = document.querySelector(
+        '[data-table-preset="custom"][data-active="true"]'
+      )
+      const pages = document.querySelectorAll('.tableEditorPreviewPages img')
+      return preset instanceof HTMLButtonElement && pages.length > 0
+        ? true
+        : null
+    })()`,
+    { timeoutMs: 20_000, description: 'the restored source-style table preset' }
+  )
+}
+
+function assertCustomTableModalState(state, captionEditable) {
+  const failed = Object.entries(state).filter(([key, value]) =>
+    !['cellCount', 'columnCount', 'rowCount', 'captionEditable'].includes(key) &&
+    value !== true
+  )
+  if (state.captionEditable !== captionEditable) {
+    failed.push(['captionEditable', state.captionEditable])
+  }
   if (failed.length > 0) {
     throw new Error(
       `Custom table editor exposed the wrong capabilities: ${JSON.stringify(state)}`
     )
   }
+}
+
+function uniqueSourceMarkerOffset(source, marker) {
+  const offset = source.indexOf(marker)
+  if (offset < 0 || source.indexOf(marker, offset + marker.length) >= 0) {
+    throw new Error(`Custom table benchmark marker must be unique: ${marker}`)
+  }
+  return offset
 }
 
 function waitForSuccessfulRevision(client, sourceRevision, description) {

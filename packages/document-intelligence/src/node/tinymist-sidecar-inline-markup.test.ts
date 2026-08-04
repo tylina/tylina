@@ -98,6 +98,115 @@ test('returns exact inline markup delimiters for explicit boundary deletion', as
       }
     })
 
+    const trailingSpaceSource = '_emphasis_ '
+    const trailingSpaceWorkspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: { [mainFilePath]: trailingSpaceSource }
+    })
+    const trailingSpace = await client.documentTargetForSourceOffset({
+      workspace: trailingSpaceWorkspace,
+      filePath: mainFilePath,
+      offset: trailingSpaceSource.length - 1,
+      context: {
+        selectedStartOffset: trailingSpaceSource.length,
+        selectedEndOffset: trailingSpaceSource.length,
+        originStartOffset: null,
+        originEndOffset: null,
+        direction: 'left',
+        intent: 'delete'
+      }
+    })
+    expect(trailingSpace).toMatchObject({
+      kind: 'text',
+      range: {
+        start: { offset: trailingSpaceSource.length - 1 },
+        end: { offset: trailingSpaceSource.length - 1 }
+      }
+    })
+
+    const interstitialSource =
+      'Being markup based, it supports *strong* _emphasis_ of text.'
+    const interstitialCaret = interstitialSource.indexOf('of text')
+    const interstitialSpace = interstitialCaret - 1
+    const interstitialWorkspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: { [mainFilePath]: interstitialSource }
+    })
+    const interstitialTarget = await client.documentTargetForSourceOffset({
+      workspace: interstitialWorkspace,
+      filePath: mainFilePath,
+      offset: interstitialSpace,
+      context: {
+        selectedStartOffset: interstitialCaret,
+        selectedEndOffset: interstitialCaret,
+        originStartOffset: null,
+        originEndOffset: null,
+        direction: 'left',
+        intent: 'delete'
+      }
+    })
+    expect(interstitialTarget).toMatchObject({
+      kind: 'text',
+      range: {
+        start: { offset: interstitialSpace },
+        end: { offset: interstitialSpace }
+      }
+    })
+    const interstitialPlan = await client.prepareSourceEdit({
+      workspace: interstitialWorkspace,
+      filePath: mainFilePath,
+      startOffset: interstitialSpace,
+      endOffset: interstitialCaret,
+      replacement: ''
+    })
+    expect(interstitialPlan).toMatchObject({
+      replacement: '#[]',
+      replaceStartOffset: interstitialSpace,
+      replaceEndOffset: interstitialCaret,
+      selectionOffset: '#[]'.length
+    })
+    const safeInterstitialSource =
+      interstitialSource.slice(0, interstitialSpace) +
+      '#[]' +
+      interstitialSource.slice(interstitialCaret)
+    await expect(client.validateWorkspace({
+      workspace: createWorkspaceState({
+        rootPath: '/workspace',
+        mainFilePath,
+        files: { [mainFilePath]: safeInterstitialSource }
+      })
+    })).resolves.toMatchObject({ valid: true })
+
+    const adjacentSource = '*strong*_emph_'
+    const adjacentCaret = '*strong*'.length
+    const adjacentWorkspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: { [mainFilePath]: adjacentSource }
+    })
+    const adjacentPlan = await client.prepareSourceEdit({
+      workspace: adjacentWorkspace,
+      filePath: mainFilePath,
+      startOffset: adjacentCaret - 1,
+      endOffset: adjacentCaret,
+      replacement: ''
+    })
+    expect(adjacentPlan).toMatchObject({
+      replacement: '\\*strong#[]',
+      replaceStartOffset: 0,
+      replaceEndOffset: adjacentCaret,
+      selectionOffset: '\\*strong#[]'.length
+    })
+    await expect(client.validateWorkspace({
+      workspace: createWorkspaceState({
+        rootPath: '/workspace',
+        mainFilePath,
+        files: { [mainFilePath]: '\\*strong#[]_emph_' }
+      })
+    })).resolves.toMatchObject({ valid: true })
+
     const openingPlan = await client.prepareSourceEdit({
       workspace,
       filePath: mainFilePath,
@@ -206,20 +315,36 @@ test('returns exact inline markup delimiters for explicit boundary deletion', as
       documentInputState: 'complete'
     })
 
-    const projectedEmph = '\\__emphasis_\\_'
-    const projectedWorkspace = createWorkspaceState({
-      rootPath: '/workspace',
-      mainFilePath,
-      files: { [mainFilePath]: projectedEmph }
-    })
-    for (const offset of [0, projectedEmph.length]) {
-      const positions = await client.renderedPositionsForSourceOffset({
+    for (const projectedMarkup of ['\\__emphasis_\\_', '\\**strong*\\*']) {
+      const projectedWorkspace = createWorkspaceState({
+        rootPath: '/workspace',
+        mainFilePath,
+        files: { [mainFilePath]: projectedMarkup }
+      })
+      for (const offset of [0, projectedMarkup.length - 1]) {
+        const positions = await client.renderedPositionsForSourceOffset({
+          workspace: projectedWorkspace,
+          filePath: mainFilePath,
+          offset
+        })
+        expect(positions.length).toBeGreaterThan(0)
+        expect(positions.every((position) => position.kind === 'text')).toBe(true)
+      }
+      const afterClosingPositions = await client.renderedPositionsForSourceOffset({
         workspace: projectedWorkspace,
         filePath: mainFilePath,
-        offset
+        offset: projectedMarkup.length - 1
       })
-      expect(positions.length).toBeGreaterThan(0)
-      expect(positions.every((position) => position.kind === 'text')).toBe(true)
+      const closingBoxes = await client.renderedSelectionBoxesForSourceRange({
+        workspace: projectedWorkspace,
+        filePath: mainFilePath,
+        startOffset: projectedMarkup.length - 2,
+        endOffset: projectedMarkup.length
+      })
+      expect(closingBoxes).toHaveLength(1)
+      expect(afterClosingPositions.some((position) =>
+        Math.abs(position.x - (closingBoxes[0]!.x + closingBoxes[0]!.width)) < 0.001
+      )).toBe(true)
     }
 
     const nestedSource = 'Before *_中_* after.'

@@ -1,4 +1,8 @@
-import type { TableEditorModel, TableEditorSpan } from '@tylina/document-intelligence'
+import type {
+  TableCellContentMode,
+  TableEditorModel,
+  TableEditorSpan
+} from '@tylina/document-intelligence'
 
 export const TABLE_EDITOR_MAX_COLUMNS = 24
 export const TABLE_EDITOR_MAX_ROWS = 200
@@ -27,6 +31,32 @@ function tableColumnTrackOrigins(
   return model.columnTrackOrigins?.length === model.columns
     ? [...model.columnTrackOrigins]
     : undefined
+}
+
+function tableCellSourceOrigins(
+  model: TableEditorModel
+): Array<Array<number | null>> | undefined {
+  return model.cellSourceOrigins?.length === model.rows.length &&
+    model.cellSourceOrigins.every((row) => row.length === model.columns)
+    ? model.cellSourceOrigins.map((row) => [...row])
+    : undefined
+}
+
+function tableCellModes(
+  model: TableEditorModel
+): TableCellContentMode[][] | undefined {
+  return model.cellModes?.length === model.rows.length &&
+    model.cellModes.every((row) => row.length === model.columns)
+    ? model.cellModes.map((row) => [...row])
+    : undefined
+}
+
+export function tableCellContentMode(
+  model: TableEditorModel,
+  row: number,
+  column: number
+): TableCellContentMode {
+  return model.cellModes?.[row]?.[column] ?? 'markup'
 }
 
 export function findTableCellSpan(
@@ -98,16 +128,25 @@ export function mergeTableCells(model: TableEditorModel, range: TableCellRange):
   if (!canMergeTableCells(model, selected)) return model
 
   const rows = model.rows.map((row) => [...row])
+  const cellModes = tableCellModes(model)
+  const cellSourceOrigins = tableCellSourceOrigins(model)
   const contents: string[] = []
   for (let row = selected.startRow; row <= selected.endRow; row += 1) {
     for (let column = selected.startColumn; column <= selected.endColumn; column += 1) {
       const span = findTableCellSpan(model, row, column)
       if (span && (span.row !== row || span.column !== column)) continue
-      if (rows[row][column].length > 0) contents.push(rows[row][column])
+      if (rows[row][column].length > 0) {
+        contents.push(cellSourceAsMarkup(
+          rows[row][column],
+          cellModes?.[row]?.[column] ?? 'markup'
+        ))
+      }
       rows[row][column] = ''
+      if (cellModes) cellModes[row][column] = 'markup'
+      if (cellSourceOrigins) cellSourceOrigins[row][column] = null
     }
   }
-  rows[selected.startRow][selected.startColumn] = contents.join('\n')
+  rows[selected.startRow][selected.startColumn] = contents.join(' \\\n')
   const mergedSpan: TableEditorSpan = {
     row: selected.startRow,
     column: selected.startColumn,
@@ -117,6 +156,8 @@ export function mergeTableCells(model: TableEditorModel, range: TableCellRange):
   return normalizeCoveredCells({
     ...model,
     rows,
+    ...(cellModes ? { cellModes } : {}),
+    ...(cellSourceOrigins ? { cellSourceOrigins } : {}),
     spans: [
       ...tableSpans(model).filter((span) => !spanIntersectsRange(span, selected)),
       mergedSpan
@@ -131,9 +172,20 @@ export function splitTableCell(
 ): TableEditorModel {
   const target = findTableCellSpan(model, row, column)
   if (!target) return model
+  const cellSourceOrigins = tableCellSourceOrigins(model)
+  if (cellSourceOrigins) {
+    for (let targetRow = target.row; targetRow < target.row + target.rowspan; targetRow += 1) {
+      for (
+        let targetColumn = target.column;
+        targetColumn < target.column + target.colspan;
+        targetColumn += 1
+      ) cellSourceOrigins[targetRow][targetColumn] = null
+    }
+  }
   return {
     ...model,
-    spans: tableSpans(model).filter((span) => span !== target)
+    spans: tableSpans(model).filter((span) => span !== target),
+    ...(cellSourceOrigins ? { cellSourceOrigins } : {})
   }
 }
 
@@ -152,7 +204,19 @@ export function insertTableRow(model: TableEditorModel, index: number): TableEdi
   if (model.rows.length >= TABLE_EDITOR_MAX_ROWS) return model
   const insertionIndex = clampIndex(index, model.rows.length)
   const rows = model.rows.map((row) => [...row])
+  const cellModes = tableCellModes(model)
+  const cellSourceOrigins = tableCellSourceOrigins(model)
   rows.splice(insertionIndex, 0, Array.from({ length: model.columns }, () => ''))
+  cellModes?.splice(
+    insertionIndex,
+    0,
+    Array.from({ length: model.columns }, () => 'markup' as const)
+  )
+  cellSourceOrigins?.splice(
+    insertionIndex,
+    0,
+    Array.from({ length: model.columns }, () => null)
+  )
   const spans = tableSpans(model).map((span): TableEditorSpan => {
     if (insertionIndex <= span.row) return { ...span, row: span.row + 1 }
     if (insertionIndex < span.row + span.rowspan) {
@@ -163,6 +227,8 @@ export function insertTableRow(model: TableEditorModel, index: number): TableEdi
   return normalizeCoveredCells({
     ...model,
     rows,
+    ...(cellModes ? { cellModes } : {}),
+    ...(cellSourceOrigins ? { cellSourceOrigins } : {}),
     spans,
     headerRows: insertionIndex < model.headerRows ? model.headerRows + 1 : model.headerRows
   })
@@ -172,12 +238,19 @@ export function removeTableRow(model: TableEditorModel, index: number): TableEdi
   if (model.rows.length <= 1) return model
   const removalIndex = clampItemIndex(index, model.rows.length)
   const rows = model.rows.map((row) => [...row])
+  const cellModes = tableCellModes(model)
+  const cellSourceOrigins = tableCellSourceOrigins(model)
   for (const span of tableSpans(model)) {
     if (span.row === removalIndex && span.rowspan > 1) {
       rows[removalIndex + 1][span.column] = rows[removalIndex][span.column]
+      if (cellModes) {
+        cellModes[removalIndex + 1][span.column] = cellModes[removalIndex][span.column]
+      }
     }
   }
   rows.splice(removalIndex, 1)
+  cellModes?.splice(removalIndex, 1)
+  cellSourceOrigins?.splice(removalIndex, 1)
   const spans = tableSpans(model).flatMap((span): TableEditorSpan[] => {
     if (removalIndex < span.row) return [{ ...span, row: span.row - 1 }]
     if (removalIndex >= span.row + span.rowspan) return [{ ...span }]
@@ -188,6 +261,8 @@ export function removeTableRow(model: TableEditorModel, index: number): TableEdi
   return normalizeCoveredCells({
     ...model,
     rows,
+    ...(cellModes ? { cellModes } : {}),
+    ...(cellSourceOrigins ? { cellSourceOrigins } : {}),
     spans,
     headerRows: removalIndex < model.headerRows
       ? Math.max(0, model.headerRows - 1)
@@ -215,12 +290,18 @@ export function insertTableColumn(model: TableEditorModel, index: number): Table
     return { ...span }
   })
   const columnTrackOrigins = tableColumnTrackOrigins(model)
+  const cellModes = tableCellModes(model)
+  const cellSourceOrigins = tableCellSourceOrigins(model)
+  for (const row of cellModes ?? []) row.splice(insertionIndex, 0, 'markup')
+  for (const row of cellSourceOrigins ?? []) row.splice(insertionIndex, 0, null)
   columnTrackOrigins?.splice(insertionIndex, 0, null)
   return normalizeCoveredCells({
     ...model,
     columns: model.columns + 1,
     rows,
     spans,
+    ...(cellModes ? { cellModes } : {}),
+    ...(cellSourceOrigins ? { cellSourceOrigins } : {}),
     ...(columnTrackOrigins ? { columnTrackOrigins } : {})
   })
 }
@@ -229,12 +310,17 @@ export function removeTableColumn(model: TableEditorModel, index: number): Table
   if (model.columns <= 1) return model
   const removalIndex = clampItemIndex(index, model.columns)
   const rows = model.rows.map((row) => [...row])
+  const cellModes = tableCellModes(model)
   for (const span of tableSpans(model)) {
     if (span.column === removalIndex && span.colspan > 1) {
       rows[span.row][removalIndex + 1] = rows[span.row][removalIndex]
+      if (cellModes) {
+        cellModes[span.row][removalIndex + 1] = cellModes[span.row][removalIndex]
+      }
     }
   }
   for (const row of rows) row.splice(removalIndex, 1)
+  for (const row of cellModes ?? []) row.splice(removalIndex, 1)
   const spans = tableSpans(model).flatMap((span): TableEditorSpan[] => {
     if (removalIndex < span.column) return [{ ...span, column: span.column - 1 }]
     if (removalIndex >= span.column + span.colspan) return [{ ...span }]
@@ -243,12 +329,16 @@ export function removeTableColumn(model: TableEditorModel, index: number): Table
     return resized.rowspan === 1 && resized.colspan === 1 ? [] : [resized]
   })
   const columnTrackOrigins = tableColumnTrackOrigins(model)
+  const cellSourceOrigins = tableCellSourceOrigins(model)
+  for (const row of cellSourceOrigins ?? []) row.splice(removalIndex, 1)
   columnTrackOrigins?.splice(removalIndex, 1)
   return normalizeCoveredCells({
     ...model,
     columns: model.columns - 1,
     rows,
     spans,
+    ...(cellModes ? { cellModes } : {}),
+    ...(cellSourceOrigins ? { cellSourceOrigins } : {}),
     ...(columnTrackOrigins ? { columnTrackOrigins } : {})
   })
 }
@@ -293,7 +383,20 @@ export function clearTableCells(
   const rows = model.rows.map((cells, row) => cells.map((cell, column) =>
     isTableCellInRange(selected, row, column) ? '' : cell
   ))
-  return normalizeCoveredCells({ ...model, rows })
+  const cellModes = tableCellModes(model)
+  const cellSourceOrigins = tableCellSourceOrigins(model)
+  for (let row = selected.startRow; row <= selected.endRow; row += 1) {
+    for (let column = selected.startColumn; column <= selected.endColumn; column += 1) {
+      if (cellSourceOrigins) cellSourceOrigins[row][column] = null
+      if (cellModes) cellModes[row][column] = 'markup'
+    }
+  }
+  return normalizeCoveredCells({
+    ...model,
+    rows,
+    ...(cellModes ? { cellModes } : {}),
+    ...(cellSourceOrigins ? { cellSourceOrigins } : {})
+  })
 }
 
 export function canFillTableCells(
@@ -318,6 +421,8 @@ export function fillTableCells(
   const selected = normalizeRange(model, range)
   if (!canFillTableCells(model, selected, direction)) return model
   const rows = model.rows.map((cells) => [...cells])
+  const cellModes = tableCellModes(model)
+  const cellSourceOrigins = tableCellSourceOrigins(model)
   if (direction === 'down') {
     for (let row = selected.startRow + 1; row <= selected.endRow; row += 1) {
       for (
@@ -326,6 +431,10 @@ export function fillTableCells(
         column += 1
       ) {
         rows[row][column] = model.rows[selected.startRow][column]
+        if (cellModes) {
+          cellModes[row][column] = tableCellContentMode(model, selected.startRow, column)
+        }
+        if (cellSourceOrigins) cellSourceOrigins[row][column] = null
       }
     }
   } else {
@@ -336,10 +445,19 @@ export function fillTableCells(
         column += 1
       ) {
         rows[row][column] = model.rows[row][selected.startColumn]
+        if (cellModes) {
+          cellModes[row][column] = tableCellContentMode(model, row, selected.startColumn)
+        }
+        if (cellSourceOrigins) cellSourceOrigins[row][column] = null
       }
     }
   }
-  return { ...model, rows }
+  return {
+    ...model,
+    rows,
+    ...(cellModes ? { cellModes } : {}),
+    ...(cellSourceOrigins ? { cellSourceOrigins } : {})
+  }
 }
 
 export function pasteTableCells(
@@ -370,6 +488,8 @@ export function pasteTableCells(
     ) {
       const value = pastedRows[0][0]
       const rows = model.rows.map((cells) => [...cells])
+      const cellModes = tableCellModes(model)
+      const cellSourceOrigins = tableCellSourceOrigins(model)
       for (let targetRow = selected.startRow; targetRow <= selected.endRow; targetRow += 1) {
         for (
           let targetColumn = selected.startColumn;
@@ -379,9 +499,16 @@ export function pasteTableCells(
           const span = findTableCellSpan(model, targetRow, targetColumn)
           if (span && (span.row !== targetRow || span.column !== targetColumn)) continue
           rows[targetRow][targetColumn] = value
+          if (cellModes) cellModes[targetRow][targetColumn] = 'markup'
+          if (cellSourceOrigins) cellSourceOrigins[targetRow][targetColumn] = null
         }
       }
-      return normalizeCoveredCells({ ...model, rows })
+      return normalizeCoveredCells({
+        ...model,
+        rows,
+        ...(cellModes ? { cellModes } : {}),
+        ...(cellSourceOrigins ? { cellSourceOrigins } : {})
+      })
     }
   }
   const pastedColumnCount = Math.max(...pastedRows.map((cells) => cells.length))
@@ -396,6 +523,22 @@ export function pasteTableCells(
       model.rows[rowIndex]?.[columnIndex] ?? ''
     )
   )
+  const existingCellSourceOrigins = tableCellSourceOrigins(model)
+  const existingCellModes = tableCellModes(model)
+  const cellModes = existingCellModes
+    ? Array.from({ length: rows.length }, (_, rowIndex) =>
+        Array.from({ length: rows[0]?.length ?? model.columns }, (_, columnIndex) =>
+          existingCellModes[rowIndex]?.[columnIndex] ?? 'markup'
+        )
+      )
+    : undefined
+  const cellSourceOrigins = existingCellSourceOrigins
+    ? Array.from({ length: rows.length }, (_, rowIndex) =>
+        Array.from({ length: rows[0]?.length ?? model.columns }, (_, columnIndex) =>
+          existingCellSourceOrigins[rowIndex]?.[columnIndex] ?? null
+        )
+      )
+    : undefined
   const pastedRange: TableCellRange = {
     startRow: row,
     endRow: requiredRows - 1,
@@ -410,6 +553,8 @@ export function pasteTableCells(
       const targetColumn = column + pastedColumn
       if (targetColumn >= requiredColumns) break
       rows[targetRow][targetColumn] = pastedRows[pastedRow][pastedColumn]
+      if (cellModes) cellModes[targetRow][targetColumn] = 'markup'
+      if (cellSourceOrigins) cellSourceOrigins[targetRow][targetColumn] = null
     }
   }
 
@@ -424,6 +569,8 @@ export function pasteTableCells(
     columns,
     rows,
     spans: tableSpans(model).filter((span) => !spanIntersectsRange(span, pastedRange)),
+    ...(cellModes ? { cellModes } : {}),
+    ...(cellSourceOrigins ? { cellSourceOrigins } : {}),
     ...(columnTrackOrigins ? { columnTrackOrigins } : {})
   })
 }
@@ -477,14 +624,29 @@ function serializeClipboardCell(value: string): string {
 
 function normalizeCoveredCells(model: TableEditorModel): TableEditorModel {
   const rows = model.rows.map((row) => [...row])
+  const cellModes = tableCellModes(model)
   for (const span of tableSpans(model)) {
     for (let row = span.row; row < span.row + span.rowspan; row += 1) {
       for (let column = span.column; column < span.column + span.colspan; column += 1) {
-        if (row !== span.row || column !== span.column) rows[row][column] = ''
+        if (row !== span.row || column !== span.column) {
+          rows[row][column] = ''
+          if (cellModes) cellModes[row][column] = 'markup'
+        }
       }
     }
   }
-  return { ...model, rows }
+  return { ...model, rows, ...(cellModes ? { cellModes } : {}) }
+}
+
+function cellSourceAsMarkup(value: string, mode: TableCellContentMode): string {
+  switch (mode) {
+    case 'markup':
+      return value
+    case 'script':
+      return `#(${value})`
+    case 'math':
+      return value
+  }
 }
 
 function normalizeRange(model: TableEditorModel, range: TableCellRange): TableCellRange {

@@ -69,6 +69,7 @@ export {
   applyDocumentInlineMarkupTargetProjection,
   clearDocumentInlineMarkupSourceProjection,
   createDocumentInlineMarkupSourceProjection,
+  projectDocumentInlineMarkupCaretOffset,
   projectDocumentInlineMarkupOffset,
   projectDocumentInlineMarkupSourceRange,
   readActiveDocumentInlineMarkupSourceProjection,
@@ -77,6 +78,11 @@ export {
   restoreDocumentInlineMarkupSourceRange,
   restoreDocumentInlineMarkupTarget
 } from './state/document-inline-markup-projection'
+export {
+  canResolveDocumentCompileTarget,
+  restoreDocumentCompileHitTarget,
+  restoreDocumentCompileSourceRange
+} from './state/document-compile-projection'
 export type {
   DocumentInlineMarkupProjectionChange
 } from './state/document-inline-markup-projection'
@@ -90,9 +96,11 @@ export {
 } from './initial-state'
 export {
   TYLINA_RENDERED_EVENT,
+  TYLINA_RENDERED_SNAPSHOT_REQUEST_EVENT,
   createRenderedEventDetail,
   createTestModeSnapshot,
-  emitRenderedEvent
+  emitRenderedEvent,
+  subscribeRenderedSnapshotRequests
 } from './rendered-event'
 export type { TestModeSnapshot } from './rendered-event'
 export {
@@ -157,6 +165,7 @@ export {
 export type { DocumentFileNavigationPolicy } from '../../../shared/workspace-persistence'
 export {
   canAcceptDocumentInput,
+  createDocumentTargetAnchorCaretPositions,
   shouldRetainDocumentInputBridgePlacement
 } from './state/document-editing'
 export {
@@ -205,7 +214,6 @@ export {
 export {
   applyDocumentCaretMappingResult,
   applyDocumentCaretMove,
-  applyDocumentDeletionBoundaryAnchor,
   applyDocumentDeletionTargetResolution,
   applyDocumentPlaceholderAnchorRange,
   applyDocumentPointTargetResolution,
@@ -222,8 +230,5 @@ export {
   createDocumentTargetMoveContext,
   createDocumentTargetMoveIntent
 } from './state/document-targets'
-export { applyDocumentBlankPointPlaceholderAnchor } from './state/document-blank-target'
-export {
-  createDocumentOpenEndedExitSourceRange,
-  createDocumentSourceTargetBoundaryAnchorRange
-} from './state/document-target-boundaries'
+export { applyDocumentEmptySourcePlaceholderAnchor } from './state/document-empty-source-target'
+export { createDocumentOpenEndedExitSourceRange } from './state/document-target-boundaries'

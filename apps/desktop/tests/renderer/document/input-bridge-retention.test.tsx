@@ -276,7 +276,7 @@ describe('Document input bridge retention', () => {
     expect(container.querySelector('[data-testid="document-preview"]')?.getAttribute(
       'data-slides-page-index'
     )).toBe('1')
-    expect(nextInputBridge).not.toBe(firstInputBridge)
+    expect(nextInputBridge).toBe(firstInputBridge)
     expect(document.activeElement).toBe(nextInputBridge)
   })
 

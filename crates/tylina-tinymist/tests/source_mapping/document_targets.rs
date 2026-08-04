@@ -771,7 +771,7 @@ fn resolves_text_leaf_transformed_into_owned_visual_as_visible_structure() {
 }
 
 #[test]
-fn classifies_empty_attached_content_as_a_visual_structure_without_rendered_boxes() {
+fn keeps_empty_attached_content_invisible_without_rendered_evidence() {
     let source = "Before #box[] After\n";
     let structure_start = source.find("#box[]").expect("fixture has box");
     let structure_end = structure_start + "#box[]".len();
@@ -783,7 +783,7 @@ fn classifies_empty_attached_content_as_a_visual_structure_without_rendered_boxe
         .expect("empty attached content target query should run")
         .expect("empty attached content should resolve");
 
-    assert_eq!(target.kind.as_str(), "visibleStructure");
+    assert_eq!(target.kind.as_str(), "invisibleSource");
     assert_eq!(target.range.start.offset, structure_start);
     assert_eq!(target.range.end.offset, structure_end);
 }

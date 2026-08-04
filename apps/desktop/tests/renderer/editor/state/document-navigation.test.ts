@@ -4,7 +4,7 @@ import {
   TYLINA_RENDERED_EVENT,
   applyDocumentDragSelection,
   applyDocumentDoubleClickSelection,
-  applyDocumentBlankPointPlaceholderAnchor,
+  applyDocumentEmptySourcePlaceholderAnchor,
   applyDocumentCaretMove,
   applyDocumentStructureSelectionRange,
   applyDocumentTargetMoveIntent,
@@ -65,18 +65,15 @@ import {
 } from './helpers'
 
 describe('desktop editor document navigation state', () => {
-  test('anchors an otherwise unselected blank-page click at the canonical source end', () => {
+  test('does not invent a placeholder for a non-empty provider miss', () => {
     const source = 'First line.\nLast line.'
     const state = createInitialEditorState(source)
 
-    const anchored = applyDocumentBlankPointPlaceholderAnchor(state)
+    const anchored = applyDocumentEmptySourcePlaceholderAnchor(state)
 
-    expect(anchored.documentAnchor?.selectedSourceRange).toEqual(
-      createSourceRangeForOffsets(anchored, source.length)
-    )
-    expect(anchored.selectedSourceRange).toEqual(
-      createSourceRangeForOffsets(anchored, source.length)
-    )
+    expect(anchored).toBe(state)
+    expect(anchored.documentAnchor).toBeNull()
+    expect(anchored.selectedSourceRange).toBeNull()
   })
 
   test('keeps an existing Document selection when a blank-page hit misses the provider', () => {
@@ -87,13 +84,13 @@ describe('desktop editor document navigation state', () => {
       createSourceRangeForOffsets(state, 0, 'First'.length)
     )
 
-    expect(applyDocumentBlankPointPlaceholderAnchor(selected)).toBe(selected)
+    expect(applyDocumentEmptySourcePlaceholderAnchor(selected)).toBe(selected)
   })
 
   test('anchors an otherwise unselected empty document at its first line', () => {
     const state = createInitialEditorState('')
 
-    const anchored = applyDocumentBlankPointPlaceholderAnchor(state)
+    const anchored = applyDocumentEmptySourcePlaceholderAnchor(state)
 
     expect(anchored.documentAnchor?.selectedSourceRange.start.offset).toBe(0)
     expect(anchored.selectedSourceRange?.start.offset).toBe(0)
@@ -117,6 +114,34 @@ describe('desktop editor document navigation state', () => {
       originEndOffset: source.length,
       direction: 'left'
     })
+  })
+
+  test('continues past a structure when navigation entered it from the interior', () => {
+    const source = 'Before\n\n#theorem[Body]'
+    const state = createInitialEditorState(source)
+    const structureStart = source.indexOf('#theorem')
+    const structureRange = createSourceRangeForOffsets(
+      state,
+      structureStart,
+      source.length
+    )
+    const interiorRange = createSourceRangeForOffsets(
+      state,
+      source.indexOf('Body') + 2
+    )
+    const selected = applyDocumentStructureSelectionRange(
+      state,
+      structureRange,
+      {
+        enteredByDirection: 'up',
+        originKind: 'text-caret',
+        originRange: interiorRange
+      }
+    )
+
+    expect(createDocumentCaretMoveTargetRange(selected, 'up')).toEqual(
+      createSourceRangeForOffsets(state, structureStart - 1)
+    )
   })
 
   test('moves the document caret left and right through English and Chinese source offsets', () => {
@@ -223,7 +248,11 @@ describe('desktop editor document navigation state', () => {
     const placeholderIntent = createDocumentTargetMoveIntent({
       candidateRange: emptyCandidate,
       direction: 'down',
-      target: null
+      target: {
+        kind: 'text',
+        range: emptyCandidate,
+        placeholderAnchor: true
+      }
     })
 
     const visibleState = applyDocumentTargetMoveIntent(selected, visibleIntent)

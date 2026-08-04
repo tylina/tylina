@@ -5,12 +5,14 @@ import {
   cancelSourceLensPreviewDraft,
   type EditorState
 } from '../editor/state'
+import { createCollapsedSourceRange } from '../editor/source-text'
 import { readWorkspaceMainSource } from '../editor/workspace-source'
 import { createSourceEditorDocument } from '../source-editor/model'
 import {
   createCodeTriggerSourceLensDraft,
   createInlineMathTriggerSourceLensDraft,
   createReferenceTriggerSourceLensDraft,
+  shouldUseDocumentTargetSourceLensExitMove,
   type SourceLensDraft
 } from './model'
 import {
@@ -63,10 +65,24 @@ export function requireSourceLensSessionId(draft: SourceLensDraft): number {
 
 export function restoreSourceLensAnchorSelection(
   currentState: EditorState,
-  draft: SourceLensDraft | null
+  draft: SourceLensDraft | null,
+  exitDirection?: 'left' | 'right' | 'up' | 'down'
 ): EditorState {
   const cancelledState = cancelSourceLensPreviewDraft(currentState)
-  const restoreRange = draft?.ownerRange ?? (
+  const source = draft
+    ? cancelledState.workspace.files[draft.range.filePath]?.contents
+    : undefined
+  const exitRange = draft && exitDirection && source !== undefined &&
+      shouldUseDocumentTargetSourceLensExitMove(draft.triggerKind)
+    ? createCollapsedSourceRange({
+        source,
+        mainFilePath: draft.range.filePath,
+        offset: exitDirection === 'left' || exitDirection === 'up'
+          ? draft.range.start.offset
+          : draft.range.end.offset
+      })
+    : null
+  const restoreRange = exitRange ?? draft?.ownerRange ?? (
     draft && !draft.triggerKind ? draft.range : null
   )
   if (!draft || !restoreRange) return cancelledState

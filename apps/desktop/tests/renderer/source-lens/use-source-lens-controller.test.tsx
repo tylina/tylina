@@ -398,7 +398,6 @@ describe('source lens controller finish lifecycle', () => {
     expect(harness?.controller.sourceLensDraft).toBeNull()
     expect(readRepositorySource()).toBe('Alpha  Beta\n')
     expect(resolveExit).toHaveBeenCalledWith(
-      expect.any(Object),
       'left',
       'character',
       expect.any(Function)
@@ -469,7 +468,6 @@ describe('source lens controller finish lifecycle', () => {
     expect(prepareSourceEdit).toHaveBeenCalledOnce()
     expect(readRepositorySource()).toBe('Alpha  Beta\n')
     expect(resolveExit).toHaveBeenCalledWith(
-      expect.any(Object),
       'left',
       'character',
       expect.any(Function)
@@ -537,7 +535,6 @@ describe('source lens controller finish lifecycle', () => {
 
     expect(harness?.controller.sourceLensDraft).toBeNull()
     expect(resolveExit).toHaveBeenCalledWith(
-      expect.any(Object),
       'right',
       'character',
       expect.any(Function)
@@ -565,13 +562,16 @@ describe('source lens controller finish lifecycle', () => {
   test('opens a provider-coarse Lens again after the previous exit settles', async () => {
     const source = 'A <coarse> B\n'
     const start = source.indexOf('<coarse>')
+    let settleExit: (() => void) | undefined
     const initialState = createProviderCoarseTargetState(
       source,
       start,
       start + '<coarse>'.length
     )
     const resolveExit = vi.fn<SourceLensExitTargetResolver>(
-      (_state, _direction, _granularity, onSettled) => onSettled?.()
+      (_direction, _granularity, onSettled) => {
+        settleExit = onSettled
+      }
     )
     exitResolver = resolveExit
     await renderHarness(initialState)
@@ -583,6 +583,21 @@ describe('source lens controller finish lifecycle', () => {
       await Promise.resolve()
     })
     expect(resolveExit).toHaveBeenCalledTimes(1)
+    const repeatedTarget = {
+      kind: 'providerCoarse' as const,
+      range: initialState.documentProviderCoarseTarget!.range
+    }
+    expect(harness?.controller.handleDocumentFeedbackTarget(
+      harness.editorState,
+      repeatedTarget
+    )).toBe(true)
+    expect(harness?.controller.handleDocumentFeedbackTarget(
+      harness.editorState,
+      repeatedTarget
+    )).toBe(true)
+    expect(resolveExit).toHaveBeenCalledTimes(1)
+
+    await act(async () => settleExit?.())
 
     await act(async () => {
       harness?.setEditorState(initialState)
@@ -829,7 +844,7 @@ function SourceLensHarness({ initialState }: { initialState: EditorState }): nul
       workspace: editorState.workspace,
       selectedSourceRange: editorState.selectedSourceRange
     }),
-    resolveDocumentTargetMoveFromStateRef: exitResolverRef,
+    resolveDocumentTargetMoveRef: exitResolverRef,
     documentTargetSourceSurfaceResolverRef: preambleSourceEditResolverRef,
     insertDocumentText: () => undefined,
     insertDocumentLineBelow,

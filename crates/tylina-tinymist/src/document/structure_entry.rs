@@ -10,6 +10,7 @@ use super::target::{
 };
 use crate::{
     SourceMappingError,
+    rendered::RenderedSourceCoverage,
     source::{nearest_char_boundary, source_ranges_touch},
     source_edit::source_edit_requires_text_input_planning,
     types::{DocumentTarget, DocumentTargetContext, DocumentTargetDirection, DocumentTargetKind},
@@ -18,7 +19,9 @@ use crate::{
 pub(crate) fn document_structure_entry_target_for_context(
     source: &Source,
     file_path: &str,
+    rendered_coverage: &RenderedSourceCoverage,
     root: &LinkedNode,
+    candidate_offset: usize,
     context: DocumentTargetContext,
 ) -> Result<Option<DocumentTarget>, SourceMappingError> {
     let selected_range = nearest_char_boundary(source.text(), context.selected_start_offset)
@@ -40,7 +43,32 @@ pub(crate) fn document_structure_entry_target_for_context(
     let Some(entry_range) =
         document_text_entry_range_for_node(&target_node, context.direction, origin_range)
     else {
-        return Ok(None);
+        if !document_text_entry_ranges_in_node(&target_node).is_empty() {
+            return Ok(None);
+        }
+
+        let target_range = document_target_source_range(&target_node);
+        let reaches_directional_boundary = match context.direction {
+            DocumentTargetDirection::Left | DocumentTargetDirection::Up => {
+                candidate_offset == target_range.start
+            }
+            DocumentTargetDirection::Right | DocumentTargetDirection::Down => {
+                candidate_offset == target_range.end
+            }
+        };
+        if !reaches_directional_boundary {
+            return Ok(None);
+        }
+
+        return super::target::document_target_for_semantic_node(
+            source,
+            file_path,
+            rendered_coverage,
+            &target_node,
+            candidate_offset,
+            true,
+            false,
+        );
     };
     let entry_offset = match context.direction {
         DocumentTargetDirection::Left | DocumentTargetDirection::Up => entry_range.end,

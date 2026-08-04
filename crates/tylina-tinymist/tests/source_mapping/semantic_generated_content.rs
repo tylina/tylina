@@ -119,12 +119,13 @@ fn prefers_the_clicked_generated_column_over_a_disjoint_semantic_surface() {
         .max_by(|left, right| (left.width * left.height).total_cmp(&(right.width * right.height)))
         .expect("MiTeX call should have visible geometry");
 
+    let hit = PageHit {
+        page_index: box_.page_index,
+        x: box_.x + box_.width / 2.0,
+        y: box_.y - box_.height / 2.0,
+    };
     let resolved = snapshot
-        .resolve_source_range_at_point(PageHit {
-            page_index: box_.page_index,
-            x: box_.x + box_.width / 2.0,
-            y: box_.y - box_.height / 2.0,
-        })
+        .resolve_source_range_at_point(hit)
         .expect("generated column hit should resolve")
         .expect("clicked MiTeX output should map to source");
 
@@ -134,20 +135,14 @@ fn prefers_the_clicked_generated_column_over_a_disjoint_semantic_surface() {
     assert_ne!(resolved.start.offset, card_start, "{resolved:?}");
 
     let target = snapshot
-        .document_target_for_source_offset_with_context(
-            MAIN_FILE,
-            mitex_start + 1,
-            Some(DocumentTargetContext {
-                selected_start_offset: mitex_start,
-                selected_end_offset: mitex_end,
-                origin_start_offset: None,
-                origin_end_offset: None,
-                direction: DocumentTargetDirection::Right,
-                intent: Some(DocumentTargetIntent::Point),
-            }),
+        .document_target_for_hit(
+            hit,
+            RenderedHitResolutionMode::Exact,
+            Some(&[MAIN_FILE.to_string()]),
         )
         .expect("generated point target mapping should run")
-        .expect("the complete MiTeX call should be a point target");
+        .expect("the complete MiTeX call should be a point target")
+        .target;
     assert_eq!(
         target.kind,
         DocumentTargetKind::VisibleStructure,
@@ -205,20 +200,14 @@ fn maps_package_output_through_a_workspace_template_to_the_main_call() {
     }
 
     let target = snapshot
-        .document_target_for_source_offset_with_context(
-            MAIN_FILE,
-            call_start + 1,
-            Some(DocumentTargetContext {
-                selected_start_offset: call_start,
-                selected_end_offset: call_end,
-                origin_start_offset: None,
-                origin_end_offset: None,
-                direction: DocumentTargetDirection::Right,
-                intent: Some(DocumentTargetIntent::Point),
-            }),
+        .document_target_for_hit(
+            hit,
+            RenderedHitResolutionMode::Exact,
+            Some(main_only.as_slice()),
         )
         .expect("generated point target mapping should run")
-        .expect("the complete MiTeX call should be a point target");
+        .expect("the complete MiTeX call should be a point target")
+        .target;
     assert_eq!(
         target.kind,
         DocumentTargetKind::VisibleStructure,
@@ -277,15 +266,13 @@ fn maps_an_untagged_generated_image_to_its_code_mode_call() {
         .iter()
         .max_by(|left, right| (left.width * left.height).total_cmp(&(right.width * right.height)))
         .expect("the complete Mermaid call should have rendered image geometry");
+    let hit = PageHit {
+        page_index: box_.page_index,
+        x: box_.x + box_.width / 2.0,
+        y: box_.y - box_.height / 2.0,
+    };
     let resolved = snapshot
-        .resolve_source_range_at_point_in_files(
-            PageHit {
-                page_index: box_.page_index,
-                x: box_.x + box_.width / 2.0,
-                y: box_.y - box_.height / 2.0,
-            },
-            Some(&[MAIN_FILE.to_string()]),
-        )
+        .resolve_source_range_at_point_in_files(hit, Some(&[MAIN_FILE.to_string()]))
         .expect("generated image hit mapping should run")
         .expect("generated image should map to workspace source");
     assert_eq!(resolved.file_path, MAIN_FILE);
@@ -293,20 +280,14 @@ fn maps_an_untagged_generated_image_to_its_code_mode_call() {
     assert_eq!(resolved.end.offset, call_end);
 
     let target = snapshot
-        .document_target_for_source_offset_with_context(
-            MAIN_FILE,
-            call_start + 1,
-            Some(DocumentTargetContext {
-                selected_start_offset: call_start,
-                selected_end_offset: call_end,
-                origin_start_offset: None,
-                origin_end_offset: None,
-                direction: DocumentTargetDirection::Right,
-                intent: Some(DocumentTargetIntent::Point),
-            }),
+        .document_target_for_hit(
+            hit,
+            RenderedHitResolutionMode::Exact,
+            Some(&[MAIN_FILE.to_string()]),
         )
         .expect("generated image point target mapping should run")
-        .expect("the complete Mermaid call should be a point target");
+        .expect("the complete Mermaid call should be a point target")
+        .target;
     assert_eq!(
         target.kind,
         DocumentTargetKind::VisibleStructure,
@@ -338,15 +319,13 @@ fn treats_a_show_transformed_raw_block_as_visible_generated_content() {
         .iter()
         .max_by(|left, right| (left.width * left.height).total_cmp(&(right.width * right.height)))
         .expect("the Mermaid raw block should have rendered image geometry");
+    let hit = PageHit {
+        page_index: box_.page_index,
+        x: box_.x + box_.width / 2.0,
+        y: box_.y - box_.height / 2.0,
+    };
     let resolved = snapshot
-        .resolve_source_range_at_point_in_files(
-            PageHit {
-                page_index: box_.page_index,
-                x: box_.x + box_.width / 2.0,
-                y: box_.y - box_.height / 2.0,
-            },
-            Some(&[MAIN_FILE.to_string()]),
-        )
+        .resolve_source_range_at_point_in_files(hit, Some(&[MAIN_FILE.to_string()]))
         .expect("show-transformed raw hit mapping should run")
         .expect("show-transformed raw image should map to workspace source");
     assert_eq!(resolved.file_path, MAIN_FILE);
@@ -354,20 +333,14 @@ fn treats_a_show_transformed_raw_block_as_visible_generated_content() {
     assert_eq!(resolved.end.offset, raw_end);
 
     let target = snapshot
-        .document_target_for_source_offset_with_context(
-            MAIN_FILE,
-            raw_start + 1,
-            Some(DocumentTargetContext {
-                selected_start_offset: raw_start,
-                selected_end_offset: raw_end,
-                origin_start_offset: None,
-                origin_end_offset: None,
-                direction: DocumentTargetDirection::Right,
-                intent: Some(DocumentTargetIntent::Point),
-            }),
+        .document_target_for_hit(
+            hit,
+            RenderedHitResolutionMode::Exact,
+            Some(&[MAIN_FILE.to_string()]),
         )
         .expect("show-transformed raw point target mapping should run")
-        .expect("the complete Mermaid raw block should be a point target");
+        .expect("the complete Mermaid raw block should be a point target")
+        .target;
     assert_eq!(
         target.kind,
         DocumentTargetKind::VisibleStructure,

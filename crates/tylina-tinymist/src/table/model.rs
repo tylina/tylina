@@ -24,12 +24,33 @@ pub(super) fn validate_model(model: &TableEditorModel) -> Result<(), SourceMappi
             "every table row must match the table column count",
         ));
     }
+    if !model.cell_modes.is_empty()
+        && (model.cell_modes.len() != model.rows.len()
+            || model
+                .cell_modes
+                .iter()
+                .any(|row| row.len() != model.columns))
+    {
+        return Err(SourceMappingError::new(
+            "table cell modes must match the table dimensions",
+        ));
+    }
     if !model.column_track_origins.is_empty() && model.column_track_origins.len() != model.columns {
         return Err(SourceMappingError::new(
             "table column track origins must match the table column count",
         ));
     }
-
+    if !model.cell_source_origins.is_empty()
+        && (model.cell_source_origins.len() != model.rows.len()
+            || model
+                .cell_source_origins
+                .iter()
+                .any(|row| row.len() != model.columns))
+    {
+        return Err(SourceMappingError::new(
+            "table cell source origins must match the table dimensions",
+        ));
+    }
     let mut occupied = BTreeSet::new();
     for span in &model.spans {
         let row_end = span.row.checked_add(span.rowspan);

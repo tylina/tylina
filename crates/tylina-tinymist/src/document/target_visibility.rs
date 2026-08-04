@@ -67,10 +67,6 @@ pub(crate) fn document_target_kind_for_node_range(
         return DocumentTargetKind::VisibleStructure;
     }
 
-    if has_attached_document_content_block(target_node) {
-        return DocumentTargetKind::VisibleStructure;
-    }
-
     if target_node.kind() == SyntaxKind::Raw {
         return DocumentTargetKind::ProviderCoarse;
     }
@@ -80,31 +76,6 @@ pub(crate) fn document_target_kind_for_node_range(
     } else {
         DocumentTargetKind::InvisibleSource
     }
-}
-
-fn has_attached_document_content_block(target_node: &LinkedNode) -> bool {
-    if contains_document_content_block(target_node) {
-        return true;
-    }
-
-    let mut current = target_node.clone();
-    while let Some(next) = current.next_sibling() {
-        if next.kind().is_trivia() {
-            current = next;
-            continue;
-        }
-
-        return next.kind() == SyntaxKind::ContentBlock;
-    }
-
-    false
-}
-
-fn contains_document_content_block(node: &LinkedNode) -> bool {
-    node.kind() == SyntaxKind::ContentBlock
-        || node
-            .children()
-            .any(|child| contains_document_content_block(&child))
 }
 
 fn is_intrinsically_invisible_document_target_node(node: &LinkedNode) -> bool {

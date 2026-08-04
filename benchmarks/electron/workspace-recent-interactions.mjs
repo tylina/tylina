@@ -3,7 +3,10 @@ import {
   waitForCdpValue
 } from './cdp-client.mjs'
 
-export async function verifySameDirectoryRecentEntrySwitch(client) {
+export async function verifySameDirectoryRecentEntrySwitch(
+  client,
+  { alternateMainFilePath, mainFilePath }
+) {
   const initial = await readRecentEntryState(client)
   assertRecentEntryState(initial, {
     activeKind: 'file',
@@ -41,6 +44,22 @@ export async function verifySameDirectoryRecentEntrySwitch(client) {
   }
   if (folder.emptyPreviewKind !== 'workspace-empty' || folder.fileTreeRows < 1) {
     throw new Error(`Folder recent did not expose its workspace: ${JSON.stringify(folder)}`)
+  }
+
+  await switchWorkspaceMainFile(client, alternateMainFilePath)
+  await waitForCompiledMainFile(client, alternateMainFilePath)
+  await evaluateCdp(client, `(() => {
+    const surface = document.querySelector('[data-testid="document-preview"]')
+    if (!(surface instanceof HTMLElement)) return false
+    surface.scrollTop = surface.scrollHeight
+    return surface.scrollTop > 0
+  })()`)
+  await switchWorkspaceMainFile(client, mainFilePath)
+  const mainFileViewport = await waitForCompiledMainFile(client, mainFilePath)
+  if (mainFileViewport.scrollTop > 1 || mainFileViewport.firstPageTop < -1) {
+    throw new Error(
+      `A newly opened main file retained the previous viewport: ${JSON.stringify(mainFileViewport)}`
+    )
   }
 
   await toggleSidebarView(client)
@@ -108,9 +127,52 @@ export async function verifySameDirectoryRecentEntrySwitch(client) {
   return {
     initial,
     folder,
+    mainFileViewport,
     folderRecent,
     restored
   }
+}
+
+async function switchWorkspaceMainFile(client, filePath) {
+  const switched = await evaluateCdp(client, `(() => {
+    const row = document.querySelector(
+      '[data-workspace-file-path=${JSON.stringify(filePath)}]'
+    )
+    if (!(row instanceof HTMLElement)) return false
+    row.dispatchEvent(new MouseEvent('dblclick', {
+      bubbles: true,
+      cancelable: true,
+      detail: 2
+    }))
+    return true
+  })()`)
+  if (!switched) throw new Error(`Could not switch main file to ${filePath}`)
+}
+
+function waitForCompiledMainFile(client, filePath) {
+  return waitForCdpValue(client, `(() => {
+    const root = document.querySelector('[data-testid="tylina-root"]')
+    const row = document.querySelector(
+      '[data-workspace-file-path=${JSON.stringify(filePath)}]'
+    )
+    const surface = document.querySelector('[data-testid="document-preview"]')
+    const firstPage = document.querySelector('.typstPage[data-page-index="0"]')
+    if (
+      row?.dataset.main !== 'true' ||
+      root?.dataset.compileStatus !== 'success' ||
+      !(surface instanceof HTMLElement) ||
+      !(firstPage instanceof HTMLElement)
+    ) return null
+    const surfaceRect = surface.getBoundingClientRect()
+    const pageRect = firstPage.getBoundingClientRect()
+    return {
+      scrollTop: surface.scrollTop,
+      firstPageTop: pageRect.top - surfaceRect.top
+    }
+  })()`, {
+    timeoutMs: 60_000,
+    description: `the compiled main file ${filePath}`
+  })
 }
 
 async function readRecentEntryState(client) {

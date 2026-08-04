@@ -34,6 +34,7 @@ describe('Typst preview layout CSS: surface layout', () => {
     )
     expect(styles).toMatch(/\.documentSurface \{[\s\S]*overflow-x: hidden;/)
     expect(styles).toMatch(/\.documentSurface \{[\s\S]*overflow-y: auto;/)
+    expect(styles).toMatch(/\.documentSurface \{[\s\S]*overflow-anchor: none;/)
     expect(styles).toMatch(/\.typstPreviewStack \{[\s\S]*position: relative;[\s\S]*width: 100%;/)
     expect(previewStackRule).not.toContain('min-height:')
     expect(styles).toMatch(/\.typstPage \{[\s\S]*position: absolute;/)
@@ -292,6 +293,10 @@ describe('Typst preview layout CSS: surface layout', () => {
     const styles = readRendererStyles(paths)
     const previewPaneSource = readFileSync(paths.previewPanePath, 'utf8')
       .replace(/\r\n?/g, '\n')
+    const sourceLensOverlayHostSource = readFileSync(
+      paths.sourceLensOverlayHostPath,
+      'utf8'
+    )
     const sourceLensEditorSource = readFileSync(paths.sourceLensMonacoEditorUiPath, 'utf8')
     const ownedToolCaretRule =
       styles.match(
@@ -310,7 +315,9 @@ describe('Typst preview layout CSS: surface layout', () => {
     )
     expect(styles).not.toContain('@keyframes tylina-source-lens-owned-tool-caret-blink')
     expect(ownedToolCaretRule).not.toContain('animation: none !important;')
-    expect(previewPaneSource).toContain('hasOwnedToolFocus={sourceLensOwnedToolActive}')
+    expect(sourceLensOverlayHostSource).toContain(
+      'hasOwnedToolFocus={sourceLensOwnedToolActive}'
+    )
     expect(previewPaneSource).toContain(
       'sourceLensDraft.range.start.offset === sourceLensDraft.range.end.offset'
     )

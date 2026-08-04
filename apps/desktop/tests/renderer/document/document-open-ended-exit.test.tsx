@@ -105,8 +105,14 @@ describe('Document open-ended target exit', () => {
 
   test('uses the normal boundary move when the target already has a separator', async () => {
     const source = '#sym.AA '
-    const state = openEndedState(source, '#sym.AA'.length)
-    const documentTargetForSourceOffset = vi.fn().mockResolvedValue(null)
+    const targetEnd = '#sym.AA'.length
+    const state = openEndedState(source, targetEnd)
+    const boundaryRange = sourceRange(state, targetEnd, targetEnd)
+    const documentTargetForSourceOffset = vi.fn().mockResolvedValue({
+      kind: 'text',
+      range: boundaryRange,
+      placeholderAnchor: true
+    })
     const sourceCommands = commandSpies()
     const { controller, getState } = await renderController({
       state,
@@ -123,9 +129,9 @@ describe('Document open-ended target exit', () => {
 
     expect(sourceCommands.applySourceCommandPlan).not.toHaveBeenCalled()
     expect(documentTargetForSourceOffset).toHaveBeenCalledWith(
-      expect.objectContaining({ offset: source.length })
+      expect.objectContaining({ offset: targetEnd })
     )
-    expect(getState().documentAnchor?.selectedSourceRange.start.offset).toBe(source.length)
+    expect(getState().documentAnchor?.selectedSourceRange.start.offset).toBe(targetEnd)
   })
 })
 

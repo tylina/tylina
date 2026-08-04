@@ -38,6 +38,39 @@ export function createDocumentTargetBoundaryMoveRange(
   })
 }
 
+export function createSelectedDocumentStructureBoundaryMoveRange(
+  state: EditorState,
+  direction: DocumentArrowDirection
+): SourceRange | null {
+  const returnTarget = state.documentStructureSelectionReturnTarget
+  const selectedRange = state.selectedSourceRange
+  if (
+    !returnTarget ||
+    returnTarget.enteredByDirection !== direction ||
+    !selectedRange ||
+    isCollapsedSourceRange(selectedRange) ||
+    !isDocumentEditingSurfaceActive(state) ||
+    (
+      !returnTarget.openEnded &&
+      !isStrictlyInsideSourceRange(returnTarget.originRange, selectedRange)
+    )
+  ) {
+    return null
+  }
+
+  const source = state.workspace.files[selectedRange.filePath]?.contents
+  if (source === undefined) return null
+
+  return createCollapsedSourceRange({
+    source,
+    mainFilePath: selectedRange.filePath,
+    offset:
+      direction === 'left' || direction === 'up'
+        ? previousSourceOffset(source, selectedRange.start.offset)
+        : selectedRange.end.offset
+  })
+}
+
 export function createDocumentOpenEndedExitSourceRange(
   state: EditorState,
   direction: DocumentArrowDirection
@@ -65,28 +98,13 @@ export function createDocumentOpenEndedExitSourceRange(
     : null
 }
 
-export function createDocumentSourceTargetBoundaryAnchorRange(
-  state: EditorState,
-  direction: DocumentArrowDirection
-): SourceRange | null {
-  const sourceTarget =
-    state.documentInvisibleSourceTarget ?? state.documentProviderCoarseTarget
-  if (!sourceTarget || !isDocumentEditingSurfaceActive(state)) {
-    return null
-  }
-
-  const candidateRange = createDocumentTargetBoundaryMoveRange(
-    state,
-    sourceTarget.range,
-    direction
+function isStrictlyInsideSourceRange(
+  candidate: SourceRange,
+  container: SourceRange
+): boolean {
+  return (
+    candidate.filePath === container.filePath &&
+    container.start.offset < candidate.start.offset &&
+    candidate.end.offset < container.end.offset
   )
-  if (!candidateRange) {
-    return null
-  }
-  const boundaryOffset =
-    direction === 'left' || direction === 'up'
-      ? sourceTarget.range.start.offset
-      : sourceTarget.range.end.offset
-
-  return candidateRange.start.offset === boundaryOffset ? candidateRange : null
 }

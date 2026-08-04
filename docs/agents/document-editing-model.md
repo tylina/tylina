@@ -88,6 +88,9 @@ provider 识别到的修改量把总视觉预算映射到 3–6 秒，
 但 workspace terminal 保持可用；
 Document scroll reveal 只在当前变化范围完全离开视口时做最小量跟随，
 范围仍有部分可见时不能移动用户视口。
+workspace root 或 main file 改变时建立新的 preview session；
+新文档没有 source-backed feedback target 时从第一页顶部开始，
+不能复用上一文档的 scroll、zoom、incremental root 或迟到 reveal。
 query timeout、stale revision、后续磁盘刷新或中间编译失败都不能回滚 canonical snapshot；
 无法继续展示时直接结束 transition，
 最终 canonical source 继续走正常编译与错误反馈。
@@ -167,10 +170,25 @@ exact rendered text span
   > preview-only placeholder anchor
 ```
 
+Pointer target resolution 必须在同一个 current compiled snapshot 中原子返回 rendered owner 与最终
+semantic target。Rendered owner 只保存 physical occurrence affinity；semantic target 是点击、双击、
+hover、selection 与 Lens 分类的唯一依据。Renderer 不得把 hit range 再转换成自选 source offset，
+也不得用空白坐标、SVG/DOM 顺序或可见文字发起第二次 target 猜测。
+
+如果当前 frame 来自 inline-markup 或 placeholder 的 compile-only source projection，pointer query 必须使用
+该 frame 对应的 projection；结果经同一个 projection boundary 反投影回 canonical source。
+Frame 与 compile input 不一致时直接视为 stale，并保持当前 feedback，
+不能把旧画面坐标查询到新 projection 上。
+Preamble、Lens、IME、node drag 与 external-edit draft 没有 canonical inverse projection 时，
+由各自编辑面持有 pointer；完成或取消 draft 前不产生新的 Document target。
+
 Placeholder 是最后分支，不是先插入字符再看能不能用。如果 placeholder compile 失败，说明前面的 target 分类或 anchor 方案有误，不能静默猜一个坐标。
 
 只有 exact 当前 snapshot 的 provider/mapping 已证明 selection 无 glyph 时才能创建 placeholder。
 Compile/mapping 尚 pending 不是 placeholder 证据。
+Provider miss、stale result 或 interaction scope 拒绝都保持当前完整 feedback 与 target metadata；
+只有显式 focus/modality transition 可以清除它们。
+完全空 source 是唯一允许 renderer 直接建立 offset 0 placeholder 的特殊情况。
 
 ## Provider 责任
 
@@ -533,7 +551,9 @@ pointer movement 只做本地 boxes proximity 判断，不能触发 provider。
 - 空段落 `+` 复用 provider/placeholder 已建立的空行 caret，不能从鼠标坐标猜 source insertion offset；
 - provider-confirmed table inspection 同时返回完整结构 range；
   原生 `table`、`std.table` 与 trace 唯一证明为单个 compiled table 的自定义 call 共用该边界；
-  自定义 call 的 compiled cells 还必须唯一回到调用内的 source-backed arguments，
+  自定义 call 的 compiled logical cells 还必须与调用内连续、
+  source-backed 的 positional arguments 一一对齐，
+  已有 direct cell body span 必须与同槽 argument 一致；
   名称后缀和 renderer 内容不能补足缺失的语义证据；
   局部 table 文字选区保留普通格式 action，表格入口先选择该完整 range 再打开工具，完整 table selection 才只显示结构 action。
   Mermaid 等非普通文字结构可以替换格式 action，但 renderer 不能按名称或文本识别；
@@ -611,9 +631,15 @@ pointer movement 只做本地 boxes proximity 判断，不能触发 provider。
 
 ### 结构外部与内部
 
-结构边界遵守 target priority，但“结构内部”与“visual structure 的外边界”不是同一个 target。
-Caret 到达 `$x + y$`、shape 或 content-bearing call 等自闭合 visual structure 的外边界时，provider 对 visible structure 返回 miss，
+结构边界遵守 target priority，
+但“结构内部”与“visual structure 的外边界”不是同一个 target。
+Caret 到达 `$x + y$`、shape 或 content-bearing call 等自闭合 visual structure 的外边界时，
+provider 对 visible structure 返回 miss，
 前端使用 preview-only anchor；继续进入结构内部才选择完整 structure。
+方向无关的反馈恢复查询不是一次 navigation：若 exact source start 没有 text caret，
+它可以重新取得 equation 或 math call 这类不允许 text entry 的原子 visual structure。
+这不改变上述方向边界顺序，
+也不会把 inline content-bearing call 在其起始分隔符处自动扩成整块 selection。
 选中 structure 后进入其内部时，provider 按真实 syntax 顺序枚举 text entry。
 真实 `ContentBlock` body 即使只有 trivia，也作为零长度可编辑 entry；
 因此空 content argument 可以由方向键进入，不按 callee、参数名或方括号文本特判。
@@ -706,6 +732,8 @@ Left 必须准确返回 closing marker 内侧；opening 侧对称。
 Backspace 或 Delete 直接删除命中的真实 marker。
 Provider 必须用一次 expanded edit 删除该 marker，并转义另一端，
 使每个 canonical revision 都可编译。
+若删除后的字面正文会与相邻 inline pair 黏连，provider 同时插入无视觉宽度的真实 content boundary；
+该 boundary 属于 canonical Typst source，不是 placeholder 或 DOM 投影。
 在残留 escaped marker 的另一端输入匹配字符时，provider 用真实 AST 确认并原子恢复 pair。
 provider pending 时继续输入的文字按真实输入顺序 rebase 到 opening 内侧或 closing 外侧，
 不能因响应时序而错过恢复。
@@ -815,8 +843,12 @@ Tylina Typst MIME 是包含 table 或直接外层 figure 的 exact source。
 ## Backspace 与 Delete
 
 任何会实际移除 source bytes 的 Document Backspace/Delete 都先编译删除后的完整 workspace draft，
-但不生成或应用 preview frame。成功后才提交同一个 exact range；
-Typst 编译失败时 canonical source/history 不变，并打开受影响 source 行的 Lens。
+但不生成或应用 preview frame。成功后才提交同一个 exact range。
+若直接删除会使 inline pair、表达式或相邻 source token 黏连，renderer 只允许 provider 对同一 exact range
+返回不同的可编译安全 plan；安全 plan 也必须通过完整 workspace draft compile，才能作为一次 canonical edit 提交。
+例如删除 strong/emph 后与正文之间最后一个 `Space` 时，provider 可以用真实 `#[]` content boundary
+保留零宽视觉边界，不能让 renderer 从 `_`、`*`、空格或相邻文字猜测。
+Provider 没有安全 plan 或 plan 仍编译失败时，canonical source/history 不变，并打开受影响 source 行的 Lens。
 进入 Lens 时丢弃尚未开始的 Document 命令；
 若原本已有 selection，Lens 保持并选中该 exact range；
 若原本是 caret，Lens 光标停在原删除位置。
@@ -825,6 +857,10 @@ Provider/sidecar 最终不可用时同样不能删除，并显示错误。
 只改变反馈状态、不移除 source 的第一步不编译。
 例如 caret 紧邻普通 visible structure 时，第一次 Backspace/Delete 只选中结构；
 下一次删除该 selection 时才走上述 draft compile。
+若第一次进入 invisible source 或 provider coarse target，
+删除解析必须复用与方向键相同的 provider anchor resolution，
+优先保留上一帧已经呈现的 caret/selection geometry；
+不能建立一个没有 anchor boxes、无法显示也无法打开 Lens 的 target。
 Provider-confirmed inline marker 是 text target，不走该 selection-first 路径。
 
 ### Text caret

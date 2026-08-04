@@ -1,4 +1,4 @@
-use typst::syntax::{LinkedNode, Side, Source, SyntaxKind, is_newline};
+use typst::syntax::{LinkedNode, Side, Source, SyntaxKind, ast, is_newline};
 
 use crate::{
     SourceMappingError,
@@ -64,8 +64,13 @@ pub(crate) fn document_vertical_navigation_offset(
     }
 
     let (origin_line_start, origin_line_end) = source_line_bounds(source.text(), origin_offset);
-    let origin_content_start =
-        source_line_content_start(root, origin_line_start, origin_line_end).min(origin_offset);
+    let origin_content_start = source_line_navigation_content_start(
+        root,
+        origin_line_start,
+        origin_line_end,
+        origin_offset,
+    )
+    .min(origin_offset);
     let origin_column = source.text()[origin_content_start..origin_offset]
         .encode_utf16()
         .count();
@@ -101,6 +106,10 @@ fn vertical_offset_advances(
 }
 
 fn source_line_content_start(root: &LinkedNode, line_start: usize, line_end: usize) -> usize {
+    if let Some(delimiter_start) = block_raw_delimiter_start_on_line(root, line_start, line_end) {
+        return delimiter_start;
+    }
+
     let mut content_start = line_start;
     loop {
         let Some(leading_leaf) = root.leaf_at(content_start, Side::After) else {
@@ -120,6 +129,66 @@ fn source_line_content_start(root: &LinkedNode, line_start: usize, line_end: usi
         }
         content_start = range.end;
     }
+}
+
+fn block_raw_delimiter_start_on_line(
+    root: &LinkedNode,
+    line_start: usize,
+    line_end: usize,
+) -> Option<usize> {
+    let mut leaf = root.leaf_at(line_start, Side::After)?;
+    loop {
+        let range = leaf.range();
+        if range.start > line_end {
+            return None;
+        }
+        if leaf.kind() == SyntaxKind::RawDelim
+            && line_start <= range.start
+            && range.start <= line_end
+            && leaf
+                .parent()
+                .and_then(|parent| parent.get().cast::<ast::Raw>())
+                .is_some_and(|raw| raw.block())
+        {
+            return Some(range.start);
+        }
+        if range.end > line_end && leaf.kind() != SyntaxKind::RawTrimmed {
+            return None;
+        }
+        leaf = leaf.next_leaf()?;
+    }
+}
+
+fn source_line_navigation_content_start(
+    root: &LinkedNode,
+    line_start: usize,
+    line_end: usize,
+    probe_offset: usize,
+) -> usize {
+    let indentation_end = source_line_content_start(root, line_start, line_end);
+    let Some(mut current) = root
+        .leaf_at(probe_offset, Side::Before)
+        .or_else(|| root.leaf_at(probe_offset, Side::After))
+    else {
+        return indentation_end;
+    };
+
+    let mut content_start = indentation_end;
+    loop {
+        if current.kind() == SyntaxKind::Markup
+            && current.parent_kind() == Some(SyntaxKind::ContentBlock)
+        {
+            let range = current.range();
+            if line_start <= range.start && range.start <= probe_offset {
+                content_start = content_start.max(range.start);
+            }
+        }
+        let Some(parent) = current.parent().cloned() else {
+            break;
+        };
+        current = parent;
+    }
+    content_start
 }
 
 pub(crate) fn document_paragraph_break_is_at_content_block_boundary(

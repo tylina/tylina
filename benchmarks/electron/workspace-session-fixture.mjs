@@ -7,6 +7,7 @@ import { join } from 'node:path'
 export function seedElectronWorkspaceSession({
   fixture,
   mainFilePath,
+  mode = 'document',
   userDataPath,
   workspacePath
 }) {
@@ -25,6 +26,7 @@ export function seedElectronWorkspaceSession({
     workspaceRootPath: workspacePath,
     activeSourceFilePath: mainFilePath,
     currentEntry: entry,
+    mode,
     recentEntries: [entry]
   })
 }
@@ -68,6 +70,7 @@ function writeElectronWorkspaceSession({
   workspaceRootPath,
   activeSourceFilePath,
   currentEntry,
+  mode = 'document',
   recentEntries
 }) {
   const versionPath = join(userDataPath, 'v1')
@@ -78,7 +81,7 @@ function writeElectronWorkspaceSession({
     sidebarCollapsed: false,
     currentWorkspaceRootPath: workspaceRootPath,
     activeSourceFilePath,
-    mode: 'document',
+    mode,
     currentWorkspace: {
       workspaceRootPath,
       activeSourceFilePath,

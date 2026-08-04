@@ -481,6 +481,31 @@ describe('DocumentSourceCommands', () => {
     expect(state.selectedSourceRange?.start.offset).toBe(0)
   })
 
+  test('deletes from an invisible source target after provider resolution', () => {
+    const source = '_emphasis_ '
+    const selectedSourceRange = createCollapsedSourceRange({
+      source,
+      mainFilePath: '/untitled/main.typ',
+      offset: source.length
+    })
+    const initial = applySelectedSourceRange(createInitialEditorState(source), selectedSourceRange)
+    const harness = createHarnessFromState({
+      ...initial,
+      documentInvisibleSourceTarget: {
+        enteredByDirection: 'right',
+        range: selectedSourceRange,
+        returnRange: selectedSourceRange,
+        anchorBoxes: []
+      }
+    })
+
+    expect(harness.commands.delete('backspace')?.status).toBe('applied')
+    const state = harness.flush()
+    expect(readWorkspaceMainSource(state.workspace)).toBe('_emphasis_')
+    expect(state.selectedSourceRange?.start.offset).toBe(source.length - 1)
+    expect(state.documentInvisibleSourceTarget).toBeNull()
+  })
+
   test('accepts every same-task character without waiting for React projection', () => {
     const harness = createHarness()
 

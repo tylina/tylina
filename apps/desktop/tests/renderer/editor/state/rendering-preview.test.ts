@@ -4,7 +4,7 @@ import {
   TYLINA_RENDERED_EVENT,
   applyDocumentDragSelection,
   applyDocumentDoubleClickSelection,
-  applyDocumentBlankPointPlaceholderAnchor,
+  applyDocumentEmptySourcePlaceholderAnchor,
   applyDocumentCaretMove,
   applyDocumentStructureSelectionRange,
   applyDocumentTargetMoveIntent,
@@ -79,6 +79,10 @@ describe('desktop editor preview rendering state', () => {
       selectedSourceRange: null,
       selectedRenderedPositions: [],
       selectedRenderedSelectionBoxes: [],
+      documentTargetKind: null,
+      documentTargetAnchorBoxes: [],
+      documentAnchorPageCountRecovery: null,
+      documentStructureSelectionReturnTarget: null,
       mainFilePath: '/untitled/main.typ',
       pageMetadata: [
         {
@@ -110,6 +114,10 @@ describe('desktop editor preview rendering state', () => {
       selectedSourceRange: null,
       selectedRenderedPositions: [],
       selectedRenderedSelectionBoxes: [],
+      documentTargetKind: null,
+      documentTargetAnchorBoxes: [],
+      documentAnchorPageCountRecovery: null,
+      documentStructureSelectionReturnTarget: null,
       mainFilePath: '/untitled/main.typ',
       pageMetadata: []
     })

@@ -12,8 +12,8 @@ use crate::{
     source::normalize_source_range,
 };
 
-pub(crate) fn traced_content_fingerprints_for_source_range<W: World>(
-    world: &W,
+pub(crate) fn traced_content_fingerprints_for_source_range(
+    world: &dyn World,
     source: &Source,
     start_offset: usize,
     end_offset: usize,

@@ -3,6 +3,7 @@ import type {
   ContentPastePlan,
   DocumentContext,
   DocumentFunctionArgumentMutation,
+  DocumentHitTarget,
   DocumentNodeHierarchyDirection,
   DocumentNode,
   DocumentNodeMovePosition,
@@ -61,6 +62,8 @@ import type { PresenterApi } from './presenter'
 import type { ContentImportApi } from './content-import'
 import type { HelpDocumentsApi } from './help-documents'
 
+export const SLIDE_CONSTRUCTOR_DISCOVERY_TIMEOUT_MS = 5_000
+
 export const DOCUMENT_INTELLIGENCE_CHANNELS = {
   validateWorkspace: 'tylina:document-intelligence:validate-workspace',
   compileToSvgPages: 'tylina:document-intelligence:compile-to-svg-pages',
@@ -100,6 +103,7 @@ export const DOCUMENT_INTELLIGENCE_CHANNELS = {
   inspectTheoremInsertion: 'tylina:document-intelligence:inspect-theorem-insertion',
   prepareTheoremInsertion: 'tylina:document-intelligence:prepare-theorem-insertion',
   resolveSourceRangeForHit: 'tylina:document-intelligence:resolve-source-range-for-hit',
+  documentTargetForHit: 'tylina:document-intelligence:document-target-for-hit',
   documentLinkTargetForHit:
     'tylina:document-intelligence:document-link-target-for-hit',
   renderedPositionsForSourceOffset:
@@ -331,6 +335,8 @@ export interface ResolveSourceRangeForHitRequest {
   allowedFilePaths?: string[]
 }
 
+export type DocumentTargetForHitRequest = ResolveSourceRangeForHitRequest
+
 export interface RenderedPositionsForSourceOffsetRequest {
   workspace: WorkspaceState
   filePath: string
@@ -469,6 +475,9 @@ export interface TylinaApi {
     resolveSourceRangeForHit(
       request: ResolveSourceRangeForHitRequest
     ): Promise<SourceRange | null>
+    documentTargetForHit(
+      request: DocumentTargetForHitRequest
+    ): Promise<DocumentHitTarget | null>
     documentLinkTargetForHit(
       request: DocumentLinkTargetForHitRequest
     ): Promise<DocumentLinkTarget | null>

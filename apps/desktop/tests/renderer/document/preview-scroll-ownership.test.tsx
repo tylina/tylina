@@ -74,15 +74,58 @@ describe('Document scroll reveal ownership', () => {
     await act(async () => {
       root.render(createPreviewPane({ hasCaret: false, revealKey }))
     })
-    mountedContainer
-      ?.querySelector('[data-testid="document-preview"]')
-      ?.dispatchEvent(new Event('scroll'))
+    const preview = mountedContainer?.querySelector(
+      '[data-testid="document-preview"]'
+    )
+    preview?.dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: 40 }))
+    preview?.dispatchEvent(new Event('scroll'))
 
     await act(async () => {
       root.render(createPreviewPane({ hasCaret: true, revealKey }))
     })
 
     expect(scrollTo).not.toHaveBeenCalled()
+  })
+
+  test('reveals pending feedback after a layout-generated scroll', async () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(320)
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(200)
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement
+    ) {
+      if (this.getAttribute('data-testid') === 'source-selection-box') {
+        return DOMRect.fromRect({ x: 80, y: 450, width: 80, height: 18 })
+      }
+      return DOMRect.fromRect({ x: 0, y: 0, width: 320, height: 200 })
+    })
+    const scrollTo = vi
+      .spyOn(HTMLElement.prototype, 'scrollTo')
+      .mockImplementation(() => undefined)
+    const { root } = mountPreviewPane()
+    const revealKey = 'document:/workspace:/main.typ:12:18'
+
+    await act(async () => {
+      root.render(createPreviewPane({
+        hasCaret: false,
+        revealKey,
+        selectionMappingPending: true
+      }))
+    })
+    mountedContainer
+      ?.querySelector('[data-testid="document-preview"]')
+      ?.dispatchEvent(new Event('scroll'))
+
+    await act(async () => {
+      root.render(createPreviewPane({
+        hasCaret: false,
+        revealKey,
+        presentedSelectionBoxes: [
+          { pageIndex: 0, x: 24, y: 32, width: 20, height: 14 }
+        ]
+      }))
+    })
+
+    expect(scrollTo).toHaveBeenCalledOnce()
   })
 
   test('does not reveal retained selection geometry while the new mapping is pending', async () => {

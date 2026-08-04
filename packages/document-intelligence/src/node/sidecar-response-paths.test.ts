@@ -2,11 +2,57 @@ import { describe, expect, test } from 'vitest'
 
 import { createWorkspaceState } from '../index'
 import {
+  convertDocumentHitTargetResponse,
   convertDocumentTargetResponse,
   expectWorkspaceValidation
 } from './sidecar-response'
 
 describe('Tinymist sidecar response paths', () => {
+  test('converts both rendered owner and semantic target from UTF-8 offsets', () => {
+    const mainFilePath = '/workspace/main.typ'
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: { [mainFilePath]: '中A' }
+    })
+    const position = (offset: number) => ({
+      path: mainFilePath,
+      line: 0,
+      column: offset,
+      offset
+    })
+
+    expect(convertDocumentHitTargetResponse(workspace, {
+      documentHitTarget: {
+        hitRange: {
+          filePath: mainFilePath,
+          start: position(0),
+          end: position(3)
+        },
+        target: {
+          kind: 'text',
+          range: {
+            filePath: mainFilePath,
+            start: position(3),
+            end: position(3)
+          }
+        }
+      }
+    })).toMatchObject({
+      hitRange: {
+        start: { offset: 0 },
+        end: { offset: 1 }
+      },
+      target: {
+        kind: 'text',
+        range: {
+          start: { offset: 1 },
+          end: { offset: 1 }
+        }
+      }
+    })
+  })
+
   test('accepts the exact canonical Draft path returned by the provider', () => {
     const mainFilePath = '/drafts/20260719-231208/main.typ'
     const source = '= Draft'

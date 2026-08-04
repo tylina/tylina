@@ -2,11 +2,27 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import {
+  canReachFixtureMarkerWithArrows,
   firstSelectableFixtureMarkerOffset,
   focusCurrentDocumentEditTarget,
   fixtureMarkerProbeOffsets,
   selectionCollapseDirection
 } from './edit-target.mjs'
+
+test('uses a nearby observed caret before its page coordinate can become stale', () => {
+  assert.equal(
+    canReachFixtureMarkerWithArrows({ start: 191, end: 191 }, 193, 19),
+    true
+  )
+  assert.equal(
+    canReachFixtureMarkerWithArrows({ start: 100, end: 100 }, 193, 19),
+    false
+  )
+  assert.equal(
+    canReachFixtureMarkerWithArrows({ start: 180, end: 220 }, 193, 19),
+    true
+  )
+})
 
 test('places the selection probe after the first marker character', () => {
   assert.equal(firstSelectableFixtureMarkerOffset(218, 20), 219)

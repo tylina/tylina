@@ -9,6 +9,8 @@ import {
 } from './state/compile'
 
 export const TYLINA_RENDERED_EVENT = 'tylina:rendered'
+export const TYLINA_RENDERED_SNAPSHOT_REQUEST_EVENT =
+  'tylina:request-rendered-snapshot'
 
 export interface TestModeSnapshot {
   activeMode: Mode
@@ -24,6 +26,18 @@ export interface TestModeSnapshot {
   selectedSourceRange: SourceRange | null
   selectedRenderedPositions: RenderedPosition[]
   selectedRenderedSelectionBoxes: RenderedSelectionBox[]
+  documentTargetKind: 'invisible-source' | 'provider-coarse' | 'placeholder-anchor' | null
+  documentTargetAnchorBoxes: RenderedSelectionBox[]
+  documentAnchorPageCountRecovery: {
+    direction?: 'left' | 'right' | 'up' | 'down'
+    skippedRange: SourceRange
+    stableRange: SourceRange
+  } | null
+  documentStructureSelectionReturnTarget: {
+    enteredByDirection: 'left' | 'right' | 'up' | 'down'
+    originKind: 'text-caret' | 'placeholder-anchor' | 'source-range'
+    originRange: SourceRange
+  } | null
   mainFilePath: string
   pageMetadata: RenderedPageMetadata[]
 }
@@ -47,12 +61,54 @@ export function createTestModeSnapshot(state: EditorState): TestModeSnapshot {
     selectedRenderedSelectionBoxes: state.selectedRenderedSelectionBoxes.map((box) => ({
       ...box
     })),
+    documentTargetKind: state.documentInvisibleSourceTarget
+      ? 'invisible-source'
+      : state.documentProviderCoarseTarget
+        ? 'provider-coarse'
+        : state.documentAnchor
+          ? 'placeholder-anchor'
+          : null,
+    documentTargetAnchorBoxes: (
+      state.documentInvisibleSourceTarget?.anchorBoxes ??
+      state.documentProviderCoarseTarget?.anchorBoxes ??
+      []
+    ).map((box) => ({ ...box })),
+    documentAnchorPageCountRecovery: state.documentAnchorPageCountRecovery
+      ? {
+          direction: state.documentAnchorPageCountRecovery.direction,
+          skippedRange: cloneSourceRange(
+            state.documentAnchorPageCountRecovery.skippedRange
+          ),
+          stableRange: cloneSourceRange(
+            state.documentAnchorPageCountRecovery.stableRange
+          )
+        }
+      : null,
+    documentStructureSelectionReturnTarget:
+      state.documentStructureSelectionReturnTarget
+        ? {
+            enteredByDirection:
+              state.documentStructureSelectionReturnTarget.enteredByDirection,
+            originKind: state.documentStructureSelectionReturnTarget.originKind,
+            originRange: cloneSourceRange(
+              state.documentStructureSelectionReturnTarget.originRange
+            )
+          }
+        : null,
     mainFilePath: state.workspace.mainFilePath,
     pageMetadata: state.preview.snapshot.pages.map((page) => ({
       pageIndex: page.pageIndex,
       pageSize: { ...page.pageSize },
       pageOffset: { ...page.pageOffset }
     }))
+  }
+}
+
+function cloneSourceRange(range: SourceRange): SourceRange {
+  return {
+    filePath: range.filePath,
+    start: { ...range.start },
+    end: { ...range.end }
   }
 }
 
@@ -65,6 +121,25 @@ export function emitRenderedEvent(
   detail: TestModeSnapshot
 ): boolean | void {
   return target.dispatchEvent(createRenderedEvent(detail))
+}
+
+export function subscribeRenderedSnapshotRequests(
+  target: Pick<EventTarget, 'addEventListener' | 'removeEventListener' | 'dispatchEvent'>,
+  readDetail: () => TestModeSnapshot
+): () => void {
+  const emitCurrentSnapshot = (): void => {
+    emitRenderedEvent(target, readDetail())
+  }
+  target.addEventListener(
+    TYLINA_RENDERED_SNAPSHOT_REQUEST_EVENT,
+    emitCurrentSnapshot
+  )
+  return () => {
+    target.removeEventListener(
+      TYLINA_RENDERED_SNAPSHOT_REQUEST_EVENT,
+      emitCurrentSnapshot
+    )
+  }
 }
 
 function createRenderedEvent(detail: TestModeSnapshot): CustomEvent<TestModeSnapshot> {

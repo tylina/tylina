@@ -75,6 +75,18 @@
   pointer-events: none;
 }
 
+.sourceLensPageHost {
+  position: absolute;
+  z-index: 4;
+  margin: 0;
+  line-height: 0;
+  pointer-events: none;
+}
+
+.sourceLensPageHost > .sourceLens {
+  pointer-events: auto;
+}
+
 .sourceLens {
   position: absolute;
   z-index: 5;

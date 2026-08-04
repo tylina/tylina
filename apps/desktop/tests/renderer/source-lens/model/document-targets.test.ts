@@ -25,6 +25,7 @@ import {
   createSourceLensDraftReplacement,
   shouldExitClosedSourceLensTarget
 } from '../../../../src/renderer/src/source-lens/model'
+import { restoreSourceLensAnchorSelection } from '../../../../src/renderer/src/source-lens/app-bridge'
 
 import { createSourceRangeForOffsets } from './helpers'
 
@@ -113,6 +114,107 @@ describe('source lens document targets', () => {
         }
       })
     ).toBe(false)
+
+    expect(
+      shouldExitClosedSourceLensTarget({
+        commitTarget,
+        sourceRevision: rendered.workspace.sourceRevision + 1,
+        selectedSourceRange: createSourceRangeForOffsets(
+          committed,
+          insertionOffset + 2
+        ),
+        target: {
+          kind: 'invisibleSource',
+          range: invisibleRange
+        }
+      })
+    ).toBe(true)
+  })
+
+  test('retains the requested direction when leaving a repeated target', () => {
+    const state = createInitialEditorState('#speaker-note[Note]')
+    const draft = {
+      range: createSourceRangeForOffsets(state, 0, '#speaker-note[Note]'.length),
+      value: '#speaker-note[Note]',
+      originalValue: '#speaker-note[Note]',
+      anchorBoxes: [],
+      sourceRevision: 0,
+      triggerKind: 'invisible-source' as const
+    }
+
+    expect(createClosedSourceLensCommitTarget({
+      draft,
+      replacement: draft.value,
+      sourceRevision: 0,
+      exitDirection: 'left'
+    })).toMatchObject({ offset: 0, exitDirection: 'left' })
+  })
+
+  test('restores provider-owned Lens exits to the requested target boundary', () => {
+    const source = 'Before\n#speaker-note[Note]\nAfter'
+    const state = createInitialEditorState(source)
+    const range = createSourceRangeForOffsets(
+      state,
+      source.indexOf('#speaker-note'),
+      source.indexOf('\nAfter')
+    )
+    const internal = applySelectedSourceRange(
+      state,
+      createSourceRangeForOffsets(state, range.start.offset + 5)
+    )
+    const draft = {
+      range,
+      value: source.slice(range.start.offset, range.end.offset),
+      originalValue: source.slice(range.start.offset, range.end.offset),
+      anchorBoxes: [],
+      sourceRevision: 0,
+      triggerKind: 'invisible-source' as const
+    }
+
+    expect(
+      restoreSourceLensAnchorSelection(internal, draft, 'right')
+        .selectedSourceRange?.start.offset
+    ).toBe(range.end.offset)
+    expect(
+      restoreSourceLensAnchorSelection(internal, draft, 'left')
+        .selectedSourceRange?.start.offset
+    ).toBe(range.start.offset)
+  })
+
+  test('collapses an unchanged provider Lens exit to the requested target boundary', () => {
+    const source = 'Before\n#pagebreak(weak: true)\nAfter'
+    const state = createInitialEditorState(source)
+    const start = source.indexOf('#pagebreak')
+    const range = createSourceRangeForOffsets(state, start, source.indexOf('\nAfter'))
+    const origin = createSourceRangeForOffsets(state, start - 1)
+    const targetState = applyDocumentTargetMoveIntent(
+      applySelectedSourceRange(state, origin),
+      createDocumentTargetMoveIntent({
+        candidateRange: range,
+        direction: 'left',
+        target: { kind: 'invisibleSource', range }
+      })
+    )!
+    const draft = createInvisibleSourceTargetSourceLensDraft({
+      ...targetState,
+      compileStatus: 'success',
+      documentInvisibleSourceTarget: {
+        ...targetState.documentInvisibleSourceTarget!,
+        anchorBoxes: [{ pageIndex: 0, x: 10, y: 20, width: 2, height: 16 }]
+      }
+    })!
+
+    const restoredLeft = restoreSourceLensAnchorSelection(targetState, draft, 'left')
+    const restoredRight = restoreSourceLensAnchorSelection(targetState, draft, 'right')
+
+    expect(restoredLeft.selectedSourceRange).toEqual(
+      createSourceRangeForOffsets(state, range.start.offset)
+    )
+    expect(restoredLeft.documentInvisibleSourceTarget).toBeNull()
+    expect(restoredRight.selectedSourceRange).toEqual(
+      createSourceRangeForOffsets(state, range.end.offset)
+    )
+    expect(restoredRight.documentInvisibleSourceTarget).toBeNull()
   })
 
   test('does not create a label trigger draft for a plain paragraph text caret', () => {
