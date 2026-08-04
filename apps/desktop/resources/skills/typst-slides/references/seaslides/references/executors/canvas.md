@@ -775,7 +775,7 @@ For stronger legibility (3-layer):
 - [ ] CRITICAL: Every content slide has a #speaker-note[...] block
 - [ ] All slides created via == Heading (NOT #slide(title: ...))
 - [ ] Inline math uses #mi(), block math uses #mitex()
-- [ ] NO Unicode math characters (Greek letters, superscripts 0123, subscripts 0123, operators) — use $...$ or #mi()
+- [ ] NO fake formula text or Unicode lookalikes — use real `#mi`/`#mitex` or verified native `$...$` math
 - [ ] All relevant source images from sources/ are used in slides
 - [ ] If sources/ contains images, verify at least some are referenced in main.typ
 - [ ] Colors reference `palette.xxx`, never hardcoded hex values in `main.typ`

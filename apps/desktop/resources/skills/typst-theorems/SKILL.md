@@ -38,5 +38,6 @@ Compose this Skill with Typst Authoring.
   present an unverified derivation as a proof.
 - In `review-proof` mode, identify gaps and counterexamples separately from typesetting changes.
 - Preserve established notation. Distinguish inline and display math using actual Typst mode.
-- Use the workspace's math approach. Do not add MiTeX merely because the source resembles
-  LaTeX, and do not rewrite valid native Typst math without a reason.
+- Follow the Typst Authoring math integrity gate. Preserve valid native math already established
+  by the workspace. Use MiTeX for LaTeX source, complex formulas, or uncertain native spelling;
+  verified native `$...$` is also valid. Never imitate math with raw, code, plain text, or Unicode.

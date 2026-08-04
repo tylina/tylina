@@ -227,8 +227,10 @@ Format specifiers: `{1}` (Arabic), `{1:A}` (uppercase letter), `{1:a}` (lowercas
 
 ### LaTeX Math via MiTeX Package (default)
 
-For newly generated formulas, LaTeX source, or uncertain Typst-native spelling, use MiTeX by
-default. Preserve existing verified Typst-native math rather than converting it without a request.
+Prefer MiTeX for LaTeX source, complex formulas, or uncertain Typst-native spelling. Preserve
+existing verified native math; new native `$...$` is also valid when the author knows Typst math
+well enough to verify its notation and rendering. Never imitate an equation with ordinary text,
+a quoted string, `#raw(...)`, code styling, or Unicode lookalikes outside actual math content.
 
 ```typst
 #import "@preview/mitex:0.2.7": *
@@ -255,9 +257,9 @@ Write inline equations like #mi(`x^2 + y^2 = z^2`).
 
 ### Typst Native Math (advanced)
 
-> **When to use**: Use Typst native math when the existing document already establishes that
-> convention, or when the user requests it and the author is confident in the syntax and can
-> verify the rendered formula. Otherwise, default to MiTeX.
+> **When to use**: Use Typst native math when the existing document establishes that convention,
+> or when the author knows the native syntax well enough to verify its notation and rendered
+> result. Use MiTeX for LaTeX source, complex formulas, or any uncertainty.
 
 Typst has its own math syntax inside `$ ... $`:
 
@@ -298,7 +300,7 @@ Common Typst math vs LaTeX comparison:
 |----------|---------------|
 | New formula or uncertain native spelling | **MiTeX package** |
 | Existing document consistently uses verified Typst-native math | Preserve native math |
-| User explicitly requests native math and the author can verify it | Typst native math |
+| Author knows Typst native math and can verify notation plus rendering | Typst native math |
 | Converting LaTeX source with formulas | MiTeX package (no rewriting needed) |
 | PDF source processed by MinerU (contains `$...$` LaTeX) | MiTeX package — MinerU outputs LaTeX math notation |
 | Math-heavy academic deck (50+ equations) | MiTeX (reliable; avoids Typst math syntax errors) |

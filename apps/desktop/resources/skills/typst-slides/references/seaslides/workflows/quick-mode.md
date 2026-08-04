@@ -65,10 +65,11 @@ current main. Do not create a substitute mini design-spec file.
 - Prefer Typst content blocks for rendered copy: `#card[Title][Body]`, not
   `#card("Title")[Body]`. Keep strings for paths, URLs, enum/config keys, font names, and values
   that genuinely require string operations.
-- Before writing a new formula, apply the always-loaded core math policy. Use raw
-  ``#mi(`...`)`` inline and ``#mitex(`...`)`` for display LaTeX unless preserving confidently
-  authored native Typst math. Read `_shared/packages/mitex/README.md` and its `demo.typ` before
-  adding MiTeX. Check the formula against the source as well as compiling and rendering it.
+- Before writing a formula, apply the always-loaded math integrity gate. Quick compilation is never
+  a reason to use `#raw(...)`, ordinary/code text, or Unicode lookalikes as a shortcut. Prefer raw
+  ``#mi(`...`)`` and ``#mitex(`...`)`` for LaTeX source, complex formulas, or uncertain native
+  spelling; verified native `$...$` is also valid when the author knows Typst math. Read the MiTeX
+  README/demo before using it, and compare every formula with its source and rendered result.
 - Reuse a Canvas theme's demonstrated composer or layout skeleton. Do not invent new page
   geometry; use `place()` only when adapting the same pattern shown by the demo and verify it with
   a compile probe.

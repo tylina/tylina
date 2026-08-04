@@ -231,7 +231,7 @@ For courses in mathematics, physics, computer science, etc.:
 
 - **Default to MiTeX** (``#mi(`...`)`` inline, ``#mitex(`...`)`` block) — see `shared-standards.md` §7 "Math Equations". This avoids error-prone LaTeX→Typst math rewriting
 - **Import**: `#import "@preview/mitex:0.2.7": *`
-- **Typst native math** (`$ ... $`): Only when the user explicitly requests it AND you are confident in Typst math syntax
+- **Typst native math** (`$ ... $`): Valid when you know the native syntax and verify notation plus rendering
 - **Theorem environments**: Use `theorion` package — see `${TYLINA_SKILLS_ROOT}/_shared/packages/theorion/README.md` for full API
 - **Equation numbering**: Label important equations with `$ ... $ <eq:name>` and cross-reference with `@eq:name` (works with both native math and mitex block)
 - **Pseudocode**: Use `lovelace` for algorithm slides — see `${TYLINA_SKILLS_ROOT}/_shared/packages/lovelace/README.md`
@@ -446,7 +446,7 @@ This was already noted by pirates long ago. @netwok
 - [ ] CRITICAL: Every content slide has a #speaker-note[...] block
 - [ ] All slides created via == Heading (NOT #slide(title: ...))
 - [ ] Inline math uses #mi(), block math uses #mitex()
-- [ ] NO Unicode math characters (Greek letters, superscripts 0123, subscripts 0123, operators) — use $...$ or #mi()
+- [ ] NO fake formula text or Unicode lookalikes — use real `#mi`/`#mitex` or verified native `$...$` math
 - [ ] All relevant source images from sources/ are used in slides
 - [ ] If sources/ contains images, verify at least some are referenced in main.typ
 - [ ] Every content slide has an action title (complete sentence)

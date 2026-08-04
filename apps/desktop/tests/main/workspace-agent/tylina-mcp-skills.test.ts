@@ -23,9 +23,14 @@ describe('Tylina MCP packaged Skill resources', () => {
 
     expect(instructions).toContain('# Typst Authoring')
     expect(instructions).toContain('accepts `content`, prefer `[content]`')
+    expect(instructions).toContain('## High-Frequency Typst Boundaries')
+    expect(instructions).toContain('## Math Integrity Gate')
     expect(instructions).toContain('## Common Package Discovery')
     expect(instructions).toContain('_shared/packages/index.json')
     expect(instructions).toContain('#mi(`e^{i\\pi} + 1 = 0`)')
+    expect(instructions).toContain(
+      '#raw("Attention(Q,K,V) = softmax((QKᵀ)/√dₖ)V")'
+    )
   })
 
   test('reads shipped progressive indexes and every advertised docs route', async () => {

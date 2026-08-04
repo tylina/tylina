@@ -52,11 +52,25 @@ Use `#(...)` when a compound code expression needs an explicit boundary inside m
 `#{...}` for multiple code statements. To return from code to markup, use `[content]`. For the
 complete boundary matrix, read `_shared/docs/typst/language-modes.md`.
 
+## Values and Multi-File Structure
+
+Typst has arrays and dictionaries, not tuples. Both use parentheses; a colon distinguishes a
+dictionary, while square brackets always create content:
+
+```typst
+#let items = (1, 2, 3)
+#let metadata = (title: [Measured response], draft: false)
+#include "chapters/results.typ"
+```
+
+Keep one compile-validated entrypoint. Split files only when the document structure benefits,
+and resolve paths relative to the importing source or the API's documented root behavior.
+
 ## Math
 
 Do not paste LaTeX commands such as `\frac`, `\sum`, or `\mathbb` into Typst-native `$...$`
-math. Preserve a working document's established convention. For new LaTeX formulas or when the
-native spelling is uncertain, use the pinned MiTeX recipe:
+math. Preserve a working document's established convention. For LaTeX source, complex formulas,
+or uncertain native spelling, use the pinned MiTeX recipe:
 
 ```typst
 #import "@preview/mitex:0.2.7": *
@@ -72,10 +86,11 @@ Use raw content with backticks, not quoted strings. The examples above are in ma
 inside code mode call `mi(...)` or `mitex(...)` without `#`. Read
 `_shared/packages/mitex/README.md` and `_shared/packages/mitex/demo.typ` before adding the import.
 
-Use native `$...$` only when it is already established or the author confidently knows Typst
-math and will inspect the result. A native display equation has spaces inside its delimiters,
-such as `$ x^2 + y^2 $`. Compilation does not establish mathematical correctness; compare the
-formula with the source and inspect its rendered notation.
+Never imitate a formula with ordinary text, a quoted string, `#raw(...)`, code styling, or Unicode
+superscript/subscript/operator lookalikes outside actual math content. Native `$...$` is valid when
+it is established or the author knows Typst math well enough to verify the notation and rendering.
+A native display equation has spaces inside its delimiters, such as `$ x^2 + y^2 $`. Compilation
+does not establish mathematical correctness; compare the formula with the source and inspect it.
 
 ## Tables
 
@@ -134,7 +149,9 @@ keys; never fabricate a reference record.
 ```
 
 Put repeated presentation in `set`, `show`, or a reusable function. Keep one-off content
-structure in the document body.
+structure in the document body. Use `set` to configure element defaults in scope; use `show` to
+selectively style, transform, or replace matching elements. Place either rule before the content
+it is intended to affect.
 
 ## Validation
 

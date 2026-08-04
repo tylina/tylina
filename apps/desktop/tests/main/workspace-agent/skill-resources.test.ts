@@ -152,9 +152,20 @@ describe('workspace Agent bundled Skill resources', () => {
     expect(authoring).toMatch(
       /Report any verification\s+that could not be completed/u
     )
-    expect(authoring).toContain('confidently authored native math')
+    expect(authoring).toContain('## High-Frequency Typst Boundaries')
+    expect(authoring).toContain('table(columns: 2, [Item], [Value])')
+    expect(authoring).toContain('## Math Integrity Gate')
     expect(authoring).toContain(
-      'Never put LaTeX commands inside Typst-native `$...$` math'
+      '#raw("Attention(Q,K,V) = softmax((QKᵀ)/√dₖ)V")'
+    )
+    expect(authoring).toMatch(
+      /new native `\$\.\.\.\$` math is also valid when the author knows Typst math/u
+    )
+    expect(authoring).toContain(
+      'MiTeX backtick arguments are raw input to a real math renderer'
+    )
+    expect(authoring).toContain(
+      'Never put LaTeX commands inside native `$...$` math'
     )
     expect(authoring).toContain('#mi(`')
     expect(authoring).toContain('#mitex(`')
@@ -194,6 +205,13 @@ describe('workspace Agent bundled Skill resources', () => {
     expect(templatesAndPackages).toContain('Inspection is read-only')
     expect(templatesAndPackages).toContain('thumbnail only when')
     expect(templatesAndPackages).toContain('For bundled resources only')
+    const syntaxPatterns = await readFile(
+      `${skillsRootPath}/typst-authoring/references/syntax-patterns.md`,
+      'utf8'
+    )
+    expect(syntaxPatterns).toContain('Typst has arrays and dictionaries, not tuples')
+    expect(syntaxPatterns).toContain('square brackets always create content')
+    expect(syntaxPatterns).toContain('Use `set` to configure element defaults')
     const slides = await readFile(
       `${skillsRootPath}/typst-slides/SKILL.md`,
       'utf8'
@@ -208,6 +226,27 @@ describe('workspace Agent bundled Skill resources', () => {
     expect(slides).toContain('_shared/packages/mitex/README.md')
     expect(slides).toContain('`#mi(`')
     expect(slides).toContain('`#mitex(`')
+    expect(slides).toContain('confidently authored and verified native `$...$`')
+    expect(slides).toContain('Quick mode is not an exception')
+    expect(slides).toContain('`#raw(...)`')
+
+    const quickMode = await readFile(
+      `${skillsRootPath}/typst-slides/references/seaslides/workflows/quick-mode.md`,
+      'utf8'
+    )
+    expect(quickMode).toContain('Quick compilation is never')
+    expect(quickMode).toContain('verified native `$...$` is also valid')
+    expect(quickMode).toContain('`#raw(...)`')
+
+    const sharedStandards = await readFile(
+      `${skillsRootPath}/typst-slides/references/seaslides/references/shared-standards.md`,
+      'utf8'
+    )
+    expect(sharedStandards).toContain('#raw("QKᵀ/√dₖ")')
+    expect(sharedStandards).toContain(
+      'Author knows Typst native math and can verify notation plus rendering'
+    )
+    expect(sharedStandards).not.toContain('NO Unicode math characters')
   })
 
   test('keeps primary workflow resource paths portable and available', async () => {

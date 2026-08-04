@@ -71,11 +71,46 @@ Creating a file alone does not authorize changing main; a distinct new document 
 Changing main never authorizes deleting the old document. Creation needs a sufficient brief;
 transformation and review need existing or supplied source. Otherwise ask for the missing material.
 
-## Math Default
+## High-Frequency Typst Boundaries
 
-Preserve established math conventions. Never put LaTeX commands inside Typst-native `$...$` math.
-Use confidently authored native math after inspecting its render; for LaTeX formulas or uncertain
-Typst-native spelling, use MiTeX raw content:
+In markup and content blocks, enter code with `#`. Function argument lists, `{...}`, bindings,
+conditions, and loops are already code mode, so nested calls do not take another `#`:
+
+```typst
+#figure(
+  table(columns: 2, [Item], [Value]),
+  caption: [Measured values],
+)
+```
+
+Treat `content` and `str` as different types. Use `[reader-visible content]` when the API accepts
+content; keep strings for real `str` parameters. Use `#(...)` or `#{...}` to enter code from markup
+when a boundary is needed, and `[...]` to return content from code. Read
+`_shared/docs/typst/language-modes.md` before changing an uncertain boundary.
+
+## Math Integrity Gate
+
+Every formula must use real math content. Prefer MiTeX for LaTeX source, complex formulas, or when
+Typst-native spelling is uncertain. Preserve verified native math already established by the
+document; new native `$...$` math is also valid when the author knows Typst math well enough to
+check its notation and rendered result. Never put LaTeX commands inside native `$...$` math.
+
+Never represent an equation with ordinary text, a quoted string, `#raw(...)`, code styling, or
+Unicode math lookalikes outside real math content. For example:
+
+```typst
+// Wrong: visually imitates math but has no math semantics.
+#raw("Attention(Q,K,V) = softmax((QKᵀ)/√dₖ)V")
+
+// Right: real inline math from LaTeX source.
+#mi(`\operatorname{Attention}(Q,K,V) =
+  \operatorname{softmax}(QK^\top / \sqrt{d_k})V`)
+```
+
+MiTeX backtick arguments are raw input to a real math renderer; a visible `#raw(...)` block is not.
+Before final validation, inspect every newly authored mathematical expression for this distinction.
+
+Use these minimal patterns:
 
 ```typst
 #import "@preview/mitex:0.2.7": *

@@ -132,7 +132,7 @@ python3 ${SKILL_DIR}/scripts/typst_compiler.py <project_path> --format overview 
 - [ ] All slides created via == Heading (NOT #slide(title: ...))
 - [ ] All relevant source images from sources/ are used in slides
 - [ ] If sources/ contains images, verify at least some are referenced in main.typ
-- [ ] NO Unicode math characters (Greek letters, superscripts 0123, subscripts 0123, operators) — use $...$ or #mi()
+- [ ] NO fake formula text or Unicode lookalikes — use real `#mi`/`#mitex` or verified native `$...$` math
 - [ ] Inline math uses #mi(), block math uses #mitex()
 - [ ] Color contrast meets WCAG AA (4.5:1 normal text, 3:1 large text)
 - [ ] Dark/light page rhythm matches `content_design_spec.md` §IV Page Rhythm column

@@ -250,8 +250,14 @@ Skills 内容遵守以下边界：
 - 始终加载的 `typst-authoring` core 不超过 10 KiB；
   只保留常用不变量、最小正确示例与动态资源路由。
   试卷选型、模板物化和其它低频流程放进按需 reference，不能回填到 core。
-- 新写 LaTeX 公式或不确定 Typst native math 时，默认使用 MiTeX raw content：
-  行内 ``#mi(`...`)``，行间 ``#mitex(`...`)``；已有文档的已验证 native math 可以保留。
+- 精简的目标是消除重复，不是删除高频正确性边界。
+  mutation gate、markup/code/content mode、数学完整性与真实 validation 必须留在 core；
+  对反复出现且会生成无效源码的错误，保留最小正反例并用测试防止回退。
+- LaTeX 来源、复杂公式或不确定 Typst native math 写法时，默认使用 MiTeX raw content：
+  行内 ``#mi(`...`)``，行间 ``#mitex(`...`)``；已有文档的已验证 native math 可以保留，
+  Agent 足够熟悉原生语法且能核对语义与渲染时，也可以新写真实的 `$...$` 数学内容。
+  禁止用普通文本、字符串、`#raw(...)`、代码样式或 Unicode 上下标与运算符伪装公式；
+  MiTeX 的 backtick 参数是数学渲染输入，不等于可见 raw text。
   编译成功只证明语法可接受，公式仍须与来源核对并检查渲染结果。
 - 内置任务入口组合共享 Typst core、目标类型与一种 workflow；
   review 不默认修改，source 修改后做真实 validation，

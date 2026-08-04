@@ -256,7 +256,7 @@ Before finalizing each phase:
 - [ ] Text below 14pt uses weight >= 400 (no light fonts at small sizes)
 - [ ] CJK titles sized appropriately (typically 85-90% of equivalent Latin sizes)
 - [ ] Colors meet contrast standards (see `shared-standards.md` §4)
-- [ ] NO Unicode math characters (Greek letters, superscripts 0123, subscripts 0123, operators) — use $...$ or #mi()
+- [ ] NO fake formula text or Unicode lookalikes — use real `#mi`/`#mitex` or verified native `$...$` math
 - [ ] Inline math uses #mi(), block math uses #mitex()
 - [ ] Content enhancement packages considered: math→mitex, standard charts→lilaq, layered statistical plots→gribouille, Mermaid diagrams→merman, algorithms→lovelace, checklists→cheq
 

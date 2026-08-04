@@ -126,9 +126,11 @@ change the result. In unattended mode, make a documented choice and continue.
    `_shared/docs/touying/index.json` and read one focused official page.
 6. Preserve `#pause`, `#meanwhile`, repeat/later semantics, natural overflow groups, and
    per-slide speaker notes. Do not infer logical slides from physical page count alone.
-7. For new formulas, follow the Typst core's MiTeX default: use raw ``#mi(`...`)`` inline and
-   ``#mitex(`...`)`` for display math unless preserving confidently authored native Typst math.
-   Read `_shared/packages/mitex/README.md` before adding the package or first formula.
+7. For every formula, follow the Typst core's math integrity gate. Prefer raw ``#mi(`...`)`` and
+   ``#mitex(`...`)`` for LaTeX source, complex formulas, or uncertain native spelling. Existing or
+   confidently authored and verified native `$...$` math is valid. Quick mode is not an exception
+   to using real math content: never imitate an equation with text, strings, `#raw(...)`, code, or
+   Unicode lookalikes. Read `_shared/packages/mitex/README.md` before first using MiTeX.
 8. Validate, render, and visually inspect every page before claiming completion.
 
 ## Complex-Mode Progressive References

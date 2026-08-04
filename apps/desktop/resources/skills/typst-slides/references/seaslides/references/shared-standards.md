@@ -1050,9 +1050,13 @@ When slides overflow, use this priority cascade:
 
 #### LaTeX Math via MiTeX Package (default)
 
-For newly generated formulas, LaTeX source, or uncertain Typst-native spelling, use MiTeX by
-default. Preserve an existing document's native Typst math when it is already established and the
-author can verify both the syntax and rendered formula.
+Prefer MiTeX for LaTeX source, complex formulas, or uncertain Typst-native spelling. Preserve an
+existing document's verified native math; new native `$...$` is also valid when the author knows
+Typst math well enough to verify both notation and rendering. Speed is not an excuse for fake math.
+
+Never imitate an equation with ordinary text, a quoted string, `#raw(...)`, code styling, or
+Unicode superscript, subscript, Greek, and operator lookalikes outside actual math content.
+MiTeX backticks are raw input to a real math renderer; visible raw text is not math.
 
 ```typst
 #import "@preview/mitex:0.2.7": *
@@ -1083,7 +1087,7 @@ Write inline equations like #mi(`x^2 + y^2 = z^2`).
 |----------|---------------|
 | New formula or uncertain native spelling | **MiTeX package** |
 | Existing document consistently uses verified Typst-native math | Preserve native math |
-| User explicitly requests native math and the author can verify it | Typst native math |
+| Author knows Typst native math and can verify notation plus rendering | Typst native math |
 | Converting LaTeX source with formulas | MiTeX package (no rewriting needed) |
 | PDF source processed by MinerU (contains `$...$` LaTeX) | MiTeX package — MinerU outputs LaTeX math notation |
 
@@ -1101,7 +1105,7 @@ rendered equation at readable size.
 
 | Rule | Wrong | Right |
 |------|-------|-------|
-| No Unicode math (Greek `α β`, superscripts `⁰¹²`, operators `∈∝∞`, blackboard `ℝℕ`) | `β̂ ∈ ℝⁿ` | `#mi(\`\\hat{\\beta} \\in \\mathbb{R}^n\`)` or `$hat(beta) in RR^n$` |
+| No fake text/Unicode math | `#raw("QKᵀ/√dₖ")` or plain `β̂ ∈ ℝⁿ` | `#mi(\`QK^\\top / \\sqrt{d_k}\`)` |
 | No `#slide(title: ...)` | `#slide(title: [X])[...]` | `== X` then content (§2) |
 | Inline math = `#mi()`, block math = `#mitex()` | `#mitex(\`x^2\`)` inline | `#mi(\`x^2\`)` inline; `#mitex(\`...\`)` on own line |
 | Compile success is not formula verification | A compiling but altered index or mask | Compare with source and inspect the rendered equation |

@@ -11,6 +11,9 @@ LaTeX math support for Typst powered by Rust and WASM. Convert LaTeX equations t
 
 > **Important**: Always use raw content (backticks) instead of strings to avoid complex escape sequences.
 
+MiTeX raw arguments are input to a real math renderer. Do not replace a formula with visible
+`#raw(...)`, ordinary/code text, or Unicode superscript, subscript, and operator lookalikes.
+
 ```typst
 #import "@preview/mitex:0.2.7": *
 
