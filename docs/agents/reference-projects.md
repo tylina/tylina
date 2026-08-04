@@ -196,13 +196,16 @@ selection 或 Document model。具体产品选择见 `product-decisions.md`。
   其中跨文件的 package 版本必须重新对照 Universe，不能直接复制。
 - [SeaSlides](https://github.com/touying-typ/seaslides)
   可参考 source brief、主题分层、content design、executor 与逐页复核的完整演示工作流；
-  Tylina 只内置经过筛选的文档、主题与 recipe 快照，
-  不带入联网图片后端、密钥配置、Python 环境或本地 checkout 依赖。
+  Tylina 内置经过筛选的文档、主题、recipe 与脚本快照，记录精确 upstream revision。
+  脚本通过通用 `tylina_tool_runtime` 使用全局或 Tylina-managed `uv`，
+  只在当前 workspace 执行，不依赖 `local/` checkout，也不能持久化 provider secrets。
 - Touying 或其它 package 的领域 Skill 必须再对照官方仓库、Typst Universe
   和 Tylina 的真实 sidecar fixture；
   参考 Skill 中的固定版本、CLI、文件布局和 Agent 专用脚本不能直接成为 Tylina contract。
 - 涉及排版的 Skill 先验证结构与 diagnostics，再用受限 PPI 的逐页 PNG 检查视觉结果；
   overview 只用于定位异常页，不能替代目标页的高分辨率复核。
+- Typst 与 Touying 官方文档可以作为有版本、有许可证的 packaged text mirror，
+  但 Agent 必须通过 index 渐进读取一个相关页面，不能把整个 manual 注入 session。
 
 ## 输入与局部编辑参考
 

@@ -86,7 +86,8 @@ test('compiles a candidate before asking Tylina to change the main file', async 
         mainFile: 'main.typ'
       })),
       setMainFile,
-      exportDocument: vi.fn()
+      exportDocument: vi.fn(),
+      toolRuntime: vi.fn()
     },
     intelligence: createDocumentIntelligenceService({
       command: 'cargo',

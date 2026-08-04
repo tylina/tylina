@@ -27,7 +27,7 @@ These are critical issues that ALWAYS need correction. Any Hard rule violation o
 | H3 | Text Overlap | Two text elements overlap each other | Overlapping headings/body text, labels colliding with other text, unreadable stacked characters |
 | H4 | Readability | Contrast ratio below threshold | Light text on light backgrounds, dark text on dark backgrounds, text on busy images without scrim |
 | H5 | Element Collision | Unintended overlaps between layout elements | Cards overlapping, images covering text, decorative elements blocking content |
-| H6 | Missing Elements | Element referenced in design spec is absent | Missing title, absent chart, placeholder text still present, slide appears emptier than spec requires |
+| H6 | Missing Elements | Element required by the design spec or source/narrative is absent | Missing title, absent chart, placeholder text still present, slide appears emptier than intended |
 | H7 | Broken Images | Placeholder boxes, missing images, or corrupted renders | Gray boxes, broken-image indicators, severely distorted or stretched images |
 | H8 | Chart Accuracy | Data visualizations do not match source data | Wrong values, missing labels, incorrect scale, truncated data series |
 | H9 | Mechanical Quality Gate | Incomplete checker run or any `blocker` diagnostic | Compile/output failure, missing resource, content overflow, layout non-convergence, expected-page mismatch |
@@ -45,7 +45,9 @@ H6 → H8              (content completeness)
 
 **H1 — Out-of-Bounds**: No rendered element should appear outside the visible slide area. Check all four edges. Common causes: negative margins, `place()` with excessive `dx`/`dy`, oversized images without `clip: true`.
 
-**H2 — Text Overflow**: All text must be fully visible within its container. Typst's overflow behavior clips content silently in PDF/PNG output. Look for abruptly ending sentences, partial characters at container edges, or `typst_quality_checker.py` overflow warnings.
+**H2 — Text Overflow**: All text must be fully visible within its container. Typst's overflow
+behavior clips content silently in PDF/PNG output. Look for abruptly ending sentences, partial
+characters at container edges, or corroborating supplemental quality-checker warnings.
 
 **H3 — Text Overlap**: No text should overlap other text or obscure other text's readability. Exception: intentional ghost text (decorative background text at very low opacity) is permitted by design.
 
@@ -53,16 +55,22 @@ H6 → H8              (content completeness)
 
 **H5 — Element Collision**: Layout elements (cards, blocks, images, rules) must not overlap unless the overlap is a deliberate design choice (e.g., scrim over image). Accidental collisions typically come from incorrect `place()` coordinates or `grid`/`stack` sizing errors.
 
-**H6 — Missing Elements**: Cross-reference the rendered slide against `content_design_spec.md`. Every element described in the spec (title, bullet points, chart, image, kicker, stat block, etc.) must be visually present.
+**H6 — Missing Elements**: Cross-reference the rendered slide against `content_design_spec.md`
+when present. In Quick Mode, use the readable source, the concise narrative embodied in
+`main.typ`, and the selected theme contract. Every required title, point, chart, image, or other
+content element must be visually present.
 
 **H7 — Broken Images**: Every `image()` call must render a visible image. Look for: empty rectangles, file-not-found placeholders, images that are entirely black/white, severe aspect ratio distortion (faces stretched, text in images unreadable).
 
-**H8 — Chart Accuracy**: For slides with data visualizations, verify that displayed values, labels, and proportions match the source data in the design spec. Bars/segments should be proportional to their values.
+**H8 — Chart Accuracy**: For slides with data visualizations, verify that displayed values,
+labels, and proportions match the readable source data or design spec. Bars/segments should be
+proportional to their values.
 
-**H9 — Mechanical Quality Gate**: Run `typst_quality_checker.py`. The audit
-must complete and report zero `blocker` diagnostics. Compilation/output failure,
-missing resources, content overflow, layout non-convergence, and an explicit
-expected-page mismatch are Hard failures.
+**H9 — Mechanical Quality Gate**: `tylina_validate_document` must succeed, and render summary,
+overview, and requested pages must come from the same live Tylina workspace. When the packaged
+quality checker is used as a supplemental audit, it must complete with zero `blocker` diagnostics.
+Compilation/output failure, missing resources, content overflow, layout non-convergence, and an
+explicit expected-page mismatch are Hard failures.
 
 `review` diagnostics are evidence requiring a source/render disposition, not
 automatic Hard failures. Font fallback can alter wrapping and hierarchy, so fix
@@ -129,8 +137,10 @@ better supports comparison or the selected theme.
 The reviewer must NOT change these aspects, even if they seem suboptimal:
 
 - **Theme design decisions** — colors, fonts, component styles defined in `template.typ` unless they cause a Hard rule violation
-- **Content text** — wording, messaging, and copy written during the Strategist phase
-- **Layout architecture** — column counts, grid structure, slide type choices from the design spec
+- **Content text** — approved wording and messaging from the Strategist phase, or source-faithful
+  Quick Mode copy
+- **Layout architecture** — column counts, grid structure, and slide type choices already
+  established by the design spec or Quick Mode draft
 - **Slide count or ordering** — adding, removing, or reordering slides is out of scope
 - **Image content** — what the images depict (only their technical rendering quality is in scope)
 - **Speaker notes** — narration text is not a visual review concern
@@ -147,7 +157,7 @@ If a violation can only be fixed by changing a Don't-Touch element, mark it as `
 | H3 | 0 unintended text overlaps | Scan for any region where two text elements share pixels |
 | H4 | WCAG AA: 4.5:1 body text, 3:1 large text (>=24pt) | Compare foreground/background hex values from theme palette |
 | H5 | 0 unintended element overlaps | Check all block/card/image boundaries for intersection |
-| H9 | Completed audit and 0 blocker diagnostics | `typst_quality_checker.py` exits 0 with the default `--fail-on blocker`; every review diagnostic has a recorded disposition |
+| H9 | Valid live document and 0 supplemental blockers | Tylina validation succeeds; any optional audit exits 0 with `--fail-on blocker` and every review finding has a disposition |
 | S1 | +/-2pt from established baseline | Compare consecutive element gaps within same slide |
 | S3 | <=1pt drift from alignment axis | Check leftmost pixels of elements in same column |
 | S6 | 20-80% content fill per content page | Visual estimation of content area vs total slide area |
@@ -155,39 +165,34 @@ If a violation can only be fixed by changing a Don't-Touch element, mark it as `
 
 ## Review Workflow
 
-### Step 1: Compile and Generate PNGs
+### Step 1: Validate and Resolve Physical Pages
 
-```bash
-python3 ${SKILL_DIR}/scripts/typst_compiler.py <project_path> --all
-```
-
-This produces PDF, individual PNGs, and an overview grid in one pass.
+Run `tylina_validate_document`, then `tylina_render_summary`. Do not infer logical slides or
+animation ownership from the physical page count.
 
 ### Step 2: Run Quality Checker
 
-```bash
-python3 ${SKILL_DIR}/scripts/typst_quality_checker.py <project_path>
-```
-
-Check for H9: the audit must complete with zero blocker diagnostics. Fix blockers
-before proceeding. Then disposition every review diagnostic with source context
-and the relevant rendered PNG; use `--fail-on review` when a stricter temporary
-gate is useful, but do not equate every warning with a visual failure.
+Use the packaged checker only when a supplemental audit materially helps. Follow
+`${SKILL_DIR}/scripts/TYLINA.md`, use the runtime returned by `tylina_tool_runtime`, and pass the
+live workspace-relative `--entry`. Fix blocker diagnostics before proceeding. Disposition every
+review finding with source context and the relevant live render; do not equate every warning with
+a visual failure.
 
 ### Step 3: Overview Scan
 
-Read `<project_path>/output/overview.png` — the grid image of all slides. Perform a rapid scan for obvious issues:
+Call `tylina_render_overview` and scan for obvious issues:
 - Any slide that looks broken, empty, or drastically different from expected
 - Obvious overflow or clipping
 - Glaring color/contrast issues
 - Missing images (gray boxes)
 
-### Step 4: Targeted Inspection
+### Step 4: Scoped Inspection
 
-For each slide that shows potential issues in the overview:
-1. Read the high-resolution PNG: `<project_path>/output/pngs/slide_XX.png`
+Inspect every rendered slide in Full scope. In Targeted scope, inspect only pages flagged by the
+overview or mechanical checker. For each selected page:
+1. Call `tylina_render_page` at a readable PPI for the selected page
 2. Check all Hard Rules (H1-H9) — any failure means fix immediately
-3. Check Soft Rules (S1-S10) — note issues
+3. Check Soft Rules (S1-S15) — note issues
 
 ### Step 5: Fix Protocol
 
@@ -199,7 +204,8 @@ For each slide that shows potential issues in the overview:
 
 ### Step 6: Sign-off
 
-- All Hard rules pass across all slides -> proceed to delivery/export
+- Full scope: all Hard rules pass across all slides -> proceed with `scope=full`
+- Targeted scope: all inspected pages pass -> proceed with `scope=targeted`; do not claim full pass
 - Remaining Soft issues (fewer than 3 per page) -> acceptable, note in review
 - If a Hard rule cannot be fixed without violating Don't-Touch rules -> flag to user with explanation and suggested approach
 
@@ -212,8 +218,11 @@ Iteration 3: Final verification only — if issues remain, report to user
 ```
 
 **Termination conditions**:
-- **Clean exit**: Zero Hard violations, fewer than 3 Soft issues per page -> status = pass
-- **Fixed exit**: Had violations, all resolved within 3 iterations -> status = fixed
-- **Escalation**: Cannot resolve within 3 iterations or fix requires Don't-Touch changes -> status = needs_human
+- **Clean exit**: Zero Hard violations in the selected scope, fewer than 3 Soft issues per inspected page -> result = pass
+- **Fixed exit**: Had violations, all resolved within 3 iterations -> result = fixed
+- **Escalation**: Cannot resolve within 3 iterations or fix requires Don't-Touch changes -> result = needs_human
+
+Always report scope (`full` or `targeted`) separately from result. A skipped review is
+`scope=none`, `result=not_reviewed`.
 
 **Rollback discipline**: If a fix introduces a new Hard violation that did not exist before, revert the change immediately and try an alternative approach. If no alternative exists, mark as `needs_human`.

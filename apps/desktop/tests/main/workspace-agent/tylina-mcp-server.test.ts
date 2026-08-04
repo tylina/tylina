@@ -35,6 +35,16 @@ describe('Tylina MCP server', () => {
         sourceFileCount: 1,
         resourceFileCount: 0
       })),
+      toolRuntime: vi.fn(async () => ({
+        workspaceRoot: '/workspace',
+        skillsRoot: '/skills',
+        status: 'ready' as const,
+        uvExecutable: '/usr/local/bin/uv',
+        uvSource: 'system' as const,
+        environment: {
+          UV_CACHE_DIR: '/runtime/cache'
+        }
+      })),
       setMainFile: vi.fn(async () => ({
         valid: true as const,
         previousMainFile: 'main.typ',
@@ -193,6 +203,7 @@ describe('Tylina MCP server', () => {
       const listed = await client.listTools()
       expect(listed.tools.map((tool) => tool.name)).toEqual([
         'tylina_workspace_info',
+        'tylina_tool_runtime',
         'tylina_set_main_file',
         'tylina_export_document',
         'tylina_list_templates',
@@ -204,6 +215,26 @@ describe('Tylina MCP server', () => {
         'tylina_render_overview',
         'tylina_render_page'
       ])
+      expect(listed.tools.find((tool) => tool.name === 'tylina_tool_runtime'))
+        .toMatchObject({
+          annotations: {
+            readOnlyHint: false,
+            destructiveHint: false,
+            idempotentHint: true,
+            openWorldHint: true
+          }
+        })
+      await expect(client.callTool({
+        name: 'tylina_tool_runtime',
+        arguments: {}
+      })).resolves.toMatchObject({
+        structuredContent: {
+          status: 'ready',
+          uvExecutable: '/usr/local/bin/uv',
+          uvSource: 'system'
+        }
+      })
+      expect(tools.toolRuntime).toHaveBeenCalledWith({ retry: false })
       expect(listed.tools.find((tool) => tool.name === 'tylina_validate_document'))
         .toMatchObject({
         annotations: {

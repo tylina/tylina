@@ -97,6 +97,9 @@
       并由 Tylina MCP 的只读 Skill resource tool 按 portable path 有界读取所需 packaged reference。
 - [x] 把 SeaSlides Canvas、Plain 与 Rich 主题接入 Template Gallery；
       使用真实 Typst 预生成可复现的惰性本地预览，并支持离线 Draft/Folder 初始化。
+- [x] 打包有精确 revision 的 Typst/Touying 文档与 SeaSlides helper scripts；
+      通过单一 MCP runtime surface 优先复用全局 `uv`，缺失时非阻塞准备私有副本，
+      并把所有脚本约束在当前 workspace。
 - [ ] 在现有内置 catalog、共享 Typst core 和按需领域 references 上，
       为论文、定理与证明、表格、笔记、报告和作业补齐可复用 templates 与真实 fixtures；
       保持 Touying 当前 recipe 的 package-version fixture；

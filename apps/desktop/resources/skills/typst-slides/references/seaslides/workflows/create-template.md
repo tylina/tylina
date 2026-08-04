@@ -48,16 +48,15 @@ Confirm the following with the user:
 
 ---
 
-## Step 2: Create Theme Working Directory
+## Step 2: Resolve the Theme Working Set
 
-Create theme files **inside the current project directory** (NOT directly in the template library).
+Call `tylina_workspace_info` and create theme files inside that current workspace, never directly
+in the packaged template library.
 
-If a project already exists, theme files (`template.typ`, `demo.typ`, `theme.md`, `theme_design_spec.md`) go in the project root.
-
-If no project exists yet, create one:
-```bash
-python3 ${SKILL_DIR}/scripts/project_manager.py init <template_name> --dir projects
-```
+Theme files (`template.typ`, `demo.typ`, `theme.md`, `theme_design_spec.md`) go in the current root.
+Tylina always provides the project boundary; never call `project_manager.py init` or create a
+`projects/...` child. When final deck content already exists, preserve it and keep `demo.typ` as a
+separate theme gallery.
 
 ---
 

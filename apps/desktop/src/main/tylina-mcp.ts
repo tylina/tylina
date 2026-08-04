@@ -83,6 +83,7 @@ function createToolServiceFromEnvironment(
   return createTylinaMcpToolService({
     rootPath: rootPath as string,
     mainFilePath,
+    skillsRootPath,
     readSkillResource: createTylinaMcpSkillResourceReader({
       skillsRootPath
     }),

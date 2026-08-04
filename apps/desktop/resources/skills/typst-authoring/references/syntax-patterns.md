@@ -49,6 +49,10 @@ Inside `{...}` and function argument lists, expressions are already code:
 Do not add `#` mechanically. Every edit must respect the actual syntax mode reported by
 the parser/compiler.
 
+Use `#(...)` when a compound code expression needs an explicit boundary inside markup, and use
+`#{...}` for multiple code statements. To return from code to markup, use `[content]`. For the
+complete boundary matrix, read `${TYLINA_SKILLS_ROOT}/_shared/typst/language-modes.md`.
+
 ## Tables
 
 ```typ
@@ -63,6 +67,19 @@ the parser/compiler.
 
 Use `table.cell(colspan:)` and `table.cell(rowspan:)` for semantic spans. Use `grid` for
 layout, not for related data.
+
+When a table is nested in another function's argument list, the nested call is already in code
+mode:
+
+```typ
+#figure(
+  table(columns: 2, [Item], [Value]),
+  caption: [Source-backed caption],
+)
+```
+
+Read `${TYLINA_SKILLS_ROOT}/_shared/typst/tables.md` before changing cell modes, spans, or a
+provider-confirmed custom table.
 
 ## Labels, References, and Bibliography
 

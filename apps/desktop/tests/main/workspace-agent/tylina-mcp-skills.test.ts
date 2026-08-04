@@ -58,6 +58,21 @@ describe('Tylina MCP packaged Skill resources', () => {
       mediaType: 'text/markdown',
       content: expect.stringContaining('Template Designer')
     })
+
+    await expect(readSkillResource({
+      path: '_shared/typst/docs/content/guides/tables.typ'
+    })).resolves.toMatchObject({
+      available: true,
+      mediaType: 'text/x-typst',
+      content: expect.stringContaining('title: "Table Guide"')
+    })
+    await expect(readSkillResource({
+      path: '_shared/touying/docs/en/tutorials/dynamic/simple.md'
+    })).resolves.toMatchObject({
+      available: true,
+      mediaType: 'text/markdown',
+      content: expect.stringContaining('#pause')
+    })
   })
 
   test('reads one bounded text resource through its portable resource path', async () => {

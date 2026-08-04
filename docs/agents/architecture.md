@@ -183,7 +183,8 @@ Main 只把已验证的 session cwd、workspace-relative main file、packaged Sk
 provider-backed main-file outline、source-file semantic targets、
 官方 Typst Universe templates 列表、rendered page summary、
 有界 PNG overview、按 PPI 获取单页 PNG，
-以及按 portable relative path 读取受信 packaged Skill UTF-8 text resource。
+按 portable relative path 读取受信 packaged Skill UTF-8 text resource，
+以及一个通用的可选 command-line tool runtime discovery。
 Skill resource 单文件最多 128 KiB；返回 media type、byte count 与 SHA-256，
 拒绝绝对路径、越界、symlink、二进制和不支持的扩展名。
 Templates 列表与 Template Gallery 共用官方 preview package index loader；
@@ -273,6 +274,22 @@ Live main query 与 main switch 只通过 typed IPC 发给当前 editor window�
 切换 main 前由 MCP sidecar 真实编译候选文件，renderer 再复用既有 workspace session transaction。
 MCP export 复用既有 Tinymist export 与 main-process file writer；
 destination 必须位于该 session workspace，已有输出只有显式 overwrite 才能替换。
+
+可选脚本不按脚本名注册 MCP tools。唯一的 `tylina_tool_runtime` 先通过标准 PATH resolution
+检查可执行的全局 `uv`；存在时直接返回该绝对路径，不下载私有副本。
+全局 `uv` 不可用时，main 在 Tylina `v1/tool-runtime` 下启动一次有界后台安装，
+MCP 立即返回 `installing`，不能等待安装完成后才回复 Agent。
+安装使用固定版本的官方 standalone installer、`UV_UNMANAGED_INSTALL` 与
+`UV_NO_MODIFY_PATH`，不能修改 shell profile、全局 PATH 或用户项目配置。
+成功后返回可复用绝对路径和 Tylina-managed cache、Python、tool directory 环境变量；
+Python bytecode cache 不能写回 packaged Skill resources；
+失败返回有界原因，只有显式 retry 才重试，并且不能阻断普通编辑、编译、验证或导出。
+
+Packaged SeaSlides scripts 始终以 `tylina_workspace_info` 的 root 为工作目录，
+禁止调用 `project_manager.py init` 或创建 `projects/...`。
+这些脚本只补充 source conversion、asset preparation、可选 PPTX 与 workflow audit；
+live main、Typst semantics、validation、render、selection 和 export 仍以 Tylina MCP、
+provider 与 canonical source 为准。
 
 `usage_update` 是当前 session 的 context window 与可选累计费用状态。
 Main 只接受有限、非负的安全整数 token count，并把有效 ISO currency 与 finite cost 投影为 typed state；

@@ -11,7 +11,15 @@
         },
         {
           "url": "https://github.com/lucifer1004/claude-skill-typst",
-          "revision": "8069963bb563f8354ac6a43aeb750f1753e37556"
+          "revision": "05624d770a595311b8f2263c7339bd85e93fbb53"
+        },
+        {
+          "url": "https://github.com/apcamargo/typst-skills/tree/93978422d58d4e5c21efe4bfa9f3e6dd9940cf96/typst-author",
+          "revision": "93978422d58d4e5c21efe4bfa9f3e6dd9940cf96"
+        },
+        {
+          "url": "https://github.com/typst/typst/tree/2924ba908b7e535ef6166a8b1731d400b694e9d9/docs/content",
+          "revision": "2924ba908b7e535ef6166a8b1731d400b694e9d9"
         }
       ]
     },
@@ -26,7 +34,11 @@
       "source": [
         {
           "url": "https://github.com/touying-typ/seaslides",
-          "revision": "e17f6dbc6d8304ccb42312a481dec62e5e831938"
+          "revision": "56bc9fb36b8af42af04211aa994f2fbbc34b6df9"
+        },
+        {
+          "url": "https://github.com/touying-typ/touying/tree/a92b7b84973998dfa62a572e54fddd26802851d7/docs",
+          "revision": "a92b7b84973998dfa62a572e54fddd26802851d7"
         }
       ]
     },
@@ -38,7 +50,16 @@
     {
       "id": "typst-tables",
       "dependencies": ["typst-authoring"],
-      "source": []
+      "source": [
+        {
+          "url": "https://github.com/typst/typst/blob/2924ba908b7e535ef6166a8b1731d400b694e9d9/docs/content/guides/tables.typ",
+          "revision": "2924ba908b7e535ef6166a8b1731d400b694e9d9"
+        },
+        {
+          "url": "https://github.com/lucifer1004/claude-skill-typst/blob/05624d770a595311b8f2263c7339bd85e93fbb53/skills/typst/tables.md",
+          "revision": "05624d770a595311b8f2263c7339bd85e93fbb53"
+        }
+      ]
     },
     {
       "id": "typst-charts",

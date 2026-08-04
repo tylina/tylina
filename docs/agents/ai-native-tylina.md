@@ -456,6 +456,8 @@ Tylina MCP 的第一阶段提供：
   单次最多返回 50 项，并显式标记上游不可用或单项 metadata 截断。
 - 按 portable relative path 读取一个受信 packaged Skill UTF-8 text resource；
   单文件最多 128 KiB，并返回 media type、byte count 与 SHA-256。
+- 通过一个 `tylina_tool_runtime` 返回可复用的 `uv` 绝对路径与隔离环境；
+  优先使用可执行的全局 `uv`，缺失时只启动非阻塞、有超时的 Tylina-managed 后台安装。
 - 按需返回页面数量与尺寸摘要；
   摘要只序列化 compiled snapshot 的页号与 point 尺寸，不生成或跨 IPC 传输 SVG。
 - 按一基起始页返回最多连续 8 页的 36–72 PPI PNG overview，
@@ -483,6 +485,12 @@ Package metadata 和网络错误都视为不可信输入；
 Skill resource 工具只接受 canonical relative path，使用标准 host path ownership 检查
 限制在 packaged Skills root；它不读取 workspace、package cache 或任意宿主路径，
 也不返回二进制主题资产。
+Tool runtime 不为每个 Python script 注册独立 MCP tool，也不把完整脚本目录注入 prompt。
+Agent 只在所选 Skill 需要脚本时调用它，随后直接执行返回的 `uvExecutable`，
+传入返回的 environment，并使用当前 workspace root 作为 cwd。
+`installing` 时 Agent 应继续使用原生 Tylina 工具；`failed` 不得触发 Agent 自行安装另一个 `uv`。
+Packaged SeaSlides scripts 不能新建第二个 project root，不能取代 Tylina 的真实编译、
+source mapping、main selection、render 或 export pipeline。
 Overview 必须在一个 sidecar snapshot 中渲染，限制总像素和编码字节；
 达到文档末尾可以少于请求页数，超预算不能静默降 PPI 或漏页。
 完整工具名、输入、路径、安全与失败契约见 `docs/agents/mcp-tools.md`。

@@ -4,11 +4,13 @@ description: Select or create a Typst theme using task and capability checks
 
 # Select Theme Workflow
 
-Select or create a theme, copy it into the project, learn its API, and continue to content design.
+Select or create a theme, copy it into the project, learn its API, and continue to Quick or Full
+Mode authoring.
 
 ## Contents
 
 - [Quick Routing](#quick-routing)
+- [Quick Mode Selection](#quick-mode-selection)
 - [Assess Task and Capability](#assess-task-and-execution-capability)
 - [Select from the Library](#select-from-the-library)
 - [Create a New Theme](#create-a-new-theme)
@@ -19,10 +21,24 @@ Select or create a theme, copy it into the project, learn its API, and continue 
 ## Quick Routing
 
 ```text
+Quick Mode?                -> Quick Mode Selection -> Copy and Learn -> Author directly
 User named a theme?       -> Use it and continue to Copy and Learn
 User requested a new one? -> Create New Theme
 Otherwise                 -> Assess task -> Select from Library -> Copy and Learn
 ```
+
+## Quick Mode Selection
+
+1. Honor a named, scaffolded, or already copied theme without offering alternatives.
+2. Otherwise read the dispatcher and only the tier indexes needed to find a fit. Shortlist at
+   most five candidates internally and choose the strongest match without a user decision gate.
+3. Prefer Rich or Plain when two themes fit equally well because normal-flow authoring is faster.
+   Select Canvas when `theme.md` and `demo.typ` already demonstrate the composition the content
+   needs. Do not reject Canvas merely because Quick Mode is active.
+4. Do not create or materially extend a theme.
+5. Continue with [Copy and Learn](#copy-and-learn), then follow
+   `${SKILL_DIR}/references/seaslides/workflows/quick-mode.md` instead of producing
+   `content_design_spec.md`.
 
 ## Assess Task and Execution Capability
 
@@ -55,7 +71,9 @@ If any check is uncertain, select Rich. A stable Rich deck is preferable to a br
 5. Do not select builtin themes unless the user names one.
 6. Do not always map a topic to the same theme; prefer the theme whose visual grammar supports the current narrative.
 
-In normal mode, present up to five candidates with one-line rationales and wait. In unattended mode, choose the highest-ranked candidate; do not pick randomly.
+In Full Mode, present up to five candidates with one-line rationales and wait. In unattended mode,
+choose the highest-ranked candidate; do not pick randomly. Quick Mode uses its automatic branch
+above.
 
 ## Create a New Theme
 
@@ -88,7 +106,9 @@ Read:
 
 1. `theme.md` for the supported API and theme contract.
 2. `demo.typ` for working composition patterns.
-3. `template.typ` when using Canvas or modifying the theme.
+3. `template.typ` when using Canvas in Full Mode or modifying the theme. In Quick Mode, read it
+   only when `theme.md` and `demo.typ` leave an API/layout question or a compile error points to
+   the implementation.
 
 Use the demo as evidence of valid composition, not as a requirement to copy every component or match a numeric source-code density.
 
@@ -101,11 +121,16 @@ When using a Canvas theme in Rich mode:
 
 ## Continue to Content Design
 
+In Full Mode:
+
 1. Read `${TYLINA_SKILLS_ROOT}/_shared/slides/content_design_spec_reference.md`.
 2. Read `${SKILL_DIR}/references/seaslides/references/strategist.md` and shared standards.
 3. Complete the nine design decisions.
 4. Write `<project_path>/content_design_spec.md`.
 5. Continue with image acquisition and execution in `SKILL.md`.
+
+In Quick Mode, skip this section and continue with
+`${SKILL_DIR}/references/seaslides/workflows/quick-mode.md`.
 
 ## File Reference
 
@@ -118,3 +143,4 @@ When using a Canvas theme in Rich mode:
 | `<theme>/demo.typ` | Working example |
 | `<theme>/template.typ` | Theme implementation |
 | `${SKILL_DIR}/references/seaslides/references/template-designer.md` | Theme implementation guide |
+| `${SKILL_DIR}/references/seaslides/workflows/quick-mode.md` | Direct authoring without a separate design spec |

@@ -1,4 +1,5 @@
 import { app, BrowserWindow, clipboard, ipcMain, Menu, nativeTheme, shell } from 'electron'
+import { homedir } from 'node:os'
 import { join } from 'node:path'
 
 import desktopPackage from '../../package.json'
@@ -134,6 +135,13 @@ import {
 import {
   createTylinaMcpRendererControl
 } from './workspace-agent/tylina-mcp-renderer-control'
+import {
+  createManagedToolRuntime,
+  resolveInstalledUv
+} from './workspace-agent/managed-tool-runtime'
+import {
+  createStandaloneUvInstaller
+} from './workspace-agent/uv-standalone-installer'
 import { WORKSPACE_AGENT_CHANNELS } from '../shared/workspace-agent'
 import {
   APPLICATION_MENU_CHANNELS,
@@ -199,16 +207,36 @@ const workspaceAgentCatalogService = createWorkspaceAgentCatalogService({
   })
 })
 const sidecarProcessOptions = createDefaultSidecarProcessOptions()
+const inspectWorkspaceAgentExecutable =
+  createExecutableInspector(process.platform)
+const managedToolRuntime = createManagedToolRuntime({
+  runtimeRootPath: join(workspacePersistencePaths.versionDir, 'tool-runtime'),
+  platform: process.platform,
+  resolveSystemUv: () => resolveInstalledUv({
+    platform: process.platform,
+    env: process.env,
+    homeDirectory: homedir(),
+    resolveOnPath: () => resolveConfiguredExecutable('uv', {
+      env: process.env,
+      platform: process.platform,
+      canExecute: inspectWorkspaceAgentExecutable
+    }),
+    canExecute: inspectWorkspaceAgentExecutable
+  }),
+  canExecute: inspectWorkspaceAgentExecutable,
+  installManagedUv: createStandaloneUvInstaller({
+    platform: process.platform
+  })
+})
 let editorWindow: BrowserWindow | null = null
 const tylinaMcpRendererControl = createTylinaMcpRendererControl({
   ipcMain,
   getWindow: () => editorWindow
 })
 const tylinaMcpAppControlServer = createTylinaMcpAppControlServer({
-  rendererControl: tylinaMcpRendererControl
+  rendererControl: tylinaMcpRendererControl,
+  toolRuntime: managedToolRuntime
 })
-const inspectWorkspaceAgentExecutable =
-  createExecutableInspector(process.platform)
 const workspaceAgentMcpService = createWorkspaceAgentMcpService({
   configuredServerStore: createConfiguredMcpServerStore({
     filePath: workspacePersistencePaths.mcpServerConfigFilePath
@@ -278,6 +306,7 @@ const applicationWindowLifecycle = new ApplicationWindowLifecycle({
       await workspaceAgentService.dispose()
     } finally {
       await tylinaMcpAppControlServer.dispose()
+      managedToolRuntime.dispose()
       tylinaMcpRendererControl.dispose()
     }
   },

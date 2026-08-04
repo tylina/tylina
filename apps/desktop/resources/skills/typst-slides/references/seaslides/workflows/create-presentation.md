@@ -1,8 +1,11 @@
 ---
-description: Generate presentation content (main.typ) from a design spec and theme
+description: Generate Full Mode presentation content (main.typ) from a design spec and theme
 ---
 
 # Create Presentation Content Workflow
+
+Use this workflow in Full Mode. For direct authoring without a separate design specification,
+follow `${SKILL_DIR}/references/seaslides/workflows/quick-mode.md` instead.
 
 > **Role invoked**: Executor (see `executors/base.md` + complexity-specific executor)
 
@@ -112,13 +115,13 @@ Add `#speaker-note[...]` on each slide following the rules in `base.md` §4 Phas
 
 ```bash
 # Compile to PDF
-python3 ${SKILL_DIR}/scripts/typst_compiler.py <project_path> --format pdf
+python3 ${SKILL_DIR}/scripts/typst_compiler.py <project_path> --format pdf --entry <entry.typ>
 
 # Compile to PNG for visual review
-python3 ${SKILL_DIR}/scripts/typst_compiler.py <project_path> --format png --ppi 144
+python3 ${SKILL_DIR}/scripts/typst_compiler.py <project_path> --format png --ppi 144 --entry <entry.typ>
 
 # Generate overview for LLM self-review
-python3 ${SKILL_DIR}/scripts/typst_compiler.py <project_path> --format overview
+python3 ${SKILL_DIR}/scripts/typst_compiler.py <project_path> --format overview --entry <entry.typ>
 ```
 
 ### Visual Review Checklist

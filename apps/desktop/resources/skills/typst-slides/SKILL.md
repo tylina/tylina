@@ -40,6 +40,21 @@ Classify the workspace from evidence, not from a filename guess or the absence o
 Do not call a newly written deck complete until the intended main is selected, validates, and
 is the document used by render and export tools.
 
+## Current Workspace Boundary
+
+Treat the root returned by `tylina_workspace_info` as the only presentation project. Never run
+SeaSlides `project_manager.py init`, never create a sibling or nested `projects/...` workspace,
+and never use a bundled Skill or `local/` checkout as the working directory. Write or copy only
+the files required by the selected workflow into the current workspace. Compile, select main,
+render, and export through the `tylina_*` MCP tools so every result uses the live Tylina workspace
+and canonical source.
+
+SeaSlides command-line helpers are packaged under `${SKILL_DIR}/scripts`. Use one only
+when it materially helps source ingestion, asset preparation, optional PPTX delivery, or a
+supplemental audit. Before the first invocation, read `scripts/TYLINA.md` and call
+`tylina_tool_runtime`. Always prefer the returned global `uv`; when Tylina reports `installing`,
+continue with native MCP tools and retry later. Never install `uv` yourself or modify shell state.
+
 ## Modes
 
 ### Quick Mode
@@ -48,7 +63,8 @@ Create a usable deck without a separate design specification or the full SeaSlid
 For a new deck, select exactly one bundled theme from
 `${TYLINA_SKILLS_ROOT}/_shared/slides/themes`, then read only that theme's `theme.md` and
 `demo.typ`. Copy required theme files into the workspace, write a concise narrative, validate,
-and visually inspect every page. Do not load the SeaSlides executor references in this mode.
+and visually inspect every page. Follow `references/seaslides/workflows/quick-mode.md`; do not
+load the SeaSlides strategist or executor references in this mode.
 
 Honor a named, scaffolded, or existing theme without offering alternatives. Otherwise use the
 three tier indexes to shortlist at most five candidates by `best_for`, style, and tags, then
@@ -82,6 +98,8 @@ change the result. In unattended mode, make a documented choice and continue.
    workspace. Never import the bundled resource in the final document.
 5. Do not invent APIs or mix Touying versions. Bundled custom themes are pinned to their
    checked-in working imports; a third-party theme owns its documented version boundary.
+   For an uncertain Touying API, route through
+   `${TYLINA_SKILLS_ROOT}/_shared/touying/index.json` and read one focused official page.
 6. Preserve `#pause`, `#meanwhile`, repeat/later semantics, natural overflow groups, and
    per-slide speaker notes. Do not infer logical slides from physical page count alone.
 7. Validate, render, and visually inspect every page before claiming completion.
@@ -102,8 +120,10 @@ Read only the files required for the current phase. The SeaSlides reference snap
 | Visual review | `workflows/visual-review.md` and `references/visual-review.md` |
 | Confirmed defect ownership | `references/artifact-ownership.md` |
 
-Upstream references may mention SeaSlides Python scripts. Those scripts are not bundled and
-must not be invoked. Use Tylina workspace files and the real `tylina_*` tools instead.
+Upstream references may mention SeaSlides Python scripts. The Tylina-packaged snapshot is optional
+and follows `scripts/TYLINA.md`; never substitute an upstream project directory for the
+current workspace. Tylina MCP compilation, source mapping, render, main selection, and export
+remain authoritative even when a helper script also produces diagnostics or artifacts.
 
 ## Complex-Mode Workflow
 

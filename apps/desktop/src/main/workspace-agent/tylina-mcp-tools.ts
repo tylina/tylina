@@ -89,6 +89,17 @@ export interface TylinaMcpExportDocumentResult {
   paths: string[]
 }
 
+export interface TylinaMcpToolRuntimeResult {
+  workspaceRoot: string
+  skillsRoot: string | null
+  status: 'ready' | 'installing' | 'failed' | 'unavailable'
+  uvExecutable?: string
+  uvSource?: 'system' | 'managed'
+  environment: Record<string, string>
+  message?: string
+  retryable?: boolean
+}
+
 export interface TylinaMcpValidationResult {
   valid: boolean
   mainFile: string | null
@@ -232,6 +243,7 @@ export type TylinaMcpRenderOverviewResult =
 
 export interface TylinaMcpToolService {
   workspaceInfo(): Promise<TylinaMcpWorkspaceInfo>
+  toolRuntime(request?: { retry?: boolean }): Promise<TylinaMcpToolRuntimeResult>
   setMainFile(request: { file: string }): Promise<TylinaMcpSetMainFileResult>
   exportDocument(request: {
     format: TylinaMcpExportFormat
@@ -265,7 +277,8 @@ export function createTylinaMcpToolService({
   intelligence,
   loadTemplateCatalog,
   readSkillResource,
-  appControl
+  appControl,
+  skillsRootPath = null
 }: {
   rootPath: string
   mainFilePath: string | null
@@ -273,6 +286,7 @@ export function createTylinaMcpToolService({
   loadTemplateCatalog?: LoadTemplateCatalog
   readSkillResource?: ReadTylinaMcpSkillResource
   appControl?: TylinaMcpAppControlClient
+  skillsRootPath?: string | null
 }): TylinaMcpToolService {
   const cachedTemplateCatalog = createCachedTemplateCatalogLoader({
     ...(loadTemplateCatalog ? { loadCatalog: loadTemplateCatalog } : {})
@@ -305,6 +319,25 @@ export function createTylinaMcpToolService({
         mainFileAvailable: snapshot.workspace !== null,
         sourceFileCount: snapshot.sourceFileCount,
         resourceFileCount: snapshot.resourceFileCount
+      }
+    },
+
+    async toolRuntime({ retry = false } = {}) {
+      if (!appControl?.toolRuntime) {
+        return {
+          workspaceRoot: rootPath,
+          skillsRoot: skillsRootPath,
+          status: 'unavailable',
+          environment: {},
+          message: 'Tylina tool runtime is unavailable.',
+          retryable: false
+        }
+      }
+      const { kind: _, ...runtime } = await appControl.toolRuntime({ retry })
+      return {
+        workspaceRoot: rootPath,
+        skillsRoot: skillsRootPath,
+        ...runtime
       }
     },
 

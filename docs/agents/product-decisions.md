@@ -70,7 +70,12 @@ Lens target 优先修改 session-local source，Source target 修改当前 Monac
 Document target 才使用 provider-backed atomic source edit。Stale target 必须刷新或拒绝，不能回退到其它 surface 或猜 offset。
 每次插入后更新 resulting selection，支持连续插入。
 
-待决定:
+Runtime 子决策已经确定：接受可选 Python helpers，但只通过一个通用 runtime discovery surface。
+它优先复用全局 `uv`；缺失时由 Tylina 后台限时安装私有副本，
+不修改 shell profile 或 PATH，也不阻塞普通 Agent 与编辑能力。
+SeaSlides helper 必须使用当前 Tylina workspace，不能新建第二个 project root。
+
+仍待决定:
 
 - 是否同时支持最近使用与收藏；
 - 是否增加 command palette 入口。
@@ -466,7 +471,6 @@ Editable 路线需要真实 Touying/CJK/math/table/code/image fixture 的视觉 
 待决定:
 
 - 是否同时提供两种 PPTX；
-- 是否接受 Python/额外 CLI runtime，还是要求后续重写为 Tylina sidecar 能直接分发的实现；
 - Editable PPTX 达到什么 fixture 通过率后才移除 Experimental 标记。
 
 参考:

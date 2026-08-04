@@ -27,6 +27,7 @@ import {
 
 export const TYLINA_MCP_TOOLS = {
   workspaceInfo: 'tylina_workspace_info',
+  toolRuntime: 'tylina_tool_runtime',
   setMainFile: 'tylina_set_main_file',
   exportDocument: 'tylina_export_document',
   listTemplates: 'tylina_list_templates',
@@ -62,6 +63,25 @@ export function createTylinaMcpServer({
     'Inspect the current Tylina workspace and main document.',
     () => tools.workspaceInfo()
   )
+  server.registerTool(TYLINA_MCP_TOOLS.toolRuntime, {
+    description:
+      'Get Tylina\'s reusable uv command-line runtime for packaged Skill scripts. ' +
+      'A working global uv is always preferred. If none exists, Tylina starts a bounded ' +
+      'background installation and returns immediately. Use the returned absolute path ' +
+      'and environment; do not install uv yourself.',
+    inputSchema: z.object({
+      retry: z.boolean()
+        .default(false)
+        .describe('Retry a previous failed background installation.')
+    }),
+    annotations: mutationAnnotations(
+      'Resolve or prepare Tylina\'s shared command-line tool runtime.',
+      false,
+      true
+    )
+  }, async ({ retry }) => createStructuredResult(
+    await tools.toolRuntime({ retry })
+  ))
   server.registerTool(TYLINA_MCP_TOOLS.setMainFile, {
     description:
       'Compile a workspace-relative .typ file, then make it the current Tylina main file ' +
@@ -397,12 +417,16 @@ function readOnlyAnnotations(title: string, openWorldHint = false) {
   }
 }
 
-function mutationAnnotations(title: string, destructiveHint: boolean) {
+function mutationAnnotations(
+  title: string,
+  destructiveHint: boolean,
+  openWorldHint = false
+) {
   return {
     title,
     readOnlyHint: false,
     destructiveHint,
     idempotentHint: true,
-    openWorldHint: false
+    openWorldHint
   }
 }

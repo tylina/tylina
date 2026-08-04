@@ -22,10 +22,15 @@ Compose this Skill with Typst Authoring.
 3. Use `table.header` for semantic headers. Use `table.cell(colspan:)` and
    `table.cell(rowspan:)` for spans, and keep cell order consistent with the declared columns.
 4. Wrap a table in `figure` when it needs a caption, label, or document reference.
-5. Reuse custom table wrappers ending in `-table` or `.table` when the workspace owns their
-   style. Read the actual definition or provider-resolved call before editing its cells.
-6. Validate and visually inspect width, wrapping, alignment, spans, repeated headers,
+5. Reuse a custom table wrapper only when the real provider confirms its compiled table structure
+   and exact source mapping. Never infer table semantics from a function-name suffix.
+6. Preserve each cell's real markup, script, or math mode. Do not stringify script expressions,
+   duplicate quotes, or expose `table.cell(...)` wrappers as reader-visible cell text.
+7. Respect the owning syntax context: use `#table(...)` in markup and `table(...)` inside a
+   function argument list or other code context. Never insert `#` mechanically.
+8. Validate and visually inspect width, wrapping, alignment, spans, repeated headers,
    captions, and page breaks.
 
-Read a package recipe under `${TYLINA_SKILLS_ROOT}/_shared/packages` only when native `table`
-cannot express the requested input or the workspace already uses that package.
+Read `${TYLINA_SKILLS_ROOT}/_shared/typst/tables.md` before a structural edit. Read a package recipe
+under `${TYLINA_SKILLS_ROOT}/_shared/packages` only when native `table` cannot express the requested
+input or the workspace already uses that package.

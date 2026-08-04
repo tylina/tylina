@@ -116,4 +116,19 @@ describe('workspace Agent bundled Skill resources', () => {
       expect(entrypoint.mode.trim(), entrypoint.id).not.toBe('')
     }
   })
+
+  test('packages a clean, revision-pinned SeaSlides helper snapshot', async () => {
+    const scriptRootPath = `${skillsRootPath}/typst-slides/scripts`
+    const entries = await readdir(scriptRootPath, { recursive: true })
+    expect(entries.some((entry) =>
+      entry.split('/').includes('__pycache__') || entry.endsWith('.pyc')
+    )).toBe(false)
+    expect(JSON.parse(await readFile(`${scriptRootPath}/UPSTREAM.json`, 'utf8')))
+      .toMatchObject({
+        repository: 'https://github.com/touying-typ/seaslides',
+        revision: '56bc9fb36b8af42af04211aa994f2fbbc34b6df9'
+      })
+    expect(await readFile(`${scriptRootPath}/TYLINA.md`, 'utf8'))
+      .toContain('Never run `project_manager.py init` in Tylina.')
+  })
 })

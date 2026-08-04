@@ -36,8 +36,18 @@ describe('Tylina MCP app control', () => {
         paths: ['slides.pdf']
       }
     })
+    const toolRuntime = {
+      request: vi.fn(async () => ({
+        status: 'ready' as const,
+        uvExecutable: '/usr/local/bin/uv',
+        uvSource: 'system' as const,
+        environment: { UV_CACHE_DIR: '/runtime/cache' }
+      })),
+      dispose: vi.fn()
+    }
     const server = createTylinaMcpAppControlServer({
-      rendererControl: { request, dispose: vi.fn() }
+      rendererControl: { request, dispose: vi.fn() },
+      toolRuntime
     })
 
     try {
@@ -68,6 +78,13 @@ describe('Tylina MCP app control', () => {
         format: 'pdf',
         paths: ['slides.pdf']
       })
+      await expect(client.toolRuntime()).resolves.toEqual({
+        kind: 'tool-runtime',
+        status: 'ready',
+        uvExecutable: '/usr/local/bin/uv',
+        uvSource: 'system',
+        environment: { UV_CACHE_DIR: '/runtime/cache' }
+      })
       expect(request).toHaveBeenNthCalledWith(1, expect.objectContaining({
         kind: 'get-current-main-file',
         workspaceIdentityPath: '/drafts/control-test'
@@ -80,6 +97,7 @@ describe('Tylina MCP app control', () => {
         kind: 'export-document',
         destinationPath: join(canonicalRootPath, 'slides.pdf')
       }))
+      expect(toolRuntime.request).toHaveBeenCalledWith({ retry: false })
     } finally {
       await server.dispose()
     }

@@ -16,6 +16,10 @@ import {
 import type {
   TylinaMcpRendererControl
 } from './tylina-mcp-renderer-control'
+import type {
+  TylinaToolRuntime,
+  TylinaToolRuntimeStatus
+} from './managed-tool-runtime'
 
 const CONTROL_PATH = '/v1/control'
 const MAX_CONTROL_BODY_BYTES = 16 * 1024
@@ -43,6 +47,18 @@ export type TylinaMcpAppControlRequest =
       overwrite: boolean
       ppi: number
     }
+  | {
+      kind: 'get-tool-runtime'
+      retry: boolean
+    }
+
+export type TylinaMcpToolRuntimeControlResult = TylinaToolRuntimeStatus & {
+  kind: 'tool-runtime'
+}
+
+type TylinaMcpAppControlResult =
+  | TylinaMcpRendererResult
+  | TylinaMcpToolRuntimeControlResult
 
 export interface TylinaMcpAppControlSession {
   endpoint: string
@@ -76,6 +92,7 @@ export interface TylinaMcpAppControlClient {
     TylinaMcpRendererResult,
     { kind: 'export-document' }
   >>
+  toolRuntime(request?: { retry?: boolean }): Promise<TylinaMcpToolRuntimeControlResult>
 }
 
 interface ControlSessionRecord {
@@ -87,9 +104,11 @@ interface ControlSessionRecord {
 
 export function createTylinaMcpAppControlServer({
   rendererControl,
+  toolRuntime,
   now = () => Date.now()
 }: {
   rendererControl: TylinaMcpRendererControl
+  toolRuntime?: TylinaToolRuntime
   now?: () => number
 }): TylinaMcpAppControlServer {
   const sessions = new Map<string, ControlSessionRecord>()
@@ -168,7 +187,8 @@ export function createTylinaMcpAppControlServer({
       return
     }
     try {
-      const result = controlRequest.kind === 'get-current-main-file'
+      const result = controlRequest.kind === 'get-current-main-file' ||
+        controlRequest.kind === 'get-tool-runtime'
         ? await executeControlRequest(session, controlRequest)
         : await executeSessionMutation(
             session,
@@ -195,8 +215,19 @@ export function createTylinaMcpAppControlServer({
   async function executeControlRequest(
     session: ControlSessionRecord,
     request: TylinaMcpAppControlRequest
-  ): Promise<TylinaMcpRendererResult> {
+  ): Promise<TylinaMcpAppControlResult> {
     const { rootPath, workspaceIdentityPath } = session
+    if (request.kind === 'get-tool-runtime') {
+      const status = toolRuntime
+        ? await toolRuntime.request({ retry: request.retry })
+        : {
+            status: 'unavailable' as const,
+            environment: {},
+            message: 'Tylina tool runtime is unavailable.',
+            retryable: false as const
+          }
+      return { kind: 'tool-runtime', ...status }
+    }
     const requestBase = {
       requestId: randomUUID(),
       workspaceIdentityPath
@@ -306,7 +337,7 @@ export function createTylinaMcpAppControlClient({
 }): TylinaMcpAppControlClient {
   const execute = async (
     request: TylinaMcpAppControlRequest
-  ): Promise<TylinaMcpRendererResult> => {
+  ): Promise<TylinaMcpAppControlResult> => {
     const controller = new AbortController()
     const timeout = setTimeout(() => controller.abort(), timeoutMs)
     try {
@@ -362,6 +393,13 @@ export function createTylinaMcpAppControlClient({
         throw new Error('Tylina MCP control returned the wrong result kind')
       }
       return result
+    },
+    async toolRuntime({ retry = false } = {}) {
+      const result = await execute({ kind: 'get-tool-runtime', retry })
+      if (result.kind !== 'tool-runtime') {
+        throw new Error('Tylina MCP control returned the wrong result kind')
+      }
+      return result
     }
   }
 }
@@ -371,6 +409,12 @@ function normalizeControlRequest(value: unknown): TylinaMcpAppControlRequest | n
   const candidate = value as Record<string, unknown>
   if (candidate.kind === 'get-current-main-file') {
     return { kind: 'get-current-main-file' }
+  }
+  if (
+    candidate.kind === 'get-tool-runtime' &&
+    typeof candidate.retry === 'boolean'
+  ) {
+    return { kind: 'get-tool-runtime', retry: candidate.retry }
   }
   const mainFile = candidate.mainFile
   if (
@@ -540,7 +584,9 @@ function readBearerToken(request: IncomingMessage): string | null {
   return token.length > 0 && token.length <= 256 ? token : null
 }
 
-function requireControlResult(value: unknown): TylinaMcpRendererResult {
+function requireControlResult(value: unknown): TylinaMcpAppControlResult {
+  const toolRuntime = normalizeToolRuntimeResult(value)
+  if (toolRuntime) return toolRuntime
   const response = normalizeTylinaMcpRendererResponse({
     requestId: 'control-client',
     ok: true,
@@ -548,6 +594,74 @@ function requireControlResult(value: unknown): TylinaMcpRendererResult {
   })
   if (response?.ok && response.result) return response.result
   throw new Error('Tylina MCP control returned an invalid result')
+}
+
+function normalizeToolRuntimeResult(
+  value: unknown
+): TylinaMcpToolRuntimeControlResult | null {
+  if (!value || typeof value !== 'object') return null
+  const candidate = value as Record<string, unknown>
+  if (
+    candidate.kind !== 'tool-runtime' ||
+    typeof candidate.status !== 'string' ||
+    !candidate.environment ||
+    typeof candidate.environment !== 'object' ||
+    Array.isArray(candidate.environment) ||
+    Object.values(candidate.environment).some((item) => typeof item !== 'string')
+  ) return null
+  const environment = candidate.environment as Record<string, string>
+  if (
+    candidate.status === 'ready' &&
+    typeof candidate.uvExecutable === 'string' &&
+    isAbsolute(candidate.uvExecutable) &&
+    (candidate.uvSource === 'system' || candidate.uvSource === 'managed')
+  ) {
+    return {
+      kind: 'tool-runtime',
+      status: 'ready',
+      uvExecutable: candidate.uvExecutable,
+      uvSource: candidate.uvSource,
+      environment
+    }
+  }
+  if (
+    candidate.status === 'installing' &&
+    typeof candidate.message === 'string'
+  ) {
+    return {
+      kind: 'tool-runtime',
+      status: 'installing',
+      environment,
+      message: candidate.message
+    }
+  }
+  if (
+    candidate.status === 'failed' &&
+    typeof candidate.message === 'string' &&
+    candidate.retryable === true
+  ) {
+    return {
+      kind: 'tool-runtime',
+      status: 'failed',
+      environment,
+      message: candidate.message,
+      retryable: true
+    }
+  }
+  if (
+    candidate.status === 'unavailable' &&
+    typeof candidate.message === 'string' &&
+    candidate.retryable === false
+  ) {
+    return {
+      kind: 'tool-runtime',
+      status: 'unavailable',
+      environment,
+      message: candidate.message,
+      retryable: false
+    }
+  }
+  return null
 }
 
 function isExportFormat(value: unknown): value is TylinaMcpExportFormat {

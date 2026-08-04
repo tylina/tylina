@@ -21,6 +21,9 @@ MCP 不直接修改 Typst source，也不建立第二份 workspace state。
 
 - `tylina_workspace_info`：返回 workspace root、live main file、main 是否可用，
   以及 source/resource 文件数量。
+- `tylina_tool_runtime`：优先返回可执行的全局 `uv` 绝对路径；全局不可用时，
+  立即返回后台安装状态，不阻塞当前 Agent 工作。结果同时提供 Tylina-managed cache、
+  Python 与 tool directory 环境变量。失败后只有显式 `retry: true` 才会重试。
 - `tylina_set_main_file`：接收 canonical workspace-relative `.typ` 路径；
   先用真实 Typst/Tinymist 编译候选文档，成功后才请求当前 Tylina 窗口切换 main。
   返回 previous main 与确认后的 current main。
@@ -72,6 +75,12 @@ destination 越界或已有输出未授权覆盖时，工具必须失败，
 `tylina_set_main_file` 不写 source；其 mutation annotation 是 non-destructive。
 `tylina_export_document` 会写 workspace output，annotation 标记为 destructive，
 使 Agent permission surface 可以在调用前表达文件写入风险。
+
+`tylina_tool_runtime` 是唯一的可选命令行 runtime discovery surface，
+不为每个 packaged Python script 注册独立 MCP tool。
+Agent 必须直接使用返回的 `uvExecutable` 与 `environment`；
+不得再次自行安装 `uv` 或修改 shell profile。
+`installing` 和 `failed` 都不影响普通 Typst 编辑、编译、验证与导出。
 
 ## 推荐工作流
 

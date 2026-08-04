@@ -12,6 +12,38 @@ import {
 } from '../../../src/main/workspace-agent/tylina-mcp-tools'
 
 describe('Tylina MCP tools', () => {
+  test('returns one reusable tool runtime bound to the active workspace', async () => {
+    const toolRuntime = vi.fn(async () => ({
+      kind: 'tool-runtime' as const,
+      status: 'ready' as const,
+      uvExecutable: '/usr/local/bin/uv',
+      uvSource: 'system' as const,
+      environment: { UV_CACHE_DIR: '/runtime/cache' }
+    }))
+    const service = createTylinaMcpToolService({
+      rootPath: '/workspace',
+      mainFilePath: null,
+      skillsRootPath: '/skills',
+      intelligence: {} as DocumentIntelligenceService,
+      appControl: {
+        getCurrentMainFile: vi.fn(),
+        setMainFile: vi.fn(),
+        exportDocument: vi.fn(),
+        toolRuntime
+      }
+    })
+
+    await expect(service.toolRuntime()).resolves.toEqual({
+      workspaceRoot: '/workspace',
+      skillsRoot: '/skills',
+      status: 'ready',
+      uvExecutable: '/usr/local/bin/uv',
+      uvSource: 'system',
+      environment: { UV_CACHE_DIR: '/runtime/cache' }
+    })
+    expect(toolRuntime).toHaveBeenCalledWith({ retry: false })
+  })
+
   test('lists cached official templates without reading the workspace', async () => {
     const loadTemplateCatalog = vi.fn(async () => [{
       source: 'typst-universe' as const,
@@ -75,7 +107,8 @@ describe('Tylina MCP tools', () => {
         mainFile: 'slides.typ'
       })),
       setMainFile: vi.fn(),
-      exportDocument: vi.fn()
+      exportDocument: vi.fn(),
+      toolRuntime: vi.fn()
     }
     const service = createTylinaMcpToolService({
       rootPath,
@@ -135,7 +168,8 @@ describe('Tylina MCP tools', () => {
           mainFile: 'main.typ'
         })),
         setMainFile,
-        exportDocument: vi.fn()
+        exportDocument: vi.fn(),
+        toolRuntime: vi.fn()
       }
     })
 
@@ -177,7 +211,8 @@ describe('Tylina MCP tools', () => {
           mainFile: 'slides.typ'
         })),
         setMainFile: vi.fn(),
-        exportDocument
+        exportDocument,
+        toolRuntime: vi.fn()
       }
     })
 
