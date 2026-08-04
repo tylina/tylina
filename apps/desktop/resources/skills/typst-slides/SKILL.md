@@ -99,7 +99,7 @@ change the result. In unattended mode, make a documented choice and continue.
 5. Do not invent APIs or mix Touying versions. Bundled custom themes are pinned to their
    checked-in working imports; a third-party theme owns its documented version boundary.
    For an uncertain Touying API, route through
-   `${TYLINA_SKILLS_ROOT}/_shared/touying/index.json` and read one focused official page.
+   `${TYLINA_SKILLS_ROOT}/_shared/docs/touying/index.json` and read one focused official page.
 6. Preserve `#pause`, `#meanwhile`, repeat/later semantics, natural overflow groups, and
    per-slide speaker notes. Do not infer logical slides from physical page count alone.
 7. Validate, render, and visually inspect every page before claiming completion.

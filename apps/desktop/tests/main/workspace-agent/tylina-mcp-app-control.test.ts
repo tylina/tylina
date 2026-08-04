@@ -47,7 +47,25 @@ describe('Tylina MCP app control', () => {
     }
     const server = createTylinaMcpAppControlServer({
       rendererControl: { request, dispose: vi.fn() },
-      toolRuntime
+      toolRuntime,
+      templates: {
+        listTemplates: vi.fn(async () => ({
+          available: true as const,
+          source: 'tylina-template-registry' as const,
+          sourceUrl: 'https://packages.typst.org/preview/index.json' as const,
+          catalogCount: 1,
+          matchedCount: 1,
+          offset: 0,
+          limit: 20,
+          returnedCount: 1,
+          templates: []
+        })),
+        inspectTemplate: vi.fn(async ({ spec }) => ({
+          available: false as const,
+          spec,
+          error: 'fixture'
+        }))
+      }
     })
 
     try {
@@ -84,6 +102,19 @@ describe('Tylina MCP app control', () => {
         uvExecutable: '/usr/local/bin/uv',
         uvSource: 'system',
         environment: { UV_CACHE_DIR: '/runtime/cache' }
+      })
+      await expect(client.listTemplates({ offset: 0, limit: 20 }))
+        .resolves.toMatchObject({
+          available: true,
+          source: 'tylina-template-registry'
+        })
+      await expect(client.inspectTemplate({
+        spec: '@preview/example:1.0.0',
+        include: ['entrypoint']
+      })).resolves.toEqual({
+        available: false,
+        spec: '@preview/example:1.0.0',
+        error: 'fixture'
       })
       expect(request).toHaveBeenNthCalledWith(1, expect.objectContaining({
         kind: 'get-current-main-file',

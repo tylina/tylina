@@ -24,6 +24,9 @@ import {
   MAX_MCP_TEMPLATE_LIMIT,
   MAX_MCP_TEMPLATE_QUERY_LENGTH
 } from './tylina-mcp-templates'
+import {
+  TEMPLATE_INSPECTION_SECTIONS
+} from '../template-gallery/registry'
 
 export const TYLINA_MCP_TOOLS = {
   workspaceInfo: 'tylina_workspace_info',
@@ -31,6 +34,7 @@ export const TYLINA_MCP_TOOLS = {
   setMainFile: 'tylina_set_main_file',
   exportDocument: 'tylina_export_document',
   listTemplates: 'tylina_list_templates',
+  inspectTemplate: 'tylina_inspect_template',
   readSkillResource: 'tylina_read_skill_resource',
   validateDocument: 'tylina_validate_document',
   documentOutline: 'tylina_document_outline',
@@ -129,8 +133,9 @@ export function createTylinaMcpServer({
   ))
   server.registerTool(TYLINA_MCP_TOOLS.listTemplates, {
     description:
-      'List a bounded page of current template packages from the official Typst Universe ' +
-      'preview index. This is the authoritative first discovery step when the user asks ' +
+      'List a bounded page of current templates from Tylina\'s shared Template Registry, ' +
+      'including official Typst Universe packages and bundled Tylina slide themes. ' +
+      'This is the authoritative first discovery step when the user asks ' +
       'to find, choose, or use a template; use it before Web search or a package CLI. ' +
       'Optional filters inspect package metadata only.',
     inputSchema: z.object({
@@ -159,7 +164,7 @@ export function createTylinaMcpServer({
         .describe('Maximum template records to return.')
     }),
     annotations: readOnlyAnnotations(
-      'List official Typst Universe templates without modifying the workspace.',
+      'List current Tylina templates without modifying the workspace.',
       true
     )
   }, async ({ query, category, discipline, offset, limit }) => {
@@ -175,13 +180,41 @@ export function createTylinaMcpServer({
         type: 'text' as const,
         text: JSON.stringify(result)
       }],
-      structuredContent: result
+      structuredContent: result,
+      ...(result.available ? {} : { isError: true })
     }
   })
+  server.registerTool(TYLINA_MCP_TOOLS.inspectTemplate, {
+    description:
+      'Inspect one exact template spec selected from `tylina_list_templates`. ' +
+      'Resolve the pinned package through Tylina/Tinymist, then return only the requested ' +
+      'README or theme guide, typst.toml, entrypoint source, bounded file inventory, and/or ' +
+      'preview image. Use this before choosing or applying a template; do not fetch repository ' +
+      'HEAD as a substitute for the selected version.',
+    inputSchema: z.object({
+      spec: z.string()
+        .trim()
+        .min(1)
+        .max(512)
+        .describe('Exact template spec returned by `tylina_list_templates`.'),
+      include: z.array(z.enum(TEMPLATE_INSPECTION_SECTIONS))
+        .min(1)
+        .max(TEMPLATE_INSPECTION_SECTIONS.length)
+        .default(['documentation', 'entrypoint'])
+        .describe('Exact resources to inspect; request thumbnail only when visual comparison helps.')
+    }),
+    annotations: readOnlyAnnotations(
+      'Inspect one exact Tylina template without modifying the workspace.',
+      true
+    )
+  }, async ({ spec, include }) => createTemplateInspectionResult(
+    await tools.inspectTemplate({ spec, include })
+  ))
   server.registerTool(TYLINA_MCP_TOOLS.readSkillResource, {
     description:
       'Read one bounded UTF-8 text resource from Tylina\'s packaged Skills catalog. ' +
-      'Use portable resource paths supplied by the selected bundled Skill.',
+      'Use portable resource paths supplied by the selected bundled Skill. Packaged Typst ' +
+      'and Touying documentation collections are discoverable from `_shared/docs/index.json`.',
     inputSchema: z.object({
       path: z.string()
         .min(1)
@@ -323,6 +356,7 @@ export function createTylinaMcpSessionInstructions(
     [
       'For an explicit template request without an existing selected scaffold, call',
       '`tylina_list_templates` before Web search, a package CLI, or hand-written styling.',
+      'Inspect shortlisted exact specs with `tylina_inspect_template` before choosing one.',
       'After changing Typst source, do not finish until `tylina_validate_document` reports',
       '`valid: true` for the current source; structured compile failures are blocking.'
     ].join(' '),
@@ -418,6 +452,46 @@ function createRenderedPageResult(result: TylinaMcpRenderPageResult) {
     ],
     structuredContent: metadata
   }
+}
+
+function createTemplateInspectionResult(
+  result: Awaited<ReturnType<TylinaMcpToolService['inspectTemplate']>>
+) {
+  if (!result.available) {
+    return {
+      content: [{
+        type: 'text' as const,
+        text: JSON.stringify(result)
+      }],
+      structuredContent: result,
+      isError: true
+    }
+  }
+  const thumbnail = result.thumbnail
+  const metadata = thumbnail
+    ? { ...result, thumbnail: withoutBase64(thumbnail) }
+    : result
+  return {
+    content: [
+      {
+        type: 'text' as const,
+        text: JSON.stringify(metadata)
+      },
+      ...(thumbnail
+        ? [{
+            type: 'image' as const,
+            data: thumbnail.base64,
+            mimeType: thumbnail.mimeType
+          }]
+        : [])
+    ],
+    structuredContent: metadata
+  }
+}
+
+function withoutBase64<T extends { base64: string }>(value: T): Omit<T, 'base64'> {
+  const { base64: _, ...metadata } = value
+  return metadata
 }
 
 function isInvalidToolResult(result: object): boolean {

@@ -4,6 +4,9 @@ import { join, posix } from 'node:path'
 import type { TemplateCatalogPackage } from '../../shared/template-gallery'
 import { copyTemplateDirectory, isPathContained } from './directory-scaffold'
 import type { InitializeTemplatePackage } from './service'
+import type {
+  ResolveTemplatePackage
+} from './package-scaffold'
 import {
   asArray,
   asString,
@@ -100,7 +103,31 @@ export function createBundledSlideThemeInitializer({
   skillsRootPath: string
   loadCatalog: LoadBundledSlideThemeCatalog
 }): InitializeTemplatePackage {
+  const resolveTemplate = createBundledSlideThemeResolver({
+    skillsRootPath,
+    loadCatalog
+  })
   return async (template, targetDirPath) => {
+    const resolved = await resolveTemplate(template)
+    return copyTemplateDirectory({
+      sourceRootPath: resolved.packageRootPath,
+      sourceDirPath: resolved.templateRootPath,
+      targetDirPath,
+      entryPath: resolved.entryPath
+    })
+  }
+}
+
+export function createBundledSlideThemeResolver({
+  skillsRootPath,
+  loadCatalog,
+  previewRootPath
+}: {
+  skillsRootPath: string
+  loadCatalog: LoadBundledSlideThemeCatalog
+  previewRootPath?: string
+}): ResolveTemplatePackage {
+  return async (template) => {
     const trustedTemplate = (await loadCatalog()).find((candidate) =>
       candidate.source === 'tylina-slides' && candidate.spec === template.spec
     )
@@ -108,14 +135,30 @@ export function createBundledSlideThemeInitializer({
       throw new Error(`Unknown bundled slide theme: ${template.spec}`)
     }
 
-    const themesRootPath = join(skillsRootPath, '_shared', 'slides', 'themes')
+    const themesRootPath = await realpath(
+      join(skillsRootPath, '_shared', 'slides', 'themes')
+    )
     const relativeSegments = trustedTemplate.template.path.split(posix.sep)
-    return copyTemplateDirectory({
-      sourceRootPath: themesRootPath,
-      sourceDirPath: join(themesRootPath, ...relativeSegments),
-      targetDirPath,
-      entryPath: trustedTemplate.template.entrypoint
-    })
+    const templateRootPath = await resolveTrustedDirectory(
+      themesRootPath,
+      join(themesRootPath, ...relativeSegments),
+      'Bundled slide theme'
+    )
+    const tier = trustedTemplate.categories.find((category) =>
+      category === 'canvas' || category === 'plain' || category === 'rich'
+    )
+    const slug = trustedTemplate.template.path.split(posix.sep).at(-1)
+    const thumbnailPath = previewRootPath && tier && slug
+      ? join(previewRootPath, tier, `${slug}.png`)
+      : null
+    return {
+      packageRootPath: templateRootPath,
+      templateRootPath,
+      entryPath: trustedTemplate.template.entrypoint,
+      ...(thumbnailPath && await isRegularFile(thumbnailPath)
+        ? { thumbnailPath }
+        : {})
+    }
   }
 }
 

@@ -1,6 +1,7 @@
 import {
   mkdtemp,
   readFile,
+  realpath,
   symlink,
   writeFile
 } from 'node:fs/promises'
@@ -11,6 +12,7 @@ import { describe, expect, test, vi } from 'vitest'
 
 import {
   createTinymistTemplatePackageInitializer,
+  createTinymistTemplatePackageResolver,
   normalizePortableRelativePath
 } from '../../../src/main/template-gallery/package-scaffold'
 import type { TemplateCatalogPackage } from '../../../src/shared/template-gallery'
@@ -82,6 +84,32 @@ describe('Tinymist template package scaffold', () => {
       'tinymist.doInitTemplate',
       expect.anything()
     )
+  })
+
+  test('exposes the exact package and template roots for read-only inspection', async () => {
+    const tempPath = await mkdtemp(join(tmpdir(), 'tylina-template-resolve-'))
+    const packageRoot = join(tempPath, 'packages')
+    const packagePath = join(
+      packageRoot,
+      'preview',
+      'example-slides',
+      '1.2.0'
+    )
+    const templatePath = join(packagePath, 'template')
+    await writeFixtureFile(join(templatePath, 'slides', 'main.typ'), '= Slides\n')
+    const executeTinymistCommand = vi.fn(async (command: string) =>
+      command === 'tinymist.getResources' ? [packageRoot] : '= Slides\n'
+    )
+
+    const resolveTemplate = createTinymistTemplatePackageResolver({
+      executeTinymistCommand
+    })
+
+    await expect(resolveTemplate(templatePackage)).resolves.toEqual({
+      packageRootPath: await realpath(packagePath),
+      templateRootPath: await realpath(templatePath),
+      entryPath: 'slides/main.typ'
+    })
   })
 
   test('rejects portable template paths that escape or use host separators', () => {

@@ -31,6 +31,6 @@ Compose this Skill with Typst Authoring.
 8. Validate and visually inspect width, wrapping, alignment, spans, repeated headers,
    captions, and page breaks.
 
-Read `${TYLINA_SKILLS_ROOT}/_shared/typst/tables.md` before a structural edit. Read a package recipe
-under `${TYLINA_SKILLS_ROOT}/_shared/packages` only when native `table` cannot express the requested
-input or the workspace already uses that package.
+Read `${TYLINA_SKILLS_ROOT}/_shared/docs/typst/tables.md` before a structural edit. Read a package
+recipe under `${TYLINA_SKILLS_ROOT}/_shared/packages` only when native `table` cannot express the
+requested input or the workspace already uses that package.

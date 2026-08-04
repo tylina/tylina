@@ -1152,6 +1152,13 @@ rename/move 通过 path remap 保留 selection/history identity，不能把 muta
 
 Template Gallery 同时提供真实 Typst Universe package 与随应用安装的 Tylina Slides 主题。
 
+Gallery 与 Agent 共用 main process Template Registry。
+Registry 合并官方 Universe catalog 与内置主题，并拥有唯一的五分钟 catalog snapshot；
+list、过滤和分页只读取 metadata，不解析每个 package。
+Agent inspect 精确 catalog `spec` 时，Registry 才通过对应 resolver 获取 package root，
+并按请求读取 README 或 `theme.md`、manifest、entrypoint、bounded file inventory 或 thumbnail。
+Repository 和 thumbnail link 只是 provenance，不是 versioned source contract。
+
 - `[template].path` 决定复制的完整模板目录；
 - `[template].entrypoint` 只决定初始 active/main file；
 - Tinymist 负责解析和下载 package，并公开原生 package roots；
@@ -1167,6 +1174,11 @@ Template Gallery 同时提供真实 Typst Universe package 与随应用安装的
 Catalog 忽略缺少 `demo.typ`、`template.typ` 或 `theme.md` 的不完整条目；初始化时 main 按
 catalog spec 重新取得可信目录，不能使用 renderer 回传的 path。
 Universe 与内置主题复用同一套受限目录复制器和空目标检查；远端 catalog 失败时，内置主题仍可离线使用。
+
+Template inspection 与 initialization 共用 resolver，但职责不同：
+inspection 只读 exact-version package cache 或 packaged resource，不能写 workspace；
+initialization 仍通过 Gallery 或未来显式 WorkspaceEdit/History transaction 写 canonical source。
+不能从 MCP main process 直接覆盖当前 renderer 中可能尚未保存的 source。
 
 内置主题缩略图由真实 Typst 以固定 creation timestamp 预生成首个 physical page，作为 renderer
 静态资源随应用发布。Renderer 只传递轻量 catalog metadata，并以 `loading="lazy"` 按需解码本地 PNG；

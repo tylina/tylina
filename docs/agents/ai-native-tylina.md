@@ -462,9 +462,12 @@ Tylina MCP 的第一阶段提供：
   每项包含真实 `ast::Heading` level、title 与一基 source location。
 - 按 workspace-relative `.typ` 路径与可选 kind filter 返回最多 256 个 provider-backed structural target，
   每项包含 kind、有界 source preview 与一基 exact location。
-- 从官方 Typst Universe preview index 返回最新 template package metadata；
-  支持有界 query、category、discipline、offset 和 limit，
+- 从主进程共享 Template Registry 返回最新 Typst Universe template package
+  与内置 Tylina Slides 主题 metadata；支持有界 query、category、discipline、offset 和 limit，
   单次最多返回 50 项，并显式标记上游不可用或单项 metadata 截断。
+- 对列表返回的 exact `spec` 渐进 inspect README 或 `theme.md`、manifest、entry source、
+  bounded file inventory 与 thumbnail；文本返回 byte count、SHA-256 和截断状态，
+  图片使用 MCP image content。
 - 按 portable relative path 读取一个受信 packaged Skill UTF-8 text resource；
   单文件最多 128 KiB，并返回 media type、byte count 与 SHA-256。
 - 通过一个 `tylina_tool_runtime` 返回可复用的 `uv` 绝对路径与隔离环境；
@@ -488,14 +491,19 @@ Outline 只声明 `main-file` scope，并用 main file SHA-256 绑定持久化 s
 Semantic targets 只声明 `source-file` scope，并同时返回 main/source file SHA-256；
 路径必须由标准 path library 收敛到 scanner 已确认的 workspace `.typ` 文件，
 preview 是不可信文档内容，不能作为 provider identity 或修改授权。
-Templates 工具不维护 Tylina 私有静态目录；
-它与 Template Gallery 共享官方 package index loader，
-在 MCP 进程中缓存五分钟 catalog snapshot，避免分页重复联网或跨页漂移。
-Package metadata 和网络错误都视为不可信输入；
-结果必须有界，且该工具的 MCP annotation 必须声明 `openWorldHint`。
+Templates 工具不维护 Tylina 私有静态目录，也不在 MCP 子进程维护第二份 catalog cache。
+Template Gallery 与 Agent 共用主进程 Template Registry 的五分钟 snapshot，
+避免分页、Gallery 与 Agent 各自联网或跨页漂移。
+List 只读 metadata，不逐项下载 package；inspect 精确 `spec` 时才由 Tinymist
+解析 exact-version package root，并按 include 集合读取所需资源。
+Package metadata、文档、源码、图片和网络错误都视为不可信输入；
+结果必须有界，且两个工具的 MCP annotation 必须声明 `openWorldHint`。
+Links 只表达 provenance 或外部 fallback，不能用 repository HEAD 替代所选 package version。
 Skill resource 工具只接受 canonical relative path，使用标准 host path ownership 检查
 限制在 packaged Skills root；它不读取 workspace、package cache 或任意宿主路径，
-也不返回二进制主题资产。
+也不返回二进制主题资产。`_shared/docs/index.json` 是 Typst 与 Touying 文档镜像的
+稳定 discovery root；领域 Skill 跟随 collection index 读取一个 focused resource，
+不能把完整镜像注入 prompt。
 Tool runtime 不为每个 Python script 注册独立 MCP tool，也不把完整脚本目录注入 prompt。
 Agent 只在所选 Skill 需要脚本时调用它，随后直接执行返回的 `uvExecutable`，
 传入返回的 environment，并使用当前 workspace root 作为 cwd。

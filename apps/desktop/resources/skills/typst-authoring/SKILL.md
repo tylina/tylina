@@ -43,7 +43,7 @@ SVG, DOM, Monaco, overlays, and lenses are views or editing surfaces.
    new pattern.
 4. When syntax is uncertain, read `${SKILL_DIR}/references/syntax-patterns.md`. If an edit crosses
    markup, math, or code boundaries, also read
-   `${TYLINA_SKILLS_ROOT}/_shared/typst/language-modes.md`, then verify against the official Typst
+   `${TYLINA_SKILLS_ROOT}/_shared/docs/typst/language-modes.md`, then verify against the official Typst
    reference or an existing compile-verified workspace example.
 5. Apply the source edit through normal workspace files so Tylina History can review it.
 6. Validate and visually inspect in proportion to the change. Report any verification that
@@ -59,7 +59,8 @@ Classify the task before writing:
 
 1. **Truly blank draft**: the current draft contains no authored document or selected template
    scaffold. A whole-document creation task may start from scratch and use
-   `tylina_list_templates` when a template choice is relevant.
+   `tylina_list_templates` when a template choice is relevant. Inspect shortlisted exact specs
+   with `tylina_inspect_template` before selecting one.
 2. **Selected template scaffold**: files such as `demo.typ`, `theme.md`, a template entry point,
    or bundled assets prove that the user already selected a template. Read those files and
    preserve that theme. Do not run theme selection again. Create or use the intended authored
@@ -98,14 +99,21 @@ The catalog selects one mode; apply only that mode's task semantics:
 - Existing imports and templates always win over a bundled catalog or online recommendation.
 - When the user explicitly asks to find, choose, or use a template and no selected scaffold
   exists, call `tylina_list_templates` before Web search, `typst init`, or hand-written styling.
-  Treat its result as catalog metadata: do not claim a template was applied until the required
-  files exist in the current workspace and the selected main passes Tylina validation.
+  It is a shortlist, not template contents. Call `tylina_inspect_template` for only the exact
+  candidate specs needed to compare their versioned guide, manifest, entry source, files, or
+  preview. Request thumbnail only when visual comparison helps. Repository links are provenance,
+  not a substitute for the selected package version.
+- Inspection is read-only. Apply the chosen template through Tylina Template Gallery or normal
+  audited workspace file edits; do not write into the package cache. Do not claim a template was
+  applied until the required files exist in the current workspace and the selected main passes
+  Tylina validation.
 - Do not silently upgrade a version or edit the Typst package cache.
 - Treat bundled recipes under `${TYLINA_SKILLS_ROOT}/_shared` as pinned examples, not as
   permission to add every package they mention.
-- Use `${TYLINA_SKILLS_ROOT}/_shared/typst/index.json` to locate one narrow official Typst
-  reference. The packaged manual is query material, not required context; never load the whole
-  mirror for a targeted edit.
+- Packaged documentation is discoverable from
+  `${TYLINA_SKILLS_ROOT}/_shared/docs/index.json`. Follow its collection index to locate one
+  narrow official reference. The mirrors are query material, not required context; never load
+  an entire documentation collection for a targeted edit.
 - Copy only the files needed by the chosen recipe or theme into the workspace. Never make
   `local/`, the package cache, or the bundled Skills directory a workspace runtime dependency.
 

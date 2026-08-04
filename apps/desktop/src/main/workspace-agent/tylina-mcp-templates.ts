@@ -1,15 +1,19 @@
 import type { TemplateCatalogPackage } from '../../shared/template-gallery'
 import {
-  loadTypstPreviewTemplateCatalog,
   TYPST_PREVIEW_PACKAGE_INDEX_URL
 } from '../template-gallery/package-index'
+import type {
+  TemplateInspectionRequest,
+  TemplateInspectionResult,
+  TemplateInspectionSection,
+  TemplateInspectionText
+} from '../template-gallery/registry'
 
-export const TYLINA_MCP_TEMPLATE_SOURCE = 'typst-universe-preview' as const
+export const TYLINA_MCP_TEMPLATE_SOURCE = 'tylina-template-registry' as const
 export const DEFAULT_MCP_TEMPLATE_LIMIT = 20
 export const MAX_MCP_TEMPLATE_LIMIT = 50
 export const MAX_MCP_TEMPLATE_QUERY_LENGTH = 256
 export const MAX_MCP_TEMPLATE_FILTER_LENGTH = 128
-export const DEFAULT_MCP_TEMPLATE_CACHE_TTL_MS = 5 * 60 * 1_000
 
 const MAX_MCP_TEMPLATE_ERROR_LENGTH = 2_048
 const MAX_MCP_TEMPLATE_SPEC_LENGTH = 512
@@ -41,6 +45,7 @@ export interface TylinaMcpTemplateListRequest {
 }
 
 export interface TylinaMcpTemplateSummary {
+  source: TemplateCatalogPackage['source']
   spec: string
   namespace: string
   name: string
@@ -84,6 +89,45 @@ export interface TylinaMcpTemplateListFailure {
 export type TylinaMcpTemplateListResult =
   | TylinaMcpTemplateList
   | TylinaMcpTemplateListFailure
+
+export interface TylinaMcpTemplateInspectRequest {
+  spec: string
+  include: TemplateInspectionSection[]
+}
+
+export interface TylinaMcpTemplateInspection {
+  available: true
+  template: TylinaMcpTemplateSummary
+  documentation?: TemplateInspectionText | null
+  manifest?: TemplateInspectionText | null
+  entrypoint?: TemplateInspectionText
+  files?: {
+    paths: string[]
+    truncated: boolean
+  }
+  thumbnail?: {
+    path?: string
+    url?: string
+    mimeType: string
+    bytes: number
+    sha256: string
+    base64: string
+  } | null
+}
+
+export interface TylinaMcpTemplateInspectionFailure {
+  available: false
+  spec: string
+  error: string
+}
+
+export type TylinaMcpTemplateInspectionResult =
+  | TylinaMcpTemplateInspection
+  | TylinaMcpTemplateInspectionFailure
+
+export type InspectTemplate = (
+  request: TemplateInspectionRequest
+) => Promise<TemplateInspectionResult>
 
 export async function listTylinaMcpTemplates({
   loadCatalog,
@@ -137,43 +181,33 @@ export async function listTylinaMcpTemplates({
   }
 }
 
-export function createCachedTemplateCatalogLoader({
-  loadCatalog = loadTypstPreviewTemplateCatalog,
-  now = Date.now,
-  ttlMs = DEFAULT_MCP_TEMPLATE_CACHE_TTL_MS
+export async function inspectTylinaMcpTemplate({
+  inspectTemplate,
+  request
 }: {
-  loadCatalog?: LoadTemplateCatalog
-  now?: () => number
-  ttlMs?: number
-} = {}): LoadTemplateCatalog {
-  if (!Number.isFinite(ttlMs) || ttlMs < 0) {
-    throw new Error('Tylina MCP template cache TTL must be non-negative')
-  }
-  let cached: {
-    value: TemplateCatalogPackage[]
-    expiresAt: number
-  } | null = null
-  let pending: Promise<TemplateCatalogPackage[]> | null = null
-
-  return async () => {
-    const timestamp = now()
-    if (cached && timestamp < cached.expiresAt) {
-      return cached.value
+  inspectTemplate: InspectTemplate
+  request: TylinaMcpTemplateInspectRequest
+}): Promise<TylinaMcpTemplateInspectionResult> {
+  let result: TemplateInspectionResult
+  try {
+    result = await inspectTemplate(request)
+  } catch (error) {
+    return {
+      available: false,
+      spec: boundedText(request.spec, MAX_MCP_TEMPLATE_SPEC_LENGTH),
+      error: boundedText(formatError(error), MAX_MCP_TEMPLATE_ERROR_LENGTH)
     }
-    if (pending) return pending
-
-    pending = loadCatalog()
-      .then((value) => {
-        cached = {
-          value,
-          expiresAt: now() + ttlMs
-        }
-        return value
-      })
-      .finally(() => {
-        pending = null
-      })
-    return pending
+  }
+  if (!result.available) {
+    return {
+      available: false,
+      spec: boundedText(result.spec, MAX_MCP_TEMPLATE_SPEC_LENGTH),
+      error: boundedText(result.error, MAX_MCP_TEMPLATE_ERROR_LENGTH)
+    }
+  }
+  return {
+    ...result,
+    template: createTemplateSummary(result.template)
   }
 }
 
@@ -262,7 +296,7 @@ function matchesTemplate({
   ].some((value) => normalizeFilter(value).includes(query))
 }
 
-function createTemplateSummary(
+export function createTemplateSummary(
   template: TemplateCatalogPackage
 ): TylinaMcpTemplateSummary {
   const authors = boundedStrings(
@@ -334,6 +368,7 @@ function createTemplateSummary(
     values.thumbnailUrl !== template.thumbnailUrl
 
   return {
+    source: template.source,
     spec: values.spec,
     namespace: values.namespace,
     name: values.name,

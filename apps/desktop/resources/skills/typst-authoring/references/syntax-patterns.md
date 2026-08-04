@@ -51,7 +51,7 @@ the parser/compiler.
 
 Use `#(...)` when a compound code expression needs an explicit boundary inside markup, and use
 `#{...}` for multiple code statements. To return from code to markup, use `[content]`. For the
-complete boundary matrix, read `${TYLINA_SKILLS_ROOT}/_shared/typst/language-modes.md`.
+complete boundary matrix, read `${TYLINA_SKILLS_ROOT}/_shared/docs/typst/language-modes.md`.
 
 ## Tables
 
@@ -78,7 +78,7 @@ mode:
 )
 ```
 
-Read `${TYLINA_SKILLS_ROOT}/_shared/typst/tables.md` before changing cell modes, spans, or a
+Read `${TYLINA_SKILLS_ROOT}/_shared/docs/typst/tables.md` before changing cell modes, spans, or a
 provider-confirmed custom table.
 
 ## Labels, References, and Bibliography

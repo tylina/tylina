@@ -20,6 +20,19 @@ import type {
   TylinaToolRuntime,
   TylinaToolRuntimeStatus
 } from './managed-tool-runtime'
+import {
+  MAX_MCP_TEMPLATE_FILTER_LENGTH,
+  MAX_MCP_TEMPLATE_LIMIT,
+  MAX_MCP_TEMPLATE_QUERY_LENGTH,
+  type TylinaMcpTemplateInspectRequest,
+  type TylinaMcpTemplateInspectionResult,
+  type TylinaMcpTemplateListRequest,
+  type TylinaMcpTemplateListResult
+} from './tylina-mcp-templates'
+import {
+  TEMPLATE_INSPECTION_SECTIONS,
+  type TemplateInspectionSection
+} from '../template-gallery/registry'
 
 const CONTROL_PATH = '/v1/control'
 const MAX_CONTROL_BODY_BYTES = 16 * 1024
@@ -51,14 +64,28 @@ export type TylinaMcpAppControlRequest =
       kind: 'get-tool-runtime'
       retry: boolean
     }
+  | ({ kind: 'list-templates' } & TylinaMcpTemplateListRequest)
+  | ({ kind: 'inspect-template' } & TylinaMcpTemplateInspectRequest)
 
 export type TylinaMcpToolRuntimeControlResult = TylinaToolRuntimeStatus & {
   kind: 'tool-runtime'
 }
 
+export type TylinaMcpTemplateListControlResult = {
+  kind: 'list-templates'
+  result: TylinaMcpTemplateListResult
+}
+
+export type TylinaMcpTemplateInspectionControlResult = {
+  kind: 'inspect-template'
+  result: TylinaMcpTemplateInspectionResult
+}
+
 type TylinaMcpAppControlResult =
   | TylinaMcpRendererResult
   | TylinaMcpToolRuntimeControlResult
+  | TylinaMcpTemplateListControlResult
+  | TylinaMcpTemplateInspectionControlResult
 
 export interface TylinaMcpAppControlSession {
   endpoint: string
@@ -93,6 +120,21 @@ export interface TylinaMcpAppControlClient {
     { kind: 'export-document' }
   >>
   toolRuntime(request?: { retry?: boolean }): Promise<TylinaMcpToolRuntimeControlResult>
+  listTemplates(
+    request: TylinaMcpTemplateListRequest
+  ): Promise<TylinaMcpTemplateListResult>
+  inspectTemplate(
+    request: TylinaMcpTemplateInspectRequest
+  ): Promise<TylinaMcpTemplateInspectionResult>
+}
+
+export interface TylinaMcpTemplateControl {
+  listTemplates(
+    request: TylinaMcpTemplateListRequest
+  ): Promise<TylinaMcpTemplateListResult>
+  inspectTemplate(
+    request: TylinaMcpTemplateInspectRequest
+  ): Promise<TylinaMcpTemplateInspectionResult>
 }
 
 interface ControlSessionRecord {
@@ -105,10 +147,12 @@ interface ControlSessionRecord {
 export function createTylinaMcpAppControlServer({
   rendererControl,
   toolRuntime,
+  templates,
   now = () => Date.now()
 }: {
   rendererControl: TylinaMcpRendererControl
   toolRuntime?: TylinaToolRuntime
+  templates?: TylinaMcpTemplateControl
   now?: () => number
 }): TylinaMcpAppControlServer {
   const sessions = new Map<string, ControlSessionRecord>()
@@ -188,7 +232,9 @@ export function createTylinaMcpAppControlServer({
     }
     try {
       const result = controlRequest.kind === 'get-current-main-file' ||
-        controlRequest.kind === 'get-tool-runtime'
+        controlRequest.kind === 'get-tool-runtime' ||
+        controlRequest.kind === 'list-templates' ||
+        controlRequest.kind === 'inspect-template'
         ? await executeControlRequest(session, controlRequest)
         : await executeSessionMutation(
             session,
@@ -227,6 +273,20 @@ export function createTylinaMcpAppControlServer({
             retryable: false as const
           }
       return { kind: 'tool-runtime', ...status }
+    }
+    if (request.kind === 'list-templates') {
+      if (!templates) throw new Error('Tylina template registry is unavailable')
+      return {
+        kind: 'list-templates',
+        result: await templates.listTemplates(request)
+      }
+    }
+    if (request.kind === 'inspect-template') {
+      if (!templates) throw new Error('Tylina template registry is unavailable')
+      return {
+        kind: 'inspect-template',
+        result: await templates.inspectTemplate(request)
+      }
     }
     const requestBase = {
       requestId: randomUUID(),
@@ -400,6 +460,20 @@ export function createTylinaMcpAppControlClient({
         throw new Error('Tylina MCP control returned the wrong result kind')
       }
       return result
+    },
+    async listTemplates(request) {
+      const result = await execute({ kind: 'list-templates', ...request })
+      if (result.kind !== 'list-templates') {
+        throw new Error('Tylina MCP control returned the wrong result kind')
+      }
+      return result.result
+    },
+    async inspectTemplate(request) {
+      const result = await execute({ kind: 'inspect-template', ...request })
+      if (result.kind !== 'inspect-template') {
+        throw new Error('Tylina MCP control returned the wrong result kind')
+      }
+      return result.result
     }
   }
 }
@@ -415,6 +489,55 @@ function normalizeControlRequest(value: unknown): TylinaMcpAppControlRequest | n
     typeof candidate.retry === 'boolean'
   ) {
     return { kind: 'get-tool-runtime', retry: candidate.retry }
+  }
+  if (candidate.kind === 'list-templates') {
+    const query = normalizeOptionalText(
+      candidate.query,
+      MAX_MCP_TEMPLATE_QUERY_LENGTH
+    )
+    const category = normalizeOptionalText(
+      candidate.category,
+      MAX_MCP_TEMPLATE_FILTER_LENGTH
+    )
+    const discipline = normalizeOptionalText(
+      candidate.discipline,
+      MAX_MCP_TEMPLATE_FILTER_LENGTH
+    )
+    if (
+      query === undefined ||
+      category === undefined ||
+      discipline === undefined ||
+      !Number.isInteger(candidate.offset) ||
+      (candidate.offset as number) < 0 ||
+      !Number.isInteger(candidate.limit) ||
+      (candidate.limit as number) < 1 ||
+      (candidate.limit as number) > MAX_MCP_TEMPLATE_LIMIT
+    ) return null
+    return {
+      kind: 'list-templates',
+      ...(query === null ? {} : { query }),
+      ...(category === null ? {} : { category }),
+      ...(discipline === null ? {} : { discipline }),
+      offset: candidate.offset as number,
+      limit: candidate.limit as number
+    }
+  }
+  if (
+    candidate.kind === 'inspect-template' &&
+    typeof candidate.spec === 'string' &&
+    candidate.spec.length > 0 &&
+    candidate.spec.length <= 512 &&
+    Array.isArray(candidate.include) &&
+    candidate.include.length > 0 &&
+    candidate.include.length <= TEMPLATE_INSPECTION_SECTIONS.length &&
+    candidate.include.every(isTemplateInspectionSection) &&
+    new Set(candidate.include).size === candidate.include.length
+  ) {
+    return {
+      kind: 'inspect-template',
+      spec: candidate.spec,
+      include: candidate.include as TemplateInspectionSection[]
+    }
   }
   const mainFile = candidate.mainFile
   if (
@@ -585,6 +708,8 @@ function readBearerToken(request: IncomingMessage): string | null {
 }
 
 function requireControlResult(value: unknown): TylinaMcpAppControlResult {
+  const templateResult = normalizeTemplateControlResult(value)
+  if (templateResult) return templateResult
   const toolRuntime = normalizeToolRuntimeResult(value)
   if (toolRuntime) return toolRuntime
   const response = normalizeTylinaMcpRendererResponse({
@@ -594,6 +719,48 @@ function requireControlResult(value: unknown): TylinaMcpAppControlResult {
   })
   if (response?.ok && response.result) return response.result
   throw new Error('Tylina MCP control returned an invalid result')
+}
+
+function normalizeTemplateControlResult(
+  value: unknown
+): TylinaMcpTemplateListControlResult | TylinaMcpTemplateInspectionControlResult | null {
+  if (!value || typeof value !== 'object') return null
+  const candidate = value as Record<string, unknown>
+  if (
+    candidate.kind !== 'list-templates' &&
+    candidate.kind !== 'inspect-template'
+  ) return null
+  if (!candidate.result || typeof candidate.result !== 'object') return null
+  const result = candidate.result as Record<string, unknown>
+  if (typeof result.available !== 'boolean') return null
+  return candidate.kind === 'list-templates'
+    ? {
+        kind: 'list-templates',
+        result: candidate.result as TylinaMcpTemplateListResult
+      }
+    : {
+        kind: 'inspect-template',
+        result: candidate.result as TylinaMcpTemplateInspectionResult
+      }
+}
+
+function normalizeOptionalText(
+  value: unknown,
+  maximumLength: number
+): string | null | undefined {
+  if (value === undefined) return null
+  return typeof value === 'string' &&
+    value.trim().length > 0 &&
+    value.length <= maximumLength
+    ? value
+    : undefined
+}
+
+function isTemplateInspectionSection(
+  value: unknown
+): value is TemplateInspectionSection {
+  return typeof value === 'string' &&
+    TEMPLATE_INSPECTION_SECTIONS.some((section) => section === value)
 }
 
 function normalizeToolRuntimeResult(

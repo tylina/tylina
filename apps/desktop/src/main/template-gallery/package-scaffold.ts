@@ -23,30 +23,47 @@ import {
 
 export { normalizePortableRelativePath } from './directory-scaffold'
 
+export interface ResolvedTemplatePackage {
+  packageRootPath: string
+  templateRootPath: string
+  entryPath: string
+  thumbnailPath?: string
+}
+
+export type ResolveTemplatePackage = (
+  template: TemplateCatalogPackage
+) => Promise<ResolvedTemplatePackage>
+
 export function createTinymistTemplatePackageInitializer({
   executeTinymistCommand
 }: {
   executeTinymistCommand: ExecuteTinymistCommand
 }): InitializeTemplatePackage {
+  const resolveTemplate = createTinymistTemplatePackageResolver({
+    executeTinymistCommand
+  })
   return async (template, targetDirPath) => {
+    const resolved = await resolveTemplate(template)
+    return copyTemplateDirectory({
+      sourceRootPath: resolved.packageRootPath,
+      sourceDirPath: resolved.templateRootPath,
+      targetDirPath,
+      entryPath: resolved.entryPath
+    })
+  }
+}
+
+export function createTinymistTemplatePackageResolver({
+  executeTinymistCommand
+}: {
+  executeTinymistCommand: ExecuteTinymistCommand
+}): ResolveTemplatePackage {
+  return async (template) => {
     await executeTinymistCommand('tinymist.doGetTemplateEntry', [template.spec])
     const packageRoots = normalizePackageRoots(
       await executeTinymistCommand('tinymist.getResources', ['/dir/package'])
     )
-    const templateDirPath = await findTemplateDirectory({
-      template,
-      packageRoots
-    })
-    const entryPath = normalizePortableRelativePath(
-      template.template.entrypoint,
-      'Template entrypoint'
-    )
-    return copyTemplateDirectory({
-      sourceRootPath: templateDirPath,
-      sourceDirPath: templateDirPath,
-      targetDirPath,
-      entryPath
-    })
+    return findTemplateDirectory({ template, packageRoots })
   }
 }
 
@@ -56,7 +73,7 @@ async function findTemplateDirectory({
 }: {
   template: TemplateCatalogPackage
   packageRoots: string[]
-}): Promise<string> {
+}): Promise<ResolvedTemplatePackage> {
   const packageSegments = [
     normalizePackageSegment(template.namespace, 'namespace'),
     normalizePackageSegment(template.name, 'name'),
@@ -68,12 +85,21 @@ async function findTemplateDirectory({
     { allowRoot: true }
   )
   const templateSegments = templatePath === '.' ? [] : templatePath.split(posix.sep)
+  const entryPath = normalizePortableRelativePath(
+    template.template.entrypoint,
+    'Template entrypoint'
+  )
 
   for (const packageRoot of packageRoots) {
     const packageDirPath = join(packageRoot, ...packageSegments)
     const templateDirPath = join(packageDirPath, ...templateSegments)
-    if (await isContainedDirectory(packageDirPath, templateDirPath)) {
-      return templateDirPath
+    const resolved = await resolveContainedDirectory(packageDirPath, templateDirPath)
+    if (resolved) {
+      return {
+        packageRootPath: resolved.packageRootPath,
+        templateRootPath: resolved.templateRootPath,
+        entryPath
+      }
     }
   }
 
@@ -106,20 +132,31 @@ function normalizePackageSegment(value: string, label: string): string {
   return value
 }
 
-async function isContainedDirectory(
+async function resolveContainedDirectory(
   packageDirPath: string,
   templateDirPath: string
-): Promise<boolean> {
+): Promise<{
+  packageRootPath: string
+  templateRootPath: string
+} | null> {
   try {
-    const [packagePath, templatePath, templateMetadata] = await Promise.all([
+    const [packagePath, templatePath, packageMetadata, templateMetadata] = await Promise.all([
       realpath(packageDirPath),
       realpath(templateDirPath),
+      lstat(packageDirPath),
       lstat(templateDirPath)
     ])
-    return templateMetadata.isDirectory() &&
+    return packageMetadata.isDirectory() &&
+      !packageMetadata.isSymbolicLink() &&
+      templateMetadata.isDirectory() &&
       !templateMetadata.isSymbolicLink() &&
       isPathContained(packagePath, templatePath)
+      ? {
+          packageRootPath: packagePath,
+          templateRootPath: templatePath
+        }
+      : null
   } catch {
-    return false
+    return null
   }
 }

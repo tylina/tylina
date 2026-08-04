@@ -26,12 +26,20 @@ import {
   registerTemplateGalleryIpc
 } from './template-gallery/service'
 import { createTemplateTinymistCommandExecutor } from './template-gallery/tinymist-command'
-import { createTinymistTemplatePackageInitializer } from './template-gallery/package-scaffold'
+import {
+  createTinymistTemplatePackageInitializer,
+  createTinymistTemplatePackageResolver
+} from './template-gallery/package-scaffold'
 import {
   createBundledSlideThemeCatalogLoader,
   createBundledSlideThemeInitializer,
+  createBundledSlideThemeResolver,
   resolveBundledSlideThemePreviewRootPath
 } from './template-gallery/bundled-slides'
+import {
+  createTemplatePackageResolver,
+  createTemplateRegistry
+} from './template-gallery/registry'
 import { createApplicationMenuTemplate } from './application/menu'
 import { EDITOR_COMMAND_CHANNELS } from '../shared/editor-commands'
 import type {
@@ -133,6 +141,10 @@ import {
   createTylinaMcpAppControlServer
 } from './workspace-agent/tylina-mcp-app-control'
 import {
+  inspectTylinaMcpTemplate,
+  listTylinaMcpTemplates
+} from './workspace-agent/tylina-mcp-templates'
+import {
   createTylinaMcpRendererControl
 } from './workspace-agent/tylina-mcp-renderer-control'
 import {
@@ -228,6 +240,31 @@ const managedToolRuntime = createManagedToolRuntime({
     platform: process.platform
   })
 })
+const templatePreviewRootPath = resolveBundledSlideThemePreviewRootPath({
+  isPackaged: app.isPackaged,
+  appPath: app.getAppPath()
+})
+const executeTemplateTinymistCommand = createTemplateTinymistCommandExecutor({
+  service: templateLanguageService,
+  rootPath: workspacePersistencePaths.versionDir
+})
+const loadBundledSlideThemeCatalog = createBundledSlideThemeCatalogLoader({
+  skillsRootPath: builtInSkillsRootPath,
+  previewRootPath: templatePreviewRootPath
+})
+const templateRegistry = createTemplateRegistry({
+  loadBundledCatalog: loadBundledSlideThemeCatalog,
+  resolveTemplate: createTemplatePackageResolver({
+    typstUniverse: createTinymistTemplatePackageResolver({
+      executeTinymistCommand: executeTemplateTinymistCommand
+    }),
+    tylinaSlides: createBundledSlideThemeResolver({
+      skillsRootPath: builtInSkillsRootPath,
+      loadCatalog: loadBundledSlideThemeCatalog,
+      previewRootPath: templatePreviewRootPath
+    })
+  })
+})
 let editorWindow: BrowserWindow | null = null
 const tylinaMcpRendererControl = createTylinaMcpRendererControl({
   ipcMain,
@@ -235,7 +272,17 @@ const tylinaMcpRendererControl = createTylinaMcpRendererControl({
 })
 const tylinaMcpAppControlServer = createTylinaMcpAppControlServer({
   rendererControl: tylinaMcpRendererControl,
-  toolRuntime: managedToolRuntime
+  toolRuntime: managedToolRuntime,
+  templates: {
+    listTemplates: (request) => listTylinaMcpTemplates({
+      loadCatalog: templateRegistry.loadCatalog,
+      request
+    }),
+    inspectTemplate: (request) => inspectTylinaMcpTemplate({
+      inspectTemplate: templateRegistry.inspectTemplate,
+      request
+    })
+  }
 })
 const workspaceAgentMcpService = createWorkspaceAgentMcpService({
   configuredServerStore: createConfiguredMcpServerStore({
@@ -390,21 +437,11 @@ ipcMain.on(APPLICATION_MENU_CHANNELS.updateFileState, (_event, value: unknown) =
   applicationMenuFileState = state
   void refreshApplicationMenu()
 })
-const executeTemplateTinymistCommand = createTemplateTinymistCommandExecutor({
-  service: templateLanguageService,
-  rootPath: workspacePersistencePaths.versionDir
-})
-const loadBundledSlideThemeCatalog = createBundledSlideThemeCatalogLoader({
-  skillsRootPath: builtInSkillsRootPath,
-  previewRootPath: resolveBundledSlideThemePreviewRootPath({
-    isPackaged: app.isPackaged,
-    appPath: app.getAppPath()
-  })
-})
 const templateGalleryService = createTemplateGalleryService({
   templateStateFilePath: workspacePersistencePaths.templateStateFilePath,
   draftsDirPath: workspacePersistencePaths.draftsDirPath,
   selectTemplateProjectFolder,
+  loadCatalog: templateRegistry.loadCatalog,
   loadBundledCatalog: loadBundledSlideThemeCatalog,
   initializeTemplatePackage: createTemplatePackageInitializer({
     typstUniverse: createTinymistTemplatePackageInitializer({

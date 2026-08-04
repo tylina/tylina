@@ -49,6 +49,22 @@ const bundledSlideTheme: TemplateCatalogPackage = {
 }
 
 describe('template gallery service', () => {
+  test('uses the shared registry catalog instead of maintaining a second snapshot', async () => {
+    const loadCatalog = vi.fn(async () => [bundledSlideTheme, templatePackage])
+    const fetchPackageIndex = vi.fn()
+    const service = createTemplateGalleryService({
+      loadCatalog,
+      fetchPackageIndex
+    })
+
+    await expect(service.loadCatalog()).resolves.toEqual([
+      bundledSlideTheme,
+      templatePackage
+    ])
+    expect(loadCatalog).toHaveBeenCalledOnce()
+    expect(fetchPackageIndex).not.toHaveBeenCalled()
+  })
+
   test('loads latest Typst Universe template packages without inventing local metadata', async () => {
     const service = createTemplateGalleryService({
       fetchPackageIndex: async () => [

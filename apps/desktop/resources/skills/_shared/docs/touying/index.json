@@ -1,5 +1,6 @@
 {
   "version": 1,
+  "resourceBase": "_shared/docs/touying",
   "repository": "https://github.com/touying-typ/touying",
   "revision": "a92b7b84973998dfa62a572e54fddd26802851d7",
   "documentationRoot": "docs",

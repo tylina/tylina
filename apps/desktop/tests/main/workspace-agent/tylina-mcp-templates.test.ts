@@ -2,7 +2,7 @@ import { describe, expect, test, vi } from 'vitest'
 
 import type { TemplateCatalogPackage } from '../../../src/shared/template-gallery'
 import {
-  createCachedTemplateCatalogLoader,
+  inspectTylinaMcpTemplate,
   listTylinaMcpTemplates
 } from '../../../src/main/workspace-agent/tylina-mcp-templates'
 
@@ -67,7 +67,7 @@ describe('Tylina MCP templates', () => {
 
     expect(result).toEqual({
       available: true,
-      source: 'typst-universe-preview',
+      source: 'tylina-template-registry',
       sourceUrl: 'https://packages.typst.org/preview/index.json',
       catalogCount: 3,
       matchedCount: 2,
@@ -138,7 +138,7 @@ describe('Tylina MCP templates', () => {
 
     expect(result).toMatchObject({
       available: false,
-      source: 'typst-universe-preview',
+      source: 'tylina-template-registry',
       sourceUrl: 'https://packages.typst.org/preview/index.json'
     })
     expect(result.available).toBe(false)
@@ -146,22 +146,40 @@ describe('Tylina MCP templates', () => {
     expect(result.error.length).toBeLessThanOrEqual(2_048)
   })
 
-  test('coalesces concurrent loads and reuses one catalog snapshot until expiry', async () => {
-    let now = 100
-    const loadCatalog = vi.fn(async () => [createTemplate('paper')])
-    const cached = createCachedTemplateCatalogLoader({
-      loadCatalog,
-      now: () => now,
-      ttlMs: 1_000
+  test('bounds exact-version inspection metadata while preserving requested resources', async () => {
+    const result = await inspectTylinaMcpTemplate({
+      inspectTemplate: async () => ({
+        available: true,
+        template: createTemplate('paper', {
+          description: 'd'.repeat(2_000)
+        }),
+        documentation: null,
+        entrypoint: {
+          path: 'main.typ',
+          mediaType: 'text/x-typst',
+          bytes: 8,
+          sha256: 'abc',
+          content: '= Paper\n',
+          truncated: false
+        }
+      }),
+      request: {
+        spec: '@preview/paper:1.0.0',
+        include: ['documentation', 'entrypoint']
+      }
     })
 
-    const [first, second] = await Promise.all([cached(), cached()])
-    expect(first).toBe(second)
-    await cached()
-    expect(loadCatalog).toHaveBeenCalledOnce()
-
-    now = 1_101
-    await cached()
-    expect(loadCatalog).toHaveBeenCalledTimes(2)
+    expect(result).toMatchObject({
+      available: true,
+      template: {
+        source: 'typst-universe',
+        spec: '@preview/paper:1.0.0',
+        metadataTruncated: true
+      },
+      documentation: null,
+      entrypoint: {
+        content: '= Paper\n'
+      }
+    })
   })
 })

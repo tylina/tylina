@@ -44,7 +44,7 @@ describe('Tylina MCP tools', () => {
     expect(toolRuntime).toHaveBeenCalledWith({ retry: false })
   })
 
-  test('lists cached official templates without reading the workspace', async () => {
+  test('uses an injected registry loader without reading the workspace', async () => {
     const loadTemplateCatalog = vi.fn(async () => [{
       source: 'typst-universe' as const,
       spec: '@preview/clean-paper:1.0.0',
@@ -88,7 +88,7 @@ describe('Tylina MCP tools', () => {
       offset: 0,
       limit: 20
     })
-    expect(loadTemplateCatalog).toHaveBeenCalledOnce()
+    expect(loadTemplateCatalog).toHaveBeenCalledTimes(2)
   })
 
   test('reads the live Tylina main file instead of the launch snapshot', async () => {

@@ -12,9 +12,12 @@ import type {
   DocumentIntelligenceService
 } from '../document-intelligence/service'
 import {
-  createCachedTemplateCatalogLoader,
+  inspectTylinaMcpTemplate,
   listTylinaMcpTemplates,
+  type InspectTemplate,
   type LoadTemplateCatalog,
+  type TylinaMcpTemplateInspectRequest,
+  type TylinaMcpTemplateInspectionResult,
   type TylinaMcpTemplateListRequest,
   type TylinaMcpTemplateListResult
 } from './tylina-mcp-templates'
@@ -260,6 +263,9 @@ export interface TylinaMcpToolService {
   listTemplates(
     request: TylinaMcpTemplateListRequest
   ): Promise<TylinaMcpTemplateListResult>
+  inspectTemplate(
+    request: TylinaMcpTemplateInspectRequest
+  ): Promise<TylinaMcpTemplateInspectionResult>
   readSkillResource(request: { path: string }): Promise<TylinaMcpSkillResourceResult>
   renderSummary(): Promise<TylinaMcpRenderSummary>
   renderOverview(request: {
@@ -271,11 +277,20 @@ export interface TylinaMcpToolService {
   dispose(): void
 }
 
+type TylinaMcpToolAppControl = Omit<
+  TylinaMcpAppControlClient,
+  'listTemplates' | 'inspectTemplate'
+> & Partial<Pick<
+  TylinaMcpAppControlClient,
+  'listTemplates' | 'inspectTemplate'
+>>
+
 export function createTylinaMcpToolService({
   rootPath,
   mainFilePath,
   intelligence,
   loadTemplateCatalog,
+  inspectTemplate,
   readSkillResource,
   appControl,
   skillsRootPath = null
@@ -284,13 +299,11 @@ export function createTylinaMcpToolService({
   mainFilePath: string | null
   intelligence: DocumentIntelligenceService
   loadTemplateCatalog?: LoadTemplateCatalog
+  inspectTemplate?: InspectTemplate
   readSkillResource?: ReadTylinaMcpSkillResource
-  appControl?: TylinaMcpAppControlClient
+  appControl?: TylinaMcpToolAppControl
   skillsRootPath?: string | null
 }): TylinaMcpToolService {
-  const cachedTemplateCatalog = createCachedTemplateCatalogLoader({
-    ...(loadTemplateCatalog ? { loadCatalog: loadTemplateCatalog } : {})
-  })
   const loadSkillResource = readSkillResource ?? (async ({ path }) => ({
     available: false as const,
     path,
@@ -404,11 +417,29 @@ export function createTylinaMcpToolService({
       return { format: result.format, mainFile, paths: result.paths }
     },
 
-    listTemplates(request) {
-      return listTylinaMcpTemplates({
-        loadCatalog: cachedTemplateCatalog,
-        request
-      })
+    async listTemplates(request) {
+      if (appControl?.listTemplates) return appControl.listTemplates(request)
+      if (!loadTemplateCatalog) {
+        return {
+          available: false,
+          source: 'tylina-template-registry',
+          sourceUrl: 'https://packages.typst.org/preview/index.json',
+          error: 'Tylina template registry is unavailable'
+        }
+      }
+      return listTylinaMcpTemplates({ loadCatalog: loadTemplateCatalog, request })
+    },
+
+    async inspectTemplate(request) {
+      if (appControl?.inspectTemplate) return appControl.inspectTemplate(request)
+      if (!inspectTemplate) {
+        return {
+          available: false,
+          spec: request.spec,
+          error: 'Tylina template inspection is unavailable'
+        }
+      }
+      return inspectTylinaMcpTemplate({ inspectTemplate, request })
     },
 
     readSkillResource(request) {

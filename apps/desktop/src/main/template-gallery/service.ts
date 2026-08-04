@@ -35,6 +35,7 @@ export interface TemplateGalleryServiceOptions {
   draftsDirPath?: string
   now?: () => number
   fetchPackageIndex?: () => Promise<unknown[]>
+  loadCatalog?: () => Promise<TemplateCatalogPackage[]>
   loadBundledCatalog?: () => Promise<TemplateCatalogPackage[]>
   initializeTemplatePackage?: InitializeTemplatePackage
   selectTemplateProjectFolder?: () => Promise<string | null>
@@ -45,6 +46,7 @@ export function createTemplateGalleryService({
   draftsDirPath = '',
   now = Date.now,
   fetchPackageIndex = fetchTypstPreviewPackageIndex,
+  loadCatalog: loadSharedCatalog,
   loadBundledCatalog = async () => [],
   initializeTemplatePackage = async () => {
     throw new Error('Tinymist template initialization is unavailable')
@@ -55,6 +57,7 @@ export function createTemplateGalleryService({
   loadMenuState(): Promise<TemplateGalleryState>
 } {
   async function loadCatalog(): Promise<TemplateCatalogPackage[]> {
+    if (loadSharedCatalog) return loadSharedCatalog()
     const [universeResult, bundledResult] = await Promise.allSettled([
       fetchPackageIndex().then(createTemplateCatalog),
       loadBundledCatalog()

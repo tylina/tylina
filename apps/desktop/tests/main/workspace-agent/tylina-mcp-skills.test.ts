@@ -25,7 +25,7 @@ describe('Tylina MCP packaged Skill resources', () => {
     expect(instructions).toContain('content, use `[content]`')
   })
 
-  test('reads the shipped progressive Slides indexes and references', async () => {
+  test('reads shipped progressive indexes and every advertised docs route', async () => {
     const skillsRootPath = fileURLToPath(
       new URL('../../../resources/skills', import.meta.url)
     )
@@ -59,15 +59,59 @@ describe('Tylina MCP packaged Skill resources', () => {
       content: expect.stringContaining('Template Designer')
     })
 
+    const documentationIndex = await readSkillResource({
+      path: '_shared/docs/index.json'
+    })
+    expect(documentationIndex).toMatchObject({
+      available: true,
+      mediaType: 'application/json'
+    })
+    if (!documentationIndex.available) throw new Error(documentationIndex.error)
+    const documentationCatalog = JSON.parse(documentationIndex.content) as {
+      collections: Array<{ id: string; index: string }>
+    }
+    expect(documentationCatalog).toMatchObject({
+      collections: expect.arrayContaining([
+        expect.objectContaining({
+          id: 'typst',
+          index: '_shared/docs/typst/index.json'
+        }),
+        expect.objectContaining({
+          id: 'touying',
+          index: '_shared/docs/touying/index.json'
+        })
+      ])
+    })
+    for (const collection of documentationCatalog.collections) {
+      const collectionIndex = await readSkillResource({ path: collection.index })
+      expect(collectionIndex, collection.id).toMatchObject({
+        available: true,
+        mediaType: 'application/json'
+      })
+      if (!collectionIndex.available) throw new Error(collectionIndex.error)
+      const parsed = JSON.parse(collectionIndex.content) as {
+        resourceBase: string
+        resources?: Array<{ path: string }>
+        routes?: Array<{ path: string }>
+      }
+      for (const route of [...(parsed.resources ?? []), ...(parsed.routes ?? [])]) {
+        await expect(readSkillResource({
+          path: `${parsed.resourceBase}/${route.path}`
+        }), `${collection.id}:${route.path}`).resolves.toMatchObject({
+          available: true
+        })
+      }
+    }
+
     await expect(readSkillResource({
-      path: '_shared/typst/docs/content/guides/tables.typ'
+      path: '_shared/docs/typst/docs/content/guides/tables.typ'
     })).resolves.toMatchObject({
       available: true,
       mediaType: 'text/x-typst',
       content: expect.stringContaining('title: "Table Guide"')
     })
     await expect(readSkillResource({
-      path: '_shared/touying/docs/en/tutorials/dynamic/simple.md'
+      path: '_shared/docs/touying/docs/en/tutorials/dynamic/simple.md'
     })).resolves.toMatchObject({
       available: true,
       mediaType: 'text/markdown',

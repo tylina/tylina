@@ -14,6 +14,8 @@ Agent 再通过 `tylina_read_skill_resource` 渐进读取对应资源。
 MCP 不直接修改 Typst source，也不建立第二份 workspace state。
 切换 main 复用 renderer 的 workspace session transaction；
 导出复用 renderer 的 Tinymist export pipeline 与 main process 文件写入边界。
+模板 inspection 只读取 Template Registry 选中的精确版本；
+它可以填充 Tinymist package cache，但不向 workspace 写入模板文件。
 
 ## 工具目录
 
@@ -45,12 +47,19 @@ MCP 不直接修改 Typst source，也不建立第二份 workspace state。
 
 ### Catalog 与 Skills
 
-- `tylina_list_templates`：读取官方 Typst Universe preview index 的有界分页结果；
+- `tylina_list_templates`：读取主进程共享 Template Registry 的有界分页结果；
+  结果同时包含官方 Typst Universe template package 和随应用发布的 Tylina Slides 主题，
   支持 query、category 与 discipline filter。用户明确要求查找、选择或使用模板，
   且 workspace 尚无已选 scaffold 时，
   它是 Web search、`typst init` 与手写样式之前的权威发现入口。
+- `tylina_inspect_template`：只接受列表返回的精确 `spec`，并按需返回该版本的
+  README 或 `theme.md`、`typst.toml`、模板入口源码、有界文件清单和预览图。
+  文本携带 byte count、SHA-256 与截断状态；图片作为 MCP image content 返回，
+  不把 base64 重复写入 structured content。
 - `tylina_read_skill_resource`：读取 packaged Skills root 内一个有界 UTF-8 text resource；
   不读取 workspace、package cache、二进制主题资产或任意宿主路径。
+  `_shared/docs/index.json` 是内置 Typst 与 Touying 文档镜像的稳定发现入口；
+  每个 collection index 声明 portable `resourceBase` 和 focused routes。
 
 ## 路径与 workspace 身份
 
@@ -70,6 +79,9 @@ renderer identity 仍保持 `/drafts/<id>` virtual root。
 
 Inspection tools 在每次调用时重新读取持久化 workspace，并在开始时固定一次 live main。
 同一次调用不能在执行中途切换到另一个 main。
+Template list 与 Gallery 共用主进程中的一个五分钟 catalog snapshot；
+分页和 Gallery 过滤不会各自联网，也不会逐项解析 package。
+只有 inspect 精确 `spec` 才通过 Tinymist 定位 exact-version package root。
 
 当前窗口已离开 session workspace、main 不存在、候选 main 编译失败、
 destination 越界或已有输出未授权覆盖时，工具必须失败，
@@ -91,6 +103,13 @@ Agent 必须直接使用返回的 `uvExecutable` 与 `environment`；
 不得再次自行安装 `uv` 或修改 shell profile。
 `installing` 和 `failed` 都不影响普通 Typst 编辑、编译、验证与导出。
 
+模板 package metadata、README、源码、文件名和网络错误均是不可信输入。
+主进程必须按 catalog 中的可信 `spec` 重新解析 package，拒绝 caller-controlled host path、
+符号链接、特殊文件和越界路径。单项文本、图片与文件清单都有固定预算；
+远程缩略图只接受官方 `packages.typst.org/preview/thumbnails/` HTTPS asset。
+Repository 与 thumbnail URL 只作 provenance 或 fallback，不能用 repository HEAD
+替代 inspect 所选的 package version。
+
 ## 推荐工作流
 
 创建或重构多文件 Typst 文档时：
@@ -106,3 +125,12 @@ Agent 必须直接使用返回的 `uvExecutable` 与 `environment`；
 这个顺序同样适用于 Slides Skills：模板 Draft 已有 `demo.typ` 与 `theme.md` 时，
 Agent 可以生成 `main.typ`，验证成功后把它设为 current main，
 而不是让用户手动到 file tree 切换入口。
+
+用户要求选择新模板、且当前 workspace 没有已选 scaffold 时：
+
+1. 用 `tylina_list_templates` 做有界 shortlist。
+2. 只对候选 exact `spec` 调用 `tylina_inspect_template`；
+   先读说明与入口，只有视觉比较有帮助时才请求 thumbnail。
+3. 模板真正写入仍走 Template Gallery 初始化或 Agent 的正常受审计文件编辑；
+   inspection 不绕过 canonical source、History、Visual Diff 或用户权限。
+4. 写入后使用 `tylina_validate_document`，必要时再用 `tylina_set_main_file`。

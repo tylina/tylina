@@ -97,7 +97,7 @@ describe('Tylina MCP server', () => {
       })),
       listTemplates: vi.fn(async () => ({
         available: true as const,
-        source: 'typst-universe-preview' as const,
+        source: 'tylina-template-registry' as const,
         sourceUrl: 'https://packages.typst.org/preview/index.json' as const,
         catalogCount: 1,
         matchedCount: 1,
@@ -105,6 +105,7 @@ describe('Tylina MCP server', () => {
         limit: 5,
         returnedCount: 1,
         templates: [{
+          source: 'typst-universe' as const,
           spec: '@preview/clean-paper:1.0.0',
           namespace: 'preview',
           name: 'clean-paper',
@@ -123,6 +124,42 @@ describe('Tylina MCP server', () => {
           },
           thumbnailUrl: null
         }]
+      })),
+      inspectTemplate: vi.fn(async () => ({
+        available: true as const,
+        template: {
+          source: 'typst-universe' as const,
+          spec: '@preview/clean-paper:1.0.0',
+          namespace: 'preview',
+          name: 'clean-paper',
+          version: '1.0.0',
+          authors: ['Ada'],
+          license: 'MIT',
+          description: 'A clean paper.',
+          repository: '',
+          keywords: ['paper'],
+          categories: ['paper'],
+          disciplines: [],
+          updatedAt: 1,
+          template: { path: 'template', entrypoint: 'main.typ' },
+          thumbnailUrl: null
+        },
+        documentation: null,
+        entrypoint: {
+          path: 'main.typ',
+          mediaType: 'text/x-typst' as const,
+          bytes: 8,
+          sha256: 'entry-sha256',
+          content: '= Paper\n',
+          truncated: false
+        },
+        thumbnail: {
+          path: 'thumbnail.png',
+          mimeType: 'image/png',
+          bytes: 8,
+          sha256: 'thumbnail-sha256',
+          base64: 'iVBORw0KGgo='
+        }
       })),
       readSkillResource: vi.fn(async () => ({
         available: true as const,
@@ -215,6 +252,7 @@ describe('Tylina MCP server', () => {
         'tylina_set_main_file',
         'tylina_export_document',
         'tylina_list_templates',
+        'tylina_inspect_template',
         'tylina_read_skill_resource',
         'tylina_validate_document',
         'tylina_document_outline',
@@ -278,7 +316,7 @@ describe('Tylina MCP server', () => {
       })).resolves.toMatchObject({
         structuredContent: {
           available: true,
-          source: 'typst-universe-preview',
+          source: 'tylina-template-registry',
           matchedCount: 1,
           returnedCount: 1,
           templates: [{
@@ -340,6 +378,39 @@ describe('Tylina MCP server', () => {
         category: 'paper',
         offset: 0,
         limit: 5
+      })
+      const inspectedTemplate = await client.callTool({
+        name: 'tylina_inspect_template',
+        arguments: {
+          spec: '@preview/clean-paper:1.0.0',
+          include: ['documentation', 'entrypoint', 'thumbnail']
+        }
+      })
+      expect(inspectedTemplate).toMatchObject({
+        content: [
+          { type: 'text' },
+          {
+            type: 'image',
+            data: 'iVBORw0KGgo=',
+            mimeType: 'image/png'
+          }
+        ],
+        structuredContent: {
+          available: true,
+          template: { spec: '@preview/clean-paper:1.0.0' },
+          entrypoint: { content: '= Paper\n' },
+          thumbnail: {
+            path: 'thumbnail.png',
+            sha256: 'thumbnail-sha256'
+          }
+        }
+      })
+      expect(inspectedTemplate.structuredContent).not.toHaveProperty(
+        'thumbnail.base64'
+      )
+      expect(tools.inspectTemplate).toHaveBeenCalledWith({
+        spec: '@preview/clean-paper:1.0.0',
+        include: ['documentation', 'entrypoint', 'thumbnail']
       })
       const skillResource = await client.callTool({
         name: 'tylina_read_skill_resource',

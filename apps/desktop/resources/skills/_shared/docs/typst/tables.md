@@ -81,4 +81,4 @@ explain the precise unsupported structure.
 
 - <https://typst.app/docs/guides/tables/>
 - <https://typst.app/docs/reference/model/table/>
-- `${TYLINA_SKILLS_ROOT}/_shared/typst/docs/content/guides/tables.typ`
+- `${TYLINA_SKILLS_ROOT}/_shared/docs/typst/docs/content/guides/tables.typ`
