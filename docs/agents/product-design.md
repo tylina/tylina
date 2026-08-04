@@ -195,10 +195,14 @@ Tylina 本身是专有软件，鸣谢不得提供其源码仓库或暗示源码�
 
 “关于 Tylina”复用发行构建使用的正式应用图标，不单独绘制文字图标或保留旧品牌标记；内容包括版本、简短产品说明、版权、网站与反馈入口。
 
-Template Gallery 把 Typst Universe 与内置 Tylina Slides 作为两个明确 collection。
-内置 Slides 再按 Canvas、Plain 与 Rich 分类，展示真实首张幻灯片，而不是通用占位图。
-列表预览惰性加载；离线时内置主题仍可浏览、收藏，并可完整复制主题源码与资源到 Draft 或用户文件夹。
-图库不能在滚动时编译主题，也不能因为远端 Universe 暂不可用而把内置 collection 一起隐藏。
+Template Gallery 把 Typst Universe、内置 Tylina Slides 与内置 Tylina Scenarios
+作为三个明确 collection。内置 Slides 再按 Canvas、Plain 与 Rich 分类，
+展示真实首张幻灯片，而不是通用占位图；Scenarios 提供 CV、Poster 与 Social Cover，
+展示其准确用途、尺寸和入口文件，并可离线检查与物化完整模板目录。
+列表预览惰性加载；离线时内置主题仍可浏览、收藏，
+并可完整复制主题源码与资源到 Draft 或用户文件夹。
+图库不能在滚动时编译主题，
+也不能因为远端 Universe 暂不可用而把内置 collection 一起隐藏。
 
 「格式」是独立的顶层菜单，收纳 Strong Emphasis、Emphasis、Underline、Raw Text、
 Highlight、Strikethrough、Superscript、Subscript、标题层级与 Format Document，

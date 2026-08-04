@@ -4,6 +4,7 @@ import { basename, dirname, join } from 'node:path'
 
 import {
   TEMPLATE_GALLERY_CHANNELS,
+  templateCatalogSourceRank,
   type TemplateCatalogPackage,
   type TemplateGalleryApi,
   type TemplateGalleryState
@@ -210,16 +211,22 @@ export function createTemplateGalleryService({
 
 export function createTemplatePackageInitializer({
   typstUniverse,
-  tylinaSlides
+  tylinaSlides,
+  tylinaScenarios
 }: {
   typstUniverse: InitializeTemplatePackage
   tylinaSlides: InitializeTemplatePackage
+  tylinaScenarios: InitializeTemplatePackage
 }): InitializeTemplatePackage {
   return (template, targetDirPath) => {
-    if (template.source === 'tylina-slides') {
-      return tylinaSlides(template, targetDirPath)
+    switch (template.source) {
+      case 'tylina-slides':
+        return tylinaSlides(template, targetDirPath)
+      case 'tylina-scenarios':
+        return tylinaScenarios(template, targetDirPath)
+      case 'typst-universe':
+        return typstUniverse(template, targetDirPath)
     }
-    return typstUniverse(template, targetDirPath)
   }
 }
 
@@ -239,7 +246,7 @@ function mergeTemplateCatalogs(
 }
 
 function templateSourceRank(template: TemplateCatalogPackage): number {
-  return template.source === 'tylina-slides' ? 0 : 1
+  return templateCatalogSourceRank(template.source)
 }
 
 export function registerTemplateGalleryIpc(

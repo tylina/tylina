@@ -10,7 +10,21 @@ export const TEMPLATE_GALLERY_CHANNELS = {
   showBrowser: 'tylina:template-gallery:show-browser'
 } as const
 
-export type TemplateCatalogSource = 'typst-universe' | 'tylina-slides'
+export const TEMPLATE_CATALOG_SOURCES = [
+  'tylina-slides',
+  'tylina-scenarios',
+  'typst-universe'
+] as const
+
+export type TemplateCatalogSource = (typeof TEMPLATE_CATALOG_SOURCES)[number]
+
+export function isTemplateCatalogSource(value: unknown): value is TemplateCatalogSource {
+  return TEMPLATE_CATALOG_SOURCES.some((source) => source === value)
+}
+
+export function templateCatalogSourceRank(source: TemplateCatalogSource): number {
+  return TEMPLATE_CATALOG_SOURCES.indexOf(source)
+}
 
 export interface TemplateCatalogPackage {
   source: TemplateCatalogSource

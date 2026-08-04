@@ -326,6 +326,10 @@ Chinese/Japanese/Korean text has different visual weight than Latin text at the 
 **Hard rules:**
 - CJK body text needs `line-height: 1.5-1.8` (versus 1.3-1.5 for Latin) because CJK glyphs are taller
 - `tracking` (letter-spacing) on kickers: reduce by ~30% for CJK text (e.g., 1.8pt → 1.2pt) because CJK already has natural spacing between square glyphs
+- Short CJK serif display titles need an optical test rather than the kicker rule. Start at normal
+  spacing, then probe roughly `0.02em-0.06em` when two to eight large glyphs look cramped. Use less
+  as the line gets longer; bold sans display may need zero or slightly negative tracking instead.
+  Never apply display tracking globally to body copy.
 - Mixed CJK+Latin titles: use `#h(0.3em)` between CJK and Latin words for visual breathing room
 - Font fallback chain: always specify `("Latin Font", "CJK Font")` — e.g., `("Noto Sans", "Noto Sans CJK SC")`
 - CJK serif fonts (e.g., Noto Serif CJK SC) are heavier than Latin serif at the same weight — use weight 400 where Latin uses 500

@@ -76,6 +76,21 @@ export const SKILLS_EN = {
     'Plan, theme, author, and visually review a polished Typst presentation.',
   'agent.skill.complex-slides.prompt':
     'Use the complex workflow to create a polished Typst presentation from: ',
+  'agent.skill.write-cv.title': 'Write a CV or resume',
+  'agent.skill.write-cv.description':
+    'Create a truthful, editable resume or academic CV from verified source material.',
+  'agent.skill.write-cv.prompt':
+    'Create or improve a verified Typst resume or academic CV for: ',
+  'agent.skill.create-poster.title': 'Create a poster',
+  'agent.skill.create-poster.description':
+    'Build a one-page academic or research poster and verify its physical output.',
+  'agent.skill.create-poster.prompt':
+    'Create or improve a one-page Typst poster from this evidence and brief: ',
+  'agent.skill.create-social-cover.title': 'Create a social cover',
+  'agent.skill.create-social-cover.description':
+    'Compose exact-size social covers, cards, or carousels with source-backed copy.',
+  'agent.skill.create-social-cover.prompt':
+    'Create or improve an exact-size Typst social graphic for: ',
   'agent.skill.typst-diagnostics.title': 'Typst diagnostics',
   'agent.skill.typst-diagnostics.description':
     'Find root causes with real compile evidence and verify safe fixes.',
@@ -196,6 +211,15 @@ export const SKILLS_ZH: Record<SkillsTranslationKey, string> = {
   'agent.skill.complex-slides.title': '复杂创建幻灯片',
   'agent.skill.complex-slides.description': '完成策划、选题、创作与逐页视觉检查的完整流程。',
   'agent.skill.complex-slides.prompt': '用复杂流程把以下材料制作成完整且精致的 Typst 演示文稿：',
+  'agent.skill.write-cv.title': '撰写简历或学术履历',
+  'agent.skill.write-cv.description': '根据已核实的材料创建真实、可编辑的简历或学术履历。',
+  'agent.skill.write-cv.prompt': '为以下目标创建或改进一份经过验证的 Typst 简历或学术履历：',
+  'agent.skill.create-poster.title': '创建海报',
+  'agent.skill.create-poster.description': '制作单页学术或研究海报，并核验真实物理输出。',
+  'agent.skill.create-poster.prompt': '根据以下证据和要求创建或改进一张单页 Typst 海报：',
+  'agent.skill.create-social-cover.title': '创建社交媒体封面',
+  'agent.skill.create-social-cover.description': '制作精确尺寸、文案有据的封面、卡片或轮播图。',
+  'agent.skill.create-social-cover.prompt': '为以下内容创建或改进精确尺寸的 Typst 社交媒体图形：',
   'agent.skill.typst-diagnostics.title': 'Typst 问题诊断',
   'agent.skill.typst-diagnostics.description': '根据真实编译证据定位根因并验证安全修复。',
   'agent.skill.typst-diagnostics.prompt': '诊断相关 Typst 问题，并验证最小且安全的修复：',

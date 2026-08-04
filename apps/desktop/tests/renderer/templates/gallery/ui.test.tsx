@@ -172,6 +172,47 @@ describe('TemplateGalleryModal', () => {
     expect(preview?.decoding).toBe('async')
   })
 
+  test('shows bundled scenario templates as a separate offline collection', async () => {
+    const paper = createTemplate({ spec: '@preview/paper:1.0.0', name: 'paper' })
+    const resume = createTemplate({
+      source: 'tylina-scenarios',
+      spec: 'tylina:scenario/cv/basic-resume@1709e90',
+      name: 'Basic Resume',
+      categories: ['cv', 'resume'],
+      description: 'professional-resume · single-column'
+    })
+    const container = document.createElement('div')
+    document.body.append(container)
+
+    await act(async () => {
+      const root = createRoot(container)
+      mountedRoots.push(() => {
+        root.unmount()
+        container.remove()
+      })
+      root.render(
+        <TemplateGalleryModal
+          api={createApi([paper, resume], createState([]))}
+          initialSelectedSpec={null}
+          isOpen
+          onClose={vi.fn()}
+          onOpenResult={vi.fn()}
+        />
+      )
+    })
+
+    expect(screenText(container)).toContain('Tylina Scenarios')
+    await act(async () => {
+      click(container, '[data-template-source="tylina-scenarios"]')
+    })
+    expect(screenText(container)).toContain('Basic Resume')
+    expect(screenText(container)).not.toContain('Academic paper template')
+    expect(container.querySelector(
+      '.templateGalleryThumbnail[data-source="tylina-scenarios"] '
+        + '.templateGalleryThumbnailFallback'
+    )).not.toBeNull()
+  })
+
   test('shows bundled themes before a slower Universe catalog finishes loading', async () => {
     const paper = createTemplate({ spec: '@preview/paper:1.0.0', name: 'paper' })
     const aurora = createTemplate({
@@ -268,7 +309,7 @@ function createApi(
   return {
     loadCatalog: vi.fn(async () => catalog),
     loadBundledCatalog: vi.fn(async () =>
-      catalog.filter((template) => template.source === 'tylina-slides')
+      catalog.filter((template) => template.source !== 'typst-universe')
     ),
     loadState: vi.fn(async () => state),
     setFavorite: vi.fn(async (_template, isFavorite) => ({

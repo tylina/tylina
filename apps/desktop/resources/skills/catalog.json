@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 5,
   "skills": [
     {
       "id": "typst-authoring",
@@ -34,11 +34,41 @@
       "source": [
         {
           "url": "https://github.com/touying-typ/seaslides",
-          "revision": "56bc9fb36b8af42af04211aa994f2fbbc34b6df9"
+          "revision": "1709e9055f023fda06050c25134b1bb17d04e248"
         },
         {
           "url": "https://github.com/touying-typ/touying/tree/a92b7b84973998dfa62a572e54fddd26802851d7/docs",
           "revision": "a92b7b84973998dfa62a572e54fddd26802851d7"
+        }
+      ]
+    },
+    {
+      "id": "typst-cv",
+      "dependencies": ["typst-authoring"],
+      "source": [
+        {
+          "url": "https://github.com/touying-typ/seaslides/blob/1709e9055f023fda06050c25134b1bb17d04e248/skills/seaslides-typst-slides-skill/references/scenarios/cv.md",
+          "revision": "1709e9055f023fda06050c25134b1bb17d04e248"
+        }
+      ]
+    },
+    {
+      "id": "typst-poster",
+      "dependencies": ["typst-authoring"],
+      "source": [
+        {
+          "url": "https://github.com/touying-typ/seaslides/blob/1709e9055f023fda06050c25134b1bb17d04e248/skills/seaslides-typst-slides-skill/references/scenarios/poster.md",
+          "revision": "1709e9055f023fda06050c25134b1bb17d04e248"
+        }
+      ]
+    },
+    {
+      "id": "typst-social-cover",
+      "dependencies": ["typst-authoring"],
+      "source": [
+        {
+          "url": "https://github.com/touying-typ/seaslides/blob/1709e9055f023fda06050c25134b1bb17d04e248/skills/seaslides-typst-slides-skill/references/scenarios/social-cover.md",
+          "revision": "1709e9055f023fda06050c25134b1bb17d04e248"
         }
       ]
     },
@@ -151,6 +181,24 @@
       "id": "complex-slides",
       "skill": "typst-slides",
       "mode": "complex",
+      "intent": "create-or-edit"
+    },
+    {
+      "id": "write-cv",
+      "skill": "typst-cv",
+      "mode": "write",
+      "intent": "create-or-edit"
+    },
+    {
+      "id": "create-poster",
+      "skill": "typst-poster",
+      "mode": "create",
+      "intent": "create-or-edit"
+    },
+    {
+      "id": "create-social-cover",
+      "skill": "typst-social-cover",
+      "mode": "create",
       "intent": "create-or-edit"
     },
     {

@@ -6,6 +6,7 @@ description: Create, extend, or review Typst presentations in quick or complex m
 # Typst Slides
 
 Compose this Skill with Typst Authoring. The catalog selects `quick` or `complex` mode.
+Tylina's `complex` entrypoint is the SeaSlides Full Mode workflow; it is not a third pipeline.
 
 ## Mode Decision Gate
 

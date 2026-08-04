@@ -8,10 +8,11 @@ import IconSearch from '@tabler/icons-react/dist/esm/icons/IconSearch.mjs'
 import IconStar from '@tabler/icons-react/dist/esm/icons/IconStar.mjs'
 import IconX from '@tabler/icons-react/dist/esm/icons/IconX.mjs'
 
-import type {
-  TemplateCatalogPackage,
-  TemplateGalleryApi,
-  TemplateGalleryState
+import {
+  TEMPLATE_CATALOG_SOURCES,
+  type TemplateCatalogPackage,
+  type TemplateGalleryApi,
+  type TemplateGalleryState
 } from '../../../../shared/template-gallery'
 import type { PersistedWorkspaceOpenResult } from '../../../../shared/workspace-persistence'
 import {
@@ -215,7 +216,7 @@ export function TemplateGalleryModal({
               <span>{t('template.collections')}</span>
             </div>
             <div className="templateGalleryCategoryList">
-              {(['all', 'tylina-slides', 'typst-universe'] as const).map((option) => (
+              {(['all', ...TEMPLATE_CATALOG_SOURCES] as const).map((option) => (
                 <button
                   key={option}
                   type="button"
@@ -483,6 +484,7 @@ function formatTemplateSource(
   t: ReturnType<typeof useI18n>['t']
 ): string {
   if (source === 'tylina-slides') return t('template.sourceTylinaSlides')
+  if (source === 'tylina-scenarios') return t('template.sourceTylinaScenarios')
   if (source === 'typst-universe') return t('template.sourceUniverse')
   return t('template.all')
 }

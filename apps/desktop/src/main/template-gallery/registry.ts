@@ -15,7 +15,10 @@ import {
   posix
 } from 'node:path'
 
-import type { TemplateCatalogPackage } from '../../shared/template-gallery'
+import {
+  templateCatalogSourceRank,
+  type TemplateCatalogPackage
+} from '../../shared/template-gallery'
 import { loadTypstPreviewTemplateCatalog } from './package-index'
 import {
   isPathContained,
@@ -179,14 +182,23 @@ export function createTemplateRegistry({
 
 export function createTemplatePackageResolver({
   typstUniverse,
-  tylinaSlides
+  tylinaSlides,
+  tylinaScenarios
 }: {
   typstUniverse: ResolveTemplatePackage
   tylinaSlides: ResolveTemplatePackage
+  tylinaScenarios: ResolveTemplatePackage
 }): ResolveTemplatePackage {
-  return (template) => template.source === 'tylina-slides'
-    ? tylinaSlides(template)
-    : typstUniverse(template)
+  return (template) => {
+    switch (template.source) {
+      case 'tylina-slides':
+        return tylinaSlides(template)
+      case 'tylina-scenarios':
+        return tylinaScenarios(template)
+      case 'typst-universe':
+        return typstUniverse(template)
+    }
+  }
 }
 
 async function loadMergedCatalog({
@@ -216,7 +228,7 @@ async function loadMergedCatalog({
 }
 
 function sourceRank(template: TemplateCatalogPackage): number {
-  return template.source === 'tylina-slides' ? 0 : 1
+  return templateCatalogSourceRank(template.source)
 }
 
 function requireInspectionRequest(request: TemplateInspectionRequest): void {

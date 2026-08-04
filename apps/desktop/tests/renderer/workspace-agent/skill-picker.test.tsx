@@ -80,6 +80,18 @@ describe('workspace Agent Skill picker', () => {
       target: 'insertion',
       translate: (key) => translate('en', key)
     }).map((skill) => skill.id)).toEqual(['build-diagram'])
+
+    expect(filterWorkspaceAgentSkills({
+      query: 'resume',
+      target: 'blank',
+      translate: (key) => translate('en', key)
+    }).map((skill) => skill.id)).toEqual(['write-cv'])
+
+    expect(filterWorkspaceAgentSkills({
+      query: 'social cover',
+      target: 'blank',
+      translate: (key) => translate('en', key)
+    }).map((skill) => skill.id)).toEqual(['create-social-cover'])
   })
 
   test('selects one Skill by keyboard without starting a task', () => {

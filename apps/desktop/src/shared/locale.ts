@@ -549,7 +549,7 @@ const en = {
   'history.visualUnavailable.preview':
     'One of the document versions could not be rendered; showing source diff.',
   'template.title': 'Templates',
-  'template.subtitle': 'Start from Typst Universe or a built-in slide theme',
+  'template.subtitle': 'Start from Typst Universe or a built-in Tylina template',
   'template.configure': 'Configure new project',
   'template.close': 'Close template gallery',
   'template.collections': 'Collections',
@@ -570,6 +570,7 @@ const en = {
   'template.source': 'Source',
   'template.sourceUniverse': 'Typst Universe',
   'template.sourceTylinaSlides': 'Tylina Slides',
+  'template.sourceTylinaScenarios': 'Tylina Scenarios',
   'template.authors': 'Authors',
   'template.license': 'License',
   'template.categories': 'Categories',

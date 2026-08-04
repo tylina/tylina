@@ -199,6 +199,9 @@ Skills 是按需运行的可复用任务，
 - 数学公式、定理和证明。
 - 表格整理与数据表达。
 - 笔记、报告和作业整理。
+- 简历与学术履历。
+- 单页学术或研究海报。
+- 固定尺寸的社交媒体封面、卡片与轮播图。
 
 Skills 可以从以下入口使用：
 
@@ -287,6 +290,12 @@ Skills 内容遵守以下边界：
 
 完整 Skill Picker 面对 blank target 时，先显示 `create-or-edit`；
 需要已有或用户提供材料的 `transform-existing`、`review` 与 `diagnose` 置后，但不隐藏。
+
+CV、Poster 与 Social Cover 是独立的 print/fixed-canvas 领域 Skill，不继承 Slides 的
+Touying、speaker notes、动画或页数假设。它们共享 Typst core 的 workspace intent gate，
+按需读取 SeaSlides 的 scenario reference，并从 `_shared/scenarios` 的固定上游 revision
+选择、检查和物化真实模板。Agent 只有在模板文件进入当前 workspace、正确 entrypoint
+被选中并完成真实验证后，才能声称已经应用模板。
 
 Selection、insertion、document 和 blank 只决定目标范围，不能扩大修改授权。
 其中 blank 只证明 current main 为空；workspace 仍可能含有已选模板 scaffold 或其它源文件。

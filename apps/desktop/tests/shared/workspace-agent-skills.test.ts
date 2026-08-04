@@ -135,6 +135,18 @@ describe('workspace Agent built-in Skills', () => {
       'typst-authoring',
       'typst-slides'
     ])
+    expect(getWorkspaceAgentSkillResourceIds('write-cv')).toEqual([
+      'typst-authoring',
+      'typst-cv'
+    ])
+    expect(getWorkspaceAgentSkillResourceIds('create-poster')).toEqual([
+      'typst-authoring',
+      'typst-poster'
+    ])
+    expect(getWorkspaceAgentSkillResourceIds('create-social-cover')).toEqual([
+      'typst-authoring',
+      'typst-social-cover'
+    ])
     expect(getWorkspaceAgentSkillResourceIds('write-academic-paper')).toEqual([
       'typst-authoring',
       'typst-academic'
@@ -150,6 +162,11 @@ describe('workspace Agent built-in Skills', () => {
       skill: 'typst-authoring',
       mode: 'organize-notes',
       intent: 'transform-existing'
+    })
+    expect(getWorkspaceAgentSkillEntrypoint('write-cv')).toMatchObject({
+      skill: 'typst-cv',
+      mode: 'write',
+      intent: 'create-or-edit'
     })
   })
 

@@ -1,7 +1,8 @@
-import type {
-  TemplateCatalogPackage,
-  TemplateGalleryState,
-  TemplateRecentEntry
+import {
+  isTemplateCatalogSource,
+  type TemplateCatalogPackage,
+  type TemplateGalleryState,
+  type TemplateRecentEntry
 } from '../../shared/template-gallery'
 import {
   asArray,
@@ -101,7 +102,7 @@ function normalizeTemplateRecentEntry(value: unknown): TemplateRecentEntry | nul
     return null
   }
   return {
-    source: value.source === 'tylina-slides' ? value.source : 'typst-universe',
+    source: isTemplateCatalogSource(value.source) ? value.source : 'typst-universe',
     spec,
     name,
     version,

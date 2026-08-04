@@ -296,6 +296,56 @@ describe('workspace Agent bundled Skill resources', () => {
       .toContain('Never run `project_manager.py init` in Tylina.')
   })
 
+  test('packages revision-pinned scenario guidance and materializable template leaves', async () => {
+    expect(JSON.parse(await readFile(
+      `${skillsRootPath}/_shared/scenarios/UPSTREAM.json`,
+      'utf8'
+    ))).toMatchObject({
+      repository: 'https://github.com/touying-typ/seaslides',
+      revision: '1709e9055f023fda06050c25134b1bb17d04e248',
+      source: 'skills/seaslides-typst-slides-skill/templates/scenarios'
+    })
+
+    const scenarios = [
+      { id: 'cv', skill: 'typst-cv', guideTitle: '# Scenario: CV and Resume' },
+      {
+        id: 'poster',
+        skill: 'typst-poster',
+        guideTitle: '# Scenario: Academic and Research Posters'
+      },
+      {
+        id: 'social-cover',
+        skill: 'typst-social-cover',
+        guideTitle: '# Scenario: Social Covers and Cards'
+      }
+    ] as const
+
+    for (const scenario of scenarios) {
+      const skill = await readFile(`${skillsRootPath}/${scenario.skill}/SKILL.md`, 'utf8')
+      expect(skill).toContain(`_shared/scenarios/${scenario.id}/index.json`)
+      expect(skill).toContain('`tylina_materialize_template`')
+      expect(skill).toContain('not a slide deck')
+      const guide = await readFile(
+        `${skillsRootPath}/typst-slides/references/seaslides/references/scenarios/${
+          scenario.id
+        }.md`,
+        'utf8'
+      )
+      expect(guide).toContain(scenario.guideTitle)
+      const index = JSON.parse(await readFile(
+        `${skillsRootPath}/_shared/scenarios/${scenario.id}/index.json`,
+        'utf8'
+      )) as { scenario: string; entries: Array<{ entry: string }> }
+      expect(index.scenario).toBe(scenario.id)
+      expect(index.entries.length).toBeGreaterThan(0)
+      for (const entry of index.entries) {
+        await expect(lstat(
+          `${skillsRootPath}/_shared/scenarios/${scenario.id}/${entry.entry}`
+        )).resolves.toBeDefined()
+      }
+    }
+  })
+
   test('keeps the common package catalog dynamically discoverable', async () => {
     const catalog = JSON.parse(await readFile(
       `${skillsRootPath}/_shared/packages/index.json`,

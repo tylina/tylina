@@ -37,6 +37,11 @@ import {
   resolveBundledSlideThemePreviewRootPath
 } from './template-gallery/bundled-slides'
 import {
+  createBundledScenarioCatalogLoader,
+  createBundledScenarioInitializer,
+  createBundledScenarioResolver
+} from './template-gallery/bundled-scenarios'
+import {
   createTemplatePackageResolver,
   createTemplateRegistry
 } from './template-gallery/registry'
@@ -255,6 +260,15 @@ const loadBundledSlideThemeCatalog = createBundledSlideThemeCatalogLoader({
   skillsRootPath: builtInSkillsRootPath,
   previewRootPath: templatePreviewRootPath
 })
+const loadBundledScenarioCatalog = createBundledScenarioCatalogLoader({
+  skillsRootPath: builtInSkillsRootPath
+})
+const loadBundledTemplateCatalog = async () => (
+  await Promise.all([
+    loadBundledSlideThemeCatalog(),
+    loadBundledScenarioCatalog()
+  ])
+).flat()
 const resolveTemplatePackage = createTemplatePackageResolver({
   typstUniverse: createTinymistTemplatePackageResolver({
     executeTinymistCommand: executeTemplateTinymistCommand
@@ -263,10 +277,14 @@ const resolveTemplatePackage = createTemplatePackageResolver({
     skillsRootPath: builtInSkillsRootPath,
     loadCatalog: loadBundledSlideThemeCatalog,
     previewRootPath: templatePreviewRootPath
+  }),
+  tylinaScenarios: createBundledScenarioResolver({
+    skillsRootPath: builtInSkillsRootPath,
+    loadCatalog: loadBundledScenarioCatalog
   })
 })
 const templateRegistry = createTemplateRegistry({
-  loadBundledCatalog: loadBundledSlideThemeCatalog,
+  loadBundledCatalog: loadBundledTemplateCatalog,
   resolveTemplate: resolveTemplatePackage
 })
 const templateWorkspaceMaterializer = createTemplateWorkspaceMaterializer({
@@ -451,7 +469,7 @@ const templateGalleryService = createTemplateGalleryService({
   draftsDirPath: workspacePersistencePaths.draftsDirPath,
   selectTemplateProjectFolder,
   loadCatalog: templateRegistry.loadCatalog,
-  loadBundledCatalog: loadBundledSlideThemeCatalog,
+  loadBundledCatalog: loadBundledTemplateCatalog,
   initializeTemplatePackage: createTemplatePackageInitializer({
     typstUniverse: createTinymistTemplatePackageInitializer({
       executeTinymistCommand: executeTemplateTinymistCommand
@@ -459,6 +477,10 @@ const templateGalleryService = createTemplateGalleryService({
     tylinaSlides: createBundledSlideThemeInitializer({
       skillsRootPath: builtInSkillsRootPath,
       loadCatalog: loadBundledSlideThemeCatalog
+    }),
+    tylinaScenarios: createBundledScenarioInitializer({
+      skillsRootPath: builtInSkillsRootPath,
+      loadCatalog: loadBundledScenarioCatalog
     })
   })
 })

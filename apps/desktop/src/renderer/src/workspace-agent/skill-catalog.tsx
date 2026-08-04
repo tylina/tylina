@@ -3,10 +3,13 @@ import IconBug from '@tabler/icons-react/dist/esm/icons/IconBug.mjs'
 import IconChartBar from '@tabler/icons-react/dist/esm/icons/IconChartBar.mjs'
 import IconCode from '@tabler/icons-react/dist/esm/icons/IconCode.mjs'
 import IconFileText from '@tabler/icons-react/dist/esm/icons/IconFileText.mjs'
+import IconFileCv from '@tabler/icons-react/dist/esm/icons/IconFileCv.mjs'
+import IconLayoutBoard from '@tabler/icons-react/dist/esm/icons/IconLayoutBoard.mjs'
 import IconListCheck from '@tabler/icons-react/dist/esm/icons/IconListCheck.mjs'
 import IconMathFunction from '@tabler/icons-react/dist/esm/icons/IconMathFunction.mjs'
 import IconNotes from '@tabler/icons-react/dist/esm/icons/IconNotes.mjs'
 import IconPresentation from '@tabler/icons-react/dist/esm/icons/IconPresentation.mjs'
+import IconPhoto from '@tabler/icons-react/dist/esm/icons/IconPhoto.mjs'
 import IconSitemap from '@tabler/icons-react/dist/esm/icons/IconSitemap.mjs'
 import IconTable from '@tabler/icons-react/dist/esm/icons/IconTable.mjs'
 import IconWriting from '@tabler/icons-react/dist/esm/icons/IconWriting.mjs'
@@ -24,6 +27,9 @@ export type WorkspaceAgentSkillIconName =
   | 'notes'
   | 'report'
   | 'slides'
+  | 'cv'
+  | 'poster'
+  | 'social'
   | 'diagnostics'
   | 'academic'
   | 'math'
@@ -111,6 +117,27 @@ export const WORKSPACE_AGENT_SKILLS: WorkspaceAgentSkillPresentation[] = [{
   descriptionKey: 'agent.skill.complex-slides.description',
   promptKey: 'agent.skill.complex-slides.prompt',
   rank: { blank: 3, insertion: 4, selection: 9, document: 9 }
+}, {
+  id: 'write-cv',
+  icon: 'cv',
+  titleKey: 'agent.skill.write-cv.title',
+  descriptionKey: 'agent.skill.write-cv.description',
+  promptKey: 'agent.skill.write-cv.prompt',
+  rank: { blank: 4, insertion: 7, selection: 8, document: 5 }
+}, {
+  id: 'create-poster',
+  icon: 'poster',
+  titleKey: 'agent.skill.create-poster.title',
+  descriptionKey: 'agent.skill.create-poster.description',
+  promptKey: 'agent.skill.create-poster.prompt',
+  rank: { blank: 5, insertion: 7, selection: 8, document: 5 }
+}, {
+  id: 'create-social-cover',
+  icon: 'social',
+  titleKey: 'agent.skill.create-social-cover.title',
+  descriptionKey: 'agent.skill.create-social-cover.description',
+  promptKey: 'agent.skill.create-social-cover.prompt',
+  rank: { blank: 5, insertion: 7, selection: 8, document: 5 }
 }, {
   id: 'typst-diagnostics',
   icon: 'diagnostics',
@@ -231,6 +258,12 @@ export function WorkspaceAgentSkillIcon({
       return <IconFileText {...props} />
     case 'slides':
       return <IconPresentation {...props} />
+    case 'cv':
+      return <IconFileCv {...props} />
+    case 'poster':
+      return <IconLayoutBoard {...props} />
+    case 'social':
+      return <IconPhoto {...props} />
     case 'diagnostics':
       return <IconBug {...props} />
     case 'academic':

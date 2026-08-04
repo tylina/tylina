@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { describe, expect, test, vi } from 'vitest'
 
 import {
+  createTemplatePackageInitializer,
   createTemplateGalleryService,
   type TemplateCatalogPackage
 } from '../../../src/main/template-gallery/service'
@@ -48,7 +49,39 @@ const bundledSlideTheme: TemplateCatalogPackage = {
   thumbnailUrl: './template-previews/slides/plain/aurora.png'
 }
 
+const bundledScenario: TemplateCatalogPackage = {
+  ...bundledSlideTheme,
+  source: 'tylina-scenarios',
+  spec: 'tylina:scenario/poster/postercise-better-poster@1709e90',
+  name: 'Postercise Better Poster',
+  version: '1709e90',
+  categories: ['poster', 'landscape'],
+  template: {
+    path: 'poster/postercise',
+    entrypoint: 'demo.typ'
+  },
+  thumbnailUrl: null
+}
+
 describe('template gallery service', () => {
+  test('dispatches initialization to the exact template collection', async () => {
+    const typstUniverse = vi.fn(async () => 'universe.typ')
+    const tylinaSlides = vi.fn(async () => 'slides.typ')
+    const tylinaScenarios = vi.fn(async () => 'scenario.typ')
+    const initialize = createTemplatePackageInitializer({
+      typstUniverse,
+      tylinaSlides,
+      tylinaScenarios
+    })
+
+    await expect(initialize(templatePackage, '/target')).resolves.toBe('universe.typ')
+    await expect(initialize(bundledSlideTheme, '/target')).resolves.toBe('slides.typ')
+    await expect(initialize(bundledScenario, '/target')).resolves.toBe('scenario.typ')
+    expect(typstUniverse).toHaveBeenCalledWith(templatePackage, '/target')
+    expect(tylinaSlides).toHaveBeenCalledWith(bundledSlideTheme, '/target')
+    expect(tylinaScenarios).toHaveBeenCalledWith(bundledScenario, '/target')
+  })
+
   test('uses the shared registry catalog instead of maintaining a second snapshot', async () => {
     const loadCatalog = vi.fn(async () => [bundledSlideTheme, templatePackage])
     const fetchPackageIndex = vi.fn()

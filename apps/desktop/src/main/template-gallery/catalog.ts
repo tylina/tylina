@@ -1,5 +1,8 @@
 import type { TemplateCatalogPackage } from '../../shared/template-gallery'
-import type { TemplateCatalogSource } from '../../shared/template-gallery'
+import {
+  isTemplateCatalogSource,
+  type TemplateCatalogSource
+} from '../../shared/template-gallery'
 import {
   asFiniteNumber,
   asNullableString,
@@ -113,10 +116,7 @@ function normalizeTemplateCatalogPackageFromIndex(
 }
 
 function normalizeTemplateCatalogSource(value: unknown): TemplateCatalogSource {
-  if (value === 'tylina-slides') {
-    return value
-  }
-  return 'typst-universe'
+  return isTemplateCatalogSource(value) ? value : 'typst-universe'
 }
 
 function normalizeTemplateInfo(value: unknown): TemplateCatalogPackage['template'] | null {

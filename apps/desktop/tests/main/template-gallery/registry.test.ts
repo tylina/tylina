@@ -9,6 +9,7 @@ import { dirname, join } from 'node:path'
 import { describe, expect, test, vi } from 'vitest'
 
 import {
+  createTemplatePackageResolver,
   createTemplateRegistry,
   type ResolvedTemplatePackage
 } from '../../../src/main/template-gallery/registry'
@@ -53,11 +54,45 @@ const bundledTemplate: TemplateCatalogPackage = {
   thumbnailUrl: './template-previews/slides/plain/aurora.png'
 }
 
+const scenarioTemplate: TemplateCatalogPackage = {
+  ...bundledTemplate,
+  source: 'tylina-scenarios',
+  spec: 'tylina:scenario/cv/basic-resume@1709e90',
+  name: 'Basic Resume',
+  version: '1709e90',
+  description: 'Built-in CV scenario',
+  categories: ['cv', 'resume'],
+  template: {
+    path: 'cv/basic-resume',
+    entrypoint: 'demo.typ'
+  },
+  thumbnailUrl: null
+}
+
 describe('template registry', () => {
+  test('dispatches each catalog source to its owning resolver', async () => {
+    const typstUniverse = vi.fn(async () => ({ source: 'universe' }) as never)
+    const tylinaSlides = vi.fn(async () => ({ source: 'slides' }) as never)
+    const tylinaScenarios = vi.fn(async () => ({ source: 'scenarios' }) as never)
+    const resolveTemplate = createTemplatePackageResolver({
+      typstUniverse,
+      tylinaSlides,
+      tylinaScenarios
+    })
+
+    await resolveTemplate(universeTemplate)
+    await resolveTemplate(bundledTemplate)
+    await resolveTemplate(scenarioTemplate)
+
+    expect(typstUniverse).toHaveBeenCalledWith(universeTemplate)
+    expect(tylinaSlides).toHaveBeenCalledWith(bundledTemplate)
+    expect(tylinaScenarios).toHaveBeenCalledWith(scenarioTemplate)
+  })
+
   test('coalesces one merged catalog snapshot for Gallery and Agent consumers', async () => {
     let now = 100
     const loadUniverseCatalog = vi.fn(async () => [universeTemplate])
-    const loadBundledCatalog = vi.fn(async () => [bundledTemplate])
+    const loadBundledCatalog = vi.fn(async () => [scenarioTemplate, bundledTemplate])
     const registry = createTemplateRegistry({
       loadUniverseCatalog,
       loadBundledCatalog,
@@ -73,6 +108,7 @@ describe('template registry', () => {
     expect(first).toBe(second)
     expect(first.map((template) => template.spec)).toEqual([
       bundledTemplate.spec,
+      scenarioTemplate.spec,
       universeTemplate.spec
     ])
     expect(loadUniverseCatalog).toHaveBeenCalledOnce()
