@@ -45,6 +45,25 @@ describe('Tylina MCP app control', () => {
       })),
       dispose: vi.fn()
     }
+    const materializeTemplate = vi.fn(async ({ spec, destination }: {
+      spec: string
+      workspaceRootPath: string
+      destination?: string
+    }) => ({
+      available: true as const,
+      template: {
+        source: 'tylina-slides' as const,
+        spec,
+        name: 'Amber Glass',
+        version: '4.0'
+      },
+      destination: destination ?? '.',
+      entrypoint: destination ? `${destination}/demo.typ` : 'demo.typ',
+      relocated: false,
+      createdFiles: ['template.typ'],
+      unchangedFiles: [],
+      avoidedConflicts: []
+    }))
     const server = createTylinaMcpAppControlServer({
       rendererControl: { request, dispose: vi.fn() },
       toolRuntime,
@@ -64,7 +83,8 @@ describe('Tylina MCP app control', () => {
           available: false as const,
           spec,
           error: 'fixture'
-        }))
+        })),
+        materializeTemplate
       }
     })
 
@@ -116,6 +136,13 @@ describe('Tylina MCP app control', () => {
         spec: '@preview/example:1.0.0',
         error: 'fixture'
       })
+      await expect(client.materializeTemplate({
+        spec: 'tylina:slides/rich/amber-glass@4.0'
+      })).resolves.toMatchObject({
+        available: true,
+        entrypoint: 'demo.typ',
+        createdFiles: ['template.typ']
+      })
       expect(request).toHaveBeenNthCalledWith(1, expect.objectContaining({
         kind: 'get-current-main-file',
         workspaceIdentityPath: '/drafts/control-test'
@@ -129,6 +156,10 @@ describe('Tylina MCP app control', () => {
         destinationPath: join(canonicalRootPath, 'slides.pdf')
       }))
       expect(toolRuntime.request).toHaveBeenCalledWith({ retry: false })
+      expect(materializeTemplate).toHaveBeenCalledWith({
+        spec: 'tylina:slides/rich/amber-glass@4.0',
+        workspaceRootPath: canonicalRootPath
+      })
     } finally {
       await server.dispose()
     }
@@ -161,6 +192,10 @@ describe('Tylina MCP app control', () => {
       const client = createTylinaMcpAppControlClient(session)
       await expect(client.setMainFile({ mainFile: '../outside.typ' }))
         .rejects.toThrow('Invalid control request')
+      await expect(client.materializeTemplate({
+        spec: 'tylina:slides/rich/amber-glass@4.0',
+        destination: '../themes'
+      })).rejects.toThrow('Invalid control request')
       await expect(client.exportDocument({
         mainFile: 'main.typ',
         format: 'pdf',
@@ -170,6 +205,81 @@ describe('Tylina MCP app control', () => {
       })).rejects.toThrow('already exists')
       expect(request).not.toHaveBeenCalled()
     } finally {
+      await server.dispose()
+    }
+  })
+
+  test('serializes template materialization with later workspace mutations', async () => {
+    const rootPath = await mkdtemp(join(tmpdir(), 'tylina-mcp-control-queue-'))
+    await writeFile(join(rootPath, 'main.typ'), '= Main\n', 'utf8')
+    await writeFile(join(rootPath, 'next.typ'), '= Next\n', 'utf8')
+    const events: string[] = []
+    let releaseMaterialization = (): void => undefined
+    let reportMaterializationStarted = (): void => undefined
+    const materializationGate = new Promise<void>((resolve) => {
+      releaseMaterialization = resolve
+    })
+    const materializationStarted = new Promise<void>((resolve) => {
+      reportMaterializationStarted = resolve
+    })
+    const request = vi.fn<TylinaMcpRendererControl['request']>(async (value) => {
+      if (value.kind === 'get-current-main-file') {
+        return { kind: 'get-current-main-file', mainFile: 'main.typ' }
+      }
+      events.push('set-main')
+      return {
+        kind: 'set-main-file',
+        previousMainFile: 'main.typ',
+        mainFile: 'next.typ'
+      }
+    })
+    const server = createTylinaMcpAppControlServer({
+      rendererControl: { request, dispose: vi.fn() },
+      templates: {
+        listTemplates: vi.fn(),
+        inspectTemplate: vi.fn(),
+        materializeTemplate: vi.fn(async ({ spec }) => {
+          events.push('materialize-start')
+          reportMaterializationStarted()
+          await materializationGate
+          events.push('materialize-end')
+          return {
+            available: true as const,
+            template: {
+              source: 'tylina-slides' as const,
+              spec,
+              name: 'Amber Glass',
+              version: '4.0'
+            },
+            destination: '.',
+            entrypoint: 'demo.typ',
+            relocated: false,
+            createdFiles: ['demo.typ'],
+            unchangedFiles: [],
+            avoidedConflicts: []
+          }
+        })
+      }
+    })
+
+    try {
+      const client = createTylinaMcpAppControlClient(await server.createSession({
+        rootPath,
+        workspaceIdentityPath: rootPath
+      }))
+      const materialize = client.materializeTemplate({
+        spec: 'tylina:slides/rich/amber-glass@4.0'
+      })
+      await materializationStarted
+      const setMain = client.setMainFile({ mainFile: 'next.typ' })
+      await new Promise<void>((resolve) => setImmediate(resolve))
+      expect(events).toEqual(['materialize-start'])
+
+      releaseMaterialization()
+      await Promise.all([materialize, setMain])
+      expect(events).toEqual(['materialize-start', 'materialize-end', 'set-main'])
+    } finally {
+      releaseMaterialization()
       await server.dispose()
     }
   })

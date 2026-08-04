@@ -6,122 +6,133 @@ description: Author, refactor, diagnose, and verify Typst documents through Tyli
 # Typst Authoring
 
 Use Tylina's document-first workflow. Typst source and workspace resources are canonical;
-SVG, DOM, Monaco, overlays, and lenses are views or editing surfaces.
+SVG, DOM, Monaco, overlays, lenses, and rendered pages are views or editing surfaces.
 
-## Hard Contract
+## Contract
 
-1. Read the persisted main file, nearby source, imports, theme or template, and relevant
-   bibliography, data, and assets before editing.
-2. Preserve unrelated source, labels, references, package versions, and established style.
-3. Never guess a Typst or package API. Reuse an already imported version and its local
-   conventions. If a new dependency is necessary, verify its current official API first.
-4. Keep markup, math, and code modes distinct. Prefer semantic headings, lists, equations,
-   tables, figures, labels, and references over visual imitation.
-5. Treat `content` and `str` as different APIs. Before writing any reader-visible positional or
-   named argument, verify the function signature or an existing compiled call. When it accepts
-   content, use `[content]` so markup, styling, and semantic structure remain available. Use
-   strings only for parameters that actually require `str`, such as paths, identifiers,
-   enum-like values, and raw data; never choose a string merely because the text is short.
-6. Make the smallest reviewable source change. Do not normalize whitespace or restructure
-   working code unless the request requires it.
-7. Validate every changed document with `tylina_validate_document`. A source-changing turn is
-   incomplete until the current source has a successful validation receipt. Treat compilation
-   failure as blocking and resolve structured diagnostics at their source ranges.
-8. For layout changes, use `tylina_render_summary`, then an overview only to locate pages,
-   then `tylina_render_page` for each affected page. Check overflow, clipping, collisions,
-   contrast, missing content, and unexpected pagination.
-9. When the user requests a PDF, PNG, or SVG deliverable, use `tylina_export_document` only
-   after final validation. Keep the destination inside the workspace and authorize overwrite
-   only when replacement is explicit.
+1. Read the persisted current main, relevant nearby source, imports, template, data, and assets
+   before editing. Captured prompt context may be stale.
+2. Preserve unrelated source, labels, references, package versions, whitespace, and established
+   style. Make the smallest reviewable change.
+3. Never guess a Typst or package API. Reuse a compiled workspace pattern or read one narrow,
+   version-matched reference.
+4. Respect markup, math, and code modes. If an API accepts `content`, prefer `[content]`; use
+   strings only where the real signature requires `str`. Prefer semantic Typst structure over
+   visual imitation.
+5. A selection or insertion point bounds the edit. Document context does not authorize a rewrite.
+6. Edit normal workspace files so History remains authoritative. Never insert preview anchors,
+   placeholders, or invisible projection characters into source, history, or clipboard data;
+   preserve Chinese IME text.
+7. After changing source, require a successful validation receipt from
+   `tylina_validate_document`. A last-successful preview does not make a failed edit valid.
+8. For layout changes, use `tylina_render_summary`, then inspect only affected pages with
+   `tylina_render_page`; use an overview only to locate them. Check overflow, clipping,
+   collisions, contrast, missing content, and pagination.
+9. Export inside the workspace only after validation; overwrite only when explicit. Review-only
+   requests do not modify files unless requested.
 
 ## Workflow
 
-1. Run the workspace intent gate below before a whole-document creation or replacement task.
-2. Establish the target from the attached selection, insertion point, semantic node, or
-   document context. Reread the current file because captured context can be stale.
-3. Inspect the workspace's existing syntax and reusable definitions before introducing a
-   new pattern.
-4. When syntax is uncertain, read `${SKILL_DIR}/references/syntax-patterns.md`. If an edit crosses
-   markup, math, or code boundaries, also read
-   `${TYLINA_SKILLS_ROOT}/_shared/docs/typst/language-modes.md`, then verify against the official Typst
-   reference or an existing compile-verified workspace example.
-5. Apply the source edit through normal workspace files so Tylina History can review it.
-6. Validate and visually inspect in proportion to the change. Report any verification that
-   could not be completed.
+1. Run `tylina_workspace_info`; reread the persisted target and its dependencies.
+2. Apply the workspace and mutation gate below.
+3. Identify the exact target, selected mode, syntax mode, and existing local convention.
+4. Read only the focused resource needed for an uncertain syntax, package, template, or workflow.
+5. Edit the smallest authorized range through ordinary workspace files.
+6. Validate; fix structured diagnostics at their real source ranges.
+7. Render affected pages for visual work, then export only when requested. Report any verification
+   that could not be completed.
 
-## Workspace Intent Gate
+## Workspace and Mutation Gate
 
-Use `tylina_workspace_info`, then inspect the persisted workspace files and current main.
-Do not equate a missing attachment, an empty selection, or an untitled name with an empty
-document.
+An empty current main does not prove that the workspace is empty. Classify before writing:
 
-Classify the task before writing:
+- **Truly blank draft**: no authored source or materialized scaffold. A sufficient creation brief
+  may start from scratch; use the template workflow when a template is relevant.
+- **Selected scaffold**: stored materialization provenance or a coherent template-owned entrypoint
+  and file set establishes that its files exist. An explicit user choice identifies which template
+  to apply, but does not prove materialization. Never infer a scaffold from a filename alone.
+  Preserve its contract, author the intended entrypoint, switch with `tylina_set_main_file`, and
+  validate the newly current main.
+- **Populated document**: classify the request as in-place continuation, explicit overwrite,
+  distinct new artifact, or multi-file work. Preserve by default. Ask one concise question only
+  when continuation versus overwrite is genuinely ambiguous and materially changes the result.
 
-1. **Truly blank draft**: the current draft contains no authored document or selected template
-   scaffold. A whole-document creation task may start from scratch and use
-   `tylina_list_templates` when a template choice is relevant. Inspect shortlisted exact specs
-   with `tylina_inspect_template` before selecting one.
-2. **Selected template scaffold**: files such as `demo.typ`, `theme.md`, a template entry point,
-   or bundled assets prove that the user already selected a template. Read those files and
-   preserve that theme. Do not run theme selection again. Create or use the intended authored
-   main file, then call `tylina_set_main_file` after that file exists and is compile-ready.
-3. **Populated document**: infer from the explicit request whether to edit the current main,
-   replace its contents, create a new file and make it main, or build a multi-file document.
-   Preserve current content by default. Replacing it requires clear user intent; if two choices
-   would materially change the result, ask before writing.
+Apply these target rules:
 
-Creating a new file does not itself authorize changing main. Changing main does not authorize
-deleting the old document. Keep both actions visible in the result and verify the newly selected
-main before continuing layout or export work.
+1. A selection, insertion point, or explicit current-document edit stays at that target.
+2. Replace current authored source only when overwrite is explicit.
+3. A distinct new artifact beside a populated document uses a conflict-free `.typ` file. Keep
+   the previous file, switch through `tylina_set_main_file`, then validate the new current main.
+4. A selected scaffold keeps its examples and assets; author its intended main or a conflict-free
+   equivalent rather than replacing the scaffold blindly.
+5. Use multiple files only when the requested structure benefits; keep one validated entrypoint.
 
-## Entry Modes
+Creating a file alone does not authorize changing main; a distinct new document normally does.
+Changing main never authorizes deleting the old document. Creation needs a sufficient brief;
+transformation and review need existing or supplied source. Otherwise ask for the missing material.
 
-The catalog selects one mode; apply only that mode's task semantics:
+## Math Default
 
-- `author`: create or refactor a maintainable semantic Typst document.
-- `continue`: reread the persisted target, then continue in the surrounding purpose, voice,
-  terminology, tense, hierarchy, labels, and reference style. Add only requested content.
-- `improve`: improve clarity, flow, grammar, concision, and tone while preserving claims,
-  terminology, labels, references, facts, structure, and unrelated source.
-- `summarize`: report supported ideas, evidence, decisions, qualifications, attribution, and
-  open questions. Do not invent conclusions or edit unless requested.
-- `organize-notes`: make the hierarchy navigable while preserving facts, attribution, tasks,
-  decisions, unresolved questions, and all non-duplicate material.
-- `report`: establish purpose, audience, scope, and evidence; separate observations, findings,
-  interpretation, recommendations, unresolved questions, and supported conclusions.
-- `assignment`: establish learner level and objectives, preserve requirements and supplied
-  facts, and clearly separate prompts, solutions, hints, rubrics, and instructor notes.
-- `diagnose`: call `tylina_validate_document`, use structured diagnostics and real ranges,
-  explain the owning boundary, and make only the smallest requested fix.
+Preserve established math conventions. Never put LaTeX commands inside Typst-native `$...$` math.
+Use confidently authored native math after inspecting its render; for LaTeX formulas or uncertain
+Typst-native spelling, use MiTeX raw content:
 
-## Package and Template Rules
+```typst
+#import "@preview/mitex:0.2.7": *
 
-- Existing imports and templates always win over a bundled catalog or online recommendation.
-- When the user explicitly asks to find, choose, or use a template and no selected scaffold
-  exists, call `tylina_list_templates` before Web search, `typst init`, or hand-written styling.
-  It is a shortlist, not template contents. Call `tylina_inspect_template` for only the exact
-  candidate specs needed to compare their versioned guide, manifest, entry source, files, or
-  preview. Request thumbnail only when visual comparison helps. Repository links are provenance,
-  not a substitute for the selected package version.
-- Inspection is read-only. Apply the chosen template through Tylina Template Gallery or normal
-  audited workspace file edits; do not write into the package cache. Do not claim a template was
-  applied until the required files exist in the current workspace and the selected main passes
-  Tylina validation.
-- Do not silently upgrade a version or edit the Typst package cache.
-- Treat bundled recipes under `${TYLINA_SKILLS_ROOT}/_shared` as pinned examples, not as
-  permission to add every package they mention.
-- Packaged documentation is discoverable from
-  `${TYLINA_SKILLS_ROOT}/_shared/docs/index.json`. Follow its collection index to locate one
-  narrow official reference. The mirrors are query material, not required context; never load
-  an entire documentation collection for a targeted edit.
-- Copy only the files needed by the chosen recipe or theme into the workspace. Never make
-  `local/`, the package cache, or the bundled Skills directory a workspace runtime dependency.
+Euler's identity is #mi(`e^{i\pi} + 1 = 0`).
 
-## Editing Safety
+#mitex(`\int_{-\infty}^{\infty} e^{-x^2} \, dx = \sqrt{\pi}`)
 
-- Do not insert preview anchors, generated placeholders, or invisible projection characters
-  into canonical source, clipboard data, or history.
-- Preserve Chinese IME text and avoid edits that depend on simulated key sequences.
-- A compile failure may keep the last successful preview, but it never counts as a successful
-  source edit.
-- For review-only requests, do not modify files unless the user explicitly asks for changes.
+// In code mode, omit the markup escape:
+#let energy = mitex(`E = mc^2`)
+```
+
+Use raw backticks, not quoted LaTeX strings. Before adding MiTeX, read
+`_shared/packages/mitex/README.md` and its `demo.typ`. Compilation proves syntax, not mathematical
+correctness; compare the formula with its source and inspect the rendered notation.
+
+## Common Package Discovery
+
+- Math: **MiTeX** (`amsmath`-style input), **Theorion** (`amsthm` / `thmtools`).
+- Algorithms/code: **Lovelace** (`algorithm2e`), **Codly** or **Zebraw** (`minted` / `listings`).
+- Tables/tasks: **Tablem** (`booktabs` / `tabularx`), **Cheq** (`enumitem`-style tasks).
+- Charts/diagrams: **Lilaq** (`pgfplots`), **Gribouille** (grammar of graphics),
+  **Merman** (Mermaid/TikZ-adjacent diagrams).
+- Layout/utilities: **Pinit** (`tikzmark`), **Shadowed** (`tcolorbox` shadows), **Numbly**
+  (counters), **Tiaoma** (`qrcode`), and **Cuti** (`xeCJK` synthetic styles).
+
+These are discovery hints, not API compatibility claims. When a capability is relevant, read
+`_shared/packages/index.json`, select one entry, then load only its `readme_path` and `demo_path`
+under `_shared/packages/`. Existing workspace imports win; never recall versions from memory or
+add a package merely because it is listed.
+
+## Modes
+
+- `author`: create or refactor semantic, maintainable Typst.
+- `continue`: preserve surrounding purpose, voice, terminology, hierarchy, labels, and references.
+- `improve`: improve clarity and flow without changing claims, facts, structure, or unrelated source.
+- `summarize`: preserve attribution while reporting supported ideas, evidence, decisions, and limits.
+- `organize-notes`: improve hierarchy while preserving facts, attribution, tasks, unresolved items,
+  and all non-duplicate material.
+- `report`: establish purpose, audience, and scope; separate evidence, findings, interpretation,
+  recommendations, and limits.
+- `assignment`: establish learner, objectives, artifact type, prompts, solutions, hints, and rubric;
+  read `typst-authoring/references/assignment.md` before selecting an exam or worksheet template.
+- `diagnose`: validate, explain the owning boundary, apply the smallest safe fix unless the user
+  requested diagnosis only, then validate again.
+
+## Progressive Resources
+
+- Syntax pattern uncertain: `typst-authoring/references/syntax-patterns.md`.
+- Markup/code/math boundary uncertain: `_shared/docs/typst/language-modes.md`.
+- Assignment, worksheet, or exam: `typst-authoring/references/assignment.md`.
+- New package or template selection/application:
+  `typst-authoring/references/templates-and-packages.md`.
+- Official Typst or Touying behavior: route through `_shared/docs/index.json` to one narrow page.
+- Package capability/API: route through `_shared/packages/index.json` to one README and demo.
+
+All paths above are relative to Tylina's Skills root and readable with
+`tylina_read_skill_resource`. Resolve executable or binary resources from `skillsRoot` returned by
+`tylina_workspace_info` or `tylina_tool_runtime`; never import a packaged Skill path from final
+Typst source.

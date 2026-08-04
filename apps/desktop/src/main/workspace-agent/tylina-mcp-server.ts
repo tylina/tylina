@@ -20,9 +20,11 @@ import {
 } from './tylina-mcp-tools'
 import {
   DEFAULT_MCP_TEMPLATE_LIMIT,
+  MAX_MCP_TEMPLATE_DESTINATION_LENGTH,
   MAX_MCP_TEMPLATE_FILTER_LENGTH,
   MAX_MCP_TEMPLATE_LIMIT,
-  MAX_MCP_TEMPLATE_QUERY_LENGTH
+  MAX_MCP_TEMPLATE_QUERY_LENGTH,
+  MAX_MCP_TEMPLATE_SPEC_LENGTH
 } from './tylina-mcp-templates'
 import {
   TEMPLATE_INSPECTION_SECTIONS
@@ -35,6 +37,7 @@ export const TYLINA_MCP_TOOLS = {
   exportDocument: 'tylina_export_document',
   listTemplates: 'tylina_list_templates',
   inspectTemplate: 'tylina_inspect_template',
+  materializeTemplate: 'tylina_materialize_template',
   readSkillResource: 'tylina_read_skill_resource',
   validateDocument: 'tylina_validate_document',
   documentOutline: 'tylina_document_outline',
@@ -64,7 +67,7 @@ export function createTylinaMcpServer({
   registerTool(
     server,
     TYLINA_MCP_TOOLS.workspaceInfo,
-    'Inspect the current Tylina workspace and main document.',
+    'Inspect the current Tylina workspace, main document, and packaged resource roots.',
     () => tools.workspaceInfo()
   )
   server.registerTool(TYLINA_MCP_TOOLS.toolRuntime, {
@@ -195,7 +198,7 @@ export function createTylinaMcpServer({
       spec: z.string()
         .trim()
         .min(1)
-        .max(512)
+        .max(MAX_MCP_TEMPLATE_SPEC_LENGTH)
         .describe('Exact template spec returned by `tylina_list_templates`.'),
       include: z.array(z.enum(TEMPLATE_INSPECTION_SECTIONS))
         .min(1)
@@ -210,6 +213,44 @@ export function createTylinaMcpServer({
   }, async ({ spec, include }) => createTemplateInspectionResult(
     await tools.inspectTemplate({ spec, include })
   ))
+  server.registerTool(TYLINA_MCP_TOOLS.materializeTemplate, {
+    description:
+      'Materialize one exact template selected and inspected through Tylina into the current ' +
+      'workspace. Without a destination, Tylina uses the workspace root when no existing path ' +
+      'differs; otherwise it isolates the complete template under a conflict-free ' +
+      '`themes/` or `templates/` directory. Existing different files are never overwritten. ' +
+      'Use the returned entrypoint and file lists before authoring or switching main.',
+    inputSchema: z.object({
+      spec: z.string()
+        .trim()
+        .min(1)
+        .max(MAX_MCP_TEMPLATE_SPEC_LENGTH)
+        .describe('Exact template spec returned by `tylina_list_templates`.'),
+      destination: z.string()
+        .trim()
+        .min(1)
+        .max(MAX_MCP_TEMPLATE_DESTINATION_LENGTH)
+        .optional()
+        .describe(
+          'Optional portable workspace-relative directory. Omit for conflict-safe automatic placement.'
+        )
+    }),
+    annotations: mutationAnnotations(
+      'Copy an exact template into the current Tylina workspace.',
+      false,
+      true
+    )
+  }, async ({ spec, destination }) => {
+    const result = await tools.materializeTemplate({
+      spec,
+      ...(destination === undefined ? {} : { destination })
+    })
+    return {
+      content: [{ type: 'text' as const, text: JSON.stringify(result) }],
+      structuredContent: result,
+      ...(result.available ? {} : { isError: true })
+    }
+  })
   server.registerTool(TYLINA_MCP_TOOLS.readSkillResource, {
     description:
       'Read one bounded UTF-8 text resource from Tylina\'s packaged Skills catalog. ' +
@@ -357,6 +398,9 @@ export function createTylinaMcpSessionInstructions(
       'For an explicit template request without an existing selected scaffold, call',
       '`tylina_list_templates` before Web search, a package CLI, or hand-written styling.',
       'Inspect shortlisted exact specs with `tylina_inspect_template` before choosing one.',
+      'When the chosen template is not already present, copy its exact resolved files into',
+      'the current workspace with `tylina_materialize_template`; do not stop merely because',
+      'the inspection tool is read-only or transcribe a template by hand.',
       'After changing Typst source, do not finish until `tylina_validate_document` reports',
       '`valid: true` for the current source; structured compile failures are blocking.'
     ].join(' '),
@@ -511,13 +555,14 @@ function readOnlyAnnotations(title: string, openWorldHint = false) {
 function mutationAnnotations(
   title: string,
   destructiveHint: boolean,
-  openWorldHint = false
+  openWorldHint = false,
+  idempotentHint = true
 ) {
   return {
     title,
     readOnlyHint: false,
     destructiveHint,
-    idempotentHint: true,
+    idempotentHint,
     openWorldHint
   }
 }

@@ -3,6 +3,10 @@ import {
   TYPST_PREVIEW_PACKAGE_INDEX_URL
 } from '../template-gallery/package-index'
 import type {
+  TemplateMaterializationRequest,
+  TemplateMaterializationResult
+} from '../template-gallery/materializer'
+import type {
   TemplateInspectionRequest,
   TemplateInspectionResult,
   TemplateInspectionSection,
@@ -14,9 +18,10 @@ export const DEFAULT_MCP_TEMPLATE_LIMIT = 20
 export const MAX_MCP_TEMPLATE_LIMIT = 50
 export const MAX_MCP_TEMPLATE_QUERY_LENGTH = 256
 export const MAX_MCP_TEMPLATE_FILTER_LENGTH = 128
+export const MAX_MCP_TEMPLATE_DESTINATION_LENGTH = 4_096
 
 const MAX_MCP_TEMPLATE_ERROR_LENGTH = 2_048
-const MAX_MCP_TEMPLATE_SPEC_LENGTH = 512
+export const MAX_MCP_TEMPLATE_SPEC_LENGTH = 512
 const MAX_MCP_TEMPLATE_NAMESPACE_LENGTH = 128
 const MAX_MCP_TEMPLATE_NAME_LENGTH = 256
 const MAX_MCP_TEMPLATE_VERSION_LENGTH = 128
@@ -124,6 +129,17 @@ export interface TylinaMcpTemplateInspectionFailure {
 export type TylinaMcpTemplateInspectionResult =
   | TylinaMcpTemplateInspection
   | TylinaMcpTemplateInspectionFailure
+
+export interface TylinaMcpTemplateMaterializeRequest {
+  spec: string
+  destination?: string
+}
+
+export type TylinaMcpTemplateMaterializationResult = TemplateMaterializationResult
+
+export type MaterializeTemplate = (
+  request: TemplateMaterializationRequest
+) => Promise<TemplateMaterializationResult>
 
 export type InspectTemplate = (
   request: TemplateInspectionRequest

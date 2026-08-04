@@ -229,7 +229,7 @@ Since all colors/fonts/components live in `template.typ`, visual consistency is 
 
 For courses in mathematics, physics, computer science, etc.:
 
-- **Default to MiTeX** (`#mi(`...`)` inline, `#mitex(`...`)` block) — see `shared-standards.md` §7 "Math Equations". This avoids error-prone LaTeX→Typst math rewriting
+- **Default to MiTeX** (``#mi(`...`)`` inline, ``#mitex(`...`)`` block) — see `shared-standards.md` §7 "Math Equations". This avoids error-prone LaTeX→Typst math rewriting
 - **Import**: `#import "@preview/mitex:0.2.7": *`
 - **Typst native math** (`$ ... $`): Only when the user explicitly requests it AND you are confident in Typst math syntax
 - **Theorem environments**: Use `theorion` package — see `${TYLINA_SKILLS_ROOT}/_shared/packages/theorion/README.md` for full API

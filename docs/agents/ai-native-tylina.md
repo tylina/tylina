@@ -237,12 +237,22 @@ TypeScript 只保留可序列化 id、target、兼容别名和 UI presentation�
 
 Skills 内容遵守以下边界：
 
-- 一个可复用的 Typst 核心 Skill 提供语法、样式、表格、论文、转换、package、
-  调试和性能参考；
-  Touying、论文、定理证明、表格、报告和作业等领域 Skill 组合核心能力，
-  不复制互相漂移的 Typst 基础说明；
+- 一个可复用的 Typst 核心 Skill 提供 canonical source、workspace mutation、语法模式、
+  content/str 边界、package discovery、真实 validation 与页面复核；
+  Slides、论文、定理证明、表格、图表、diagram 和伪代码等领域 Skill 组合核心能力，
+  报告与作业使用核心 mode 和按需 reference，不能复制互相漂移的基础说明；
   reader-visible 参数在真实 API 接受 `content` 时使用 `[content]`，
   只有真实类型要求 `str` 时才使用字符串。
+- core 始终提供一个紧凑的常用 package capability map，
+  让会话知道 MiTeX、Theorion、Lovelace、Tablem、Lilaq 等能力存在；
+  真正选中能力后，才从 `_shared/packages/index.json` 动态读取对应 README 与 demo，
+  不能把所有 package 文档预加载进 session instructions。
+- 始终加载的 `typst-authoring` core 不超过 10 KiB；
+  只保留常用不变量、最小正确示例与动态资源路由。
+  试卷选型、模板物化和其它低频流程放进按需 reference，不能回填到 core。
+- 新写 LaTeX 公式或不确定 Typst native math 时，默认使用 MiTeX raw content：
+  行内 ``#mi(`...`)``，行间 ``#mitex(`...`)``；已有文档的已验证 native math 可以保留。
+  编译成功只证明语法可接受，公式仍须与来源核对并检查渲染结果。
 - 内置任务入口组合共享 Typst core、目标类型与一种 workflow；
   review 不默认修改，source 修改后做真实 validation，
   visual 再按 summary、overview、目标页 PNG 复核，diagnostic 只使用结构化 diagnostics。
@@ -259,15 +269,59 @@ Skills 内容遵守以下边界：
 通用 Typst 创作、数学证明创作和语义表格创建不再由对应的 review/clarify 入口代替。
 选择 Skill 后，共享 composer 只组合当前 target、一个 validation workflow，
 以及该领域需要的 packaged Skill resource。
-只有 workspace intent gate 证明当前是全空工作区时，
+每个入口同时声明一种有界 intent，短路由在领域 Skill 读取失败前也能保持安全默认值：
+
+- `create-or-edit`：空文档且 brief 充分时可以创作；已有内容默认保留，
+  覆写必须由用户明确要求。
+- `transform-existing`：必须有 target 或用户提供的 source；两者都没有时先索取材料，
+  不能凭空生成替代品。
+- `review`：默认只报告，不修改；没有可审阅 source 时先索取材料。
+- `diagnose`：先用真实 validation evidence 定位问题，再做最小安全修复并验证；
+  用户明确要求只诊断时不改 source。
+
+完整 Skill Picker 面对 blank target 时，先显示 `create-or-edit`；
+需要已有或用户提供材料的 `transform-existing`、`review` 与 `diagnose` 置后，但不隐藏。
+
+Selection、insertion、document 和 blank 只决定目标范围，不能扩大修改授权。
+其中 blank 只证明 current main 为空；workspace 仍可能含有已选模板 scaffold 或其它源文件。
+任何会修改非空 authored source 的任务，
+都先把意图归类为原位续写、明确覆写或独立新作品。
+用户措辞已经明确时直接执行；只有续写与覆写仍有真实歧义且会显著改变结果时，
+才在写入前询问一个简短问题。默认保留现有内容。
+全量创作、续写、选区改写、明确覆写、新 main 与多文件分解，
+统一经过 Typst core 的 workspace intent gate。
+因此领域 Skill 不需要各自复制一套工作区判断，也不能绕开现有内容保护。
+共享 gate 按“原目标编辑、明确覆写、新文件、多文件 entrypoint”的顺序决定写入位置。
+创建明显不同的新作品时，默认用无冲突的新文件，经 `tylina_set_main_file` 编译门切 main，
+再验证 current main，并保留旧文件；
+只有作品边界仍有真实歧义时才追问，不能为了规避决定而停工。
+内置 Slides scaffold 的 `demo.typ` 是主题 API 示例；默认写 `main.typ` 或无冲突等价文件，
+再通过 `tylina_set_main_file` 编译并切到新 entrypoint，随后验证新的 current main。
+只有目标尚未受现有 scaffold 约束，且任务确实需要模板时，
 创作类 Skill 才把 template discovery 当作候选流程。
-已有 `demo.typ`、`theme.md` 或模板资源表示主题已经选定，
-不能重新选主题，也不能把未初始化的模板描述成已经写入 workspace。
+非空 workspace 中明确创建独立新作品时，也可以把模板物化到无冲突路径，
+但不能借此覆写或删除现有作品。
+用户明确选择模板只确定待应用的 exact template，不能证明模板已经物化。
+只有已记录的 materialization provenance，或一致的模板 entrypoint 与文件集合，
+才能证明 scaffold 已经存在；`demo.typ`、`theme.md` 等文件名本身不能作为判断依据。
+已存在的 scaffold 不能重新选主题，也不能把未初始化的模板描述成已经写入 workspace。
 用户明确要求查找、选择或使用模板，且 workspace 没有已选 scaffold 时，
 Agent 必须先调用 `tylina_list_templates`，再考虑 Web search、package CLI 或手写样式。
 Catalog metadata 只证明模板存在；
+Agent 选择并 inspect exact `spec` 后，必须调用 `tylina_materialize_template`，
+或在该工具不可用时从 workspace info 返回的受信 resource root 精确复制目录；
 所需文件进入当前 workspace、current main 选择正确且验证成功后，
 Agent 才能声称已经应用模板。
+`assignment` 先区分普通作业、练习单、测验与正式试卷；
+空 workspace 中的试卷类任务可以主动用 `exam`、`worksheet` 等词检索 Registry。
+中文试卷在当前 catalog 返回时把 `ezexam`、`examora` 等中文候选加入 shortlist，
+但仍须 inspect exact spec，不能硬编码版本或凭包名猜 API。
+模板先按语言、作品类型、当前 API、许可证、编译器兼容性、预览和所需能力筛选；
+只有多个候选都适合且能取得新鲜数据时，才把 stars 和仓库活跃度作为弱排序信号。
+stars 不能代替版本化模板内容和真实编译，也不能把实时数量固化进 Skill。
+需要该弱排序信号时，可以读取非官方
+`https://orangex4.github.io/typst-universe-with-stars/packages.json`，
+但必须检查 `updated_at` 并按精确 package identity 匹配；该站不拥有模板版本与 API 真相。
 
 ACP 报告 `.typ` source edit 后，本轮必须在最后一次 edit 之后取得一次
 `tylina_validate_document` 的 `valid: true` 回执。
@@ -284,6 +338,10 @@ packaged build 把相同目录作为只读 resources 发布；
 开发态与发布态通过同一个 root resolver 定位，不能依赖被忽略的 `local/` checkout。
 选中 Skill 后，Agent 通过只读 `tylina_read_skill_resource` 按 portable relative path
 渐进读取需要的 text reference；main 不把整个 reference tree 塞进 prompt。
+顶层 Skill 和常用 workflow 中的 packaged text path 必须能直接作为该工具的 `path`；
+不能依赖 ACP Agent 恰好设置了 `SKILL_DIR` 或 `TYLINA_SKILLS_ROOT`。
+只有执行脚本或复制二进制资源时，才把 workspace info 或 tool runtime 返回的 `skillsRoot`
+解析成 host path；最终 Typst source 不能运行时依赖 packaged Skills root。
 该工具只读取受信 packaged root 内的 UTF-8 文本，拒绝绝对路径、越界、symlink、
 不支持的扩展名和超过 128 KiB 的单文件，并返回 byte count 与 SHA-256。
 
@@ -454,6 +512,8 @@ Agent 可以把 Skills 或其它能力暴露为 commands，
 Tylina MCP 的第一阶段提供：
 
 - 获取当前 workspace 与 main file 状态。
+- 返回 packaged Skills 与内置 Slides themes 的只读 host root，
+  让具备文件系统能力的 Agent 可以直接检查稳定资源目录。
 - 编译候选 workspace-relative `.typ` 文件，成功后通过当前 Tylina 窗口切换 main file。
 - 通过既有 Tinymist export pipeline 导出 current main 的 PDF、PNG 或 SVG。
 - 使用真实 Typst/Tinymist compile。
@@ -468,6 +528,9 @@ Tylina MCP 的第一阶段提供：
 - 对列表返回的 exact `spec` 渐进 inspect README 或 `theme.md`、manifest、entry source、
   bounded file inventory 与 thumbnail；文本返回 byte count、SHA-256 和截断状态，
   图片使用 MCP image content。
+- 把已 inspect 的 exact `spec` 物化到当前 active workspace；
+  只新增缺失文件或跳过相同文件，已有不同文件不覆盖，
+  自动使用无冲突的 `themes/` 或 `templates/` 子目录。
 - 按 portable relative path 读取一个受信 packaged Skill UTF-8 text resource；
   单文件最多 128 KiB，并返回 media type、byte count 与 SHA-256。
 - 通过一个 `tylina_tool_runtime` 返回可复用的 `uv` 绝对路径与隔离环境；
@@ -497,7 +560,7 @@ Template Gallery 与 Agent 共用主进程 Template Registry 的五分钟 snapsh
 List 只读 metadata，不逐项下载 package；inspect 精确 `spec` 时才由 Tinymist
 解析 exact-version package root，并按 include 集合读取所需资源。
 Package metadata、文档、源码、图片和网络错误都视为不可信输入；
-结果必须有界，且两个工具的 MCP annotation 必须声明 `openWorldHint`。
+结果必须有界，且 list、inspect 与 materialize 的 MCP annotation 必须声明 `openWorldHint`。
 Links 只表达 provenance 或外部 fallback，不能用 repository HEAD 替代所选 package version。
 Skill resource 工具只接受 canonical relative path，使用标准 host path ownership 检查
 限制在 packaged Skills root；它不读取 workspace、package cache 或任意宿主路径，
@@ -516,8 +579,10 @@ Overview 必须在一个 sidecar snapshot 中渲染，限制总像素和编码�
 Tylina MCP 2.0 可以继续提供跨 include 的 compiled/exported outline 等只读工具。
 多页文档先通过有界 overview 找异常页，再按页获取图像，
 不能默认把整篇高分辨率页面塞入一次 tool result。
-未来修改 source 的工具必须通过显式 permission、WorkspaceEdit、History 和 Visual Diff transaction，
-不能绕过编辑模型直接写 canonical source。
+未来语义修改已有非空 source 的工具必须通过显式 permission、WorkspaceEdit、History
+和 Visual Diff transaction，不能绕过编辑模型直接写 canonical source。
+模板 materializer 只允许创建缺失路径或跳过 byte-identical 文件；
+冲突时自动隔离或失败，不能覆盖 renderer 中可能尚未保存的 source。
 
 ## 文档上下文与并发编辑
 

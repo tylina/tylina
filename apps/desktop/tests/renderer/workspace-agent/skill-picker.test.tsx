@@ -11,6 +11,9 @@ import {
   filterWorkspaceAgentSkills
 } from '../../../src/renderer/src/workspace-agent/skill-catalog'
 import { translate } from '../../../src/shared/locale'
+import {
+  getWorkspaceAgentSkillEntrypoint
+} from '../../../src/shared/workspace-agent-skills'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean })
   .IS_REACT_ACT_ENVIRONMENT = true
@@ -29,10 +32,23 @@ describe('workspace Agent Skill picker', () => {
       target: 'blank',
       translate: (key) => translate('en', key)
     }).slice(0, 3).map((skill) => skill.id)).toEqual([
-      'organize-notes',
       'write-report',
-      'quick-slides'
+      'quick-slides',
+      'typst-authoring'
     ])
+
+    const blankSkills = filterWorkspaceAgentSkills({
+      query: '',
+      target: 'blank',
+      translate: (key) => translate('en', key)
+    })
+    const firstNonCreation = blankSkills.findIndex((skill) =>
+      getWorkspaceAgentSkillEntrypoint(skill.id).intent !== 'create-or-edit'
+    )
+    expect(firstNonCreation).toBeGreaterThan(0)
+    expect(blankSkills.slice(firstNonCreation).every((skill) =>
+      getWorkspaceAgentSkillEntrypoint(skill.id).intent !== 'create-or-edit'
+    )).toBe(true)
 
     expect(filterWorkspaceAgentSkills({
       query: 'proof',

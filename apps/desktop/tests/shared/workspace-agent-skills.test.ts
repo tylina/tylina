@@ -86,6 +86,7 @@ describe('workspace Agent built-in Skills', () => {
     expect(instruction).toContain('source-backed selection')
     expect(instruction).toContain('bundled typst-authoring Skill')
     expect(instruction).toContain('Apply mode summarize')
+    expect(instruction).toContain('does not modify workspace files')
   })
 
   test('describes an exact insertion point without treating it as a blank document', () => {
@@ -95,6 +96,7 @@ describe('workspace Agent built-in Skills', () => {
     })
 
     expect(instruction).toContain('source-backed insertion point')
+    expect(instruction).toContain('requires existing target content')
     expect(instruction).not.toContain('current blank document')
   })
 
@@ -144,6 +146,11 @@ describe('workspace Agent built-in Skills', () => {
       skill: 'typst-slides',
       mode: 'quick'
     })
+    expect(getWorkspaceAgentSkillEntrypoint('organize-notes')).toMatchObject({
+      skill: 'typst-authoring',
+      mode: 'organize-notes',
+      intent: 'transform-existing'
+    })
   })
 
   test('grounds creation Skills in their selected target', () => {
@@ -151,7 +158,12 @@ describe('workspace Agent built-in Skills', () => {
       id: 'typst-authoring',
       target: 'blank'
     })
-    expect(authoring).toContain('workspace-intent gate')
+    expect(authoring).toContain('workspace intent gate')
+    expect(authoring).toContain('replacing a populated document requires')
+    expect(authoring).toContain('classify the requested mutation')
+    expect(authoring).toContain('in-place continuation')
+    expect(authoring).toContain('explicit overwrite')
+    expect(authoring).toContain('distinct new artifact')
 
     const proof = createWorkspaceAgentSkillInstruction({
       id: 'write-math-proof',
@@ -167,6 +179,11 @@ describe('workspace Agent built-in Skills', () => {
       'typst-authoring',
       'typst-tables'
     ])
+
+    expect(createWorkspaceAgentSkillInstruction({
+      id: 'typst-diagnostics',
+      target: 'document'
+    })).toContain('applies the smallest safe fix')
   })
 
   test('keeps every target-specific instruction bounded', () => {

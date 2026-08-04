@@ -1,4 +1,4 @@
-import { readdir, readFile } from 'node:fs/promises'
+import { lstat, readdir, readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 
 import { describe, expect, test } from 'vitest'
@@ -11,6 +11,7 @@ import {
 } from '../../../src/main/workspace-agent/prompt-content'
 import {
   WORKSPACE_AGENT_SKILL_IDS,
+  WORKSPACE_AGENT_SKILL_INTENTS,
   WORKSPACE_AGENT_SKILL_RESOURCE_IDS
 } from '../../../src/shared/workspace-agent-skills'
 
@@ -80,6 +81,7 @@ describe('workspace Agent bundled Skill resources', () => {
         id: string
         skill: string
         mode: string
+        intent: string
       }>
     }
 
@@ -114,13 +116,130 @@ describe('workspace Agent bundled Skill resources', () => {
     for (const entrypoint of catalog.entrypoints) {
       expect(catalogIds, entrypoint.id).toContain(entrypoint.skill)
       expect(entrypoint.mode.trim(), entrypoint.id).not.toBe('')
+      expect(WORKSPACE_AGENT_SKILL_INTENTS, entrypoint.id).toContain(
+        entrypoint.intent
+      )
+      const skill = await readFile(
+        `${skillsRootPath}/${entrypoint.skill}/SKILL.md`,
+        'utf8'
+      )
+      expect(skill, `${entrypoint.id} -> ${entrypoint.mode}`).toContain(
+        `\`${entrypoint.mode}\``
+      )
     }
     const authoring = await readFile(
       `${skillsRootPath}/typst-authoring/SKILL.md`,
       'utf8'
     )
-    expect(authoring).toContain('call `tylina_list_templates` before Web search')
+    expect(Buffer.byteLength(authoring), 'always-loaded typst-authoring core')
+      .toBeLessThanOrEqual(10 * 1024)
     expect(authoring).toContain('successful validation receipt')
+    expect(authoring).toContain('A distinct new artifact beside a populated document')
+    expect(authoring).toMatch(
+      /Prefer semantic Typst structure over\s+visual imitation/u
+    )
+    expect(authoring).toMatch(
+      /Never infer a scaffold from a filename alone/u
+    )
+    expect(authoring).toMatch(
+      /An explicit user choice identifies which template\s+to apply, but does not prove materialization/u
+    )
+    expect(authoring).not.toContain('`demo.typ`, `theme.md`')
+    expect(authoring).toContain(
+      'Creating a file alone does not authorize changing main'
+    )
+    expect(authoring).toContain('keep one validated entrypoint')
+    expect(authoring).toMatch(
+      /Report any verification\s+that could not be completed/u
+    )
+    expect(authoring).toContain('confidently authored native math')
+    expect(authoring).toContain(
+      'Never put LaTeX commands inside Typst-native `$...$` math'
+    )
+    expect(authoring).toContain('#mi(`')
+    expect(authoring).toContain('#mitex(`')
+    expect(authoring).toContain('#import "@preview/mitex:0.2.7": *')
+    expect(authoring).toContain('Euler\'s identity is #mi(`e^{i\\pi} + 1 = 0`)')
+    expect(authoring).toContain('#let energy = mitex(`E = mc^2`)')
+    expect(authoring).toContain('_shared/packages/mitex/README.md')
+    expect(authoring).toContain('in-place continuation')
+    expect(authoring).toContain('explicit overwrite')
+    expect(authoring).toContain('## Common Package Discovery')
+    expect(authoring).toContain('_shared/packages/index.json')
+    expect(authoring).toContain('`readme_path` and `demo_path`')
+    expect(authoring).toContain('add a package merely because it is listed')
+    expect(authoring).toContain('**MiTeX**')
+    expect(authoring).toContain('**Theorion**')
+    expect(authoring).toContain('**Lovelace**')
+    expect(authoring).toContain('typst-authoring/references/assignment.md')
+    expect(authoring).toContain(
+      'typst-authoring/references/templates-and-packages.md'
+    )
+    const assignment = await readFile(
+      `${skillsRootPath}/typst-authoring/references/assignment.md`,
+      'utf8'
+    )
+    expect(assignment).toContain('`ezexam` and')
+    expect(assignment).toContain('`examora`')
+    expect(assignment).toContain('may break a close tie')
+    expect(assignment).toContain('explicitly distinct new artifact')
+    const templatesAndPackages = await readFile(
+      `${skillsRootPath}/typst-authoring/references/templates-and-packages.md`,
+      'utf8'
+    )
+    expect(templatesAndPackages).toMatch(
+      /call `tylina_list_templates` before Web\s+search/u
+    )
+    expect(templatesAndPackages).toContain('`tylina_materialize_template`')
+    expect(templatesAndPackages).toContain('Inspection is read-only')
+    expect(templatesAndPackages).toContain('thumbnail only when')
+    expect(templatesAndPackages).toContain('For bundled resources only')
+    const slides = await readFile(
+      `${skillsRootPath}/typst-slides/SKILL.md`,
+      'utf8'
+    )
+    expect(slides).toMatch(
+      /read `theme\.md` and `demo\.typ`, keep the demo as the working API\s+example/u
+    )
+    expect(slides).toContain('`tylina_set_main_file`')
+    expect(slides).toMatch(/not a filename\s+alone/u)
+    expect(slides).toContain('does not prove that its files exist')
+    expect(slides).toMatch(/bundled\s+slide-theme convention/u)
+    expect(slides).toContain('_shared/packages/mitex/README.md')
+    expect(slides).toContain('`#mi(`')
+    expect(slides).toContain('`#mitex(`')
+  })
+
+  test('keeps primary workflow resource paths portable and available', async () => {
+    const workflowPaths = [
+      ...WORKSPACE_AGENT_SKILL_RESOURCE_IDS.map((id) => `${id}/SKILL.md`),
+      'typst-authoring/references/assignment.md',
+      'typst-authoring/references/templates-and-packages.md',
+      'typst-slides/references/seaslides/workflows/quick-mode.md',
+      'typst-slides/references/seaslides/workflows/select-theme.md',
+      'typst-slides/references/seaslides/workflows/visual-review.md',
+      'typst-slides/references/seaslides/references/shared-standards.md',
+      'typst-slides/references/seaslides/references/shared-standards-extended.md',
+      '_shared/docs/typst/language-modes.md',
+      '_shared/docs/typst/tables.md',
+      '_shared/packages/README.md',
+      '_shared/packages/lilaq/README.md'
+    ]
+    for (const workflowPath of workflowPaths) {
+      const workflow = await readFile(`${skillsRootPath}/${workflowPath}`, 'utf8')
+      expect(workflow, workflowPath).not.toContain('${SKILL_DIR}')
+      expect(workflow, workflowPath).not.toContain('${TYLINA_SKILLS_ROOT}')
+
+      const resources = [...workflow.matchAll(
+        /`((?:_shared|typst-[a-z-]+)\/[^`<>$]+)`/gu
+      )].map((match) => match[1])
+      for (const resource of resources) {
+        await expect(
+          lstat(`${skillsRootPath}/${resource}`),
+          `${workflowPath} -> ${resource}`
+        ).resolves.toBeDefined()
+      }
+    }
   })
 
   test('packages a clean, revision-pinned SeaSlides helper snapshot', async () => {
@@ -136,5 +255,30 @@ describe('workspace Agent bundled Skill resources', () => {
       })
     expect(await readFile(`${scriptRootPath}/TYLINA.md`, 'utf8'))
       .toContain('Never run `project_manager.py init` in Tylina.')
+  })
+
+  test('keeps the common package catalog dynamically discoverable', async () => {
+    const catalog = JSON.parse(await readFile(
+      `${skillsRootPath}/_shared/packages/index.json`,
+      'utf8'
+    )) as {
+      packages: Array<{
+        name: string
+        readme_path: string
+        demo_path: string
+        rough_analogues: string[]
+      }>
+    }
+
+    expect(catalog.packages.length).toBeGreaterThan(10)
+    for (const entry of catalog.packages) {
+      expect(entry.rough_analogues.length, entry.name).toBeGreaterThan(0)
+      await expect(lstat(
+        `${skillsRootPath}/_shared/packages/${entry.readme_path}`
+      )).resolves.toBeDefined()
+      await expect(lstat(
+        `${skillsRootPath}/_shared/packages/${entry.demo_path}`
+      )).resolves.toBeDefined()
+    }
   })
 })

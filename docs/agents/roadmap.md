@@ -30,6 +30,7 @@ Tylina 要成为“Typst 版本的 Typora”: 用户主要编辑排版后的文�
 - 快速 PDF 与 Tinymist-backed Export Tool 已接入，Draft 使用真实持久化路径导出；
 - 独立 Agent/Terminal dock、ACP sessions、Settings、内置 Skills、Tylina MCP
   workspace/结构化 diagnostics/provider-backed outline 与 targets/官方 templates 列表/
+  exact-version inspection/当前 workspace 冲突安全物化/
   metadata-only page summary/有界 overview/单页 PNG、
   可组合 Typst core/validation/视觉复核 workflow、按需领域 references、创作与审阅入口、
   可移除 selection/Nodes draft context、

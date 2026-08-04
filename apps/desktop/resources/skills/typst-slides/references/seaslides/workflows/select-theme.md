@@ -14,17 +14,17 @@ Mode authoring.
 - [Assess Task and Capability](#assess-task-and-execution-capability)
 - [Select from the Library](#select-from-the-library)
 - [Create a New Theme](#create-a-new-theme)
-- [Copy and Learn](#copy-and-learn)
+- [Materialize and Learn](#materialize-and-learn)
 - [Continue to Content Design](#continue-to-content-design)
 - [File Reference](#file-reference)
 
 ## Quick Routing
 
 ```text
-Quick Mode?                -> Quick Mode Selection -> Copy and Learn -> Author directly
-User named a theme?       -> Use it and continue to Copy and Learn
+Quick Mode?                -> Quick Mode Selection -> Materialize and Learn -> Author directly
+User named a theme?       -> Use it and continue to Materialize and Learn
 User requested a new one? -> Create New Theme
-Otherwise                 -> Assess task -> Select from Library -> Copy and Learn
+Otherwise                 -> Assess task -> Select from Library -> Materialize and Learn
 ```
 
 ## Quick Mode Selection
@@ -36,8 +36,8 @@ Otherwise                 -> Assess task -> Select from Library -> Copy and Lear
    Select Canvas when `theme.md` and `demo.typ` already demonstrate the composition the content
    needs. Do not reject Canvas merely because Quick Mode is active.
 4. Do not create or materially extend a theme.
-5. Continue with [Copy and Learn](#copy-and-learn), then follow
-   `${SKILL_DIR}/references/seaslides/workflows/quick-mode.md` instead of producing
+5. Continue with [Materialize and Learn](#materialize-and-learn), then follow
+   `typst-slides/references/seaslides/workflows/quick-mode.md` instead of producing
    `content_design_spec.md`.
 
 ## Assess Task and Execution Capability
@@ -61,12 +61,12 @@ If any check is uncertain, select Rich. A stable Rich deck is preferable to a br
 
 ## Select from the Library
 
-1. Read `${TYLINA_SKILLS_ROOT}/_shared/slides/themes/README.md`.
+1. Read `_shared/slides/themes/README.md`.
 2. Read only the relevant tier catalog:
-   - `${TYLINA_SKILLS_ROOT}/_shared/slides/themes/custom-rich/index.json`
-   - `${TYLINA_SKILLS_ROOT}/_shared/slides/themes/custom-canvas/index.json` when Canvas passed the capability check
-   - `${TYLINA_SKILLS_ROOT}/_shared/slides/themes/custom-plain/index.json` when Plain was requested
-3. Check `${TYLINA_SKILLS_ROOT}/_shared/slides/themes/user/` for user-created themes.
+   - `_shared/slides/themes/custom-rich/index.json`
+   - `_shared/slides/themes/custom-canvas/index.json` when Canvas passed the capability check
+   - `_shared/slides/themes/custom-plain/index.json` when Plain was requested
+3. Check `_shared/slides/themes/user/` for user-created themes.
 4. Rank candidates using catalog `tags`, `best_for`, style, audience, projection/print needs, and content structure.
 5. Do not select builtin themes unless the user names one.
 6. Do not always map a topic to the same theme; prefer the theme whose visual grammar supports the current narrative.
@@ -79,28 +79,24 @@ above.
 
 Create a theme only when the library does not adequately support the content and the task allows implementation plus review.
 
-1. Read `${TYLINA_SKILLS_ROOT}/_shared/slides/theme_design_spec_reference.md`.
+1. Read `_shared/slides/theme_design_spec_reference.md`.
 2. Present one bundle covering theme name, visual metaphor, complexity, colors, typography, optional decorations, components, and slide types.
 3. Write `theme_design_spec.md` after confirmation or unattended decision.
-4. Read `${SKILL_DIR}/references/seaslides/references/template-designer.md`.
+4. Read `typst-slides/references/seaslides/references/template-designer.md`.
 5. Create `template.typ`, `demo.typ`, and `theme.md`.
-6. Compile and visually review the demo, up to three rounds:
-
-```bash
-python3 ${SKILL_DIR}/scripts/typst_compiler.py <project_path> --format png --ppi 144 --entry demo.typ
-```
+6. Select the intended demo with `tylina_set_main_file`, whose candidate compile gate rejects an
+   invalid entrypoint. Then run `tylina_validate_document`, `tylina_render_summary`, and
+   `tylina_render_page` for up to three focused visual-review rounds.
 
 Keep design choices outcome-oriented. Decorative SVG, asymmetry, and custom components are optional tools, not quotas. Preserve compilation, readability, content accuracy, and theme coherence.
 
-## Copy and Learn
+## Materialize and Learn
 
-Copy the chosen theme:
-
-```bash
-python3 ${SKILL_DIR}/scripts/project_manager.py copy-theme <project_path> <name>
-```
-
-The command searches user, custom-canvas, custom-rich, custom-plain, builtin, and universe sources.
+If the theme is already scaffolded or copied in the current workspace, keep those files and
+continue below. Otherwise resolve its exact catalog spec with `tylina_list_templates`, inspect
+it with `tylina_inspect_template`, and call `tylina_materialize_template`. Use the returned
+destination and entrypoint. Never run `project_manager.py init` or `copy-theme`, never transcribe
+the template, and never overwrite an existing different workspace file.
 
 Read:
 
@@ -123,24 +119,24 @@ When using a Canvas theme in Rich mode:
 
 In Full Mode:
 
-1. Read `${TYLINA_SKILLS_ROOT}/_shared/slides/content_design_spec_reference.md`.
-2. Read `${SKILL_DIR}/references/seaslides/references/strategist.md` and shared standards.
+1. Read `_shared/slides/content_design_spec_reference.md`.
+2. Read `typst-slides/references/seaslides/references/strategist.md` and shared standards.
 3. Complete the nine design decisions.
 4. Write `<project_path>/content_design_spec.md`.
 5. Continue with image acquisition and execution in `SKILL.md`.
 
 In Quick Mode, skip this section and continue with
-`${SKILL_DIR}/references/seaslides/workflows/quick-mode.md`.
+`typst-slides/references/seaslides/workflows/quick-mode.md`.
 
 ## File Reference
 
 | File | Purpose |
 |---|---|
-| `${TYLINA_SKILLS_ROOT}/_shared/slides/themes/README.md` | Tier dispatch |
-| `${TYLINA_SKILLS_ROOT}/_shared/slides/themes/<tier>/index.json` | Theme metadata |
-| `${TYLINA_SKILLS_ROOT}/_shared/slides/themes/user/` | User theme library |
+| `_shared/slides/themes/README.md` | Tier dispatch |
+| `_shared/slides/themes/<tier>/index.json` | Theme metadata |
+| `_shared/slides/themes/user/` | User theme library |
 | `<theme>/theme.md` | Theme API |
 | `<theme>/demo.typ` | Working example |
 | `<theme>/template.typ` | Theme implementation |
-| `${SKILL_DIR}/references/seaslides/references/template-designer.md` | Theme implementation guide |
-| `${SKILL_DIR}/references/seaslides/workflows/quick-mode.md` | Direct authoring without a separate design spec |
+| `typst-slides/references/seaslides/references/template-designer.md` | Theme implementation guide |
+| `typst-slides/references/seaslides/workflows/quick-mode.md` | Direct authoring without a separate design spec |

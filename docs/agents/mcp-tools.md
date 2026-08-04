@@ -11,18 +11,20 @@ MCP initialize instructions 同时加载一次 `typst-authoring/SKILL.md`，
 普通用户 prompt 不重复携带该正文；显式选择领域 Skill 时，
 Agent 再通过 `tylina_read_skill_resource` 渐进读取对应资源。
 
-MCP 不直接修改 Typst source，也不建立第二份 workspace state。
+除显式模板物化外，MCP 不直接修改 Typst source，也不建立第二份 workspace state。
 切换 main 复用 renderer 的 workspace session transaction；
 导出复用 renderer 的 Tinymist export pipeline 与 main process 文件写入边界。
 模板 inspection 只读取 Template Registry 选中的精确版本；
-它可以填充 Tinymist package cache，但不向 workspace 写入模板文件。
+它可以填充 Tinymist package cache，但不会自行向 workspace 写入模板文件。
+模板物化由主进程把同一个精确版本安全复制到当前 session workspace，
+再由既有 watcher、History 与 Visual Diff 接收 canonical 变化。
 
 ## 工具目录
 
 ### Workspace 与控制
 
-- `tylina_workspace_info`：返回 workspace root、live main file、main 是否可用，
-  以及 source/resource 文件数量。
+- `tylina_workspace_info`：返回 workspace root、live main file、main 是否可用、
+  source/resource 文件数量，以及可直接读取的 packaged Skills 与内置 Slides themes root。
 - `tylina_tool_runtime`：优先返回可执行的全局 `uv` 绝对路径；全局不可用时，
   立即返回后台安装状态，不阻塞当前 Agent 工作。结果同时提供 Tylina-managed cache、
   Python 与 tool directory 环境变量。失败后只有显式 `retry: true` 才会重试。
@@ -56,6 +58,12 @@ MCP 不直接修改 Typst source，也不建立第二份 workspace state。
   README 或 `theme.md`、`typst.toml`、模板入口源码、有界文件清单和预览图。
   文本携带 byte count、SHA-256 与截断状态；图片作为 MCP image content 返回，
   不把 base64 重复写入 structured content。
+- `tylina_materialize_template`：把已选择并 inspect 的精确模板复制到当前 session workspace。
+  未指定 destination 时，根目录没有内容不同的已有文件则直接物化；
+  否则完整隔离到无冲突的
+  `themes/<name>/` 或 `templates/<name>/`。相同文件跳过，已有空文件和非空文件都不覆盖。
+  返回实际 destination、entrypoint、created、unchanged
+  与 avoided conflicts，供 Agent 后续迁移内容和切换 main。
 - `tylina_read_skill_resource`：读取 packaged Skills root 内一个有界 UTF-8 text resource；
   不读取 workspace、package cache、二进制主题资产或任意宿主路径。
   `_shared/docs/index.json` 是内置 Typst 与 Touying 文档镜像的稳定发现入口；
@@ -65,6 +73,7 @@ MCP 不直接修改 Typst source，也不建立第二份 workspace state。
 
 所有 Agent-facing file 参数与结果使用 `/` 分隔的 canonical workspace-relative path。
 不接受 absolute path、`.`、`..`、反斜杠或空 segment。
+只有模板 materialization 的 directory destination 可以用单独的 `.` 明确表示 workspace root。
 
 真实 workspace 的 MCP root 是 canonical physical root。
 Draft session 的 MCP root 是 Draft storage physical root，
@@ -86,6 +95,10 @@ Template list 与 Gallery 共用主进程中的一个五分钟 catalog snapshot�
 当前窗口已离开 session workspace、main 不存在、候选 main 编译失败、
 destination 越界或已有输出未授权覆盖时，工具必须失败，
 不能使用 launch-time main 或旧 preview 兜底。
+模板物化同样要求该 session workspace 仍是当前窗口的 active workspace；
+显式 destination 存在内容不同的已有文件、目标祖先是 symlink，
+或模板超过文件与字节预算时必须失败，
+不能留下半套模板或覆盖用户内容。
 
 Agent turn 中由 ACP 报告的 `.typ` file edit 会使先前 validation receipt 失效。
 只有最后一次此类 edit 之后完成、且返回 `valid: true` 的
@@ -96,6 +109,9 @@ Agent 在没有当前回执时结束，main 最多发起两次同一任务内的
 `tylina_set_main_file` 不写 source；其 mutation annotation 是 non-destructive。
 `tylina_export_document` 会写 workspace output，annotation 标记为 destructive，
 使 Agent permission surface 可以在调用前表达文件写入风险。
+`tylina_materialize_template` 只增加 workspace 文件，annotation 是 non-destructive mutation；
+相同 workspace 状态下重复调用只会跳过 byte-identical 文件，因此 annotation 声明幂等；
+若用户在两次调用之间修改文件，后一次调用仍以冲突隔离或失败保护新状态。
 
 `tylina_tool_runtime` 是唯一的可选命令行 runtime discovery surface，
 不为每个 packaged Python script 注册独立 MCP tool。
@@ -116,21 +132,24 @@ Repository 与 thumbnail URL 只作 provenance 或 fallback，不能用 reposito
 
 1. 用 `tylina_workspace_info` 确认 workspace 与 current main。
 2. Agent 通过自身受审计的文件编辑能力创建或修改 source/resources。
-3. 用 `tylina_validate_document` 验证当前 main；
-   如需切换入口，调用 `tylina_set_main_file`，由该工具再次验证候选 main。
+3. 保持当前入口时，用 `tylina_validate_document` 验证 current main。
+   如需切换入口，先调用 `tylina_set_main_file`；该工具编译候选 main，失败时拒绝切换。
+   切换成功后，再用 `tylina_validate_document` 取得新 current main 的最终回执。
    Source 后续再次变化时，旧回执立即失效，必须重新验证。
 4. 用 summary → overview → page 的顺序做视觉检查。
 5. 用户要求交付文件时，再调用 `tylina_export_document`。
 
 这个顺序同样适用于 Slides Skills：模板 Draft 已有 `demo.typ` 与 `theme.md` 时，
-Agent 可以生成 `main.typ`，验证成功后把它设为 current main，
-而不是让用户手动到 file tree 切换入口。
+Agent 可以生成 `main.typ`，通过 `tylina_set_main_file` 的编译门把它设为 current main，
+再取得 current-main validation 回执，而不是让用户手动到 file tree 切换入口。
 
 用户要求选择新模板、且当前 workspace 没有已选 scaffold 时：
 
 1. 用 `tylina_list_templates` 做有界 shortlist。
 2. 只对候选 exact `spec` 调用 `tylina_inspect_template`；
    先读说明与入口，只有视觉比较有帮助时才请求 thumbnail。
-3. 模板真正写入仍走 Template Gallery 初始化或 Agent 的正常受审计文件编辑；
-   inspection 不绕过 canonical source、History、Visual Diff 或用户权限。
-4. 写入后使用 `tylina_validate_document`，必要时再用 `tylina_set_main_file`。
+3. 用 `tylina_materialize_template` 把完整模板写入当前 workspace；
+   文件系统能力完整的 Agent 也可以从 `tylina_workspace_info` 返回的只读 resource root
+   检查资源，但不能手抄模板、静默覆盖冲突或创建第二个项目 root。
+4. 根据返回的 destination 与 entrypoint 迁移内容；需要切换入口时，先用
+   `tylina_set_main_file` 编译并选择候选，再用 `tylina_validate_document` 验证 current main。

@@ -95,7 +95,7 @@ export const SKILLS_EN = {
   'agent.skill.review-math-proof.description':
     'Check correctness, assumptions, notation, and explanatory clarity.',
   'agent.skill.review-math-proof.prompt':
-    'Review the mathematical reasoning and improve any incorrect or unclear parts. ',
+    'Review the mathematical reasoning, identify incorrect or unclear parts, and propose corrections. ',
   'agent.skill.write-theorem.title': 'Write theorem blocks',
   'agent.skill.write-theorem.description':
     'Create semantic definitions, theorems, examples, equations, and proofs.',
@@ -208,7 +208,7 @@ export const SKILLS_ZH: Record<SkillsTranslationKey, string> = {
   'agent.skill.write-math-proof.prompt': '撰写或改进以下数学陈述、推导、定理或证明：',
   'agent.skill.review-math-proof.title': '审阅数学与证明',
   'agent.skill.review-math-proof.description': '检查正确性、前提、记号一致性与解释清晰度。',
-  'agent.skill.review-math-proof.prompt': '审阅这些数学推理，并改进不正确或不清楚的部分：',
+  'agent.skill.review-math-proof.prompt': '审阅这些数学推理，指出不正确或不清楚的部分并提出修正建议：',
   'agent.skill.write-theorem.title': '撰写定理结构',
   'agent.skill.write-theorem.description': '创建语义化的定义、定理、例子、公式与证明。',
   'agent.skill.write-theorem.prompt': '为以下内容创建或改进语义化的定理与证明结构：',

@@ -14,7 +14,7 @@ import {
   sep
 } from 'node:path'
 
-interface TemplateFile {
+export interface TemplateFile {
   sourcePath: string
   relativeSegments: string[]
 }
@@ -81,7 +81,7 @@ export function isPathContained(rootPath: string, candidatePath: string): boolea
       !relativePath.startsWith(`..${sep}`))
 }
 
-async function scanTemplateDirectory(
+export async function scanTemplateDirectory(
   templateDirPath: string,
   relativeSegments: string[] = []
 ): Promise<TemplateFile[]> {

@@ -183,8 +183,12 @@ Main 只把已验证的 session cwd、workspace-relative main file、packaged Sk
 provider-backed main-file outline、source-file semantic targets、
 官方 Typst Universe templates 列表、rendered page summary、
 有界 PNG overview、按 PPI 获取单页 PNG，
+把 inspect 后的精确模板冲突安全地物化到 active session workspace，
 按 portable relative path 读取受信 packaged Skill UTF-8 text resource，
 以及一个通用的可选 command-line tool runtime discovery。
+Workspace info 同时返回 packaged Skills 与内置 Slides themes 的只读 host root；
+具备文件系统能力的 Agent 可以按 Skill 指引检查这些目录，
+但跨 Agent 的可靠模板复制仍使用同一个主进程 materializer。
 Skill resource 单文件最多 128 KiB；返回 media type、byte count 与 SHA-256，
 拒绝绝对路径、越界、symlink、二进制和不支持的扩展名。
 Templates 列表与 Template Gallery 共用官方 preview package index loader；
@@ -207,8 +211,10 @@ Overview 在同一次 sidecar query 和 compiled snapshot 中渲染连续页面�
 超预算必须失败，不能降采样后伪称请求值，也不能混用不同磁盘 revision 的页面。
 每次文档 tool call 都重新读取当前磁盘 main file，
 并通过现有 document-intelligence provider 调用 sidecar。
-内置 MCP 不返回 SVG bytes、不持有 canonical source，
-也不能修改文件、History 或 UI。
+内置 MCP 不返回 SVG bytes，也不持有 canonical source。
+除模板物化、main 切换和导出外，它不修改文件或 UI；
+模板物化只新增缺失文件或跳过相同文件，任何不同的已有文件都会触发隔离或失败，
+其磁盘变化继续由既有 watcher、external edit、History 与 Visual Diff 边界接收。
 Skill resource reader 只拥有 packaged Skills root，
 不能借 portable path 读取 workspace、package cache 或其它宿主文件。
 Preload 只暴露按 `WebContents` owner 校验的 typed session IPC；
@@ -282,6 +288,12 @@ Live main query 与 main switch 只通过 typed IPC 发给当前 editor window�
 切换 main 前由 MCP sidecar 真实编译候选文件，renderer 再复用既有 workspace session transaction。
 MCP export 复用既有 Tinymist export 与 main-process file writer；
 destination 必须位于该 session workspace，已有输出只有显式 overwrite 才能替换。
+模板物化由主进程 Template Registry 解析 exact `spec`，并固定到 session physical root；
+写入前通过 renderer 验证对应 workspace 仍 active，所有请求进入该 session 的 mutation queue。
+未指定 destination 时，根目录的已有不同文件使完整模板转移到无冲突的
+`themes/<name>/` 或 `templates/<name>/`；显式 destination 冲突则在写入前失败。
+Package cache 和 packaged resources 的 host path 不跨模板结果暴露，
+Agent 只获得 workspace-relative destination、entrypoint 与有界文件结果。
 
 可选脚本不按脚本名注册 MCP tools。唯一的 `tylina_tool_runtime` 先通过标准 PATH resolution
 检查可执行的全局 `uv`；存在时直接返回该绝对路径，不下载私有副本。
@@ -1170,15 +1182,29 @@ Repository 和 thumbnail link 只是 provenance，不是 versioned source contra
 - `Open with Folder` 初始化到用户选择目录；
 - 普通用户目录不写 Tylina template metadata。
 
+Agent 还可以把 exact `spec` 物化到当前已有 workspace：
+
+- materializer 与 Gallery 共用 Registry、resolver 和受限目录扫描，不让 Agent 手抄模板；
+- 根目录没有路径冲突时只新增缺失文件，并跳过 byte-identical 文件；
+- 任何已有但不同的路径都不覆盖，即使磁盘文件为空，
+  避免覆盖 renderer 尚未保存的 source；
+- 未指定 destination 时，完整模板自动转移到无冲突的 `themes/<name>/` 或
+  `templates/<name>/`；显式 destination 冲突则完整失败；
+- 返回实际 workspace-relative destination、entrypoint、created、unchanged 与 avoided conflicts；
+- 写入前确认 session workspace 仍 active，并通过 session mutation queue 串行化；
+- Agent 对已有 source 的迁移继续走正常受审计编辑、validation 和 main switch。
+
 内置 Slides 主题只从 packaged Skills root 下固定的 Canvas、Plain 与 Rich index 读取。
 Catalog 忽略缺少 `demo.typ`、`template.typ` 或 `theme.md` 的不完整条目；初始化时 main 按
 catalog spec 重新取得可信目录，不能使用 renderer 回传的 path。
 Universe 与内置主题复用同一套受限目录复制器和空目标检查；远端 catalog 失败时，内置主题仍可离线使用。
 
-Template inspection 与 initialization 共用 resolver，但职责不同：
+Template inspection、initialization 与 materialization 共用 resolver，但职责不同：
 inspection 只读 exact-version package cache 或 packaged resource，不能写 workspace；
-initialization 仍通过 Gallery 或未来显式 WorkspaceEdit/History transaction 写 canonical source。
-不能从 MCP main process 直接覆盖当前 renderer 中可能尚未保存的 source。
+Gallery initialization 只写空目标目录；materialization 只创建缺失路径，
+不能从 MCP main process 覆盖当前 renderer 中可能尚未保存的 source。
+Watcher 接受 materialization 的新增文件后，
+继续使用现有 external edit、History 与 Visual Diff lifecycle。
 
 内置主题缩略图由真实 Typst 以固定 creation timestamp 预生成首个 physical page，作为 renderer
 静态资源随应用发布。Renderer 只传递轻量 catalog metadata，并以 `loading="lazy"` 按需解码本地 PNG；

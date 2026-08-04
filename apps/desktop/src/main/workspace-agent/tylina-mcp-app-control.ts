@@ -21,18 +21,20 @@ import type {
   TylinaToolRuntimeStatus
 } from './managed-tool-runtime'
 import {
-  MAX_MCP_TEMPLATE_FILTER_LENGTH,
-  MAX_MCP_TEMPLATE_LIMIT,
-  MAX_MCP_TEMPLATE_QUERY_LENGTH,
-  type TylinaMcpTemplateInspectRequest,
-  type TylinaMcpTemplateInspectionResult,
-  type TylinaMcpTemplateListRequest,
-  type TylinaMcpTemplateListResult
+  normalizeTylinaMcpTemplateControlRequest,
+  normalizeTylinaMcpTemplateControlResult,
+  type TylinaMcpTemplateControlRequest,
+  type TylinaMcpTemplateControlResult
+} from './tylina-mcp-template-control'
+import type {
+  MaterializeTemplate,
+  TylinaMcpTemplateInspectRequest,
+  TylinaMcpTemplateInspectionResult,
+  TylinaMcpTemplateListRequest,
+  TylinaMcpTemplateListResult,
+  TylinaMcpTemplateMaterializationResult,
+  TylinaMcpTemplateMaterializeRequest
 } from './tylina-mcp-templates'
-import {
-  TEMPLATE_INSPECTION_SECTIONS,
-  type TemplateInspectionSection
-} from '../template-gallery/registry'
 
 const CONTROL_PATH = '/v1/control'
 const MAX_CONTROL_BODY_BYTES = 16 * 1024
@@ -64,28 +66,16 @@ export type TylinaMcpAppControlRequest =
       kind: 'get-tool-runtime'
       retry: boolean
     }
-  | ({ kind: 'list-templates' } & TylinaMcpTemplateListRequest)
-  | ({ kind: 'inspect-template' } & TylinaMcpTemplateInspectRequest)
+  | TylinaMcpTemplateControlRequest
 
 export type TylinaMcpToolRuntimeControlResult = TylinaToolRuntimeStatus & {
   kind: 'tool-runtime'
 }
 
-export type TylinaMcpTemplateListControlResult = {
-  kind: 'list-templates'
-  result: TylinaMcpTemplateListResult
-}
-
-export type TylinaMcpTemplateInspectionControlResult = {
-  kind: 'inspect-template'
-  result: TylinaMcpTemplateInspectionResult
-}
-
 type TylinaMcpAppControlResult =
   | TylinaMcpRendererResult
   | TylinaMcpToolRuntimeControlResult
-  | TylinaMcpTemplateListControlResult
-  | TylinaMcpTemplateInspectionControlResult
+  | TylinaMcpTemplateControlResult
 
 export interface TylinaMcpAppControlSession {
   endpoint: string
@@ -126,6 +116,9 @@ export interface TylinaMcpAppControlClient {
   inspectTemplate(
     request: TylinaMcpTemplateInspectRequest
   ): Promise<TylinaMcpTemplateInspectionResult>
+  materializeTemplate(
+    request: TylinaMcpTemplateMaterializeRequest
+  ): Promise<TylinaMcpTemplateMaterializationResult>
 }
 
 export interface TylinaMcpTemplateControl {
@@ -135,6 +128,7 @@ export interface TylinaMcpTemplateControl {
   inspectTemplate(
     request: TylinaMcpTemplateInspectRequest
   ): Promise<TylinaMcpTemplateInspectionResult>
+  materializeTemplate: MaterializeTemplate
 }
 
 interface ControlSessionRecord {
@@ -286,6 +280,27 @@ export function createTylinaMcpAppControlServer({
       return {
         kind: 'inspect-template',
         result: await templates.inspectTemplate(request)
+      }
+    }
+    if (request.kind === 'materialize-template') {
+      if (!templates) throw new Error('Tylina template registry is unavailable')
+      const active = await rendererControl.request({
+        requestId: randomUUID(),
+        workspaceIdentityPath,
+        kind: 'get-current-main-file'
+      })
+      if (active.kind !== 'get-current-main-file') {
+        throw new Error('Tylina did not confirm the active workspace')
+      }
+      return {
+        kind: 'materialize-template',
+        result: await templates.materializeTemplate({
+          spec: request.spec,
+          workspaceRootPath: rootPath,
+          ...(request.destination === undefined
+            ? {}
+            : { destination: request.destination })
+        })
       }
     }
     const requestBase = {
@@ -474,6 +489,13 @@ export function createTylinaMcpAppControlClient({
         throw new Error('Tylina MCP control returned the wrong result kind')
       }
       return result.result
+    },
+    async materializeTemplate(request) {
+      const result = await execute({ kind: 'materialize-template', ...request })
+      if (result.kind !== 'materialize-template') {
+        throw new Error('Tylina MCP control returned the wrong result kind')
+      }
+      return result.result
     }
   }
 }
@@ -490,55 +512,8 @@ function normalizeControlRequest(value: unknown): TylinaMcpAppControlRequest | n
   ) {
     return { kind: 'get-tool-runtime', retry: candidate.retry }
   }
-  if (candidate.kind === 'list-templates') {
-    const query = normalizeOptionalText(
-      candidate.query,
-      MAX_MCP_TEMPLATE_QUERY_LENGTH
-    )
-    const category = normalizeOptionalText(
-      candidate.category,
-      MAX_MCP_TEMPLATE_FILTER_LENGTH
-    )
-    const discipline = normalizeOptionalText(
-      candidate.discipline,
-      MAX_MCP_TEMPLATE_FILTER_LENGTH
-    )
-    if (
-      query === undefined ||
-      category === undefined ||
-      discipline === undefined ||
-      !Number.isInteger(candidate.offset) ||
-      (candidate.offset as number) < 0 ||
-      !Number.isInteger(candidate.limit) ||
-      (candidate.limit as number) < 1 ||
-      (candidate.limit as number) > MAX_MCP_TEMPLATE_LIMIT
-    ) return null
-    return {
-      kind: 'list-templates',
-      ...(query === null ? {} : { query }),
-      ...(category === null ? {} : { category }),
-      ...(discipline === null ? {} : { discipline }),
-      offset: candidate.offset as number,
-      limit: candidate.limit as number
-    }
-  }
-  if (
-    candidate.kind === 'inspect-template' &&
-    typeof candidate.spec === 'string' &&
-    candidate.spec.length > 0 &&
-    candidate.spec.length <= 512 &&
-    Array.isArray(candidate.include) &&
-    candidate.include.length > 0 &&
-    candidate.include.length <= TEMPLATE_INSPECTION_SECTIONS.length &&
-    candidate.include.every(isTemplateInspectionSection) &&
-    new Set(candidate.include).size === candidate.include.length
-  ) {
-    return {
-      kind: 'inspect-template',
-      spec: candidate.spec,
-      include: candidate.include as TemplateInspectionSection[]
-    }
-  }
+  const templateRequest = normalizeTylinaMcpTemplateControlRequest(candidate)
+  if (templateRequest) return templateRequest
   const mainFile = candidate.mainFile
   if (
     typeof mainFile !== 'string' ||
@@ -708,7 +683,7 @@ function readBearerToken(request: IncomingMessage): string | null {
 }
 
 function requireControlResult(value: unknown): TylinaMcpAppControlResult {
-  const templateResult = normalizeTemplateControlResult(value)
+  const templateResult = normalizeTylinaMcpTemplateControlResult(value)
   if (templateResult) return templateResult
   const toolRuntime = normalizeToolRuntimeResult(value)
   if (toolRuntime) return toolRuntime
@@ -719,48 +694,6 @@ function requireControlResult(value: unknown): TylinaMcpAppControlResult {
   })
   if (response?.ok && response.result) return response.result
   throw new Error('Tylina MCP control returned an invalid result')
-}
-
-function normalizeTemplateControlResult(
-  value: unknown
-): TylinaMcpTemplateListControlResult | TylinaMcpTemplateInspectionControlResult | null {
-  if (!value || typeof value !== 'object') return null
-  const candidate = value as Record<string, unknown>
-  if (
-    candidate.kind !== 'list-templates' &&
-    candidate.kind !== 'inspect-template'
-  ) return null
-  if (!candidate.result || typeof candidate.result !== 'object') return null
-  const result = candidate.result as Record<string, unknown>
-  if (typeof result.available !== 'boolean') return null
-  return candidate.kind === 'list-templates'
-    ? {
-        kind: 'list-templates',
-        result: candidate.result as TylinaMcpTemplateListResult
-      }
-    : {
-        kind: 'inspect-template',
-        result: candidate.result as TylinaMcpTemplateInspectionResult
-      }
-}
-
-function normalizeOptionalText(
-  value: unknown,
-  maximumLength: number
-): string | null | undefined {
-  if (value === undefined) return null
-  return typeof value === 'string' &&
-    value.trim().length > 0 &&
-    value.length <= maximumLength
-    ? value
-    : undefined
-}
-
-function isTemplateInspectionSection(
-  value: unknown
-): value is TemplateInspectionSection {
-  return typeof value === 'string' &&
-    TEMPLATE_INSPECTION_SECTIONS.some((section) => section === value)
 }
 
 function normalizeToolRuntimeResult(

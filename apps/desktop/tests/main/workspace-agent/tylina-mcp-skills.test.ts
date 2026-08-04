@@ -22,7 +22,10 @@ describe('Tylina MCP packaged Skill resources', () => {
     })
 
     expect(instructions).toContain('# Typst Authoring')
-    expect(instructions).toContain('content, use `[content]`')
+    expect(instructions).toContain('accepts `content`, prefer `[content]`')
+    expect(instructions).toContain('## Common Package Discovery')
+    expect(instructions).toContain('_shared/packages/index.json')
+    expect(instructions).toContain('#mi(`e^{i\\pi} + 1 = 0`)')
   })
 
   test('reads shipped progressive indexes and every advertised docs route', async () => {
@@ -98,6 +101,36 @@ describe('Tylina MCP packaged Skill resources', () => {
         await expect(readSkillResource({
           path: `${parsed.resourceBase}/${route.path}`
         }), `${collection.id}:${route.path}`).resolves.toMatchObject({
+          available: true
+        })
+      }
+    }
+
+    const packageIndex = await readSkillResource({
+      path: '_shared/packages/index.json'
+    })
+    expect(packageIndex).toMatchObject({
+      available: true,
+      mediaType: 'application/json'
+    })
+    if (!packageIndex.available) throw new Error(packageIndex.error)
+    const packages = JSON.parse(packageIndex.content) as {
+      packages: Array<{
+        name: string
+        readme_path: string
+        demo_path: string
+      }>
+    }
+    expect(packages.packages).toEqual(expect.arrayContaining([
+      expect.objectContaining({ name: 'mitex' }),
+      expect.objectContaining({ name: 'theorion' }),
+      expect.objectContaining({ name: 'lovelace' })
+    ]))
+    for (const entry of packages.packages) {
+      for (const path of [entry.readme_path, entry.demo_path]) {
+        await expect(readSkillResource({
+          path: `_shared/packages/${path}`
+        }), `${entry.name}:${path}`).resolves.toMatchObject({
           available: true
         })
       }

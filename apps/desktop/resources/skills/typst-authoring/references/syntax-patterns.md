@@ -10,7 +10,7 @@ structure of `claude-skill-typst`.
 = Heading
 == Subheading
 
-*Strong*, _emphasis_, `inline raw`, and $x^2 + y^2$.
+*Strong*, _emphasis_, and `inline raw`.
 
 - Bullet
 + Numbered item
@@ -24,8 +24,7 @@ structure of `claude-skill-typst`.
 See @figure-label.
 ```
 
-Typst strong uses one `*` on each side. A display equation has spaces inside its delimiters:
-`$ x^2 + y^2 $`. Headings use `=`, not Markdown `#`.
+Typst strong uses one `*` on each side. Headings use `=`, not Markdown `#`.
 
 ## Content and Code Modes
 
@@ -51,7 +50,32 @@ the parser/compiler.
 
 Use `#(...)` when a compound code expression needs an explicit boundary inside markup, and use
 `#{...}` for multiple code statements. To return from code to markup, use `[content]`. For the
-complete boundary matrix, read `${TYLINA_SKILLS_ROOT}/_shared/docs/typst/language-modes.md`.
+complete boundary matrix, read `_shared/docs/typst/language-modes.md`.
+
+## Math
+
+Do not paste LaTeX commands such as `\frac`, `\sum`, or `\mathbb` into Typst-native `$...$`
+math. Preserve a working document's established convention. For new LaTeX formulas or when the
+native spelling is uncertain, use the pinned MiTeX recipe:
+
+```typst
+#import "@preview/mitex:0.2.7": *
+
+Inline: #mi(`x^2 + y^2 = z^2`).
+
+#mitex(`
+  \operatorname{softmax}\left(\frac{QK^\top}{\sqrt{d_k}}\right)V
+`)
+```
+
+Use raw content with backticks, not quoted strings. The examples above are in markup mode;
+inside code mode call `mi(...)` or `mitex(...)` without `#`. Read
+`_shared/packages/mitex/README.md` and `_shared/packages/mitex/demo.typ` before adding the import.
+
+Use native `$...$` only when it is already established or the author confidently knows Typst
+math and will inspect the result. A native display equation has spaces inside its delimiters,
+such as `$ x^2 + y^2 $`. Compilation does not establish mathematical correctness; compare the
+formula with the source and inspect its rendered notation.
 
 ## Tables
 
@@ -78,7 +102,7 @@ mode:
 )
 ```
 
-Read `${TYLINA_SKILLS_ROOT}/_shared/docs/typst/tables.md` before changing cell modes, spans, or a
+Read `_shared/docs/typst/tables.md` before changing cell modes, spans, or a
 provider-confirmed custom table.
 
 ## Labels, References, and Bibliography

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { extname } from 'node:path'
+import { extname, join } from 'node:path'
 
 import {
   DOCUMENT_NODE_KINDS,
@@ -11,16 +11,15 @@ import {
 import type {
   DocumentIntelligenceService
 } from '../document-intelligence/service'
-import {
-  inspectTylinaMcpTemplate,
-  listTylinaMcpTemplates,
-  type InspectTemplate,
-  type LoadTemplateCatalog,
-  type TylinaMcpTemplateInspectRequest,
-  type TylinaMcpTemplateInspectionResult,
-  type TylinaMcpTemplateListRequest,
-  type TylinaMcpTemplateListResult
+import type {
+  InspectTemplate,
+  LoadTemplateCatalog
 } from './tylina-mcp-templates'
+import {
+  createTylinaMcpTemplateToolMethods,
+  type TylinaMcpTemplateToolAppControl,
+  type TylinaMcpTemplateToolMethods
+} from './tylina-mcp-template-tools'
 import {
   type ReadTylinaMcpSkillResource,
   type TylinaMcpSkillResourceResult
@@ -78,6 +77,8 @@ export interface TylinaMcpWorkspaceInfo {
   mainFileAvailable: boolean
   sourceFileCount: number
   resourceFileCount: number
+  skillsRoot: string | null
+  bundledSlideThemesRoot: string | null
 }
 
 export interface TylinaMcpSetMainFileResult {
@@ -244,7 +245,7 @@ export type TylinaMcpRenderOverviewResult =
   | TylinaMcpRenderedOverview
   | TylinaMcpRenderPageFailure
 
-export interface TylinaMcpToolService {
+export interface TylinaMcpToolService extends TylinaMcpTemplateToolMethods {
   workspaceInfo(): Promise<TylinaMcpWorkspaceInfo>
   toolRuntime(request?: { retry?: boolean }): Promise<TylinaMcpToolRuntimeResult>
   setMainFile(request: { file: string }): Promise<TylinaMcpSetMainFileResult>
@@ -260,12 +261,6 @@ export interface TylinaMcpToolService {
     file?: string
     kinds?: DocumentNodeKind[]
   }): Promise<TylinaMcpSemanticTargetsResult>
-  listTemplates(
-    request: TylinaMcpTemplateListRequest
-  ): Promise<TylinaMcpTemplateListResult>
-  inspectTemplate(
-    request: TylinaMcpTemplateInspectRequest
-  ): Promise<TylinaMcpTemplateInspectionResult>
   readSkillResource(request: { path: string }): Promise<TylinaMcpSkillResourceResult>
   renderSummary(): Promise<TylinaMcpRenderSummary>
   renderOverview(request: {
@@ -279,11 +274,8 @@ export interface TylinaMcpToolService {
 
 type TylinaMcpToolAppControl = Omit<
   TylinaMcpAppControlClient,
-  'listTemplates' | 'inspectTemplate'
-> & Partial<Pick<
-  TylinaMcpAppControlClient,
-  'listTemplates' | 'inspectTemplate'
->>
+  'listTemplates' | 'inspectTemplate' | 'materializeTemplate'
+> & TylinaMcpTemplateToolAppControl
 
 export function createTylinaMcpToolService({
   rootPath,
@@ -309,6 +301,11 @@ export function createTylinaMcpToolService({
     path,
     error: 'Packaged Skill resources are unavailable'
   }))
+  const templateTools = createTylinaMcpTemplateToolMethods({
+    appControl,
+    loadTemplateCatalog,
+    inspectTemplate
+  })
   let selectedMainFilePath = mainFilePath
   const readCurrentMainFilePath = async (): Promise<string | null> => {
     if (!appControl) return selectedMainFilePath
@@ -324,6 +321,7 @@ export function createTylinaMcpToolService({
     sha256
   })
   return {
+    ...templateTools,
     async workspaceInfo() {
       const snapshot = await loadCurrentSnapshot()
       return {
@@ -331,7 +329,11 @@ export function createTylinaMcpToolService({
         mainFile: snapshot.mainFileRelativePath,
         mainFileAvailable: snapshot.workspace !== null,
         sourceFileCount: snapshot.sourceFileCount,
-        resourceFileCount: snapshot.resourceFileCount
+        resourceFileCount: snapshot.resourceFileCount,
+        skillsRoot: skillsRootPath,
+        bundledSlideThemesRoot: skillsRootPath
+          ? join(skillsRootPath, '_shared', 'slides', 'themes')
+          : null
       }
     },
 
@@ -415,31 +417,6 @@ export function createTylinaMcpToolService({
         ...request
       })
       return { format: result.format, mainFile, paths: result.paths }
-    },
-
-    async listTemplates(request) {
-      if (appControl?.listTemplates) return appControl.listTemplates(request)
-      if (!loadTemplateCatalog) {
-        return {
-          available: false,
-          source: 'tylina-template-registry',
-          sourceUrl: 'https://packages.typst.org/preview/index.json',
-          error: 'Tylina template registry is unavailable'
-        }
-      }
-      return listTylinaMcpTemplates({ loadCatalog: loadTemplateCatalog, request })
-    },
-
-    async inspectTemplate(request) {
-      if (appControl?.inspectTemplate) return appControl.inspectTemplate(request)
-      if (!inspectTemplate) {
-        return {
-          available: false,
-          spec: request.spec,
-          error: 'Tylina template inspection is unavailable'
-        }
-      }
-      return inspectTylinaMcpTemplate({ inspectTemplate, request })
     },
 
     readSkillResource(request) {

@@ -40,6 +40,9 @@ import {
   createTemplatePackageResolver,
   createTemplateRegistry
 } from './template-gallery/registry'
+import {
+  createTemplateWorkspaceMaterializer
+} from './template-gallery/materializer'
 import { createApplicationMenuTemplate } from './application/menu'
 import { EDITOR_COMMAND_CHANNELS } from '../shared/editor-commands'
 import type {
@@ -252,18 +255,23 @@ const loadBundledSlideThemeCatalog = createBundledSlideThemeCatalogLoader({
   skillsRootPath: builtInSkillsRootPath,
   previewRootPath: templatePreviewRootPath
 })
+const resolveTemplatePackage = createTemplatePackageResolver({
+  typstUniverse: createTinymistTemplatePackageResolver({
+    executeTinymistCommand: executeTemplateTinymistCommand
+  }),
+  tylinaSlides: createBundledSlideThemeResolver({
+    skillsRootPath: builtInSkillsRootPath,
+    loadCatalog: loadBundledSlideThemeCatalog,
+    previewRootPath: templatePreviewRootPath
+  })
+})
 const templateRegistry = createTemplateRegistry({
   loadBundledCatalog: loadBundledSlideThemeCatalog,
-  resolveTemplate: createTemplatePackageResolver({
-    typstUniverse: createTinymistTemplatePackageResolver({
-      executeTinymistCommand: executeTemplateTinymistCommand
-    }),
-    tylinaSlides: createBundledSlideThemeResolver({
-      skillsRootPath: builtInSkillsRootPath,
-      loadCatalog: loadBundledSlideThemeCatalog,
-      previewRootPath: templatePreviewRootPath
-    })
-  })
+  resolveTemplate: resolveTemplatePackage
+})
+const templateWorkspaceMaterializer = createTemplateWorkspaceMaterializer({
+  loadCatalog: templateRegistry.loadCatalog,
+  resolveTemplate: resolveTemplatePackage
 })
 let editorWindow: BrowserWindow | null = null
 const tylinaMcpRendererControl = createTylinaMcpRendererControl({
@@ -281,7 +289,8 @@ const tylinaMcpAppControlServer = createTylinaMcpAppControlServer({
     inspectTemplate: (request) => inspectTylinaMcpTemplate({
       inspectTemplate: templateRegistry.inspectTemplate,
       request
-    })
+    }),
+    materializeTemplate: (request) => templateWorkspaceMaterializer.materialize(request)
   }
 })
 const workspaceAgentMcpService = createWorkspaceAgentMcpService({

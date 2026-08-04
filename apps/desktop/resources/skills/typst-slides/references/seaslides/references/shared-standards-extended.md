@@ -159,7 +159,9 @@ For decks requiring automatic heading numbering (lectures, courseware, multi-par
 ))
 ```
 
-Format specifiers: `{1}` (Arabic), `{1:A}` (uppercase letter), `{1:a}` (lowercase), `{1:I}` (Roman numeral), `{1:i}` (lowercase roman). See `${TYLINA_SKILLS_ROOT}/_shared/packages/numbly/README.md`.
+Format specifiers: `{1}` (Arabic), `{1:A}` (uppercase letter), `{1:a}` (lowercase),
+`{1:I}` (Roman numeral), `{1:i}` (lowercase roman). See
+`_shared/packages/numbly/README.md`.
 
 ---
 
@@ -213,9 +215,9 @@ Format specifiers: `{1}` (Arabic), `{1:A}` (uppercase letter), `{1:a}` (lowercas
 
 > `icon-color: "default"` uses the brand's official color. Pass a hex string (e.g., `"#333333"`) for custom.
 
-> See `${TYLINA_SKILLS_ROOT}/_shared/icons/index.json` for full package list.
-> See `${TYLINA_SKILLS_ROOT}/_shared/icons/booticons/icons.txt` for full Bootstrap Icons name list.
-> See `${TYLINA_SKILLS_ROOT}/_shared/icons/sicons/slugs.txt` for full Simple Icons slug list.
+> See `_shared/icons/index.json` for the full package list.
+> See `_shared/icons/booticons/icons.txt` for Bootstrap Icons names.
+> See `_shared/icons/sicons/slugs.txt` for Simple Icons slugs.
 
 ---
 
@@ -225,7 +227,8 @@ Format specifiers: `{1}` (Arabic), `{1:A}` (uppercase letter), `{1:a}` (lowercas
 
 ### LaTeX Math via MiTeX Package (default)
 
-**This is the default approach for all math in generated Typst code.** Use the `mitex` package to render LaTeX math:
+For newly generated formulas, LaTeX source, or uncertain Typst-native spelling, use MiTeX by
+default. Preserve existing verified Typst-native math rather than converting it without a request.
 
 ```typst
 #import "@preview/mitex:0.2.7": *
@@ -246,13 +249,15 @@ Write inline equations like #mi(`x^2 + y^2 = z^2`).
 
 | Function | Usage |
 |----------|-------|
-| `#mi(`...`)` | Inline LaTeX equation |
-| `#mitex(`...`)` / `#mimath(`...`)` | Block LaTeX equation |
+| ``#mi(`...`)`` | Inline LaTeX equation |
+| ``#mitex(`...`)`` / ``#mimath(`...`)`` | Block LaTeX equation |
 | `#mitext(`...`)` | LaTeX text mode |
 
-### Typst Native Math (advanced — only when explicitly requested)
+### Typst Native Math (advanced)
 
-> **When to use**: Use Typst native math only when the executor is confident in Typst math syntax, can verify the rendered formula, and the user explicitly requests it. Otherwise, default to MiTeX.
+> **When to use**: Use Typst native math when the existing document already establishes that
+> convention, or when the user requests it and the author is confident in the syntax and can
+> verify the rendered formula. Otherwise, default to MiTeX.
 
 Typst has its own math syntax inside `$ ... $`:
 
@@ -291,16 +296,20 @@ Common Typst math vs LaTeX comparison:
 
 | Scenario | Recommendation |
 |----------|---------------|
-| Default for all slides | **MiTeX package** |
-| User explicitly says "use Typst native math" | Typst native math |
+| New formula or uncertain native spelling | **MiTeX package** |
+| Existing document consistently uses verified Typst-native math | Preserve native math |
+| User explicitly requests native math and the author can verify it | Typst native math |
 | Converting LaTeX source with formulas | MiTeX package (no rewriting needed) |
 | PDF source processed by MinerU (contains `$...$` LaTeX) | MiTeX package — MinerU outputs LaTeX math notation |
 | Math-heavy academic deck (50+ equations) | MiTeX (reliable; avoids Typst math syntax errors) |
 
 > **MinerU → Typst workflow**: When `pdf_to_md.py` uses the MinerU backend, extracted math
 > appears as LaTeX (e.g., `$\frac{1}{2}$` or `$$\int_0^\infty ...$$`). In the generated
-> Typst code, wrap these with `#mi(`...`)` (inline) or `#mitex(`...`)` (block).
+> Typst code, wrap these with ``#mi(`...`)`` (inline) or ``#mitex(`...`)`` (block).
 > Do NOT attempt to manually convert MinerU's LaTeX output to Typst native math — use mitex directly.
+
+Compilation verifies syntax only. Check notation, indices, dimensions, masks, constants, and
+equation meaning against the source material, then inspect the rendered result at readable size.
 
 > Bibliography and citation rules: see `executors/academic.md` §8.
 

@@ -47,28 +47,28 @@ export const WORKSPACE_AGENT_SKILLS: WorkspaceAgentSkillPresentation[] = [{
   titleKey: 'agent.skill.continue-writing.title',
   descriptionKey: 'agent.skill.continue-writing.description',
   promptKey: 'agent.skill.continue-writing.prompt',
-  rank: { blank: 5, insertion: 0, selection: 6, document: 6 }
+  rank: { blank: 8, insertion: 0, selection: 6, document: 6 }
 }, {
   id: 'improve-writing',
   icon: 'writing',
   titleKey: 'agent.skill.improve-writing.title',
   descriptionKey: 'agent.skill.improve-writing.description',
   promptKey: 'agent.skill.improve-writing.prompt',
-  rank: { blank: 8, insertion: 6, selection: 0, document: 1 }
+  rank: { blank: 9, insertion: 6, selection: 0, document: 1 }
 }, {
   id: 'summarize-content',
   icon: 'summary',
   titleKey: 'agent.skill.summarize-content.title',
   descriptionKey: 'agent.skill.summarize-content.description',
   promptKey: 'agent.skill.summarize-content.prompt',
-  rank: { blank: 9, insertion: 7, selection: 1, document: 0 }
+  rank: { blank: 10, insertion: 7, selection: 1, document: 0 }
 }, {
   id: 'organize-notes',
   icon: 'notes',
   titleKey: 'agent.skill.organize-notes.title',
   descriptionKey: 'agent.skill.organize-notes.description',
   promptKey: 'agent.skill.organize-notes.prompt',
-  rank: { blank: 0, insertion: 1, selection: 2, document: 2 }
+  rank: { blank: 9, insertion: 1, selection: 2, document: 2 }
 }, {
   id: 'typst-authoring',
   icon: 'writing',
@@ -117,14 +117,14 @@ export const WORKSPACE_AGENT_SKILLS: WorkspaceAgentSkillPresentation[] = [{
   titleKey: 'agent.skill.typst-diagnostics.title',
   descriptionKey: 'agent.skill.typst-diagnostics.description',
   promptKey: 'agent.skill.typst-diagnostics.prompt',
-  rank: { blank: 4, insertion: 9, selection: 6, document: 4 }
+  rank: { blank: 8, insertion: 9, selection: 6, document: 4 }
 }, {
   id: 'review-academic',
   icon: 'academic',
   titleKey: 'agent.skill.review-academic.title',
   descriptionKey: 'agent.skill.review-academic.description',
   promptKey: 'agent.skill.review-academic.prompt',
-  rank: { blank: 6, insertion: 5, selection: 3, document: 3 }
+  rank: { blank: 10, insertion: 5, selection: 3, document: 3 }
 }, {
   id: 'write-math-proof',
   icon: 'math',
@@ -138,7 +138,7 @@ export const WORKSPACE_AGENT_SKILLS: WorkspaceAgentSkillPresentation[] = [{
   titleKey: 'agent.skill.review-math-proof.title',
   descriptionKey: 'agent.skill.review-math-proof.description',
   promptKey: 'agent.skill.review-math-proof.prompt',
-  rank: { blank: 7, insertion: 4, selection: 4, document: 7 }
+  rank: { blank: 10, insertion: 4, selection: 4, document: 7 }
 }, {
   id: 'write-theorem',
   icon: 'math',
@@ -159,7 +159,7 @@ export const WORKSPACE_AGENT_SKILLS: WorkspaceAgentSkillPresentation[] = [{
   titleKey: 'agent.skill.clarify-table.title',
   descriptionKey: 'agent.skill.clarify-table.description',
   promptKey: 'agent.skill.clarify-table.prompt',
-  rank: { blank: 3, insertion: 8, selection: 5, document: 6 }
+  rank: { blank: 9, insertion: 8, selection: 5, document: 6 }
 }, {
   id: 'build-chart',
   icon: 'chart',

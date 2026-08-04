@@ -7,18 +7,21 @@ description: Choose, author, and visually verify a Typst chart from supplied dat
 
 Compose this Skill with Typst Authoring.
 
-The catalog `build` mode creates or improves a chart for the user's actual comparison or
-trend question. Run the Typst Authoring workspace intent gate before creating a whole document.
+## Entry Modes
+
+- `build`: create or improve a chart for the user's actual comparison or trend question.
+  A blank target still requires supplied data, units, and the intended comparison. Run the
+  Typst Authoring workspace intent gate before creating a whole document.
 
 ## Workflow
 
 1. State the question the chart must answer and inspect the complete supplied dataset.
 2. Prefer a table when exact lookup matters more than pattern comparison. Otherwise choose a
    chart family by data semantics, not decoration.
-3. Search `${TYLINA_SKILLS_ROOT}/_shared/charts/index.json` for the smallest matching
+3. Search `_shared/charts/index.json` for the smallest matching
    compile-verified recipe. Read only that recipe's source and its package documentation.
 4. Reuse the workspace's existing chart package and version when present. For a new package,
-   select from `${TYLINA_SKILLS_ROOT}/_shared/packages/index.json` and copy only the needed
+   select from `_shared/packages/index.json` and copy only the needed
    pattern into the workspace.
 5. Preserve every value, unit, category, series, ordering, uncertainty, and source. Do not
    smooth, aggregate, truncate, or rescale data silently.

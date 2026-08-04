@@ -10,11 +10,14 @@ Compose this Skill with Typst Authoring.
 ## Entry Modes
 
 - `write-proof`: draft or improve a statement, derivation, or proof while preserving its
-  intended claim and established notation.
+  intended claim and established notation. It may create content in a blank draft only when the
+  user supplied the statement, assumptions, or intended result.
 - `review-proof`: check assumptions, quantifiers, cases, inference steps, notation, and
-  references. Do not silently change a statement to make its proof work.
+  references. It requires an existing or supplied proof and does not edit unless requested.
+  Do not silently change a statement to make its proof work.
 - `write-theorem`: create or improve semantic definition, lemma, theorem, corollary, example,
-  and proof blocks while reusing the workspace's theorem system.
+  and proof blocks while reusing the workspace's theorem system. Preserve surrounding content;
+  whole-document replacement still requires explicit intent.
 
 ## Workflow
 
@@ -24,7 +27,7 @@ Compose this Skill with Typst Authoring.
 3. If no theorem system exists, prefer native semantic structure for one-off content. Use a
    package only when reusable numbering, styles, localization, or cross-references justify it.
 4. For Theorion, read the pinned recipe at
-   `${TYLINA_SKILLS_ROOT}/_shared/packages/theorion/README.md` and its `demo.typ` before use.
+   `_shared/packages/theorion/README.md` and `_shared/packages/theorion/demo.typ` before use.
 5. Keep labels on the semantic statement they identify and preserve existing references.
 6. Validate the document and visually inspect statements, equations, proof endings,
    numbering, page breaks, and references.

@@ -21,3 +21,8 @@ Another example with fractions and sums:
 #mitex(`
   \sum_{k=0}^{n} \binom{n}{k} = 2^n
 `)
+
+Code-mode call:
+
+#let energy = mitex(`E = mc^2`)
+#block(energy)

@@ -97,6 +97,12 @@
       并由 Tylina MCP 的只读 Skill resource tool 按 portable path 有界读取所需 packaged reference。
 - [x] 把 SeaSlides Canvas、Plain 与 Rich 主题接入 Template Gallery；
       使用真实 Typst 预生成可复现的惰性本地预览，并支持离线 Draft/Folder 初始化。
+- [x] 让 Agent 与 Gallery 共用 exact-version Template Registry；
+      Agent 可以把已 inspect 的模板冲突安全地物化到当前 active workspace，
+      自动隔离已有不同文件，并获得真实 destination、entrypoint 与文件结果。
+- [x] 为 Skill Picker 全部入口声明 create/edit、transform、review 或 diagnose intent；
+      顶层 workflow 对 blank、续写、选区、明确覆写、新 main 与多文件场景，
+      使用同一 intent gate。
 - [x] 打包有精确 revision 的 Typst/Touying 文档与 SeaSlides helper scripts；
       通过单一 MCP runtime surface 优先复用全局 `uv`，缺失时非阻塞准备私有副本，
       并把所有脚本约束在当前 workspace。

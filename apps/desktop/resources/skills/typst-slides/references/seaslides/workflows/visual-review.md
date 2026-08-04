@@ -64,6 +64,6 @@ visual pass.
 
 ## Related
 
-- `${SKILL_DIR}/references/seaslides/references/visual-review.md` — full review rubric
-- `${SKILL_DIR}/references/seaslides/references/executors/canvas.md` — Canvas checklist
-- `${SKILL_DIR}/references/seaslides/references/shared-standards.md` — Typst constraints
+- `typst-slides/references/seaslides/references/visual-review.md` — full review rubric
+- `typst-slides/references/seaslides/references/executors/canvas.md` — Canvas checklist
+- `typst-slides/references/seaslides/references/shared-standards.md` — Typst constraints

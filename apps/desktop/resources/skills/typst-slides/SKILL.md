@@ -24,21 +24,36 @@ generic "create slides" request as complex merely because complex mode can do mo
 
 ## Workspace Intent Gate
 
-Call `tylina_workspace_info`, then inspect the persisted files and current main before writing.
-Classify the workspace from evidence, not from a filename guess or the absence of a selection:
+Apply the Typst Authoring workspace and mutation gate, then add these presentation-specific rules:
 
-1. **Truly blank draft**: no authored deck and no selected template scaffold exist. Create a
-   new deck; choose a bundled theme only when the user has not already named one.
-2. **Selected Tylina template**: `demo.typ`, `theme.md`, a template entry point, and/or theme
-   assets show that the user already chose a theme. Read the existing `theme.md` and `demo.typ`;
-   do not select another theme. Create or use `main.typ` as appropriate, preserve required
-   theme files, validate it, then call `tylina_set_main_file` to make it Tylina's main.
+1. **Truly blank draft**: no authored deck and no materialized template scaffold exist. Create a
+   new deck only from a sufficient brief or supplied source; otherwise ask for the missing
+   subject, audience, and purpose. Honor a user-chosen theme; choose one only when none was named.
+2. **Chosen or materialized Tylina slide theme**: a user choice identifies the exact theme but
+   does not prove that its files exist. Establish an existing scaffold through stored
+   materialization provenance or a coherent theme-owned entrypoint and file set—not a filename
+   alone. Materialize a chosen theme when needed. For the bundled slide-theme convention, then
+   read `theme.md` and `demo.typ`, keep the demo as the working API example, and preserve all
+   required theme files. Author `main.typ` or a conflict-free equivalent, switch through
+   `tylina_set_main_file`, and validate the newly current main.
 3. **Populated main document**: determine from the request whether to edit the current deck,
    replace it, create a new main, or build a multi-file deck. Preserve content by default.
-   Replacing source requires explicit intent; ask when materially different choices remain.
+   Replacing source requires explicit intent. A request for a distinct new deck defaults to a
+   new compile-checked main while retaining the old file; ask only when the artifact boundary remains
+   genuinely ambiguous.
 
 Do not call a newly written deck complete until the intended main is selected, validates, and
 is the document used by render and export tools.
+
+## Packaged Resource Resolution
+
+Read packaged text through `tylina_read_skill_resource` using portable paths relative to the
+Skills root, such as `typst-slides/references/seaslides/workflows/quick-mode.md` or
+`_shared/slides/themes/custom-rich/index.json`. Do not assume shell environment variables.
+For scripts or binary assets, resolve `<skillsRoot>/typst-slides` from `tylina_workspace_info`
+or `tylina_tool_runtime`. In inherited SeaSlides references, interpret `SKILL_DIR` as that
+domain directory and `TYLINA_SKILLS_ROOT` as the returned Skills root; neither placeholder
+authorizes a different workspace.
 
 ## Current Workspace Boundary
 
@@ -49,9 +64,9 @@ the files required by the selected workflow into the current workspace. Compile,
 render, and export through the `tylina_*` MCP tools so every result uses the live Tylina workspace
 and canonical source.
 
-SeaSlides command-line helpers are packaged under `${SKILL_DIR}/scripts`. Use one only
+SeaSlides command-line helpers are packaged under `<skillsRoot>/typst-slides/scripts`. Use one only
 when it materially helps source ingestion, asset preparation, optional PPTX delivery, or a
-supplemental audit. Before the first invocation, read `scripts/TYLINA.md` and call
+supplemental audit. Before the first invocation, read `typst-slides/scripts/TYLINA.md` and call
 `tylina_tool_runtime`. Always prefer the returned global `uv`; when Tylina reports `installing`,
 continue with native MCP tools and retry later. Never install `uv` yourself or modify shell state.
 
@@ -60,16 +75,25 @@ continue with native MCP tools and retry later. Never install `uv` yourself or m
 ### Quick Mode
 
 Create a usable deck without a separate design specification or the full SeaSlides strategy.
-For a new deck, select exactly one bundled theme from
-`${TYLINA_SKILLS_ROOT}/_shared/slides/themes`, then read only that theme's `theme.md` and
-`demo.typ`. Copy required theme files into the workspace, write a concise narrative, validate,
-and visually inspect every page. Follow `references/seaslides/workflows/quick-mode.md`; do not
-load the SeaSlides strategist or executor references in this mode.
+For a truly blank new deck without a selected theme, select exactly one bundled theme from
+`_shared/slides/themes`, then read only that theme's `theme.md` and `demo.typ` among its
+theme-specific files. This does not replace the always-loaded Typst core or the Quick Mode
+workflow and required technical rules below. Resolve the
+selected slug through `tylina_list_templates`, inspect the exact matching spec, call
+`tylina_materialize_template`, then use the returned workspace-relative destination and
+entrypoint. Do not author until materialization returns `available: true`. Write a concise
+narrative, validate, and visually inspect every page. Follow
+`typst-slides/references/seaslides/workflows/quick-mode.md`; do not load the SeaSlides strategist
+or executor references in this mode.
 
 Honor a named, scaffolded, or existing theme without offering alternatives. Otherwise use the
 three tier indexes to shortlist at most five candidates by `best_for`, style, and tags, then
 choose one. Prefer Rich unless the user requests Plain or Canvas composition materially helps.
-Copy its `template.typ` and required assets; never import bundled Skill resources at runtime.
+Materialize its complete directory, including `template.typ` and required assets; never import
+bundled Skill resources at Typst runtime. If Tylina materialization is unavailable but the Agent
+has filesystem access, use the `skillsRoot` or `bundledSlideThemesRoot` returned by
+`tylina_workspace_info` to copy the exact directory without transcribing files. Never overwrite
+an existing different workspace file; choose a conflict-free directory instead.
 Do not create a separate design specification, research a new theme, or generate images unless
 the user switches to complex mode. Do not shrink an entire slide merely to conceal overflow.
 
@@ -94,34 +118,37 @@ change the result. In unattended mode, make a documented choice and continue.
 3. Keep content and theme concerns separate. Reusable visual patterns belong in the theme;
    slide-specific content and semantic structure belong in the main source.
 4. For a new bundled theme, select from
-   `${TYLINA_SKILLS_ROOT}/_shared/slides/themes`, then copy the chosen theme into the
-   workspace. Never import the bundled resource in the final document.
+   `_shared/slides/themes`, resolve and inspect its exact spec, then use
+   `tylina_materialize_template`. Never import the bundled resource in the final document.
 5. Do not invent APIs or mix Touying versions. Bundled custom themes are pinned to their
    checked-in working imports; a third-party theme owns its documented version boundary.
    For an uncertain Touying API, route through
-   `${TYLINA_SKILLS_ROOT}/_shared/docs/touying/index.json` and read one focused official page.
+   `_shared/docs/touying/index.json` and read one focused official page.
 6. Preserve `#pause`, `#meanwhile`, repeat/later semantics, natural overflow groups, and
    per-slide speaker notes. Do not infer logical slides from physical page count alone.
-7. Validate, render, and visually inspect every page before claiming completion.
+7. For new formulas, follow the Typst core's MiTeX default: use raw ``#mi(`...`)`` inline and
+   ``#mitex(`...`)`` for display math unless preserving confidently authored native Typst math.
+   Read `_shared/packages/mitex/README.md` before adding the package or first formula.
+8. Validate, render, and visually inspect every page before claiming completion.
 
 ## Complex-Mode Progressive References
 
 Read only the files required for the current phase. The SeaSlides reference snapshot is at
-`${SKILL_DIR}/references/seaslides`. Do not load these references in quick mode.
+`typst-slides/references/seaslides`. Do not load these references in quick mode.
 
 | Phase | Read |
 |---|---|
-| Theme selection | `workflows/select-theme.md` and the relevant bundled tier index |
-| Narrative and page plan | `references/strategist.md` |
-| Technical authoring | `references/shared-standards.md` |
-| General execution | `references/executors/base.md` plus exactly one style executor |
-| New or extended theme | `references/template-designer.md` |
-| Image-heavy composition | `references/image-layout-patterns.md` |
-| Visual review | `workflows/visual-review.md` and `references/visual-review.md` |
-| Confirmed defect ownership | `references/artifact-ownership.md` |
+| Theme selection | `typst-slides/references/seaslides/workflows/select-theme.md` and the relevant bundled tier index |
+| Narrative and page plan | `typst-slides/references/seaslides/references/strategist.md` |
+| Technical authoring | `typst-slides/references/seaslides/references/shared-standards.md` |
+| General execution | `typst-slides/references/seaslides/references/executors/base.md` plus exactly one style executor |
+| New or extended theme | `typst-slides/references/seaslides/references/template-designer.md` |
+| Image-heavy composition | `typst-slides/references/seaslides/references/image-layout-patterns.md` |
+| Visual review | `typst-slides/references/seaslides/workflows/visual-review.md` and `typst-slides/references/seaslides/references/visual-review.md` |
+| Confirmed defect ownership | `typst-slides/references/seaslides/references/artifact-ownership.md` |
 
 Upstream references may mention SeaSlides Python scripts. The Tylina-packaged snapshot is optional
-and follows `scripts/TYLINA.md`; never substitute an upstream project directory for the
+and follows `typst-slides/scripts/TYLINA.md`; never substitute an upstream project directory for the
 current workspace. Tylina MCP compilation, source mapping, render, main selection, and export
 remain authoritative even when a helper script also produces diagnostics or artifacts.
 
@@ -138,14 +165,15 @@ Honor a named, scaffolded, or existing theme. Otherwise use the bundled tier ind
 audience, delivery setting, content structure, and visual character. Rich is the dependable
 default; use Plain when requested and Canvas only when bespoke composition materially helps.
 
-Copy the chosen theme into the workspace. Read its `theme.md`, `demo.typ`, and, for Canvas or
-theme modifications, `template.typ`.
+For a new bundled theme, resolve it with `tylina_list_templates`, inspect the exact spec, and call
+`tylina_materialize_template`. Continue from its returned destination and entrypoint. Read the
+materialized `theme.md`, `demo.typ`, and, for Canvas or theme modifications, `template.typ`.
 
 ### 3. Make Design Decisions
 
 Decide page format, page-count range, audience, style objective, complexity tier, color and
-type direction, image approach, and third-party packages. Use
-`${TYLINA_SKILLS_ROOT}/_shared/packages/index.json` only for relevant pinned recipes.
+type direction, image approach, and third-party packages. Use `_shared/packages/index.json`
+only for relevant pinned recipes.
 
 Create a concise slide-by-slide plan with purpose, source evidence, layout intent, animation,
 and speaker-note intent. Do not force arbitrary layout variety when repetition helps compare
@@ -155,6 +183,8 @@ or sequence material.
 
 Use the selected theme's documented public components. Keep each slide focused and readable
 at projection size. Use semantic tables, diagrams, math, figures, labels, and references.
+For formulas, follow the always-loaded core math policy; compilation does not replace checking
+notation and mathematical meaning against the source.
 Keep source/debug text, TODOs, unresolved calls, and Markdown residue out of rendered pages.
 Add meaningful speaker notes to every logical slide when supported.
 

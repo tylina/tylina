@@ -91,6 +91,46 @@ describe('Tylina MCP tools', () => {
     expect(loadTemplateCatalog).toHaveBeenCalledTimes(2)
   })
 
+  test('materializes an exact inspected template through workspace-bound app control', async () => {
+    const materializeTemplate = vi.fn(async () => ({
+      available: true as const,
+      template: {
+        source: 'tylina-slides' as const,
+        spec: 'tylina:slides/rich/amber-glass@4.0',
+        name: 'Amber Glass',
+        version: '4.0'
+      },
+      destination: 'themes/amber-glass',
+      entrypoint: 'themes/amber-glass/demo.typ',
+      relocated: true,
+      createdFiles: ['themes/amber-glass/template.typ'],
+      unchangedFiles: [],
+      avoidedConflicts: ['demo.typ']
+    }))
+    const service = createTylinaMcpToolService({
+      rootPath: '/workspace',
+      mainFilePath: null,
+      intelligence: {} as DocumentIntelligenceService,
+      appControl: {
+        getCurrentMainFile: vi.fn(),
+        setMainFile: vi.fn(),
+        exportDocument: vi.fn(),
+        toolRuntime: vi.fn(),
+        materializeTemplate
+      }
+    })
+
+    await expect(service.materializeTemplate({
+      spec: 'tylina:slides/rich/amber-glass@4.0'
+    })).resolves.toMatchObject({
+      available: true,
+      entrypoint: 'themes/amber-glass/demo.typ'
+    })
+    expect(materializeTemplate).toHaveBeenCalledWith({
+      spec: 'tylina:slides/rich/amber-glass@4.0'
+    })
+  })
+
   test('reads the live Tylina main file instead of the launch snapshot', async () => {
     const rootPath = await mkdtemp(join(tmpdir(), 'tylina-mcp-live-main-'))
     const launchMainFilePath = join(rootPath, 'main.typ')

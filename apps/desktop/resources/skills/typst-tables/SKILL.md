@@ -11,8 +11,10 @@ Compose this Skill with Typst Authoring.
 
 - `build`: create a semantic table from supplied data and the intended comparison. Choose
   headers, grouping, alignment, caption, labels, and spans without changing data meaning.
+  A blank target still requires supplied data and a comparison goal.
 - `clarify`: improve an existing table's hierarchy, scan path, wrapping, and presentation.
   Preserve every value, unit, ordering constraint, missing-value meaning, and attribution.
+  If no table or table-like source was supplied, ask for it instead of creating unrelated data.
 
 ## Contract
 
@@ -31,6 +33,6 @@ Compose this Skill with Typst Authoring.
 8. Validate and visually inspect width, wrapping, alignment, spans, repeated headers,
    captions, and page breaks.
 
-Read `${TYLINA_SKILLS_ROOT}/_shared/docs/typst/tables.md` before a structural edit. Read a package
-recipe under `${TYLINA_SKILLS_ROOT}/_shared/packages` only when native `table` cannot express the
-requested input or the workspace already uses that package.
+Read `_shared/docs/typst/tables.md` before a structural edit. Use
+`_shared/packages/index.json` to locate and then read one package recipe only when native
+`table` cannot express the requested input or the workspace already uses that package.

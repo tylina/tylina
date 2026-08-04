@@ -7,8 +7,11 @@ description: Typeset and review readable pseudocode in Typst while preserving th
 
 Compose this Skill with Typst Authoring.
 
-The catalog `write` mode creates or improves pseudocode while preserving algorithm semantics.
-Run the Typst Authoring workspace intent gate before creating a whole document.
+## Entry Modes
+
+- `write`: create or improve pseudocode while preserving algorithm semantics. A blank target
+  still requires a supplied algorithm, inputs, outputs, or precise behavior. Run the Typst
+  Authoring workspace intent gate before creating a whole document.
 
 ## Workflow
 
@@ -18,7 +21,7 @@ Run the Typst Authoring workspace intent gate before creating a whole document.
    explaining the assumption.
 3. Reuse the workspace's existing pseudocode style or package. If none exists and a reusable
    algorithm environment is useful, read
-   `${TYLINA_SKILLS_ROOT}/_shared/packages/lovelace/README.md` and `demo.typ` before using
+   `_shared/packages/lovelace/README.md` and `_shared/packages/lovelace/demo.typ` before using
    the pinned recipe.
 4. Keep identifiers and notation consistent with surrounding prose and equations. Add line
    numbers or labels only when they support explanation or cross-reference.

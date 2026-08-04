@@ -33,7 +33,9 @@ describe('Tylina MCP server', () => {
         mainFile: 'main.typ',
         mainFileAvailable: true,
         sourceFileCount: 1,
-        resourceFileCount: 0
+        resourceFileCount: 0,
+        skillsRoot: '/skills',
+        bundledSlideThemesRoot: '/skills/_shared/slides/themes'
       })),
       toolRuntime: vi.fn(async () => ({
         workspaceRoot: '/workspace',
@@ -161,6 +163,24 @@ describe('Tylina MCP server', () => {
           base64: 'iVBORw0KGgo='
         }
       })),
+      materializeTemplate: vi.fn(async () => ({
+        available: true as const,
+        template: {
+          source: 'tylina-slides' as const,
+          spec: 'tylina:slides/rich/amber-glass@4.0',
+          name: 'Amber Glass',
+          version: '4.0'
+        },
+        destination: 'themes/amber-glass',
+        entrypoint: 'themes/amber-glass/demo.typ',
+        relocated: true,
+        createdFiles: [
+          'themes/amber-glass/demo.typ',
+          'themes/amber-glass/template.typ'
+        ],
+        unchangedFiles: [],
+        avoidedConflicts: ['demo.typ']
+      })),
       readSkillResource: vi.fn(async () => ({
         available: true as const,
         path: 'typst-slides/SKILL.md',
@@ -253,6 +273,7 @@ describe('Tylina MCP server', () => {
         'tylina_export_document',
         'tylina_list_templates',
         'tylina_inspect_template',
+        'tylina_materialize_template',
         'tylina_read_skill_resource',
         'tylina_validate_document',
         'tylina_document_outline',
@@ -411,6 +432,31 @@ describe('Tylina MCP server', () => {
       expect(tools.inspectTemplate).toHaveBeenCalledWith({
         spec: '@preview/clean-paper:1.0.0',
         include: ['documentation', 'entrypoint', 'thumbnail']
+      })
+      expect(listed.tools.find((tool) => tool.name === 'tylina_materialize_template'))
+        .toMatchObject({
+          annotations: {
+            readOnlyHint: false,
+            destructiveHint: false,
+            idempotentHint: true,
+            openWorldHint: true
+          }
+        })
+      await expect(client.callTool({
+        name: 'tylina_materialize_template',
+        arguments: {
+          spec: 'tylina:slides/rich/amber-glass@4.0'
+        }
+      })).resolves.toMatchObject({
+        structuredContent: {
+          available: true,
+          destination: 'themes/amber-glass',
+          entrypoint: 'themes/amber-glass/demo.typ',
+          relocated: true
+        }
+      })
+      expect(tools.materializeTemplate).toHaveBeenCalledWith({
+        spec: 'tylina:slides/rich/amber-glass@4.0'
       })
       const skillResource = await client.callTool({
         name: 'tylina_read_skill_resource',

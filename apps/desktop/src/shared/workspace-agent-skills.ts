@@ -40,6 +40,16 @@ export type WorkspaceAgentSkillId =
 export type WorkspaceAgentSkillResourceId =
   (typeof WORKSPACE_AGENT_SKILL_RESOURCE_IDS)[number]
 
+export const WORKSPACE_AGENT_SKILL_INTENTS = [
+  'create-or-edit',
+  'transform-existing',
+  'review',
+  'diagnose'
+] as const
+
+export type WorkspaceAgentSkillIntent =
+  (typeof WORKSPACE_AGENT_SKILL_INTENTS)[number]
+
 export type WorkspaceAgentSkillTarget =
   | 'selection'
   | 'insertion'
@@ -68,6 +78,7 @@ interface BuiltInSkillCatalogEntrypoint {
   id: string
   skill: string
   mode: string
+  intent: WorkspaceAgentSkillIntent
 }
 
 const CATALOG_SKILLS = new Map(
@@ -88,23 +99,55 @@ const TARGET_GUIDANCE: Record<WorkspaceAgentSkillTarget, string> = {
   selection: [
     'The visible target is the source-backed selection attached to this message.',
     'Use it as the primary scope, but inspect the current file before editing because',
-    'the captured source may be older than the workspace.'
+    'the captured source may be older than the workspace.',
+    'A selection does not authorize replacing the surrounding document.'
   ].join(' '),
   insertion: [
     'The visible target is the source-backed insertion point attached to this message.',
     'Use its file, line, column, and bounded source anchors to locate the intended position,',
-    'but inspect the current file before editing because the captured context may be older.'
+    'but inspect the current file before editing because the captured context may be older.',
+    'Insert at that position unless the user explicitly requests a wider rewrite.'
   ].join(' '),
   document: [
     'The visible target is the current document context attached to this message.',
-    'Inspect the current workspace files before editing and keep unrelated content intact.'
+    'Inspect the current workspace files before editing and keep unrelated content intact.',
+    'Document scope does not authorize whole-file replacement.'
   ].join(' '),
   blank: [
-    'The visible target is a document-level blank insertion context.',
-    'It does not prove that the workspace is empty or that no template was already selected.',
-    'Run the selected Skill workspace-intent gate before choosing a creation workflow.'
+    'The current main document is blank, but that does not prove that the workspace is empty',
+    'or that no template scaffold was already selected.',
+    'Run the shared typst-authoring workspace intent gate before choosing a creation workflow.'
   ].join(' ')
 }
+
+const INTENT_GUIDANCE: Record<WorkspaceAgentSkillIntent, string> = {
+  'create-or-edit': [
+    'This mode may create content when the brief is sufficient or edit the current target.',
+    'Preserve existing authored content by default; replacing a populated document requires',
+    'explicit user intent. For a distinct new artifact, prefer a new file, select it through',
+    '`tylina_set_main_file`, validate the new current main, and keep the previous document.'
+  ].join(' '),
+  'transform-existing': [
+    'This mode requires existing target content or source material supplied by the user.',
+    'If neither exists, ask for the missing source instead of inventing a replacement.',
+    'Transforming a target does not authorize a whole-document overwrite.'
+  ].join(' '),
+  review: [
+    'This mode reports on existing or supplied source and does not modify workspace files',
+    'unless the user explicitly requests changes.'
+  ].join(' '),
+  diagnose: [
+    'This mode diagnoses with real Tylina validation evidence, applies the smallest safe fix,',
+    'and validates it unless the user explicitly requests diagnosis only.'
+  ].join(' ')
+}
+
+const MUTATION_BOUNDARY_GUIDANCE = [
+  'If this task will modify non-empty authored source, first classify the requested mutation',
+  'as in-place continuation, explicit overwrite, or a distinct new artifact.',
+  'Preserve existing content by default. Ask one concise question only when continuation and',
+  'overwrite remain genuinely ambiguous and would materially change the result.'
+].join(' ')
 
 export function normalizeWorkspaceAgentSkillInvocation(
   value: unknown
@@ -180,6 +223,8 @@ export function createWorkspaceAgentSkillInstruction(
   return [
     `Tylina built-in Skill explicitly selected by the user: ${invocation.id}.`,
     `Apply mode ${entrypoint.mode} from the bundled ${entrypoint.skill} Skill.`,
+    INTENT_GUIDANCE[entrypoint.intent],
+    MUTATION_BOUNDARY_GUIDANCE,
     domainResourceInstruction,
     TARGET_GUIDANCE[invocation.target],
     [

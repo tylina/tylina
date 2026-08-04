@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "skills": [
     {
       "id": "typst-authoring",
@@ -93,25 +93,125 @@
     }
   ],
   "entrypoints": [
-    { "id": "continue-writing", "skill": "typst-authoring", "mode": "continue" },
-    { "id": "improve-writing", "skill": "typst-authoring", "mode": "improve" },
-    { "id": "summarize-content", "skill": "typst-authoring", "mode": "summarize" },
-    { "id": "organize-notes", "skill": "typst-authoring", "mode": "organize-notes" },
-    { "id": "typst-authoring", "skill": "typst-authoring", "mode": "author" },
-    { "id": "write-report", "skill": "typst-authoring", "mode": "report" },
-    { "id": "write-academic-paper", "skill": "typst-academic", "mode": "write" },
-    { "id": "write-assignment", "skill": "typst-authoring", "mode": "assignment" },
-    { "id": "quick-slides", "skill": "typst-slides", "mode": "quick" },
-    { "id": "complex-slides", "skill": "typst-slides", "mode": "complex" },
-    { "id": "typst-diagnostics", "skill": "typst-authoring", "mode": "diagnose" },
-    { "id": "review-academic", "skill": "typst-academic", "mode": "review" },
-    { "id": "write-math-proof", "skill": "typst-theorems", "mode": "write-proof" },
-    { "id": "review-math-proof", "skill": "typst-theorems", "mode": "review-proof" },
-    { "id": "write-theorem", "skill": "typst-theorems", "mode": "write-theorem" },
-    { "id": "build-table", "skill": "typst-tables", "mode": "build" },
-    { "id": "clarify-table", "skill": "typst-tables", "mode": "clarify" },
-    { "id": "build-chart", "skill": "typst-charts", "mode": "build" },
-    { "id": "build-diagram", "skill": "typst-diagrams", "mode": "build" },
-    { "id": "write-pseudocode", "skill": "typst-pseudocode", "mode": "write" }
+    {
+      "id": "continue-writing",
+      "skill": "typst-authoring",
+      "mode": "continue",
+      "intent": "transform-existing"
+    },
+    {
+      "id": "improve-writing",
+      "skill": "typst-authoring",
+      "mode": "improve",
+      "intent": "transform-existing"
+    },
+    {
+      "id": "summarize-content",
+      "skill": "typst-authoring",
+      "mode": "summarize",
+      "intent": "review"
+    },
+    {
+      "id": "organize-notes",
+      "skill": "typst-authoring",
+      "mode": "organize-notes",
+      "intent": "transform-existing"
+    },
+    {
+      "id": "typst-authoring",
+      "skill": "typst-authoring",
+      "mode": "author",
+      "intent": "create-or-edit"
+    },
+    {
+      "id": "write-report",
+      "skill": "typst-authoring",
+      "mode": "report",
+      "intent": "create-or-edit"
+    },
+    {
+      "id": "write-academic-paper",
+      "skill": "typst-academic",
+      "mode": "write",
+      "intent": "create-or-edit"
+    },
+    {
+      "id": "write-assignment",
+      "skill": "typst-authoring",
+      "mode": "assignment",
+      "intent": "create-or-edit"
+    },
+    {
+      "id": "quick-slides",
+      "skill": "typst-slides",
+      "mode": "quick",
+      "intent": "create-or-edit"
+    },
+    {
+      "id": "complex-slides",
+      "skill": "typst-slides",
+      "mode": "complex",
+      "intent": "create-or-edit"
+    },
+    {
+      "id": "typst-diagnostics",
+      "skill": "typst-authoring",
+      "mode": "diagnose",
+      "intent": "diagnose"
+    },
+    {
+      "id": "review-academic",
+      "skill": "typst-academic",
+      "mode": "review",
+      "intent": "review"
+    },
+    {
+      "id": "write-math-proof",
+      "skill": "typst-theorems",
+      "mode": "write-proof",
+      "intent": "create-or-edit"
+    },
+    {
+      "id": "review-math-proof",
+      "skill": "typst-theorems",
+      "mode": "review-proof",
+      "intent": "review"
+    },
+    {
+      "id": "write-theorem",
+      "skill": "typst-theorems",
+      "mode": "write-theorem",
+      "intent": "create-or-edit"
+    },
+    {
+      "id": "build-table",
+      "skill": "typst-tables",
+      "mode": "build",
+      "intent": "create-or-edit"
+    },
+    {
+      "id": "clarify-table",
+      "skill": "typst-tables",
+      "mode": "clarify",
+      "intent": "transform-existing"
+    },
+    {
+      "id": "build-chart",
+      "skill": "typst-charts",
+      "mode": "build",
+      "intent": "create-or-edit"
+    },
+    {
+      "id": "build-diagram",
+      "skill": "typst-diagrams",
+      "mode": "build",
+      "intent": "create-or-edit"
+    },
+    {
+      "id": "write-pseudocode",
+      "skill": "typst-pseudocode",
+      "mode": "write",
+      "intent": "create-or-edit"
+    }
   ]
 }

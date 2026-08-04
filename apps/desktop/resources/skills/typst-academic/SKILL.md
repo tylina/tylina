@@ -10,10 +10,12 @@ Compose this Skill with the bundled Typst Authoring Skill.
 ## Entry Modes
 
 - `write`: create or revise the paper around its intended contribution and audience. Run the
-  Typst Authoring workspace intent gate before whole-document creation or replacement.
+  Typst Authoring workspace intent gate before whole-document creation or replacement. A blank
+  draft still requires a contribution, audience, and supplied evidence; preserve a populated
+  paper unless replacement is explicit.
 - `review`: inspect claim clarity, evidence, structure, terminology, citation support,
   limitations, and presentation. Separate factual gaps from stylistic suggestions and do not
-  edit unless requested.
+  edit unless requested. If neither the target nor attachments contain academic source, ask for it.
 
 ## Contract
 

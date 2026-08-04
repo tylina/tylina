@@ -40,8 +40,10 @@ Typst is NOT Markdown. While some syntax looks similar, many elements differ. Th
 | **Image** | `#image("path.png", width: 80%)` | `![alt](path.png)` | Function call |
 | **Label** | `<my-label>` | N/A | For cross-references |
 | **Reference** | `@my-label` | N/A | References a label |
-| **Math inline** | `$x^2 + y^2$` | `$x^2 + y^2$` | Same delimiters |
-| **Math block** | `$ x^2 + y^2 $` (spaces inside) | `$$...$$` | Space-delimited = block |
+| **LaTeX math inline (default)** | `` #mi(`x^2 + y^2`) `` | `$x^2 + y^2$` | MiTeX + raw content |
+| **LaTeX math block (default)** | `` #mitex(`x^2 + y^2`) `` | `$$...$$` | MiTeX + raw content |
+| **Native math inline** | `$x^2 + y^2$` | N/A | Typst syntax, not LaTeX |
+| **Native math block** | `$ x^2 + y^2 $` | N/A | Spaces make a display equation |
 | **Line break** | `\` | Two trailing spaces or `<br>` | Backslash |
 | **Comment** | `// line` or `/* block */` | N/A (HTML `<!-- -->`) | C-style |
 | **Function call** | `#rect(width: 1cm)` | N/A | Typst scripting |
@@ -58,6 +60,8 @@ Typst is NOT Markdown. While some syntax looks similar, many elements differ. Th
 4. **Arrays use `(a, b, c)`** — not `[a, b, c]`. Square brackets are content blocks.
 5. **Named arguments**: `func(width: 80%, fill: red)` — keyword arguments with colon.
 6. **Content blocks as arguments**: `#func[content here]` passes the bracketed content as the last positional argument.
+7. **LaTeX math needs MiTeX**: use raw `` #mi(`...`) `` inline and `` #mitex(`...`) ``
+   for display math. Do not paste LaTeX commands into native `$...$` math.
 
 ### Raw Text (Code) in Typst
 
@@ -679,9 +683,12 @@ For imported PDF source images: use `#slide(composer: (2fr, 1fr))` with `height:
 | shadowed | 0.3.0 | CSS-like box shadows for cards and components | `#import "@preview/shadowed:0.3.0": shadow` |
 
 > **Content-driven selection**: math formulas → mitex; standard slide/scientific plots → lilaq; layered mapped-aesthetic/statistical plots → gribouille; code with zebra stripes → codly; algorithms → lovelace; task lists → cheq; flowcharts/Gantt/sequence diagrams → merman. Multiple can be combined. Gribouille is an alternative plotting model, not an automatic replacement for Lilaq.
-> **More packages**: See `${TYLINA_SKILLS_ROOT}/_shared/packages/index.json` for additional curated packages (theorion, tablem, pinit, numbly, tiaoma, cuti). Human-readable docs at `${TYLINA_SKILLS_ROOT}/_shared/packages/README.md`.
-> **Charts**: See `${TYLINA_SKILLS_ROOT}/_shared/charts/index.json` for chart component templates (lilaq, primaviz, merman, etc.).
-> **Icons**: See `${TYLINA_SKILLS_ROOT}/_shared/icons/index.json` for icon packages. Human-readable docs at `${TYLINA_SKILLS_ROOT}/_shared/icons/README.md`. Use emoji by default.
+> **More packages**: See `_shared/packages/index.json` for additional curated packages
+> (theorion, tablem, pinit, numbly, tiaoma, cuti). Human-readable docs are at
+> `_shared/packages/README.md`.
+> **Charts**: See `_shared/charts/index.json` for chart component templates
+> (lilaq, primaviz, merman, etc.).
+> **Icons**: See `_shared/icons/index.json` and `_shared/icons/README.md`. Use emoji by default.
 
 ### Shadowed (Box Shadows)
 
@@ -720,7 +727,8 @@ Use `numbly` for automatic heading numbering (lectures, courseware). Format: `nu
 **Sizing rule of thumb**: Inline icons → `height: .9em, baseline: .1em`. Larger standalone icons → set explicit `height` (e.g., `2em`, `24pt`).
 
 > **Full API reference** (booticons, sicons code examples, `context` requirements): See `shared-standards-extended.md` §Icons and Logos.
-> **Icon lists**: `${TYLINA_SKILLS_ROOT}/_shared/icons/index.json`, `booticons/icons.txt`, `sicons/slugs.txt`.
+> **Icon lists**: `_shared/icons/index.json`, `_shared/icons/booticons/icons.txt`,
+> `_shared/icons/sicons/slugs.txt`.
 
 ---
 
@@ -1042,7 +1050,9 @@ When slides overflow, use this priority cascade:
 
 #### LaTeX Math via MiTeX Package (default)
 
-**This is the default approach for all math in generated Typst code.** Use the `mitex` package to render LaTeX math:
+For newly generated formulas, LaTeX source, or uncertain Typst-native spelling, use MiTeX by
+default. Preserve an existing document's native Typst math when it is already established and the
+author can verify both the syntax and rendered formula.
 
 ```typst
 #import "@preview/mitex:0.2.7": *
@@ -1063,20 +1073,25 @@ Write inline equations like #mi(`x^2 + y^2 = z^2`).
 
 | Function | Usage |
 |----------|-------|
-| `#mi(`...`)` | Inline LaTeX equation |
-| `#mitex(`...`)` / `#mimath(`...`)` | Block LaTeX equation |
+| ``#mi(`...`)`` | Inline LaTeX equation |
+| ``#mitex(`...`)`` / ``#mimath(`...`)`` | Block LaTeX equation |
 | `#mitext(`...`)` | LaTeX text mode |
 
 #### When to Use Which
 
 | Scenario | Recommendation |
 |----------|---------------|
-| Default for all slides | **MiTeX package** |
-| User explicitly says "use Typst native math" | Typst native math |
+| New formula or uncertain native spelling | **MiTeX package** |
+| Existing document consistently uses verified Typst-native math | Preserve native math |
+| User explicitly requests native math and the author can verify it | Typst native math |
 | Converting LaTeX source with formulas | MiTeX package (no rewriting needed) |
 | PDF source processed by MinerU (contains `$...$` LaTeX) | MiTeX package — MinerU outputs LaTeX math notation |
 
 > **Typst native math syntax, LaTeX↔Typst comparison table, MinerU workflow details**: See `shared-standards-extended.md` §Math Equations.
+
+Compilation only proves that Typst accepted the source. Compare operators, indices, dimensions,
+masks, constants, and notation with the paper or other authoritative source, then inspect the
+rendered equation at readable size.
 
 > Bibliography and citation rules: see `executors/academic.md` §8.
 
@@ -1089,6 +1104,7 @@ Write inline equations like #mi(`x^2 + y^2 = z^2`).
 | No Unicode math (Greek `α β`, superscripts `⁰¹²`, operators `∈∝∞`, blackboard `ℝℕ`) | `β̂ ∈ ℝⁿ` | `#mi(\`\\hat{\\beta} \\in \\mathbb{R}^n\`)` or `$hat(beta) in RR^n$` |
 | No `#slide(title: ...)` | `#slide(title: [X])[...]` | `== X` then content (§2) |
 | Inline math = `#mi()`, block math = `#mitex()` | `#mitex(\`x^2\`)` inline | `#mi(\`x^2\`)` inline; `#mitex(\`...\`)` on own line |
+| Compile success is not formula verification | A compiling but altered index or mask | Compare with source and inspect the rendered equation |
 
 ---
 

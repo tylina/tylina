@@ -1,15 +1,18 @@
-# Useful Packages for Touying Slides
+# Useful Typst Packages
 
-Curated collection of Typst packages commonly used in Touying presentations. Each package directory contains:
+Curated packages commonly useful in Typst documents and Touying presentations. Each directory contains:
 - `demo.typ` — Working example with Touying simple theme (16:9)
 - `README.md` — Package documentation and usage guide
 
-> **For AI**: Use `index.json` for programmatic lookup. This README is for human browsing.
+> **For AI**: Use `_shared/packages/index.json` for programmatic lookup. Its `demo_path` and
+> `readme_path` values are relative to `_shared/packages`; prefix that directory before calling
+> `tylina_read_skill_resource`. This README is for human browsing.
 
 ## Contents
 
 - [Package Categories](#package-categories)
 - [Quick Reference](#quick-reference)
+- [LaTeX Orientation](#latex-orientation)
 - [Usage Pattern](#usage-pattern)
 
 ---
@@ -49,6 +52,7 @@ Curated collection of Typst packages commonly used in Touying presentations. Eac
 | Package | Version | Description |
 |---------|---------|-------------|
 | **[pinit](./pinit/)** | 0.2.2 | Relative positioning, text highlighting, annotations |
+| **[shadowed](./shadowed/)** | 0.3.0 | CSS-like reusable box shadows for cards and blocks |
 
 ### Data Visualization
 
@@ -90,6 +94,7 @@ Need what?
 ├── Checklists → cheq
 ├── Markdown tables → tablem
 ├── Text annotations / arrows → pinit
+├── Card and block shadows → shadowed
 ├── Standard statistical charts → lilaq
 ├── Layered grammar-of-graphics plots → gribouille
 ├── Mermaid diagrams → merman
@@ -99,9 +104,35 @@ Need what?
 
 ---
 
+## LaTeX Orientation
+
+These are rough capability analogies for discovery, not API compatibility claims:
+
+| Typst package | Rough LaTeX or adjacent analogue |
+|---|---|
+| Numbly | Section counters, `titlesec` |
+| Theorion | `amsthm`, `thmtools`, theorem-style `tcolorbox` |
+| MiTeX | Familiar `amsmath`-style LaTeX formula input |
+| Lovelace | `algorithm2e`, `algorithmicx` |
+| Codly / Zebraw | `minted`, `listings` |
+| Tablem | `booktabs`, `tabularx` |
+| Cheq | `enumitem`-style task lists |
+| Lilaq | `pgfplots` |
+| Gribouille | Layered `pgfplots` or a `ggplot2`-style grammar |
+| Merman | Mermaid; often fills a role otherwise handled by TikZ/PGF diagrams |
+| Pinit | `tikzmark`, TikZ annotations |
+| Shadowed | `tcolorbox` or TikZ shadows |
+| Tiaoma | `qrcode`, `pst-barcode` |
+| Cuti | `xeCJK` synthetic bold and italic options |
+
+The machine-readable `rough_analogues` field in `index.json` carries the same discovery hint.
+Always read the selected package's pinned README and demo before authoring.
+
+---
+
 ## Usage Pattern
 
-All demos follow the same structure as `${SKILL_DIR}/templates/charts/`:
+All demos follow the same structure as `_shared/charts/`:
 
 ```typst
 #import "@preview/touying:0.7.4": *

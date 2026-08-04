@@ -29,22 +29,35 @@ Do not use Quick Mode as permission to author from an unread raw document.
 ## 2. Select One Existing Theme
 
 1. Honor a named, scaffolded, or already copied theme without offering alternatives.
-2. Otherwise read `${TYLINA_SKILLS_ROOT}/_shared/slides/themes/README.md` and only the tier
+2. Otherwise read `_shared/slides/themes/README.md` and only the tier
    indexes needed to find a fit. Shortlist
    at most five candidates internally and select one without adding a user decision gate.
 3. Prefer Rich or Plain when two themes fit equally well because their normal-flow authoring is
    faster. Select Canvas when its `theme.md` and `demo.typ` already demonstrate the composition
    the content needs; Canvas alone is not a reason to leave Quick Mode.
 4. Do not create or materially extend a theme in Quick Mode.
-5. Copy the selected theme into the workspace. Read the copied `theme.md`, `demo.typ`, and
-   `${SKILL_DIR}/references/seaslides/references/shared-standards.md`. Read `template.typ` only
+5. If no theme is already present, call `tylina_list_templates` with the chosen slug, then match
+   the bundled result's `source` and `template.path`. Inspect that exact catalog spec and call
+   `tylina_materialize_template` without a destination. Do not start authoring until it returns
+   `available: true`.
+6. For a newly materialized theme, use the returned destination and entrypoint; the materializer
+   may place a conflicting theme under `themes/<name>/` instead of overwriting workspace files.
+   For an existing scaffold, use its current paths instead. Read `theme.md`, `demo.typ`, and
+   `typst-slides/references/seaslides/references/shared-standards.md`. Read `template.typ` only
    when the public docs and demo leave an API/layout question or a compile error points to the
    implementation.
+7. If a required new theme cannot be materialized and direct filesystem access exists, copy the
+   exact theme directory from the resource roots returned by `tylina_workspace_info`. Preserve
+   its directory tree and binary assets; never transcribe template source or overwrite a
+   different file.
 
 ## 3. Author Directly
 
-Choose a concise narrative, page-count target, and slide order, then write `main.typ` directly.
-Do not create a substitute mini design-spec file.
+Choose a concise narrative, page-count target, and slide order, then write the authored entrypoint
+directly. With a bundled theme scaffold, use `main.typ` when it is absent or blank; otherwise use
+a conflict-free new `.typ` file unless the user explicitly requested replacement. Call
+`tylina_set_main_file`, which compiles the candidate before switching, then validate the newly
+current main. Do not create a substitute mini design-spec file.
 
 - Favor a plain authoring vocabulary: headings, short paragraphs, lists, `#cols[...] [...]`, and
   a small set of documented theme components. “Plain authoring” does not require a Plain theme.
@@ -52,6 +65,10 @@ Do not create a substitute mini design-spec file.
 - Prefer Typst content blocks for rendered copy: `#card[Title][Body]`, not
   `#card("Title")[Body]`. Keep strings for paths, URLs, enum/config keys, font names, and values
   that genuinely require string operations.
+- Before writing a new formula, apply the always-loaded core math policy. Use raw
+  ``#mi(`...`)`` inline and ``#mitex(`...`)`` for display LaTeX unless preserving confidently
+  authored native Typst math. Read `_shared/packages/mitex/README.md` and its `demo.typ` before
+  adding MiTeX. Check the formula against the source as well as compiling and rendering it.
 - Reuse a Canvas theme's demonstrated composer or layout skeleton. Do not invent new page
   geometry; use `place()` only when adapting the same pattern shown by the demo and verify it with
   a compile probe.
@@ -71,14 +88,15 @@ tylina_render_overview
 tylina_render_page
 ```
 
-Apply the Quick Mode policy in `${SKILL_DIR}/references/seaslides/workflows/visual-review.md`.
+Apply the Quick Mode policy in
+`typst-slides/references/seaslides/workflows/visual-review.md`.
 Honor an explicit request to skip visual review. For an ordinary fast draft with no review
 preference, inspect the overview and only suspicious pages. Inspect every slide once when the user
 requests visual assurance or a delivery-grade review. Fix defects found in the selected review
 scope, recompile after source changes, and avoid discretionary polish rounds.
 
 Use the packaged quality checker only for a supplemental audit. First read
-`${SKILL_DIR}/scripts/TYLINA.md`, call `tylina_tool_runtime`, and pass `--entry` for the
+`typst-slides/scripts/TYLINA.md`, call `tylina_tool_runtime`, and pass `--entry` for the
 live workspace-relative main. Never use a script result instead of Tylina validation or render.
 
 Require a successful live validation and the requested Tylina exports. If visual review was

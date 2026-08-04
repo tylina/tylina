@@ -38,5 +38,5 @@ Import it under the canonical `lq` abbreviation and compose marks inside
   dictionaries.
 - Inspect axis labels and legends in the rendered PNG at presentation scale.
 
-Read `${SKILL_DIR}/templates/charts/README.md` and the selected chart template
+Read `_shared/charts/README.md` and the selected chart template
 before authoring a production chart.

@@ -81,5 +81,5 @@ real Tylina validation before accepting the edit.
 
 - <https://typst.app/docs/reference/syntax/>
 - <https://typst.app/docs/reference/scripting/>
-- `${TYLINA_SKILLS_ROOT}/_shared/docs/typst/docs/content/reference/language/syntax.typ`
-- `${TYLINA_SKILLS_ROOT}/_shared/docs/typst/docs/content/reference/language/scripting.typ`
+- `_shared/docs/typst/docs/content/reference/language/syntax.typ`
+- `_shared/docs/typst/docs/content/reference/language/scripting.typ`
