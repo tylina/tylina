@@ -61,6 +61,9 @@ Project-specific rules only. General coding hygiene is intentionally omitted.
   workspace persistence, and templates separate.
 - Source and test files stay below 1000 lines.
   When touching an oversized file, extract a focused module instead of extending mixed responsibility.
+- Versioned third-party source snapshots mirrored under `resources` are exempt from the 1000-line limit.
+  Keep upstream helpers intact instead of splitting them solely for repository style; Tylina-owned adapters,
+  forks, and newly authored resource scripts remain subject to the limit.
 - Tests live under the matching domain in `apps/desktop/tests` or the relevant Rust crate test tree.
 
 ## Agent Documents
