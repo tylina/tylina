@@ -263,8 +263,16 @@ main 再组合对应 target guidance、共享 Typst core、review/source/visual/
 Source workflow 修改后调用结构化 validation；
 visual workflow 再按 summary、overview、目标页 PNG 的顺序复核，
 不能把 overview 当成细节检查或把编译成功当成视觉通过。
+Main 在一次 active prompt 内观察 ACP 报告的 `.typ` file edit 与 Tylina validation tool lifecycle。
+最后一次 source edit 之后完成且返回 `valid: true` 的调用，才形成当前 validation receipt；
+返回 `valid: false` 的 MCP result 保持 failed。
+Agent 无当前回执却结束时，main 在同一任务内最多发起两次 assistant-only verifier continuation；
+仍未取得回执则把 session turn 置为 error，而不是接受 Agent 的成功声明。
+Verifier continuation 不生成第二条用户消息，
+也不改变 canonical source、History 或文件 watcher 边界。
 Package Skill 优先读取工作区现有 import、精确版本与约定；
-没有现有依赖时才查当前官方资料，不能静默升级或把参考 Skill 的固定版本写成产品契约。
+没有现有依赖时才查当前官方资料，
+不能静默升级或把参考 Skill 的固定版本写成产品契约。
 
 每个内置 MCP process 获得独立的高熵 token 与随机 `127.0.0.1` control endpoint。
 Main 保存 physical workspace root 与 renderer workspace identity；

@@ -263,6 +263,17 @@ Skills 内容遵守以下边界：
 创作类 Skill 才把 template discovery 当作候选流程。
 已有 `demo.typ`、`theme.md` 或模板资源表示主题已经选定，
 不能重新选主题，也不能把未初始化的模板描述成已经写入 workspace。
+用户明确要求查找、选择或使用模板，且 workspace 没有已选 scaffold 时，
+Agent 必须先调用 `tylina_list_templates`，再考虑 Web search、package CLI 或手写样式。
+Catalog metadata 只证明模板存在；
+所需文件进入当前 workspace、current main 选择正确且验证成功后，
+Agent 才能声称已经应用模板。
+
+ACP 报告 `.typ` source edit 后，本轮必须在最后一次 edit 之后取得一次
+`tylina_validate_document` 的 `valid: true` 回执。
+`valid: false` 是可展开的失败工具步骤，structured diagnostics 继续供 Agent 修复；
+Agent 过早结束时，Tylina 可以在同一任务中发起有界 verifier continuation。
+纠偏后仍没有当前回执，本轮进入 error，不能用自然语言“编译成功”替代真实工具结果。
 
 内置 Skill 的详细内容位于 `apps/desktop/resources/skills`，
 main process 只向 prompt 注入 catalog allowlist 生成的短路由，

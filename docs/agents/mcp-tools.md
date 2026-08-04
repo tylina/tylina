@@ -33,7 +33,8 @@ MCP 不直接修改 Typst source，也不建立第二份 workspace state。
 
 ### 文档结构与验证
 
-- `tylina_validate_document`：真实编译 live main，返回有界 diagnostics、hints 与一基 source range。
+- `tylina_validate_document`：真实编译 live main，返回有界 diagnostics、hints 与一基 source range；
+  `valid: false` 同时标记为失败的 MCP tool result，不能显示为成功步骤。
 - `tylina_document_outline`：返回 main source 中 provider-derived headings、level 与一基 source location。
 - `tylina_semantic_targets`：返回指定 `.typ` source 中 provider-backed structural targets；
   可按 provider node kind 过滤。
@@ -45,7 +46,9 @@ MCP 不直接修改 Typst source，也不建立第二份 workspace state。
 ### Catalog 与 Skills
 
 - `tylina_list_templates`：读取官方 Typst Universe preview index 的有界分页结果；
-  支持 query、category 与 discipline filter。
+  支持 query、category 与 discipline filter。用户明确要求查找、选择或使用模板，
+  且 workspace 尚无已选 scaffold 时，
+  它是 Web search、`typst init` 与手写样式之前的权威发现入口。
 - `tylina_read_skill_resource`：读取 packaged Skills root 内一个有界 UTF-8 text resource；
   不读取 workspace、package cache、二进制主题资产或任意宿主路径。
 
@@ -72,6 +75,12 @@ Inspection tools 在每次调用时重新读取持久化 workspace，并在开�
 destination 越界或已有输出未授权覆盖时，工具必须失败，
 不能使用 launch-time main 或旧 preview 兜底。
 
+Agent turn 中由 ACP 报告的 `.typ` file edit 会使先前 validation receipt 失效。
+只有最后一次此类 edit 之后完成、且返回 `valid: true` 的
+`tylina_validate_document` 调用，才是当前 source 的成功回执。
+Agent 在没有当前回执时结束，main 最多发起两次同一任务内的 verifier continuation；
+仍无回执则本轮进入 error，不能伪装成 ready 或已成功交付。
+
 `tylina_set_main_file` 不写 source；其 mutation annotation 是 non-destructive。
 `tylina_export_document` 会写 workspace output，annotation 标记为 destructive，
 使 Agent permission surface 可以在调用前表达文件写入风险。
@@ -90,6 +99,7 @@ Agent 必须直接使用返回的 `uvExecutable` 与 `environment`；
 2. Agent 通过自身受审计的文件编辑能力创建或修改 source/resources。
 3. 用 `tylina_validate_document` 验证当前 main；
    如需切换入口，调用 `tylina_set_main_file`，由该工具再次验证候选 main。
+   Source 后续再次变化时，旧回执立即失效，必须重新验证。
 4. 用 summary → overview → page 的顺序做视觉检查。
 5. 用户要求交付文件时，再调用 `tylina_export_document`。
 

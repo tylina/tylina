@@ -969,6 +969,12 @@ Agent 修改的是当前真实文件，而不是 renderer 中的第二份文档�
 磁盘 watcher、canonical source、外部编辑动画、Version History 和 Visual Diff
 继续组成同一条接收与审计链路；
 ACP 消息、tool call、diff payload 或 UI transcript 都不能直接覆盖 canonical source。
+ACP 报告 `.typ` file edit 后，本轮保持运行，直到最后一次 edit 之后出现真实的
+`tylina_validate_document` 成功回执。
+Validation 返回 `valid: false` 时，过程行显示 failed，并允许展开 structured diagnostics；
+不能显示绿色完成，也不能让 Agent 的文字声明把 session 提前变回 ready。
+Tylina 发起的有界 verifier continuation 属于同一个用户任务，不能增加伪造的用户气泡；
+始终拿不到成功回执时，本轮显示 error，并保留已经发生的文件变化供 History 审阅和恢复。
 只有完整观察到工具开始、同 workspace 的 canonical 文件变化和工具完成，
 且工具报告位置与真实 History 变更相交时，edit、delete 和 move 才提供“审阅变更”。
 入口必须打开本次工具变化完成后冻结的确切 Version History 检查点和对应文件，

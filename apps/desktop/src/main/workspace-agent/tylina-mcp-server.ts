@@ -130,7 +130,9 @@ export function createTylinaMcpServer({
   server.registerTool(TYLINA_MCP_TOOLS.listTemplates, {
     description:
       'List a bounded page of current template packages from the official Typst Universe ' +
-      'preview index. Optional filters inspect package metadata only.',
+      'preview index. This is the authoritative first discovery step when the user asks ' +
+      'to find, choose, or use a template; use it before Web search or a package CLI. ' +
+      'Optional filters inspect package metadata only.',
     inputSchema: z.object({
       query: z.string()
         .trim()
@@ -213,7 +215,9 @@ export function createTylinaMcpServer({
     server,
     TYLINA_MCP_TOOLS.validateDocument,
     'Compile the current main Typst document and return bounded structured diagnostics. ' +
-      'Diagnostic file paths are workspace-relative and line/column positions are one-based.',
+      'A valid result is the required completion receipt after a Typst source edit; an ' +
+      'invalid result is a failed tool call. Diagnostic file paths are workspace-relative ' +
+      'and line/column positions are one-based.',
     () => tools.validateDocument()
   )
   registerTool(
@@ -316,6 +320,12 @@ export function createTylinaMcpSessionInstructions(
       'read selected domain Skill resources. Document tools read the latest persisted',
       'workspace files and query the live current main file.'
     ].join(' '),
+    [
+      'For an explicit template request without an existing selected scaffold, call',
+      '`tylina_list_templates` before Web search, a package CLI, or hand-written styling.',
+      'After changing Typst source, do not finish until `tylina_validate_document` reports',
+      '`valid: true` for the current source; structured compile failures are blocking.'
+    ].join(' '),
     coreSkillInstructions.trim()
   ].join('\n\n')
 }
@@ -337,7 +347,8 @@ function registerTool(
         type: 'text' as const,
         text: JSON.stringify(result)
       }],
-      structuredContent: result
+      structuredContent: result,
+      ...(isInvalidToolResult(result) ? { isError: true } : {})
     }
   })
 }
@@ -359,7 +370,8 @@ function createRenderedOverviewResult(result: TylinaMcpRenderOverviewResult) {
         type: 'text' as const,
         text: JSON.stringify(result)
       }],
-      structuredContent: result
+      structuredContent: result,
+      isError: true
     }
   }
   const pages = result.pages.map(({ pngBase64: _, ...metadata }) => metadata)
@@ -387,7 +399,8 @@ function createRenderedPageResult(result: TylinaMcpRenderPageResult) {
         type: 'text' as const,
         text: JSON.stringify(result)
       }],
-      structuredContent: result
+      structuredContent: result,
+      isError: true
     }
   }
   const { pngBase64, ...metadata } = result
@@ -405,6 +418,10 @@ function createRenderedPageResult(result: TylinaMcpRenderPageResult) {
     ],
     structuredContent: metadata
   }
+}
+
+function isInvalidToolResult(result: object): boolean {
+  return 'valid' in result && result.valid === false
 }
 
 function readOnlyAnnotations(title: string, openWorldHint = false) {

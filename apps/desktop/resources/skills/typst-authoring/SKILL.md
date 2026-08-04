@@ -24,8 +24,9 @@ SVG, DOM, Monaco, overlays, and lenses are views or editing surfaces.
    enum-like values, and raw data; never choose a string merely because the text is short.
 6. Make the smallest reviewable source change. Do not normalize whitespace or restructure
    working code unless the request requires it.
-7. Validate every changed document with `tylina_validate_document`. Treat compilation failure
-   as blocking and resolve structured diagnostics at their source ranges.
+7. Validate every changed document with `tylina_validate_document`. A source-changing turn is
+   incomplete until the current source has a successful validation receipt. Treat compilation
+   failure as blocking and resolve structured diagnostics at their source ranges.
 8. For layout changes, use `tylina_render_summary`, then an overview only to locate pages,
    then `tylina_render_page` for each affected page. Check overflow, clipping, collisions,
    contrast, missing content, and unexpected pagination.
@@ -95,6 +96,10 @@ The catalog selects one mode; apply only that mode's task semantics:
 ## Package and Template Rules
 
 - Existing imports and templates always win over a bundled catalog or online recommendation.
+- When the user explicitly asks to find, choose, or use a template and no selected scaffold
+  exists, call `tylina_list_templates` before Web search, `typst init`, or hand-written styling.
+  Treat its result as catalog metadata: do not claim a template was applied until the required
+  files exist in the current workspace and the selected main passes Tylina validation.
 - Do not silently upgrade a version or edit the Typst package cache.
 - Treat bundled recipes under `${TYLINA_SKILLS_ROOT}/_shared` as pinned examples, not as
   permission to add every package they mention.

@@ -115,6 +115,12 @@ describe('workspace Agent bundled Skill resources', () => {
       expect(catalogIds, entrypoint.id).toContain(entrypoint.skill)
       expect(entrypoint.mode.trim(), entrypoint.id).not.toBe('')
     }
+    const authoring = await readFile(
+      `${skillsRootPath}/typst-authoring/SKILL.md`,
+      'utf8'
+    )
+    expect(authoring).toContain('call `tylina_list_templates` before Web search')
+    expect(authoring).toContain('successful validation receipt')
   })
 
   test('packages a clean, revision-pinned SeaSlides helper snapshot', async () => {

@@ -59,6 +59,10 @@ import {
   copyWorkspaceAgentSessionDescriptor
 } from './session-descriptor'
 import {
+  createWorkspaceAgentCompletionVerifier,
+  type WorkspaceAgentCompletionVerifier
+} from './completion-verifier'
+import {
   createWorkspaceAgentPromptContent,
   summarizeWorkspaceAgentAttachment
 } from './prompt-content'
@@ -112,6 +116,7 @@ interface OwnedAgentSession {
   replayBuffer: WorkspaceAgentReplayBuffer | null
   sequence: number
   pendingPermissions: Map<string, PendingPermission>
+  completionVerifier: WorkspaceAgentCompletionVerifier
 }
 
 export type CreateWorkspaceAgentRuntime = (
@@ -458,7 +463,10 @@ export function createWorkspaceAgentService({
         throw new Error('Workspace agent session is unavailable')
       }
       const promptGeneration = session.runtimeGeneration
-      const runningPrompt = session.runtime.prompt(content)
+      const runningPrompt = session.completionVerifier.run(
+        (nextContent) => session.runtime.prompt(nextContent),
+        content
+      )
       sendEvent(session, {
         type: 'user-message',
         text: prompt,
@@ -629,7 +637,8 @@ export function createWorkspaceAgentService({
         ? createWorkspaceAgentReplayBuffer()
         : null,
       sequence: 0,
-      pendingPermissions: new Map()
+      pendingPermissions: new Map(),
+      completionVerifier: createWorkspaceAgentCompletionVerifier()
     }
     addSession(session)
     try {
@@ -658,6 +667,7 @@ export function createWorkspaceAgentService({
       onUpdate(update) {
         const session = getCurrentSession()
         if (!session) return
+        if (session.isPromptRunning) session.completionVerifier.observe(update)
         if (
           update.sessionUpdate === 'user_message_chunk' &&
           session.isPromptRunning

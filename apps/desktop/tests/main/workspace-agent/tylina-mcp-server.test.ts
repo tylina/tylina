@@ -55,10 +55,12 @@ describe('Tylina MCP server', () => {
         mainFile: 'slides.typ',
         paths: ['exports/slides.pdf']
       })),
-      validateDocument: vi.fn(async () => ({
-        valid: true,
-        mainFile: 'main.typ'
-      })),
+      validateDocument: vi.fn<TylinaMcpToolService['validateDocument']>(
+        async () => ({
+          valid: true,
+          mainFile: 'main.typ'
+        })
+      ),
       documentOutline: vi.fn(async () => ({
         valid: true as const,
         mainFile: 'main.typ',
@@ -200,6 +202,12 @@ describe('Tylina MCP server', () => {
       )
       expect(client.getInstructions()).toContain('# Typst Authoring')
       expect(client.getInstructions()).toContain('[content]')
+      expect(client.getInstructions()).toContain(
+        '`tylina_list_templates` before Web search'
+      )
+      expect(client.getInstructions()).toContain(
+        '`tylina_validate_document` reports `valid: true`'
+      )
       const listed = await client.listTools()
       expect(listed.tools.map((tool) => tool.name)).toEqual([
         'tylina_workspace_info',
@@ -237,13 +245,20 @@ describe('Tylina MCP server', () => {
       expect(tools.toolRuntime).toHaveBeenCalledWith({ retry: false })
       expect(listed.tools.find((tool) => tool.name === 'tylina_validate_document'))
         .toMatchObject({
-        annotations: {
-          readOnlyHint: true,
-          destructiveHint: false,
-          idempotentHint: true,
-          openWorldHint: false
-        }
-      })
+          description: expect.stringContaining('required completion receipt'),
+          annotations: {
+            readOnlyHint: true,
+            destructiveHint: false,
+            idempotentHint: true,
+            openWorldHint: false
+          }
+        })
+      expect(listed.tools.find((tool) => tool.name === 'tylina_list_templates'))
+        .toMatchObject({
+          description: expect.stringContaining(
+            'authoritative first discovery step'
+          )
+        })
       expect(listed.tools.find((tool) => tool.name === 'tylina_list_templates'))
         .toMatchObject({
           annotations: {
@@ -356,6 +371,25 @@ describe('Tylina MCP server', () => {
         }
       })
       expect(tools.validateDocument).toHaveBeenCalledOnce()
+      tools.validateDocument.mockResolvedValueOnce({
+        valid: false,
+        mainFile: 'main.typ',
+        diagnostics: [{
+          severity: 'error',
+          message: 'expected expression'
+        }]
+      })
+      await expect(client.callTool({
+        name: 'tylina_validate_document',
+        arguments: {}
+      })).resolves.toMatchObject({
+        isError: true,
+        structuredContent: {
+          valid: false,
+          mainFile: 'main.typ',
+          diagnostics: [{ message: 'expected expression' }]
+        }
+      })
       await expect(client.callTool({
         name: 'tylina_document_outline',
         arguments: {}
