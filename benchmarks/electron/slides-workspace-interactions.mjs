@@ -188,11 +188,10 @@ async function verifyFilmstripKeyboardOwnership(client, targetPageIndex) {
     const range = detail?.selectedSourceRange
     return active instanceof HTMLButtonElement &&
       active.matches('.slidesSidebarThumbnail[data-page-index="${targetPageIndex}"]') &&
-      detail?.activeEditingSurface === 'document' &&
       range?.start.offset === range?.end.offset
   })()`)
   if (!settled) {
-    throw new Error('Slides entry caret took keyboard focus from the filmstrip')
+    throw new Error('Slides thumbnail activation lost filmstrip focus or caret state')
   }
 
   const key = target.direction > 0 ? 'ArrowDown' : 'ArrowUp'

@@ -97,6 +97,10 @@ import { createAppWorkspaceSidebarTooling } from './app/workspace-sidebar-toolin
 import { useEditorHistoryCommand } from './app/use-editor-history-command'
 import { useSlidesWorkspace } from './document/slides-workspace'
 import { useOutlineSidebarViewPreference } from './workspace/outline-view-preference'
+import {
+  SlidesModeSuggestionNotice,
+  useSlidesModeSuggestion
+} from './workspace/slides-mode-suggestion'
 export function App({ initialEditorState, editorSourceRuntime }: { initialEditorState: EditorState; editorSourceRuntime: EditorSourceRuntime }): JSX.Element {
   const {
     documentIntelligence, sourceEditorLanguageService, editorSettings,
@@ -127,7 +131,7 @@ export function App({ initialEditorState, editorSourceRuntime }: { initialEditor
     nodesOpenRequestId,
     isSlidesModeEnabled, setSlidesModeEnabled, setWorkspaceSidebarCollapsed,
     openSplitViewForRecovery, showNodes,
-    toggleWorkspaceSidebar
+    toggleSlidesMode, toggleWorkspaceSidebar
   } = workspaceView
   const outlineSidebarView = useOutlineSidebarViewPreference(isSlidesModeEnabled)
   const whitespaceHintDisplay = useWhitespaceHintDisplay(editorSettings)
@@ -197,6 +201,14 @@ export function App({ initialEditorState, editorSourceRuntime }: { initialEditor
   })
   const isBrowsingWorkspaceWithoutMain = browsingWorkspaceRecord?.mainFilePath === null
   const workspaceSourceSnapshot = editorSourceRuntimeRef.current.repository.getSnapshot()
+  const slidesModeSuggestion = useSlidesModeSuggestion({
+    compileStatus: editorState.compileStatus,
+    eligible: hasLoadedWorkspaceSession && !isBrowsingWorkspaceWithoutMain,
+    isSlidesModeEnabled,
+    onEnable: () => setSlidesModeEnabled(true),
+    pages: editorState.preview.snapshot.pages,
+    sessionKey: `${workspaceSourceSnapshot.id}\u0000${editorState.workspace.mainFilePath}`
+  })
   useInitialCompileFailureSplit({
     compileStatus: editorState.compileStatus,
     enabled: hasLoadedWorkspaceSession && !isBrowsingWorkspaceWithoutMain,
@@ -777,7 +789,7 @@ export function App({ initialEditorState, editorSourceRuntime }: { initialEditor
       onShowAgent={workspaceAgent
         ? workspaceAgentSelection.requestOpen
         : undefined}
-      onToggleSlidesMode={() => setSlidesModeEnabled(!isSlidesModeEnabled)}
+      onToggleSlidesMode={toggleSlidesMode}
       onShowWorkspaceHistory={workspaceHistoryRequests.requestOpen}
       onToggleWorkspaceSidebar={toggleWorkspaceSidebar}
       onSwitchMode={(mode) => setEditorState((state) => setEditorMode(state, mode))}
@@ -896,6 +908,10 @@ export function App({ initialEditorState, editorSourceRuntime }: { initialEditor
         model={workspaceSidebarModel} nodesOpenRequestId={nodesOpenRequestId}
         isSourceVisible={workspaceSessionSurfaceKind === 'editor' && shouldShowSplitSurface}
         onRequestOpenItem={handleRequestOpenItem} onCreateDraft={handleCreateDraftWorkspace}
+        onOpenTemplateGallery={() => {
+          setTemplateGalleryInitialSelectedSpec(null)
+          setIsTemplateGalleryOpen(true)
+        }}
         onOpenRecentEntry={handleOpenRecentEntry} onDeleteRecentEntry={handleDeleteRecentEntry}
         onRenameRecentEntry={handleRenameRecentEntry}
         onOpenSourceFile={handleOpenWorkspaceSourceFile} onSwitchMainFile={handleSwitchWorkspaceMainFile}
@@ -1058,6 +1074,7 @@ export function App({ initialEditorState, editorSourceRuntime }: { initialEditor
         onSave={() => void handleSaveWorkspace()}
         onSaveAs={() => void handleSaveWorkspaceAs()}
       />
+      <SlidesModeSuggestionNotice suggestion={slidesModeSuggestion} />
       <PresenterSpeakerView controller={presenterController} />
     </main>
   )

@@ -4,6 +4,7 @@
 @import './styles/slides-workspace.css';
 @import './styles/workspace-file-tree.css';
 @import './styles/workspace-save.css';
+@import './styles/slides-mode-suggestion.css';
 @import './styles/workspace-sidebar-search.css';
 @import './styles/chrome.css';
 @import './styles/document-preview.css';

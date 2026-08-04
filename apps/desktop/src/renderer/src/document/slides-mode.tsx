@@ -93,17 +93,18 @@ export function useSlidesModeController<T extends SlidesModePage>({
     const requestedOrdinal = pages.findIndex(
       (page) => page.pageIndex === requestedPageIndex
     )
-    if (
-      requestedPageFocusKey !== null &&
-      requestedPageFocusKey !== lastPageFocusRequestKeyRef.current &&
-      requestedOrdinal >= 0
-    ) {
-      lastPageFocusRequestKeyRef.current = requestedPageFocusKey
-      setCurrentOrdinal(requestedOrdinal)
-      setPageRevealRequest({
-        key: ++pageRevealSequenceRef.current,
-        pageIndex: pages[requestedOrdinal]!.pageIndex
-      })
+    if (requestedPageFocusKey !== null) {
+      if (
+        requestedPageFocusKey !== lastPageFocusRequestKeyRef.current &&
+        requestedOrdinal >= 0
+      ) {
+        lastPageFocusRequestKeyRef.current = requestedPageFocusKey
+        setCurrentOrdinal(requestedOrdinal)
+        setPageRevealRequest({
+          key: ++pageRevealSequenceRef.current,
+          pageIndex: pages[requestedOrdinal]!.pageIndex
+        })
+      }
       return
     }
 

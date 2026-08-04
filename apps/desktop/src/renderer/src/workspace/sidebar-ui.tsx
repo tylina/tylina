@@ -6,6 +6,7 @@ import IconHistory from '@tabler/icons-react/dist/esm/icons/IconHistory.mjs'
 import IconListTree from '@tabler/icons-react/dist/esm/icons/IconListTree.mjs'
 import IconPlus from '@tabler/icons-react/dist/esm/icons/IconPlus.mjs'
 import IconSearch from '@tabler/icons-react/dist/esm/icons/IconSearch.mjs'
+import IconTemplate from '@tabler/icons-react/dist/esm/icons/IconTemplate.mjs'
 import IconX from '@tabler/icons-react/dist/esm/icons/IconX.mjs'
 
 import type {
@@ -63,6 +64,7 @@ export function WorkspaceSidebar({
   model,
   onRequestOpenItem,
   onCreateDraft,
+  onOpenTemplateGallery = () => undefined,
   onOpenRecentEntry,
   onDeleteRecentEntry,
   onRenameRecentEntry = () => undefined,
@@ -94,6 +96,7 @@ export function WorkspaceSidebar({
   model: WorkspaceSidebarModel
   onRequestOpenItem: (kind: 'file' | 'workspace') => Promise<'file' | 'workspace' | null>
   onCreateDraft: () => void
+  onOpenTemplateGallery?: () => void
   onOpenRecentEntry: (entry: WorkspaceSidebarRecentEntry) => void
   onDeleteRecentEntry: (entry: WorkspaceSidebarRecentEntry) => void
   onRenameRecentEntry?: (entry: WorkspaceSidebarRecentEntry, name: string) => void
@@ -161,6 +164,8 @@ export function WorkspaceSidebar({
   const recentContextMenuRef = useRef<HTMLDivElement | null>(null)
   const [openMenu, setOpenMenu] = useState<WorkspaceOpenMenuState | null>(null)
   const openMenuRef = useRef<HTMLDivElement | null>(null)
+  const [createMenu, setCreateMenu] = useState<WorkspaceOpenMenuState | null>(null)
+  const createMenuRef = useRef<HTMLDivElement | null>(null)
   const [workspaceNameDialogRequest, setWorkspaceNameDialogRequest] =
     useState<WorkspaceNameDialogRequest | null>(null)
   const [workspaceTreeEditRequest, setWorkspaceTreeEditRequest] =
@@ -191,6 +196,7 @@ export function WorkspaceSidebar({
     setContextMenu(null)
     setRecentContextMenu(null)
     setOpenMenu(null)
+    setCreateMenu(null)
     setWorkspaceNameDialogRequest(null)
     setWorkspaceTreeEditRequest(null)
     setWorkspaceDeleteDialogRequest(null)
@@ -226,7 +232,7 @@ export function WorkspaceSidebar({
   }, [activeWorkspaces, fileRevealRequest])
 
   useEffect(() => {
-    if (!contextMenu && !recentContextMenu && !openMenu) {
+    if (!contextMenu && !recentContextMenu && !openMenu && !createMenu) {
       return
     }
 
@@ -237,7 +243,8 @@ export function WorkspaceSidebar({
         (
           contextMenuRef.current?.contains(target) ||
           recentContextMenuRef.current?.contains(target) ||
-          openMenuRef.current?.contains(target)
+          openMenuRef.current?.contains(target) ||
+          createMenuRef.current?.contains(target)
         )
       ) {
         return
@@ -245,11 +252,13 @@ export function WorkspaceSidebar({
       setContextMenu(null)
       setRecentContextMenu(null)
       setOpenMenu(null)
+      setCreateMenu(null)
     }
     const closeOnWindowBlur = (): void => {
       setContextMenu(null)
       setRecentContextMenu(null)
       setOpenMenu(null)
+      setCreateMenu(null)
     }
     window.addEventListener('pointerdown', closeOnOutsidePointerDown, true)
     window.addEventListener('blur', closeOnWindowBlur)
@@ -257,7 +266,7 @@ export function WorkspaceSidebar({
       window.removeEventListener('pointerdown', closeOnOutsidePointerDown, true)
       window.removeEventListener('blur', closeOnWindowBlur)
     }
-  }, [contextMenu, openMenu, recentContextMenu])
+  }, [contextMenu, createMenu, openMenu, recentContextMenu])
 
   return (
     <aside
@@ -377,16 +386,25 @@ export function WorkspaceSidebar({
                     }}
                   />
                 ))}
-                <div className="workspaceRecentCreateSlot" aria-label={t('workspace.newDraft')}>
+                <div className="workspaceRecentCreateSlot" aria-label={t('workspace.create')}>
                   <button
                     className="workspaceRecentCreateIconButton"
                     data-workspace-action="new-draft"
                     type="button"
-                    title={t('workspace.newDraft')}
-                    aria-label={t('workspace.newDraft')}
-                    onClick={() => {
+                    title={t('workspace.create')}
+                    aria-label={t('workspace.create')}
+                    onClick={(event) => {
+                      const rect = event.currentTarget.getBoundingClientRect()
                       setPendingDeleteRecentEntryId(null)
-                      onCreateDraft()
+                      setContextMenu(null)
+                      setRecentContextMenu(null)
+                      setOpenMenu(null)
+                      setCreateMenu((current) => current
+                        ? null
+                        : {
+                            x: Math.max(8, rect.left),
+                            y: Math.max(8, rect.top - 76)
+                          })
                     }}
                   >
                     <IconPlus size={17} stroke={1.9} aria-hidden="true" />
@@ -401,6 +419,7 @@ export function WorkspaceSidebar({
                       const rect = event.currentTarget.getBoundingClientRect()
                       setContextMenu(null)
                       setRecentContextMenu(null)
+                      setCreateMenu(null)
                       setOpenMenu((current) => current
                         ? null
                         : {
@@ -530,6 +549,36 @@ export function WorkspaceSidebar({
                   void onRequestOpenItem('workspace').then((kind) => {
                     if (kind === 'workspace') setWorkspaceSidebarView('files')
                   })
+                }}
+              />
+            </div>
+          ) : null}
+          {createMenu ? (
+            <div
+              ref={createMenuRef}
+              className="workspaceContextMenu"
+              data-workspace-create-menu
+              role="menu"
+              style={{ left: createMenu.x, top: createMenu.y }}
+              onClick={(event) => event.stopPropagation()}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape') setCreateMenu(null)
+              }}
+            >
+              <WorkspaceContextMenuButton
+                icon={<IconFileText size={15} stroke={1.8} />}
+                label={t('workspace.newDraft')}
+                onClick={() => {
+                  setCreateMenu(null)
+                  onCreateDraft()
+                }}
+              />
+              <WorkspaceContextMenuButton
+                icon={<IconTemplate size={15} stroke={1.8} />}
+                label={t('workspace.chooseTemplate')}
+                onClick={() => {
+                  setCreateMenu(null)
+                  onOpenTemplateGallery()
                 }}
               />
             </div>

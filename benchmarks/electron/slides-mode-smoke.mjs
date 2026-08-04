@@ -15,7 +15,7 @@ import {
   loadBenchmarkFixture,
   readBenchmarkCatalog
 } from '../lib/catalog.mjs'
-import { connectCdp, evaluateCdp } from './cdp-client.mjs'
+import { connectCdp, evaluateCdp, waitForCdpValue } from './cdp-client.mjs'
 import { reserveLoopbackPort, waitForDevtoolsTarget } from './devtools-target.mjs'
 import { focusFixtureEditTarget } from './edit-target.mjs'
 import { launchBenchmarkElectron } from './launch-electron.mjs'
@@ -84,6 +84,73 @@ try {
     process.stderr.write(`[renderer:${type}] ${message}\n`)
   })
   await waitForEditorReady(client)
+  const landscapeSuggestion = fixture.id === 'touying'
+    ? await waitForCdpValue(
+        client,
+        `(() => {
+          const notice = document.querySelector('[data-slides-mode-suggestion]')
+          const switchButton = notice?.querySelector(
+            '[data-slides-mode-suggestion-action="switch"]'
+          )
+          const neverButton = notice?.querySelector(
+            '[data-slides-mode-suggestion-action="never"]'
+          )
+          if (
+            !(notice instanceof HTMLElement) ||
+            !(switchButton instanceof HTMLButtonElement) ||
+            !(neverButton instanceof HTMLButtonElement)
+          ) return null
+          const bounds = notice.getBoundingClientRect()
+          return {
+            fullyVisible: bounds.top >= 0 && bounds.left >= 0 &&
+              bounds.right <= innerWidth && bounds.bottom <= innerHeight,
+            switchLabel: switchButton.textContent?.trim() ?? '',
+            neverLabel: neverButton.textContent?.trim() ?? ''
+          }
+        })()`,
+        { timeoutMs: 1_500, description: 'landscape Slides Mode suggestion' }
+      )
+    : null
+  if (landscapeSuggestion && !landscapeSuggestion.fullyVisible) {
+    throw new Error('Landscape Slides Mode suggestion was clipped by the window')
+  }
+  if (landscapeSuggestion) {
+    const neverTarget = await evaluateCdp(client, `(() => {
+      const button = document.querySelector(
+        '[data-slides-mode-suggestion-action="never"]'
+      )
+      if (!(button instanceof HTMLButtonElement)) {
+        throw new Error('Missing landscape suggestion dismissal')
+      }
+      const bounds = button.getBoundingClientRect()
+      return {
+        x: bounds.left + bounds.width / 2,
+        y: bounds.top + bounds.height / 2
+      }
+    })()`)
+    await client.send('Input.dispatchMouseEvent', {
+      type: 'mousePressed',
+      x: neverTarget.x,
+      y: neverTarget.y,
+      button: 'left',
+      buttons: 1,
+      clickCount: 1
+    })
+    await client.send('Input.dispatchMouseEvent', {
+      type: 'mouseReleased',
+      x: neverTarget.x,
+      y: neverTarget.y,
+      button: 'left',
+      buttons: 0,
+      clickCount: 1
+    })
+    await waitForCdpValue(
+      client,
+      `document.querySelector('[data-slides-mode-suggestion]') === null &&
+        localStorage.getItem('tylina.slidesModeSuggestionDisabled') === 'true'`,
+      { timeoutMs: 1_000, description: 'persistent landscape suggestion dismissal' }
+    )
+  }
   await installInstrumentation(client)
   await focusFixtureEditTarget(client, {
     mainFilePath,
@@ -114,6 +181,7 @@ try {
   }
   process.stdout.write(`${JSON.stringify({
     ...result,
+    landscapeSuggestion,
     slidesConstructorDiscoveryRequests: constructorRequests
   }, null, 2)}\n`)
 } catch (error) {
@@ -170,6 +238,15 @@ try {
             pageIndex: document.activeElement.dataset.pageIndex ?? null,
             testId: document.activeElement.dataset.testid ?? null
           } : null,
+          slidesButtons: [...document.querySelectorAll('.slidesModeButton')].map((button) => ({
+            ariaPressed: button.getAttribute('aria-pressed'),
+            disabled: button instanceof HTMLButtonElement ? button.disabled : null,
+            connected: button.isConnected,
+            chromeEnabled: button.closest('.documentChromeSurface') !== null
+          })),
+          landscapeSuggestionVisible: document.querySelector(
+            '[data-slides-mode-suggestion]'
+          ) !== null,
           selectedSourceRange: latest?.selectedSourceRange ?? null,
           filmstripLayout: (() => {
             const list = document.querySelector('.slidesSidebarList')

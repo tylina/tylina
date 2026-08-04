@@ -1,0 +1,69 @@
+.slidesModeSuggestion {
+  position: fixed;
+  z-index: 38;
+  top: 18px;
+  left: 50%;
+  display: flex;
+  max-width: min(620px, calc(100vw - 40px));
+  min-height: 38px;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 8px 7px 11px;
+  border: 1px solid color-mix(in srgb, #5c82b5 34%, var(--tylina-border));
+  border-radius: 9px;
+  color: var(--tylina-text);
+  background: color-mix(in srgb, var(--tylina-surface-raised) 97%, transparent);
+  box-shadow: 0 9px 28px rgba(29, 42, 64, 0.13);
+  font: 12px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  transform: translateX(-50%);
+}
+
+.slidesModeSuggestion > svg {
+  flex: 0 0 auto;
+  color: #527baa;
+}
+
+.slidesModeSuggestion > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.slidesModeSuggestionActions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 5px;
+}
+
+.slidesModeSuggestion button {
+  min-height: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--tylina-border);
+  border-radius: 6px;
+  color: var(--tylina-text);
+  background: var(--tylina-surface-raised);
+  font: inherit;
+}
+
+.slidesModeSuggestion button:first-child {
+  border-color: color-mix(in srgb, #5c82b5 46%, var(--tylina-border));
+  color: #315f91;
+  background: color-mix(in srgb, #dceafd 46%, var(--tylina-surface-raised));
+}
+
+.slidesModeSuggestion button:hover {
+  background: var(--tylina-surface-subtle);
+}
+
+@media (max-width: 620px) {
+  .slidesModeSuggestion {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .slidesModeSuggestionActions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}

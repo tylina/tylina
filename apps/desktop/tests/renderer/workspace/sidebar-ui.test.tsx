@@ -78,6 +78,7 @@ describe('WorkspaceSidebar', () => {
     expect(screenText(container)).not.toContain('Files')
 
     click(container, '.workspaceRecentCreateSlot [data-workspace-action="new-draft"]')
+    click(container, '[data-workspace-create-menu] button:first-child')
     expect(onCreateDraft).toHaveBeenCalledTimes(1)
     expect(screenText(container)).toContain('Workspaces')
 
@@ -661,6 +662,48 @@ describe('WorkspaceSidebar', () => {
     await clickAsync(container, '[data-workspace-open-menu] button:last-child')
     expect(onRequestOpenItem).toHaveBeenLastCalledWith('workspace')
     expect(screenText(container)).toContain('Files')
+  })
+
+  test('opens a compact draft-or-template menu from the recent tail slot', async () => {
+    const onCreateDraft = vi.fn()
+    const onOpenTemplateGallery = vi.fn()
+    const container = document.createElement('div')
+    document.body.append(container)
+
+    await act(async () => {
+      const root = createRoot(container)
+      mountedRoots.push(() => {
+        root.unmount()
+        container.remove()
+      })
+      root.render(
+        <WorkspaceSidebar
+          model={createSidebarModel([])}
+          onRequestOpenItem={vi.fn()}
+          onCreateDraft={onCreateDraft}
+          onOpenTemplateGallery={onOpenTemplateGallery}
+          onOpenRecentEntry={vi.fn()}
+          onDeleteRecentEntry={vi.fn()}
+          onOpenSourceFile={vi.fn()}
+          onSwitchMainFile={vi.fn()}
+        />
+      )
+    })
+
+    await clickAsync(container, '.workspaceRecentCreateSlot [data-workspace-action="new-draft"]')
+    expect(onCreateDraft).not.toHaveBeenCalled()
+    expect(container.querySelector('[data-workspace-create-menu]')).toBeTruthy()
+    expect(screenText(container)).toContain('New Draft')
+    expect(screenText(container)).toContain('Choose from Templates')
+
+    await clickAsync(container, '[data-workspace-create-menu] button:first-child')
+    expect(onCreateDraft).toHaveBeenCalledTimes(1)
+    expect(container.querySelector('[data-workspace-create-menu]')).toBeNull()
+
+    await clickAsync(container, '.workspaceRecentCreateSlot [data-workspace-action="new-draft"]')
+    await clickAsync(container, '[data-workspace-create-menu] button:last-child')
+    expect(onOpenTemplateGallery).toHaveBeenCalledTimes(1)
+    expect(container.querySelector('[data-workspace-create-menu]')).toBeNull()
   })
 
   test('searches recent workspaces, file names, and file contents separately', () => {

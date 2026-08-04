@@ -952,8 +952,8 @@ function createSlidesArrowNavigationResult(visitedPages, sourceLensReached) {
 }
 
 async function moveSlidesCaret(client, key, selection) {
-  if (await sourceLensIsOpen(client)) {
-    await waitForSourceLensFocus(client)
+  if (await sourceEditingSurfaceHasFocus(client)) {
+    await waitForSourceEditingSurfaceFocus(client)
     return {
       selection,
       sourceLensReached: true
@@ -1091,27 +1091,33 @@ function hasStableSlidesBoundaryFeedback(client, selection) {
   })()`)
 }
 
-function sourceLensIsOpen(client) {
-  return evaluateCdp(
-    client,
-    `document.querySelector('[data-testid="source-lens"]') instanceof HTMLElement`
-  )
+function sourceEditingSurfaceHasFocus(client) {
+  return evaluateCdp(client, `(() => {
+    const active = document.activeElement
+    if (!(active instanceof Element)) return false
+    const surface = active.closest(
+      '.documentPreambleArea, [data-testid="source-lens"]'
+    )
+    return surface instanceof HTMLElement &&
+      surface.checkVisibility({ contentVisibilityAuto: true })
+  })()`)
 }
 
-async function waitForSourceLensFocus(client) {
+async function waitForSourceEditingSurfaceFocus(client) {
   await waitForCdpValue(
     client,
     `(() => {
-      const sourceLens = document.querySelector('[data-testid="source-lens"]')
-      return (
-        sourceLens instanceof HTMLElement &&
-        document.activeElement instanceof Node &&
-        sourceLens.contains(document.activeElement)
+      const active = document.activeElement
+      if (!(active instanceof Element)) return false
+      const surface = active.closest(
+        '.documentPreambleArea, [data-testid="source-lens"]'
       )
+      return surface instanceof HTMLElement &&
+        surface.checkVisibility({ contentVisibilityAuto: true })
     })()`,
     {
       timeoutMs: 3_000,
-      description: 'Source Lens to retain focus during Slides arrow navigation'
+      description: 'source editing surface to retain focus during Slides navigation'
     }
   )
 }

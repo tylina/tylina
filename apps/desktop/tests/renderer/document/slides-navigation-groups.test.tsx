@@ -43,6 +43,16 @@ describe('Slides page identity and logical groups', () => {
     await act(async () => {
       root?.render(
         <NavigationHarness
+          feedbackPageIndex={2}
+          pageFocusRequest={{ key: 'structure:1', pageIndex: 0 }}
+        />
+      )
+    })
+    expect(currentPage()).toBe('0')
+
+    await act(async () => {
+      root?.render(
+        <NavigationHarness
           feedbackPageIndex={1}
           pageFocusRequest={{ key: 'external:1', pageIndex: 1 }}
         />

@@ -20,6 +20,7 @@ export function useWorkspaceViewCommands({
   isSlidesModeEnabled: boolean
   nodesOpenRequestId: number
   setSlidesModeEnabled: (isEnabled: boolean) => void
+  toggleSlidesMode: () => void
   setWorkspaceSidebarCollapsed: (isCollapsed: boolean) => void
   openSplitViewForRecovery: () => void
   showNodes: () => void
@@ -38,6 +39,13 @@ export function useWorkspaceViewCommands({
     setIsSlidesModeEnabled(isEnabled)
     if (isEnabled) setWorkspaceSidebarCollapsed(false)
   }, [setWorkspaceSidebarCollapsed])
+  const toggleSlidesMode = useCallback(() => {
+    setIsSlidesModeEnabled((isEnabled) => !isEnabled)
+  }, [])
+
+  useEffect(() => {
+    if (isSlidesModeEnabled) setWorkspaceSidebarCollapsed(false)
+  }, [isSlidesModeEnabled, setWorkspaceSidebarCollapsed])
   const openSplitViewForRecovery = useCallback(() => {
     setEditorState((currentState) => setEditorMode(currentState, 'split'))
   }, [setEditorState])
@@ -79,6 +87,7 @@ export function useWorkspaceViewCommands({
     isSlidesModeEnabled,
     nodesOpenRequestId,
     setSlidesModeEnabled,
+    toggleSlidesMode,
     setWorkspaceSidebarCollapsed,
     openSplitViewForRecovery,
     showNodes,
