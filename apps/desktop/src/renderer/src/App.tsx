@@ -163,6 +163,8 @@ export function App({ initialEditorState, editorSourceRuntime }: { initialEditor
     handleRequestOpenItem,
     handleSaveWorkspace,
     handleSaveWorkspaceAs,
+    handleUseExternalConflictVersion,
+    handleKeepCurrentConflictVersion,
     handleCreateDraftWorkspace,
     handleOpenRecentEntry,
     handleDeleteRecentEntry,
@@ -1076,8 +1078,12 @@ export function App({ initialEditorState, editorSourceRuntime }: { initialEditor
         message={workspaceSaveIssueMessage}
         saveLabel={t('workspace.restoreFile')}
         saveAsLabel={t('menu.saveAs')}
+        useExternalVersionLabel={t('workspace.useExternalVersion')}
+        keepCurrentChangesLabel={t('workspace.keepCurrentChanges')}
         onSave={() => void handleSaveWorkspace()}
         onSaveAs={() => void handleSaveWorkspaceAs()}
+        onUseExternalVersion={() => void handleUseExternalConflictVersion()}
+        onKeepCurrentChanges={() => void handleKeepCurrentConflictVersion()}
       />
       <SlidesModeSuggestionNotice suggestion={slidesModeSuggestion} />
       <PresenterSpeakerView controller={presenterController} />

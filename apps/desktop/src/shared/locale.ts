@@ -350,7 +350,10 @@ const en = {
   'workspace.openFolder': 'Open Folder',
   'workspace.recent': 'Recent workspaces',
   'workspace.unsaved': 'Unsaved changes',
-  'workspace.saveConflict': '“{name}” changed outside Tylina. Automatic saving is paused.',
+  'workspace.saveConflict':
+    '“{name}” changed both in Tylina and on disk. Choose which version to keep; neither will be overwritten until you decide.',
+  'workspace.useExternalVersion': 'Use External Version',
+  'workspace.keepCurrentChanges': 'Keep Current Changes',
   'workspace.saveReadOnly': 'This location is read-only. Choose Save As to keep your changes.',
   'workspace.mainFileMissing':
     '“{name}” was deleted from disk. Editing is preserved and automatic saving is paused.',

@@ -8,15 +8,23 @@ export function WorkspaceSaveNotice({
   message,
   saveLabel,
   saveAsLabel,
+  useExternalVersionLabel,
+  keepCurrentChangesLabel,
   onSave,
-  onSaveAs
+  onSaveAs,
+  onUseExternalVersion,
+  onKeepCurrentChanges
 }: {
   issue: WorkspaceSaveIssue | null
   message: string
   saveLabel: string
   saveAsLabel: string
+  useExternalVersionLabel: string
+  keepCurrentChangesLabel: string
   onSave(): void
   onSaveAs(): void
+  onUseExternalVersion(): void
+  onKeepCurrentChanges(): void
 }): JSX.Element | null {
   const [visibleMissingPath, setVisibleMissingPath] = useState<string | null>(null)
   const missingPath = issue?.kind === 'missing' ? issue.paths[0] ?? '' : null
@@ -42,6 +50,25 @@ export function WorkspaceSaveNotice({
           <button type="button" onClick={onSave}>{saveLabel}</button>
         ) : null}
         <button type="button" onClick={onSaveAs}>{saveAsLabel}</button>
+        {issue.kind === 'conflict' ? (
+          <>
+            <button
+              type="button"
+              data-workspace-conflict-action="external"
+              onClick={onUseExternalVersion}
+            >
+              {useExternalVersionLabel}
+            </button>
+            <button
+              type="button"
+              data-workspace-conflict-action="current"
+              data-primary="true"
+              onClick={onKeepCurrentChanges}
+            >
+              {keepCurrentChangesLabel}
+            </button>
+          </>
+        ) : null}
       </div>
     </div>
   )

@@ -7,6 +7,9 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { WorkspaceAgentApi } from '../../../src/shared/workspace-agent'
 import type { WorkspaceTerminalApi } from '../../../src/shared/workspace-terminal'
 import { ConnectedWorkspaceTerminalLayout } from '../../../src/renderer/src/workspace-terminal/runtime'
+import {
+  persistPreferredWorkspaceAgentId
+} from '../../../src/renderer/src/workspace-agent/preference'
 
 vi.mock('@xterm/addon-fit', () => ({
   FitAddon: class {
@@ -227,6 +230,7 @@ describe('workspace terminal runtime', () => {
   })
 
   test('keeps Agent and Terminal open as independent docks and sessions', async () => {
+    persistPreferredWorkspaceAgentId('bundled-codex')
     const terminal = createTerminalApiFixture()
     const agent = createAgentApiFixture()
     const onOpenChange = vi.fn()
@@ -275,8 +279,10 @@ describe('workspace terminal runtime', () => {
     expect(container.querySelector('.workspaceAgentDock')?.getAttribute(
       'aria-hidden'
     )).toBe('false')
-    expect(container.querySelector('.workspaceAgentComposerContext')?.textContent)
-      .toContain('main.typ · line 2')
+    await vi.waitFor(() => {
+      expect(container.querySelector('.workspaceAgentComposerContext')?.textContent)
+        .toContain('main.typ · line 2')
+    })
 
     await act(async () => {
       root.render(

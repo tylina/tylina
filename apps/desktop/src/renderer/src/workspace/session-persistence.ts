@@ -6,7 +6,8 @@ import type {
   PersistedRecentEntry,
   PersistedWorkspaceRecord,
   WorkspaceFolderRefreshResult,
-  WorkspacePersistenceApi
+  WorkspacePersistenceApi,
+  WorkspaceSessionSaveResult
 } from '../../../shared/workspace-persistence'
 import {
   createPersistedWorkspaceRecord,
@@ -45,7 +46,7 @@ export function useInitializeWorkspaceDiskBaseline({
     current: PersistedWorkspaceRecord,
     nextDisk: PersistedWorkspaceRecord
   ): string[]
-  persistDraftWorkspace(): Promise<void>
+  persistDraftWorkspace(): Promise<unknown>
   onMainFileMissing(change: { rootPath: string; mainFilePath: string }): void
 }): void {
   useEffect(() => {
@@ -163,9 +164,11 @@ export function usePersistWorkspaceSession({
   removedRecentEntryIdsRef: MutableRefObject<Set<string>>
   sidebarCollapsed: boolean
   changeToken: unknown
-}): () => Promise<void> {
-  const persistNow = useCallback((): Promise<void> => {
-    if (!api || !enabled) return Promise.resolve()
+}): () => Promise<WorkspaceSessionSaveResult> {
+  const persistNow = useCallback((): Promise<WorkspaceSessionSaveResult> => {
+    if (!api || !enabled) {
+      return Promise.resolve({ status: 'metadata-only' })
+    }
     const browsingWorkspace = browsingWorkspaceRef.current
     const session = browsingWorkspace?.mainFilePath === null
       ? createPersistedWorkspaceSessionFromBrowsingWorkspaceRecord({
@@ -198,13 +201,14 @@ export function usePersistWorkspaceSession({
     )
     return writeQueue.run(async () => {
       const result = await api.saveSession(request)
-      if (result.status !== 'saved') return
+      if (result.status !== 'saved') return result
       const activeRootPath =
         browsingWorkspaceRef.current?.rootPath ??
         editorStateRef.current.workspace.rootPath
       if (activeRootPath === result.workspace.rootPath) {
         diskWorkspaceRef.current = result.workspace
       }
+      return result
     })
   }, [
     api,

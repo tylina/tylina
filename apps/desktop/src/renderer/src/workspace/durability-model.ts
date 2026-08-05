@@ -64,6 +64,73 @@ export function findConcurrentWorkspaceChanges({
   })
 }
 
+export function applyExternalWorkspaceConflictVersion({
+  current,
+  external,
+  paths
+}: {
+  current: PersistedWorkspaceRecord
+  external: PersistedWorkspaceRecord
+  paths: readonly string[]
+}): PersistedWorkspaceRecord {
+  if (current.rootPath !== external.rootPath) return current
+
+  const files = { ...current.files }
+  const resources = { ...current.resources }
+  const filePaths = new Set(
+    current.filePaths ?? [
+      ...Object.keys(current.files),
+      ...Object.keys(current.resources)
+    ]
+  )
+  const externalPaths = new Set(
+    external.filePaths ?? [
+      ...Object.keys(external.files),
+      ...Object.keys(external.resources)
+    ]
+  )
+  for (const path of paths) {
+    const externalFile = external.files[path]
+    const externalResource = external.resources[path]
+    if (externalFile) {
+      files[path] = { ...externalFile }
+      delete resources[path]
+    } else if (externalResource) {
+      resources[path] = { ...externalResource }
+      delete files[path]
+    } else {
+      delete files[path]
+      delete resources[path]
+    }
+    if (externalPaths.has(path)) filePaths.add(path)
+    else filePaths.delete(path)
+  }
+
+  const mainFilePath = selectExistingConflictWorkspaceFilePath(
+    files,
+    current.mainFilePath,
+    external.mainFilePath
+  )
+  const activeSourceFilePath = selectExistingConflictWorkspaceFilePath(
+    files,
+    current.activeSourceFilePath,
+    external.activeSourceFilePath,
+    mainFilePath
+  )
+  const { diskRevision: _currentDiskRevision, ...currentWithoutDiskRevision } = current
+  return {
+    ...currentWithoutDiskRevision,
+    ...(external.diskRevision
+      ? { diskRevision: external.diskRevision }
+      : {}),
+    mainFilePath,
+    activeSourceFilePath,
+    filePaths: [...filePaths],
+    files,
+    resources
+  }
+}
+
 export function listWorkspaceContentDifferences(
   left: PersistedWorkspaceRecord,
   right: PersistedWorkspaceRecord
@@ -104,4 +171,11 @@ function readWorkspaceContent(
   if (file) return `text:${file.contents}`
   const resource = workspace.resources[path]
   return resource ? `resource:${resource.kind}:${resource.contentsBase64 ?? ''}` : undefined
+}
+
+function selectExistingConflictWorkspaceFilePath(
+  files: PersistedWorkspaceRecord['files'],
+  ...paths: Array<string | null>
+): string | null {
+  return paths.find((path): path is string => Boolean(path && files[path])) ?? null
 }

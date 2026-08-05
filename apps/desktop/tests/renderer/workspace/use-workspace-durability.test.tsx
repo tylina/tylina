@@ -324,6 +324,206 @@ describe('workspace durability', () => {
     expect(diskWorkspaceRef.current).toBe(current)
     expect(controllerRef.current?.issue?.kind).toBe('missing')
   })
+
+  test('overwrites the accepted external baseline only after choosing current changes', async () => {
+    const baseline = createWorkspace('Before')
+    const current = createWorkspace('Current edit')
+    const external = createWorkspace('External edit')
+    const saveWorkspace = vi.fn().mockResolvedValue({
+      status: 'saved',
+      workspace: current
+    })
+    const diskWorkspaceRef = { current: baseline }
+    const controllerRef: { current: WorkspaceDurabilityController | null } = {
+      current: null
+    }
+    const root = createRoot(document.createElement('div'))
+    roots.push(root)
+
+    function Harness(): null {
+      controllerRef.current = useWorkspaceDurability({
+        api: { saveWorkspace } as unknown as WorkspacePersistenceApi,
+        enabled: true,
+        workspace: current,
+        activeRecentEntryKind: 'file',
+        recentEntry: createRecentEntry(),
+        diskWorkspaceRef,
+        writeQueue: createWorkspaceWriteQueue(),
+        onSaveAsSuccess: () => undefined,
+        onMainFileRestored: () => undefined
+      })
+      return null
+    }
+
+    await act(async () => root.render(<Harness />))
+    await act(async () => {
+      expect(controllerRef.current?.acceptDiskSnapshot(current, external))
+        .toEqual([current.mainFilePath])
+    })
+    await act(async () => {
+      expect(await controllerRef.current?.resolveConflictWithCurrent()).toBe(true)
+    })
+
+    expect(saveWorkspace).toHaveBeenCalledWith({
+      workspace: expect.objectContaining({ files: current.files }),
+      baseline: expect.objectContaining({ files: external.files }),
+      scope: 'file'
+    })
+    expect(controllerRef.current?.issue).toBeNull()
+    expect(diskWorkspaceRef.current).toBe(current)
+  })
+
+  test('takes the external conflict version without writing over it', async () => {
+    const baseline = createWorkspace('Before')
+    const current = createWorkspace('Current edit', 'Local-only note')
+    const external = createWorkspace('External edit', 'Local-only note')
+    const saveWorkspace = vi.fn()
+    const onAcceptExternalVersion = vi.fn()
+    const diskWorkspaceRef = { current: baseline }
+    const controllerRef: { current: WorkspaceDurabilityController | null } = {
+      current: null
+    }
+    const root = createRoot(document.createElement('div'))
+    roots.push(root)
+
+    function Harness(): null {
+      controllerRef.current = useWorkspaceDurability({
+        api: { saveWorkspace } as unknown as WorkspacePersistenceApi,
+        enabled: true,
+        workspace: current,
+        activeRecentEntryKind: 'file',
+        recentEntry: createRecentEntry(),
+        diskWorkspaceRef,
+        writeQueue: createWorkspaceWriteQueue(),
+        onSaveAsSuccess: () => undefined,
+        onMainFileRestored: () => undefined,
+        onAcceptExternalVersion
+      })
+      return null
+    }
+
+    await act(async () => root.render(<Harness />))
+    await act(async () => {
+      controllerRef.current?.acceptDiskSnapshot(current, external)
+    })
+    await act(async () => {
+      expect(controllerRef.current?.resolveConflictWithExternal()).toBe(true)
+    })
+
+    expect(onAcceptExternalVersion).toHaveBeenCalledWith(
+      expect.objectContaining({
+        files: expect.objectContaining({
+          [current.mainFilePath!]: expect.objectContaining({
+            contents: 'External edit'
+          })
+        })
+      }),
+      [current.mainFilePath]
+    )
+    expect(saveWorkspace).not.toHaveBeenCalled()
+    expect(controllerRef.current?.issue).toBeNull()
+    expect(diskWorkspaceRef.current).toBe(external)
+  })
+
+  test('uses the Draft write pipeline when choosing current changes', async () => {
+    const baseline = createWorkspace('Before', undefined, '/drafts/current')
+    const current = createWorkspace('Current edit', undefined, '/drafts/current')
+    const external = createWorkspace('External edit', undefined, '/drafts/current')
+    const persistDraftWorkspace = vi.fn().mockResolvedValue({
+      status: 'saved',
+      workspace: current
+    })
+    const onDraftConflictStateChange = vi.fn()
+    const diskWorkspaceRef = { current: baseline }
+    const controllerRef: { current: WorkspaceDurabilityController | null } = {
+      current: null
+    }
+    const root = createRoot(document.createElement('div'))
+    roots.push(root)
+
+    function Harness(): null {
+      controllerRef.current = useWorkspaceDurability({
+        api: {} as WorkspacePersistenceApi,
+        enabled: true,
+        workspace: current,
+        activeRecentEntryKind: 'untitled',
+        recentEntry: null,
+        diskWorkspaceRef,
+        writeQueue: createWorkspaceWriteQueue(),
+        onSaveAsSuccess: () => undefined,
+        onMainFileRestored: () => undefined,
+        persistDraftWorkspace,
+        onDraftConflictStateChange
+      })
+      return null
+    }
+
+    await act(async () => root.render(<Harness />))
+    await act(async () => {
+      controllerRef.current?.acceptDiskSnapshot(current, external)
+    })
+    await act(async () => {
+      expect(await controllerRef.current?.resolveConflictWithCurrent()).toBe(true)
+    })
+
+    expect(onDraftConflictStateChange).toHaveBeenCalledWith(
+      current.rootPath,
+      false
+    )
+    expect(persistDraftWorkspace).toHaveBeenCalledOnce()
+    expect(controllerRef.current?.issue).toBeNull()
+    expect(diskWorkspaceRef.current).toBe(current)
+  })
+
+  test('keeps both Draft versions when the chosen current write conflicts again', async () => {
+    const baseline = createWorkspace('Before', undefined, '/drafts/current')
+    const current = createWorkspace('Current edit', undefined, '/drafts/current')
+    const external = createWorkspace('External edit', undefined, '/drafts/current')
+    const persistDraftWorkspace = vi.fn().mockResolvedValue({
+      status: 'conflict',
+      rootPath: current.rootPath
+    })
+    const onDraftConflictStateChange = vi.fn()
+    const controllerRef: { current: WorkspaceDurabilityController | null } = {
+      current: null
+    }
+    const root = createRoot(document.createElement('div'))
+    roots.push(root)
+
+    function Harness(): null {
+      controllerRef.current = useWorkspaceDurability({
+        api: {} as WorkspacePersistenceApi,
+        enabled: true,
+        workspace: current,
+        activeRecentEntryKind: 'untitled',
+        recentEntry: null,
+        diskWorkspaceRef: { current: baseline },
+        writeQueue: createWorkspaceWriteQueue(),
+        onSaveAsSuccess: () => undefined,
+        onMainFileRestored: () => undefined,
+        persistDraftWorkspace,
+        onDraftConflictStateChange
+      })
+      return null
+    }
+
+    await act(async () => root.render(<Harness />))
+    await act(async () => {
+      controllerRef.current?.acceptDiskSnapshot(current, external)
+    })
+    await act(async () => {
+      expect(await controllerRef.current?.resolveConflictWithCurrent()).toBe(false)
+    })
+
+    expect(onDraftConflictStateChange.mock.calls).toEqual([
+      [current.rootPath, false],
+      [current.rootPath, true]
+    ])
+    expect(controllerRef.current?.issue).toEqual({
+      kind: 'conflict',
+      paths: [current.mainFilePath]
+    })
+  })
 })
 
 function createWorkspace(

@@ -6,6 +6,7 @@ import { isWorkspaceContentDirty } from './durability-model'
 import { createPersistedWorkspaceRecord } from './persistence-model'
 
 export interface DraftContentPersistenceGate {
+  setConflictState(rootPath: string, conflicted: boolean): void
   observeMainFileMissing(rootPath: string): void
   observeMainFileRestored(rootPath: string): void
   observeDiskRefresh(options: {
@@ -26,6 +27,10 @@ export function createDraftContentPersistenceGate(): DraftContentPersistenceGate
   const missingRoots = new Set<string>()
 
   return {
+    setConflictState(rootPath, conflicted) {
+      if (conflicted) conflictRoots.add(rootPath)
+      else conflictRoots.delete(rootPath)
+    },
     observeMainFileMissing(rootPath) {
       missingRoots.add(rootPath)
     },

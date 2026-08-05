@@ -22,6 +22,8 @@ describe('WorkspaceSaveNotice', () => {
     vi.useFakeTimers()
     const onSave = vi.fn()
     const onSaveAs = vi.fn()
+    const onUseExternalVersion = vi.fn()
+    const onKeepCurrentChanges = vi.fn()
     const root = createRoot(document.body.appendChild(document.createElement('div')))
     roots.push(root)
 
@@ -32,8 +34,12 @@ describe('WorkspaceSaveNotice', () => {
           message="main.typ was deleted"
           saveLabel="Restore File"
           saveAsLabel="Save As"
+          useExternalVersionLabel="Use External Version"
+          keepCurrentChangesLabel="Keep Current Changes"
           onSave={onSave}
           onSaveAs={onSaveAs}
+          onUseExternalVersion={onUseExternalVersion}
+          onKeepCurrentChanges={onKeepCurrentChanges}
         />
       )
     })
@@ -53,6 +59,8 @@ describe('WorkspaceSaveNotice', () => {
   })
 
   test('shows ordinary save failures immediately without a misleading restore action', async () => {
+    const onUseExternalVersion = vi.fn()
+    const onKeepCurrentChanges = vi.fn()
     const root = createRoot(document.body.appendChild(document.createElement('div')))
     roots.push(root)
 
@@ -63,14 +71,29 @@ describe('WorkspaceSaveNotice', () => {
           message="conflict"
           saveLabel="Restore File"
           saveAsLabel="Save As"
+          useExternalVersionLabel="Use External Version"
+          keepCurrentChangesLabel="Keep Current Changes"
           onSave={vi.fn()}
           onSaveAs={vi.fn()}
+          onUseExternalVersion={onUseExternalVersion}
+          onKeepCurrentChanges={onKeepCurrentChanges}
         />
       )
     })
 
     expect(document.querySelector('[role="alert"]')?.textContent).toContain('conflict')
     expect([...document.querySelectorAll('button')].map((button) => button.textContent))
-      .toEqual(['Save As'])
+      .toEqual(['Save As', 'Use External Version', 'Keep Current Changes'])
+
+    await act(async () => {
+      document.querySelector<HTMLButtonElement>(
+        '[data-workspace-conflict-action="external"]'
+      )?.click()
+      document.querySelector<HTMLButtonElement>(
+        '[data-workspace-conflict-action="current"]'
+      )?.click()
+    })
+    expect(onUseExternalVersion).toHaveBeenCalledOnce()
+    expect(onKeepCurrentChanges).toHaveBeenCalledOnce()
   })
 })

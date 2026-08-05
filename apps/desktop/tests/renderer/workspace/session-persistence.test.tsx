@@ -177,7 +177,7 @@ describe('workspace disk baseline initialization', () => {
     const container = document.createElement('div')
     const root = createRoot(container)
     roots.push(root)
-    let persistNow: (() => Promise<void>) | null = null
+    let persistNow: ReturnType<typeof usePersistWorkspaceSession> | null = null
     const writeQueue = createWorkspaceWriteQueue()
 
     function Harness(): null {
@@ -237,7 +237,7 @@ describe('workspace disk baseline initialization', () => {
     const writeQueue = createWorkspaceWriteQueue()
     const root = createRoot(document.createElement('div'))
     roots.push(root)
-    let persistNow: (() => Promise<void>) | null = null
+    let persistNow: ReturnType<typeof usePersistWorkspaceSession> | null = null
 
     function Harness(): null {
       persistNow = usePersistWorkspaceSession({
@@ -258,7 +258,7 @@ describe('workspace disk baseline initialization', () => {
     }
 
     await act(async () => root.render(<Harness />))
-    let pending: Promise<void> | undefined
+    let pending: ReturnType<ReturnType<typeof usePersistWorkspaceSession>> | undefined
     await act(async () => {
       pending = persistNow?.()
       await Promise.resolve()

@@ -17,11 +17,34 @@
   font: 12px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
-.workspaceSaveNotice span {
+.workspaceSaveNotice > span {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.workspaceSaveNotice[data-kind='conflict'] {
+  display: grid;
+  max-width: min(620px, calc(100vw - 44px));
+  grid-template-columns: 16px minmax(0, 1fr);
+  align-items: start;
+}
+
+.workspaceSaveNotice[data-kind='conflict'] > svg {
+  margin-top: 2px;
+}
+
+.workspaceSaveNotice[data-kind='conflict'] > span {
+  line-height: 1.45;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+}
+
+.workspaceSaveNotice[data-kind='conflict'] .workspaceSaveNoticeActions {
+  grid-column: 2;
+  justify-content: flex-end;
 }
 
 .workspaceSaveNotice button {
@@ -35,8 +58,24 @@
   font: inherit;
 }
 
+.workspaceSaveNotice button[data-primary='true'] {
+  border-color: color-mix(in srgb, var(--tylina-accent) 55%, var(--tylina-border));
+  color: var(--tylina-accent-contrast, white);
+  background: var(--tylina-accent);
+}
+
+.workspaceSaveNotice button:hover {
+  border-color: var(--tylina-border-focus);
+}
+
+.workspaceSaveNotice button:focus-visible {
+  outline: 1px solid var(--tylina-border-focus);
+  outline-offset: 1px;
+}
+
 .workspaceSaveNoticeActions {
   display: flex;
   flex: 0 0 auto;
+  flex-wrap: wrap;
   gap: 5px;
 }

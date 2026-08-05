@@ -1073,7 +1073,12 @@ Markup 中的 `#sym.name` 使用 inline source whitespace 结束 code expression
 main 只写有变化且仍与 baseline 相同的 workspace-scoped file/resource，
 使用同目录临时文件、flush 与 rename 完成单文件原子替换，再回读真实 workspace 作为新 baseline。
 Typst compile success 不是保存条件。磁盘已偏离 baseline 时返回 conflict，不写任何目标；
-renderer 保留 canonical 内存、停止继续自动覆盖并暴露 Save As。
+renderer 保留 canonical 内存与已接受的外部 disk snapshot，并停止继续自动覆盖。
+冲突决策只提供三个显式出口：
+外部版本只替换 provider 已确认的冲突路径；
+当前修改以该外部 snapshot 为新 baseline，经原写队列重新校验后覆盖；
+Save As 把当前版本写到其它位置。
+决策前不能丢弃或覆盖任一版本。
 切换 workspace 前先完成待写入内容；Draft 仍写入 app data。
 main 为当前 File、Workspace 和已持久化 Draft 维护一个文件系统 watcher。
 watch burst 合并为一次 invalidation，
@@ -1111,7 +1116,9 @@ main 在写入前重新读取整个 Draft；
 不能让自动保存把 Codex、终端或其它编辑器的新内容覆盖回旧稿。
 renderer 发现同一路径同时存在本地与外部修改后，
 session 仍可保存 settings 与 recents，但必须省略 Draft contents；
-只有当前内容重新等于已接受的 disk baseline 后才恢复 Draft 内容持久化。
+只有当前内容重新等于已接受的 disk baseline，
+或用户显式选择外部版本或当前修改后，才恢复 Draft 内容持久化。
+选择当前修改仍通过 Draft session 写入与 physical baseline 比较，不能新增强制写盘旁路。
 已持久化 Draft 的 main missing 也阻止 Draft contents 自动写入；
 只有显式 Restore 成功、可用 disk snapshot 回来或 Save As 后解除。
 renderer 回读真实 disk snapshot 后先更新 canonical workspace，

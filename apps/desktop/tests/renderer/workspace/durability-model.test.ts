@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest'
 
 import type { PersistedWorkspaceRecord } from '../../../src/shared/workspace-persistence'
 import {
+  applyExternalWorkspaceConflictVersion,
   createWorkspaceSaveRecord,
   findConcurrentWorkspaceChanges,
   isWorkspaceContentDirty
@@ -31,6 +32,53 @@ describe('workspace durability model', () => {
       current: createWorkspace('after'),
       baseline: createWorkspace('after')
     })).toBe(false)
+  })
+
+  test('takes external content only for conflicted paths', () => {
+    const current = createWorkspace('Local main')
+    current.files['/workspace/local.typ'] = {
+      path: '/workspace/local.typ',
+      contents: 'Local-only edit'
+    }
+    current.files['/workspace/note.typ'] = {
+      path: '/workspace/note.typ',
+      contents: 'Local note'
+    }
+    current.filePaths = [
+      '/workspace/main.typ',
+      '/workspace/local.typ',
+      '/workspace/note.typ'
+    ]
+    const external = createWorkspace('External main')
+    external.files['/workspace/note.typ'] = {
+      path: '/workspace/note.typ',
+      contents: 'External note'
+    }
+    external.files['/workspace/external.typ'] = {
+      path: '/workspace/external.typ',
+      contents: 'External-only edit'
+    }
+    external.filePaths = [
+      '/workspace/main.typ',
+      '/workspace/note.typ',
+      '/workspace/external.typ'
+    ]
+
+    const resolved = applyExternalWorkspaceConflictVersion({
+      current,
+      external,
+      paths: ['/workspace/main.typ', '/workspace/note.typ']
+    })
+
+    expect(resolved.files['/workspace/main.typ']?.contents).toBe('External main')
+    expect(resolved.files['/workspace/note.typ']?.contents).toBe('External note')
+    expect(resolved.files['/workspace/local.typ']?.contents).toBe('Local-only edit')
+    expect(resolved.files['/workspace/external.typ']).toBeUndefined()
+    expect(resolved.filePaths).toEqual([
+      '/workspace/main.typ',
+      '/workspace/local.typ',
+      '/workspace/note.typ'
+    ])
   })
 
   test('does not treat the disk-only file tree resource index as editable content', () => {

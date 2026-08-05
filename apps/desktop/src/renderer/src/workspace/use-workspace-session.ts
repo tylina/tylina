@@ -14,7 +14,6 @@ import type {
   WorkspaceDeleteEntryRequest,
   WorkspaceImportEntriesRequest,
   WorkspaceMoveEntryRequest,
-  WorkspacePathActionRequest,
   WorkspacePersistenceApi,
   WorkspaceRenameEntryResult,
   WorkspaceRenameEntryRequest
@@ -49,6 +48,7 @@ import {
   updateRecentDocumentFileNavigationPolicy as createUpdatedRecentDocumentFileNavigationPolicy
 } from './document-file-navigation'
 import {
+  isActiveRecentEntryForEditorState,
   isPersistedRecentEntryActive,
   resolveActiveRecentEntryKind
 } from './current-entry'
@@ -66,6 +66,8 @@ import { applyWorkspaceFolderRefreshToEditorState } from './workspace-folder-ref
 import { isPersistedDraftWorkspaceRootPath } from '../../../shared/virtual-workspace-path'
 import { createDraftContentPersistenceGate, resolveDraftPersistenceRecord } from './draft-content-persistence'
 import { createWorkspaceWriteQueue } from './workspace-write-queue'
+import { acceptExternalWorkspaceConflictVersion } from './conflict-resolution'
+import { createWorkspacePathActions } from './workspace-path-actions'
 import type { WorkspaceSessionController } from './workspace-session-controller'
 export type { WorkspaceSessionController } from './workspace-session-controller'
 
@@ -97,6 +99,7 @@ export function useWorkspaceSession({
   finishExternalEditTransition?(): void
 }): WorkspaceSessionController {
   const [workspaceWriteQueue] = useState(createWorkspaceWriteQueue)
+  const workspacePathActions = createWorkspacePathActions(workspacePersistence)
   const [workspaceRecentEntries, setWorkspaceRecentEntries] = useState<
     PersistedRecentEntry[]
   >([])
@@ -171,28 +174,6 @@ export function useWorkspaceSession({
     workspaceRecentEntries,
     workspaceFolderPaths
   ])
-  const workspaceDurability = useWorkspaceDurability({
-    api: workspacePersistence,
-    enabled: hasLoadedWorkspaceSession,
-    workspace: currentWorkspaceRecord,
-    activeRecentEntryKind, recentEntry: currentRecentEntry,
-    diskWorkspaceRef: diskWorkspaceRecordRef,
-    writeQueue: workspaceWriteQueue,
-    onSaveAsSuccess: handleSaveAsSuccess,
-    onMainFileRestored: (rootPath) => {
-      draftContentPersistenceGateRef.current.observeMainFileRestored(rootPath)
-    }
-  })
-  const handleMainFileMissing = useCallback(({
-    rootPath,
-    mainFilePath
-  }: {
-    rootPath: string
-    mainFilePath: string
-  }): void => {
-    draftContentPersistenceGateRef.current.observeMainFileMissing(rootPath)
-    workspaceDurability.markMainFileMissing(mainFilePath)
-  }, [workspaceDurability.markMainFileMissing])
   const canPersistDraftContents = useCallback((rootPath: string): boolean => {
     const current = resolveDraftPersistenceRecord({
       rootPath,
@@ -221,6 +202,45 @@ export function useWorkspaceSession({
     sidebarCollapsed: isWorkspaceSidebarCollapsed,
     changeToken: sessionPersistenceChangeToken
   })
+  const workspaceDurability = useWorkspaceDurability({
+    api: workspacePersistence,
+    enabled: hasLoadedWorkspaceSession,
+    workspace: currentWorkspaceRecord,
+    activeRecentEntryKind,
+    recentEntry: currentRecentEntry,
+    diskWorkspaceRef: diskWorkspaceRecordRef,
+    writeQueue: workspaceWriteQueue,
+    persistDraftWorkspace: persistWorkspaceSessionNow,
+    onSaveAsSuccess: handleSaveAsSuccess,
+    onMainFileRestored: (rootPath) => {
+      draftContentPersistenceGateRef.current.observeMainFileRestored(rootPath)
+    },
+    onDraftConflictStateChange: (rootPath, conflicted) => {
+      draftContentPersistenceGateRef.current.setConflictState(rootPath, conflicted)
+    },
+    onAcceptExternalVersion: (workspace, paths) => {
+      acceptExternalWorkspaceConflictVersion({
+        workspace,
+        changedPaths: paths,
+        browsingWorkspaceRef: browsingWorkspaceRecordRef,
+        editorStateRef,
+        setBrowsingWorkspace: setBrowsingWorkspaceRecord,
+        setWorkspaceFolderPaths,
+        replaceEditorState,
+        applyExternalEditorRefresh
+      })
+    }
+  })
+  const handleMainFileMissing = useCallback(({
+    rootPath,
+    mainFilePath
+  }: {
+    rootPath: string
+    mainFilePath: string
+  }): void => {
+    draftContentPersistenceGateRef.current.observeMainFileMissing(rootPath)
+    workspaceDurability.markMainFileMissing(mainFilePath)
+  }, [workspaceDurability.markMainFileMissing])
   useInitializeWorkspaceDiskBaseline({
     api: workspacePersistence,
     enabled: hasLoadedWorkspaceSession,
@@ -816,46 +836,6 @@ export function useWorkspaceSession({
       .catch((error) => console.error('Delete workspace entry failed', error))
   }
 
-  function handleRevealWorkspacePath(request: WorkspacePathActionRequest): void {
-    if (!workspacePersistence) {
-      return
-    }
-
-    void workspacePersistence
-      .revealWorkspacePath(request)
-      .catch((error) => console.error('Reveal workspace path failed', error))
-  }
-
-  function handleShowWorkspacePathInfo(request: WorkspacePathActionRequest): void {
-    if (!workspacePersistence) {
-      return
-    }
-
-    void workspacePersistence
-      .showWorkspacePathInfo(request)
-      .catch((error) => console.error('Show workspace path info failed', error))
-  }
-
-  function handleOpenWorkspacePath(request: WorkspacePathActionRequest): void {
-    if (!workspacePersistence) {
-      return
-    }
-
-    void workspacePersistence
-      .openWorkspacePath(request)
-      .catch((error) => console.error('Open workspace path failed', error))
-  }
-
-  function handleCopyWorkspacePath(request: WorkspacePathActionRequest): void {
-    if (!workspacePersistence) {
-      return
-    }
-
-    void workspacePersistence
-      .copyWorkspacePath(request)
-      .catch((error) => console.error('Copy workspace path failed', error))
-  }
-
   function handleCopyWorkspaceText(text: string): void {
     if (!workspacePersistence) {
       return
@@ -980,6 +960,10 @@ export function useWorkspaceSession({
     handleRequestOpenItem,
     handleSaveWorkspace: workspaceDurability.save,
     handleSaveWorkspaceAs: workspaceDurability.saveAs,
+    handleUseExternalConflictVersion:
+      workspaceDurability.resolveConflictWithExternal,
+    handleKeepCurrentConflictVersion:
+      workspaceDurability.resolveConflictWithCurrent,
     handleCreateDraftWorkspace,
     handleOpenRecentEntry,
     handleDeleteRecentEntry,
@@ -994,21 +978,10 @@ export function useWorkspaceSession({
     handleMoveWorkspaceEntry,
     handleImportWorkspaceEntries,
     handleDeleteWorkspaceEntry,
-    handleRevealWorkspacePath,
-    handleShowWorkspacePathInfo,
-    handleOpenWorkspacePath,
-    handleCopyWorkspacePath,
+    handleRevealWorkspacePath: workspacePathActions.reveal,
+    handleShowWorkspacePathInfo: workspacePathActions.showInfo,
+    handleOpenWorkspacePath: workspacePathActions.open,
+    handleCopyWorkspacePath: workspacePathActions.copy,
     handleCopyWorkspaceText
   }
-}
-
-function isActiveRecentEntryForEditorState(
-  entry: WorkspaceSidebarRecentEntry,
-  state: EditorState
-): boolean {
-  if (entry.kind === 'file') {
-    return state.workspace.mainFilePath === entry.mainFilePath
-  }
-
-  return state.workspace.rootPath === entry.rootPath
 }

@@ -39,6 +39,10 @@ if (!existsSync(sidecarPath)) {
 
 const temporaryRootPath = await mkdtemp(join(tmpdir(), 'tylina-external-edit-smoke-'))
 const userDataPath = join(temporaryRootPath, 'user-data')
+const conflictScreenshotPath = join(
+  tmpdir(),
+  `tylina-workspace-conflict-${process.pid}.png`
+)
 await mkdir(userDataPath)
 const remoteDebuggingPort = await reserveLoopbackPort()
 const child = launchElectron({ userDataPath, remoteDebuggingPort })
@@ -74,6 +78,11 @@ try {
   const missingFileRecovery = await verifyMissingFileRecovery(
     client,
     physicalMainFilePath
+  )
+  const conflictResolution = await verifyDraftConflictResolution(
+    client,
+    physicalMainFilePath,
+    conflictScreenshotPath
   )
   await openSlidesMode(client)
   await evaluateCdp(client, `(() => {
@@ -148,6 +157,7 @@ try {
     draftPathMenu,
     webTypstPaste,
     draftAutosave,
+    conflictResolution,
     missingFileRecovery,
     externalEdit: result
   }, null, 2))
@@ -501,6 +511,106 @@ async function verifyDraftAutosave(client, physicalMainFilePath) {
     persistedSource: expectedSource,
     issueKinds: result.issueKinds
   }
+}
+
+async function verifyDraftConflictResolution(
+  client,
+  physicalMainFilePath,
+  screenshotPath
+) {
+  const before = await readFile(physicalMainFilePath, 'utf8')
+  const currentMarker = ' currentVersion'
+  await focusDocumentInput(client)
+  await client.send('Input.insertText', { text: currentMarker })
+  await writeFile(physicalMainFilePath, 'external-version', 'utf8')
+  await waitForConflictNotice(client)
+  const actions = await readConflictActions(client)
+  if (actions.join('|') !== '另存为…|使用外部版本|使用当前修改') {
+    throw new Error(`Unexpected conflict actions: ${JSON.stringify(actions)}`)
+  }
+  await captureScreenshot(client, screenshotPath)
+  await evaluateCdp(client, `document.querySelector(
+    '[data-workspace-conflict-action="current"]'
+  )?.click()`)
+  const expectedCurrent = `${before}${currentMarker}`
+  await waitForExactFileText(physicalMainFilePath, expectedCurrent, {
+    timeoutMs: 5_000
+  })
+  await waitForConflictNoticeToClear(client)
+
+  const externalMarker = 'external-version-kept'
+  await focusDocumentInput(client)
+  await client.send('Input.insertText', { text: ' localVersionDiscarded' })
+  await writeFile(physicalMainFilePath, externalMarker, 'utf8')
+  await waitForConflictNotice(client)
+  await evaluateCdp(client, `document.querySelector(
+    '[data-workspace-conflict-action="external"]'
+  )?.click()`)
+  await waitForConflictNoticeToClear(client)
+  await delay(750)
+  const persisted = await readFile(physicalMainFilePath, 'utf8')
+  if (persisted !== externalMarker) {
+    throw new Error('Choosing the external version was overwritten by local autosave')
+  }
+  await waitForCdpValue(
+    client,
+    `document.querySelector('[data-testid="tylina-root"]')
+      ?.getAttribute('data-compile-status') === 'success'`,
+    { timeoutMs: 5_000, description: 'the chosen external conflict version' }
+  )
+  await waitForCdpValue(
+    client,
+    `!document.querySelector('[data-testid="external-edit-transition"]')`,
+    { timeoutMs: 8_000, description: 'the external conflict transition to finish' }
+  )
+  return {
+    actions,
+    keptCurrentVersion: true,
+    keptExternalVersion: true,
+    screenshotPath
+  }
+}
+
+async function focusDocumentInput(client) {
+  const focused = await evaluateCdp(client, `(() => {
+    const input = document.querySelector('[data-testid="document-input-bridge"]')
+    input?.focus()
+    return document.activeElement === input
+  })()`)
+  if (!focused) throw new Error('The Document input bridge could not receive conflict edits')
+}
+
+async function waitForConflictNotice(client) {
+  await waitForCdpValue(
+    client,
+    `Boolean(document.querySelector(
+      '.workspaceSaveNotice[data-kind="conflict"]'
+    ))`,
+    { timeoutMs: 5_000, description: 'the external edit conflict notice' }
+  )
+}
+
+async function waitForConflictNoticeToClear(client) {
+  await waitForCdpValue(
+    client,
+    `!document.querySelector('.workspaceSaveNotice[data-kind="conflict"]')`,
+    { timeoutMs: 5_000, description: 'the resolved external edit conflict' }
+  )
+}
+
+async function readConflictActions(client) {
+  return evaluateCdp(client, `[...document.querySelectorAll(
+    '.workspaceSaveNotice[data-kind="conflict"] button'
+  )].map((button) => button.textContent?.trim() ?? '')`)
+}
+
+async function captureScreenshot(client, path) {
+  const screenshot = await client.send('Page.captureScreenshot', {
+    format: 'png',
+    fromSurface: true,
+    captureBeyondViewport: false
+  })
+  await writeFile(path, Buffer.from(screenshot.data, 'base64'))
 }
 
 async function verifyMissingFileRecovery(client, physicalMainFilePath) {

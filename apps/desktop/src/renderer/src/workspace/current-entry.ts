@@ -2,6 +2,8 @@ import type { PersistedRecentEntry } from '../../../shared/workspace-persistence
 import { isVirtualWorkspaceRootPath } from '../../../shared/virtual-workspace-path'
 import { createWorkspacePathBasename } from '../../../shared/workspace-path'
 import type { DocumentInteractionScope } from '../editor/types'
+import type { EditorState } from '../editor/state'
+import type { WorkspaceSidebarRecentEntry } from './ui-model'
 
 export interface ActiveWorkspaceIdentity {
   kind: PersistedRecentEntry['kind']
@@ -81,4 +83,14 @@ export function createRecentEntryTitle(entry: PersistedRecentEntry, locale: stri
 
 export function createDefaultDraftTitle(locale: string): string {
   return locale.toLowerCase().startsWith('zh') ? '未命名' : 'Untitled'
+}
+
+export function isActiveRecentEntryForEditorState(
+  entry: WorkspaceSidebarRecentEntry,
+  state: EditorState
+): boolean {
+  if (entry.kind === 'file') {
+    return state.workspace.mainFilePath === entry.mainFilePath
+  }
+  return state.workspace.rootPath === entry.rootPath
 }

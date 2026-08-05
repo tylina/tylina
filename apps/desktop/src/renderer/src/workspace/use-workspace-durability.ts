@@ -5,9 +5,11 @@ import type {
   PersistedRecentEntry,
   PersistedWorkspaceOpenResult,
   PersistedWorkspaceRecord,
-  WorkspacePersistenceApi
+  WorkspacePersistenceApi,
+  WorkspaceSessionSaveResult
 } from '../../../shared/workspace-persistence'
 import {
+  applyExternalWorkspaceConflictVersion,
   createWorkspaceSaveRecord,
   findConcurrentWorkspaceChanges,
   isWorkspaceContentDirty,
@@ -26,10 +28,12 @@ export interface WorkspaceDurabilityController {
   issue: WorkspaceSaveIssue | null
   save(): Promise<boolean>
   saveAs(): Promise<boolean>
+  resolveConflictWithExternal(): boolean
+  resolveConflictWithCurrent(): Promise<boolean>
   reportError(error: unknown): void
   markMainFileMissing(mainFilePath: string): void
-  prepareWorkspaceSwitch(persistSession: () => Promise<void>): Promise<boolean>
-  prepareApplicationClose(persistSession: () => Promise<void>): Promise<boolean>
+  prepareWorkspaceSwitch(persistSession: () => Promise<unknown>): Promise<boolean>
+  prepareApplicationClose(persistSession: () => Promise<unknown>): Promise<boolean>
   acceptOpenedWorkspace(result: PersistedWorkspaceOpenResult): void
   acceptDiskSnapshot(
     current: PersistedWorkspaceRecord,
@@ -46,7 +50,10 @@ export function useWorkspaceDurability({
   diskWorkspaceRef,
   writeQueue,
   onSaveAsSuccess,
-  onMainFileRestored
+  onMainFileRestored,
+  persistDraftWorkspace,
+  onAcceptExternalVersion,
+  onDraftConflictStateChange
 }: {
   api: WorkspacePersistenceApi | undefined
   enabled: boolean
@@ -60,6 +67,12 @@ export function useWorkspaceDurability({
     previousEntry: PersistedRecentEntry | null
   ): void
   onMainFileRestored(rootPath: string): void
+  persistDraftWorkspace?(): Promise<WorkspaceSessionSaveResult>
+  onAcceptExternalVersion?(
+    workspace: PersistedWorkspaceRecord,
+    paths: readonly string[]
+  ): void
+  onDraftConflictStateChange?(rootPath: string, conflicted: boolean): void
 }): WorkspaceDurabilityController {
   const workspaceRef = useRef(workspace)
   workspaceRef.current = workspace
@@ -71,6 +84,12 @@ export function useWorkspaceDurability({
   onSaveAsSuccessRef.current = onSaveAsSuccess
   const onMainFileRestoredRef = useRef(onMainFileRestored)
   onMainFileRestoredRef.current = onMainFileRestored
+  const persistDraftWorkspaceRef = useRef(persistDraftWorkspace)
+  persistDraftWorkspaceRef.current = persistDraftWorkspace
+  const onAcceptExternalVersionRef = useRef(onAcceptExternalVersion)
+  onAcceptExternalVersionRef.current = onAcceptExternalVersion
+  const onDraftConflictStateChangeRef = useRef(onDraftConflictStateChange)
+  onDraftConflictStateChangeRef.current = onDraftConflictStateChange
   const [issue, setIssue] = useState<WorkspaceSaveIssue | null>(null)
   const issueRef = useRef(issue)
   issueRef.current = issue
@@ -186,6 +205,57 @@ export function useWorkspaceDurability({
       }
     })
   }, [api, diskWorkspaceRef, updateBaseline, writeQueue])
+
+  const resolveConflictWithExternal = useCallback((): boolean => {
+    const currentIssue = issueRef.current
+    const current = workspaceRef.current
+    const external = diskWorkspaceRef.current
+    if (
+      currentIssue?.kind !== 'conflict' ||
+      !external ||
+      external.rootPath !== current.rootPath
+    ) {
+      return false
+    }
+    const resolved = applyExternalWorkspaceConflictVersion({
+      current,
+      external,
+      paths: currentIssue.paths
+    })
+    onAcceptExternalVersionRef.current?.(resolved, currentIssue.paths)
+    if (activeRecentEntryKindRef.current === 'untitled') {
+      onDraftConflictStateChangeRef.current?.(current.rootPath, false)
+    }
+    issueRef.current = null
+    setIssue(null)
+    return true
+  }, [diskWorkspaceRef])
+
+  const resolveConflictWithCurrent = useCallback(async (): Promise<boolean> => {
+    const currentIssue = issueRef.current
+    const current = workspaceRef.current
+    if (currentIssue?.kind !== 'conflict') return false
+    if (activeRecentEntryKindRef.current !== 'untitled') {
+      return saveExternal(current)
+    }
+
+    const persist = persistDraftWorkspaceRef.current
+    if (!persist) return false
+    onDraftConflictStateChangeRef.current?.(current.rootPath, false)
+    try {
+      const result = await persist()
+      if (result.status === 'saved') {
+        updateBaseline(result.workspace)
+        issueRef.current = null
+        setIssue(null)
+        return true
+      }
+    } catch {
+      // Keep both conflict versions available for another explicit choice.
+    }
+    onDraftConflictStateChangeRef.current?.(current.rootPath, true)
+    return false
+  }, [saveExternal, updateBaseline])
 
   const restoreMissingMainFile = useCallback((
     snapshot: PersistedWorkspaceRecord
@@ -308,7 +378,7 @@ export function useWorkspaceDurability({
   }, [restoreMissingMainFile, saveAs, saveExternal])
 
   const prepareWorkspaceSwitch = useCallback(async (
-    persistSession: () => Promise<void>
+    persistSession: () => Promise<unknown>
   ): Promise<boolean> => {
     try {
       if (
@@ -336,7 +406,7 @@ export function useWorkspaceDurability({
   }, [hasUnsavedChanges, reportError, save])
 
   const prepareApplicationClose = useCallback(async (
-    persistSession: () => Promise<void>
+    persistSession: () => Promise<unknown>
   ): Promise<boolean> => {
     try {
       await writeQueue.waitForIdle()
@@ -402,6 +472,8 @@ export function useWorkspaceDurability({
     issue,
     save,
     saveAs,
+    resolveConflictWithExternal,
+    resolveConflictWithCurrent,
     reportError,
     markMainFileMissing,
     prepareWorkspaceSwitch,

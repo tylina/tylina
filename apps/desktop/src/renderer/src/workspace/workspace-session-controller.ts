@@ -26,6 +26,8 @@ export interface WorkspaceSessionController {
   handleRequestOpenItem(kind?: 'file' | 'workspace'): Promise<'file' | 'workspace' | null>
   handleSaveWorkspace(): Promise<boolean>
   handleSaveWorkspaceAs(): Promise<boolean>
+  handleUseExternalConflictVersion(): boolean
+  handleKeepCurrentConflictVersion(): Promise<boolean>
   handleCreateDraftWorkspace(): void
   handleOpenRecentEntry(entry: PersistedRecentEntry): void
   handleDeleteRecentEntry(entry: WorkspaceSidebarRecentEntry): void

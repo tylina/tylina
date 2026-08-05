@@ -46,6 +46,18 @@ describe('Draft content persistence gate', () => {
 
     expect(gate.canPersist({ rootPath, current: disk, disk })).toBe(true)
   })
+
+  test('changes conflict blocking only through an explicit version choice', () => {
+    const gate = createDraftContentPersistenceGate()
+    const disk = createRecord('External edit')
+    const local = createRecord('Local edit')
+
+    gate.setConflictState(rootPath, true)
+    expect(gate.canPersist({ rootPath, current: local, disk })).toBe(false)
+
+    gate.setConflictState(rootPath, false)
+    expect(gate.canPersist({ rootPath, current: local, disk })).toBe(true)
+  })
 })
 
 function createRecord(contents: string): PersistedWorkspaceRecord {
