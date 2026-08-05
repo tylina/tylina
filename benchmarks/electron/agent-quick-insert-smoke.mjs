@@ -21,6 +21,7 @@ import {
   waitForCdpValue
 } from './cdp-client.mjs'
 import { reviewWorkspaceAgentPicker } from './agent-picker-review.mjs'
+import { openAgentWorkspaceLinkInSource } from './agent-linked-source-interaction.mjs'
 import { formatElectronFailureOutput } from './failure-output.mjs'
 import { createElectronViteCommand } from './preview-command.mjs'
 import { stopChildProcess } from './process-lifecycle.mjs'
@@ -798,26 +799,7 @@ try {
     }
   })()`)
   assertLocatedAgentLink(locatedLink)
-  await evaluateCdp(client, `(() => {
-    const link = document.querySelector(
-      '.workspaceAgentMessage[data-role="agent"] a[href="main.typ"]'
-    )
-    link?.dispatchEvent(new MouseEvent('click', {
-      bubbles: true,
-      cancelable: true,
-      metaKey: true,
-      ctrlKey: true
-    }))
-  })()`)
-  await waitForCdpValue(
-    client,
-    `Boolean(
-      document.querySelector('[data-testid="tylina-root"].mode-split') &&
-      document.querySelector('.sourcePaneShell') &&
-      !document.querySelector('.workspaceAgentLinkPopover')
-    )`,
-    { timeoutMs: 5_000, description: 'modifier-click to open linked Source' }
-  )
+  await openAgentWorkspaceLinkInSource(client)
   await captureScreenshot(client, linkedSourceScreenshotPath)
   console.log(JSON.stringify({
     palette: paletteLayout,
