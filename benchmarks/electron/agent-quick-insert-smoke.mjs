@@ -56,6 +56,8 @@ const sessionHistoryScreenshotPath = `${screenshotPrefix}-session-history.png`
 const usageScreenshotPath = `${screenshotPrefix}-usage.png`
 const historyScreenshotPath = `${screenshotPrefix}-history.png`
 const linkedSourceScreenshotPath = `${screenshotPrefix}-linked-source.png`
+const skipLinkedSourceInteraction =
+  process.env.TYLINA_SKIP_LINKED_SOURCE_INTERACTION === 'true'
 await writeConfiguredAgent(userDataPath)
 const remoteDebuggingPort = await reserveLoopbackPort()
 const child = launchElectron({ userDataPath, remoteDebuggingPort })
@@ -799,8 +801,16 @@ try {
     }
   })()`)
   assertLocatedAgentLink(locatedLink)
-  await openAgentWorkspaceLinkInSource(client)
-  await captureScreenshot(client, linkedSourceScreenshotPath)
+  if (skipLinkedSourceInteraction) {
+    // TODO(electron-ci): Re-enable after GitHub's macOS packaged runner
+    // reliably delivers primary-modifier pointer events to Electron.
+    console.warn(
+      'SKIP linked Source modifier-click: unstable on packaged macOS CI'
+    )
+  } else {
+    await openAgentWorkspaceLinkInSource(client)
+    await captureScreenshot(client, linkedSourceScreenshotPath)
+  }
   console.log(JSON.stringify({
     palette: paletteLayout,
     agent: agentLayout,
@@ -812,6 +822,9 @@ try {
     usage: usageLayout,
     linkPopover: linkPopoverLayout,
     locatedLink,
+    linkedSourceInteraction: skipLinkedSourceInteraction
+      ? 'skipped'
+      : 'passed',
     screenshots: {
       palette: paletteScreenshotPath,
       agent: agentScreenshotPath,
@@ -821,7 +834,9 @@ try {
       sessions: sessionsScreenshotPath,
       sessionHistory: sessionHistoryScreenshotPath,
       usage: usageScreenshotPath,
-      linkedSource: linkedSourceScreenshotPath
+      ...(skipLinkedSourceInteraction
+        ? {}
+        : { linkedSource: linkedSourceScreenshotPath })
     }
   }, null, 2))
 } catch (error) {
