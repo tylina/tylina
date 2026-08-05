@@ -60,6 +60,7 @@ import {
 } from './session-descriptor'
 import {
   createWorkspaceAgentCompletionVerifier,
+  WorkspaceAgentCompletionVerificationError,
   type WorkspaceAgentCompletionVerifier
 } from './completion-verifier'
 import {
@@ -493,7 +494,18 @@ export function createWorkspaceAgentService({
           ) return
           session.isPromptRunning = false
           cancelPendingPermissions(session)
-          updateSessionState(session, 'error', formatWorkspaceAgentError(error))
+          updateSessionState(
+            session,
+            'ready',
+            formatWorkspaceAgentError(error),
+            null,
+            {
+              disconnected: false,
+              reconnectable: false,
+              promptRetryable:
+                !(error instanceof WorkspaceAgentCompletionVerificationError)
+            }
+          )
         }
       )
     },
@@ -941,9 +953,11 @@ function updateSessionState(
   connection: {
     disconnected: boolean
     reconnectable: boolean
+    promptRetryable?: boolean
   } = {
     disconnected: false,
-    reconnectable: false
+    reconnectable: false,
+    promptRetryable: false
   }
 ): void {
   session.descriptor.status = status
@@ -955,7 +969,8 @@ function updateSessionState(
     error,
     stopReason,
     disconnected: connection.disconnected,
-    reconnectable: connection.reconnectable
+    reconnectable: connection.reconnectable,
+    promptRetryable: connection.promptRetryable ?? false
   })
 }
 

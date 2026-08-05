@@ -22,6 +22,7 @@ import type {
 export function WorkspaceAgentSessionHistory({
   history,
   sourceSessionId,
+  agentName,
   isRestoring,
   onBack,
   onRefresh,
@@ -33,6 +34,7 @@ export function WorkspaceAgentSessionHistory({
 }: {
   history: WorkspaceAgentSessionHistoryState
   sourceSessionId: string
+  agentName: string
   isRestoring: boolean
   onBack(): void
   onRefresh(): void
@@ -79,7 +81,7 @@ export function WorkspaceAgentSessionHistory({
           <IconArrowLeft size={14} stroke={1.8} aria-hidden="true" />
         </button>
         <span>
-          <strong>{t('agent.previousConversations')}</strong>
+          <strong>{t('agent.previousConversationsFor', { agent: agentName })}</strong>
           <small>{t('agent.previousConversationsHint')}</small>
         </span>
         <button

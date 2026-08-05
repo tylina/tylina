@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { JSX } from 'react'
 
-import type { EditorSettingsApi } from '../../../shared/editor-settings'
+import type {
+  EditorSettingsApi,
+  EditorSettingsSection
+} from '../../../shared/editor-settings'
 import type { WorkspaceAgentApi } from '../../../shared/workspace-agent'
 import { useColorTheme } from '../app/color-theme'
 import { useDocumentBlockControlMode } from '../app/document-block-controls'
@@ -33,19 +36,22 @@ export function AppSettingsSurface({
   api?: EditorSettingsApi
   agentApi?: WorkspaceAgentApi
 }): JSX.Element | null {
-  const [isOpen, setIsOpen] = useState(false)
+  const [openSection, setOpenSection] =
+    useState<EditorSettingsSection | null>(null)
 
   useEffect(() => {
     if (!api) return
-    return api.onShowSettings(() => setIsOpen(true))
+    return api.onShowSettings(setOpenSection)
   }, [api])
 
-  if (!api || !isOpen) return null
+  if (!api || !openSection) return null
   return (
     <ConnectedAppSettingsModal
+      key={openSection}
       api={api}
       agentApi={agentApi}
-      onClose={() => setIsOpen(false)}
+      initialCategory={openSection}
+      onClose={() => setOpenSection(null)}
     />
   )
 }
@@ -53,10 +59,12 @@ export function AppSettingsSurface({
 function ConnectedAppSettingsModal({
   api,
   agentApi,
+  initialCategory,
   onClose
 }: {
   api: EditorSettingsApi
   agentApi?: WorkspaceAgentApi
+  initialCategory: EditorSettingsSection
   onClose(): void
 }): JSX.Element {
   const colorTheme = useColorTheme(api).preference
@@ -110,6 +118,7 @@ function ConnectedAppSettingsModal({
 
   return (
     <AppSettingsModal
+      initialCategory={initialCategory}
       values={{
         colorTheme,
         locale,

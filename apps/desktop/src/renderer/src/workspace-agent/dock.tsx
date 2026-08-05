@@ -70,6 +70,7 @@ export function WorkspaceAgentDock({
   onShowWorkspaceHistory,
   onLocateWorkspaceEntry,
   onOpenWorkspaceSource,
+  onManageAgentConnections,
   isOpen,
   isSuppressed,
   occupiedRightWidth,
@@ -87,6 +88,7 @@ export function WorkspaceAgentDock({
   onShowWorkspaceHistory?(target?: WorkspaceHistoryReviewTarget): void
   onLocateWorkspaceEntry?(path: string): void
   onOpenWorkspaceSource?(path: string): void
+  onManageAgentConnections?(): void
   isOpen: boolean
   isSuppressed: boolean
   occupiedRightWidth: number
@@ -232,6 +234,7 @@ export function WorkspaceAgentDock({
               onShowWorkspaceHistory={onShowWorkspaceHistory}
               onLocateWorkspaceEntry={onLocateWorkspaceEntry}
               onOpenWorkspaceSource={onOpenWorkspaceSource}
+              onManageAgentConnections={onManageAgentConnections}
               isActive={isOpen}
               isVisible={visible}
               newConversationRequest={newConversationRequest}

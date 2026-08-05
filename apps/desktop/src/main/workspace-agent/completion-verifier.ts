@@ -15,6 +15,16 @@ export interface WorkspaceAgentCompletionVerifier {
   run(prompt: PromptAgent, content: ContentBlock[]): Promise<StopReason>
 }
 
+export class WorkspaceAgentCompletionVerificationError extends Error {
+  constructor() {
+    super(
+      'Tylina completion verification failed: Typst source changed, but ' +
+      'no current successful tylina_validate_document result was observed.'
+    )
+    this.name = 'WorkspaceAgentCompletionVerificationError'
+  }
+}
+
 export function createWorkspaceAgentCompletionVerifier({
   maxAttempts = DEFAULT_MAX_ATTEMPTS
 }: {
@@ -68,10 +78,7 @@ export function createWorkspaceAgentCompletionVerifier({
       let stopReason = await prompt(content)
       for (let attempt = 0; needsVerification(stopReason); attempt += 1) {
         if (attempt >= maxAttempts) {
-          throw new Error(
-            'Tylina completion verification failed: Typst source changed, but ' +
-            'no current successful tylina_validate_document result was observed.'
-          )
+          throw new WorkspaceAgentCompletionVerificationError()
         }
         stopReason = await prompt([createVerifierPrompt(attempt + 1)])
       }

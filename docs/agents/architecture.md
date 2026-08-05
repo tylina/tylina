@@ -129,6 +129,16 @@ Main 用正常 workspace scanner 读取完整帮助工作区，再通过受限 I
 renderer 只复用既有 workspace apply 边界，不接收 resources root、任意路径打开或专用帮助文档状态。
 Help 中的网站与反馈也只由 main 打开编译期固定的项目 URL，renderer 不接收通用 external-open IPC。
 
+应用更新也保持窄 main/preload 边界。
+Main 在首个 renderer 完成加载后延迟执行一次 stable manifest 请求；
+请求固定到官网 HTTPS 地址，禁止 redirect，四秒超时，并把响应限制在 32 KiB。
+Manifest 必须使用已知 schema、有效 semver、固定 download URL、官方 release notes URL，
+以及两种界面的有界纯文本 highlights。
+后台错误、无更新和 exact skipped version 不进入 renderer；
+手动检查通过 typed IPC 返回 `available`、`up-to-date` 或 `error`。
+跳过状态原子保存到全局 `v1/updates.json`，只抑制该精确版本。
+Preload 再次收窄 release，renderer 只能打开已验证 URL，不能下载、执行或安装 artifact。
+
 工作区终端遵守相同边界：main 持有 shell、PTY、cwd、输出缓存与窗口级清理；
 preload 只暴露有 session owner 校验的 create/attach/write/resize/close 协议和菜单 command。
 renderer 不能获得通用 `child_process`、环境变量或文件系统 API。
@@ -152,6 +162,11 @@ ACP Agent 遵守相同进程边界：
 main 持有 typed Agent catalog，并始终提供随应用发行的 Codex ACP adapter。
 随应用或本机发现的其它 Agent 通过固定 adapter 定义和平台 path library 检查已知 launch command；
 这类发现只检查 executable 文件，不执行 shell、Agent 或用户 prompt。
+发现环境保留继承的 PATH，并只补充平台常见用户级 binary 目录和浅层 version-manager 目录；
+不能递归扫描 home、应用目录或 workspace。
+同一 resolved PATH 交给子进程，避免 catalog 显示可用、真正启动时又找不到它的依赖 command。
+POSIX executable 与 Windows `.exe`、`.cmd` shim 都以 executable 加 argv 形式启动；
+不拼接 shell 字符串。
 用户配置的 ACP 连接由 main 以稳定 id 原子保存到全局 `v1/agents.json`；
 配置只包含显示名称、可执行文件或命令与参数向量，不保存 shell 字符串或环境变量。
 Settings 通过独立、有界的 management IPC 读取和编辑这些显式配置；
@@ -221,13 +236,15 @@ Skill resource reader 只拥有 packaged Skills root，
 不能借 portable path 读取 workspace、package cache 或其它宿主文件。
 Preload 只暴露按 `WebContents` owner 校验的 typed session IPC；
 普通 session 请求不能选择任意 executable、传入环境变量或访问 stdio。
-默认 Agent 是 renderer 全局偏好；
-它只决定之后创建会话时提交的 catalog id，不迁移、重连或关闭已有 runtime。
+默认 Agent 只有在用户明确选择并保存 renderer 全局偏好后才存在；
+main catalog 的 bundled default 或首个候选不能替用户建立该偏好。
+偏好只决定之后创建会话时提交的 catalog id，不迁移、重连或关闭已有 runtime。
 Renderer collection 同时保存每个 normalized workspace root 最近激活的 session id。
 Agent dock 只投影当前 root 的会话；
 workspace switch 不关闭其它 runtime，切回时恢复原投影。
 当前 root 尚无 session 且 Agent dock 已启用时，
-renderer 使用当前默认 Agent 建立该 root 的首个 session。
+renderer 只在存在仍可用的显式偏好时建立首个 session；
+否则打开候选选择器，且在用户确认前不启动任何 Agent 进程。
 Main 按本地 session id 保存同一 owner 的多个 live runtime；
 新建 session 不能隐式关闭旧 runtime。
 Renderer 保存以 session id 区分的 typed projection collection，
@@ -239,6 +256,10 @@ renderer 卸载、窗口销毁与 app quit 必须清理该 owner 的全部 live 
 持久会话删除只在 Agent 声明稳定的 `session/delete` 能力后开放。
 Main 只允许删除同一 owner、同一 runtime 最近一次 `session/list` 返回且当前未打开的 id；
 renderer 不能提交任意历史 id，也不能把关闭 live session 等同于删除持久记录。
+`session/list`、load、resume 和 delete 始终属于发起查询的 active session runtime；
+renderer 的历史标题显示该 runtime 的 Agent 名称。
+打开会话菜单不能启动其它 catalog Agent 来聚合历史，
+不支持相应 capability 的 Agent 只隐藏或降级该动作。
 普通 show command、带 selection 的 task command 与显式 panel-open command 保持不同语义；
 应用菜单的 Agent 勾选状态来自 renderer 实际 dock 状态。
 窗口销毁与 app quit 必须取消待处理 permission，并清理仍存活的 Agent。
@@ -257,6 +278,10 @@ Draft 因而始终向 renderer 暴露虚拟路径，workspace 外部路径保持
 Renderer 不能按 basename、显示名称或平台路径形状重新匹配工具 location。
 Permission 只接受当前 session、当前 request 和 Agent 实际提供的 option id；
 取消 turn 或关闭 session 必须返回 ACP `cancelled`，不能留下悬空 request。
+ACP v1 没有 retry 或 regenerate 方法。
+单轮 `session/prompt` 失败但进程仍连接时，main 把同一 session 恢复为 ready 并保留错误；
+renderer 可以把最后一次失败请求作为新的 `session/prompt` 精确重发。
+只有进程退出或连接丢失才进入 disconnected/reconnect 流程，重发不能 fork 或新建 session。
 
 `available_commands_update` 是当前 session 的完整能力快照。
 Main 限制命令数量和各字段长度，拒绝无效名称，并移除协议扩展 metadata；

@@ -18,6 +18,7 @@
 @import './styles/monaco.css';
 @import './styles/dark.css';
 @import './styles/editor-tools.css';
+@import './styles/application-update.css';
 @import './styles/history.css';
 @import './styles/quiver.css';
 @import 'mathlive/fonts.css';

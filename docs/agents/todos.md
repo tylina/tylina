@@ -187,7 +187,8 @@
 - [ ] 收敛原生 titlebar、Zen chrome、键盘可发现性、focus-visible 与 accessibility。
 - [ ] 完成 Template Gallery offline/error/cancel/cache 体验和 Draft/Folder 初始化真实窗口矩阵。
 - [ ] 补齐 autosave、fonts/packages、formatter/lint 与 preview preferences 的可持久化 Settings controls。
-- [ ] 完成安装、更新、数据迁移、日志、崩溃恢复和 sidecar/LSP lifecycle。
+- [ ] 在已有 link-only 更新检查上设计签名 artifact、用户确认、下载、安装与失败恢复；
+      同时完成数据迁移、日志、崩溃恢复和 sidecar/LSP lifecycle。
 - [ ] 建立 macOS/Windows/Linux 的 IME、font、path、dialog、shortcut 与 packaging 验收。
 
 ## 暂不进入任务队列

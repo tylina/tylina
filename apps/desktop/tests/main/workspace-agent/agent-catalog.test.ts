@@ -125,6 +125,64 @@ describe('workspace Agent catalog', () => {
     expect(runtimeFactory).toHaveBeenCalledTimes(2)
   })
 
+  test('detects common native ACP Agents with their documented launch vectors', async () => {
+    const runtime = {} as AcpRuntime
+    const runtimeOptions: CreateAcpRuntimeOptions[] = []
+    const service = createWorkspaceAgentCatalogService({
+      isPackaged: true,
+      resourcesPath: '/app/resources',
+      executablePath: '/app/tylina',
+      clientVersion: '0.2.0',
+      env: { PATH: '/tools' },
+      platform: 'linux',
+      canExecute: async (path) => new Set([
+        '/tools/kimi',
+        '/tools/opencode',
+        '/tools/claude-agent-acp',
+        '/tools/copilot'
+      ]).has(path),
+      runtimeFactory: async (options) => {
+        runtimeOptions.push(options)
+        return runtime
+      }
+    })
+
+    await expect(service.listAgents()).resolves.toMatchObject({
+      agents: expect.arrayContaining([
+        expect.objectContaining({ id: 'kimi', launchHint: 'kimi acp' }),
+        expect.objectContaining({
+          id: 'opencode',
+          launchHint: 'opencode acp'
+        }),
+        expect.objectContaining({
+          id: 'claude-agent',
+          launchHint: 'claude-agent-acp'
+        }),
+        expect.objectContaining({
+          id: 'github-copilot',
+          launchHint: 'copilot --acp --stdio'
+        })
+      ])
+    })
+
+    for (const [agentId, executablePath, args] of [
+      ['kimi', '/tools/kimi', ['acp']],
+      ['opencode', '/tools/opencode', ['acp']],
+      ['claude-agent', '/tools/claude-agent-acp', []],
+      ['github-copilot', '/tools/copilot', ['--acp', '--stdio']]
+    ] as const) {
+      await service.createRuntime({
+        agentId,
+        cwd: '/workspace',
+        callbacks: createCallbacks()
+      })
+      expect(runtimeOptions.at(-1)).toMatchObject({
+        executablePath,
+        args: [...args]
+      })
+    }
+  })
+
   test('keeps unavailable configured Agents editable but out of the picker', async () => {
     const close = vi.fn(async () => undefined)
     const runtimeFactory = vi.fn(async () => ({

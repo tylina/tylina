@@ -103,7 +103,7 @@ import {
 } from './workspace/slides-mode-suggestion'
 export function App({ initialEditorState, editorSourceRuntime }: { initialEditorState: EditorState; editorSourceRuntime: EditorSourceRuntime }): JSX.Element {
   const {
-    documentIntelligence, sourceEditorLanguageService, editorSettings,
+    applicationUpdate, documentIntelligence, sourceEditorLanguageService, editorSettings,
     workspacePersistence, workspaceHistory, templateGallery, exportApi,
     symbolPalette, editorTools, workspaceTerminal, workspaceAgent,
     applicationMenu, applicationLifecycle, presenterApi, contentImportApi, helpDocuments, editorCommands
@@ -947,6 +947,9 @@ export function App({ initialEditorState, editorSourceRuntime }: { initialEditor
           : undefined}
         onLocateWorkspaceEntry={handleLocateWorkspaceEntry}
         onOpenWorkspaceSource={handleOpenWorkspaceSourceFile}
+        onManageAgentConnections={editorSettings
+          ? () => void editorSettings.showSettings('agent')
+          : undefined}
         onAgentOpenChange={setIsWorkspaceAgentOpen} onTerminalOpenChange={setIsWorkspaceTerminalOpen} onTerminalMaximizedChange={setIsWorkspaceTerminalMaximized}
         externalEditTransition={editorState.externalEditTransition} onCopy={clipboardController.handleCopyCapture}
         onCut={clipboardController.handleCutCapture}
@@ -1019,6 +1022,7 @@ export function App({ initialEditorState, editorSourceRuntime }: { initialEditor
       />
       <ConnectedEditorToolsRuntime
         api={editorTools}
+        updateApi={applicationUpdate}
         session={sourceEditorLanguageServiceSession}
         workspace={editorState.workspace}
         document={sourcePaneState.document}

@@ -73,12 +73,7 @@ export function resolveWorkspaceAgentDefaultId(
   ) {
     return preferredAgentId
   }
-  if (
-    catalog.agents.some((agent) => agent.id === catalog.defaultAgentId)
-  ) {
-    return catalog.defaultAgentId
-  }
-  return catalog.agents[0]?.id ?? null
+  return null
 }
 
 export function readWorkspaceAgentConfigPreferences(

@@ -72,6 +72,38 @@ describe('workspace agent service', () => {
     ]))
   })
 
+  test('keeps the same session ready after a prompt transport failure', async () => {
+    const fixture = createFixture()
+    fixture.runtime.prompt
+      .mockRejectedValueOnce(new Error(
+        'Streaming response failed: [503] The request queue is full.'
+      ))
+      .mockResolvedValueOnce('end_turn')
+    const descriptor = await fixture.service.create(fixture.owner, {
+      workspaceRootPath
+    })
+
+    await fixture.service.prompt(fixture.owner, {
+      sessionId: descriptor.id,
+      prompt: 'Try this once.'
+    })
+    await vi.waitFor(() => expect(readEvents(fixture.owner).at(-1))
+      .toMatchObject({
+        type: 'session-state',
+        status: 'ready',
+        error: 'Streaming response failed: [503] The request queue is full.',
+        disconnected: false,
+        reconnectable: false,
+        promptRetryable: true
+      }))
+
+    await expect(fixture.service.prompt(fixture.owner, {
+      sessionId: descriptor.id,
+      prompt: 'Try this once.'
+    })).resolves.toBeUndefined()
+    expect(fixture.runtime.prompt).toHaveBeenCalledTimes(2)
+  })
+
   test('passes one validated workspace main file to every session runtime', async () => {
     const fixture = createFixture()
     await fixture.service.create(fixture.owner, {

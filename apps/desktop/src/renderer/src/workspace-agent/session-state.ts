@@ -1,6 +1,7 @@
 import type {
   WorkspaceAgentEvent,
   WorkspaceAgentPromptAttachment,
+  WorkspaceAgentPromptRequest,
   WorkspaceAgentSessionDescriptor
 } from '../../../shared/workspace-agent'
 import { createWorkspacePathKey } from '../../../shared/workspace-path'
@@ -27,6 +28,9 @@ export interface WorkspaceAgentConversationState {
   prompt: string
   promptSkillId: WorkspaceAgentSkillId | null
   promptAttachments: WorkspaceAgentPromptAttachment[]
+  lastPromptRequest: WorkspaceAgentPromptRequest | null
+  lastPromptDocumentContextKey: string | null
+  canRetryLastPrompt: boolean
   automaticContextState: WorkspaceAgentAutomaticContextState
   documentContext: WorkspaceAgentDocumentContext | null
   dismissedDocumentContextEntryKeys: string[]
@@ -74,6 +78,9 @@ export function createWorkspaceAgentConversationState(
     prompt: '',
     promptSkillId: null,
     promptAttachments: [],
+    lastPromptRequest: null,
+    lastPromptDocumentContextKey: null,
+    canRetryLastPrompt: false,
     automaticContextState: createWorkspaceAgentAutomaticContextState(),
     documentContext,
     dismissedDocumentContextEntryKeys: [],
@@ -224,6 +231,7 @@ export function reduceWorkspaceAgentSessionEvents(
       }),
       session.view
     )
+    const promptRetryState = reducePromptRetryState(session, coalescedEvents)
     const pendingConfigOptionId = coalescedEvents.some(
       (event) => event.type === 'config-options'
     )
@@ -231,14 +239,62 @@ export function reduceWorkspaceAgentSessionEvents(
       : session.pendingConfigOptionId
     if (
       view === session.view &&
-      pendingConfigOptionId === session.pendingConfigOptionId
+      pendingConfigOptionId === session.pendingConfigOptionId &&
+      promptRetryState.lastPromptRequest === session.lastPromptRequest &&
+      promptRetryState.lastPromptDocumentContextKey ===
+        session.lastPromptDocumentContextKey &&
+      promptRetryState.canRetryLastPrompt === session.canRetryLastPrompt
     ) {
       return session
     }
     didChange = true
-    return { ...session, view, pendingConfigOptionId }
+    return {
+      ...session,
+      view,
+      pendingConfigOptionId,
+      ...promptRetryState
+    }
   })
   return didChange ? { ...collection, sessions } : collection
+}
+
+function reducePromptRetryState(
+  session: WorkspaceAgentConversationState,
+  events: WorkspaceAgentEvent[]
+): Pick<
+  WorkspaceAgentConversationState,
+  | 'lastPromptRequest'
+  | 'lastPromptDocumentContextKey'
+  | 'canRetryLastPrompt'
+> {
+  let lastPromptRequest = session.lastPromptRequest
+  let lastPromptDocumentContextKey = session.lastPromptDocumentContextKey
+  let canRetryLastPrompt = session.canRetryLastPrompt
+  for (const event of events) {
+    if (event.type !== 'session-state') continue
+    if (event.status === 'running' || event.status === 'cancelling') {
+      canRetryLastPrompt = false
+      continue
+    }
+    if (event.status !== 'ready') {
+      canRetryLastPrompt = false
+      continue
+    }
+    if (event.error && event.promptRetryable === true && lastPromptRequest) {
+      canRetryLastPrompt = true
+      continue
+    }
+    if (!event.error || event.promptRetryable !== true) {
+      lastPromptRequest = null
+      lastPromptDocumentContextKey = null
+      canRetryLastPrompt = false
+    }
+  }
+  return {
+    lastPromptRequest,
+    lastPromptDocumentContextKey,
+    canRetryLastPrompt
+  }
 }
 
 function coalesceMessageChunks(

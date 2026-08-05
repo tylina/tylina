@@ -1,6 +1,8 @@
 import IconCheck from '@tabler/icons-react/dist/esm/icons/IconCheck.mjs'
+import IconExternalLink from '@tabler/icons-react/dist/esm/icons/IconExternalLink.mjs'
 import IconRefresh from '@tabler/icons-react/dist/esm/icons/IconRefresh.mjs'
 import IconRobot from '@tabler/icons-react/dist/esm/icons/IconRobot.mjs'
+import IconSettings from '@tabler/icons-react/dist/esm/icons/IconSettings.mjs'
 import IconSparkles from '@tabler/icons-react/dist/esm/icons/IconSparkles.mjs'
 import IconX from '@tabler/icons-react/dist/esm/icons/IconX.mjs'
 import {
@@ -13,6 +15,7 @@ import type { JSX } from 'react'
 import type {
   WorkspaceAgentCatalogEntry
 } from '../../../shared/workspace-agent'
+import { HELP_EXTERNAL_URLS } from '../../../shared/help-documents'
 import { useI18n } from '../app/locale'
 import type {
   WorkspaceAgentCatalogState
@@ -24,6 +27,7 @@ export function WorkspaceAgentPicker({
   isStarting,
   onRefresh,
   onSelect,
+  onManageConnections,
   onClose
 }: {
   state: WorkspaceAgentCatalogState
@@ -31,6 +35,7 @@ export function WorkspaceAgentPicker({
   isStarting: boolean
   onRefresh(): void
   onSelect(agentId: string): void
+  onManageConnections?(): void
   onClose(): void
 }): JSX.Element {
   const { t } = useI18n()
@@ -44,7 +49,8 @@ export function WorkspaceAgentPicker({
           (button) => button.dataset.agentId === defaultAgentId
         )
       : null
-    ;(defaultButton ?? closeRef.current)?.focus()
+    ;(defaultButton ?? getAgentButtons(frameRef.current)[0] ??
+      closeRef.current)?.focus()
   }, [defaultAgentId])
 
   useEffect(() => {
@@ -146,6 +152,37 @@ export function WorkspaceAgentPicker({
             })}
           </div>
         ) : null}
+        {agents.length === 0 && state.status === 'ready' ? (
+          <div className="workspaceAgentPickerState">
+            {t('agent.catalogUnavailable')}
+          </div>
+        ) : null}
+        {onManageConnections ? (
+          <div className="workspaceAgentPickerManageFrame">
+            <button
+              type="button"
+              className="workspaceAgentPickerManage"
+              onClick={onManageConnections}
+            >
+              <span aria-hidden="true">
+                <IconSettings size={14} stroke={1.75} />
+              </span>
+              <span>
+                <strong>{t('agent.manageConnections')}</strong>
+                <small>{t('agent.manageConnectionsDescription')}</small>
+              </span>
+            </button>
+            <a
+              className="workspaceAgentPickerDocs"
+              href={HELP_EXTERNAL_URLS.acpSetup}
+              target="_blank"
+              rel="noreferrer"
+            >
+              <span>{t('agent.acpSetupGuide')}</span>
+              <IconExternalLink size={12} stroke={1.75} aria-hidden="true" />
+            </a>
+          </div>
+        ) : null}
       </div>
     </div>
   )
@@ -200,7 +237,8 @@ function AgentChoice({
 function getAgentButtons(frame: HTMLDivElement | null): HTMLButtonElement[] {
   return frame
     ? [...frame.querySelectorAll<HTMLButtonElement>(
-        '.workspaceAgentPickerChoice:not(:disabled)'
+        '.workspaceAgentPickerChoice:not(:disabled), ' +
+        '.workspaceAgentPickerManage:not(:disabled)'
       )]
     : []
 }

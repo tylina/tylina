@@ -87,6 +87,7 @@ import {
   normalizeColorThemePreference,
   normalizeDocumentBlockControlMode,
   normalizeDocumentEnterBehavior,
+  normalizeEditorSettingsSection,
   normalizeExternalEditAnimationMode,
   normalizeMathConversionPreference,
   normalizeSmoothCaretAnimation,
@@ -176,15 +177,9 @@ import {
 } from '../shared/application-menu'
 import { createPresenterService, registerPresenterIpc } from './presenter/service'
 import { PRESENTER_CHANNELS } from '../shared/presenter'
-import {
-  createHelpDocumentOpenResult,
-  resolveHelpDocumentsRootPath
-} from './help-documents/service'
-import {
-  HELP_DOCUMENT_CHANNELS,
-  HELP_EXTERNAL_URLS,
-  type HelpDocumentId
-} from '../shared/help-documents'
+import { createApplicationUpdateRuntime } from './application-update/runtime'
+import { createHelpDocumentActions } from './help-documents/actions'
+import { HELP_DOCUMENT_CHANNELS } from '../shared/help-documents'
 
 const isDev = !app.isPackaged
 const userDataOverride = process.env.TYLINA_USER_DATA_DIR?.trim()
@@ -211,6 +206,28 @@ const hostPathActions = createHostPathActions({
   openPath: async (path) => {
     await shell.openPath(path)
   }
+})
+const updateManifestOverride = isDev
+  ? process.env.TYLINA_UPDATE_MANIFEST_URL?.trim()
+  : undefined
+const helpDocumentActions = createHelpDocumentActions({
+  isPackaged: app.isPackaged,
+  appPath: app.getAppPath(),
+  resourcesPath: process.resourcesPath,
+  openExternal: (url) => shell.openExternal(url),
+  showDocument: (result) => showRendererAction(
+    HELP_DOCUMENT_CHANNELS.open,
+    result
+  )
+})
+const applicationUpdateRuntime = createApplicationUpdateRuntime({
+  ipcMain,
+  currentVersion: desktopPackage.version,
+  preferencesFilePath:
+    workspacePersistencePaths.applicationUpdatePreferencesFilePath,
+  ...(updateManifestOverride
+    ? { manifestUrl: updateManifestOverride }
+    : {})
 })
 const workspaceHistoryService = createWorkspaceHistoryService({
   historyDirPath: workspacePersistencePaths.historyDirPath
@@ -456,8 +473,11 @@ registerWorkspaceAgentIpc(
   workspaceAgentMcpService
 )
 registerPresenterIpc(ipcMain, presenterService)
-ipcMain.handle(EDITOR_SETTINGS_CHANNELS.requestShowSettings, (event) => {
-  event.sender.send(EDITOR_SETTINGS_CHANNELS.showSettings)
+ipcMain.handle(EDITOR_SETTINGS_CHANNELS.requestShowSettings, (event, value: unknown) => {
+  event.sender.send(
+    EDITOR_SETTINGS_CHANNELS.showSettings,
+    normalizeEditorSettingsSection(value)
+  )
 })
 ipcMain.on(APPLICATION_MENU_CHANNELS.updateDisplayState, (_event, value: unknown) => {
   const state = normalizeApplicationMenuDisplayState(value)
@@ -656,6 +676,7 @@ function createWindow(): void {
     sourceEditorLanguageService
   })
   editorWindow = window
+  applicationUpdateRuntime.attachWindow(window)
   applicationWindowLifecycle.attachWindow(window)
   window.once('closed', () => {
     if (editorWindow === window) editorWindow = null
@@ -680,6 +701,7 @@ app.on('window-all-closed', () => {
 })
 
 app.on('will-quit', () => {
+  applicationUpdateRuntime.dispose()
   workspacePersistenceService.dispose()
   workspaceTerminalService.dispose()
   presenterService.dispose()
@@ -821,10 +843,10 @@ async function refreshApplicationMenu(): Promise<void> {
           WORKSPACE_TERMINAL_CHANNELS.previousSession
         ),
         onOpenHelpDocument: (documentId) => {
-          void openHelpDocument(documentId, locale)
+          void helpDocumentActions.openDocument(documentId, locale)
         },
-        onOpenWebsite: () => openHelpExternalUrl('website'),
-        onOpenFeedback: () => openHelpExternalUrl('feedback'),
+        onOpenWebsite: helpDocumentActions.openWebsite,
+        onOpenFeedback: helpDocumentActions.openFeedback,
         onOpenAbout: () => showRendererAction(
           EDITOR_TOOLS_CHANNELS.showAbout,
           { version: desktopPackage.version }
@@ -832,34 +854,6 @@ async function refreshApplicationMenu(): Promise<void> {
       })
     )
   )
-}
-
-function openHelpExternalUrl(target: keyof typeof HELP_EXTERNAL_URLS): void {
-  void shell.openExternal(HELP_EXTERNAL_URLS[target]).catch((error) => {
-    console.error(`Open Help ${target} URL failed`, error)
-  })
-}
-
-async function openHelpDocument(
-  documentId: HelpDocumentId,
-  locale: AppLocale
-): Promise<void> {
-  const rootPath = resolveHelpDocumentsRootPath({
-    isPackaged: app.isPackaged,
-    appPath: app.getAppPath(),
-    resourcesPath: process.resourcesPath,
-    locale
-  })
-  const result = await createHelpDocumentOpenResult({
-    rootPath,
-    documentId,
-    workspaceLabel: translate(locale, 'help.workspaceLabel')
-  })
-  if (result) {
-    showRendererAction(HELP_DOCUMENT_CHANNELS.open, result)
-  } else {
-    console.error(`Open bundled help document failed: ${documentId}`)
-  }
 }
 
 function hasClipboardText(payload: EditorClipboardPayload): boolean {

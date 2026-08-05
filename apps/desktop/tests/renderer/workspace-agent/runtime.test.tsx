@@ -33,6 +33,48 @@ afterEach(() => {
 })
 
 describe('workspace agent runtime', () => {
+  test('asks for an explicit Agent choice before starting the first session', async () => {
+    persistPreferredWorkspaceAgentId(null)
+    const fixture = createAgentApiFixture([], { persistDefaultAgent: false })
+    const onManageAgentConnections = vi.fn()
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    roots.push(root)
+
+    await act(async () => {
+      root.render(
+        <WorkspaceAgentSurface
+          api={fixture.api}
+          workspaceRootPath="/workspace"
+          onManageAgentConnections={onManageAgentConnections}
+          isActive
+          isVisible
+          newConversationRequest={0}
+          onStatusChange={vi.fn()}
+        />
+      )
+      await flushAgentPromises()
+    })
+
+    await vi.waitFor(() => expect(container.querySelector(
+      '.workspaceAgentPicker'
+    )).not.toBeNull())
+    expect(fixture.api.create).not.toHaveBeenCalled()
+    expect(container.textContent).toContain('ACP setup guide')
+
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>(
+        '[data-agent-id="bundled-codex"]'
+      )?.click()
+      await flushAgentPromises()
+    })
+    expect(fixture.api.create).toHaveBeenCalledWith({
+      workspaceRootPath: '/workspace',
+      agentId: 'bundled-codex'
+    })
+  })
+
   test('settles initial prompt focus before later frames can return to Document', async () => {
     const fixture = createAgentApiFixture()
     const documentInput = document.createElement('textarea')
@@ -438,6 +480,80 @@ describe('workspace agent runtime', () => {
       optionId: 'allow'
     }))
     expect(container.textContent).toContain('Answered')
+  })
+
+  test('re-sends the exact last failed prompt in the same session', async () => {
+    const fixture = createAgentApiFixture()
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    roots.push(root)
+
+    await act(async () => {
+      root.render(
+        <WorkspaceAgentSurface
+          api={fixture.api}
+          workspaceRootPath="/workspace"
+          isActive
+          isVisible
+          newConversationRequest={0}
+          onStatusChange={vi.fn()}
+        />
+      )
+      await flushAgentPromises()
+    })
+    await vi.waitFor(() => expect(fixture.api.create).toHaveBeenCalledOnce())
+    const textarea = container.querySelector('textarea') as HTMLTextAreaElement
+    act(() => {
+      setTextareaValue(textarea, 'Continue this work')
+      textarea.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'Enter',
+        bubbles: true
+      }))
+    })
+    await vi.waitFor(() => expect(fixture.api.prompt).toHaveBeenCalledWith({
+      sessionId: 'agent-1',
+      prompt: 'Continue this work'
+    }))
+
+    await fixture.emit({
+      type: 'session-state',
+      status: 'running',
+      error: null,
+      stopReason: null,
+      disconnected: false,
+      reconnectable: false,
+      sessionId: 'agent-1',
+      sequence: 1
+    })
+    await fixture.emit({
+      type: 'session-state',
+      status: 'ready',
+      error: 'Streaming response failed: [503] The request queue is full.',
+      stopReason: null,
+      disconnected: false,
+      reconnectable: false,
+      promptRetryable: true,
+      sessionId: 'agent-1',
+      sequence: 2
+    })
+
+    expect(textarea.disabled).toBe(false)
+    expect(container.textContent).toContain('Send again')
+    act(() => setTextareaValue(textarea, 'Keep this newer draft'))
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>(
+        '[data-agent-prompt-retry]'
+      )?.click()
+      await flushAgentPromises()
+    })
+
+    expect(fixture.api.create).toHaveBeenCalledOnce()
+    expect(fixture.api.prompt).toHaveBeenNthCalledWith(2, {
+      sessionId: 'agent-1',
+      prompt: 'Continue this work'
+    })
+    expect(textarea.value).toBe('Keep this newer draft')
   })
 
   test('keeps a source-backed selection visible until its prompt is accepted', async () => {

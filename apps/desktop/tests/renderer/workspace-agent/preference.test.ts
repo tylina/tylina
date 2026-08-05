@@ -35,15 +35,13 @@ const catalog: WorkspaceAgentCatalog = {
 describe('workspace Agent preference', () => {
   beforeEach(() => window.localStorage.clear())
 
-  test('resolves an available preference and otherwise falls back safely', () => {
+  test('resolves only an explicitly persisted available preference', () => {
     expect(resolveWorkspaceAgentDefaultId(catalog, 'gemini')).toBe('gemini')
-    expect(resolveWorkspaceAgentDefaultId(catalog, 'missing')).toBe(
-      'bundled-codex'
-    )
+    expect(resolveWorkspaceAgentDefaultId(catalog, 'missing')).toBeNull()
     expect(resolveWorkspaceAgentDefaultId({
       defaultAgentId: 'missing',
       agents: [catalog.agents[1]!]
-    }, null)).toBe('gemini')
+    }, null)).toBeNull()
     expect(resolveWorkspaceAgentDefaultId(null, 'gemini')).toBeNull()
   })
 

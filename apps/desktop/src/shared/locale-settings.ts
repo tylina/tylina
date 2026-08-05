@@ -94,7 +94,7 @@ export const SETTINGS_EN = {
   'settings.agentConnectionArgumentsHint':
     'Enter one argument per line. Spaces inside a line stay in that argument.',
   'settings.agentConnectionDirectHint':
-    'Tylina launches this executable directly and never through a shell.',
+    'Tylina keeps the executable and arguments separate; shell command strings are not parsed.',
   'settings.agentExecutableMissing': 'Executable not found',
   'settings.agentTestConnection': 'Test connection',
   'settings.agentTestingConnection': 'Testing ACP handshake…',
@@ -227,7 +227,7 @@ export const SETTINGS_ZH: Record<SettingsTranslationKey, string> = {
   'settings.agentConnectionArguments': '参数',
   'settings.agentConnectionArgumentsPlaceholder': '--stdio',
   'settings.agentConnectionArgumentsHint': '每行填写一个参数；一行内的空格仍属于同一个参数。',
-  'settings.agentConnectionDirectHint': 'Tylina 会直接启动此可执行文件，不会经过 shell。',
+  'settings.agentConnectionDirectHint': 'Tylina 分开保存可执行文件和参数，不解析 shell 命令字符串。',
   'settings.agentExecutableMissing': '找不到可执行文件',
   'settings.agentTestConnection': '测试连接',
   'settings.agentTestingConnection': '正在测试 ACP 握手…',

@@ -2,7 +2,12 @@ import { useEffect, useRef, useState, type JSX } from 'react'
 import type { WorkspaceState } from '@tylina/document-intelligence'
 
 import type { EditorToolsApi } from '../../../shared/editor-tools'
+import type {
+  ApplicationUpdateApi,
+  ApplicationUpdateRelease
+} from '../../../shared/application-update'
 import { AboutModal } from '../about/ui'
+import { ApplicationUpdateNotice } from '../application-update/ui'
 import { FontBrowserModal } from '../fonts/ui'
 import type { useFontPreambleController } from '../fonts/use-font-preamble-controller'
 import { ProfilingModal } from '../profiling/ui'
@@ -14,6 +19,7 @@ import { DocumentStatisticsModal } from '../statistics/ui'
 
 export function ConnectedEditorToolsRuntime({
   api,
+  updateApi,
   session,
   workspace,
   document,
@@ -22,6 +28,7 @@ export function ConnectedEditorToolsRuntime({
   onCopy
 }: {
   api: EditorToolsApi | undefined
+  updateApi?: ApplicationUpdateApi
   session: SourceEditorLanguageServiceSession | null
   workspace: WorkspaceState
   document: SourceEditorDocument
@@ -36,6 +43,8 @@ export function ConnectedEditorToolsRuntime({
   const [isProfilingOpen, setIsProfilingOpen] = useState(false)
   const [isStatisticsOpen, setIsStatisticsOpen] = useState(false)
   const [aboutVersion, setAboutVersion] = useState<string | null>(null)
+  const [availableUpdate, setAvailableUpdate] =
+    useState<ApplicationUpdateRelease | null>(null)
   const handledFontBrowserOpenRequestIdRef = useRef(
     fontPreamble.browserOpenRequestId
   )
@@ -57,6 +66,11 @@ export function ConnectedEditorToolsRuntime({
       stopAbout()
     }
   }, [api])
+
+  useEffect(() => {
+    if (!updateApi) return
+    return updateApi.onAvailable(setAvailableUpdate)
+  }, [updateApi])
 
   useEffect(() => {
     if (
@@ -101,7 +115,18 @@ export function ConnectedEditorToolsRuntime({
         sessionStartedAt={statisticsSessionStartedAt}
         onClose={() => setIsStatisticsOpen(false)}
       />
-      <AboutModal version={aboutVersion} onClose={() => setAboutVersion(null)} />
+      <AboutModal
+        version={aboutVersion}
+        updateApi={updateApi}
+        onClose={() => setAboutVersion(null)}
+      />
+      {updateApi && availableUpdate ? (
+        <ApplicationUpdateNotice
+          api={updateApi}
+          release={availableUpdate}
+          onDismiss={() => setAvailableUpdate(null)}
+        />
+      ) : null}
     </>
   )
 }

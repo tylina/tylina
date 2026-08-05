@@ -843,8 +843,25 @@ try {
     }
   }, null, 2))
 } catch (error) {
+  const failureState = client
+    ? await evaluateCdp(client, `(() => ({
+        dockStatus: document.querySelector('.workspaceAgentDockFrame')
+          ?.getAttribute('data-status') ?? null,
+        activityOpen: document.querySelector('.workspaceAgentActivity')?.open ?? null,
+        activityText: document.querySelector('.workspaceAgentActivity')
+          ?.textContent?.slice(-1000) ?? null,
+        messages: [...document.querySelectorAll('.workspaceAgentMessage')].map(
+          (message) => ({
+            role: message.getAttribute('data-role'),
+            text: message.textContent?.slice(-1000) ?? ''
+          })
+        ),
+        error: document.querySelector('.workspaceAgentError')?.textContent ?? null
+      }))()`).catch(() => null)
+    : null
   throw new Error(
     `${error instanceof Error ? error.message : String(error)}\n` +
+    `Renderer state:\n${JSON.stringify(failureState, null, 2)}\n` +
     `Electron output:\n${formatElectronFailureOutput(child.readLog())}`
   )
 } finally {

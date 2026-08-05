@@ -130,17 +130,26 @@ agent({ name: 'tylina-resume-fixture' })
     await notify({
       sessionUpdate: 'tool_call',
       toolCallId: 'fixture-validate',
-      title: '验证 Typst 文档',
+      title: 'mcp.Tylina.tylina_validate_document',
       kind: 'execute',
       status: 'pending',
-      rawInput: { command: 'validate', path: 'main.typ' },
+      rawInput: {
+        server: 'Tylina',
+        tool: 'tylina_validate_document',
+        arguments: {}
+      },
       locations: [{ path: '/workspace/main.typ', line: 1 }]
     })
     await notify({
       sessionUpdate: 'tool_call_update',
       toolCallId: 'fixture-validate',
       status: 'completed',
-      rawOutput: { status: 'success', diagnostics: [] }
+      rawOutput: {
+        result: {
+          structuredContent: { valid: true, mainFile: 'main.typ' }
+        },
+        error: null
+      }
     })
     await notify({
       sessionUpdate: 'usage_update',

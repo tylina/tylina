@@ -3,6 +3,7 @@ import { createDocumentIntelligenceProviderApi } from '../document-intelligence/
 
 export function createAppHostServices(api: TylinaApi | undefined) {
   return {
+    applicationUpdate: api?.applicationUpdate,
     documentIntelligence: createDocumentIntelligenceProviderApi(
       api?.documentIntelligence
     ),

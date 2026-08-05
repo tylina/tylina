@@ -10,6 +10,7 @@ export interface WorkspacePersistencePaths {
   templateStateFilePath: string
   agentConfigFilePath: string
   mcpServerConfigFilePath: string
+  applicationUpdatePreferencesFilePath: string
 }
 
 export function createTylinaUserDataDir({
@@ -35,6 +36,7 @@ export function createWorkspacePersistencePaths(appDataDir: string): WorkspacePe
     historyDirPath: join(versionDir, 'history'),
     templateStateFilePath: join(versionDir, 'templates.json'),
     agentConfigFilePath: join(versionDir, 'agents.json'),
-    mcpServerConfigFilePath: join(versionDir, 'mcp-servers.json')
+    mcpServerConfigFilePath: join(versionDir, 'mcp-servers.json'),
+    applicationUpdatePreferencesFilePath: join(versionDir, 'updates.json')
   }
 }

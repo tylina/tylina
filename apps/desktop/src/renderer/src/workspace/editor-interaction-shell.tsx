@@ -47,6 +47,7 @@ export function EditorInteractionShell({
   onShowWorkspaceHistory,
   onLocateWorkspaceEntry,
   onOpenWorkspaceSource,
+  onManageAgentConnections,
   onAgentOpenChange,
   onTerminalOpenChange,
   onTerminalMaximizedChange,
@@ -70,6 +71,7 @@ export function EditorInteractionShell({
   onShowWorkspaceHistory?(target?: WorkspaceHistoryReviewTarget): void
   onLocateWorkspaceEntry?(path: string): void
   onOpenWorkspaceSource?(path: string): void
+  onManageAgentConnections?(): void
   onAgentOpenChange(isOpen: boolean): void
   onTerminalOpenChange(isOpen: boolean): void
   onTerminalMaximizedChange(isMaximized: boolean): void
@@ -126,6 +128,7 @@ export function EditorInteractionShell({
         onShowWorkspaceHistory={onShowWorkspaceHistory}
         onLocateWorkspaceEntry={onLocateWorkspaceEntry}
         onOpenWorkspaceSource={onOpenWorkspaceSource}
+        onManageAgentConnections={onManageAgentConnections}
         onAgentOpenChange={onAgentOpenChange}
         onOpenChange={onTerminalOpenChange}
         onMaximizedChange={onTerminalMaximizedChange}

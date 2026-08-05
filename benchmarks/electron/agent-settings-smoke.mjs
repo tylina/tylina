@@ -68,16 +68,20 @@ try {
   )
   await evaluateCdp(
     client,
-    'window.tylina?.editorSettings.showSettings()'
+    'window.tylina?.editorSettings.showSettings("agent")'
   )
   await waitForCdpValue(
     client,
     `Boolean(document.querySelector('.appSettingsWindow'))`,
     { timeoutMs: 5_000, description: 'Settings to open' }
   )
-  await evaluateCdp(client, `document.querySelector(
-    '[data-settings-category="agent"]'
-  )?.click()`)
+  await waitForCdpValue(
+    client,
+    `document.querySelector(
+      '[data-settings-category="agent"]'
+    )?.getAttribute('data-active') === 'true'`,
+    { timeoutMs: 3_000, description: 'the direct Agent settings category' }
+  )
   await waitForCdpValue(
     client,
     `document.querySelectorAll('[data-configured-agent-id]').length === 2`,

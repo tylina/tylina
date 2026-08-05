@@ -406,6 +406,7 @@ export type WorkspaceAgentEvent =
       stopReason: string | null
       disconnected: boolean
       reconnectable: boolean
+      promptRetryable?: boolean
     })
   | (WorkspaceAgentEventBase & {
       type: 'session-info'

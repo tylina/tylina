@@ -4,6 +4,10 @@ import { vi } from 'vitest'
 import {
   TYLINA_WORKSPACE_ENTRY_DRAG_TYPE
 } from '../../../src/renderer/src/workspace/file-tree-model'
+import {
+  persistPreferredWorkspaceAgentId,
+  readPreferredWorkspaceAgentId
+} from '../../../src/renderer/src/workspace-agent/preference'
 import type {
   WorkspaceAgentApi,
   WorkspaceAgentEvent,
@@ -11,11 +15,15 @@ import type {
 } from '../../../src/shared/workspace-agent'
 
 export function createAgentApiFixture(
-  configOptions: WorkspaceAgentSessionConfigOption[] = []
+  configOptions: WorkspaceAgentSessionConfigOption[] = [],
+  { persistDefaultAgent = true }: { persistDefaultAgent?: boolean } = {}
 ): {
   api: WorkspaceAgentApi
   emit(event: WorkspaceAgentEvent): Promise<void>
 } {
+  if (persistDefaultAgent && !readPreferredWorkspaceAgentId()) {
+    persistPreferredWorkspaceAgentId('bundled-codex')
+  }
   let onEvent: ((event: WorkspaceAgentEvent) => void) | null = null
   let nextSessionNumber = 0
   const api: WorkspaceAgentApi = {

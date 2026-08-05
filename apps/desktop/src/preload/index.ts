@@ -7,6 +7,7 @@ import {
   normalizeColorThemePreference,
   normalizeDocumentBlockControlMode,
   normalizeDocumentEnterBehavior,
+  normalizeEditorSettingsSection,
   normalizeMathConversionPreference,
   normalizeSmoothCaretAnimation,
   normalizeWhitespaceHintDisplay
@@ -55,10 +56,38 @@ import { normalizeEditorPasteCommand } from '../shared/clipboard'
 import { CONTENT_IMPORT_CHANNELS } from '../shared/content-import'
 import { HELP_DOCUMENT_CHANNELS } from '../shared/help-documents'
 import { APPLICATION_LIFECYCLE_CHANNELS } from '../shared/application-lifecycle'
+import {
+  APPLICATION_UPDATE_CHANNELS,
+  normalizeApplicationUpdateCheckResult,
+  normalizeApplicationUpdateRelease
+} from '../shared/application-update'
 import { createDocumentIntelligencePreloadApi } from './document-intelligence'
 
 const api: TylinaApi = {
   platform: process.platform,
+  applicationUpdate: {
+    async check() {
+      const result = normalizeApplicationUpdateCheckResult(
+        await ipcRenderer.invoke(APPLICATION_UPDATE_CHANNELS.check)
+      )
+      if (!result) throw new Error('Invalid application update response')
+      return result
+    },
+    skip(version) {
+      return ipcRenderer.invoke(APPLICATION_UPDATE_CHANNELS.skip, version)
+    },
+    onAvailable(handler) {
+      const listener = (_event: IpcRendererEvent, value: unknown): void => {
+        const release = normalizeApplicationUpdateRelease(value)
+        if (release) handler(release)
+      }
+      ipcRenderer.on(APPLICATION_UPDATE_CHANNELS.available, listener)
+      return () => ipcRenderer.removeListener(
+        APPLICATION_UPDATE_CHANNELS.available,
+        listener
+      )
+    }
+  },
   applicationLifecycle: {
     onBeforeClose(handler) {
       const listener = (_event: IpcRendererEvent, requestId: unknown): void => {
@@ -352,12 +381,15 @@ const api: TylinaApi = {
     }
   },
   editorSettings: {
-    showSettings() {
-      return ipcRenderer.invoke(EDITOR_SETTINGS_CHANNELS.requestShowSettings)
+    showSettings(section) {
+      return ipcRenderer.invoke(
+        EDITOR_SETTINGS_CHANNELS.requestShowSettings,
+        normalizeEditorSettingsSection(section)
+      )
     },
     onShowSettings(handler) {
-      const listener = (): void => {
-        handler()
+      const listener = (_event: IpcRendererEvent, value: unknown): void => {
+        handler(normalizeEditorSettingsSection(value))
       }
       ipcRenderer.on(EDITOR_SETTINGS_CHANNELS.showSettings, listener)
       return () => {

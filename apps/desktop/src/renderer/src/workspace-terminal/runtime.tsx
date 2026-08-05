@@ -84,6 +84,7 @@ export function ConnectedWorkspaceTerminalLayout({
   onShowWorkspaceHistory,
   onLocateWorkspaceEntry,
   onOpenWorkspaceSource,
+  onManageAgentConnections,
   onOpenChange,
   onAgentOpenChange,
   onMaximizedChange,
@@ -105,6 +106,7 @@ export function ConnectedWorkspaceTerminalLayout({
   onShowWorkspaceHistory?(target?: WorkspaceHistoryReviewTarget): void
   onLocateWorkspaceEntry?(path: string): void
   onOpenWorkspaceSource?(path: string): void
+  onManageAgentConnections?(): void
   onOpenChange?: (isOpen: boolean) => void
   onAgentOpenChange?: (isOpen: boolean) => void
   onMaximizedChange?: (isMaximized: boolean) => void
@@ -575,6 +577,7 @@ export function ConnectedWorkspaceTerminalLayout({
           onShowWorkspaceHistory={onShowWorkspaceHistory}
           onLocateWorkspaceEntry={onLocateWorkspaceEntry}
           onOpenWorkspaceSource={onOpenWorkspaceSource}
+          onManageAgentConnections={onManageAgentConnections}
           isOpen={isAgentOpen}
           isSuppressed={isMaximized}
           occupiedRightWidth={

@@ -3,6 +3,7 @@ import { useCallback } from 'react'
 import type {
   WorkspaceAgentApi,
   WorkspaceAgentPromptAttachment,
+  WorkspaceAgentPromptRequest,
   WorkspaceAgentSessionStatus,
   WorkspaceAgentWorkspaceEntryAttachment
 } from '../../../shared/workspace-agent'
@@ -28,6 +29,9 @@ export function useWorkspaceAgentPromptSubmission({
   promptAttachments,
   documentContextAttachments,
   submittedDocumentContextKey,
+  lastPromptRequest,
+  lastPromptDocumentContextKey,
+  canRetryLastPrompt,
   updateSession,
   onSubmitStarted,
   onRestoreDraftFocus
@@ -41,6 +45,9 @@ export function useWorkspaceAgentPromptSubmission({
   promptAttachments: WorkspaceAgentPromptAttachment[]
   documentContextAttachments: WorkspaceAgentWorkspaceEntryAttachment[]
   submittedDocumentContextKey: string | null
+  lastPromptRequest: WorkspaceAgentPromptRequest | null
+  lastPromptDocumentContextKey: string | null
+  canRetryLastPrompt: boolean
   updateSession(
     sessionId: string,
     update: (
@@ -49,9 +56,12 @@ export function useWorkspaceAgentPromptSubmission({
   ): void
   onSubmitStarted(sessionId: string): void
   onRestoreDraftFocus(sessionId: string): void
-}): () => Promise<void> {
+}): {
+  submitPrompt(): Promise<void>
+  retryLastPrompt(): Promise<void>
+} {
   const { t } = useI18n()
-  return useCallback(async () => {
+  const submitPrompt = useCallback(async () => {
     const text = prompt.trim()
     if (!sessionId || !text || status !== 'ready') return
     const oneShotAttachments = promptAttachments
@@ -70,21 +80,26 @@ export function useWorkspaceAgentPromptSubmission({
       pendingDocumentContextAttachments,
       oneShotAttachments
     )
+    const request: WorkspaceAgentPromptRequest = {
+      sessionId,
+      prompt: text,
+      ...(skill ? { skill } : {}),
+      ...(attachments.length > 0 ? { attachments } : {})
+    }
     updateSession(sessionId, (session) => ({
       ...session,
       prompt: '',
       promptSkillId: null,
       promptAttachments: [],
+      lastPromptRequest: request,
+      lastPromptDocumentContextKey: documentContextKey,
+      canRetryLastPrompt: false,
+      view: { ...session.view, error: null },
       localError: null
     }))
     onSubmitStarted(sessionId)
     try {
-      await api.prompt({
-        sessionId,
-        prompt: text,
-        ...(skill ? { skill } : {}),
-        ...(attachments.length > 0 ? { attachments } : {})
-      })
+      await api.prompt(request)
       updateSession(sessionId, (session) => ({
         ...session,
         submittedDocumentContextKey: documentContextKey
@@ -98,6 +113,7 @@ export function useWorkspaceAgentPromptSubmission({
           oneShotAttachments,
           session.promptAttachments
         ),
+        canRetryLastPrompt: true,
         localError: t('agent.requestFailed', {
           message: error instanceof Error ? error.message : String(error)
         })
@@ -119,6 +135,54 @@ export function useWorkspaceAgentPromptSubmission({
     t,
     updateSession
   ])
+
+  const retryLastPrompt = useCallback(async () => {
+    if (
+      !sessionId ||
+      status !== 'ready' ||
+      !canRetryLastPrompt ||
+      !lastPromptRequest
+    ) return
+    const request = { ...lastPromptRequest, sessionId }
+    updateSession(sessionId, (session) => ({
+      ...session,
+      lastPromptRequest: request,
+      canRetryLastPrompt: false,
+      view: { ...session.view, error: null },
+      localError: null
+    }))
+    onSubmitStarted(sessionId)
+    try {
+      await api.prompt(request)
+      updateSession(sessionId, (session) => ({
+        ...session,
+        submittedDocumentContextKey:
+          lastPromptDocumentContextKey ?? session.submittedDocumentContextKey
+      }))
+    } catch (error) {
+      updateSession(sessionId, (session) => ({
+        ...session,
+        canRetryLastPrompt: true,
+        localError: t('agent.requestFailed', {
+          message: error instanceof Error ? error.message : String(error)
+        })
+      }))
+      onRestoreDraftFocus(sessionId)
+    }
+  }, [
+    api,
+    canRetryLastPrompt,
+    lastPromptDocumentContextKey,
+    lastPromptRequest,
+    onRestoreDraftFocus,
+    onSubmitStarted,
+    sessionId,
+    status,
+    t,
+    updateSession
+  ])
+
+  return { submitPrompt, retryLastPrompt }
 }
 
 function createDocumentContextSubmissionKey(

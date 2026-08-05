@@ -125,6 +125,7 @@ export function WorkspaceAgentSurface({
   onShowWorkspaceHistory,
   onLocateWorkspaceEntry,
   onOpenWorkspaceSource,
+  onManageAgentConnections,
   isActive,
   isVisible,
   newConversationRequest,
@@ -142,6 +143,7 @@ export function WorkspaceAgentSurface({
   onShowWorkspaceHistory?(target?: WorkspaceHistoryReviewTarget): void
   onLocateWorkspaceEntry?(path: string): void
   onOpenWorkspaceSource?(path: string): void
+  onManageAgentConnections?(): void
   isActive: boolean
   isVisible: boolean
   newConversationRequest: number
@@ -190,6 +192,7 @@ export function WorkspaceAgentSurface({
     onStatusChange
   })
   const [isAgentPickerOpen, setIsAgentPickerOpen] = useState(false)
+  const offeredAgentPickerWorkspaceKeysRef = useRef(new Set<string>())
   const [isSkillPickerOpen, setIsSkillPickerOpen] = useState(false)
   const [activeFooterPopover, setActiveFooterPopover] =
     useState<WorkspaceAgentFooterPopover>(null)
@@ -230,6 +233,10 @@ export function WorkspaceAgentSurface({
   const dismissedDocumentContextEntryKeys =
     activeSession?.dismissedDocumentContextEntryKeys ?? []
   const localError = activeSession?.localError ?? null
+  const lastPromptRequest = activeSession?.lastPromptRequest ?? null
+  const lastPromptDocumentContextKey =
+    activeSession?.lastPromptDocumentContextKey ?? null
+  const canRetryLastPrompt = activeSession?.canRetryLastPrompt ?? false
   const pendingConfigOptionId =
     activeSession?.pendingConfigOptionId ?? null
   const isReconnecting = activeSession?.isReconnecting ?? false
@@ -249,6 +256,29 @@ export function WorkspaceAgentSurface({
     previousNewConversationRequestRef.current = newConversationRequest
     setIsAgentPickerOpen(true)
   }, [newConversationRequest])
+
+  useEffect(() => {
+    if (
+      !isActive ||
+      !isVisible ||
+      activeSession ||
+      isStarting ||
+      defaultAgentId ||
+      agentCatalog.status === 'loading'
+    ) return
+    const workspaceKey = createWorkspacePathKey(workspaceRootPath)
+    if (offeredAgentPickerWorkspaceKeysRef.current.has(workspaceKey)) return
+    offeredAgentPickerWorkspaceKeysRef.current.add(workspaceKey)
+    setIsAgentPickerOpen(true)
+  }, [
+    activeSession,
+    agentCatalog.status,
+    defaultAgentId,
+    isActive,
+    isStarting,
+    isVisible,
+    workspaceRootPath
+  ])
 
   const updateActiveSession = useCallback((
     update: Parameters<typeof updateSession>[1]
@@ -349,6 +379,7 @@ export function WorkspaceAgentSurface({
   })
 
   useEffect(() => {
+    if (!activeSessionId) return
     setIsAgentPickerOpen(false)
     setIsSkillPickerOpen(false)
   }, [activeSessionId])
@@ -493,7 +524,8 @@ export function WorkspaceAgentSurface({
     if (activeSessionIdRef.current !== sessionId) return
     window.requestAnimationFrame(() => promptRef.current?.focus())
   }, [])
-  const submitPrompt = useWorkspaceAgentPromptSubmission({
+  const { submitPrompt, retryLastPrompt } =
+    useWorkspaceAgentPromptSubmission({
     api,
     sessionId: activeSessionId,
     status,
@@ -504,10 +536,13 @@ export function WorkspaceAgentSurface({
     documentContextAttachments,
     submittedDocumentContextKey:
       activeSession?.submittedDocumentContextKey ?? null,
+    lastPromptRequest,
+    lastPromptDocumentContextKey,
+    canRetryLastPrompt,
     updateSession,
     onSubmitStarted: handlePromptSubmitStarted,
     onRestoreDraftFocus: restorePromptFocus
-  })
+    })
   const commandPicker = useWorkspaceAgentCommandPicker({
     sessionId: activeSessionId,
     commands: view?.commands ?? [],
@@ -681,6 +716,12 @@ export function WorkspaceAgentSurface({
             setIsAgentPickerOpen(false)
             void startConversation(agentId)
           }}
+          onManageConnections={onManageAgentConnections
+            ? () => {
+                setIsAgentPickerOpen(false)
+                onManageAgentConnections()
+              }
+            : undefined}
           onClose={() => setIsAgentPickerOpen(false)}
         />
       ) : null}
@@ -773,9 +814,23 @@ export function WorkspaceAgentSurface({
             }}
           />
         ) : view?.error ? (
-          <WorkspaceAgentError message={view.error} />
+          <WorkspaceAgentError
+            message={view.error}
+            retryLabel={t('agent.resendLastPrompt')}
+            onRetry={canRetryLastPrompt
+              ? () => void retryLastPrompt()
+              : undefined}
+          />
         ) : null}
-        {localError ? <WorkspaceAgentError message={localError} /> : null}
+        {localError ? (
+          <WorkspaceAgentError
+            message={localError}
+            retryLabel={t('agent.resendLastPrompt')}
+            onRetry={canRetryLastPrompt
+              ? () => void retryLastPrompt()
+              : undefined}
+          />
+        ) : null}
         {startError ? <WorkspaceAgentError message={startError} /> : null}
         {agentCatalog.status === 'error' ? (
           <WorkspaceAgentError

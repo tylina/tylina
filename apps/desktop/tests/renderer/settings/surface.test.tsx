@@ -8,7 +8,10 @@ import { AppSettingsSurface } from '../../../src/renderer/src/settings/surface'
 import {
   PREFERRED_WORKSPACE_AGENT_STORAGE_KEY
 } from '../../../src/renderer/src/workspace-agent/preference'
-import type { EditorSettingsApi } from '../../../src/shared/editor-settings'
+import type {
+  EditorSettingsApi,
+  EditorSettingsSection
+} from '../../../src/shared/editor-settings'
 import {
   createAgentApiFixture
 } from '../workspace-agent/runtime-fixture'
@@ -47,6 +50,24 @@ describe('AppSettingsSurface', () => {
       container.querySelector<HTMLButtonElement>('.appSettingsClose')?.click()
     })
     expect(container.querySelector('[role="dialog"]')).toBeNull()
+  })
+
+  test('opens the requested settings category directly', async () => {
+    const fixture = createSettingsApi()
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    roots.push(root)
+
+    act(() => root.render(<AppSettingsSurface api={fixture.api} />))
+    await act(async () => fixture.show('agent'))
+
+    expect(container.querySelector(
+      '[data-settings-category="agent"]'
+    )?.getAttribute('data-active')).toBe('true')
+    expect(container.querySelector(
+      '[data-settings-category="general"]'
+    )?.getAttribute('data-active')).toBeNull()
   })
 
   test('shows discovered Agents and changes the default for new sessions', async () => {
@@ -340,16 +361,16 @@ describe('AppSettingsSurface', () => {
 
 function createSettingsApi(): {
   api: EditorSettingsApi
-  show(): void
+  show(section?: EditorSettingsSection): void
 } {
-  let showHandler = (): void => undefined
+  let showHandler = (_section: EditorSettingsSection): void => undefined
   const noChange = (): (() => void) => () => undefined
   const api: EditorSettingsApi = {
     showSettings: vi.fn(async () => undefined),
     onShowSettings(handler) {
       showHandler = handler
       return () => {
-        showHandler = () => undefined
+        showHandler = (_section: EditorSettingsSection) => undefined
       }
     },
     updateWhitespaceHintDisplay: vi.fn(async () => undefined),
@@ -369,7 +390,7 @@ function createSettingsApi(): {
     updateExternalEditAnimationMode: vi.fn(async () => undefined),
     onExternalEditAnimationModeChange: noChange
   }
-  return { api, show: () => showHandler() }
+  return { api, show: (section = 'general') => showHandler(section) }
 }
 
 function findButton(container: HTMLElement, label: string): HTMLButtonElement {

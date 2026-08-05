@@ -16,8 +16,9 @@ import {
   type SessionUpdate,
   type StopReason
 } from '@agentclientprotocol/sdk'
-import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
+import type { ChildProcessWithoutNullStreams } from 'node:child_process'
 import { Readable, Writable } from 'node:stream'
+import crossSpawn from 'cross-spawn'
 
 import { ensureChildProcessExit } from './child-process-lifecycle'
 
@@ -109,7 +110,7 @@ export async function createAcpRuntime({
   clientVersion = 'development',
   env = process.env,
   mcpServers = [],
-  spawnProcess = spawn,
+  spawnProcess = spawnAcpProcess,
   startTimeoutMs = START_TIMEOUT_MS
 }: CreateAcpRuntimeOptions): Promise<AcpRuntime> {
   const sessionMcpServers = copyMcpServers(mcpServers)
@@ -420,6 +421,19 @@ export async function createAcpRuntime({
     await ensureChildProcessExit(child).catch(() => undefined)
     throw error
   }
+}
+
+function spawnAcpProcess(
+  executablePath: string,
+  args: string[],
+  options: {
+    cwd: string
+    env: NodeJS.ProcessEnv
+    stdio: ['pipe', 'pipe', 'pipe']
+    windowsHide: boolean
+  }
+): ChildProcessWithoutNullStreams {
+  return crossSpawn(executablePath, args, options) as ChildProcessWithoutNullStreams
 }
 
 function copyMcpServers(servers: McpServer[]): McpServer[] {

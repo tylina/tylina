@@ -26,6 +26,10 @@ import type {
   ConfiguredAgentDefinition,
   ConfiguredAgentStore
 } from './configured-agents'
+import {
+  createAgentExecutableEnvironment,
+  resolveAgentExecutableSearchDirectories
+} from './agent-executable-discovery'
 
 export const BUNDLED_CODEX_AGENT_ID = 'bundled-codex'
 
@@ -72,13 +76,25 @@ const DETECTED_AGENT_DEFINITIONS: DetectedAgentDefinition[] = [
     id: 'github-copilot',
     name: 'GitHub Copilot',
     command: 'copilot',
-    args: ['--acp']
+    args: ['--acp', '--stdio']
   },
   {
     id: 'claude-agent',
-    name: 'Claude Agent',
+    name: 'Claude Code',
     command: 'claude-agent-acp',
     args: []
+  },
+  {
+    id: 'kimi',
+    name: 'Kimi Code',
+    command: 'kimi',
+    args: ['acp']
+  },
+  {
+    id: 'opencode',
+    name: 'OpenCode',
+    command: 'opencode',
+    args: ['acp']
   },
   {
     id: 'goose',
@@ -98,7 +114,9 @@ export function createWorkspaceAgentCatalogService({
   canExecute = createExecutableInspector(platform),
   runtimeFactory = createAcpRuntime,
   configuredAgentStore = EMPTY_CONFIGURED_AGENT_STORE,
-  testCwd = resourcesPath
+  testCwd = resourcesPath,
+  resolveExecutableDirectories = () =>
+    resolveAgentExecutableSearchDirectories({ env, platform })
 }: {
   isPackaged: boolean
   resourcesPath: string
@@ -112,21 +130,25 @@ export function createWorkspaceAgentCatalogService({
   ) => Promise<AcpRuntime>
   configuredAgentStore?: ConfiguredAgentStore
   testCwd?: string
+  resolveExecutableDirectories?: () => Promise<string[]>
 }): WorkspaceAgentCatalogService {
   const bundledEntrypoint = resolveCodexAcpEntrypoint({
     isPackaged,
     resourcesPath
   })
 
-  const resolveDetectedLaunches = async (): Promise<ResolvedAgentLaunch[]> => {
+  const resolveDetectedLaunches = async (
+    directories: string[],
+    launchEnv: NodeJS.ProcessEnv
+  ): Promise<ResolvedAgentLaunch[]> => {
     const launches = await Promise.all(
       DETECTED_AGENT_DEFINITIONS.map(async (definition) => {
         const resolvedExecutable = await resolveExecutableOnPath(
           definition.command,
-          { env, platform, canExecute }
+          { env, platform, canExecute, directories }
         )
         return resolvedExecutable
-          ? createDetectedLaunch(definition, resolvedExecutable, env)
+          ? createDetectedLaunch(definition, resolvedExecutable, launchEnv)
           : null
       })
     )
@@ -135,7 +157,10 @@ export function createWorkspaceAgentCatalogService({
     )
   }
 
-  const resolveConfiguredLaunches = async (): Promise<{
+  const resolveConfiguredLaunches = async (
+    directories: string[],
+    launchEnv: NodeJS.ProcessEnv
+  ): Promise<{
     definitions: ConfiguredAgentDefinition[]
     launches: ResolvedAgentLaunch[]
   }> => {
@@ -143,10 +168,15 @@ export function createWorkspaceAgentCatalogService({
     const launches = await Promise.all(definitions.map(async (definition) => {
       const executablePath = await resolveConfiguredExecutable(
         definition.command,
-        { env, platform, canExecute }
+        { env, platform, canExecute, directories }
       )
       return executablePath
-        ? createConfiguredLaunch(definition, executablePath, env, platform)
+        ? createConfiguredLaunch(
+            definition,
+            executablePath,
+            launchEnv,
+            platform
+          )
         : null
     }))
     return {
@@ -158,15 +188,21 @@ export function createWorkspaceAgentCatalogService({
   }
 
   const resolveLaunches = async (): Promise<ResolvedAgentLaunch[]> => {
+    const directories = await resolveExecutableDirectories()
+    const launchEnv = createAgentExecutableEnvironment({
+      env,
+      platform,
+      directories
+    })
     const [detected, configured] = await Promise.all([
-      resolveDetectedLaunches(),
-      resolveConfiguredLaunches()
+      resolveDetectedLaunches(directories, launchEnv),
+      resolveConfiguredLaunches(directories, launchEnv)
     ])
     return [
       createBundledCodexLaunch({
         executablePath,
         entrypoint: bundledEntrypoint,
-        env
+        env: launchEnv
       }),
       ...detected,
       ...configured.launches
@@ -183,7 +219,16 @@ export function createWorkspaceAgentCatalogService({
     },
 
     async listConfiguredAgents() {
-      const { definitions, launches } = await resolveConfiguredLaunches()
+      const directories = await resolveExecutableDirectories()
+      const launchEnv = createAgentExecutableEnvironment({
+        env,
+        platform,
+        directories
+      })
+      const { definitions, launches } = await resolveConfiguredLaunches(
+        directories,
+        launchEnv
+      )
       const availableIds = new Set(
         launches.map((launch) => launch.entry.id)
       )
@@ -195,9 +240,10 @@ export function createWorkspaceAgentCatalogService({
 
     async saveConfiguredAgent(input) {
       const definition = await configuredAgentStore.save(input)
+      const directories = await resolveExecutableDirectories()
       const executablePath = await resolveConfiguredExecutable(
         definition.command,
-        { env, platform, canExecute }
+        { env, platform, canExecute, directories }
       )
       return {
         ...copyConfiguredAgentDefinition(definition),
@@ -210,7 +256,16 @@ export function createWorkspaceAgentCatalogService({
     },
 
     async testAgentConnection({ agentId }) {
-      const { launches } = await resolveConfiguredLaunches()
+      const directories = await resolveExecutableDirectories()
+      const launchEnv = createAgentExecutableEnvironment({
+        env,
+        platform,
+        directories
+      })
+      const { launches } = await resolveConfiguredLaunches(
+        directories,
+        launchEnv
+      )
       const launch = launches.find(
         (candidate) => candidate.entry.id === agentId
       )
@@ -268,11 +323,13 @@ export async function resolveConfiguredExecutable(
   {
     env,
     platform,
-    canExecute
+    canExecute,
+    directories
   }: {
     env: NodeJS.ProcessEnv
     platform: NodeJS.Platform
     canExecute: (path: string) => Promise<boolean>
+    directories?: string[]
   }
 ): Promise<string | null> {
   const pathImplementation = platform === 'win32' ? win32 : posix
@@ -280,7 +337,12 @@ export async function resolveConfiguredExecutable(
     return await canExecute(command) ? command : null
   }
   if (pathImplementation.basename(command) !== command) return null
-  return resolveExecutableOnPath(command, { env, platform, canExecute })
+  return resolveExecutableOnPath(command, {
+    env,
+    platform,
+    canExecute,
+    directories
+  })
 }
 
 export function resolveCodexAcpEntrypoint({
@@ -309,21 +371,25 @@ export async function resolveExecutableOnPath(
   {
     env,
     platform,
-    canExecute
+    canExecute,
+    directories
   }: {
     env: NodeJS.ProcessEnv
     platform: NodeJS.Platform
     canExecute: (path: string) => Promise<boolean>
+    directories?: string[]
   }
 ): Promise<string | null> {
   const pathImplementation = platform === 'win32' ? win32 : posix
   if (!command || pathImplementation.basename(command) !== command) return null
   const pathValue = readEnvironmentValue(env, 'PATH')
-  if (!pathValue) return null
+  const searchDirectories = directories ?? (
+    pathValue ? pathValue.split(pathImplementation.delimiter) : []
+  )
   const extensions = platform === 'win32'
     ? createWindowsExecutableExtensions(command, env)
     : ['']
-  for (const rawDirectory of pathValue.split(pathImplementation.delimiter)) {
+  for (const rawDirectory of searchDirectories) {
     const directory = unwrapQuotedPath(rawDirectory)
     if (!directory) continue
     for (const extension of extensions) {

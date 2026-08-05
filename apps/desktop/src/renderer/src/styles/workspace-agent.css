@@ -198,8 +198,35 @@
 }
 
 .workspaceAgentError {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
   color: var(--tylina-danger, #b42318);
   background: color-mix(in srgb, var(--tylina-danger, #b42318) 8%, transparent);
+}
+
+.workspaceAgentError > button {
+  display: inline-flex;
+  min-height: 23px;
+  align-items: center;
+  gap: 4px;
+  margin: -3px -3px -3px 2px;
+  padding: 3px 6px;
+  border: 0;
+  border-radius: 6px;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.workspaceAgentError > button:hover {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.workspaceAgentError > button:focus-visible {
+  outline: 1px solid currentColor;
+  outline-offset: 1px;
 }
 
 .workspaceAgentDisconnected {

@@ -101,7 +101,7 @@ describe('workspace agent session switcher', () => {
     const root = createRoot(container)
     roots.push(root)
     const session = createWorkspaceAgentConversationState(
-      createDescriptor('agent-1'),
+      createDescriptor('agent-1', 'Kimi Code'),
       null,
       1
     )
@@ -147,6 +147,7 @@ describe('workspace agent session switcher', () => {
 
     expect(loadHistory).toHaveBeenCalledWith('agent-1')
     expect(container.querySelector('[role="dialog"]')).not.toBeNull()
+    expect(container.textContent).toContain('Previous conversations · Kimi Code')
     expect(container.textContent).toContain('Review the introduction')
 
     await act(async () => {
@@ -236,7 +237,7 @@ describe('workspace agent session switcher', () => {
     const root = createRoot(container)
     roots.push(root)
     const session = createWorkspaceAgentConversationState(
-      createDescriptor('agent-1'),
+      createDescriptor('agent-1', 'Kimi Code'),
       null,
       1
     )
@@ -276,7 +277,7 @@ describe('workspace agent session switcher', () => {
       '.workspaceAgentIdentity'
     )?.click())
 
-    expect(container.textContent).toContain('Recent conversations')
+    expect(container.textContent).toContain('Recent conversations · Kimi Code')
     expect(container.textContent).toContain('Recent 1')
     expect(container.textContent).toContain('Recent 3')
     expect(container.textContent).not.toContain('Recent 4')
@@ -295,15 +296,15 @@ describe('workspace agent session switcher', () => {
   })
 })
 
-function createDescriptor(id: string) {
+function createDescriptor(id: string, agentName = 'Codex') {
   return {
     id,
     agentSessionId: `acp-${id}`,
     agentId: 'bundled-codex',
-    title: 'Codex',
+    title: agentName,
     workspaceRootPath: '/workspace',
     cwd: '/workspace',
-    agentName: 'Codex',
+    agentName,
     protocolVersion: 1,
     status: 'ready' as const,
     disconnected: false,

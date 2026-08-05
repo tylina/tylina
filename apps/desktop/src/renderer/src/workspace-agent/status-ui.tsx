@@ -56,14 +56,24 @@ export function WorkspaceAgentAuthentication({
 }
 
 export function WorkspaceAgentError({
-  message
+  message,
+  retryLabel,
+  onRetry
 }: {
   message: string
+  retryLabel?: string
+  onRetry?(): void
 }): JSX.Element {
   return (
     <div className="workspaceAgentError" role="alert">
       <IconAlertCircle size={15} stroke={1.8} aria-hidden="true" />
       <span>{message}</span>
+      {onRetry ? (
+        <button type="button" data-agent-prompt-retry onClick={onRetry}>
+          <IconRefresh size={13} stroke={1.8} aria-hidden="true" />
+          <span>{retryLabel}</span>
+        </button>
+      ) : null}
     </div>
   )
 }

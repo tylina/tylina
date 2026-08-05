@@ -61,6 +61,7 @@ import type { ApplicationMenuApi } from './application-menu'
 import type { PresenterApi } from './presenter'
 import type { ContentImportApi } from './content-import'
 import type { HelpDocumentsApi } from './help-documents'
+import type { ApplicationUpdateApi } from './application-update'
 
 export const SLIDE_CONSTRUCTOR_DISCOVERY_TIMEOUT_MS = 5_000
 
@@ -414,6 +415,7 @@ export interface DocumentLinkTargetForHitRequest {
 
 export interface TylinaApi {
   platform: string
+  applicationUpdate: ApplicationUpdateApi
   applicationLifecycle: ApplicationLifecycleApi
   helpDocuments: HelpDocumentsApi
   applicationMenu: ApplicationMenuApi

@@ -67,10 +67,11 @@ describe('workspace Agent service completion verification', () => {
     await vi.waitFor(() => {
       expect(fixture.prompt).toHaveBeenCalledTimes(3)
       expect(readSessionState(fixture.owner)).toMatchObject({
-        status: 'error',
+        status: 'ready',
         error: expect.stringContaining(
           'no current successful tylina_validate_document result'
-        )
+        ),
+        promptRetryable: false
       })
     })
   })

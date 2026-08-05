@@ -223,6 +223,7 @@ export function WorkspaceAgentSessionSwitcher({
             <WorkspaceAgentSessionHistory
               history={sessionHistory}
               sourceSessionId={activeSession.descriptor.id}
+              agentName={activeSession.descriptor.agentName}
               isRestoring={isRestoring}
               onBack={() => setView('sessions')}
               onRefresh={() => onLoadSessionHistory(
@@ -335,7 +336,9 @@ export function WorkspaceAgentSessionSwitcher({
                 <>
                   {isLoadingRecent || recentSessions.length > 0 ? (
                     <section className="workspaceAgentRecentSessions">
-                      <strong>{t('agent.recentConversations')}</strong>
+                      <strong>{t('agent.recentConversationsFor', {
+                        agent: activeSession.descriptor.agentName
+                      })}</strong>
                       {isLoadingRecent ? (
                         <div
                           className="workspaceAgentRecentSessionsLoading"

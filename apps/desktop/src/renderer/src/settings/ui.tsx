@@ -74,12 +74,14 @@ export type AppSettingsUpdate =
   | { id: 'math-conversion'; value: MathConversionPreference }
 
 export function AppSettingsModal({
+  initialCategory = 'general',
   values,
   agentSettings,
   mcpSettings,
   onUpdate,
   onClose
 }: {
+  initialCategory?: SettingsCategoryId
   values: AppSettingsValues
   agentSettings?: AppAgentSettings
   mcpSettings?: AppMcpSettings
@@ -90,7 +92,7 @@ export function AppSettingsModal({
   const rootRef = useRef<HTMLDivElement>(null)
   const searchRef = useRef<HTMLInputElement>(null)
   const [activeCategory, setActiveCategory] =
-    useState<SettingsCategoryId>('general')
+    useState<SettingsCategoryId>(initialCategory)
   const [query, setQuery] = useState('')
   const [pendingId, setPendingId] = useState<AppSettingsUpdate['id'] | null>(null)
   const [error, setError] = useState<string | null>(null)

@@ -8,6 +8,15 @@ export type MathConversionPreference = MathConversionMode
 export type DocumentBlockControlMode = 'caret' | 'hover' | 'hover-delayed' | 'off'
 export type DocumentEnterBehavior = 'paragraph-break' | 'line-break'
 export type ExternalEditAnimationMode = 'adaptive' | 'nodes' | 'off'
+export type EditorSettingsSection =
+  | 'general'
+  | 'editing'
+  | 'preview'
+  | 'files'
+  | 'terminal'
+  | 'agent'
+  | 'integrations'
+  | 'advanced'
 
 export const DEFAULT_DOCUMENT_BLOCK_CONTROL_MODE: DocumentBlockControlMode = 'off'
 export const DEFAULT_DOCUMENT_ENTER_BEHAVIOR: DocumentEnterBehavior = 'paragraph-break'
@@ -36,8 +45,8 @@ export const EDITOR_SETTINGS_CHANNELS = {
 } as const
 
 export interface EditorSettingsApi {
-  showSettings(): Promise<void>
-  onShowSettings(handler: () => void): () => void
+  showSettings(section?: EditorSettingsSection): Promise<void>
+  onShowSettings(handler: (section: EditorSettingsSection) => void): () => void
   updateWhitespaceHintDisplay(display: WhitespaceHintDisplay): Promise<void>
   onWhitespaceHintDisplayChange(
     handler: (display: WhitespaceHintDisplay) => void
@@ -62,6 +71,16 @@ export interface EditorSettingsApi {
   onExternalEditAnimationModeChange(
     handler: (mode: ExternalEditAnimationMode) => void
   ): () => void
+}
+
+export function normalizeEditorSettingsSection(
+  value: unknown
+): EditorSettingsSection {
+  return value === 'editing' || value === 'preview' || value === 'files' ||
+    value === 'terminal' || value === 'agent' || value === 'integrations' ||
+    value === 'advanced'
+    ? value
+    : 'general'
 }
 
 export function normalizeColorThemePreference(

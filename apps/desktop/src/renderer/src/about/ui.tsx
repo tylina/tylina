@@ -4,13 +4,17 @@ import IconX from '@tabler/icons-react/dist/esm/icons/IconX.mjs'
 
 import appIconUrl from '../../../../resources/icons/app.svg?url'
 import { HELP_EXTERNAL_URLS } from '../../../shared/help-documents'
+import type { ApplicationUpdateApi } from '../../../shared/application-update'
 import { useI18n } from '../app/locale'
+import { AboutUpdateControl } from '../application-update/ui'
 
 export function AboutModal({
   version,
+  updateApi,
   onClose
 }: {
   version: string | null
+  updateApi?: ApplicationUpdateApi
   onClose: () => void
 }): JSX.Element | null {
   const { t } = useI18n()
@@ -49,6 +53,7 @@ export function AboutModal({
                 {t('help.feedback')}
               </a>
             </nav>
+            <AboutUpdateControl api={updateApi} />
           </div>
         </div>
       </section>

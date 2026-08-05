@@ -115,8 +115,10 @@ Terminal 继续负责 shell、CLI 和用户直接运行的 AI 工具。
 
 ### Agent 选择
 
-Tylina 可以提供一个默认 Agent，
-但新 session 始终可以选择其它可用 Agent。
+Tylina 可以提供 Agent 候选，
+但只有用户明确保存且当前仍可用的偏好才是默认 Agent。
+没有显式偏好时，打开 Agent 只显示选择与配置入口，不能自动启动 bundled 或首个候选。
+新 session 始终可以选择其它可用 Agent。
 
 候选可以来自：
 
@@ -130,6 +132,12 @@ Tylina 可以提供一个默认 Agent，
 发现 executable 不应自动执行；
 安装与升级应显示来源和版本；
 测试连接不应自动发送用户 prompt。
+
+新会话选择器同时显示内置、本机发现和用户配置的可用连接，
+并提供直接进入 Agent 与 AI 设置的管理入口和在线 ACP 配置指南。
+自动发现只覆盖 Tylina 明确支持的 ACP launch vector；
+任意本地或私有 Agent 必须由用户配置 executable 和独立参数，
+不能把 shell command 当作配置格式。
 
 ## 核心优先级
 
@@ -148,6 +156,11 @@ P0 的目标是让用户能够可靠地连接 Agent，
 - Tool calls、permission requests、plans、usage 和 diagnostics 的基础展示。
 - 当前 workspace、main file 与 active file 的明确上下文。
 - 会话记录和 UI 状态的可靠恢复。
+
+ACP v1 没有 retry 或 regenerate 方法。
+连接仍存活的单轮 prompt 失败后，Tylina 应恢复同一 session 的输入能力，
+并允许把最后一次失败请求作为新的 prompt 精确重发；
+进程退出或连接丢失才使用 reconnect，二者不能共用含糊的「重试」。
 
 ### Prompt 与附件
 
@@ -390,6 +403,10 @@ Touying 空白演示的当前 recipe 由真实 fixture 固定到 Typst 0.15 和
 
 会话菜单按当前 workspace 投影 live sessions，
 并支持最近会话、完整搜索、分页恢复和二次确认删除。
+历史资料库按当前 active Agent 的 ACP runtime 懒加载；
+标题明确显示来源 Agent，恢复请求也只能回到同一 runtime。
+切换 Agent 后再读取对应历史，不能为了打开菜单同时启动所有已安装 Agent，
+也不能把某个 Agent 不支持的历史能力伪装成 Tylina 自己的统一历史。
 同一 session、同一 cursor 的并发刷新复用一个 ACP 请求；
 不同 cursor 串行执行，完成或失败后必须允许再次刷新，不能把正常竞态暴露成 IPC 错误。
 资料库后续补重命名、置顶、归档和导出。
@@ -645,6 +662,8 @@ AI 能力至少保持以下责任分离：
 - Agent 与 Terminal 拥有独立生命周期。
 - Agent-specific compatibility 集中在 adapter boundary。
 - ACP v1 是当前稳定基线；其它版本只有在能力与兼容策略明确后采用。
+- PATH 发现、平台默认 executable 目录和进程环境由同一 platform boundary 产生；
+  Windows `.cmd` shim 通过 argv-safe process launcher 启动，不经过 shell command parsing。
 - 内置 stdio MCP 在 stdin EOF、SIGINT 或 SIGTERM 时必须关闭 server、
   tools 与 sidecar，不能依赖上游 Agent 主动清理。
 
