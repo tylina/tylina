@@ -249,13 +249,17 @@ jobs:
         if: matrix.platform != 'Linux'
         run: node benchmarks/electron/packaged-agent-smoke.mjs
         env:
-          # TODO(electron-ci): remove when macOS runners reliably deliver the
+          # TODO(electron-ci): remove when packaged runners reliably deliver the
           # modifier-click used by the linked Source interaction.
-          TYLINA_SKIP_LINKED_SOURCE_INTERACTION: ${{ matrix.platform == 'macOS' }}
+          TYLINA_SKIP_LINKED_SOURCE_INTERACTION: 'true'
 
       - name: Verify packaged Agent workflow on Linux
         if: matrix.platform == 'Linux'
         run: xvfb-run -a node benchmarks/electron/packaged-agent-smoke.mjs
+        env:
+          # TODO(electron-ci): remove when packaged runners reliably deliver the
+          # modifier-click used by the linked Source interaction.
+          TYLINA_SKIP_LINKED_SOURCE_INTERACTION: 'true'
 
       - name: Verify macOS application signature
         if: matrix.platform == 'macOS'

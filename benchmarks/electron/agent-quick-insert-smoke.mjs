@@ -802,10 +802,10 @@ try {
   })()`)
   assertLocatedAgentLink(locatedLink)
   if (skipLinkedSourceInteraction) {
-    // TODO(electron-ci): Re-enable after GitHub's macOS packaged runner
-    // reliably delivers primary-modifier pointer events to Electron.
+    // TODO(electron-ci): Re-enable after GitHub's packaged runners
+    // reliably deliver primary-modifier pointer events to Electron.
     console.warn(
-      'SKIP linked Source modifier-click: unstable on packaged macOS CI'
+      'SKIP linked Source modifier-click: unstable on packaged CI'
     )
   } else {
     await openAgentWorkspaceLinkInSource(client)
