@@ -39,5 +39,6 @@ Compose this Skill with Typst Authoring.
 - In `review-proof` mode, identify gaps and counterexamples separately from typesetting changes.
 - Preserve established notation. Distinguish inline and display math using actual Typst mode.
 - Follow the Typst Authoring math integrity gate. Preserve valid native math already established
-  by the workspace. Use MiTeX for LaTeX source, complex formulas, or uncertain native spelling;
-  verified native `$...$` is also valid. Never imitate math with raw, code, plain text, or Unicode.
+  by the workspace. Default new formulas to MiTeX. Use native `$...$` only when already fluent in
+  its exact Typst spelling and expecting the first authored expression to validate; a short or
+  simple formula is not sufficient. Never imitate math with raw, code, plain text, or Unicode.

@@ -293,6 +293,23 @@ with an exact insertion-point attachment and does not send it automatically:
 pnpm test:electron:agent-quick-insert
 ```
 
+Audit selected built-in Skills through production Electron, the release sidecar,
+the bundled authenticated Codex ACP, and real Tylina MCP tools:
+
+```sh
+pnpm test:electron:agent-skills-real -- --skills=quick-slides,write-cv
+```
+
+This audit deliberately fixes the profile to `GPT-5.6-Luna / Medium` and rejects
+Sol, so a frontier model cannot hide weak Skill discovery or workflow contracts.
+It verifies persisted Typst, real compilation, selected domain resources, template
+materialization, retained main-file switches, rendering receipts, permissions,
+and forbidden shell-compile or unsolicited-export paths. Each case writes its
+events, final source, response, screenshot, UI state, and Electron log to the
+printed temporary audit root. Omit `--skills` only for an intentional full 23-case
+run; it consumes authenticated model tokens, so ordinary iteration should rerun
+only affected Skill ids.
+
 Package the app for the current host and run the same Agent workflow through
 the packaged executable and bundled sidecar:
 

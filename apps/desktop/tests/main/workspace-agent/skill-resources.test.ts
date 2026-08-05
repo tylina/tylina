@@ -158,8 +158,9 @@ describe('workspace Agent bundled Skill resources', () => {
     expect(authoring).toContain(
       '#raw("Attention(Q,K,V) = softmax((QKᵀ)/√dₖ)V")'
     )
-    expect(authoring).toMatch(
-      /new native `\$\.\.\.\$` math is also valid when the author knows Typst math/u
+    expect(authoring).toContain('MiTeX is the default for newly authored formulas')
+    expect(authoring).toContain(
+      'A short or simple formula alone is not a reason to choose native math'
     )
     expect(authoring).toContain(
       'MiTeX backtick arguments are raw input to a real math renderer'
@@ -226,7 +227,8 @@ describe('workspace Agent bundled Skill resources', () => {
     expect(slides).toContain('_shared/packages/mitex/README.md')
     expect(slides).toContain('`#mi(`')
     expect(slides).toContain('`#mitex(`')
-    expect(slides).toContain('confidently authored and verified native `$...$`')
+    expect(slides).toContain('Default new formulas to raw')
+    expect(slides).toContain('short or simple is not')
     expect(slides).toContain('Quick mode is not an exception')
     expect(slides).toContain('`#raw(...)`')
 
@@ -235,7 +237,8 @@ describe('workspace Agent bundled Skill resources', () => {
       'utf8'
     )
     expect(quickMode).toContain('Quick compilation is never')
-    expect(quickMode).toContain('verified native `$...$` is also valid')
+    expect(quickMode).toMatch(/Default new\s+formulas to raw/u)
+    expect(quickMode).toMatch(/short or\s+simple is not sufficient/u)
     expect(quickMode).toContain('`#raw(...)`')
 
     const sharedStandards = await readFile(
@@ -244,7 +247,7 @@ describe('workspace Agent bundled Skill resources', () => {
     )
     expect(sharedStandards).toContain('#raw("QKᵀ/√dₖ")')
     expect(sharedStandards).toContain(
-      'Author knows Typst native math and can verify notation plus rendering'
+      'Already fluent in exact Typst spelling; first draft expected to validate'
     )
     expect(sharedStandards).not.toContain('NO Unicode math characters')
   })

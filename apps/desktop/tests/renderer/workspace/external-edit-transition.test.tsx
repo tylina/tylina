@@ -91,6 +91,32 @@ describe('external edit transition controller', () => {
     expect(provider.renderedSelectionBoxesForSourceRange).toHaveBeenCalled()
   })
 
+  test('finishes immediately before an explicit workspace navigation', async () => {
+    const beforeSource = '= Title\n\nOld.\n'
+    const afterSource = '= Title\n\nNew.\n'
+    const harness = renderHarness({
+      root,
+      initialState: createRenderedState(beforeSource),
+      provider: createProvider(),
+      mode: 'nodes'
+    })
+
+    await act(async () => {
+      harness.controller().applyExternalRefresh(
+        harness.state(),
+        createRefreshedState(harness.state(), afterSource)
+      )
+      await flushMicrotasks()
+    })
+    expect(harness.state().externalEditTransition).not.toBeNull()
+
+    act(() => harness.controller().finish())
+
+    expect(harness.state().externalEditTransition).toBeNull()
+    expect(harness.state().workspace.files[filePath]?.contents).toBe(afterSource)
+    expect(harness.controller().focusBoxes).toEqual([])
+  })
+
   test('keeps the presented focus box until the next frame mapping is ready', async () => {
     const provider = createProvider()
     const nextBoxes = deferred<Awaited<

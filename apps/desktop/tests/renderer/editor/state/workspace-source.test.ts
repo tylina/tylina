@@ -312,6 +312,31 @@ describe('desktop editor workspace source state', () => {
     expect(switchedFromSplit.activeEditingSurface).toBe('source')
   })
 
+  test('switches main after clearing a navigation anchor', () => {
+    const mainSource = '= Main\n'
+    const chapterPath = '/untitled/chapter.typ'
+    const chapterSource = '= Chapter\n'
+    const state = withWorkspaceFile(
+      createInitialEditorState(mainSource),
+      chapterPath,
+      chapterSource
+    )
+    const selectedSourceRange = createSourceRangeForOffsets(state, 0)
+    const anchored = {
+      ...state,
+      documentAnchor: {
+        kind: 'document-anchor-preview' as const,
+        selectedSourceRange,
+        anchorSource: `${mainSource}\u00A0`
+      }
+    }
+
+    const switched = switchEditorWorkspaceMainFile(anchored, chapterPath)
+
+    expect(switched.workspace.mainFilePath).toBe(chapterPath)
+    expect(switched.documentAnchor).toBeNull()
+  })
+
   test('does not switch the workspace main file to missing or non-Typst entries', () => {
     const state = withWorkspaceFile(
       createInitialEditorState('= Main\n'),

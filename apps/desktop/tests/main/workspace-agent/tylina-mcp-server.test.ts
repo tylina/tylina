@@ -600,6 +600,13 @@ describe('Tylina MCP server', () => {
         }
       })
       expect(tools.renderPage).toHaveBeenCalledWith({ page: 1, ppi: 144 })
+      await expect(client.callTool({
+        name: 'tylina_render_page',
+        arguments: { page: 1, ppi: 24 }
+      })).resolves.toMatchObject({
+        structuredContent: { valid: true }
+      })
+      expect(tools.renderPage).toHaveBeenLastCalledWith({ page: 1, ppi: 24 })
     } finally {
       await client.close()
       await server.close()

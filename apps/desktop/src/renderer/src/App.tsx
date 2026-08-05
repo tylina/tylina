@@ -191,7 +191,8 @@ export function App({ initialEditorState, editorSourceRuntime }: { initialEditor
     isWorkspaceSidebarCollapsed,
     onLoadSidebarCollapsed: setWorkspaceSidebarCollapsed,
     hasDocumentIntelligence: Boolean(documentIntelligence),
-    applyExternalEditorRefresh: externalEditTransition.applyExternalRefresh
+    applyExternalEditorRefresh: externalEditTransition.applyExternalRefresh,
+    finishExternalEditTransition: externalEditTransition.finish
   })
   useApplicationLifecycle({
     api: applicationLifecycle,

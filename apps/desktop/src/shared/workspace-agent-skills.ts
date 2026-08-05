@@ -222,9 +222,11 @@ export function createWorkspaceAgentSkillInstruction(
   const domainResourceInstruction = entrypoint.skill === 'typst-authoring'
     ? 'The typst-authoring core is already present in the Tylina MCP session instructions.'
     : [
-        `If ${entrypoint.skill} has not been loaded in this ACP session,`,
-        'read it once with `tylina_read_skill_resource` using',
-        `path \`${entrypoint.skill}/SKILL.md\`; reuse that session context on later turns.`
+        `Read the exact bundled ${entrypoint.skill} resource now with`,
+        '`tylina_read_skill_resource` using',
+        `path \`${entrypoint.skill}/SKILL.md\`, unless that exact resource was already read`,
+        'in this ACP session. Do not substitute a similarly named host or global Skill;',
+        'reuse the bundled resource on later turns.'
       ].join(' ')
   return [
     `Tylina built-in Skill explicitly selected by the user: ${invocation.id}.`,

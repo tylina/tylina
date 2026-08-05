@@ -69,8 +69,9 @@ and resolve paths relative to the importing source or the API's documented root 
 ## Math
 
 Do not paste LaTeX commands such as `\frac`, `\sum`, or `\mathbb` into Typst-native `$...$`
-math. Preserve a working document's established convention. For LaTeX source, complex formulas,
-or uncertain native spelling, use the pinned MiTeX recipe:
+math. Preserve verified native math already in a working document. Default new formulas to the
+pinned MiTeX recipe. Use native math only when already fluent in every exact Typst spelling and
+expecting the first authored expression to validate; short or simple is not sufficient:
 
 ```typst
 #import "@preview/mitex:0.2.7": *
@@ -87,9 +88,8 @@ inside code mode call `mi(...)` or `mitex(...)` without `#`. Read
 `_shared/packages/mitex/README.md` and `_shared/packages/mitex/demo.typ` before adding the import.
 
 Never imitate a formula with ordinary text, a quoted string, `#raw(...)`, code styling, or Unicode
-superscript/subscript/operator lookalikes outside actual math content. Native `$...$` is valid when
-it is established or the author knows Typst math well enough to verify the notation and rendering.
-A native display equation has spaces inside its delimiters, such as `$ x^2 + y^2 $`. Compilation
+superscript/subscript/operator lookalikes outside actual math content. A native display equation
+has spaces inside its delimiters, such as `$ x^2 + y^2 $`. Compilation
 does not establish mathematical correctness; compare the formula with the source and inspect it.
 
 ## Tables

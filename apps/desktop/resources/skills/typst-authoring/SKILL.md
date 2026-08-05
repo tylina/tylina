@@ -15,7 +15,8 @@ SVG, DOM, Monaco, overlays, lenses, and rendered pages are views or editing surf
 2. Preserve unrelated source, labels, references, package versions, whitespace, and established
    style. Make the smallest reviewable change.
 3. Never guess a Typst or package API. Reuse a compiled workspace pattern or read one narrow,
-   version-matched reference.
+   version-matched reference. Restrict local discovery to the current workspace, packaged Skills
+   root, and the exact imported package version; never recursively search a home or temp tree.
 4. Respect markup, math, and code modes. If an API accepts `content`, prefer `[content]`; use
    strings only where the real signature requires `str`. Prefer semantic Typst structure over
    visual imitation.
@@ -25,6 +26,8 @@ SVG, DOM, Monaco, overlays, lenses, and rendered pages are views or editing surf
    preserve Chinese IME text.
 7. After changing source, require a successful validation receipt from
    `tylina_validate_document`. A last-successful preview does not make a failed edit valid.
+   Do not substitute a shell `typst compile`: it bypasses Tylina's current-main, verifier, and
+   preview state while duplicating work.
 8. For layout changes, use `tylina_render_summary`, then inspect only affected pages with
    `tylina_render_page`; use an overview only to locate them. Check overflow, clipping,
    collisions, contrast, missing content, and pagination.
@@ -38,7 +41,7 @@ SVG, DOM, Monaco, overlays, lenses, and rendered pages are views or editing surf
 3. Identify the exact target, selected mode, syntax mode, and existing local convention.
 4. Read only the focused resource needed for an uncertain syntax, package, template, or workflow.
 5. Edit the smallest authorized range through ordinary workspace files.
-6. Validate; fix structured diagnostics at their real source ranges.
+6. Validate through Tylina; fix structured diagnostics at their real source ranges.
 7. Render affected pages for visual work, then export only when requested. Report any verification
    that could not be completed.
 
@@ -51,8 +54,8 @@ An empty current main does not prove that the workspace is empty. Classify befor
 - **Selected scaffold**: stored materialization provenance or a coherent template-owned entrypoint
   and file set establishes that its files exist. An explicit user choice identifies which template
   to apply, but does not prove materialization. Never infer a scaffold from a filename alone.
-  Preserve its contract, author the intended entrypoint, switch with `tylina_set_main_file`, and
-  validate the newly current main.
+  Preserve its contract, author the intended entrypoint, switch with
+  `tylina_set_main_file({file: "relative/path.typ"})`, and validate the newly current main.
 - **Populated document**: classify the request as in-place continuation, explicit overwrite,
   distinct new artifact, or multi-file work. Preserve by default. Ask one concise question only
   when continuation versus overwrite is genuinely ambiguous and materially changes the result.
@@ -62,7 +65,8 @@ Apply these target rules:
 1. A selection, insertion point, or explicit current-document edit stays at that target.
 2. Replace current authored source only when overwrite is explicit.
 3. A distinct new artifact beside a populated document uses a conflict-free `.typ` file. Keep
-   the previous file, switch through `tylina_set_main_file`, then validate the new current main.
+   the previous file, switch through `tylina_set_main_file({file: "relative/path.typ"})`, then
+   validate the new current main.
 4. A selected scaffold keeps its examples and assets; author its intended main or a conflict-free
    equivalent rather than replacing the scaffold blindly.
 5. Use multiple files only when the requested structure benefits; keep one validated entrypoint.
@@ -90,10 +94,12 @@ when a boundary is needed, and `[...]` to return content from code. Read
 
 ## Math Integrity Gate
 
-Every formula must use real math content. Prefer MiTeX for LaTeX source, complex formulas, or when
-Typst-native spelling is uncertain. Preserve verified native math already established by the
-document; new native `$...$` math is also valid when the author knows Typst math well enough to
-check its notation and rendered result. Never put LaTeX commands inside native `$...$` math.
+Every formula must use real math content. MiTeX is the default for newly authored formulas. Use
+native `$...$` only when already fluent in Typst math, certain of every native spelling before
+editing, and expecting the first authored expression to validate; then inspect its notation and
+rendered result. A short or simple formula alone is not a reason to choose native math. Preserve
+verified native math already established by the document. If confidence is lower, use MiTeX from
+the start instead of probing native syntax. Never put LaTeX commands inside native `$...$` math.
 
 Never represent an equation with ordinary text, a quoted string, `#raw(...)`, code styling, or
 Unicode math lookalikes outside real math content. For example:

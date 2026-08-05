@@ -65,8 +65,12 @@ export function openWorkspaceSourceFile({
   const currentState = editorStateRef.current
   if (currentState.workspace.files[filePath]) {
     if (editorFileTarget === 'main') {
+      if (currentState.workspace.mainFilePath === filePath) {
+        return Promise.resolve(true)
+      }
       const nextState = switchEditorWorkspaceMainFile(currentState, filePath)
-      if (nextState !== currentState) replaceEditorState(nextState)
+      if (nextState === currentState) return Promise.resolve(false)
+      replaceEditorState(nextState)
       return Promise.resolve(true)
     }
     setEditorState((state) => openEditorSourceFile(state, filePath))
@@ -174,6 +178,10 @@ async function readAndOpenEditorWorkspaceFile({
     const nextState = editorFileTarget === 'main'
       ? switchEditorWorkspaceMainFile(materializedState, filePath)
       : openEditorSourceFile(materializedState, filePath)
+    if (
+      editorFileTarget === 'main' &&
+      nextState.workspace.mainFilePath !== filePath
+    ) return false
     addMaterializedFileToDiskBaseline(diskWorkspaceRef, rootPath, file)
     replaceEditorState(nextState)
     return true

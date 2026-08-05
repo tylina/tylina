@@ -78,7 +78,8 @@ export function useWorkspaceSession({
   isWorkspaceSidebarCollapsed,
   onLoadSidebarCollapsed,
   hasDocumentIntelligence,
-  applyExternalEditorRefresh
+  applyExternalEditorRefresh,
+  finishExternalEditTransition
 }: {
   workspacePersistence: WorkspacePersistenceApi | undefined
   editorState: EditorState
@@ -93,6 +94,7 @@ export function useWorkspaceSession({
     refreshedState: EditorState,
     changedPaths: readonly string[] | null
   ) => void
+  finishExternalEditTransition?(): void
 }): WorkspaceSessionController {
   const [workspaceWriteQueue] = useState(createWorkspaceWriteQueue)
   const [workspaceRecentEntries, setWorkspaceRecentEntries] = useState<
@@ -608,6 +610,7 @@ export function useWorkspaceSession({
   }
 
   function handleSwitchWorkspaceMainFile(filePath: string): Promise<boolean> {
+    finishExternalEditTransition?.()
     return openWorkspaceSourceFile({
       filePath,
       editorFileTarget: 'main',

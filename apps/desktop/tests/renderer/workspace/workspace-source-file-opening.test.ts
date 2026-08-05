@@ -106,4 +106,44 @@ describe('workspace source file opening', () => {
       })
     }))
   })
+
+  test('reports a blocked main-file switch instead of claiming success', async () => {
+    const rootPath = '/workspace'
+    const mainFilePath = `${rootPath}/main.typ`
+    const filePath = `${rootPath}/slides.typ`
+    const editorState = {
+      ...createInitialEditorStateFromWorkspace(createWorkspaceState({
+        rootPath,
+        mainFilePath,
+        files: {
+          [mainFilePath]: '= Main\n',
+          [filePath]: '= Slides\n'
+        }
+      })),
+      sourceComposition: {
+        kind: 'source-composition-preview' as const,
+        filePath: mainFilePath,
+        startModelVersion: 1,
+        currentModelVersion: 2,
+        draftSource: '= Main候选\n',
+        originalDocumentAnchor: null
+      }
+    }
+    const replaceEditorState = vi.fn()
+
+    await expect(openWorkspaceSourceFile({
+      filePath,
+      editorFileTarget: 'main',
+      workspacePersistence: undefined,
+      browsingWorkspaceRef: { current: null },
+      setBrowsingWorkspace: vi.fn(),
+      editorStateRef: { current: editorState },
+      setEditorState: vi.fn(),
+      replaceEditorState,
+      diskWorkspaceRef: { current: null },
+      requestGenerationRef: { current: 0 }
+    })).resolves.toBe(false)
+
+    expect(replaceEditorState).not.toHaveBeenCalled()
+  })
 })

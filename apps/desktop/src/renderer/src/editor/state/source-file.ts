@@ -11,7 +11,7 @@ export function switchEditorWorkspaceMainFile(
     return state
   }
 
-  if (hasTransientPreview(state)) {
+  if (hasBlockingMainFileSwitchPreview(state)) {
     return state
   }
 
@@ -32,8 +32,22 @@ export function switchEditorWorkspaceMainFile(
     documentSelectionFocusOffset: null,
     selectedRenderedPositions: [],
     selectedRenderedSelectionBoxes: [],
+    documentAnchor: null,
+    documentAnchorPageCountRecovery: null,
+    externalEditTransition: null,
     activeSourceFilePath: filePath
   }
+}
+
+function hasBlockingMainFileSwitchPreview(state: EditorState): boolean {
+  return Boolean(
+    state.sourceLensPreview ||
+    state.preamblePreview ||
+    state.sourceComposition ||
+    state.documentNodeDragPreview ||
+    state.documentComposition ||
+    state.documentInlineMarkupProjection
+  )
 }
 
 export function openEditorSourceFile(state: EditorState, filePath: string): EditorState {

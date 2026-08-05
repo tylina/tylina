@@ -107,10 +107,11 @@ use typst::{
 };
 use typst_svg::SvgOptions;
 
-const MIN_PNG_PPI: f64 = 36.0;
+const MIN_PNG_PAGE_PPI: f64 = 12.0;
 const MAX_PNG_PPI: f64 = 288.0;
 const MAX_PNG_BYTES: usize = 16 * 1024 * 1024;
 const MAX_PNG_OVERVIEW_PAGES: usize = 8;
+const MIN_PNG_OVERVIEW_PPI: f64 = 36.0;
 const MAX_PNG_OVERVIEW_PPI: f64 = 72.0;
 const MAX_PNG_OVERVIEW_PIXELS: u64 = 4_500_000;
 const MAX_PNG_OVERVIEW_BASE64_BYTES: usize = 16 * 1024 * 1024;
@@ -176,9 +177,9 @@ impl CompiledMappingSnapshot {
         page_index: usize,
         ppi: f64,
     ) -> Result<RenderedPngPage, SourceMappingError> {
-        if !ppi.is_finite() || !(MIN_PNG_PPI..=MAX_PNG_PPI).contains(&ppi) {
+        if !ppi.is_finite() || !(MIN_PNG_PAGE_PPI..=MAX_PNG_PPI).contains(&ppi) {
             return Err(SourceMappingError::new(format!(
-                "PNG render PPI must be between {MIN_PNG_PPI:.0} and {MAX_PNG_PPI:.0}"
+                "PNG render PPI must be between {MIN_PNG_PAGE_PPI:.0} and {MAX_PNG_PPI:.0}"
             )));
         }
 
@@ -238,9 +239,9 @@ impl CompiledMappingSnapshot {
                 "PNG overview page count must be between 1 and {MAX_PNG_OVERVIEW_PAGES}"
             )));
         }
-        if !ppi.is_finite() || !(MIN_PNG_PPI..=MAX_PNG_OVERVIEW_PPI).contains(&ppi) {
+        if !ppi.is_finite() || !(MIN_PNG_OVERVIEW_PPI..=MAX_PNG_OVERVIEW_PPI).contains(&ppi) {
             return Err(SourceMappingError::new(format!(
-                "PNG overview PPI must be between {MIN_PNG_PPI:.0} and {MAX_PNG_OVERVIEW_PPI:.0}"
+                "PNG overview PPI must be between {MIN_PNG_OVERVIEW_PPI:.0} and {MAX_PNG_OVERVIEW_PPI:.0}"
             )));
         }
         let doc = self.paged_document()?;

@@ -63,7 +63,7 @@ export const DEFAULT_MCP_SEMANTIC_TARGET_KINDS = [
   'error'
 ] as const satisfies readonly DocumentNodeKind[]
 export const DEFAULT_MCP_PAGE_PPI = 144
-export const MIN_MCP_PAGE_PPI = 36
+export const MIN_MCP_PAGE_PPI = 12
 export const MAX_MCP_PAGE_PPI = 288
 export const DEFAULT_MCP_OVERVIEW_PAGE_COUNT = 6
 export const MAX_MCP_OVERVIEW_PAGE_COUNT = 8

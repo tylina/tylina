@@ -16,23 +16,34 @@ Compose this Skill with Typst Authoring. A poster is one physical document page,
 
 1. Confirm the audience, viewing distance, physical size, orientation, required evidence, assets,
    citations, logos, and delivery formats. Preserve all claims, numbers, authors, and affiliations.
-2. Read
-   `typst-slides/references/seaslides/references/scenarios/poster.md` for the detailed workflow.
-   Resolve its `templates/scenarios/poster` paths as `_shared/scenarios/poster`.
-3. Read `_shared/scenarios/poster/index.json`. Choose an entry whose declared paper and orientation
-   match the brief, then list category `poster` and inspect the exact
-   `tylina:scenario/poster/...` template spec.
-4. Materialize it with `tylina_materialize_template` and author from the returned entrypoint.
-   Preserve the reviewed package API and useful design language instead of rebuilding it locally.
+2. If the user named a reviewed entry, query that entry directly once with
+   `tylina_list_templates({query: "<entry id>", limit: 5})`. Otherwise read
+   `_shared/scenarios/poster/index.json`, choose one entry whose declared paper and orientation
+   match the brief, then make the same single bounded query. Inspect the exact returned
+   `tylina:scenario/poster/...` spec; do not list the whole category before or afterward.
+3. For an evidence-heavy research poster, imported assets, variants, or another genuinely complex
+   composition, also read
+   `typst-slides/references/seaslides/references/scenarios/poster.md`; resolve its
+   `templates/scenarios/poster` paths as `_shared/scenarios/poster`. A straightforward one-page
+   poster does not need that extended reference.
+4. Materialize it with `tylina_materialize_template`, author the returned entrypoint, and select
+   that relative entrypoint with `tylina_set_main_file`. Preserve the reviewed package API and
+   useful design language instead of rebuilding it locally.
 5. Build one clear result or question at thumbnail scale, readable evidence at viewing distance,
    and an intentional lower edge. Do not fill space with unsupported content or global shrinking.
 6. Validate exactly one physical page. Render and inspect full size plus a thumbnail; verify paper
-   dimensions, overflow, typography, charts, captions, citations, asset provenance, and exports.
+   dimensions from the render summary, plus overflow, typography, charts, captions, citations,
+   and asset provenance. Creating a poster means an editable Typst document, not an implicit
+   exported artifact; call an export tool only when the user explicitly requests an export.
+   Template README compile commands document upstream development only; do not run them. Use
+   Tylina validation and rendering so the current main and visible preview are verified together.
+   For one final page revision, request one render summary and render that page once at review
+   size and once at thumbnail size. Re-render only after the source changes; do not repeat an
+   unchanged template query, validation, page, and PPI combination.
 
 For an optional upstream helper, resolve the upstream reference's scripts directory to
 `<skillsRoot>/typst-slides/scripts`, read `typst-slides/scripts/TYLINA.md`, and keep all work
-inside the current workspace. Prefer Tylina MCP validation, rendering, main-file selection,
-and export.
+inside the current workspace. Prefer Tylina MCP validation, rendering, and main-file selection.
 
 ## Non-negotiables
 

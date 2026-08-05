@@ -1050,9 +1050,9 @@ When slides overflow, use this priority cascade:
 
 #### LaTeX Math via MiTeX Package (default)
 
-Prefer MiTeX for LaTeX source, complex formulas, or uncertain Typst-native spelling. Preserve an
-existing document's verified native math; new native `$...$` is also valid when the author knows
-Typst math well enough to verify both notation and rendering. Speed is not an excuse for fake math.
+Default new formulas to MiTeX. Preserve an existing document's verified native math. Use new native
+`$...$` only when already fluent in every exact Typst spelling and expecting the first authored
+expression to validate; short or simple is not sufficient. Speed is not an excuse for fake math.
 
 Never imitate an equation with ordinary text, a quoted string, `#raw(...)`, code styling, or
 Unicode superscript, subscript, Greek, and operator lookalikes outside actual math content.
@@ -1087,7 +1087,7 @@ Write inline equations like #mi(`x^2 + y^2 = z^2`).
 |----------|---------------|
 | New formula or uncertain native spelling | **MiTeX package** |
 | Existing document consistently uses verified Typst-native math | Preserve native math |
-| Author knows Typst native math and can verify notation plus rendering | Typst native math |
+| Already fluent in exact Typst spelling; first draft expected to validate | Typst native math, then inspect |
 | Converting LaTeX source with formulas | MiTeX package (no rewriting needed) |
 | PDF source processed by MinerU (contains `$...$` LaTeX) | MiTeX package — MinerU outputs LaTeX math notation |
 

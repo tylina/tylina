@@ -72,6 +72,7 @@ export interface ExternalEditTransitionController {
   focusBoxes: RenderedSelectionBox[]
   focusPageIndex: number | null
   revealKey: string | null
+  finish(): void
   applyExternalRefresh(
     currentState: EditorState,
     refreshedState: EditorState,
@@ -492,6 +493,7 @@ export function useExternalEditTransition({
     focusBoxes: presentedFeedback.boxes,
     focusPageIndex: resolveExternalEditFocusPageIndex(presentedFeedback.boxes),
     revealKey: presentedFeedback.revealKey,
+    finish: () => finishTransition(),
     applyExternalRefresh,
     handleCompileSettled
   }

@@ -209,6 +209,8 @@ Overview 在同一次 sidecar query 和 compiled snapshot 中渲染连续页面�
 单次最多 8 页、36–72 PPI、总计 450 万像素和 16 MiB base64，
 并返回总页数、实际页码、下一起始页和逐页图像 hash。
 超预算必须失败，不能降采样后伪称请求值，也不能混用不同磁盘 revision 的页面。
+单页 inspection 接受 12–288 PPI，并返回 point/pixel 尺寸与 source/image hash；
+低 PPI 用于固定画布的真实 feed 或 thumbnail 检查，不能伪报目标像素尺寸。
 每次文档 tool call 都重新读取当前磁盘 main file，
 并通过现有 document-intelligence provider 调用 sidecar。
 内置 MCP 不返回 SVG bytes，也不持有 canonical source。

@@ -126,6 +126,7 @@ describe('workspace Agent built-in Skills', () => {
     })
     expect(slides).toContain('Apply mode complex')
     expect(slides).toContain('typst-slides/SKILL.md')
+    expect(slides).toContain('Do not substitute a similarly named host or global Skill')
     expect(slides).toContain('does not prove that the workspace is empty')
     expect(getWorkspaceAgentSkillResourceIds('complex-slides')).toEqual([
       'typst-authoring',

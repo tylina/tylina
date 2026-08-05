@@ -360,7 +360,9 @@ export function createTylinaMcpServer({
   ))
   server.registerTool(TYLINA_MCP_TOOLS.renderPage, {
     description:
-      'Render one page of the current main Typst document as a PNG at an exact PPI.',
+      'Render one page of the current main Typst document as an inspectable PNG at an exact PPI. ' +
+      'The response already contains the image; inspect it before another render, and call again ' +
+      'only after source or PPI changes.',
     inputSchema: z.object({
       page: z.number().int().min(1).describe('One-based page number.'),
       ppi: z.number()

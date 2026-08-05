@@ -227,10 +227,10 @@ Format specifiers: `{1}` (Arabic), `{1:A}` (uppercase letter), `{1:a}` (lowercas
 
 ### LaTeX Math via MiTeX Package (default)
 
-Prefer MiTeX for LaTeX source, complex formulas, or uncertain Typst-native spelling. Preserve
-existing verified native math; new native `$...$` is also valid when the author knows Typst math
-well enough to verify its notation and rendering. Never imitate an equation with ordinary text,
-a quoted string, `#raw(...)`, code styling, or Unicode lookalikes outside actual math content.
+Default new formulas to MiTeX. Preserve existing verified native math. Use new native `$...$` only
+when already fluent in every exact Typst spelling and expecting the first authored expression to
+validate; short or simple is not sufficient. Never imitate an equation with ordinary text, a
+quoted string, `#raw(...)`, code styling, or Unicode lookalikes outside actual math content.
 
 ```typst
 #import "@preview/mitex:0.2.7": *
@@ -300,7 +300,7 @@ Common Typst math vs LaTeX comparison:
 |----------|---------------|
 | New formula or uncertain native spelling | **MiTeX package** |
 | Existing document consistently uses verified Typst-native math | Preserve native math |
-| Author knows Typst native math and can verify notation plus rendering | Typst native math |
+| Already fluent in exact Typst spelling; first draft expected to validate | Typst native math, then inspect |
 | Converting LaTeX source with formulas | MiTeX package (no rewriting needed) |
 | PDF source processed by MinerU (contains `$...$` LaTeX) | MiTeX package — MinerU outputs LaTeX math notation |
 | Math-heavy academic deck (50+ equations) | MiTeX (reliable; avoids Typst math syntax errors) |

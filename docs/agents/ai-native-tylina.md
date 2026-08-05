@@ -256,9 +256,10 @@ Skills 内容遵守以下边界：
 - 精简的目标是消除重复，不是删除高频正确性边界。
   mutation gate、markup/code/content mode、数学完整性与真实 validation 必须留在 core；
   对反复出现且会生成无效源码的错误，保留最小正反例并用测试防止回退。
-- LaTeX 来源、复杂公式或不确定 Typst native math 写法时，默认使用 MiTeX raw content：
-  行内 ``#mi(`...`)``，行间 ``#mitex(`...`)``；已有文档的已验证 native math 可以保留，
-  Agent 足够熟悉原生语法且能核对语义与渲染时，也可以新写真实的 `$...$` 数学内容。
+- 新写公式默认使用 MiTeX raw content：行内 ``#mi(`...`)``，行间 ``#mitex(`...`)``；
+  已有文档的已验证 native math 可以保留。只有 Agent 已熟练掌握每个 token 的 Typst 原生写法，
+  并在写入前确信首稿即可通过验证时，才可以新写 `$...$`；公式短或简单本身不是理由。
+  信心不足时必须从一开始使用 MiTeX，不能先试错 native syntax 再回退。
   禁止用普通文本、字符串、`#raw(...)`、代码样式或 Unicode 上下标与运算符伪装公式；
   MiTeX 的 backtick 参数是数学渲染输入，不等于可见 raw text。
   编译成功只证明语法可接受，公式仍须与来源核对并检查渲染结果。
@@ -554,7 +555,7 @@ Tylina MCP 的第一阶段提供：
   摘要只序列化 compiled snapshot 的页号与 point 尺寸，不生成或跨 IPC 传输 SVG。
 - 按一基起始页返回最多连续 8 页的 36–72 PPI PNG overview，
   同时返回总页数、实际页码、下一起始页和逐页图像哈希。
-- 按一基页号与 36–288 PPI 返回单页 PNG，
+- 按一基页号与 12–288 PPI 返回单页 PNG，
   同时返回 main file、页面 point/pixel 尺寸、main file SHA-256 与图像 SHA-256。
 
 Inspection 能力只读最新的持久化文件，并在每次调用开始时查询 live current main；
@@ -713,6 +714,10 @@ Agent 能力至少同时考虑 macOS、Windows 和 Linux。
 ## 验证原则
 
 - 协议能力使用真实 Agent 验证，不能只依赖 mock。
+- 内置 Skill 验收使用 production Electron、release sidecar、真实 Tylina MCP 与认证后的 Codex；
+  基准固定为 `GPT-5.6-Luna / Medium`，不能用 Sol 掩盖资源发现、工具闭环或提示约束问题。
+- 完整 Skill 矩阵会消耗真实模型 token，只能显式运行；普通迭代重跑受影响的 Skill id，
+  并保存事件、最终源码、UI 状态、截图、响应和 Electron 日志作为证据。
 - Prompt 附件需要覆盖 workspace drag、selection、stale、missing 和 unsupported states。
 - Agent、Terminal、Settings 和 Selection AI 需要真实 Electron 窗口检查。
 - 文件修改需要覆盖外部写入、替换、删除、恢复、History 和 Visual Diff。

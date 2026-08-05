@@ -9,6 +9,8 @@
   principle-label: [EDITING PRINCIPLE / 01],
   principle: [不是把原稿塞进小屏，#linebreak()而是重写阅读路径。],
   statement: [封面只负责制造一个清晰的阅读入口。],
+  rail-label: [FIELD GUIDE],
+  rail-count: [04 MOVES],
   moves: (
     ([01], [结论], [先说这页为什么值得停留。]),
     ([02], [证据], [只留下支撑判断的材料。]),
@@ -17,4 +19,5 @@
   ),
   footer-left: [EDITORIAL GRID · SOCIAL EDITION],
   footer-right: [CLAIM → PROOF → ACTION],
+  quote: [“Small screens reward clear sequence.”],
 )

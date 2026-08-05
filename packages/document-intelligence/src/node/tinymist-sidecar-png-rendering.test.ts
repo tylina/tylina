@@ -41,6 +41,19 @@ describe('Tinymist sidecar PNG rendering', () => {
       })
       expect(Buffer.from(page.pngBase64, 'base64').subarray(0, 8)).toEqual(pngSignature)
 
+      const thumbnail = await client.renderPngPage({
+        workspace,
+        pageIndex: 0,
+        ppi: 24
+      })
+      expect(thumbnail).toMatchObject({
+        pageIndex: 0,
+        pageSize: { width: 144, height: 72 },
+        pixelWidth: 48,
+        pixelHeight: 24,
+        ppi: 24
+      })
+
       const overview = await client.renderPngOverview({
         workspace,
         startPageIndex: 0,
@@ -89,7 +102,12 @@ describe('Tinymist sidecar PNG rendering', () => {
         workspace,
         pageIndex: 0,
         ppi: 600
-      })).rejects.toThrow('PPI must be between 36 and 288')
+      })).rejects.toThrow('PPI must be between 12 and 288')
+      await expect(client.renderPngPage({
+        workspace,
+        pageIndex: 0,
+        ppi: 11
+      })).rejects.toThrow('PPI must be between 12 and 288')
       await expect(client.renderPngOverview({
         workspace,
         startPageIndex: 0,

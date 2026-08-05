@@ -1,0 +1,293 @@
+import { createHash } from 'node:crypto'
+import { readFile, readdir } from 'node:fs/promises'
+import { join, relative } from 'node:path'
+
+const DOMAIN_SKILL_RESOURCES = {
+  'write-academic-paper': 'typst-academic',
+  'review-academic': 'typst-academic',
+  'quick-slides': 'typst-slides',
+  'complex-slides': 'typst-slides',
+  'write-cv': 'typst-cv',
+  'create-poster': 'typst-poster',
+  'create-social-cover': 'typst-social-cover',
+  'write-math-proof': 'typst-theorems',
+  'review-math-proof': 'typst-theorems',
+  'write-theorem': 'typst-theorems',
+  'build-table': 'typst-tables',
+  'clarify-table': 'typst-tables',
+  'build-chart': 'typst-charts',
+  'build-diagram': 'typst-diagrams',
+  'write-pseudocode': 'typst-pseudocode'
+}
+
+export function assertRealCodexSkillCase({
+  testCase,
+  beforeWorkspace,
+  afterWorkspace,
+  activeMainFile,
+  response,
+  toolNames,
+  events,
+  ui
+}) {
+  const changed = workspaceSnapshotsDiffer(beforeWorkspace, afterWorkspace)
+  const workspaceSource = Object.values(afterWorkspace)
+    .map((item) => item.source)
+    .join('\n')
+  if (testCase.mutation === 'required' && !changed) {
+    throw new Error(`${testCase.id} completed without changing Typst source`)
+  }
+  if (testCase.mutation === 'forbidden' && changed) {
+    throw new Error(`${testCase.id} changed source during a review-only task`)
+  }
+  if (ui.compileStatus !== 'success') {
+    throw new Error(`${testCase.id} did not leave the real document compilable`)
+  }
+  if (!ui.selectedSkillIds.includes(testCase.id)) {
+    throw new Error(`${testCase.id} was not preserved in the visible user message`)
+  }
+  assertExpectedText(testCase, workspaceSource, response)
+  assertRequiredTools(testCase, toolNames)
+  assertRetainedMainFileSwitch({
+    caseId: testCase.id,
+    activeMainFile,
+    events,
+    required: testCase.requireTemplate === true
+  })
+  assertToolBoundaries(testCase, toolNames, events)
+  assertRenderEvidence(testCase, events)
+  assertDomainSkillRead(testCase, toolNames, events)
+  if (ui.unresolvedPermissions !== 0) {
+    throw new Error(`${testCase.id} left an unresolved permission card in the UI`)
+  }
+  const userEvent = events.find(
+    (event) => event.type === 'user-message' && event.skill?.id === testCase.id
+  )
+  if (!userEvent || userEvent.skill.target !== testCase.target) {
+    throw new Error(
+      `${testCase.id} expected target ${testCase.target}, got ` +
+      `${userEvent?.skill?.target ?? 'none'}`
+    )
+  }
+}
+
+function assertExpectedText(testCase, workspaceSource, response) {
+  for (const text of testCase.expectSource ?? []) {
+    if (!workspaceSource.toLocaleLowerCase().includes(text.toLocaleLowerCase())) {
+      throw new Error(`${testCase.id} Typst sources are missing ${JSON.stringify(text)}`)
+    }
+  }
+  for (const pattern of testCase.expectSourceMatch ?? []) {
+    if (!pattern.test(workspaceSource)) {
+      throw new Error(`${testCase.id} Typst sources do not match ${String(pattern)}`)
+    }
+  }
+  for (const text of testCase.forbidSource ?? []) {
+    if (workspaceSource.toLocaleLowerCase().includes(text.toLocaleLowerCase())) {
+      throw new Error(
+        `${testCase.id} Typst sources unexpectedly contain ${JSON.stringify(text)}`
+      )
+    }
+  }
+  for (const text of testCase.expectResponse ?? []) {
+    if (!response.toLocaleLowerCase().includes(text.toLocaleLowerCase())) {
+      throw new Error(`${testCase.id} response is missing ${JSON.stringify(text)}`)
+    }
+  }
+}
+
+function assertRequiredTools(testCase, toolNames) {
+  if (testCase.mutation === 'required') {
+    assertTool(toolNames, 'tylina_validate_document', testCase.id)
+  }
+  if (testCase.requireTemplate) {
+    for (const tool of [
+      'tylina_list_templates',
+      'tylina_inspect_template',
+      'tylina_materialize_template'
+    ]) assertTool(toolNames, tool, testCase.id)
+    assertTool(toolNames, 'tylina_set_main_file', testCase.id)
+  }
+  if (testCase.requireRender) {
+    assertTool(toolNames, 'tylina_render_summary', testCase.id)
+    assertTool(toolNames, 'tylina_render_page', testCase.id)
+  }
+}
+
+function assertToolBoundaries(testCase, toolNames, events) {
+  if (
+    testCase.allowExport !== true &&
+    toolNames.some((name) => name.includes('tylina_export_document'))
+  ) {
+    throw new Error(`${testCase.id} exported an artifact that the user did not request`)
+  }
+  if (toolNames.some((name) => /\btypst\s+compile\b/i.test(name))) {
+    throw new Error(`${testCase.id} bypassed Tylina validation with a shell compile`)
+  }
+  for (const [tool, maximum] of Object.entries(testCase.maxToolCalls ?? {})) {
+    const count = events.filter((event) =>
+      event.type === 'tool-call' &&
+      event.status === 'in_progress' &&
+      event.title?.includes(tool)
+    ).length
+    if (count > maximum) {
+      throw new Error(
+        `${testCase.id} called ${tool} ${count} times; expected at most ${maximum}`
+      )
+    }
+  }
+}
+
+function assertRenderEvidence(testCase, events) {
+  const renderResults = readCompletedToolCalls(events)
+    .filter((call) => call.title.includes('tylina_render_page'))
+    .map((call) => readStructuredToolResult(call.output))
+    .filter(Boolean)
+  if (testCase.forbidDuplicateRenderVariants) {
+    const observed = new Set()
+    for (const result of renderResults) {
+      const key = [
+        result.imageSha256 ?? result.mainFileSha256,
+        result.page,
+        result.ppi
+      ].join(':')
+      if (observed.has(key)) {
+        throw new Error(
+          `${testCase.id} rendered an unchanged page/PPI variant more than once: ${key}`
+        )
+      }
+      observed.add(key)
+    }
+  }
+  for (const expected of testCase.expectRenderPixels ?? []) {
+    const found = renderResults.some((result) =>
+      result.imageSizePixels?.width === expected.width &&
+      result.imageSizePixels?.height === expected.height
+    )
+    if (!found) {
+      throw new Error(
+        `${testCase.id} did not render ${expected.width}×${expected.height} pixels`
+      )
+    }
+  }
+}
+
+function assertDomainSkillRead(testCase, toolNames, events) {
+  const skillResource = DOMAIN_SKILL_RESOURCES[testCase.id]
+  if (!skillResource) return
+  assertTool(toolNames, 'tylina_read_skill_resource', testCase.id)
+  const readEvents = events.filter((event) =>
+    event.type === 'tool-call' &&
+    event.title?.includes('tylina_read_skill_resource')
+  )
+  if (!readEvents.some((event) => JSON.stringify(event.details ?? {})
+    .includes(`${skillResource}/SKILL.md`))) {
+    throw new Error(
+      `${testCase.id} did not read ${skillResource}/SKILL.md in its real session`
+    )
+  }
+}
+
+function assertRetainedMainFileSwitch({ caseId, activeMainFile, events, required }) {
+  const lastSwitch = readCompletedToolCalls(events)
+    .filter((call) => call.title.includes('tylina_set_main_file'))
+    .at(-1)
+  if (!lastSwitch) {
+    if (required) {
+      throw new Error(`${caseId} did not complete a successful main-file switch`)
+    }
+    return
+  }
+  const expectedMain = readStructuredToolResult(lastSwitch.output)?.mainFile
+  if (typeof expectedMain !== 'string') {
+    throw new Error(`${caseId} set_main_file did not return a main file`)
+  }
+  if (normalizeRelativePath(activeMainFile) !== normalizeRelativePath(expectedMain)) {
+    throw new Error(
+      `${caseId} set main to ${JSON.stringify(expectedMain)} but Tylina retained ` +
+      JSON.stringify(activeMainFile)
+    )
+  }
+}
+
+export function readCompletedToolCalls(events) {
+  const titles = new Map()
+  const calls = []
+  for (const event of events) {
+    if (event.type !== 'tool-call' || typeof event.toolCallId !== 'string') continue
+    if (typeof event.title === 'string') titles.set(event.toolCallId, event.title)
+    if (event.status !== 'completed') continue
+    calls.push({
+      title: titles.get(event.toolCallId) ?? event.title ?? '',
+      output: event.details?.output
+    })
+  }
+  return calls
+}
+
+export function readStructuredToolResult(output) {
+  if (typeof output !== 'string') return null
+  try {
+    const envelope = JSON.parse(output)
+    return envelope?.result?.structuredContent ?? null
+  } catch {
+    return null
+  }
+}
+
+function normalizeRelativePath(path) {
+  return path.replaceAll('\\', '/').replace(/^\.\//, '')
+}
+
+function assertTool(toolNames, expected, caseId) {
+  if (!toolNames.some((name) => name.includes(expected))) {
+    throw new Error(`${caseId} did not call required tool ${expected}`)
+  }
+}
+
+export async function snapshotTypstWorkspace(rootPath) {
+  const files = {}
+  for (const path of await collectTypstFiles(rootPath)) {
+    const source = await readFile(path, 'utf8')
+    files[relative(rootPath, path)] = {
+      sha256: createHash('sha256').update(source).digest('hex'),
+      bytes: Buffer.byteLength(source),
+      source
+    }
+  }
+  return files
+}
+
+async function collectTypstFiles(rootPath) {
+  const paths = []
+  const queue = [rootPath]
+  while (queue.length > 0) {
+    const directory = queue.pop()
+    for (const entry of await readdir(directory, { withFileTypes: true })) {
+      const path = join(directory, entry.name)
+      if (entry.isDirectory()) queue.push(path)
+      else if (entry.isFile() && entry.name.endsWith('.typ')) paths.push(path)
+    }
+  }
+  return paths.sort()
+}
+
+function workspaceSnapshotsDiffer(left, right) {
+  return JSON.stringify(left) !== JSON.stringify(right)
+}
+
+export function summarizeWorkspaceSnapshot(snapshot) {
+  return {
+    fileCount: Object.keys(snapshot).length,
+    totalBytes: Object.values(snapshot).reduce((sum, item) => sum + item.bytes, 0),
+    files: Object.keys(snapshot)
+  }
+}
+
+export function readLatestUsage(events) {
+  return events.filter((event) => event.type === 'usage').at(-1)?.usage ?? null
+}
+
+export function unique(items) {
+  return [...new Set(items)]
+}

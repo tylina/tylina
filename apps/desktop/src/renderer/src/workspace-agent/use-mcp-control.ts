@@ -79,7 +79,12 @@ export function createTylinaMcpRendererRequestHandler({
       activeWorkspaceRef.current,
       request.workspaceIdentityPath
     )
-    const currentMainFile = createMainFileRelativePath(activeWorkspace)
+    const currentMainFile = createMainFileRelativePath(
+      resolveCurrentMainWorkspace({
+        activeWorkspace,
+        editorWorkspace: editorStateRef.current.workspace
+      })
+    )
 
     if (request.kind === 'get-current-main-file') {
       return { kind: 'get-current-main-file', mainFile: currentMainFile }
@@ -92,6 +97,13 @@ export function createTylinaMcpRendererRequestHandler({
       })
       if (!(await switchMainFile(requestedPath))) {
         throw new Error('Tylina could not switch to the requested main file')
+      }
+      const switchedMainFile = createMainFileRelativePath({
+        rootPath: activeWorkspace.rootPath,
+        mainFilePath: editorStateRef.current.workspace.mainFilePath
+      })
+      if (switchedMainFile !== request.mainFileRelativePath) {
+        throw new Error('Tylina did not retain the requested main file')
       }
       activeWorkspaceRef.current = {
         rootPath: activeWorkspace.rootPath,
@@ -129,6 +141,26 @@ export function createTylinaMcpRendererRequestHandler({
     })
     const paths = createExportRelativePaths({ request, paths: result.paths })
     return { kind: 'export-document', format: request.format, paths }
+  }
+}
+
+function resolveCurrentMainWorkspace({
+  activeWorkspace,
+  editorWorkspace
+}: {
+  activeWorkspace: TylinaMcpActiveWorkspace
+  editorWorkspace: WorkspaceState
+}): TylinaMcpActiveWorkspace {
+  if (
+    !activeWorkspace.mainFilePath ||
+    createWorkspacePathKey(activeWorkspace.rootPath) !==
+      createWorkspacePathKey(editorWorkspace.rootPath)
+  ) {
+    return activeWorkspace
+  }
+  return {
+    rootPath: activeWorkspace.rootPath,
+    mainFilePath: editorWorkspace.mainFilePath
   }
 }
 

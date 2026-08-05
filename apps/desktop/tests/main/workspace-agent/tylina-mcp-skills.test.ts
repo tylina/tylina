@@ -25,6 +25,10 @@ describe('Tylina MCP packaged Skill resources', () => {
     expect(instructions).toContain('accepts `content`, prefer `[content]`')
     expect(instructions).toContain('## High-Frequency Typst Boundaries')
     expect(instructions).toContain('## Math Integrity Gate')
+    expect(instructions).toContain('MiTeX is the default for newly authored formulas')
+    expect(instructions).toContain(
+      'A short or simple formula alone is not a reason to choose native math'
+    )
     expect(instructions).toContain('## Common Package Discovery')
     expect(instructions).toContain('_shared/packages/index.json')
     expect(instructions).toContain('#mi(`e^{i\\pi} + 1 = 0`)')

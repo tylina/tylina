@@ -31,10 +31,23 @@ describe('workspace Agent MCP renderer control', () => {
         '/drafts/test/slides.typ': '= Slides\n'
       }
     })
-    const switchMainFile = vi.fn(async () => true)
+    const editorStateRef = mutableRef({ workspace })
+    const switchMainFile = vi.fn(async (filePath: string) => {
+      editorStateRef.current = {
+        workspace: createWorkspaceState({
+          rootPath: '/drafts/test',
+          mainFilePath: filePath,
+          files: {
+            '/drafts/test/main.typ': '= Main\n',
+            '/drafts/test/slides.typ': '= Slides\n'
+          }
+        })
+      }
+      return true
+    })
     const handler = createTylinaMcpRendererRequestHandler({
       activeWorkspaceRef,
-      editorStateRef: mutableRef({ workspace }),
+      editorStateRef,
       switchMainFile,
       exportApi: undefined,
       languageServiceSession: null
@@ -61,6 +74,96 @@ describe('workspace Agent MCP renderer control', () => {
     expect(switchMainFile).toHaveBeenCalledWith('/drafts/test/slides.typ')
     expect(activeWorkspaceRef.current.mainFilePath)
       .toBe('/drafts/test/slides.typ')
+  })
+
+  test('reads the canonical editor main while the projected workspace prop is stale', async () => {
+    const mainFilePath = '/drafts/test/main.typ'
+    const slidesFilePath = '/drafts/test/slides.typ'
+    const activeWorkspaceRef = mutableRef({
+      rootPath: '/drafts/test',
+      mainFilePath
+    })
+    const editorStateRef = mutableRef({
+      workspace: createWorkspaceState({
+        rootPath: '/drafts/test',
+        mainFilePath,
+        files: {
+          [mainFilePath]: '= Main\n',
+          [slidesFilePath]: '= Slides\n'
+        }
+      })
+    })
+    const handler = createTylinaMcpRendererRequestHandler({
+      activeWorkspaceRef,
+      editorStateRef,
+      switchMainFile: vi.fn(async () => {
+        editorStateRef.current = {
+          workspace: createWorkspaceState({
+            rootPath: '/drafts/test',
+            mainFilePath: slidesFilePath,
+            files: {
+              [mainFilePath]: '= Main\n',
+              [slidesFilePath]: '= Slides\n'
+            }
+          })
+        }
+        return true
+      }),
+      exportApi: undefined,
+      languageServiceSession: null
+    })
+
+    await handler({
+      kind: 'set-main-file',
+      requestId: 'set-main',
+      workspaceIdentityPath: '/drafts/test',
+      mainFileRelativePath: 'slides.typ'
+    })
+    activeWorkspaceRef.current = {
+      rootPath: '/drafts/test',
+      mainFilePath
+    }
+
+    await expect(handler({
+      kind: 'get-current-main-file',
+      requestId: 'get-main',
+      workspaceIdentityPath: '/drafts/test'
+    })).resolves.toEqual({
+      kind: 'get-current-main-file',
+      mainFile: 'slides.typ'
+    })
+  })
+
+  test('rejects a main-file switch that reports success without changing canonical state', async () => {
+    const mainFilePath = '/drafts/test/main.typ'
+    const slidesFilePath = '/drafts/test/slides.typ'
+    const workspace = createWorkspaceState({
+      rootPath: '/drafts/test',
+      mainFilePath,
+      files: {
+        [mainFilePath]: '= Main\n',
+        [slidesFilePath]: '= Slides\n'
+      }
+    })
+    const activeWorkspaceRef = mutableRef({
+      rootPath: '/drafts/test',
+      mainFilePath
+    })
+    const handler = createTylinaMcpRendererRequestHandler({
+      activeWorkspaceRef,
+      editorStateRef: mutableRef({ workspace }),
+      switchMainFile: vi.fn(async () => true),
+      exportApi: undefined,
+      languageServiceSession: null
+    })
+
+    await expect(handler({
+      kind: 'set-main-file',
+      requestId: 'set-main',
+      workspaceIdentityPath: '/drafts/test',
+      mainFileRelativePath: 'slides.typ'
+    })).rejects.toThrow('did not retain')
+    expect(activeWorkspaceRef.current.mainFilePath).toBe(mainFilePath)
   })
 
   test('exports the exact active main through the existing Tinymist pipeline', async () => {
