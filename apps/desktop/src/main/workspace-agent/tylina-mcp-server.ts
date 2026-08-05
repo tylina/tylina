@@ -3,6 +3,7 @@ import { DOCUMENT_NODE_KINDS } from '@tylina/document-intelligence'
 import { z } from 'zod'
 
 import { TYLINA_MCP_EXPORT_FORMATS } from '../../shared/tylina-mcp-control'
+import tylinaMcpTools from '../../shared/tylina-mcp-tools.json'
 import type {
   TylinaMcpRenderOverviewResult,
   TylinaMcpRenderPageResult,
@@ -30,22 +31,7 @@ import {
   TEMPLATE_INSPECTION_SECTIONS
 } from '../template-gallery/registry'
 
-export const TYLINA_MCP_TOOLS = {
-  workspaceInfo: 'tylina_workspace_info',
-  toolRuntime: 'tylina_tool_runtime',
-  setMainFile: 'tylina_set_main_file',
-  exportDocument: 'tylina_export_document',
-  listTemplates: 'tylina_list_templates',
-  inspectTemplate: 'tylina_inspect_template',
-  materializeTemplate: 'tylina_materialize_template',
-  readSkillResource: 'tylina_read_skill_resource',
-  validateDocument: 'tylina_validate_document',
-  documentOutline: 'tylina_document_outline',
-  semanticTargets: 'tylina_semantic_targets',
-  renderSummary: 'tylina_render_summary',
-  renderOverview: 'tylina_render_overview',
-  renderPage: 'tylina_render_page'
-} as const
+export const TYLINA_MCP_TOOLS = tylinaMcpTools
 
 export const TYLINA_MCP_TOOL_NAMES = Object.values(TYLINA_MCP_TOOLS)
 

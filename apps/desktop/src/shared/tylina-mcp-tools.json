@@ -1,0 +1,16 @@
+{
+  "workspaceInfo": "tylina_workspace_info",
+  "toolRuntime": "tylina_tool_runtime",
+  "setMainFile": "tylina_set_main_file",
+  "exportDocument": "tylina_export_document",
+  "listTemplates": "tylina_list_templates",
+  "inspectTemplate": "tylina_inspect_template",
+  "materializeTemplate": "tylina_materialize_template",
+  "readSkillResource": "tylina_read_skill_resource",
+  "validateDocument": "tylina_validate_document",
+  "documentOutline": "tylina_document_outline",
+  "semanticTargets": "tylina_semantic_targets",
+  "renderSummary": "tylina_render_summary",
+  "renderOverview": "tylina_render_overview",
+  "renderPage": "tylina_render_page"
+}

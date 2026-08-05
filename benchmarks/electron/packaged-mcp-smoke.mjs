@@ -1,5 +1,6 @@
 import {
   mkdtemp,
+  readFile,
   rm,
   writeFile
 } from 'node:fs/promises'
@@ -15,6 +16,18 @@ import { pathToFileURL } from 'node:url'
 import { resolvePackagedRuntime } from './packaged-runtime.mjs'
 
 const repoRootPath = resolve(import.meta.dirname, '../..')
+const mcpToolContract = JSON.parse(await readFile(
+  join(
+    repoRootPath,
+    'apps',
+    'desktop',
+    'src',
+    'shared',
+    'tylina-mcp-tools.json'
+  ),
+  'utf8'
+))
+const expectedToolNames = Object.values(mcpToolContract)
 const requireFromDesktop = createRequire(
   join(repoRootPath, 'apps', 'desktop', 'package.json')
 )
@@ -177,22 +190,9 @@ async function callStructuredTool(name, args = {}) {
 }
 
 function assertToolNames(names) {
-  const expected = [
-    'tylina_workspace_info',
-    'tylina_set_main_file',
-    'tylina_export_document',
-    'tylina_list_templates',
-    'tylina_read_skill_resource',
-    'tylina_validate_document',
-    'tylina_document_outline',
-    'tylina_semantic_targets',
-    'tylina_render_summary',
-    'tylina_render_overview',
-    'tylina_render_page'
-  ]
   if (
-    names.length !== expected.length ||
-    names.some((name, index) => name !== expected[index])
+    names.length !== expectedToolNames.length ||
+    names.some((name, index) => name !== expectedToolNames[index])
   ) {
     throw new Error(`Unexpected packaged MCP tools: ${JSON.stringify(names)}`)
   }

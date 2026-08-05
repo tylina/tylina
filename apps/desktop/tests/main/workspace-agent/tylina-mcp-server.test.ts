@@ -266,22 +266,8 @@ describe('Tylina MCP server', () => {
         '`tylina_validate_document` reports `valid: true`'
       )
       const listed = await client.listTools()
-      expect(listed.tools.map((tool) => tool.name)).toEqual([
-        'tylina_workspace_info',
-        'tylina_tool_runtime',
-        'tylina_set_main_file',
-        'tylina_export_document',
-        'tylina_list_templates',
-        'tylina_inspect_template',
-        'tylina_materialize_template',
-        'tylina_read_skill_resource',
-        'tylina_validate_document',
-        'tylina_document_outline',
-        'tylina_semantic_targets',
-        'tylina_render_summary',
-        'tylina_render_overview',
-        'tylina_render_page'
-      ])
+      expect(listed.tools.map((tool) => tool.name))
+        .toEqual(TYLINA_MCP_TOOL_NAMES)
       expect(listed.tools.find((tool) => tool.name === 'tylina_tool_runtime'))
         .toMatchObject({
           annotations: {
