@@ -178,8 +178,9 @@ describe('TemplateGalleryModal', () => {
       source: 'tylina-scenarios',
       spec: 'tylina:scenario/cv/basic-resume@1709e90',
       name: 'Basic Resume',
-      categories: ['cv', 'resume'],
-      description: 'professional-resume · single-column'
+      categories: ['cv'],
+      description: 'professional-resume · single-column',
+      thumbnailUrl: './template-previews/scenarios/cv/basic-resume.png'
     })
     const container = document.createElement('div')
     document.body.append(container)
@@ -207,10 +208,11 @@ describe('TemplateGalleryModal', () => {
     })
     expect(screenText(container)).toContain('Basic Resume')
     expect(screenText(container)).not.toContain('Academic paper template')
-    expect(container.querySelector(
-      '.templateGalleryThumbnail[data-source="tylina-scenarios"] '
-        + '.templateGalleryThumbnailFallback'
-    )).not.toBeNull()
+    const preview = container.querySelector<HTMLImageElement>(
+      'img[src="./template-previews/scenarios/cv/basic-resume.png"]'
+    )
+    expect(preview?.loading).toBe('lazy')
+    expect(preview?.decoding).toBe('async')
   })
 
   test('shows bundled themes before a slower Universe catalog finishes loading', async () => {

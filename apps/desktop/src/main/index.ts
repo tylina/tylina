@@ -39,7 +39,8 @@ import {
 import {
   createBundledScenarioCatalogLoader,
   createBundledScenarioInitializer,
-  createBundledScenarioResolver
+  createBundledScenarioResolver,
+  resolveBundledScenarioPreviewRootPath
 } from './template-gallery/bundled-scenarios'
 import {
   createTemplatePackageResolver,
@@ -252,6 +253,10 @@ const templatePreviewRootPath = resolveBundledSlideThemePreviewRootPath({
   isPackaged: app.isPackaged,
   appPath: app.getAppPath()
 })
+const scenarioPreviewRootPath = resolveBundledScenarioPreviewRootPath({
+  isPackaged: app.isPackaged,
+  appPath: app.getAppPath()
+})
 const executeTemplateTinymistCommand = createTemplateTinymistCommandExecutor({
   service: templateLanguageService,
   rootPath: workspacePersistencePaths.versionDir
@@ -261,7 +266,8 @@ const loadBundledSlideThemeCatalog = createBundledSlideThemeCatalogLoader({
   previewRootPath: templatePreviewRootPath
 })
 const loadBundledScenarioCatalog = createBundledScenarioCatalogLoader({
-  skillsRootPath: builtInSkillsRootPath
+  skillsRootPath: builtInSkillsRootPath,
+  previewRootPath: scenarioPreviewRootPath
 })
 const loadBundledTemplateCatalog = async () => (
   await Promise.all([
@@ -280,7 +286,8 @@ const resolveTemplatePackage = createTemplatePackageResolver({
   }),
   tylinaScenarios: createBundledScenarioResolver({
     skillsRootPath: builtInSkillsRootPath,
-    loadCatalog: loadBundledScenarioCatalog
+    loadCatalog: loadBundledScenarioCatalog,
+    previewRootPath: scenarioPreviewRootPath
   })
 })
 const templateRegistry = createTemplateRegistry({

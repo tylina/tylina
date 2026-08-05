@@ -1208,9 +1208,10 @@ Gallery initialization 只写空目标目录；materialization 只创建缺失�
 Watcher 接受 materialization 的新增文件后，
 继续使用现有 external edit、History 与 Visual Diff lifecycle。
 
-内置主题缩略图由真实 Typst 以固定 creation timestamp 预生成首个 physical page，作为 renderer
-静态资源随应用发布。Renderer 只传递轻量 catalog metadata，并以 `loading="lazy"` 按需解码本地 PNG；
-不能通过 IPC 传输图片 bytes，也不能在打开图库或滚动列表时运行 Typst 编译。
+内置 Slides 主题与场景模板缩略图由真实 Typst 以固定 creation timestamp 预生成首个 physical page，
+作为 renderer 静态资源随应用发布。Renderer 只传递轻量 catalog metadata，
+并以 `loading="lazy"` 按需解码本地 PNG；不能通过 IPC 传输图片 bytes，
+也不能在打开图库或滚动列表时运行 Typst 编译。
 
 缩略图和 catalog 后续可以缓存，但缓存必须有版本、失效、失败和离线策略。不要把临时 HTTP workaround 变成永久内容协议。
 

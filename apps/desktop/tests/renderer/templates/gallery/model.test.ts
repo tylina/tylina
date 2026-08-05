@@ -29,6 +29,15 @@ const bundledSlideTemplate = createTemplate({
   categories: ['presentation', 'rich'],
   disciplines: []
 })
+const posterScenarioTemplate = createTemplate({
+  source: 'tylina-scenarios',
+  spec: 'tylina:scenario/poster/example@1709e90',
+  name: 'Example Poster',
+  description: 'Research poster',
+  keywords: ['a0', 'landscape'],
+  categories: ['poster'],
+  disciplines: ['academic']
+})
 
 describe('template gallery model', () => {
   test('filters templates by search, category, discipline, and favorite state', () => {
@@ -78,6 +87,22 @@ describe('template gallery model', () => {
     })).toEqual([bundledSlideTemplate])
   })
 
+  test('searches scenario attributes without exposing them as categories', () => {
+    expect(createTemplateFilterOptions([posterScenarioTemplate]).categories).toEqual([
+      'all',
+      'poster'
+    ])
+    expect(filterTemplateCatalog({
+      catalog: [posterScenarioTemplate],
+      state: createState([]),
+      search: 'a0',
+      source: 'tylina-scenarios',
+      category: 'poster',
+      discipline: 'all',
+      favoritesOnly: false
+    })).toEqual([posterScenarioTemplate])
+  })
+
   test('selects a menu-requested template when present and falls back to filtered results', () => {
     expect(
       selectTemplateForGallery({
@@ -104,6 +129,7 @@ function createTemplate({
   spec,
   name,
   description,
+  keywords = [],
   categories,
   disciplines
 }: {
@@ -111,6 +137,7 @@ function createTemplate({
   spec: string
   name: string
   description: string
+  keywords?: string[]
   categories: string[]
   disciplines: string[]
 }): TemplateCatalogPackage {
@@ -124,7 +151,7 @@ function createTemplate({
     license: 'MIT',
     description,
     repository: 'https://example.test',
-    keywords: [],
+    keywords,
     categories,
     disciplines,
     updatedAt: null,

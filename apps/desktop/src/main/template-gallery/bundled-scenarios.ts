@@ -30,22 +30,38 @@ interface BundledScenarioDefinition {
 
 export type LoadBundledScenarioCatalog = () => Promise<TemplateCatalogPackage[]>
 
+export function resolveBundledScenarioPreviewRootPath({
+  isPackaged,
+  appPath
+}: {
+  isPackaged: boolean
+  appPath: string
+}): string {
+  return isPackaged
+    ? join(appPath, 'out', 'renderer', 'template-previews', 'scenarios')
+    : join(appPath, 'src', 'renderer', 'public', 'template-previews', 'scenarios')
+}
+
 export function createBundledScenarioCatalogLoader({
-  skillsRootPath
+  skillsRootPath,
+  previewRootPath
 }: {
   skillsRootPath: string
+  previewRootPath: string
 }): LoadBundledScenarioCatalog {
   let pending: Promise<TemplateCatalogPackage[]> | null = null
   return () => {
-    pending ??= loadBundledScenarioCatalog({ skillsRootPath })
+    pending ??= loadBundledScenarioCatalog({ skillsRootPath, previewRootPath })
     return pending
   }
 }
 
 export async function loadBundledScenarioCatalog({
-  skillsRootPath
+  skillsRootPath,
+  previewRootPath
 }: {
   skillsRootPath: string
+  previewRootPath: string
 }): Promise<TemplateCatalogPackage[]> {
   const skillsPath = await realpath(skillsRootPath)
   const scenariosPath = await resolveTrustedDirectory(
@@ -76,7 +92,8 @@ export async function loadBundledScenarioCatalog({
       scenario: definition.id,
       value: entry,
       scenarioPath,
-      version
+      version,
+      previewRootPath
     })))
   }))
 
@@ -109,10 +126,12 @@ export function createBundledScenarioInitializer({
 
 export function createBundledScenarioResolver({
   skillsRootPath,
-  loadCatalog
+  loadCatalog,
+  previewRootPath
 }: {
   skillsRootPath: string
   loadCatalog: LoadBundledScenarioCatalog
+  previewRootPath?: string
 }): ResolveTemplatePackage {
   return async (template) => {
     const trustedTemplate = (await loadCatalog()).find((candidate) =>
@@ -143,10 +162,16 @@ export function createBundledScenarioResolver({
       join(templateRootPath, ...entryPath.split(posix.sep)),
       'Bundled scenario entrypoint'
     )
+    const thumbnailPath = previewRootPath
+      ? resolveScenarioThumbnailPath(trustedTemplate, previewRootPath)
+      : null
     return {
       packageRootPath: templateRootPath,
       templateRootPath,
-      entryPath
+      entryPath,
+      ...(thumbnailPath && await isRegularFile(thumbnailPath)
+        ? { thumbnailPath }
+        : {})
     }
   }
 }
@@ -197,12 +222,14 @@ async function createCatalogEntry({
   scenario,
   value,
   scenarioPath,
-  version
+  version,
+  previewRootPath
 }: {
   scenario: BundledScenarioId
   value: unknown
   scenarioPath: string
   version: string
+  previewRootPath: string
 }): Promise<TemplateCatalogPackage> {
   if (!isRecord(value)) {
     throw new Error(`Invalid bundled ${scenario} template entry`)
@@ -232,6 +259,9 @@ async function createCatalogEntry({
     `Bundled ${scenario} entrypoint`
   )
   const metadata = createScenarioMetadata(scenario, value)
+  const thumbnailUrl = await isRegularFile(join(previewRootPath, scenario, `${id}.png`))
+    ? `./template-previews/scenarios/${scenario}/${encodeURIComponent(id)}.png`
+    : null
 
   return {
     source: 'tylina-scenarios',
@@ -244,14 +274,14 @@ async function createCatalogEntry({
     description: metadata.description,
     repository: BUNDLED_SCENARIO_REPOSITORY,
     keywords: [id, scenario, ...metadata.keywords],
-    categories: [scenario, ...metadata.categories],
+    categories: [scenario],
     disciplines: metadata.disciplines,
     updatedAt: null,
     template: {
       path: `${scenario}/${templateDirectory}`,
       entrypoint: templateEntrypoint
     },
-    thumbnailUrl: null
+    thumbnailUrl
   }
 }
 
@@ -261,7 +291,6 @@ function createScenarioMetadata(
 ): {
   description: string
   keywords: string[]
-  categories: string[]
   disciplines: string[]
 } {
   switch (scenario) {
@@ -270,8 +299,12 @@ function createScenarioMetadata(
       const packageName = asString(value.package) ?? asString(value.template)
       return {
         description: bestFor.join(' · '),
-        keywords: [...bestFor, ...optionalString(packageName), ...asStringArray(value.required_fonts)],
-        categories: ['resume', ...bestFor],
+        keywords: [
+          'resume',
+          ...bestFor,
+          ...optionalString(packageName),
+          ...asStringArray(value.required_fonts)
+        ],
         disciplines: []
       }
     }
@@ -282,7 +315,6 @@ function createScenarioMetadata(
       return {
         description: [paper, orientation, 'research poster'].filter(Boolean).join(' · '),
         keywords: [...optionalString(packageName), ...optionalString(paper), ...optionalString(orientation)],
-        categories: [...optionalString(paper), ...optionalString(orientation)],
         disciplines: ['academic']
       }
     }
@@ -298,10 +330,25 @@ function createScenarioMetadata(
           .filter(Boolean)
           .join(' · '),
         keywords: [...optionalString(style), ...roles],
-        categories: roles,
         disciplines: ['design']
       }
     }
+  }
+}
+
+async function isRegularFile(path: string): Promise<boolean> {
+  try {
+    const metadata = await lstat(path)
+    return metadata.isFile() && !metadata.isSymbolicLink()
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      'code' in error &&
+      (error as NodeJS.ErrnoException).code === 'ENOENT'
+    ) {
+      return false
+    }
+    throw error
   }
 }
 
@@ -381,4 +428,19 @@ function isPortableCatalogId(value: string): boolean {
     !value.includes('/') &&
     !value.includes('\\') &&
     !value.includes('@')
+}
+
+function resolveScenarioThumbnailPath(
+  template: TemplateCatalogPackage,
+  previewRootPath: string
+): string | null {
+  const scenario = normalizeScenarioId(template.categories[0] ?? null)
+  if (!scenario || !template.thumbnailUrl) return null
+  const thumbnailUrl = new URL(template.thumbnailUrl, 'https://tylina.invalid/')
+  const fileName = decodeURIComponent(posix.basename(thumbnailUrl.pathname))
+  if (!fileName.endsWith('.png')) return null
+  const id = fileName.slice(0, -'.png'.length)
+  return isPortableCatalogId(id)
+    ? join(previewRootPath, scenario, fileName)
+    : null
 }

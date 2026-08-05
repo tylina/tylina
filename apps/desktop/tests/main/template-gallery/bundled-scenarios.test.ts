@@ -1,7 +1,7 @@
 import { mkdtemp, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { isAbsolute, join, relative, sep } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import { describe, expect, test } from 'vitest'
 
@@ -16,10 +16,13 @@ import {
 
 const desktopRootPath = fileURLToPath(new URL('../../../', import.meta.url))
 const skillsRootPath = join(desktopRootPath, 'resources', 'skills')
+const publicRootPath = join(desktopRootPath, 'src', 'renderer', 'public')
+const previewRootPath = join(publicRootPath, 'template-previews', 'scenarios')
 
 describe('bundled scenario templates', () => {
-  test('loads the pinned CV, poster, and social-cover catalogs from trusted resources', async () => {
-    const catalog = await loadBundledScenarioCatalog({ skillsRootPath })
+  test('ships a rendered preview and one scenario category for every template', async () => {
+    const catalog = await loadBundledScenarioCatalog({ skillsRootPath, previewRootPath })
+    const publicRootUrl = pathToFileURL(`${publicRootPath}${sep}`)
 
     expect(catalog).toHaveLength(23)
     expect(new Set(catalog.map((template) => template.source))).toEqual(
@@ -27,32 +30,57 @@ describe('bundled scenario templates', () => {
     )
     expect(catalog).toContainEqual(expect.objectContaining({
       spec: 'tylina:scenario/cv/basic-resume@1709e90',
-      categories: expect.arrayContaining(['cv', 'resume', 'professional-resume']),
+      categories: ['cv'],
+      keywords: expect.arrayContaining(['resume', 'professional-resume']),
       template: {
         path: 'cv/basic-resume',
         entrypoint: 'demo.typ'
-      }
+      },
+      thumbnailUrl: './template-previews/scenarios/cv/basic-resume.png'
     }))
     expect(catalog).toContainEqual(expect.objectContaining({
       spec: 'tylina:scenario/poster/peace-of-posters-three-column@1709e90',
-      categories: expect.arrayContaining(['poster', 'a0', 'landscape']),
+      categories: ['poster'],
+      keywords: expect.arrayContaining(['a0', 'landscape']),
       template: {
         path: 'poster/peace-of-posters',
         entrypoint: 'demo-three-column.typ'
-      }
+      },
+      thumbnailUrl:
+        './template-previews/scenarios/poster/peace-of-posters-three-column.png'
     }))
     expect(catalog).toContainEqual(expect.objectContaining({
       spec: 'tylina:scenario/social-cover/guizang-field-journal@1709e90',
-      categories: expect.arrayContaining(['social-cover', 'portrait-cover']),
+      categories: ['social-cover'],
+      keywords: expect.arrayContaining(['portrait-cover']),
       template: {
         path: 'social-cover/guizang-field-journal',
         entrypoint: 'demo.typ'
-      }
+      },
+      thumbnailUrl:
+        './template-previews/scenarios/social-cover/guizang-field-journal.png'
+    }))
+
+    expect(catalog.every((template) => template.thumbnailUrl !== null)).toBe(true)
+    await Promise.all(catalog.map(async (template) => {
+      if (!template.thumbnailUrl) throw new Error(`Missing preview for ${template.spec}`)
+      const previewPath = fileURLToPath(new URL(template.thumbnailUrl, publicRootUrl))
+      const previewRelativePath = relative(previewRootPath, previewPath)
+      expect(isAbsolute(previewRelativePath)).toBe(false)
+      expect(previewRelativePath.startsWith(`..${sep}`)).toBe(false)
+      const preview = await readFile(previewPath)
+
+      expect(preview.subarray(0, 8)).toEqual(
+        Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+      )
+      expect(preview.subarray(12, 16).toString('ascii')).toBe('IHDR')
+      expect(preview.readUInt32BE(16)).toBeGreaterThan(0)
+      expect(preview.readUInt32BE(20)).toBeGreaterThan(0)
     }))
   })
 
   test('copies the complete trusted leaf and ignores renderer-supplied paths', async () => {
-    const catalog = await loadBundledScenarioCatalog({ skillsRootPath })
+    const catalog = await loadBundledScenarioCatalog({ skillsRootPath, previewRootPath })
     const template = catalog.find((candidate) =>
       candidate.spec === 'tylina:scenario/social-cover/guizang-field-journal@1709e90'
     )
@@ -74,8 +102,30 @@ describe('bundled scenario templates', () => {
       .toBeGreaterThan(500_000)
   })
 
+  test('resolves the local preview for exact-version Agent inspection', async () => {
+    const catalog = await loadBundledScenarioCatalog({ skillsRootPath, previewRootPath })
+    const template = catalog.find((candidate) =>
+      candidate.spec === 'tylina:scenario/poster/peace-of-posters-three-column@1709e90'
+    )
+    if (!template) throw new Error('Missing three-column poster scenario')
+    const resolveTemplate = createBundledScenarioResolver({
+      skillsRootPath,
+      loadCatalog: async () => catalog,
+      previewRootPath
+    })
+
+    await expect(resolveTemplate(template)).resolves.toMatchObject({
+      entryPath: 'demo-three-column.typ',
+      thumbnailPath: join(
+        previewRootPath,
+        'poster',
+        'peace-of-posters-three-column.png'
+      )
+    })
+  })
+
   test('materializes a conflicting scenario under templates without changing existing source', async () => {
-    const catalog = await loadBundledScenarioCatalog({ skillsRootPath })
+    const catalog = await loadBundledScenarioCatalog({ skillsRootPath, previewRootPath })
     const spec = 'tylina:scenario/cv/basic-resume@1709e90'
     const rootPath = await mkdtemp(join(tmpdir(), 'tylina-scenario-materialize-'))
     const workspaceRootPath = join(rootPath, 'workspace')
@@ -109,7 +159,7 @@ describe('bundled scenario templates', () => {
   })
 
   test('rejects a scenario spec outside the trusted catalog', async () => {
-    const catalog = await loadBundledScenarioCatalog({ skillsRootPath })
+    const catalog = await loadBundledScenarioCatalog({ skillsRootPath, previewRootPath })
     const resolveTemplate = createBundledScenarioResolver({
       skillsRootPath,
       loadCatalog: async () => catalog
