@@ -8,9 +8,9 @@
 
 = What's New
 
-_Tylina 0.2.0 development preview_
+_Tylina 0.3.0 development preview_
 
-This is the first preview of Tylina. It includes the main writing, project, and presentation features planned for the desktop editor.
+This development preview includes Tylina's document-first writing, project, presentation, and Agent features.
 
 == Writing
 
@@ -32,6 +32,13 @@ This is the first preview of Tylina. It includes the main writing, project, and 
 - Find symbols and fonts, or make Mermaid and commutative diagrams.
 - Import text, Markdown, HTML, TeX, MathML, and images.
 - Export to PDF and other formats supported by Tinymist.
+
+== Agents and updates
+
+- Choose a detected ACP Agent or configure your own command before starting a conversation.
+- Use built-in Skills and MCP tools for Typst authoring, templates, validation, rendering, and export.
+- Check for app updates in Tylina; background checks stay silent when no update is available.
+- When both Tylina and another program edit a file, choose the external version, current changes, or Save As.
 
 == Presentations
 

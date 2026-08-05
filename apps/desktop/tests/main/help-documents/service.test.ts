@@ -110,7 +110,8 @@ describe('help document service', () => {
   test('keeps website and feedback destinations fixed to official project pages', () => {
     expect(HELP_EXTERNAL_URLS).toEqual({
       website: 'https://tylina.github.io/',
-      feedback: 'https://github.com/tylina/tylina-issues'
+      feedback: 'https://github.com/tylina/tylina-issues',
+      acpSetup: 'https://tylina.github.io/docs/acp/'
     })
   })
 

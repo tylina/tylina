@@ -8,7 +8,7 @@
 
 = Privacy Policy
 
-_Applies to Tylina 0.2.0._
+_Applies to Tylina 0.3.0._
 
 Tylina is proprietary desktop software developed by OrangeX4. This policy covers the Tylina desktop application. Websites and services opened from Tylina have their own privacy policies.
 
@@ -18,19 +18,26 @@ Tylina does not require an account. It does not upload your documents or workspa
 
 Files and folders stay in the locations you open. Drafts, preferences, recent items, local version history, and template settings are stored in Tylina's application-data folder on your device.
 
-Tylina 0.2.0 does not include advertising, usage analytics, or automatic crash-report uploads.
+Tylina 0.3.0 does not include advertising, usage analytics, or automatic crash-report uploads.
 
 == Network access
 
 Tylina may use the network in the following situations:
 
 - Template Gallery loads public package information and thumbnails from `packages.typst.org`.
+- Tylina periodically reads its public update manifest and also checks it when you request an update check.
 - Typst and Tinymist may download a package used by your document.
 - Import Content may download an image from a public `http` or `https` address found in content you choose to import.
 - Profiling may open a Tinymist trace in Perfetto after you start profiling.
 - Website, Feedback, and links in documents open in your default browser.
 
 Requests sent to third-party services are covered by the privacy policy of that service.
+
+== Agent tools
+
+Tylina starts an ACP Agent only after you explicitly choose one. The selected local Agent may read or modify workspace
+files through its granted tools and may send prompts or document content to its configured provider. Its network and data
+handling follow that Agent and provider's terms; Tylina does not proxy those requests through a Tylina service.
 
 == Files, export, and terminal
 

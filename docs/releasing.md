@@ -41,7 +41,7 @@ resume, or process shutdown fails on any supported target.
 The matrix follows Tinymist's multi-architecture release layout, but only includes architectures for which Electron, the Rust sidecar, the Tinymist LSP, and `node-pty` can all be built natively on GitHub-hosted runners. ARM32 has no hosted native runner and is leaving Electron's supported binary set; musl, RISC-V, and LoongArch do not have a complete official Electron runtime and native-dependency toolchain.
 
 A tag must exactly match the root package, desktop package, and sidecar crate version, for example
-version `0.2.0` is released by tag `v0.2.0`. The tag's commit must be part of `main`; a tag created
+version `0.3.0` is released by tag `v0.3.0`. The tag's commit must be part of `main`; a tag created
 from another branch is rejected before any native build starts. Pushing the tag is the only event
 that publishes or replaces GitHub Releases. The workflow first publishes the source repository
 Release, then mirrors the same installers and checksums to the public
