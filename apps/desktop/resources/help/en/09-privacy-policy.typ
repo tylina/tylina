@@ -8,7 +8,7 @@
 
 = Privacy Policy
 
-_Applies to Tylina 0.3.0._
+_Applies to Tylina 0.3.1._
 
 Tylina is proprietary desktop software developed by OrangeX4. This policy covers the Tylina desktop application. Websites and services opened from Tylina have their own privacy policies.
 
@@ -18,7 +18,7 @@ Tylina does not require an account. It does not upload your documents or workspa
 
 Files and folders stay in the locations you open. Drafts, preferences, recent items, local version history, and template settings are stored in Tylina's application-data folder on your device.
 
-Tylina 0.3.0 does not include advertising, usage analytics, or automatic crash-report uploads.
+Tylina 0.3.1 does not include advertising, usage analytics, or automatic crash-report uploads.
 
 == Network access
 

@@ -8,7 +8,7 @@
 
 = What's New
 
-_Tylina 0.3.0 development preview_
+_Tylina 0.3.1 development preview_
 
 This development preview includes Tylina's document-first writing, project, presentation, and Agent features.
 
@@ -35,10 +35,15 @@ This development preview includes Tylina's document-first writing, project, pres
 
 == Agents and updates
 
+- Tylina now uses an installed system Codex instead of bundling a separate Codex runtime.
 - Choose a detected ACP Agent or configure your own command before starting a conversation.
 - Use built-in Skills and MCP tools for Typst authoring, templates, validation, rendering, and export.
 - Check for app updates in Tylina; background checks stay silent when no update is available.
 - When both Tylina and another program edit a file, choose the external version, current changes, or Save As.
+
+== Smaller downloads
+
+Installer downloads are now more than 50% smaller while retaining the complete editor and native Typst workflow.
 
 == Presentations
 
