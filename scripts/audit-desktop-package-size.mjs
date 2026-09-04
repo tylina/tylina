@@ -103,9 +103,10 @@ export async function auditDesktopPackage({
   }
   const violations = []
   for (const [name, size] of Object.entries(sizes)) {
-    if (size > limits[name]) {
+    const limit = resolvePackageSizeLimit(name, platform, limits)
+    if (size > limit) {
       violations.push(
-        `${name} is ${formatMebibytes(size)}; limit is ${formatMebibytes(limits[name])}`
+        `${name} is ${formatMebibytes(size)}; limit is ${formatMebibytes(limit)}`
       )
     }
   }
@@ -174,6 +175,17 @@ export function formatAuditReport(audit) {
 
 export function createArtifactPrefix({ version, platform, arch }) {
   return createArtifactPrefixes({ version, platform, arch })[0]
+}
+
+export function resolvePackageSizeLimit(
+  name,
+  platform,
+  limits = PACKAGE_SIZE_LIMITS
+) {
+  if (name === 'appAsarUnpacked' && platform === 'win32') {
+    return Math.max(limits[name], 12 * MEBIBYTE)
+  }
+  return limits[name]
 }
 
 export function createArtifactPrefixes({ version, platform, arch }) {

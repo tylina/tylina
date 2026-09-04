@@ -6,7 +6,8 @@ import {
   createArtifactPrefixes,
   findUnexpectedAsarEntries,
   findUnexpectedResourceEntries,
-  formatAuditReport
+  formatAuditReport,
+  resolvePackageSizeLimit
 } from '../../scripts/audit-desktop-package-size.mjs'
 
 test('package audit follows electron-builder artifact platform names', () => {
@@ -32,6 +33,12 @@ test('package audit accepts electron-builder Linux x64 architecture aliases', ()
     'Tylina-0.3.1-linux-x86_64',
     'Tylina-0.3.1-linux-amd64'
   ])
+})
+
+test('package audit keeps a narrow unpacked budget outside Windows', () => {
+  assert.equal(resolvePackageSizeLimit('appAsarUnpacked', 'win32'), 12 * 1024 * 1024)
+  assert.equal(resolvePackageSizeLimit('appAsarUnpacked', 'darwin'), 8 * 1024 * 1024)
+  assert.equal(resolvePackageSizeLimit('appAsarUnpacked', 'linux'), 8 * 1024 * 1024)
 })
 
 test('package audit rejects a Codex runtime anywhere in resources', () => {
