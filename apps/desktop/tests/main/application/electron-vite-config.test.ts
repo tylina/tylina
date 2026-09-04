@@ -3,23 +3,10 @@ import { describe, expect, test } from 'vitest'
 import config from '../../../electron.vite.config'
 
 describe('Electron Vite preload configuration', () => {
-  test('keeps runtime packages external in the main process', () => {
+  test('only leaves native runtime packages external in the main process', () => {
     const external = config.main?.build?.rollupOptions?.external
 
-    expect(external).toEqual(expect.arrayContaining([
-      'electron',
-      'node-pty',
-      '@modelcontextprotocol/client'
-    ]))
-    expect(external).not.toContain('@tylina/document-intelligence')
-    expect(
-      Array.isArray(external) &&
-        external.some(
-          (entry) =>
-            entry instanceof RegExp &&
-            entry.test('@modelcontextprotocol/client/stdio')
-        )
-    ).toBe(true)
+    expect(external).toEqual(['electron', 'node-pty'])
   })
 
   test('keeps Electron runtime imports external across preload entry points', () => {

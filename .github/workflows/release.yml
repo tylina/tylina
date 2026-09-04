@@ -242,6 +242,12 @@ jobs:
           ELECTRON_CACHE: ${{ runner.temp }}/electron
           ELECTRON_BUILDER_CACHE: ${{ runner.temp }}/electron-builder
 
+      - name: Audit packaged size
+        run: pnpm audit:desktop-package -- --require-artifact
+
+      - name: Verify packaged terminal runtime
+        run: node benchmarks/electron/packaged-terminal-smoke.mjs
+
       - name: Verify packaged MCP and bundled sidecar
         run: node benchmarks/electron/packaged-mcp-smoke.mjs
 

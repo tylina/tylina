@@ -133,11 +133,15 @@ Tylina 可以提供 Agent 候选，
 安装与升级应显示来源和版本；
 测试连接不应自动发送用户 prompt。
 
-新会话选择器同时显示内置、本机发现和用户配置的可用连接，
+新会话选择器同时显示随包 adapter、本机发现和用户配置的可用连接，
 并提供直接进入 Agent 与 AI 设置的管理入口和在线 ACP 配置指南。
 自动发现只覆盖 Tylina 明确支持的 ACP launch vector；
 任意本地或私有 Agent 必须由用户配置 executable 和独立参数，
 不能把 shell command 当作配置格式。
+
+Tylina 不内置 Codex runtime；发现本机 `codex` 后，
+才通过轻量 Codex ACP adapter 暴露 Codex 候选。
+没有可用 Agent 时只显示配置与帮助入口，不能用不存在的 Codex 创建 session。
 
 ## 核心优先级
 

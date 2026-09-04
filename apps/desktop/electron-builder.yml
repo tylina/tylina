@@ -1,6 +1,11 @@
 appId: orangex4.tylina
 productName: Tylina
 asar: true
+compression: maximum
+electronLanguages:
+  - en
+  - zh_CN
+  - zh_TW
 
 directories:
   output: ../../release
@@ -9,8 +14,15 @@ directories:
 files:
   - out/**/*
   - package.json
+  - "!**/*.map"
 
 extraResources:
+  - from: node_modules/@agentclientprotocol/codex-acp
+    to: agents/codex-acp
+    filter:
+      - dist/index.js
+      - LICENSE
+      - package.json
   - from: resources/runtime
     to: runtime
     filter:
@@ -26,9 +38,6 @@ extraResources:
 
 asarUnpack:
   - node_modules/node-pty/**/*
-  - node_modules/@agentclientprotocol/codex-acp/**/*
-  - node_modules/@openai/codex/**/*
-  - node_modules/@openai/codex-*/**/*
 
 artifactName: ${productName}-${version}-${os}-${arch}.${ext}
 

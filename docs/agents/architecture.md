@@ -159,7 +159,8 @@ macOS/Linux 使用有效 `$SHELL` 的 login shell，并回退到系统 shell。
 Git Bash、WSL 或自定义参数只能通过未来的显式 profile 扩展。
 
 ACP Agent 遵守相同进程边界：
-main 持有 typed Agent catalog，并始终提供随应用发行的 Codex ACP adapter。
+main 持有 typed Agent catalog，并提供随应用发行的轻量 Codex ACP adapter；
+只有发现本机 `codex` 后，catalog 才显示 Codex 候选。
 随应用或本机发现的其它 Agent 通过固定 adapter 定义和平台 path library 检查已知 launch command；
 这类发现只检查 executable 文件，不执行 shell、Agent 或用户 prompt。
 发现环境保留继承的 PATH，并只补充平台常见用户级 binary 目录和浅层 version-manager 目录；
@@ -530,6 +531,19 @@ JavaScript/WASM 依赖必须来自 `package.json` 与 lockfile 固定的发布�
 发行构建在目标系统原生编译 release sidecar，
 并与同平台 Tinymist LSP 一起放入 Electron runtime resources；
 安装后的应用不调用 Cargo，也不读取仓库 checkout。
+发行 runtime 使用带版本身份的 size-optimized release profile：thin LTO、单 codegen unit、
+panic abort 与 symbol stripping。Tinymist binary cache 同时绑定上游 revision 和该 profile 身份，
+不能因 revision 未变而复用旧的未压缩 binary。
+Renderer 与纯 JavaScript main dependency 必须在 build 时 bundle；production dependency 只保留必须作为
+物理文件运行的 `node-pty` native module。
+Codex runtime 不随应用发行；只有发现本机 `codex` 后，
+才通过随包发布的轻量 Codex ACP adapter 提供候选。
+adapter 作为独立 resource 发布，
+不能让它的 `@openai/codex` dependency tree 进入 ASAR 或 unpacked resources。
+不能把 Monaco、ONNX runtime、React、icons、source maps、test 或 example 作为重复 `node_modules` 打包。
+Electron release 只保留 English、Simplified Chinese 与 Traditional Chinese locale。
+CI 对 app ASAR、unpacked runtime、native runtime、Skills、Resources 和 installer 分别执行 size budget，
+并从 ASAR 内容拒绝已知 build-only module 与 source map；预算失败不能发布。
 开发模式默认直接启动已构建的 release sidecar；
 仅在二进制不存在时才通过 Cargo 构建并启动。
 显式 debug 命令才使用 debug profile。

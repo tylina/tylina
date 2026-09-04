@@ -19,6 +19,42 @@ afterEach(() => {
 })
 
 describe('WorkspaceAgentPicker', () => {
+  test('keeps configuration available when no ACP Agent is installed', () => {
+    const onManageConnections = vi.fn()
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    roots.push(root)
+
+    act(() => root.render(
+      <WorkspaceAgentPicker
+        state={{
+          status: 'ready',
+          error: null,
+          catalog: { defaultAgentId: null, agents: [] },
+          refresh: () => undefined
+        }}
+        defaultAgentId={null}
+        isStarting={false}
+        onRefresh={() => undefined}
+        onSelect={() => undefined}
+        onManageConnections={onManageConnections}
+        onClose={() => undefined}
+      />
+    ))
+
+    expect(container.textContent).toContain(
+      'No ACP Agent is currently available.'
+    )
+    expect(container.textContent).toContain('Add or manage ACP Agent')
+    act(() => {
+      container.querySelector<HTMLButtonElement>(
+        '.workspaceAgentPickerManage'
+      )?.click()
+    })
+    expect(onManageConnections).toHaveBeenCalledOnce()
+  })
+
   test('keeps configured ACP management next to Agent selection', () => {
     const onManageConnections = vi.fn()
     const container = document.createElement('div')

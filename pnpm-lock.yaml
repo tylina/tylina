@@ -8,12 +8,19 @@ importers:
 
   .:
     devDependencies:
+      '@electron/asar':
+        specifier: 3.4.1
+        version: 3.4.1
       cross-spawn:
         specifier: 7.0.6
         version: 7.0.6
 
   apps/desktop:
     dependencies:
+      node-pty:
+        specifier: 1.2.0-beta.14
+        version: 1.2.0-beta.14
+    devDependencies:
       '@agentclientprotocol/codex-acp':
         specifier: 1.1.7
         version: 1.1.7
@@ -38,6 +45,30 @@ importers:
       '@tylina/document-intelligence':
         specifier: workspace:*
         version: link:../../packages/document-intelligence
+      '@types/cross-spawn':
+        specifier: 6.0.6
+        version: 6.0.6
+      '@types/hast':
+        specifier: 3.0.4
+        version: 3.0.4
+      '@types/mdast':
+        specifier: 4.0.4
+        version: 4.0.4
+      '@types/node':
+        specifier: ^26.1.0
+        version: 26.1.0
+      '@types/react':
+        specifier: ^19.2.17
+        version: 19.2.17
+      '@types/react-dom':
+        specifier: ^19.2.3
+        version: 19.2.3(@types/react@19.2.17)
+      '@types/semver':
+        specifier: 7.7.1
+        version: 7.7.1
+      '@vitejs/plugin-react':
+        specifier: ^5.2.0
+        version: 5.2.0(vite@7.3.6(@types/node@26.1.0)(jiti@2.7.0)(lightningcss@1.32.0))
       '@xterm/addon-fit':
         specifier: 0.11.0
         version: 0.11.0
@@ -47,6 +78,9 @@ importers:
       '@xyflow/react':
         specifier: 12.11.2
         version: 12.11.2(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
+      cross-env:
+        specifier: ^10.1.0
+        version: 10.1.0
       cross-spawn:
         specifier: 7.0.6
         version: 7.0.6
@@ -56,9 +90,21 @@ importers:
       detypify-service:
         specifier: 0.2.4
         version: 0.2.4
+      electron:
+        specifier: ^43.0.0
+        version: 43.0.0
+      electron-builder:
+        specifier: 26.15.3
+        version: 26.15.3(electron-builder-squirrel-windows@26.15.3)
+      electron-vite:
+        specifier: 5.0.0
+        version: 5.0.0(vite@7.3.6(@types/node@26.1.0)(jiti@2.7.0)(lightningcss@1.32.0))
       elkjs:
         specifier: 0.11.0
         version: 0.11.0
+      happy-dom:
+        specifier: ^20.0.11
+        version: 20.10.6
       hast-util-from-html:
         specifier: 2.0.3
         version: 2.0.3
@@ -95,9 +141,6 @@ importers:
       monaco-editor:
         specifier: 0.55.1
         version: 0.55.1
-      node-pty:
-        specifier: 1.2.0-beta.14
-        version: 1.2.0-beta.14
       onnxruntime-web:
         specifier: 1.17.1
         version: 1.17.1
@@ -110,6 +153,15 @@ importers:
       semver:
         specifier: 7.7.4
         version: 7.7.4
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+      vite:
+        specifier: ^7.3.6
+        version: 7.3.6(@types/node@26.1.0)(jiti@2.7.0)(lightningcss@1.32.0)
+      vitest:
+        specifier: ^4.1.9
+        version: 4.1.9(@types/node@26.1.0)(happy-dom@20.10.6)(vite@7.3.6(@types/node@26.1.0)(jiti@2.7.0)(lightningcss@1.32.0))
       vscode-oniguruma:
         specifier: 1.7.0
         version: 1.7.0
@@ -122,55 +174,6 @@ importers:
       zod:
         specifier: 4.4.3
         version: 4.4.3
-    devDependencies:
-      '@types/cross-spawn':
-        specifier: 6.0.6
-        version: 6.0.6
-      '@types/hast':
-        specifier: 3.0.4
-        version: 3.0.4
-      '@types/mdast':
-        specifier: 4.0.4
-        version: 4.0.4
-      '@types/node':
-        specifier: ^26.1.0
-        version: 26.1.0
-      '@types/react':
-        specifier: ^19.2.17
-        version: 19.2.17
-      '@types/react-dom':
-        specifier: ^19.2.3
-        version: 19.2.3(@types/react@19.2.17)
-      '@types/semver':
-        specifier: 7.7.1
-        version: 7.7.1
-      '@vitejs/plugin-react':
-        specifier: ^5.2.0
-        version: 5.2.0(vite@7.3.6(@types/node@26.1.0)(jiti@2.7.0)(lightningcss@1.32.0))
-      cross-env:
-        specifier: ^10.1.0
-        version: 10.1.0
-      electron:
-        specifier: ^43.0.0
-        version: 43.0.0
-      electron-builder:
-        specifier: 26.15.3
-        version: 26.15.3(electron-builder-squirrel-windows@26.15.3)
-      electron-vite:
-        specifier: 5.0.0
-        version: 5.0.0(vite@7.3.6(@types/node@26.1.0)(jiti@2.7.0)(lightningcss@1.32.0))
-      happy-dom:
-        specifier: ^20.0.11
-        version: 20.10.6
-      typescript:
-        specifier: ^6.0.3
-        version: 6.0.3
-      vite:
-        specifier: ^7.3.6
-        version: 7.3.6(@types/node@26.1.0)(jiti@2.7.0)(lightningcss@1.32.0)
-      vitest:
-        specifier: ^4.1.9
-        version: 4.1.9(@types/node@26.1.0)(happy-dom@20.10.6)(vite@7.3.6(@types/node@26.1.0)(jiti@2.7.0)(lightningcss@1.32.0))
 
   packages/document-intelligence:
     devDependencies:

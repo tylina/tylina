@@ -1,6 +1,6 @@
 {
   "name": "@tylina/desktop",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "description": "A document-first desktop editor for Typst.",
   "author": {
@@ -40,6 +40,9 @@
     "package:linux": "pnpm run build && electron-builder --linux --publish never"
   },
   "dependencies": {
+    "node-pty": "1.2.0-beta.14"
+  },
+  "devDependencies": {
     "@agentclientprotocol/codex-acp": "1.1.7",
     "@agentclientprotocol/sdk": "1.3.0",
     "@modelcontextprotocol/client": "2.0.0",
@@ -48,6 +51,13 @@
     "@myriaddreamin/typst.ts": "0.8.0-rc3",
     "@tabler/icons-react": "^3.44.0",
     "@tylina/document-intelligence": "workspace:*",
+    "@types/cross-spawn": "6.0.6",
+    "@types/hast": "3.0.4",
+    "@types/mdast": "4.0.4",
+    "@types/node": "^26.1.0",
+    "@types/react": "^19.2.17",
+    "@types/react-dom": "^19.2.3",
+    "@types/semver": "7.7.1",
     "@xterm/addon-fit": "0.11.0",
     "@xterm/xterm": "6.0.0",
     "@xyflow/react": "12.11.2",
@@ -67,7 +77,6 @@
     "micromark": "4.0.2",
     "micromark-extension-gfm": "3.0.0",
     "monaco-editor": "0.55.1",
-    "node-pty": "1.2.0-beta.14",
     "onnxruntime-web": "1.17.1",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
@@ -75,16 +84,7 @@
     "vscode-oniguruma": "1.7.0",
     "vscode-textmate": "9.2.0",
     "vscode-uri": "3.1.0",
-    "zod": "4.4.3"
-  },
-  "devDependencies": {
-    "@types/cross-spawn": "6.0.6",
-    "@types/hast": "3.0.4",
-    "@types/mdast": "4.0.4",
-    "@types/node": "^26.1.0",
-    "@types/react": "^19.2.17",
-    "@types/react-dom": "^19.2.3",
-    "@types/semver": "7.7.1",
+    "zod": "4.4.3",
     "@vitejs/plugin-react": "^5.2.0",
     "cross-env": "^10.1.0",
     "electron": "^43.0.0",

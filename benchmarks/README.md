@@ -12,6 +12,19 @@ responsive, so changes that affect visible interaction should use all relevant l
 | `renderer` | Real sidecar + production renderer/Node models | Incremental frame/DOM phases and large workspace/LSP/sidebar models |
 | `electron` | Real Electron window driven through CDP | Canonical input acceptance, visible preview, selection, viewport behavior, renderer phases, and sidecar phases |
 
+## Package footprint
+
+After producing an unpacked application with `pnpm package:dir`, audit its component sizes and ASAR contents:
+
+```sh
+pnpm audit:desktop-package
+```
+
+Release CI adds `--require-artifact`. The audit budgets ASAR, unpacked runtime, native runtime, Skills,
+total Resources, and each current-platform installer separately. It also rejects source maps and known
+renderer/build-only packages in ASAR, so a dependency classification change cannot silently copy the full
+Monaco, ONNX, React, or icon packages beside their already bundled renderer assets.
+
 The sidecar suite records page-summary duration, response bytes, and page count after
 an edit. It rejects summary items that contain SVG, so a metadata-only MCP path cannot
 silently regress into full rendered-page serialization.
@@ -294,7 +307,7 @@ pnpm test:electron:agent-quick-insert
 ```
 
 Audit selected built-in Skills through production Electron, the release sidecar,
-the bundled authenticated Codex ACP, and real Tylina MCP tools:
+an authenticated system Codex through the packaged ACP adapter, and real Tylina MCP tools:
 
 ```sh
 pnpm test:electron:agent-skills-real -- --skills=quick-slides,write-cv

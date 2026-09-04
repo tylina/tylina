@@ -304,7 +304,7 @@ async function openRealCodexAgent(client) {
         !prompt.disabled
       )
     })()`,
-    { timeoutMs: 45_000, description: 'the ready bundled Codex session' }
+    { timeoutMs: 45_000, description: 'the ready system Codex session' }
   )
 }
 

@@ -31,7 +31,8 @@ import {
   resolveAgentExecutableSearchDirectories
 } from './agent-executable-discovery'
 
-export const BUNDLED_CODEX_AGENT_ID = 'bundled-codex'
+// Keep the persisted identifier stable across Codex launch-source changes.
+export const CODEX_AGENT_ID = 'bundled-codex'
 
 interface DetectedAgentDefinition {
   id: string
@@ -132,10 +133,30 @@ export function createWorkspaceAgentCatalogService({
   testCwd?: string
   resolveExecutableDirectories?: () => Promise<string[]>
 }): WorkspaceAgentCatalogService {
-  const bundledEntrypoint = resolveCodexAcpEntrypoint({
+  const codexAdapterEntrypoint = resolveCodexAcpEntrypoint({
     isPackaged,
     resourcesPath
   })
+
+  const resolveCodexLaunch = async (
+    directories: string[],
+    launchEnv: NodeJS.ProcessEnv
+  ): Promise<ResolvedAgentLaunch | null> => {
+    const codexPath = await resolveExecutableOnPath('codex', {
+      env,
+      platform,
+      canExecute,
+      directories
+    })
+    return codexPath
+      ? createCodexLaunch({
+          appExecutablePath: executablePath,
+          adapterEntrypoint: codexAdapterEntrypoint,
+          codexPath,
+          env: launchEnv
+        })
+      : null
+  }
 
   const resolveDetectedLaunches = async (
     directories: string[],
@@ -194,16 +215,13 @@ export function createWorkspaceAgentCatalogService({
       platform,
       directories
     })
-    const [detected, configured] = await Promise.all([
+    const [codex, detected, configured] = await Promise.all([
+      resolveCodexLaunch(directories, launchEnv),
       resolveDetectedLaunches(directories, launchEnv),
       resolveConfiguredLaunches(directories, launchEnv)
     ])
     return [
-      createBundledCodexLaunch({
-        executablePath,
-        entrypoint: bundledEntrypoint,
-        env: launchEnv
-      }),
+      ...(codex ? [codex] : []),
       ...detected,
       ...configured.launches
     ]
@@ -213,7 +231,7 @@ export function createWorkspaceAgentCatalogService({
     async listAgents() {
       const launches = await resolveLaunches()
       return {
-        defaultAgentId: BUNDLED_CODEX_AGENT_ID,
+        defaultAgentId: null,
         agents: launches.map((launch) => ({ ...launch.entry }))
       }
     },
@@ -355,9 +373,7 @@ export function resolveCodexAcpEntrypoint({
   if (isPackaged) {
     return join(
       resourcesPath,
-      'app.asar.unpacked',
-      'node_modules',
-      '@agentclientprotocol',
+      'agents',
       'codex-acp',
       'dist',
       'index.js'
@@ -400,27 +416,30 @@ export async function resolveExecutableOnPath(
   return null
 }
 
-function createBundledCodexLaunch({
-  executablePath,
-  entrypoint,
+function createCodexLaunch({
+  appExecutablePath,
+  adapterEntrypoint,
+  codexPath,
   env
 }: {
-  executablePath: string
-  entrypoint: string
+  appExecutablePath: string
+  adapterEntrypoint: string
+  codexPath: string
   env: NodeJS.ProcessEnv
 }): ResolvedAgentLaunch {
   return {
     entry: {
-      id: BUNDLED_CODEX_AGENT_ID,
+      id: CODEX_AGENT_ID,
       name: 'Codex',
       description: null,
-      source: 'bundled',
-      launchHint: null
+      source: 'detected',
+      launchHint: 'codex'
     },
-    executablePath,
-    args: [entrypoint],
+    executablePath: appExecutablePath,
+    args: [adapterEntrypoint],
     env: {
       ...env,
+      CODEX_PATH: codexPath,
       ELECTRON_RUN_AS_NODE: '1',
       INITIAL_AGENT_MODE: env.INITIAL_AGENT_MODE?.trim() || 'agent'
     }

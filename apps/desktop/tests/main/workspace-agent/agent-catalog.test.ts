@@ -2,8 +2,9 @@ import { describe, expect, test, vi } from 'vitest'
 import { fileURLToPath } from 'node:url'
 
 import {
-  BUNDLED_CODEX_AGENT_ID,
+  CODEX_AGENT_ID,
   createWorkspaceAgentCatalogService,
+  resolveCodexAcpEntrypoint,
   resolveExecutableOnPath
 } from '../../../src/main/workspace-agent/agent-catalog'
 import type {
@@ -71,14 +72,21 @@ describe('workspace Agent catalog', () => {
         INITIAL_AGENT_MODE: 'plan'
       },
       platform: 'linux',
-      canExecute: async (path) => path === '/tools/gemini',
+      canExecute: async (path) => new Set([
+        '/tools/codex',
+        '/tools/gemini'
+      ]).has(path),
       runtimeFactory
     })
 
     await expect(service.listAgents()).resolves.toMatchObject({
-      defaultAgentId: BUNDLED_CODEX_AGENT_ID,
+      defaultAgentId: null,
       agents: [
-        { id: BUNDLED_CODEX_AGENT_ID, source: 'bundled' },
+        {
+          id: CODEX_AGENT_ID,
+          source: 'detected',
+          launchHint: 'codex'
+        },
         {
           id: 'gemini',
           source: 'detected',
@@ -101,17 +109,17 @@ describe('workspace Agent catalog', () => {
     expect(runtimeOptions.at(-1)?.env?.ELECTRON_RUN_AS_NODE).toBeUndefined()
 
     await service.createRuntime({
-      agentId: BUNDLED_CODEX_AGENT_ID,
+      agentId: CODEX_AGENT_ID,
       cwd: '/workspace',
       callbacks
     })
     expect(runtimeOptions.at(-1)).toMatchObject({
       executablePath: '/app/tylina',
       args: [
-        '/app/resources/app.asar.unpacked/node_modules/' +
-          '@agentclientprotocol/codex-acp/dist/index.js'
+        '/app/resources/agents/codex-acp/dist/index.js'
       ],
       env: {
+        CODEX_PATH: '/tools/codex',
         ELECTRON_RUN_AS_NODE: '1',
         INITIAL_AGENT_MODE: 'plan'
       }
@@ -123,6 +131,38 @@ describe('workspace Agent catalog', () => {
       callbacks
     })).rejects.toThrow('no longer available')
     expect(runtimeFactory).toHaveBeenCalledTimes(2)
+  })
+
+  test('does not offer or default to Codex when no ACP Agent is installed', async () => {
+    const runtimeFactory = vi.fn()
+    const service = createWorkspaceAgentCatalogService({
+      isPackaged: true,
+      resourcesPath: '/app/resources',
+      executablePath: '/app/tylina',
+      clientVersion: '0.2.0',
+      env: { PATH: '/tools' },
+      platform: 'linux',
+      canExecute: async () => false,
+      runtimeFactory
+    })
+
+    await expect(service.listAgents()).resolves.toEqual({
+      defaultAgentId: null,
+      agents: []
+    })
+    await expect(service.createRuntime({
+      agentId: CODEX_AGENT_ID,
+      cwd: '/workspace',
+      callbacks: createCallbacks()
+    })).rejects.toThrow('no longer available')
+    expect(runtimeFactory).not.toHaveBeenCalled()
+  })
+
+  test('resolves the packaged Codex adapter outside app.asar', () => {
+    expect(resolveCodexAcpEntrypoint({
+      isPackaged: true,
+      resourcesPath: '/app/resources'
+    })).toBe('/app/resources/agents/codex-acp/dist/index.js')
   })
 
   test('detects common native ACP Agents with their documented launch vectors', async () => {
@@ -221,7 +261,6 @@ describe('workspace Agent catalog', () => {
 
     await expect(service.listAgents()).resolves.toMatchObject({
       agents: [
-        { id: BUNDLED_CODEX_AGENT_ID, source: 'bundled' },
         {
           id: 'custom-ready',
           source: 'configured',

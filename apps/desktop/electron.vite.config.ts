@@ -5,22 +5,7 @@ import react from '@vitejs/plugin-react'
 
 import { createDesktopMainEntryContractPlugin } from './build-config/main-entry-contract'
 
-interface DesktopPackageManifest {
-  dependencies?: Record<string, string>
-}
-
-const desktopManifest = JSON.parse(
-  readFileSync(new URL('./package.json', import.meta.url), 'utf8')
-) as DesktopPackageManifest
-const bundledMainDependencies = new Set(['@tylina/document-intelligence'])
-const externalMainDependencies = Object
-  .keys(desktopManifest.dependencies ?? {})
-  .filter((dependency) => !bundledMainDependencies.has(dependency))
-const externalMainDependencySubpaths = new RegExp(
-  `^(?:${externalMainDependencies
-    .map((dependency) => dependency.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&'))
-    .join('|')})/`
-)
+const externalMainDependencies = ['node-pty']
 
 const workspaceManifest = readFileSync(
   new URL('../../Cargo.toml', import.meta.url),
@@ -39,7 +24,7 @@ export default defineConfig({
     build: {
       externalizeDeps: false,
       rollupOptions: {
-        external: ['electron', ...externalMainDependencies, externalMainDependencySubpaths],
+        external: ['electron', ...externalMainDependencies],
         input: {
           index: resolve('src/main/index.ts'),
           'tylina-mcp': resolve('src/main/tylina-mcp.ts')

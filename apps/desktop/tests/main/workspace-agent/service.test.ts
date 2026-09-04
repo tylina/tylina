@@ -22,6 +22,24 @@ describe('workspace agent service', () => {
     workspaceRootPath = await mkdtemp(join(tmpdir(), 'tylina-workspace-agent-'))
   })
 
+  test('requires an explicit Agent when the catalog has no default', async () => {
+    const createRuntime = vi.fn<CreateWorkspaceAgentRuntime>()
+    const service = createWorkspaceAgentService({
+      createRuntime,
+      defaultAgentId: null,
+      listAgents: async () => ({ defaultAgentId: null, agents: [] }),
+      homePath: tmpdir()
+    })
+
+    await expect(service.create({
+      id: 18,
+      isDestroyed: () => false,
+      send: () => undefined,
+      once: () => undefined
+    }, { workspaceRootPath })).rejects.toThrow('agent selection is invalid')
+    expect(createRuntime).not.toHaveBeenCalled()
+  })
+
   test('streams one accepted prompt through a ready ACP session', async () => {
     const fixture = createFixture()
     const descriptor = await fixture.service.create(fixture.owner, {

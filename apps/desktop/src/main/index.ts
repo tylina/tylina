@@ -130,7 +130,6 @@ import {
   createTylinaMcpServerDefinition
 } from './workspace-agent/tylina-mcp-launch'
 import {
-  BUNDLED_CODEX_AGENT_ID,
   createExecutableInspector,
   createWorkspaceAgentCatalogService,
   resolveConfiguredExecutable
@@ -364,7 +363,7 @@ const workspaceAgentMcpService = createWorkspaceAgentMcpService({
 })
 const workspaceAgentService = createWorkspaceAgentService({
   draftsDirPath: workspacePersistencePaths.draftsDirPath,
-  defaultAgentId: BUNDLED_CODEX_AGENT_ID,
+  defaultAgentId: null,
   listAgents: () => workspaceAgentCatalogService.listAgents(),
   createRuntime: async (options) => workspaceAgentCatalogService.createRuntime({
     ...options,

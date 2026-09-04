@@ -125,7 +125,7 @@ export interface WorkspaceAgentCatalogEntry {
 }
 
 export interface WorkspaceAgentCatalog {
-  defaultAgentId: string
+  defaultAgentId: string | null
   agents: WorkspaceAgentCatalogEntry[]
 }
 

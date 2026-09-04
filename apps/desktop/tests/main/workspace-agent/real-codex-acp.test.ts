@@ -13,7 +13,7 @@ import {
 
 const runRealAcpSmoke = process.env.TYLINA_REAL_ACP_SMOKE === '1' ? test : test.skip
 
-runRealAcpSmoke('initializes the bundled Codex ACP adapter and starts a session', async () => {
+runRealAcpSmoke('connects a system Codex through the packaged ACP adapter', async () => {
   const cwd = await mkdtemp(join(tmpdir(), 'tylina-real-codex-acp-'))
   const agentText: string[] = []
   const commandSnapshots: string[][] = []
@@ -61,6 +61,7 @@ runRealAcpSmoke('initializes the bundled Codex ACP adapter and starts a session'
     fallbackAgentName: 'Codex',
     env: {
       ...process.env,
+      CODEX_PATH: process.env.TYLINA_REAL_ACP_CODEX_PATH?.trim() || 'codex',
       ELECTRON_RUN_AS_NODE: '1',
       INITIAL_AGENT_MODE: process.env.INITIAL_AGENT_MODE?.trim() || 'agent'
     }

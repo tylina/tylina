@@ -176,7 +176,7 @@ export function createWorkspaceAgentService({
 }: {
   createRuntime: CreateWorkspaceAgentRuntime
   listAgents: () => Promise<WorkspaceAgentCatalog>
-  defaultAgentId: string
+  defaultAgentId: string | null
   homePath?: string
   draftsDirPath?: string
 }): WorkspaceAgentService {
