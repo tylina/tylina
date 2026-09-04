@@ -25,19 +25,25 @@ const childSource = String.raw`
     env: process.env
   })
   let output = ''
+  let settled = false
+  let timeout
+  const finish = (code, stream, message) => {
+    if (settled) return
+    settled = true
+    if (timeout) clearTimeout(timeout)
+    stream.write(message, () => process.exit(code))
+  }
   terminal.onData((data) => { output += data })
   terminal.onExit(() => {
     if (!output.includes('${marker}')) {
-      process.stderr.write(output)
-      process.exitCode = 1
+      finish(1, process.stderr, output)
       return
     }
-    process.stdout.write('${marker}\\n')
+    finish(0, process.stdout, '${marker}\\n')
   })
-  setTimeout(() => {
-    process.stderr.write('Timed out waiting for packaged PTY output.\\n')
+  timeout = setTimeout(() => {
+    finish(1, process.stderr, 'Timed out waiting for packaged PTY output.\\n')
     terminal.kill()
-    process.exit(1)
   }, 5_000).unref()
 `
 
