@@ -37,6 +37,13 @@ describe('desktop release packaging', () => {
     )
   })
 
+  test('runs the full packaged Agent UI smoke once on Linux x64', () => {
+    const workflow = readFileSync(releaseWorkflowPath, 'utf8')
+
+    expect(workflow).toContain("if: matrix.name == 'Linux-x64'")
+    expect(workflow.match(/packaged-agent-smoke\.mjs/g)).toHaveLength(1)
+  })
+
   test('packages only dependencies that must remain as physical runtime files', () => {
     expect(desktopPackage.dependencies).toEqual({
       'node-pty': '1.2.0-beta.14'

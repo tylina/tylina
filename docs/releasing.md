@@ -33,10 +33,11 @@ releasing.
 | Linux | arm64 | `ubuntu-22.04-arm` | AppImage, DEB |
 | Linux | x64 | `ubuntu-22.04` | AppImage, DEB |
 
-Each native matrix job runs the packaged MCP smoke against the bundled sidecar and the packaged Agent workflow
-against the unpacked application before uploading installers. Linux runs the real-window Agent smoke under Xvfb.
-The release is blocked if Agent startup, ACP/MCP child processes, bundled runtime paths, History review, session
-resume, or process shutdown fails on any supported target.
+Each native matrix job audits package size and runs packaged terminal and MCP smoke tests against its bundled
+runtime before uploading installers. Linux x64 additionally runs the complete real-window Agent workflow under
+Xvfb. This representative UI job checks Agent startup, History review, session resume, and process shutdown
+without repeating the same renderer automation on every target. Platform-specific PTY, MCP/sidecar, runtime-path,
+installer, and signature failures still block the release on every supported target.
 
 The matrix follows Tinymist's multi-architecture release layout, but only includes architectures for which Electron, the Rust sidecar, the Tinymist LSP, and `node-pty` can all be built natively on GitHub-hosted runners. ARM32 has no hosted native runner and is leaving Electron's supported binary set; musl, RISC-V, and LoongArch do not have a complete official Electron runtime and native-dependency toolchain.
 
