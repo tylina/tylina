@@ -87,12 +87,12 @@ export async function auditDesktopPackage({
   const rootManifest = JSON.parse(
     await readFile(join(repoRootPath, 'package.json'), 'utf8')
   )
-  const artifactPrefix = createArtifactPrefix({
+  const artifactPrefixes = createArtifactPrefixes({
     version: rootManifest.version,
     platform,
     arch
   })
-  const artifacts = await collectInstallerArtifacts(releasePath, artifactPrefix)
+  const artifacts = await collectInstallerArtifacts(releasePath, artifactPrefixes)
   const sizes = {
     appAsar: await fileSize(appAsarPath),
     appAsarUnpacked: await directorySize(`${appAsarPath}.unpacked`),
@@ -173,11 +173,20 @@ export function formatAuditReport(audit) {
 }
 
 export function createArtifactPrefix({ version, platform, arch }) {
-  const os = platform === 'darwin' ? 'mac' : platform === 'win32' ? 'win' : platform
-  return `Tylina-${version}-${os}-${arch}`
+  return createArtifactPrefixes({ version, platform, arch })[0]
 }
 
-async function collectInstallerArtifacts(releasePath, artifactPrefix) {
+export function createArtifactPrefixes({ version, platform, arch }) {
+  const os = platform === 'darwin' ? 'mac' : platform === 'win32' ? 'win' : platform
+  const architectures = platform === 'linux' && arch === 'x64'
+    ? ['x64', 'x86_64', 'amd64']
+    : [arch]
+  return architectures.map(
+    (architecture) => `Tylina-${version}-${os}-${architecture}`
+  )
+}
+
+async function collectInstallerArtifacts(releasePath, artifactPrefixes) {
   let entries
   try {
     entries = await readdir(releasePath, { withFileTypes: true })
@@ -189,7 +198,7 @@ async function collectInstallerArtifacts(releasePath, artifactPrefix) {
   for (const entry of entries) {
     if (
       !entry.isFile() ||
-      !entry.name.startsWith(artifactPrefix) ||
+      !artifactPrefixes.some((prefix) => entry.name.startsWith(prefix)) ||
       !INSTALLER_EXTENSIONS.has(extname(entry.name))
     ) continue
     artifacts.push({

@@ -3,6 +3,7 @@ import test from 'node:test'
 
 import {
   createArtifactPrefix,
+  createArtifactPrefixes,
   findUnexpectedAsarEntries,
   findUnexpectedResourceEntries,
   formatAuditReport
@@ -19,6 +20,18 @@ test('package audit follows electron-builder artifact platform names', () => {
     platform: 'win32',
     arch: 'x64'
   }), 'Tylina-0.3.0-win-x64')
+})
+
+test('package audit accepts electron-builder Linux x64 architecture aliases', () => {
+  assert.deepEqual(createArtifactPrefixes({
+    version: '0.3.1',
+    platform: 'linux',
+    arch: 'x64'
+  }), [
+    'Tylina-0.3.1-linux-x64',
+    'Tylina-0.3.1-linux-x86_64',
+    'Tylina-0.3.1-linux-amd64'
+  ])
 })
 
 test('package audit rejects a Codex runtime anywhere in resources', () => {
