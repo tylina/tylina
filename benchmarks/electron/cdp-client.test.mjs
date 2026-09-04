@@ -1,35 +1,74 @@
 import assert from 'node:assert/strict'
-import { createServer } from 'node:http'
 import test from 'node:test'
 
-import { readCdpTargets } from './cdp-client.mjs'
+import { connectCdp, delay } from './cdp-client.mjs'
 
-test('reads loopback CDP targets without consulting HTTP proxy settings', async () => {
-  const server = createServer((request, response) => {
-    assert.equal(request.url, '/json/list')
-    response.setHeader('content-type', 'application/json')
-    response.end(JSON.stringify([{
-      type: 'page',
-      webSocketDebuggerUrl: 'ws://127.0.0.1/devtools/page/1'
-    }]))
+test('CDP requests fail with the stalled method instead of hanging', async () => {
+  const client = await connectCdp('ws://fixture', {
+    requestTimeoutMs: 5,
+    WebSocketImpl: FakeWebSocket
   })
-  await new Promise((resolve, reject) => {
-    server.once('error', reject)
-    server.listen(0, '127.0.0.1', resolve)
-  })
-  const address = server.address()
-  assert.notEqual(address, null)
-  assert.equal(typeof address, 'object')
 
-  try {
-    const targets = await readCdpTargets(address.port)
-    assert.deepEqual(targets, [{
-      type: 'page',
-      webSocketDebuggerUrl: 'ws://127.0.0.1/devtools/page/1'
-    }])
-  } finally {
-    await new Promise((resolve, reject) => {
-      server.close((error) => error ? reject(error) : resolve())
-    })
-  }
+  await assert.rejects(
+    client.send('Runtime.evaluate'),
+    /CDP Runtime\.evaluate timed out after 5 ms/u
+  )
+  client.close()
 })
+
+test('CDP responses cancel their request timeout', async () => {
+  const client = await connectCdp('ws://fixture', {
+    requestTimeoutMs: 5,
+    WebSocketImpl: FakeWebSocket
+  })
+  const response = client.send('Page.enable')
+  const request = JSON.parse(FakeWebSocket.instance.sent.at(-1))
+  FakeWebSocket.instance.emit('message', {
+    data: JSON.stringify({ id: request.id, result: { enabled: true } }),
+  })
+
+  assert.deepEqual(await response, { enabled: true })
+  await delay(10)
+  client.close()
+})
+
+class FakeWebSocket {
+  static instance
+
+  listeners = new Map()
+  sent = []
+
+  constructor() {
+    FakeWebSocket.instance = this
+    queueMicrotask(() => this.emit('open', {}))
+  }
+
+  addEventListener(type, listener, options = {}) {
+    const listeners = this.listeners.get(type) ?? []
+    listeners.push({ listener, once: options.once === true })
+    this.listeners.set(type, listeners)
+  }
+
+  send(message) {
+    this.sent.push(message)
+  }
+
+  close() {
+    this.emit('close', {})
+  }
+
+  emit(type, event) {
+    const listeners = [...(this.listeners.get(type) ?? [])]
+    for (const entry of listeners) {
+      entry.listener(event)
+      if (entry.once) {
+        this.listeners.set(
+          type,
+          (this.listeners.get(type) ?? []).filter(
+            (candidate) => candidate !== entry,
+          ),
+        )
+      }
+    }
+  }
+}

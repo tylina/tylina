@@ -49,11 +49,30 @@ export function readCdpTargets(port) {
   })
 }
 
-export async function connectCdp(webSocketUrl) {
-  const socket = new WebSocket(webSocketUrl)
+export async function connectCdp(
+  webSocketUrl,
+  {
+    requestTimeoutMs = 15_000,
+    WebSocketImpl = globalThis.WebSocket
+  } = {}
+) {
+  const socket = new WebSocketImpl(webSocketUrl)
   await new Promise((resolve, reject) => {
-    socket.addEventListener('open', resolve, { once: true })
-    socket.addEventListener('error', reject, { once: true })
+    let settled = false
+    const finish = (callback, value) => {
+      if (settled) return
+      settled = true
+      clearTimeout(timeout)
+      callback(value)
+    }
+    const timeout = setTimeout(() => {
+      finish(
+        reject,
+        new Error(`CDP connection timed out after ${requestTimeoutMs} ms`),
+      )
+    }, requestTimeoutMs)
+    socket.addEventListener('open', () => finish(resolve), { once: true })
+    socket.addEventListener('error', (error) => finish(reject, error), { once: true })
   })
 
   let nextRequestId = 1
@@ -66,6 +85,7 @@ export async function connectCdp(webSocketUrl) {
       const pending = pendingRequests.get(message.id)
       if (!pending) return
       pendingRequests.delete(message.id)
+      clearTimeout(pending.timeout)
       if (message.error) {
         pending.reject(new Error(
           `CDP ${pending.method} failed: ${message.error.message ?? 'unknown error'}`
@@ -82,7 +102,10 @@ export async function connectCdp(webSocketUrl) {
   })
   socket.addEventListener('close', () => {
     const error = new Error('Chrome DevTools Protocol connection closed')
-    for (const pending of pendingRequests.values()) pending.reject(error)
+    for (const pending of pendingRequests.values()) {
+      clearTimeout(pending.timeout)
+      pending.reject(error)
+    }
     pendingRequests.clear()
   })
 
@@ -90,8 +113,20 @@ export async function connectCdp(webSocketUrl) {
     const id = nextRequestId
     nextRequestId += 1
     return new Promise((resolve, reject) => {
-      pendingRequests.set(id, { method, resolve, reject })
-      socket.send(JSON.stringify({ id, method, params }))
+      const timeout = setTimeout(() => {
+        if (!pendingRequests.delete(id)) return
+        reject(new Error(
+          `CDP ${method} timed out after ${requestTimeoutMs} ms`,
+        ))
+      }, requestTimeoutMs)
+      pendingRequests.set(id, { method, resolve, reject, timeout })
+      try {
+        socket.send(JSON.stringify({ id, method, params }))
+      } catch (error) {
+        clearTimeout(timeout)
+        pendingRequests.delete(id)
+        reject(error)
+      }
     })
   }
 
