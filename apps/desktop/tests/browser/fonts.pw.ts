@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { unzipSync } from 'fflate'
-import { savedMain, savedWorkspace } from './helpers'
+import { savedMain, savedWorkspace, webMenuAction } from './helpers'
 
 test('Fonts previews with Typst, imports durable bytes, and inserts an undoable font setting', async ({ page }) => {
   const errors: string[] = []
@@ -14,7 +14,7 @@ test('Fonts previews with Typst, imports durable bytes, and inserts an undoable 
   const original = 'A font workflow. 中文。'
   await page.keyboard.insertText(original)
   await expect(page.locator('.typst-doc')).toBeVisible()
-  await page.getByRole('button', { name: 'Fonts', exact: true }).click()
+  await webMenuAction(page, 'Tools', 'Fonts')
   const dialog = page.getByRole('dialog', { name: 'Fonts', exact: true })
   await dialog.locator('.fontBrowserList button').filter({ hasText: 'Noto Serif CJK SC' }).click()
   await dialog.getByLabel('Preview text').fill('字体预览 0123')
@@ -40,12 +40,12 @@ test('Fonts previews with Typst, imports durable bytes, and inserts an undoable 
   await expect.poll(() => savedMain(page)).toBe(original)
 
   const download = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Download ZIP', exact: true }).click()
+  await webMenuAction(page, 'File', 'Download ZIP')
   const archive = await download
   const files = unzipSync(await readFile((await archive.path())!))
   expect(Buffer.from(files['fonts/Custom Serif.otf'])).toEqual(font)
   await page.reload()
-  await page.getByRole('button', { name: 'Fonts', exact: true }).click()
+  await webMenuAction(page, 'Tools', 'Fonts')
   await expect(dialog.getByRole('button', { name: 'Custom Serif.otf', exact: true })).toBeVisible()
   await dialog.getByRole('button', { name: 'Custom Serif.otf', exact: true }).click()
   await expect(dialog).toBeHidden()
@@ -55,11 +55,11 @@ test('Fonts previews with Typst, imports durable bytes, and inserts an undoable 
   await page.getByRole('menuitem', { name: 'Delete', exact: true }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete', exact: true }).click()
   await expect.poll(async () => (await savedWorkspace(page))?.resources[path]).toBeUndefined()
-  await page.getByRole('button', { name: 'Fonts', exact: true }).click()
+  await webMenuAction(page, 'Tools', 'Fonts')
   await expect(dialog.getByRole('button', { name: 'Custom Serif.otf', exact: true })).toBeHidden()
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()
-  await expect(page.getByRole('button', { name: 'Fonts', exact: true })).toBeFocused()
+  await expect(page.getByRole('button', { name: 'Tools', exact: true })).toBeFocused()
   expect(errors).toEqual([])
 })
 
@@ -72,7 +72,7 @@ test('Font import rejects malformed bytes before changing a working workspace', 
   await expect(page.locator('.typst-doc')).toBeVisible()
   await expect.poll(() => savedMain(page)).toBe('Preserve this document.')
   const before = await savedWorkspace(page)
-  await page.getByRole('button', { name: 'Fonts', exact: true }).click()
+  await webMenuAction(page, 'Tools', 'Fonts')
   const chooser = page.waitForEvent('filechooser')
   await page.getByRole('button', { name: 'Import fonts…', exact: true }).click()
   await (await chooser).setFiles({ name: 'broken.otf', mimeType: 'font/otf', buffer: Buffer.from('Not a supported font') })

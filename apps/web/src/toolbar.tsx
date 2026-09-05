@@ -1,0 +1,91 @@
+import { useEffect, useReducer, type ReactNode } from 'react'
+import { createRoot } from 'react-dom/client'
+import { IconSearch, IconSettings, IconLayoutSidebar, IconColumns2, IconFilePlus,
+  IconFolderOpen, IconDownload, IconDeviceFloppy, IconCopy, IconTypography, IconChartBar,
+  IconMath, IconTable, IconSchema, IconPlus, IconFileSettings, IconPackage, IconPresentation } from '@tabler/icons-react'
+import { translateBrowser as t, type createBrowserHost } from '@tylina/browser-host'
+import { createWorkspacePathBasename } from '@tylina/editor-host/workspace-path'
+import { Menu, type MenuItem } from './menu'
+
+type Browser = Awaited<ReturnType<typeof createBrowserHost>>
+type Props = { browser: Browser; onError(error: unknown): void }
+const icon = { size: 16, stroke: 1.65, 'aria-hidden': true as const }
+
+function Toolbar({ browser, onError }: Props) {
+  const { menus, tools, lifecycle, host } = browser
+  const [, update] = useReducer((value: number) => value + 1, 0)
+  useEffect(() => {
+    const unsubscribers = [menus.subscribe(update), lifecycle.subscribe(update)]
+    const observer = new MutationObserver(update)
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] })
+    return () => { unsubscribers.forEach((dispose) => dispose()); observer.disconnect() }
+  }, [browser])
+  const { displayState, fileState } = menus.getState()
+  const ready = lifecycle.isReady()
+  const identity = lifecycle.identity()
+  const entry = fileState.recentEntries.find((entry) => entry.rootPath === identity?.rootPath)
+  const title = entry?.label ?? (identity?.mainFilePath ? createWorkspacePathBasename(identity.mainFilePath) : 'Tylina')
+  useEffect(() => { document.title = title === 'Tylina' ? title : `${title} — Tylina` }, [title])
+  const action = (label: string, callback: () => void, image?: ReactNode, shortcut?: string): MenuItem =>
+    ({ label, action: callback, icon: image, shortcut, disabled: !ready })
+  const mod = navigator.platform.toLowerCase().includes('mac') ? '⌘' : 'Ctrl+'
+  const file = [
+    [action(t('new'), () => menus.commands.newDraft.emit(), <IconFilePlus {...icon} />),
+      action(t('open'), () => menus.commands.openWorkspaceItem.emit('file'), <IconFolderOpen {...icon} />, `${mod}O`),
+      action(t('importFolder'), () => menus.commands.openWorkspaceItem.emit('workspace'))],
+    [action(t('save'), () => { void lifecycle.flush().catch(onError) }, <IconDeviceFloppy {...icon} />, `${mod}S`),
+      action(t('saveCopy'), () => menus.commands.saveWorkspaceAs.emit(), <IconCopy {...icon} />, `⇧${mod}S`),
+      action(t('downloadZip'), () => { void browser.downloadWorkspace().catch(onError) }, <IconDownload {...icon} />)]
+  ]
+  const insert = [
+    [action(t('quickInsert'), () => tools.commands.quickInsert.emit(), <IconPlus {...icon} />),
+      action(t('math'), () => tools.commands.math.emit(), <IconMath {...icon} />),
+      action(t('table'), () => tools.commands.table.emit(), <IconTable {...icon} />)],
+    [action(t('mermaid'), () => tools.commands.mermaid.emit(), <IconSchema {...icon} />),
+      action('Quiver', () => tools.commands.quiver.emit()),
+      action(t('theorem'), () => tools.commands.theorem.emit()),
+      action(t('reuse'), () => tools.commands.documentReuse.emit())]
+  ]
+  const toolGroups = [
+    [action(t('fonts'), () => tools.commands.fonts.emit(), <IconTypography {...icon} />),
+      action(t('statistics'), () => tools.commands.statistics.emit(), <IconChartBar {...icon} />)],
+    [action(t('documentSetup'), () => tools.commands.documentSetup.emit(), <IconFileSettings {...icon} />),
+      action(t('packages'), () => tools.commands.packagePrefix.emit(), <IconPackage {...icon} />),
+      { ...action(t('slides'), () => menus.commands.setSlidesMode.emit(!displayState.slidesMode), <IconPresentation {...icon} />),
+        checked: displayState.slidesMode }],
+    [action(t('find'), () => menus.commands.find.emit(), <IconSearch {...icon} />, `${mod}F`),
+      { ...action(t('settings'), () => { void host.editorSettings?.showSettings() }, <IconSettings {...icon} />, `${mod},`), disabled: false }]
+  ]
+  const toolButton = (label: string, child: ReactNode, callback: () => void, pressed?: boolean) =>
+    <button type="button" className="web-icon-button" aria-label={label} title={label} disabled={!ready}
+      aria-pressed={pressed} onClick={callback}>{child}</button>
+  return <>
+    <div className="web-navigation">
+      <span className="web-brand">Tylina</span>
+      <nav aria-label={t('mainMenu')}><Menu label={t('fileMenu')} groups={file} />
+        <Menu label={t('insert')} groups={insert} /><Menu label={t('toolsMenu')} groups={toolGroups} /></nav>
+    </div>
+    <div className="web-document-identity">
+      <span className="web-document-title" title={title}>{title}</span>
+    </div>
+    <div className="web-view-controls">
+      {toolButton(t('sidebar'), <IconLayoutSidebar {...icon} />, () => menus.commands.setSidebarVisible.emit(!displayState.sidebarVisible), displayState.sidebarVisible)}
+      {toolButton(t('split'), <IconColumns2 {...icon} />, () => menus.commands.setSplitView.emit(!displayState.splitView), displayState.splitView)}
+      {toolButton(t('settings'), <IconSettings {...icon} />, () => { void host.editorSettings?.showSettings() })}
+    </div>
+  </>
+}
+
+export function mountToolbar(element: HTMLElement, browser: Browser, onError: Props['onError']) {
+  const root = createRoot(element)
+  root.render(<Toolbar browser={browser} onError={onError} />)
+  const shortcut = (event: KeyboardEvent) => {
+    if (!(event.metaKey || event.ctrlKey) || event.altKey || event.isComposing) return
+    const key = event.key.toLowerCase()
+    if (key === 's') { event.preventDefault(); if (event.shiftKey) browser.menus.commands.saveWorkspaceAs.emit(); else void browser.lifecycle.flush().catch(onError) }
+    else if (key === 'o') { event.preventDefault(); browser.menus.commands.openWorkspaceItem.emit(event.shiftKey ? 'workspace' : 'file') }
+    else if (key === ',') { event.preventDefault(); void browser.host.editorSettings?.showSettings() }
+  }
+  window.addEventListener('keydown', shortcut)
+  return () => { window.removeEventListener('keydown', shortcut); root.unmount() }
+}

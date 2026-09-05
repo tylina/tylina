@@ -27,13 +27,18 @@ export async function savedWorkspace(page: Page): Promise<PersistedWorkspaceReco
 
 export async function downloadMain(page: Page): Promise<string> {
   const download = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Download ZIP', exact: true }).click()
+  await webMenuAction(page, 'File', 'Download ZIP')
   const archive = await download
   const bytes = await readFile((await archive.path())!)
   const files = unzipSync(bytes)
   const source = Object.entries(files).find(([path]) => path.endsWith('.typ'))
   expect(source).toBeDefined()
   return new TextDecoder().decode(source![1])
+}
+
+export async function webMenuAction(page: Page, menu: string, item: string) {
+  await page.getByRole('button', { name: menu, exact: true }).click()
+  await page.getByRole('menuitem', { name: item, exact: true }).click()
 }
 
 export async function savedMain(page: Page): Promise<string | null> {

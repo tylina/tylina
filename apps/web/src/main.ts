@@ -12,6 +12,7 @@ function showError(error: unknown) {
 
 try {
   const browser = await createBrowserHost({ onError: showError })
+  browser.host.chrome = 'host'
   const editor = mountEditorWindow(root, browser.host)
   const disposeToolbar = mountToolbar(document.getElementById('web-toolbar')!, browser, showError)
   if (import.meta.hot) import.meta.hot.dispose(() => {

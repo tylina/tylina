@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { savedMain, downloadMain } from './helpers'
+import { savedMain, downloadMain, webMenuAction } from './helpers'
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('tylina.locale', 'en'))
@@ -10,7 +10,7 @@ test('Source accepts real Tinymist completion and compiles the resulting source'
   page.on('pageerror', (error) => errors.push(error.message))
   await page.goto('/')
   const picker = page.waitForEvent('filechooser')
-  await page.getByRole('button', { name: 'Open…', exact: true }).click()
+  await webMenuAction(page, 'File', 'Open…')
   await (await picker).setFiles({ name: 'main.typ', mimeType: 'text/plain', buffer: Buffer.from('#let browser_completion = 42\n#bro') })
   await expect.poll(() => savedMain(page)).toContain('#let browser_completion = 42')
   // A failed first compile opens Source for recovery automatically.
@@ -50,7 +50,6 @@ test('Document input, source undo/redo, saved ZIP, and refresh preserve the same
   const sourceBeforeRefresh = await savedMain(page)
   const exported = await downloadMain(page)
   expect(exported).toBe(sourceBeforeRefresh)
-  await expect(page.locator('.web-save-status')).toHaveText('Saved in this browser')
   await page.reload()
   await expect(page.getByRole('button', { name: 'Split', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await expect.poll(() => savedMain(page)).toBe(sourceBeforeRefresh)
@@ -67,7 +66,7 @@ test('Chinese font loading keeps Source editable and compiles its latest revisio
   try {
     await page.goto('/')
     const picker = page.waitForEvent('filechooser')
-    await page.getByRole('button', { name: 'Open…', exact: true }).click()
+    await webMenuAction(page, 'File', 'Open…')
     await (await picker).setFiles({ name: 'main.typ', mimeType: 'text/plain',
       buffer: Buffer.from('#set text(font: "Noto Serif CJK SC")\n= 中文字体\n\n$ sum_(i=1)^n i $') })
     await page.getByRole('button', { name: 'Split', exact: true }).click()
@@ -78,7 +77,6 @@ test('Chinese font loading keeps Source editable and compiles its latest revisio
     await expect.poll(() => savedMain(page)).toContain('下载期间继续输入。')
     release()
     await expect(page.locator('.typst-doc')).toBeVisible({ timeout: 60_000 })
-    await expect(page.locator('.web-save-status')).toHaveText('Saved in this browser')
     await expect(page.locator('#web-notice')).toBeHidden()
   } finally { release() }
 })
@@ -103,7 +101,6 @@ test('failed IndexedDB writes keep edits available for ZIP recovery and prevent 
   await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End')
   await page.keyboard.insertText('\n\nRecovery copy after quota.')
   await expect(page.locator('#web-notice')).toContainText('Browser storage is full')
-  await expect(page.locator('.web-save-status')).toHaveText('Unsaved changes')
   expect(await savedMain(page)).toBe('Saved before quota.')
   const guarded = await page.evaluate(() => {
     const event = new Event('beforeunload', { cancelable: true })

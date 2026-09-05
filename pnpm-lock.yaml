@@ -195,6 +195,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@tabler/icons-react':
+        specifier: ^3.44.0
+        version: 3.44.0(react@19.2.7)
       '@tylina/browser-host':
         specifier: workspace:*
         version: link:../../packages/browser-host
@@ -217,6 +220,12 @@ importers:
       '@types/node':
         specifier: ^26.1.0
         version: 26.1.2
+      '@types/react':
+        specifier: ^19.2.17
+        version: 19.2.17
+      '@types/react-dom':
+        specifier: ^19.2.3
+        version: 19.2.3(@types/react@19.2.17)
       '@vitejs/plugin-react':
         specifier: ^5.2.0
         version: 5.2.0(vite@7.3.6(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.32.0))

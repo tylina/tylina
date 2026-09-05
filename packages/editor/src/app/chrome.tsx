@@ -14,6 +14,7 @@ import {
 } from '../document/document-preview-zoom-chrome'
 import type { Mode } from '../editor/state'
 import { useI18n } from './locale'
+import { useEditorHost } from './editor-host'
 
 const nextProductMode: Record<Mode, Mode> = {
   document: 'split',
@@ -181,6 +182,7 @@ export function AppTitlebar({
 }: AppTitlebarProps): JSX.Element {
   const { t } = useI18n()
   const previewZoom = useDocumentPreviewZoomChrome()
+  const hostOwnsChrome = useEditorHost()?.chrome === 'host'
   const controls = [
     ...(previewZoom.isZoomed ? [
       <button
@@ -254,10 +256,11 @@ export function AppTitlebar({
       )}
     </button>
   ]
+  const visibleControls = hostOwnsChrome ? controls.filter((control) => control.key === 'preview-zoom-reset') : controls
   return (
     <div className="appTitlebar" data-dock={dock} aria-label={t('chrome.controls')}>
       <div className="appTitlebarControls">
-        {dock === 'left' ? [...controls].reverse() : controls}
+        {dock === 'left' ? [...visibleControls].reverse() : visibleControls}
       </div>
     </div>
   )

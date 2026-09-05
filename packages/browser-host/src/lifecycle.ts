@@ -35,6 +35,7 @@ export function createBrowserLifecycle(onError: (error: Error) => void) {
   }
   return { api, flush, hasPendingChanges: pending, subscribe: change.subscribe,
     isReady: () => current !== null,
+    identity: () => current === null ? null : { rootPath: current.rootPath, mainFilePath: current.mainFilePath },
     openPath(path: string) { if (ready) open.emit(path); else pendingPaths.push(path) },
     snapshot: () => current === null ? null : structuredClone(current),
     acceptSaved(workspace: PersistedWorkspaceRecord) {

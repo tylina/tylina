@@ -1,0 +1,57 @@
+import { expect, test } from '@playwright/test'
+import { webMenuAction, savedMain } from './helpers'
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`${theme} writing chrome keeps menus, focus, and narrow font tools usable`, async ({ page }) => {
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    await page.addInitScript((theme) => {
+      localStorage.setItem('tylina.locale', 'en')
+      localStorage.setItem('tylina.colorTheme', theme)
+    }, theme)
+    await page.goto('/')
+    await page.getByTestId('document-input-bridge').waitFor()
+    const chooser = page.waitForEvent('filechooser')
+    await webMenuAction(page, 'File', 'Open…')
+    const source = '#set page(margin: (x: 58pt, y: 48pt))\n#set text(size: 12pt)\n'
+      + '= A place to think\n\nA notebook for ideas, questions, and the work between them.\n\n'
+      + '== Make room for the document\n\nThe page is the starting point. Write freely, shape an idea, '
+      + 'and follow it where it leads. The source is always close at hand.\n\n'
+      + '== A little structure\n\n- Keep the important things within reach.\n- Let the details find their place.\n'
+      + '- Return to the words.\n\n$ integral_0^1 x^2 dif x = 1/3 $'
+    await (await chooser).setFiles({ name: 'Notebook.typ', mimeType: 'text/plain', buffer: Buffer.from(source) })
+    await expect.poll(() => savedMain(page)).toBe(source)
+    await expect(page.locator('.typst-doc')).toBeVisible()
+    await expect(page.locator('.web-document-title')).toContainText('Notebook')
+    await expect.poll(() => page.locator('#web-toolbar').evaluate((element) => element.getBoundingClientRect().height)).toBeLessThanOrEqual(34)
+    await expect(page.locator('#web-toolbar [role="status"]')).toHaveCount(0)
+    await page.screenshot({ path: `../../.benchmarks/web-${theme}.png` })
+    const file = page.getByRole('button', { name: 'File', exact: true })
+    await file.focus()
+    await page.keyboard.press('ArrowDown')
+    await expect(page.getByRole('menuitem', { name: 'New', exact: true })).toBeFocused()
+    await page.keyboard.press('End')
+    await expect(page.getByRole('menuitem', { name: 'Download ZIP', exact: true })).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(file).toBeFocused()
+    await expect(page.getByRole('menu')).toHaveCount(0)
+
+    await page.setViewportSize({ width: 390, height: 844 })
+    await expect.poll(() => page.locator('#web-toolbar').evaluate((element) => element.getBoundingClientRect().height)).toBeLessThanOrEqual(34)
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+    await page.screenshot({ path: `../../.benchmarks/web-${theme}-narrow.png` })
+    await webMenuAction(page, 'Tools', 'Fonts')
+    const dialog = page.getByRole('dialog', { name: 'Fonts', exact: true })
+    await expect(dialog.locator('.fontBrowserList button').first()).toBeVisible()
+    await expect.poll(() => dialog.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
+    await expect(dialog.getByPlaceholder('Search fonts')).toBeFocused()
+    await expect.poll(() => dialog.locator('.fontBrowserSample img').evaluateAll((images) =>
+      images.some((image) => (image as HTMLImageElement).complete && (image as HTMLImageElement).naturalWidth > 0))).toBe(true)
+    await page.screenshot({ path: `../../.benchmarks/web-${theme}-narrow-fonts.png` })
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+    await expect(page.getByRole('button', { name: 'Tools', exact: true })).toBeFocused()
+    expect(await savedMain(page)).toBe(source)
+    expect(errors).toEqual([])
+  })
+}

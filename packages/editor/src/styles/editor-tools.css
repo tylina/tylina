@@ -596,7 +596,14 @@
 }
 
 @media (max-width: 680px) {
-  .fontBrowserBody { grid-template-columns: 42% minmax(0, 1fr); }
-  .fontBrowserDetail { padding: 20px; }
+  .editorToolOverlay { padding: 12px; }
+  .editorToolWindow { width: calc(100vw - 24px); max-height: calc(100dvh - 24px); }
+  .fontBrowser { height: calc(100dvh - 24px); }
+  .fontBrowserBody { display: block; overflow: auto; }
+  .fontBrowserRail { height: 240px; border-right: 0; border-bottom: 1px solid var(--tylina-border-subtle); }
+  .fontBrowserDetail { padding: 18px; overflow: visible; }
+  .fontBrowserTitle { flex-direction: column; gap: 12px; }
+  .fontBrowserTitle h3 { font-size: 20px; overflow-wrap: anywhere; }
+  .fontBrowserActions { justify-content: flex-start; }
   .statisticsGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
