@@ -7,7 +7,9 @@ import './web.css'
 
 const root = document.getElementById('root')!
 const notice = document.getElementById('web-notice')!
-function showError(error: unknown) {
+let persistenceFailure = false
+function showError(error: unknown, context?: 'workspace-persistence') {
+  persistenceFailure = context === 'workspace-persistence'
   const message = document.createElement('span')
   message.textContent = error instanceof Error ? error.message : String(error)
   const dismiss = document.createElement('button')
@@ -25,8 +27,14 @@ try {
   const editor = mountEditorWindow(root, browser.host)
   const disposeRouter = mountWorkspaceRouter(browser, showError)
   const disposeToolbar = mountToolbar(document.getElementById('web-toolbar')!, browser, showError)
+  const disposeNotice = browser.lifecycle.subscribe(() => {
+    if (persistenceFailure && browser.lifecycle.isReady() && !browser.lifecycle.hasPendingChanges()) {
+      notice.hidden = true
+      persistenceFailure = false
+    }
+  })
   if (import.meta.hot) import.meta.hot.dispose(() => {
-    disposeRouter(); disposeToolbar(); editor.dispose(); browser.dispose()
+    disposeNotice(); disposeRouter(); disposeToolbar(); editor.dispose(); browser.dispose()
   })
 } catch (error) {
   root.replaceChildren()

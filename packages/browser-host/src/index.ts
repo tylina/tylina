@@ -38,13 +38,15 @@ export interface BrowserHostOptions {
   }
   workspaceSurface?: BrowserWorkspaceSurface
   workspaceNavigation?: false
-  onError?(error: Error): void
+  onError?(error: Error, context?: 'workspace-persistence'): void
 }
 
 export async function createBrowserHost(options: BrowserHostOptions = {}) {
   const storageName = options.storageName ?? 'tylina-workspaces'
   const database = options.database ?? await openWorkspaceDatabase(storageName)
-  const lifecycle = createBrowserLifecycle(options.onError ?? ((error) => console.error(error)))
+  const reportPersistenceError = (error: Error) => options.onError
+    ? options.onError(error, 'workspace-persistence') : console.error(error)
+  const lifecycle = createBrowserLifecycle(reportPersistenceError)
   const skills = createBrowserSkillResourceReader(new URL('.', document.baseURI))
   const store = new BrowserWorkspaceStore(database, storageName, lifecycle.acceptSaved)
   const compiler = options.runtime?.compiler ?? createBrowserCompiler()
@@ -89,7 +91,8 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
     symbolPalette: { onShow: tools.commands.symbols.subscribe },
     documentIntelligence: createDocumentIntelligenceHost(compiler, sourceCommands),
     sourceEditorLanguageService: languageService,
-    workspacePersistence: options.onError ? reportAsyncErrors(persistence, options.onError) : persistence,
+    workspacePersistence: options.onError
+      ? reportAsyncErrors(persistence, reportPersistenceError) : persistence,
     applicationMenu: menus.api, editorSettings: settings.api, editorTools: tools.api, applicationLifecycle: lifecycle.api
   }
   return {

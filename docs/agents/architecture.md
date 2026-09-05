@@ -199,6 +199,7 @@ Browser 拉取先要求暂存区和工作区相对 HEAD 没有改动，忽略文
 
 显式保存与关闭前检查是不同生命周期入口：显式保存允许重试失败的持久化操作，
 关闭检查保留未处理的错误与冲突保护。错误界面的 Retry 复用同一个保存流程。
+宿主错误通知携带持久化来源；成功保存后只清除对应的持久化错误，不隐藏其他运行时错误。
 嵌入宿主拥有 workspace 选择；编辑器保留文件与资源管理，不显示不能执行的 Save As 或 workspace 切换入口。
 
 ### Node 运行时
@@ -1148,6 +1149,9 @@ Main path 与 Focus path 是独立维度。默认 `template.typ` / `lib.typ` Ign
 - 同一 root 的 workspace refresh 通过 repository baseline reconcile 更新；内容未变的 materialized model 保持对象身份与 history。
   外部真正变化或删除的 resource 才建立 history barrier，并级联失效与其 atomic element 耦合的 branches。
   只有 workspace root 切换才整体 dispose repository。
+- 延迟挂载的 effect 与异步 inspection 通过当前 runtime 获取 repository，
+  读取前检查捕获的 workspace、revision、selection 与 source 是否仍有效；
+  不能跨 workspace 切换继续读取已释放的 repository 实例。
 - Inlay stale cache只能复用同一 URI、range 和 source scope 的真实结果；真实空结果会清空缓存。
 
 Tinymist 的扩展能力可作为 Tylina 后续工具层来源，包括 exported outline、syntax outline、labels、packages、symbols、fonts、document summary、

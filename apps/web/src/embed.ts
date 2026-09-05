@@ -19,8 +19,10 @@ let config: EmbeddingInitialization | undefined
 let disposers: (() => void)[] = []
 let stopped = false
 let mutations = Promise.resolve()
+let persistenceFailure = false
 
-function report(error: unknown) {
+function report(error: unknown, context?: 'workspace-persistence') {
+  persistenceFailure = context === 'workspace-persistence'
   const message = error instanceof Error ? error.message : String(error)
   notice.textContent = message
   notice.hidden = false
@@ -50,7 +52,10 @@ async function openWorkspace(workspace: EmbeddedWorkspace) {
   if (!toolbar.hidden) disposers.push(mountToolbar(toolbar, next, report))
   disposers.push(next.lifecycle.subscribeWorkspace(() => peer!.emit('change')))
   disposers.push(next.lifecycle.subscribe(() => {
-    if (next.lifecycle.isReady() && !next.lifecycle.hasPendingChanges()) notice.hidden = true
+    if (persistenceFailure && next.lifecycle.isReady() && !next.lifecycle.hasPendingChanges()) {
+      notice.hidden = true
+      persistenceFailure = false
+    }
   }))
   editor = mountEditorWindow(root, next.host)
   await new Promise<void>((resolve, reject) => {
