@@ -1,9 +1,13 @@
+import { createWorkspacePathChild } from '@tylina/editor-host/workspace-path'
+import type { WorkspaceOpenRequest } from '@tylina/editor-host/workspace-navigation'
 import type { ApplicationLifecycleApi } from '@tylina/editor-host/application-lifecycle'
 import type { PersistedWorkspaceRecord } from '@tylina/editor-host/workspace-persistence'
 import { conflictingPaths } from './workspace/model'
 import { createEvent } from './events'
 
 export function createBrowserLifecycle(onError: (error: Error) => void) {
+  let openWorkspace: ((request: WorkspaceOpenRequest) => Promise<boolean>) | null = null
+  let cancelWorkspaceOpen: (() => void) | null = null
   let prepare: (() => Promise<boolean>) | null = null
   let save: (() => Promise<boolean>) | null = null
   let current: PersistedWorkspaceRecord | null = null
@@ -11,6 +15,8 @@ export function createBrowserLifecycle(onError: (error: Error) => void) {
   const open = createEvent<string>()
   const pendingPaths: string[] = []
   let ready = false
+  let disposed = false
+  const pendingOpens = new Set<() => void>()
   const change = createEvent()
   const workspaceChange = createEvent<PersistedWorkspaceRecord>()
   const pending = () => current !== null && (!saved.has(current.rootPath) ||
@@ -30,6 +36,8 @@ export function createBrowserLifecycle(onError: (error: Error) => void) {
   window.addEventListener('beforeunload', beforeUnload)
   document.addEventListener('visibilitychange', visibility)
   const api: ApplicationLifecycleApi = {
+    onOpenWorkspace(handler) { openWorkspace = handler; return () => { if (openWorkspace === handler) openWorkspace = null } },
+    onCancelWorkspaceOpen(handler) { cancelWorkspaceOpen = handler; return () => { if (cancelWorkspaceOpen === handler) cancelWorkspaceOpen = null } },
     onSave(handler) { save = handler; return () => { if (save === handler) save = null } },
     onBeforeClose(handler) { prepare = handler; return () => { if (prepare === handler) prepare = null } },
     onOpenTypstPath: open.subscribe,
@@ -47,7 +55,32 @@ export function createBrowserLifecycle(onError: (error: Error) => void) {
       catch (error) { onError(error instanceof Error ? error : new Error(String(error))); return false }
     },
     isReady: () => ready && current !== null,
+    location: () => current === null ? null : { rootPath: current.rootPath, mainFilePath: current.mainFilePath, activeSourceFilePath: current.activeSourceFilePath },
     identity: () => current === null ? null : { rootPath: current.rootPath, mainFilePath: current.mainFilePath },
+    async openWorkspace(request: WorkspaceOpenRequest, signal?: AbortSignal) {
+      if (disposed) throw new Error('The editor was closed')
+      if (!ready || !openWorkspace) throw new Error('The editor is still opening')
+      signal?.throwIfAborted()
+      const cancel = () => cancelWorkspaceOpen?.()
+      signal?.addEventListener('abort', cancel, { once: true })
+      let opened: boolean
+      try { opened = await openWorkspace(request) }
+      finally { signal?.removeEventListener('abort', cancel) }
+      if (!opened) return false
+      if (disposed) throw new Error('The editor was closed')
+      const path = (value: string | null | undefined) => value == null ? value : createWorkspacePathChild({ rootPath: request.entry.rootPath, relativePath: value })
+      const main = path(request.main), file = path(request.file)
+      const matches = () => current?.rootPath === request.entry.rootPath &&
+        (main === undefined || current.mainFilePath === main) && (file === undefined || current.activeSourceFilePath === file)
+      if (!matches()) await new Promise<void>((resolve, reject) => {
+        const finish = (error?: Error) => { clearTimeout(timeout); stop(); pendingOpens.delete(cancel); if (error) reject(error); else resolve() }
+        const cancel = () => finish(new Error('The editor was closed'))
+        const timeout = setTimeout(() => finish(new Error('The editor did not finish opening this workspace')), 10_000)
+        const stop = change.subscribe(() => { if (matches()) finish() })
+        pendingOpens.add(cancel)
+      })
+      return true
+    },
     openPath(path: string) { if (ready) open.emit(path); else pendingPaths.push(path) },
     snapshot: () => current === null ? null : structuredClone(current),
     acceptSaved(workspace: PersistedWorkspaceRecord) {
@@ -55,6 +88,6 @@ export function createBrowserLifecycle(onError: (error: Error) => void) {
       while (saved.size > 2) saved.delete(saved.keys().next().value!)
       change.emit()
     },
-    dispose() { window.removeEventListener('beforeunload', beforeUnload); document.removeEventListener('visibilitychange', visibility); open.clear(); change.clear(); workspaceChange.clear(); saved.clear(); prepare = null; save = null; current = null }
+    dispose() { disposed = true; cancelWorkspaceOpen?.(); cancelWorkspaceOpen = null; pendingOpens.forEach((cancel) => cancel()); pendingPaths.length = 0; window.removeEventListener('beforeunload', beforeUnload); document.removeEventListener('visibilitychange', visibility); open.clear(); change.clear(); workspaceChange.clear(); saved.clear(); openWorkspace = null; prepare = null; save = null; current = null }
   }
 }

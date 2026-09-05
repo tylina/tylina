@@ -3,6 +3,8 @@ import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
 
 import type { EditorState } from '../editor/state'
 import {
+  openEditorSourceFile,
+  switchEditorWorkspaceMainFile,
   toggleDocumentFileFocus,
   toggleDocumentFileInvisible
 } from '../editor/state'
@@ -47,6 +49,7 @@ import {
   isPersistedRecentEntryActive,
   resolveActiveRecentEntryKind
 } from './current-entry'
+import { useWorkspaceOpening } from './use-workspace-opening'
 import { useWorkspaceDurability } from './use-workspace-durability'
 import {
   useInitializeWorkspaceDiskBaseline,
@@ -406,38 +409,6 @@ export function useWorkspaceSession({
     currentRecentEntry?.kind
   ])
 
-  function handleRequestOpenItem(
-    kind: 'file' | 'workspace' = 'file'
-  ): Promise<'file' | 'workspace' | null> {
-    if (!workspacePersistence) {
-      return Promise.resolve(null)
-    }
-
-    return workspaceDurability.prepareWorkspaceSwitch(persistWorkspaceSessionNow)
-      .then((ready) => {
-        if (!ready) return null
-        return kind === 'workspace'
-          ? workspacePersistence.openWorkspaceFolder()
-          : workspacePersistence.openTypstFile()
-      })
-      .then((result) => {
-        if (result) {
-          applyPersistedWorkspaceOpenResult(result)
-          return result.recentEntry.kind === 'workspace' ? 'workspace' : 'file'
-        }
-        return null
-      })
-      .catch((error) => {
-        console.error(
-          kind === 'workspace'
-            ? 'Open workspace folder failed'
-            : 'Open Typst file failed',
-          error
-        )
-        return null
-      })
-  }
-
   const prepareWorkspaceSave = useCallback((): Promise<boolean> =>
     workspaceDurability.prepareWorkspaceSwitch(persistWorkspaceSessionNow), [
     persistWorkspaceSessionNow, workspaceDurability.prepareWorkspaceSwitch
@@ -448,31 +419,64 @@ export function useWorkspaceSession({
     workspaceDurability.prepareApplicationClose
   ])
 
-  const handleOpenTypstPath = useCallback((path: string): void => {
-    if (!workspacePersistence) return
-    void workspaceDurability.prepareWorkspaceSwitch(persistWorkspaceSessionNow)
-      .then((ready) => ready ? workspacePersistence.openTypstPath(path) : null)
-      .then((result) => {
-        if (result) applyPersistedWorkspaceOpenResult(result)
-      })
-      .catch((error) => console.error('Open Typst file from system failed', error))
-  }, [
-    persistWorkspaceSessionNow,
-    workspaceDurability.prepareWorkspaceSwitch,
-    workspacePersistence
-  ])
-
-  function handleCreateDraftWorkspace(): void {
-    void workspaceDurability.prepareWorkspaceSwitch(persistWorkspaceSessionNow).then((ready) => {
-      if (!ready) return
-      applyPersistedWorkspaceOpenResult(
-        createDraftWorkspaceOpenResult({
-          source: '',
-          now: Date.now()
-        })
-      )
-    })
-  }
+  const openingSnapshot = useRef({ state: editorState, folders: workspaceFolderPaths, record: currentWorkspaceRecord })
+  const opening = useWorkspaceOpening({
+    persistence: workspacePersistence,
+    lifecycle: applicationLifecycle,
+    currentKind: () => activeRecentEntryKind,
+    canNavigate: () => {
+      const state = editorStateRef.current
+      return !(state.sourceComposition || state.documentComposition || state.sourceLensPreview ||
+        state.preamblePreview || state.documentNodeDragPreview || state.documentInlineMarkupProjection)
+    },
+    current: () => {
+      if (browsingWorkspaceRecordRef.current) return browsingWorkspaceRecordRef.current
+      const state = editorStateRef.current
+      const folders = workspaceFolderPathsRef.current
+      const previous = openingSnapshot.current
+      if (previous.state.workspace !== state.workspace || previous.state.activeSourceFilePath !== state.activeSourceFilePath ||
+        previous.state.documentFileNavigationPolicy !== state.documentFileNavigationPolicy || previous.folders !== folders) {
+        openingSnapshot.current = { state, folders, record: createPersistedWorkspaceRecord({
+          workspace: state.workspace, activeSourceFilePath: state.activeSourceFilePath,
+          documentFileNavigationPolicy: state.documentFileNavigationPolicy, folders
+        }) }
+      }
+      return openingSnapshot.current.record
+    },
+    prepare: prepareWorkspaceSave,
+    apply: applyPersistedWorkspaceOpenResult,
+    navigate(workspace) {
+      if (browsingWorkspaceRecordRef.current || workspace.mainFilePath === null) {
+        if (workspace.mainFilePath === null) setBrowsingWorkspaceRecord(workspace)
+        else applyPersistedWorkspaceOpenResult({ workspace, recentEntry: {
+          ...(workspaceRecentEntriesRef.current.find((entry) => entry.rootPath === workspace.rootPath) ??
+            createWorkspaceMainFileOpenResult({ workspace, filePath: workspace.mainFilePath, now: Date.now() }).recentEntry),
+          mainFilePath: workspace.mainFilePath
+        } })
+        return true
+      }
+      const current = editorStateRef.current
+      const newFiles = Object.values(workspace.files).filter((file) => !current.workspace.files[file.path])
+      const materialized = newFiles.length ? { ...current, workspace: { ...current.workspace,
+        files: workspace.files, sourceRevision: current.workspace.sourceRevision + 1 } } : current
+      let next = materialized.workspace.mainFilePath === workspace.mainFilePath ? materialized
+        : switchEditorWorkspaceMainFile(materialized, workspace.mainFilePath)
+      if (workspace.activeSourceFilePath && workspace.activeSourceFilePath !== next.activeSourceFilePath) {
+        next = openEditorSourceFile(next, workspace.activeSourceFilePath)
+      }
+      if (next !== current) {
+        const baseline = diskWorkspaceRecordRef.current
+        if (baseline?.rootPath === workspace.rootPath && newFiles.length) {
+          diskWorkspaceRecordRef.current = { ...baseline, files: { ...baseline.files,
+            ...Object.fromEntries(newFiles.map((file) => [file.path, file])) } }
+        }
+        if (next.workspace !== current.workspace) replaceEditorState(next)
+        else setEditorState(next)
+      }
+      return next.workspace.mainFilePath === workspace.mainFilePath && next.activeSourceFilePath === workspace.activeSourceFilePath
+    }
+  })
+  const { handleRequestOpenItem, handleOpenTypstPath, handleCreateDraftWorkspace, handleOpenRecentEntry } = opening
 
   function handleSaveAsSuccess(
     result: PersistedWorkspaceOpenResult,
@@ -492,21 +496,6 @@ export function useWorkspaceSession({
       }
     }
     applyPersistedWorkspaceOpenResult(result)
-  }
-
-  function handleOpenRecentEntry(entry: PersistedRecentEntry): void {
-    if (!workspacePersistence) {
-      return
-    }
-
-    void workspaceDurability.prepareWorkspaceSwitch(persistWorkspaceSessionNow)
-      .then((ready) => ready ? workspacePersistence.openRecentEntry(entry) : null)
-      .then((result) => {
-        if (result) {
-          applyPersistedWorkspaceOpenResult(result)
-        }
-      })
-      .catch((error) => console.error('Open recent workspace failed', error))
   }
 
   function handleDeleteRecentEntry(entry: WorkspaceSidebarRecentEntry): void {
@@ -583,6 +572,7 @@ export function useWorkspaceSession({
   }
 
   function openNextRecentEntryOrEmptyDraft(nextEntry: PersistedRecentEntry | null): void {
+    const isCurrent = opening.invalidate()
     if (!nextEntry || !workspacePersistence) {
       openEmptyDraftWorkspace()
       return
@@ -591,6 +581,7 @@ export function useWorkspaceSession({
     void workspacePersistence
       .openRecentEntry(nextEntry)
       .then((result) => {
+        if (!isCurrent()) return
         if (result) {
           applyPersistedWorkspaceOpenResult(result)
           return
@@ -599,6 +590,7 @@ export function useWorkspaceSession({
         openEmptyDraftWorkspace()
       })
       .catch((error) => {
+        if (!isCurrent()) return
         console.error('Open next recent workspace failed', error)
         openEmptyDraftWorkspace()
       })
@@ -614,6 +606,7 @@ export function useWorkspaceSession({
   }
 
   function applyPersistedWorkspaceOpenResult(result: PersistedWorkspaceOpenResult): void {
+    opening.invalidate()
     workspaceDurability.acceptOpenedWorkspace(result)
     setWorkspaceFolderPaths(
       result.recentEntry.kind === 'workspace' ? result.workspace.folders ?? [] : []

@@ -1,4 +1,5 @@
 import type { PersistedWorkspaceRecord } from './workspace-persistence'
+import type { WorkspaceOpenRequest } from './workspace-navigation'
 
 export const APPLICATION_LIFECYCLE_CHANNELS = {
   beforeClose: 'tylina:application-lifecycle:before-close',
@@ -8,6 +9,8 @@ export const APPLICATION_LIFECYCLE_CHANNELS = {
 } as const
 
 export interface ApplicationLifecycleApi {
+  onOpenWorkspace?(handler: (request: WorkspaceOpenRequest) => Promise<boolean>): () => void
+  onCancelWorkspaceOpen?(handler: () => void): () => void
   onSave?(handler: () => Promise<boolean>): () => void
   onBeforeClose(handler: () => Promise<boolean>): () => void
   onOpenTypstPath(handler: (path: string) => void): () => void
