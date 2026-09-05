@@ -2,7 +2,7 @@ import type { WorkspaceLinksApi, WorkspaceLinkOpenRequest } from '@tylina/editor
 import { parseWorkspaceAddress, writeWorkspaceAddress, repositoryWorkspaceKey, repositoryShareAddress, type WorkspaceAddress, type WorkspaceAddressRecord } from '@tylina/editor-host/workspace-address'
 import { createWorkspacePathRelative, createWorkspacePathChild } from '@tylina/editor-host/workspace-path'
 import type { PersistedWorkspaceRecord } from '@tylina/editor-host/workspace-persistence'
-import { GitHubRepositoryClient, parseGitHubLocation } from '@tylina/repository'
+import { GitHubRepositoryClient, parseGitHubLocation, initializeGit, gitObject } from '@tylina/repository'
 import { createEvent } from '../events'
 import type { createBrowserLifecycle } from '../lifecycle'
 import type { createBrowserMenus } from '../menus'
@@ -10,11 +10,9 @@ import type { BrowserWorkspaceStore } from './store'
 import { recentEntry } from './importing'
 import { addFiles, WORKSPACE_FILE_LIMIT, WORKSPACE_SIZE_LIMIT, FILE_SIZE_LIMIT } from './bytes'
 
-export function createBrowserWorkspaceLinks(store: BrowserWorkspaceStore, lifecycle: ReturnType<typeof createBrowserLifecycle>, menus: ReturnType<typeof createBrowserMenus>) {
+export function createBrowserWorkspaceLinks(store: BrowserWorkspaceStore, lifecycle: ReturnType<typeof createBrowserLifecycle>, menus: ReturnType<typeof createBrowserMenus>, client = new GitHubRepositoryClient()) {
   const show = createEvent<'open' | 'share'>()
   const progress = createEvent<{ id: string; completed: number; total: number; finished?: boolean }>()
-  const client = new GitHubRepositoryClient()
-  const identities = new Map<string, WorkspaceAddressRecord>()
   let pending: { id: string; abort: AbortController } | null = null
   let applying = false
   let base = new URL(location.pathname, location.origin)
@@ -24,12 +22,7 @@ export function createBrowserWorkspaceLinks(store: BrowserWorkspaceStore, lifecy
     if (next !== previousLocation && !applying) pending?.abort.abort()
     previousLocation = next
   })
-  const identity = async (rootPath: string) => {
-    if (identities.has(rootPath)) return identities.get(rootPath)!
-    const address = await store.database.readAddress(rootPath)
-    if (address) identities.set(rootPath, address)
-    return address
-  }
+  const identity = (rootPath: string) => store.database.readAddress(rootPath)
   const currentAddress = async (remote: boolean): Promise<WorkspaceAddress | null> => {
     const current = lifecycle.location()
     if (!current) return null
@@ -71,7 +64,9 @@ export function createBrowserWorkspaceLinks(store: BrowserWorkspaceStore, lifecy
     workspace.mainFilePath = workspace.files[main] ? main : typst.length === 1 ? typst[0] : null
     workspace.activeSourceFilePath = workspace.mainFilePath
     const record: WorkspaceAddressRecord = { rootPath, id: crypto.randomUUID(), remoteKey: key, checkout: result.checkout }
-    try { await store.create(workspace, record) }
+    const objects = await Promise.all(result.files.map((file) => gitObject('blob', file.bytes)))
+    signal.throwIfAborted()
+    try { await store.create(workspace, record, { state: initializeGit(rootPath, result.checkout), objects }) }
     catch (error) {
       // Another tab may finish this checkout first. Its working copy remains authoritative.
       const winner = await store.database.findAddress('remoteKey', key)
@@ -134,6 +129,6 @@ export function createBrowserWorkspaceLinks(store: BrowserWorkspaceStore, lifecy
   }
   return { api, show: show.emit, currentAddress, openAddress, busy: () => pending !== null,
     setBase(url: URL) { base = new URL(url.pathname, url.origin) },
-    dispose() { pending?.abort.abort(); unsubscribe(); show.clear(); progress.clear(); identities.clear() }
+    dispose() { pending?.abort.abort(); unsubscribe(); show.clear(); progress.clear() }
   }
 }

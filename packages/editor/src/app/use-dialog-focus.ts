@@ -1,13 +1,13 @@
 import { useEffect, useRef, type RefObject } from 'react'
 
 /** Keep keyboard navigation in the active dialog and restore its invoking control. */
-export function useDialogFocus(open: boolean, ref: RefObject<HTMLElement | null>, onClose: () => void) {
+export function useDialogFocus(open: boolean, ref: RefObject<HTMLElement | null>, onClose: () => void, returnFocus?: HTMLElement | null) {
   const close = useRef(onClose)
   close.current = onClose
   useEffect(() => {
     const dialog = ref.current
     if (!open || !dialog) return
-    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const previous = returnFocus ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null)
     const replacementId = previous?.closest('[data-focus-return-target]')?.getAttribute('data-focus-return-target')
     const entry = dialog.querySelector<HTMLElement>('input:not([hidden])')
       ?? dialog.querySelector<HTMLElement>('button') ?? dialog
@@ -41,5 +41,5 @@ export function useDialogFocus(open: boolean, ref: RefObject<HTMLElement | null>
         ? previous : replacementId ? document.getElementById(replacementId) : null
       target?.focus({ preventScroll: true })
     }
-  }, [open, ref])
+  }, [open, ref, returnFocus])
 }

@@ -1,3 +1,4 @@
+import { createBrowserGit } from './git'
 import type { EditorHost } from '@tylina/editor-host'
 import { createDocumentIntelligenceHost } from '@tylina/editor-host/document-intelligence-client'
 import { createBrowserCompiler, createBrowserLanguageService } from '@tylina/wasm-runtime'
@@ -47,7 +48,8 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
   const sourceCommands = options.runtime?.sourceCommands ?? createBrowserCompiler()
   const languageService = options.runtime?.languageService ?? createBrowserLanguageService()
   const menus = createBrowserMenus()
-  const links = options.workspaceNavigation === false ? undefined : createBrowserWorkspaceLinks(store, lifecycle, menus)
+  const git = options.workspaceNavigation === false ? undefined : createBrowserGit(store, lifecycle, storageName)
+  const links = options.workspaceNavigation === false ? undefined : createBrowserWorkspaceLinks(store, lifecycle, menus, git?.client)
   const settings = createBrowserSettings()
   const tools = createBrowserTools()
   const presenter = createBrowserPresenter()
@@ -64,6 +66,7 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
   const host: EditorHost = {
     workspaceNavigation: options.workspaceNavigation,
     workspaceLinks: links?.api,
+    workspaceGit: git?.api,
     templateGallery: templates.api,
     workspaceHistory: history.api,
     presenter: presenter.api,
@@ -76,7 +79,7 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
     applicationMenu: menus.api, editorSettings: settings.api, editorTools: tools.api, applicationLifecycle: lifecycle.api
   }
   return {
-    host, menus, links, tools, settings, editor, templates, history, presenter, exports, lifecycle,
+    host, menus, links, git, tools, settings, editor, templates, history, presenter, exports, lifecycle,
     async downloadWorkspace() {
       const snapshot = lifecycle.snapshot()
       if (!snapshot) throw new Error('No workspace is open')
@@ -84,7 +87,7 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
       const name = entry?.label ?? createWorkspacePathBasename(snapshot.mainFilePath ?? snapshot.rootPath)
       surface.download(`${name}.zip`, await packWorkspace(snapshot), 'application/zip')
     },
-    dispose() { links?.dispose(); editor.dispose(); exports.dispose(); presenter.dispose(); history.dispose(); templates.dispose(); compiler.dispose(); sourceCommands.dispose(); languageService.dispose(); store.dispose(); menus.dispose(); tools.dispose(); settings.dispose(); lifecycle.dispose() }
+    dispose() { git?.dispose(); links?.dispose(); editor.dispose(); exports.dispose(); presenter.dispose(); history.dispose(); templates.dispose(); compiler.dispose(); sourceCommands.dispose(); languageService.dispose(); store.dispose(); menus.dispose(); tools.dispose(); settings.dispose(); lifecycle.dispose() }
   }
 }
 

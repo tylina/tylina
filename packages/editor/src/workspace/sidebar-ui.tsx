@@ -142,7 +142,10 @@ export function WorkspaceSidebar({
     [model.recentEntries]
   )
   const canShowFiles = activeWorkspaces.length > 0
-  const workspaceNavigation = useEditorHost()?.workspaceNavigation !== false
+  const host = useEditorHost()
+  const workspaceNavigation = host?.workspaceNavigation !== false
+  const [gitOpenRequestId, setGitOpenRequestId] = useState(0)
+  useEffect(() => host?.workspaceGit?.onShow(() => setGitOpenRequestId((value) => value + 1)), [host?.workspaceGit])
   const shouldAutoShowFiles =
     !workspaceNavigation || (canShowFiles && activeRecentEntry?.kind === 'workspace')
   const [workspaceSidebarView, setWorkspaceSidebarView] =
@@ -642,6 +645,7 @@ export function WorkspaceSidebar({
             <WorkspaceSidebarTools
               tooling={tooling}
               nodesOpenRequestId={forwardedNodesOpenRequestId}
+              gitOpenRequestId={model.isCollapsed ? 0 : gitOpenRequestId}
               slides={slides}
               outlineView={outlineView}
               onOutlineViewChange={onOutlineViewChange}

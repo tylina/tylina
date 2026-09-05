@@ -107,21 +107,32 @@ remain server-owned, and the editor uses portable workspace identities.
 - [ ] Add physical-page URL navigation and additional remote Git providers. Complete symlink,
   submodule and LFS materialization; oversized or incomplete repositories currently fail explicitly.
   Add private-repository access with the authenticated Git workflow below.
+- [x] Add shared Git sidebar, exact-file staging, readonly source/binary comparison and offline
+  commits. Preserve BOM/resources, post-staging edits, commit-message drafts and focus.
+  Verify real Git object identities, IndexedDB v2 migration, atomic writes and tab conflicts.
+- [x] Add GitHub token connection, private object reads and non-force push with object checks.
+  Verify the browser flow against a GitHub HTTP boundary backed by real Git, including remote
+  divergence, lost push responses, credential isolation and updated pinned share links.
 - [ ] Add Git status, changes, branch selection, commit, pull and push through a shared host
   contract. Preserve local edits on conflicts and remote ref races; verify authenticated Web
   synchronization without a Tylina server and Electron workflows with actual local repositories.
-- [ ] Integrate the application build into `local/tylina.github.io`, preserving the public
-  website and existing download/docs routes. Verify asset base paths, nested links, direct
+- [ ] Integrate the application build into `local/tylina.github.io` under `/app/`, preserving
+  the homepage as the product introduction and entry page, plus existing download/docs routes. Verify asset base paths, nested links, direct
   reloads, presenter/embedding entries, cache upgrades and the GitHub Pages deployment artifact.
+  Publish to `https://tylina.github.io/` and run acceptance against the actual public deployment;
+  local builds alone do not satisfy completion. GitHub operations and deployment are authorized.
 - [ ] Implement browser AI through explicit host capabilities, with canonical source edits,
   user-visible tool activity, cancellation, and recoverable failures. Keep credentials and
   AI sessions outside document source and compiler state; verify the real inference path.
+  Include user-configured API credentials (for example DeepSeek), a complete Agent conversation
+  and tool loop, and the same document tools and Skills available in Electron.
 - [x] Package separate, self-contained deepseek-harness native and WASM bundles.
   Verify actual tarball installation, authenticated Harness loading, real compilation and formatting,
   saved Source edits, hide/reopen, refresh recovery and native process disposal.
 - [ ] Complete deepseek-harness workspace/session and AI integration.
   Reuse the editor embedding and runtime protocols; verify loading, editing, saves, AI
-  integration, session isolation, and disposal in the actual harness.
+  integration, session isolation, and disposal in the actual harness. Both bundles must include
+  the Electron document Skills and MCP capabilities through the shared tool implementation.
 
 Complete required product flows before the optimization pass. Then benchmark cold/warm Web
 startup, package/font loading, Worker compilation, large-document editing and navigation.
@@ -139,3 +150,8 @@ bridge demonstrates a passive language-server driver, queued events, and JS tran
 `local/tyraria` demonstrates Worker/VFS/registry coordination and currently eagerly loads
 large font assets. Its GPL source is research only; Tylina adapters are authored here.
 Native and WASM builds use the same pinned Tinymist submodule. Optional `local/` checkouts remain research inputs.
+
+Product entry references: [Typst](https://typst.app/) separates the public product site
+from browser editing, and [VS Code for the Web](https://code.visualstudio.com/docs/remote/vscode-web)
+provides local and remote workspace entry points. Tylina keeps its document-first editor
+under `/app/`; these references inform navigation without replacing the existing visual identity.

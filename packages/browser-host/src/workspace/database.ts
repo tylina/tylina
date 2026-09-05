@@ -1,3 +1,4 @@
+import type { GitObject, GitRepositoryState } from '@tylina/repository'
 import type { WorkspaceAddressRecord } from '@tylina/editor-host/workspace-address'
 import type { PersistedWorkspaceRecord, WorkspaceSessionSaveRequest } from '@tylina/editor-host/workspace-persistence'
 
@@ -6,7 +7,16 @@ export interface StoredWorkspace {
   updatedAt: number
 }
 
+export interface GitTransaction {
+  readGit(rootPath: string): Promise<GitRepositoryState | null>
+  writeGit(state: GitRepositoryState): void
+  readGitObject(rootPath: string, oid: string): Promise<GitObject | null>
+  writeGitObject(rootPath: string, object: GitObject): void
+}
+
 export interface BrowserWorkspaceDatabase {
+  readGit(rootPath: string): Promise<GitRepositoryState | null>
+  readGitObject(rootPath: string, oid: string): Promise<GitObject | null>
   readAddress(rootPath: string): Promise<WorkspaceAddressRecord | null>
   findAddress(index: 'id' | 'remoteKey', value: string): Promise<WorkspaceAddressRecord | null>
   readWorkspace(rootPath: string): Promise<PersistedWorkspaceRecord | null>
@@ -15,7 +25,7 @@ export interface BrowserWorkspaceDatabase {
   close(): void
 }
 
-export interface WorkspaceTransaction {
+export interface WorkspaceTransaction extends GitTransaction {
   readAddress(rootPath: string): Promise<WorkspaceAddressRecord | null>
   writeAddress(address: WorkspaceAddressRecord): void
   readWorkspace(rootPath: string): Promise<PersistedWorkspaceRecord | null>
@@ -28,25 +38,36 @@ export interface WorkspaceTransaction {
 
 /** One transaction owns source/resource changes and their session reference. */
 export async function openWorkspaceDatabase(name = 'tylina-workspaces'): Promise<BrowserWorkspaceDatabase> {
-  const opening = indexedDB.open(name, 2)
+  const opening = indexedDB.open(name, 3)
   opening.onupgradeneeded = () => {
     const db = opening.result
     if (!db.objectStoreNames.contains('workspaces')) db.createObjectStore('workspaces', { keyPath: 'workspace.rootPath' })
     if (!db.objectStoreNames.contains('session')) db.createObjectStore('session')
-    const addresses = db.createObjectStore('addresses', { keyPath: 'rootPath' })
-    addresses.createIndex('id', 'id', { unique: true })
-    addresses.createIndex('remoteKey', 'remoteKey', { unique: true })
-    const cursor = opening.transaction!.objectStore('workspaces').openCursor()
-    cursor.onsuccess = () => {
-      const entry = cursor.result
-      if (!entry) return
-      addresses.put({ rootPath: entry.primaryKey, id: crypto.randomUUID() })
-      entry.continue()
+    if (!db.objectStoreNames.contains('git')) db.createObjectStore('git', { keyPath: 'rootPath' })
+    if (!db.objectStoreNames.contains('gitObjects')) db.createObjectStore('gitObjects', { keyPath: ['rootPath', 'oid'] })
+    if (!db.objectStoreNames.contains('addresses')) {
+      const addresses = db.createObjectStore('addresses', { keyPath: 'rootPath' })
+      addresses.createIndex('id', 'id', { unique: true })
+      addresses.createIndex('remoteKey', 'remoteKey', { unique: true })
+      const cursor = opening.transaction!.objectStore('workspaces').openCursor()
+      cursor.onsuccess = () => {
+        const entry = cursor.result
+        if (!entry) return
+        addresses.put({ rootPath: entry.primaryKey, id: crypto.randomUUID() })
+        entry.continue()
+      }
     }
   }
   const db = await request(opening)
   db.onversionchange = () => db.close()
   const access = (transaction: IDBTransaction): WorkspaceTransaction => ({
+    async readGit(rootPath) { return await request<GitRepositoryState | undefined>(transaction.objectStore('git').get(rootPath)) ?? null },
+    writeGit(state) { transaction.objectStore('git').put(state) },
+    async readGitObject(rootPath, oid) {
+      const stored = await request<(GitObject & { rootPath: string }) | undefined>(transaction.objectStore('gitObjects').get([rootPath, oid]))
+      return stored ? { oid: stored.oid, type: stored.type, bytes: stored.bytes } : null
+    },
+    writeGitObject(rootPath, object) { transaction.objectStore('gitObjects').put({ ...object, rootPath }) },
     async readAddress(rootPath) { return await request<WorkspaceAddressRecord | undefined>(transaction.objectStore('addresses').get(rootPath)) ?? null },
     writeAddress(address) { transaction.objectStore('addresses').put(address) },
     async hasWorkspace(rootPath) { return await request(transaction.objectStore('workspaces').count(rootPath)) > 0 },
@@ -62,13 +83,20 @@ export async function openWorkspaceDatabase(name = 'tylina-workspaces'): Promise
       }
       transaction.objectStore('workspaces').put({ workspace, updatedAt: Date.now() } satisfies StoredWorkspace)
     },
-    removeWorkspace(rootPath) { transaction.objectStore('workspaces').delete(rootPath); transaction.objectStore('addresses').delete(rootPath) },
+    removeWorkspace(rootPath) {
+      transaction.objectStore('workspaces').delete(rootPath)
+      transaction.objectStore('addresses').delete(rootPath)
+      transaction.objectStore('git').delete(rootPath)
+      transaction.objectStore('gitObjects').delete(IDBKeyRange.bound([rootPath], [rootPath, []]))
+    },
     async readSession() {
       return await request<WorkspaceSessionSaveRequest | undefined>(transaction.objectStore('session').get('current')) ?? null
     },
     writeSession(session) { transaction.objectStore('session').put(session, 'current') }
   })
   return {
+    readGit(rootPath) { return access(db.transaction('git')).readGit(rootPath) },
+    readGitObject(rootPath, oid) { return access(db.transaction('gitObjects')).readGitObject(rootPath, oid) },
     readAddress(rootPath) { return access(db.transaction('addresses')).readAddress(rootPath) },
     async findAddress(index, value) {
       return await request<WorkspaceAddressRecord | undefined>(db.transaction('addresses').objectStore('addresses').index(index).get(value)) ?? null
@@ -76,7 +104,7 @@ export async function openWorkspaceDatabase(name = 'tylina-workspaces'): Promise
     readWorkspace(rootPath) { return access(db.transaction('workspaces')).readWorkspace(rootPath) },
     readSession() { return access(db.transaction('session')).readSession() },
     async transaction(update) {
-      const transaction = db.transaction(['workspaces', 'session', 'addresses'], 'readwrite', { durability: 'strict' })
+      const transaction = db.transaction(['workspaces', 'session', 'addresses', 'git', 'gitObjects'], 'readwrite', { durability: 'strict' })
       const done = new Promise<void>((resolve, reject) => {
         transaction.oncomplete = () => resolve()
         transaction.onabort = () => reject(transaction.error ?? new Error('Workspace save was cancelled'))

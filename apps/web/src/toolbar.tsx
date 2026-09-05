@@ -45,6 +45,7 @@ function Toolbar({ browser, onError, restoreEditor }: Props & { restoreEditor():
     [action(t('save'), () => { void lifecycle.save().catch(onError) }, <IconDeviceFloppy {...icon} />, `${mod}S`),
       ...(host.workspaceNavigation === false ? [] : [action(t('saveCopy'), () => menus.commands.saveWorkspaceAs.emit(), <IconCopy {...icon} />, `⇧${mod}S`)]),
       action(t('downloadZip'), () => { void browser.downloadWorkspace().catch(onError) }, <IconDownload {...icon} />)],
+    ...(browser.git ? [[action('Git', () => { menus.commands.setSidebarVisible.emit(true); browser.git!.show() })]] : []),
     ...(browser.links ? [[action(t('workspaceLinks'), () => browser.links!.show('share'))]] : []),
     [{ ...action(t('history'), browser.history.show, <IconHistory {...icon} />), disabled: !fileState.canShowHistory }],
     [action(t('exportPdf'), browser.exports.quickPdf, <IconDownload {...icon} />),

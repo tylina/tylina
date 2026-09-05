@@ -1,3 +1,4 @@
+import type { GitObject, GitRepositoryState } from '@tylina/repository'
 import type { WorkspaceAddressRecord } from '@tylina/editor-host/workspace-address'
 import type {
   PersistedWorkspaceRecord, PersistedWorkspaceSession, PersistedRecentEntry,
@@ -91,13 +92,17 @@ export class BrowserWorkspaceStore {
     return result
   }
 
-  async create(workspace: PersistedWorkspaceRecord, address?: WorkspaceAddressRecord): Promise<PersistedWorkspaceRecord> {
+  async create(workspace: PersistedWorkspaceRecord, address?: WorkspaceAddressRecord, git?: { state: GitRepositoryState; objects: GitObject[] }): Promise<PersistedWorkspaceRecord> {
     validateWorkspace(workspace)
     await this.database.transaction(async (store) => {
       if (await store.readWorkspace(workspace.rootPath)) throw new Error('The workspace already exists')
       if (address) {
         if (address.rootPath !== workspace.rootPath) throw new Error('Workspace identity mismatch')
         store.writeAddress(address)
+      }
+      if (git) {
+        store.writeGit(git.state)
+        git.objects.forEach((object) => store.writeGitObject(workspace.rootPath, object))
       }
       store.writeWorkspace(workspace)
     })

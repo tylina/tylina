@@ -1,3 +1,6 @@
+import IconGitBranch from '@tabler/icons-react/dist/esm/icons/IconGitBranch.mjs'
+import { useEditorHost } from '../app/editor-host'
+import { GitPanel } from '../git/panel'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { JSX } from 'react'
 import IconBooks from '@tabler/icons-react/dist/esm/icons/IconBooks.mjs'
@@ -51,7 +54,7 @@ import type {
 import type { DocumentNodeHierarchyRequest } from './use-document-node-hierarchy-controller'
 import type { OutlineSidebarView } from './outline-view-preference'
 
-type SidebarTool = 'outline' | 'labels' | 'bibliography' | 'nodes'
+type SidebarTool = 'outline' | 'labels' | 'bibliography' | 'nodes' | 'git'
 
 export interface WorkspaceSidebarTooling {
   session: SourceEditorLanguageServiceSession | null
@@ -97,17 +100,22 @@ export interface WorkspaceSidebarTooling {
 export function WorkspaceSidebarTools({
   tooling,
   nodesOpenRequestId = 0,
+  gitOpenRequestId = 0,
   slides,
   outlineView,
   onOutlineViewChange
 }: {
   tooling: WorkspaceSidebarTooling
   nodesOpenRequestId?: number
+  gitOpenRequestId?: number
   slides?: SlidesSidebarModel
   outlineView?: OutlineSidebarView
   onOutlineViewChange?: (view: OutlineSidebarView) => void
 }): JSX.Element {
   const { t } = useI18n()
+  const git = useEditorHost()?.workspaceGit
+  const gitReturnFocus = useRef<HTMLElement | null>(null)
+  const gitPanelRef = useRef<HTMLElement>(null)
   const slidesEnabled = slides?.navigation.enabled === true
   const slidesAvailable = Boolean(slides)
   const resolvedOutlineView = outlineView ??
@@ -131,6 +139,21 @@ export function WorkspaceSidebarTools({
   const [error, setError] = useState('')
 
   useEffect(() => {
+    if (gitOpenRequestId > 0) {
+      gitReturnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+      setActiveTool('git')
+    }
+  }, [gitOpenRequestId])
+  useEffect(() => {
+    if (activeTool === 'git') gitPanelRef.current?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true })
+  }, [activeTool])
+  const toggleTool = (tool: SidebarTool | null) => {
+    if (tool === 'git' && activeTool !== 'git') gitReturnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    if (activeTool === 'git' && tool === null && gitReturnFocus.current?.isConnected) gitReturnFocus.current.focus({ preventScroll: true })
+    setActiveTool(tool)
+  }
+
+  useEffect(() => {
     if (nodesOpenRequestId > 0) setActiveTool('nodes')
   }, [nodesOpenRequestId])
 
@@ -149,6 +172,7 @@ export function WorkspaceSidebarTools({
   }, [slidesEnabled])
 
   useEffect(() => {
+    if (activeTool === 'git') { setStatus('idle'); return }
     if (!activeTool) {
       setItems([])
       setBibliographyEntries([])
@@ -309,6 +333,7 @@ export function WorkspaceSidebarTools({
       {activeTool ? (
         <section
           className="workspaceSidebarToolPanel"
+          ref={gitPanelRef}
           aria-label={showingSlideThumbnails ? t('slides.outline') : toolTitle(activeTool, t)}
         >
           <header>
@@ -336,7 +361,7 @@ export function WorkspaceSidebarTools({
               ) : null}
               <button
                 aria-label={`${t('common.close')} ${toolTitle(activeTool, t)}`}
-                onClick={() => setActiveTool(null)}
+                onClick={() => toggleTool(null)}
                 type="button"
               >
                 <IconX size={14} stroke={1.9} />
@@ -349,6 +374,7 @@ export function WorkspaceSidebarTools({
             data-outline-view={activeTool === 'outline' ? resolvedOutlineView : undefined}
             data-slides-mode={showingSlideThumbnails ? 'true' : 'false'}
           >
+            {activeTool === 'git' && git ? <GitPanel key={tooling.workspace.rootPath} api={git} rootPath={tooling.workspace.rootPath} /> : null}
             {showingSlideThumbnails && slides ? (
               <SlidesSidebar
                 model={slides}
@@ -422,11 +448,11 @@ export function WorkspaceSidebarTools({
                 argumentEditing={tooling.documentNodeArgumentEditing}
               />
             ) : null}
-            {!showingSlideThumbnails && activeTool !== 'bibliography' && activeTool !== 'nodes' &&
+            {!showingSlideThumbnails && activeTool !== 'git' && activeTool !== 'bibliography' && activeTool !== 'nodes' &&
             status === 'ready' && items.length === 0 ? (
               <p className="workspaceSidebarToolState">{t('tool.none', { name: toolTitle(activeTool, t) })}</p>
             ) : null}
-            {!showingSlideThumbnails && activeTool !== 'bibliography' && activeTool !== 'nodes' ? (
+            {!showingSlideThumbnails && activeTool !== 'git' && activeTool !== 'bibliography' && activeTool !== 'nodes' ? (
               <div className="workspaceSidebarToolList" role="tree">
                 <SidebarToolTree
                   items={items}
@@ -441,10 +467,11 @@ export function WorkspaceSidebarTools({
         </section>
       ) : null}
       <footer className="workspaceSidebarToolDock">
-        <ToolButton tool="outline" activeTool={activeTool} icon={IconHierarchy3} onToggle={setActiveTool} />
-        <ToolButton tool="labels" activeTool={activeTool} icon={IconTags} onToggle={setActiveTool} />
-        <ToolButton tool="bibliography" activeTool={activeTool} icon={IconBooks} onToggle={setActiveTool} />
-        <ToolButton tool="nodes" activeTool={activeTool} icon={IconListTree} onToggle={setActiveTool} />
+        <ToolButton tool="outline" activeTool={activeTool} icon={IconHierarchy3} onToggle={toggleTool} />
+        <ToolButton tool="labels" activeTool={activeTool} icon={IconTags} onToggle={toggleTool} />
+        <ToolButton tool="bibliography" activeTool={activeTool} icon={IconBooks} onToggle={toggleTool} />
+        <ToolButton tool="nodes" activeTool={activeTool} icon={IconListTree} onToggle={toggleTool} />
+        {git ? <ToolButton tool="git" activeTool={activeTool} icon={IconGitBranch} onToggle={toggleTool} /> : null}
       </footer>
     </div>
   )
@@ -654,6 +681,7 @@ function toolTitle(
   tool: SidebarTool,
   t: ReturnType<typeof useI18n>['t']
 ): string {
+  if (tool === 'git') return 'Git'
   return t(
     tool === 'outline'
       ? 'tool.outline'

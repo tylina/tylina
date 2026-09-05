@@ -1,0 +1,62 @@
+.workspaceSidebarToolDock:has([data-sidebar-tool='git']) button span { display: none; }
+.workspaceSidebarToolDock:has([data-sidebar-tool='git']) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.workspaceSidebarToolContent[data-tool='git'] { padding: 0 0 42px; }
+.gitPanel { display: flex; flex-direction: column; min-height: 100%; color: var(--tylina-text); font-size: 12px; line-height: 1.5; }
+.gitPanel button, .gitAccount button, .gitDiff button { font: inherit; color: inherit; cursor: pointer; }
+.gitPanel button:disabled, .gitAccount button:disabled { cursor: default; opacity: .45; }
+.gitPanel button:focus-visible, .gitPanel textarea:focus-visible, .gitPanel input:focus-visible, .gitAccount input:focus-visible { outline: 2px solid var(--tylina-accent); outline-offset: 1px; }
+.gitRepository { display: flex; align-items: center; gap: 6px; padding: 8px 12px 4px; color: var(--tylina-text-muted); }
+.gitRepository > span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gitRepository > button, .gitChangeGroup button, .gitLocalCommits button, .gitAccountEntry button, .gitAuthor { display: flex; align-items: center; gap: 5px; border: 0; background: transparent; padding: 4px; border-radius: 3px; }
+.gitPanel button:hover { background: var(--tylina-surface-hover); }
+.gitCommit { display: grid; gap: 7px; padding: 10px 12px; }
+.gitPanel textarea, .gitPanel input, .gitAccount input { box-sizing: border-box; width: 100%; min-width: 0; border: 1px solid var(--tylina-border); border-radius: 4px; background: var(--tylina-surface); color: var(--tylina-text); padding: 7px 8px; font: inherit; }
+.gitPanel textarea { resize: vertical; min-height: 66px; max-height: 180px; }
+.gitPanel .gitCommitButton, .gitInitialize > button { border: 1px solid var(--tylina-border); border-radius: 4px; padding: 6px 8px; background: var(--tylina-surface); text-align: center; }
+.gitPanel .gitCommitButton:not(:disabled) { color: var(--tylina-surface); background: var(--tylina-text); }
+.gitCommit fieldset { margin: 0; padding: 6px 0; border: 0; display: grid; gap: 6px; }
+.gitCommit label { display: grid; gap: 3px; }
+.gitAuthor { justify-self: start; color: var(--tylina-text-muted) !important; font-size: 11px !important; }
+.gitHint, .gitEmpty, .gitInitialize p { margin: 0; color: var(--tylina-text-muted); font-size: 11px; line-height: 1.6; }
+.gitInitialize { padding: 14px 12px; display: grid; gap: 12px; }
+.gitChangeGroup { border-top: 1px solid var(--tylina-border); padding: 6px 0; }
+.gitChangeGroup header, .gitLocalCommits header { display: flex; align-items: center; gap: 7px; padding: 2px 12px; font-weight: 550; }
+.gitChangeGroup header small, .gitLocalCommits header small { flex: 1; font-weight: 400; color: var(--tylina-text-muted); }
+.gitChangeGroup ul { margin: 0; padding: 3px 6px; list-style: none; }
+.gitChangeGroup li { display: flex; align-items: center; border-radius: 3px; }
+.gitChangeGroup li:hover { background: var(--tylina-surface-hover); }
+.gitChangeGroup .gitFile { flex: 1; min-width: 0; padding: 5px 6px; text-align: left; gap: 7px; }
+.gitFile > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gitChangeKind { flex: none; width: 12px; text-align: center; font-size: 10px; color: var(--tylina-text-muted); }
+li[data-kind='added'] .gitChangeKind { color: var(--tylina-success, #35875a); }
+li[data-kind='deleted'] .gitChangeKind { color: var(--tylina-danger, #bc4c4c); }
+.gitFileAction { flex: none; margin-right: 3px; }
+.gitEmpty { padding: 6px 12px; }
+.gitLocalCommits { padding: 8px 0; border-top: 1px solid var(--tylina-border); }
+.gitLocalCommits ol { margin: 6px 0 0; padding: 0 12px; list-style: none; }
+.gitLocalCommits li { display: flex; gap: 8px; padding: 4px 0; }
+.gitLocalCommits code { flex: none; color: var(--tylina-text-muted); font-size: 10px; }
+.gitLocalCommits li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gitAccountEntry { margin-top: auto; padding: 12px 8px 8px; }
+.gitAccountEntry button { width: 100%; min-width: 0; text-align: left; font-size: 11px; color: var(--tylina-text-muted); }
+.gitAccountEntry span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gitError { margin: 8px 12px; color: var(--tylina-danger, #bc4c4c); overflow-wrap: anywhere; }
+.gitOperation { display: flex; justify-content: space-between; align-items: center; padding: 2px 12px; }
+.gitOperation button { border: 0; background: transparent; font-size: 11px; }
+.gitProgress { width: 40px; height: 2px; background: var(--tylina-text-muted); }
+.editorToolWindow.gitDiff { width: min(1000px, calc(100vw - 32px)); height: min(700px, calc(100dvh - 64px)); }
+.gitDiff > header, .gitAccount > header { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; border-bottom: 1px solid var(--tylina-border); }
+.gitDiff header > div { min-width: 0; display: grid; gap: 3px; font-size: 13px; }
+.gitDiff header strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gitDiff header small { font-weight: 400; color: var(--tylina-text-muted); font-size: 11px; }
+.gitDiff header button, .gitAccount header button { flex: none; border: 0; background: transparent; padding: 3px; }
+.gitDiffBody { flex: 1; overflow: auto; min-height: 0; padding: 8px 0; }
+.gitBinaryDiff { padding: 24px; font-size: 13px; color: var(--tylina-text-muted); }
+.gitBinaryDiff dl > div { display: flex; gap: 20px; padding: 8px 0; }
+.editorToolWindow.gitAccount { width: min(460px, calc(100vw - 32px)); }
+.gitAccount form { padding: 18px; display: grid; gap: 12px; font-size: 12px; overflow: auto; }
+.gitAccount label { display: grid; gap: 7px; }
+.gitAccount p { margin: 0; line-height: 1.7; color: var(--tylina-text-muted); }
+.gitAccount a { color: var(--tylina-text); }
+.gitAccount footer { display: flex; justify-content: flex-end; gap: 8px; }
+.gitAccount footer button { background: var(--tylina-surface); border: 1px solid var(--tylina-border); border-radius: 4px; padding: 7px 12px; }

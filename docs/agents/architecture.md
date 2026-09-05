@@ -137,12 +137,34 @@ Web 使用 query 地址，保留部署目录。`workspace` 是不含本机路径
 只切换 main/active file 时也保存对应记录；输入和自动保存不向浏览器 history 增加条目。
 地址索引与工作区内容在同一 IndexedDB transaction 中建立或删除。
 
-`packages/repository` 拥有可在 Browser/Node 运行的 GitHub 读取客户端；
+`packages/repository` 拥有可在 Browser/Node 运行的 Git 对象、index 状态与 GitHub 客户端；
 共享链接界面只消费 host capability。匿名导入固定 commit、下载完整 file tree，
 校验 Git blob hash 并保留 executable mode；有界下载失败或取消时终止其余请求。
 现有远程工作副本优先于新下载，不能用分享地址静默覆盖本地修改。
 共享界面分别给出本浏览器的工作副本地址和固定远程 commit 的分享地址；
 后者不包含尚未推送的修改。Repository metadata、凭据与宿主 query 不写入导出文档或分享链接。
+
+### Git 版本与同步
+
+Git HEAD、index、未推送提交和不可变 blob/tree/commit 独立于 canonical workspace。
+暂存捕获所选文件当时的 bytes；后续输入只成为未暂存改动。
+提交只推进本地 Git HEAD，不发送网络请求，也不重写正文或即时 Undo。
+文本保留 BOM 与换行，二进制资源和 executable mode 进入真实 Git tree；
+未跟踪文件遵守分层 `.gitignore`，已跟踪文件不因新规则消失。
+
+Browser 的 Git index 与对象放在 workspace IndexedDB 的独立 stores；
+状态和新对象在同一事务提交，以 revision 校验拒绝另一标签页的过期写入。
+远程导入同时保存原始 blob；已有工作副本缺少原始对象时按精确 SHA 下载并校验，
+不能把已编辑的工作区当作 checkout 基准。
+删除浏览器工作区时在同一事务删除对应 Git 对象，不触及其它工作区。
+
+GitHub 凭据由独立账户服务持有，可保存于当前 browser session；
+不进入 workspace、Git 对象、版本历史、导出 ZIP 或分享 URL。
+认证请求只发送到固定 GitHub API origin，拒绝 redirect 并省略 cookies；
+断开账户取消使用该凭据的在途请求，但保留已打开的文档与本地提交。
+推送先发布并验证对象，再以 `force: false` 更新精确分支；
+远端已分叉时保留本地提交，响应丢失后的重试识别已接收的提交。
+确认推送后原子更新远程基准与分享地址 metadata。
 
 ### Web embedding
 
