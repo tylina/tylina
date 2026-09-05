@@ -341,8 +341,12 @@ Overview 在同一次 sidecar query 和 compiled snapshot 中渲染连续页面�
 超预算必须失败，不能降采样后伪称请求值，也不能混用不同磁盘 revision 的页面。
 单页 inspection 接受 12–288 PPI，并返回 point/pixel 尺寸与 source/image hash；
 低 PPI 用于固定画布的真实 feed 或 thumbnail 检查，不能伪报目标像素尺寸。
-每次文档 tool call 都重新读取当前磁盘 main file，
-并通过现有 document-intelligence provider 调用 sidecar。
+文档工具、模板 metadata、参数 schema、图像结果与会话指引由 `packages/agent-tools` 共用。
+Native adapter 每次调用重新读取当前磁盘 main file，并通过现有 provider 调用 sidecar。
+Memory adapter 在异步 hash 与 WASM 编译前捕获 canonical source 和 resource bytes；
+它拒绝其它 workspace、未物化文件和 filesystem root，不把编译产物写回源码。
+MCP server 与浏览器 function calling 由同一 registry 发布参数、默认值与结果，
+宿主分别负责工作区读取、app control、资源与 compiler 生命周期。
 内置 MCP 不返回 SVG bytes，也不持有 canonical source。
 除模板物化、main 切换和导出外，它不修改文件或 UI；
 模板物化只新增缺失文件或跳过相同文件，任何不同的已有文件都会触发隔离或失败，

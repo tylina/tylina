@@ -1,26 +1,15 @@
 import { randomUUID } from 'node:crypto'
 import { readdir, readFile, stat } from 'node:fs/promises'
-import { extname, join, relative, resolve, sep } from 'node:path'
+import { extname, join } from 'node:path'
 
 import {
-  createWorkspaceState,
-  type WorkspaceState
+  createWorkspaceState
 } from '@tylina/document-intelligence'
 
-import {
-  isCanonicalVirtualWorkspaceRelativePath
-} from '@tylina/editor-host/virtual-workspace-path'
+import { createTylinaMcpDisplayRelativePath } from '@tylina/agent-tools/workspace-paths'
+import type { TylinaMcpWorkspaceSnapshot } from '@tylina/agent-tools/ports'
 
 const MAX_WORKSPACE_FILES = 20_000
-const MAX_MCP_SOURCE_FILE_LENGTH = 4_096
-
-export interface TylinaMcpWorkspaceSnapshot {
-  workspace: WorkspaceState | null
-  mainFileRelativePath: string | null
-  mainFileSha256: string | null
-  sourceFileCount: number
-  resourceFileCount: number
-}
 
 export async function loadTylinaMcpWorkspaceSnapshot({
   rootPath,
@@ -82,50 +71,6 @@ export async function loadTylinaMcpWorkspaceSnapshot({
     sourceFileCount,
     resourceFileCount: filePaths.length - sourceFileCount
   }
-}
-
-export function resolveTylinaMcpSourceFilePath({
-  rootPath,
-  mainFilePath,
-  file
-}: {
-  rootPath: string
-  mainFilePath: string | null
-  file: string | undefined
-}): string {
-  if (!mainFilePath) {
-    throw new Error('This workspace does not have a main Typst file.')
-  }
-  return file === undefined
-    ? mainFilePath
-    : resolveTylinaMcpWorkspaceRelativePath(rootPath, file)
-}
-
-export function resolveTylinaMcpWorkspaceRelativePath(
-  rootPath: string,
-  path: string
-): string {
-  if (
-    path.length > MAX_MCP_SOURCE_FILE_LENGTH ||
-    !isCanonicalVirtualWorkspaceRelativePath(path)
-  ) {
-    throw new Error('Tylina MCP path must be a canonical workspace-relative path')
-  }
-  return resolve(rootPath, ...path.split('/'))
-}
-
-export function createTylinaMcpDisplayRelativePath(
-  rootPath: string,
-  path: string
-): string {
-  const relativePath = relative(rootPath, path)
-  const portablePath = sep === '/'
-    ? relativePath
-    : relativePath.split(sep).join('/')
-  if (!isCanonicalVirtualWorkspaceRelativePath(portablePath)) {
-    throw new Error('Tylina MCP provider path is outside the workspace')
-  }
-  return portablePath
 }
 
 async function collectWorkspaceFilePaths(rootPath: string): Promise<string[]> {

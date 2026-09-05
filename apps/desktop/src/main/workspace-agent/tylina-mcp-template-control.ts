@@ -19,7 +19,7 @@ import {
   type TylinaMcpTemplateListResult,
   type TylinaMcpTemplateMaterializationResult,
   type TylinaMcpTemplateMaterializeRequest
-} from './tylina-mcp-templates'
+} from '@tylina/agent-tools/templates'
 
 export type TylinaMcpTemplateControlRequest =
   | ({ kind: 'list-templates' } & TylinaMcpTemplateListRequest)

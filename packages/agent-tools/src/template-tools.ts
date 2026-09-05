@@ -9,10 +9,7 @@ import {
   type TylinaMcpTemplateListResult,
   type TylinaMcpTemplateMaterializationResult,
   type TylinaMcpTemplateMaterializeRequest
-} from './tylina-mcp-templates'
-import type {
-  TylinaMcpAppControlClient
-} from './tylina-mcp-app-control'
+} from './templates'
 
 export interface TylinaMcpTemplateToolMethods {
   listTemplates(
@@ -26,10 +23,7 @@ export interface TylinaMcpTemplateToolMethods {
   ): Promise<TylinaMcpTemplateMaterializationResult>
 }
 
-export type TylinaMcpTemplateToolAppControl = Partial<Pick<
-  TylinaMcpAppControlClient,
-  'listTemplates' | 'inspectTemplate' | 'materializeTemplate'
->>
+export type TylinaMcpTemplateToolAppControl = Partial<TylinaMcpTemplateToolMethods>
 
 export function createTylinaMcpTemplateToolMethods({
   appControl,

@@ -1,0 +1,44 @@
+import type { WorkspaceState } from '@tylina/document-intelligence'
+import type { TinymistClient } from '@tylina/document-intelligence/protocol'
+import type { TylinaMcpRendererResult, TylinaMcpExportFormat } from '@tylina/editor-host/tylina-mcp-control'
+import type { TylinaMcpToolRuntimeResult } from './contracts'
+import type { TylinaMcpTemplateToolAppControl } from './template-tools'
+import type { LoadTemplateCatalog, InspectTemplate } from './templates'
+import type { ReadTylinaMcpSkillResource } from './skills'
+
+export interface TylinaMcpWorkspaceSnapshot {
+  workspace: WorkspaceState | null
+  mainFileRelativePath: string | null
+  mainFileSha256: string | null
+  sourceFileCount: number
+  resourceFileCount: number
+}
+
+export interface TylinaMcpSnapshotRequest {
+  rootPath: string
+  mainFilePath: string | null
+  materializedSourceFilePath?: string | null
+}
+export type TylinaMcpIntelligence = Pick<TinymistClient,
+  'validateWorkspace' | 'documentNodes' | 'renderPageSummary' | 'renderPngOverview' | 'renderPngPage'>
+export interface TylinaMcpToolAppControl extends TylinaMcpTemplateToolAppControl {
+  getCurrentMainFile(): Promise<Extract<TylinaMcpRendererResult, { kind: 'get-current-main-file' }>>
+  setMainFile(request: { mainFile: string }): Promise<Extract<TylinaMcpRendererResult, { kind: 'set-main-file' }>>
+  exportDocument(request: { mainFile: string; format: TylinaMcpExportFormat; destination: string;
+    overwrite: boolean; ppi: number }): Promise<Extract<TylinaMcpRendererResult, { kind: 'export-document' }>>
+  toolRuntime?(request?: { retry?: boolean }): Promise<Omit<TylinaMcpToolRuntimeResult, 'workspaceRoot' | 'skillsRoot'> & { kind: 'tool-runtime' }>
+}
+export interface TylinaMcpToolServiceOptions {
+  rootPath: string
+  mainFilePath: string | null
+  intelligence: TylinaMcpIntelligence
+  loadSnapshot(request: TylinaMcpSnapshotRequest): Promise<TylinaMcpWorkspaceSnapshot>
+  sha256(value: string | Uint8Array<ArrayBuffer>): string | Promise<string>
+  loadTemplateCatalog?: LoadTemplateCatalog
+  inspectTemplate?: InspectTemplate
+  readSkillResource?: ReadTylinaMcpSkillResource
+  appControl?: TylinaMcpToolAppControl
+  skillsRootPath?: string | null
+  bundledSlideThemesRoot?: string | null
+  dispose?(): void
+}

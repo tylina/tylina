@@ -1,0 +1,46 @@
+import { createBrowserCompiler } from '../../../../../packages/wasm-runtime/src'
+import { createTylinaMcpToolService } from '@tylina/agent-tools/tools'
+import { createMemoryMcpWorkspaceSnapshot } from '@tylina/agent-tools/memory-snapshot'
+import { sha256 } from '@tylina/agent-tools/crypto'
+import { createPersistedDraftWorkspaceRootPath } from '@tylina/editor-host/virtual-workspace-path'
+import { resolveTylinaMcpWorkspaceRelativePath } from '@tylina/agent-tools/workspace-paths'
+import { decodeImageBase64 } from '@tylina/agent-tools/image-bytes'
+import { createTylinaToolRegistry, TYLINA_MCP_TOOLS } from '@tylina/agent-tools/catalog'
+import type { PersistedWorkspaceRecord } from '@tylina/editor-host/workspace-persistence'
+
+export async function verifyAgentTools() {
+  const rootPath = createPersistedDraftWorkspaceRootPath(crypto.randomUUID())
+  const path = (relative: string) => resolveTylinaMcpWorkspaceRelativePath(rootPath, relative)
+  const source = '\ufeff#set page(width: 200pt, height: 200pt, margin: 10pt)\r\n= Main\r\n#include "章节 #%/part.typ"\r\n#pagebreak()\r\nSecond page'
+  const workspace: PersistedWorkspaceRecord = { rootPath, rootAccess: 'memory', mainFilePath: path('main.typ'),
+    activeSourceFilePath: path('main.typ'), resources: {}, files: {
+      [path('main.typ')]: { path: path('main.typ'), contents: source },
+      [path('章节 #%/part.typ')]: { path: path('章节 #%/part.typ'), contents: '== Included\n\n#figure(table(columns: 2, [A], [B]), caption: [Measured values])' }
+    } }
+  const compiler = createBrowserCompiler()
+  const tools = createTylinaMcpToolService({ rootPath, mainFilePath: workspace.mainFilePath, intelligence: compiler, sha256,
+    loadSnapshot: (request) => createMemoryMcpWorkspaceSnapshot(workspace, request), dispose: () => compiler.dispose() })
+  const registry = createTylinaToolRegistry(tools)
+  try {
+    const info = await tools.workspaceInfo(), validation = await tools.validateDocument()
+    if (!validation.valid) throw new Error(JSON.stringify(validation))
+    const outline = await tools.documentOutline()
+    const targets = await tools.semanticTargets({ file: '章节 #%/part.typ', kinds: ['heading', 'figure', 'table'] })
+    const summary = await tools.renderSummary(), page = await tools.renderPage({ page: 1, ppi: 72 })
+    const overview = await tools.renderOverview({ startPage: 1, pageCount: 2, ppi: 48 })
+    const registeredPage = await registry.call(TYLINA_MCP_TOOLS.renderPage, { page: 1, ppi: 72 })
+    if (registeredPage.content[1]?.type !== 'image') throw new Error('The portable tool registry lost the actual render image')
+    if (!page.valid || !overview.valid || !outline.valid || !targets.valid) throw new Error('The actual WASM document tools failed')
+    const bytes = decodeImageBase64(page.pngBase64)
+    if (Array.from(bytes.subarray(0, 8)).join(',') !== '137,80,78,71,13,10,26,10') throw new Error('The provider did not return PNG bytes')
+    if (page.imageSha256 !== await sha256(bytes) || page.mainFileSha256 !== await sha256(source)) throw new Error('Render provenance did not match actual bytes')
+    for (const page of overview.pages) if (page.imageSha256 !== await sha256(decodeImageBase64(page.pngBase64))) throw new Error('Overview provenance did not match')
+    workspace.files[path('main.typ')].contents = '= Latest\n'
+    const latest = await tools.documentOutline()
+    workspace.files[path('main.typ')].contents = '#unknown-function('
+    const invalid = await tools.validateDocument()
+    const outside = await tools.semanticTargets({ file: '../outside.typ' })
+    return { toolNames: registry.definitions().map((tool) => tool.name), info, outline, targets, summary, page: { page: page.page, size: page.imageSizePixels, ppi: page.ppi },
+      overview: { count: overview.returnedPageCount, total: overview.totalPageCount }, latest, invalid, outside }
+  } finally { tools.dispose() }
+}

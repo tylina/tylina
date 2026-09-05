@@ -13,6 +13,10 @@ import {
 } from '../../../src/main/workspace-agent/tylina-mcp-tools'
 
 const repoRootPath = fileURLToPath(new URL('../../../../../', import.meta.url))
+const sidecar = process.env.TYLINA_TEST_SIDECAR
+const sidecarOptions = { command: sidecar ?? 'cargo',
+  args: sidecar ? ['--serve'] : ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'], cwd: repoRootPath }
+
 
 test('reads compiled semantic targets from a materialized included source', async () => {
   const rootPath = await mkdtemp(join(tmpdir(), 'tylina-mcp-real-targets-'))
@@ -29,9 +33,7 @@ test('reads compiled semantic targets from a materialized included source', asyn
     rootPath,
     mainFilePath,
     intelligence: createDocumentIntelligenceService({
-      command: 'cargo',
-      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
-      cwd: repoRootPath
+      ...sidecarOptions
     })
   })
 
@@ -90,9 +92,7 @@ test('compiles a candidate before asking Tylina to change the main file', async 
       toolRuntime: vi.fn()
     },
     intelligence: createDocumentIntelligenceService({
-      command: 'cargo',
-      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
-      cwd: repoRootPath
+      ...sidecarOptions
     })
   })
 
@@ -119,9 +119,7 @@ test('reads the latest persisted source outline through the real provider', asyn
     rootPath,
     mainFilePath,
     intelligence: createDocumentIntelligenceService({
-      command: 'cargo',
-      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
-      cwd: repoRootPath
+      ...sidecarOptions
     })
   })
 
@@ -182,9 +180,7 @@ test('renders the latest persisted dependency instead of a cached sidecar snapsh
     rootPath,
     mainFilePath,
     intelligence: createDocumentIntelligenceService({
-      command: 'cargo',
-      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
-      cwd: repoRootPath
+      ...sidecarOptions
     })
   })
 

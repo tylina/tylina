@@ -4,7 +4,7 @@ import type { TemplateCatalogPackage } from '@tylina/editor-host/template-galler
 import {
   inspectTylinaMcpTemplate,
   listTylinaMcpTemplates
-} from '../../../src/main/workspace-agent/tylina-mcp-templates'
+} from '@tylina/agent-tools/templates'
 
 function createTemplate(
   name: string,

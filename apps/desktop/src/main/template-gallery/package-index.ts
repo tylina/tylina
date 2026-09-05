@@ -1,8 +1,8 @@
 import type { TemplateCatalogPackage } from '@tylina/editor-host/template-gallery'
 import { createTemplateCatalog } from '@tylina/templates/catalog'
 
-export const TYPST_PREVIEW_PACKAGE_INDEX_URL =
-  'https://packages.typst.org/preview/index.json'
+import { TYPST_PREVIEW_PACKAGE_INDEX_URL } from '@tylina/templates/catalog'
+export { TYPST_PREVIEW_PACKAGE_INDEX_URL } from '@tylina/templates/catalog'
 
 export async function fetchTypstPreviewPackageIndex(
   fetchIndex: typeof fetch = fetch

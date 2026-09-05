@@ -2,9 +2,13 @@
 
 ## 定位
 
-Tylina 为每个新建或恢复的 Agent session 注入一个内置 stdio MCP server。
+Electron 为每个新建或恢复的 Agent session 注入一个内置 stdio MCP server。
 它读取该 session 对应 workspace 的最新持久化文件，
 同时通过受认证的主进程通道查询当前窗口的 live main file。
+
+工具参数、默认值、annotations、结构化结果和图像投影由 `packages/agent-tools` 共用。
+浏览器 function calling 使用同一 registry；memory snapshot adapter 捕获当前 canonical bytes，
+并通过真实 WASM provider 读取语义和渲染结果。宿主集成分别拥有控制通道与生命周期。
 
 MCP initialize instructions 同时加载一次 `typst-authoring/SKILL.md`，
 作为整个 ACP session 的 Typst authoring contract。

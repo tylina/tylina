@@ -34,7 +34,7 @@ import type {
   TylinaMcpTemplateListResult,
   TylinaMcpTemplateMaterializationResult,
   TylinaMcpTemplateMaterializeRequest
-} from './tylina-mcp-templates'
+} from '@tylina/agent-tools/templates'
 
 const CONTROL_PATH = '/v1/control'
 const MAX_CONTROL_BODY_BYTES = 16 * 1024

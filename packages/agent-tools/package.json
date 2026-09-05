@@ -3,8 +3,19 @@
   "version": "0.3.1",
   "private": true,
   "type": "module",
-  "exports": { "./*": "./src/*.ts" },
-  "scripts": { "typecheck": "tsc --noEmit" },
-  "dependencies": { "@tylina/editor-host": "workspace:*" },
-  "devDependencies": { "typescript": "^6.0.3" }
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@tylina/editor-host": "workspace:*",
+    "@tylina/templates": "workspace:*",
+    "@tylina/document-intelligence": "workspace:*",
+    "zod": "4.4.3"
+  },
+  "devDependencies": {
+    "typescript": "^6.0.3"
+  }
 }

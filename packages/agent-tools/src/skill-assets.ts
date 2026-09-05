@@ -1,3 +1,4 @@
+import { sha256 } from './crypto'
 import { createSkillResourceReader, MAX_MCP_SKILL_RESOURCE_BYTES, skillResourceMediaType, type SkillResourceManifest, type SkillResourceAsset } from './skills'
 
 /** Content-addressed text is fetched only when an Agent asks for that exact resource. */
@@ -9,10 +10,6 @@ export function createBrowserSkillResourceReader(base: URL, options: {
   const manifestUrl = new URL('agent-skills/manifest.json', base), objectsUrl = new URL('agent-skills/objects/', base)
   let manifest: Promise<Map<string, SkillResourceAsset>> | null = null
   const cache = new Map<string, Uint8Array<ArrayBuffer>>()
-  const sha256 = async (bytes: Uint8Array<ArrayBuffer>) => {
-    const digest = await crypto.subtle.digest('SHA-256', bytes)
-    return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')
-  }
   const load = async (url: URL, limit: number, fresh = false) => {
     const response = await request(url, { credentials: 'omit', redirect: 'error', cache: fresh ? 'no-cache' : 'default',
       signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)]) })

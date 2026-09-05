@@ -132,6 +132,10 @@ remain server-owned, and the editor uses portable workspace identities.
 - [x] Share the native Skill resource reader contract and publish the same text resources
   in Web builds. Verify all catalogued Skills against their original bytes and SHA-256;
   check in a real browser that document startup requests none and on-demand reads are cached.
+- [x] Extract the shared document tool service, template metadata, parameter schemas and
+  image transport. Verify native MCP registration, the release sidecar and real browser
+  WASM semantics/rendering, including latest memory snapshots, include paths and SHA-256.
+  Wire this foundation into the browser Agent and Harness adapters as part of AI integration.
 - [x] Package separate, self-contained deepseek-harness native and WASM bundles.
   Verify actual tarball installation, authenticated Harness loading, real compilation and formatting,
   saved Source edits, hide/reopen, refresh recovery and native process disposal.

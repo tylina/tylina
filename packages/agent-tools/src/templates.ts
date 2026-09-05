@@ -1,17 +1,17 @@
 import type { TemplateCatalogPackage } from '@tylina/editor-host/template-gallery'
 import {
   TYPST_PREVIEW_PACKAGE_INDEX_URL
-} from '../template-gallery/package-index'
+} from '@tylina/templates/catalog'
 import type {
   TemplateMaterializationRequest,
   TemplateMaterializationResult
-} from '../template-gallery/materializer'
+} from '@tylina/templates/inspection'
 import type {
   TemplateInspectionRequest,
   TemplateInspectionResult,
   TemplateInspectionSection,
   TemplateInspectionText
-} from '../template-gallery/registry'
+} from '@tylina/templates/inspection'
 
 export const TYLINA_MCP_TEMPLATE_SOURCE = 'tylina-template-registry' as const
 export const DEFAULT_MCP_TEMPLATE_LIMIT = 20

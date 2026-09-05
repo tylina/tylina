@@ -1,3 +1,5 @@
+import type { TemplateMaterializationRequest, TemplateMaterializationSuccess, TemplateMaterializationFailure, TemplateMaterializationResult } from '@tylina/templates/inspection'
+export type { TemplateMaterializationRequest, TemplateMaterializationSuccess, TemplateMaterializationFailure, TemplateMaterializationResult } from '@tylina/templates/inspection'
 import { createHash } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import { constants } from 'node:fs'
@@ -25,34 +27,6 @@ const MAX_MATERIALIZED_TEMPLATE_FILES = 2_048
 const MAX_MATERIALIZED_TEMPLATE_FILE_BYTES = 64 * 1_024 * 1_024
 const MAX_MATERIALIZED_TEMPLATE_TOTAL_BYTES = 256 * 1_024 * 1_024
 const MAX_RELOCATION_ATTEMPTS = 100
-
-export interface TemplateMaterializationRequest {
-  spec: string
-  workspaceRootPath: string
-  destination?: string
-}
-
-export interface TemplateMaterializationSuccess {
-  available: true
-  template: Pick<TemplateCatalogPackage, 'source' | 'spec' | 'name' | 'version'>
-  destination: string
-  entrypoint: string
-  relocated: boolean
-  createdFiles: string[]
-  unchangedFiles: string[]
-  avoidedConflicts: string[]
-}
-
-export interface TemplateMaterializationFailure {
-  available: false
-  spec: string
-  error: string
-  conflicts?: string[]
-}
-
-export type TemplateMaterializationResult =
-  | TemplateMaterializationSuccess
-  | TemplateMaterializationFailure
 
 export interface TemplateWorkspaceMaterializer {
   materialize(request: TemplateMaterializationRequest): Promise<TemplateMaterializationResult>

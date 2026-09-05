@@ -1,3 +1,5 @@
+import { TEMPLATE_INSPECTION_SECTIONS, type TemplateInspectionSection, type TemplateInspectionRequest, type TemplateInspectionText, type TemplateInspectionImage, type TemplateInspectionFiles, type TemplateInspectionSuccess, type TemplateInspectionFailure, type TemplateInspectionResult } from '@tylina/templates/inspection'
+export { TEMPLATE_INSPECTION_SECTIONS, type TemplateInspectionSection, type TemplateInspectionRequest, type TemplateInspectionText, type TemplateInspectionImage, type TemplateInspectionFiles, type TemplateInspectionSuccess, type TemplateInspectionFailure, type TemplateInspectionResult } from '@tylina/templates/inspection'
 import { createHash } from 'node:crypto'
 import {
   createReadStream
@@ -32,15 +34,6 @@ import type {
 export type { ResolvedTemplatePackage } from './package-scaffold'
 
 export const DEFAULT_TEMPLATE_CATALOG_TTL_MS = 5 * 60 * 1_000
-export const TEMPLATE_INSPECTION_SECTIONS = [
-  'documentation',
-  'manifest',
-  'entrypoint',
-  'files',
-  'thumbnail'
-] as const
-export type TemplateInspectionSection =
-  (typeof TEMPLATE_INSPECTION_SECTIONS)[number]
 
 const MAX_TEMPLATE_SPEC_LENGTH = 512
 const MAX_INSPECTION_TEXT_BYTES = 64 * 1_024
@@ -53,54 +46,6 @@ const DOCUMENTATION_FILE_NAMES = [
   'README',
   'theme.md'
 ] as const
-
-export interface TemplateInspectionRequest {
-  spec: string
-  include: TemplateInspectionSection[]
-}
-
-export interface TemplateInspectionText {
-  path: string
-  mediaType: 'text/markdown' | 'text/plain' | 'application/toml' | 'text/x-typst'
-  bytes: number
-  sha256: string
-  content: string
-  truncated: boolean
-}
-
-export interface TemplateInspectionImage {
-  path?: string
-  url?: string
-  mimeType: string
-  bytes: number
-  sha256: string
-  base64: string
-}
-
-export interface TemplateInspectionFiles {
-  paths: string[]
-  truncated: boolean
-}
-
-export interface TemplateInspectionSuccess {
-  available: true
-  template: TemplateCatalogPackage
-  documentation?: TemplateInspectionText | null
-  manifest?: TemplateInspectionText | null
-  entrypoint?: TemplateInspectionText
-  files?: TemplateInspectionFiles
-  thumbnail?: TemplateInspectionImage | null
-}
-
-export interface TemplateInspectionFailure {
-  available: false
-  spec: string
-  error: string
-}
-
-export type TemplateInspectionResult =
-  | TemplateInspectionSuccess
-  | TemplateInspectionFailure
 
 export interface TemplateRegistry {
   loadCatalog(): Promise<TemplateCatalogPackage[]>

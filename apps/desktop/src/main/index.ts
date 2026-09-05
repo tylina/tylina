@@ -150,7 +150,7 @@ import {
 import {
   inspectTylinaMcpTemplate,
   listTylinaMcpTemplates
-} from './workspace-agent/tylina-mcp-templates'
+} from '@tylina/agent-tools/templates'
 import {
   createTylinaMcpRendererControl
 } from './workspace-agent/tylina-mcp-renderer-control'
