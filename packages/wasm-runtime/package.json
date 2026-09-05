@@ -6,6 +6,8 @@
   "exports": {
     "./compiler": "./generated/tylina_tinymist.js",
     "./compiler.wasm": "./generated/tylina_tinymist_bg.wasm",
+    "./assets": "./src/asset-cache.ts",
+    "./templates": "./src/template-package.ts",
     ".": "./src/index.ts"
   },
   "scripts": {

@@ -68,11 +68,13 @@ export interface TemplateGalleryState {
 }
 
 export interface TemplateGalleryApi {
+  draftsAvailable?: boolean
+  folderAction?: 'download'
   loadCatalog(): Promise<TemplateCatalogPackage[]>
   loadBundledCatalog(): Promise<TemplateCatalogPackage[]>
   loadState(): Promise<TemplateGalleryState>
   setFavorite(template: TemplateCatalogPackage, isFavorite: boolean): Promise<TemplateGalleryState>
-  initializeAsDraft(template: TemplateCatalogPackage): Promise<PersistedWorkspaceOpenResult>
-  initializeInFolder(template: TemplateCatalogPackage): Promise<PersistedWorkspaceOpenResult | null>
+  initializeAsDraft(template: TemplateCatalogPackage, signal?: AbortSignal): Promise<PersistedWorkspaceOpenResult>
+  initializeInFolder(template: TemplateCatalogPackage, signal?: AbortSignal): Promise<PersistedWorkspaceOpenResult | null>
   onShowBrowser(handler: (payload: { spec?: string } | null) => void): () => void
 }

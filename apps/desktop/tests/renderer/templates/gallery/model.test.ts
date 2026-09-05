@@ -40,6 +40,11 @@ const posterScenarioTemplate = createTemplate({
 })
 
 describe('template gallery model', () => {
+  test('an empty search result does not silently select an unrelated template', () => {
+    expect(selectTemplateForGallery({ catalog: [paperTemplate], filteredCatalog: [],
+      currentSpec: paperTemplate.spec, requestedSpec: null })).toBeNull()
+  })
+
   test('filters templates by search, category, discipline, and favorite state', () => {
     const state = createState(['@preview/slides:0.2.0'])
 

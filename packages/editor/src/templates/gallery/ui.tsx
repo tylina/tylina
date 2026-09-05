@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { JSX } from 'react'
 import IconAdjustmentsHorizontal from '@tabler/icons-react/dist/esm/icons/IconAdjustmentsHorizontal.mjs'
 import IconCategory from '@tabler/icons-react/dist/esm/icons/IconCategory.mjs'
@@ -7,6 +7,7 @@ import IconFolderPlus from '@tabler/icons-react/dist/esm/icons/IconFolderPlus.mj
 import IconSearch from '@tabler/icons-react/dist/esm/icons/IconSearch.mjs'
 import IconStar from '@tabler/icons-react/dist/esm/icons/IconStar.mjs'
 import IconX from '@tabler/icons-react/dist/esm/icons/IconX.mjs'
+import IconDownload from '@tabler/icons-react/dist/esm/icons/IconDownload.mjs'
 
 import {
   TEMPLATE_CATALOG_SOURCES,
@@ -22,6 +23,7 @@ import {
   type TemplateCatalogSourceFilter
 } from './model'
 import { useI18n } from '../../app/locale'
+import { useDialogFocus } from '../../app/use-dialog-focus'
 
 const defaultTemplateGalleryState: TemplateGalleryState = {
   version: 1,
@@ -45,6 +47,12 @@ export function TemplateGalleryModal({
   onOpenResult: (result: PersistedWorkspaceOpenResult) => void
 }): JSX.Element | null {
   const { t } = useI18n()
+  const dialog = useRef<HTMLDivElement>(null)
+  const selectedCard = useRef<HTMLDivElement>(null)
+  const operation = useRef<AbortController | null>(null)
+  const close = () => { operation.current?.abort(); onClose() }
+  useDialogFocus(isOpen, dialog, close)
+  useEffect(() => () => { operation.current?.abort() }, [isOpen])
   const [catalog, setCatalog] = useState<TemplateCatalogPackage[]>([])
   const [state, setState] = useState<TemplateGalleryState>(defaultTemplateGalleryState)
   const [selectedSpec, setSelectedSpec] = useState<string | null>(initialSelectedSpec)
@@ -90,6 +98,9 @@ export function TemplateGalleryModal({
     [catalog, filteredCatalog, selectedSpec]
   )
   const favoriteSpecs = useMemo(() => new Set(state.favoriteTemplateSpecs), [state])
+  useEffect(() => {
+    if (isOpen && status === 'ready') selectedCard.current?.scrollIntoView({ block: 'nearest' })
+  }, [isOpen, status, selectedTemplate?.spec])
 
   useEffect(() => {
     if (!isOpen) {
@@ -103,6 +114,13 @@ export function TemplateGalleryModal({
     setStatus('loading')
     setError(null)
     setSelectedSpec(initialSelectedSpec)
+    if (initialSelectedSpec) {
+      setSearch('')
+      setSource('all')
+      setCategory('all')
+      setDiscipline('all')
+      setFavoritesOnly(false)
+    }
 
     void api.loadState().then((nextState) => {
       if (!cancelled) setState(nextState)
@@ -140,13 +158,6 @@ export function TemplateGalleryModal({
     }
   }, [api, initialSelectedSpec, isOpen])
 
-  useEffect(() => {
-    if (!isOpen || !selectedTemplate) {
-      return
-    }
-    setSelectedSpec(selectedTemplate.spec)
-  }, [isOpen, selectedTemplate?.spec])
-
   if (!isOpen) {
     return null
   }
@@ -166,7 +177,8 @@ export function TemplateGalleryModal({
     template: TemplateCatalogPackage,
     nextIsFavorite: boolean
   ): Promise<void> {
-    setState(await api.setFavorite(template, nextIsFavorite))
+    try { setState(await api.setFavorite(template, nextIsFavorite)) }
+    catch (error) { setError(error instanceof Error ? error.message : String(error)) }
   }
 
   async function initializeSelectedTemplate(kind: 'draft' | 'folder'): Promise<void> {
@@ -176,24 +188,27 @@ export function TemplateGalleryModal({
 
     setPendingAction(kind)
     setError(null)
+    const controller = new AbortController()
+    operation.current = controller
     try {
       const result =
         kind === 'draft'
-          ? await api.initializeAsDraft(selectedTemplate)
-          : await api.initializeInFolder(selectedTemplate)
+          ? await api.initializeAsDraft(selectedTemplate, controller.signal)
+          : await api.initializeInFolder(selectedTemplate, controller.signal)
+      controller.signal.throwIfAborted()
       if (result) {
         onOpenResult(result)
         onClose()
       }
     } catch (nextError) {
-      setError(nextError instanceof Error ? nextError.message : String(nextError))
+      if (!controller.signal.aborted) setError(nextError instanceof Error ? nextError.message : String(nextError))
     } finally {
-      setPendingAction(null)
+      if (operation.current === controller) { operation.current = null; setPendingAction(null) }
     }
   }
 
   return (
-    <div className="templateGalleryOverlay" role="dialog" aria-modal="true">
+    <div className="templateGalleryOverlay" role="dialog" aria-modal="true" aria-label={t('template.title')} ref={dialog}>
       <section className="templateGalleryWindow" aria-label={t('template.configure')}>
         <header className="templateGalleryHeader">
           <div>
@@ -204,7 +219,7 @@ export function TemplateGalleryModal({
             className="templateGalleryCloseButton"
             type="button"
             aria-label={t('template.close')}
-            onClick={onClose}
+            onClick={close}
           >
             <IconX size={22} stroke={1.8} aria-hidden="true" />
           </button>
@@ -311,10 +326,12 @@ export function TemplateGalleryModal({
                           selectedTemplate?.spec === template.spec ? 'true' : 'false'
                         }
                         key={template.spec}
+                        ref={selectedTemplate?.spec === template.spec ? selectedCard : null}
                       >
                         <button
                           className="templateGalleryCardMain"
                           data-source={template.source}
+                          aria-pressed={selectedTemplate?.spec === template.spec}
                           type="button"
                           onClick={() => setSelectedSpec(template.spec)}
                         >
@@ -334,6 +351,7 @@ export function TemplateGalleryModal({
                           className="templateGalleryCardFavoriteButton"
                           data-template-card-favorite={template.spec}
                           data-active={isFavorite ? 'true' : 'false'}
+                          aria-pressed={isFavorite}
                           type="button"
                           title={isFavorite ? t('template.removeFavorite') : t('template.addFavorite')}
                           aria-label={isFavorite ? t('template.removeFavorite') : t('template.addFavorite')}
@@ -375,6 +393,7 @@ export function TemplateGalleryModal({
                       className="templateGalleryFavoriteButton"
                       data-template-favorite
                       data-active={isSelectedFavorite ? 'true' : 'false'}
+                      aria-pressed={isSelectedFavorite}
                       type="button"
                       title={isSelectedFavorite ? t('template.removeFavorite') : t('template.addFavorite')}
                       aria-label={isSelectedFavorite ? t('template.removeFavorite') : t('template.addFavorite')}
@@ -409,31 +428,6 @@ export function TemplateGalleryModal({
                       <dd>{selectedTemplate.categories.join(', ') || t('template.none')}</dd>
                     </div>
                   </dl>
-                  <div className="templateGalleryActions">
-                    <button
-                      data-template-action="draft"
-                      type="button"
-                      disabled={Boolean(pendingAction)}
-                      onClick={() => {
-                        void initializeSelectedTemplate('draft')
-                      }}
-                    >
-                      <IconFilePlus size={18} stroke={1.8} aria-hidden="true" />
-                      <span>{pendingAction === 'draft' ? t('template.opening') : t('template.openDraft')}</span>
-                    </button>
-                    <button
-                      data-template-action="folder"
-                      type="button"
-                      disabled={Boolean(pendingAction)}
-                      onClick={() => {
-                        void initializeSelectedTemplate('folder')
-                      }}
-                    >
-                      <IconFolderPlus size={18} stroke={1.8} aria-hidden="true" />
-                      <span>{pendingAction === 'folder' ? t('template.creating') : t('template.openFolder')}</span>
-                    </button>
-                  </div>
-                  {error ? <p className="templateGalleryError">{error}</p> : null}
                 </div>
               </>
             ) : (
@@ -441,6 +435,25 @@ export function TemplateGalleryModal({
             )}
           </aside>
         </div>
+        <footer className="templateGalleryFooter">
+          <div className="templateGallerySelection">
+            <span>{selectedTemplate?.name ?? t('template.select')}</span>
+            {error ? <p className="templateGalleryError" role="alert">{error}</p> : null}
+          </div>
+          <div className="templateGalleryActions">
+            {api.draftsAvailable !== false && <button data-template-action="draft" type="button"
+              disabled={!selectedTemplate || Boolean(pendingAction)} aria-busy={pendingAction === 'draft'}
+              onClick={() => void initializeSelectedTemplate('draft')}>
+              <IconFilePlus size={18} stroke={1.8} aria-hidden="true" /><span>{t('template.openDraft')}</span>
+            </button>}
+            <button data-template-action="folder" type="button" disabled={!selectedTemplate || Boolean(pendingAction)}
+              aria-busy={pendingAction === 'folder'} onClick={() => void initializeSelectedTemplate('folder')}>
+              {api.folderAction === 'download' ? <IconDownload size={18} stroke={1.8} aria-hidden="true" />
+                : <IconFolderPlus size={18} stroke={1.8} aria-hidden="true" />}
+              <span>{t(api.folderAction === 'download' ? 'template.download' : 'template.openFolder')}</span>
+            </button>
+          </div>
+        </footer>
       </section>
     </div>
   )

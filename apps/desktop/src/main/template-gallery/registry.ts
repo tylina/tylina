@@ -23,7 +23,7 @@ import { loadTypstPreviewTemplateCatalog } from './package-index'
 import {
   isPathContained,
   normalizePortableRelativePath
-} from './directory-scaffold'
+} from '@tylina/templates/node/directory-scaffold'
 import type {
   ResolveTemplatePackage,
   ResolvedTemplatePackage

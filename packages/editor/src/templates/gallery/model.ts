@@ -80,7 +80,7 @@ export function selectTemplateForGallery({
   const currentTemplate = currentSpec
     ? filteredCatalog.find((template) => template.spec === currentSpec)
     : null
-  return currentTemplate ?? filteredCatalog[0] ?? catalog[0] ?? null
+  return currentTemplate ?? filteredCatalog[0] ?? null
 }
 
 function createTemplateSearchText(template: TemplateCatalogPackage): string {

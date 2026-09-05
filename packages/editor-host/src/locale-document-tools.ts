@@ -118,6 +118,7 @@ export const DOCUMENT_TOOLS_EN = {
   'template.openDraft': 'Open as Draft',
   'template.creating': 'Creating…',
   'template.openFolder': 'Open with Folder',
+  'template.download': 'Download ZIP',
   'template.select': 'Select a template',
 } as const
 

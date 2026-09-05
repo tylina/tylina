@@ -1,5 +1,5 @@
 import { mkdtemp, readFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { tmpdir } from 'node:os'
 
 import { describe, expect, test, vi } from 'vitest'
@@ -176,26 +176,29 @@ describe('template gallery service', () => {
     })
 
     const result = await service.initializeAsDraft(templatePackage)
+    const draftRoot = result.workspace.rootPath
+    expect(draftRoot).toMatch(/^\/drafts\/20260707-112233-/u)
 
     expect(initializeTemplatePackage).toHaveBeenCalledWith(
       templatePackage,
-      join(dir, 'v1', 'drafts', '20260707-112233')
+      join(dir, 'v1', 'drafts', basename(draftRoot))
     )
-    expect(result.workspace.rootPath).toBe('/drafts/20260707-112233')
-    expect(result.workspace.mainFilePath).toBe('/drafts/20260707-112233/main.typ')
+    expect(result.workspace.mainFilePath).toBe(`${draftRoot}/main.typ`)
     expect(Object.keys(result.workspace.files).sort()).toEqual([
-      '/drafts/20260707-112233/data.csv',
-      '/drafts/20260707-112233/images/logo.svg',
-      '/drafts/20260707-112233/lib.typ',
-      '/drafts/20260707-112233/main.typ'
+      `${draftRoot}/data.csv`,
+      `${draftRoot}/images/logo.svg`,
+      `${draftRoot}/lib.typ`,
+      `${draftRoot}/main.typ`
     ])
-    expect(result.workspace.files['/drafts/20260707-112233/data.csv']?.contents).toBe('x,y\n')
-    expect(result.workspace.files['/drafts/20260707-112233/images/logo.svg']?.contents)
+    expect(result.workspace.files[`${draftRoot}/data.csv`]?.contents).toBe('x,y\n')
+    expect(result.workspace.files[`${draftRoot}/images/logo.svg`]?.contents)
       .toBe('<svg />')
     expect(result.workspace.resources).toEqual({})
     await expect(readFile(join(dir, 'v1', 'templates.json'), 'utf8')).resolves.toContain(
       '@preview/example-paper:1.2.0'
     )
+    const second = await service.initializeAsDraft(templatePackage)
+    expect(second.workspace.rootPath).not.toBe(draftRoot)
   })
 
   test('initializes a template into a chosen folder and opens the entrypoint as workspace main file', async () => {

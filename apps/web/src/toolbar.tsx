@@ -15,7 +15,7 @@ function Toolbar({ browser, onError }: Props) {
   const { menus, tools, lifecycle, host } = browser
   const [, update] = useReducer((value: number) => value + 1, 0)
   useEffect(() => {
-    const unsubscribers = [menus.subscribe(update), lifecycle.subscribe(update)]
+    const unsubscribers = [menus.subscribe(update), lifecycle.subscribe(update), browser.templates.library.subscribe(update)]
     const observer = new MutationObserver(update)
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] })
     return () => { unsubscribers.forEach((dispose) => dispose()); observer.disconnect() }
@@ -56,6 +56,13 @@ function Toolbar({ browser, onError }: Props) {
     [action(t('find'), () => menus.commands.find.emit(), <IconSearch {...icon} />, `${mod}F`),
       { ...action(t('settings'), () => { void host.editorSettings?.showSettings() }, <IconSettings {...icon} />, `${mod},`), disabled: false }]
   ]
+  const library = browser.templates.library.read()
+  const templates = [
+    [action(t('browseTemplates'), () => browser.templates.show(null))],
+    library.favoriteTemplates.map((item) => action(item.name, () => browser.templates.show({ spec: item.spec }))),
+    library.recentTemplates.filter((item) => !library.favoriteTemplateSpecs.includes(item.spec))
+      .map((item) => action(item.name, () => browser.templates.show({ spec: item.spec })))
+  ]
   const toolButton = (label: string, child: ReactNode, callback: () => void, pressed?: boolean) =>
     <button type="button" className="web-icon-button" aria-label={label} title={label} disabled={!ready}
       aria-pressed={pressed} onClick={callback}>{child}</button>
@@ -63,7 +70,8 @@ function Toolbar({ browser, onError }: Props) {
     <div className="web-navigation">
       <span className="web-brand">Tylina</span>
       <nav aria-label={t('mainMenu')}><Menu label={t('fileMenu')} groups={file} />
-        <Menu label={t('insert')} groups={insert} /><Menu label={t('toolsMenu')} groups={toolGroups} /></nav>
+        <Menu label={t('insert')} groups={insert} /><Menu label={t('templates')} groups={templates} />
+        <Menu label={t('toolsMenu')} groups={toolGroups} /></nav>
     </div>
     <div className="web-document-identity">
       <span className="web-document-title" title={title}>{title}</span>

@@ -13,15 +13,15 @@ import type {
   PersistedWorkspaceOpenResult,
   PersistedWorkspaceRecord
 } from '@tylina/editor-host/workspace-persistence'
-import { createPersistedDraftWorkspaceRootPath } from '@tylina/editor-host/virtual-workspace-path'
-import { createTemplateCatalog, normalizeTemplateCatalogPackage } from './catalog'
+import { createDraftWorkspaceId, createPersistedDraftWorkspaceRootPath } from '@tylina/editor-host/virtual-workspace-path'
+import { createTemplateCatalog, normalizeTemplateCatalogPackage } from '@tylina/templates/catalog'
 import { fetchTypstPreviewPackageIndex } from './package-index'
 import {
   createDefaultTemplateGalleryState,
   createTemplateRecentEntry,
   mergeTemplateRecents,
   normalizeTemplateGalleryState
-} from './state'
+} from '@tylina/templates/state'
 import { createWorkspaceRecordFromStorageFolder } from './storage-folder'
 
 export type { TemplateCatalogPackage } from '@tylina/editor-host/template-gallery'
@@ -174,7 +174,7 @@ export function createTemplateGalleryService({
       }
 
       const updatedAt = now()
-      const draftId = createDraftIdFromTimestamp(updatedAt)
+      const draftId = createDraftWorkspaceId(updatedAt)
       const draftDirPath = join(draftsDirPath, draftId)
       const draftRootPath = createPersistedDraftWorkspaceRootPath(draftId)
       const entryPath = await initializeTemplatePackage(template, draftDirPath)
@@ -331,15 +331,6 @@ async function writeJsonFile(path: string, value: unknown): Promise<void> {
   const temporaryPath = `${path}.tmp`
   await writeFile(temporaryPath, `${JSON.stringify(value, null, 2)}\n`, 'utf8')
   await rename(temporaryPath, path)
-}
-
-function createDraftIdFromTimestamp(timestamp: number): string {
-  const date = new Date(timestamp)
-  const pad = (value: number): string => String(value).padStart(2, '0')
-
-  return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}-${pad(
-    date.getHours()
-  )}${pad(date.getMinutes())}${pad(date.getSeconds())}`
 }
 
 function createTypstSourceSummary(source: string | undefined): string | null {

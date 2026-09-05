@@ -9,7 +9,7 @@ import {
   createBundledScenarioInitializer,
   createBundledScenarioResolver,
   loadBundledScenarioCatalog
-} from '../../../src/main/template-gallery/bundled-scenarios'
+} from '@tylina/templates/node/bundled-scenarios'
 import {
   createTemplateWorkspaceMaterializer
 } from '../../../src/main/template-gallery/materializer'

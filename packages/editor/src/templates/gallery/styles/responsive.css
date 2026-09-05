@@ -22,3 +22,19 @@
     justify-content: space-between;
   }
 }
+
+@media (max-width: 640px) {
+  .templateGalleryBody { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .templateGalleryLibrary { padding: 8px 12px; border-right: 0; border-bottom: 1px solid var(--tylina-border-subtle); }
+  .templateGalleryLibraryTitle, .templateGalleryLibrarySectionLabel { display: none; }
+  .templateGalleryCategoryList { display: flex; overflow-x: auto; gap: 4px; }
+  .templateGalleryCategoryList button { width: auto; white-space: nowrap; flex-shrink: 0; }
+  .templateGalleryFilters { padding-inline: 12px; }
+  .templateGalleryResultsHeader, .templateGalleryList { padding-inline: 12px; }
+  .templateGalleryHeader { padding-inline: 16px 8px; }
+  .templateGalleryHeader h1 { font-size: 16px; }
+  .templateGalleryHeader p { font-size: 11px; }
+  .templateGalleryFooter { display: grid; padding: 10px 12px; gap: 8px; }
+  .templateGalleryActions { display: flex; justify-content: flex-end; }
+  .templateGalleryActions button { flex: 1; }
+}

@@ -35,13 +35,13 @@ import {
   createBundledSlideThemeInitializer,
   createBundledSlideThemeResolver,
   resolveBundledSlideThemePreviewRootPath
-} from './template-gallery/bundled-slides'
+} from '@tylina/templates/node/bundled-slides'
 import {
   createBundledScenarioCatalogLoader,
   createBundledScenarioInitializer,
   createBundledScenarioResolver,
   resolveBundledScenarioPreviewRootPath
-} from './template-gallery/bundled-scenarios'
+} from '@tylina/templates/node/bundled-scenarios'
 import {
   createTemplatePackageResolver,
   createTemplateRegistry

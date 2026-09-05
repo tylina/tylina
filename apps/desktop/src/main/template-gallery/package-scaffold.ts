@@ -19,9 +19,9 @@ import {
   copyTemplateDirectory,
   isPathContained,
   normalizePortableRelativePath
-} from './directory-scaffold'
+} from '@tylina/templates/node/directory-scaffold'
 
-export { normalizePortableRelativePath } from './directory-scaffold'
+export { normalizePortableRelativePath } from '@tylina/templates/node/directory-scaffold'
 
 export interface ResolvedTemplatePackage {
   packageRootPath: string

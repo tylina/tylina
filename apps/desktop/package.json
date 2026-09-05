@@ -40,7 +40,8 @@
     "package:linux": "pnpm run build && electron-builder --linux --publish never"
   },
   "dependencies": {
-    "node-pty": "1.2.0-beta.14"
+    "node-pty": "1.2.0-beta.14",
+    "@tylina/templates": "workspace:*"
   },
   "devDependencies": {
     "@agentclientprotocol/codex-acp": "1.1.7",

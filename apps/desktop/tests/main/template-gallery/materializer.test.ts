@@ -17,7 +17,7 @@ import {
 import {
   createBundledSlideThemeResolver,
   loadBundledSlideThemeCatalog
-} from '../../../src/main/template-gallery/bundled-slides'
+} from '@tylina/templates/node/bundled-slides'
 import type {
   ResolvedTemplatePackage
 } from '../../../src/main/template-gallery/package-scaffold'

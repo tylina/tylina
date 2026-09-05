@@ -1293,6 +1293,20 @@ rename/move 通过 path remap 保留 selection/history identity，不能把 muta
 
 Template Gallery 同时提供真实 Typst Universe package 与随应用安装的 Tylina Slides 主题。
 
+`packages/templates` 共享 catalog、收藏/最近使用状态与内置模板目录解析；
+Node 文件系统代码只从 `node/` 子路径导出。
+Web 构建从同一可信目录生成完整 ZIP 和带 SHA-256 的 catalog，
+浏览和滚动只读取 metadata 与惰性缩略图，选定后才下载源码包。
+Universe 使用精确版本 archive 中真实 Typst manifest 的 template path 与 entrypoint，
+由临时 WASM Worker 校验、受限解包；不能信任调用方传来的目录。
+可变 catalog 优先网络并在离线时使用已校验缓存；不可变 archive 按需复用缓存。
+Web 的 Open as Draft 先完成当前 workspace 保存，再建立独立 Draft；
+Download ZIP 只下载完整模板，不切换当前文档。
+普通新建和模板新建使用共享的唯一 Draft identity；时间戳只提供可读前缀，
+不能让同一秒内创建的草稿共享存储目录。
+嵌入宿主拥有 workspace 选择，因此图库保留下载、收藏与浏览，隐藏 Draft 创建。
+取消或销毁会终止在途模板操作和临时 Worker，迟到结果不能切换 workspace。
+
 Gallery 与 Agent 共用 main process Template Registry。
 Registry 合并官方 Universe catalog 与内置主题，并拥有唯一的五分钟 catalog snapshot；
 list、过滤和分页只读取 metadata，不解析每个 package。

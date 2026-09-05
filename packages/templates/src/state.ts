@@ -11,7 +11,7 @@ import {
   asString,
   asStringArray,
   isRecord
-} from './value-normalization'
+} from '@tylina/templates/value-normalization'
 
 export function normalizeTemplateGalleryState(
   value: string | TemplateGalleryState,

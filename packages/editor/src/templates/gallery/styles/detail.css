@@ -82,19 +82,32 @@
 .templateGalleryMeta dd {
   min-width: 0;
   margin: 0;
-  color: #272c36;
+  color: var(--tylina-text);
   font-size: 12px;
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
 
 .templateGalleryActions {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  display: flex;
   gap: 10px;
   align-items: center;
-  margin-top: 4px;
 }
+
+.templateGalleryFooter {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--tylina-border-subtle);
+}
+
+.templateGallerySelection { min-width: 0; }
+.templateGallerySelection > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.templateGallerySelection p { margin: 5px 0 0; max-width: 580px; overflow-wrap: anywhere; }
+.templateGalleryActions { flex-shrink: 0; }
+.templateGalleryActions button { white-space: nowrap; }
 
 .templateGalleryActions button {
   display: inline-flex;

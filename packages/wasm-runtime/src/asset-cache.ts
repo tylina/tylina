@@ -5,36 +5,60 @@ export interface AssetRequest {
   url: string
   maxBytes: number
   sha256?: string
+  networkFirst?: boolean
+  signal?: AbortSignal
   validate?(bytes: Uint8Array<ArrayBuffer>): void
 }
 
 /** Derived bytes only. Canonical workspaces use a separate durable store. */
 export async function loadAsset(request: AssetRequest): Promise<Uint8Array<ArrayBuffer>> {
+  request.signal?.throwIfAborted()
   const cache = typeof caches !== 'undefined'
     ? await caches.open(CACHE_NAME).catch(() => null)
     : null
   const cached = await cache?.match(request.url).catch(() => undefined)
-  if (cached) {
+  const readCached = async () => {
+    if (!cached) return undefined
     try {
       const bytes = await readBounded(cached, request.maxBytes)
       await validate(bytes, request)
+      request.signal?.throwIfAborted()
       return bytes
     } catch {
+      request.signal?.throwIfAborted()
       await cache?.delete(request.url).catch(() => false)
     }
   }
-  const response = await fetch(request.url, {
-    credentials: 'omit', signal: AbortSignal.timeout(60_000)
-  })
-  if (!response.ok) throw new Error(`Could not load ${assetName(request.url)} (HTTP ${response.status})`)
-  const bytes = await readBounded(response, request.maxBytes)
-  await validate(bytes, request)
+  if (!request.networkFirst) {
+    const bytes = await readCached()
+    if (bytes) return bytes
+  }
+  let bytes: Uint8Array<ArrayBuffer>
+  try {
+    const response = await fetch(request.url, {
+      cache: request.networkFirst ? 'no-cache' : 'default',
+      credentials: 'omit', signal: request.signal
+        ? AbortSignal.any([request.signal, AbortSignal.timeout(60_000)]) : AbortSignal.timeout(60_000)
+    })
+    if (!response.ok) throw new Error(`Could not load ${assetName(request.url)} (HTTP ${response.status})`)
+    bytes = await readBounded(response, request.maxBytes)
+    await validate(bytes, request)
+    request.signal?.throwIfAborted()
+  } catch (error) {
+    request.signal?.throwIfAborted()
+    if (request.networkFirst) {
+      const fallback = await readCached()
+      if (fallback) return fallback
+    }
+    throw error
+  }
   if (cache) {
     // Cache denial/quota failure cannot turn a successful compile into a failure.
     await cache.put(request.url, new Response(bytes.slice().buffer, {
       headers: { 'content-length': String(bytes.length), 'content-type': 'application/octet-stream' }
     })).then(() => evictOldAssets(cache)).catch(() => undefined)
   }
+  request.signal?.throwIfAborted()
   return bytes
 }
 

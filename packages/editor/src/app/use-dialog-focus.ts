@@ -1,7 +1,9 @@
-import { useEffect, type RefObject } from 'react'
+import { useEffect, useRef, type RefObject } from 'react'
 
 /** Keep keyboard navigation in the active dialog and restore its invoking control. */
 export function useDialogFocus(open: boolean, ref: RefObject<HTMLElement | null>, onClose: () => void) {
+  const close = useRef(onClose)
+  close.current = onClose
   useEffect(() => {
     const dialog = ref.current
     if (!open || !dialog) return
@@ -17,7 +19,7 @@ export function useDialogFocus(open: boolean, ref: RefObject<HTMLElement | null>
       if (event.key === 'Escape') {
         event.preventDefault()
         event.stopPropagation()
-        onClose()
+        close.current()
       } else if (event.key === 'Tab') {
         const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(
           'button:not(:disabled), input:not(:disabled):not([hidden]), textarea:not(:disabled), select:not(:disabled), a[href], [tabindex]'
@@ -36,5 +38,5 @@ export function useDialogFocus(open: boolean, ref: RefObject<HTMLElement | null>
       window.removeEventListener('keydown', keydown, true)
       if (previous?.isConnected) previous.focus()
     }
-  }, [open, ref, onClose])
+  }, [open, ref])
 }

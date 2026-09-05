@@ -1,7 +1,6 @@
 import { describe, expect, test } from 'vitest'
 
 import {
-  createDraftIdFromTimestamp,
   createDraftWorkspaceOpenResult,
   createPathBasename,
   createWorkspaceMainFileOpenResult,
@@ -10,6 +9,11 @@ import {
 import type { PersistedWorkspaceRecord } from '@tylina/editor-host/workspace-persistence'
 
 describe('workspace open result', () => {
+  test('two drafts created at the same time have independent identities', () => {
+    const options = { source: 'A document.', now: 1788610000000 }
+    expect(createDraftWorkspaceOpenResult(options).workspace.rootPath)
+      .not.toBe(createDraftWorkspaceOpenResult(options).workspace.rootPath)
+  })
   test('creates draft workspaces under a timestamped draft root', () => {
     const now = new Date('2026-07-08T12:34:56').getTime()
 
@@ -18,10 +22,10 @@ describe('workspace open result', () => {
       now
     })
 
-    expect(result.workspace.rootPath).toBe('/drafts/20260708-123456')
-    expect(result.workspace.mainFilePath).toBe('/drafts/20260708-123456/main.typ')
+    expect(result.workspace.rootPath).toMatch(/^\/drafts\/20260708-123456-/u)
+    expect(result.workspace.mainFilePath).toBe(`${result.workspace.rootPath}/main.typ`)
     expect(result.workspace.activeSourceFilePath).toBe(
-      '/drafts/20260708-123456/main.typ'
+      result.workspace.mainFilePath
     )
     expect(result.workspace.files[result.workspace.mainFilePath ?? '']?.contents).toBe(
       '= Untitled\n'
@@ -94,11 +98,8 @@ describe('workspace open result', () => {
     ).toBe(false)
   })
 
-  test('normalizes path titles and draft timestamps', () => {
+  test('normalizes path titles', () => {
     expect(createPathBasename('/Users/example/project/')).toBe('project')
     expect(createPathBasename('C:\\Users\\example\\project')).toBe('project')
-    expect(createDraftIdFromTimestamp(new Date('2026-01-02T03:04:05').getTime())).toBe(
-      '20260102-030405'
-    )
   })
 })

@@ -6,16 +6,16 @@ import {
   copyTemplateDirectory,
   isPathContained,
   normalizePortableRelativePath
-} from './directory-scaffold'
-import type { ResolveTemplatePackage } from './package-scaffold'
-import type { InitializeTemplatePackage } from './service'
+} from '@tylina/templates/node/directory-scaffold'
+import type { ResolveTemplatePackage } from './types'
+import type { InitializeTemplatePackage } from './types'
 import {
   asArray,
   asFiniteNumber,
   asString,
   asStringArray,
   isRecord
-} from './value-normalization'
+} from '@tylina/templates/value-normalization'
 
 const MAX_SCENARIO_INDEX_BYTES = 1024 * 1024
 const BUNDLED_SCENARIO_REPOSITORY = 'https://github.com/touying-typ/seaslides'

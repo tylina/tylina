@@ -25,6 +25,23 @@ afterEach(() => {
 })
 
 describe('TemplateGalleryModal', () => {
+  test('opening a favorite replaces the previous selection even after the gallery was closed', async () => {
+    const first = createTemplate({ spec: '@preview/first:1.0.0', name: 'First' })
+    const favorite = createTemplate({ spec: '@preview/favorite:1.0.0', name: 'Favorite' })
+    const api = createApi([first, favorite], createState([]))
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    mountedRoots.push(() => { root.unmount(); container.remove() })
+    const render = (open: boolean, spec: string | null) => root.render(<TemplateGalleryModal
+      api={api} isOpen={open} initialSelectedSpec={spec} onClose={() => undefined} onOpenResult={() => undefined} />)
+    await act(async () => render(true, null))
+    await act(async () => render(false, null))
+    await act(async () => render(true, favorite.spec))
+    await act(async () => click(container, '[data-template-action="draft"]'))
+    expect(api.initializeAsDraft).toHaveBeenCalledWith(favorite, expect.any(AbortSignal))
+  })
+
   test('loads templates, filters them, toggles favorites, and initializes the selected template', async () => {
     const paper = createTemplate({ spec: '@preview/paper:1.0.0', name: 'paper' })
     const slides = createTemplate({
@@ -86,7 +103,7 @@ describe('TemplateGalleryModal', () => {
       click(container, '[data-template-action="draft"]')
     })
     expect(api.initializeAsDraft).toHaveBeenCalledWith(
-      expect.objectContaining({ spec: '@preview/paper:1.0.0' })
+      expect.objectContaining({ spec: '@preview/paper:1.0.0' }), expect.any(AbortSignal)
     )
     expect(onOpenResult).toHaveBeenCalledWith({ workspace: 'draft-result' })
     expect(onClose).toHaveBeenCalled()
@@ -123,7 +140,7 @@ describe('TemplateGalleryModal', () => {
     })
 
     expect(api.initializeInFolder).toHaveBeenCalledWith(
-      expect.objectContaining({ spec: '@preview/paper:1.0.0' })
+      expect.objectContaining({ spec: '@preview/paper:1.0.0' }), expect.any(AbortSignal)
     )
     expect(onOpenResult).not.toHaveBeenCalled()
     expect(onClose).not.toHaveBeenCalled()

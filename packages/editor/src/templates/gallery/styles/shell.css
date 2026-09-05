@@ -21,7 +21,7 @@
   height: min(760px, calc(100vh - 52px));
   min-width: 0;
   min-height: 0;
-  grid-template-rows: 68px minmax(0, 1fr);
+  grid-template-rows: 60px minmax(0, 1fr) auto;
   overflow: hidden;
   border: 1px solid rgba(210, 214, 222, 0.9);
   border-radius: 12px;
@@ -60,14 +60,14 @@
   padding: 0;
   border: 0;
   border-radius: 6px;
-  color: #434852;
+  color: var(--tylina-text-muted);
   background: transparent;
   cursor: default;
 }
 
 .templateGalleryCloseButton:hover {
-  color: #111318;
-  background: #f2f3f6;
+  color: var(--tylina-text);
+  background: var(--tylina-surface-hover);
 }
 
 .templateGalleryBody {

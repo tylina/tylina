@@ -473,6 +473,7 @@ export const zh: Record<TranslationKey, string> = {
   'template.openDraft': '作为草稿打开',
   'template.creating': '正在创建…',
   'template.openFolder': '在文件夹中打开',
+  'template.download': '下载 ZIP',
   'template.select': '请选择一个模板',
   'export.title': '导出',
   'export.close': '关闭导出工具',

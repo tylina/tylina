@@ -2,17 +2,17 @@ import { lstat, readFile, realpath } from 'node:fs/promises'
 import { join, posix } from 'node:path'
 
 import type { TemplateCatalogPackage } from '@tylina/editor-host/template-gallery'
-import { copyTemplateDirectory, isPathContained } from './directory-scaffold'
-import type { InitializeTemplatePackage } from './service'
+import { copyTemplateDirectory, isPathContained } from '@tylina/templates/node/directory-scaffold'
+import type { InitializeTemplatePackage } from './types'
 import type {
   ResolveTemplatePackage
-} from './package-scaffold'
+} from './types'
 import {
   asArray,
   asString,
   asStringArray,
   isRecord
-} from './value-normalization'
+} from '@tylina/templates/value-normalization'
 
 const MAX_THEME_INDEX_BYTES = 1024 * 1024
 const BUNDLED_THEME_REPOSITORY = 'https://github.com/touying-typ/seaslides'

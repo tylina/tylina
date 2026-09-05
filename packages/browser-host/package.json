@@ -14,7 +14,8 @@
     "@tylina/document-intelligence": "workspace:*",
     "@tylina/editor-host": "workspace:*",
     "@tylina/wasm-runtime": "workspace:*",
-    "fflate": "0.8.3"
+    "fflate": "0.8.3",
+    "@tylina/templates": "workspace:*"
   },
   "devDependencies": {
     "typescript": "^6.0.3",

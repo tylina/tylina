@@ -1,0 +1,146 @@
+import { expect, test } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
+import { unzipSync } from 'fflate'
+import { savedMain, savedWorkspace, webMenuAction } from './helpers'
+
+const spec = 'tylina:slides/plain/monochrome@4.0'
+const templateRoot = new URL('../../resources/skills/_shared/slides/themes/custom-plain/monochrome/', import.meta.url)
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('tylina.locale', 'en'))
+})
+
+test('bundled Slides remain available without the registry, preserve every template file, and open on narrow screens', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.route('https://packages.typst.org/preview/index.json', (route) => route.abort())
+  let archives = 0
+  page.on('request', (request) => { if (new URL(request.url()).pathname.endsWith('.zip')) archives++ })
+  await page.goto('/')
+  await page.getByTestId('document-input-bridge').waitFor()
+  await page.getByTestId('document-input-bridge').focus()
+  await page.keyboard.insertText('Keep my earlier document.')
+  await expect.poll(() => savedMain(page)).toBe('Keep my earlier document.')
+  const previous = (await savedWorkspace(page))!
+  await webMenuAction(page, 'Templates', 'Browse templates…')
+  const dialog = page.getByRole('dialog', { name: 'Templates', exact: true })
+  const search = dialog.getByPlaceholder('Search templates')
+  await expect(search).toBeFocused()
+  await expect(dialog.locator('.templateGalleryCard')).toHaveCount(157)
+  expect(archives).toBe(0)
+  await search.fill('Monochrome')
+  await dialog.locator('.templateGalleryCardMain').first().click()
+  await dialog.locator(`[data-template-card-favorite="${spec}"]`).click()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Templates', exact: true })).toBeFocused()
+  await webMenuAction(page, 'Templates', 'Monochrome')
+  await expect(dialog.locator('.templateGalleryCard[data-selected="true"]')).toBeInViewport()
+  const download = page.waitForEvent('download')
+  await dialog.getByRole('button', { name: 'Download ZIP', exact: true }).click()
+  const zip = unzipSync(await readFile((await (await download).path())!))
+  expect(Buffer.from(zip['demo.typ']).toString()).toBe(await readFile(new URL('demo.typ', templateRoot), 'utf8'))
+  expect(Buffer.from(zip['template.typ']).toString()).toBe(await readFile(new URL('template.typ', templateRoot), 'utf8'))
+  expect(zip['theme.md']).toBeDefined()
+  expect(await savedMain(page)).toBe('Keep my earlier document.')
+  await page.screenshot({ path: '../../.benchmarks/web-templates.png' })
+  await page.setViewportSize({ width: 390, height: 844 })
+  const open = dialog.getByRole('button', { name: 'Open as Draft', exact: true })
+  await expect(open).toBeVisible()
+  await expect.poll(() => dialog.evaluate((element) => element.scrollWidth)).toBe(390)
+  await page.screenshot({ path: '../../.benchmarks/web-templates-narrow.png' })
+  await open.click()
+  await expect(dialog).toBeHidden()
+  const original = await readFile(new URL('demo.typ', templateRoot), 'utf8')
+  await expect.poll(() => savedMain(page)).toBe(original)
+  await expect(page.locator('.typst-doc').first()).toBeVisible({ timeout: 60_000 })
+  const current = (await savedWorkspace(page))!
+  expect(current.rootPath).not.toBe(previous.rootPath)
+  expect(Object.keys(current.files).some((path) => path.endsWith('/template.typ'))).toBe(true)
+  await page.reload()
+  await expect.poll(() => savedMain(page)).toBe(original)
+  await webMenuAction(page, 'Templates', 'Monochrome')
+  await expect(dialog.locator('.templateGalleryFavoriteButton')).toHaveAttribute('aria-pressed', 'true')
+  expect(errors).toEqual([])
+})
+
+test('a Universe template opens its manifest entrypoint and compiles with all resources in WASM', async ({ page }) => {
+  test.setTimeout(180_000)
+  await page.goto('/')
+  await page.getByTestId('document-input-bridge').waitFor()
+  await webMenuAction(page, 'Templates', 'Browse templates…')
+  const dialog = page.getByRole('dialog', { name: 'Templates', exact: true })
+  await dialog.getByPlaceholder('Search templates').fill('charged-ieee')
+  const card = dialog.locator('.templateGalleryCard').filter({ has: page.locator(
+    '[data-template-card-favorite="@preview/charged-ieee:0.1.4"]') })
+  await expect(card).toBeVisible({ timeout: 60_000 })
+  await card.locator('.templateGalleryCardMain').click()
+  await dialog.getByRole('button', { name: 'Open as Draft', exact: true }).click()
+  await expect(dialog).toBeHidden({ timeout: 90_000 })
+  await expect.poll(() => savedMain(page)).toContain('#import "@preview/charged-ieee:0.1.4": ieee')
+  const workspace = (await savedWorkspace(page))!
+  const bibliography = Object.keys(workspace.files).find((path) => path.endsWith('/refs.bib'))
+  expect(bibliography).toBeTruthy()
+  expect(workspace.files[bibliography!].contents).toContain('netwok2020')
+  await expect(page.locator('.typst-doc').first()).toBeVisible({ timeout: 90_000 })
+  await page.screenshot({ path: '../../.benchmarks/web-template-universe.png' })
+  await page.reload()
+  await expect(page.locator('.typst-doc').first()).toBeVisible({ timeout: 60_000 })
+  expect(await savedMain(page)).toBe(workspace.files[workspace.mainFilePath!].contents)
+})
+
+test('the dark template library keeps search focus and all actions on a narrow screen', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('tylina.colorTheme', 'dark'))
+  await page.route('https://packages.typst.org/preview/index.json', (route) => route.abort())
+  await page.goto('/')
+  await page.getByTestId('document-input-bridge').waitFor()
+  await webMenuAction(page, 'Templates', 'Browse templates…')
+  const dialog = page.getByRole('dialog', { name: 'Templates', exact: true })
+  await dialog.getByPlaceholder('Search templates').fill('Monochrome')
+  await dialog.locator('.templateGalleryCard').filter({ has: page.locator(
+    `[data-template-card-favorite="${spec}"]`) }).locator('.templateGalleryCardMain').click()
+  await page.screenshot({ path: '../../.benchmarks/web-templates-dark.png' })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(dialog.getByRole('button', { name: 'Download ZIP' })).toBeVisible()
+  await expect.poll(() => dialog.evaluate((element) => element.scrollWidth)).toBe(390)
+  await page.screenshot({ path: '../../.benchmarks/web-templates-dark-narrow.png' })
+  await dialog.getByPlaceholder('Search templates').fill('no-such-template-940debe3')
+  await expect(dialog.getByRole('button', { name: 'Open as Draft' })).toBeDisabled()
+  await expect(dialog.getByRole('button', { name: 'Download ZIP' })).toBeDisabled()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: 'Templates', exact: true })).toBeFocused()
+})
+
+test('a damaged template cannot replace the document and closing cancels a pending download', async ({ page }) => {
+  await page.route('https://packages.typst.org/preview/index.json', (route) => route.abort())
+  await page.goto('/')
+  await page.getByTestId('document-input-bridge').waitFor()
+  await page.getByTestId('document-input-bridge').focus()
+  await page.keyboard.insertText('A document to preserve.')
+  await expect.poll(() => savedMain(page)).toBe('A document to preserve.')
+  await webMenuAction(page, 'Templates', 'Browse templates…')
+  const dialog = page.getByRole('dialog', { name: 'Templates', exact: true })
+  await dialog.getByPlaceholder('Search templates').fill('Monochrome')
+  await dialog.locator('.templateGalleryCard').filter({ has: page.locator(`[data-template-card-favorite="${spec}"]`) })
+    .locator('.templateGalleryCardMain').click()
+  await page.route('**/web-templates/*.zip', (route) => route.fulfill({ status: 200, body: 'broken archive' }))
+  await dialog.getByRole('button', { name: 'Open as Draft', exact: true }).click()
+  await expect(dialog.getByRole('alert')).toContainText('Integrity check failed')
+  expect(await savedMain(page)).toBe('A document to preserve.')
+  await page.unroute('**/web-templates/*.zip')
+  let requested!: () => void
+  const request = new Promise<void>((resolve) => { requested = resolve })
+  let resume!: () => void
+  const gate = new Promise<void>((resolve) => { resume = resolve })
+  await page.route('**/web-templates/*.zip', async (route) => { requested(); await gate; await route.continue().catch(() => undefined) })
+  try {
+    await dialog.getByRole('button', { name: 'Open as Draft', exact: true }).click()
+    await request
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+    resume()
+    await webMenuAction(page, 'Templates', 'Browse templates…')
+    await expect(dialog.getByRole('button', { name: 'Open as Draft', exact: true })).toBeEnabled()
+    expect(await savedMain(page)).toBe('A document to preserve.')
+  } finally { resume() }
+})

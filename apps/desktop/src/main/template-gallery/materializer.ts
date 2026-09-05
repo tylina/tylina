@@ -18,7 +18,7 @@ import {
   normalizePortableRelativePath,
   scanTemplateDirectory,
   type TemplateFile
-} from './directory-scaffold'
+} from '@tylina/templates/node/directory-scaffold'
 import type { ResolveTemplatePackage } from './package-scaffold'
 
 const MAX_MATERIALIZED_TEMPLATE_FILES = 2_048

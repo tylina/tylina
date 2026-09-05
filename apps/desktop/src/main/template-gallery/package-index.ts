@@ -1,5 +1,5 @@
 import type { TemplateCatalogPackage } from '@tylina/editor-host/template-gallery'
-import { createTemplateCatalog } from './catalog'
+import { createTemplateCatalog } from '@tylina/templates/catalog'
 
 export const TYPST_PREVIEW_PACKAGE_INDEX_URL =
   'https://packages.typst.org/preview/index.json'

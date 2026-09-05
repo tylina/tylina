@@ -39,6 +39,7 @@ mod source;
 mod source_command;
 mod source_edit;
 mod table;
+mod template_archive;
 #[cfg(test)]
 mod tests;
 mod types;
@@ -55,6 +56,7 @@ mod world;
 pub use compiler_environment::CompilerEnvironment;
 pub use compiler_fonts::{FontAssetMetadata, inspect_font};
 pub use compiler_runtime::CompilerRuntime;
+pub use template_archive::{TemplateArchive, TemplateArchiveFile, prepare_template_archive};
 
 pub use content_import::{
     ContentInputFormat, ContentPastePlan, detect_content_input_format, escape_plain_text_to_typst,

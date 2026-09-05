@@ -9,7 +9,7 @@ import {
   BUNDLED_SLIDE_THEME_TIERS,
   createBundledSlideThemeInitializer,
   loadBundledSlideThemeCatalog
-} from '../../../src/main/template-gallery/bundled-slides'
+} from '@tylina/templates/node/bundled-slides'
 import type { TemplateCatalogPackage } from '@tylina/editor-host/template-gallery'
 
 describe('bundled slide themes', () => {

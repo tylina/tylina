@@ -1,6 +1,15 @@
 export const ephemeralWorkspaceRootPath = '/untitled'
 export const persistedDraftWorkspaceRootPrefix = '/drafts/'
 
+/** A readable creation date is metadata; independent drafts require unique identities. */
+export function createDraftWorkspaceId(timestamp = Date.now()): string {
+  const date = new Date(timestamp)
+  const pad = (value: number) => String(value).padStart(2, '0')
+  const day = `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}`
+  const time = `${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`
+  return `${day}-${time}-${crypto.randomUUID()}`
+}
+
 export function createPersistedDraftWorkspaceRootPath(draftId: string): string {
   if (!isCanonicalVirtualWorkspaceSegment(draftId)) {
     throw new Error(`Invalid persisted Draft id: ${draftId}`)

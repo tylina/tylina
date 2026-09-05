@@ -9,7 +9,7 @@ import {
   asString,
   asStringArray,
   isRecord
-} from './value-normalization'
+} from '@tylina/templates/value-normalization'
 
 interface RawTemplateIndexEntry {
   namespace?: unknown

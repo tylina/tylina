@@ -68,7 +68,7 @@
 .templateGalleryLibrarySectionLabel {
   margin: 8px 9px 2px;
   padding-top: 10px;
-  border-top: 1px solid #e8ebf0;
+  border-top: 1px solid var(--tylina-border-subtle);
   color: #8c94a0;
   font-size: 10px;
   font-weight: 680;

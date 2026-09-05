@@ -2,6 +2,13 @@ use crate::{CompilerEnvironment, CompilerRuntime};
 use serde::Serialize;
 use wasm_bindgen::prelude::*;
 
+#[wasm_bindgen]
+pub fn prepare_template_archive(spec: &str, bytes: Vec<u8>) -> Result<JsValue, JsValue> {
+    let template = crate::prepare_template_archive(spec, bytes)
+        .map_err(|err| JsValue::from_str(&err.to_string()))?;
+    serde_wasm_bindgen::to_value(&template).map_err(Into::into)
+}
+
 /// Owned by a Web Worker. All compile and semantic queries use the shared runtime.
 #[wasm_bindgen]
 pub struct WasmCompiler {

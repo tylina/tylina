@@ -88,24 +88,7 @@ impl CompilerEnvironment {
         let spec =
             PackageSpec::from_str(spec).map_err(|err| SourceMappingError::new(err.to_string()))?;
         let root = MemoryPackageRegistry::root(&spec);
-        let mut paths = std::collections::HashSet::new();
-        for (path, _) in &files {
-            if path.is_empty()
-                || Path::new(path)
-                    .components()
-                    .any(|part| !matches!(part, Component::Normal(_)))
-            {
-                return Err(SourceMappingError::new(
-                    "package file path must be relative and contained",
-                ));
-            }
-            if !paths.insert(Path::new(path).to_path_buf()) {
-                return Err(SourceMappingError::new("duplicate package file path"));
-            }
-        }
-        if !paths.contains(Path::new("typst.toml")) {
-            return Err(SourceMappingError::new("package is missing typst.toml"));
-        }
+        validate_package_files(&files)?;
         for (path, bytes) in files {
             self.packages
                 .write_bytes(root.join(path), Bytes::new(bytes));
@@ -113,4 +96,28 @@ impl CompilerEnvironment {
         self.registry.memory.install(spec);
         Ok(())
     }
+}
+
+pub(crate) fn validate_package_files(
+    files: &[(String, Vec<u8>)],
+) -> Result<(), SourceMappingError> {
+    let mut paths = std::collections::HashSet::new();
+    for (path, _) in files {
+        if path.is_empty()
+            || Path::new(path)
+                .components()
+                .any(|part| !matches!(part, Component::Normal(_)))
+        {
+            return Err(SourceMappingError::new(
+                "package file path must be relative and contained",
+            ));
+        }
+        if !paths.insert(Path::new(path).to_path_buf()) {
+            return Err(SourceMappingError::new("duplicate package file path"));
+        }
+    }
+    if !paths.contains(Path::new("typst.toml")) {
+        return Err(SourceMappingError::new("package is missing typst.toml"));
+    }
+    Ok(())
 }

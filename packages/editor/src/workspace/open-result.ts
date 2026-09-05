@@ -4,6 +4,7 @@ import type {
 } from '@tylina/editor-host/workspace-persistence'
 import {
   createPersistedDraftWorkspaceRootPath,
+  createDraftWorkspaceId,
   createVirtualWorkspacePath
 } from '@tylina/editor-host/virtual-workspace-path'
 import { createWorkspacePathBasename } from '@tylina/editor-host/workspace-path'
@@ -15,7 +16,7 @@ export function createDraftWorkspaceOpenResult({
   source: string
   now: number
 }): PersistedWorkspaceOpenResult {
-  const draftId = createDraftIdFromTimestamp(now)
+  const draftId = createDraftWorkspaceId(now)
   const rootPath = createPersistedDraftWorkspaceRootPath(draftId)
   const mainFilePath = createVirtualWorkspacePath({
     rootPath,
@@ -81,13 +82,4 @@ export function createWorkspaceMainFileOpenResult({
 
 export function createPathBasename(path: string): string {
   return createWorkspacePathBasename(path) || path
-}
-
-export function createDraftIdFromTimestamp(timestamp: number): string {
-  const date = new Date(timestamp)
-  const pad = (value: number): string => String(value).padStart(2, '0')
-
-  return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}-${pad(
-    date.getHours()
-  )}${pad(date.getMinutes())}${pad(date.getSeconds())}`
 }

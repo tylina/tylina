@@ -1,6 +1,6 @@
 import {
   normalizePortableRelativePath
-} from '../template-gallery/directory-scaffold'
+} from '@tylina/templates/node/directory-scaffold'
 import type {
   TemplateInspectionSection
 } from '../template-gallery/registry'

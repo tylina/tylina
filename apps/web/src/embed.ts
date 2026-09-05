@@ -42,10 +42,9 @@ async function openWorkspace(workspace: EmbeddedWorkspace) {
   const database = createCallbackWorkspaceDatabase({ ...initial,
     onSave: (workspace) => peer!.request<void>('save', writeEmbeddedWorkspace(workspace, initial.session.currentWorkspace.entry.label), { timeoutMs: 0 }) })
   remote = config!.runtime === 'remote' ? createEmbeddedRemoteRuntime(peer!) : undefined
-  const next = await createBrowserHost({ database, storageName: `tylina-embed-${crypto.randomUUID()}`, runtime: remote, onError: report })
+  const next = await createBrowserHost({ database, storageName: `tylina-embed-${crypto.randomUUID()}`, workspaceNavigation: false, runtime: remote, onError: report })
   if (stopped) { next.dispose(); throw new Error('The embedding was disposed') }
   browser = next
-  next.host.workspaceNavigation = false
   next.host.chrome = config!.toolbar === false ? undefined : 'host'
   toolbar.hidden = config!.toolbar === false
   if (!toolbar.hidden) disposers.push(mountToolbar(toolbar, next, report))
