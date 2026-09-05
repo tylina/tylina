@@ -117,23 +117,21 @@ export function createTinymistLspTransport({
   const parser = createLspMessageParser(handleMessage)
 
   child.stdout.on('data', (chunk) => {
+    if (closed) return
     try {
       parser.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk)))
     } catch (error) {
-      rejectAll(new Error(`Tinymist LSP returned invalid JSON-RPC: ${String(error)}`))
+      finish(new Error(`Tinymist LSP returned invalid JSON-RPC: ${String(error)}`), true)
     }
   })
   child.stderr.setEncoding('utf8')
   child.stderr.on('data', (chunk: string) => {
-    stderr += chunk
+    stderr = `${stderr}${chunk}`.slice(-64 * 1024)
   })
-  child.on('error', (error: Error) => {
-    closed = true
-    rejectAll(error)
-  })
+  child.stdin.on('error', (error: Error) => finish(error, true))
+  child.on('error', (error: Error) => finish(error, true))
   child.on('close', (code: number | null, signal: string | null) => {
-    closed = true
-    rejectAll(
+    finish(
       new Error(
         `Tinymist LSP process exited with ${formatExitStatus(code, signal)}\n${stderr.trim()}`
       )
@@ -158,7 +156,9 @@ export function createTinymistLspTransport({
     }
 
     if (message.id !== undefined && message.method) {
-      void respondToServerRequest(message)
+      void respondToServerRequest(message).catch((error: unknown) => {
+        finish(error instanceof Error ? error : new Error(String(error)), true)
+      })
       return
     }
 
@@ -183,23 +183,24 @@ export function createTinymistLspTransport({
       return
     }
 
+    let response: LspJsonRpcMessage
     try {
-      const result = await handler(message)
-      await writeMessage({
-        jsonrpc: '2.0',
-        id: message.id,
-        result
-      })
+      response = { jsonrpc: '2.0', id: message.id, result: await handler(message) }
     } catch (error) {
-      await writeMessage({
-        jsonrpc: '2.0',
-        id: message.id,
-        error: {
-          code: -32603,
-          message: error instanceof Error ? error.message : String(error)
-        }
-      })
+      response = { jsonrpc: '2.0', id: message.id, error: {
+        code: -32603, message: error instanceof Error ? error.message : String(error)
+      } }
     }
+    if (!closed) await writeMessage(response)
+  }
+
+  function finish(error: Error, kill = false): void {
+    if (closed) return
+    closed = true
+    rejectAll(error)
+    notificationHandlers.clear()
+    requestHandlers.clear()
+    if (kill) child.kill()
   }
 
   function rejectAll(error: Error): void {
@@ -241,18 +242,14 @@ export function createTinymistLspTransport({
       })
 
       try {
-        await writeMessage({
-          jsonrpc: '2.0',
-          id,
-          method,
-          params
-        })
+        const [, result] = await Promise.all([
+          writeMessage({ jsonrpc: '2.0', id, method, params }), response
+        ])
+        return result
       } catch (error) {
         pending.delete(String(id))
         throw error
       }
-
-      return response
     },
 
     onNotification(handler) {
@@ -270,9 +267,7 @@ export function createTinymistLspTransport({
     },
 
     dispose() {
-      closed = true
-      rejectAll(new Error('Tinymist LSP transport disposed'))
-      child.kill()
+      finish(new Error('Tinymist LSP transport disposed'), true)
     }
   }
 }

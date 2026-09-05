@@ -245,6 +245,29 @@ describe('source editor LSP transport', () => {
     await expect(completion).rejects.toThrow('tinymist crashed')
   })
 
+  test('disposal while replying to a server request cannot produce an unhandled rejection', async () => {
+    const child = createFakeLspProcess()
+    const transport = createTinymistLspTransport({ process: { command: 'tinymist', args: ['lsp'] }, spawnProcess: () => child.process })
+    let complete!: (value: unknown) => void
+    transport.onRequest(() => new Promise((resolve) => { complete = resolve }))
+    child.stdout.write(encodeLspJsonRpcMessage({ jsonrpc: '2.0', id: 9, method: 'workspace/configuration' }))
+    transport.dispose()
+    complete([])
+    await new Promise((resolve) => setImmediate(resolve))
+    expect(child.sentMessages()).toEqual([])
+    await expect(transport.request('textDocument/hover', {})).rejects.toThrow('not running')
+  })
+
+  test('invalid output closes the process and refuses later requests', async () => {
+    const child = createFakeLspProcess()
+    const transport = createTinymistLspTransport({ process: { command: 'tinymist', args: ['lsp'] }, spawnProcess: () => child.process })
+    const request = transport.request('initialize', {}).catch((error) => error)
+    child.stdout.write('Content-Length: 1\r\n\r\n{')
+    expect(await request).toBeInstanceOf(Error)
+    expect(child.kill).toHaveBeenCalledTimes(1)
+    await expect(transport.request('initialize', {})).rejects.toThrow('not running')
+  })
+
   test('uses Tinymist from PATH when no prepared runtime binary exists', () => {
     const rootPath = mkdtempSync(join(tmpdir(), 'tylina-tinymist-path-'))
     writeFileSync(join(rootPath, 'Cargo.toml'), '[workspace]\n')
