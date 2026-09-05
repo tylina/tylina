@@ -4,8 +4,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
-  type RefObject,
-  type WheelEvent
+  type RefObject
 } from 'react'
 
 const DOCUMENT_PREVIEW_ZOOM_FACTORS = [
@@ -90,7 +89,7 @@ export interface DocumentPreviewZoomController {
   percentage: number
   ratio: number
   stackStyle: CSSProperties
-  handleWheel(event: WheelEvent<HTMLElement>): boolean
+  handleWheel(event: WheelEvent): boolean
   reset(): void
 }
 
@@ -316,7 +315,7 @@ export function useDocumentPreviewZoom({
     setRatio(nextRatio)
   }, [captureAnchor])
 
-  const handleWheel = useCallback((event: WheelEvent<HTMLElement>): boolean => {
+  const handleWheel = useCallback((event: WheelEvent): boolean => {
     if (!enabled || !shouldHandleDocumentPreviewZoomWheel(event)) return false
     event.preventDefault()
     const viewport = scrollViewport()

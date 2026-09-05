@@ -2,7 +2,7 @@ import type { JSX } from 'react'
 import IconInfoCircle from '@tabler/icons-react/dist/esm/icons/IconInfoCircle.mjs'
 import IconX from '@tabler/icons-react/dist/esm/icons/IconX.mjs'
 
-import appIconUrl from '../../resources/app.svg?url'
+import appIconUrl from '../../assets/brand/app.svg?url'
 import { HELP_EXTERNAL_URLS } from '@tylina/editor-host/help-documents'
 import type { ApplicationUpdateApi } from '@tylina/editor-host/application-update'
 import { useI18n } from '../app/locale'

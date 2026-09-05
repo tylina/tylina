@@ -56,6 +56,12 @@ remain server-owned, and the editor uses portable workspace identities.
   Real browser checks cover first completion, shared/imported fonts, Unicode resource URIs,
   transitive packages, byte-resource invalidation, and workspace switches.
 - [ ] Complete exports and the remaining language-backed product tools and recovery workflows.
+- [ ] Match the desktop product menus and contextual controls, including template browsing,
+  bundled Slides, template insertion, history, presentation and help. Keep the compact toolbar
+  and preserve caret, selection, keyboard access and focus restoration across menu actions.
+- [x] Share the application icon across desktop, the website and the embedding; provide
+  a browser favicon and touch icon. Cancel preview pinch gestures at the native wheel boundary
+  so document zoom cannot also change the browser or embedding host's scale.
 - [ ] Add reproducible WASM/build commands, lazy loading, cache policy, size audit, and CI.
   Measure raw/compressed chunks, cold/warm loading, and responsive edits in a real browser.
   Cover demand-loaded built-in fonts, Chinese and math coverage, imported font files,

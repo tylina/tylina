@@ -625,6 +625,8 @@ Slides 主舞台的垂直滚轮或触控板手势切换上一张或下一张 phy
 横向滚动、缩放手势和可编辑控件保留自己的滚轮行为。
 Document 与 Slides 复用同一 preview zoom；触控板 pinch 直接缩放，鼠标滚轮只有配合
 Ctrl/Cmd 才缩放，普通 Document 滚动与 Slides 翻页语义保持不变。
+预览 surface 直接持有可取消的原生 wheel listener；处理 pinch 时同时阻止浏览器页面缩放，
+不能通过被动事件监听调用 preventDefault，也不能全局禁用浏览器的缩放与无障碍快捷键。
 缩放使用 Tinymist 的 10%–1000% 离散倍率；细碎 wheel delta 累计到同一阈值才跨一档，
 不能把一次触控板手势中的每个事件都当成一次缩放。
 缩放尽量保持 pointer 下的文档点；SVG、caret、selection、Lens 与 hit target

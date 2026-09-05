@@ -20,6 +20,20 @@ test('two real embeddings isolate edits, styles, bytes, host persistence, failur
   await expect(second.locator('.typst-doc')).toBeVisible()
   await expect(first.locator('html')).toHaveAttribute('data-theme', 'light')
   await expect(second.locator('html')).toHaveAttribute('data-theme', 'dark')
+  const cdp = await page.context().newCDPSession(page)
+  const preview = first.getByTestId('document-preview')
+  const beforeScale = await page.evaluate(() => [visualViewport?.scale, devicePixelRatio])
+  const bounds = (await preview.boundingBox())!
+  await cdp.send('Input.synthesizePinchGesture', {
+    x: bounds.x + 250, y: bounds.y + 180, scaleFactor: 1.5, gestureSourceType: 'mouse'
+  })
+  await expect.poll(() => preview.getAttribute('data-preview-zoom')).not.toBe('1')
+  await expect(second.getByTestId('document-preview')).toHaveAttribute('data-preview-zoom', '1')
+  expect(await page.evaluate(() => [visualViewport?.scale, devicePixelRatio])).toEqual(beforeScale)
+  await first.locator('[data-action="reset-preview-zoom"]').focus()
+  await first.locator('[data-action="reset-preview-zoom"]').click()
+  await expect(preview).toHaveAttribute('data-preview-zoom', '1')
+  await cdp.detach()
   await expect(first.getByTestId('monaco-source-editor')).toHaveCount(0)
   await first.locator('.typstPage').click({ position: { x: 110, y: 89 } })
   await first.getByTestId('document-input-bridge').focus()

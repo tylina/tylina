@@ -31,6 +31,7 @@ import { SlidesModeControls, useSlidesModeController } from './slides-mode'
 import { useDocumentPreviewZoom } from './document-preview-zoom'
 import { useDocumentPreviewZoomChromeRegistration } from './document-preview-zoom-chrome'
 import { useSlidesWheelNavigation } from './slides-wheel-navigation'
+import { usePreviewWheel } from './use-preview-wheel'
 import { SlidesSpeakerNotes } from './slides-speaker-notes'
 import { useDocumentInputFocus } from './use-document-input-focus'
 import { useDocumentLinkNavigation } from './use-document-link-navigation'
@@ -410,6 +411,8 @@ export function PreviewPane({
     activeInputBridgePlacement
   })
 
+  usePreviewWheel({ surfaceRef: documentSurfaceRef, zoom: documentPreviewZoom.handleWheel, slides: handleSlidesWheel })
+
   return (
     <section
       className="documentSurface"
@@ -422,11 +425,6 @@ export function PreviewPane({
       data-slides-mode={slidesModeController.enabled ? 'true' : 'false'}
       data-slides-page-index={slidesModePage?.pageIndex}
       onScroll={handleDocumentScroll}
-      onWheel={(event) => {
-        if (documentPreviewZoom.handleWheel(event)) return
-        if (isInteractiveDocumentControl(event.target)) return
-        handleSlidesWheel(event)
-      }}
       onKeyDown={(event) => {
         hideContextChrome()
         onKeyDown?.(event)

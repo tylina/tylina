@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, type WheelEvent } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 
 import type { PresenterKeyboardAction } from '../presenter/model'
 
@@ -130,14 +130,14 @@ export function useSlidesWheelNavigation({
     PresenterKeyboardAction,
     'previous-page' | 'next-page'
   >): void
-}): (event: WheelEvent<HTMLElement>) => void {
+}): (event: WheelEvent) => void {
   const gestureRef = useRef(createSlidesWheelGestureState())
 
   useEffect(() => {
     if (!enabled) gestureRef.current = createSlidesWheelGestureState()
   }, [enabled])
 
-  return useCallback((event: WheelEvent<HTMLElement>): void => {
+  return useCallback((event: WheelEvent): void => {
     if (!enabled) return
     const result = advanceSlidesWheelGesture(gestureRef.current, event)
     gestureRef.current = result.state

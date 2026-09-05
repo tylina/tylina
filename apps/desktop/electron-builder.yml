@@ -9,7 +9,7 @@ electronLanguages:
 
 directories:
   output: ../../release
-  buildResources: resources/icons
+  buildResources: ../../packages/editor/assets/brand
 
 files:
   - out/**/*
