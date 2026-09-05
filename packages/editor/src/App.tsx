@@ -750,6 +750,8 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
     handleSourceSelection,
     selectionLadderController
   } = useAppEditorRouting({
+    sourceRepository: () => editorSourceRuntimeRef.current.repository,
+    languageServiceSession: sourceEditorLanguageServiceSession,
     commands: editorCommands,
     documentIntelligence, editorState, editorStateRef, setEditorState,
     sourceSelection,

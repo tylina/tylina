@@ -1,5 +1,7 @@
 import {
   useMemo,
+  useEffect,
+  useRef,
   type Dispatch,
   type KeyboardEvent,
   type MutableRefObject,
@@ -40,6 +42,10 @@ import type { useBibliographyController } from '../bibliography/use-controller'
 import { createDocumentSelectionLadderController } from '../document/selection-ladder-controller'
 import type { SourceLensController } from '../source-lens/use-source-lens-controller'
 import { selectAllInFocusedNativeEditor } from './select-all'
+import { refineDocumentFormattingPlan } from '../source-editor/monaco/document-formatting'
+import { formatDocumentSource } from '../source-editor/document-formatting'
+import type { SourceEditorLanguageServiceSession } from '../source-editor/language-service/session'
+import type { MonacoWorkspaceSourceRepository } from '../editor/source-repository/monaco-workspace-source-repository'
 import { useEditorCommandSubscriptions } from './use-editor-command-subscriptions'
 
 type SourceDocumentMirror = ReturnType<typeof useSourceDocumentMirrorFeedback>
@@ -59,6 +65,8 @@ interface SourceLensKeyboardControls {
 }
 
 interface UseAppEditorRoutingOptions {
+  sourceRepository(): MonacoWorkspaceSourceRepository
+  languageServiceSession: SourceEditorLanguageServiceSession | null
   commands: EditorCommandsApi | undefined
   documentIntelligence: TylinaApi['documentIntelligence'] | undefined
   editorState: EditorState
@@ -86,6 +94,8 @@ interface UseAppEditorRoutingOptions {
 }
 
 export function useAppEditorRouting(options: UseAppEditorRoutingOptions) {
+  const formatGeneration = useRef(0)
+  useEffect(() => () => { formatGeneration.current++ }, [options.languageServiceSession])
   const selectionLadderController = useMemo(
     () => createDocumentSelectionLadderController({
       api: options.documentIntelligence,
@@ -122,6 +132,14 @@ export function useAppEditorRouting(options: UseAppEditorRoutingOptions) {
         state.activeEditingSurface === 'preamble'
       ) {
         formatActiveMonacoEditor()
+      } else if (options.languageServiceSession && options.documentIntelligence) {
+        const generation = ++formatGeneration.current
+        void formatDocumentSource({ repository: options.sourceRepository,
+          session: options.languageServiceSession, provider: options.documentIntelligence,
+          getState: () => options.editorStateRef.current, setState: options.setEditorState,
+          refinePlan: (path, plan) => refineDocumentFormattingPlan(options.sourceRepository().getModel(path), plan),
+          isCurrent: () => formatGeneration.current === generation && !options.sourceLens.active()
+        }).catch((error) => console.error('Document formatting failed', error))
       }
     }
   })

@@ -80,8 +80,10 @@ remain server-owned, and the editor uses portable workspace identities.
 - [x] Connect shared editing commands to browser menus and clipboard. Verify Source formatting,
   copy/paste, undo/redo, Document context actions, Lens draft/focus preservation, nested narrow
   menus, preferences after reload, browser-reserved format shortcuts and native menu regression.
-- [ ] Complete Document-surface whole-file formatting, browser Import Content, offline Help,
-  profiling tools and template insertion. Verify each through the real provider and UI;
+- [x] Format Document source through real Tinymist, preserve LF/CRLF and map the caret through
+  Monaco minimal edits. Verify stale request rejection and one-step undo/redo in Web and Electron.
+- [ ] Complete browser Import Content, offline Help, profiling tools and template insertion.
+  Verify each through the real provider and UI;
   a menu entry alone does not establish feature parity.
 - [ ] Match the desktop product menus and contextual controls, including template browsing,
   bundled Slides, template insertion, history, presentation and help. Keep the compact toolbar

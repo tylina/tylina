@@ -10,6 +10,15 @@ import { MultiModelEditStackElement as MonacoMultiModelEditStackElement, SingleM
 import { StandaloneServices as MonacoStandaloneServices } from 'monaco-editor/esm/vs/editor/standalone/browser/standaloneServices.js'
 // @ts-expect-error -- private Monaco 0.55.1 module
 import { IUndoRedoService as MonacoUndoRedoServiceId } from 'monaco-editor/esm/vs/platform/undoRedo/common/undoRedo.js'
+// @ts-expect-error -- private Monaco 0.55.1 module
+import { IEditorWorkerService as MonacoEditorWorkerServiceId } from 'monaco-editor/esm/vs/editor/common/services/editorWorker.js'
+
+export function computeMinimalMonacoTextEdits(
+  resource: monaco.Uri,
+  edits: monaco.languages.TextEdit[]
+): Promise<monaco.languages.TextEdit[] | undefined> {
+  return MonacoStandaloneServices.get(MonacoEditorWorkerServiceId).computeMoreMinimalEdits(resource, edits)
+}
 
 export interface MonacoPrivateBulkEditResult {
   ariaSummary: string

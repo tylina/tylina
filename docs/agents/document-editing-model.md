@@ -1190,11 +1190,18 @@ Source 直接应用 Tinymist WorkspaceEdit；
 Lens rename 把 exact current draft 与 Tinymist 返回的当前文件/跨文件 text edits 合成为一次 canonical workspace transaction，成功后关闭 Lens，
 单次 Undo 撤销全部定义与引用。重叠 edit、resource operation、stale session 或未包含当前 symbol edit 时拒绝执行，不能只改 Lens 内名称而静默丢掉外部引用。
 
-Source 与 Lens 的显式格式化复用 Tinymist 的 typstyle provider：
-整篇使用 VS Code 的 Shift+Alt/Option+F，selection 使用 Cmd/Ctrl+K、Cmd/Ctrl+F。Source 调用 document/range formatting；
+Document、Source 与 Lens 的显式格式化复用 Tinymist 的 typstyle provider：
+整篇使用 VS Code 的 Shift+Alt/Option+F，selection 使用 Cmd/Ctrl+K、Cmd/Ctrl+F。
+Source 调用 document/range formatting；
 Lens 只对 exact draft range 调用 range formatting 并拒绝范围外 edits。
 格式化作为 Monaco edit 应用，让 Monaco 的 minimal edits、tracked selection、scroll state 与 history 保持 caret/selection；
-不得通过格式化前后字符串搜索猜测光标。Document surface 不直接触发 source formatter。
+不得通过格式化前后字符串搜索猜测光标。
+Document 格式化当前 source-backed selection 所属文件；没有选区时使用 main，
+不能误用 Split 中另一个 active file。
+请求固定 canonical repository revision 与选区，经 Monaco minimal edits 映射光标、
+共享换行策略保留 LF/CRLF，再由真实 provider 验证候选 workspace。
+成功后作为一次 canonical transaction 提交，支持一次 Undo/Redo；
+期间输入、选区迁移、切换 workspace 或进入 Lens、Preamble、IME 时拒绝迟到结果。
 
 ### 离开
 
