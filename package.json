@@ -77,6 +77,7 @@
     "build:web": "pnpm --filter @tylina/web build",
     "test:web:browser": "pnpm --filter @tylina/web exec playwright test",
     "build:dsh": "pnpm build:web && pnpm prepare:desktop-runtime && pnpm --filter @tylina/dsh-wasm bundle && pnpm --filter @tylina/dsh-native bundle",
+    "package:web-site": "node integrations/github-pages/package.mjs",
     "pack:dsh": "node integrations/deepseek-harness/pack.mjs",
     "test:dsh": "node apps/desktop/tests/integrations/dsh-bundles.mjs"
   },
