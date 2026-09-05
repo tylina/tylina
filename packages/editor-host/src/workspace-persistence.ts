@@ -255,6 +255,8 @@ export interface WorkspaceFolderRefreshRequest {
   currentMainFilePath: string | null
   scope?: 'file' | 'workspace'
   loadedFilePaths?: string[]
+  filePaths?: string[]
+  resourcePaths?: string[]
 }
 
 export type WorkspaceFolderRefreshResult =

@@ -9,9 +9,9 @@ import type {
 } from '@tylina/editor-host/workspace-persistence'
 import { isPathInsideWorkspace } from './path-boundary'
 import { decodeEditableUtf8Text } from '@tylina/editor-host/workspace-text-content'
+import { readManagedFileWorkspace } from './saved-file-workspace'
 import {
-  createWorkspaceRecordFromFolder,
-  createWorkspaceRecordFromTypstFile
+  createWorkspaceRecordFromFolder
 } from './workspace-record'
 
 export async function refreshWorkspaceRecordFromDisk(
@@ -24,7 +24,7 @@ export async function refreshWorkspaceRecordFromDisk(
       path: mainFilePath,
       allowRoot: false
     })) return { status: 'unavailable' }
-    const workspace = await createWorkspaceRecordFromTypstFile(mainFilePath)
+    const workspace = await readManagedFileWorkspace({ ...request, currentMainFilePath: mainFilePath })
     if (workspace) return { status: 'available', workspace }
     return await pathExists(mainFilePath)
       ? { status: 'unavailable' }

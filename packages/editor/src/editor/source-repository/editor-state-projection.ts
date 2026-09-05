@@ -66,6 +66,11 @@ export function projectWorkspaceSourceSnapshot(
       mainFilePath: snapshot.mainFilePath,
       files,
       resources,
+      filePaths: [...new Set([
+        ...(state.workspace.rootPath === snapshot.rootPath ? state.workspace.filePaths ?? [] : [])
+          .filter((path) => !state.workspace.files[path] || snapshot.files.has(path)),
+        ...snapshot.files.keys()
+      ])],
       sourceRevision: snapshot.revision
     },
     sourceLensPreview: invalidatesTransientEditing ? null : state.sourceLensPreview,

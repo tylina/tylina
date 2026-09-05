@@ -1186,6 +1186,12 @@ Draft 最终 session 写入发生 conflict 时，工作区切换与应用关闭�
 自动保存只对正文和资源变化防抖；预览、光标和导航刷新不能推迟已经排队的保存。
 main 只写有变化且仍与 baseline 相同的 workspace-scoped file/resource，
 使用同目录临时文件、flush 与 rename 完成单文件原子替换，再回读真实 workspace 作为新 baseline。
+File scope 的保存与 watcher 刷新覆盖 main 和已加入的文件、资源，不能把 baseline 缩回仅含 main。
+刷新读取 current 与 disk baseline 的已知路径并集；不因此扫描或加入无关的同级文件。
+Canonical file lifecycle 同时更新路径索引，索引中仍存在的文件属于未加载内容，不表示删除。
+从 canonical text 与完整索引一起移除的已知文件，保存时先校验磁盘仍匹配 baseline，再删除；
+任一删除目标存在外部修改时，整次保存返回 conflict，不能先改写 main。
+刷新合并保留尚未保存的本地文件删除，不能让 watcher 抢在 Undo 的自动保存前恢复已移除文件。
 Typst compile success 不是保存条件。磁盘已偏离 baseline 时返回 conflict，不写任何目标；
 renderer 保留 canonical 内存与已接受的外部 disk snapshot，并停止继续自动覆盖。
 冲突决策只提供三个显式出口：

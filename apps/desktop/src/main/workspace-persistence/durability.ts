@@ -1,5 +1,5 @@
 import { constants } from 'node:fs'
-import { access, readFile } from 'node:fs/promises'
+import { access, readFile, unlink } from 'node:fs/promises'
 import { basename, dirname, extname, join, relative, resolve } from 'node:path'
 
 import type {
@@ -11,6 +11,7 @@ import type {
 import { createTypstSourceSummary, isNodeErrorCode } from './normalization'
 import { isUntitledDraftRootPath } from './drafts'
 import { isPathInsideWorkspace } from './path-boundary'
+import { readSavedFileWorkspace } from './saved-file-workspace'
 import {
   createWorkspaceRecordFromFolder,
   createWorkspaceRecordFromTypstFile
@@ -108,10 +109,21 @@ export async function writeExternalWorkspaceChanges({
       resource.contentsBase64 !== undefined &&
       baseline.resources[resource.path]?.contentsBase64 !== resource.contentsBase64
   )
-  const paths = [...textWrites.map((file) => file.path), ...resourceWrites.map((item) => item.path)]
+  // An explicit complete path index distinguishes removed files from unloaded text models.
+  const retainedPaths = workspace.filePaths ? new Set(workspace.filePaths) : null
+  const textDeletes = retainedPaths ? Object.values(baseline.files).filter((file) =>
+    file.path !== workspace.mainFilePath && !workspace.files[file.path] &&
+    !workspace.resources[file.path] && !retainedPaths.has(file.path)
+  ) : []
+  const paths = [...textWrites.map((file) => file.path), ...resourceWrites.map((item) => item.path),
+    ...textDeletes.map((file) => file.path)]
   assertWorkspacePaths(rootPath, paths)
 
   const conflictPaths: string[] = []
+  for (const file of textDeletes) {
+    const actual = await readOptionalFile(file.path)
+    if (actual !== null && actual.toString('utf8') !== file.contents) conflictPaths.push(file.path)
+  }
   for (const file of textWrites) {
     const actual = await readOptionalFile(file.path)
     const expected = baseline.files[file.path]
@@ -153,6 +165,9 @@ export async function writeExternalWorkspaceChanges({
     for (const resource of resourceWrites) {
       await writeAtomicBufferFile(resource.path, Buffer.from(resource.contentsBase64!, 'base64'))
     }
+    for (const file of textDeletes) {
+      await unlink(file.path).catch((error) => { if (!isNodeErrorCode(error, 'ENOENT')) throw error })
+    }
   } catch (error) {
     if (isReadOnlyFileSystemError(error)) {
       return { status: 'read-only', paths }
@@ -161,7 +176,7 @@ export async function writeExternalWorkspaceChanges({
   }
 
   const savedWorkspace = scope === 'file' && workspace.mainFilePath
-    ? await createWorkspaceRecordFromTypstFile(workspace.mainFilePath)
+    ? await readSavedFileWorkspace(workspace)
     : await createWorkspaceRecordFromFolder(
         rootPath,
         workspace.mainFilePath,

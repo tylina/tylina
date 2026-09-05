@@ -33,6 +33,23 @@ const draftMainFilePath = `${draftRootPath}/main.typ`
 const draftNotesFilePath = `${draftRootPath}/notes.typ`
 
 describe('workspace persistence model', () => {
+  test('refresh preserves local file removal until its save while retaining unloaded files', () => {
+    const mainFilePath = '/workspace/main.typ'
+    const removed = '/workspace/template.typ'
+    const unloaded = '/workspace/unloaded.typ'
+    const previousDisk = { rootPath: '/workspace', mainFilePath, activeSourceFilePath: mainFilePath,
+      filePaths: [mainFilePath, removed, unloaded], resources: {}, files: {
+        [mainFilePath]: { path: mainFilePath, contents: 'Main' },
+        [removed]: { path: removed, contents: 'Template' },
+        [unloaded]: { path: unloaded, contents: 'Unloaded' }
+      } }
+    const current = { ...previousDisk, filePaths: [mainFilePath, unloaded],
+      files: { [mainFilePath]: previousDisk.files[mainFilePath] } }
+    const reconciled = reconcileWorkspaceFolderSnapshot({ current, previousDisk, nextDisk: previousDisk })
+    expect(reconciled.files[removed]).toBeUndefined()
+    expect(reconciled.filePaths).toEqual([mainFilePath, unloaded])
+    expect(reconciled.files[unloaded].contents).toBe('Unloaded')
+  })
   test('opens an empty draft with its first Document caret ready', () => {
     const state = createInitialLoadingEditorStateFromWorkspace(
       createWorkspaceState({

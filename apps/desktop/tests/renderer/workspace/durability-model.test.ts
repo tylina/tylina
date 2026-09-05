@@ -119,6 +119,7 @@ describe('workspace durability model', () => {
     }
 
     expect(createWorkspaceSaveRecord(workspace)).toEqual({
+      filePaths: workspace.filePaths,
       rootPath: '/workspace',
       mainFilePath: '/workspace/main.typ',
       rootAccess: 'filesystem',

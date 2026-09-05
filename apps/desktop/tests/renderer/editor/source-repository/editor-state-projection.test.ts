@@ -61,6 +61,16 @@ function createState() {
 }
 
 describe('editor state source projection', () => {
+  test('projects added and removed files while retaining unloaded paths in the index', () => {
+    const state = createState()
+    state.workspace.filePaths = ['/workspace/main.typ', '/workspace/chapter.typ', '/workspace/unloaded.typ']
+    const snapshot = createSnapshot(4)
+    snapshot.files.delete('/workspace/chapter.typ')
+    snapshot.files.set('/workspace/new.typ', { ...snapshot.files.get('/workspace/main.typ')!, path: '/workspace/new.typ' })
+    expect(projectWorkspaceSourceSnapshot(state, snapshot).workspace.filePaths).toEqual([
+      '/workspace/main.typ', '/workspace/unloaded.typ', '/workspace/new.typ'
+    ])
+  })
   test('creates a complete read-only view from a repository workspace snapshot', () => {
     const projected = projectWorkspaceSourceSnapshot(createState(), createSnapshot(4))
 

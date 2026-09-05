@@ -71,7 +71,9 @@ export function useInitializeWorkspaceDiskBaseline({
         rootPath,
         currentMainFilePath: currentWorkspace.mainFilePath,
         scope: currentRecentEntry.kind === 'file' ? 'file' : 'workspace',
-        loadedFilePaths: Object.keys(currentWorkspace.files)
+        loadedFilePaths: Object.keys(currentWorkspace.files),
+        filePaths: currentWorkspace.filePaths,
+        resourcePaths: Object.keys(currentWorkspace.resources)
       })
     let cancelled = false
     void (async () => {

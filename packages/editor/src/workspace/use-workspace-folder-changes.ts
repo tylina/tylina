@@ -67,7 +67,9 @@ export function useWorkspaceFolderChanges({
             rootPath,
             currentMainFilePath: workspaceAtRead.mainFilePath,
             scope,
-            loadedFilePaths: Object.keys(workspaceAtRead.files)
+            loadedFilePaths: [...new Set([...Object.keys(workspaceAtRead.files), ...Object.keys(diskAtRead.files)])],
+            filePaths: [...new Set([...workspaceAtRead.filePaths ?? [], ...diskAtRead.filePaths ?? []])],
+            resourcePaths: [...new Set([...Object.keys(workspaceAtRead.resources), ...Object.keys(diskAtRead.resources)])]
           })
           await waitForPendingWrites()
           if (

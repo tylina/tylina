@@ -11,6 +11,7 @@ export function createWorkspaceSaveRecord(
     ...(workspace.rootAccess ? { rootAccess: workspace.rootAccess } : {}),
     ...(workspace.diskRevision ? { diskRevision: workspace.diskRevision } : {}),
     activeSourceFilePath: workspace.activeSourceFilePath,
+    ...(workspace.filePaths ? { filePaths: workspace.filePaths } : {}),
     ...(workspace.documentFileNavigationPolicy
       ? { documentFileNavigationPolicy: workspace.documentFileNavigationPolicy }
       : {}),
