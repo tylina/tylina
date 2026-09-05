@@ -22,8 +22,10 @@ import { AppSettingsSurface } from "../settings/surface";
 import { SlidesModeSuggestionNotice } from "../workspace/slides-mode-suggestion";
 import type { JSX } from 'react'
 import type { useAppViewModel } from '../App'
+import { useEditorHost } from './editor-host'
 
 export function AppSurface(view: ReturnType<typeof useAppViewModel>): JSX.Element {
+  const host = useEditorHost()
   const {
     applicationUpdate, applyPersistedWorkspaceOpenResult, browsingWorkspaceRecord,
     clipboardController, colorThemePreference, contentImportApi,
@@ -37,7 +39,7 @@ export function AppSurface(view: ReturnType<typeof useAppViewModel>): JSX.Elemen
     handleMoveWorkspaceEntry, handleOpenRecentEntry, handleOpenWorkspacePath,
     handleOpenWorkspaceSourceFile, handleRenameRecentEntry, handleRenameWorkspaceEntry,
     handleRequestOpenItem, handleRevealWorkspacePath, handleSaveWorkspace,
-    handleSaveWorkspaceAs, handleShowWorkspacePathInfo, handleSourceSelection,
+    handleSaveWorkspaceAs, prepareWorkspaceSave, handleShowWorkspacePathInfo, handleSourceSelection,
     handleSwitchWorkspaceMainFile, handleToggleDocumentFileFocus, handleToggleDocumentFileInvisible,
     handleToggleWorkspaceMainFile, handleUseExternalConflictVersion, imagePasteController,
     insertMarkup, isProviderUnavailable, isTemplateGalleryOpen,
@@ -250,10 +252,12 @@ export function AppSurface(view: ReturnType<typeof useAppViewModel>): JSX.Elemen
         message={workspaceSaveIssueMessage}
         saveLabel={t('workspace.restoreFile')}
         saveAsLabel={t('menu.saveAs')}
+        retryLabel={t('common.retry')}
         useExternalVersionLabel={t('workspace.useExternalVersion')}
         keepCurrentChangesLabel={t('workspace.keepCurrentChanges')}
         onSave={() => void handleSaveWorkspace()}
-        onSaveAs={() => void handleSaveWorkspaceAs()}
+        onSaveAs={host?.workspaceNavigation === false ? undefined : () => void handleSaveWorkspaceAs()}
+        onRetry={() => void prepareWorkspaceSave()}
         onUseExternalVersion={() => void handleUseExternalConflictVersion()}
         onKeepCurrentChanges={() => void handleKeepCurrentConflictVersion()}
       />

@@ -429,6 +429,10 @@ export function useWorkspaceSession({
       })
   }
 
+  const prepareWorkspaceSave = useCallback((): Promise<boolean> =>
+    workspaceDurability.prepareWorkspaceSwitch(persistWorkspaceSessionNow), [
+    persistWorkspaceSessionNow, workspaceDurability.prepareWorkspaceSwitch
+  ])
   const prepareApplicationClose = useCallback((): Promise<boolean> =>
     workspaceDurability.prepareApplicationClose(persistWorkspaceSessionNow), [
     persistWorkspaceSessionNow,
@@ -903,6 +907,7 @@ export function useWorkspaceSession({
     workspaceSaveIssue: workspaceDurability.issue,
     applyPersistedWorkspaceOpenResult,
     prepareApplicationClose,
+    prepareWorkspaceSave,
     handleOpenTypstPath,
     handleRequestOpenItem,
     handleSaveWorkspace: workspaceDurability.save,

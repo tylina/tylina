@@ -1,0 +1,70 @@
+import { createRpcPeer, type RpcPeer } from './rpc'
+import type { EmbeddedWorkspace, EmbeddingInitialization, EmbeddingOptions, RuntimeRequest, TylinaEditor } from './types'
+export type { EmbeddedWorkspace, EmbeddedRuntime, EmbeddingOptions, RuntimeRequest, TylinaEditor } from './types'
+
+/** Mount in any page without sharing its DOM, styles, Monaco globals, or storage. */
+export async function createTylinaEditor(container: HTMLElement, options: EmbeddingOptions): Promise<TylinaEditor> {
+  const url = new URL(options.editorUrl, location.href)
+  if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Tylina requires an HTTP(S) editor URL')
+  url.searchParams.set('parentOrigin', location.origin)
+  const frame = document.createElement('iframe')
+  frame.title = options.workspace.name || 'Tylina editor'
+  frame.style.cssText = 'display:block;width:100%;height:100%;border:0;color-scheme:normal;'
+  frame.allow = 'clipboard-read; clipboard-write'
+  frame.src = url.href
+  const abort = new AbortController()
+  const runtime = options.createRuntime?.()
+  let peer: RpcPeer | undefined
+  let unsubscribe: (() => void) | undefined
+  let disposed = false
+  const dispose = () => {
+    if (disposed) return
+    disposed = true
+    abort.abort()
+    unsubscribe?.()
+    peer?.close()
+    runtime?.dispose()
+    frame.remove()
+  }
+  const report = (error: unknown) => options.onError?.(error instanceof Error ? error : new Error(String(error)))
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('The Tylina editor page did not load')), 30_000)
+      frame.addEventListener('error', () => { clearTimeout(timer); reject(new Error('The Tylina editor page could not load')) }, { once: true })
+      frame.addEventListener('load', () => {
+        clearTimeout(timer)
+        const channel = new MessageChannel()
+        peer = createRpcPeer(channel.port1, {
+          async request(method, params) {
+            if (method === 'save') return options.onSave(params as EmbeddedWorkspace, { signal: abort.signal })
+            if (method === 'runtime' && runtime) return runtime.request(params as RuntimeRequest)
+            throw new Error(`Unsupported embedding request: ${method}`)
+          },
+          event(method, params) {
+            try {
+              if (method === 'change') options.onChange?.()
+              else if (method === 'error') report(new Error(String(params)))
+            } catch (error) { report(error) }
+          },
+          close(error) { if (!disposed) { report(error); dispose() } }
+        })
+        unsubscribe = runtime?.onNotification((notification) => peer?.emit('languageNotification', notification))
+        frame.contentWindow!.postMessage({ kind: 'tylina/connect', version: 1 }, url.origin, [channel.port2])
+        resolve()
+      }, { once: true })
+      container.append(frame)
+    })
+    await peer!.request('initialize', { workspace: options.workspace, runtime: runtime ? 'remote' : 'wasm',
+      toolbar: options.toolbar, theme: options.theme, locale: options.locale } satisfies EmbeddingInitialization)
+    frame.addEventListener('load', () => { if (!disposed) peer?.close(new Error('The Tylina editor page navigated away')) }, { once: true })
+    return {
+      element: frame,
+      getWorkspace: () => peer!.request<EmbeddedWorkspace>('snapshot'),
+      save: () => peer!.request<boolean>('flush', undefined, { timeoutMs: 0 }),
+      loadWorkspace: (workspace) => peer!.request<void>('loadWorkspace', workspace, { timeoutMs: 0 }),
+      setMode: (mode) => peer!.request<void>('setMode', mode),
+      setTheme: (theme) => peer!.request<void>('setTheme', theme),
+      dispose
+    }
+  } catch (error) { dispose(); throw error }
+}

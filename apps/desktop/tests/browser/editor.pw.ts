@@ -91,6 +91,7 @@ test('failed IndexedDB writes keep edits available for ZIP recovery and prevent 
   // Inject a write failure at the IndexedDB boundary; reads and committed data remain real.
   await page.evaluate(() => {
     const put = IDBObjectStore.prototype.put
+    Object.defineProperty(IDBObjectStore.prototype, Symbol.for('tylina-test-original-put'), { value: put, configurable: true })
     IDBObjectStore.prototype.put = function (...args: Parameters<typeof put>) {
       if (this.name === 'workspaces') throw new DOMException('The quota has been exceeded', 'QuotaExceededError')
       return put.apply(this, args)
@@ -109,4 +110,13 @@ test('failed IndexedDB writes keep edits available for ZIP recovery and prevent 
   })
   expect(guarded).toBe(true)
   expect(await downloadMain(page)).toBe('Saved before quota.\n\nRecovery copy after quota.')
+  await page.evaluate(() => {
+    const key = Symbol.for('tylina-test-original-put')
+    IDBObjectStore.prototype.put = Reflect.get(IDBObjectStore.prototype, key)
+    Reflect.deleteProperty(IDBObjectStore.prototype, key)
+  })
+  await page.locator('.workspaceSaveNotice').getByRole('button', { name: 'Retry', exact: true }).click()
+  await expect.poll(() => savedMain(page)).toBe('Saved before quota.\n\nRecovery copy after quota.')
+  await expect(page.locator('.workspaceSaveNotice')).toBeHidden()
+  await expect(page.locator('#web-notice')).toBeHidden()
 })

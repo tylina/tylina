@@ -45,6 +45,7 @@ import {
   type WorkspaceSidebarTooling
 } from './sidebar-tools'
 import { useI18n } from '../app/locale'
+import { useEditorHost } from '../app/editor-host'
 import { WorkspaceFileTree } from './file-tree'
 import type { WorkspaceTreeEditRequest } from './file-tree-model'
 import { WorkspaceSidebarResizeHandle } from './sidebar-resize-handle'
@@ -141,8 +142,9 @@ export function WorkspaceSidebar({
     [model.recentEntries]
   )
   const canShowFiles = activeWorkspaces.length > 0
+  const workspaceNavigation = useEditorHost()?.workspaceNavigation !== false
   const shouldAutoShowFiles =
-    canShowFiles && activeRecentEntry?.kind === 'workspace'
+    !workspaceNavigation || (canShowFiles && activeRecentEntry?.kind === 'workspace')
   const [workspaceSidebarView, setWorkspaceSidebarView] =
     useState<WorkspaceSidebarView>(() =>
       shouldAutoShowFiles ? 'files' : 'workspaces'
@@ -187,13 +189,13 @@ export function WorkspaceSidebar({
   )
 
   useEffect(() => {
-    if (activeRecentEntry?.kind === 'workspace' && canShowFiles) {
+    if (!workspaceNavigation || (activeRecentEntry?.kind === 'workspace' && canShowFiles)) {
       setWorkspaceSidebarView('files')
       return
     }
 
     setWorkspaceSidebarView('workspaces')
-  }, [activeRecentEntry?.id, activeRecentEntry?.kind, canShowFiles])
+  }, [activeRecentEntry?.id, activeRecentEntry?.kind, canShowFiles, workspaceNavigation])
 
   useEffect(() => {
     setContextMenu(null)
@@ -303,6 +305,7 @@ export function WorkspaceSidebar({
               type="button"
               title={createWorkspaceSidebarTitle(workspaceSidebarView, t)}
               aria-label={createWorkspaceSidebarTitle(workspaceSidebarView, t)}
+              disabled={!workspaceNavigation}
               onClick={() =>
                 setWorkspaceSidebarView((currentView) => {
                   return createNextWorkspaceSidebarView(currentView, { canShowFiles })

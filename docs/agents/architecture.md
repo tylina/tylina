@@ -118,6 +118,26 @@ React renderer 负责产品 UI、Document target 状态机、输入、overlays�
 - `export`: Tinymist command/options、当前 workspace 同步、Export Tool 与状态提示；
 - `compile` / `async`: request identity、single-flight 与 latest-result 调度。
 
+### Web embedding
+
+`packages/embed` 的轻量 SDK 通过实例专属 MessagePort 连接 `apps/web/embed.html`。
+初始化只接受直接父窗口和声明的父 origin；后续 RPC 使用转移后的 port，
+不通过全局消息广播传递源码。每个 iframe 独立拥有 Monaco、React、history、Worker 和监听器。
+宿主输入 canonical relative paths、源码与资源 bytes，不向编辑器暴露 native server paths。
+外部 CSS 不进入 Document，多个实例的主题与编辑状态彼此隔离。
+
+嵌入使用宿主保存回调，不要求 IndexedDB。
+回调成功是持久化提交边界；失败不推进 baseline，后续显式保存可以重试。
+写入依次等待确认，不能超时后让旧写入与新写入乱序完成。
+等待保存期间输入保持可用。切换 workspace 先保存当前内容，失败时保留当前实例；
+成功后建立新的编辑与 history session。
+轻量 change 通知只表示可读取新 snapshot，不在每次输入时复制全部资源。
+销毁必须清理 iframe、Worker、监听器和 pending RPC，并取消宿主回调的 signal。
+
+显式保存与关闭前检查是不同生命周期入口：显式保存允许重试失败的持久化操作，
+关闭检查保留未处理的错误与冲突保护。错误界面的 Retry 复用同一个保存流程。
+嵌入宿主拥有 workspace 选择；编辑器保留文件与资源管理，不显示不能执行的 Save As 或 workspace 切换入口。
+
 ### Main 与 preload
 
 Electron main 拥有系统 dialog、文件系统、持久化、sidecar/LSP 进程和原生菜单。Preload 只暴露结构化、可审计的 IPC 能力。

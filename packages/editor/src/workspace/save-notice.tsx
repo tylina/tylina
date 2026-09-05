@@ -8,6 +8,8 @@ export function WorkspaceSaveNotice({
   message,
   saveLabel,
   saveAsLabel,
+  retryLabel,
+  onRetry,
   useExternalVersionLabel,
   keepCurrentChangesLabel,
   onSave,
@@ -19,10 +21,12 @@ export function WorkspaceSaveNotice({
   message: string
   saveLabel: string
   saveAsLabel: string
+  retryLabel?: string
+  onRetry?(): void
   useExternalVersionLabel: string
   keepCurrentChangesLabel: string
   onSave(): void
-  onSaveAs(): void
+  onSaveAs?(): void
   onUseExternalVersion(): void
   onKeepCurrentChanges(): void
 }): JSX.Element | null {
@@ -49,7 +53,8 @@ export function WorkspaceSaveNotice({
         {issue.kind === 'missing' ? (
           <button type="button" onClick={onSave}>{saveLabel}</button>
         ) : null}
-        <button type="button" onClick={onSaveAs}>{saveAsLabel}</button>
+        {issue.kind === 'error' && onRetry ? <button type="button" onClick={onRetry}>{retryLabel}</button> : null}
+        {onSaveAs ? <button type="button" onClick={onSaveAs}>{saveAsLabel}</button> : null}
         {issue.kind === 'conflict' ? (
           <>
             <button

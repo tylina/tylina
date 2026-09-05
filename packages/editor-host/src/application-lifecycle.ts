@@ -8,6 +8,7 @@ export const APPLICATION_LIFECYCLE_CHANNELS = {
 } as const
 
 export interface ApplicationLifecycleApi {
+  onSave?(handler: () => Promise<boolean>): () => void
   onBeforeClose(handler: () => Promise<boolean>): () => void
   onOpenTypstPath(handler: (path: string) => void): () => void
   readyForOpenTypstPaths(): void

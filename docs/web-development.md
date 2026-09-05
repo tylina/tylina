@@ -2,7 +2,7 @@
 
 The standalone Web application now runs the shared editor with a real WASM compiler,
 browser workspaces, real Tinymist language services, file imports, and ZIP downloads.
-The Web port is still under active implementation; embedding, templates, exports, AI, and the harness
+The Web port is still under active implementation; templates, exports, AI, and the harness
 plugin have remaining work. The acceptance checklist is [the Web plan](plans/web-version.md).
 
 Tylina uses one pinned `vendor/tinymist` submodule for the native sidecar, native LSP, and
@@ -21,7 +21,10 @@ pnpm --filter @tylina/web dev
 
 Build the static application with `pnpm --filter @tylina/web build` and serve `apps/web/dist/`
 over HTTPS (localhost is also supported). `pnpm --filter @tylina/web preview` serves a local
-production build. Vite emits relative, content-hashed compiler/font assets, including
+production build. The distribution also includes `embed.html` and the lightweight
+`tylina-embed.js` module for arbitrary host pages. See the [embedding API](../packages/embed/README.md)
+for source/resource snapshots, save callbacks, multiple instances, and disposal.
+Vite emits relative, content-hashed compiler/font assets, including
 their license notices. The initial bundle and optional tool assets still need a size audit.
 
 The browser host saves canonical source and resource bytes in IndexedDB. Imported files
@@ -39,7 +42,9 @@ normal confirmed deletion workflow removes it from the workspace and compiler.
 `pnpm --filter @tylina/web exec playwright test` runs the headed browser suite (headless in CI).
 It covers Document input, Source undo/redo, delayed Chinese fonts, refresh recovery, ZIP
 round trips, and real IndexedDB transactions and concurrent tab conflicts. A write-boundary
-failure injection also checks unsaved-state reporting, close prevention, and ZIP recovery.
+failure injection also checks error reporting, close prevention, and ZIP recovery.
+Normal autosaves are quiet; the compact, single-line toolbar displays no changing save text.
+Light, dark, narrow layouts and keyboard menus are checked in real browser windows.
 The pinned Monaco patch handles cancellation at word-highlighter task creation, preserving
 unexpected-error reporting when Source models are disposed or switched.
 Source and Lens share a lazy Tinymist language Worker. First requests await source synchronization;

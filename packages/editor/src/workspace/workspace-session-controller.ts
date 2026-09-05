@@ -23,6 +23,7 @@ export interface WorkspaceSessionController {
   workspaceSaveIssue: WorkspaceSaveIssue | null
   applyPersistedWorkspaceOpenResult(result: PersistedWorkspaceOpenResult): void
   prepareApplicationClose(): Promise<boolean>
+  prepareWorkspaceSave(): Promise<boolean>
   handleOpenTypstPath(path: string): void
   handleRequestOpenItem(kind?: 'file' | 'workspace'): Promise<'file' | 'workspace' | null>
   handleSaveWorkspace(): Promise<boolean>

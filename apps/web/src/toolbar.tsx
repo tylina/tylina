@@ -30,11 +30,11 @@ function Toolbar({ browser, onError }: Props) {
     ({ label, action: callback, icon: image, shortcut, disabled: !ready })
   const mod = navigator.platform.toLowerCase().includes('mac') ? '⌘' : 'Ctrl+'
   const file = [
-    [action(t('new'), () => menus.commands.newDraft.emit(), <IconFilePlus {...icon} />),
+    host.workspaceNavigation === false ? [] : [action(t('new'), () => menus.commands.newDraft.emit(), <IconFilePlus {...icon} />),
       action(t('open'), () => menus.commands.openWorkspaceItem.emit('file'), <IconFolderOpen {...icon} />, `${mod}O`),
       action(t('importFolder'), () => menus.commands.openWorkspaceItem.emit('workspace'))],
-    [action(t('save'), () => { void lifecycle.flush().catch(onError) }, <IconDeviceFloppy {...icon} />, `${mod}S`),
-      action(t('saveCopy'), () => menus.commands.saveWorkspaceAs.emit(), <IconCopy {...icon} />, `⇧${mod}S`),
+    [action(t('save'), () => { void lifecycle.save().catch(onError) }, <IconDeviceFloppy {...icon} />, `${mod}S`),
+      ...(host.workspaceNavigation === false ? [] : [action(t('saveCopy'), () => menus.commands.saveWorkspaceAs.emit(), <IconCopy {...icon} />, `⇧${mod}S`)]),
       action(t('downloadZip'), () => { void browser.downloadWorkspace().catch(onError) }, <IconDownload {...icon} />)]
   ]
   const insert = [
@@ -82,8 +82,8 @@ export function mountToolbar(element: HTMLElement, browser: Browser, onError: Pr
   const shortcut = (event: KeyboardEvent) => {
     if (!(event.metaKey || event.ctrlKey) || event.altKey || event.isComposing) return
     const key = event.key.toLowerCase()
-    if (key === 's') { event.preventDefault(); if (event.shiftKey) browser.menus.commands.saveWorkspaceAs.emit(); else void browser.lifecycle.flush().catch(onError) }
-    else if (key === 'o') { event.preventDefault(); browser.menus.commands.openWorkspaceItem.emit(event.shiftKey ? 'workspace' : 'file') }
+    if (key === 's') { event.preventDefault(); if (event.shiftKey && browser.host.workspaceNavigation !== false) browser.menus.commands.saveWorkspaceAs.emit(); else void browser.lifecycle.save().catch(onError) }
+    else if (key === 'o' && browser.host.workspaceNavigation !== false) { event.preventDefault(); browser.menus.commands.openWorkspaceItem.emit(event.shiftKey ? 'workspace' : 'file') }
     else if (key === ',') { event.preventDefault(); void browser.host.editorSettings?.showSettings() }
   }
   window.addEventListener('keydown', shortcut)

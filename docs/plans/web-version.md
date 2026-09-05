@@ -39,9 +39,11 @@ remain server-owned, and the editor uses portable workspace identities.
   Verify UTF-16/UTF-8 boundaries, concurrent requests, disposal, crashes, and revision ordering.
 - [x] Share renderer and contracts; add an independently buildable `apps/web` host.
   Real browser checks cover Document input, Source undo/redo, refresh recovery and delayed fonts.
-- [ ] Complete the embedding and interaction acceptance.
-  Expose a typed embeddable entry with instance-owned runtime and host persistence callbacks.
-  Verify default Document, Split, Lens, caret, selection, undo/redo, IME, and stale preview.
+- [x] Expose a typed embedding with instance-owned runtime and host persistence callbacks.
+  Verify two simultaneous instances, CSS/theme isolation, storage denial, Unicode resources,
+  failed saves and retry, workspace switching, and disposal of real Workers.
+- [ ] Complete the remaining interaction acceptance.
+  Verify Lens, selection, undo/redo, IME, and stale preview across hosts.
 - [x] Implement browser Drafts, recents, files/folders/resources, durable storage,
   file/directory/ZIP imports, ZIP downloads, and browser menus.
   Verify refresh recovery, multiple files, binary preservation, and concurrent tab conflicts.

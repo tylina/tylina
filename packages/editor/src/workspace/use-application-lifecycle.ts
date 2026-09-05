@@ -6,13 +6,19 @@ export function useApplicationLifecycle({
   api,
   ready,
   prepareClose,
+  saveWorkspace,
   openTypstPath
 }: {
   api: ApplicationLifecycleApi | undefined
   ready: boolean
   prepareClose(): Promise<boolean>
+  saveWorkspace(): Promise<boolean>
   openTypstPath(path: string): void
 }): void {
+  useEffect(() => {
+    return api?.onSave?.(saveWorkspace)
+  }, [api, saveWorkspace])
+
   useEffect(() => {
     if (!api) return
     return api.onBeforeClose(prepareClose)

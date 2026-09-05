@@ -15,8 +15,11 @@ try {
   browser.host.chrome = 'host'
   const editor = mountEditorWindow(root, browser.host)
   const disposeToolbar = mountToolbar(document.getElementById('web-toolbar')!, browser, showError)
+  const disposeNotice = browser.lifecycle.subscribe(() => {
+    if (browser.lifecycle.isReady() && !browser.lifecycle.hasPendingChanges()) notice.hidden = true
+  })
   if (import.meta.hot) import.meta.hot.dispose(() => {
-    disposeToolbar(); editor.dispose(); browser.dispose()
+    disposeNotice(); disposeToolbar(); editor.dispose(); browser.dispose()
   })
 } catch (error) {
   root.replaceChildren()

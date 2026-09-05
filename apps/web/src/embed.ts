@@ -1,0 +1,118 @@
+import { createBrowserHost } from '@tylina/browser-host'
+import { createCallbackWorkspaceDatabase, readEmbeddedWorkspace, writeEmbeddedWorkspace } from '@tylina/browser-host/embedding'
+import { mountEditorWindow } from '@tylina/editor'
+import { createRpcPeer, type RpcPeer } from '@tylina/embed/rpc'
+import type { EmbeddedWorkspace, EmbeddingInitialization } from '@tylina/embed/types'
+import type { SourceEditorLanguageServiceServerNotification } from '@tylina/editor-host/source-editor-language-service'
+import { createEmbeddedRemoteRuntime } from './embedded-runtime'
+import { mountToolbar } from './toolbar'
+import './web.css'
+
+const root = document.getElementById('root')!
+const toolbar = document.getElementById('web-toolbar')!
+const notice = document.getElementById('web-notice')!
+let peer: RpcPeer | undefined
+let browser: Awaited<ReturnType<typeof createBrowserHost>> | undefined
+let remote: ReturnType<typeof createEmbeddedRemoteRuntime> | undefined
+let editor: ReturnType<typeof mountEditorWindow> | undefined
+let config: EmbeddingInitialization | undefined
+let disposers: (() => void)[] = []
+let stopped = false
+let mutations = Promise.resolve()
+
+function report(error: unknown) {
+  const message = error instanceof Error ? error.message : String(error)
+  notice.textContent = message
+  notice.hidden = false
+  if (!stopped) peer?.emit('error', message)
+}
+
+function releaseEditor() {
+  disposers.splice(0).forEach((dispose) => dispose())
+  editor?.dispose(); browser?.dispose()
+  editor = undefined; browser = undefined; remote = undefined
+}
+
+async function openWorkspace(workspace: EmbeddedWorkspace) {
+  const initial = readEmbeddedWorkspace(workspace)
+  if (browser && !await browser.lifecycle.flush()) throw new Error('Save the current changes before opening another workspace')
+  releaseEditor()
+  notice.hidden = true
+  if (stopped) throw new Error('The embedding was disposed')
+  const database = createCallbackWorkspaceDatabase({ ...initial,
+    onSave: (workspace) => peer!.request<void>('save', writeEmbeddedWorkspace(workspace, initial.session.currentWorkspace.entry.label), { timeoutMs: 0 }) })
+  remote = config!.runtime === 'remote' ? createEmbeddedRemoteRuntime(peer!) : undefined
+  const next = await createBrowserHost({ database, storageName: `tylina-embed-${crypto.randomUUID()}`, runtime: remote, onError: report })
+  if (stopped) { next.dispose(); throw new Error('The embedding was disposed') }
+  browser = next
+  next.host.workspaceNavigation = false
+  next.host.chrome = config!.toolbar === false ? undefined : 'host'
+  toolbar.hidden = config!.toolbar === false
+  if (!toolbar.hidden) disposers.push(mountToolbar(toolbar, next, report))
+  disposers.push(next.lifecycle.subscribeWorkspace(() => peer!.emit('change')))
+  disposers.push(next.lifecycle.subscribe(() => {
+    if (next.lifecycle.isReady() && !next.lifecycle.hasPendingChanges()) notice.hidden = true
+  }))
+  editor = mountEditorWindow(root, next.host)
+  await new Promise<void>((resolve, reject) => {
+    const timeout = setTimeout(() => { unsubscribe(); reject(new Error('The embedded workspace did not open')) }, 60_000)
+    const unsubscribe = next.lifecycle.subscribe(() => {
+      if (next.lifecycle.isReady()) { clearTimeout(timeout); unsubscribe(); resolve() }
+    })
+    if (next.lifecycle.isReady()) { clearTimeout(timeout); unsubscribe(); resolve() }
+    disposers.push(() => { clearTimeout(timeout); unsubscribe(); reject(new Error('The embedding was disposed')) })
+  })
+  if (config!.theme) await next.host.editorSettings?.updateColorTheme(config!.theme)
+  if (config!.locale) await next.host.editorSettings?.updateLocale(config!.locale)
+  config = { ...config!, workspace }
+}
+
+function serialize(action: () => Promise<void>): Promise<void> {
+  const result = mutations.then(action)
+  mutations = result.catch(() => undefined)
+  return result
+}
+
+function connect(event: MessageEvent) {
+  const parentOrigin = new URL(location.href).searchParams.get('parentOrigin')
+  if (peer || stopped || event.source !== window.parent || event.origin !== parentOrigin ||
+    event.data?.kind !== 'tylina/connect' || event.data.version !== 1 || event.ports.length !== 1) return
+  window.removeEventListener('message', connect)
+  peer = createRpcPeer(event.ports[0], {
+    async request(method, params) {
+      if (method === 'initialize') {
+        if (config) throw new Error('This editor is already initialized')
+        config = params as EmbeddingInitialization
+        if (config.runtime !== 'wasm' && config.runtime !== 'remote') throw new Error('Unsupported Tylina runtime')
+        return serialize(() => openWorkspace(config!.workspace))
+      }
+      if (!config || !browser) throw new Error('The editor has not opened a workspace')
+      if (method === 'loadWorkspace') return serialize(() => openWorkspace(params as EmbeddedWorkspace))
+      if (method === 'snapshot') {
+        const snapshot = browser.lifecycle.snapshot()
+        if (!snapshot) throw new Error('No workspace is open')
+        return writeEmbeddedWorkspace(snapshot, config.workspace.name)
+      }
+      if (method === 'flush') {
+        const saved = await browser.lifecycle.save()
+        if (saved) notice.hidden = true
+        return saved
+      }
+      if (method === 'setMode' && (params === 'document' || params === 'split')) return browser.menus.commands.setSplitView.emit(params === 'split')
+      if (method === 'setTheme' && (params === 'light' || params === 'dark' || params === 'system')) {
+        config.theme = params
+        return browser.host.editorSettings?.updateColorTheme(params)
+      }
+      throw new Error(`Unknown editor command: ${method}`)
+    },
+    event(method, params) {
+      if (method === 'languageNotification') remote?.acceptNotification(params as SourceEditorLanguageServiceServerNotification)
+    },
+    close() { stopped = true; releaseEditor() }
+  })
+}
+
+const dispose = () => { stopped = true; window.removeEventListener('message', connect); releaseEditor(); peer?.close() }
+window.addEventListener('message', connect)
+window.addEventListener('pagehide', dispose, { once: true })
+if (import.meta.hot) import.meta.hot.dispose(dispose)

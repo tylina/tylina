@@ -27,6 +27,34 @@ afterEach(() => {
 })
 
 describe('workspace durability', () => {
+  test('clears a failed Draft save only after canonical contents are saved in the current workspace', async () => {
+    const draft = createWorkspace('Current draft', undefined, '/drafts/current')
+    const controllerRef: { current: WorkspaceDurabilityController | null } = { current: null }
+    const root = createRoot(document.createElement('div'))
+    roots.push(root)
+    const baseline = { current: draft }
+    const queue = createWorkspaceWriteQueue()
+    function Harness(): null {
+      controllerRef.current = useWorkspaceDurability({
+        api: {} as WorkspacePersistenceApi, enabled: true, workspace: draft, activeRecentEntryKind: 'untitled',
+        recentEntry: null, diskWorkspaceRef: baseline, writeQueue: queue,
+        onSaveAsSuccess: () => undefined, onMainFileRestored: () => undefined
+      })
+      return null
+    }
+    await act(async () => root.render(<Harness />))
+    await act(async () => controllerRef.current!.reportError(new Error('Storage unavailable')))
+    await act(async () => {
+      expect(await controllerRef.current!.prepareWorkspaceSwitch(async () => ({ status: 'metadata-only' }))).toBe(false)
+      expect(await controllerRef.current!.prepareWorkspaceSwitch(async () => ({ status: 'saved', workspace: createWorkspace('Other') }))).toBe(false)
+    })
+    expect(controllerRef.current!.issue?.kind).toBe('error')
+    await act(async () => {
+      expect(await controllerRef.current!.prepareWorkspaceSwitch(async () => ({ status: 'saved', workspace: draft }))).toBe(true)
+    })
+    expect(controllerRef.current!.issue).toBeNull()
+  })
+
   test('retains a Draft when its final session write conflicts during switching or closing', async () => {
     const draft = createWorkspace('Unsaved writing', undefined, '/drafts/current')
     const persistSession = vi.fn().mockResolvedValue({ status: 'conflict', rootPath: draft.rootPath })

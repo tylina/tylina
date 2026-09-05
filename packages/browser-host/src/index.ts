@@ -13,21 +13,30 @@ import { packWorkspace } from './workspace/archive'
 import { createWorkspacePathBasename } from '@tylina/editor-host/workspace-path'
 import { translateBrowser } from './locale'
 import { validateFontFiles } from './font-import'
+import type { BrowserWorkspaceDatabase } from './workspace/database'
+import type { TinymistClient } from '@tylina/document-intelligence/protocol'
+import type { SourceEditorLanguageServiceApi } from '@tylina/editor-host/source-editor-language-service'
 
 export interface BrowserHostOptions {
   storageName?: string
+  database?: BrowserWorkspaceDatabase
+  runtime?: {
+    compiler: TinymistClient
+    sourceCommands: TinymistClient
+    languageService: SourceEditorLanguageServiceApi & { dispose(): void }
+  }
   workspaceSurface?: BrowserWorkspaceSurface
   onError?(error: Error): void
 }
 
 export async function createBrowserHost(options: BrowserHostOptions = {}) {
   const storageName = options.storageName ?? 'tylina-workspaces'
-  const database = await openWorkspaceDatabase(storageName)
+  const database = options.database ?? await openWorkspaceDatabase(storageName)
   const lifecycle = createBrowserLifecycle(options.onError ?? ((error) => console.error(error)))
   const store = new BrowserWorkspaceStore(database, storageName, lifecycle.acceptSaved)
-  const compiler = createBrowserCompiler()
-  const sourceCommands = createBrowserCompiler()
-  const languageService = createBrowserLanguageService()
+  const compiler = options.runtime?.compiler ?? createBrowserCompiler()
+  const sourceCommands = options.runtime?.sourceCommands ?? createBrowserCompiler()
+  const languageService = options.runtime?.languageService ?? createBrowserLanguageService()
   const menus = createBrowserMenus()
   const settings = createBrowserSettings()
   const tools = createBrowserTools()

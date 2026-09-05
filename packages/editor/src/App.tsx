@@ -161,6 +161,7 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
     workspaceSaveIssue,
     applyPersistedWorkspaceOpenResult,
     prepareApplicationClose,
+    prepareWorkspaceSave,
     handleOpenTypstPath,
     handleRequestOpenItem,
     handleSaveWorkspace,
@@ -202,6 +203,7 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
     api: applicationLifecycle,
     ready: hasLoadedWorkspaceSession,
     prepareClose: prepareApplicationClose,
+    saveWorkspace: prepareWorkspaceSave,
     openTypstPath: handleOpenTypstPath
   })
   const isBrowsingWorkspaceWithoutMain = browsingWorkspaceRecord?.mainFilePath === null
@@ -907,7 +909,7 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
     handleMoveWorkspaceEntry, handleOpenRecentEntry, handleOpenWorkspacePath,
     handleOpenWorkspaceSourceFile, handleRenameRecentEntry, handleRenameWorkspaceEntry,
     handleRequestOpenItem, handleRevealWorkspacePath, handleSaveWorkspace,
-    handleSaveWorkspaceAs, handleShowWorkspacePathInfo, handleSourceSelection,
+    handleSaveWorkspaceAs, prepareWorkspaceSave, handleShowWorkspacePathInfo, handleSourceSelection,
     handleSwitchWorkspaceMainFile, handleToggleDocumentFileFocus, handleToggleDocumentFileInvisible,
     handleToggleWorkspaceMainFile, handleUseExternalConflictVersion, imagePasteController,
     insertMarkup, isProviderUnavailable, isTemplateGalleryOpen,

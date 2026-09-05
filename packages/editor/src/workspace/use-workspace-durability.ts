@@ -378,6 +378,8 @@ export function useWorkspaceDurability({
   }, [restoreMissingMainFile, saveAs, saveExternal])
 
   const persistSessionChecked = useCallback(async (persistSession: () => Promise<unknown>): Promise<boolean> => {
+    const rootPathAtStart = workspaceRef.current.rootPath
+    const issueAtStart = issueRef.current
     const result = await persistSession()
     if (typeof result === 'object' && result !== null && 'status' in result && result.status === 'conflict') {
       const rootPath = 'rootPath' in result && typeof result.rootPath === 'string'
@@ -388,7 +390,15 @@ export function useWorkspaceDurability({
       onDraftConflictStateChangeRef.current?.(rootPath, true)
       return false
     }
-    return true
+    if (typeof result === 'object' && result !== null && 'status' in result && result.status === 'saved' &&
+      'workspace' in result && typeof result.workspace === 'object' && result.workspace !== null &&
+      'rootPath' in result.workspace && result.workspace.rootPath === rootPathAtStart &&
+      workspaceRef.current.rootPath === rootPathAtStart && issueRef.current === issueAtStart && issueAtStart?.kind === 'error') {
+      issueRef.current = null
+      setIssue(null)
+    }
+    // Session metadata alone cannot confirm recovery of a failed source write.
+    return issueRef.current?.kind !== 'error'
   }, [])
 
   const prepareWorkspaceSwitch = useCallback(async (

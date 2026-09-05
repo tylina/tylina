@@ -1,5 +1,6 @@
 body { display: flex; flex-direction: column; overflow: hidden; }
 #root { flex: 1; min-height: 0; height: auto; }
+#web-toolbar[hidden] { display: none; }
 #web-toolbar {
   display: grid; grid-template-columns: 1fr minmax(0, 1fr) 1fr; align-items: center;
   gap: 12px; flex: 0 0 34px; padding: 0 10px;

@@ -201,12 +201,18 @@ importers:
       '@tylina/browser-host':
         specifier: workspace:*
         version: link:../../packages/browser-host
+      '@tylina/document-intelligence':
+        specifier: workspace:*
+        version: link:../../packages/document-intelligence
       '@tylina/editor':
         specifier: workspace:*
         version: link:../../packages/editor
       '@tylina/editor-host':
         specifier: workspace:*
         version: link:../../packages/editor-host
+      '@tylina/embed':
+        specifier: workspace:*
+        version: link:../../packages/embed
       react:
         specifier: ^19.2.7
         version: 19.2.7
@@ -381,6 +387,19 @@ importers:
       vscode-uri:
         specifier: 3.1.0
         version: 3.1.0
+    devDependencies:
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+
+  packages/embed:
+    dependencies:
+      '@tylina/document-intelligence':
+        specifier: workspace:*
+        version: link:../document-intelligence
+      '@tylina/editor-host':
+        specifier: workspace:*
+        version: link:../editor-host
     devDependencies:
       typescript:
         specifier: ^6.0.3

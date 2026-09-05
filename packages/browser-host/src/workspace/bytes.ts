@@ -8,6 +8,12 @@ export const WORKSPACE_SIZE_LIMIT = 128 * 1024 * 1024
 export const WORKSPACE_FILE_LIMIT = 4096
 export interface ImportedFile { path: string; bytes: Uint8Array }
 
+export function createByteResource(path: string, bytes: Uint8Array): PersistedWorkspaceRecord['resources'][string] {
+  return { path, contentsBase64: encodeBase64(bytes),
+    kind: imageMimeTypeForFileName(path) ? 'image' :
+      ['.otf', '.ttf', '.ttc', '.woff', '.woff2'].some((ext) => path.toLowerCase().endsWith(ext)) ? 'font' : 'other' }
+}
+
 export function encodeBase64(bytes: Uint8Array): string {
   const chunks: string[] = []
   for (let offset = 0; offset < bytes.length; offset += 0x8000) {
@@ -45,11 +51,7 @@ export function addFiles(workspace: PersistedWorkspaceRecord, parentPath: string
     ensureParents(workspace, path)
     const text = decodeEditableUtf8Text(file.bytes, path)
     if (text !== null) workspace.files[path] = { path, contents: text }
-    else workspace.resources[path] = {
-      path, contentsBase64: encodeBase64(file.bytes),
-      kind: imageMimeTypeForFileName(path) ? 'image' :
-        ['.otf', '.ttf', '.ttc', '.woff', '.woff2'].some((ext) => path.toLowerCase().endsWith(ext)) ? 'font' : 'other'
-    }
+    else workspace.resources[path] = createByteResource(path, file.bytes)
   }
   workspace.filePaths = [...Object.keys(workspace.files), ...Object.keys(workspace.resources)].sort()
 }
