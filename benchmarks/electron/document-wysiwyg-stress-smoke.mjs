@@ -209,8 +209,12 @@ async function runMode(mode) {
       throw error
     }
     const output = formatElectronFailureOutput(child.readLog())
+    const rendererFailure = client ? await evaluateCdp(client,
+      `document.querySelector('.rootErrorRecovery details')?.textContent ?? ''`
+    ).catch(() => '') : ''
     throw new Error(
       `${error instanceof Error ? error.message : String(error)}\n` +
+      (rendererFailure ? `Renderer failure: ${rendererFailure}\n` : '') +
       `Electron output:\n${output}`
     )
   } finally {
@@ -224,6 +228,9 @@ async function runMode(mode) {
 }
 
 async function activateSplitRight(client) {
+  await waitForCdpValue(client,
+    `document.querySelector('.modeButton') instanceof HTMLButtonElement`,
+    { timeoutMs: 5_000, description: 'the Document/Split mode control' })
   await evaluateCdp(client, `(() => {
     const button = document.querySelector('.modeButton')
     if (!(button instanceof HTMLButtonElement)) {

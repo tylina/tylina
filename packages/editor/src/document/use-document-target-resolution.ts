@@ -67,6 +67,7 @@ export function useDocumentTargetResolution({
   presentedDocumentFeedbackRef,
   sourceCommands,
   hasSourceLens,
+  hasDocumentPreamble = () => false,
   openSourceLensDraft,
   openDocumentPreambleForBoundaryMove,
   openDocumentPreambleForMove,
@@ -82,6 +83,7 @@ export function useDocumentTargetResolution({
   }>
   sourceCommands: DocumentSourceCommands
   hasSourceLens(): boolean
+  hasDocumentPreamble?(): boolean
   openSourceLensDraft(triggerDraft: SourceLensDraft): void
   openDocumentPreambleForBoundaryMove?: (
     candidateRange: NonNullable<EditorState['selectedSourceRange']>,
@@ -105,6 +107,7 @@ export function useDocumentTargetResolution({
   }
   const commandQueue = commandQueueRef.current
   const pendingDocumentActionCountRef = useRef(0)
+  const hasSourceSurface = (): boolean => hasSourceLens() || hasDocumentPreamble()
 
   function updateEditorStateSynchronously(update: (state: EditorState) => EditorState): void {
     const currentState = editorStateRef.current
@@ -131,7 +134,7 @@ export function useDocumentTargetResolution({
   }
 
   function cancelDocumentCommandForSourceLens(onSettled?: () => void): boolean {
-    if (!hasSourceLens()) return false
+    if (!hasSourceSurface()) return false
     cancelPendingDocumentCommands('source-lens')
     onSettled?.()
     return true
@@ -153,7 +156,7 @@ export function useDocumentTargetResolution({
       pendingDocumentActionCountRef.current -= 1
     }
     enqueueDocumentCommand((onSettled) => {
-      if (hasSourceLens() && !onSourceLens) {
+      if (hasSourceSurface() && !onSourceLens) {
         cancelPendingDocumentCommands('source-lens')
         release()
         onSettled()
@@ -164,7 +167,7 @@ export function useDocumentTargetResolution({
         onSettled()
       }
       try {
-        const result = hasSourceLens() ? onSourceLens?.() : action()
+        const result = hasSourceSurface() ? onSourceLens?.() : action()
         if (
           result &&
           typeof (result as PromiseLike<unknown>).then === 'function'
@@ -188,7 +191,7 @@ export function useDocumentTargetResolution({
     editorStateRef,
     presentedDocumentFeedbackRef,
     sourceCommands,
-    hasSourceLens,
+    hasSourceLens: hasSourceSurface,
     openSourceLensDraft,
     enqueueDocumentCommand,
     cancelPendingDocumentCommands,

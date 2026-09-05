@@ -337,7 +337,7 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
     sourceCommands: documentSourceCommandsRef.current,
     openInputSourceLens(draft, text) {
       openSourceLensDraft(draft)
-      return insertQueuedSourceLensText(text)
+      return insertQueuedSourceSurfaceText(text)
     }
   })
   const { resolvedDocumentTargetRef, noteResolvedDocumentTarget } =
@@ -395,6 +395,10 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
   )
   toggleDocumentPreambleAreaRef.current = documentPreambleArea.toggle
   documentTargetSourceSurfaceResolverRef.current = documentPreambleArea.openForSourceEdit
+  const insertQueuedSourceSurfaceText = (text: string): boolean =>
+    documentPreambleArea.hasSession()
+      ? documentPreambleArea.insertText(text)
+      : insertQueuedSourceLensText(text)
   const imagePasteController = useImagePasteController({
     workspacePersistence,
     languageServiceSession: sourceEditorLanguageServiceSession,
@@ -660,8 +664,9 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
   const functionArgumentEditor = useDocumentFunctionArgumentEditor({
     api: documentIntelligence, editorStateRef, documentCommandsRef: documentSourceCommandsRef, openSourceLensDraft, requestSourceLensFinish
   })
+  const currentSourceRepository = useCallback(() => editorSourceRuntimeRef.current.repository, [editorSourceRuntimeRef])
   const documentLinkEditor = useDocumentLinkEditor({
-    api: documentIntelligence, state: editorState, stateRef: editorStateRef, repository: editorSourceRuntimeRef.current!.repository, documentCommands: documentSourceCommandsRef.current!
+    api: documentIntelligence, state: editorState, stateRef: editorStateRef, repository: currentSourceRepository, documentCommands: documentSourceCommandsRef.current!
   })
   const documentBlockActions = useDocumentBlockActions({
     api: documentIntelligence,
@@ -688,6 +693,7 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
     hasSourceLens: () => Boolean(sourceLensDraftRef.current ||
       documentSelectionActivationRequestRef.current ||
       pendingAnchoredSourceLensTriggerRef.current),
+    hasDocumentPreamble: documentPreambleArea.hasSession,
     openSourceLensDraft,
     openDocumentPreambleForBoundaryMove: documentPreambleArea.openForDocumentBoundaryMove,
     openDocumentPreambleForMove: documentPreambleArea.openForDocumentMove,
@@ -713,7 +719,7 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
     onPasteSessionChange: updateContentPasteSession,
     copySession: () => documentCopySessionRef.current,
     onCopySessionChange: updateDocumentCopySession,
-    insertSourceLensText: insertQueuedSourceLensText, queuePendingSourceLensAction, readPendingSourceLensSelection, cutPendingSourceLensSelection,
+    insertSourceLensText: insertQueuedSourceSurfaceText, queuePendingSourceLensAction, readPendingSourceLensSelection, cutPendingSourceLensSelection,
     cutDocumentSelection: () => {
       resolveDocumentDeletion('delete')
       return true
@@ -785,7 +791,7 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
     onDocumentKeyDown: handleDocumentKeyDown,
     insertText: documentPlannedInput.insertText,
     commitComposition: documentPlannedInput.commitComposition,
-    insertSourceLensText: insertQueuedSourceLensText,
+    insertSourceLensText: insertQueuedSourceSurfaceText,
     scheduleDocumentInput: documentTargetResolution.runAfterPendingDocumentCommands,
     pendingAnchoredSourceLensTriggerRef,
     isDocumentInputBlocked: () => Boolean(documentSelectionActivationRequestRef.current ||

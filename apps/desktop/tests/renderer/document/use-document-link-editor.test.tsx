@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 
-import { act, useRef } from 'react'
+import { act, useLayoutEffect, useRef } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import type {
@@ -19,6 +19,7 @@ import {
 } from '../../../../../packages/editor/src/editor/state'
 import type { DocumentSourceCommands } from '../../../../../packages/editor/src/editor/source-repository/document-source-commands'
 import type { MonacoWorkspaceSourceRepository } from '../../../../../packages/editor/src/editor/source-repository/monaco-workspace-source-repository'
+import { EditorSourceRuntime } from '../../../../../packages/editor/src/editor/source-repository/editor-source-runtime'
 import type { TylinaApi } from '@tylina/editor-host/document-intelligence'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -34,6 +35,33 @@ afterEach(() => {
 })
 
 describe('useDocumentLinkEditor', () => {
+  test('does not read a disposed repository when the workspace changes before the inspection effect mounts', async () => {
+    const state = createLinkState('First document.', 2)
+    let runtime = new EditorSourceRuntime({ workspace: state.workspace })
+    const previous = runtime.repository
+    const repository = () => runtime.repository
+    const inspectLink = vi.fn().mockResolvedValue(null)
+    const api = { inspectLink, prepareLinkEdit: vi.fn(),
+      renderedSelectionBoxesForSourceRange: vi.fn(), validateWorkspace: vi.fn() }
+    function Harness() {
+      const stateRef = useRef(state)
+      useLayoutEffect(() => {
+        runtime.dispose()
+        runtime = new EditorSourceRuntime({ workspace: state.workspace })
+        stateRef.current = { ...state, workspace: { ...state.workspace,
+          sourceRevision: state.workspace.sourceRevision + 1 } }
+        return () => runtime.dispose()
+      }, [])
+      useDocumentLinkEditor({ api, state, stateRef, repository,
+        documentCommands: {} as DocumentSourceCommands })
+      return null
+    }
+    container = document.createElement('div')
+    root = createRoot(container)
+    await act(async () => { root!.render(<Harness />) })
+    expect(() => previous.getSnapshot()).toThrow('disposed')
+    expect(inspectLink).not.toHaveBeenCalled()
+  })
   test('inspects one compiled caret target and applies the exact captured edit plan', async () => {
     const source = 'Read #link("https://example.com")[Example].'
     const state = createLinkState(source, source.indexOf('Example') + 2)
@@ -267,6 +295,7 @@ async function renderHarness({
   container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
+  const currentRepository = () => repository
 
   const Harness = ({ value }: { value: EditorState }) => {
     const stateRef = useRef(value)
@@ -275,7 +304,7 @@ async function renderHarness({
       api: provider,
       state: value,
       stateRef,
-      repository,
+      repository: currentRepository,
       documentCommands
     })
     current.target = controller.target

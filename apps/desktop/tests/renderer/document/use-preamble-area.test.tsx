@@ -315,6 +315,34 @@ describe('Document Preamble Area controller', () => {
     expect(rendered.getController().visible).toBe(true)
     expect(runtime.repository.getModel(state.workspace.mainFilePath).getValue()).toBe(source)
   })
+  test('accepts queued input before the Preamble window mounts and commits it with one canonical Undo', async () => {
+    const source = 'Body.'
+    const state = applyRenderedSvgPages(createInitialEditorState(source), [{ pageIndex: 0,
+      pageSize: { width: 595, height: 842 }, svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>' }])
+    const prefix = createSourceRangeForSelection({ source, mainFilePath: state.workspace.mainFilePath,
+      selection: { start: 0, end: 0 } })!
+    runtime = new EditorSourceRuntime({ workspace: state.workspace })
+    const rendered = await renderController({ state, prefix })
+    const controller = rendered.getController()
+    act(() => {
+      expect(controller.openForDocumentBoundaryMove(prefix, 'up')).toBe(true)
+      expect(controller.hasSession()).toBe(true)
+      expect(controller.insertText('中文')).toBe(true)
+      expect(controller.insertText(' 😀')).toBe(true)
+    })
+    const draft = rendered.getController().inputModel!
+    expect(draft.model.getValue()).toBe('中文 😀\nBody.')
+    expect(rendered.getState().preamblePreview?.draftSource).toBe(draft.model.getValue())
+    expect(runtime.repository.getModel(state.workspace.mainFilePath).getValue()).toBe(source)
+    act(() => rendered.setState((current) => applyRenderedSvgPages(current, [{ pageIndex: 0,
+      pageSize: { width: 595, height: 842 }, svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>' }])))
+    act(() => rendered.getController().activateDocument())
+    expect(runtime.repository.getModel(state.workspace.mainFilePath).getValue()).toBe('中文 😀\nBody.')
+    expect(draft.model.isDisposed()).toBe(true)
+    expect(controller.insertText('Late')).toBe(false)
+    await act(async () => { await runtime?.repository.undo(state.workspace.mainFilePath) })
+    expect(runtime.repository.getModel(state.workspace.mainFilePath).getValue()).toBe(source)
+  })
 })
 
 async function renderController({

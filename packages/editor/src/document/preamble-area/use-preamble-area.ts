@@ -6,6 +6,7 @@ import type { TylinaApi } from '@tylina/editor-host/document-intelligence'
 import type { MonacoWorkspaceSourceRepository } from '../../editor/source-repository/monaco-workspace-source-repository'
 import { projectWorkspaceSourceSnapshot } from '../../editor/source-repository/editor-state-projection'
 import type { SourceEditSurfaceRequest } from '../../editor/source-edit-surface'
+import { DocumentPreambleInputModel } from './input-model'
 import {
   activateDocumentEditingSurface,
   activatePreambleEditingSurface,
@@ -42,6 +43,7 @@ interface PreambleInitialEdit {
 
 interface PreambleDraftSession {
   id: number
+  inputModel: DocumentPreambleInputModel
   rootPath: string
   sourceRevision: number
   filePath: string
@@ -56,6 +58,9 @@ interface PreambleDraftSession {
 }
 
 export interface DocumentPreambleAreaController {
+  inputModel: DocumentPreambleInputModel | null
+  hasSession(): boolean
+  insertText(text: string): boolean
   range: SourceRange | null
   draftSource: string | null
   sessionId: number | null
@@ -115,10 +120,13 @@ export function useDocumentPreambleArea({
   }, [setState, stateRef])
 
   const closeSession = useCallback((): void => {
+    sessionRef.current?.inputModel.dispose()
     sessionRef.current = null
     setSession(null)
     setPendingFinish(false)
   }, [])
+
+  useEffect(() => () => { sessionRef.current?.inputModel.dispose() }, [])
 
   const applySession = useCallback((nextSession: PreambleDraftSession): void => {
     sessionRef.current = nextSession
@@ -219,6 +227,7 @@ export function useDocumentPreambleArea({
     const id = ++sessionSequenceRef.current
     const nextSession: PreambleDraftSession = {
       id,
+      inputModel: new DocumentPreambleInputModel(draftSource, draftEnd, clampedSelection, changeDraft),
       rootPath: current.workspace.rootPath,
       sourceRevision: current.workspace.sourceRevision,
       filePath: prefix.filePath,
@@ -404,7 +413,33 @@ export function useDocumentPreambleArea({
     state.preview.snapshot.sourceRevision, state.workspace.mainFilePath,
     state.workspace.sourceRevision, state.preamblePreview?.draftRevision, stateRef])
 
+  function changeDraft(source: string, endOffset: number, selection: SourceSelection): void {
+    const active = sessionRef.current
+    if (!active) return
+    const clampedEnd = Math.max(0, Math.min(source.length, endOffset))
+    if (source.slice(clampedEnd) !==
+        active.originalSource.slice(active.originalRange.end.offset)) return
+    const nextRange = createSourceRangeForSelection({
+      source,
+      mainFilePath: active.filePath,
+      selection: { start: 0, end: clampedEnd }
+    })
+    if (!nextRange) return
+    active.inputModel.setSelection(clampSelection(selection, documentPreambleViewportEndOffset(source, clampedEnd)))
+    applySession({
+      ...active,
+      draftSource: source,
+      draftRange: nextRange,
+      selection: clampSelection(selection, documentPreambleViewportEndOffset(source, clampedEnd)),
+      touched: true
+    })
+    setPendingFinish(false)
+  }
+
   return {
+    inputModel: session?.inputModel ?? null,
+    hasSession: () => sessionRef.current !== null,
+    insertText: (text) => sessionRef.current?.inputModel.insertText(text) ?? false,
     range: session?.draftRange ?? (
       canonicalRange?.filePath === state.workspace.mainFilePath ? canonicalRange : null
     ),
@@ -465,6 +500,7 @@ export function useDocumentPreambleArea({
         active.draftSource, active.draftRange.end.offset
       )
       const nextSelection = clampSelection(selection, viewportEnd)
+      active.inputModel.setSelection(nextSelection)
       if (sameSelection(active.selection, nextSelection)) return
       const next = { ...active, selection: nextSelection }
       sessionRef.current = next
@@ -478,31 +514,7 @@ export function useDocumentPreambleArea({
         selectedRange ? applySelectedSourceRange(current, selectedRange) : current
       ))
     },
-    changeDraft(source, endOffset, selection) {
-      const active = sessionRef.current
-      if (!active) return
-      const clampedEnd = Math.max(0, Math.min(source.length, endOffset))
-      if (source.slice(clampedEnd) !==
-          active.originalSource.slice(active.originalRange.end.offset)) return
-      const nextRange = createSourceRangeForSelection({
-        source,
-        mainFilePath: active.filePath,
-        selection: { start: 0, end: clampedEnd }
-      })
-      if (!nextRange) return
-      const next = {
-        ...active,
-        draftSource: source,
-        draftRange: nextRange,
-        selection: clampSelection(
-          selection,
-          documentPreambleViewportEndOffset(source, clampedEnd)
-        ),
-        touched: true
-      }
-      applySession(next)
-      setPendingFinish(false)
-    },
+    changeDraft,
     requestFocus() {
       if (sessionRef.current) setFocusRequest((request) => request + 1)
     },

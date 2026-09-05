@@ -47,7 +47,7 @@ export function useDocumentLinkEditor({
   api: LinkEditorApi | undefined
   state: EditorState
   stateRef: RefObject<EditorState>
-  repository: MonacoWorkspaceSourceRepository
+  repository(): MonacoWorkspaceSourceRepository
   documentCommands: DocumentSourceCommands
 }) {
   const [target, setTarget] = useState<DocumentLinkEditorTarget | null>(null)
@@ -55,9 +55,10 @@ export function useDocumentLinkEditor({
 
   useEffect(() => {
     setTarget(null)
-    if (!api || !inspectionKey || !state.selectedSourceRange) return
+    if (!api || !inspectionKey || !state.selectedSourceRange ||
+        createLinkInspectionKey(stateRef.current) !== inspectionKey) return
     const range = state.selectedSourceRange
-    const snapshot = repository.getSnapshot()
+    const snapshot = repository().getSnapshot()
     const file = snapshot.files.get(range.filePath)
     if (
       snapshot.rootPath !== state.workspace.rootPath ||
@@ -65,6 +66,7 @@ export function useDocumentLinkEditor({
       !file
     ) return
     const expectedSource = file.text.getText()
+    if (state.workspace.files[range.filePath]?.contents !== expectedSource) return
     const workspace = createWorkspaceProviderInput(state.workspace)
     let disposed = false
 
@@ -85,7 +87,8 @@ export function useDocumentLinkEditor({
         startOffset: inspection.range.start.offset,
         endOffset: inspection.range.end.offset
       })
-      const currentSnapshot = repository.getSnapshot()
+      if (disposed || createLinkInspectionKey(stateRef.current) !== inspectionKey) return
+      const currentSnapshot = repository().getSnapshot()
       if (
         disposed ||
         boxes.length === 0 ||
@@ -108,7 +111,7 @@ export function useDocumentLinkEditor({
   }, [api, inspectionKey, repository, stateRef])
 
   const commit = useCallback(async (model: LinkEditorModel): Promise<boolean> => {
-    if (!api || !target || !isTargetCurrent(target, stateRef.current, repository)) {
+    if (!api || !target || !isTargetCurrent(target, stateRef.current, repository())) {
       return false
     }
     const range = target.inspection.range
@@ -119,7 +122,7 @@ export function useDocumentLinkEditor({
       endOffset: range.end.offset,
       model
     })
-    if (!isTargetCurrent(target, stateRef.current, repository)) return false
+    if (!isTargetCurrent(target, stateRef.current, repository())) return false
     const commandPlan = createLinkSourceCommandPlan(plan, range.start.offset, range.end.offset)
     if (!commandPlan) return false
     const candidate = await validateDocumentSourceCommandCandidate({
@@ -130,7 +133,7 @@ export function useDocumentLinkEditor({
       plan: commandPlan
     })
     if (!candidate) return false
-    if (!isTargetCurrent(target, stateRef.current, repository)) {
+    if (!isTargetCurrent(target, stateRef.current, repository())) {
       return false
     }
     return documentCommands.applySourceCommandPlanAtCapturedRange({

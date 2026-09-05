@@ -27,6 +27,7 @@ import type { SourceLensLanguageContext } from '../../source-lens/language-conte
 import { bindSourceLensMonacoLanguageProviders } from '../../source-lens/monaco/language-provider-registry'
 import { applyLocalizedSourceDiagnosticMarkers } from '../../source-lens/monaco/diagnostics'
 import { clearDocumentPreambleAreaDecorations } from './monaco-lifecycle'
+import type { DocumentPreambleInputModel } from './input-model'
 import {
   documentPreambleViewportEndOffset,
   shouldApplyDocumentPreambleSelection,
@@ -40,6 +41,7 @@ const PREAMBLE_MIN_HEIGHT_PX =
 const PREAMBLE_DIAGNOSTIC_MARKER_OWNER = 'tylina-preamble-lsp'
 
 export function DocumentPreambleArea({
+  inputModel,
   value,
   sessionId,
   languageContext,
@@ -54,6 +56,7 @@ export function DocumentPreambleArea({
   onCancel,
   onExitToDocument
 }: {
+  inputModel: DocumentPreambleInputModel
   value: string
   sessionId: number
   languageContext: SourceLensLanguageContext
@@ -74,7 +77,6 @@ export function DocumentPreambleArea({
   const modelRef = useRef<monaco.editor.ITextModel | null>(null)
   const applyProjectionRef = useRef<(() => void) | null>(null)
   const revealPreambleCaretRef = useRef<(() => void) | null>(null)
-  const trackedRangeDecorationRef = useRef<string | null>(null)
   const hiddenSuffixDecorationsRef =
     useRef<monaco.editor.IEditorDecorationsCollection | null>(null)
   const compositionGateRef = useRef(new MonacoCompositionGate())
@@ -100,17 +102,10 @@ export function DocumentPreambleArea({
     configureMonaco()
     const container = containerRef.current
     if (!container) return
-    const model = monaco.editor.createModel(
-      value,
-      TYLINA_SOURCE_LENS_TYPST_LANGUAGE_ID,
-      monaco.Uri.parse(`inmemory://tylina/preamble/${sessionId}.typ`)
-    )
+    const model = inputModel.model
+    monaco.editor.setModelLanguage(model, TYLINA_SOURCE_LENS_TYPST_LANGUAGE_ID)
     modelRef.current = model
 
-    trackedRangeDecorationRef.current = model.deltaDecorations(
-      [],
-      [createTrackedPreambleDecoration(model, range.end.offset)]
-    )[0]
     applyLocalizedSourceDiagnosticMarkers({
       model,
       context: languageContext,
@@ -169,7 +164,6 @@ export function DocumentPreambleArea({
       })
     } catch (error) {
       overflowWidgetsHost.dispose()
-      model.dispose()
       throw error
     }
     editorRef.current = editor
@@ -195,13 +189,7 @@ export function DocumentPreambleArea({
     let heightFrame = 0
     let boundaryDownFrame = 0
 
-    const readTrackedEnd = (): number => {
-      const id = trackedRangeDecorationRef.current
-      const decoration = id ? model.getDecorationRange(id) : null
-      return decoration
-        ? model.getOffsetAt(decoration.getEndPosition())
-        : Math.min(range.end.offset, model.getValueLength())
-    }
+    const readTrackedEnd = (): number => inputModel.readEnd()
     const updateHeight = (): void => {
       window.cancelAnimationFrame(heightFrame)
       heightFrame = window.requestAnimationFrame(() => {
@@ -316,7 +304,7 @@ export function DocumentPreambleArea({
     }
 
     applyProjection()
-    const initialSelection = clampSourceSelection(sourceSelection, readViewportEnd())
+    const initialSelection = clampSourceSelection(inputModel.readInitialSelection(), readViewportEnd())
     editor.setSelection(createMonacoSelection(
       model,
       initialSelection?.start ?? readViewportEnd(),
@@ -428,16 +416,15 @@ export function DocumentPreambleArea({
         }
       })
     ]
+    const releaseInput = inputModel.bindInput((text) => editor.trigger('tylina.document-input', 'type', { text }))
 
     return () => {
+      releaseInput()
       for (const disposable of disposables) disposable.dispose()
-      const id = trackedRangeDecorationRef.current
       clearDocumentPreambleAreaDecorations({
         model,
-        trackedRangeDecorationId: id,
         hiddenSuffixDecorations: hiddenSuffixDecorationsRef.current
       })
-      trackedRangeDecorationRef.current = null
       applyProjectionRef.current = null
       revealPreambleCaretRef.current = null
       window.cancelAnimationFrame(revealCaretFrame)
@@ -450,7 +437,6 @@ export function DocumentPreambleArea({
       editor.dispose()
       overflowWidgetsHost.dispose()
       monaco.editor.setModelMarkers(model, PREAMBLE_DIAGNOSTIC_MARKER_OWNER, [])
-      model.dispose()
       compositionGateRef.current.cancel()
       compositionEndPendingRef.current = 0
       editorRef.current = null
@@ -461,22 +447,16 @@ export function DocumentPreambleArea({
   useEffect(() => {
     const editor = editorRef.current
     const model = modelRef.current
-    const id = trackedRangeDecorationRef.current
-    if (!editor || !model || !id) return
-    const current = model.getDecorationRange(id)
-    const currentEnd = current ? model.getOffsetAt(current.getEndPosition()) : -1
-    if (currentEnd === range.end.offset) return
-    trackedRangeDecorationRef.current = model.deltaDecorations(
-      [id],
-      [createTrackedPreambleDecoration(model, range.end.offset)]
-    )[0]
+    if (!editor || !model || model.isDisposed() || model.getValue() !== value) return
+    if (inputModel.readEnd() === range.end.offset) return
+    inputModel.setEnd(range.end.offset)
     applyProjectionRef.current?.()
   }, [range.end.offset])
 
   useEffect(() => {
     const editor = editorRef.current
     const model = modelRef.current
-    if (!editor || !model || !active || !sourceSelection) return
+    if (!editor || !model || !active || !sourceSelection || model.getValue() !== value) return
     const viewportEnd = documentPreambleViewportEndOffset(
       model.getValue(),
       range.end.offset
@@ -540,33 +520,6 @@ export function DocumentPreambleArea({
         ref={containerRef}
       />
     </section>
-  )
-}
-
-function createTrackedPreambleDecoration(
-  model: monaco.editor.ITextModel,
-  endOffset: number
-): monaco.editor.IModelDeltaDecoration {
-  return {
-    range: createMonacoRange(model, 0, endOffset),
-    options: {
-      stickiness: monaco.editor.TrackedRangeStickiness.AlwaysGrowsWhenTypingAtEdges
-    }
-  }
-}
-
-function createMonacoRange(
-  model: monaco.editor.ITextModel,
-  start: number,
-  end: number
-): monaco.Range {
-  const startPosition = model.getPositionAt(start)
-  const endPosition = model.getPositionAt(end)
-  return new monaco.Range(
-    startPosition.lineNumber,
-    startPosition.column,
-    endPosition.lineNumber,
-    endPosition.column
   )
 }
 

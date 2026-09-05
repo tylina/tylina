@@ -22,7 +22,7 @@ export function ConnectedDocumentPreambleArea({
   const range = controller.range
   const value = controller.draftSource
   const sessionId = controller.sessionId
-  if (!controller.visible || !range || value === null || sessionId === null ||
+  if (!controller.visible || !range || value === null || sessionId === null || !controller.inputModel ||
       !state.workspace.files[range.filePath]) return null
 
   const sourceSelection = createSourceSelectionForRange({
@@ -35,6 +35,7 @@ export function ConnectedDocumentPreambleArea({
 
   return (
     <DocumentPreambleArea
+      inputModel={controller.inputModel}
       value={value}
       sessionId={sessionId}
       languageContext={languageContext}

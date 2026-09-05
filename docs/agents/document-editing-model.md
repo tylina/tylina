@@ -1234,6 +1234,11 @@ workspace history 始终不变；普通输入、IME、paste、source command、f
 只修改 local model，并使用 local undo/redo。React 只同步规范化 selection bounds；同一 bounds
 不得重新调用 `setSelection`，因此向左或向上拖选仍由 Monaco 保留真实 anchor/head 方向。
 
+Preamble 会话在 DOM 挂载前就创建并持有 local Monaco model；
+Document 导航切换 owner 后，已接受的排队文本与 IME commit 必须转交这个 model，
+不能继续调用拒绝 Preamble 编辑的 canonical Document command。
+挂载编辑面复用同一个 model 与 local undo history，关闭会话时释放 model。
+
 每个 content change 生成带 session/draft identity 的完整 compile-only workspace；compile 可以
 coalesce，但不能阻塞、吞掉或重排本地输入。中文 IME preedit 保留在 Monaco，composition end 才
 发布一次 draft。当前 draft 成功编译后成为该会话的 `lastSuccessful`；失败时继续显示最近成功
