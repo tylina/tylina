@@ -2,7 +2,7 @@ import { useEffect, useReducer, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { IconSearch, IconSettings, IconLayoutSidebar, IconColumns2, IconFilePlus,
   IconFolderOpen, IconDownload, IconDeviceFloppy, IconCopy, IconTypography, IconChartBar,
-  IconMath, IconTable, IconSchema, IconPlus, IconFileSettings, IconPackage, IconPresentation } from '@tabler/icons-react'
+  IconMath, IconTable, IconSchema, IconPlus, IconFileSettings, IconPackage, IconPresentation, IconHistory } from '@tabler/icons-react'
 import { translateBrowser as t, type createBrowserHost } from '@tylina/browser-host'
 import { createWorkspacePathBasename } from '@tylina/editor-host/workspace-path'
 import { Menu, type MenuItem } from './menu'
@@ -35,7 +35,8 @@ function Toolbar({ browser, onError }: Props) {
       action(t('importFolder'), () => menus.commands.openWorkspaceItem.emit('workspace'))],
     [action(t('save'), () => { void lifecycle.save().catch(onError) }, <IconDeviceFloppy {...icon} />, `${mod}S`),
       ...(host.workspaceNavigation === false ? [] : [action(t('saveCopy'), () => menus.commands.saveWorkspaceAs.emit(), <IconCopy {...icon} />, `⇧${mod}S`)]),
-      action(t('downloadZip'), () => { void browser.downloadWorkspace().catch(onError) }, <IconDownload {...icon} />)]
+      action(t('downloadZip'), () => { void browser.downloadWorkspace().catch(onError) }, <IconDownload {...icon} />)],
+    [{ ...action(t('history'), browser.history.show, <IconHistory {...icon} />), disabled: !fileState.canShowHistory }]
   ]
   const insert = [
     [action(t('quickInsert'), () => tools.commands.quickInsert.emit(), <IconPlus {...icon} />),
@@ -63,8 +64,8 @@ function Toolbar({ browser, onError }: Props) {
     library.recentTemplates.filter((item) => !library.favoriteTemplateSpecs.includes(item.spec))
       .map((item) => action(item.name, () => browser.templates.show({ spec: item.spec })))
   ]
-  const toolButton = (label: string, child: ReactNode, callback: () => void, pressed?: boolean) =>
-    <button type="button" className="web-icon-button" aria-label={label} title={label} disabled={!ready}
+  const toolButton = (label: string, child: ReactNode, callback: () => void, pressed?: boolean, secondary = false) =>
+    <button type="button" className={`web-icon-button${secondary ? ' web-secondary-control' : ''}`} aria-label={label} title={label} disabled={!ready}
       aria-pressed={pressed} onClick={callback}>{child}</button>
   return <>
     <div className="web-navigation">
@@ -79,6 +80,9 @@ function Toolbar({ browser, onError }: Props) {
     <div className="web-view-controls">
       {toolButton(t('sidebar'), <IconLayoutSidebar {...icon} />, () => menus.commands.setSidebarVisible.emit(!displayState.sidebarVisible), displayState.sidebarVisible)}
       {toolButton(t('split'), <IconColumns2 {...icon} />, () => menus.commands.setSplitView.emit(!displayState.splitView), displayState.splitView)}
+      {toolButton(t('slides'), <IconPresentation {...icon} />, () => menus.commands.setSlidesMode.emit(!displayState.slidesMode), displayState.slidesMode, true)}
+      <button type="button" className="web-icon-button web-secondary-control" aria-label={t('history')} title={t('history')}
+        disabled={!fileState.canShowHistory} onClick={() => browser.history.show()}><IconHistory {...icon} /></button>
       {toolButton(t('settings'), <IconSettings {...icon} />, () => { void host.editorSettings?.showSettings() })}
     </div>
   </>

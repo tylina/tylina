@@ -58,6 +58,7 @@ export interface WorkspaceHistoryVersion {
 }
 
 export interface WorkspaceHistoryApi {
+  storage?: 'browser' | 'session'
   record(request: WorkspaceHistoryRecordRequest): Promise<WorkspaceHistoryEntry | null>
   list(rootPath: string): Promise<WorkspaceHistoryEntry[]>
   read(request: WorkspaceHistoryReadRequest): Promise<WorkspaceHistoryVersion | null>

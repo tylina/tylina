@@ -1383,6 +1383,12 @@ Undo history 记录 source/resource action，而不是 SVG、DOM、preview 或�
 
 持久化 Version History 与上述即时 Undo 是两个层次，不能互相替代:
 
+Web 的独立应用把历史索引与去重文本对象放在独立 IndexedDB 中，遵守相同的限额与源码校验。
+索引与对象写入、保留策略和垃圾回收属于同一个事务；并发标签页通过索引 revision 重试。
+读取对象时在同一个只读事务校验索引 revision，避免另一标签页清理版本后读取过期对象。
+宿主提供存储回调的 embedding 在当前实例内保留历史，界面明确说明关闭后不保留。
+历史数据不是 canonical workspace；清理历史不能删除用户文档或资源。
+
 - renderer 只把当前已 materialize 的 canonical text workspace 交给 main；binary resource、未打开文本、文件树目录与 Base64 不进入 Version History。
   main 对排序后的 file path 与正文计算内容 hash，并把短时间内连续 revision 合并为一个可阅读版本；
   Main、active file、SVG、compile result、selection、caret、Lens draft、IME preedit 与 Monaco view state 都不产生版本。
@@ -1415,6 +1421,8 @@ Undo history 记录 source/resource action，而不是 SVG、DOM、preview 或�
   两版渲染相同，或者没有 provider-confirmed visible boxes 时只允许 Source Diff；
   新增或删除文件把缺少的一侧建模为 absent，不能编译另一个 main 作为替代；
 - Source Diff 始终从两个已校验 snapshot 的 exact text 生成并可切换。恢复版本时，
+  必须先成功记录当前 canonical snapshot 的稳定检查点，避免自动合并覆盖将被替换的版本。
+  等待检查点期间关闭弹窗、切换工作区或发生新的编辑，都不能让旧恢复计划落地。
   renderer 生成一个带当前 revision/file version 的 Monaco atomic workspace edit；
   正文替换与 canonical text file 的创建、删除共用一个不可拆分的 history element。
   被移出当前 file set 的 model 只由该 element 暂时保留；

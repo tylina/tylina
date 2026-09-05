@@ -7,6 +7,7 @@ const messages = {
   fonts: ['Fonts', '字体'], insert: ['Insert', '插入'], statistics: ['Statistics', '统计'],
   fileMenu: ['File', '文件'], toolsMenu: ['Tools', '工具'], mainMenu: ['Main menu', '主菜单'],
   templates: ['Templates', '模板'], browseTemplates: ['Browse templates…', '浏览模板…'],
+  history: ['Version History', '版本历史'],
   quickInsert: ['Quick Insert…', '快捷插入…'], math: ['Math…', '公式…'], table: ['Table…', '表格…'],
   mermaid: ['Diagram…', '图表…'], theorem: ['Theorem…', '定理…'], reuse: ['Reuse from document…', '复用本文内容…'],
   documentSetup: ['Document setup…', '文档设置…'], packages: ['Packages…', '包…'], slides: ['Slides', '幻灯片'],

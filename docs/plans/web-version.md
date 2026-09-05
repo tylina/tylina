@@ -50,6 +50,10 @@ remain server-owned, and the editor uses portable workspace identities.
 - [ ] Complete browser workspace recovery, resource management, history and templates.
   Fault-injected write failures preserve current source for ZIP recovery.
   Verify initial storage denial and history persistence/recovery.
+- [x] Share Version History, actual compiled Visual Diff and atomic restore with Desktop.
+  Browser versions use a bounded, deduplicated IndexedDB store; callback embeddings keep
+  instance-local history. Verify concurrent writes/pruning, aborted transactions, reload,
+  restore checkpoints, Undo, narrow layouts and focus in Chromium and Electron.
 - [x] Share the template library and full-directory initialization with Desktop.
   Verify bundled Slides and scenarios, exact-version Universe archives, real WASM compilation,
   favorites, downloads, narrow/dark layouts, cancellation, invalid archives and focus restoration.

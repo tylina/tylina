@@ -17,6 +17,14 @@ import type {
 import { EditorSourceRuntime } from '../../../../../packages/editor/src/editor/source-repository/editor-source-runtime'
 import { WorkspaceHistoryRuntime } from '../../../../../packages/editor/src/history/runtime'
 
+// Match the real Chromium checks. Happy DOM does not consume the promised Blob
+// used by Monaco's Safari clipboard workaround when it simulates a click.
+vi.hoisted(() => {
+  Object.defineProperty(navigator, 'userAgent', {
+    configurable: true, value: 'Mozilla/5.0 AppleWebKit/537.36 Chrome/149.0.0.0 Safari/537.36'
+  })
+});
+
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true
 
@@ -174,7 +182,7 @@ describe('Workspace History runtime', () => {
     )?.textContent).toBe('main.typ')
   })
 
-  test('records canonical source, opens from the menu event, and restores through Monaco', async () => {
+  test.each(['apply', 'cancel'] as const)('records canonical source and checkpoints before restore: %s', async (action) => {
     const workspace = createWorkspaceState({
       rootPath: '/workspace',
       mainFilePath: '/workspace/main.typ',
@@ -251,7 +259,20 @@ describe('Workspace History runtime', () => {
     )
     expect(restoreButton).toBeDefined()
 
+    let completeCheckpoint!: (entry: WorkspaceHistoryEntry) => void
+    vi.mocked(api.record).mockImplementationOnce(() => new Promise((resolve) => { completeCheckpoint = resolve }))
     act(() => restoreButton?.click())
+    expect(api.record).toHaveBeenLastCalledWith(expect.objectContaining({
+      mode: 'checkpoint', files: { '/workspace/main.typ': '= Current\n' }
+    }))
+    expect(sourceRuntime.repository.getModel(workspace.mainFilePath).getValue()).toBe('= Current\n')
+    if (action === 'cancel') act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
+    await act(async () => { completeCheckpoint({ ...entry, checkpoint: true }); await flushPromises() })
+    if (action === 'cancel') {
+      expect(sourceRuntime.repository.getModel(workspace.mainFilePath).getValue()).toBe('= Current\n')
+      expect(onRestoreApplied).not.toHaveBeenCalled()
+      return
+    }
 
     expect(sourceRuntime.repository.getModel(workspace.mainFilePath).getValue())
       .toBe('= Previous\n')

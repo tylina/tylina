@@ -9,6 +9,8 @@ import { createBrowserMenus } from './menus'
 import { createBrowserSettings } from './settings'
 import { createBrowserTools } from './tools'
 import { createBrowserTemplates } from './templates'
+import { createBrowserHistory } from './history'
+import { createHistoryStorage, createMemoryHistoryStorage } from './history/storage'
 import { createBrowserLifecycle } from './lifecycle'
 import { packWorkspace } from './workspace/archive'
 import { createWorkspacePathBasename } from '@tylina/editor-host/workspace-path'
@@ -44,17 +46,20 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
   const tools = createBrowserTools()
   const surface = options.workspaceSurface ?? createBrowserWorkspaceSurface()
   const templates = createBrowserTemplates({ store, surface, lifecycle, canCreateWorkspace: options.workspaceNavigation !== false })
+  const history = createBrowserHistory(options.database ? createMemoryHistoryStorage() : createHistoryStorage(`${storageName}-history`))
+  history.api.storage = options.database ? 'session' : 'browser'
   const persistence = createBrowserWorkspacePersistence(store, surface, (files) => validateFontFiles(sourceCommands, files))
   const host: EditorHost = {
     workspaceNavigation: options.workspaceNavigation,
     templateGallery: templates.api,
+    workspaceHistory: history.api,
     documentIntelligence: createDocumentIntelligenceHost(compiler, sourceCommands),
     sourceEditorLanguageService: languageService,
     workspacePersistence: options.onError ? reportAsyncErrors(persistence, options.onError) : persistence,
     applicationMenu: menus.api, editorSettings: settings.api, editorTools: tools.api, applicationLifecycle: lifecycle.api
   }
   return {
-    host, menus, tools, templates, lifecycle,
+    host, menus, tools, templates, history, lifecycle,
     async downloadWorkspace() {
       const snapshot = lifecycle.snapshot()
       if (!snapshot) throw new Error('No workspace is open')
@@ -62,7 +67,7 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
       const name = entry?.label ?? createWorkspacePathBasename(snapshot.mainFilePath ?? snapshot.rootPath)
       surface.download(`${name}.zip`, await packWorkspace(snapshot), 'application/zip')
     },
-    dispose() { templates.dispose(); compiler.dispose(); sourceCommands.dispose(); languageService.dispose(); store.dispose(); menus.dispose(); tools.dispose(); settings.dispose(); lifecycle.dispose() }
+    dispose() { history.dispose(); templates.dispose(); compiler.dispose(); sourceCommands.dispose(); languageService.dispose(); store.dispose(); menus.dispose(); tools.dispose(); settings.dispose(); lifecycle.dispose() }
   }
 }
 

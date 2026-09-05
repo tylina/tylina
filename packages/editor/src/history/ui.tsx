@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { JSX } from 'react'
 import IconClock from '@tabler/icons-react/dist/esm/icons/IconClock.mjs'
 import IconCode from '@tabler/icons-react/dist/esm/icons/IconCode.mjs'
@@ -14,12 +14,14 @@ import type {
 } from '@tylina/editor-host/workspace-history'
 import { createWorkspacePathRelative } from '@tylina/editor-host/workspace-path'
 import { useI18n } from '../app/locale'
+import { useDialogFocus } from '../app/use-dialog-focus'
 import { createWorkspaceHistoryDiffLines } from './model'
 import type { WorkspaceHistoryVisualDiffState } from './use-visual-diff'
 import type { WorkspaceHistoryVisualDiffUnavailableReason } from './visual-diff'
 import { WorkspaceHistoryVisualDiffView } from './visual-diff-ui'
 
 export function WorkspaceHistoryModal({
+  storage,
   workspaceRootPath,
   entries,
   version,
@@ -35,6 +37,7 @@ export function WorkspaceHistoryModal({
   onSelectDiffView,
   onRestore
 }: {
+  storage?: 'browser' | 'session'
   workspaceRootPath: string
   entries: WorkspaceHistoryEntry[]
   version: WorkspaceHistoryVersion | null
@@ -53,13 +56,8 @@ export function WorkspaceHistoryModal({
   const { t, locale } = useI18n()
   const [showFullSource, setShowFullSource] = useState(false)
   const [showAllVisualPages, setShowAllVisualPages] = useState(false)
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [onClose])
+  const dialog = useRef<HTMLElement>(null)
+  useDialogFocus(true, dialog, onClose)
   useEffect(() => {
     setShowFullSource(false)
     setShowAllVisualPages(false)
@@ -91,11 +89,13 @@ export function WorkspaceHistoryModal({
         role="dialog"
         aria-modal="true"
         aria-label={t('history.title')}
+        ref={dialog}
         onMouseDown={(event) => event.stopPropagation()}
       >
         <header className="editorToolHeader workspaceHistoryHeader">
           <span><IconClock size={18} stroke={1.7} aria-hidden="true" /></span>
-          <div><h2>{t('history.title')}</h2><p>{workspaceRootPath}</p></div>
+          <div><h2>{t('history.title')}</h2><p>{storage ? t(storage === 'session'
+            ? 'history.sessionStorage' : 'history.browserStorage') : workspaceRootPath}</p></div>
           <button type="button" aria-label={t('common.close')} onClick={onClose}>
             <IconX size={17} stroke={1.8} />
           </button>
@@ -316,5 +316,6 @@ function translateHistoryMessage(
   if (message === 'incompatible') return t('history.incompatible')
   if (message === 'busy') return t('history.busy')
   if (message === 'unavailable') return t('history.unavailable')
+  if (message === 'checkpoint-unavailable') return t('history.checkpointUnavailable')
   return message
 }

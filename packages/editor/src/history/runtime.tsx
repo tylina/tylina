@@ -56,6 +56,8 @@ export function WorkspaceHistoryRuntime({
     typeof createWorkspaceHistoryRecordRequest
   > | null>(null)
   const listGenerationRef = useRef(0)
+  const restoreGenerationRef = useRef(0)
+  useEffect(() => () => { restoreGenerationRef.current += 1 }, [])
   const isOpenRef = useRef(isOpen)
   isOpenRef.current = isOpen
   currentWorkspaceRootRef.current = workspace.rootPath
@@ -115,7 +117,11 @@ export function WorkspaceHistoryRuntime({
     }
     setStage('loading')
     setMessage('')
-    void api.list(rootPath).then((nextEntries) => {
+    void (async () => {
+      const current = latestRecordRequestRef.current
+      if (reset && current?.rootPath === rootPath) await api.record(current)
+      return api.list(rootPath)
+    })().then((nextEntries) => {
       if (
         listGenerationRef.current !== generation ||
         currentWorkspaceRootRef.current !== rootPath
@@ -261,8 +267,9 @@ export function WorkspaceHistoryRuntime({
       setMessage('busy')
       return
     }
+    const snapshot = repository.getSnapshot()
     const plan = createWorkspaceHistoryRestorePlan({
-      snapshot: repository.getSnapshot(),
+      snapshot,
       version
     })
     if (plan.status === 'incompatible') {
@@ -274,19 +281,31 @@ export function WorkspaceHistoryRuntime({
       return
     }
     setStage('restoring')
-    const result = repository.applyWorkspaceTextEdit(plan.command)
-    if (result.status === 'stale' || result.status === 'invalid') {
-      setMessage(result.status === 'invalid' ? result.reason : 'Version became stale')
-      setStage('idle')
-      return
-    }
-    onRestoreApplied()
-    setMessage('restored')
-    setStage('idle')
+    const generation = ++restoreGenerationRef.current
+    const rootPath = workspace.rootPath
+    const current = () => restoreGenerationRef.current === generation &&
+      currentWorkspaceRootRef.current === rootPath && isOpenRef.current
+    void api.record({ rootPath, mainFilePath: snapshot.mainFilePath,
+      sourceRevision: snapshot.revision, mode: 'checkpoint',
+      files: Object.fromEntries([...snapshot.files].map(([path, file]) => [path, file.text.getText()]))
+    }).then((checkpoint) => {
+      if (!current()) return
+      if (!checkpoint) { setMessage('checkpoint-unavailable'); return }
+      const result = repository.applyWorkspaceTextEdit(plan.command)
+      if (result.status === 'stale' || result.status === 'invalid') {
+        setMessage(result.status === 'invalid' ? result.reason : 'Version became stale')
+        return
+      }
+      onRestoreApplied()
+      setMessage('restored')
+    }).catch((error) => {
+      if (current()) setMessage(error instanceof Error ? error.message : String(error))
+    }).finally(() => { if (current()) setStage('idle') })
   }
 
   return (
     <WorkspaceHistoryModal
+      storage={api.storage}
       workspaceRootPath={workspace.rootPath}
       entries={entries}
       version={version}
@@ -298,6 +317,7 @@ export function WorkspaceHistoryRuntime({
       message={message}
       onClose={() => {
         listGenerationRef.current += 1
+        restoreGenerationRef.current += 1
         setIsOpen(false)
       }}
       onSelectEntry={loadVersion}

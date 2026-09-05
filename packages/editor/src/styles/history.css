@@ -464,12 +464,40 @@
 
 @media (max-width: 760px) {
   .workspaceHistoryBody {
-    grid-template-columns: 150px minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
   }
 
-  .workspaceHistoryChanges {
-    grid-template-columns: 135px minmax(0, 1fr);
+  .workspaceHistoryVersions {
+    display: flex;
+    gap: 5px;
+    border-right: 0;
+    border-bottom: 1px solid var(--tylina-border-subtle);
   }
+
+  .workspaceHistoryVersions > button { flex: 0 0 auto; width: auto; white-space: nowrap; }
+
+  .workspaceHistoryVersionToolbar { gap: 8px; flex-wrap: wrap; }
+  .workspaceHistoryVersionToolbar button { white-space: nowrap; }
+
+  .workspaceHistoryChanges > nav {
+    display: flex;
+    gap: 5px;
+    border-right: 0;
+    border-bottom: 1px solid var(--tylina-border-subtle);
+  }
+
+  .workspaceHistoryChanges > nav button { flex: 0 0 auto; width: auto; }
+
+  .workspaceHistoryChanges {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .workspaceHistoryVisualDiff { grid-template-columns: minmax(0, 1fr); }
+  .workspaceHistoryVisualPane { min-width: 0; }
+  .workspaceHistoryVisualDirection { position: static; justify-self: center; transform: rotate(90deg); }
+  .workspaceHistoryViewBar { flex-wrap: wrap; gap: 4px; }
 
   .workspaceHistoryViewReason {
     display: none;

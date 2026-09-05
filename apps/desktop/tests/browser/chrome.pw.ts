@@ -39,7 +39,7 @@ for (const theme of ['light', 'dark'] as const) {
     await page.keyboard.press('ArrowDown')
     await expect(page.getByRole('menuitem', { name: 'New', exact: true })).toBeFocused()
     await page.keyboard.press('End')
-    await expect(page.getByRole('menuitem', { name: 'Download ZIP', exact: true })).toBeFocused()
+    await expect(page.getByRole('menuitem', { name: 'Version History', exact: true })).toBeFocused()
     await page.keyboard.press('Escape')
     await expect(file).toBeFocused()
     await expect(page.getByRole('menu')).toHaveCount(0)

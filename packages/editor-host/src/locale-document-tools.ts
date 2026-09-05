@@ -119,6 +119,9 @@ export const DOCUMENT_TOOLS_EN = {
   'template.creating': 'Creating…',
   'template.openFolder': 'Open with Folder',
   'template.download': 'Download ZIP',
+  'history.browserStorage': 'Versions saved in this browser',
+  'history.checkpointUnavailable': 'The current version could not be saved. The document has been kept unchanged.',
+  'history.sessionStorage': 'Versions kept until this editor is closed',
   'template.select': 'Select a template',
 } as const
 
