@@ -9,7 +9,7 @@ export type AssetChanges = { fonts: boolean; packages: boolean }
 
 /** Each worker owns its compiler state; verified asset bytes share Cache Storage. */
 export async function loadCompilerAssets() {
-  const response = await fetch(manifestUrl, { credentials: 'omit', signal: AbortSignal.timeout(60_000) })
+  const response = await fetch(manifestUrl, { credentials: 'same-origin', signal: AbortSignal.timeout(60_000) })
   if (!response.ok) throw new Error('Could not load the compiler asset manifest')
   const manifest = await response.json() as {
     schemaVersion: number; wasmBytes: number; wasmSha256: string; fontAssets: FontAsset[]

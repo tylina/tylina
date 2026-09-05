@@ -37,7 +37,8 @@ export async function loadAsset(request: AssetRequest): Promise<Uint8Array<Array
   try {
     const response = await fetch(request.url, {
       cache: request.networkFirst ? 'no-cache' : 'default',
-      credentials: 'omit', signal: request.signal
+      // Authenticated app assets keep their session; external registries receive no cookies.
+      credentials: 'same-origin', signal: request.signal
         ? AbortSignal.any([request.signal, AbortSignal.timeout(60_000)]) : AbortSignal.timeout(60_000)
     })
     if (!response.ok) throw new Error(`Could not load ${assetName(request.url)} (HTTP ${response.status})`)

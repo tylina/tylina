@@ -26,6 +26,7 @@ test('a mutable catalog refreshes its cache and retains the latest valid offline
   expect(new TextDecoder().decode(await loadAsset(request))).toBe('[2]')
   expect(new TextDecoder().decode(await loadAsset(request))).toBe('[2]')
   expect(fetch).toHaveBeenCalledTimes(3)
+  expect(fetch).toHaveBeenCalledWith(request.url, expect.objectContaining({ credentials: 'same-origin' }))
 })
 
 test('cancelling a network-first request does not return the cached catalog', async () => {
