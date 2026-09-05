@@ -37,7 +37,7 @@ tylax = { version = "=0.3.6", default-features = false }
 tinymist-world = { path = "../../vendor/tinymist/crates/tinymist-world", features = ["system", "fonts"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-tinymist = { path = "../../vendor/tinymist/crates/tinymist", default-features = false, features = ["web", "no-content-hint"] }
+tinymist = { path = "../../vendor/tinymist/crates/tinymist", default-features = false, features = ["web", "export", "no-content-hint"] }
 wasm-bindgen = "=0.2.126"
 serde-wasm-bindgen = "0.6"
 console_error_panic_hook = "0.1"
