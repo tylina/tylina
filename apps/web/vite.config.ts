@@ -16,6 +16,7 @@ export default defineConfig({
   build: { target: 'es2022', rollupOptions: { preserveEntrySignatures: 'strict', input: {
     web: fileURLToPath(new URL('index.html', import.meta.url)),
     embed: fileURLToPath(new URL('embed.html', import.meta.url)),
+    presenter: fileURLToPath(new URL('presenter.html', import.meta.url)),
     'tylina-embed': fileURLToPath(new URL('../../packages/embed/src/index.ts', import.meta.url))
   }, output: { entryFileNames: (chunk) => chunk.name === 'tylina-embed' ? 'tylina-embed.js' : 'assets/[name]-[hash].js' } } }
 })

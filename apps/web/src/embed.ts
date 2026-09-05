@@ -1,7 +1,7 @@
 import { createBrowserHost } from '@tylina/browser-host'
 import { createCallbackWorkspaceDatabase, readEmbeddedWorkspace, writeEmbeddedWorkspace } from '@tylina/browser-host/embedding'
 import { mountEditorWindow } from '@tylina/editor'
-import { createRpcPeer, type RpcPeer } from '@tylina/embed/rpc'
+import { createRpcPeer, type RpcPeer } from '@tylina/editor-host/message-port-rpc'
 import type { EmbeddedWorkspace, EmbeddingInitialization } from '@tylina/embed/types'
 import type { SourceEditorLanguageServiceServerNotification } from '@tylina/editor-host/source-editor-language-service'
 import { createEmbeddedRemoteRuntime } from './embedded-runtime'

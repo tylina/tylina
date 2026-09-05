@@ -1,6 +1,7 @@
-import { useEffect, useRef, type FormEvent, type JSX } from 'react'
+import { useRef, type FormEvent, type JSX } from 'react'
 
 import type { PresenterKeyboardController } from './keyboard'
+import { useDialogFocus } from '../app/use-dialog-focus'
 
 export function PresenterPageJump({
   keyboard,
@@ -11,13 +12,8 @@ export function PresenterPageJump({
   pageCount: number
   labels: { title: string; go: string }
 }): JSX.Element | null {
-  const inputRef = useRef<HTMLInputElement>(null)
-
-  useEffect(() => {
-    if (keyboard.pageJumpOpen) {
-      window.requestAnimationFrame(() => inputRef.current?.focus())
-    }
-  }, [keyboard.pageJumpOpen])
+  const dialog = useRef<HTMLFormElement>(null)
+  useDialogFocus(keyboard.pageJumpOpen, dialog, keyboard.closePageJump)
 
   if (!keyboard.pageJumpOpen) return null
 
@@ -36,6 +32,11 @@ export function PresenterPageJump({
     >
       <form
         className="presenterPageJump"
+        ref={dialog}
+        role="dialog"
+        aria-modal="true"
+        aria-label={labels.title}
+        tabIndex={-1}
         onSubmit={handleSubmit}
         onPointerDown={(event) => event.stopPropagation()}
       >
@@ -43,7 +44,6 @@ export function PresenterPageJump({
         <div>
           <input
             id="presenter-page-jump-input"
-            ref={inputRef}
             type="number"
             inputMode="numeric"
             min={1}

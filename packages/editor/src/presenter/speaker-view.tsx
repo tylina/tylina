@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type JSX } from 'react'
+import { useEffect, useMemo, useRef, useState, type JSX } from 'react'
 import IconArrowsMaximize from '@tabler/icons-react/dist/esm/icons/IconArrowsMaximize.mjs'
 import IconChevronLeft from '@tabler/icons-react/dist/esm/icons/IconChevronLeft.mjs'
 import IconChevronRight from '@tabler/icons-react/dist/esm/icons/IconChevronRight.mjs'
@@ -10,6 +10,7 @@ import { PresenterPageImage } from './page-image'
 import { usePresenterKeyboard } from './keyboard'
 import { PresenterPageJump } from './page-jump'
 import { useI18n } from '../app/locale'
+import { useDialogFocus } from '../app/use-dialog-focus'
 
 export function PresenterSpeakerView({
   controller
@@ -17,21 +18,20 @@ export function PresenterSpeakerView({
   controller: PresenterController
 }): JSX.Element | null {
   const { t } = useI18n()
+  const dialog = useRef<HTMLDivElement>(null)
+  useDialogFocus(controller.stage !== 'idle', dialog, controller.stage === 'error' ? controller.closeError : controller.stop)
   if (controller.stage === 'idle') return null
-
-  if (controller.stage === 'preparing') {
-    return (
-      <div className="presenterSpeakerOverlay presenterPreparing" role="status">
+  return <div className="presenterSpeakerOverlay" role="dialog" aria-modal="true"
+    aria-label={t('presenter.presentation')} ref={dialog} tabIndex={-1}>
+    {controller.stage === 'preparing' ? (
+      <div className="presenterPreparing" role="status">
         <IconPresentation size={30} stroke={1.5} />
         <strong>{t('presenter.preparing')}</strong>
         <span>{t('presenter.preparingDetail')}</span>
+        <div className="presenterErrorActions"><button type="button" onClick={controller.stop}>{t('common.cancel')}</button></div>
       </div>
-    )
-  }
-
-  if (controller.stage === 'error') {
-    return (
-      <div className="presenterSpeakerOverlay presenterPreparing" role="alert">
+    ) : controller.stage === 'error' ? (
+      <div className="presenterPreparing" role="alert">
         <IconPresentation size={30} stroke={1.5} />
         <strong>{t('presenter.failed')}</strong>
         <span>{controller.error}</span>
@@ -42,15 +42,14 @@ export function PresenterSpeakerView({
           </button>
         </div>
       </div>
-    )
-  }
-
-  if (!controller.deck || !controller.presenterState) return null
-  return <ActiveSpeakerView controller={controller} />
+    ) : controller.deck && controller.presenterState ? <ActiveSpeakerView controller={controller} /> : null}
+  </div>
 }
 
 function ActiveSpeakerView({ controller }: { controller: PresenterController }): JSX.Element {
   const { t } = useI18n()
+  const surface = useRef<HTMLDivElement>(null)
+  useEffect(() => { surface.current?.focus() }, [])
   const { deck, presenterState } = controller
   if (!deck || !presenterState) throw new Error('Active presenter has no deck')
   const currentPage = deck.pages[presenterState.currentPage]
@@ -65,7 +64,7 @@ function ActiveSpeakerView({ controller }: { controller: PresenterController }):
   })
 
   return (
-    <div className="presenterSpeakerOverlay presenterSpeaker" data-testid="presenter-speaker">
+    <div className="presenterSpeaker" data-testid="presenter-speaker" ref={surface} tabIndex={-1}>
       <header className="presenterSpeakerHeader">
         <div>
           <IconPresentation size={20} stroke={1.7} />
@@ -79,10 +78,10 @@ function ActiveSpeakerView({ controller }: { controller: PresenterController }):
             : t('presenter.audienceWindowed')}</span>
         </div>
         <div className="presenterSpeakerActions">
-          <button type="button" title={t('presenter.previous')} onClick={() => controller.command({ kind: 'previous' })}>
+          <button type="button" title={t('presenter.previous')} disabled={presenterState.currentPage === 0} onClick={() => controller.command({ kind: 'previous' })}>
             <IconChevronLeft size={18} stroke={1.8} />
           </button>
-          <button type="button" title={t('presenter.next')} onClick={() => controller.command({ kind: 'next' })}>
+          <button type="button" title={t('presenter.next')} disabled={presenterState.currentPage === presenterState.pageCount - 1} onClick={() => controller.command({ kind: 'next' })}>
             <IconChevronRight size={18} stroke={1.8} />
           </button>
           <button type="button" title={t('presenter.toggleFullscreen')} onClick={() => controller.command({ kind: 'toggle-fullscreen' })}>

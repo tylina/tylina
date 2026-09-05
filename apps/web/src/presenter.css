@@ -1,0 +1,6 @@
+#audience-controls { position: fixed; z-index: 140; top: 16px; right: 16px; display: flex; flex-direction: column; align-items: end; gap: 8px; font: 12px system-ui, sans-serif; }
+#audience-fullscreen { padding: 7px 12px; border: 1px solid #ffffff40; border-radius: 5px; color: #fff; background: #171b21e8; cursor: pointer; }
+#audience-fullscreen:hover { background: #30363d; }
+#audience-fullscreen:focus-visible { outline: 2px solid #9bbef0; outline-offset: 3px; }
+#audience-fullscreen[hidden] { display: none; }
+#audience-error { max-width: 320px; }

@@ -21,6 +21,12 @@ remain server-owned, and the editor uses portable workspace identities.
   Browser fonts, package bytes, and workspace bytes are explicit inputs; no host filesystem.
 - The TypeScript provider owns protocol validation and UTF-8/UTF-16 conversion independently
   of transport. Electron owns processes; Web owns Worker lifecycle and request correlation.
+- Workspace URLs identify local browser drafts, selected local workspaces, or remote origins
+  separately from their editable source snapshot. Main file, active file, view mode and page
+  are explicit navigation state; opening a link never silently overwrites local edits.
+- Git providers own remote refs, authentication and synchronization. Browser Git writes use
+  the remote service directly where supported; Electron can also operate on a local checkout.
+  Credentials remain outside workspace files, history, exported archives and shared URLs.
 - Shared editor UI consumes typed host capabilities. Browser persistence, pickers, downloads,
   clipboard, menus, and presentation windows belong to the Web host.
 - Canonical edits remain synchronous while Worker compilation coalesces revisions. Source
@@ -63,6 +69,9 @@ remain server-owned, and the editor uses portable workspace identities.
   Real browser checks cover first completion, shared/imported fonts, Unicode resource URIs,
   transitive packages, byte-resource invalidation, and workspace switches.
 - [ ] Complete exports and the remaining language-backed product tools and recovery workflows.
+- [x] Share Presenter mode with an isolated audience window and immutable compiled deck.
+  Verify real PDFPC notes, synchronized physical pages, fullscreen, keyboard and nested-dialog
+  focus, narrow layouts, popup denial, connection timeout, cancellation and native regression.
 - [ ] Match the desktop product menus and contextual controls, including template browsing,
   bundled Slides, template insertion, history, presentation and help. Keep the compact toolbar
   and preserve caret, selection, keyboard access and focus restoration across menu actions.
@@ -75,6 +84,15 @@ remain server-owned, and the editor uses portable workspace identities.
   cache invalidation, offline reuse, and actionable download failures.
 - [ ] Run the relevant native Rust/provider/UI suites and Electron interaction checks to
   confirm the second host preserves desktop behavior. Document run/build/deploy instructions.
+- [ ] Implement local-workspace and remote-repository URLs with explicit main-file selection,
+  Slides/page parameters, reload, browser back/forward and share controls. Resolve branch names
+  independently from file paths; support anonymous GitHub opening and compatible Git providers.
+- [ ] Add Git status, changes, branch selection, commit, pull and push through a shared host
+  contract. Preserve local edits on conflicts and remote ref races; verify authenticated Web
+  synchronization without a Tylina server and Electron workflows with actual local repositories.
+- [ ] Integrate the application build into `local/tylina.github.io`, preserving the public
+  website and existing download/docs routes. Verify asset base paths, nested links, direct
+  reloads, presenter/embedding entries, cache upgrades and the GitHub Pages deployment artifact.
 - [ ] Implement browser AI through explicit host capabilities, with canonical source edits,
   user-visible tool activity, cancellation, and recoverable failures. Keep credentials and
   AI sessions outside document source and compiler state; verify the real inference path.
@@ -82,11 +100,17 @@ remain server-owned, and the editor uses portable workspace identities.
   Reuse the editor embedding and runtime protocols; verify loading, editing, saves, AI
   integration, session isolation, and disposal in the actual harness.
 
+Complete required product flows before the optimization pass. Then benchmark cold/warm Web
+startup, package/font loading, Worker compilation, large-document editing and navigation.
+Use browser traces and repeatable p50/p95 measurements to investigate long tasks, blocked
+input, worker failures and recovery; use the matching Electron suites for shared changes.
+
 ## Reference evidence
 
-`vendor/tinymist` is pinned at `dff3f698bcb5d0f985233442194c025c1c008921`,
+`vendor/tinymist` is pinned at `213973e4`,
 including upstream main `766f1ec0`, the existing Tylina cursor/image fixes, and the
-Web registry, resource publication, virtual URI, and VFS revision fixes. `local/tinymist` is only the research checkout.
+Web registry, resource publication, virtual URI, VFS revision and memory export fixes.
+`local/tinymist` is only the research checkout.
 `local/tinymist-wasm` is at `58267d488970b72fb2bfaaac8f34573a2f3549a8`; its web
 bridge demonstrates a passive language-server driver, queued events, and JS transport.
 `local/tyraria` demonstrates Worker/VFS/registry coordination and currently eagerly loads

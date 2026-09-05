@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createRpcPeer } from '../../../../../packages/embed/src/rpc'
+import { createRpcPeer } from '../../../../../packages/editor-host/src/message-port-rpc'
 
 describe('embedding MessagePort ownership', () => {
   it('correlates concurrent requests in both directions and reports host failures', async () => {

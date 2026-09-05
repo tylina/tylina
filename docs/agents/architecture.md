@@ -670,6 +670,14 @@ Tinymist 当前分页响应使用 Rust 字段 `total_pages`，边界层规范化
 Markdown preview 由固定版本 CommonMark parser 生成同样受限的 HTML document。TeX 没有受控 engine 时不生成伪 preview。
 以上 view 都不修改导出 source，也不获得文件系统或 Electron bridge。
 
+WASM 的 `web,export` 构建在独立 Worker 中复用相同导出计算，
+不创建原生线程、不展开磁盘输出路径；内存结果的可选 path 在产品边界规范为 null。
+`write:true` 明确拒绝，失败不修改已发布的 source 与 resources。
+Web Presenter 先在启动手势内保留窗口，再等待不可变 workspace 的 SVG pages 与真实 PDFPC query。
+观众入口以同源窗口、随机 nonce 与转移的 MessagePort 完成握手；
+后续只暴露 deck、翻页、全屏与关闭 API，不能访问编辑器的 workspace 或 LSP。
+任一窗口关闭、启动取消、连接超时与 embedding 销毁都释放本次会话及其监听器。
+
 ## 编译与输入调度
 
 输入状态必须先同步更新，再异步编译。正确流程是:

@@ -1,0 +1,100 @@
+import { expect, test, type Page } from '@playwright/test'
+import { savedMain, webMenuAction } from './helpers'
+
+const source = `#set page(width: 240mm, height: 135mm, margin: 20mm)
+#set text(size: 28pt)
+#metadata((pages: ((idx: 0, note: "Introduce the first idea."), (idx: 1, note: "Discuss the second idea.")))) <pdfpc-file>
+= First idea
+An immutable presentation.
+#pagebreak()
+= Second idea
+The final page.`
+
+async function openDeck(page: Page) {
+  await page.addInitScript(() => localStorage.setItem('tylina.locale', 'en'))
+  await page.goto('/')
+  await page.getByTestId('document-input-bridge').waitFor()
+  const chooser = page.waitForEvent('filechooser')
+  await webMenuAction(page, 'File', 'Open…')
+  await (await chooser).setFiles({ name: 'Presentation.typ', mimeType: 'text/plain', buffer: Buffer.from(source) })
+  await expect.poll(() => savedMain(page)).toBe(source)
+  await expect(page.locator('.typst-doc').first()).toBeVisible()
+}
+
+test('real presenter shares physical pages and notes across two windows with fullscreen, focus and clean shutdown', async ({ page }) => {
+  await openDeck(page)
+  const popup = page.waitForEvent('popup')
+  await webMenuAction(page, 'Tools', 'Presenter mode')
+  const audience = await popup
+  const speaker = page.getByTestId('presenter-speaker')
+  await expect(speaker).toBeVisible({ timeout: 60_000 })
+  await expect(audience.getByAltText('Slide 1')).toBeVisible()
+  expect(await audience.evaluate(() => window.opener === null && !('tylina' in window))).toBe(true)
+  await expect(speaker.locator('.presenterNotes')).toContainText('Introduce the first idea.')
+  await page.bringToFront()
+  await expect.poll(() => speaker.evaluate((element) => element.closest('[role="dialog"]')?.contains(document.activeElement))).toBe(true)
+  await page.keyboard.press('g')
+  await expect(page.getByRole('spinbutton', { name: 'Go to slide' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('spinbutton', { name: 'Go to slide' })).toBeHidden()
+  await expect(speaker).toBeVisible()
+  await page.keyboard.press('End')
+  await expect(audience.getByAltText('Slide 2')).toBeVisible()
+  await expect(speaker.locator('.presenterNotes')).toContainText('Discuss the second idea.')
+  await audience.bringToFront()
+  await audience.keyboard.press('g')
+  await audience.getByRole('spinbutton', { name: 'Go to slide' }).fill('1')
+  await audience.getByRole('button', { name: 'Go', exact: true }).click()
+  await expect(speaker.locator('.presenterSpeakerStatus')).toContainText('1 / 2')
+  await audience.getByRole('button', { name: 'Enter full screen' }).click()
+  await expect.poll(() => audience.evaluate(() => Boolean(document.fullscreenElement))).toBe(true)
+  await expect(speaker.locator('.presenterSpeakerStatus')).toContainText('Audience fullscreen')
+  await audience.keyboard.press('f')
+  await expect.poll(() => audience.evaluate(() => Boolean(document.fullscreenElement))).toBe(false)
+  expect(await savedMain(page)).toBe(source)
+  await page.bringToFront()
+  await page.screenshot({ path: '../../.benchmarks/web-presenter-speaker.png' })
+  await audience.screenshot({ path: '../../.benchmarks/web-presenter-audience.png' })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect.poll(() => speaker.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
+  await expect(speaker.locator('.presenterNotes')).toBeInViewport()
+  await page.screenshot({ path: '../../.benchmarks/web-presenter-narrow.png' })
+  await page.keyboard.press('Escape')
+  await expect(speaker).toBeHidden()
+  await expect.poll(() => audience.isClosed()).toBe(true)
+  await expect(page.getByRole('button', { name: 'Tools', exact: true })).toBeFocused()
+  expect(await savedMain(page)).toBe(source)
+})
+
+test('a blocked popup reports a retry and closing an audience returns to the editor', async ({ page }) => {
+  await openDeck(page)
+  await page.evaluate(() => {
+    const original = window.open
+    window.open = () => { window.open = original; return null }
+  })
+  await page.keyboard.press('F5')
+  await expect(page.getByRole('alert')).toContainText('Allow pop-up windows for Tylina')
+  const popup = page.waitForEvent('popup')
+  await page.getByRole('button', { name: 'Try again' }).click()
+  const audience = await popup
+  await expect(page.getByTestId('presenter-speaker')).toBeVisible({ timeout: 60_000 })
+  await audience.close()
+  await expect(page.getByRole('dialog', { name: 'Presentation', exact: true })).toBeHidden()
+  expect(await savedMain(page)).toBe(source)
+})
+
+test('an audience that cannot load reports a bounded error and remains retryable', async ({ page }) => {
+  await openDeck(page)
+  await page.clock.install()
+  await page.route('**/presenter.html', (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Unresponsive audience</title>' }))
+  const popup = page.waitForEvent('popup')
+  await webMenuAction(page, 'Tools', 'Presenter mode')
+  const audience = await popup
+  await expect(page.getByRole('status').filter({ hasText: 'Preparing presentation' })).toBeVisible()
+  await page.clock.fastForward(46_000)
+  await expect(page.getByRole('alert')).toContainText('audience window')
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeEnabled()
+  await expect.poll(() => audience.isClosed()).toBe(true)
+  await page.keyboard.press('Escape')
+  expect(await savedMain(page)).toBe(source)
+})

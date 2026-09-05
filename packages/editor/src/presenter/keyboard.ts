@@ -39,9 +39,12 @@ export function usePresenterKeyboard({
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent): void => {
+      if (event.defaultPrevented || pageJumpOpen) return
+      const target = event.target instanceof Element ? event.target : null
+      if (target?.closest('input, textarea, select, [contenteditable="true"]')) return
+      if ((event.key === 'Enter' || event.key === ' ') && target?.closest('button, a[href]')) return
       const action = mapPresenterKeyboardShortcut(event)
       if (!action) return
-      if (pageJumpOpen && action !== 'exit-presenter') return
       event.preventDefault()
       event.stopPropagation()
       if (action === 'exit-presenter') {

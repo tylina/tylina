@@ -851,8 +851,15 @@ Tinymist 当前不能把 Bundle 导出到内存，因此 Tylina 不伪造 Bundle
 演示者模式是当前 canonical workspace 的只读放映层，不是 Document/Source/Split 之外的新编辑模式。它从一次不可变的内存 workspace snapshot 编译全部真实 SVG pages；
 放映开始后的 source 修改只进入下一次演示，不能让正在播放的 deck 混用不同 revision。
 
-“显示 → 演示者模式”或 `F5` 启动。独立 audience window 优先进入另一块显示器并默认全屏，原编辑器窗口保持挂载并由全屏 speaker overlay 显示当前页、下一页、演讲者备注、计时器和页码。
-Audience 获得焦点时，普通应用菜单命令仍发给 editor owner，不能误发到只暴露 presenter IPC 的窄 preload。
+“显示 → 演示者模式”或 `F5` 启动。
+Electron 的独立 audience window 优先进入另一块显示器并默认全屏；
+Web 在启动手势内先打开观众窗口，真实编译完成后再传入整份 deck。
+浏览器需要用户激活时，观众窗口提供全屏按钮与 `F` 快捷键；
+弹窗被阻止或观众页加载超时显示可重试错误，准备期间可以取消。
+原编辑器保持挂载，speaker overlay 显示当前页、下一页、备注、计时器和页码；
+窄屏将下一页与备注移到当前页下方，不产生横向溢出。
+Audience 获得焦点时，普通应用菜单命令仍发给 editor owner，
+不能误发到只暴露 presenter IPC 的窄 preload。
 
 任意产生至少一个真实 physical page 的 paged document 都可以进入演示者模式；
 不按页面横竖比筛选，audience 与 speaker preview 按每页真实宽高比完整适配。
@@ -860,6 +867,9 @@ Audience 获得焦点时，普通应用菜单命令仍发给 editor owner，不�
 放映页严格对应编译得到的 physical page index。
 `←/↑/PageUp` 返回，`→/↓/PageDown/Space/Enter` 前进，`Home/End` 到首尾，`G` 输入一基页码跳转，`F` 切换 audience 全屏，`Esc` 从任一窗口结束整场演示。
 关闭 editor 或 audience 也结束同一个 session；页面导航不修改 source、selection、history 或 compile queue。
+准备完成后焦点留在 speaker overlay，结束后返回启动入口。
+跳页对话框独立管理 Tab、Enter 和 Escape；关闭跳页框先返回放映，
+按钮自己的 Enter 与 Space 不被翻页快捷键抢占。
 
 演讲者备注通过真实 Tinymist `tinymist.exportQuery` 查询 `<pdfpc-file>`，按 PDFPC `pages[].idx` 映射到零基 physical page；
 缺少或无法解析 notes 时仍可放映，但不从 source、SVG 文本或页面顺序猜测备注。

@@ -1,6 +1,6 @@
 import { createTinymistClient } from '@tylina/document-intelligence/protocol'
 import type { SourceEditorLanguageServiceServerNotification } from '@tylina/editor-host/source-editor-language-service'
-import type { RpcPeer } from '@tylina/embed/rpc'
+import type { RpcPeer } from '@tylina/editor-host/message-port-rpc'
 import type { RuntimeRequest } from '@tylina/embed/types'
 
 export function createEmbeddedRemoteRuntime(peer: RpcPeer) {

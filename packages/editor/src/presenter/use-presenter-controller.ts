@@ -62,10 +62,13 @@ export function usePresenterController({
     error: null
   })
   const requestRef = useRef(0)
+  const preparingRef = useRef(false)
+  const preparationRef = useRef<{ cancel(): void } | null>(null)
   const presenterStateRef = useRef<PresenterState | null>(null)
   presenterStateRef.current = controllerState.presenterState
 
   const start = useCallback(async (initialPage = 0): Promise<void> => {
+    if (preparingRef.current || presenterStateRef.current) return
     const requestId = ++requestRef.current
     if (!api || !documentIntelligence || !languageServiceSession) {
       setControllerState({
@@ -95,7 +98,11 @@ export function usePresenterController({
     setControllerState({
       stage: 'preparing', deck: null, presenterState: null, error: null
     })
+    preparingRef.current = true
+    let preparation: { cancel(): void } | undefined
     try {
+      preparation = api.prepare?.()
+      preparationRef.current = preparation ?? null
       const pagesPromise = documentIntelligence.compileToSvgPages({ workspace })
       const notesPromise = loadPresenterNotes({
         exportApi,
@@ -142,6 +149,10 @@ export function usePresenterController({
         stage: 'error', deck: null, presenterState: null,
         error: error instanceof Error ? error.message : 'Presenter could not start.'
       })
+    } finally {
+      if (requestRef.current === requestId) preparingRef.current = false
+      if (preparationRef.current === preparation) preparationRef.current = null
+      preparation?.cancel()
     }
   }, [
     api,
@@ -156,12 +167,25 @@ export function usePresenterController({
 
   useEffect(() => api?.onShow(() => void start()), [api, start])
 
+  useEffect(() => api?.onError?.((error) => {
+    requestRef.current += 1
+    preparingRef.current = false
+    setControllerState({ stage: 'error', deck: null, presenterState: null, error })
+    preparationRef.current?.cancel()
+    preparationRef.current = null
+    const session = presenterStateRef.current
+    presenterStateRef.current = null
+    if (session) void api.stop(session.sessionId)
+  }), [api])
+
   useEffect(() => {
     if (!api) return
     return api.onState((presenterState) => {
       if (!presenterState) {
+        requestRef.current += 1
+        preparingRef.current = false
         presenterStateRef.current = null
-        setControllerState((current) => current.stage === 'active'
+        setControllerState((current) => current.stage === 'active' || current.stage === 'preparing'
           ? { stage: 'idle', deck: null, presenterState: null, error: null }
           : current)
         return
@@ -171,6 +195,14 @@ export function usePresenterController({
         ? { ...current, stage: 'active', presenterState }
         : current)
     })
+  }, [api])
+
+  useEffect(() => () => {
+    requestRef.current += 1
+    preparingRef.current = false
+    preparationRef.current?.cancel()
+    const session = presenterStateRef.current
+    if (session) void api?.stop(session.sessionId)
   }, [api])
 
   return {
@@ -188,6 +220,9 @@ export function usePresenterController({
     stop() {
       const presenterState = presenterStateRef.current
       requestRef.current += 1
+      preparingRef.current = false
+      preparationRef.current?.cancel()
+      preparationRef.current = null
       if (api && presenterState) void api.stop(presenterState.sessionId)
       setControllerState({ stage: 'idle', deck: null, presenterState: null, error: null })
     }

@@ -1,4 +1,4 @@
-import { createRpcPeer, type RpcPeer } from './rpc'
+import { createRpcPeer, type RpcPeer } from '@tylina/editor-host/message-port-rpc'
 import type { EmbeddedWorkspace, EmbeddingInitialization, EmbeddingOptions, RuntimeRequest, TylinaEditor } from './types'
 export type { EmbeddedWorkspace, EmbeddedRuntime, EmbeddingOptions, RuntimeRequest, TylinaEditor } from './types'
 

@@ -52,11 +52,14 @@ export interface PresenterCommandRequest {
 }
 
 export interface PresenterApi {
+  /** Reserve browser popup access during the initiating user gesture. */
+  prepare?(): { cancel(): void }
   start(deck: PresenterDeck): Promise<PresenterState>
   command(request: PresenterCommandRequest): Promise<PresenterState | null>
   stop(sessionId: string): Promise<void>
   onShow(handler: () => void): () => void
   onState(handler: (state: PresenterState | null) => void): () => void
+  onError?(handler: (message: string) => void): () => void
 }
 
 export interface PresenterAudienceApi {

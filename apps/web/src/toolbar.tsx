@@ -53,7 +53,8 @@ function Toolbar({ browser, onError }: Props) {
     [action(t('documentSetup'), () => tools.commands.documentSetup.emit(), <IconFileSettings {...icon} />),
       action(t('packages'), () => tools.commands.packagePrefix.emit(), <IconPackage {...icon} />),
       { ...action(t('slides'), () => menus.commands.setSlidesMode.emit(!displayState.slidesMode), <IconPresentation {...icon} />),
-        checked: displayState.slidesMode }],
+        checked: displayState.slidesMode },
+      action(t('presenter'), browser.presenter.show, <IconPresentation {...icon} />, 'F5')],
     [action(t('find'), () => menus.commands.find.emit(), <IconSearch {...icon} />, `${mod}F`),
       { ...action(t('settings'), () => { void host.editorSettings?.showSettings() }, <IconSettings {...icon} />, `${mod},`), disabled: false }]
   ]
@@ -92,6 +93,9 @@ export function mountToolbar(element: HTMLElement, browser: Browser, onError: Pr
   const root = createRoot(element)
   root.render(<Toolbar browser={browser} onError={onError} />)
   const shortcut = (event: KeyboardEvent) => {
+    if (event.key === 'F5' && !event.isComposing && !event.metaKey && !event.ctrlKey && !event.altKey) {
+      event.preventDefault(); if (browser.lifecycle.isReady()) browser.presenter.show(); return
+    }
     if (!(event.metaKey || event.ctrlKey) || event.altKey || event.isComposing) return
     const key = event.key.toLowerCase()
     if (key === 's') { event.preventDefault(); if (event.shiftKey && browser.host.workspaceNavigation !== false) browser.menus.commands.saveWorkspaceAs.emit(); else void browser.lifecycle.save().catch(onError) }
