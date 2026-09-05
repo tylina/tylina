@@ -6,6 +6,7 @@ import { conflictingPaths } from './workspace/model'
 import { createEvent } from './events'
 
 export function createBrowserLifecycle(onError: (error: Error) => void) {
+  let readWorkspace: (() => PersistedWorkspaceRecord | null) | null = null
   let canChangeWorkspace: (() => boolean) | null = null
   let openWorkspace: ((request: WorkspaceOpenRequest) => Promise<boolean>) | null = null
   let cancelWorkspaceOpen: (() => void) | null = null
@@ -20,9 +21,13 @@ export function createBrowserLifecycle(onError: (error: Error) => void) {
   const pendingOpens = new Set<() => void>()
   const change = createEvent()
   const workspaceChange = createEvent<PersistedWorkspaceRecord>()
-  const pending = () => current !== null && (!saved.has(current.rootPath) ||
-    conflictingPaths(current, saved.get(current.rootPath)!).length > 0 ||
-    JSON.stringify(current.folders ?? []) !== JSON.stringify(saved.get(current.rootPath)?.folders ?? []))
+  const canonical = () => readWorkspace ? readWorkspace() : current
+  const pending = () => {
+    const workspace = canonical()
+    return workspace !== null && (!saved.has(workspace.rootPath) ||
+      conflictingPaths(workspace, saved.get(workspace.rootPath)!).length > 0 ||
+      JSON.stringify(workspace.folders ?? []) !== JSON.stringify(saved.get(workspace.rootPath)?.folders ?? []))
+  }
   const flush = async () => {
     try { return await prepare?.() ?? !pending() }
     catch (error) { onError(error instanceof Error ? error : new Error(String(error))); return false }
@@ -37,6 +42,7 @@ export function createBrowserLifecycle(onError: (error: Error) => void) {
   window.addEventListener('beforeunload', beforeUnload)
   document.addEventListener('visibilitychange', visibility)
   const api: ApplicationLifecycleApi = {
+    onReadWorkspace(handler) { readWorkspace = handler; return () => { if (readWorkspace === handler) readWorkspace = null } },
     onCanChangeWorkspace(handler) { canChangeWorkspace = handler; return () => { if (canChangeWorkspace === handler) canChangeWorkspace = null } },
     onOpenWorkspace(handler) { openWorkspace = handler; return () => { if (openWorkspace === handler) openWorkspace = null } },
     onCancelWorkspaceOpen(handler) { cancelWorkspaceOpen = handler; return () => { if (cancelWorkspaceOpen === handler) cancelWorkspaceOpen = null } },
@@ -57,8 +63,8 @@ export function createBrowserLifecycle(onError: (error: Error) => void) {
       catch (error) { onError(error instanceof Error ? error : new Error(String(error))); return false }
     },
     isReady: () => ready && current !== null,
-    location: () => current === null ? null : { rootPath: current.rootPath, mainFilePath: current.mainFilePath, activeSourceFilePath: current.activeSourceFilePath },
-    identity: () => current === null ? null : { rootPath: current.rootPath, mainFilePath: current.mainFilePath },
+    location: () => { const workspace = canonical(); return workspace === null ? null : { rootPath: workspace.rootPath, mainFilePath: workspace.mainFilePath, activeSourceFilePath: workspace.activeSourceFilePath } },
+    identity: () => { const workspace = canonical(); return workspace === null ? null : { rootPath: workspace.rootPath, mainFilePath: workspace.mainFilePath } },
     async openWorkspace(request: WorkspaceOpenRequest, signal?: AbortSignal) {
       if (disposed) throw new Error('The editor was closed')
       if (!ready || !openWorkspace) throw new Error('The editor is still opening')
@@ -84,12 +90,12 @@ export function createBrowserLifecycle(onError: (error: Error) => void) {
       return true
     },
     openPath(path: string) { if (ready) open.emit(path); else pendingPaths.push(path) },
-    snapshot: () => current === null ? null : structuredClone(current),
+    snapshot: () => { const workspace = canonical(); return workspace === null ? null : structuredClone(workspace) },
     acceptSaved(workspace: PersistedWorkspaceRecord) {
       saved.set(workspace.rootPath, workspace)
       while (saved.size > 2) saved.delete(saved.keys().next().value!)
       change.emit()
     },
-    dispose() { disposed = true; canChangeWorkspace = null; cancelWorkspaceOpen?.(); cancelWorkspaceOpen = null; pendingOpens.forEach((cancel) => cancel()); pendingPaths.length = 0; window.removeEventListener('beforeunload', beforeUnload); document.removeEventListener('visibilitychange', visibility); open.clear(); change.clear(); workspaceChange.clear(); saved.clear(); openWorkspace = null; prepare = null; save = null; current = null }
+    dispose() { disposed = true; readWorkspace = null; canChangeWorkspace = null; cancelWorkspaceOpen?.(); cancelWorkspaceOpen = null; pendingOpens.forEach((cancel) => cancel()); pendingPaths.length = 0; window.removeEventListener('beforeunload', beforeUnload); document.removeEventListener('visibilitychange', visibility); open.clear(); change.clear(); workspaceChange.clear(); saved.clear(); openWorkspace = null; prepare = null; save = null; current = null }
   }
 }

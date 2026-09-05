@@ -89,6 +89,10 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
   }
   return {
     host, menus, links, git, skills, tools, settings, editor, templates, history, presenter, exports, lifecycle,
+    async agentWorkspace(rootPath: string) {
+      const { createAgentWorkspace } = await import('./agent/workspace')
+      return createAgentWorkspace(rootPath, store, lifecycle)
+    },
     async downloadWorkspace() {
       const snapshot = lifecycle.snapshot()
       if (!snapshot) throw new Error('No workspace is open')

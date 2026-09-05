@@ -12,6 +12,12 @@ import { StandaloneServices as MonacoStandaloneServices } from 'monaco-editor/es
 import { IUndoRedoService as MonacoUndoRedoServiceId } from 'monaco-editor/esm/vs/platform/undoRedo/common/undoRedo.js'
 // @ts-expect-error -- private Monaco 0.55.1 module
 import { IEditorWorkerService as MonacoEditorWorkerServiceId } from 'monaco-editor/esm/vs/editor/common/services/editorWorker.js'
+// @ts-expect-error -- private Monaco 0.55.1 module
+import { TextChange as MonacoTextChange } from 'monaco-editor/esm/vs/editor/common/core/textChange.js'
+
+export function createMonacoWholeTextChange(before: string, after: string): unknown {
+  return new MonacoTextChange(0, before, 0, after)
+}
 
 export function computeMinimalMonacoTextEdits(
   resource: monaco.Uri,

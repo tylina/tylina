@@ -364,6 +364,11 @@ Electron adapter 负责可信目录和文件系统读取；Web 构建从同一�
 取消为未开始的工具补齐取消结果；保存失败保留已完成动作，并关闭尚未执行的调用。
 图像只在连接明确支持时以 user image blocks 发送；文本连接必须明确告知模型未看到图像。
 Tool loop 由宿主验证最终文档，最多允许两次验证续轮，不把缺少编译回执的结果标记为完成。
+Browser Agent 的文件适配器通过 lifecycle 同步读取当前 canonical snapshot，
+不依赖 React effect 中滞后的观察通知。写入以读取时的 SHA-256 校验目标文件，
+先保存用户编辑，再在 IndexedDB transaction 中重新检查当前与持久化 bytes 和输入门控。
+外部写入不提前推进编辑器保存基准；它经过已有 watcher、reconcile、History 与冲突边界，
+并等待编辑器接收目标 bytes 后才返回成功。已持久化但尚未接收的修改明确报告需要复核，不能自动重放。
 Preload 只暴露按 `WebContents` owner 校验的 typed session IPC；
 普通 session 请求不能选择任意 executable、传入环境变量或访问 stdio。
 默认 Agent 只有在用户明确选择并保存 renderer 全局偏好后才存在；
@@ -1403,6 +1408,9 @@ Document file navigation policy 与 main/active file 一起写入 Tylina 的 ses
 UTF-8 解码保留 BOM 与原有换行；导入不能因文本分类而改写文件 bytes。
 Monaco 的初始内容通过 text buffer 写入，BOM 保持为 canonical UTF-16 字符，
 不进入独立 model metadata；源码、selection offset 与后续 edit 使用同一位置空间。
+外部整文件替换同时接收文件的 LF 或 CRLF 格式。
+EOL 变化通过同一个 Monaco undo element 记录精确前后文本，
+不能沿用中间换行格式下的 inverse offsets；一次 Undo/Redo 恢复完整内容与换行。
 可安全解码且不含二进制控制字节的 UTF-8 路径进入 text file index，已知二进制格式或无法安全解码的内容进入 resource index。Renderer/Monaco 按需 materialize text；
 发给 Typst/Tinymist 时只有已 materialize 的 `.typ` 进入 memory source files，其它 text 在 adapter 边界按 UTF-8 编码回 resources，
 未 materialize 内容由外部 workspace root 提供，不能在 workspace 内保留第二份可写副本。

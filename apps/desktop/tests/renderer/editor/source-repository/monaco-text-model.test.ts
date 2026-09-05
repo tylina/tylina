@@ -42,6 +42,24 @@ function createRepository(): WorkspaceSourceRepository {
 }
 
 describe('MonacoWorkspaceTextModel', () => {
+  test.each([
+    ['First\nSecond\n', '\ufeff= Changed\r\n\r\n中文。\r\n'],
+    ['First\r\nSecond\r\n', '\ufeff= Changed\n\n中文。\n']
+  ])('external baseline changes preserve EOL and exact offsets through Undo and Redo: %j', async (before, after) => {
+    const repository = createRepository()
+    repository.replaceBaseline({ mainFilePath: '/workspace/main.typ', files: { '/workspace/main.typ': before } })
+    const model = requireMonacoTextModel(repository.getModel('/workspace/main.typ'))
+    const subscriber = vi.fn()
+    repository.subscribe(subscriber)
+    repository.replaceBaseline({ mainFilePath: '/workspace/main.typ', files: { '/workspace/main.typ': after } })
+    expect(model.getValue()).toBe(after)
+    expect(subscriber).toHaveBeenCalledTimes(1)
+    expect(repository.getSnapshot().files.get('/workspace/main.typ')?.text.getText()).toBe(after)
+    await model.undo()
+    expect(model.getValue()).toBe(before)
+    await model.redo()
+    expect(model.getValue()).toBe(after)
+  })
   test('keeps a UTF-8 BOM in canonical text and offset edits instead of hidden model metadata', () => {
     const factory = new MonacoWorkspaceTextModelFactory('plaintext')
     const contents = '\ufeffFirst\r\nSecond'

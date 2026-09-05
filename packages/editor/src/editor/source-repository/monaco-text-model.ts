@@ -1,4 +1,5 @@
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
+import { MonacoUndoAdapter } from './monaco-undo-adapter'
 
 import type {
   Disposable,
@@ -10,6 +11,7 @@ import type {
 
 export class MonacoWorkspaceTextModel implements WorkspaceTextModel {
   readonly model: monaco.editor.ITextModel
+  readonly #undo = new MonacoUndoAdapter()
 
   constructor(model: monaco.editor.ITextModel) {
     this.model = model
@@ -34,8 +36,15 @@ export class MonacoWorkspaceTextModel implements WorkspaceTextModel {
   applyEdits(
     edits: readonly WorkspaceTextEdit[],
     beforeSelections: readonly WorkspaceTextSelection[] | null = null,
-    afterSelections: readonly WorkspaceTextSelection[] | null = null
+    afterSelections: readonly WorkspaceTextSelection[] | null = null,
+    eol?: '\n' | '\r\n'
   ): void {
+    if (eol && this.model.getEOL() !== eol) {
+      const result = this.#undo.applyAtomicTextEdit({ label: 'Replace file contents', code: 'tylina.replace-file',
+        models: [{ model: this.model, edits, eol, beforeSelections, afterSelections }] })
+      if (result.status === 'invalid') throw new Error(result.reason)
+      return
+    }
     this.model.pushEditOperations(
       createMonacoSelections(this.model, beforeSelections),
       edits.map((edit) => ({

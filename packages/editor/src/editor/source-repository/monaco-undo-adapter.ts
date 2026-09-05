@@ -3,6 +3,7 @@ import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 import {
   createMonacoMultiModelEditStackElement,
   createMonacoSingleModelEditStackElement,
+  createMonacoWholeTextChange,
   getMonacoUndoRedoService,
   type MonacoPrivateEditStackElement,
   type MonacoPrivateMultiModelEditStackElement,
@@ -15,6 +16,7 @@ export interface MonacoAtomicModelEdit {
   model: monaco.editor.ITextModel
   edits: readonly WorkspaceTextEdit[]
   historyOnly?: boolean
+  eol?: '\n' | '\r\n'
   beforeSelections?: readonly WorkspaceTextSelection[] | null
   afterSelections?: readonly WorkspaceTextSelection[] | null
 }
@@ -73,8 +75,9 @@ export class MonacoUndoAdapter {
       return { status: 'invalid', reason: validation }
     }
 
-    const effectiveModels = edit.models.filter(({ model, edits, historyOnly }) =>
+    const effectiveModels = edit.models.filter(({ model, edits, historyOnly, eol }) =>
       historyOnly === true ||
+      (eol !== undefined && model.getEOL() !== eol) ||
       edits.some(({ start, end, insert }) => model.getValue().slice(start, end) !== insert)
     )
     if (effectiveModels.length === 0) {
@@ -99,6 +102,8 @@ export class MonacoUndoAdapter {
 
       for (const modelEdit of effectiveModels) {
         const { model } = modelEdit
+        const replacingEol = modelEdit.eol !== undefined && modelEdit.eol !== model.getEOL()
+        const beforeText = replacingEol ? model.getValue() : null
         const resource = model.uri.toString()
         beforeAlternativeVersions.set(resource, model.getAlternativeVersionId())
         const single = createMonacoSingleModelEditStackElement({
@@ -111,7 +116,10 @@ export class MonacoUndoAdapter {
           createMonacoEditOperations(model, modelEdit.edits),
           true
         ) as Array<monaco.editor.IValidEditOperation & { textChange: unknown }>
-        const textChanges = inverseOperations
+        if (replacingEol) model.setEOL(modelEdit.eol === '\r\n' ? monaco.editor.EndOfLineSequence.CRLF : monaco.editor.EndOfLineSequence.LF)
+        // EOL changes alter offsets throughout the file. Record exact before/after text
+        // instead of retaining inverse offsets from the intermediate text buffer.
+        const textChanges = beforeText !== null ? [createMonacoWholeTextChange(beforeText, model.getValue())] : inverseOperations
           .map((operation, index) => ({ index, textChange: operation.textChange }))
           .sort((left, right) => {
             const leftPosition = readTextChangePosition(left.textChange)

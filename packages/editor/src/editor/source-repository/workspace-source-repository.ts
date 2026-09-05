@@ -276,13 +276,15 @@ export class WorkspaceSourceRepository {
         }
         const before = current.model.getValue()
         changedModels.push({ file: current, before })
-        current.model.applyEdits([{ start: 0, end: before.length, insert: nextText }])
+        current.model.applyEdits([{ start: 0, end: before.length, insert: nextText }], null, null,
+          nextText.includes('\r\n') ? '\r\n' : '\n')
       }
     } catch (error) {
       for (const { file, before } of changedModels.reverse()) {
         const current = file.model.getValue()
         if (current !== before) {
-          file.model.applyEdits([{ start: 0, end: current.length, insert: before }])
+          file.model.applyEdits([{ start: 0, end: current.length, insert: before }], null, null,
+            before.includes('\r\n') ? '\r\n' : '\n')
         }
       }
       this.#mutation = null

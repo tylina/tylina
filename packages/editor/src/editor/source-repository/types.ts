@@ -42,7 +42,8 @@ export interface WorkspaceTextModel {
   applyEdits(
     edits: readonly WorkspaceTextEdit[],
     beforeSelections?: readonly WorkspaceTextSelection[] | null,
-    afterSelections?: readonly WorkspaceTextSelection[] | null
+    afterSelections?: readonly WorkspaceTextSelection[] | null,
+    eol?: '\n' | '\r\n'
   ): void
   onDidChangeContent(
     listener: (event: WorkspaceTextModelChangeEvent) => void
