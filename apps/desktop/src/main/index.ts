@@ -8,10 +8,8 @@ import {
   createDocumentIntelligenceService,
   registerDocumentIntelligenceIpc
 } from './document-intelligence/service'
-import {
-  createSourceEditorLanguageService,
-  registerSourceEditorLanguageServiceIpc
-} from './source-editor/language-service-ipc'
+import { registerSourceEditorLanguageServiceIpc } from './source-editor/language-service-ipc'
+import { createDesktopLanguageServices } from './source-editor/services'
 import {
   createWorkspacePersistenceService,
   registerWorkspacePersistenceIpc
@@ -186,8 +184,7 @@ if (userDataOverride) app.setPath('userData', userDataOverride)
 const hasSingleInstanceLock = app.requestSingleInstanceLock()
 if (!hasSingleInstanceLock) app.quit()
 const remoteDebuggingPort = process.env.TYLINA_ELECTRON_REMOTE_DEBUGGING_PORT?.trim()
-const sourceEditorLanguageService = createSourceEditorLanguageService()
-const templateLanguageService = createSourceEditorLanguageService()
+const { sourceEditorLanguageService, templateLanguageService } = createDesktopLanguageServices()
 const workspacePersistencePaths = createWorkspacePersistencePaths(
   createTylinaUserDataDir({
     appDataPath: app.getPath('appData'),

@@ -9,10 +9,10 @@ import {
   createTinymistSidecarProvider
 } from '@tylina/document-intelligence/node'
 
+import { createDefaultTinymistLspProcessOptions } from '../../../../src/main/source-editor/process-options'
 import {
-  createDefaultTinymistLspProcessOptions,
   createTinymistLspTransport
-} from '../../../../src/main/source-editor/lsp-transport'
+} from '@tylina/node-runtime/lsp-transport'
 import { createSlideConstructorCandidates } from '../../../../../../packages/editor/src/document/slides-constructor-discovery'
 import { createSourceEditorFileUri } from '../../../../../../packages/editor/src/source-editor/uri'
 import {

@@ -23,6 +23,9 @@ importers:
 
   apps/desktop:
     dependencies:
+      '@tylina/node-runtime':
+        specifier: workspace:*
+        version: link:../../packages/node-runtime
       '@tylina/templates':
         specifier: workspace:*
         version: link:../../packages/templates
@@ -416,6 +419,19 @@ importers:
         specifier: workspace:*
         version: link:../editor-host
     devDependencies:
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+
+  packages/node-runtime:
+    dependencies:
+      '@tylina/editor-host':
+        specifier: workspace:*
+        version: link:../editor-host
+    devDependencies:
+      '@types/node':
+        specifier: ^26.1.0
+        version: 26.1.2
       typescript:
         specifier: ^6.0.3
         version: 6.0.3

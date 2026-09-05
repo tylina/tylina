@@ -7,14 +7,14 @@ import { fileURLToPath } from 'node:url'
 
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
+import { createDefaultTinymistLspProcessOptions } from '../../../src/main/source-editor/process-options'
 import {
-  createDefaultTinymistLspProcessOptions,
   createLspMessageParser,
   createTinymistLspTransport,
   encodeLspJsonRpcMessage,
   type LspJsonRpcMessage,
   type SpawnedLspProcess
-} from '../../../src/main/source-editor/lsp-transport'
+} from '@tylina/node-runtime/lsp-transport'
 
 const repoRootPath = fileURLToPath(new URL('../../../../../', import.meta.url))
 

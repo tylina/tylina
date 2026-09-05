@@ -4,10 +4,8 @@ import {
   type BrowserWindowConstructorOptions
 } from 'electron'
 
-import {
-  forwardSourceEditorLanguageServiceNotifications,
-  type SourceEditorLanguageService
-} from '../source-editor/language-service-ipc'
+import { forwardSourceEditorLanguageServiceNotifications } from '../source-editor/language-service-ipc'
+import { type SourceEditorLanguageService } from '@tylina/node-runtime/language-service'
 
 export function createMainWindow({
   isDev,

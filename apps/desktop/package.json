@@ -41,7 +41,8 @@
   },
   "dependencies": {
     "node-pty": "1.2.0-beta.14",
-    "@tylina/templates": "workspace:*"
+    "@tylina/templates": "workspace:*",
+    "@tylina/node-runtime": "workspace:*"
   },
   "devDependencies": {
     "@agentclientprotocol/codex-acp": "1.1.7",

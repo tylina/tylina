@@ -6,10 +6,10 @@ import { pathToFileURL } from 'node:url'
 import { describe, expect, test } from 'vitest'
 
 import { createProfilingTraceService } from '../../../src/main/profiling/trace-service'
+import { createDefaultTinymistLspProcessOptions } from '../../../src/main/source-editor/process-options'
 import {
-  createDefaultTinymistLspProcessOptions,
   createTinymistLspTransport
-} from '../../../src/main/source-editor/lsp-transport'
+} from '@tylina/node-runtime/lsp-transport'
 import {
   handleTinymistSmokeServerRequest,
   initializeSmokeLanguageServer,

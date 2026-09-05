@@ -4,12 +4,8 @@ import {
   SOURCE_EDITOR_LANGUAGE_SERVICE_CHANNELS,
   type SourceEditorLanguageServiceServerNotification
 } from '@tylina/editor-host/source-editor-language-service'
-import {
-  createSourceEditorLanguageService,
-  forwardSourceEditorLanguageServiceNotifications,
-  registerSourceEditorLanguageServiceIpc,
-  type SourceEditorLanguageService
-} from '../../../src/main/source-editor/language-service-ipc'
+import { forwardSourceEditorLanguageServiceNotifications, registerSourceEditorLanguageServiceIpc } from '../../../src/main/source-editor/language-service-ipc'
+import { createSourceEditorLanguageService, type SourceEditorLanguageService } from '@tylina/node-runtime/language-service'
 
 describe('source editor language service IPC', () => {
   test('starts the Tinymist transport lazily when renderer sends LSP traffic', async () => {
@@ -80,6 +76,29 @@ describe('source editor language service IPC', () => {
     service.dispose?.()
 
     expect(transport.dispose).toHaveBeenCalled()
+  })
+
+  test('rejects traffic after disposal without starting another process', async () => {
+    const transport = {
+      request: vi.fn(async () => ({})),
+      notify: vi.fn(async () => undefined),
+      onNotification: vi.fn(() => vi.fn()),
+      onRequest: vi.fn(() => vi.fn()),
+      dispose: vi.fn()
+    }
+    const createTransport = vi.fn(() => transport)
+    const service = createSourceEditorLanguageService(
+      { command: 'tinymist', args: ['lsp'] }, createTransport
+    )
+    await service.request('initialize', { rootUri: 'untitled:///' })
+    service.dispose?.()
+    service.dispose?.()
+
+    await expect(service.request('initialize', {})).rejects.toThrow('disposed')
+    await expect(service.request('textDocument/hover', {})).rejects.toThrow('disposed')
+    await expect(service.notify('initialized', {})).rejects.toThrow('disposed')
+    expect(createTransport).toHaveBeenCalledTimes(1)
+    expect(transport.dispose).toHaveBeenCalledTimes(1)
   })
 
   test('keeps Tinymist initialize idempotent across renderer session reloads', async () => {

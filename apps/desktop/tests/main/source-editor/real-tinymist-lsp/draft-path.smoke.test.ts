@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'vitest'
 
+import { createDefaultTinymistLspProcessOptions } from '../../../../src/main/source-editor/process-options'
 import {
-  createDefaultTinymistLspProcessOptions,
   createTinymistLspTransport
-} from '../../../../src/main/source-editor/lsp-transport'
+} from '@tylina/node-runtime/lsp-transport'
 import { normalizeSymbolResource } from '../../../../../../packages/editor/src/symbols/model'
 import {
   handleTinymistSmokeServerRequest,

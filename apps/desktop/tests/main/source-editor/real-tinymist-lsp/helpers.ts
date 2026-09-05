@@ -5,7 +5,7 @@ import {
 import type {
   LspJsonRpcMessage,
   TinymistLspTransport
-} from '../../../../src/main/source-editor/lsp-transport'
+} from '@tylina/node-runtime/lsp-transport'
 
 export interface SmokeDiagnostic {
   message: string

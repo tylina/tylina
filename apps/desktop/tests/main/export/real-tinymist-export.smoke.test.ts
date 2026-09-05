@@ -6,10 +6,10 @@ import { pathToFileURL } from 'node:url'
 import { describe, expect, test } from 'vitest'
 import { createWorkspaceState } from '@tylina/document-intelligence'
 
+import { createDefaultTinymistLspProcessOptions } from '../../../src/main/source-editor/process-options'
 import {
-  createDefaultTinymistLspProcessOptions,
   createTinymistLspTransport
-} from '../../../src/main/source-editor/lsp-transport'
+} from '@tylina/node-runtime/lsp-transport'
 import { createExportFileService } from '../../../src/main/export/service'
 import {
   handleTinymistSmokeServerRequest,

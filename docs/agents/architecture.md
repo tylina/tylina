@@ -143,6 +143,14 @@ React renderer 负责产品 UI、Document target 状态机、输入、overlays�
 关闭检查保留未处理的错误与冲突保护。错误界面的 Retry 复用同一个保存流程。
 嵌入宿主拥有 workspace 选择；编辑器保留文件与资源管理，不显示不能执行的 Save As 或 workspace 切换入口。
 
+### Node 运行时
+
+`packages/node-runtime` 拥有原生 Tinymist LSP transport、初始化会话与服务端请求处理。
+宿主提供明确的 executable、argv 和 cwd，并拥有实例生命周期；
+运行时不发现 Electron resources、不注册 IPC，也不访问全局应用对象。
+Electron 的 main adapter 只负责 binary discovery、窗口转发与 IPC。
+销毁实例后，迟到请求必须失败，不能重新创建进程；切换 workspace 的初始化仍使用独立会话。
+
 ### Main 与 preload
 
 Electron main 拥有系统 dialog、文件系统、持久化、sidecar/LSP 进程和原生菜单。Preload 只暴露结构化、可审计的 IPC 能力。
