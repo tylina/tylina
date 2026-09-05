@@ -1,9 +1,31 @@
 import { test, expect, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
-import { fileURLToPath } from 'node:url'
+import { unzipSync } from 'fflate'
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('tylina.locale', 'en'))
+})
+
+test('Source accepts real Tinymist completion and compiles the resulting source', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.goto('/')
+  const picker = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: 'Open…', exact: true }).click()
+  await (await picker).setFiles({ name: 'main.typ', mimeType: 'text/plain', buffer: Buffer.from('#let browser_completion = 42\n#bro') })
+  await expect.poll(() => savedMain(page)).toContain('#let browser_completion = 42')
+  // A failed first compile opens Source for recovery automatically.
+  await expect(page.getByRole('button', { name: 'Split', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByTestId('monaco-source-editor').click({ position: { x: 180, y: 12 } })
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End')
+  await page.keyboard.press('Control+Space')
+  const option = page.getByRole('option').filter({ hasText: 'browser_completion' })
+  await expect(option).toBeVisible({ timeout: 30_000 })
+  await option.click()
+  await page.keyboard.press('Enter')
+  await expect.poll(() => savedMain(page)).toContain('#browser_completion')
+  await expect(page.locator('.typst-doc')).toBeVisible()
+  expect(errors).toEqual([])
 })
 
 async function savedMain(page: Page): Promise<string | null> {
@@ -33,12 +55,10 @@ async function downloadMain(page: Page): Promise<string> {
   await page.getByRole('button', { name: 'Download ZIP', exact: true }).click()
   const archive = await download
   const bytes = await readFile((await archive.path())!)
-  const archiveModule = `/@fs/${fileURLToPath(new URL('../../../../packages/browser-host/src/workspace/archive.ts', import.meta.url))}`
-  return await page.evaluate(async ({ url, bytes }) => {
-    const { unpackWorkspace } = await import(/* @vite-ignore */ url)
-    const archive = await unpackWorkspace(Uint8Array.from(bytes))
-    return new TextDecoder().decode(archive.files.find((file: { path: string }) => file.path.endsWith('.typ')).bytes)
-  }, { url: archiveModule, bytes: [...bytes] })
+  const files = unzipSync(bytes)
+  const source = Object.entries(files).find(([path]) => path.endsWith('.typ'))
+  expect(source).toBeDefined()
+  return new TextDecoder().decode(source![1])
 }
 
 test('Document input, source undo/redo, saved ZIP, and refresh preserve the same source', async ({ page }) => {

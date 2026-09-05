@@ -1,5 +1,6 @@
 import { createTinymistClient, createWorkerTransport } from '@tylina/document-intelligence/protocol'
 export { licenseUrls as runtimeLicenseUrls } from '../generated/asset-urls.js'
+export { createBrowserLanguageService } from './language-service'
 
 export function createBrowserCompiler() {
   return createTinymistClient(createWorkerTransport(

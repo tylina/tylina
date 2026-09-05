@@ -19,10 +19,11 @@ pulldown-cmark = { git = "https://github.com/SabrinaJewson/pulldown-cmark.rs", r
 reflexo-vec2svg = { version = "0.8.0-rc3", features = ["no-content-hint"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-tinymist-project = { path = "../../vendor/tinymist/crates/tinymist-project", features = ["mock"] }
+tinymist-project = { path = "../../vendor/tinymist/crates/tinymist-project", features = ["no-content-hint"] }
 tinymist-query = { path = "../../vendor/tinymist/crates/tinymist-query", features = ["lsp"] }
 tinymist-std = { path = "../../vendor/tinymist/crates/tinymist-std", features = ["typst"] }
-tinymist-world = { path = "../../vendor/tinymist/crates/tinymist-world", features = ["mock"] }
+tinymist-world = { path = "../../vendor/tinymist/crates/tinymist-world" }
+tinymist-vfs = { path = "../../vendor/tinymist/crates/tinymist-vfs", features = ["mock"] }
 typst = "0.15.1"
 typst-layout = "0.15.1"
 typst-render = "0.15.1"
@@ -31,9 +32,10 @@ typstyle-core = { git = "https://github.com/Myriad-Dreamin/typstyle.git", rev = 
 tylax = { version = "=0.3.6", default-features = false }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-tinymist-world = { path = "../../vendor/tinymist/crates/tinymist-world", features = ["system"] }
+tinymist-world = { path = "../../vendor/tinymist/crates/tinymist-world", features = ["system", "fonts"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
+tinymist = { path = "../../vendor/tinymist/crates/tinymist", default-features = false, features = ["web", "no-content-hint"] }
 wasm-bindgen = "=0.2.126"
 serde-wasm-bindgen = "0.6"
 console_error_panic_hook = "0.1"

@@ -1,6 +1,6 @@
 import type { EditorHost } from '@tylina/editor-host'
 import { createDocumentIntelligenceHost } from '@tylina/editor-host/document-intelligence-client'
-import { createBrowserCompiler } from '@tylina/wasm-runtime'
+import { createBrowserCompiler, createBrowserLanguageService } from '@tylina/wasm-runtime'
 import { openWorkspaceDatabase } from './workspace/database'
 import { BrowserWorkspaceStore } from './workspace/store'
 import { createBrowserWorkspacePersistence } from './workspace/persistence'
@@ -25,12 +25,14 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
   const store = new BrowserWorkspaceStore(database, storageName, lifecycle.acceptSaved)
   const compiler = createBrowserCompiler()
   const sourceCommands = createBrowserCompiler()
+  const languageService = createBrowserLanguageService()
   const menus = createBrowserMenus()
   const settings = createBrowserSettings()
   const surface = options.workspaceSurface ?? createBrowserWorkspaceSurface()
   const persistence = createBrowserWorkspacePersistence(store, surface)
   const host: EditorHost = {
     documentIntelligence: createDocumentIntelligenceHost(compiler, sourceCommands),
+    sourceEditorLanguageService: languageService,
     workspacePersistence: options.onError ? reportAsyncErrors(persistence, options.onError) : persistence,
     applicationMenu: menus.api, editorSettings: settings.api, applicationLifecycle: lifecycle.api
   }
@@ -43,7 +45,7 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
       const name = entry?.label ?? createWorkspacePathBasename(snapshot.mainFilePath ?? snapshot.rootPath)
       surface.download(`${name}.zip`, await packWorkspace(snapshot), 'application/zip')
     },
-    dispose() { compiler.dispose(); sourceCommands.dispose(); store.dispose(); menus.dispose(); settings.dispose(); lifecycle.dispose() }
+    dispose() { compiler.dispose(); sourceCommands.dispose(); languageService.dispose(); store.dispose(); menus.dispose(); settings.dispose(); lifecycle.dispose() }
   }
 }
 

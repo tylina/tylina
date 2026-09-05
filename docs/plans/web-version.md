@@ -48,8 +48,10 @@ remain server-owned, and the editor uses portable workspace identities.
 - [ ] Complete browser workspace recovery, resource management, history and templates.
   Fault-injected write failures preserve current source for ZIP recovery.
   Verify initial storage denial, custom font workflows and template initialization.
-- [ ] Wire WASM Tinymist language queries, diagnostics, completion, navigation, formatting,
-  exports, and semantic tools. Verify with the real runtime, including packages.
+- [x] Wire WASM Tinymist language queries, diagnostics, completion, navigation, and formatting.
+  Real browser checks cover first completion, shared/imported fonts, Unicode resource URIs,
+  transitive packages, byte-resource invalidation, and workspace switches.
+- [ ] Complete exports and the remaining language-backed product tools and recovery workflows.
 - [ ] Add reproducible WASM/build commands, lazy loading, cache policy, size audit, and CI.
   Measure raw/compressed chunks, cold/warm loading, and responsive edits in a real browser.
   Cover demand-loaded built-in fonts, Chinese and math coverage, imported font files,
@@ -65,9 +67,9 @@ remain server-owned, and the editor uses portable workspace identities.
 
 ## Reference evidence
 
-`vendor/tinymist` is pinned at `0d0d02790c60ff1693264672baa9849344182e73`,
+`vendor/tinymist` is pinned at `dff3f698bcb5d0f985233442194c025c1c008921`,
 including upstream main `766f1ec0`, the existing Tylina cursor/image fixes, and the
-Web registry feature fix. `local/tinymist` is only the research checkout.
+Web registry, resource publication, virtual URI, and VFS revision fixes. `local/tinymist` is only the research checkout.
 `local/tinymist-wasm` is at `58267d488970b72fb2bfaaac8f34573a2f3549a8`; its web
 bridge demonstrates a passive language-server driver, queued events, and JS transport.
 `local/tyraria` demonstrates Worker/VFS/registry coordination and currently eagerly loads

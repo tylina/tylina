@@ -594,6 +594,15 @@ Tinymist LSP 是 Source、Lens 和 Document Preamble Area 的共同语言服务�
 并把当前平台二进制准备到 Electron runtime resources。运行时优先显式环境变量、安装包 resources、开发 resources，最后才查找 PATH；
 禁止从 `local/tinymist` 启动 Cargo fallback。
 
+Web 使用同一 source 构建的完整 Tinymist language server，按需启动独立 Worker。
+它与预览编译器共享经过校验的字体目录、字体缓存和包 archive loader。
+字体或包下载完成后，通过 Tinymist project interrupt 发布 resolver 与文件变化，
+保留已打开的源码，只发布依赖解析完成后的 diagnostics。
+Web 虚拟文件 URI 必须保留中文、空格、`#`、`?` 与字面百分号；
+内存文件也必须进入 analysis workspace inventory，新增文件与批量资源变化必须推进 VFS snapshot revision。
+浏览器 Source 的 completion、hover、跨文件与包 definition、rename、tokens、colors、formatting
+和 diagnostics 均使用真实 WASM LSP；能力和解析限制与固定的原生 Tinymist 保持一致。
+
 - completion、resolve、snippets 与 commit characters；
 - hover、signature help、diagnostics 与 code actions；
 - syntax + semantic highlighting；
@@ -958,7 +967,9 @@ Main path 与 Focus path 是独立维度。默认 `template.typ` / `lib.typ` Ign
   `setValue` 重建。
 - Workspace 切换、active file 切换和 main pin 是不同状态；
   Source 可见时单击文件只改变 active Source，Document-only 单击 `.typ` 不改变编辑器状态，单击其它文本才打开 Source，双击 `.typ` 才改变 main。
-- LSP providers 按 session/languageId 常驻，请求时检查 model URI 是否 open；不能在每次 `didChange` 间隙卸载 provider。
+- LSP providers 按 session/languageId 常驻，不能在每次 `didChange` 间隙卸载 provider。
+  请求等待对应 source snapshot 的首次同步或在途同步完成，随后再次检查 model 与版本；
+  编辑、关闭或销毁会使等待中的旧请求失效，不能把加载期间的空 open-document 集合当作无候选结果。
   Transient Lens 只绑定/解绑当前 unique session 的 model/context，不能每次开关 Lens 重复注册整套 Monaco provider；
   跨 session cache scope 必须包含 session/version/range。
 - Monaco position 使用 UTF-16，Typst/Tinymist byte offset 使用 UTF-8，所有边界必须覆盖中文、emoji 和跨行 range。

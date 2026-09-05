@@ -13,13 +13,12 @@ use crate::{
     },
     source::normalize_source_range,
     world,
-    world::{TylinaCompilerFeat, TylinaUniverse},
+    world::{MemoryWorldChange, TylinaCompilerFeat, TylinaUniverse},
 };
 use tinymist_project::CompiledArtifact;
 use tinymist_std::typst::TypstDocument;
 use tinymist_world::{
-    CompileSignal, CompileSnapshot, ProjectInsId, WorldComputeGraph, mock::MockWorldChangeExt,
-    vfs::mock::MockWorkspace,
+    CompileSignal, CompileSnapshot, ProjectInsId, WorldComputeGraph, vfs::mock::MockWorkspace,
 };
 use typst::{
     World, WorldExt,

@@ -5,7 +5,7 @@ use wasm_bindgen::prelude::*;
 /// Owned by a Web Worker. All compile and semantic queries use the shared runtime.
 #[wasm_bindgen]
 pub struct WasmCompiler {
-    environment: CompilerEnvironment,
+    pub(crate) environment: CompilerEnvironment,
     runtime: CompilerRuntime,
 }
 
@@ -81,6 +81,21 @@ impl WasmCompiler {
         missing
             .serialize(&serde_wasm_bindgen::Serializer::new().serialize_maps_as_objects(true))
             .map_err(Into::into)
+    }
+
+    /// A stable virtual root for the LSP registry; unresolved packages are queued
+    /// through the same dependency discovery used by document compilation.
+    pub fn package_root(&self, spec: &str) -> Result<String, JsValue> {
+        use std::str::FromStr;
+        use tinymist_world::package::registry::PackageRegistry;
+        let spec = typst::syntax::package::PackageSpec::from_str(spec)
+            .map_err(|error| JsValue::from_str(&error.to_string()))?;
+        let _ = self.environment.registry.memory.resolve(&spec);
+        Ok(
+            crate::memory_package_registry::MemoryPackageRegistry::root(&spec)
+                .to_string_lossy()
+                .into_owned(),
+        )
     }
 
     pub fn request(&mut self, json: &str) -> String {

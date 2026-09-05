@@ -1,8 +1,8 @@
 # Web development
 
 The standalone Web application now runs the shared editor with a real WASM compiler,
-browser workspaces, file imports, and ZIP downloads. The Web port is still under active
-implementation; embedding, language services, templates, exports, AI, and the harness
+browser workspaces, real Tinymist language services, file imports, and ZIP downloads.
+The Web port is still under active implementation; embedding, templates, exports, AI, and the harness
 plugin have remaining work. The acceptance checklist is [the Web plan](plans/web-version.md).
 
 Tylina uses one pinned `vendor/tinymist` submodule for the native sidecar, native LSP, and
@@ -36,6 +36,13 @@ round trips, and real IndexedDB transactions and concurrent tab conflicts. A wri
 failure injection also checks unsaved-state reporting, close prevention, and ZIP recovery.
 The pinned Monaco patch handles cancellation at word-highlighter task creation, preserving
 unexpected-error reporting when Source models are disposed or switched.
+Source and Lens share a lazy Tinymist language Worker. First requests await source synchronization;
+completion, hover, navigation, rename, tokens, colors, formatting, diagnostics, imported fonts,
+and transitive package resources are verified with the real WASM module.
+Navigation matches the pinned upstream analyzer: a computed import compiles, but its constant
+binding may have no definition location, as with the native server.
+After building, `TYLINA_WEB_PRODUCTION=1 pnpm --filter @tylina/web exec playwright test`
+runs the editor interaction tests against the production assets.
 
 The build emits a Web-targeted wasm-bindgen module, separate fonts, font license notices,
 and `runtime.json` under `packages/wasm-runtime/generated/`. The output is ignored by Git.
@@ -47,6 +54,9 @@ Noto CJK SC Serif/Sans regular and bold fonts come from pinned official upstream
 the build verifies their hashes and retains their OFL licenses. Font files stay separate,
 including Chinese and math fonts, and are loaded only when the compiler requests them.
 Build downloads can use Node's `--use-env-proxy` option when the environment needs a proxy.
+The combined compiler/LSP module currently measures 42,130,753 bytes raw and 14,118,987 bytes
+with gzip level 9. Fonts remain separate. These are artifact sizes, not startup measurements;
+the full application size and loading audit remains on the acceptance checklist.
 
 For a real browser Worker check:
 

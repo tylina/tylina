@@ -29,6 +29,7 @@ typst-syntax = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tin
 typst-timing = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.1" }
 typst-utils = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.1" }
 typst-shim = { path = "vendor/tinymist/crates/typst-shim" }
+typstyle-core = { git = "https://github.com/Myriad-Dreamin/typstyle.git", rev = "992f36112200bc0ea61df8a7c2af6d9ae56781dd" }
 tinymist-package = { path = "vendor/tinymist/crates/tinymist-package" }
 tinymist-project = { path = "vendor/tinymist/crates/tinymist-project" }
 tinymist-std = { path = "vendor/tinymist/crates/tinymist-std" }

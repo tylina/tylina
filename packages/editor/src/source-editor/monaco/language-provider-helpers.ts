@@ -8,7 +8,7 @@ import type { SourceEditorDocument } from '../model'
 import { isSameMonacoSourceEditorUri } from '../uri'
 import type { SourceSelection } from '../../editor/state'
 
-export function createMonacoLanguageFeatureDocumentRequest({
+export async function createMonacoLanguageFeatureDocumentRequest({
   model,
   sourceDocument,
   languageServiceSession
@@ -16,10 +16,10 @@ export function createMonacoLanguageFeatureDocumentRequest({
   model: monaco.editor.ITextModel
   sourceDocument: SourceEditorDocument
   languageServiceSession: SourceEditorLanguageServiceSession | null
-}): {
+}): Promise<{
   sourceDocument: SourceEditorDocument
   languageServiceSession: SourceEditorLanguageServiceSession
-} | null {
+} | null> {
   if (
     !languageServiceSession ||
     !isSameMonacoSourceEditorUri(model.uri.toString(), sourceDocument.uri)
@@ -27,7 +27,9 @@ export function createMonacoLanguageFeatureDocumentRequest({
     return null
   }
 
-  if (!languageServiceSession.client.getState().openDocuments[sourceDocument.uri]) {
+  const modelVersion = model.getVersionId()
+  if (!await languageServiceSession.whenDocumentReady(sourceDocument) ||
+      model.isDisposed() || model.getVersionId() !== modelVersion) {
     return null
   }
 
@@ -37,7 +39,7 @@ export function createMonacoLanguageFeatureDocumentRequest({
   }
 }
 
-export function createMonacoLanguageFeatureRequest({
+export async function createMonacoLanguageFeatureRequest({
   model,
   position,
   sourceDocument,
@@ -47,11 +49,11 @@ export function createMonacoLanguageFeatureRequest({
   position: monaco.Position
   sourceDocument: SourceEditorDocument
   languageServiceSession: SourceEditorLanguageServiceSession | null
-}): {
+}): Promise<{
   sourceDocument: SourceEditorDocument
   languageServiceSession: SourceEditorLanguageServiceSession
   offset: number
-} | null {
+} | null> {
   if (
     !languageServiceSession ||
     !isSameMonacoSourceEditorUri(model.uri.toString(), sourceDocument.uri)
@@ -59,7 +61,9 @@ export function createMonacoLanguageFeatureRequest({
     return null
   }
 
-  if (!languageServiceSession.client.getState().openDocuments[sourceDocument.uri]) {
+  const modelVersion = model.getVersionId()
+  if (!await languageServiceSession.whenDocumentReady(sourceDocument) ||
+      model.isDisposed() || model.getVersionId() !== modelVersion) {
     return null
   }
 
@@ -70,7 +74,7 @@ export function createMonacoLanguageFeatureRequest({
   }
 }
 
-export function createMonacoLanguageFeatureRangeRequest({
+export async function createMonacoLanguageFeatureRangeRequest({
   model,
   range,
   sourceDocument,
@@ -80,11 +84,11 @@ export function createMonacoLanguageFeatureRangeRequest({
   range: monaco.IRange
   sourceDocument: SourceEditorDocument
   languageServiceSession: SourceEditorLanguageServiceSession | null
-}): {
+}): Promise<{
   sourceDocument: SourceEditorDocument
   languageServiceSession: SourceEditorLanguageServiceSession
   sourceRange: SourceSelection
-} | null {
+} | null> {
   if (
     !languageServiceSession ||
     !isSameMonacoSourceEditorUri(model.uri.toString(), sourceDocument.uri)
@@ -92,7 +96,9 @@ export function createMonacoLanguageFeatureRangeRequest({
     return null
   }
 
-  if (!languageServiceSession.client.getState().openDocuments[sourceDocument.uri]) {
+  const modelVersion = model.getVersionId()
+  if (!await languageServiceSession.whenDocumentReady(sourceDocument) ||
+      model.isDisposed() || model.getVersionId() !== modelVersion) {
     return null
   }
 

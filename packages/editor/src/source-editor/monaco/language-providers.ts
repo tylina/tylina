@@ -87,7 +87,7 @@ export function registerMonacoSourceEditorLanguageProviders({
     monaco.languages.registerCompletionItemProvider(languageId, {
       triggerCharacters: TINYMIST_COMPLETION_TRIGGER_CHARACTERS,
       async provideCompletionItems(model, position, context) {
-        const request = createMonacoLanguageFeatureRequest({
+        const request = await createMonacoLanguageFeatureRequest({
           model,
           position,
           sourceDocument: sourceDocumentRef.current,
@@ -175,7 +175,7 @@ export function registerMonacoSourceEditorLanguageProviders({
     }),
     monaco.languages.registerHoverProvider(languageId, {
       async provideHover(model, position) {
-        const request = createMonacoLanguageFeatureRequest({
+        const request = await createMonacoLanguageFeatureRequest({
           model,
           position,
           sourceDocument: sourceDocumentRef.current,
@@ -210,7 +210,7 @@ export function registerMonacoSourceEditorLanguageProviders({
     monaco.languages.registerSignatureHelpProvider(languageId, {
       signatureHelpTriggerCharacters: TINYMIST_SIGNATURE_HELP_TRIGGER_CHARACTERS,
       async provideSignatureHelp(model, position) {
-        const request = createMonacoLanguageFeatureRequest({
+        const request = await createMonacoLanguageFeatureRequest({
           model,
           position,
           sourceDocument: sourceDocumentRef.current,
@@ -234,7 +234,7 @@ export function registerMonacoSourceEditorLanguageProviders({
     }),
     monaco.languages.registerDocumentHighlightProvider(languageId, {
       async provideDocumentHighlights(model, position) {
-        const request = createMonacoLanguageFeatureRequest({
+        const request = await createMonacoLanguageFeatureRequest({
           model,
           position,
           sourceDocument: sourceDocumentRef.current,
@@ -266,7 +266,7 @@ export function registerMonacoSourceEditorLanguageProviders({
     }),
     monaco.languages.registerLinkProvider(languageId, {
       async provideLinks(model) {
-        const request = createMonacoLanguageFeatureDocumentRequest({
+        const request = await createMonacoLanguageFeatureDocumentRequest({
           model,
           sourceDocument: sourceDocumentRef.current,
           languageServiceSession: languageServiceSessionRef.current
@@ -291,7 +291,7 @@ export function registerMonacoSourceEditorLanguageProviders({
     }),
     monaco.languages.registerFoldingRangeProvider(languageId, {
       async provideFoldingRanges(model) {
-        const request = createMonacoLanguageFeatureDocumentRequest({
+        const request = await createMonacoLanguageFeatureDocumentRequest({
           model,
           sourceDocument: sourceDocumentRef.current,
           languageServiceSession: languageServiceSessionRef.current
@@ -320,7 +320,7 @@ export function registerMonacoSourceEditorLanguageProviders({
     }),
     monaco.languages.registerColorProvider(languageId, {
       async provideDocumentColors(model) {
-        const request = createMonacoLanguageFeatureDocumentRequest({
+        const request = await createMonacoLanguageFeatureDocumentRequest({
           model,
           sourceDocument: sourceDocumentRef.current,
           languageServiceSession: languageServiceSessionRef.current
@@ -340,7 +340,7 @@ export function registerMonacoSourceEditorLanguageProviders({
         }
       },
       async provideColorPresentations(model, colorInfo) {
-        const request = createMonacoLanguageFeatureRangeRequest({
+        const request = await createMonacoLanguageFeatureRangeRequest({
           model,
           range: colorInfo.range,
           sourceDocument: sourceDocumentRef.current,
@@ -366,7 +366,7 @@ export function registerMonacoSourceEditorLanguageProviders({
     }),
     monaco.languages.registerInlayHintsProvider(languageId, {
       async provideInlayHints(model, range) {
-        const request = createMonacoLanguageFeatureRangeRequest({
+        const request = await createMonacoLanguageFeatureRangeRequest({
           model,
           range,
           sourceDocument: sourceDocumentRef.current,
@@ -443,7 +443,7 @@ export function registerMonacoSourceEditorLanguageProviders({
     }),
     monaco.languages.registerDefinitionProvider(languageId, {
       async provideDefinition(model, position) {
-        const request = createMonacoLanguageFeatureRequest({
+        const request = await createMonacoLanguageFeatureRequest({
           model,
           position,
           sourceDocument: sourceDocumentRef.current,
@@ -470,7 +470,7 @@ export function registerMonacoSourceEditorLanguageProviders({
     }),
     monaco.languages.registerReferenceProvider(languageId, {
       async provideReferences(model, position, context) {
-        const request = createMonacoLanguageFeatureRequest({
+        const request = await createMonacoLanguageFeatureRequest({
           model,
           position,
           sourceDocument: sourceDocumentRef.current,
@@ -499,7 +499,7 @@ export function registerMonacoSourceEditorLanguageProviders({
     monaco.languages.registerDocumentSymbolProvider(languageId, {
       displayName: 'Tinymist',
       async provideDocumentSymbols(model) {
-        const request = createMonacoLanguageFeatureDocumentRequest({
+        const request = await createMonacoLanguageFeatureDocumentRequest({
           model,
           sourceDocument: sourceDocumentRef.current,
           languageServiceSession: languageServiceSessionRef.current
@@ -521,7 +521,7 @@ export function registerMonacoSourceEditorLanguageProviders({
     }),
     monaco.languages.registerSelectionRangeProvider(languageId, {
       async provideSelectionRanges(model, positions) {
-        const request = createMonacoLanguageFeatureDocumentRequest({
+        const request = await createMonacoLanguageFeatureDocumentRequest({
           model,
           sourceDocument: sourceDocumentRef.current,
           languageServiceSession: languageServiceSessionRef.current
@@ -544,7 +544,7 @@ export function registerMonacoSourceEditorLanguageProviders({
     }),
     monaco.languages.registerRenameProvider(languageId, {
       async resolveRenameLocation(model, position) {
-        const request = createMonacoLanguageFeatureRequest({
+        const request = await createMonacoLanguageFeatureRequest({
           model,
           position,
           sourceDocument: sourceDocumentRef.current,
@@ -583,7 +583,7 @@ export function registerMonacoSourceEditorLanguageProviders({
         }
       },
       async provideRenameEdits(model, position, newName) {
-        const request = createMonacoLanguageFeatureRequest({
+        const request = await createMonacoLanguageFeatureRequest({
           model,
           position,
           sourceDocument: sourceDocumentRef.current,
@@ -612,7 +612,7 @@ export function registerMonacoSourceEditorLanguageProviders({
     monaco.languages.registerDocumentFormattingEditProvider(languageId, {
       async provideDocumentFormattingEdits(_model, options) {
         const model = _model
-        const request = createMonacoLanguageFeatureDocumentRequest({
+        const request = await createMonacoLanguageFeatureDocumentRequest({
           model,
           sourceDocument: sourceDocumentRef.current,
           languageServiceSession: languageServiceSessionRef.current
@@ -635,7 +635,7 @@ export function registerMonacoSourceEditorLanguageProviders({
     }),
     monaco.languages.registerDocumentRangeFormattingEditProvider(languageId, {
       async provideDocumentRangeFormattingEdits(model, range, options) {
-        const request = createMonacoLanguageFeatureRangeRequest({
+        const request = await createMonacoLanguageFeatureRangeRequest({
           model,
           range,
           sourceDocument: sourceDocumentRef.current,
@@ -660,7 +660,7 @@ export function registerMonacoSourceEditorLanguageProviders({
     }),
     monaco.languages.registerCodeActionProvider(languageId, {
       async provideCodeActions(model, range, context) {
-        const request = createMonacoLanguageFeatureRangeRequest({
+        const request = await createMonacoLanguageFeatureRangeRequest({
           model,
           range,
           sourceDocument: sourceDocumentRef.current,
@@ -721,7 +721,7 @@ export function registerMonacoSourceEditorLanguageProviders({
         }
       },
       async provideDocumentSemanticTokens(model, lastResultId) {
-        const request = createMonacoLanguageFeatureDocumentRequest({
+        const request = await createMonacoLanguageFeatureDocumentRequest({
           model,
           sourceDocument: sourceDocumentRef.current,
           languageServiceSession: languageServiceSessionRef.current

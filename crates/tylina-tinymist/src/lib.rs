@@ -46,6 +46,8 @@ mod typst_string;
 mod visual_navigation_query;
 #[cfg(target_arch = "wasm32")]
 mod wasm;
+#[cfg(target_arch = "wasm32")]
+mod wasm_language_server;
 mod workspace;
 mod workspace_input;
 mod world;

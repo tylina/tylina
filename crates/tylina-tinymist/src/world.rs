@@ -9,7 +9,6 @@ use tinymist_world::{
 };
 use tinymist_world::{
     font::FontResolverImpl,
-    mock::MockWorkspaceWorldExt,
     package::RegistryPathMapper,
     vfs::{
         Vfs,
@@ -91,9 +90,16 @@ pub(crate) fn create_universe(
     };
 
     Ok(TylinaUniverse::new_raw(
-        workspace
-            .entry_state(main_file)
-            .map_err(|err| SourceMappingError::new(format!("failed to build entry: {err}")))?,
+        tinymist_world::EntryState::new_rooted(
+            workspace.root_path(),
+            Some(
+                typst::syntax::VirtualPath::virtualize(
+                    workspace.root(),
+                    &workspace.path(main_file),
+                )
+                .map_err(|_| SourceMappingError::new("main file is outside the workspace"))?,
+            ),
+        ),
         typst::Features::default(),
         None,
         Vfs::new(resolver, access_model),
@@ -101,6 +107,18 @@ pub(crate) fn create_universe(
         fonts,
         None,
     ))
+}
+
+pub(crate) trait MemoryWorldChange {
+    fn apply_to_universe(&self, universe: &mut TylinaUniverse);
+}
+
+impl MemoryWorldChange for tinymist_world::vfs::mock::MockChange {
+    fn apply_to_universe(&self, universe: &mut TylinaUniverse) {
+        universe.increment_revision(|universe| {
+            universe.vfs().notify_fs_changes(self.changeset().clone());
+        });
+    }
 }
 
 #[cfg(not(target_arch = "wasm32"))]

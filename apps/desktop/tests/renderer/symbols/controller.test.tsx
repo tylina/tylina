@@ -288,6 +288,7 @@ function createLanguageSession(
   return {
     client: {} as never,
     supportsCompletionItemResolve: () => false,
+    whenDocumentReady: vi.fn(async () => true),
     syncDocument: vi.fn(),
     requestEphemeralCompletion: vi.fn(),
     exportDocument: vi.fn(),

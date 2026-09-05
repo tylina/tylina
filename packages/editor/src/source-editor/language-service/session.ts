@@ -21,10 +21,12 @@ import {
 } from './ipc-transport'
 import { createSourceEditorDocument, type SourceEditorDocument } from '../model'
 import type { TinymistCompileStatus } from './compile-status'
+import { createDocumentReadiness } from './document-readiness'
 
 export interface SourceEditorLanguageServiceSession {
   client: SourceEditorLanguageServiceClient
   supportsCompletionItemResolve(): boolean
+  whenDocumentReady(document: SourceEditorDocument): Promise<boolean>
   syncDocument({
     workspace,
     document,
@@ -97,6 +99,8 @@ export function createSourceEditorLanguageServiceSession({
 }): SourceEditorLanguageServiceSession {
   const transport = createSourceEditorLanguageServiceIpcTransport(api)
   const client = createSourceEditorLanguageServiceClient({ transport })
+  const readiness = createDocumentReadiness((uri) => client.getState().openDocuments[uri])
+  let disposed = false
   const disconnectDiagnostics = connectSourceEditorLanguageServiceDiagnostics({
     api,
     client,
@@ -164,6 +168,7 @@ export function createSourceEditorLanguageServiceSession({
   }
 
   async function ensureInitialized(workspace: WorkspaceState): Promise<WorkspaceSessionToken | null> {
+    if (disposed) return null
     const languageServiceWorkspace = createSourceEditorLanguageServiceWorkspace(workspace)
     if (
       initializePromise &&
@@ -215,6 +220,7 @@ export function createSourceEditorLanguageServiceSession({
   }
 
   function resetLanguageServiceWorkspaceState(): void {
+    readiness.invalidate()
     client.resetState()
     syncedResourceContentsByUri.clear()
     pinnedMainFilePath = null
@@ -230,8 +236,12 @@ export function createSourceEditorLanguageServiceSession({
       return supportsCompletionItemResolve
     },
 
+    whenDocumentReady: readiness.wait,
+
     async syncDocument({ workspace, document, contentChanges }) {
-      await syncCurrentDocument({ workspace, document, contentChanges })
+      const synchronization = syncCurrentDocument({ workspace, document, contentChanges })
+      readiness.track(document, synchronization)
+      await synchronization
     },
 
     async requestEphemeralCompletion<TResponse>({
@@ -348,10 +358,13 @@ export function createSourceEditorLanguageServiceSession({
     },
 
     async closeDocument({ document }) {
+      readiness.invalidate(document.uri)
       await client.closeDocument({ document })
     },
 
     async closeWorkspaceDocuments() {
+      readiness.invalidate()
+      workspaceSessionGeneration += 1
       await closeAllWorkspaceDocuments(client)
       await closeAllWorkspaceResources({
         client,
@@ -360,12 +373,15 @@ export function createSourceEditorLanguageServiceSession({
     },
 
     dispose() {
+      disposed = true
+      readiness.dispose()
       disconnectDiagnostics()
     }
   }
 
   function isCurrentWorkspaceSession(token: WorkspaceSessionToken): boolean {
     return (
+      !disposed &&
       workspaceSessionGeneration === token.generation &&
       initializedWorkspaceRootUri === token.rootUri
     )
