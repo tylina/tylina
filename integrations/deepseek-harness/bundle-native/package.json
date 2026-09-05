@@ -27,6 +27,7 @@
     }
   },
   "dependencies": {
+    "@deepseek-ai/dsh-skill-filesystem": "0.1.2-rc.1",
     "ws": "^8.18.3"
   },
   "scripts": {
@@ -35,8 +36,8 @@
   },
   "devDependencies": {
     "@tylina/dsh-plugin": "workspace:*",
-    "typescript": "^6.0.3",
-    "@types/node": "^26.1.0"
+    "@types/node": "^26.1.0",
+    "typescript": "^6.0.3"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "^4.0.2"

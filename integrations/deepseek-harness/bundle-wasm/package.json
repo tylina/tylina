@@ -26,6 +26,7 @@
     }
   },
   "dependencies": {
+    "@deepseek-ai/dsh-skill-filesystem": "0.1.2-rc.1",
     "ws": "^8.18.3"
   },
   "peerDependencies": {

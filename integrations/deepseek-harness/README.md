@@ -7,6 +7,9 @@ Two self-contained profile bundles mount the same Web editor in the Harness side
   This artifact targets the build machine's operating system and CPU architecture.
 
 Both include the complete built Web application, templates, browser resources, renderer and embedding entry.
+Both also register every bundled Typst domain in Harness's Skills catalog using its released filesystem provider.
+The complete Desktop Skills tree, including references, scripts and template resources, is copied at build time.
+Bodies are loaded on demand; the Tylina provider adds no project/user roots or filesystem watchers.
 The editor's source, resources, history, menus and persistence use the existing shared implementations.
 The dialog preserves its editing session when hidden. A separate browser tab is also available.
 
@@ -66,6 +69,8 @@ This installs the tarballs into isolated profiles, launches the real Harness, an
 It verifies authentication, the sidebar action, actual compilation and formatting, CRLF preservation,
 Source input, Undo/Redo, saving, hide/reopen, refresh restoration and native process cleanup.
 It uses no model API key. Screenshots and isolated profile logs live under `.benchmarks`.
+`node --test apps/desktop/tests/integrations/dsh-skills.mjs` also checks discovery, exact bodies and disposal
+against the real released Cordis and Skill registry.
 
 The remaining integration work is tracked in `docs/plans/web-version.md`: Harness workspace/session binding,
 Agent tools and canonical edits, shared external-change handling, and the broader product acceptance matrix.
