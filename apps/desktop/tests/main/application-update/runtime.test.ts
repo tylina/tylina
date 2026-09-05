@@ -8,7 +8,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import {
   createApplicationUpdateRuntime
 } from '../../../src/main/application-update/runtime'
-import { APPLICATION_UPDATE_CHANNELS } from '../../../src/shared/application-update'
+import { APPLICATION_UPDATE_CHANNELS } from '@tylina/editor-host/application-update'
 
 const temporaryDirectories: string[] = []
 

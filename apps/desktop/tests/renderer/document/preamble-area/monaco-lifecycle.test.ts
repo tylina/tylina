@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 
-import { clearDocumentPreambleAreaDecorations } from '../../../../src/renderer/src/document/preamble-area/monaco-lifecycle'
+import { clearDocumentPreambleAreaDecorations } from '../../../../../../packages/editor/src/document/preamble-area/monaco-lifecycle'
 
 describe('Document Preamble Monaco lifecycle', () => {
   afterEach(() => {

@@ -11,7 +11,7 @@ import {
 import {
   createSourceEditorFileUri,
   isSameMonacoSourceEditorUri
-} from '../../../../src/renderer/src/source-editor/uri'
+} from '../../../../../../packages/editor/src/source-editor/uri'
 
 import {
   applyLspTextEdits,

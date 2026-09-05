@@ -7,10 +7,10 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import {
   AgentTranscript,
   AgentTranscriptItem
-} from '../../../src/renderer/src/workspace-agent/transcript'
+} from '../../../../../packages/editor/src/workspace-agent/transcript'
 import type {
   WorkspaceAgentTranscriptItem
-} from '../../../src/renderer/src/workspace-agent/model'
+} from '../../../../../packages/editor/src/workspace-agent/model'
 
 const roots: Array<ReturnType<typeof createRoot>> = []
 

@@ -4,17 +4,17 @@ import { createWorkspaceState } from '@tylina/document-intelligence'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 
-import { EditorSourceRuntime } from '../../../../src/renderer/src/editor/source-repository/editor-source-runtime'
-import { getTylinaMonacoWorkspaceEditBridge } from '../../../../src/renderer/src/editor/source-repository/monaco-workspace-edit-bridge'
+import { EditorSourceRuntime } from '../../../../../../packages/editor/src/editor/source-repository/editor-source-runtime'
+import { getTylinaMonacoWorkspaceEditBridge } from '../../../../../../packages/editor/src/editor/source-repository/monaco-workspace-edit-bridge'
 import {
   createInitialLoadingEditorState,
   createSourcePaneState
-} from '../../../../src/renderer/src/editor/state'
-import { bindSourceEditorDocumentToModel } from '../../../../src/renderer/src/source-editor/model'
-import { isSameMonacoSourceEditorUri } from '../../../../src/renderer/src/source-editor/uri'
-import { createWorkspaceMainFileOpenResult } from '../../../../src/renderer/src/workspace/open-result'
-import { applyPersistedWorkspaceOpenResultToState } from '../../../../src/renderer/src/workspace/persistence-model'
-import type { PersistedWorkspaceRecord } from '../../../../src/shared/workspace-persistence'
+} from '../../../../../../packages/editor/src/editor/state'
+import { bindSourceEditorDocumentToModel } from '../../../../../../packages/editor/src/source-editor/model'
+import { isSameMonacoSourceEditorUri } from '../../../../../../packages/editor/src/source-editor/uri'
+import { createWorkspaceMainFileOpenResult } from '../../../../../../packages/editor/src/workspace/open-result'
+import { applyPersistedWorkspaceOpenResultToState } from '../../../../../../packages/editor/src/workspace/persistence-model'
+import type { PersistedWorkspaceRecord } from '@tylina/editor-host/workspace-persistence'
 
 const runtimes: EditorSourceRuntime[] = []
 

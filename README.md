@@ -51,7 +51,9 @@ Native distributables must be built on their target operating system because the
 ## Repository layout
 
 ```text
-apps/desktop/                   Electron main, preload, renderer, tests, and resources
+apps/desktop/                   Electron main, preload, window entries, tests, and resources
+packages/editor/                Shared editor UI, source models, rendering, and static assets
+packages/editor-host/           Typed host capabilities and shared data contracts
 packages/document-intelligence/ TypeScript provider contracts and editing boundary
 crates/tylina-tinymist/         Native Typst/Tinymist sidecar
 packages/wasm-runtime/          Browser WASM build and real-runtime tests

@@ -10,12 +10,12 @@ import {
   createBundledSlideThemeInitializer,
   loadBundledSlideThemeCatalog
 } from '../../../src/main/template-gallery/bundled-slides'
-import type { TemplateCatalogPackage } from '../../../src/shared/template-gallery'
+import type { TemplateCatalogPackage } from '@tylina/editor-host/template-gallery'
 
 describe('bundled slide themes', () => {
   test('ships a rendered preview for every complete built-in theme', async () => {
     const desktopRootPath = resolve(process.cwd())
-    const publicRootPath = join(desktopRootPath, 'src', 'renderer', 'public')
+    const publicRootPath = join(desktopRootPath, '..', '..', 'packages', 'editor', 'public')
     const previewRootPath = join(
       publicRootPath,
       'template-previews',

@@ -6,7 +6,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 
 import {
   WorkspaceAgentWelcome
-} from '../../../src/renderer/src/workspace-agent/welcome'
+} from '../../../../../packages/editor/src/workspace-agent/welcome'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 

@@ -1,0 +1,260 @@
+import { TYLINA_RENDERED_EVENT, activateSourceEditingSurface } from "../editor/state";
+import { SplitSurface } from "../split/surface-ui";
+import { ConnectedSourcePane } from "../source-editor/connected-pane";
+import { TemplateGalleryModal } from "../templates/gallery/ui";
+import { ExportToolModal } from "../export/tool-ui";
+import { QuickExportNotice } from "../export/quick-notice";
+import { SymbolPalettePopover } from "../symbols/ui";
+import { WorkspaceSidebar } from "../workspace/sidebar-ui";
+import { WorkspaceSessionRestoringSurface } from "../workspace/session-surface";
+import { WorkspaceNoMainDocumentSurface } from "../document/preview-pane";
+import { EditorAvailabilityNotices } from "../app/editor-availability-notices";
+import { WorkspaceSaveNotice } from "../workspace/save-notice";
+import { ConnectedWorkspaceHistoryRuntime } from "../history/connected-runtime";
+import { ConnectedEditorToolsRuntime } from "../app/editor-tools-runtime";
+import { VisualSourceToolModals } from "../editor-tools/visual-source-tools";
+import { ImagePasteNotice } from "../images/notice";
+import { PresenterSpeakerView } from "../presenter/speaker-view";
+import { ConnectedContentImportTool } from "../content-import/runtime";
+import { ConnectedQuickInsertRuntime } from "../quick-insert/connected-runtime";
+import { EditorInteractionShell } from "../workspace/editor-interaction-shell";
+import { AppSettingsSurface } from "../settings/surface";
+import { SlidesModeSuggestionNotice } from "../workspace/slides-mode-suggestion";
+import type { JSX } from 'react'
+import type { useAppViewModel } from '../App'
+
+export function AppSurface(view: ReturnType<typeof useAppViewModel>): JSX.Element {
+  const {
+    applicationUpdate, applyPersistedWorkspaceOpenResult, browsingWorkspaceRecord,
+    clipboardController, colorThemePreference, contentImportApi,
+    document, documentIntelligence, documentPane,
+    documentSourceCommandsRef, editorSettings, editorSourceRuntimeRef,
+    editorState, editorStateRef, editorTools,
+    exportApi, exportController, handleCopyWorkspacePath,
+    handleCopyWorkspaceText, handleCreateDraftWorkspace, handleCreateWorkspaceEntry,
+    handleDeleteRecentEntry, handleDeleteWorkspaceEntry, handleEditorHistory,
+    handleImportWorkspaceEntries, handleKeepCurrentConflictVersion, handleLocateWorkspaceEntry,
+    handleMoveWorkspaceEntry, handleOpenRecentEntry, handleOpenWorkspacePath,
+    handleOpenWorkspaceSourceFile, handleRenameRecentEntry, handleRenameWorkspaceEntry,
+    handleRequestOpenItem, handleRevealWorkspacePath, handleSaveWorkspace,
+    handleSaveWorkspaceAs, handleShowWorkspacePathInfo, handleSourceSelection,
+    handleSwitchWorkspaceMainFile, handleToggleDocumentFileFocus, handleToggleDocumentFileInvisible,
+    handleToggleWorkspaceMainFile, handleUseExternalConflictVersion, imagePasteController,
+    insertMarkup, isProviderUnavailable, isTemplateGalleryOpen,
+    isWorkspaceHistoryAvailable, isWorkspaceSidebarCollapsed, locale,
+    localePreference, mathConversionMode, nodesOpenRequestId,
+    outlineSidebarView, presenterController, quickInsertDefaultInvocation,
+    quickInsertOpenRequest, renderDocumentChromeSurface, resolveFileSearchContent,
+    resolvedTheme, setEditorState, setIsTemplateGalleryOpen,
+    setIsWorkspaceAgentOpen, setIsWorkspaceTerminalMaximized, setIsWorkspaceTerminalOpen,
+    setMathConversionMode, setTemplateGalleryInitialSelectedSpec, shouldShowCompileNotice,
+    shouldShowSplitSurface, slidesModeSuggestion, slidesWorkspace,
+    smoothCaretAnimationEnabled, sourceEditorDiagnosticMarkers, sourceEditorLanguageServiceSession,
+    sourceLensDraft, sourcePaneModel, sourcePaneState,
+    sourceRepository, symbolPalette, symbolPaletteController,
+    syncedSourceEditorDocument, t, templateGallery,
+    templateGalleryInitialSelectedSpec, tinymistCompileStatus, visualSourceTools,
+    workspaceAgent, workspaceAgentContext, workspaceAgentSelection,
+    workspaceFileRevealRequest, workspaceHistory, workspaceHistoryRequests,
+    workspacePersistence, workspaceSaveIssue, workspaceSaveIssueMessage,
+    workspaceSessionSurfaceKind, workspaceSidebarModel, workspaceSidebarTooling,
+    workspaceTerminal
+  } = view
+  return (
+    <main
+      className={`app mode-${editorState.mode}`}
+      data-testid="tylina-root"
+      data-preview-kind={editorState.preview.kind}
+      data-compile-status={editorState.compileStatus}
+      data-provider-status={isProviderUnavailable ? 'unavailable' : 'available'}
+      data-rendered-event={TYLINA_RENDERED_EVENT}
+      data-workspace-sidebar-collapsed={isWorkspaceSidebarCollapsed ? 'true' : 'false'}
+      data-color-theme={resolvedTheme}
+      data-color-theme-preference={colorThemePreference}
+      data-locale={locale}
+      data-locale-preference={localePreference}
+      data-smooth-caret-animation={smoothCaretAnimationEnabled ? 'true' : 'false'}
+    >
+      <WorkspaceSidebar
+        model={workspaceSidebarModel} nodesOpenRequestId={nodesOpenRequestId}
+        isSourceVisible={workspaceSessionSurfaceKind === 'editor' && shouldShowSplitSurface}
+        onRequestOpenItem={handleRequestOpenItem} onCreateDraft={handleCreateDraftWorkspace}
+        onOpenTemplateGallery={() => {
+          setTemplateGalleryInitialSelectedSpec(null)
+          setIsTemplateGalleryOpen(true)
+        }}
+        onOpenRecentEntry={handleOpenRecentEntry} onDeleteRecentEntry={handleDeleteRecentEntry}
+        onRenameRecentEntry={handleRenameRecentEntry}
+        onOpenSourceFile={handleOpenWorkspaceSourceFile} onSwitchMainFile={handleSwitchWorkspaceMainFile}
+        onToggleMainFile={handleToggleWorkspaceMainFile} onToggleDocumentFileInvisible={handleToggleDocumentFileInvisible}
+        onToggleDocumentFileFocus={handleToggleDocumentFileFocus}
+        onCreateWorkspaceEntry={handleCreateWorkspaceEntry} onRenameWorkspaceEntry={handleRenameWorkspaceEntry}
+        onMoveWorkspaceEntry={handleMoveWorkspaceEntry} onImportWorkspaceEntries={handleImportWorkspaceEntries}
+        resolveDroppedFilePath={workspacePersistence?.resolveDroppedFilePath}
+        resolveFileSearchContent={resolveFileSearchContent} fileRevealRequest={workspaceFileRevealRequest}
+        onDeleteWorkspaceEntry={handleDeleteWorkspaceEntry}
+        onRevealWorkspacePath={handleRevealWorkspacePath} onShowWorkspacePathInfo={handleShowWorkspacePathInfo}
+        onOpenWorkspacePath={handleOpenWorkspacePath}
+        onCopyWorkspacePath={handleCopyWorkspacePath}
+        onCopyWorkspaceText={handleCopyWorkspaceText}
+        tooling={workspaceSidebarTooling}
+        slides={slidesWorkspace}
+        outlineView={outlineSidebarView.view}
+        onOutlineViewChange={outlineSidebarView.setView}
+      />
+      <EditorInteractionShell
+        terminalApi={workspaceTerminal} agentApi={workspaceAgent}
+        agentSelectionContext={workspaceAgentSelection.context}
+        agentAutomaticContext={workspaceAgentContext.automaticContext}
+        agentOpenRequest={workspaceAgentSelection.openRequest}
+        workspaceAgentAttachmentCandidates={workspaceAgentContext.attachmentCandidates}
+        workspaceAgentLinkEntries={workspaceAgentContext.linkNavigationEntries}
+        workspaceAgentDocumentContext={workspaceAgentContext.documentContext}
+        workspaceAgentHistoryContext={workspaceHistoryRequests.agentContext}
+        workspaceRootPath={editorState.workspace.rootPath} resolvedTheme={resolvedTheme}
+        onShowWorkspaceHistory={isWorkspaceHistoryAvailable
+          ? workspaceHistoryRequests.requestOpen
+          : undefined}
+        onLocateWorkspaceEntry={handleLocateWorkspaceEntry}
+        onOpenWorkspaceSource={handleOpenWorkspaceSourceFile}
+        onManageAgentConnections={editorSettings
+          ? () => void editorSettings.showSettings('agent')
+          : undefined}
+        onAgentOpenChange={setIsWorkspaceAgentOpen} onTerminalOpenChange={setIsWorkspaceTerminalOpen} onTerminalMaximizedChange={setIsWorkspaceTerminalMaximized}
+        externalEditTransition={editorState.externalEditTransition} onCopy={clipboardController.handleCopyCapture}
+        onCut={clipboardController.handleCutCapture}
+        onPaste={(event) => {
+          imagePasteController.handlePasteCapture(event) || clipboardController.handlePasteCapture(event)
+        }}
+      >
+        <EditorAvailabilityNotices
+          compileError={shouldShowCompileNotice ? editorState.compileError : null}
+          providerUnavailable={isProviderUnavailable}
+        />
+        {workspaceSessionSurfaceKind === 'restoring' ? (
+          renderDocumentChromeSurface(<WorkspaceSessionRestoringSurface />)
+        ) : workspaceSessionSurfaceKind === 'workspace-empty' ? (
+          renderDocumentChromeSurface(
+            <WorkspaceNoMainDocumentSurface workspace={browsingWorkspaceRecord} />
+          )
+        ) : shouldShowSplitSurface ? (
+          <SplitSurface
+            sourcePane={
+              <ConnectedSourcePane
+                sourcePaneState={sourcePaneState}
+                model={sourcePaneModel}
+                diagnosticMarkers={sourceEditorDiagnosticMarkers}
+                languageServiceSession={sourceEditorLanguageServiceSession}
+                syncedDocument={syncedSourceEditorDocument}
+                isActive={editorState.activeEditingSurface === 'source'}
+                repository={sourceRepository}
+                visualTools={visualSourceTools}
+                symbolPalette={symbolPaletteController}
+                onActivate={() => setEditorState(activateSourceEditingSurface)}
+                onHistory={handleEditorHistory}
+                onSelectSourceRange={handleSourceSelection}
+              />
+            }
+            documentPane={documentPane}
+          />
+        ) : (
+          documentPane
+        )}
+      </EditorInteractionShell>
+      {templateGallery ? (
+        <TemplateGalleryModal
+          api={templateGallery}
+          initialSelectedSpec={templateGalleryInitialSelectedSpec}
+          isOpen={isTemplateGalleryOpen}
+          onClose={() => setIsTemplateGalleryOpen(false)}
+          onOpenResult={applyPersistedWorkspaceOpenResult}
+        />
+      ) : null}
+      {exportApi ? (
+        <ExportToolModal
+          isOpen={exportController.isExportToolOpen}
+          onClose={exportController.closeExportTool}
+          onChooseDestination={exportController.chooseDestination}
+          onExport={exportController.runExport}
+          onPreview={exportController.previewExport}
+        />
+      ) : null}
+      <ConnectedContentImportTool
+        api={contentImportApi}
+        documentIntelligence={documentIntelligence}
+        workspacePersistence={workspacePersistence}
+        locale={locale}
+        mathConversionMode={mathConversionMode}
+        onMathConversionModeChange={setMathConversionMode}
+        state={editorState}
+        sourceCommands={documentSourceCommandsRef.current}
+        hasSourceLens={Boolean(sourceLensDraft)}
+      />
+      <ConnectedEditorToolsRuntime
+        api={editorTools}
+        updateApi={applicationUpdate}
+        session={sourceEditorLanguageServiceSession}
+        workspace={editorState.workspace}
+        document={sourcePaneState.document}
+        compileStatus={tinymistCompileStatus}
+        fontPreamble={visualSourceTools.fontPreamble}
+        onCopy={handleCopyWorkspaceText}
+      />
+      <VisualSourceToolModals tools={visualSourceTools} />
+      <ConnectedQuickInsertRuntime
+        api={editorTools}
+        documentIntelligence={documentIntelligence}
+        editorStateRef={editorStateRef}
+        sourceRepository={() => editorSourceRuntimeRef.current.repository}
+        documentSourceCommands={documentSourceCommandsRef}
+        request={{ ...quickInsertOpenRequest, defaultInvocation: quickInsertDefaultInvocation }}
+        visualTools={visualSourceTools}
+        symbolPalette={symbolPaletteController}
+        sourceLensOwned={Boolean(sourceLensDraft)}
+        onInsertMarkup={insertMarkup}
+        onOpenAgent={workspaceAgent
+          ? workspaceAgentSelection.requestOpenWithAttachment
+          : undefined}
+      />
+      <ConnectedWorkspaceHistoryRuntime
+        api={workspaceHistory}
+        documentIntelligence={documentIntelligence}
+        state={editorState}
+        stateRef={editorStateRef}
+        setState={setEditorState}
+        repository={sourceRepository}
+        available={isWorkspaceHistoryAvailable}
+        openRequest={workspaceHistoryRequests.openRequest}
+        sourceLensActive={Boolean(sourceLensDraft)}
+        recoveryRequired={workspaceSaveIssue?.kind === 'missing'}
+      />
+      {symbolPalette ? (
+        <SymbolPalettePopover
+          isOpen={symbolPaletteController.isOpen}
+          anchorRect={symbolPaletteController.anchorRect}
+          sourceLensOwned={symbolPaletteController.sourceLensOwned}
+          loadSymbols={symbolPaletteController.loadSymbols}
+          onClose={symbolPaletteController.close}
+          onInsert={symbolPaletteController.insertSymbol}
+        />
+      ) : null}
+      <AppSettingsSurface api={editorSettings} agentApi={workspaceAgent} />
+      <QuickExportNotice notice={exportController.quickExportNotice} />
+      <ImagePasteNotice notice={imagePasteController.notice} />
+      <WorkspaceSaveNotice
+        issue={workspaceSaveIssue}
+        message={workspaceSaveIssueMessage}
+        saveLabel={t('workspace.restoreFile')}
+        saveAsLabel={t('menu.saveAs')}
+        useExternalVersionLabel={t('workspace.useExternalVersion')}
+        keepCurrentChangesLabel={t('workspace.keepCurrentChanges')}
+        onSave={() => void handleSaveWorkspace()}
+        onSaveAs={() => void handleSaveWorkspaceAs()}
+        onUseExternalVersion={() => void handleUseExternalConflictVersion()}
+        onKeepCurrentChanges={() => void handleKeepCurrentConflictVersion()}
+      />
+      <SlidesModeSuggestionNotice suggestion={slidesModeSuggestion} />
+      <PresenterSpeakerView controller={presenterController} />
+    </main>
+  )
+}

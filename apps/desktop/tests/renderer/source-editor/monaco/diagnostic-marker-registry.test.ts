@@ -6,7 +6,7 @@ import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 import {
   applyMonacoSourceDiagnosticMarkers,
   retainMonacoSourceDiagnosticMarkers
-} from '../../../../src/renderer/src/source-editor/monaco/diagnostic-marker-registry'
+} from '../../../../../../packages/editor/src/source-editor/monaco/diagnostic-marker-registry'
 
 describe('shared Monaco diagnostic markers', () => {
   afterEach(() => {

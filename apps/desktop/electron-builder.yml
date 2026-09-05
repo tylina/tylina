@@ -35,6 +35,8 @@ extraResources:
     to: skills
     filter:
       - "**/*"
+  - from: ../../packages/editor-host/resources/skills/catalog.json
+    to: skills/catalog.json
 
 asarUnpack:
   - node_modules/node-pty/**/*

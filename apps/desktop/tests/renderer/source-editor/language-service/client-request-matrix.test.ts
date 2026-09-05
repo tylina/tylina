@@ -5,8 +5,8 @@ import { createWorkspaceState } from '@tylina/document-intelligence'
 import {
   createSourceEditorLanguageServiceClient,
   type SourceEditorLanguageServiceTransport
-} from '../../../../src/renderer/src/source-editor/language-service/client'
-import { createSourceEditorDocument } from '../../../../src/renderer/src/source-editor/model'
+} from '../../../../../../packages/editor/src/source-editor/language-service/client'
+import { createSourceEditorDocument } from '../../../../../../packages/editor/src/source-editor/model'
 
 describe('source editor language service request matrix', () => {
   test('routes completion, hover, definition, references, document symbols, selection ranges, rename, formatting, code action, and semantic tokens requests to transport without inventing responses', async () => {

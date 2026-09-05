@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 
-import { createVisibleWorkspaceTreeItems } from '../../../src/renderer/src/workspace/sidebar-ui-model'
-import type { WorkspaceSidebarTreeItem } from '../../../src/renderer/src/workspace/ui-model'
+import { createVisibleWorkspaceTreeItems } from '../../../../../packages/editor/src/workspace/sidebar-ui-model'
+import type { WorkspaceSidebarTreeItem } from '../../../../../packages/editor/src/workspace/ui-model'
 
 describe('workspace sidebar visibility model', () => {
   test('uses current file contents without rebuilding the structural tree', () => {

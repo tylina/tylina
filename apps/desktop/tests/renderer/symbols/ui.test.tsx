@@ -4,9 +4,9 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
-import { SymbolPalettePopover } from '../../../src/renderer/src/symbols/ui'
-import type { TypstSymbol } from '../../../src/renderer/src/symbols/model'
-import { isSourceLensOwnedFocusTarget } from '../../../src/renderer/src/source-lens/owned-focus'
+import { SymbolPalettePopover } from '../../../../../packages/editor/src/symbols/ui'
+import type { TypstSymbol } from '../../../../../packages/editor/src/symbols/model'
+import { isSourceLensOwnedFocusTarget } from '../../../../../packages/editor/src/source-lens/owned-focus'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true

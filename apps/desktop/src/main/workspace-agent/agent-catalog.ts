@@ -15,7 +15,7 @@ import type {
   WorkspaceAgentConfiguredAgentInput,
   WorkspaceAgentConnectionTestResult,
   WorkspaceAgentTestConnectionRequest
-} from '../../shared/workspace-agent'
+} from '@tylina/editor-host/workspace-agent'
 import {
   createAcpRuntime,
   type AcpRuntime,

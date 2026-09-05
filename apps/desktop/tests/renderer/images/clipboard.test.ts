@@ -5,7 +5,7 @@ import { describe, expect, test } from 'vitest'
 import {
   extractClipboardImage,
   readClipboardImageBase64
-} from '../../../src/renderer/src/images/clipboard'
+} from '../../../../../packages/editor/src/images/clipboard'
 
 describe('clipboard images', () => {
   test('extracts a supported image without intercepting text-only clipboard data', () => {

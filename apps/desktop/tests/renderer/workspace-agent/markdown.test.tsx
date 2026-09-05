@@ -7,10 +7,10 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import {
   renderWorkspaceAgentMarkdown,
   WorkspaceAgentMarkdown
-} from '../../../src/renderer/src/workspace-agent/markdown'
+} from '../../../../../packages/editor/src/workspace-agent/markdown'
 import type {
   WorkspaceAgentLinkNavigation
-} from '../../../src/renderer/src/workspace-agent/link-navigation'
+} from '../../../../../packages/editor/src/workspace-agent/link-navigation'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean })
   .IS_REACT_ACT_ENVIRONMENT = true

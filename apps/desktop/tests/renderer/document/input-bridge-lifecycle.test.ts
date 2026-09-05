@@ -7,7 +7,7 @@ import {
   createDocumentTargetAnchorCaretPositions,
   createInitialEditorState,
   shouldRetainDocumentInputBridgePlacement
-} from '../../../src/renderer/src/editor/state'
+} from '../../../../../packages/editor/src/editor/state'
 
 describe('Document input bridge lifecycle', () => {
   test('retains the same input surface while an accepted caret waits for remapping', () => {

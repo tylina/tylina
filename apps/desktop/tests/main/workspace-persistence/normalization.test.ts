@@ -4,7 +4,7 @@ import {
   normalizeWorkspaceRecord,
   parsePersistedWorkspaceRecent
 } from '../../../src/main/workspace-persistence/normalization'
-import { WORKSPACE_RECENT_ENTRY_LIMIT } from '../../../src/shared/workspace-persistence'
+import { WORKSPACE_RECENT_ENTRY_LIMIT } from '@tylina/editor-host/workspace-persistence'
 
 describe('workspace persistence normalization', () => {
   test('caps persisted recent metadata and keeps the newest entries', () => {

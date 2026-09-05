@@ -8,12 +8,12 @@ import {
   applyRenderedSvgPages,
   createInitialEditorState,
   type EditorState
-} from '../../../src/renderer/src/editor/state'
+} from '../../../../../packages/editor/src/editor/state'
 import type {
   IncrementalSvgDomRenderer,
   IncrementalSvgThumbnailPage,
   IncrementalSvgThumbnailRequest
-} from '../../../src/renderer/src/preview/incremental-svg-dom-renderer'
+} from '../../../../../packages/editor/src/preview/incremental-svg-dom-renderer'
 import {
   createSlidesThumbnailPixelPerPt,
   slidesThumbnailCacheLimit,
@@ -23,7 +23,7 @@ import {
   useSlidesThumbnailPages,
   type SlidesThumbnailDemand,
   type SlidesThumbnailPagesModel
-} from '../../../src/renderer/src/document/use-slides-thumbnail-pages'
+} from '../../../../../packages/editor/src/document/use-slides-thumbnail-pages'
 import { createDeferred } from '../test-support/deferred'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =

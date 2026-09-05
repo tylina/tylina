@@ -4,14 +4,14 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
-import { AppSettingsSurface } from '../../../src/renderer/src/settings/surface'
+import { AppSettingsSurface } from '../../../../../packages/editor/src/settings/surface'
 import {
   PREFERRED_WORKSPACE_AGENT_STORAGE_KEY
-} from '../../../src/renderer/src/workspace-agent/preference'
+} from '../../../../../packages/editor/src/workspace-agent/preference'
 import type {
   EditorSettingsApi,
   EditorSettingsSection
-} from '../../../src/shared/editor-settings'
+} from '@tylina/editor-host/editor-settings'
 import {
   createAgentApiFixture
 } from '../workspace-agent/runtime-fixture'

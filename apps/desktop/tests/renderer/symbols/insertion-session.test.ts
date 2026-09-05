@@ -4,7 +4,7 @@ import {
   advanceSymbolInsertionSession,
   isCurrentSymbolInsertionSession,
   type SymbolInsertionSession
-} from '../../../src/renderer/src/symbols/insertion-session'
+} from '../../../../../packages/editor/src/symbols/insertion-session'
 
 const session: SymbolInsertionSession = {
   activeSurface: 'document',

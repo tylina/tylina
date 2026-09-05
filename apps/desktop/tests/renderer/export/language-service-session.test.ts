@@ -2,8 +2,8 @@ import { describe, expect, test, vi } from 'vitest'
 
 import { createWorkspaceState } from '@tylina/document-intelligence'
 
-import type { SourceEditorLanguageServiceApi } from '../../../src/shared/source-editor-language-service'
-import { createSourceEditorLanguageServiceSession } from '../../../src/renderer/src/source-editor/language-service/session'
+import type { SourceEditorLanguageServiceApi } from '@tylina/editor-host/source-editor-language-service'
+import { createSourceEditorLanguageServiceSession } from '../../../../../packages/editor/src/source-editor/language-service/session'
 
 describe('export language service session', () => {
   test('syncs current memory source and exports through Tinymist without writing', async () => {

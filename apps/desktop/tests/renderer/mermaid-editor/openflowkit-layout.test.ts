@@ -4,8 +4,8 @@ import {
   buildOpenFlowKitElkGraph,
   collectOpenFlowKitElkPositions,
   fallbackOpenFlowKitPositions
-} from '../../../src/renderer/src/mermaid-editor/openflowkit/layout-graph'
-import { parseOpenFlowKitMermaid } from '../../../src/renderer/src/mermaid-editor/openflowkit/model'
+} from '../../../../../packages/editor/src/mermaid-editor/openflowkit/layout-graph'
+import { parseOpenFlowKitMermaid } from '../../../../../packages/editor/src/mermaid-editor/openflowkit/model'
 
 describe('OpenFlowKit ELK layout graph', () => {
   it('keeps direction and ordinary edges in a compact worker payload', () => {

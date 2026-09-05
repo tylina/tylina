@@ -4,7 +4,7 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
-import { QuickInsertRuntime } from '../../../src/renderer/src/quick-insert/runtime'
+import { QuickInsertRuntime } from '../../../../../packages/editor/src/quick-insert/runtime'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 

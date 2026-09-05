@@ -1,12 +1,12 @@
 import { mkdir, stat } from 'node:fs/promises'
 import { dirname, relative, resolve, sep } from 'node:path'
 
-import type { WorkspaceFolderChangedEvent } from '../../shared/workspace-persistence'
-import { createWorkspacePathKey } from '../../shared/workspace-path'
+import type { WorkspaceFolderChangedEvent } from '@tylina/editor-host/workspace-persistence'
+import { createWorkspacePathKey } from '@tylina/editor-host/workspace-path'
 import {
   createVirtualWorkspacePath,
   readPersistedDraftWorkspaceId
-} from '../../shared/virtual-workspace-path'
+} from '@tylina/editor-host/virtual-workspace-path'
 import { createDraftDirectoryPath } from './drafts'
 
 export interface WorkspaceWatchTarget {

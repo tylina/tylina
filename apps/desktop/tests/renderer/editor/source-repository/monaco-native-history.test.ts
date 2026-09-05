@@ -3,8 +3,8 @@
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest'
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 
-import { MonacoUndoAdapter } from '../../../../src/renderer/src/editor/source-repository/monaco-undo-adapter'
-import { initializeTylinaMonacoServices } from '../../../../src/renderer/src/editor/source-repository/monaco-workspace-edit-bridge'
+import { MonacoUndoAdapter } from '../../../../../../packages/editor/src/editor/source-repository/monaco-undo-adapter'
+import { initializeTylinaMonacoServices } from '../../../../../../packages/editor/src/editor/source-repository/monaco-workspace-edit-bridge'
 
 const editors: monaco.editor.IStandaloneCodeEditor[] = []
 let fixtureId = 0

@@ -1,10 +1,10 @@
 import { describe, expect, test, vi } from 'vitest'
 import { createWorkspaceState } from '@tylina/document-intelligence'
 
-import type { TylinaApi } from '../../../src/shared/document-intelligence'
+import type { TylinaApi } from '@tylina/editor-host/document-intelligence'
 import {
   createDocumentIntelligenceProviderApi
-} from '../../../src/renderer/src/document-intelligence/provider-api'
+} from '../../../../../packages/editor/src/document-intelligence/provider-api'
 
 describe('Document intelligence provider API', () => {
   test('projects every workspace request before it reaches the IPC adapter', async () => {

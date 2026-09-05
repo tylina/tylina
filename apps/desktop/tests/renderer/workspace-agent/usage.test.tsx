@@ -6,10 +6,10 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 
 import {
   WorkspaceAgentUsageIndicator
-} from '../../../src/renderer/src/workspace-agent/usage'
+} from '../../../../../packages/editor/src/workspace-agent/usage'
 import {
   WorkspaceAgentSurface
-} from '../../../src/renderer/src/workspace-agent/runtime'
+} from '../../../../../packages/editor/src/workspace-agent/runtime'
 import { createAgentApiFixture } from './runtime-fixture'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean })

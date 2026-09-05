@@ -6,7 +6,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 
 import {
   WorkspaceAgentSurface
-} from '../../../src/renderer/src/workspace-agent/runtime'
+} from '../../../../../packages/editor/src/workspace-agent/runtime'
 import {
   createAgentApiFixture,
   setTextareaValue

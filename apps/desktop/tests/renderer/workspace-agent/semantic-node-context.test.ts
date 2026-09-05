@@ -3,7 +3,7 @@ import type { DocumentNode } from '@tylina/document-intelligence'
 
 import {
   createWorkspaceAgentSemanticNodeContext
-} from '../../../src/renderer/src/workspace-agent/semantic-node-context'
+} from '../../../../../packages/editor/src/workspace-agent/semantic-node-context'
 
 describe('workspace agent semantic node context', () => {
   test('captures an exact current provider node as a bounded automatic context', () => {

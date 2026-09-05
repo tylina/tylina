@@ -8,22 +8,22 @@ import type {
   SourceCommandPlan
 } from '@tylina/document-intelligence'
 
-import type { TylinaApi } from '../../../src/shared/document-intelligence'
+import type { TylinaApi } from '@tylina/editor-host/document-intelligence'
 import {
   applyDocumentStructureSelectionRange,
   applySelectedRenderedSelectionBoxes,
   createInitialEditorState,
   type EditorState
-} from '../../../src/renderer/src/editor/state'
+} from '../../../../../packages/editor/src/editor/state'
 import type {
   DocumentSourceCommands
-} from '../../../src/renderer/src/editor/source-repository/document-source-commands'
+} from '../../../../../packages/editor/src/editor/source-repository/document-source-commands'
 import {
   createDocumentFunctionArgumentDraft,
   useDocumentFunctionArgumentEditor,
   type DocumentFunctionArgumentEditor
-} from '../../../src/renderer/src/document/use-document-function-argument-editor'
-import type { SourceLensDraft } from '../../../src/renderer/src/source-lens/model'
+} from '../../../../../packages/editor/src/document/use-document-function-argument-editor'
+import type { SourceLensDraft } from '../../../../../packages/editor/src/source-lens/model'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean })
   .IS_REACT_ACT_ENVIRONMENT = true

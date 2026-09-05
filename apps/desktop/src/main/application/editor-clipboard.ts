@@ -9,7 +9,7 @@ import {
   readTylinaTypstSourceFromHtml,
   type EditorClipboardPayload,
   type EditorClipboardRepresentation
-} from '../../shared/clipboard'
+} from '@tylina/editor-host/clipboard'
 
 interface ClipboardReader {
   readText(): string

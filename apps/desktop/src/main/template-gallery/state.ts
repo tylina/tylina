@@ -3,7 +3,7 @@ import {
   type TemplateCatalogPackage,
   type TemplateGalleryState,
   type TemplateRecentEntry
-} from '../../shared/template-gallery'
+} from '@tylina/editor-host/template-gallery'
 import {
   asArray,
   asFiniteNumber,

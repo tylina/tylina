@@ -4,12 +4,12 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
-import { WorkspaceAgentSurface } from '../../../src/renderer/src/workspace-agent/runtime'
+import { WorkspaceAgentSurface } from '../../../../../packages/editor/src/workspace-agent/runtime'
 import type {
   WorkspaceHistoryApi,
   WorkspaceHistoryEntry,
   WorkspaceHistoryRecordRequest
-} from '../../../src/shared/workspace-history'
+} from '@tylina/editor-host/workspace-history'
 import {
   createAgentApiFixture,
   flushAgentPromises

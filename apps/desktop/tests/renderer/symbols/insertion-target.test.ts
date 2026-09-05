@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 
-import { createSymbolInsertionTarget } from '../../../src/renderer/src/symbols/insertion-target'
+import { createSymbolInsertionTarget } from '../../../../../packages/editor/src/symbols/insertion-target'
 
 describe('symbol insertion target', () => {
   test('uses Monaco selection for Source without requiring Document range state', () => {

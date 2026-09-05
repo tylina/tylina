@@ -8,7 +8,7 @@ import {
   resolveWorkspaceTreeCreateEditorIndex,
   resolveWorkspaceTreeCommitName,
   resolveWorkspaceTreeEditName
-} from '../../../src/renderer/src/workspace/file-tree-model'
+} from '../../../../../packages/editor/src/workspace/file-tree-model'
 
 describe('workspace file tree model', () => {
   test('uses the exact filename entered instead of forcing a Typst extension', () => {

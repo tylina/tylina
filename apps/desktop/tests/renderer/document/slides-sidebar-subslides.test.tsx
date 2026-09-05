@@ -5,11 +5,11 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { SourceRange } from '@tylina/document-intelligence'
 
-import { useSlidesModeController } from '../../../src/renderer/src/document/slides-mode'
+import { useSlidesModeController } from '../../../../../packages/editor/src/document/slides-mode'
 import {
   SlidesSidebar,
   type SlidesSidebarModel
-} from '../../../src/renderer/src/document/slides-sidebar'
+} from '../../../../../packages/editor/src/document/slides-sidebar'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true

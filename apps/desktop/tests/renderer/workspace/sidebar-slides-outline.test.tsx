@@ -5,12 +5,12 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
 import { createInitialEditorState, createSourcePaneState } from
-  '../../../src/renderer/src/editor/state'
+  '../../../../../packages/editor/src/editor/state'
 import type { SlidesSidebarModel } from
-  '../../../src/renderer/src/document/slides-sidebar'
+  '../../../../../packages/editor/src/document/slides-sidebar'
 import { WorkspaceSidebarTools, type WorkspaceSidebarTooling } from
-  '../../../src/renderer/src/workspace/sidebar-tools'
-import { WorkspaceSidebar } from '../../../src/renderer/src/workspace/sidebar-ui'
+  '../../../../../packages/editor/src/workspace/sidebar-tools'
+import { WorkspaceSidebar } from '../../../../../packages/editor/src/workspace/sidebar-ui'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean })
   .IS_REACT_ACT_ENVIRONMENT = true

@@ -7,7 +7,7 @@ import {
   isPersistedDraftWorkspaceRootPath,
   isVirtualWorkspaceRootPath,
   readPersistedDraftWorkspaceId
-} from '../../src/shared/virtual-workspace-path'
+} from '@tylina/editor-host/virtual-workspace-path'
 
 describe('virtual workspace path protocol', () => {
   test('classifies only canonical virtual workspace roots', () => {

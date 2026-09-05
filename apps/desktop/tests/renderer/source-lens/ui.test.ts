@@ -6,7 +6,7 @@ import {
   createSourceLensResizedSize,
   createSourceLensEditorSizing,
   createSourceLensEditorViewportHeight
-} from '../../../src/renderer/src/source-lens/layout'
+} from '../../../../../packages/editor/src/source-lens/layout'
 
 describe('source lens editor layout', () => {
   test('prefers placing the lens below the selected document range', () => {

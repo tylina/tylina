@@ -8,7 +8,7 @@ import { createWorkspacePersistenceService } from '../../../src/main/workspace-p
 import type {
   PersistedRecentEntry,
   PersistedWorkspaceSession
-} from '../../../src/shared/workspace-persistence'
+} from '@tylina/editor-host/workspace-persistence'
 
 describe('workspace session recovery', () => {
   test('keeps recents and restores the first available entry when the current file disappeared', async () => {

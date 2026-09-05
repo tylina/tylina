@@ -8,7 +8,7 @@ import {
   HELP_DOCUMENTS,
   HELP_EXTERNAL_URLS,
   type HelpDocumentId
-} from '../../../src/shared/help-documents'
+} from '@tylina/editor-host/help-documents'
 import {
   createHelpDocumentOpenResult,
   resolveHelpDocumentsRootPath

@@ -15,7 +15,7 @@ import {
   setEditorMode,
   type EditorState,
   type Mode
-} from '../../../../src/renderer/src/editor/state'
+} from '../../../../../../packages/editor/src/editor/state'
 import { createSourceRangeForOffsets } from './helpers'
 
 describe('Document feedback invariant', () => {

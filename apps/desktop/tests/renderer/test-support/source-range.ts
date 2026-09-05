@@ -1,7 +1,7 @@
 import {
   createSourceRangeForSelection,
   type EditorState
-} from '../../../src/renderer/src/editor/state'
+} from '../../../../../packages/editor/src/editor/state'
 
 export function createTestNodeRange(
   state: EditorState,

@@ -3,7 +3,7 @@ import type { IpcRenderer } from 'electron'
 import {
   DOCUMENT_INTELLIGENCE_CHANNELS,
   type TylinaApi
-} from '../shared/document-intelligence'
+} from '@tylina/editor-host/document-intelligence'
 
 export function createDocumentIntelligencePreloadApi(
   ipcRenderer: Pick<IpcRenderer, 'invoke'>

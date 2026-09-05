@@ -12,7 +12,7 @@ import {
   lspRangeToSourceSelection,
   sourceOffsetToLspPosition,
   sourceSelectionToLspRange
-} from '../../../src/renderer/src/source-editor/model'
+} from '../../../../../packages/editor/src/source-editor/model'
 
 describe('source editor model', () => {
   test('keeps insertion request identities separate across editor tools', () => {

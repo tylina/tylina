@@ -8,7 +8,7 @@ import {
   selectAdjacentTerminalId,
   selectTerminalAfterClose,
   type WorkspaceTerminalSessionView
-} from '../../../src/renderer/src/workspace-terminal/model'
+} from '../../../../../packages/editor/src/workspace-terminal/model'
 
 describe('workspace terminal panel model', () => {
   const sessions = ['one', 'two', 'three'].map((id) => ({

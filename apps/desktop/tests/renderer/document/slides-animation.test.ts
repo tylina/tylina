@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import type { SlideDeckInspection } from '@tylina/document-intelligence'
 
-import { isSingleSubslideAddition } from '../../../src/renderer/src/document/slides-animation'
+import { isSingleSubslideAddition } from '../../../../../packages/editor/src/document/slides-animation'
 
 describe('Slides Mode animation semantics', () => {
   test('accepts one new subslide even when the original subslide spans physical pages', () => {

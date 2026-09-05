@@ -2,13 +2,13 @@
 
 import { describe, expect, test, vi } from 'vitest'
 
-import { createEditorClipboardController } from '../../../src/renderer/src/clipboard/controller'
+import { createEditorClipboardController } from '../../../../../packages/editor/src/clipboard/controller'
 import {
   applySelectedSourceRange,
   createInitialEditorState,
   createSourceRangeForSelection
-} from '../../../src/renderer/src/editor/state'
-import { TYLINA_TYPST_SOURCE_MIME } from '../../../src/shared/clipboard'
+} from '../../../../../packages/editor/src/editor/state'
+import { TYLINA_TYPST_SOURCE_MIME } from '@tylina/editor-host/clipboard'
 import {
   createCaretState,
   createClipboardEvent,

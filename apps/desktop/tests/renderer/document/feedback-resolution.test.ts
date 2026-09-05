@@ -5,7 +5,7 @@ import { createWorkspaceState } from '@tylina/document-intelligence'
 import {
   resolveDocumentCollapsedSourceFeedback,
   type DocumentCollapsedSourceFeedbackProvider
-} from '../../../src/renderer/src/document/feedback-resolution'
+} from '../../../../../packages/editor/src/document/feedback-resolution'
 
 describe('document collapsed source feedback resolution', () => {
   test('prefers provider visible structure semantics over rendered text positions inside math', async () => {

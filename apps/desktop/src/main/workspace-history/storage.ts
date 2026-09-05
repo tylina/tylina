@@ -6,13 +6,13 @@ import type {
   WorkspaceHistoryAgentEditReference,
   WorkspaceHistoryEntry,
   WorkspaceHistoryRecordRequest
-} from '../../shared/workspace-history'
+} from '@tylina/editor-host/workspace-history'
 import {
   WORKSPACE_HISTORY_MAX_FILES_PER_SNAPSHOT,
   WORKSPACE_HISTORY_MAX_PATH_BYTES,
   WORKSPACE_HISTORY_MAX_SNAPSHOT_BYTES
-} from '../../shared/workspace-history'
-import { normalizeWorkspaceAgentId } from '../../shared/workspace-agent'
+} from '@tylina/editor-host/workspace-history'
+import { normalizeWorkspaceAgentId } from '@tylina/editor-host/workspace-agent'
 
 const HISTORY_SNAPSHOT_VERSION = 2
 const HISTORY_OBJECT_HASH_PATTERN = /^[a-f0-9]{64}$/u

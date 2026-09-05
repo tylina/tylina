@@ -6,14 +6,14 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 
 import {
   WorkspaceAgentSkillPicker
-} from '../../../src/renderer/src/workspace-agent/skill-picker'
+} from '../../../../../packages/editor/src/workspace-agent/skill-picker'
 import {
   filterWorkspaceAgentSkills
-} from '../../../src/renderer/src/workspace-agent/skill-catalog'
-import { translate } from '../../../src/shared/locale'
+} from '../../../../../packages/editor/src/workspace-agent/skill-catalog'
+import { translate } from '@tylina/editor-host/locale'
 import {
   getWorkspaceAgentSkillEntrypoint
-} from '../../../src/shared/workspace-agent-skills'
+} from '@tylina/editor-host/workspace-agent-skills'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean })
   .IS_REACT_ACT_ENVIRONMENT = true

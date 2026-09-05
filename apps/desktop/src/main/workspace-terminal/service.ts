@@ -15,7 +15,7 @@ import {
   type WorkspaceTerminalResizeRequest,
   type WorkspaceTerminalSessionDescriptor,
   type WorkspaceTerminalWriteRequest
-} from '../../shared/workspace-terminal'
+} from '@tylina/editor-host/workspace-terminal'
 import { resolveWorkspaceRuntimeCwd } from '../workspace-runtime/cwd'
 import { resolveTerminalShell } from './shell'
 

@@ -4,9 +4,9 @@ import { fileURLToPath } from 'node:url'
 
 export function createLayoutTestPaths() {
   const desktopRootPath = fileURLToPath(new URL('../../../../', import.meta.url))
-  const rendererSrcPath = join(desktopRootPath, 'src/renderer/src')
+  const rendererSrcPath = join(desktopRootPath, '../../packages/editor/src')
   const mainSrcPath = join(desktopRootPath, 'src/main')
-  const sharedSrcPath = join(desktopRootPath, 'src/shared')
+  const sharedSrcPath = join(desktopRootPath, '../../packages/editor-host/src')
 
   return {
     appPreferencesPath: join(rendererSrcPath, 'app/preferences.ts'),
@@ -36,6 +36,7 @@ export function createLayoutTestPaths() {
     previewGeometryPath: join(rendererSrcPath, 'preview/geometry.ts'),
     stylesPath: join(rendererSrcPath, 'styles.css'),
     appPath: join(rendererSrcPath, 'App.tsx'),
+    appSurfacePath: join(rendererSrcPath, 'app/app-surface.tsx'),
     appChromePath: join(rendererSrcPath, 'app/chrome.tsx'),
     appWindowEditorEffectsPath: join(
       rendererSrcPath,

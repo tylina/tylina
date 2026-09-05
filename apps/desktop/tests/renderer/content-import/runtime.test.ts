@@ -3,13 +3,13 @@ import { describe, expect, test, vi } from 'vitest'
 import {
   applyCapturedContentImport,
   captureContentImportTarget
-} from '../../../src/renderer/src/content-import/runtime'
+} from '../../../../../packages/editor/src/content-import/runtime'
 import {
   applySelectedSourceRange,
   createInitialEditorState,
   createSourceRangeForSelection
-} from '../../../src/renderer/src/editor/state'
-import { registerMonacoCommandTarget } from '../../../src/renderer/src/source-editor/monaco/active-editor-command'
+} from '../../../../../packages/editor/src/editor/state'
+import { registerMonacoCommandTarget } from '../../../../../packages/editor/src/source-editor/monaco/active-editor-command'
 
 describe('content import target capture', () => {
   test('captures the exact active Source Monaco selection without a Document range', () => {

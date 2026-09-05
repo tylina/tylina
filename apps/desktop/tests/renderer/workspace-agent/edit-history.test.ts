@@ -3,14 +3,14 @@ import { describe, expect, test, vi } from 'vitest'
 import {
   WorkspaceAgentEditHistoryCoordinator,
   createWorkspaceAgentToolHistoryKey
-} from '../../../src/renderer/src/workspace-agent/edit-history'
+} from '../../../../../packages/editor/src/workspace-agent/edit-history'
 import type {
   WorkspaceHistoryEntry,
   WorkspaceHistoryRecordRequest
-} from '../../../src/shared/workspace-history'
+} from '@tylina/editor-host/workspace-history'
 import type {
   WorkspaceAgentEvent
-} from '../../../src/shared/workspace-agent'
+} from '@tylina/editor-host/workspace-agent'
 
 describe('workspace Agent edit history', () => {
   test('keeps identical ACP ids isolated by Agent connection', () => {

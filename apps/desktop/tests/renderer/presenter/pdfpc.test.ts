@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest'
 import {
   createPdfpcNotesByPageIndex,
   parsePdfpcFileMetadata
-} from '../../../src/renderer/src/presenter/pdfpc'
+} from '../../../../../packages/editor/src/presenter/pdfpc'
 
 describe('PDFPC presenter metadata', () => {
   test('parses Touying physical pages and preserves notes by zero-based idx', () => {

@@ -1,10 +1,10 @@
-import type { PersistedWorkspaceOpenResult } from '../../shared/workspace-persistence'
-import type { AppLocale } from '../../shared/locale'
-import { translate } from '../../shared/locale'
+import type { PersistedWorkspaceOpenResult } from '@tylina/editor-host/workspace-persistence'
+import type { AppLocale } from '@tylina/editor-host/locale'
+import { translate } from '@tylina/editor-host/locale'
 import {
   HELP_EXTERNAL_URLS,
   type HelpDocumentId
-} from '../../shared/help-documents'
+} from '@tylina/editor-host/help-documents'
 import {
   createHelpDocumentOpenResult,
   resolveHelpDocumentsRootPath

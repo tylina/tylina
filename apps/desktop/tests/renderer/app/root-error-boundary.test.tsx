@@ -4,8 +4,8 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
-import { LocaleProvider } from '../../../src/renderer/src/app/locale'
-import { RootErrorBoundary } from '../../../src/renderer/src/app/root-error-boundary'
+import { LocaleProvider } from '../../../../../packages/editor/src/app/locale'
+import { RootErrorBoundary } from '../../../../../packages/editor/src/app/root-error-boundary'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean })
   .IS_REACT_ACT_ENVIRONMENT = true

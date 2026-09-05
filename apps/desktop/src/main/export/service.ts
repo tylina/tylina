@@ -10,13 +10,13 @@ import type {
   TinymistExportResponse,
   WriteExportResultRequest,
   WriteExportResultResponse
-} from '../../shared/export'
-import { EXPORT_CHANNELS } from '../../shared/export'
+} from '@tylina/editor-host/export'
+import { EXPORT_CHANNELS } from '@tylina/editor-host/export'
 import {
   createVirtualWorkspaceRelativePath,
   ephemeralWorkspaceRootPath,
   readPersistedDraftWorkspaceId
-} from '../../shared/virtual-workspace-path'
+} from '@tylina/editor-host/virtual-workspace-path'
 
 export interface ExportFileServiceOptions {
   draftsDirPath: string

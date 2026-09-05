@@ -3,10 +3,10 @@
 import { afterEach, beforeAll, describe, expect, test } from 'vitest'
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 
-import { MonacoDocumentHistoryController } from '../../../../src/renderer/src/editor/source-repository/monaco-document-history'
-import { setMonacoTextModelEolFromContents } from '../../../../src/renderer/src/editor/source-repository/monaco-text-model'
-import { MonacoUndoAdapter } from '../../../../src/renderer/src/editor/source-repository/monaco-undo-adapter'
-import { initializeTylinaMonacoServices } from '../../../../src/renderer/src/editor/source-repository/monaco-workspace-edit-bridge'
+import { MonacoDocumentHistoryController } from '../../../../../../packages/editor/src/editor/source-repository/monaco-document-history'
+import { setMonacoTextModelEolFromContents } from '../../../../../../packages/editor/src/editor/source-repository/monaco-text-model'
+import { MonacoUndoAdapter } from '../../../../../../packages/editor/src/editor/source-repository/monaco-undo-adapter'
+import { initializeTylinaMonacoServices } from '../../../../../../packages/editor/src/editor/source-repository/monaco-workspace-edit-bridge'
 
 let fixtureId = 0
 

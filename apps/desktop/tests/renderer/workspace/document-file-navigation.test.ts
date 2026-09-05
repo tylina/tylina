@@ -4,12 +4,12 @@ import { describe, expect, test } from 'vitest'
 import {
   createInitialEditorStateFromWorkspace,
   toggleDocumentFileFocus
-} from '../../../src/renderer/src/editor/state'
+} from '../../../../../packages/editor/src/editor/state'
 import {
   createNoMainBrowsingWorkspaceRecord,
   togglePersistedDocumentFileNavigationPolicy,
   updateRecentDocumentFileNavigationPolicy
-} from '../../../src/renderer/src/workspace/document-file-navigation'
+} from '../../../../../packages/editor/src/workspace/document-file-navigation'
 
 describe('workspace Document file navigation persistence', () => {
   test('turns the current workspace into no-main browsing state without losing its policy', () => {

@@ -4,9 +4,9 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
-import { DocumentSetupModal } from '../../../src/renderer/src/document-setup/ui'
-import { createDefaultDocumentSetupModel } from '../../../src/renderer/src/document-setup/use-document-setup-controller'
-import type { SourceToolState } from '../../../src/renderer/src/editor-tools/use-source-tool-transaction'
+import { DocumentSetupModal } from '../../../../../packages/editor/src/document-setup/ui'
+import { createDefaultDocumentSetupModel } from '../../../../../packages/editor/src/document-setup/use-document-setup-controller'
+import type { SourceToolState } from '../../../../../packages/editor/src/editor-tools/use-source-tool-transaction'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 

@@ -10,9 +10,9 @@ import {
   createEditorCompileRequestKey,
   createEditorCompileWorkspace,
   createInitialEditorState
-} from '../../../../src/renderer/src/editor/state'
-import { createCollapsedSourceRange } from '../../../../src/renderer/src/editor/source-text'
-import { readWorkspaceMainSource } from '../../../../src/renderer/src/editor/workspace-source'
+} from '../../../../../../packages/editor/src/editor/state'
+import { createCollapsedSourceRange } from '../../../../../../packages/editor/src/editor/source-text'
+import { readWorkspaceMainSource } from '../../../../../../packages/editor/src/editor/workspace-source'
 
 describe('exclusive transient compile input ownership', () => {
   test('compiles a node move draft without changing canonical source or history', () => {

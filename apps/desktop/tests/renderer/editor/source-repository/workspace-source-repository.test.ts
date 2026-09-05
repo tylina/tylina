@@ -7,7 +7,7 @@ import {
   type WorkspaceTextModel,
   type WorkspaceTextModelChangeEvent,
   type WorkspaceTextModelFactory
-} from '../../../../src/renderer/src/editor/source-repository'
+} from '../../../../../../packages/editor/src/editor/source-repository'
 
 class TestTextModel implements WorkspaceTextModel {
   readonly uri: string

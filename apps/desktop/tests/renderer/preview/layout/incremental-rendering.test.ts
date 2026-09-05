@@ -8,7 +8,7 @@ const paths = createLayoutTestPaths()
 
 describe('Typst preview layout CSS: incremental rendering', () => {
   test('queues compile requests latest-only instead of starting concurrent sidecar renders', () => {
-    const appSource = readFileSync(paths.appPath, 'utf8')
+    const appSource = (readFileSync(paths.appPath, 'utf8') + readFileSync(paths.appSurfacePath, 'utf8'))
     const compileUseQueueSource = readFileSync(paths.compileUseQueuePath, 'utf8')
     const documentCompileQueueSource = readFileSync(
       paths.documentCompileQueuePath,
@@ -44,7 +44,7 @@ describe('Typst preview layout CSS: incremental rendering', () => {
   })
 
   test('does not expose the old SVG page patch fallback through the desktop app boundary', () => {
-    const appSource = readFileSync(paths.appPath, 'utf8')
+    const appSource = (readFileSync(paths.appPath, 'utf8') + readFileSync(paths.appSurfacePath, 'utf8'))
     const preloadSource = readFileSync(paths.preloadIndexPath, 'utf8')
     const serviceSource = readFileSync(paths.mainDocumentIntelligenceServicePath, 'utf8')
     const sharedSource = readFileSync(paths.sharedDocumentIntelligencePath, 'utf8')
@@ -56,7 +56,7 @@ describe('Typst preview layout CSS: incremental rendering', () => {
   })
 
   test('rehydrates the incremental SVG DOM with a full frame after PreviewPane remounts', () => {
-    const appSource = readFileSync(paths.appPath, 'utf8')
+    const appSource = (readFileSync(paths.appPath, 'utf8') + readFileSync(paths.appSurfacePath, 'utf8'))
     const compileUseQueueSource = readFileSync(paths.compileUseQueuePath, 'utf8')
     const rendererSource = readFileSync(
       paths.incrementalSvgDocumentRendererPath,
@@ -133,7 +133,7 @@ describe('Typst preview layout CSS: incremental rendering', () => {
   })
 
   test('does not patch the single incremental SVG root with scroll-only viewport windows', () => {
-    const appSource = readFileSync(paths.appPath, 'utf8')
+    const appSource = (readFileSync(paths.appPath, 'utf8') + readFileSync(paths.appSurfacePath, 'utf8'))
 
     expect(appSource).not.toContain('incrementalSvgViewportRenderKeyRef')
     expect(appSource).not.toContain('incrementalSvgViewportRenderFrameRef')

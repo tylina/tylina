@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest'
 import {
   clampAgentDockWidth,
   createDefaultAgentDockWidth
-} from '../../../src/renderer/src/workspace-agent/dock-model'
+} from '../../../../../packages/editor/src/workspace-agent/dock-model'
 
 describe('workspace agent dock model', () => {
   test('uses a compact editor sidebar width', () => {

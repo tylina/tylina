@@ -6,10 +6,10 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 
 import {
   createWorkspaceAgentConversationState
-} from '../../../src/renderer/src/workspace-agent/session-state'
+} from '../../../../../packages/editor/src/workspace-agent/session-state'
 import {
   WorkspaceAgentSessionSwitcher
-} from '../../../src/renderer/src/workspace-agent/session-switcher'
+} from '../../../../../packages/editor/src/workspace-agent/session-switcher'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean })
   .IS_REACT_ACT_ENVIRONMENT = true

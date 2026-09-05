@@ -1,11 +1,11 @@
 import { readFile, readdir } from 'node:fs/promises'
 import { extname, join, posix } from 'node:path'
 
-import type { PersistedWorkspaceRecord } from '../../shared/workspace-persistence'
+import type { PersistedWorkspaceRecord } from '@tylina/editor-host/workspace-persistence'
 import {
   createVirtualWorkspacePath,
   isPersistedDraftWorkspaceRootPath
-} from '../../shared/virtual-workspace-path'
+} from '@tylina/editor-host/virtual-workspace-path'
 import { decodeEditableUtf8Text } from '../workspace-persistence/text-content'
 
 interface StorageFolderEntry {

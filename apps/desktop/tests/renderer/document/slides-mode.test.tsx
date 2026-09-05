@@ -5,10 +5,10 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { SlideConstructorInsertion } from '@tylina/document-intelligence'
 
-import { useSlidesModeController } from '../../../src/renderer/src/document/slides-mode'
-import { PreviewPane } from '../../../src/renderer/src/document/preview-pane'
-import { SlidesSidebar } from '../../../src/renderer/src/document/slides-sidebar'
-import type { SlidesWorkspaceActions } from '../../../src/renderer/src/document/slides-workspace'
+import { useSlidesModeController } from '../../../../../packages/editor/src/document/slides-mode'
+import { PreviewPane } from '../../../../../packages/editor/src/document/preview-pane'
+import { SlidesSidebar } from '../../../../../packages/editor/src/document/slides-sidebar'
+import type { SlidesWorkspaceActions } from '../../../../../packages/editor/src/document/slides-workspace'
 import { createDeferred } from '../test-support/deferred'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =

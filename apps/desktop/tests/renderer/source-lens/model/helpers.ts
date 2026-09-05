@@ -1,5 +1,5 @@
-import type { EditorState } from '../../../../src/renderer/src/editor/state'
-import { readWorkspaceMainSource } from '../../../../src/renderer/src/editor/workspace-source'
+import type { EditorState } from '../../../../../../packages/editor/src/editor/state'
+import { readWorkspaceMainSource } from '../../../../../../packages/editor/src/editor/workspace-source'
 
 export function createSourceRangeForOffsets(
   state: EditorState,

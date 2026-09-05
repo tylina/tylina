@@ -4,7 +4,7 @@ import type { DocumentReuseItem } from '@tylina/document-intelligence'
 import {
   createDocumentReuseFamilies,
   searchDocumentReuseItems
-} from '../../../src/renderer/src/quick-insert/document-reuse-model'
+} from '../../../../../packages/editor/src/quick-insert/document-reuse-model'
 
 describe('document reuse browser model', () => {
   test('groups repeated-looking calls by component and keeps variants in document order', () => {

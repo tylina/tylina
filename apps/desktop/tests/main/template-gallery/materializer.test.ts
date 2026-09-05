@@ -23,7 +23,7 @@ import type {
 } from '../../../src/main/template-gallery/package-scaffold'
 import type {
   TemplateCatalogPackage
-} from '../../../src/shared/template-gallery'
+} from '@tylina/editor-host/template-gallery'
 
 const amberGlass: TemplateCatalogPackage = {
   source: 'tylina-slides',

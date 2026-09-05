@@ -6,7 +6,7 @@ import {
 
 import {
   isCanonicalVirtualWorkspaceRelativePath
-} from '../../shared/virtual-workspace-path'
+} from '@tylina/editor-host/virtual-workspace-path'
 import type {
   SidecarProcessOptions
 } from '../document-intelligence/service'

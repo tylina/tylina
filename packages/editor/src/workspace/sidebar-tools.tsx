@@ -1,0 +1,666 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { JSX } from 'react'
+import IconBooks from '@tabler/icons-react/dist/esm/icons/IconBooks.mjs'
+import IconChevronDown from '@tabler/icons-react/dist/esm/icons/IconChevronDown.mjs'
+import IconChevronRight from '@tabler/icons-react/dist/esm/icons/IconChevronRight.mjs'
+import IconFunction from '@tabler/icons-react/dist/esm/icons/IconFunction.mjs'
+import IconHierarchy3 from '@tabler/icons-react/dist/esm/icons/IconHierarchy3.mjs'
+import IconListTree from '@tabler/icons-react/dist/esm/icons/IconListTree.mjs'
+import IconMapPin from '@tabler/icons-react/dist/esm/icons/IconMapPin.mjs'
+import IconPresentation from '@tabler/icons-react/dist/esm/icons/IconPresentation.mjs'
+import IconCopy from '@tabler/icons-react/dist/esm/icons/IconCopy.mjs'
+import IconQuote from '@tabler/icons-react/dist/esm/icons/IconQuote.mjs'
+import IconSearch from '@tabler/icons-react/dist/esm/icons/IconSearch.mjs'
+import IconTag from '@tabler/icons-react/dist/esm/icons/IconTag.mjs'
+import IconTags from '@tabler/icons-react/dist/esm/icons/IconTags.mjs'
+import IconVariable from '@tabler/icons-react/dist/esm/icons/IconVariable.mjs'
+import IconX from '@tabler/icons-react/dist/esm/icons/IconX.mjs'
+import type {
+  BibliographyEntry,
+  DocumentNode,
+  SourceRange,
+  WorkspaceState
+} from '@tylina/document-intelligence'
+
+import type { TylinaApi } from '@tylina/editor-host/document-intelligence'
+import type { BibliographyInsertionState } from '../bibliography/use-controller'
+import { filterBibliographyEntries } from '../bibliography/model'
+import type { SourceEditorLanguageServiceSession } from '../source-editor/language-service/session'
+import type { SourceEditorDocument, SourceEditorSelection } from '../source-editor/model'
+import { useI18n } from '../app/locale'
+import {
+  lspPositionToSourceOffset,
+  groupSidebarLabels,
+  mergeSidebarSourceItems,
+  normalizeDocumentLabels,
+  normalizeDocumentOutline,
+  normalizeWorkspaceLabelLocations,
+  type SidebarSourceItem
+} from './sidebar-tools-model'
+import { DocumentNodesTree } from './document-nodes'
+import type { DocumentNodeArgumentEditing } from './document-node-argument-control'
+import { SlidesSidebar, type SlidesSidebarModel } from '../document/slides-sidebar'
+import type {
+  DocumentNodeDuplicateRequest,
+  DocumentNodeInsertRequest,
+  DocumentNodeLensOutcome,
+  DocumentNodeLensRequest,
+  DocumentNodeMoveOutcome,
+  DocumentNodeMoveRequest
+} from './use-document-nodes-controller'
+import type { DocumentNodeHierarchyRequest } from './use-document-node-hierarchy-controller'
+import type { OutlineSidebarView } from './outline-view-preference'
+
+type SidebarTool = 'outline' | 'labels' | 'bibliography' | 'nodes'
+
+export interface WorkspaceSidebarTooling {
+  session: SourceEditorLanguageServiceSession | null
+  workspace: WorkspaceState
+  document: SourceEditorDocument
+  bibliographyApi: Pick<TylinaApi['documentIntelligence'], 'bibliographyEntries'> | undefined
+  documentNodesApi: Pick<TylinaApi['documentIntelligence'], 'documentNodes'> | undefined
+  bibliographyInsertionState: BibliographyInsertionState
+  selectedDocumentSourceRange: SourceRange | null
+  documentNodeArgumentEditing?: DocumentNodeArgumentEditing
+  onNavigate: (
+    filePath: string,
+    selection: SourceEditorSelection,
+    options?: {
+      preserveExactSelection?: boolean
+      preserveDocumentPageCount?: boolean
+      focusDocument?: boolean
+    }
+  ) => void
+  onSelectDocumentNode?: (node: DocumentNode) => void
+  onInsertCitation: (entry: BibliographyEntry) => Promise<void>
+  onCopy: (text: string) => void
+  onPreviewDocumentNode: (range: SourceRange | null) => void
+  onMoveDocumentNode: (
+    request: DocumentNodeMoveRequest
+  ) => Promise<DocumentNodeMoveOutcome>
+  onChangeDocumentNodeHierarchy: (
+    request: DocumentNodeHierarchyRequest
+  ) => Promise<DocumentNodeMoveOutcome>
+  onDuplicateDocumentNodeBelow: (
+    request: DocumentNodeDuplicateRequest
+  ) => Promise<DocumentNodeMoveOutcome>
+  onPreviewDocumentNodeMove: (request: DocumentNodeMoveRequest) => Promise<void>
+  onCancelDocumentNodeMovePreview: () => void
+  onInsertDocumentNodeBelow: (
+    request: DocumentNodeInsertRequest
+  ) => Promise<DocumentNodeMoveOutcome>
+  onOpenDocumentNodeLens: (
+    request: DocumentNodeLensRequest
+  ) => Promise<DocumentNodeLensOutcome>
+}
+
+export function WorkspaceSidebarTools({
+  tooling,
+  nodesOpenRequestId = 0,
+  slides,
+  outlineView,
+  onOutlineViewChange
+}: {
+  tooling: WorkspaceSidebarTooling
+  nodesOpenRequestId?: number
+  slides?: SlidesSidebarModel
+  outlineView?: OutlineSidebarView
+  onOutlineViewChange?: (view: OutlineSidebarView) => void
+}): JSX.Element {
+  const { t } = useI18n()
+  const slidesEnabled = slides?.navigation.enabled === true
+  const slidesAvailable = Boolean(slides)
+  const resolvedOutlineView = outlineView ??
+    (slidesEnabled ? 'thumbnails' : 'outline')
+  const [activeTool, setActiveTool] = useState<SidebarTool | null>(
+    slidesEnabled ? 'outline' : null
+  )
+  const activeToolRef = useRef(activeTool)
+  activeToolRef.current = activeTool
+  const slidesEnabledRef = useRef(slidesEnabled)
+  const toolBeforeSlidesRef = useRef<SidebarTool | null>(null)
+  const [items, setItems] = useState<SidebarSourceItem[]>([])
+  const [documentNodes, setDocumentNodes] = useState<DocumentNode[]>([])
+  const [documentNodesSourceRevision, setDocumentNodesSourceRevision] = useState<number | null>(null)
+  const [bibliographyEntries, setBibliographyEntries] = useState<BibliographyEntry[]>([])
+  const [bibliographyQuery, setBibliographyQuery] = useState('')
+  const [copyNotice, setCopyNotice] = useState('')
+  const copyNoticeTimerRef = useRef<number | null>(null)
+  const [expandedItems, setExpandedItems] = useState<Set<string>>(new Set())
+  const [status, setStatus] = useState<'idle' | 'loading' | 'ready' | 'failed'>('idle')
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    if (nodesOpenRequestId > 0) setActiveTool('nodes')
+  }, [nodesOpenRequestId])
+
+  useEffect(() => {
+    const wasEnabled = slidesEnabledRef.current
+    slidesEnabledRef.current = slidesEnabled
+    if (slidesEnabled && !wasEnabled) {
+      toolBeforeSlidesRef.current = activeToolRef.current
+      setActiveTool('outline')
+      return
+    }
+    if (!slidesEnabled && wasEnabled) {
+      setActiveTool(toolBeforeSlidesRef.current)
+      toolBeforeSlidesRef.current = null
+    }
+  }, [slidesEnabled])
+
+  useEffect(() => {
+    if (!activeTool) {
+      setItems([])
+      setBibliographyEntries([])
+      setDocumentNodes([])
+      setDocumentNodesSourceRevision(null)
+      setStatus('idle')
+      return
+    }
+    if (activeTool === 'outline' && resolvedOutlineView === 'thumbnails' && slidesAvailable) {
+      setItems([])
+      setBibliographyEntries([])
+      setDocumentNodes([])
+      setDocumentNodesSourceRevision(null)
+      setStatus('ready')
+      setError('')
+      return
+    }
+    let cancelled = false
+    setStatus('loading')
+    setError('')
+    if (activeTool === 'bibliography') {
+      setItems([])
+      setDocumentNodes([])
+      setDocumentNodesSourceRevision(null)
+      if (!tooling.bibliographyApi) {
+        setStatus('failed')
+        setError(t('common.notReady'))
+        return
+      }
+      void tooling.bibliographyApi.bibliographyEntries({
+        workspace: tooling.workspace
+      }).then((entries) => {
+        if (cancelled) return
+        setBibliographyEntries(entries)
+        setStatus('ready')
+      }).catch((loadError: unknown) => {
+        if (cancelled) return
+        setError(loadError instanceof Error ? loadError.message : t('bib.unavailable'))
+        setStatus('failed')
+      })
+      return () => {
+        cancelled = true
+      }
+    }
+    if (activeTool === 'nodes') {
+      setItems([])
+      setBibliographyEntries([])
+      if (!tooling.documentNodesApi) {
+        setStatus('failed')
+        setError(t('common.notReady'))
+        return
+      }
+      void tooling.documentNodesApi.documentNodes({
+        workspace: tooling.workspace,
+        filePath: tooling.document.filePath
+      }).then((nodes) => {
+        if (cancelled) return
+        setDocumentNodes(nodes)
+        setDocumentNodesSourceRevision(tooling.workspace.sourceRevision)
+        setStatus('ready')
+      }).catch((loadError: unknown) => {
+        if (cancelled) return
+        setError(loadError instanceof Error ? loadError.message : t('nodes.unavailable'))
+        setStatus('failed')
+      })
+      return () => {
+        cancelled = true
+      }
+    }
+    setDocumentNodes([])
+    setDocumentNodesSourceRevision(null)
+    setBibliographyEntries([])
+    if (!tooling.session) {
+      setStatus('failed')
+      setError(t('common.notReady'))
+      return
+    }
+    const request = activeTool === 'outline'
+      ? tooling.session.requestSyncedDocumentSymbols({
+          workspace: tooling.workspace,
+          document: tooling.document
+        }).then((result) => normalizeDocumentOutline(result, tooling.document.filePath))
+      : Promise.all([
+          tooling.session.requestSyncedDocumentSymbols({
+            workspace: tooling.workspace,
+            document: tooling.document
+          }),
+          tooling.session.executeSyncedCommand({
+            workspace: tooling.workspace,
+            document: tooling.document,
+            command: 'tinymist.getWorkspaceLabels',
+            args: []
+          })
+        ]).then(([documentResult, workspaceResult]) => groupSidebarLabels(
+          mergeSidebarSourceItems(
+            normalizeDocumentLabels(documentResult, tooling.document.filePath),
+            normalizeWorkspaceLabelLocations(workspaceResult, tooling.workspace)
+          )
+        ))
+    void request.then((nextItems) => {
+      if (cancelled) return
+      setItems(nextItems)
+      setExpandedItems(
+        activeTool === 'outline'
+          ? new Set(collectExpandableItemIds(nextItems))
+          : new Set()
+      )
+      setStatus('ready')
+    }).catch((loadError: unknown) => {
+      if (cancelled) return
+      setError(loadError instanceof Error ? loadError.message : 'Tinymist data is unavailable')
+      setStatus('failed')
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+    activeTool,
+    tooling.session,
+    tooling.workspace.rootPath,
+    tooling.workspace.sourceRevision,
+    tooling.document.uri,
+    tooling.bibliographyApi,
+    tooling.documentNodesApi,
+    resolvedOutlineView,
+    slidesAvailable,
+    t
+  ])
+
+  useEffect(() => {
+    if (activeTool !== 'nodes') tooling.onPreviewDocumentNode(null)
+    return () => tooling.onPreviewDocumentNode(null)
+  }, [activeTool, tooling.onPreviewDocumentNode])
+
+  useEffect(() => () => {
+    if (copyNoticeTimerRef.current !== null) window.clearTimeout(copyNoticeTimerRef.current)
+  }, [])
+
+  const filteredBibliographyEntries = useMemo(
+    () => filterBibliographyEntries(bibliographyEntries, bibliographyQuery),
+    [bibliographyEntries, bibliographyQuery]
+  )
+  const showingSlideThumbnails = activeTool === 'outline' &&
+    resolvedOutlineView === 'thumbnails' && Boolean(slides)
+
+  const copyBibliographyKey = (key: string): void => {
+    tooling.onCopy(key)
+    if (copyNoticeTimerRef.current !== null) window.clearTimeout(copyNoticeTimerRef.current)
+    setCopyNotice(key)
+    copyNoticeTimerRef.current = window.setTimeout(() => {
+      copyNoticeTimerRef.current = null
+      setCopyNotice('')
+    }, 1800)
+  }
+
+  return (
+    <div className="workspaceSidebarTools" data-active={activeTool ? 'true' : 'false'}>
+      {activeTool ? (
+        <section
+          className="workspaceSidebarToolPanel"
+          aria-label={showingSlideThumbnails ? t('slides.outline') : toolTitle(activeTool, t)}
+        >
+          <header>
+            <span>{showingSlideThumbnails ? t('slides.outline') : toolTitle(activeTool, t)}</span>
+            <div className="workspaceSidebarToolHeaderActions">
+              {activeTool === 'outline' && slides && onOutlineViewChange ? (
+                <button
+                  aria-label={resolvedOutlineView === 'thumbnails'
+                    ? t('slides.showDocumentOutline')
+                    : t('slides.showThumbnails')}
+                  data-action="toggle-outline-view"
+                  data-outline-view={resolvedOutlineView}
+                  onClick={() => onOutlineViewChange(
+                    resolvedOutlineView === 'thumbnails' ? 'outline' : 'thumbnails'
+                  )}
+                  title={resolvedOutlineView === 'thumbnails'
+                    ? t('slides.showDocumentOutline')
+                    : t('slides.showThumbnails')}
+                  type="button"
+                >
+                  {resolvedOutlineView === 'thumbnails'
+                    ? <IconHierarchy3 size={14} stroke={1.9} />
+                    : <IconPresentation size={14} stroke={1.9} />}
+                </button>
+              ) : null}
+              <button
+                aria-label={`${t('common.close')} ${toolTitle(activeTool, t)}`}
+                onClick={() => setActiveTool(null)}
+                type="button"
+              >
+                <IconX size={14} stroke={1.9} />
+              </button>
+            </div>
+          </header>
+          <div
+            className="workspaceSidebarToolContent"
+            data-tool={activeTool}
+            data-outline-view={activeTool === 'outline' ? resolvedOutlineView : undefined}
+            data-slides-mode={showingSlideThumbnails ? 'true' : 'false'}
+          >
+            {showingSlideThumbnails && slides ? (
+              <SlidesSidebar
+                model={slides}
+                onNavigateToSource={(range) => tooling.onNavigate(
+                  range.filePath,
+                  { start: range.start.offset, end: range.end.offset },
+                  {
+                    preserveExactSelection: true,
+                    preserveDocumentPageCount: true,
+                    focusDocument: false
+                  }
+                )}
+              />
+            ) : null}
+            {!showingSlideThumbnails && status === 'loading' ? <p className="workspaceSidebarToolState">{t('tool.loading')}</p> : null}
+            {!showingSlideThumbnails && status === 'failed' ? <p className="workspaceSidebarToolState isError">{error}</p> : null}
+            {activeTool === 'bibliography' && status === 'ready' ? (
+              <>
+                <label className="workspaceSidebarBibliographySearch">
+                  <IconSearch size={13} stroke={1.8} aria-hidden="true" />
+                  <input
+                    value={bibliographyQuery}
+                    placeholder={t('bib.search')}
+                    onChange={(event) => setBibliographyQuery(event.currentTarget.value)}
+                  />
+                </label>
+                {filteredBibliographyEntries.length === 0 ? (
+                  <p className="workspaceSidebarToolState">{t('bib.none')}</p>
+                ) : (
+                  <BibliographyList
+                    entries={filteredBibliographyEntries}
+                    insertionState={tooling.bibliographyInsertionState}
+                    copyNotice={copyNotice}
+                    onInsert={tooling.onInsertCitation}
+                    onCopy={copyBibliographyKey}
+                  />
+                )}
+              </>
+            ) : null}
+            {activeTool === 'nodes' && status === 'ready' && documentNodes.length === 0 ? (
+              <p className="workspaceSidebarToolState">{t('nodes.none')}</p>
+            ) : null}
+            {activeTool === 'nodes' && status === 'ready' &&
+            documentNodesSourceRevision !== null && documentNodes.length > 0 ? (
+              <DocumentNodesTree
+                nodes={documentNodes}
+                filePath={tooling.document.filePath}
+                source={tooling.workspace.files[tooling.document.filePath]?.contents ?? ''}
+                sourceRevision={documentNodesSourceRevision}
+                selectedSourceRange={
+                  documentNodesSourceRevision === tooling.workspace.sourceRevision
+                    ? tooling.selectedDocumentSourceRange
+                    : null
+                }
+                onNavigate={(node) => {
+                  tooling.onSelectDocumentNode?.(node)
+                  tooling.onNavigate(node.range.filePath, {
+                    start: node.range.start.offset,
+                    end: node.range.end.offset
+                  }, { preserveExactSelection: true })
+                }}
+                onPreview={tooling.onPreviewDocumentNode}
+                onCopy={tooling.onCopy}
+                onOpenInLens={tooling.onOpenDocumentNodeLens}
+                onPreviewMove={tooling.onPreviewDocumentNodeMove}
+                onCancelMovePreview={tooling.onCancelDocumentNodeMovePreview}
+                onMove={tooling.onMoveDocumentNode}
+                onChangeHierarchy={tooling.onChangeDocumentNodeHierarchy}
+                onDuplicateBelow={tooling.onDuplicateDocumentNodeBelow}
+                onInsertBelow={tooling.onInsertDocumentNodeBelow}
+                argumentEditing={tooling.documentNodeArgumentEditing}
+              />
+            ) : null}
+            {!showingSlideThumbnails && activeTool !== 'bibliography' && activeTool !== 'nodes' &&
+            status === 'ready' && items.length === 0 ? (
+              <p className="workspaceSidebarToolState">{t('tool.none', { name: toolTitle(activeTool, t) })}</p>
+            ) : null}
+            {!showingSlideThumbnails && activeTool !== 'bibliography' && activeTool !== 'nodes' ? (
+              <div className="workspaceSidebarToolList" role="tree">
+                <SidebarToolTree
+                  items={items}
+                  depth={0}
+                  expandedItems={expandedItems}
+                  onToggle={(itemId) => setExpandedItems((current) => toggleSetItem(current, itemId))}
+                  onNavigate={(item) => navigateToItem(tooling, item)}
+                />
+              </div>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
+      <footer className="workspaceSidebarToolDock">
+        <ToolButton tool="outline" activeTool={activeTool} icon={IconHierarchy3} onToggle={setActiveTool} />
+        <ToolButton tool="labels" activeTool={activeTool} icon={IconTags} onToggle={setActiveTool} />
+        <ToolButton tool="bibliography" activeTool={activeTool} icon={IconBooks} onToggle={setActiveTool} />
+        <ToolButton tool="nodes" activeTool={activeTool} icon={IconListTree} onToggle={setActiveTool} />
+      </footer>
+    </div>
+  )
+}
+
+function BibliographyList({
+  entries,
+  insertionState,
+  copyNotice,
+  onInsert,
+  onCopy
+}: {
+  entries: BibliographyEntry[]
+  insertionState: BibliographyInsertionState
+  copyNotice: string
+  onInsert: (entry: BibliographyEntry) => Promise<void>
+  onCopy: (key: string) => void
+}): JSX.Element {
+  const { t } = useI18n()
+  const isBusy = insertionState.stage === 'planning' || insertionState.stage === 'inserting'
+  return (
+    <div className="workspaceSidebarBibliographyList">
+      {insertionState.stage === 'error' ? (
+        <p className="workspaceSidebarBibliographyNotice isError">
+          {bibliographyInsertionIssueLabel(insertionState.issue, t)}
+        </p>
+      ) : insertionState.stage === 'success' ? (
+        <p className="workspaceSidebarBibliographyNotice" role="status">
+          {t('bib.inserted', { key: insertionState.key })}
+        </p>
+      ) : isBusy ? (
+        <p className="workspaceSidebarBibliographyNotice">{t('bib.preparing')}</p>
+      ) : copyNotice ? (
+        <p className="workspaceSidebarBibliographyNotice" role="status">
+          {t('bib.copied')}
+        </p>
+      ) : null}
+      {entries.map((entry) => (
+        <div className="workspaceSidebarBibliographyRow" key={entry.key}>
+          <button
+            className="workspaceSidebarBibliographyEntry"
+            type="button"
+            title={t('bib.insertTitle', { key: entry.key })}
+            disabled={isBusy}
+            onClick={() => void onInsert(entry)}
+          >
+            <IconQuote size={13} stroke={1.8} aria-hidden="true" />
+            <span>
+              <strong>{entry.title || entry.key}</strong>
+              <small>{entry.key}</small>
+            </span>
+          </button>
+          <button
+            className="workspaceSidebarBibliographyAction"
+            type="button"
+            title={copyNotice === entry.key ? t('bib.copied') : t('bib.copyKey')}
+            aria-label={copyNotice === entry.key ? t('bib.copied') : t('bib.copyKey')}
+            onClick={() => onCopy(entry.key)}
+          >
+            <IconCopy size={13} stroke={1.8} />
+          </button>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function bibliographyInsertionIssueLabel(
+  issue: Extract<BibliographyInsertionState, { stage: 'error' }>['issue'],
+  t: ReturnType<typeof useI18n>['t']
+): string {
+  if (issue.code === 'not-ready') return t('common.notReady')
+  if (issue.code === 'finish-lens') return t('bib.finishLens')
+  if (issue.code === 'no-target') return t('bib.noTarget')
+  if (issue.code === 'stale') return t('bib.stale')
+  return issue.detail || t('bib.unavailable')
+}
+
+function ToolButton({ tool, activeTool, icon: ToolIcon, onToggle }: {
+  tool: SidebarTool
+  activeTool: SidebarTool | null
+  icon: typeof IconHierarchy3
+  onToggle: (tool: SidebarTool | null) => void
+}): JSX.Element {
+  const { t } = useI18n()
+  const title = toolTitle(tool, t)
+  return (
+    <button
+      type="button"
+      data-sidebar-tool={tool}
+      data-active={activeTool === tool ? 'true' : 'false'}
+      title={title}
+      aria-label={title}
+      onClick={() => onToggle(activeTool === tool ? null : tool)}
+    >
+      <ToolIcon size={15} stroke={1.7} />
+      <span>{title}</span>
+    </button>
+  )
+}
+
+function SidebarToolTree({
+  items,
+  depth,
+  expandedItems,
+  onToggle,
+  onNavigate
+}: {
+  items: SidebarSourceItem[]
+  depth: number
+  expandedItems: Set<string>
+  onToggle: (itemId: string) => void
+  onNavigate: (item: SidebarSourceItem) => void
+}): JSX.Element {
+  const { t } = useI18n()
+  return (
+    <>
+      {items.map((item) => {
+        const hasChildren = item.children.length > 0
+        const isExpanded = hasChildren && expandedItems.has(item.id)
+        const ItemIcon = item.kind === 'function'
+          ? IconFunction
+          : item.kind === 'variable'
+            ? IconVariable
+            : item.kind === 'location'
+              ? IconMapPin
+              : IconTag
+        return (
+          <div key={item.id} role="treeitem" aria-expanded={hasChildren ? isExpanded : undefined}>
+            <div className="workspaceSidebarToolRow" style={{ paddingLeft: `${6 + depth * 14}px` }}>
+              {hasChildren ? (
+                <button
+                  className="workspaceSidebarToolDisclosure"
+                  type="button"
+                  aria-label={t(
+                    isExpanded ? 'tool.collapse' : 'tool.expand',
+                    { name: item.name }
+                  )}
+                  onClick={() => onToggle(item.id)}
+                >
+                  {isExpanded
+                    ? <IconChevronDown size={13} stroke={1.8} />
+                    : <IconChevronRight size={13} stroke={1.8} />}
+                </button>
+              ) : <span className="workspaceSidebarToolDisclosureSpacer" />}
+              <button
+                className="workspaceSidebarToolItem"
+                data-kind={item.kind}
+                type="button"
+                title={item.detail || item.name}
+                onClick={() => hasChildren && item.kind === 'label-group'
+                  ? onToggle(item.id)
+                  : onNavigate(item)}
+              >
+                {item.kind === 'heading' ? null : <ItemIcon size={13} stroke={1.8} />}
+                <span>{item.name}</span>
+                {item.detail ? (
+                  <small>
+                    {item.kind === 'label-group'
+                      ? t('tool.locations', { count: item.detail })
+                      : item.detail}
+                  </small>
+                ) : null}
+              </button>
+            </div>
+            {isExpanded ? (
+              <div role="group">
+                <SidebarToolTree
+                  items={item.children}
+                  depth={depth + 1}
+                  expandedItems={expandedItems}
+                  onToggle={onToggle}
+                  onNavigate={onNavigate}
+                />
+              </div>
+            ) : null}
+          </div>
+        )
+      })}
+    </>
+  )
+}
+
+function collectExpandableItemIds(items: SidebarSourceItem[]): string[] {
+  return items.flatMap((item) => item.children.length > 0
+    ? [item.id, ...collectExpandableItemIds(item.children)]
+    : [])
+}
+
+function toggleSetItem(current: Set<string>, item: string): Set<string> {
+  const next = new Set(current)
+  if (next.has(item)) next.delete(item)
+  else next.add(item)
+  return next
+}
+
+function navigateToItem(tooling: WorkspaceSidebarTooling, item: SidebarSourceItem): void {
+  const source = tooling.workspace.files[item.filePath]?.contents
+  if (source === undefined) return
+  tooling.onNavigate(item.filePath, {
+    start: lspPositionToSourceOffset(source, item.range.start),
+    end: lspPositionToSourceOffset(source, item.range.end)
+  })
+}
+
+function toolTitle(
+  tool: SidebarTool,
+  t: ReturnType<typeof useI18n>['t']
+): string {
+  return t(
+    tool === 'outline'
+      ? 'tool.outline'
+      : tool === 'labels'
+        ? 'tool.labels'
+        : tool === 'bibliography'
+          ? 'tool.bibliography'
+          : 'tool.nodes'
+  )
+}

@@ -5,12 +5,12 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test } from 'vitest'
 import { createWorkspaceState } from '@tylina/document-intelligence'
 
-import { useAppEditorRuntime } from '../../../src/renderer/src/app/use-app-editor-runtime'
+import { useAppEditorRuntime } from '../../../../../packages/editor/src/app/use-app-editor-runtime'
 import {
   createInitialEditorStateFromWorkspace,
   type EditorState
-} from '../../../src/renderer/src/editor/state'
-import { EditorSourceRuntime } from '../../../src/renderer/src/editor/source-repository/editor-source-runtime'
+} from '../../../../../packages/editor/src/editor/state'
+import { EditorSourceRuntime } from '../../../../../packages/editor/src/editor/source-repository/editor-source-runtime'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean })
   .IS_REACT_ACT_ENVIRONMENT = true

@@ -4,7 +4,7 @@ import {
   createMonacoRenameEditRejection,
   createMonacoRenameRejection,
   RENAME_NOT_AVAILABLE_REASON
-} from '../../../../src/renderer/src/source-editor/monaco/rename'
+} from '../../../../../../packages/editor/src/source-editor/monaco/rename'
 
 describe('Monaco rename feedback', () => {
   test('returns an inline rejection at the exact caret instead of failing silently', () => {

@@ -1,7 +1,7 @@
 import { lstat, readFile, realpath } from 'node:fs/promises'
 import { join, posix } from 'node:path'
 
-import type { TemplateCatalogPackage } from '../../shared/template-gallery'
+import type { TemplateCatalogPackage } from '@tylina/editor-host/template-gallery'
 import {
   copyTemplateDirectory,
   isPathContained,
@@ -39,7 +39,7 @@ export function resolveBundledScenarioPreviewRootPath({
 }): string {
   return isPackaged
     ? join(appPath, 'out', 'renderer', 'template-previews', 'scenarios')
-    : join(appPath, 'src', 'renderer', 'public', 'template-previews', 'scenarios')
+    : join(appPath, '..', '..', 'packages', 'editor', 'public', 'template-previews', 'scenarios')
 }
 
 export function createBundledScenarioCatalogLoader({

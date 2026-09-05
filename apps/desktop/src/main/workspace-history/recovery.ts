@@ -1,5 +1,5 @@
-import type { PersistedWorkspaceRecord } from '../../shared/workspace-persistence'
-import { isVirtualWorkspaceRootPath } from '../../shared/virtual-workspace-path'
+import type { PersistedWorkspaceRecord } from '@tylina/editor-host/workspace-persistence'
+import { isVirtualWorkspaceRootPath } from '@tylina/editor-host/virtual-workspace-path'
 import type { WorkspaceHistoryService } from './service'
 
 export async function readWorkspaceHistoryRecovery({

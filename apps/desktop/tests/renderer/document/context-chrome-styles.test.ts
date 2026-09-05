@@ -9,7 +9,7 @@ let style: HTMLStyleElement
 beforeAll(() => {
   style = document.createElement('style')
   style.textContent = readFileSync(
-    resolve('src/renderer/src/styles/document-context-chrome.css'),
+    resolve('../../packages/editor/src/styles/document-context-chrome.css'),
     'utf8'
   )
   document.head.append(style)

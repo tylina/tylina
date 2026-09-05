@@ -5,9 +5,9 @@ import {
   loadTinymistSymbols,
   resolveTinymistSymbolInsertion,
   resolveTinymistSymbolInsertionText
-} from '../../../src/renderer/src/symbols/language-service'
-import type { SourceEditorLanguageServiceSession } from '../../../src/renderer/src/source-editor/language-service/session'
-import { createSourceEditorDocument } from '../../../src/renderer/src/source-editor/model'
+} from '../../../../../packages/editor/src/symbols/language-service'
+import type { SourceEditorLanguageServiceSession } from '../../../../../packages/editor/src/source-editor/language-service/session'
+import { createSourceEditorDocument } from '../../../../../packages/editor/src/source-editor/model'
 
 describe('symbol palette Tinymist bridge', () => {
   test('loads real symbol resources through tinymist.getResources', async () => {

@@ -4,13 +4,13 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
-import type { SourceEditorLanguageServiceApi } from '../../../../src/shared/source-editor-language-service'
+import type { SourceEditorLanguageServiceApi } from '@tylina/editor-host/source-editor-language-service'
 import {
   createInitialEditorState,
   createSourcePaneState,
   type EditorState
-} from '../../../../src/renderer/src/editor/state'
-import { useSourceEditorLanguageServiceSession } from '../../../../src/renderer/src/source-editor/language-service/use-session'
+} from '../../../../../../packages/editor/src/editor/state'
+import { useSourceEditorLanguageServiceSession } from '../../../../../../packages/editor/src/source-editor/language-service/use-session'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true

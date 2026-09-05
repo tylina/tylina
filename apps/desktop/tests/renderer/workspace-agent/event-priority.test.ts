@@ -2,10 +2,10 @@ import { describe, expect, test } from 'vitest'
 
 import type {
   WorkspaceAgentEvent
-} from '../../../src/shared/workspace-agent'
+} from '@tylina/editor-host/workspace-agent'
 import {
   resolveWorkspaceAgentEventPriority
-} from '../../../src/renderer/src/workspace-agent/event-priority'
+} from '../../../../../packages/editor/src/workspace-agent/event-priority'
 
 describe('workspace Agent event priority', () => {
   test('defers a batch containing only streamed message chunks', () => {

@@ -3,7 +3,7 @@ import type { IpcMain } from 'electron'
 import {
   EDITOR_TOOLS_CHANNELS,
   type LoadProfilingTraceRequest
-} from '../../shared/editor-tools'
+} from '@tylina/editor-host/editor-tools'
 
 interface TraceResponse {
   ok: boolean

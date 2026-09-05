@@ -6,7 +6,7 @@ import { describe, expect, test, vi } from 'vitest'
 import {
   routeDocumentKeyboardEvent,
   type DocumentKeyboardControls
-} from '../../../src/renderer/src/document/keyboard-controller'
+} from '../../../../../packages/editor/src/document/keyboard-controller'
 
 describe('document keyboard controller', () => {
   test('does not swallow a trigger character when no Lens session accepts it', () => {

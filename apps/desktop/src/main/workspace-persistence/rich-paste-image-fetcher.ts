@@ -3,8 +3,8 @@ import { basename } from 'node:path'
 import { dataUriToBuffer } from 'data-uri-to-buffer'
 import ipaddr from 'ipaddr.js'
 
-import { SUPPORTED_IMAGE_MIME_TYPES } from '../../shared/image-types'
-import type { WorkspaceRichPasteImageSkipReason } from '../../shared/workspace-persistence'
+import { SUPPORTED_IMAGE_MIME_TYPES } from '@tylina/editor-host/image-types'
+import type { WorkspaceRichPasteImageSkipReason } from '@tylina/editor-host/workspace-persistence'
 
 const MAX_IMAGE_BYTES = 32 * 1024 * 1024
 const MAX_DATA_URI_CHARACTERS = Math.ceil(MAX_IMAGE_BYTES / 3) * 4 + 1024

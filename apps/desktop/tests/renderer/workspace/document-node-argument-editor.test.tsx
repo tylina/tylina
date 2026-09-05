@@ -15,14 +15,14 @@ import {
   createInitialEditorState,
   createSourceRangeForSelection,
   type EditorState
-} from '../../../src/renderer/src/editor/state'
-import { EditorSourceRuntime } from '../../../src/renderer/src/editor/source-repository/editor-source-runtime'
-import { initializeTylinaMonacoServices } from '../../../src/renderer/src/editor/source-repository/monaco-workspace-edit-bridge'
-import type { SourceLensDraft } from '../../../src/renderer/src/source-lens/model'
+} from '../../../../../packages/editor/src/editor/state'
+import { EditorSourceRuntime } from '../../../../../packages/editor/src/editor/source-repository/editor-source-runtime'
+import { initializeTylinaMonacoServices } from '../../../../../packages/editor/src/editor/source-repository/monaco-workspace-edit-bridge'
+import type { SourceLensDraft } from '../../../../../packages/editor/src/source-lens/model'
 import {
   useDocumentNodeArgumentEditor,
   type DocumentNodeArgumentEditor
-} from '../../../src/renderer/src/workspace/use-document-node-argument-editor'
+} from '../../../../../packages/editor/src/workspace/use-document-node-argument-editor'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean })
   .IS_REACT_ACT_ENVIRONMENT = true

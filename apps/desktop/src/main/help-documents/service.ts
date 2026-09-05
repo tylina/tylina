@@ -1,11 +1,11 @@
 import { join } from 'node:path'
 
-import type { AppLocale } from '../../shared/locale'
+import type { AppLocale } from '@tylina/editor-host/locale'
 import {
   findHelpDocument,
   type HelpDocumentId
-} from '../../shared/help-documents'
-import type { PersistedWorkspaceOpenResult } from '../../shared/workspace-persistence'
+} from '@tylina/editor-host/help-documents'
+import type { PersistedWorkspaceOpenResult } from '@tylina/editor-host/workspace-persistence'
 import { createTypstSourceSummary } from '../workspace-persistence/normalization'
 import { createWorkspaceRecordFromFolder } from '../workspace-persistence/workspace-record'
 

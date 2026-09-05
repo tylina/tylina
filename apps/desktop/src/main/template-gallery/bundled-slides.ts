@@ -1,7 +1,7 @@
 import { lstat, readFile, realpath } from 'node:fs/promises'
 import { join, posix } from 'node:path'
 
-import type { TemplateCatalogPackage } from '../../shared/template-gallery'
+import type { TemplateCatalogPackage } from '@tylina/editor-host/template-gallery'
 import { copyTemplateDirectory, isPathContained } from './directory-scaffold'
 import type { InitializeTemplatePackage } from './service'
 import type {
@@ -39,7 +39,7 @@ export function resolveBundledSlideThemePreviewRootPath({
 }): string {
   return isPackaged
     ? join(appPath, 'out', 'renderer', 'template-previews', 'slides')
-    : join(appPath, 'src', 'renderer', 'public', 'template-previews', 'slides')
+    : join(appPath, '..', '..', 'packages', 'editor', 'public', 'template-previews', 'slides')
 }
 
 export function createBundledSlideThemeCatalogLoader({

@@ -5,7 +5,7 @@ import {
   createTinymistExportCommand,
   createTinymistPreviewCommand,
   validateExportSettings
-} from '../../../src/renderer/src/export/model'
+} from '../../../../../packages/editor/src/export/model'
 
 describe('export model', () => {
   test('maps PDF settings to the real Tinymist export command', () => {

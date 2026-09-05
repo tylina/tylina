@@ -5,12 +5,12 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, test } from 'vitest'
 
 import { createWorkspaceState, type WorkspaceState } from '@tylina/document-intelligence'
-import type { PersistedRecentEntry } from '../../../src/shared/workspace-persistence'
+import type { PersistedRecentEntry } from '@tylina/editor-host/workspace-persistence'
 import {
   useWorkspaceSidebarModel,
   type ResolveWorkspaceFileSearchContent
-} from '../../../src/renderer/src/workspace/use-sidebar-model'
-import type { WorkspaceSidebarModel } from '../../../src/renderer/src/workspace/ui-model'
+} from '../../../../../packages/editor/src/workspace/use-sidebar-model'
+import type { WorkspaceSidebarModel } from '../../../../../packages/editor/src/workspace/ui-model'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean })
   .IS_REACT_ACT_ENVIRONMENT = true

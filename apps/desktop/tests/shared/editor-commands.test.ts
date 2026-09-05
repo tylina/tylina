@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest'
 
 import {
   normalizeFormatCommand
-} from '../../src/shared/editor-commands'
+} from '@tylina/editor-host/editor-commands'
 
 describe('editor command validation', () => {
   test('accepts only declared inline format commands at the preload boundary', () => {

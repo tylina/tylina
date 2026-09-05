@@ -2,8 +2,8 @@ import { describe, expect, test } from 'vitest'
 
 import {
   filterSettingsSearchItems
-} from '../../../src/renderer/src/settings/model'
-import { translate } from '../../../src/shared/locale'
+} from '../../../../../packages/editor/src/settings/model'
+import { translate } from '@tylina/editor-host/locale'
 
 describe('settings search model', () => {
   test('matches localized labels, descriptions, and categories', () => {

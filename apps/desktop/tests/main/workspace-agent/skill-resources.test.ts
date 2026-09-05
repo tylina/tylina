@@ -13,7 +13,7 @@ import {
   WORKSPACE_AGENT_SKILL_IDS,
   WORKSPACE_AGENT_SKILL_INTENTS,
   WORKSPACE_AGENT_SKILL_RESOURCE_IDS
-} from '../../../src/shared/workspace-agent-skills'
+} from '@tylina/editor-host/workspace-agent-skills'
 
 const skillsRootPath = fileURLToPath(
   new URL('../../../resources/skills', import.meta.url)
@@ -71,7 +71,7 @@ describe('workspace Agent bundled Skill resources', () => {
 
   test('keeps every checked-in Skill package aligned with the resource catalog', async () => {
     const catalog = JSON.parse(
-      await readFile(`${skillsRootPath}/catalog.json`, 'utf8')
+      await readFile(new URL('../../../../../packages/editor-host/resources/skills/catalog.json', import.meta.url), 'utf8')
     ) as {
       skills: Array<{
         id: string

@@ -9,7 +9,7 @@ import {
   removeWorkspaceAgentSession,
   selectWorkspaceAgentSession,
   updateWorkspaceAgentSession
-} from '../../../src/renderer/src/workspace-agent/session-state'
+} from '../../../../../packages/editor/src/workspace-agent/session-state'
 
 describe('workspace agent session state', () => {
   test('keeps independent drafts while selecting live sessions', () => {

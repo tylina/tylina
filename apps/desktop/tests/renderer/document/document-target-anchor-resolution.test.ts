@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from 'vitest'
 
-import { resolveDocumentTargetAnchorBoxes } from '../../../src/renderer/src/document/document-target-anchor-resolution'
+import { resolveDocumentTargetAnchorBoxes } from '../../../../../packages/editor/src/document/document-target-anchor-resolution'
 import {
   applyDocumentPlaceholderAnchorRange,
   applyRenderedSvgPages,
@@ -8,7 +8,7 @@ import {
   applySelectedSourceRange,
   createInitialEditorState,
   createWorkspaceProviderInput
-} from '../../../src/renderer/src/editor/state'
+} from '../../../../../packages/editor/src/editor/state'
 
 describe('Document target anchor resolution', () => {
   test('keeps the last presented caret across an invisible placeholder chain', async () => {

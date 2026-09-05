@@ -8,7 +8,7 @@ import { findRepoRootPath } from '../../repo-root'
 
 const repoRootPath = findRepoRootPath()
 const baseStyles = readFileSync(
-  resolve(repoRootPath, 'apps/desktop/src/renderer/src/styles/base.css'),
+  resolve(repoRootPath, 'packages/editor/src/styles/base.css'),
   'utf8'
 )
 

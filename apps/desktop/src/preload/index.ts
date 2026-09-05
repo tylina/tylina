@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'electron'
 
-import type { TylinaApi } from '../shared/document-intelligence'
+import type { TylinaApi } from '@tylina/editor-host/document-intelligence'
 import {
   EDITOR_SETTINGS_CHANNELS,
   normalizeExternalEditAnimationMode,
@@ -11,56 +11,56 @@ import {
   normalizeMathConversionPreference,
   normalizeSmoothCaretAnimation,
   normalizeWhitespaceHintDisplay
-} from '../shared/editor-settings'
-import { SOURCE_EDITOR_LANGUAGE_SERVICE_CHANNELS } from '../shared/source-editor-language-service'
-import { EXPORT_CHANNELS } from '../shared/export'
-import { TEMPLATE_GALLERY_CHANNELS } from '../shared/template-gallery'
-import { SYMBOL_PALETTE_CHANNELS } from '../shared/symbol-palette'
+} from '@tylina/editor-host/editor-settings'
+import { SOURCE_EDITOR_LANGUAGE_SERVICE_CHANNELS } from '@tylina/editor-host/source-editor-language-service'
+import { EXPORT_CHANNELS } from '@tylina/editor-host/export'
+import { TEMPLATE_GALLERY_CHANNELS } from '@tylina/editor-host/template-gallery'
+import { SYMBOL_PALETTE_CHANNELS } from '@tylina/editor-host/symbol-palette'
 import {
   WORKSPACE_PERSISTENCE_CHANNELS,
   type PersistedWorkspaceOpenResult
-} from '../shared/workspace-persistence'
-import { WORKSPACE_HISTORY_CHANNELS } from '../shared/workspace-history'
+} from '@tylina/editor-host/workspace-persistence'
+import { WORKSPACE_HISTORY_CHANNELS } from '@tylina/editor-host/workspace-history'
 import {
   EDITOR_COMMAND_CHANNELS,
   normalizeFormatCommand,
   normalizeInsertImageCommand,
   normalizeInsertMarkupCommand
-} from '../shared/editor-commands'
+} from '@tylina/editor-host/editor-commands'
 import {
   EDITOR_TOOLS_CHANNELS,
   normalizeShowAboutPayload
-} from '../shared/editor-tools'
-import { normalizeLocalePreference } from '../shared/locale'
+} from '@tylina/editor-host/editor-tools'
+import { normalizeLocalePreference } from '@tylina/editor-host/locale'
 import {
   WORKSPACE_TERMINAL_CHANNELS,
   chunkTerminalInput,
   type WorkspaceTerminalDataEvent,
   type WorkspaceTerminalExitEvent
-} from '../shared/workspace-terminal'
+} from '@tylina/editor-host/workspace-terminal'
 import {
   WORKSPACE_AGENT_CHANNELS,
   type WorkspaceAgentEvent
-} from '../shared/workspace-agent'
+} from '@tylina/editor-host/workspace-agent'
 import {
   TYLINA_MCP_CONTROL_CHANNELS,
   normalizeTylinaMcpRendererRequest
-} from '../shared/tylina-mcp-control'
-import { APPLICATION_MENU_CHANNELS } from '../shared/application-menu'
+} from '@tylina/editor-host/tylina-mcp-control'
+import { APPLICATION_MENU_CHANNELS } from '@tylina/editor-host/application-menu'
 import {
   PRESENTER_CHANNELS,
   normalizePresenterState,
   type PresenterState
-} from '../shared/presenter'
-import { normalizeEditorPasteCommand } from '../shared/clipboard'
-import { CONTENT_IMPORT_CHANNELS } from '../shared/content-import'
-import { HELP_DOCUMENT_CHANNELS } from '../shared/help-documents'
-import { APPLICATION_LIFECYCLE_CHANNELS } from '../shared/application-lifecycle'
+} from '@tylina/editor-host/presenter'
+import { normalizeEditorPasteCommand } from '@tylina/editor-host/clipboard'
+import { CONTENT_IMPORT_CHANNELS } from '@tylina/editor-host/content-import'
+import { HELP_DOCUMENT_CHANNELS } from '@tylina/editor-host/help-documents'
+import { APPLICATION_LIFECYCLE_CHANNELS } from '@tylina/editor-host/application-lifecycle'
 import {
   APPLICATION_UPDATE_CHANNELS,
   normalizeApplicationUpdateCheckResult,
   normalizeApplicationUpdateRelease
-} from '../shared/application-update'
+} from '@tylina/editor-host/application-update'
 import { createDocumentIntelligencePreloadApi } from './document-intelligence'
 
 const api: TylinaApi = {

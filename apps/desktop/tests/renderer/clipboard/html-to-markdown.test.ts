@@ -4,7 +4,7 @@ import {
   convertHtmlToMarkdown,
   finishHtmlToMarkdown,
   prepareHtmlToMarkdown
-} from '../../../src/renderer/src/clipboard/html-to-markdown'
+} from '../../../../../packages/editor/src/clipboard/html-to-markdown'
 
 describe('semantic HTML to Markdown conversion', () => {
   test('extracts ChatGPT inline and display TeX without duplicating the visual KaTeX tree', () => {

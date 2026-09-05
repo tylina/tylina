@@ -9,7 +9,7 @@ import { createWorkspaceState } from '@tylina/document-intelligence'
 import { createTinymistSidecarClient } from '@tylina/document-intelligence/node'
 
 import { createIncrementalSvgDomRenderer } from
-  '../../../src/renderer/src/preview/incremental-svg-dom-renderer'
+  '../../../../../packages/editor/src/preview/incremental-svg-dom-renderer'
 import { findRepoRootPath } from '../../repo-root'
 
 const repoRootPath = findRepoRootPath()

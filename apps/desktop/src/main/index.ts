@@ -50,12 +50,12 @@ import {
   createTemplateWorkspaceMaterializer
 } from './template-gallery/materializer'
 import { createApplicationMenuTemplate } from './application/menu'
-import { EDITOR_COMMAND_CHANNELS } from '../shared/editor-commands'
+import { EDITOR_COMMAND_CHANNELS } from '@tylina/editor-host/editor-commands'
 import type {
   DocumentContextMenuRequest,
   DocumentContextMenuResult
-} from '../shared/editor-commands'
-import type { EditorClipboardPayload } from '../shared/clipboard'
+} from '@tylina/editor-host/editor-commands'
+import type { EditorClipboardPayload } from '@tylina/editor-host/clipboard'
 import { readEditorClipboardPayload } from './application/editor-clipboard'
 import { createMainWindow } from './application/window'
 import { createHostPathActions } from './application/path-actions'
@@ -98,11 +98,11 @@ import {
   type ExternalEditAnimationMode,
   type MathConversionPreference,
   type WhitespaceHintDisplay
-} from '../shared/editor-settings'
-import { TEMPLATE_GALLERY_CHANNELS } from '../shared/template-gallery'
-import { EXPORT_CHANNELS } from '../shared/export'
-import { SYMBOL_PALETTE_CHANNELS } from '../shared/symbol-palette'
-import { EDITOR_TOOLS_CHANNELS } from '../shared/editor-tools'
+} from '@tylina/editor-host/editor-settings'
+import { TEMPLATE_GALLERY_CHANNELS } from '@tylina/editor-host/template-gallery'
+import { EXPORT_CHANNELS } from '@tylina/editor-host/export'
+import { SYMBOL_PALETTE_CHANNELS } from '@tylina/editor-host/symbol-palette'
+import { EDITOR_TOOLS_CHANNELS } from '@tylina/editor-host/editor-tools'
 import {
   createProfilingTraceService,
   registerProfilingTraceIpc
@@ -113,17 +113,17 @@ import {
   translate,
   type AppLocale,
   type LocalePreference
-} from '../shared/locale'
+} from '@tylina/editor-host/locale'
 import { createWorkspaceHistoryService } from './workspace-history/service'
 import { readWorkspaceHistoryRecovery } from './workspace-history/recovery'
 import { registerWorkspaceHistoryIpc } from './workspace-history/ipc'
-import { WORKSPACE_HISTORY_CHANNELS } from '../shared/workspace-history'
-import { CONTENT_IMPORT_CHANNELS } from '../shared/content-import'
+import { WORKSPACE_HISTORY_CHANNELS } from '@tylina/editor-host/workspace-history'
+import { CONTENT_IMPORT_CHANNELS } from '@tylina/editor-host/content-import'
 import {
   createWorkspaceTerminalService,
   registerWorkspaceTerminalIpc
 } from './workspace-terminal/service'
-import { WORKSPACE_TERMINAL_CHANNELS } from '../shared/workspace-terminal'
+import { WORKSPACE_TERMINAL_CHANNELS } from '@tylina/editor-host/workspace-terminal'
 import { createWorkspaceAgentService } from './workspace-agent/service'
 import { registerWorkspaceAgentIpc } from './workspace-agent/ipc'
 import {
@@ -163,7 +163,7 @@ import {
 import {
   createStandaloneUvInstaller
 } from './workspace-agent/uv-standalone-installer'
-import { WORKSPACE_AGENT_CHANNELS } from '../shared/workspace-agent'
+import { WORKSPACE_AGENT_CHANNELS } from '@tylina/editor-host/workspace-agent'
 import {
   APPLICATION_MENU_CHANNELS,
   DEFAULT_APPLICATION_MENU_DISPLAY_STATE,
@@ -173,12 +173,12 @@ import {
   normalizeApplicationMenuFileState,
   type ApplicationMenuDisplayState,
   type ApplicationMenuFileState
-} from '../shared/application-menu'
+} from '@tylina/editor-host/application-menu'
 import { createPresenterService, registerPresenterIpc } from './presenter/service'
-import { PRESENTER_CHANNELS } from '../shared/presenter'
+import { PRESENTER_CHANNELS } from '@tylina/editor-host/presenter'
 import { createApplicationUpdateRuntime } from './application-update/runtime'
 import { createHelpDocumentActions } from './help-documents/actions'
-import { HELP_DOCUMENT_CHANNELS } from '../shared/help-documents'
+import { HELP_DOCUMENT_CHANNELS } from '@tylina/editor-host/help-documents'
 
 const isDev = !app.isPackaged
 const userDataOverride = process.env.TYLINA_USER_DATA_DIR?.trim()

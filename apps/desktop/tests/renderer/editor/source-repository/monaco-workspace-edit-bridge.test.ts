@@ -5,8 +5,8 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import {
   getTylinaMonacoWorkspaceEditBridge,
   initializeTylinaMonacoServices
-} from '../../../../src/renderer/src/editor/source-repository/monaco-workspace-edit-bridge'
-import { getMonacoBulkEditService } from '../../../../src/renderer/src/editor/source-repository/monaco-private'
+} from '../../../../../../packages/editor/src/editor/source-repository/monaco-workspace-edit-bridge'
+import { getMonacoBulkEditService } from '../../../../../../packages/editor/src/editor/source-repository/monaco-private'
 
 afterEach(() => {
   getTylinaMonacoWorkspaceEditBridge().unbind()

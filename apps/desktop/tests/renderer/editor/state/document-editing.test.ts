@@ -4,7 +4,7 @@ import {
   applyRenderedSvgPages,
   canAcceptDocumentInput,
   createInitialEditorState
-} from '../../../../src/renderer/src/editor/state'
+} from '../../../../../../packages/editor/src/editor/state'
 
 describe('Document input ownership', () => {
   test('keeps native composition handlers while draft selection exceeds canonical source', () => {

@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest'
 import { createWorkspaceState } from '@tylina/document-intelligence'
 import { createTinymistSidecarClient } from '@tylina/document-intelligence/node'
 
-import { loadWorkspaceHistoryVisualDiff } from '../../../src/renderer/src/history/visual-diff'
+import { loadWorkspaceHistoryVisualDiff } from '../../../../../packages/editor/src/history/visual-diff'
 import { findRepoRootPath } from '../../repo-root'
 
 const repoRootPath = findRepoRootPath()

@@ -9,10 +9,10 @@ import {
   createWorkspaceHistoryPreviewWorkspace,
   localizeRenderedSelectionBoxes,
   loadWorkspaceHistoryVisualDiff
-} from '../../../src/renderer/src/history/visual-diff'
+} from '../../../../../packages/editor/src/history/visual-diff'
 import {
   createVisibleVisualDiffPageIndices
-} from '../../../src/renderer/src/history/visual-diff-ui'
+} from '../../../../../packages/editor/src/history/visual-diff-ui'
 
 describe('Workspace History rendered visual diff', () => {
   test('uses provider-mapped changed pages until the user expands all pages', () => {

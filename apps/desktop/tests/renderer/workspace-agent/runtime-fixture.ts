@@ -3,16 +3,16 @@ import { vi } from 'vitest'
 
 import {
   TYLINA_WORKSPACE_ENTRY_DRAG_TYPE
-} from '../../../src/renderer/src/workspace/file-tree-model'
+} from '../../../../../packages/editor/src/workspace/file-tree-model'
 import {
   persistPreferredWorkspaceAgentId,
   readPreferredWorkspaceAgentId
-} from '../../../src/renderer/src/workspace-agent/preference'
+} from '../../../../../packages/editor/src/workspace-agent/preference'
 import type {
   WorkspaceAgentApi,
   WorkspaceAgentEvent,
   WorkspaceAgentSessionConfigOption
-} from '../../../src/shared/workspace-agent'
+} from '@tylina/editor-host/workspace-agent'
 
 export function createAgentApiFixture(
   configOptions: WorkspaceAgentSessionConfigOption[] = [],

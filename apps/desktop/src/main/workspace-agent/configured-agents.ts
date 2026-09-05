@@ -6,7 +6,7 @@ import {
   normalizeWorkspaceAgentConfiguredAgentInput,
   normalizeWorkspaceAgentId,
   type WorkspaceAgentConfiguredAgentInput
-} from '../../shared/workspace-agent'
+} from '@tylina/editor-host/workspace-agent'
 import {
   writeAtomicTextFile
 } from '../workspace-persistence/atomic-file'

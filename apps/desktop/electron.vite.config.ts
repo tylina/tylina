@@ -33,7 +33,7 @@ export default defineConfig({
     }
   },
   preload: {
-    plugins: [externalizeDepsPlugin({ exclude: ['@tylina/document-intelligence'] })],
+    plugins: [externalizeDepsPlugin({ exclude: ['@tylina/document-intelligence', '@tylina/editor-host'] })],
     build: {
       rollupOptions: {
         external: ['electron'],
@@ -50,6 +50,7 @@ export default defineConfig({
   },
   renderer: {
     root: resolve('src/renderer'),
+    publicDir: resolve('../../packages/editor/public'),
     assetsInclude: ['**/*.onnx'],
     define: {
       __TYLINA_TYPST_VERSION__: JSON.stringify(typstVersion)

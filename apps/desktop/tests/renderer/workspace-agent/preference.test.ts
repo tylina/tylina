@@ -10,10 +10,10 @@ import {
   persistPreferredWorkspaceAgentId,
   readPreferredWorkspaceAgentId,
   resolveWorkspaceAgentDefaultId
-} from '../../../src/renderer/src/workspace-agent/preference'
+} from '../../../../../packages/editor/src/workspace-agent/preference'
 import type {
   WorkspaceAgentCatalog
-} from '../../../src/shared/workspace-agent'
+} from '@tylina/editor-host/workspace-agent'
 
 const catalog: WorkspaceAgentCatalog = {
   defaultAgentId: 'bundled-codex',

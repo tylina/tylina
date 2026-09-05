@@ -2,9 +2,9 @@ import { createWorkspaceState } from '@tylina/document-intelligence'
 import { describe, expect, test } from 'vitest'
 
 import { createInitialEditorStateFromWorkspace } from
-  '../../../src/renderer/src/editor/state'
+  '../../../../../packages/editor/src/editor/state'
 import { applyWorkspaceFolderRefreshToEditorState } from
-  '../../../src/renderer/src/workspace/workspace-folder-refresh'
+  '../../../../../packages/editor/src/workspace/workspace-folder-refresh'
 
 describe('workspace folder refresh', () => {
   test('does not recompile when a watcher confirms the text just saved by Tylina', () => {

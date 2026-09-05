@@ -8,7 +8,7 @@ import {
   createTypstSlidesPreviewStackStyle,
   createTypstSlidesSvgRootStyle,
   getRenderedSvgPageOffset
-} from '../../../src/renderer/src/preview/geometry'
+} from '../../../../../packages/editor/src/preview/geometry'
 
 describe('preview geometry', () => {
   test('creates a document size that includes page offsets', () => {

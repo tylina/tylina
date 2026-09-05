@@ -2,6 +2,9 @@ packages:
   - apps/*
   - packages/*
 
+overrides:
+  '@types/hast': 3.0.4
+
 onlyBuiltDependencies:
   - electron
   - electron-winstaller

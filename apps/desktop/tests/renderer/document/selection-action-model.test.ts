@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import type { DocumentContext } from '@tylina/document-intelligence'
 
-import { createDocumentSelectionActionModel } from '../../../src/renderer/src/document/selection-action-model'
+import { createDocumentSelectionActionModel } from '../../../../../packages/editor/src/document/selection-action-model'
 
 describe('Document selection action model', () => {
   test('waits for provider context before exposing source-mutating formatting actions', () => {

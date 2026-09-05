@@ -4,8 +4,8 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
-import { QuiverToolModal } from '../../../src/renderer/src/quiver/ui'
-import type { QuiverToolState } from '../../../src/renderer/src/quiver/use-quiver-controller'
+import { QuiverToolModal } from '../../../../../packages/editor/src/quiver/ui'
+import type { QuiverToolState } from '../../../../../packages/editor/src/quiver/use-quiver-controller'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true

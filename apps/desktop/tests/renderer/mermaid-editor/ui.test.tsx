@@ -4,9 +4,9 @@ import { act, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
-import { MermaidEditorModal } from '../../../src/renderer/src/mermaid-editor/ui'
-import { DEFAULT_MERMAID_SOURCE } from '../../../src/renderer/src/mermaid-editor/openflowkit/templates'
-import type { SourceToolState } from '../../../src/renderer/src/editor-tools/use-source-tool-transaction'
+import { MermaidEditorModal } from '../../../../../packages/editor/src/mermaid-editor/ui'
+import { DEFAULT_MERMAID_SOURCE } from '../../../../../packages/editor/src/mermaid-editor/openflowkit/templates'
+import type { SourceToolState } from '../../../../../packages/editor/src/editor-tools/use-source-tool-transaction'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -44,7 +44,7 @@ describe('Mermaid editor UI', () => {
 
     await act(async () => {
       root.render(<Harness />)
-      await import('../../../src/renderer/src/mermaid-editor/openflowkit/canvas')
+      await import('../../../../../packages/editor/src/mermaid-editor/openflowkit/canvas')
     })
 
     expect(container.querySelector('[data-testid="openflowkit-mermaid-canvas"]')).not.toBeNull()
@@ -90,7 +90,7 @@ describe('Mermaid editor UI', () => {
         onClose={vi.fn()}
         onInsert={onInsert}
       />)
-      await import('../../../src/renderer/src/mermaid-editor/openflowkit/canvas')
+      await import('../../../../../packages/editor/src/mermaid-editor/openflowkit/canvas')
     })
 
     expect(container.querySelectorAll('.mermaidEditorTemplatePicker option')).toHaveLength(8)
@@ -172,7 +172,7 @@ describe('Mermaid editor UI', () => {
       .find((button) => button.textContent === 'Convert to visual model')!
     await act(async () => {
       convert.click()
-      await import('../../../src/renderer/src/mermaid-editor/openflowkit/canvas')
+      await import('../../../../../packages/editor/src/mermaid-editor/openflowkit/canvas')
     })
     expect(onSourceChange).toHaveBeenCalledOnce()
     expect(onSourceChange).not.toHaveBeenCalledWith(source)

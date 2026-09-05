@@ -144,7 +144,7 @@ describe('Typst preview layout CSS: surface layout', () => {
   })
 
   test('does not pin rendered Typst pages to their intrinsic point width', () => {
-    const appSource = readFileSync(paths.appPath, 'utf8')
+    const appSource = (readFileSync(paths.appPath, 'utf8') + readFileSync(paths.appSurfacePath, 'utf8'))
 
     expect(appSource).not.toContain('style={{ width: page.pageSize.width }}')
   })
@@ -199,7 +199,7 @@ describe('Typst preview layout CSS: surface layout', () => {
   test('moves one stable Document caret track and fades it from solid to clear', () => {
     const styles = readRendererStyles(paths)
     const documentPreambleAreaSource = readFileSync(paths.documentPreambleAreaPath, 'utf8')
-    const appSource = readFileSync(paths.appPath, 'utf8')
+    const appSource = (readFileSync(paths.appPath, 'utf8') + readFileSync(paths.appSurfacePath, 'utf8'))
     const monacoSourceEditorUiSource = readFileSync(paths.monacoSourceEditorUiPath, 'utf8')
     const sourceLensEditorSource = readFileSync(paths.sourceLensMonacoEditorUiPath, 'utf8')
     const caretTrackRule =

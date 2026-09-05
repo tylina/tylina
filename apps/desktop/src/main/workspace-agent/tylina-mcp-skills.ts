@@ -4,7 +4,7 @@ import { extname, isAbsolute, join, relative, sep } from 'node:path'
 
 import {
   isCanonicalVirtualWorkspaceRelativePath
-} from '../../shared/virtual-workspace-path'
+} from '@tylina/editor-host/virtual-workspace-path'
 
 export const MAX_MCP_SKILL_RESOURCE_BYTES = 128 * 1024
 

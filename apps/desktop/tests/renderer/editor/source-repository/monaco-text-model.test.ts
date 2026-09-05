@@ -5,14 +5,14 @@ import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 
 import {
   WorkspaceSourceRepository
-} from '../../../../src/renderer/src/editor/source-repository'
+} from '../../../../../../packages/editor/src/editor/source-repository'
 import {
   MonacoWorkspaceTextModelFactory,
   requireMonacoTextModel
-} from '../../../../src/renderer/src/editor/source-repository/monaco-text-model'
+} from '../../../../../../packages/editor/src/editor/source-repository/monaco-text-model'
 import {
   initializeTylinaMonacoServices
-} from '../../../../src/renderer/src/editor/source-repository/monaco-workspace-edit-bridge'
+} from '../../../../../../packages/editor/src/editor/source-repository/monaco-workspace-edit-bridge'
 
 const repositories: WorkspaceSourceRepository[] = []
 

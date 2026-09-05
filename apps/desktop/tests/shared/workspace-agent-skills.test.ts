@@ -6,7 +6,7 @@ import {
   getWorkspaceAgentSkillEntrypoint,
   getWorkspaceAgentSkillResourceIds,
   normalizeWorkspaceAgentSkillInvocation
-} from '../../src/shared/workspace-agent-skills'
+} from '@tylina/editor-host/workspace-agent-skills'
 
 describe('workspace Agent built-in Skills', () => {
   test('accepts only a known Skill and target pair', () => {

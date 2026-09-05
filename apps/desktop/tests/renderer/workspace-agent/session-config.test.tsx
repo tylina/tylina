@@ -7,10 +7,10 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import {
   WorkspaceAgentSessionConfig,
   createConfigSummary
-} from '../../../src/renderer/src/workspace-agent/session-config'
+} from '../../../../../packages/editor/src/workspace-agent/session-config'
 import type {
   WorkspaceAgentSessionConfigOption
-} from '../../../src/shared/workspace-agent'
+} from '@tylina/editor-host/workspace-agent'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean })
   .IS_REACT_ACT_ENVIRONMENT = true

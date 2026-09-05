@@ -6,10 +6,10 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 
 import type {
   ExternalEditTransitionPreviewPatch
-} from '../../../src/renderer/src/editor/state'
+} from '../../../../../packages/editor/src/editor/state'
 import {
   EditorInteractionShell
-} from '../../../src/renderer/src/workspace/editor-interaction-shell'
+} from '../../../../../packages/editor/src/workspace/editor-interaction-shell'
 
 ;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean })
   .IS_REACT_ACT_ENVIRONMENT = true

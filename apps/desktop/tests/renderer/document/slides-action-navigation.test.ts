@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import type { SlideDeckInspection } from '@tylina/document-intelligence'
 
-import { resolveSlideActionPageFocus } from '../../../src/renderer/src/document/slides-action-navigation'
+import { resolveSlideActionPageFocus } from '../../../../../packages/editor/src/document/slides-action-navigation'
 
 describe('Slides structural action navigation', () => {
   test('focuses a newly inserted logical slide', () => {

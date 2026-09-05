@@ -3,20 +3,20 @@
 import { describe, expect, test } from 'vitest'
 import { createWorkspaceState } from '@tylina/document-intelligence'
 
-import { EditorSourceRuntime } from '../../../src/renderer/src/editor/source-repository/editor-source-runtime'
+import { EditorSourceRuntime } from '../../../../../packages/editor/src/editor/source-repository/editor-source-runtime'
 import {
   applySelectedSourceRange,
   createInitialEditorStateFromWorkspace,
   createSourceRangeForSelection
-} from '../../../src/renderer/src/editor/state'
+} from '../../../../../packages/editor/src/editor/state'
 import {
   createWorkspaceHistoryDiffLines,
   createWorkspaceHistoryRecordRequest,
   createWorkspaceHistoryRestorePlan,
   isWorkspaceHistoryAvailable,
   clearWorkspaceHistoryRestoreFeedback
-} from '../../../src/renderer/src/history/model'
-import { WORKSPACE_HISTORY_MAX_SNAPSHOT_BYTES } from '../../../src/shared/workspace-history'
+} from '../../../../../packages/editor/src/history/model'
+import { WORKSPACE_HISTORY_MAX_SNAPSHOT_BYTES } from '@tylina/editor-host/workspace-history'
 
 describe('workspace history renderer model', () => {
   test('offers Version History for every loaded workspace with a main file', () => {

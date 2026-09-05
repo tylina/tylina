@@ -6,16 +6,16 @@ import {
   createEditorCompileWorkspace,
   applyDocumentTargetMoveIntent,
   createInitialEditorStateFromWorkspace
-} from '../../../../src/renderer/src/editor/state'
+} from '../../../../../../packages/editor/src/editor/state'
 import {
   projectWorkspaceSourceChange,
   projectWorkspaceSourceSnapshot
-} from '../../../../src/renderer/src/editor/source-repository/editor-state-projection'
+} from '../../../../../../packages/editor/src/editor/source-repository/editor-state-projection'
 import {
   createStringSourceTextSnapshot,
   type WorkspaceSourceSnapshot
-} from '../../../../src/renderer/src/editor/source-repository'
-import { readWorkspaceMainSource } from '../../../../src/renderer/src/editor/workspace-source'
+} from '../../../../../../packages/editor/src/editor/source-repository'
+import { readWorkspaceMainSource } from '../../../../../../packages/editor/src/editor/workspace-source'
 
 function createSnapshot(revision: number, main = 'Main', chapter = 'Chapter') {
   return {

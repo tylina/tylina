@@ -4,7 +4,7 @@ import { join } from 'node:path'
 
 import { describe, expect, test } from 'vitest'
 
-import type { PersistedWorkspaceRecord } from '../../../src/shared/workspace-persistence'
+import type { PersistedWorkspaceRecord } from '@tylina/editor-host/workspace-persistence'
 import { writeNewAtomicTextFile } from '../../../src/main/workspace-persistence/atomic-file'
 import {
   isReadOnlyFileSystemError,

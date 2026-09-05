@@ -1,12 +1,12 @@
 import { useRef } from 'react'
 import type { DocumentTarget } from '@tylina/document-intelligence'
 
-import type { TylinaApi } from '../../../src/shared/document-intelligence'
-import type { EditorState } from '../../../src/renderer/src/editor/state'
+import type { TylinaApi } from '@tylina/editor-host/document-intelligence'
+import type { EditorState } from '../../../../../packages/editor/src/editor/state'
 import {
   useDocumentPageInteractions,
   type DocumentPageInteractions
-} from '../../../src/renderer/src/document/page-interactions'
+} from '../../../../../packages/editor/src/document/page-interactions'
 
 export function PageInteractionHarness({
   stateRef,

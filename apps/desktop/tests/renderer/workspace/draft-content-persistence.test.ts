@@ -2,10 +2,10 @@ import { describe, expect, test } from 'vitest'
 
 import {
   createDraftContentPersistenceGate
-} from '../../../src/renderer/src/workspace/draft-content-persistence'
+} from '../../../../../packages/editor/src/workspace/draft-content-persistence'
 import type {
   PersistedWorkspaceRecord
-} from '../../../src/shared/workspace-persistence'
+} from '@tylina/editor-host/workspace-persistence'
 
 const rootPath = '/drafts/review'
 const mainFilePath = `${rootPath}/main.typ`

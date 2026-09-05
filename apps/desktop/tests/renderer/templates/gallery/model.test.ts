@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'vitest'
 
-import type { TemplateCatalogPackage, TemplateGalleryState } from '../../../../src/shared/template-gallery'
+import type { TemplateCatalogPackage, TemplateGalleryState } from '@tylina/editor-host/template-gallery'
 import {
   createTemplateFilterOptions,
   filterTemplateCatalog,
   selectTemplateForGallery
-} from '../../../../src/renderer/src/templates/gallery/model'
+} from '../../../../../../packages/editor/src/templates/gallery/model'
 
 const paperTemplate = createTemplate({
   spec: '@preview/paper:1.0.0',

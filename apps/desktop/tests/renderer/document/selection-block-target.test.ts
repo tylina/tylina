@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import type { DocumentContext, SourceRange } from '@tylina/document-intelligence'
 
-import { createSelectionBlockTarget } from '../../../src/renderer/src/document/selection-block-target'
+import { createSelectionBlockTarget } from '../../../../../packages/editor/src/document/selection-block-target'
 
 const filePath = '/workspace/main.typ'
 const blockRange = createRange(0, 9)

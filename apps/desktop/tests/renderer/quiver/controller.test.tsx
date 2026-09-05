@@ -5,19 +5,19 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest'
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 
-import type { TylinaApi } from '../../../src/shared/document-intelligence'
+import type { TylinaApi } from '@tylina/editor-host/document-intelligence'
 import {
   applySelectedSourceRange,
   createInitialEditorState,
   createSourceRangeForSelection,
   type EditorState
-} from '../../../src/renderer/src/editor/state'
-import { EditorSourceRuntime } from '../../../src/renderer/src/editor/source-repository/editor-source-runtime'
-import { initializeTylinaMonacoServices } from '../../../src/renderer/src/editor/source-repository/monaco-workspace-edit-bridge'
+} from '../../../../../packages/editor/src/editor/state'
+import { EditorSourceRuntime } from '../../../../../packages/editor/src/editor/source-repository/editor-source-runtime'
+import { initializeTylinaMonacoServices } from '../../../../../packages/editor/src/editor/source-repository/monaco-workspace-edit-bridge'
 import {
   useQuiverController,
   type QuiverToolState
-} from '../../../src/renderer/src/quiver/use-quiver-controller'
+} from '../../../../../packages/editor/src/quiver/use-quiver-controller'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true

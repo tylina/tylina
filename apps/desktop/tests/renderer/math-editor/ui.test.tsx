@@ -4,8 +4,8 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
-import { MathEditorModal } from '../../../src/renderer/src/math-editor/ui'
-import type { SourceToolState } from '../../../src/renderer/src/editor-tools/use-source-tool-transaction'
+import { MathEditorModal } from '../../../../../packages/editor/src/math-editor/ui'
+import type { SourceToolState } from '../../../../../packages/editor/src/editor-tools/use-source-tool-transaction'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true

@@ -5,7 +5,7 @@ import {
   normalizeTerminalDimensions,
   normalizeTerminalInput,
   normalizeTerminalSessionId
-} from '../../src/shared/workspace-terminal'
+} from '@tylina/editor-host/workspace-terminal'
 
 describe('workspace terminal IPC values', () => {
   test('normalizes PTY dimensions into a bounded integer range', () => {

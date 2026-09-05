@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 
 import { readEditorClipboardPayload } from '../../../src/main/application/editor-clipboard'
-import { createTylinaTypstClipboardHtml } from '../../../src/shared/clipboard'
+import { createTylinaTypstClipboardHtml } from '@tylina/editor-host/clipboard'
 
 describe('desktop clipboard capture', () => {
   test('recovers internal Typst source from the standard HTML fallback', () => {

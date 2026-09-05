@@ -5,7 +5,7 @@ import {
   normalizePresenterState,
   type PresenterAudienceApi,
   type PresenterState
-} from '../shared/presenter'
+} from '@tylina/editor-host/presenter'
 
 const api: PresenterAudienceApi = {
   getSession() {

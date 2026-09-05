@@ -7,10 +7,10 @@ import { describe, expect, test } from 'vitest'
 import {
   createInitialEditorState,
   createSourceRangeForSelection
-} from '../../../src/renderer/src/editor/state'
+} from '../../../../../packages/editor/src/editor/state'
 import {
   useWorkspaceAgentSelectionBridge
-} from '../../../src/renderer/src/workspace-agent/selection-context'
+} from '../../../../../packages/editor/src/workspace-agent/selection-context'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean })
   .IS_REACT_ACT_ENVIRONMENT = true

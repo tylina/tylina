@@ -5,12 +5,12 @@ import { createWorkspaceState } from '@tylina/document-intelligence'
 import {
   createSourceEditorLanguageServiceClient,
   type SourceEditorLanguageServiceTransport
-} from '../../../../src/renderer/src/source-editor/language-service/client'
+} from '../../../../../../packages/editor/src/source-editor/language-service/client'
 import {
   createSourceEditorTextDocumentChange,
   type SourceEditorLanguageServiceDiagnostic
-} from '../../../../src/renderer/src/source-editor/language-service/bridge'
-import { createSourceEditorDocument } from '../../../../src/renderer/src/source-editor/model'
+} from '../../../../../../packages/editor/src/source-editor/language-service/bridge'
+import { createSourceEditorDocument } from '../../../../../../packages/editor/src/source-editor/model'
 
 describe('source editor language service client', () => {
   test('forwards source document lifecycle notifications through the LSP transport', async () => {

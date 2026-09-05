@@ -1,13 +1,13 @@
 import { describe, expect, test, vi } from 'vitest'
 
-import type { EditorCommandsApi } from '../../../src/shared/editor-commands'
+import type { EditorCommandsApi } from '@tylina/editor-host/editor-commands'
 import {
   applySelectedSourceRange,
   applyRenderedSvgPages,
   createInitialEditorState,
   createSourceRangeForSelection
-} from '../../../src/renderer/src/editor/state'
-import { openDocumentContextMenu } from '../../../src/renderer/src/document/context-menu'
+} from '../../../../../packages/editor/src/editor/state'
+import { openDocumentContextMenu } from '../../../../../packages/editor/src/document/context-menu'
 
 describe('Document context menu', () => {
   test('uses the canonical selection and routes an accepted cut', async () => {

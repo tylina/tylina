@@ -4,7 +4,7 @@ import {
   createPerfettoOpenTraceMessage,
   loadTinymistDocumentTraceBuffer,
   readTinymistDocumentTrace
-} from '../../../src/renderer/src/profiling/model'
+} from '../../../../../packages/editor/src/profiling/model'
 
 describe('Tinymist document profiling trace', () => {
   test('passes Tinymist tracing data through without inventing summary metrics', async () => {

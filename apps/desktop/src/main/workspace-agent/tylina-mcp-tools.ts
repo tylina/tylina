@@ -29,7 +29,7 @@ import type {
 } from './tylina-mcp-app-control'
 import type {
   TylinaMcpExportFormat
-} from '../../shared/tylina-mcp-control'
+} from '@tylina/editor-host/tylina-mcp-control'
 import {
   createTylinaMcpDisplayRelativePath,
   loadTylinaMcpWorkspaceSnapshot,

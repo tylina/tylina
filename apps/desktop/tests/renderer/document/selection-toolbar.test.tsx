@@ -10,11 +10,11 @@ import type {
 
 import type {
   WorkspaceAgentSkillId
-} from '../../../src/shared/workspace-agent-skills'
+} from '@tylina/editor-host/workspace-agent-skills'
 import {
   DocumentSelectionToolbar,
   type SelectionFormatCommand
-} from '../../../src/renderer/src/document/selection-toolbar'
+} from '../../../../../packages/editor/src/document/selection-toolbar'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 

@@ -57,8 +57,8 @@ import {
   setEditorMode,
   switchEditorWorkspaceMainFile,
   subscribeRenderedSnapshotRequests,
-} from '../../../../src/renderer/src/editor/state'
-import type { EditorState } from '../../../../src/renderer/src/editor/state'
+} from '../../../../../../packages/editor/src/editor/state'
+import type { EditorState } from '../../../../../../packages/editor/src/editor/state'
 
 describe('desktop editor compile and rendered event state', () => {
   test('marks async Typst compile lifecycle without discarding the current preview', () => {

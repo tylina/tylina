@@ -4,7 +4,7 @@ import {
   createContentImportCandidates,
   resolveDetectedContentFormat,
   resolvePreferredContentFormat
-} from '../../../src/renderer/src/clipboard/content-import-model'
+} from '../../../../../packages/editor/src/clipboard/content-import-model'
 
 describe('content import model', () => {
   const plan = {

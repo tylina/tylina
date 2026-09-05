@@ -16,7 +16,7 @@ import {
 
 const desktopRootPath = fileURLToPath(new URL('../../../', import.meta.url))
 const skillsRootPath = join(desktopRootPath, 'resources', 'skills')
-const publicRootPath = join(desktopRootPath, 'src', 'renderer', 'public')
+const publicRootPath = join(desktopRootPath, '..', '..', 'packages', 'editor', 'public')
 const previewRootPath = join(publicRootPath, 'template-previews', 'scenarios')
 
 describe('bundled scenario templates', () => {

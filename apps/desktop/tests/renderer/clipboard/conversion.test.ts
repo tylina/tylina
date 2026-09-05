@@ -7,8 +7,8 @@ import {
   resolveClipboardTextPaste,
   writeTypstSourceToClipboard,
   writeTypstSourceToSystemClipboard
-} from '../../../src/renderer/src/clipboard/conversion'
-import { TYLINA_TYPST_SOURCE_MIME } from '../../../src/shared/clipboard'
+} from '../../../../../packages/editor/src/clipboard/conversion'
+import { TYLINA_TYPST_SOURCE_MIME } from '@tylina/editor-host/clipboard'
 
 describe('clipboard conversion boundary', () => {
   test('rewrites plain text and Typst MIME in one browser copy transaction', () => {

@@ -4,7 +4,7 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
-import { ContentImportPicker } from '../../../src/renderer/src/clipboard/content-import-picker'
+import { ContentImportPicker } from '../../../../../packages/editor/src/clipboard/content-import-picker'
 
 const session = {
   filePath: '/untitled/main.typ',

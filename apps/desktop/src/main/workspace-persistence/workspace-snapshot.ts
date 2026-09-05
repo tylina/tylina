@@ -6,7 +6,7 @@ import type {
   WorkspaceFolderRefreshRequest,
   WorkspaceFolderRefreshResult,
   WorkspaceTextFileReadRequest
-} from '../../shared/workspace-persistence'
+} from '@tylina/editor-host/workspace-persistence'
 import { isPathInsideWorkspace } from './path-boundary'
 import { decodeEditableUtf8Text } from './text-content'
 import {

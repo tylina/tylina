@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest'
 import {
   slidesDragAutoScrollDelta,
   slidesDragAutoScrollMaximumStepPx
-} from '../../../src/renderer/src/document/slides-drag-auto-scroll'
+} from '../../../../../packages/editor/src/document/slides-drag-auto-scroll'
 
 describe('Slides filmstrip drag auto-scroll', () => {
   test('scrolls only near a filmstrip edge and clamps the step', () => {

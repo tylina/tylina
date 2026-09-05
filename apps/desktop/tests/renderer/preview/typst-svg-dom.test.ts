@@ -8,7 +8,7 @@ import {
   readMissingLocalSvgReferenceIds,
   synchronizeTypstSvgDefinitions
 } from
-  '../../../src/renderer/src/preview/typst-svg-dom'
+  '../../../../../packages/editor/src/preview/typst-svg-dom'
 
 describe('Typst SVG DOM references', () => {
   test('finds missing href, presentation, style, and nested definition references', () => {

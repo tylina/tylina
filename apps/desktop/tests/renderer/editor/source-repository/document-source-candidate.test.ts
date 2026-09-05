@@ -1,9 +1,9 @@
 import { describe, expect, test, vi } from 'vitest'
 
-import { createInitialEditorState } from '../../../../src/renderer/src/editor/state'
+import { createInitialEditorState } from '../../../../../../packages/editor/src/editor/state'
 import {
   validateDocumentSourceCommandCandidate
-} from '../../../../src/renderer/src/editor/source-repository/document-source-candidate'
+} from '../../../../../../packages/editor/src/editor/source-repository/document-source-candidate'
 
 describe('Document source candidate validation', () => {
   test('returns the exact candidate only after whole-workspace validation', async () => {

@@ -6,7 +6,7 @@ import { describe, expect, test } from 'vitest'
 import { createWorkspaceState } from '@tylina/document-intelligence'
 
 import { createDocumentIntelligenceService } from '../../../src/main/document-intelligence/service'
-import { createQuiverInsertionSource } from '../../../src/renderer/src/quiver/model'
+import { createQuiverInsertionSource } from '../../../../../packages/editor/src/quiver/model'
 
 const repoRootPath = fileURLToPath(new URL('../../../../../', import.meta.url))
 const cachedFletcherPackagePaths = [

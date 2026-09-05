@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import type { SlideDeckInspection } from '@tylina/document-intelligence'
 
-import { inspectSlidePageSequence } from '../../../src/renderer/src/document/slides-page-semantics'
+import { inspectSlidePageSequence } from '../../../../../packages/editor/src/document/slides-page-semantics'
 
 describe('Slides physical page semantics', () => {
   test('separates animation subslides from natural overflow pages', () => {

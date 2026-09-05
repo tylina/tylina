@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 
-import { createTypstImageInsertion } from '../../../src/renderer/src/images/model'
+import { createTypstImageInsertion } from '../../../../../packages/editor/src/images/model'
 
 describe('Typst image insertion source', () => {
   test.each([

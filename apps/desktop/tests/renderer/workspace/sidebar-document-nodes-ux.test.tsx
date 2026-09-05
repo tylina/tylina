@@ -6,14 +6,14 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { DocumentNode, SourceRange } from '@tylina/document-intelligence'
 
-import { DocumentNodesTree } from '../../../src/renderer/src/workspace/document-nodes'
+import { DocumentNodesTree } from '../../../../../packages/editor/src/workspace/document-nodes'
 import {
   collectInitiallyExpandedNodeIds,
   documentNodeDropPosition
-} from '../../../src/renderer/src/workspace/document-node-tree-model'
+} from '../../../../../packages/editor/src/workspace/document-node-tree-model'
 import {
   documentNodeDragScrollDelta
-} from '../../../src/renderer/src/workspace/use-document-node-drag-auto-scroll'
+} from '../../../../../packages/editor/src/workspace/use-document-node-drag-auto-scroll'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true

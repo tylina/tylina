@@ -5,9 +5,9 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { createWorkspaceState } from '@tylina/document-intelligence'
 
-import type { TylinaApi } from '../../../src/shared/document-intelligence'
-import type { DocumentBlockControlMode } from '../../../src/shared/editor-settings'
-import { useDocumentContextChrome } from '../../../src/renderer/src/document/use-document-context-chrome'
+import type { TylinaApi } from '@tylina/editor-host/document-intelligence'
+import type { DocumentBlockControlMode } from '@tylina/editor-host/editor-settings'
+import { useDocumentContextChrome } from '../../../../../packages/editor/src/document/use-document-context-chrome'
 import {
   applyRenderedSvgPages,
   applySelectedRenderedPositions,
@@ -17,7 +17,7 @@ import {
   createInitialEditorStateFromWorkspace,
   toggleDocumentFileInvisible,
   type EditorState
-} from '../../../src/renderer/src/editor/state'
+} from '../../../../../packages/editor/src/editor/state'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true

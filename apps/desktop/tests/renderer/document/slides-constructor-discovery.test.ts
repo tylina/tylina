@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 
-import { createSlideConstructorCandidates } from '../../../src/renderer/src/document/slides-constructor-discovery'
-import { createClampedMenuPosition } from '../../../src/renderer/src/document/slides-menus'
+import { createSlideConstructorCandidates } from '../../../../../packages/editor/src/document/slides-constructor-discovery'
+import { createClampedMenuPosition } from '../../../../../packages/editor/src/document/slides-menus'
 
 describe('slide constructor completion candidates', () => {
   test('keeps every LSP function snippet without guessing from its name', () => {

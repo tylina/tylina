@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest'
 
 import {
   createWorkspaceAgentSelectionContext
-} from '../../../src/renderer/src/workspace-agent/selection-context'
+} from '../../../../../packages/editor/src/workspace-agent/selection-context'
 
 describe('workspace Agent selection context', () => {
   test('captures exact selected source with a workspace-relative file and line range', () => {

@@ -4,8 +4,8 @@ import { act, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
-import type { DocumentSourceCommands } from '../../../src/renderer/src/editor/source-repository/document-source-commands'
-import { useDocumentInputHandlers } from '../../../src/renderer/src/document/use-document-input-handlers'
+import type { DocumentSourceCommands } from '../../../../../packages/editor/src/editor/source-repository/document-source-commands'
+import { useDocumentInputHandlers } from '../../../../../packages/editor/src/document/use-document-input-handlers'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true

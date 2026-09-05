@@ -5,7 +5,7 @@ import {
   type WorkspaceHistoryAgentEditReference,
   type WorkspaceHistoryReadRequest,
   type WorkspaceHistoryRecordRequest
-} from '../../shared/workspace-history'
+} from '@tylina/editor-host/workspace-history'
 import type { WorkspaceHistoryService } from './service'
 
 export function registerWorkspaceHistoryIpc(

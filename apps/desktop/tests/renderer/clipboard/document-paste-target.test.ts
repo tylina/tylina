@@ -3,22 +3,22 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 
-import { createEditorClipboardController } from '../../../src/renderer/src/clipboard/controller'
+import { createEditorClipboardController } from '../../../../../packages/editor/src/clipboard/controller'
 import {
   applySelectedSourceRange,
   createInitialEditorState,
   createSourceRangeForSelection,
   type EditorState
-} from '../../../src/renderer/src/editor/state'
+} from '../../../../../packages/editor/src/editor/state'
 import {
   captureMarkdownPasteTarget,
   currentDocumentPasteTarget,
   disposeMarkdownPasteTarget
-} from '../../../src/renderer/src/clipboard/document-paste-target'
-import { DocumentSourceCommands } from '../../../src/renderer/src/editor/source-repository/document-source-commands'
-import { EditorSourceRuntime } from '../../../src/renderer/src/editor/source-repository/editor-source-runtime'
-import { projectWorkspaceSourceChange } from '../../../src/renderer/src/editor/source-repository/editor-state-projection'
-import { readWorkspaceMainSource } from '../../../src/renderer/src/editor/workspace-source'
+} from '../../../../../packages/editor/src/clipboard/document-paste-target'
+import { DocumentSourceCommands } from '../../../../../packages/editor/src/editor/source-repository/document-source-commands'
+import { EditorSourceRuntime } from '../../../../../packages/editor/src/editor/source-repository/editor-source-runtime'
+import { projectWorkspaceSourceChange } from '../../../../../packages/editor/src/editor/source-repository/editor-state-projection'
+import { readWorkspaceMainSource } from '../../../../../packages/editor/src/editor/workspace-source'
 import { createDeferred } from '../test-support/deferred'
 import {
   contentPastePlan,

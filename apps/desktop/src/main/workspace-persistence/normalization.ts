@@ -8,8 +8,8 @@ import type {
   PersistedWorkspaceSession,
   PersistedWorkspaceSessionReference,
   WorkspaceSessionSaveRequest
-} from '../../shared/workspace-persistence'
-import { WORKSPACE_RECENT_ENTRY_LIMIT } from '../../shared/workspace-persistence'
+} from '@tylina/editor-host/workspace-persistence'
+import { WORKSPACE_RECENT_ENTRY_LIMIT } from '@tylina/editor-host/workspace-persistence'
 
 export interface PersistedWorkspaceSettingsFile {
   version: 1 | 2

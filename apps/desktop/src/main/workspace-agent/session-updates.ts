@@ -5,7 +5,7 @@ import type {
   WorkspaceAgentEvent,
   WorkspaceAgentSessionConfigOption,
   WorkspaceAgentUsage
-} from '../../shared/workspace-agent'
+} from '@tylina/editor-host/workspace-agent'
 import {
   projectWorkspaceAgentCommands
 } from './commands'

@@ -12,13 +12,13 @@ import {
   rebaseDocumentInlineMarkupSourceProjection,
   restoreDocumentInlineMarkupSourceRange,
   restoreDocumentInlineMarkupTarget
-} from '../../../../src/renderer/src/editor/state/document-inline-markup-projection'
+} from '../../../../../../packages/editor/src/editor/state/document-inline-markup-projection'
 import {
   applyDocumentPlaceholderAnchorRange,
   createEditorCompileWorkspace,
   createInitialEditorState,
   createTestModeSnapshot
-} from '../../../../src/renderer/src/editor/state'
+} from '../../../../../../packages/editor/src/editor/state'
 
 const FILE_PATH = '/workspace/main.typ'
 

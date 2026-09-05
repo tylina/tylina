@@ -10,10 +10,10 @@ import { createTinymistSidecarClient } from '@tylina/document-intelligence/node'
 
 import {
   createIncrementalSvgDomRenderer
-} from '../../../src/renderer/src/preview/incremental-svg-dom-renderer'
+} from '../../../../../packages/editor/src/preview/incremental-svg-dom-renderer'
 import {
   readMissingLocalSvgReferenceIds
-} from '../../../src/renderer/src/preview/typst-svg-dom'
+} from '../../../../../packages/editor/src/preview/typst-svg-dom'
 import { findRepoRootPath } from '../../repo-root'
 
 const repoRootPath = findRepoRootPath()

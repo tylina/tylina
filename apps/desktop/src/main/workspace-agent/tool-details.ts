@@ -5,7 +5,7 @@ import type {
 
 import type {
   WorkspaceAgentToolDetails
-} from '../../shared/workspace-agent'
+} from '@tylina/editor-host/workspace-agent'
 
 const MAX_DETAIL_LENGTH = 16 * 1024
 const MAX_VALUE_STRING_LENGTH = 4 * 1024

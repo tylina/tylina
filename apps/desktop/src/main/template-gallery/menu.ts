@@ -1,7 +1,7 @@
 import type { MenuItemConstructorOptions } from 'electron'
 
-import type { TemplateRecentEntry } from '../../shared/template-gallery'
-import { translate, type AppLocale } from '../../shared/locale'
+import type { TemplateRecentEntry } from '@tylina/editor-host/template-gallery'
+import { translate, type AppLocale } from '@tylina/editor-host/locale'
 
 const TEMPLATE_MENU_GROUP_LIMIT = 12
 

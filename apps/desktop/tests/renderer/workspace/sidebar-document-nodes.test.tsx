@@ -5,10 +5,10 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { DocumentNode, SourceRange } from '@tylina/document-intelligence'
 
-import { createInitialEditorState, createSourcePaneState } from '../../../src/renderer/src/editor/state'
-import { DocumentNodesTree } from '../../../src/renderer/src/workspace/document-nodes'
-import { WorkspaceSidebar } from '../../../src/renderer/src/workspace/sidebar-ui'
-import { WorkspaceSidebarTools } from '../../../src/renderer/src/workspace/sidebar-tools'
+import { createInitialEditorState, createSourcePaneState } from '../../../../../packages/editor/src/editor/state'
+import { DocumentNodesTree } from '../../../../../packages/editor/src/workspace/document-nodes'
+import { WorkspaceSidebar } from '../../../../../packages/editor/src/workspace/sidebar-ui'
+import { WorkspaceSidebarTools } from '../../../../../packages/editor/src/workspace/sidebar-tools'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true

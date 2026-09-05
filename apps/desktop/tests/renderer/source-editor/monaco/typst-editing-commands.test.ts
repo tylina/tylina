@@ -5,14 +5,14 @@ import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 
 import {
   initializeTylinaMonacoServices
-} from '../../../../src/renderer/src/editor/source-repository/monaco-workspace-edit-bridge'
+} from '../../../../../../packages/editor/src/editor/source-repository/monaco-workspace-edit-bridge'
 import {
   setMonacoTextModelEolFromContents
-} from '../../../../src/renderer/src/editor/source-repository/monaco-text-model'
+} from '../../../../../../packages/editor/src/editor/source-repository/monaco-text-model'
 import {
   applySourceCommandPlan,
   registerTypstEditingCommands
-} from '../../../../src/renderer/src/source-editor/monaco/typst-editing-commands'
+} from '../../../../../../packages/editor/src/source-editor/monaco/typst-editing-commands'
 
 beforeAll(() => initializeTylinaMonacoServices())
 

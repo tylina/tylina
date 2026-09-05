@@ -2,10 +2,10 @@ import { describe, expect, test } from 'vitest'
 
 import {
   createWorkspaceAgentInsertionPointContext
-} from '../../../src/renderer/src/workspace-agent/insertion-context'
+} from '../../../../../packages/editor/src/workspace-agent/insertion-context'
 import type {
   DocumentWhitespaceHintState
-} from '../../../src/renderer/src/document/whitespace-hint'
+} from '../../../../../packages/editor/src/document/whitespace-hint'
 
 describe('workspace Agent insertion point context', () => {
   test('captures the exact collapsed blank-line position with bounded source anchors', () => {

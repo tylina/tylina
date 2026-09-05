@@ -4,7 +4,7 @@ import { resolve } from 'node:path'
 import type { App, BrowserWindow, IpcMain } from 'electron'
 import { describe, expect, test, vi } from 'vitest'
 
-import { APPLICATION_LIFECYCLE_CHANNELS } from '../../../src/shared/application-lifecycle'
+import { APPLICATION_LIFECYCLE_CHANNELS } from '@tylina/editor-host/application-lifecycle'
 import {
   ApplicationWindowLifecycle,
   collectTypstPathsFromArgv

@@ -9,7 +9,7 @@ import {
   isWorkspacePathAtOrInside,
   isWorkspacePathDescendant,
   resolveWorkspacePathReference
-} from '../../src/shared/workspace-path'
+} from '@tylina/editor-host/workspace-path'
 
 describe('workspace path identity', () => {
   test('reads names and parents without changing host path style', () => {

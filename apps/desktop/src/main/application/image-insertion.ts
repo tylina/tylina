@@ -4,11 +4,11 @@ import { basename } from 'node:path'
 import type {
   InsertImageCommand,
   InsertImageErrorReason
-} from '../../shared/editor-commands'
+} from '@tylina/editor-host/editor-commands'
 import {
   imageMimeTypeForFileName,
   SUPPORTED_IMAGE_MIME_TYPES
-} from '../../shared/image-types'
+} from '@tylina/editor-host/image-types'
 
 const MAX_IMAGE_BYTES = 32 * 1024 * 1024
 

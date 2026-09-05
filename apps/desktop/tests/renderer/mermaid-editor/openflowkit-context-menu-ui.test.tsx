@@ -5,7 +5,7 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { OpenFlowKitContextMenu } from
-  '../../../src/renderer/src/mermaid-editor/openflowkit/context-menu'
+  '../../../../../packages/editor/src/mermaid-editor/openflowkit/context-menu'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 

@@ -8,12 +8,12 @@ import {
   type TemplateCatalogPackage,
   type TemplateGalleryApi,
   type TemplateGalleryState
-} from '../../shared/template-gallery'
+} from '@tylina/editor-host/template-gallery'
 import type {
   PersistedWorkspaceOpenResult,
   PersistedWorkspaceRecord
-} from '../../shared/workspace-persistence'
-import { createPersistedDraftWorkspaceRootPath } from '../../shared/virtual-workspace-path'
+} from '@tylina/editor-host/workspace-persistence'
+import { createPersistedDraftWorkspaceRootPath } from '@tylina/editor-host/virtual-workspace-path'
 import { createTemplateCatalog, normalizeTemplateCatalogPackage } from './catalog'
 import { fetchTypstPreviewPackageIndex } from './package-index'
 import {
@@ -24,7 +24,7 @@ import {
 } from './state'
 import { createWorkspaceRecordFromStorageFolder } from './storage-folder'
 
-export type { TemplateCatalogPackage } from '../../shared/template-gallery'
+export type { TemplateCatalogPackage } from '@tylina/editor-host/template-gallery'
 
 export type InitializeTemplatePackage = (
   template: TemplateCatalogPackage,

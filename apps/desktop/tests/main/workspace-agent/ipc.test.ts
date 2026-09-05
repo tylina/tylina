@@ -14,7 +14,7 @@ import type {
 } from '../../../src/main/workspace-agent/service'
 import {
   WORKSPACE_AGENT_CHANNELS
-} from '../../../src/shared/workspace-agent'
+} from '@tylina/editor-host/workspace-agent'
 
 describe('workspace Agent IPC', () => {
   test('exposes bounded MCP configuration management and change events', async () => {

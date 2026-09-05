@@ -5,8 +5,8 @@ import {
   createInitialEditorStateFromWorkspace,
   toggleDocumentFileFocus,
   toggleDocumentFileInvisible
-} from '../../../src/renderer/src/editor/state'
-import { remapEditorWorkspacePaths } from '../../../src/renderer/src/workspace/path-move'
+} from '../../../../../packages/editor/src/editor/state'
+import { remapEditorWorkspacePaths } from '../../../../../packages/editor/src/workspace/path-move'
 
 const rootPath = '/project/paper'
 const mainFilePath = `${rootPath}/main.typ`

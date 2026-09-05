@@ -7,7 +7,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import {
   SlidesModeControls,
   useSlidesModeController
-} from '../../../src/renderer/src/document/slides-mode'
+} from '../../../../../packages/editor/src/document/slides-mode'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true

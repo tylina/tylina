@@ -4,8 +4,8 @@ import { act, useRef } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, test } from 'vitest'
 
-import type { DocumentInputBridgePlacement } from '../../../src/renderer/src/document/input-bridge'
-import { useDocumentInputFocus } from '../../../src/renderer/src/document/use-document-input-focus'
+import type { DocumentInputBridgePlacement } from '../../../../../packages/editor/src/document/input-bridge'
+import { useDocumentInputFocus } from '../../../../../packages/editor/src/document/use-document-input-focus'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean })
   .IS_REACT_ACT_ENVIRONMENT = true

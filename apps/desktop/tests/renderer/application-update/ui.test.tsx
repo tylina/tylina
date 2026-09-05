@@ -8,11 +8,11 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import {
   AboutUpdateControl,
   ApplicationUpdateNotice
-} from '../../../src/renderer/src/application-update/ui'
+} from '../../../../../packages/editor/src/application-update/ui'
 import type {
   ApplicationUpdateApi,
   ApplicationUpdateRelease
-} from '../../../src/shared/application-update'
+} from '@tylina/editor-host/application-update'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean })
   .IS_REACT_ACT_ENVIRONMENT = true

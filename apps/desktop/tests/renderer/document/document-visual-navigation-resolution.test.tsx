@@ -6,7 +6,7 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { SourceRange } from '@tylina/document-intelligence'
 
-import type { TylinaApi } from '../../../src/shared/document-intelligence'
+import type { TylinaApi } from '@tylina/editor-host/document-intelligence'
 import {
   applyDocumentInlineMarkupTargetProjection,
   applyDocumentPlaceholderAnchorRange,
@@ -17,16 +17,16 @@ import {
   createInitialEditorState,
   rejectDocumentAnchorPageCountChange,
   type EditorState
-} from '../../../src/renderer/src/editor/state'
-import type { DocumentSourceCommands } from '../../../src/renderer/src/editor/source-repository/document-source-commands'
+} from '../../../../../packages/editor/src/editor/state'
+import type { DocumentSourceCommands } from '../../../../../packages/editor/src/editor/source-repository/document-source-commands'
 import {
   createDocumentVisualNavigationRequest
-} from '../../../src/renderer/src/document/document-visual-navigation'
+} from '../../../../../packages/editor/src/document/document-visual-navigation'
 import {
   useDocumentTargetResolution,
   type DocumentTargetResolutionController
-} from '../../../src/renderer/src/document/use-document-target-resolution'
-import type { DocumentRenderedPositionPreference } from '../../../src/renderer/src/document/use-rendered-source-feedback'
+} from '../../../../../packages/editor/src/document/use-document-target-resolution'
+import type { DocumentRenderedPositionPreference } from '../../../../../packages/editor/src/document/use-rendered-source-feedback'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean })
   .IS_REACT_ACT_ENVIRONMENT = true

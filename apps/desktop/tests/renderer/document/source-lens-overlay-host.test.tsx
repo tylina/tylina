@@ -8,10 +8,10 @@ import {
   findNearestPreviewPage,
   projectSourceLensBox,
   SourceLensOverlayHost
-} from '../../../src/renderer/src/document/source-lens-overlay-host'
-import type { SourceLensDraft } from '../../../src/renderer/src/source-lens/model'
+} from '../../../../../packages/editor/src/document/source-lens-overlay-host'
+import type { SourceLensDraft } from '../../../../../packages/editor/src/source-lens/model'
 
-vi.mock('../../../src/renderer/src/source-lens/ui', () => ({
+vi.mock('../../../../../packages/editor/src/source-lens/ui', () => ({
   SourceLensEditor: ({ value }: { value: string }) => (
     <input data-testid="source-lens" defaultValue={value} />
   )

@@ -5,7 +5,7 @@ import { describe, expect, test } from 'vitest'
 import {
   scopeTypstSvgStyles,
   typstSvgStyleScopeClass
-} from '../../../src/renderer/src/preview/typst-svg-style-scope'
+} from '../../../../../packages/editor/src/preview/typst-svg-style-scope'
 
 describe('Typst SVG style scope', () => {
   test('keeps renderer selectors inside the preview root', () => {

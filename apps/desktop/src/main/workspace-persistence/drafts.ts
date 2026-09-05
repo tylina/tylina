@@ -8,13 +8,13 @@ import type {
   PersistedWorkspaceSessionReference,
   WorkspaceMainFileRestoreResult,
   WorkspaceSessionSaveRequest
-} from '../../shared/workspace-persistence'
+} from '@tylina/editor-host/workspace-persistence'
 import {
   createVirtualWorkspacePath,
   createVirtualWorkspaceRelativePath,
   isPersistedDraftWorkspaceRootPath,
   readPersistedDraftWorkspaceId
-} from '../../shared/virtual-workspace-path'
+} from '@tylina/editor-host/virtual-workspace-path'
 import {
   createWorkspaceResourceKind,
   normalizePersistedWorkspaceSession,

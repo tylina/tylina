@@ -5,7 +5,7 @@ import {
   formatSpreadsheetRange,
   moveSpreadsheetCell,
   spreadsheetColumnLabel
-} from '../../../src/renderer/src/table-editor/spreadsheet-grid-model'
+} from '../../../../../packages/editor/src/table-editor/spreadsheet-grid-model'
 
 describe('Table spreadsheet grid model', () => {
   test('uses familiar spreadsheet coordinates for cells and ranges', () => {

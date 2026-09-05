@@ -1,7 +1,7 @@
 import { pathToFileURL } from 'node:url'
 
 import type { SourceEditorLanguageService } from '../source-editor/language-service-ipc'
-import { createTinymistClientConfiguration } from '../../shared/tinymist-client-config'
+import { createTinymistClientConfiguration } from '@tylina/editor-host/tinymist-client-config'
 
 export type ExecuteTinymistCommand = (command: string, args: unknown[]) => Promise<unknown>
 

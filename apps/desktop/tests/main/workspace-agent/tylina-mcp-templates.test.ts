@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from 'vitest'
 
-import type { TemplateCatalogPackage } from '../../../src/shared/template-gallery'
+import type { TemplateCatalogPackage } from '@tylina/editor-host/template-gallery'
 import {
   inspectTylinaMcpTemplate,
   listTylinaMcpTemplates

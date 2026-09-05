@@ -20,7 +20,7 @@ import {
 } from '../../../../src/main/template-gallery/tinymist-command'
 import type {
   TemplateCatalogPackage
-} from '../../../../src/shared/template-gallery'
+} from '@tylina/editor-host/template-gallery'
 import { handleTinymistSmokeServerRequest } from './helpers'
 
 const shouldRunRealSmoke = process.env.TYLINA_REAL_TINYMIST_LSP_SMOKE === '1'

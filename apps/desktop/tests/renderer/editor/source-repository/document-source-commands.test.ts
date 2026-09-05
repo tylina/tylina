@@ -19,13 +19,13 @@ import {
   createInitialEditorStateFromWorkspace,
   createInitialLoadingEditorState,
   inspectDocumentFeedbackInvariant
-} from '../../../../src/renderer/src/editor/state'
-import type { EditorState } from '../../../../src/renderer/src/editor/state'
-import { createCollapsedSourceRange } from '../../../../src/renderer/src/editor/source-text'
-import { DocumentSourceCommands } from '../../../../src/renderer/src/editor/source-repository/document-source-commands'
-import { EditorSourceRuntime } from '../../../../src/renderer/src/editor/source-repository/editor-source-runtime'
-import { projectWorkspaceSourceChange } from '../../../../src/renderer/src/editor/source-repository/editor-state-projection'
-import { readWorkspaceMainSource } from '../../../../src/renderer/src/editor/workspace-source'
+} from '../../../../../../packages/editor/src/editor/state'
+import type { EditorState } from '../../../../../../packages/editor/src/editor/state'
+import { createCollapsedSourceRange } from '../../../../../../packages/editor/src/editor/source-text'
+import { DocumentSourceCommands } from '../../../../../../packages/editor/src/editor/source-repository/document-source-commands'
+import { EditorSourceRuntime } from '../../../../../../packages/editor/src/editor/source-repository/editor-source-runtime'
+import { projectWorkspaceSourceChange } from '../../../../../../packages/editor/src/editor/source-repository/editor-state-projection'
+import { readWorkspaceMainSource } from '../../../../../../packages/editor/src/editor/workspace-source'
 
 const runtimes: EditorSourceRuntime[] = []
 

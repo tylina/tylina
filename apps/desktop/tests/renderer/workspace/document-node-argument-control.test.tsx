@@ -5,11 +5,11 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { DocumentNode, SourceRange } from '@tylina/document-intelligence'
 
-import type { SourceLensDraft } from '../../../src/renderer/src/source-lens/model'
+import type { SourceLensDraft } from '../../../../../packages/editor/src/source-lens/model'
 import {
   DocumentNodeSelectControl,
   type DocumentNodeArgumentEditing
-} from '../../../src/renderer/src/workspace/document-node-argument-control'
+} from '../../../../../packages/editor/src/workspace/document-node-argument-control'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean })
   .IS_REACT_ACT_ENVIRONMENT = true

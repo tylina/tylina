@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, test } from 'vitest'
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 
-import { seedSourceLensInitialHistory } from '../../../src/renderer/src/source-lens/monaco/initial-history'
+import { seedSourceLensInitialHistory } from '../../../../../packages/editor/src/source-lens/monaco/initial-history'
 
 afterEach(() => {
   for (const model of monaco.editor.getModels()) model.dispose()

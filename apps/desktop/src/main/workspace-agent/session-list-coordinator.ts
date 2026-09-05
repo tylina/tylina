@@ -1,6 +1,6 @@
 import type {
   WorkspaceAgentListSessionsResponse
-} from '../../shared/workspace-agent'
+} from '@tylina/editor-host/workspace-agent'
 
 export interface WorkspaceAgentSessionListCoordinator {
   run(

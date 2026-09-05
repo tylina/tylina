@@ -10,8 +10,8 @@ import {
   createDocumentTargetMoveIntent,
   createEditorCompileWorkspace,
   createInitialEditorState
-} from '../../../../src/renderer/src/editor/state'
-import type { SourceLensDraft } from '../../../../src/renderer/src/source-lens/model'
+} from '../../../../../../packages/editor/src/editor/state'
+import type { SourceLensDraft } from '../../../../../../packages/editor/src/source-lens/model'
 import {
   createClosedSourceLensCommitTarget,
   createCodeTriggerSourceLensDraft,
@@ -24,8 +24,8 @@ import {
   createReferenceTriggerSourceLensDraft,
   createSourceLensDraftReplacement,
   shouldExitClosedSourceLensTarget
-} from '../../../../src/renderer/src/source-lens/model'
-import { restoreSourceLensAnchorSelection } from '../../../../src/renderer/src/source-lens/app-bridge'
+} from '../../../../../../packages/editor/src/source-lens/model'
+import { restoreSourceLensAnchorSelection } from '../../../../../../packages/editor/src/source-lens/app-bridge'
 
 import { createSourceRangeForOffsets } from './helpers'
 

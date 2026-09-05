@@ -1,7 +1,7 @@
 import { cp, lstat, rename, rm } from 'node:fs/promises'
 import { basename, join, resolve } from 'node:path'
 
-import type { WorkspacePathMove } from '../../shared/workspace-persistence'
+import type { WorkspacePathMove } from '@tylina/editor-host/workspace-persistence'
 import { isPathInsideWorkspace } from './path-boundary'
 
 export async function moveWorkspaceEntryOnDisk({

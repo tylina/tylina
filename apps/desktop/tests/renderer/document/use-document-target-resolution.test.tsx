@@ -5,7 +5,7 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { DocumentTarget, SourceRange } from '@tylina/document-intelligence'
 
-import type { TylinaApi } from '../../../src/shared/document-intelligence'
+import type { TylinaApi } from '@tylina/editor-host/document-intelligence'
 import {
   applyDocumentStructureSelectionRange,
   applyDocumentTargetMoveIntent,
@@ -15,14 +15,14 @@ import {
   createInitialEditorState,
   createSourceRangeForSelection,
   type EditorState
-} from '../../../src/renderer/src/editor/state'
-import { applyDocumentPlaceholderAnchorRange } from '../../../src/renderer/src/editor/state/document-targets'
-import type { DocumentSourceCommands } from '../../../src/renderer/src/editor/source-repository/document-source-commands'
+} from '../../../../../packages/editor/src/editor/state'
+import { applyDocumentPlaceholderAnchorRange } from '../../../../../packages/editor/src/editor/state/document-targets'
+import type { DocumentSourceCommands } from '../../../../../packages/editor/src/editor/source-repository/document-source-commands'
 import {
   useDocumentTargetResolution,
   type DocumentTargetResolutionController
-} from '../../../src/renderer/src/document/use-document-target-resolution'
-import type { SourceLensDraft } from '../../../src/renderer/src/source-lens/model'
+} from '../../../../../packages/editor/src/document/use-document-target-resolution'
+import type { SourceLensDraft } from '../../../../../packages/editor/src/source-lens/model'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true

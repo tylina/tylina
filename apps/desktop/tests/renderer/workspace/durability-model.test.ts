@@ -1,12 +1,12 @@
 import { describe, expect, test } from 'vitest'
 
-import type { PersistedWorkspaceRecord } from '../../../src/shared/workspace-persistence'
+import type { PersistedWorkspaceRecord } from '@tylina/editor-host/workspace-persistence'
 import {
   applyExternalWorkspaceConflictVersion,
   createWorkspaceSaveRecord,
   findConcurrentWorkspaceChanges,
   isWorkspaceContentDirty
-} from '../../../src/renderer/src/workspace/durability-model'
+} from '../../../../../packages/editor/src/workspace/durability-model'
 
 describe('workspace durability model', () => {
   test('distinguishes an ordinary disk refresh from a concurrent edit conflict', () => {

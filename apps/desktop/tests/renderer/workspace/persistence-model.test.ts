@@ -9,7 +9,7 @@ import {
   switchEditorWorkspaceMainFile,
   toggleDocumentFileFocus,
   toggleDocumentFileInvisible
-} from '../../../src/renderer/src/editor/state'
+} from '../../../../../packages/editor/src/editor/state'
 import {
   createEditorStateFromPersistedWorkspaceSession,
   createPersistedWorkspaceRecord,
@@ -24,8 +24,8 @@ import {
   filterPersistedRecentEntriesByRemovedIds,
   removePersistedRecentEntry,
   selectNextPersistedRecentEntryAfterRemoval
-} from '../../../src/renderer/src/workspace/persistence-model'
-import { readWorkspaceMainSource } from '../../../src/renderer/src/editor/workspace-source'
+} from '../../../../../packages/editor/src/workspace/persistence-model'
+import { readWorkspaceMainSource } from '../../../../../packages/editor/src/editor/workspace-source'
 
 const draftId = '20260706-154530'
 const draftRootPath = `/drafts/${draftId}`

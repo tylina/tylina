@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 
-import { createSourceRangeForSelection } from '../../../src/renderer/src/editor/state'
-import { createSelectedTableClipboardRange } from '../../../src/renderer/src/table-editor/selection-clipboard'
+import { createSourceRangeForSelection } from '../../../../../packages/editor/src/editor/state'
+import { createSelectedTableClipboardRange } from '../../../../../packages/editor/src/table-editor/selection-clipboard'
 
 describe('Selected table clipboard projection', () => {
   test('registers TSV only when the visible selection is the complete provider table range', () => {

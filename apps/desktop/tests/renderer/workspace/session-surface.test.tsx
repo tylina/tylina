@@ -7,7 +7,7 @@ import { describe, expect, test } from 'vitest'
 import {
   resolveWorkspaceSessionSurfaceKind,
   WorkspaceSessionRestoringSurface
-} from '../../../src/renderer/src/workspace/session-surface'
+} from '../../../../../packages/editor/src/workspace/session-surface'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true

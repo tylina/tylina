@@ -9,7 +9,7 @@ import {
   normalizeWorkspaceAgentSemanticNodeAttachment,
   normalizeWorkspaceAgentSelectionAttachment,
   normalizeWorkspaceAgentConfiguredAgentInput
-} from '../../src/shared/workspace-agent'
+} from '@tylina/editor-host/workspace-agent'
 
 describe('workspace agent IPC values', () => {
   test('requires bounded non-empty session ids and workspace paths', () => {

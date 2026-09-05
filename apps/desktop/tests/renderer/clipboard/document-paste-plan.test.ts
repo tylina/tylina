@@ -1,10 +1,10 @@
 import { describe, expect, test, vi } from 'vitest'
 
-import type { TylinaApi } from '../../../src/shared/document-intelligence'
+import type { TylinaApi } from '@tylina/editor-host/document-intelligence'
 import {
   prepareDocumentPasteCandidates,
   type DocumentPasteTargetSnapshot
-} from '../../../src/renderer/src/clipboard/document-paste-plan'
+} from '../../../../../packages/editor/src/clipboard/document-paste-plan'
 
 describe('Document paste planning', () => {
   test('normalizes every candidate to one provider-owned source range', async () => {

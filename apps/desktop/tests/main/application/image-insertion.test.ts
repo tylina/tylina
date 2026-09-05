@@ -5,7 +5,7 @@ import {
   createImageInsertCommandFromBytes,
   readLocalImageInsertCommand
 } from '../../../src/main/application/image-insertion'
-import { normalizeInsertImageCommand } from '../../../src/shared/editor-commands'
+import { normalizeInsertImageCommand } from '@tylina/editor-host/editor-commands'
 
 describe('application image insertion', () => {
   test('serializes native clipboard PNG bytes for the renderer command', () => {

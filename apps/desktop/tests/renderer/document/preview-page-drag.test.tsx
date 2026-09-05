@@ -7,11 +7,11 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import {
   documentPageDragScrollDelta,
   resolvePreviewPagePointFromGeometry
-} from '../../../src/renderer/src/document/preview-page-drag'
+} from '../../../../../packages/editor/src/document/preview-page-drag'
 import {
   PreviewPane,
   type PreviewPagePointerPoint
-} from '../../../src/renderer/src/document/preview-pane'
+} from '../../../../../packages/editor/src/document/preview-pane'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean })
   .IS_REACT_ACT_ENVIRONMENT = true

@@ -5,7 +5,7 @@ import {
   normalizeTylinaMcpRendererResponse,
   type TylinaMcpRendererRequest,
   type TylinaMcpRendererResult
-} from '../../shared/tylina-mcp-control'
+} from '@tylina/editor-host/tylina-mcp-control'
 
 interface PendingRendererRequest {
   sender: WebContents

@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest'
 
 import { createWorkspaceState } from '@tylina/document-intelligence'
 
-import { createSourceEditorDocument } from '../../../../src/renderer/src/source-editor/model'
+import { createSourceEditorDocument } from '../../../../../../packages/editor/src/source-editor/model'
 import {
   closeSourceEditorLanguageServiceDocument,
   createSourceEditorDiagnosticMarkers,
@@ -19,7 +19,7 @@ import {
   type SourceEditorLanguageServiceDiagnostic,
   syncSourceEditorLanguageServiceDocument,
   type SourceEditorLanguageServiceState
-} from '../../../../src/renderer/src/source-editor/language-service/bridge'
+} from '../../../../../../packages/editor/src/source-editor/language-service/bridge'
 
 describe('source editor language service bridge', () => {
   test('maps a Draft file to the cross-platform Tinymist untitled path', () => {

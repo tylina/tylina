@@ -4,12 +4,12 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
-import { useSlidesModeController } from '../../../src/renderer/src/document/slides-mode'
-import { SlidesSidebar } from '../../../src/renderer/src/document/slides-sidebar'
+import { useSlidesModeController } from '../../../../../packages/editor/src/document/slides-mode'
+import { SlidesSidebar } from '../../../../../packages/editor/src/document/slides-sidebar'
 import type {
   SlidesWorkspaceActions,
   SlidesWorkspaceModel
-} from '../../../src/renderer/src/document/slides-workspace'
+} from '../../../../../packages/editor/src/document/slides-workspace'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean })
   .IS_REACT_ACT_ENVIRONMENT = true

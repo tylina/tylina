@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 
-import { createQuickInsertPlacement } from '../../../src/renderer/src/quick-insert/placement'
+import { createQuickInsertPlacement } from '../../../../../packages/editor/src/quick-insert/placement'
 
 describe('Quick Insert placement', () => {
   test('places a content-sized popover below the caret when it fits', () => {

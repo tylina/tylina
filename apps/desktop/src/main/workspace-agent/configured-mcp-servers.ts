@@ -6,7 +6,7 @@ import {
   normalizeWorkspaceAgentConfiguredMcpServerInput,
   normalizeWorkspaceAgentId,
   type WorkspaceAgentConfiguredMcpServerInput
-} from '../../shared/workspace-agent'
+} from '@tylina/editor-host/workspace-agent'
 import { writeAtomicTextFile } from '../workspace-persistence/atomic-file'
 
 export interface ConfiguredMcpServerDefinition {

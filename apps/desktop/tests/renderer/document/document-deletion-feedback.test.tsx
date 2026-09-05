@@ -4,19 +4,19 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
-import type { TylinaApi } from '../../../src/shared/document-intelligence'
+import type { TylinaApi } from '@tylina/editor-host/document-intelligence'
 import {
   applyDocumentPlaceholderAnchorRange,
   applyRenderedSvgPages,
   createInitialEditorState,
   type EditorState
-} from '../../../src/renderer/src/editor/state'
-import { DocumentSourceCommands } from '../../../src/renderer/src/editor/source-repository/document-source-commands'
-import { EditorSourceRuntime } from '../../../src/renderer/src/editor/source-repository/editor-source-runtime'
+} from '../../../../../packages/editor/src/editor/state'
+import { DocumentSourceCommands } from '../../../../../packages/editor/src/editor/source-repository/document-source-commands'
+import { EditorSourceRuntime } from '../../../../../packages/editor/src/editor/source-repository/editor-source-runtime'
 import {
   useDocumentTargetResolution,
   type DocumentTargetResolutionController
-} from '../../../src/renderer/src/document/use-document-target-resolution'
+} from '../../../../../packages/editor/src/document/use-document-target-resolution'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean })
   .IS_REACT_ACT_ENVIRONMENT = true

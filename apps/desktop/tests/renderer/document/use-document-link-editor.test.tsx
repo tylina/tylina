@@ -9,17 +9,17 @@ import type {
   SourceEditPlan
 } from '@tylina/document-intelligence'
 
-import { useDocumentLinkEditor } from '../../../src/renderer/src/document/use-document-link-editor'
+import { useDocumentLinkEditor } from '../../../../../packages/editor/src/document/use-document-link-editor'
 import {
   applyRenderedSvgPages,
   applySelectedRenderedPositions,
   applySelectedSourceRange,
   createInitialEditorState,
   type EditorState
-} from '../../../src/renderer/src/editor/state'
-import type { DocumentSourceCommands } from '../../../src/renderer/src/editor/source-repository/document-source-commands'
-import type { MonacoWorkspaceSourceRepository } from '../../../src/renderer/src/editor/source-repository/monaco-workspace-source-repository'
-import type { TylinaApi } from '../../../src/shared/document-intelligence'
+} from '../../../../../packages/editor/src/editor/state'
+import type { DocumentSourceCommands } from '../../../../../packages/editor/src/editor/source-repository/document-source-commands'
+import type { MonacoWorkspaceSourceRepository } from '../../../../../packages/editor/src/editor/source-repository/monaco-workspace-source-repository'
+import type { TylinaApi } from '@tylina/editor-host/document-intelligence'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 

@@ -4,8 +4,8 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
-import { createInitialEditorState, createSourcePaneState } from '../../../src/renderer/src/editor/state'
-import { WorkspaceSidebarTools } from '../../../src/renderer/src/workspace/sidebar-tools'
+import { createInitialEditorState, createSourcePaneState } from '../../../../../packages/editor/src/editor/state'
+import { WorkspaceSidebarTools } from '../../../../../packages/editor/src/workspace/sidebar-tools'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true

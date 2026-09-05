@@ -17,7 +17,7 @@ import {
   updateOpenFlowKitNode,
   updateOpenFlowKitNodeLabel,
   wrapOpenFlowKitSelectionInSection
-} from '../../../src/renderer/src/mermaid-editor/openflowkit/model'
+} from '../../../../../packages/editor/src/mermaid-editor/openflowkit/model'
 
 const FIXTURES = [
   {

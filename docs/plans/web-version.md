@@ -2,12 +2,14 @@
 
 The web product shares Tylina's Document-first renderer, canonical source repository,
 history, IME, lenses, semantic editing tools, and incremental preview with Electron.
-Compilation and language queries run locally in Web Workers through WASM. AI, ACP,
-MCP, and native terminal processes are outside this iteration per user direction.
+Compilation and language queries run locally in Web Workers through WASM. Core editing
+and workspace behavior come first. The user has also included browser-appropriate AI
+and a deepseek-harness plugin in the required deliverables. Native terminal processes
+remain host capabilities rather than browser processes.
 The deliverables include both an embeddable editor and a standalone Tylina website.
 The editor must mount into an arbitrary host element, accept a workspace, expose
 source/resource snapshots and save callbacks, and release workers/listeners on disposal.
-Platform integrations (including a future deepseek-harness plugin) consume this boundary;
+Platform integrations (including the deepseek-harness plugin) consume this boundary;
 they must not fork the editor or require the standalone website's navigation/storage.
 Embeddings can select either a client WASM Worker or a Node server running the native
 binary. Both adapters implement the same protocol and session lifecycle; native paths
@@ -45,8 +47,16 @@ remain server-owned, and the editor uses portable workspace identities.
   exports, and semantic tools. Verify with the real runtime, including packages.
 - [ ] Add reproducible WASM/build commands, lazy loading, cache policy, size audit, and CI.
   Measure raw/compressed chunks, cold/warm loading, and responsive edits in a real browser.
+  Cover demand-loaded built-in fonts, Chinese and math coverage, imported font files,
+  cache invalidation, offline reuse, and actionable download failures.
 - [ ] Run the relevant native Rust/provider/UI suites and Electron interaction checks to
   confirm the second host preserves desktop behavior. Document run/build/deploy instructions.
+- [ ] Implement browser AI through explicit host capabilities, with canonical source edits,
+  user-visible tool activity, cancellation, and recoverable failures. Keep credentials and
+  AI sessions outside document source and compiler state; verify the real inference path.
+- [ ] Deliver the deepseek-harness plugin with native server and client WASM configurations.
+  Reuse the editor embedding and runtime protocols; verify loading, editing, saves, AI
+  integration, session isolation, and disposal in the actual harness.
 
 ## Reference evidence
 

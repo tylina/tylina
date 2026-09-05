@@ -4,7 +4,7 @@ import {
   createDefaultTinymistLspProcessOptions,
   createTinymistLspTransport
 } from '../../../../src/main/source-editor/lsp-transport'
-import { normalizeSymbolResource } from '../../../../src/renderer/src/symbols/model'
+import { normalizeSymbolResource } from '../../../../../../packages/editor/src/symbols/model'
 import {
   handleTinymistSmokeServerRequest,
   initializeSmokeLanguageServer,

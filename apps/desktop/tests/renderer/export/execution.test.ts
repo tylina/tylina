@@ -2,15 +2,15 @@ import { describe, expect, test, vi } from 'vitest'
 
 import { createWorkspaceState } from '@tylina/document-intelligence'
 
-import type { ExportApi } from '../../../src/shared/export'
+import type { ExportApi } from '@tylina/editor-host/export'
 import {
   chooseExportDestination,
   executeExport,
   executeExportPreview,
   normalizeTinymistExportResponse
-} from '../../../src/renderer/src/export/execution'
-import { createDefaultExportSettings } from '../../../src/renderer/src/export/model'
-import type { SourceEditorLanguageServiceSession } from '../../../src/renderer/src/source-editor/language-service/session'
+} from '../../../../../packages/editor/src/export/execution'
+import { createDefaultExportSettings } from '../../../../../packages/editor/src/export/model'
+import type { SourceEditorLanguageServiceSession } from '../../../../../packages/editor/src/source-editor/language-service/session'
 
 describe('export execution', () => {
   test('exports canonical workspace source and delegates only file writing to main', async () => {

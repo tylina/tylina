@@ -4,8 +4,8 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, test } from 'vitest'
 
-import { DocumentChromeSurface } from '../../../src/renderer/src/app/chrome'
-import { PreviewPane } from '../../../src/renderer/src/document/preview-pane'
+import { DocumentChromeSurface } from '../../../../../packages/editor/src/app/chrome'
+import { PreviewPane } from '../../../../../packages/editor/src/document/preview-pane'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean })
   .IS_REACT_ACT_ENVIRONMENT = true

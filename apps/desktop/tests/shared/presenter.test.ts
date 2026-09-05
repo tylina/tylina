@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest'
 import {
   normalizePresenterCommandRequest,
   normalizePresenterDeck
-} from '../../src/shared/presenter'
+} from '@tylina/editor-host/presenter'
 
 describe('presenter IPC payloads', () => {
   test('accepts a bounded SVG deck with sparse physical-page notes', () => {

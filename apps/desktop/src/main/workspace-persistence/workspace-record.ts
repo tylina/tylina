@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { readFile, readdir } from 'node:fs/promises'
 import { dirname, extname, join } from 'node:path'
 
-import type { PersistedWorkspaceRecord } from '../../shared/workspace-persistence'
+import type { PersistedWorkspaceRecord } from '@tylina/editor-host/workspace-persistence'
 import { createWorkspaceResourceKind } from './normalization'
 import { decodeEditableUtf8Text } from './text-content'
 

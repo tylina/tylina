@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 
-import { createLatestOnlyAsyncQueue } from '../../../src/renderer/src/async/latest-only-queue'
+import { createLatestOnlyAsyncQueue } from '../../../../../packages/editor/src/async/latest-only-queue'
 
 async function flushAsyncQueue(): Promise<void> {
   await Promise.resolve()

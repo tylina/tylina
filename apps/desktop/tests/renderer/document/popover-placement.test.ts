@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest'
 import {
   createDocumentPopoverPlacement,
   intersectDocumentPopoverBoundaries
-} from '../../../src/renderer/src/document/popover-placement'
+} from '../../../../../packages/editor/src/document/popover-placement'
 
 describe('Document popover placement', () => {
   test('keeps an end-aligned popover inside the clipped slide viewport', () => {

@@ -8,8 +8,8 @@ import {
   AppTitlebar,
   resolveAppTitlebarDock,
   useAppTitlebarChrome
-} from '../../../src/renderer/src/app/chrome'
-import { LocaleProvider } from '../../../src/renderer/src/app/locale'
+} from '../../../../../packages/editor/src/app/chrome'
+import { LocaleProvider } from '../../../../../packages/editor/src/app/locale'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean })
   .IS_REACT_ACT_ENVIRONMENT = true

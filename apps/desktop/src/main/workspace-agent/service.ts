@@ -7,7 +7,7 @@ import { homedir } from 'node:os'
 
 import {
   isCanonicalVirtualWorkspaceRelativePath
-} from '../../shared/virtual-workspace-path'
+} from '@tylina/editor-host/virtual-workspace-path'
 import {
   WORKSPACE_AGENT_CHANNELS,
   normalizeWorkspaceAgentCursor,
@@ -31,10 +31,10 @@ import {
   type WorkspaceAgentSessionRequest,
   type WorkspaceAgentSessionStatus,
   type WorkspaceAgentSetConfigOptionRequest
-} from '../../shared/workspace-agent'
+} from '@tylina/editor-host/workspace-agent'
 import {
   normalizeWorkspaceAgentSkillInvocation
-} from '../../shared/workspace-agent-skills'
+} from '@tylina/editor-host/workspace-agent-skills'
 import { resolveWorkspaceRuntimeCwd } from '../workspace-runtime/cwd'
 import {
   AcpAuthenticationRequiredError,

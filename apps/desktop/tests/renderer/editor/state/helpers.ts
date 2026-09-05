@@ -1,8 +1,8 @@
 import {
   applyRenderedSvgPages,
   type EditorState
-} from '../../../../src/renderer/src/editor/state'
-import { readWorkspaceMainSource } from '../../../../src/renderer/src/editor/workspace-source'
+} from '../../../../../../packages/editor/src/editor/state'
+import { readWorkspaceMainSource } from '../../../../../../packages/editor/src/editor/workspace-source'
 
 export function readEditorMainSource(state: EditorState): string {
   return readWorkspaceMainSource(state.workspace)

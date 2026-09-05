@@ -8,10 +8,10 @@ import {
   AppSettingsModal,
   type AppSettingsUpdate,
   type AppSettingsValues
-} from '../../../src/renderer/src/settings/ui'
+} from '../../../../../packages/editor/src/settings/ui'
 import {
   WORKSPACE_AGENT_SKILL_IDS
-} from '../../../src/shared/workspace-agent-skills'
+} from '@tylina/editor-host/workspace-agent-skills'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean })
   .IS_REACT_ACT_ENVIRONMENT = true

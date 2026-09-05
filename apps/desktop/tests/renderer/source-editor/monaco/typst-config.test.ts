@@ -4,7 +4,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 
 vi.mock(
-  '../../../../src/renderer/src/source-editor/monaco/textmate-tokenizer',
+  '../../../../../../packages/editor/src/source-editor/monaco/textmate-tokenizer',
   () => ({
     createTinymistTextMateTokensProvider: vi.fn(async () => {
       const state = {
@@ -24,15 +24,15 @@ vi.mock(
   })
 )
 
-import { MonacoWorkspaceTextModelFactory } from '../../../../src/renderer/src/editor/source-repository/monaco-text-model'
-import { initializeTylinaMonacoServices } from '../../../../src/renderer/src/editor/source-repository/monaco-workspace-edit-bridge'
+import { MonacoWorkspaceTextModelFactory } from '../../../../../../packages/editor/src/editor/source-repository/monaco-text-model'
+import { initializeTylinaMonacoServices } from '../../../../../../packages/editor/src/editor/source-repository/monaco-workspace-edit-bridge'
 import {
   configureMonaco,
   TINYMIST_TYPST_LANGUAGE_CONFIGURATION,
   TYLINA_MONACO_CARET_ANIMATION_OPTIONS,
   TYLINA_SOURCE_LENS_TYPST_LANGUAGE_ID,
   TYLINA_TYPST_LANGUAGE_ID
-} from '../../../../src/renderer/src/source-editor/monaco/typst-config'
+} from '../../../../../../packages/editor/src/source-editor/monaco/typst-config'
 
 afterEach(() => {
   for (const model of monaco.editor.getModels()) {

@@ -7,12 +7,12 @@ import type {
   ExternalEditAnimationMode,
   MathConversionPreference,
   WhitespaceHintDisplay
-} from '../../shared/editor-settings'
+} from '@tylina/editor-host/editor-settings'
 import {
   translate,
   type AppLocale,
   type LocalePreference
-} from '../../shared/locale'
+} from '@tylina/editor-host/locale'
 
 export function createColorThemeSubmenu({
   selectedTheme,

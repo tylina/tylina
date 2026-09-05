@@ -2,16 +2,16 @@ import { createWorkspaceState } from '@tylina/document-intelligence'
 import type { MutableRefObject } from 'react'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
-import type { ExportApi } from '../../../src/shared/export'
+import type { ExportApi } from '@tylina/editor-host/export'
 import {
   createTylinaMcpRendererRequestHandler
-} from '../../../src/renderer/src/workspace-agent/use-mcp-control'
-import { executeExport } from '../../../src/renderer/src/export/execution'
+} from '../../../../../packages/editor/src/workspace-agent/use-mcp-control'
+import { executeExport } from '../../../../../packages/editor/src/export/execution'
 import type {
   SourceEditorLanguageServiceSession
-} from '../../../src/renderer/src/source-editor/language-service/session'
+} from '../../../../../packages/editor/src/source-editor/language-service/session'
 
-vi.mock('../../../src/renderer/src/export/execution', () => ({
+vi.mock('../../../../../packages/editor/src/export/execution', () => ({
   executeExport: vi.fn()
 }))
 

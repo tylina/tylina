@@ -2,7 +2,7 @@ import { describe, expect, test, vi } from 'vitest'
 
 import {
   DocumentCommandQueue
-} from '../../../src/renderer/src/document/document-command-queue'
+} from '../../../../../packages/editor/src/document/document-command-queue'
 
 describe('DocumentCommandQueue', () => {
   test('runs commands once in FIFO order when a command settles repeatedly', () => {

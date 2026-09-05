@@ -4,11 +4,11 @@ import {
   createActiveWorkspaceFileExpansionKey,
   createWorkspaceTreeActiveRepresentativePath,
   revealActiveWorkspaceFileAncestors
-} from '../../../src/renderer/src/workspace/tree-expansion'
+} from '../../../../../packages/editor/src/workspace/tree-expansion'
 import type {
   WorkspaceSidebarTreeItem,
   WorkspaceSidebarWorkspace
-} from '../../../src/renderer/src/workspace/ui-model'
+} from '../../../../../packages/editor/src/workspace/ui-model'
 
 describe('workspace tree expansion', () => {
   test('reveals the active source file ancestors before the main file ancestors', () => {

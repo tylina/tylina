@@ -6,7 +6,7 @@ import {
   previousDocumentWordBoundaryOffset,
   previousSourceOffset,
   removeLastSourceGrapheme
-} from '../../../src/renderer/src/editor/source-text'
+} from '../../../../../packages/editor/src/editor/source-text'
 
 describe('Document source character boundaries', () => {
   test.each([

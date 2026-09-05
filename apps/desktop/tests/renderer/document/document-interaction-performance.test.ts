@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   measureDocumentInteraction,
   measureDocumentInteractionPromise
-} from '../../../src/renderer/src/document/document-interaction-performance'
+} from '../../../../../packages/editor/src/document/document-interaction-performance'
 
 describe('document interaction performance measurement', () => {
   it('does not observe or defer the normal path when profiling is disabled', async () => {

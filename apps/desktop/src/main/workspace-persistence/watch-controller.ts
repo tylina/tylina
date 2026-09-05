@@ -1,6 +1,6 @@
 import type {
   WorkspaceFolderChangedEvent
-} from '../../shared/workspace-persistence'
+} from '@tylina/editor-host/workspace-persistence'
 import { createWorkspaceWatchTarget } from './watch-target'
 import type { WorkspaceFolderWatcher } from './watcher'
 

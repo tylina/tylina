@@ -5,7 +5,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
 import type { DocumentTarget } from '@tylina/document-intelligence'
-import type { TylinaApi } from '../../../src/shared/document-intelligence'
+import type { TylinaApi } from '@tylina/editor-host/document-intelligence'
 import {
   applyDocumentInlineMarkupTargetProjection,
   applyDocumentPointTargetResolution,
@@ -17,11 +17,11 @@ import {
   createInitialEditorState,
   createSourceRangeForSelection,
   type EditorState
-} from '../../../src/renderer/src/editor/state'
+} from '../../../../../packages/editor/src/editor/state'
 import {
   useDocumentRenderedFeedbackMapping,
   type DocumentRenderedPositionPreference
-} from '../../../src/renderer/src/document/use-rendered-source-feedback'
+} from '../../../../../packages/editor/src/document/use-rendered-source-feedback'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true

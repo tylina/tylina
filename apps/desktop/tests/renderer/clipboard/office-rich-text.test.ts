@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest'
 import {
   automaticRichClipboardHtmlCandidates,
   resolveRichClipboardHtml
-} from '../../../src/renderer/src/clipboard/office-rich-text'
+} from '../../../../../packages/editor/src/clipboard/office-rich-text'
 
 describe('Office rich clipboard source resolution', () => {
   test('uses Presentation MathML ahead of non-semantic Office HTML', () => {

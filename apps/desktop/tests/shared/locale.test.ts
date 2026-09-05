@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 
-import { resolveAppLocale, translate } from '../../src/shared/locale'
+import { resolveAppLocale, translate } from '@tylina/editor-host/locale'
 
 describe('locale', () => {
   test('resolves explicit and system locales', () => {

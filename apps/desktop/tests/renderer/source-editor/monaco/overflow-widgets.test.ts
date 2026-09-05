@@ -5,7 +5,7 @@ import { describe, expect, test } from 'vitest'
 import {
   createMonacoOverflowWidgetCommand,
   isMonacoOverflowWidgetOwnedBy
-} from '../../../../src/renderer/src/source-editor/monaco/overflow-widgets'
+} from '../../../../../../packages/editor/src/source-editor/monaco/overflow-widgets'
 
 describe('Monaco overflow widget commands', () => {
   test('restores accept and cancel commands for an externally hosted rename input', () => {

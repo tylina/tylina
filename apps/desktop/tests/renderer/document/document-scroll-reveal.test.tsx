@@ -5,7 +5,7 @@ import type { JSX } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
-import { useDocumentScrollReveal } from '../../../src/renderer/src/document/use-document-scroll-reveal'
+import { useDocumentScrollReveal } from '../../../../../packages/editor/src/document/use-document-scroll-reveal'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true

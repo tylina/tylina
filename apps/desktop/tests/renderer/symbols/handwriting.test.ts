@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 
-import { uniqueCandidateNames } from '../../../src/renderer/src/symbols/handwriting'
+import { uniqueCandidateNames } from '../../../../../packages/editor/src/symbols/handwriting'
 
 describe('symbol handwriting candidates', () => {
   test('keeps recognizer order while removing duplicate symbol names', () => {

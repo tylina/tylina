@@ -3,11 +3,11 @@ import { resolve } from 'node:path'
 import { describe, expect, test } from 'vitest'
 
 const baseStyles = readFileSync(
-  resolve('src/renderer/src/styles/workspace-agent.css'),
+  resolve('../../packages/editor/src/styles/workspace-agent.css'),
   'utf8'
 )
 const transcriptStyles = readFileSync(
-  resolve('src/renderer/src/styles/workspace-agent-transcript.css'),
+  resolve('../../packages/editor/src/styles/workspace-agent-transcript.css'),
   'utf8'
 )
 

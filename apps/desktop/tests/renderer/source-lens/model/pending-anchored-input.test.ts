@@ -5,7 +5,7 @@ import {
   createPendingSourceLensInput,
   insertPendingSourceLensText,
   readPendingSourceLensSelectedText
-} from '../../../../src/renderer/src/source-lens/pending-anchored-input'
+} from '../../../../../../packages/editor/src/source-lens/pending-anchored-input'
 
 const keyEvent = (
   key: string,

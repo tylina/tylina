@@ -10,7 +10,7 @@ import {
   extractDocumentInputBridgeText,
   resolveDocumentInputBridgeNonComposingInput,
   shouldUpdateDocumentCompositionPreview
-} from '../../../src/renderer/src/document/input-bridge'
+} from '../../../../../packages/editor/src/document/input-bridge'
 
 describe('document input bridge', () => {
   test('keeps updating the draft while the IME composition session owns input', () => {

@@ -83,7 +83,7 @@ import {
   type SelectionLadderForSourceRangeRequest,
   type StandaloneCopyCandidateForSourceRangeRequest,
   type ValidateWorkspaceRequest
-} from '../../shared/document-intelligence'
+} from '@tylina/editor-host/document-intelligence'
 
 export interface SidecarProcessOptions {
   command: string

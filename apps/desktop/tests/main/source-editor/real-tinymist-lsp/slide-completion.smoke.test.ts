@@ -13,8 +13,8 @@ import {
   createDefaultTinymistLspProcessOptions,
   createTinymistLspTransport
 } from '../../../../src/main/source-editor/lsp-transport'
-import { createSlideConstructorCandidates } from '../../../../src/renderer/src/document/slides-constructor-discovery'
-import { createSourceEditorFileUri } from '../../../../src/renderer/src/source-editor/uri'
+import { createSlideConstructorCandidates } from '../../../../../../packages/editor/src/document/slides-constructor-discovery'
+import { createSourceEditorFileUri } from '../../../../../../packages/editor/src/source-editor/uri'
 import {
   handleTinymistSmokeServerRequest,
   initializeSmokeLanguageServer,

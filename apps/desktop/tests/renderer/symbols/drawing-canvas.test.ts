@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 
-import { collectPointerPoints } from '../../../src/renderer/src/symbols/drawing-canvas'
+import { collectPointerPoints } from '../../../../../packages/editor/src/symbols/drawing-canvas'
 
 describe('symbol drawing pointer sampling', () => {
   test('keeps all browser-coalesced samples in order for a continuous stroke', () => {

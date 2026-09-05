@@ -17,7 +17,7 @@ import {
   type WorkspaceAgentSetConfigOptionRequest,
   type WorkspaceAgentTestConnectionRequest,
   type WorkspaceAgentTestMcpServerConnectionRequest
-} from '../../shared/workspace-agent'
+} from '@tylina/editor-host/workspace-agent'
 import type {
   WorkspaceAgentCatalogService
 } from './agent-catalog'

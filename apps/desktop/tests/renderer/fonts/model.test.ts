@@ -4,7 +4,7 @@ import {
   createTypstFontStyleSetting,
   filterFontFamilies,
   normalizeFontResource
-} from '../../../src/renderer/src/fonts/model'
+} from '../../../../../packages/editor/src/fonts/model'
 
 describe('font browser model', () => {
   test('creates a directly pasteable Typst text style setting', () => {

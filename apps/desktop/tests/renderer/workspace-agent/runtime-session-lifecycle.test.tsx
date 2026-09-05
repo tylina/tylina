@@ -6,8 +6,8 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 
 import {
   readWorkspaceAgentConfigPreferences
-} from '../../../src/renderer/src/workspace-agent/preference'
-import { WorkspaceAgentSurface } from '../../../src/renderer/src/workspace-agent/runtime'
+} from '../../../../../packages/editor/src/workspace-agent/preference'
+import { WorkspaceAgentSurface } from '../../../../../packages/editor/src/workspace-agent/runtime'
 import {
   chooseWorkspaceAgent,
   createAgentApiFixture,

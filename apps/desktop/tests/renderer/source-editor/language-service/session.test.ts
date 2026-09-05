@@ -5,13 +5,13 @@ import { createWorkspaceState } from '@tylina/document-intelligence'
 import type {
   SourceEditorLanguageServiceApi,
   SourceEditorLanguageServiceServerNotification
-} from '../../../../src/shared/source-editor-language-service'
-import { createSourceEditorTextDocumentChange } from '../../../../src/renderer/src/source-editor/language-service/bridge'
-import { createSourceEditorLanguageServiceSession } from '../../../../src/renderer/src/source-editor/language-service/session'
+} from '@tylina/editor-host/source-editor-language-service'
+import { createSourceEditorTextDocumentChange } from '../../../../../../packages/editor/src/source-editor/language-service/bridge'
+import { createSourceEditorLanguageServiceSession } from '../../../../../../packages/editor/src/source-editor/language-service/session'
 import {
   createSourceEditorDocument,
   createSourceEditorUri
-} from '../../../../src/renderer/src/source-editor/model'
+} from '../../../../../../packages/editor/src/source-editor/model'
 
 describe('source editor language service session', () => {
   test('initializes once before syncing source editor documents through IPC', async () => {

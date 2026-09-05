@@ -2,11 +2,11 @@
 
 import { describe, expect, test, vi } from 'vitest'
 
-import { createEditorClipboardController } from '../../../src/renderer/src/clipboard/controller'
-import type { DocumentSourceCommands } from '../../../src/renderer/src/editor/source-repository/document-source-commands'
-import { registerMonacoCommandTarget } from '../../../src/renderer/src/source-editor/monaco/active-editor-command'
-import { createSourceLensLanguageContext } from '../../../src/renderer/src/source-lens/language-context'
-import { TYLINA_TYPST_SOURCE_MIME } from '../../../src/shared/clipboard'
+import { createEditorClipboardController } from '../../../../../packages/editor/src/clipboard/controller'
+import type { DocumentSourceCommands } from '../../../../../packages/editor/src/editor/source-repository/document-source-commands'
+import { registerMonacoCommandTarget } from '../../../../../packages/editor/src/source-editor/monaco/active-editor-command'
+import { createSourceLensLanguageContext } from '../../../../../packages/editor/src/source-lens/language-context'
+import { TYLINA_TYPST_SOURCE_MIME } from '@tylina/editor-host/clipboard'
 import {
   contentPastePlan,
   createCaretState,

@@ -6,14 +6,14 @@ import type {
 import {
   normalizeWorkspaceAgentPath,
   type WorkspaceAgentLocation
-} from '../../shared/workspace-agent'
+} from '@tylina/editor-host/workspace-agent'
 import {
   createWorkspacePathChild,
   createWorkspacePathRelative
-} from '../../shared/workspace-path'
+} from '@tylina/editor-host/workspace-path'
 import {
   isCanonicalVirtualWorkspaceRelativePath
-} from '../../shared/virtual-workspace-path'
+} from '@tylina/editor-host/virtual-workspace-path'
 
 const MAX_EVENT_LOCATIONS = 40
 

@@ -1,8 +1,8 @@
-import type { TemplateCatalogPackage } from '../../shared/template-gallery'
+import type { TemplateCatalogPackage } from '@tylina/editor-host/template-gallery'
 import {
   isTemplateCatalogSource,
   type TemplateCatalogSource
-} from '../../shared/template-gallery'
+} from '@tylina/editor-host/template-gallery'
 import {
   asFiniteNumber,
   asNullableString,

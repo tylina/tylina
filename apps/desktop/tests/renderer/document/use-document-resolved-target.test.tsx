@@ -12,10 +12,10 @@ import type {
 import {
   createInitialEditorState,
   type EditorState
-} from '../../../src/renderer/src/editor/state'
+} from '../../../../../packages/editor/src/editor/state'
 import {
   useDocumentResolvedTarget
-} from '../../../src/renderer/src/document/use-document-resolved-target'
+} from '../../../../../packages/editor/src/document/use-document-resolved-target'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean })
   .IS_REACT_ACT_ENVIRONMENT = true

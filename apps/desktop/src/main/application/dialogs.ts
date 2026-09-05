@@ -1,9 +1,9 @@
 import { dialog, type OpenDialogOptions, type SaveDialogOptions } from 'electron'
 import { join } from 'node:path'
 
-import type { ExportFormatId } from '../../shared/export'
-import type { WorkspaceItemSelection } from '../../shared/workspace-persistence'
-import { SUPPORTED_IMAGE_FILE_EXTENSIONS } from '../../shared/image-types'
+import type { ExportFormatId } from '@tylina/editor-host/export'
+import type { WorkspaceItemSelection } from '@tylina/editor-host/workspace-persistence'
+import { SUPPORTED_IMAGE_FILE_EXTENSIONS } from '@tylina/editor-host/image-types'
 
 interface WorkspaceDialogOptions {
   defaultPath?: string

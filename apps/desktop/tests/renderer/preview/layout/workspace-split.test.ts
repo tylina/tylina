@@ -8,7 +8,7 @@ const paths = createLayoutTestPaths()
 
 describe('Typst preview layout CSS: workspace split', () => {
   test('exposes only Document and Split as user-facing mode toggle targets', () => {
-    const appSource = readFileSync(paths.appPath, 'utf8')
+    const appSource = (readFileSync(paths.appPath, 'utf8') + readFileSync(paths.appSurfacePath, 'utf8'))
     const appChromeSource = readFileSync(paths.appChromePath, 'utf8')
     const productModeCycle = appChromeSource.match(
       /const nextProductMode: Record<Mode, Mode> = \{[\s\S]+?\n\}/
@@ -27,7 +27,7 @@ describe('Typst preview layout CSS: workspace split', () => {
   })
 
   test('renders a collapsible Typora-like workspace sidebar from the workspace model', () => {
-    const appSource = readFileSync(paths.appPath, 'utf8')
+    const appSource = (readFileSync(paths.appPath, 'utf8') + readFileSync(paths.appSurfacePath, 'utf8'))
     const appChromeSource = readFileSync(paths.appChromePath, 'utf8')
     const appWindowEditorEffectsSource = readFileSync(
       paths.appWindowEditorEffectsPath,
@@ -306,7 +306,7 @@ describe('Typst preview layout CSS: workspace split', () => {
   })
 
   test('renders Split with a draggable separator backed by persisted split view state', () => {
-    const appSource = readFileSync(paths.appPath, 'utf8')
+    const appSource = (readFileSync(paths.appPath, 'utf8') + readFileSync(paths.appSurfacePath, 'utf8'))
     const styles = readRendererStyles(paths)
     const splitLayoutSource = readFileSync(paths.splitLayoutPath, 'utf8')
     const splitSurfaceUiSource = readFileSync(paths.splitSurfaceUiPath, 'utf8')
@@ -344,7 +344,7 @@ describe('Typst preview layout CSS: workspace split', () => {
 
   test('shows a no-main workspace surface instead of stale document content while browsing folders', () => {
     const styles = readRendererStyles(paths)
-    const appSource = readFileSync(paths.appPath, 'utf8')
+    const appSource = (readFileSync(paths.appPath, 'utf8') + readFileSync(paths.appSurfacePath, 'utf8'))
     const workspaceUseSessionSource = readFileSync(paths.workspaceUseSessionPath, 'utf8')
     const workspaceSessionPersistenceSource = readFileSync(
       paths.workspaceSessionPersistencePath,

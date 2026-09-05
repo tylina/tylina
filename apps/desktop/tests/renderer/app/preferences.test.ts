@@ -30,7 +30,7 @@ import {
   persistWorkspaceSidebarCollapsedState,
   WHITESPACE_HINT_DISPLAY_STORAGE_KEY,
   WORKSPACE_SIDEBAR_COLLAPSED_STORAGE_KEY
-} from '../../../src/renderer/src/app/preferences'
+} from '../../../../../packages/editor/src/app/preferences'
 
 describe('app preferences', () => {
   beforeEach(() => {

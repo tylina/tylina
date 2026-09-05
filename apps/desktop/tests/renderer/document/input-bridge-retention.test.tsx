@@ -4,9 +4,9 @@ import { act, type KeyboardEvent as ReactKeyboardEvent, type ReactElement } from
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
-import { PreviewPane } from '../../../src/renderer/src/document/preview-pane'
-import type { EditorState } from '../../../src/renderer/src/editor/state'
-import type { SourceLensDraft } from '../../../src/renderer/src/source-lens/model'
+import { PreviewPane } from '../../../../../packages/editor/src/document/preview-pane'
+import type { EditorState } from '../../../../../packages/editor/src/editor/state'
+import type { SourceLensDraft } from '../../../../../packages/editor/src/source-lens/model'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true

@@ -3,8 +3,8 @@
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest'
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 
-import { MonacoWorkspaceSourceRepository } from '../../../../src/renderer/src/editor/source-repository/monaco-workspace-source-repository'
-import { initializeTylinaMonacoServices } from '../../../../src/renderer/src/editor/source-repository/monaco-workspace-edit-bridge'
+import { MonacoWorkspaceSourceRepository } from '../../../../../../packages/editor/src/editor/source-repository/monaco-workspace-source-repository'
+import { initializeTylinaMonacoServices } from '../../../../../../packages/editor/src/editor/source-repository/monaco-workspace-edit-bridge'
 
 let workspaceId = 0
 const repositories: MonacoWorkspaceSourceRepository[] = []
@@ -157,7 +157,7 @@ describe('MonacoWorkspaceSourceRepository', () => {
     const before = repository.getSnapshot()
     const filePath = before.mainFilePath
     const resourcePath = `${before.rootPath}/assets/image.png`
-    const changes: import('../../../../src/renderer/src/editor/source-repository').WorkspaceSourceChange[] = []
+    const changes: import('../../../../../../packages/editor/src/editor/source-repository').WorkspaceSourceChange[] = []
     repository.subscribe((change) => changes.push(change))
 
     const result = repository.applyWorkspaceTextEdit({
@@ -240,7 +240,7 @@ describe('MonacoWorkspaceSourceRepository', () => {
     const repository = createRepository()
     const snapshot = repository.getSnapshot()
     const filePath = snapshot.mainFilePath
-    const changes: import('../../../../src/renderer/src/editor/source-repository').WorkspaceSourceChange[] = []
+    const changes: import('../../../../../../packages/editor/src/editor/source-repository').WorkspaceSourceChange[] = []
     repository.subscribe((change) => changes.push(change))
     repository.applyDocumentTextEdit({
       workspaceId: snapshot.id,
@@ -264,7 +264,7 @@ describe('MonacoWorkspaceSourceRepository', () => {
     const repository = createRepository()
     const snapshot = repository.getSnapshot()
     const filePath = snapshot.mainFilePath
-    const changes: import('../../../../src/renderer/src/editor/source-repository').WorkspaceSourceChange[] = []
+    const changes: import('../../../../../../packages/editor/src/editor/source-repository').WorkspaceSourceChange[] = []
     repository.subscribe((change) => changes.push(change))
 
     expect(repository.applyWorkspaceTextEdit({

@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest'
 import {
   countSourceLines,
   createDocumentStatistics
-} from '../../../src/renderer/src/statistics/model'
+} from '../../../../../packages/editor/src/statistics/model'
 
 describe('document statistics', () => {
   test('combines canonical source lines with Tinymist compiled-document metrics', () => {

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 
-import { createWorkspaceHistoryFileChanges } from '../../src/shared/workspace-history'
+import { createWorkspaceHistoryFileChanges } from '@tylina/editor-host/workspace-history'
 
 describe('workspace history change summaries', () => {
   test('summarizes exact changed line spans without counting trailing newlines', () => {

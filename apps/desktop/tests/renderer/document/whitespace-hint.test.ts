@@ -4,7 +4,7 @@ import {
   createDocumentWhitespaceHint,
   isDocumentBlankLineInsertionPoint,
   type DocumentWhitespaceHintState
-} from '../../../src/renderer/src/document/whitespace-hint'
+} from '../../../../../packages/editor/src/document/whitespace-hint'
 
 const mainFilePath = '/untitled/main.typ'
 

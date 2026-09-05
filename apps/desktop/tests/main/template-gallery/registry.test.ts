@@ -13,7 +13,7 @@ import {
   createTemplateRegistry,
   type ResolvedTemplatePackage
 } from '../../../src/main/template-gallery/registry'
-import type { TemplateCatalogPackage } from '../../../src/shared/template-gallery'
+import type { TemplateCatalogPackage } from '@tylina/editor-host/template-gallery'
 
 const universeTemplate: TemplateCatalogPackage = {
   source: 'typst-universe',

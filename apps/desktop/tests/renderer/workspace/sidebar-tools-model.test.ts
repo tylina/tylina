@@ -9,8 +9,8 @@ import {
   normalizeDocumentSymbols,
   normalizeWorkspaceLabels,
   normalizeWorkspaceSymbols
-} from '../../../src/renderer/src/workspace/sidebar-tools-model'
-import { createSourceEditorDocument } from '../../../src/renderer/src/source-editor/model'
+} from '../../../../../packages/editor/src/workspace/sidebar-tools-model'
+import { createSourceEditorDocument } from '../../../../../packages/editor/src/source-editor/model'
 
 describe('workspace sidebar tools model', () => {
   test('keeps only Tinymist heading namespaces in the outline hierarchy', () => {

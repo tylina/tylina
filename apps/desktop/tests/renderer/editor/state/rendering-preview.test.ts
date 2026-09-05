@@ -55,8 +55,8 @@ import {
   applySelectionLadderShrink,
   setEditorMode,
   switchEditorWorkspaceMainFile,
-} from '../../../../src/renderer/src/editor/state'
-import type { EditorState } from '../../../../src/renderer/src/editor/state'
+} from '../../../../../../packages/editor/src/editor/state'
+import type { EditorState } from '../../../../../../packages/editor/src/editor/state'
 
 describe('desktop editor preview rendering state', () => {
   test('starts as an explicit scaffold preview rather than a real Typst preview', () => {

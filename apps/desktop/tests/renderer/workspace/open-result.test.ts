@@ -6,8 +6,8 @@ import {
   createPathBasename,
   createWorkspaceMainFileOpenResult,
   isBrowsingWorkspaceOpenResult
-} from '../../../src/renderer/src/workspace/open-result'
-import type { PersistedWorkspaceRecord } from '../../../src/shared/workspace-persistence'
+} from '../../../../../packages/editor/src/workspace/open-result'
+import type { PersistedWorkspaceRecord } from '@tylina/editor-host/workspace-persistence'
 
 describe('workspace open result', () => {
   test('creates draft workspaces under a timestamped draft root', () => {

@@ -13,8 +13,10 @@ const scenariosRootPath = join(
 )
 const previewRootPath = join(
   desktopRootPath,
-  'src',
-  'renderer',
+  '..',
+  '..',
+  'packages',
+  'editor',
   'public',
   'template-previews',
   'scenarios'

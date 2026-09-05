@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 
-import { createSymbolPalettePlacement } from '../../../src/renderer/src/symbols/placement'
+import { createSymbolPalettePlacement } from '../../../../../packages/editor/src/symbols/placement'
 
 describe('symbol palette placement', () => {
   test('places the palette below the editing caret when there is room', () => {

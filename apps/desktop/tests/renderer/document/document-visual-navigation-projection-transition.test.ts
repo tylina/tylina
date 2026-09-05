@@ -8,14 +8,14 @@ import {
   applySelectedSourceRange,
   createInitialEditorState,
   type EditorState
-} from '../../../src/renderer/src/editor/state'
+} from '../../../../../packages/editor/src/editor/state'
 import {
   createDocumentVisualNavigationRequest,
   resolveDocumentVisualNavigationResult
-} from '../../../src/renderer/src/document/document-visual-navigation'
+} from '../../../../../packages/editor/src/document/document-visual-navigation'
 import type {
   DocumentRenderedPositionPreference
-} from '../../../src/renderer/src/document/use-rendered-source-feedback'
+} from '../../../../../packages/editor/src/document/use-rendered-source-feedback'
 
 describe('Document visual navigation projection transitions', () => {
   test('maps one vertical target into the destination marker projection', async () => {

@@ -8,7 +8,7 @@ import {
   posix
 } from 'node:path'
 
-import type { TemplateCatalogPackage } from '../../shared/template-gallery'
+import type { TemplateCatalogPackage } from '@tylina/editor-host/template-gallery'
 import type {
   ExecuteTinymistCommand
 } from './tinymist-command'

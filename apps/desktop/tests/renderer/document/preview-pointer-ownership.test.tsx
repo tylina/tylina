@@ -5,19 +5,19 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { DocumentLinkTarget } from '@tylina/document-intelligence'
 
-import type { TylinaApi } from '../../../src/shared/document-intelligence'
+import type { TylinaApi } from '@tylina/editor-host/document-intelligence'
 import {
   applyRenderedSvgPages,
   applySelectedRenderedSelectionBoxes,
   applySelectedSourceRange,
   createInitialEditorState,
   type EditorState
-} from '../../../src/renderer/src/editor/state'
-import { useDocumentPageInteractions } from '../../../src/renderer/src/document/page-interactions'
+} from '../../../../../packages/editor/src/editor/state'
+import { useDocumentPageInteractions } from '../../../../../packages/editor/src/document/page-interactions'
 import {
   PreviewPane,
   type PreviewPagePoint
-} from '../../../src/renderer/src/document/preview-pane'
+} from '../../../../../packages/editor/src/document/preview-pane'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true

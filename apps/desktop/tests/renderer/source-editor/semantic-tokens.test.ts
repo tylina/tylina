@@ -7,7 +7,7 @@ import {
   captureSemanticTokensModelSnapshot,
   createMonacoSemanticTokens,
   isSemanticTokensModelSnapshotCurrent
-} from '../../../src/renderer/src/source-editor/semantic-tokens'
+} from '../../../../../packages/editor/src/source-editor/semantic-tokens'
 
 describe('source editor semantic tokens', () => {
   test('uses the Tinymist semantic token legend order', () => {

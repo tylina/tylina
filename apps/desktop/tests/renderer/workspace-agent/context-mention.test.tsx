@@ -6,10 +6,10 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 
 import {
   findWorkspaceAgentContextMention
-} from '../../../src/renderer/src/workspace-agent/context-mention'
+} from '../../../../../packages/editor/src/workspace-agent/context-mention'
 import {
   WorkspaceAgentSurface
-} from '../../../src/renderer/src/workspace-agent/runtime'
+} from '../../../../../packages/editor/src/workspace-agent/runtime'
 import {
   createAgentApiFixture,
   flushAgentPromises

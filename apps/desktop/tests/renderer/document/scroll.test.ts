@@ -7,7 +7,7 @@ import {
   createDocumentScrollTargetFromClientRects,
   doesDocumentScrollTargetIntersectViewport,
   queryDocumentScrollTargetRects
-} from '../../../src/renderer/src/document/scroll'
+} from '../../../../../packages/editor/src/document/scroll'
 
 describe('document scroll visibility', () => {
   test('does not reveal the page-top measurement position of an unlaid-out Source Lens', () => {

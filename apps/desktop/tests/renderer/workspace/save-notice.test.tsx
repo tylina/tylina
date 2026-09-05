@@ -4,7 +4,7 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
-import { WorkspaceSaveNotice } from '../../../src/renderer/src/workspace/save-notice'
+import { WorkspaceSaveNotice } from '../../../../../packages/editor/src/workspace/save-notice'
 
 ;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean })
   .IS_REACT_ACT_ENVIRONMENT = true

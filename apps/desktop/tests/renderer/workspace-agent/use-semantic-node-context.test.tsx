@@ -10,10 +10,10 @@ import { afterEach, describe, expect, test } from 'vitest'
 
 import {
   createInitialEditorState
-} from '../../../src/renderer/src/editor/state'
+} from '../../../../../packages/editor/src/editor/state'
 import {
   useWorkspaceAgentSemanticNodeContext
-} from '../../../src/renderer/src/workspace-agent/use-semantic-node-context'
+} from '../../../../../packages/editor/src/workspace-agent/use-semantic-node-context'
 
 let root: ReturnType<typeof createRoot> | null = null
 

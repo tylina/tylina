@@ -6,11 +6,11 @@ import { pathToFileURL } from 'node:url'
 import type {
   WorkspaceAgentAttachmentSummary,
   WorkspaceAgentPromptAttachment
-} from '../../shared/workspace-agent'
+} from '@tylina/editor-host/workspace-agent'
 import {
   createWorkspaceAgentSkillInstruction,
   type WorkspaceAgentSkillInvocation
-} from '../../shared/workspace-agent-skills'
+} from '@tylina/editor-host/workspace-agent-skills'
 
 export async function createWorkspaceAgentPromptContent({
   cwd,

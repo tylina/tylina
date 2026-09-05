@@ -2,7 +2,7 @@ import type { AvailableCommand } from '@agentclientprotocol/sdk'
 
 import type {
   WorkspaceAgentCommand
-} from '../../shared/workspace-agent'
+} from '@tylina/editor-host/workspace-agent'
 
 const MAX_COMMANDS = 200
 const MAX_COMMAND_NAME_LENGTH = 160

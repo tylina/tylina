@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest'
 
 import { createWorkspaceState } from '@tylina/document-intelligence'
 
-import { createSourceEditorDocument } from '../../../../src/renderer/src/source-editor/model'
+import { createSourceEditorDocument } from '../../../../../../packages/editor/src/source-editor/model'
 import {
   createSourceLensLanguageContext,
   localizeSourceLensCodeActionsResponse,
@@ -16,7 +16,7 @@ import {
   localizeSourceLensSemanticTokensResponse,
   localizeSourceLensSelectionRangesResponse,
   localizeSourceLensTextEditsResponse
-} from '../../../../src/renderer/src/source-lens/language-context'
+} from '../../../../../../packages/editor/src/source-lens/language-context'
 
 describe('source lens language context range mapping', () => {
   test('maps lens-local selection into a full draft Typst document for Tinymist', () => {

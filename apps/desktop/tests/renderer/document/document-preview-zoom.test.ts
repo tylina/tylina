@@ -9,7 +9,7 @@ import {
   normalizeDocumentPreviewZoomWheelDelta,
   restoreDocumentPreviewZoomAnchor,
   shouldHandleDocumentPreviewZoomWheel
-} from '../../../src/renderer/src/document/document-preview-zoom'
+} from '../../../../../packages/editor/src/document/document-preview-zoom'
 
 describe('Document preview zoom', () => {
   test('uses the same kind of discrete zoom ladder as the Tinymist preview', () => {

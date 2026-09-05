@@ -8,11 +8,11 @@ import type { DocumentContext } from '@tylina/document-intelligence'
 import {
   DocumentSelectionBubble,
   shouldShowPassiveDocumentSelectionSummary
-} from '../../../src/renderer/src/document/selection-bubble'
+} from '../../../../../packages/editor/src/document/selection-bubble'
 import type {
   DocumentFunctionArgumentEditor
-} from '../../../src/renderer/src/document/use-document-function-argument-editor'
-import type { SourceLensDraft } from '../../../src/renderer/src/source-lens/model'
+} from '../../../../../packages/editor/src/document/use-document-function-argument-editor'
+import type { SourceLensDraft } from '../../../../../packages/editor/src/source-lens/model'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean })
   .IS_REACT_ACT_ENVIRONMENT = true

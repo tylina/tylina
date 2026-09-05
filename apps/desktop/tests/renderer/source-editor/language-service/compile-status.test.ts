@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 
-import { parseTinymistCompileStatusNotification } from '../../../../src/renderer/src/source-editor/language-service/compile-status'
+import { parseTinymistCompileStatusNotification } from '../../../../../../packages/editor/src/source-editor/language-service/compile-status'
 
 describe('Tinymist compile status notification', () => {
   test('keeps the real compiled-document word metrics', () => {

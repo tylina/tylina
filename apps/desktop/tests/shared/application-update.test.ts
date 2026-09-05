@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest'
 import {
   normalizeApplicationUpdateCheckResult,
   normalizeApplicationUpdateRelease
-} from '../../src/shared/application-update'
+} from '@tylina/editor-host/application-update'
 
 const release = {
   version: '0.3.0',

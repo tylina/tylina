@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest'
 import {
   resolveWorkspaceAgentLinkTarget,
   type WorkspaceAgentLinkNavigationEntry
-} from '../../../src/renderer/src/workspace-agent/link-navigation'
+} from '../../../../../packages/editor/src/workspace-agent/link-navigation'
 
 const entries: WorkspaceAgentLinkNavigationEntry[] = [
   {

@@ -5,14 +5,14 @@ import { dirname, extname, isAbsolute, relative, resolve, sep } from 'node:path'
 
 import {
   isCanonicalVirtualWorkspaceRelativePath
-} from '../../shared/virtual-workspace-path'
+} from '@tylina/editor-host/virtual-workspace-path'
 import {
   TYLINA_MCP_EXPORT_FORMATS,
   normalizeTylinaMcpRendererResponse,
   type TylinaMcpExportFormat,
   type TylinaMcpRendererRequest,
   type TylinaMcpRendererResult
-} from '../../shared/tylina-mcp-control'
+} from '@tylina/editor-host/tylina-mcp-control'
 import type {
   TylinaMcpRendererControl
 } from './tylina-mcp-renderer-control'

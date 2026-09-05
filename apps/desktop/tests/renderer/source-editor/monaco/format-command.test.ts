@@ -9,7 +9,7 @@ import {
   readActiveMonacoCommandSelection,
   registerMonacoCommandTarget,
   runActiveMonacoEditorHistory
-} from '../../../../src/renderer/src/source-editor/monaco/active-editor-command'
+} from '../../../../../../packages/editor/src/source-editor/monaco/active-editor-command'
 
 describe('active Monaco menu commands', () => {
   test('runs Monaco document formatting on the latest active source surface', () => {

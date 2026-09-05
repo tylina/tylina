@@ -4,7 +4,7 @@ import {
   createQuickInsertGroups,
   createQuickInsertItems,
   filterQuickInsertItems
-} from '../../../src/renderer/src/quick-insert/model'
+} from '../../../../../packages/editor/src/quick-insert/model'
 
 describe('quick insert model', () => {
   test('exposes source commands and the existing visual tools without duplicate edit logic', () => {

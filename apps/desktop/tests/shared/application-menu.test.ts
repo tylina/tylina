@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest'
 import {
   DEFAULT_APPLICATION_MENU_DISPLAY_STATE,
   normalizeApplicationMenuDisplayState
-} from '../../src/shared/application-menu'
+} from '@tylina/editor-host/application-menu'
 
 describe('application menu display state', () => {
   test('defaults Slides Mode off and validates it with the other renderer display state', () => {

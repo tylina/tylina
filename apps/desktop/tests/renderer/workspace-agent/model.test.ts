@@ -3,11 +3,11 @@ import { describe, expect, test } from 'vitest'
 import {
   createWorkspaceAgentViewState,
   reduceWorkspaceAgentView
-} from '../../../src/renderer/src/workspace-agent/model'
+} from '../../../../../packages/editor/src/workspace-agent/model'
 import type {
   WorkspaceAgentEvent,
   WorkspaceAgentSessionDescriptor
-} from '../../../src/shared/workspace-agent'
+} from '@tylina/editor-host/workspace-agent'
 
 const descriptor: WorkspaceAgentSessionDescriptor = {
   id: 'local-session',

@@ -14,7 +14,7 @@ import {
   type WorkspaceAgentConfiguredMcpServerInput,
   type WorkspaceAgentMcpConnectionTestResult,
   type WorkspaceAgentTestMcpServerConnectionRequest
-} from '../../shared/workspace-agent'
+} from '@tylina/editor-host/workspace-agent'
 import type {
   ConfiguredMcpServerDefinition,
   ConfiguredMcpServerStore

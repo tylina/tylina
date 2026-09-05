@@ -6,12 +6,12 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 
 import { createWorkspaceState } from '@tylina/document-intelligence'
 
-import { WorkspaceSidebar } from '../../../src/renderer/src/workspace/sidebar-ui'
-import { createWorkspaceSidebarModel } from '../../../src/renderer/src/workspace/ui-model'
+import { WorkspaceSidebar } from '../../../../../packages/editor/src/workspace/sidebar-ui'
+import { createWorkspaceSidebarModel } from '../../../../../packages/editor/src/workspace/ui-model'
 import type {
   WorkspaceSidebarModel,
   WorkspaceSidebarRecentEntry
-} from '../../../src/renderer/src/workspace/ui-model'
+} from '../../../../../packages/editor/src/workspace/ui-model'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true

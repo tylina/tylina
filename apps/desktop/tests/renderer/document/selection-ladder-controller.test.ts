@@ -1,13 +1,13 @@
 import { describe, expect, test, vi } from 'vitest'
 
-import type { TylinaApi } from '../../../src/shared/document-intelligence'
+import type { TylinaApi } from '@tylina/editor-host/document-intelligence'
 import {
   applySelectedSourceRange,
   createInitialEditorState,
   createSourceRangeForSelection,
   type EditorState
-} from '../../../src/renderer/src/editor/state'
-import { createDocumentSelectionLadderController } from '../../../src/renderer/src/document/selection-ladder-controller'
+} from '../../../../../packages/editor/src/editor/state'
+import { createDocumentSelectionLadderController } from '../../../../../packages/editor/src/document/selection-ladder-controller'
 
 describe('Document selection ladder controller', () => {
   test('applies a provider parent only while the requested source revision is current', async () => {

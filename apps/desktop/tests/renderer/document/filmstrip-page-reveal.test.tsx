@@ -5,12 +5,12 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { SourceRange } from '@tylina/document-intelligence'
 
-import { PreviewPane } from '../../../src/renderer/src/document/preview-pane'
-import { SlidesSidebar } from '../../../src/renderer/src/document/slides-sidebar'
+import { PreviewPane } from '../../../../../packages/editor/src/document/preview-pane'
+import { SlidesSidebar } from '../../../../../packages/editor/src/document/slides-sidebar'
 import { useSlidesModeController, type SlidesModePageFocusRequest } from
-  '../../../src/renderer/src/document/slides-mode'
+  '../../../../../packages/editor/src/document/slides-mode'
 import type { SlidesWorkspaceModel } from
-  '../../../src/renderer/src/document/slides-workspace'
+  '../../../../../packages/editor/src/document/slides-workspace'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean })
   .IS_REACT_ACT_ENVIRONMENT = true

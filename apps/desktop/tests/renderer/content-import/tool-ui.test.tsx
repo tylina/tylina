@@ -4,12 +4,12 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
-import { ContentImportTool } from '../../../src/renderer/src/content-import/tool-ui'
+import { ContentImportTool } from '../../../../../packages/editor/src/content-import/tool-ui'
 import {
   applySelectedSourceRange,
   createInitialEditorState,
   createSourceRangeForSelection
-} from '../../../src/renderer/src/editor/state'
+} from '../../../../../packages/editor/src/editor/state'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 

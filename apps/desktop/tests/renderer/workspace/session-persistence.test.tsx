@@ -9,14 +9,14 @@ import type {
   PersistedWorkspaceRecord,
   WorkspaceFolderRefreshResult,
   WorkspacePersistenceApi
-} from '../../../src/shared/workspace-persistence'
-import { createInitialEditorState } from '../../../src/renderer/src/editor/state'
+} from '@tylina/editor-host/workspace-persistence'
+import { createInitialEditorState } from '../../../../../packages/editor/src/editor/state'
 import {
   useInitializeWorkspaceDiskBaseline,
   usePersistWorkspaceSession
-} from '../../../src/renderer/src/workspace/session-persistence'
+} from '../../../../../packages/editor/src/workspace/session-persistence'
 import { createWorkspaceWriteQueue } from
-  '../../../src/renderer/src/workspace/workspace-write-queue'
+  '../../../../../packages/editor/src/workspace/workspace-write-queue'
 
 ;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean })
   .IS_REACT_ACT_ENVIRONMENT = true

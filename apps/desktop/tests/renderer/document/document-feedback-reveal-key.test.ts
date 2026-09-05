@@ -2,13 +2,13 @@
 
 import { describe, expect, test } from 'vitest'
 
-import { createDocumentFeedbackRevealKey } from '../../../src/renderer/src/document/document-pane'
+import { createDocumentFeedbackRevealKey } from '../../../../../packages/editor/src/document/document-pane'
 import {
   applySelectedSourceRange,
   createInitialEditorState,
   type EditorState
-} from '../../../src/renderer/src/editor/state'
-import type { DocumentFindController } from '../../../src/renderer/src/document/find/use-document-find'
+} from '../../../../../packages/editor/src/editor/state'
+import type { DocumentFindController } from '../../../../../packages/editor/src/document/find/use-document-find'
 
 describe('Document feedback reveal identity', () => {
   test('changes when a rejected placeholder restores the same stable caret', () => {

@@ -5,7 +5,7 @@ import type { Dispatch, SetStateAction } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
-import type { TylinaApi } from '../../../src/shared/document-intelligence'
+import type { TylinaApi } from '@tylina/editor-host/document-intelligence'
 import {
   applyDocumentTargetMoveIntent,
   applyRenderedSvgPages,
@@ -13,12 +13,12 @@ import {
   createInitialEditorState,
   createSourceRangeForSelection,
   type EditorState
-} from '../../../src/renderer/src/editor/state'
-import { EditorSourceRuntime } from '../../../src/renderer/src/editor/source-repository/editor-source-runtime'
+} from '../../../../../packages/editor/src/editor/state'
+import { EditorSourceRuntime } from '../../../../../packages/editor/src/editor/source-repository/editor-source-runtime'
 import {
   useDocumentPreambleArea,
   type DocumentPreambleAreaController
-} from '../../../src/renderer/src/document/preamble-area/use-preamble-area'
+} from '../../../../../packages/editor/src/document/preamble-area/use-preamble-area'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true

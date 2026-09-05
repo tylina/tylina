@@ -8,13 +8,13 @@ import {
   applyRenderedSvgPages,
   createInitialEditorState,
   type EditorState
-} from '../../../src/renderer/src/editor/state'
+} from '../../../../../packages/editor/src/editor/state'
 import {
   slidesConstructorDiscoveryTimeoutMs,
   slidesInspectionEditDebounceMs,
   useSlidesWorkspace
-} from '../../../src/renderer/src/document/slides-workspace'
-import type { SourceEditorLanguageServiceSession } from '../../../src/renderer/src/source-editor/language-service/session'
+} from '../../../../../packages/editor/src/document/slides-workspace'
+import type { SourceEditorLanguageServiceSession } from '../../../../../packages/editor/src/source-editor/language-service/session'
 import { createDeferred } from '../test-support/deferred'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =

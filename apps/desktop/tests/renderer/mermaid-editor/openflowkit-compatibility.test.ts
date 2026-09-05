@@ -4,7 +4,7 @@ import {
   appendOpenFlowKitNode,
   parseOpenFlowKitMermaid,
   serializeOpenFlowKitMermaid
-} from '../../../src/renderer/src/mermaid-editor/openflowkit/model'
+} from '../../../../../packages/editor/src/mermaid-editor/openflowkit/model'
 
 const ADVANCED_FIXTURES = [
   {

@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'vitest'
 
-import type { SourceEditorDiagnosticMarker } from '../../../../src/renderer/src/source-editor/language-service/bridge'
+import type { SourceEditorDiagnosticMarker } from '../../../../../../packages/editor/src/source-editor/language-service/bridge'
 import {
   createMonacoDiagnosticHoverContents,
   createMonacoDiagnosticMarkerData
-} from '../../../../src/renderer/src/source-editor/monaco/diagnostics'
+} from '../../../../../../packages/editor/src/source-editor/monaco/diagnostics'
 
 describe('Monaco source editor diagnostics', () => {
   test('maps source diagnostic markers to Monaco marker data with UTF-16 offsets and severity', () => {

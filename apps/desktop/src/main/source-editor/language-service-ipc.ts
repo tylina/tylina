@@ -3,8 +3,8 @@ import {
   type SourceEditorLanguageServiceNotification,
   type SourceEditorLanguageServiceRequest,
   type SourceEditorLanguageServiceServerNotification
-} from '../../shared/source-editor-language-service'
-import { createTinymistWorkspaceConfigurationResponse } from '../../shared/tinymist-client-config'
+} from '@tylina/editor-host/source-editor-language-service'
+import { createTinymistWorkspaceConfigurationResponse } from '@tylina/editor-host/tinymist-client-config'
 import {
   createDefaultTinymistLspProcessOptions,
   createTinymistLspTransport,

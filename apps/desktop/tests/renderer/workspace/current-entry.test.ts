@@ -4,7 +4,7 @@ import {
   createActiveWorkspaceTitle,
   isPersistedRecentEntryActive,
   resolveActiveRecentEntryKind
-} from '../../../src/renderer/src/workspace/current-entry'
+} from '../../../../../packages/editor/src/workspace/current-entry'
 
 describe('current workspace entry', () => {
   test('distinguishes a standalone file from a folder workspace at the same root', () => {

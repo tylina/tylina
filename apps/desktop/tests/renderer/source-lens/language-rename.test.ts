@@ -2,12 +2,12 @@ import { describe, expect, test } from 'vitest'
 
 import { createWorkspaceState } from '@tylina/document-intelligence'
 
-import { createSourceEditorDocument } from '../../../src/renderer/src/source-editor/model'
-import { createSourceLensLanguageContext } from '../../../src/renderer/src/source-lens/language-context'
+import { createSourceEditorDocument } from '../../../../../packages/editor/src/source-editor/model'
+import { createSourceLensLanguageContext } from '../../../../../packages/editor/src/source-lens/language-context'
 import {
   createSourceLensRenameCommitWorkspaceEdit,
   localizeSourceLensPrepareRenameResponse
-} from '../../../src/renderer/src/source-lens/language-navigation'
+} from '../../../../../packages/editor/src/source-lens/language-navigation'
 
 describe('source lens language rename context', () => {
   test('localizes prepare rename ranges into the lens model only', () => {

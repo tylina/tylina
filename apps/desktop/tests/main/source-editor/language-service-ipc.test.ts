@@ -3,7 +3,7 @@ import { describe, expect, test, vi } from 'vitest'
 import {
   SOURCE_EDITOR_LANGUAGE_SERVICE_CHANNELS,
   type SourceEditorLanguageServiceServerNotification
-} from '../../../src/shared/source-editor-language-service'
+} from '@tylina/editor-host/source-editor-language-service'
 import {
   createSourceEditorLanguageService,
   forwardSourceEditorLanguageServiceNotifications,

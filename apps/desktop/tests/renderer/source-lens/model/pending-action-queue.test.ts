@@ -5,7 +5,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import {
   createPendingSourceLensActionQueue,
   schedulePendingSourceLensActions
-} from '../../../../src/renderer/src/source-lens/pending-action-queue'
+} from '../../../../../../packages/editor/src/source-lens/pending-action-queue'
 
 afterEach(() => {
   vi.useRealTimers()

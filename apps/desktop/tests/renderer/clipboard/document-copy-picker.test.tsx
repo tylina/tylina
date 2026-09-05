@@ -4,7 +4,7 @@ import { act, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
-import { DocumentCopyPicker } from '../../../src/renderer/src/clipboard/document-copy-picker'
+import { DocumentCopyPicker } from '../../../../../packages/editor/src/clipboard/document-copy-picker'
 
 const session = {
   filePath: '/untitled/main.typ',

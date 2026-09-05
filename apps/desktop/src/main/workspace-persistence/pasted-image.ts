@@ -14,15 +14,15 @@ import type {
   WorkspacePastedImageDiscardRequest,
   WorkspacePastedImageWriteRequest,
   WorkspacePastedImageWriteResult
-} from '../../shared/workspace-persistence'
+} from '@tylina/editor-host/workspace-persistence'
 import { createDraftDirectoryPath, createDraftIdFromRootPath, createDraftStoragePath, isUntitledDraftRootPath } from './drafts'
 import { isNodeErrorCode } from './normalization'
 import { isPathInsideWorkspace, isSafeWorkspaceEntryName } from './path-boundary'
-import { preferredExtensionForImageMimeType } from '../../shared/image-types'
+import { preferredExtensionForImageMimeType } from '@tylina/editor-host/image-types'
 import {
   createVirtualWorkspacePath,
   createVirtualWorkspaceRelativePath
-} from '../../shared/virtual-workspace-path'
+} from '@tylina/editor-host/virtual-workspace-path'
 
 const MAX_PASTED_IMAGE_BYTES = 32 * 1024 * 1024
 export async function writePastedWorkspaceImage({

@@ -5,7 +5,7 @@ import {
   type WorkspaceAgentSessionConfigOption,
   type WorkspaceAgentSessionConfigSelectItem,
   type WorkspaceAgentSessionConfigValue
-} from '../../shared/workspace-agent'
+} from '@tylina/editor-host/workspace-agent'
 
 const MAX_CONFIG_OPTIONS = 32
 const MAX_CONFIG_VALUES = 160

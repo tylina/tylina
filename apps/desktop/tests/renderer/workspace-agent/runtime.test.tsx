@@ -4,16 +4,16 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
-import { WorkspaceAgentSurface } from '../../../src/renderer/src/workspace-agent/runtime'
+import { WorkspaceAgentSurface } from '../../../../../packages/editor/src/workspace-agent/runtime'
 import {
   createWorkspaceInternalDragData
-} from '../../../src/renderer/src/workspace/file-tree-model'
+} from '../../../../../packages/editor/src/workspace/file-tree-model'
 import {
   persistPreferredWorkspaceAgentId
-} from '../../../src/renderer/src/workspace-agent/preference'
+} from '../../../../../packages/editor/src/workspace-agent/preference'
 import type {
   WorkspaceAgentSessionDescriptor
-} from '../../../src/shared/workspace-agent'
+} from '@tylina/editor-host/workspace-agent'
 import {
   createAgentApiFixture,
   createDocumentContext,

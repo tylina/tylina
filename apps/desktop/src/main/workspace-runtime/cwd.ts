@@ -1,7 +1,7 @@
 import { mkdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { readPersistedDraftWorkspaceId } from '../../shared/virtual-workspace-path'
+import { readPersistedDraftWorkspaceId } from '@tylina/editor-host/virtual-workspace-path'
 
 export function resolveWorkspaceRuntimeCwd(
   candidate: unknown,

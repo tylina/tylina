@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { clampOpenFlowKitMenuPosition } from
-  '../../../src/renderer/src/mermaid-editor/openflowkit/context-menu'
+  '../../../../../packages/editor/src/mermaid-editor/openflowkit/context-menu'
 
 describe('OpenFlowKit context menu placement', () => {
   it('keeps the menu inside the visible viewport', () => {

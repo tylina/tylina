@@ -4,12 +4,12 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
-import type { WorkspaceAgentApi } from '../../../src/shared/workspace-agent'
-import type { WorkspaceTerminalApi } from '../../../src/shared/workspace-terminal'
-import { ConnectedWorkspaceTerminalLayout } from '../../../src/renderer/src/workspace-terminal/runtime'
+import type { WorkspaceAgentApi } from '@tylina/editor-host/workspace-agent'
+import type { WorkspaceTerminalApi } from '@tylina/editor-host/workspace-terminal'
+import { ConnectedWorkspaceTerminalLayout } from '../../../../../packages/editor/src/workspace-terminal/runtime'
 import {
   persistPreferredWorkspaceAgentId
-} from '../../../src/renderer/src/workspace-agent/preference'
+} from '../../../../../packages/editor/src/workspace-agent/preference'
 
 vi.mock('@xterm/addon-fit', () => ({
   FitAddon: class {

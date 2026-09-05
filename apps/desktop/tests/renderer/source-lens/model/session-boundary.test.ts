@@ -5,8 +5,8 @@ import {
   applyRenderedSvgPages,
   createInitialEditorState,
   markEditorCompileFailed
-} from '../../../../src/renderer/src/editor/state'
-import type { SourceLensDraft } from '../../../../src/renderer/src/source-lens/model'
+} from '../../../../../../packages/editor/src/editor/state'
+import type { SourceLensDraft } from '../../../../../../packages/editor/src/source-lens/model'
 import {
   applySourceLensTextInput,
   canCommitSourceLensDraftValue,
@@ -20,7 +20,7 @@ import {
   shouldFinishSourceLensOnBoundaryArrow,
   shouldPublishSourceLensLocalValue,
   shouldRequestSourceLensBoundaryFinishAfterArrow
-} from '../../../../src/renderer/src/source-lens/model'
+} from '../../../../../../packages/editor/src/source-lens/model'
 
 import { createSourceRangeForOffsets } from './helpers'
 

@@ -91,6 +91,12 @@ end/cancel 与 undo/redo 分组完全遵循 pinned Monaco characterization，不
 
 ### Renderer
 
+`packages/editor` 拥有共享 React renderer、Monaco 与静态编辑资源。
+`packages/editor-host` 拥有 typed host capabilities 与跨宿主数据契约；
+Electron 的 main/preload 和 Web adapter 都从该包引用契约。
+宿主通过 React context 注入已实现的能力，共享组件不读取 `window.tylina`。
+Electron renderer 入口只挂载编辑器与 presenter，原生窗口 API 仍由 preload 注入。
+
 React renderer 负责产品 UI、Document target 状态机、输入、overlays、Monaco、workspace chrome 和用户意图。
 它不直接读取任意磁盘路径，不根据 SVG/DOM 猜 Typst 结构。
 

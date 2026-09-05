@@ -15,7 +15,7 @@ import {
   rejectDocumentAnchorPageCountChange,
   resolveDocumentAnchorFramePresentation,
   type EditorState
-} from '../../../../src/renderer/src/editor/state'
+} from '../../../../../../packages/editor/src/editor/state'
 import { createSourceRangeForOffsets, readEditorMainSource } from './helpers'
 
 describe('document anchor frame stability', () => {

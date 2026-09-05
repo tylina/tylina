@@ -4,25 +4,25 @@ import { act, type ReactElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
-import type { IncrementalSvgFrame } from '../../../src/shared/document-intelligence'
-import type { EditorCompileQueueRequest } from '../../../src/renderer/src/compile/flow'
+import type { IncrementalSvgFrame } from '@tylina/editor-host/document-intelligence'
+import type { EditorCompileQueueRequest } from '../../../../../packages/editor/src/compile/flow'
 import type { IncrementalSvgRenderStateResult } from
-  '../../../src/renderer/src/editor/state'
-import { PreviewPane } from '../../../src/renderer/src/document/preview-pane'
+  '../../../../../packages/editor/src/editor/state'
+import { PreviewPane } from '../../../../../packages/editor/src/document/preview-pane'
 import { IncrementalSvgRenderInterruptedError } from
-  '../../../src/renderer/src/document/preview-pane-types'
+  '../../../../../packages/editor/src/document/preview-pane-types'
 import type { IncrementalSvgRenderJob } from
-  '../../../src/renderer/src/document/preview-pane-types'
+  '../../../../../packages/editor/src/document/preview-pane-types'
 import type { SlidesWorkspaceModel } from
-  '../../../src/renderer/src/document/slides-workspace'
+  '../../../../../packages/editor/src/document/slides-workspace'
 import type { IncrementalSvgDomRenderer } from
-  '../../../src/renderer/src/preview/incremental-svg-dom-renderer'
+  '../../../../../packages/editor/src/preview/incremental-svg-dom-renderer'
 
 const rendererModule = vi.hoisted(() => ({
   create: vi.fn()
 }))
 
-vi.mock('../../../src/renderer/src/preview/incremental-svg-dom-renderer', () => ({
+vi.mock('../../../../../packages/editor/src/preview/incremental-svg-dom-renderer', () => ({
   createIncrementalSvgDomRenderer: rendererModule.create
 }))
 

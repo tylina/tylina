@@ -6,7 +6,7 @@ import { describe, expect, test, vi } from 'vitest'
 import {
   createTylinaMcpRendererControl
 } from '../../../src/main/workspace-agent/tylina-mcp-renderer-control'
-import { TYLINA_MCP_CONTROL_CHANNELS } from '../../../src/shared/tylina-mcp-control'
+import { TYLINA_MCP_CONTROL_CHANNELS } from '@tylina/editor-host/tylina-mcp-control'
 
 describe('Tylina MCP renderer control', () => {
   test('accepts only the matching renderer response', async () => {

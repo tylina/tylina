@@ -13,17 +13,17 @@ import type {
   DocumentNodeKind,
   WorkspaceState
 } from '@tylina/document-intelligence'
-import { createEditorCompileQueueRequest } from '../../../src/renderer/src/compile/flow'
+import { createEditorCompileQueueRequest } from '../../../../../packages/editor/src/compile/flow'
 import {
   createEditorCompileWorkspace,
   createInitialEditorState,
   createSourceRangeForSelection,
   type EditorState
-} from '../../../src/renderer/src/editor/state'
+} from '../../../../../packages/editor/src/editor/state'
 import {
   useExternalEditTransition,
   type ExternalEditTransitionController
-} from '../../../src/renderer/src/workspace/use-external-edit-transition'
+} from '../../../../../packages/editor/src/workspace/use-external-edit-transition'
 
 const filePath = '/untitled/main.typ'
 const dependencyPath = '/untitled/chapter.typ'

@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest'
 import {
   normalizeEditorClipboardPayload,
   normalizeEditorPasteCommand
-} from '../../src/shared/clipboard'
+} from '@tylina/editor-host/clipboard'
 
 describe('editor clipboard payload', () => {
   test('preserves an explicit empty Tylina source payload', () => {

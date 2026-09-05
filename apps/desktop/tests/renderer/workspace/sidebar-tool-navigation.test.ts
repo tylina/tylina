@@ -6,9 +6,9 @@ import {
   createInitialEditorState,
   createSourceRangeForSelection,
   type EditorState
-} from '../../../src/renderer/src/editor/state'
-import { createProviderCoarseTargetSourceLensDraft } from '../../../src/renderer/src/source-lens/model'
-import { navigateFromWorkspaceSidebarTool } from '../../../src/renderer/src/workspace/sidebar-tool-navigation'
+} from '../../../../../packages/editor/src/editor/state'
+import { createProviderCoarseTargetSourceLensDraft } from '../../../../../packages/editor/src/source-lens/model'
+import { navigateFromWorkspaceSidebarTool } from '../../../../../packages/editor/src/workspace/sidebar-tool-navigation'
 
 describe('workspace sidebar tool navigation', () => {
   test('returns keyboard ownership and repeats the focus request for the same node', () => {

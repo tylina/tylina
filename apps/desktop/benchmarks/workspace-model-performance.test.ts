@@ -8,11 +8,11 @@ import {
   parseSampleCount,
   type ValueSummary
 } from '../../../benchmarks/lib/statistics.mjs'
-import { createSourceEditorLanguageServiceWorkspace } from '../src/renderer/src/source-editor/language-service/bridge'
-import { createWorkspaceProviderInput } from '../src/renderer/src/editor/state'
-import { createPersistedWorkspaceRecord } from '../src/renderer/src/workspace/persistence-model'
-import { createVisibleWorkspaceTreeItems } from '../src/renderer/src/workspace/sidebar-ui-model'
-import { createWorkspaceSidebarModel } from '../src/renderer/src/workspace/ui-model'
+import { createSourceEditorLanguageServiceWorkspace } from '../../../packages/editor/src/source-editor/language-service/bridge'
+import { createWorkspaceProviderInput } from '../../../packages/editor/src/editor/state'
+import { createPersistedWorkspaceRecord } from '../../../packages/editor/src/workspace/persistence-model'
+import { createVisibleWorkspaceTreeItems } from '../../../packages/editor/src/workspace/sidebar-ui-model'
+import { createWorkspaceSidebarModel } from '../../../packages/editor/src/workspace/ui-model'
 import { createWorkspaceRecordFromFolder } from '../src/main/workspace-persistence/workspace-record'
 
 const benchmarkEnabled = process.env.TYLINA_RENDER_BENCHMARK === '1'

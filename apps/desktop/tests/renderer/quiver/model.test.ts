@@ -8,7 +8,7 @@ import {
   isCurrentQuiverInsertionSession,
   normalizeQuiverBridgeMessage,
   type QuiverInsertionSession
-} from '../../../src/renderer/src/quiver/model'
+} from '../../../../../packages/editor/src/quiver/model'
 
 const filePath = '/workspace/main.typ'
 

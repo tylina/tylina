@@ -8,7 +8,7 @@ import {
   SLIDES_MODE_SUGGESTION_DURATION_MS,
   SlidesModeSuggestionNotice,
   useSlidesModeSuggestion
-} from '../../../src/renderer/src/workspace/slides-mode-suggestion'
+} from '../../../../../packages/editor/src/workspace/slides-mode-suggestion'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean })
   .IS_REACT_ACT_ENVIRONMENT = true

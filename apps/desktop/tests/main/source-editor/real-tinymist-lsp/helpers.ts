@@ -1,7 +1,7 @@
 import {
   createTinymistClientConfiguration,
   createTinymistWorkspaceConfigurationResponse
-} from '../../../../src/shared/tinymist-client-config'
+} from '@tylina/editor-host/tinymist-client-config'
 import type {
   LspJsonRpcMessage,
   TinymistLspTransport

@@ -5,17 +5,17 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest'
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 
-import type { WorkspacePersistenceApi } from '../../../src/shared/workspace-persistence'
+import type { WorkspacePersistenceApi } from '@tylina/editor-host/workspace-persistence'
 import {
   applySelectedSourceRange,
   createInitialEditorState,
   createSourceRangeForSelection,
   type EditorState
-} from '../../../src/renderer/src/editor/state'
-import { EditorSourceRuntime } from '../../../src/renderer/src/editor/source-repository/editor-source-runtime'
-import { initializeTylinaMonacoServices } from '../../../src/renderer/src/editor/source-repository/monaco-workspace-edit-bridge'
-import type { SourceEditorLanguageServiceSession } from '../../../src/renderer/src/source-editor/language-service/session'
-import { useImagePasteController } from '../../../src/renderer/src/images/use-image-paste-controller'
+} from '../../../../../packages/editor/src/editor/state'
+import { EditorSourceRuntime } from '../../../../../packages/editor/src/editor/source-repository/editor-source-runtime'
+import { initializeTylinaMonacoServices } from '../../../../../packages/editor/src/editor/source-repository/monaco-workspace-edit-bridge'
+import type { SourceEditorLanguageServiceSession } from '../../../../../packages/editor/src/source-editor/language-service/session'
+import { useImagePasteController } from '../../../../../packages/editor/src/images/use-image-paste-controller'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true

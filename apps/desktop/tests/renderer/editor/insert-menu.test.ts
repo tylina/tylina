@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest'
 import {
   createInsertMenuEdit,
   type InsertMenuEdit
-} from '../../../src/renderer/src/editor/insert-menu'
+} from '../../../../../packages/editor/src/editor/insert-menu'
 
 describe('Insert menu source edits', () => {
   test.each([

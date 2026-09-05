@@ -3,11 +3,11 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 
-import { initializeTylinaMonacoServices } from '../../../../src/renderer/src/editor/source-repository/monaco-workspace-edit-bridge'
+import { initializeTylinaMonacoServices } from '../../../../../../packages/editor/src/editor/source-repository/monaco-workspace-edit-bridge'
 import {
   applyMonacoSourceSelection,
   createMonacoActiveSourceRangeDecorations
-} from '../../../../src/renderer/src/source-editor/monaco/ui'
+} from '../../../../../../packages/editor/src/source-editor/monaco/ui'
 
 afterEach(() => {
   for (const model of monaco.editor.getModels()) {

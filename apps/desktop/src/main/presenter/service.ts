@@ -10,7 +10,7 @@ import {
   type PresenterDeck,
   type PresenterSession,
   type PresenterState
-} from '../../shared/presenter'
+} from '@tylina/editor-host/presenter'
 import { createPresenterAudienceWindow } from '../application/presenter-window'
 
 export interface PresenterService {

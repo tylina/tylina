@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest'
 import {
   advanceSlidesWheelGesture,
   createSlidesWheelGestureState
-} from '../../../src/renderer/src/document/slides-wheel-navigation'
+} from '../../../../../packages/editor/src/document/slides-wheel-navigation'
 
 describe('Slides Mode wheel navigation', () => {
   test('turns one vertical wheel gesture into one page action', () => {

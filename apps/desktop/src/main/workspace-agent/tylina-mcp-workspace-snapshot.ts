@@ -9,7 +9,7 @@ import {
 
 import {
   isCanonicalVirtualWorkspaceRelativePath
-} from '../../shared/virtual-workspace-path'
+} from '@tylina/editor-host/virtual-workspace-path'
 
 const MAX_WORKSPACE_FILES = 20_000
 const MAX_MCP_SOURCE_FILE_LENGTH = 4_096

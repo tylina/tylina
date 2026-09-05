@@ -5,7 +5,7 @@ import {
   filterSymbols,
   normalizeSymbolResource,
   type TypstSymbol
-} from '../../../src/renderer/src/symbols/model'
+} from '../../../../../packages/editor/src/symbols/model'
 
 const symbols: TypstSymbol[] = [
   { id: 'sym.alpha', category: 'greek', value: 'α' },

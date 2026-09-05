@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 
-import { createExternalEditAnimationTiming } from '../../../src/renderer/src/workspace/external-edit-animation-timing'
+import { createExternalEditAnimationTiming } from '../../../../../packages/editor/src/workspace/external-edit-animation-timing'
 
 describe('external edit animation timing', () => {
   test('maps provider-confirmed change volume from three to six seconds', () => {

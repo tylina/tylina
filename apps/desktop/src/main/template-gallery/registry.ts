@@ -18,7 +18,7 @@ import {
 import {
   templateCatalogSourceRank,
   type TemplateCatalogPackage
-} from '../../shared/template-gallery'
+} from '@tylina/editor-host/template-gallery'
 import { loadTypstPreviewTemplateCatalog } from './package-index'
 import {
   isPathContained,

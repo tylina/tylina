@@ -4,7 +4,7 @@ import type {
   PersistedRecentEntry,
   PersistedWorkspaceOpenResult,
   PersistedWorkspaceRecord
-} from '../../shared/workspace-persistence'
+} from '@tylina/editor-host/workspace-persistence'
 import { createTypstSourceSummary } from './normalization'
 import type { RecoverPersistedWorkspace } from './drafts'
 import {

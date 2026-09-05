@@ -3,7 +3,7 @@ import type { IpcMain } from 'electron'
 import {
   APPLICATION_UPDATE_CHANNELS,
   normalizeReleaseVersion
-} from '../../shared/application-update'
+} from '@tylina/editor-host/application-update'
 import type { ApplicationUpdateService } from './service'
 
 export function registerApplicationUpdateIpc(

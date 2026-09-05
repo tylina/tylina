@@ -2,6 +2,8 @@
 node_modules/
 dist/
 out/
+!packages/editor/src/tinymist-assets/out/
+!packages/editor/src/tinymist-assets/out/*.json
 target/
 local/
 build/

@@ -4,12 +4,12 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
-import { ConnectedEditorToolsRuntime } from '../../../src/renderer/src/app/editor-tools-runtime'
-import { LocaleProvider } from '../../../src/renderer/src/app/locale'
+import { ConnectedEditorToolsRuntime } from '../../../../../packages/editor/src/app/editor-tools-runtime'
+import { LocaleProvider } from '../../../../../packages/editor/src/app/locale'
 import {
   createInitialEditorState,
   createSourcePaneState
-} from '../../../src/renderer/src/editor/state'
+} from '../../../../../packages/editor/src/editor/state'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean })
   .IS_REACT_ACT_ENVIRONMENT = true

@@ -5,7 +5,7 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
 import type { DocumentTarget, SourceRange } from '@tylina/document-intelligence'
-import type { TylinaApi } from '../../../src/shared/document-intelligence'
+import type { TylinaApi } from '@tylina/editor-host/document-intelligence'
 import {
   applyDocumentStructureSelectionRange,
   applyRenderedSvgPages,
@@ -13,11 +13,11 @@ import {
   applySelectedSourceRange,
   createInitialEditorState,
   type EditorState
-} from '../../../src/renderer/src/editor/state'
+} from '../../../../../packages/editor/src/editor/state'
 import {
   useDocumentPageInteractions,
   type DocumentPageInteractions
-} from '../../../src/renderer/src/document/page-interactions'
+} from '../../../../../packages/editor/src/document/page-interactions'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true

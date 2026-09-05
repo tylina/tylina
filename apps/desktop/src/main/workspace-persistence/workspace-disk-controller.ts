@@ -6,8 +6,8 @@ import type {
   WorkspaceMainFileRestoreResult,
   WorkspaceSaveRequest,
   WorkspaceTextFileReadRequest
-} from '../../shared/workspace-persistence'
-import { readPersistedDraftWorkspaceId } from '../../shared/virtual-workspace-path'
+} from '@tylina/editor-host/workspace-persistence'
+import { readPersistedDraftWorkspaceId } from '@tylina/editor-host/virtual-workspace-path'
 import { normalizeWorkspaceRecord } from './normalization'
 import {
   createDraftDirectoryPath,

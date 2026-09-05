@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 
-import { MonacoCompositionGate } from '../../../../src/renderer/src/source-editor/monaco/composition-gate'
+import { MonacoCompositionGate } from '../../../../../../packages/editor/src/source-editor/monaco/composition-gate'
 
 describe('MonacoCompositionGate', () => {
   test('keeps one stable identity through preedit and releases it once', () => {

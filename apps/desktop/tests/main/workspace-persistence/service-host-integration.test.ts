@@ -10,7 +10,7 @@ import type {
   PersistedWorkspaceSession,
   WorkspaceFolderChangedEvent,
   WorkspaceSessionSaveRequest
-} from '../../../src/shared/workspace-persistence'
+} from '@tylina/editor-host/workspace-persistence'
 
 const draftId = '20260706-154530'
 const draftRootPath = `/drafts/${draftId}`

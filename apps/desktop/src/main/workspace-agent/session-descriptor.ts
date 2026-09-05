@@ -1,6 +1,6 @@
 import type {
   WorkspaceAgentSessionDescriptor
-} from '../../shared/workspace-agent'
+} from '@tylina/editor-host/workspace-agent'
 import { copyWorkspaceAgentUsage } from './usage'
 
 export function copyWorkspaceAgentSessionDescriptor(

@@ -14,8 +14,10 @@ const themesRootPath = join(
 )
 const previewRootPath = join(
   desktopRootPath,
-  'src',
-  'renderer',
+  '..',
+  '..',
+  'packages',
+  'editor',
   'public',
   'template-previews',
   'slides'

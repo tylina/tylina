@@ -2,7 +2,7 @@
 
 import { afterEach, describe, expect, test } from 'vitest'
 
-import { selectAllInFocusedNativeEditor } from '../../../src/renderer/src/app/select-all'
+import { selectAllInFocusedNativeEditor } from '../../../../../packages/editor/src/app/select-all'
 
 describe('application select all', () => {
   afterEach(() => {

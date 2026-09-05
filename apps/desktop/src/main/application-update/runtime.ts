@@ -3,7 +3,7 @@ import { net, type BrowserWindow, type IpcMain } from 'electron'
 import {
   APPLICATION_UPDATE_CHANNELS,
   APPLICATION_UPDATE_MANIFEST_URL
-} from '../../shared/application-update'
+} from '@tylina/editor-host/application-update'
 import { registerApplicationUpdateIpc } from './ipc'
 import { createApplicationUpdatePreferenceStore } from './preferences'
 import {

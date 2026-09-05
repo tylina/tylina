@@ -5,7 +5,7 @@ import {
   recordWorkspaceAgentPrompt,
   redoWorkspaceAgentPrompt,
   undoWorkspaceAgentPrompt
-} from '../../../src/renderer/src/workspace-agent/composer-history'
+} from '../../../../../packages/editor/src/workspace-agent/composer-history'
 
 describe('workspace Agent composer history', () => {
   test('coalesces one typing burst and preserves redo', () => {

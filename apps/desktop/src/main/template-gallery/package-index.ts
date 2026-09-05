@@ -1,4 +1,4 @@
-import type { TemplateCatalogPackage } from '../../shared/template-gallery'
+import type { TemplateCatalogPackage } from '@tylina/editor-host/template-gallery'
 import { createTemplateCatalog } from './catalog'
 
 export const TYPST_PREVIEW_PACKAGE_INDEX_URL =

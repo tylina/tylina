@@ -1,15 +1,15 @@
 import { describe, expect, test, vi } from 'vitest'
 
-import type { TylinaApi } from '../../../src/shared/document-intelligence'
-import { resolveDocumentPointTarget } from '../../../src/renderer/src/document/document-point-target-resolution'
-import { createSourcePositionForOffset } from '../../../src/renderer/src/editor/source-text'
+import type { TylinaApi } from '@tylina/editor-host/document-intelligence'
+import { resolveDocumentPointTarget } from '../../../../../packages/editor/src/document/document-point-target-resolution'
+import { createSourcePositionForOffset } from '../../../../../packages/editor/src/editor/source-text'
 import {
   applyDocumentPlaceholderAnchorRange,
   applyDocumentPointTargetResolution,
   applyRenderedSvgPages,
   createInitialEditorState,
   type EditorState
-} from '../../../src/renderer/src/editor/state'
+} from '../../../../../packages/editor/src/editor/state'
 
 describe('Document point target compile projections', () => {
   test('does not query new transient source with coordinates from the previous frame', async () => {

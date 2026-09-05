@@ -3,9 +3,9 @@
 import { afterEach, beforeAll, describe, expect, test } from 'vitest'
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 
-import { MonacoWorkspaceSourceRepository } from '../../../src/renderer/src/editor/source-repository/monaco-workspace-source-repository'
-import { initializeTylinaMonacoServices } from '../../../src/renderer/src/editor/source-repository/monaco-workspace-edit-bridge'
-import { createQuiverInsertionSource } from '../../../src/renderer/src/quiver/model'
+import { MonacoWorkspaceSourceRepository } from '../../../../../packages/editor/src/editor/source-repository/monaco-workspace-source-repository'
+import { initializeTylinaMonacoServices } from '../../../../../packages/editor/src/editor/source-repository/monaco-workspace-edit-bridge'
+import { createQuiverInsertionSource } from '../../../../../packages/editor/src/quiver/model'
 
 const repositories: MonacoWorkspaceSourceRepository[] = []
 

@@ -3,10 +3,10 @@ import { describe, expect, test } from 'vitest'
 import {
   areWorkspaceAgentDocumentContextsEquivalent,
   createWorkspaceAgentDocumentContext
-} from '../../../src/renderer/src/workspace-agent/document-context-model'
+} from '../../../../../packages/editor/src/workspace-agent/document-context-model'
 import type {
   WorkspaceSidebarWorkspace
-} from '../../../src/renderer/src/workspace/ui-model'
+} from '../../../../../packages/editor/src/workspace/ui-model'
 
 describe('workspace Agent document context', () => {
   test('merges main and active roles for the same canonical workspace file', () => {

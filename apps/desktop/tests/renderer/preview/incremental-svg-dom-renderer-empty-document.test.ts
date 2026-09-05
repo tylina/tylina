@@ -13,21 +13,21 @@ import {
   type EditorState,
   createEditorCompileWorkspace,
   createInitialLoadingEditorState
-} from '../../../src/renderer/src/editor/state'
+} from '../../../../../packages/editor/src/editor/state'
 import { DocumentSourceCommands } from
-  '../../../src/renderer/src/editor/source-repository/document-source-commands'
+  '../../../../../packages/editor/src/editor/source-repository/document-source-commands'
 import { EditorSourceRuntime } from
-  '../../../src/renderer/src/editor/source-repository/editor-source-runtime'
+  '../../../../../packages/editor/src/editor/source-repository/editor-source-runtime'
 import {
   projectWorkspaceSourceChange
-} from '../../../src/renderer/src/editor/source-repository/editor-state-projection'
+} from '../../../../../packages/editor/src/editor/source-repository/editor-state-projection'
 import { initializeTylinaMonacoServices } from
-  '../../../src/renderer/src/editor/source-repository/monaco-workspace-edit-bridge'
+  '../../../../../packages/editor/src/editor/source-repository/monaco-workspace-edit-bridge'
 import {
   createStringSourceTextSnapshot
-} from '../../../src/renderer/src/editor/source-repository'
+} from '../../../../../packages/editor/src/editor/source-repository'
 import { createIncrementalSvgDomRenderer } from
-  '../../../src/renderer/src/preview/incremental-svg-dom-renderer'
+  '../../../../../packages/editor/src/preview/incremental-svg-dom-renderer'
 import { findRepoRootPath } from '../../repo-root'
 
 const repoRootPath = findRepoRootPath()

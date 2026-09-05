@@ -2,8 +2,8 @@ import { McpServer } from '@modelcontextprotocol/server'
 import { DOCUMENT_NODE_KINDS } from '@tylina/document-intelligence'
 import { z } from 'zod'
 
-import { TYLINA_MCP_EXPORT_FORMATS } from '../../shared/tylina-mcp-control'
-import tylinaMcpTools from '../../shared/tylina-mcp-tools.json'
+import { TYLINA_MCP_EXPORT_FORMATS } from '@tylina/editor-host/tylina-mcp-control'
+import tylinaMcpTools from '../../../../../packages/editor-host/src/tylina-mcp-tools.json'
 import type {
   TylinaMcpRenderOverviewResult,
   TylinaMcpRenderPageResult,

@@ -2,13 +2,13 @@
 
 import { vi } from 'vitest'
 
-import { createEditorClipboardController } from '../../../src/renderer/src/clipboard/controller'
+import { createEditorClipboardController } from '../../../../../packages/editor/src/clipboard/controller'
 import {
   applySelectedSourceRange,
   createInitialEditorState,
   createSourceRangeForSelection
-} from '../../../src/renderer/src/editor/state'
-import type { DocumentSourceCommands } from '../../../src/renderer/src/editor/source-repository/document-source-commands'
+} from '../../../../../packages/editor/src/editor/state'
+import type { DocumentSourceCommands } from '../../../../../packages/editor/src/editor/source-repository/document-source-commands'
 
 type ClipboardProvider = NonNullable<
   Parameters<typeof createEditorClipboardController>[0]['documentIntelligence']

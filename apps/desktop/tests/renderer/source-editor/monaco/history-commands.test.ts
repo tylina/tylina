@@ -3,7 +3,7 @@
 import { describe, expect, test, vi } from 'vitest'
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 
-import { registerSourceEditorHistoryCommands } from '../../../../src/renderer/src/source-editor/monaco/history-commands'
+import { registerSourceEditorHistoryCommands } from '../../../../../../packages/editor/src/source-editor/monaco/history-commands'
 
 describe('Source editor history commands', () => {
   test('routes Source undo and redo shortcuts through the workspace history owner', async () => {

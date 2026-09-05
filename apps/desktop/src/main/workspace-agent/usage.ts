@@ -2,7 +2,7 @@ import type { UsageUpdate } from '@agentclientprotocol/sdk'
 
 import type {
   WorkspaceAgentUsage
-} from '../../shared/workspace-agent'
+} from '@tylina/editor-host/workspace-agent'
 
 export function projectWorkspaceAgentUsage(
   update: UsageUpdate

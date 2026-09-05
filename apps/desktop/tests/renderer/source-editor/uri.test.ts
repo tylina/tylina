@@ -4,7 +4,7 @@ import {
   createMonacoSourceEditorUriKey,
   createSourceEditorFileUri,
   isSameMonacoSourceEditorUri
-} from '../../../src/renderer/src/source-editor/uri'
+} from '../../../../../packages/editor/src/source-editor/uri'
 
 describe('source editor URI helpers', () => {
   test('matches Monaco normalized untitled URIs with source editor document URIs', () => {

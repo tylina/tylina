@@ -7,7 +7,7 @@ import { describe, expect, test } from 'vitest'
 
 import { createRenderedHit, createWorkspaceState } from '@tylina/document-intelligence'
 
-import { DOCUMENT_INTELLIGENCE_CHANNELS } from '../../../src/shared/document-intelligence'
+import { DOCUMENT_INTELLIGENCE_CHANNELS } from '@tylina/editor-host/document-intelligence'
 import {
   createDefaultSidecarProcessOptions,
   createDocumentIntelligenceService,

@@ -3,7 +3,7 @@ import semver from 'semver'
 import type {
   ApplicationUpdateCheckResult,
   ApplicationUpdateRelease
-} from '../../shared/application-update'
+} from '@tylina/editor-host/application-update'
 import type {
   ApplicationUpdatePreferenceStore
 } from './preferences'

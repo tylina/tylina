@@ -4,17 +4,17 @@ import { act, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, expect, test, vi } from 'vitest'
 
-import type { IncrementalSvgFrame } from '../../../src/shared/document-intelligence'
-import { createEditorCompileQueueRequest } from '../../../src/renderer/src/compile/flow'
+import type { IncrementalSvgFrame } from '@tylina/editor-host/document-intelligence'
+import { createEditorCompileQueueRequest } from '../../../../../packages/editor/src/compile/flow'
 import {
   applyDocumentPlaceholderAnchorRange,
   applySelectedSourceRange,
   createInitialEditorState,
   guardDocumentAnchorPageCount,
   type EditorState
-} from '../../../src/renderer/src/editor/state'
+} from '../../../../../packages/editor/src/editor/state'
 import { useDocumentAnchorFrameStability } from
-  '../../../src/renderer/src/document/use-document-anchor-frame-stability'
+  '../../../../../packages/editor/src/document/use-document-anchor-frame-stability'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean })
   .IS_REACT_ACT_ENVIRONMENT = true

@@ -9,7 +9,7 @@ import {
   normalizeDocumentFileNavigationPolicy,
   toggleDocumentFileFocus,
   toggleDocumentFileInvisible
-} from '../../../src/renderer/src/editor/state'
+} from '../../../../../packages/editor/src/editor/state'
 import { createWorkspaceState } from '@tylina/document-intelligence'
 
 const rootPath = '/project'

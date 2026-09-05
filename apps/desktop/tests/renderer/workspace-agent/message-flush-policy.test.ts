@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest'
 
 import {
   resolveWorkspaceAgentMessageFlushInterval
-} from '../../../src/renderer/src/workspace-agent/message-flush-policy'
+} from '../../../../../packages/editor/src/workspace-agent/message-flush-policy'
 
 describe('workspace Agent message flush policy', () => {
   test('keeps a focused composer responsive', () => {

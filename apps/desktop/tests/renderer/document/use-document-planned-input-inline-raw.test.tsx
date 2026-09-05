@@ -8,21 +8,21 @@ import type {
   DocumentTarget
 } from '@tylina/document-intelligence'
 
-import type { TylinaApi } from '../../../src/shared/document-intelligence'
+import type { TylinaApi } from '@tylina/editor-host/document-intelligence'
 import {
   applyDocumentInlineMarkupTargetProjection,
   applySelectedSourceRange,
   createInitialEditorState,
   type EditorState
-} from '../../../src/renderer/src/editor/state'
-import { DocumentSourceCommands } from '../../../src/renderer/src/editor/source-repository/document-source-commands'
-import { EditorSourceRuntime } from '../../../src/renderer/src/editor/source-repository/editor-source-runtime'
-import { projectWorkspaceSourceChange } from '../../../src/renderer/src/editor/source-repository/editor-state-projection'
+} from '../../../../../packages/editor/src/editor/state'
+import { DocumentSourceCommands } from '../../../../../packages/editor/src/editor/source-repository/document-source-commands'
+import { EditorSourceRuntime } from '../../../../../packages/editor/src/editor/source-repository/editor-source-runtime'
+import { projectWorkspaceSourceChange } from '../../../../../packages/editor/src/editor/source-repository/editor-state-projection'
 import {
   useDocumentPlannedInput,
   type DocumentPlannedInputController
-} from '../../../src/renderer/src/document/use-document-planned-input'
-import type { SourceLensDraft } from '../../../src/renderer/src/source-lens/model'
+} from '../../../../../packages/editor/src/document/use-document-planned-input'
+import type { SourceLensDraft } from '../../../../../packages/editor/src/source-lens/model'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean })
   .IS_REACT_ACT_ENVIRONMENT = true

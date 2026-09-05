@@ -6,14 +6,14 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 
 import type {
   SourceToolState
-} from '../../../src/renderer/src/editor-tools/use-source-tool-transaction'
+} from '../../../../../packages/editor/src/editor-tools/use-source-tool-transaction'
 import {
   createDefaultPackagePrefixModel
-} from '../../../src/renderer/src/package-tools/model'
+} from '../../../../../packages/editor/src/package-tools/model'
 import {
   PackagePrefixModal,
   TheoremSetupModal
-} from '../../../src/renderer/src/package-tools/ui'
+} from '../../../../../packages/editor/src/package-tools/ui'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true

@@ -5,7 +5,7 @@ import { describe, expect, test } from 'vitest'
 import {
   applyColorTheme,
   resolveColorTheme
-} from '../../../src/renderer/src/app/color-theme-model'
+} from '../../../../../packages/editor/src/app/color-theme-model'
 
 describe('color theme', () => {
   test('resolves explicit and system preferences', () => {

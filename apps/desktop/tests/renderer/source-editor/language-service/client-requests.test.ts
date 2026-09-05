@@ -5,9 +5,9 @@ import { createWorkspaceState } from '@tylina/document-intelligence'
 import {
   createSourceEditorLanguageServiceClient,
   type SourceEditorLanguageServiceTransport
-} from '../../../../src/renderer/src/source-editor/language-service/client'
-import type { SourceEditorFileSystemChangeParams } from '../../../../src/renderer/src/source-editor/language-service/bridge'
-import { createSourceEditorDocument } from '../../../../src/renderer/src/source-editor/model'
+} from '../../../../../../packages/editor/src/source-editor/language-service/client'
+import type { SourceEditorFileSystemChangeParams } from '../../../../../../packages/editor/src/source-editor/language-service/bridge'
+import { createSourceEditorDocument } from '../../../../../../packages/editor/src/source-editor/model'
 
 describe('source editor language service request routing', () => {
   test('routes Tinymist file system change requests to transport without inventing responses', async () => {

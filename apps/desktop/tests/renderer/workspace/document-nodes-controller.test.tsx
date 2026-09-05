@@ -6,7 +6,7 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest'
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 
-import type { TylinaApi } from '../../../src/shared/document-intelligence'
+import type { TylinaApi } from '@tylina/editor-host/document-intelligence'
 import {
   applySelectedSourceRange,
   applyRenderedSvgPages,
@@ -14,14 +14,14 @@ import {
   createInitialEditorState,
   createSourceRangeForSelection,
   type EditorState
-} from '../../../src/renderer/src/editor/state'
-import { projectWorkspaceSourceChange } from '../../../src/renderer/src/editor/source-repository/editor-state-projection'
-import { EditorSourceRuntime } from '../../../src/renderer/src/editor/source-repository/editor-source-runtime'
-import { initializeTylinaMonacoServices } from '../../../src/renderer/src/editor/source-repository/monaco-workspace-edit-bridge'
+} from '../../../../../packages/editor/src/editor/state'
+import { projectWorkspaceSourceChange } from '../../../../../packages/editor/src/editor/source-repository/editor-state-projection'
+import { EditorSourceRuntime } from '../../../../../packages/editor/src/editor/source-repository/editor-source-runtime'
+import { initializeTylinaMonacoServices } from '../../../../../packages/editor/src/editor/source-repository/monaco-workspace-edit-bridge'
 import {
   type DocumentNodeMoveOutcome,
   useDocumentNodesController
-} from '../../../src/renderer/src/workspace/use-document-nodes-controller'
+} from '../../../../../packages/editor/src/workspace/use-document-nodes-controller'
 import { createDeferred } from '../test-support/deferred'
 import { createTestNodeRange } from '../test-support/source-range'
 

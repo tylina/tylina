@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 
-import { filterBibliographyEntries } from '../../../src/renderer/src/bibliography/model'
+import { filterBibliographyEntries } from '../../../../../packages/editor/src/bibliography/model'
 
 const entries = [{
   key: 'knuth1984',

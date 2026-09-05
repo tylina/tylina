@@ -9,14 +9,14 @@ import type {
   SourceCommandPlan
 } from '@tylina/document-intelligence'
 
-import { useDocumentBlockActions } from '../../../src/renderer/src/document/use-document-block-actions'
-import type { DocumentContextChromeTarget } from '../../../src/renderer/src/document/use-document-context-chrome'
-import { createInitialEditorState, type EditorState } from '../../../src/renderer/src/editor/state'
-import type { DocumentSourceCommands } from '../../../src/renderer/src/editor/source-repository/document-source-commands'
-import type { MonacoWorkspaceSourceRepository } from '../../../src/renderer/src/editor/source-repository/monaco-workspace-source-repository'
-import type { QuickInsertInvocation } from '../../../src/renderer/src/quick-insert/model'
-import type { SourceLensDraft } from '../../../src/renderer/src/source-lens/model'
-import type { PrepareSourceCommandRequest } from '../../../src/shared/document-intelligence'
+import { useDocumentBlockActions } from '../../../../../packages/editor/src/document/use-document-block-actions'
+import type { DocumentContextChromeTarget } from '../../../../../packages/editor/src/document/use-document-context-chrome'
+import { createInitialEditorState, type EditorState } from '../../../../../packages/editor/src/editor/state'
+import type { DocumentSourceCommands } from '../../../../../packages/editor/src/editor/source-repository/document-source-commands'
+import type { MonacoWorkspaceSourceRepository } from '../../../../../packages/editor/src/editor/source-repository/monaco-workspace-source-repository'
+import type { QuickInsertInvocation } from '../../../../../packages/editor/src/quick-insert/model'
+import type { SourceLensDraft } from '../../../../../packages/editor/src/source-lens/model'
+import type { PrepareSourceCommandRequest } from '@tylina/editor-host/document-intelligence'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 

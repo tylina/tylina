@@ -5,7 +5,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import {
   isSourceLensOwnedFocusTarget,
   markSourceLensOwnedPointerInteraction
-} from '../../../src/renderer/src/source-lens/owned-focus'
+} from '../../../../../packages/editor/src/source-lens/owned-focus'
 
 afterEach(() => vi.useRealTimers())
 

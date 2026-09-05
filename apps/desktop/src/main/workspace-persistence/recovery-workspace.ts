@@ -1,4 +1,4 @@
-import type { PersistedWorkspaceRecord } from '../../shared/workspace-persistence'
+import type { PersistedWorkspaceRecord } from '@tylina/editor-host/workspace-persistence'
 
 export function mergeRecoveredWorkspace({
   recovered,

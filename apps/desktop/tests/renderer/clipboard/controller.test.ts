@@ -2,17 +2,17 @@
 
 import { describe, expect, test, vi } from 'vitest'
 
-import { createEditorClipboardController } from '../../../src/renderer/src/clipboard/controller'
+import { createEditorClipboardController } from '../../../../../packages/editor/src/clipboard/controller'
 import {
   applySelectedSourceRange,
   createInitialEditorState,
   createSourceRangeForSelection
-} from '../../../src/renderer/src/editor/state'
-import type { DocumentSourceCommands } from '../../../src/renderer/src/editor/source-repository/document-source-commands'
-import { registerMonacoCommandTarget } from '../../../src/renderer/src/source-editor/monaco/active-editor-command'
-import { TYLINA_TYPST_SOURCE_MIME } from '../../../src/shared/clipboard'
-import { createSelectedTableClipboardRange } from '../../../src/renderer/src/table-editor/selection-clipboard'
-import { createSourceLensLanguageContext } from '../../../src/renderer/src/source-lens/language-context'
+} from '../../../../../packages/editor/src/editor/state'
+import type { DocumentSourceCommands } from '../../../../../packages/editor/src/editor/source-repository/document-source-commands'
+import { registerMonacoCommandTarget } from '../../../../../packages/editor/src/source-editor/monaco/active-editor-command'
+import { TYLINA_TYPST_SOURCE_MIME } from '@tylina/editor-host/clipboard'
+import { createSelectedTableClipboardRange } from '../../../../../packages/editor/src/table-editor/selection-clipboard'
+import { createSourceLensLanguageContext } from '../../../../../packages/editor/src/source-lens/language-context'
 import {
   contentPastePlan,
   createCaretState,

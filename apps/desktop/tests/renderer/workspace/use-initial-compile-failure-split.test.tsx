@@ -4,8 +4,8 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
-import type { CompileStatus } from '../../../src/renderer/src/editor/state'
-import { useInitialCompileFailureSplit } from '../../../src/renderer/src/workspace/use-initial-compile-failure-split'
+import type { CompileStatus } from '../../../../../packages/editor/src/editor/state'
+import { useInitialCompileFailureSplit } from '../../../../../packages/editor/src/workspace/use-initial-compile-failure-split'
 
 describe('initial compile failure split recovery', () => {
   let root: Root | null = null

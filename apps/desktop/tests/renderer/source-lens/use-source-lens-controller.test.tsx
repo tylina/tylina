@@ -16,16 +16,16 @@ import {
   createSelectedWorkspaceSourceText,
   markEditorCompileFailed,
   type EditorState
-} from '../../../src/renderer/src/editor/state'
-import { initializeTylinaMonacoServices } from '../../../src/renderer/src/editor/source-repository/monaco-workspace-edit-bridge'
-import { MonacoWorkspaceSourceRepository } from '../../../src/renderer/src/editor/source-repository/monaco-workspace-source-repository'
-import type { SourceLensDraft } from '../../../src/renderer/src/source-lens/model'
-import { createCodeTriggerSourceLensDraft } from '../../../src/renderer/src/source-lens/model'
+} from '../../../../../packages/editor/src/editor/state'
+import { initializeTylinaMonacoServices } from '../../../../../packages/editor/src/editor/source-repository/monaco-workspace-edit-bridge'
+import { MonacoWorkspaceSourceRepository } from '../../../../../packages/editor/src/editor/source-repository/monaco-workspace-source-repository'
+import type { SourceLensDraft } from '../../../../../packages/editor/src/source-lens/model'
+import { createCodeTriggerSourceLensDraft } from '../../../../../packages/editor/src/source-lens/model'
 import {
   useSourceLensController,
   type SourceLensController,
   type SourceLensExitTargetResolver
-} from '../../../src/renderer/src/source-lens/use-source-lens-controller'
+} from '../../../../../packages/editor/src/source-lens/use-source-lens-controller'
 
 import { createSourceRangeForOffsets } from './model/helpers'
 
@@ -336,7 +336,7 @@ describe('source lens controller finish lifecycle', () => {
     const currentRepository = requireRepository()
     const filePath = currentRepository.getSnapshot().mainFilePath
     const changes:
-      import('../../../src/renderer/src/editor/source-repository').WorkspaceSourceChange[] = []
+      import('../../../../../packages/editor/src/editor/source-repository').WorkspaceSourceChange[] = []
     currentRepository.subscribe((change) => changes.push(change))
 
     await currentRepository.undo(filePath)

@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest'
 import {
   canRenderExportTextPreview,
   createRenderedExportTextDocument
-} from '../../../src/renderer/src/export/text-preview'
+} from '../../../../../packages/editor/src/export/text-preview'
 
 describe('export text preview', () => {
   test('renders Markdown as a sandbox-ready HTML document without enabling raw HTML', () => {

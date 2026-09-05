@@ -12,9 +12,9 @@ import {
   createEditorCompileWorkspace,
   createInitialEditorState,
   type EditorState
-} from '../../../src/renderer/src/editor/state'
-import { readWorkspaceMainSource } from '../../../src/renderer/src/editor/workspace-source'
-import { createDocumentTargetSourceLensDraft } from '../../../src/renderer/src/source-lens/model'
+} from '../../../../../packages/editor/src/editor/state'
+import { readWorkspaceMainSource } from '../../../../../packages/editor/src/editor/workspace-source'
+import { createDocumentTargetSourceLensDraft } from '../../../../../packages/editor/src/source-lens/model'
 
 describe('document target boundary matrix', () => {
   test.each([

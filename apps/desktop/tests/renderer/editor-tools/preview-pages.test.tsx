@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import {
   EditorToolPreviewPages,
   type EditorToolPreviewPage
-} from '../../../src/renderer/src/editor-tools/preview-pages'
+} from '../../../../../packages/editor/src/editor-tools/preview-pages'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean })
   .IS_REACT_ACT_ENVIRONMENT = true

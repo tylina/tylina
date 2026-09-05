@@ -1,11 +1,4 @@
-import React from 'react'
-import ReactDOM from 'react-dom/client'
+import { mountPresenterWindow } from '@tylina/editor/presenter'
 
-import { PresenterAudienceView } from './presenter/audience-view'
-import './presenter/styles.css'
-
-ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
-  <React.StrictMode>
-    <PresenterAudienceView />
-  </React.StrictMode>
-)
+const presenter = mountPresenterWindow(document.getElementById('root') as HTMLElement, window.tylinaPresenter)
+if (import.meta.hot) import.meta.hot.dispose(() => presenter.dispose())

@@ -4,14 +4,14 @@ import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
-import { createInitialEditorState } from '../../../src/renderer/src/editor/state'
-import { useWorkspaceFolderChanges } from '../../../src/renderer/src/workspace/use-workspace-folder-changes'
+import { createInitialEditorState } from '../../../../../packages/editor/src/editor/state'
+import { useWorkspaceFolderChanges } from '../../../../../packages/editor/src/workspace/use-workspace-folder-changes'
 import type {
   PersistedWorkspaceRecord,
   WorkspaceFolderChangedEvent,
   WorkspaceFolderRefreshResult,
   WorkspacePersistenceApi
-} from '../../../src/shared/workspace-persistence'
+} from '@tylina/editor-host/workspace-persistence'
 
 ;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean })
   .IS_REACT_ACT_ENVIRONMENT = true

@@ -6,7 +6,7 @@ import type { IPty } from 'node-pty'
 import { describe, expect, test, vi } from 'vitest'
 
 import { createWorkspaceTerminalService } from '../../../src/main/workspace-terminal/service'
-import { WORKSPACE_TERMINAL_CHANNELS } from '../../../src/shared/workspace-terminal'
+import { WORKSPACE_TERMINAL_CHANNELS } from '@tylina/editor-host/workspace-terminal'
 
 describe('workspace terminal service', () => {
   test('buffers ordered PTY output until the renderer surface attaches', () => {

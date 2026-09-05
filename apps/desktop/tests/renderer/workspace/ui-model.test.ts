@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest'
 
 import { createWorkspaceState } from '@tylina/document-intelligence'
 
-import { createWorkspaceSidebarModel, setWorkspaceMainFile } from '../../../src/renderer/src/workspace/ui-model'
+import { createWorkspaceSidebarModel, setWorkspaceMainFile } from '../../../../../packages/editor/src/workspace/ui-model'
 
 describe('workspace UI model', () => {
   test('keeps unloaded external text files visible and openable in the file tree', () => {

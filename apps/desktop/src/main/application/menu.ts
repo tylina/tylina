@@ -17,25 +17,25 @@ import type {
   ExternalEditAnimationMode,
   MathConversionPreference,
   WhitespaceHintDisplay
-} from '../../shared/editor-settings'
-import type { TemplateGalleryState, TemplateRecentEntry } from '../../shared/template-gallery'
-import { translate, type AppLocale, type LocalePreference } from '../../shared/locale'
+} from '@tylina/editor-host/editor-settings'
+import type { TemplateGalleryState, TemplateRecentEntry } from '@tylina/editor-host/template-gallery'
+import { translate, type AppLocale, type LocalePreference } from '@tylina/editor-host/locale'
 import type {
   FormatCommand,
   InsertMarkupCommand
-} from '../../shared/editor-commands'
+} from '@tylina/editor-host/editor-commands'
 import {
   DISPLAY_MENU_ITEM_IDS,
   type ApplicationMenuDisplayState,
   type ApplicationMenuFileState
-} from '../../shared/application-menu'
-import type { PersistedRecentEntry } from '../../shared/workspace-persistence'
-import type { ClipboardPasteMode } from '../../shared/clipboard'
+} from '@tylina/editor-host/application-menu'
+import type { PersistedRecentEntry } from '@tylina/editor-host/workspace-persistence'
+import type { ClipboardPasteMode } from '@tylina/editor-host/clipboard'
 import {
   HELP_GUIDE_DOCUMENTS,
   HELP_PRODUCT_DOCUMENTS,
   type HelpDocumentId
-} from '../../shared/help-documents'
+} from '@tylina/editor-host/help-documents'
 
 export function createApplicationMenuTemplate({
   appName,

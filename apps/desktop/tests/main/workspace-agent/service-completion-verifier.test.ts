@@ -12,7 +12,7 @@ import {
   createWorkspaceAgentService,
   type CreateWorkspaceAgentRuntime
 } from '../../../src/main/workspace-agent/service'
-import { WORKSPACE_AGENT_CHANNELS } from '../../../src/shared/workspace-agent'
+import { WORKSPACE_AGENT_CHANNELS } from '@tylina/editor-host/workspace-agent'
 
 describe('workspace Agent service completion verification', () => {
   let workspaceRootPath: string

@@ -7,7 +7,7 @@ import {
   createInitialOutlineSidebarViewPreferences,
   persistOutlineSidebarViewPreferences,
   resolveOutlineSidebarView
-} from '../../../src/renderer/src/workspace/outline-view-preference'
+} from '../../../../../packages/editor/src/workspace/outline-view-preference'
 
 describe('Outline sidebar view preferences', () => {
   beforeEach(() => window.localStorage.clear())

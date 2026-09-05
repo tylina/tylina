@@ -16,7 +16,7 @@ import {
   serializeTableCells,
   setTableHeaderRows,
   splitTableCell
-} from '../../../src/renderer/src/table-editor/model'
+} from '../../../../../packages/editor/src/table-editor/model'
 
 describe('Table editor model', () => {
   test('inserts and deletes rows and columns at the selected cell', () => {

@@ -3,7 +3,7 @@ import { describe, expect, test, vi } from 'vitest'
 import {
   createDocumentLinkScrollDestination,
   followDocumentLinkTarget
-} from '../../../src/renderer/src/document/use-document-link-navigation'
+} from '../../../../../packages/editor/src/document/use-document-link-navigation'
 
 describe('Document link navigation', () => {
   test('converts a compiled page position into an exact centered document scroll', () => {

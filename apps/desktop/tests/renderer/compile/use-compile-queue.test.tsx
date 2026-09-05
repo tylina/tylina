@@ -4,11 +4,11 @@ import { act, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
-import type { IncrementalSvgFrame } from '../../../src/shared/document-intelligence'
+import type { IncrementalSvgFrame } from '@tylina/editor-host/document-intelligence'
 import {
   useEditorCompileQueue,
   type EditorCompileQueueController
-} from '../../../src/renderer/src/compile/use-compile-queue'
+} from '../../../../../packages/editor/src/compile/use-compile-queue'
 import {
   applyDocumentPlaceholderAnchorRange,
   applySelectedSourceRange,
@@ -16,11 +16,11 @@ import {
   createInitialLoadingEditorState,
   guardDocumentAnchorPageCount,
   type EditorState
-} from '../../../src/renderer/src/editor/state'
+} from '../../../../../packages/editor/src/editor/state'
 import { useDocumentAnchorFrameStability } from
-  '../../../src/renderer/src/document/use-document-anchor-frame-stability'
+  '../../../../../packages/editor/src/document/use-document-anchor-frame-stability'
 import { IncrementalSvgRenderInterruptedError } from
-  '../../../src/renderer/src/document/preview-pane-types'
+  '../../../../../packages/editor/src/document/preview-pane-types'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true

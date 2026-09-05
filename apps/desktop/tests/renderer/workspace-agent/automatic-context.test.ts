@@ -5,7 +5,7 @@ import {
   dismissWorkspaceAgentAutomaticContext,
   reconcileWorkspaceAgentAutomaticContext,
   resolveWorkspaceAgentAutomaticAttachment
-} from '../../../src/renderer/src/workspace-agent/automatic-context'
+} from '../../../../../packages/editor/src/workspace-agent/automatic-context'
 
 const firstContext = {
   key: 'selection:1:0-4',

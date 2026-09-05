@@ -8,7 +8,7 @@ import {
   shouldOpenDocumentPrefixForBoundaryMove,
   shouldOpenDocumentPrefixForTarget,
   shouldRequestDocumentPreambleExitAfterDown
-} from '../../../src/renderer/src/document/preamble-area/model'
+} from '../../../../../packages/editor/src/document/preamble-area/model'
 
 const range = (start: number, end: number) => ({
   filePath: '/workspace/main.typ',

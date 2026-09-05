@@ -463,7 +463,8 @@ async function selectStructureTarget(options) {
     const before = await readDocumentInteractionFeedback(options.client)
     await dispatchSelectionLadderShortcut(options.client, 'expand')
     const after = await waitForDocumentInteractionFeedback(options.client, {
-      previousSignature: before.signature,
+      // Geometry can settle before the asynchronous selection query completes.
+      previousSelectedRange: before.selectedRange,
       description: `${options.target.id} structure selection expansion`
     })
     if (

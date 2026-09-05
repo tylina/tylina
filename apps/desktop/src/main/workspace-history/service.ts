@@ -7,8 +7,8 @@ import {
   type WorkspaceHistoryEntry,
   type WorkspaceHistoryRecordRequest,
   type WorkspaceHistoryVersion
-} from '../../shared/workspace-history'
-import { createWorkspacePathKey } from '../../shared/workspace-path'
+} from '@tylina/editor-host/workspace-history'
+import { createWorkspacePathKey } from '@tylina/editor-host/workspace-path'
 import {
   compactWorkspaceHistory,
   copyWorkspaceHistoryObjects,

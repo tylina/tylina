@@ -7,7 +7,7 @@ import type {
   PersistedWorkspaceRecord,
   WorkspaceMainFileRestoreResult,
   WorkspaceSaveResult
-} from '../../shared/workspace-persistence'
+} from '@tylina/editor-host/workspace-persistence'
 import { createTypstSourceSummary, isNodeErrorCode } from './normalization'
 import { isUntitledDraftRootPath } from './drafts'
 import { isPathInsideWorkspace } from './path-boundary'

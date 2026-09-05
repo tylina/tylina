@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 import { describe, expect, test } from 'vitest'
 
 const styles = readFileSync(
-  resolve('src/renderer/src/styles/slides-workspace.css'),
+  resolve('../../packages/editor/src/styles/slides-workspace.css'),
   'utf8'
 )
 

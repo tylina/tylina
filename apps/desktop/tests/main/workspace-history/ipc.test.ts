@@ -2,7 +2,7 @@ import { describe, expect, test, vi } from 'vitest'
 
 import { registerWorkspaceHistoryIpc } from '../../../src/main/workspace-history/ipc'
 import type { WorkspaceHistoryService } from '../../../src/main/workspace-history/service'
-import { WORKSPACE_HISTORY_CHANNELS } from '../../../src/shared/workspace-history'
+import { WORKSPACE_HISTORY_CHANNELS } from '@tylina/editor-host/workspace-history'
 
 describe('workspace history IPC', () => {
   test('routes record, list, and read through the validated service boundary', async () => {

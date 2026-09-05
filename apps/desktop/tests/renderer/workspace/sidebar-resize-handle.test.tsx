@@ -4,8 +4,8 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
-import { WorkspaceSidebarResizeHandle } from '../../../src/renderer/src/workspace/sidebar-resize-handle'
-import { WORKSPACE_SIDEBAR_WIDTH_STORAGE_KEY } from '../../../src/renderer/src/workspace/sidebar-layout'
+import { WorkspaceSidebarResizeHandle } from '../../../../../packages/editor/src/workspace/sidebar-resize-handle'
+import { WORKSPACE_SIDEBAR_WIDTH_STORAGE_KEY } from '../../../../../packages/editor/src/workspace/sidebar-layout'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true

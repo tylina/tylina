@@ -14,7 +14,7 @@ vi.mock('@myriaddreamin/typst-ts-renderer', () => ({
 }))
 
 import { createIncrementalSvgDomRenderer } from
-  '../../../src/renderer/src/preview/incremental-svg-dom-renderer'
+  '../../../../../packages/editor/src/preview/incremental-svg-dom-renderer'
 
 function createTwoPageSvg(): string {
   const pageSizes = [

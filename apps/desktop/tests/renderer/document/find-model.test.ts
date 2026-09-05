@@ -4,7 +4,7 @@ import { createWorkspaceState } from '@tylina/document-intelligence'
 import {
   findWorkspaceTextMatches,
   moveDocumentFindIndex
-} from '../../../src/renderer/src/document/find/model'
+} from '../../../../../packages/editor/src/document/find/model'
 
 describe('Document find model', () => {
   test('finds Chinese and case-insensitive text in the allowed canonical files', () => {

@@ -4,10 +4,10 @@ import {
   appendWorkspaceAgentPromptAttachment,
   filterWorkspaceAgentAttachmentCandidates,
   resolveWorkspaceAgentAttachmentDrop
-} from '../../../src/renderer/src/workspace-agent/attachments'
+} from '../../../../../packages/editor/src/workspace-agent/attachments'
 import {
   createWorkspaceInternalDragData
-} from '../../../src/renderer/src/workspace/file-tree-model'
+} from '../../../../../packages/editor/src/workspace/file-tree-model'
 
 describe('workspace agent attachments', () => {
   test('resolves a current-workspace file drag to a relative attachment', () => {

@@ -9,7 +9,7 @@ import {
   createWorkspaceSidebarWidthFromPointer,
   parseStoredWorkspaceSidebarWidth,
   serializeWorkspaceSidebarWidth
-} from '../../../src/renderer/src/workspace/sidebar-layout'
+} from '../../../../../packages/editor/src/workspace/sidebar-layout'
 
 describe('workspace sidebar layout', () => {
   test('maps the pointer to an exact clamped sidebar width', () => {

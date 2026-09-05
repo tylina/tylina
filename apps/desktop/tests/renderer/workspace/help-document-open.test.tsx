@@ -4,9 +4,9 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
-import type { HelpDocumentsApi } from '../../../src/shared/help-documents'
-import type { PersistedWorkspaceOpenResult } from '../../../src/shared/workspace-persistence'
-import { useHelpDocumentOpen } from '../../../src/renderer/src/workspace/use-help-document-open'
+import type { HelpDocumentsApi } from '@tylina/editor-host/help-documents'
+import type { PersistedWorkspaceOpenResult } from '@tylina/editor-host/workspace-persistence'
+import { useHelpDocumentOpen } from '../../../../../packages/editor/src/workspace/use-help-document-open'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean })
   .IS_REACT_ACT_ENVIRONMENT = true

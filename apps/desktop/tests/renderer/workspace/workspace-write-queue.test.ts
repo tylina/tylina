@@ -1,7 +1,7 @@
 import { describe, expect, test, vi } from 'vitest'
 
 import { createWorkspaceWriteQueue } from
-  '../../../src/renderer/src/workspace/workspace-write-queue'
+  '../../../../../packages/editor/src/workspace/workspace-write-queue'
 
 describe('workspace write queue', () => {
   test('waits for writes appended while an earlier write is still running', async () => {

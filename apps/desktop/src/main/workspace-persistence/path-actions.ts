@@ -1,11 +1,11 @@
 import { resolve } from 'node:path'
 
-import type { WorkspacePathActionRequest } from '../../shared/workspace-persistence'
+import type { WorkspacePathActionRequest } from '@tylina/editor-host/workspace-persistence'
 import {
   createVirtualWorkspaceRelativePath,
   isVirtualWorkspaceRootPath,
   readPersistedDraftWorkspaceId
-} from '../../shared/virtual-workspace-path'
+} from '@tylina/editor-host/virtual-workspace-path'
 import { createDraftDirectoryPath, createDraftStoragePath } from './drafts'
 import { isPathInsideWorkspace } from './path-boundary'
 

@@ -5,8 +5,8 @@ import {
   normalizeWorkspaceAgentPath,
   type WorkspaceAgentEvent,
   type WorkspaceAgentStoredSession
-} from '../../shared/workspace-agent'
-import { createWorkspacePathKey } from '../../shared/workspace-path'
+} from '@tylina/editor-host/workspace-agent'
+import { createWorkspacePathKey } from '@tylina/editor-host/workspace-path'
 
 const MAX_SESSION_LIST_ENTRIES = 200
 const MAX_SESSION_TITLE_LENGTH = 500

@@ -3,13 +3,13 @@ import { describe, expect, test, vi } from 'vitest'
 import type {
   PersistedWorkspaceRecord,
   WorkspacePersistenceApi
-} from '../../../src/shared/workspace-persistence'
+} from '@tylina/editor-host/workspace-persistence'
 import { createWorkspaceState } from '@tylina/document-intelligence'
 import {
   createInitialEditorState,
   createInitialEditorStateFromWorkspace
-} from '../../../src/renderer/src/editor/state'
-import { openWorkspaceSourceFile } from '../../../src/renderer/src/workspace/workspace-source-file-opening'
+} from '../../../../../packages/editor/src/editor/state'
+import { openWorkspaceSourceFile } from '../../../../../packages/editor/src/workspace/workspace-source-file-opening'
 
 describe('workspace source file opening', () => {
   test('materializes an unloaded browsing file before handing it to main-file selection', async () => {

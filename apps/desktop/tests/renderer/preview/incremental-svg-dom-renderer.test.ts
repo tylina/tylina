@@ -12,7 +12,7 @@ import {
   createIncrementalSvgDomRenderer,
   createIncrementalSvgRenderWindowForViewport,
   restorePatchedTypstSvgPageOrder
-} from '../../../src/renderer/src/preview/incremental-svg-dom-renderer'
+} from '../../../../../packages/editor/src/preview/incremental-svg-dom-renderer'
 import { findRepoRootPath } from '../../repo-root'
 
 const repoRootPath = findRepoRootPath()

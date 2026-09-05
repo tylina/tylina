@@ -5,7 +5,7 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { createWorkspaceState } from '@tylina/document-intelligence'
 
-import type { TylinaApi } from '../../../src/shared/document-intelligence'
+import type { TylinaApi } from '@tylina/editor-host/document-intelligence'
 import {
   applyRenderedSvgPages,
   applySelectedSourceRange,
@@ -14,8 +14,8 @@ import {
   toggleDocumentFileFocus,
   toggleDocumentFileInvisible,
   type EditorState
-} from '../../../src/renderer/src/editor/state'
-import type { DocumentPageInteractions } from '../../../src/renderer/src/document/page-interactions'
+} from '../../../../../packages/editor/src/editor/state'
+import type { DocumentPageInteractions } from '../../../../../packages/editor/src/document/page-interactions'
 import { PageInteractionHarness } from './page-interaction-test-harness'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =

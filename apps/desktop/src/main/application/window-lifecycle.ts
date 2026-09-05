@@ -1,7 +1,7 @@
 import type { App, BrowserWindow, IpcMain } from 'electron'
 import { extname, resolve } from 'node:path'
 
-import { APPLICATION_LIFECYCLE_CHANNELS } from '../../shared/application-lifecycle'
+import { APPLICATION_LIFECYCLE_CHANNELS } from '@tylina/editor-host/application-lifecycle'
 
 export function collectTypstPathsFromArgv(argv: string[], workingDirectory: string): string[] {
   return argv.flatMap((value) => {

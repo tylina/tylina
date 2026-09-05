@@ -1,0 +1,21 @@
+{
+  "name": "@tylina/editor-host",
+  "version": "0.3.1",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./*.json": "./src/*.json",
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@tylina/document-intelligence": "workspace:*",
+    "vscode-uri": "3.1.0"
+  },
+  "devDependencies": {
+    "typescript": "^6.0.3"
+  }
+}

@@ -5,16 +5,16 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import {
   executeSourceCommand,
   executeSourceCommandAtRange
-} from '../../../src/renderer/src/editor/source-command'
+} from '../../../../../packages/editor/src/editor/source-command'
 import {
   applySelectedSourceRange,
   createInitialEditorState,
   createSourceRangeForSelection,
   type EditorState
-} from '../../../src/renderer/src/editor/state'
-import { DocumentSourceCommands } from '../../../src/renderer/src/editor/source-repository/document-source-commands'
-import { EditorSourceRuntime } from '../../../src/renderer/src/editor/source-repository/editor-source-runtime'
-import { registerMonacoCommandTarget } from '../../../src/renderer/src/source-editor/monaco/active-editor-command'
+} from '../../../../../packages/editor/src/editor/state'
+import { DocumentSourceCommands } from '../../../../../packages/editor/src/editor/source-repository/document-source-commands'
+import { EditorSourceRuntime } from '../../../../../packages/editor/src/editor/source-repository/editor-source-runtime'
+import { registerMonacoCommandTarget } from '../../../../../packages/editor/src/source-editor/monaco/active-editor-command'
 
 const runtimes: EditorSourceRuntime[] = []
 

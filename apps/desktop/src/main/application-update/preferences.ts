@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 
-import { normalizeReleaseVersion } from '../../shared/application-update'
+import { normalizeReleaseVersion } from '@tylina/editor-host/application-update'
 import { writeAtomicTextFile } from '../workspace-persistence/atomic-file'
 
 export interface ApplicationUpdatePreferences {

@@ -30,7 +30,7 @@ import {
   type WorkspacePathActionRequest,
   type WorkspacePersistenceApi,
   type WorkspaceRenameEntryRequest
-} from '../../shared/workspace-persistence'
+} from '@tylina/editor-host/workspace-persistence'
 import {
   createTypstSourceSummary,
   isNodeErrorCode,

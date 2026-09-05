@@ -8,13 +8,13 @@ import type {
   PersistedRecentEntry,
   PersistedWorkspaceRecord,
   WorkspacePersistenceApi
-} from '../../../src/shared/workspace-persistence'
+} from '@tylina/editor-host/workspace-persistence'
 import {
   useWorkspaceDurability,
   type WorkspaceDurabilityController
-} from '../../../src/renderer/src/workspace/use-workspace-durability'
+} from '../../../../../packages/editor/src/workspace/use-workspace-durability'
 import { createWorkspaceWriteQueue } from
-  '../../../src/renderer/src/workspace/workspace-write-queue'
+  '../../../../../packages/editor/src/workspace/workspace-write-queue'
 
 ;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean })
   .IS_REACT_ACT_ENVIRONMENT = true

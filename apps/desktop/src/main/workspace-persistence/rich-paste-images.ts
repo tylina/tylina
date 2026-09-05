@@ -3,7 +3,7 @@ import type {
   WorkspaceRichPasteImagesImportRequest,
   WorkspaceRichPasteImagesImportResult,
   WorkspaceRichPasteImageSkipReason
-} from '../../shared/workspace-persistence'
+} from '@tylina/editor-host/workspace-persistence'
 import { writePastedWorkspaceImage } from './pasted-image'
 import {
   RichPasteImageFetchError,

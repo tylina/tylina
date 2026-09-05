@@ -5,16 +5,16 @@ import { createWorkspaceState } from '@tylina/document-intelligence'
 import type {
   SourceEditorLanguageServiceApi,
   SourceEditorLanguageServiceServerNotification
-} from '../../../../src/shared/source-editor-language-service'
-import { createSourceEditorLanguageServiceWorkspace } from '../../../../src/renderer/src/source-editor/language-service/bridge'
-import { createSourceEditorLanguageServiceClient } from '../../../../src/renderer/src/source-editor/language-service/client'
+} from '@tylina/editor-host/source-editor-language-service'
+import { createSourceEditorLanguageServiceWorkspace } from '../../../../../../packages/editor/src/source-editor/language-service/bridge'
+import { createSourceEditorLanguageServiceClient } from '../../../../../../packages/editor/src/source-editor/language-service/client'
 import {
   createSourceEditorLanguageServiceInitializeParams,
   connectSourceEditorLanguageServiceDiagnostics,
   createSourceEditorLanguageServiceIpcTransport,
   initializeSourceEditorLanguageService
-} from '../../../../src/renderer/src/source-editor/language-service/ipc-transport'
-import { createSourceEditorDocument } from '../../../../src/renderer/src/source-editor/model'
+} from '../../../../../../packages/editor/src/source-editor/language-service/ipc-transport'
+import { createSourceEditorDocument } from '../../../../../../packages/editor/src/source-editor/model'
 
 describe('source editor language service IPC transport', () => {
   test('lets the renderer client send document lifecycle and request traffic through preload API', async () => {

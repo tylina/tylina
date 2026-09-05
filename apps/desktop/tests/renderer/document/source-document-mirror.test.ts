@@ -3,12 +3,12 @@ import { describe, expect, test, vi } from 'vitest'
 import {
   applyRenderedSvgPages,
   createInitialEditorState
-} from '../../../src/renderer/src/editor/state'
+} from '../../../../../packages/editor/src/editor/state'
 import {
   canResolveSourceDocumentMirror,
   createSourceDocumentMirrorRequest,
   resolveSourceDocumentMirrorFeedback
-} from '../../../src/renderer/src/document/use-rendered-source-feedback'
+} from '../../../../../packages/editor/src/document/use-rendered-source-feedback'
 
 describe('Source to Document rendered feedback mirror', () => {
   test('maps a Source caret to a real rendered text caret without accepting element fallbacks', async () => {

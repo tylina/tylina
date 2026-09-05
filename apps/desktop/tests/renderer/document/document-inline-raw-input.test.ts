@@ -10,7 +10,7 @@ import {
   inlineRawMarkupForDocumentTarget,
   resolveDocumentInlineRawInputTarget,
   resolveDocumentInlineRawSelectionTarget
-} from '../../../src/renderer/src/document/document-inline-raw-input'
+} from '../../../../../packages/editor/src/document/document-inline-raw-input'
 import {
   applyDocumentInlineMarkupTargetProjection,
   applyRenderedSvgPages,
@@ -18,7 +18,7 @@ import {
   applySelectedSourceRange,
   createInitialEditorState,
   type EditorState
-} from '../../../src/renderer/src/editor/state'
+} from '../../../../../packages/editor/src/editor/state'
 
 describe('Document inline raw input', () => {
   test('keeps ordinary raw characters literal instead of Typst-escaping them', () => {

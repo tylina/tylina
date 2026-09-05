@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import {
   measureDocumentFeedbackQuery
-} from '../../../src/renderer/src/document/document-feedback-performance'
+} from '../../../../../packages/editor/src/document/document-feedback-performance'
 
 describe('document feedback performance measurement', () => {
   it('does not observe or delay the normal path when profiling is disabled', async () => {

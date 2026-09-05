@@ -2,13 +2,13 @@ import { describe, expect, test } from 'vitest'
 
 import { createWorkspaceState } from '@tylina/document-intelligence'
 
-import { createSourceEditorDocument } from '../../../src/renderer/src/source-editor/model'
-import { createSourceLensLanguageContext } from '../../../src/renderer/src/source-lens/language-context'
+import { createSourceEditorDocument } from '../../../../../packages/editor/src/source-editor/model'
+import { createSourceLensLanguageContext } from '../../../../../packages/editor/src/source-lens/language-context'
 import {
   localizeSourceLensDefinitionResponse,
   localizeSourceLensDocumentSymbolsResponse,
   localizeSourceLensReferenceLocationsResponse
-} from '../../../src/renderer/src/source-lens/language-navigation'
+} from '../../../../../packages/editor/src/source-lens/language-navigation'
 
 describe('source lens language navigation context', () => {
   test('localizes definition targets into the lens model only', () => {

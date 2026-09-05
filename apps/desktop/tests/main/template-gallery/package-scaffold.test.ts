@@ -15,7 +15,7 @@ import {
   createTinymistTemplatePackageResolver,
   normalizePortableRelativePath
 } from '../../../src/main/template-gallery/package-scaffold'
-import type { TemplateCatalogPackage } from '../../../src/shared/template-gallery'
+import type { TemplateCatalogPackage } from '@tylina/editor-host/template-gallery'
 
 const templatePackage: TemplateCatalogPackage = {
   source: 'typst-universe',

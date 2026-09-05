@@ -4,10 +4,10 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
-import { PreviewPane } from '../../../src/renderer/src/document/preview-pane'
-import type { DocumentLinkEditorTarget } from '../../../src/renderer/src/document/use-document-link-editor'
-import type { DocumentContextChromeTarget } from '../../../src/renderer/src/document/use-document-context-chrome'
-import type { EditorState } from '../../../src/renderer/src/editor/state'
+import { PreviewPane } from '../../../../../packages/editor/src/document/preview-pane'
+import type { DocumentLinkEditorTarget } from '../../../../../packages/editor/src/document/use-document-link-editor'
+import type { DocumentContextChromeTarget } from '../../../../../packages/editor/src/document/use-document-context-chrome'
+import type { EditorState } from '../../../../../packages/editor/src/editor/state'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true

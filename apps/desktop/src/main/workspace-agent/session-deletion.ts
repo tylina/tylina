@@ -1,4 +1,4 @@
-import { normalizeWorkspaceAgentId } from '../../shared/workspace-agent'
+import { normalizeWorkspaceAgentId } from '@tylina/editor-host/workspace-agent'
 
 export async function deleteListedWorkspaceAgentSession({
   sourceSessionId,

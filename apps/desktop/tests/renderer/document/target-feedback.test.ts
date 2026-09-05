@@ -24,8 +24,8 @@ import {
   markEditorCompiling,
   createSourceRangeForSelection,
   type EditorState
-} from '../../../src/renderer/src/editor/state'
-import { readWorkspaceMainSource } from '../../../src/renderer/src/editor/workspace-source'
+} from '../../../../../packages/editor/src/editor/state'
+import { readWorkspaceMainSource } from '../../../../../packages/editor/src/editor/workspace-source'
 
 describe('document target feedback', () => {
   test('keeps the existing caret feedback when ArrowUp cannot leave the first line', () => {

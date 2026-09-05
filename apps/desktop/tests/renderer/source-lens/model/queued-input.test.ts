@@ -3,7 +3,7 @@ import { expect, test } from 'vitest'
 import {
   insertQueuedSourceLensDraftText,
   type SourceLensDraft
-} from '../../../../src/renderer/src/source-lens/model'
+} from '../../../../../../packages/editor/src/source-lens/model'
 
 test('seeds queued trigger input as undoable Lens-local history', () => {
   const draft: SourceLensDraft = {

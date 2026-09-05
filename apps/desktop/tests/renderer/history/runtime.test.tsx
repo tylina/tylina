@@ -8,14 +8,14 @@ import {
   type DocumentNode
 } from '@tylina/document-intelligence'
 
-import type { TylinaApi } from '../../../src/shared/document-intelligence'
+import type { TylinaApi } from '@tylina/editor-host/document-intelligence'
 import type {
   WorkspaceHistoryApi,
   WorkspaceHistoryEntry,
   WorkspaceHistoryVersion
-} from '../../../src/shared/workspace-history'
-import { EditorSourceRuntime } from '../../../src/renderer/src/editor/source-repository/editor-source-runtime'
-import { WorkspaceHistoryRuntime } from '../../../src/renderer/src/history/runtime'
+} from '@tylina/editor-host/workspace-history'
+import { EditorSourceRuntime } from '../../../../../packages/editor/src/editor/source-repository/editor-source-runtime'
+import { WorkspaceHistoryRuntime } from '../../../../../packages/editor/src/history/runtime'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true

@@ -10,22 +10,22 @@ import type {
   SourceCommandPlan
 } from '@tylina/document-intelligence'
 
-import type { TylinaApi } from '../../../src/shared/document-intelligence'
+import type { TylinaApi } from '@tylina/editor-host/document-intelligence'
 import {
   applySelectedSourceRange,
   createInitialEditorState,
   createSourceRangeForSelection,
   type EditorState
-} from '../../../src/renderer/src/editor/state'
-import { EditorSourceRuntime } from '../../../src/renderer/src/editor/source-repository/editor-source-runtime'
-import { initializeTylinaMonacoServices } from '../../../src/renderer/src/editor/source-repository/monaco-workspace-edit-bridge'
+} from '../../../../../packages/editor/src/editor/state'
+import { EditorSourceRuntime } from '../../../../../packages/editor/src/editor/source-repository/editor-source-runtime'
+import { initializeTylinaMonacoServices } from '../../../../../packages/editor/src/editor/source-repository/monaco-workspace-edit-bridge'
 import {
   useDocumentReuseController
-} from '../../../src/renderer/src/quick-insert/use-document-reuse-controller'
+} from '../../../../../packages/editor/src/quick-insert/use-document-reuse-controller'
 import {
   registerMonacoCommandTarget,
   type MonacoCommandTargetHandle
-} from '../../../src/renderer/src/source-editor/monaco/active-editor-command'
+} from '../../../../../packages/editor/src/source-editor/monaco/active-editor-command'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true

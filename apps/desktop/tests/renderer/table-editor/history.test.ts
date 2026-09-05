@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest'
 import {
   createTableEditorHistory,
   reduceTableEditorHistory
-} from '../../../src/renderer/src/table-editor/history'
+} from '../../../../../packages/editor/src/table-editor/history'
 import type { TableEditorModel } from '@tylina/document-intelligence'
 
 describe('Table editor draft history', () => {

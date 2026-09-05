@@ -7,7 +7,7 @@ import {
   createSplitSourceRatioFromPointer,
   parseStoredSplitSourceRatio,
   serializeSplitSourceRatio
-} from '../../../src/renderer/src/split/layout'
+} from '../../../../../packages/editor/src/split/layout'
 
 describe('split layout model', () => {
   test('derives a source pane ratio from the pointer position inside the split surface', () => {

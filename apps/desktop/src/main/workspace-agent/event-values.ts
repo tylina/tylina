@@ -3,7 +3,7 @@ import type { AuthMethod } from '@agentclientprotocol/sdk'
 import {
   normalizeWorkspaceAgentId,
   type WorkspaceAgentSessionDescriptor
-} from '../../shared/workspace-agent'
+} from '@tylina/editor-host/workspace-agent'
 
 const MAX_EVENT_TEXT_LENGTH = 64 * 1024
 const MAX_EVENT_TITLE_LENGTH = 500

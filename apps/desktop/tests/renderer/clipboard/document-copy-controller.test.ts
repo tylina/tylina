@@ -2,15 +2,15 @@
 
 import { describe, expect, test, vi } from 'vitest'
 
-import { createEditorClipboardController } from '../../../src/renderer/src/clipboard/controller'
-import type { DocumentCopySession } from '../../../src/renderer/src/clipboard/document-copy-model'
+import { createEditorClipboardController } from '../../../../../packages/editor/src/clipboard/controller'
+import type { DocumentCopySession } from '../../../../../packages/editor/src/clipboard/document-copy-model'
 import {
   applySelectedSourceRange,
   createInitialEditorState,
   createSourceRangeForSelection
-} from '../../../src/renderer/src/editor/state'
-import type { DocumentSourceCommands } from '../../../src/renderer/src/editor/source-repository/document-source-commands'
-import { TYLINA_TYPST_SOURCE_MIME } from '../../../src/shared/clipboard'
+} from '../../../../../packages/editor/src/editor/state'
+import type { DocumentSourceCommands } from '../../../../../packages/editor/src/editor/source-repository/document-source-commands'
+import { TYLINA_TYPST_SOURCE_MIME } from '@tylina/editor-host/clipboard'
 import { createClipboardEvent, pasteProvider } from './controller-test-utils'
 
 const mainFilePath = '/untitled/main.typ'

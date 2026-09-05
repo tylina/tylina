@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest'
 import {
   clipboardPayloadForContentImportSource,
   createClipboardContentImportSources
-} from '../../../src/renderer/src/content-import/source-model'
+} from '../../../../../packages/editor/src/content-import/source-model'
 
 describe('content import source tabs', () => {
   test('keeps raw clipboard MIME representations separate and prefers semantic HTML', () => {

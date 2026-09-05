@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest'
 import {
   prioritizeRenderedPositionsForPoint,
   prioritizeRenderedSelectionBoxesForPoint
-} from '../../../src/renderer/src/document/use-rendered-source-feedback'
+} from '../../../../../packages/editor/src/document/use-rendered-source-feedback'
 
 const selectedRange = {
   filePath: '/project/main.typ',

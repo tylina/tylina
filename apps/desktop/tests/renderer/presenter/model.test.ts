@@ -6,7 +6,7 @@ import {
   hasPresenterPages,
   mapPresenterKeyboardShortcut,
   presenterPageNumberToOrdinal
-} from '../../../src/renderer/src/presenter/model'
+} from '../../../../../packages/editor/src/presenter/model'
 
 describe('presenter navigation model', () => {
   test.each([

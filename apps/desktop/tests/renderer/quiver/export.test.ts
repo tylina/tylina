@@ -4,7 +4,7 @@ import { resolve } from 'node:path'
 import { describe, expect, test, vi } from 'vitest'
 
 const exportModuleUrl = pathToFileURL(
-  resolve(process.cwd(), 'src/renderer/public/quiver/tylina-export.mjs')
+  resolve(process.cwd(), '../../packages/editor/public/quiver/tylina-export.mjs')
 ).href
 
 describe('Tylina Quiver Fletcher export', () => {
