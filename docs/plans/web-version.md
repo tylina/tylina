@@ -145,8 +145,16 @@ remain server-owned, and the editor uses portable workspace identities.
   exact Undo, explicit retry, cancellation during continued input, credential replacement,
   interrupted response recovery without replay, and narrow/dark keyboard focus.
   Real cross-origin HTTP fixtures verify the product flow; they do not prove live model inference.
-  Complete browser template tooling, removed-connection history access, usage and Harness binding
-  before accepting full Agent parity.
+  Complete usage and Harness binding before accepting full Agent parity.
+- [x] Connect Agent template discovery, exact-version inspection and complete materialization
+  to the same browser Gallery catalog and resolver. Share paths, UTF-8 evidence and conflict
+  placement with Electron. Verify real bundled Slides and Universe archives, multi-turn use,
+  preservation of existing files, identical-file checks, main switching, WASM compilation,
+  cancellation, and reload. Keep package documentation outside the copied template directory.
+- [x] Keep a recoverable, credential-free identity for removed model connections. Verify key
+  removal, cross-tab invalidation, settings focus, restoring the original conversation after
+  reload, and continuing with the configured available model when its old model was retired.
+  Restore history without replaying inference or completed tool actions.
 - [x] Package separate, self-contained deepseek-harness native and WASM bundles.
   Verify actual tarball installation, authenticated Harness loading, real compilation and formatting,
   saved Source edits, hide/reopen, refresh recovery and native process disposal.

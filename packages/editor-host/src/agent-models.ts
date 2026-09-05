@@ -8,8 +8,10 @@ export interface AgentModelConnection {
   thinking: 'default' | 'enabled' | 'disabled'
   keyStorage: 'tab' | 'browser'
   hasKey: boolean
+  /** Removed connections retain their identity so their conversations can be recovered. */
+  archived: boolean
 }
-export interface AgentModelConnectionInput extends Omit<AgentModelConnection, 'id' | 'hasKey'> {
+export interface AgentModelConnectionInput extends Omit<AgentModelConnection, 'id' | 'hasKey' | 'archived'> {
   id: string | null
   /** Omit to retain an existing key at the exact same API base URL. */
   apiKey?: string

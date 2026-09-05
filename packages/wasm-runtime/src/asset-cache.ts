@@ -7,6 +7,7 @@ export interface AssetRequest {
   sha256?: string
   networkFirst?: boolean
   signal?: AbortSignal
+  redirect?: RequestRedirect
   validate?(bytes: Uint8Array<ArrayBuffer>): void
 }
 
@@ -36,6 +37,7 @@ export async function loadAsset(request: AssetRequest): Promise<Uint8Array<Array
   let bytes: Uint8Array<ArrayBuffer>
   try {
     const response = await fetch(request.url, {
+      redirect: request.redirect,
       cache: request.networkFirst ? 'no-cache' : 'default',
       // Authenticated app assets keep their session; external registries receive no cookies.
       credentials: 'same-origin', signal: request.signal

@@ -23,10 +23,8 @@ import {
 } from '@tylina/templates/node/directory-scaffold'
 import type { ResolveTemplatePackage } from './package-scaffold'
 
-const MAX_MATERIALIZED_TEMPLATE_FILES = 2_048
-const MAX_MATERIALIZED_TEMPLATE_FILE_BYTES = 64 * 1_024 * 1_024
-const MAX_MATERIALIZED_TEMPLATE_TOTAL_BYTES = 256 * 1_024 * 1_024
-const MAX_RELOCATION_ATTEMPTS = 100
+import { chooseTemplateMaterializationPlan, TemplateMaterializationConflict, MAX_MATERIALIZED_TEMPLATE_FILES,
+  MAX_MATERIALIZED_TEMPLATE_FILE_BYTES, MAX_MATERIALIZED_TEMPLATE_TOTAL_BYTES } from '@tylina/templates/materialization'
 
 export interface TemplateWorkspaceMaterializer {
   materialize(request: TemplateMaterializationRequest): Promise<TemplateMaterializationResult>
@@ -71,34 +69,10 @@ export function createTemplateWorkspaceMaterializer({
         const files = await loadBoundedTemplateFiles(templateRootPath)
         requireEntrypoint(files, resolved.entryPath)
 
-        const requestedDestination = request.destination === undefined
-          ? null
-          : normalizeDestination(request.destination)
-        const rootPlan = await planMaterialization({
-          workspaceRootPath,
-          destination: requestedDestination ?? '.',
-          files
+        const { plan, relocated, avoidedConflicts } = await chooseTemplateMaterializationPlan({
+          template, destination: request.destination,
+          planAt: (destination) => planMaterialization({ workspaceRootPath, destination, files })
         })
-        let plan = rootPlan
-        let relocated = false
-        let avoidedConflicts: string[] = []
-
-        if (rootPlan.conflicts.length > 0) {
-          if (requestedDestination !== null) {
-            return unavailable(
-              request.spec,
-              'Template conflicts with existing different workspace files.',
-              rootPlan.conflicts
-            )
-          }
-          avoidedConflicts = rootPlan.conflicts
-          plan = await findRelocationPlan({
-            workspaceRootPath,
-            template,
-            files
-          })
-          relocated = true
-        }
 
         await applyMaterializationPlan(plan)
         const destination = plan.destination
@@ -118,7 +92,7 @@ export function createTemplateWorkspaceMaterializer({
           avoidedConflicts
         }
       } catch (error) {
-        return unavailable(request.spec, formatError(error))
+        return unavailable(request.spec, formatError(error), error instanceof TemplateMaterializationConflict ? error.conflicts : undefined)
       }
     }
   }
@@ -184,10 +158,6 @@ function requireEntrypoint(files: TemplateFile[], entryPath: string): void {
   }
 }
 
-function normalizeDestination(value: string): string {
-  return normalizePortableRelativePath(value, 'Template destination', { allowRoot: true })
-}
-
 async function planMaterialization({
   workspaceRootPath,
   destination,
@@ -219,49 +189,6 @@ async function planMaterialization({
       .map((file) => file.workspaceRelativePath)
       .sort((left, right) => left.localeCompare(right, 'en'))
   }
-}
-
-async function findRelocationPlan({
-  workspaceRootPath,
-  template,
-  files
-}: {
-  workspaceRootPath: string
-  template: TemplateCatalogPackage
-  files: TemplateFile[]
-}): Promise<MaterializationPlan> {
-  const parent = template.source === 'tylina-slides' ? 'themes' : 'templates'
-  const baseName = relocationBaseName(template)
-  for (let attempt = 1; attempt <= MAX_RELOCATION_ATTEMPTS; attempt += 1) {
-    const directory = attempt === 1 ? baseName : `${baseName}-${attempt}`
-    const destination = normalizeDestination(posix.join(parent, directory))
-    const plan = await planMaterialization({ workspaceRootPath, destination, files })
-    if (plan.conflicts.length === 0) return plan
-  }
-  throw new Error('Unable to find a conflict-free template destination')
-}
-
-function relocationBaseName(template: TemplateCatalogPackage): string {
-  if (template.source === 'typst-universe') {
-    return requirePortableDirectoryName(template.name, 'Template package name')
-  }
-  const templatePath = normalizePortableRelativePath(
-    template.template.path,
-    'Template path',
-    { allowRoot: true }
-  )
-  return requirePortableDirectoryName(
-    templatePath === '.' ? template.name : posix.basename(templatePath),
-    'Template directory name'
-  )
-}
-
-function requirePortableDirectoryName(value: string, label: string): string {
-  const normalized = normalizePortableRelativePath(value, label)
-  if (normalized !== value || normalized.includes(posix.sep)) {
-    throw new Error(`${label} must be one portable path segment: ${value}`)
-  }
-  return normalized
 }
 
 async function requireSafeTargetAncestors({

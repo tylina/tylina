@@ -5,6 +5,7 @@ import type { ReadTylinaMcpSkillResource } from '@tylina/agent-tools/skills'
 import type { BrowserWorkspaceStore } from '../workspace/store'
 import type { createBrowserLifecycle } from '../lifecycle'
 import { createEvent } from '../events'
+import type { BrowserAgentTemplates } from './templates'
 
 export interface BrowserAgentOptions {
   storageName: string
@@ -12,6 +13,7 @@ export interface BrowserAgentOptions {
   lifecycle: ReturnType<typeof createBrowserLifecycle>
   intelligence: TylinaMcpIntelligence
   readSkillResource: ReadTylinaMcpSkillResource
+  templates: BrowserAgentTemplates
   showSettings(): void
   workspaceLabel(rootPath: string): string
 }

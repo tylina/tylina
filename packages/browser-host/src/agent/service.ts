@@ -14,6 +14,7 @@ import { createAgentWorkspace } from './workspace'
 import { createBrowserAgentPrompt } from './prompt'
 import { registerAgentFileTools } from './files'
 import { createAgentExport } from './export'
+import { createAgentTemplateTools } from './templates'
 import { createModelHttp, ModelHttpError } from './http'
 import { runAgentTurn } from './turn'
 import type { BrowserAgentOptions } from './index'
@@ -70,7 +71,10 @@ export function createBrowserAgentService(options: BrowserAgentOptions & {
   const connect = async (data: StoredAgentSession): Promise<Session> => {
     const connection = accounts.connection(data.connectionId)
     const models = await http.models(connection, AbortSignal.any([lifetime.signal, connection.signal]))
-    if (!models.includes(data.model)) throw new Error('The saved model is not available from this API. Update the connection in Settings.')
+    if (!models.includes(data.model)) {
+      if (!models.includes(connection.model)) throw new Error('The saved model is not available from this API. Choose an available model for this connection in Settings.')
+      data.model = connection.model
+    }
     lifetime.signal.throwIfAborted()
     const descriptor: WorkspaceAgentSessionDescriptor = {
       id: crypto.randomUUID(), agentSessionId: data.id, agentId: data.connectionId, title: data.title,
@@ -115,6 +119,7 @@ export function createBrowserAgentService(options: BrowserAgentOptions & {
         intelligence: options.intelligence, sha256, readSkillResource: options.readSkillResource,
         loadSnapshot: (request) => createMemoryMcpWorkspaceSnapshot(files.snapshot(), request),
         appControl: {
+          ...createAgentTemplateTools(options.templates, files, signal, () => { modified = true }),
           async getCurrentMainFile() {
             const current = files.snapshot()
             return { kind: 'get-current-main-file', mainFile: current.mainFilePath ? createWorkspacePathRelative({ rootPath, path: current.mainFilePath }) : null }
@@ -218,7 +223,12 @@ export function createBrowserAgentService(options: BrowserAgentOptions & {
       const data = await storage.read(agentSessionId)
       if (!data || data.rootPath !== source.data.rootPath || data.connectionId !== source.data.connectionId) throw new Error('The conversation is not available in this workspace')
       if (repairInterruptedSession(data)) await storage.save(data)
+      const previousModel = data.model
       const session = await connect(data)
+      if (data.model !== previousModel) {
+        try { await save(session) }
+        catch (error) { sessions.delete(session.descriptor.id); throw error }
+      }
       session.descriptor.restoration = { mode: 'loaded', truncated: false }
       const replayEvents = data.journal.map((entry) => journalEvent(entry, session.descriptor.id, ++session.sequence))
       replayEvents.push({ type: 'session-state', sessionId: session.descriptor.id, sequence: ++session.sequence,

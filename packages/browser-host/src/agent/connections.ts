@@ -5,7 +5,7 @@ import { createModelHttp, normalizeModelBaseUrl } from './http'
 
 const metadata = z.object({ id: z.uuid(), name: z.string().trim().min(1).max(80), baseUrl: z.string().max(2048),
   model: z.string().trim().min(1).max(256), images: z.boolean(), thinking: z.enum(['default', 'enabled', 'disabled']),
-  keyStorage: z.enum(['tab', 'browser']) })
+  keyStorage: z.enum(['tab', 'browser']), archived: z.boolean().default(false) })
 type Metadata = z.infer<typeof metadata>
 function validateKey(value: string): string {
   const key = value.trim()
@@ -25,7 +25,7 @@ export function createAgentConnections(storageName: string, http = createModelHt
     if (json === null) return []
     if (json.length > 128 * 1024) throw new Error('The model connection settings exceed their size limit')
     try {
-      const entries = z.array(metadata).max(32).parse(JSON.parse(json))
+      const entries = z.array(metadata).max(128).parse(JSON.parse(json))
       if (new Set(entries.map((entry) => entry.id)).size !== entries.length) throw new Error('Repeated connection')
       return entries.map((entry) => ({ ...entry, baseUrl: normalizeModelBaseUrl(entry.baseUrl) }))
     } catch { throw new Error('The saved model connection settings are invalid') }
@@ -36,7 +36,7 @@ export function createAgentConnections(storageName: string, http = createModelHt
     return entry
   }
   const storage = (entry: Metadata) => entry.keyStorage === 'tab' ? sessionStorage : localStorage
-  const keyFor = (entry: Metadata) => storage(entry).getItem(secretPrefix + entry.id)
+  const keyFor = (entry: Metadata) => entry.archived ? null : storage(entry).getItem(secretPrefix + entry.id)
   const summary = (entry: Metadata): AgentModelConnection => ({ ...entry, hasKey: Boolean(keyFor(entry)) })
   const invalidate = (id?: string) => {
     if (id) { scopes.get(id)?.abort(); scopes.delete(id) }
@@ -56,6 +56,15 @@ export function createAgentConnections(storageName: string, http = createModelHt
     return { baseUrl, apiKey: validateKey(keyFor(entry) ?? '') }
   }
   const onStorage = (event: StorageEvent) => {
+    // Another tab cannot directly clear this tab's sessionStorage. Use the event's
+    // exact snapshot, including when a later event has already restored the connection.
+    if (event.key === configKey && event.newValue) {
+      try {
+        for (const entry of z.array(metadata).max(128).parse(JSON.parse(event.newValue))) {
+          if (entry.archived) sessionStorage.removeItem(secretPrefix + entry.id)
+        }
+      } catch { /* Invalid metadata is reported by read(); no credential is exposed. */ }
+    }
     if (event.key === null || event.key === configKey || event.key.startsWith(secretPrefix)) invalidate()
   }
   window.addEventListener('storage', onStorage)
@@ -64,10 +73,11 @@ export function createAgentConnections(storageName: string, http = createModelHt
     async save(input: AgentModelConnectionInput) {
       const entries = read(), id = input.id ?? crypto.randomUUID()
       const previous = input.id ? requireEntry(input.id) : null
-      const parsed = metadata.safeParse({ ...input, id, baseUrl: normalizeModelBaseUrl(input.baseUrl) })
+      const parsed = metadata.safeParse({ ...input, id, archived: false, baseUrl: normalizeModelBaseUrl(input.baseUrl) })
       if (!parsed.success) throw new Error('Enter a name, API base URL, model and key storage preference')
       const entry = parsed.data
-      if (!previous && entries.length >= 32) throw new Error('Remove a model connection before adding another')
+      if ((!previous || previous.archived) && entries.filter((entry) => !entry.archived).length >= 32) throw new Error('Remove a model connection before adding another')
+      if (!previous && entries.length >= 128) throw new Error('Restore an existing connection instead of creating another')
       const connection = secretFor({ id: input.id ?? undefined, baseUrl: entry.baseUrl, apiKey: input.apiKey })
       // Never silently claim a key was remembered if browser storage refused the write.
       const destination = storage(entry), key = secretPrefix + id, oldSecret = destination.getItem(key)
@@ -87,7 +97,8 @@ export function createAgentConnections(storageName: string, http = createModelHt
       const entries = read()
       try {
         sessionStorage.removeItem(secretPrefix + id); localStorage.removeItem(secretPrefix + id)
-        localStorage.setItem(configKey, JSON.stringify(entries.filter((entry) => entry.id !== id)))
+        requireEntry(id)
+        localStorage.setItem(configKey, JSON.stringify(entries.map((entry) => entry.id === id ? { ...entry, archived: true } : entry)))
       } finally { invalidate(id) }
     },
     async models(input, signal) {
@@ -98,7 +109,9 @@ export function createAgentConnections(storageName: string, http = createModelHt
   }
   return { api,
     connection(id: string) {
-      const entry = requireEntry(id), connection = secretFor({ id, baseUrl: entry.baseUrl })
+      const entry = requireEntry(id)
+      if (entry.archived) throw new Error('This model connection was removed. Restore it in Settings to continue.')
+      const connection = secretFor({ id, baseUrl: entry.baseUrl })
       return { ...summary(entry), ...connection, signal: scopeFor(id) }
     },
     dispose() { disposed = true; lifetime.abort(); scopes.forEach((scope) => scope.abort()); scopes.clear(); changed.clear(); window.removeEventListener('storage', onStorage) }

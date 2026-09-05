@@ -13,6 +13,8 @@ import {
   relative,
   sep
 } from 'node:path'
+import { normalizePortableRelativePath } from '@tylina/templates/paths'
+export { normalizePortableRelativePath } from '@tylina/templates/paths'
 
 export interface TemplateFile {
   sourcePath: string
@@ -51,26 +53,6 @@ export async function copyTemplateDirectory({
   assertTemplateEntrypoint(files, normalizedEntryPath)
   await copyTemplateFiles({ files, targetDirPath })
   return normalizedEntryPath
-}
-
-export function normalizePortableRelativePath(
-  value: string,
-  label: string,
-  { allowRoot = false }: { allowRoot?: boolean } = {}
-): string {
-  if (!value || value.includes('\\') || posix.isAbsolute(value)) {
-    throw new Error(`${label} must be a portable relative path: ${value}`)
-  }
-
-  const normalized = posix.normalize(value)
-  if (normalized === '.') {
-    if (allowRoot) return normalized
-    throw new Error(`${label} must name a file: ${value}`)
-  }
-  if (normalized === '..' || normalized.startsWith('../')) {
-    throw new Error(`${label} is outside the template directory: ${value}`)
-  }
-  return normalized
 }
 
 export function isPathContained(rootPath: string, candidatePath: string): boolean {

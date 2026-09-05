@@ -2,6 +2,7 @@ import type { TemplateCatalogPackage } from '@tylina/editor-host/template-galler
 import {
   TYPST_PREVIEW_PACKAGE_INDEX_URL
 } from '@tylina/templates/catalog'
+import type { TemplateCatalogSnapshot } from '@tylina/templates/catalog'
 import type {
   TemplateMaterializationRequest,
   TemplateMaterializationResult
@@ -39,7 +40,7 @@ const MAX_MCP_TEMPLATE_DISCIPLINE_LENGTH = 128
 const MAX_MCP_TEMPLATE_PATH_LENGTH = 1_024
 const MAX_MCP_TEMPLATE_THUMBNAIL_URL_LENGTH = 2_048
 
-export type LoadTemplateCatalog = () => Promise<TemplateCatalogPackage[]>
+export type LoadTemplateCatalog = () => Promise<TemplateCatalogPackage[] | TemplateCatalogSnapshot>
 
 export interface TylinaMcpTemplateListRequest {
   query?: string
@@ -82,6 +83,7 @@ export interface TylinaMcpTemplateList {
   returnedCount: number
   nextOffset?: number
   templates: TylinaMcpTemplateSummary[]
+  unavailableSources?: TemplateCatalogPackage['source'][]
 }
 
 export interface TylinaMcpTemplateListFailure {
@@ -153,9 +155,9 @@ export async function listTylinaMcpTemplates({
   request: TylinaMcpTemplateListRequest
 }): Promise<TylinaMcpTemplateListResult> {
   requireTemplateListRequest(request)
-  let catalog: TemplateCatalogPackage[]
+  let snapshot: TemplateCatalogPackage[] | TemplateCatalogSnapshot
   try {
-    catalog = await loadCatalog()
+    snapshot = await loadCatalog()
   } catch (error) {
     return {
       available: false,
@@ -165,6 +167,8 @@ export async function listTylinaMcpTemplates({
     }
   }
 
+  const catalog = Array.isArray(snapshot) ? snapshot : snapshot.templates
+  const unavailableSources = Array.isArray(snapshot) ? [] : snapshot.unavailableSources
   const query = normalizeFilter(request.query)
   const category = normalizeFilter(request.category)
   const discipline = normalizeFilter(request.discipline)
@@ -193,7 +197,8 @@ export async function listTylinaMcpTemplates({
     limit: request.limit,
     returnedCount: templates.length,
     ...(nextOffset < matched.length ? { nextOffset } : {}),
-    templates
+    templates,
+    ...(unavailableSources.length ? { unavailableSources } : {})
   }
 }
 

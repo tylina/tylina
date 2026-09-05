@@ -3,8 +3,18 @@
   "version": "0.3.1",
   "private": true,
   "type": "module",
-  "exports": { "./*": "./src/*.ts" },
-  "scripts": { "typecheck": "tsc --noEmit" },
-  "dependencies": { "@tylina/editor-host": "workspace:*" },
-  "devDependencies": { "@types/node": "^26.1.0", "typescript": "^6.0.3" }
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@tylina/editor-host": "workspace:*",
+    "vscode-uri": "3.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.1.0",
+    "typescript": "^6.0.3"
+  }
 }

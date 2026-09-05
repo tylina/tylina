@@ -1,16 +1,16 @@
 import { loadAsset } from '@tylina/wasm-runtime/assets'
-import { createTemplateCatalog, normalizeTemplateCatalogPackage } from '@tylina/templates/catalog'
+import { createTemplateCatalog, normalizeTemplateCatalogPackage, type TemplateCatalogSnapshot } from '@tylina/templates/catalog'
 import type { BundledTemplateAsset } from '@tylina/templates/assets'
 import type { TemplateCatalogPackage } from '@tylina/editor-host/template-gallery'
 
 export function createBrowserTemplateCatalog(baseUrl: URL, signal?: AbortSignal) {
   let bundled: Promise<BundledTemplateAsset[]> | undefined
-  let catalog: { expires: number; pending: Promise<TemplateCatalogPackage[]> } | undefined
+  let catalog: { expires: number; pending: Promise<TemplateCatalogSnapshot> } | undefined
   const loadBundled = () => bundled ??= loadAsset({ url: new URL('web-templates/catalog.json', baseUrl).href,
     maxBytes: 4 * 1024 * 1024, networkFirst: true, signal,
     validate: (bytes) => { parseBundled(bytes) }
   }).then(parseBundled).catch((error) => { bundled = undefined; throw error })
-  const loadCatalog = () => {
+  const loadSnapshot = () => {
     if (catalog && catalog.expires > Date.now()) return catalog.pending
     const pending = Promise.allSettled([
       loadBundled(),
@@ -19,13 +19,23 @@ export function createBrowserTemplateCatalog(baseUrl: URL, signal?: AbortSignal)
       }).then((bytes) => createTemplateCatalog(parseIndex(bytes)))
     ]).then(([bundled, universe]) => {
       if (bundled.status === 'rejected' && universe.status === 'rejected') throw bundled.reason
-      return [...(bundled.status === 'fulfilled' ? bundled.value.map((item) => item.template) : []),
-        ...(universe.status === 'fulfilled' ? universe.value : [])]
+      return { templates: [...(bundled.status === 'fulfilled' ? bundled.value.map((item) => item.template) : []),
+        ...(universe.status === 'fulfilled' ? universe.value : [])],
+      unavailableSources: [...(bundled.status === 'rejected' ? ['tylina-slides', 'tylina-scenarios'] as const : []),
+        ...(universe.status === 'rejected' ? ['typst-universe'] as const : [])] }
     }).catch((error) => { catalog = undefined; throw error })
     catalog = { pending, expires: Date.now() + 5 * 60_000 }
     return pending
   }
-  return { loadBundled, loadCatalog, async resolve(template: TemplateCatalogPackage) {
+  const loadCatalog = async () => (await loadSnapshot()).templates
+  const resolveSpec = async (spec: string) => {
+    const asset = (await loadBundled().catch(() => [])).find((item) => item.template.spec === spec)
+    if (asset) return { template: asset.template, asset }
+    const template = (await loadCatalog()).find((item) => item.spec === spec)
+    if (!template) throw new Error('This exact template is unavailable in the current catalog')
+    return { template, asset: null }
+  }
+  return { loadBundled, loadCatalog, loadSnapshot, resolveSpec, async resolve(template: TemplateCatalogPackage) {
     // Resolve by exact spec from our catalog, never trust caller-provided download paths.
     if (template.source !== 'typst-universe') {
       const asset = (await loadBundled()).find((item) => item.template.spec === template.spec)

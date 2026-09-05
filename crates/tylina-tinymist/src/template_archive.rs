@@ -9,6 +9,8 @@ use crate::{SourceMappingError, package_archive::unpack_package_archive};
 pub struct TemplateArchive {
     pub entrypoint: String,
     pub files: Vec<TemplateArchiveFile>,
+    pub manifest: TemplateArchiveFile,
+    pub documentation: Option<TemplateArchiveFile>,
 }
 
 #[derive(Serialize)]
@@ -30,6 +32,10 @@ pub fn prepare_template_archive(
         .iter()
         .find(|(path, _)| path == "typst.toml")
         .ok_or_else(|| SourceMappingError::new("template package has no manifest"))?;
+    let manifest_file = TemplateArchiveFile {
+        path: manifest.0.clone(),
+        bytes: manifest.1.clone(),
+    };
     let text = std::str::from_utf8(&manifest.1)
         .map_err(|err| SourceMappingError::new(format!("template manifest is not UTF-8: {err}")))?;
     let manifest: PackageManifest = toml::from_str(text)
@@ -42,6 +48,20 @@ pub fn prepare_template_archive(
         .ok_or_else(|| SourceMappingError::new("package does not contain a template"))?;
     let directory = relative_path(&template.path, true)?;
     let entrypoint = relative_path(&template.entrypoint, false)?;
+    // Documentation is read-only package evidence, separate from the files copied
+    // into a user's workspace. Prefer the template's own instructions.
+    let documentation = [directory.as_path(), Path::new("")]
+        .into_iter()
+        .flat_map(|root| {
+            ["README.md", "README.typ", "README", "theme.md"]
+                .into_iter()
+                .map(move |name| root.join(name))
+        })
+        .find_map(|candidate| files.iter().find(|(path, _)| Path::new(path) == candidate))
+        .map(|(path, bytes)| TemplateArchiveFile {
+            path: path.clone(),
+            bytes: bytes.clone(),
+        });
     let mut selected = Vec::new();
     for (path, bytes) in files {
         let path = Path::new(&path);
@@ -63,6 +83,8 @@ pub fn prepare_template_archive(
     Ok(TemplateArchive {
         entrypoint,
         files: selected,
+        manifest: manifest_file,
+        documentation,
     })
 }
 

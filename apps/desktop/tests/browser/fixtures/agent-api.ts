@@ -1,9 +1,13 @@
 import { createServer, type ServerResponse } from 'node:http'
 
 /** Actual cross-origin HTTP and SSE; model answers are deterministic test fixtures. */
-export async function startAgentApi() {
+export async function startAgentApi(script?: (round: number, body: any) => {
+  text?: string
+  tool?: { name: string; arguments: string }
+}) {
   const requests: { mode: string; headers: Record<string, unknown>; body: any }[] = []
   const rounds = new Map<string, number>()
+  let modelIds = ['fixture-model']
   let preflights = 0, cancelled = false, stallNext = false, failNext: number | null = null
   const send = (response: ServerResponse, delta: object, finish: string) => {
     const value = { choices: [{ index: 0, delta, finish_reason: finish }], usage: { prompt_tokens: 20, completion_tokens: 8, total_tokens: 28 } }
@@ -15,7 +19,7 @@ export async function startAgentApi() {
     response.setHeader('Access-Control-Allow-Headers', 'authorization,content-type')
     response.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS')
     if (request.method === 'OPTIONS') { preflights++; response.end(); return }
-    if (request.url?.endsWith('/models')) { response.setHeader('Content-Type', 'application/json'); response.end(JSON.stringify({ data: [{ id: 'fixture-model' }] })); return }
+    if (request.url?.endsWith('/models')) { response.setHeader('Content-Type', 'application/json'); response.end(JSON.stringify({ data: modelIds.map((id) => ({ id })) })); return }
     const chunks: Buffer[] = []
     for await (const chunk of request) chunks.push(chunk)
     const mode = new URL(request.url!, 'http://localhost').pathname.split('/')[1]
@@ -24,6 +28,12 @@ export async function startAgentApi() {
     response.setHeader('Content-Type', 'text/event-stream'); response.flushHeaders()
     if (mode === 'stalled' || stallNext) { stallNext = false; response.write(': pending\n\n'); response.on('close', () => { cancelled = true }); return }
     const round = rounds.get(mode) ?? 0; rounds.set(mode, round + 1)
+    if (script) {
+      const result = script(round, requests.at(-1)!.body)
+      send(response, result.tool ? { tool_calls: [{ index: 0, id: `call-${round}`, type: 'function', function: result.tool }] }
+        : { content: result.text ?? 'Completed.' }, result.tool ? 'tool_calls' : 'stop')
+      return
+    }
     if (mode === 'workspace') {
       const body = requests.at(-1)!.body
       const read = round === 1 ? JSON.parse(body.messages.findLast((message: { role: string }) => message.role === 'tool').content) : null
@@ -50,6 +60,7 @@ export async function startAgentApi() {
   const address = server.address()
   if (!address || typeof address === 'string') throw new Error('The Agent test API did not start')
   return { baseUrl: `http://127.0.0.1:${address.port}/`, requests, preflights: () => preflights, cancelled: () => cancelled,
+    setModels(models: string[]) { modelIds = models },
     stallNext() { stallNext = true; cancelled = false },
     failNext(status: number) { failNext = status },
     async close() { server.closeAllConnections(); await new Promise<void>((resolve) => server.close(() => resolve())) } }

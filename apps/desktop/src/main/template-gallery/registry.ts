@@ -35,17 +35,9 @@ export type { ResolvedTemplatePackage } from './package-scaffold'
 
 export const DEFAULT_TEMPLATE_CATALOG_TTL_MS = 5 * 60 * 1_000
 
-const MAX_TEMPLATE_SPEC_LENGTH = 512
-const MAX_INSPECTION_TEXT_BYTES = 64 * 1_024
-const MAX_INSPECTION_IMAGE_BYTES = 2 * 1_024 * 1_024
-const MAX_INSPECTION_FILES = 256
-const MAX_INSPECTION_DEPTH = 16
-const DOCUMENTATION_FILE_NAMES = [
-  'README.md',
-  'README.typ',
-  'README',
-  'theme.md'
-] as const
+import { MAX_INSPECTION_TEXT_BYTES, MAX_INSPECTION_IMAGE_BYTES, MAX_INSPECTION_FILES,
+  MAX_INSPECTION_DEPTH, DOCUMENTATION_FILE_NAMES, requireInspectionRequest,
+  templateInspectionText } from '@tylina/templates/inspection-content'
 
 export interface TemplateRegistry {
   loadCatalog(): Promise<TemplateCatalogPackage[]>
@@ -174,20 +166,6 @@ async function loadMergedCatalog({
 
 function sourceRank(template: TemplateCatalogPackage): number {
   return templateCatalogSourceRank(template.source)
-}
-
-function requireInspectionRequest(request: TemplateInspectionRequest): void {
-  if (
-    !request.spec ||
-    request.spec.length > MAX_TEMPLATE_SPEC_LENGTH ||
-    !Array.isArray(request.include) ||
-    request.include.length < 1 ||
-    request.include.length > TEMPLATE_INSPECTION_SECTIONS.length ||
-    new Set(request.include).size !== request.include.length ||
-    request.include.some((section) => !TEMPLATE_INSPECTION_SECTIONS.includes(section))
-  ) {
-    throw new Error('Invalid template inspection request')
-  }
 }
 
 async function validateResolvedTemplate(
@@ -326,14 +304,8 @@ async function readRequiredText({
   const canonicalPath = await requireOwnedRegularFile(rootPath, path)
   const metadata = await lstat(canonicalPath)
   const prefixBytes = await readFilePrefix(canonicalPath, MAX_INSPECTION_TEXT_BYTES)
-  return {
-    path: displayPath,
-    mediaType,
-    bytes: metadata.size,
-    sha256: await hashFile(canonicalPath),
-    content: decodeUtf8Prefix(prefixBytes),
-    truncated: metadata.size > prefixBytes.length
-  }
+  return templateInspectionText({ path: displayPath, mediaType, bytes: metadata.size,
+    sha256: await hashFile(canonicalPath), prefix: prefixBytes })
 }
 
 async function readTemplateThumbnail({
@@ -509,18 +481,6 @@ async function readFilePrefix(path: string, maximumBytes: number): Promise<Buffe
   } finally {
     await file.close()
   }
-}
-
-function decodeUtf8Prefix(bytes: Buffer): string {
-  let end = bytes.length
-  while (end > Math.max(0, bytes.length - 4)) {
-    try {
-      return new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, end))
-    } catch {
-      end -= 1
-    }
-  }
-  throw new Error('Template inspection text is not valid UTF-8')
 }
 
 function hashFile(path: string): Promise<string> {

@@ -13,6 +13,11 @@ import {
   isRecord
 } from '@tylina/templates/value-normalization'
 
+export interface TemplateCatalogSnapshot {
+  templates: TemplateCatalogPackage[]
+  unavailableSources: TemplateCatalogSource[]
+}
+
 interface RawTemplateIndexEntry {
   namespace?: unknown
   name?: unknown

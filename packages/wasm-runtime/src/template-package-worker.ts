@@ -14,7 +14,8 @@ worker.onmessage = async ({ data }: MessageEvent<{ spec: string; namespace: stri
     let result: PreparedTemplatePackage | undefined
     await loadAsset({ url, maxBytes: 64 * 1024 * 1024,
       validate: (bytes) => { result = prepare_template_archive(data.spec, bytes) as PreparedTemplatePackage } })
-    worker.postMessage({ result }, result!.files.map((file) => file.bytes.buffer))
+    const transfers = [...result!.files, result!.manifest, ...(result!.documentation ? [result!.documentation] : [])]
+    worker.postMessage({ result }, transfers.map((file) => file.bytes.buffer))
   } catch (error) {
     worker.postMessage({ error: error instanceof Error ? error.message : String(error) })
   } finally { runtime?.dispose() }

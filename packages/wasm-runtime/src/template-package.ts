@@ -1,6 +1,8 @@
 export interface PreparedTemplatePackage {
   entrypoint: string
   files: { path: string; bytes: Uint8Array<ArrayBuffer> }[]
+  manifest: { path: string; bytes: Uint8Array<ArrayBuffer> }
+  documentation: { path: string; bytes: Uint8Array<ArrayBuffer> } | null
 }
 
 /** The temporary worker releases its compiler memory as soon as the archive is prepared. */

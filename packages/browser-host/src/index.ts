@@ -61,9 +61,6 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
     finally { signal.removeEventListener('abort', abort) }
   })
   const settings = createBrowserSettings()
-  const agent = createBrowserAgent({ storageName, store, lifecycle, intelligence: sourceCommands,
-    readSkillResource: skills.read, showSettings: () => { void settings.api.showSettings('agent') },
-    workspaceLabel: (rootPath) => menus.getState().fileState.recentEntries.find((entry) => entry.rootPath === rootPath)?.label ?? 'Tylina' })
   const tools = createBrowserTools()
   const presenter = createBrowserPresenter()
   const surface = options.workspaceSurface ?? createBrowserWorkspaceSurface()
@@ -73,6 +70,9 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
   })
   const exports = createBrowserExports(surface)
   const templates = createBrowserTemplates({ store, surface, lifecycle, canCreateWorkspace: options.workspaceNavigation !== false })
+  const agent = createBrowserAgent({ storageName, store, lifecycle, templates, intelligence: sourceCommands,
+    readSkillResource: skills.read, showSettings: () => { void settings.api.showSettings('agent') },
+    workspaceLabel: (rootPath) => menus.getState().fileState.recentEntries.find((entry) => entry.rootPath === rootPath)?.label ?? 'Tylina' })
   const history = createBrowserHistory(options.database ? createMemoryHistoryStorage() : createHistoryStorage(`${storageName}-history`))
   history.api.storage = options.database ? 'session' : 'browser'
   const persistence = createBrowserWorkspacePersistence(store, surface, (files) => validateFontFiles(sourceCommands, files))

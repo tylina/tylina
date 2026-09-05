@@ -1,22 +1,64 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import { startAgentApi } from './fixtures/agent-api'
+import { configureAgent } from './fixtures/agent-product-ui'
 import { savedMain, savedWorkspace, webMenuAction } from './helpers'
 
-async function configureAgent(page: Page, baseUrl: string) {
-  await page.getByRole('button', { name: 'Settings', exact: true }).click()
-  const settings = page.getByRole('dialog', { name: 'Settings', exact: true })
-  await settings.locator('[data-settings-category="agent"]').click()
-  await settings.getByRole('button', { name: 'Add connection', exact: true }).click()
-  await settings.getByLabel('Connection name', { exact: true }).fill('Browser model')
-  await settings.getByLabel('API base URL', { exact: true }).fill(baseUrl)
-  await settings.getByLabel('API key', { exact: true }).fill('test-user-key')
-  await settings.getByRole('button', { name: 'Load models', exact: true }).click()
-  await expect(settings.getByRole('combobox', { name: 'Model', exact: true })).toHaveValue('fixture-model')
-  await settings.getByRole('button', { name: 'Save connection', exact: true }).click()
-  await expect(settings.getByLabel('API key', { exact: true })).not.toBeVisible()
-  await settings.getByRole('radio', { name: 'Default connection: Browser model', exact: true }).check()
-  return settings
-}
+test('removed model connections can recover their original conversations after reload', async ({ page }) => {
+  test.setTimeout(90_000)
+  const api = await startAgentApi()
+  try {
+    await page.addInitScript(() => localStorage.setItem('tylina.locale', 'en'))
+    await page.goto('/')
+    await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
+    const settings = await configureAgent(page, `${api.baseUrl}archive-connection/`)
+    await settings.locator('.appSettingsClose').click()
+    await webMenuAction(page, 'Tools', 'Agent')
+    const prompt = page.getByLabel('Ask the Agent to work in this document…', { exact: true })
+    await prompt.fill('Verify this document for later.')
+    await page.getByRole('button', { name: 'Send', exact: true }).click()
+    await expect(page.getByText('The document compiles.', { exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Stop', exact: true })).not.toBeVisible()
+    const connections = () => page.evaluate(() => JSON.parse(localStorage.getItem('tylina-workspaces:agent-connections')!))
+    const original = (await connections())[0]
+    await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    await settings.locator('[data-settings-category="agent"]').click()
+    await settings.getByRole('button', { name: 'Remove connection: Browser model', exact: true }).click()
+    await settings.getByRole('button', { name: 'Remove', exact: true }).click()
+    await expect(settings.locator('.modelConnectionArchive summary')).toBeFocused()
+    expect((await connections())[0]).toMatchObject({ id: original.id, archived: true })
+    expect(await page.evaluate((id) => sessionStorage.getItem(`tylina-workspaces:agent-key:${id}`), original.id)).toBeNull()
+    await settings.locator('.appSettingsClose').click()
+    await page.reload()
+    await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
+    expect(api.requests).toHaveLength(3)
+    await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    await settings.locator('[data-settings-category="agent"]').click()
+    await settings.getByText('Removed connections', { exact: true }).click()
+    await settings.getByRole('button', { name: 'Restore connection: Browser model', exact: true }).click()
+    await expect(settings.getByLabel('Connection name', { exact: true })).toBeFocused()
+    await expect(settings.getByLabel('API key', { exact: true })).toHaveValue('')
+    api.setModels(['replacement-model'])
+    await settings.getByLabel('API key', { exact: true }).fill('restored-user-key')
+    await settings.getByRole('button', { name: 'Load models', exact: true }).click()
+    await expect(settings.getByRole('combobox', { name: 'Model', exact: true })).toHaveValue('replacement-model')
+    await page.screenshot({ path: '../../.benchmarks/web-agent-restore-connection.png' })
+    await settings.getByRole('button', { name: 'Save connection', exact: true }).click()
+    await expect(settings.getByRole('button', { name: 'Edit connection: Browser model', exact: true })).toBeVisible()
+    expect((await connections())[0]).toMatchObject({ id: original.id, archived: false })
+    await settings.locator('.appSettingsClose').click()
+    if (!await prompt.isVisible()) await webMenuAction(page, 'Tools', 'Agent')
+    await expect(prompt).toBeEnabled()
+    await page.locator('.workspaceAgentIdentity').click()
+    await page.locator('.workspaceAgentRecentSessions').getByRole('menuitem').filter({ hasText: 'Verify this document for later.' }).click()
+    await expect(page.getByText('The document compiles.', { exact: true })).toBeVisible()
+    expect(api.requests).toHaveLength(3)
+    await prompt.fill('Continue with the selected model.')
+    await page.getByRole('button', { name: 'Send', exact: true }).click()
+    await expect.poll(() => api.requests.length).toBe(4)
+    await expect(page.getByRole('button', { name: 'Stop', exact: true })).not.toBeVisible()
+    expect(api.requests.at(-1)!.body.model).toBe('replacement-model')
+  } finally { await api.close() }
+})
 
 test('browser Agent settings, real tool edits, exact Undo and stored conversation restoration work through the existing UI', async ({ page }) => {
   test.setTimeout(120_000)

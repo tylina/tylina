@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { IconPlus, IconPencil, IconTrash, IconKey } from '@tabler/icons-react'
+import { IconPlus, IconPencil, IconTrash, IconKey, IconRestore } from '@tabler/icons-react'
 import type { AgentModelConnection, AgentModelConnectionInput, AgentModelConnectionsApi } from '@tylina/editor-host/agent-models'
 import { useI18n } from '../app/locale'
 import './model-connections.css'
@@ -13,6 +13,7 @@ export function ModelConnectionSettings({ api, defaultId, onSelect }: {
   const [removing, setRemoving] = useState<string | null>(null), [pending, setPending] = useState(false)
   const alive = useRef(true)
   const addRef = useRef<HTMLButtonElement>(null), returnFocus = useRef<HTMLButtonElement | null>(null)
+  const archiveRef = useRef<HTMLElement>(null)
   const closeForm = () => {
     setEditing(null)
     requestAnimationFrame(() => {
@@ -43,7 +44,7 @@ export function ModelConnectionSettings({ api, defaultId, onSelect }: {
     <header><div><strong>{t('settings.modelsTitle')}</strong><p>{t('settings.modelsDescription')}</p></div>
       <button ref={addRef} type="button" onClick={(event) => { returnFocus.current = event.currentTarget; setEditing('new') }} disabled={editing !== null || pending}>
         <IconPlus size={14} aria-hidden />{t('settings.modelsAdd')}</button></header>
-    {entries.map((entry) => <div className="modelConnectionRow" key={entry.id}>
+    {entries.filter((entry) => !entry.archived).map((entry) => <div className="modelConnectionRow" key={entry.id}>
       <label><input type="radio" name="model-connection-default" aria-label={`${t('settings.modelsDefault')}: ${entry.name}`}
         checked={defaultId === entry.id} disabled={!entry.hasKey || pending} onChange={() => onSelect(entry.id)} />
         <span><strong>{entry.name}</strong><small>{entry.hasKey ? entry.model : t('settings.modelsNeedsKey')}</small></span></label>
@@ -52,8 +53,20 @@ export function ModelConnectionSettings({ api, defaultId, onSelect }: {
       <button type="button" aria-label={`${t('settings.modelsRemove')}: ${entry.name}`} disabled={pending || editing !== null} onClick={() => setRemoving(entry.id)}><IconTrash size={14} aria-hidden /></button>
     </div>)}
     {removing && <div className="modelConnectionRemove"><p>{t('settings.modelsRemoveConfirm')}</p>
-      <button type="button" disabled={pending} onClick={() => { void action(() => api.remove(removing)) }}>{t('settings.modelsConfirm')}</button>
+      <button type="button" disabled={pending} onClick={() => { void action(async () => {
+        await api.remove(removing)
+        requestAnimationFrame(() => { if (alive.current) archiveRef.current?.focus({ preventScroll: true }) })
+      }) }}>{t('settings.modelsConfirm')}</button>
       <button type="button" disabled={pending} onClick={() => setRemoving(null)}>{t('settings.modelsCancel')}</button></div>}
+    {entries.some((entry) => entry.archived) && <details className="modelConnectionArchive">
+      <summary ref={archiveRef}>{t('settings.modelsArchived')}</summary>
+      <p>{t('settings.modelsArchivedDescription')}</p>
+      {entries.filter((entry) => entry.archived).map((entry) => <div className="modelConnectionRow" key={entry.id}>
+        <span className="modelConnectionArchivedName"><strong>{entry.name}</strong><small>{entry.model}</small></span>
+        <button type="button" disabled={pending || editing !== null} aria-label={`${t('settings.modelsRestore')}: ${entry.name}`}
+          onClick={(event) => { returnFocus.current = event.currentTarget; setEditing(entry) }}><IconRestore size={14} aria-hidden />{t('settings.modelsRestore')}</button>
+      </div>)}
+    </details>}
     {error && <p role="alert">{error}</p>}
     {editing && <ModelConnectionForm key={editing === 'new' ? 'new' : editing.id} api={api}
       entry={editing === 'new' ? null : editing} onClose={closeForm} />}

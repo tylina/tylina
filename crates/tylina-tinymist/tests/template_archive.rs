@@ -3,6 +3,10 @@ use std::io::Write;
 use tylina_tinymist::{CompilerEnvironment, CompilerRuntime, prepare_template_archive};
 
 fn archive(path: &str, entrypoint: &str) -> Vec<u8> {
+    archive_with_docs(path, entrypoint, &[])
+}
+
+fn archive_with_docs(path: &str, entrypoint: &str, docs: &[(&str, &[u8])]) -> Vec<u8> {
     let manifest = format!(
         "[package]\nname = 'archive-test'\nversion = '1.0.0'\nentrypoint = 'lib.typ'\n[template]\npath = '{path}'\nentrypoint = '{entrypoint}'"
     );
@@ -13,7 +17,10 @@ fn archive(path: &str, entrypoint: &str) -> Vec<u8> {
         ("starter/main.typ", b"#read(\"data/words.txt\")"),
         ("starter/data/words.txt", b"Complete template."),
         ("starter/image.png", &[0, 255, 10, 128]),
-    ] {
+    ]
+    .into_iter()
+    .chain(docs.iter().copied())
+    {
         let mut header = tar::Header::new_gnu();
         header.set_size(bytes.len() as u64);
         header.set_mode(0o644);
@@ -34,6 +41,13 @@ fn versioned_manifest_selects_complete_template_and_compiles_real_resource_impor
     .unwrap();
     assert_eq!(template.entrypoint, "main.typ");
     assert_eq!(template.files.len(), 3);
+    assert_eq!(template.manifest.path, "typst.toml");
+    assert!(
+        String::from_utf8(template.manifest.bytes)
+            .unwrap()
+            .contains("path = 'starter'")
+    );
+    assert!(template.documentation.is_none());
     assert_eq!(
         template
             .files
@@ -59,6 +73,35 @@ fn versioned_manifest_selects_complete_template_and_compiles_real_resource_impor
         output["result"]["pages"].as_array().unwrap().len(),
         1,
         "{output}"
+    );
+}
+
+#[test]
+fn inspection_reads_versioned_docs_without_copying_the_package_root() {
+    let prepare = |docs: &[(&str, &[u8])]| {
+        prepare_template_archive(
+            "@preview/archive-test:1.0.0",
+            archive_with_docs("starter", "main.typ", docs),
+        )
+        .unwrap()
+    };
+    let template = prepare(&[("README.md", b"# Package documentation")]);
+    assert_eq!(template.files.len(), 3);
+    let documentation = template.documentation.unwrap();
+    assert_eq!(documentation.path, "README.md");
+    assert_eq!(documentation.bytes, b"# Package documentation");
+    assert_eq!(template.manifest.path, "typst.toml");
+    let template = prepare(&[
+        ("README.md", b"# Package documentation"),
+        ("starter/theme.md", b"# Template instructions"),
+    ]);
+    assert_eq!(template.documentation.unwrap().path, "starter/theme.md");
+    assert_eq!(template.files.len(), 4);
+    assert!(
+        !template
+            .files
+            .iter()
+            .any(|file| file.path == "README.md" || file.path == "typst.toml")
     );
 }
 

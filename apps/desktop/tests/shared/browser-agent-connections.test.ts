@@ -66,3 +66,32 @@ test('forgetting a key cancels retained-key model discovery and disposal cancels
   accounts.dispose()
   expect(signals[1].aborted).toBe(true)
 })
+
+test('removing a connection keeps a recoverable identity, clears keys and cancels its transport', async () => {
+  const accounts = setup()
+  try {
+    const saved = await accounts.api.save(input), connection = accounts.connection(saved.id)
+    await accounts.api.remove(saved.id)
+    expect(connection.signal.aborted).toBe(true)
+    expect(sessionStorage.getItem(`test:agent-key:${saved.id}`)).toBeNull()
+    expect(await accounts.api.list()).toMatchObject([{ id: saved.id, archived: true, hasKey: false }])
+    expect(() => accounts.connection(saved.id)).toThrow('removed')
+    const restored = await accounts.api.save({ ...saved, apiKey: 'new-key' })
+    expect(restored).toMatchObject({ id: saved.id, archived: false, hasKey: true })
+    expect(accounts.connection(saved.id).apiKey).toBe('new-key')
+    expect(JSON.stringify(await accounts.api.list())).not.toContain('new-key')
+  } finally { accounts.dispose() }
+})
+
+test('another tab removing a connection clears this tab’s key even after a later metadata update', async () => {
+  const accounts = setup()
+  try {
+    const saved = await accounts.api.save(input)
+    const archived = JSON.stringify([{ ...saved, archived: true }])
+    const event = new Event('storage')
+    Object.assign(event, { key: 'test:agent-connections', newValue: archived })
+    window.dispatchEvent(event)
+    expect(sessionStorage.getItem(`test:agent-key:${saved.id}`)).toBeNull()
+    expect((await accounts.api.list())[0].hasKey).toBe(false)
+  } finally { accounts.dispose() }
+})

@@ -373,6 +373,10 @@ Browser Agent 通过既有 typed session API 使用同一 Dock、附件、Skill 
 Settings 保存连接 metadata，并从用户指定 API 的真实 `/models` 响应选择模型；
 密钥只写入独立的 tab 或 browser storage，不能返回给表单或进入会话、workspace、Git 与 URL。
 更换 API 地址必须重新提供密钥；更新或忘记连接会取消使用旧凭据的请求与模型发现。
+移除连接清除密钥、取消旧请求并保留无凭据的连接身份；Settings 提供明确的恢复入口。
+其它 tab 收到移除事件时也清除其 tab key，不能在连接恢复后复用残留凭据。
+恢复使用原连接身份访问会话；旧模型已不可用时，使用用户当前连接中经真实 API 验证的模型，
+并持久化新的选择，不能丢弃对话或重新执行已完成的工具。
 浏览器不显示本机进程配置；认证入口直接打开模型设置，关闭设置不能使会话停在 connecting。
 会话、模型消息、工具回执和最终状态使用独立 IndexedDB，
 每次 checkpoint 在 transaction 中比较 revision；过期 tab 不能覆盖会话或复活已删除记录。
@@ -1462,12 +1466,19 @@ Host 的 prepareForInsertion 只读取可信 resolver 确认的完整目录，�
 Undo/Redo 共同管理正文与新增文本文件；二进制资源延续图片粘贴的保留策略，供重做复用。
 成功插入才记录最近使用；保存失败仍通过共享 durability UI 处理。
 
-Gallery 与 Agent 共用 main process Template Registry。
+Gallery 与 Agent 共用各宿主的模板 catalog、可信 resolver 与下载缓存。
+`packages/templates` 共用 portable path、UTF-8 inspection 与冲突放置规则；
+Native adapter 负责文件系统所有权，Browser adapter 负责 canonical snapshot 与文件 transaction。
 Registry 合并官方 Universe catalog 与内置主题，并拥有唯一的五分钟 catalog snapshot；
 list、过滤和分页只读取 metadata，不解析每个 package。
 Agent inspect 精确 catalog `spec` 时，Registry 才通过对应 resolver 获取 package root，
 并按请求读取 README 或 `theme.md`、manifest、entrypoint、bounded file inventory 或 thumbnail。
 Repository 和 thumbnail link 只是 provenance，不是 versioned source contract。
+Browser Agent 的 catalog 结果显式标记不可用来源，不能把部分结果当作完整 Registry。
+WASM 解包器从真实 manifest 选择完整模板目录，另行返回只读 manifest 与模板优先的 README；
+这些 package 资料不能扩大写入 workspace 的文件范围。
+Gallery 与 Agent 按需共用最多四份、总计 32 MiB 的已解包模板缓存，关闭宿主清理缓存。
+Inspection 返回完整 bytes 与 SHA-256、最多 64 KiB 的 UTF-8 文本、256 个文件路径与受限缩略图。
 
 - `[template].path` 决定复制的完整模板目录；
 - `[template].entrypoint` 只决定初始 active/main file；
@@ -1491,6 +1502,12 @@ Agent 还可以把 exact `spec` 物化到当前已有 workspace：
 - 返回实际 workspace-relative destination、entrypoint、created、unchanged 与 avoided conflicts；
 - 写入前确认 session workspace 仍 active，并通过 session mutation queue 串行化；
 - Agent 对已有 source 的迁移继续走正常受审计编辑、validation 和 main switch。
+
+Browser materialization 把新增文件与 byte-identical 文件共同纳入一次 compare-and-swap；
+任一目标在等待 hash 或保存期间变化时，整笔写入失败，不能跳过后来已改变的文件。
+它复用普通 Agent 文件 transaction、watcher、History 与输入门控，并保留旧 main；
+选择新 main 必须另经真实编译与共享 workspace transaction。
+取消未完成下载或解包不能创建模板文件，辅助的最近使用状态不能撤销已完成的文件写入。
 
 内置 Slides 主题只从 packaged Skills root 下固定的 Canvas、Plain 与 Rich index 读取。
 Catalog 忽略缺少 `demo.typ`、`template.typ` 或 `theme.md` 的不完整条目；初始化时 main 按

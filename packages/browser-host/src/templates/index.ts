@@ -2,10 +2,8 @@ import type { TemplateCatalogPackage, TemplateGalleryApi } from '@tylina/editor-
 import type { PersistedWorkspaceRecord } from '@tylina/editor-host/workspace-persistence'
 import { createPersistedDraftWorkspaceRootPath } from '@tylina/editor-host/virtual-workspace-path'
 import { createWorkspacePathChild } from '@tylina/editor-host/workspace-path'
-import { prepareTemplatePackage } from '@tylina/wasm-runtime/templates'
-import { loadAsset } from '@tylina/wasm-runtime/assets'
 import { createEvent } from '../events'
-import { packWorkspace, unpackWorkspace } from '../workspace/archive'
+import { packWorkspace } from '../workspace/archive'
 import { addFiles } from '../workspace/bytes'
 import { recentEntry } from '../workspace/importing'
 import type { BrowserWorkspaceStore } from '../workspace/store'
@@ -13,6 +11,7 @@ import type { BrowserWorkspaceSurface } from '../workspace/surface'
 import type { createBrowserLifecycle } from '../lifecycle'
 import { createBrowserTemplateCatalog } from './catalog'
 import { createTemplateLibrary } from './library'
+import { createTemplatePreparation } from './contents'
 
 export function createBrowserTemplates({ store, surface, lifecycle, canCreateWorkspace }: {
   store: BrowserWorkspaceStore
@@ -23,22 +22,20 @@ export function createBrowserTemplates({ store, surface, lifecycle, canCreateWor
   const baseUrl = new URL('./', document.baseURI)
   const lifetime = new AbortController()
   const catalog = createBrowserTemplateCatalog(baseUrl, lifetime.signal)
+  const prepareTemplate = createTemplatePreparation(catalog, baseUrl, lifetime.signal)
   const library = createTemplateLibrary()
   const show = createEvent<{ spec?: string } | null>()
   const prepare = async (requested: TemplateCatalogPackage, signal?: AbortSignal) => {
     const operation = signal ? AbortSignal.any([signal, lifetime.signal]) : lifetime.signal
     operation.throwIfAborted()
-    const { template, asset } = await catalog.resolve(requested)
-    const contents = asset
-      ? await unpackWorkspace(await loadAsset({ url: new URL(asset.archive.path, baseUrl).href,
-        maxBytes: asset.archive.bytes, sha256: asset.archive.sha256, signal: operation }), operation)
-      : await prepareTemplatePackage(template, operation)
+    const contents = await prepareTemplate(requested.spec, operation)
+    const { template } = contents
     operation.throwIfAborted()
     const rootPath = createPersistedDraftWorkspaceRootPath(crypto.randomUUID())
     const workspace: PersistedWorkspaceRecord = { rootPath, rootAccess: 'memory', files: {}, resources: {},
       folders: [], mainFilePath: null, activeSourceFilePath: null }
     addFiles(workspace, rootPath, contents.files)
-    const entrypoint = 'entrypoint' in contents ? contents.entrypoint : template.template.entrypoint
+    const entrypoint = contents.entrypoint
     const main = createWorkspacePathChild({ rootPath, relativePath: entrypoint })
     if (!workspace.files[main]) throw new Error('The template entrypoint is missing or is not UTF-8 text')
     workspace.mainFilePath = workspace.activeSourceFilePath = main
@@ -70,6 +67,6 @@ export function createBrowserTemplates({ store, surface, lifecycle, canCreateWor
       return null
     }, onShowBrowser: show.subscribe
   }
-  return { api, show: show.emit, library,
+  return { api, show: show.emit, library, prepareTemplate, loadCatalogSnapshot: catalog.loadSnapshot, baseUrl,
     dispose() { lifetime.abort(); show.clear(); library.dispose() } }
 }
