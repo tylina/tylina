@@ -27,6 +27,51 @@ afterEach(() => {
 })
 
 describe('workspace durability', () => {
+  test('explicit Save reads synchronous source even before the next React render', async () => {
+    const before = createWorkspace('Before')
+    let latest = before
+    const saveWorkspace = vi.fn(async (request) => ({ status: 'saved', workspace: request.workspace }))
+    const api = { saveWorkspace } as unknown as WorkspacePersistenceApi
+    const baseline = { current: before }
+    const queue = createWorkspaceWriteQueue()
+    let controller: WorkspaceDurabilityController
+    const root = createRoot(document.createElement('div'))
+    roots.push(root)
+    function Harness() {
+      controller = useWorkspaceDurability({ api, enabled: true, workspace: before,
+        getCurrentWorkspace: () => latest, activeRecentEntryKind: 'file', recentEntry: createRecentEntry(),
+        diskWorkspaceRef: baseline, writeQueue: queue, onSaveAsSuccess() {}, onMainFileRestored() {} })
+      return null
+    }
+    await act(async () => root.render(<Harness />))
+    latest = createWorkspace('Typed immediately before Save')
+    await act(async () => { expect(await controller.save()).toBe(true) })
+    expect(saveWorkspace).toHaveBeenCalledWith(expect.objectContaining({ workspace: latest, baseline: before }))
+  })
+
+  test('does not postpone dirty source saves when preview or navigation refreshes the record', async () => {
+    vi.useFakeTimers()
+    const baseline = { current: createWorkspace('Before') }
+    const saveWorkspace = vi.fn(async (request) => ({ status: 'saved', workspace: request.workspace }))
+    const api = { saveWorkspace } as unknown as WorkspacePersistenceApi
+    const queue = createWorkspaceWriteQueue()
+    const root = createRoot(document.createElement('div'))
+    roots.push(root)
+    function Harness({ workspace }: { workspace: PersistedWorkspaceRecord }) {
+      useWorkspaceDurability({ api, enabled: true, workspace, getCurrentWorkspace: () => workspace, activeRecentEntryKind: 'file',
+        recentEntry: createRecentEntry(), diskWorkspaceRef: baseline, writeQueue: queue,
+        onSaveAsSuccess() {}, onMainFileRestored() {} })
+      return null
+    }
+    await act(async () => root.render(<Harness workspace={createWorkspace('After')} />))
+    for (let index = 0; index < 6; index++) {
+      await act(async () => { await vi.advanceTimersByTimeAsync(100) })
+      await act(async () => root.render(<Harness workspace={createWorkspace('After')} />))
+    }
+    expect(saveWorkspace).toHaveBeenCalledOnce()
+    expect(baseline.current.files['/workspace/main.typ'].contents).toBe('After')
+  })
+
   test('clears a failed Draft save only after canonical contents are saved in the current workspace', async () => {
     const draft = createWorkspace('Current draft', undefined, '/drafts/current')
     const controllerRef: { current: WorkspaceDurabilityController | null } = { current: null }
@@ -36,7 +81,7 @@ describe('workspace durability', () => {
     const queue = createWorkspaceWriteQueue()
     function Harness(): null {
       controllerRef.current = useWorkspaceDurability({
-        api: {} as WorkspacePersistenceApi, enabled: true, workspace: draft, activeRecentEntryKind: 'untitled',
+        api: {} as WorkspacePersistenceApi, enabled: true, workspace: draft, getCurrentWorkspace: () => draft, activeRecentEntryKind: 'untitled',
         recentEntry: null, diskWorkspaceRef: baseline, writeQueue: queue,
         onSaveAsSuccess: () => undefined, onMainFileRestored: () => undefined
       })
@@ -63,7 +108,7 @@ describe('workspace durability', () => {
     roots.push(root)
     function Harness(): null {
       controllerRef.current = useWorkspaceDurability({
-        api: {} as WorkspacePersistenceApi, enabled: true, workspace: draft, activeRecentEntryKind: 'untitled',
+        api: {} as WorkspacePersistenceApi, enabled: true, workspace: draft, getCurrentWorkspace: () => draft, activeRecentEntryKind: 'untitled',
         recentEntry: null, diskWorkspaceRef: { current: draft }, writeQueue: createWorkspaceWriteQueue(),
         onSaveAsSuccess: () => undefined, onMainFileRestored: () => undefined
       })
@@ -91,7 +136,7 @@ describe('workspace durability', () => {
       controllerRef.current = useWorkspaceDurability({
         api: { saveWorkspace } as unknown as WorkspacePersistenceApi,
         enabled: true,
-        workspace: draft,
+        workspace: draft, getCurrentWorkspace: () => draft,
         activeRecentEntryKind: 'untitled',
         recentEntry: null,
         diskWorkspaceRef: { current: null },
@@ -129,7 +174,7 @@ describe('workspace durability', () => {
       controllerRef.current = useWorkspaceDurability({
         api: { saveWorkspace } as unknown as WorkspacePersistenceApi,
         enabled: true,
-        workspace: current,
+        workspace: current, getCurrentWorkspace: () => current,
         activeRecentEntryKind: 'file',
         recentEntry: null,
         diskWorkspaceRef: { current: baseline },
@@ -173,7 +218,7 @@ describe('workspace durability', () => {
       controllerRef.current = useWorkspaceDurability({
         api,
         enabled: true,
-        workspace,
+        workspace, getCurrentWorkspace: () => workspace,
         activeRecentEntryKind: 'file',
         recentEntry: createRecentEntry(),
         diskWorkspaceRef,
@@ -242,7 +287,7 @@ describe('workspace durability', () => {
       controllerRef.current = useWorkspaceDurability({
         api,
         enabled: true,
-        workspace: current,
+        workspace: current, getCurrentWorkspace: () => current,
         activeRecentEntryKind: 'file',
         recentEntry: createRecentEntry(),
         diskWorkspaceRef,
@@ -306,7 +351,7 @@ describe('workspace durability', () => {
       controllerRef.current = useWorkspaceDurability({
         api,
         enabled: true,
-        workspace: current,
+        workspace: current, getCurrentWorkspace: () => current,
         activeRecentEntryKind: 'file',
         recentEntry: createRecentEntry(),
         diskWorkspaceRef: { current: baseline },
@@ -355,7 +400,7 @@ describe('workspace durability', () => {
       controllerRef.current = useWorkspaceDurability({
         api: {} as WorkspacePersistenceApi,
         enabled: true,
-        workspace: current,
+        workspace: current, getCurrentWorkspace: () => current,
         activeRecentEntryKind: 'file',
         recentEntry: createRecentEntry(),
         diskWorkspaceRef,
@@ -394,7 +439,7 @@ describe('workspace durability', () => {
       controllerRef.current = useWorkspaceDurability({
         api: { saveWorkspace } as unknown as WorkspacePersistenceApi,
         enabled: true,
-        workspace: current,
+        workspace: current, getCurrentWorkspace: () => current,
         activeRecentEntryKind: 'file',
         recentEntry: createRecentEntry(),
         diskWorkspaceRef,
@@ -440,7 +485,7 @@ describe('workspace durability', () => {
       controllerRef.current = useWorkspaceDurability({
         api: { saveWorkspace } as unknown as WorkspacePersistenceApi,
         enabled: true,
-        workspace: current,
+        workspace: current, getCurrentWorkspace: () => current,
         activeRecentEntryKind: 'file',
         recentEntry: createRecentEntry(),
         diskWorkspaceRef,
@@ -495,7 +540,7 @@ describe('workspace durability', () => {
       controllerRef.current = useWorkspaceDurability({
         api: {} as WorkspacePersistenceApi,
         enabled: true,
-        workspace: current,
+        workspace: current, getCurrentWorkspace: () => current,
         activeRecentEntryKind: 'untitled',
         recentEntry: null,
         diskWorkspaceRef,
@@ -544,7 +589,7 @@ describe('workspace durability', () => {
       controllerRef.current = useWorkspaceDurability({
         api: {} as WorkspacePersistenceApi,
         enabled: true,
-        workspace: current,
+        workspace: current, getCurrentWorkspace: () => current,
         activeRecentEntryKind: 'untitled',
         recentEntry: null,
         diskWorkspaceRef: { current: baseline },

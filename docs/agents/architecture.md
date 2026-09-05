@@ -1165,6 +1165,8 @@ Draft 最终 session 写入发生 conflict 时，工作区切换与应用关闭�
 
 真实 File/Workspace 的已 materialize canonical text 在 renderer 保持同步输入状态，Electron main 是唯一磁盘 writer。
 自动保存和显式 Save 都提交 current workspace 与上次成功读取/写入的 disk baseline；
+显式保存直接读取同步 canonical state，不能等待下一轮 React 渲染。
+自动保存只对正文和资源变化防抖；预览、光标和导航刷新不能推迟已经排队的保存。
 main 只写有变化且仍与 baseline 相同的 workspace-scoped file/resource，
 使用同目录临时文件、flush 与 rename 完成单文件原子替换，再回读真实 workspace 作为新 baseline。
 Typst compile success 不是保存条件。磁盘已偏离 baseline 时返回 conflict，不写任何目标；

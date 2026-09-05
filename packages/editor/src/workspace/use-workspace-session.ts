@@ -207,6 +207,15 @@ export function useWorkspaceSession({
     api: workspacePersistence,
     enabled: hasLoadedWorkspaceSession,
     workspace: currentWorkspaceRecord,
+    getCurrentWorkspace: () => {
+      const state = editorStateRef.current
+      return browsingWorkspaceRecordRef.current ?? createPersistedWorkspaceRecord({
+        workspace: state.workspace,
+        activeSourceFilePath: state.activeSourceFilePath,
+        documentFileNavigationPolicy: state.documentFileNavigationPolicy,
+        folders: workspaceFolderPathsRef.current
+      })
+    },
     activeRecentEntryKind,
     recentEntry: currentRecentEntry,
     diskWorkspaceRef: diskWorkspaceRecordRef,
