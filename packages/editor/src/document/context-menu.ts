@@ -11,12 +11,14 @@ export interface DocumentContextMenuSourceCommands {
 export function openDocumentContextMenu({
   commands,
   state,
+  getState,
   hasDocumentIntelligence,
   hasSourceLens,
   sourceCommands
 }: {
   commands: EditorCommandsApi | undefined
   state: EditorState
+  getState(): EditorState
   hasDocumentIntelligence: boolean
   hasSourceLens: boolean
   sourceCommands: DocumentContextMenuSourceCommands
@@ -34,6 +36,14 @@ export function openDocumentContextMenu({
       state.preview.kind === 'typst' &&
       !hasSourceLens
   }).then((result) => {
+    const current = getState()
+    if (current.workspace.rootPath !== state.workspace.rootPath ||
+      current.workspace.mainFilePath !== state.workspace.mainFilePath ||
+      current.workspace.sourceRevision !== state.workspace.sourceRevision ||
+      current.workspace.files !== state.workspace.files ||
+      current.selectedSourceRange !== state.selectedSourceRange ||
+      current.activeEditingSurface !== state.activeEditingSurface ||
+      current.sourceLensPreview !== state.sourceLensPreview) return
     if (result?.command === 'cut') {
       sourceCommands.cut()
     } else if (result?.command === 'paste') {

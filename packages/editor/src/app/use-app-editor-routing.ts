@@ -171,6 +171,7 @@ export function useAppEditorRouting(options: UseAppEditorRoutingOptions) {
     openDocumentContextMenu({
       commands: options.commands,
       state: options.editorStateRef.current,
+      getState: () => options.editorStateRef.current,
       hasDocumentIntelligence: Boolean(options.documentIntelligence),
       hasSourceLens: options.sourceLens.active(),
       sourceCommands: {
