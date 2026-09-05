@@ -1,3 +1,4 @@
+import { reconcileWorkspaceEntries } from './reconcile-entries'
 import { createWorkspaceState, type WorkspaceState } from '@tylina/document-intelligence'
 
 import type {
@@ -183,37 +184,7 @@ export function reconcileWorkspaceFolderSnapshot({
     return current
   }
 
-  const files: PersistedWorkspaceRecord['files'] = {}
-  const diskFilePaths = new Set(Object.keys(nextDisk.files))
-  const nextWorkspaceFilePaths = new Set(nextDisk.filePaths ?? Object.keys(nextDisk.files))
-  const currentIndex = current.filePaths ? new Set(current.filePaths) : null
-  const locallyRemoved = new Set(currentIndex ? Object.keys(previousDisk.files).filter((path) =>
-    !current.files[path] && !current.resources[path] && !currentIndex.has(path)
-  ) : [])
-  for (const [path, diskFile] of Object.entries(nextDisk.files)) {
-    if (locallyRemoved.has(path)) continue
-    const currentFile = current.files[path]
-    const previousDiskFile = previousDisk.files[path]
-    files[path] =
-      currentFile && previousDiskFile && currentFile.contents !== previousDiskFile.contents
-        ? { ...currentFile }
-        : { ...diskFile }
-  }
-
-  for (const [path, currentFile] of Object.entries(current.files)) {
-    if (diskFilePaths.has(path)) {
-      continue
-    }
-    if (nextWorkspaceFilePaths.has(path)) {
-      files[path] = { ...currentFile }
-      continue
-    }
-    const previousDiskFile = previousDisk.files[path]
-    if (!previousDiskFile || currentFile.contents !== previousDiskFile.contents) {
-      files[path] = { ...currentFile }
-    }
-  }
-
+  const { files, resources, filePaths } = reconcileWorkspaceEntries(current, previousDisk, nextDisk)
   const mainFilePath = selectExistingWorkspaceFilePath(
     files,
     current.mainFilePath,
@@ -225,9 +196,7 @@ export function reconcileWorkspaceFolderSnapshot({
     mainFilePath,
     nextDisk.activeSourceFilePath
   )
-  const filePaths = [...new Set([
-    ...[...nextWorkspaceFilePaths].filter((path) => !locallyRemoved.has(path)), ...Object.keys(files)
-  ])]
+
 
   return {
     rootPath: current.rootPath,
@@ -242,9 +211,7 @@ export function reconcileWorkspaceFolderSnapshot({
     }),
     folders: nextDisk.folders ? [...nextDisk.folders] : undefined,
     files,
-    resources: Object.fromEntries(
-      Object.entries(nextDisk.resources).map(([path, resource]) => [path, { ...resource }])
-    )
+    resources
   }
 }
 
