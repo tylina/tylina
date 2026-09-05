@@ -119,11 +119,14 @@ remain server-owned, and the editor uses portable workspace identities.
 - [ ] Add native Git through the shared host contract, local branch creation and publishing new
   repositories. Verify authenticated synchronization against an actual GitHub repository and
   Electron workflows with actual local repositories; HTTP fixtures do not prove online deployment.
-- [ ] Integrate the application build into `local/tylina.github.io` under `/app/`, preserving
-  the homepage as the product introduction and entry page, plus existing download/docs routes. Verify asset base paths, nested links, direct
-  reloads, presenter/embedding entries, cache upgrades and the GitHub Pages deployment artifact.
-  Publish to `https://tylina.github.io/` and run acceptance against the actual public deployment;
-  local builds alone do not satisfy completion. GitHub operations and deployment are authorized.
+- [x] Publish the application at `https://tylina.github.io/app/`, preserving the root homepage
+  as the product introduction and entry page, plus existing download/docs routes.
+  The website pins a compiled release by revision, byte count and SHA-256. Verify public
+  asset paths, continuous editing, selection replacement, navigation, ZIP fidelity, direct
+  reload, actual GitHub downloads, presenter notes and cross-origin SDK embedding.
+  The deployment acceptance runs against the published build, without request interception.
+- [ ] Complete cache upgrades and retention of prior assets for already-open editor tabs.
+  Verify demand-loaded tools and resources across deployment changes and offline reuse.
 - [ ] Implement browser AI through explicit host capabilities, with canonical source edits,
   user-visible tool activity, cancellation, and recoverable failures. Keep credentials and
   AI sessions outside document source and compiler state; verify the real inference path.
