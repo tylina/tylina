@@ -33,7 +33,11 @@ export function createBrowserLifecycle(onError: (error: Error) => void) {
     onSave(handler) { save = handler; return () => { if (save === handler) save = null } },
     onBeforeClose(handler) { prepare = handler; return () => { if (prepare === handler) prepare = null } },
     onOpenTypstPath: open.subscribe,
-    readyForOpenTypstPaths() { ready = true; pendingPaths.splice(0).forEach((path) => open.emit(path)) },
+    readyForOpenTypstPaths() {
+      const changed = !ready
+      ready = true; pendingPaths.splice(0).forEach((path) => open.emit(path))
+      if (changed) change.emit()
+    },
     updateWorkspaceState(workspace) { current = workspace; change.emit(); workspaceChange.emit(workspace) }
   }
   return { api, flush, hasPendingChanges: pending, subscribe: change.subscribe,
@@ -42,7 +46,7 @@ export function createBrowserLifecycle(onError: (error: Error) => void) {
       try { return await save?.() ?? false }
       catch (error) { onError(error instanceof Error ? error : new Error(String(error))); return false }
     },
-    isReady: () => current !== null,
+    isReady: () => ready && current !== null,
     identity: () => current === null ? null : { rootPath: current.rootPath, mainFilePath: current.mainFilePath },
     openPath(path: string) { if (ready) open.emit(path); else pendingPaths.push(path) },
     snapshot: () => current === null ? null : structuredClone(current),
