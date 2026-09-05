@@ -18,6 +18,9 @@ import {
   type FontFamily
 } from './model'
 import { useI18n } from '../app/locale'
+import { FontSample } from './sample'
+import { WorkspaceFontFiles } from './workspace-files'
+import { useDialogFocus } from '../app/use-dialog-focus'
 
 export function FontBrowserModal({
   isOpen,
@@ -28,7 +31,9 @@ export function FontBrowserModal({
   successfulPreambleInsertionCount,
   onClose,
   onCopy,
-  onInsertPreamble
+  onInsertPreamble,
+  onImportFiles,
+  onLocateFile
 }: {
   isOpen: boolean
   session: SourceEditorLanguageServiceSession | null
@@ -39,8 +44,15 @@ export function FontBrowserModal({
   onClose: () => void
   onCopy: (text: string) => void
   onInsertPreamble: (fontName: string) => void
+  onImportFiles?: (files: File[]) => Promise<boolean>
+  onLocateFile?: (path: string) => void
 }): JSX.Element | null {
   const { t } = useI18n()
+  const dialogRef = useRef<HTMLElement>(null)
+  const closeRef = useRef(onClose)
+  closeRef.current = onClose
+  const close = useCallback(() => closeRef.current(), [])
+  useDialogFocus(isOpen, dialogRef, close)
   const [families, setFamilies] = useState<FontFamily[]>([])
   const [selectedName, setSelectedName] = useState<string | null>(null)
   const [query, setQuery] = useState('')
@@ -121,7 +133,7 @@ export function FontBrowserModal({
     return () => {
       cancelled = true
     }
-  }, [isOpen, session, workspace.rootPath, document.uri])
+  }, [isOpen, session, workspace.rootPath, workspace.resources, document.uri])
 
   const filteredFamilies = useMemo(
     () => filterFontFamilies(families, query),
@@ -139,6 +151,7 @@ export function FontBrowserModal({
   return (
     <div className="editorToolOverlay" role="presentation" onMouseDown={onClose}>
       <section
+        ref={dialogRef}
         className="editorToolWindow fontBrowser"
         role="dialog"
         aria-modal="true"
@@ -172,11 +185,12 @@ export function FontBrowserModal({
                   key={family.name}
                   onClick={() => setSelectedName(family.name)}
                 >
-                  <span style={{ fontFamily: JSON.stringify(family.name) }}>{family.name}</span>
+                  <span>{family.name}</span>
                   <small>{family.variants.length || 1}</small>
                 </button>
               ))}
             </div>
+            <WorkspaceFontFiles key={workspace.rootPath} workspace={workspace} onImportFiles={onImportFiles} onLocateFile={onLocateFile} />
           </aside>
           <main className="fontBrowserDetail">
             {selectedFamily ? (
@@ -218,9 +232,7 @@ export function FontBrowserModal({
                     </button>
                   </div>
                 </div>
-                <p className="fontBrowserSample" style={{ fontFamily: JSON.stringify(selectedFamily.name) }}>
-                  Typography 字体排版 0123456789
-                </p>
+                <FontSample family={selectedFamily.name} workspace={workspace} />
                 <div className="fontBrowserVariants">
                   {selectedFamily.variants.map((variant, index) => (
                     <div key={`${variant.name}-${variant.style}-${index}`}>

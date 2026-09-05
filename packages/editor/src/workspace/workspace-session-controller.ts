@@ -42,7 +42,7 @@ export interface WorkspaceSessionController {
   handleRenameWorkspaceEntry(request: WorkspaceRenameEntryRequest): void
   handleMoveWorkspaceEntry(request: WorkspaceMoveEntryRequest): void
   handleImportWorkspaceEntries(request: WorkspaceImportEntriesRequest): void
-  handleImportWorkspaceFiles(request: WorkspaceImportFilesRequest): void
+  handleImportWorkspaceFiles(request: WorkspaceImportFilesRequest): Promise<boolean>
   handleDeleteWorkspaceEntry(request: WorkspaceDeleteEntryRequest): void
   handleRevealWorkspacePath(request: WorkspacePathActionRequest): void
   handleShowWorkspacePathInfo(request: WorkspacePathActionRequest): void

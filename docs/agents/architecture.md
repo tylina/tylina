@@ -503,6 +503,9 @@ Web FontBook 先注册由真实字体生成的 family、variant 与 Unicode cove
 Typst 选择尚未下载的 font slot 时登记该 asset，Worker 验证并加载 bytes 后重试查询；
 有待加载字体的临时编译结果不交给 renderer。字体替换必须验证 bytes 与 metadata 一致。
 工作区中的字体 resources 变化会重建该 Worker 的字体环境，删除的字体不能残留在下一次编译中。
+显式字体导入由 host 在持久化事务前使用真实编译器验证 bytes，失败不能改变当前文件与资源。
+Font Browser 的 sample 在隔离的临时 source snapshot 中真实编译；
+异步结果按当前 family、sample 与资源生命周期丢弃，不进入 canonical source、history 或保存。
 字体、编译器与 registry archive 使用独立的、有容量上限的派生缓存；
 缓存不可用时继续正常下载。
 下载失败后，下一次请求保留已验证的字体和包 bytes，

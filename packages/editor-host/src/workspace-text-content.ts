@@ -1,6 +1,6 @@
 const binaryExtensions = new Set([
   '.pdf', '.png', '.jpg', '.jpeg', '.gif', '.webp', '.ico', '.icns',
-  '.ttf', '.otf', '.woff', '.woff2', '.zip', '.gz', '.7z', '.tar',
+  '.ttf', '.otf', '.ttc', '.woff', '.woff2', '.zip', '.gz', '.7z', '.tar',
   '.wasm', '.sqlite', '.db', '.mp3', '.mp4', '.mov', '.wav'
 ])
 

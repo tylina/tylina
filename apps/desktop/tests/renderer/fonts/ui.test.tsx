@@ -87,13 +87,13 @@ describe('font browser UI', () => {
         />
       )
     })
-    expect(container.querySelector('[role="status"]')?.textContent).toBe(
+    expect(container.querySelector('.fontBrowserCopyNotice[role="status"]')?.textContent).toBe(
       'Style setting inserted into the preamble'
     )
 
     act(() => buttons[1].click())
     expect(onCopy).toHaveBeenCalledWith('#set text(font: "Libertinus Serif")')
-    expect(container.querySelector('[role="status"]')?.textContent).toBe(
+    expect(container.querySelector('.fontBrowserCopyNotice[role="status"]')?.textContent).toBe(
       'Style setting copied'
     )
 
@@ -118,13 +118,13 @@ describe('font browser UI', () => {
       )
     })
     expect(container.querySelectorAll('.fontBrowserCopyNotice')).toHaveLength(1)
-    expect(container.querySelector('[role="status"]')).toBeNull()
+    expect(container.querySelector('.fontBrowserCopyNotice[role="status"]')).toBeNull()
     expect(container.querySelector('[role="alert"]')?.textContent).toBe(
       'The document changed. Insert the font setting again.'
     )
 
     act(() => vi.advanceTimersByTime(1800))
-    expect(container.querySelector('[role="status"]')).toBeNull()
+    expect(container.querySelector('.fontBrowserCopyNotice[role="status"]')).toBeNull()
 
     act(() => root.unmount())
   })

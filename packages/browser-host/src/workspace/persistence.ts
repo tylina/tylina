@@ -7,13 +7,14 @@ import { imageMimeTypeForFileName, preferredExtensionForImageMimeType } from '@t
 import { BrowserWorkspaceStore } from './store'
 import type { BrowserWorkspaceSurface } from './surface'
 import { childPath, entryExists, ensureParents, moveEntry, removeEntry, rebaseWorkspace, requireWorkspacePath, containsPath } from './model'
-import { addFiles, decodeBase64, encodeBase64, readFiles, FILE_SIZE_LIMIT } from './bytes'
+import { addFiles, decodeBase64, encodeBase64, readFiles, FILE_SIZE_LIMIT, type ImportedFile } from './bytes'
 import { packWorkspace } from './archive'
 import { importWorkspace, recentEntry } from './importing'
 import { translateBrowser } from '../locale'
 
 export function createBrowserWorkspacePersistence(
-  store: BrowserWorkspaceStore, surface: BrowserWorkspaceSurface
+  store: BrowserWorkspaceStore, surface: BrowserWorkspaceSurface,
+  validateFontFiles?: (files: ImportedFile[]) => Promise<void>
 ): WorkspacePersistenceApi {
   const read = async (rootPath: string) => {
     const workspace = await store.read(rootPath)
@@ -111,6 +112,10 @@ export function createBrowserWorkspacePersistence(
     },
     async importWorkspaceFiles(request) {
       const files = await readFiles(request.files)
+      if (request.resourceKind === 'font') {
+        if (!validateFontFiles) throw new Error('Font validation is unavailable')
+        await validateFontFiles(files)
+      }
       return store.mutate(request.rootPath, (workspace) => {
         addFiles(workspace, request.targetParentPath, files)
         workspace.mainFilePath = request.currentMainFilePath

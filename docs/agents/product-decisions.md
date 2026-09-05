@@ -113,14 +113,17 @@ Canvas 在 pointer move 时直接消费 coalesced samples 并绘制，一笔结�
 
 UI 应是按需打开的独立工具窗口或 modal，不做常驻 font inspector。生成 set rule 必须经过可预览、可撤销的 source transaction。
 
-已采纳 Font Browser 基础版：从 Tinymist `/fonts` 读取真实字体，支持搜索、预览、复制 family name 与 `#set text` 样式文本。
-字体导入、安装、fallback/缺字诊断与直接 source edit 仍属于后续范围。
+已采纳 Font Browser：从 Tinymist `/fonts` 读取真实字体，支持搜索、复制 family name 与样式文本。
+用户输入的 sample 通过真实 Typst 编译预览；临时 sample 不进入 canonical source 或 history。
+“插入前导源码区”通过 provider 确认的边界写入 `#set text`，可一次撤销。
+Web 支持把 `.ttf`、`.otf`、`.ttc` 导入当前 workspace 的 `fonts/`；
+写入前由真实编译器验证字体 bytes，文件随项目持久化与 ZIP 导出，可从 Files 定位或删除。
+系统安装、全局字体库与 fallback/缺字诊断仍属于后续范围。
 
 待决定:
 
-- 只做 Font Browser，还是同时做 Font Manager；
-- 字体导入默认属于当前 workspace，还是 Tylina 全局目录；
-- 是否允许一键生成全局 `#set text`。
+- 是否增加跨 workspace 的全局字体库；
+- 如何呈现真实编译产物的 fallback 与缺字诊断。
 
 ### D4: 文档导航与缩略图
 

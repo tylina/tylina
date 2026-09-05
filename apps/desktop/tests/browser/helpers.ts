@@ -1,0 +1,42 @@
+import { expect, type Page } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
+import { unzipSync } from 'fflate'
+import type { PersistedWorkspaceRecord } from '@tylina/editor-host/workspace-persistence'
+
+export async function savedWorkspace(page: Page): Promise<PersistedWorkspaceRecord | null> {
+  return page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('tylina-workspaces', 1)
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    try {
+      const session = await new Promise<any>((resolve) => {
+        const request = db.transaction('session').objectStore('session').get('current')
+        request.onsuccess = () => resolve(request.result)
+      })
+      if (!session) return null
+      const record = await new Promise<any>((resolve) => {
+        const request = db.transaction('workspaces').objectStore('workspaces').get(session.currentWorkspace.workspaceRootPath)
+        request.onsuccess = () => resolve(request.result)
+      })
+      return record?.workspace ?? null
+    } finally { db.close() }
+  })
+}
+
+export async function downloadMain(page: Page): Promise<string> {
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download ZIP', exact: true }).click()
+  const archive = await download
+  const bytes = await readFile((await archive.path())!)
+  const files = unzipSync(bytes)
+  const source = Object.entries(files).find(([path]) => path.endsWith('.typ'))
+  expect(source).toBeDefined()
+  return new TextDecoder().decode(source![1])
+}
+
+export async function savedMain(page: Page): Promise<string | null> {
+  const workspace = await savedWorkspace(page)
+  return workspace?.mainFilePath ? workspace.files[workspace.mainFilePath]?.contents ?? null : null
+}

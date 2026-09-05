@@ -1,6 +1,5 @@
-import { test, expect, type Page } from '@playwright/test'
-import { readFile } from 'node:fs/promises'
-import { unzipSync } from 'fflate'
+import { test, expect } from '@playwright/test'
+import { savedMain, downloadMain } from './helpers'
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('tylina.locale', 'en'))
@@ -27,39 +26,6 @@ test('Source accepts real Tinymist completion and compiles the resulting source'
   await expect(page.locator('.typst-doc')).toBeVisible()
   expect(errors).toEqual([])
 })
-
-async function savedMain(page: Page): Promise<string | null> {
-  return page.evaluate(async () => {
-    const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open('tylina-workspaces', 1)
-      request.onsuccess = () => resolve(request.result)
-      request.onerror = () => reject(request.error)
-    })
-    try {
-      const session = await new Promise<any>((resolve) => {
-        const request = db.transaction('session').objectStore('session').get('current')
-        request.onsuccess = () => resolve(request.result)
-      })
-      if (!session) return null
-      const record = await new Promise<any>((resolve) => {
-        const request = db.transaction('workspaces').objectStore('workspaces').get(session.currentWorkspace.workspaceRootPath)
-        request.onsuccess = () => resolve(request.result)
-      })
-      return record?.workspace.files[record.workspace.mainFilePath]?.contents ?? null
-    } finally { db.close() }
-  })
-}
-
-async function downloadMain(page: Page): Promise<string> {
-  const download = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Download ZIP', exact: true }).click()
-  const archive = await download
-  const bytes = await readFile((await archive.path())!)
-  const files = unzipSync(bytes)
-  const source = Object.entries(files).find(([path]) => path.endsWith('.typ'))
-  expect(source).toBeDefined()
-  return new TextDecoder().decode(source![1])
-}
 
 test('Document input, source undo/redo, saved ZIP, and refresh preserve the same source', async ({ page }) => {
   const errors: string[] = []

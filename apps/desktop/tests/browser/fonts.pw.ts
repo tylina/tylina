@@ -1,0 +1,82 @@
+import { expect, test } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
+import { unzipSync } from 'fflate'
+import { savedMain, savedWorkspace } from './helpers'
+
+test('Fonts previews with Typst, imports durable bytes, and inserts an undoable font setting', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.addInitScript(() => localStorage.setItem('tylina.locale', 'en'))
+  await page.goto('/')
+  const input = page.getByTestId('document-input-bridge')
+  await input.waitFor()
+  await input.focus()
+  const original = 'A font workflow. 中文。'
+  await page.keyboard.insertText(original)
+  await expect(page.locator('.typst-doc')).toBeVisible()
+  await page.getByRole('button', { name: 'Fonts', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Fonts', exact: true })
+  await dialog.locator('.fontBrowserList button').filter({ hasText: 'Noto Serif CJK SC' }).click()
+  await dialog.getByLabel('Preview text').fill('字体预览 0123')
+  const preview = dialog.getByRole('img', { name: 'Typst preview in Noto Serif CJK SC' })
+  await expect(preview).toBeVisible()
+  await expect.poll(() => preview.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true)
+  expect(await savedMain(page)).toBe(original)
+
+  const font = await readFile(new URL('../../../../packages/wasm-runtime/generated/fonts/LibertinusSerif-Regular.otf', import.meta.url))
+  const chooser = page.waitForEvent('filechooser')
+  await dialog.getByRole('button', { name: 'Import fonts…', exact: true }).click()
+  await (await chooser).setFiles({ name: 'Custom Serif.otf', mimeType: 'font/otf', buffer: font })
+  await expect(dialog.getByRole('button', { name: 'Custom Serif.otf', exact: true })).toBeVisible()
+  const workspace = (await savedWorkspace(page))!
+  const path = Object.keys(workspace.resources).find((path) => path.endsWith('/fonts/Custom Serif.otf'))!
+  expect(Buffer.from(workspace.resources[path].contentsBase64!, 'base64')).toEqual(font)
+  await dialog.getByRole('button', { name: 'Insert into preamble', exact: true }).click()
+  await expect.poll(() => savedMain(page)).toContain('Noto Serif CJK SC')
+  await page.screenshot({ path: '../../.benchmarks/web-fonts.png' })
+  await dialog.getByRole('button', { name: 'Close Fonts', exact: true }).click()
+  await input.focus()
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect.poll(() => savedMain(page)).toBe(original)
+
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download ZIP', exact: true }).click()
+  const archive = await download
+  const files = unzipSync(await readFile((await archive.path())!))
+  expect(Buffer.from(files['fonts/Custom Serif.otf'])).toEqual(font)
+  await page.reload()
+  await page.getByRole('button', { name: 'Fonts', exact: true }).click()
+  await expect(dialog.getByRole('button', { name: 'Custom Serif.otf', exact: true })).toBeVisible()
+  await dialog.getByRole('button', { name: 'Custom Serif.otf', exact: true }).click()
+  await expect(dialog).toBeHidden()
+  const file = page.locator('[data-workspace-file-path]').filter({ hasText: 'Custom Serif.otf' })
+  await expect(file).toBeVisible()
+  await file.click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Delete', exact: true }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete', exact: true }).click()
+  await expect.poll(async () => (await savedWorkspace(page))?.resources[path]).toBeUndefined()
+  await page.getByRole('button', { name: 'Fonts', exact: true }).click()
+  await expect(dialog.getByRole('button', { name: 'Custom Serif.otf', exact: true })).toBeHidden()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Fonts', exact: true })).toBeFocused()
+  expect(errors).toEqual([])
+})
+
+test('Font import rejects malformed bytes before changing a working workspace', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('tylina.locale', 'en'))
+  await page.goto('/')
+  await page.getByTestId('document-input-bridge').waitFor()
+  await page.getByTestId('document-input-bridge').focus()
+  await page.keyboard.insertText('Preserve this document.')
+  await expect(page.locator('.typst-doc')).toBeVisible()
+  await expect.poll(() => savedMain(page)).toBe('Preserve this document.')
+  const before = await savedWorkspace(page)
+  await page.getByRole('button', { name: 'Fonts', exact: true }).click()
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: 'Import fonts…', exact: true }).click()
+  await (await chooser).setFiles({ name: 'broken.otf', mimeType: 'font/otf', buffer: Buffer.from('Not a supported font') })
+  await expect(page.locator('.fontWorkspaceFiles [role="status"]')).toContainText('Could not import')
+  expect((await savedWorkspace(page))?.resources).toEqual(before?.resources)
+  expect(await savedMain(page)).toBe('Preserve this document.')
+})

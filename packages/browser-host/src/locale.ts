@@ -4,6 +4,7 @@ const messages = {
   save: ['Save', '保存'], saveCopy: ['Save a copy…', '另存副本…'], downloadZip: ['Download ZIP', '下载 ZIP'],
   saved: ['Saved in this browser', '已保存到此浏览器'], unsaved: ['Unsaved changes', '未保存的修改'],
   find: ['Find', '查找'], split: ['Split', '双栏'], sidebar: ['Sidebar', '侧栏'], settings: ['Settings', '设置'],
+  fonts: ['Fonts', '字体'], insert: ['Insert…', '插入…'], statistics: ['Statistics', '统计'],
   copyTitle: ['Save a copy', '另存副本'],
   copyDescription: ['Create a separate workspace saved in this browser. Use Download ZIP to keep a copy on your computer.',
     '在此浏览器中保存一份独立的工作区副本。使用“下载 ZIP”可以备份到电脑。'],

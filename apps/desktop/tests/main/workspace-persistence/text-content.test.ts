@@ -18,5 +18,7 @@ describe('editable workspace text detection', () => {
     expect(decodeEditableUtf8Text(encode('before\0after'), '/workspace/data')).toBeNull()
     expect(decodeEditableUtf8Text(encode('not actually an image'), '/workspace/image.PNG'))
       .toBeNull()
+    expect(decodeEditableUtf8Text(encode('font collection bytes'), '/workspace/fonts/custom.TTC'))
+      .toBeNull()
   })
 })

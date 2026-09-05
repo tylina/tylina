@@ -180,6 +180,8 @@ export interface WorkspaceImportEntriesRequest extends WorkspaceEntryMutationBas
 export interface WorkspaceImportFilesRequest extends WorkspaceEntryMutationBase {
   files: File[]
   targetParentPath: string
+  /** Explicit resource import validates bytes before publishing them to the workspace. */
+  resourceKind?: 'font'
 }
 
 export interface WorkspacePastedImageWriteRequest {

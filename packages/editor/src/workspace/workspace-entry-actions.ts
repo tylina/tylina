@@ -12,10 +12,10 @@ export function createWorkspaceEntryActions({ api, prepare, queue, applyRecord, 
   applyRecord(record: PersistedWorkspaceRecord | null, deletedPath?: string): void
   applyRename(result: WorkspaceRenameEntryResult | null): void
 }) {
-  const run = (action: () => Promise<void>) => {
-    if (!api) return
-    void prepare().then((ready) => ready ? queue.run(action) : undefined)
-      .catch((error) => console.error('Workspace file operation failed', error))
+  const run = (action: () => Promise<void>): Promise<boolean> => {
+    if (!api) return Promise.resolve(false)
+    return prepare().then((ready) => ready ? queue.run(async () => { await action(); return true }) : false)
+      .catch((error) => { console.error('Workspace file operation failed', error); return false })
   }
   return {
     handleCreateWorkspaceEntry: (request: WorkspaceCreateEntryRequest) =>
@@ -27,7 +27,11 @@ export function createWorkspaceEntryActions({ api, prepare, queue, applyRecord, 
     handleImportWorkspaceEntries: (request: WorkspaceImportEntriesRequest) =>
       run(async () => applyRecord(await api!.importWorkspaceEntries(request))),
     handleImportWorkspaceFiles: (request: WorkspaceImportFilesRequest) =>
-      run(async () => { if (api?.importWorkspaceFiles) applyRecord(await api.importWorkspaceFiles(request)) }),
+      api?.importWorkspaceFiles ? run(async () => {
+        const record = await api.importWorkspaceFiles!(request)
+        if (!record) throw new Error('The selected files were not imported')
+        applyRecord(record)
+      }) : Promise.resolve(false),
     handleDeleteWorkspaceEntry: (request: WorkspaceDeleteEntryRequest) =>
       run(async () => applyRecord(await api!.deleteWorkspaceEntry(request), request.path)),
     handleCopyWorkspaceText: (text: string) => {

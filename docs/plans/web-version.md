@@ -47,7 +47,9 @@ remain server-owned, and the editor uses portable workspace identities.
   Verify refresh recovery, multiple files, binary preservation, and concurrent tab conflicts.
 - [ ] Complete browser workspace recovery, resource management, history and templates.
   Fault-injected write failures preserve current source for ZIP recovery.
-  Verify initial storage denial, custom font workflows and template initialization.
+  Verify initial storage denial and template initialization.
+- [x] Complete custom font import, real Typst sample previews, undoable preamble settings,
+  resource deletion, reload and ZIP preservation. Reject malformed fonts before persistence.
 - [x] Wire WASM Tinymist language queries, diagnostics, completion, navigation, and formatting.
   Real browser checks cover first completion, shared/imported fonts, Unicode resource URIs,
   transitive packages, byte-resource invalidation, and workspace switches.

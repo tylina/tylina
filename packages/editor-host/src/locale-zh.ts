@@ -5,8 +5,10 @@ import { THEOREM_ZH } from './locale-theorem'
 import { SOURCE_LENS_ZH } from './locale-source-lens'
 import { EDITING_ZH } from './locale-editing'
 import { SLIDES_ZH } from './locale-slides'
+import { FONT_WORKFLOWS_ZH } from './locale-document-tools'
 
 export const zh: Record<TranslationKey, string> = {
+  ...FONT_WORKFLOWS_ZH,
   'menu.file': '文件', 'menu.edit': '编辑', 'menu.format': '格式', 'menu.undo': '撤销', 'menu.redo': '重做',
   'menu.find': '查找…', 'menu.findNext': '查找下一个', 'menu.findPrevious': '查找上一个',
   'menu.newDraft': '新建',

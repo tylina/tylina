@@ -1,0 +1,41 @@
+import { useEffect, useState } from 'react'
+import type { WorkspaceState } from '@tylina/document-intelligence'
+import { useEditorHost } from '../app/editor-host'
+import { useI18n } from '../app/locale'
+import { createTypstFontStyleSetting } from './model'
+
+/** Render using Typst's real font selection, including workspace bytes and fallback glyphs. */
+export function FontSample({ family, workspace }: { family: string; workspace: WorkspaceState }) {
+  const { t } = useI18n()
+  const compile = useEditorHost()?.documentIntelligence?.compileToSvgPages
+  const [sample, setSample] = useState('Typography 字体排版 0123456789')
+  const [preview, setPreview] = useState<{ svg?: string; error?: string }>({})
+
+  useEffect(() => {
+    let cancelled = false
+    setPreview({})
+    if (!compile) return
+    const timer = setTimeout(() => {
+      const source = '#set page(width: 420pt, height: auto, margin: 14pt)\n'
+        + createTypstFontStyleSetting(family) + '\n#set text(size: 24pt)\n#text(' + JSON.stringify(sample) + ')'
+      const path = workspace.mainFilePath
+      void compile({ workspace: { ...workspace, sourceRevision: workspace.sourceRevision + 1,
+        files: { ...workspace.files, [path]: { path, contents: source } } } })
+        .then((pages) => { if (!cancelled) setPreview({ svg: pages[0]?.svg }) })
+        .catch((error: unknown) => { if (!cancelled) setPreview({ error: error instanceof Error ? error.message : String(error) }) })
+    }, 120)
+    return () => { cancelled = true; clearTimeout(timer) }
+  }, [compile, family, sample, workspace.rootPath, workspace.mainFilePath, workspace.resources])
+
+  return <div className="fontBrowserSample">
+    <label>
+      <span>{t('font.sampleLabel')}</span>
+      <input value={sample} maxLength={160} onChange={(event) => setSample(event.currentTarget.value)} />
+    </label>
+    {preview.svg
+      ? <img alt={t('font.previewAlt', { family })} src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(preview.svg)}`} />
+      : <p role="status" className={preview.error ? 'isError' : undefined}>
+        {preview.error ? t('font.previewFailed', { error: preview.error }) : t(compile ? 'font.previewLoading' : 'common.notReady')}
+      </p>}
+  </div>
+}

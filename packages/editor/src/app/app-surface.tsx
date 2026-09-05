@@ -200,6 +200,8 @@ export function AppSurface(view: ReturnType<typeof useAppViewModel>): JSX.Elemen
         document={sourcePaneState.document}
         compileStatus={tinymistCompileStatus}
         fontPreamble={visualSourceTools.fontPreamble}
+        onImportFontFiles={workspacePersistence?.importWorkspaceFiles ? handleImportWorkspaceFiles : undefined}
+        onLocateWorkspaceFile={handleLocateWorkspaceEntry}
         onCopy={handleCopyWorkspaceText}
       />
       <VisualSourceToolModals tools={visualSourceTools} />

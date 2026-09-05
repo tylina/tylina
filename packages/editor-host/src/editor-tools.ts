@@ -25,7 +25,7 @@ export interface ShowAboutPayload {
 
 export interface EditorToolsApi {
   onShowFonts(handler: () => void): () => void
-  onShowProfiling(handler: () => void): () => void
+  onShowProfiling?(handler: () => void): () => void
   onShowStatistics(handler: () => void): () => void
   onShowQuiver(handler: () => void): () => void
   onShowMathEditor(handler: () => void): () => void
@@ -37,7 +37,7 @@ export interface EditorToolsApi {
   onShowQuickInsert(handler: () => void): () => void
   onShowDocumentReuse(handler: () => void): () => void
   onShowAbout(handler: (payload: ShowAboutPayload) => void): () => void
-  loadProfilingTrace(request: LoadProfilingTraceRequest): Promise<ArrayBuffer>
+  loadProfilingTrace?(request: LoadProfilingTraceRequest): Promise<ArrayBuffer>
 }
 
 export function normalizeShowAboutPayload(value: unknown): ShowAboutPayload | null {

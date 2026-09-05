@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type JSX } from 'react'
 import type { WorkspaceState } from '@tylina/document-intelligence'
 
 import type { EditorToolsApi } from '@tylina/editor-host/editor-tools'
+import type { WorkspaceImportFilesRequest } from '@tylina/editor-host/workspace-persistence'
+import { createWorkspacePathChild } from '@tylina/editor-host/workspace-path'
 import type {
   ApplicationUpdateApi,
   ApplicationUpdateRelease
@@ -25,6 +27,8 @@ export function ConnectedEditorToolsRuntime({
   document,
   compileStatus,
   fontPreamble,
+  onImportFontFiles,
+  onLocateWorkspaceFile,
   onCopy
 }: {
   api: EditorToolsApi | undefined
@@ -37,6 +41,8 @@ export function ConnectedEditorToolsRuntime({
     ReturnType<typeof useFontPreambleController>,
     'browserOpenRequestId' | 'insert' | 'successfulInsertionCount' | 'toolState'
   >
+  onImportFontFiles?(request: WorkspaceImportFilesRequest): Promise<boolean>
+  onLocateWorkspaceFile?(path: string): void
   onCopy(text: string): void
 }): JSX.Element {
   const [isFontBrowserOpen, setIsFontBrowserOpen] = useState(false)
@@ -56,12 +62,12 @@ export function ConnectedEditorToolsRuntime({
   useEffect(() => {
     if (!api) return
     const stopFonts = api.onShowFonts(() => setIsFontBrowserOpen(true))
-    const stopProfiling = api.onShowProfiling(() => setIsProfilingOpen(true))
+    const stopProfiling = api.onShowProfiling?.(() => setIsProfilingOpen(true))
     const stopStatistics = api.onShowStatistics(() => setIsStatisticsOpen(true))
     const stopAbout = api.onShowAbout((payload) => setAboutVersion(payload.version))
     return () => {
       stopFonts()
-      stopProfiling()
+      stopProfiling?.()
       stopStatistics()
       stopAbout()
     }
@@ -96,6 +102,14 @@ export function ConnectedEditorToolsRuntime({
         onClose={() => setIsFontBrowserOpen(false)}
         onCopy={onCopy}
         onInsertPreamble={fontPreamble.insert}
+        onImportFiles={onImportFontFiles ? (files) => onImportFontFiles({
+          files, resourceKind: 'font', rootPath: workspace.rootPath, currentMainFilePath: workspace.mainFilePath,
+          targetParentPath: createWorkspacePathChild({ rootPath: workspace.rootPath, relativePath: 'fonts' })
+        }) : undefined}
+        onLocateFile={onLocateWorkspaceFile ? (path) => {
+          setIsFontBrowserOpen(false)
+          onLocateWorkspaceFile(path)
+        } : undefined}
       />
       <ProfilingModal
         isOpen={isProfilingOpen}

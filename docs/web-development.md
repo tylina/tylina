@@ -30,6 +30,12 @@ the current workspace without requiring a successful save. Cache Storage contain
 rebuildable compiler, font, and package assets. Clearing site data removes browser workspaces;
 keep ZIP backups for documents you need outside this browser.
 
+Fonts provides a real Typst preview with editable sample text, search, and an undoable
+font setting insertion. Import `.ttf`, `.otf`, or `.ttc` files into the current workspace;
+the compiler validates bytes before saving them under `fonts/`. Imported fonts survive
+reloads and ZIP exports. Click an imported filename to reveal it in Files, where the
+normal confirmed deletion workflow removes it from the workspace and compiler.
+
 `pnpm --filter @tylina/web exec playwright test` runs the headed browser suite (headless in CI).
 It covers Document input, Source undo/redo, delayed Chinese fonts, refresh recovery, ZIP
 round trips, and real IndexedDB transactions and concurrent tab conflicts. A write-boundary
