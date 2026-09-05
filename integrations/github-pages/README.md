@@ -22,6 +22,15 @@ artifact's revision, byte count and SHA-256 in `web-app.json`.
    combined site. Verify the public homepage, `/app/`, direct workspace links,
    refresh, editing, presenter and embedding against the deployed revision.
 
+The real deployment acceptance runs with
+`pnpm --filter @tylina/web exec playwright test --config playwright.deployment.config.ts`.
+Set `TYLINA_DEPLOYMENT_URL` to a locally previewed combined site's `/app/` URL to
+verify before publishing, and `TYLINA_WEB_EXPECTED_REVISION` to the pinned revision.
+Without an override it checks the public website, including real GitHub downloads
+and cross-origin SDK embedding. It does not start a development server or intercept
+application, compiler or remote repository requests.
+
 Rolling back uses the previous `web-app.json` and the same workflow. Keep prior
-release artifacts so old content-addressed assets and reproducible deployments
-remain available. Browser workspace data and credentials never enter these builds.
+release artifacts for reproducible deployments and rollback. Retaining previous
+hashed assets on the website across upgrades is a separate deployment requirement.
+Browser workspace data and credentials never enter these builds.

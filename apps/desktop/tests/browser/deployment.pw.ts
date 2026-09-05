@@ -1,0 +1,119 @@
+import { expect, test } from '@playwright/test'
+import { createServer } from 'node:http'
+import { savedMain, downloadMain, webMenuAction } from './helpers'
+import { exerciseDocumentNavigation } from './fixtures/document-navigation'
+
+const appUrl = process.env.TYLINA_DEPLOYMENT_URL ?? 'https://tylina.github.io/app/'
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('tylina.locale', 'en'))
+})
+
+test('the deployed introduction opens the pinned Web app and keeps continuous editing, navigation, saved ZIP and direct reload usable', async ({ page }) => {
+  const errors: string[] = [], skillRequests: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  page.on('request', (request) => { if (new URL(request.url()).pathname.includes('/agent-skills/')) skillRequests.push(request.url()) })
+  const build = await (await page.request.get(new URL('build.json', appUrl).href)).json()
+  expect(build.schemaVersion).toBe(1)
+  if (process.env.TYLINA_WEB_EXPECTED_REVISION) expect(build.revision).toBe(process.env.TYLINA_WEB_EXPECTED_REVISION)
+  await page.goto(new URL('../', appUrl).href)
+  await page.screenshot({ path: '../../.benchmarks/deployed-home-desktop.png' })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(page.getByRole('link', { name: 'Open Web editor', exact: true })).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  await page.screenshot({ path: '../../.benchmarks/deployed-home-mobile.png' })
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await page.getByRole('link', { name: 'Open Web editor', exact: true }).click()
+  await expect.poll(() => new URL(page.url()).pathname).toBe(new URL(appUrl).pathname)
+  await exerciseDocumentNavigation(page)
+  const beforeReload = await savedMain(page)
+  expect(await downloadMain(page)).toBe(beforeReload)
+  const directLink = page.url()
+  expect(new URL(directLink).pathname).toBe(new URL(appUrl).pathname)
+  expect(new URL(directLink).searchParams.size).toBeGreaterThan(0)
+  await page.goto(directLink)
+  await expect.poll(() => savedMain(page)).toBe(beforeReload)
+  await expect(page.locator('.typst-doc').first()).toBeVisible({ timeout: 90_000 })
+  await page.screenshot({ path: '../../.benchmarks/deployed-web-editor.png' })
+  expect(skillRequests).toEqual([])
+  expect(errors).toEqual([])
+})
+
+test('a published GitHub workspace link downloads the actual pinned repository and compiles its main file', async ({ page }) => {
+  const url = new URL(appUrl)
+  url.searchParams.set('repo', 'https://github.com/johanvx/typst-undergradmath')
+  url.searchParams.set('ref', 'fbd23265e521072d6e40196c2849e2c841cbf68c')
+  url.searchParams.set('main', 'undergradmath.typ')
+  await page.goto(url.href)
+  await expect.poll(async () => (await savedMain(page))?.length ?? 0, { timeout: 90_000 }).toBeGreaterThan(1000)
+  await expect(page.locator('.typst-doc')).toBeVisible({ timeout: 90_000 })
+  await expect(page.locator('#web-notice')).toBeHidden()
+  expect(new URL(page.url()).searchParams.get('main')).toBe('undergradmath.typ')
+  await page.screenshot({ path: '../../.benchmarks/deployed-web-github.png' })
+})
+
+test('the deployed presenter entry loads physical pages and speaker notes under /app/', async ({ page }) => {
+  await page.goto(appUrl)
+  await page.getByTestId('document-input-bridge').waitFor()
+  const chooser = page.waitForEvent('filechooser')
+  await webMenuAction(page, 'File', 'Open…')
+  const source = '#set page(width: 240mm, height: 135mm, margin: 20mm)\n#set text(size: 28pt)\n' +
+    '#metadata((pages: ((idx: 0, note: "Opening notes."), (idx: 1, note: "Closing notes.")))) <pdfpc-file>\n' +
+    '= First slide\nA deployed presentation.\n#pagebreak()\n= Second slide\nThe next idea.'
+  await (await chooser).setFiles({ name: 'Slides.typ', mimeType: 'text/plain', buffer: Buffer.from(source) })
+  await expect.poll(() => savedMain(page)).toBe(source)
+  await expect(page.locator('.typst-doc').first()).toBeVisible({ timeout: 90_000 })
+  const popup = page.waitForEvent('popup')
+  await webMenuAction(page, 'Display', 'Presenter Mode')
+  const audience = await popup
+  await expect(page.getByTestId('presenter-speaker')).toBeVisible()
+  await expect(audience.getByAltText('Slide 1')).toBeVisible()
+  expect(new URL(audience.url()).pathname).toBe(new URL('presenter.html', appUrl).pathname)
+  await expect(page.locator('.presenterNotes')).toContainText('Opening notes.')
+  await page.bringToFront(); await page.keyboard.press('End')
+  await expect(audience.getByAltText('Slide 2')).toBeVisible()
+  await expect(page.locator('.presenterNotes')).toContainText('Closing notes.')
+  await audience.screenshot({ path: '../../.benchmarks/deployed-web-presenter.png' })
+  await page.bringToFront(); await page.keyboard.press('Escape')
+  await expect.poll(() => audience.isClosed()).toBe(true)
+  expect(await savedMain(page)).toBe(source)
+})
+
+test('a plain external host page can use the deployed SDK, save canonical source and dispose the editor', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  // Use a real, separate HTTP origin. SDK, iframe, workers, compiler and fonts
+  // are requested from the exact /app/ deployment, without intercepted requests.
+  const host = createServer((_request, response) => {
+    response.setHeader('Content-Type', 'text/html; charset=utf-8')
+    response.end('<!doctype html><html><body style="margin:0"><div id="editor" style="height:100vh"></div></body></html>')
+  })
+  await new Promise<void>((resolve, reject) => { host.once('error', reject); host.listen(0, '127.0.0.1', resolve) })
+  try {
+    const address = host.address()
+    if (!address || typeof address === 'string') throw new Error('The embedding test host did not open its HTTP port')
+    await page.goto(`http://127.0.0.1:${address.port}/`)
+    await page.evaluate(async (baseUrl) => {
+      const { createTylinaEditor } = await import(/* @vite-ignore */ new URL('tylina-embed.js', baseUrl).href)
+      const editor = await createTylinaEditor(document.getElementById('editor'), { editorUrl: new URL('embed.html', baseUrl).href,
+        theme: 'light', locale: 'en', workspace: { name: 'Published embedding', mainFile: 'main.typ', files: { 'main.typ': 'A host-owned document.' } },
+        async onSave(workspace: { files: Record<string, string> }) { sessionStorage.setItem('host-source', workspace.files['main.typ']) } })
+      Object.assign(window, { editor }); await editor.setMode('split')
+    }, appUrl)
+    const editor = page.frameLocator('#editor iframe')
+    await expect(editor.locator('.typst-doc')).toBeVisible({ timeout: 120_000 })
+    await editor.getByTestId('monaco-source-editor').click({ position: { x: 180, y: 12 } })
+    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End')
+    await page.keyboard.insertText('\n\nSaved to the embedding host. 中文。')
+    await expect.poll(() => page.evaluate(() => sessionStorage.getItem('host-source'))).toContain('Saved to the embedding host. 中文。')
+    await page.evaluate(async () => {
+      const editor = (window as unknown as { editor: { save(): Promise<boolean>; dispose(): void } }).editor
+      if (!await editor.save()) throw new Error('The embedding host did not receive the saved source')
+      editor.dispose()
+    })
+    await expect(page.locator('iframe')).toHaveCount(0)
+    expect(errors).toEqual([])
+  } finally {
+    host.closeAllConnections()
+    await new Promise<void>((resolve, reject) => host.close((error) => error ? reject(error) : resolve()))
+  }
+})
