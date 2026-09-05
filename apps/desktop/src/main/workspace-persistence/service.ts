@@ -116,6 +116,7 @@ export interface WorkspacePersistenceService
     WorkspacePersistenceApi,
     'saveSession' | 'setWorkspaceFolderWatch' | 'onWorkspaceFolderChanged' | 'resolveDroppedFilePath'
   > {
+  revealWorkspacePath: NonNullable<WorkspacePersistenceApi['revealWorkspacePath']>
   saveSession(
     request: WorkspaceSessionSaveRequest | PersistedWorkspaceSession
   ): Promise<WorkspaceSessionSaveResult>

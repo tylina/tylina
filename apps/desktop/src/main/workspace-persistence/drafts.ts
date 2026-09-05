@@ -23,7 +23,7 @@ import {
   type PersistedWorkspaceRecentFile,
   type PersistedWorkspaceSettingsFile
 } from './normalization'
-import { decodeEditableUtf8Text } from './text-content'
+import { decodeEditableUtf8Text } from '@tylina/editor-host/workspace-text-content'
 import {
   createWorkspaceRecordFromFolder,
   createWorkspaceRecordFromTypstFile

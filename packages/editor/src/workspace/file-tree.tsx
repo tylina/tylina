@@ -15,6 +15,7 @@ import type { Icon } from '@tabler/icons-react'
 import type {
   WorkspaceCreateEntryRequest,
   WorkspaceImportEntriesRequest,
+  WorkspaceImportFilesRequest,
   WorkspaceMoveEntryRequest,
   WorkspaceRenameEntryRequest
 } from '@tylina/editor-host/workspace-persistence'
@@ -49,6 +50,7 @@ interface PendingWorkspaceTransfer {
   description: string
   moveRequest?: WorkspaceMoveEntryRequest
   importRequest?: WorkspaceImportEntriesRequest
+  importFilesRequest?: WorkspaceImportFilesRequest
 }
 
 const WORKSPACE_SOURCE_OPEN_HINT_DELAY_MS = 500
@@ -67,6 +69,7 @@ export function WorkspaceFileTree({
   onRenameWorkspaceEntry,
   onMoveWorkspaceEntry,
   onImportWorkspaceEntries,
+  onImportWorkspaceFiles,
   resolveDroppedFilePath,
   resolveFileSearchContent,
   revealedFilePath,
@@ -89,6 +92,7 @@ export function WorkspaceFileTree({
   onRenameWorkspaceEntry: (request: WorkspaceRenameEntryRequest) => void
   onMoveWorkspaceEntry: (request: WorkspaceMoveEntryRequest) => void
   onImportWorkspaceEntries: (request: WorkspaceImportEntriesRequest) => void
+  onImportWorkspaceFiles?: (request: WorkspaceImportFilesRequest) => void
   resolveDroppedFilePath?: (file: File) => string
   resolveFileSearchContent?: (
     workspaceRootPath: string,
@@ -291,6 +295,16 @@ export function WorkspaceFileTree({
           path: internalPayload.path,
           targetParentPath
         }
+      })
+      return
+    }
+
+    if (onImportWorkspaceFiles && event.dataTransfer.files.length > 0) {
+      const files = Array.from(event.dataTransfer.files)
+      setPendingTransfer({
+        kind: 'import', title: t('workspace.importConfirmTitle'),
+        description: t('workspace.importConfirmDescription', { count: files.length, target: targetLabel }),
+        importFilesRequest: { ...mutationBase, files, targetParentPath }
       })
       return
     }
@@ -550,6 +564,8 @@ export function WorkspaceFileTree({
           onConfirm={() => {
             if (pendingTransfer.kind === 'move' && pendingTransfer.moveRequest) {
               onMoveWorkspaceEntry(pendingTransfer.moveRequest)
+            } else if (pendingTransfer.importFilesRequest) {
+              onImportWorkspaceFiles?.(pendingTransfer.importFilesRequest)
             } else if (pendingTransfer.importRequest) {
               onImportWorkspaceEntries(pendingTransfer.importRequest)
             }

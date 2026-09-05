@@ -48,12 +48,25 @@ pnpm package            # Package the current platform into release/
 
 Native distributables must be built on their target operating system because the Rust sidecar, Tinymist LSP, and `node-pty` are platform-specific. See [docs/releasing.md](docs/releasing.md) for the release matrix and signing inputs.
 
+The Web host shares the editor and compiles locally in a WASM Worker. It supports browser
+workspaces, file/folder imports and ZIP downloads; remaining Web capabilities are tracked
+in [the Web development guide](docs/web-development.md).
+
+```bash
+pnpm prepare:web-runtime # Requires wasm-pack and the wasm32-unknown-unknown Rust target
+pnpm dev:web             # Standalone Web application
+pnpm build:web           # Static output in apps/web/dist
+pnpm test:web:browser    # Real browser writing and workspace checks
+```
+
 ## Repository layout
 
 ```text
 apps/desktop/                   Electron main, preload, window entries, tests, and resources
+apps/web/                       Standalone browser application and static build
 packages/editor/                Shared editor UI, source models, rendering, and static assets
 packages/editor-host/           Typed host capabilities and shared data contracts
+packages/browser-host/          Browser storage, file workflows, menus, and lifecycle
 packages/document-intelligence/ TypeScript provider contracts and editing boundary
 crates/tylina-tinymist/         Native Typst/Tinymist sidecar
 packages/wasm-runtime/          Browser WASM build and real-runtime tests

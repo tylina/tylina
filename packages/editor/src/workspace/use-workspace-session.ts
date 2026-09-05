@@ -10,13 +10,8 @@ import type {
   PersistedRecentEntry,
   PersistedWorkspaceOpenResult,
   PersistedWorkspaceRecord,
-  WorkspaceCreateEntryRequest,
-  WorkspaceDeleteEntryRequest,
-  WorkspaceImportEntriesRequest,
-  WorkspaceMoveEntryRequest,
   WorkspacePersistenceApi,
   WorkspaceRenameEntryResult,
-  WorkspaceRenameEntryRequest
 } from '@tylina/editor-host/workspace-persistence'
 import type { WorkspaceSidebarRecentEntry } from './ui-model'
 import {
@@ -68,6 +63,8 @@ import { createDraftContentPersistenceGate, resolveDraftPersistenceRecord } from
 import { createWorkspaceWriteQueue } from './workspace-write-queue'
 import { acceptExternalWorkspaceConflictVersion } from './conflict-resolution'
 import { createWorkspacePathActions } from './workspace-path-actions'
+import { createWorkspaceEntryActions } from './workspace-entry-actions'
+import { useEditorHost } from '../app/editor-host'
 import type { WorkspaceSessionController } from './workspace-session-controller'
 export type { WorkspaceSessionController } from './workspace-session-controller'
 
@@ -157,6 +154,10 @@ export function useWorkspaceSession({
       workspaceRecentEntries
     ]
   )
+  const applicationLifecycle = useEditorHost()?.applicationLifecycle
+  useEffect(() => {
+    if (hasLoadedWorkspaceSession) applicationLifecycle?.updateWorkspaceState?.(currentWorkspaceRecord)
+  }, [applicationLifecycle, currentWorkspaceRecord, hasLoadedWorkspaceSession])
   const sessionPersistenceChangeToken = useMemo(() => ({
     workspace: editorState.workspace,
     documentFileNavigationPolicy: editorState.documentFileNavigationPolicy,
@@ -781,70 +782,16 @@ export function useWorkspaceSession({
     setWorkspaceRecentEntries(nextRecentEntries)
   }
 
-  function handleCreateWorkspaceEntry(request: WorkspaceCreateEntryRequest): void {
-    if (!workspacePersistence) {
-      return
-    }
-
-    void workspacePersistence
-      .createWorkspaceEntry(request)
-      .then((record) => applyWorkspaceMutationRecord(record))
-      .catch((error) => console.error('Create workspace entry failed', error))
-  }
-
-  function handleRenameWorkspaceEntry(request: WorkspaceRenameEntryRequest): void {
-    if (!workspacePersistence) {
-      return
-    }
-
-    void workspacePersistence
-      .renameWorkspaceEntry(request)
-      .then(applyWorkspaceRenameMutationResult)
-      .catch((error) => console.error('Rename workspace entry failed', error))
-  }
-
-  function handleMoveWorkspaceEntry(request: WorkspaceMoveEntryRequest): void {
-    if (!workspacePersistence) {
-      return
-    }
-
-    void workspacePersistence
-      .moveWorkspaceEntry(request)
-      .then(applyWorkspaceRenameMutationResult)
-      .catch((error) => console.error('Move workspace entry failed', error))
-  }
-
-  function handleImportWorkspaceEntries(request: WorkspaceImportEntriesRequest): void {
-    if (!workspacePersistence) {
-      return
-    }
-
-    void workspacePersistence
-      .importWorkspaceEntries(request)
-      .then((record) => applyWorkspaceMutationRecord(record))
-      .catch((error) => console.error('Import workspace entries failed', error))
-  }
-
-  function handleDeleteWorkspaceEntry(request: WorkspaceDeleteEntryRequest): void {
-    if (!workspacePersistence) {
-      return
-    }
-
-    void workspacePersistence
-      .deleteWorkspaceEntry(request)
-      .then((record) => applyWorkspaceMutationRecord(record, request.path))
-      .catch((error) => console.error('Delete workspace entry failed', error))
-  }
-
-  function handleCopyWorkspaceText(text: string): void {
-    if (!workspacePersistence) {
-      return
-    }
-
-    void workspacePersistence
-      .copyWorkspaceText(text)
-      .catch((error) => console.error('Copy workspace text failed', error))
-  }
+  const {
+    handleCreateWorkspaceEntry, handleRenameWorkspaceEntry, handleMoveWorkspaceEntry,
+    handleImportWorkspaceEntries, handleImportWorkspaceFiles, handleDeleteWorkspaceEntry, handleCopyWorkspaceText
+  } = createWorkspaceEntryActions({
+    api: workspacePersistence,
+    prepare: () => workspaceDurability.prepareWorkspaceSwitch(persistWorkspaceSessionNow),
+    queue: workspaceWriteQueue,
+    applyRecord: applyWorkspaceMutationRecord,
+    applyRename: applyWorkspaceRenameMutationResult
+  })
 
   function applyWorkspaceMutationRecord(
     record: PersistedWorkspaceRecord | null,
@@ -977,6 +924,7 @@ export function useWorkspaceSession({
     handleRenameWorkspaceEntry,
     handleMoveWorkspaceEntry,
     handleImportWorkspaceEntries,
+    handleImportWorkspaceFiles,
     handleDeleteWorkspaceEntry,
     handleRevealWorkspacePath: workspacePathActions.reveal,
     handleShowWorkspacePathInfo: workspacePathActions.showInfo,

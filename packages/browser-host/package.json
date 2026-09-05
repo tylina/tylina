@@ -1,0 +1,22 @@
+{
+  "name": "@tylina/browser-host",
+  "version": "0.3.1",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@tylina/document-intelligence": "workspace:*",
+    "@tylina/editor-host": "workspace:*",
+    "@tylina/wasm-runtime": "workspace:*",
+    "fflate": "0.8.3"
+  },
+  "devDependencies": {
+    "typescript": "^6.0.3",
+    "vite": "^7.3.6"
+  }
+}

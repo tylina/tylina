@@ -15,7 +15,7 @@ export function createWorkspacePathActions(
 ): WorkspacePathActions {
   return {
     reveal: (request) => runPathAction(
-      api?.revealWorkspacePath(request),
+      api?.revealWorkspacePath?.(request),
       'Reveal workspace path failed'
     ),
     showInfo: (request) => runPathAction(

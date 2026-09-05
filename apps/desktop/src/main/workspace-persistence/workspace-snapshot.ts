@@ -8,7 +8,7 @@ import type {
   WorkspaceTextFileReadRequest
 } from '@tylina/editor-host/workspace-persistence'
 import { isPathInsideWorkspace } from './path-boundary'
-import { decodeEditableUtf8Text } from './text-content'
+import { decodeEditableUtf8Text } from '@tylina/editor-host/workspace-text-content'
 import {
   createWorkspaceRecordFromFolder,
   createWorkspaceRecordFromTypstFile

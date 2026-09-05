@@ -1,0 +1,69 @@
+import type { EditorHost } from '@tylina/editor-host'
+import { createDocumentIntelligenceHost } from '@tylina/editor-host/document-intelligence-client'
+import { createBrowserCompiler } from '@tylina/wasm-runtime'
+import { openWorkspaceDatabase } from './workspace/database'
+import { BrowserWorkspaceStore } from './workspace/store'
+import { createBrowserWorkspacePersistence } from './workspace/persistence'
+import { createBrowserWorkspaceSurface, type BrowserWorkspaceSurface } from './workspace/surface'
+import { createBrowserMenus } from './menus'
+import { createBrowserSettings } from './settings'
+import { createBrowserLifecycle } from './lifecycle'
+import { packWorkspace } from './workspace/archive'
+import { createWorkspacePathBasename } from '@tylina/editor-host/workspace-path'
+import { translateBrowser } from './locale'
+
+export interface BrowserHostOptions {
+  storageName?: string
+  workspaceSurface?: BrowserWorkspaceSurface
+  onError?(error: Error): void
+}
+
+export async function createBrowserHost(options: BrowserHostOptions = {}) {
+  const storageName = options.storageName ?? 'tylina-workspaces'
+  const database = await openWorkspaceDatabase(storageName)
+  const lifecycle = createBrowserLifecycle(options.onError ?? ((error) => console.error(error)))
+  const store = new BrowserWorkspaceStore(database, storageName, lifecycle.acceptSaved)
+  const compiler = createBrowserCompiler()
+  const sourceCommands = createBrowserCompiler()
+  const menus = createBrowserMenus()
+  const settings = createBrowserSettings()
+  const surface = options.workspaceSurface ?? createBrowserWorkspaceSurface()
+  const persistence = createBrowserWorkspacePersistence(store, surface)
+  const host: EditorHost = {
+    documentIntelligence: createDocumentIntelligenceHost(compiler, sourceCommands),
+    workspacePersistence: options.onError ? reportAsyncErrors(persistence, options.onError) : persistence,
+    applicationMenu: menus.api, editorSettings: settings.api, applicationLifecycle: lifecycle.api
+  }
+  return {
+    host, menus, lifecycle,
+    async downloadWorkspace() {
+      const snapshot = lifecycle.snapshot()
+      if (!snapshot) throw new Error('No workspace is open')
+      const entry = menus.getState().fileState.recentEntries.find((entry) => entry.rootPath === snapshot.rootPath)
+      const name = entry?.label ?? createWorkspacePathBasename(snapshot.mainFilePath ?? snapshot.rootPath)
+      surface.download(`${name}.zip`, await packWorkspace(snapshot), 'application/zip')
+    },
+    dispose() { compiler.dispose(); sourceCommands.dispose(); store.dispose(); menus.dispose(); settings.dispose(); lifecycle.dispose() }
+  }
+}
+
+export { createBrowserWorkspaceSurface } from './workspace/surface'
+export type { BrowserWorkspaceSurface } from './workspace/surface'
+export { packWorkspace, unpackWorkspace } from './workspace/archive'
+export { translateBrowser, type BrowserTranslationKey } from './locale'
+
+function reportAsyncErrors<T extends object>(api: T, onError: (error: Error) => void): T {
+  return new Proxy(api, { get(target, property, receiver) {
+    const value = Reflect.get(target, property, receiver)
+    if (typeof value !== 'function') return value
+    return (...args: unknown[]) => {
+      const result: unknown = Reflect.apply(value, target, args)
+      return result instanceof Promise ? result.catch((error: unknown) => {
+        onError(error instanceof Error && error.name === 'QuotaExceededError'
+          ? new Error(translateBrowser('storageFull'), { cause: error })
+          : error instanceof Error ? error : new Error(String(error)))
+        throw error
+      }) : result
+    }
+  } })
+}

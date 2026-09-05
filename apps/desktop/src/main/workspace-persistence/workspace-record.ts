@@ -4,7 +4,7 @@ import { dirname, extname, join } from 'node:path'
 
 import type { PersistedWorkspaceRecord } from '@tylina/editor-host/workspace-persistence'
 import { createWorkspaceResourceKind } from './normalization'
-import { decodeEditableUtf8Text } from './text-content'
+import { decodeEditableUtf8Text } from '@tylina/editor-host/workspace-text-content'
 
 export async function createWorkspaceRecordFromTypstFile(
   mainFilePath: string

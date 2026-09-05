@@ -27,6 +27,28 @@ afterEach(() => {
 })
 
 describe('workspace durability', () => {
+  test('retains a Draft when its final session write conflicts during switching or closing', async () => {
+    const draft = createWorkspace('Unsaved writing', undefined, '/drafts/current')
+    const persistSession = vi.fn().mockResolvedValue({ status: 'conflict', rootPath: draft.rootPath })
+    const controllerRef: { current: WorkspaceDurabilityController | null } = { current: null }
+    const root = createRoot(document.createElement('div'))
+    roots.push(root)
+    function Harness(): null {
+      controllerRef.current = useWorkspaceDurability({
+        api: {} as WorkspacePersistenceApi, enabled: true, workspace: draft, activeRecentEntryKind: 'untitled',
+        recentEntry: null, diskWorkspaceRef: { current: draft }, writeQueue: createWorkspaceWriteQueue(),
+        onSaveAsSuccess: () => undefined, onMainFileRestored: () => undefined
+      })
+      return null
+    }
+    await act(async () => root.render(<Harness />))
+    await act(async () => {
+      expect(await controllerRef.current?.prepareWorkspaceSwitch(persistSession)).toBe(false)
+      expect(await controllerRef.current?.prepareApplicationClose(persistSession)).toBe(false)
+    })
+    expect(controllerRef.current?.issue).toEqual({ kind: 'conflict', paths: [draft.rootPath] })
+  })
+
   test('does not block leaving a Draft when its optional recent metadata is missing', async () => {
     const draft = createWorkspace('Draft contents', undefined, '/drafts/current')
     const persistSession = vi.fn().mockResolvedValue(undefined)

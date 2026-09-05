@@ -1,8 +1,9 @@
 # Web development
 
-The Web port is under active implementation. The shared compiler, protocol, and Worker
-transport are available; the embeddable editor and standalone Web application are not
-complete yet. The authoritative remaining acceptance checklist is [the Web plan](plans/web-version.md).
+The standalone Web application now runs the shared editor with a real WASM compiler,
+browser workspaces, file imports, and ZIP downloads. The Web port is still under active
+implementation; embedding, language services, templates, exports, AI, and the harness
+plugin have remaining work. The acceptance checklist is [the Web plan](plans/web-version.md).
 
 Tylina uses one pinned `vendor/tinymist` submodule for the native sidecar, native LSP, and
 WebAssembly compiler. Changes to that dependency are committed and pushed to
@@ -15,7 +16,26 @@ rustup target add wasm32-unknown-unknown
 cargo install wasm-pack --version 0.15.0 --locked
 node scripts/prepare-web-runtime.mjs
 node --test packages/wasm-runtime/tests/compiler.test.mjs
+pnpm --filter @tylina/web dev
 ```
+
+Build the static application with `pnpm --filter @tylina/web build` and serve `apps/web/dist/`
+over HTTPS (localhost is also supported). `pnpm --filter @tylina/web preview` serves a local
+production build. Vite emits relative, content-hashed compiler/font assets, including
+their license notices. The initial bundle and optional tool assets still need a size audit.
+
+The browser host saves canonical source and resource bytes in IndexedDB. Imported files
+are browser copies; Save a copy creates a separate stored workspace. Download ZIP exports
+the current workspace without requiring a successful save. Cache Storage contains only
+rebuildable compiler, font, and package assets. Clearing site data removes browser workspaces;
+keep ZIP backups for documents you need outside this browser.
+
+`pnpm --filter @tylina/web exec playwright test` runs the headed browser suite (headless in CI).
+It covers Document input, Source undo/redo, delayed Chinese fonts, refresh recovery, ZIP
+round trips, and real IndexedDB transactions and concurrent tab conflicts. A write-boundary
+failure injection also checks unsaved-state reporting, close prevention, and ZIP recovery.
+The pinned Monaco patch handles cancellation at word-highlighter task creation, preserving
+unexpected-error reporting when Source models are disposed or switched.
 
 The build emits a Web-targeted wasm-bindgen module, separate fonts, font license notices,
 and `runtime.json` under `packages/wasm-runtime/generated/`. The output is ignored by Git.

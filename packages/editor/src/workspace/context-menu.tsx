@@ -76,7 +76,7 @@ export function WorkspaceTreeContextMenu({
   onClose: () => void
   onRequestTreeEdit: (request: WorkspaceTreeEditRequest) => void
   onRequestDelete: (request: WorkspaceDeleteEntryRequest, name: string) => void
-  onRevealWorkspacePath: (request: WorkspacePathActionRequest) => void
+  onRevealWorkspacePath?: (request: WorkspacePathActionRequest) => void
   onShowInfo: (request: WorkspacePathActionRequest) => void
   onOpenPath: (request: WorkspacePathActionRequest) => void
   onCopyPath: (request: WorkspacePathActionRequest) => void
@@ -245,6 +245,7 @@ export function WorkspaceTreeContextMenu({
           }}
         />
       ) : null}
+      {onRevealWorkspacePath ? (
       <WorkspaceContextMenuButton
         action="reveal"
         icon={<IconExternalLink size={15} stroke={1.8} />}
@@ -254,6 +255,7 @@ export function WorkspaceTreeContextMenu({
           onClose()
         }}
       />
+      ) : null}
     </div>
   )
 }
@@ -279,7 +281,7 @@ export function WorkspaceRecentContextMenu({
   onShowInfo: (request: WorkspacePathActionRequest) => void
   onOpenPath: (request: WorkspacePathActionRequest) => void
   onCopyPath: (request: WorkspacePathActionRequest) => void
-  onReveal: (request: WorkspacePathActionRequest) => void
+  onReveal?: (request: WorkspacePathActionRequest) => void
 }): JSX.Element {
   const { t } = useI18n()
   const { entry } = state
@@ -343,6 +345,7 @@ export function WorkspaceRecentContextMenu({
           onClose()
         }}
       />
+      {onReveal ? (
       <WorkspaceContextMenuButton
         action="reveal"
         icon={<IconExternalLink size={15} stroke={1.8} />}
@@ -352,6 +355,7 @@ export function WorkspaceRecentContextMenu({
           onClose()
         }}
       />
+      ) : null}
       <WorkspaceContextMenuSeparator />
       <WorkspaceContextMenuButton
         icon={<IconTrash size={15} stroke={1.8} />}

@@ -37,12 +37,17 @@ remain server-owned, and the editor uses portable workspace identities.
   the existing cursor-mapping and byte-image fixes. Pin the shared native/WASM dependency.
 - [x] Extract platform-neutral provider and implement the Worker transport.
   Verify UTF-16/UTF-8 boundaries, concurrent requests, disposal, crashes, and revision ordering.
-- [ ] Share renderer and contracts; add an independently buildable `apps/web` host.
+- [x] Share renderer and contracts; add an independently buildable `apps/web` host.
+  Real browser checks cover Document input, Source undo/redo, refresh recovery and delayed fonts.
+- [ ] Complete the embedding and interaction acceptance.
   Expose a typed embeddable entry with instance-owned runtime and host persistence callbacks.
   Verify default Document, Split, Lens, caret, selection, undo/redo, IME, and stale preview.
-- [ ] Implement browser workspace lifecycle: Drafts, recents, files/folders/resources,
-  durable storage, import/export, templates, and browser equivalents of native chrome.
-  Verify refresh recovery, multiple files, binary preservation, and storage failure behavior.
+- [x] Implement browser Drafts, recents, files/folders/resources, durable storage,
+  file/directory/ZIP imports, ZIP downloads, and browser menus.
+  Verify refresh recovery, multiple files, binary preservation, and concurrent tab conflicts.
+- [ ] Complete browser workspace recovery, resource management, history and templates.
+  Fault-injected write failures preserve current source for ZIP recovery.
+  Verify initial storage denial, custom font workflows and template initialization.
 - [ ] Wire WASM Tinymist language queries, diagnostics, completion, navigation, formatting,
   exports, and semantic tools. Verify with the real runtime, including packages.
 - [ ] Add reproducible WASM/build commands, lazy loading, cache policy, size audit, and CI.

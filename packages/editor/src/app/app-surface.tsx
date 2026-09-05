@@ -33,7 +33,7 @@ export function AppSurface(view: ReturnType<typeof useAppViewModel>): JSX.Elemen
     exportApi, exportController, handleCopyWorkspacePath,
     handleCopyWorkspaceText, handleCreateDraftWorkspace, handleCreateWorkspaceEntry,
     handleDeleteRecentEntry, handleDeleteWorkspaceEntry, handleEditorHistory,
-    handleImportWorkspaceEntries, handleKeepCurrentConflictVersion, handleLocateWorkspaceEntry,
+    handleImportWorkspaceEntries, handleImportWorkspaceFiles, handleKeepCurrentConflictVersion, handleLocateWorkspaceEntry,
     handleMoveWorkspaceEntry, handleOpenRecentEntry, handleOpenWorkspacePath,
     handleOpenWorkspaceSourceFile, handleRenameRecentEntry, handleRenameWorkspaceEntry,
     handleRequestOpenItem, handleRevealWorkspacePath, handleSaveWorkspace,
@@ -90,10 +90,12 @@ export function AppSurface(view: ReturnType<typeof useAppViewModel>): JSX.Elemen
         onToggleDocumentFileFocus={handleToggleDocumentFileFocus}
         onCreateWorkspaceEntry={handleCreateWorkspaceEntry} onRenameWorkspaceEntry={handleRenameWorkspaceEntry}
         onMoveWorkspaceEntry={handleMoveWorkspaceEntry} onImportWorkspaceEntries={handleImportWorkspaceEntries}
+        onImportWorkspaceFiles={workspacePersistence?.importWorkspaceFiles ? handleImportWorkspaceFiles : undefined}
         resolveDroppedFilePath={workspacePersistence?.resolveDroppedFilePath}
         resolveFileSearchContent={resolveFileSearchContent} fileRevealRequest={workspaceFileRevealRequest}
         onDeleteWorkspaceEntry={handleDeleteWorkspaceEntry}
-        onRevealWorkspacePath={handleRevealWorkspacePath} onShowWorkspacePathInfo={handleShowWorkspacePathInfo}
+        onRevealWorkspacePath={workspacePersistence?.revealWorkspacePath ? handleRevealWorkspacePath : undefined}
+        onShowWorkspacePathInfo={handleShowWorkspacePathInfo}
         onOpenWorkspacePath={handleOpenWorkspacePath}
         onCopyWorkspacePath={handleCopyWorkspacePath}
         onCopyWorkspaceText={handleCopyWorkspaceText}

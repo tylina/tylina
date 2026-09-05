@@ -1,0 +1,16 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { defineConfig } from 'vite'
+import react from '@vitejs/plugin-react'
+
+const runtime = JSON.parse(readFileSync(new URL('../../packages/wasm-runtime/generated/runtime.json', import.meta.url), 'utf8'))
+export default defineConfig({
+  base: './',
+  publicDir: fileURLToPath(new URL('../../packages/editor/public', import.meta.url)),
+  assetsInclude: ['**/*.onnx'],
+  define: { __TYLINA_TYPST_VERSION__: JSON.stringify(runtime.typst) },
+  plugins: [react()],
+  optimizeDeps: { exclude: ['detypify-service', 'onnxruntime-web'] },
+  worker: { format: 'es' },
+  build: { target: 'es2022' }
+})

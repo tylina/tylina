@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 
-import { decodeEditableUtf8Text } from '../../../src/main/workspace-persistence/text-content'
+import { decodeEditableUtf8Text } from '@tylina/editor-host/workspace-text-content'
 
 const encode = (text: string): Uint8Array => new TextEncoder().encode(text)
 

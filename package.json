@@ -72,7 +72,10 @@
     "pretest:wasm": "pnpm prepare:web-runtime",
     "test:wasm": "node --test packages/wasm-runtime/tests/compiler.test.mjs",
     "pretest:wasm:browser": "pnpm prepare:web-runtime",
-    "test:wasm:browser": "pnpm --filter @tylina/wasm-runtime exec playwright test"
+    "test:wasm:browser": "pnpm --filter @tylina/wasm-runtime exec playwright test",
+    "dev:web": "pnpm --filter @tylina/web dev",
+    "build:web": "pnpm --filter @tylina/web build",
+    "test:web:browser": "pnpm --filter @tylina/web exec playwright test"
   },
   "devDependencies": {
     "@electron/asar": "3.4.1",

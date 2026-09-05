@@ -1,0 +1,31 @@
+body { display: flex; flex-direction: column; overflow: hidden; }
+#root { flex: 1; min-height: 0; height: auto; }
+#web-toolbar {
+  display: flex; align-items: center; gap: 4px; flex: 0 0 38px; padding: 0 12px;
+  border-bottom: 1px solid var(--tylina-border-subtle); background: var(--tylina-surface);
+  color: var(--tylina-text); font: 12px var(--tylina-font-ui); overflow-x: auto;
+}
+.web-brand { font-weight: 650; margin-right: 12px; }
+.web-toolbar-spacer { flex: 1; }
+.web-save-status { white-space: nowrap; color: var(--tylina-text-muted); margin: 0 8px; }
+#web-toolbar button, .tylina-browser-dialog button {
+  color: inherit; font: inherit; white-space: nowrap; border: 0; border-radius: 4px;
+  background: transparent; padding: 5px 8px; cursor: pointer;
+}
+#web-toolbar button:hover, #web-toolbar button[aria-pressed='true'] { background: var(--tylina-surface-active); }
+#web-toolbar button:disabled { opacity: .4; cursor: default; }
+#web-toolbar button:focus-visible { outline: 2px solid var(--tylina-border-focus); outline-offset: -1px; }
+.web-loading { margin: 24px; font-size: 14px; color: var(--tylina-text-muted); }
+#web-notice { padding: 8px 16px; font: 13px var(--tylina-font-ui); color: var(--tylina-danger); border-bottom: 1px solid var(--tylina-border-subtle); }
+.tylina-browser-dialog {
+  width: min(430px, calc(100vw - 32px)); padding: 24px; border: 1px solid var(--tylina-border);
+  border-radius: 8px; box-shadow: var(--tylina-shadow-raised); color: var(--tylina-text);
+  background: var(--tylina-surface); font: 13px var(--tylina-font-ui);
+}
+.tylina-browser-dialog::backdrop { background: rgb(0 0 0 / 20%); }
+.tylina-browser-dialog h2 { font-size: 16px; margin: 0 0 12px; }
+.tylina-browser-dialog p { color: var(--tylina-text-muted); white-space: pre-wrap; line-height: 1.6; }
+.tylina-browser-dialog input { width: 100%; margin-bottom: 16px; padding: 8px; color: inherit; background: var(--tylina-surface); border: 1px solid var(--tylina-border); border-radius: 4px; }
+.tylina-browser-dialog form > div { display: flex; justify-content: flex-end; gap: 8px; }
+.tylina-browser-dialog button { background: var(--tylina-surface-active); }
+@media (max-width: 600px) { #web-toolbar { padding-inline: 6px; } .web-brand { margin-right: 4px; } }

@@ -1,0 +1,27 @@
+import { createBrowserHost } from '@tylina/browser-host'
+import { mountEditorWindow } from '@tylina/editor'
+import { mountToolbar } from './toolbar'
+import './web.css'
+
+const root = document.getElementById('root')!
+const notice = document.getElementById('web-notice')!
+function showError(error: unknown) {
+  notice.textContent = error instanceof Error ? error.message : String(error)
+  notice.hidden = false
+}
+
+try {
+  const browser = await createBrowserHost({ onError: showError })
+  const editor = mountEditorWindow(root, browser.host)
+  const disposeToolbar = mountToolbar(document.getElementById('web-toolbar')!, browser, showError)
+  if (import.meta.hot) import.meta.hot.dispose(() => {
+    disposeToolbar(); editor.dispose(); browser.dispose()
+  })
+} catch (error) {
+  root.replaceChildren()
+  showError(error)
+  const retry = document.createElement('button')
+  retry.textContent = 'Retry opening Tylina'
+  retry.onclick = () => location.reload()
+  root.append(retry)
+}

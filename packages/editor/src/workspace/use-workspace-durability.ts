@@ -377,6 +377,20 @@ export function useWorkspaceDurability({
     return saveExternal(workspaceRef.current)
   }, [restoreMissingMainFile, saveAs, saveExternal])
 
+  const persistSessionChecked = useCallback(async (persistSession: () => Promise<unknown>): Promise<boolean> => {
+    const result = await persistSession()
+    if (typeof result === 'object' && result !== null && 'status' in result && result.status === 'conflict') {
+      const rootPath = 'rootPath' in result && typeof result.rootPath === 'string'
+        ? result.rootPath : workspaceRef.current.rootPath
+      const nextIssue: WorkspaceSaveIssue = { kind: 'conflict', paths: [rootPath] }
+      issueRef.current = nextIssue
+      setIssue(nextIssue)
+      onDraftConflictStateChangeRef.current?.(rootPath, true)
+      return false
+    }
+    return true
+  }, [])
+
   const prepareWorkspaceSwitch = useCallback(async (
     persistSession: () => Promise<unknown>
   ): Promise<boolean> => {
@@ -390,20 +404,18 @@ export function useWorkspaceDurability({
           baseline &&
           isWorkspaceContentDirty({ current: workspaceRef.current, baseline })
         ) return false
-        await persistSession()
-        return true
+        return await persistSessionChecked(persistSession)
       }
       if (hasUnsavedChanges && activeRecentEntryKindRef.current !== 'untitled') {
         const saved = await save()
         if (!saved) return false
       }
-      await persistSession()
-      return true
+      return await persistSessionChecked(persistSession)
     } catch (error) {
       reportError(error)
       return false
     }
-  }, [hasUnsavedChanges, reportError, save])
+  }, [hasUnsavedChanges, reportError, save, persistSessionChecked])
 
   const prepareApplicationClose = useCallback(async (
     persistSession: () => Promise<unknown>
@@ -419,8 +431,7 @@ export function useWorkspaceDurability({
           baseline &&
           isWorkspaceContentDirty({ current: workspaceRef.current, baseline })
         ) return false
-        await persistSession()
-        return true
+        return await persistSessionChecked(persistSession)
       }
       if (activeRecentEntryKindRef.current !== 'untitled') {
         if (issueRef.current) return false
@@ -431,13 +442,12 @@ export function useWorkspaceDurability({
           if (!saved) return false
         }
       }
-      await persistSession()
-      return true
+      return await persistSessionChecked(persistSession)
     } catch (error) {
       reportError(error)
       return false
     }
-  }, [diskWorkspaceRef, reportError, saveExternal, writeQueue])
+  }, [diskWorkspaceRef, reportError, saveExternal, writeQueue, persistSessionChecked])
 
   useEffect(() => {
     if (

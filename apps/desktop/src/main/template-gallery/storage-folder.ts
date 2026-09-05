@@ -6,7 +6,7 @@ import {
   createVirtualWorkspacePath,
   isPersistedDraftWorkspaceRootPath
 } from '@tylina/editor-host/virtual-workspace-path'
-import { decodeEditableUtf8Text } from '../workspace-persistence/text-content'
+import { decodeEditableUtf8Text } from '@tylina/editor-host/workspace-text-content'
 
 interface StorageFolderEntry {
   storagePath: string

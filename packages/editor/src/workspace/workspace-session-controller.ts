@@ -5,6 +5,7 @@ import type {
   WorkspaceCreateEntryRequest,
   WorkspaceDeleteEntryRequest,
   WorkspaceImportEntriesRequest,
+  WorkspaceImportFilesRequest,
   WorkspaceMoveEntryRequest,
   WorkspacePathActionRequest,
   WorkspaceRenameEntryRequest
@@ -41,6 +42,7 @@ export interface WorkspaceSessionController {
   handleRenameWorkspaceEntry(request: WorkspaceRenameEntryRequest): void
   handleMoveWorkspaceEntry(request: WorkspaceMoveEntryRequest): void
   handleImportWorkspaceEntries(request: WorkspaceImportEntriesRequest): void
+  handleImportWorkspaceFiles(request: WorkspaceImportFilesRequest): void
   handleDeleteWorkspaceEntry(request: WorkspaceDeleteEntryRequest): void
   handleRevealWorkspacePath(request: WorkspacePathActionRequest): void
   handleShowWorkspacePathInfo(request: WorkspacePathActionRequest): void

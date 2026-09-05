@@ -176,6 +176,12 @@ export interface WorkspaceImportEntriesRequest extends WorkspaceEntryMutationBas
   targetParentPath: string
 }
 
+/** Browser-selected files are bytes, never native filesystem paths. */
+export interface WorkspaceImportFilesRequest extends WorkspaceEntryMutationBase {
+  files: File[]
+  targetParentPath: string
+}
+
 export interface WorkspacePastedImageWriteRequest {
   rootPath: string
   sourceFilePath: string
@@ -323,8 +329,9 @@ export interface WorkspacePersistenceApi {
   deleteWorkspaceEntry(
     request: WorkspaceDeleteEntryRequest
   ): Promise<PersistedWorkspaceRecord | null>
-  resolveDroppedFilePath(file: File): string
-  revealWorkspacePath(request: WorkspacePathActionRequest): Promise<void>
+  importWorkspaceFiles?(request: WorkspaceImportFilesRequest): Promise<PersistedWorkspaceRecord | null>
+  resolveDroppedFilePath?(file: File): string
+  revealWorkspacePath?(request: WorkspacePathActionRequest): Promise<void>
   showWorkspacePathInfo(request: WorkspacePathActionRequest): Promise<void>
   openWorkspacePath(request: WorkspacePathActionRequest): Promise<void>
   copyWorkspacePath(request: WorkspacePathActionRequest): Promise<void>

@@ -96,6 +96,9 @@ end/cancel 与 undo/redo 分组完全遵循 pinned Monaco characterization，不
 Electron 的 main/preload 和 Web adapter 都从该包引用契约。
 宿主通过 React context 注入已实现的能力，共享组件不读取 `window.tylina`。
 Electron renderer 入口只挂载编辑器与 presenter，原生窗口 API 仍由 preload 注入。
+`apps/web` 独立构建浏览器页面，`packages/browser-host` 拥有文件选择、下载、浏览器菜单与持久化。
+文件拖入通过 `File` bytes 传递；浏览器对象不得伪装成 native filesystem path。
+浏览器不提供 Finder/Explorer reveal capability，共享菜单按宿主能力显示对应操作。
 
 React renderer 负责产品 UI、Document target 状态机、输入、overlays、Monaco、workspace chrome 和用户意图。
 它不直接读取任意磁盘路径，不根据 SVG/DOM 猜 Typst 结构。
@@ -1096,11 +1099,20 @@ Markup 中的 `#sym.name` 使用 inline source whitespace 结束 code expression
 
 ## Workspace 与持久化
 
-产品对象分为:
+Electron 产品对象分为:
 
 - Draft: Tylina app data 中的真实单 `.typ` 文件；
 - File: 用户磁盘中的单 `.typ` 文件；
 - Workspace: 用户选择的目录，可有多个 source/resource 和可空 main。
+
+浏览器的 Draft 与导入工作区保存在 IndexedDB，source、resource bytes 与 session 引用在同一事务中提交。
+导入文件或文件夹创建浏览器副本，不声称持有磁盘写回权限；Save As 创建独立浏览器工作区，
+Download ZIP 导出当前 canonical source、resources 与空目录，压缩解压由独立 Worker 执行。
+字体与包缓存属于可重建数据，不进入工作区持久化事务。
+跨标签页通过 BroadcastChannel 通知变化；保存使用调用方 baseline 合并独立文件修改，
+同一文件的并发修改返回 conflict，失败或中断的事务不发布部分内容。
+删除 Draft 后，旧标签页不能用旧 baseline 自动重建它；移除普通 recent 只移除入口，保留已存工作区。
+Draft 最终 session 写入发生 conflict 时，工作区切换与应用关闭必须保留当前内容并返回失败。
 
 持久化根由 Electron `userData` 决定，测试可用 `TYLINA_USER_DATA_DIR` 覆盖。版本目录 `v1/` 当前职责:
 

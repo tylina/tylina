@@ -35,6 +35,7 @@ import type {
   WorkspaceCreateEntryRequest,
   WorkspaceDeleteEntryRequest,
   WorkspaceImportEntriesRequest,
+  WorkspaceImportFilesRequest,
   WorkspaceMoveEntryRequest,
   WorkspacePathActionRequest,
   WorkspaceRenameEntryRequest
@@ -78,10 +79,11 @@ export function WorkspaceSidebar({
   onRenameWorkspaceEntry = () => undefined,
   onMoveWorkspaceEntry = () => undefined,
   onImportWorkspaceEntries = () => undefined,
+  onImportWorkspaceFiles,
   onDeleteWorkspaceEntry = () => undefined,
   resolveDroppedFilePath,
   resolveFileSearchContent,
-  onRevealWorkspacePath = () => undefined,
+  onRevealWorkspacePath,
   onShowWorkspacePathInfo = () => undefined,
   onOpenWorkspacePath = () => undefined,
   onCopyWorkspacePath = () => undefined,
@@ -111,6 +113,7 @@ export function WorkspaceSidebar({
   onMoveWorkspaceEntry?: (request: WorkspaceMoveEntryRequest) => void
   onImportWorkspaceEntries?: (request: WorkspaceImportEntriesRequest) => void
   onDeleteWorkspaceEntry?: (request: WorkspaceDeleteEntryRequest) => void
+  onImportWorkspaceFiles?: (request: WorkspaceImportFilesRequest) => void
   resolveDroppedFilePath?: (file: File) => string
   resolveFileSearchContent?: (
     workspaceRootPath: string,
@@ -463,6 +466,7 @@ export function WorkspaceSidebar({
                     onRenameWorkspaceEntry={onRenameWorkspaceEntry}
                     onMoveWorkspaceEntry={onMoveWorkspaceEntry}
                     onImportWorkspaceEntries={onImportWorkspaceEntries}
+                    onImportWorkspaceFiles={onImportWorkspaceFiles}
                     resolveDroppedFilePath={resolveDroppedFilePath}
                     resolveFileSearchContent={resolveFileSearchContent}
                     revealedFilePath={
