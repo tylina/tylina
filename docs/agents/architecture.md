@@ -151,6 +151,20 @@ React renderer 负责产品 UI、Document target 状态机、输入、overlays�
 Electron 的 main adapter 只负责 binary discovery、窗口转发与 IPC。
 销毁实例后，迟到请求必须失败，不能重新创建进程；切换 workspace 的初始化仍使用独立会话。
 
+### DeepSeek Harness
+
+`integrations/deepseek-harness` 以两个独立 profile bundle 分发相同 Web 应用。
+WASM bundle 使用浏览器 Worker；native bundle 携带当前平台的 Tinymist binary，
+通过宿主注入的同源 endpoint 连接共用 Node 运行时。
+每条连接独立拥有 preview、command 与 LSP 会话；关闭连接或卸载插件时销毁进程并拒绝 pending requests。
+普通 URL 参数不能选择原生进程、命令、cwd 或编译的磁盘权限。
+
+插件通过 Harness sidebar slot 注册独立文档窗口，隐藏窗口保留编辑会话。
+浏览器仍拥有 canonical workspace 与持久化；原生编译不改变 Draft 的保存位置。
+应用资源与 socket 使用 Harness Connection 的认证和 Host/Origin 检查。
+同源编译资源请求携带宿主会话，跨源 package registry 请求不携带登录凭据。
+分发包包含构建后的应用与运行时，不依赖 `local/` checkout、安装脚本或运行时下载 binary。
+
 ### Main 与 preload
 
 Electron main 拥有系统 dialog、文件系统、持久化、sidecar/LSP 进程和原生菜单。Preload 只暴露结构化、可审计的 IPC 能力。

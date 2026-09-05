@@ -1,0 +1,47 @@
+import { cp, mkdir, readFile, writeFile, access, chmod, rm } from 'node:fs/promises'
+import { createRequire } from 'node:module'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const base = dirname(fileURLToPath(import.meta.url))
+const root = join(base, '../..')
+const require = createRequire(join(base, 'plugin/package.json'))
+const { build } = require('esbuild')
+const target = process.argv[2]
+if (target !== 'wasm' && target !== 'native') throw new Error('Choose wasm or native')
+const directory = join(base, `bundle-${target}`)
+const manifest = JSON.parse(await readFile(join(directory, 'package.json'), 'utf8'))
+await mkdir(join(directory, 'dist/licenses'), { recursive: true })
+await cp(join(root, 'vendor/tinymist/LICENSE'), join(directory, 'dist/licenses/tinymist.txt'))
+
+await build({ entryPoints: [join(base, target === 'wasm' ? 'plugin/src/index.ts' : 'bundle-native/src/index.ts')], outfile: join(directory, 'dist/index.js'),
+  bundle: true, platform: 'node', format: 'esm', target: 'node22',
+  external: ['@deepseek-ai/cordis', 'ws'],
+  alias: { '@tylina/dsh-plugin': join(base, 'plugin/src/index.ts') },
+  banner: { js: "import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);" }
+})
+// The Harness module table supplies React; Tylina's editor itself stays in its iframe.
+await build({ entryPoints: [join(base, 'plugin/src/client/index.tsx')], outfile: join(directory, 'dist/client.js'),
+  bundle: true, platform: 'browser', format: 'cjs', target: 'es2022', jsx: 'automatic',
+  external: ['react', 'react/jsx-runtime', 'react-dom', '@deepseek-ai/cordis'],
+  banner: { js: `window.__ModuleLoader__.load({ id: ${JSON.stringify(manifest.name)}, factory: (require) => { var module = { exports: {} }; var exports = module.exports;` },
+  footer: { js: 'return module.exports; } });' }
+})
+{
+  const web = join(root, 'apps/web/dist')
+  await access(join(web, 'index.html'))
+  await rm(join(directory, 'dist/web'), { recursive: true, force: true })
+  await cp(web, join(directory, 'dist/web'), { recursive: true, force: true })
+}
+if (target === 'native') {
+  const runtime = join(directory, 'runtime')
+  await mkdir(runtime, { recursive: true })
+  for (const name of ['tinymist', 'tylina-tinymist']) {
+    const executable = `${name}${process.platform === 'win32' ? '.exe' : ''}`
+    await cp(join(root, 'apps/desktop/resources/runtime', executable), join(runtime, executable))
+    if (process.platform !== 'win32') await chmod(join(runtime, executable), 0o755)
+  }
+  const revision = (await readFile(join(root, 'apps/desktop/resources/runtime/tinymist-revision.txt'), 'utf8')).trim()
+  await writeFile(join(runtime, 'manifest.json'), JSON.stringify({ platform: process.platform, arch: process.arch, revision }, null, 2) + '\n')
+}
+process.stdout.write(`Built ${manifest.name}\n`)

@@ -1,0 +1,53 @@
+{
+  "name": "@tylina/dsh-native",
+  "version": "0.3.1",
+  "type": "module",
+  "license": "UNLICENSED",
+  "description": "Tylina native runtime bundle for DeepSeek Harness",
+  "exports": {
+    "./package.json": "./package.json",
+    ".": "./dist/index.js",
+    "./client": "./dist/client.js"
+  },
+  "files": [
+    "cordis.patch.yml",
+    "dist",
+    "runtime"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-renderer",
+        "@deepseek-ai/dsh-client-ui-sidebar"
+      ]
+    }
+  },
+  "dependencies": {
+    "ws": "^8.18.3"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "bundle": "node ../build.mjs native"
+  },
+  "devDependencies": {
+    "@tylina/dsh-plugin": "workspace:*",
+    "typescript": "^6.0.3",
+    "@types/node": "^26.1.0"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "^4.0.2"
+  },
+  "publishConfig": {
+    "executableFiles": [
+      "runtime/tinymist",
+      "runtime/tylina-tinymist"
+    ]
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  }
+}

@@ -5,13 +5,16 @@
   "type": "module",
   "exports": {
     "./language-service": "./src/language-service.ts",
-    "./lsp-transport": "./src/lsp-transport.ts"
+    "./lsp-transport": "./src/lsp-transport.ts",
+    "./embedding": "./src/embedding.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@tylina/editor-host": "workspace:*"
+    "@tylina/editor-host": "workspace:*",
+    "@tylina/document-intelligence": "workspace:*",
+    "@tylina/embed": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^26.1.0",

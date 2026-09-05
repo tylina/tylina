@@ -1,5 +1,6 @@
 import { createBrowserHost } from '@tylina/browser-host'
 import { mountEditorWindow } from '@tylina/editor'
+import { readHostRuntime } from './runtime'
 import { mountToolbar } from './toolbar'
 import './web.css'
 
@@ -11,7 +12,7 @@ function showError(error: unknown) {
 }
 
 try {
-  const browser = await createBrowserHost({ onError: showError })
+  const browser = await createBrowserHost({ ...await readHostRuntime(showError), onError: showError })
   browser.host.chrome = 'host'
   const editor = mountEditorWindow(root, browser.host)
   const disposeToolbar = mountToolbar(document.getElementById('web-toolbar')!, browser, showError)

@@ -112,7 +112,10 @@ remain server-owned, and the editor uses portable workspace identities.
 - [ ] Implement browser AI through explicit host capabilities, with canonical source edits,
   user-visible tool activity, cancellation, and recoverable failures. Keep credentials and
   AI sessions outside document source and compiler state; verify the real inference path.
-- [ ] Deliver the deepseek-harness plugin with native server and client WASM configurations.
+- [x] Package separate, self-contained deepseek-harness native and WASM bundles.
+  Verify actual tarball installation, authenticated Harness loading, real compilation and formatting,
+  saved Source edits, hide/reopen, refresh recovery and native process disposal.
+- [ ] Complete deepseek-harness workspace/session and AI integration.
   Reuse the editor embedding and runtime protocols; verify loading, editing, saves, AI
   integration, session isolation, and disposal in the actual harness.
 

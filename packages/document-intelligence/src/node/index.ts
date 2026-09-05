@@ -14,3 +14,5 @@ export {
   type TinymistSidecarProvider,
   type TinymistSidecarProviderOptions
 } from './tinymist-sidecar-provider'
+
+export { createRestartingSidecarTransport, type RestartingSidecarTransport } from './restarting-sidecar-transport'

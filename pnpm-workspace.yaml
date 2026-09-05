@@ -1,6 +1,7 @@
 packages:
   - apps/*
   - packages/*
+  - integrations/deepseek-harness/*
 
 overrides:
   '@types/hast': 3.0.4

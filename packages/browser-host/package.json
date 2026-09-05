@@ -6,7 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./embedding": "./src/embedding.ts",
-    "./presenter-audience": "./src/presenter/audience.ts"
+    "./presenter-audience": "./src/presenter/audience.ts",
+    "./remote-runtime": "./src/remote-runtime.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
@@ -16,7 +17,8 @@
     "@tylina/editor-host": "workspace:*",
     "@tylina/wasm-runtime": "workspace:*",
     "fflate": "0.8.3",
-    "@tylina/templates": "workspace:*"
+    "@tylina/templates": "workspace:*",
+    "@tylina/embed": "workspace:*"
   },
   "devDependencies": {
     "typescript": "^6.0.3",

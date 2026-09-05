@@ -1,0 +1,44 @@
+{
+  "name": "@tylina/dsh-wasm",
+  "version": "0.3.1",
+  "type": "module",
+  "license": "UNLICENSED",
+  "description": "Tylina wasm runtime bundle for DeepSeek Harness",
+  "exports": {
+    "./package.json": "./package.json",
+    ".": "./dist/index.js",
+    "./client": "./dist/client.js"
+  },
+  "files": [
+    "cordis.patch.yml",
+    "dist"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-renderer",
+        "@deepseek-ai/dsh-client-ui-sidebar"
+      ]
+    }
+  },
+  "dependencies": {
+    "ws": "^8.18.3"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "^4.0.2"
+  },
+  "devDependencies": {
+    "@tylina/dsh-plugin": "workspace:*",
+    "typescript": "^6.0.3"
+  },
+  "scripts": {
+    "bundle": "node ../build.mjs wasm"
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  }
+}

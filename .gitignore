@@ -17,3 +17,5 @@ coverage/
 apps/desktop/resources/runtime/
 release/
 packages/wasm-runtime/generated/
+
+integrations/deepseek-harness/bundle-native/runtime/
