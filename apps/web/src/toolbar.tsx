@@ -37,13 +37,15 @@ function Toolbar({ browser, onError, restoreEditor }: Props & { restoreEditor():
   const file = [
     host.workspaceNavigation === false ? [] : [action(t('new'), () => menus.commands.newDraft.emit(), <IconFilePlus {...icon} />),
       action(t('open'), () => menus.commands.openWorkspaceItem.emit('file'), <IconFolderOpen {...icon} />, `${mod}O`),
-      action(t('importFolder'), () => menus.commands.openWorkspaceItem.emit('workspace'))],
+      action(t('importFolder'), () => menus.commands.openWorkspaceItem.emit('workspace')),
+      ...(browser.links ? [action(t('openUrl'), () => browser.links!.show('open'))] : [])],
     host.workspaceNavigation === false || !fileState.recentEntries.length ? [] : [{ label: t('recent'), groups: [
       fileState.recentEntries.map((entry) => action(entry.label, () => menus.commands.openRecentEntry.emit(entry)))
     ] }],
     [action(t('save'), () => { void lifecycle.save().catch(onError) }, <IconDeviceFloppy {...icon} />, `${mod}S`),
       ...(host.workspaceNavigation === false ? [] : [action(t('saveCopy'), () => menus.commands.saveWorkspaceAs.emit(), <IconCopy {...icon} />, `⇧${mod}S`)]),
       action(t('downloadZip'), () => { void browser.downloadWorkspace().catch(onError) }, <IconDownload {...icon} />)],
+    ...(browser.links ? [[action(t('workspaceLinks'), () => browser.links!.show('share'))]] : []),
     [{ ...action(t('history'), browser.history.show, <IconHistory {...icon} />), disabled: !fileState.canShowHistory }],
     [action(t('exportPdf'), browser.exports.quickPdf, <IconDownload {...icon} />),
       action(t('exportTool'), browser.exports.show)]

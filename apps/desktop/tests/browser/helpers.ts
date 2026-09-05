@@ -6,7 +6,7 @@ import type { PersistedWorkspaceRecord } from '@tylina/editor-host/workspace-per
 export async function savedWorkspace(page: Page): Promise<PersistedWorkspaceRecord | null> {
   return page.evaluate(async () => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open('tylina-workspaces', 1)
+      const request = indexedDB.open('tylina-workspaces')
       request.onsuccess = () => resolve(request.result)
       request.onerror = () => reject(request.error)
     })
@@ -38,9 +38,11 @@ export async function downloadMain(page: Page): Promise<string> {
 
 export async function webMenuAction(page: Page, menu: string, item: string) {
   const top = page.getByRole('button', { name: menu, exact: true })
+  const compact = page.getByRole('button', { name: 'Main menu', exact: true })
+  await expect.poll(async () => await top.isVisible() || await compact.isVisible()).toBe(true)
   if (await top.isVisible()) await top.click()
   else {
-    await page.getByRole('button', { name: 'Main menu', exact: true }).click()
+    await compact.click()
     await page.getByRole('menuitem', { name: menu, exact: true }).click()
   }
   await page.getByRole('menuitem', { name: item, exact: true }).click()

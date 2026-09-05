@@ -358,6 +358,9 @@ importers:
       '@tylina/embed':
         specifier: workspace:*
         version: link:../embed
+      '@tylina/repository':
+        specifier: workspace:*
+        version: link:../repository
       '@tylina/templates':
         specifier: workspace:*
         version: link:../templates
@@ -534,6 +537,16 @@ importers:
       '@types/node':
         specifier: ^26.1.0
         version: 26.1.2
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+
+  packages/repository:
+    dependencies:
+      '@tylina/editor-host':
+        specifier: workspace:*
+        version: link:../editor-host
+    devDependencies:
       typescript:
         specifier: ^6.0.3
         version: 6.0.3

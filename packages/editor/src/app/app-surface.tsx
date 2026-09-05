@@ -1,3 +1,4 @@
+import { WorkspaceLinks } from '../workspace/links-ui'
 import { TYLINA_RENDERED_EVENT, activateSourceEditingSurface } from "../editor/state";
 import { SplitSurface } from "../split/surface-ui";
 import { ConnectedSourcePane } from "../source-editor/connected-pane";
@@ -186,6 +187,7 @@ export function AppSurface(view: ReturnType<typeof useAppViewModel>): JSX.Elemen
           onPreview={exportController.previewExport}
         />
       ) : null}
+      <WorkspaceLinks />
       <ConnectedContentImportTool
         api={contentImportApi}
         documentIntelligence={documentIntelligence}

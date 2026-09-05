@@ -1,6 +1,7 @@
 import type { EditorHost } from '@tylina/editor-host'
 import { createDocumentIntelligenceHost } from '@tylina/editor-host/document-intelligence-client'
 import { createBrowserCompiler, createBrowserLanguageService } from '@tylina/wasm-runtime'
+import { createBrowserWorkspaceLinks } from './workspace/links'
 import { openWorkspaceDatabase } from './workspace/database'
 import { BrowserWorkspaceStore } from './workspace/store'
 import { createBrowserWorkspacePersistence } from './workspace/persistence'
@@ -46,6 +47,7 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
   const sourceCommands = options.runtime?.sourceCommands ?? createBrowserCompiler()
   const languageService = options.runtime?.languageService ?? createBrowserLanguageService()
   const menus = createBrowserMenus()
+  const links = options.workspaceNavigation === false ? undefined : createBrowserWorkspaceLinks(store, lifecycle, menus)
   const settings = createBrowserSettings()
   const tools = createBrowserTools()
   const presenter = createBrowserPresenter()
@@ -61,6 +63,7 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
   const persistence = createBrowserWorkspacePersistence(store, surface, (files) => validateFontFiles(sourceCommands, files))
   const host: EditorHost = {
     workspaceNavigation: options.workspaceNavigation,
+    workspaceLinks: links?.api,
     templateGallery: templates.api,
     workspaceHistory: history.api,
     presenter: presenter.api,
@@ -73,7 +76,7 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
     applicationMenu: menus.api, editorSettings: settings.api, editorTools: tools.api, applicationLifecycle: lifecycle.api
   }
   return {
-    host, menus, tools, settings, editor, templates, history, presenter, exports, lifecycle,
+    host, menus, links, tools, settings, editor, templates, history, presenter, exports, lifecycle,
     async downloadWorkspace() {
       const snapshot = lifecycle.snapshot()
       if (!snapshot) throw new Error('No workspace is open')
@@ -81,7 +84,7 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
       const name = entry?.label ?? createWorkspacePathBasename(snapshot.mainFilePath ?? snapshot.rootPath)
       surface.download(`${name}.zip`, await packWorkspace(snapshot), 'application/zip')
     },
-    dispose() { editor.dispose(); exports.dispose(); presenter.dispose(); history.dispose(); templates.dispose(); compiler.dispose(); sourceCommands.dispose(); languageService.dispose(); store.dispose(); menus.dispose(); tools.dispose(); settings.dispose(); lifecycle.dispose() }
+    dispose() { links?.dispose(); editor.dispose(); exports.dispose(); presenter.dispose(); history.dispose(); templates.dispose(); compiler.dispose(); sourceCommands.dispose(); languageService.dispose(); store.dispose(); menus.dispose(); tools.dispose(); settings.dispose(); lifecycle.dispose() }
   }
 }
 

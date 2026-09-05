@@ -123,6 +123,27 @@ React renderer 负责产品 UI、Document target 状态机、输入、overlays�
 - `export`: Tinymist command/options、当前 workspace 同步、Export Tool 与状态提示；
 - `compile` / `async`: request identity、single-flight 与 latest-result 调度。
 
+### Workspace 地址与打开
+
+共享 renderer 的打开控制器处理新建、最近项目、系统文件和宿主地址请求。
+加载期间输入继续同步推进；切换前保存最新内容，保存期间的新输入也必须提交。
+较旧的异步打开请求不能覆盖较新的选择；IME、Lens 或其它未提交 draft 阻止切换。
+同 root 的 File 与 Workspace 仍是不同 session；File 的 main 也是其身份的一部分。
+在同一 workspace 内导航使用当前 canonical text，不能从持久化旧内容重建已有 model/history。
+
+Web 使用 query 地址，保留部署目录。`workspace` 是不含本机路径的 opaque ID；
+`repo` 与独立 `ref` 标识远程工作副本。`main`、`file` 是 canonical relative paths，
+空 `main` 表示尚未选择主文件；`view` 选择 Document、Split 或 Slides。
+只切换 main/active file 时也保存对应记录；输入和自动保存不向浏览器 history 增加条目。
+地址索引与工作区内容在同一 IndexedDB transaction 中建立或删除。
+
+`packages/repository` 拥有可在 Browser/Node 运行的 GitHub 读取客户端；
+共享链接界面只消费 host capability。匿名导入固定 commit、下载完整 file tree，
+校验 Git blob hash 并保留 executable mode；有界下载失败或取消时终止其余请求。
+现有远程工作副本优先于新下载，不能用分享地址静默覆盖本地修改。
+共享界面分别给出本浏览器的工作副本地址和固定远程 commit 的分享地址；
+后者不包含尚未推送的修改。Repository metadata、凭据与宿主 query 不写入导出文档或分享链接。
+
 ### Web embedding
 
 `packages/embed` 的轻量 SDK 通过实例专属 MessagePort 连接 `apps/web/embed.html`。

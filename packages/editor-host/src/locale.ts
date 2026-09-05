@@ -1,3 +1,5 @@
+import { APPLICATION_EN } from './locale-application'
+import { WORKSPACE_LINKS_EN } from './locale-workspace-links'
 import { DOCUMENT_TOOLS_EN } from './locale-document-tools'
 import { zh } from './locale-zh'
 import { SETTINGS_EN } from './locale-settings'
@@ -961,15 +963,12 @@ const en = {
   'packagePrefix.finishLens': 'Finish the active source lens before adding the package preamble.',
   'packagePrefix.stale': 'The document changed. Preview the package preamble again.',
   ...SKILLS_EN,
+  ...WORKSPACE_LINKS_EN,
   ...SETTINGS_EN,
   ...THEOREM_EN,
   'common.close': 'Close',
   'common.notReady': 'Tinymist is not ready',
-  'rootError.title': 'Tylina needs to reload',
-  'rootError.description':
-    'An unexpected renderer error stopped this window. Reload to restore the workspace.',
-  'rootError.reload': 'Reload Tylina',
-  'rootError.details': 'Error details'
+  ...APPLICATION_EN,
 } as const
 
 export type TranslationKey = keyof typeof en

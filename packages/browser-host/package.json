@@ -18,7 +18,8 @@
     "@tylina/wasm-runtime": "workspace:*",
     "fflate": "0.8.3",
     "@tylina/templates": "workspace:*",
-    "@tylina/embed": "workspace:*"
+    "@tylina/embed": "workspace:*",
+    "@tylina/repository": "workspace:*"
   },
   "devDependencies": {
     "typescript": "^6.0.3",

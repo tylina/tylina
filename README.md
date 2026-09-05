@@ -67,6 +67,10 @@ apps/web/                       Standalone browser application and static build
 packages/editor/                Shared editor UI, source models, rendering, and static assets
 packages/editor-host/           Typed host capabilities and shared data contracts
 packages/browser-host/          Browser storage, file workflows, menus, and lifecycle
+packages/repository/            Portable GitHub client and verified repository downloads
+packages/node-runtime/          Shared native compiler/LSP sessions outside Electron
+packages/embed/                 Lightweight editor embedding SDK
+integrations/deepseek-harness/   Self-contained native and WASM plugin bundles
 packages/document-intelligence/ TypeScript provider contracts and editing boundary
 crates/tylina-tinymist/         Native Typst/Tinymist sidecar
 packages/wasm-runtime/          Browser WASM build and real-runtime tests

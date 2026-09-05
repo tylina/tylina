@@ -63,6 +63,41 @@ export async function verifyStorage() {
   } finally { store.dispose(); second.dispose(); indexedDB.deleteDatabase(name) }
 }
 
+export async function verifyAddressMigration() {
+  const name = `tylina-address-migration-${crypto.randomUUID()}`
+  const initial = workspace()
+  const legacy = await new Promise<IDBDatabase>((resolve, reject) => {
+    const open = indexedDB.open(name, 1)
+    open.onupgradeneeded = () => {
+      open.result.createObjectStore('workspaces', { keyPath: 'workspace.rootPath' })
+      open.result.createObjectStore('session')
+    }
+    open.onsuccess = () => resolve(open.result)
+    open.onerror = () => reject(open.error)
+  })
+  await new Promise<void>((resolve, reject) => {
+    const tx = legacy.transaction('workspaces', 'readwrite')
+    tx.objectStore('workspaces').put({ workspace: initial, updatedAt: 0 })
+    tx.oncomplete = () => resolve()
+    tx.onabort = () => reject(tx.error)
+  })
+  legacy.close()
+  const database = await openWorkspaceDatabase(name)
+  try {
+    const address = await database.readAddress(initial.rootPath)
+    check(address?.id, 'Migration did not assign a local identity')
+    check((await database.findAddress('id', address.id))?.rootPath === initial.rootPath, 'ID index is missing')
+    await database.transaction(async (tx) => { tx.writeWorkspace({ ...initial, mainFilePath: null }) })
+    check((await database.readAddress(initial.rootPath))?.id === address.id, 'Saving changed the address')
+    const other = { ...initial, rootPath: '/drafts/interrupted' }
+    try { await database.transaction(async (tx) => { tx.writeWorkspace(other); throw new Error('Abort') }) } catch { /* Expected. */ }
+    check(await database.readAddress(other.rootPath) === null, 'Aborted writes leaked an identity')
+    await database.transaction(async (tx) => { tx.removeWorkspace(initial.rootPath) })
+    check(await database.findAddress('id', address.id) === null, 'Deleting a draft retained its address')
+    return true
+  } finally { database.close(); indexedDB.deleteDatabase(name) }
+}
+
 export async function verifyFilesAndArchives() {
   const name = `tylina-test-${crypto.randomUUID()}`
   const store = new BrowserWorkspaceStore(await openWorkspaceDatabase(name), name)

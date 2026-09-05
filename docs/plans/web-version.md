@@ -100,9 +100,13 @@ remain server-owned, and the editor uses portable workspace identities.
   cache invalidation, offline reuse, and actionable download failures.
 - [ ] Run the relevant native Rust/provider/UI suites and Electron interaction checks to
   confirm the second host preserves desktop behavior. Document run/build/deploy instructions.
-- [ ] Implement local-workspace and remote-repository URLs with explicit main-file selection,
-  Slides/page parameters, reload, browser back/forward and share controls. Resolve branch names
-  independently from file paths; support anonymous GitHub opening and compatible Git providers.
+- [x] Add stable local-workspace and anonymous GitHub URLs, explicit main/active file selection,
+  Document/Split/Slides views, refresh, browser back/forward and shared open/share controls.
+  Resolve slash-containing refs through Git; retain local working copies and share pinned commits.
+  Verify actual GitHub downloads, real compilation, source edits, migration and concurrent storage.
+- [ ] Add physical-page URL navigation and additional remote Git providers. Complete symlink,
+  submodule and LFS materialization; oversized or incomplete repositories currently fail explicitly.
+  Add private-repository access with the authenticated Git workflow below.
 - [ ] Add Git status, changes, branch selection, commit, pull and push through a shared host
   contract. Preserve local edits on conflicts and remote ref races; verify authenticated Web
   synchronization without a Tylina server and Electron workflows with actual local repositories.

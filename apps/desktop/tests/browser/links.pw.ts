@@ -1,0 +1,120 @@
+import { expect, test } from '@playwright/test'
+import { zipSync, strToU8 } from 'fflate'
+import { createHash } from 'node:crypto'
+import { savedMain, savedWorkspace, webMenuAction } from './helpers'
+
+test.beforeEach(async ({ page }) => { await page.addInitScript(() => localStorage.setItem('tylina.locale', 'en')) })
+
+test('opens the public undergradmath repository from a real GitHub URL', async ({ page }) => {
+  test.skip(process.env.TYLINA_REAL_GITHUB_SMOKE !== '1', 'Explicit network acceptance suite')
+  test.setTimeout(180_000)
+  const url = new URL('http://127.0.0.1:4181/')
+  url.searchParams.set('repo', 'https://github.com/johanvx/typst-undergradmath')
+  url.searchParams.set('ref', 'fbd23265e521072d6e40196c2849e2c841cbf68c')
+  url.searchParams.set('main', 'undergradmath.typ')
+  await page.goto(url.href)
+  await expect.poll(async () => (await savedMain(page))?.length ?? 0, { timeout: 90_000 }).toBeGreaterThan(1000)
+  await expect(page.locator('.typst-doc')).toBeVisible({ timeout: 90_000 })
+  await expect(page.locator('#web-notice')).toBeHidden()
+  await page.screenshot({ path: '../../.benchmarks/web-real-github.png' })
+})
+
+test('local addresses restore workspaces, main files and views without adding history entries for typing', async ({ page }) => {
+  await page.goto('/')
+  const picker = page.waitForEvent('filechooser')
+  await webMenuAction(page, 'File', 'Open…')
+  await (await picker).setFiles({ name: 'Writing.zip', mimeType: 'application/zip', buffer: Buffer.from(zipSync({
+    'main.typ': strToU8('\ufeffFirst document.'), 'chapters/第二章 %.typ': strToU8('Second document.')
+  })) })
+  await expect.poll(() => savedMain(page)).toBe('\ufeffFirst document.')
+  await expect.poll(() => new URL(page.url()).searchParams.has('workspace')).toBe(true)
+  await page.getByRole('button', { name: 'Split', exact: true }).click()
+  await expect.poll(() => new URL(page.url()).searchParams.get('view')).toBe('split')
+  const first = page.url()
+  const historyLength = await page.evaluate(() => history.length)
+  await page.getByTestId('monaco-source-editor').click({ position: { x: 100, y: 12 } })
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End')
+  await page.keyboard.insertText('\nSaved local edit.')
+  await expect.poll(() => savedMain(page)).toContain('Saved local edit.')
+  expect((await savedMain(page))?.startsWith('\ufeff')).toBe(true)
+  expect(await page.evaluate(() => history.length)).toBe(historyLength)
+  await webMenuAction(page, 'File', 'Workspace links…')
+  const dialog = page.getByRole('dialog', { name: 'Workspace links', exact: true })
+  await expect(dialog).toBeVisible()
+  await expect(dialog.getByLabel('Continue editing in this browser')).toHaveValue(first)
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await webMenuAction(page, 'File', 'New')
+  await expect.poll(() => new URL(page.url()).searchParams.get('workspace')).not.toBe(new URL(first).searchParams.get('workspace'))
+  await page.goBack()
+  await expect.poll(() => savedMain(page)).toContain('Saved local edit.')
+  await expect(page.getByTestId('monaco-source-editor')).toBeVisible()
+  const second = new URL(first)
+  second.searchParams.set('main', 'chapters/第二章 %.typ')
+  second.searchParams.set('file', 'main.typ')
+  await page.goto(second.href)
+  await expect.poll(() => savedMain(page)).toBe('Second document.')
+  await expect.poll(async () => (await savedWorkspace(page))?.activeSourceFilePath?.endsWith('/main.typ')).toBe(true)
+  await expect(page.locator('.typst-doc')).toBeVisible()
+  await page.reload()
+  await expect.poll(() => savedMain(page)).toBe('Second document.')
+  await page.screenshot({ path: '../../.benchmarks/web-workspace-links.png' })
+})
+
+test('a GitHub file URL opens its complete pinned tree, preserves edits on reopen and shares the base commit', async ({ page }) => {
+  const commit = 'a'.repeat(40), tree = 'b'.repeat(40)
+  const files = {
+    'examples/main.typ': '#include "../chapter.typ"\n#image("../assets/pixel.svg")',
+    'chapter.typ': 'Remote document.',
+    'assets/pixel.svg': '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><rect width="20" height="20" fill="blue"/></svg>'
+  }
+  const entries = Object.entries(files).map(([path, contents]) => ({ path, type: 'blob', mode: '100644', size: Buffer.byteLength(contents),
+    sha: createHash('sha1').update(`blob ${Buffer.byteLength(contents)}\0`).update(contents).digest('hex') }))
+  let downloads = 0
+  await page.route('https://api.github.com/repos/testing/project/**', async (route) => {
+    const url = new URL(route.request().url())
+    if (decodeURIComponent(url.pathname).endsWith('/commits/feature/slides')) {
+      await route.fulfill({ json: { sha: commit, commit: { tree: { sha: tree } } } })
+    } else if (url.pathname.includes('/git/trees/')) await route.fulfill({ json: { truncated: false, tree: entries } })
+    else await route.fulfill({ status: 404, json: { message: 'Not found' } })
+  })
+  await page.route('https://raw.githubusercontent.com/testing/project/**', async (route) => {
+    downloads++
+    const path = decodeURIComponent(new URL(route.request().url()).pathname).split('/').slice(4).join('/')
+    await route.fulfill({ body: files[path as keyof typeof files], contentType: 'application/octet-stream' })
+  })
+  await page.goto('/')
+  await webMenuAction(page, 'File', 'Open from URL…')
+  await page.getByLabel('Repository or workspace URL').fill('https://github.com/testing/project/blob/feature/slides/examples/main.typ')
+  await page.getByRole('button', { name: 'Open workspace', exact: true }).click()
+  await expect(page.getByRole('dialog', { name: 'Open a workspace' })).toBeHidden()
+  await expect.poll(() => savedMain(page)).toBe(files['examples/main.typ'])
+  await expect(page.locator('.typst-doc')).toBeVisible()
+  expect(downloads).toBe(3)
+  expect(Object.keys((await savedWorkspace(page))!.files).length + Object.keys((await savedWorkspace(page))!.resources).length).toBe(3)
+  await page.getByRole('button', { name: 'Split', exact: true }).click()
+  await page.getByTestId('monaco-source-editor').click({ position: { x: 100, y: 12 } })
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End')
+  await page.keyboard.insertText('\nUnpublished local edit.')
+  await expect.poll(() => savedMain(page)).toContain('Unpublished local edit.')
+  await expect.poll(() => new URL(page.url()).searchParams.get('ref')).toBe('feature/slides')
+  await page.reload()
+  await expect.poll(() => savedMain(page)).toContain('Unpublished local edit.')
+  await expect(page.locator('.typst-doc')).toBeVisible()
+  expect(downloads).toBe(3)
+  await webMenuAction(page, 'File', 'Workspace links…')
+  const remote = page.getByLabel('Share the remote revision')
+  await expect(remote).toBeVisible()
+  expect(new URL(await remote.inputValue()).searchParams.get('ref')).toBe(commit)
+  await page.screenshot({ path: '../../.benchmarks/web-repository-share.png' })
+  await page.keyboard.press('Escape')
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.setViewportSize({ width: 430, height: 800 })
+  await webMenuAction(page, 'File', 'Workspace links…')
+  const compact = page.getByRole('dialog', { name: 'Workspace links', exact: true })
+  await expect(compact).toBeVisible()
+  const bounds = await compact.boundingBox()
+  expect(bounds!.width).toBeLessThanOrEqual(430)
+  expect(bounds!.x).toBeGreaterThanOrEqual(0)
+  await page.screenshot({ path: '../../.benchmarks/web-repository-share-dark.png' })
+})

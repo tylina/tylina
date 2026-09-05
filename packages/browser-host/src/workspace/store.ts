@@ -1,3 +1,4 @@
+import type { WorkspaceAddressRecord } from '@tylina/editor-host/workspace-address'
 import type {
   PersistedWorkspaceRecord, PersistedWorkspaceSession, PersistedRecentEntry,
   WorkspaceSessionSaveRequest, WorkspaceSessionSaveResult, WorkspaceSaveRequest, WorkspaceSaveResult,
@@ -61,6 +62,21 @@ export class BrowserWorkspaceStore {
       const previous = await store.readSession()
       const recentEntries = await this.mergeRecentEntries(store, request.recentEntries, previous?.recentEntries ?? [])
       const { draftWorkspace: _workspace, draftBaseline: _baseline, ...metadata } = request
+      // Main/active file selection is canonical even when no source bytes are dirty.
+      // Browser records must retain it across refresh, not only in the recent-entry label.
+      if (!request.draftWorkspace) {
+        const current = await store.readWorkspace(request.currentWorkspace.workspaceRootPath)
+        if (current) {
+          const next = { ...current, mainFilePath: request.currentWorkspace.entry.mainFilePath,
+            activeSourceFilePath: request.currentWorkspace.activeSourceFilePath,
+            documentFileNavigationPolicy: request.currentWorkspace.entry.documentFileNavigationPolicy }
+          validateWorkspace(next)
+          if (current.mainFilePath !== next.mainFilePath || current.activeSourceFilePath !== next.activeSourceFilePath ||
+            JSON.stringify(current.documentFileNavigationPolicy) !== JSON.stringify(next.documentFileNavigationPolicy)) {
+            store.writeWorkspace(next)
+          }
+        }
+      }
       store.writeSession({ ...metadata, recentEntries })
       return result
     })
@@ -75,10 +91,14 @@ export class BrowserWorkspaceStore {
     return result
   }
 
-  async create(workspace: PersistedWorkspaceRecord): Promise<PersistedWorkspaceRecord> {
+  async create(workspace: PersistedWorkspaceRecord, address?: WorkspaceAddressRecord): Promise<PersistedWorkspaceRecord> {
     validateWorkspace(workspace)
     await this.database.transaction(async (store) => {
       if (await store.readWorkspace(workspace.rootPath)) throw new Error('The workspace already exists')
+      if (address) {
+        if (address.rootPath !== workspace.rootPath) throw new Error('Workspace identity mismatch')
+        store.writeAddress(address)
+      }
       store.writeWorkspace(workspace)
     })
     this.didSave(workspace)

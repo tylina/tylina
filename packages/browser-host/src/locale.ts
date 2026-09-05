@@ -1,4 +1,5 @@
 const messages = {
+  openUrl: ['Open from URL…', '从链接打开…'], workspaceLinks: ['Workspace links…', '工作区链接…'],
   loading: ['Opening workspace…', '正在打开工作区…'],
   new: ['New', '新建'], open: ['Open…', '打开…'], importFolder: ['Import folder…', '导入文件夹…'],
   save: ['Save', '保存'], saveCopy: ['Save a copy…', '另存副本…'], downloadZip: ['Download ZIP', '下载 ZIP'],

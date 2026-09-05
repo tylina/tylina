@@ -1,3 +1,5 @@
+import { APPLICATION_ZH } from './locale-application'
+import { WORKSPACE_LINKS_ZH } from './locale-workspace-links'
 import type { TranslationKey } from './locale'
 import { SETTINGS_ZH } from './locale-settings'
 import { SKILLS_ZH } from './locale-skills'
@@ -917,10 +919,8 @@ export const zh: Record<TranslationKey, string> = {
   'packagePrefix.finishLens': '请先完成当前 Source Lens 编辑。',
   'packagePrefix.stale': '文档已经变化，请重新预览包前置配置。',
   ...SKILLS_ZH,
-  'rootError.title': 'Tylina 需要重新加载',
-  'rootError.description': '渲染进程发生了未预期的错误。重新加载后可恢复工作区。',
-  'rootError.reload': '重新加载 Tylina',
-  'rootError.details': '错误详情',
+  ...APPLICATION_ZH,
+  ...WORKSPACE_LINKS_ZH,
   ...SETTINGS_ZH,
   ...THEOREM_ZH,
   'common.close': '关闭', 'common.notReady': 'Tinymist 尚未就绪'

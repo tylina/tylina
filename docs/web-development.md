@@ -2,8 +2,8 @@
 
 The standalone Web application now runs the shared editor with a real WASM compiler,
 browser workspaces, real Tinymist language services, file imports, and ZIP downloads.
-The Web port is still under active implementation; templates, exports, AI, and the harness
-plugin have remaining work. The acceptance checklist is [the Web plan](plans/web-version.md).
+The Web port is still under active implementation; authenticated Git, browser AI, additional
+export workflows and harness workspace/session integration have remaining work. The acceptance checklist is [the Web plan](plans/web-version.md).
 
 Tylina uses one pinned `vendor/tinymist` submodule for the native sidecar, native LSP, and
 WebAssembly compiler. Changes to that dependency are committed and pushed to
@@ -32,6 +32,35 @@ are browser copies; Save a copy creates a separate stored workspace. Download ZI
 the current workspace without requiring a successful save. Cache Storage contains only
 rebuildable compiler, font, and package assets. Clearing site data removes browser workspaces;
 keep ZIP backups for documents you need outside this browser.
+
+Use **File → Open from URL…** for a public GitHub repository or file URL, or a saved Tylina
+workspace link. The shared dialog accepts an optional branch/tag/commit and a main file relative
+to the repository root. With multiple candidates and no `main.typ`, select Main in Files after
+opening. Source files, images, fonts and other repository files are imported together.
+Downloads are bounded to 4096 files, 64 MiB per file and 128 MiB total. Symlinks, submodules,
+LFS-expanded blobs and truncated trees are rejected instead of silently importing an incomplete
+project. Private repositories and authenticated push/pull are still in development.
+
+Addresses work under any static deployment directory without a server rewrite:
+
+```text
+/app/?workspace=<opaque-id>&main=main.typ&file=chapter.typ&view=split
+/app/?repo=https%3A%2F%2Fgithub.com%2Fjohanvx%2Ftypst-undergradmath&ref=main&main=undergradmath.typ
+```
+
+`main=` leaves the project without a selected main. `file` selects the Source file separately;
+`view` accepts `document`, `split`, or `slides`. Browser Back/Forward restores navigation.
+Typing and saving do not add history entries. A local workspace address only works in the
+browser that stores its contents. Reopening a remote address reuses that browser's working copy,
+preserving edits. **File → Workspace links…** also provides a link to the original remote commit;
+unpublished local edits are not included in that share link. Credentials and unrelated host query
+parameters are excluded from generated share links.
+
+To verify the real public GitHub path after building:
+
+```sh
+TYLINA_WEB_PRODUCTION=1 TYLINA_REAL_GITHUB_SMOKE=1 pnpm --filter @tylina/web exec playwright test links.pw.ts
+```
 
 Fonts provides a real Typst preview with editable sample text, search, and an undoable
 font setting insertion. Import `.ttf`, `.otf`, or `.ttc` files into the current workspace;
