@@ -546,6 +546,9 @@ importers:
       '@tylina/editor-host':
         specifier: workspace:*
         version: link:../editor-host
+      ignore:
+        specifier: ^7.0.8
+        version: 7.0.8
     devDependencies:
       typescript:
         specifier: ^6.0.3
@@ -2440,6 +2443,10 @@ packages:
 
   idb@7.1.1:
     resolution: {integrity: sha512-gchesWBzyvGHRO9W8tzUWFDycow5gwjvFKfyV9FF32Y7F50yZMp7mP+T2mJIWFx49zicqyC4uefHM17o6xKIVQ==}
+
+  ignore@7.0.8:
+    resolution: {integrity: sha512-YYNsSlXBjMk92SKnkwvB5LOVSa6OznlFUGcsvrFgNJbJCd0M1XKeFVRc8ZByeCqz32FivYNHJVooLmdqrmvp/Q==}
+    engines: {node: '>= 4'}
 
   inflight@1.0.6:
     resolution: {integrity: sha512-k92I/b08q4wvFscXCLvqfsHCrjrF7yiXsQuIVvVE7N82W3+aqpzuUdBbfhWcy/FZR3/4IgflMgKLOsvPDrGCJA==}
@@ -5517,6 +5524,8 @@ snapshots:
       - supports-color
 
   idb@7.1.1: {}
+
+  ignore@7.0.8: {}
 
   inflight@1.0.6:
     dependencies:

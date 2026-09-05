@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@tylina/editor-host": "workspace:*"
+    "@tylina/editor-host": "workspace:*",
+    "ignore": "^7.0.8"
   },
   "devDependencies": {
     "typescript": "^6.0.3"
