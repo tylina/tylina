@@ -8,6 +8,8 @@ import { SLIDES_ZH } from './locale-slides'
 import { FONT_WORKFLOWS_ZH } from './locale-document-tools'
 
 export const zh: Record<TranslationKey, string> = {
+  'export.browserDownload': '下载到电脑。多页结果会一起保存为 ZIP 文件。',
+  'export.download': '下载',
   ...FONT_WORKFLOWS_ZH,
   'menu.file': '文件', 'menu.edit': '编辑', 'menu.format': '格式', 'menu.undo': '撤销', 'menu.redo': '重做',
   'menu.find': '查找…', 'menu.findNext': '查找下一个', 'menu.findPrevious': '查找上一个',

@@ -32,6 +32,7 @@ import { bindSourceEditorDocumentToModel } from './source-editor/model'
 import { TemplateGalleryModal } from './templates/gallery/ui'
 import { ExportToolModal } from './export/tool-ui'
 import { useExportController } from './export/use-export-controller'
+import { projectWorkspaceSourceSnapshot } from './editor/source-repository/editor-state-projection'
 import { QuickExportNotice } from './export/quick-notice'
 import { SymbolPalettePopover } from './symbols/ui'
 import { useSymbolPaletteController } from './symbols/use-symbol-palette-controller'
@@ -493,7 +494,9 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
   const exportController = useExportController({
     api: exportApi,
     session: sourceEditorLanguageServiceSession,
-    workspace: editorState.workspace,
+    getWorkspace: () => projectWorkspaceSourceSnapshot(
+      editorStateRef.current, editorSourceRuntimeRef.current!.repository.getSnapshot()
+    ).workspace,
     canExport: !isBrowsingWorkspaceWithoutMain && editorState.preview.kind === 'typst'
   })
   useWorkspaceAgentMcpControl({

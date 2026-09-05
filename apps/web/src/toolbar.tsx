@@ -36,7 +36,9 @@ function Toolbar({ browser, onError }: Props) {
     [action(t('save'), () => { void lifecycle.save().catch(onError) }, <IconDeviceFloppy {...icon} />, `${mod}S`),
       ...(host.workspaceNavigation === false ? [] : [action(t('saveCopy'), () => menus.commands.saveWorkspaceAs.emit(), <IconCopy {...icon} />, `⇧${mod}S`)]),
       action(t('downloadZip'), () => { void browser.downloadWorkspace().catch(onError) }, <IconDownload {...icon} />)],
-    [{ ...action(t('history'), browser.history.show, <IconHistory {...icon} />), disabled: !fileState.canShowHistory }]
+    [{ ...action(t('history'), browser.history.show, <IconHistory {...icon} />), disabled: !fileState.canShowHistory }],
+    [action(t('exportPdf'), browser.exports.quickPdf, <IconDownload {...icon} />),
+      action(t('exportTool'), browser.exports.show)]
   ]
   const insert = [
     [action(t('quickInsert'), () => tools.commands.quickInsert.emit(), <IconPlus {...icon} />),

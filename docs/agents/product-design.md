@@ -835,6 +835,13 @@ Template Gallery 是新建真实 Typst 项目的入口，不复刻 Typst Univers
 Renderer 在执行前同步全部内存 `.typ` 文件与 resources、pin main，再调用真实 Tinymist export command；
 Tinymist 只返回内存数据，Electron main 负责原生 destination dialog、受控写盘和 reveal。
 
+Web 使用相同 Export Tool 与真实导出计算；单文件下载到电脑，多页一起打包为 ZIP。
+浏览器面板说明下载行为，不显示本地目录、reveal 或外部资源目录选项。
+导出开始时读取同步的 canonical source snapshot，不等待 React 或预览刷新。
+分页文件名保留标题中的点与 Unicode；同一次导出的重名必须在写入前拒绝。
+Export Tool 管理 Tab 与 Escape，关闭后回到启动入口；
+窄屏将格式列表收为横向导航，参数与真实预览保持可滚动，暗色表单使用同一语义色彩。
+
 Draft 在产品状态中保留 `/drafts/<id>` 身份，但导出前由 main 映射到 `Application Support/Tylina/v1/drafts/<id>` 的真实路径，
 并仍以当前内存内容覆盖 Tinymist workspace。这个转换是存储边界，不允许扩散成 UI 路径特判。
 

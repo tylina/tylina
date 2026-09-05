@@ -26,6 +26,10 @@ export function createWorkspacePathBasename(path: string): string {
   return Utils.basename(createCanonicalFileUri(path))
 }
 
+export function createWorkspacePathExtension(path: string): string {
+  return Utils.extname(createCanonicalFileUri(path))
+}
+
 export function createWorkspacePathParent(path: string): string {
   if (!isAbsoluteWorkspacePath(path) && !path.includes('/') && !path.includes('\\')) {
     return ''

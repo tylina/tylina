@@ -66,6 +66,8 @@ export interface WriteExportResultResponse {
 }
 
 export interface ExportApi {
+  /** The Web host downloads files; native hosts support destination dialogs and reveal. */
+  delivery?: 'download' | 'filesystem'
   resolveWorkspace(request: { workspace: WorkspaceState }): Promise<WorkspaceState>
   chooseDestination(
     request: ChooseExportDestinationRequest

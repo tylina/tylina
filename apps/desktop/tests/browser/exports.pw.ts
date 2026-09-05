@@ -1,0 +1,76 @@
+import { test, expect, type Page } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
+import { unzipSync } from 'fflate'
+import { savedMain, webMenuAction } from './helpers'
+
+async function openSource(page: Page, source: string) {
+  await page.addInitScript(() => localStorage.setItem('tylina.locale', 'en'))
+  await page.goto('/')
+  await page.getByTestId('document-input-bridge').waitFor()
+  const chooser = page.waitForEvent('filechooser')
+  await webMenuAction(page, 'File', 'Open…')
+  await (await chooser).setFiles({ name: 'Chapter 1.1.typ', mimeType: 'text/plain', buffer: Buffer.from(source) })
+  await expect.poll(() => savedMain(page)).toBe(source)
+  await expect(page.locator('.typst-doc').first()).toBeVisible()
+}
+
+async function download(page: Page, action: () => Promise<unknown>) {
+  const pending = page.waitForEvent('download')
+  await action()
+  const result = await pending
+  return { name: result.suggestedFilename(), bytes: await readFile((await result.path())!) }
+}
+
+test('real PDF and multi-page SVG/PNG downloads preserve filenames, focus, source and responsive layouts', async ({ page }) => {
+  const source = '#set page(width: 100mm, height: 80mm)\n= First\nUnchanged source.\n#pagebreak()\n= Second'
+  await openSource(page, source)
+  const pdf = await download(page, () => webMenuAction(page, 'File', 'Export as PDF'))
+  expect(pdf.name).toBe('Chapter 1.1.pdf')
+  expect(pdf.bytes.subarray(0, 5).toString()).toBe('%PDF-')
+  await webMenuAction(page, 'File', 'Export Tool…')
+  const dialog = page.getByRole('dialog', { name: 'Export', exact: true })
+  await expect(dialog.locator('[data-export-preview-page]')).toHaveCount(2)
+  await expect(dialog.locator('[data-export-action="destination"]')).toHaveCount(0)
+  await expect.poll(() => dialog.evaluate((node) => node.contains(document.activeElement))).toBe(true)
+  await dialog.locator('[data-export-format="svg"]').click()
+  await expect(dialog.locator('[data-export-preview-page]')).toHaveCount(2)
+  const archive = await download(page, () => dialog.getByRole('button', { name: 'Download', exact: true }).click())
+  expect(archive.name).toBe('Chapter 1.1-svg.zip')
+  const files = unzipSync(archive.bytes)
+  expect(Object.keys(files)).toEqual(['Chapter 1.1-1.svg', 'Chapter 1.1-2.svg'])
+  Object.values(files).forEach((bytes) => expect(new TextDecoder().decode(bytes)).toContain('<svg'))
+  await page.screenshot({ path: '../../.benchmarks/web-export.png' })
+  await dialog.locator('[data-export-format="png"]').click()
+  await dialog.getByLabel('Pages', { exact: true }).fill('2')
+  await expect(dialog.locator('[data-export-preview-page]')).toHaveCount(1)
+  const png = await download(page, () => dialog.getByRole('button', { name: 'Download', exact: true }).click())
+  expect(png.name).toBe('Chapter 1.1-2.png')
+  expect([...png.bytes.subarray(0, 8)]).toEqual([137, 80, 78, 71, 13, 10, 26, 10])
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect.poll(() => dialog.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true)
+  await expect(dialog.getByRole('button', { name: 'Download', exact: true })).toBeInViewport()
+  expect(await dialog.getByLabel('Pages', { exact: true }).evaluate((node) => getComputedStyle(node).backgroundColor)).not.toBe('rgb(255, 255, 255)')
+  await page.screenshot({ path: '../../.benchmarks/web-export-narrow-dark.png' })
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await expect(page.getByRole('button', { name: 'File', exact: true })).toBeFocused()
+  expect(await savedMain(page)).toBe(source)
+})
+
+test('the export tool previews and downloads actual text, query, HTML, Markdown and TeX results', async ({ page }) => {
+  const source = '= Export example\n\nReal exported content.'
+  await openSource(page, source)
+  await webMenuAction(page, 'File', 'Export Tool…')
+  const dialog = page.getByRole('dialog', { name: 'Export', exact: true })
+  for (const [format, extension] of [['text', 'txt'], ['query', 'json'], ['html', 'html'], ['markdown', 'md'], ['tex', 'tex']]) {
+    await dialog.locator(`[data-export-format="${format}"]`).click()
+    await expect(dialog.locator('.exportPreviewLoading')).toHaveCount(0)
+    const result = await download(page, () => dialog.getByRole('button', { name: 'Download', exact: true }).click())
+    expect(result.name).toBe(`Chapter 1.1.${extension}`)
+    expect(result.bytes.toString()).toContain('Export example')
+    if (format === 'query') expect(JSON.parse(result.bytes.toString())).toHaveLength(1)
+    if (format === 'html') expect(result.bytes.toString()).toContain('<html')
+  }
+  expect(await savedMain(page)).toBe(source)
+})

@@ -1,4 +1,4 @@
-import { mkdtemp, readFile } from 'node:fs/promises'
+import { mkdtemp, readFile, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 
@@ -8,6 +8,25 @@ import { createWorkspaceState } from '@tylina/document-intelligence'
 import { createExportFileService } from '../../../src/main/export/service'
 
 describe('export file service', () => {
+  test('rejects duplicate page names before writing any output', async () => {
+    const rootPath = await mkdtemp(join(tmpdir(), 'tylina-export-'))
+    const service = createExportFileService({ draftsDirPath: join(rootPath, 'drafts') })
+    await expect(service.writeResult({ workspaceRootPath: rootPath, mainFilePath: join(rootPath, 'main.typ'),
+      format: 'svg', pageNumberTemplate: 'all-pages', response: { totalPages: 2, items: [
+        { page: 0, path: null, data: btoa('first') }, { page: 1, path: null, data: btoa('second') }
+      ] }, destination: null, reveal: false })).rejects.toThrow('filenames must be unique')
+    expect(await readdir(rootPath)).toEqual([])
+  })
+  test('preserves dots in page filenames so different pages cannot overwrite each other', async () => {
+    const rootPath = await mkdtemp(join(tmpdir(), 'tylina-export-'))
+    const service = createExportFileService({ draftsDirPath: join(rootPath, 'drafts') })
+    const result = await service.writeResult({ workspaceRootPath: rootPath, mainFilePath: join(rootPath, 'Chapter 1.1.typ'),
+      format: 'svg', response: { totalPages: 2, items: [
+        { page: 0, path: null, data: btoa('first') }, { page: 1, path: null, data: btoa('second') }
+      ] }, destination: null, reveal: false })
+    expect(result.paths).toEqual([join(rootPath, 'Chapter 1.1-1.svg'), join(rootPath, 'Chapter 1.1-2.svg')])
+    expect(await Promise.all(result.paths.map((path) => readFile(path, 'utf8')))).toEqual(['first', 'second'])
+  })
   test('writes quick PDF beside a real main file and reveals it', async () => {
     const rootPath = await mkdtemp(join(tmpdir(), 'tylina-export-'))
     const revealPath = vi.fn()

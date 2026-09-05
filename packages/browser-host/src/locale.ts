@@ -13,6 +13,7 @@ const messages = {
   presenterWindowClosed: ['The audience window was closed.', '观众窗口已关闭。'],
   presenterWindowTimeout: ['The audience window could not load. Please try again.', '观众窗口未能加载，请重试。'],
   presenterFullscreen: ['Enter full screen', '进入全屏'],
+  exportPdf: ['Export as PDF', '导出为 PDF'], exportTool: ['Export Tool…', '导出工具…'],
   quickInsert: ['Quick Insert…', '快捷插入…'], math: ['Math…', '公式…'], table: ['Table…', '表格…'],
   mermaid: ['Diagram…', '图表…'], theorem: ['Theorem…', '定理…'], reuse: ['Reuse from document…', '复用本文内容…'],
   documentSetup: ['Document setup…', '文档设置…'], packages: ['Packages…', '包…'], slides: ['Slides', '幻灯片'],

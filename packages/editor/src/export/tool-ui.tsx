@@ -32,14 +32,17 @@ import {
   type ExportSettings
 } from './model'
 import { useI18n } from '../app/locale'
+import { useDialogFocus } from '../app/use-dialog-focus'
 
 export function ExportToolModal({
+  delivery = 'filesystem',
   isOpen,
   onClose,
   onChooseDestination,
   onExport,
   onPreview
 }: {
+  delivery?: 'download' | 'filesystem'
   isOpen: boolean
   onClose: () => void
   onChooseDestination: (settings: ExportSettings) => Promise<ExportDestination | null>
@@ -60,6 +63,8 @@ export function ExportToolModal({
     | { kind: 'success'; count: number }
     | { kind: 'error'; message: string }
   >({ kind: 'idle' })
+  const dialog = useRef<HTMLElement>(null)
+  useDialogFocus(isOpen, dialog, () => { if (status.kind !== 'running') onClose() })
   const [previewState, setPreviewState] = useState<ExportPreviewState>({ kind: 'idle' })
   const previewRequestRef = useRef(0)
   const onPreviewRef = useRef(onPreview)
@@ -69,19 +74,6 @@ export function ExportToolModal({
     t
   )
   const hasValidationError = Object.keys(validationErrors).length > 0
-
-  useEffect(() => {
-    if (!isOpen) {
-      return
-    }
-    const handleKeyDown = (event: globalThis.KeyboardEvent): void => {
-      if (event.key === 'Escape' && status.kind !== 'running') {
-        onClose()
-      }
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [isOpen, onClose, status.kind])
 
   useEffect(() => {
     const requestId = ++previewRequestRef.current
@@ -139,6 +131,8 @@ export function ExportToolModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="export-tool-title"
+        ref={dialog}
+        tabIndex={-1}
       >
         <header className="exportToolHeader">
           <div>
@@ -183,6 +177,7 @@ export function ExportToolModal({
             </div>
             <div className="exportOptionsScroll">
               <ExportFormatOptions
+                externalAssets={delivery !== 'download'}
                 settings={settings}
                 errors={validationErrors}
                 onChange={applySettingsPatch}
@@ -193,7 +188,7 @@ export function ExportToolModal({
         </div>
 
         <footer className="exportToolFooter">
-          <div className="exportDestination">
+          {delivery === 'download' ? <p className="exportDownloadDestination">{t('export.browserDownload')}</p> : <div className="exportDestination">
             <button
               type="button"
               data-export-action="destination"
@@ -206,16 +201,16 @@ export function ExportToolModal({
             <span className="exportDestinationPath" title={destination?.path}>
               {destination?.path ?? t('export.sameFolder')}
             </span>
-          </div>
+          </div>}
           <div className="exportToolActions">
-            <label className="exportRevealToggle">
+            {delivery !== 'download' && <label className="exportRevealToggle">
               <input
                 type="checkbox"
                 checked={reveal}
                 onChange={(event) => setReveal(event.currentTarget.checked)}
               />
               <span>{t('export.reveal')}</span>
-            </label>
+            </label>}
             <ExportStatus status={status} />
             <button
               className="exportRunButton"
@@ -229,7 +224,7 @@ export function ExportToolModal({
               ) : (
                 <IconDownload size={18} stroke={1.9} />
               )}
-              <span>{status.kind === 'running' ? t('export.exporting') : t('export.run')}</span>
+              <span>{status.kind === 'running' ? t('export.exporting') : t(delivery === 'download' ? 'export.download' : 'export.run')}</span>
             </button>
           </div>
         </footer>
@@ -377,10 +372,12 @@ type ExportPreviewState =
   | { kind: 'error'; format: ExportSettings['format']; message: string }
 
 function ExportFormatOptions({
+  externalAssets,
   settings,
   errors,
   onChange
 }: {
+  externalAssets: boolean
   settings: ExportSettings
   errors: Partial<Record<keyof ExportSettings, string>>
   onChange: (patch: Partial<ExportSettings>) => void
@@ -498,14 +495,14 @@ function ExportFormatOptions({
               onChange={(event) => onChange({ processor: event.currentTarget.value })}
             />
           </Field>
-          <Field label={t('export.assetsPath')}>
+          {externalAssets && <Field label={t('export.assetsPath')}>
             <input
               type="text"
               placeholder={t('export.optionalAssetsPath')}
               value={settings.assetsPath}
               onChange={(event) => onChange({ assetsPath: event.currentTarget.value })}
             />
-          </Field>
+          </Field>}
         </>
       )
     case 'query':

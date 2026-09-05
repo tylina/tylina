@@ -660,11 +660,15 @@ canonical workspace
   -> tinymist.export* with write:false, open:false
   -> validate single/paged response
   -> preview: render pages/text in memory with latest-generation guard
-  -> export: main writes files and optionally reveals the first result
+  -> export: native main writes files; browser host downloads a file or creates a ZIP in a Worker
 ```
 
 Tinymist 当前分页响应使用 Rust 字段 `total_pages`，边界层规范化成 `totalPages` 后再进入产品模型。导出响应中的建议 path 不直接信任；
 最终路径来自 Tylina 默认规则或原生 destination dialog。多页模板只解释 Tinymist 已有的 `{p}`、`{0p}`/`{n}` 与 `{t}`。
+
+文件名与扩展名策略由共享 host 契约提供，按标准 URI/path helper 处理主文件与文件名。
+浏览器在发布下载前校验整份结果，拒绝缺失 bytes、重复文件名和超限输出；
+ZIP 压缩属于独立 Worker，销毁宿主会终止尚未完成的压缩。
 
 文本导出结果保留 Tinymist 返回的 exact UTF-8 source。HTML preview 只进入无脚本、无同源权限并限制资源来源的 sandbox iframe；
 Markdown preview 由固定版本 CommonMark parser 生成同样受限的 HTML document。TeX 没有受控 engine 时不生成伪 preview。

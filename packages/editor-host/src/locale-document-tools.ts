@@ -1,4 +1,6 @@
 export const DOCUMENT_TOOLS_EN = {
+  'export.browserDownload': 'Download to your computer. Multiple pages are saved together in a ZIP.',
+  'export.download': 'Download',
   'font.title': 'Fonts',
   'font.count': '{count} Typst font families',
   'font.search': 'Search fonts',

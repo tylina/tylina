@@ -39,6 +39,7 @@ export async function executeExport({
   destination: ExportDestination | null
   reveal: boolean
 }): Promise<WriteExportResultResponse> {
+  validateExportDelivery(api, settings)
   const validationErrors = validateExportSettings(settings)
   const firstError = Object.values(validationErrors)[0]
   if (firstError) {
@@ -101,6 +102,7 @@ export async function executeExportPreview({
   workspace: WorkspaceState
   settings: ExportSettings
 }): Promise<ExportPreview> {
+  validateExportDelivery(api, settings)
   const validationErrors = validateExportSettings(settings)
   const firstError = Object.values(validationErrors)[0]
   if (firstError) {
@@ -170,6 +172,12 @@ export function normalizeTinymistExportResponse(value: unknown): TinymistExportR
   return {
     path: asNullableString(value.path),
     data: asNullableString(value.data)
+  }
+}
+
+function validateExportDelivery(api: ExportApi, settings: ExportSettings) {
+  if (api.delivery === 'download' && settings.assetsPath.trim()) {
+    throw new Error('External asset directories are not available for browser downloads.')
   }
 }
 

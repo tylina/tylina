@@ -24,12 +24,12 @@ export type QuickExportNoticeState =
 export function useExportController({
   api,
   session,
-  workspace,
+  getWorkspace,
   canExport
 }: {
   api: ExportApi | undefined
   session: SourceEditorLanguageServiceSession | null
-  workspace: WorkspaceState
+  getWorkspace(): WorkspaceState
   canExport: boolean
 }): {
   isExportToolOpen: boolean
@@ -45,10 +45,10 @@ export function useExportController({
 } {
   const [isExportToolOpen, setIsExportToolOpen] = useState(false)
   const [quickExportNotice, setQuickExportNotice] = useState<QuickExportNoticeState>(null)
-  const workspaceRef = useRef(workspace)
+  const getWorkspaceRef = useRef(getWorkspace)
   const canExportRef = useRef(canExport)
   const noticeTimerRef = useRef<number | null>(null)
-  workspaceRef.current = workspace
+  getWorkspaceRef.current = getWorkspace
   canExportRef.current = canExport
 
   useEffect(() => {
@@ -60,7 +60,7 @@ export function useExportController({
         showNotice({ kind: 'error', message: 'Choose a main Typst file before exporting' })
         return
       }
-      void runQuickPdf({ api, session, workspace: workspaceRef.current, showNotice })
+      void runQuickPdf({ api, session, workspace: getWorkspaceRef.current(), showNotice })
     })
     const disposeShowTool = api.onShowTool(() => {
       if (!canExportRef.current || !session) {
@@ -94,7 +94,7 @@ export function useExportController({
       const ready = requireExportDependencies({ api, session, canExport })
       return chooseExportDestination({
         api: ready.api,
-        workspace: workspaceRef.current,
+        workspace: getWorkspaceRef.current(),
         settings
       })
     },
@@ -103,7 +103,7 @@ export function useExportController({
       return executeExportPreview({
         api: ready.api,
         session: ready.session,
-        workspace: workspaceRef.current,
+        workspace: getWorkspaceRef.current(),
         settings
       })
     },
@@ -112,7 +112,7 @@ export function useExportController({
       return executeExport({
         api: ready.api,
         session: ready.session,
-        workspace: workspaceRef.current,
+        workspace: getWorkspaceRef.current(),
         settings,
         destination,
         reveal

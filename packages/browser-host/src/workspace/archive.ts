@@ -35,5 +35,10 @@ export async function packWorkspace(workspace: PersistedWorkspaceRecord, signal?
     files[requireWorkspacePath(workspace, path)] = decodeBase64(resource.contentsBase64)
   }
   for (const path of workspace.folders ?? []) files[`${requireWorkspacePath(workspace, path)}/`] = new Uint8Array()
+  return packFiles(files, signal)
+}
+
+/** Compression stays in an owning Worker for both workspace and export archives. */
+export async function packFiles(files: Record<string, Uint8Array>, signal?: AbortSignal): Promise<Uint8Array<ArrayBuffer>> {
   return (await archiveRequest<{ bytes: Uint8Array<ArrayBuffer> }>({ action: 'pack', files }, signal)).bytes
 }

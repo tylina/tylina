@@ -69,6 +69,11 @@ remain server-owned, and the editor uses portable workspace identities.
   Real browser checks cover first completion, shared/imported fonts, Unicode resource URIs,
   transitive packages, byte-resource invalidation, and workspace switches.
 - [ ] Complete exports and the remaining language-backed product tools and recovery workflows.
+- [x] Connect quick PDF and the shared Export Tool to browser downloads. Verify actual PDF,
+  selected-page PNG, multi-page SVG ZIP, text/Query/HTML/Markdown/TeX output, synchronous source,
+  page filenames, keyboard focus, light/dark and narrow layouts, and native export regression.
+- [ ] Complete self-contained exports containing linked resources and generated conversion
+  assets. Prove asset fidelity with real HTML/Markdown/TeX compilation before export parity is accepted.
 - [x] Share Presenter mode with an isolated audience window and immutable compiled deck.
   Verify real PDFPC notes, synchronized physical pages, fullscreen, keyboard and nested-dialog
   focus, narrow layouts, popup denial, connection timeout, cancellation and native regression.

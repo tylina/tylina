@@ -1,5 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises'
-import { basename, dirname, extname, join } from 'node:path'
+import { dirname, extname, join } from 'node:path'
+import { createOutputBaseName, createPageFileStem, normalizeExportExtension as normalizeExtension } from '@tylina/editor-host/export-filenames'
+import { createWorkspacePathKey } from '@tylina/editor-host/workspace-path'
 import type { IpcMain } from 'electron'
 import type { WorkspaceState } from '@tylina/document-intelligence'
 
@@ -171,25 +173,29 @@ async function writeExportResponse({
   const outputBaseName = createOutputBaseName(request.mainFilePath)
 
   if (isPagedResponse(request.response)) {
+    const { totalPages } = request.response
     const outputDirectory = resolvePagedOutputDirectory(
       request.destination,
       defaultDirectory
     )
-    await mkdir(outputDirectory, { recursive: true })
-    const paths: string[] = []
-    for (const item of request.response.items) {
+    const names = new Set<string>()
+    const files = request.response.items.map((item) => {
       const data = decodeExportData(item.data)
       const stem = createPageFileStem({
         template: request.pageNumberTemplate,
         outputBaseName,
         page: item.page + 1,
-        totalPages: request.response.totalPages
+        totalPages
       })
       const path = join(outputDirectory, `${stem}.${extension}`)
-      await writeFile(path, data)
-      paths.push(path)
-    }
-    return paths
+      const key = createWorkspacePathKey(path)
+      if (names.has(key)) throw new Error('Page filenames must be unique. Include {p} in the filename template.')
+      names.add(key)
+      return { path, data }
+    })
+    await mkdir(outputDirectory, { recursive: true })
+    for (const { path, data } of files) await writeFile(path, data)
+    return files.map(({ path }) => path)
   }
 
   const outputPath = resolveSingleOutputPath({
@@ -253,46 +259,10 @@ function resolvePagedOutputDirectory(
   return destination.kind === 'directory' ? destination.path : dirname(destination.path)
 }
 
-function createPageFileStem({
-  template,
-  outputBaseName,
-  page,
-  totalPages
-}: {
-  template: string | undefined
-  outputBaseName: string
-  page: number
-  totalPages: number
-}): string {
-  const width = Math.max(1, String(Math.max(1, totalPages)).length)
-  const source = template?.trim() || `${outputBaseName}-{0p}`
-  const formatted = source
-    .replaceAll('{0p}', String(page).padStart(width, '0'))
-    .replaceAll('{p}', String(page))
-    .replaceAll('{n}', String(page).padStart(width, '0'))
-    .replaceAll('{t}', String(totalPages))
-  const safeName = basename(formatted, extname(formatted))
-    .replace(/[<>:"/\\|?*\u0000-\u001f]/gu, '-')
-    .trim()
-  return safeName || `${outputBaseName}-${String(page).padStart(width, '0')}`
-}
-
-function createOutputBaseName(mainFilePath: string): string {
-  return basename(mainFilePath, extname(mainFilePath)) || 'document'
-}
-
 function ensureExtension(path: string, extension: string): string {
   return extname(path).toLowerCase() === `.${extension.toLowerCase()}`
     ? path
     : `${path}.${extension}`
-}
-
-function normalizeExtension(extension: string): string {
-  const normalized = extension.trim().replace(/^\.+/u, '').replace(/[^a-zA-Z0-9]+/gu, '')
-  if (!normalized) {
-    throw new Error('Export file extension is missing')
-  }
-  return normalized
 }
 
 function decodeExportData(data: string | null): Buffer {

@@ -176,6 +176,7 @@ export function AppSurface(view: ReturnType<typeof useAppViewModel>): JSX.Elemen
       ) : null}
       {exportApi ? (
         <ExportToolModal
+          delivery={exportApi.delivery}
           isOpen={exportController.isExportToolOpen}
           onClose={exportController.closeExportTool}
           onChooseDestination={exportController.chooseDestination}
