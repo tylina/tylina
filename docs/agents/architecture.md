@@ -99,6 +99,11 @@ Electron renderer 入口只挂载编辑器与 presenter，原生窗口 API 仍�
 `apps/web` 独立构建浏览器页面，`packages/browser-host` 拥有文件选择、下载、浏览器菜单与持久化。
 文件拖入通过 `File` bytes 传递；浏览器对象不得伪装成 native filesystem path。
 浏览器不提供 Finder/Explorer reveal capability，共享菜单按宿主能力显示对应操作。
+Web 菜单通过同一 EditorCommandsApi 进入共享命令路由，不另建 source edit 或 history。
+剪贴板读取与表示识别分离：宿主负责系统权限、字节上限和取消，
+共享契约识别 Typst、HTML、Markdown、TeX、Office 与编辑器 metadata。
+浏览器读取 HTML 时保留原始剪贴板标记；这些内容只交给共享转换边界，不作为可执行 DOM 插入。
+菜单偏好状态来自编辑器同步的 settings capability，不从菜单维护第二份持久配置。
 
 React renderer 负责产品 UI、Document target 状态机、输入、overlays、Monaco、workspace chrome 和用户意图。
 它不直接读取任意磁盘路径，不根据 SVG/DOM 猜 Typst 结构。

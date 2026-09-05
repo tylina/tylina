@@ -15,16 +15,27 @@ export function createBrowserSettings() {
   const enter = createEvent<DocumentEnterBehavior>()
   const caret = createEvent<boolean>()
   const external = createEvent<ExternalEditAnimationMode>()
+  const change = createEvent()
+  const state = {
+    whitespace: 'off' as WhitespaceHintDisplay, theme: 'system' as ColorThemePreference,
+    locale: 'system' as LocalePreference, math: 'native-typst' as MathConversionPreference,
+    block: 'off' as DocumentBlockControlMode, enter: 'paragraph-break' as DocumentEnterBehavior,
+    caret: true, external: 'adaptive' as ExternalEditAnimationMode
+  }
+  const update = <K extends keyof typeof state>(key: K, value: (typeof state)[K]) => {
+    if (state[key] === value) return
+    state[key] = value; change.emit()
+  }
   const api: EditorSettingsApi = {
     async showSettings(section = 'general') { show.emit(section) }, onShowSettings: show.subscribe,
-    async updateWhitespaceHintDisplay(value) { whitespace.emit(value) }, onWhitespaceHintDisplayChange: whitespace.subscribe,
-    async updateColorTheme(value) { theme.emit(value) }, onColorThemeChange: theme.subscribe,
-    async updateLocale(value) { locale.emit(value) }, onLocaleChange: locale.subscribe,
-    async updateMathConversion(value) { math.emit(value) }, onMathConversionChange: math.subscribe,
-    async updateDocumentBlockControlMode(value) { block.emit(value) }, onDocumentBlockControlModeChange: block.subscribe,
-    async updateDocumentEnterBehavior(value) { enter.emit(value) }, onDocumentEnterBehaviorChange: enter.subscribe,
-    async updateSmoothCaretAnimation(value) { caret.emit(value) }, onSmoothCaretAnimationChange: caret.subscribe,
-    async updateExternalEditAnimationMode(value) { external.emit(value) }, onExternalEditAnimationModeChange: external.subscribe
+    async updateWhitespaceHintDisplay(value) { update('whitespace', value); whitespace.emit(value) }, onWhitespaceHintDisplayChange: whitespace.subscribe,
+    async updateColorTheme(value) { update('theme', value); theme.emit(value) }, onColorThemeChange: theme.subscribe,
+    async updateLocale(value) { update('locale', value); locale.emit(value) }, onLocaleChange: locale.subscribe,
+    async updateMathConversion(value) { update('math', value); math.emit(value) }, onMathConversionChange: math.subscribe,
+    async updateDocumentBlockControlMode(value) { update('block', value); block.emit(value) }, onDocumentBlockControlModeChange: block.subscribe,
+    async updateDocumentEnterBehavior(value) { update('enter', value); enter.emit(value) }, onDocumentEnterBehaviorChange: enter.subscribe,
+    async updateSmoothCaretAnimation(value) { update('caret', value); caret.emit(value) }, onSmoothCaretAnimationChange: caret.subscribe,
+    async updateExternalEditAnimationMode(value) { update('external', value); external.emit(value) }, onExternalEditAnimationModeChange: external.subscribe
   }
-  return { api, dispose() { [show, whitespace, theme, locale, math, block, enter, caret, external].forEach((event) => event.clear()) } }
+  return { api, getState: () => ({ ...state }), subscribe: change.subscribe, dispose() { [show, whitespace, theme, locale, math, block, enter, caret, external, change].forEach((event) => event.clear()) } }
 }

@@ -1,9 +1,9 @@
+import { createEditorClipboardPayload } from '@tylina/editor-host/clipboard-reader'
 // @vitest-environment happy-dom
 
 import { describe, expect, test } from 'vitest'
 
 import {
-  createEditorClipboardPayload,
   resolveClipboardTextPaste,
   writeTypstSourceToClipboard,
   writeTypstSourceToSystemClipboard

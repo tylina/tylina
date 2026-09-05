@@ -8,6 +8,7 @@ export function useDialogFocus(open: boolean, ref: RefObject<HTMLElement | null>
     const dialog = ref.current
     if (!open || !dialog) return
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const replacementId = previous?.closest('[data-focus-return-target]')?.getAttribute('data-focus-return-target')
     const entry = dialog.querySelector<HTMLElement>('input:not([hidden])')
       ?? dialog.querySelector<HTMLElement>('button') ?? dialog
     entry.focus()
@@ -36,7 +37,9 @@ export function useDialogFocus(open: boolean, ref: RefObject<HTMLElement | null>
     window.addEventListener('keydown', keydown, true)
     return () => {
       window.removeEventListener('keydown', keydown, true)
-      if (previous?.isConnected) previous.focus()
+      const target = previous?.isConnected && (!replacementId || previous.getClientRects().length > 0)
+        ? previous : replacementId ? document.getElementById(replacementId) : null
+      target?.focus({ preventScroll: true })
     }
   }, [open, ref])
 }

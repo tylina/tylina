@@ -1,3 +1,4 @@
+import { FORMAT_MENU_GROUPS } from '@tylina/editor-host/format-menu'
 import type { MenuItemConstructorOptions } from 'electron'
 
 import {
@@ -799,31 +800,13 @@ function createFormatSubmenu({
   onFormatDocument: () => void
   onOpenDocumentSetup: () => void
 }): MenuItemConstructorOptions[] {
-  const format = (
-    key: Parameters<typeof translate>[1],
-    command: FormatCommand,
-    accelerator?: string
-  ): MenuItemConstructorOptions => ({
-    label: translate(locale, key),
-    ...(accelerator ? { accelerator } : {}),
-    click: () => onFormat(command)
-  })
-
   return [
-    format('menu.strongEmphasis', 'toggleStrong', 'CmdOrCtrl+B'),
-    format('menu.emphasis', 'toggleEmphasis', 'CmdOrCtrl+I'),
-    format('menu.underline', 'toggleUnderline', 'CmdOrCtrl+U'),
-    format('menu.rawText', 'toggleRaw', 'CmdOrCtrl+R'),
-    { type: 'separator' },
-    format('menu.highlight', 'toggleHighlight', 'CmdOrCtrl+H'),
-    format('menu.strikethrough', 'toggleStrikethrough', 'CmdOrCtrl+Shift+U'),
-    { type: 'separator' },
-    format('menu.superscript', 'toggleSuperscript', 'CmdOrCtrl+Shift+='),
-    format('menu.subscript', 'toggleSubscript', 'CmdOrCtrl+Shift+-'),
-    { type: 'separator' },
-    format('menu.increaseHeading', 'increaseHeading', 'CmdOrCtrl+Shift+]'),
-    format('menu.decreaseHeading', 'decreaseHeading', 'CmdOrCtrl+Shift+['),
-    { type: 'separator' },
+    ...FORMAT_MENU_GROUPS.flatMap((group) => [
+      ...group.map(({ key, command, accelerator }) => ({
+        label: translate(locale, key), accelerator, click: () => onFormat(command)
+      })),
+      { type: 'separator' as const }
+    ]),
     {
       label: translate(locale, 'menu.formatDocument'),
       accelerator: 'Shift+Alt+F',

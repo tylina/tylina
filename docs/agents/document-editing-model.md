@@ -1471,6 +1471,11 @@ Anchor active、lens active、Split-right Document 和慢编译期间都要覆�
 
 ## Clipboard
 
+Document 右键菜单的延迟 Cut/Paste 必须仍对应打开时的 workspace、source revision、选区和编辑面；
+任一身份改变后丢弃结果，不能对新目标执行旧菜单动作。
+Web 菜单粘贴等待剪贴板权限时，新的键鼠输入、后续粘贴请求或宿主销毁会取消旧请求。
+
+
 - Document、Source、Preamble 与 Lens 的普通 Copy/Cut 都复制 exact active source selection；
   系统 `text/plain` 保证其它应用可用，Tylina 自定义 MIME 与 versioned HTML transport fallback
   只用于无损识别自己的 Typst source。

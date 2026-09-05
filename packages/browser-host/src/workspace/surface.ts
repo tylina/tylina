@@ -1,7 +1,7 @@
 import { translateBrowser } from '../locale'
 
 export interface BrowserWorkspaceSurface {
-  chooseFiles(options: { directory?: boolean; accept?: string }): Promise<File[] | null>
+  chooseFiles(options: { directory?: boolean; accept?: string; multiple?: boolean }): Promise<File[] | null>
   promptName(options: { title: string; description: string; initialValue: string }): Promise<string | null>
   showInfo(title: string, detail: string): Promise<void>
   download(name: string, bytes: Uint8Array<ArrayBuffer>, mimeType: string): void
@@ -10,11 +10,11 @@ export interface BrowserWorkspaceSurface {
 /** Browser UI only; embedders may supply their own dialogs and download destination. */
 export function createBrowserWorkspaceSurface(): BrowserWorkspaceSurface {
   return {
-    chooseFiles({ directory, accept }) {
+    chooseFiles({ directory, accept, multiple = true }) {
       return new Promise((resolve) => {
         const input = document.createElement('input')
         input.type = 'file'
-        input.multiple = true
+        input.multiple = multiple
         input.webkitdirectory = directory ?? false
         if (accept) input.accept = accept
         input.hidden = true

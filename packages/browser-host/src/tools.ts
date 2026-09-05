@@ -4,7 +4,7 @@ import { createEvent } from './events'
 /** Browser tools use the same editor commands and source transactions as Electron. */
 export function createBrowserTools() {
   const commands = {
-    fonts: createEvent(), statistics: createEvent(), quiver: createEvent(), math: createEvent(),
+    symbols: createEvent(), fonts: createEvent(), statistics: createEvent(), quiver: createEvent(), math: createEvent(),
     table: createEvent(), mermaid: createEvent(), documentSetup: createEvent(), packagePrefix: createEvent(),
     theorem: createEvent(), quickInsert: createEvent(), documentReuse: createEvent(), about: createEvent<ShowAboutPayload>()
   }

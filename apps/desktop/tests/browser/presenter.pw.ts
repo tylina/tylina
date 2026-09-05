@@ -24,7 +24,7 @@ async function openDeck(page: Page) {
 test('real presenter shares physical pages and notes across two windows with fullscreen, focus and clean shutdown', async ({ page }) => {
   await openDeck(page)
   const popup = page.waitForEvent('popup')
-  await webMenuAction(page, 'Tools', 'Presenter mode')
+  await webMenuAction(page, 'Display', 'Presenter Mode')
   const audience = await popup
   const speaker = page.getByTestId('presenter-speaker')
   await expect(speaker).toBeVisible({ timeout: 60_000 })
@@ -62,7 +62,7 @@ test('real presenter shares physical pages and notes across two windows with ful
   await page.keyboard.press('Escape')
   await expect(speaker).toBeHidden()
   await expect.poll(() => audience.isClosed()).toBe(true)
-  await expect(page.getByRole('button', { name: 'Tools', exact: true })).toBeFocused()
+  await expect(page.getByRole('button', { name: 'Main menu', exact: true })).toBeFocused()
   expect(await savedMain(page)).toBe(source)
 })
 
@@ -88,7 +88,7 @@ test('an audience that cannot load reports a bounded error and remains retryable
   await page.clock.install()
   await page.route('**/presenter.html', (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Unresponsive audience</title>' }))
   const popup = page.waitForEvent('popup')
-  await webMenuAction(page, 'Tools', 'Presenter mode')
+  await webMenuAction(page, 'Display', 'Presenter Mode')
   const audience = await popup
   await expect(page.getByRole('status').filter({ hasText: 'Preparing presentation' })).toBeVisible()
   await page.clock.fastForward(46_000)

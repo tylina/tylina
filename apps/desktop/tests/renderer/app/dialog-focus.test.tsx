@@ -34,3 +34,27 @@ test('a dialog keeps its current field across parent updates and closes with the
     container.remove(); trigger.remove()
   }
 })
+
+test('a dialog returns to the visible menu replacement when its invoking menu collapses', () => {
+  const container = document.createElement('div')
+  const navigation = document.createElement('nav')
+  const original = document.createElement('button')
+  const compact = document.createElement('button')
+  compact.id = 'compact-menu'
+  navigation.dataset.focusReturnTarget = compact.id
+  navigation.append(original)
+  document.body.append(navigation, compact, container)
+  original.focus()
+  const root = createRoot(container)
+  function Dialog() {
+    const ref = useRef<HTMLDivElement>(null)
+    useDialogFocus(true, ref, () => {})
+    return <div ref={ref} role="dialog" aria-modal="true"><input /></div>
+  }
+  act(() => root.render(<Dialog />))
+  navigation.hidden = true
+  vi.spyOn(original, 'getClientRects').mockReturnValue([] as unknown as DOMRectList)
+  act(() => root.unmount())
+  try { expect(document.activeElement).toBe(compact) }
+  finally { container.remove(); navigation.remove(); compact.remove() }
+})

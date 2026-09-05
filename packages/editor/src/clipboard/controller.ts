@@ -1,3 +1,4 @@
+import { createEditorClipboardPayload } from '@tylina/editor-host/clipboard-reader'
 import type { ClipboardEvent as ReactClipboardEvent } from 'react'
 import type { ContentInputFormat, MathConversionMode } from '@tylina/document-intelligence'
 
@@ -17,7 +18,6 @@ import {
   selectActiveMonacoEditorRange
 } from '../source-editor/monaco/active-editor-command'
 import {
-  createEditorClipboardPayload,
   resolveClipboardTextPaste,
   writeTypstSourceToClipboard,
   writeTypstSourceToSystemClipboard

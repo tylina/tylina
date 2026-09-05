@@ -37,7 +37,12 @@ export async function downloadMain(page: Page): Promise<string> {
 }
 
 export async function webMenuAction(page: Page, menu: string, item: string) {
-  await page.getByRole('button', { name: menu, exact: true }).click()
+  const top = page.getByRole('button', { name: menu, exact: true })
+  if (await top.isVisible()) await top.click()
+  else {
+    await page.getByRole('button', { name: 'Main menu', exact: true }).click()
+    await page.getByRole('menuitem', { name: menu, exact: true }).click()
+  }
   await page.getByRole('menuitem', { name: item, exact: true }).click()
 }
 
