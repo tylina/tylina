@@ -1327,6 +1327,9 @@ Document file navigation policy 与 main/active file 一起写入 Tylina 的 ses
 关闭当前 Main 生成 no-main browsing record，但不销毁仍在内存中的 repository/model；重新选择 Main 后按正常 workspace open/sync 恢复编译生命周期。
 
 主进程扫描显式 workspace 时只排除 `.git` 内部目录和明确的大型构建目录；普通 dotfile 仍属于项目。文本/二进制分类只读取有上限的 probe，不能为了建立文件树读取完整大文件。
+UTF-8 解码保留 BOM 与原有换行；导入不能因文本分类而改写文件 bytes。
+Monaco 的初始内容通过 text buffer 写入，BOM 保持为 canonical UTF-16 字符，
+不进入独立 model metadata；源码、selection offset 与后续 edit 使用同一位置空间。
 可安全解码且不含二进制控制字节的 UTF-8 路径进入 text file index，已知二进制格式或无法安全解码的内容进入 resource index。Renderer/Monaco 按需 materialize text；
 发给 Typst/Tinymist 时只有已 materialize 的 `.typ` 进入 memory source files，其它 text 在 adapter 边界按 UTF-8 编码回 resources，
 未 materialize 内容由外部 workspace root 提供，不能在 workspace 内保留第二份可写副本。

@@ -42,6 +42,17 @@ function createRepository(): WorkspaceSourceRepository {
 }
 
 describe('MonacoWorkspaceTextModel', () => {
+  test('keeps a UTF-8 BOM in canonical text and offset edits instead of hidden model metadata', () => {
+    const factory = new MonacoWorkspaceTextModelFactory('plaintext')
+    const contents = '\ufeffFirst\r\nSecond'
+    const model = factory.createModel({ filePath: '/workspace/bom.typ', uri: factory.createUri('/workspace/bom.typ'), contents })
+    expect(model.getValue()).toBe(contents)
+    expect(model.model.getValue(undefined, true)).toBe(contents)
+    expect(model.model.getPositionAt(1).column).toBe(2)
+    model.applyEdits([{ start: 1, end: 6, insert: 'Edited' }])
+    expect(model.getValue()).toBe('\ufeffEdited\r\nSecond')
+    model.dispose()
+  })
   test('uses LF for content without an existing line ending on every host platform', () => {
     const factory = new MonacoWorkspaceTextModelFactory('plaintext')
     const model = factory.createModel({

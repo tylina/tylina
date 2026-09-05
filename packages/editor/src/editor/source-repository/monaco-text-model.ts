@@ -168,11 +168,14 @@ export class MonacoWorkspaceTextModelFactory implements WorkspaceTextModelFactor
     }
 
     const model = monaco.editor.createModel(
-      contents,
+      '',
       typeof this.#languageId === 'function' ? this.#languageId(filePath) : this.#languageId,
       resource
     )
     setMonacoTextModelEolFromContents(model, contents)
+    // Constructor string loading removes a leading BOM into private model metadata.
+    // Seed through the text buffer so every canonical UTF-16 offset remains a model offset.
+    if (contents) model.applyEdits([{ range: model.getFullModelRange(), text: contents }])
     return new MonacoWorkspaceTextModel(model)
   }
 }

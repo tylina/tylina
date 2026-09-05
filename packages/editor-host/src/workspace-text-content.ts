@@ -30,7 +30,7 @@ export function decodeEditableUtf8Text(
   }
 
   try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(contents)
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(contents)
   } catch {
     return null
   }

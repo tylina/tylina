@@ -5,6 +5,12 @@ import { decodeEditableUtf8Text } from '@tylina/editor-host/workspace-text-conte
 const encode = (text: string): Uint8Array => new TextEncoder().encode(text)
 
 describe('editable workspace text detection', () => {
+  test('round-trips a UTF-8 BOM and CRLF without creating a Git change on import', () => {
+    const bytes = encode('\ufeffHello 中文\r\n')
+    const text = decodeEditableUtf8Text(bytes, '/workspace/main.typ')
+    expect(text).toBe('\ufeffHello 中文\r\n')
+    expect(encode(text!)).toEqual(bytes)
+  })
   test('accepts empty and valid UTF-8 text independently of text extension', () => {
     expect(decodeEditableUtf8Text(encode(''), '/workspace/README')).toBe('')
     expect(decodeEditableUtf8Text(
