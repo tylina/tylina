@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 
-import { act, useRef } from 'react'
+import { act, useLayoutEffect, useRef } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, test } from 'vitest'
 
@@ -21,6 +21,21 @@ afterEach(() => {
 })
 
 describe('Document input focus', () => {
+  test('returns keyboard ownership during the commit before the next native input event', () => {
+    container = document.body.appendChild(document.createElement('div'))
+    root = createRoot(container)
+    const placement: DocumentInputBridgePlacement = {
+      pageIndex: 0, style: { height: '2%', left: '10%', top: '20%' }
+    }
+    let focusAtCommit: Element | null = null
+    act(() => root!.render(<Harness placement={placement} />))
+    const previous = container.appendChild(document.createElement('input'))
+    previous.focus()
+    act(() => root!.render(<Harness placement={placement} focusRequest={1}
+      onLayout={() => { focusAtCommit = document.activeElement }} />))
+    expect(focusAtCommit).toBe(container.querySelector('[data-testid="document-input-bridge"]'))
+  })
+
   test('retains keyboard ownership while a caret bridge is remounted', () => {
     container = document.body.appendChild(document.createElement('div'))
     root = createRoot(container)
@@ -40,9 +55,11 @@ describe('Document input focus', () => {
 })
 
 function Harness({
-  placement
+  placement, focusRequest = 0, onLayout
 }: {
   placement: DocumentInputBridgePlacement | null
+  focusRequest?: number
+  onLayout?(): void
 }): React.JSX.Element {
   const documentSurfaceRef = useRef<HTMLElement | null>(null)
   const inputBridgeRef = useRef<HTMLTextAreaElement | null>(null)
@@ -51,13 +68,14 @@ function Harness({
     documentSurfaceRef,
     inputBridgeRef,
     handledDocumentFocusRequestRef,
-    documentFocusRequest: 0,
+    documentFocusRequest: focusRequest,
     hasDocumentInputBridge: true,
     hasSourceLensDraft: false,
     inputBridgePageIndex: placement?.pageIndex,
     visibleDocumentPageIndex: undefined,
     activeInputBridgePlacement: placement
   })
+  useLayoutEffect(() => { onLayout?.() })
 
   return (
     <section ref={documentSurfaceRef} data-testid="document-preview" tabIndex={0}>

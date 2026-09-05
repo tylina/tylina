@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
 import type { DocumentTarget, SourceRange } from '@tylina/document-intelligence'
 
@@ -328,7 +328,7 @@ export function useDocumentPreambleArea({
   const requestFinish = useCallback((): void => {
     const active = sessionRef.current
     if (!active) return
-    if (isCurrentPreambleDraftSuccessful(stateRef.current, active) ||
+    if (!active.touched || isCurrentPreambleDraftSuccessful(stateRef.current, active) ||
         stateRef.current.compileStatus === 'failed') {
       finishSession()
       return
@@ -371,7 +371,7 @@ export function useDocumentPreambleArea({
   }, [state.compileStatus, state.preview.kind, state.preview.snapshot.sourceRevision,
     state.preamblePreview?.draftRevision])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!pendingFinish) return
     const active = sessionRef.current
     if (!active) {

@@ -11,7 +11,7 @@ import type { IncrementalSvgRenderStateResult } from
 import { PreviewPane } from '../../../../../packages/editor/src/document/preview-pane'
 import { IncrementalSvgRenderInterruptedError } from
   '../../../../../packages/editor/src/document/preview-pane-types'
-import type { IncrementalSvgRenderJob } from
+import type { IncrementalSvgRenderJob, PreviewPaneProps } from
   '../../../../../packages/editor/src/document/preview-pane-types'
 import type { SlidesWorkspaceModel } from
   '../../../../../packages/editor/src/document/slides-workspace'
@@ -40,6 +40,20 @@ afterEach(() => {
 })
 
 describe('PreviewPane incremental renderer lifecycle', () => {
+  test('keeps a keyboard input bridge while the next caret mapping is unavailable', async () => {
+    rendererModule.create.mockResolvedValue(createRenderer())
+    const container = document.body.appendChild(document.createElement('div'))
+    const root = createRoot(container)
+    mountedRoots.push(root)
+    const pane = createPreviewPane(vi.fn(), vi.fn())
+    await act(async () => {
+      root.render(<PreviewPane {...pane.props} onInput={vi.fn()} />)
+    })
+    expect(container.querySelector('[data-testid="document-input-bridge"]')).toBeInstanceOf(HTMLTextAreaElement)
+    act(() => { root.unmount(); mountedRoots.splice(mountedRoots.indexOf(root), 1) })
+    container.remove()
+  })
+
   test('disposes a renderer that finishes creation after PreviewPane unmounts', async () => {
     let resolveRenderer: ((renderer: IncrementalSvgDomRenderer) => void) | null = null
     const rendererPromise = new Promise<IncrementalSvgDomRenderer>((resolve) => {
@@ -196,7 +210,7 @@ function createPreviewPane(
   onError: (request: EditorCompileQueueRequest, error: unknown) => void,
   slidesWorkspace?: SlidesWorkspaceModel,
   renderJob: IncrementalSvgRenderJob = createRenderJob()
-): ReactElement {
+): ReactElement<PreviewPaneProps> {
   return (
     <PreviewPane
       svgPages={[]}

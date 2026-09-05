@@ -347,8 +347,6 @@ export function PreviewPane({
           slidesMode: slidesModeController.enabled
         })
       : undefined
-  const shouldRenderDocumentInputBridge =
-    hasDocumentInputBridge && Boolean(documentInputBridgeStyle)
   const incrementalSvgRootStyle = slidesModePage && typstPreviewDocumentSize
     ? createTypstSlidesSvgRootStyle({
         page: slidesModePage,
@@ -484,7 +482,7 @@ export function PreviewPane({
               style={incrementalSvgRootStyle}
             />
           ) : null}
-          {shouldRenderDocumentInputBridge ? (
+          {hasDocumentInputBridge ? (
             <textarea
               className="documentInputBridge"
               data-testid="document-input-bridge"
@@ -494,7 +492,7 @@ export function PreviewPane({
               spellCheck={false}
               autoCapitalize="off"
               autoCorrect="off"
-              style={documentInputBridgeStyle}
+              style={documentInputBridgeStyle ?? { left: 0, top: 0 }}
               onKeyDown={(event) => {
                 event.stopPropagation()
                 hideContextChrome()

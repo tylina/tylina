@@ -1,5 +1,6 @@
 import { useEditorHost } from '../../app/editor-host'
 import { useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import type { CSSProperties, JSX } from 'react'
 
 import type { SourceRange } from '@tylina/document-intelligence'
@@ -351,10 +352,11 @@ export function DocumentPreambleArea({
         activate()
       }),
       editor.onKeyDown((event) => {
+        // Monaco dispatches outside React; finish focus transfer before the next native key.
         if (event.keyCode === monaco.KeyCode.Escape) {
           event.preventDefault()
           event.stopPropagation()
-          onCancelRef.current()
+          flushSync(() => onCancelRef.current())
           return
         }
         const selection = clampSelection()
@@ -379,7 +381,7 @@ export function DocumentPreambleArea({
         ) {
           event.preventDefault()
           event.stopPropagation()
-          onExitToDocumentRef.current('right')
+          flushSync(() => onExitToDocumentRef.current('right'))
           return
         }
         if (
@@ -403,7 +405,7 @@ export function DocumentPreambleArea({
               shiftKey: event.shiftKey,
               suggestWidgetVisible
             })) {
-              onExitToDocumentRef.current('down')
+              flushSync(() => onExitToDocumentRef.current('down'))
             }
           })
         }

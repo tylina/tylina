@@ -39,6 +39,22 @@ afterEach(() => {
 })
 
 describe('Document Preamble Area controller', () => {
+  test('leaves an untouched temporary Preamble without waiting for its compile-only preview', async () => {
+    const source = 'Body.'
+    const state = applyRenderedSvgPages(createInitialEditorState(source), [{ pageIndex: 0,
+      pageSize: { width: 595, height: 842 }, svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>' }])
+    const prefix = createSourceRangeForSelection({ source, mainFilePath: state.workspace.mainFilePath,
+      selection: { start: 0, end: 0 } })!
+    runtime = new EditorSourceRuntime({ workspace: state.workspace })
+    const rendered = await renderController({ state, prefix })
+    act(() => { rendered.getController().openForDocumentBoundaryMove(prefix, 'up') })
+    expect(rendered.getState().preamblePreview?.draftSource).toBe('\nBody.')
+    act(() => rendered.getController().exitToDocument('right'))
+    expect(rendered.getController().hasSession()).toBe(false)
+    expect(rendered.getState().activeEditingSurface).toBe('document')
+    expect(runtime.repository.getModel(state.workspace.mainFilePath).getValue()).toBe(source)
+  })
+
   test('activates Document from a restored Split source surface without a Preamble draft', async () => {
     const source = '= Introduction\n'
     const initial = createInitialEditorState(source)

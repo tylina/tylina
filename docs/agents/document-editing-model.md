@@ -1238,6 +1238,10 @@ Preamble 会话在 DOM 挂载前就创建并持有 local Monaco model；
 Document 导航切换 owner 后，已接受的排队文本与 IME commit 必须转交这个 model，
 不能继续调用拒绝 Preamble 编辑的 canonical Document command。
 挂载编辑面复用同一个 model 与 local undo history，关闭会话时释放 model。
+Monaco 的退出按键与 Document 焦点恢复必须在同一次同步界面更新中完成；
+等待编译后结束会话也在布局提交中交接，不能留下焦点落到 body 的输入空窗。
+Document input bridge 的挂载不依赖 caret mapping 是否已经返回；
+映射缺失时仍接收 canonical target 的输入，只暂停真实 caret 位置的呈现。
 
 每个 content change 生成带 session/draft identity 的完整 compile-only workspace；compile 可以
 coalesce，但不能阻塞、吞掉或重排本地输入。中文 IME preedit 保留在 Monaco，composition end 才
@@ -1263,6 +1267,7 @@ Preamble-owned caret 输入 `#`、`$`、`@` 等 Lens trigger 时，同一个 sou
 Preamble Area 展开并聚焦对应 source offset；第一条 source 行按 Up 与显式命令走同一条路径。
 Provider 已返回真实 leading blank range 时直接打开。若非空文件的 range 为 `[0, 0)`，只在 local
 draft 中加入当前 Monaco EOL 作为临时 leading line；未输入退出时原文和 history 从未改变。
+未修改的会话直接返回 canonical Document，不等待临时 leading line 的 preview 编译。
 
 在 Preamble 末端按 Right，或在最后一行按 Down，从 canonical leading boundary 恢复正常 Document
 target resolution。Monaco completion 可见时，Down 先交给 suggestion widget。

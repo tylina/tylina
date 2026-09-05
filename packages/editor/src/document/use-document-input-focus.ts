@@ -1,4 +1,4 @@
-import { useEffect, type MutableRefObject, type RefObject } from 'react'
+import { useLayoutEffect, type MutableRefObject, type RefObject } from 'react'
 
 import type { DocumentInputBridgePlacement } from './input-bridge'
 import { isInteractiveDocumentControl } from './preview-fallback'
@@ -24,7 +24,7 @@ export function useDocumentInputFocus({
   visibleDocumentPageIndex: number | undefined
   activeInputBridgePlacement: DocumentInputBridgePlacement | null
 }): void {
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!hasDocumentInputBridge) return
 
     const hasNewDocumentFocusRequest =
@@ -32,7 +32,8 @@ export function useDocumentInputFocus({
     handledDocumentFocusRequestRef.current = documentFocusRequest
     if (hasSourceLensDraft) return
 
-    if (!activeInputBridgePlacement) {
+    const inputBridge = inputBridgeRef.current
+    if (!inputBridge) {
       if (hasNewDocumentFocusRequest) {
         documentSurfaceRef.current?.focus({ preventScroll: true })
         return
@@ -51,9 +52,6 @@ export function useDocumentInputFocus({
       }
       return
     }
-
-    const inputBridge = inputBridgeRef.current
-    if (!inputBridge) return
 
     const activeElement = document.activeElement
     if (hasNewDocumentFocusRequest) {
