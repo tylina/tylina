@@ -18,7 +18,8 @@
     "@tylina/embed": "workspace:*",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
-    "@tylina/templates": "workspace:*"
+    "@tylina/templates": "workspace:*",
+    "@tylina/agent-tools": "workspace:*"
   },
   "devDependencies": {
     "@playwright/test": "1.63.0",

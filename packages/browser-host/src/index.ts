@@ -1,4 +1,5 @@
 import { createBrowserGit } from './git'
+import { createBrowserSkillResourceReader } from '@tylina/agent-tools/skill-assets'
 import type { EditorHost } from '@tylina/editor-host'
 import { createDocumentIntelligenceHost } from '@tylina/editor-host/document-intelligence-client'
 import { createBrowserCompiler, createBrowserLanguageService } from '@tylina/wasm-runtime'
@@ -43,6 +44,7 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
   const storageName = options.storageName ?? 'tylina-workspaces'
   const database = options.database ?? await openWorkspaceDatabase(storageName)
   const lifecycle = createBrowserLifecycle(options.onError ?? ((error) => console.error(error)))
+  const skills = createBrowserSkillResourceReader(new URL('.', document.baseURI))
   const store = new BrowserWorkspaceStore(database, storageName, lifecycle.acceptSaved)
   const compiler = options.runtime?.compiler ?? createBrowserCompiler()
   const sourceCommands = options.runtime?.sourceCommands ?? createBrowserCompiler()
@@ -86,7 +88,7 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
     applicationMenu: menus.api, editorSettings: settings.api, editorTools: tools.api, applicationLifecycle: lifecycle.api
   }
   return {
-    host, menus, links, git, tools, settings, editor, templates, history, presenter, exports, lifecycle,
+    host, menus, links, git, skills, tools, settings, editor, templates, history, presenter, exports, lifecycle,
     async downloadWorkspace() {
       const snapshot = lifecycle.snapshot()
       if (!snapshot) throw new Error('No workspace is open')
@@ -94,7 +96,7 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
       const name = entry?.label ?? createWorkspacePathBasename(snapshot.mainFilePath ?? snapshot.rootPath)
       surface.download(`${name}.zip`, await packWorkspace(snapshot), 'application/zip')
     },
-    dispose() { git?.dispose(); links?.dispose(); editor.dispose(); exports.dispose(); presenter.dispose(); history.dispose(); templates.dispose(); compiler.dispose(); sourceCommands.dispose(); languageService.dispose(); store.dispose(); menus.dispose(); tools.dispose(); settings.dispose(); lifecycle.dispose() }
+    dispose() { skills.dispose(); git?.dispose(); links?.dispose(); editor.dispose(); exports.dispose(); presenter.dispose(); history.dispose(); templates.dispose(); compiler.dispose(); sourceCommands.dispose(); languageService.dispose(); store.dispose(); menus.dispose(); tools.dispose(); settings.dispose(); lifecycle.dispose() }
   }
 }
 

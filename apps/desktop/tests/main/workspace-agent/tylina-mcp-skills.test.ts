@@ -7,9 +7,9 @@ import { describe, expect, test } from 'vitest'
 
 import {
   createTylinaMcpSkillResourceReader,
-  loadTylinaMcpCoreSkillInstructions,
-  MAX_MCP_SKILL_RESOURCE_BYTES
+  loadTylinaMcpCoreSkillInstructions
 } from '../../../src/main/workspace-agent/tylina-mcp-skills'
+import { MAX_MCP_SKILL_RESOURCE_BYTES } from '@tylina/agent-tools/skills'
 
 describe('Tylina MCP packaged Skill resources', () => {
   test('loads the Typst core once for MCP session instructions', async () => {

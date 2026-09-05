@@ -23,7 +23,7 @@ import {
 import {
   type ReadTylinaMcpSkillResource,
   type TylinaMcpSkillResourceResult
-} from './tylina-mcp-skills'
+} from '@tylina/agent-tools/skills'
 import type {
   TylinaMcpAppControlClient
 } from './tylina-mcp-app-control'

@@ -129,6 +129,9 @@ remain server-owned, and the editor uses portable workspace identities.
   AI sessions outside document source and compiler state; verify the real inference path.
   Include user-configured API credentials (for example DeepSeek), a complete Agent conversation
   and tool loop, and the same document tools and Skills available in Electron.
+- [x] Share the native Skill resource reader contract and publish the same text resources
+  in Web builds. Verify all catalogued Skills against their original bytes and SHA-256;
+  check in a real browser that document startup requests none and on-demand reads are cached.
 - [x] Package separate, self-contained deepseek-harness native and WASM bundles.
   Verify actual tarball installation, authenticated Harness loading, real compilation and formatting,
   saved Source edits, hide/reopen, refresh recovery and native process disposal.

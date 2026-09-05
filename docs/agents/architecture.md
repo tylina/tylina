@@ -349,6 +349,9 @@ Overview 在同一次 sidecar query 和 compiled snapshot 中渲染连续页面�
 其磁盘变化继续由既有 watcher、external edit、History 与 Visual Diff 边界接收。
 Skill resource reader 只拥有 packaged Skills root，
 不能借 portable path 读取 workspace、package cache 或其它宿主文件。
+`packages/agent-tools` 共用资源路径、文本类型、UTF-8、128 KiB 上限与 SHA-256 结果契约。
+Electron adapter 负责可信目录和文件系统读取；Web 构建从同一目录发布内容寻址的文本资源。
+浏览器按需获取 manifest 和指定资源，校验长度与 hash，并限制内存缓存；打开文档不预载 Skills。
 Preload 只暴露按 `WebContents` owner 校验的 typed session IPC；
 普通 session 请求不能选择任意 executable、传入环境变量或访问 stdio。
 默认 Agent 只有在用户明确选择并保存 renderer 全局偏好后才存在；

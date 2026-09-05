@@ -19,7 +19,8 @@
     "fflate": "0.8.3",
     "@tylina/templates": "workspace:*",
     "@tylina/embed": "workspace:*",
-    "@tylina/repository": "workspace:*"
+    "@tylina/repository": "workspace:*",
+    "@tylina/agent-tools": "workspace:*"
   },
   "devDependencies": {
     "typescript": "^6.0.3",

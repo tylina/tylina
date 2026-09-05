@@ -1,0 +1,63 @@
+import { createSkillResourceReader, MAX_MCP_SKILL_RESOURCE_BYTES, skillResourceMediaType, type SkillResourceManifest, type SkillResourceAsset } from './skills'
+
+/** Content-addressed text is fetched only when an Agent asks for that exact resource. */
+export function createBrowserSkillResourceReader(base: URL, options: {
+  fetch?: typeof fetch; signal?: AbortSignal
+} = {}) {
+  const request = options.fetch ?? ((...args) => fetch(...args))
+  const lifetime = new AbortController(), signal = options.signal ? AbortSignal.any([options.signal, lifetime.signal]) : lifetime.signal
+  const manifestUrl = new URL('agent-skills/manifest.json', base), objectsUrl = new URL('agent-skills/objects/', base)
+  let manifest: Promise<Map<string, SkillResourceAsset>> | null = null
+  const cache = new Map<string, Uint8Array<ArrayBuffer>>()
+  const sha256 = async (bytes: Uint8Array<ArrayBuffer>) => {
+    const digest = await crypto.subtle.digest('SHA-256', bytes)
+    return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')
+  }
+  const load = async (url: URL, limit: number, fresh = false) => {
+    const response = await request(url, { credentials: 'omit', redirect: 'error', cache: fresh ? 'no-cache' : 'default',
+      signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)]) })
+    if (!response.ok || !response.body) throw new Error('The packaged Skill resource could not be loaded')
+    const reader = response.body.getReader(), chunks: Uint8Array[] = []
+    let size = 0, done = false
+    try {
+      while (true) {
+        const result = await reader.read()
+        if (result.done) { done = true; break }
+        size += result.value.length
+        if (size > limit) throw new Error('The packaged Skill resource exceeds its byte limit')
+        chunks.push(result.value)
+      }
+    } finally { if (!done) await reader.cancel().catch(() => undefined); reader.releaseLock() }
+    const bytes = new Uint8Array(size)
+    let offset = 0
+    for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length }
+    return bytes
+  }
+  const assets = () => manifest ??= (async () => {
+    const bytes = await load(manifestUrl, 2 * 1024 * 1024, true)
+    const value = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)) as SkillResourceManifest
+    if (value.version !== 1 || !Array.isArray(value.resources) || value.resources.length > 20_000) throw new Error('Invalid Skill resource manifest')
+    const result = new Map<string, SkillResourceAsset>()
+    for (const entry of value.resources) {
+      const url = new URL(entry.asset, base)
+      if (!skillResourceMediaType(entry.path) || result.has(entry.path) || !Number.isSafeInteger(entry.bytes) || entry.bytes < 0 || entry.bytes > MAX_MCP_SKILL_RESOURCE_BYTES ||
+        typeof entry.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(entry.sha256) || url.origin !== objectsUrl.origin ||
+        !url.pathname.startsWith(objectsUrl.pathname) || url.username || url.password || url.search || url.hash) throw new Error('Invalid Skill resource entry')
+      result.set(entry.path, entry)
+    }
+    return result
+  })().catch((error) => { manifest = null; throw error })
+  const read = createSkillResourceReader({ sha256, async read(path) {
+    signal.throwIfAborted()
+    const entry = (await assets()).get(path)
+    if (!entry) throw new Error('Skill resource is unavailable')
+    const cached = cache.get(entry.sha256)
+    if (cached) { cache.delete(entry.sha256); cache.set(entry.sha256, cached); return cached }
+    const bytes = await load(new URL(entry.asset, base), entry.bytes)
+    if (bytes.length !== entry.bytes || await sha256(bytes) !== entry.sha256) throw new Error('The packaged Skill resource does not match its manifest')
+    cache.set(entry.sha256, bytes)
+    while (cache.size > 64) cache.delete(cache.keys().next().value!)
+    return bytes
+  } })
+  return { read, dispose() { lifetime.abort(); cache.clear(); manifest = null } }
+}

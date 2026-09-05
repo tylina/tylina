@@ -5,7 +5,7 @@ import {
   createVirtualWorkspaceRelativePath,
   isCanonicalVirtualWorkspaceRelativePath,
   isVirtualWorkspaceRootPath
-} from './virtual-workspace-path'
+} from '@tylina/editor-host/virtual-workspace-path'
 
 export function createWorkspacePathKey(path: string): string {
   const resource = createCanonicalFileUri(path)
