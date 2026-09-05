@@ -26,6 +26,7 @@ export class CompilerAssets {
   private readonly pendingFonts = new Set<string>()
   private readonly pendingPackages = new Map<string, MissingPackage>()
   private workspaceFonts: WorkspaceFont[] = []
+  private failed = false
 
   constructor(fonts: FontAsset[]) {
     this.fonts = new Map(fonts.map((font) => [font.id, font]))
@@ -41,6 +42,17 @@ export class CompilerAssets {
     this.workspaceFonts = imported
     this.pendingFonts.clear()
     this.pendingPackages.clear()
+    this.failed = false
+    return true
+  }
+
+  /** A repaired source must not wait for a dependency needed only by the old source. */
+  recoverFailedQueries(): boolean {
+    if (!this.failed) return false
+    this.compiler.reset_asset_queries()
+    this.pendingFonts.clear()
+    this.pendingPackages.clear()
+    this.failed = false
     return true
   }
 
@@ -66,6 +78,9 @@ export class CompilerAssets {
         this.pendingPackages.delete(spec)
         changed.packages = true
       }
+    } catch (error) {
+      this.failed = true
+      throw error
     } finally {
       // A later failed download must not hide bytes already installed successfully.
       if (changed.fonts || changed.packages) publish?.(changed)

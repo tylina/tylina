@@ -118,17 +118,19 @@ worker.addEventListener('message', ({ data }: MessageEvent<LanguageServiceMessag
     try {
       try { await (runtime ??= initialize()) }
       catch (error) { runtime = undefined; throw error }
-      await settle()
+      const recovering = assets.recoverFailedQueries()
       if (data.method === 'tinymist/fsChange') syncFonts(data.params)
       const invoke = () => data.type === 'request' ? server.request(data.method, data.params) : server.notify(data.method, data.params)
       let result = await invoke()
-      if (data.method === 'initialized') server.set_fonts(assets.compiler)
+      // Publish fresh font slots after source notifications have applied, so recovery
+      // discovers dependencies from the current source, including same-source retries.
+      if (data.method === 'initialized' || recovering) server.set_fonts(assets.compiler)
       drainEvents()
       // Query responses computed before dependencies arrive must be queried again.
       const changed = await assets.resolveMissing(publishAssets)
       await settle()
       if (data.type === 'request' && data.method !== 'initialize' && data.method !== 'workspace/executeCommand'
-        && data.method !== 'tinymist/fsChange' && (changed.fonts || changed.packages)) result = await invoke()
+        && data.method !== 'tinymist/fsChange' && (recovering || changed.fonts || changed.packages)) result = await invoke()
       if (isResponseError(result)) post({ id: data.id, error: result })
       else post({ id: data.id, result })
     } catch (error) {

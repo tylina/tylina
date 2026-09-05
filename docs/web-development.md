@@ -76,7 +76,9 @@ native entry without changing the editor's provider contract; an embedding can s
 client Worker when it needs compilation to remain on the user's computer.
 
 The production `@tylina/wasm-runtime` entry creates an owned Worker client. It resolves
-missing fonts and registry archives before publishing a compile response, retries pending
-downloads after a failure, and uses a bounded Cache Storage store for derived bytes.
+missing fonts and registry archives before publishing a compile response, rediscovers dependencies
+from the current source after a download failure, and uses a bounded Cache Storage store for derived bytes.
+The real browser recovery tests cover retrying the same source and removing an unavailable font or
+package, for both compilation and language queries. Verified bytes survive the recovery.
 `pnpm test:wasm:browser` checks this client in a real browser, including warm font/compiler
 reuse when subsequent network downloads are blocked.

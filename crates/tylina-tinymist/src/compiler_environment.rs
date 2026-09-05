@@ -71,6 +71,14 @@ impl CompilerEnvironment {
         self.registry.memory.take_missing()
     }
 
+    /// Forget failed dependency queries while retaining verified fonts and packages.
+    /// Fresh font slots allow the next source snapshot to discover its own needs.
+    pub fn reset_asset_queries(&mut self) {
+        self.take_missing_fonts();
+        self.take_missing_packages();
+        self.fonts = self.font_assets.resolver();
+    }
+
     /// Publish a package only after all its files have been validated and received.
     pub fn install_package(
         &self,

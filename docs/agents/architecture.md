@@ -504,7 +504,10 @@ Typst 选择尚未下载的 font slot 时登记该 asset，Worker 验证并加�
 有待加载字体的临时编译结果不交给 renderer。字体替换必须验证 bytes 与 metadata 一致。
 工作区中的字体 resources 变化会重建该 Worker 的字体环境，删除的字体不能残留在下一次编译中。
 字体、编译器与 registry archive 使用独立的、有容量上限的派生缓存；
-缓存不可用时继续正常下载，下载失败后保留待解析依赖，允许后续请求重试。
+缓存不可用时继续正常下载。
+下载失败后，下一次请求保留已验证的字体和包 bytes，
+重建失败的 font slots 与派生查询，由当前源码重新发现依赖。
+相同源码可以重试；删掉失败依赖后的源码必须立即恢复，不能继续等待旧依赖下载。
 Typst source/resources 仍是唯一 canonical state，Worker 消息不拥有或提交用户编辑。
 
 ### Rust sidecar

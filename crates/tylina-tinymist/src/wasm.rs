@@ -49,6 +49,11 @@ impl WasmCompiler {
         serde_wasm_bindgen::to_value(&self.environment.take_missing_fonts()).map_err(Into::into)
     }
 
+    pub fn reset_asset_queries(&mut self) {
+        self.environment.reset_asset_queries();
+        self.runtime.set_environment(self.environment.clone());
+    }
+
     pub fn install_package(&mut self, spec: &str, files: JsValue) -> Result<(), JsValue> {
         let files = serde_wasm_bindgen::from_value::<Vec<(String, Vec<u8>)>>(files)?;
         self.environment

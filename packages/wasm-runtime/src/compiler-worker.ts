@@ -11,7 +11,7 @@ async function request(message: SidecarServeRequest) {
   try { ready = await (runtime ??= loadCompilerAssets()) }
   catch (error) { runtime = undefined; throw error }
   ready.replaceWorkspaceFonts(message.workspace.resources.filter(({ path }) => isFontPath(path)))
-  await ready.resolveMissing()
+  ready.recoverFailedQueries()
   for (let attempt = 0; attempt < 64; attempt++) {
     const result = JSON.parse(ready.compiler.request(JSON.stringify(message))) as unknown
     const changed = await ready.resolveMissing()
