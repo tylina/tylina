@@ -288,7 +288,7 @@ export function useWorkspaceSession({
       disk: nextDisk
     })
     setWorkspaceFolderPaths(nextDisk.folders ?? [])
-    if (browsingWorkspaceRecordRef.current?.rootPath === rootPath) {
+    if (browsingWorkspaceRecordRef.current?.rootPath === rootPath || !refreshedRecord.mainFilePath) {
       setBrowsingWorkspaceRecord(refreshedRecord)
       return
     }

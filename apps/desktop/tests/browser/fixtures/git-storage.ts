@@ -2,7 +2,7 @@ import { openWorkspaceDatabase } from '../../../../../packages/browser-host/src/
 import { BrowserWorkspaceStore } from '../../../../../packages/browser-host/src/workspace/store'
 import { createBrowserLifecycle } from '../../../../../packages/browser-host/src/lifecycle'
 import { createBrowserGit } from '../../../../../packages/browser-host/src/git'
-import { gitObject, initializeGit } from '../../../../../packages/repository/src/github'
+import { gitObject, initializeGit, commitGit, stageGit, gitChanges } from '../../../../../packages/repository/src/github'
 import type { PersistedWorkspaceRecord } from '@tylina/editor-host/workspace-persistence'
 
 function check(value: unknown, message: string): asserts value { if (!value) throw new Error(message) }
@@ -63,4 +63,38 @@ export async function verifyGitStorage() {
     check(await db.readGitObject('/drafts/another', object.oid), 'Deleting one workspace removed another workspace object')
     return { migrated: true, atomic: true, concurrent: true, canonical: true, deleted: true }
   } finally { first.dispose(); second.dispose(); lifecycle.dispose(); secondLifecycle.dispose(); store.dispose(); secondStore.dispose(); indexedDB.deleteDatabase(name) }
+}
+
+export async function verifyGitV3Migration() {
+  const name = `tylina-git-v3-${crypto.randomUUID()}`, root = '/drafts/v3'
+  const remote = { provider: 'github' as const, url: 'https://github.com/testing/writing', ref: 'main', commit: 'a'.repeat(40), tree: 'b'.repeat(40), files: [] }
+  let state = initializeGit(root, remote)
+  for (const text of ['First', 'Second']) {
+    const blob = await gitObject('blob', new TextEncoder().encode(text))
+    const files = [{ path: 'main.typ', mode: '100644' as const, sha: blob.oid }]
+    state = (await commitGit(stageGit(state, files, gitChanges(state.index, files)), text, { name: 'Author', email: 'author@example.com' }, 1000)).state
+  }
+  const legacy = await new Promise<IDBDatabase>((resolve, reject) => {
+    const opening = indexedDB.open(name, 3)
+    opening.onupgradeneeded = () => {
+      const db = opening.result
+      db.createObjectStore('workspaces', { keyPath: 'workspace.rootPath' }); db.createObjectStore('session')
+      db.createObjectStore('git', { keyPath: 'rootPath' }); db.createObjectStore('gitObjects', { keyPath: ['rootPath', 'oid'] })
+      const addresses = db.createObjectStore('addresses', { keyPath: 'rootPath' })
+      addresses.createIndex('id', 'id', { unique: true }); addresses.createIndex('remoteKey', 'remoteKey', { unique: true })
+    }
+    opening.onsuccess = () => resolve(opening.result); opening.onerror = () => reject(opening.error)
+  })
+  await new Promise<void>((resolve, reject) => {
+    const tx = legacy.transaction('git', 'readwrite')
+    tx.objectStore('git').put({ ...state, commits: state.commits.map(({ parentTree: _tree, ...commit }) => commit) })
+    tx.oncomplete = () => resolve(); tx.onabort = () => reject(tx.error)
+  })
+  legacy.close()
+  const db = await openWorkspaceDatabase(name)
+  try {
+    const upgraded = await db.readGit(root)
+    check(upgraded?.head.commit === state.head.commit && upgraded.commits.every((commit, index) => commit.oid === state.commits[index].oid && commit.parentTree === state.commits[index].parentTree), 'Migration changed pending commit identity or lost its parent tree')
+    return true
+  } finally { db.close(); indexedDB.deleteDatabase(name) }
 }

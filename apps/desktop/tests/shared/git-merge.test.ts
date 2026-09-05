@@ -36,10 +36,10 @@ test('content conflicts preserve both sides without adding conflict markers to a
   const base = [await file('main.typ', 'Original\n')], local = [await file('main.typ', 'Our writing\n')], remote = [await file('main.typ', 'Their writing\n')]
   const plan = await mergeGitTrees({ base, local, remote }, read, new AbortController().signal)
   expect(plan.files).toEqual([]); expect(plan.objects).toEqual([])
-  expect(plan.conflicts).toEqual([{ path: 'main.typ', kind: 'content', base, local, remote }])
+  expect(plan.conflicts).toMatchObject([{ path: 'main.typ', kind: 'content', base, local, remote, suggestion: 'Our writing\n' }])
   await expect(resolveGitTreeMerge(plan, {})).rejects.toThrow('Resolve')
-  expect(await resolveGitTreeMerge(plan, { 'main.typ': 'local' })).toEqual(local)
-  expect(await resolveGitTreeMerge(plan, { 'main.typ': 'remote' })).toEqual(remote)
+  expect((await resolveGitTreeMerge(plan, { 'main.typ': 'local' })).files).toEqual(local)
+  expect((await resolveGitTreeMerge(plan, { 'main.typ': 'remote' })).files).toEqual(remote)
 })
 
 test('binary files and delete/modify conflicts retain original bytes and explicit absence', async () => {
@@ -50,7 +50,7 @@ test('binary files and delete/modify conflicts retain original bytes and explici
   const remote = [await file(binary.path, new Uint8Array([0, 4]))]
   const plan = await mergeGitTrees({ base, local, remote }, read, new AbortController().signal)
   expect(plan.conflicts.map(({ kind }) => kind)).toEqual(['binary', 'delete-modify'])
-  expect(await resolveGitTreeMerge(plan, { 'assets/font.ttf': 'local', 'chapter.typ': 'remote' })).toEqual([local[0]])
+  expect((await resolveGitTreeMerge(plan, { 'assets/font.ttf': 'local', 'chapter.typ': 'remote' })).files).toEqual([local[0]])
 })
 
 test('file/directory replacement is one conflict and executable mode merges independently from source', async () => {
@@ -61,7 +61,7 @@ test('file/directory replacement is one conflict and executable mode merges inde
   const plan = await mergeGitTrees({ base, local, remote }, read, new AbortController().signal)
   expect(plan.conflicts).toMatchObject([{ path: 'chapter', kind: 'file-directory', local: [local[0]], remote: [remote[0]] }])
   expect(plan.files).toEqual([{ ...remote[1], mode: '100755' }])
-  expect(await resolveGitTreeMerge(plan, { chapter: 'remote' })).toEqual([plan.files[0], remote[0]])
+  expect((await resolveGitTreeMerge(plan, { chapter: 'remote' })).files).toEqual([plan.files[0], remote[0]])
   const abort = new AbortController(); abort.abort()
   await expect(mergeGitTrees({ base, local, remote }, read, abort.signal)).rejects.toHaveProperty('name', 'AbortError')
 })

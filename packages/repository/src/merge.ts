@@ -8,13 +8,14 @@ export interface GitMergeConflict {
   base: GitFile[]
   local: GitFile[]
   remote: GitFile[]
+  suggestion?: string
 }
 export interface GitTreeMerge {
   files: GitFile[]
   objects: GitObject[]
   conflicts: GitMergeConflict[]
 }
-export type GitMergeChoice = 'local' | 'remote' | 'base'
+export type GitMergeChoice = 'local' | 'remote' | 'base' | { text: string }
 
 /** Plan only: neither conflict markers nor an incomplete merge enter the working copy. */
 export async function mergeGitTrees(input: { base: GitFile[]; local: GitFile[]; remote: GitFile[] },
@@ -46,7 +47,11 @@ export async function mergeGitTrees(input: { base: GitFile[]; local: GitFile[]; 
     const before = decodeEditableUtf8Text(original, path), left = decodeEditableUtf8Text(ours, path), right = decodeEditableUtf8Text(theirs, path)
     if (before === null || left === null || right === null) { conflict('binary'); continue }
     const merged = diff3Merge(lines(left), lines(before), lines(right), { excludeFalseConflicts: true })
-    if (merged.some((part) => part.conflict)) { conflict('content'); continue }
+    if (merged.some((part) => part.conflict)) {
+      conflict('content')
+      result.conflicts.at(-1)!.suggestion = merged.flatMap((part) => part.ok ?? part.conflict!.a).join('')
+      continue
+    }
     const bytes = new TextEncoder().encode(merged.flatMap((part) => part.ok ?? []).join(''))
     const object = await gitObject('blob', bytes)
     result.objects.push(object); add({ path, sha: object.oid, mode })
@@ -73,15 +78,20 @@ export async function mergeGitTrees(input: { base: GitFile[]; local: GitFile[]; 
   return result
 }
 
-export async function resolveGitTreeMerge(merge: GitTreeMerge, choices: Readonly<Record<string, GitMergeChoice>>): Promise<GitFile[]> {
-  const files = [...merge.files]
+export async function resolveGitTreeMerge(merge: GitTreeMerge, choices: Readonly<Record<string, GitMergeChoice>>): Promise<{ files: GitFile[]; objects: GitObject[] }> {
+  const files = [...merge.files], objects = [...merge.objects]
   for (const conflict of merge.conflicts) {
     const choice = choices[conflict.path]
-    if (!['local', 'remote', 'base'].includes(choice)) throw new Error(`Resolve the conflict in ${conflict.path}`)
-    files.push(...conflict[choice])
+    if (choice && typeof choice === 'object' && typeof choice.text === 'string' && conflict.suggestion !== undefined) {
+      const object = await gitObject('blob', new TextEncoder().encode(choice.text))
+      objects.push(object)
+      const mode = conflict.local[0].mode === conflict.base[0]?.mode ? conflict.remote[0].mode : conflict.local[0].mode
+      files.push({ path: conflict.path, sha: object.oid, mode })
+    } else if (choice === 'local' || choice === 'remote' || choice === 'base') files.push(...conflict[choice])
+    else throw new Error(`Resolve the conflict in ${conflict.path}`)
   }
   await gitTreeObjects(files)
-  return files
+  return { files, objects }
 }
 function within(parent: string, path: string): boolean { return path === parent || path.startsWith(`${parent}/`) }
 /** Preserve each line ending, BOM and missing final newline; no whitespace normalization. */

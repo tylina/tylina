@@ -1,13 +1,14 @@
 import type { WorkspaceGitApi, WorkspaceGitStatus } from '@tylina/editor-host/workspace-git'
 import { decodeEditableUtf8Text } from '@tylina/editor-host/workspace-text-content'
 import { GitHubRepositoryClient, initializeGit, gitChanges, stageGit, unstageGit, commitGit, gitObject,
-  parseGitHubLocation, pushGitHub, type GitObject, type GitRepositoryState } from '@tylina/repository'
+  parseGitHubLocation, pushGitHub, githubBranches, type GitObject, type GitRepositoryState } from '@tylina/repository'
 import type { BrowserWorkspaceStore } from '../workspace/store'
 import type { createBrowserLifecycle } from '../lifecycle'
 import { createEvent } from '../events'
 import { FILE_SIZE_LIMIT } from '../workspace/bytes'
 import { gitWorktree } from './worktree'
 import { createGitHubAccount } from './account'
+import { createGitPull } from './pull'
 
 export function createBrowserGit(store: BrowserWorkspaceStore, lifecycle: ReturnType<typeof createBrowserLifecycle>, storageName: string) {
   const show = createEvent(), change = createEvent<string>()
@@ -16,10 +17,11 @@ export function createBrowserGit(store: BrowserWorkspaceStore, lifecycle: Return
   const account = createGitHubAccount(storageName, () => { const root = lifecycle.location()?.rootPath; if (root) change.emit(root) })
   const client = new GitHubRepositoryClient(undefined, account.credentials)
   let operation: AbortController | null = null
+  let openBranch: ((url: string, branch: string, signal: AbortSignal) => Promise<boolean>) | undefined
   const lifetime = new AbortController()
   let previousRoot = lifecycle.location()?.rootPath
   const unsubscribe = lifecycle.subscribeWorkspace((workspace) => {
-    if (previousRoot !== workspace.rootPath) { operation?.abort(); previousRoot = workspace.rootPath }
+    if (previousRoot !== workspace.rootPath) { operation?.abort(); pull.reset(); previousRoot = workspace.rootPath }
     change.emit(workspace.rootPath)
   })
   const changed = (root: string) => { change.emit(root); channel.postMessage(root) }
@@ -61,10 +63,10 @@ export function createBrowserGit(store: BrowserWorkspaceStore, lifecycle: Return
     })
     changed(next.rootPath)
   }
-  const mutate = async (task: (signal: AbortSignal) => Promise<void>) => {
+  const mutate = async <T>(task: (signal: AbortSignal) => Promise<T>): Promise<T> => {
     if (operation) throw new Error('Wait for the current Git operation to finish')
     const current = new AbortController(); operation = current
-    try { await task(AbortSignal.any([current.signal, lifetime.signal])) }
+    try { return await task(AbortSignal.any([current.signal, lifetime.signal])) }
     finally { if (operation === current) operation = null }
   }
   const readBlob = async (state: GitRepositoryState, oid: string, signal: AbortSignal) => {
@@ -82,7 +84,9 @@ export function createBrowserGit(store: BrowserWorkspaceStore, lifecycle: Return
     })
     return object
   }
+  const pull = createGitPull({ store, lifecycle, client, snapshot, requireState, readBlob, mutate, changed, signal: lifetime.signal })
   const api: WorkspaceGitApi = {
+    ...pull.api,
     onShow: show.subscribe, onChange: change.subscribe, account: account.api,
     author() {
       try {
@@ -96,7 +100,7 @@ export function createBrowserGit(store: BrowserWorkspaceStore, lifecycle: Return
       if (!state) return { rootPath, revision: -1, repository: false, branch: null, remote: null, head: null, staged: [], unstaged: [], commits: [] }
       const worktree = await gitWorktree(snapshot(rootPath), state, lifetime.signal)
       return { rootPath, revision: state.revision, repository: true, branch: state.remote?.ref ?? null,
-        remote: state.remote?.url ?? null, head: state.head.commit, staged: gitChanges(state.head.files, state.index),
+        remote: state.remote?.url ?? null, head: state.head.commit, outgoing: Boolean(state.remote && state.head.commit !== state.remote.commit), staged: gitChanges(state.head.files, state.index),
         unstaged: gitChanges(state.index, worktree.files), commits: state.commits.map(({ oid, message, timestamp }) => ({ oid, message, timestamp })).reverse() }
     },
     initialize(rootPath) { return mutate(async (signal) => {
@@ -143,7 +147,7 @@ export function createBrowserGit(store: BrowserWorkspaceStore, lifecycle: Return
     },
     push(rootPath) { return mutate(async (signal) => {
       const state = await requireState(rootPath)
-      if (!state.commits.length || !state.remote || !state.head.commit) throw new Error('No local commits are ready to push')
+      if (!state.remote || !state.head.commit || state.head.commit === state.remote.commit) throw new Error('No local commits are ready to push')
       await pushGitHub(client.http, state, (oid) => readBlob(state, oid, signal), signal)
       // The network write may already have succeeded when cancellation or another tab intervenes.
       // A later push recognizes our commit on the remote and safely retries this acknowledgment.
@@ -153,15 +157,29 @@ export function createBrowserGit(store: BrowserWorkspaceStore, lifecycle: Return
         const current = await transaction.readGit(rootPath)
         const address = await transaction.readAddress(rootPath)
         if (!current || !address) throw new Error('The workspace no longer exists')
-        if (current.commits[state.commits.length - 1]?.oid !== state.head.commit) throw new Error('Git changed in another tab; refresh to reconcile the completed push')
+        if (current.remote?.commit === remote.commit) return
+        const prefixMatches = state.commits.length ? state.commits.every((commit, index) => current.commits[index]?.oid === commit.oid)
+          : current.head.commit === state.head.commit || current.commits[0]?.parents.includes(state.head.commit!)
+        if (!prefixMatches || current.remote?.commit !== state.remote!.commit) throw new Error('Git changed in another tab; refresh to reconcile the completed push')
         transaction.writeGit({ ...current, revision: current.revision + 1, remote, commits: current.commits.slice(state.commits.length) })
         transaction.writeAddress({ ...address, checkout: remote })
       })
       changed(rootPath)
     }) },
+    async branches(rootPath, page) {
+      const state = await requireState(rootPath)
+      if (!state.remote) throw new Error('This workspace has no remote repository')
+      return githubBranches(client, state.remote.url, page, lifetime.signal)
+    },
+    openBranch(rootPath, branch) { return mutate(async (signal) => {
+      const state = await requireState(rootPath)
+      if (!state.remote || !openBranch) throw new Error('Branch navigation is unavailable')
+      snapshot(rootPath)
+      if (!await openBranch(state.remote.url, branch, signal)) throw new Error('Finish the current input or source draft before changing branches.')
+    }) },
     cancel() { operation?.abort(); account.cancel() }
   }
-  return { api, client, show: show.emit,
-    dispose() { lifetime.abort(); operation?.abort(); unsubscribe(); account.dispose(); channel.close(); change.clear(); show.clear() }
+  return { api, client, show: show.emit, setBranchNavigation(handler: NonNullable<typeof openBranch>) { openBranch = handler },
+    dispose() { lifetime.abort(); operation?.abort(); pull.reset(); unsubscribe(); account.dispose(); channel.close(); change.clear(); show.clear() }
   }
 }

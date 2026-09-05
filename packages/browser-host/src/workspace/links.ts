@@ -86,7 +86,7 @@ export function createBrowserWorkspaceLinks(store: BrowserWorkspaceStore, lifecy
       const workspace = await store.database.readWorkspace(record.rootPath)
       if (!workspace) throw new Error('This workspace no longer exists')
       const entry = (await store.database.readSession())?.recentEntries.find((entry) => entry.rootPath === record.rootPath)
-        ?? recentEntry(workspace, record.checkout ? new URL(record.checkout.url).pathname.slice(1) : undefined)
+        ?? recentEntry(workspace, record.checkout ? `${new URL(record.checkout.url).pathname.slice(1)} · ${record.checkout.ref}` : undefined)
       operation.abort.signal.throwIfAborted()
       applying = true
       const opened = await lifecycle.openWorkspace({ entry, main: address.main, file: address.file }, operation.abort.signal)

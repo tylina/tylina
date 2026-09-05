@@ -17,6 +17,7 @@ export function useWorkspaceOpening(options: WorkspaceOpeningOptions & {
     opening.open(() => latest.current.persistence?.openRecentEntry(request.entry) ?? null, request)
   ), [options.lifecycle, opening])
   useEffect(() => options.lifecycle?.onCancelWorkspaceOpen?.(opening.invalidate), [options.lifecycle, opening])
+  useEffect(() => options.lifecycle?.onCanChangeWorkspace?.(() => latest.current.canNavigate()), [options.lifecycle])
   const report = (error: unknown) => console.error('Open workspace failed', error)
   return {
     invalidate: opening.invalidate,

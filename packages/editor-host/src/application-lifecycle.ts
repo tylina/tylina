@@ -9,6 +9,7 @@ export const APPLICATION_LIFECYCLE_CHANNELS = {
 } as const
 
 export interface ApplicationLifecycleApi {
+  onCanChangeWorkspace?(handler: () => boolean): () => void
   onOpenWorkspace?(handler: (request: WorkspaceOpenRequest) => Promise<boolean>): () => void
   onCancelWorkspaceOpen?(handler: () => void): () => void
   onSave?(handler: () => Promise<boolean>): () => void

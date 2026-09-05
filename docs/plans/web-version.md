@@ -113,9 +113,12 @@ remain server-owned, and the editor uses portable workspace identities.
 - [x] Add GitHub token connection, private object reads and non-force push with object checks.
   Verify the browser flow against a GitHub HTTP boundary backed by real Git, including remote
   divergence, lost push responses, credential isolation and updated pinned share links.
-- [ ] Add Git status, changes, branch selection, commit, pull and push through a shared host
-  contract. Preserve local edits on conflicts and remote ref races; verify authenticated Web
-  synchronization without a Tylina server and Electron workflows with actual local repositories.
+- [x] Add browser branch selection, reviewed pulls, worker three-way merge and explicit conflict
+  choices/manual drafts. Preserve pending local commits, concurrent input, BOM/resources and
+  deliberate main-file deletion; verify real Git ancestry, merge pushes, browser migration and focus.
+- [ ] Add native Git through the shared host contract, local branch creation and publishing new
+  repositories. Verify authenticated synchronization against an actual GitHub repository and
+  Electron workflows with actual local repositories; HTTP fixtures do not prove online deployment.
 - [ ] Integrate the application build into `local/tylina.github.io` under `/app/`, preserving
   the homepage as the product introduction and entry page, plus existing download/docs routes. Verify asset base paths, nested links, direct
   reloads, presenter/embedding entries, cache upgrades and the GitHub Pages deployment artifact.

@@ -13,6 +13,7 @@ export interface WorkspaceGitStatus {
   branch: string | null
   remote: string | null
   head: string | null
+  outgoing?: boolean
   staged: WorkspaceGitChange[]
   unstaged: WorkspaceGitChange[]
   commits: { oid: string; message: string; timestamp: number }[]
@@ -38,5 +39,22 @@ export interface WorkspaceGitApi {
     disconnect(): void
   }
   push?(rootPath: string): Promise<void>
+  preparePull?(rootPath: string): Promise<WorkspaceGitPullPreview | null>
+  pullDiff?(request: { id: string; path: string; side?: 'local' | 'remote' | 'base' }): Promise<WorkspaceGitDiff & { suggestion?: string }>
+  applyPull?(request: { id: string; choices: Record<string, WorkspaceGitMergeChoice>; author: WorkspaceGitAuthor }): Promise<void>
+  dismissPull?(id: string): void
+  branches?(rootPath: string, page: number): Promise<{ names: string[]; more: boolean }>
+  openBranch?(rootPath: string, branch: string): Promise<void>
   cancel(): void
 }
+
+export interface WorkspaceGitPullPreview {
+  id: string
+  rootPath: string
+  remoteCommit: string
+  mergeCommit: boolean
+  changes: WorkspaceGitChange[]
+  conflicts: { path: string; kind: 'content' | 'binary' | 'delete-modify' | 'file-directory';
+    base: string[]; local: string[]; remote: string[] }[]
+}
+export type WorkspaceGitMergeChoice = 'local' | 'remote' | 'base' | { text: string }

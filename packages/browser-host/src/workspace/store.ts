@@ -148,6 +148,11 @@ export class BrowserWorkspaceStore {
     return next
   }
 
+  notifyExternalChange(event: WorkspaceFolderChangedEvent) {
+    if (this.watchRoot === event.rootPath) for (const handler of this.listeners) handler(event)
+    this.channel?.postMessage(event)
+  }
+
   watch(rootPath: string | null) { this.watchRoot = rootPath }
   subscribe(handler: (event: WorkspaceFolderChangedEvent) => void) {
     this.listeners.add(handler)

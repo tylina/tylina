@@ -24,7 +24,16 @@ export async function gitRemote(page: Page) {
     try {
       const body = request.postDataJSON()
       if (method !== 'GET') writes++
-      if (method === 'GET' && path.includes('/commits/')) {
+      if (method === 'GET' && path.endsWith('/branches')) {
+        const names = git(['for-each-ref', '--format=%(refname:short)', 'refs/heads']).split('\n')
+        const start = (Number(url.searchParams.get('page')) - 1) * 100
+        await handler.fulfill({ json: names.slice(start, start + 100).map((name) => ({ name })) })
+      } else if (method === 'GET' && path.includes('/compare/')) {
+        const [base, incoming] = path.split('/compare/')[1].split('...')
+        const ancestor = git(['merge-base', base, incoming])
+        const status = base === incoming ? 'identical' : ancestor === base ? 'ahead' : ancestor === incoming ? 'behind' : 'diverged'
+        await handler.fulfill({ json: { status, merge_base_commit: { sha: ancestor } } })
+      } else if (method === 'GET' && path.includes('/commits/')) {
         const sha = git(['rev-parse', path.split('/commits/')[1]])
         await handler.fulfill({ json: { sha, commit: { tree: { sha: git(['rev-parse', `${sha}^{tree}`]) } } } })
       } else if (method === 'GET' && path.includes('/git/trees/')) {
@@ -59,13 +68,23 @@ export async function gitRemote(page: Page) {
         if (loseNextPushResponse) { loseNextPushResponse = false; await handler.fulfill({ status: 500, json: {} }) }
         else await handler.fulfill({ json: { ref: 'refs/heads/main', object: { sha: head() } } })
       } else await handler.fulfill({ status: 404, json: {} })
-    } catch (error) { await handler.fulfill({ status: 422, json: { message: String(error) } }) }
+    } catch (error) { await handler.fulfill({ status: method === 'GET' ? 404 : 422, json: { message: String(error) } }) }
   })
   await page.route('https://raw.githubusercontent.com/testing/writing/**', async (handler) => {
     const segments = new URL(handler.request().url()).pathname.split('/').filter(Boolean).map(decodeURIComponent)
     await handler.fulfill({ body: execFileSync('git', ['-C', directory, 'show', `${segments[2]}:${segments.slice(3).join('/')}`]), contentType: 'application/octet-stream' })
   })
   return { git, head, writes: () => writes, loseResponse: () => { loseNextPushResponse = true },
+    update(files: Record<string, string | Buffer | null>, branch = 'main') {
+      const before = git(['rev-parse', `refs/heads/${branch}`])
+      git(['read-tree', before])
+      for (const [path, content] of Object.entries(files)) {
+        if (content === null) git(['update-index', '--force-remove', '--', path])
+        else git(['update-index', '--add', '--cacheinfo', '100644', git(['hash-object', '-w', '--stdin'], content), path])
+      }
+      const commit = git(['commit-tree', git(['write-tree']), '-p', before, '-m', 'Remote edit'])
+      git(['update-ref', `refs/heads/${branch}`, commit, before]); return commit
+    },
     advance() {
       const commit = git(['commit-tree', `${head()}^{tree}`, '-p', head(), '-m', 'Another writer'])
       git(['update-ref', 'refs/heads/main', commit, head()]); return commit

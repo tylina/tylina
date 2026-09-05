@@ -26,8 +26,8 @@ export function createGitHubAccount(storageName: string, changed: () => void) {
         pending?.abort()
         const attempt = new AbortController(); pending = attempt
         const token = value.trim()
-        if (!token || token.includes('\n') || token.includes('\r')) throw new Error('Enter a GitHub personal access token')
         try {
+          if (!token || token.includes('\n') || token.includes('\r')) throw new Error('Enter a GitHub personal access token')
           const http = new GitHubHttp(undefined, () => ({ token }))
           const user = await http.json<{ login: string; id: number; name: string | null }>('/user', attempt.signal)
           attempt.signal.throwIfAborted()

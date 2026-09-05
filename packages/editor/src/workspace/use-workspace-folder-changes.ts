@@ -40,7 +40,7 @@ export function useWorkspaceFolderChanges({
   useEffect(() => {
     if (!api) return
     let cancelled = false
-    const unsubscribe = api.onWorkspaceFolderChanged(({ rootPath, changedPaths }) => {
+    const unsubscribe = api.onWorkspaceFolderChanged(({ rootPath, changedPaths, mainFilePath }) => {
       const current = readCurrentWorkspace({
         rootPath,
         browsingWorkspaceRef,
@@ -65,7 +65,7 @@ export function useWorkspaceFolderChanges({
 
           const result = await api.refreshWorkspaceFolder({
             rootPath,
-            currentMainFilePath: workspaceAtRead.mainFilePath,
+            currentMainFilePath: mainFilePath === undefined ? workspaceAtRead.mainFilePath : mainFilePath,
             scope,
             loadedFilePaths: [...new Set([...Object.keys(workspaceAtRead.files), ...Object.keys(diskAtRead.files)])],
             filePaths: [...new Set([...workspaceAtRead.filePaths ?? [], ...diskAtRead.filePaths ?? []])],

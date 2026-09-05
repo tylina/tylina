@@ -6,6 +6,7 @@ import { conflictingPaths } from './workspace/model'
 import { createEvent } from './events'
 
 export function createBrowserLifecycle(onError: (error: Error) => void) {
+  let canChangeWorkspace: (() => boolean) | null = null
   let openWorkspace: ((request: WorkspaceOpenRequest) => Promise<boolean>) | null = null
   let cancelWorkspaceOpen: (() => void) | null = null
   let prepare: (() => Promise<boolean>) | null = null
@@ -36,6 +37,7 @@ export function createBrowserLifecycle(onError: (error: Error) => void) {
   window.addEventListener('beforeunload', beforeUnload)
   document.addEventListener('visibilitychange', visibility)
   const api: ApplicationLifecycleApi = {
+    onCanChangeWorkspace(handler) { canChangeWorkspace = handler; return () => { if (canChangeWorkspace === handler) canChangeWorkspace = null } },
     onOpenWorkspace(handler) { openWorkspace = handler; return () => { if (openWorkspace === handler) openWorkspace = null } },
     onCancelWorkspaceOpen(handler) { cancelWorkspaceOpen = handler; return () => { if (cancelWorkspaceOpen === handler) cancelWorkspaceOpen = null } },
     onSave(handler) { save = handler; return () => { if (save === handler) save = null } },
@@ -48,7 +50,7 @@ export function createBrowserLifecycle(onError: (error: Error) => void) {
     },
     updateWorkspaceState(workspace) { current = workspace; change.emit(); workspaceChange.emit(workspace) }
   }
-  return { api, flush, hasPendingChanges: pending, subscribe: change.subscribe,
+  return { api, flush, canChangeWorkspace: () => canChangeWorkspace?.() ?? false, hasPendingChanges: pending, subscribe: change.subscribe,
     subscribeWorkspace: workspaceChange.subscribe,
     async save() {
       try { return await save?.() ?? false }
@@ -88,6 +90,6 @@ export function createBrowserLifecycle(onError: (error: Error) => void) {
       while (saved.size > 2) saved.delete(saved.keys().next().value!)
       change.emit()
     },
-    dispose() { disposed = true; cancelWorkspaceOpen?.(); cancelWorkspaceOpen = null; pendingOpens.forEach((cancel) => cancel()); pendingPaths.length = 0; window.removeEventListener('beforeunload', beforeUnload); document.removeEventListener('visibilitychange', visibility); open.clear(); change.clear(); workspaceChange.clear(); saved.clear(); openWorkspace = null; prepare = null; save = null; current = null }
+    dispose() { disposed = true; canChangeWorkspace = null; cancelWorkspaceOpen?.(); cancelWorkspaceOpen = null; pendingOpens.forEach((cancel) => cancel()); pendingPaths.length = 0; window.removeEventListener('beforeunload', beforeUnload); document.removeEventListener('visibilitychange', visibility); open.clear(); change.clear(); workspaceChange.clear(); saved.clear(); openWorkspace = null; prepare = null; save = null; current = null }
   }
 }

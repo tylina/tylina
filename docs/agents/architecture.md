@@ -166,6 +166,21 @@ GitHub 凭据由独立账户服务持有，可保存于当前 browser session；
 远端已分叉时保留本地提交，响应丢失后的重试识别已接收的提交。
 确认推送后原子更新远程基准与分享地址 metadata。
 
+Browser 拉取先要求暂存区和工作区相对 HEAD 没有改动，忽略文件继续保留。
+共同祖先由真实 Git commit graph 决定；未发布的本地提交先定位服务器已知的祖先。
+三方文本合并在独立 Worker 中运行，按原始行保留 BOM、CRLF 与文件尾换行。
+冲突方案只持有不可变对象和临时草稿，全部选择明确后才生成完整 tree；
+手工草稿使用独立 Monaco model，不注册 canonical source、LSP 或自动保存。
+应用前重新检查 Git revision、当前 bytes、持久化 bytes 与输入状态，
+在单一 IndexedDB transaction 发布工作区、Git 对象、HEAD 和远程基准。
+后续经共享外部刷新接入编辑器；并发输入与资源改动仍由 durability 边界保留。
+显式删除主文件进入无 main 的工作区，不把该动作误判为临时文件缺失并重建源文件。
+合并提交保留双亲和第一亲 tree；旧的未推送提交不因远程基准变化而改变对象身份。
+数据库升级为既有线性提交恢复第一亲 tree，不重写提交 OID。
+
+远端分支各自映射到独立浏览器工作副本，复用共享 workspace opening 与保存、输入门控。
+分支切换保留原工作副本的未提交内容、暂存区和本地提交。
+
 ### Web embedding
 
 `packages/embed` 的轻量 SDK 通过实例专属 MessagePort 连接 `apps/web/embed.html`。

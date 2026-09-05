@@ -2,7 +2,7 @@ import type { RepositoryCheckout } from '@tylina/editor-host/workspace-address'
 import type { WorkspaceGitChange } from '@tylina/editor-host/workspace-git'
 import { gitCommitBytes, gitObject, gitTreeObjects, type GitAuthor, type GitCommit, type GitFile, type GitObject } from './objects'
 
-export interface LocalGitCommit extends GitCommit { oid: string; changes: (GitFile | { path: string; sha: null })[] }
+export interface LocalGitCommit extends GitCommit { oid: string; parentTree: string; changes: (GitFile | { path: string; sha: null })[] }
 export interface GitRepositoryState {
   rootPath: string
   revision: number
@@ -45,16 +45,16 @@ export function unstageGit(state: GitRepositoryState, paths: string[]): GitRepos
   for (const path of paths) { const file = head.get(path); if (file) index.set(path, file); else index.delete(path) }
   return { ...state, revision: state.revision + 1, index: [...index.values()] }
 }
-export async function commitGit(state: GitRepositoryState, message: string, author: GitAuthor, timestamp: number): Promise<{
+export async function commitGit(state: GitRepositoryState, message: string, author: GitAuthor, timestamp: number, mergeParent?: string): Promise<{
   state: GitRepositoryState; objects: GitObject[]
 }> {
   const changes = gitChanges(state.head.files, state.index)
-  if (!changes.length) throw new Error('Stage changes before committing')
+  if (!changes.length && !mergeParent) throw new Error('Stage changes before committing')
   const { tree, objects } = await gitTreeObjects(state.index)
-  const commit: GitCommit = { tree, parents: state.head.commit ? [state.head.commit] : [], author, timestamp, message }
+  const commit: GitCommit = { tree, parents: [...new Set([...(state.head.commit ? [state.head.commit] : []), ...(mergeParent ? [mergeParent] : [])])], author, timestamp, message }
   const object = await gitObject('commit', gitCommitBytes(commit))
   const index = new Map(state.index.map((file) => [file.path, file]))
-  const local: LocalGitCommit = { ...commit, oid: object.oid,
+  const local: LocalGitCommit = { ...commit, oid: object.oid, parentTree: state.head.tree,
     changes: changes.map(({ path }) => index.get(path) ?? { path, sha: null }) }
   return { objects: [...objects, object], state: { ...state, revision: state.revision + 1,
     head: { commit: object.oid, tree, files: state.index }, commits: [...state.commits, local] } }

@@ -38,13 +38,29 @@ export interface WorkspaceTransaction extends GitTransaction {
 
 /** One transaction owns source/resource changes and their session reference. */
 export async function openWorkspaceDatabase(name = 'tylina-workspaces'): Promise<BrowserWorkspaceDatabase> {
-  const opening = indexedDB.open(name, 3)
-  opening.onupgradeneeded = () => {
+  const opening = indexedDB.open(name, 4)
+  opening.onupgradeneeded = (event) => {
     const db = opening.result
     if (!db.objectStoreNames.contains('workspaces')) db.createObjectStore('workspaces', { keyPath: 'workspace.rootPath' })
     if (!db.objectStoreNames.contains('session')) db.createObjectStore('session')
     if (!db.objectStoreNames.contains('git')) db.createObjectStore('git', { keyPath: 'rootPath' })
     if (!db.objectStoreNames.contains('gitObjects')) db.createObjectStore('gitObjects', { keyPath: ['rootPath', 'oid'] })
+    if (event.oldVersion < 4) {
+      const cursor = opening.transaction!.objectStore('git').openCursor()
+      cursor.onsuccess = () => {
+        const entry = cursor.result
+        if (!entry) return
+        const state = entry.value as GitRepositoryState
+        let parentTree = state.remote?.tree ?? '4b825dc642cb6eb9a060e54bf8d69288fbee4904'
+        const commits = state.commits.map((commit) => {
+          const next = { ...commit, parentTree }
+          parentTree = commit.tree
+          return next
+        })
+        entry.update({ ...state, commits })
+        entry.continue()
+      }
+    }
     if (!db.objectStoreNames.contains('addresses')) {
       const addresses = db.createObjectStore('addresses', { keyPath: 'rootPath' })
       addresses.createIndex('id', 'id', { unique: true })

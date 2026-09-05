@@ -290,6 +290,8 @@ export interface WorkspaceTextFileReadRequest {
 export interface WorkspaceFolderChangedEvent {
   rootPath: string
   changedPaths?: string[]
+  /** Explicit main selection from an atomic host edit, including deliberate deletion. */
+  mainFilePath?: string | null
 }
 
 export interface WorkspacePathActionRequest {

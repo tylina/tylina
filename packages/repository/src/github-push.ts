@@ -18,7 +18,6 @@ export async function pushGitHub(http: GitHubHttp, state: GitRepositoryState,
   if (current.object.sha !== remote.commit && acknowledged === -1) {
     throw new Error('The remote branch has new commits. Your local commits are preserved. Fetch and review the remote changes before pushing.')
   }
-  let parentTree = acknowledged < 0 ? remote.tree : state.commits[acknowledged].tree
   const uploaded = new Set<string>()
   for (const commit of state.commits.slice(acknowledged + 1)) {
     for (const file of commit.changes) {
@@ -31,16 +30,17 @@ export async function pushGitHub(http: GitHubHttp, state: GitRepositoryState,
       if (result.sha !== file.sha) throw new Error('GitHub returned a different blob identity')
       uploaded.add(file.sha)
     }
-    const tree = await http.json<{ sha: string }>(`${base}/git/trees`, signal, { method: 'POST', body: { base_tree: parentTree,
-      tree: commit.changes.map((file) => ({ path: file.path, mode: file.sha === null ? '100644' : file.mode, type: 'blob', sha: file.sha })) } })
-    if (tree.sha !== commit.tree) throw new Error('GitHub returned a different tree identity')
+    if (commit.changes.length) {
+      const tree = await http.json<{ sha: string }>(`${base}/git/trees`, signal, { method: 'POST', body: { base_tree: commit.parentTree,
+        tree: commit.changes.map((file) => ({ path: file.path, mode: file.sha === null ? '100644' : file.mode, type: 'blob', sha: file.sha })) } })
+      if (tree.sha !== commit.tree) throw new Error('GitHub returned a different tree identity')
+    } else if (commit.tree !== commit.parentTree) throw new Error('The stored Git tree does not match its changes')
     const identity = { ...commit.author, date: new Date(commit.timestamp * 1000).toISOString() }
     const result = await http.json<{ sha: string }>(`${base}/git/commits`, signal, { method: 'POST', body: {
       message: commit.message.endsWith('\n') ? commit.message : `${commit.message}\n`, tree: commit.tree, parents: commit.parents,
       author: identity, committer: identity
     } })
     if (result.sha !== commit.oid) throw new Error('GitHub returned a different commit identity; the remote branch was not changed')
-    parentTree = commit.tree
   }
   signal.throwIfAborted()
   await http.json(`${base}/git/refs/heads/${branch}`, signal, { method: 'PATCH', body: { sha: state.head.commit, force: false } })

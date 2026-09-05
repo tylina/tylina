@@ -50,6 +50,13 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
   const menus = createBrowserMenus()
   const git = options.workspaceNavigation === false ? undefined : createBrowserGit(store, lifecycle, storageName)
   const links = options.workspaceNavigation === false ? undefined : createBrowserWorkspaceLinks(store, lifecycle, menus, git?.client)
+  if (links) git?.setBranchNavigation(async (url, ref, signal) => {
+    const id = crypto.randomUUID()
+    const abort = () => links.api.cancel(id)
+    signal.addEventListener('abort', abort, { once: true })
+    try { return await links.openAddress({ target: { kind: 'repository', url, ref } }, id) }
+    finally { signal.removeEventListener('abort', abort) }
+  })
   const settings = createBrowserSettings()
   const tools = createBrowserTools()
   const presenter = createBrowserPresenter()
