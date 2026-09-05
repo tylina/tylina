@@ -4,14 +4,16 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/github.ts"
+    ".": "./src/github.ts",
+    "./merge": "./src/merge.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@tylina/editor-host": "workspace:*",
-    "ignore": "^7.0.8"
+    "ignore": "^7.0.8",
+    "node-diff3": "^3.2.1"
   },
   "devDependencies": {
     "typescript": "^6.0.3"
