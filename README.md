@@ -30,6 +30,7 @@ Use Source Lens for a short section near the current selection, the Preamble Are
 Development requires pnpm (the repository pins `pnpm@11.9.0`) and a Rust/Cargo toolchain. The first development or package run prepares the pinned Tinymist LSP and builds the native Tylina sidecar.
 
 ```bash
+git submodule update --init --recursive
 pnpm install --frozen-lockfile
 pnpm dev
 ```
@@ -53,6 +54,8 @@ Native distributables must be built on their target operating system because the
 apps/desktop/                   Electron main, preload, renderer, tests, and resources
 packages/document-intelligence/ TypeScript provider contracts and editing boundary
 crates/tylina-tinymist/         Native Typst/Tinymist sidecar
+packages/wasm-runtime/          Browser WASM build and real-runtime tests
+vendor/tinymist/                Pinned Tinymist submodule shared by native and Web builds
 scripts/                        Runtime preparation and benchmarks
 docs/agents/                    Product, architecture, roadmap, and acceptance contracts
 local/                          Optional local reference checkouts (not runtime dependencies)

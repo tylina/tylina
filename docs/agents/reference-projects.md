@@ -6,7 +6,8 @@
 
 ### Tinymist
 
-来源: `https://github.com/OrangeX4/tinymist` 的 `feat/tylina`，构建固定到 Tylina Cargo manifest 中记录的 commit；
+来源: `https://github.com/OrangeX4/tinymist` 的 `feat/tylina-web`，
+构建使用父仓库固定 commit 的 `vendor/tinymist` submodule；
 `local/tinymist` 仅可作为可丢弃的研究 checkout，不能成为构建输入。
 
 这是 source intelligence、workspace、LSP 和 preview 的第一参考。
@@ -108,8 +109,10 @@ diverged resource 必须在调用 service 前返回 conflict，不能进入 spli
 
 位置: `local/tyraria`
 
-只用于研究 Tinymist WASM、typst.ts、browser VFS 和 package downloader 的组合。它是 browser IDE，不是 Tylina 的 Document-first 产品架构；
-当前桌面主线不因它改成 WASM provider，并且其 GPL-3.0-only 代码不能直接搬入。
+只用于研究 Tinymist WASM、typst.ts、browser VFS 和 package downloader 的组合。
+它的 GPL-3.0-only 代码不能直接搬入。
+Tylina Web 复用自己的 Document-first renderer 与编译语义；Electron 保留原生 provider。
+`local/tinymist-wasm` 提供 Web LSP driver 的研究参考，不能成为构建输入。
 
 ## 产品参考
 

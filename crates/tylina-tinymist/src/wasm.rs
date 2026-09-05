@@ -1,0 +1,61 @@
+use crate::{CompilerEnvironment, CompilerRuntime};
+use serde::Serialize;
+use wasm_bindgen::prelude::*;
+
+/// Owned by a Web Worker. All compile and semantic queries use the shared runtime.
+#[wasm_bindgen]
+pub struct WasmCompiler {
+    environment: CompilerEnvironment,
+    runtime: CompilerRuntime,
+}
+
+#[wasm_bindgen]
+impl WasmCompiler {
+    #[wasm_bindgen(constructor)]
+    pub fn new() -> Self {
+        console_error_panic_hook::set_once();
+        let environment = CompilerEnvironment::default();
+        Self {
+            runtime: CompilerRuntime::with_environment(environment.clone()),
+            environment,
+        }
+    }
+
+    pub fn add_font(&mut self, bytes: Vec<u8>) -> Result<(), JsValue> {
+        self.environment
+            .add_font(bytes)
+            .map_err(|err| JsValue::from_str(&err.to_string()))?;
+        self.runtime.set_environment(self.environment.clone());
+        Ok(())
+    }
+
+    pub fn install_package(&mut self, spec: &str, files: JsValue) -> Result<(), JsValue> {
+        let files = serde_wasm_bindgen::from_value::<Vec<(String, Vec<u8>)>>(files)?;
+        self.environment
+            .install_package(spec, files)
+            .map_err(|err| JsValue::from_str(&err.to_string()))?;
+        self.runtime.set_environment(self.environment.clone());
+        Ok(())
+    }
+
+    pub fn take_missing_packages(&self) -> Result<JsValue, JsValue> {
+        let missing: Vec<_> = self
+            .environment
+            .take_missing_packages()
+            .into_iter()
+            .map(|spec| {
+                serde_json::json!({
+                    "spec": spec.to_string(), "namespace": spec.namespace.as_str(),
+                    "name": spec.name.as_str(), "version": spec.version.to_string(),
+                })
+            })
+            .collect();
+        missing
+            .serialize(&serde_wasm_bindgen::Serializer::new().serialize_maps_as_objects(true))
+            .map_err(Into::into)
+    }
+
+    pub fn request(&mut self, json: &str) -> String {
+        self.runtime.serve(json).to_string()
+    }
+}

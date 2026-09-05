@@ -3,6 +3,8 @@ use std::{
     path::Path,
 };
 
+mod compiler_environment;
+mod compiler_runtime;
 mod content_import;
 mod document;
 mod document_context;
@@ -14,17 +16,22 @@ mod document_reuse;
 mod document_setup;
 mod error;
 mod function_arguments;
+mod incremental_svg_frame;
 mod link_editor;
 mod markdown;
 mod markdown_math;
 mod math;
+mod memory_package_registry;
 mod mermaid;
 mod package_registry;
 mod package_tools;
 mod png;
+mod query_responses;
+mod query_runtime;
 mod rendered;
 mod selection_ladder;
 mod session;
+mod sidecar_protocol;
 mod slides;
 mod source;
 mod source_command;
@@ -35,8 +42,14 @@ mod tests;
 mod types;
 mod typst_string;
 mod visual_navigation_query;
+#[cfg(target_arch = "wasm32")]
+mod wasm;
 mod workspace;
+mod workspace_input;
 mod world;
+
+pub use compiler_environment::CompilerEnvironment;
+pub use compiler_runtime::CompilerRuntime;
 
 pub use content_import::{
     ContentInputFormat, ContentPastePlan, detect_content_input_format, escape_plain_text_to_typst,

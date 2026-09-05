@@ -1,3 +1,5 @@
+mod deletion;
+pub(crate) use deletion::document_deletion_target_for_context;
 mod attachment;
 mod empty_marker;
 mod hit_target;
@@ -38,7 +40,6 @@ pub(crate) use raw_navigation::document_block_raw_horizontal_navigation_offset;
 pub(crate) use structure_entry::document_structure_entry_target_for_context;
 pub(crate) use target::{
     block_equation_target_range_for_node, collapsed_source_range,
-    document_deletion_target_for_context,
     document_open_ended_navigation_boundary_target_for_context,
     document_point_target_for_source_offset, document_point_target_for_source_range,
     document_selection_target_for_context, document_target_for_semantic_node,

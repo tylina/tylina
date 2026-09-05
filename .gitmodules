@@ -1,0 +1,4 @@
+[submodule "vendor/tinymist"]
+	path = vendor/tinymist
+	url = https://github.com/OrangeX4/tinymist.git
+	branch = feat/tylina-web

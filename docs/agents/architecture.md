@@ -477,6 +477,21 @@ Long-lived sidecar client 把进程退出、stdin 管道失败和无效 JSON/pro
 当前 generation 的 pending request 一起失败并在新进程上重放，最多自动重启三次；并发 request 共享同一个新进程。Sidecar 返回的 Typst 编译错误和其它 domain error 不触发重启。
 达到上限后才把最终错误交给 renderer；显式 dispose 永不重启。
 
+### Shared compiler runtime
+
+`crates/tylina-tinymist` 的 `CompilerRuntime` 统一执行原生 sidecar 与 WASM 的查询协议。
+CLI 只拥有 stdin/stdout framing；Web Worker 拥有 WASM 实例、请求队列与销毁。
+`packages/document-intelligence/src/protocol` 负责共同的请求转换、响应校验和 UTF-8/UTF-16 边界，
+不依赖 Node globals。Node transport 负责进程和真实文件路径归属；Worker transport 负责消息关联，
+崩溃或销毁必须拒绝全部 pending request，普通编译错误只拒绝相应请求。
+
+`CompilerEnvironment` 显式持有内存字体与 package bytes。
+WASM 不读取宿主磁盘或系统字体；包依赖由真实 Typst registry query 发现，
+包括计算得到的包名与传递依赖。完整包文件验证通过后才发布 registry entry，
+不能扫描 source 文本猜 import，也不能把下载中的部分包交给编译器。
+字体资源与 WASM 分离，由宿主控制加载；替换环境后重新创建 compile session 和增量 renderer。
+Typst source/resources 仍是唯一 canonical state，Worker 消息不拥有或提交用户编辑。
+
 ### Rust sidecar
 
 `crates/tylina-tinymist` 负责真实 Typst/Tinymist world、长期 compile session、source mapping、
@@ -521,11 +536,15 @@ Theorion environment kind 与编号模式来自显式 enum，
 
 同一进程中的 universe 共享 HTTP package registry；同一 package spec 的首次解析串行完成，缓存目录完全就绪后才允许其它 compile 使用。不同 package 的解析不互相阻塞。
 
-Sidecar 不承担产品 UI 或前端输入策略。若普通 Tinymist 已提供所需语义，优先直接消费；只有真实 fixture 与失败测试证明 API 不足时，才修改 `OrangeX4/tinymist` 的
-`feat/tylina`，并保持改动最小、可上游。生产构建固定远端 commit 或 tag；本地 checkout 只用于研究，不能影响可复现构建。
+Sidecar 不承担产品 UI 或前端输入策略。若普通 Tinymist 已提供所需语义，优先直接消费；
+只有真实 fixture、编译或失败测试证明 API 不足时，才修改 `vendor/tinymist`，
+并保持改动最小、可上游。该 submodule 跟踪 `OrangeX4/tinymist` 的 `feat/tylina-web`，
+父仓库固定已发布 commit；原生 sidecar、LSP 与 WASM 必须使用同一份 source。
 
 仓库根目录的 `local/` 全部是可选研究参考，不是 test、benchmark、build、package 或 runtime 输入。
-JavaScript/WASM 依赖必须来自 `package.json` 与 lockfile 固定的发布包，Rust 依赖必须来自 Cargo lockfile 固定的 crates.io/git source；
+JavaScript 依赖来自 `package.json` 与 lockfile 固定的发布包；
+Tylina WASM 从仓库 Rust source 构建，生成物不进入 git。
+Rust 依赖来自 Cargo lockfile 固定的 crates.io/git source 或父仓库固定的 `vendor/tinymist` submodule；
 默认 fixture 必须随 Tylina 仓库提交。没有任何 `local/` checkout 时，CI、开发构建和发行构建仍应完整工作。
 
 发行构建在目标系统原生编译 release sidecar，
@@ -555,7 +574,8 @@ Electron 安装包必须在目标 OS/architecture 的原生 runner 上构建，�
 
 Tinymist LSP 是 Source、Lens 和 Document Preamble Area 的共同语言服务。它提供或可提供:
 
-开发和发行构建都通过 `scripts/prepare-tinymist-lsp.mjs` 从 sidecar Cargo manifest 的同一远端 commit 构建 LSP，
+开发和发行构建都通过 `scripts/prepare-tinymist-lsp.mjs` 从 `vendor/tinymist` 的同一 source 构建 LSP，
+缓存身份同时包含 submodule commit、未提交 source 差异和构建 profile，不能复用修改前的 binary。
 并把当前平台二进制准备到 Electron runtime resources。运行时优先显式环境变量、安装包 resources、开发 resources，最后才查找 PATH；
 禁止从 `local/tinymist` 启动 Cargo fallback。
 

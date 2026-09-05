@@ -1,3 +1,4 @@
+import { tinymistSource } from './tinymist-source.mjs'
 import {
   chmodSync,
   copyFileSync,
@@ -17,24 +18,7 @@ import {
 } from './runtime-build-profile.mjs'
 
 const repoRoot = dirname(dirname(fileURLToPath(import.meta.url)))
-const manifestPath = join(repoRoot, 'crates/tylina-tinymist/Cargo.toml')
-const manifest = readFileSync(manifestPath, 'utf8')
-const sourceMatches = [
-  ...manifest.matchAll(
-    /tinymist-(?:project|query|std|world)\s*=\s*\{[^}]*git\s*=\s*"([^"]+)"[^}]*rev\s*=\s*"([0-9a-f]{40})"[^}]*\}/gu
-  )
-]
-
-if (sourceMatches.length !== 4) {
-  throw new Error(`Expected four pinned Tinymist dependencies in ${manifestPath}`)
-}
-
-const sources = new Set(sourceMatches.map((match) => `${match[1]}#${match[2]}`))
-if (sources.size !== 1) {
-  throw new Error('All Tinymist dependencies must use the same repository and revision')
-}
-
-const [repository, revision] = [...sources][0].split('#')
+const { sourceRoot, identity: revision } = tinymistSource(repoRoot)
 const executable = platform === 'win32' ? 'tinymist.exe' : 'tinymist'
 const cacheRoot = join(
   repoRoot,
@@ -63,10 +47,8 @@ if (!existsSync(cachedBinary)) {
     [
       'install',
       '--locked',
-      '--git',
-      repository,
-      '--rev',
-      revision,
+      '--path',
+      join(sourceRoot, 'crates/tinymist-cli'),
       '--root',
       cacheRoot,
       'tinymist-cli'

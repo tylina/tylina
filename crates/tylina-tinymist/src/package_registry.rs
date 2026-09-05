@@ -1,49 +1,83 @@
+#[cfg(not(target_arch = "wasm32"))]
 use std::{
     collections::HashMap,
-    num::NonZeroUsize,
-    path::Path,
-    sync::{Arc, Mutex, MutexGuard},
+    sync::{Mutex, MutexGuard},
 };
+use std::{num::NonZeroUsize, path::Path, sync::Arc};
 
+use crate::memory_package_registry::MemoryPackageRegistry;
+#[cfg(not(target_arch = "wasm32"))]
+use tinymist_world::package::registry::HttpRegistry;
 use tinymist_world::package::registry::{
-    HttpRegistry, PackageError, PackageIndexEntry, PackageRegistry, PackageSpec,
+    PackageError, PackageIndexEntry, PackageRegistry, PackageSpec,
 };
 
 pub struct TylinaPackageRegistry {
-    synchronized: SynchronizedPackageRegistry<HttpRegistry>,
+    #[cfg(not(target_arch = "wasm32"))]
+    synchronized: Option<SynchronizedPackageRegistry<HttpRegistry>>,
+    pub(crate) memory: MemoryPackageRegistry,
 }
 
 impl Default for TylinaPackageRegistry {
     fn default() -> Self {
         Self {
-            synchronized: SynchronizedPackageRegistry::new(HttpRegistry::default()),
+            #[cfg(not(target_arch = "wasm32"))]
+            synchronized: Some(SynchronizedPackageRegistry::new(HttpRegistry::default())),
+            memory: MemoryPackageRegistry::default(),
+        }
+    }
+}
+
+impl TylinaPackageRegistry {
+    pub(crate) fn memory() -> Self {
+        Self {
+            #[cfg(not(target_arch = "wasm32"))]
+            synchronized: None,
+            memory: MemoryPackageRegistry::default(),
         }
     }
 }
 
 impl PackageRegistry for TylinaPackageRegistry {
     fn reset(&mut self) {
-        self.synchronized.reset();
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(registry) = &mut self.synchronized {
+            registry.reset();
+        }
     }
 
     fn revision(&self) -> Option<NonZeroUsize> {
-        self.synchronized.revision()
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(registry) = &self.synchronized {
+            return registry.revision();
+        }
+        self.memory.revision()
     }
 
     fn resolve(&self, spec: &PackageSpec) -> Result<Arc<Path>, PackageError> {
-        self.synchronized.resolve(spec)
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(registry) = &self.synchronized {
+            return registry.resolve(spec);
+        }
+        self.memory.resolve(spec)
     }
 
     fn packages(&self) -> &[PackageIndexEntry] {
-        self.synchronized.packages()
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(registry) = &self.synchronized {
+            return registry.packages();
+        }
+        self.memory.packages()
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 struct SynchronizedPackageRegistry<R> {
     inner: R,
     package_locks: Mutex<HashMap<PackageSpec, Arc<Mutex<()>>>>,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl<R> SynchronizedPackageRegistry<R> {
     fn new(inner: R) -> Self {
         Self {
@@ -60,12 +94,14 @@ impl<R> SynchronizedPackageRegistry<R> {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl<R: Default> Default for SynchronizedPackageRegistry<R> {
     fn default() -> Self {
         Self::new(R::default())
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl<R: PackageRegistry> PackageRegistry for SynchronizedPackageRegistry<R> {
     fn reset(&mut self) {
         self.inner.reset();
@@ -90,13 +126,14 @@ impl<R: PackageRegistry> PackageRegistry for SynchronizedPackageRegistry<R> {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn lock_unpoisoned<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
     use std::{
         str::FromStr,

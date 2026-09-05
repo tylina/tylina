@@ -91,7 +91,12 @@ impl TinymistSourceSession {
         }
 
         let mock_workspace = builder.build();
-        let universe = world::create_universe(&mock_workspace, &main_file, allow_workspace_disk)?;
+        let universe = world::create_universe(
+            &mock_workspace,
+            &main_file,
+            allow_workspace_disk,
+            workspace.environment.as_ref(),
+        )?;
 
         Ok(Self {
             workspace: mock_workspace,

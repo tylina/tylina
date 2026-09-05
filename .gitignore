@@ -14,3 +14,4 @@ coverage/
 
 apps/desktop/resources/runtime/
 release/
+packages/wasm-runtime/generated/

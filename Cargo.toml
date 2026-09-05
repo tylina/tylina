@@ -2,6 +2,7 @@
 resolver = "2"
 members = ["crates/tylina-tinymist"]
 exclude = [
+    "vendor/tinymist",
     "local/typst.ts",
     "local/typst",
     "local/tyraria",
@@ -13,27 +14,35 @@ exclude = [
 ]
 
 [patch.crates-io]
-typst = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.0" }
-typst-bundle = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.0" }
-typst-eval = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.0" }
-typst-html = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.0" }
-typst-layout = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.0" }
-typst-library = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.0" }
-typst-macros = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.0" }
-typst-pdf = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.0" }
-typst-realize = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.0" }
-typst-render = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.0" }
-typst-svg = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.0" }
-typst-syntax = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.0" }
-typst-timing = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.0" }
-typst-utils = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.0" }
-typst-shim = { git = "https://github.com/OrangeX4/tinymist.git", rev = "66eaee47519037a09db5c18f69815bfe3e84b04a" }
-tinymist-package = { git = "https://github.com/OrangeX4/tinymist.git", rev = "66eaee47519037a09db5c18f69815bfe3e84b04a" }
-tinymist-project = { git = "https://github.com/OrangeX4/tinymist.git", rev = "66eaee47519037a09db5c18f69815bfe3e84b04a" }
-tinymist-std = { git = "https://github.com/OrangeX4/tinymist.git", rev = "66eaee47519037a09db5c18f69815bfe3e84b04a" }
-tinymist-task = { git = "https://github.com/OrangeX4/tinymist.git", rev = "66eaee47519037a09db5c18f69815bfe3e84b04a" }
-tinymist-vfs = { git = "https://github.com/OrangeX4/tinymist.git", rev = "66eaee47519037a09db5c18f69815bfe3e84b04a" }
-tinymist-world = { git = "https://github.com/OrangeX4/tinymist.git", rev = "66eaee47519037a09db5c18f69815bfe3e84b04a" }
+typst = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.1" }
+typst-bundle = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.1" }
+typst-eval = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.1" }
+typst-html = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.1" }
+typst-layout = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.1" }
+typst-library = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.1" }
+typst-macros = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.1" }
+typst-pdf = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.1" }
+typst-realize = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.1" }
+typst-render = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.1" }
+typst-svg = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.1" }
+typst-syntax = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.1" }
+typst-timing = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.1" }
+typst-utils = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.1" }
+typst-shim = { path = "vendor/tinymist/crates/typst-shim" }
+tinymist-package = { path = "vendor/tinymist/crates/tinymist-package" }
+tinymist-project = { path = "vendor/tinymist/crates/tinymist-project" }
+tinymist-std = { path = "vendor/tinymist/crates/tinymist-std" }
+tinymist-task = { path = "vendor/tinymist/crates/tinymist-task" }
+tinymist-vfs = { path = "vendor/tinymist/crates/tinymist-vfs" }
+tinymist-world = { path = "vendor/tinymist/crates/tinymist-world" }
 phf_codegen = { git = "https://github.com/conradludgate/rust-phf", rev = "b6bba7216937ad4808c1a7097017aa88551a4463" }
 phf_generator = { git = "https://github.com/conradludgate/rust-phf", rev = "b6bba7216937ad4808c1a7097017aa88551a4463" }
 phf_shared = { git = "https://github.com/conradludgate/rust-phf", rev = "b6bba7216937ad4808c1a7097017aa88551a4463" }
+
+[profile.wasm-release]
+inherits = "release"
+opt-level = "s"
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+strip = "debuginfo"

@@ -1,6 +1,6 @@
 use std::error::Error;
 
-use tylina_tinymist::{
+use crate::{
     CompiledMappingSnapshot, DocumentFunctionArgumentMutation, DocumentProgressiveInput,
     MarkdownMathBindings, MathConversionMode, MathPlacement, PageHit, RenderedHitResolutionMode,
     SlideConstructorCandidate, SourceCommandKind, TheorionBlockKind, TinymistSourceMapper,
@@ -344,12 +344,9 @@ pub(super) fn prepare_source_edit_response(
 ) -> Result<SidecarResponse, Box<dyn Error>> {
     Ok(SidecarResponse::SourceEditPlan {
         source_edit_plan: match document_input {
-            Some(input) => tylina_tinymist::prepare_document_progressive_input(
-                source,
-                start_offset,
-                end_offset,
-                input,
-            )?,
+            Some(input) => {
+                crate::prepare_document_progressive_input(source, start_offset, end_offset, input)?
+            }
             None => prepare_source_edit(source, start_offset, end_offset, replacement)?,
         },
     })
@@ -455,7 +452,7 @@ pub(super) fn prepare_document_node_move_response(
     source_revision: usize,
     node_id: &str,
     target_id: &str,
-    position: tylina_tinymist::DocumentNodeMovePosition,
+    position: crate::DocumentNodeMovePosition,
 ) -> Result<SidecarResponse, Box<dyn Error>> {
     Ok(SidecarResponse::SourceCommandPlan {
         source_command_plan: prepare_document_node_move(
@@ -474,7 +471,7 @@ pub(super) fn prepare_document_node_hierarchy_change_response(
     file_path: &str,
     source_revision: usize,
     node_id: &str,
-    direction: tylina_tinymist::DocumentNodeHierarchyDirection,
+    direction: crate::DocumentNodeHierarchyDirection,
 ) -> Result<SidecarResponse, Box<dyn Error>> {
     Ok(SidecarResponse::SourceCommandPlan {
         source_command_plan: prepare_document_node_hierarchy_change(
@@ -583,7 +580,7 @@ pub(super) fn prepare_math_insertion_response(
     };
     let binding_available = math_conversion_mode == MathConversionMode::Mitex
         && source_binding_is_available(workspace, file_path, start_offset, end_offset, binding);
-    let replacement = tylina_tinymist::create_math_insertion_source(
+    let replacement = crate::create_math_insertion_source(
         latex,
         placement,
         math_conversion_mode,
@@ -625,7 +622,7 @@ pub(super) fn prepare_theorem_insertion_response(
     end_offset: usize,
     block_kind: TheorionBlockKind,
     numbered: bool,
-    variant: Option<tylina_tinymist::TheorionVariant>,
+    variant: Option<crate::TheorionVariant>,
 ) -> Result<SidecarResponse, Box<dyn Error>> {
     validate_paste_range(
         workspace_source(workspace, file_path)?,

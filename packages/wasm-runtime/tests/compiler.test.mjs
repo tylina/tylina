@@ -1,0 +1,86 @@
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import test from 'node:test'
+import init, { WasmCompiler } from '../generated/tylina_tinymist.js'
+
+await init({ module_or_path: await readFile(new URL('../generated/tylina_tinymist_bg.wasm', import.meta.url)) })
+const regularFont = await readFile(new URL('../generated/fonts/LibertinusSerif-Regular.otf', import.meta.url))
+
+function createCompiler(t) {
+  const compiler = new WasmCompiler()
+  compiler.add_font(regularFont)
+  t.after(() => compiler.free())
+  return compiler
+}
+
+function query(compiler, source, query, revision = 1, extra = {}) {
+  const response = JSON.parse(compiler.request(JSON.stringify({
+    id: revision,
+    workspace: {
+      rootPath: '/project', mainFilePath: '/project/main.typ', sourceRevision: revision,
+      files: [{ path: '/project/main.typ', contents: source }], ...extra,
+    },
+    query,
+  })))
+  assert.equal(response.id, revision)
+  if (response.error) throw new Error(response.error)
+  return response.result
+}
+
+test('real WASM compiles, maps a caret, updates incremental frames, and recovers from invalid source', (t) => {
+  const compiler = createCompiler(t)
+  const source = '= A document\n\nHello *world*.'
+  const first = query(compiler, source, { kind: 'compileToIncrementalSvgFrame', full: true })
+  assert.equal(first.incrementalSvgFrame.pageCount, 1)
+  assert.equal(first.incrementalSvgFrame.frameKind, 'new')
+  const target = query(compiler, source, {
+    kind: 'documentTargetForSourceOffset', filePath: '/project/main.typ', offset: source.indexOf('Hello') + 2,
+  })
+  assert.equal(target.target.kind, 'text')
+  assert.equal(target.target.range.filePath, '/project/main.typ')
+  const edit = query(compiler, source, {
+    kind: 'prepareSourceEdit', filePath: '/project/main.typ',
+    startOffset: source.indexOf('world'), endOffset: source.indexOf('world') + 5,
+    replacement: 'reader',
+  })
+  assert.deepEqual(edit.sourceEditPlan, { replacement: 'reader' })
+  const changed = query(compiler, source + ' More.', { kind: 'compileToIncrementalSvgFrame', full: false }, 2)
+  assert.equal(changed.incrementalSvgFrame.frameKind, 'diff-v1')
+  assert.equal(changed.incrementalSvgFrame.sourceRevision, 2)
+  const invalid = query(compiler, '#let x =', { kind: 'validateWorkspace' }, 3)
+  assert.equal(invalid.workspaceValidation.valid, false)
+  assert.ok(invalid.workspaceValidation.diagnostics.length > 0)
+  const recovered = query(compiler, 'Recovered', { kind: 'compileToSvgPages' }, 4)
+  assert.equal(recovered.pages.length, 1)
+  assert.match(recovered.pages[0].svg, /<svg/u)
+})
+
+test('real WASM reads included source, data bytes, and image resources', (t) => {
+  const compiler = createCompiler(t)
+  const source = '#include "chapter.typ"\n#read("data.txt")\n#image("mark.svg")'
+  const result = query(compiler, source, { kind: 'compileToSvgPages' }, 1, {
+    files: [
+      { path: '/project/main.typ', contents: source },
+      { path: '/project/chapter.typ', contents: '= Chapter\n\nIncluded text' },
+    ],
+    resources: [
+      { path: '/project/data.txt', contentsBase64: Buffer.from('Data file').toString('base64') },
+      { path: '/project/mark.svg', contentsBase64: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12"><circle cx="6" cy="6" r="5"/></svg>').toString('base64') },
+    ],
+  })
+  assert.equal(result.pages.length, 1)
+})
+
+test('WASM discovers a computed package import and compiles after the host supplies its bytes', (t) => {
+  const compiler = createCompiler(t)
+  const source = '#let dep = "@preview/tylina-fixture:1.0.0"\n#import dep: message\n#message'
+  assert.equal(query(compiler, source, { kind: 'validateWorkspace' }).workspaceValidation.valid, false)
+  const missing = compiler.take_missing_packages()
+  assert.deepEqual(missing, [{ spec: '@preview/tylina-fixture:1.0.0', namespace: 'preview', name: 'tylina-fixture', version: '1.0.0' }])
+  compiler.install_package(missing[0].spec, [
+    ['typst.toml', new TextEncoder().encode('[package]\nname = "tylina-fixture"\nversion = "1.0.0"\nentrypoint = "lib.typ"')],
+    ['lib.typ', new TextEncoder().encode('#let message = [Loaded from a package]')],
+  ])
+  assert.equal(query(compiler, source, { kind: 'validateWorkspace' }).workspaceValidation.valid, true)
+  assert.deepEqual(compiler.take_missing_packages(), [])
+})

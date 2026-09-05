@@ -1,6 +1,4 @@
-use serde::{Deserialize, Serialize};
-use serde_json::Value;
-use tylina_tinymist::{
+use crate::{
     BibliographyEntry, ContentPastePlan, DocumentContext, DocumentFunctionArgumentMutation,
     DocumentHitTarget, DocumentLinkTarget, DocumentNode, DocumentNodeHierarchyDirection,
     DocumentNodeMovePosition, DocumentProgressiveInput, DocumentReuseItem,
@@ -15,6 +13,8 @@ use tylina_tinymist::{
     SourceCommandPlan, SourceEditPlan, SourceRange, TableEditorInspection, TableEditorModel,
     TheorionBlockKind, TheorionVariant, WorkspaceValidation,
 };
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -34,6 +34,8 @@ pub(crate) struct ServeRequest {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct WorkspaceInput {
+    #[serde(skip)]
+    pub(crate) environment: Option<crate::CompilerEnvironment>,
     pub(crate) root_path: String,
     pub(crate) main_file_path: String,
     #[serde(default)]

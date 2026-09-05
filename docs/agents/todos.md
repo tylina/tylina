@@ -196,7 +196,6 @@
 以下不是当前承诺，除非新的用户需求和真实设计证据使其进入 roadmap:
 
 - cloud sync、实时协作、插件市场；
-- browser-only/WASM 产品线；
 - AI 作为核心编辑入口；
 - 为每个 Typst package 建专用基础编辑器；
 - 直接复制 Hilbert 的全部 visual builders 或 Tinymist 的 VS Code views。

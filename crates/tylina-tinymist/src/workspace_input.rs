@@ -1,7 +1,7 @@
 use std::error::Error;
 
+use crate::MemoryWorkspace;
 use base64::{Engine as _, engine::general_purpose::STANDARD};
-use tylina_tinymist::MemoryWorkspace;
 
 use super::sidecar_protocol::WorkspaceInput;
 
@@ -10,6 +10,9 @@ pub(super) fn create_memory_workspace(
 ) -> Result<MemoryWorkspace, Box<dyn Error>> {
     let allow_workspace_disk = workspace.allow_workspace_disk;
     let mut memory_workspace = MemoryWorkspace::new(workspace.root_path, workspace.main_file_path);
+    if let Some(environment) = workspace.environment {
+        memory_workspace = memory_workspace.with_environment(environment);
+    }
     if allow_workspace_disk {
         memory_workspace = memory_workspace.with_workspace_disk_access();
     }

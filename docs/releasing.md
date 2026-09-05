@@ -13,7 +13,11 @@ pnpm package
 
 `pnpm package` builds the current platform. The explicit variants are `package:mac`, `package:win`, and `package:linux`; `package:dir` produces an unpacked application for a faster local smoke check. Artifacts are written to `release/`.
 
-Before Electron Builder runs, `prepare:desktop-runtime` builds the release sidecar and the Tinymist LSP fixed in `crates/tylina-tinymist/Cargo.toml`, then stages both native binaries under Electron resources. A packaged app must never require Cargo or a `local/` checkout.
+Before building, initialize dependencies with `git submodule update --init --recursive`.
+`prepare:desktop-runtime` builds the release sidecar and LSP from the pinned `vendor/tinymist`
+submodule, then stages both native binaries under Electron resources. A packaged app must never
+require Cargo or a `local/` checkout. Commit and push submodule changes before updating the parent
+repository pointer so clean CI checkouts can reproduce the build.
 
 ## CI and tagged releases
 

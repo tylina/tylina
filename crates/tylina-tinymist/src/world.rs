@@ -1,19 +1,19 @@
-use std::{
-    path::{Path, PathBuf},
-    sync::{Arc, LazyLock},
-};
+use std::{path::Path, sync::Arc};
 
-use crate::{SourceMappingError, package_registry::TylinaPackageRegistry};
+use crate::{CompilerEnvironment, SourceMappingError, package_registry::TylinaPackageRegistry};
+#[cfg(not(target_arch = "wasm32"))]
+use std::{path::PathBuf, sync::LazyLock};
+#[cfg(not(target_arch = "wasm32"))]
 use tinymist_world::{
-    args::CompileFontArgs,
+    args::CompileFontArgs, system::SystemUniverseBuilder, vfs::system::SystemAccessModel,
+};
+use tinymist_world::{
     font::FontResolverImpl,
     mock::MockWorkspaceWorldExt,
     package::RegistryPathMapper,
-    system::SystemUniverseBuilder,
     vfs::{
         Vfs,
         mock::{MockPathAccess, MockWorkspace},
-        system::SystemAccessModel,
     },
 };
 use typst::{diag::FileResult, foundations::Bytes};
@@ -31,27 +31,37 @@ pub(crate) type TylinaUniverse = tinymist_world::CompilerUniverse<TylinaCompiler
 
 #[derive(Debug, Clone)]
 pub struct TylinaPathAccess {
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) workspace_root: PathBuf,
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) allow_workspace_disk: bool,
     pub(crate) memory: MockPathAccess,
-    pub(crate) system: SystemAccessModel,
+    pub(crate) packages: Option<MockPathAccess>,
 }
 
 impl tinymist_world::vfs::PathAccessModel for TylinaPathAccess {
     fn content(&self, src: &Path) -> FileResult<Bytes> {
-        if src.starts_with(&self.workspace_root) {
-            return self.memory.content(src).or_else(|err| {
-                if self.allow_workspace_disk {
-                    self.system.content(src)
-                } else {
-                    Err(err)
-                }
-            });
+        if let Some(packages) = &self.packages {
+            return self.memory.content(src).or_else(|_| packages.content(src));
         }
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            if src.starts_with(&self.workspace_root) {
+                return self.memory.content(src).or_else(|err| {
+                    if self.allow_workspace_disk {
+                        SystemAccessModel.content(src)
+                    } else {
+                        Err(err)
+                    }
+                });
+            }
 
-        self.memory
-            .content(src)
-            .or_else(|_| self.system.content(src))
+            self.memory
+                .content(src)
+                .or_else(|_| SystemAccessModel.content(src))
+        }
+        #[cfg(target_arch = "wasm32")]
+        self.memory.content(src)
     }
 }
 
@@ -59,14 +69,25 @@ pub(crate) fn create_universe(
     workspace: &MockWorkspace,
     main_file: &Path,
     allow_workspace_disk: bool,
+    environment: Option<&CompilerEnvironment>,
 ) -> Result<TylinaUniverse, SourceMappingError> {
-    let registry = package_registry();
+    if allow_workspace_disk && (environment.is_some() || cfg!(target_arch = "wasm32")) {
+        return Err(SourceMappingError::new(
+            "memory compiler cannot access host files",
+        ));
+    }
+    let (registry, fonts) = match environment {
+        Some(env) => (env.registry.clone(), env.fonts.clone()),
+        None => default_environment()?,
+    };
     let resolver = Arc::new(RegistryPathMapper::new(registry.clone()));
     let access_model = TylinaPathAccess {
+        #[cfg(not(target_arch = "wasm32"))]
         workspace_root: workspace.root().to_path_buf(),
+        #[cfg(not(target_arch = "wasm32"))]
         allow_workspace_disk,
         memory: workspace.access_model(),
-        system: SystemAccessModel,
+        packages: environment.map(|env| env.packages.access_model()),
     };
 
     Ok(TylinaUniverse::new_raw(
@@ -77,18 +98,29 @@ pub(crate) fn create_universe(
         None,
         Vfs::new(resolver, access_model),
         registry,
-        system_font_resolver()?,
+        fonts,
         None,
     ))
 }
 
-fn package_registry() -> Arc<TylinaPackageRegistry> {
+#[cfg(not(target_arch = "wasm32"))]
+fn default_environment()
+-> Result<(Arc<TylinaPackageRegistry>, Arc<FontResolverImpl>), SourceMappingError> {
     static PACKAGE_REGISTRY: LazyLock<Arc<TylinaPackageRegistry>> =
         LazyLock::new(|| Arc::new(TylinaPackageRegistry::default()));
 
-    Arc::clone(&PACKAGE_REGISTRY)
+    Ok((Arc::clone(&PACKAGE_REGISTRY), system_font_resolver()?))
 }
 
+#[cfg(target_arch = "wasm32")]
+fn default_environment()
+-> Result<(Arc<TylinaPackageRegistry>, Arc<FontResolverImpl>), SourceMappingError> {
+    Err(SourceMappingError::new(
+        "WASM compilation requires an explicit font and package environment",
+    ))
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn system_font_resolver() -> Result<Arc<FontResolverImpl>, SourceMappingError> {
     static FONT_RESOLVER: LazyLock<Result<Arc<FontResolverImpl>, String>> = LazyLock::new(|| {
         SystemUniverseBuilder::resolve_fonts(CompileFontArgs::default())

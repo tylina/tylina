@@ -4,16 +4,12 @@ use tinymist_std::typst::TypstDocument;
 use typst::syntax::{LinkedNode, Side, Source, SyntaxKind, ast};
 
 use super::attachment::{attached_document_source_head_before, attached_label_source_owner_node};
-use super::empty_marker::document_empty_marker_deletion_target;
 use super::inline_markup::{
-    document_inline_markup_deletion_boundary_target, document_inline_markup_selection_target,
-    document_inline_markups_for_node,
+    document_inline_markup_selection_target, document_inline_markups_for_node,
 };
-use super::paragraph_break::document_paragraph_break_deletion_target;
 use super::target_candidate::document_target_leaf_at;
 use super::target_range::{document_target_core_source_range, is_open_ended_document_target_node};
 use super::target_visibility::document_target_kind_for_node_range;
-use super::term::document_term_item_at_deletion_boundary;
 use super::text_selection::document_text_selection_target;
 use super::text_slot::{
     is_document_selection_within_text_leaf, is_visible_text_slot_without_rendered_caret,
@@ -25,8 +21,8 @@ use crate::{
     SourceMappingError,
     rendered::{RenderedSourceCoverage, has_exact_rendered_text_caret_for_source_offset},
     source::{
-        has_blank_line_between, nearest_char_boundary, next_char_boundary, normalize_source_range,
-        position_for_offset, previous_char_boundary, source_line_bounds,
+        has_blank_line_between, nearest_char_boundary, normalize_source_range, position_for_offset,
+        source_line_bounds,
     },
     source_edit::source_edit_requires_text_input_planning,
     types::{
@@ -46,176 +42,6 @@ pub(crate) fn collapsed_source_range(
         start: position.clone(),
         end: position,
     })
-}
-
-pub(crate) fn document_deletion_target_for_context(
-    source: &Source,
-    file_path: &str,
-    rendered_coverage: &RenderedSourceCoverage,
-    root: &LinkedNode,
-    context: DocumentTargetContext,
-) -> Result<Option<DocumentTarget>, SourceMappingError> {
-    let caret_offset = nearest_char_boundary(
-        source.text(),
-        match context.direction {
-            DocumentTargetDirection::Left | DocumentTargetDirection::Up => {
-                context.selected_start_offset
-            }
-            DocumentTargetDirection::Right | DocumentTargetDirection::Down => {
-                context.selected_end_offset
-            }
-        },
-    );
-
-    if let Some(target) =
-        document_paragraph_break_deletion_target(source, file_path, root, caret_offset, context)?
-    {
-        return Ok(Some(target));
-    }
-
-    if let Some(target) = document_inline_markup_deletion_boundary_target(
-        source,
-        file_path,
-        root,
-        caret_offset,
-        context.direction,
-    )? {
-        return Ok(Some(target));
-    }
-
-    if let Some(target) =
-        document_empty_marker_deletion_target(source, file_path, root, caret_offset, context)?
-    {
-        return Ok(Some(target));
-    }
-
-    if let Some(target_node) =
-        document_term_item_at_deletion_boundary(root, caret_offset, context.direction)
-    {
-        return document_target_for_semantic_node(
-            source,
-            file_path,
-            rendered_coverage,
-            &target_node,
-            caret_offset,
-            true,
-            false,
-        );
-    }
-
-    if let Some(target) =
-        document_space_deletion_target(source, file_path, root, caret_offset, context.direction)?
-    {
-        return Ok(Some(target));
-    }
-
-    if let Some(target_node) =
-        document_target_boundary_node_for_deletion(root, caret_offset, context.direction)
-    {
-        return document_target_for_semantic_node(
-            source,
-            file_path,
-            rendered_coverage,
-            &target_node,
-            caret_offset,
-            true,
-            true,
-        );
-    }
-
-    let probe_offset = match context.direction {
-        DocumentTargetDirection::Left | DocumentTargetDirection::Up => {
-            previous_char_boundary(source.text(), caret_offset)
-        }
-        DocumentTargetDirection::Right | DocumentTargetDirection::Down => {
-            next_char_boundary(source.text(), caret_offset)
-        }
-    };
-    if probe_offset == caret_offset {
-        return Ok(None);
-    }
-
-    let Some(leaf) = document_target_leaf_at(root, probe_offset) else {
-        return Ok(None);
-    };
-
-    if matches!(
-        leaf.kind(),
-        SyntaxKind::Text | SyntaxKind::Link | SyntaxKind::RawTrimmed
-    ) {
-        return Ok(Some(DocumentTarget {
-            kind: DocumentTargetKind::Text,
-            range: collapsed_source_range(source, file_path, probe_offset)?,
-            text_edit_range: None,
-            inline_markups: document_inline_markups_for_node(source, file_path, &leaf)?,
-            open_ended: false,
-            placeholder_anchor: false,
-            text_input_planning: source_edit_requires_text_input_planning(
-                source,
-                root,
-                probe_offset,
-            ),
-        }));
-    }
-
-    let Some(target_node) = document_target_semantic_node_for_node(&leaf) else {
-        return Ok(None);
-    };
-
-    document_target_for_semantic_node(
-        source,
-        file_path,
-        rendered_coverage,
-        &target_node,
-        probe_offset,
-        false,
-        true,
-    )
-}
-
-fn document_space_deletion_target(
-    source: &Source,
-    file_path: &str,
-    root: &LinkedNode,
-    caret_offset: usize,
-    direction: DocumentTargetDirection,
-) -> Result<Option<DocumentTarget>, SourceMappingError> {
-    let probe_offset = match direction {
-        DocumentTargetDirection::Left | DocumentTargetDirection::Up => {
-            previous_char_boundary(source.text(), caret_offset)
-        }
-        DocumentTargetDirection::Right | DocumentTargetDirection::Down => {
-            next_char_boundary(source.text(), caret_offset)
-        }
-    };
-    if probe_offset == caret_offset {
-        return Ok(None);
-    }
-
-    let leaf = match direction {
-        DocumentTargetDirection::Left | DocumentTargetDirection::Up => {
-            root.leaf_at(probe_offset, Side::After)
-        }
-        DocumentTargetDirection::Right | DocumentTargetDirection::Down => {
-            root.leaf_at(caret_offset, Side::After)
-        }
-    };
-    let Some(space) = leaf.filter(|leaf| {
-        let range = leaf.range();
-        leaf.kind() == SyntaxKind::Space && range.start <= probe_offset && probe_offset < range.end
-    }) else {
-        return Ok(None);
-    };
-
-    Ok(Some(DocumentTarget {
-        kind: DocumentTargetKind::Text,
-        range: collapsed_source_range(source, file_path, probe_offset)?,
-        text_edit_range: None,
-        inline_markups: document_inline_markups_for_node(source, file_path, &space)?,
-        open_ended: false,
-        placeholder_anchor: false,
-        text_input_planning: false,
-    }))
 }
 
 pub(crate) fn document_open_ended_navigation_boundary_target_for_context(

@@ -1,0 +1,60 @@
+# Web version
+
+The web product shares Tylina's Document-first renderer, canonical source repository,
+history, IME, lenses, semantic editing tools, and incremental preview with Electron.
+Compilation and language queries run locally in Web Workers through WASM. AI, ACP,
+MCP, and native terminal processes are outside this iteration per user direction.
+The deliverables include both an embeddable editor and a standalone Tylina website.
+The editor must mount into an arbitrary host element, accept a workspace, expose
+source/resource snapshots and save callbacks, and release workers/listeners on disposal.
+Platform integrations (including a future deepseek-harness plugin) consume this boundary;
+they must not fork the editor or require the standalone website's navigation/storage.
+Embeddings can select either a client WASM Worker or a Node server running the native
+binary. Both adapters implement the same protocol and session lifecycle; native paths
+remain server-owned, and the editor uses portable workspace identities.
+
+## Boundaries
+
+- Rust document intelligence and its query protocol are shared by the native CLI and WASM.
+  Browser fonts, package bytes, and workspace bytes are explicit inputs; no host filesystem.
+- The TypeScript provider owns protocol validation and UTF-8/UTF-16 conversion independently
+  of transport. Electron owns processes; Web owns Worker lifecycle and request correlation.
+- Shared editor UI consumes typed host capabilities. Browser persistence, pickers, downloads,
+  clipboard, menus, and presentation windows belong to the Web host.
+- Canonical edits remain synchronous while Worker compilation coalesces revisions. Source
+  revision and preview generation checks remain shared and unchanged in meaning.
+- Browser font and package downloads are cached, bounded, and demand driven. Compilation
+  discovers dependencies through the real world/registry, never source pattern matching.
+
+## Implementation and acceptance
+
+- [x] Extract reusable Rust query runtime and build the existing semantics for WASM.
+  Verify native CLI tests and real WASM compilation, mapping, source plans, invalid source,
+  incremental frames, workspace changes, fonts, and packages.
+- [x] Integrate the fetched upstream Tinymist main (`766f1ec0`, 0.15.6-rc1), preserving
+  the existing cursor-mapping and byte-image fixes. Pin the shared native/WASM dependency.
+- [x] Extract platform-neutral provider and implement the Worker transport.
+  Verify UTF-16/UTF-8 boundaries, concurrent requests, disposal, crashes, and revision ordering.
+- [ ] Share renderer and contracts; add an independently buildable `apps/web` host.
+  Expose a typed embeddable entry with instance-owned runtime and host persistence callbacks.
+  Verify default Document, Split, Lens, caret, selection, undo/redo, IME, and stale preview.
+- [ ] Implement browser workspace lifecycle: Drafts, recents, files/folders/resources,
+  durable storage, import/export, templates, and browser equivalents of native chrome.
+  Verify refresh recovery, multiple files, binary preservation, and storage failure behavior.
+- [ ] Wire WASM Tinymist language queries, diagnostics, completion, navigation, formatting,
+  exports, and semantic tools. Verify with the real runtime, including packages.
+- [ ] Add reproducible WASM/build commands, lazy loading, cache policy, size audit, and CI.
+  Measure raw/compressed chunks, cold/warm loading, and responsive edits in a real browser.
+- [ ] Run the relevant native Rust/provider/UI suites and Electron interaction checks to
+  confirm the second host preserves desktop behavior. Document run/build/deploy instructions.
+
+## Reference evidence
+
+`vendor/tinymist` is pinned at `0d0d02790c60ff1693264672baa9849344182e73`,
+including upstream main `766f1ec0`, the existing Tylina cursor/image fixes, and the
+Web registry feature fix. `local/tinymist` is only the research checkout.
+`local/tinymist-wasm` is at `58267d488970b72fb2bfaaac8f34573a2f3549a8`; its web
+bridge demonstrates a passive language-server driver, queued events, and JS transport.
+`local/tyraria` demonstrates Worker/VFS/registry coordination and currently eagerly loads
+large font assets. Its GPL source is research only; Tylina adapters are authored here.
+Native and WASM builds use the same pinned Tinymist submodule. Optional `local/` checkouts remain research inputs.

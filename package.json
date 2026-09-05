@@ -67,7 +67,12 @@
     "package:win": "pnpm --filter @tylina/desktop package:win",
     "package:linux": "pnpm --filter @tylina/desktop package:linux",
     "install:mac": "pnpm package:dir && node scripts/install-macos-app.mjs",
-    "preview": "pnpm --filter @tylina/desktop preview"
+    "preview": "pnpm --filter @tylina/desktop preview",
+    "prepare:web-runtime": "node scripts/prepare-web-runtime.mjs",
+    "pretest:wasm": "pnpm prepare:web-runtime",
+    "test:wasm": "node --test packages/wasm-runtime/tests/compiler.test.mjs",
+    "pretest:wasm:browser": "pnpm prepare:web-runtime",
+    "test:wasm:browser": "pnpm --filter @tylina/wasm-runtime exec playwright test"
   },
   "devDependencies": {
     "@electron/asar": "3.4.1",
