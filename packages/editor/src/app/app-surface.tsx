@@ -1,7 +1,7 @@
 import { TYLINA_RENDERED_EVENT, activateSourceEditingSurface } from "../editor/state";
 import { SplitSurface } from "../split/surface-ui";
 import { ConnectedSourcePane } from "../source-editor/connected-pane";
-import { TemplateGalleryModal } from "../templates/gallery/ui";
+import { ConnectedTemplateGallery } from "../templates/gallery/connected";
 import { ExportToolModal } from "../export/tool-ui";
 import { QuickExportNotice } from "../export/quick-notice";
 import { SymbolPalettePopover } from "../symbols/ui";
@@ -166,7 +166,9 @@ export function AppSurface(view: ReturnType<typeof useAppViewModel>): JSX.Elemen
         )}
       </EditorInteractionShell>
       {templateGallery ? (
-        <TemplateGalleryModal
+        <ConnectedTemplateGallery
+          stateRef={editorStateRef} setState={setEditorState} provider={documentIntelligence}
+          repository={() => editorSourceRuntimeRef.current.repository}
           api={templateGallery}
           initialSelectedSpec={templateGalleryInitialSelectedSpec}
           isOpen={isTemplateGalleryOpen}

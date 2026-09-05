@@ -23,6 +23,8 @@ import {
   normalizeTemplateGalleryState
 } from '@tylina/templates/state'
 import { createWorkspaceRecordFromStorageFolder } from './storage-folder'
+import { prepareTemplateWorkspace } from './prepare-workspace'
+import type { ResolveTemplatePackage } from './package-scaffold'
 
 export type { TemplateCatalogPackage } from '@tylina/editor-host/template-gallery'
 
@@ -39,6 +41,7 @@ export interface TemplateGalleryServiceOptions {
   loadCatalog?: () => Promise<TemplateCatalogPackage[]>
   loadBundledCatalog?: () => Promise<TemplateCatalogPackage[]>
   initializeTemplatePackage?: InitializeTemplatePackage
+  resolveTemplatePackage?: ResolveTemplatePackage
   selectTemplateProjectFolder?: () => Promise<string | null>
 }
 
@@ -49,6 +52,7 @@ export function createTemplateGalleryService({
   fetchPackageIndex = fetchTypstPreviewPackageIndex,
   loadCatalog: loadSharedCatalog,
   loadBundledCatalog = async () => [],
+  resolveTemplatePackage,
   initializeTemplatePackage = async () => {
     throw new Error('Tinymist template initialization is unavailable')
   },
@@ -168,6 +172,13 @@ export function createTemplateGalleryService({
           : state.favoriteTemplates.filter((entry) => entry.spec !== template.spec)
       })
     },
+    async prepareForInsertion(requested) {
+      if (!resolveTemplatePackage) throw new Error('Template preparation is unavailable')
+      const template = (await loadCatalog()).find((item) => item.spec === requested.spec)
+      if (!template) throw new Error(`Unknown template: ${requested.spec}`)
+      return prepareTemplateWorkspace(await resolveTemplatePackage(template))
+    },
+    async markUsed(template) { await recordTemplateRecent(template) },
     async initializeAsDraft(template) {
       if (!draftsDirPath) {
         throw new Error('Tylina drafts directory is unavailable')
@@ -262,6 +273,14 @@ export function registerTemplateGalleryIpc(
     () => service.loadBundledCatalog()
   )
   ipcMain.handle(TEMPLATE_GALLERY_CHANNELS.loadState, () => service.loadState())
+  ipcMain.handle(TEMPLATE_GALLERY_CHANNELS.prepareForInsertion, (_event, template: unknown) => {
+    if (!service.prepareForInsertion) throw new Error('Template preparation is unavailable')
+    return service.prepareForInsertion(normalizeTemplateCatalogPackage(template))
+  })
+  ipcMain.handle(TEMPLATE_GALLERY_CHANNELS.markUsed, async (_event, template: unknown) => {
+    await service.markUsed?.(normalizeTemplateCatalogPackage(template))
+    await onStateChanged()
+  })
   ipcMain.handle(
     TEMPLATE_GALLERY_CHANNELS.setFavorite,
     async (_event, template: unknown, isFavorite: unknown) => {

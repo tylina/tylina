@@ -38,13 +38,15 @@ export function TemplateGalleryModal({
   isOpen,
   initialSelectedSpec,
   onClose,
-  onOpenResult
+  onOpenResult,
+  onInsert
 }: {
   api: TemplateGalleryApi
   isOpen: boolean
   initialSelectedSpec: string | null
   onClose: () => void
   onOpenResult: (result: PersistedWorkspaceOpenResult) => void
+  onInsert?: ((template: TemplateCatalogPackage, signal: AbortSignal) => Promise<void>) | null
 }): JSX.Element | null {
   const { t } = useI18n()
   const dialog = useRef<HTMLDivElement>(null)
@@ -63,7 +65,7 @@ export function TemplateGalleryModal({
   const [favoritesOnly, setFavoritesOnly] = useState(false)
   const [status, setStatus] = useState<'idle' | 'loading' | 'ready' | 'failed'>('idle')
   const [error, setError] = useState<string | null>(null)
-  const [pendingAction, setPendingAction] = useState<'draft' | 'folder' | null>(null)
+  const [pendingAction, setPendingAction] = useState<'draft' | 'folder' | 'insert' | null>(null)
   const sourceCatalog = useMemo(
     () => source === 'all'
       ? catalog
@@ -181,7 +183,7 @@ export function TemplateGalleryModal({
     catch (error) { setError(error instanceof Error ? error.message : String(error)) }
   }
 
-  async function initializeSelectedTemplate(kind: 'draft' | 'folder'): Promise<void> {
+  async function initializeSelectedTemplate(kind: 'draft' | 'folder' | 'insert'): Promise<void> {
     if (!selectedTemplate || pendingAction) {
       return
     }
@@ -191,6 +193,14 @@ export function TemplateGalleryModal({
     const controller = new AbortController()
     operation.current = controller
     try {
+      if (kind === 'insert') {
+        if (!onInsert) return
+        await onInsert(selectedTemplate, controller.signal)
+        controller.signal.throwIfAborted()
+        void api.markUsed?.(selectedTemplate).catch(() => undefined)
+        onClose()
+        return
+      }
       const result =
         kind === 'draft'
           ? await api.initializeAsDraft(selectedTemplate, controller.signal)
@@ -441,6 +451,12 @@ export function TemplateGalleryModal({
             {error ? <p className="templateGalleryError" role="alert">{error}</p> : null}
           </div>
           <div className="templateGalleryActions">
+            {api.prepareForInsertion && <button data-template-action="insert" type="button"
+              disabled={!selectedTemplate || Boolean(pendingAction) || !onInsert}
+              title={!onInsert ? t('template.finishEditing') : t('template.insertDescription')}
+              aria-busy={pendingAction === 'insert'} onClick={() => void initializeSelectedTemplate('insert')}>
+              <IconFilePlus size={18} stroke={1.8} aria-hidden="true" /><span>{t('template.insert')}</span>
+            </button>}
             {api.draftsAvailable !== false && <button data-template-action="draft" type="button"
               disabled={!selectedTemplate || Boolean(pendingAction)} aria-busy={pendingAction === 'draft'}
               onClick={() => void initializeSelectedTemplate('draft')}>

@@ -108,7 +108,7 @@ test('the dark template library keeps search focus and all actions on a narrow s
   await expect(dialog.getByRole('button', { name: 'Open as Draft' })).toBeDisabled()
   await expect(dialog.getByRole('button', { name: 'Download ZIP' })).toBeDisabled()
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('button', { name: 'Templates', exact: true })).toBeFocused()
+  await expect(page.getByRole('button', { name: 'Main menu', exact: true })).toBeFocused()
 })
 
 test('a damaged template cannot replace the document and closing cancels a pending download', async ({ page }) => {

@@ -1,4 +1,4 @@
-import type { PersistedWorkspaceOpenResult } from './workspace-persistence'
+import type { PersistedWorkspaceOpenResult, PersistedWorkspaceRecord } from './workspace-persistence'
 
 export const TEMPLATE_GALLERY_CHANNELS = {
   loadCatalog: 'tylina:template-gallery:load-catalog',
@@ -7,6 +7,8 @@ export const TEMPLATE_GALLERY_CHANNELS = {
   setFavorite: 'tylina:template-gallery:set-favorite',
   initializeAsDraft: 'tylina:template-gallery:initialize-as-draft',
   initializeInFolder: 'tylina:template-gallery:initialize-in-folder',
+  prepareForInsertion: 'tylina:template-gallery:prepare-for-insertion',
+  markUsed: 'tylina:template-gallery:mark-used',
   showBrowser: 'tylina:template-gallery:show-browser'
 } as const
 
@@ -70,6 +72,9 @@ export interface TemplateGalleryState {
 export interface TemplateGalleryApi {
   draftsAvailable?: boolean
   folderAction?: 'download'
+  /** Load a complete template without writing or switching the current workspace. */
+  prepareForInsertion?(template: TemplateCatalogPackage, signal?: AbortSignal): Promise<PersistedWorkspaceRecord>
+  markUsed?(template: TemplateCatalogPackage): Promise<void>
   loadCatalog(): Promise<TemplateCatalogPackage[]>
   loadBundledCatalog(): Promise<TemplateCatalogPackage[]>
   loadState(): Promise<TemplateGalleryState>

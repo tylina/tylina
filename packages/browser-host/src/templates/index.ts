@@ -46,6 +46,8 @@ export function createBrowserTemplates({ store, surface, lifecycle, canCreateWor
   }
   const api: TemplateGalleryApi = {
     draftsAvailable: canCreateWorkspace, folderAction: 'download',
+    async prepareForInsertion(template, signal) { return (await prepare(template, signal)).workspace },
+    async markUsed(template) { library.recent((await catalog.resolve(template)).template) },
     loadCatalog: catalog.loadCatalog,
     async loadBundledCatalog() { return (await catalog.loadBundled()).map((item) => item.template) },
     async loadState() { return library.read() },

@@ -491,6 +491,7 @@ ipcMain.on(APPLICATION_MENU_CHANNELS.updateFileState, (_event, value: unknown) =
   void refreshApplicationMenu()
 })
 const templateGalleryService = createTemplateGalleryService({
+  resolveTemplatePackage,
   templateStateFilePath: workspacePersistencePaths.templateStateFilePath,
   draftsDirPath: workspacePersistencePaths.draftsDirPath,
   selectTemplateProjectFolder,

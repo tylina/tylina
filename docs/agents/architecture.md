@@ -1332,6 +1332,16 @@ Download ZIP 只下载完整模板，不切换当前文档。
 嵌入宿主拥有 workspace 选择，因此图库保留下载、收藏与浏览，隐藏 Draft 创建。
 取消或销毁会终止在途模板操作和临时 Worker，迟到结果不能切换 workspace。
 
+图库的 Insert into document 在打开时捕获 Document 或 Source 的插入位置；
+没有 Document 选区时固定在 main EOF，Lens、Preamble 与 IME 草稿必须先完成。
+Host 的 prepareForInsertion 只读取可信 resolver 确认的完整目录，不写用户文件或切换 workspace。
+共享 planner 把目录放入未占用的 `templates/<name>/`，保留所有相对路径，冲突时使用独立后缀目录。
+正文通过 workspace-relative `#include` 引用入口文件；
+真实 provider 规划源码边界并验证完整候选 workspace 后，才一次提交 include、文本文件与资源。
+下载或验证期间 revision、workspace、选区与编辑面改变时拒绝提交；关闭图库终止操作。
+Undo/Redo 共同管理正文与新增文本文件；二进制资源延续图片粘贴的保留策略，供重做复用。
+成功插入才记录最近使用；保存失败仍通过共享 durability UI 处理。
+
 Gallery 与 Agent 共用 main process Template Registry。
 Registry 合并官方 Universe catalog 与内置主题，并拥有唯一的五分钟 catalog snapshot；
 list、过滤和分页只读取 metadata，不解析每个 package。

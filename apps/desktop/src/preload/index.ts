@@ -853,6 +853,12 @@ const api: TylinaApi = {
     }
   },
   templateGallery: {
+    prepareForInsertion(template) {
+      return ipcRenderer.invoke(TEMPLATE_GALLERY_CHANNELS.prepareForInsertion, template)
+    },
+    markUsed(template) {
+      return ipcRenderer.invoke(TEMPLATE_GALLERY_CHANNELS.markUsed, template)
+    },
     loadCatalog() {
       return ipcRenderer.invoke(TEMPLATE_GALLERY_CHANNELS.loadCatalog)
     },

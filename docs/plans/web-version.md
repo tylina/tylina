@@ -82,7 +82,10 @@ remain server-owned, and the editor uses portable workspace identities.
   menus, preferences after reload, browser-reserved format shortcuts and native menu regression.
 - [x] Format Document source through real Tinymist, preserve LF/CRLF and map the caret through
   Monaco minimal edits. Verify stale request rejection and one-step undo/redo in Web and Electron.
-- [ ] Complete browser Import Content, offline Help, profiling tools and template insertion.
+- [x] Insert complete templates into the current Document or captured Source selection through
+  provider-validated includes, isolated directories and shared history. Verify real Slides,
+  cancellation, narrow layouts, Web reload, and native file save/refresh/undo/redo.
+- [ ] Complete browser Import Content, offline Help and profiling tools.
   Verify each through the real provider and UI;
   a menu entry alone does not establish feature parity.
 - [ ] Match the desktop product menus and contextual controls, including template browsing,

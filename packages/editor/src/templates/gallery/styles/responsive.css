@@ -35,6 +35,7 @@
   .templateGalleryHeader h1 { font-size: 16px; }
   .templateGalleryHeader p { font-size: 11px; }
   .templateGalleryFooter { display: grid; padding: 10px 12px; gap: 8px; }
-  .templateGalleryActions { display: flex; justify-content: flex-end; }
+  .templateGalleryActions { display: flex; justify-content: flex-end; flex-wrap: wrap; }
   .templateGalleryActions button { flex: 1; }
+  .templateGalleryActions [data-template-action="insert"] { flex-basis: 100%; }
 }

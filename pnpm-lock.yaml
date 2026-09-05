@@ -305,6 +305,9 @@ importers:
       '@tylina/editor-host':
         specifier: workspace:*
         version: link:../editor-host
+      '@tylina/templates':
+        specifier: workspace:*
+        version: link:../templates
       '@xterm/addon-fit':
         specifier: 0.11.0
         version: 0.11.0
