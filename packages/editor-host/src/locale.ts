@@ -228,7 +228,7 @@ const en = {
   'agent.confirmDeleteConversation': 'Confirm deletion: {title}',
   'agent.sessionDeleteFailed': 'Could not delete the conversation: {message}',
   'agent.authTitle': 'Connect {agent}',
-  'agent.authDescription': 'Choose an authentication method provided by this ACP Agent.',
+  'agent.authDescription': 'Choose a connection method for this Agent.',
   'agent.authUnavailable': 'No authentication method is currently available.',
   'agent.chooseAgent': 'New conversation',
   'agent.chooseAgentDescription': 'Choose the ACP Agent for this conversation.',

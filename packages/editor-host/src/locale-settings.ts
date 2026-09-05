@@ -1,4 +1,6 @@
+import { AGENT_MODELS_EN, AGENT_MODELS_ZH } from './locale-agent-models'
 export const SETTINGS_EN = {
+  ...AGENT_MODELS_EN,
   'menu.settings': 'Settings…',
   'settings.title': 'Settings',
   'settings.subtitle': 'Make Tylina work the way you write.',
@@ -145,6 +147,7 @@ export const SETTINGS_EN = {
 export type SettingsTranslationKey = keyof typeof SETTINGS_EN
 
 export const SETTINGS_ZH: Record<SettingsTranslationKey, string> = {
+  ...AGENT_MODELS_ZH,
   'menu.settings': '设置…',
   'settings.title': '设置',
   'settings.subtitle': '让 Tylina 更贴合你的写作方式。',

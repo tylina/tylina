@@ -30,6 +30,8 @@ export type TylinaMcpRendererRequest =
     })
   | (TylinaMcpRendererMainRequestBase & {
       kind: 'export-document'
+      /** In-process hosts can receive prepared bytes and own their atomic file write. */
+      delivery?: 'bytes'
       format: TylinaMcpExportFormat
       destinationPath: string
       destinationRelativePath: string
@@ -51,6 +53,7 @@ export type TylinaMcpRendererResult =
       kind: 'export-document'
       format: TylinaMcpExportFormat
       paths: string[]
+      prepared?: import('./export').WriteExportResultRequest
     }
 
 export interface TylinaMcpRendererResponse {

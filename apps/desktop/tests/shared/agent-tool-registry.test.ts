@@ -9,6 +9,7 @@ test('portable function calling preserves the MCP schemas, default values, error
   const registry = createTylinaToolRegistry({ renderPage,
     validateDocument: async () => ({ valid: false, mainFile: 'main.typ' }) } as unknown as TylinaMcpToolService)
   const definitions = registry.definitions()
+  expect(definitions.every((tool) => tool.annotations.title.length <= 128)).toBe(true)
   expect(definitions.map((tool) => tool.name).sort()).toEqual(Object.values(TYLINA_MCP_TOOLS).sort())
   const definition = definitions.find((tool) => tool.name === TYLINA_MCP_TOOLS.renderPage)!
   expect(definition.inputSchema).toMatchObject({ type: 'object', required: ['page'],

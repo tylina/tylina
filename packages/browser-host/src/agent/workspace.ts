@@ -8,12 +8,13 @@ import { addFiles, decodeBase64, WORKSPACE_FILE_LIMIT, WORKSPACE_SIZE_LIMIT } fr
 import { validateWorkspace } from '../workspace/model'
 
 export interface AgentFileChange { file: string; expectedSha256: string | null; bytes: Uint8Array<ArrayBuffer> | null }
-const bytesAt = (workspace: PersistedWorkspaceRecord, path: string): Uint8Array<ArrayBuffer> | null => {
+export const agentWorkspaceFileBytes = (workspace: PersistedWorkspaceRecord, path: string): Uint8Array<ArrayBuffer> | null => {
   const file = workspace.files[path], resource = workspace.resources[path]
   if (file) return new TextEncoder().encode(file.contents)
   if (resource?.contentsBase64 !== undefined) return decodeBase64(resource.contentsBase64)
   return null
 }
+const bytesAt = agentWorkspaceFileBytes
 function sameEntry(left: PersistedWorkspaceRecord, right: PersistedWorkspaceRecord, path: string): boolean {
   return left.files[path]?.contents === right.files[path]?.contents &&
     left.resources[path]?.contentsBase64 === right.resources[path]?.contentsBase64 &&

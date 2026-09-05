@@ -18,13 +18,17 @@ const statusMessage = (status: number) => status === 401 || status === 403 ? 'Th
   status === 402 ? 'The model account has insufficient balance' : status === 429 ? 'The model API is rate limited; try again later' :
   `The model API request failed (HTTP ${status})`
 
+export class ModelHttpError extends Error {
+  constructor(readonly status: number) { super(statusMessage(status)); this.name = 'ModelHttpError' }
+}
+
 export function createModelHttp(request: typeof fetch = (...args) => fetch(...args)) {
   return {
     async models(connection: ModelConnection, signal?: AbortSignal): Promise<string[]> {
       const operation = AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(30_000)])
       const response = await request(new URL('models', normalizeModelBaseUrl(connection.baseUrl)), {
         headers: headers(connection), credentials: 'omit', redirect: 'error', cache: 'no-store', signal: operation })
-      if (!response.ok) { await response.body?.cancel(); throw new Error(statusMessage(response.status)) }
+      if (!response.ok) { await response.body?.cancel(); throw new ModelHttpError(response.status) }
       const chunks: Uint8Array[] = [], reader = response.body?.getReader()
       if (!reader) throw new Error('The model API returned an empty model list')
       const abort = () => { void reader.cancel().catch(() => undefined) }
@@ -56,7 +60,7 @@ export function createModelHttp(request: typeof fetch = (...args) => fetch(...ar
       if (new TextEncoder().encode(body).length > 32 * 1024 * 1024) throw new Error('The model request exceeds 32 MiB; start a new conversation')
       const response = await request(new URL('chat/completions', normalizeModelBaseUrl(connection.baseUrl)), {
         method: 'POST', headers: headers(connection), body, credentials: 'omit', redirect: 'error', cache: 'no-store', signal })
-      if (!response.ok) { await response.body?.cancel(); throw new Error(statusMessage(response.status)) }
+      if (!response.ok) { await response.body?.cancel(); throw new ModelHttpError(response.status) }
       if (response.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'text/event-stream' || !response.body) {
         await response.body?.cancel(); throw new Error('The model API did not return a streaming response')
       }

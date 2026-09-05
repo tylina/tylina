@@ -4,7 +4,7 @@ import { createServer, type ServerResponse } from 'node:http'
 export async function startAgentApi() {
   const requests: { mode: string; headers: Record<string, unknown>; body: any }[] = []
   const rounds = new Map<string, number>()
-  let preflights = 0, cancelled = false
+  let preflights = 0, cancelled = false, stallNext = false, failNext: number | null = null
   const send = (response: ServerResponse, delta: object, finish: string) => {
     const value = { choices: [{ index: 0, delta, finish_reason: finish }], usage: { prompt_tokens: 20, completion_tokens: 8, total_tokens: 28 } }
     response.write(`data: ${JSON.stringify(value)}\r\n\r\n`)
@@ -20,9 +20,25 @@ export async function startAgentApi() {
     for await (const chunk of request) chunks.push(chunk)
     const mode = new URL(request.url!, 'http://localhost').pathname.split('/')[1]
     requests.push({ mode, headers: request.headers, body: JSON.parse(Buffer.concat(chunks).toString()) })
+    if (failNext !== null) { response.statusCode = failNext; failNext = null; response.end(); return }
     response.setHeader('Content-Type', 'text/event-stream'); response.flushHeaders()
-    if (mode === 'stalled') { response.write(': pending\n\n'); response.on('close', () => { cancelled = true }); return }
+    if (mode === 'stalled' || stallNext) { stallNext = false; response.write(': pending\n\n'); response.on('close', () => { cancelled = true }); return }
     const round = rounds.get(mode) ?? 0; rounds.set(mode, round + 1)
+    if (mode === 'workspace') {
+      const body = requests.at(-1)!.body
+      const read = round === 1 ? JSON.parse(body.messages.findLast((message: { role: string }) => message.role === 'tool').content) : null
+      const calls = [
+        { name: 'tylina_read_file', arguments: '{"file":"main.typ"}' },
+        { name: 'tylina_write_file', arguments: JSON.stringify({ file: 'main.typ', contents: '= Browser Agent\n\nEdited through the real workspace. 中文。\n', expectedSha256: read?.sha256 }) },
+        { name: 'tylina_validate_document', arguments: '{}' },
+        { name: 'tylina_render_page', arguments: '{"page":1,"ppi":72}' },
+        { name: 'tylina_export_document', arguments: '{"format":"pdf","destination":"exports/Agent.pdf"}' }
+      ]
+      if (round < calls.length) send(response, { reasoning_content: 'Use the current workspace and real compiler.', tool_calls: [{
+        index: 0, id: 'reused-provider-call-id', type: 'function', function: calls[round] }] }, 'tool_calls')
+      else send(response, { content: 'The workspace was updated and compiled successfully.' }, 'stop')
+      return
+    }
     if (round < 2) send(response, { reasoning_content: round === 0 ? '先编译文档。' : '查看真实页面。', tool_calls: [{
       index: 0, id: `call-${round}`, type: 'function', function: round === 0
         ? { name: 'tylina_validate_document', arguments: '{}' }
@@ -34,5 +50,7 @@ export async function startAgentApi() {
   const address = server.address()
   if (!address || typeof address === 'string') throw new Error('The Agent test API did not start')
   return { baseUrl: `http://127.0.0.1:${address.port}/`, requests, preflights: () => preflights, cancelled: () => cancelled,
+    stallNext() { stallNext = true; cancelled = false },
+    failNext(status: number) { failNext = status },
     async close() { server.closeAllConnections(); await new Promise<void>((resolve) => server.close(() => resolve())) } }
 }

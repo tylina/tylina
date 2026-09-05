@@ -54,7 +54,7 @@ test('real PDF and multi-page SVG/PNG downloads preserve filenames, focus, sourc
   await page.screenshot({ path: '../../.benchmarks/web-export-narrow-dark.png' })
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()
-  await expect(page.getByRole('button', { name: 'File', exact: true })).toBeFocused()
+  await expect(page.getByRole('button', { name: 'Main menu', exact: true })).toBeFocused()
   expect(await savedMain(page)).toBe(source)
 })
 

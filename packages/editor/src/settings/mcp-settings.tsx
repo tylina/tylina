@@ -25,6 +25,7 @@ import type {
 import { McpServerEditor } from './mcp-server-editor'
 
 export interface AppMcpSettings {
+  processes?: boolean
   configured: ConfiguredMcpServerSettingsState
 }
 
@@ -38,7 +39,14 @@ type McpConnectionTestState =
   | { status: 'success'; result: WorkspaceAgentMcpConnectionTestResult }
   | { status: 'error'; message: string }
 
-export function McpSettingsItem({
+export function McpSettingsItem({ settings }: { settings?: AppMcpSettings }): JSX.Element {
+  const { t } = useI18n()
+  return settings?.processes === false
+    ? <article className="appSettingsMcp" data-settings-item="mcp-servers"><p>{t('settings.modelsTools')}</p></article>
+    : <ProcessMcpSettingsItem settings={settings} />
+}
+
+function ProcessMcpSettingsItem({
   settings
 }: {
   settings?: AppMcpSettings

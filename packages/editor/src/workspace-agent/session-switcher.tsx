@@ -174,7 +174,7 @@ export function WorkspaceAgentSessionSwitcher({
               ? t('agent.sessionLocation', {
                   agent: activeSession.descriptor.agentName,
                   workspace:
-                    createWorkspacePathBasename(activeSession.view.cwd) ||
+                    activeSession.descriptor.workspaceLabel || createWorkspacePathBasename(activeSession.view.cwd) ||
                     t('agent.draft')
                 })
               : isStarting
@@ -282,7 +282,7 @@ export function WorkspaceAgentSessionSwitcher({
                             {t('agent.sessionLocation', {
                               agent: session.descriptor.agentName,
                               workspace:
-                                createWorkspacePathBasename(session.view.cwd) ||
+                                session.descriptor.workspaceLabel || createWorkspacePathBasename(session.view.cwd) ||
                                 t('agent.draft')
                             })}
                           </small>

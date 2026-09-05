@@ -139,8 +139,14 @@ remain server-owned, and the editor uses portable workspace identities.
 - [x] Implement bounded browser model discovery, SSE transport and the tool loop, preserving
   reasoning across turns, cancellation and completed tool results after request/storage failures.
   Verify real cross-origin HTTP and SSE against deterministic model fixtures driving real WASM
-  validation and PNG rendering. This verifies transport and tools; live model inference and
-  the Agent settings/session/editor integration remain part of the unchecked AI milestone.
+  validation and PNG rendering. Live model inference remains part of the unchecked AI milestone.
+- [x] Connect browser model settings and persistent conversations to the shared Agent UI.
+  Verify canonical file reads/writes, real WASM validation/rendering, workspace PDF exports,
+  exact Undo, explicit retry, cancellation during continued input, credential replacement,
+  interrupted response recovery without replay, and narrow/dark keyboard focus.
+  Real cross-origin HTTP fixtures verify the product flow; they do not prove live model inference.
+  Complete browser template tooling, removed-connection history access, usage and Harness binding
+  before accepting full Agent parity.
 - [x] Package separate, self-contained deepseek-harness native and WASM bundles.
   Verify actual tarball installation, authenticated Harness loading, real compilation and formatting,
   saved Source edits, hide/reopen, refresh recovery and native process disposal.

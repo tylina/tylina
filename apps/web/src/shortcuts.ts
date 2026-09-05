@@ -40,7 +40,8 @@ export function mountShortcuts(browser: Browser, onError: (error: unknown) => vo
       else void browser.lifecycle.save().catch(onError)
     } else if (key === 'o' && browser.host.workspaceNavigation !== false) {
       event.preventDefault(); browser.menus.commands.openWorkspaceItem.emit(event.shiftKey ? 'workspace' : 'file')
-    } else if (key === ',') { event.preventDefault(); void browser.host.editorSettings?.showSettings() }
+    } else if (key === 'a' && event.shiftKey) { event.preventDefault(); browser.agent.show() }
+    else if (key === ',') { event.preventDefault(); void browser.host.editorSettings?.showSettings() }
   }
   window.addEventListener('keydown', shortcut, true)
   return () => window.removeEventListener('keydown', shortcut, true)

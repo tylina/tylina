@@ -1,4 +1,5 @@
 import { createBrowserGit } from './git'
+import { createBrowserAgent } from './agent'
 import { createBrowserSkillResourceReader } from '@tylina/agent-tools/skill-assets'
 import type { EditorHost } from '@tylina/editor-host'
 import { createDocumentIntelligenceHost } from '@tylina/editor-host/document-intelligence-client'
@@ -60,6 +61,9 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
     finally { signal.removeEventListener('abort', abort) }
   })
   const settings = createBrowserSettings()
+  const agent = createBrowserAgent({ storageName, store, lifecycle, intelligence: sourceCommands,
+    readSkillResource: skills.read, showSettings: () => { void settings.api.showSettings('agent') },
+    workspaceLabel: (rootPath) => menus.getState().fileState.recentEntries.find((entry) => entry.rootPath === rootPath)?.label ?? 'Tylina' })
   const tools = createBrowserTools()
   const presenter = createBrowserPresenter()
   const surface = options.workspaceSurface ?? createBrowserWorkspaceSurface()
@@ -73,6 +77,7 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
   history.api.storage = options.database ? 'session' : 'browser'
   const persistence = createBrowserWorkspacePersistence(store, surface, (files) => validateFontFiles(sourceCommands, files))
   const host: EditorHost = {
+    workspaceAgent: agent.api,
     workspaceNavigation: options.workspaceNavigation,
     workspaceLinks: links?.api,
     workspaceGit: git?.api,
@@ -88,7 +93,7 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
     applicationMenu: menus.api, editorSettings: settings.api, editorTools: tools.api, applicationLifecycle: lifecycle.api
   }
   return {
-    host, menus, links, git, skills, tools, settings, editor, templates, history, presenter, exports, lifecycle,
+    host, menus, links, git, skills, tools, settings, editor, templates, history, presenter, exports, lifecycle, agent,
     async agentWorkspace(rootPath: string) {
       const { createAgentWorkspace } = await import('./agent/workspace')
       return createAgentWorkspace(rootPath, store, lifecycle)
@@ -100,7 +105,7 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
       const name = entry?.label ?? createWorkspacePathBasename(snapshot.mainFilePath ?? snapshot.rootPath)
       surface.download(`${name}.zip`, await packWorkspace(snapshot), 'application/zip')
     },
-    dispose() { skills.dispose(); git?.dispose(); links?.dispose(); editor.dispose(); exports.dispose(); presenter.dispose(); history.dispose(); templates.dispose(); compiler.dispose(); sourceCommands.dispose(); languageService.dispose(); store.dispose(); menus.dispose(); tools.dispose(); settings.dispose(); lifecycle.dispose() }
+    dispose() { agent.dispose(); skills.dispose(); git?.dispose(); links?.dispose(); editor.dispose(); exports.dispose(); presenter.dispose(); history.dispose(); templates.dispose(); compiler.dispose(); sourceCommands.dispose(); languageService.dispose(); store.dispose(); menus.dispose(); tools.dispose(); settings.dispose(); lifecycle.dispose() }
   }
 }
 

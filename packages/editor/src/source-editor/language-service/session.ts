@@ -305,7 +305,7 @@ export function createSourceEditorLanguageServiceSession({
       }
       return client.executeCommand({
         command,
-        args: [document.filePath, options, { write: false, open: false }]
+        args: [createTinymistSourcePath({ workspace, filePath: document.filePath }), options, { write: false, open: false }]
       })
     },
 

@@ -6,7 +6,10 @@ import type { SourceEditorLanguageServiceApi } from '@tylina/editor-host/source-
 import { createSourceEditorLanguageServiceSession } from '../../../../../packages/editor/src/source-editor/language-service/session'
 
 describe('export language service session', () => {
-  test('syncs current memory source and exports through Tinymist without writing', async () => {
+  test.each([
+    { rootPath: '/project', fileName: 'main.typ', providerPath: '/project/main.typ' },
+    { rootPath: '/drafts/test', fileName: '中文 #%.typ', providerPath: '/untitled/drafts/test/中文 #%.typ' }
+  ])('syncs memory source and exports the provider path $providerPath without writing', async ({ rootPath, fileName, providerPath }) => {
     const api: SourceEditorLanguageServiceApi = {
       request: vi.fn(async (request) => {
         if (request.method === 'workspace/executeCommand') {
@@ -24,11 +27,11 @@ describe('export language service session', () => {
       onNotification: vi.fn(() => () => undefined)
     }
     const workspace = createWorkspaceState({
-      rootPath: '/project',
-      mainFilePath: '/project/main.typ',
+      rootPath,
+      mainFilePath: `${rootPath}/${fileName}`,
       files: {
-        '/project/main.typ': '#import "chapter.typ": body\n#body\n',
-        '/project/chapter.typ': '#let body = [Unsaved chapter]\n'
+        [`${rootPath}/${fileName}`]: '#import "chapter.typ": body\n#body\n',
+        [`${rootPath}/chapter.typ`]: '#let body = [Unsaved chapter]\n'
       }
     })
     const session = createSourceEditorLanguageServiceSession({ api })
@@ -53,7 +56,7 @@ describe('export language service session', () => {
       params: {
         command: 'tinymist.exportPdf',
         arguments: [
-          '/project/main.typ',
+          providerPath,
           { pages: ['1-2'] },
           { write: false, open: false }
         ]

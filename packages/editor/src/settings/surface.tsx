@@ -80,11 +80,11 @@ function ConnectedAppSettingsModal({
     enabled: Boolean(agentApi)
   })
   const configuredAgents = useConfiguredAgentSettings({
-    api: agentApi,
+    api: agentApi?.configuration?.agentProcesses === false ? undefined : agentApi,
     enabled: Boolean(agentApi)
   })
   const configuredMcpServers = useConfiguredMcpServerSettings({
-    api: agentApi,
+    api: agentApi?.configuration?.mcpProcesses === false ? undefined : agentApi,
     enabled: Boolean(agentApi)
   })
   const preferredAgentId = usePreferredWorkspaceAgentId()
@@ -132,6 +132,7 @@ function ConnectedAppSettingsModal({
       agentSettings={agentApi
         ? {
             state: agentCatalog,
+            modelConnections: agentApi.modelConnections,
             configured: configuredAgents,
             preferredAgentId,
             defaultAgentId,
@@ -143,7 +144,7 @@ function ConnectedAppSettingsModal({
           }
         : undefined}
       mcpSettings={agentApi
-        ? { configured: configuredMcpServers }
+        ? { configured: configuredMcpServers, processes: agentApi.configuration?.mcpProcesses }
         : undefined}
       onUpdate={handleUpdate}
       onClose={onClose}

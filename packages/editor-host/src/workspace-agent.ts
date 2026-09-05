@@ -92,6 +92,7 @@ export interface WorkspaceAgentSessionDescriptor {
   title: string
   workspaceRootPath: string
   cwd: string
+  workspaceLabel?: string
   agentName: string
   protocolVersion: number
   status: WorkspaceAgentSessionStatus
@@ -474,6 +475,9 @@ export type WorkspaceAgentRestoreSessionResponse =
     }
 
 export interface WorkspaceAgentApi {
+  /** Absent on native hosts that support both process configuration surfaces. */
+  configuration?: { agentProcesses: boolean; mcpProcesses: boolean }
+  modelConnections?: import('./agent-models').AgentModelConnectionsApi
   listAgents(): Promise<WorkspaceAgentCatalog>
   listConfiguredAgents(): Promise<WorkspaceAgentConfiguredAgent[]>
   saveConfiguredAgent(

@@ -1,0 +1,64 @@
+import type { WorkspaceAgentApi, WorkspaceAgentEvent } from '@tylina/editor-host/workspace-agent'
+import type { TylinaMcpRendererRequest, TylinaMcpRendererResult } from '@tylina/editor-host/tylina-mcp-control'
+import type { TylinaMcpIntelligence } from '@tylina/agent-tools/ports'
+import type { ReadTylinaMcpSkillResource } from '@tylina/agent-tools/skills'
+import type { BrowserWorkspaceStore } from '../workspace/store'
+import type { createBrowserLifecycle } from '../lifecycle'
+import { createEvent } from '../events'
+
+export interface BrowserAgentOptions {
+  storageName: string
+  store: BrowserWorkspaceStore
+  lifecycle: ReturnType<typeof createBrowserLifecycle>
+  intelligence: TylinaMcpIntelligence
+  readSkillResource: ReadTylinaMcpSkillResource
+  showSettings(): void
+  workspaceLabel(rootPath: string): string
+}
+export function createBrowserAgent(options: BrowserAgentOptions) {
+  const events = createEvent<WorkspaceAgentEvent>(), catalog = createEvent(), show = createEvent(), panel = createEvent<boolean>()
+  let control: ((request: TylinaMcpRendererRequest) => Promise<TylinaMcpRendererResult>) | null = null
+  let loaded: Promise<ReturnType<typeof import('./service')['createBrowserAgentService']>> | null = null
+  let disposed = false
+  const load = () => {
+    if (disposed) return Promise.reject(new Error('The Agent was closed'))
+    return loaded ??= import('./service').then(({ createBrowserAgentService }) => {
+      if (disposed) throw new Error('The Agent was closed')
+      return createBrowserAgentService({ ...options, emit: events.emit, changed: catalog.emit,
+        control: async (request) => { if (!control) throw new Error('The editor is not ready for this action'); return control(request) } })
+    }).catch((error) => { loaded = null; throw error })
+  }
+  const api: WorkspaceAgentApi = {
+    configuration: { agentProcesses: false, mcpProcesses: false },
+    modelConnections: {
+      list: async () => (await load()).connections.list(),
+      save: async (input) => (await load()).connections.save(input),
+      remove: async (id) => (await load()).connections.remove(id),
+      forgetKey: async (id) => (await load()).connections.forgetKey(id),
+      models: async (input, signal) => (await load()).connections.models(input, signal),
+      onChanged: catalog.subscribe
+    },
+    listAgents: async () => (await load()).api.listAgents(),
+    listConfiguredAgents: async () => [], listConfiguredMcpServers: async () => [],
+    saveConfiguredAgent: unavailable, removeConfiguredAgent: unavailable,
+    saveConfiguredMcpServer: unavailable, removeConfiguredMcpServer: unavailable, testMcpServerConnection: unavailable,
+    testAgentConnection: async (request) => (await load()).api.testAgentConnection(request),
+    create: async (request) => (await load()).api.create(request),
+    listSessions: async (request) => (await load()).api.listSessions(request),
+    restoreSession: async (request) => (await load()).api.restoreSession(request),
+    deleteSession: async (request) => (await load()).api.deleteSession(request),
+    reconnect: async (request) => (await load()).api.reconnect(request),
+    authenticate: async (request) => (await load()).api.authenticate(request),
+    prompt: async (request) => (await load()).api.prompt(request),
+    cancel: async (request) => (await load()).api.cancel(request),
+    close: async (request) => (await load()).api.close(request),
+    setConfigOption: async (request) => (await load()).api.setConfigOption(request),
+    respondPermission: async () => { throw new Error('No browser Agent permission request is pending') },
+    onMcpControlRequest(handler) { control = handler; return () => { if (control === handler) control = null } },
+    onEvent: events.subscribe, onCatalogChanged: catalog.subscribe, onMcpServersChanged: () => () => undefined,
+    onSetPanelOpen: panel.subscribe, onShow: show.subscribe
+  }
+  return { api, show: show.emit, setPanelOpen: panel.emit,
+    dispose() { disposed = true; control = null; void loaded?.then((service) => service.dispose()).catch(() => undefined); events.clear(); catalog.clear(); show.clear(); panel.clear() } }
+}
+async function unavailable(): Promise<never> { throw new Error('This browser does not run local Agent or MCP processes') }

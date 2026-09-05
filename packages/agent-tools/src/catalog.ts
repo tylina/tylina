@@ -40,6 +40,7 @@ export function createTylinaToolRegistry(tools: TylinaMcpToolService): ToolRegis
   registerTool(
     server,
     TYLINA_MCP_TOOLS.workspaceInfo,
+    'Inspect workspace',
     'Inspect the current Tylina workspace, main document, and packaged resource roots.',
     () => tools.workspaceInfo()
   )
@@ -261,6 +262,7 @@ export function createTylinaToolRegistry(tools: TylinaMcpToolService): ToolRegis
   registerTool(
     server,
     TYLINA_MCP_TOOLS.validateDocument,
+    'Validate document',
     'Compile the current main Typst document and return bounded structured diagnostics. ' +
       'A valid result is the required completion receipt after a Typst source edit; an ' +
       'invalid result is a failed tool call. Diagnostic file paths are workspace-relative ' +
@@ -270,6 +272,7 @@ export function createTylinaToolRegistry(tools: TylinaMcpToolService): ToolRegis
   registerTool(
     server,
     TYLINA_MCP_TOOLS.documentOutline,
+    'Read document outline',
     'Read the current main Typst source heading outline from provider-derived AST metadata. ' +
       'Titles and one-based source locations are bounded; the tool never parses previews.',
     () => tools.documentOutline()
@@ -308,6 +311,7 @@ export function createTylinaToolRegistry(tools: TylinaMcpToolService): ToolRegis
   registerTool(
     server,
     TYLINA_MCP_TOOLS.renderSummary,
+    'Inspect document pages',
     'Compile the current main Typst document and return page count and page sizes.',
     () => tools.renderSummary()
   )
@@ -357,13 +361,14 @@ export function createTylinaToolRegistry(tools: TylinaMcpToolService): ToolRegis
 function registerTool(
   server: ToolRegistry,
   name: string,
+  title: string,
   description: string,
   execute: () => Promise<object>
 ): void {
   server.registerTool(name, {
     description,
     inputSchema: z.object({}),
-    annotations: readOnlyAnnotations(description)
+    annotations: readOnlyAnnotations(title)
   }, async () => {
     const result = await execute()
     return {

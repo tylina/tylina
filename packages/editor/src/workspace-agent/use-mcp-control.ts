@@ -1,7 +1,7 @@
 import { useEffect, useRef, type MutableRefObject } from 'react'
 import type { WorkspaceState } from '@tylina/document-intelligence'
 
-import type { ExportApi, ExportDestination } from '@tylina/editor-host/export'
+import type { ExportApi, ExportDestination, WriteExportResultRequest } from '@tylina/editor-host/export'
 import type { WorkspaceAgentApi } from '@tylina/editor-host/workspace-agent'
 import {
   createWorkspacePathChild,
@@ -128,8 +128,9 @@ export function createTylinaMcpRendererRequestHandler({
     const destination: ExportDestination = request.format === 'pdf'
       ? { kind: 'file', path: request.destinationPath }
       : { kind: 'directory', path: request.destinationPath }
+    let prepared: WriteExportResultRequest | null = null
     const result = await executeExport({
-      api: exportApi,
+      api: request.delivery === 'bytes' ? { ...exportApi, async writeResult(value) { prepared = value; return { paths: [] } } } : exportApi,
       session: languageServiceSession,
       workspace,
       settings: {
@@ -139,6 +140,10 @@ export function createTylinaMcpRendererRequestHandler({
       destination,
       reveal: false
     })
+    if (request.delivery === 'bytes') {
+      if (!prepared) throw new Error('Tinymist did not prepare the requested export')
+      return { kind: 'export-document', format: request.format, paths: [], prepared }
+    }
     const paths = createExportRelativePaths({ request, paths: result.paths })
     return { kind: 'export-document', format: request.format, paths }
   }

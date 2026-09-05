@@ -280,10 +280,10 @@ export function AppSettingsModal({
           </main>
         </div>
 
-        <footer className="appSettingsFooter">
+        {!visibleItems.some((item) => item.id === 'agent-summary' || item.id === 'mcp-servers') && <footer className="appSettingsFooter">
           <IconCheck size={13} stroke={1.8} aria-hidden="true" />
           <span>{t('settings.savedAutomatically')}</span>
-        </footer>
+        </footer>}
       </section>
     </div>
   )

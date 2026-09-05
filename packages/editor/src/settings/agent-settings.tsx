@@ -25,11 +25,13 @@ import type {
   WorkspaceAgentCatalogState
 } from '../workspace-agent/agent-catalog'
 import { AgentConnectionEditor } from './agent-connection-editor'
+import { ModelConnectionSettings } from './model-connections'
 import type {
   ConfiguredAgentSettingsState
 } from './configured-agents'
 
 export interface AppAgentSettings {
+  modelConnections?: import('@tylina/editor-host/agent-models').AgentModelConnectionsApi
   state: WorkspaceAgentCatalogState
   configured: ConfiguredAgentSettingsState
   preferredAgentId: string | null
@@ -58,7 +60,13 @@ type AgentConnectionTestState =
   | { status: 'success'; result: WorkspaceAgentConnectionTestResult }
   | { status: 'error'; message: string }
 
-export function AgentSettingsItem({
+export function AgentSettingsItem({ settings }: { settings?: AppAgentSettings }): JSX.Element {
+  return settings?.modelConnections
+    ? <ModelConnectionSettings api={settings.modelConnections} defaultId={settings.defaultAgentId} onSelect={settings.onSelect} />
+    : <ProcessAgentSettingsItem settings={settings} />
+}
+
+function ProcessAgentSettingsItem({
   settings
 }: {
   settings?: AppAgentSettings

@@ -175,7 +175,7 @@ export const zh: Record<TranslationKey, string> = {
   'agent.confirmDeleteConversation': '确认删除：{title}',
   'agent.sessionDeleteFailed': '无法删除会话：{message}',
   'agent.authTitle': '连接 {agent}',
-  'agent.authDescription': '选择当前 ACP Agent 提供的身份验证方式。',
+  'agent.authDescription': '选择此 Agent 提供的连接方式。',
   'agent.authUnavailable': '当前没有可用的身份验证方式。',
   'agent.chooseAgent': '新建会话',
   'agent.chooseAgentDescription': '选择本次会话使用的 ACP Agent。',

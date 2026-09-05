@@ -369,6 +369,20 @@ Browser Agent 的文件适配器通过 lifecycle 同步读取当前 canonical sn
 先保存用户编辑，再在 IndexedDB transaction 中重新检查当前与持久化 bytes 和输入门控。
 外部写入不提前推进编辑器保存基准；它经过已有 watcher、reconcile、History 与冲突边界，
 并等待编辑器接收目标 bytes 后才返回成功。已持久化但尚未接收的修改明确报告需要复核，不能自动重放。
+Browser Agent 通过既有 typed session API 使用同一 Dock、附件、Skill Picker 和 History。
+Settings 保存连接 metadata，并从用户指定 API 的真实 `/models` 响应选择模型；
+密钥只写入独立的 tab 或 browser storage，不能返回给表单或进入会话、workspace、Git 与 URL。
+更换 API 地址必须重新提供密钥；更新或忘记连接会取消使用旧凭据的请求与模型发现。
+浏览器不显示本机进程配置；认证入口直接打开模型设置，关闭设置不能使会话停在 connecting。
+会话、模型消息、工具回执和最终状态使用独立 IndexedDB，
+每次 checkpoint 在 transaction 中比较 revision；过期 tab 不能覆盖会话或复活已删除记录。
+历史列表只读取摘要；恢复只回到相同 workspace 和连接，不自动重放工具或发送模型请求。
+关闭页面前未记录结果的工具明确标为需要检查，未完成响应保留中断状态。
+接受 prompt 后，流式错误由 session event 单独投影，避免重复错误与恢复已发送的输入；
+用户显式重试继续原会话，不能覆盖后来输入的 composer draft。
+Browser Agent 导出使用共享 Tinymist export pipeline 捕获内存 bytes，
+复核 canonical source 与资源未变后，通过相同文件 transaction 保存 PDF 或页面资源。
+Draft 的 export command 使用与 LSP didOpen 相同的 provider path，不能把虚拟宿主路径直接交给 Tinymist。
 Preload 只暴露按 `WebContents` owner 校验的 typed session IPC；
 普通 session 请求不能选择任意 executable、传入环境变量或访问 stdio。
 默认 Agent 只有在用户明确选择并保存 renderer 全局偏好后才存在；
