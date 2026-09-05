@@ -138,7 +138,7 @@ export function useSlidesWorkspace({
     pages: state.preview.svgPages,
     feedbackPageIndex: structuralFocusOwnsFeedback ? null : feedbackPageIndex,
     pageFocusRequest:
-      externalEditPageFocus ?? (
+      (navigationEnabled ? externalEditPageFocus : null) ?? (
         structuralPageFocus && structuralFocusPreviewReady
           ? structuralPageFocus
           : null

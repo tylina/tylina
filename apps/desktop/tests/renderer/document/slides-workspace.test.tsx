@@ -32,6 +32,18 @@ afterEach(() => {
 })
 
 describe('Slides workspace orchestration', () => {
+  test('keeps external Document edits under range-based scrolling while explicit filmstrip actions can reveal pages', async () => {
+    const harness = createHarness({ inspectSlideDeck: vi.fn(async () => twoSlideInspection()) })
+    const rendered = createTwoPageRenderedState()
+    await harness.render(rendered, null, false)
+    await vi.waitFor(() => expect(harness.workspaceStage()).toBe('ready'))
+    await harness.render(rendered, { key: 'external-edit:1:0:1', pageIndex: 1 }, false)
+    expect(harness.pageReveal()).toBe('')
+    await act(async () => harness.focusSecondPageButton().click())
+    await harness.render(rendered, null, false)
+    expect(harness.pageReveal()).toBe('1')
+  })
+
   test('lets external edit frames supersede an older thumbnail focus', async () => {
     const harness = createHarness({
       inspectSlideDeck: vi.fn(async () => twoSlideInspection())
@@ -504,13 +516,15 @@ function createHarness({
   return {
     async render(
       state: EditorState,
-      externalEditPageFocus: { key: string; pageIndex: number } | null = null
+      externalEditPageFocus: { key: string; pageIndex: number } | null = null,
+      navigationEnabled = true
     ): Promise<void> {
       await act(async () => {
         root?.render(
           <Harness
             documentIntelligence={documentIntelligence}
             externalEditPageFocus={externalEditPageFocus}
+            navigationEnabled={navigationEnabled}
             languageServiceSession={languageServiceSession}
             sourceCommands={sourceCommands}
             state={state}
@@ -542,6 +556,9 @@ function createHarness({
     currentPage(): string | null {
       return container!.querySelector('[data-testid="current-page"]')?.textContent ?? null
     },
+    pageReveal(): string | null {
+      return container!.querySelector('[data-testid="page-reveal"]')?.textContent ?? null
+    },
     workspaceStage(): string | null {
       return container!.querySelector('[data-testid="workspace-stage"]')?.textContent ?? null
     },
@@ -560,6 +577,7 @@ function createHarness({
 function Harness({
   documentIntelligence,
   externalEditPageFocus,
+  navigationEnabled,
   languageServiceSession,
   sourceCommands,
   state
@@ -568,12 +586,14 @@ function Harness({
     Parameters<typeof useSlidesWorkspace>[0]['documentIntelligence']
   >
   externalEditPageFocus: { key: string; pageIndex: number } | null
+  navigationEnabled: boolean
   languageServiceSession: SourceEditorLanguageServiceSession
   sourceCommands: NonNullable<Parameters<typeof useSlidesWorkspace>[0]['sourceCommands']>
   state: EditorState
 }) {
   const model = useSlidesWorkspace({
     enabled: true,
+    navigationEnabled,
     documentIntelligence,
     externalEditPageFocus,
     feedbackPageIndex: null,
@@ -611,6 +631,7 @@ function Harness({
       </output>
       <output data-testid="workspace-stage">{model.stage}</output>
       <output data-testid="current-page">{model.navigation.currentPage?.pageIndex}</output>
+      <output data-testid="page-reveal">{model.navigation.pageRevealRequest?.pageIndex}</output>
       <button
         data-testid="copy-source"
         onClick={(event) => {
