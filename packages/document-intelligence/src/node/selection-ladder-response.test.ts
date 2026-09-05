@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 
 import { createWorkspaceState } from '../index'
-import { convertSelectionLadderRangesResponse } from './selection-ladder-response'
+import { convertSelectionLadderRangesResponse } from '../protocol/selection-ladder-response'
 
 const mainFilePath = '/workspace/main.typ'
 

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 
 import { createWorkspaceState } from '../index'
-import { expectDocumentNodes } from './sidecar-response'
+import { expectDocumentNodes } from '../protocol/sidecar-response'
 
 describe('Tinymist document-node responses', () => {
   test('preserves provider-derived heading metadata', () => {

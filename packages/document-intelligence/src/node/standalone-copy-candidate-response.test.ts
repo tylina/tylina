@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 
 import { createWorkspaceState } from '../index'
-import { convertStandaloneCopyCandidateResponse } from './standalone-copy-candidate-response'
+import { convertStandaloneCopyCandidateResponse } from '../protocol/standalone-copy-candidate-response'
 
 const mainFilePath = '/workspace/main.typ'
 

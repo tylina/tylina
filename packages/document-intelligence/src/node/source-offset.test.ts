@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 
 import { createWorkspaceState } from '../index'
-import { sourceContentsForPath, workspaceFilePathForPath } from './source-offset'
+import { sourceContentsForPath, workspaceFilePathForPath } from '../protocol/source-offset'
 
 describe('sidecar source path identity', () => {
   test('requires the provider to preserve the exact workspace protocol path', () => {

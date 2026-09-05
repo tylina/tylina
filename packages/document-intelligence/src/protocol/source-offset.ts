@@ -23,7 +23,7 @@ export function workspaceFilePathForPath(
 
 export function utf16OffsetToUtf8Offset(source: string, utf16Offset: number): number {
   assertSourceOffset(source, utf16Offset)
-  return Buffer.byteLength(source.slice(0, utf16Offset), 'utf8')
+  return new TextEncoder().encode(source.slice(0, utf16Offset)).byteLength
 }
 
 export function utf8OffsetToUtf16Offset(source: string, utf8Offset: number): number {
@@ -47,7 +47,7 @@ export function utf8OffsetToUtf16Offset(source: string, utf8Offset: number): num
     const nextUtf16Offset = currentUtf16Offset + charLength
     const nextUtf8Offset =
       currentUtf8Offset +
-      Buffer.byteLength(source.slice(currentUtf16Offset, nextUtf16Offset), 'utf8')
+      (codePoint <= 0x7f ? 1 : codePoint <= 0x7ff ? 2 : codePoint <= 0xffff ? 3 : 4)
 
     if (nextUtf8Offset > utf8Offset) {
       return currentUtf16Offset

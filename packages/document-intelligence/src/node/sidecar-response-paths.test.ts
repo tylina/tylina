@@ -4,10 +4,15 @@ import { createWorkspaceState } from '../index'
 import {
   convertDocumentHitTargetResponse,
   convertDocumentTargetResponse,
-  expectWorkspaceValidation
-} from './sidecar-response'
+  expectWorkspaceValidation as expectProtocolValidation
+} from '../protocol/sidecar-response'
 
-describe('Tinymist sidecar response paths', () => {
+import { ownsDiskPath } from './workspace-path-ownership'
+
+const expectWorkspaceValidation: typeof expectProtocolValidation = (workspace, response) =>
+  expectProtocolValidation(workspace, response, ownsDiskPath)
+
+describe('Tinymist sidecar response paths' , () => {
   test('converts both rendered owner and semantic target from UTF-8 offsets', () => {
     const mainFilePath = '/workspace/main.typ'
     const workspace = createWorkspaceState({

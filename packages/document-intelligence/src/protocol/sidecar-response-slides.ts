@@ -111,7 +111,7 @@ export function expectSlideConstructors(response: unknown): SlideConstructorInse
       !isNonNegativeInteger(value.selectionStartOffset) ||
       !isNonNegativeInteger(value.selectionEndOffset) ||
       value.selectionStartOffset > value.selectionEndOffset ||
-      value.selectionEndOffset > Buffer.byteLength(value.source, 'utf8')
+      value.selectionEndOffset > new TextEncoder().encode(value.source).byteLength
     ) {
       throw new Error('Tinymist sidecar returned an invalid slide constructor')
     }

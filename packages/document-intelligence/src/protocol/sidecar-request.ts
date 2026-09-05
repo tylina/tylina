@@ -276,7 +276,7 @@ export function createSidecarRequest(
     .filter((file) => !file.path.endsWith('.typ'))
     .map((file) => ({
       path: file.path,
-      contentsBase64: Buffer.from(file.contents, 'utf8').toString('base64')
+      contentsBase64: encodeTextResource(file.contents)
     }))
   return {
     workspace: {
@@ -463,4 +463,13 @@ function createRustSidecarQuery(workspace: WorkspaceState, query: SidecarQuery):
     default:
       return query
   }
+}
+
+function encodeTextResource(source: string): string {
+  const bytes = new TextEncoder().encode(source)
+  const chunks: string[] = []
+  for (let start = 0; start < bytes.length; start += 8192) {
+    chunks.push(String.fromCharCode(...bytes.subarray(start, start + 8192)))
+  }
+  return btoa(chunks.join(''))
 }

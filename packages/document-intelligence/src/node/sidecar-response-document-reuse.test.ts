@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 
 import { createWorkspaceState } from '../index'
-import { expectDocumentReuseItems } from './sidecar-response'
+import { expectDocumentReuseItems } from '../protocol/sidecar-response'
 
 describe('Tinymist document-reuse responses', () => {
   test('converts provider byte ranges to editor UTF-16 offsets', () => {

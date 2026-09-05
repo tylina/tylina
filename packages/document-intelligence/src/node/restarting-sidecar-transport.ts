@@ -9,7 +9,7 @@ import type {
   SidecarRequest,
   SidecarServeRequest,
   SidecarServeResponse
-} from './sidecar-request'
+} from '../protocol/sidecar-request'
 
 const DEFAULT_RESTART_ATTEMPTS = 3
 const STDERR_LIMIT = 64 * 1024

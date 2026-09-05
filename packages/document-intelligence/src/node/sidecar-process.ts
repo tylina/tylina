@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 
-import type { SidecarRequest } from './sidecar-request'
+import type { SidecarRequest } from '../protocol/sidecar-request'
 
 export function runSidecarProcess({
   command,

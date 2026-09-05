@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 
 import { createWorkspaceState } from '../index'
-import { convertSourceEditPlanResponse } from './source-edit-plan-response'
+import { convertSourceEditPlanResponse } from '../protocol/source-edit-plan-response'
 
 describe('Tinymist source edit plan responses', () => {
   test('converts a provider UTF-8 caret offset inside non-ASCII replacement text', () => {

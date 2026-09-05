@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 
 import { createWorkspaceState } from '../index'
-import { convertHitSourceRangeResponse } from './hit-source-range-response'
+import { convertHitSourceRangeResponse } from '../protocol/hit-source-range-response'
 
 describe('rendered hit source range response', () => {
   test('converts a workspace hit from UTF-8 offsets', () => {

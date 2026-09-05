@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest'
 
 import { createWorkspaceState } from '../index'
-import { createSidecarRequest } from './sidecar-request'
-import { expectSlideConstructors, expectSlideDeckInspection } from './sidecar-response'
+import { createSidecarRequest } from '../protocol/sidecar-request'
+import { expectSlideConstructors, expectSlideDeckInspection } from '../protocol/sidecar-response'
 
 describe('slide constructor sidecar contract', () => {
   test('retains the provider-backed section role in the slide outline', () => {
