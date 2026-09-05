@@ -20,7 +20,9 @@
     "@tylina/templates": "workspace:*",
     "@tylina/embed": "workspace:*",
     "@tylina/repository": "workspace:*",
-    "@tylina/agent-tools": "workspace:*"
+    "@tylina/agent-tools": "workspace:*",
+    "eventsource-parser": "3.1.0",
+    "zod": "4.4.3"
   },
   "devDependencies": {
     "typescript": "^6.0.3",

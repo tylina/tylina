@@ -1,0 +1,38 @@
+import { createServer, type ServerResponse } from 'node:http'
+
+/** Actual cross-origin HTTP and SSE; model answers are deterministic test fixtures. */
+export async function startAgentApi() {
+  const requests: { mode: string; headers: Record<string, unknown>; body: any }[] = []
+  const rounds = new Map<string, number>()
+  let preflights = 0, cancelled = false
+  const send = (response: ServerResponse, delta: object, finish: string) => {
+    const value = { choices: [{ index: 0, delta, finish_reason: finish }], usage: { prompt_tokens: 20, completion_tokens: 8, total_tokens: 28 } }
+    response.write(`data: ${JSON.stringify(value)}\r\n\r\n`)
+    response.end('data: [DONE]\r\n\r\n')
+  }
+  const server = createServer(async (request, response) => {
+    response.setHeader('Access-Control-Allow-Origin', 'http://127.0.0.1:4181')
+    response.setHeader('Access-Control-Allow-Headers', 'authorization,content-type')
+    response.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS')
+    if (request.method === 'OPTIONS') { preflights++; response.end(); return }
+    if (request.url?.endsWith('/models')) { response.setHeader('Content-Type', 'application/json'); response.end(JSON.stringify({ data: [{ id: 'fixture-model' }] })); return }
+    const chunks: Buffer[] = []
+    for await (const chunk of request) chunks.push(chunk)
+    const mode = new URL(request.url!, 'http://localhost').pathname.split('/')[1]
+    requests.push({ mode, headers: request.headers, body: JSON.parse(Buffer.concat(chunks).toString()) })
+    response.setHeader('Content-Type', 'text/event-stream'); response.flushHeaders()
+    if (mode === 'stalled') { response.write(': pending\n\n'); response.on('close', () => { cancelled = true }); return }
+    const round = rounds.get(mode) ?? 0; rounds.set(mode, round + 1)
+    if (round < 2) send(response, { reasoning_content: round === 0 ? '先编译文档。' : '查看真实页面。', tool_calls: [{
+      index: 0, id: `call-${round}`, type: 'function', function: round === 0
+        ? { name: 'tylina_validate_document', arguments: '{}' }
+        : { name: 'tylina_render_page', arguments: '{"page":1,"ppi":72}' }
+    }] }, 'tool_calls')
+    else send(response, { content: 'The document compiles.' }, 'stop')
+  })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const address = server.address()
+  if (!address || typeof address === 'string') throw new Error('The Agent test API did not start')
+  return { baseUrl: `http://127.0.0.1:${address.port}/`, requests, preflights: () => preflights, cancelled: () => cancelled,
+    async close() { server.closeAllConnections(); await new Promise<void>((resolve) => server.close(() => resolve())) } }
+}

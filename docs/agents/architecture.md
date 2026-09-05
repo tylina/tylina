@@ -356,6 +356,14 @@ Skill resource reader 只拥有 packaged Skills root，
 `packages/agent-tools` 共用资源路径、文本类型、UTF-8、128 KiB 上限与 SHA-256 结果契约。
 Electron adapter 负责可信目录和文件系统读取；Web 构建从同一目录发布内容寻址的文本资源。
 浏览器按需获取 manifest 和指定资源，校验长度与 hash，并限制内存缓存；打开文档不预载 Skills。
+浏览器的模型 transport 与 tool loop 位于 `packages/browser-host/src/agent`，
+不持有 canonical source 或凭据存储。HTTP 请求拒绝重定向，支持取消，并限制 body、event 和 idle 时间。
+只有包含完成标记和 finish reason 的完整响应才能进入模型会话或执行工具；
+`length`、中断、无效参数和断流不能被当作完成。
+模型历史保留原始 `reasoning_content` 和 tool-call ID；完成的工具结果先保存，再请求下一轮。
+取消为未开始的工具补齐取消结果；保存失败保留已完成动作，并关闭尚未执行的调用。
+图像只在连接明确支持时以 user image blocks 发送；文本连接必须明确告知模型未看到图像。
+Tool loop 由宿主验证最终文档，最多允许两次验证续轮，不把缺少编译回执的结果标记为完成。
 Preload 只暴露按 `WebContents` owner 校验的 typed session IPC；
 普通 session 请求不能选择任意 executable、传入环境变量或访问 stdio。
 默认 Agent 只有在用户明确选择并保存 renderer 全局偏好后才存在；

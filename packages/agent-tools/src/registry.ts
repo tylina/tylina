@@ -8,12 +8,13 @@ export interface ToolResult {
 export interface ToolAnnotations {
   title: string; readOnlyHint: boolean; destructiveHint: boolean; idempotentHint: boolean; openWorldHint: boolean
 }
+export interface ToolInvocationContext { signal?: AbortSignal }
 export interface RegisteredTool {
   name: string
   description: string
   inputSchema: z.ZodObject
   annotations: ToolAnnotations
-  execute(input: unknown): Promise<ToolResult>
+  execute(input: unknown, context?: ToolInvocationContext): Promise<ToolResult>
 }
 
 /** One validated catalog drives MCP registration and browser function calling. */
@@ -21,10 +22,10 @@ export class ToolRegistry {
   private readonly entries = new Map<string, RegisteredTool>()
   registerTool<Schema extends z.ZodObject>(name: string, configuration: {
     description: string; inputSchema: Schema; annotations: ToolAnnotations
-  }, execute: (input: z.output<Schema>) => Promise<ToolResult>): void {
+  }, execute: (input: z.output<Schema>, context: ToolInvocationContext) => Promise<ToolResult>): void {
     if (this.entries.has(name)) throw new Error(`Tool already registered: ${name}`)
     this.entries.set(name, { name, ...configuration,
-      execute: (input) => execute(configuration.inputSchema.parse(input)) })
+      execute: (input, context = {}) => { context.signal?.throwIfAborted(); return execute(configuration.inputSchema.parse(input), context) } })
   }
   tools(): RegisteredTool[] { return [...this.entries.values()] }
   definitions() {
@@ -32,9 +33,9 @@ export class ToolRegistry {
       name, description, inputSchema: z.toJSONSchema(inputSchema, { io: 'input' }), annotations
     }))
   }
-  async call(name: string, input: unknown): Promise<ToolResult> {
+  async call(name: string, input: unknown, context?: ToolInvocationContext): Promise<ToolResult> {
     const tool = this.entries.get(name)
     if (!tool) throw new Error(`Unknown Tylina tool: ${name}`)
-    return tool.execute(input)
+    return tool.execute(input, context)
   }
 }

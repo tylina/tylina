@@ -136,6 +136,11 @@ remain server-owned, and the editor uses portable workspace identities.
   image transport. Verify native MCP registration, the release sidecar and real browser
   WASM semantics/rendering, including latest memory snapshots, include paths and SHA-256.
   Wire this foundation into the browser Agent and Harness adapters as part of AI integration.
+- [x] Implement bounded browser model discovery, SSE transport and the tool loop, preserving
+  reasoning across turns, cancellation and completed tool results after request/storage failures.
+  Verify real cross-origin HTTP and SSE against deterministic model fixtures driving real WASM
+  validation and PNG rendering. This verifies transport and tools; live model inference and
+  the Agent settings/session/editor integration remain part of the unchecked AI milestone.
 - [x] Package separate, self-contained deepseek-harness native and WASM bundles.
   Verify actual tarball installation, authenticated Harness loading, real compilation and formatting,
   saved Source edits, hide/reopen, refresh recovery and native process disposal.
@@ -165,3 +170,10 @@ Product entry references: [Typst](https://typst.app/) separates the public produ
 from browser editing, and [VS Code for the Web](https://code.visualstudio.com/docs/remote/vscode-web)
 provides local and remote workspace entry points. Tylina keeps its document-first editor
 under `/app/`; these references inform navigation without replacing the existing visual identity.
+
+The browser model transport follows the official [DeepSeek streaming API](https://api-docs.deepseek.com/api/create-chat-completion),
+[thinking/tool continuation rules](https://api-docs.deepseek.com/guides/thinking_mode/) and
+[vision input contract](https://api-docs.deepseek.com/guides/vision/).
+Model IDs come from the authenticated catalog. Image delivery is explicit; text connections
+do not receive image bytes or pretend to inspect them. The local HTTP fixture proves the
+browser transport and actual WASM tool loop, not live inference with a user API key.
