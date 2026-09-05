@@ -21,7 +21,12 @@ The build emits a Web-targeted wasm-bindgen module, separate fonts, font license
 and `runtime.json` under `packages/wasm-runtime/generated/`. The output is ignored by Git.
 `wasm-release` uses size optimization, thin LTO, one codegen unit, and aborting panics.
 The host must execute the module in a Worker; a Rust panic requires replacing that Worker.
-Generated assets use the same source identity as the native LSP cache.
+Generated assets record the same dependency source identity as the native LSP cache,
+plus the compiler content hash and per-font hashes and real Typst metadata.
+Noto CJK SC Serif/Sans regular and bold fonts come from pinned official upstream commits;
+the build verifies their hashes and retains their OFL licenses. Font files stay separate,
+including Chinese and math fonts, and are loaded only when the compiler requests them.
+Build downloads can use Node's `--use-env-proxy` option when the environment needs a proxy.
 
 For a real browser Worker check:
 
@@ -39,3 +44,9 @@ Worker transport. The existing `@tylina/document-intelligence/node` entry owns n
 process spawning/restart and filesystem path validation. A server integration can use the
 native entry without changing the editor's provider contract; an embedding can select the
 client Worker when it needs compilation to remain on the user's computer.
+
+The production `@tylina/wasm-runtime` entry creates an owned Worker client. It resolves
+missing fonts and registry archives before publishing a compile response, retries pending
+downloads after a failure, and uses a bounded Cache Storage store for derived bytes.
+`pnpm test:wasm:browser` checks this client in a real browser, including warm font/compiler
+reuse when subsequent network downloads are blocked.

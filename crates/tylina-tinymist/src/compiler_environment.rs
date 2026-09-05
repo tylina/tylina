@@ -1,5 +1,7 @@
 use crate::{
-    SourceMappingError, TylinaPackageRegistry, memory_package_registry::MemoryPackageRegistry,
+    SourceMappingError, TylinaPackageRegistry,
+    compiler_fonts::{CompilerFonts, FontAssetMetadata},
+    memory_package_registry::MemoryPackageRegistry,
 };
 use std::{
     path::{Component, Path},
@@ -7,7 +9,7 @@ use std::{
     sync::Arc,
 };
 use tinymist_world::{
-    font::{FontResolverImpl, FontSlot, memory::MemoryFontSearcher},
+    font::{FontResolverImpl, memory::MemoryFontSearcher},
     vfs::mock::MockWorkspace,
 };
 use typst::{foundations::Bytes, syntax::package::PackageSpec};
@@ -16,7 +18,7 @@ use typst::{foundations::Bytes, syntax::package::PackageSpec};
 #[derive(Clone)]
 pub struct CompilerEnvironment {
     pub(crate) fonts: Arc<FontResolverImpl>,
-    font_faces: Vec<(typst::text::FontInfo, FontSlot)>,
+    font_assets: CompilerFonts,
     pub(crate) registry: Arc<TylinaPackageRegistry>,
     pub(crate) packages: MockWorkspace,
 }
@@ -32,7 +34,7 @@ impl Default for CompilerEnvironment {
     fn default() -> Self {
         Self {
             fonts: Arc::new(MemoryFontSearcher::new().build()),
-            font_faces: Vec::new(),
+            font_assets: CompilerFonts::default(),
             registry: Arc::new(TylinaPackageRegistry::memory()),
             packages: MockWorkspace::new("/tylina-packages"),
         }
@@ -41,18 +43,28 @@ impl Default for CompilerEnvironment {
 
 impl CompilerEnvironment {
     pub fn add_font(&mut self, bytes: Vec<u8>) -> Result<(), SourceMappingError> {
-        let mut searcher = MemoryFontSearcher::new();
-        searcher.add_memory_font(Bytes::new(bytes));
-        if searcher.fonts.is_empty() {
-            return Err(SourceMappingError::new(
-                "font contains no supported font faces",
-            ));
-        }
-        self.font_faces.extend(searcher.fonts);
-        let mut fonts = MemoryFontSearcher::new();
-        fonts.extend(self.font_faces.clone());
-        self.fonts = Arc::new(fonts.build());
+        self.font_assets.import(bytes)?;
+        self.fonts = self.font_assets.resolver();
         Ok(())
+    }
+
+    pub fn register_font_catalog(
+        &mut self,
+        catalog: Vec<FontAssetMetadata>,
+    ) -> Result<(), SourceMappingError> {
+        self.font_assets.register(catalog)?;
+        self.fonts = self.font_assets.resolver();
+        Ok(())
+    }
+
+    pub fn install_font(&mut self, id: &str, bytes: Vec<u8>) -> Result<(), SourceMappingError> {
+        self.font_assets.install(id, bytes)?;
+        self.fonts = self.font_assets.resolver();
+        Ok(())
+    }
+
+    pub fn take_missing_fonts(&self) -> Vec<String> {
+        self.font_assets.take_missing()
     }
 
     pub fn take_missing_packages(&self) -> Vec<PackageSpec> {

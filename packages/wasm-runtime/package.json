@@ -5,12 +5,19 @@
   "type": "module",
   "exports": {
     "./compiler": "./generated/tylina_tinymist.js",
-    "./compiler.wasm": "./generated/tylina_tinymist_bg.wasm"
+    "./compiler.wasm": "./generated/tylina_tinymist_bg.wasm",
+    ".": "./src/index.ts"
   },
   "scripts": {
-    "build": "node ../../scripts/prepare-web-runtime.mjs"
+    "build": "node ../../scripts/prepare-web-runtime.mjs",
+    "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
-    "@playwright/test": "1.63.0"
+    "@playwright/test": "1.63.0",
+    "typescript": "^6.0.3",
+    "vite": "^7.3.6"
+  },
+  "dependencies": {
+    "@tylina/document-intelligence": "workspace:*"
   }
 }

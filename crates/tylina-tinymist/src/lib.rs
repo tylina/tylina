@@ -4,6 +4,7 @@ use std::{
 };
 
 mod compiler_environment;
+mod compiler_fonts;
 mod compiler_runtime;
 mod content_import;
 mod document;
@@ -23,6 +24,7 @@ mod markdown_math;
 mod math;
 mod memory_package_registry;
 mod mermaid;
+mod package_archive;
 mod package_registry;
 mod package_tools;
 mod png;
@@ -49,6 +51,7 @@ mod workspace_input;
 mod world;
 
 pub use compiler_environment::CompilerEnvironment;
+pub use compiler_fonts::{FontAssetMetadata, inspect_font};
 pub use compiler_runtime::CompilerRuntime;
 
 pub use content_import::{

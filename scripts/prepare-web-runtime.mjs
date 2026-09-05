@@ -1,8 +1,9 @@
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { tinymistSource } from './tinymist-source.mjs'
+import { prepareWebFonts, digest } from './prepare-web-fonts.mjs'
 
 const repoRoot = dirname(dirname(fileURLToPath(import.meta.url)))
 const { identity } = tinymistSource(repoRoot)
@@ -27,7 +28,32 @@ for (const file of fonts) copyFileSync(join(fontRoot, file), join(outDir, 'fonts
 for (const file of ['LICENSE', 'NOTICE']) {
   copyFileSync(join(dirname(assets.manifest_path), file), join(outDir, `typst-assets-${file}`))
 }
+const additionalFonts = await prepareWebFonts(repoRoot, outDir)
+fonts.push(...additionalFonts.filter((file) => file.endsWith('.otf')))
+const licenses = ['typst-assets-LICENSE', 'typst-assets-NOTICE',
+  ...additionalFonts.filter((file) => !file.endsWith('.otf')).map((file) => `fonts/${file}`)]
+const wasm = readFileSync(join(outDir, 'tylina_tinymist_bg.wasm'))
+const { default: init, inspect_font } = await import(pathToFileURL(join(outDir, 'tylina_tinymist.js')).href)
+await init({ module_or_path: wasm })
+const fontAssets = fonts.map((file) => {
+  const bytes = readFileSync(join(outDir, 'fonts', file))
+  const sha256 = digest(bytes)
+  return { id: sha256, file: `fonts/${file}`, sha256, bytes: bytes.length, faces: inspect_font(bytes) }
+})
 writeFileSync(join(outDir, 'runtime.json'), JSON.stringify({
-  tinymist: identity, typst: assets.version, fonts,
-  wasmBytes: readFileSync(join(outDir, 'tylina_tinymist_bg.wasm')).byteLength
+  schemaVersion: 1, tinymist: identity, typst: assets.version, fonts, fontAssets, licenses,
+  wasmBytes: wasm.byteLength, wasmSha256: digest(wasm)
 }, null, 2) + '\n')
+// Static URL expressions let Vite emit content-addressed assets for any base path.
+const assetUrl = (file) => `new URL(${JSON.stringify(`./${file}`)}, import.meta.url).href`
+writeFileSync(join(outDir, 'asset-urls.js'), [
+  `export const wasmUrl = ${assetUrl('tylina_tinymist_bg.wasm')};`,
+  `export const manifestUrl = ${assetUrl('runtime.json')};`,
+  `export const licenseUrls = [${licenses.map(assetUrl).join(',\n')}];`,
+  `export const fontUrls = {${fontAssets.map((font) => `${JSON.stringify(font.id)}: ${assetUrl(font.file)}`).join(',\n')}};`
+].join('\n') + '\n')
+writeFileSync(join(outDir, 'asset-urls.d.ts'), [
+  'export const wasmUrl: string;', 'export const manifestUrl: string;',
+  'export const licenseUrls: string[];',
+  'export const fontUrls: Record<string, string>;'
+].join('\n') + '\n')

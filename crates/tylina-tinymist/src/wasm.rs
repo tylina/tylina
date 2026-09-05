@@ -29,10 +29,38 @@ impl WasmCompiler {
         Ok(())
     }
 
+    pub fn register_font_catalog(&mut self, catalog: JsValue) -> Result<(), JsValue> {
+        self.environment
+            .register_font_catalog(serde_wasm_bindgen::from_value(catalog)?)
+            .map_err(|err| JsValue::from_str(&err.to_string()))?;
+        self.runtime.set_environment(self.environment.clone());
+        Ok(())
+    }
+
+    pub fn install_font(&mut self, id: &str, bytes: Vec<u8>) -> Result<(), JsValue> {
+        self.environment
+            .install_font(id, bytes)
+            .map_err(|err| JsValue::from_str(&err.to_string()))?;
+        self.runtime.set_environment(self.environment.clone());
+        Ok(())
+    }
+
+    pub fn take_missing_fonts(&self) -> Result<JsValue, JsValue> {
+        serde_wasm_bindgen::to_value(&self.environment.take_missing_fonts()).map_err(Into::into)
+    }
+
     pub fn install_package(&mut self, spec: &str, files: JsValue) -> Result<(), JsValue> {
         let files = serde_wasm_bindgen::from_value::<Vec<(String, Vec<u8>)>>(files)?;
         self.environment
             .install_package(spec, files)
+            .map_err(|err| JsValue::from_str(&err.to_string()))?;
+        self.runtime.set_environment(self.environment.clone());
+        Ok(())
+    }
+
+    pub fn install_package_archive(&mut self, spec: &str, bytes: Vec<u8>) -> Result<(), JsValue> {
+        self.environment
+            .install_package_archive(spec, bytes)
             .map_err(|err| JsValue::from_str(&err.to_string()))?;
         self.runtime.set_environment(self.environment.clone());
         Ok(())
@@ -58,4 +86,12 @@ impl WasmCompiler {
     pub fn request(&mut self, json: &str) -> String {
         self.runtime.serve(json).to_string()
     }
+}
+
+#[wasm_bindgen]
+pub fn inspect_font(bytes: Vec<u8>) -> Result<JsValue, JsValue> {
+    let metadata = crate::inspect_font(bytes).map_err(|err| JsValue::from_str(&err.to_string()))?;
+    metadata
+        .serialize(&serde_wasm_bindgen::Serializer::new().serialize_maps_as_objects(true))
+        .map_err(Into::into)
 }

@@ -496,6 +496,12 @@ WASM 不读取宿主磁盘或系统字体；包依赖由真实 Typst registry qu
 包括计算得到的包名与传递依赖。完整包文件验证通过后才发布 registry entry，
 不能扫描 source 文本猜 import，也不能把下载中的部分包交给编译器。
 字体资源与 WASM 分离，由宿主控制加载；替换环境后重新创建 compile session 和增量 renderer。
+Web FontBook 先注册由真实字体生成的 family、variant 与 Unicode coverage metadata。
+Typst 选择尚未下载的 font slot 时登记该 asset，Worker 验证并加载 bytes 后重试查询；
+有待加载字体的临时编译结果不交给 renderer。字体替换必须验证 bytes 与 metadata 一致。
+工作区中的字体 resources 变化会重建该 Worker 的字体环境，删除的字体不能残留在下一次编译中。
+字体、编译器与 registry archive 使用独立的、有容量上限的派生缓存；
+缓存不可用时继续正常下载，下载失败后保留待解析依赖，允许后续请求重试。
 Typst source/resources 仍是唯一 canonical state，Worker 消息不拥有或提交用户编辑。
 
 ### Rust sidecar

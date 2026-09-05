@@ -84,3 +84,34 @@ test('WASM discovers a computed package import and compiles after the host suppl
   assert.equal(query(compiler, source, { kind: 'validateWorkspace' }).workspaceValidation.valid, true)
   assert.deepEqual(compiler.take_missing_packages(), [])
 })
+
+test('WASM requests only needed catalog fonts for generated Chinese, bold, and math content', async (t) => {
+  const compiler = new WasmCompiler()
+  t.after(() => compiler.free())
+  const manifest = JSON.parse(await readFile(new URL('../generated/runtime.json', import.meta.url), 'utf8'))
+  compiler.register_font_catalog(manifest.fontAssets.map(({ id, faces }) => ({ id, faces })))
+  const source = '#let body = [中文验证，*粗体文字*，$x^2 + y^2 = z^2$]\n#body'
+  const loaded = new Set()
+  let pages
+  for (let attempt = 0; attempt < 32; attempt++) {
+    let failure
+    try { pages = query(compiler, source, { kind: 'compileToSvgPages' }).pages }
+    catch (error) { failure = error }
+    const missing = compiler.take_missing_fonts()
+    if (!missing.length) {
+      if (failure) throw failure
+      break
+    }
+    for (const id of missing) {
+      assert.ok(!loaded.has(id), 'loaded font was requested again')
+      const asset = manifest.fontAssets.find((asset) => asset.id === id)
+      assert.ok(asset)
+      compiler.install_font(id, await readFile(new URL(`../generated/${asset.file}`, import.meta.url)))
+      loaded.add(id)
+    }
+  }
+  assert.equal(pages.length, 1)
+  assert.match(pages[0].svg, /<path/u)
+  assert.ok(loaded.size < manifest.fontAssets.length)
+  assert.ok(manifest.fontAssets.some((asset) => loaded.has(asset.id) && asset.file.includes('CJK')))
+})
