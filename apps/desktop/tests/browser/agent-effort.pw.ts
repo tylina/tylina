@@ -11,10 +11,11 @@ test('DeepSeek effort controls reach every model request and survive conversatio
     // The provider response is controlled; the application, SDK loop, storage and Typst compiler are real.
     await page.route('https://api.deepseek.com/**', async (route) => {
       const url = new URL(route.request().url())
-      await route.fulfill({ response: await route.fetch({ url: new URL(`effort${url.pathname}`, api.baseUrl).href }) })
+      const response = await route.fetch({ url: new URL(`effort${url.pathname}`, api.baseUrl).href })
+      await route.fulfill({ response, headers: { ...response.headers(), 'access-control-allow-origin': new URL(page.url()).origin } })
     })
     await page.addInitScript(() => localStorage.setItem('tylina.locale', 'en'))
-    await page.goto('/')
+    await page.goto(process.env.TYLINA_AGENT_TEST_URL ?? '/')
     await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
     const settings = await configureAgent(page, 'https://api.deepseek.com', { model: 'deepseek-v4-flash' })
     await settings.locator('.appSettingsClose').click()
