@@ -3,10 +3,16 @@ import { createServer } from 'node:http'
 import { savedMain, downloadMain, webMenuAction } from './helpers'
 import { exerciseDocumentNavigation } from './fixtures/document-navigation'
 import { verifyEmbeddedLineEndings } from './fixtures/embedded-line-endings'
+import { verifyImportedSource } from './fixtures/source-admission'
 
 const appUrl = process.env.TYLINA_DEPLOYMENT_URL ?? 'https://tylina.github.io/app/'
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('tylina.locale', 'en'))
+})
+
+test('the deployed app imports mixed line endings without changing bytes and retains editing after reload', async ({ page }) => {
+  await page.goto(appUrl)
+  await verifyImportedSource(page)
 })
 
 test('the deployed workspace sidebar groups the current draft and keeps its source and membership after reload', async ({ page }) => {

@@ -1,4 +1,5 @@
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
+import { createMonacoHistoryRanges, type MonacoHistoryTextChange } from './monaco-history-ranges'
 
 // Monaco does not publish declarations for these modules. They are intentionally
 // confined to this pinned-version adapter and covered by renderer contract tests.
@@ -18,6 +19,30 @@ import { TextChange as MonacoTextChange } from 'monaco-editor/esm/vs/editor/comm
 export function createMonacoWholeTextChange(before: string, after: string): unknown {
   return new MonacoTextChange(0, before, 0, after)
 }
+
+/** Opt in to the pinned text-buffer patch before initial source admission. */
+export function preserveMonacoSourceLineEndings(model: monaco.editor.ITextModel): void {
+  const target = model as monaco.editor.ITextModel & {
+    _buffer: { preserveLineEndings?: () => void }
+    _applyUndo: HistoryApplication
+    _applyRedo: HistoryApplication
+    _applyUndoRedoEdits(edits: monaco.editor.IIdentifiedSingleEditOperation[], eol: monaco.editor.EndOfLineSequence,
+      undoing: boolean, redoing: boolean, version: number, selections: monaco.Selection[] | null): void
+  }
+  if (typeof target._buffer.preserveLineEndings !== 'function') {
+    throw new Error('Pinned Monaco text buffer does not support lossless source admission')
+  }
+  target._buffer.preserveLineEndings()
+  target._applyUndo = (changes, eol, version, selections) => {
+    target._applyUndoRedoEdits(createMonacoHistoryRanges(model, changes, true), eol, true, false, version, selections)
+  }
+  target._applyRedo = (changes, eol, version, selections) => {
+    target._applyUndoRedoEdits(createMonacoHistoryRanges(model, changes, false), eol, false, true, version, selections)
+  }
+}
+
+type HistoryApplication = (changes: MonacoHistoryTextChange[], eol: monaco.editor.EndOfLineSequence,
+  version: number, selections: monaco.Selection[] | null) => void
 
 /** Pinned 0.55.1 merges text + EOL undo events into overlapping edits. Separate EOL before the history text event. */
 export function applyMonacoHistorySnapshot(model: monaco.editor.ITextModel, snapshot: {

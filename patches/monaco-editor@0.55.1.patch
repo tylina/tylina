@@ -1,3 +1,193 @@
+diff --git a/esm/vs/editor/common/model/pieceTreeTextBuffer/pieceTreeBase.js b/esm/vs/editor/common/model/pieceTreeTextBuffer/pieceTreeBase.js
+--- a/esm/vs/editor/common/model/pieceTreeTextBuffer/pieceTreeBase.js
++++ b/esm/vs/editor/common/model/pieceTreeTextBuffer/pieceTreeBase.js
+@@ -496,7 +496,11 @@
+             const startOffset = this.getOffsetAt(lineNumber, 1);
+             return this.getLength() - startOffset;
+         }
+-        return this.getOffsetAt(lineNumber + 1, 1) - this.getOffsetAt(lineNumber, 1) - this._EOLLength;
++        const rawLength = this.getOffsetAt(lineNumber + 1, 1) - this.getOffsetAt(lineNumber, 1);
++        const eolLength = this._EOLNormalized ? this._EOLLength
++            : (rawLength >= 2 && this.getLineCharCode(lineNumber, rawLength - 2) === 13
++                && this.getLineCharCode(lineNumber, rawLength - 1) === 10 ? 2 : 1);
++        return rawLength - eolLength;
+     }
+     getNearestChunk(offset) {
+         const nodePos = this.nodeAt(offset);
+diff --git a/esm/vs/editor/common/model/pieceTreeTextBuffer/pieceTreeTextBuffer.js b/esm/vs/editor/common/model/pieceTreeTextBuffer/pieceTreeTextBuffer.js
+--- a/esm/vs/editor/common/model/pieceTreeTextBuffer/pieceTreeTextBuffer.js
++++ b/esm/vs/editor/common/model/pieceTreeTextBuffer/pieceTreeTextBuffer.js
+@@ -21,6 +21,11 @@
+         this._mightContainUnusualLineTerminators = containsUnusualLineTerminators;
+         this._pieceTree = new PieceTreeBase(chunks, eol, eolNormalized);
+     }
++    // Tylina canonical source models opt in before seeding their initial text.
++    // PieceTreeBase already supports mixed EOLs; keep reads and undo edits lossless too.
++    preserveLineEndings() {
++        this._preserveLineEndings = true;
++    }
+     mightContainRTL() {
+         return this._mightContainRTL;
+     }
+@@ -58,7 +63,7 @@
+         if (range.isEmpty()) {
+             return '';
+         }
+-        const lineEnding = this._getEndOfLine(eol);
++        const lineEnding = (this._preserveLineEndings && eol === 0 ? undefined : this._getEndOfLine(eol));
+         return this._pieceTree.getValueInRange(range, lineEnding);
+     }
+     getValueLengthInRange(range, eol = 0 /* EndOfLinePreference.TextDefined */) {
+@@ -67,6 +72,9 @@
+         }
+         if (range.startLineNumber === range.endLineNumber) {
+             return (range.endColumn - range.startColumn);
++        }
++        if (this._preserveLineEndings && eol !== 0) {
++            return this.getValueInRange(range, eol).length;
+         }
+         const startOffset = this.getOffsetAt(range.startLineNumber, range.startColumn);
+         const endOffset = this.getOffsetAt(range.endLineNumber, range.endColumn);
+@@ -102,7 +110,15 @@
+                     }
+                 }
+             }
+-            result += this._getEndOfLine(eol).length * (toLineNumber - fromLineNumber);
++            if (this._preserveLineEndings && eol === 0) {
++                for (let lineNumber = fromLineNumber; lineNumber < toLineNumber; lineNumber++) {
++                    result += this.getOffsetAt(lineNumber + 1, 1)
++                        - this.getOffsetAt(lineNumber, this.getLineLength(lineNumber) + 1);
++                }
++            }
++            else {
++                result += this._getEndOfLine(eol).length * (toLineNumber - fromLineNumber);
++            }
+             return result;
+         }
+         return this.getValueLengthInRange(range, eol);
+@@ -188,16 +204,19 @@
+             let eolCount = 0;
+             let firstLineLength = 0;
+             let lastLineLength = 0;
++            let eolNormalized = true;
+             if (op.text) {
+                 let strEOL;
+                 [eolCount, firstLineLength, lastLineLength, strEOL] = countEOL(op.text);
+                 const bufferEOL = this.getEOL();
+                 const expectedStrEOL = (bufferEOL === '\r\n' ? 2 /* StringEOL.CRLF */ : 1 /* StringEOL.LF */);
+-                if (strEOL === 0 /* StringEOL.Unknown */ || strEOL === expectedStrEOL) {
++                eolNormalized = strEOL === 0 /* StringEOL.Unknown */ || strEOL === expectedStrEOL;
++                if (this._preserveLineEndings || eolNormalized) {
+                     validText = op.text;
+                 }
+                 else {
+                     validText = op.text.replace(/\r\n|\r|\n/g, bufferEOL);
++                    eolNormalized = true;
+                 }
+             }
+             operations[i] = {
+@@ -207,6 +226,7 @@
+                 rangeOffset: this.getOffsetAt(validatedRange.startLineNumber, validatedRange.startColumn),
+                 rangeLength: this.getValueLengthInRange(validatedRange),
+                 text: validText,
++                eolNormalized: eolNormalized,
+                 eolCount: eolCount,
+                 firstLineLength: firstLineLength,
+                 lastLineLength: lastLineLength,
+@@ -279,7 +299,20 @@
+         this._mightContainRTL = mightContainRTL;
+         this._mightContainUnusualLineTerminators = mightContainUnusualLineTerminators;
+         this._mightContainNonBasicASCII = mightContainNonBasicASCII;
+-        const contentChanges = this._doApplyEdits(operations);
++        const joinedEOLChange = this._preserveLineEndings ? this._getJoinedEOLChange(operations) : null;
++        let contentChanges = this._doApplyEdits(operations);
++        const decorationChanges = contentChanges;
++        if (joinedEOLChange) {
++            // Joining a preserved CR with LF changes a line outside the original edit range.
++            // Publish one exact enclosing change so model/view line events describe the real buffer.
++            const { range, rangeOffset, rangeLength, newLength } = joinedEOLChange;
++            contentChanges = [{ range, rangeOffset, rangeLength,
++                text: this.getValueInRange(this.getRangeAt(rangeOffset, newLength)),
++                forceMoveMarkers: operations.some(op => op.forceMoveMarkers) }];
++            for (const reverse of reverseOperations ?? []) {
++                reverse.range = this.getRangeAt(reverse.textChange.newPosition, reverse.textChange.newText.length);
++            }
++        }
+         let trimAutoWhitespaceLineNumbers = null;
+         if (recordTrimAutoWhitespace && newTrimAutoWhitespaceCandidates.length > 0) {
+             // sort line numbers auto whitespace removal candidates for next edit descending
+@@ -300,7 +333,29 @@
+             }
+         }
+         this._onDidChangeContent.fire();
+-        return new ApplyEditsResult(reverseOperations, contentChanges, trimAutoWhitespaceLineNumbers);
++        const result = new ApplyEditsResult(reverseOperations, contentChanges, trimAutoWhitespaceLineNumbers);
++        if (joinedEOLChange) result.decorationChanges = decorationChanges;
++        return result;
++    }
++    _getJoinedEOLChange(operations) {
++        if (this._pieceTree._EOLNormalized && operations.every(op => op.eolNormalized)) return null;
++        const charAt = offset => offset < 0 || offset >= this.getLength() ? ''
++            : this._pieceTree.getNearestChunk(offset).charAt(0);
++        const joins = operations.some((op, index) => {
++            const before = charAt(op.rangeOffset - 1);
++            const after = charAt(op.rangeOffset + op.rangeLength);
++            return (before === '\r' && (op.text.startsWith('\n') || (!op.text && after === '\n')))
++                || (op.text.endsWith('\r') && after === '\n')
++                || (index > 0 && operations[index - 1].rangeOffset + operations[index - 1].rangeLength === op.rangeOffset);
++        });
++        if (!joins) return null;
++        const first = operations[0];
++        const last = operations[operations.length - 1];
++        const rangeOffset = first.rangeOffset - (charAt(first.rangeOffset - 1) === '\r' ? 1 : 0);
++        const lastEnd = last.rangeOffset + last.rangeLength;
++        const rangeLength = lastEnd + (charAt(lastEnd) === '\n' ? 1 : 0) - rangeOffset;
++        const newLength = rangeLength + operations.reduce((delta, op) => delta + op.text.length - op.rangeLength, 0);
++        return { range: this.getRangeAt(rangeOffset, rangeLength), rangeOffset, rangeLength, newLength };
+     }
+     /**
+      * Transform operations such that they represent the same logic edit,
+@@ -340,7 +395,7 @@
+             lastEndColumn = range.endColumn;
+         }
+         const text = result.join('');
+-        const [eolCount, firstLineLength, lastLineLength] = countEOL(text);
++        const [eolCount, firstLineLength, lastLineLength, strEOL] = countEOL(text);
+         return {
+             sortIndex: 0,
+             identifier: operations[0].identifier,
+@@ -348,6 +403,7 @@
+             rangeOffset: this.getOffsetAt(entireEditRange.startLineNumber, entireEditRange.startColumn),
+             rangeLength: this.getValueLengthInRange(entireEditRange, 0 /* EndOfLinePreference.TextDefined */),
+             text: text,
++            eolNormalized: strEOL === 0 || strEOL === (this.getEOL() === '\r\n' ? 2 : 1),
+             eolCount: eolCount,
+             firstLineLength: firstLineLength,
+             lastLineLength: lastLineLength,
+@@ -372,7 +428,7 @@
+             if (op.text) {
+                 // replacement
+                 this._pieceTree.delete(op.rangeOffset, op.rangeLength);
+-                this._pieceTree.insert(op.rangeOffset, op.text, true);
++                this._pieceTree.insert(op.rangeOffset, op.text, op.eolNormalized);
+             }
+             else {
+                 // deletion
+diff --git a/esm/vs/editor/common/model/textModel.js b/esm/vs/editor/common/model/textModel.js
+--- a/esm/vs/editor/common/model/textModel.js
++++ b/esm/vs/editor/common/model/textModel.js
+@@ -1078,8 +1078,9 @@
+             // because we want to read decorations in the second pass
+             // where we will emit content change events
+             // and we want to read the final decorations
+-            for (let i = 0, len = contentChanges.length; i < len; i++) {
+-                const change = contentChanges[i];
++            const decorationChanges = result.decorationChanges ?? contentChanges;
++            for (let i = 0, len = decorationChanges.length; i < len; i++) {
++                const change = decorationChanges[i];
+                 this._decorationsTree.acceptReplace(change.rangeOffset, change.rangeLength, change.text.length, change.forceMoveMarkers);
+             }
+             const rawContentChanges = [];
 diff --git a/esm/vs/editor/contrib/wordHighlighter/browser/wordHighlighter.js b/esm/vs/editor/contrib/wordHighlighter/browser/wordHighlighter.js
 index 9687c56e44f9dac9525009b8639f45d02fdb2e93..eb61edd9b7b015696a4bb0f7a4590a6bc187b36f 100644
 --- a/esm/vs/editor/contrib/wordHighlighter/browser/wordHighlighter.js

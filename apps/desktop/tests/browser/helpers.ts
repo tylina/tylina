@@ -33,7 +33,7 @@ export async function downloadMain(page: Page): Promise<string> {
   const files = unzipSync(bytes)
   const source = Object.entries(files).find(([path]) => path.endsWith('.typ'))
   expect(source).toBeDefined()
-  return new TextDecoder().decode(source![1])
+  return new TextDecoder('utf-8', { ignoreBOM: true }).decode(source![1])
 }
 
 export async function webMenuAction(page: Page, menu: string, item: string) {

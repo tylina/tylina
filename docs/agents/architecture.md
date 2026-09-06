@@ -1601,6 +1601,12 @@ Document file navigation policy 与 main/active file 一起写入 Tylina 的 ses
 UTF-8 解码保留 BOM 与原有换行；导入不能因文本分类而改写文件 bytes。
 Monaco 的初始内容通过 text buffer 写入，BOM 保持为 canonical UTF-16 字符，
 不进入独立 model metadata；源码、selection offset 与后续 edit 使用同一位置空间。
+Canonical model 显式启用固定版本 Monaco 的无损 text buffer；
+首次打开和按需 materialize 保留混合 LF、CRLF 与 CR，不推进 revision 或创建 History action。
+默认输入 EOL 与文件已有的逐行换行分开；范围读取、快照、行长和原生 Undo 使用实际 UTF-16 内容。
+编辑使相邻 CR 与 LF 合并时，行事件描述完整换行边界，decorations 仍按原始局部 edits 移动。
+Undo/Redo 的 UTF-16 offsets 若落在合并后的 CRLF 内，
+固定版本 adapter 扩展到合法 model range 并保留两侧字符；不能截断换行或丢失源码。
 外部整文件替换同时接收文件的 LF 或 CRLF 格式。
 整文件文本更新使用共用规则：输入含 CRLF 则统一成 CRLF，否则统一成 LF，
 保留 BOM 与其它字符。归一化后内容相同的外部刷新不创建额外 History action。

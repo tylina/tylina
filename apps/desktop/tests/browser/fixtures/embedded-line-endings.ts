@@ -6,7 +6,7 @@ export async function verifyEmbeddedLineEndings(page: Page, editor: FrameLocator
   const mixed = '\ufeff= Production Agent edit\r\n\nMixed endings.\r中文.\n'
   const canonical = '\ufeff= Production Agent edit\r\n\r\nMixed endings.\r\n中文.\r\n'
   const receipt = await page.evaluate(async ({ contents, binding }) => {
-    const embedding = (window as unknown as Record<string, import('@tylina/embed').TylinaEditor>)[binding]
+    const embedding = (window as unknown as Record<string, import('../../../../../packages/embed/src/index').TylinaEditor>)[binding]
     const read = await embedding.callTool('tylina_read_file', { file: 'main.typ' })
     const sha256 = (read.structuredContent as { sha256: string }).sha256
     return embedding.callTool('tylina_write_file', { file: 'main.typ', contents, expectedSha256: sha256 })
