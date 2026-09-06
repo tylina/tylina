@@ -1,0 +1,86 @@
+import { lstat, realpath } from 'node:fs/promises'
+import { isAbsolute } from 'node:path'
+import type { EmbeddedWorkspace } from '@tylina/editor-host/embedded-workspace'
+import { commitProjectSnapshot, WorkspaceVersionConflict } from './commit'
+import { readProjectSnapshot, snapshotFromWorkspace, workspaceFromSnapshot, type DiskSnapshot } from './snapshot'
+
+export interface NodeWorkspaceSnapshot { revision: string; workspace: EmbeddedWorkspace }
+export interface NodeWorkspaceStore {
+  readonly rootPath: string
+  read(selection?: Pick<EmbeddedWorkspace, 'mainFile' | 'activeFile'>): Promise<NodeWorkspaceSnapshot>
+  readIfChanged(etag: string | undefined, selection?: Pick<EmbeddedWorkspace, 'mainFile' | 'activeFile'>): Promise<NodeWorkspaceSnapshot | null>
+  save(workspace: EmbeddedWorkspace, expectedRevision: string, signal?: AbortSignal): Promise<{ revision: string }>
+  dispose(): Promise<void>
+}
+
+async function createStore(rootPath: string): Promise<NodeWorkspaceStore> {
+  const identity = await lstat(rootPath, { bigint: true })
+  let cached: DiskSnapshot | undefined
+  let closed = false
+  let tail = Promise.resolve()
+  const serialize = <T>(work: () => Promise<T>) => {
+    const run = tail.then(() => { if (closed) throw new Error('The document project is closed'); return work() })
+    tail = run.then(() => undefined, () => undefined)
+    return run
+  }
+  const read = async () => {
+    const current = await lstat(rootPath, { bigint: true })
+    if (!current.isDirectory() || current.dev !== identity.dev || current.ino !== identity.ino) throw new Error('The document project directory changed')
+    cached = await readProjectSnapshot(rootPath, cached); return cached
+  }
+  return {
+    rootPath,
+    read(selection) { return serialize(async () => {
+      const snapshot = await read()
+      return { revision: snapshot.revision, workspace: workspaceFromSnapshot(rootPath, snapshot, selection) }
+    }) },
+    readIfChanged(etag, selection) { return serialize(async () => {
+      const snapshot = await read()
+      return etag === `"${snapshot.revision}"` ? null :
+        { revision: snapshot.revision, workspace: workspaceFromSnapshot(rootPath, snapshot, selection) }
+    }) },
+    save(workspace, expectedRevision, signal) {
+      const desired = snapshotFromWorkspace(workspace)
+      return serialize(async () => {
+        signal?.throwIfAborted()
+        const current = await read()
+        // A lost acknowledgement may be retried only when every intended byte is already on disk.
+        if (current.revision === desired.revision) return { revision: current.revision }
+        if (current.revision !== expectedRevision) throw new WorkspaceVersionConflict()
+        try { await commitProjectSnapshot(rootPath, current, desired, signal) }
+        finally { cached = undefined }
+        const after = await read()
+        if (after.revision !== desired.revision) throw new WorkspaceVersionConflict()
+        return { revision: after.revision }
+      })
+    },
+    async dispose() { closed = true; await tail; cached = undefined }
+  }
+}
+
+/** One owner per canonical host directory; sessions sharing a directory share its write queue. */
+export function createNodeWorkspacePool() {
+  const roots = new Map<string, Promise<NodeWorkspaceStore>>()
+  let closed = false
+  return {
+    async get(path: string): Promise<NodeWorkspaceStore> {
+      if (closed || !isAbsolute(path)) throw new Error('An open native document project requires an absolute host directory')
+      const root = await realpath(path)
+      if (closed) throw new Error('The document project owner is closed')
+      let store = roots.get(root)
+      if (!store) {
+        if (roots.size >= 32) throw new Error('Too many document projects are open in this Harness instance')
+        store = createStore(root)
+        roots.set(root, store)
+      }
+      return store
+    },
+    async dispose() {
+      closed = true
+      await Promise.allSettled([...roots.values()].map(async (store) => (await store).dispose()))
+      roots.clear()
+    }
+  }
+}
+
+export { requireWorkspaceRelativePath, nativeWorkspacePath, checkWorkspacePath } from './paths'

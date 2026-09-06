@@ -219,6 +219,15 @@ Browser 拉取先要求暂存区和工作区相对 HEAD 没有改动，忽略文
 Electron 的 main adapter 只负责 binary discovery、窗口转发与 IPC。
 销毁实例后，迟到请求必须失败，不能重新创建进程；切换 workspace 的初始化仍使用独立会话。
 
+共享 Node 文件存储接收宿主已授权的真实目录与完整的相对路径快照。
+同一 canonical root 共用串行队列，目录身份与内容版本必须匹配；
+读取保持 BOM、换行、资源 bytes 与文件权限，不跟随项目内 symlink，也不纳入版本库和依赖 metadata。
+写入先检查全部变更，再逐文件原子发布；多文件保存不宣称文件系统级事务。
+失败时仅回滚仍属于本次写入的文件，外部并发修改必须保留并报告无法确认的结果。
+相同完整快照可确认丢失的保存回执，其余过期版本不得覆盖磁盘。
+可执行文件发现、uv 管理与 Skill 文件读取也通过共享 Node 模块提供；
+Electron 只注入其网络和路径适配，宿主销毁必须等待自己启动的安装进程收口。
+
 ### DeepSeek Harness
 
 `integrations/deepseek-harness` 以两个独立 profile bundle 分发相同 Web 应用。
@@ -228,7 +237,20 @@ WASM bundle 使用浏览器 Worker；native bundle 携带当前平台的 Tinymis
 普通 URL 参数不能选择原生进程、命令、cwd 或编译的磁盘权限。
 
 插件通过 Harness sidebar slot 注册独立文档窗口，隐藏窗口保留编辑会话。
-浏览器仍拥有 canonical workspace 与持久化；原生编译不改变 Draft 的保存位置。
+用户明确选择 Harness 会话及其工作目录内的项目，再选择 main 文件；
+切换聊天不会自动重定向已打开文档，切换项目先保存，失败时保留当前编辑器。
+项目名称来自宿主 metadata，文件列表与主文件切换不得显示内部虚拟目录 identity。
+两种 bundle 均以浏览器当前 source/resources 为编辑状态，通过版本化保存回调写入实际项目。
+Node 仅接受 Agent 文件系统 provider 明确映射到宿主的目录，不从 provider key 猜测路径。
+外部修改进入相同的 SDK refresh、冲突与原子 History；原生编译仍只接收 memory snapshot。
+独立 `/tylina/` 页面继续使用浏览器 Draft，保存位置由打开入口明确决定。
+
+插件通过 Agent 子 context 声明所需服务并注册共享文档、文件与 Skill 工具。
+一个会话只能由一个活动编辑器连接拥有工具，执行时再次核对 Agent identity。
+读取包括未保存编辑，工具修改进入 canonical source 与 Undo；图片经过 Harness AttachmentStore。
+脚本运行环境使用 Harness 项目和完整 Skill 目录，优先系统 uv，缺失时按需准备受管理的 uv。
+共享创作说明进入 Agent 待处理上下文，打开文档本身不启动模型推理。
+断开时拒绝结果不明的调用，不自动重放；隐藏文档保留工具，卸载等待注册与会话销毁。
 应用资源与 socket 使用 Harness Connection 的认证和 Host/Origin 检查。
 同源编译资源请求携带宿主会话，跨源 package registry 请求不携带登录凭据。
 分发包包含构建后的应用与运行时，不依赖 `local/` checkout、安装脚本或运行时下载 binary。

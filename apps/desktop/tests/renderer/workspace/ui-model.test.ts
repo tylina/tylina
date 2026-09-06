@@ -318,6 +318,17 @@ describe('workspace UI model', () => {
     ])
   })
 
+  test('uses the host workspace name while browsing and after selecting a main file', () => {
+    const rootPath = '/workspaces/opaque-identity'
+    const mainFilePath = `${rootPath}/main.typ`
+    const workspace = createWorkspaceState({ rootPath, mainFilePath, files: { [mainFilePath]: '= Notes' } })
+    const recentEntries = [{ kind: 'workspace' as const, rootPath, mainFilePath: null, label: '研究项目', updatedAt: 1 }]
+    expect(createWorkspaceSidebarModel({ workspaces: [workspace], recentEntries }).workspaces[0]?.label).toBe('研究项目')
+    expect(createWorkspaceSidebarModel({ workspaces: [], recentEntries, browsingWorkspace: {
+      rootPath, mainFilePath: null, activeSourceFilePath: null, files: {}, resources: {}
+    } }).workspaces[0]?.label).toBe('研究项目')
+  })
+
   test('treats an empty persisted recent list as intentionally empty', () => {
     const workspace = createWorkspaceState({
       rootPath: '/Users/example/workspace/paper',

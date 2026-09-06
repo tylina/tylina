@@ -6,7 +6,12 @@
   "exports": {
     "./language-service": "./src/language-service.ts",
     "./lsp-transport": "./src/lsp-transport.ts",
-    "./embedding": "./src/embedding.ts"
+    "./embedding": "./src/embedding.ts",
+    "./atomic-file": "./src/atomic-file.ts",
+    "./workspace": "./src/workspace/index.ts",
+    "./executables": "./src/executables.ts",
+    "./tool-runtime": "./src/tool-runtime.ts",
+    "./uv-installer": "./src/uv-installer.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

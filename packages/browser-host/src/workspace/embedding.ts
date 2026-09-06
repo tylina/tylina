@@ -35,7 +35,7 @@ export function readEmbeddedWorkspace(input: EmbeddedWorkspace, rootPath = `/wor
   workspace.filePaths = [...Object.keys(workspace.files), ...Object.keys(workspace.resources)].sort()
   const entry = { kind: 'workspace' as const, rootPath, mainFilePath: workspace.mainFilePath, label: input.name, updatedAt: Date.now() }
   return { workspace, session: {
-    version: 2, updatedAt: Date.now(), sidebarCollapsed: true, mode: 'document', recentEntries: [entry],
+    version: 2, updatedAt: Date.now(), sidebarCollapsed: workspace.mainFilePath !== null, mode: 'document', recentEntries: [entry],
     currentWorkspace: { workspaceRootPath: rootPath, activeSourceFilePath: workspace.activeSourceFilePath, entry }
   } }
 }

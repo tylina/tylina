@@ -28,7 +28,7 @@ import { useEditorHost } from './editor-host'
 export function AppSurface(view: ReturnType<typeof useAppViewModel>): JSX.Element {
   const host = useEditorHost()
   const {
-    applicationUpdate, applyPersistedWorkspaceOpenResult, browsingWorkspaceRecord,
+    activeWorkspaceTitle, applicationUpdate, applyPersistedWorkspaceOpenResult, browsingWorkspaceRecord,
     clipboardController, colorThemePreference, contentImportApi,
     document, documentIntelligence, documentPane,
     documentSourceCommandsRef, editorSettings, editorSourceRuntimeRef,
@@ -140,7 +140,7 @@ export function AppSurface(view: ReturnType<typeof useAppViewModel>): JSX.Elemen
           renderDocumentChromeSurface(<WorkspaceSessionRestoringSurface />)
         ) : workspaceSessionSurfaceKind === 'workspace-empty' ? (
           renderDocumentChromeSurface(
-            <WorkspaceNoMainDocumentSurface workspace={browsingWorkspaceRecord} />
+            <WorkspaceNoMainDocumentSurface title={activeWorkspaceTitle} />
           )
         ) : shouldShowSplitSurface ? (
           <SplitSurface

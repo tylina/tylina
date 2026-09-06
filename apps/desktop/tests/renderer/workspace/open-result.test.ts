@@ -68,6 +68,10 @@ describe('workspace open result', () => {
       label: 'project',
       updatedAt: 7
     })
+
+    const named = createWorkspaceMainFileOpenResult({ workspace, filePath: result.workspace.mainFilePath!, now: 8,
+      recentEntries: [{ ...result.recentEntry, mainFilePath: null, label: '研究项目' }] })
+    expect(named.recentEntry).toMatchObject({ label: '研究项目', mainFilePath: result.workspace.mainFilePath, updatedAt: 8 })
   })
 
   test('identifies a browsing workspace only when no main file is pinned', () => {

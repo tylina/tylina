@@ -1,0 +1,72 @@
+import { chmod, mkdir, rmdir, unlink } from 'node:fs/promises'
+import { writeAtomicBufferFile, writeNewAtomicBufferFile } from '../atomic-file'
+import { checkWorkspacePath, isFileError, nativeWorkspacePath } from './paths'
+import { readProjectFile, type DiskSnapshot, type WorkspaceFile } from './snapshot'
+
+export class WorkspaceVersionConflict extends Error {
+  constructor() { super('The project changed on disk. Receive the external changes before saving again.'); this.name = 'WorkspaceVersionConflict' }
+}
+
+interface AppliedChange { path: string; before: WorkspaceFile | null; after: WorkspaceFile | null }
+const sameFile = (a: WorkspaceFile | null | undefined, b: WorkspaceFile | null | undefined) => a?.hash === b?.hash
+
+/** Per-file atomic publication, preceded by a complete conflict check. Failed batches attempt guarded rollback. */
+export async function commitProjectSnapshot(root: string, before: DiskSnapshot, desired: DiskSnapshot, signal?: AbortSignal): Promise<void> {
+  const changed = [...new Set([...before.files.keys(), ...desired.files.keys()])]
+    .filter((path) => !sameFile(before.files.get(path), desired.files.get(path))).sort()
+  const addedFolders = [...desired.folders].filter((path) => !before.folders.has(path)).sort((a, b) => a.length - b.length)
+  const removedFolders = [...before.folders].filter((path) => !desired.folders.has(path)).sort((a, b) => b.length - a.length)
+  for (const path of [...changed, ...addedFolders, ...removedFolders]) await checkWorkspacePath(root, path)
+  for (const path of changed) {
+    signal?.throwIfAborted()
+    if (!sameFile(await readProjectFile(root, path), before.files.get(path))) throw new WorkspaceVersionConflict()
+  }
+  const applied: AppliedChange[] = [], created: string[] = [], removed: string[] = []
+  try {
+    for (const path of addedFolders) {
+      signal?.throwIfAborted(); await checkWorkspacePath(root, path)
+      await mkdir(nativeWorkspacePath(root, path)); created.push(path)
+    }
+    for (const path of changed) {
+      signal?.throwIfAborted()
+      const previous = before.files.get(path) ?? null
+      const next = desired.files.get(path)
+      if (!sameFile(await readProjectFile(root, path), previous)) throw new WorkspaceVersionConflict()
+      const nativePath = nativeWorkspacePath(root, path)
+      if (!next) await unlink(nativePath)
+      else if (previous) await writeAtomicBufferFile(nativePath, next.bytes)
+      else if (await writeNewAtomicBufferFile(nativePath, next.bytes) !== 'written') throw new WorkspaceVersionConflict()
+      const actual = await readProjectFile(root, path)
+      if (!sameFile(actual, next)) throw new Error(`The project changed immediately after writing ${path}; inspect the disk before retrying`)
+      applied.push({ path, before: previous, after: actual })
+    }
+    for (const path of removedFolders) {
+      signal?.throwIfAborted(); await checkWorkspacePath(root, path)
+      await rmdir(nativeWorkspacePath(root, path)); removed.push(path)
+    }
+  } catch (error) {
+    const incomplete: string[] = []
+    for (const path of removed.reverse()) {
+      try { await checkWorkspacePath(root, path); await mkdir(nativeWorkspacePath(root, path)) }
+      catch { incomplete.push(path) }
+    }
+    for (const change of applied.reverse()) {
+      try {
+        const actual = await readProjectFile(root, change.path)
+        if (actual?.version !== change.after?.version) throw new Error('File changed after publication')
+        const nativePath = nativeWorkspacePath(root, change.path)
+        if (!change.before) await unlink(nativePath)
+        else if (!actual) {
+          if (await writeNewAtomicBufferFile(nativePath, change.before.bytes) !== 'written') throw new Error('File was recreated externally')
+          await chmod(nativePath, change.before.mode)
+        } else await writeAtomicBufferFile(nativePath, change.before.bytes)
+      } catch { incomplete.push(change.path) }
+    }
+    for (const path of created.reverse()) {
+      try { await checkWorkspacePath(root, path); await rmdir(nativeWorkspacePath(root, path)) }
+      catch (failure) { if (!isFileError(failure, 'ENOENT')) incomplete.push(path) }
+    }
+    if (incomplete.length) throw new Error(`The save did not complete and some files changed during recovery: ${incomplete.join(', ')}. Inspect the disk before retrying.`, { cause: error })
+    throw error
+  }
+}

@@ -1,4 +1,5 @@
 import type {
+  PersistedRecentEntry,
   PersistedWorkspaceOpenResult,
   PersistedWorkspaceRecord
 } from '@tylina/editor-host/workspace-persistence'
@@ -58,10 +59,12 @@ export function isBrowsingWorkspaceOpenResult(
 export function createWorkspaceMainFileOpenResult({
   workspace,
   filePath,
+  recentEntries = [],
   now
 }: {
   workspace: PersistedWorkspaceRecord
   filePath: string
+  recentEntries?: readonly PersistedRecentEntry[]
   now: number
 }): PersistedWorkspaceOpenResult {
   return {
@@ -73,8 +76,9 @@ export function createWorkspaceMainFileOpenResult({
     recentEntry: {
       kind: 'workspace',
       rootPath: workspace.rootPath,
-      mainFilePath: filePath,
       label: createPathBasename(workspace.rootPath),
+      ...recentEntries.find((entry) => entry.kind === 'workspace' && entry.rootPath === workspace.rootPath),
+      mainFilePath: filePath,
       updatedAt: now
     }
   }

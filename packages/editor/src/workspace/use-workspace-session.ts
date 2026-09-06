@@ -651,7 +651,7 @@ export function useWorkspaceSession({
       requestGenerationRef: workspaceSourceFileOpenGenerationRef,
       onBrowsingWorkspaceFileOpened: (workspace) => {
         applyPersistedWorkspaceOpenResult(
-          createWorkspaceMainFileOpenResult({ workspace, filePath, now: Date.now() })
+          createWorkspaceMainFileOpenResult({ workspace, filePath, now: Date.now(), recentEntries: workspaceRecentEntriesRef.current })
         )
       }
     })

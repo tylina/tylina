@@ -11,7 +11,14 @@ Both also register every bundled Typst domain in Harness's Skills catalog using 
 The complete Desktop Skills tree, including references, scripts and template resources, is copied at build time.
 Bodies are loaded on demand; the Tylina provider adds no project/user roots or filesystem watchers.
 The editor's source, resources, history, menus and persistence use the existing shared implementations.
-The dialog preserves its editing session when hidden. A separate browser tab is also available.
+The dialog preserves its editing session and Agent tools when hidden.
+
+Open Tylina, choose or create a Harness conversation, and open its working directory or a project within it.
+The file list opens first when no main file has been selected; double-click the document to use as main.
+Source edits save to the actual Harness project in both variants. External script and filesystem edits appear
+through the editor's normal conflict handling and Undo. The project remains bound to the selected conversation
+until explicitly switched. “Return to this conversation” keeps the document running while showing its chat.
+The separate “Browser drafts” entry opens the standalone editor with browser storage.
 
 ## Build and install
 
@@ -35,7 +42,7 @@ Remove the previous variant with `dsh plugin --profile web remove @tylina/dsh-wa
 The bundles use the same `tylina` configuration row and must not be stacked together.
 Custom profiles must contain `@deepseek-ai/dsh-base` and `@deepseek-ai/dsh-web-app` before the Tylina bundle.
 
-There are no install scripts, source-checkout requirements or runtime binary downloads.
+There are no install scripts, source-checkout requirements or compiler binary downloads.
 The native tarball preserves executable permissions through pnpm's `publishConfig.executableFiles`.
 The integration currently targets the released Harness `0.1.2-rc.1` plugin contracts.
 
@@ -43,15 +50,30 @@ The integration currently targets the released Harness `0.1.2-rc.1` plugin contr
 
 `plugin/src` owns the shared Cordis registration, sidebar action, static serving and socket adapter.
 Each distribution bundles that implementation under its own client factory identity.
-`packages/node-runtime` owns native LSP and compiler processes; `packages/embed` owns the browser socket carrier.
+`packages/node-runtime` owns native LSP, compiler processes, filesystem snapshots and conditional publication;
+`packages/embed` owns the browser socket carrier and versioned workspace callbacks.
 `packages/browser-host` converts that carrier into the same capabilities as local Workers.
 Electron retains its own binary discovery and IPC adapters.
 
-Both variants currently keep documents in browser storage, including normal file/folder import and ZIP recovery.
-Native mode changes where compilation runs; it does not silently write browser drafts into the Harness filesystem.
+Harness project access uses the selected Agent's filesystem provider and requires an explicit host-directory
+mapping. No provider target keys are parsed as native paths. Snapshots preserve text encodings and binary bytes;
+project-owned symlinks and special files are rejected. VCS metadata and dependency directories are excluded.
+The limits are 4096 files, 64 MiB per file and 128 MiB per workspace. Choose a smaller document subdirectory when needed.
+Saving checks the previous content revision, publishes each file atomically and attempts guarded rollback if a
+later write fails. This is not a filesystem-wide transaction. An uncertain or conflicting write remains an error
+until the current disk contents are inspected and reconciled; it is never silently replayed.
 The native compiler receives complete memory snapshots and cannot opt into disk-backed workspace compilation.
 Every editor connection owns independent preview, command and language-service sessions.
-Disconnection rejects pending work and destroys the native sessions. Reconnection starts a fresh editor session.
+Closing the editor destroys its native sessions. A tool socket disconnect rejects pending calls while preserving
+the document; “Reconnect Agent tools” explicitly restores tool registration without replaying previous calls.
+
+The bound Agent receives the shared 18-tool catalog, including current unsaved file reads, version-checked writes,
+Typst validation, semantic document queries, templates, Skills and actual rendered image attachments.
+The ordinary Harness Agent owns model configuration, keys and chat. Opening a document queues the shared authoring
+instructions but does not start inference. Tool registration is session scoped and exclusively owned by one editor.
+Both bundles expose the complete Desktop Skill scripts in the Harness filesystem. `tylina_tool_runtime` supplies
+the actual project and Skill roots and an isolated uv environment. It prefers installed system uv; when absent,
+an explicit tool request starts managed background installation using the shared Desktop installer.
 
 App routes and socket upgrades reuse Harness Connection authentication and Host/Origin checks.
 The plugin adds no credentials, unauthenticated process endpoint, arbitrary network proxy or application launcher.
@@ -66,9 +88,12 @@ pnpm test:dsh
 ```
 
 This installs the tarballs into isolated profiles, launches the real Harness, and opens Chromium.
-It verifies authentication, the sidebar action, actual compilation and formatting, CRLF preservation,
-Source input, Undo/Redo, saving, hide/reopen, refresh restoration and native process cleanup.
-It uses no model API key. Screenshots and isolated profile logs live under `.benchmarks`.
+It verifies authentication, actual project and Agent instances, compilation and formatting, CRLF preservation,
+Source input, disk saves, external edits and exact Undo/Redo, hidden-editor image attachments, real system uv,
+pending instructions, reload and native process cleanup. It uses a test-only authenticated probe to invoke the
+real Harness tool runtime; the probe is not distributed. No model API key or live inference is involved.
+Screenshots and isolated profile logs live under `.benchmarks`. Set `TYLINA_DSH_OFFLINE=1` only when all exact
+dependencies are already in the local pnpm store; ordinary acceptance allows dependency downloads.
 `node --test apps/desktop/tests/integrations/dsh-skills.mjs` also checks discovery, exact bodies and disposal
 against the real released Cordis and Skill registry.
 `node --test apps/desktop/tests/integrations/dsh-tools.mjs apps/desktop/tests/integrations/dsh-editor-connection.mjs`
@@ -76,5 +101,9 @@ checks the shared 18-tool catalog against the released Harness registry and the 
 connection over real sockets, including session isolation, cancellation and teardown. These boundary
 tests do not invoke a model or prove the installed Agent loop.
 
-The remaining integration work is tracked in `docs/plans/web-version.md`: Harness workspace/session binding,
-Agent tools and canonical edits, shared external-change handling, and the broader product acceptance matrix.
+`node --test apps/desktop/tests/integrations/node-workspace.mjs apps/desktop/tests/integrations/dsh-workspaces.mjs`
+checks actual filesystem snapshots and publication, lost acknowledgments, rollback, path boundaries, provider
+mapping and authenticated HTTP project access against the released Harness filesystem.
+
+The remaining integration work is tracked in `docs/plans/web-version.md`: full model turns and context lifecycle,
+host export delivery, additional project recovery cases and the broader product acceptance matrix.

@@ -163,7 +163,10 @@ export function createWorkspaceSidebarModel({
           })
         ]
       : [])
-  ]
+  ].map((workspace) => {
+    const entry = recentEntries?.find((entry) => entry.kind !== 'file' && entry.rootPath === workspace.rootPath)
+    return entry ? { ...workspace, label: createRecentEntryTitle(entry, locale) } : workspace
+  })
 
   return {
     isCollapsed,

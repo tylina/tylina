@@ -913,7 +913,7 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
     />
   )
   return {
-    applicationUpdate, applyPersistedWorkspaceOpenResult, browsingWorkspaceRecord,
+    activeWorkspaceTitle, applicationUpdate, applyPersistedWorkspaceOpenResult, browsingWorkspaceRecord,
     clipboardController, colorThemePreference, contentImportApi,
     document, documentIntelligence, documentPane,
     documentSourceCommandsRef, editorSettings, editorSourceRuntimeRef,

@@ -2,7 +2,7 @@ import type { TylinaEditor } from '@tylina/embed'
 
 /** Hiding the document retains this connection; only its owner may dispose or bind another session. */
 export function connectHarnessEditor(options: {
-  url: URL; sessionId: string; editor: Pick<TylinaEditor, 'callTool'>; onDisconnect(error: Error): void
+  url: URL; sessionId: string; project?: string; editor: Pick<TylinaEditor, 'callTool'>; onDisconnect(error: Error): void
 }) {
   const socket = new WebSocket(options.url)
   const pending = new Map<number, AbortController>()
@@ -23,7 +23,7 @@ export function connectHarnessEditor(options: {
     socket.close()
     if (report) options.onDisconnect(error)
   }
-  socket.onopen = () => send({ kind: 'bind', sessionId: options.sessionId })
+  socket.onopen = () => send({ kind: 'bind', sessionId: options.sessionId, project: options.project })
   socket.onclose = () => stop(new Error('The Harness editor connection closed. Reconnect before running document tools.'))
   socket.onerror = () => stop(new Error('Could not connect this editor to Harness'))
   socket.onmessage = ({ data }) => {

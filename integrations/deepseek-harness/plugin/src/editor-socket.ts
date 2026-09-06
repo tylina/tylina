@@ -9,7 +9,7 @@ interface EditorBinding { dispose(): void | Promise<void> }
 /** One authenticated editor owns one Harness session until its operations and registration have been released. */
 export function createEditorSocket(options: {
   authorize(request: IncomingMessage): number | undefined
-  bind(sessionId: string, call: EditorToolCaller, signal: AbortSignal): Promise<EditorBinding>
+  bind(sessionId: string, call: EditorToolCaller, signal: AbortSignal, project?: string): Promise<EditorBinding>
 }) {
   const server = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 * 1024, perMessageDeflate: false })
   const owners = new Map<string, WebSocket>()
@@ -69,9 +69,10 @@ export function createEditorSocket(options: {
         if (message.kind === 'bind') {
           if (sessionId || typeof message.sessionId !== 'string' || !message.sessionId.length || message.sessionId.length > 256) throw new Error('Invalid Harness session')
           if (owners.has(message.sessionId)) throw new Error('This Harness session already has a Tylina editor open')
+          if (message.project !== undefined && (typeof message.project !== 'string' || message.project.length > 2048)) throw new Error('Invalid Harness project')
           sessionId = message.sessionId
           owners.set(sessionId!, socket)
-          binding = Promise.resolve().then(() => options.bind(sessionId!, call, lifetime.signal))
+          binding = Promise.resolve().then(() => options.bind(sessionId!, call, lifetime.signal, message.project))
           void binding.then(() => {
             if (lifetime.signal.aborted) return
             ready = true; clearTimeout(deadline)

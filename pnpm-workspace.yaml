@@ -14,6 +14,7 @@ onlyBuiltDependencies:
 allowBuilds:
   electron-winstaller: true
   esbuild: true
+  koffi: false
   node-pty: true
   protobufjs: false
 minimumReleaseAgeExclude:

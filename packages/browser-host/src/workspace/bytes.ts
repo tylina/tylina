@@ -2,6 +2,8 @@ import { decodeEditableUtf8Text } from '@tylina/editor-host/workspace-text-conte
 import { imageMimeTypeForFileName } from '@tylina/editor-host/image-types'
 import type { PersistedWorkspaceRecord } from '@tylina/editor-host/workspace-persistence'
 import { childPath, ensureParents, entryExists } from './model'
+import { encodeBase64 } from '@tylina/editor-host/base64'
+export { encodeBase64, decodeBase64 } from '@tylina/editor-host/base64'
 
 export const FILE_SIZE_LIMIT = 64 * 1024 * 1024
 export const WORKSPACE_SIZE_LIMIT = 128 * 1024 * 1024
@@ -12,20 +14,6 @@ export function createByteResource(path: string, bytes: Uint8Array): PersistedWo
   return { path, contentsBase64: encodeBase64(bytes),
     kind: imageMimeTypeForFileName(path) ? 'image' :
       ['.otf', '.ttf', '.ttc', '.woff', '.woff2'].some((ext) => path.toLowerCase().endsWith(ext)) ? 'font' : 'other' }
-}
-
-export function encodeBase64(bytes: Uint8Array): string {
-  const chunks: string[] = []
-  for (let offset = 0; offset < bytes.length; offset += 0x8000) {
-    chunks.push(String.fromCharCode(...bytes.subarray(offset, offset + 0x8000)))
-  }
-  return btoa(chunks.join(''))
-}
-
-export function decodeBase64(value: string): Uint8Array<ArrayBuffer> {
-  if (value.length > Math.ceil(FILE_SIZE_LIMIT / 3) * 4) throw new Error('The resource exceeds 64 MB')
-  const decoded = atob(value)
-  return Uint8Array.from(decoded, (character) => character.charCodeAt(0))
 }
 
 export async function readFiles(files: File[]): Promise<ImportedFile[]> {

@@ -6,6 +6,12 @@ describe('host-owned embedded workspace transactions', () => {
   const input = () => ({ name: '笔记', mainFile: '中文 #? %25.typ',
     files: { '中文 #? %25.typ': 'First.' }, resources: { 'data/ascii.txt': new TextEncoder().encode('still bytes') } })
 
+  it('exposes the file picker when the host has not selected a main file', () => {
+    const { session } = readEmbeddedWorkspace({ ...input(), mainFile: null })
+    expect(session.sidebarCollapsed).toBe(false)
+    expect(session.currentWorkspace.entry.label).toBe('笔记')
+  })
+
   it('preserves explicit resources, Unicode paths, and rejects escaping paths', () => {
     const initial = input()
     const { workspace } = readEmbeddedWorkspace(initial)

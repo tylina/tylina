@@ -16,7 +16,7 @@ await cp(join(root, 'vendor/tinymist/LICENSE'), join(directory, 'dist/licenses/t
 
 await build({ entryPoints: [join(base, target === 'wasm' ? 'plugin/src/index.ts' : 'bundle-native/src/index.ts')], outfile: join(directory, 'dist/index.js'),
   bundle: true, platform: 'node', format: 'esm', target: 'node22',
-  external: ['@deepseek-ai/cordis', '@deepseek-ai/dsh-skill-filesystem', 'ws'],
+  external: ['@deepseek-ai/cordis', '@deepseek-ai/dsh-skill-filesystem', '@deepseek-ai/dsh-session/types', '@deepseek-ai/dsh-llm/message', 'ws'],
   alias: { '@tylina/dsh-plugin': join(base, 'plugin/src/index.ts') },
   banner: { js: "import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);" }
 })
@@ -32,6 +32,7 @@ await build({ entryPoints: [join(base, 'plugin/src/client/index.tsx')], outfile:
   await access(join(web, 'index.html'))
   await rm(join(directory, 'dist/web'), { recursive: true, force: true })
   await cp(web, join(directory, 'dist/web'), { recursive: true, force: true })
+  await cp(join(root, 'packages/editor/assets/brand/app.svg'), join(directory, 'dist/web/favicon.svg'))
   await rm(join(directory, 'dist/skills'), { recursive: true, force: true })
   await cp(join(root, 'apps/desktop/resources/skills'), join(directory, 'dist/skills'), { recursive: true })
 }

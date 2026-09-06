@@ -145,6 +145,28 @@ describe('managed tool runtime', () => {
     expect(installManagedUv).toHaveBeenCalledOnce()
   })
 
+  test('disposal aborts and waits for the owned installer to stop', async () => {
+    let signal: AbortSignal | undefined
+    let finish!: (path: string) => void
+    const runtime = createManagedToolRuntime({
+      runtimeRootPath: '/runtime', platform: 'linux', resolveSystemUv: async () => null,
+      canExecute: async () => false,
+      installManagedUv: async (request) => {
+        signal = request.signal
+        return new Promise<string>((resolve) => { finish = resolve })
+      }
+    })
+    await expect(runtime.request()).resolves.toMatchObject({ status: 'installing' })
+    let disposed = false
+    const disposal = Promise.resolve(runtime.dispose()).then(() => { disposed = true })
+    expect(signal?.aborted).toBe(true)
+    await Promise.resolve()
+    expect(disposed).toBe(false)
+    finish('/runtime/uv/uv')
+    await disposal
+    expect(disposed).toBe(true)
+  })
+
   test('does not attempt installation on unsupported platforms', async () => {
     const installManagedUv = vi.fn()
     const runtime = createManagedToolRuntime({

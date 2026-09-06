@@ -1,7 +1,6 @@
 import type { JSX } from 'react'
 
 import type { WhitespaceHintDisplay } from '@tylina/editor-host/editor-settings'
-import type { PersistedWorkspaceRecord } from '@tylina/editor-host/workspace-persistence'
 import {
   createPageOverlayCaretBox,
   type DocumentWhitespaceHint,
@@ -10,7 +9,6 @@ import {
 } from '../editor/state'
 import type { IncrementalSvgDomRenderResult } from '../preview/incremental-svg-dom-renderer'
 import { getRenderedSvgPageOffset } from '../preview/geometry'
-import { createPathBasename } from '../workspace/open-result'
 import { useI18n } from '../app/locale'
 
 export type ActiveWhitespaceHintDisplay = Exclude<WhitespaceHintDisplay, 'off'>
@@ -58,12 +56,11 @@ export function createIncrementalSvgRenderStateResult(
 }
 
 export function WorkspaceNoMainDocumentSurface({
-  workspace
+  title
 }: {
-  workspace: PersistedWorkspaceRecord | null
+  title: string
 }): JSX.Element {
   const { t } = useI18n()
-  const title = workspace ? createPathBasename(workspace.rootPath) : 'Workspace'
 
   return (
     <section
