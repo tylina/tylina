@@ -11,12 +11,19 @@ if (!apiKey) throw new Error('Set TYLINA_LIVE_API_KEY to explicitly enable this 
 const browser = await chromium.launch({ headless: Boolean(process.env.CI) });
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
 const page = await context.newPage(); page.setDefaultTimeout(30_000);
-const statuses = []; let sent = 0;
+const images = process.env.TYLINA_LIVE_IMAGES === '1';
+const statuses = []; let sent = 0, imageInputs = 0;
 page.on('response', r => { if (new URL(r.url()).origin === 'https://api.deepseek.com') {
   statuses.push({ path: new URL(r.url()).pathname, status: r.status() });
   console.log('DeepSeek HTTP', new URL(r.url()).pathname, r.status());
 } });
-page.on('request', r => { if (r.url() === 'https://api.deepseek.com/chat/completions') sent++; });
+page.on('request', r => {
+  if (r.url() !== 'https://api.deepseek.com/chat/completions') return;
+  sent++;
+  // Observe only image-input counts, never record messages or credentials.
+  imageInputs += r.postDataJSON().messages.flatMap(m=>Array.isArray(m.content) ? m.content : [])
+    .filter(part=>part.type==='image_url' && part.image_url.url.startsWith('data:image/png;base64,')).length;
+});
 const workspace = () => page.evaluate(async () => {
   const db = await new Promise((resolve,reject) => { const r = indexedDB.open('tylina-workspaces'); r.onsuccess=()=>resolve(r.result); r.onerror=()=>reject(r.error); });
   try {
@@ -46,6 +53,7 @@ try {
   const selected = process.env.TYLINA_LIVE_MODEL || 'deepseek-v4-flash';
   expect(models).toContain(selected);
   await model.selectOption(selected); console.log('Selected',selected);
+  if (images) await settings.getByLabel('This model supports images',{exact:true}).check();
   await settings.getByRole('button',{name:'Save connection',exact:true}).click();
   await expect(settings.getByLabel('API key',{exact:true})).not.toBeVisible();
   await settings.getByRole('radio',{name:'Default connection: DeepSeek',exact:true}).check();
@@ -55,12 +63,14 @@ try {
   else { await page.getByRole('button',{name:'Tools',exact:true}).click(); await page.getByRole('menuitem',{name:'Agent',exact:true}).click(); }
   const prompt = page.getByLabel('Ask the Agent to work in this document…',{exact:true});
   await expect(prompt).toBeEnabled();
-  await prompt.fill('This is an empty disposable test document. Use your real workspace tools to read its main file and then replace it with a short Typst document titled "DeepSeek browser verification", containing the exact sentence "Edited by a real model through browser tools." and the equation $ x^2 + y^2 = z^2 $. Compile and validate the final document with your tools, then export a PDF to exports/DeepSeek.pdf. Keep this task small; do not install templates or create unrelated files. Finally say briefly what you actually verified.');
+  await prompt.fill('This is an empty disposable test document. Use your real workspace tools to read its main file and then replace it with a short Typst document titled "DeepSeek browser verification", containing the exact sentence "Edited by a real model through browser tools." and the equation $ x^2 + y^2 = z^2 $. Compile and validate the final document with your tools, then export a PDF to exports/DeepSeek.pdf. Keep this task small; do not install templates or create unrelated files. Finally say briefly what you actually verified.' +
+    (images ? ' Render page 1 with the Tylina page-rendering tool. Inspect the actual returned PNG image and describe the heading and equation you can see.' : ''));
   await page.getByRole('button',{name:'Send',exact:true}).click();
   await expect(page.getByRole('button',{name:'Stop',exact:true})).toBeVisible();
   await expect(page.getByRole('button',{name:'Stop',exact:true})).not.toBeVisible({timeout:240_000});
   const panel = page.getByRole('complementary',{name:'Agent',exact:true});
   expect((await panel.getByRole('alert').allTextContents()).filter(x=>x.trim())).toEqual([]);
+  if (images) expect(imageInputs).toBeGreaterThan(0);
   await expect.poll(saved,{timeout:60_000}).toContain('Edited by a real model through browser tools.');
   await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status','success');
   const changed = await saved();
@@ -95,7 +105,7 @@ try {
   expect(sent).toBeGreaterThan(requestsBeforeRestore);
   expect((await panel.getByRole('alert').allTextContents()).filter(x=>x.trim())).toEqual([]);
   await page.screenshot({path:join(root,'.benchmarks/web-live-deepseek.png')});
-  console.log('PASS: public-origin real model discovery, streaming Agent tools, real WASM compilation, exact Undo/Redo and reload persistence.',JSON.stringify({selected,sent,statuses}));
+  console.log('PASS: public-origin real model discovery, streaming Agent tools, real WASM compilation, exact Undo/Redo and reload persistence.',JSON.stringify({selected,sent,imageInputs,statuses}));
 } catch(error) {
   console.error(String(error).replaceAll(apiKey,'[REDACTED]').slice(0,3500));
   console.error('Visible errors',JSON.stringify(await page.getByRole('alert').allTextContents()).replaceAll(apiKey,'[REDACTED]'));

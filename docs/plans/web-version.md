@@ -183,7 +183,9 @@ remain server-owned, and the editor uses portable workspace identities.
   `apps/desktop/tests/integrations/web-live-agent.mjs` is an explicitly enabled paid acceptance check:
   supply `TYLINA_LIVE_API_KEY` in the process environment; optionally set `TYLINA_LIVE_URL` and
   `TYLINA_LIVE_MODEL`. It uses disposable browser storage and does not record traces, keys or request bodies.
-  This acceptance covers text-model behavior; image-model visual review remains separate.
+  `TYLINA_LIVE_IMAGES=1` explicitly enables image input. The published site also passes with
+  `deepseek-v4-flash-vision-exp`: real rendered PNGs reach the provider, the Agent describes the
+  document image, and a restored second turn retains valid tool history and unchanged source.
   Runtime choice: [AI SDK's direct Agent transport](https://ai-sdk.dev/docs/reference/ai-sdk-ui/direct-chat-transport)
   and [DeepSeek provider](https://ai-sdk.dev/providers/ai-sdk-providers/deepseek) are existing library options.
   Keep Tylina's current bounded browser loop and shared tools while it owns the already-verified
