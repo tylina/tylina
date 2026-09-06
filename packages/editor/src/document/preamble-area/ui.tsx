@@ -1,5 +1,5 @@
 import { useEditorHost } from '../../app/editor-host'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { CSSProperties, JSX } from 'react'
 
@@ -99,7 +99,9 @@ export function DocumentPreambleArea({
   onCancelRef.current = onCancel
   onExitToDocumentRef.current = onExitToDocument
 
-  useEffect(() => {
+  // Document relinquishes native input in this commit. Mount and focus Monaco
+  // before the browser can deliver the next key to the detached bridge's owner.
+  useLayoutEffect(() => {
     configureMonaco()
     const container = containerRef.current
     if (!container) return
@@ -455,7 +457,7 @@ export function DocumentPreambleArea({
     applyProjectionRef.current?.()
   }, [range.end.offset])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const editor = editorRef.current
     const model = modelRef.current
     if (!editor || !model || !active || !sourceSelection || model.getValue() !== value) return
@@ -475,7 +477,7 @@ export function DocumentPreambleArea({
     applyingSelectionRef.current = false
   }, [active, range.end.offset, sourceSelection?.start, sourceSelection?.end])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const editor = editorRef.current
     const model = modelRef.current
     if (!editor || !model || !active || focusRequest <= 0) return

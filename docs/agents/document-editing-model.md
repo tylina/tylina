@@ -1241,6 +1241,8 @@ Preamble 会话在 DOM 挂载前就创建并持有 local Monaco model；
 Document 导航切换 owner 后，已接受的排队文本与 IME commit 必须转交这个 model，
 不能继续调用拒绝 Preamble 编辑的 canonical Document command。
 挂载编辑面复用同一个 model 与 local undo history，关闭会话时释放 model。
+进入或重新激活 Preamble 时，创建 Monaco、恢复选区与聚焦必须在同一次布局提交内完成；
+不能等后续 passive effect 才交接原生输入焦点。
 Monaco 的退出按键与 Document 焦点恢复必须在同一次同步界面更新中完成；
 等待编译后结束会话也在布局提交中交接，不能留下焦点落到 body 的输入空窗。
 Document input bridge 的挂载不依赖 caret mapping 是否已经返回；
