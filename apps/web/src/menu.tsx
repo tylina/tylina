@@ -12,8 +12,8 @@ export interface MenuItem {
 }
 
 /** Submenus remain within the viewport, including on narrow touch screens. */
-export function Menu({ label, groups, restoreEditor, triggerId }: {
-  label: string; groups: MenuItem[][]; restoreEditor(): void; triggerId?: string
+export function Menu({ label, groups, restoreEditor, triggerId, icon }: {
+  label: string; groups: MenuItem[][]; restoreEditor(): void; triggerId?: string; icon?: ReactNode
 }) {
   const [open, setOpen] = useState(false)
   const [path, setPath] = useState<MenuItem[]>([])
@@ -57,10 +57,11 @@ export function Menu({ label, groups, restoreEditor, triggerId }: {
   }, [open])
 
   return <div className="web-menu" ref={root}>
-    <button type="button" ref={trigger} id={triggerId} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined}
+    <button type="button" ref={trigger} id={triggerId} className={icon ? 'web-icon-button' : undefined}
+      aria-label={label} title={icon ? label : undefined} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined}
       onClick={() => open ? close(true) : setOpen(true)} onKeyDown={(event) => {
         if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); setOpen(true) }
-      }}>{label}</button>
+      }}>{icon ?? label}</button>
     {open && <div className="web-menu-panel" id={id} role="menu" aria-label={current?.label ?? label} ref={panel}
       onKeyDown={(event) => {
         if (event.nativeEvent.isComposing) return

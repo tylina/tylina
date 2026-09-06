@@ -39,6 +39,9 @@ function Toolbar({ browser, onError, restoreEditor, documentControls }: Props & 
   const action = (label: string, callback: () => void, image?: ReactNode, shortcut?: string): MenuItem =>
     ({ label, action: callback, icon: image, shortcut, disabled: !ready })
   const mod = navigator.platform.toLowerCase().includes('mac') ? '⌘' : 'Ctrl+'
+  const exports = [action(t('exportPdf'), browser.exports.quickPdf, <IconDownload {...icon} />),
+    action(t('downloadZip'), () => { void browser.downloadWorkspace().catch(onError) }, <IconFolderOpen {...icon} />),
+    action(t('exportTool'), browser.exports.show)]
   const file = [
     host.workspaceNavigation === false ? [] : [action(t('new'), () => menus.commands.newDraft.emit(), <IconFilePlus {...icon} />),
       action(t('open'), () => menus.commands.openWorkspaceItem.emit('file'), <IconFolderOpen {...icon} />, `${mod}O`),
@@ -54,8 +57,7 @@ function Toolbar({ browser, onError, restoreEditor, documentControls }: Props & 
     ...(browser.links ? [[action(t('workspaceLinks'), () => browser.links!.show('share'))]] : []),
     [{ ...action(t('history'), browser.history.show, <IconHistory {...icon} />), disabled: !fileState.canShowHistory }],
     [{ ...action(t('importContent'), browser.editor.commands.importContent.emit), focus: 'editor' as const }],
-    [action(t('exportPdf'), browser.exports.quickPdf, <IconDownload {...icon} />),
-      action(t('exportTool'), browser.exports.show)]
+    [exports[0], exports[2]]
   ]
   const editing = createEditorMenus(browser, onError)
   const toolGroups = [
@@ -99,6 +101,7 @@ function Toolbar({ browser, onError, restoreEditor, documentControls }: Props & 
       <span className="web-document-title" title={title}>{title}</span>
     </div>
     <div className="web-view-controls" ref={layout.controls}>
+      <Menu label={t('download')} icon={<IconDownload {...icon} />} triggerId="web-download-menu" groups={[[exports[0], exports[1]], [exports[2]]]} restoreEditor={restoreEditor} />
       <div ref={(element) => { if (element && documentControls.parentElement !== element) element.append(documentControls) }} />
       <button type="button" className="web-icon-button" aria-label={t('settings')} title={t('settings')}
         onClick={() => { void host.editorSettings?.showSettings() }}><IconSettings {...icon} /></button>

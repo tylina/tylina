@@ -52,9 +52,10 @@ import type {
   DocumentNodeMoveRequest
 } from './use-document-nodes-controller'
 import type { DocumentNodeHierarchyRequest } from './use-document-node-hierarchy-controller'
+import { useReferenceSidebarView } from './reference-view-preference'
 import type { OutlineSidebarView } from './outline-view-preference'
 
-type SidebarTool = 'outline' | 'labels' | 'bibliography' | 'nodes' | 'git'
+type SidebarTool = 'outline' | 'bibliography' | 'nodes' | 'git'
 
 export interface WorkspaceSidebarTooling {
   session: SourceEditorLanguageServiceSession | null
@@ -123,6 +124,8 @@ export function WorkspaceSidebarTools({
   const [activeTool, setActiveTool] = useState<SidebarTool | null>(
     slidesEnabled ? 'outline' : null
   )
+  const references = useReferenceSidebarView()
+  const activeView = activeTool === 'bibliography' ? references.view : activeTool
   const activeToolRef = useRef(activeTool)
   activeToolRef.current = activeTool
   const slidesEnabledRef = useRef(slidesEnabled)
@@ -172,8 +175,8 @@ export function WorkspaceSidebarTools({
   }, [slidesEnabled])
 
   useEffect(() => {
-    if (activeTool === 'git') { setStatus('idle'); return }
-    if (!activeTool) {
+    if (activeView === 'git') { setStatus('idle'); return }
+    if (!activeView) {
       setItems([])
       setBibliographyEntries([])
       setDocumentNodes([])
@@ -181,7 +184,7 @@ export function WorkspaceSidebarTools({
       setStatus('idle')
       return
     }
-    if (activeTool === 'outline' && resolvedOutlineView === 'thumbnails' && slidesAvailable) {
+    if (activeView === 'outline' && resolvedOutlineView === 'thumbnails' && slidesAvailable) {
       setItems([])
       setBibliographyEntries([])
       setDocumentNodes([])
@@ -193,7 +196,7 @@ export function WorkspaceSidebarTools({
     let cancelled = false
     setStatus('loading')
     setError('')
-    if (activeTool === 'bibliography') {
+    if (activeView === 'bibliography') {
       setItems([])
       setDocumentNodes([])
       setDocumentNodesSourceRevision(null)
@@ -217,7 +220,7 @@ export function WorkspaceSidebarTools({
         cancelled = true
       }
     }
-    if (activeTool === 'nodes') {
+    if (activeView === 'nodes') {
       setItems([])
       setBibliographyEntries([])
       if (!tooling.documentNodesApi) {
@@ -250,7 +253,7 @@ export function WorkspaceSidebarTools({
       setError(t('common.notReady'))
       return
     }
-    const request = activeTool === 'outline'
+    const request = activeView === 'outline'
       ? tooling.session.requestSyncedDocumentSymbols({
           workspace: tooling.workspace,
           document: tooling.document
@@ -276,7 +279,7 @@ export function WorkspaceSidebarTools({
       if (cancelled) return
       setItems(nextItems)
       setExpandedItems(
-        activeTool === 'outline'
+        activeView === 'outline'
           ? new Set(collectExpandableItemIds(nextItems))
           : new Set()
       )
@@ -290,7 +293,7 @@ export function WorkspaceSidebarTools({
       cancelled = true
     }
   }, [
-    activeTool,
+    activeView,
     tooling.session,
     tooling.workspace.rootPath,
     tooling.workspace.sourceRevision,
@@ -334,13 +337,19 @@ export function WorkspaceSidebarTools({
         <section
           className="workspaceSidebarToolPanel"
           ref={gitPanelRef}
-          aria-label={showingSlideThumbnails ? t('slides.outline') : toolTitle(activeTool, t)}
+          aria-label={showingSlideThumbnails ? t('slides.outline') : toolTitle(activeView!, t)}
         >
           <header>
-            <span>{showingSlideThumbnails ? t('slides.outline') : toolTitle(activeTool, t)}</span>
+            <span>{showingSlideThumbnails ? t('slides.outline') : toolTitle(activeView!, t)}</span>
             <div className="workspaceSidebarToolHeaderActions">
+              {activeTool === 'bibliography' ? <button type="button" className="workspaceSidebarViewSwitch"
+                aria-label={t(references.view === 'labels' ? 'tool.bibliography' : 'tool.labels')}
+                title={t(references.view === 'labels' ? 'tool.bibliography' : 'tool.labels')}
+                onClick={() => references.setView(references.view === 'labels' ? 'bibliography' : 'labels')}>
+                {references.view === 'labels' ? <IconBooks size={14} stroke={1.9} /> : <IconTags size={14} stroke={1.9} />}
+              </button> : null}
               {activeTool === 'outline' && slides && onOutlineViewChange ? (
-                <button
+                <button className="workspaceSidebarViewSwitch"
                   aria-label={resolvedOutlineView === 'thumbnails'
                     ? t('slides.showDocumentOutline')
                     : t('slides.showThumbnails')}
@@ -360,7 +369,7 @@ export function WorkspaceSidebarTools({
                 </button>
               ) : null}
               <button
-                aria-label={`${t('common.close')} ${toolTitle(activeTool, t)}`}
+                aria-label={`${t('common.close')} ${toolTitle(activeView!, t)}`}
                 onClick={() => toggleTool(null)}
                 type="button"
               >
@@ -371,6 +380,7 @@ export function WorkspaceSidebarTools({
           <div
             className="workspaceSidebarToolContent"
             data-tool={activeTool}
+            data-reference-view={activeTool === 'bibliography' ? references.view : undefined}
             data-outline-view={activeTool === 'outline' ? resolvedOutlineView : undefined}
             data-slides-mode={showingSlideThumbnails ? 'true' : 'false'}
           >
@@ -391,7 +401,7 @@ export function WorkspaceSidebarTools({
             ) : null}
             {!showingSlideThumbnails && status === 'loading' ? <p className="workspaceSidebarToolState">{t('tool.loading')}</p> : null}
             {!showingSlideThumbnails && status === 'failed' ? <p className="workspaceSidebarToolState isError">{error}</p> : null}
-            {activeTool === 'bibliography' && status === 'ready' ? (
+            {activeView === 'bibliography' && status === 'ready' ? (
               <>
                 <label className="workspaceSidebarBibliographySearch">
                   <IconSearch size={13} stroke={1.8} aria-hidden="true" />
@@ -448,11 +458,11 @@ export function WorkspaceSidebarTools({
                 argumentEditing={tooling.documentNodeArgumentEditing}
               />
             ) : null}
-            {!showingSlideThumbnails && activeTool !== 'git' && activeTool !== 'bibliography' && activeTool !== 'nodes' &&
+            {!showingSlideThumbnails && activeTool !== 'git' && activeView !== 'bibliography' && activeTool !== 'nodes' &&
             status === 'ready' && items.length === 0 ? (
-              <p className="workspaceSidebarToolState">{t('tool.none', { name: toolTitle(activeTool, t) })}</p>
+              <p className="workspaceSidebarToolState">{t('tool.none', { name: toolTitle(activeView!, t) })}</p>
             ) : null}
-            {!showingSlideThumbnails && activeTool !== 'git' && activeTool !== 'bibliography' && activeTool !== 'nodes' ? (
+            {!showingSlideThumbnails && activeTool !== 'git' && activeView !== 'bibliography' && activeTool !== 'nodes' ? (
               <div className="workspaceSidebarToolList" role="tree">
                 <SidebarToolTree
                   items={items}
@@ -468,7 +478,6 @@ export function WorkspaceSidebarTools({
       ) : null}
       <footer className="workspaceSidebarToolDock">
         <ToolButton tool="outline" activeTool={activeTool} icon={IconHierarchy3} onToggle={toggleTool} />
-        <ToolButton tool="labels" activeTool={activeTool} icon={IconTags} onToggle={toggleTool} />
         <ToolButton tool="bibliography" activeTool={activeTool} icon={IconBooks} onToggle={toggleTool} />
         <ToolButton tool="nodes" activeTool={activeTool} icon={IconListTree} onToggle={toggleTool} />
         {git ? <ToolButton tool="git" activeTool={activeTool} icon={IconGitBranch} onToggle={toggleTool} /> : null}
@@ -678,7 +687,7 @@ function navigateToItem(tooling: WorkspaceSidebarTooling, item: SidebarSourceIte
 }
 
 function toolTitle(
-  tool: SidebarTool,
+  tool: SidebarTool | 'labels',
   t: ReturnType<typeof useI18n>['t']
 ): string {
   if (tool === 'git') return 'Git'

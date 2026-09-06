@@ -15,6 +15,7 @@ const messages = {
   presenterWindowClosed: ['The audience window was closed.', '观众窗口已关闭。'],
   presenterWindowTimeout: ['The audience window could not load. Please try again.', '观众窗口未能加载，请重试。'],
   presenterFullscreen: ['Enter full screen', '进入全屏'],
+  download: ['Download', '下载'],
   exportPdf: ['Export as PDF', '导出为 PDF'], exportTool: ['Export Tool…', '导出工具…'],
   helpMenu: ['Help', '帮助'], about: ['About Tylina', '关于 Tylina'], website: ['Tylina website', 'Tylina 官网'],
   helpPopupBlocked: ['Allow pop-up windows to open Help beside the embedded editor.', '请允许弹出窗口，以便在嵌入编辑器旁打开帮助。'],

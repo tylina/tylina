@@ -187,7 +187,8 @@ content argument 同时有 sibling 与 inside 能力时，行上下区域表示 
 
 前两层可以直接依赖 Tinymist/Typst 语义。第三层涉及网络、bibliography 文件选择、重复条目合并、citation key 策略和第三方 API，应作为独立工具。
 
-已采纳的基础版由侧栏 Labels 与 Bib 工具承担：
+已采纳的基础版由侧栏 Bib（文献）工具承担；右上角在文献与 Labels（标签）之间切换，
+记住所选视图，底部只保留文献这一入口。Web dock 保留 Outline、文献、Nodes 与 Git 四项文字按钮。
 Bib 只读取当前成功编译文档中的 bibliography entries，支持按 compiled title/key 搜索、复制 key，
 并在当前 caret/selection 处通过 provider source plan 原子插入引用。BibLaTeX/YAML 内容不由 renderer 解析，合法 label literal 与显式
 `cite(label(...))` 的选择也由 Typst provider 决定。
@@ -196,7 +197,6 @@ Bib 只读取当前成功编译文档中的 bibliography entries，支持按 com
 
 待决定:
 
-- 是否把 Labels/References/Bib 放进统一 Navigator；
 - Citation Manager 是否进入 MVP 后第一个科学写作工具批次；
 - 默认写入已有 bibliography，还是允许创建 `refs.bib`。
 
