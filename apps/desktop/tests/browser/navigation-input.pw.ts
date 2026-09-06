@@ -9,7 +9,7 @@ for (const delayMs of [0, 80]) test(`keeps input behind Document navigation and 
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   const observation = await observeDocumentNavigation(page, delayMs)
-  await page.goto('/')
+  await page.goto('./')
   try {
     await exerciseDocumentNavigation(page)
     if (delayMs > 0) expect((await observation()).delayed).toBeGreaterThan(0)
@@ -27,7 +27,7 @@ for (const delayMs of [0, 80]) test(`keeps input behind Document navigation and 
 
 test('accepts immediate input after Preamble Escape and boundary-arrow exits', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('tylina.locale', 'en'))
-  await page.goto('/')
+  await page.goto('./')
   await page.getByTestId('document-input-bridge').focus()
   await page.keyboard.insertText('Body.')
   await expect.poll(() => savedMain(page)).toBe('Body.')
