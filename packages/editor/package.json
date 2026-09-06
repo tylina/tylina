@@ -16,11 +16,13 @@
     "@myriaddreamin/typst.ts": "0.8.0-rc3",
     "@tabler/icons-react": "^3.44.0",
     "@tylina/document-intelligence": "workspace:*",
+    "@tylina/editor-host": "workspace:*",
     "@tylina/templates": "workspace:*",
     "@xterm/addon-fit": "0.11.0",
     "@xterm/xterm": "6.0.0",
     "@xyflow/react": "12.11.2",
     "detypify-service": "0.2.4",
+    "diff": "9.0.0",
     "elkjs": "0.11.0",
     "hast-util-from-html": "2.0.3",
     "hast-util-to-html": "9.0.5",
@@ -38,8 +40,7 @@
     "react-dom": "^19.2.7",
     "vscode-oniguruma": "1.7.0",
     "vscode-textmate": "9.2.0",
-    "vscode-uri": "3.1.0",
-    "@tylina/editor-host": "workspace:*"
+    "vscode-uri": "3.1.0"
   },
   "devDependencies": {
     "@types/hast": "3.0.4",

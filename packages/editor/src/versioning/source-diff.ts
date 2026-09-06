@@ -1,116 +1,72 @@
-import { createChangedHistoryLineRange, splitHistoryLines } from '@tylina/editor-host/workspace-history'
+import { diffArrays } from 'diff'
 
-const DIFF_CONTEXT_LINES = 3
-const DIFF_CHANGED_LINE_LIMIT = 160
+const CONTEXT_LINES = 3
+const TEXT_LIMIT = 2 * 1024 * 1024
+const LINE_LIMIT = 50_000
 
 export interface SourceDiffLine {
-  kind: 'context' | 'added' | 'removed' | 'omitted'
+  kind: 'context' | 'added' | 'removed' | 'omitted' | 'unavailable'
   text: string
   previousLine: number | null
   currentLine: number | null
+  omittedLines?: number
+  ending?: 'none' | 'crlf'
 }
 
+/** A read-only line comparison. Source bytes, whitespace and line endings remain exact. */
 export function createSourceDiffLines(
   previousText: string,
   currentText: string,
   { fullFile = false }: { fullFile?: boolean } = {}
 ): SourceDiffLine[] {
-  const previousLines = splitHistoryLines(previousText)
-  const currentLines = splitHistoryLines(currentText)
-  const range = createChangedHistoryLineRange(previousLines, currentLines)
-  const prefixStart = fullFile
-    ? 0
-    : Math.max(0, range.previousStart - DIFF_CONTEXT_LINES)
-  const suffixLength = fullFile
-    ? Math.max(
-        previousLines.length - range.previousEnd,
-        currentLines.length - range.currentEnd
-      )
-    : Math.min(
-        DIFF_CONTEXT_LINES,
-        previousLines.length - range.previousEnd,
-        currentLines.length - range.currentEnd
-      )
-  const lines: SourceDiffLine[] = []
-
-  for (let index = prefixStart; index < range.previousStart; index += 1) {
-    lines.push(contextLine(previousLines[index] ?? '', index, index))
+  const unavailable: SourceDiffLine[] = [{ kind: 'unavailable', text: '', previousLine: null, currentLine: null }]
+  if (previousText.length > TEXT_LIMIT || currentText.length > TEXT_LIMIT) return unavailable
+  const before = tokenize(previousText), after = tokenize(currentText)
+  if (!before || !after || before.length + after.length > LINE_LIMIT) return unavailable
+  // Myers comparison with explicit limits; never label a coarse replacement as an exact diff.
+  const changes = !before.length ? [{ value: after, added: true, removed: false }]
+    : !after.length ? [{ value: before, removed: true, added: false }]
+    : diffArrays(before, after, { timeout: 40, maxEditLength: 4000 })
+  if (!changes) return unavailable
+  const result: SourceDiffLine[] = []
+  let previous = 1, current = 1
+  for (let index = 0; index < changes.length; index++) {
+    const change = changes[index]
+    const kind = change.added ? 'added' : change.removed ? 'removed' : 'context'
+    const rows = change.value
+    const append = (start: number, end: number) => {
+      for (let offset = start; offset < end; offset++) {
+        const raw = rows[offset]
+        const ending = raw.endsWith('\r\n') ? 'crlf' : raw.endsWith('\n') ? undefined : 'none'
+        const text = raw.endsWith('\r\n') ? raw.slice(0, -2) : raw.endsWith('\n') ? raw.slice(0, -1) : raw
+        result.push({ kind, text, previousLine: kind === 'added' ? null : previous + offset,
+          currentLine: kind === 'removed' ? null : current + offset,
+          ...(ending ? { ending } : {}) })
+      }
+    }
+    const head = index > 0 || changes.length === 1 ? Math.min(CONTEXT_LINES, rows.length) : 0
+    const tail = index < changes.length - 1 ? Math.min(CONTEXT_LINES, rows.length - head) : 0
+    if (kind === 'context' && !fullFile && rows.length > head + tail) {
+      append(0, head)
+      result.push({ kind: 'omitted', text: '', previousLine: previous + head, currentLine: current + head,
+        omittedLines: rows.length - head - tail })
+      append(rows.length - tail, rows.length)
+    } else append(0, rows.length)
+    if (!change.added) previous += rows.length
+    if (!change.removed) current += rows.length
   }
-  appendChangedLines({
-    target: lines,
-    kind: 'removed',
-    lines: previousLines,
-    start: range.previousStart,
-    end: range.previousEnd,
-    otherLine: range.currentStart,
-    lineLimit: fullFile ? Number.POSITIVE_INFINITY : DIFF_CHANGED_LINE_LIMIT
-  })
-  appendChangedLines({
-    target: lines,
-    kind: 'added',
-    lines: currentLines,
-    start: range.currentStart,
-    end: range.currentEnd,
-    otherLine: range.previousStart,
-    lineLimit: fullFile ? Number.POSITIVE_INFINITY : DIFF_CHANGED_LINE_LIMIT
-  })
-  for (let offset = 0; offset < suffixLength; offset += 1) {
-    lines.push(contextLine(
-      currentLines[range.currentEnd + offset] ??
-        previousLines[range.previousEnd + offset] ??
-        '',
-      range.previousEnd + offset,
-      range.currentEnd + offset
-    ))
+  return result
+}
+
+function tokenize(text: string): string[] | null {
+  const lines: string[] = []
+  let start = 0
+  while (start < text.length) {
+    if (lines.length === LINE_LIMIT) return null
+    const newline = text.indexOf('\n', start)
+    const end = newline === -1 ? text.length : newline + 1
+    lines.push(text.slice(start, end))
+    start = end
   }
   return lines
-}
-
-function appendChangedLines({
-  target,
-  kind,
-  lines,
-  start,
-  end,
-  otherLine,
-  lineLimit
-}: {
-  target: SourceDiffLine[]
-  kind: 'added' | 'removed'
-  lines: readonly string[]
-  start: number
-  end: number
-  otherLine: number
-  lineLimit: number
-}): void {
-  const visibleEnd = Math.min(end, start + lineLimit)
-  for (let index = start; index < visibleEnd; index += 1) {
-    target.push({
-      kind,
-      text: lines[index] ?? '',
-      previousLine: kind === 'removed' ? index + 1 : null,
-      currentLine: kind === 'added' ? index + 1 : null
-    })
-  }
-  if (visibleEnd < end) {
-    target.push({
-      kind: 'omitted',
-      text: `${end - visibleEnd} lines omitted`,
-      previousLine: kind === 'removed' ? visibleEnd + 1 : otherLine + 1,
-      currentLine: kind === 'added' ? visibleEnd + 1 : otherLine + 1
-    })
-  }
-}
-
-function contextLine(
-  text: string,
-  previousIndex: number,
-  currentIndex: number
-): SourceDiffLine {
-  return {
-    kind: 'context',
-    text,
-    previousLine: previousIndex + 1,
-    currentLine: currentIndex + 1
-  }
 }

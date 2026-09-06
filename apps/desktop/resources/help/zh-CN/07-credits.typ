@@ -218,6 +218,12 @@ Electron 提供桌面运行环境、窗口、菜单、对话框与应用打包�
 
 == 其它库
 
+=== #link("https://github.com/kpdecker/jsdiff")[jsdiff 9.0.0]
+
+由 Kevin Decker 与贡献者维护。jsdiff 用于比较 Git 与编辑历史中的源码版本。
+
+*许可证：* #link("https://github.com/kpdecker/jsdiff/blob/master/LICENSE")[BSD-3-Clause]
+
 === #link("https://github.com/TooTallNate/proxy-agents/tree/main/packages/data-uri-to-buffer")[data-uri-to-buffer 8.0.0]
 
 由 Nathan Rajlich 与其他贡献者开发，用于在导入图像时解码 data URL。

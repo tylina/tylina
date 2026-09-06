@@ -62,7 +62,7 @@ li[data-kind='deleted'] .gitChangeKind { color: var(--tylina-danger, #bc4c4c); }
 .gitDiff header strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gitDiff header small { font-weight: 400; color: var(--tylina-text-muted); font-size: 11px; }
 .gitDiff header button, .gitAccount header button { flex: none; border: 0; background: transparent; padding: 3px; }
-.gitDiffBody { flex: 1; overflow: auto; min-height: 0; padding: 8px 0; }
+.gitDiffBody { display: flex; flex-direction: column; flex: 1; overflow: auto; min-height: 0; padding: 8px 0 0; }
 .gitBinaryDiff { padding: 24px; font-size: 13px; color: var(--tylina-text-muted); }
 .gitBinaryDiff dl > div { display: flex; gap: 20px; padding: 8px 0; }
 .editorToolWindow.gitAccount { width: min(460px, calc(100vw - 32px)); }
@@ -89,6 +89,7 @@ li[data-kind='deleted'] .gitChangeKind { color: var(--tylina-danger, #bc4c4c); }
 .gitModal header strong { font-size: 13px; font-weight: 550; }
 .gitModal header small { display: block; font-size: 11px; color: var(--tylina-text-muted); padding-top: 3px; }
 .gitModal header > button { border: 0; background: transparent; padding: 3px; }
+.gitModal .gitDiffExtent { border: 0; background: transparent; }
 .gitModal > footer { display: flex; align-items: center; flex: none; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--tylina-border); }
 .gitModal > footer > span { flex: 1; color: var(--tylina-text-muted); font-size: 11px; }
 .gitModal input, .gitModal select { min-width: 0; padding: 5px 7px; border: 1px solid var(--tylina-border); background: var(--tylina-surface); border-radius: 3px; }
@@ -101,12 +102,12 @@ li[data-kind='deleted'] .gitChangeKind { color: var(--tylina-danger, #bc4c4c); }
 .editorToolWindow.gitPull { width: min(1020px, calc(100vw - 32px)); height: min(760px, calc(100dvh - 48px)); }
 .gitPullHint { flex: none; margin: 10px 16px; color: var(--tylina-text-muted); font-size: 11px; }
 .gitPullBody { display: flex; flex: 1; min-height: 0; border-block: 1px solid var(--tylina-border); }
-.gitPullBody nav { flex: 0 0 200px; overflow: auto; border-right: 1px solid var(--tylina-border); padding: 5px; }
-.gitPullBody nav ul { list-style: none; padding: 0; margin: 0; }
-.gitPullBody nav button { display: flex; width: 100%; gap: 8px; justify-content: space-between; align-items: center; padding: 8px; border: 0; text-align: left; }
-.gitPullBody nav button[aria-current='true'] { background: var(--tylina-surface-hover); }
-.gitPullBody nav span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gitPullBody nav small { flex: none; color: var(--tylina-danger, #bc4c4c); font-size: 10px; }
+.gitPullBody > nav { flex: 0 0 200px; overflow: auto; border-right: 1px solid var(--tylina-border); padding: 5px; }
+.gitPullBody > nav ul { list-style: none; padding: 0; margin: 0; }
+.gitPullBody > nav button { display: flex; width: 100%; gap: 8px; justify-content: space-between; align-items: center; padding: 8px; border: 0; text-align: left; }
+.gitPullBody > nav button[aria-current='true'] { background: var(--tylina-surface-hover); }
+.gitPullBody > nav span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gitPullBody > nav small { flex: none; color: var(--tylina-danger, #bc4c4c); font-size: 10px; }
 .gitPullDetail { display: flex; flex: 1; min-width: 0; flex-direction: column; overflow: auto; }
 .gitConflictActions { display: grid; flex: none; gap: 8px; padding: 12px; border-bottom: 1px solid var(--tylina-border); }
 .gitConflictActions p { margin: 0; color: var(--tylina-text-muted); }
@@ -123,10 +124,10 @@ li[data-kind='deleted'] .gitChangeKind { color: var(--tylina-danger, #bc4c4c); }
 .gitPull > footer > button:last-child:not(:disabled) { color: var(--tylina-surface); background: var(--tylina-text); }
 @media (max-width: 650px) {
   .gitPullBody { flex-direction: column; }
-  .gitPullBody nav { flex: none; max-height: 90px; border-right: 0; border-bottom: 1px solid var(--tylina-border); }
-  .gitPullBody nav ul { display: flex; gap: 3px; }
-  .gitPullBody nav li { flex: none; max-width: 240px; }
-  .gitPullBody nav button { gap: 6px; }
+  .gitPullBody > nav { flex: none; max-height: 90px; border-right: 0; border-bottom: 1px solid var(--tylina-border); }
+  .gitPullBody > nav ul { display: flex; gap: 3px; }
+  .gitPullBody > nav li { flex: none; max-width: 240px; }
+  .gitPullBody > nav button { gap: 6px; }
   .gitPull > footer { flex-wrap: wrap; }
   .gitPull > footer > span { min-width: 100px; }
 }

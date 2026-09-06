@@ -39,10 +39,10 @@
 .gitCommitParent label { display: flex; align-items: center; gap: 6px; }
 .gitCommitParent select { font: inherit; color: var(--tylina-text); background: var(--tylina-surface); border: 1px solid var(--tylina-border); border-radius: 4px; padding: 4px; }
 .gitCommitFiles { display: flex; flex: 1; min-height: 0; }
-.gitCommitFiles nav { flex: 0 0 185px; min-width: 0; overflow: auto; border-right: 1px solid var(--tylina-border-subtle); padding: 6px; }
-.gitCommitFiles nav h4 { display: flex; align-items: center; gap: 7px; margin: 0; padding: 8px 7px; color: var(--tylina-text-muted); font-size: 11px; font-weight: 500; }
-.gitCommitFiles nav h4 small { color: var(--tylina-text-faint); font-size: 10px; }
-.gitCommitFiles nav button { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px; width: 100%; text-align: left; }
+.gitCommitFiles > nav { flex: 0 0 185px; min-width: 0; overflow: auto; border-right: 1px solid var(--tylina-border-subtle); padding: 6px; }
+.gitCommitFiles > nav h4 { display: flex; align-items: center; gap: 7px; margin: 0; padding: 8px 7px; color: var(--tylina-text-muted); font-size: 11px; font-weight: 500; }
+.gitCommitFiles > nav h4 small { color: var(--tylina-text-faint); font-size: 10px; }
+.gitCommitFiles > nav button { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px; width: 100%; text-align: left; }
 .gitFileLabel { display: flex; flex: 1; min-width: 0; align-items: baseline; gap: 7px; }
 .gitFileLabel > span, .gitFileLabel small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gitFileLabel > span { flex-shrink: 0; max-width: 100%; }
@@ -64,7 +64,7 @@
   .gitCommitMetadata { column-gap: 9px; }
   .gitCommitDetailHeader p { max-height: 110px; overflow: auto; }
   .gitCommitFiles { flex-direction: column; }
-  .gitCommitFiles nav { flex: none; max-height: 110px; border-right: 0; border-bottom: 1px solid var(--tylina-border-subtle); }
+  .gitCommitFiles > nav { flex: none; max-height: 110px; border-right: 0; border-bottom: 1px solid var(--tylina-border-subtle); }
   .gitCommitFiles ul { display: flex; gap: 4px; }
   .gitCommitFiles li { flex: none; max-width: 220px; }
 }

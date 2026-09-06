@@ -175,6 +175,9 @@ Browser 的 Git index 与对象放在 workspace IndexedDB 的独立 stores；
 取消和过期响应不能替换正在查看的提交。远端提交 metadata 缓存有界且仅在当前实例有效。
 编辑历史的 Visual Diff 在 Git 视图隐藏时不启动编译。
 Git 提交历史不依赖主文档；没有 main 时仍可从 Git 侧栏打开，编辑历史标签暂不可用。
+Git、拉取审阅与编辑历史共用精确逐行差异，分隔的改动保留各自上下文与行号。
+BOM、CRLF 和文件末尾换行参与比较；只折叠未改动内容，不把整个中间区域当作替换。
+比较限制输入大小、行数与计算预算，超限时明确提示；长比较分页呈现，不能一次挂载全部行。
 
 GitHub 凭据由独立账户服务持有，可保存于当前 browser session；
 不进入 workspace、Git 对象、版本历史、导出 ZIP 或分享 URL。

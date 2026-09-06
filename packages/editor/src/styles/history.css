@@ -245,6 +245,19 @@
   outline-offset: 1px;
 }
 
+.sourceDiffViewer { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
+.sourceDiffViewer > .workspaceHistoryDiff { flex: 1; }
+.sourceDiffPagination { display: flex; flex: none; align-items: center; justify-content: flex-end; gap: 6px;
+  padding: 4px 10px; border-top: 1px solid var(--tylina-border-subtle); background: var(--tylina-surface-raised);
+  color: var(--tylina-text-muted); font: 11px var(--tylina-font-ui); }
+.sourceDiffPagination > button { display: grid; place-items: center; width: 26px; height: 26px; padding: 0;
+  border: 0; border-radius: 4px; color: inherit; background: transparent; }
+.sourceDiffPagination > button:hover:not(:disabled) { background: var(--tylina-surface-hover); }
+.sourceDiffPagination > button:disabled { opacity: 0.35; }
+.sourceDiffPagination > select { flex: none; width: auto; max-width: 100px; font: inherit; color: inherit;
+  border: 0; border-radius: 4px; background: transparent; padding: 4px; }
+.sourceDiffLineEnding { margin-left: 12px; color: var(--tylina-text-muted); font-size: 10px; user-select: none; }
+
 .workspaceHistoryDiff {
   min-width: 0;
   min-height: 0;
@@ -296,7 +309,7 @@
   background: color-mix(in srgb, var(--tylina-danger) 10%, transparent);
 }
 
-.workspaceHistoryDiff > div[data-kind='omitted'] {
+.workspaceHistoryDiff > div[data-kind='omitted'], .workspaceHistoryDiff > div[data-kind='unavailable'] {
   color: var(--tylina-text-faint);
   font-style: italic;
 }

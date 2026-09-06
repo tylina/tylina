@@ -241,7 +241,8 @@ describe('workspace history renderer model', () => {
       kind: 'context',
       text: 'Previous 12',
       previousLine: 12,
-      currentLine: 12
+      currentLine: 12,
+      ending: 'none'
     })
   })
 

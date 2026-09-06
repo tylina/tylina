@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { JSX } from 'react'
 import IconClock from '@tabler/icons-react/dist/esm/icons/IconClock.mjs'
 import IconCode from '@tabler/icons-react/dist/esm/icons/IconCode.mjs'
@@ -88,11 +88,11 @@ export function WorkspaceHistoryModal({
   const visualDiffUnavailable = visualDiffState.status === 'unavailable'
   const activeDiffView =
     diffView === 'source' || visualDiffUnavailable ? 'source' : 'visual'
-  const diffLines = selectedChange && activeDiffView === 'source'
+  const diffLines = useMemo(() => selectedChange && activeDiffView === 'source'
     ? createWorkspaceHistoryDiffLines(previousText, currentText, {
         fullFile: showFullSource
       })
-    : []
+    : [], [selectedChange, activeDiffView, previousText, currentText, showFullSource])
   const visualUnavailableLabel = visualDiffUnavailable
     ? translateVisualDiffUnavailableReason(visualDiffState.reason, t)
     : ''

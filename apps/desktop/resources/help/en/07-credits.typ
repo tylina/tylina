@@ -218,6 +218,12 @@ Created by Mingzhen Zhuang and contributors. Merman renders Mermaid diagrams in 
 
 == Other libraries
 
+=== #link("https://github.com/kpdecker/jsdiff")[jsdiff 9.0.0]
+
+Created by Kevin Decker and contributors. jsdiff compares source revisions in Git and edit history.
+
+*License:* #link("https://github.com/kpdecker/jsdiff/blob/master/LICENSE")[BSD-3-Clause]
+
 === #link("https://github.com/TooTallNate/proxy-agents/tree/main/packages/data-uri-to-buffer")[data-uri-to-buffer 8.0.0]
 
 Created by Nathan Rajlich and contributors. It decodes data URLs used during image import.

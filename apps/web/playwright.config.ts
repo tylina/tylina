@@ -3,7 +3,7 @@ import { defineConfig } from '@playwright/test'
 const production = process.env.TYLINA_WEB_PRODUCTION === '1'
 
 export default defineConfig({
-  testDir: '../desktop/tests/browser', testMatch: production ? ['split-layout.pw.ts', 'help.pw.ts', 'content-import.pw.ts', 'agent-product.pw.ts', 'agent-recovery.pw.ts', 'agent-templates.pw.ts', 'git-pull.pw.ts', 'git.pw.ts', 'links.pw.ts', 'editor.pw.ts', 'navigation-input.pw.ts', 'fonts.pw.ts', 'chrome.pw.ts', 'menus.pw.ts', 'formatting.pw.ts', 'zoom.pw.ts', 'templates.pw.ts', 'template-insertion.pw.ts', 'history.pw.ts', 'git-history.pw.ts', 'github-cache.pw.ts', 'versioning-ux.pw.ts', 'sidebar-references.pw.ts', 'download-menu.pw.ts', 'presenter.pw.ts', 'exports.pw.ts', 'embedding-production.pw.ts'] : '**/*.pw.ts', workers: 1, timeout: 60_000,
+  testDir: '../desktop/tests/browser', testMatch: production ? ['split-layout.pw.ts', 'help.pw.ts', 'content-import.pw.ts', 'agent-product.pw.ts', 'agent-recovery.pw.ts', 'agent-templates.pw.ts', 'git-pull.pw.ts', 'git.pw.ts', 'links.pw.ts', 'editor.pw.ts', 'navigation-input.pw.ts', 'fonts.pw.ts', 'chrome.pw.ts', 'menus.pw.ts', 'formatting.pw.ts', 'zoom.pw.ts', 'templates.pw.ts', 'template-insertion.pw.ts', 'history.pw.ts', 'git-history.pw.ts', 'github-cache.pw.ts', 'versioning-ux.pw.ts', 'source-diff.pw.ts', 'sidebar-references.pw.ts', 'download-menu.pw.ts', 'presenter.pw.ts', 'exports.pw.ts', 'embedding-production.pw.ts'] : '**/*.pw.ts', workers: 1, timeout: 60_000,
   testIgnore: ['deployment.pw.ts', 'deployment-upgrade.pw.ts', 'site-navigation.pw.ts'],
   outputDir: '../../.benchmarks/web-browser',
   use: { baseURL: 'http://127.0.0.1:4181', headless: Boolean(process.env.CI), viewport: { width: 1440, height: 1000 },
