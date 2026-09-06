@@ -69,3 +69,39 @@ test('regional Sans and Mono selection shares one collection without fetching ot
   assert.ok(result.result.pages.length > 0)
   assert.deepEqual(compiler.take_missing_fonts(), [])
 })
+
+test('IBM Plex families typeset their scripts and math with real selected font slots', async () => {
+  const samples = [
+    ['Math', '$integral_0^1 x^2 dif x = 1/3$'], ['Mono', 'Monospaced 0123456789'],
+    ['Sans', 'Typography 0123456789'], ['Serif', 'Typography 0123456789'],
+    ['Sans Arabic', 'مرحبا بالعالم'], ['Sans Devanagari', 'नमस्ते'], ['Sans Hebrew', 'שלום'],
+    ['Sans KR', '안녕하세요'], ['Sans Thai', 'สวัสดี'], ['Sans Thai Looped', 'สวัสดี']
+  ]
+  for (const [name, sample] of samples) {
+    const family = `IBM Plex ${name}`, compiler = new WasmCompiler(), loaded = new Set()
+    try {
+      compiler.register_font_catalog(manifest.fontAssets.map(({ id, faces }) => ({ id, faces })))
+      const path = '/workspace/main.typ'
+      const setting = name === 'Math' ? '#show math.equation: set text' : '#set text'
+      let result
+      for (let attempt = 0; attempt < 16; attempt++) {
+        result = JSON.parse(compiler.request(JSON.stringify({ id: attempt + 1,
+          workspace: { rootPath: '/workspace', mainFilePath: path,
+            files: [{ path, contents: `${setting}(font: "${family}", fallback: false)\n${sample}` }], resources: [] },
+          query: { kind: 'compileToSvgPages' } })))
+        const missing = compiler.take_missing_fonts()
+        if (!missing.length) break
+        for (const id of missing) {
+          assert.ok(!loaded.has(id), `${family} re-requested an installed font`)
+          const asset = manifest.fontAssets.find((asset) => asset.id === id)
+          compiler.install_font(id, await readFile(new URL(`../generated/${asset.file}`, import.meta.url)))
+          loaded.add(id)
+        }
+      }
+      assert.equal(result.error, undefined, family)
+      assert.ok(result.result.pages.length > 0, family)
+      assert.ok(manifest.fontAssets.some((asset) => loaded.has(asset.id) &&
+        asset.faces.some((face) => face.family === family)), `${family} must be used by real Typst font selection`)
+    } finally { compiler.free() }
+  }
+})

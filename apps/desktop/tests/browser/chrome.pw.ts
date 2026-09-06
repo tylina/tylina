@@ -44,6 +44,7 @@ for (const theme of ['light', 'dark'] as const) {
     await agent.click()
     await expect(agent).toHaveAttribute('aria-pressed', 'true')
     await expect(page.locator('.workspaceTerminalLayout')).toHaveAttribute('data-agent-open', 'true')
+    await expect(page.locator('.workspaceAgentDockActions')).toBeVisible()
     await page.screenshot({ path: `../../.benchmarks/web-${theme}-agent-toggle.png` })
     await agent.click()
     await expect(agent).toHaveAttribute('aria-pressed', 'false')

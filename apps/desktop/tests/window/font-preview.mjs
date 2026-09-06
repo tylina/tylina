@@ -50,6 +50,7 @@ try {
   await agent.click()
   await expect(agent).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('.workspaceTerminalLayout')).toHaveAttribute('data-agent-open', 'true')
+  await expect(page.locator('.workspaceAgentDockActions')).toBeVisible()
   await page.screenshot({ path: join(root, '.benchmarks/electron-agent-toggle.png') })
   const openBounds = await surface.boundingBox()
   await page.mouse.move(openBounds.x + openBounds.width - 25, openBounds.y + 20)
