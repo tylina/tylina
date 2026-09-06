@@ -14,6 +14,7 @@ export interface WorkspaceGitStatus {
   remote: string | null
   head: string | null
   outgoing?: boolean
+  remoteCapabilities?: { pull: boolean; push: boolean; account: boolean }
   staged: WorkspaceGitChange[]
   unstaged: WorkspaceGitChange[]
   commits: { oid: string; message: string; timestamp: number }[]
@@ -60,15 +61,15 @@ export interface WorkspaceGitPullPreview {
 }
 export type WorkspaceGitMergeChoice = 'local' | 'remote' | 'base' | { text: string }
 
-export interface WorkspaceGitCommit {
+export interface WorkspaceGitCommitSummary {
   oid: string
-  tree: string
   parents: string[]
   author: WorkspaceGitAuthor
   timestamp: number
   message: string
   unpublished: boolean
 }
+export interface WorkspaceGitCommit extends WorkspaceGitCommitSummary { tree: string }
 export interface WorkspaceGitHistoryCursor { commit: string; page?: number }
 export interface WorkspaceGitCommitDetail {
   commit: WorkspaceGitCommit
@@ -77,7 +78,7 @@ export interface WorkspaceGitCommitDetail {
 }
 export interface WorkspaceGitHistoryApi {
   list(request: { rootPath: string; cursor?: WorkspaceGitHistoryCursor }, signal?: AbortSignal): Promise<{
-    commits: WorkspaceGitCommit[]; nextCursor: WorkspaceGitHistoryCursor | null
+    commits: WorkspaceGitCommitSummary[]; nextCursor: WorkspaceGitHistoryCursor | null
   }>
   read(request: { rootPath: string; oid: string; parent?: number }, signal?: AbortSignal): Promise<WorkspaceGitCommitDetail>
   diff(request: { rootPath: string; oid: string; parent?: number; path: string }, signal?: AbortSignal): Promise<WorkspaceGitDiff>

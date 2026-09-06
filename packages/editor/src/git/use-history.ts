@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { WorkspaceGitCommit, WorkspaceGitCommitDetail, WorkspaceGitDiff, WorkspaceGitHistoryApi, WorkspaceGitHistoryCursor } from '@tylina/editor-host/workspace-git'
+import type { WorkspaceGitCommitSummary, WorkspaceGitCommitDetail, WorkspaceGitDiff, WorkspaceGitHistoryApi, WorkspaceGitHistoryCursor } from '@tylina/editor-host/workspace-git'
 
 export function useGitHistory(api: WorkspaceGitHistoryApi, rootPath: string, initialCommit?: string | null) {
-  const [commits, setCommits] = useState<WorkspaceGitCommit[]>([])
+  const [commits, setCommits] = useState<WorkspaceGitCommitSummary[]>([])
   const [cursor, setCursor] = useState<WorkspaceGitHistoryCursor | null>(null)
   const [selected, select] = useState<string | null>(initialCommit ?? null)
   const [parent, setParent] = useState(0)

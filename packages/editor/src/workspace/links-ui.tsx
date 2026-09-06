@@ -4,6 +4,8 @@ import IconX from '@tabler/icons-react/dist/esm/icons/IconX.mjs'
 import { useEditorHost } from '../app/editor-host'
 import { useI18n } from '../app/locale'
 import { useDialogFocus } from '../app/use-dialog-focus'
+import { repositoryInputAddress, type RepositoryInputPlatform } from '@tylina/editor-host/repository-input'
+import { RepositoryFields } from './repository-fields'
 import './links.css'
 
 export function WorkspaceLinks() {
@@ -44,7 +46,8 @@ export function WorkspaceLinks() {
     request.current = id
     setBusy(true); setError(''); setProgress(null)
     try {
-      const opened = await api.open({ id, url: String(values.get('url')).trim(),
+      const target = repositoryInputAddress(String(values.get('url')), String(values.get('platform')) as RepositoryInputPlatform, String(values.get('site') ?? 'https://gitlab.com'))
+      const opened = await api.open({ id, ...target,
         ref: String(values.get('ref')).trim() || undefined, main: String(values.get('main')).trim() || undefined })
       if (request.current !== id) return
       if (opened) close()
@@ -66,10 +69,7 @@ export function WorkspaceLinks() {
         <button type="button" aria-label={t('common.close')} onClick={close}><IconX size={17} /></button></header>
       {mode === 'open' ? <form className="workspaceLinksBody" onSubmit={(event) => { void submit(event) }}>
         <p>{t('links.description')}</p>
-        <label>{t('links.url')}<input name="url" type="url" required maxLength={4096} placeholder="https://github.com/owner/repository" disabled={busy} /></label>
-        <label>{t('links.ref')}<input name="ref" maxLength={1024} disabled={busy} /></label>
-        <label>{t('links.main')}<input name="main" maxLength={4096} placeholder="main.typ" disabled={busy} /></label>
-        <p className="workspaceLinksHint">{t('links.mainHint')}</p>
+        <RepositoryFields busy={busy} />
         {busy && <p role="status">{progress ? t('links.progress', progress) : t('links.opening')}</p>}
         {error && <p role="alert" className="workspaceLinksError">{error}</p>}
         <footer><button type="button" onClick={close}>{t('links.cancel')}</button><button type="submit" disabled={busy}>{t('links.submit')}</button></footer>

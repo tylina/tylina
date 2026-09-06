@@ -36,7 +36,7 @@ This development preview includes Tylina's document-first writing, project, pres
 == Web and Harness
 
 - The Web editor runs Typst in a browser Worker and shares Document, Split, tools, history and presentations with Desktop.
-- Open GitHub projects, keep local working copies, or use the editor inside another Web application.
+- Open GitHub projects and public GitLab projects, keep local working copies, or use the editor inside another Web application.
 - Configure a browser model connection, such as DeepSeek, before starting its Agent.
 - Harness offers browser WASM and server-native compilation with the same document tools and Skills.
 

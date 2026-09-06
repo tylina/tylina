@@ -30,8 +30,9 @@ The real deployment acceptance runs with
 `pnpm --filter @tylina/web exec playwright test --config playwright.deployment.config.ts`.
 Set `TYLINA_DEPLOYMENT_URL` to a locally previewed combined site's `/app/` URL to
 verify before publishing, and `TYLINA_WEB_EXPECTED_REVISION` to the pinned revision.
-Without an override it checks the public website, including real GitHub downloads
-and cross-origin SDK embedding. It does not start a development server or intercept
+Without an override it checks the public website, including real GitHub/GitLab downloads
+and cross-origin SDK embedding. Agent checks use a controlled model response service
+while running actual document tools and restoring durable conversations. It does not start a development server or intercept
 application, compiler or remote repository requests.
 
 The installer verifies the checksum of every downloaded or cached archive and

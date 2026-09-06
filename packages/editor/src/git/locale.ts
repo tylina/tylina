@@ -1,5 +1,7 @@
 import { useI18n } from '../app/locale'
 const en = {
+  localCommitHint: 'Save this commit in the browser.',
+  remoteReadOnly: 'GitLab sync is not available yet. Edits and commits stay in this browser.',
   resolution: 'Resolution', chooseResolution: 'Choose a version…',
   copied: 'Commit ID copied', viewParent: 'View parent commit',
   historySource: 'History source', editHistory: 'Edit history', commitHistory: 'Git commits',
@@ -38,6 +40,8 @@ const en = {
   disconnected: 'Connect your account to push. You can edit and commit without signing in.'
 }
 const zh: typeof en = {
+  remoteReadOnly: 'GitLab 暂未支持同步，编辑和提交仅保存在此浏览器中。',
+  localCommitHint: '将提交保存在此浏览器中。',
   resolution: '解决方式', chooseResolution: '选择版本…',
   copied: '已复制提交 ID', viewParent: '查看父提交',
   historySource: '历史来源', editHistory: '编辑历史', commitHistory: 'Git 提交',

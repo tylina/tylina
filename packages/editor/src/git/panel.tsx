@@ -62,7 +62,7 @@ export function GitPanel({ api, rootPath, headerActions }: { api: WorkspaceGitAp
           <label>{t.name}<input autoFocus aria-label={t.name} autoComplete="name" value={author.name} onChange={(event) => setAuthor({ ...author, name: event.currentTarget.value })} /></label>
           <label>{t.email}<input aria-label={t.email} autoComplete="email" type="email" value={author.email} onChange={(event) => setAuthor({ ...author, email: event.currentTarget.value })} /></label>
         </fieldset> : null}
-        <div className="gitCommitActions"><button className="gitCommitButton" type="submit" aria-label={t.commit} title={t.commitHint}
+        <div className="gitCommitActions"><button className="gitCommitButton" type="submit" aria-label={t.commit} title={status.remoteCapabilities?.push === false ? t.localCommitHint : t.commitHint}
           disabled={busy || !message.trim() || !status.staged.length}><IconCheck size={14} />{t.commitShort}</button>
           <button type="button" className="gitAuthor" aria-label={t.editAuthor} title={`${t.editAuthor}${author.name ? ` · ${author.name}` : ''}`}
             aria-expanded={editingAuthor} onClick={() => setEditingAuthor(!editingAuthor)}><IconUser size={15} /></button></div>
@@ -78,8 +78,9 @@ export function GitPanel({ api, rootPath, headerActions }: { api: WorkspaceGitAp
         <ol>{status.commits.map((commit) => <li key={commit.oid}><button type="button" disabled={!api.history || !openHistory} title={commit.message}
           onClick={() => openHistory?.(rootPath, commit.oid)}><IconHistory size={13} /><span>{commit.message.split('\n')[0]}</span><code>{commit.oid.slice(0, 7)}</code><IconChevronRight size={12} /></button></li>)}</ol></section> : null}
     </>}
-    {api.account ? <footer className="gitAccountEntry"><button type="button" disabled={busy} onClick={() => setAccountOpen(true)}
+    {status && api.account && status.remoteCapabilities?.account !== false ? <footer className="gitAccountEntry"><button type="button" disabled={busy} onClick={() => setAccountOpen(true)}
       title={account ? t.account : t.connect}><IconBrandGithub size={15} /><span>{account ? account.login : t.connect}</span><IconChevronRight size={12} /></button></footer> : null}
+    {status?.remoteCapabilities?.push === false ? <p className="gitHint gitRemoteHint">{t.remoteReadOnly}</p> : null}
     {diff ? <GitDiff diff={diff.value} area={diff.area} returnFocus={diff.returnFocus} onClose={() => setDiff(null)} /> : null}
     {accountOpen ? <GitAccount api={api} onClose={() => setAccountOpen(false)} onConnected={() => { setAuthor(api.author() ?? author); refresh() }} /> : null}
   </div>

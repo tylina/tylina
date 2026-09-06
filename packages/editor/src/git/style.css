@@ -133,3 +133,6 @@ li[data-kind='deleted'] .gitChangeKind { color: var(--tylina-danger, #bc4c4c); }
   .gitPull > footer { flex-wrap: wrap; }
   .gitPull > footer > span { min-width: 100px; }
 }
+
+.gitPanel > .gitHint { padding: 10px; }
+.gitPanel > .gitRemoteHint { margin-top: auto; padding: 12px 10px; }

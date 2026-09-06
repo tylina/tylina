@@ -1,8 +1,8 @@
-import type { WorkspaceLinksApi, WorkspaceLinkOpenRequest } from '@tylina/editor-host/workspace-links'
+import { workspaceLinkAddress, type WorkspaceLinksApi, type WorkspaceLinkOpenRequest } from '@tylina/editor-host/workspace-links'
 import { parseWorkspaceAddress, writeWorkspaceAddress, repositoryWorkspaceKey, repositoryShareAddress, type WorkspaceAddress, type WorkspaceAddressRecord } from '@tylina/editor-host/workspace-address'
 import { createWorkspacePathRelative, createWorkspacePathChild } from '@tylina/editor-host/workspace-path'
 import type { PersistedWorkspaceRecord } from '@tylina/editor-host/workspace-persistence'
-import { GitHubRepositoryClient, parseGitHubLocation, initializeGit, gitObject } from '@tylina/repository'
+import { RepositoryReader, parseRepositoryLocation, initializeGit, gitObject } from '@tylina/repository'
 import { createEvent } from '../events'
 import type { createBrowserLifecycle } from '../lifecycle'
 import type { createBrowserMenus } from '../menus'
@@ -10,7 +10,7 @@ import type { BrowserWorkspaceStore } from './store'
 import { recentEntry } from './importing'
 import { addFiles, WORKSPACE_FILE_LIMIT, WORKSPACE_SIZE_LIMIT, FILE_SIZE_LIMIT } from './bytes'
 
-export function createBrowserWorkspaceLinks(store: BrowserWorkspaceStore, lifecycle: ReturnType<typeof createBrowserLifecycle>, menus: ReturnType<typeof createBrowserMenus>, client = new GitHubRepositoryClient()) {
+export function createBrowserWorkspaceLinks(store: BrowserWorkspaceStore, lifecycle: ReturnType<typeof createBrowserLifecycle>, menus: ReturnType<typeof createBrowserMenus>, client = new RepositoryReader()) {
   const show = createEvent<'open' | 'share'>()
   const progress = createEvent<{ id: string; completed: number; total: number; finished?: boolean }>()
   let pending: { id: string; abort: AbortController } | null = null
@@ -31,7 +31,7 @@ export function createBrowserWorkspaceLinks(store: BrowserWorkspaceStore, lifecy
     const relative = (path: string | null) => path === null ? null : createWorkspacePathRelative({ rootPath: current.rootPath, path })
     const display = menus.getState().displayState
     return {
-      target: remote && address.checkout ? { kind: 'repository', url: address.checkout.url, ref: address.checkout.ref } : { kind: 'local', id: address.id },
+      target: remote && address.checkout ? { kind: 'repository', url: address.checkout.url, ref: address.checkout.ref, provider: address.checkout.provider } : { kind: 'local', id: address.id },
       main: relative(current.mainFilePath), file: relative(current.activeSourceFilePath),
       view: display.slidesMode ? 'slides' : display.splitView ? 'split' : 'document'
     }
@@ -43,17 +43,18 @@ export function createBrowserWorkspaceLinks(store: BrowserWorkspaceStore, lifecy
       return existing
     }
     const target = address.target
-    const location = parseGitHubLocation(target.url)
+    const { location, provider } = parseRepositoryLocation(target.url, target.provider)
     if (target.ref && !location.tail) {
-      const existing = await store.database.findAddress('remoteKey', repositoryWorkspaceKey(location.url, target.ref))
+      const existing = await store.database.findAddress('remoteKey', repositoryWorkspaceKey(location.url, target.ref, provider))
       if (existing) return existing
     }
-    const revision = await client.resolve({ url: target.url, ref: target.ref, main: address.main ?? undefined }, signal)
+    const resolved = await client.resolve({ url: target.url, provider, ref: target.ref, main: address.main ?? undefined }, signal)
+    const { revision } = resolved
     if (address.main === undefined && revision.main) address.main = revision.main
-    const key = repositoryWorkspaceKey(revision.location.url, revision.ref)
+    const key = repositoryWorkspaceKey(revision.location.url, revision.ref, provider)
     const cached = await store.database.findAddress('remoteKey', key)
     if (cached) return cached
-    const result = await client.checkout(revision, { files: WORKSPACE_FILE_LIMIT, fileBytes: FILE_SIZE_LIMIT, totalBytes: WORKSPACE_SIZE_LIMIT }, signal,
+    const result = await client.checkout(resolved, { files: WORKSPACE_FILE_LIMIT, fileBytes: FILE_SIZE_LIMIT, totalBytes: WORKSPACE_SIZE_LIMIT }, signal,
       (completed, total) => progress.emit({ id, completed, total }))
     signal.throwIfAborted()
     const rootPath = `/workspaces/${crypto.randomUUID()}`
@@ -110,8 +111,7 @@ export function createBrowserWorkspaceLinks(store: BrowserWorkspaceStore, lifecy
     async open(request: WorkspaceLinkOpenRequest) {
       const url = new URL(request.url)
       const address = url.origin === base.origin ? parseWorkspaceAddress(url) : null
-      return openAddress(address ?? { target: { kind: 'repository', url: request.url, ref: request.ref },
-        main: request.main || undefined, view: request.view }, request.id)
+      return openAddress(workspaceLinkAddress(request, address), request.id)
     },
     cancel(id) { if (pending?.id === id) pending.abort.abort() },
     async share() {

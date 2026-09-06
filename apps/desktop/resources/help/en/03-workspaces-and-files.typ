@@ -50,11 +50,13 @@ Relative paths also work for images, bibliography files, CSV data, and other pro
 
 Use the file sidebar to create, rename, move, import, or delete items in the current workspace. Desktop stores Version History in application data and can start a terminal in the workspace folder. Web keeps documents and history in this browser; imported folders are copies, and exports use browser downloads.
 
-== Web addresses and GitHub
+== Web addresses and repositories
 
-*Open from URL…* opens a public GitHub repository or a repository you can access through your connected GitHub account. Choose the main file explicitly when the project has several documents. *Workspace links…* distinguishes this browser's editable copy from a remote commit that other people can open.
+*Open from URL…* accepts a repository, file, or Tylina workspace link. Select GitHub or GitLab to enter a repository path; for GitLab, choose the instance site as well. GitHub also supports repositories available through your connected account. GitLab currently opens public repositories.
 
-The Git sidebar stages exact file versions, creates local commits, and pulls or pushes through a connected GitHub account. A remote link contains published content; edits that have not been pushed stay in your local working copy. Download a ZIP before clearing browser storage.
+Expand *Branch and main file* when the project has several documents or you want a particular revision. Explicit options override the corresponding values in a pasted workspace link. *Workspace links…* distinguishes this browser's editable copy from a pinned remote commit that other people can open.
+
+The Git sidebar stages exact file versions and creates local commits. GitHub can pull and push through a connected account. GitLab supports remote commit history, file comparisons and separate branch working copies; GitLab login, pull and push are not available yet. A remote link contains published content; edits that have not been pushed stay in your local working copy. Download a ZIP before clearing browser storage.
 
 == Embedded editors
 

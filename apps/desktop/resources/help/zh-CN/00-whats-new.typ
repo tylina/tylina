@@ -36,7 +36,7 @@ _Tylina 0.3.1 开发预览版_
 == Web 与 Harness
 
 - Web 在浏览器 Worker 中运行 Typst，与桌面版共用文档、双栏、工具、历史与演示功能。
-- 可以打开 GitHub 项目、保留本地副本，或把编辑器嵌入其它 Web 应用。
+- 可以打开 GitHub 项目和公开的 GitLab 项目、保留本地副本，或把编辑器嵌入其它 Web 应用。
 - 在开始 Web Agent 会话前，配置 DeepSeek 等模型连接。
 - Harness 提供浏览器 WASM 和服务器原生编译两种版本，共用文档工具与 Skills。
 

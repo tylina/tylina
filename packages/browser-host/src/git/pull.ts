@@ -60,6 +60,7 @@ export function createGitPull(context: {
       prepared = null
       const state = await requireState(rootPath)
       if (!state.remote) throw new Error('This workspace has no remote branch')
+      if (state.remote.provider !== 'github') throw new Error('Pulling changes from this repository platform is not available yet')
       const workspace = snapshot(rootPath)
       const worktree = await gitWorktree(workspace, state, signal)
       if (gitChanges(state.head.files, state.index).length || gitChanges(state.index, worktree.files).length) {

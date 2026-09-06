@@ -12,11 +12,30 @@ export class GitLabHttp {
     private readonly credentials: () => GitLabCredentials | null = () => null) {}
 
   async json<T>(location: GitLabLocation, path: string, signal: AbortSignal): Promise<T> {
-    return JSON.parse(new TextDecoder().decode(await boundedBytes(await this.send(location, path, signal), 8 * 1024 * 1024))) as T
+    return JSON.parse(new TextDecoder().decode(await this.read(location, path, 8 * 1024 * 1024, signal))) as T
   }
 
   async bytes(location: GitLabLocation, path: string, limit: number, signal: AbortSignal): Promise<Uint8Array<ArrayBuffer>> {
-    return boundedBytes(await this.send(location, path, signal), limit)
+    return this.read(location, path, limit, signal)
+  }
+
+  private async read(location: GitLabLocation, path: string, limit: number, signal: AbortSignal): Promise<Uint8Array<ArrayBuffer>> {
+    const account = this.credentials()
+    const scope = account?.origin === location.origin && account.signal ? AbortSignal.any([signal, account.signal]) : signal
+    for (let attempt = 0; ; attempt++) {
+      scope.throwIfAborted()
+      try { return await boundedBytes(await this.send(location, path, scope), limit) }
+      catch (error) {
+        scope.throwIfAborted()
+        const timeout = error instanceof Error && error.name === 'TimeoutError'
+        const network = error instanceof TypeError
+        const transient = error instanceof GitLabResponseError && [500, 502, 503, 504].includes(error.status)
+        if (attempt === 0 && (timeout || network || transient)) { await retryDelay(scope); continue }
+        if (timeout) throw new Error('The GitLab download timed out. Check your connection and try opening the repository again.', { cause: error })
+        if (network) throw new Error('Could not reach GitLab. Check your connection and whether this site allows browser requests, then try again.', { cause: error })
+        throw error
+      }
+    }
   }
 
   private async send(location: GitLabLocation, path: string, signal: AbortSignal): Promise<Response> {
@@ -37,4 +56,13 @@ export class GitLabHttp {
     }
     return response
   }
+}
+
+function retryDelay(signal: AbortSignal): Promise<void> {
+  signal.throwIfAborted()
+  return new Promise((resolve, reject) => {
+    const abort = () => { clearTimeout(timer); reject(signal.reason) }
+    const timer = setTimeout(() => { signal.removeEventListener('abort', abort); resolve() }, 250)
+    signal.addEventListener('abort', abort, { once: true })
+  })
 }

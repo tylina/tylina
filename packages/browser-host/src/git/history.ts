@@ -1,12 +1,13 @@
-import type { WorkspaceGitCommit, WorkspaceGitHistoryApi } from '@tylina/editor-host/workspace-git'
+import type { WorkspaceGitCommitSummary, WorkspaceGitHistoryApi } from '@tylina/editor-host/workspace-git'
 import { decodeEditableUtf8Text } from '@tylina/editor-host/workspace-text-content'
-import { gitObject, readGitCommit, readGitTree, githubHistory, githubReadCommit, githubReadTree, gitChanges,
-  requireObjectId, type GitFile, type GitHistoryCommit, type GitObject, type GitRepositoryState, type GitHubRepositoryClient } from '@tylina/repository'
+import { gitObject, readGitCommit, readGitTree, githubHistory, githubReadCommit, githubReadTree, gitChanges, gitlabHistory, gitlabReadCommit,
+  requireObjectId, type GitFile, type GitHistoryCommit, type GitObject, type GitRepositoryState, type GitHubRepositoryClient, type GitLabRepositoryClient } from '@tylina/repository'
 import type { BrowserWorkspaceStore } from '../workspace/store'
 
 export function createGitHistory(options: {
   store: BrowserWorkspaceStore
   client: GitHubRepositoryClient
+  gitlab: GitLabRepositoryClient
   state(rootPath: string): Promise<GitRepositoryState>
   readBlob(state: GitRepositoryState, oid: string, signal: AbortSignal): Promise<GitObject>
   signal: AbortSignal
@@ -20,7 +21,7 @@ export function createGitHistory(options: {
     if (commitCache.size > 300) commitCache.delete(commitCache.keys().next().value!)
     return commit
   }
-  const project = (state: GitRepositoryState, commit: GitHistoryCommit): WorkspaceGitCommit => ({ ...commit,
+  const project = <T extends Omit<GitHistoryCommit, 'tree'>>(state: GitRepositoryState, commit: T): T & { unpublished: boolean } => ({ ...commit,
     unpublished: state.commits.some((entry) => entry.oid === commit.oid) })
   const localObject = async (state: GitRepositoryState, oid: string, type: 'commit' | 'tree') => {
     requireObjectId(oid)
@@ -35,7 +36,13 @@ export function createGitHistory(options: {
     const object = await localObject(state, oid, 'commit')
     if (object) return cached(state.rootPath, { ...readGitCommit(object.bytes), oid })
     if (!state.remote) throw new Error('The stored Git commit is missing')
-    return cached(state.rootPath, await githubReadCommit(client, state.remote.url, oid, signal))
+    if (state.remote.provider === 'github') return cached(state.rootPath, await githubReadCommit(client, state.remote.url, oid, signal))
+    const result = await gitlabReadCommit(options.gitlab, state.remote.url, oid, signal)
+    signal.throwIfAborted()
+    await store.database.transaction(async (transaction) => {
+      if (await transaction.hasWorkspace(state.rootPath)) result.objects.forEach((object) => transaction.writeGitObject(state.rootPath, object))
+    })
+    return cached(state.rootPath, result.commit)
   }
   const readFiles = async (state: GitRepositoryState, oid: string, signal: AbortSignal): Promise<GitFile[]> => {
     const files: GitFile[] = []
@@ -45,6 +52,7 @@ export function createGitHistory(options: {
       const object = await localObject(state, tree, 'tree')
       if (!object) {
         if (!state.remote) throw new Error('The stored Git tree is missing')
+        if (state.remote.provider !== 'github') throw new Error('The selected Git tree is no longer available. Select the commit again.')
         const remote = await githubReadTree(client, state.remote.url, tree, signal)
         signal.throwIfAborted()
         await store.database.transaction(async (transaction) => {
@@ -68,7 +76,7 @@ export function createGitHistory(options: {
       let next = cursor?.commit ?? state.head.commit
       if (!next) return { commits: [], nextCursor: null }
       requireObjectId(next)
-      const commits: WorkspaceGitCommit[] = []
+      const commits: WorkspaceGitCommitSummary[] = []
       if (!cursor?.page) {
         const seen = new Set<string>()
         while (next && commits.length < 30) {
@@ -84,6 +92,11 @@ export function createGitHistory(options: {
       }
       if (!state.remote) throw new Error('The stored Git history is incomplete')
       const page = cursor?.page ?? 1, anchor = next!
+      if (state.remote.provider === 'gitlab') {
+        const result = await gitlabHistory(options.gitlab, state.remote.url, anchor, page, signal)
+        return { commits: result.commits.map((commit) => project(state, commit)),
+          nextCursor: result.more ? { commit: anchor, page: page + 1 } : null }
+      }
       const result = await githubHistory(client, state.remote.url, anchor, page, signal)
       return { commits: result.commits.map((commit) => project(state, cached(rootPath, commit))),
         nextCursor: result.more ? { commit: anchor, page: page + 1 } : null }

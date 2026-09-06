@@ -27,15 +27,15 @@ export function GitSync({ api, status, busy, run, refresh, connect, onHistory, h
     </>, headerActions) : null}
     <div className="gitRepository"><IconGitBranch size={15} />
       {status?.remote && api.branches && api.openBranch ? <button type="button" className="gitBranchName" title={status.remote} aria-label={`${t.branches}: ${status.branch}`}
-        disabled={busy} onClick={(event) => setBranches(event.currentTarget)}><span>{status.branch}</span><IconChevronDown size={12} /></button> : <span>{status?.branch ?? t.local}</span>}
+        disabled={busy} onClick={(event) => setBranches(event.currentTarget)}><span>{status.branch}</span><IconChevronDown size={12} /></button> : <span>{status?.branch ?? (status ? t.local : '')}</span>}
     {status?.remote ? <div className="gitSyncActions">
-      {api.preparePull ? <button type="button" aria-label={t.pull} title={t.pull} disabled={busy} onClick={(event) => {
+      {api.preparePull && status.remoteCapabilities?.pull !== false ? <button type="button" aria-label={t.pull} title={t.pull} disabled={busy} onClick={(event) => {
         const returnFocus = event.currentTarget
         setNotice('')
         void run(async () => { const preview = await api.preparePull!(status.rootPath)
           if (preview) setPull({ preview, returnFocus }); else setNotice(t.upToDate) })
       }}><IconArrowDown size={15} /></button> : null}
-      {api.push ? <button type="button" aria-label={`${t.push}${status.commits.length ? ` (${status.commits.length})` : ''}`} title={t.push} disabled={busy || !status.outgoing} onClick={() => {
+      {api.push && status.remoteCapabilities?.push !== false ? <button type="button" aria-label={`${t.push}${status.commits.length ? ` (${status.commits.length})` : ''}`} title={t.push} disabled={busy || !status.outgoing} onClick={() => {
         setNotice('')
         if (api.account && !api.account.current()) connect()
         else void run(() => api.push!(status.rootPath))

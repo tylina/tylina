@@ -32,7 +32,7 @@ Tylina may use the network in the following situations:
 - Import Content may download an image from a public `http` or `https` address found in content you choose to import.
 - Desktop profiling may open a Tinymist trace in Perfetto after you start profiling.
 - Web downloads its application, fonts, Help and other packaged assets as needed; verified derived assets may be cached locally.
-- Web GitHub operations exchange repository contents and commits with GitHub. Pushing sends the selected local commits to the remote repository.
+- Opening a Web repository downloads its content and history from GitHub or the selected GitLab instance. GitHub push sends local commits to that repository. GitLab edits and commits currently remain in this browser; they are not uploaded.
 - Website, Feedback, and document links open in a browser.
 
 Requests sent to third-party services are covered by the privacy policy of that service.

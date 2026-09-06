@@ -157,11 +157,16 @@ remain server-owned, and the editor uses portable workspace identities.
 - [x] Add an independent GitLab REST checkout adapter with nested namespaces, instance-scoped
   credentials, pinned refs, bounded pagination/downloads and exact blob/subtree verification.
   Compare public checkout bytes and tree identity against native Git; verify browser HTTPS/CORS
-  transport directly without a proxy. This adapter is not yet exposed by the workspace UI.
-- [ ] Add an explicit repository platform selector, including GitHub and GitLab instance origins.
+  transport directly without a proxy.
+- [x] Add an explicit repository platform selector, including GitHub and GitLab instance origins.
   Preserve provider, site, repository, ref, main and active file in portable links;
-  keep local workspace identities distinct. Verify anonymous opens and authenticated synchronization
-  against each supported provider instead of treating every repository URL as GitHub.
+  keep local workspace identities distinct. Verify anonymous GitLab opens, local edits/commits,
+  refresh recovery, branch working copies and shared commit history through the real compiler.
+  Explicit main/ref options override a pasted workspace link without changing its other selections.
+- [ ] Add GitLab account connections and authenticated synchronization. Preserve exact local Git
+  history and review remote changes before applying them; verify against each supported provider.
+  The GitLab working copy currently exposes local commits, remote history and branch navigation,
+  with host capabilities withholding unsupported account/pull/push controls.
 - [x] Add shared Git sidebar, exact-file staging, readonly source/binary comparison and offline
   commits. Preserve BOM/resources, post-staging edits, commit-message drafts and focus.
   Verify real Git object identities, IndexedDB v2 migration, atomic writes and tab conflicts.
@@ -179,7 +184,8 @@ remain server-owned, and the editor uses portable workspace identities.
   The website pins a compiled release by revision, byte count and SHA-256. Verify public
   asset paths, continuous editing, selection replacement, navigation, ZIP fidelity, direct
   reload, actual GitHub downloads, presenter notes and cross-origin SDK embedding.
-  The deployment acceptance runs against the published build, without request interception.
+  Core deployment and public repository acceptance run against the published build without request
+  interception; Agent session checks use a controlled model provider with real workspace tools.
 - [x] Retain two prior releases' hashed chunks, Skill objects and template archives at deployment.
   Verify every archive's bytes and checksum, reject immutable URL collisions and enforce a total
   size budget. In real windows, keep each old editor open while upgrading its HTTP server, then

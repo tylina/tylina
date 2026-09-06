@@ -1,7 +1,7 @@
 import type { WorkspaceGitApi, WorkspaceGitStatus } from '@tylina/editor-host/workspace-git'
 import { decodeEditableUtf8Text } from '@tylina/editor-host/workspace-text-content'
 import { GitHubRepositoryClient, initializeGit, gitChanges, stageGit, unstageGit, commitGit, gitObject,
-  parseGitHubLocation, pushGitHub, githubBranches, type GitObject, type GitRepositoryState } from '@tylina/repository'
+  RepositoryReader, pushGitHub, type GitObject, type GitRepositoryState } from '@tylina/repository'
 import type { BrowserWorkspaceStore } from '../workspace/store'
 import type { createBrowserLifecycle } from '../lifecycle'
 import { createEvent } from '../events'
@@ -17,8 +17,9 @@ export function createBrowserGit(store: BrowserWorkspaceStore, lifecycle: Return
   channel.onmessage = ({ data }) => { if (typeof data === 'string') change.emit(data) }
   const account = createGitHubAccount(storageName, () => { const root = lifecycle.location()?.rootPath; if (root) change.emit(root) })
   const client = new GitHubRepositoryClient(undefined, account.credentials)
+  const reader = new RepositoryReader(client)
   let operation: AbortController | null = null
-  let openBranch: ((url: string, branch: string, signal: AbortSignal) => Promise<boolean>) | undefined
+  let openBranch: ((url: string, branch: string, signal: AbortSignal, provider: 'github' | 'gitlab') => Promise<boolean>) | undefined
   const lifetime = new AbortController()
   let previousRoot = lifecycle.location()?.rootPath
   const unsubscribe = lifecycle.subscribeWorkspace((workspace) => {
@@ -77,7 +78,7 @@ export function createBrowserGit(store: BrowserWorkspaceStore, lifecycle: Return
       return stored
     }
     if (!state.remote) throw new Error('The stored Git blob is missing')
-    const bytes = await client.readBlob(parseGitHubLocation(state.remote.url), oid, FILE_SIZE_LIMIT, signal)
+    const bytes = await reader.readBlob(state.remote, oid, FILE_SIZE_LIMIT, signal)
     const object = await gitObject('blob', bytes)
     signal.throwIfAborted()
     await store.database.transaction(async (transaction) => {
@@ -88,7 +89,7 @@ export function createBrowserGit(store: BrowserWorkspaceStore, lifecycle: Return
   const pull = createGitPull({ store, lifecycle, client, snapshot, requireState, readBlob, mutate, changed, signal: lifetime.signal })
   const api: WorkspaceGitApi = {
     ...pull.api,
-    history: createGitHistory({ store, client, state: requireState, readBlob, signal: lifetime.signal }),
+    history: createGitHistory({ store, client, gitlab: reader.gitlab, state: requireState, readBlob, signal: lifetime.signal }),
     onShow: show.subscribe, onChange: change.subscribe, account: account.api,
     author() {
       try {
@@ -102,7 +103,8 @@ export function createBrowserGit(store: BrowserWorkspaceStore, lifecycle: Return
       if (!state) return { rootPath, revision: -1, repository: false, branch: null, remote: null, head: null, staged: [], unstaged: [], commits: [] }
       const worktree = await gitWorktree(snapshot(rootPath), state, lifetime.signal)
       return { rootPath, revision: state.revision, repository: true, branch: state.remote?.ref ?? null,
-        remote: state.remote?.url ?? null, head: state.head.commit, outgoing: Boolean(state.remote && state.head.commit !== state.remote.commit), staged: gitChanges(state.head.files, state.index),
+        remote: state.remote?.url ?? null, remoteCapabilities: state.remote?.provider === 'gitlab'
+          ? { pull: false, push: false, account: false } : undefined, head: state.head.commit, outgoing: Boolean(state.remote && state.head.commit !== state.remote.commit), staged: gitChanges(state.head.files, state.index),
         unstaged: gitChanges(state.index, worktree.files), commits: state.commits.map(({ oid, message, timestamp }) => ({ oid, message, timestamp })).reverse() }
     },
     initialize(rootPath) { return mutate(async (signal) => {
@@ -150,6 +152,7 @@ export function createBrowserGit(store: BrowserWorkspaceStore, lifecycle: Return
     push(rootPath) { return mutate(async (signal) => {
       const state = await requireState(rootPath)
       if (!state.remote || !state.head.commit || state.head.commit === state.remote.commit) throw new Error('No local commits are ready to push')
+      if (state.remote.provider !== 'github') throw new Error('Publishing local commits to this repository platform is not available yet')
       await pushGitHub(client.http, state, (oid) => readBlob(state, oid, signal), signal)
       // The network write may already have succeeded when cancellation or another tab intervenes.
       // A later push recognizes our commit on the remote and safely retries this acknowledgment.
@@ -171,17 +174,17 @@ export function createBrowserGit(store: BrowserWorkspaceStore, lifecycle: Return
     async branches(rootPath, page) {
       const state = await requireState(rootPath)
       if (!state.remote) throw new Error('This workspace has no remote repository')
-      return githubBranches(client, state.remote.url, page, lifetime.signal)
+      return reader.branches(state.remote, page, lifetime.signal)
     },
     openBranch(rootPath, branch) { return mutate(async (signal) => {
       const state = await requireState(rootPath)
       if (!state.remote || !openBranch) throw new Error('Branch navigation is unavailable')
       snapshot(rootPath)
-      if (!await openBranch(state.remote.url, branch, signal)) throw new Error('Finish the current input or source draft before changing branches.')
+      if (!await openBranch(state.remote.url, branch, signal, state.remote.provider)) throw new Error('Finish the current input or source draft before changing branches.')
     }) },
     cancel() { operation?.abort(); account.cancel() }
   }
-  return { api, client, show: show.emit, setBranchNavigation(handler: NonNullable<typeof openBranch>) { openBranch = handler },
+  return { api, reader, show: show.emit, setBranchNavigation(handler: NonNullable<typeof openBranch>) { openBranch = handler },
     dispose() { lifetime.abort(); operation?.abort(); pull.reset(); unsubscribe(); account.dispose(); channel.close(); change.clear(); show.clear() }
   }
 }

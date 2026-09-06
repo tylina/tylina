@@ -1,14 +1,16 @@
 import { isCanonicalVirtualWorkspaceRelativePath } from './virtual-workspace-path'
 
+export type RepositoryProvider = 'github' | 'gitlab'
+
 export type WorkspaceView = 'document' | 'split' | 'slides'
 export type WorkspaceAddress = {
-  target: { kind: 'local'; id: string } | { kind: 'repository'; url: string; ref?: string }
+  target: { kind: 'local'; id: string } | { kind: 'repository'; url: string; ref?: string; provider?: RepositoryProvider }
   main?: string | null
   file?: string | null
   view?: WorkspaceView
 }
 
-const keys = ['workspace', 'repo', 'ref', 'main', 'file', 'view'] as const
+const keys = ['workspace', 'repo', 'provider', 'ref', 'main', 'file', 'view'] as const
 
 /** Query routes also work on static hosts and when the application is mounted below /app/. */
 export function parseWorkspaceAddress(url: URL): WorkspaceAddress | null {
@@ -16,6 +18,9 @@ export function parseWorkspaceAddress(url: URL): WorkspaceAddress | null {
   for (const key of keys) if (query.getAll(key).length > 1) throw new Error(`Duplicate address parameter: ${key}`)
   const id = query.get('workspace')
   const repository = query.get('repo')
+  const provider = query.get('provider')
+  if (provider !== null && provider !== 'github' && provider !== 'gitlab') throw new Error('Unknown repository platform')
+  if (provider !== null && repository === null) throw new Error('A repository platform requires a repository URL')
   if (id !== null && repository !== null) throw new Error('Choose one workspace in the address')
   if (id === null && repository === null) return null
   if (id !== null && (!id || id.length > 128 || !isCanonicalVirtualWorkspaceRelativePath(id) || id.includes('/'))) {
@@ -31,7 +36,7 @@ export function parseWorkspaceAddress(url: URL): WorkspaceAddress | null {
   const view = query.get('view')
   if (view !== null && view !== 'document' && view !== 'split' && view !== 'slides') throw new Error('Unknown document view')
   return {
-    target: id !== null ? { kind: 'local', id } : { kind: 'repository', url: repository!, ref: query.get('ref') ?? undefined },
+    target: id !== null ? { kind: 'local', id } : { kind: 'repository', url: repository!, ref: query.get('ref') ?? undefined, ...(provider ? { provider } : {}) },
     main: path('main'), file: path('file'), view: view ?? undefined
   }
 }
@@ -42,6 +47,7 @@ export function writeWorkspaceAddress(base: URL, address: WorkspaceAddress): URL
   if (address.target.kind === 'local') url.searchParams.set('workspace', address.target.id)
   else {
     url.searchParams.set('repo', address.target.url)
+    if (address.target.provider) url.searchParams.set('provider', address.target.provider)
     if (address.target.ref !== undefined) url.searchParams.set('ref', address.target.ref)
   }
   if (address.main !== undefined) url.searchParams.set('main', address.main ?? '')
@@ -52,7 +58,7 @@ export function writeWorkspaceAddress(base: URL, address: WorkspaceAddress): URL
 }
 
 export interface RepositoryCheckout {
-  provider: 'github' | 'gitlab'
+  provider: RepositoryProvider
   url: string
   ref: string
   commit: string
@@ -68,13 +74,13 @@ export interface WorkspaceAddressRecord {
   checkout?: RepositoryCheckout
 }
 
-export function repositoryWorkspaceKey(url: string, ref: string): string {
-  return JSON.stringify([url, ref])
+export function repositoryWorkspaceKey(url: string, ref: string, provider: RepositoryProvider = 'github'): string {
+  return JSON.stringify(provider === 'github' ? [url, ref] : [provider, url, ref])
 }
 
 export function repositoryShareAddress(address: WorkspaceAddress, checkout: RepositoryCheckout): WorkspaceAddress {
   const files = new Set(checkout.files.map((file) => file.path))
   const published = (path: string | null | undefined) => path == null || files.has(path) ? path : null
-  return { ...address, target: { kind: 'repository', url: checkout.url, ref: checkout.commit },
+  return { ...address, target: { kind: 'repository', url: checkout.url, ref: checkout.commit, provider: checkout.provider },
     main: published(address.main), file: published(address.file) ?? undefined }
 }

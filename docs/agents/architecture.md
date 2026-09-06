@@ -141,7 +141,8 @@ React renderer 负责产品 UI、Document target 状态机、输入、overlays�
 在同一 workspace 内导航使用当前 canonical text，不能从持久化旧内容重建已有 model/history。
 
 Web 使用 query 地址，保留部署目录。`workspace` 是不含本机路径的 opaque ID；
-`repo` 与独立 `ref` 标识远程工作副本。`main`、`file` 是 canonical relative paths，
+`provider`、包含站点的 `repo` 与独立 `ref` 标识远程工作副本。
+`main`、`file` 是 canonical relative paths，
 空 `main` 表示尚未选择主文件；`view` 选择 Document、Split 或 Slides。
 只切换 main/active file 时也保存对应记录；输入和自动保存不向浏览器 history 增加条目。
 地址索引与工作区内容在同一 IndexedDB transaction 中建立或删除。
@@ -157,8 +158,17 @@ GitLab 下载适配器独立于 GitHub API，按明确的 HTTPS instance origin 
 禁止重定向，取消账户会终止使用该凭据的请求。
 它按固定 commit 分页读取完整 tree，校验每个 blob 与路径对应的 subtree，
 保留二进制、BOM、换行和 executable mode，并在失败时取消并等待其余下载。
+只读下载发生网络中断、超时或临时服务器错误时最多重试一次；响应体也从头读取，
+用户取消或账户断开会终止重试，权限、大小和对象校验错误不能通过重试绕过。
 GitLab 的 root tree 由固定提交的完整 API entries 重建；原生 Git 拉取验证对象身份。
-此适配器尚未接入 Web 工作区入口，当前界面的远程打开和同步仍只提供 GitHub。
+Web 的「从链接打开」提供链接、GitHub 与 GitLab 选择；GitLab 显式填写 instance origin。
+仓库路径基于所选站点解析，完整 URL 必须与站点和平台一致；已知站点链接可以直接识别平台。
+手动填写的 main/ref 覆盖所粘贴 Tylina 地址的对应值，其余 file/view 选择保留。
+GitLab 工作副本复用相同的暂存、本地提交、差异、分支工作副本和 Git History 界面。
+历史列表只读取提交 metadata，选中提交后才读取、校验并缓存完整 tree；
+列表摘要不要求尚未下载的 tree ID，详细比较仍要求完整且有效的 Git tree。
+GitLab 当前只提供匿名远程读取；宿主按工作区声明能力，隐藏未实现的账户、拉取与推送操作，
+并说明编辑和提交保存在当前浏览器。GitHub 的认证与同步行为保持独立。
 
 ### Git 版本与同步
 
