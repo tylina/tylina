@@ -227,7 +227,7 @@ describe('external edit transition controller', () => {
     await act(async () => {
       harness.controller().handleCompileSettled(createEditorCompileQueueRequest(harness.state()), 'presented')
       await flushMicrotasks()
-      await vi.advanceTimersByTimeAsync(100)
+      await vi.advanceTimersByTimeAsync(121)
     })
     expect(harness.state().externalEditTransition).toBeNull()
   })
@@ -652,6 +652,57 @@ describe('external edit transition controller', () => {
     expect(harness.controller().focusBoxes).toHaveLength(1)
     expect(createEditorCompileWorkspace(harness.state()).files[filePath]?.contents)
       .not.toBe('Before\n\nT\n')
+  })
+
+  test('shares a motion identity only within one provider-backed typing node', async () => {
+    const harness = renderHarness({ root, initialState: createRenderedState('= Existing\n'),
+      provider: createProvider(), mode: 'adaptive' })
+    await act(async () => {
+      harness.controller().applyExternalRefresh(harness.state(),
+        createRefreshedState(harness.state(), '= Existing\n\n= First heading\n\n= Second heading\n'))
+      await flushMicrotasks()
+    })
+    const keys = new Map<number, string>()
+    while (harness.state().externalEditTransition) {
+      const patch = harness.state().externalEditTransition!
+      await act(async () => {
+        harness.controller().handleCompileSettled(createEditorCompileQueueRequest(harness.state()), 'presented')
+        await flushMicrotasks()
+      })
+      const key = harness.controller().focusMotionKey
+      expect(key).toBeTypeOf('string')
+      const start = patch.focusRange.start.offset
+      if (keys.has(start)) expect(key).toBe(keys.get(start))
+      else keys.set(start, key!)
+      await act(async () => { await vi.advanceTimersToNextTimerAsync() })
+    }
+    expect(new Set(keys.values()).size).toBe(2)
+    expect(harness.controller().focusMotionKey).toBeNull()
+  })
+
+  test('lets the final typing highlight finish its extension after a slow compile receipt', async () => {
+    const harness = renderHarness({ root, initialState: createRenderedState('= Existing\n'),
+      provider: createProvider(), mode: 'adaptive' })
+    await act(async () => {
+      harness.controller().applyExternalRefresh(harness.state(),
+        createRefreshedState(harness.state(), '= Existing\n\n= Added heading\n'))
+      await flushMicrotasks()
+    })
+    while (harness.state().externalEditTransition!.phaseIndex < harness.state().externalEditTransition!.phaseCount - 1) {
+      await act(async () => {
+        harness.controller().handleCompileSettled(createEditorCompileQueueRequest(harness.state()), 'presented')
+        await vi.advanceTimersToNextTimerAsync()
+      })
+    }
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1_000)
+      harness.controller().handleCompileSettled(createEditorCompileQueueRequest(harness.state()), 'presented')
+      await vi.advanceTimersByTimeAsync(100)
+    })
+    expect(harness.controller().active).toBe(true)
+    expect(harness.controller().focusBoxes).toHaveLength(1)
+    await act(async () => { await vi.advanceTimersByTimeAsync(21) })
+    expect(harness.controller().active).toBe(false)
   })
 
   test('skips failed typing checkpoints without changing canonical external text', async () => {

@@ -846,6 +846,7 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
       documentNodePreviewBoxes={sidebarToolNavigation.documentNodes.previewBoxes}
       externalEditTransitionBoxes={externalEditTransition.focusBoxes} externalEditTransitionPhase={externalEditTransitionPhase}
       externalEditTransitionRevealKey={externalEditTransition.revealKey}
+      externalEditTransitionMotionKey={externalEditTransition.focusMotionKey}
       documentCaretMappingPending={documentRenderedFeedback.caretMappingPending}
       documentCaretPresentationKey={documentRenderedFeedback.caretPresentationKey}
       documentSelectionMappingPending={documentRenderedFeedback.selectionMappingPending}

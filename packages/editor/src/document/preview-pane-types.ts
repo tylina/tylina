@@ -88,6 +88,7 @@ export interface PreviewPaneProps {
   externalEditTransitionBoxes?: EditorState['selectedRenderedSelectionBoxes']
   externalEditTransitionPhase?: 'remove' | 'add' | null
   externalEditTransitionRevealKey?: string | null
+  externalEditTransitionMotionKey?: string | null
   caretMappingPending?: boolean
   caretPresentationKey?: string | null
   selectionMappingPending?: boolean

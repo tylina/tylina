@@ -65,7 +65,7 @@ test('browser Agent source edits show real compiled external-edit animation', as
     await webMenuAction(page, 'Tools', 'Agent')
     await page.evaluate(() => {
       const phases: string[] = []
-      const highlights = { samples: 0, minimumOpacity: 1 }
+      const highlights = { samples: 0, minimumOpacity: 1, geometryTransitions: 0, maximumTransitionMs: 0 }
       Object.assign(window, { observedAgentEditPhases: phases, observedAgentHighlights: highlights })
       new MutationObserver(() => {
         const transition = document.querySelector('[data-testid="external-edit-transition"]')
@@ -73,6 +73,13 @@ test('browser Agent source edits show real compiled external-edit animation', as
         for (const box of document.querySelectorAll('[data-testid="external-edit-transition-box"]')) {
           highlights.samples++
           highlights.minimumOpacity = Math.min(highlights.minimumOpacity, Number(getComputedStyle(box).opacity))
+          for (const animation of box.getAnimations()) {
+            if (animation instanceof CSSTransition && ['width', 'height'].includes(animation.transitionProperty)) {
+              highlights.geometryTransitions++
+              highlights.maximumTransitionMs = Math.max(highlights.maximumTransitionMs,
+                Number(animation.effect?.getTiming().duration ?? 0))
+            }
+          }
         }
       }).observe(document.body, { childList: true, attributes: true, subtree: true, characterData: true })
     })
@@ -86,10 +93,12 @@ test('browser Agent source edits show real compiled external-edit animation', as
     const phases = await page.evaluate(() => (window as unknown as { observedAgentEditPhases: string[] }).observedAgentEditPhases)
     expect(phases.filter((phase) => phase === 'remove' || phase === 'add'), JSON.stringify({ phases: [...new Set(phases)], consoleErrors })).not.toEqual([])
     const highlights = await page.evaluate(() => (window as unknown as {
-      observedAgentHighlights: { samples: number; minimumOpacity: number }
+      observedAgentHighlights: { samples: number; minimumOpacity: number; geometryTransitions: number; maximumTransitionMs: number }
     }).observedAgentHighlights)
     expect(highlights.samples).toBeGreaterThan(0)
     expect(highlights.minimumOpacity).toBeGreaterThanOrEqual(.7)
+    expect(highlights.geometryTransitions).toBeGreaterThan(0)
+    expect(highlights.maximumTransitionMs).toBe(100)
     expect(consoleErrors.filter((error) => error.includes('External edit transition'))).toEqual([])
     await expect.poll(() => savedMain(page)).toBe('= Browser Agent\n\nEdited through the real workspace. 中文。\n')
   } finally { await api.close() }

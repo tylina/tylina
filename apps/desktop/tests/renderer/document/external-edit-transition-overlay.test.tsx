@@ -20,3 +20,25 @@ test('replaces mapped box geometry in place without remounting the previous high
     expect(container.childElementCount).toBe(0)
   } finally { act(() => root.unmount()) }
 })
+
+test('only extends highlights within the same mapped typing range, without moving between source nodes', () => {
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  const render = (motionKey: string | null, width: number, pageIndex = 0) =>
+    <ExternalEditTransitionOverlay pageIndex={pageIndex} pageSize={{ width: 500, height: 700 }}
+      phase="add" motionKey={motionKey} boxes={[{ pageIndex, x: 10, y: 20, width, height: 18 }]} />
+  try {
+    act(() => root.render(render('paragraph-one', 100)))
+    const first = container.querySelector('span')!
+    expect(first.dataset.motion).toBeUndefined()
+    act(() => root.render(render('paragraph-one', 150)))
+    expect(container.querySelector('span')).toBe(first)
+    expect(first.dataset.motion).toBe('extend')
+    act(() => root.render(render('paragraph-two', 80)))
+    expect(first.dataset.motion).toBeUndefined()
+    act(() => root.render(render('paragraph-two', 120, 1)))
+    expect(container.querySelector('span')!.dataset.motion).toBeUndefined()
+    act(() => root.render(render(null, 180, 1)))
+    expect(container.querySelector('span')!.dataset.motion).toBeUndefined()
+  } finally { act(() => root.unmount()) }
+})

@@ -12,7 +12,8 @@ export function DocumentPageRangeOverlays({
   nodeBoxes,
   selectionBoxes,
   externalEditTransitionBoxes,
-  externalEditTransitionPhase
+  externalEditTransitionPhase,
+  externalEditTransitionMotionKey
 }: {
   pageIndex: number
   pageSize: { width: number; height: number }
@@ -21,6 +22,7 @@ export function DocumentPageRangeOverlays({
   selectionBoxes: EditorState['selectedRenderedSelectionBoxes']
   externalEditTransitionBoxes: EditorState['selectedRenderedSelectionBoxes']
   externalEditTransitionPhase: 'remove' | 'add' | null
+  externalEditTransitionMotionKey: string | null
 }): JSX.Element {
   const primarySelectionBox = selectionBoxes[0]
   return (
@@ -47,6 +49,7 @@ export function DocumentPageRangeOverlays({
         pageIndex={pageIndex}
         pageSize={pageSize}
         phase={externalEditTransitionPhase}
+        motionKey={externalEditTransitionMotionKey}
       />
       {findBoxes.filter(({ box }) => box.pageIndex === pageIndex)
         .map(({ box, active }, index) => {

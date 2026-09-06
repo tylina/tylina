@@ -29,7 +29,8 @@ import {
 import { createWorkspacePathKey } from '@tylina/editor-host/workspace-path'
 import { createExternalEditAnimationTiming } from './external-edit-animation-timing'
 
-const FINAL_FRAME_MINIMUM_MS = 90
+// Leave room for the 100ms focus-box extension before releasing the final feedback.
+const FINAL_FRAME_MINIMUM_MS = 120
 const TRANSITION_QUERY_TIMEOUT_MS = 1_500
 const FOCUS_QUERY_TIMEOUT_MS = 500
 const TYPING_MAX_ADVANCE_STRIDE = 8
@@ -60,12 +61,14 @@ interface PresentedTransitionFeedback {
   boxes: RenderedSelectionBox[]
   phase: ExternalEditTransitionPreviewPatch['phase'] | null
   revealKey: string | null
+  motionKey: string | null
 }
 
 const EMPTY_PRESENTED_TRANSITION_FEEDBACK: PresentedTransitionFeedback = {
   boxes: [],
   phase: null,
-  revealKey: null
+  revealKey: null,
+  motionKey: null
 }
 
 export interface ExternalEditTransitionController {
@@ -73,6 +76,7 @@ export interface ExternalEditTransitionController {
   phase: ExternalEditTransitionPreviewPatch['phase'] | null
   focusBoxes: RenderedSelectionBox[]
   focusPageIndex: number | null
+  focusMotionKey: string | null
   revealKey: string | null
   finish(): void
   applyExternalRefresh(
@@ -207,6 +211,7 @@ export function useExternalEditTransition({
       if (boxes.length) setPresentedFeedback({
         boxes,
         phase: 'remove',
+        motionKey: null,
         revealKey: `external-edit:${transition.id}:${frameIndex}:departing`
       })
       commitFrame()
@@ -443,19 +448,19 @@ export function useExternalEditTransition({
     const scheduleAdvance = (): void => {
       // A late mapping must not advance a newer frame, resource revision or edit session.
       if (!isCurrentFrame()) return
+      const isLastFrame = transition.frameIndex === transition.frames.length - 1
       if (transition.mode === 'adaptive' && currentFrame?.typing) {
         const frameLatency = Math.max(
           0,
           performance.now() - transition.frameStartedAt
         )
-        const delay = outcome === 'failed'
-          ? 0
-          : Math.max(0, transition.targetFrameMs - frameLatency)
+        const delay = outcome === 'failed' ? 0 : Math.max(
+          isLastFrame ? FINAL_FRAME_MINIMUM_MS : 0, transition.targetFrameMs - frameLatency
+        )
         cancelAdvanceTimer()
         advanceTimerRef.current = setTimeout(advance, delay)
         return
       }
-      const isLastFrame = transition.frameIndex === transition.frames.length - 1
       const targetTime = transition.startedAt +
         transition.durationMs *
           (transition.frameIndex + 1) /
@@ -488,6 +493,10 @@ export function useExternalEditTransition({
       if (boxes.length) setPresentedFeedback({
         boxes,
         phase: currentPatch.phase,
+        // Typing checkpoints extend one AST-backed source node; a new node must not inherit its motion.
+        motionKey: currentFrame?.typing && currentPatch.phase === 'add'
+          ? JSON.stringify([transition.id, currentPatch.filePath, currentPatch.focusRange.start.offset])
+          : null,
         revealKey:
           `external-edit:${transition.id}:${frameIndex}:${draftRevision}`
       })
@@ -538,6 +547,7 @@ export function useExternalEditTransition({
       : editorState.externalEditTransition?.phase ?? null,
     focusBoxes: feedback.boxes,
     focusPageIndex: resolveExternalEditFocusPageIndex(feedback.boxes),
+    focusMotionKey: feedback.motionKey,
     revealKey: feedback.revealKey,
     finish: () => finishTransition(),
     applyExternalRefresh,

@@ -348,6 +348,14 @@
   background: color-mix(in srgb, #2aa879 14%, transparent);
 }
 
+.externalEditTransitionBox[data-motion='extend'] {
+  transition: width 100ms cubic-bezier(0.2, 0, 0, 1), height 100ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .externalEditTransitionBox[data-motion='extend'] { transition: none; }
+}
+
 .typstIncrementalSvgRoot {
   position: absolute;
   z-index: 0;
