@@ -19,6 +19,14 @@ export class DocumentCommandQueue {
   #pending: QueuedDocumentCommand[] = []
   #running = false
   #advanceScheduled = false
+  #listeners = new Set<() => void>()
+
+  readonly isPending = (): boolean => this.#running || this.#pending.length > 0
+  readonly subscribe = (listener: () => void): (() => void) => {
+    this.#listeners.add(listener)
+    return () => { this.#listeners.delete(listener) }
+  }
+  #changed(): void { this.#listeners.forEach((listener) => listener()) }
 
   constructor(schedule: (action: () => void) => void) {
     this.#schedule = schedule
@@ -31,6 +39,15 @@ export class DocumentCommandQueue {
   ): void {
     this.#pending.push({ run, cancel, retention })
     this.#runNext()
+    this.#changed()
+  }
+
+  run<T>(action: () => T | Promise<T>): Promise<T> {
+    return new Promise<T>((resolve, reject) => this.enqueue((settled) => {
+      try {
+        Promise.resolve(action()).then(resolve, reject).finally(settled)
+      } catch (error) { reject(error); settled() }
+    }, (reason) => reject(new Error(`Document command cancelled: ${reason}`))))
   }
 
   cancelPending(reason: DocumentCommandCancellation = 'explicit'): void {
@@ -46,6 +63,7 @@ export class DocumentCommandQueue {
         command.cancel?.(reason)
       }
     }
+    this.#changed()
   }
 
   #runNext = (): void => {
@@ -60,6 +78,7 @@ export class DocumentCommandQueue {
       settled = true
       this.#running = false
       this.#advanceScheduled = true
+      this.#changed()
       this.#schedule(() => {
         this.#advanceScheduled = false
         this.#runNext()

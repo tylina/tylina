@@ -64,17 +64,19 @@ export function isDocumentEditingSurfaceActive(state: EditorState): boolean {
 export function canAcceptDocumentInput({
   state,
   hasDocumentIntelligence,
-  hasCanonicalSelection
+  hasCanonicalSelection,
+  hasPendingDocumentCommand = false
 }: {
   state: EditorState
   hasDocumentIntelligence: boolean
   hasCanonicalSelection: boolean
+  hasPendingDocumentCommand?: boolean
 }): boolean {
   return Boolean(
     isDocumentEditingSurfaceActive(state) &&
     !state.documentNodeDragPreview &&
     hasDocumentIntelligence &&
-    (hasCanonicalSelection || state.documentComposition) &&
+    (hasCanonicalSelection || state.documentComposition || hasPendingDocumentCommand) &&
     state.preview.kind === 'typst'
   )
 }

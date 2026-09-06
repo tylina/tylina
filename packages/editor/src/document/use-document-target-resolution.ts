@@ -71,7 +71,8 @@ export function useDocumentTargetResolution({
   openSourceLensDraft,
   openDocumentPreambleForBoundaryMove,
   openDocumentPreambleForMove,
-  onDocumentTargetResolved
+  onDocumentTargetResolved,
+  commandQueue: sharedCommandQueue
 }: {
   documentIntelligence: DocumentTargetResolutionProvider | undefined
   editorStateRef: MutableRefObject<EditorState>
@@ -94,6 +95,7 @@ export function useDocumentTargetResolution({
     target: DocumentTarget | null
   ) => boolean
   onDocumentTargetResolved?(target: DocumentTarget | null): void
+  commandQueue?: DocumentCommandQueue
 }): DocumentTargetResolutionController {
   const fallbackRenderedPositionPreferenceRef =
     useRef<DocumentRenderedPositionPreference | null>(null)
@@ -105,8 +107,7 @@ export function useDocumentTargetResolution({
       window.setTimeout(action, 0)
     })
   }
-  const commandQueue = commandQueueRef.current
-  const pendingDocumentActionCountRef = useRef(0)
+  const commandQueue = sharedCommandQueue ?? commandQueueRef.current
   const hasSourceSurface = (): boolean => hasSourceLens() || hasDocumentPreamble()
 
   function updateEditorStateSynchronously(update: (state: EditorState) => EditorState): void {
@@ -141,29 +142,20 @@ export function useDocumentTargetResolution({
   }
 
   function hasPendingDocumentAction(): boolean {
-    return pendingDocumentActionCountRef.current > 0
+    return commandQueue.isPending()
   }
 
   function runAfterPendingDocumentCommands(
     action: () => unknown,
     onSourceLens?: () => unknown
   ): void {
-    pendingDocumentActionCountRef.current += 1
-    let released = false
-    const release = (): void => {
-      if (released) return
-      released = true
-      pendingDocumentActionCountRef.current -= 1
-    }
     enqueueDocumentCommand((onSettled) => {
       if (hasSourceSurface() && !onSourceLens) {
         cancelPendingDocumentCommands('source-lens')
-        release()
         onSettled()
         return
       }
       const settle = (): void => {
-        release()
         onSettled()
       }
       try {
@@ -180,7 +172,7 @@ export function useDocumentTargetResolution({
         return
       }
       settle()
-    }, release, {
+    }, undefined, {
       dependencyFailure: Boolean(onSourceLens),
       sourceLens: Boolean(onSourceLens)
     })

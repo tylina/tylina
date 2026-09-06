@@ -35,9 +35,13 @@ test('two real embeddings isolate edits, styles, bytes, host persistence, failur
   await expect(preview).toHaveAttribute('data-preview-zoom', '1')
   await cdp.detach()
   await expect(first.getByTestId('monaco-source-editor')).toHaveCount(0)
-  await first.locator('.typstPage').click({ position: { x: 110, y: 89 } })
+  const text = first.locator('.typst-text').first()
+  await text.scrollIntoViewIfNeeded()
+  const textBounds = (await text.boundingBox())!
+  await page.mouse.click(textBounds.x + textBounds.width / 2, textBounds.y + textBounds.height / 2)
   await first.getByTestId('document-input-bridge').focus()
   await page.keyboard.insertText('独立。')
+
   await expect.poll(() => page.evaluate(async (url) => (await import(/* @vite-ignore */ url)).main(0), driver)).toContain('独立。')
   expect(await page.evaluate(async (url) => (await import(/* @vite-ignore */ url)).main(1), driver)).toBe('Second workspace.')
   expect(await page.evaluate(async (url) => (await import(/* @vite-ignore */ url)).save(0), driver)).toBe(true)

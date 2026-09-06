@@ -16,6 +16,7 @@ import {
 import { useDocumentInputHandlers } from './document/use-document-input-handlers'
 import { useDocumentPlannedInput } from './document/use-document-planned-input'
 import { useDocumentPageInteractions } from './document/page-interactions'
+import { useDocumentCommandQueue } from './document/use-document-command-queue'
 import { useDocumentContextChrome } from './document/use-document-context-chrome'
 import { useDocumentFunctionArgumentEditor } from './document/use-document-function-argument-editor'
 import { useDocumentBlockActions } from './document/use-document-block-actions'
@@ -308,10 +309,12 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
   const sourceLensLanguageContextRef = useRef(sourceLensLanguageContext)
   sourceLensLanguageContextRef.current = sourceLensLanguageContext
   const sourceLensOwnsDocumentInput = Boolean(sourceLensDraft) || documentSelectionActivationPending
+  const documentCommands = useDocumentCommandQueue()
   const canEditDocument = canAcceptDocumentInput({
     state: editorState,
     hasDocumentIntelligence: Boolean(documentIntelligence),
-    hasCanonicalSelection: Boolean(sourceSelection)
+    hasCanonicalSelection: Boolean(sourceSelection),
+    hasPendingDocumentCommand: documentCommands.pending
   }) && !externalEditTransition.active && !sourceLensOwnsDocumentInput
   const documentFind = useDocumentFind({
     applicationMenu,
@@ -426,6 +429,7 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
     handlePreviewPageDragEnd, handlePreviewPageDragCancel, handlePreviewPageDoubleClick,
     isDocumentDragSelectionActive, handlePreviewPagePoint, handlePreviewPageFollowLink
   } = useDocumentPageInteractions({
+    commandQueue: documentCommands.queue,
     documentIntelligence,
     editorStateRef,
     setEditorState,
@@ -684,6 +688,7 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
     requestQuickInsert
   })
   const documentTargetResolution = useDocumentTargetResolution({
+    commandQueue: documentCommands.queue,
     documentIntelligence,
     editorStateRef,
     setEditorState,

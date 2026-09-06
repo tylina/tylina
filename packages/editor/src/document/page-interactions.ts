@@ -14,7 +14,6 @@ import {
   applyDocumentPointTargetResolution,
   applySelectedRenderedSelectionBoxes,
   applySelectedSourceRange,
-  canDocumentInteractWithSourceRange,
   canApplyResolvedDocumentDragSelection,
   canResolveDocumentCompileTarget,
   createDocumentInteractableFilePaths,
@@ -43,6 +42,9 @@ import {
 import type { PreviewPagePoint, PreviewPagePointerPoint } from './preview-pane'
 import type { DocumentRenderedPositionPreference } from './use-rendered-source-feedback'
 import { resolveDocumentPointTarget } from './document-point-target-resolution'
+import { advanceDocumentSelectionDoubleClickCandidate, consumeDocumentSelectionDoubleClickCandidate,
+  isDocumentSelectionDoubleClickCandidateCurrent, type DocumentSelectionDoubleClickCandidate } from './selection-double-click'
+import type { DocumentCommandQueue } from './document-command-queue'
 
 type DocumentPageHitProvider = Pick<
   TylinaApi['documentIntelligence'],
@@ -56,17 +58,6 @@ interface DocumentDragAnchor extends PreviewPagePointerPoint {
   renderGeneration: number
   sourceRevision: number
   compileRequestKey: string
-}
-
-interface DocumentSelectionDoubleClickCandidate {
-  selectedSourceRange: SourceRange
-  selectionBoxes: EditorState['selectedRenderedSelectionBoxes']
-  workspaceRootPath: EditorState['workspace']['rootPath']
-  workspaceMainFilePath: EditorState['workspace']['mainFilePath']
-  renderGeneration: number
-  sourceRevision: number
-  nextPointerSequenceId: number
-  readyPointerSequenceId: number | null
 }
 
 interface DocumentDragResolutionJob {
@@ -127,10 +118,11 @@ export interface DocumentPageInteractions {
 export function useDocumentPageInteractions({
   documentIntelligence,
   editorStateRef,
-  setEditorState,
+  setEditorState: publishEditorState,
   sourceLensDraftRef,
   onDocumentTargetResolved,
-  onRequestDocumentSelectionActivation
+  onRequestDocumentSelectionActivation,
+  commandQueue
 }: {
   documentIntelligence: DocumentPageHitProvider | undefined
   editorStateRef: MutableRefObject<EditorState>
@@ -138,7 +130,15 @@ export function useDocumentPageInteractions({
   sourceLensDraftRef: MutableRefObject<unknown | null>
   onDocumentTargetResolved?(target: DocumentTarget | null): void
   onRequestDocumentSelectionActivation?(range: SourceRange | null): void
+  commandQueue?: DocumentCommandQueue
 }): DocumentPageInteractions {
+  function setEditorState(update: SetStateAction<EditorState>): void {
+    const state = editorStateRef.current
+    const next = typeof update === 'function' ? update(state) : update
+    if (next === state) return
+    editorStateRef.current = next
+    publishEditorState(next)
+  }
   const documentDragAnchorRef = useRef<DocumentDragAnchor | null>(null)
   const renderedPositionPreferenceRef =
     useRef<DocumentRenderedPositionPreference | null>(null)
@@ -177,7 +177,6 @@ export function useDocumentPageInteractions({
         shiftKey
       })
     stopDocumentDragResolutionQueue(documentDragResolutionQueueRef.current)
-    documentPointRequestIdRef.current += 1
     documentDragRequestIdRef.current += 1
     documentDragLastAppliedRequestIdRef.current = 0
     setIsDocumentDragSelectionActive(false)
@@ -270,16 +269,14 @@ export function useDocumentPageInteractions({
     if (pointerEndAction === 'click') {
       stopDocumentDragResolutionQueue(queue)
       setIsDocumentDragSelectionActive(false)
-      handlePreviewPagePoint(point)
-      return Promise.resolve()
+      return handlePreviewPagePoint(point)
     }
 
     if (pointerEndAction === 'shift-click') {
       selectionDoubleClickCandidateRef.current = null
       stopDocumentDragResolutionQueue(queue)
       setIsDocumentDragSelectionActive(false)
-      handlePreviewPageShiftClick(point)
-      return Promise.resolve()
+      return handlePreviewPageShiftClick(point)
     }
 
     if (!anchor || pointerEndAction === 'ignore') {
@@ -512,12 +509,12 @@ export function useDocumentPageInteractions({
     )
   }
 
-  function handlePreviewPageShiftClick(point: PreviewPagePoint): void {
+  function handlePreviewPageShiftClick(point: PreviewPagePoint): Promise<void> {
     const requestId = ++documentPointRequestIdRef.current
     const sourceState = editorStateRef.current
     const sourceRequestKey = createEditorCompileRequestKey(sourceState)
 
-    void resolveSourceRangeForPagePoint(sourceState, point)
+    return resolveSourceRangeForPagePoint(sourceState, point)
       .then(async (focusRange) => {
         if (
           !focusRange ||
@@ -564,7 +561,7 @@ export function useDocumentPageInteractions({
       .catch(() => undefined)
   }
 
-  function handlePreviewPageDoubleClick(point: PreviewPagePoint): void {
+  async function handlePreviewPageDoubleClick(point: PreviewPagePoint): Promise<void> {
     const selectionCandidate = consumeDocumentSelectionDoubleClickCandidate({
       candidate: selectionDoubleClickCandidateRef.current,
       state: editorStateRef.current,
@@ -607,7 +604,7 @@ export function useDocumentPageInteractions({
     const sourceState = editorStateRef.current
     const sourceRequestKey = createEditorCompileRequestKey(sourceState)
 
-    void resolveDocumentPointTarget({
+    return resolveDocumentPointTarget({
       provider: documentIntelligence,
       state: sourceState,
       point,
@@ -661,7 +658,7 @@ export function useDocumentPageInteractions({
       })
   }
 
-  function handlePreviewPagePoint(point: PreviewPagePoint): void {
+  async function handlePreviewPagePoint(point: PreviewPagePoint): Promise<void> {
     renderedPositionPreferenceRef.current = null
     if (sourceLensDraftRef.current) {
       return
@@ -671,7 +668,7 @@ export function useDocumentPageInteractions({
     const sourceState = editorStateRef.current
     const sourceRequestKey = createEditorCompileRequestKey(sourceState)
 
-    void resolveDocumentPointTarget({
+    return resolveDocumentPointTarget({
       provider: documentIntelligence,
       state: sourceState,
       point,
@@ -836,10 +833,16 @@ export function useDocumentPageInteractions({
     isDocumentDragSelectionActive,
     handlePreviewPageDragStart,
     handlePreviewPageDragMove,
-    handlePreviewPageDragEnd,
+    handlePreviewPageDragEnd: (point) => commandQueue
+      ? commandQueue.run(() => handlePreviewPageDragEnd(point)).catch(() => undefined)
+      : handlePreviewPageDragEnd(point),
     handlePreviewPageDragCancel,
-    handlePreviewPageDoubleClick,
-    handlePreviewPagePoint,
+    handlePreviewPageDoubleClick: (point) => { void (commandQueue
+      ? commandQueue.run(() => handlePreviewPageDoubleClick(point)).catch(() => undefined)
+      : handlePreviewPageDoubleClick(point)) },
+    handlePreviewPagePoint: (point) => { void (commandQueue
+      ? commandQueue.run(() => handlePreviewPagePoint(point)).catch(() => undefined)
+      : handlePreviewPagePoint(point)) },
     handlePreviewPageFollowLink
   }
 }
@@ -853,107 +856,4 @@ function isSamePreviewPagePoint(
     left.pagePoint.x === right.pagePoint.x &&
     left.pagePoint.y === right.pagePoint.y
   )
-}
-
-function advanceDocumentSelectionDoubleClickCandidate({
-  candidate,
-  state,
-  point,
-  pointerSequenceId,
-  shiftKey
-}: {
-  candidate: DocumentSelectionDoubleClickCandidate | null
-  state: EditorState
-  point: PreviewPagePoint
-  pointerSequenceId: number
-  shiftKey: boolean
-}): DocumentSelectionDoubleClickCandidate | null {
-  if (shiftKey) {
-    return null
-  }
-
-  if (
-    candidate &&
-    candidate.nextPointerSequenceId === pointerSequenceId &&
-    isDocumentSelectionDoubleClickCandidateCurrent(candidate, state) &&
-    isPreviewPagePointInsideSelectionBoxes(point, candidate.selectionBoxes)
-  ) {
-    return {
-      ...candidate,
-      readyPointerSequenceId: pointerSequenceId
-    }
-  }
-
-  const selectedSourceRange = state.selectedSourceRange
-  const selectionBoxes = state.selectedRenderedSelectionBoxes
-  if (
-    !selectedSourceRange ||
-    selectedSourceRange.start.offset === selectedSourceRange.end.offset ||
-    selectionBoxes.length === 0 ||
-    !isPreviewPagePointInsideSelectionBoxes(point, selectionBoxes)
-  ) {
-    return null
-  }
-
-  return {
-    selectedSourceRange: {
-      filePath: selectedSourceRange.filePath,
-      start: { ...selectedSourceRange.start },
-      end: { ...selectedSourceRange.end }
-    },
-    selectionBoxes: selectionBoxes.map((box) => ({ ...box })),
-    workspaceRootPath: state.workspace.rootPath,
-    workspaceMainFilePath: state.workspace.mainFilePath,
-    renderGeneration: state.workspace.renderGeneration,
-    sourceRevision: state.workspace.sourceRevision,
-    nextPointerSequenceId: pointerSequenceId + 1,
-    readyPointerSequenceId: null
-  }
-}
-
-function consumeDocumentSelectionDoubleClickCandidate({
-  candidate,
-  state,
-  point,
-  pointerSequenceId
-}: {
-  candidate: DocumentSelectionDoubleClickCandidate | null
-  state: EditorState
-  point: PreviewPagePoint
-  pointerSequenceId: number
-}): DocumentSelectionDoubleClickCandidate | null {
-  return (
-    candidate &&
-    candidate.readyPointerSequenceId === pointerSequenceId &&
-    isDocumentSelectionDoubleClickCandidateCurrent(candidate, state) &&
-    isPreviewPagePointInsideSelectionBoxes(point, candidate.selectionBoxes)
-  )
-    ? candidate
-    : null
-}
-
-function isDocumentSelectionDoubleClickCandidateCurrent(
-  candidate: DocumentSelectionDoubleClickCandidate,
-  state: EditorState
-): boolean {
-  return (
-    state.workspace.rootPath === candidate.workspaceRootPath &&
-    state.workspace.mainFilePath === candidate.workspaceMainFilePath &&
-    state.workspace.renderGeneration === candidate.renderGeneration &&
-    state.workspace.sourceRevision === candidate.sourceRevision &&
-    canDocumentInteractWithSourceRange(state, candidate.selectedSourceRange)
-  )
-}
-
-function isPreviewPagePointInsideSelectionBoxes(
-  point: PreviewPagePoint,
-  boxes: EditorState['selectedRenderedSelectionBoxes']
-): boolean {
-  return boxes.some((box) => (
-    box.pageIndex === point.pageIndex &&
-    box.x <= point.pagePoint.x &&
-    point.pagePoint.x <= box.x + box.width &&
-    box.y - box.height <= point.pagePoint.y &&
-    point.pagePoint.y <= box.y
-  ))
 }

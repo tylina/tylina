@@ -283,10 +283,11 @@ describe('Document page pointer selection', () => {
       controllerRef
     })
 
+    let pendingFinish: Promise<void> | undefined
     await act(async () => {
       const point = { ...dragPoint(90), shiftKey: true }
       controllerRef.current?.handlePreviewPageDragStart(point)
-      await controllerRef.current?.handlePreviewPageDragEnd(point)
+      pendingFinish = controllerRef.current?.handlePreviewPageDragEnd(point)
       await Promise.resolve()
     })
     const newerSelection = sourceRange(initial, source.length, source.length)
@@ -294,7 +295,7 @@ describe('Document page pointer selection', () => {
 
     await act(async () => {
       resolveTarget({ kind: 'visibleStructure', range: structureRange })
-      await new Promise((resolve) => window.setTimeout(resolve, 0))
+      await pendingFinish
     })
 
     expect(stateRef.current.selectedSourceRange).toEqual(newerSelection)

@@ -8,6 +8,9 @@ Document 是默认写作面。只要用户仍在 Document 中编辑，每次点�
 
 Typst source 仍是唯一 canonical state。
 Document 接收的是文档意图，provider 与 editor state 再把意图翻译为 source patch、lens draft 或 preview-only anchor。
+点击、Shift+Click 和最终拖选的 provider 定位，与方向键和文字输入使用同一命令队列。
+定位 pending 时保留原生输入处理器；先同步发布 provider 返回的源码位置，再处理随后输入。
+后一次点击不能取消已经接收文字所依赖的前一次定位，也不能把文字投到后来选区。
 
 ## Canonical 与 Draft
 
