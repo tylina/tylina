@@ -154,6 +154,10 @@ remain server-owned, and the editor uses portable workspace identities.
 - [ ] Add physical-page URL navigation and additional remote Git providers. Complete symlink,
   submodule and LFS materialization; oversized or incomplete repositories currently fail explicitly.
   Add private-repository access with the authenticated Git workflow below.
+- [x] Add an independent GitLab REST checkout adapter with nested namespaces, instance-scoped
+  credentials, pinned refs, bounded pagination/downloads and exact blob/subtree verification.
+  Compare public checkout bytes and tree identity against native Git; verify browser HTTPS/CORS
+  transport directly without a proxy. This adapter is not yet exposed by the workspace UI.
 - [ ] Add an explicit repository platform selector, including GitHub and GitLab instance origins.
   Preserve provider, site, repository, ref, main and active file in portable links;
   keep local workspace identities distinct. Verify anonymous opens and authenticated synchronization

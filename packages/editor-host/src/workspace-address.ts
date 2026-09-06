@@ -52,7 +52,7 @@ export function writeWorkspaceAddress(base: URL, address: WorkspaceAddress): URL
 }
 
 export interface RepositoryCheckout {
-  provider: 'github'
+  provider: 'github' | 'gitlab'
   url: string
   ref: string
   commit: string

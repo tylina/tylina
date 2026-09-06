@@ -1,4 +1,6 @@
-import { GitHubHttp, type GitHubCredentials, boundedBytes } from './github-http'
+import { boundedBytes } from './http-body'
+import type { RepositoryLimits } from './checkout'
+import { GitHubHttp, type GitHubCredentials } from './github-http'
 import { parseGitHubLocation, githubApiPath, type GitHubLocation } from './github-location'
 import { gitBlobId, requireObjectId } from './objects'
 import { GitHubResponseError } from './github-http'
@@ -12,7 +14,6 @@ export interface GitHubRevision {
   tree: string
   main?: string
 }
-export interface RepositoryLimits { files: number; fileBytes: number; totalBytes: number }
 
 /** Fetch and bytes only: the same client can run in a browser, Node host or integration. */
 export class GitHubRepositoryClient {

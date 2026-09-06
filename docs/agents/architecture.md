@@ -153,6 +153,13 @@ Web 使用 query 地址，保留部署目录。`workspace` 是不含本机路径
 共享界面分别给出本浏览器的工作副本地址和固定远程 commit 的分享地址；
 后者不包含尚未推送的修改。Repository metadata、凭据与宿主 query 不写入导出文档或分享链接。
 
+GitLab 下载适配器独立于 GitHub API，按明确的 HTTPS instance origin 限定凭据；
+禁止重定向，取消账户会终止使用该凭据的请求。
+它按固定 commit 分页读取完整 tree，校验每个 blob 与路径对应的 subtree，
+保留二进制、BOM、换行和 executable mode，并在失败时取消并等待其余下载。
+GitLab 的 root tree 由固定提交的完整 API entries 重建；原生 Git 拉取验证对象身份。
+此适配器尚未接入 Web 工作区入口，当前界面的远程打开和同步仍只提供 GitHub。
+
 ### Git 版本与同步
 
 Git HEAD、index、未推送提交和不可变 blob/tree/commit 独立于 canonical workspace。
