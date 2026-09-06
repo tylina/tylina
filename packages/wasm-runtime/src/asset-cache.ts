@@ -14,6 +14,17 @@ export interface AssetRequest {
 /** Derived bytes only. Canonical workspaces use a separate durable store. */
 export async function loadAsset(request: AssetRequest): Promise<Uint8Array<ArrayBuffer>> {
   request.signal?.throwIfAborted()
+  // Preview, LSP and source tools own separate Workers. A shared origin lock lets
+  // the next consumer read verified cached bytes instead of downloading them again.
+  // Mutable catalogs deliberately retain their network-first refresh semantics.
+  if (!request.networkFirst && typeof navigator !== 'undefined' && navigator.locks) {
+    return navigator.locks.request(`${CACHE_NAME}:${request.url}`, { signal: request.signal }, () => loadCachedAsset(request))
+  }
+  return loadCachedAsset(request)
+}
+
+async function loadCachedAsset(request: AssetRequest): Promise<Uint8Array<ArrayBuffer>> {
+  request.signal?.throwIfAborted()
   const cache = typeof caches !== 'undefined'
     ? await caches.open(CACHE_NAME).catch(() => null)
     : null
@@ -69,6 +80,7 @@ async function validate(bytes: Uint8Array<ArrayBuffer>, request: AssetRequest) {
   if (request.sha256 && await sha256(bytes) !== request.sha256) {
     throw new Error(`Integrity check failed for ${assetName(request.url)}`)
   }
+  request.signal?.throwIfAborted()
   request.validate?.(bytes)
 }
 

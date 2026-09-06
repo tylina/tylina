@@ -62,7 +62,9 @@ test('Chinese font loading keeps Source editable and compiles its latest revisio
   let release!: () => void
   const gate = new Promise<void>((resolve) => { release = resolve })
   let downloads = 0
-  await page.route('**/*.otf', async (route) => { downloads++; await gate; await route.continue() })
+  for (const suffix of ['otf', 'ttf', 'ttc']) {
+    await page.route(`**/*.${suffix}`, async (route) => { downloads++; await gate; await route.continue() })
+  }
   try {
     await page.goto('/')
     const picker = page.waitForEvent('filechooser')

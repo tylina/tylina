@@ -80,3 +80,39 @@ test('Font import rejects malformed bytes before changing a working workspace', 
   expect((await savedWorkspace(page))?.resources).toEqual(before?.resources)
   expect(await savedMain(page)).toBe('Preserve this document.')
 })
+
+test('the font catalog stays lazy and a failed sample can retry without editing the document', async ({ page }) => {
+  const downloads: string[] = []
+  let plexAttempts = 0
+  page.on('request', (request) => {
+    const name = new URL(request.url()).pathname.split('/').at(-1)!
+    if (['.otf', '.ttf', '.ttc'].some((suffix) => name.endsWith(suffix))) downloads.push(name)
+  })
+  await page.route('**/IBMPlexSerif-Regular*.otf', async (route) => {
+    if (plexAttempts++ === 0) await route.fulfill({ status: 503, body: 'Temporarily unavailable' })
+    else await route.continue()
+  })
+  await page.addInitScript(() => localStorage.setItem('tylina.locale', 'en'))
+  await page.goto('/')
+  await page.getByTestId('document-input-bridge').waitFor()
+  await page.getByTestId('document-input-bridge').focus()
+  await page.keyboard.insertText('Lazy fonts preserve this document.')
+  await expect.poll(() => savedMain(page)).toBe('Lazy fonts preserve this document.')
+  await expect(page.locator('.typst-doc')).toBeVisible()
+  const original = await savedMain(page)
+  expect(downloads.some((file) => file.includes('CJK') || file.includes('Plex'))).toBe(false)
+  await webMenuAction(page, 'Tools', 'Fonts')
+  const dialog = page.getByRole('dialog', { name: 'Fonts', exact: true })
+  for (const name of ['Noto Sans CJK HK', 'Noto Sans Mono CJK TC', 'Noto Serif CJK JP', 'IBM Plex Math', 'IBM Plex Sans Thai Looped']) {
+    await expect(dialog.locator('.fontBrowserList button').filter({ hasText: name }).first()).toBeAttached()
+  }
+  expect(downloads.some((file) => file.includes('Plex'))).toBe(false)
+  await dialog.getByLabel('Preview text').fill('Typography 0123456789')
+  await dialog.getByRole('button', { name: /^IBM Plex Serif \d+$/ }).click()
+  await expect(dialog.locator('.fontBrowserSample [role="status"]')).toContainText('HTTP 503')
+  await dialog.getByRole('button', { name: 'Retry', exact: true }).click()
+  await expect(dialog.getByRole('img', { name: 'Typst preview in IBM Plex Serif', exact: true })).toBeVisible()
+  expect(plexAttempts).toBe(2)
+  expect(await savedMain(page)).toBe(original)
+  await page.screenshot({ path: '../../.benchmarks/web-expanded-fonts.png' })
+})

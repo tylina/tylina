@@ -385,11 +385,13 @@
 .fontWorkspaceFiles { padding: 12px; max-height: 220px; overflow-y: auto; border-top: 1px solid var(--tylina-border-subtle); }
 .fontWorkspaceFiles h3 { margin: 0 0 8px; font-size: 12px; font-weight: 600; }
 .fontWorkspaceFiles p { margin: 8px 0 0; color: var(--tylina-text-muted); font-size: 11px; line-height: 1.5; }
+.fontBrowserSample button,
 .fontWorkspaceFiles button {
   display: flex; align-items: center; gap: 6px; max-width: 100%; padding: 5px 7px;
   border: 1px solid var(--tylina-border); border-radius: 4px;
   color: var(--tylina-text); background: var(--tylina-surface); font: inherit; font-size: 12px;
 }
+.fontBrowserSample button:hover,
 .fontWorkspaceFiles button:hover { background: var(--tylina-surface-hover); }
 .fontWorkspaceFiles ul { list-style: none; padding: 0; margin: 8px 0 0; }
 .fontWorkspaceFiles li button { display: block; border: 0; text-align: left; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }

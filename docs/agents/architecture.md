@@ -761,6 +761,9 @@ WASM 不读取宿主磁盘或系统字体；包依赖由真实 Typst registry qu
 不能扫描 source 文本猜 import，也不能把下载中的部分包交给编译器。
 字体资源与 WASM 分离，由宿主控制加载；替换环境后重新创建 compile session 和增量 renderer。
 Web FontBook 先注册由真实字体生成的 family、variant 与 Unicode coverage metadata。
+内置目录包含锁定的 Typst assets、Noto CJK 五种地区的 Sans、Serif、Mono 和常用 IBM Plex 系列。
+Noto 集合文件共享地区字形，按真实选中的字重下载；目录元数据与字体 bytes 分离。
+构建固定 upstream revision、长度与 SHA-256，并保留每个来源的许可证与 Typst NOTICE。
 Typst 选择尚未下载的 font slot 时登记该 asset，Worker 验证并加载 bytes 后重试查询；
 有待加载字体的临时编译结果不交给 renderer。字体替换必须验证 bytes 与 metadata 一致。
 工作区中的字体 resources 变化会重建该 Worker 的字体环境，删除的字体不能残留在下一次编译中。
@@ -769,6 +772,8 @@ Font Browser 的 sample 在隔离的临时 source snapshot 中真实编译；
 异步结果按当前 family、sample 与资源生命周期丢弃，不进入 canonical source、history 或保存。
 字体、编译器与 registry archive 使用独立的、有容量上限的派生缓存；
 缓存不可用时继续正常下载。
+可用的 Web Locks 按不可变资源 URL 协调同源 Worker 的读取与下载；
+每个消费者仍独立验证和安装 bytes，不共享可变编译器实例。可变目录保留 network-first 更新。
 下载失败后，下一次请求保留已验证的字体和包 bytes，
 重建失败的 font slots 与派生查询，由当前源码重新发现依赖。
 相同源码可以重试；删掉失败依赖后的源码必须立即恢复，不能继续等待旧依赖下载。

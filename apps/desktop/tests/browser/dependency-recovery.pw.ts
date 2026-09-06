@@ -9,7 +9,7 @@ for (const mode of ['compiler', 'language'] as const) {
   for (const dependency of ['font', 'package'] as const) {
     test(`${mode} recovers when edits remove an unavailable ${dependency}`, async ({ page }) => {
       let failedDownloads = 0
-      await page.route(dependency === 'package' ? '**/tylina-browser-package-1.0.0.tar.gz' : '**/NotoSerifCJKsc-Regular.otf', async (route) => {
+      await page.route(dependency === 'package' ? '**/tylina-browser-package-1.0.0.tar.gz' : '**/NotoSerifCJK-Regular.ttc', async (route) => {
         failedDownloads++
         await route.fulfill({ status: 503, body: 'Temporarily unavailable' })
       })
@@ -29,7 +29,7 @@ for (const mode of ['compiler', 'language'] as const) {
           } else await route.fulfill({ status: 200, contentType: 'application/gzip', body })
         })
       }
-      if (dependency === 'font') await page.route('**/NotoSerifCJKsc-Regular.otf', async (route) => {
+      if (dependency === 'font') await page.route('**/NotoSerifCJK-Regular.ttc', async (route) => {
         if (attempts++ === 0) await route.fulfill({ status: 503, body: 'Temporarily unavailable' })
         else await route.continue()
       })

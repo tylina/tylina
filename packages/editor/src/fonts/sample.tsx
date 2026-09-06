@@ -10,6 +10,7 @@ export function FontSample({ family, workspace }: { family: string; workspace: W
   const compile = useEditorHost()?.documentIntelligence?.compileToSvgPages
   const [sample, setSample] = useState('Typography 字体排版 0123456789')
   const [preview, setPreview] = useState<{ svg?: string; error?: string }>({})
+  const [retry, setRetry] = useState(0)
 
   useEffect(() => {
     let cancelled = false
@@ -25,7 +26,7 @@ export function FontSample({ family, workspace }: { family: string; workspace: W
         .catch((error: unknown) => { if (!cancelled) setPreview({ error: error instanceof Error ? error.message : String(error) }) })
     }, 120)
     return () => { cancelled = true; clearTimeout(timer) }
-  }, [compile, family, sample, workspace.rootPath, workspace.mainFilePath, workspace.resources])
+  }, [compile, family, sample, retry, workspace.rootPath, workspace.mainFilePath, workspace.resources])
 
   return <div className="fontBrowserSample">
     <label>
@@ -34,8 +35,13 @@ export function FontSample({ family, workspace }: { family: string; workspace: W
     </label>
     {preview.svg
       ? <img alt={t('font.previewAlt', { family })} src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(preview.svg)}`} />
-      : <p role="status" className={preview.error ? 'isError' : undefined}>
-        {preview.error ? t('font.previewFailed', { error: preview.error }) : t(compile ? 'font.previewLoading' : 'common.notReady')}
-      </p>}
+      : <div>
+        <p role="status" className={preview.error ? 'isError' : undefined}>
+          {preview.error ? t('font.previewFailed', { error: preview.error }) : t(compile ? 'font.previewLoading' : 'common.notReady')}
+        </p>
+        {preview.error ? <button type="button" onClick={() => setRetry((attempt) => attempt + 1)}>
+          {t('common.retry')}
+        </button> : null}
+      </div>}
   </div>
 }

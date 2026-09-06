@@ -70,7 +70,7 @@
     "preview": "pnpm --filter @tylina/desktop preview",
     "prepare:web-runtime": "node scripts/prepare-web-runtime.mjs",
     "pretest:wasm": "pnpm prepare:web-runtime",
-    "test:wasm": "node --test packages/wasm-runtime/tests/compiler.test.mjs",
+    "test:wasm": "node --test packages/wasm-runtime/tests/*.test.mjs",
     "pretest:wasm:browser": "pnpm prepare:web-runtime",
     "test:wasm:browser": "pnpm --filter @tylina/wasm-runtime exec playwright test",
     "dev:web": "pnpm --filter @tylina/web dev",

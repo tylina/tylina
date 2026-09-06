@@ -5,7 +5,7 @@ test('production Worker client lazily loads CJK/math fonts and uses the shared p
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   page.on('request', (request) => {
-    if (new URL(request.url()).pathname.endsWith('.otf')) downloadedFonts.add(request.url())
+    if (['.otf', '.ttf', '.ttc'].some((suffix) => new URL(request.url()).pathname.endsWith(suffix))) downloadedFonts.add(request.url())
   })
   await page.goto('http://127.0.0.1:4180/tests/worker-client.html')
   expect(downloadedFonts.size).toBe(0)
@@ -18,7 +18,7 @@ test('production Worker client lazily loads CJK/math fonts and uses the shared p
   expect(downloadedFonts.size).toBeLessThan(8)
   expect(errors).toEqual([])
   downloadedFonts.clear()
-  await page.route('**/*.otf*', (route) => route.abort())
+  for (const suffix of ['otf', 'ttf', 'ttc']) await page.route(`**/*.${suffix}*`, (route) => route.abort())
   await page.route('**/*.wasm*', (route) => route.abort())
   await page.reload()
   await page.locator('#run').click()
