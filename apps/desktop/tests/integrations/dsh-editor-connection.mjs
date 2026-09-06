@@ -155,3 +155,19 @@ test('upgrade enforces the host authorization and browser Origin boundary', asyn
     assert.equal(registrations, 0)
   } finally { await host.dispose() }
 })
+
+test('MCP configuration belongs to the current binding and rejects normalized foreign paths', async () => {
+  for (const path of ['/tylina/mcp/bound', '/tylina/mcp/../api']) {
+    const host = await setup(async () => ({ mcp: { path, token: 'fixture-capability'.repeat(3) }, dispose() {} }))
+    const editor = client(host, 'mcp-owner')
+    try {
+      if (path.endsWith('/api')) await assert.rejects(editor.ready, /Invalid MCP address/)
+      else {
+        await editor.ready
+        assert.equal(editor.mcpConfiguration().mcpServers.tylina.url, new URL(path, host.url).href.replace('ws:', 'http:'))
+        editor.dispose()
+        assert.throws(() => editor.mcpConfiguration(), /Reconnect/)
+      }
+    } finally { editor.dispose(); await host.dispose() }
+  }
+})

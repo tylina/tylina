@@ -13,7 +13,7 @@ test('every advertised Skill and supported reference ships exact bytes, with laz
   const calls: string[] = []
   const reader = createBrowserSkillResourceReader(base, { fetch: async (input, init) => {
     const url = new URL(String(input)), path = url.pathname.slice('/app/'.length)
-    expect(init?.credentials).toBe('omit'); expect(init?.redirect).toBe('error')
+    expect(init?.credentials).toBe('same-origin'); expect(init?.redirect).toBe('error')
     calls.push(path)
     return new Response(assets.get(path), { status: assets.has(path) ? 200 : 404 })
   } })

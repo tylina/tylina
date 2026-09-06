@@ -4,6 +4,7 @@ import { IconLayoutSidebarRight, IconMessageCircle, IconRefresh, IconX } from '@
 import { openHarnessDocument, prepareHarnessProject, type HarnessDocument } from './document'
 import { en, zh } from './locale'
 import { css } from './styles'
+import { McpConnectionButton } from './mcp-connection'
 
 const params = new URL(location.href).searchParams
 const strings = params.get('locale') === 'zh' ? zh : en
@@ -66,6 +67,7 @@ function ProjectWindow() {
   }
   return <main className="tylina-dsh-panel" style={{ width: '100%', border: 0 }}>
     <header className="tylina-dsh-bar"><strong>Tylina</strong><span className="tylina-dsh-session">{params.get('project')}</span>
+      <McpConnectionButton getDocument={() => current.current} t={t} disabled={busy} />
       <button type="button" title={t('retry')} aria-label={t('retry')} disabled={busy} onClick={() => {
         if (current.current) void current.current.reconnectTools().catch(report)
         else setAttempt((value) => value + 1)

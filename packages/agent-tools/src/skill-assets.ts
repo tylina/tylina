@@ -11,7 +11,7 @@ export function createBrowserSkillResourceReader(base: URL, options: {
   let manifest: Promise<Map<string, SkillResourceAsset>> | null = null
   const cache = new Map<string, Uint8Array<ArrayBuffer>>()
   const load = async (url: URL, limit: number, fresh = false) => {
-    const response = await request(url, { credentials: 'omit', redirect: 'error', cache: fresh ? 'no-cache' : 'default',
+    const response = await request(url, { credentials: 'same-origin', redirect: 'error', cache: fresh ? 'no-cache' : 'default',
       signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)]) })
     if (!response.ok || !response.body) throw new Error('The packaged Skill resource could not be loaded')
     const reader = response.body.getReader(), chunks: Uint8Array[] = []

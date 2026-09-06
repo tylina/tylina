@@ -2,6 +2,7 @@ import { cp, mkdir, readFile, writeFile, access, chmod, rm } from 'node:fs/promi
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { copyBundledLicenses } from './bundle-licenses.mjs'
 
 const base = dirname(fileURLToPath(import.meta.url))
 const root = join(base, '../..')
@@ -16,13 +17,14 @@ await cp(join(root, 'vendor/tinymist/LICENSE'), join(directory, 'dist/licenses/t
 for (const [dependency, file] of [['react', 'react.txt'], ['react-dom', 'react-dom.txt'], ['@tabler/icons-react', 'tabler-icons.txt']]) {
   await cp(join(dirname(require.resolve(`${dependency}/package.json`)), 'LICENSE'), join(directory, 'dist/licenses', file))
 }
-
-await build({ entryPoints: [join(base, target === 'wasm' ? 'plugin/src/index.ts' : 'bundle-native/src/index.ts')], outfile: join(directory, 'dist/index.js'),
+const serverBuild = await build({ entryPoints: [join(base, target === 'wasm' ? 'plugin/src/index.ts' : 'bundle-native/src/index.ts')], outfile: join(directory, 'dist/index.js'),
+  metafile: true,
   bundle: true, platform: 'node', format: 'esm', target: 'node22',
   external: ['@deepseek-ai/cordis', '@deepseek-ai/dsh-skill-filesystem', '@deepseek-ai/dsh-session/types', '@deepseek-ai/dsh-llm/message', 'ws'],
   alias: { '@tylina/dsh-plugin': join(base, 'plugin/src/index.ts') },
   banner: { js: "import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);" }
 })
+await copyBundledLicenses(serverBuild.metafile, join(directory, 'dist/licenses'))
 // The Harness module table supplies React; Tylina's editor itself stays in its iframe.
 await build({ entryPoints: [join(base, 'plugin/src/client/index.tsx')], outfile: join(directory, 'dist/client.js'),
   bundle: true, platform: 'browser', format: 'cjs', target: 'es2022', jsx: 'automatic',

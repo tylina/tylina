@@ -291,7 +291,17 @@ Node 仅接受 Agent 文件系统 provider 明确映射到宿主的目录，不�
 不能把压缩后只留在原始日志中的说明视为仍然有效；同一次模型请求不得重复加入。
 断开时拒绝结果不明的调用，不自动重放；隐藏文档保留工具，卸载等待注册与会话销毁。
 应用资源与 socket 使用 Harness Connection 的认证和 Host/Origin 检查。
+文档顶栏的 MCP 入口为其他客户端复制当前编辑器的 Streamable HTTP 配置；
+普通 Harness Agent 仍直接获得同一份 18 项工具，不重复注册 MCP 前缀工具。
+每个编辑器生成独立的 endpoint 与 bearer capability，只在认证后的编辑器连接中交付，
+不导出 Harness 登录凭据，不写入工作区、偏好或分享 URL。
+关闭、重连、换项目或窗口交接立即撤销旧 endpoint，旧客户端不能自动跟随新项目。
+MCP 入口复用 Harness 的 Host/Origin 检查，另以当前 capability 认证机器客户端。
+官方 SDK 校验共用 schema；2025 客户端保留有界的协议 session，以关联单独发送的取消通知，
+新协议使用 per-request transport。两者均调用同一个 live editor 和 Node script runtime。
+编辑器生命周期结束会取消 pending MCP calls，不自动重放结果不明的修改。
 同源编译资源请求携带宿主会话，跨源 package registry 请求不携带登录凭据。
+按需读取的 Skills manifest 与内容寻址资源同样携带同源会话，保留大小、路径和 hash 校验。
 分发包包含构建后的应用与运行时，不依赖 `local/` checkout、安装脚本或运行时下载 binary。
 
 ### Main 与 preload

@@ -236,7 +236,11 @@ remain server-owned, and the editor uses portable workspace identities.
   retain each project's main selection and transfer exclusive tools without cross-project writes.
   Window handoff recreates the editor; in-memory Undo remains specific to each editor instance.
 - [ ] Complete detached-window recovery after the original Harness tab closes or reloads, and test
-  explicit tool reconnection during active calls. Verify the MCP transport alongside shared tools and Skills.
+  explicit tool reconnection during active calls.
+- [x] Expose an editor-scoped MCP connection without duplicating the ordinary Harness tool catalog.
+  Verify both installed bundles through copied configuration: live reads/writes, real compilation, images,
+  Skills, templates and endpoint revocation. Test both SDK protocol eras, cancellation and schema validation.
+  Authenticate local Skill assets with the same-origin Harness session and retain content hash checks.
 - [x] Separate document tool control from Agent conversation ownership. Embedded hosts can
   route the icon, menus and shortcut to their own conversation without creating a second Agent
   panel. Verify callback errors, workspace switching, independent instances and real WASM

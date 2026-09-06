@@ -10,6 +10,7 @@ import { promisify } from 'node:util'
 
 import { verifyDock } from './dsh-dock.mjs'
 import { verifySessionFollowing } from './dsh-session-follow.mjs'
+import { verifyInstalledMcp } from './dsh-mcp-installed.mjs'
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
 const require = createRequire(join(root, 'apps/web/package.json'))
@@ -69,7 +70,7 @@ for (const mode of modes) {
     const origin = new URL(url).origin
     assert.equal((await fetch(`${origin}/tylina/`)).status, 401, 'the app must require the Harness session')
     browser = await chromium.launch({ headless: Boolean(process.env.CI) })
-    const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
+    const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, permissions: ['clipboard-read', 'clipboard-write'] })
     await context.addInitScript(() => localStorage.setItem('tylina.locale', 'en'))
     page = await context.newPage()
     const errors = []
@@ -110,6 +111,7 @@ for (const mode of modes) {
     const validated = await probeRequest({ name: 'tylina_validate_document' })
     assert.equal(validated.isError, false)
     assert.equal(validated.value.structuredContent.valid, true)
+    await verifyInstalledMcp({ page, frame, root, project, readMain, mode })
     const info = (await probeRequest({ name: 'tylina_workspace_info' })).value.structuredContent
     assert.equal(info.root, project)
     await access(join(info.skillsRoot, 'typst-slides/scripts/rotate_images.py'))

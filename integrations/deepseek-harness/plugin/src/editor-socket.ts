@@ -3,8 +3,9 @@ import type { Duplex } from 'node:stream'
 import { WebSocketServer, WebSocket } from 'ws'
 import type { ToolResult } from '@tylina/agent-tools/registry'
 import type { EditorToolCaller } from './tools'
+import type { EditorMcpConnection } from './mcp-wire'
 
-interface EditorBinding { dispose(): void | Promise<void> }
+interface EditorBinding { mcp?: EditorMcpConnection; dispose(): void | Promise<void> }
 
 /** One authenticated editor owns one Harness session until its operations and registration have been released. */
 export function createEditorSocket(options: {
@@ -73,10 +74,10 @@ export function createEditorSocket(options: {
           sessionId = message.sessionId
           owners.set(sessionId!, socket)
           binding = Promise.resolve().then(() => options.bind(sessionId!, call, lifetime.signal, message.project))
-          void binding.then(() => {
+          void binding.then((binding) => {
             if (lifetime.signal.aborted) return
             ready = true; clearTimeout(deadline)
-            send({ kind: 'bound', sessionId })
+            send({ kind: 'bound', sessionId, mcp: binding.mcp })
           }, (error) => {
             send({ kind: 'error', message: error instanceof Error ? error.message : String(error) })
             socket.close(1008, 'Could not bind the editor')

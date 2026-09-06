@@ -3,7 +3,11 @@ import { createWebSocketRuntime } from '@tylina/embed/websocket-runtime'
 import { connectHarnessEditor } from './editor-connection'
 import { decodeWorkspace, encodeWorkspace, type ProjectSnapshot } from '../workspace-wire'
 
-export interface HarnessDocument { editor: TylinaEditor; reconnectTools(): Promise<void>; dispose(): void }
+export interface HarnessDocument {
+  editor: TylinaEditor; reconnectTools(): Promise<void>
+  mcpConfiguration(): ReturnType<ReturnType<typeof connectHarnessEditor>['mcpConfiguration']>
+  dispose(): void
+}
 interface PreparedProject { url: URL; initial: ProjectSnapshot; preferenceKey: string }
 
 function socketUrl(path: string): URL {
@@ -88,5 +92,8 @@ export async function openHarnessDocument(container: HTMLElement, options: {
   // A tools connection failure preserves the editable project and its unsaved input.
   void reconnectTools().catch(options.onError)
   timer = setTimeout(() => { void refresh() }, 1000)
-  return { editor, reconnectTools, dispose }
+  return { editor, reconnectTools, dispose, mcpConfiguration() {
+    if (!tools) throw new Error('The document tools are not connected')
+    return tools.mcpConfiguration()
+  } }
 }

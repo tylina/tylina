@@ -15,6 +15,7 @@ import { en, zh } from './locale'
 import { DockResize, useDocumentDock } from './dock'
 import { createProjectWindow, type ProjectWindow } from './popout'
 import { ensureHarnessWorkspace } from './workspace'
+import { McpConnectionButton } from './mcp-connection'
 
 type Props = PropsRuntime<'sidebar.footer.action'> & PropsLocale<'tylina'> & { ctx: Context }
 interface Project { sessionId: SessionId; project: string }
@@ -115,6 +116,7 @@ function EditorAction({ ctx, wide, t }: Props) {
           {selection && (sessions.byId[selection.sessionId]?.displayTitle ?? selection.sessionId)}
         </span>
         {selection && <>
+          <McpConnectionButton getDocument={() => currentDocument.current} t={t} disabled={busy || changing} />
           <button type="button" title={t('change')} aria-label={t('change')} disabled={busy}
             onClick={() => {
               void ctx.sessions.refresh().catch(report)

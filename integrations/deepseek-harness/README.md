@@ -84,8 +84,28 @@ the actual project and Skill roots and an isolated uv environment. It prefers in
 an explicit tool request starts managed background installation using the shared Desktop installer.
 
 App routes and socket upgrades reuse Harness Connection authentication and Host/Origin checks.
-The plugin adds no credentials, unauthenticated process endpoint, arbitrary network proxy or application launcher.
+The plugin adds no unauthenticated process endpoint, arbitrary network proxy or application launcher.
 Use the normal Harness authenticated URL to log in before opening `/tylina/` directly.
+
+## MCP clients
+
+The plug icon in the document header opens **Connect an MCP client**. Copy the configuration into a
+Streamable HTTP MCP client to use the same 18 live document tools and authoring instructions.
+Harness already receives these tools directly; this connection is for another client and does not duplicate
+the Harness Agent's tool catalog. Tools read the live editor, retain version-checked file writes and Undo,
+and use the same compiler, templates and packaged Skills as the ordinary Harness tools.
+
+The exported configuration uses the common `mcpServers` wrapper, with an HTTP `url` and an `Authorization`
+header. Adapt the outer configuration key if your client uses another format (for example VS Code's `servers`).
+The key grants access to this document project only. Keep the editor open; hiding its sidebar is fine.
+Closing, reconnecting, changing projects or moving the document between windows revokes that configuration.
+Copy a new one after reconnecting. An old client never silently follows a different project.
+
+The key is generated in memory for each editor connection and sent to its authenticated browser only.
+It is not the Harness login credential and never enters workspace files, preferences or share URLs.
+Machine clients still pass the Harness Host/Origin fence. MCP 2025 protocol sessions retain cancellation
+correlation; modern clients use the SDK's per-request transport. Closing an editor cancels both.
+Requests and concurrent clients have bounded size and count; uncertain mutations are never replayed by Tylina.
 
 ## Acceptance
 
@@ -110,6 +130,10 @@ Switching between two real conversations transfers tools and restores each proje
 the other project's bytes. A completed-history fixture makes those conversations visible in Harness navigation.
 Screenshots and isolated profile logs live under `.benchmarks`. Set `TYLINA_DSH_OFFLINE=1` only when all exact
 dependencies are already in the local pnpm store; ordinary acceptance allows dependency downloads.
+The installed suite also copies the actual MCP configuration and uses the official SDK to verify scoped
+workspace reads, writes, compilation, images, Skills, templates and revocation. The transport suite is
+`node --test apps/desktop/tests/integrations/dsh-mcp.mjs`; it checks both protocol eras, authentication,
+schema rejection and cancellation. Bundles include notices for the server dependencies actually embedded.
 `node --test apps/desktop/tests/integrations/dsh-skills.mjs` also checks discovery, exact bodies and disposal
 against the real released Cordis and Skill registry.
 `node --test apps/desktop/tests/integrations/dsh-tools.mjs apps/desktop/tests/integrations/dsh-editor-connection.mjs`
