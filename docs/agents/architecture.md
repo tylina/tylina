@@ -1602,7 +1602,7 @@ UTF-8 解码保留 BOM 与原有换行；导入不能因文本分类而改写文
 Monaco 的初始内容通过 text buffer 写入，BOM 保持为 canonical UTF-16 字符，
 不进入独立 model metadata；源码、selection offset 与后续 edit 使用同一位置空间。
 外部整文件替换同时接收文件的 LF 或 CRLF 格式。
-可编辑文本进入 canonical model 时使用共用规则：输入含 CRLF 则统一成 CRLF，否则统一成 LF，
+整文件文本更新使用共用规则：输入含 CRLF 则统一成 CRLF，否则统一成 LF，
 保留 BOM 与其它字符。归一化后内容相同的外部刷新不创建额外 History action。
 EOL 变化通过同一个 Monaco undo element 记录精确前后文本，
 不能沿用中间换行格式下的 inverse offsets；一次 Undo/Redo 恢复完整内容与换行。

@@ -74,6 +74,10 @@ remain server-owned, and the editor uses portable workspace identities.
   SHA-256 and a normalization flag. Preserve exact stale/concurrent-write checks and binary resources.
   Real WASM and Electron verify BOM, mixed CR/LF/CRLF, canonical receipts, equivalent refresh and Undo/Redo;
   both installed Harness bundles verify the original mixed-ending write after detaching their editor.
+- [ ] Verify initial opening and lazy materialization of imported mixed-line-ending text.
+  The raw source repository currently requires model creation to preserve its initial contents exactly,
+  while Monaco uses one per-file line ending. Trace this admission boundary with a real imported file;
+  do not relax offset identity or silently treat a normalized model as the original raw snapshot.
 - [x] Share Version History, actual compiled Visual Diff and atomic restore with Desktop.
   Browser versions use a bounded, deduplicated IndexedDB store; callback embeddings keep
   instance-local history. Verify concurrent writes/pruning, aborted transactions, reload,
