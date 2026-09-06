@@ -9,7 +9,8 @@ export function useDialogFocus(open: boolean, ref: RefObject<HTMLElement | null>
     if (!open || !dialog) return
     const previous = returnFocus ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null)
     const replacementId = previous?.closest('[data-focus-return-target]')?.getAttribute('data-focus-return-target')
-    const entry = dialog.querySelector<HTMLElement>('input:not([hidden])')
+    const entry = dialog.querySelector<HTMLElement>('[data-dialog-autofocus]')
+      ?? dialog.querySelector<HTMLElement>('input:not([hidden])')
       ?? dialog.querySelector<HTMLElement>('button') ?? dialog
     entry.focus()
     const keydown = (event: KeyboardEvent) => {

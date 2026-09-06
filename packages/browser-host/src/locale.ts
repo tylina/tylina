@@ -25,7 +25,7 @@ const messages = {
   copyTitle: ['Save a copy', '另存副本'],
   copyDescription: ['Create a separate workspace saved in this browser. Use Download ZIP to keep a copy on your computer.',
     '在此浏览器中保存一份独立的工作区副本。使用“下载 ZIP”可以备份到电脑。'],
-  cancel: ['Cancel', '取消'], close: ['Close', '关闭'],
+  cancel: ['Cancel', '取消'], close: ['Close', '关闭'], importContent: ['Import Content…', '导入内容…'],
   folder: ['Folder', '文件夹'], bytes: ['bytes', '字节'],
   storageFull: ['Browser storage is full. Download a ZIP to keep your current work, then free space and save again.',
     '浏览器存储空间已满。请先下载 ZIP 保留当前内容，再释放空间并重新保存。']

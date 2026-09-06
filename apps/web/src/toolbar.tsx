@@ -48,6 +48,7 @@ function Toolbar({ browser, onError, restoreEditor }: Props & { restoreEditor():
     ...(browser.git ? [[action('Git', () => { menus.commands.setSidebarVisible.emit(true); browser.git!.show() })]] : []),
     ...(browser.links ? [[action(t('workspaceLinks'), () => browser.links!.show('share'))]] : []),
     [{ ...action(t('history'), browser.history.show, <IconHistory {...icon} />), disabled: !fileState.canShowHistory }],
+    [{ ...action(t('importContent'), browser.editor.commands.importContent.emit), focus: 'editor' as const }],
     [action(t('exportPdf'), browser.exports.quickPdf, <IconDownload {...icon} />),
       action(t('exportTool'), browser.exports.show)]
   ]

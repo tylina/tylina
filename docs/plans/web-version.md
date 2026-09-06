@@ -88,7 +88,13 @@ remain server-owned, and the editor uses portable workspace identities.
 - [x] Insert complete templates into the current Document or captured Source selection through
   provider-validated includes, isolated directories and shared history. Verify real Slides,
   cancellation, narrow layouts, Web reload, and native file save/refresh/undo/redo.
-- [ ] Complete browser Import Content, offline Help and profiling tools.
+- [x] Expose the shared Import Content tool in Web and embeddings.
+  Verify actual HTML, Markdown, TeX, MathML, Typst and plain-text conversion and compilation,
+  captured Source insertion, exact Undo/Redo and reload, file inputs and real browser clipboard reads.
+  Preserve exact paste-event representations without a second browser permission request;
+  native hosts retain their system clipboard formats. Verify narrow/dark layout, invalid-source
+  feedback, focus containment and cancellation, plus real Electron clipboard, compilation and autosave.
+- [ ] Complete browser offline Help and profiling tools.
   Verify each through the real provider and UI;
   a menu entry alone does not establish feature parity.
 - [ ] Match the desktop product menus and contextual controls, including template browsing,

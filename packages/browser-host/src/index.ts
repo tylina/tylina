@@ -88,6 +88,7 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
     presenter: presenter.api,
     export: exports.api,
     editorCommands: editor.api,
+    contentImport: editor.contentImport,
     symbolPalette: { onShow: tools.commands.symbols.subscribe },
     documentIntelligence: createDocumentIntelligenceHost(compiler, sourceCommands),
     sourceEditorLanguageService: languageService,

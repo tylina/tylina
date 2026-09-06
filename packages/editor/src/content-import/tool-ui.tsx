@@ -25,6 +25,9 @@ import type {
 } from '@tylina/editor-host/workspace-persistence'
 import type { AppLocale } from '@tylina/editor-host/locale'
 import type { EditorClipboardPayload } from '@tylina/editor-host/clipboard'
+import { createEditorClipboardPayload } from '@tylina/editor-host/clipboard-reader'
+import { createWorkspacePathRelative, createWorkspacePathBasename } from '@tylina/editor-host/workspace-path'
+import { useDialogFocus } from '../app/use-dialog-focus'
 import {
   createWorkspaceProviderInput,
   type EditorState
@@ -192,11 +195,13 @@ export function ContentImportTool({
   locale: AppLocale
   mathConversionMode?: MathConversionMode
   onMathConversionModeChange?(mode: MathConversionMode): void
-  readClipboard?: () => Promise<EditorClipboardPayload>
+  readClipboard?: (eventPayload?: EditorClipboardPayload) => Promise<EditorClipboardPayload>
   onClose(): void
   onInsert(source: string, resources: readonly WorkspacePastedImageWriteResult[]): boolean
 }): JSX.Element {
   const copy = COPY[locale]
+  const dialogRef = useRef<HTMLElement>(null)
+  useDialogFocus(true, dialogRef, onClose)
   const insertionTarget = useMemo(
     () => target === undefined ? captureDocumentContentImportTarget(state) : target,
     [
@@ -384,10 +389,10 @@ export function ContentImportTool({
     setActiveSourceId(source.id)
   }
 
-  const handleClipboard = async (): Promise<void> => {
-    if (!readClipboard) return
+  const handleClipboard = async (provided?: EditorClipboardPayload): Promise<void> => {
+    if (!provided && !readClipboard) return
     try {
-      const payload = await readClipboard()
+      const payload = readClipboard ? await readClipboard(provided) : provided!
       const next = createClipboardContentImportSources({
         payload,
         createId: createSourceId,
@@ -447,16 +452,12 @@ export function ContentImportTool({
   return (
     <div className="contentImportBackdrop" role="presentation" onPointerDown={onClose}>
       <section
+        ref={dialogRef}
         className="contentImportTool"
         role="dialog"
         aria-modal="true"
         aria-label={copy.title}
         onPointerDown={(event) => event.stopPropagation()}
-        onKeyDown={(event) => {
-          if (event.key !== 'Escape') return
-          event.stopPropagation()
-          onClose()
-        }}
       >
         <header className="contentImportHeader">
           <div>
@@ -555,14 +556,15 @@ export function ContentImportTool({
               </label>
             </div>
             <textarea
+              data-dialog-autofocus
               aria-label={copy.sourceInput}
               value={input}
               spellCheck={false}
               placeholder={copy.sourcePlaceholder}
               onPaste={(event) => {
-                if (input.length > 0 || !readClipboard) return
+                if (input.length > 0) return
                 event.preventDefault()
-                void handleClipboard()
+                void handleClipboard(event.clipboardData ? createEditorClipboardPayload(event.clipboardData) : undefined)
               }}
               onChange={(event) => {
                 const text = event.currentTarget.value
@@ -604,16 +606,16 @@ export function ContentImportTool({
               <div className="contentImportPreviewViewport">
                 {previewPages.length > 0 ? (
                   <>
-                    <EditorToolPreviewPages
-                      className="contentImportPreviewPages"
-                      label={copy.typstResult}
-                      pages={previewPages}
-                    />
                     {status.kind === 'error' ? (
                       <div className="contentImportStatus contentImportStatus-error">
                         {status.message}
                       </div>
                     ) : null}
+                    <EditorToolPreviewPages
+                      className="contentImportPreviewPages"
+                      label={copy.typstResult}
+                      pages={previewPages}
+                    />
                   </>
                 ) : (
                   <div className={`contentImportStatus contentImportStatus-${status.kind}`}>
@@ -630,7 +632,8 @@ export function ContentImportTool({
         </div>
 
         <footer className="contentImportFooter">
-          <span>{insertionTarget ? copy.insertAt(insertionTarget.filePath) : copy.noTarget}</span>
+          <span>{insertionTarget ? copy.insertAt(createWorkspacePathRelative({ rootPath: state.workspace.rootPath,
+            path: insertionTarget.filePath }) ?? createWorkspacePathBasename(insertionTarget.filePath)) : copy.noTarget}</span>
           <div>
             <button type="button" className="contentImportSecondaryButton" onClick={onClose}>{copy.cancel}</button>
             <button

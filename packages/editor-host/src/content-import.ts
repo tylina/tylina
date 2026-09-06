@@ -7,5 +7,6 @@ export const CONTENT_IMPORT_CHANNELS = {
 
 export interface ContentImportApi {
   onShowTool(handler: () => void): () => void
-  readClipboard(): Promise<EditorClipboardPayload>
+  /** Browser hosts may consume the exact paste event; native hosts can read additional system formats. */
+  readClipboard(eventPayload?: EditorClipboardPayload): Promise<EditorClipboardPayload>
 }

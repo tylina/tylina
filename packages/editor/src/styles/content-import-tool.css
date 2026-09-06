@@ -12,7 +12,7 @@
 .contentImportTool {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
-  width: min(1180px, 96vw);
+  width: min(1180px, 100%);
   height: min(760px, 88vh);
   overflow: hidden;
   border: 0.5px solid var(--tylina-border);
@@ -431,4 +431,32 @@
   .contentImportResultPane {
     grid-column: 2;
   }
+}
+
+@media (max-width: 560px) {
+  .contentImportBackdrop { padding: 8px; }
+  .contentImportTool { height: min(860px, calc(100dvh - 16px)); }
+  .contentImportHeader { padding: 12px; gap: 8px; }
+  .contentImportHeader p { font-size: 11px; }
+  .contentImportIconButton { flex-shrink: 0; }
+  .contentImportBody {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(160px, 1fr) minmax(180px, 1fr);
+  }
+  .contentImportSources {
+    grid-row: auto;
+    grid-template-columns: 80px minmax(0, 1fr);
+    grid-template-rows: auto;
+    border-right: 0;
+    border-bottom: 0.5px solid var(--tylina-border-subtle);
+  }
+  .contentImportSources > header { border-bottom: 0; padding: 0 6px; gap: 4px; }
+  .contentImportSourceTabs { max-height: 76px; padding: 4px; }
+  .contentImportSourcePane { grid-template-rows: auto minmax(0, 1fr); }
+  .contentImportSourceToolbar { flex-wrap: wrap; gap: 6px; padding-top: 6px; padding-bottom: 6px; }
+  .contentImportFormatSelect { flex-basis: 100%; }
+  .contentImportResultPane { grid-column: 1; }
+  .contentImportFooter { padding: 10px 12px; gap: 8px; }
+  .contentImportFooter > span { min-width: 0; overflow-wrap: anywhere; }
+  .contentImportFooter > div { flex-shrink: 0; }
 }

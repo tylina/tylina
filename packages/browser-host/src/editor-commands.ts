@@ -1,5 +1,5 @@
 import type { EditorCommandsApi, FormatCommand, InsertImageCommand, InsertMarkupCommand } from '@tylina/editor-host/editor-commands'
-import type { ClipboardPasteMode, EditorPasteCommand } from '@tylina/editor-host/clipboard'
+import type { ClipboardPasteMode, EditorPasteCommand, EditorClipboardPayload } from '@tylina/editor-host/clipboard'
 import type { BrowserWorkspaceSurface } from './workspace/surface'
 import { createBrowserImageCommand, readBrowserClipboard, readBrowserClipboardImage, copyBrowserTypst } from './clipboard'
 import { showBrowserContextMenu } from './context-menu'
@@ -9,7 +9,7 @@ import { translateBrowser as t } from './locale'
 export function createBrowserEditorCommands(surface: BrowserWorkspaceSurface, onError: (error: unknown) => void) {
   const commands = { undo: createEvent(), redo: createEvent(), selectAll: createEvent(), format: createEvent<FormatCommand>(),
     formatDocument: createEvent(), insertMarkup: createEvent<InsertMarkupCommand>(), insertImage: createEvent<InsertImageCommand>(),
-    paste: createEvent<EditorPasteCommand>(), togglePreambleArea: createEvent() }
+    paste: createEvent<EditorPasteCommand>(), togglePreambleArea: createEvent(), importContent: createEvent() }
   const lifetime = new AbortController()
   let context: AbortController | undefined
   let pasteRequest: AbortController | undefined
@@ -54,6 +54,11 @@ export function createBrowserEditorCommands(surface: BrowserWorkspaceSurface, on
     }
   }
   return { api, commands,
+    contentImport: { onShowTool: commands.importContent.subscribe,
+      async readClipboard(eventPayload?: EditorClipboardPayload) {
+        lifetime.signal.throwIfAborted()
+        return eventPayload ?? (await readBrowserClipboard('smart', lifetime.signal)).payload
+      } },
     async paste(mode: ClipboardPasteMode = 'smart') {
       if (lifetime.signal.aborted) return
       try { const result = await readPaste(mode); if (!lifetime.signal.aborted) commands.paste.emit(result) }

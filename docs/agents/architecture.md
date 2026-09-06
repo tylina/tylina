@@ -103,6 +103,10 @@ Web 菜单通过同一 EditorCommandsApi 进入共享命令路由，不另建 so
 剪贴板读取与表示识别分离：宿主负责系统权限、字节上限和取消，
 共享契约识别 Typst、HTML、Markdown、TeX、Office 与编辑器 metadata。
 浏览器读取 HTML 时保留原始剪贴板标记；这些内容只交给共享转换边界，不作为可执行 DOM 插入。
+Web 的 Import Content 复用共享转换、预览与捕获的插入目标，不建立独立编辑模型。
+键盘粘贴使用该次事件实际提供的 MIME representations；显式读取按钮才请求浏览器剪贴板权限。
+Native adapter 可补充系统剪贴板格式，不能因 Web 入口而丢失 Office 等原生内容。
+导入弹窗保持键盘焦点，关闭后回到调用者；窄屏完整显示格式选择与错误，插入目标使用项目相对路径。
 菜单偏好状态来自编辑器同步的 settings capability，不从菜单维护第二份持久配置。
 
 React renderer 负责产品 UI、Document target 状态机、输入、overlays、Monaco、workspace chrome 和用户意图。
