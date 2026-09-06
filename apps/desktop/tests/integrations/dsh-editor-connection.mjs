@@ -100,14 +100,18 @@ test('session ownership is exclusive through asynchronous disposal, with no tool
     const rejected = assert.rejects(pending, /disconnected before confirming/)
     const callSignal = await started.promise
     first.dispose()
+    let localWorkReleased = false
+    const localDrain = first.release().then(() => { localWorkReleased = true })
     await disposing.promise
     await rejected
     assert.equal(lifetime.aborted, true)
     assert.equal(callSignal.aborted, true)
+    assert.equal(localWorkReleased, false, 'an already closed socket still waits for its local tool to settle')
     afterClose = client(host, 'same-session')
     await assert.rejects(afterClose.ready, /already has/)
     release.resolve()
     work.resolve()
+    await localDrain
     await new Promise((resolve) => setImmediate(resolve))
     next = client(host, 'same-session')
     await next.ready
@@ -141,6 +145,83 @@ test('disconnect during asynchronous binding aborts and disposes the late regist
     await disposed.promise
     await closing
   } finally { finish.resolve(); editor.dispose(); await host.dispose() }
+})
+
+test('explicit release waits for cancelled editor work and asynchronous registration cleanup before reconnecting', async () => {
+  let serverCall, calls = 0, registrations = 0
+  const entered = deferred(), work = deferred(), disposing = deferred(), cleanup = deferred()
+  const host = await setup(async (_session, call) => {
+    serverCall = call; registrations++
+    return { async dispose() { disposing.resolve(); await cleanup.promise } }
+  })
+  const first = client(host, 'reconnect-session', async (_name, _input, { signal }) => {
+    calls++; entered.resolve(signal); await work.promise
+    return { content: [{ type: 'text', text: 'Confirmed once' }] }
+  })
+  let next, duplicate
+  try {
+    await first.ready
+    const result = serverCall('write', {}, new AbortController().signal)
+    void result.catch(() => undefined)
+    const signal = await entered.promise
+    const cancelled = once(signal, 'abort')
+    const releasing = first.release()
+    assert.equal(first.release(), releasing, 'repeated release shares one handoff')
+    let released = false
+    void releasing.then(() => { released = true })
+    await cancelled
+    await assert.rejects(serverCall('new-write', {}, new AbortController().signal), /not connected/)
+    assert.equal(released, false)
+    duplicate = client(host, 'reconnect-session')
+    await assert.rejects(duplicate.ready, /already has/)
+    assert.equal(registrations, 1)
+    work.resolve()
+    assert.equal((await result).content[0].text, 'Confirmed once')
+    await disposing.promise
+    assert.equal(released, false, 'a settled tool does not skip registration cleanup')
+    cleanup.resolve()
+    await releasing
+    next = client(host, 'reconnect-session')
+    await next.ready
+    assert.equal(registrations, 2)
+    assert.equal(calls, 1, 'reconnection does not replay a completed write')
+  } finally {
+    work.resolve(); cleanup.resolve(); first.dispose(); duplicate?.dispose(); next?.dispose(); await host.dispose()
+  }
+})
+
+test('release during binding waits for the late owner and leaves no orphaned registration', async () => {
+  const entered = deferred(), finish = deferred(), disposed = deferred()
+  const host = await setup(async (_session, _call, signal) => {
+    entered.resolve(signal); await finish.promise
+    return { dispose() { disposed.resolve() } }
+  })
+  const editor = client(host, 'release-during-bind')
+  try {
+    const signal = await entered.promise
+    const aborted = once(signal, 'abort')
+    const releasing = editor.release()
+    let released = false
+    void releasing.then(() => { released = true })
+    await aborted
+    assert.equal(released, false)
+    finish.resolve()
+    await disposed.promise
+    await releasing
+    await assert.rejects(editor.ready, /released/)
+  } finally { finish.resolve(); editor.dispose(); await host.dispose() }
+})
+
+test('failed cleanup never acknowledges release or transfers its session to a new owner', async () => {
+  const host = await setup(async () => ({ dispose() { throw new Error('Fixture registration cleanup failed') } }))
+  const first = client(host, 'cleanup-failed')
+  let second
+  try {
+    await first.ready
+    await assert.rejects(first.release(), /cleanup failed/)
+    second = client(host, 'cleanup-failed')
+    await assert.rejects(second.ready, /already has/)
+  } finally { first.dispose(); second?.dispose(); await host.dispose() }
 })
 
 test('upgrade enforces the host authorization and browser Origin boundary', async () => {

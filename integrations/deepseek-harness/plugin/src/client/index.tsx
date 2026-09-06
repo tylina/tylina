@@ -18,6 +18,7 @@ import { attachProjectLauncher, type ProjectLauncherOptions } from './window-lau
 import { readProjectWindow } from './window-record'
 import { ensureHarnessWorkspace } from './workspace'
 import { McpConnectionButton } from './mcp-connection'
+import { useToolReconnect } from './use-tool-reconnect'
 
 type Props = PropsRuntime<'sidebar.footer.action'> & PropsLocale<'tylina'> & { ctx: Context }
 interface Project { sessionId: SessionId; project: string }
@@ -39,6 +40,7 @@ function EditorAction({ ctx, wide, t }: Props) {
   const followedSession = useRef<SessionId | null>(null)
   useEffect(() => { alive.current = true; return () => { alive.current = false; currentDocument.current?.dispose(); floating.current?.dispose() } }, [])
   const report = (error: Error) => { if (alive.current) setError(error.message) }
+  const toolConnection = useToolReconnect(() => currentDocument.current, report)
   const show = () => {
     if (floating.current) { try { floating.current.focus() } catch (error) { report(error as Error) } return }
     void ctx.sessions.refresh().catch(report)
@@ -139,14 +141,15 @@ function EditorAction({ ctx, wide, t }: Props) {
           {selection && (sessions.byId[selection.sessionId]?.displayTitle ?? selection.sessionId)}
         </span>
         {selection && <>
-          <McpConnectionButton getDocument={() => currentDocument.current} t={t} disabled={busy || changing} />
+          <McpConnectionButton getDocument={() => currentDocument.current} t={t} disabled={busy || changing || toolConnection.busy} />
           <button type="button" title={t('change')} aria-label={t('change')} disabled={busy}
             onClick={() => {
               void ctx.sessions.refresh().catch(report)
               setSelectedId(selection.sessionId); setProject(selection.project); setChanging(true)
             }}><IconFolder size={16} /></button>
-          <button type="button" title={t('retry')} aria-label={t('retry')} disabled={busy}
-            onClick={() => { void currentDocument.current?.reconnectTools().catch(report) }}><IconRefresh size={16} /></button>
+          <button type="button" title={t(toolConnection.busy ? 'reconnecting' : 'retry')}
+            aria-label={t(toolConnection.busy ? 'reconnecting' : 'retry')} aria-busy={toolConnection.busy}
+            disabled={busy || toolConnection.busy} onClick={toolConnection.reconnect}><IconRefresh size={16} /></button>
           <button type="button" title={t('chat')} aria-label={t('chat')}
             onClick={() => focusChat(selection.sessionId)}><IconMessageCircle size={16} /></button>
           <button type="button" title={t('popout')} aria-label={t('popout')} disabled={busy || changing}

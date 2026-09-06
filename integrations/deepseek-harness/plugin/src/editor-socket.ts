@@ -22,6 +22,10 @@ export function createEditorSocket(options: {
     let sessionId: string | undefined
     let binding: Promise<EditorBinding> | undefined
     let ready = false
+    let closed = false
+    let releasing = false
+    let disposal: Promise<void> | undefined
+    let drained: (() => void) | undefined
     let alive = true
     let nextId = 0
     const send = (value: object) => { if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(value)) }
@@ -31,20 +35,37 @@ export function createEditorSocket(options: {
       alive = false; socket.ping()
     }, 30_000)
     socket.on('pong', () => { alive = true })
+    const disposeBinding = () => {
+      if (disposal) return disposal
+      disposal = (async () => {
+        const owner = await binding?.catch(() => undefined)
+        await owner?.dispose()
+        if (sessionId && owners.get(sessionId) === socket) owners.delete(sessionId)
+      })()
+      releases.add(disposal)
+      void disposal.finally(() => releases.delete(disposal!)).catch(() => undefined)
+      return disposal
+    }
     const close = () => {
-      if (lifetime.signal.aborted) return
+      if (closed) return
+      closed = true
       clearTimeout(deadline); clearInterval(heartbeat)
       lifetime.abort(new Error('The Harness editor connection closed'))
       ready = false
       for (const call of pending.values()) call.reject(new Error('The editor disconnected before confirming this tool. Inspect the document before retrying.'))
       pending.clear()
-      const release = (async () => {
-        try { const owner = await binding; await owner?.dispose() }
-        catch { /* A failed bind owns no successful registration. */ }
-        finally { if (sessionId && owners.get(sessionId) === socket) owners.delete(sessionId) }
-      })()
-      releases.add(release)
-      void release.finally(() => releases.delete(release))
+      drained?.()
+      void disposeBinding().catch(() => undefined)
+    }
+    const release = async () => {
+      if (releasing) return
+      releasing = true; ready = false; clearTimeout(deadline)
+      // WebSocket ordering makes this the barrier after all previously dispatched calls.
+      send({ kind: 'releasing' })
+      lifetime.abort(new Error('The Harness editor tools are reconnecting'))
+      if (pending.size) await new Promise<void>((resolve) => { drained = resolve })
+      await disposeBinding()
+      if (!closed) { send({ kind: 'released' }); socket.close(1000, 'Editor released') }
     }
     socket.on('close', close)
     socket.on('error', () => { close(); socket.terminate() })
@@ -65,8 +86,15 @@ export function createEditorSocket(options: {
     }
     socket.on('message', (data, binary) => {
       try {
-        if (binary || lifetime.signal.aborted) throw new Error('Invalid editor message')
+        if (binary || closed) throw new Error('Invalid editor message')
         const message = JSON.parse(data.toString())
+        if (message.kind === 'release' && sessionId) {
+          void release().catch((error) => {
+            send({ kind: 'error', message: error instanceof Error ? error.message : 'Could not release the editor' })
+            socket.close(1011, 'Editor release failed')
+          })
+          return
+        }
         if (message.kind === 'bind') {
           if (sessionId || typeof message.sessionId !== 'string' || !message.sessionId.length || message.sessionId.length > 256) throw new Error('Invalid Harness session')
           if (owners.has(message.sessionId)) throw new Error('This Harness session already has a Tylina editor open')
@@ -79,17 +107,19 @@ export function createEditorSocket(options: {
             ready = true; clearTimeout(deadline)
             send({ kind: 'bound', sessionId, mcp: binding.mcp })
           }, (error) => {
+            if (releasing || closed) return
             send({ kind: 'error', message: error instanceof Error ? error.message : String(error) })
             socket.close(1008, 'Could not bind the editor')
           }).catch(() => socket.terminate())
           return
         }
-        if (!ready || message.kind !== 'result' || !Number.isSafeInteger(message.id)) throw new Error('Invalid editor tool result')
+        if ((!ready && !releasing) || message.kind !== 'result' || !Number.isSafeInteger(message.id)) throw new Error('Invalid editor tool result')
         const current = pending.get(message.id)
         if (!current) throw new Error('Unexpected editor tool result')
         pending.delete(message.id)
         if (typeof message.error === 'string') current.reject(new Error(message.error.slice(0, 8192)))
         else current.resolve(message.result)
+        if (!pending.size) drained?.()
       } catch (error) {
         send({ kind: 'error', message: error instanceof Error ? error.message : 'Invalid editor connection' })
         socket.close(1008, 'Invalid editor connection')

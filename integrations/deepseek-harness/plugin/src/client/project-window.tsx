@@ -6,6 +6,7 @@ import { en, zh } from './locale'
 import { css } from './styles'
 import { McpConnectionButton } from './mcp-connection'
 import { createProjectContact } from './window-contact'
+import { useToolReconnect } from './use-tool-reconnect'
 
 const params = new URL(location.href).searchParams
 const strings = params.get('locale') === 'zh' ? zh : en
@@ -24,6 +25,7 @@ function ProjectWindow() {
   const [error, setError] = useState<string>(), [busy, setBusy] = useState(true)
   const [attempt, setAttempt] = useState(0)
   const report = (error: unknown) => setError(error instanceof Error ? error.message : String(error))
+  const toolConnection = useToolReconnect(() => current.current, report)
   useEffect(() => {
     let alive = true
     const open = async () => {
@@ -59,9 +61,11 @@ function ProjectWindow() {
   }
   return <main className="tylina-dsh-panel" style={{ width: '100%', border: 0 }}>
     <header className="tylina-dsh-bar"><strong>Tylina</strong><span className="tylina-dsh-session">{params.get('project')}</span>
-      <McpConnectionButton getDocument={() => current.current} t={t} disabled={busy} />
-      <button type="button" title={t('retry')} aria-label={t('retry')} disabled={busy} onClick={() => {
-        if (current.current) void current.current.reconnectTools().catch(report)
+      <McpConnectionButton getDocument={() => current.current} t={t} disabled={busy || toolConnection.busy} />
+      <button type="button" title={t(toolConnection.busy ? 'reconnecting' : 'retry')}
+        aria-label={t(toolConnection.busy ? 'reconnecting' : 'retry')} aria-busy={toolConnection.busy}
+        disabled={busy || toolConnection.busy} onClick={() => {
+        if (current.current) toolConnection.reconnect()
         else setAttempt((value) => value + 1)
       }}><IconRefresh size={16} /></button>
       <button type="button" title={t('chat')} aria-label={t('chat')} onClick={() => { void contact('chat').catch(report) }}><IconMessageCircle size={16} /></button>

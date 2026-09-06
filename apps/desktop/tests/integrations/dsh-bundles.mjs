@@ -12,6 +12,7 @@ import { verifyDock } from './dsh-dock.mjs'
 import { verifySessionFollowing } from './dsh-session-follow.mjs'
 import { verifyInstalledMcp } from './dsh-mcp-installed.mjs'
 import { verifyWindowRecovery } from './dsh-window-recovery.mjs'
+import { verifyToolReconnect } from './dsh-tool-reconnect.mjs'
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
 const require = createRequire(join(root, 'apps/web/package.json'))
@@ -76,8 +77,10 @@ for (const mode of modes) {
     page = await context.newPage()
     const errors = []
     const sockets = []
+    const editorSockets = []
     page.on('pageerror', (error) => errors.push(error.message))
     page.on('websocket', (socket) => { if (socket.url().includes('/tylina/runtime')) sockets.push(socket) })
+    page.on('websocket', (socket) => { if (new URL(socket.url()).pathname === '/tylina/editor') editorSockets.push(socket) })
     await page.goto(url)
     const continueButton = page.getByRole('button', { name: /^(继续|Continue)$/u })
     await continueButton.click()
@@ -113,6 +116,7 @@ for (const mode of modes) {
     assert.equal(validated.isError, false)
     assert.equal(validated.value.structuredContent.valid, true)
     await verifyInstalledMcp({ page, frame, root, project, readMain, mode })
+    await verifyToolReconnect({ page, frame, root, mode, readMain, probeRequest, editorSockets, expect })
     const info = (await probeRequest({ name: 'tylina_workspace_info' })).value.structuredContent
     assert.equal(info.root, project)
     await access(join(info.skillsRoot, 'typst-slides/scripts/rotate_images.py'))

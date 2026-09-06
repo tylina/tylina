@@ -48,6 +48,7 @@ export async function openHarnessDocument(container: HTMLElement, options: {
   let tools: ReturnType<typeof connectHarnessEditor> | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
   let closed = false
+  let reconnecting: Promise<void> | undefined
   const editor = await createTylinaEditor(container, {
     editorUrl: new URL('/tylina/embed.html', location.href), workspace: decodeWorkspace(initial.workspace),
     workspaceRevision: revision, tools: true, onError: options.onError, onOpenAgent: options.onOpenAgent,
@@ -78,12 +79,15 @@ export async function openHarnessDocument(container: HTMLElement, options: {
       if (!closed && revision === expectedRevision) options.onError(error instanceof Error ? error : new Error(String(error)))
     } finally { if (!closed) timer = setTimeout(() => { void refresh() }, 1000) }
   }
-  const reconnectTools = async () => {
-    if (closed) throw new Error('The Harness document is closed')
-    tools?.dispose()
-    tools = connectHarnessEditor({ url: socketUrl('/tylina/editor'), sessionId: options.sessionId, project: options.project,
-      editor, onDisconnect: options.onError })
-    await tools.ready
+  const reconnectTools = (): Promise<void> => {
+    if (closed) return Promise.reject(new Error('The Harness document is closed'))
+    return reconnecting ??= (async () => {
+      await tools?.release()
+      if (closed) throw new Error('The Harness document is closed')
+      tools = connectHarnessEditor({ url: socketUrl('/tylina/editor'), sessionId: options.sessionId, project: options.project,
+        editor, onDisconnect: options.onError })
+      await tools.ready
+    })().finally(() => { reconnecting = undefined })
   }
   const dispose = () => {
     if (closed) return

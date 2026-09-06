@@ -44,4 +44,8 @@ body[data-tylina-docked] { width:calc(100% - var(--tylina-dock-width)); }
 .tylina-dsh-mcp button.tylina-dsh-mcp-copy { width:auto; height:auto; margin:16px 0 0 auto; display:flex; gap:8px;
   padding:6px 12px; border:1px solid var(--dsw-alias-border-l2,#ddd); font:inherit; }
 @media(max-width:899px) { body[data-tylina-docked] { width:100%; } .tylina-dsh-panel { border:0; } }
+@media(prefers-reduced-motion:no-preference) {
+  .tylina-dsh-bar button[aria-busy=true] svg { animation:tylina-dsh-reconnect 1.2s linear infinite; }
+}
+@keyframes tylina-dsh-reconnect { to { transform:rotate(360deg); } }
 `

@@ -22,7 +22,14 @@ export function createSessionBinder(workspaces: ReturnType<typeof createHarnessW
     // Compaction retains the original log while replacing its model-visible surface.
     const retainedCore = () => agent.session.deriveMessages().some(isCore)
     signal.throwIfAborted()
-    const invoke = withHarnessToolRuntime(call, runtime, store.rootPath, skillsRootPath)
+    const execute = withHarnessToolRuntime(call, runtime, store.rootPath, skillsRootPath)
+    const pending = new Set<ReturnType<EditorToolCaller>>()
+    const invoke: EditorToolCaller = (name, input, callerSignal) => {
+      const task = Promise.resolve().then(() => execute(name, input, AbortSignal.any([signal, callerSignal])))
+      pending.add(task)
+      void task.finally(() => pending.delete(task)).catch(() => undefined)
+      return task
+    }
     let endpoint: ReturnType<typeof mcp.open> | undefined
     let unregister: (() => void) | undefined
     const owner = agent.ctx.inject(['tools', 'attachments'], (context) => {
@@ -33,7 +40,14 @@ export function createSessionBinder(workspaces: ReturnType<typeof createHarnessW
         return { ...decision, messages: [coreMessage(), ...decision.messages] }
       })
     })
-    const dispose = async () => { unregister?.(); await endpoint?.dispose(); await owner.dispose() }
+    const dispose = async () => {
+      unregister?.()
+      const closing = endpoint?.dispose()
+      // Include Node-owned runtime requests, which do not pass through the editor socket.
+      await Promise.allSettled([...pending])
+      await closing
+      await owner.dispose()
+    }
     try {
       await owner
       signal.throwIfAborted()

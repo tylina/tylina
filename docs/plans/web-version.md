@@ -260,7 +260,11 @@ remain server-owned, and the editor uses portable workspace identities.
   when either window reloads, and recover the sidebar when the detached window closes.
   Blocked replacement tabs and rejected saves preserve the current editor and its unsaved source.
   Verify both actual installed bundles with real compilation, disk writes and exclusive tool registration.
-- [ ] Test explicit tool reconnection during active calls.
+- [x] Coordinate explicit tool reconnection during active calls.
+  Stop new calls, revoke the old MCP capability and await actual tool completion and registration disposal
+  before acknowledging release. Coalesce repeated reconnects; never replay cancelled or uncertain writes.
+  Verify pending real saves and continued source input in both installed bundles, plus late registration,
+  cancellation, closed-connection drainage and cleanup failure with actual WebSockets.
 - [x] Expose an editor-scoped MCP connection without duplicating the ordinary Harness tool catalog.
   Verify both installed bundles through copied configuration: live reads/writes, real compilation, images,
   Skills, templates and endpoint revocation. Test both SDK protocol eras, cancellation and schema validation.
