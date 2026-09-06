@@ -5,7 +5,7 @@ import { createMemoryMcpWorkspaceSnapshot } from '@tylina/agent-tools/memory-sna
 import { createTylinaToolRegistry } from '@tylina/agent-tools/catalog'
 import { sha256 } from '@tylina/agent-tools/crypto'
 import { createAgentWorkspace } from './workspace'
-import { registerAgentFileTools } from './files'
+import { registerAgentFileTools } from '@tylina/agent-tools/files'
 import { createAgentExport } from './export'
 import { createAgentTemplateTools } from './templates'
 import type { BrowserAgentOptions } from './index'

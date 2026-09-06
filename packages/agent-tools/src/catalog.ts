@@ -36,13 +36,22 @@ export const TYLINA_MCP_TOOLS = tylinaMcpTools
 export const TYLINA_MCP_TOOL_NAMES = Object.values(TYLINA_MCP_TOOLS)
 
 export function createTylinaToolRegistry(tools: TylinaMcpToolService): ToolRegistry {
+  return createRegistry(() => tools)
+}
+
+/** Transports can advertise the same schemas before an editor instance connects. */
+export function createTylinaToolDefinitions() {
+  return createRegistry(() => { throw new Error('Document tools require an active editor') }).definitions()
+}
+
+function createRegistry(service: () => TylinaMcpToolService): ToolRegistry {
   const server = new ToolRegistry()
   registerTool(
     server,
     TYLINA_MCP_TOOLS.workspaceInfo,
     'Inspect workspace',
     'Inspect the current Tylina workspace, main document, and packaged resource roots.',
-    () => tools.workspaceInfo()
+    () => service().workspaceInfo()
   )
   server.registerTool(TYLINA_MCP_TOOLS.toolRuntime, {
     description:
@@ -61,7 +70,7 @@ export function createTylinaToolRegistry(tools: TylinaMcpToolService): ToolRegis
       true
     )
   }, async ({ retry }) => createStructuredResult(
-    await tools.toolRuntime({ retry })
+    await service().toolRuntime({ retry })
   ))
   server.registerTool(TYLINA_MCP_TOOLS.setMainFile, {
     description:
@@ -78,7 +87,7 @@ export function createTylinaToolRegistry(tools: TylinaMcpToolService): ToolRegis
       false
     )
   }, async ({ file }) => createStructuredResult(
-    await tools.setMainFile({ file })
+    await service().setMainFile({ file })
   ))
   server.registerTool(TYLINA_MCP_TOOLS.exportDocument, {
     description:
@@ -106,7 +115,7 @@ export function createTylinaToolRegistry(tools: TylinaMcpToolService): ToolRegis
       true
     )
   }, async ({ format, destination, overwrite, ppi }) => createStructuredResult(
-    await tools.exportDocument({ format, destination, overwrite, ppi })
+    await service().exportDocument({ format, destination, overwrite, ppi })
   ))
   server.registerTool(TYLINA_MCP_TOOLS.listTemplates, {
     description:
@@ -145,7 +154,7 @@ export function createTylinaToolRegistry(tools: TylinaMcpToolService): ToolRegis
       true
     )
   }, async ({ query, category, discipline, offset, limit }) => {
-    const result = await tools.listTemplates({
+    const result = await service().listTemplates({
       ...(query === undefined ? {} : { query }),
       ...(category === undefined ? {} : { category }),
       ...(discipline === undefined ? {} : { discipline }),
@@ -185,7 +194,7 @@ export function createTylinaToolRegistry(tools: TylinaMcpToolService): ToolRegis
       true
     )
   }, async ({ spec, include }) => createTemplateInspectionResult(
-    await tools.inspectTemplate({ spec, include })
+    await service().inspectTemplate({ spec, include })
   ))
   server.registerTool(TYLINA_MCP_TOOLS.materializeTemplate, {
     description:
@@ -215,7 +224,7 @@ export function createTylinaToolRegistry(tools: TylinaMcpToolService): ToolRegis
       true
     )
   }, async ({ spec, destination }) => {
-    const result = await tools.materializeTemplate({
+    const result = await service().materializeTemplate({
       spec,
       ...(destination === undefined ? {} : { destination })
     })
@@ -240,7 +249,7 @@ export function createTylinaToolRegistry(tools: TylinaMcpToolService): ToolRegis
       'Read one trusted packaged Skill text resource.'
     )
   }, async ({ path }) => {
-    const result = await tools.readSkillResource({ path })
+    const result = await service().readSkillResource({ path })
     if (!result.available) {
       return {
         content: [{
@@ -267,7 +276,7 @@ export function createTylinaToolRegistry(tools: TylinaMcpToolService): ToolRegis
       'A valid result is the required completion receipt after a Typst source edit; an ' +
       'invalid result is a failed tool call. Diagnostic file paths are workspace-relative ' +
       'and line/column positions are one-based.',
-    () => tools.validateDocument()
+    () => service().validateDocument()
   )
   registerTool(
     server,
@@ -275,7 +284,7 @@ export function createTylinaToolRegistry(tools: TylinaMcpToolService): ToolRegis
     'Read document outline',
     'Read the current main Typst source heading outline from provider-derived AST metadata. ' +
       'Titles and one-based source locations are bounded; the tool never parses previews.',
-    () => tools.documentOutline()
+    () => service().documentOutline()
   )
   server.registerTool(TYLINA_MCP_TOOLS.semanticTargets, {
     description:
@@ -296,7 +305,7 @@ export function createTylinaToolRegistry(tools: TylinaMcpToolService): ToolRegis
       'Inspect provider-backed targets in one current Typst source.'
     )
   }, async ({ file, kinds }) => {
-    const result = await tools.semanticTargets({
+    const result = await service().semanticTargets({
       ...(file === undefined ? {} : { file }),
       ...(kinds === undefined ? {} : { kinds })
     })
@@ -313,7 +322,7 @@ export function createTylinaToolRegistry(tools: TylinaMcpToolService): ToolRegis
     TYLINA_MCP_TOOLS.renderSummary,
     'Inspect document pages',
     'Compile the current main Typst document and return page count and page sizes.',
-    () => tools.renderSummary()
+    () => service().renderSummary()
   )
   server.registerTool(TYLINA_MCP_TOOLS.renderOverview, {
     description:
@@ -333,7 +342,7 @@ export function createTylinaToolRegistry(tools: TylinaMcpToolService): ToolRegis
       'Render a bounded current Typst page overview for visual inspection.'
     )
   }, async ({ startPage, pageCount, ppi }) => createRenderedOverviewResult(
-    await tools.renderOverview({ startPage, pageCount, ppi })
+    await service().renderOverview({ startPage, pageCount, ppi })
   ))
   server.registerTool(TYLINA_MCP_TOOLS.renderPage, {
     description:
@@ -353,7 +362,7 @@ export function createTylinaToolRegistry(tools: TylinaMcpToolService): ToolRegis
       'Render one current Typst page as a PNG for visual inspection.'
     )
   }, async ({ page, ppi }) => createRenderedPageResult(
-    await tools.renderPage({ page, ppi })
+    await service().renderPage({ page, ppi })
   ))
   return server
 }
