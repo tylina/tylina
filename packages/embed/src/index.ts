@@ -1,7 +1,7 @@
 import { createRpcPeer, type RpcPeer } from '@tylina/editor-host/message-port-rpc'
 import type { EmbeddedWorkspace, EmbeddingInitialization, EmbeddingOptions, RuntimeRequest, TylinaEditor } from './types'
 import type { ToolResult } from '@tylina/agent-tools/registry'
-export type { EmbeddedWorkspace, EmbeddedRuntime, EmbeddingOptions, RuntimeRequest, TylinaEditor } from './types'
+export type { EmbeddedWorkspace, EmbeddedWorkspaceRevision, EmbeddedWorkspaceSaveResult, EmbeddedRuntime, EmbeddingOptions, RuntimeRequest, TylinaEditor } from './types'
 
 /** Mount in any page without sharing its DOM, styles, Monaco globals, or storage. */
 export async function createTylinaEditor(container: HTMLElement, options: EmbeddingOptions): Promise<TylinaEditor> {
@@ -37,7 +37,10 @@ export async function createTylinaEditor(container: HTMLElement, options: Embedd
         const channel = new MessageChannel()
         peer = createRpcPeer(channel.port1, {
           async request(method, params) {
-            if (method === 'save') return options.onSave(params as EmbeddedWorkspace, { signal: abort.signal })
+            if (method === 'save') {
+              const { hostRevision, ...workspace } = params as EmbeddedWorkspace & { hostRevision?: string }
+              return options.onSave(workspace, { signal: abort.signal, revision: hostRevision })
+            }
             if (method === 'runtime' && runtime) return runtime.request(params as RuntimeRequest)
             throw new Error(`Unsupported embedding request: ${method}`)
           },
@@ -55,14 +58,15 @@ export async function createTylinaEditor(container: HTMLElement, options: Embedd
       }, { once: true })
       container.append(frame)
     })
-    await peer!.request('initialize', { workspace: options.workspace, runtime: runtime ? 'remote' : 'wasm',
+    await peer!.request('initialize', { workspace: options.workspace, workspaceRevision: options.workspaceRevision, runtime: runtime ? 'remote' : 'wasm',
       toolbar: options.toolbar, theme: options.theme, locale: options.locale, tools: options.tools } satisfies EmbeddingInitialization)
     frame.addEventListener('load', () => { if (!disposed) peer?.close(new Error('The Tylina editor page navigated away')) }, { once: true })
     return {
       element: frame,
       getWorkspace: () => peer!.request<EmbeddedWorkspace>('snapshot'),
       save: () => peer!.request<boolean>('flush', undefined, { timeoutMs: 0 }),
-      loadWorkspace: (workspace) => peer!.request<void>('loadWorkspace', workspace, { timeoutMs: 0 }),
+      loadWorkspace: (workspace, options) => peer!.request<void>('loadWorkspace', { ...workspace, hostRevision: options?.revision }, { timeoutMs: 0 }),
+      refreshWorkspace: (workspace, revision) => peer!.request<void>('refreshWorkspace', { workspace, ...revision }, { timeoutMs: 0 }),
       setMode: (mode) => peer!.request<void>('setMode', mode),
       setTheme: (theme) => peer!.request<void>('setTheme', theme),
       listTools: () => peer!.request('listTools'),

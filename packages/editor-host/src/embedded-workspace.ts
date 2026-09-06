@@ -7,3 +7,7 @@ export interface EmbeddedWorkspace {
   resources?: Record<string, Uint8Array>
   folders?: string[]
 }
+
+/** Opaque storage versions supplied by the host; these are not editor source revisions. */
+export interface EmbeddedWorkspaceRevision { expectedRevision: string; revision: string }
+export interface EmbeddedWorkspaceSaveResult { revision: string }

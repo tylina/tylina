@@ -8,6 +8,9 @@ import {
 import type { Disposable, WorkspaceSourceEvent } from './types'
 import { createSourceEditorUri } from '../../source-editor/model'
 import { isSameMonacoSourceEditorUri } from '../../source-editor/uri'
+import type { WorkspaceSourceBaseline } from './types'
+
+export interface WorkspaceRefreshOptions { history?: 'external' }
 
 let workspaceGeneration = 0
 
@@ -62,20 +65,22 @@ export class EditorSourceRuntime {
     return nextRepository
   }
 
-  syncWorkspace(workspace: WorkspaceState): MonacoWorkspaceSourceRepository {
+  syncWorkspace(workspace: WorkspaceState, options: WorkspaceRefreshOptions = {}): MonacoWorkspaceSourceRepository {
     const snapshot = this.#repository.getSnapshot()
     if (snapshot.rootPath !== workspace.rootPath) {
       return this.openWorkspace(workspace)
     }
 
     this.#workspace = workspace
-    this.#repository.replaceBaseline({
+    const baseline: WorkspaceSourceBaseline = {
       mainFilePath: workspace.mainFilePath,
       files: Object.fromEntries(
         Object.entries(workspace.files).map(([path, file]) => [path, file.contents])
       ),
       resources: workspace.resources
-    })
+    }
+    if (options.history === 'external') this.#repository.applyExternalSnapshot(baseline)
+    else this.#repository.replaceBaseline(baseline)
     return this.#repository
   }
 

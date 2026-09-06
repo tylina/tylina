@@ -3,6 +3,7 @@ import {
   createStringSourceTextSnapshot
 } from './source-text-snapshot'
 import { normalizeWorkspaceTextEdits } from './workspace-text-edits'
+import { areResourcesEqual, areResourceMapsEqual } from './workspace-resources'
 import type {
   Disposable,
   SourceTextChange,
@@ -504,6 +505,17 @@ export class WorkspaceSourceRepository {
     }
   }
 
+  stageResourceChanges(changes: ReadonlyMap<string, WorkspaceSourceResource | null>): void {
+    this.#assertActive()
+    const mutation = this.#mutation
+    if (!mutation) throw new Error('Workspace resources must change inside a workspace mutation')
+    for (const [path, resource] of changes) {
+      if (!mutation.resourceRestores.has(path)) mutation.resourceRestores.set(path, this.#resources.get(path) ?? null)
+      if (resource) this.#resources.set(path, Object.freeze({ ...resource, path }))
+      else this.#resources.delete(path)
+    }
+  }
+
   prepareTextFileLifecycle({
     createFiles,
     deleteFilePaths,
@@ -938,37 +950,6 @@ export class WorkspaceSourceRepository {
       throw new Error('Workspace source repository has been disposed')
     }
   }
-}
-
-function areResourcesEqual(
-  left: WorkspaceSourceResource,
-  right: WorkspaceSourceResource
-): boolean {
-  return (
-    left.path === right.path &&
-    left.kind === right.kind &&
-    left.contentsBase64 === right.contentsBase64
-  )
-}
-
-function areResourceMapsEqual(
-  left: ReadonlyMap<string, WorkspaceSourceResource>,
-  right: ReadonlyMap<string, WorkspaceSourceResource>
-): boolean {
-  if (left.size !== right.size) {
-    return false
-  }
-  for (const [path, resource] of left) {
-    const other = right.get(path)
-    if (
-      !other ||
-      resource.kind !== other.kind ||
-      resource.contentsBase64 !== other.contentsBase64
-    ) {
-      return false
-    }
-  }
-  return true
 }
 
 function requireNonEmpty(value: string, label: string): string {

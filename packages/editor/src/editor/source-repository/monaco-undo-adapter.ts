@@ -4,6 +4,7 @@ import {
   createMonacoMultiModelEditStackElement,
   createMonacoSingleModelEditStackElement,
   createMonacoWholeTextChange,
+  applyMonacoHistorySnapshot,
   getMonacoUndoRedoService,
   type MonacoPrivateEditStackElement,
   type MonacoPrivateMultiModelEditStackElement,
@@ -104,13 +105,15 @@ export class MonacoUndoAdapter {
         const { model } = modelEdit
         const replacingEol = modelEdit.eol !== undefined && modelEdit.eol !== model.getEOL()
         const beforeText = replacingEol ? model.getValue() : null
+        const beforeEol = model.getEOL()
+        const beforeSelections = createMonacoSelections(model, modelEdit.beforeSelections)
         const resource = model.uri.toString()
         beforeAlternativeVersions.set(resource, model.getAlternativeVersionId())
         const single = createMonacoSingleModelEditStackElement({
           label: edit.label,
           code: edit.code,
           model,
-          beforeCursorState: createMonacoSelections(model, modelEdit.beforeSelections)
+          beforeCursorState: beforeSelections
         })
         const inverseOperations = model.applyEdits(
           createMonacoEditOperations(model, modelEdit.edits),
@@ -137,6 +140,16 @@ export class MonacoUndoAdapter {
           model.getAlternativeVersionId(),
           createMonacoSelections(model, modelEdit.afterSelections)
         )
+        if (beforeText !== null) {
+          const before = { text: beforeText, eol: beforeEol, alternativeVersion: beforeAlternativeVersions.get(resource)!,
+            selections: beforeSelections }
+          const after = { text: model.getValue(), eol: model.getEOL(), alternativeVersion: model.getAlternativeVersionId(),
+            selections: createMonacoSelections(model, modelEdit.afterSelections) }
+          Object.defineProperties(single, {
+            undo: { value: () => applyMonacoHistorySnapshot(model, before, 'undo') },
+            redo: { value: () => applyMonacoHistorySnapshot(model, after, 'redo') }
+          })
+        }
         singles.push(single)
         afterAlternativeVersions.set(resource, model.getAlternativeVersionId())
       }

@@ -97,6 +97,7 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
   }
   return {
     host, menus, links, git, skills, tools, settings, editor, templates, history, presenter, exports, lifecycle, agent,
+    notifyExternalWorkspaceChange: (event: Parameters<BrowserWorkspaceStore['notifyExternalChange']>[0]) => store.notifyExternalChange(event),
     async agentWorkspace(rootPath: string) {
       const { createAgentWorkspace } = await import('./agent/workspace')
       return createAgentWorkspace(rootPath, store, lifecycle)

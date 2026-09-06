@@ -97,7 +97,7 @@ export function useExternalEditTransition({
   editorState: EditorState
   editorStateRef: MutableRefObject<EditorState>
   setEditorState: Dispatch<SetStateAction<EditorState>>
-  replaceEditorState(state: EditorState): void
+  replaceEditorState(state: EditorState, options?: { history: 'external' }): void
 }): ExternalEditTransitionController {
   const nextSessionIdRef = useRef(0)
   const activeTransitionRef = useRef<ActiveTransition | null>(null)
@@ -245,12 +245,12 @@ export function useExternalEditTransition({
 
     if (!canAnimate || !provider || beforeSource === undefined || afterSource === undefined) {
       setPresentedFeedback(EMPTY_PRESENTED_TRANSITION_FEEDBACK)
-      replaceEditorState(canonicalRefreshedState)
+      replaceEditorState(canonicalRefreshedState, { history: 'external' })
       return
     }
 
     const baseDraftFiles = { [filePath]: beforeSource }
-    replaceEditorState(canonicalRefreshedState)
+    replaceEditorState(canonicalRefreshedState, { history: 'external' })
     setEditorState((current) => {
       if (
         current.workspace.rootPath !== refreshedState.workspace.rootPath ||

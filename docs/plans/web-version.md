@@ -48,6 +48,9 @@ remain server-owned, and the editor uses portable workspace identities.
 - [x] Expose a typed embedding with instance-owned runtime and host persistence callbacks.
   Verify two simultaneous instances, CSS/theme isolation, storage denial, Unicode resources,
   failed saves and retry, workspace switching, and disposal of real Workers.
+- [x] Admit versioned host refresh through the existing external-edit and conflict boundary.
+  Verify stale snapshots and pending-save ordering, stable real Monaco instances, unsaved-input
+  protection, atomic source/resource Undo and prior native input history across BOM/LF/CRLF changes.
 - [ ] Complete the remaining interaction acceptance.
   Verify Lens, selection, undo/redo, IME, and stale preview across hosts.
 - [x] Implement browser Drafts, recents, files/folders/resources, durable storage,

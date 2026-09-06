@@ -20,6 +20,7 @@ import {
   normalizeWorkspaceTextEdits
 } from './workspace-source-repository'
 import { createWorkspaceSourceLanguageId } from './source-language'
+import { applyExternalWorkspaceEdit } from './external-workspace-edit'
 import type {
   Disposable,
   WorkspaceSourceChange,
@@ -173,6 +174,12 @@ export class MonacoWorkspaceSourceRepository {
     }
     this.#documentHistory.reset()
     return this.#repository.replaceBaseline(baseline)
+  }
+
+  applyExternalSnapshot(baseline: WorkspaceSourceBaseline): WorkspaceSourceSnapshot {
+    applyExternalWorkspaceEdit(this.#repository, this.#undoAdapter, baseline)
+    this.#documentHistory.reset()
+    return this.#repository.getSnapshot()
   }
 
   subscribe(subscriber: (change: WorkspaceSourceChange) => void): Disposable {

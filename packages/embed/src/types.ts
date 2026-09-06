@@ -2,8 +2,8 @@ import type { SidecarRequest } from '@tylina/document-intelligence/protocol'
 import type { SourceEditorLanguageServiceServerNotification } from '@tylina/editor-host/source-editor-language-service'
 import type { ToolRegistry, ToolResult } from '@tylina/agent-tools/registry'
 
-import type { EmbeddedWorkspace } from '@tylina/editor-host/embedded-workspace'
-export type { EmbeddedWorkspace } from '@tylina/editor-host/embedded-workspace'
+import type { EmbeddedWorkspace, EmbeddedWorkspaceRevision, EmbeddedWorkspaceSaveResult } from '@tylina/editor-host/embedded-workspace'
+export type { EmbeddedWorkspace, EmbeddedWorkspaceRevision, EmbeddedWorkspaceSaveResult } from '@tylina/editor-host/embedded-workspace'
 
 export type RuntimeRequest =
   | { channel: 'compiler' | 'commands'; payload: SidecarRequest }
@@ -20,7 +20,9 @@ export interface EmbeddingOptions {
   /** URL of the deployed embed.html, including a deployment subpath when applicable. */
   editorUrl: string | URL
   workspace: EmbeddedWorkspace
-  onSave(workspace: EmbeddedWorkspace, context: { signal: AbortSignal }): Promise<void>
+  /** Enable host refresh with an opaque initial storage version. Every save must return its acknowledged version. */
+  workspaceRevision?: string
+  onSave(workspace: EmbeddedWorkspace, context: { signal: AbortSignal; revision?: string }): Promise<EmbeddedWorkspaceSaveResult | void>
   /** Fresh source/resource snapshots are available through getWorkspace(). */
   onChange?(): void
   onError?(error: Error): void
@@ -38,7 +40,9 @@ export interface TylinaEditor {
   /** Resolves false on a failed save, preserving the current edits. */
   save(): Promise<boolean>
   /** Flushes the old workspace before switching; a failed save leaves it open. */
-  loadWorkspace(workspace: EmbeddedWorkspace): Promise<void>
+  loadWorkspace(workspace: EmbeddedWorkspace, options?: { revision?: string }): Promise<void>
+  /** Admit an externally persisted snapshot, retaining editor state and history. Stale host revisions are rejected. */
+  refreshWorkspace(workspace: EmbeddedWorkspace, revision: EmbeddedWorkspaceRevision): Promise<void>
   setMode(mode: 'document' | 'split'): Promise<void>
   setTheme(theme: NonNullable<EmbeddingOptions['theme']>): Promise<void>
   /** Available only when tools: true was granted during initialization. */
@@ -47,6 +51,6 @@ export interface TylinaEditor {
   dispose(): void
 }
 
-export type EmbeddingInitialization = Pick<EmbeddingOptions, 'workspace' | 'toolbar' | 'theme' | 'locale' | 'tools'> & {
+export type EmbeddingInitialization = Pick<EmbeddingOptions, 'workspace' | 'workspaceRevision' | 'toolbar' | 'theme' | 'locale' | 'tools'> & {
   runtime: 'wasm' | 'remote'
 }

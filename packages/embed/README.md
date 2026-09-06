@@ -58,6 +58,22 @@ session and its undo history; it rejects if the current work cannot be saved.
 Workspace switching and deletion belong to the embedding host, so the iframe
 shows file management without the standalone app's workspace picker.
 
+For a host with external file changes, set `workspaceRevision` to its opaque
+storage version. `onSave` then receives the current `revision` and must return
+`{ revision }` after a conditional write succeeds. Admit a newer persisted
+snapshot with `refreshWorkspace(next, { expectedRevision, revision })`.
+Saving and refresh share one queue; an obsolete version is rejected without
+changing the baseline. Keep versions outside the source/resource payload.
+
+`refreshWorkspace` acknowledges the new storage snapshot, then the shared
+external-edit coordinator reconciles it with current input. It preserves the
+editor instance, models and Undo history. Conflicting unsaved input remains
+available for review; it is never silently overwritten. Text, resources and
+file lifecycle changes become one atomic Undo action, including BOM and EOL
+changes. Use `loadWorkspace(next, { revision })` when intentionally switching
+to a different document session. Unversioned save-only hosts keep the simpler
+callback API and cannot request an external refresh.
+
 Enable `tools: true` at initialization to let your application's Agent use
 `editor.listTools()` and `editor.callTool(name, input, { signal })`. These are
 the same document, template, resource and workspace tools used by Tylina's Agent.

@@ -1,8 +1,8 @@
 import { createBrowserHost } from '@tylina/browser-host'
-import { createCallbackWorkspaceDatabase, readEmbeddedWorkspace, writeEmbeddedWorkspace } from '@tylina/browser-host/embedding'
+import { createCallbackWorkspaceDatabase, embeddedWorkspaceChangedPaths, readEmbeddedWorkspace, writeEmbeddedWorkspace } from '@tylina/browser-host/embedding'
 import { mountEditorWindow } from '@tylina/editor'
 import { createRpcPeer, type RpcPeer } from '@tylina/editor-host/message-port-rpc'
-import type { EmbeddedWorkspace, EmbeddingInitialization } from '@tylina/embed/types'
+import type { EmbeddedWorkspace, EmbeddedWorkspaceRevision, EmbeddedWorkspaceSaveResult, EmbeddingInitialization } from '@tylina/embed/types'
 import type { SourceEditorLanguageServiceServerNotification } from '@tylina/editor-host/source-editor-language-service'
 import { createEmbeddedRemoteRuntime } from './embedded-runtime'
 import { mountToolbar } from './toolbar'
@@ -16,6 +16,7 @@ let browser: Awaited<ReturnType<typeof createBrowserHost>> | undefined
 let remote: ReturnType<typeof createEmbeddedRemoteRuntime> | undefined
 let editor: ReturnType<typeof mountEditorWindow> | undefined
 let config: EmbeddingInitialization | undefined
+let database: ReturnType<typeof createCallbackWorkspaceDatabase> | undefined
 let disposers: (() => void)[] = []
 let stopped = false
 let mutations = Promise.resolve()
@@ -34,21 +35,24 @@ function releaseEditor() {
   for (const controller of toolCalls.values()) controller.abort(new Error('The editor workspace was closed'))
   disposers.splice(0).forEach((dispose) => dispose())
   editor?.dispose(); browser?.dispose()
-  editor = undefined; browser = undefined; remote = undefined
+  editor = undefined; browser = undefined; remote = undefined; database = undefined
 }
 
-async function openWorkspace(workspace: EmbeddedWorkspace) {
+async function openWorkspace(workspace: EmbeddedWorkspace, revision?: string) {
   const initial = readEmbeddedWorkspace(workspace)
-  if (browser && !await browser.lifecycle.flush()) throw new Error('Save the current changes before opening another workspace')
+  const nextDatabase = createCallbackWorkspaceDatabase({ ...initial, revision,
+    onSave: (workspace, { revision }) => peer!.request<EmbeddedWorkspaceSaveResult | void>('save', {
+      ...writeEmbeddedWorkspace(workspace, initial.session.currentWorkspace.entry.label), hostRevision: revision
+    }, { timeoutMs: 0 }) })
+  if (browser && !await browser.lifecycle.flush()) { nextDatabase.close(); throw new Error('Save the current changes before opening another workspace') }
   releaseEditor()
   notice.hidden = true
   if (stopped) throw new Error('The embedding was disposed')
-  const database = createCallbackWorkspaceDatabase({ ...initial,
-    onSave: (workspace) => peer!.request<void>('save', writeEmbeddedWorkspace(workspace, initial.session.currentWorkspace.entry.label), { timeoutMs: 0 }) })
   remote = config!.runtime === 'remote' ? createEmbeddedRemoteRuntime(peer!) : undefined
-  const next = await createBrowserHost({ database, storageName: `tylina-embed-${crypto.randomUUID()}`, workspaceNavigation: false, runtime: remote, onError: report })
+  const next = await createBrowserHost({ database: nextDatabase, storageName: `tylina-embed-${crypto.randomUUID()}`, workspaceNavigation: false, runtime: remote, onError: report })
   if (stopped) { next.dispose(); throw new Error('The embedding was disposed') }
   browser = next
+  database = nextDatabase
   next.host.chrome = config!.toolbar === false ? undefined : 'host'
   toolbar.hidden = config!.toolbar === false
   if (!toolbar.hidden) disposers.push(mountToolbar(toolbar, next, report))
@@ -70,7 +74,7 @@ async function openWorkspace(workspace: EmbeddedWorkspace) {
   })
   if (config!.theme) await next.host.editorSettings?.updateColorTheme(config!.theme)
   if (config!.locale) await next.host.editorSettings?.updateLocale(config!.locale)
-  config = { ...config!, workspace }
+  config = { ...config!, workspace, workspaceRevision: revision }
 }
 
 function serialize(action: () => Promise<void>): Promise<void> {
@@ -90,7 +94,7 @@ function connect(event: MessageEvent) {
         if (config) throw new Error('This editor is already initialized')
         config = params as EmbeddingInitialization
         if (config.runtime !== 'wasm' && config.runtime !== 'remote') throw new Error('Unsupported Tylina runtime')
-        return serialize(() => openWorkspace(config!.workspace))
+        return serialize(() => openWorkspace(config!.workspace, config!.workspaceRevision))
       }
       if (!config || !browser) throw new Error('The editor has not opened a workspace')
       if (method === 'listTools' || method === 'callTool') {
@@ -112,7 +116,20 @@ function connect(event: MessageEvent) {
           finally { tools.dispose() }
         } finally { toolCalls.delete(call.id) }
       }
-      if (method === 'loadWorkspace') return serialize(() => openWorkspace(params as EmbeddedWorkspace))
+      if (method === 'loadWorkspace') {
+        const { hostRevision, ...workspace } = params as EmbeddedWorkspace & { hostRevision?: string }
+        return serialize(() => openWorkspace(workspace, hostRevision))
+      }
+      if (method === 'refreshWorkspace') return serialize(async () => {
+        const next = params as { workspace: EmbeddedWorkspace } & EmbeddedWorkspaceRevision
+        const current = browser?.lifecycle.location()
+        if (!current || !database) throw new Error('The embedded workspace was closed')
+        const snapshot = readEmbeddedWorkspace(next.workspace, current.rootPath).workspace
+        const refreshed = await database.refresh(snapshot, next)
+        browser!.notifyExternalWorkspaceChange({ rootPath: current.rootPath,
+          changedPaths: embeddedWorkspaceChangedPaths(refreshed.before, refreshed.workspace),
+          ...(refreshed.before.mainFilePath !== snapshot.mainFilePath ? { mainFilePath: snapshot.mainFilePath } : {}) })
+      })
       if (method === 'snapshot') {
         const snapshot = browser.lifecycle.snapshot()
         if (!snapshot) throw new Error('No workspace is open')

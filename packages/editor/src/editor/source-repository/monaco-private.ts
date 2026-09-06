@@ -1,4 +1,4 @@
-import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
+import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 
 // Monaco does not publish declarations for these modules. They are intentionally
 // confined to this pinned-version adapter and covered by renderer contract tests.
@@ -17,6 +17,20 @@ import { TextChange as MonacoTextChange } from 'monaco-editor/esm/vs/editor/comm
 
 export function createMonacoWholeTextChange(before: string, after: string): unknown {
   return new MonacoTextChange(0, before, 0, after)
+}
+
+/** Pinned 0.55.1 merges text + EOL undo events into overlapping edits. Separate EOL before the history text event. */
+export function applyMonacoHistorySnapshot(model: monaco.editor.ITextModel, snapshot: {
+  text: string; eol: string; alternativeVersion: number; selections: monaco.Selection[] | null
+}, direction: 'undo' | 'redo'): void {
+  const target = model as monaco.editor.ITextModel & {
+    _applyUndoRedoEdits(edits: Array<{ range: monaco.Range; text: string }>, eol: monaco.editor.EndOfLineSequence,
+      undoing: boolean, redoing: boolean, alternativeVersion: number, selections: monaco.Selection[] | null): void
+  }
+  const eol = snapshot.eol === '\r\n' ? monaco.editor.EndOfLineSequence.CRLF : monaco.editor.EndOfLineSequence.LF
+  target.setEOL(eol)
+  target._applyUndoRedoEdits([{ range: target.getFullModelRange(), text: snapshot.text }], eol,
+    direction === 'undo', direction === 'redo', snapshot.alternativeVersion, snapshot.selections)
 }
 
 export function computeMinimalMonacoTextEdits(

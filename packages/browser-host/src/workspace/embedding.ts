@@ -4,11 +4,10 @@ import { createWorkspacePathChild } from '@tylina/editor-host/workspace-path'
 import { createByteResource, decodeBase64, FILE_SIZE_LIMIT, WORKSPACE_SIZE_LIMIT, WORKSPACE_FILE_LIMIT } from './bytes'
 import { requireWorkspacePath, validateWorkspace } from './model'
 
-export function readEmbeddedWorkspace(input: EmbeddedWorkspace): {
+export function readEmbeddedWorkspace(input: EmbeddedWorkspace, rootPath = `/workspaces/${crypto.randomUUID()}`): {
   workspace: PersistedWorkspaceRecord; session: WorkspaceSessionSaveRequest
 } {
   if (!input || typeof input.name !== 'string' || !input.files || typeof input.files !== 'object') throw new Error('Invalid embedded workspace')
-  const rootPath = `/workspaces/${crypto.randomUUID()}`
   const path = (relative: string | null) => relative === null ? null : createWorkspacePathChild({ rootPath, relativePath: relative })
   const workspace: PersistedWorkspaceRecord = { rootPath, rootAccess: 'memory', mainFilePath: path(input.mainFile),
     activeSourceFilePath: path(input.activeFile === undefined ? input.mainFile : input.activeFile),

@@ -20,7 +20,7 @@ import {
   type EditorState
 } from '../editor/state'
 import { DocumentSourceCommands } from '../editor/source-repository/document-source-commands'
-import { EditorSourceRuntime } from '../editor/source-repository/editor-source-runtime'
+import { EditorSourceRuntime, type WorkspaceRefreshOptions } from '../editor/source-repository/editor-source-runtime'
 import {
   projectWorkspaceSourceChange,
   projectWorkspaceSourceSnapshot
@@ -33,7 +33,7 @@ interface AppEditorRuntime {
   editorStateRef: MutableRefObject<EditorState>
   editorSourceRuntimeRef: MutableRefObject<EditorSourceRuntime>
   documentSourceCommandsRef: RefObject<DocumentSourceCommands>
-  replaceEditorState(nextState: EditorState): void
+  replaceEditorState(nextState: EditorState, options?: WorkspaceRefreshOptions): void
   switchEditorMainFile(filePath: string): void
 }
 
@@ -76,8 +76,8 @@ export function useAppEditorRuntime({
     })
   }
 
-  const replaceEditorState = useCallback((nextState: EditorState) => {
-    const repository = editorSourceRuntimeRef.current.syncWorkspace(nextState.workspace)
+  const replaceEditorState = useCallback((nextState: EditorState, options?: WorkspaceRefreshOptions) => {
+    const repository = editorSourceRuntimeRef.current.syncWorkspace(nextState.workspace, options)
     documentSourceCommandsRef.current?.reset()
     setEditorState(
       repository

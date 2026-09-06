@@ -192,6 +192,11 @@ Browser 拉取先要求暂存区和工作区相对 HEAD 没有改动，忽略文
 嵌入使用宿主保存回调，不要求 IndexedDB。
 回调成功是持久化提交边界；失败不推进 baseline，后续显式保存可以重试。
 写入依次等待确认，不能超时后让旧写入与新写入乱序完成。
+需要外部文件刷新的宿主提供独立于正文的 opaque storage revision。
+保存回调收到当前版本，并在条件写入成功后返回新版本；外部快照携带预期版本和新版本。
+保存与外部快照进入同一队列，过期快照不能推进 baseline。
+刷新确认只表示宿主快照已接收；共享外部变更协调器随后保留并发输入、呈现冲突，
+不重建编辑器、Monaco model 或 History。切换文档仍是独立的 workspace open。
 等待保存期间输入保持可用。切换 workspace 先保存当前内容，失败时保留当前实例；
 成功后建立新的编辑与 history session。
 轻量 change 通知只表示可读取新 snapshot，不在每次输入时复制全部资源。
@@ -1558,6 +1563,12 @@ Undo history 记录 source/resource action，而不是 SVG、DOM、preview 或�
   只有固定版本、带 contract/upgrade tests 的 `MonacoUndoAdapter` 可封装 internal `UndoRedoService`/edit-stack data 并施加 Tylina
   atomic policy；其它模块不能 import private API；
 - canonical model content event 同步推进 workspace revision，undo/redo event 不能再登记成一笔新 history。
+
+同一工作区的已确认外部快照通过一个原子 WorkspaceEdit 接收，不能用替换 baseline 清空既有 Undo。
+正文、资源替换或删除、文件增删和 text/binary 转换共同撤销；资源已再次改变时拒绝旧原子操作。
+打开新会话或 materialize 文件仍使用独立基线边界，不把普通文件读取记作外部编辑。
+跨 LF/CRLF 的快照 Undo 在固定版本的 Monaco adapter 中分开发出 EOL 与正文事件，
+保持原生 alternative version 和 selection；不能把不同快照的重叠范围合成一个 content event。
 
 持久化 Version History 与上述即时 Undo 是两个层次，不能互相替代:
 

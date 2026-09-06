@@ -5,17 +5,26 @@ export const saves: EmbeddedWorkspace[][] = [[], []]
 export const changes = [0, 0]
 export const errors: string[] = []
 let failSave = false
+const revisions = ['opened-0', 'opened-1']
+let versioned = false
 export function rejectSaves(value: boolean) { failSave = value }
 
-export async function mountEditors() {
+export async function mountEditors(useVersions = false) {
+  versioned = useVersions
   for (const [index, id] of ['first', 'second'].entries()) {
     editors.push(await createTylinaEditor(document.getElementById(id)!, {
       editorUrl: new URL('/embed.html', location.href), locale: 'en', theme: index === 0 ? 'light' : 'dark',
       tools: index === 0,
+      workspaceRevision: versioned ? revisions[index] : undefined,
       workspace: { name: `Notebook ${index + 1}`, mainFile: '中文 #? %25.typ',
         files: { '中文 #? %25.typ': index === 0 ? 'First workspace.' : 'Second workspace.' },
         resources: { 'data/ascii.txt': new TextEncoder().encode('Binary identity.') } },
-      async onSave(workspace) { if (failSave) throw new Error('Host storage is unavailable'); saves[index].push(workspace) },
+      async onSave(workspace, { revision }) {
+        if (failSave) throw new Error('Host storage is unavailable')
+        if (versioned && revision !== revisions[index]) throw new Error('Host storage revision conflict')
+        saves[index].push(workspace)
+        if (versioned) { revisions[index] = crypto.randomUUID(); return { revision: revisions[index] } }
+      },
       onChange: () => { changes[index]++ },
       onError: (error) => errors.push(error.message)
     }))
@@ -36,3 +45,9 @@ export async function replace(index: number) {
 export function dispose(index: number) { editors[index].dispose() }
 export const listTools = (index: number) => editors[index].listTools()
 export const callTool = (index: number, name: string, input: unknown) => editors[index].callTool(name, input)
+export const snapshot = (index: number) => editors[index].getWorkspace()
+export async function refresh(index: number, workspace: EmbeddedWorkspace) {
+  const expectedRevision = revisions[index]
+  revisions[index] = crypto.randomUUID()
+  await editors[index].refreshWorkspace(workspace, { expectedRevision, revision: revisions[index] })
+}
