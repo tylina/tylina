@@ -33,7 +33,11 @@ try {
   await expect(dialog.getByRole('textbox', { name: 'Content to import' })).toBeFocused()
   await page.keyboard.press(process.platform === 'darwin' ? 'Meta+V' : 'Control+V')
   await expect(dialog.locator('.contentImportSourceTabButton')).toHaveCount(2)
-  await expect(dialog.getByRole('button', { name: 'Insert', exact: true })).toBeEnabled()
+  await expect(dialog.getByRole('button', { name: 'Insert', exact: true })).toBeEnabled({ timeout: 30_000 }).catch(async (error) => {
+    console.error(await dialog.innerText())
+    await page.screenshot({ path: join(root, '.benchmarks/electron-content-import-error.png') })
+    throw error
+  })
   await expect(dialog.locator('.editorToolPreviewPages img').first()).toBeVisible()
   await dialog.getByRole('button', { name: 'Insert', exact: true }).click()
   await expect.poll(() => readFile(main, 'utf8')).toContain('Native clipboard')

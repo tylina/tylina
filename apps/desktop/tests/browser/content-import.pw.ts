@@ -118,3 +118,41 @@ test('reads the real browser clipboard only from the explicit clipboard action',
   await page.keyboard.press('Escape')
   expect(await savedMain(page)).toBe('')
 })
+
+test('delayed and unreadable files preserve newer import input and can recover through real compilation', async ({ page }) => {
+  await page.evaluate(() => {
+    const read = File.prototype.arrayBuffer
+    File.prototype.arrayBuffer = async function () {
+      if (this.name === 'delayed.md') await new Promise<void>((resolve) => { Object.assign(window, { finishImportRead: resolve }) })
+      return read.call(this)
+    }
+  })
+  await webMenuAction(page, 'File', 'Import Content…')
+  const dialog = page.getByRole('dialog', { name: 'Import Content', exact: true })
+  const raw = dialog.getByRole('textbox', { name: 'Content to import' })
+  const file = dialog.locator('input[type="file"]')
+  await file.setInputFiles({ name: 'delayed.md', mimeType: 'text/plain', buffer: Buffer.from('Older contents') })
+  await expect(dialog.locator('.contentImportSourcePane')).toHaveAttribute('aria-busy', 'true')
+  await raw.fill('Keep the original tab.')
+  await dialog.getByRole('button', { name: 'New source', exact: true }).click()
+  await raw.fill('Keep the new tab.')
+  await page.evaluate(() => Reflect.get(window, 'finishImportRead')())
+  await expect(raw).toHaveValue('Keep the new tab.')
+  await expect(dialog.locator('.contentImportSourceTabButton')).toHaveCount(2)
+  await expect(dialog.getByRole('button', { name: 'Insert', exact: true })).toBeEnabled()
+  await file.setInputFiles({ name: 'invalid.txt', mimeType: 'text/plain', buffer: Buffer.from([0xc0, 0xaf]) })
+  await expect(dialog.getByRole('alert')).toContainText('UTF-8')
+  await expect(raw).toHaveValue('Keep the new tab.')
+  await expect(dialog.getByRole('button', { name: 'Insert', exact: true })).toBeDisabled()
+  await page.setViewportSize({ width: 390, height: 844 })
+  const alert = (await dialog.getByRole('alert').boundingBox())!, input = (await raw.boundingBox())!
+  expect(alert.y + alert.height).toBeLessThanOrEqual(input.y)
+  expect(input.height).toBeGreaterThan(30)
+  await page.screenshot({ path: '../../.benchmarks/web-content-import-read-error.png' })
+  await raw.fill('Recovered source.')
+  await dialog.getByRole('combobox', { name: 'Format', exact: true }).selectOption('typst')
+  await expect(dialog.getByRole('alert')).toHaveCount(0)
+  await expect(dialog.getByRole('button', { name: 'Insert', exact: true })).toBeEnabled()
+  await dialog.getByRole('button', { name: 'Insert', exact: true }).click()
+  await expect.poll(() => savedMain(page)).toBe('Recovered source.')
+})

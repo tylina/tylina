@@ -28,6 +28,7 @@ import type { EditorClipboardPayload } from '@tylina/editor-host/clipboard'
 import { createEditorClipboardPayload } from '@tylina/editor-host/clipboard-reader'
 import { createWorkspacePathRelative, createWorkspacePathBasename } from '@tylina/editor-host/workspace-path'
 import { useDialogFocus } from '../app/use-dialog-focus'
+import { assertContentImportSize, readContentImportFile, useContentImportLoading } from './input-loading'
 import {
   createWorkspaceProviderInput,
   type EditorState
@@ -202,6 +203,7 @@ export function ContentImportTool({
   const copy = COPY[locale]
   const dialogRef = useRef<HTMLElement>(null)
   useDialogFocus(true, dialogRef, onClose)
+  const sourceLoading = useContentImportLoading(state.workspace.rootPath)
   const insertionTarget = useMemo(
     () => target === undefined ? captureDocumentContentImportTarget(state) : target,
     [
@@ -218,7 +220,9 @@ export function ContentImportTool({
   const [activeSourceId, setActiveSourceId] = useState('source-0')
   const [detectedFormat, setDetectedFormat] = useState<ContentImportSourceFormat | null>(null)
   const [selectedFormat, setSelectedFormat] = useState<ContentImportSourceFormat>('plain')
-  const [candidates, setCandidates] = useState<ContentImportToolCandidates | null>(null)
+  const [prepared, setPrepared] = useState<{ context: object; candidates: ContentImportToolCandidates } | null>(null)
+  const [readyPreview, setReadyPreview] = useState<{ candidates: ContentImportToolCandidates; format: ContentImportSourceFormat;
+    state: EditorState; target: ContentImportTarget; blank: boolean } | null>(null)
   const [status, setStatus] = useState<ImportStatus>({ kind: 'idle' })
   const [previewPages, setPreviewPages] = useState<RenderedSvgPage[]>([])
   const [resultView, setResultView] = useState<EditorToolResultView>('preview')
@@ -245,6 +249,9 @@ export function ContentImportTool({
   )
 
   const createSourceId = (): string => `source-${sourceSequenceRef.current++}`
+  const candidateContext = useMemo(() => ({}), [activeSourceId, input, formatHint, clipboardPayload,
+    insertionTarget, state, documentIntelligence, mathConversionMode, workspacePersistence, copy])
+  const candidates = prepared?.context === candidateContext ? prepared.candidates : null
 
   useEffect(() => {
     return () => {
@@ -257,7 +264,7 @@ export function ContentImportTool({
   useEffect(() => {
     setSelectedFormat(activeSource?.selectedFormat ?? 'plain')
     setDetectedFormat(null)
-    setCandidates(null)
+    setPrepared(null)
     setStatus({ kind: 'idle' })
     setPreviewPages([])
   }, [activeSourceId])
@@ -277,7 +284,7 @@ export function ContentImportTool({
         generation,
         generationRef: candidateGenerationRef,
         ownedImagesRef,
-        setCandidates,
+        setCandidates: (candidates) => setPrepared(candidates ? { context: candidateContext, candidates } : null),
         setSelectedFormat: (value) => {
           setSelectedFormat(value)
           setSources((current) => current.map((source) =>
@@ -298,6 +305,7 @@ export function ContentImportTool({
       }
     }
   }, [
+    candidateContext,
     input,
     activeSourceId,
     formatHint,
@@ -346,6 +354,7 @@ export function ContentImportTool({
       .then((pages) => {
         if (previewGenerationRef.current === generation) {
           setPreviewPages(pages)
+          setReadyPreview({ candidates, format: selectedFormat, state, target: insertionTarget, blank: previewOnBlankDocument })
           setStatus({ kind: 'ready' })
         }
       })
@@ -370,42 +379,39 @@ export function ContentImportTool({
   ])
 
   const activeCandidateSource = candidates?.[selectedFormat] ?? null
-  const canInsert = status.kind === 'ready' && activeCandidateSource !== null
+  const canInsert = status.kind === 'ready' && activeCandidateSource !== null && !sourceLoading.pending && sourceLoading.error === null &&
+    readyPreview?.candidates === candidates && readyPreview?.format === selectedFormat &&
+    readyPreview?.state === state && readyPreview?.target === insertionTarget && readyPreview?.blank === previewOnBlankDocument
 
   const handleFile = async (event: ChangeEvent<HTMLInputElement>): Promise<void> => {
     const file = event.currentTarget.files?.[0]
     event.currentTarget.value = ''
     if (!file) return
-    const source = createFileContentImportSource({
-      id: createSourceId(),
-      fileName: file.name,
-      text: await file.text(),
-      format: formatForFileName(file.name)
+    await sourceLoading.read(() => readContentImportFile(file, locale), (text) => {
+      const source = createFileContentImportSource({ id: createSourceId(), fileName: file.name,
+        text, format: formatForFileName(file.name) })
+      const replaceBlank = sources.length === 1 && sources[0].mimeType === null && sources[0].text === ''
+      setSources(replaceBlank ? [source] : [...sources, source])
+      setActiveSourceId(source.id)
     })
-    const replaceBlank = sources.length === 1 &&
-      sources[0].mimeType === null &&
-      sources[0].text === ''
-    setSources(replaceBlank ? [source] : [...sources, source])
-    setActiveSourceId(source.id)
   }
 
   const handleClipboard = async (provided?: EditorClipboardPayload): Promise<void> => {
     if (!provided && !readClipboard) return
-    try {
-      const payload = readClipboard ? await readClipboard(provided) : provided!
+    await sourceLoading.read(async () => readClipboard ? readClipboard(provided) : provided!, (payload) => {
       const next = createClipboardContentImportSources({
         payload,
         createId: createSourceId,
         emptyLabel: copy.untitledSource
       })
+      assertContentImportSize(next.sources.reduce((bytes, source) => bytes + new TextEncoder().encode(source.text).byteLength, 0), locale)
       setSources(next.sources)
       setActiveSourceId(next.activeSourceId)
-    } catch (error) {
-      setStatus({ kind: 'error', message: errorMessage(error) })
-    }
+    })
   }
 
   const handleNewSource = (): void => {
+    sourceLoading.invalidate()
     const source = createBlankContentImportSource({
       id: createSourceId(),
       label: copy.untitledSource
@@ -415,6 +421,7 @@ export function ContentImportTool({
   }
 
   const handleCloseSource = (sourceId: string): void => {
+    sourceLoading.invalidate()
     const index = sources.findIndex((source) => source.id === sourceId)
     if (index < 0) return
     const remaining = sources.filter((source) => source.id !== sourceId)
@@ -434,6 +441,7 @@ export function ContentImportTool({
   }
 
   const handleFormat = (format: ContentImportSourceFormat | 'auto'): void => {
+    sourceLoading.invalidate()
     const nextFormat = format === 'auto'
       ? detectedFormat ?? activeSource?.selectedFormat ?? 'plain'
       : format
@@ -492,7 +500,7 @@ export function ContentImportTool({
                   <button
                     type="button"
                     className="contentImportSourceTabButton"
-                    onClick={() => setActiveSourceId(source.id)}
+                    onClick={() => { sourceLoading.invalidate(); setActiveSourceId(source.id) }}
                   >
                     <IconFileText size={15} stroke={1.6} />
                     <span>{source.label}</span>
@@ -511,7 +519,7 @@ export function ContentImportTool({
             </div>
           </aside>
 
-          <section className="contentImportSourcePane">
+          <section className="contentImportSourcePane" aria-busy={sourceLoading.pending}>
             <div className="contentImportSourceToolbar">
               <label className="contentImportChooseFile">
                 <IconFolderOpen size={15} stroke={1.7} />
@@ -555,18 +563,21 @@ export function ContentImportTool({
                 </select>
               </label>
             </div>
+            {sourceLoading.error ? <div className="contentImportReadError" role="alert">{sourceLoading.error}</div> : null}
             <textarea
               data-dialog-autofocus
               aria-label={copy.sourceInput}
               value={input}
               spellCheck={false}
               placeholder={copy.sourcePlaceholder}
+              onCompositionStart={() => sourceLoading.invalidate()}
               onPaste={(event) => {
                 if (input.length > 0) return
                 event.preventDefault()
                 void handleClipboard(event.clipboardData ? createEditorClipboardPayload(event.clipboardData) : undefined)
               }}
               onChange={(event) => {
+                sourceLoading.invalidate()
                 const text = event.currentTarget.value
                 setSources((current) => current.map((source) =>
                   source.id === activeSourceId ? { ...source, text } : source
@@ -641,7 +652,7 @@ export function ContentImportTool({
               className="contentImportPrimaryButton"
               disabled={!canInsert}
               onClick={() => {
-                if (!activeCandidateSource) return
+                if (!canInsert || !activeCandidateSource) return
                 if (!onInsert(activeCandidateSource, ownedImagesRef.current)) {
                   setStatus({ kind: 'error', message: copy.insertFailed })
                   return

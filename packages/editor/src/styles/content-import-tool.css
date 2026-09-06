@@ -85,7 +85,7 @@
   display: grid;
   min-width: 0;
   min-height: 0;
-  grid-template-rows: 40px minmax(0, 1fr);
+  grid-template-rows: 40px auto minmax(0, 1fr);
   border-right: 0.5px solid var(--tylina-border-subtle);
   background: var(--tylina-surface-subtle);
 }
@@ -271,6 +271,7 @@
 }
 
 .contentImportSourcePane textarea {
+  grid-row: 3;
   box-sizing: border-box;
   width: 100%;
   height: 100%;
@@ -334,6 +335,14 @@
 
 .contentImportStatus-error {
   color: var(--tylina-danger);
+}
+
+.contentImportReadError {
+  grid-row: 2;
+  padding: 8px 12px;
+  color: var(--tylina-danger);
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .contentImportFooter {
@@ -452,7 +461,7 @@
   }
   .contentImportSources > header { border-bottom: 0; padding: 0 6px; gap: 4px; }
   .contentImportSourceTabs { max-height: 76px; padding: 4px; }
-  .contentImportSourcePane { grid-template-rows: auto minmax(0, 1fr); }
+  .contentImportSourcePane { grid-template-rows: auto auto minmax(0, 1fr); }
   .contentImportSourceToolbar { flex-wrap: wrap; gap: 6px; padding-top: 6px; padding-bottom: 6px; }
   .contentImportFormatSelect { flex-basis: 100%; }
   .contentImportResultPane { grid-column: 1; }
