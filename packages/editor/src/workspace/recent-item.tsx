@@ -1,4 +1,4 @@
-import type { JSX, MouseEvent } from 'react'
+import { useMemo, type JSX, type MouseEvent } from 'react'
 import IconDots from '@tabler/icons-react/dist/esm/icons/IconDots.mjs'
 import { useI18n } from '../app/locale'
 import type { WorkspaceSidebarRecentEntry } from './ui-model'
@@ -19,6 +19,7 @@ export function WorkspaceRecentItem({
   onContextMenu: (event: MouseEvent<HTMLElement>) => void
 }): JSX.Element {
   const { t, locale } = useI18n()
+  const dateFormat = useMemo(() => new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }), [locale])
   const deleteCopy = createRecentDeleteCopy(entry, t)
 
   return (
@@ -42,7 +43,7 @@ export function WorkspaceRecentItem({
             <span className="workspaceRecentKind">{createRecentKindLabel(entry.kind, t)}</span>
           </span>
           <span className="workspaceRecentMeta">
-            <time dateTime={new Date(entry.updatedAt).toISOString()}>{new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }).format(entry.updatedAt)}</time>
+            <time dateTime={new Date(entry.updatedAt).toISOString()}>{dateFormat.format(entry.updatedAt)}</time>
             <span className="workspaceRecentPath">{entry.kind === 'untitled' ? entry.contentSummary : entry.pathSummary}</span>
           </span>
           {entry.kind !== 'untitled' && entry.contentSummary ? (
