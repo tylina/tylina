@@ -16,7 +16,7 @@ test('the Pi conversation uses the shared Dock, edits real documents, and restor
       await route.fulfill({ response, headers: { ...response.headers(), 'access-control-allow-origin': new URL(page.url()).origin } })
     })
     await page.addInitScript(() => localStorage.setItem('tylina.locale', 'en'))
-    await page.goto(process.env.TYLINA_AGENT_TEST_URL ?? '/')
+    await page.goto(process.env.TYLINA_AGENT_TEST_URL ?? './')
     await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
     const settings = await configureAgent(page, 'https://api.deepseek.com', { model: 'deepseek-v4-flash' })
     await settings.locator('.appSettingsClose').click()
@@ -121,7 +121,7 @@ test('Pi cancellation, provider failure and interrupted reload preserve edits wi
         return request(input, init)
       }
     }, api.baseUrl)
-    await page.goto('/')
+    await page.goto('./')
     await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
     const settings = await configureAgent(page, 'https://api.deepseek.com', { model: 'deepseek-v4-flash' })
     await settings.locator('.appSettingsClose').click()

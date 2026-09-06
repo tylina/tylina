@@ -8,7 +8,7 @@ test('removed model connections can recover their original conversations after r
   const api = await startAgentApi()
   try {
     await page.addInitScript(() => localStorage.setItem('tylina.locale', 'en'))
-    await page.goto('/')
+    await page.goto('./')
     await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
     const settings = await configureAgent(page, `${api.baseUrl}archive-connection/`)
     await settings.locator('.appSettingsClose').click()
@@ -64,7 +64,7 @@ test('browser Agent settings, real tool edits, exact Undo and stored conversatio
   const api = await startAgentApi()
   try {
     await page.addInitScript(() => localStorage.setItem('tylina.locale', 'en'))
-    await page.goto('/')
+    await page.goto('./')
     await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
     await expect.poll(() => savedMain(page)).not.toBeNull()
     const original = await savedMain(page)
@@ -148,7 +148,7 @@ test('browser Agent failures, explicit retry and forgotten credentials preserve 
     await page.setViewportSize({ width: 390, height: 844 })
     await page.emulateMedia({ colorScheme: 'dark' })
     await page.addInitScript(() => localStorage.setItem('tylina.locale', 'en'))
-    await page.goto('/')
+    await page.goto('./')
     await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
     const settings = await configureAgent(page, `${api.baseUrl}recovery/`)
     await settings.locator('.appSettingsClose').click()

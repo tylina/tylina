@@ -15,7 +15,8 @@ export async function startAgentApi(script?: (round: number, body: any) => {
     response.end('data: [DONE]\r\n\r\n')
   }
   const server = createServer(async (request, response) => {
-    response.setHeader('Access-Control-Allow-Origin', 'http://127.0.0.1:4181')
+    // This ephemeral fixture serves both local previews and the deployed app under test.
+    response.setHeader('Access-Control-Allow-Origin', request.headers.origin ?? 'http://127.0.0.1:4181')
     response.setHeader('Access-Control-Allow-Headers', 'authorization,content-type')
     response.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS')
     if (request.method === 'OPTIONS') { preflights++; response.end(); return }
