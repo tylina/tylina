@@ -23,6 +23,7 @@ export function createBrowserPiProvider(options: {
       content: [], stopReason: 'pending', timestamp: Date.now(),
       usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0,
         cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } } }
+    Object.assign(partial, { tylinaUsage: null })
     void (async () => {
       let usage: ChatUsage | null = null
       try {
@@ -33,7 +34,7 @@ export function createBrowserPiProvider(options: {
         output.push({ type: 'start', partial })
         const positions = new Map<'content' | 'reasoning', number>()
         const completed = await options.http.complete(options.connection, { ...options.request,
-          messages: piRequestMessages(context, options.images), tools: context.tools?.map((tool) => ({
+          messages: piRequestMessages(context, options.images && model.input.includes('image')), tools: context.tools?.map((tool) => ({
             type: 'function', function: { name: tool.name, description: tool.description, parameters: tool.parameters }
           })) }, { signal, onDelta(delta) {
             // A partial tool argument never becomes an executable Pi tool call.
@@ -49,6 +50,7 @@ export function createBrowserPiProvider(options: {
             else if (block.type === 'thinking') { block.thinking += delta.text; output.push({ type: 'thinking_delta', contentIndex: index, delta: delta.text, partial }) }
           } })
         usage = completed.usage
+        Object.assign(partial, { tylinaUsage: usage })
         if (!['stop', 'tool_calls'].includes(completed.finishReason)) throw new Error(completed.finishReason === 'length'
           ? 'The model reached its output limit before completing the turn' : 'The model interrupted its response; try again')
         signal.throwIfAborted()

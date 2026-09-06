@@ -4,6 +4,7 @@ import type { ToolRegistry, ToolResult } from '@tylina/agent-tools/registry'
 import type { createModelHttp, ModelConnection } from '../http'
 import type { ChatMessage, ChatRequest, ChatToolCall } from '../protocol'
 import type { AgentTurnEvent } from '../turn'
+import type { JournalEntry } from '../journal'
 import { createPiFileSystem } from './files'
 import { createBrowserPiProvider } from './provider'
 import { piUserMessage } from './messages'
@@ -24,6 +25,7 @@ export interface BrowserPiOptions {
   tools: ToolRegistry
   emit(event: AgentTurnEvent): void
   verifyCompletion(): Promise<string | null>
+  onAccepted?(): Promise<void>
   maxRequests?: number
 }
 
@@ -109,7 +111,8 @@ export async function openBrowserPiSession(options: BrowserPiOptions) {
     }))
     return {
       harness, lane, open: attached.open, close,
-      async prompt(content: Extract<ChatMessage, { role: 'user' }>['content'], operationId: string) {
+      async prompt(content: Extract<ChatMessage, { role: 'user' }>['content'], operationId: string,
+        metadata?: Extract<JournalEntry, { kind: 'user' }>) {
         options.signal.throwIfAborted()
         // A new user prompt explicitly ends an orphaned operation without replaying its effects.
         for (const previous of attached.open) {
@@ -125,8 +128,9 @@ export async function openBrowserPiSession(options: BrowserPiOptions) {
         for (let verification = 0; verification <= 2; verification++) {
           options.signal.throwIfAborted()
           const accepted = await lane.accept({ kind: 'prompt', operationId: verification ? `${operationId}:verify:${verification}` : operationId,
-            prompt: piUserMessage(prompt) }, context)
+            prompt: Object.assign(piUserMessage(prompt), verification ? { tylinaVerification: prompt } : metadata ? { tylinaPrompt: metadata } : {}) }, context)
           if (!accepted.ok) throw accepted.error
+          if (verification === 0) await options.onAccepted?.()
           let cancellation: Promise<unknown> | null = null
           const cancel = () => { cancellation ??= lane.requestAbort(accepted.value.operationId, context).catch((error) => { failure ??= error }) }
           options.signal.addEventListener('abort', cancel, { once: true })

@@ -24,6 +24,8 @@ test('DeepSeek effort controls reach every model request and survive conversatio
     const prompt = page.getByLabel('Ask the Agent to work in this document…', { exact: true })
     await expect(page.locator('.workspaceAgentSessionConfigSummary')).toBeVisible()
     await page.locator('.workspaceAgentSessionConfigSummary').click()
+    await page.getByRole('combobox', { name: 'Agent harness', exact: true }).selectOption('ai-sdk')
+    await expect(page.getByRole('combobox', { name: 'Model', exact: true }).locator('option')).toHaveCount(2)
     const effort = page.getByRole('combobox', { name: 'Reasoning effort', exact: true })
     await expect(effort).toBeVisible()
     await expect(effort).toHaveValue('default')

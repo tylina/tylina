@@ -45,6 +45,7 @@
   min-height: 0;
   overflow: hidden;
   contain: layout paint style;
+  container: workspace-agent / inline-size;
   color: var(--tylina-text);
   background: var(--tylina-surface);
 }

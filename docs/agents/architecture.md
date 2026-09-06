@@ -452,7 +452,17 @@ Skill resource reader 只拥有 packaged Skills root，
 Electron adapter 负责可信目录和文件系统读取；Web 构建从同一目录发布内容寻址的文本资源。
 浏览器按需获取 manifest 和指定资源，校验长度与 hash，并限制内存缓存；打开文档不预载 Skills。
 浏览器的模型 transport 与 Agent adapter 位于 `packages/browser-host/src/agent`。
-开源 AI SDK 的 `ToolLoopAgent` 拥有多步模型与工具调度；
+新建官方 DeepSeek V4 会话默认使用 Pi `AgentHarness` 与 `JsonlSessionRepo`；
+首次发送前可在输入框的会话设置中选择 Pi 或 AI SDK，发送后固定该会话的 harness。
+其它兼容 API 使用开源 AI SDK 的 `ToolLoopAgent` 拥有多步模型与工具调度；
+已有 AI SDK 会话继续使用原运行时，不改写为 Pi 格式。
+Pi 按需加载，模型容量与身份来自固定版本的已知模型表；不能为未知模型猜测上下文限制。
+Pi 的 JSONL 是模型消息、工具意图与回执的权威状态，存于同一会话数据库的分块 IndexedDB。
+共享 Dock journal 只是可重建投影；用户可见 prompt metadata 与真实 API usage 随 Pi 消息持久保存。
+打开历史不需要密钥、不发现模型，也不驱动未完成操作；
+用户明确继续后才结束遗留操作并接受新消息，文档工具使用 `replay: never`，不能自动重放修改。
+Pi 与 AI SDK 复用会话锁、凭据、模型 transport、文档工具与最终编译验证。
+自动 compaction 与后台 lane 尚未开放；会话存储达到预算时明确要求开启新对话。
 Tylina provider adapter 保留有界 HTTP、完整响应校验和原始 reasoning。
 每次 assistant checkpoint 完成后才向 SDK 发布可执行调用，
 同批文档工具串行通过共享 registry 执行；完成回执持久化失败时禁止后续修改。
@@ -474,6 +484,8 @@ DeepSeek 官方 V4 连接声明默认、关闭、low、high、max；能力来自
 不支持 effort 的模型不显示该选项，也不收到之前模型的 effort 参数。
 取消为未开始的工具补齐取消结果；保存失败保留已完成动作，并关闭尚未执行的调用。
 图像只在连接明确支持时以 user image blocks 发送；文本连接必须明确告知模型未看到图像。
+Pi 还校验当前模型表的 image input 能力；从视觉模型切换到文本模型时，
+保留历史图像，但仅向当前模型发送明确的不可见说明。
 Tool loop 由宿主验证最终文档，最多允许两次验证续轮，不把缺少编译回执的结果标记为完成。
 Browser Agent 的文件适配器通过 lifecycle 同步读取当前 canonical snapshot，
 不依赖 React effect 中滞后的观察通知。写入以读取时的 SHA-256 校验目标文件，
@@ -486,8 +498,10 @@ Settings 保存连接 metadata，并从用户指定 API 的真实 `/models` 响�
 更换 API 地址必须重新提供密钥；更新或忘记连接会取消使用旧凭据的请求与模型发现。
 移除连接清除密钥、取消旧请求并保留无凭据的连接身份；Settings 提供明确的恢复入口。
 其它 tab 收到移除事件时也清除其 tab key，不能在连接恢复后复用残留凭据。
-恢复使用原连接身份访问会话；旧模型已不可用时，使用用户当前连接中经真实 API 验证的模型，
-并持久化新的选择，不能丢弃对话或重新执行已完成的工具。
+恢复使用原连接身份访问会话；AI SDK 的旧模型已不可用时，
+使用用户当前连接中经真实 API 验证的模型并持久化新的选择。
+Pi 保留原模型选择，发送前失效时要求在会话设置中选择其它已支持模型；
+不能丢弃对话或重新执行已完成的工具。
 浏览器不显示本机进程配置；认证入口直接打开模型设置，关闭设置不能使会话停在 connecting。
 会话、模型消息、工具回执和最终状态使用独立 IndexedDB，
 每次 checkpoint 在 transaction 中比较 revision；过期 tab 不能覆盖会话或复活已删除记录。

@@ -302,6 +302,33 @@
   }
 }
 
+@container workspace-agent (max-width: 320px) {
+  .workspaceAgentSessionConfigItem {
+    grid-template-columns: 27px minmax(0, 1fr);
+    row-gap: 4px;
+  }
+
+  .workspaceAgentSessionConfigText strong {
+    white-space: normal;
+  }
+
+  .workspaceAgentSessionConfigText small {
+    white-space: normal;
+    line-height: 1.4;
+  }
+
+  .workspaceAgentSessionConfigItem select {
+    grid-column: 2;
+    justify-self: stretch;
+    width: 100%;
+    max-width: none;
+  }
+
+  .workspaceAgentSessionConfigItem > button[role='switch'] {
+    grid-column: 2;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .workspaceAgentSessionConfigPopover {
     animation: none;

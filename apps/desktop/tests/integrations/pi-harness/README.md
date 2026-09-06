@@ -2,8 +2,8 @@
 
 This isolated research probe uses `@earendil-works/pi-agent-core` and `pi-ai` **0.85.1**.
 It exercises the full `AgentHarness` and `JsonlSessionRepo`, not only the low-level Agent loop.
-The probe is isolated from the shipped Agent. The browser host now pins the same Pi packages for
-product integration, but the shipped conversation service still selects AI SDK. No Tylina server or
+The research probe is separate from the product UI. The browser host pins the same packages and
+integrates them with the shared conversation dock for supported official DeepSeek V4 connections. No Tylina server or
 local Agent process is needed by the browser runtime. The test runner hosts static build files and
 a controlled HTTP/SSE model fixture, then drives Chromium.
 
@@ -37,7 +37,8 @@ the transactional IndexedDB store and all 18 tool definitions. It owns Pi's sess
 model calls, cancellation and final document verification. Reload preserves the transcript, name
 and effort without writes or requests. Cancellation immediately after a real write and an HTTP 503
 after the write both retain the document; explicit continuation runs validation and rendering without
-repeating the write. These runtime checks do not yet prove the shared conversation UI integration.
+repeating the write. The separate `agent-pi.pw.ts` product tests exercise the actual shared dock, offline transcript and
+usage restoration, model/effort selection, cancellation, HTTP failure and interrupted reload.
 
 The report measures the combined research bundle, including controlled providers, fault injection
 and both storage adapters. It is not a promised production increment and excludes a real provider's
@@ -45,8 +46,8 @@ subsequently imported transport chunks and the existing editor.
 
 ## Product integration decision
 
-Pi is a viable **additional browser harness candidate**. Retain the current AI SDK implementation
-until a complete product adapter passes the following boundaries:
+Pi is an additional browser harness. AI SDK remains available for compatible endpoints and existing
+conversations. The product boundary and remaining acceptance requirements are:
 
 - Select a harness per new session and make that choice durable. Existing AI SDK conversations keep
   their original runtime; importing them into Pi is optional and does not gate new Pi conversations.
@@ -62,8 +63,13 @@ The shared browser session lock now prevents concurrent writers across tabs. Pi'
 adapter uses transactional IndexedDB chunks with a 64 MiB / 1,024-record budget per conversation;
 append, replacement, rename, deletion and quota failures are covered by real browser tests. Removing
 a conversation also removes its Pi files atomically and prevents stale adapters from recreating them.
-The provider and runtime checks establish execution and storage boundaries; selecting the runtime
-and projecting its durable transcript into the shipped conversation service remain separate work.
+The provider and runtime checks establish execution and storage boundaries. Product tests additionally
+cover harness selection and reconstruction of the durable transcript in the shared conversation UI.
+The integrated production build also passes live DeepSeek V4 Flash: real edits, WASM compilation,
+PDF export, exact Undo/Redo and restored follow-up conversation. A second live run sends real PNG
+input to V4 Flash Vision, then reloads and switches the same conversation to V4 Flash without
+forwarding retained images to the text model or changing the source. Deployment remains a separate
+release check.
 
 The inspected upstream commit is `9767ba275f3e9a5ee0f5c5342249b629ab1b2282` in
 [earendil-works/pi](https://github.com/earendil-works/pi).

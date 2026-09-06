@@ -211,12 +211,20 @@ remain server-owned, and the editor uses portable workspace identities.
   [WebLLM](https://webllm.mlc.ai/docs/) instead runs model inference through browser hardware acceleration.
   Its model downloads and device requirements make it a separate optional direction, rather than
   a prerequisite for the default API-connected editor.
-- [ ] Add Pi as a selectable browser harness with durable session migration and recovery.
-  The isolated `apps/desktop/tests/integrations/pi-harness` acceptance passes with Pi 0.85.1:
-  its own OPFS-backed JSONL sessions, real embedded reads/writes/WASM validation/PNG rendering,
-  transcript/name/effort restoration without replay, and persistence failure before model invocation.
-  The model is controlled; live provider acceptance, multi-tab ownership, bounded storage,
-  interrupted-mutation recovery and product session migration remain admission requirements.
+- [x] Integrate Pi 0.85.1 `AgentHarness` and `JsonlSessionRepo` with the shared browser Agent dock.
+  Official supported DeepSeek V4 connections default to Pi for new conversations; users may select
+  AI SDK before sending the first prompt. Existing sessions retain their original harness.
+  Durable IndexedDB JSONL is authoritative; the shared transcript and actual reported usage are
+  reconstructed offline without credentials, inference or tool replay. Model and effort controls
+  use the same session settings. Controlled HTTP/SSE with real WASM verifies document edits,
+  refresh, model changes, cancellation, provider failure and explicit interrupted-turn continuation.
+- [x] Verify integrated Pi against live DeepSeek V4 Flash on the production browser build:
+  real tool edits, WASM compilation, PDF export, exact Undo/Redo and restored follow-up conversation.
+- [x] Verify live Pi vision and model changes: rendered PNG input reaches DeepSeek V4 Flash Vision;
+  after reload, the same conversation switches to V4 Flash for a read-only follow-up without
+  sending retained images to the text model or changing the source.
+- [ ] Publish the integrated Pi Web build and refreshed dsh bundles.
+  Keep compaction and background lanes disabled until their product recovery contracts are verified.
 - [x] Connect Agent template discovery, exact-version inspection and complete materialization
   to the same browser Gallery catalog and resolver. Share paths, UTF-8 evidence and conflict
   placement with Electron. Verify real bundled Slides and Universe archives, multi-turn use,

@@ -57,6 +57,14 @@ try {
   else { await page.getByRole('button',{name:'Tools',exact:true}).click(); await page.getByRole('menuitem',{name:'Agent',exact:true}).click(); }
   const prompt = page.getByLabel('Ask the Agent to work in this document…',{exact:true});
   await expect(prompt).toBeEnabled();
+  if (process.env.TYLINA_LIVE_HARNESS) {
+    await page.locator('.workspaceAgentSessionConfigSummary').click();
+    const harness = page.getByRole('combobox', { name: 'Agent harness', exact: true });
+    await harness.selectOption(process.env.TYLINA_LIVE_HARNESS);
+    await expect(harness).toHaveValue(process.env.TYLINA_LIVE_HARNESS);
+    await page.keyboard.press('Escape');
+    console.log('Harness', process.env.TYLINA_LIVE_HARNESS);
+  }
   await prompt.fill('This is an empty disposable test document. Use your real workspace tools to read its main file and then replace it with a short Typst document titled "DeepSeek browser verification", containing the exact sentence "Edited by a real model through browser tools." and the equation $ x^2 + y^2 = z^2 $. Compile and validate the final document with your tools, then export a PDF to exports/DeepSeek.pdf. Keep this task small; do not install templates or create unrelated files. Finally say briefly what you actually verified.' +
     (images ? ' Render page 1 with the Tylina page-rendering tool. Inspect the actual returned PNG image and describe the heading and equation you can see.' : ''));
   await page.getByRole('button',{name:'Send',exact:true}).click();
@@ -90,6 +98,12 @@ try {
   await expect(page.locator('.workspaceAgentIdentity strong')).toContainText('This is an empty disposable test document.');
   await expect(panel).toContainText('DeepSeek browser verification');
   expect(sent).toBe(requestsBeforeRestore);
+  if (process.env.TYLINA_LIVE_FOLLOWUP_MODEL) {
+    await page.locator('.workspaceAgentSessionConfigSummary').click();
+    await page.getByRole('combobox', { name: 'Model', exact: true }).selectOption(process.env.TYLINA_LIVE_FOLLOWUP_MODEL);
+    await page.keyboard.press('Escape');
+    console.log('Follow-up model', process.env.TYLINA_LIVE_FOLLOWUP_MODEL);
+  }
   await prompt.fill('One more verification: read the main file and validate the current document with your tools, without modifying any file. Keep the answer short.');
   await page.getByRole('button',{name:'Send',exact:true}).click();
   await expect(page.getByRole('button',{name:'Stop',exact:true})).toBeVisible();

@@ -13,7 +13,11 @@ export default defineConfig({
   assetsInclude: ['**/*.onnx'],
   define: { __TYLINA_TYPST_VERSION__: JSON.stringify(runtime.typst) },
   plugins: [react(), bundledTemplateAssets(), bundledSkillAssets(), bundledHelpAssets()],
-  optimizeDeps: { include: ['fflate', 'zod'], exclude: ['detypify-service', 'onnxruntime-web', 'eventsource-parser'] },
+  optimizeDeps: {
+    include: ['fflate', 'zod', '@tylina/browser-host > @earendil-works/pi-agent-core',
+      '@tylina/browser-host > @earendil-works/pi-ai/providers/deepseek.models'],
+    exclude: ['detypify-service', 'onnxruntime-web', 'eventsource-parser']
+  },
   worker: { format: 'es' },
   build: { target: 'es2022', rollupOptions: { preserveEntrySignatures: 'strict', input: {
     web: fileURLToPath(new URL('index.html', import.meta.url)),

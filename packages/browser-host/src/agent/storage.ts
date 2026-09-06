@@ -20,6 +20,7 @@ const messageSchema = z.discriminatedUnion('role', [
 const sessionSchema = z.object({ version: z.literal(1), revision: z.number().int().nonnegative(), id: z.uuid(), rootPath: z.string().min(1).max(8192),
   connectionId: z.uuid(), title: z.string().max(256), model: z.string().min(1).max(256), updatedAt: z.number().finite(),
   reasoningEffort: z.enum(reasoningEfforts).optional(),
+  harness: z.enum(['ai-sdk', 'pi']).optional(),
   modelCatalog: z.object({ baseUrl: z.string().max(8192), models: z.array(z.string().min(1).max(256)).max(1000) }).optional(),
   outcome: z.object({ status: z.enum(['idle', 'running', 'completed', 'failed', 'cancelled']), error: z.string().max(8192).nullable() }),
   messages: z.array(messageSchema).max(8192), journal: z.array(journalSchema).max(16384), usage: browserAgentUsageSchema.optional() })

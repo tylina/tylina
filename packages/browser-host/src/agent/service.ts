@@ -16,6 +16,7 @@ import type { ChatToolCall } from './protocol'
 import { createBrowserAgentUsage, projectBrowserAgentUsage, recordBrowserAgentUsage } from './usage'
 import { browserModelRequest, browserSessionConfig, type ReasoningEffort } from './session-config'
 import { withAgentSessionLock } from './session-lock'
+import { supportsPiHarness } from './model-capabilities'
 
 interface Session {
   data: StoredAgentSession
@@ -66,6 +67,8 @@ export function createBrowserAgentService(options: BrowserAgentOptions & {
     session.data.updatedAt = Date.now()
     return storage.save(session.data)
   }
+  const config = (connection: Parameters<typeof browserSessionConfig>[0], data: StoredAgentSession, models: string[]) =>
+    browserSessionConfig(connection, data, models, { canChange: data.journal.length === 0 && data.messages.every((message) => message.role === 'system') })
   const connect = async (data: StoredAgentSession, discover = true): Promise<Session> => {
     data.usage ??= createBrowserAgentUsage(data.messages.length === 0)
     const connection = (await accounts.api.list()).find((entry) => entry.id === data.connectionId)
@@ -73,7 +76,7 @@ export function createBrowserAgentService(options: BrowserAgentOptions & {
     const cached = data.modelCatalog?.baseUrl === connection?.baseUrl ? data.modelCatalog?.models : undefined
     const models = online ? await http.models(online, AbortSignal.any([lifetime.signal, online.signal])) : cached ?? [data.model]
     if (online) data.modelCatalog = { baseUrl: online.baseUrl, models }
-    if (!models.includes(data.model)) {
+    if (data.harness !== 'pi' && !models.includes(data.model)) {
       if (!connection || !models.includes(connection.model)) throw new Error('The saved model is not available from this API. Choose an available model for this connection in Settings.')
       data.model = connection.model
     }
@@ -84,7 +87,7 @@ export function createBrowserAgentService(options: BrowserAgentOptions & {
       status: connection?.hasKey ? 'ready' : 'auth-required', disconnected: false, reconnectable: false,
       authMethods: [{ id: 'api-key', name: 'API Key', description: 'Configure this model connection in Settings' }],
       capabilities: { listSessions: true, loadSession: true, resumeSession: true, deleteSession: true },
-      configOptions: browserSessionConfig(connection, data, models),
+      configOptions: config(connection, data, models),
       commands: [], usage: projectBrowserAgentUsage(data.usage), restoration: null
     }
     const session: Session = { data, descriptor, sequence: 0, running: null, controller: null, failedAuthenticationScope: null }
@@ -112,7 +115,11 @@ export function createBrowserAgentService(options: BrowserAgentOptions & {
       let recovery = recoveries.get(recoveryKey)
       if (!recovery) {
         recovery = withAgentSessionLock(options.storageName, agentSessionId,
-          () => storage.recover(agentSessionId, workspaceRootPath), lifetime.signal)
+          async () => {
+            const value = await storage.recover(agentSessionId, workspaceRootPath)
+            if (value?.harness === 'pi') await (await import('./pi/session')).readBrowserPiConversation(options.storageName, value)
+            return value
+          }, lifetime.signal)
           .finally(() => recoveries.delete(recoveryKey))
         recoveries.set(recoveryKey, recovery)
       }
@@ -172,27 +179,33 @@ export function createBrowserAgentService(options: BrowserAgentOptions & {
         session.data.messages.push({ role: 'system', content: createTylinaMcpSessionInstructions(core, 'memory') +
           '\nThis Agent runs in a browser. It has no shell or local process runtime. Use the available workspace and document tools. Never invent execution results.' })
       }
-      session.data.messages.push({ role: 'user', content: prompt.content })
-      record(session, { kind: 'user', id: turnId, text: prompt.text, skill: prompt.skill, attachments: prompt.attachments })
-      if (session.data.title === 'New conversation') {
-        session.data.title = session.descriptor.title = prompt.text.slice(0, 80)
-        options.emit({ type: 'session-info', sessionId: session.descriptor.id, sequence: ++session.sequence, title: session.data.title })
+      const acceptPrompt = async () => {
+        if (session.data.harness !== 'pi') session.data.messages.push({ role: 'user', content: prompt.content })
+        record(session, { kind: 'user', id: turnId, text: prompt.text, skill: prompt.skill, attachments: prompt.attachments })
+        if (session.data.title === 'New conversation') {
+          session.data.title = session.descriptor.title = prompt.text.slice(0, 80)
+          options.emit({ type: 'session-info', sessionId: session.descriptor.id, sequence: ++session.sequence, title: session.data.title })
+        }
+        await save(session)
       }
-      await save(session)
-      const models = await http.models(connection, signal)
-      session.data.modelCatalog = { baseUrl: connection.baseUrl, models }
-      if (!models.includes(session.data.model)) {
-        if (!models.includes(connection.model)) throw new Error('The saved model is unavailable. Select an available model in Settings.')
-        session.data.model = connection.model
+      const discoverModels = async () => {
+        const models = await http.models(connection, signal)
+        session.data.modelCatalog = { baseUrl: connection.baseUrl, models }
+        if (session.data.harness !== 'pi' && !models.includes(session.data.model)) {
+          if (!models.includes(connection.model)) throw new Error('The saved model is unavailable. Select an available model in Settings.')
+          session.data.model = connection.model
+        }
+        session.descriptor.configOptions = config(connection, session.data, models)
+        options.emit({ type: 'config-options', sessionId: session.descriptor.id, sequence: ++session.sequence,
+          options: structuredClone(session.descriptor.configOptions) })
+        if (!models.includes(session.data.model)) throw new Error('The saved model is unavailable. Choose an available model for this conversation.')
       }
-      session.descriptor.configOptions = browserSessionConfig(connection, session.data, models)
-      options.emit({ type: 'config-options', sessionId: session.descriptor.id, sequence: ++session.sequence,
-        options: structuredClone(session.descriptor.configOptions) })
+      if (session.data.harness !== 'pi') { await acceptPrompt(); await discoverModels() }
       let modified = false
       const { documentTools, registry } = createBrowserWorkspaceTools(options, session.data.rootPath, signal, () => { modified = true })
       const toolIds = new WeakMap<ChatToolCall, string>()
       try {
-        await runAgentTurn({ http, connection, request: browserModelRequest(connection, session.data),
+        const turn: Parameters<typeof runAgentTurn>[0] = { http, connection, request: browserModelRequest(connection, session.data),
           messages: session.data.messages, tools: registry, signal, images: connection.images, checkpoint: () => save(session),
           emit(event) {
             if (event.type === 'delta' && event.delta.kind !== 'tool') {
@@ -216,7 +229,7 @@ export function createBrowserAgentService(options: BrowserAgentOptions & {
             }
           },
           async verifyCompletion() {
-            if (!modified) return null
+            if (!modified && session.data.harness !== 'pi') return null
             const before = files.snapshot()
             const validation = await documentTools.validateDocument()
             signal.throwIfAborted()
@@ -226,7 +239,13 @@ export function createBrowserAgentService(options: BrowserAgentOptions & {
             }
             return validation.valid ? null : `The current workspace does not compile: ${JSON.stringify(validation).slice(0, 8192)}. Fix it and validate again.`
           }
-        })
+        }
+        if (session.data.harness === 'pi') {
+          if (!supportsPiHarness(connection.baseUrl, session.data.model)) throw new Error('This Pi conversation requires a supported DeepSeek connection')
+          await (await import('./pi/session')).runBrowserPiTurn({ ...turn, storageName: options.storageName, data: session.data,
+            prompt: { ...prompt, kind: 'user', id: turnId }, accepted: async () => { await acceptPrompt(); await discoverModels() } })
+          session.descriptor.usage = projectBrowserAgentUsage(session.data.usage!)
+        } else await runAgentTurn(turn)
       } finally { documentTools.dispose() }
     } catch (error) {
       if (!signal.aborted) failure = error
@@ -258,7 +277,8 @@ export function createBrowserAgentService(options: BrowserAgentOptions & {
       workspace(workspaceRootPath).snapshot()
       const connection = accounts.connection(agentId)
       const data: StoredAgentSession = { version: 1, revision: 0, id: crypto.randomUUID(), rootPath: workspaceRootPath, connectionId: agentId,
-        title: 'New conversation', model: connection.model, updatedAt: Date.now(), outcome: { status: 'idle', error: null }, messages: [], journal: [] }
+        title: 'New conversation', model: connection.model, updatedAt: Date.now(), outcome: { status: 'idle', error: null }, messages: [], journal: [],
+        harness: supportsPiHarness(connection.baseUrl, connection.model) ? 'pi' : 'ai-sdk' }
       const session = await connect(data)
       try { await save(session) } catch (error) { sessions.delete(session.descriptor.id); throw error }
       return structuredClone(session.descriptor)
@@ -287,7 +307,13 @@ export function createBrowserAgentService(options: BrowserAgentOptions & {
       const session = requireSession(request.sessionId)
       if (session.running) throw new Error('The Agent is already responding')
       const controller = new AbortController(); session.controller = controller
-      const running = withAgentSessionLock(options.storageName, session.data.id, () => run(session, request, controller),
+      const running = withAgentSessionLock(options.storageName, session.data.id, async () => {
+        // Reject stale tabs before admitting a durable Pi prompt or emitting accepted UI state.
+        const current = await storage.read(session.data.id)
+        if (!current) throw new Error('This conversation was deleted in another tab')
+        if (current.revision !== session.data.revision) throw new Error('This conversation changed in another tab. Close and reopen it before continuing.')
+        await run(session, request, controller)
+      },
         AbortSignal.any([controller.signal, lifetime.signal])); session.running = running
       try { await running } finally { session.running = null; session.controller = null }
     },
@@ -308,16 +334,17 @@ export function createBrowserAgentService(options: BrowserAgentOptions & {
       const option = session.descriptor.configOptions.find((option) => option.id === configId)
       if (option?.type !== 'select' || typeof value !== 'string' || !option.options.some((item) => item.type === 'option' && item.value === value)) throw new Error('This session setting is unavailable')
       await withAgentSessionLock(options.storageName, session.data.id, async () => {
-        const previous = { model: session.data.model, reasoningEffort: session.data.reasoningEffort }
+        const previous = { model: session.data.model, reasoningEffort: session.data.reasoningEffort, harness: session.data.harness }
         if (configId === 'model') session.data.model = value
         else if (configId === 'reasoning_effort') session.data.reasoningEffort = value as ReasoningEffort
+        else if (configId === 'harness' && !session.data.journal.length && session.data.messages.every((message) => message.role === 'system')) session.data.harness = value as 'pi' | 'ai-sdk'
         else throw new Error('Unknown session setting')
         try { await save(session) } catch (error) { Object.assign(session.data, previous); throw error }
       }, lifetime.signal)
       const connection = (await accounts.api.list()).find((entry) => entry.id === session.data.connectionId)
-      const modelOption = session.descriptor.configOptions.find((entry) => entry.id === 'model')
-      const models = modelOption?.type === 'select' ? modelOption.options.flatMap((entry) => entry.type === 'option' ? [entry.value] : []) : [session.data.model]
-      session.descriptor.configOptions = browserSessionConfig(connection, session.data, models)
+      const models = session.data.modelCatalog?.baseUrl === connection?.baseUrl
+        ? session.data.modelCatalog!.models : [session.data.model]
+      session.descriptor.configOptions = config(connection, session.data, models)
       options.emit({ type: 'config-options', sessionId, sequence: ++session.sequence, options: structuredClone(session.descriptor.configOptions) })
     }
   }

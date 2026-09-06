@@ -83,3 +83,15 @@ test('batched image receipts follow all tool answers and remain intact when imag
   expect(piRequestMessages({ messages: [piUserMessage([{ type: 'image_url', image_url: { url: 'data:image/png;base64,AA==' } }])] }, false))
     .toEqual([{ role: 'user', content: [{ type: 'text', text: expect.stringContaining('not available') }] }])
 })
+
+test('a text-only Pi model cannot receive retained images even when the connection allows vision', async () => {
+  const options = setup(() => stream([chunk({ content: 'Text-only response' }, 'stop')]))
+  const user = piUserMessage([{ type: 'image_url', image_url: { url: 'data:image/png;base64,AA==' } }])
+  const output = options.provider.streamSimple({ ...model, input: ['text'] }, { messages: [user] })
+  for await (const _event of output) { /* consume the real provider stream */ }
+  expect((await output.result()).stopReason).toBe('stop')
+  const request = JSON.parse(String(options.request.mock.calls[0][1]?.body))
+  expect(JSON.stringify(request.messages)).not.toContain('image_url')
+  expect(JSON.stringify(request.messages)).toContain('not available')
+  expect(user.content).toEqual([{ type: 'image', mimeType: 'image/png', data: 'AA==' }])
+})
