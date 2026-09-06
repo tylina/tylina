@@ -100,6 +100,7 @@ export interface WorkspaceSidebarTooling {
 
 export function WorkspaceSidebarTools({
   tooling,
+  workspaceRootPath = tooling.workspace.rootPath,
   nodesOpenRequestId = 0,
   gitOpenRequestId = 0,
   slides,
@@ -107,6 +108,7 @@ export function WorkspaceSidebarTools({
   onOutlineViewChange
 }: {
   tooling: WorkspaceSidebarTooling
+  workspaceRootPath?: string
   nodesOpenRequestId?: number
   gitOpenRequestId?: number
   slides?: SlidesSidebarModel
@@ -386,7 +388,7 @@ export function WorkspaceSidebarTools({
             data-outline-view={activeTool === 'outline' ? resolvedOutlineView : undefined}
             data-slides-mode={showingSlideThumbnails ? 'true' : 'false'}
           >
-            {activeTool === 'git' && git ? <GitPanel key={tooling.workspace.rootPath} api={git} rootPath={tooling.workspace.rootPath} headerActions={gitHeaderActions} /> : null}
+            {activeTool === 'git' && git ? <GitPanel key={workspaceRootPath} api={git} rootPath={workspaceRootPath} headerActions={gitHeaderActions} /> : null}
             {showingSlideThumbnails && slides ? (
               <SlidesSidebar
                 model={slides}

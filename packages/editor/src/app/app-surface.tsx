@@ -64,11 +64,12 @@ export function AppSurface(view: ReturnType<typeof useAppViewModel>): JSX.Elemen
     workspaceSessionSurfaceKind, workspaceSidebarModel, workspaceSidebarTooling,
     workspaceTerminal
   } = view
+  const activeWorkspaceRootPath = browsingWorkspaceRecord?.rootPath ?? editorState.workspace.rootPath
   const openGitHistory = useCallback((rootPath: string, oid?: string) => {
-    if (editorStateRef.current.workspace.rootPath === rootPath) {
+    if (activeWorkspaceRootPath === rootPath) {
       workspaceHistoryRequests.requestOpen(undefined, { view: 'git', gitCommit: oid ?? null })
     }
-  }, [editorStateRef, workspaceHistoryRequests.requestOpen])
+  }, [activeWorkspaceRootPath, workspaceHistoryRequests.requestOpen])
   return (
     <HistoryNavigationContext value={openGitHistory}>
     <main
@@ -236,6 +237,7 @@ export function AppSurface(view: ReturnType<typeof useAppViewModel>): JSX.Elemen
       />
       <ConnectedWorkspaceHistoryRuntime
         api={workspaceHistory}
+        gitRootPath={activeWorkspaceRootPath}
         documentIntelligence={documentIntelligence}
         state={editorState}
         stateRef={editorStateRef}

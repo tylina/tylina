@@ -1,6 +1,7 @@
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
+import { readBrowserWorkspace } from './web-live-workspace.mjs';
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url));
 const { chromium, expect } = createRequire(join(root, 'apps/web/package.json'))('@playwright/test');
@@ -24,16 +25,7 @@ page.on('request', r => {
   imageInputs += r.postDataJSON().messages.flatMap(m=>Array.isArray(m.content) ? m.content : [])
     .filter(part=>part.type==='image_url' && part.image_url.url.startsWith('data:image/png;base64,')).length;
 });
-const workspace = () => page.evaluate(async () => {
-  const db = await new Promise((resolve,reject) => { const r = indexedDB.open('tylina-workspaces'); r.onsuccess=()=>resolve(r.result); r.onerror=()=>reject(r.error); });
-  try {
-    const get = (store,key) => new Promise((resolve,reject) => { const r = db.transaction(store).objectStore(store).get(key); r.onsuccess=()=>resolve(r.result); r.onerror=()=>reject(r.error); });
-    const session = await get('session','current');
-    if (!session) return null;
-    const record = await get('workspaces',session.currentWorkspace.workspaceRootPath);
-    return record?.workspace ?? null;
-  } finally { db.close(); }
-});
+const workspace = () => readBrowserWorkspace(page);
 const saved = async () => { const w = await workspace(); return w?.files[w.mainFilePath]?.contents ?? null; };
 const pdf = async () => Object.entries((await workspace())?.resources ?? {}).find(([path])=>path.endsWith('/exports/DeepSeek.pdf'))?.[1];
 try {

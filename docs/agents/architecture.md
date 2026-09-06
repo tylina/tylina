@@ -174,10 +174,13 @@ Browser 的 Git index 与对象放在 workspace IndexedDB 的独立 stores；
 查看与切换历史只读，不推进 HEAD、index、canonical source 或 Undo；
 取消和过期响应不能替换正在查看的提交。远端提交 metadata 缓存有界且仅在当前实例有效。
 编辑历史的 Visual Diff 在 Git 视图隐藏时不启动编译。
+Git 提交历史不依赖主文档；没有 main 时仍可从 Git 侧栏打开，编辑历史标签暂不可用。
 
 GitHub 凭据由独立账户服务持有，可保存于当前 browser session；
 不进入 workspace、Git 对象、版本历史、导出 ZIP 或分享 URL。
 认证请求只发送到固定 GitHub API origin，拒绝 redirect 并省略 cookies；
+GitHub API 请求禁用浏览器 HTTP 缓存，不能在拉取、推送或换账号后复用旧分支指针和账户身份；
+已校验的不可变 Git 对象仍由独立对象存储缓存，匿名 raw 下载使用固定 commit 与 blob hash。
 断开账户取消使用该凭据的在途请求，但保留已打开的文档与本地提交。
 推送先发布并验证对象，再以 `force: false` 更新精确分支；
 远端已分叉时保留本地提交，响应丢失后的重试识别已接收的提交。

@@ -644,6 +644,7 @@ export function WorkspaceSidebar({
           {tooling ? (
             <WorkspaceSidebarTools
               tooling={tooling}
+              workspaceRootPath={activeWorkspaces[0]?.rootPath}
               nodesOpenRequestId={forwardedNodesOpenRequestId}
               gitOpenRequestId={model.isCollapsed ? 0 : gitOpenRequestId}
               slides={slides}

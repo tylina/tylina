@@ -30,7 +30,9 @@ export class GitHubHttp {
     if (options.body !== undefined) headers['Content-Type'] = 'application/json'
     const response = await this.request(url.href, { method: options.method, headers,
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
-      credentials: 'omit', redirect: 'error', signal: AbortSignal.any(signals) })
+      // GitHub can mark ref and account responses cacheable. Their freshness is
+      // part of the sync boundary; verified immutable objects have their own cache.
+      cache: 'no-store', credentials: 'omit', redirect: 'error', signal: AbortSignal.any(signals) })
     if (!response.ok) {
       await response.body?.cancel()
       throw new GitHubResponseError(response.status, response.status === 401 ? 'GitHub authentication expired or the token is invalid. Connect again.'

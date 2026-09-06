@@ -80,7 +80,8 @@
     "build:dsh": "pnpm build:web && pnpm prepare:desktop-runtime && pnpm --filter @tylina/dsh-wasm bundle && pnpm --filter @tylina/dsh-native bundle",
     "package:web-site": "node integrations/github-pages/package.mjs",
     "pack:dsh": "node integrations/deepseek-harness/pack.mjs",
-    "test:dsh": "node apps/desktop/tests/integrations/dsh-bundles.mjs"
+    "test:dsh": "node apps/desktop/tests/integrations/dsh-bundles.mjs",
+    "test:web:live-git": "node apps/desktop/tests/integrations/web-live-git.mjs"
   },
   "devDependencies": {
     "@electron/asar": "3.4.1",

@@ -10,6 +10,7 @@ import { WorkspaceHistoryRuntime } from './runtime'
 
 export function ConnectedWorkspaceHistoryRuntime({
   api,
+  gitRootPath,
   documentIntelligence,
   state,
   stateRef,
@@ -21,6 +22,7 @@ export function ConnectedWorkspaceHistoryRuntime({
   recoveryRequired
 }: {
   api: WorkspaceHistoryApi | undefined
+  gitRootPath?: string
   documentIntelligence?: TylinaApi['documentIntelligence']
   state: EditorState
   stateRef: MutableRefObject<EditorState>
@@ -34,6 +36,7 @@ export function ConnectedWorkspaceHistoryRuntime({
   return (
     <WorkspaceHistoryRuntime
       api={api}
+      gitRootPath={gitRootPath}
       documentIntelligence={documentIntelligence}
       workspace={state.workspace}
       repository={repository}

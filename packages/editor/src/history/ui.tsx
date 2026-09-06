@@ -25,9 +25,10 @@ import type { WorkspaceHistoryVisualDiffUnavailableReason } from './visual-diff'
 import { WorkspaceHistoryVisualDiffView } from './visual-diff-ui'
 
 export function WorkspaceHistoryModal({
-  git, historyView = 'edits', onHistoryViewChange, initialGitCommit,
+  git, historyView = 'edits', onHistoryViewChange, initialGitCommit, editsAvailable = true,
   storage,
   workspaceRootPath,
+  gitRootPath = workspaceRootPath,
   entries,
   version,
   selectedEntryId,
@@ -46,8 +47,10 @@ export function WorkspaceHistoryModal({
   historyView?: 'edits' | 'git'
   onHistoryViewChange?(view: 'edits' | 'git'): void
   initialGitCommit?: string | null
+  editsAvailable?: boolean
   storage?: 'browser' | 'session'
   workspaceRootPath: string
+  gitRootPath?: string
   entries: WorkspaceHistoryEntry[]
   version: WorkspaceHistoryVersion | null
   selectedEntryId: string | null
@@ -115,18 +118,20 @@ export function WorkspaceHistoryModal({
         {git?.history && onHistoryViewChange ? <div className="workspaceHistoryTabs" role="tablist" aria-label={gitText.historySource}>
           {(['edits', 'git'] as const).map((view) => <button key={view} type="button" role="tab"
             aria-selected={historyView === view} tabIndex={historyView === view ? 0 : -1}
+            disabled={view === 'edits' && !editsAvailable}
+            title={view === 'edits' && !editsAvailable ? gitText.editHistoryNeedsMain : undefined}
             onClick={() => onHistoryViewChange(view)}
             onKeyDown={(event) => {
               if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
               event.preventDefault()
-              const next = event.key === 'Home' ? 'edits' : event.key === 'End' ? 'git' : view === 'edits' ? 'git' : 'edits'
+              const next = !editsAvailable ? 'git' : event.key === 'Home' ? 'edits' : event.key === 'End' ? 'git' : view === 'edits' ? 'git' : 'edits'
               onHistoryViewChange(next)
               const tabs = event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
               tabs?.[next === 'edits' ? 0 : 1]?.focus()
             }}>{view === 'edits' ? gitText.editHistory : gitText.commitHistory}</button>)}
         </div> : null}
-        {(visitedGit || historyView === 'git') && git?.history ? <GitHistoryView key={workspaceRootPath}
-          api={git.history} rootPath={workspaceRootPath} initialCommit={initialGitCommit} hidden={historyView !== 'git'} /> : null}
+        {(visitedGit || historyView === 'git') && git?.history ? <GitHistoryView key={gitRootPath}
+          api={git.history} rootPath={gitRootPath} initialCommit={initialGitCommit} hidden={historyView !== 'git'} /> : null}
         {historyView !== 'git' || !git?.history ? <>
         <div className="workspaceHistoryBody">
           <aside className="workspaceHistoryVersions">

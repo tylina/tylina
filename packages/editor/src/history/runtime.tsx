@@ -21,6 +21,7 @@ import { useEditorHost } from '../app/editor-host'
 
 export function WorkspaceHistoryRuntime({
   api,
+  gitRootPath,
   documentIntelligence,
   workspace,
   repository,
@@ -31,6 +32,7 @@ export function WorkspaceHistoryRuntime({
   onRestoreApplied
 }: {
   api: WorkspaceHistoryApi | undefined
+  gitRootPath?: string
   documentIntelligence?: WorkspaceHistoryVisualDiffProvider
   workspace: WorkspaceState
   repository: MonacoWorkspaceSourceRepository
@@ -161,12 +163,17 @@ export function WorkspaceHistoryRuntime({
   }, [api, available])
 
   useEffect(() => {
+    if (!available && historyView !== 'git') setIsOpen(false)
+  }, [available, historyView])
+
+  useEffect(() => {
+    const gitRequest = openRequest.view === 'git' && Boolean(git?.history)
     if (
       openRequest.id <= previousOpenRequestIdRef.current ||
-      !available
+      (!available && !gitRequest)
     ) return
     previousOpenRequestIdRef.current = openRequest.id
-    setHistoryView(openRequest.view === 'git' && git?.history ? 'git' : 'edits')
+    setHistoryView(gitRequest ? 'git' : 'edits')
     setGitCommit(openRequest.gitCommit ?? null)
     pendingOpenTargetRef.current = openRequest.target
     if (isOpenRef.current) {
@@ -175,11 +182,7 @@ export function WorkspaceHistoryRuntime({
     } else {
       setIsOpen(true)
     }
-  }, [available, loadEntries, openRequest.id])
-
-  useEffect(() => {
-    if (!available) setIsOpen(false)
-  }, [available])
+  }, [available, git?.history, loadEntries, openRequest.id])
 
   useEffect(() => {
     if (!isOpen) return
@@ -312,6 +315,8 @@ export function WorkspaceHistoryRuntime({
   return (
     <WorkspaceHistoryModal
       git={git} historyView={historyView} onHistoryViewChange={setHistoryView} initialGitCommit={gitCommit}
+      editsAvailable={available}
+      gitRootPath={gitRootPath}
       storage={api.storage}
       workspaceRootPath={workspace.rootPath}
       entries={entries}
