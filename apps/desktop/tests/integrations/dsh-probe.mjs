@@ -16,6 +16,19 @@ export function apply(ctx) {
       const result = await ctx.sessionController.resolveAgent(input.sessionId)
       if ('error' in result) throw new Error(result.error.message)
       const { agent } = result
+      if (input.action === 'create-session') {
+        await ctx.sessionController.rename({ sessionId: input.sessionId, title: 'Conversation A' })
+        const created = await ctx.sessionController.create({ cwd: input.cwd })
+        await ctx.sessionController.rename({ sessionId: created.sessionId, title: 'Conversation B' })
+        const other = await ctx.sessionController.resolveAgent(created.sessionId)
+        if ('error' in other) throw new Error(other.error.message)
+        // Seed settled history through the real Session log; Harness hides non-current blank rows.
+        for (const session of [agent.session, other.agent.session]) {
+          session.append('turn/start', { turn: 1 })
+          session.append('turn/end', { turn: 1, reason: { kind: 'completed' } })
+        }
+        response.writeHead(200, { 'Content-Type': 'application/json' }); response.end(JSON.stringify(created)); return
+      }
       if (input.action === 'turn') {
         model.begin(input.sessionId, input.marker)
         await ctx.sessionController.selectModel({ sessionId: input.sessionId, provider: 'tylina-acceptance', model: 'document-fixture' })

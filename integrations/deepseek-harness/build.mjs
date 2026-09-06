@@ -13,6 +13,9 @@ const directory = join(base, `bundle-${target}`)
 const manifest = JSON.parse(await readFile(join(directory, 'package.json'), 'utf8'))
 await mkdir(join(directory, 'dist/licenses'), { recursive: true })
 await cp(join(root, 'vendor/tinymist/LICENSE'), join(directory, 'dist/licenses/tinymist.txt'))
+for (const [dependency, file] of [['react', 'react.txt'], ['react-dom', 'react-dom.txt'], ['@tabler/icons-react', 'tabler-icons.txt']]) {
+  await cp(join(dirname(require.resolve(`${dependency}/package.json`)), 'LICENSE'), join(directory, 'dist/licenses', file))
+}
 
 await build({ entryPoints: [join(base, target === 'wasm' ? 'plugin/src/index.ts' : 'bundle-native/src/index.ts')], outfile: join(directory, 'dist/index.js'),
   bundle: true, platform: 'node', format: 'esm', target: 'node22',
@@ -33,6 +36,13 @@ await build({ entryPoints: [join(base, 'plugin/src/client/index.tsx')], outfile:
   await rm(join(directory, 'dist/web'), { recursive: true, force: true })
   await cp(web, join(directory, 'dist/web'), { recursive: true, force: true })
   await cp(join(root, 'packages/editor/assets/brand/app.svg'), join(directory, 'dist/web/favicon.svg'))
+  await build({ entryPoints: [join(base, 'plugin/src/client/project-window.tsx')],
+    outfile: join(directory, 'dist/web/project-window.js'), bundle: true, platform: 'browser', format: 'esm',
+    target: 'es2022', jsx: 'automatic', minify: true, define: { 'process.env.NODE_ENV': '"production"' } })
+  await writeFile(join(directory, 'dist/web/project-window.html'), `<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tylina</title><link rel="icon" href="/tylina/favicon.svg"></head>
+<body><div id="root"></div><script type="module" src="/tylina/project-window.js"></script></body></html>`)
   await rm(join(directory, 'dist/skills'), { recursive: true, force: true })
   await cp(join(root, 'apps/desktop/resources/skills'), join(directory, 'dist/skills'), { recursive: true })
 }

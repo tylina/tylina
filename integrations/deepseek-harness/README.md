@@ -11,13 +11,21 @@ Both also register every bundled Typst domain in Harness's Skills catalog using 
 The complete Desktop Skills tree, including references, scripts and template resources, is copied at build time.
 Bodies are loaded on demand; the Tylina provider adds no project/user roots or filesystem watchers.
 The editor's source, resources, history, menus and persistence use the existing shared implementations.
-The dialog preserves its editing session and Agent tools when hidden.
+The default right panel sits beside the conversation and can be resized with the pointer or keyboard.
+Hiding the panel preserves its editing session, Undo and Agent tools. Narrow windows show one surface at a time.
 
 Open Tylina, choose or create a Harness conversation, and open its working directory or a project within it.
 The file list opens first when no main file has been selected; double-click the document to use as main.
 Source edits save to the actual Harness project in both variants. External script and filesystem edits appear
 through the editor's normal conflict handling and Undo. The project remains bound to the selected conversation
-until explicitly switched. “Return to this conversation” keeps the document running while showing its chat.
+while editing. The dock follows conversation changes after saving the current document; save failures retain
+the current editor and show the problem. API-created sessions receive the Workspace registration that Harness's
+chat composer requires, using the same existing session identity and actual working directory.
+“Focus this conversation” keeps the document running while showing its chat.
+“Open in separate window” saves before handing the project and exclusive tools to a standalone window.
+A blocked popup or failed save keeps the current editor. “Return to sidebar” saves and hands the project back.
+Window handoff recreates the editor and compiler: saved files, resources and main/active file selection survive,
+but its in-memory Undo stack does not cross windows. A detached window stays bound to its original conversation.
 The separate “Browser drafts” entry opens the standalone editor with browser storage.
 
 ## Build and install
@@ -48,7 +56,7 @@ The integration currently targets the released Harness `0.1.2-rc.1` plugin contr
 
 ## Ownership
 
-`plugin/src` owns the shared Cordis registration, sidebar action, static serving and socket adapter.
+`plugin/src` owns the shared Cordis registration, dock, window handoff, static serving and socket adapter.
 Each distribution bundles that implementation under its own client factory identity.
 `packages/node-runtime` owns native LSP, compiler processes, filesystem snapshots and conditional publication;
 `packages/embed` owns the browser socket carrier and versioned workspace callbacks.
@@ -64,7 +72,7 @@ later write fails. This is not a filesystem-wide transaction. An uncertain or co
 until the current disk contents are inspected and reconciled; it is never silently replayed.
 The native compiler receives complete memory snapshots and cannot opt into disk-backed workspace compilation.
 Every editor connection owns independent preview, command and language-service sessions.
-Closing the editor destroys its native sessions. A tool socket disconnect rejects pending calls while preserving
+Disposing the editor destroys its native sessions. A tool socket disconnect rejects pending calls while preserving
 the document; “Reconnect Agent tools” explicitly restores tool registration without replaying previous calls.
 
 The bound Agent receives the shared 18-tool catalog, including current unsaved file reads, version-checked writes,
@@ -96,6 +104,10 @@ The next model request must receive each real tool result. The suite replaces th
 as compaction does and repeats the turn, verifying that authoring instructions remain present exactly once.
 The model fixture and authenticated test probe are not distributed. No model API key or live provider inference
 is involved; the test controls model output and the summary text, while Harness owns its actual loop and history.
+It also exercises the dock beside an editable chat, pointer/keyboard resizing, narrow-screen focus isolation,
+blocked popups, rejected project saves with unsaved text retained, separate-window edits and return to the dock.
+Switching between two real conversations transfers tools and restores each project's main file without changing
+the other project's bytes. A completed-history fixture makes those conversations visible in Harness navigation.
 Screenshots and isolated profile logs live under `.benchmarks`. Set `TYLINA_DSH_OFFLINE=1` only when all exact
 dependencies are already in the local pnpm store; ordinary acceptance allows dependency downloads.
 `node --test apps/desktop/tests/integrations/dsh-skills.mjs` also checks discovery, exact bodies and disposal

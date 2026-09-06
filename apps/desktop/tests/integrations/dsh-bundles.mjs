@@ -8,6 +8,9 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 
+import { verifyDock } from './dsh-dock.mjs'
+import { verifySessionFollowing } from './dsh-session-follow.mjs'
+
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
 const require = createRequire(join(root, 'apps/web/package.json'))
 const { chromium, expect } = require('@playwright/test')
@@ -82,10 +85,15 @@ for (const mode of modes) {
     await expect(page.locator('.tylina-dsh-project select')).not.toHaveValue('')
     const sessionId = await page.locator('.tylina-dsh-project select').inputValue()
     await page.getByRole('button', { name: /^(打开项目|Open project)$/u }).click()
-    const iframe = page.locator('.tylina-dsh-dialog iframe')
+    const iframe = page.locator('.tylina-dsh-panel iframe')
     const frame = await iframe.contentFrame()
     const menu = async (group, item) => {
-      await frame.getByRole('button', { name: group, exact: true }).click()
+      const top = frame.getByRole('button', { name: group, exact: true })
+      if (await top.isVisible()) await top.click()
+      else {
+        await frame.getByRole('button', { name: 'Main menu', exact: true }).click()
+        await frame.getByRole('menuitem', { name: group, exact: true }).click()
+      }
       await frame.getByRole('menuitem', { name: item, exact: true }).click()
     }
     await frame.getByTitle('Plugin.typ', { exact: true }).dblclick()
@@ -137,7 +145,10 @@ for (const mode of modes) {
     await menu('Edit', 'Undo'); await expect.poll(readMain).toBe(agentEdited)
     await menu('Edit', 'Redo'); await expect.poll(readMain).toBe(external)
     await frame.getByRole('button', { name: 'Agent', exact: true }).click()
+    await expect(iframe).toBeVisible()
+    await page.getByRole('button', { name: /^(隐藏编辑器|Hide editor)$/u }).click()
     await expect(iframe).toBeHidden()
+    await expect(page.getByRole('button', { name: /^(打开 Tylina|Open Tylina)$/u })).toBeFocused()
     await expect(frame.locator('.workspaceAgentDock')).toHaveCount(0)
     const rendered = await probeRequest({ name: 'tylina_render_page', input: { page: 1 } })
     assert.equal(rendered.isError, false)
@@ -147,8 +158,13 @@ for (const mode of modes) {
     assert.equal(sockets.length, mode === 'native' ? 1 : 0, 'hiding the editor must retain its runtime')
     await expect(frame.locator('.typst-doc')).toBeVisible()
     await page.screenshot({ path: join(root, `.benchmarks/dsh-${mode}.png`) })
+    await verifyDock({ page, frame, iframe, context, root, mode, readMain, probeRequest, expect, external, menu })
+    await verifySessionFollowing({ page, frame, home, probeRequest, readMain, external, expect })
     await page.reload()
-    await page.getByRole('button', { name: /^(稍后配置|Set up later|Configure later)$/u }).click()
+    const setup = page.getByRole('button', { name: /^(稍后配置|Set up later|Configure later)$/u })
+    const launcher = page.getByRole('button', { name: /^(打开 Tylina|Open Tylina)$/u })
+    await expect.poll(async () => await setup.isVisible() || await launcher.isVisible()).toBe(true)
+    if (await setup.isVisible()) await setup.click()
     if (mode === 'native' && process.platform !== 'win32') {
       await expect.poll(async () => {
         const { stdout } = await run('ps', ['-axo', 'ppid=,comm='])

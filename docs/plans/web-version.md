@@ -138,6 +138,10 @@ remain server-owned, and the editor uses portable workspace identities.
 - [ ] Add physical-page URL navigation and additional remote Git providers. Complete symlink,
   submodule and LFS materialization; oversized or incomplete repositories currently fail explicitly.
   Add private-repository access with the authenticated Git workflow below.
+- [ ] Add an explicit repository platform selector, including GitHub and GitLab instance origins.
+  Preserve provider, site, repository, ref, main and active file in portable links;
+  keep local workspace identities distinct. Verify anonymous opens and authenticated synchronization
+  against each supported provider instead of treating every repository URL as GitHub.
 - [x] Add shared Git sidebar, exact-file staging, readonly source/binary comparison and offline
   commits. Preserve BOM/resources, post-staging edits, commit-message drafts and focus.
   Verify real Git object identities, IndexedDB v2 migration, atomic writes and tab conflicts.
@@ -221,6 +225,13 @@ remain server-owned, and the editor uses portable workspace identities.
   Reuse the editor embedding and runtime protocols; verify loading, editing, saves, AI
   integration, session isolation, and disposal in the actual harness. Both bundles must include
   the Electron document Skills and MCP capabilities through the shared tool implementation.
+- [x] Default the Harness editor to a resizable right panel beside the current conversation.
+  Verify separate-window handoff, unsaved text after failed saves, blocked popups, focus, narrow layouts
+  and session changes against both installed bundles. Share each current session's actual workspace,
+  retain each project's main selection and transfer exclusive tools without cross-project writes.
+  Window handoff recreates the editor; in-memory Undo remains specific to each editor instance.
+- [ ] Complete detached-window recovery after the original Harness tab closes or reloads, and test
+  explicit tool reconnection during active calls. Verify the MCP transport alongside shared tools and Skills.
 - [x] Separate document tool control from Agent conversation ownership. Embedded hosts can
   route the icon, menus and shortcut to their own conversation without creating a second Agent
   panel. Verify callback errors, workspace switching, independent instances and real WASM
