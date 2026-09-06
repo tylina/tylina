@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test'
 import { savedMain, savedWorkspace, webMenuAction } from '../helpers'
 
-export const panel = (page: Page) => page.locator('.gitPanel')
+export const panel = (page: Page) => page.locator('.workspaceSidebarToolPanel').filter({ has: page.locator('.gitPanel') })
 export const group = (page: Page, area: 'staged' | 'unstaged') => panel(page).getByRole('region', { name: area === 'staged' ? 'Staged changes' : 'Changes', exact: true })
 export async function openGit(page: Page) { await webMenuAction(page, 'File', 'Git'); await expect(panel(page)).toBeVisible() }
 export async function append(page: Page, text: string) {
@@ -20,7 +20,7 @@ export async function commit(page: Page, message: string) {
     await panel(page).getByRole('button', { name: 'Commit staged changes', exact: true }).click()
   }
   await expect(panel(page).getByLabel('Commit message', { exact: true })).toHaveValue('')
-  await expect(panel(page).getByText(message, { exact: true })).toBeVisible()
+  await expect(panel(page).getByText(message.split('\n')[0], { exact: true })).toBeVisible()
 }
 export async function gitState(page: Page) {
   const root = (await savedWorkspace(page))!.rootPath

@@ -12,6 +12,8 @@ export interface WorkspaceHistoryReviewTarget {
 export interface WorkspaceHistoryOpenRequest {
   id: number
   target: WorkspaceHistoryReviewTarget | null
+  view?: 'edits' | 'git'
+  gitCommit?: string | null
 }
 
 export interface WorkspaceHistoryCaptureContext {

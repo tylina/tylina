@@ -117,6 +117,7 @@ export function WorkspaceSidebarTools({
   const git = useEditorHost()?.workspaceGit
   const gitReturnFocus = useRef<HTMLElement | null>(null)
   const gitPanelRef = useRef<HTMLElement>(null)
+  const [gitHeaderActions, setGitHeaderActions] = useState<HTMLDivElement | null>(null)
   const slidesEnabled = slides?.navigation.enabled === true
   const slidesAvailable = Boolean(slides)
   const resolvedOutlineView = outlineView ??
@@ -342,6 +343,7 @@ export function WorkspaceSidebarTools({
           <header>
             <span>{showingSlideThumbnails ? t('slides.outline') : toolTitle(activeView!, t)}</span>
             <div className="workspaceSidebarToolHeaderActions">
+              {activeTool === 'git' ? <div className="workspaceSidebarToolHeaderActions" ref={setGitHeaderActions} /> : null}
               {activeTool === 'bibliography' ? <button type="button" className="workspaceSidebarViewSwitch"
                 aria-label={t(references.view === 'labels' ? 'tool.bibliography' : 'tool.labels')}
                 title={t(references.view === 'labels' ? 'tool.bibliography' : 'tool.labels')}
@@ -384,7 +386,7 @@ export function WorkspaceSidebarTools({
             data-outline-view={activeTool === 'outline' ? resolvedOutlineView : undefined}
             data-slides-mode={showingSlideThumbnails ? 'true' : 'false'}
           >
-            {activeTool === 'git' && git ? <GitPanel key={tooling.workspace.rootPath} api={git} rootPath={tooling.workspace.rootPath} /> : null}
+            {activeTool === 'git' && git ? <GitPanel key={tooling.workspace.rootPath} api={git} rootPath={tooling.workspace.rootPath} headerActions={gitHeaderActions} /> : null}
             {showingSlideThumbnails && slides ? (
               <SlidesSidebar
                 model={slides}

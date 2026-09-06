@@ -1,16 +1,26 @@
 import { useI18n } from '../app/locale'
 const en = {
+  resolution: 'Resolution', chooseResolution: 'Choose a version…',
+  copied: 'Commit ID copied', viewParent: 'View parent commit',
+  historySource: 'History source', editHistory: 'Edit history', commitHistory: 'Git commits',
+  history: 'View commit history', historyEmpty: 'No commits yet. Create your first commit in Git.',
+  moreHistory: 'Load earlier commits', findCommit: 'Find in loaded commits', selectCommit: 'Select a commit to review its files.',
+  selectFile: 'Select a file to compare.', authorDate: 'Author and date', parent: 'Compare with parent', rootCommit: 'Initial commit',
+  copyCommit: 'Copy commit ID', openCommit: 'Open on GitHub', unpublished: 'Local', filesChanged: 'Changed files',
+  fullFile: 'Show full file', changedLines: 'Show changed lines', commitShort: 'Commit',
+  cleanTitle: 'All changes committed', cleanHint: 'New edits will appear here.',
+
   pull: 'Pull…', reviewPull: 'Review remote changes', applyPull: 'Apply pull', applying: 'Applying…', upToDate: 'The remote branch is up to date.',
   branches: 'Open branch', findBranch: 'Find a branch', branchHint: 'Each branch keeps its own working copy, staged changes and local commits in this browser.',
   moreBranches: 'Load more branches', currentBranch: 'Current branch', remoteChanges: 'Remote changes',
-  pullHint: 'Review before applying. Your working files stay unchanged until you confirm. Commit local changes before pulling.',
+  pullHint: 'Review the incoming changes, then apply them to this workspace.',
   mergeCommit: 'Create a local merge commit', fastForward: 'Update the local version',
   conflict: 'Conflict', resolved: 'Resolved', unresolved: 'unresolved', allResolved: 'All conflicts resolved',
   content: 'Both versions changed this file.', binary: 'Binary file', 'delete-modify': 'One version removed this file while the other edited it.',
   'file-directory': 'A file and a directory occupy the same path. Choose the complete file or directory to keep.',
   use_local: 'Keep local', use_remote: 'Use remote', use_base: 'Use base', compareFile: 'Compare file', compareWith: 'Compare local with',
   localVersion: 'Local version', remoteVersion: 'Remote version', baseVersion: 'Common base', editResult: 'Edit result', showComparison: 'Show comparison',
-  editHint: 'This draft includes cleanly merged changes and the local version of conflicting lines. Review and edit it, then choose Use edited result.',
+  editHint: 'Clean changes are already merged. Review the conflicting lines, then use the edited result.',
   mergeDraft: 'Merge result draft', useEdited: 'Use edited result', noFileChanges: 'No file changes. Only the Git version will update.',
   title: 'Git', initialize: 'Initialize Git', initializeHint: 'Record named commits for this workspace. Your files stay in this browser.',
   staged: 'Staged changes', unstaged: 'Changes', stage: 'Stage', unstage: 'Unstage', stageAll: 'Stage all changes', unstageAll: 'Unstage all changes',
@@ -27,6 +37,16 @@ const en = {
   disconnected: 'Connect your account to push. You can edit and commit without signing in.'
 }
 const zh: typeof en = {
+  resolution: '解决方式', chooseResolution: '选择版本…',
+  copied: '已复制提交 ID', viewParent: '查看父提交',
+  historySource: '历史来源', editHistory: '编辑历史', commitHistory: 'Git 提交',
+  history: '查看提交历史', historyEmpty: '还没有提交，请在 Git 中创建首个提交。',
+  moreHistory: '加载更早的提交', findCommit: '在已加载的提交中查找', selectCommit: '选择一条提交，查看修改的文件。',
+  selectFile: '选择文件以查看差异。', authorDate: '作者与时间', parent: '与父提交比较', rootCommit: '首次提交',
+  copyCommit: '复制提交 ID', openCommit: '在 GitHub 查看', unpublished: '本地', filesChanged: '修改的文件',
+  fullFile: '显示完整文件', changedLines: '显示改动行', commitShort: '提交',
+  cleanTitle: '所有改动已提交', cleanHint: '新的编辑会显示在这里。',
+
   pull: '拉取…', reviewPull: '审阅远端改动', applyPull: '应用拉取', applying: '正在应用…', upToDate: '远端分支已经是最新版本。',
   branches: '打开分支', findBranch: '查找分支', branchHint: '每个分支在此浏览器中保留独立的工作副本、暂存改动和本地提交。',
   moreBranches: '加载更多分支', currentBranch: '当前分支', remoteChanges: '远端改动',

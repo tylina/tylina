@@ -9,6 +9,7 @@ import { FILE_SIZE_LIMIT } from '../workspace/bytes'
 import { gitWorktree } from './worktree'
 import { createGitHubAccount } from './account'
 import { createGitPull } from './pull'
+import { createGitHistory } from './history'
 
 export function createBrowserGit(store: BrowserWorkspaceStore, lifecycle: ReturnType<typeof createBrowserLifecycle>, storageName: string) {
   const show = createEvent(), change = createEvent<string>()
@@ -87,6 +88,7 @@ export function createBrowserGit(store: BrowserWorkspaceStore, lifecycle: Return
   const pull = createGitPull({ store, lifecycle, client, snapshot, requireState, readBlob, mutate, changed, signal: lifetime.signal })
   const api: WorkspaceGitApi = {
     ...pull.api,
+    history: createGitHistory({ store, client, state: requireState, readBlob, signal: lifetime.signal }),
     onShow: show.subscribe, onChange: change.subscribe, account: account.api,
     author() {
       try {

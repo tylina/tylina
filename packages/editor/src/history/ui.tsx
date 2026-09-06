@@ -12,6 +12,10 @@ import type {
   WorkspaceHistoryEntry,
   WorkspaceHistoryVersion
 } from '@tylina/editor-host/workspace-history'
+import type { WorkspaceGitApi } from '@tylina/editor-host/workspace-git'
+import { GitHistoryView } from '../git/history-view'
+import { useGitLocale } from '../git/locale'
+import { SourceDiffView } from '../versioning/source-diff-view'
 import { createWorkspacePathRelative } from '@tylina/editor-host/workspace-path'
 import { useI18n } from '../app/locale'
 import { useDialogFocus } from '../app/use-dialog-focus'
@@ -21,6 +25,7 @@ import type { WorkspaceHistoryVisualDiffUnavailableReason } from './visual-diff'
 import { WorkspaceHistoryVisualDiffView } from './visual-diff-ui'
 
 export function WorkspaceHistoryModal({
+  git, historyView = 'edits', onHistoryViewChange, initialGitCommit,
   storage,
   workspaceRootPath,
   entries,
@@ -37,6 +42,10 @@ export function WorkspaceHistoryModal({
   onSelectDiffView,
   onRestore
 }: {
+  git?: WorkspaceGitApi
+  historyView?: 'edits' | 'git'
+  onHistoryViewChange?(view: 'edits' | 'git'): void
+  initialGitCommit?: string | null
   storage?: 'browser' | 'session'
   workspaceRootPath: string
   entries: WorkspaceHistoryEntry[]
@@ -54,8 +63,11 @@ export function WorkspaceHistoryModal({
   onRestore(): void
 }): JSX.Element {
   const { t, locale } = useI18n()
+  const gitText = useGitLocale()
   const [showFullSource, setShowFullSource] = useState(false)
   const [showAllVisualPages, setShowAllVisualPages] = useState(false)
+  const [visitedGit, setVisitedGit] = useState(historyView === 'git')
+  useEffect(() => { if (historyView === 'git') setVisitedGit(true) }, [historyView])
   const dialog = useRef<HTMLElement>(null)
   useDialogFocus(true, dialog, onClose)
   useEffect(() => {
@@ -100,6 +112,22 @@ export function WorkspaceHistoryModal({
             <IconX size={17} stroke={1.8} />
           </button>
         </header>
+        {git?.history && onHistoryViewChange ? <div className="workspaceHistoryTabs" role="tablist" aria-label={gitText.historySource}>
+          {(['edits', 'git'] as const).map((view) => <button key={view} type="button" role="tab"
+            aria-selected={historyView === view} tabIndex={historyView === view ? 0 : -1}
+            onClick={() => onHistoryViewChange(view)}
+            onKeyDown={(event) => {
+              if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
+              event.preventDefault()
+              const next = event.key === 'Home' ? 'edits' : event.key === 'End' ? 'git' : view === 'edits' ? 'git' : 'edits'
+              onHistoryViewChange(next)
+              const tabs = event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+              tabs?.[next === 'edits' ? 0 : 1]?.focus()
+            }}>{view === 'edits' ? gitText.editHistory : gitText.commitHistory}</button>)}
+        </div> : null}
+        {(visitedGit || historyView === 'git') && git?.history ? <GitHistoryView key={workspaceRootPath}
+          api={git.history} rootPath={workspaceRootPath} initialCommit={initialGitCommit} hidden={historyView !== 'git'} /> : null}
+        {historyView !== 'git' || !git?.history ? <>
         <div className="workspaceHistoryBody">
           <aside className="workspaceHistoryVersions">
             {entries.length === 0 && stage !== 'loading' ? (
@@ -255,16 +283,7 @@ export function WorkspaceHistoryModal({
                         </div>
                       )
                     ) : selectedChange ? (
-                      <div className="workspaceHistoryDiff">
-                        {diffLines.map((line, index) => (
-                          <div key={`${line.kind}-${index}`} data-kind={line.kind}>
-                            <span>{line.previousLine ?? ''}</span>
-                            <span>{line.currentLine ?? ''}</span>
-                            <b>{line.kind === 'added' ? '+' : line.kind === 'removed' ? '−' : ' '}</b>
-                            <code>{line.text || ' '}</code>
-                          </div>
-                        ))}
-                      </div>
+                      <SourceDiffView lines={diffLines} />
                     ) : (
                       <p className="editorToolState">{t('history.selectFile')}</p>
                     )}
@@ -278,6 +297,7 @@ export function WorkspaceHistoryModal({
             ) : null}
           </section>
         </div>
+        </> : null}
       </section>
     </div>
   )

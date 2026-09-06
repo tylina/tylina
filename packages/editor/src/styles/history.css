@@ -1,11 +1,16 @@
 .workspaceHistoryTool {
+  display: flex;
+  flex-direction: column;
   width: min(1480px, 100%);
   height: min(900px, 100%);
   max-height: none;
 }
 
+.workspaceHistoryHeader { flex: none; }
+
 .workspaceHistoryBody {
   display: grid;
+  flex: 1;
   grid-template-columns: 190px minmax(0, 1fr);
   min-height: 0;
   overflow: hidden;
@@ -38,13 +43,13 @@
 }
 
 .workspaceHistoryVersions strong {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 620;
 }
 
 .workspaceHistoryVersions span {
   color: var(--tylina-text-muted);
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .workspaceHistoryVersionDetail {
@@ -124,7 +129,7 @@
 
 .workspaceHistoryChanges > nav button > span {
   overflow: hidden;
-  font-size: 10px;
+  font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -247,8 +252,8 @@
   padding: 8px 0;
   background: var(--tylina-surface-raised);
   font-family: "SFMono-Regular", "Cascadia Code", "Fira Code", Menlo, monospace;
-  font-size: 10px;
-  line-height: 1.55;
+  font-size: 12px;
+  line-height: 1.75;
 }
 
 .workspaceHistoryDiff > div {

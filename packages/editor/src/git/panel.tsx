@@ -1,18 +1,23 @@
-import { useState } from 'react'
-import IconPlus from '@tabler/icons-react/dist/esm/icons/IconPlus.mjs'
-import IconMinus from '@tabler/icons-react/dist/esm/icons/IconMinus.mjs'
+import { useLayoutEffect, useRef, useState } from 'react'
+import IconCheck from '@tabler/icons-react/dist/esm/icons/IconCheck.mjs'
+import IconHistory from '@tabler/icons-react/dist/esm/icons/IconHistory.mjs'
+import IconUser from '@tabler/icons-react/dist/esm/icons/IconUser.mjs'
+import IconChevronRight from '@tabler/icons-react/dist/esm/icons/IconChevronRight.mjs'
 import IconBrandGithub from '@tabler/icons-react/dist/esm/icons/IconBrandGithub.mjs'
 import type { WorkspaceGitApi, WorkspaceGitChange, WorkspaceGitDiff } from '@tylina/editor-host/workspace-git'
+import { useGitHistoryNavigation } from '../history/navigation'
 import { useGitLocale } from './locale'
 import { useGitPanel } from './use-panel'
+import { GitChanges } from './changes'
 import { GitDiff } from './diff'
 import { GitAccount } from './account'
 import { GitSync } from './sync'
 import './style.css'
+import './history.css'
 
-export function GitPanel({ api, rootPath }: { api: WorkspaceGitApi; rootPath: string }) {
-  const t = useGitLocale(), model = useGitPanel(api, rootPath)
-  const { status, busy, error, run, refresh } = model
+export function GitPanel({ api, rootPath, headerActions }: { api: WorkspaceGitApi; rootPath: string; headerActions: HTMLElement | null }) {
+  const t = useGitLocale(), { status, busy, error, run, refresh } = useGitPanel(api, rootPath)
+  const openHistory = useGitHistoryNavigation()
   const messageKey = `tylina:git-message:${rootPath}`
   const [message, updateMessage] = useState(() => { try { return sessionStorage.getItem(messageKey) ?? '' } catch { return '' } })
   const setMessage = (value: string) => { updateMessage(value); try { sessionStorage.setItem(messageKey, value) } catch { /* Keep the draft in memory. */ } }
@@ -20,51 +25,61 @@ export function GitPanel({ api, rootPath }: { api: WorkspaceGitApi; rootPath: st
   const [editingAuthor, setEditingAuthor] = useState(false)
   const [accountOpen, setAccountOpen] = useState(false)
   const [diff, setDiff] = useState<{ value: WorkspaceGitDiff; area: 'staged' | 'unstaged'; returnFocus: HTMLElement | null } | null>(null)
+  const panel = useRef<HTMLDivElement>(null)
+  const pendingFocus = useRef<{ element: HTMLElement | null; revision: number; path?: string } | null>(null)
+  useLayoutEffect(() => {
+    const pending = pendingFocus.current
+    if (!pending || !status || status.revision === pending.revision) return
+    pendingFocus.current = null
+    if (pending.element?.isConnected || document.activeElement !== document.body) return
+    const row = Array.from(panel.current?.querySelectorAll<HTMLElement>('[data-git-path]') ?? []).find((row) => row.dataset.gitPath === pending.path)
+    ;(row?.querySelector<HTMLButtonElement>('.gitFileAction') ?? panel.current?.querySelector<HTMLButtonElement>('.gitGroupToggle'))?.focus()
+  }, [status])
   const account = api.account?.current()
   const compare = (change: WorkspaceGitChange, area: 'staged' | 'unstaged') => {
     const returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
     void run(async () => { const value = await api.diff({ rootPath, change, area }); setDiff({ value, area, returnFocus }) })
   }
   const commit = () => {
-    if (!status || !message.trim()) return
+    if (!status || !message.trim() || !status.staged.length || busy) return
     if (!author.name.trim() || !author.email.trim()) { setEditingAuthor(true); return }
-    void run(() => api.commit({ rootPath, revision: status.revision, author, message })).then((done) => { if (done) { setMessage(''); setEditingAuthor(false) } })
+    void run(() => api.commit({ rootPath, revision: status.revision, author, message })).then((done) => {
+      if (done) { setMessage(''); setEditingAuthor(false); panel.current?.querySelector('textarea')?.focus() }
+    })
   }
-  return <div className="gitPanel" aria-busy={busy}>
-    <GitSync api={api} status={status} busy={busy} run={run} refresh={refresh} connect={() => setAccountOpen(true)} />
+  return <div className="gitPanel" ref={panel} aria-busy={busy}>
+    <GitSync api={api} status={status} busy={busy} run={run} refresh={refresh} connect={() => setAccountOpen(true)}
+      headerActions={headerActions}
+      onHistory={api.history && openHistory ? () => openHistory(rootPath) : undefined} />
     {error ? <p className="gitError" role="alert">{error}</p> : null}
     {busy ? <div className="gitOperation" role="status"><span aria-hidden="true" className="gitProgress" /><button type="button" onClick={() => api.cancel()}>{t.cancel}</button></div> : null}
     {!status ? <p className="gitHint">{t.loading}</p> : !status.repository ? <div className="gitInitialize"><p>{t.initializeHint}</p>
       <button type="button" disabled={busy} onClick={() => void run(() => api.initialize(rootPath))}>{t.initialize}</button></div> : <>
       <form className="gitCommit" onSubmit={(event) => { event.preventDefault(); commit() }}>
-        <textarea aria-label={t.message} placeholder={t.message} value={message} rows={3} disabled={busy} maxLength={65536} onChange={(event) => setMessage(event.currentTarget.value)}
+        <textarea aria-label={t.message} placeholder={t.message} value={message} rows={2} maxLength={65536} onChange={(event) => setMessage(event.currentTarget.value)}
           onKeyDown={(event) => { if ((event.metaKey || event.ctrlKey) && event.key === 'Enter' && !event.nativeEvent.isComposing) { event.preventDefault(); commit() } }} />
         {editingAuthor ? <fieldset><legend>{t.author}</legend>
           <label>{t.name}<input autoFocus aria-label={t.name} autoComplete="name" value={author.name} onChange={(event) => setAuthor({ ...author, name: event.currentTarget.value })} /></label>
           <label>{t.email}<input aria-label={t.email} autoComplete="email" type="email" value={author.email} onChange={(event) => setAuthor({ ...author, email: event.currentTarget.value })} /></label>
-        </fieldset> : <button type="button" className="gitAuthor" onClick={() => setEditingAuthor(true)}>{author.name || t.author}</button>}
-        <button className="gitCommitButton" type="submit" disabled={busy || !message.trim() || !status.staged.length}>{t.commit}</button>
-        <p className="gitHint">{t.commitHint}</p>
+        </fieldset> : null}
+        <div className="gitCommitActions"><button className="gitCommitButton" type="submit" aria-label={t.commit} title={t.commitHint}
+          disabled={busy || !message.trim() || !status.staged.length}><IconCheck size={14} />{t.commitShort}</button>
+          <button type="button" className="gitAuthor" aria-label={t.editAuthor} title={`${t.editAuthor}${author.name ? ` · ${author.name}` : ''}`}
+            aria-expanded={editingAuthor} onClick={() => setEditingAuthor(!editingAuthor)}><IconUser size={15} /></button></div>
       </form>
-      {(['staged', 'unstaged'] as const).map((area) => <section className="gitChangeGroup" key={area} aria-label={t[area]}>
-        <header><span>{t[area]}</span><small>{status[area].length}</small><button type="button" disabled={busy || !status[area].length}
-          aria-label={area === 'staged' ? t.unstageAll : t.stageAll} title={area === 'staged' ? t.unstageAll : t.stageAll}
-          onClick={() => void run(() => area === 'staged' ? api.unstage({ rootPath, revision: status.revision, paths: status.staged.map((change) => change.path) })
-            : api.stage({ rootPath, revision: status.revision, changes: status.unstaged }))}>
-          {area === 'staged' ? <IconMinus size={14} /> : <IconPlus size={14} />}</button></header>
-        {status[area].length ? <ul>{status[area].map((change) => <li key={change.path} data-kind={change.kind}>
-          <button type="button" className="gitFile" title={`${change.path} · ${t[change.kind]}`} disabled={busy} onClick={() => compare(change, area)}>
-            <span className="gitChangeKind" aria-label={t[change.kind]}>{change.kind === 'added' ? 'A' : change.kind === 'deleted' ? 'D' : 'M'}</span><span>{change.path}</span></button>
-          <button type="button" className="gitFileAction" disabled={busy} aria-label={`${area === 'staged' ? t.unstage : t.stage} ${change.path}`}
-            onClick={() => void run(() => area === 'staged' ? api.unstage({ rootPath, revision: status.revision, paths: [change.path] })
-              : api.stage({ rootPath, revision: status.revision, changes: [change] }))}>{area === 'staged' ? <IconMinus size={14} /> : <IconPlus size={14} />}</button>
-        </li>)}</ul> : <p className="gitEmpty">{t.clean}</p>}
-      </section>)}
+      {(['staged', 'unstaged'] as const).map((area) => <GitChanges key={area} area={area} changes={status[area]} busy={busy}
+        onCompare={(change) => compare(change, area)} onStage={(changes) => {
+          pendingFocus.current = { element: document.activeElement instanceof HTMLElement ? document.activeElement : null, revision: status.revision, path: changes[0]?.path }
+          void run(() => area === 'staged' ? api.unstage({ rootPath, revision: status.revision, paths: changes.map((change) => change.path) })
+            : api.stage({ rootPath, revision: status.revision, changes }))
+        }} />)}
+      {!status.staged.length && !status.unstaged.length ? <div className="gitClean"><IconCheck size={18} /><strong>{t.cleanTitle}</strong><p>{t.cleanHint}</p></div> : null}
       {status.commits.length ? <section className="gitLocalCommits" aria-label={t.pending}><header><span>{t.pending}</span><small>{status.commits.length}</small></header>
-        <ol>{status.commits.map((commit) => <li key={commit.oid} title={commit.message}><code>{commit.oid.slice(0, 7)}</code><span>{commit.message.split('\n')[0]}</span></li>)}</ol></section> : null}
+        <ol>{status.commits.map((commit) => <li key={commit.oid}><button type="button" disabled={!api.history || !openHistory} title={commit.message}
+          onClick={() => openHistory?.(rootPath, commit.oid)}><IconHistory size={13} /><span>{commit.message.split('\n')[0]}</span><code>{commit.oid.slice(0, 7)}</code><IconChevronRight size={12} /></button></li>)}</ol></section> : null}
     </>}
-    {api.account ? <footer className="gitAccountEntry"><button type="button" disabled={busy} onClick={() => account ? api.account!.disconnect() : setAccountOpen(true)}
-      title={account ? t.disconnect : t.connect}><IconBrandGithub size={15} /><span>{account ? `${account.login} · ${t.disconnect}` : t.connect}</span></button></footer> : null}
+    {api.account ? <footer className="gitAccountEntry"><button type="button" disabled={busy} onClick={() => setAccountOpen(true)}
+      title={account ? t.account : t.connect}><IconBrandGithub size={15} /><span>{account ? account.login : t.connect}</span><IconChevronRight size={12} /></button></footer> : null}
     {diff ? <GitDiff diff={diff.value} area={diff.area} returnFocus={diff.returnFocus} onClose={() => setDiff(null)} /> : null}
     {accountOpen ? <GitAccount api={api} onClose={() => setAccountOpen(false)} onConnected={() => { setAuthor(api.author() ?? author); refresh() }} /> : null}
   </div>

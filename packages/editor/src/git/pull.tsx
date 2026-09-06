@@ -2,6 +2,9 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import IconX from '@tabler/icons-react/dist/esm/icons/IconX.mjs'
 import IconCheck from '@tabler/icons-react/dist/esm/icons/IconCheck.mjs'
+import IconCode from '@tabler/icons-react/dist/esm/icons/IconCode.mjs'
+import IconArrowsDiff from '@tabler/icons-react/dist/esm/icons/IconArrowsDiff.mjs'
+import IconUser from '@tabler/icons-react/dist/esm/icons/IconUser.mjs'
 import type { WorkspaceGitApi, WorkspaceGitDiff, WorkspaceGitMergeChoice, WorkspaceGitPullPreview } from '@tylina/editor-host/workspace-git'
 import { useDialogFocus } from '../app/use-dialog-focus'
 import { GitDiffContent } from './diff'
@@ -19,6 +22,7 @@ export function GitPull({ api, preview, returnFocus, onClose, onApplied }: {
   const [drafts, setDrafts] = useState<Record<string, string>>({}), [editing, setEditing] = useState(false)
   const [busy, setBusy] = useState(false), [loading, setLoading] = useState(false), [error, setError] = useState('')
   const [author, setAuthor] = useState(() => api.author() ?? { name: '', email: '' })
+  const [editingAuthor, setEditingAuthor] = useState(() => !api.author())
   useDialogFocus(true, ref, () => { if (busy) api.cancel(); else onClose() }, returnFocus)
   const conflict = items.find(({ path }) => path === selected)?.conflict
   const unresolved = preview.conflicts.filter(({ path }) => !choices[path]).length
@@ -32,6 +36,12 @@ export function GitPull({ api, preview, returnFocus, onClose, onApplied }: {
     return () => { live = false }
   }, [api, preview.id, file, side])
   const choose = (choice: WorkspaceGitMergeChoice) => setChoices((old) => ({ ...old, [selected]: choice }))
+  const edit = () => {
+    if (diff?.suggestion === undefined) return
+    setDrafts((old) => ({ ...old, [selected]: old[selected] ?? diff.suggestion! }))
+    setChoices((old) => { const next = { ...old }; delete next[selected]; return next })
+    setEditing(true)
+  }
   const apply = async () => {
     setBusy(true); setError('')
     try { await api.applyPull!({ id: preview.id, choices, author }); onApplied() }
@@ -52,13 +62,23 @@ export function GitPull({ api, preview, returnFocus, onClose, onApplied }: {
           </button></li>)}</ul></nav>
         <div className="gitPullDetail">
           {conflict ? <div className="gitConflictActions">
-            <p>{t[conflict.kind]}</p><div>{(['local', 'remote', 'base'] as const).map((choice) => <button type="button" key={choice} disabled={busy}
-              aria-pressed={choices[selected] === choice} onClick={() => { choose(choice); setEditing(false) }}>{t[`use_${choice}`]}</button>)}</div>
+            <div className="gitConflictToolbar"><label>{t.resolution}<select aria-label={t.resolution} disabled={busy}
+              value={editing || typeof choices[selected] === 'object' ? 'manual' : choices[selected] as string ?? ''}
+              onChange={(event) => { const value = event.currentTarget.value; if (value === 'manual') edit(); else { choose(value as 'local' | 'remote' | 'base'); setEditing(false) } }}>
+              <option value="" disabled>{t.chooseResolution}</option>
+              {(['local', 'remote', 'base'] as const).map((choice) => <option key={choice} value={choice}>{t[`use_${choice}`]}</option>)}
+              {canEdit ? <option value="manual">{t.editResult}</option> : null}
+            </select></label>
+              {canEdit ? <button type="button" className="gitConflictView" disabled={busy} aria-label={editing ? t.showComparison : t.editResult}
+                title={editing ? t.showComparison : t.editResult} onClick={() => { if (editing) setEditing(false); else edit() }}>
+                {editing ? <IconArrowsDiff size={16} /> : <IconCode size={16} />}</button> : null}
+            </div>
+            <p>{t[conflict.kind]}</p>
             {conflict.kind === 'file-directory' ? <label>{t.compareFile}<select value={file} onChange={(event) => setFile(event.currentTarget.value)}>
               {[...new Set([conflict.path, ...conflict.local, ...conflict.remote, ...conflict.base])].map((path) => <option key={path}>{path}</option>)}</select></label> : null}
-            <div><label>{t.compareWith}<select value={side} disabled={busy} onChange={(event) => { setSide(event.currentTarget.value as typeof side); setEditing(false) }}>
+            {!editing ? <div><label>{t.compareWith}<select value={side} disabled={busy} onChange={(event) => { setSide(event.currentTarget.value as typeof side); setEditing(false) }}>
               <option value="remote">{t.remoteVersion}</option><option value="base">{t.baseVersion}</option></select></label>
-              {canEdit ? <button type="button" disabled={busy} onClick={() => { setDrafts((old) => ({ ...old, [selected]: old[selected] ?? diff!.suggestion! })); setEditing(!editing) }}>{editing ? t.showComparison : t.editResult}</button> : null}</div>
+              </div> : null}
           </div> : null}
           {editing ? <><p className="gitMergeHint">{t.editHint}</p>
             <Suspense fallback={<p className="gitEmpty">{t.loading}</p>}><MergeEditor key={selected} label={t.mergeDraft} initial={drafts[selected]} disabled={busy} onChange={(text) => {
@@ -69,9 +89,11 @@ export function GitPull({ api, preview, returnFocus, onClose, onApplied }: {
           </> : loading ? <p className="gitEmpty" role="status">{t.loading}</p> : diff ? <><p className="gitMergeHint">{t.localVersion} → {side === 'base' ? t.baseVersion : t.remoteVersion}</p><GitDiffContent diff={diff} /></> : <p className="gitEmpty">{t.noFileChanges}</p>}
         </div>
       </div>
-      {preview.mergeCommit ? <div className="gitMergeAuthor"><label>{t.name}<input aria-label={t.name} value={author.name} disabled={busy} onChange={(event) => setAuthor({ ...author, name: event.currentTarget.value })} /></label>
+      {preview.mergeCommit && editingAuthor ? <div className="gitMergeAuthor"><label>{t.name}<input autoFocus aria-label={t.name} value={author.name} disabled={busy} onChange={(event) => setAuthor({ ...author, name: event.currentTarget.value })} /></label>
         <label>{t.email}<input aria-label={t.email} value={author.email} type="email" disabled={busy} onChange={(event) => setAuthor({ ...author, email: event.currentTarget.value })} /></label></div> : null}
       <footer><span role="status">{unresolved ? `${unresolved} ${t.unresolved}` : preview.conflicts.length ? t.allResolved : ''}</span>
+        {preview.mergeCommit ? <button type="button" className="gitMergeAuthorToggle" disabled={busy} aria-label={t.editAuthor}
+          aria-expanded={editingAuthor} title={`${t.editAuthor} · ${author.name} <${author.email}>`} onClick={() => setEditingAuthor(!editingAuthor)}><IconUser size={16} /></button> : null}
         <button type="button" onClick={() => { if (busy) api.cancel(); else onClose() }}>{t.cancel}</button>
         <button type="button" disabled={busy || unresolved > 0 || (preview.mergeCommit && (!author.name.trim() || !author.email.trim()))}
           onClick={() => void apply()}>{busy ? t.applying : t.applyPull}</button></footer>

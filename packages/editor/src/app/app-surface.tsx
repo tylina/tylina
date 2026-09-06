@@ -21,7 +21,8 @@ import { ConnectedQuickInsertRuntime } from "../quick-insert/connected-runtime";
 import { EditorInteractionShell } from "../workspace/editor-interaction-shell";
 import { AppSettingsSurface } from "../settings/surface";
 import { SlidesModeSuggestionNotice } from "../workspace/slides-mode-suggestion";
-import type { JSX } from 'react'
+import { useCallback, type JSX } from 'react'
+import { HistoryNavigationContext } from '../history/navigation'
 import type { useAppViewModel } from '../App'
 import { useEditorHost } from './editor-host'
 
@@ -63,7 +64,13 @@ export function AppSurface(view: ReturnType<typeof useAppViewModel>): JSX.Elemen
     workspaceSessionSurfaceKind, workspaceSidebarModel, workspaceSidebarTooling,
     workspaceTerminal
   } = view
+  const openGitHistory = useCallback((rootPath: string, oid?: string) => {
+    if (editorStateRef.current.workspace.rootPath === rootPath) {
+      workspaceHistoryRequests.requestOpen(undefined, { view: 'git', gitCommit: oid ?? null })
+    }
+  }, [editorStateRef, workspaceHistoryRequests.requestOpen])
   return (
+    <HistoryNavigationContext value={openGitHistory}>
     <main
       className={`app mode-${editorState.mode}`}
       data-testid="tylina-root"
@@ -269,5 +276,6 @@ export function AppSurface(view: ReturnType<typeof useAppViewModel>): JSX.Elemen
       <SlidesModeSuggestionNotice suggestion={slidesModeSuggestion} />
       <PresenterSpeakerView controller={presenterController} />
     </main>
+    </HistoryNavigationContext>
   )
 }

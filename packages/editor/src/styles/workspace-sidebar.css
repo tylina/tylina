@@ -74,6 +74,7 @@
 }
 
 .workspaceSidebarToolDock {
+  container: sidebar-dock / inline-size;
   position: absolute;
   right: 0;
   bottom: 0;
@@ -95,6 +96,7 @@
 .workspaceSidebarToolDock:has(button:focus-visible),
 .workspaceSidebar[data-tool-dock-revealed='true'] .workspaceSidebarToolDock,
 .workspaceSidebarTools[data-active='true'] .workspaceSidebarToolDock {
+  container: sidebar-dock / inline-size;
   opacity: 1;
   pointer-events: auto;
 }
@@ -1461,4 +1463,9 @@ button.documentNodeSelect[data-node-argument-editable='true'] {
 .workspaceNameDialogButton:disabled {
   cursor: default;
   opacity: 0.45;
+}
+
+@container sidebar-dock (max-width: 240px) {
+  .workspaceSidebarToolDock button { flex-direction: column; gap: 1px; padding: 1px 2px; }
+  .workspaceSidebarToolDock button span { white-space: nowrap; }
 }

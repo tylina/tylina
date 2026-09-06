@@ -167,6 +167,14 @@ Browser 的 Git index 与对象放在 workspace IndexedDB 的独立 stores；
 不能把已编辑的工作区当作 checkout 基准。
 删除浏览器工作区时在同一事务删除对应 Git 对象，不触及其它工作区。
 
+共享 Git History 接口独立提供提交分页、指定父提交的文件列表与精确 blob 比较。
+本地历史读取并校验真实 commit/tree 对象；推送清空待发布列表后仍保留这些不可变对象。
+远端提交按固定 commit 锚点分页，不能把工作区当前文本当作旧版本。
+远端完整 tree 必须重新生成对象并验证 SHA 后才缓存；截断 tree 或不支持的文件类型明确报错。
+查看与切换历史只读，不推进 HEAD、index、canonical source 或 Undo；
+取消和过期响应不能替换正在查看的提交。远端提交 metadata 缓存有界且仅在当前实例有效。
+编辑历史的 Visual Diff 在 Git 视图隐藏时不启动编译。
+
 GitHub 凭据由独立账户服务持有，可保存于当前 browser session；
 不进入 workspace、Git 对象、版本历史、导出 ZIP 或分享 URL。
 认证请求只发送到固定 GitHub API origin，拒绝 redirect 并省略 cookies；

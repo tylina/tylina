@@ -1,8 +1,11 @@
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import IconX from '@tabler/icons-react/dist/esm/icons/IconX.mjs'
+import IconFileDescription from '@tabler/icons-react/dist/esm/icons/IconFileDescription.mjs'
+import IconFocus2 from '@tabler/icons-react/dist/esm/icons/IconFocus2.mjs'
 import type { WorkspaceGitDiff } from '@tylina/editor-host/workspace-git'
 import { useDialogFocus } from '../app/use-dialog-focus'
+import { SourceDiffView } from '../versioning/source-diff-view'
 import { createSourceDiffLines } from '../versioning/source-diff'
 import { useGitLocale } from './locale'
 
@@ -20,15 +23,21 @@ export function GitDiff({ diff, area, onClose, returnFocus }: { diff: WorkspaceG
 
 export function GitDiffContent({ diff }: { diff: WorkspaceGitDiff }) {
   const t = useGitLocale()
+  const [fullFile, setFullFile] = useState(false)
+  useEffect(() => setFullFile(false), [diff])
   const binary = [diff.before, diff.after].some((side) => side?.text === null)
   const large = [diff.before, diff.after].some((side) => (side?.size ?? 0) > 2 * 1024 * 1024)
-  const lines = useMemo(() => binary || large ? [] : createSourceDiffLines(diff.before?.text ?? '', diff.after?.text ?? ''), [diff, binary, large])
+  const lines = useMemo(() => binary || large ? [] : createSourceDiffLines(diff.before?.text ?? '', diff.after?.text ?? '', { fullFile }), [diff, binary, large, fullFile])
   return <div className="gitDiffBody">
-        {binary || large ? <div className="gitBinaryDiff"><p>{binary ? t.binary : t.large}</p>
+        {binary || large ? <div className="gitBinaryDiff"><p>{large ? t.large : t.binary}</p>
           <dl>{(['before', 'after'] as const).map((side) => <div key={side}><dt>{t[side]}</dt><dd>{diff[side] ? `${diff[side]!.size.toLocaleString()} bytes` : t.absent}</dd></div>)}</dl>
-        </div> : <div className="workspaceHistoryDiff">{lines.map((line, index) => <div key={index} data-kind={line.kind}>
-          <span>{line.previousLine ?? ''}</span><span>{line.currentLine ?? ''}</span>
-          <b>{line.kind === 'added' ? '+' : line.kind === 'removed' ? '−' : ' '}</b><code>{line.text || ' '}</code>
-        </div>)}{diff.before?.text === diff.after?.text ? <p>{t.same}</p> : null}</div>}
+        </div> : <>
+          <div className="gitDiffToolbar"><button className="gitDiffExtent" type="button" aria-pressed={fullFile}
+            aria-label={fullFile ? t.changedLines : t.fullFile} title={fullFile ? t.changedLines : t.fullFile}
+            onClick={() => setFullFile(!fullFile)}>{fullFile ? <IconFocus2 size={16} /> : <IconFileDescription size={16} />}</button></div>
+          <SourceDiffView lines={lines} />
+          {diff.before?.text === diff.after?.text ? <p>{t.same}</p> : null}
+        </>}
+
       </div>
 }

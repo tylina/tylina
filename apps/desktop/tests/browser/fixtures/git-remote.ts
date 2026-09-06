@@ -12,6 +12,14 @@ export async function gitRemote(page: Page) {
   git(['config', 'user.name', 'Git acceptance']); git(['config', 'user.email', 'git@example.com'])
   writeFileSync(join(directory, 'main.typ'), 'Remote writing.')
   git(['add', '.']); git(['commit', '-qm', 'Initial'])
+  const commitInfo = (oid: string) => {
+    const sha = git(['rev-parse', oid])
+    const [name, email, date] = git(['show', '-s', '--format=%an%x00%ae%x00%aI', sha]).split('\0')
+    const parents = git(['show', '-s', '--format=%P', sha]).split(' ').filter(Boolean).map((sha) => ({ sha }))
+    const commit = { tree: { sha: git(['rev-parse', `${sha}^{tree}`]) }, author: { name, email, date },
+      message: git(['show', '-s', '--format=%B', sha]) }
+    return { sha, parents, commit }
+  }
   const head = () => git(['rev-parse', 'refs/heads/main'])
   let loseNextPushResponse = false
   let writes = 0
@@ -33,9 +41,15 @@ export async function gitRemote(page: Page) {
         const ancestor = git(['merge-base', base, incoming])
         const status = base === incoming ? 'identical' : ancestor === base ? 'ahead' : ancestor === incoming ? 'behind' : 'diverged'
         await handler.fulfill({ json: { status, merge_base_commit: { sha: ancestor } } })
+      } else if (method === 'GET' && path.endsWith('/commits')) {
+        const size = Number(url.searchParams.get('per_page')), page = Number(url.searchParams.get('page'))
+        const oids = git(['rev-list', `--max-count=${size}`, `--skip=${(page - 1) * size}`, url.searchParams.get('sha')!]).split('\n').filter(Boolean)
+        await handler.fulfill({ json: oids.map(commitInfo) })
+      } else if (method === 'GET' && path.includes('/git/commits/')) {
+        const { sha, parents, commit } = commitInfo(path.split('/git/commits/')[1])
+        await handler.fulfill({ json: { sha, parents, ...commit } })
       } else if (method === 'GET' && path.includes('/commits/')) {
-        const sha = git(['rev-parse', path.split('/commits/')[1]])
-        await handler.fulfill({ json: { sha, commit: { tree: { sha: git(['rev-parse', `${sha}^{tree}`]) } } } })
+        await handler.fulfill({ json: commitInfo(path.split('/commits/')[1]) })
       } else if (method === 'GET' && path.includes('/git/trees/')) {
         const tree = git(['ls-tree', '-r', '-l', '-z', path.split('/git/trees/')[1]]).split('\0').slice(0, -1).map((record) => {
           const tab = record.indexOf('\t'), [mode, type, sha, size] = record.slice(0, tab).split(/\s+/)

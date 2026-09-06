@@ -17,6 +17,7 @@ import type {
 import { useWorkspaceHistoryVisualDiff } from './use-visual-diff'
 import type { WorkspaceHistoryVisualDiffProvider } from './visual-diff'
 import { WorkspaceHistoryModal } from './ui'
+import { useEditorHost } from '../app/editor-host'
 
 export function WorkspaceHistoryRuntime({
   api,
@@ -39,6 +40,9 @@ export function WorkspaceHistoryRuntime({
   canRestore: boolean
   onRestoreApplied(): void
 }): JSX.Element | null {
+  const git = useEditorHost()?.workspaceGit
+  const [historyView, setHistoryView] = useState<'edits' | 'git'>('edits')
+  const [gitCommit, setGitCommit] = useState<string | null>(null)
   const [isOpen, setIsOpen] = useState(false)
   const [entries, setEntries] = useState<WorkspaceHistoryEntry[]>([])
   const [version, setVersion] = useState<WorkspaceHistoryVersion | null>(null)
@@ -152,7 +156,7 @@ export function WorkspaceHistoryRuntime({
   useEffect(() => {
     if (!api) return
     return api.onShow(() => {
-      if (available) setIsOpen(true)
+      if (available) { setHistoryView('edits'); setIsOpen(true) }
     })
   }, [api, available])
 
@@ -162,6 +166,8 @@ export function WorkspaceHistoryRuntime({
       !available
     ) return
     previousOpenRequestIdRef.current = openRequest.id
+    setHistoryView(openRequest.view === 'git' && git?.history ? 'git' : 'edits')
+    setGitCommit(openRequest.gitCommit ?? null)
     pendingOpenTargetRef.current = openRequest.target
     if (isOpenRef.current) {
       pendingOpenTargetRef.current = null
@@ -255,7 +261,7 @@ export function WorkspaceHistoryRuntime({
   const visualDiffState = useWorkspaceHistoryVisualDiff({
     provider: documentIntelligence,
     workspace,
-    version,
+    version: isOpen && historyView === 'edits' ? version : null,
     filePath: selectedFilePath
   })
 
@@ -305,6 +311,7 @@ export function WorkspaceHistoryRuntime({
 
   return (
     <WorkspaceHistoryModal
+      git={git} historyView={historyView} onHistoryViewChange={setHistoryView} initialGitCommit={gitCommit}
       storage={api.storage}
       workspaceRootPath={workspace.rootPath}
       entries={entries}

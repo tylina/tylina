@@ -38,7 +38,7 @@ remain server-owned, and the editor uses portable workspace identities.
 
 - [x] Consolidate Labels into the Bibliography sidebar with a remembered header view switch.
   Keep four labelled Web dock entries, real provider navigation and keyboard focus.
-- [ ] Redesign Git around compact change review, staging, commit and sync controls.
+- [x] Redesign Git around compact change review, staging, commit and sync controls.
   Share the History surface for automatic edit snapshots and real Git commit history;
   support commit metadata, parent comparisons and individual file differences after push.
 - [x] Add a top-right Download entry for PDF, complete source/resource ZIP and existing export formats,

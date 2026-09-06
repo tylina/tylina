@@ -109,10 +109,11 @@ test('GitHub pushes real Git commits, recovers a lost response and preserves loc
     expect(await savedMain(page)).toContain('Still writing locally.')
     await page.reload(); await openGit(page)
     await expect(panel(page).getByText('Keep this local commit', { exact: true })).toBeVisible()
-    await expect(panel(page).getByRole('button', { name: 'writer · Disconnect GitHub', exact: true })).toBeVisible()
+    await expect(panel(page).getByRole('button', { name: 'writer', exact: true })).toBeVisible()
     const stored = JSON.stringify(await gitState(page)) + JSON.stringify(await savedWorkspace(page))
     expect(stored).not.toContain('test-only-credential')
-    await panel(page).getByRole('button', { name: 'writer · Disconnect GitHub', exact: true }).click()
+    await panel(page).getByRole('button', { name: 'writer', exact: true }).click()
+    await page.getByRole('dialog', { name: 'GitHub account', exact: true }).getByRole('button', { name: 'Disconnect GitHub', exact: true }).click()
     await expect(panel(page).getByRole('button', { name: 'Connect GitHub', exact: true })).toBeVisible()
     await page.screenshot({ path: '../../.benchmarks/web-git-remote.png' })
   } finally { remote.dispose() }

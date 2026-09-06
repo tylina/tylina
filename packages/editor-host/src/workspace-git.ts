@@ -24,6 +24,7 @@ export interface WorkspaceGitDiff {
   after: { text: string | null; size: number } | null
 }
 export interface WorkspaceGitApi {
+  history?: WorkspaceGitHistoryApi
   onShow(handler: () => void): () => void
   onChange(handler: (rootPath: string) => void): () => void
   status(rootPath: string): Promise<WorkspaceGitStatus>
@@ -58,3 +59,26 @@ export interface WorkspaceGitPullPreview {
     base: string[]; local: string[]; remote: string[] }[]
 }
 export type WorkspaceGitMergeChoice = 'local' | 'remote' | 'base' | { text: string }
+
+export interface WorkspaceGitCommit {
+  oid: string
+  tree: string
+  parents: string[]
+  author: WorkspaceGitAuthor
+  timestamp: number
+  message: string
+  unpublished: boolean
+}
+export interface WorkspaceGitHistoryCursor { commit: string; page?: number }
+export interface WorkspaceGitCommitDetail {
+  commit: WorkspaceGitCommit
+  parent: string | null
+  changes: WorkspaceGitChange[]
+}
+export interface WorkspaceGitHistoryApi {
+  list(request: { rootPath: string; cursor?: WorkspaceGitHistoryCursor }, signal?: AbortSignal): Promise<{
+    commits: WorkspaceGitCommit[]; nextCursor: WorkspaceGitHistoryCursor | null
+  }>
+  read(request: { rootPath: string; oid: string; parent?: number }, signal?: AbortSignal): Promise<WorkspaceGitCommitDetail>
+  diff(request: { rootPath: string; oid: string; parent?: number; path: string }, signal?: AbortSignal): Promise<WorkspaceGitDiff>
+}
