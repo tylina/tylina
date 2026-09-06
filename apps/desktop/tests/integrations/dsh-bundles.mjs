@@ -136,8 +136,9 @@ for (const mode of modes) {
     await expect.poll(async () => (await probeRequest({ name: 'tylina_read_file', input: { file: 'Plugin.typ' } })).value.structuredContent.text).toBe(external)
     await menu('Edit', 'Undo'); await expect.poll(readMain).toBe(agentEdited)
     await menu('Edit', 'Redo'); await expect.poll(readMain).toBe(external)
-    await page.getByRole('button', { name: /^(隐藏编辑器|Hide editor)$/u }).click()
+    await frame.getByRole('button', { name: 'Agent', exact: true }).click()
     await expect(iframe).toBeHidden()
+    await expect(frame.locator('.workspaceAgentDock')).toHaveCount(0)
     const rendered = await probeRequest({ name: 'tylina_render_page', input: { page: 1 } })
     assert.equal(rendered.isError, false)
     assert.ok(rendered.content.some((part) => part.type === 'image' && part.attachment?.attachmentId), 'the hidden live editor renders into real Harness attachments')
@@ -181,7 +182,7 @@ for (const mode of modes) {
       const pdf = await readFile(join(project, 'output/Agent.pdf'))
       assert.equal(pdf.subarray(0, 5).toString(), '%PDF-')
     }
-    console.log(`PASS ${mode}: packed install, actual Agent loop and projects, compile/format, disk saves, external Undo, PDF export, image receipts, context replacement, hide/reopen, reload and disposal`)
+    console.log(`PASS ${mode}: packed install, actual Agent loop and projects, compile/format, disk saves, external Undo, PDF export, image receipts, context replacement, host Agent navigation, hide/reopen, reload and disposal`)
   } catch (error) {
     await page?.screenshot({ path: join(root, `.benchmarks/dsh-${mode}-failure.png`) }).catch(() => undefined)
     throw error

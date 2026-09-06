@@ -2,6 +2,11 @@ import {
   isCanonicalVirtualWorkspaceRelativePath
 } from './virtual-workspace-path'
 
+/** Document control remains available when the host owns its own Agent UI. */
+export interface DocumentToolControlApi {
+  onRequest(handler: (request: TylinaMcpRendererRequest) => Promise<TylinaMcpRendererResult>): () => void
+}
+
 export const TYLINA_MCP_CONTROL_CHANNELS = {
   request: 'tylina:mcp-control:request',
   response: 'tylina:mcp-control:response'

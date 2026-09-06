@@ -9,10 +9,6 @@ import {
 import type {
   WorkspaceAgentSkillInvocation
 } from './workspace-agent-skills'
-import type {
-  TylinaMcpRendererRequest,
-  TylinaMcpRendererResult
-} from './tylina-mcp-control'
 
 export const WORKSPACE_AGENT_CHANNELS = {
   listAgents: 'tylina:workspace-agent:list-agents',
@@ -499,9 +495,6 @@ export interface WorkspaceAgentApi {
   testMcpServerConnection(
     request: WorkspaceAgentTestMcpServerConnectionRequest
   ): Promise<WorkspaceAgentMcpConnectionTestResult>
-  onMcpControlRequest(
-    handler: (request: TylinaMcpRendererRequest) => Promise<TylinaMcpRendererResult>
-  ): () => void
   create(request: CreateWorkspaceAgentRequest): Promise<WorkspaceAgentSessionDescriptor>
   listSessions(
     request: WorkspaceAgentListSessionsRequest

@@ -519,6 +519,7 @@ export interface TylinaApi {
   workspacePersistence: WorkspacePersistenceApi
   workspaceHistory: WorkspaceHistoryApi
   workspaceTerminal: WorkspaceTerminalApi
+  documentToolControl: import('./tylina-mcp-control').DocumentToolControlApi
   workspaceAgent: WorkspaceAgentApi
   templateGallery: TemplateGalleryApi
   symbolPalette: SymbolPaletteApi

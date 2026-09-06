@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest'
 import type { ExportApi } from '@tylina/editor-host/export'
 import {
   createTylinaMcpRendererRequestHandler
-} from '../../../../../packages/editor/src/workspace-agent/use-mcp-control'
+} from '../../../../../packages/editor/src/document-tools/use-control'
 import { executeExport } from '../../../../../packages/editor/src/export/execution'
 import type {
   SourceEditorLanguageServiceSession
@@ -15,7 +15,7 @@ vi.mock('../../../../../packages/editor/src/export/execution', () => ({
   executeExport: vi.fn()
 }))
 
-describe('workspace Agent MCP renderer control', () => {
+describe('shared document tool renderer control', () => {
   beforeEach(() => vi.clearAllMocks())
 
   test('reads and changes the current main through the workspace transaction', async () => {

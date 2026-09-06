@@ -52,7 +52,13 @@ function EditorAction({ ctx, wide, t }: Props) {
       const prepared = await prepareHarnessProject(next)
       if (!alive.current) return
       document.current?.dispose(); document.current = undefined; setSelection(undefined)
-      const editor = await openHarnessDocument(container.current, { ...next, prepared, onError: report })
+      const editor = await openHarnessDocument(container.current, { ...next, prepared, onError: report,
+        onOpenAgent() {
+          if (!alive.current || !ctx.sessions.list.getSnapshot().byId[next.sessionId]) throw new Error(t('noSession'))
+          ctx.sessions.open(next.sessionId)
+          dialog.current?.close()
+        }
+      })
       if (!alive.current) { editor.dispose(); return }
       document.current = editor; setSelection(next); setChanging(false)
     } catch (error) { report(error instanceof Error ? error : new Error(String(error))) }

@@ -1,5 +1,5 @@
 import type { WorkspaceAgentApi, WorkspaceAgentEvent } from '@tylina/editor-host/workspace-agent'
-import type { TylinaMcpRendererRequest, TylinaMcpRendererResult } from '@tylina/editor-host/tylina-mcp-control'
+import type { DocumentToolControlApi, TylinaMcpRendererRequest, TylinaMcpRendererResult } from '@tylina/editor-host/tylina-mcp-control'
 import type { TylinaMcpIntelligence } from '@tylina/agent-tools/ports'
 import type { ReadTylinaMcpSkillResource } from '@tylina/agent-tools/skills'
 import type { BrowserWorkspaceStore } from '../workspace/store'
@@ -34,6 +34,9 @@ export function createBrowserAgent(options: BrowserAgentOptions) {
         control: controlRequest })
     }).catch((error) => { loaded = null; throw error })
   }
+  const documentToolControl: DocumentToolControlApi = {
+    onRequest(handler) { control = handler; return () => { if (control === handler) control = null } }
+  }
   const api: WorkspaceAgentApi = {
     configuration: { agentProcesses: false, mcpProcesses: false },
     modelConnections: {
@@ -60,11 +63,10 @@ export function createBrowserAgent(options: BrowserAgentOptions) {
     close: async (request) => (await load()).api.close(request),
     setConfigOption: async (request) => (await load()).api.setConfigOption(request),
     respondPermission: async () => { throw new Error('No browser Agent permission request is pending') },
-    onMcpControlRequest(handler) { control = handler; return () => { if (control === handler) control = null } },
     onEvent: events.subscribe, onCatalogChanged: catalog.subscribe, onMcpServersChanged: () => () => undefined,
     onSetPanelOpen: panel.subscribe, onShow: show.subscribe
   }
-  return { api, show: show.emit, setPanelOpen: panel.emit,
+  return { api, documentToolControl, show: show.emit, setPanelOpen: panel.emit,
     async openTools(rootPath: string, signal: AbortSignal) {
       const { createBrowserWorkspaceTools } = await import('./tools')
       if (disposed) throw new Error('The editor was closed')

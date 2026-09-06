@@ -60,6 +60,7 @@ export function createEditorMenus(browser: Browser, onError: (error: unknown) =>
     [{ ...action('menu.splitView', () => menus.commands.setSplitView.emit(!displayState.splitView)), checked: displayState.splitView },
       { ...action('menu.sidebar', () => menus.commands.setSidebarVisible.emit(!displayState.sidebarVisible)), checked: displayState.sidebarVisible },
       action('menu.nodes', menus.commands.showNodes.emit)],
+    [{ ...action('menu.agent', browser.showAgent, `⇧${mod}A`), focus: undefined }],
     [action('menu.preambleArea', editor.commands.togglePreambleArea.emit, `${mod}P`)],
     [{ ...action('menu.slidesMode', () => menus.commands.setSlidesMode.emit(!displayState.slidesMode)), checked: displayState.slidesMode },
       { ...action('menu.presenterMode', browser.presenter.show, 'F5'), focus: undefined }],

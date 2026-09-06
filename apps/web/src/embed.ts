@@ -50,7 +50,8 @@ async function openWorkspace(workspace: EmbeddedWorkspace, revision?: string) {
   notice.hidden = true
   if (stopped) throw new Error('The embedding was disposed')
   remote = config!.runtime === 'remote' ? createEmbeddedRemoteRuntime(peer!) : undefined
-  const next = await createBrowserHost({ database: nextDatabase, storageName: `tylina-embed-${crypto.randomUUID()}`, workspaceNavigation: false, runtime: remote, helpAssets, onError: report })
+  const next = await createBrowserHost({ database: nextDatabase, storageName: `tylina-embed-${crypto.randomUUID()}`, workspaceNavigation: false, runtime: remote, helpAssets, onError: report,
+    agentNavigation: config!.agent === 'host' ? { open: () => { void peer!.request('openAgent').catch(report) } } : undefined })
   if (stopped) { next.dispose(); throw new Error('The embedding was disposed') }
   browser = next
   database = nextDatabase
@@ -93,6 +94,7 @@ function connect(event: MessageEvent) {
       if (method === 'initialize') {
         if (config) throw new Error('This editor is already initialized')
         config = params as EmbeddingInitialization
+        if (config.agent !== undefined && config.agent !== 'host') throw new Error('Unsupported Agent owner')
         if (config.runtime !== 'wasm' && config.runtime !== 'remote') throw new Error('Unsupported Tylina runtime')
         return serialize(() => openWorkspace(config!.workspace, config!.workspaceRevision))
       }

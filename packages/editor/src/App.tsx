@@ -93,7 +93,7 @@ import { EditorInteractionShell } from './workspace/editor-interaction-shell'
 import { createSelectedVisualStructure } from './document/selected-visual-structure'
 import { useWorkspaceAgentSelectionBridge } from './workspace-agent/selection-context'
 import { useWorkspaceAgentAppContext } from './workspace-agent/use-app-context'
-import { useWorkspaceAgentMcpControl } from './workspace-agent/use-mcp-control'
+import { useDocumentToolControl } from './document-tools/use-control'
 import { AppSettingsSurface } from './settings/surface'
 import { createAppHostServices } from './app/host-services'
 import { useEditorHost } from './app/editor-host'
@@ -110,7 +110,7 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
   const {
     applicationUpdate, documentIntelligence, sourceEditorLanguageService, editorSettings,
     workspacePersistence, workspaceHistory, templateGallery, exportApi,
-    symbolPalette, editorTools, workspaceTerminal, workspaceAgent,
+    symbolPalette, editorTools, workspaceTerminal, workspaceAgent, documentToolControl,
     applicationMenu, applicationLifecycle, presenterApi, contentImportApi, helpDocuments, editorCommands
   } = createAppHostServices(useEditorHost())
   const { preference: colorThemePreference, resolvedTheme } = useColorTheme(editorSettings)
@@ -509,8 +509,8 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
     ).workspace,
     canExport: !isBrowsingWorkspaceWithoutMain && editorState.preview.kind === 'typst'
   })
-  useWorkspaceAgentMcpControl({
-    api: workspaceAgent,
+  useDocumentToolControl({
+    api: documentToolControl,
     activeWorkspace: {
       rootPath: browsingWorkspaceRecord?.rootPath ?? editorState.workspace.rootPath,
       mainFilePath:

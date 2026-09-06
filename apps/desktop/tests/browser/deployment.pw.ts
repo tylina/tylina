@@ -168,11 +168,15 @@ test('a plain external host page can use the deployed SDK, save canonical source
       const { createTylinaEditor } = await import(/* @vite-ignore */ new URL('tylina-embed.js', baseUrl).href)
       const editor = await createTylinaEditor(document.getElementById('editor'), { editorUrl: new URL('embed.html', baseUrl).href,
         theme: 'light', locale: 'en', workspace: { name: 'Published embedding', mainFile: 'main.typ', files: { 'main.typ': 'A host-owned document.' } },
-        async onSave(workspace: { files: Record<string, string> }) { sessionStorage.setItem('host-source', workspace.files['main.typ']) } })
+        async onSave(workspace: { files: Record<string, string> }) { sessionStorage.setItem('host-source', workspace.files['main.typ']) },
+        onOpenAgent() { sessionStorage.setItem('host-agent-opened', 'yes') } })
       Object.assign(window, { editor }); await editor.setMode('split')
     }, appUrl)
     const editor = page.frameLocator('#editor iframe')
     await expect(editor.locator('.typst-doc')).toBeVisible({ timeout: 120_000 })
+    await editor.getByRole('button', { name: 'Agent', exact: true }).click()
+    await expect.poll(() => page.evaluate(() => sessionStorage.getItem('host-agent-opened'))).toBe('yes')
+    await expect(editor.locator('.workspaceAgentDock')).toHaveCount(0)
     await editor.getByTestId('monaco-source-editor').click({ position: { x: 180, y: 12 } })
     await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End')
     await page.keyboard.insertText('\n\nSaved to the embedding host. 中文。')

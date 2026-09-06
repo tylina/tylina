@@ -4,17 +4,24 @@ const editors: TylinaEditor[] = []
 export const saves: EmbeddedWorkspace[][] = [[], []]
 export const changes = [0, 0]
 export const errors: string[] = []
+export let agentOpens = 0
+let failAgentOpen = false
+export function rejectAgentOpen(value: boolean) { failAgentOpen = value }
 let failSave = false
 const revisions = ['opened-0', 'opened-1']
 let versioned = false
 export function rejectSaves(value: boolean) { failSave = value }
 
-export async function mountEditors(useVersions = false) {
+export async function mountEditors(useVersions = false, hostAgent = false) {
   versioned = useVersions
   for (const [index, id] of ['first', 'second'].entries()) {
     editors.push(await createTylinaEditor(document.getElementById(id)!, {
       editorUrl: new URL('/embed.html', location.href), locale: 'en', theme: index === 0 ? 'light' : 'dark',
       tools: index === 0,
+      onOpenAgent: hostAgent && index === 0 ? async () => {
+        if (failAgentOpen) throw new Error('The host conversation is unavailable')
+        agentOpens++
+      } : undefined,
       workspaceRevision: versioned ? revisions[index] : undefined,
       workspace: { name: `Notebook ${index + 1}`, mainFile: '中文 #? %25.typ',
         files: { '中文 #? %25.typ': index === 0 ? 'First workspace.' : 'Second workspace.' },

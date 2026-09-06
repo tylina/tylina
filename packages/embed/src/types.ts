@@ -26,6 +26,8 @@ export interface EmbeddingOptions {
   /** Fresh source/resource snapshots are available through getWorkspace(). */
   onChange?(): void
   onError?(error: Error): void
+  /** The host owns the Agent UI. Opening it does not send a prompt or start inference. */
+  onOpenAgent?(): void | Promise<void>
   createRuntime?(): EmbeddedRuntime
   /** Explicitly grant this host access to the current document tools and canonical edits. */
   tools?: boolean
@@ -53,4 +55,5 @@ export interface TylinaEditor {
 
 export type EmbeddingInitialization = Pick<EmbeddingOptions, 'workspace' | 'workspaceRevision' | 'toolbar' | 'theme' | 'locale' | 'tools'> & {
   runtime: 'wasm' | 'remote'
+  agent?: 'host'
 }

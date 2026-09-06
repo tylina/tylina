@@ -2,7 +2,7 @@ import { useEffect, useRef, type MutableRefObject } from 'react'
 import type { WorkspaceState } from '@tylina/document-intelligence'
 
 import type { ExportApi, ExportDestination, WriteExportResultRequest } from '@tylina/editor-host/export'
-import type { WorkspaceAgentApi } from '@tylina/editor-host/workspace-agent'
+import type { DocumentToolControlApi } from '@tylina/editor-host/tylina-mcp-control'
 import {
   createWorkspacePathChild,
   createWorkspacePathKey,
@@ -31,7 +31,7 @@ interface TylinaMcpRendererHandlerOptions {
   languageServiceSession: SourceEditorLanguageServiceSession | null
 }
 
-export function useWorkspaceAgentMcpControl({
+export function useDocumentToolControl({
   api,
   activeWorkspace,
   editorStateRef,
@@ -39,7 +39,7 @@ export function useWorkspaceAgentMcpControl({
   exportApi,
   languageServiceSession
 }: Omit<TylinaMcpRendererHandlerOptions, 'activeWorkspaceRef'> & {
-  api: WorkspaceAgentApi | undefined
+  api: DocumentToolControlApi | undefined
   activeWorkspace: TylinaMcpActiveWorkspace
 }): void {
   const activeWorkspaceRef = useRef(activeWorkspace)
@@ -61,7 +61,7 @@ export function useWorkspaceAgentMcpControl({
 
   useEffect(() => {
     if (!api) return
-    return api.onMcpControlRequest((request) => handlerRef.current(request))
+    return api.onRequest((request) => handlerRef.current(request))
   }, [api])
 }
 

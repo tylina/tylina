@@ -36,7 +36,7 @@ export async function prepareHarnessProject(options: { sessionId: string; projec
 }
 
 export async function openHarnessDocument(container: HTMLElement, options: {
-  sessionId: string; project: string; prepared: PreparedProject; onError(error: Error): void
+  sessionId: string; project: string; prepared: PreparedProject; onError(error: Error): void; onOpenAgent(): void | Promise<void>
 }): Promise<HarnessDocument> {
   const lifetime = new AbortController()
   const { url, initial, preferenceKey } = options.prepared
@@ -46,7 +46,7 @@ export async function openHarnessDocument(container: HTMLElement, options: {
   let closed = false
   const editor = await createTylinaEditor(container, {
     editorUrl: new URL('/tylina/embed.html', location.href), workspace: decodeWorkspace(initial.workspace),
-    workspaceRevision: revision, tools: true, onError: options.onError,
+    workspaceRevision: revision, tools: true, onError: options.onError, onOpenAgent: options.onOpenAgent,
     createRuntime: initial.mode === 'native' ? () => createWebSocketRuntime(socketUrl('/tylina/runtime'), options.onError) : undefined,
     async onSave(workspace, context) {
       const response = await projectRequest(url, { method: 'POST', headers: { 'Content-Type': 'application/json' },

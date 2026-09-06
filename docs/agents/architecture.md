@@ -213,6 +213,11 @@ Browser 拉取先要求暂存区和工作区相对 HEAD 没有改动，忽略文
 工具读取当前 canonical workspace，包括未保存的文本；文件修改复用 SHA-256 检查、
 外部变更协调与 History。取消等待真实操作收口；切换或关闭工作区会取消该实例的工具调用。
 宿主未启用时拒绝工具调用，不能由普通 URL 参数扩大权限。
+文档工具的 renderer control 独立于 Agent 会话 API；
+宿主接管聊天界面不能中断 main file transaction 或真实导出。
+SDK 的可选 `onOpenAgent` 由宿主显式接管 Agent 图标、菜单和快捷键，
+通过实例专属 port 打开宿主会话，编辑器不再创建内部聊天面板。
+该动作不发送 prompt、选区或推理请求；打开失败保留文档并呈现可恢复错误。
 销毁必须清理 iframe、Worker、监听器和 pending RPC，并取消宿主回调的 signal。
 
 显式保存与关闭前检查是不同生命周期入口：显式保存允许重试失败的持久化操作，
@@ -259,6 +264,8 @@ Node 仅接受 Agent 文件系统 provider 明确映射到宿主的目录，不�
 读取包括未保存编辑，工具修改进入 canonical source 与 Undo；图片经过 Harness AttachmentStore。
 脚本运行环境使用 Harness 项目和完整 Skill 目录，优先系统 uv，缺失时按需准备受管理的 uv。
 共享创作说明进入 Agent 待处理上下文，打开文档本身不启动模型推理。
+嵌入编辑器的 Agent 入口返回其绑定的 Harness 会话；隐藏文档保留编辑状态和工具连接。
+独立浏览器草稿仍使用 Tylina 自己的浏览器 Agent。
 是否需要补充说明以 Session 当前模型可见的 message surface 为准，
 不能把压缩后只留在原始日志中的说明视为仍然有效；同一次模型请求不得重复加入。
 断开时拒绝结果不明的调用，不自动重放；隐藏文档保留工具，卸载等待注册与会话销毁。

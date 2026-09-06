@@ -210,6 +210,11 @@ remain server-owned, and the editor uses portable workspace identities.
   Reuse the editor embedding and runtime protocols; verify loading, editing, saves, AI
   integration, session isolation, and disposal in the actual harness. Both bundles must include
   the Electron document Skills and MCP capabilities through the shared tool implementation.
+- [x] Separate document tool control from Agent conversation ownership. Embedded hosts can
+  route the icon, menus and shortcut to their own conversation without creating a second Agent
+  panel. Verify callback errors, workspace switching, independent instances and real WASM
+  main-file changes and PDF exports. Harness routes the entry point to its bound session and
+  retains document tools while hidden; standalone browser drafts retain their own Agent.
 - [x] Bind both installed bundles to actual Harness projects and their ordinary Agent sessions.
   Verify explicit main selection, host project names, versioned disk saves, external changes with
   exact Undo/Redo, scoped document/file tools and real image attachments while the editor is hidden.

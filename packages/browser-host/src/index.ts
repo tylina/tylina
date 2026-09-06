@@ -41,6 +41,7 @@ export interface BrowserHostOptions {
   }
   workspaceSurface?: BrowserWorkspaceSurface
   workspaceNavigation?: false
+  agentNavigation?: EditorHost['agentNavigation']
   onError?(error: Error, context?: 'workspace-persistence'): void
 }
 
@@ -84,7 +85,9 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
   history.api.storage = options.database ? 'session' : 'browser'
   const persistence = createBrowserWorkspacePersistence(store, surface, (files) => validateFontFiles(sourceCommands, files))
   const host: EditorHost = {
-    workspaceAgent: agent.api,
+    workspaceAgent: options.agentNavigation ? undefined : agent.api,
+    agentNavigation: options.agentNavigation,
+    documentToolControl: agent.documentToolControl,
     workspaceNavigation: options.workspaceNavigation,
     workspaceLinks: links?.api,
     workspaceGit: git?.api,
@@ -103,6 +106,7 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
   }
   return {
     host, menus, links, git, skills, tools, settings, editor, templates, history, presenter, exports, lifecycle, agent, help,
+    showAgent: options.agentNavigation?.open ?? agent.show,
     notifyExternalWorkspaceChange: (event: Parameters<BrowserWorkspaceStore['notifyExternalChange']>[0]) => store.notifyExternalChange(event),
     async agentWorkspace(rootPath: string) {
       const { createAgentWorkspace } = await import('./agent/workspace')

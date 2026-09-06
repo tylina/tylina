@@ -4,6 +4,8 @@ import type { WorkspaceGitApi } from './workspace-git'
 
 /** Hosts supply only capabilities they actually implement. */
 export type EditorHost = Partial<TylinaApi> & {
+  /** Optional host conversation entry point, separate from the embedded Agent runtime. */
+  agentNavigation?: { open(): void }
   workspaceLinks?: WorkspaceLinksApi
   workspaceGit?: WorkspaceGitApi
   /** Renderer-owned document controls can be placed in the host's toolbar. */

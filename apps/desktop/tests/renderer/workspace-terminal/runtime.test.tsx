@@ -459,7 +459,6 @@ function createAgentApiFixture(): {
         serverName: 'Configured MCP',
         toolCount: 2
       })),
-      onMcpControlRequest: vi.fn(() => () => undefined),
       create: vi.fn(async ({ workspaceRootPath, agentId }) => {
         nextId += 1
         return {

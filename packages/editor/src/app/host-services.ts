@@ -17,6 +17,7 @@ export function createAppHostServices(api: EditorHost | undefined) {
     editorTools: api?.editorTools,
     workspaceTerminal: api?.workspaceTerminal,
     workspaceAgent: api?.workspaceAgent,
+    documentToolControl: api?.documentToolControl,
     applicationMenu: api?.applicationMenu,
     applicationLifecycle: api?.applicationLifecycle,
     presenterApi: api?.presenter,

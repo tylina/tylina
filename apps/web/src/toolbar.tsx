@@ -59,7 +59,7 @@ function Toolbar({ browser, onError, restoreEditor, documentControls }: Props & 
   ]
   const editing = createEditorMenus(browser, onError)
   const toolGroups = [
-    [action('Agent', browser.agent.show, undefined, `⇧${mod}A`)],
+    [action('Agent', browser.showAgent, undefined, `⇧${mod}A`)],
     [action(t('fonts'), () => tools.commands.fonts.emit(), <IconTypography {...icon} />),
       action(t('statistics'), () => tools.commands.statistics.emit(), <IconChartBar {...icon} />)],
     [{ ...action(t('settings'), () => { void host.editorSettings?.showSettings() }, <IconSettings {...icon} />, `${mod},`), disabled: false }]

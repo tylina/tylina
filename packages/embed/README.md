@@ -84,6 +84,16 @@ normal editor history. After edits, call `tylina_validate_document` and inspect
 its result before claiming success. Cancellation waits for the operation to
 settle; the iframe cancels outstanding calls when its workspace closes.
 
+If your platform already has a conversation UI, provide `onOpenAgent()` to own
+the Agent entry point. The document icon, Display/Tools menus and Agent shortcut
+call this callback through the instance's private connection. The editor then
+keeps its own conversation UI inactive; `tools: true` independently retains the
+full document tool connection, including main-file changes and exports.
+The callback only opens the host conversation: it does not send a prompt,
+upload a selection or start inference. Rejecting it reports a recoverable error
+while retaining the editor. Without this callback, the embedding uses Tylina's
+built-in browser Agent and its user-configured model connections.
+
 `dispose()` releases the iframe, listeners, requests, and runtime, and aborts the
 host callback signal. Call `save()` first when the owning view needs a successful
 save before closing. Unexpected frame navigation closes the connection as well.

@@ -184,7 +184,9 @@ export function AppTitlebar({
 }: AppTitlebarProps): JSX.Element {
   const { t } = useI18n()
   const previewZoom = useDocumentPreviewZoomChrome()
-  const toolbar = useEditorHost()?.chrome?.documentControls
+  const host = useEditorHost()
+  const toolbar = host?.chrome?.documentControls
+  const openAgent = host?.agentNavigation?.open ?? onShowAgent
   const controls = [
     ...(previewZoom.isZoomed ? [
       <button
@@ -218,13 +220,13 @@ export function AppTitlebar({
     >
       <IconPresentation size={17} stroke={1.8} aria-hidden="true" />
     </button>,
-    ...(onShowAgent ? [
+    ...(openAgent ? [
       <button
         className="agentButton"
         type="button"
         title={t('menu.agent')}
         aria-label={t('menu.agent')}
-        onClick={onShowAgent}
+        onClick={openAgent}
         key="agent"
       >
         <IconSparkles size={16} stroke={1.8} aria-hidden="true" />

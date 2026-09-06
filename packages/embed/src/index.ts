@@ -41,6 +41,7 @@ export async function createTylinaEditor(container: HTMLElement, options: Embedd
               const { hostRevision, ...workspace } = params as EmbeddedWorkspace & { hostRevision?: string }
               return options.onSave(workspace, { signal: abort.signal, revision: hostRevision })
             }
+            if (method === 'openAgent' && options.onOpenAgent) return options.onOpenAgent()
             if (method === 'runtime' && runtime) return runtime.request(params as RuntimeRequest)
             throw new Error(`Unsupported embedding request: ${method}`)
           },
@@ -59,7 +60,7 @@ export async function createTylinaEditor(container: HTMLElement, options: Embedd
       container.append(frame)
     })
     await peer!.request('initialize', { workspace: options.workspace, workspaceRevision: options.workspaceRevision, runtime: runtime ? 'remote' : 'wasm',
-      toolbar: options.toolbar, theme: options.theme, locale: options.locale, tools: options.tools } satisfies EmbeddingInitialization)
+      agent: options.onOpenAgent ? 'host' : undefined, toolbar: options.toolbar, theme: options.theme, locale: options.locale, tools: options.tools } satisfies EmbeddingInitialization)
     frame.addEventListener('load', () => { if (!disposed) peer?.close(new Error('The Tylina editor page navigated away')) }, { once: true })
     return {
       element: frame,
