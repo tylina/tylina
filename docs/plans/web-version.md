@@ -169,13 +169,29 @@ remain server-owned, and the editor uses portable workspace identities.
 - [x] Implement bounded browser model discovery, SSE transport and the tool loop, preserving
   reasoning across turns, cancellation and completed tool results after request/storage failures.
   Verify real cross-origin HTTP and SSE against deterministic model fixtures driving real WASM
-  validation and PNG rendering. Live model inference remains part of the unchecked AI milestone.
+  validation and PNG rendering. Keep live provider acceptance separate from deterministic regression tests.
 - [x] Connect browser model settings and persistent conversations to the shared Agent UI.
   Verify canonical file reads/writes, real WASM validation/rendering, workspace PDF exports,
   exact Undo, explicit retry, cancellation during continued input, credential replacement,
   interrupted response recovery without replay, and narrow/dark keyboard focus.
   Real cross-origin HTTP fixtures verify the product flow; they do not prove live model inference.
   Complete usage and Harness binding before accepting full Agent parity.
+- [x] Verify the published static site against a real DeepSeek API connection. Model discovery,
+  streaming tool calls, canonical writes, WASM validation, PDF bytes, separate resource/source
+  Undo and Redo, reload, conversation restoration and a second live turn pass with
+  `deepseek-v4-flash`. The model runs at DeepSeek; the Agent and document tools run in the webpage.
+  `apps/desktop/tests/integrations/web-live-agent.mjs` is an explicitly enabled paid acceptance check:
+  supply `TYLINA_LIVE_API_KEY` in the process environment; optionally set `TYLINA_LIVE_URL` and
+  `TYLINA_LIVE_MODEL`. It uses disposable browser storage and does not record traces, keys or request bodies.
+  This acceptance covers text-model behavior; image-model visual review remains separate.
+  Runtime choice: [AI SDK's direct Agent transport](https://ai-sdk.dev/docs/reference/ai-sdk-ui/direct-chat-transport)
+  and [DeepSeek provider](https://ai-sdk.dev/providers/ai-sdk-providers/deepseek) are existing library options.
+  Keep Tylina's current bounded browser loop and shared tools while it owns the already-verified
+  checkpoint, interrupted-call recovery and final-compilation contracts. A library replacement must
+  preserve those contracts and the shared UI; it must not introduce a required application server.
+  [WebLLM](https://webllm.mlc.ai/docs/) instead runs model inference through browser hardware acceleration.
+  Its model downloads and device requirements make it a separate optional direction, rather than
+  a prerequisite for the default API-connected editor.
 - [x] Connect Agent template discovery, exact-version inspection and complete materialization
   to the same browser Gallery catalog and resolver. Share paths, UTF-8 evidence and conflict
   placement with Electron. Verify real bundled Slides and Universe archives, multi-turn use,
