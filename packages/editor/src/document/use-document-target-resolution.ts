@@ -194,9 +194,14 @@ export function useDocumentTargetResolution({
   function resolveDocumentTargetMove(
     direction: DocumentArrowDirection,
     granularity: DocumentMoveGranularity = 'character',
-    afterSettled?: () => void
+    afterSettled?: () => void,
+    onSourceLens?: () => unknown
   ): void {
     enqueueDocumentCommand((onSettled) => {
+      if (hasSourceSurface() && onSourceLens) {
+        try { onSourceLens() } finally { afterSettled?.(); onSettled() }
+        return
+      }
       resolveDocumentTargetMoveNow(
         editorStateRef.current,
         direction,
@@ -206,7 +211,7 @@ export function useDocumentTargetResolution({
           onSettled()
         }
       )
-    }, () => afterSettled?.())
+    }, () => afterSettled?.(), { sourceLens: Boolean(onSourceLens) })
   }
 
   function resolveDocumentTargetMoveNow(
@@ -549,11 +554,16 @@ export function useDocumentTargetResolution({
 
   function resolveDocumentSelectionMove(
     direction: DocumentArrowDirection,
-    granularity: DocumentMoveGranularity = 'character'
+    granularity: DocumentMoveGranularity = 'character',
+    onSourceLens?: () => unknown
   ): void {
     enqueueDocumentCommand((onSettled) => {
+      if (hasSourceSurface() && onSourceLens) {
+        try { onSourceLens() } finally { onSettled() }
+        return
+      }
       resolveDocumentSelectionMoveNow(direction, granularity, onSettled)
-    })
+    }, undefined, { sourceLens: Boolean(onSourceLens) })
   }
 
   function resolveDocumentSelectionMoveNow(

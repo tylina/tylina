@@ -442,11 +442,6 @@ export function PreviewPane({
         onActivateDocumentSurface?.()
         onContextMenu?.()
       }}
-      onCompositionStart={(event) => {
-        hideContextChrome()
-        onCompositionStart?.(event)
-      }}
-      onCompositionEnd={onCompositionEnd}
       onPointerLeave={() => {
         if (!isBlockMenuExpanded && !isLinkEditorExpanded) hideContextChrome()
       }}

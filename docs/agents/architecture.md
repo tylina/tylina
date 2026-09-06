@@ -982,7 +982,15 @@ Document navigation、selection、deletion 与依赖它们的 Enter/结构动作
 command 同步抛错时队列仍继续，下一项通过异步 scheduler 交棒，不能在当前 command stack 中重入。
 平台事件内先捕获普通字符、clipboard payload 与完整 IME session；
 前序 target 失败只取消依赖其结果的结构 intent，不能连带丢弃已捕获的普通输入。
-前序 intent 建立 trigger Lens 时，带文本 payload 的后续 intent 转交 Lens draft。
+前序 intent 建立 Lens 时，后续文字、删除、导航与本地历史按同一个 FIFO 转交对应 session。
+Selection activation 等待真实 geometry 或 Monaco 挂载期间保持原生输入接收，
+已接受事件由 session handoff 持有；新按键不能越过仍在 Document FIFO 中的较早文字。
+Monaco 接管后用其原生编辑与快捷键处理这些事件，不用 prop `setValue` 重建草稿或历史。
+初始选区只在该 session 的 model 首次接管时设置，队列状态变化不能重新选中全部草稿。
+桥接输入框中已有 IME session 时，确认或取消前不能把原生焦点移到新 Monaco。
+Lens 和 Preamble 内部的组合输入只由其 Monaco 处理，不能冒泡成第二次 Document 组合或确认。
+Provider 将 leading selection 分流到 Preamble 时保持同一输入交接；
+取消、关闭和 session 替换使旧队列失效，迟到事件不能进入另一个草稿。
 Trigger Lens 等待 exact anchor 时持有独立的 transient value、selection 和 undo/redo，
 并继续接收 navigation、Unicode deletion、Enter 与 native clipboard event。
 显式 rich/Markdown paste 使用 trigger-session action queue；

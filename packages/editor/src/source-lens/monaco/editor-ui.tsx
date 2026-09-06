@@ -1,5 +1,7 @@
 import { useEditorHost } from '../../app/editor-host'
-import { useEffect, useRef } from 'react'
+import { useContext, useEffect, useRef } from 'react'
+import { SourceLensInputHandoffContext } from '../input-handoff-context'
+import { acceptSourceHandoffInput } from './input-handoff'
 import type { CSSProperties, JSX } from 'react'
 
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
@@ -83,9 +85,13 @@ export function SourceLensMonacoEditor({
   onRequestFinish
 }: SourceLensMonacoEditorProps): JSX.Element {
   const host = useEditorHost()
+  const handoffContext = useContext(SourceLensInputHandoffContext)
+  const handoff = handoffContext?.handoff
+  const inputPending = Boolean(handoffContext?.commandsPending || handoffContext?.compositionActive)
   const containerRef = useRef<HTMLDivElement>(null)
   const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null)
   const modelRef = useRef<monaco.editor.ITextModel | null>(null)
+  const initiallySelectedModelRef = useRef<monaco.editor.ITextModel | null>(null)
   const applyingExternalChangeRef = useRef(false)
   const autoTriggerSuggestTimeoutRef = useRef<number | null>(null)
   const boundaryArrowFrameRef = useRef<number | null>(null)
@@ -485,23 +491,20 @@ export function SourceLensMonacoEditor({
   useEffect(() => {
     const editor = editorRef.current
     const model = modelRef.current
-    if (!editor || !model || !shouldFocus) {
+    if (!editor || !model || !shouldFocus || inputPending) {
       return
     }
 
     editor.focus()
-    if (initialSelection) {
-      editor.setSelection(createMonacoSelectionFromSourceLensSelection(model, initialSelection))
-    } else {
-      editor.setSelection(
-        createMonacoSelectionFromSourceLensSelection(model, {
-          start: 0,
-          end: model.getValueLength()
-        })
-      )
+    if (initiallySelectedModelRef.current !== model) {
+      initiallySelectedModelRef.current = model
+      editor.setSelection(createMonacoSelectionFromSourceLensSelection(model,
+        initialSelection ?? { start: 0, end: model.getValueLength() }))
     }
 
-  }, [initialSelection?.end, initialSelection?.start, shouldFocus])
+    if (languageContext) return handoff?.attach(languageContext.sessionId,
+      (input) => acceptSourceHandoffInput(editor, input))
+  }, [initialSelection?.end, initialSelection?.start, shouldFocus, inputPending, handoff, languageContext?.sessionId])
 
   useEffect(() => {
     const editor = editorRef.current

@@ -143,31 +143,6 @@ export function shouldPublishSourceLensLocalValue({
   return !applyingExternalChange && modelValue !== lastPublishedValue
 }
 
-export function insertQueuedSourceLensDraftText(
-  draft: SourceLensDraft,
-  text: string
-): SourceLensDraft {
-  if (!text) return draft
-  const selection = normalizeSourceLensTextSelection(
-    draft.initialSelection ?? { start: 0, end: 0 },
-    draft.value.length
-  )
-  const offset = selection.start + text.length
-  return {
-    ...draft,
-    initialHistoryValue: draft.initialHistoryValue ?? draft.value,
-    initialHistorySelection: draft.initialHistorySelection ?? selection,
-    value:
-      draft.value.slice(0, selection.start) +
-      text +
-      draft.value.slice(selection.end),
-    initialSelection: { start: offset, end: offset },
-    languageVersion: (draft.languageVersion ?? 1) + 1,
-    sourceEditPlan: undefined,
-    planningFailure: undefined
-  }
-}
-
 export function canCommitSourceLensDraftValue({
   draft,
   hasSuccessfulPreviewDraft

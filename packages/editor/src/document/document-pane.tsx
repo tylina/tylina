@@ -105,6 +105,7 @@ export interface DocumentPaneProps {
   canCopyDocument: boolean
   canCutDocument: boolean
   canEditDocument: boolean
+  canCaptureDocumentInput?: boolean
   onIncrementalSvgRenderResult: (
     request: EditorCompileQueueRequest,
     result: IncrementalSvgRenderStateResult
@@ -213,6 +214,7 @@ export function DocumentPane({
   canCopyDocument,
   canCutDocument,
   canEditDocument,
+  canCaptureDocumentInput = canEditDocument,
   onIncrementalSvgRenderResult,
   onIncrementalSvgRenderError,
   onIncrementalSvgRendererReset,
@@ -385,11 +387,11 @@ export function DocumentPane({
       onKeyDown={canHandleDocumentKeys ? onKeyDown : undefined}
       onCopy={canCopyDocument ? onCopy : undefined}
       onCut={canCutDocument ? onCut : undefined}
-      onPaste={canEditDocument ? onPaste : undefined}
-      onCompositionStart={canEditDocument ? onCompositionStart : undefined}
-      onCompositionUpdate={canEditDocument ? onCompositionUpdate : undefined}
-      onCompositionEnd={canEditDocument ? onCompositionEnd : undefined}
-      onInput={canEditDocument ? onInput : undefined}
+      onPaste={canCaptureDocumentInput ? onPaste : undefined}
+      onCompositionStart={canCaptureDocumentInput ? onCompositionStart : undefined}
+      onCompositionUpdate={canCaptureDocumentInput ? onCompositionUpdate : undefined}
+      onCompositionEnd={canCaptureDocumentInput ? onCompositionEnd : undefined}
+      onInput={canCaptureDocumentInput ? onInput : undefined}
       onContextMenu={onContextMenu}
       onActivateDocumentSurface={onActivateDocumentSurface}
       onOpenSourceLens={onOpenSourceLens}

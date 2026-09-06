@@ -20,6 +20,7 @@ import {
   type KeyboardShortcutPlatform
 } from './keyboard-shortcuts'
 import { isPendingAnchoredSourceLensTriggerKey } from '../source-lens/app-bridge'
+import { isNativeSourceHandoffKey } from '../source-lens/input-handoff'
 
 export interface DocumentKeyboardControls {
   platform: KeyboardShortcutPlatform
@@ -81,6 +82,18 @@ export function routeDocumentKeyboardEvent(
   if (isSourceLensKeyboardEventTarget(event)) {
     return
   }
+  // Lens activation can occur while earlier bridge input is still in the FIFO.
+  // New keys must join that same queue until it has handed off every accepted edit.
+  if (controls.hasSourceLens && event.key !== 'Escape' &&
+    controls.targetResolution.hasPendingDocumentAction()) {
+    if (isNativeSourceHandoffKey(event, controls.platform)) return
+    event.preventDefault()
+    controls.targetResolution.runAfterPendingDocumentCommands(
+      () => undefined,
+      () => controls.sourceLens.handlePendingKey(event, controls.platform)
+    )
+    return
+  }
   const pendingSourceLensKey = controls.sourceLens.handlePendingKey(
     event,
     controls.platform
@@ -121,23 +134,24 @@ export function routeDocumentKeyboardEvent(
     event.preventDefault()
     return
   }
+  const handoff = () => controls.sourceLens.handlePendingKey(event, controls.platform)
   if (isUndoShortcut(event, controls.platform)) {
     event.preventDefault()
     controls.targetResolution.runAfterPendingDocumentCommands(() => {
       controls.history('undo')
-    })
+    }, handoff)
     return
   }
   if (isRedoShortcut(event, controls.platform)) {
     event.preventDefault()
     controls.targetResolution.runAfterPendingDocumentCommands(() => {
       controls.history('redo')
-    })
+    }, handoff)
     return
   }
   if (isSelectAllShortcut(event, controls.platform)) {
     event.preventDefault()
-    controls.targetResolution.runAfterPendingDocumentCommands(controls.selectAll)
+    controls.targetResolution.runAfterPendingDocumentCommands(controls.selectAll, handoff)
     return
   }
   const hasSourceSelection = controls.selectionKind !== 'none'
@@ -148,7 +162,7 @@ export function routeDocumentKeyboardEvent(
   if (inlineStyle && hasSourceSelection) {
     event.preventDefault()
     controls.targetResolution.runAfterPendingDocumentCommands(() =>
-      controls.targetResolution.toggleDocumentInlineStyle(inlineStyle))
+      controls.targetResolution.toggleDocumentInlineStyle(inlineStyle), handoff)
     return
   }
   if (
@@ -162,7 +176,7 @@ export function routeDocumentKeyboardEvent(
         : '\n\n'
     controls.targetResolution.runAfterPendingDocumentCommands(() => {
       controls.sourceCommands.insertLineBelow(text)
-    })
+    }, handoff)
     return
   }
   if (
@@ -173,20 +187,20 @@ export function routeDocumentKeyboardEvent(
     const command = event.key === '[' ? 'outdentLines' : 'indentLines'
     controls.targetResolution.runAfterPendingDocumentCommands(() => {
       controls.sourceCommands.execute(command)
-    })
+    }, handoff)
     return
   }
   if (isExpandSelectionShortcut(event, controls.platform)) {
     event.preventDefault()
     controls.targetResolution.runAfterPendingDocumentCommands(
-      controls.expandSelection
+      controls.expandSelection, handoff
     )
     return
   }
   if (isShrinkSelectionShortcut(event, controls.platform)) {
     event.preventDefault()
     controls.targetResolution.runAfterPendingDocumentCommands(
-      controls.shrinkSelection
+      controls.shrinkSelection, handoff
     )
     return
   }
@@ -196,13 +210,15 @@ export function routeDocumentKeyboardEvent(
     if (navigation.extendSelection) {
       controls.targetResolution.resolveDocumentSelectionMove(
         navigation.direction,
-        navigation.granularity
+        navigation.granularity,
+        handoff
       )
       return
     }
     controls.targetResolution.resolveDocumentTargetMove(
       navigation.direction,
-      navigation.granularity
+      navigation.granularity,
+      undefined, handoff
     )
     return
   }
@@ -235,7 +251,7 @@ export function routeDocumentKeyboardEvent(
     event.preventDefault()
     controls.targetResolution.resolveDocumentDeletion(
       event.key === 'Backspace' ? 'backspace' : 'delete',
-      'word'
+      'word', handoff
     )
     return
   }
@@ -255,7 +271,7 @@ export function routeDocumentKeyboardEvent(
         shiftKey ? 'outdentList' : 'indentList',
         { kind: 'tab', indent: !shiftKey }
       )
-    })
+    }, handoff)
     return
   }
   if (
@@ -280,12 +296,12 @@ export function routeDocumentKeyboardEvent(
     if (controls.sourceCommands.deleteProgressiveInputBackward()) {
       return
     }
-    controls.targetResolution.resolveDocumentDeletion('backspace')
+    controls.targetResolution.resolveDocumentDeletion('backspace', 'character', handoff)
     return
   }
   if (event.key === 'Delete') {
     event.preventDefault()
-    controls.targetResolution.resolveDocumentDeletion('delete')
+    controls.targetResolution.resolveDocumentDeletion('delete', 'character', handoff)
     return
   }
   if (isDocumentEnterKeyEvent(event)) {
@@ -293,7 +309,7 @@ export function routeDocumentKeyboardEvent(
     const shiftKey = event.shiftKey
     controls.targetResolution.runAfterPendingDocumentCommands(() => {
       routeDocumentEnter(shiftKey, controls)
-    })
+    }, handoff)
     return
   }
   if (event.key === '*' || event.key === '_' || event.key === '`') {

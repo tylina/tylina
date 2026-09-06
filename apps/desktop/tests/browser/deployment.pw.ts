@@ -4,10 +4,16 @@ import { savedMain, downloadMain, webMenuAction } from './helpers'
 import { exerciseDocumentNavigation } from './fixtures/document-navigation'
 import { verifyEmbeddedLineEndings } from './fixtures/embedded-line-endings'
 import { verifyImportedSource } from './fixtures/source-admission'
+import { verifySelectionHandoff } from './fixtures/selection-handoff'
 
 const appUrl = process.env.TYLINA_DEPLOYMENT_URL ?? 'https://tylina.github.io/app/'
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('tylina.locale', 'en'))
+})
+
+test('the deployed app preserves selection Lens input order and local and canonical history', async ({ page }) => {
+  await page.goto(appUrl)
+  await verifySelectionHandoff(page)
 })
 
 test('the deployed app imports mixed line endings without changing bytes and retains editing after reload', async ({ page }) => {

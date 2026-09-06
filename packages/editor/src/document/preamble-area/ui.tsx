@@ -1,5 +1,5 @@
 import { useEditorHost } from '../../app/editor-host'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { CSSProperties, JSX } from 'react'
 
@@ -27,6 +27,8 @@ import {
 import type { SourceLensLanguageContext } from '../../source-lens/language-context'
 import { bindSourceLensMonacoLanguageProviders } from '../../source-lens/monaco/language-provider-registry'
 import { applyLocalizedSourceDiagnosticMarkers } from '../../source-lens/monaco/diagnostics'
+import { SourceLensInputHandoffContext } from '../../source-lens/input-handoff-context'
+import { acceptSourceHandoffInput } from '../../source-lens/monaco/input-handoff'
 import { clearDocumentPreambleAreaDecorations } from './monaco-lifecycle'
 import type { DocumentPreambleInputModel } from './input-model'
 import {
@@ -73,6 +75,11 @@ export function DocumentPreambleArea({
   onExitToDocument(direction: 'right' | 'down'): void
 }): JSX.Element {
   const host = useEditorHost()
+  const handoffContext = useContext(SourceLensInputHandoffContext)
+  const handoff = handoffContext?.handoff
+  const inputPending = Boolean(handoffContext?.compositionActive ||
+    (handoff?.isActive() && handoffContext?.commandsPending))
+  const handoffSession = `preamble:${sessionId}`
   const containerRef = useRef<HTMLDivElement>(null)
   const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null)
   const modelRef = useRef<monaco.editor.ITextModel | null>(null)
@@ -480,7 +487,7 @@ export function DocumentPreambleArea({
   useLayoutEffect(() => {
     const editor = editorRef.current
     const model = modelRef.current
-    if (!editor || !model || !active || focusRequest <= 0) return
+    if (!editor || !model || !active || focusRequest <= 0 || inputPending) return
     editor.focus()
     const viewportEnd = documentPreambleViewportEndOffset(
       model.getValue(),
@@ -490,7 +497,16 @@ export function DocumentPreambleArea({
     const offset = selection?.end ?? viewportEnd
     editor.revealPosition(model.getPositionAt(offset))
     revealPreambleCaretRef.current?.()
-  }, [active, focusRequest, range.end.offset])
+    // A provider-confirmed leading selection can redirect Lens activation here.
+    if (handoff?.isActive()) {
+      handoff.open(handoffSession)
+      return handoff.attach(handoffSession, (input) => acceptSourceHandoffInput(editor, input))
+    }
+  }, [active, focusRequest, range.end.offset, inputPending, handoff, handoffSession])
+
+  useLayoutEffect(() => () => {
+    if (handoff?.isSession(handoffSession)) handoff.cancel()
+  }, [active, handoff, handoffSession])
 
   useEffect(() => {
     const currentModel = modelRef.current

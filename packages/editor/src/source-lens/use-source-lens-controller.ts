@@ -1,3 +1,5 @@
+import { SourceLensInputHandoff } from './input-handoff'
+import { createTriggeredSourceSurfaceRequest } from './triggered-source-surface'
 import {
   useEffect,
   useRef,
@@ -28,10 +30,8 @@ import {
   createSourceLensFinishDisposition,
   createSourceLensDraftEditRange,
   createSourceLensDraftReplacement,
-  createUnplannedSourceLensDraftReplacement,
   hasSourceLensPreviewDraftForValue,
   hasSuccessfulSourceLensPreviewDraftForValue,
-  insertQueuedSourceLensDraftText,
   matchesClosedSourceLensCommitTarget,
   shouldExitClosedSourceLensTarget,
   shouldUseDocumentTargetSourceLensExitMove,
@@ -58,7 +58,6 @@ import { createSourceSelectionForRange } from '../editor/source-pane'
 import { createCollapsedSourceRange } from '../editor/source-text'
 import type { TylinaApi } from '@tylina/editor-host/document-intelligence'
 import type {
-  SourceEditSurfaceRequest,
   SourceEditSurfaceResolver
 } from '../editor/source-edit-surface'
 import {
@@ -89,6 +88,7 @@ export type SourceLensExitTargetResolver = (
 ) => void
 
 export interface SourceLensController {
+  sourceLensInputHandoff: SourceLensInputHandoff
   sourceLensDraft: SourceLensDraft | null
   sourceLensDraftRef: MutableRefObject<SourceLensDraft | null>
   documentSelectionActivationPending: boolean
@@ -152,6 +152,7 @@ export function useSourceLensController({
   documentIntelligence: Pick<TylinaApi['documentIntelligence'], 'prepareSourceEdit'> | undefined
 }): SourceLensController {
   const [sourceLensDraft, setSourceLensDraft] = useState<SourceLensDraft | null>(null)
+  const sourceLensInputHandoff = useRef(new SourceLensInputHandoff()).current
   const sourceLensSessionSequenceRef = useRef(0)
   const sourceLensDraftRef = useRef<SourceLensDraft | null>(null)
   sourceLensDraftRef.current = sourceLensDraft
@@ -230,6 +231,8 @@ export function useSourceLensController({
     updateDocumentSelectionActivationRequest(null)
     if (disposition === 'activate') {
       handleOpenSourceLens()
+    } else {
+      sourceLensInputHandoff.cancel()
     }
   }, [
     documentSelectionActivationRequest,
@@ -264,6 +267,7 @@ export function useSourceLensController({
       sourceLensEditPlanner.discardPending()
       sourceLensDraftRef.current = null
       setSourceLensDraft(null)
+      sourceLensInputHandoff.cancel()
       setSourceLensPendingFinish(false)
     }
   }, [
@@ -452,6 +456,7 @@ export function useSourceLensController({
     closedSourceLensCommitTargetRef.current = null
     sourceLensExitMoveDirectionRef.current = null
     sourceLensEditPlanner.discardPending()
+    sourceLensInputHandoff.open(requireSourceLensSessionId(nextDraft))
     sourceLensDraftRef.current = nextDraft
     setSourceLensDraft(nextDraft)
     setSourceLensPendingFinish(false)
@@ -510,14 +515,7 @@ export function useSourceLensController({
   function insertQueuedSourceLensText(text: string): boolean {
     if (!text) return false
     if (pendingSourceLensInput.insertText(text)) return true
-    const draft = sourceLensDraftRef.current
-    if (!draft || !draft.triggerKind) return false
-    const nextDraft = insertQueuedSourceLensDraftText(draft, text)
-    sourceLensDraftRef.current = nextDraft
-    setSourceLensDraft(nextDraft)
-    setSourceLensPendingFinish(false)
-    sourceLensEditPlanner.request(nextDraft)
-    return true
+    return sourceLensInputHandoff.insertText(text)
   }
 
   function queuePendingSourceLensAction(action: PendingSourceLensAction): boolean {
@@ -573,12 +571,14 @@ export function useSourceLensController({
 
   function requestDocumentSelectionActivation(range: SourceRange | null): void {
     if (!range) {
+      if (!sourceLensDraftRef.current) sourceLensInputHandoff.cancel()
       updateDocumentSelectionActivationRequest(null)
       return
     }
     if (sourceLensDraftRef.current) {
       return
     }
+    sourceLensInputHandoff.begin()
     updateDocumentSelectionActivationRequest({
       range,
       sourceRevision: editorStateRef.current.workspace.sourceRevision
@@ -669,6 +669,7 @@ export function useSourceLensController({
       sourceLensEditPlanner.discardPending()
       sourceLensDraftRef.current = null
       setSourceLensDraft(null)
+      sourceLensInputHandoff.cancel()
       if (!isInlineFunctionArgumentDraft(draft)) requestSourceLensFocusReturn()
       return
     }
@@ -783,6 +784,7 @@ export function useSourceLensController({
     sourceLensEditPlanner.discardPending()
     sourceLensDraftRef.current = null
     setSourceLensDraft(null)
+    sourceLensInputHandoff.cancel()
     setSourceLensPendingFinish(false)
     if (!inlineDraft) requestSourceLensFocusReturn()
   }
@@ -819,6 +821,7 @@ export function useSourceLensController({
     sourceLensEditPlanner.discardPending()
     sourceLensDraftRef.current = null
     setSourceLensDraft(null)
+    sourceLensInputHandoff.cancel()
     setSourceLensPendingFinish(false)
     if (!isInlineFunctionArgumentDraft(draft)) requestSourceLensFocusReturn()
   }
@@ -944,6 +947,7 @@ export function useSourceLensController({
   }
 
   return {
+    sourceLensInputHandoff,
     sourceLensDraft,
     sourceLensDraftRef,
     documentSelectionActivationPending: documentSelectionActivationRequest !== null,
@@ -959,7 +963,8 @@ export function useSourceLensController({
     openPendingAnchoredSourceLensTrigger,
     insertQueuedSourceLensText,
     queuePendingSourceLensAction,
-    handlePendingSourceLensKey: pendingSourceLensInput.handleKey,
+    handlePendingSourceLensKey: (event, platform) =>
+      pendingSourceLensInput.handleKey(event, platform) ?? sourceLensInputHandoff.handleKey(event, platform),
     readPendingSourceLensSelection: pendingSourceLensInput.readSelection,
     cutPendingSourceLensSelection: pendingSourceLensInput.cutSelection,
     openLabelTriggerSourceLens,
@@ -973,28 +978,5 @@ export function useSourceLensController({
     requestSourceLensFinish,
     requestSourceLensHistory,
     handleDocumentFeedbackTarget
-  }
-}
-
-function createTriggeredSourceSurfaceRequest(
-  draft: SourceLensDraft
-): SourceEditSurfaceRequest | null {
-  if (
-    draft.range.start.offset !== draft.range.end.offset ||
-    (draft.triggerKind !== 'code' &&
-      draft.triggerKind !== 'inline-math' &&
-      draft.triggerKind !== 'reference')
-  ) {
-    return null
-  }
-
-  const replacement = createUnplannedSourceLensDraftReplacement(draft)
-  const selection = draft.initialSelection ?? {
-    start: replacement.length,
-    end: replacement.length
-  }
-  return {
-    range: draft.range,
-    initialEdit: { replacement, selection }
   }
 }

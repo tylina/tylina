@@ -29,6 +29,30 @@ afterEach(() => {
 })
 
 describe('Document input bridge retention', () => {
+  test('does not capture composition events owned by a nested source surface', async () => {
+    const { root, container } = mountPreviewPane()
+    const onCompositionStart = vi.fn(), onCompositionEnd = vi.fn()
+    await act(async () => {
+      root.render(createPreviewPane({ hasCaret: true, preserveInputBridgePlacement: false,
+        onCompositionStart, onCompositionEnd }))
+    })
+    const editorInput = document.createElement('textarea')
+    container.querySelector('[data-testid="document-preview"]')!.append(editorInput)
+    await act(async () => {
+      editorInput.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }))
+      editorInput.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: '测试' }))
+    })
+    expect(onCompositionStart).not.toHaveBeenCalled()
+    expect(onCompositionEnd).not.toHaveBeenCalled()
+    const bridge = container.querySelector('[data-testid="document-input-bridge"]')!
+    await act(async () => {
+      bridge.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }))
+      bridge.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: '测试' }))
+    })
+    expect(onCompositionStart).toHaveBeenCalledOnce()
+    expect(onCompositionEnd).toHaveBeenCalledOnce()
+  })
+
   test('reveals rendered Source feedback even while Document input is inactive', async () => {
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(320)
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(200)
@@ -63,7 +87,7 @@ describe('Document input bridge retention', () => {
     })
   })
 
-  test('keeps the input bridge mounted during pending document edits without reusing it after provider miss', async () => {
+  test('keeps native input mounted but clears retained geometry after a provider miss', async () => {
     const { root, container } = mountPreviewPane()
     const onKeyDown = vi.fn<(event: ReactKeyboardEvent<HTMLElement>) => void>()
 
@@ -98,17 +122,20 @@ describe('Document input bridge retention', () => {
         onKeyDown
       }))
     })
-    expect(container.querySelector('[data-testid="document-input-bridge"]')).toBeNull()
+    expect(container.querySelector('[data-testid="document-input-bridge"]')).toBe(inputBridge)
+    expect((inputBridge as HTMLElement).style.left).toBe('0px')
+    expect((inputBridge as HTMLElement).style.top).toBe('0px')
   })
 
-  test('does not invent an input bridge when pending edit has no previous provider-backed caret', async () => {
+  test('keeps native input available without inventing provider-backed caret geometry', async () => {
     const { root, container } = mountPreviewPane()
 
     await act(async () => {
       root.render(createPreviewPane({ hasCaret: false, preserveInputBridgePlacement: true }))
     })
 
-    expect(container.querySelector('[data-testid="document-input-bridge"]')).toBeNull()
+    expect(container.querySelector('[data-testid="document-input-bridge"]')).not.toBeNull()
+    expect(container.querySelector('[data-testid="source-caret"]')).toBeNull()
   })
 
   test('leaves composition immediately when Chromium emits the non-composing commit input', async () => {
@@ -292,7 +319,7 @@ describe('Document input bridge retention', () => {
     })
 
     expect(document.activeElement).toBe(
-      container.querySelector('[data-testid="document-preview"]')
+      container.querySelector('[data-testid="document-input-bridge"]')
     )
   })
 
@@ -336,7 +363,9 @@ function createPreviewPane({
   renderedFeedbackScrollAlignment = 'nearest',
   documentFocusRequest = 0,
   sourceLensDraft = null,
-  onKeyDown = () => undefined
+  onKeyDown = () => undefined,
+  onCompositionStart = vi.fn(),
+  onCompositionEnd = vi.fn()
 }: {
   hasCaret: boolean
   caretX?: number
@@ -349,6 +378,8 @@ function createPreviewPane({
   documentFocusRequest?: number
   sourceLensDraft?: SourceLensDraft | null
   onKeyDown?: (event: ReactKeyboardEvent<HTMLElement>) => void
+  onCompositionStart?: () => void
+  onCompositionEnd?: () => void
 }): ReactElement {
   const svgPages: EditorState['preview']['svgPages'] = [
     {
@@ -392,8 +423,8 @@ function createPreviewPane({
       onCopy={enableInputBridge ? vi.fn() : undefined}
       onCut={enableInputBridge ? vi.fn() : undefined}
       onPaste={enableInputBridge ? vi.fn() : undefined}
-      onCompositionStart={enableInputBridge ? vi.fn() : undefined}
-      onCompositionEnd={enableInputBridge ? vi.fn() : undefined}
+      onCompositionStart={enableInputBridge ? onCompositionStart : undefined}
+      onCompositionEnd={enableInputBridge ? onCompositionEnd : undefined}
       onInput={enableInputBridge ? vi.fn() : undefined}
       onActivateDocumentSurface={vi.fn()}
     />

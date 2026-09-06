@@ -1,8 +1,9 @@
 import type { Page } from '@playwright/test'
 
 /** Delays only real WASM navigation receipts; keeps a bounded trace of input ownership for failures. */
-export async function observeDocumentNavigation(page: Page, delayMs: number) {
-  await page.addInitScript((delayMs) => {
+export async function observeDocumentNavigation(page: Page, delayMs: number,
+  receiptKinds = ['documentTargetForVisualNavigation']) {
+  await page.addInitScript(({ delayMs, receiptKinds }) => {
     const events: unknown[] = []
     const state = { events, delayed: 0 }
     Object.assign(window, { navigationObservation: state })
@@ -18,10 +19,13 @@ export async function observeDocumentNavigation(page: Page, delayMs: number) {
           if (!kind) return
           this.requests.delete(event.data.id)
           record({ type: 'provider-result', at: performance.now(), kind, id: event.data.id })
-          if (kind !== 'documentTargetForVisualNavigation' || delayMs === 0) return
+          if (!receiptKinds.includes(kind) || delayMs === 0) return
           state.delayed++
           event.stopImmediatePropagation()
-          setTimeout(() => this.dispatchEvent(new MessageEvent('message', { data: event.data })), delayMs)
+          setTimeout(() => {
+            record({ type: 'provider-delivery', at: performance.now(), kind, id: event.data.id })
+            this.dispatchEvent(new MessageEvent('message', { data: event.data }))
+          }, delayMs)
         })
       }
       override postMessage(message: any, options?: any) {
@@ -48,7 +52,7 @@ export async function observeDocumentNavigation(page: Page, delayMs: number) {
           preamble: Boolean(document.querySelector('[data-testid="document-preamble-area"]')) })
       }, true)
     }
-  }, delayMs)
+  }, { delayMs, receiptKinds })
   return () => page.evaluate(() => (window as unknown as {
     navigationObservation: { events: unknown[]; delayed: number }
   }).navigationObservation)

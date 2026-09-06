@@ -9,6 +9,27 @@ import {
 } from '../../../../../packages/editor/src/document/keyboard-controller'
 
 describe('document keyboard controller', () => {
+  test('keeps Lens keys behind text that was accepted by the Document FIFO before activation', () => {
+    const controls = createControls()
+    controls.hasSourceLens = true
+    const received: string[] = []
+    const pending: Array<() => unknown> = [() => received.push('Fast')]
+    controls.targetResolution.hasPendingDocumentAction = () => true
+    controls.targetResolution.runAfterPendingDocumentCommands = (_document, lens) => {
+      if (lens) pending.push(lens)
+    }
+    controls.sourceLens.handlePendingKey = (event) => {
+      received.push(event.key)
+      return 'prevent-default'
+    }
+    routeDocumentKeyboardEvent(keyboardEvent('Backspace'), controls)
+    pending.push(() => received.push('er'))
+    routeDocumentKeyboardEvent(keyboardEvent('ArrowLeft'), controls)
+    expect(received).toEqual([])
+    for (const action of pending) action()
+    expect(received).toEqual(['Fast', 'Backspace', 'er', 'ArrowLeft'])
+  })
+
   test('does not swallow a trigger character when no Lens session accepts it', () => {
     const controls = createControls()
     controls.sourceLens.openPendingTrigger = vi.fn(() => false)
@@ -62,17 +83,17 @@ describe('document keyboard controller', () => {
     expect(controls.targetResolution.resolveDocumentSelectionMove).toHaveBeenNthCalledWith(
       1,
       'right',
-      'character'
+      'character', expect.any(Function)
     )
     expect(controls.targetResolution.resolveDocumentSelectionMove).toHaveBeenNthCalledWith(
       2,
       'right',
-      'visualLine'
+      'visualLine', expect.any(Function)
     )
     expect(controls.targetResolution.resolveDocumentSelectionMove).toHaveBeenNthCalledWith(
       3,
       'up',
-      'document'
+      'document', expect.any(Function)
     )
   })
 
@@ -120,22 +141,22 @@ describe('document keyboard controller', () => {
     )
 
     expect(mac.targetResolution.resolveDocumentTargetMove).toHaveBeenNthCalledWith(
-      1, 'left', 'word'
+      1, 'left', 'word', undefined, expect.any(Function)
     )
     expect(mac.targetResolution.resolveDocumentTargetMove).toHaveBeenNthCalledWith(
-      2, 'right', 'visualLine'
+      2, 'right', 'visualLine', undefined, expect.any(Function)
     )
     expect(mac.targetResolution.resolveDocumentTargetMove).toHaveBeenNthCalledWith(
-      3, 'down', 'document'
+      3, 'down', 'document', undefined, expect.any(Function)
     )
     expect(other.targetResolution.resolveDocumentTargetMove).toHaveBeenNthCalledWith(
-      1, 'left', 'word'
+      1, 'left', 'word', undefined, expect.any(Function)
     )
     expect(other.targetResolution.resolveDocumentTargetMove).toHaveBeenNthCalledWith(
-      2, 'left', 'visualLine'
+      2, 'left', 'visualLine', undefined, expect.any(Function)
     )
     expect(other.targetResolution.resolveDocumentTargetMove).toHaveBeenNthCalledWith(
-      3, 'down', 'document'
+      3, 'down', 'document', undefined, expect.any(Function)
     )
   })
 
@@ -297,11 +318,11 @@ describe('document keyboard controller', () => {
     expect(mac.targetResolution.resolveDocumentDeletion).toHaveBeenCalledOnce()
     expect(mac.targetResolution.resolveDocumentDeletion).toHaveBeenCalledWith(
       'backspace',
-      'word'
+      'word', expect.any(Function)
     )
     expect(other.targetResolution.resolveDocumentDeletion).toHaveBeenCalledWith(
       'delete',
-      'word'
+      'word', expect.any(Function)
     )
   })
 

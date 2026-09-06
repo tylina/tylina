@@ -1,3 +1,4 @@
+import { SourceLensInputHandoffContext } from './source-lens/input-handoff-context'
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react'
 import type { InsertImageCommand } from '@tylina/editor-host/editor-commands'
 import {
@@ -272,6 +273,7 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
     sourceLensDraftRef,
     documentSelectionActivationPending,
     documentSelectionActivationRequestRef,
+    sourceLensInputHandoff,
     sourceLensFocusReturnRequest,
     sourceLensHistoryRequest,
     sourceLensPendingFinish,
@@ -401,7 +403,7 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
   toggleDocumentPreambleAreaRef.current = documentPreambleArea.toggle
   documentTargetSourceSurfaceResolverRef.current = documentPreambleArea.openForSourceEdit
   const insertQueuedSourceSurfaceText = (text: string): boolean =>
-    documentPreambleArea.hasSession()
+    documentPreambleArea.hasSession() && !sourceLensInputHandoff.isActive()
       ? documentPreambleArea.insertText(text)
       : insertQueuedSourceLensText(text)
   const imagePasteController = useImagePasteController({
@@ -801,10 +803,10 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
     insertSourceLensText: insertQueuedSourceSurfaceText,
     scheduleDocumentInput: documentTargetResolution.runAfterPendingDocumentCommands,
     pendingAnchoredSourceLensTriggerRef,
-    isDocumentInputBlocked: () => Boolean(documentSelectionActivationRequestRef.current ||
-      (sourceLensDraftRef.current && !sourceLensDraftRef.current.triggerKind))
+    hasSourceLensInput: sourceLensInputHandoff.isActive
   })
   const renderDocumentChromeSurface = (surface: JSX.Element): JSX.Element => (
+    <SourceLensInputHandoffContext.Provider value={{ handoff: sourceLensInputHandoff, commandsPending: documentCommands.pending, compositionActive: documentInputHandlers.compositionActive }}>
     <DocumentChromeSurface
       chromeEnabled={!isWorkspaceTerminalMaximized}
       editorMode={editorState.mode}
@@ -822,6 +824,7 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
     >
       {surface}
     </DocumentChromeSurface>
+    </SourceLensInputHandoffContext.Provider>
   )
   const documentPreambleAreaNode = (
     <ConnectedDocumentPreambleArea
@@ -869,8 +872,9 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
       sourceEditorLanguageServiceSession={sourceEditorLanguageServiceSession}
       sourceEditorDiagnosticMarkers={sourceEditorDiagnosticMarkers}
       incrementalSvgRenderJob={incrementalSvgRenderJob} canUseDocumentIntelligence={canUseDocumentIntelligence}
-      canHandleDocumentKeys={canHandleDocumentKeys} canCopyDocument={canCopyDocument}
+      canHandleDocumentKeys={canHandleDocumentKeys || sourceLensInputHandoff.isActive()} canCopyDocument={canCopyDocument}
       canCutDocument={canCutDocument} canEditDocument={canEditDocument}
+      canCaptureDocumentInput={canEditDocument || sourceLensInputHandoff.isActive() || documentInputHandlers.compositionActive}
       onIncrementalSvgRenderResult={handleIncrementalSvgRenderResult} onIncrementalSvgRenderError={handleIncrementalSvgRenderError}
       onIncrementalSvgRendererReset={handleIncrementalSvgRendererReset}
       onPagePoint={handlePreviewPagePoint} onPageFollowLink={handlePreviewPageFollowLink}

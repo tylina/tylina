@@ -1,4 +1,4 @@
-import { useRef, type MutableRefObject } from 'react'
+import { useRef, useState, type MutableRefObject } from 'react'
 import type {
   CompositionEvent as ReactCompositionEvent,
   FormEvent as ReactFormEvent,
@@ -22,6 +22,7 @@ import {
 import { isNativeProcessKeyEvent } from './keyboard-shortcuts'
 
 export interface DocumentInputHandlers {
+  compositionActive: boolean
   handleDocumentKeyDown(event: ReactKeyboardEvent<HTMLElement>): void
   handleDocumentCompositionStart(): void
   handleDocumentCompositionUpdate(event: ReactCompositionEvent<HTMLElement>): void
@@ -38,7 +39,7 @@ export function useDocumentInputHandlers({
   insertSourceLensText = () => false,
   scheduleDocumentInput = (action) => action(),
   pendingAnchoredSourceLensTriggerRef,
-  isDocumentInputBlocked = () => false
+  hasSourceLensInput = () => false
 }: {
   sourceSelection: SourceSelection | null
   sourceCommands: DocumentSourceCommands
@@ -51,8 +52,9 @@ export function useDocumentInputHandlers({
     onSourceLens?: () => unknown
   ): void
   pendingAnchoredSourceLensTriggerRef: MutableRefObject<PendingAnchoredSourceLensTrigger | null>
-  isDocumentInputBlocked?(): boolean
+  hasSourceLensInput?(): boolean
 }): DocumentInputHandlers {
+  const [compositionActive, setCompositionActive] = useState(false)
   const documentCompositionActiveRef = useRef(false)
   const documentCompositionCommitTextRef = useRef<string | null>(null)
   const documentCompositionJustEndedRef = useRef(false)
@@ -70,10 +72,8 @@ export function useDocumentInputHandlers({
   }
 
   function handleDocumentCompositionStart(): void {
-    if (isDocumentInputBlocked()) {
-      return
-    }
     documentCompositionActiveRef.current = true
+    setCompositionActive(true)
     documentCompositionCommitTextRef.current = null
     documentCompositionJustEndedRef.current = false
     const session: ScheduledDocumentComposition = {
@@ -103,14 +103,9 @@ export function useDocumentInputHandlers({
   }
 
   function handleDocumentCompositionEnd(event: ReactCompositionEvent<HTMLElement>): void {
-    if (isDocumentInputBlocked()) {
-      documentCompositionActiveRef.current = false
-      documentCompositionCommitTextRef.current = null
-      documentCompositionJustEndedRef.current = false
-      return
-    }
     const text = extractDocumentCompositionEndText(event)
     documentCompositionActiveRef.current = false
+    setCompositionActive(false)
     documentCompositionJustEndedRef.current = true
     const session = documentCompositionSessionRef.current
     if (session) {
@@ -138,7 +133,6 @@ export function useDocumentInputHandlers({
     event: ReactCompositionEvent<HTMLElement>
   ): void {
     if (
-      isDocumentInputBlocked() ||
       !documentCompositionActiveRef.current ||
       !event.data
     ) {
@@ -151,10 +145,6 @@ export function useDocumentInputHandlers({
   function handleDocumentInputBridgeInput(
     event: ReactFormEvent<HTMLTextAreaElement>
   ): void {
-    if (isDocumentInputBlocked()) {
-      event.currentTarget.value = ''
-      return
-    }
     const nativeEvent = event.nativeEvent as InputEvent
     const inputType = typeof nativeEvent.inputType === 'string' ? nativeEvent.inputType : ''
     if (shouldUpdateDocumentCompositionPreview({
@@ -188,12 +178,14 @@ export function useDocumentInputHandlers({
     if (
       resolution.action === 'insert-text' &&
       (resolution.text === pendingAnchoredTrigger?.key ||
-        isPendingAnchoredSourceLensTriggerKey(resolution.text))
+        (!hasSourceLensInput() && isPendingAnchoredSourceLensTriggerKey(resolution.text)))
     ) {
       return
     }
 
     if (resolution.action === 'cancel-composition') {
+      documentCompositionActiveRef.current = false
+      setCompositionActive(false)
       const session = documentCompositionSessionRef.current
       if (session) {
         session.ended = true
@@ -213,6 +205,8 @@ export function useDocumentInputHandlers({
     }
 
     if (resolution.action === 'commit-composition') {
+      documentCompositionActiveRef.current = false
+      setCompositionActive(false)
       const session = documentCompositionSessionRef.current
       if (session) {
         session.ended = true
@@ -264,6 +258,7 @@ export function useDocumentInputHandlers({
   }
 
   return {
+    compositionActive,
     handleDocumentKeyDown,
     handleDocumentCompositionStart,
     handleDocumentCompositionUpdate,

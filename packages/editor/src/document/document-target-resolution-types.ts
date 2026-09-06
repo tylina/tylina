@@ -28,15 +28,18 @@ export interface DocumentTargetResolutionController {
   resolveDocumentTargetMove(
     direction: DocumentArrowDirection,
     granularity?: DocumentMoveGranularity,
-    onSettled?: () => void
+    onSettled?: () => void,
+    onSourceLens?: () => unknown
   ): void
   resolveDocumentSelectionMove(
     direction: DocumentArrowDirection,
-    granularity?: DocumentMoveGranularity
+    granularity?: DocumentMoveGranularity,
+    onSourceLens?: () => unknown
   ): void
   resolveDocumentDeletion(
     direction: DocumentDeletionDirection,
-    granularity?: DocumentDeletionGranularity
+    granularity?: DocumentDeletionGranularity,
+    onSourceLens?: () => unknown
   ): void
   toggleDocumentInlineStyle(style: 'strong' | 'emph' | 'raw'): Promise<void>
   resolveLabelAttachTrigger(): Promise<void>

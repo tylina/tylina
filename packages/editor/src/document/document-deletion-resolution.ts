@@ -38,6 +38,7 @@ import {
   measureDocumentInteractionPromise
 } from './document-interaction-performance'
 import { resolveDocumentTargetAnchorBoxes } from './document-target-anchor-resolution'
+import type { DocumentCommandQueue } from './document-command-queue'
 
 type DocumentDeletionResolutionProvider = Pick<
   TylinaApi['documentIntelligence'],
@@ -73,21 +74,27 @@ export function createDocumentDeletionResolver({
   sourceCommands: DocumentSourceCommands
   hasSourceLens(): boolean
   openSourceLensDraft(triggerDraft: SourceLensDraft): void
-  enqueueDocumentCommand(command: (onSettled: () => void) => void): void
+  enqueueDocumentCommand: DocumentCommandQueue['enqueue']
   cancelPendingDocumentCommands(reason?: 'dependency-failed' | 'source-lens'): void
   cancelDocumentCommandForSourceLens(onSettled?: () => void): boolean
   updateEditorStateSynchronously(update: (state: EditorState) => EditorState): void
 }): (
   direction: DocumentDeletionDirection,
-  granularity?: DocumentDeletionGranularity
+  granularity?: DocumentDeletionGranularity,
+  onSourceLens?: () => unknown
 ) => void {
   function resolveDocumentDeletion(
     direction: DocumentDeletionDirection,
-    granularity: DocumentDeletionGranularity = 'character'
+    granularity: DocumentDeletionGranularity = 'character',
+    onSourceLens?: () => unknown
   ): void {
     enqueueDocumentCommand((onSettled) => {
+      if (hasSourceLens() && onSourceLens) {
+        try { onSourceLens() } finally { onSettled() }
+        return
+      }
       resolveDocumentDeletionNow(direction, granularity, onSettled)
-    })
+    }, undefined, { sourceLens: Boolean(onSourceLens) })
   }
 
   function resolveDocumentDeletionNow(

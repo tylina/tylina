@@ -130,8 +130,12 @@ Document Backspace/Delete intent 另行按输入顺序串行校验各自的 exac
 等待 compile/remap 时必须保留同一个平台输入会话；last-known caret placement 只用于承接输入，不能用于 hit test、target classification 或 edit range。
 
 编译失败时保留最近成功 preview。旧 preview 不能对当前失败 source 执行 source mapping。
-Lens 一旦取得输入所有权，尚未落地的 Document navigation、selection 与 deletion command 全部失效；
-异步 provider 结果不能再改动 Lens 背后的 selection，也不能在 Lens 关闭后重新定向到新 caret。
+Lens 一旦取得输入所有权，尚未落地的 Document provider 结果失效；
+它们不能再改动 Lens 背后的 selection，也不能在 Lens 关闭后重新定向到新 caret。
+尚未执行的原生输入意图按原 FIFO 顺序转交该 Lens session，
+包括文字、删除、方向键和本地撤销，不能与已进入 handoff 的较新按键交错。
+Selection activation、挂载和测量期间的输入不能被丢弃，也不能提前改动 canonical source。
+输入法组合在原桥接输入框中完成后再转移焦点；Lens commit 仍是一次 canonical history edit。
 
 ## Document Feedback Invariant
 
