@@ -7,7 +7,7 @@ test('Fonts previews with Typst, imports durable bytes, and inserts an undoable 
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   await page.addInitScript(() => localStorage.setItem('tylina.locale', 'en'))
-  await page.goto('/')
+  await page.goto('./')
   const input = page.getByTestId('document-input-bridge')
   await input.waitFor()
   await input.focus()
@@ -65,7 +65,7 @@ test('Fonts previews with Typst, imports durable bytes, and inserts an undoable 
 
 test('Font import rejects malformed bytes before changing a working workspace', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('tylina.locale', 'en'))
-  await page.goto('/')
+  await page.goto('./')
   await page.getByTestId('document-input-bridge').waitFor()
   await page.getByTestId('document-input-bridge').focus()
   await page.keyboard.insertText('Preserve this document.')
@@ -93,7 +93,7 @@ test('the font catalog stays lazy and a failed sample can retry without editing 
     else await route.continue()
   })
   await page.addInitScript(() => localStorage.setItem('tylina.locale', 'en'))
-  await page.goto('/')
+  await page.goto('./')
   await page.getByTestId('document-input-bridge').waitFor()
   await page.getByTestId('document-input-bridge').focus()
   await page.keyboard.insertText('Lazy fonts preserve this document.')

@@ -9,7 +9,7 @@ for (const theme of ['light', 'dark'] as const) {
       localStorage.setItem('tylina.locale', 'en')
       localStorage.setItem('tylina.colorTheme', theme)
     }, theme)
-    await page.goto('/')
+    await page.goto('./')
     const favicon = await page.locator('link[rel="icon"]').getAttribute('href')
     expect(favicon).toBeTruthy()
     const icon = await page.request.get(new URL(favicon!, page.url()).href)
