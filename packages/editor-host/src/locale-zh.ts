@@ -1,3 +1,5 @@
+import { AGENT_BROWSER_ZH } from './locale-agent-browser'
+import { AGENT_USAGE_ZH } from './locale-agent-usage'
 import { APPLICATION_ZH } from './locale-application'
 import { WORKSPACE_LINKS_ZH } from './locale-workspace-links'
 import type { TranslationKey } from './locale'
@@ -143,14 +145,8 @@ export const zh: Record<TranslationKey, string> = {
   'agent.commandsProvidedBy': '由 {agent} 提供',
   'agent.commandNoResults': '没有匹配的命令',
   'agent.commandArguments': '参数：{hint}',
-  'agent.usageTitle': '会话用量',
-  'agent.contextWindow': '上下文窗口',
-  'agent.contextWindowUnavailable': 'Agent 未报告大小',
-  'agent.tokensUsed': '已用 Token',
-  'agent.tokensRemaining': '剩余 Token',
-  'agent.sessionCost': '会话费用',
-  'agent.usageAccessible': '{used} / {size} Token · 剩余 {remaining}',
-  'agent.usageAccessibleUnknown': '已使用 {used} Token',
+  ...AGENT_USAGE_ZH,
+  ...AGENT_BROWSER_ZH,
   'agent.attachmentPickerTitle': '工作区',
   'agent.attachmentPickerHint': '可连续选择',
   'agent.attachmentSearch': '搜索工作区',

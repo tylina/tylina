@@ -31,6 +31,7 @@ export function WorkspaceAgentSessionSwitcher({
   isStarting,
   isRestoring,
   sessionHistory,
+  savedHistorySourceId = null,
   onSelect,
   onClose,
   onNewConversation,
@@ -43,6 +44,7 @@ export function WorkspaceAgentSessionSwitcher({
   isStarting: boolean
   isRestoring: boolean
   sessionHistory: WorkspaceAgentSessionHistoryState
+  savedHistorySourceId?: string | null
   onSelect(sessionId: string): void
   onClose(sessionId: string): void
   onNewConversation(): void
@@ -64,21 +66,24 @@ export function WorkspaceAgentSessionSwitcher({
   const frameRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
+  const openerRef = useRef<HTMLButtonElement | null>(null)
   const activeSession = sessions.find(
     (session) => session.descriptor.id === activeSessionId
   ) ?? null
+  const historySourceId = savedHistorySourceId ?? (activeSession?.descriptor.capabilities.listSessions ? activeSession.descriptor.id : null)
+  const historyLabel = savedHistorySourceId ? t('agent.savedInWorkspace') : activeSession?.descriptor.agentName ?? ''
   const activeTitle = activeSession
     ? createSessionTitle(activeSession, t)
     : t('agent.title')
   const isCurrentHistory =
-    sessionHistory.sourceSessionId === activeSessionId
+    sessionHistory.sourceSessionId === historySourceId
   const recentSessions = isCurrentHistory
     ? sessionHistory.sessions
       .filter((session) => session.localSessionId === null)
       .slice(0, 3)
     : []
   const isLoadingRecent = Boolean(
-    activeSession?.descriptor.capabilities.listSessions &&
+    historySourceId &&
     (!isCurrentHistory || sessionHistory.status === 'loading') &&
     recentSessions.length === 0
   )
@@ -109,7 +114,7 @@ export function WorkspaceAgentSessionSwitcher({
     if (
       !isOpen ||
       view !== 'sessions' ||
-      !activeSession?.descriptor.capabilities.listSessions ||
+      !historySourceId ||
       (
         isCurrentHistory &&
         (
@@ -118,9 +123,9 @@ export function WorkspaceAgentSessionSwitcher({
         )
       )
     ) return
-    onLoadSessionHistory(activeSession.descriptor.id)
+    onLoadSessionHistory(historySourceId!)
   }, [
-    activeSession,
+    historySourceId,
     isCurrentHistory,
     isOpen,
     onLoadSessionHistory,
@@ -136,8 +141,9 @@ export function WorkspaceAgentSessionSwitcher({
       onKeyDown={(event) => {
         if (event.key !== 'Escape' || !isOpen) return
         event.preventDefault()
+        const opener = openerRef.current ?? triggerRef.current
         closeMenu()
-        triggerRef.current?.focus()
+        opener?.focus()
       }}
     >
       <button
@@ -146,13 +152,15 @@ export function WorkspaceAgentSessionSwitcher({
         className="workspaceAgentIdentity"
         aria-haspopup="menu"
         aria-expanded={isOpen}
-        onClick={() => {
+        onClick={(event) => {
+          openerRef.current = event.currentTarget
           if (isOpen) closeMenu()
           else setIsOpen(true)
         }}
         onKeyDown={(event) => {
           if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
           event.preventDefault()
+          openerRef.current = event.currentTarget
           setIsOpen(true)
           window.requestAnimationFrame(() => {
             focusMenuItem(
@@ -190,6 +198,21 @@ export function WorkspaceAgentSessionSwitcher({
         />
       </button>
 
+      {historySourceId ? <button type="button" className="workspaceAgentHistoryShortcut"
+        aria-label={t('agent.previousConversations')} title={t('agent.previousConversations')}
+        aria-haspopup="dialog" aria-expanded={isOpen && view === 'history'}
+        onClick={(event) => {
+          openerRef.current = event.currentTarget
+          if (isOpen && view === 'history') closeMenu()
+          else {
+            setView('history')
+            setIsOpen(true)
+            onLoadSessionHistory(historySourceId)
+          }
+        }}>
+        <IconHistory size={16} stroke={1.7} aria-hidden="true" />
+      </button> : null}
+
       {isOpen ? (
         <div
           ref={menuRef}
@@ -219,27 +242,27 @@ export function WorkspaceAgentSessionSwitcher({
             focusMenuItem(menuRef.current, nextIndex)
           }}
         >
-          {view === 'history' && activeSession ? (
+          {view === 'history' && historySourceId ? (
             <WorkspaceAgentSessionHistory
               history={sessionHistory}
-              sourceSessionId={activeSession.descriptor.id}
-              agentName={activeSession.descriptor.agentName}
+              sourceSessionId={historySourceId}
+              agentName={historyLabel}
               isRestoring={isRestoring}
               onBack={() => setView('sessions')}
               onRefresh={() => onLoadSessionHistory(
-                activeSession.descriptor.id
+                historySourceId!
               )}
               onLoadMore={(cursor) => onLoadSessionHistory(
-                activeSession.descriptor.id,
+                historySourceId!,
                 cursor
               )}
               onSelectOpen={onSelect}
               onRestore={(agentSessionId) => onRestoreConversation(
-                activeSession.descriptor.id,
+                historySourceId!,
                 agentSessionId
               )}
               onDelete={(agentSessionId) => onDeleteConversation(
-                activeSession.descriptor.id,
+                historySourceId!,
                 agentSessionId
               )}
               onRequestClose={closeMenu}
@@ -332,12 +355,12 @@ export function WorkspaceAgentSessionSwitcher({
                 <IconPlus size={14} stroke={1.8} aria-hidden="true" />
                 {t('agent.newConversation')}
               </button>
-              {activeSession?.descriptor.capabilities.listSessions ? (
+              {historySourceId ? (
                 <>
                   {isLoadingRecent || recentSessions.length > 0 ? (
                     <section className="workspaceAgentRecentSessions">
                       <strong>{t('agent.recentConversationsFor', {
-                        agent: activeSession.descriptor.agentName
+                        agent: historyLabel
                       })}</strong>
                       {isLoadingRecent ? (
                         <div
@@ -362,7 +385,7 @@ export function WorkspaceAgentSessionSwitcher({
                             onClick={() => {
                               setRestoringRecentId(session.agentSessionId)
                               void onRestoreConversation(
-                                activeSession.descriptor.id,
+                                historySourceId!,
                                 session.agentSessionId
                               ).then((restored) => {
                                 if (restored) closeMenu()
@@ -399,7 +422,7 @@ export function WorkspaceAgentSessionSwitcher({
                     disabled={isRestoring}
                     onClick={() => {
                       setView('history')
-                      onLoadSessionHistory(activeSession.descriptor.id)
+                      onLoadSessionHistory(historySourceId!)
                     }}
                   >
                     <IconHistory size={14} stroke={1.75} aria-hidden="true" />

@@ -75,11 +75,21 @@ export interface WorkspaceAgentCommand {
   inputHint: string | null
 }
 
-export interface WorkspaceAgentUsage {
+export interface WorkspaceAgentContextUsage {
+  kind?: 'context'
   used: number
   size: number
   cost: { amount: number; currency: string } | null
 }
+
+export interface WorkspaceAgentTokenUsage { input: number; output: number; total: number }
+export interface WorkspaceAgentRequestUsage {
+  kind: 'requests'
+  last: WorkspaceAgentTokenUsage & { model: string }
+  session: WorkspaceAgentTokenUsage & { attempts: number; reported: number; complete: boolean }
+  cost: null
+}
+export type WorkspaceAgentUsage = WorkspaceAgentContextUsage | WorkspaceAgentRequestUsage
 
 export interface WorkspaceAgentSessionDescriptor {
   id: string
@@ -474,6 +484,7 @@ export interface WorkspaceAgentApi {
   /** Absent on native hosts that support both process configuration surfaces. */
   configuration?: { agentProcesses: boolean; mcpProcesses: boolean }
   modelConnections?: import('./agent-models').AgentModelConnectionsApi
+  savedSessions?: import('./agent-saved-sessions').WorkspaceAgentSavedSessionsApi
   listAgents(): Promise<WorkspaceAgentCatalog>
   listConfiguredAgents(): Promise<WorkspaceAgentConfiguredAgent[]>
   saveConfiguredAgent(

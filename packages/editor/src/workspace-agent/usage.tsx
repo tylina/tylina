@@ -7,10 +7,8 @@ import {
   type JSX
 } from 'react'
 
-import type {
-  AppLocale,
-  TranslationKey
-} from '@tylina/editor-host/locale'
+import IconHash from '@tabler/icons-react/dist/esm/icons/IconHash.mjs'
+import { createUsagePresentation } from './usage-presentation'
 import type {
   WorkspaceAgentUsage
 } from '@tylina/editor-host/workspace-agent'
@@ -83,17 +81,17 @@ export function WorkspaceAgentUsageIndicator({
           setIsOpen(nextOpen)
         }}
       >
-        <UsageRing percentage={presentation.percentage} />
+        {usage.kind === 'requests' ? <IconHash size={16} stroke={1.7} aria-hidden="true" /> : <UsageRing percentage={presentation.percentage} />}
         <span>{presentation.compactSummary}</span>
       </button>
       {isOpen ? (
         <section
           className="workspaceAgentUsagePopover"
           role="dialog"
-          aria-label={t('agent.usageTitle')}
+          aria-label={presentation.title}
         >
           <header>
-            <strong>{t('agent.usageTitle')}</strong>
+            <strong>{presentation.title}</strong>
             <button
               type="button"
               aria-label={t('common.close')}
@@ -107,14 +105,14 @@ export function WorkspaceAgentUsageIndicator({
           </header>
           <div className="workspaceAgentUsageContext">
             <span>
-              <strong>{t('agent.contextWindow')}</strong>
+              <strong>{presentation.contextTitle}</strong>
               <small>{presentation.contextSummary}</small>
             </span>
             {presentation.percentage !== null ? (
               <span
                 className="workspaceAgentUsageTrack"
                 role="progressbar"
-                aria-label={t('agent.contextWindow')}
+                aria-label={presentation.contextTitle}
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-valuenow={presentation.percentage}
@@ -124,23 +122,9 @@ export function WorkspaceAgentUsageIndicator({
             ) : null}
           </div>
           <dl>
-            <UsageDetail
-              label={t('agent.tokensUsed')}
-              value={presentation.used}
-            />
-            {presentation.remaining ? (
-              <UsageDetail
-                label={t('agent.tokensRemaining')}
-                value={presentation.remaining}
-              />
-            ) : null}
-            {presentation.cost ? (
-              <UsageDetail
-                label={t('agent.sessionCost')}
-                value={presentation.cost}
-              />
-            ) : null}
+            {presentation.details.map((detail) => <UsageDetail key={detail.label} {...detail} />)}
           </dl>
+          {presentation.note && <p className="workspaceAgentUsageNote">{presentation.note}</p>}
         </section>
       ) : null}
     </div>
@@ -154,7 +138,7 @@ function UsageRing({
 }): JSX.Element {
   const value = percentage ?? 0
   return (
-    <svg viewBox="0 0 18 18" aria-hidden="true">
+    <svg className="workspaceAgentUsageRing" viewBox="0 0 18 18" aria-hidden="true">
       <circle cx="9" cy="9" r="6.5" pathLength="100" />
       <circle
         cx="9"
@@ -181,61 +165,4 @@ function UsageDetail({
       <dd>{value}</dd>
     </div>
   )
-}
-
-function createUsagePresentation(
-  usage: WorkspaceAgentUsage,
-  locale: AppLocale,
-  t: (
-    key: TranslationKey,
-    values?: Record<string, string | number>
-  ) => string
-) {
-  const localeName = locale === 'zh-CN' ? 'zh-CN' : 'en-US'
-  const exact = new Intl.NumberFormat(localeName)
-  const compact = new Intl.NumberFormat(localeName, {
-    notation: 'compact',
-    maximumFractionDigits: 1
-  })
-  const percentage = usage.size > 0
-    ? Math.min(100, Math.max(0, Math.round(usage.used / usage.size * 100)))
-    : null
-  const remaining = usage.size > 0
-    ? Math.max(0, usage.size - usage.used)
-    : null
-  const cost = usage.cost
-    ? `${usage.cost.currency} ${new Intl.NumberFormat(localeName, {
-        maximumFractionDigits: 4,
-        minimumFractionDigits: 2
-      }).format(usage.cost.amount)}`
-    : null
-  const accessibleSummary = usage.size > 0
-    ? t('agent.usageAccessible', {
-        used: exact.format(usage.used),
-        size: exact.format(usage.size),
-        remaining: exact.format(remaining ?? 0)
-      })
-    : t('agent.usageAccessibleUnknown', {
-        used: exact.format(usage.used)
-      })
-  return {
-    accessibleSummary: cost
-      ? `${accessibleSummary} · ${cost}`
-      : accessibleSummary,
-    compactSummary: percentage === null
-      ? compact.format(usage.used)
-      : `${percentage}%`,
-    contextSummary: usage.size > 0
-      ? `${compact.format(usage.used)} / ${compact.format(usage.size)}`
-      : t('agent.contextWindowUnavailable'),
-    cost,
-    level: percentage !== null && percentage >= 90
-      ? 'critical'
-      : percentage !== null && percentage >= 75
-        ? 'warning'
-        : 'normal',
-    percentage,
-    remaining: remaining === null ? null : exact.format(remaining),
-    used: exact.format(usage.used)
-  } as const
 }

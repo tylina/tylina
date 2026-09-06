@@ -28,6 +28,7 @@ export function WorkspaceAgentPicker({
   onRefresh,
   onSelect,
   onManageConnections,
+  modelConnections = false,
   onClose
 }: {
   state: WorkspaceAgentCatalogState
@@ -36,6 +37,7 @@ export function WorkspaceAgentPicker({
   onRefresh(): void
   onSelect(agentId: string): void
   onManageConnections?(): void
+  modelConnections?: boolean
   onClose(): void
 }): JSX.Element {
   const { t } = useI18n()
@@ -105,7 +107,7 @@ export function WorkspaceAgentPicker({
           <strong id="workspace-agent-picker-title">
             {t('agent.chooseAgent')}
           </strong>
-          <small>{t('agent.chooseAgentDescription')}</small>
+          <small>{t(modelConnections ? 'agent.chooseModelDescription' : 'agent.chooseAgentDescription')}</small>
         </span>
         <button
           type="button"
@@ -154,7 +156,7 @@ export function WorkspaceAgentPicker({
         ) : null}
         {agents.length === 0 && state.status === 'ready' ? (
           <div className="workspaceAgentPickerState">
-            {t('agent.catalogUnavailable')}
+            {t(modelConnections ? 'agent.modelCatalogUnavailable' : 'agent.catalogUnavailable')}
           </div>
         ) : null}
         {onManageConnections ? (
@@ -168,11 +170,11 @@ export function WorkspaceAgentPicker({
                 <IconSettings size={14} stroke={1.75} />
               </span>
               <span>
-                <strong>{t('agent.manageConnections')}</strong>
+                <strong>{t(modelConnections ? 'agent.manageModelConnections' : 'agent.manageConnections')}</strong>
                 <small>{t('agent.manageConnectionsDescription')}</small>
               </span>
             </button>
-            <a
+            {!modelConnections ? <a
               className="workspaceAgentPickerDocs"
               href={HELP_EXTERNAL_URLS.acpSetup}
               target="_blank"
@@ -180,7 +182,7 @@ export function WorkspaceAgentPicker({
             >
               <span>{t('agent.acpSetupGuide')}</span>
               <IconExternalLink size={12} stroke={1.75} aria-hidden="true" />
-            </a>
+            </a> : null}
           </div>
         ) : null}
       </div>

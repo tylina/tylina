@@ -11,12 +11,16 @@
 }
 
 .workspaceAgentSessionSwitcher {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   position: relative;
   flex: 1 1 auto;
   min-width: 0;
 }
 
 .workspaceAgentIdentity {
+  flex: 1;
   display: flex;
   min-width: 0;
   max-width: 100%;
@@ -368,3 +372,20 @@
     transition: none;
   }
 }
+
+.workspaceAgentHistoryShortcut {
+  display: grid;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--tylina-text-muted);
+  cursor: pointer;
+}
+.workspaceAgentHistoryShortcut:hover,
+.workspaceAgentHistoryShortcut[aria-expanded='true'] { background: var(--tylina-surface-hover); }
+.workspaceAgentHistoryShortcut:focus-visible { outline: 1px solid var(--tylina-border-focus); outline-offset: -1px; }

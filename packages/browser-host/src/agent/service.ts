@@ -1,9 +1,10 @@
 import type { WorkspaceAgentApi, WorkspaceAgentEvent, WorkspaceAgentSessionDescriptor } from '@tylina/editor-host/workspace-agent'
+import type { WorkspaceAgentSavedSessionsApi } from '@tylina/editor-host/agent-saved-sessions'
 import type { TylinaMcpRendererRequest, TylinaMcpRendererResult } from '@tylina/editor-host/tylina-mcp-control'
 import { createTylinaMcpSessionInstructions } from '@tylina/agent-tools/instructions'
 import { loadCoreSkillInstructions } from '@tylina/agent-tools/skills'
 import { createAgentConnections } from './connections'
-import { createAgentSessionStorage, repairInterruptedSession, type StoredAgentSession } from './storage'
+import { createAgentSessionStorage, type StoredAgentSession } from './storage'
 import { appendJournal, journalEvent, type JournalEntry } from './journal'
 import { createAgentWorkspace } from './workspace'
 import { createBrowserWorkspaceTools } from './tools'
@@ -12,6 +13,7 @@ import { createModelHttp, ModelHttpError } from './http'
 import { runAgentTurn } from './turn'
 import type { BrowserAgentOptions } from './index'
 import type { ChatToolCall } from './protocol'
+import { createBrowserAgentUsage, projectBrowserAgentUsage, recordBrowserAgentUsage } from './usage'
 
 interface Session {
   data: StoredAgentSession
@@ -61,27 +63,86 @@ export function createBrowserAgentService(options: BrowserAgentOptions & {
     session.data.updatedAt = Date.now()
     return storage.save(session.data)
   }
-  const connect = async (data: StoredAgentSession): Promise<Session> => {
-    const connection = accounts.connection(data.connectionId)
-    const models = await http.models(connection, AbortSignal.any([lifetime.signal, connection.signal]))
+  const connect = async (data: StoredAgentSession, discover = true): Promise<Session> => {
+    data.usage ??= createBrowserAgentUsage(data.messages.length === 0)
+    const connection = (await accounts.api.list()).find((entry) => entry.id === data.connectionId)
+    const online = discover ? accounts.connection(data.connectionId) : null
+    const models = online ? await http.models(online, AbortSignal.any([lifetime.signal, online.signal])) : [data.model]
     if (!models.includes(data.model)) {
-      if (!models.includes(connection.model)) throw new Error('The saved model is not available from this API. Choose an available model for this connection in Settings.')
+      if (!connection || !models.includes(connection.model)) throw new Error('The saved model is not available from this API. Choose an available model for this connection in Settings.')
       data.model = connection.model
     }
     lifetime.signal.throwIfAborted()
     const descriptor: WorkspaceAgentSessionDescriptor = {
       id: crypto.randomUUID(), agentSessionId: data.id, agentId: data.connectionId, title: data.title,
-      workspaceRootPath: data.rootPath, cwd: data.rootPath, workspaceLabel: options.workspaceLabel(data.rootPath), agentName: connection.name, protocolVersion: 1,
-      status: 'ready', disconnected: false, reconnectable: false,
+      workspaceRootPath: data.rootPath, cwd: data.rootPath, workspaceLabel: options.workspaceLabel(data.rootPath), agentName: connection?.name ?? 'Model connection', protocolVersion: 1,
+      status: connection?.hasKey ? 'ready' : 'auth-required', disconnected: false, reconnectable: false,
       authMethods: [{ id: 'api-key', name: 'API Key', description: 'Configure this model connection in Settings' }],
       capabilities: { listSessions: true, loadSession: true, resumeSession: true, deleteSession: true },
       configOptions: [{ id: 'model', name: 'Model', description: null, category: 'model', type: 'select',
         currentValue: data.model, options: models.map((value) => ({ type: 'option', value, name: value, description: null })) }],
-      commands: [], usage: null, restoration: null
+      commands: [], usage: projectBrowserAgentUsage(data.usage), restoration: null
     }
     const session: Session = { data, descriptor, sequence: 0, running: null, controller: null, failedAuthenticationScope: null }
     sessions.set(descriptor.id, session)
     return session
+  }
+  const selectionKey = (rootPath: string) => `${options.storageName}:agent-selected:${encodeURIComponent(rootPath)}`
+  const listSaved = async (rootPath: string, cursor?: string | null, connectionId?: string) => {
+    workspace(rootPath).snapshot()
+    const entries = await storage.list(rootPath, connectionId)
+    const offset = cursor ? entries.findIndex((entry) => entry.id === cursor) + 1 : 0
+    if (cursor && offset === 0) throw new Error('Refresh the conversation list before continuing')
+    return { sessions: entries.slice(offset, offset + 50).map((entry) => ({ agentSessionId: entry.id,
+      title: entry.title, updatedAt: new Date(entry.updatedAt).toISOString(),
+      localSessionId: [...sessions.values()].find((session) => session.data.id === entry.id)?.descriptor.id ?? null })),
+    nextCursor: offset + 50 < entries.length ? entries[offset + 49].id : null, canRestore: true, restoresHistory: true, canDelete: true }
+  }
+  const savedSessions: WorkspaceAgentSavedSessionsApi = {
+    list: ({ workspaceRootPath, cursor }) => listSaved(workspaceRootPath, cursor),
+    async open({ workspaceRootPath, agentSessionId }) {
+      workspace(workspaceRootPath).snapshot()
+      const existing = [...sessions.values()].find((session) => session.data.id === agentSessionId && session.data.rootPath === workspaceRootPath)
+      if (existing) return { status: 'already-open', sessionId: existing.descriptor.id }
+      const data = await storage.recover(agentSessionId, workspaceRootPath)
+      if (!data || data.rootPath !== workspaceRootPath) throw new Error('The conversation is not available in this workspace')
+      // Loading saved history is entirely local. Model discovery happens only when a prompt is sent.
+      const session = await connect(data, false)
+      session.descriptor.restoration = { mode: 'loaded', truncated: false }
+      const replayEvents = data.journal.map((entry) => journalEvent(entry, session.descriptor.id, ++session.sequence))
+      replayEvents.push({ type: 'session-state', sessionId: session.descriptor.id, sequence: ++session.sequence,
+        status: session.descriptor.status, error: data.outcome.error, stopReason: data.outcome.status === 'cancelled' ? 'cancelled' : null,
+        disconnected: false, reconnectable: false, promptRetryable: false })
+      return { status: 'restored', descriptor: structuredClone(session.descriptor), replayEvents }
+    },
+    async remove({ workspaceRootPath, agentSessionId }) {
+      workspace(workspaceRootPath).snapshot()
+      const data = await storage.read(agentSessionId)
+      if (!data || data.rootPath !== workspaceRootPath) throw new Error('This conversation belongs to another workspace')
+      if ([...sessions.values()].some((session) => session.data.id === agentSessionId)) throw new Error('Close this conversation before deleting it')
+      await storage.remove(agentSessionId)
+      if (sessionStorage.getItem(selectionKey(workspaceRootPath)) === agentSessionId) sessionStorage.removeItem(selectionKey(workspaceRootPath))
+    },
+    async restoreLast({ workspaceRootPath }) {
+      workspace(workspaceRootPath).snapshot()
+      let id = sessionStorage.getItem(selectionKey(workspaceRootPath))
+      if (id === '') return null
+      // Older releases saved transcripts without remembering the selected conversation.
+      if (id === null) {
+        for (const entry of (await storage.list(workspaceRootPath)).slice(0, 50)) {
+          const candidate = await storage.read(entry.id)
+          if (candidate?.messages.length) { id = candidate.id; break }
+        }
+      }
+      if (!id) return null
+      if (!await storage.read(id)) { sessionStorage.removeItem(selectionKey(workspaceRootPath)); return null }
+      return savedSessions.open({ workspaceRootPath, agentSessionId: id })
+    },
+    async remember({ workspaceRootPath, agentSessionId }) {
+      if (agentSessionId === null) { sessionStorage.setItem(selectionKey(workspaceRootPath), ''); return }
+      if (![...sessions.values()].some((session) => session.data.rootPath === workspaceRootPath && session.data.id === agentSessionId)) return
+      sessionStorage.setItem(selectionKey(workspaceRootPath), agentSessionId)
+    }
   }
   const run = async (session: Session, request: Parameters<WorkspaceAgentApi['prompt']>[0], controller: AbortController) => {
     const connection = accounts.connection(session.data.connectionId), files = workspace(session.data.rootPath)
@@ -106,6 +167,15 @@ export function createBrowserAgentService(options: BrowserAgentOptions & {
         options.emit({ type: 'session-info', sessionId: session.descriptor.id, sequence: ++session.sequence, title: session.data.title })
       }
       await save(session)
+      const models = await http.models(connection, signal)
+      if (!models.includes(session.data.model)) {
+        if (!models.includes(connection.model)) throw new Error('The saved model is unavailable. Select an available model in Settings.')
+        session.data.model = connection.model
+      }
+      session.descriptor.configOptions = [{ id: 'model', name: 'Model', description: null, category: 'model', type: 'select',
+        currentValue: session.data.model, options: models.map((value) => ({ type: 'option', value, name: value, description: null })) }]
+      options.emit({ type: 'config-options', sessionId: session.descriptor.id, sequence: ++session.sequence,
+        options: structuredClone(session.descriptor.configOptions) })
       let modified = false
       const { documentTools, registry } = createBrowserWorkspaceTools(options, session.data.rootPath, signal, () => { modified = true })
       const toolIds = new WeakMap<ChatToolCall, string>()
@@ -127,6 +197,11 @@ export function createBrowserAgentService(options: BrowserAgentOptions & {
                 output: event.result?.content.filter((content) => content.type === 'text').map((content) => content.text).join('\n').slice(0, 256 * 1024) })
             } else if (event.type === 'verification') {
               record(session, { kind: 'message', id: crypto.randomUUID(), role: 'thought', text: event.instruction })
+            } else if (event.type === 'usage') {
+              session.data.usage = recordBrowserAgentUsage(session.data.usage!, session.data.model, event.usage)
+              session.descriptor.usage = projectBrowserAgentUsage(session.data.usage)
+              options.emit({ type: 'usage', sessionId: session.descriptor.id, sequence: ++session.sequence,
+                usage: structuredClone(session.descriptor.usage) })
             }
           },
           async verifyCompletion() {
@@ -178,38 +253,18 @@ export function createBrowserAgentService(options: BrowserAgentOptions & {
       return structuredClone(session.descriptor)
     },
     async listSessions({ sessionId, cursor }) {
-      const session = requireSession(sessionId), entries = await storage.list(session.data.rootPath, session.data.connectionId)
-      const offset = cursor ? entries.findIndex((entry) => entry.id === cursor) + 1 : 0
-      if (cursor && offset === 0) throw new Error('Refresh the conversation list before continuing')
-      return { sessions: entries.slice(offset, offset + 50).map((entry) => ({ agentSessionId: entry.id,
-        title: entry.title, updatedAt: new Date(entry.updatedAt).toISOString(),
-        localSessionId: [...sessions.values()].find((session) => session.data.id === entry.id)?.descriptor.id ?? null })),
-      nextCursor: offset + 50 < entries.length ? entries[offset + 49].id : null, canRestore: true, restoresHistory: true, canDelete: true }
+      const session = requireSession(sessionId)
+      return listSaved(session.data.rootPath, cursor, session.data.connectionId)
     },
     async restoreSession({ sourceSessionId, agentSessionId }) {
-      const source = requireSession(sourceSessionId), existing = [...sessions.values()].find((session) => session.data.id === agentSessionId)
-      if (existing) return { status: 'already-open', sessionId: existing.descriptor.id }
-      const data = await storage.read(agentSessionId)
+      const source = requireSession(sourceSessionId), data = await storage.read(agentSessionId)
       if (!data || data.rootPath !== source.data.rootPath || data.connectionId !== source.data.connectionId) throw new Error('The conversation is not available in this workspace')
-      if (repairInterruptedSession(data)) await storage.save(data)
-      const previousModel = data.model
-      const session = await connect(data)
-      if (data.model !== previousModel) {
-        try { await save(session) }
-        catch (error) { sessions.delete(session.descriptor.id); throw error }
-      }
-      session.descriptor.restoration = { mode: 'loaded', truncated: false }
-      const replayEvents = data.journal.map((entry) => journalEvent(entry, session.descriptor.id, ++session.sequence))
-      replayEvents.push({ type: 'session-state', sessionId: session.descriptor.id, sequence: ++session.sequence,
-        status: 'ready', error: data.outcome.error, stopReason: data.outcome.status === 'cancelled' ? 'cancelled' : null,
-        disconnected: false, reconnectable: false, promptRetryable: false })
-      return { status: 'restored', descriptor: structuredClone(session.descriptor), replayEvents }
+      return savedSessions.open({ workspaceRootPath: source.data.rootPath, agentSessionId })
     },
     async deleteSession({ sourceSessionId, agentSessionId }) {
       const source = requireSession(sourceSessionId), data = await storage.read(agentSessionId)
       if (!data || data.rootPath !== source.data.rootPath || data.connectionId !== source.data.connectionId) throw new Error('This conversation belongs to another workspace')
-      if ([...sessions.values()].some((session) => session.data.id === agentSessionId)) throw new Error('Close this conversation before deleting it')
-      await storage.remove(agentSessionId)
+      return savedSessions.remove({ workspaceRootPath: source.data.rootPath, agentSessionId })
     },
     async reconnect({ sessionId }) { const session = requireSession(sessionId); accounts.connection(session.data.connectionId); return structuredClone(session.descriptor) },
     async authenticate({ sessionId }) {
@@ -247,6 +302,6 @@ export function createBrowserAgentService(options: BrowserAgentOptions & {
       options.emit({ type: 'config-options', sessionId, sequence: ++session.sequence, options: structuredClone(session.descriptor.configOptions) })
     }
   }
-  return { api, connections: accounts.api,
+  return { api, savedSessions, connections: accounts.api,
     dispose() { lifetime.abort(); stopAccounts(); accounts.dispose(); for (const session of sessions.values()) session.controller?.abort(); sessions.clear(); storage.dispose() } }
 }

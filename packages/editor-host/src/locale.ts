@@ -1,3 +1,5 @@
+import { AGENT_BROWSER_EN } from './locale-agent-browser'
+import { AGENT_USAGE_EN } from './locale-agent-usage'
 import { APPLICATION_EN } from './locale-application'
 import { WORKSPACE_LINKS_EN } from './locale-workspace-links'
 import { DOCUMENT_TOOLS_EN } from './locale-document-tools'
@@ -188,15 +190,8 @@ const en = {
   'agent.commandsProvidedBy': 'Provided by {agent}',
   'agent.commandNoResults': 'No commands match this prompt',
   'agent.commandArguments': 'Arguments: {hint}',
-  'agent.usageTitle': 'Session usage',
-  'agent.contextWindow': 'Context window',
-  'agent.contextWindowUnavailable': 'Size not reported',
-  'agent.tokensUsed': 'Tokens used',
-  'agent.tokensRemaining': 'Tokens remaining',
-  'agent.sessionCost': 'Session cost',
-  'agent.usageAccessible':
-    '{used} / {size} tokens · {remaining} remaining',
-  'agent.usageAccessibleUnknown': '{used} tokens used',
+  ...AGENT_USAGE_EN,
+  ...AGENT_BROWSER_EN,
   'agent.attachmentPickerTitle': 'Workspace',
   'agent.attachmentPickerHint': 'Choose more than one',
   'agent.attachmentSearch': 'Search workspace',

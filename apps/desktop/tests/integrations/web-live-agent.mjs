@@ -93,8 +93,7 @@ try {
   const requestsBeforeRestore=sent;
   if (!await prompt.isVisible()) await page.locator('#web-toolbar').getByRole('button',{name:'Agent',exact:true}).click();
   await expect(prompt).toBeEnabled();
-  await page.locator('.workspaceAgentIdentity').click();
-  await page.locator('.workspaceAgentRecentSessions').getByRole('menuitem').filter({hasText:'This is an empty disposable test document.'}).click();
+  await expect(page.locator('.workspaceAgentIdentity strong')).toContainText('This is an empty disposable test document.');
   await expect(panel).toContainText('DeepSeek browser verification');
   expect(sent).toBe(requestsBeforeRestore);
   await prompt.fill('One more verification: read the main file and validate the current document with your tools, without modifying any file. Keep the answer short.');

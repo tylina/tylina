@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import type { ChatMessage } from './protocol'
 import { journalSchema } from './journal'
+import { browserAgentUsageSchema } from './usage'
 
 const text = z.string().max(4 * 1024 * 1024)
 const messageSchema = z.discriminatedUnion('role', [
@@ -17,7 +18,7 @@ const messageSchema = z.discriminatedUnion('role', [
 const sessionSchema = z.object({ version: z.literal(1), revision: z.number().int().nonnegative(), id: z.uuid(), rootPath: z.string().min(1).max(8192),
   connectionId: z.uuid(), title: z.string().max(256), model: z.string().min(1).max(256), updatedAt: z.number().finite(),
   outcome: z.object({ status: z.enum(['idle', 'running', 'completed', 'failed', 'cancelled']), error: z.string().max(8192).nullable() }),
-  messages: z.array(messageSchema).max(8192), journal: z.array(journalSchema).max(16384) })
+  messages: z.array(messageSchema).max(8192), journal: z.array(journalSchema).max(16384), usage: browserAgentUsageSchema.optional() })
 export type StoredAgentSession = z.infer<typeof sessionSchema>
 const request = <T>(value: IDBRequest<T>) => new Promise<T>((resolve, reject) => {
   value.onsuccess = () => resolve(value.result); value.onerror = () => reject(value.error)
@@ -52,6 +53,7 @@ export function repairInterruptedSession(session: StoredAgentSession): boolean {
     entry.status = 'failed'; entry.output = 'The browser closed before completion was recorded. Review the current workspace before continuing.'; changed = true
   }
   if (session.outcome.status === 'running' || changed) {
+    if (session.usage) session.usage.complete = false
     session.outcome = { status: 'failed', error: 'This response was interrupted. Completed edits were kept; inspect the current workspace before continuing.' }
     changed = true
   }
@@ -112,12 +114,31 @@ export function createAgentSessionStorage(name: string) {
       if (!parsed.success) throw new Error('The saved conversation contains invalid or oversized data and could not be opened')
       return parsed.data
     },
-    async list(rootPath: string, connectionId: string) {
+    async recover(id: string, rootPath: string): Promise<StoredAgentSession | null> {
+      let recovered: StoredAgentSession | null = null
+      // A closing page can still commit its final checkpoint. Read and repair in
+      // one transaction so restoration cannot race that checkpoint or another tab.
+      await write(async (store) => {
+        const value = await request(store.get(id))
+        if (value === undefined) return
+        const parsed = sessionSchema.safeParse(value)
+        if (!parsed.success) throw new Error('The saved conversation contains invalid or oversized data and could not be opened')
+        if (parsed.data.rootPath !== rootPath) throw new Error('The conversation is not available in this workspace')
+        recovered = parsed.data
+        if (repairInterruptedSession(recovered)) {
+          recovered.revision += 1
+          store.put(recovered)
+        }
+      })
+      return recovered
+    },
+    async list(rootPath: string, connectionId?: string) {
       const db = await open(), index = db.transaction('summaries').objectStore('summaries').index('workspace')
       // Cursor projection avoids cloning every stored conversation just to open the history menu.
       const values: { id: string; title: string; updatedAt: number }[] = []
       await new Promise<void>((resolve, reject) => {
-        const cursor = index.openCursor(IDBKeyRange.only([rootPath, connectionId]))
+        const cursor = index.openCursor(connectionId ? IDBKeyRange.only([rootPath, connectionId]) :
+          IDBKeyRange.bound([rootPath], [rootPath, []], false, true))
         cursor.onerror = () => reject(cursor.error)
         cursor.onsuccess = () => {
           const item = cursor.result

@@ -87,3 +87,21 @@ test('switching to a text connection omits earlier image bytes without rewriting
   expect(JSON.stringify(options.messages)).toContain('data:image/png;base64,AA==')
   expect(JSON.stringify(requests[0])).toContain('not available to the current text-only connection')
 })
+
+test('every settled API attempt reports usage once, including unavailable counts and rejected output', async () => {
+  const options = setup()
+  const http = createModelHttp(vi.fn()
+    .mockResolvedValueOnce(stream([{ ...chunk({ tool_calls: [call()] }, 'tool_calls'),
+      usage: { prompt_tokens: 20, completion_tokens: 8, total_tokens: 28 } }]))
+    .mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockResolvedValueOnce(stream([chunk({ content: 'Done' }, 'stop')]))
+    .mockResolvedValueOnce(stream([{ ...chunk({ content: 'Cut off' }, 'length'),
+      usage: { prompt_tokens: 50, completion_tokens: 100, total_tokens: 150 } }])))
+  await expect(runAgentTurn({ ...options, http })).rejects.toThrow('503')
+  await runAgentTurn({ ...options, http })
+  await expect(runAgentTurn({ ...options, http })).rejects.toThrow('output limit')
+  expect(options.emit.mock.calls.flatMap(([event]) => event.type === 'usage' ? [event.usage] : [])).toEqual([
+    { input: 20, output: 8, total: 28 }, null, null, { input: 50, output: 100, total: 150 }
+  ])
+  expect(options.write).toHaveBeenCalledOnce()
+})

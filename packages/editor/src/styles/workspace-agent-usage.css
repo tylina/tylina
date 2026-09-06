@@ -49,7 +49,15 @@
   width: 16px;
   height: 16px;
   overflow: visible;
-  transform: rotate(-90deg);
+}
+
+.workspaceAgentUsageRing { transform: rotate(-90deg); }
+.workspaceAgentUsageNote {
+  margin: 0;
+  padding: 0 14px 14px;
+  color: var(--tylina-text-muted);
+  font-size: 11px;
+  line-height: 1.5;
 }
 
 .workspaceAgentUsageSummary circle {
@@ -84,7 +92,7 @@
   left: 0;
   display: grid;
   max-height: min(430px, calc(100vh - 96px));
-  overflow: hidden;
+  overflow: auto;
   border: 0.5px solid var(--tylina-border);
   border-radius: 12px;
   color: var(--tylina-text);

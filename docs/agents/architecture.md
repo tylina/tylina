@@ -420,7 +420,12 @@ Skill resource reader 只拥有 packaged Skills root，
 `packages/agent-tools` 共用资源路径、文本类型、UTF-8、128 KiB 上限与 SHA-256 结果契约。
 Electron adapter 负责可信目录和文件系统读取；Web 构建从同一目录发布内容寻址的文本资源。
 浏览器按需获取 manifest 和指定资源，校验长度与 hash，并限制内存缓存；打开文档不预载 Skills。
-浏览器的模型 transport 与 tool loop 位于 `packages/browser-host/src/agent`。
+浏览器的模型 transport 与 Agent adapter 位于 `packages/browser-host/src/agent`。
+开源 AI SDK 的 `ToolLoopAgent` 拥有多步模型与工具调度；
+Tylina provider adapter 保留有界 HTTP、完整响应校验和原始 reasoning。
+每次 assistant checkpoint 完成后才向 SDK 发布可执行调用，
+同批文档工具串行通过共享 registry 执行；完成回执持久化失败时禁止后续修改。
+存储中的 portable 模型消息投影为 SDK messages，不因更换执行核心迁移或改写旧对话。
 独立 Web 应用只需静态托管；会话调度与文档工具在网页 JavaScript 中运行，
 Typst 编译使用浏览器 WASM Worker，模型推理由用户配置的 API 服务执行。
 不要求用户安装程序或启动本机服务，也不通过 Tylina 代理转发 API Key 和文档内容。
@@ -449,7 +454,14 @@ Settings 保存连接 metadata，并从用户指定 API 的真实 `/models` 响�
 浏览器不显示本机进程配置；认证入口直接打开模型设置，关闭设置不能使会话停在 connecting。
 会话、模型消息、工具回执和最终状态使用独立 IndexedDB，
 每次 checkpoint 在 transaction 中比较 revision；过期 tab 不能覆盖会话或复活已删除记录。
-历史列表只读取摘要；恢复只回到相同 workspace 和连接，不自动重放工具或发送模型请求。
+历史列表只读取摘要；Browser 的 saved-session capability 按 workspace 跨模型连接列出本地记录，
+不需要先建立在线会话。打开记录保留原连接身份，不自动重放工具或发送模型请求。
+当前 tab 分别记住每个 workspace 的会话选择，刷新后先恢复该记录；
+旧版本没有选择记录时，打开最近有消息的会话。显式关闭当前选择后不能立即自动重开它。
+没有密钥、连接已移除或 API 不可达时仍能查看本地历史；发送新消息才验证模型与凭据。
+恢复时的读取与中断修复在同一 IndexedDB transaction 中执行，避免与关闭页面的最终 checkpoint 竞争。
+浏览器用量仅累计 API 实际报告的 input、output 和 total，记录已报告请求数及完整性，
+刷新后保留累计值；缺少报告不估算，不将请求 Token 数冒充上下文容量或费用。
 关闭页面前未记录结果的工具明确标为需要检查，未完成响应保留中断状态。
 接受 prompt 后，流式错误由 session event 单独投影，避免重复错误与恢复已发送的输入；
 用户显式重试继续原会话，不能覆盖后来输入的 composer draft。

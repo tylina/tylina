@@ -1,0 +1,83 @@
+import { expect, test } from '@playwright/test'
+import { startAgentApi } from './fixtures/agent-api'
+import { configureAgent } from './fixtures/agent-product-ui'
+import { savedMain, webMenuAction } from './helpers'
+
+test('refresh restores the selected browser conversation without connecting to the model', async ({ page }) => {
+  const api = await startAgentApi(() => ({ text: 'This conversation stays with the workspace.' }))
+  try {
+    await page.addInitScript(() => localStorage.setItem('tylina.locale', 'en'))
+    await page.goto('/')
+    await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
+    const settings = await configureAgent(page, `${api.baseUrl}restore/`)
+    await settings.locator('.appSettingsClose').click()
+    await webMenuAction(page, 'Tools', 'Agent')
+    await page.getByLabel('Ask the Agent to work in this document…', { exact: true }).fill('Keep this conversation visible.')
+    await page.getByRole('button', { name: 'Send', exact: true }).click()
+    await expect(page.getByText('This conversation stays with the workspace.', { exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Stop', exact: true })).not.toBeVisible()
+    const original = await savedMain(page)
+    await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    await settings.locator('[data-settings-category="agent"]').click()
+    await settings.getByRole('button', { name: 'Forget key: Browser model', exact: true }).click()
+    await settings.locator('.appSettingsClose').click()
+    // Reading saved conversations must work even when the provider cannot be reached.
+    await page.route(`${api.baseUrl}**`, (route) => route.abort())
+    await page.reload()
+    await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
+    if (!await page.locator('.workspaceAgentSurface').isVisible()) {
+      await page.locator('#web-toolbar').getByRole('button', { name: 'Agent', exact: true }).click()
+    }
+    await expect(page.getByText('This conversation stays with the workspace.', { exact: true })).toBeVisible({ timeout: 10_000 })
+    await expect(page.locator('.workspaceAgentIdentity strong')).toHaveText('Keep this conversation visible.')
+    expect(api.requests).toHaveLength(1)
+    expect(await savedMain(page)).toBe(original)
+    await expect(page.getByRole('button', { name: /^API Key/ })).toBeVisible()
+    const usage = page.locator('[data-agent-usage-trigger]')
+    await expect(usage).toHaveAttribute('aria-label', 'Latest reported request: 20 input, 8 output tokens · 28 reported session tokens')
+    await usage.click()
+    const details = page.getByRole('dialog', { name: 'API usage', exact: true })
+    await expect(details).toContainText('1 / 1')
+    await expect(details.getByRole('progressbar')).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await expect(usage).toBeFocused()
+    const history = page.getByRole('button', { name: 'Previous conversations', exact: true })
+    await history.click()
+    const conversations = page.getByRole('dialog', { name: 'Previous conversations', exact: true })
+    await expect(conversations.getByRole('searchbox')).toBeFocused()
+    await expect(conversations).toContainText('Keep this conversation visible.')
+    await page.keyboard.press('Escape')
+    await expect(history).toBeFocused()
+    expect(api.requests).toHaveLength(1)
+  } finally { await api.close() }
+})
+
+test('browser Agent source edits show real compiled external-edit animation', async ({ page }) => {
+  const api = await startAgentApi()
+  const consoleErrors: string[] = []
+  page.on('console', (message) => { if (message.type() === 'error') consoleErrors.push(message.text()) })
+  try {
+    await page.addInitScript(() => localStorage.setItem('tylina.locale', 'en'))
+    await page.goto('/')
+    await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
+    const settings = await configureAgent(page, `${api.baseUrl}workspace/`)
+    await settings.locator('.appSettingsClose').click()
+    await webMenuAction(page, 'Tools', 'Agent')
+    await page.evaluate(() => {
+      const phases: string[] = []
+      Object.assign(window, { observedAgentEditPhases: phases })
+      new MutationObserver(() => {
+        const transition = document.querySelector('[data-testid="external-edit-transition"]')
+        if (transition) phases.push(transition.getAttribute('data-phase') ?? '')
+      }).observe(document.body, { childList: true, attributes: true, subtree: true, characterData: true })
+    })
+    await page.getByLabel('Ask the Agent to work in this document…', { exact: true }).fill('Edit this document with visible feedback.')
+    await page.getByRole('button', { name: 'Send', exact: true }).click()
+    await expect(page.getByText('The workspace was updated and compiled successfully.', { exact: true })).toBeVisible({ timeout: 60_000 })
+    await expect(page.getByTestId('external-edit-transition')).not.toBeVisible()
+    const phases = await page.evaluate(() => (window as unknown as { observedAgentEditPhases: string[] }).observedAgentEditPhases)
+    expect(phases.filter((phase) => phase === 'remove' || phase === 'add'), JSON.stringify({ phases: [...new Set(phases)], consoleErrors })).not.toEqual([])
+    expect(consoleErrors.filter((error) => error.includes('External edit transition'))).toEqual([])
+    await expect.poll(() => savedMain(page)).toBe('= Browser Agent\n\nEdited through the real workspace. 中文。\n')
+  } finally { await api.close() }
+})

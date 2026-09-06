@@ -1,0 +1,38 @@
+export const AGENT_USAGE_EN = {
+  'agent.requestUsageTitle': 'API usage',
+  'agent.latestReportedRequest': 'Latest reported request',
+  'agent.inputTokens': 'Input tokens',
+  'agent.outputTokens': 'Output tokens',
+  'agent.reportedSessionTokens': 'Reported session tokens',
+  'agent.reportedRequests': 'Requests with usage',
+  'agent.requestUsageAccessible': 'Latest reported request: {input} input, {output} output tokens · {total} reported session tokens',
+  'agent.requestUsageIncomplete': 'Some requests or earlier history have no usage report. These totals are incomplete.',
+  'agent.usageTitle': 'Session usage',
+  'agent.contextWindow': 'Context window',
+  'agent.contextWindowUnavailable': 'Size not reported',
+  'agent.tokensUsed': 'Tokens used',
+  'agent.tokensRemaining': 'Tokens remaining',
+  'agent.sessionCost': 'Session cost',
+  'agent.usageAccessible':
+    '{used} / {size} tokens · {remaining} remaining',
+  'agent.usageAccessibleUnknown': '{used} tokens used',
+} as const
+
+export const AGENT_USAGE_ZH = {
+  'agent.requestUsageTitle': 'API 用量',
+  'agent.latestReportedRequest': '最近一次已报告请求',
+  'agent.inputTokens': '输入 Token',
+  'agent.outputTokens': '输出 Token',
+  'agent.reportedSessionTokens': '会话已报告 Token',
+  'agent.reportedRequests': '有用量报告的请求',
+  'agent.requestUsageAccessible': '最近已报告请求：输入 {input}、输出 {output} Token；会话已报告 {total} Token',
+  'agent.requestUsageIncomplete': '部分请求或此前记录没有用量报告，这里的累计值并不完整。',
+  'agent.usageTitle': '会话用量',
+  'agent.contextWindow': '上下文窗口',
+  'agent.contextWindowUnavailable': 'Agent 未报告大小',
+  'agent.tokensUsed': '已用 Token',
+  'agent.tokensRemaining': '剩余 Token',
+  'agent.sessionCost': '会话费用',
+  'agent.usageAccessible': '{used} / {size} Token · 剩余 {remaining}',
+  'agent.usageAccessibleUnknown': '已使用 {used} Token',
+}

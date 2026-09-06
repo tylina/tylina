@@ -39,6 +39,13 @@ export function createBrowserAgent(options: BrowserAgentOptions) {
   }
   const api: WorkspaceAgentApi = {
     configuration: { agentProcesses: false, mcpProcesses: false },
+    savedSessions: {
+      list: async (request) => (await load()).savedSessions.list(request),
+      open: async (request) => (await load()).savedSessions.open(request),
+      remove: async (request) => (await load()).savedSessions.remove(request),
+      restoreLast: async (request) => (await load()).savedSessions.restoreLast(request),
+      remember: async (request) => (await load()).savedSessions.remember(request)
+    },
     modelConnections: {
       list: async () => (await load()).connections.list(),
       save: async (input) => (await load()).connections.save(input),

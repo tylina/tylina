@@ -23,6 +23,27 @@ afterEach(() => {
 })
 
 describe('workspace agent usage indicator', () => {
+  test('distinguishes request tokens and incomplete session totals from a context window or price', () => {
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    roots.push(root)
+    act(() => root.render(<WorkspaceAgentUsageIndicator usage={{ kind: 'requests', cost: null,
+      last: { model: 'selected-model', input: 180, output: 40, total: 220 },
+      session: { attempts: 3, reported: 2, complete: false, input: 280, output: 60, total: 340 } }} />))
+    const trigger = container.querySelector<HTMLButtonElement>('[data-agent-usage-trigger]')!
+    expect(trigger.textContent).toContain('340')
+    act(() => trigger.click())
+    const dialog = container.querySelector('[role="dialog"]')!
+    expect(dialog.textContent).toContain('Input tokens180')
+    expect(dialog.textContent).toContain('Output tokens40')
+    expect(dialog.textContent).toContain('Reported session tokens340')
+    expect(dialog.textContent).toContain('2 / 3')
+    expect(dialog.textContent).toContain('These totals are incomplete.')
+    expect(dialog.textContent).not.toContain('Context window')
+    expect(dialog.querySelector('[role="progressbar"]')).toBeNull()
+    expect(dialog.textContent).not.toContain('USD')
+  })
   test('keeps exact context and cumulative cost behind a compact summary', () => {
     const container = document.createElement('div')
     document.body.append(container)

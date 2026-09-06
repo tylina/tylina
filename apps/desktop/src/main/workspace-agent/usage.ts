@@ -18,9 +18,7 @@ export function projectWorkspaceAgentUsage(
 export function copyWorkspaceAgentUsage(
   usage: WorkspaceAgentUsage | null
 ): WorkspaceAgentUsage | null {
-  return usage
-    ? { ...usage, cost: usage.cost ? { ...usage.cost } : null }
-    : null
+  return usage ? structuredClone(usage) : null
 }
 
 function projectCost(

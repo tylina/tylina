@@ -42,6 +42,7 @@ export interface WorkspaceAgentSessionController {
   isRestoring: boolean
   startError: string | null
   sessionHistory: WorkspaceAgentSessionHistoryState
+  savedHistorySourceId: string | null
   startConversation(agentId?: string): Promise<void>
   loadSessionHistory(sessionId: string, cursor?: string | null): Promise<void>
   restoreConversation(
@@ -126,6 +127,7 @@ export function useWorkspaceAgentSessions({
   const nextSessionOrdinalRef = useRef(0)
   const isDisposedRef = useRef(false)
   const activatedWorkspaceKeysRef = useRef(new Set<string>())
+  const restoredWorkspaceKeysRef = useRef(new Set<string>())
   const eventQueueRef = useRef<WorkspaceAgentEvent[]>([])
   const eventFrameRef = useRef<number | null>(null)
   const eventTimeoutRef = useRef<number | null>(null)
@@ -282,10 +284,9 @@ export function useWorkspaceAgentSessions({
       error: null
     }))
     try {
-      const response = await api.listSessions({
-        sessionId,
-        ...(cursor ? { cursor } : {})
-      })
+      const response = api.savedSessions
+        ? await api.savedSessions.list({ workspaceRootPath, cursor })
+        : await api.listSessions({ sessionId, ...(cursor ? { cursor } : {}) })
       if (isDisposedRef.current || historyRequestRef.current !== request) return
       setSessionHistory((current) => ({
         sourceSessionId: sessionId,
@@ -310,7 +311,7 @@ export function useWorkspaceAgentSessions({
         })
       }))
     }
-  }, [api, t])
+  }, [api, t, workspaceRootPath])
 
   const restoreConversation = useCallback(async (
     sourceSessionId: string,
@@ -323,10 +324,9 @@ export function useWorkspaceAgentSessions({
     setIsRestoring(true)
     setSessionHistory((current) => ({ ...current, error: null }))
     try {
-      const response = await api.restoreSession({
-        sourceSessionId,
-        agentSessionId
-      })
+      const response = api.savedSessions
+        ? await api.savedSessions.open({ workspaceRootPath, agentSessionId })
+        : await api.restoreSession({ sourceSessionId, agentSessionId })
       if (isDisposedRef.current || creationRef.current !== creation) {
         if (response.status === 'restored') {
           void api.close({ sessionId: response.descriptor.id })
@@ -384,7 +384,7 @@ export function useWorkspaceAgentSessions({
         setIsRestoring(false)
       }
     }
-  }, [api, documentContext, setCollection, t])
+  }, [api, documentContext, setCollection, t, workspaceRootPath])
 
   const deleteConversation = useCallback(async (
     sourceSessionId: string,
@@ -393,7 +393,8 @@ export function useWorkspaceAgentSessions({
     if (isDisposedRef.current) return false
     setSessionHistory((current) => ({ ...current, error: null }))
     try {
-      await api.deleteSession({ sourceSessionId, agentSessionId })
+      if (api.savedSessions) await api.savedSessions.remove({ workspaceRootPath, agentSessionId })
+      else await api.deleteSession({ sourceSessionId, agentSessionId })
       if (isDisposedRef.current) return false
       setSessionHistory((current) => ({
         ...current,
@@ -413,7 +414,7 @@ export function useWorkspaceAgentSessions({
       }
       return false
     }
-  }, [api, t])
+  }, [api, t, workspaceRootPath])
 
   const reconnectConversation = useCallback(async (
     sessionId: string
@@ -494,6 +495,10 @@ export function useWorkspaceAgentSessions({
       (candidate) => candidate.descriptor.id === sessionId
     )
     if (!session) return
+    if (api.savedSessions && collectionRef.current.activeSessionIdsByWorkspace[createWorkspacePathKey(session.descriptor.workspaceRootPath)] === sessionId) {
+      void api.savedSessions.remember({ workspaceRootPath: session.descriptor.workspaceRootPath, agentSessionId: null })
+        .catch((error) => setStartError(t('agent.sessionRestoreFailed', { message: formatError(error) })))
+    }
     setCollection((current) =>
       removeWorkspaceAgentSession(current, sessionId)
     )
@@ -506,7 +511,7 @@ export function useWorkspaceAgentSessions({
       )
     }))
     void api.close({ sessionId }).catch(() => undefined)
-  }, [api, setCollection])
+  }, [api, setCollection, t])
 
   useEffect(() => {
     isDisposedRef.current = false
@@ -514,6 +519,7 @@ export function useWorkspaceAgentSessions({
       isDisposedRef.current = true
       isCreatingRef.current = false
       activatedWorkspaceKeysRef.current.clear()
+      restoredWorkspaceKeysRef.current.clear()
       creationRef.current += 1
       historyRequestRef.current += 1
       if (eventFrameRef.current !== null) {
@@ -570,23 +576,70 @@ export function useWorkspaceAgentSessions({
   useEffect(() => {
     if (
       !isActive ||
-      !defaultAgentId ||
+      (!defaultAgentId && !api.savedSessions) ||
       isCreatingRef.current ||
       workspaceSessions.length > 0 ||
       activatedWorkspaceKeysRef.current.has(workspaceKey)
     ) {
       return
     }
-    activatedWorkspaceKeysRef.current.add(workspaceKey)
-    void startConversation()
+    if (!api.savedSessions || restoredWorkspaceKeysRef.current.has(workspaceKey)) {
+      if (defaultAgentId) {
+        activatedWorkspaceKeysRef.current.add(workspaceKey)
+        void startConversation()
+      }
+      return
+    }
+    const creation = ++creationRef.current
+    isCreatingRef.current = true
+    setIsRestoring(true)
+    void api.savedSessions.restoreLast({ workspaceRootPath }).then((response) => {
+      if (isDisposedRef.current || creationRef.current !== creation) {
+        if (response?.status === 'restored') void api.close({ sessionId: response.descriptor.id }).catch(() => undefined)
+        return
+      }
+      restoredWorkspaceKeysRef.current.add(workspaceKey)
+      if (response?.status === 'restored') {
+        activatedWorkspaceKeysRef.current.add(workspaceKey)
+        const context = documentContext && createWorkspacePathKey(documentContext.workspaceRootPath) === workspaceKey ? documentContext : null
+        nextSessionOrdinalRef.current += 1
+        setCollection((current) => addWorkspaceAgentSession(current, createWorkspaceAgentConversationState(
+          response.descriptor, context, nextSessionOrdinalRef.current, response.replayEvents)))
+      } else if (response?.status === 'already-open') {
+        activatedWorkspaceKeysRef.current.add(workspaceKey)
+        setCollection((current) => selectWorkspaceAgentSession(current, response.sessionId))
+      }
+    }).catch((error) => {
+      if (!isDisposedRef.current && creationRef.current === creation) {
+        activatedWorkspaceKeysRef.current.add(workspaceKey)
+        setStartError(t('agent.sessionRestoreFailed', { message: formatError(error) }))
+      }
+    }).finally(() => {
+      if (!isDisposedRef.current) {
+        setIsRestoring(false)
+        if (creationRef.current === creation) isCreatingRef.current = false
+      }
+    })
   }, [
+    api,
+    documentContext,
+    setCollection,
+    t,
+    workspaceRootPath,
     defaultAgentId,
     isActive,
     isStarting,
+    isRestoring,
     startConversation,
     workspaceKey,
     workspaceSessions.length
   ])
+
+  useEffect(() => {
+    if (!api.savedSessions || !activeSession?.descriptor.agentSessionId) return
+    void api.savedSessions.remember({ workspaceRootPath, agentSessionId: activeSession.descriptor.agentSessionId })
+      .catch((error) => setStartError(t('agent.sessionRestoreFailed', { message: formatError(error) })))
+  }, [api, activeSession?.descriptor.agentSessionId, workspaceRootPath, t])
 
   const activeStatus = activeSession?.view.status ??
     (isStarting && workspaceSessions.length === 0 ? 'connecting' : null) ??
@@ -604,6 +657,7 @@ export function useWorkspaceAgentSessions({
     isRestoring,
     startError,
     sessionHistory,
+    savedHistorySourceId: api.savedSessions ? workspaceRootPath : null,
     startConversation,
     loadSessionHistory,
     restoreConversation,

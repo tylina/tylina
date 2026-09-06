@@ -1,3 +1,4 @@
+import { WorkspaceAgentHeader } from './header'
 import IconPaperclip from '@tabler/icons-react/dist/esm/icons/IconPaperclip.mjs'
 import IconSparkles from '@tabler/icons-react/dist/esm/icons/IconSparkles.mjs'
 import {
@@ -41,7 +42,6 @@ import type {
   WorkspaceAgentLinkNavigationEntry
 } from './link-navigation'
 import { useWorkspaceAgentCatalog } from './agent-catalog'
-import { WorkspaceAgentPicker } from './agent-picker'
 import { WorkspaceAgentAttachmentPicker } from './attachment-picker'
 import {
   areWorkspaceAgentDocumentContextsEquivalent,
@@ -94,8 +94,7 @@ import {
   WorkspaceAgentLoading
 } from './status-ui'
 import {
-  WorkspaceAgentNoConversation,
-  WorkspaceAgentSessionSwitcher
+  WorkspaceAgentNoConversation
 } from './session-switcher'
 import {
   AgentPlan,
@@ -165,6 +164,10 @@ export function WorkspaceAgentSurface({
     preferredAgentId
   )
   const editHistory = useWorkspaceAgentEditHistory(historyContext)
+  const sessionController = useWorkspaceAgentSessions({
+    api, workspaceRootPath, documentContext, defaultAgentId, isActive,
+    messageFlushIntervalMs: messageFlush.messageFlushIntervalMs, onEvent: editHistory.handleEvent, onStatusChange
+  })
   const {
     sessions,
     activeSession,
@@ -172,25 +175,11 @@ export function WorkspaceAgentSurface({
     isStarting,
     isRestoring,
     startError,
-    sessionHistory,
     startConversation,
-    loadSessionHistory,
-    restoreConversation,
-    deleteConversation,
     reconnectConversation,
-    selectSession,
     closeSession,
     updateSession
-  } = useWorkspaceAgentSessions({
-    api,
-    workspaceRootPath,
-    documentContext,
-    defaultAgentId,
-    isActive,
-    messageFlushIntervalMs: messageFlush.messageFlushIntervalMs,
-    onEvent: editHistory.handleEvent,
-    onStatusChange
-  })
+  } = sessionController
   const [isAgentPickerOpen, setIsAgentPickerOpen] = useState(false)
   const offeredAgentPickerWorkspaceKeysRef = useRef(new Set<string>())
   const [isSkillPickerOpen, setIsSkillPickerOpen] = useState(false)
@@ -263,6 +252,7 @@ export function WorkspaceAgentSurface({
       !isVisible ||
       activeSession ||
       isStarting ||
+      isRestoring ||
       defaultAgentId ||
       agentCatalog.status === 'loading'
     ) return
@@ -273,6 +263,7 @@ export function WorkspaceAgentSurface({
   }, [
     activeSession,
     agentCatalog.status,
+    isRestoring,
     defaultAgentId,
     isActive,
     isStarting,
@@ -653,12 +644,7 @@ export function WorkspaceAgentSurface({
     transcriptScrollStateRef.current.delete(sessionId)
     closeSession(sessionId)
   }, [closeSession])
-  const handleLoadSessionHistory = useCallback((
-    sessionId: string,
-    cursor?: string | null
-  ): void => {
-    void loadSessionHistory(sessionId, cursor)
-  }, [loadSessionHistory])
+
 
   return (
     <div
@@ -672,59 +658,11 @@ export function WorkspaceAgentSurface({
       onFocusCapture={messageFlush.onFocusCapture}
       onBlurCapture={messageFlush.onBlurCapture}
     >
-      <header className="workspaceAgentHeader">
-        <WorkspaceAgentSessionSwitcher
-          sessions={sessions}
-          activeSessionId={activeSessionId}
-          isStarting={isStarting}
-          isRestoring={isRestoring}
-          sessionHistory={sessionHistory}
-          onSelect={selectSession}
-          onClose={handleCloseSession}
-          onNewConversation={() => setIsAgentPickerOpen(true)}
-          onLoadSessionHistory={handleLoadSessionHistory}
-          onRestoreConversation={restoreConversation}
-          onDeleteConversation={deleteConversation}
-        />
-        <div className="workspaceAgentHeaderMeta">
-          {isStarting ? (
-            <span className="workspaceAgentHeaderStatus">
-              <span aria-hidden="true" />
-              {t('agent.startingConversation')}
-            </span>
-          ) : workingSessionCount > 0 ? (
-            <span className="workspaceAgentHeaderStatus">
-              <span aria-hidden="true" />
-              {status === 'running' || status === 'cancelling'
-                ? t('agent.working')
-                : t('agent.backgroundWorking', {
-                    count: workingSessionCount
-                  })}
-            </span>
-          ) : null}
-          {headerActions}
-        </div>
-      </header>
-
-      {isAgentPickerOpen ? (
-        <WorkspaceAgentPicker
-          state={agentCatalog}
-          defaultAgentId={defaultAgentId}
-          isStarting={isStarting}
-          onRefresh={agentCatalog.refresh}
-          onSelect={(agentId) => {
-            setIsAgentPickerOpen(false)
-            void startConversation(agentId)
-          }}
-          onManageConnections={onManageAgentConnections
-            ? () => {
-                setIsAgentPickerOpen(false)
-                onManageAgentConnections()
-              }
-            : undefined}
-          onClose={() => setIsAgentPickerOpen(false)}
-        />
-      ) : null}
+      <WorkspaceAgentHeader controller={sessionController} agentCatalog={agentCatalog}
+        defaultAgentId={defaultAgentId} isAgentPickerOpen={isAgentPickerOpen}
+        onAgentPickerOpenChange={setIsAgentPickerOpen} onManageConnections={onManageAgentConnections}
+        onCloseSession={handleCloseSession} workingSessionCount={workingSessionCount}
+        status={status} modelConnections={Boolean(api.modelConnections)} headerActions={headerActions} />
 
       <div
         ref={transcriptRef}

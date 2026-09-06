@@ -36,6 +36,14 @@ remain server-owned, and the editor uses portable workspace identities.
 
 ## Implementation and acceptance
 
+- [ ] Consolidate Labels into the Bibliography sidebar with a remembered header view switch.
+  Keep four labelled Web dock entries, real provider navigation and keyboard focus.
+- [ ] Redesign Git around compact change review, staging, commit and sync controls.
+  Share the History surface for automatic edit snapshots and real Git commit history;
+  support commit metadata, parent comparisons and individual file differences after push.
+- [ ] Add a top-right Download entry for PDF, complete source/resource ZIP and existing export formats,
+  sharing the existing commands and preserving editing focus and selections.
+
 - [x] Extract reusable Rust query runtime and build the existing semantics for WASM.
   Verify native CLI tests and real WASM compilation, mapping, source plans, invalid source,
   incremental frames, workspace changes, fonts, and packages.
@@ -186,11 +194,13 @@ remain server-owned, and the editor uses portable workspace identities.
   `TYLINA_LIVE_IMAGES=1` explicitly enables image input. The published site also passes with
   `deepseek-v4-flash-vision-exp`: real rendered PNGs reach the provider, the Agent describes the
   document image, and a restored second turn retains valid tool history and unchanged source.
-  Runtime choice: [AI SDK's direct Agent transport](https://ai-sdk.dev/docs/reference/ai-sdk-ui/direct-chat-transport)
-  and [DeepSeek provider](https://ai-sdk.dev/providers/ai-sdk-providers/deepseek) are existing library options.
-  Keep Tylina's current bounded browser loop and shared tools while it owns the already-verified
-  checkpoint, interrupted-call recovery and final-compilation contracts. A library replacement must
-  preserve those contracts and the shared UI; it must not introduce a required application server.
+- [x] Adopt the open-source AI SDK `ToolLoopAgent` for browser model/tool orchestration.
+  Keep Tylina's bounded provider adapter, durable pre-execution checkpoints, sequential document
+  transactions, interrupted-call receipts and final-compilation verification around the SDK.
+  Existing stored transcripts remain readable without model requests; refresh restores the selected
+  conversation even without credentials. History has a direct entry and spans workspace connections.
+  API usage persists actual reported tokens and missing-report status, without estimating context or price.
+  Revalidate the migrated runtime against live DeepSeek before publishing it as accepted.
   [WebLLM](https://webllm.mlc.ai/docs/) instead runs model inference through browser hardware acceleration.
   Its model downloads and device requirements make it a separate optional direction, rather than
   a prerequisite for the default API-connected editor.
