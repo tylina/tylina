@@ -61,6 +61,8 @@ remain server-owned, and the editor uses portable workspace identities.
   protection, atomic source/resource Undo and prior native input history across BOM/LF/CRLF changes.
 - [ ] Complete the remaining interaction acceptance.
   Verify Lens, selection, undo/redo, IME, and stale preview across hosts.
+  Resolve the intermittent missing input after repeated Document navigation; passing reruns alone
+  do not establish a fix. Keep receipt-delay coverage and bounded focus/input traces for failures.
 - [x] Implement browser Drafts, recents, files/folders/resources, durable storage,
   file/directory/ZIP imports, ZIP downloads, and browser menus.
   Verify refresh recovery, multiple files, binary preservation, and concurrent tab conflicts.

@@ -1,13 +1,24 @@
 import { expect, test } from '@playwright/test'
 import { exerciseDocumentNavigation } from './fixtures/document-navigation'
 import { savedMain, webMenuAction } from './helpers'
+import { observeDocumentNavigation } from './fixtures/navigation-observer'
+import { writeFile } from 'node:fs/promises'
 
-test('keeps input queued behind repeated Document navigation when the provider opens a source surface', async ({ page }) => {
+for (const delayMs of [0, 80]) test(`keeps input behind Document navigation and source-surface handoff with ${delayMs}ms delayed receipts`, async ({ page }, info) => {
   await page.addInitScript(() => localStorage.setItem('tylina.locale', 'en'))
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
+  const observation = await observeDocumentNavigation(page, delayMs)
   await page.goto('/')
-  await exerciseDocumentNavigation(page)
+  try {
+    await exerciseDocumentNavigation(page)
+    if (delayMs > 0) expect((await observation()).delayed).toBeGreaterThan(0)
+  } catch (error) {
+    const path = info.outputPath('navigation-events.json')
+    await writeFile(path, JSON.stringify(await observation(), null, 2))
+    await info.attach('navigation-events', { contentType: 'application/json', path })
+    throw error
+  }
   const source = await savedMain(page)
   await page.reload()
   await expect.poll(() => savedMain(page)).toBe(source)
