@@ -8,6 +8,7 @@ import { THEOREM_EN } from './locale-theorem'
 import { SOURCE_LENS_EN } from './locale-source-lens'
 import { EDITING_EN } from './locale-editing'
 import { SLIDES_EN } from './locale-slides'
+import { CHROME_EN } from './locale-chrome'
 
 export type LocalePreference = 'system' | 'en' | 'zh-CN'
 export type AppLocale = 'en' | 'zh-CN'
@@ -411,9 +412,7 @@ const en = {
   'image.unsupportedContext': 'Images cannot be inserted inside comments or raw text.',
   'image.tooLarge': 'The image is empty or larger than 32 MB.',
   'image.failed': 'The image could not be inserted.',
-  'chrome.controls': 'Window controls',
-  'chrome.modeTitle': 'Current mode: {mode}. Click to switch.',
-  'chrome.modeLabel': 'Switch editor mode. Current mode: {mode}.',
+  ...CHROME_EN,
   'tool.outline': 'Outline',
   'tool.labels': 'Labels',
   'tool.bibliography': 'Bib',

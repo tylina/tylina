@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { JSX, PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import IconColumns2 from '@tabler/icons-react/dist/esm/icons/IconColumns2.mjs'
 import IconHistory from '@tabler/icons-react/dist/esm/icons/IconHistory.mjs'
@@ -153,15 +154,16 @@ function DocumentChromeSurfaceContent({
   chromeEnabled: boolean
 }): JSX.Element {
   const chrome = useAppTitlebarChrome()
+  const hosted = Boolean(useEditorHost()?.chrome)
   return (
     <div
       className="documentChromeSurface"
       data-titlebar-revealed={chrome.isTitlebarChromeRevealed ? 'true' : 'false'}
-      onPointerMove={chrome.handleAppPointerMove}
-      onPointerLeave={chrome.handleAppPointerLeave}
+      onPointerMove={hosted ? undefined : chrome.handleAppPointerMove}
+      onPointerLeave={hosted ? undefined : chrome.handleAppPointerLeave}
     >
       {chromeEnabled ? (
-        <AppTitlebar dock={chrome.titlebarChromeDock} {...titlebarProps} />
+        <AppTitlebar dock={hosted ? 'right' : chrome.titlebarChromeDock} {...titlebarProps} />
       ) : null}
       {children}
     </div>
@@ -182,7 +184,7 @@ export function AppTitlebar({
 }: AppTitlebarProps): JSX.Element {
   const { t } = useI18n()
   const previewZoom = useDocumentPreviewZoomChrome()
-  const hostOwnsChrome = useEditorHost()?.chrome === 'host'
+  const toolbar = useEditorHost()?.chrome?.documentControls
   const controls = [
     ...(previewZoom.isZoomed ? [
       <button
@@ -190,7 +192,15 @@ export function AppTitlebar({
         className="previewZoomResetButton"
         data-action="reset-preview-zoom"
         key="preview-zoom-reset"
-        onClick={previewZoom.reset}
+        onPointerDown={(event) => { if (event.button === 0) event.preventDefault() }}
+        onClick={(event) => {
+          if (document.activeElement === event.currentTarget) {
+            const next = Array.from(event.currentTarget.parentElement!.querySelectorAll('button'))
+              .find((button) => button !== event.currentTarget && !button.disabled && button.getClientRects().length > 0)
+            next?.focus({ preventScroll: true })
+          }
+          previewZoom.reset()
+        }}
         title={`${t('slides.zoom.reset')} (${previewZoom.percentage}%)`}
         type="button"
       >
@@ -201,7 +211,7 @@ export function AppTitlebar({
       className="slidesModeButton"
       type="button"
       title={t(isSlidesModeEnabled ? 'slides.exit' : 'menu.slidesMode')}
-      aria-label={t(isSlidesModeEnabled ? 'slides.exit' : 'menu.slidesMode')}
+      aria-label={toolbar ? t('chrome.slides') : t(isSlidesModeEnabled ? 'slides.exit' : 'menu.slidesMode')}
       aria-pressed={isSlidesModeEnabled}
       onClick={onToggleSlidesMode}
       key="slides"
@@ -235,7 +245,8 @@ export function AppTitlebar({
       className="modeButton"
       type="button"
       title={t('chrome.modeTitle', { mode: editorMode })}
-      aria-label={t('chrome.modeLabel', { mode: editorMode })}
+      aria-label={toolbar ? t('chrome.split') : t('chrome.modeLabel', { mode: editorMode })}
+      aria-pressed={editorMode === 'split'}
       onClick={() => onSwitchMode(nextProductMode[editorMode])}
       key="mode"
     >
@@ -245,7 +256,8 @@ export function AppTitlebar({
       className="workspaceSidebarTopToggle"
       type="button"
       title={t(isWorkspaceSidebarCollapsed ? 'workspace.open' : 'workspace.close')}
-      aria-label={t(isWorkspaceSidebarCollapsed ? 'workspace.open' : 'workspace.close')}
+      aria-label={toolbar ? t('chrome.sidebar') : t(isWorkspaceSidebarCollapsed ? 'workspace.open' : 'workspace.close')}
+      aria-pressed={!isWorkspaceSidebarCollapsed}
       onClick={onToggleWorkspaceSidebar}
       key="sidebar"
     >
@@ -256,12 +268,12 @@ export function AppTitlebar({
       )}
     </button>
   ]
-  const visibleControls = hostOwnsChrome ? controls.filter((control) => control.key === 'preview-zoom-reset') : controls
-  return (
-    <div className="appTitlebar" data-dock={dock} aria-label={t('chrome.controls')}>
+  const surface = (
+    <div className="appTitlebar" data-dock={dock} data-presentation={toolbar ? 'toolbar' : 'floating'} aria-label={t('chrome.controls')}>
       <div className="appTitlebarControls">
-        {dock === 'left' ? [...visibleControls].reverse() : visibleControls}
+        {dock === 'left' ? [...controls].reverse() : controls}
       </div>
     </div>
   )
+  return toolbar ? createPortal(surface, toolbar) : surface
 }

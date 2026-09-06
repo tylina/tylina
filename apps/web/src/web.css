@@ -2,17 +2,28 @@ body { display: flex; flex-direction: column; overflow: hidden; }
 #root { flex: 1; min-height: 0; height: auto; }
 #web-toolbar[hidden] { display: none; }
 #web-toolbar {
-  display: grid; grid-template-columns: 1fr minmax(0, 1fr) 1fr; align-items: center;
+  position: relative; display: flex; justify-content: space-between; align-items: center;
   gap: 12px; flex: 0 0 34px; padding: 0 10px;
   border-bottom: 1px solid var(--tylina-border-subtle); background: var(--tylina-surface);
   color: var(--tylina-text); font: 12px var(--tylina-font-ui);
 }
 .web-navigation, .web-navigation nav, .web-view-controls { display: flex; align-items: center; }
 .web-navigation { min-width: max-content; gap: 12px; }
-.web-brand { font-size: 13px; font-weight: 650; letter-spacing: -.4px; }
-.web-document-identity { min-width: 0; display: grid; justify-items: center; }
+.web-brand { display: flex; align-items: center; gap: 6px; color: inherit; text-decoration: none;
+  font-size: 13px; font-weight: 650; letter-spacing: -.4px; border-radius: 4px; }
+.web-brand img { display: block; }
+.web-brand:hover { color: var(--tylina-accent); }
+.web-brand:focus-visible { outline: 2px solid var(--tylina-border-focus); outline-offset: 2px; }
+.web-document-identity { position: absolute; left: min(50%, var(--web-title-inset, 50%));
+  right: min(50%, var(--web-title-inset, 50%)); min-width: 0; display: grid; justify-items: center; pointer-events: none; }
 .web-document-title { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 550; }
 .web-view-controls { justify-content: flex-end; gap: 4px; }
+#web-toolbar .appTitlebar { position: static; height: auto; padding: 0; z-index: auto; }
+#web-toolbar .appTitlebarControls button { display: grid; place-items: center; width: 28px; height: 28px;
+  padding: 0; opacity: 1; pointer-events: auto; box-shadow: none; border: 0; color: var(--tylina-text-muted); }
+#web-toolbar .appTitlebarControls button:disabled { opacity: .4; }
+#web-toolbar .appTitlebarControls button:not(:hover):not([aria-pressed='true']) { background: transparent; }
+#web-toolbar .appTitlebarControls button[aria-pressed='true'] { color: var(--tylina-text); }
 #web-toolbar button, .tylina-browser-dialog button {
   color: inherit; font: inherit; white-space: nowrap; border: 0; border-radius: 4px;
   background: transparent; padding: 5px 8px; cursor: pointer;
@@ -43,22 +54,22 @@ body { display: flex; flex-direction: column; overflow: hidden; }
 .tylina-browser-dialog form > div { display: flex; justify-content: flex-end; gap: 8px; }
 .tylina-browser-dialog button { background: var(--tylina-surface-active); }
 @media (max-width: 780px) {
-  #web-toolbar { grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; }
-  .web-brand { display: none; }
+  #web-toolbar { gap: 8px; }
+  .web-brand span { display: none; }
+  .web-navigation { gap: 7px; }
 }
 @media (max-width: 400px) {
   #web-toolbar { padding-inline: 8px; }
   .web-navigation { gap: 7px; }
   #web-toolbar .web-menu > button { padding-inline: 7px; }
-  .web-view-controls { gap: 0; }
+  .web-view-controls, #web-toolbar .appTitlebarControls { gap: 0; }
 }
 @media (max-width: 600px) {
-  #web-toolbar .web-secondary-control { display: none; }
+  #web-toolbar .appTitlebarControls .slidesModeButton, #web-toolbar .appTitlebarControls .historyButton { display: none; }
 }
-#web-toolbar { grid-template-columns: auto minmax(0, 1fr) auto; }
 .web-menu-back { border-bottom: 1px solid var(--tylina-border-subtle) !important; margin-bottom: 4px; font-weight: 600 !important; }
 .web-navigation .web-compact-menu { display: none; }
-@media (max-width: 900px) {
+@media (max-width: 1160px) {
   .web-navigation .web-full-menu { display: none; }
   .web-navigation .web-compact-menu { display: flex; }
 }

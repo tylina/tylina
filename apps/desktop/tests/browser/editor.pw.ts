@@ -109,6 +109,9 @@ test('failed IndexedDB writes keep edits available for ZIP recovery and prevent 
     return event.defaultPrevented
   })
   expect(guarded).toBe(true)
+  await page.locator('.web-brand').click()
+  expect(new URL(page.url()).origin).toBe('http://127.0.0.1:4181')
+  await expect(page.locator('#web-notice')).toContainText('Browser storage is full')
   expect(await downloadMain(page)).toBe('Saved before quota.\n\nRecovery copy after quota.')
   await page.evaluate(() => {
     const key = Symbol.for('tylina-test-original-put')
@@ -119,4 +122,18 @@ test('failed IndexedDB writes keep edits available for ZIP recovery and prevent 
   await expect.poll(() => savedMain(page)).toBe('Saved before quota.\n\nRecovery copy after quota.')
   await expect(page.locator('.workspaceSaveNotice')).toBeHidden()
   await expect(page.locator('#web-notice')).toBeHidden()
+})
+
+test('returning to the website saves the latest input and Back restores the local document', async ({ page }) => {
+  await page.goto('/')
+  const input = page.getByTestId('document-input-bridge')
+  await input.waitFor(); await input.focus()
+  await page.keyboard.insertText('A local document before leaving.')
+  await page.route('https://tylina.github.io/', (route) => route.fulfill({ contentType: 'text/html',
+    body: '<!doctype html><title>Tylina website</title><h1>Tylina website</h1>' }))
+  await page.locator('.web-brand').click()
+  await expect(page).toHaveURL('https://tylina.github.io/')
+  await page.goBack()
+  await expect.poll(() => savedMain(page)).toBe('A local document before leaving.')
+  await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
 })

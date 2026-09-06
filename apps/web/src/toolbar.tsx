@@ -1,8 +1,8 @@
 import { useEffect, useReducer, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { IconSettings, IconLayoutSidebar, IconColumns2, IconFilePlus,
+import { IconSettings, IconFilePlus,
   IconFolderOpen, IconDownload, IconDeviceFloppy, IconCopy, IconTypography, IconChartBar,
-  IconPresentation, IconHistory } from '@tabler/icons-react'
+  IconHistory } from '@tabler/icons-react'
 import { translateBrowser as t, type createBrowserHost } from '@tylina/browser-host'
 import { createWorkspacePathBasename } from '@tylina/editor-host/workspace-path'
 import { HELP_GUIDE_DOCUMENTS, HELP_PRODUCT_DOCUMENTS, HELP_EXTERNAL_URLS } from '@tylina/editor-host/help-documents'
@@ -12,12 +12,14 @@ import { createMenuFocus } from './menu-focus'
 import { mountShortcuts } from './shortcuts'
 import { createEditorMenus } from './editor-menus'
 import manifest from '../package.json'
+import { Brand } from './brand'
+import { useToolbarLayout } from './toolbar-layout'
 
 type Browser = Awaited<ReturnType<typeof createBrowserHost>>
 type Props = { browser: Browser; onError(error: unknown): void }
 const icon = { size: 16, stroke: 1.65, 'aria-hidden': true as const }
 
-function Toolbar({ browser, onError, restoreEditor }: Props & { restoreEditor(): void }) {
+function Toolbar({ browser, onError, restoreEditor, documentControls }: Props & { restoreEditor(): void; documentControls: HTMLElement }) {
   const { menus, tools, lifecycle, host } = browser
   const [, update] = useReducer((value: number) => value + 1, 0)
   useEffect(() => {
@@ -27,7 +29,8 @@ function Toolbar({ browser, onError, restoreEditor }: Props & { restoreEditor():
     document.addEventListener('fullscreenchange', update)
     return () => { unsubscribers.forEach((dispose) => dispose()); observer.disconnect(); document.removeEventListener('fullscreenchange', update) }
   }, [browser])
-  const { displayState, fileState } = menus.getState()
+  const { fileState } = menus.getState()
+  const layout = useToolbarLayout()
   const ready = lifecycle.isReady()
   const identity = lifecycle.identity()
   const entry = fileState.recentEntries.find((entry) => entry.rootPath === identity?.rootPath)
@@ -76,9 +79,6 @@ function Toolbar({ browser, onError, restoreEditor }: Props & { restoreEditor():
     [{ label: t('website'), action: () => { window.open(HELP_EXTERNAL_URLS.website, '_blank', 'noopener,noreferrer') } },
       { label: translate(locale, 'help.feedback'), action: () => { window.open(HELP_EXTERNAL_URLS.feedback, '_blank', 'noopener,noreferrer') } }]
   ]
-  const toolButton = (label: string, child: ReactNode, callback: () => void, pressed?: boolean, secondary = false) =>
-    <button type="button" className={`web-icon-button${secondary ? ' web-secondary-control' : ''}`} aria-label={label} title={label} disabled={!ready}
-      aria-pressed={pressed} onClick={callback}>{child}</button>
   const mainGroups = [
     { label: t('fileMenu'), groups: file }, { label: editing.editLabel, groups: editing.edit },
     { label: editing.formatLabel, groups: editing.format }, { label: t('insert'), groups: editing.insertion },
@@ -86,8 +86,8 @@ function Toolbar({ browser, onError, restoreEditor }: Props & { restoreEditor():
     { label: editing.viewLabel, groups: editing.view }, { label: t('helpMenu'), groups: help }
   ]
   return <>
-    <div className="web-navigation">
-      <span className="web-brand">Tylina</span>
+    <div className="web-navigation" ref={layout.navigation}>
+      <Brand browser={browser} onError={onError} />
       <nav aria-label={t('mainMenu')} className="web-full-menu" data-focus-return-target="web-compact-menu">
         {mainGroups.map((group, index) => <Menu key={group.label} {...group} triggerId={index === 0 ? 'web-file-menu' : undefined} restoreEditor={restoreEditor} />)}
       </nav>
@@ -98,21 +98,20 @@ function Toolbar({ browser, onError, restoreEditor }: Props & { restoreEditor():
     <div className="web-document-identity">
       <span className="web-document-title" title={title}>{title}</span>
     </div>
-    <div className="web-view-controls">
-      {toolButton(t('sidebar'), <IconLayoutSidebar {...icon} />, () => menus.commands.setSidebarVisible.emit(!displayState.sidebarVisible), displayState.sidebarVisible)}
-      {toolButton(t('split'), <IconColumns2 {...icon} />, () => menus.commands.setSplitView.emit(!displayState.splitView), displayState.splitView)}
-      {toolButton(t('slides'), <IconPresentation {...icon} />, () => menus.commands.setSlidesMode.emit(!displayState.slidesMode), displayState.slidesMode, true)}
-      <button type="button" className="web-icon-button web-secondary-control" aria-label={t('history')} title={t('history')}
-        disabled={!fileState.canShowHistory} onClick={() => browser.history.show()}><IconHistory {...icon} /></button>
-      {toolButton(t('settings'), <IconSettings {...icon} />, () => { void host.editorSettings?.showSettings() })}
+    <div className="web-view-controls" ref={layout.controls}>
+      <div ref={(element) => { if (element && documentControls.parentElement !== element) element.append(documentControls) }} />
+      <button type="button" className="web-icon-button" aria-label={t('settings')} title={t('settings')}
+        onClick={() => { void host.editorSettings?.showSettings() }}><IconSettings {...icon} /></button>
     </div>
   </>
 }
 
 export function mountToolbar(element: HTMLElement, browser: Browser, onError: Props['onError']) {
+  const documentControls = document.createElement('div')
+  browser.host.chrome = { documentControls }
   const root = createRoot(element)
   const focus = createMenuFocus(element)
-  root.render(<Toolbar browser={browser} onError={onError} restoreEditor={focus.restore} />)
+  root.render(<Toolbar browser={browser} onError={onError} restoreEditor={focus.restore} documentControls={documentControls} />)
   const disposeShortcuts = mountShortcuts(browser, onError)
   return () => { disposeShortcuts(); root.unmount(); focus.dispose() }
 }

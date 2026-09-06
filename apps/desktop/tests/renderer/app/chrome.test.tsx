@@ -10,6 +10,7 @@ import {
   useAppTitlebarChrome
 } from '../../../../../packages/editor/src/app/chrome'
 import { LocaleProvider } from '../../../../../packages/editor/src/app/locale'
+import { EditorHostProvider } from '../../../../../packages/editor/src/app/editor-host'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean })
   .IS_REACT_ACT_ENVIRONMENT = true
@@ -23,6 +24,31 @@ afterEach(() => {
 })
 
 describe('App titlebar chrome', () => {
+  test('a host toolbar receives the same live document controls and releases them on unmount', () => {
+    const container = document.createElement('div'), toolbar = document.createElement('header')
+    document.body.append(container, toolbar)
+    root = createRoot(container)
+    const showAgent = vi.fn(), switchMode = vi.fn()
+    const render = (split: boolean) => act(() => root!.render(
+      <EditorHostProvider host={{ chrome: { documentControls: toolbar } }}><LocaleProvider>
+        <AppTitlebar dock="right" editorMode={split ? 'split' : 'document'} isWorkspaceSidebarCollapsed
+          isWorkspaceHistoryAvailable isSlidesModeEnabled={false} onShowAgent={showAgent}
+          onToggleSlidesMode={vi.fn()} onShowWorkspaceHistory={vi.fn()} onToggleWorkspaceSidebar={vi.fn()}
+          onSwitchMode={switchMode} />
+      </LocaleProvider></EditorHostProvider>
+    ))
+    render(false)
+    expect(container.querySelector('button')).toBeNull()
+    act(() => toolbar.querySelector<HTMLButtonElement>('.agentButton')!.click())
+    expect(showAgent).toHaveBeenCalledOnce()
+    act(() => toolbar.querySelector<HTMLButtonElement>('.modeButton')!.click())
+    expect(switchMode).toHaveBeenCalledWith('split')
+    render(true)
+    expect(toolbar.querySelector('.modeButton')!.getAttribute('aria-pressed')).toBe('true')
+    act(() => root!.unmount()); root = null
+    expect(toolbar.children).toHaveLength(0)
+  })
+
   test('opens the shared Version History runtime from the floating button', () => {
     const onShowWorkspaceHistory = vi.fn()
     const container = document.createElement('div')

@@ -94,6 +94,9 @@ remain server-owned, and the editor uses portable workspace identities.
   Preserve exact paste-event representations without a second browser permission request;
   native hosts retain their system clipboard formats. Verify narrow/dark layout, invalid-source
   feedback, focus containment and cancellation, plus real Electron clipboard, compilation and autosave.
+  Reject oversized or invalid UTF-8 files without replacing input. Invalidate delayed file/clipboard
+  reads on input, IME, tab and format changes; reject stale compiled candidates before debounce.
+  Verify model races and real browser recovery with actual compilation and native clipboard insertion.
 - [x] Publish the shared English and Chinese Help catalog as bounded, immutable, lazy assets.
   Open editable local editions through shared workspace loading and save protection; preserve
   notes, offline page changes and reload. Verify all twenty guides with real WASM PDF exports,
@@ -107,6 +110,10 @@ remain server-owned, and the editor uses portable workspace identities.
 - [ ] Match the desktop product menus and contextual controls, including template browsing,
   bundled Slides, template insertion, history, presentation and help. Keep the compact toolbar
   and preserve caret, selection, keyboard access and focus restoration across menu actions.
+- [x] Mount the shared Document controls in the Web toolbar: Reset, Slides, Agent, History,
+  Split and Sidebar use the same renderer state and actions as Electron. Retain native floating
+  controls and preserve pointer/keyboard focus when Reset disappears. Center titles on the full
+  window, keep narrow controls available, and save before the brand link returns to the website.
 - [x] Share the application icon across desktop, the website and the embedding; provide
   a browser favicon and touch icon. Cancel preview pinch gestures at the native wheel boundary
   so document zoom cannot also change the browser or embedding host's scale.

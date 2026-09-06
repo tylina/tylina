@@ -54,7 +54,6 @@ async function openWorkspace(workspace: EmbeddedWorkspace, revision?: string) {
   if (stopped) { next.dispose(); throw new Error('The embedding was disposed') }
   browser = next
   database = nextDatabase
-  next.host.chrome = config!.toolbar === false ? undefined : 'host'
   toolbar.hidden = config!.toolbar === false
   if (!toolbar.hidden) disposers.push(mountToolbar(toolbar, next, report))
   disposers.push(next.lifecycle.subscribeWorkspace(() => peer!.emit('change')))

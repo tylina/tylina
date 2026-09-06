@@ -44,6 +44,21 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(file).toBeFocused()
     await expect(page.getByRole('menu')).toHaveCount(0)
 
+    for (const width of [1440, 1200, 1024, 720, 390, 320]) {
+      await page.setViewportSize({ width, height: 844 })
+      await expect.poll(() => page.locator('#web-toolbar').evaluate((toolbar) => {
+        const title = toolbar.querySelector('.web-document-title')!.getBoundingClientRect()
+        const navigation = toolbar.querySelector('.web-navigation')!.getBoundingClientRect()
+        const controls = toolbar.querySelector('.web-view-controls')!.getBoundingClientRect()
+        return Math.abs(title.x + title.width / 2 - innerWidth / 2) < 1 &&
+          title.x >= navigation.right && title.right <= controls.left && title.width > 0
+      })).toBe(true)
+      await expect(page.locator('.web-brand')).toBeVisible()
+      await expect(page.locator('.web-brand')).toHaveAttribute('href', 'https://tylina.github.io/')
+      await expect(page.locator('#web-toolbar').getByRole('button', { name: 'Agent', exact: true })).toBeVisible()
+      expect(await page.locator('.documentChromeSurface .appTitlebar').count()).toBe(0)
+    }
+
     await page.setViewportSize({ width: 390, height: 844 })
     await expect.poll(() => page.locator('#web-toolbar').evaluate((element) => element.getBoundingClientRect().height)).toBeLessThanOrEqual(34)
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)

@@ -19,9 +19,8 @@ export async function mount() {
     return transaction(update)
   }
   browser = await createBrowserHost({ database, onError: (error) => errors.push(error.message) })
-  browser.host.chrome = 'host'
-  mountEditorWindow(document.getElementById('root')!, browser.host)
   mountToolbar(document.getElementById('web-toolbar')!, browser, (error) => errors.push(String(error)))
+  mountEditorWindow(document.getElementById('root')!, browser.host)
 }
 export const snapshot = () => browser.lifecycle.snapshot()
 const workspace = () => browser.agentWorkspace(browser.lifecycle.identity()!.rootPath)

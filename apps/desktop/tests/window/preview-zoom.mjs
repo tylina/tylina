@@ -23,18 +23,28 @@ try {
   const preview = page.getByTestId('document-preview')
   const beforeScale = await page.evaluate(() => [visualViewport?.scale, devicePixelRatio])
   const cdp = await page.context().newCDPSession(page)
-  const pinch = async () => {
+  const pinch = async (keyboard = false) => {
     const bounds = await preview.boundingBox()
     await cdp.send('Input.synthesizePinchGesture', {
       x: bounds.x + 240, y: bounds.y + 180, scaleFactor: 1.5, gestureSourceType: 'mouse'
     })
     await expect.poll(() => preview.getAttribute('data-preview-zoom')).not.toBe('1')
     expect(await page.evaluate(() => [visualViewport?.scale, devicePixelRatio])).toEqual(beforeScale)
-    await page.locator('[data-action="reset-preview-zoom"]').focus()
-    await page.locator('[data-action="reset-preview-zoom"]').click()
+    const reset = page.locator('[data-action="reset-preview-zoom"]')
+    const input = page.getByTestId('document-input-bridge')
+    if (keyboard) {
+      await reset.focus()
+      await page.keyboard.press('Enter')
+    } else {
+      await input.focus()
+      const chrome = await page.locator('.documentChromeSurface').boundingBox()
+      await page.mouse.move(chrome.x + chrome.width - 30, chrome.y + 20)
+      await reset.click()
+    }
     await expect(preview).toHaveAttribute('data-preview-zoom', '1')
+    await expect(keyboard ? page.locator('.slidesModeButton') : input).toBeFocused()
   }
-  await pinch()
+  await pinch(true)
   await page.locator('.slidesModeButton').focus()
   await page.locator('.slidesModeButton').click()
   await expect(preview).toHaveAttribute('data-slides-mode', 'true')

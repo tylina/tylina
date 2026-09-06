@@ -24,10 +24,9 @@ function showError(error: unknown, context?: 'workspace-persistence') {
 
 try {
   const browser = await createBrowserHost({ ...await readHostRuntime(showError), helpAssets, onError: showError })
-  browser.host.chrome = 'host'
+  const disposeToolbar = mountToolbar(document.getElementById('web-toolbar')!, browser, showError)
   const editor = mountEditorWindow(root, browser.host)
   const disposeRouter = mountWorkspaceRouter(browser, showError)
-  const disposeToolbar = mountToolbar(document.getElementById('web-toolbar')!, browser, showError)
   const disposeNotice = browser.lifecycle.subscribe(() => {
     if (persistenceFailure && browser.lifecycle.isReady() && !browser.lifecycle.hasPendingChanges()) {
       notice.hidden = true

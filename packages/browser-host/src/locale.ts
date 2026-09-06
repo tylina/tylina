@@ -5,6 +5,7 @@ const messages = {
   save: ['Save', '保存'], saveCopy: ['Save a copy…', '另存副本…'], downloadZip: ['Download ZIP', '下载 ZIP'],
   saved: ['Saved in this browser', '已保存到此浏览器'], unsaved: ['Unsaved changes', '未保存的修改'],
   find: ['Find', '查找'], split: ['Split', '双栏'], sidebar: ['Sidebar', '侧栏'], settings: ['Settings', '设置'],
+  finishEditBeforeLeave: ['Finish the current edit before returning to the Tylina website.', '请先完成当前编辑，再返回 Tylina 官网。'],
   fonts: ['Fonts', '字体'], insert: ['Insert', '插入'], statistics: ['Statistics', '统计'],
   fileMenu: ['File', '文件'], toolsMenu: ['Tools', '工具'], mainMenu: ['Main menu', '主菜单'],
   templates: ['Templates', '模板'], browseTemplates: ['Browse templates…', '浏览模板…'],

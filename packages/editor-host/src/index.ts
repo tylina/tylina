@@ -6,8 +6,8 @@ import type { WorkspaceGitApi } from './workspace-git'
 export type EditorHost = Partial<TylinaApi> & {
   workspaceLinks?: WorkspaceLinksApi
   workspaceGit?: WorkspaceGitApi
-  /** A host toolbar owns navigation; Document retains its contextual zoom reset. */
-  chrome?: 'host'
+  /** Renderer-owned document controls can be placed in the host's toolbar. */
+  chrome?: { documentControls: HTMLElement }
   /** Embedded hosts own workspace selection; files and tools remain available. */
   workspaceNavigation?: false
 }

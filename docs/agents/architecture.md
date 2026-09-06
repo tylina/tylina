@@ -100,6 +100,11 @@ Electron renderer 入口只挂载编辑器与 presenter，原生窗口 API 仍�
 文件拖入通过 `File` bytes 传递；浏览器对象不得伪装成 native filesystem path。
 浏览器不提供 Finder/Explorer reveal capability，共享菜单按宿主能力显示对应操作。
 Web 菜单通过同一 EditorCommandsApi 进入共享命令路由，不另建 source edit 或 history。
+宿主可提供 toolbar 的 DOM 插槽；共享 Document chrome 通过 portal 渲染同一组
+Reset、Slides、Agent、History、Split 与 Sidebar 控件，保留 editor context 和真实状态。
+Web 只拥有菜单、品牌导航、标题布局与 Settings 入口，不复制 Document 按钮的行为。
+标题按整个窗口居中，并按左右控件实际宽度对称避让；窄窗口保留品牌与 Agent 入口。
+返回官网先完成当前保存；输入仍在编辑或保存失败时保留页面与当前文档。
 剪贴板读取与表示识别分离：宿主负责系统权限、字节上限和取消，
 共享契约识别 Typst、HTML、Markdown、TeX、Office 与编辑器 metadata。
 浏览器读取 HTML 时保留原始剪贴板标记；这些内容只交给共享转换边界，不作为可执行 DOM 插入。
@@ -408,7 +413,12 @@ Skill resource reader 只拥有 packaged Skills root，
 `packages/agent-tools` 共用资源路径、文本类型、UTF-8、128 KiB 上限与 SHA-256 结果契约。
 Electron adapter 负责可信目录和文件系统读取；Web 构建从同一目录发布内容寻址的文本资源。
 浏览器按需获取 manifest 和指定资源，校验长度与 hash，并限制内存缓存；打开文档不预载 Skills。
-浏览器的模型 transport 与 tool loop 位于 `packages/browser-host/src/agent`，
+浏览器的模型 transport 与 tool loop 位于 `packages/browser-host/src/agent`。
+独立 Web 应用只需静态托管；会话调度与文档工具在网页 JavaScript 中运行，
+Typst 编译使用浏览器 WASM Worker，模型推理由用户配置的 API 服务执行。
+不要求用户安装程序或启动本机服务，也不通过 Tylina 代理转发 API Key 和文档内容。
+ACP stdio 与本机 MCP 进程由 Electron 或 Node 宿主提供，不能在 Web 中伪装成可用能力。
+模型 transport 与 tool loop
 不持有 canonical source 或凭据存储。HTTP 请求拒绝重定向，支持取消，并限制 body、event 和 idle 时间。
 只有包含完成标记和 finish reason 的完整响应才能进入模型会话或执行工具；
 `length`、中断、无效参数和断流不能被当作完成。
@@ -1022,7 +1032,9 @@ Document 与 Slides 的 zoom 由 renderer viewport controller 持有，并使用
 Slides 根据主舞台 content box 与当前页真实 aspect ratio 先计算 fit size，再乘 zoom ratio。
 缩放后的 Slides stage 是独立 scroll viewport；overlay 与 SVG 仍共享同一个 stack，
 selection drag auto-scroll 也必须滚动该 viewport。Ctrl/Cmd+wheel 在翻页状态机之前消费。
-renderer-local bridge 只向页面顶部 contextual chrome 报告当前倍率并注册 Reset；
+renderer-local bridge 只向共享 Document chrome 报告当前倍率并注册 Reset；
+浮动控件与宿主 toolbar 使用同一状态。鼠标重置保留原输入焦点；
+键盘激活后焦点转到下一个可见控件，不能随 Reset 的消失落到 body。
 它不把 zoom 写进 App、editor state、source 或 Slides 底部控制条。
 filmstrip 是现有 Outline 工具面的 physical-page 变体，
 不是 workspace/files 的第三种 primary sidebar view；
@@ -1265,6 +1277,9 @@ Document smart paste 由一次解析产生 plain/Markdown/Typst/HTML/TeX 候选�
 临时格式选择器只在 exact file/revision/range/source 仍匹配时替换同一选区，任一 caret、selection、surface 或 source 变化立即关闭。
 File → Import Content 复用同一候选模型，但每个获准的原始 clipboard text MIME 或导入文件是独立 Source tab；
 Source tabs 只展示这次 clipboard 真实提供的获准 representations，不伪造空 MIME。
+异步文件与剪贴板读取受独立 generation 约束；新的输入、IME、tab 或格式选择使旧读取失效。
+读取失败保留当前 raw source，并显示独立错误；超限文件在读取前拒绝，文本必须是有效 UTF-8。
+原始输入变化时同步使旧候选失效；只有匹配当前候选、格式、目标与 workspace 的成功预览才能插入。
 tab 自己持有 raw text、MIME 与 format intent，active tab identity 必须进入 conversion generation scope，
 不能用另一个 representation 的 text 生成当前候选。Import Content 的 Plain/Markdown/Typst/HTML/TeX/MathML 解释格式始终可选；
 选中后由对应 parser 解释当前 tab 的 exact raw text，无法转换或编译时显示当前错误并禁止 Insert，而不是预先隐藏或禁用格式选项。

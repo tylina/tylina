@@ -7,6 +7,7 @@ import { THEOREM_ZH } from './locale-theorem'
 import { SOURCE_LENS_ZH } from './locale-source-lens'
 import { EDITING_ZH } from './locale-editing'
 import { SLIDES_ZH } from './locale-slides'
+import { CHROME_ZH } from './locale-chrome'
 import { FONT_WORKFLOWS_ZH } from './locale-document-tools'
 
 export const zh: Record<TranslationKey, string> = {
@@ -329,8 +330,8 @@ export const zh: Record<TranslationKey, string> = {
   'image.unsupportedContext': '不能在注释或原始文本内部插入图片。',
   'image.tooLarge': '图片为空或超过 32 MB。',
   'image.failed': '无法插入图片。',
-  'chrome.controls': '窗口控件', 'chrome.modeTitle': '当前模式：{mode}。点击切换。',
-  'chrome.modeLabel': '切换编辑器模式。当前模式：{mode}。', 'tool.outline': '大纲',
+  ...CHROME_ZH,
+  'tool.outline': '大纲',
   'tool.labels': '标签', 'tool.bibliography': '文献', 'tool.nodes': '节点',
   'tool.loading': '正在加载…',
   'tool.none': '没有找到{name}。',

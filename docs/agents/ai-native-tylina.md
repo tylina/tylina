@@ -48,7 +48,7 @@ Tylina 重点服务：
 
 ### 能力驱动
 
-- Tylina 根据 ACP 握手和 session 返回的能力决定 UI。
+- Tylina 根据宿主、连接和 session 声明的能力决定 UI；ACP 宿主还使用真实握手结果。
 - Model、mode、effort、commands、MCP 和 session restore 不能按 Agent 名称硬编码。
 - Agent 不支持的能力自然隐藏或明确降级，不能用前端假结果补齐。
 
@@ -99,6 +99,12 @@ Tylina 重点服务：
 第一阶段只要求 global settings。
 Workspace override、同步与团队配置后续单独决定。
 Secrets 进入系统凭据存储，不进入普通配置文件。
+浏览器没有系统凭据存储时，模型密钥默认只保留在当前 tab 的独立存储；
+用户可明确选择在此浏览器记住密钥。文档、Git、链接和会话不包含密钥。
+
+独立 Web 版使用网页中的 JavaScript Agent 调度与 WASM 文档工具，
+浏览器直接请求用户配置的模型 API，不需要 Tylina 后端或本机服务。
+Electron 与 Node 宿主继续提供本机 ACP、MCP 和进程能力。
 
 ### Agent 与 Terminal
 
