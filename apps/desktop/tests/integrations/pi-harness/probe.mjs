@@ -1,7 +1,10 @@
 import { AgentHarness, BACKGROUND_CONTEXT, JsonlSessionRepo } from '@earendil-works/pi-agent-core'
-import { createModels, fauxProvider, fauxAssistantMessage, fauxToolCall } from '@earendil-works/pi-ai'
+import { createModels, fauxProvider } from '@earendil-works/pi-ai'
 import { createProbeFileSystem } from './opfs.mjs'
+import { createBrowserPiProvider } from '../../../../../packages/browser-host/src/agent/pi/provider.ts'
+import { createModelHttp } from '../../../../../packages/browser-host/src/agent/http.ts'
 export { openCrashProbe, inspectCrashProbe, continueCrashProbe, closeCrashProbe } from './crash.mjs'
+export { probeRuntime } from './runtime-probe.mjs'
 
 const context = BACKGROUND_CONTEXT
 const original = '= Pi browser session\n\nOriginal document.'
@@ -27,7 +30,11 @@ export async function probe(resume = false) {
   const session = resume ? await repo.open(metadata, context) : await repo.create({ cwd: '/workspace' }, context)
   const faux = fauxProvider()
   const models = createModels()
-  models.setProvider(faux.provider)
+  let modelCalls = 0
+  models.setProvider(createBrowserPiProvider({ http: createModelHttp(),
+    connection: { baseUrl: `${location.origin}/model`, apiKey: 'browser-probe-key' },
+    model: faux.getModel(), request: { model: faux.getModel().id, thinking: { type: 'enabled' }, reasoning_effort: 'max' },
+    images: true, signal: new AbortController().signal, onUsage: () => { modelCalls++ } }))
   const receipts = {}
   let calls = 0
   const definitions = await editor.listTools()
@@ -48,15 +55,6 @@ export async function probe(resume = false) {
     if (!resume) {
       await harness.setName('Browser session', context)
       await lane.setThinkingLevel('max', context)
-      const call = (name, input) => fauxAssistantMessage(fauxToolCall(name, input), { stopReason: 'toolUse' })
-      faux.setResponses([
-        call('tylina_read_file', { file: 'main.typ' }),
-        () => call('tylina_write_file', { file: 'main.typ', contents: edited,
-          expectedSha256: receipts.tylina_read_file.structuredContent.sha256 }),
-        call('tylina_validate_document', {}),
-        call('tylina_render_page', { page: 1, ppi: 48 }),
-        fauxAssistantMessage('Edited, compiled and rendered the document.')
-      ])
       const run = await lane.prompt('Edit the document, validate it and render the first page.', undefined, context)
       if (!run.ok) throw run.error
       if (run.value.status !== 'completed') throw new Error(`Pi did not complete: ${JSON.stringify(run)}`)
@@ -64,7 +62,7 @@ export async function probe(resume = false) {
     const workspace = await editor.getWorkspace()
     if (workspace.files['main.typ'] !== edited) throw new Error('Document edit did not survive')
     const result = { open, name: await harness.getName(context), effort: await lane.getThinkingLevel(context),
-      entries: await lane.findEntries(undefined, context), modelCalls: faux.state.callCount, toolCalls: calls,
+      entries: await lane.findEntries(undefined, context), modelCalls, toolCalls: calls,
       appends: faults.appends, bytes: faults.bytes, toolCount: definitions.length, source: workspace.files['main.typ'],
       validation: receipts.tylina_validate_document?.structuredContent,
       rendered: receipts.tylina_render_page?.content.some((item) => item.type === 'image' && item.mimeType === 'image/png') }

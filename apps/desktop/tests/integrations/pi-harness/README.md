@@ -3,9 +3,9 @@
 This isolated research probe uses `@earendil-works/pi-agent-core` and `pi-ai` **0.85.1**.
 It exercises the full `AgentHarness` and `JsonlSessionRepo`, not only the low-level Agent loop.
 The probe is isolated from the shipped Agent. The browser host now pins the same Pi packages for
-product integration, but its production turn adapter still uses AI SDK. No Tylina server or local
-Agent process is needed by the browser runtime. The test runner only hosts static build files and
-drives Chromium.
+product integration, but the shipped conversation service still selects AI SDK. No Tylina server or
+local Agent process is needed by the browser runtime. The test runner hosts static build files and
+a controlled HTTP/SSE model fixture, then drives Chromium.
 
 ```sh
 pnpm build:web
@@ -16,7 +16,9 @@ node apps/desktop/tests/integrations/pi-harness/run.mjs --install
 without install scripts. Later runs can omit it. The test bundles for `platform: browser` without
 Node polyfills, uses a disposable browser origin, and writes its report under `.benchmarks/pi-harness-probe`.
 
-The controlled model fixture drives four **real** embedded Tylina tools: read, SHA-guarded write,
+The product Pi provider sends real HTTP/SSE requests to the controlled model fixture, preserving
+reasoning, exact tool IDs, image receipts, usage and the selected effort. It drives four **real**
+embedded Tylina tools: read, SHA-guarded write,
 WASM validation, and page PNG rendering. All 18 shared tool definitions are supplied to Pi with
 sequential execution and `replay: never`. Pi persists the messages and receipts in its own JSONL
 session through an OPFS byte adapter. Reload must preserve the source, transcript, session name and
@@ -29,6 +31,13 @@ page after the embedded host durably acknowledges a real write, before Pi receiv
 Opening the session must be read-only. Explicit continuation must retain the document, create one
 interrupted tool receipt and complete without replaying the write. A second reload must preserve
 that transcript without another model call, tool execution or session append.
+
+The product `openBrowserPiSession` runtime is also exercised directly with the same HTTP fixture,
+the transactional IndexedDB store and all 18 tool definitions. It owns Pi's session, tool execution,
+model calls, cancellation and final document verification. Reload preserves the transcript, name
+and effort without writes or requests. Cancellation immediately after a real write and an HTTP 503
+after the write both retain the document; explicit continuation runs validation and rendering without
+repeating the write. These runtime checks do not yet prove the shared conversation UI integration.
 
 The report measures the combined research bundle, including controlled providers, fault injection
 and both storage adapters. It is not a promised production increment and excludes a real provider's
@@ -53,7 +62,8 @@ The shared browser session lock now prevents concurrent writers across tabs. Pi'
 adapter uses transactional IndexedDB chunks with a 64 MiB / 1,024-record budget per conversation;
 append, replacement, rename, deletion and quota failures are covered by real browser tests. Removing
 a conversation also removes its Pi files atomically and prevents stale adapters from recreating them.
-Those tests establish storage boundaries, not a complete production Pi turn adapter.
+The provider and runtime checks establish execution and storage boundaries; selecting the runtime
+and projecting its durable transcript into the shipped conversation service remain separate work.
 
 The inspected upstream commit is `9767ba275f3e9a5ee0f5c5342249b629ab1b2282` in
 [earendil-works/pi](https://github.com/earendil-works/pi).

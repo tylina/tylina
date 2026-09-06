@@ -6,6 +6,7 @@ import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { gzipSync } from 'node:zlib'
 import { chromium, expect } from '@playwright/test'
+import { serveModel } from './http-fixture.mjs'
 
 const root = fileURLToPath(new URL('../../../../../', import.meta.url))
 const source = dirname(fileURLToPath(import.meta.url))
@@ -32,6 +33,8 @@ const types = { '.js': 'text/javascript', '.html': 'text/html', '.css': 'text/cs
 const server = createServer(async (request, response) => {
   try {
     const url = new URL(request.url, 'http://localhost')
+    if (url.pathname === '/model/chat/completions') { await serveModel(request, response); return }
+    if (url.pathname === '/model-failure/chat/completions') { await serveModel(request, response, true); return }
     if (url.pathname === '/') {
       response.setHeader('content-type', 'text/html')
       response.end('<!doctype html><title>Pi browser acceptance</title><p id="status">Pi browser harness</p><div id="editor" style="height:700px"></div>')
@@ -120,9 +123,48 @@ try {
   assert.equal(reopened.modelCalls + reopened.toolCalls + reopened.appends, 0)
   await recovering.evaluate(async () => (await import('/probe.js')).closeCrashProbe())
   await crashContext.close()
+  await page.reload()
+  const runtime = await page.evaluate(async () => (await import('/probe.js')).probeRuntime())
+  assert.equal(runtime.modelCalls, 5)
+  assert.equal(runtime.toolCalls, 4)
+  assert.equal(runtime.validations, 1)
+  assert.equal(runtime.completed, 4)
+  assert.ok(runtime.chunkWrites > 0)
+  await page.reload()
+  const runtimeRestored = await page.evaluate(async () => (await import('/probe.js')).probeRuntime(true))
+  assert.equal(runtimeRestored.source, runtime.source)
+  assert.deepEqual(runtimeRestored.entries, runtime.entries)
+  assert.equal(runtimeRestored.name, 'Product Pi runtime')
+  assert.equal(runtimeRestored.effort, 'max')
+  assert.equal(runtimeRestored.chunkWrites + runtimeRestored.modelCalls + runtimeRestored.toolCalls + runtimeRestored.validations, 0)
+  await page.reload()
+  const cancelled = await page.evaluate(async () => (await import('/probe.js')).probeRuntime(false, 'cancel'))
+  assert.equal(cancelled.cancelled, true)
+  assert.equal(cancelled.outcome, 'aborted')
+  assert.equal(cancelled.toolCalls, 2)
+  assert.equal(cancelled.validations, 0)
+  await page.reload()
+  const afterCancellation = await page.evaluate(async () => (await import('/probe.js')).probeRuntime(true, 'continue'))
+  assert.equal(afterCancellation.source, runtime.source)
+  assert.equal(afterCancellation.source, cancelled.source)
+  assert.equal(afterCancellation.outcome, 'completed')
+  assert.equal(afterCancellation.toolCalls, 2, 'only validation and rendering run after cancellation; the write is not replayed')
+  await page.reload()
+  const failed = await page.evaluate(async () => (await import('/probe.js')).probeRuntime(false, 'failure'))
+  assert.equal(failed.failureStatus, 503)
+  assert.equal(failed.outcome, 'failed')
+  assert.equal(failed.toolCalls, 2)
+  await page.reload()
+  const afterFailure = await page.evaluate(async () => (await import('/probe.js')).probeRuntime(true, 'continue'))
+  assert.equal(afterFailure.source, failed.source)
+  assert.equal(afterFailure.outcome, 'completed')
+  assert.equal(afterFailure.toolCalls, 2)
   const report = { version: '0.85.1', bytes: script.length, gzipBytes: gzipSync(script).length,
     fresh: { ...fresh, entries: fresh.entries.length }, restored: { ...restored, entries: restored.entries.length }, failedCheckpoint,
-    crashRecovery: { sourcePreserved: true, replayedTools: continued.toolCalls, interruptedReceipt: receipt[0].message } }
+    crashRecovery: { sourcePreserved: true, replayedTools: continued.toolCalls, interruptedReceipt: receipt[0].message },
+    runtime: { ...runtime, entries: runtime.entries.length }, runtimeRestored: { ...runtimeRestored, entries: runtimeRestored.entries.length },
+    cancellation: { outcome: cancelled.outcome, sourcePreserved: true, resumedTools: afterCancellation.toolCalls },
+    modelFailure: { status: failed.failureStatus, sourcePreserved: true, resumedTools: afterFailure.toolCalls } }
   await writeFile(join(output, 'result.json'), JSON.stringify(report, null, 2) + '\n')
   console.log(JSON.stringify(report, null, 2))
 } finally { await browser.close(); await new Promise((resolve) => server.close(resolve)) }
