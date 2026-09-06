@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
 
 import type { EditorState } from '../editor/state'
+import { remapWorkspaceCollectionEntry } from './collections-storage'
 import {
   openEditorSourceFile,
   switchEditorWorkspaceMainFile,
@@ -538,6 +539,7 @@ export function useWorkspaceSession({
           entry,
           result.entry
         )
+        void remapWorkspaceCollectionEntry(entry, result.entry).catch((error) => console.error('Rename workspace grouping failed', error))
         workspaceRecentEntriesRef.current = nextRecentEntries
         setWorkspaceRecentEntries(nextRecentEntries)
 

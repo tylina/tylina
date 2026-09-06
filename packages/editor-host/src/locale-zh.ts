@@ -10,9 +10,11 @@ import { SOURCE_LENS_ZH } from './locale-source-lens'
 import { EDITING_ZH } from './locale-editing'
 import { SLIDES_ZH } from './locale-slides'
 import { CHROME_ZH } from './locale-chrome'
+import { WORKSPACE_COLLECTIONS_ZH } from './locale-workspace-collections'
 import { FONT_WORKFLOWS_ZH } from './locale-document-tools'
 
 export const zh: Record<TranslationKey, string> = {
+  ...WORKSPACE_COLLECTIONS_ZH,
   'export.browserDownload': '下载到电脑。多页结果会一起保存为 ZIP 文件。',
   'export.download': '下载',
   ...FONT_WORKFLOWS_ZH,

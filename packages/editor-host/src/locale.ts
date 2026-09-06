@@ -11,6 +11,7 @@ import { SOURCE_LENS_EN } from './locale-source-lens'
 import { EDITING_EN } from './locale-editing'
 import { SLIDES_EN } from './locale-slides'
 import { CHROME_EN } from './locale-chrome'
+import { WORKSPACE_COLLECTIONS_EN } from './locale-workspace-collections'
 
 export type LocalePreference = 'system' | 'en' | 'zh-CN'
 export type AppLocale = 'en' | 'zh-CN'
@@ -963,6 +964,7 @@ const en = {
   'common.close': 'Close',
   'common.notReady': 'Tinymist is not ready',
   ...APPLICATION_EN,
+  ...WORKSPACE_COLLECTIONS_EN,
 } as const
 
 export type TranslationKey = keyof typeof en

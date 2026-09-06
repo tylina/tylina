@@ -24,6 +24,7 @@ import {
   type WorkspaceTreeEditRequest
 } from './file-tree-model'
 import { useI18n } from '../app/locale'
+import { useDialogFocus } from '../app/use-dialog-focus'
 
 export interface WorkspaceTreeContextItem {
   workspace: WorkspaceSidebarWorkspace
@@ -270,7 +271,8 @@ export function WorkspaceRecentContextMenu({
   onShowInfo,
   onOpenPath,
   onCopyPath,
-  onReveal
+  onReveal,
+  onMoveToGroup
 }: {
   menuRef: RefObject<HTMLDivElement | null>
   state: WorkspaceRecentContextMenuState
@@ -278,12 +280,14 @@ export function WorkspaceRecentContextMenu({
   onOpen: (entry: WorkspaceSidebarRecentEntry) => void
   onRequestRename: (entry: WorkspaceSidebarRecentEntry) => void
   onRequestDelete: (entry: WorkspaceSidebarRecentEntry) => void
+  onMoveToGroup?: (entry: WorkspaceSidebarRecentEntry) => void
   onShowInfo: (request: WorkspacePathActionRequest) => void
   onOpenPath: (request: WorkspacePathActionRequest) => void
   onCopyPath: (request: WorkspacePathActionRequest) => void
   onReveal?: (request: WorkspacePathActionRequest) => void
 }): JSX.Element {
   const { t } = useI18n()
+  useDialogFocus(true, menuRef, onClose)
   const { entry } = state
   const path = entry.kind === 'workspace'
     ? entry.rootPath
@@ -297,6 +301,15 @@ export function WorkspaceRecentContextMenu({
       role="menu"
       style={{ left: state.x, top: state.y }}
       onClick={(event) => event.stopPropagation()}
+      onKeyDown={(event) => {
+        if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
+        event.preventDefault()
+        const buttons = [...event.currentTarget.querySelectorAll('button')]
+        const index = buttons.indexOf(document.activeElement as HTMLButtonElement)
+        const next = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 :
+          (index + (event.key === 'ArrowDown' ? 1 : buttons.length - 1)) % buttons.length
+        buttons[next]?.focus()
+      }}
     >
       {!entry.isActive ? (
         <WorkspaceContextMenuButton
@@ -318,6 +331,11 @@ export function WorkspaceRecentContextMenu({
         }}
       />
       <WorkspaceContextMenuSeparator />
+      {onMoveToGroup ? <WorkspaceContextMenuButton
+        icon={<IconFolderPlus size={15} stroke={1.8} />}
+        label={t('workspace.moveToGroup')}
+        onClick={() => { onMoveToGroup(entry); onClose() }}
+      /> : null}
       <WorkspaceContextMenuButton
         action="show-info"
         icon={<IconInfoCircle size={15} stroke={1.8} />}
@@ -359,6 +377,7 @@ export function WorkspaceRecentContextMenu({
       <WorkspaceContextMenuSeparator />
       <WorkspaceContextMenuButton
         icon={<IconTrash size={15} stroke={1.8} />}
+        action="delete-recent"
         label={entry.kind === 'untitled'
           ? t('workspace.deleteDraft')
           : t('workspace.removeRecents')}

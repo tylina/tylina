@@ -23,6 +23,10 @@ afterEach(() => {
   })
 })
 
+vi.mock('../../../../../packages/editor/src/workspace/collections-storage', () => ({
+  useWorkspaceCollections: () => ({ state: { revision: 0, groups: [], assignments: {}, ungroupedCollapsed: false }, ready: true, error: null, change: vi.fn() })
+}))
+
 describe('WorkspaceSidebar context menus', () => {
   test('shows Typst Document navigation roles and dispatches their toggles', () => {
     const onSwitchMainFile = vi.fn()
@@ -605,7 +609,7 @@ describe('WorkspaceSidebar context menus', () => {
 
     const activeItem = container.querySelector('[data-recent-kind="workspace"]')
     expect(activeItem?.getAttribute('data-active')).toBe('true')
-    expect(activeItem?.hasAttribute('disabled')).toBe(true)
+    expect(activeItem?.getAttribute('aria-current')).toBe('page')
 
     contextMenu(container, '[data-recent-kind="workspace"]')
     expect(screenText(container)).toContain('Rename')

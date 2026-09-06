@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { JSX, MouseEvent } from 'react'
+import type { JSX } from 'react'
 import IconFileText from '@tabler/icons-react/dist/esm/icons/IconFileText.mjs'
 import IconFolder from '@tabler/icons-react/dist/esm/icons/IconFolder.mjs'
 import IconFolders from '@tabler/icons-react/dist/esm/icons/IconFolders.mjs'
@@ -51,6 +51,8 @@ import type { WorkspaceTreeEditRequest } from './file-tree-model'
 import { WorkspaceSidebarResizeHandle } from './sidebar-resize-handle'
 import type { SlidesSidebarModel } from '../document/slides-sidebar'
 import type { OutlineSidebarView } from './outline-view-preference'
+import { WorkspaceRecentItem, createRecentKindLabel } from './recent-item'
+import { WorkspaceCollectionList } from './collections-ui'
 
 type WorkspaceSidebarView = 'workspaces' | 'files'
 export interface WorkspaceSidebarFileRevealRequest {
@@ -158,6 +160,8 @@ export function WorkspaceSidebar({
     useState(false)
   const [pendingDeleteRecentEntryId, setPendingDeleteRecentEntryId] = useState<string | null>(null)
   const [isSearchOpen, setIsSearchOpen] = useState(false)
+  const [newGroupRequest, setNewGroupRequest] = useState(0)
+  const [moveToGroupEntry, setMoveToGroupEntry] = useState<WorkspaceSidebarRecentEntry | null>(null)
   const [workspaceSearchQuery, setWorkspaceSearchQuery] = useState('')
   const [fileNameSearchQuery, setFileNameSearchQuery] = useState('')
   const [fileContentSearchQuery, setFileContentSearchQuery] = useState('')
@@ -206,6 +210,7 @@ export function WorkspaceSidebar({
     setOpenMenu(null)
     setCreateMenu(null)
     setWorkspaceNameDialogRequest(null)
+    setMoveToGroupEntry(null)
     setWorkspaceTreeEditRequest(null)
     setWorkspaceDeleteDialogRequest(null)
     setExpandedFolderPaths(new Set())
@@ -304,6 +309,7 @@ export function WorkspaceSidebar({
           <div className="workspaceSidebarHeader">
             <button
               className="workspaceSidebarViewToggle"
+              id="workspace-library-toggle"
               data-sidebar-view-toggle
               type="button"
               title={createWorkspaceSidebarTitle(workspaceSidebarView, t)}
@@ -368,7 +374,10 @@ export function WorkspaceSidebar({
           {workspaceSidebarView === 'workspaces' ? (
             <section className="workspaceSidebarRecent" aria-label={t('workspace.recent')}>
               <div className="workspaceRecentList">
-                {filteredRecentEntries.map((entry) => (
+                <WorkspaceCollectionList entries={filteredRecentEntries} allEntries={model.recentEntries}
+                  searchQuery={workspaceSearchQuery} newGroupRequest={newGroupRequest}
+                  moveEntry={moveToGroupEntry} onMoveClose={() => setMoveToGroupEntry(null)}
+                  renderItem={(entry) => (
                   <WorkspaceRecentItem
                     entry={entry}
                     isPendingDelete={pendingDeleteRecentEntryId === entry.id}
@@ -386,7 +395,6 @@ export function WorkspaceSidebar({
                       onOpenRecentEntry(entry)
                       setWorkspaceSidebarView(entry.kind === 'workspace' ? 'files' : 'workspaces')
                     }}
-                    onRequestDelete={() => setPendingDeleteRecentEntryId(entry.id)}
                     onContextMenu={(event) => {
                       event.preventDefault()
                       setPendingDeleteRecentEntryId(null)
@@ -394,7 +402,7 @@ export function WorkspaceSidebar({
                       setRecentContextMenu({ x: event.clientX, y: event.clientY, entry })
                     }}
                   />
-                ))}
+                )} />
                 <div className="workspaceRecentCreateSlot" aria-label={t('workspace.create')}>
                   <button
                     className="workspaceRecentCreateIconButton"
@@ -591,6 +599,11 @@ export function WorkspaceSidebar({
                   onOpenTemplateGallery()
                 }}
               />
+              <WorkspaceContextMenuButton
+                icon={<IconFolders size={15} stroke={1.8} />}
+                label={t('workspace.newGroup')}
+                onClick={() => { setCreateMenu(null); setNewGroupRequest((value) => value + 1) }}
+              />
             </div>
           ) : null}
           {recentContextMenu ? (
@@ -614,6 +627,7 @@ export function WorkspaceSidebar({
                 setRecentContextMenu(null)
               }}
               onRequestDelete={(entry) => setPendingDeleteRecentEntryId(entry.id)}
+              onMoveToGroup={(entry) => { setMoveToGroupEntry(entry); setRecentContextMenu(null) }}
               onShowInfo={onShowWorkspacePathInfo}
               onOpenPath={onOpenWorkspacePath}
               onCopyPath={onCopyWorkspacePath}
@@ -705,123 +719,6 @@ function WorkspaceSidebarSearchField({
   )
 }
 
-function WorkspaceRecentItem({
-  entry,
-  isPendingDelete,
-  onCancelDelete,
-  onConfirmDelete,
-  onOpen,
-  onRequestDelete,
-  onContextMenu
-}: {
-  entry: WorkspaceSidebarRecentEntry
-  isPendingDelete: boolean
-  onCancelDelete: () => void
-  onConfirmDelete: () => void
-  onOpen: () => void
-  onRequestDelete: () => void
-  onContextMenu: (event: MouseEvent<HTMLElement>) => void
-}): JSX.Element {
-  const { t } = useI18n()
-  const deleteCopy = createRecentDeleteCopy(entry, t)
-
-  return (
-    <div
-      className="workspaceRecentItem"
-      data-active={entry.isActive ? 'true' : 'false'}
-      onContextMenu={onContextMenu}
-    >
-      <button
-        className="workspaceRecentButton"
-        data-recent-kind={entry.kind}
-        data-active={entry.isActive ? 'true' : 'false'}
-        disabled={entry.isActive}
-        type="button"
-        title={entry.mainFilePath ?? entry.rootPath}
-        onClick={onOpen}
-      >
-        <span className="workspaceRecentText">
-          <span className="workspaceRecentHeading">
-            <span className="workspaceRecentTitle">{entry.title}</span>
-            <span className="workspaceRecentKind">{createRecentKindLabel(entry.kind, t)}</span>
-          </span>
-          <span className="workspaceRecentPath">{entry.pathSummary}</span>
-          {entry.contentSummary ? (
-            <span className="workspaceRecentSummary">{entry.contentSummary}</span>
-          ) : null}
-        </span>
-      </button>
-      <button
-        className="workspaceRecentDeleteButton"
-        data-workspace-action="delete-recent"
-        type="button"
-        title={`Remove ${entry.title}`}
-        aria-label={`Remove ${entry.title}`}
-        onClick={onRequestDelete}
-      >
-        <IconX size={14} stroke={2} aria-hidden="true" />
-      </button>
-      {isPendingDelete ? (
-        <div
-          className="workspaceRecentDeleteConfirm"
-          role="alertdialog"
-          aria-label={deleteCopy.title}
-        >
-          <span className="workspaceRecentDeleteConfirmText">
-            <strong>{deleteCopy.title}</strong>
-            <span>{deleteCopy.description}</span>
-          </span>
-          <span className="workspaceRecentDeleteConfirmActions">
-            <button
-              className="workspaceRecentDeleteConfirmButton"
-              data-workspace-action="cancel-delete-recent"
-              type="button"
-              onClick={onCancelDelete}
-            >
-              {t('workspace.cancel')}
-            </button>
-            <button
-              className="workspaceRecentDeleteConfirmButton"
-              data-destructive={deleteCopy.isDestructive ? 'true' : 'false'}
-              data-workspace-action="confirm-delete-recent"
-              type="button"
-              onClick={onConfirmDelete}
-            >
-              {deleteCopy.confirmLabel}
-            </button>
-          </span>
-        </div>
-      ) : null}
-    </div>
-  )
-}
-
-function createRecentDeleteCopy(
-  entry: WorkspaceSidebarRecentEntry,
-  t: ReturnType<typeof useI18n>['t']
-): {
-  title: string
-  description: string
-  confirmLabel: string
-  isDestructive: boolean
-} {
-  if (entry.kind === 'untitled') {
-    return {
-      title: t('workspace.deleteDraftTitle', { title: entry.title }),
-      description: t('workspace.deleteDraftDescription'),
-      confirmLabel: t('workspace.delete'),
-      isDestructive: true
-    }
-  }
-
-  return {
-    title: t('workspace.removeRecentsTitle'),
-    description: t('workspace.removeRecentsDescription'),
-    confirmLabel: t('workspace.removeRecents'),
-    isDestructive: false
-  }
-}
-
 function filterWorkspaceRecentEntries(
   entries: WorkspaceSidebarRecentEntry[],
   query: string
@@ -909,19 +806,4 @@ function createWorkspaceSidebarViewIcon(view: WorkspaceSidebarView): typeof Icon
     return IconListTree
   }
   return IconFolders
-}
-
-function createRecentKindLabel(
-  kind: WorkspaceSidebarRecentEntry['kind'],
-  t?: ReturnType<typeof useI18n>['t']
-): string {
-  if (kind === 'workspace') {
-    return t ? t('workspace.kindFolder') : 'Folder'
-  }
-
-  if (kind === 'file') {
-    return t ? t('workspace.kindFile') : 'File'
-  }
-
-  return t ? t('workspace.kindDraft') : 'Draft'
 }

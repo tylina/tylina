@@ -1419,6 +1419,11 @@ Electron 产品对象分为:
 - Workspace: 用户选择的目录，可有多个 source/resource 和可空 main。
 
 浏览器的 Draft 与导入工作区保存在 IndexedDB，source、resource bytes 与 session 引用在同一事务中提交。
+工作区分组属于共享 editor 的 app-local library metadata，Web 与 Electron 使用同一 IndexedDB 适配器。
+分组与归属在单一 transaction 中修改；窗口间通过 BroadcastChannel 通知后重新读取持久状态，
+不能把通知 payload 当成权威数据。归属绑定 recent-entry kind 与 root identity，切换 main 不改变分组。
+原生重命名由已有 persistence boundary 返回新 entry 后，按明确的前后 identity 转移归属。
+分组不进入 workspace source、Git 或导出 ZIP，也不参与文档保存与编译。
 导入文件或文件夹创建浏览器副本，不声称持有磁盘写回权限；Save As 创建独立浏览器工作区，
 Download ZIP 导出当前 canonical source、resources 与空目录，压缩解压由独立 Worker 执行。
 字体与包缓存属于可重建数据，不进入工作区持久化事务。

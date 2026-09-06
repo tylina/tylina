@@ -1,6 +1,7 @@
 @import './styles/base.css';
 @import './styles/root-error.css';
 @import './styles/workspace-sidebar.css';
+@import './styles/workspace-collections.css';
 @import './styles/workspace-sidebar-tools.css';
 @import './styles/slides-workspace.css';
 @import './styles/workspace-file-tree.css';
