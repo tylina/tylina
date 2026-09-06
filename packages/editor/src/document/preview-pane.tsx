@@ -731,7 +731,6 @@ export function PreviewPane({
                   selectionBoxes={visibleSelectionBoxes}
                   externalEditTransitionBoxes={externalEditTransitionBoxes}
                   externalEditTransitionPhase={externalEditTransitionPhase}
-                  externalEditTransitionRevealKey={externalEditTransitionRevealKey}
                 />
                 <DocumentContextChromeLayer
                   pageIndex={page.pageIndex}

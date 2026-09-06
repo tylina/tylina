@@ -91,12 +91,18 @@ try {
       startedAt: null,
       completedAt: null,
       phases: [],
-      slidePages: []
+      slidePages: [],
+      highlightSamples: 0,
+      minimumHighlightOpacity: 1
     }
     const sample = () => {
       const status = document.querySelector(
         '[data-testid="external-edit-transition"]'
       )
+      for (const box of document.querySelectorAll('[data-testid="external-edit-transition-box"]')) {
+        state.highlightSamples++
+        state.minimumHighlightOpacity = Math.min(state.minimumHighlightOpacity, Number(getComputedStyle(box).opacity))
+      }
       if (status && !state.active) {
         state.active = true
         state.startedAt = performance.now()
@@ -146,6 +152,7 @@ try {
       transitionPresent: Boolean(
         document.querySelector('[data-testid="external-edit-transition"]')
       ),
+      remainingHighlightCount: document.querySelectorAll('[data-testid="external-edit-transition-box"]').length,
       pageCount: document.querySelectorAll(
         '.slidesSidebarThumbnail[data-page-index]'
       ).length
@@ -438,6 +445,9 @@ function assertExternalEditResult({
     result.startedAt === null ||
     result.completedAt === null ||
     result.transitionPresent ||
+    result.remainingHighlightCount !== 0 ||
+    result.highlightSamples < 1 ||
+    result.minimumHighlightOpacity < 0.7 ||
     result.compileStatus !== 'success' ||
     result.pageCount < 1 ||
     new Set(result.slidePages).size < 2 ||

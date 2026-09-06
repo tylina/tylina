@@ -65,19 +65,31 @@ test('browser Agent source edits show real compiled external-edit animation', as
     await webMenuAction(page, 'Tools', 'Agent')
     await page.evaluate(() => {
       const phases: string[] = []
-      Object.assign(window, { observedAgentEditPhases: phases })
+      const highlights = { samples: 0, minimumOpacity: 1 }
+      Object.assign(window, { observedAgentEditPhases: phases, observedAgentHighlights: highlights })
       new MutationObserver(() => {
         const transition = document.querySelector('[data-testid="external-edit-transition"]')
         if (transition) phases.push(transition.getAttribute('data-phase') ?? '')
+        for (const box of document.querySelectorAll('[data-testid="external-edit-transition-box"]')) {
+          highlights.samples++
+          highlights.minimumOpacity = Math.min(highlights.minimumOpacity, Number(getComputedStyle(box).opacity))
+        }
       }).observe(document.body, { childList: true, attributes: true, subtree: true, characterData: true })
     })
     await page.getByLabel('Ask the Agent to work in this document…', { exact: true }).fill('Edit this document with visible feedback.')
     await page.getByRole('button', { name: 'Send', exact: true }).click()
+    await expect(page.getByTestId('external-edit-transition-box').first()).toBeVisible()
+    await page.screenshot({ path: '../../.benchmarks/agent-edit-continuity.png' })
     await expect(page.getByText('The workspace was updated and compiled successfully.', { exact: true })).toBeVisible({ timeout: 60_000 })
     await expect(page.getByTestId('external-edit-transition')).not.toBeVisible()
     await expect(page.getByTestId('external-edit-transition-box')).toHaveCount(0)
     const phases = await page.evaluate(() => (window as unknown as { observedAgentEditPhases: string[] }).observedAgentEditPhases)
     expect(phases.filter((phase) => phase === 'remove' || phase === 'add'), JSON.stringify({ phases: [...new Set(phases)], consoleErrors })).not.toEqual([])
+    const highlights = await page.evaluate(() => (window as unknown as {
+      observedAgentHighlights: { samples: number; minimumOpacity: number }
+    }).observedAgentHighlights)
+    expect(highlights.samples).toBeGreaterThan(0)
+    expect(highlights.minimumOpacity).toBeGreaterThanOrEqual(.7)
     expect(consoleErrors.filter((error) => error.includes('External edit transition'))).toEqual([])
     await expect.poll(() => savedMain(page)).toBe('= Browser Agent\n\nEdited through the real workspace. 中文。\n')
   } finally { await api.close() }

@@ -335,7 +335,7 @@
   z-index: 2;
   border-radius: 3px;
   pointer-events: none;
-  animation: external-edit-focus-pulse 360ms ease-out both;
+  opacity: 1;
 }
 
 .externalEditTransitionBox[data-phase='remove'] {
@@ -346,28 +346,6 @@
 .externalEditTransitionBox[data-phase='add'] {
   outline: 1px solid color-mix(in srgb, #2aa879 72%, transparent);
   background: color-mix(in srgb, #2aa879 14%, transparent);
-}
-
-@keyframes external-edit-focus-pulse {
-  from {
-    opacity: 0;
-    transform: scale(0.985);
-  }
-
-  35% {
-    opacity: 1;
-  }
-
-  to {
-    opacity: 0.7;
-    transform: scale(1);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .externalEditTransitionBox {
-    animation: none;
-  }
 }
 
 .typstIncrementalSvgRoot {

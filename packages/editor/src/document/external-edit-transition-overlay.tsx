@@ -7,14 +7,12 @@ export function ExternalEditTransitionOverlay({
   boxes,
   pageIndex,
   pageSize,
-  phase,
-  transitionKey
+  phase
 }: {
   boxes: readonly RenderedSelectionBox[]
   pageIndex: number
   pageSize: { width: number; height: number }
   phase: 'remove' | 'add' | null
-  transitionKey: string | null
 }): JSX.Element {
   return (
     <>
@@ -26,7 +24,7 @@ export function ExternalEditTransitionOverlay({
             className="externalEditTransitionBox"
             data-phase={phase ?? undefined}
             data-testid="external-edit-transition-box"
-            key={`${transitionKey ?? 'pending'}-${box.pageIndex}-${box.x}-${box.y}-${box.width}-${index}`}
+            key={`${box.pageIndex}-${index}`}
             style={{
               height: `${overlayBox.heightPercent}%`,
               left: `${overlayBox.leftPercent}%`,

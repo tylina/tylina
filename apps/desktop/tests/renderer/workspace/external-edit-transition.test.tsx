@@ -201,6 +201,37 @@ describe('external edit transition controller', () => {
     expect(harness.state().externalEditTransition).toBeNull()
   })
 
+  test('a late mapping receipt cannot finish a frame invalidated by a resource refresh', async () => {
+    const provider = createProvider()
+    const mapping = deferred<Awaited<ReturnType<typeof provider.renderedSelectionBoxesForSourceRange>>>()
+    provider.renderedSelectionBoxesForSourceRange.mockImplementationOnce(() => mapping.promise)
+    const harness = renderHarness({ root, initialState: createRenderedState('= Existing\n'), provider, mode: 'nodes' })
+    await act(async () => {
+      harness.controller().applyExternalRefresh(harness.state(),
+        createRefreshedState(harness.state(), '= Existing\n\n= Added\n'))
+      await flushMicrotasks()
+    })
+    await act(async () => {
+      harness.controller().handleCompileSettled(createEditorCompileQueueRequest(harness.state()), 'presented')
+      harness.controller().applyExternalRefresh(harness.state(), { ...harness.state(), workspace: {
+        ...harness.state().workspace, diskRevision: 'new-resources'
+      } })
+      await flushMicrotasks()
+    })
+    await act(async () => {
+      mapping.resolve([])
+      await flushMicrotasks()
+      await vi.advanceTimersByTimeAsync(4_000)
+    })
+    expect(harness.state().externalEditTransition).not.toBeNull()
+    await act(async () => {
+      harness.controller().handleCompileSettled(createEditorCompileQueueRequest(harness.state()), 'presented')
+      await flushMicrotasks()
+      await vi.advanceTimersByTimeAsync(100)
+    })
+    expect(harness.state().externalEditTransition).toBeNull()
+  })
+
   test('keeps an already planned source animation across a resource-only refresh', async () => {
     const harness = renderHarness({ root,
       initialState: createRenderedState('= Title\n\nOld first.\n\nOld second.\n'),
@@ -317,6 +348,30 @@ describe('external edit transition controller', () => {
       expect.objectContaining({ pageIndex: 2, y: 42 })
     ])
     expect(harness.controller().revealKey).not.toBe(firstRevealKey)
+  })
+
+  test.each(['empty', 'timeout'] as const)('retains the last mapped box when the next frame mapping is %s', async (outcome) => {
+    const provider = createProvider()
+    provider.renderedSelectionBoxesForSourceRange.mockResolvedValueOnce([
+      { pageIndex: 0, x: 10, y: 20, width: 100, height: 18 }
+    ]).mockImplementationOnce(() => outcome === 'empty' ? Promise.resolve([]) : new Promise(() => {}))
+    const harness = renderHarness({ root,
+      initialState: createRenderedState('= Title\n\nOld first.\n\nOld second.\n'), provider, mode: 'nodes' })
+    await act(async () => {
+      harness.controller().applyExternalRefresh(harness.state(),
+        createRefreshedState(harness.state(), '= Title\n\nNew first.\n\nNew second.\n'))
+      await flushMicrotasks()
+    })
+    const previous = harness.controller().focusBoxes
+    expect(previous).toHaveLength(1)
+    await act(async () => {
+      harness.controller().handleCompileSettled(createEditorCompileQueueRequest(harness.state()), 'presented')
+      await vi.advanceTimersToNextTimerAsync()
+      await vi.advanceTimersByTimeAsync(501)
+    })
+    expect(harness.controller().focusBoxes).toEqual(previous)
+    act(() => harness.controller().finish())
+    expect(harness.controller().focusBoxes).toEqual([])
   })
 
   test('focuses the terminal mapped page when generated output repeats the edited source', async () => {

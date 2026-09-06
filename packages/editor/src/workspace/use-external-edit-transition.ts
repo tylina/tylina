@@ -204,7 +204,7 @@ export function useExternalEditTransition({
     }), FOCUS_QUERY_TIMEOUT_MS, []).then((boxes) => {
       const active = activeTransitionRef.current
       if (active?.id !== transition.id || active.frameIndex !== frameIndex) return
-      setPresentedFeedback({
+      if (boxes.length) setPresentedFeedback({
         boxes,
         phase: 'remove',
         revealKey: `external-edit:${transition.id}:${frameIndex}:departing`
@@ -401,6 +401,13 @@ export function useExternalEditTransition({
     }
 
     const currentFrame = transition.frames[transition.frameIndex]
+    const frameIndex = transition.frameIndex
+    const draftRevision = patch.draftRevision
+    const isCurrentFrame = (): boolean =>
+      activeTransitionRef.current?.id === transition.id &&
+      activeTransitionRef.current.frameIndex === frameIndex &&
+      editorStateRef.current.externalEditTransition?.sessionId === transition.id &&
+      editorStateRef.current.externalEditTransition.draftRevision === draftRevision
     const resolveAdvanceStride = (): number => {
       if (
         transition.mode !== 'adaptive' ||
@@ -422,7 +429,7 @@ export function useExternalEditTransition({
       return transition.advanceStride
     }
     const advance = (): void => {
-      if (activeTransitionRef.current?.id !== transition.id) return
+      if (!isCurrentFrame()) return
       if (transition.frameIndex >= transition.frames.length - 1) {
         finishTransition(transition.id)
       } else {
@@ -434,9 +441,8 @@ export function useExternalEditTransition({
       }
     }
     const scheduleAdvance = (): void => {
-      // A previous frame's mapping can settle after another edit has replaced this transition.
-      if (activeTransitionRef.current?.id !== transition.id ||
-        editorStateRef.current.externalEditTransition?.sessionId !== transition.id) return
+      // A late mapping must not advance a newer frame, resource revision or edit session.
+      if (!isCurrentFrame()) return
       if (transition.mode === 'adaptive' && currentFrame?.typing) {
         const frameLatency = Math.max(
           0,
@@ -466,8 +472,6 @@ export function useExternalEditTransition({
     }
 
     const workspace = createEditorCompileWorkspace(state)
-    const frameIndex = transition.frameIndex
-    const draftRevision = patch.draftRevision
     void resolveWithin(provider.renderedSelectionBoxesForSourceRange({
       workspace,
       filePath: patch.focusRange.filePath,
@@ -481,7 +485,7 @@ export function useExternalEditTransition({
         active.frameIndex !== frameIndex ||
         currentPatch?.draftRevision !== draftRevision
       ) return
-      setPresentedFeedback({
+      if (boxes.length) setPresentedFeedback({
         boxes,
         phase: currentPatch.phase,
         revealKey:
