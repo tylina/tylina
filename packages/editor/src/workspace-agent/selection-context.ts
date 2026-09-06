@@ -23,6 +23,7 @@ import {
 
 export interface WorkspaceAgentOpenRequest {
   id: number
+  toggle?: boolean
   attachment: WorkspaceAgentPromptAttachment | null
   skillId: WorkspaceAgentSkillId | null
 }
@@ -40,6 +41,7 @@ export function useWorkspaceAgentSelectionBridge({
   automaticContext: WorkspaceAgentAutomaticContext | null
   openRequest: WorkspaceAgentOpenRequest
   requestOpen(): void
+  requestToggle(): void
   requestOpenWithSelection(skillId?: WorkspaceAgentSkillId): void
   requestOpenWithAttachment(
     attachment: WorkspaceAgentPromptAttachment,
@@ -107,6 +109,9 @@ export function useWorkspaceAgentSelectionBridge({
       skillId: null
     }))
   }, [])
+  const requestToggle = useCallback(() => {
+    setOpenRequest((current) => ({ id: current.id + 1, toggle: true, attachment: null, skillId: null }))
+  }, [])
   const requestOpenWithSelection = useCallback((
     skillId?: WorkspaceAgentSkillId
   ) => {
@@ -130,6 +135,7 @@ export function useWorkspaceAgentSelectionBridge({
     ...projection,
     openRequest,
     requestOpen,
+    requestToggle,
     requestOpenWithSelection,
     requestOpenWithAttachment
   }

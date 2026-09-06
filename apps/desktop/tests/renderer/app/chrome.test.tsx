@@ -32,7 +32,7 @@ describe('App titlebar chrome', () => {
     const render = (split: boolean) => act(() => root!.render(
       <EditorHostProvider host={{ chrome: { documentControls: toolbar } }}><LocaleProvider>
         <AppTitlebar dock="right" editorMode={split ? 'split' : 'document'} isWorkspaceSidebarCollapsed
-          isWorkspaceHistoryAvailable isSlidesModeEnabled={false} onShowAgent={showAgent}
+          isWorkspaceHistoryAvailable isSlidesModeEnabled={false} onToggleAgent={showAgent}
           onToggleSlidesMode={vi.fn()} onShowWorkspaceHistory={vi.fn()} onToggleWorkspaceSidebar={vi.fn()}
           onSwitchMode={switchMode} />
       </LocaleProvider></EditorHostProvider>
@@ -81,7 +81,7 @@ describe('App titlebar chrome', () => {
   })
 
   test('opens Agent from the floating document chrome', () => {
-    const onShowAgent = vi.fn()
+    const onToggleAgent = vi.fn()
     const container = document.createElement('div')
     document.body.append(container)
     root = createRoot(container)
@@ -95,7 +95,7 @@ describe('App titlebar chrome', () => {
             isWorkspaceSidebarCollapsed={false}
             isWorkspaceHistoryAvailable
             isSlidesModeEnabled={false}
-            onShowAgent={onShowAgent}
+            onToggleAgent={onToggleAgent}
             onToggleSlidesMode={vi.fn()}
             onShowWorkspaceHistory={vi.fn()}
             onToggleWorkspaceSidebar={vi.fn()}
@@ -109,14 +109,14 @@ describe('App titlebar chrome', () => {
       '.appTitlebarControls button'
     ))
     expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual([
-      'Slides Mode',
       'Agent',
+      'Slides Mode',
       'Version History',
       'Switch editor mode. Current mode: document.',
       'Close workspaces'
     ])
-    act(() => buttons[1]?.click())
-    expect(onShowAgent).toHaveBeenCalledOnce()
+    act(() => buttons[0]?.click())
+    expect(onToggleAgent).toHaveBeenCalledOnce()
   })
 
   test('places the Slides Mode toggle before Version History', () => {

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { JSX, MouseEvent } from 'react'
 import IconFileText from '@tabler/icons-react/dist/esm/icons/IconFileText.mjs'
 import IconFolder from '@tabler/icons-react/dist/esm/icons/IconFolder.mjs'
-import IconHistory from '@tabler/icons-react/dist/esm/icons/IconHistory.mjs'
+import IconFolders from '@tabler/icons-react/dist/esm/icons/IconFolders.mjs'
 import IconListTree from '@tabler/icons-react/dist/esm/icons/IconListTree.mjs'
 import IconPlus from '@tabler/icons-react/dist/esm/icons/IconPlus.mjs'
 import IconSearch from '@tabler/icons-react/dist/esm/icons/IconSearch.mjs'
@@ -904,11 +904,11 @@ function createNextWorkspaceSidebarView(
   return 'workspaces'
 }
 
-function createWorkspaceSidebarViewIcon(view: WorkspaceSidebarView): typeof IconHistory {
+function createWorkspaceSidebarViewIcon(view: WorkspaceSidebarView): typeof IconFolders {
   if (view === 'files') {
     return IconListTree
   }
-  return IconHistory
+  return IconFolders
 }
 
 function createRecentKindLabel(

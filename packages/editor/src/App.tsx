@@ -811,8 +811,9 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
       isWorkspaceSidebarCollapsed={isWorkspaceSidebarCollapsed}
       isWorkspaceHistoryAvailable={isWorkspaceHistoryAvailable}
       isSlidesModeEnabled={isSlidesModeEnabled}
-      onShowAgent={workspaceAgent
-        ? workspaceAgentSelection.requestOpen
+      isAgentOpen={isWorkspaceAgentOpen}
+      onToggleAgent={workspaceAgent
+        ? workspaceAgentSelection.requestToggle
         : undefined}
       onToggleSlidesMode={toggleSlidesMode}
       onShowWorkspaceHistory={workspaceHistoryRequests.requestOpen}

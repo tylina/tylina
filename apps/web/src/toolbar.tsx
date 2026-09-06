@@ -101,8 +101,8 @@ function Toolbar({ browser, onError, restoreEditor, documentControls }: Props & 
       <span className="web-document-title" title={title}>{title}</span>
     </div>
     <div className="web-view-controls" ref={layout.controls}>
-      <Menu label={t('download')} icon={<IconDownload {...icon} />} triggerId="web-download-menu" groups={[[exports[0], exports[1]], [exports[2]]]} restoreEditor={restoreEditor} />
       <div ref={(element) => { if (element && documentControls.parentElement !== element) element.append(documentControls) }} />
+      <Menu label={t('download')} icon={<IconDownload {...icon} />} triggerId="web-download-menu" groups={[[exports[0], exports[1]], [exports[2]]]} restoreEditor={restoreEditor} />
       <button type="button" className="web-icon-button" aria-label={t('settings')} title={t('settings')}
         onClick={() => { void host.editorSettings?.showSettings() }}><IconSettings {...icon} /></button>
     </div>

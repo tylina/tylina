@@ -122,7 +122,8 @@ export interface AppTitlebarProps {
   isWorkspaceSidebarCollapsed: boolean
   isWorkspaceHistoryAvailable: boolean
   isSlidesModeEnabled: boolean
-  onShowAgent?: () => void
+  isAgentOpen?: boolean
+  onToggleAgent?: () => void
   onToggleSlidesMode: () => void
   onShowWorkspaceHistory: () => void
   onToggleWorkspaceSidebar: () => void
@@ -155,16 +156,28 @@ function DocumentChromeSurfaceContent({
 }): JSX.Element {
   const chrome = useAppTitlebarChrome()
   const hosted = Boolean(useEditorHost()?.chrome)
+  const { t } = useI18n()
   return (
     <div
       className="documentChromeSurface"
       data-titlebar-revealed={chrome.isTitlebarChromeRevealed ? 'true' : 'false'}
-      onPointerMove={hosted ? undefined : chrome.handleAppPointerMove}
-      onPointerLeave={hosted ? undefined : chrome.handleAppPointerLeave}
+      data-sidebar-revealed={chrome.isTitlebarChromeRevealed && chrome.titlebarChromeDock === 'left' ? 'true' : 'false'}
+      onPointerMove={chrome.handleAppPointerMove}
+      onPointerLeave={chrome.handleAppPointerLeave}
     >
       {chromeEnabled ? (
         <AppTitlebar dock={hosted ? 'right' : chrome.titlebarChromeDock} {...titlebarProps} />
       ) : null}
+      {chromeEnabled && hosted ? <button type="button" className="workspaceSidebarCornerToggle"
+        aria-label={t(titlebarProps.isWorkspaceSidebarCollapsed ? 'workspace.open' : 'workspace.close')}
+        title={t(titlebarProps.isWorkspaceSidebarCollapsed ? 'workspace.open' : 'workspace.close')}
+        aria-pressed={!titlebarProps.isWorkspaceSidebarCollapsed}
+        onPointerDown={(event) => { if (event.button === 0) event.preventDefault() }}
+        onClick={titlebarProps.onToggleWorkspaceSidebar}>
+        {titlebarProps.isWorkspaceSidebarCollapsed
+          ? <IconLayoutSidebarLeftExpand size={17} stroke={1.8} aria-hidden="true" />
+          : <IconLayoutSidebarLeftCollapse size={17} stroke={1.8} aria-hidden="true" />}
+      </button> : null}
       {children}
     </div>
   )
@@ -176,7 +189,8 @@ export function AppTitlebar({
   isWorkspaceSidebarCollapsed,
   isWorkspaceHistoryAvailable,
   isSlidesModeEnabled,
-  onShowAgent,
+  isAgentOpen,
+  onToggleAgent,
   onToggleSlidesMode,
   onShowWorkspaceHistory,
   onToggleWorkspaceSidebar,
@@ -186,7 +200,7 @@ export function AppTitlebar({
   const previewZoom = useDocumentPreviewZoomChrome()
   const host = useEditorHost()
   const toolbar = host?.chrome?.documentControls
-  const openAgent = host?.agentNavigation?.open ?? onShowAgent
+  const openAgent = host?.agentNavigation?.open ?? onToggleAgent
   const controls = [
     ...(previewZoom.isZoomed ? [
       <button
@@ -209,6 +223,19 @@ export function AppTitlebar({
         <IconRestore aria-hidden="true" size={17} stroke={1.8} />
       </button>
     ] : []),
+    ...(openAgent ? [
+      <button
+        className="agentButton"
+        type="button"
+        title={t('menu.agent')}
+        aria-label={t('menu.agent')}
+        aria-pressed={host?.agentNavigation ? undefined : Boolean(isAgentOpen)}
+        onClick={openAgent}
+        key="agent"
+      >
+        <IconSparkles size={16} stroke={1.8} aria-hidden="true" />
+      </button>
+    ] : []),
     <button
       className="slidesModeButton"
       type="button"
@@ -220,18 +247,6 @@ export function AppTitlebar({
     >
       <IconPresentation size={17} stroke={1.8} aria-hidden="true" />
     </button>,
-    ...(openAgent ? [
-      <button
-        className="agentButton"
-        type="button"
-        title={t('menu.agent')}
-        aria-label={t('menu.agent')}
-        onClick={openAgent}
-        key="agent"
-      >
-        <IconSparkles size={16} stroke={1.8} aria-hidden="true" />
-      </button>
-    ] : []),
     <button
       className="historyButton"
       type="button"

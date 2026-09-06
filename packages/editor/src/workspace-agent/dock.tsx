@@ -164,8 +164,9 @@ export function WorkspaceAgentDock({
   useEffect(() => {
     if (previousOpenRequestRef.current === openRequest.id) return
     previousOpenRequestRef.current = openRequest.id
-    revealWithAttachment(openRequest.attachment, openRequest.skillId)
-  }, [openRequest, revealWithAttachment])
+    if (openRequest.toggle && isOpen) hide()
+    else revealWithAttachment(openRequest.attachment, openRequest.skillId)
+  }, [openRequest, revealWithAttachment, isOpen, hide])
 
   useEffect(() => {
     if (!isOpen || isSuppressed) return
