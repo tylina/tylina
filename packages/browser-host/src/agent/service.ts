@@ -14,6 +14,7 @@ import { runAgentTurn } from './turn'
 import type { BrowserAgentOptions } from './index'
 import type { ChatToolCall } from './protocol'
 import { createBrowserAgentUsage, projectBrowserAgentUsage, recordBrowserAgentUsage } from './usage'
+import { browserModelRequest, browserSessionConfig, type ReasoningEffort } from './session-config'
 
 interface Session {
   data: StoredAgentSession
@@ -67,7 +68,9 @@ export function createBrowserAgentService(options: BrowserAgentOptions & {
     data.usage ??= createBrowserAgentUsage(data.messages.length === 0)
     const connection = (await accounts.api.list()).find((entry) => entry.id === data.connectionId)
     const online = discover ? accounts.connection(data.connectionId) : null
-    const models = online ? await http.models(online, AbortSignal.any([lifetime.signal, online.signal])) : [data.model]
+    const cached = data.modelCatalog?.baseUrl === connection?.baseUrl ? data.modelCatalog?.models : undefined
+    const models = online ? await http.models(online, AbortSignal.any([lifetime.signal, online.signal])) : cached ?? [data.model]
+    if (online) data.modelCatalog = { baseUrl: online.baseUrl, models }
     if (!models.includes(data.model)) {
       if (!connection || !models.includes(connection.model)) throw new Error('The saved model is not available from this API. Choose an available model for this connection in Settings.')
       data.model = connection.model
@@ -79,8 +82,7 @@ export function createBrowserAgentService(options: BrowserAgentOptions & {
       status: connection?.hasKey ? 'ready' : 'auth-required', disconnected: false, reconnectable: false,
       authMethods: [{ id: 'api-key', name: 'API Key', description: 'Configure this model connection in Settings' }],
       capabilities: { listSessions: true, loadSession: true, resumeSession: true, deleteSession: true },
-      configOptions: [{ id: 'model', name: 'Model', description: null, category: 'model', type: 'select',
-        currentValue: data.model, options: models.map((value) => ({ type: 'option', value, name: value, description: null })) }],
+      configOptions: browserSessionConfig(connection, data, models),
       commands: [], usage: projectBrowserAgentUsage(data.usage), restoration: null
     }
     const session: Session = { data, descriptor, sequence: 0, running: null, controller: null, failedAuthenticationScope: null }
@@ -168,20 +170,19 @@ export function createBrowserAgentService(options: BrowserAgentOptions & {
       }
       await save(session)
       const models = await http.models(connection, signal)
+      session.data.modelCatalog = { baseUrl: connection.baseUrl, models }
       if (!models.includes(session.data.model)) {
         if (!models.includes(connection.model)) throw new Error('The saved model is unavailable. Select an available model in Settings.')
         session.data.model = connection.model
       }
-      session.descriptor.configOptions = [{ id: 'model', name: 'Model', description: null, category: 'model', type: 'select',
-        currentValue: session.data.model, options: models.map((value) => ({ type: 'option', value, name: value, description: null })) }]
+      session.descriptor.configOptions = browserSessionConfig(connection, session.data, models)
       options.emit({ type: 'config-options', sessionId: session.descriptor.id, sequence: ++session.sequence,
         options: structuredClone(session.descriptor.configOptions) })
       let modified = false
       const { documentTools, registry } = createBrowserWorkspaceTools(options, session.data.rootPath, signal, () => { modified = true })
       const toolIds = new WeakMap<ChatToolCall, string>()
       try {
-        await runAgentTurn({ http, connection, request: { model: session.data.model,
-          ...(connection.thinking === 'default' ? {} : { thinking: { type: connection.thinking } }) },
+        await runAgentTurn({ http, connection, request: browserModelRequest(connection, session.data),
           messages: session.data.messages, tools: registry, signal, images: connection.images, checkpoint: () => save(session),
           emit(event) {
             if (event.type === 'delta' && event.delta.kind !== 'tool') {
@@ -292,13 +293,18 @@ export function createBrowserAgentService(options: BrowserAgentOptions & {
     },
     async setConfigOption({ sessionId, configId, value }) {
       const session = requireSession(sessionId)
-      if (session.running) throw new Error('Stop the response before changing its model')
+      if (session.running) throw new Error('Stop the response before changing its settings')
       const option = session.descriptor.configOptions.find((option) => option.id === configId)
-      if (option?.type !== 'select' || typeof value !== 'string' || !option.options.some((item) => item.type === 'option' && item.value === value)) throw new Error('This model selection is unavailable')
-      const previous = session.data.model
-      session.data.model = value
-      try { await save(session) } catch (error) { session.data.model = previous; throw error }
-      option.currentValue = value
+      if (option?.type !== 'select' || typeof value !== 'string' || !option.options.some((item) => item.type === 'option' && item.value === value)) throw new Error('This session setting is unavailable')
+      const previous = { model: session.data.model, reasoningEffort: session.data.reasoningEffort }
+      if (configId === 'model') session.data.model = value
+      else if (configId === 'reasoning_effort') session.data.reasoningEffort = value as ReasoningEffort
+      else throw new Error('Unknown session setting')
+      try { await save(session) } catch (error) { Object.assign(session.data, previous); throw error }
+      const connection = (await accounts.api.list()).find((entry) => entry.id === session.data.connectionId)
+      const modelOption = session.descriptor.configOptions.find((entry) => entry.id === 'model')
+      const models = modelOption?.type === 'select' ? modelOption.options.flatMap((entry) => entry.type === 'option' ? [entry.value] : []) : [session.data.model]
+      session.descriptor.configOptions = browserSessionConfig(connection, session.data, models)
       options.emit({ type: 'config-options', sessionId, sequence: ++session.sequence, options: structuredClone(session.descriptor.configOptions) })
     }
   }

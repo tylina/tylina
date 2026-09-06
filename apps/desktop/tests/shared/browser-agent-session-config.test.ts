@@ -1,0 +1,25 @@
+import { expect, test } from 'vitest'
+import { browserModelRequest, browserSessionConfig, supportsReasoningEffort } from '../../../../packages/browser-host/src/agent/session-config'
+
+const connection = { baseUrl: 'https://api.deepseek.com/v1/', thinking: 'default' as const }
+const model = 'deepseek-v4-flash'
+test('only documented provider model capabilities publish effort controls', () => {
+  const options = browserSessionConfig(connection, { model }, [model])
+  expect(options[1]).toMatchObject({ id: 'reasoning_effort', category: 'thought_level', currentValue: 'default' })
+  for (const baseUrl of ['https://api.deepseek.com.untrusted.example', 'https://another-provider.example', 'https://api.deepseek.com/unknown']) {
+    expect(supportsReasoningEffort(baseUrl, model)).toBe(false)
+    expect(browserSessionConfig({ baseUrl }, { model }, [model])).toHaveLength(1)
+  }
+  expect(supportsReasoningEffort(connection.baseUrl, 'deepseek-v4-flash-unknown')).toBe(false)
+})
+test('effort overrides enable thinking explicitly; off and defaults have distinct wire meanings', () => {
+  for (const effort of ['low', 'high', 'max'] as const) {
+    expect(browserModelRequest({ ...connection, thinking: 'disabled' }, { model, reasoningEffort: effort }))
+      .toEqual({ model, thinking: { type: 'enabled' }, reasoning_effort: effort })
+  }
+  expect(browserModelRequest(connection, { model, reasoningEffort: 'none' })).toEqual({ model, thinking: { type: 'disabled' } })
+  expect(browserModelRequest(connection, { model })).toEqual({ model })
+  expect(browserModelRequest({ ...connection, thinking: 'disabled' }, { model, reasoningEffort: 'default' }))
+    .toEqual({ model, thinking: { type: 'disabled' } })
+  expect(browserModelRequest(connection, { model: 'other-model', reasoningEffort: 'max' })).toEqual({ model: 'other-model' })
+})

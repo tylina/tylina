@@ -220,6 +220,9 @@ remain server-owned, and the editor uses portable workspace identities.
   removal, cross-tab invalidation, settings focus, restoring the original conversation after
   reload, and continuing with the configured available model when its old model was retired.
   Restore history without replaying inference or completed tool actions.
+- [x] Offer DeepSeek V4 reasoning effort beside model selection in the existing composer controls.
+  Persist the session choice and discovered model list, restore without inference, and verify actual SDK
+  request bodies across tool steps, disabled thinking and model changes against the production browser build.
 - [x] Package separate, self-contained deepseek-harness native and WASM bundles.
   Verify actual tarball installation, authenticated Harness loading, real compilation and formatting,
   saved Source edits, hide/reopen, refresh recovery and native process disposal.

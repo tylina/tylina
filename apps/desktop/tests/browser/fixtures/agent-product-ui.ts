@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test'
 
-export async function configureAgent(page: Page, baseUrl: string, { images = false }: { images?: boolean } = {}) {
+export async function configureAgent(page: Page, baseUrl: string, { images = false, model = 'fixture-model' }: { images?: boolean; model?: string } = {}) {
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
   const settings = page.getByRole('dialog', { name: 'Settings', exact: true })
   await settings.locator('[data-settings-category="agent"]').click()
@@ -9,7 +9,7 @@ export async function configureAgent(page: Page, baseUrl: string, { images = fal
   await settings.getByLabel('API base URL', { exact: true }).fill(baseUrl)
   await settings.getByLabel('API key', { exact: true }).fill('test-user-key')
   await settings.getByRole('button', { name: 'Load models', exact: true }).click()
-  await expect(settings.getByRole('combobox', { name: 'Model', exact: true })).toHaveValue('fixture-model')
+  await expect(settings.getByRole('combobox', { name: 'Model', exact: true })).toHaveValue(model)
   if (images) await settings.getByLabel('This model supports images', { exact: true }).check()
   await settings.getByRole('button', { name: 'Save connection', exact: true }).click()
   await expect(settings.getByLabel('API key', { exact: true })).not.toBeVisible()
