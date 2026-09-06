@@ -23,6 +23,7 @@ export async function mount() {
   mountEditorWindow(document.getElementById('root')!, browser.host)
 }
 export const snapshot = () => browser.lifecycle.snapshot()
+export const agent = () => browser.agent.api
 const workspace = () => browser.agentWorkspace(browser.lifecycle.identity()!.rootPath)
 export async function read(file = 'main.typ') { const value = await (await workspace()).read(file); return { text: value.text, sha256: value.sha256, bytes: [...value.bytes] } }
 export async function write(contents: string, hash: string | null, file = 'main.typ') {

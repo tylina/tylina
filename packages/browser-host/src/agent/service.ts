@@ -15,6 +15,7 @@ import type { BrowserAgentOptions } from './index'
 import type { ChatToolCall } from './protocol'
 import { createBrowserAgentUsage, projectBrowserAgentUsage, recordBrowserAgentUsage } from './usage'
 import { browserModelRequest, browserSessionConfig, type ReasoningEffort } from './session-config'
+import { withAgentSessionLock } from './session-lock'
 
 interface Session {
   data: StoredAgentSession
@@ -33,6 +34,7 @@ export function createBrowserAgentService(options: BrowserAgentOptions & {
 }) {
   const http = createModelHttp(), accounts = createAgentConnections(options.storageName, http)
   const storage = createAgentSessionStorage(options.storageName), sessions = new Map<string, Session>()
+  const recoveries = new Map<string, Promise<StoredAgentSession | null>>()
   const lifetime = new AbortController()
   const stopAccounts = accounts.api.onChanged(() => {
     options.changed()
@@ -106,7 +108,15 @@ export function createBrowserAgentService(options: BrowserAgentOptions & {
       workspace(workspaceRootPath).snapshot()
       const existing = [...sessions.values()].find((session) => session.data.id === agentSessionId && session.data.rootPath === workspaceRootPath)
       if (existing) return { status: 'already-open', sessionId: existing.descriptor.id }
-      const data = await storage.recover(agentSessionId, workspaceRootPath)
+      const recoveryKey = JSON.stringify([agentSessionId, workspaceRootPath])
+      let recovery = recoveries.get(recoveryKey)
+      if (!recovery) {
+        recovery = withAgentSessionLock(options.storageName, agentSessionId,
+          () => storage.recover(agentSessionId, workspaceRootPath), lifetime.signal)
+          .finally(() => recoveries.delete(recoveryKey))
+        recoveries.set(recoveryKey, recovery)
+      }
+      const data = structuredClone(await recovery)
       if (!data || data.rootPath !== workspaceRootPath) throw new Error('The conversation is not available in this workspace')
       // Loading saved history is entirely local. Model discovery happens only when a prompt is sent.
       const session = await connect(data, false)
@@ -122,7 +132,7 @@ export function createBrowserAgentService(options: BrowserAgentOptions & {
       const data = await storage.read(agentSessionId)
       if (!data || data.rootPath !== workspaceRootPath) throw new Error('This conversation belongs to another workspace')
       if ([...sessions.values()].some((session) => session.data.id === agentSessionId)) throw new Error('Close this conversation before deleting it')
-      await storage.remove(agentSessionId)
+      await withAgentSessionLock(options.storageName, agentSessionId, () => storage.remove(agentSessionId), lifetime.signal)
       if (sessionStorage.getItem(selectionKey(workspaceRootPath)) === agentSessionId) sessionStorage.removeItem(selectionKey(workspaceRootPath))
     },
     async restoreLast({ workspaceRootPath }) {
@@ -277,7 +287,8 @@ export function createBrowserAgentService(options: BrowserAgentOptions & {
       const session = requireSession(request.sessionId)
       if (session.running) throw new Error('The Agent is already responding')
       const controller = new AbortController(); session.controller = controller
-      const running = Promise.resolve().then(() => run(session, request, controller)); session.running = running
+      const running = withAgentSessionLock(options.storageName, session.data.id, () => run(session, request, controller),
+        AbortSignal.any([controller.signal, lifetime.signal])); session.running = running
       try { await running } finally { session.running = null; session.controller = null }
     },
     async cancel({ sessionId }) {
@@ -296,11 +307,13 @@ export function createBrowserAgentService(options: BrowserAgentOptions & {
       if (session.running) throw new Error('Stop the response before changing its settings')
       const option = session.descriptor.configOptions.find((option) => option.id === configId)
       if (option?.type !== 'select' || typeof value !== 'string' || !option.options.some((item) => item.type === 'option' && item.value === value)) throw new Error('This session setting is unavailable')
-      const previous = { model: session.data.model, reasoningEffort: session.data.reasoningEffort }
-      if (configId === 'model') session.data.model = value
-      else if (configId === 'reasoning_effort') session.data.reasoningEffort = value as ReasoningEffort
-      else throw new Error('Unknown session setting')
-      try { await save(session) } catch (error) { Object.assign(session.data, previous); throw error }
+      await withAgentSessionLock(options.storageName, session.data.id, async () => {
+        const previous = { model: session.data.model, reasoningEffort: session.data.reasoningEffort }
+        if (configId === 'model') session.data.model = value
+        else if (configId === 'reasoning_effort') session.data.reasoningEffort = value as ReasoningEffort
+        else throw new Error('Unknown session setting')
+        try { await save(session) } catch (error) { Object.assign(session.data, previous); throw error }
+      }, lifetime.signal)
       const connection = (await accounts.api.list()).find((entry) => entry.id === session.data.connectionId)
       const modelOption = session.descriptor.configOptions.find((entry) => entry.id === 'model')
       const models = modelOption?.type === 'select' ? modelOption.options.flatMap((entry) => entry.type === 'option' ? [entry.value] : []) : [session.data.model]

@@ -491,6 +491,11 @@ Settings 保存连接 metadata，并从用户指定 API 的真实 `/models` 响�
 浏览器不显示本机进程配置；认证入口直接打开模型设置，关闭设置不能使会话停在 connecting。
 会话、模型消息、工具回执和最终状态使用独立 IndexedDB，
 每次 checkpoint 在 transaction 中比较 revision；过期 tab 不能覆盖会话或复活已删除记录。
+发送、修改模型配置、中断修复和删除还受同一会话的 Web Lock 保护。
+另一 tab 持有会话时立即返回可操作提示；取消必须等已开始的修改与回执结束才释放锁。
+关闭 tab 由浏览器释放所有权，不用会被后台节流破坏的计时租约。
+同一宿主的并发恢复共用存储读取与修复，各自获得独立 runtime 状态，
+避免 React 生命周期重入被误判为另一 tab 正在运行。
 历史列表只读取摘要；Browser 的 saved-session capability 按 workspace 跨模型连接列出本地记录，
 不需要先建立在线会话。打开记录保留原连接身份，不自动重放工具或发送模型请求。
 当前 tab 分别记住每个 workspace 的会话选择，刷新后先恢复该记录；
