@@ -14,7 +14,8 @@ artifact's revision, byte count and SHA-256 in `web-app.json`.
 2. Commit the verified source, then run `pnpm package:web-site`.
 3. Publish `release/web/tylina-web.tar.gz` and `release/web/web-app.json` using the
    generated `tag` as a prerelease. Do not replace a previously published artifact.
-4. Copy the generated `web-app.json` into `local/tylina.github.io/web-app.json`.
+4. Keep the two preceding, distinct release manifests in the website's
+   `web-app.previous.json`, then replace `web-app.json` with the generated manifest.
 5. In the website repository, run `npm test`. Its build verifies and installs the
    pinned artifact under `dist/app/`. `TYLINA_WEB_ARCHIVE` may point to the exact
    local archive when testing before upload; its hash is still checked.
@@ -30,7 +31,21 @@ Without an override it checks the public website, including real GitHub download
 and cross-origin SDK embedding. It does not start a development server or intercept
 application, compiler or remote repository requests.
 
-Rolling back uses the previous `web-app.json` and the same workflow. Keep prior
-release artifacts for reproducible deployments and rollback. Retaining previous
-hashed assets on the website across upgrades is a separate deployment requirement.
-Browser workspace data and credentials never enter these builds.
+The installer verifies the checksum of every downloaded or cached archive and
+retains the preceding releases' hashed chunks, Skill objects and template archives.
+Current HTML, SDK entry points and catalogs remain authoritative. A resource URL
+with different bytes fails the build; identical files share one deployed copy.
+The combined application is limited to 40,000 files and 768 MiB. Local verified
+archives are cached in the ignored `.web-artifacts/` directory.
+
+Run `pnpm --filter @tylina/web exec playwright test --config playwright.upgrade.config.ts`
+after building the combined website. It opens each preceding editor from its actual
+archive, changes the HTTP server to the new site without reloading the page, then
+opens a new source language, saves edits and downloads a real compiled PDF.
+`TYLINA_WEBSITE_ROOT` can select another website checkout. This retention covers two
+prior releases; it is not a full offline or unversioned-resource cache policy.
+
+Rolling back pins a previous `web-app.json` and repeats the same workflow. Update
+the retained list to keep the displaced version and another distinct release.
+Keep published artifacts for reproducible deployment and rollback. Browser
+workspace data and credentials never enter these builds.

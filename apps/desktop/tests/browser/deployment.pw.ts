@@ -8,6 +8,30 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('tylina.locale', 'en'))
 })
 
+test('the download page distinguishes both installable Harness bundles and stays readable on a narrow screen', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('tylina-language', 'en'))
+  await page.goto(new URL('../download/#harness', appUrl).href)
+  const section = page.locator('#harness')
+  await expect(section.getByRole('heading', { name: 'Edit documents alongside your Agent' })).toBeVisible()
+  await expect(section).toContainText('This package is for macOS Apple Silicon.')
+  const links = await section.locator('.download-link').evaluateAll((nodes) => nodes.map((node) => (node as HTMLAnchorElement).href))
+  expect(links).toHaveLength(2)
+  for (const [index, variant] of ['wasm', 'native'].entries()) {
+    const url = new URL(links[index])
+    expect(url.origin).toBe('https://github.com')
+    expect(url.pathname).toContain('/tylina/tylina-issues/releases/download/dsh-')
+    expect(url.pathname).toContain(`/tylina-dsh-${variant}-`)
+    expect(url.pathname.endsWith('.tgz')).toBe(true)
+  }
+  await section.screenshot({ path: '../../.benchmarks/deployed-harness-downloads.png' })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole('button', { name: 'Choose language', exact: true }).click()
+  await page.locator('[data-language-option="zh"]').click()
+  await expect(section.getByRole('heading', { name: '在 Agent 会话中编辑文档' })).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  await section.screenshot({ path: '../../.benchmarks/deployed-harness-downloads-narrow.png' })
+})
+
 test('the deployed introduction opens the pinned Web app and keeps continuous editing, navigation, saved ZIP and direct reload usable', async ({ page }) => {
   const errors: string[] = [], skillRequests: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))

@@ -134,7 +134,11 @@ remain server-owned, and the editor uses portable workspace identities.
   asset paths, continuous editing, selection replacement, navigation, ZIP fidelity, direct
   reload, actual GitHub downloads, presenter notes and cross-origin SDK embedding.
   The deployment acceptance runs against the published build, without request interception.
-- [ ] Complete cache upgrades and retention of prior assets for already-open editor tabs.
+- [x] Retain two prior releases' hashed chunks, Skill objects and template archives at deployment.
+  Verify every archive's bytes and checksum, reject immutable URL collisions and enforce a total
+  size budget. In real windows, keep each old editor open while upgrading its HTTP server, then
+  load a new source language, save edits and export a compiled PDF without navigation or reload.
+- [ ] Complete offline cache upgrades and the namespace policy for unversioned static resources.
   Verify demand-loaded tools and resources across deployment changes and offline reuse.
 - [ ] Implement browser AI through explicit host capabilities, with canonical source edits,
   user-visible tool activity, cancellation, and recoverable failures. Keep credentials and
