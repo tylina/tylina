@@ -33,6 +33,8 @@ const FINAL_FRAME_MINIMUM_MS = 90
 const TRANSITION_QUERY_TIMEOUT_MS = 1_500
 const FOCUS_QUERY_TIMEOUT_MS = 500
 const TYPING_MAX_ADVANCE_STRIDE = 8
+// Includes semantic planning and slow/missing compile receipts. Animation must never own the preview indefinitely.
+const TRANSITION_LIFETIME_MS = 10_000
 
 type ExternalEditTransitionProvider = Pick<
   TylinaApi['documentIntelligence'],
@@ -432,6 +434,9 @@ export function useExternalEditTransition({
       }
     }
     const scheduleAdvance = (): void => {
+      // A previous frame's mapping can settle after another edit has replaced this transition.
+      if (activeTransitionRef.current?.id !== transition.id ||
+        editorStateRef.current.externalEditTransition?.sessionId !== transition.id) return
       if (transition.mode === 'adaptive' && currentFrame?.typing) {
         const frameLatency = Math.max(
           0,
@@ -497,19 +502,39 @@ export function useExternalEditTransition({
     }
   }, [editorState.externalEditTransition, finishTransition, mode])
 
+  const sessionId = editorState.externalEditTransition?.sessionId
+  useEffect(() => {
+    if (sessionId === undefined) {
+      // User input, history or navigation can discard the preview through the canonical editor reducer.
+      finishTransition()
+      return
+    }
+    const deadline = Date.now() + TRANSITION_LIFETIME_MS
+    const expire = () => finishTransition(sessionId)
+    const check = () => { if (Date.now() >= deadline) expire() }
+    const timer = setTimeout(expire, TRANSITION_LIFETIME_MS)
+    // Background tabs may suspend timers; check the wall-clock deadline when they become visible again.
+    document.addEventListener('visibilitychange', check)
+    window.addEventListener('focus', check)
+    return () => {
+      clearTimeout(timer); document.removeEventListener('visibilitychange', check); window.removeEventListener('focus', check)
+    }
+  }, [sessionId, finishTransition])
+
   useEffect(() => () => {
     nextSessionIdRef.current += 1
     cancelAdvanceTimer()
   }, [cancelAdvanceTimer])
 
+  const feedback = editorState.externalEditTransition ? presentedFeedback : EMPTY_PRESENTED_TRANSITION_FEEDBACK
   return {
     active: editorState.externalEditTransition !== null,
-    phase: presentedFeedback.boxes.length > 0
-      ? presentedFeedback.phase
+    phase: feedback.boxes.length > 0
+      ? feedback.phase
       : editorState.externalEditTransition?.phase ?? null,
-    focusBoxes: presentedFeedback.boxes,
-    focusPageIndex: resolveExternalEditFocusPageIndex(presentedFeedback.boxes),
-    revealKey: presentedFeedback.revealKey,
+    focusBoxes: feedback.boxes,
+    focusPageIndex: resolveExternalEditFocusPageIndex(feedback.boxes),
+    revealKey: feedback.revealKey,
     finish: () => finishTransition(),
     applyExternalRefresh,
     handleCompileSettled

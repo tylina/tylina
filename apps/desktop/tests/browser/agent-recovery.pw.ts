@@ -75,6 +75,7 @@ test('browser Agent source edits show real compiled external-edit animation', as
     await page.getByRole('button', { name: 'Send', exact: true }).click()
     await expect(page.getByText('The workspace was updated and compiled successfully.', { exact: true })).toBeVisible({ timeout: 60_000 })
     await expect(page.getByTestId('external-edit-transition')).not.toBeVisible()
+    await expect(page.getByTestId('external-edit-transition-box')).toHaveCount(0)
     const phases = await page.evaluate(() => (window as unknown as { observedAgentEditPhases: string[] }).observedAgentEditPhases)
     expect(phases.filter((phase) => phase === 'remove' || phase === 'add'), JSON.stringify({ phases: [...new Set(phases)], consoleErrors })).not.toEqual([])
     expect(consoleErrors.filter((error) => error.includes('External edit transition'))).toEqual([])

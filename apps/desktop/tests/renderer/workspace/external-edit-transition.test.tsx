@@ -82,7 +82,7 @@ describe('external edit transition controller', () => {
         await Promise.resolve()
       })
       await act(async () => {
-        await vi.runAllTimersAsync()
+        await vi.advanceTimersToNextTimerAsync()
       })
     }
 
@@ -111,6 +111,96 @@ describe('external edit transition controller', () => {
     } finally { error.mockRestore() }
   })
 
+  test('expires independently of compilation and resource refresh, then ignores late completion', async () => {
+    const harness = renderHarness({ root, initialState: createRenderedState('= Existing\n'),
+      provider: createProvider(), mode: 'nodes' })
+    await act(async () => {
+      harness.controller().applyExternalRefresh(harness.state(),
+        createRefreshedState(harness.state(), '= Existing\n\n= Added\n'))
+      await flushMicrotasks()
+    })
+    const request = createEditorCompileQueueRequest(harness.state())
+    await act(async () => { await vi.advanceTimersByTimeAsync(6_000) })
+    expect(harness.state().externalEditTransition).not.toBeNull()
+    await act(async () => {
+      harness.controller().applyExternalRefresh(harness.state(), { ...harness.state(), workspace: {
+        ...harness.state().workspace, diskRevision: 'resource-published'
+      } })
+      await vi.advanceTimersByTimeAsync(4_001)
+    })
+    expect(harness.state().externalEditTransition).toBeNull()
+    expect(harness.controller().focusBoxes).toEqual([])
+    expect(harness.state().workspace.files[filePath]?.contents).toBe('= Existing\n\n= Added\n')
+    expect(harness.state().workspace.diskRevision).toBe('resource-published')
+    await act(async () => { harness.controller().handleCompileSettled(request, 'presented'); await flushMicrotasks() })
+    expect(harness.controller().active).toBe(false)
+  })
+
+  test('removes orphaned focus boxes immediately when another editor action clears the preview', async () => {
+    const harness = renderHarness({ root, initialState: createRenderedState('= Existing\n'),
+      provider: createProvider(), mode: 'nodes' })
+    await act(async () => {
+      harness.controller().applyExternalRefresh(harness.state(),
+        createRefreshedState(harness.state(), '= Existing\n\n= Added\n'))
+      await flushMicrotasks()
+      harness.controller().handleCompileSettled(createEditorCompileQueueRequest(harness.state()), 'presented')
+      await flushMicrotasks()
+    })
+    // Render the compile receipt after React has installed its preview patch.
+    await act(async () => {
+      harness.controller().handleCompileSettled(createEditorCompileQueueRequest(harness.state()), 'presented')
+      await flushMicrotasks()
+    })
+    expect(harness.controller().focusBoxes).toHaveLength(1)
+    act(() => harness.update({ ...harness.state(), externalEditTransition: null }))
+    expect(harness.controller().active).toBe(false)
+    expect(harness.controller().focusBoxes).toEqual([])
+    expect(harness.controller().revealKey).toBeNull()
+  })
+
+  test('checks the deadline after a background tab resumes without a timer callback', async () => {
+    const harness = renderHarness({ root, initialState: createRenderedState('= Existing\n'),
+      provider: createProvider(), mode: 'nodes' })
+    await act(async () => {
+      harness.controller().applyExternalRefresh(harness.state(),
+        createRefreshedState(harness.state(), '= Existing\n\n= Added\n'))
+      await flushMicrotasks()
+    })
+    act(() => {
+      vi.setSystemTime(Date.now() + 60_000)
+      window.dispatchEvent(new Event('focus'))
+    })
+    expect(harness.state().externalEditTransition).toBeNull()
+    expect(harness.controller().focusBoxes).toEqual([])
+  })
+
+  test('a late mapping result from an earlier edit cannot cancel the current edit completion', async () => {
+    const provider = createProvider()
+    const mapping = deferred<Awaited<ReturnType<typeof provider.renderedSelectionBoxesForSourceRange>>>()
+    provider.renderedSelectionBoxesForSourceRange.mockImplementationOnce(() => mapping.promise)
+    const harness = renderHarness({ root, initialState: createRenderedState('= Existing\n'), provider, mode: 'nodes' })
+    await act(async () => {
+      harness.controller().applyExternalRefresh(harness.state(),
+        createRefreshedState(harness.state(), '= Existing\n\n= First\n'))
+      await flushMicrotasks()
+    })
+    await act(async () => {
+      harness.controller().handleCompileSettled(createEditorCompileQueueRequest(harness.state()), 'presented')
+      await vi.advanceTimersByTimeAsync(100)
+      harness.controller().applyExternalRefresh(harness.state(),
+        createRefreshedState(harness.state(), '= Existing\n\n= First\n\n= Second\n'))
+      await flushMicrotasks()
+    })
+    await act(async () => {
+      harness.controller().handleCompileSettled(createEditorCompileQueueRequest(harness.state()), 'presented')
+      await flushMicrotasks()
+      mapping.resolve([])
+      await flushMicrotasks()
+    })
+    await act(async () => { await vi.advanceTimersByTimeAsync(4_000) })
+    expect(harness.state().externalEditTransition).toBeNull()
+  })
+
   test('keeps an already planned source animation across a resource-only refresh', async () => {
     const harness = renderHarness({ root,
       initialState: createRenderedState('= Title\n\nOld first.\n\nOld second.\n'),
@@ -133,7 +223,7 @@ describe('external edit transition controller', () => {
     for (let frame = 0; frame < patch.phaseCount; frame++) {
       await act(async () => {
         harness.controller().handleCompileSettled(createEditorCompileQueueRequest(harness.state()), 'presented')
-        await vi.runAllTimersAsync()
+        await vi.advanceTimersToNextTimerAsync()
       })
     }
     expect(harness.state().externalEditTransition).toBeNull()
@@ -206,7 +296,7 @@ describe('external edit transition controller', () => {
         createEditorCompileQueueRequest(harness.state()),
         'presented'
       )
-      await vi.runOnlyPendingTimersAsync()
+      await vi.advanceTimersToNextTimerAsync()
     })
 
     expect(provider.renderedSelectionBoxesForSourceRange).toHaveBeenCalledTimes(2)
@@ -499,7 +589,7 @@ describe('external edit transition controller', () => {
     expect(harness.controller().focusBoxes).toHaveLength(1)
 
     await act(async () => {
-      await vi.runAllTimersAsync()
+      await vi.advanceTimersToNextTimerAsync()
     })
 
     expect(harness.state().externalEditTransition?.phaseIndex).toBeGreaterThan(0)
@@ -531,7 +621,7 @@ describe('external edit transition controller', () => {
         createEditorCompileQueueRequest(harness.state()),
         'failed'
       )
-      await vi.runAllTimersAsync()
+      await vi.advanceTimersToNextTimerAsync()
     })
 
     expect(harness.state().workspace.files[filePath]?.contents).toBe(afterSource)
@@ -557,12 +647,15 @@ function renderHarness({
 }): {
   state(): EditorState
   controller(): ExternalEditTransitionController
+  update(state: EditorState): void
 } {
+  let update!: (state: EditorState) => void
   let currentState = initialState
   let currentController: ExternalEditTransitionController | null = null
 
   function Harness(): null {
     const [state, setState] = React.useState(initialState)
+    update = setState
     const stateRef = React.useRef(state)
     stateRef.current = state
     currentState = state
@@ -582,6 +675,7 @@ function renderHarness({
 
   act(() => root.render(<Harness />))
   return {
+    update: (state) => update(state),
     state: () => currentState,
     controller: () => currentController!
   }
