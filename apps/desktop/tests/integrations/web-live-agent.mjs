@@ -27,18 +27,20 @@ page.on('request', r => {
 const workspace = () => page.evaluate(async () => {
   const db = await new Promise((resolve,reject) => { const r = indexedDB.open('tylina-workspaces'); r.onsuccess=()=>resolve(r.result); r.onerror=()=>reject(r.error); });
   try {
-    const get = (store,key) => new Promise(resolve => { const r = db.transaction(store).objectStore(store).get(key); r.onsuccess=()=>resolve(r.result); });
+    const get = (store,key) => new Promise((resolve,reject) => { const r = db.transaction(store).objectStore(store).get(key); r.onsuccess=()=>resolve(r.result); r.onerror=()=>reject(r.error); });
     const session = await get('session','current');
+    if (!session) return null;
     const record = await get('workspaces',session.currentWorkspace.workspaceRootPath);
-    return record.workspace;
+    return record?.workspace ?? null;
   } finally { db.close(); }
 });
-const saved = async () => { const w = await workspace(); return w.files[w.mainFilePath]?.contents ?? null; };
-const pdf = async () => Object.entries((await workspace()).resources).find(([path])=>path.endsWith('/exports/DeepSeek.pdf'))?.[1];
+const saved = async () => { const w = await workspace(); return w?.files[w.mainFilePath]?.contents ?? null; };
+const pdf = async () => Object.entries((await workspace())?.resources ?? {}).find(([path])=>path.endsWith('/exports/DeepSeek.pdf'))?.[1];
 try {
   await page.addInitScript(() => localStorage.setItem('tylina.locale','en'));
   await page.goto(process.env.TYLINA_LIVE_URL || 'https://tylina.github.io/app/');
   await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status','success',{timeout:90_000});
+  await expect.poll(saved).not.toBeNull();
   const original = await saved();
   await page.getByRole('button',{name:'Settings',exact:true}).click();
   const settings = page.getByRole('dialog',{name:'Settings',exact:true});
@@ -104,7 +106,7 @@ try {
   expect(sent).toBeGreaterThan(requestsBeforeRestore);
   expect((await panel.getByRole('alert').allTextContents()).filter(x=>x.trim())).toEqual([]);
   await page.screenshot({path:join(root,'.benchmarks/web-live-deepseek.png')});
-  console.log('PASS: public-origin real model discovery, streaming Agent tools, real WASM compilation, exact Undo/Redo and reload persistence.',JSON.stringify({selected,sent,imageInputs,statuses}));
+  console.log('PASS: browser-origin real model discovery, streaming Agent tools, real WASM compilation, exact Undo/Redo and reload persistence.',JSON.stringify({selected,sent,imageInputs,statuses}));
 } catch(error) {
   console.error(String(error).replaceAll(apiKey,'[REDACTED]').slice(0,3500));
   console.error('Visible errors',JSON.stringify(await page.getByRole('alert').allTextContents()).replaceAll(apiKey,'[REDACTED]'));

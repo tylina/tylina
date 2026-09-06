@@ -200,7 +200,8 @@ remain server-owned, and the editor uses portable workspace identities.
   Existing stored transcripts remain readable without model requests; refresh restores the selected
   conversation even without credentials. History has a direct entry and spans workspace connections.
   API usage persists actual reported tokens and missing-report status, without estimating context or price.
-  Revalidate the migrated runtime against live DeepSeek before publishing it as accepted.
+  The migrated runtime passes live DeepSeek on the production build: real document edits, WASM compilation,
+  PDF export, exact Undo/Redo and an automatically restored follow-up turn.
   [WebLLM](https://webllm.mlc.ai/docs/) instead runs model inference through browser hardware acceleration.
   Its model downloads and device requirements make it a separate optional direction, rather than
   a prerequisite for the default API-connected editor.
