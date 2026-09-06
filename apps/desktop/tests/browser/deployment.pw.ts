@@ -20,6 +20,7 @@ test('the download page distinguishes both installable Harness bundles and stays
     const url = new URL(links[index])
     expect(url.origin).toBe('https://github.com')
     expect(url.pathname).toContain('/tylina/tylina-issues/releases/download/dsh-')
+    if (process.env.TYLINA_DSH_EXPECTED_TAG) expect(url.pathname).toContain(`/download/${process.env.TYLINA_DSH_EXPECTED_TAG}/`)
     expect(url.pathname).toContain(`/tylina-dsh-${variant}-`)
     expect(url.pathname.endsWith('.tgz')).toBe(true)
   }
