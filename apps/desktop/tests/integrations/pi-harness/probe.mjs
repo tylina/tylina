@@ -1,6 +1,7 @@
 import { AgentHarness, BACKGROUND_CONTEXT, JsonlSessionRepo } from '@earendil-works/pi-agent-core'
 import { createModels, fauxProvider, fauxAssistantMessage, fauxToolCall } from '@earendil-works/pi-ai'
 import { createProbeFileSystem } from './opfs.mjs'
+export { openCrashProbe, inspectCrashProbe, continueCrashProbe, closeCrashProbe } from './crash.mjs'
 
 const context = BACKGROUND_CONTEXT
 const original = '= Pi browser session\n\nOriginal document.'

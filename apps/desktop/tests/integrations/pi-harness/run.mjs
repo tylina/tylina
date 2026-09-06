@@ -5,7 +5,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { gzipSync } from 'node:zlib'
-import { chromium } from '@playwright/test'
+import { chromium, expect } from '@playwright/test'
 
 const root = fileURLToPath(new URL('../../../../../', import.meta.url))
 const source = dirname(fileURLToPath(import.meta.url))
@@ -74,8 +74,55 @@ try {
   assert.match(failedCheckpoint.failure, /write|fault|commit/i)
   assert.equal(failedCheckpoint.modelCalls, 0)
   assert.deepEqual(errors, [])
+  const origin = new URL(page.url()).origin
+  const crashContext = await browser.newContext()
+  const writing = await crashContext.newPage()
+  await writing.goto(origin)
+  await writing.evaluate(async () => (await import('/probe.js')).openCrashProbe())
+  await expect.poll(async () => {
+    const value = await writing.evaluate(async () => (await import('/probe.js')).inspectCrashProbe())
+    if (value.failure) throw new Error(value.failure)
+    return value.ready
+  }, { timeout: 30_000 }).toBe(true)
+  const beforeCrash = await writing.evaluate(async () => (await import('/probe.js')).inspectCrashProbe())
+  // Crash immediately after the host acknowledges durability, without waiting for
+  // the editor's asynchronous external-change projection or another compile.
+  assert.equal(beforeCrash.savedSource, beforeCrash.expected)
+  assert.equal(beforeCrash.toolCalls, 2)
+  assert.equal(beforeCrash.entries.filter((entry) => entry.type === 'message' &&
+    entry.message.role === 'toolResult' && entry.message.toolName === 'tylina_write_file').length, 0)
+  await writing.close()
+  const recovering = await crashContext.newPage()
+  await recovering.goto(origin)
+  const interrupted = await recovering.evaluate(async () => (await import('/probe.js')).openCrashProbe(true))
+  assert.equal(interrupted.open.length, 1)
+  assert.equal(interrupted.source, beforeCrash.savedSource)
+  assert.equal(interrupted.modelCalls, 0)
+  assert.equal(interrupted.toolCalls, 0)
+  assert.equal(interrupted.appends, 0, 'opening an interrupted Pi session is read-only')
+  const continued = await recovering.evaluate(async () => (await import('/probe.js')).continueCrashProbe())
+  assert.equal(continued.result.kind, 'settled')
+  assert.equal(continued.result.outcome.status, 'completed')
+  assert.equal(continued.source, beforeCrash.savedSource)
+  assert.equal(continued.modelCalls, 1)
+  assert.equal(continued.toolCalls, 0, 'explicit continuation must not replay the unacknowledged write')
+  const receipt = continued.entries.filter((entry) => entry.type === 'message' &&
+    entry.message.role === 'toolResult' && entry.message.toolName === 'tylina_write_file')
+  assert.equal(receipt.length, 1)
+  assert.equal(receipt[0].message.isError, true)
+  assert.match(JSON.stringify(receipt[0].message.content), /interrupt/i)
+  await recovering.evaluate(async () => (await import('/probe.js')).closeCrashProbe())
+  await recovering.reload()
+  const reopened = await recovering.evaluate(async () => (await import('/probe.js')).openCrashProbe(true))
+  assert.deepEqual(reopened.open, [])
+  assert.deepEqual(reopened.entries, continued.entries)
+  assert.equal(reopened.source, beforeCrash.savedSource)
+  assert.equal(reopened.modelCalls + reopened.toolCalls + reopened.appends, 0)
+  await recovering.evaluate(async () => (await import('/probe.js')).closeCrashProbe())
+  await crashContext.close()
   const report = { version: '0.85.1', bytes: script.length, gzipBytes: gzipSync(script).length,
-    fresh: { ...fresh, entries: fresh.entries.length }, restored: { ...restored, entries: restored.entries.length }, failedCheckpoint }
+    fresh: { ...fresh, entries: fresh.entries.length }, restored: { ...restored, entries: restored.entries.length }, failedCheckpoint,
+    crashRecovery: { sourcePreserved: true, replayedTools: continued.toolCalls, interruptedReceipt: receipt[0].message } }
   await writeFile(join(output, 'result.json'), JSON.stringify(report, null, 2) + '\n')
   console.log(JSON.stringify(report, null, 2))
 } finally { await browser.close(); await new Promise((resolve) => server.close(resolve)) }

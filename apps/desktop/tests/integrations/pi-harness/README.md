@@ -24,9 +24,15 @@ session through an OPFS byte adapter. Reload must preserve the source, transcrip
 write failure must fault the Harness before a model call. The fixture does not prove live inference
 or DeepSeek provider compatibility.
 
-The measured probe bundle is approximately 441 KB minified / 121 KB gzip. This is the research
-bundle, not a promised production increment: it includes the controlled provider and storage adapter,
-and excludes a real provider's subsequently imported transport chunks and the existing editor.
+A separate crash scenario uses the production IndexedDB byte adapter and closes the actual browser
+page after the embedded host durably acknowledges a real write, before Pi receives its tool result.
+Opening the session must be read-only. Explicit continuation must retain the document, create one
+interrupted tool receipt and complete without replaying the write. A second reload must preserve
+that transcript without another model call, tool execution or session append.
+
+The report measures the combined research bundle, including controlled providers, fault injection
+and both storage adapters. It is not a promised production increment and excludes a real provider's
+subsequently imported transport chunks and the existing editor.
 
 ## Product integration decision
 
@@ -36,8 +42,8 @@ until a complete product adapter passes the following boundaries:
 - Select a harness per new session and make that choice durable. Existing AI SDK conversations keep
   their original runtime; importing them into Pi is optional and does not gate new Pi conversations.
   Never silently reinterpret an active run or discard existing conversations.
-- Kill a browser after the canonical document write but before its tool receipt, then prove that
-  explicit continuation preserves the write and does not replay it. Test cancellation and stale hashes.
+- Carry the verified interrupted-write recovery into the actual conversation dock, with explicit
+  continuation, cancellation and stale-hash rejection. The isolated probe does not prove that UI.
 - Integrate Pi lane events, branches, compaction, effort and provider model identity with the shared
   conversation dock, history and final-compilation verification. Model context and session storage
   compaction are separate concerns.
