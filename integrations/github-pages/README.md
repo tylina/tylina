@@ -11,7 +11,10 @@ as a separate preview release in `tylina/tylina-issues`; the website pins that
 artifact's revision, byte count and SHA-256 in `web-app.json`.
 
 1. Build with `pnpm build:web` and run the relevant production browser checks.
-2. Commit the verified source, then run `pnpm package:web-site`.
+2. Commit the verified source, then run `pnpm package:web-site` and
+   `python3 apps/desktop/tests/integrations/web-archive.py`. The audit reads the
+   actual tar headers independently of macOS/Linux extraction, verifies its
+   checksum and application size, and rejects OS metadata and nonregular entries.
 3. Publish `release/web/tylina-web.tar.gz` and `release/web/web-app.json` using the
    generated `tag` as a prerelease. Do not replace a previously published artifact.
 4. Keep the two preceding, distinct release manifests in the website's
