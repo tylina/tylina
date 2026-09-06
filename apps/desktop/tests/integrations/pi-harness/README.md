@@ -2,8 +2,10 @@
 
 This isolated research probe uses `@earendil-works/pi-agent-core` and `pi-ai` **0.85.1**.
 It exercises the full `AgentHarness` and `JsonlSessionRepo`, not only the low-level Agent loop.
-No Pi dependency is added to the shipped editor. No Tylina server or local Agent process is needed
-by the browser runtime. The test runner only hosts static build files and drives Chromium.
+The probe is isolated from the shipped Agent. The browser host now pins the same Pi packages for
+product integration, but its production turn adapter still uses AI SDK. No Tylina server or local
+Agent process is needed by the browser runtime. The test runner only hosts static build files and
+drives Chromium.
 
 ```sh
 pnpm build:web
@@ -31,15 +33,21 @@ and excludes a real provider's subsequently imported transport chunks and the ex
 Pi is a viable **additional browser harness candidate**. Retain the current AI SDK implementation
 until a complete product adapter passes the following boundaries:
 
-- Import existing Tylina sessions without losing tool-call identity, interrupted receipts or images;
-  select a harness per session and make that choice durable. Never silently reinterpret an active run.
-- Own one durable session writer across tabs; enforce storage limits and recovery from quota denial.
+- Select a harness per new session and make that choice durable. Existing AI SDK conversations keep
+  their original runtime; importing them into Pi is optional and does not gate new Pi conversations.
+  Never silently reinterpret an active run or discard existing conversations.
 - Kill a browser after the canonical document write but before its tool receipt, then prove that
   explicit continuation preserves the write and does not replay it. Test cancellation and stale hashes.
 - Integrate Pi lane events, branches, compaction, effort and provider model identity with the shared
   conversation dock, history and final-compilation verification. Model context and session storage
   compaction are separate concerns.
 - Verify live DeepSeek tool continuation, model changes, image input, failure handling and usage.
+
+The shared browser session lock now prevents concurrent writers across tabs. Pi's browser file
+adapter uses transactional IndexedDB chunks with a 64 MiB / 1,024-record budget per conversation;
+append, replacement, rename, deletion and quota failures are covered by real browser tests. Removing
+a conversation also removes its Pi files atomically and prevents stale adapters from recreating them.
+Those tests establish storage boundaries, not a complete production Pi turn adapter.
 
 The inspected upstream commit is `9767ba275f3e9a5ee0f5c5342249b629ab1b2282` in
 [earendil-works/pi](https://github.com/earendil-works/pi).
