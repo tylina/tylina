@@ -2,7 +2,7 @@ import { defineConfig } from '@playwright/test'
 
 const baseURL = process.env.TYLINA_DEPLOYMENT_URL ?? 'https://tylina.github.io/app/'
 export default defineConfig({
-  testDir: '../desktop/tests/browser', testMatch: 'deployment.pw.ts', workers: 1,
+  testDir: '../desktop/tests/browser', testMatch: ['deployment.pw.ts', 'site-navigation.pw.ts'], workers: 1,
   timeout: 180_000, expect: { timeout: 30_000 }, outputDir: '../../.benchmarks/web-deployment',
   use: { baseURL, actionTimeout: 30_000, headless: Boolean(process.env.CI), viewport: { width: 1440, height: 1000 },
     screenshot: 'only-on-failure', trace: 'retain-on-failure' }
